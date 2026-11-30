@@ -50,7 +50,7 @@ const page=`<!doctype html><html><head><title>Pacers vs Bulls Predictions, Odds 
     const a0=fresh(); R.calibrate(a0,'ncaaw'); R.fillAlts(a0,'ncaaw','BYU @ BC',60,1); R.calibrateScriptAlts(a0,'ncaaw');
     out.before=a0.team_picks.map(t=>`${t.pick} ${t.confidence}%${t.alt_pick?' → '+t.alt_pick+' '+t.alt_confidence+'%':''}`).concat(a0.player_props.map(t=>`${t.player} ${t.pick} ${t.line} ${t.confidence}%${t.alt_line?' → '+t.alt_line+' '+t.alt_confidence+'%':''}`));
     out.sdBefore=[R.learnedSd('ncaaw','tot',1).toFixed(1),R.learnedSd('ncaaw','mar',1).toFixed(1),R.learnedSd('ncaaw','tot',0.5).toFixed(1)];
-    // 40 graded games: Claude's 60s are overconfident, its 70+ are honest, script safer lines run a bit hot, totals miss by more than the prior, ranges too narrow
+    // 40 graded games: Claude's 60s are overconfident, its 70-74s are honest, script safer lines run a bit hot, totals miss by more than the prior, ranges too narrow
     for(let gi=0;gi<40;gi++){
       const saved={bar:60,frac:1,pred:{projected_points:{away:70,home:64},winner:{team:'A',win_probability:66},
         team_picks:[{market:'Spread',pick:'A -4.5',confidence:62},{market:'Total',pick:'Under 140.5',confidence:56,alt_pick:'Under 152.5',alt_confidence:75,alt_auto:true},{market:'Moneyline',pick:'A',confidence:74}],
@@ -72,7 +72,7 @@ const page=`<!doctype html><html><head><title>Pacers vs Bulls Predictions, Odds 
     R.updateLearn('ncaaw','half',{picks:[{ref:'T1',result:'win'},{ref:'P1',result:'loss'}]},{bar:60,frac:0.5,pred:{team_picks:[{market:'Spread',pick:'A -4.5',confidence:66,rechecked:true}],player_props:[{player:'X',market:'Points',line:'14.5',pick:'over',confidence:58,rechecked:true}]}});
     const L=R.getLearn('ncaaw');
     out.rec=L.rec; out.shown=L.shown; out.calib=L.calib; out.calibScript=L.calibScript; out.range=L.range;
-    out.shift={'60-64':R.calShift(L.calib,62).toFixed(1),'70+':R.calShift(L.calib,76).toFixed(1),'script70+':R.calShift(L.calibScript,76).toFixed(1)};
+    out.shift={'60-64':R.calShift(L.calib,62).toFixed(1),'70-74':R.calShift(L.calib,74).toFixed(1),'script75-79':R.calShift(L.calibScript,76).toFixed(1)}; out.bands=Object.keys(L.calib).sort().join(' ')+' | by market: '+Object.keys(L.calibBy||{}).sort().join(', ');
     out.sdAfter=[R.learnedSd('ncaaw','tot',1).toFixed(1),R.learnedSd('ncaaw','mar',1).toFixed(1),R.learnedSd('ncaaw','tot',0.5).toFixed(1)];
     out.rangeFactor=R.rangeFactor(L).toFixed(2);
     const a1=fresh(); R.calibrate(a1,'ncaaw'); R.fillAlts(a1,'ncaaw','BYU @ BC',60,1); R.calibrateScriptAlts(a1,'ncaaw');

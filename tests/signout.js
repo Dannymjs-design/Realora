@@ -72,8 +72,9 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   { const t0=Date.now(); while((await calls())<4 && Date.now()-t0<30000) await new Promise(r=>setTimeout(r,500)); await new Promise(r=>setTimeout(r,2000)); }
   log.push('3 app wakes up: calls '+await calls()+' (reading finished by itself) · problem log '+JSON.stringify(await diagKinds()));
   // lapses again while watching; this time the nudge (as if you clicked back into the window) gets the app to renew it
+  const r0=rejected; // counted from the moment the sign-in lapses (the live check may come within the first second)
   await p.evaluate(()=>{window.__quiet=true; window.__focusRefresh=true;}); expiredBefore=Date.now()+500; await new Promise(r=>setTimeout(r,800));
-  const r0=rejected; await new Promise(r=>setTimeout(r,45000));
+  await new Promise(r=>setTimeout(r,45000));
   log.push('4 lapsed again while watching (app quiet, answers a nudge): nudges answered '+await p.evaluate(()=>window.__focusHits||0)+' · 401s '+(rejected-r0)+' · problem log '+JSON.stringify(await diagKinds()));
   Object.assign(game,{timeRemainingMinutes:24,awayTeamScore:1}); await new Promise(r=>setTimeout(r,8000));
   log.push('5 live score still updating: '+/LIVE · [^·]*1-0/.test(await panel())+' · calls '+await calls()+' · errors '+JSON.stringify(errs)+' · Real methods '+JSON.stringify([...methods]));

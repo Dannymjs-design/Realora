@@ -1,0 +1,134 @@
+// The ATA @ LEC report, end to end in a headless browser (mocked Real, stand-in Claude):
+//  1. track-record calibration no longer gives every main pick +12, and never lifts one past its own projection;
+//  2. hit rates say how often the pick itself won, counted from Real's game logs;
+//  3. the "slipped" banner lists every pick it counts;
+//  4. after a goal the score and the live lines are right within one live check — also while a fresh read is being made;
+//  5. top picks that all lean on the same outcome are flagged.
+// Run: npm i puppeteer, then node tests/goal.js   (ends with "N checks, 0 wrong" and "errors []")
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const raw = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+// second copy: the live check left at once a minute, so only coming back to the tab can bring the score up to date
+const slowScript = raw.replace('Date.now() - lastLiveCheck > 20000', 'Date.now() - lastLiveCheck > 1000');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('}, 60000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+const T = { 13: { id: 13, key: 'ATA', name: 'Atalanta' }, 11: { id: 11, key: 'LEC', name: 'Lecce' } };
+const tp = (market, pick, confidence, team, counts, projection, more = {}) => ({ market, pick, confidence, team, counts, projection, alt_pick: '', alt_confidence: 0, reason: 'r', against: 'an early goal', still_open: true, rechecked: false, ...more });
+// what Claude answered before kick-off: a tight, low-scoring game (2.5 goals), with every main pick leaning on that
+const reading = { summary: 'Tight, low-scoring match expected.', winner: { team: 'ATA', win_probability: 48, projected_score: 'ATA 1 - LEC 1' }, projected_points: { away: 1.5, home: 1.0 },
+  team_picks: [tp('Total Goals', 'Under 3.5', 80, 'game', 'score', 2.5), tp('LEC Team Total', 'Under 1.5', 78, 'LEC', 'score', 1.0), tp('ATA Team Total', 'Under 2.5', 76, 'ATA', 'score', 1.5), tp('Both Teams To Score', 'No', 74, 'game', 'score', 2.5),
+    tp('Moneyline (3-way)', 'Draw', 62, 'game', 'score', 0), tp('Total Corners', 'Over 8.5', 66, 'game', 'corners', 10.2)],
+  player_props: [{ player: 'Charles De Ketelaere', market: 'Shots on Target', line: '2.5', pick: 'under', projection: 1.1, confidence: 95, hit_rate: '1/10', alt_line: '', alt_confidence: 0, alt_hit_rate: '', range_low: 0, range_high: 3, reason: 'r', against: 'a', still_open: true, rechecked: false },
+    { player: 'Nikola Krstovic', market: 'Shots', line: '1.5', pick: 'over', projection: 2.4, confidence: 66, hit_rate: '7/10', alt_line: '', alt_confidence: 0, alt_hit_rate: '', range_low: 0, range_high: 5, reason: 'r', against: 'a', still_open: true, rechecked: false }],
+  player_projections: [{ player: 'Charles De Ketelaere', team: 'ATA', stats: [{ stat: 'MIN', value: 80 }, { stat: 'SOT', value: 1.1 }] }, { player: 'Nikola Krstovic', team: 'LEC', stats: [{ stat: 'MIN', value: 85 }, { stat: 'CHANCE', value: 2.4 }] }], key_factors: ['k'], risks: ['r'], poll_picks: [] };
+const game = { id: 61698, sport: 'soccer', season: 2026, status: 'scheduled', awayTeamId: 13, homeTeamId: 11, dateTime: new Date(Date.now() + 45e3).toISOString(), period: null, timeRemainingMinutes: null, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, isClosed: false, gameEndDateTime: null, periodName: "" }; // kick-off in under a minute
+const box = { dk: { sot: 0 }, kr: { chance: 0 }, cor: [1, 0] };
+const logs = (label, vals) => ({ playerBoxScores: vals.map((v, i) => ({ played: true, day: `Nov ${20 - i}`, teamId: 13, homeTeamId: 13, awayTeamId: 99, statValues: [{ label: 'min', value: 80 }, { label, value: v }] })) });
+// the record an older version left: everything from 70 up in one band that hit 98% — the old code added +12 to every confident pick
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, learn: true },
+  'learn:soccer': { games: 20, rec: { total: { w: 78, l: 2, p: 0 } }, calib: { '70+': { n: 80, hit: 78, sum: 80 * 77 } }, calibScript: {}, statErr: {}, playbook: [], risk: { misses: 0, yes: 0, partly: 0, no: 0 } } };
+for (let i = 0; i < 20; i++) store[`pred:soccer:${1000 + i}`] = { at: 1e12 + i * 864e5, sport: 'soccer', kind: 'pre', bar: 60, start: new Date(1e12 + i * 864e5).toISOString(), ended: true,
+  pred: { winner: { team: 'X', win_probability: 55 }, team_picks: [74, 76, 78, 80].map(c => ({ market: 'Total Goals', pick: 'Under 4.5', confidence: c })), player_props: [] },
+  graded: { at: 1e12 + i * 864e5 + 1, wins: 4, losses: 0, picks: ['T1', 'T2', 'T3', 'T4'].map((ref, k) => ({ ref, type: 'team', result: k === 0 && i % 10 === 0 ? 'loss' : 'win' })) } };
+const page = `<!doctype html><html><head><title>Atalanta vs Lecce | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/61698/sport/soccer/feed',{headers:{'real-request-token':'t'+Date.now()}}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`;
+let checks = 0, wrong = 0;
+const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ args: ['--no-sandbox'] });
+  const errs = [], methods = new Set(), lights = [];
+  const open = async code => { const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1300 });
+  p.on('pageerror', e => errs.push(String(e)));
+  await p.setRequestInterception(true);
+  p.on('request', r => { const u = r.url();
+    if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
+    if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
+      const path = u.split('?')[0]; let body = {};
+      if (/\/light/.test(path)) { body = { game }; lights.push({ at: Date.now(), score: `${game.awayTeamScore}-${game.homeTeamScore}` }); }
+      else if (/\/games\/61698\/sport\/soccer\/stats$/.test(path)) body = { gameBoxScore: { periods: [], teamBoxScores: [{ teamId: 13, statValues: [{ label: 'cor', value: box.cor[0] }, { label: 'sot', value: box.dk.sot }] }, { teamId: 11, statValues: [{ label: 'cor', value: box.cor[1] }, { label: 'sot', value: 0 }] }] }, playerBoxScores: [
+        { teamId: 13, player: { firstName: 'Charles', lastName: 'De Ketelaere' }, statValues: [{ label: 'min', value: game.timeRemainingMinutes || 0 }, { label: 'goal', value: game.awayTeamScore ? 1 : 0 }, { label: 'sot', value: box.dk.sot }, { label: 'chance', value: box.dk.sot }] },
+        { teamId: 11, player: { firstName: 'Nikola', lastName: 'Krstovic' }, statValues: [{ label: 'min', value: game.timeRemainingMinutes || 0 }, { label: 'goal', value: game.homeTeamScore ? 1 : 0 }, { label: 'sot', value: 0 }, { label: 'chance', value: box.kr.chance }] },
+        { teamId: 13, player: { firstName: 'Ederson', lastName: 'Silva' }, statValues: [{ label: 'min', value: 5 }] }, { teamId: 11, player: { firstName: 'Lameck', lastName: 'Banda' }, statValues: [{ label: 'min', value: 5 }] }] };
+      else if (/\/players$/.test(path)) body = { players: [{ id: 7, teamId: 13, firstName: 'Charles', lastName: 'De Ketelaere', position: 'F', team: T[13], seasonAverages: { minutes: 80 } }, { id: 8, teamId: 11, firstName: 'Nikola', lastName: 'Krstovic', position: 'F', team: T[11], seasonAverages: { minutes: 85 } }] };
+      else if (/\/players\/7\/sport\/soccer\/seasonfeed/.test(path)) body = logs('sot', [1, 0, 3, 2, 1, 0, 2, 1, 0, 1]);      // over 2.5 once in ten
+      else if (/\/players\/8\/sport\/soccer\/seasonfeed/.test(path)) body = logs('chance', [3, 2, 1, 4, 0, 2, 2, 5, 1, 3]);   // over 1.5 seven times
+      else if (/recentgames/.test(path)) body = { games: [{ id: 900, sport: 'soccer', status: 'final', isClosed: true, dateTime: '2026-11-20T00:00:00Z', homeTeamId: 11, awayTeamId: 13, homeTeam: T[11], awayTeam: T[13], homeTeamScore: 1, awayTeamScore: 1 }] };
+      return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
+    return r.continue(); });
+  await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'null')||STORE_J;
+    window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=0; window.__delay=300;
+    window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ_J)}]})}),window.__delay)};`.replace('STORE_J', JSON.stringify(store)).replace('READ_J', JSON.stringify(reading)));
+  await p.evaluateOnNewDocument(code); return p; };
+  const p = await open(script);
+  const calls = () => p.evaluate(() => window.__calls);
+  const waitCalls = async n => { const t0 = Date.now(); while ((await calls()) < n && Date.now() - t0 < 60000) await sleep(300); await sleep(2500); };
+  const ui = (pg = p) => pg.evaluate(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return null; const q = s => sr.querySelector(s), all = s => [...sr.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, ' ').trim());
+    return { refresh: !!q('[data-act="refresh"]'), live: q('.live')?.textContent.replace(/\s+/g, ' ').trim() || '', trk: all('.trk'), warn: all('.warn'), best: q('.best')?.textContent.replace(/\s+/g, ' ').trim() || '', rows: all('.body > .row'), working: q('.working')?.textContent.replace(/\s+/g, ' ').trim() || '', body: q('.body')?.textContent.replace(/\s+/g, ' ').trim() || '', foot: q('.foot')?.textContent.replace(/\s+/g, ' ').trim() || '' }; });
+  const tab = name => p.evaluate(n => document.getElementById('real-predictor').shadowRoot.querySelector(`[data-tab="${n}"]`).click(), name);
+  /** Changes the game, then counts how many live checks it took for the panel to show the new score (and returns what it showed). */
+  const afterGoal = async (change, want) => { const t0 = Date.now(); change(); let s;
+    for (;;) { s = await ui(); if (s && s.live.includes(want)) break; if (Date.now() - t0 > 20000) return { polls: 99, s }; await sleep(100); }
+    const shownAt = Date.now(); await sleep(1200); // let the box score that follows the score arrive
+    return { polls: lights.filter(l => l.at >= t0 && l.at <= shownAt).length, ms: shownAt - t0, s: await ui() }; };
+
+  // ---- before kick-off
+  await p.goto('https://www.realapp.com/Z6oTbFvFWKl'); await waitCalls(2);
+  const saved = await p.evaluate(() => window.__store['pred:soccer:61698']?.pred);
+  const conf = Object.fromEntries((saved?.team_picks || []).map(t => [t.pick, `${t.raw_confidence ?? t.confidence}→${t.confidence}`]));
+  const lifts = (saved?.team_picks || []).slice(0, 4).map(t => t.confidence - (t.raw_confidence ?? t.confidence));
+  check('1. the four main picks no longer all get +12', lifts.length === 4 && !lifts.every(x => x === 12) && Math.max(...lifts) < 12, conf);
+  check('1. Under 3.5 (2.5 goals projected → ~76%) is not pushed above Claude\'s 80%', saved?.team_picks[0].confidence === 80 && saved.team_picks[0].cal_held === 76, saved?.team_picks[0] && { confidence: saved.team_picks[0].confidence, supports: saved.team_picks[0].cal_held });
+  check('1. ATA Under 2.5 (projection supports ~81%) may rise, to 81 at most', saved?.team_picks[2].confidence > 76 && saved.team_picks[2].confidence <= 81, conf['Under 2.5']);
+  check('1. the old "70+" band was rebuilt into 5-point bands from the saved graded games', await p.evaluate(() => { const L = window.__store['learn:soccer']; return L.calibV === 2 && !L.calib['70+'] && !!L.calib['75-79'] && !!L.calibBy.total; }));
+  let s = await ui();
+  check('5. top picks: the shared lean on a low-scoring game is flagged', /Same bet, \d times: \d of these 5 need a low-scoring game — one early goal hurts them all at once\./.test(s.best), s.best.slice(0, 200));
+  await tab('props'); s = await ui();
+  check('2. De Ketelaere SOT Under 2.5 says "won 9 of last 10" (Claude wrote 1/10)', /De Ketelaere.*Under 2\.5.*won 9 of last 10/.test(s.body) && !/hit 1\/10/.test(s.body), (s.body.match(/Charles De Ketelaere.{0,90}/) || [''])[0]);
+  check('2. Krstovic Shots Over 1.5 says "won 7 of last 10"', /Krstovic.*Over 1\.5.*won 7 of last 10/.test(s.body));
+  await tab('team');
+
+  // ---- kick-off, then ATA score at 5' and again at 6'
+  Object.assign(game, { status: 'inprogress', period: 1, timeRemainingMinutes: 2, periodName: 'H1' }); await sleep(6000);
+  s = await ui(); check('live at 0-0: score line and live lines are up', /LIVE · ATA 0-0 LEC/.test(s.live) && s.trk.length >= 5, `${s.live} · ${s.trk.length} live lines`);
+  const before = s.trk.join(' | ');
+  let r = await afterGoal(() => Object.assign(game, { awayTeamScore: 1, timeRemainingMinutes: 5 }), 'ATA 1-0 LEC');
+  check('4. 1-0 at 5\': the score line is right after one live check', r.polls === 1, `${r.polls} check(s), ${r.ms} ms`);
+  r = await afterGoal(() => { Object.assign(game, { awayTeamScore: 2, timeRemainingMinutes: 6 }); box.dk.sot = 1; }, 'ATA 2-0 LEC');
+  check('4. 2-0 at 6\': the score line is right after one live check', r.polls === 1, `${r.polls} check(s), ${r.ms} ms`);
+  check('4. …and the live lines moved with it (Under 3.5 now needs "room for 1 more")', r.s.trk.join(' | ') !== before && r.s.trk.some(x => /2 so far, room for 1 more/.test(x)), r.s.trk[0]);
+  const slip = r.s.warn.find(w => /slipped/.test(w)) || '', said = +(slip.match(/(\d+) picks? ha(?:ve|s) slipped/) || [])[1], listed = (slip.match(/→ ~\d+%/g) || []).length;
+  check('3. the slipped banner lists every pick it counts', said >= 3 && said === listed + (+(slip.match(/and (\d+) more/) || [])[1] || 0), `${said} said, ${listed} listed · ${slip.slice(0, 200)}`);
+  await tab('props'); s = await ui();
+  check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1, must stay under 2\.5/.test(x)), s.trk[0]);
+  await tab('team');
+
+  // ---- a goal while a fresh read is being made: the reading stays up and keeps following the game
+  await p.evaluate(() => { window.__delay = 7000; document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="refresh"]').click(); });
+  await sleep(1500); s = await ui();
+  check('4. during a fresh read the reading stays on screen', !!s.working && /LIVE · ATA 2-0 LEC/.test(s.live) && s.trk.length >= 4 && !s.refresh, `${s.working.slice(0, 60)} · ${s.live} · ${s.trk.length} live lines · Refresh button: ${s.refresh}`);
+  r = await afterGoal(() => Object.assign(game, { homeTeamScore: 1, timeRemainingMinutes: 9 }), 'ATA 2-1 LEC');
+  check('4. 2-1 at 9\', mid-read: the score line is right after one live check', r.polls === 1 && !!r.s.working, `${r.polls} check(s), ${r.ms} ms, still reading: ${!!r.s.working}`);
+  { const t0 = Date.now(); while (!(await p.evaluate(() => !!window.__store['pred:soccer:61698:live'])) && Date.now() - t0 < 40000) await sleep(300); await sleep(2500); }
+  s = await ui();
+  const live = await p.evaluate(() => window.__store['pred:soccer:61698:live']);
+  check('4. the new reading is in, and the panel shows the score as it is now', !s.working && /LIVE · ATA 2-1 LEC/.test(s.live) && !!live && /Made at 2-/.test(s.foot), `${s.live} · ${s.foot.slice(0, 40)}`);
+  check('…the live reading was made from the game as read (2-0 or 2-1), kept in its own slot', !!live && live.kind === 'live' && /^2-[01]$/.test(`${live.live.away}-${live.live.home}`) && Number.isFinite(live.pred.removed), live && { madeAt: `${live.live.away}-${live.live.home}`, removed: live.pred.removed });
+
+  // ---- back on the tab after it was hidden: no waiting for the next round (a second tab whose live check runs once a minute, as shipped)
+  const p2 = await open(slowScript); await p2.goto('https://www.realapp.com/Z6oTbFvFWKl');
+  { const t0 = Date.now(); while (!/ATA 2-1 LEC/.test((await ui(p2))?.live || '') && Date.now() - t0 < 40000) await sleep(300); await sleep(3000); }
+  const other = await b.newPage(); await other.bringToFront(); await sleep(800);
+  if (await p2.evaluate(() => document.hidden)) {
+    Object.assign(game, { awayTeamScore: 3, timeRemainingMinutes: 15 }); const n0 = lights.length; await sleep(3500);
+    const stale = (await ui(p2)).live, readHidden = lights.length - n0;
+    await p2.bringToFront(); const t0 = Date.now(); let ok = false;
+    while (Date.now() - t0 < 5000) { if ((await ui(p2)).live.includes('ATA 3-1 LEC')) { ok = true; break; } await sleep(50); }
+    check('4. hidden tab: nothing is read; back on it, the score catches up at once', /2-1/.test(stale) && readHidden === 0 && ok, `while hidden "${stale}", ${readHidden} reads · caught up ${Date.now() - t0} ms after coming back`);
+  } else console.log('      (this browser keeps background tabs "visible", so the hidden-tab check was skipped)');
+  await other.close();
+  console.log(`${checks} checks, ${wrong} wrong`);
+  console.log('errors ' + JSON.stringify(errs) + ' · Real methods ' + JSON.stringify([...methods]));
+  await b.close(); if (wrong || errs.length) process.exitCode = 1;
+})();

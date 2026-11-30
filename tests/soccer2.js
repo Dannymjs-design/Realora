@@ -72,7 +72,8 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   log.push('F after 11 min with the goal: Claude calls '+await calls()+' · saved update '+JSON.stringify(await p.evaluate(()=>{const ks=[':live',':half',':live2'].filter(k=>__store['pred:soccer:555'+k]);const v=ks.map(k=>__store['pred:soccer:555'+k]).sort((a,b)=>a.at-b.at).pop();return v&&{slots:ks,kind:v.kind,trigger:v.trigger,from:v.from,autoUpdates:v.autoUpdates};})));
   Object.assign(game,{timeRemainingMinutes:19,awayTeamScore:1}); await new Promise(r=>setTimeout(r,6000));
   log.push('G another goal 4 minutes later: Claude calls '+await calls()+' (no new read: under 10 minutes since the last one)');
-  { const t0=Date.now(); while(Date.now()-t0<30000 && !(await p.evaluate(()=>!!document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="diag"]')))) await new Promise(r=>setTimeout(r,500)); }
+  // wait for the halftime second look that's under way to finish (the reading on screen stays up meanwhile, 🔧 button included)
+  { const t0=Date.now(); while(Date.now()-t0<40000 && ((await calls())<6 || await p.evaluate(()=>{const r=document.getElementById('real-predictor').shadowRoot; return !!r.querySelector('.working') || !r.querySelector('[data-act="diag"]');}))) await new Promise(r=>setTimeout(r,500)); await new Promise(r=>setTimeout(r,2500)); }
   const dg=await p.evaluate(()=>__store.diag);
   await p.evaluate(()=>{window.GM_setClipboard=()=>{}; try{Object.defineProperty(navigator,'clipboard',{value:{writeText:()=>Promise.resolve()}});}catch(e){} const r=document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-act="diag"]').click(); });
   await new Promise(r=>setTimeout(r,300)); const before=await p.evaluate(()=>document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="diagCopy"]').textContent);

@@ -1,6 +1,6 @@
 const puppeteer=require('puppeteer');
 const fs=require('fs');
-const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8');
+const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })"); // open, so the test can press the panel's own buttons wherever the layout puts them
 const pred={summary:"Chicago's 8-2 run against the spread and Indiana's Haliburton-less backcourt point to a Bulls win, but Indiana's pace keeps it close.",
  winner:{team:"CHI",win_probability:61,projected_score:"IND 113 - CHI 118"},
  team_picks:[{market:"Spread",pick:"CHI -2.5",confidence:57,reason:"CHI 8-2 ATS last 10; IND 3-7 straight up last 10 and missing Haliburton."},{market:"Total",pick:"Under 234.5",confidence:58,reason:"Line already fell from 236.5; IND scored 87 last game; 84% of polls on Over."},{market:"Moneyline",pick:"CHI -142",confidence:61,reason:"Fair price near -157."}],
@@ -68,9 +68,10 @@ const page=(code,title,gid,sport)=>`<!doctype html><html><head><title>${title}</
   await p.reload(); { const t0=Date.now(); while(!(await p.evaluate(()=>Object.keys(__store).some(k=>k.startsWith('pred:')))) && Date.now()-t0<60000) await new Promise(r=>setTimeout(r,500)); }
   log.push('2 with key: claudeCalls='+await p.evaluate(()=>__claude)+' lastReq='+JSON.stringify(await p.evaluate(()=>window.__lastReq)));
   await shot('2-team');
-  for (const [name,x] of [['props',1105],['players',1209],['polls',1300]]) { await p.mouse.click(x,203); await new Promise(r=>setTimeout(r,300)); await p.screenshot({path:`${__dirname}/n-tab-${name}.png`,clip:{x:960,y:60,width:440,height:520}}); }
+  const press=sel=>p.evaluate(q=>{const el=document.getElementById('real-predictor')?.shadowRoot.querySelector(q); if(el) el.click(); return !!el;},sel);
+  for (const name of ['props','players','polls']) { await press(`[data-tab="${name}"]`); await new Promise(r=>setTimeout(r,300)); await p.screenshot({path:`${__dirname}/n-tab-${name}.png`,clip:{x:960,y:60,width:440,height:520}}); }
   log.push('2b requests: '+JSON.stringify(await p.evaluate(()=>window.__reqs)));
-  await p.mouse.click(1209,203); await new Promise(r=>setTimeout(r,300)); await p.screenshot({path:__dirname+'/tab-players2.png',clip:{x:960,y:60,width:440,height:420}});
+  await press('[data-tab="players"]'); await new Promise(r=>setTimeout(r,300)); await p.screenshot({path:__dirname+'/tab-players2.png',clip:{x:960,y:60,width:440,height:420}});
   // 2c) a model that refuses the schema: falls back to plain JSON
   await p.evaluate(()=>{window.__refuseSchema=true; window.__reqs=[]; Object.keys(__store).filter(k=>k.startsWith('pred:')).forEach(k=>delete __store[k]); sessionStorage.setItem('gm',JSON.stringify(__store));});
   await p.evaluate(()=>sessionStorage.setItem('refuse','1'));
@@ -85,7 +86,7 @@ const page=(code,title,gid,sport)=>`<!doctype html><html><head><title>${title}</
   await p.goto('https://www.realapp.com/ReportPost1'); await new Promise(r=>setTimeout(r,1500));
   log.push('3c pinned on post page: '+await panelText());
   // 3d) unpin (click the pin) -> panel goes away off the game page
-  await p.mouse.click(1352,83); await new Promise(r=>setTimeout(r,800));
+  await press('[data-act="pin"]'); await new Promise(r=>setTimeout(r,800));
   log.push('3d after unpin: '+await panelText()+' pinnedSetting='+await p.evaluate(()=>GM_getValue('settings').pinned));
   await p.goto('https://www.realapp.com/nba'); await new Promise(r=>setTimeout(r,1200));
   log.push('3e unpinned on home: '+await panelText());
