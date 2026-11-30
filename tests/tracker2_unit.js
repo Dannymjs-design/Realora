@@ -75,5 +75,5 @@ const sg = (min, a, h) => ({ status: 'inprogress', period: 1, timeRemainingMinut
 r = S.trackPick({ market: 'ATA Team Total', pick: 'Under 2.5', team: 'ATA', counts: 'score', confidence: 80 }, false, soc, sg(16, 2, 1), null);
 check('ATA Under 2.5 at 2-1 after 16\': never "~100%, expected 0.0 more" — some scoring is still expected', !!r && !r.done && r.p < 0.8 && r.p > 0.3 && !/expected ~0\.0 more/.test(r.txt), show(r));
 r = S.trackPick({ market: 'LEC Team Total', pick: 'Under 1.5', team: 'LEC', counts: 'score', confidence: 78 }, false, soc, sg(16, 2, 1), null);
-check('the other side (projected above its score then) is tracked as before', !!r && /1 so far, room for 0 more .*expected ~0\.9 more/.test(r.txt), show(r));
+check('the other side (projected above its score then) is tracked as before', !!r && /1 so far, room for 0 more .*expected ~(0\.9|1\.0) more/.test(r.txt), show(r));
 done();

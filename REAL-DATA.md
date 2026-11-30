@@ -1,0 +1,84 @@
+# What Real offers — every endpoint and field found (Real Predictor 1.19)
+
+How this list was made:
+
+1. **The script's own reads** (signed in, in your browser): everything `collect()` asks Real for.
+2. **A crawl of Real's web app as a signed-out visitor**, all 11 sports (NFL, college football, NBA, WNBA, men's and women's college
+   basketball, NHL, MLB, college baseball, soccer, tennis): the home and day slates, game pages (Feed, Game and both team tabs),
+   live, finished and upcoming games, player box-score pages, team pages, play pages, tag pages, polls, news and comments — recording
+   every request the app made: **about 40 distinct endpoints (58 URL patterns)**, about 300 response samples. Only navigation was clicked (never a poll option,
+   vote, comment box, prediction or check-in); every request the app made was a GET.
+
+Signed out, Real answers 401 for ratings, the home menu and prediction embeds and 400 for roster stats; those are covered by the
+script's signed-in reads. **Not done from here: watching a signed-in session** — that needs your own Chrome (see CLAUDE.md, Testing).
+
+Rules the script keeps: **GET only**, two requests at a time with gaps, back-off on 429, finished games read once and kept.
+
+## 1. Endpoints the script reads
+
+| Endpoint | What is taken from it | Kept |
+|---|---|---|
+| `/games/{id}/sport/{s}/light` | the game: score, clock, period, status, season type, **series state, rankings, week, channel, context ("Agg 2-1"), competition code** (new), possession, NFL down / distance, Real's live notices and situational insights, clutch flag, bonus, timeouts | live |
+| `/games/{id}/sport/{s}/situational-insight?id&revision` | detail behind up to three live insights (personnel, run / pass by down, success rate) | live |
+| `/games/{id}/sport/{s}/stats` | player box scores (every column, `started`, minutes, fouls, **performance tags** (new)); team box scores (every column; soccer also **line-up with formation, bench with sub-on minutes, the map of sub-off / sub-on minutes** (new)); period scores; **game details: stadium, stage, referee / umpires, roof, temperature, wind** (new); **scorers with minutes, red cards, stage name, NHL three stars** (new); in-game injuries, runs, lead changes; previous meetings (tennis: set by set, new) | finished games once |
+| `/games/{id}/sport/{s}/players` | both squads: position, injury status, season averages, Real rankings, **birth date, height, weight, foot / hand details, experience** (new, when present) | per reading |
+| `/games/{id}/sport/{s}/posts`, `/polls/{id}` | Real's polls and posts for the game (crowd votes) | per reading |
+| `/comments/type/game/entity/{id}?sport`, `/comments/type/post/entity/{id}?sport` | what people say about this game, the most-discussed posts (now up to 6), and each side's last two games (now 30 comments each, longer) | finished games once |
+| `/games/{id}/sport/{s}/gamelineup` | Real's confirmed line-up | per reading |
+| `/games/{id}/sport/{s}/plays` | the latest plays (live) | live |
+| `/games/{id}/sport/{s}/momentum` | minute-by-minute score and momentum of 20 games a side, head-to-heads, tonight | finished games once |
+| `/games/{id}/sport/{s}/feed?version=2&view=all&viewFrame=default` | **every play** of each side's last 6 games (10 in baseball) and tonight's. Used before for counts by period, droughts, runs and Real's play ratings. **New: scoring plays with Real's tags and distance; tag counts; football downs, distance, drives, EPA, field position, throw direction, YAC; hockey shot type, distance, x / y, zone faceoffs, penalty kind and minutes; baseball batter side, pitcher hand, every pitch (type, speed, call), hit data (exit velocity, xBA, trajectory), runners; soccer shot xG, distance, passes in the build-up, cards, substitutions, long possessions, VAR; basketball clutch time, assisted baskets, shot distance.** Tennis (new): every point — server, winner, ace, double fault, first-serve fault, break — of each player's last 8 matches and tonight's | finished games once |
+| `/games/{id}/sport/{s}/feed?version=2&view=top&viewFrame=default` | Real's top plays per period | finished games once |
+| `/games/{id}/sport/{s}/shotchart` (basketball), `/scorebook` (baseball) | every shot by zone; every plate appearance, **batting order** (new use) | finished games once |
+| `/games/{id}/sport/{s}/teamselect` | which side Real's fans back | per reading |
+| `/tags/{id}/sport/{s}/info` (new) | Real's name for a play tag or badge (corner kick, power play, pick six, double-double…) and how often Real has used it. At most 90 new names a reading, those on scoring plays first | for good |
+| `/teams/{id}/sport/{s}` | city and full name | per reading |
+| `/teams/{id}/sport/{s}/recentgames`, `/schedule?season` (this and last), `/seasonfeed?season` | results, dates, venue, opponent; **upcoming games and each game's competition; season numbers split by competition** (new use, soccer) | per reading |
+| `/teams/{id}/sport/{s}/roster/stats?gameId` | season stat tables for the roster | per reading |
+| `/teams/sport/{s}/compare?…`, `/teamstretch/{id}/stats?…` | team strength with league ranks; home / away and last-10 splits | per reading |
+| `/teamstandings/sport/{s}` and `…/conference/{c}/division/{d}` | standings, strength of schedule, the league's scoring level (soccer goals model) | per reading |
+| `/rankings/sport/{s}/entity/{team or player}/ranking/{primary, secondary, tertiary}` | Real's power ratings: season, 30-day, 7-day | 3 hours |
+| `/players/{id}/sport/{s}/seasonfeed` | each key player's game log (every column, started, played, minutes, **game scores, season type, numbers by competition** — new use), season averages with ranks | per reading |
+| `/players/{id}/sport/mlb/hitchart?season` | every batted ball: exit velocity, launch angle, xBA | per reading |
+| `/playerstretch/{id}/stats?…` | each prop player's split at this venue and against this opponent (this season and last) | per reading |
+| `/odds/markets?sport&gameId` | **the lines only (numbers), for the picks step.** Never prices, and never shown to the reading | per reading |
+| `/games/{s}/day/{day}` | the day's games (to find and grade them) | — |
+
+## 2. Endpoints the app uses that the script does not read — and why
+
+| Endpoint | What it holds | Why not |
+|---|---|---|
+| `/playerboxscores/{id}?version`, `/playerboxscores/{id}/light` | one player's game page: his plays, a hockey shot chart, performance data, breakout periods | one request per player per game (hundreds a reading). The same plays already arrive in the game's All-plays feed, which is read |
+| `/comments/type/playerboxscore/entity/{id}`, `/comments/type/play/entity/{id}`, `/comments/type/news/entity/{id}` | comments under a player's game, a single play, a news item | one request each; the game chat, post comments and past-game comments already read carry the availability talk |
+| `/news/{id}` | a news item (trade, signing) with its player and team | the app only loads these one by one from links; there is no list to read them from without posting or searching |
+| `/plays/{id}?type&version` | one play in full | already in the All-plays feed |
+| `/tags/{id}/sport/{s}/items/top`, `/items/recent` | the league's top or latest plays / performances carrying a tag | league-wide lists, not about this game; the tag's name and count (read) are what help |
+| `/players/{id}/sport/{s}` | a player card: birth date, height, weight, foot / hand, draft, rankings | the same fields come with the game's player list; one request per player otherwise |
+| `/home/{s}/next`, `/home/{s}/day/next`, `/livefeed/all/feed`, `/homemenu`, `/groupunseeninfo` | the slate, the cross-sport live ticker, menus | not about the game being read |
+| `/games/{id}/sport/{s}/stadiumsvg` | a drawing of the stadium | no numbers in it |
+| `/games/playerratingcontest/…`, `/predictions/positionembed/{id}`, `/userpasses/…`, `/polls/{s}/userstreak/{id}`, `/intellisearch/…`, `/team/embedinfo/…`, `/players/embedinfo/…` | contests, your predictions, passes, streaks, search | account and game features — the script never touches predictions, contests or anything that posts |
+
+## 3. Looked for and not found in Real's data
+
+- **Weather for football and basketball** — not in any game's details seen (baseball lists roof, temperature and wind every game; soccer lists
+  stadium, stage and referee). The WEATHER section passes on whatever a game's details hold, so it appears the moment Real lists it.
+- **Referee / umpire records** — Real names the officials, with no history for them.
+- **Minutes restrictions** — none published; MINUTES WATCH infers them from the logs.
+- **Left / right splits, pitch mix, serve and return numbers, fourth-down decisions, clutch stats, shot quality, set-piece goals** —
+  not offered as tables; all are now built from the play-by-play.
+- **College baseball pitch tracking** — the college feed has no pitcher hand, batter side or pitch data.
+- **Travel distance, time zones** — not offered; TRAVEL & SCHEDULE SQUEEZE uses home / away runs and days between games.
+
+## 4. Field reference for the play-by-play (All-plays feed)
+
+Every play: `type`, `label`, `detail`, `period`, clock, `points`, `distance`, `teamId`, `primaryPlayerId`, `secondaryPlayerId`, `value`
+(Real's rating), `tags` (numeric ids → names via `/tags/{id}/sport/{s}/info`), `homeTeamScore`, `awayTeamScore`, `additionalInfo`:
+
+| Sport | `additionalInfo` fields used |
+|---|---|
+| Football | `down`, `distanceToGo`, `yardsToEndzone`, `driveSequence`, `possessionTeamId`, `epa`, `yac`, `fieldLocation`, `kneel`, `noPlay` |
+| Hockey | `x`, `y`, `zone`, `penaltyMinutes` (shot type is `detail`: wrist, snap, slap, tip-in, backhand…) |
+| Baseball (MLB) | `batSide`, `pitchHand`, `isHit`, `hitData` {`exitVelocity`, `xba`, `trajectory`}, `runners` [{`startBase`}], `pitches` [{`type`, `speed`, `call`, `label`}] |
+| Soccer | `expectedValues` (stat type 23 = xG of the shot), `numPasses`; cards, substitutions, long possessions and VAR checks are play types |
+| Basketball | shot `distance`, `points`, the score at the time (clutch), `secondaryPlayerId` on a made basket (the pass) |
+| Tennis | games: `server`, `isBreak`, `isTiebreak`, `points` [{`server`, `winner`, `isAce`, `isDoubleFault`, `firstServeFault`, running score}]; sets: `setNumber`, `setGamesAway`, `setGamesHome`, `isTiebreak`, `durationDisplay` |

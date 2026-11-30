@@ -2,11 +2,12 @@
 // the inner functions a test asks for by name — so a test exercises the script's real wiring, not a copy of one function.
 //   const { load, check, done } = require('./_script');
 //   const S = load(['calibrate', 'getLearn', 'settings', 'cur'], { settings: { minConf: 60 } });
-// Timers never fire and nothing is ever sent anywhere: fetch and GM_xmlhttpRequest are stubs that fail loudly if called.
+// Timers never fire and nothing is ever sent anywhere: fetch fails loudly if called, and so does GM_xmlhttpRequest unless the test
+// hands in a stand-in Claude (opts.claude) — which answers locally, nothing leaves the machine.
 const fs = require('fs'), path = require('path');
 const FILE = path.join(__dirname, '..', 'real-predictor.user.js');
 
-function load(names, store = {}) {
+function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
   const src = fs.readFileSync(FILE, 'utf8');
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
@@ -16,7 +17,8 @@ function load(names, store = {}) {
   const win = { fetch: nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc };
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
-    k => store[k], (k, v) => { store[k] = v; }, () => Object.keys(store), k => { delete store[k]; }, () => {}, nope('GM_xmlhttpRequest'),
+    k => store[k], (k, v) => { store[k] = v; }, () => Object.keys(store), k => { delete store[k]; }, () => {},
+    opts.claude ? o => { const body = JSON.parse(o.data); Promise.resolve().then(() => o.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(opts.claude(body)) }] }) })); } : nope('GM_xmlhttpRequest'),
     { script: { version: 'test' } }, () => 0, () => 0);
   out.store = store;
   return out;

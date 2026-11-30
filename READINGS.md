@@ -1,0 +1,516 @@
+# Readings and where each one is used — Real Predictor 1.19
+
+One table per sport. Readings (sections of the briefing) down the side; projections across the top.
+
+- **●** the reading feeds that projection (the reading prompt directs it there, and the picks step prices the market from the reading's projected score, score by part, team numbers, yes/no chances and player lines)
+- **◉** (live column) it also has its own "tonight so far" line in an in-game reading
+- **Script's own maths** — where the script itself computes with it (model, live tracker, safer lines, hit rates, calibration), not just Claude
+- **NEW** marks readings added in 1.19
+
+How a reading reaches each projection: the reading step sees the whole briefing and returns the winner, the projected score, **the score by half / quarter / period**, **each side's team numbers** (corners, cards, shots, threes, sacks…), **its own chance for the yes/no markets**, and every player's full stat line (the Projections tab). The picks step never sees the briefing — only that reading and Real's lines — so those three tables (new in 1.19) are what carry the readings into halves / periods and the other markets. Safer lines are priced from the same projections; in soccer the script prices them itself, one whole goal at a time.
+
+## Soccer
+
+16 new readings, 28 existing. Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| **NEW** SCORING MODEL (the script's own goals model: attack / defence vs the league, home / away, game state, red cards, tonight's xG) | ● | ● | ● | ● | ● | ● |  |  | ● | ◉ | blended into the projected score; live tracker "expected more"; price check; 88% cap; safer lines |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| FINISHING & KEEPING LUCK (goals vs xG) | ● |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** MINUTES WATCH (limits after a return, ceilings, minutes in one-sided games) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| **NEW** LINE-UPS, FORMATION & BENCH (confirmed XI vs the usual one, missing regulars, change of shape, the bench) | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| **NEW** SUBSTITUTIONS (when each side changes, who comes off and on; tonight's changes) |  |  |  |  | ● |  | ● | ● | ● | ◉ | live tracker: a player subbed off or sent off adds nothing more |
+| **NEW** GOALS: WHEN THEY COME (quarter-hours, halves, first goal, late goals, reaction to going behind) | ● |  | ● |  | ● | ● |  |  | ● | ● |  |
+| **NEW** DISCIPLINE (cards for and against, reds, tonight's referee) | ● |  | ● |  |  | ● | ● |  | ● | ● | red cards cut / lift each side's rate in the goals model and the tracker |
+| **NEW** COMPETITION (league or cup, stage, two-legged ties; results and season numbers by competition, for the side and each player) | ● | ● | ● | ● |  |  | ● | ● |  | ● |  |
+| **NEW** SHOTS IN DETAIL (every shot: xG, big chances, distance, headers, build-up, quarter-hours; cards and changes by minute) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ | tonight's xG nudges the live rate (never the goals themselves) |
+
+## NBA
+
+13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| SCORING MODEL (the script's own points model) |  | ● | ● | ● | ● |  |  |  | ● | ◉ | blended into the projected score (weights learned from graded games) |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PACE & EFFICIENCY (per 100 possessions, four factors) |  | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| SHOT PROFILE (shot charts: zones for and allowed) |  |  | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** MINUTES WATCH (limits after a return, ceilings, minutes in one-sided games) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** STARTERS, BENCH & ROTATION (usual five vs tonight's, bench share, depth) | ● | ● | ● |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW** THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and swing, FT rate, fouls, paint / fast break / second chance) |  | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
+| **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+
+## WNBA
+
+13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| SCORING MODEL (the script's own points model) |  | ● | ● | ● | ● |  |  |  | ● | ◉ | blended into the projected score (weights learned from graded games) |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PACE & EFFICIENCY (per 100 possessions, four factors) |  | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| SHOT PROFILE (shot charts: zones for and allowed) |  |  | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** MINUTES WATCH (limits after a return, ceilings, minutes in one-sided games) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** STARTERS, BENCH & ROTATION (usual five vs tonight's, bench share, depth) | ● | ● | ● |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW** THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and swing, FT rate, fouls, paint / fast break / second chance) |  | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
+| **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+
+## Men's college basketball
+
+13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| SCORING MODEL (the script's own points model) |  | ● | ● | ● | ● |  |  |  | ● | ◉ | blended into the projected score (weights learned from graded games) |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PACE & EFFICIENCY (per 100 possessions, four factors) |  | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| SHOT PROFILE (shot charts: zones for and allowed) |  |  | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** MINUTES WATCH (limits after a return, ceilings, minutes in one-sided games) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** STARTERS, BENCH & ROTATION (usual five vs tonight's, bench share, depth) | ● | ● | ● |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW** THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and swing, FT rate, fouls, paint / fast break / second chance) |  | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
+| **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+
+## Women's college basketball
+
+13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| SCORING MODEL (the script's own points model) |  | ● | ● | ● | ● |  |  |  | ● | ◉ | blended into the projected score (weights learned from graded games) |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PACE & EFFICIENCY (per 100 possessions, four factors) |  | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| SHOT PROFILE (shot charts: zones for and allowed) |  |  | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** MINUTES WATCH (limits after a return, ceilings, minutes in one-sided games) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** STARTERS, BENCH & ROTATION (usual five vs tonight's, bench share, depth) | ● | ● | ● |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW** THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and swing, FT rate, fouls, paint / fast break / second chance) |  | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
+| **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+
+## NFL
+
+11 new readings, 29 existing. Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND.
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| USAGE TREND (snaps, routes, targets, carries, air yards) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PER-PLAY EFFICIENCY |  |  | ● | ● |  |  | ● | ● | ● | ● |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| **NEW** SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks and pressure, penalties, possession) | ● | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** GAME SCRIPT (run / pass split in wins, losses, ahead and behind at the half) |  |  | ● |  | ● |  | ● | ● | ● | ● |  |
+| **NEW** DOWN BY DOWN, DRIVES & BIG PLAYS (EPA by down, 3rd down by distance, 4th-down decisions, points per drive, explosive plays, throw direction, YAC, FG range) |  | ● | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+
+## College football
+
+11 new readings, 29 existing. Weather and wind: passed on whenever Real lists them; none seen for college football. Snap counts and routes are thinner than in the NFL (Real has fewer advanced columns).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| USAGE TREND (snaps, routes, targets, carries, air yards) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PER-PLAY EFFICIENCY |  |  | ● | ● |  |  | ● | ● | ● | ● |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| **NEW** SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks and pressure, penalties, possession) | ● | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** GAME SCRIPT (run / pass split in wins, losses, ahead and behind at the half) |  |  | ● |  | ● |  | ● | ● | ● | ● |  |
+| **NEW** DOWN BY DOWN, DRIVES & BIG PLAYS (EPA by down, 3rd down by distance, 4th-down decisions, points per drive, explosive plays, throw direction, YAC, FG range) |  | ● | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+
+## NHL
+
+13 new readings, 28 existing. The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back.
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| GOALIES, SPECIAL TEAMS & LUCK (who is in net, PP / PK, PDO) | ● |  | ● | ● |  | ● | ● | ● | ● | ● |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** MINUTES WATCH (limits after a return, ceilings, minutes in one-sided games) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| **NEW** SHOTS, FACEOFFS & DISCIPLINE (shot and attempt share, faceoffs, PP chances for and against, finishing) | ● |  | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW** SHOT QUALITY, ZONES & PENALTIES (shot types, distance, slot, zone faceoffs, penalties by kind, giveaways by zone) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** GOALIE REST (who started when, save rates, back-to-back flag) | ● |  | ● | ● |  |  | ● | ● | ● | ● |  |
+| **NEW** THREE STARS (who Real named in recent games) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+
+## MLB
+
+10 new readings, 30 existing. Weather, wind, roof and the umpires come straight from Real's game details (listed in every MLB game seen).
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PITCHING STAFF & PARK (starters, rotation, bullpen workload, runs at this park) | ● |  | ● | ● | ● |  | ● | ● | ● | ● |  |
+| PLATE APPEARANCES (scorebooks: times through the order, batted balls) |  |  | ● | ● | ● |  | ● | ● | ● | ● |  |
+| CONTACT QUALITY (every batted ball: exit velocity, launch angle, xBA) |  |  | ● | ● |  |  | ● | ● | ● | ● |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| **NEW** LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (vs LHP / RHP, by batter side, every pitcher's hand, mix, velocity, whiffs; contact; RISP) | ● |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| **NEW** BATTING ORDER (who usually hits where) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+
+## College baseball
+
+9 new readings, 29 existing. Real's college-baseball play-by-play carries no pitch tracking, pitcher hand or batter side, so the left / right and pitch-mix reading is MLB-only.
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
+| REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| TEAM STRENGTH (season, league ranks) | ● | ● | ● | ● |  | ● |  |  |  | ● |  |
+| TEAM SPLITS (home / away, last 10) | ● | ● | ● | ● | ● |  |  |  |  | ● |  |
+| {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
+| TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
+| SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
+| WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
+| MINUTES / ICE TIME & ROLE TREND |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| PITCHING STAFF & PARK (starters, rotation, bullpen workload, runs at this park) | ● |  | ● | ● | ● |  | ● | ● | ● | ● |  |
+| PLATE APPEARANCES (scorebooks: times through the order, batted balls) |  |  | ● | ● | ● |  | ● | ● | ● | ● |  |
+| GAME FLOW (how recent games unfolded) | ● | ● | ● |  | ● | ● |  |  |  | ● |  |
+| HEAD-TO-HEAD (this season and last) | ● | ● | ● |  | ● |  |  |  |  | ● |  |
+| HEAD-TO-HEAD LINEUPS (who played when they last met) | ● | ● |  |  |  |  | ● |  |  | ● |  |
+| MINUTE BY MINUTE (games in the same spot, scoring by stretch, live pace) | ● | ● | ● | ● | ● |  |  |  | ● | ◉ |  |
+| PLAY BY PLAY (every play by period: attempts, droughts, runs, Real's play ratings) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
+| REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** RESULTS PROFILE (how often games are close, lopsided, high, low; soccer: both teams to score, clean sheets, draws) |  | ● | ● | ● |  | ● |  |  | ● | ● |  |
+| **NEW** TRAVEL & SCHEDULE SQUEEZE (road trips, home stands, games packed together, what comes next) | ● | ● | ● |  | ● |  | ● | ● |  | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** REAL'S PLAY TAGS (how Real labels each side's plays, and how often they score) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
+| **NEW** BATTING ORDER (who usually hits where) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+
+## Tennis
+
+5 new readings, 9 existing. Tennis has no team tables on Real; the serve-and-return reading is built from every point of each player's last 8 matches.
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
+| STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
+| {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
+| WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| KEY PLAYERS — LAST GAMES (logs, season averages, venue and vs-opponent splits) |  |  |  |  |  |  | ● | ● | ● | ● | hit rates are recounted from these logs — and, new, again at tonight's venue |
+| YOUR TRACK RECORD (graded games) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● | calibration of every confidence, never past what the pick's own projection supports |
+| **NEW** WEATHER, VENUE & OFFICIALS (whatever Real lists: roof, temperature, wind, stadium, referee / umpires, the occasion) |  |  | ● | ● | ● | ● | ● | ● | ● | ● |  |
+| **NEW** STAKES & SETTING (play-off series state, pre-season, rankings, week; what kind of games the form came from) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
+| **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW** MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round, seeds; sets, tiebreaks, deciders, form on this surface; meetings set by set) | ● | ● | ● |  | ● | ● | ● | ● | ● | ◉ |  |
+| **NEW** SERVE & RETURN (first serve in, points behind each serve, aces, double faults, holds, breaks, break points) | ● | ● | ● |  | ● | ● | ● | ● | ● | ◉ |  |

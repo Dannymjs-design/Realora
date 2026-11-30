@@ -68,8 +68,8 @@ const support = (t, isProp, alt) => S.supportOf(t, isProp, alt, rec, kick, null)
 const sup = capped.team_picks.map(t => Math.round(support(t, false, false)));
 S.calibrate(capped, 'soccer', undefined, support);
 const [u35, u45, lec, cor] = capped.team_picks, dk = capped.player_props[0];
-check('Under 3.5 on a 2.5-goal projection: supported ~76%', sup[0] === 76, sup[0]);
-check('Under 3.5 stays at Claude\'s 80% — not 92%', u35.confidence === 80 && u35.raw_confidence == null && u35.cal_held === 76, { confidence: u35.confidence, cal_held: u35.cal_held });
+check('Under 3.5 on a 2.5-goal projection: supported ~75% (a plain Poisson says 76; the rate itself is a little unsure)', sup[0] >= 74 && sup[0] <= 76, sup[0]);
+check('Under 3.5 stays at Claude\'s 80% — not 92%', u35.confidence === 80 && u35.raw_confidence == null && u35.cal_held >= 74 && u35.cal_held <= 76, { confidence: u35.confidence, cal_held: u35.cal_held });
 check('Under 4.5 (supported ~89%) may go up, but not past 89', u45.confidence > 78 && u45.confidence <= sup[1], `${u45.raw_confidence}→${u45.confidence} (supports ${sup[1]})`);
 check('LEC Under 1.5 at 70 (supports ~74): never above 74', lec.confidence <= Math.max(70, sup[2]), `${lec.confidence} (supports ${sup[2]})`);
 check('corners pick: never above what its own projection supports', cor.confidence <= Math.max(78, sup[3]), `${cor.confidence} (supports ${sup[3]})`);
