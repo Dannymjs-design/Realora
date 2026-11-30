@@ -1,0 +1,62 @@
+const puppeteer=require('puppeteer');
+const fs=require('fs');
+const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('}, 60000);','}, 2500);').replace('Date.now() - lastLiveCheck < 115000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
+// the halftime reading from your screenshot (Sacramento State @ Hawai'i, 10-10 at the half)
+const half={summary:'Level 10-10 at the half; low-scoring second half expected.',winner:{team:"Hawai'i",win_probability:57,projected_score:'SAC 19 - HAW 23'},projected_points:{away:19.4,home:22.6},
+  team_picks:[{market:'HAW Total Points (live)',pick:'Under 22.5',confidence:52,alt_pick:'Under 27.5',alt_confidence:83,reason:'r',against:'a'},
+    {market:'Total Points (live)',pick:'Over 39.5',confidence:52,alt_pick:'Over 33.5',alt_confidence:82,reason:'r',against:'a'},
+    {market:'2nd Half Total Points (own line)',pick:'Over 20.5',confidence:51,alt_pick:'Over 14.5',alt_confidence:82,reason:'r',against:'a'},
+    {market:'Spread (live)',pick:'Sacramento State +3.5',confidence:60,alt_pick:'Sacramento State +9.5',alt_confidence:80,reason:'r',against:'a'},
+    {market:'Moneyline',pick:"Hawai'i",confidence:57,reason:'r'},
+    {market:'Race to 20 points',pick:"Hawai'i",confidence:66,reason:'r'},
+    {market:'3rd Quarter Total',pick:'Over 6.5',confidence:70,reason:'r'},
+    {market:'Total Points (main)',pick:'Over 47.5',confidence:65,reason:'r'},
+    {market:'Total Points (main)',pick:'Under 45.5',confidence:64,reason:'r'}],
+  player_props:[{player:'Brian Salazar',market:'Passing Yards',line:'160.5',pick:'under',projection:150,range_low:120,range_high:190,confidence:52,alt_line:'Under 174.5',alt_confidence:88,reason:'r'},
+    {player:'Titan Lacaden',market:'Receptions (own line)',line:'3.5',pick:'over',projection:5,range_low:3,range_high:8,confidence:58,alt_line:'4.5',alt_confidence:86,reason:'r'}],
+  player_projections:[],key_factors:['k'],risks:['r'],poll_picks:[]};
+const second={...JSON.parse(JSON.stringify(half)),summary:'Second look after the scoreless third.',projected_points:{away:15.5,home:18},team_picks:[{market:'Total Points (live)',pick:'Under 39.5',confidence:74,rechecked:true,reason:'r'},{market:'Spread (live)',pick:'Sacramento State +9.5',confidence:84,rechecked:true,reason:'r'}],player_props:[]};
+const T={13:{id:13,key:'SAC',name:'Sacramento State'},11:{id:11,key:'HAW',name:"Hawai'i"}};
+const game={id:555,sport:'ncaaf',season:2026,status:'inprogress',awayTeamId:13,homeTeamId:11,dateTime:new Date(Date.now()-5400e3).toISOString(),period:2,timeRemainingMinutes:0,timeRemainingSeconds:0,awayTeamScore:10,homeTeamScore:10,isClosed:false,gameEndDateTime:null,periodName:'Half'};
+const page=`<!doctype html><html><head><title>Sacramento State vs Hawaii | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/555/sport/ncaaf/feed',{headers:{'real-request-token':'t'+Date.now()}}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`;
+(async()=>{
+  const b=await puppeteer.launch({args:['--no-sandbox']});
+  const p=await b.newPage(); await p.setViewport({width:1400,height:1300});
+  const errs=[]; p.on('pageerror',e=>errs.push(String(e))); const methods=new Set();
+  await p.setRequestInterception(true);
+  p.on('request',r=>{const u=r.url();
+    if(u.startsWith('https://www.realapp.com/')) return r.respond({contentType:'text/html',body:page});
+    if(u.startsWith('https://web.realapp.com/')){const cors={'access-control-allow-origin':'*','access-control-allow-headers':'*'};
+      if(r.method()==='OPTIONS') return r.respond({status:204,headers:cors,body:''}); methods.add(r.method());
+      const path=u.split('?')[0]; let body={};
+      if(/\/light/.test(path)) body={game};
+      else if(/\/games\/555\/sport\/ncaaf\/stats$/.test(path)) body={gameBoxScore:{periods:[],teamBoxScores:[]},playerBoxScores:[{teamId:13,playerId:7,player:{firstName:'Brian',lastName:'Salazar Jr'},statValues:[{label:'c/att',value:'7/17'},{label:'pyds',value:108}]},{teamId:11,playerId:8,player:{firstName:'Titan',lastName:'Lacaden'},statValues:[{label:'rec',value:2},{label:'reyds',value:21}]}]};
+      else if(/\/players$/.test(path)) body={players:[{id:7,teamId:13,firstName:'Brian',lastName:'Salazar Jr',position:'QB',team:T[13]},{id:8,teamId:11,firstName:'Titan',lastName:'Lacaden',position:'WR',team:T[11]}]};
+      else if(/recentgames/.test(path)) body={games:[{id:900,sport:'ncaaf',status:'final',isClosed:true,dateTime:'2026-11-20T00:00:00Z',homeTeamId:11,awayTeamId:13,homeTeam:T[11],awayTeam:T[13],homeTeamScore:24,awayTeamScore:20}]};
+      return r.respond({contentType:'application/json',headers:cors,body:JSON.stringify(body)});}
+    return r.continue();});
+  await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'{"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60}}');
+    window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=JSON.parse(sessionStorage.getItem('calls')||'[]');
+    window.GM_xmlhttpRequest=o=>{const body=JSON.parse(o.data);const u=body.messages[0].content;const sl=u.indexOf('# SECOND LOOK');
+      window.__calls.push({second:sl>=0?u.slice(sl,sl+900):null});sessionStorage.setItem('calls',JSON.stringify(window.__calls));
+      const out=window.__calls.length<=2?HALFP:SECONDP;
+      setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(out)}]})}),300)};window.HALFP=HALF_J;window.SECONDP=SECOND_J;`.replace('HALF_J',JSON.stringify(half)).replace('SECOND_J',JSON.stringify(second)));
+  await p.evaluateOnNewDocument(script);
+  const calls=()=>p.evaluate(()=>window.__calls.length);
+  const log=[];
+  await p.goto('https://www.realapp.com/HawSacGame1'); { const t0=Date.now(); while((await calls())<2 && Date.now()-t0<60000) await new Promise(r=>setTimeout(r,500)); await new Promise(r=>setTimeout(r,2500)); }
+  log.push('A halftime reading made: calls='+await calls()+' saved='+JSON.stringify(await p.evaluate(()=>Object.keys(__store).filter(k=>k.startsWith('pred:')))));
+  await new Promise(r=>setTimeout(r,5000));
+  const dg=await p.evaluate(()=>__store.diag);
+  log.push('B problem log: '+Object.values(dg.items).map(it=>`[${it.kind}] x${it.n} — ${it.detail}`).join('\n   '));
+  await p.evaluate(()=>{const b=document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="diag"]'); b&&b.click();}); await new Promise(r=>setTimeout(r,400));
+  await p.screenshot({path:__dirname+'/diag.png',clip:{x:960,y:60,width:440,height:900}});
+  await p.evaluate(()=>{window.__clip=null; window.GM_setClipboard=(t)=>{window.__clip=t}; try{Object.defineProperty(navigator,'clipboard',{value:{writeText:t=>{window.__clip=t;return Promise.resolve();}}});}catch(e){} const b=document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="diagCopy"]'); b&&b.click();}); await new Promise(r=>setTimeout(r,500));
+  const clip=await p.evaluate(()=>window.__clip||'');
+  log.push('C copied report ('+clip.length+' chars):\n'+clip.slice(0,1400));
+  log.push('   has API key? '+/sk-ant/.test(clip)+' · has Real token? '+/real-request-token|tok-/.test(clip));
+  log.push('errors '+JSON.stringify(errs)+' · Real methods '+JSON.stringify([...methods]));
+  console.log(log.join('\n')); await b.close();
+})();
