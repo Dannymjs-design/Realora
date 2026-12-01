@@ -2,13 +2,21 @@
 
 **Real Predictor**: a Tampermonkey userscript for [realapp.com](https://www.realapp.com). It reads a game's data from Real, asks Claude (with your own
 Anthropic API key) for a reading and picks, and shows them in a panel: team picks, player props, full player projections, polls,
-a live tracker, and a track record that grades every finished game and feeds what it learns into the next reading.
+a live tracker, and a track record that grades every finished game — the picks, the player projections and the reading's own
+tables (score by part, team numbers, yes / no chances) — and feeds what it learns into the next reading.
 
 ## Install
 
 1. Install the Tampermonkey browser extension.
-2. Open `real-predictor.user.js` and choose **Raw**; Tampermonkey offers to install it.
+2. Open [real-predictor.user.js (raw)](https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js); Tampermonkey offers to install it.
 3. Open a game on realapp.com while signed in, and enter your Anthropic API key in the panel's settings (⚙).
+
+## Updates
+
+The script updates itself: Tampermonkey checks this repository's `main` branch and installs a newer version when there is one
+(about once a day by default; to check now, open the Tampermonkey dashboard, tick the script and choose *Check for userscript
+updates*). Your settings, saved readings and track record stay where they are — they live in Tampermonkey's storage for this
+script, not in the file.
 
 ## What it will and won't do
 
