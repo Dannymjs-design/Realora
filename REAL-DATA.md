@@ -65,6 +65,21 @@ A tennis match's two "teams" are **flags** (`awayTeam: { key: 'USA', name: 'USA'
 flag's id. Since 1.19.2 the script re-points every tennis game, box score and game log so each side is its player; Real is still
 asked for the flag's team page (there is no other way in), and only that player's matches are kept.
 
+## What the final box holds, learned while grading against it (1.20)
+
+- **Period rows** (`gameBoxScore.periods`): "1st"…"4th" (men's college basketball "1st", "2nd"), "H1" / "H2", innings by number followed by
+  "H" and "E" rows (hits and errors), overtime as its own row. Rows not played yet carry null scores. The script only grades against
+  them when they add up to the final score.
+- **Football's team box is in categories**: `td` is *Defensive TDs*, not the team's touchdowns; `sack`, `int`, `tfl`, `pd`, `qbh`, `ff`, `fr`
+  are the defence's; `to` is turnovers given away. A team's touchdowns are on its players' lines: runners and receivers have `td`
+  (with `rutd` / `retd`), a quarterback `ptd` and `rutd` only.
+- **Baseball's team box** has both `so` (its batters' strikeouts) and `k` (its pitchers'), `h/ab` for hits, plus `hits` / `errors` beside the stat list.
+- **Hockey**: `pp%` and `ppo` together give power-play goals; `blks` is blocked shots, `sog` shots on goal.
+- **`stats.stats.teamBoxScoreDisabled`** (women's college basketball) hides the team box on Real's page; the numbers are there and add up.
+- **Soccer**: `metadata.scorers` lists each scorer's minutes ("45'+2") and the sendings-off — the only place a box says who scored first.
+- **Tennis feed**: as loaded by Real's own page it lists only a match's notable games (a break, a tiebreak, a long hold), each point by
+  point — 3 of 21 games in the samples. Set scores are complete (`additionalInfo.*ScoreInfo.setScores`).
+
 ## 3. Looked for and not found in Real's data
 
 - **Weather for football and basketball** — not in any game's details seen (baseball lists roof, temperature and wind every game; soccer lists
