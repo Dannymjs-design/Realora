@@ -58,6 +58,13 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 | `/games/{id}/sport/{s}/stadiumsvg` | a drawing of the stadium | no numbers in it |
 | `/games/playerratingcontest/…`, `/predictions/positionembed/{id}`, `/userpasses/…`, `/polls/{s}/userstreak/{id}`, `/intellisearch/…`, `/team/embedinfo/…`, `/players/embedinfo/…` | contests, your predictions, passes, streaks, search | account and game features — the script never touches predictions, contests or anything that posts |
 
+## Tennis is modelled differently
+
+A tennis match's two "teams" are **flags** (`awayTeam: { key: 'USA', name: 'USA' }`); the players are `awayPlayerId` / `homePlayerId`
+(with `awayPlayer` / `homePlayer` objects on slate games and `matchPlayerBoxScores` in the game feed), and a player's `teamId` is his
+flag's id. Since 1.19.2 the script re-points every tennis game, box score and game log so each side is its player; Real is still
+asked for the flag's team page (there is no other way in), and only that player's matches are kept.
+
 ## 3. Looked for and not found in Real's data
 
 - **Weather for football and basketball** — not in any game's details seen (baseball lists roof, temperature and wind every game; soccer lists
