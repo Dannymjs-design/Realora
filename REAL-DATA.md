@@ -80,6 +80,15 @@ asked for the flag's team page (there is no other way in), and only that player'
 - **Tennis feed**: as loaded by Real's own page it lists only a match's notable games (a break, a tiebreak, a long hold), each point by
   point — 3 of 21 games in the samples. Set scores are complete (`additionalInfo.*ScoreInfo.setScores`).
 
+## How Real's own page refreshes (1.21)
+
+Checked on live game and play pages as a signed-out visitor (Dec 2026), recording every request the page made (GET only, headers never read):
+
+- Real's app reads with `fetch` (never XMLHttpRequest, no WebSocket or other push channel seen).
+- It does **not** react to synthetic `focus`, `visibilitychange`, `online`, `pageshow` or `popstate` events — the "nudge" the script sends when its borrowed sign-in runs out does nothing. It reads again when you move between its pages or tabs, and when its browser tab comes back to the front after a while (then it refetches `/livefeed/all/feed`).
+- When its tab goes to the background it sends `PUT web.realapp.com/timesegments` (its own time-on-page record). That request is the app's, not the script's; the script's own requests are counted in the 🔧 report.
+- Signed out, a live game page makes no requests after it loads. Signed in, the app has been seen polling `/livefeed/all/feed` — which is what keeps the sign-in the script borrows fresh. When it stops for a few minutes the panel now says its live lines are paused.
+
 ## 3. Looked for and not found in Real's data
 
 - **Weather for football and basketball** — not in any game's details seen (baseball lists roof, temperature and wind every game; soccer lists

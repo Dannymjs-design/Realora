@@ -10,7 +10,7 @@ const store = { settings: { minConf: 60, learn: true, apiKey: 'test' },
   // a track record that wants to add about nine points to anything rated 65–69% (as it did on the night)
   'learn:soccer': { games: 40, calibV: 2, rec: {}, calib: { '65-69': { n: 60, hit: 49, sum: 60 * 66 }, '90+': { n: 40, hit: 40, sum: 40 * 93 } }, calibBy: {}, calibScript: {}, statErr: {}, playbook: [], risk: { misses: 0, yes: 0, partly: 0, no: 0 } } };
 const S = load(['settings', 'watchHtml', 'soccerRest', 'stateMult', 'xgTempo', 'goalCurve', 'sideDist', 'trackPick', 'needsGoal', 'supportOf', 'calibrate', 'calibrateScriptAlts', 'priceCheck', 'flipCheck', 'pickSide', 'opposite', 'sorted', 'shownOf',
-  'goalsModel', 'askClaude', 'leftOutHtml', 'againstHtml', 'teamRow', 'cur', 'GOAL_CAP', 'FLIP_MIN', 'calShift', 'getLearn', 'READING_SYSTEM', 'PICKS_SYSTEM'], store,
+  'goalsModel', 'askClaude', 'leftOutHtml', 'againstHtml', 'earlierPlan', 'teamRow', 'cur', 'GOAL_CAP', 'FLIP_MIN', 'calShift', 'getLearn', 'READING_SYSTEM', 'PICKS_SYSTEM'], store,
   { claude: body => (/^You are a sharp/.test(body.system) ? { summary: 's', winner: { team: 'ATA', win_probability: 70, projected_score: 'ATA 3 - LEC 2' }, projected_points: { away: 3.4, home: 2.3 }, player_projections: [], poll_picks: [], key_factors: [], risks: [] } : { team_picks: [], player_props: [] }) });
 const g = (min, a, h, more = {}) => ({ status: 'inprogress', period: min > 45 ? 2 : 1, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, ...more });
 const T = (market, pick, confidence, team = 'game', more = {}) => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a', ...more });
@@ -87,13 +87,16 @@ check('no xG in the live box: nothing is assumed about luck', S.goalsModel({ ...
   check('4. Over 4.5 is not shown as a pick; the pre-game side stays', !shown.includes('Over 4.5') && went.some(h => /Under 3\.5/.test(h.t.pick)), shown.join(' | '));
   S.cur.game = game; S.cur.data = { ...rec, pred: P };
   const watch = S.watchHtml(P.team_picks, false, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  check('4. …under the bar it sits on the watch list, which says whose other side it is', /Over 4\.5 \d\d% → showing Over 3\.5 \(\d\d%\) instead · the other side of your pre-game pick Total Goals: Under 3\.5 \(80% then\)/.test(watch), watch.slice(0, 260));
+  // 1.21: one row per bet — its safer line Over 3.5 is a row above, and it's the other side of a pick you may hold (whose row says so), so the watch list leaves it out
+  check('4. …under the bar it is not repeated on the watch list (its safer line is a row above; the pick it goes against says so)', !/Over 4\.5/.test(watch), watch.slice(0, 260));
   S.settings.minConf = 55; // with a lower bar it would clear the bar — and is still left out, with the reason
   const leftOut = S.leftOutHtml(P.team_picks, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('4. …above the bar it is left out, and the panel says why', /No chasing/.test(leftOut) && /Over 4\.5 \d\d% — the other side of your pre-game pick Total Goals: Under 3\.5 \(80% then\)/.test(leftOut) && /short of the 65% a switch needs/.test(leftOut) && !S.sorted(P.team_picks).show.some(x => !x.promoted && x.pick === 'Over 4.5'), leftOut.slice(0, 260));
   S.settings.minConf = 60;
   const against = [{ what: 'pre-game', slot: 'pre', sport: 'soccer', names, frac: 1, fracRaw: 1, live: null, pred: { projected_points: preShown.pred.projected_points, team_picks: went.filter(h => !h.isProp).map(h => h.t), player_props: [] } }];
   const kept = S.againstHtml({ against }, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const shownNow = S.sorted(P.team_picks).show, withNow = S.againstHtml({ against, sport: 'soccer', names }, false, S.earlierPlan({ against, sport: 'soccer', names }, false, shownNow), shownNow).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  check('4. …and the pre-game Under 3.5 says the latest reading takes the other side (Over 3.5)', /Under 3\.5 80% · the latest reading takes the other side: Over 3\.5 \(\d\d%\)/.test(withNow), withNow.slice(0, 260));
   check('4. the pre-game picks it disagrees with stay in view, tracked live (Under 3.5 with 3 goals in: room for 0 more)', /Your pre-game picks this reading disagrees with · still tracked live/.test(kept) && /Under 3\.5 80% Live: 3 so far, room for 0 more/.test(kept), kept.slice(0, 230));
   const row = S.teamRow({ ...o45, promoted: true }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('4. a switch that does clear the margin is shown with the disagreement spelled out', /Goes against your pre-game pick Total Goals: Under 3\.5 \(80% then\)/.test(row) && /Capped at 88%|Lowered from 95%/.test(row), row.slice(0, 300));

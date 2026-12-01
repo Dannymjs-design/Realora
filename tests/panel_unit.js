@@ -15,11 +15,11 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 // ---- the slipped banner: ATA went 1-0 at 5' and 2-0 at 6'
 const four = reading([T('Total Goals', 'Under 3.5', 80), T('LEC Team Total', 'Under 1.5', 78, 'LEC'), T('ATA Team Total', 'Under 2.5', 76, 'ATA'), T('Both Teams To Score', 'No', 76), T('1st Half Total Goals', 'Under 1.5', 74), T('Moneyline (3-way)', 'Draw', 62),
   T('Total Corners', 'Over 8.5', 66, 'game', 'corners', { projection: 10 })]);
-const banner = html => (text(html).match(/Since this reading, .*?(?=A fresh read|Press Refresh)/) || [''])[0];
+const banner = html => (text(html).match(/\d+ picks? ha(?:ve|s) slipped .*?(?=A fresh read|Press Refresh)/) || [''])[0]; // 1.21: "N picks have slipped — now under 50%, or 20+ points below where they were made"
 const b4 = banner(show(four, live(2, 0, 6)));
 const said = +(b4.match(/(\d+) picks? ha(?:ve|s) slipped/) || [])[1], listed = (b4.match(/→ ~\d+%/g) || []).length;
 check('2-0 after 6\': four picks have slipped (Under 3.5, ATA Under 2.5, BTTS No, the draw)', said === 4, b4.slice(0, 330));
-check('…and lists every one of them (the count matches the list)', said === listed && !/more/.test(b4), `${said} said, ${listed} listed`);
+check('…and lists every one of them (the count matches the list)', said === listed && !/and \d+ more/.test(b4), `${said} said, ${listed} listed`);
 const nine = reading([...Array(9)].map((_, i) => T(`Goals market ${'ABCDEFGHI'[i]}`, `Under ${2.5 + (i % 2)}`, 80 - i)));
 const b9 = banner(show(nine, live(2, 0, 6)));
 const said9 = +(b9.match(/(\d+) picks have slipped/) || [])[1], listed9 = (b9.match(/→ ~\d+%/g) || []).length, more9 = +(b9.match(/and (\d+) more/) || [])[1] || 0;

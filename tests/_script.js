@@ -7,6 +7,7 @@
 const fs = require('fs'), path = require('path');
 const FILE = path.join(__dirname, '..', 'real-predictor.user.js');
 
+const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
   const src = fs.readFileSync(FILE, 'utf8');
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
@@ -14,12 +15,15 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const code = `return ${src.slice(start, end)}\n  return { ${names.join(', ')} };\n})();`;
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
   const doc = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
-  const win = { fetch: nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc };
+  const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
-    k => store[k], (k, v) => { store[k] = v; }, () => Object.keys(store), k => { delete store[k]; }, () => {},
-    opts.claude ? o => { const body = JSON.parse(o.data); Promise.resolve().then(() => o.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(opts.claude(body)) }] }) })); } : nope('GM_xmlhttpRequest'),
-    { script: { version: 'test' } }, () => 0, () => 0);
+    k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, () => {}, // (values are copied both ways, as Tampermonkey stores them)
+    opts.claude ? o => { const body = JSON.parse(o.data); Promise.resolve().then(() => { const ans = opts.claude(body); // { __networkError } / { __status } stand for a failed call
+      if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });
+      if (ans && ans.__status) return o.onload({ status: ans.__status, responseText: JSON.stringify({ error: { message: ans.__message || 'error' } }) });
+      o.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(ans) }] }) }); }); } : nope('GM_xmlhttpRequest'),
+    { script: { version: 'test' } }, () => 0, opts.setTimeout || (() => 0)); // timers never fire, unless the test hands in its own setTimeout
   out.store = store;
   return out;
 }
