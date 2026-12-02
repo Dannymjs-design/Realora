@@ -977,7 +977,7 @@
     const sc = [], tg = { a: {}, h: {} }, x = { a: {}, h: {} };
     const foot = sport === 'nfl' || sport === 'ncaaf', ball = sport === 'mlb' || sport === 'ncaabb', hoops = HOOPS.has(sport), regP = REG_PERIODS[sport] || 1;
     const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
-    const drives = {}, pit = {}, bat = {}, clp = {};
+    const drives = {}, pit = {}, bat = {}, clp = {}, ivT = {}; // (ivT, 1.26: each pitcher's fastball-family speeds by type and inning — collapsed to his primary fastball's iv below)
     let plyErr = null; // (1.26: the first play the per-player football counter couldn't read — noted once, the rest of the summary kept)
     for (const p of plays) {
       const s = sideOf(p.teamId); if (!s) continue;
@@ -1066,6 +1066,7 @@
             P.n++; if (sw) P.sw++; if (cs) P.cs++;
             if (i === 0) { P.fps[0]++; if (sw || cs || /foul|in play/i.test(l) || /^[FTLXDE]$/.test(c)) P.fps[1]++; }
             if (pc.type) { const m = (P.mix[pc.type] ||= [0, 0, 0, 0]); m[0]++; if (Number.isFinite(+pc.speed) && pc.speed != null) { m[1] = r1(m[1] + +pc.speed); m[2]++; } if (sw) m[3]++; } // thrown, speed sum, with a speed, swings and misses
+            if (pc.type && (FB_RE.test(pc.type) || /^cutter$/i.test(pc.type)) && Number.isFinite(+pc.speed) && pc.speed != null) { const q = (((ivT[pid] ||= {})[pc.type] ||= {})[+p.period || 0] ||= [0, 0]); q[0] = r1(q[0] + +pc.speed); q[1]++; }
           });
           if (ev != null) { P.ct[0]++; P.ct[1] = r1(P.ct[1] + ev); if (ev >= 95) P.ct[2]++; P.ct[3] = r3(P.ct[3] + (+hd.xba || 0)); if (hd.trajectory === 'ground_ball') P.ct[4]++; }
         }
@@ -1109,6 +1110,7 @@
       D[0]++; D[1] += dv.n; D[2] += dv.pts; if (dv.pts > 0) D[3]++; if (dv.n <= 3 && dv.punt) D[4]++; if (dv.td) D[5]++; if (dv.rz) { D[6]++; if (dv.td) D[7]++; } if (dv.start != null) { D[8] += dv.start; D[9]++; }
     }
     const out = { sc, tg, x };
+    if (ball) for (const [pid, byT] of Object.entries(ivT)) { const P = pit[pid], ty = P && fbType(P.mix); if (ty && byT[ty]) { P.iv = byT[ty]; P.ivt = ty; } } // (1.26) iv: his primary fastball's [speed sum, pitches] by inning — VELOCITY TREND's fade tonight
     if (ball && Object.keys(pit).length) { out.pit = pit; out.bat = bat; }
     if (hoops && Object.keys(clp).length) out.clp = clp;
     if (plyErr) note('Play-by-play detail could not be read', `football touches by player: ${errLine(plyErr)}`);
@@ -1559,6 +1561,111 @@
       return o;
     };
     return { a: side(sb.away), h: side(sb.home) };
+  }
+
+  /* ---------- (1.26) baseball pitchers: who started, each starter's leash, the strikeout matchup, college weekend / midweek tags.
+     Real's MLB box marks a starter `detail` / `position` 'SP' (with `started` 0); its college box gives every pitcher 'P' and marks the
+     starter only `started: 1`. Pure helpers at file level, so tests reach them through tests/_script.js. */
+  const MLB_K = 0.222; // the league's strikeouts a batter faced (MLB) — the prior every strikeout rate is pulled toward
+  /** Outs from Real's innings pitched: "5.2" → 17 (the tenth digit is outs, not tenths). */
+  const outsOf = ip => { const m = /^\s*(\d+)(?:\.(\d))?\s*$/.exec(String(ip ?? '')); return m ? 3 * +m[1] + Math.min(2, +m[2] || 0) : null; };
+  /** A pitching row of the side's box (rows with innings pitched). */
+  const pitRows = (full, tid) => (full?.playerBoxScores || []).filter(b => b.teamId === tid && statMap(b.statValues).ip != null);
+  /** A box or log row as a start: true when Real marks it (SP, or college's started 1); for a pitcher whose card says SP or P and a row
+   *  Real doesn't mark, 'inferred' when he threw 50+ pitches or got 12+ outs; else false. */
+  function isStartRow(b, sport, pos) {
+    if (!b) return false;
+    if (/^SP$/i.test(String(b.detail || '')) || /^SP$/i.test(String(b.position || '')) || b.started === 1) return true;
+    if (!/^(SP|P)$/i.test(String(pos || ''))) return false;
+    const m = statMap(b.statValues), pc = parseStat(m['p-st']), o = outsOf(m.ip);
+    return (pc && pc[0] >= 50) || (o != null && o >= 12) ? 'inferred' : false;
+  }
+  /** The side's starter in one box: Real's SP mark, else college's started 1, else the first pitcher listed. */
+  const gameStarter = (full, tid) => { const pit = pitRows(full, tid); return pit.find(b => /^SP$/i.test(b.detail || '')) || pit.find(b => /^SP$/i.test(b.position || b.player?.position || '')) || pit.find(b => b.started === 1) || pit[0] || null; };
+  /** A start's numbers from its row: pitches, outs, hits, walks, strikeouts, earned runs, batters faced (≈ outs + hits + walks: the box has
+   *  no hit batsmen). */
+  const startOf = b => { const m = statMap(b.statValues), pc = parseStat(m['p-st']), o = outsOf(m.ip), h = firstNum(m.h) || 0, bb = firstNum(m.bb) || 0; return { pc: pc ? pc[0] : null, outs: o, h, bb, k: firstNum(m.k) || 0, er: firstNum(m.er) || 0, bf: o == null ? null : o + h + bb }; };
+  /** A pitcher's starts, newest first (at most 8 with a pitch count): his key-player log rows (if he is one) and the starts in the boxes read in
+   *  full, the same game once (the log row wins). `gm`: game id → its listed row (day, date). Each: { id, day, pc, outs, h, bb, k, er, bf,
+   *  inferred }; `.inferred` on the list when any start was told from the pitch count alone. */
+  function pitcherStarts(d, pid, gm, sport) {
+    const card = [...(d.players?.players || []), ...(d.key || [])].find(p => String(p.id) === String(pid)), pos = card?.position || '';
+    const seen = new Map(), dayOf = x => String(x?.day || '').slice(0, 10) || String(x?.dateTime || '').slice(0, 10);
+    const ki = (d.key || []).findIndex(p => String(p.id) === String(pid));
+    for (const b of ki >= 0 ? d.feeds?.[ki]?.playerBoxScores || [] : []) {
+      if (b.played === false || b.didNotPlay || statMap(b.statValues).ip == null) continue;
+      const st = isStartRow(b, sport, pos); if (!st) continue;
+      const k = b.gameId != null ? String(b.gameId) : 'day:' + dayOf(b);
+      if (!seen.has(k)) seen.set(k, { id: b.gameId ?? null, day: dayOf(b), inferred: st === 'inferred', ...startOf(b) });
+    }
+    for (const [id, full] of Object.entries(d.deep || {})) {
+      if (+id === d.game?.id) continue;
+      const b = (full?.playerBoxScores || []).find(r => String(pidOf(r)) === String(pid) && statMap(r.statValues).ip != null);
+      if (!b) continue;
+      const st = isStartRow(b, sport, pos), day = dayOf(gm?.[id]);
+      if (!st || seen.has(String(id)) || [...seen.values()].some(s => s.id == null && s.day === day)) continue;
+      seen.set(String(id), { id: +id, day, inferred: st === 'inferred', ...startOf(b) });
+    }
+    const list = [...seen.values()].filter(s => s.pc != null && s.outs != null).sort((a, b) => (b.day > a.day ? 1 : b.day < a.day ? -1 : 0)).slice(0, 8);
+    list.inferred = list.some(s => s.inferred);
+    return list;
+  }
+  const quant = (arr, q) => { const a = arr.slice().sort((x, y) => x - y); if (!a.length) return NaN; const i = (a.length - 1) * q, lo = Math.floor(i); return a[lo] + (a[Math.min(a.length - 1, lo + 1)] - a[lo]) * (i - lo); };
+  /** A starter's leash from his starts (newest first): pitches an inning and a batter, his usual exit (mean, P25–P75 — the range with under
+   *  4), 6+ inning starts, the most outs, the outs and batters faced to expect (half his average outs, half the median exit of his last 5
+   *  at his pitches an inning; never past his most), strikeouts at his own rate. A tight leash — his last start under 75 pitches, 15+ under
+   *  his usual and not knocked out (3 earned runs or fewer), or 15–59 days since the start before it, or `back` (back from an injury) — caps
+   *  the outs at his last count + 10. Fewer than 3 starts: { n, few: true }. */
+  function leashOf(starts, back = false) {
+    const n = starts.length;
+    if (n < 3) return { n, few: true };
+    const sum = f => starts.reduce((a, s) => a + f(s), 0), P = sum(s => s.pc), O = sum(s => s.outs), BF = sum(s => s.bf), K = sum(s => s.k);
+    if (!O || !BF) return { n, few: true };
+    const pcs = starts.map(s => s.pc), ppi = (3 * P) / O, ppb = P / BF, exit = P / n, lo = n < 4 ? Math.min(...pcs) : quant(pcs, 0.25), hi = n < 4 ? Math.max(...pcs) : quant(pcs, 0.75);
+    const six = starts.filter(s => s.outs >= 18).length, outsMax = Math.max(...starts.map(s => s.outs)), med5 = quant(pcs.slice(0, 5), 0.5);
+    let xOuts = Math.min(outsMax, 0.5 * (O / n) + 0.5 * ((med5 / ppi) * 3));
+    const last = starts[0], before = starts.slice(1), meanB = before.reduce((a, s) => a + s.pc, 0) / before.length;
+    const gap = starts[1] && last.day && starts[1].day ? (Date.parse(last.day) - Date.parse(starts[1].day)) / 864e5 : null;
+    const why = last.pc < 75 && last.pc <= meanB - 15 && last.er <= 3 ? `his last start was ${last.pc} pitches` : gap != null && gap >= 15 && gap < 60 ? `${Math.round(gap)} days between his last two starts` : back ? 'back from an injury' : null; // (60+ days: a new season, not a return)
+    let cap = null;
+    if (why) { cap = last.pc + 10; xOuts = Math.min(xOuts, (cap / ppi) * 3); }
+    const xBF = (xOuts * BF) / O, kRate = K / BF;
+    return { n, ppi, ppb, exit, lo, hi, six, outsMax, xOuts, xBF, kRate, xK: kRate * xBF, tight: why, cap, bfPerOut: BF / O, K, BF };
+  }
+  /** Log5: a pitcher's strikeout rate p met with a line-up's b, against the league's l. */
+  const log5 = (p, b, l = MLB_K) => { const x = (p * b) / l, y = ((1 - p) * (1 - b)) / (1 - l); return x / (x + y); };
+  /** How often each batting slot comes up for E batters faced: slot s's weight = Σ over turns j of clamp(E − (s − 1) − 9j, 0, 1). */
+  const slotWeights = E => Array.from({ length: 9 }, (_, i) => { let w = 0; for (let j = 0; j < 6; j++) w += Math.max(0, Math.min(1, E - i - 9 * j)); return w; });
+  /** A college game's day kind: 'tournament' (postseason), 'weekend' (Fri–Sun; a Monday or Thursday game against the same opponent the day
+   *  before or after — a series' opener or finale), else 'midweek'. `day` 'YYYY-MM-DD'; `sameOpp(±1)` → whether the side played this
+   *  opponent the day before (-1) / after (+1). */
+  function dayTag(day, seasonType, sameOpp = () => false) {
+    if (/post/i.test(String(seasonType || ''))) return 'tournament';
+    const t = Date.parse(String(day || '').slice(0, 10) + 'T12:00:00Z'); if (!Number.isFinite(t)) return null;
+    const w = new Date(t).getUTCDay();
+    if (w === 5 || w === 6 || w === 0) return 'weekend';
+    if (w === 2 || w === 3) return 'midweek';
+    return sameOpp(-1) || sameOpp(1) ? 'weekend' : 'midweek';
+  }
+  /** A pitcher's primary fastball from his pitch mix ({ type: [thrown, …] }): the fastball-family type he throws most; a cutter only when it is
+   *  his most-thrown pitch of all. null without a fastball. */
+  const FB_RE = /^(4S Fastball|Sinker|2S Fastball|Two-Seam Fastball|Fastball)$/i;
+  const fbType = mix => {
+    const e = Object.entries(mix || {}).filter(([, m]) => m && +m[0] > 0); if (!e.length) return null;
+    const top = e.slice().sort((a, b) => b[1][0] - a[1][0])[0], fam = e.filter(([t]) => FB_RE.test(t)).sort((a, b) => b[1][0] - a[1][0])[0];
+    return /^cutter$/i.test(top[0]) && (!fam || top[1][0] > fam[1][0]) ? top[0] : fam ? fam[0] : null;
+  };
+  /** The likeliest starters for a side, in order: tonight's (live), next up in the rotation (the last five starters all different), key players
+   *  with 3+ starts, then the side's other recent starters, newest first. Each { id, name, why }. `gm`: game id → its listed row. */
+  function likelyStarters(d, tid, gm, sport) {
+    const out = [], add = (id, name, why) => { if (id != null && !out.some(o => String(o.id) === String(id))) out.push({ id, name, why }); };
+    if (d.live) { const sp = gameStarter(d.stats, tid); if (sp) add(pidOf(sp), pname(sp.player), "tonight's starter"); }
+    const ids = Object.keys(d.deep || {}).map(Number).filter(id => id !== d.game?.id && gm[id] && isEnded(gm[id]) && (gm[id].homeTeamId === tid || gm[id].awayTeamId === tid)).sort((a, b) => new Date(gm[a].dateTime) - new Date(gm[b].dateTime));
+    const sps = ids.map(id => gameStarter(d.deep[id], tid)).filter(Boolean), rot = sps.slice(-5);
+    if (rot.length === 5 && new Set(rot.map(b => String(pidOf(b)))).size === 5) add(pidOf(rot[0]), pname(rot[0].player), 'next up in the rotation');
+    for (const p of d.key || []) if (p.teamId === tid && /^(SP|P)$/i.test(p.position || '') && pitcherStarts(d, p.id, gm, sport).length >= 3) add(p.id, pname(p), 'a key player');
+    for (const b of sps.slice().reverse()) add(pidOf(b), pname(b.player), 'started lately');
+    return out;
   }
 
   /* ---------- baseball hit charts → contact quality (exit velocity, launch angle, expected average) */
@@ -3199,6 +3306,19 @@
       const BL = [];
       const slash = e => (e && e[0] ? `${f3(e[2] / Math.max(1, e[1]))} avg / ${f3(e[3] / Math.max(1, e[1]))} slg, strikeouts ${pc(e[5], e[0])}, walks ${pc(e[6], e[0])}, ${e[4]} HR in ${e[0]} PA` : null);
       const contact = c => (c && c[0] ? `average exit velocity ${f1(c[1] / c[0])} mph, ${pc(c[2], c[0])} hit 95+, expected average ${f3(c[3] / c[0])}${c.length > 5 ? `, grounders ${pc(c[4], c[0])} / line drives ${pc(c[5], c[0])} / fly balls ${pc(c[6], c[0])}` : `, grounders ${pc(c[4], c[0])}`} (${c[0]} balls in play)` : null);
+      // (1.26) each listed game's date — the saved summaries carry none — and a pitcher's outings in them, oldest first: [{ at, mix }]
+      const gAt = {}; for (const td of [...(d.teamData || []), ...(d.teamFeeds || [])]) for (const x of td?.games || []) if (x && x.id != null && x.dateTime) gAt[x.id] = Date.parse(x.dateTime);
+      const outingsOf = (id, tid) => Object.entries(d.extra.pbp || {}).filter(([gid, sm]) => sm?.pit?.[id] && sm.pit[id].s === (sm.a === tid ? 'a' : sm.h === tid ? 'h' : null) && Number.isFinite(gAt[gid])).map(([gid, sm]) => ({ at: gAt[gid], mix: sm.pit[id].mix || {} })).sort((x, y) => x.at - y.at);
+      const dlt = v => `${v < 0 ? '−' : '+'}${Math.abs(v).toFixed(1)}`;
+      /** VELOCITY TREND: his primary fastball's average by outing (8+ with a speed); the newest against the mean of the ones before — down 1.5+
+       *  flagged ⚠, 1.0–1.5 "slightly down"; one earlier outing: thin. '' with fewer than two such outings. */
+      const veloTrend = (id, tid, mix) => {
+        const ty = fbType(mix); if (!ty) return '';
+        const v = outingsOf(id, tid).map(o => o.mix[ty]).filter(m => m && m[2] >= 8).map(m => m[1] / m[2]);
+        if (v.length < 2) return '';
+        const prev = v.slice(0, -1), dv = v[v.length - 1] - prev.reduce((a, x) => a + x, 0) / prev.length;
+        return ` · ${ty} by outing (oldest → newest) ${v.map(f1).join(', ')} (${dlt(dv)} vs before${dv <= -1.5 ? ' ⚠' : dv <= -1.0 ? ' — slightly down' : ''}${prev.length === 1 ? ' — thin: one earlier outing' : ''})`;
+      };
       for (const tid of d.teamIds) {
         const rows = rowsOf(tid).filter(r => r.sm.x[r.me]?.vh || r.sm.x[r.op]?.vh); if (rows.length < 2) continue;
         const n = rows.length, vh = sumMap(rows, 'me', 'vh', arrAdd), bs = sumMap(rows, 'me', 'bs', arrAdd), ct = sumArr(rows, 'me', 'ct'), risp = sumArr(rows, 'me', 'risp');
@@ -3214,7 +3334,9 @@
         const list = Object.entries(P).filter(([, e]) => e.pa >= 6).sort((p, q) => q[1].gs - p[1].gs || q[1].pa - p[1].pa).slice(0, 9);
         for (const [id, e] of list) {
           const mix = Object.entries(e.mix).sort((p, q) => q[1][0] - p[1][0]).slice(0, 6).map(([t, m]) => `${t} ${pc(m[0], e.n)}${m[2] ? ` ${f1(m[1] / m[2])} mph` : ''}${m[3] ? `, misses ${pc(m[3], m[0])}` : ''}`).join(' · ');
-          out.push(`  ${who[id] || 'pitcher ' + id} (${e.h === 'L' ? 'left' : 'right'}-handed; ${e.gs ? `started ${e.gs}${e.g > e.gs ? `, ${e.g - e.gs} in relief` : ''}` : `${e.g} in relief`}): ${e.pa} batters, strikeouts ${pc(e.k, e.pa)}, walks ${pc(e.bb, e.pa)}, ${e.hr} HR · ${e.n} pitches, swings and misses ${pc(e.sw, e.n)}, called strikes ${pc(e.cs, e.n)}, first-pitch strikes ${pc(e.fps[1], e.fps[0])}${mix ? ` · mix: ${mix}` : ''}${e.ct[0] ? ` · contact allowed ${f1(e.ct[1] / e.ct[0])} mph, ${pc(e.ct[2], e.ct[0])} hard, grounders ${pc(e.ct[4], e.ct[0])}` : ''} · left-handed batters ${e.vs.L[0] ? `${e.vs.L[1]} hits, ${e.vs.L[2]} K in ${e.vs.L[0]}` : '-'}, right-handed ${e.vs.R[0] ? `${e.vs.R[1]} hits, ${e.vs.R[2]} K in ${e.vs.R[0]}` : '-'}`);
+          let velo = ''; // (1.26) VELOCITY TREND: his primary fastball by outing (8+ with a speed), the newest against the ones before
+          try { velo = veloTrend(id, tid, e.mix); } catch (err) { note('A play-by-play reading crashed', `LEFT / RIGHT SPLITS (velocity trend): ${errLine(err)}`); }
+          out.push(`  ${who[id] || 'pitcher ' + id} (${e.h === 'L' ? 'left' : 'right'}-handed; ${e.gs ? `started ${e.gs}${e.g > e.gs ? `, ${e.g - e.gs} in relief` : ''}` : `${e.g} in relief`}): ${e.pa} batters, strikeouts ${pc(e.k, e.pa)}, walks ${pc(e.bb, e.pa)}, ${e.hr} HR · ${e.n} pitches, swings and misses ${pc(e.sw, e.n)}, called strikes ${pc(e.cs, e.n)}, first-pitch strikes ${pc(e.fps[1], e.fps[0])}${mix ? ` · mix: ${mix}` : ''}${e.ct[0] ? ` · contact allowed ${f1(e.ct[1] / e.ct[0])} mph, ${pc(e.ct[2], e.ct[0])} hard, grounders ${pc(e.ct[4], e.ct[0])}` : ''} · left-handed batters ${e.vs.L[0] ? `${e.vs.L[1]} hits, ${e.vs.L[2]} K in ${e.vs.L[0]}` : '-'}, right-handed ${e.vs.R[0] ? `${e.vs.R[1]} hits, ${e.vs.R[2]} K in ${e.vs.R[0]}` : '-'}${velo}`);
         }
         // tonight's key hitters against each hand
         const B = {};
@@ -3223,8 +3345,61 @@
         if (hitters.length) out.push(`  hitters against each hand (these ${n} games): ${hitters.join(' | ')}`);
         BL.push(out.join('\n'));
       }
-      if (nowP?.pit) { const t = Object.entries(nowP.pit).sort((p, q) => q[1].pa - p[1].pa).slice(0, 6).map(([id, e]) => `${who[id] || 'pitcher ' + id} (${tk(nowP[e.s])}, ${e.h === 'L' ? 'left' : 'right'}-handed): ${pl(e.pa, 'batter')}, ${e.k} K, ${e.bb} BB, ${pl(e.hit, 'hit')}, ${pl(e.n, 'pitch').replace(/pitchs$/, 'pitches')}, misses ${pc(e.sw, e.n)}${Object.keys(e.mix).length ? ` · ${Object.entries(e.mix).sort((p, q) => q[1][0] - p[1][0]).slice(0, 4).map(([ty, m]) => `${ty} ${pc(m[0], e.n)}${m[2] ? ` ${f1(m[1] / m[2])} mph` : ''}`).join(', ')}` : ''}${e.ct[0] ? ` · contact allowed ${f1(e.ct[1] / e.ct[0])} mph` : ''}`); if (t.length) BL.push(`TONIGHT so far, pitch by pitch:\n  ${t.join('\n  ')}\n  (a starter whose fastball is down a mile or two from his usual, or whose swings-and-misses have dried up, is tiring)`); }
+      // (1.26) tonight's primary fastball against his usual over the read games (8+ tonight), and the fade within the game: his first inning
+      // against his latest, 5+ fastballs each, 2+ mph down (pbpExtras' iv)
+      const veloNow = (id, e) => {
+        try {
+          const ty = e.ivt || fbType(e.mix), m = ty && e.mix?.[ty]; if (!m || m[2] < 8) return '';
+          const tid = nowP[e.s], past = outingsOf(id, tid).map(o => o.mix[ty]).filter(q => q && q[2] > 0), n0 = past.reduce((a, q) => a + q[2], 0), now = m[1] / m[2];
+          let t = n0 >= 8 ? ` · ${ty} ${f1(now)} tonight vs ${f1(past.reduce((a, q) => a + q[1], 0) / n0)} usual (${dlt(now - past.reduce((a, q) => a + q[1], 0) / n0)})` : ` · ${ty} ${f1(now)} tonight`;
+          const inn = Object.entries(e.iv || {}).map(([k, q]) => [+k, q]).filter(([k, q]) => k > 0 && q[1] >= 5).sort((x, y) => x[0] - y[0]);
+          if (inn.length >= 2) { const [k0, q0] = inn[0], [, q1] = inn[inn.length - 1], dd = q1[0] / q1[1] - q0[0] / q0[1]; if (dd <= -2) t += `, ${dlt(dd)} since his ${k0 === 1 ? '1st inning' : `first inning (the ${partWord(String(k0), 'mlb')})`} — tiring`; }
+          return t;
+        } catch (err) { note('A play-by-play reading crashed', `LEFT / RIGHT SPLITS (velocity tonight): ${errLine(err)}`); return ''; }
+      };
+      if (nowP?.pit) { const t = Object.entries(nowP.pit).sort((p, q) => q[1].pa - p[1].pa).slice(0, 6).map(([id, e]) => `${who[id] || 'pitcher ' + id} (${tk(nowP[e.s])}, ${e.h === 'L' ? 'left' : 'right'}-handed): ${pl(e.pa, 'batter')}, ${e.k} K, ${e.bb} BB, ${pl(e.hit, 'hit')}, ${pl(e.n, 'pitch').replace(/pitchs$/, 'pitches')}, misses ${pc(e.sw, e.n)}${Object.keys(e.mix).length ? ` · ${Object.entries(e.mix).sort((p, q) => q[1][0] - p[1][0]).slice(0, 4).map(([ty, m]) => `${ty} ${pc(m[0], e.n)}${m[2] ? ` ${f1(m[1] / m[2])} mph` : ''}`).join(', ')}` : ''}${e.ct[0] ? ` · contact allowed ${f1(e.ct[1] / e.ct[0])} mph` : ''}${veloNow(id, e)}`); if (t.length) BL.push(`TONIGHT so far, pitch by pitch:\n  ${t.join('\n  ')}\n  (a starter whose fastball is down a mile or two from his usual, or whose swings-and-misses have dried up, is tiring)`); }
       if (BL.length) L.push(`\n# LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (baseball, from every pitch of the recent games: how each side hits left- and right-handed pitching, how its pitchers do against batters from each side, every pitcher's hand, pitch mix, velocity, swings-and-misses and first-pitch strikes, contact quality for and against, hitting with runners in scoring position. Match tonight's starters' hands (PITCHING STAFF, LINEUP INFO) to these splits — for the moneyline, total, team totals, first-5-innings markets, strikeout props, hits / total bases / home-run props)\n` + BL.join('\n'));
+      // (1.26) STRIKEOUT MATCHUP (MLB): each likely starter's strikeout rate (his last 8 starts, pulled toward the league's MLB_K by 150 batters)
+      // met with the nine he faces against his hand (log5), the line-up's rate weighted by how often each slot comes up for the batters his
+      // leash gives him; a whiff check from his swings and misses in the read games (150+ pitches); live: strikeouts so far plus the rest
+      if (sport === 'mlb') try {
+        const KM = [], gm = {}, pc1 = v => `${(100 * v).toFixed(1)}%`;
+        for (const td of [...(d.teamData || []), ...(d.teamFeeds || [])]) for (const x of td?.games || []) if (x && x.id != null) gm[x.id] = { ...(gm[x.id] || {}), id: x.id, day: x.day, dateTime: x.dateTime, status: x.status, isClosed: x.isClosed, gameEndDateTime: x.gameEndDateTime, closedAt: x.closedAt, homeTeamId: x.homeTeamId, awayTeamId: x.awayTeamId };
+        const PIT = {}; // every read game's record of each pitcher: his hand, pitches, swings and misses
+        for (const sm of Object.values(d.extra.pbp || {})) for (const [id, v] of Object.entries(sm?.pit || {})) { const e = (PIT[id] ||= { h: null, n: 0, sw: 0 }); e.h ||= v.h || null; e.n += +v.n || 0; e.sw += +v.sw || 0; }
+        const handOf = id => { if (PIT[id]?.h) return PIT[id].h; const p = [...(d.players?.players || []), ...(d.key || [])].find(q => String(q.id) === String(id)), t = [].concat(p?.additionalInfo?.details || []).map(x => (x && x.label) || x).join(' '); const m = /throws\W+(L|R)\b|\b(left|right)[- ]handed/i.exec(t); return m ? (m[1] || m[2])[0].toUpperCase() : null; };
+        const both = e => addA(addA([], e?.L), e?.R);
+        for (const tid of d.teamIds) {
+          const opp = d.teamIds.find(t => t !== tid); if (opp == null) continue;
+          const orows = rowsOf(opp), vh = sumMap(orows, 'me', 'vh', arrAdd), B = {};
+          for (const r of orows) for (const [id, v] of Object.entries(r.sm.bat || {})) if (v.s === r.me) { const e = (B[id] ||= { L: [], R: [] }); addA(e.L, v.L); addA(e.R, v.R); }
+          // the nine he faces: tonight's box (batting slot 1–9 in `detail`), else the opponent's newest scorebook (each slot's first man)
+          let nine = (d.stats?.playerBoxScores || []).filter(b => b.teamId === opp && /^[1-9]$/.test(String(b.detail ?? '').trim()) && statMap(b.statValues).ip == null).sort((a, b) => +a.detail - +b.detail).map(b => String(pidOf(b))), nineTxt = "tonight's nine";
+          if (nine.length !== 9) {
+            const sbs = Object.entries(d.extra?.scorebook || {}).map(([gid, sb]) => ({ at: Date.parse(gm[gid]?.dateTime || '') || 0, s: sb?.a?.team === opp ? sb.a : sb?.h?.team === opp ? sb.h : null })).filter(x => x.s?.lineup?.length).sort((a, b) => b.at - a.at);
+            const slot = []; for (const [sl, id] of sbs[0]?.s.lineup || []) if (sl >= 1 && sl <= 9 && slot[sl - 1] == null) slot[sl - 1] = String(id);
+            nine = slot.filter(Boolean).length === 9 ? slot : []; nineTxt = "last game's nine — tonight's not confirmed";
+          }
+          for (const c of likelyStarters(d, tid, gm, sport).slice(0, 2)) {
+            const st = pitcherStarts(d, c.id, gm, sport), BF = st.reduce((a, s) => a + s.bf, 0), K = st.reduce((a, s) => a + s.k, 0);
+            if (!st.length || !BF) continue;
+            const Lh = leashOf(st), ph = (K + 150 * MLB_K) / (BF + 150), H = handOf(c.id), teamV = H ? vh[H] : both(vh);
+            const T2 = ((teamV?.[5] || 0) + 200 * MLB_K) / ((teamV?.[0] || 0) + 200), E = Lh.few ? BF / st.length : Lh.xBF, w = slotWeights(E);
+            const bs = nine.length === 9 ? nine.map(id => { const r = B[id] ? (H ? B[id][H] : both(B[id])) : null; return ((r?.[5] || 0) + 60 * T2) / ((r?.[0] || 0) + 60); }) : null;
+            const b = bs ? bs.reduce((a, v, i) => a + w[i] * v, 0) / w.reduce((a, v) => a + v, 0) : T2;
+            let m = log5(ph, b), wt = '';
+            const pp = PIT[c.id], swr = pp && pp.n >= 150 ? pp.sw / pp.n : null;
+            if (swr != null && swr - ph / 2 >= 0.03) { m += 0.01; wt = ' (+1 point: misses above his rate)'; } else if (swr != null && swr - ph / 2 <= -0.03) { m -= 0.01; wt = ' (−1 point: misses below his rate)'; }
+            const xK = m * E, spr = 1.28 * Math.sqrt(E * m * (1 - m)) * 1.2;
+            let t = `${tk(tid)} ${c.name} (${H === 'L' ? 'left-handed' : H === 'R' ? 'right-handed' : 'hand unknown — both sides together'}; ${c.why}): ${pc1(K / BF)} of batters struck out in his last ${st.length} start${st.length > 1 ? 's' : ''} (shrunk ${pc1(ph)})${st.length < 3 ? ' — thin, mostly the league rate' : ''}${swr != null ? `, swings and misses ${pc1(swr)}` : ''}`
+              + ` · ${tk(opp)}'s nine against ${H === 'L' ? 'left-handers' : H === 'R' ? 'right-handers' : 'all pitchers'} ${pc1(b)} (${bs ? nineTxt : 'no nine on file: its team rate'}) → matchup ${pc1(m)}${wt} × ${f1(E)} batters ≈ ${f1(xK)} K (about ${Math.max(0, Math.round(xK - spr))}–${Math.round(xK + spr)})`;
+            const nowRow = d.live && !Lh.few ? pitRows(d.stats, tid).find(r => String(pidOf(r)) === String(c.id)) : null;
+            if (nowRow) { const now = startOf(nowRow); if (now.pc != null && now.outs != null) { const ppiL = (3 * (now.pc + 2 * Lh.ppi)) / (now.outs + 6), rest = Math.max(0, ((Lh.exit - now.pc) / ppiL) * 3), rem = rest * Lh.bfPerOut; t += `\n  tonight ${now.k} K through ${now.outs} outs → ~${f1(now.k + rem * m)} K (${f1(rem)} more batters at the matchup rate)`; } }
+            KM.push(t);
+          }
+        }
+        if (KM.length) L.push(`\n# STRIKEOUT MATCHUP (MLB: each starter's strikeout rate against the nine he faces, by his hand — log5 of the two, pulled toward the league's — times the batters his leash gives him; for strikeout props and team strikeouts)\n` + KM.join('\n'));
+      } catch (e) { note('A play-by-play reading crashed', `STRIKEOUT MATCHUP: ${errLine(e)}`); }
     }
 
     // ================= soccer: every shot =================
@@ -4467,14 +4642,23 @@
 
       // baseball: starting pitchers and rotation, bullpen workload, runs at this park
       if (sport === 'mlb' || sport === 'ncaabb') {
-        const PL2 = [];
+        const PL2 = [], col = sport === 'ncaabb';
+        // (1.26) Real's day strings: a game's day, tonight's (its own when it agrees with the start time, else the start time's US day)
+        const usDay = t => { const x = Date.parse(t || ''); return Number.isFinite(x) ? new Date(x - 6 * 3600e3).toISOString().slice(0, 10) : ''; };
+        const dayOf = x => String(x?.day || '').slice(0, 10) || usDay(x?.dateTime);
+        const tday = (() => { const a = String(game.day || '').slice(0, 10), b = usDay(game.dateTime); return a && (!b || Math.abs(Date.parse(a) - Date.parse(b)) <= 864e5) ? a : b || a; })();
+        const daysAgo = x => { const a = Date.parse(tday), b = Date.parse(dayOf(x)); return Number.isFinite(a) && Number.isFinite(b) ? Math.round((a - b) / 864e5) : null; };
+        // (1.26) college: each game's day kind — weekend / midweek / tournament — by its day and whether the same opponent was played the day before or after
+        const tagFor = (tid, x) => { if (!x) return null; const opp = x.homeTeamId === tid ? x.awayTeamId : x.homeTeamId, dy = dayOf(x);
+          const same = k => Object.values(gmeta).some(y => y && y.id !== x.id && (y.homeTeamId === tid || y.awayTeamId === tid) && (y.homeTeamId === opp || y.awayTeamId === opp) && Math.round((Date.parse(dayOf(y)) - Date.parse(dy)) / 864e5) === k);
+          return dayTag(dy, x.seasonType, same); };
         for (const tid of d.teamIds) {
           const ids = teamGames(tid).slice().reverse(), starts = [], pen = {};
           for (const id of ids) {
             const full = d.deep[id], x = gmeta[id];
-            const pit = (full.playerBoxScores || []).filter(b => b.teamId === tid && statMap(b.statValues).ip != null);
+            const pit = pitRows(full, tid);
             if (!pit.length) continue;
-            const sp = pit.find(b => /^SP$/i.test(b.detail || '')) || pit.find(b => /^SP$/i.test(b.position || b.player?.position || '')) || pit[0];
+            const sp = gameStarter(full, tid); // (Real's SP mark; college: started 1 — 1.26: a college box lists its starter anywhere, often after relievers)
             const m = statMap(sp.statValues), pc = parseStat(m['p-st']);
             starts.push({ day: x.day || String(x.dateTime || '').slice(0, 10), name: pname(sp.player), ip: m.ip, er: m.er, k: m.k, bb: m.bb, pc: pc ? pc[0] : null });
             const ago = (when - new Date(x.dateTime)) / 864e5;
@@ -4485,14 +4669,118 @@
             const rot = starts.slice(-5).map(s => s.name);
             if (rot.length === 5 && new Set(rot).size === 5) PL2.push(`  rotation over the last 5 starts: ${rot.join(' → ')} — next up in order would be ${rot[0]} (check the lineup and injuries)`);
           }
+          // (1.26) STARTER LEASH: each likely starter's pitches an inning and a batter, usual exit, 6+ inning starts, the outs and batters to expect
+          try {
+            const inj = id => { const p = (d.players?.players || []).find(q => String(q.id) === String(id)); return p?.injuryStatus || ''; };
+            for (const c of likelyStarters(d, tid, gmeta, sport).slice(0, 3)) {
+              const st = pitcherStarts(d, c.id, gmeta, sport), back = /return|back|activated/i.test(inj(c.id)), Lh = leashOf(st, back);
+              const head = `  ${tk(tid)} ${c.name} (${c.why})`;
+              if (Lh.few) { if (/tonight|next up/.test(c.why)) PL2.push(`${head} — ${st.length ? `only ${st.length} start${st.length > 1 ? 's' : ''} read (${st.map(s => `${s.pc} pitches, ${s.outs} outs`).join('; ')})` : 'no start read'}: too few starts read for a leash`); continue; }
+              const pcl = st.map(s => s.pc).join(', ');
+              let t = `${head} — last ${Lh.n} starts (newest first ${pcl} pitches${st.inferred ? '; starts inferred from pitch counts' : ''})${Lh.n === 3 ? ' (thin)' : ''}: ${f1(Lh.ppi)} pitches an inning, ${f1(Lh.ppb)} a batter, exits at ${Math.round(Lh.exit)} (${Math.round(Lh.lo)}–${Math.round(Lh.hi)}), 6+ IP in ${Lh.six}/${Lh.n}, most ${Lh.outsMax} outs → about ${f1(Lh.xOuts)} outs, ~${f1(Lh.xBF)} batters; at his own K rate (${Math.round(100 * Lh.kRate)}%) ~${f1(Lh.xK)} K`;
+              if (Lh.tight) t += ` · leash tight (${Lh.tight}): about ${Lh.cap} pitches`;
+              if (col) { // weekend / midweek: the leash by kind when each has 2+ starts
+                const by = { weekend: [], midweek: [] };
+                for (const s of st) { const x = (s.id != null && gmeta[s.id]) || Object.values(gmeta).find(y => (y.homeTeamId === tid || y.awayTeamId === tid) && dayOf(y) === s.day); const k = tagFor(tid, x); if (by[k]) by[k].push(s); }
+                if (by.weekend.length >= 2 && by.midweek.length >= 2) t += ` · by day: ${['weekend', 'midweek'].map(k => `${k} ${by[k].length} — exits at ${Math.round(by[k].reduce((a, s) => a + s.pc, 0) / by[k].length)}, ${f1(by[k].reduce((a, s) => a + s.outs, 0) / by[k].length)} outs a start`).join(' · ')}`;
+              }
+              // live: his pitches and outs tonight, the outs still to come at his usual exit
+              const nowRow = d.live ? pitRows(d.stats, tid).find(b => String(pidOf(b)) === String(c.id)) : null;
+              if (nowRow) {
+                const now = startOf(nowRow);
+                if (now.pc != null && now.outs != null) {
+                  const ppiL = (3 * (now.pc + 2 * Lh.ppi)) / (now.outs + 6), rest = Math.max(0, ((Lh.exit - now.pc) / ppiL) * 3);
+                  t += `\n    tonight ${now.pc} pitches through ${now.outs} outs${now.outs ? ` (${f1((3 * now.pc) / now.outs)} an inning)` : ''} → at his usual ~${Math.round(Lh.exit)} about ${f1(rest)} more outs, ~${f1(now.outs + rest)} in all${now.pc >= Lh.exit - 5 ? ' — near his usual exit' : ''}`;
+                }
+              }
+              PL2.push(t);
+            }
+          } catch (e) { note('A reading section crashed', `PITCHING STAFF & PARK (starter leash): ${errLine(e)}`); }
+          // (1.26) BULLPEN AVAILABILITY (replaces "bullpen, last 3 days"): who is likely out or limited tonight from the pitches of the last four
+          // days (Real's day strings; a doubleheader is one day), the rested arms, and the pen's ERA weighted by innings — whole and available
+          let penDone = false;
+          try {
+            const R = {};
+            for (const id of ids) {
+              const full = d.deep[id], x = gmeta[id], sp = gameStarter(full, tid), ago = daysAgo(x);
+              for (const b of pitRows(full, tid)) {
+                if (b === sp || isStartRow(b, sport) === true) continue;
+                const m = statMap(b.statValues), p2 = parseStat(m['p-st']), e = (R[pidOf(b)] ||= { id: pidOf(b), name: pname(b.player), dd: [0, 0, 0, 0, 0], apps: 0, outs: 0, k: 0, bb: 0, er: 0, era: null, lev: 0 });
+                e.apps++; e.outs += outsOf(m.ip) || 0; e.k += firstNum(m.k) || 0; e.bb += firstNum(m.bb) || 0; e.er += firstNum(m.er) || 0;
+                const era = firstNum(m.era); if (era != null) e.era = era; // (oldest → newest: his latest)
+                if (/\((?:S|SV|H|HLD|BS)\b[^)]*\)/i.test(String(b.label || ''))) e.lev++;
+                if (ago != null && ago >= 1 && ago <= 4 && p2) e.dd[ago] += p2[0];
+              }
+            }
+            const arms = Object.values(R);
+            if (arms.length) {
+              const DW = ['', 'yesterday', '2 days ago', '3 days ago', '4 days ago'];
+              for (const e of arms) {
+                const dd = e.dd, on = [1, 2, 3, 4].filter(k => dd[k] > 0).length;
+                e.out = (dd[1] > 0 && dd[2] > 0) || dd[1] >= 30 || on >= 3 || dd[1] + dd[2] >= 45;
+                e.lim = !e.out && dd[1] >= 20 && dd[1] <= 29;
+                e.days = [1, 2, 3, 4].filter(k => dd[k] > 0).map(k => `${dd[k]} ${DW[k]}`).join(', ');
+              }
+              const w = list => { const z = list.filter(e => e.era != null && e.outs > 0), o = z.reduce((a, e) => a + e.outs, 0); return o ? z.reduce((a, e) => a + e.era * e.outs, 0) / o : null; };
+              const whole = w(arms), avail = w(arms.filter(e => !e.out)), out = arms.filter(e => e.out), lim = arms.filter(e => e.lim);
+              const rested = arms.filter(e => !e.out && !e.lim && !e.dd[1]).sort((a, b) => b.outs - a.outs).slice(0, 3);
+              const era = e => (e.era != null ? `ERA ${e.era.toFixed(2)}` : 'ERA -');
+              const parts = [];
+              parts.push(`likely out: ${out.length ? out.map(e => `${e.name} (${e.days}${e.lev ? `; ${e.lev} save / hold / blown-save mark${e.lev > 1 ? 's' : ''} in these games` : ''}; ${era(e)})`).join(', ') : 'nobody'}`);
+              if (lim.length) parts.push(`limited: ${lim.map(e => `${e.name} (${e.dd[1]} yesterday)`).join(', ')}`);
+              if (rested.length) parts.push(`rested: ${rested.map(e => `${e.name} (${era(e)}, ${e.apps} app${e.apps > 1 ? 's' : ''})`).join(', ')}`);
+              if (whole != null) parts.push(`pen ERA by use: whole ${whole.toFixed(2)}${avail != null ? `, available tonight ${avail.toFixed(2)}${avail - whole >= 0.5 ? ' — weaker than usual' : ''}` : ''}`);
+              const tn = d.live ? pitRows(d.stats, tid).filter(b => b !== gameStarter(d.stats, tid)).map(b => { const p2 = parseStat(statMap(b.statValues)['p-st']); return p2 ? `${pname(b.player)} ${p2[0]} pitches` : null; }).filter(Boolean) : [];
+              PL2.push(`  ${tk(tid)} bullpen tonight (last ${ids.length} games read in full) — ${parts.join(' · ')}${tn.length ? ` · TONIGHT in relief so far: ${tn.join(', ')}` : ''}${col ? ' (college staffs move arms between roles: a midweek starter may be a weekend reliever)' : ''}`);
+              penDone = true;
+            }
+          } catch (e) { note('A reading section crashed', `PITCHING STAFF & PARK (bullpen): ${errLine(e)}`); }
           const used = Object.values(pen).sort((a, b) => b.pitches - a.pitches);
-          if (used.length) PL2.push(`  ${tk(tid)} bullpen, last 3 days: ${used.reduce((a, r) => a + r.pitches, 0)} relief pitches; ${used.slice(0, 6).map(r => `${r.name} ${r.pitches} pitches in ${r.apps} game${r.apps > 1 ? 's' : ''}`).join(', ')}`);
+          if (!penDone && used.length) PL2.push(`  ${tk(tid)} bullpen, last 3 days: ${used.reduce((a, r) => a + r.pitches, 0)} relief pitches; ${used.slice(0, 6).map(r => `${r.name} ${r.pitches} pitches in ${r.apps} game${r.apps > 1 ? 's' : ''}`).join(', ')}`);
         }
         const tot = (list, f) => avgOf(list.filter(f).map(x => (+x.homeTeamScore || 0) + (+x.awayTeamScore || 0)));
         const hl = (d.teamData[4]?.games || []).filter(x => isEnded(x) && x.id !== game.id), al = (d.teamData[1]?.games || []).filter(x => isEnded(x) && x.id !== game.id);
         const park = tot(hl, x => x.homeTeamId === game.homeTeamId);
         if (park != null) PL2.push(`Runs per game, both teams: in ${tk(game.homeTeamId)} home games ${f1(park)} · ${tk(game.homeTeamId)} road games ${f1(tot(hl, x => x.awayTeamId === game.homeTeamId))} · ${tk(game.awayTeamId)} road games ${f1(tot(al, x => x.awayTeamId === game.awayTeamId))} · ${tk(game.awayTeamId)} home games ${f1(tot(al, x => x.homeTeamId === game.awayTeamId))}`);
-        if (PL2.length) L.push(`\n# PITCHING STAFF & PARK (recent starters, rotation order, bullpen workload, scoring at this park)\n` + PL2.join('\n'));
+        if (PL2.length) L.push(`\n# PITCHING STAFF & PARK (recent starters, rotation order, each likely starter's leash — pitches an inning, usual exit, the outs and batters it gives — the bullpen tonight: who is likely out or limited, the rested arms, the pen's ERA whole and available; scoring at this park)\n` + PL2.join('\n'));
+        // (1.26) WEEKEND VS MIDWEEK (college): a weekend series brings a team's best starters, a midweek game is often a bullpen day — runs for and
+        // against by kind over the last 20 (minute-by-minute or period sums: scores and days only), the starters by kind over the boxes read in full
+        if (col) try {
+          const WM = [], DAYN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          const listed = {}; // every listed game's day, sides, scores and season type — nothing else is taken from those rows
+          for (const td of [...(d.teamData || []), ...(d.teamFeeds || [])]) for (const x of td?.games || []) if (x && x.id != null) { const o = (listed[x.id] ||= { id: x.id }); for (const k of ['day', 'dateTime', 'seasonType', 'homeTeamId', 'awayTeamId', 'homeTeamScore', 'awayTeamScore', 'status', 'isClosed', 'gameEndDateTime', 'closedAt']) if (x[k] != null) o[k] = x[k]; }
+          const kindOf = (tid, x) => { const opp = x.homeTeamId === tid ? x.awayTeamId : x.homeTeamId, dy = dayOf(x);
+            const same = k => Object.values(listed).some(y => y.id !== x.id && (y.homeTeamId === tid || y.awayTeamId === tid) && (y.homeTeamId === opp || y.awayTeamId === opp) && Math.round((Date.parse(dayOf(y)) - Date.parse(dy)) / 864e5) === k);
+            return dayTag(dy, x.seasonType, same); };
+          for (const tid of d.teamIds) {
+            // the side's last 20 finished games: its minute-by-minute / period sums (GAME FLOW's), else the listed rows' final scores
+            const cand = new Map();
+            for (const id of d.flow?.perTeam?.[tid] || []) { const sm = d.flow.sums?.[id]; if (sm && !sm.none && Array.isArray(sm.fin) && (sm.a === tid || sm.h === tid)) cand.set(String(id), { x: listed[id] || { id, dateTime: sm.t, homeTeamId: sm.h, awayTeamId: sm.a }, fin: sm.fin }); }
+            for (const x of Object.values(listed)) if (!cand.has(String(x.id)) && x.id !== game.id && isEnded(x) && (x.homeTeamId === tid || x.awayTeamId === tid) && Number.isFinite(+x.homeTeamScore) && Number.isFinite(+x.awayTeamScore) && x.homeTeamScore != null && x.awayTeamScore != null) cand.set(String(x.id), { x, fin: [+x.awayTeamScore, +x.homeTeamScore] });
+            const games = [...cand.values()].filter(g => Number.isFinite(Date.parse(g.x.dateTime || dayOf(g.x)))).sort((p, q) => Date.parse(q.x.dateTime || dayOf(q.x)) - Date.parse(p.x.dateTime || dayOf(p.x))).slice(0, 20);
+            if (games.length < 4) continue;
+            const by = { weekend: [], midweek: [], tournament: [] };
+            for (const g of games) { const k = kindOf(tid, g.x), j = g.x.homeTeamId === tid ? 1 : 0; if (by[k]) by[k].push({ us: +g.fin[j] || 0, them: +g.fin[1 - j] || 0 }); }
+            // the starters by kind over the boxes read in full: innings (outs / 3), pitches, earned runs, starts of 5+ innings, pitchers a game
+            const sb = { weekend: [], midweek: [] };
+            for (const id of teamGames(tid)) { const x = listed[id] || gmeta[id], k = x && kindOf(tid, x), pit = pitRows(d.deep[id], tid), sp = gameStarter(d.deep[id], tid); if (!sb[k] || !sp) continue; sb[k].push({ ...startOf(sp), n: pit.length }); }
+            const parts = [];
+            for (const k of ['weekend', 'midweek']) {
+              const L2 = by[k]; if (L2.length < 2) continue;
+              const a = f => L2.reduce((t, r) => t + f(r), 0) / L2.length, S2 = sb[k].filter(s => s.outs != null);
+              const st = S2.length ? `; starters ${f1(S2.reduce((t, s) => t + s.outs, 0) / S2.length / 3)} IP, ${S2.some(s => s.pc != null) ? `${Math.round(S2.filter(s => s.pc != null).reduce((t, s) => t + s.pc, 0) / S2.filter(s => s.pc != null).length)} pitches, ` : ''}${f1(S2.reduce((t, s) => t + s.er, 0) / S2.length)} ER, 5+ IP in ${S2.filter(s => s.outs >= 15).length}/${S2.length}, ${f1(S2.reduce((t, s) => t + s.n, 0) / S2.length)} pitchers a game${S2.length < 3 ? ` (${S2.length} box${S2.length > 1 ? 'es' : ''})` : ''}` : '';
+              parts.push(`${k} ${L2.length}${L2.length < 3 ? ' (thin)' : ''} — scored ${f1(a(r => r.us))}, allowed ${f1(a(r => r.them))} (total ${f1(a(r => r.us + r.them))})${st}`);
+            }
+            if (by.tournament.length) parts.push(`${by.tournament.length} tournament game${by.tournament.length > 1 ? 's' : ''} left out`);
+            if (parts.length) WM.push(`${tk(tid)} (last ${games.length}): ${parts.join(' · ')}`);
+          }
+          if (WM.length) {
+            const tk0 = dayTag(tday, game.seasonType, k => d.teamIds.some(tid => { const opp = d.teamIds.find(t => t !== tid); return Object.values(listed).some(y => y.id !== game.id && (y.homeTeamId === tid || y.awayTeamId === tid) && (y.homeTeamId === opp || y.awayTeamId === opp) && Math.round((Date.parse(dayOf(y)) - Date.parse(tday)) / 864e5) === k); }));
+            const wd = Number.isFinite(Date.parse(tday + 'T12:00:00Z')) ? DAYN[new Date(tday + 'T12:00:00Z').getUTCDay()] : null;
+            if (wd && tk0) WM.push(`tonight: ${wd} — ${tk0 === 'tournament' ? 'a tournament game' : tk0 === 'weekend' ? 'a weekend game' : 'a midweek game'}`);
+            L.push(`\n# WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters, midweek games are often bullpen days — runs for and against and the starters by kind; tonight's kind)\n` + WM.join('\n'));
+          }
+        } catch (e) { note('A reading section crashed', `WEEKEND VS MIDWEEK: ${errLine(e)}`); }
       }
 
       // soccer: finishing and keeping luck (goals vs expected goals)
@@ -5065,7 +5353,7 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
   · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more), HALVES & LEAD SWINGS (1st half against 2nd, how much a lead at the half or a big late lead shrinks, the 2nd half when behind: period_points, half lines, the spread when one side projects well ahead, live reads at the break), MINUTES BY GAME SCRIPT (minutes when the side wins or loses by 20+ and in games within 6: set MIN for the script you project — a likely blowout cuts the starters' minutes and every counting stat with them and lifts the bench's; one-game buckets are small samples), THREE-POINT VARIANCE & FREE THROWS (how often a side goes cold from three and what it scores then, free throws drawn and conceded: the low end of team totals and the total, low/high ranges, threes and free throws in team_stats), STEALS & ASSISTS SPREAD (whose share of the team's steals and assists: steals and assists props, and who takes a missing player's share). Also in basketball: the SCORING MODEL's one-sided-game chance is how likely the starters sit the 4th — weigh MIN (MINUTES BY GAME SCRIPT), bench props and the 4th-quarter / 2nd-half lines by it; MINUTES BY GAME SCRIPT's after-the-3rd rows show best when starters sit — weigh them by that chance (its "about N tonight" figure) when you set MIN, and live, a 15+ margin going into the 4th = use the 15+ row; MINUTES FROM HERE (live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — in an in-game reading set MIN from it, and scale what he adds from here by those minutes, not by the time left); FOUL LOAD (who gets into foul trouble and the minutes it costs — trim MIN for a foul-prone big, more so against a side that draws many free throws); WITH / WITHOUT's role split for a player out with no game without him on file is an estimate from positions and minutes — move MIN toward it, and the usage it doesn't cover goes mostly to the top scorers; REBOUND & ASSIST CHANCES (rebounds and assists follow the chances — his share on the floor × the minutes you give him × tonight's factor, the opponent's misses for rebounds, his side's made baskets for assists: rebounds / assists props, PRA, team rebounds and assists in team_stats); SHOOTING VS VOLUME (points, threes and PRA props: start a scorer's PTS from his volume line — shots and free throws per minute hold, a hot or cold shooting stretch is mostly noise; move off it only for a role change MINUTES WATCH or WITH / WITHOUT shows); THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes — start his MIN and per-minute numbers here, what his side gets from his position, not from his short log; keep his range wide); THREE-POINT VARIANCE & FREE THROWS' expected threes tonight is the centre for threes in team_stats, and its range is most of the team total's range; HALVES & LEAD SWINGS' league line is the base rate when a side's own games are few — for H1 in period_points the half-time margin ≈ the projected margin × the share in the league line, more than half in a projected rout; PACE & EFFICIENCY's MATCHUP line (possessions from both sides' pace, each offence against the other's defence, schedule-adjusted when it says so, turnovers and free throws expected) is a second estimate of the total and team totals beside the SCORING MODEL, and the base for turnovers and free throws in team_stats — possessions are the opportunities behind every counting prop; REST & SCHEDULE on a back-to-back's second night or a 3rd game in 4 nights lists each key player's own record on such nights — a "rest risk HIGH" player may sit: lower his MIN and weight the WITH / WITHOUT lines unless INJURIES / STATUS says he plays; SCORING BASELINE in college sets conference games apart from non-conference ones — when tonight is a conference game, lean on the conference row (familiar opponents, tighter margins), not a season average padded by non-conference mismatches.
   · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets — NFL with targets a route and route share, which say more about next week's looks than the share itself; college from the play-by-play — and each back's share of the carries: receptions, receiving and rushing yards, anytime touchdowns; when a pass-catcher or back is out, start from the 'without' line — the games he missed first, else the estimate), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks). Also in football: SITUATIONAL FOOTBALL splits the turnover margin into interceptions and fumbles with the fumble-recovery rate — recoveries are close to a coin flip, so lean on the expected margin (at an even split of loose balls), not the actual one, for spreads, winners and turnover numbers; and gives the sack rate per dropback and pressure for and against, and tonight's matchup: team sacks, a quarterback's yards and completions; QUARTERBACK STARTS (who started each recent game and how the offence did under each: when tonight's quarterback is not the usual starter, start the team total, spread, passing props and the receivers' shares from his games — or, with none, lower them and widen the ranges — not from the season's averages); RED-ZONE TOUCHES (who gets the carries and targets inside the 20 and the 10: anytime-touchdown props and team touchdowns — a goal-line back's or a big receiver's share there matters more than his yards; scale it by the red-zone trips in DOWN BY DOWN and the opponent's red-zone defence); PER-PLAY EFFICIENCY's plays tonight from both sides' tempo: × yards a play for team yards, × the pass rate for attempts — every yardage prop starts from it, then GAME SCRIPT moves the split; (college) PER-PLAY EFFICIENCY by opponent: start yardage from the row for tonight's kind of opponent — numbers piled up on smaller programs overstate an offence.
   · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow.
-  · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK.
+  · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK. Also in baseball: PITCHING STAFF & PARK also gives each starter's leash (pitches per inning, usual exit pitch count, 6+ IP share, the outs and batters they imply; a tight leash after a short start or a return caps it) — set every starting pitcher's IP / outs, batters faced, strikeouts, hits and walks allowed from it, and give the bullpen the innings that are left (late innings, F5 against the full game); its bullpen line says who is likely out or limited tonight (pitched the last two days, 30+ pitches yesterday, 3 of 4 days) and how the available pen's ERA compares with the whole pen's — a worn pen adds runs in the late innings: the total, team totals, the full game against the F5, and the winner when it projects close; STRIKEOUT MATCHUP (MLB: each starter's strikeout rate met with the opposing nine's rate against his hand, times the batters his leash gives him — start every starting pitcher's K in player_projections, and team_stats strikeouts (by its pitchers), there; a line-up not yet confirmed is last game's nine, so check LINEUP INFO); WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters; midweek games are often bullpen days with more runs and wider ranges — use tonight's row for the total, team totals, F5, the winner and the starters' outs and strikeouts); in LEFT / RIGHT SPLITS, PITCH MIX & CONTACT a starter's fastball down 1.5+ mph from his earlier outings, or fading 2+ mph within tonight's game, means fewer strikeouts and an earlier exit: lower his K and outs, and lift the other side's runs a little — live, it is the first sign he is tiring.
   · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, tiebreaks, deciding sets, form on this surface, meetings set by set) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults): the winner, the set score, total games, tiebreaks, aces.
   · In-game, the "TONIGHT so far" lines inside these sections (tonight's shots and xG, pitch mix and velocity, shot range, foul trouble, substitutions, serve numbers) are the live evidence: project the rest from each side's usual numbers adjusted by them, never from the scoreboard's pace alone.
 - Also: INJURIES / STATUS is the official word on who plays (its "got hurt during a recent game" list flags players to double-check); LINEUP INFO is the confirmed lineup when there is one; REAL POLLS are crowd sentiment, not evidence (see the crowd rule below); REST & SCHEDULE is fatigue and travel; golf's CURRENT LEADERBOARD and LAST YEAR AT THIS EVENT are the tournament so far and course history.
@@ -5965,12 +6253,17 @@ Answer with the JSON object described by the response format.`;
     ['nhl', 'SHOT VOLUME & SCORE STATE', 'SHOT SHARE( BY (THE )?SCORE( STATE)?)? | SHOT SUPPRESSION | SHOT-VOLUME( TREND)? | SHOTS? BY (THE )?SCORE( STATE)? | BLOCK(ED SHOTS?)? VOLUME | TRAILING OFFENSE'],
     ['nhl', 'SPECIAL TEAMS MATCHUP', '(PP|POWER-PLAY) (CONVERSION|MATCHUP|EFFICIENCY)( VS (PK|PENALTY KILL))? | PP VS PK | SPECIAL-TEAMS (MATCHUP|EDGE)'],
     ['nhl', 'LATE GOALS & EMPTY NETS', 'REMAINING-GOALS( PACE)? | EMPTY-NET( GOALS?| RATE)? | EMPTY-NETTERS? | LATE GOALS | 3RD-PERIOD (SCORING|GOALS)'],
+    // baseball, 1.26 (Grok's readings)
+    ['baseball', 'PITCHING STAFF & PARK', 'STARTER LEASH | PITCH(ER)? COUNT (LIMIT|LEASH) | BULLPEN (AVAILABILITY|FATIGUE|USAGE|QUALITY) | (TIRED|WORN) BULLPEN', 2],
+    ['mlb', 'STRIKEOUT MATCHUP', 'STRIKEOUT (MATCHUP|PROJECTION) | K MATCHUP', 2],
+    ['ncaabb', 'WEEKEND VS MIDWEEK', '(WEEKEND|MIDWEEK) (STARTERS?|GAMES?|SPLITS?)', 2],
+    ['mlb', 'LEFT / RIGHT SPLITS, PITCH MIX & CONTACT', 'VELOCITY (TREND|DROP|DIP) | FASTBALL VELOCITY', 2],
     // hockey, 1.26 (Grok's readings)
     ['nhl', 'SHOT VOLUME & SCORE STATE', 'SAVES? PROJECTION | GOALIE SAVES | SHOTS FACED', 2],
     ['nhl', 'ICE TIME & ROLE TREND', 'SHOTS? PER 60 | SHOT RATE ON ICE TIME | POWER-PLAY TIME', 2],
     ['nhl', 'SPECIAL TEAMS MATCHUP', 'POWER-PLAY (POINT GETTERS|UNITS?|TOP UNIT)', 2],
   ].map(([inS, to, asked, since = 1]) => {
-    const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'], baseball: ['mlb', 'ncaabb'], tennis: ['tennis'], ufc: ['ufc'], golf: ['golf'] };
+    const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'], baseball: ['mlb', 'ncaabb'], mlb: ['mlb'], ncaabb: ['ncaabb'], tennis: ['tennis'], ufc: ['ufc'], golf: ['golf'] };
     const src = asked.replace(/ \| /g, '|').replace(/-/g, '[- ]?') // (only the top-level separators, always written " | ": a space inside a group — "EMPTY-NET( GOALS?| RATE)?" — is part of the name)
       .replace(/\b3PT\b/g, '(?:THREE|N|3)[- ]?(?:POINT|PT)S?').replace(/\b1ST\b/g, '(?:FIRST|NST|1ST)').replace(/\b2ND\b/g, '(?:SECOND|NND|2ND)')
       .replace(/\b3RD\b/g, '(?:THIRD|NRD|3RD)').replace(/\b4TH\b/g, '(?:FOURTH|NTH|4TH)');

@@ -500,7 +500,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## MLB
 
-10 new readings, 30 existing. Weather, wind, roof and the umpires come straight from Real's game details (listed in every MLB game seen).
+10 new readings, 30 existing, and in 1.26 one new and three deepened (from the boxes, logs and play-by-play summaries already read — no extra request, no re-read). Weather, wind, roof and the umpires come straight from Real's game details (listed in every MLB game seen).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -544,10 +544,14 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
 | **NEW** LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (vs LHP / RHP, by batter side, every pitcher's hand, mix, velocity, whiffs; contact; RISP) | ● |  | ● | ● | ● | ● | ● | ● | ● | ◉ |  |
 | **NEW** BATTING ORDER (who usually hits where) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** PITCHING STAFF & PARK — starter leash (each likely starter — tonight's, next up in the rotation, a key player — over his last 8 starts from his log and the boxes: pitches an inning and a batter, the usual exit and its P25–P75, 6+ inning starts, the most outs → the outs and batters to expect and strikeouts at his own rate; a tight leash after a short start or a long gap; live: the outs still to come) | ● |  | ● | ● | ● |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** PITCHING STAFF & PARK — bullpen availability (replaces "bullpen, last 3 days": likely out or limited from each reliever's pitches on each of the last four days — a doubleheader one day — save / hold / blown-save marks, the rested arms, the pen's ERA weighted by innings, whole against available tonight; live: who is in tonight) | ● |  | ● | ● | ● |  |  |  | ● | ● |  |
+| **NEW 1.26** STRIKEOUT MATCHUP (each likely starter's strikeout rate pulled toward the league's .222 by 150 batters, met with the nine he faces — tonight's or last game's — against his hand by log5, weighted by how often each slot comes up for the batters his leash gives him; a whiff check; live: strikeouts so far plus the rest) |  |  |  | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** LEFT / RIGHT SPLITS, PITCH MIX & CONTACT — velocity trend (each pitcher's primary fastball by outing, the newest against the ones before, down 1.5+ flagged; live: tonight against his usual and the fade from his first inning to his latest) |  |  | ● | ● | ● |  | ● | ● | ● | ◉ |  |
 
 ## College baseball
 
-9 new readings, 29 existing. Real's college-baseball play-by-play carries no pitch tracking, pitcher hand or batter side, so the left / right and pitch-mix reading is MLB-only.
+9 new readings, 29 existing, and in 1.26 one new and two deepened (no extra request). Real's college-baseball play-by-play carries no pitch tracking or pitcher hand (batter side, outs and pitch calls it does), so the left / right and pitch-mix reading is MLB-only.
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -589,6 +593,8 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** REAL'S BADGES (Real's labels on recent team and player performances) | ● |  |  |  |  |  | ● | ● |  | ● |  |
 | **NEW** HOW THE SCORES CAME (Real's tags on every scoring play: set pieces, penalties, power play, empty net…) |  |  | ● | ● |  | ● | ● |  | ● | ● |  |
 | **NEW** BATTING ORDER (who usually hits where) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** PITCHING STAFF & PARK — the college starter (Real's college box marks him only `started: 1`: he is named, and left out of the pen), starter leash by weekend and midweek, bullpen availability (as MLB's) | ● |  | ● | ● | ● |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** WEEKEND VS MIDWEEK (each side's last 20 by Real's day — Fri–Sun weekend, a series' Thursday opener or Monday finale too, Tue / Wed midweek, postseason left out: runs for and against; the starters by kind from the boxes — innings, pitches, earned runs, 5+ inning starts, pitchers a game; tonight's kind) | ● | ● | ● | ● | ● |  | ● | ● | ● | ● |  |
 
 ## Tennis
 

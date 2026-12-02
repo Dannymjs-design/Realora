@@ -111,7 +111,8 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
     'MINUTES FROM HERE', 'FOUL LOAD', 'REBOUND & ASSIST CHANCES', 'SHOOTING VS VOLUME', 'THIN-SAMPLE PLAYERS', 'SCORING MODEL', 'PACE & EFFICIENCY', 'WITH / WITHOUT', 'REST & SCHEDULE', 'SCORING BASELINE', // (1.26: basketball — new, then deepened)
     'RED-ZONE TOUCHES', 'QUARTERBACK STARTS', 'PER-PLAY EFFICIENCY', // (1.26: football — new, then deepened; SITUATIONAL FOOTBALL and TARGET & CARRY SHARE are listed above)
     'ICE TIME & ROLE TREND', // (1.26: hockey — deepened; SHOT VOLUME & SCORE STATE and SPECIAL TEAMS MATCHUP are listed above)
-    'SHOTS, XG & XA BY PLAYER']; // (1.26: soccer — new; SUBSTITUTIONS, TRAILING-SIDE PRESSURE and PENALTIES & SET-PIECE TAKERS, deepened, are listed above)
+    'SHOTS, XG & XA BY PLAYER', // (1.26: soccer — new; SUBSTITUTIONS, TRAILING-SIDE PRESSURE and PENALTIES & SET-PIECE TAKERS, deepened, are listed above)
+    'STRIKEOUT MATCHUP', 'WEEKEND VS MIDWEEK', 'PITCHING STAFF & PARK']; // (1.26: baseball — new, then deepened; LEFT / RIGHT SPLITS, PITCH MIX & CONTACT is listed above)
   const missing = sections.filter(x => !S.READING_SYSTEM.includes(x));
   check(`the reading prompt names all ${sections.length} new sections and what each is for`, !missing.length, missing);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
