@@ -8,7 +8,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 (async () => {
-  const S = load(['trackPick', 'trackHtml', 'liveOf', 'tickAt', 'clockTxt', 'clockNow', 'noteObs', 'noteClock', 'periodLeft', 'headClock', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } });
+  const S = load(['trackPick', 'trackHtml', 'liveOf', 'tickAt', 'clockTxt', 'clockNow', 'noteObs', 'noteClock', 'glideTo', 'periodLeft', 'headClock', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } });
   const names = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] };
   const Gm = (a, h, per, min, sec, more = {}) => ({ id: 77, sport: 'nba', status: 'inprogress', period: per, periodName: ['', '1st', '2nd', '3rd', '4th'][per], timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, ...more });
   const pl = (teamId, first, last, stats) => ({ teamId, playerId: first + last, player: { firstName: first, lastName: last }, statValues: sv(stats) });
@@ -50,13 +50,20 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     S.cur.game = Gm(28, 33, 2, 9, 30);
     const c1 = S.clockNow(T), c2 = S.clockNow(T + 60000);
     check('Real\'s clock seen moving as fast as time (12 s in 12 s): it runs at the real second from the last sighting', c1 && c1.running && Math.abs(c1.left - (570 - 8)) < 0.01, c1);
-    check('…but no longer than Real\'s own updates take to come — then it waits for the next one (no running on through a stoppage)', c2 && !c2.running && c2.left >= 570 - 25 && c2.left < 570, c2);
+    check('…Real\'s updates sparse (12 s apart — Real skips): past its usual gap the clock eases to the share of the time Real\'s clock runs — never stopping dead, never on at full speed (1.24.2)', c2 && c2.running && !c2.dense && c2.left < 570 - 18 && c2.left > 570 - 68 && c2.share > 0.3 && c2.share < 1, c2);
     S.noteObs(Gm(28, 33, 2, 9, 30), T - 2000, 'store'); // the same clock 6 s later: a stoppage (free throws, a timeout)
     const c3 = S.clockNow(T);
     check('the same clock seen twice seconds apart: stopped — the panel\'s clock stays exactly at Real\'s', c3 && !c3.running && c3.state === 'stopped' && c3.left === 570, c3);
     S.noteObs(Gm(28, 33, 2, 9, 27), T - 1000, 'store'); // 3 s off in 1 s? no — 3 s in 1 s is too fast to be real time: unknown, held
     const c4 = S.clockNow(T);
-    check('…a jump that isn\'t real time (part played, part stopped, or a correction): held at Real\'s number until the next sighting tells', c4 && !c4.running && c4.left === 567, c4);
+    check('…a jump that isn\'t real time (part played, part stopped, or a correction): it runs at the share of the time the clock has been running — its expected run (1.24.2)', c4 && c4.state === 'unknown' && c4.left < 567 && c4.left > 567 - 1, c4);
+    // dense updates (every second): silence means Real's clock has stopped — as before
+    S.cur.game = Gm(28, 33, 3, 6, 0); for (let k = 0; k <= 5; k++) S.noteObs(Gm(28, 33, 3, 6, 0 + 5 - k), T - 6000 + k * 1000, 'store');
+    S.cur.game = Gm(28, 33, 3, 6, 0); const d1 = S.clockNow(T), d2 = S.clockNow(T + 10000);
+    check('Real sending its clock every second (dense): it runs at the real second, and stops once Real goes quiet past its usual gap (1.24.2)', d1 && d1.dense && d1.running && Math.abs(d1.left - (360 - 1)) < 0.01 && d2 && !d2.running && Math.abs(d2.left - (360 - 3)) < 0.01, [d1, d2]);
+    // the shown clock glides: it catches up quickly, never runs backwards, and takes a correction of more than 12 s at once
+    const g0 = S.glideTo({ left: 500, period: 3 }, 1000), g1 = S.glideTo({ left: 497, period: 3 }, 1100), g2 = S.glideTo({ left: 503, period: 3 }, 1200), g3 = S.glideTo({ left: 497, period: 3 }, 3000), g4 = S.glideTo({ left: 520, period: 3 }, 3100);
+    check('the shown clock glides to Real\'s: 3 s behind → catches up over a second or two (no jump), an estimate going back → the shown clock waits (never backwards), 12 s+ off → Real\'s number at once (1.24.2)', g0 === 500 && g1 < 500 && g1 > 497 && g2 === g1 && g3 >= 497 && g3 < g2 && g4 === 520, [g0, g1, g2, g3, g4]);
     S.cur.game = Gm(50, 52, 2, 0, 0, { periodName: 'Halftime' });
     check('in a break there is no clock to run at all', S.clockNow(T) === null);
     Object.assign(S.cur, keep); }
