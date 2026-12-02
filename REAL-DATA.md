@@ -81,6 +81,17 @@ asked for the flag's team page (there is no other way in), and only that player'
 - **Tennis feed**: as loaded by Real's own page it lists only a match's notable games (a break, a tiebreak, a long hold), each point by
   point — 3 of 21 games in the samples. Set scores are complete (`additionalInfo.*ScoreInfo.setScores`).
 
+## The momentum feed's frames and axis (1.25 review, from the captured games)
+
+- **Scrub frames** carry x to 3 decimals (`"0.308"`), the axis exactly (`30.769…`): a frame rounded up sits just past the boundary it
+  belongs to (minute 20 of 65 → 0.308 against 0.307692). Frames are a minute apart (soccer's start one minute before 0, at −1/N).
+- **Overtime is labelled like a period**: hockey's 65-minute game has P1 0, P2 30.77, P3 61.54, **P4 92.31** — P4 is the overtime, not a
+  4th period; basketball and football are expected to do the same with Q5. Regulation ends after the sport's own number of periods.
+- **Baseball's frames are half-innings**: one per half-inning, the score once it is over, the first one the top of the 1st (the away
+  side's runs always land on even frames, the home side's on odd ones). An inning's axis mark sits on its top half's frame, so the score
+  after an inning is the frame just before the next inning's mark.
+- Soccer's axis is `0'`, `HT` (at its added-time position, e.g. 45.63) and `FT` (100).
+
 ## How Real's own page refreshes (1.21)
 
 Checked on live game and play pages as a signed-out visitor (Dec 2026), recording every request the page made (GET only, headers never read):

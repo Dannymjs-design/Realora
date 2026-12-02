@@ -1,4 +1,4 @@
-// 1.25, in a browser: a reading made on a live game goes to the user's Edge as its summary, once, after it is saved — and nothing else
+// 1.26, in a browser: a reading made on a live game goes to the user's Edge as its summary, once, after it is saved — and nothing else
 // does. IND @ CLE, live in the 2nd quarter, with an Edge key in ⚙. Checks: the reading is saved and shown as before; then ONE request to
 // the Edge address's Realora route, no cookies, only the content type and the Edge key in its headers (never the API key), carrying the
 // summary (the game, the in-game slot, the score it was read at, the projected score, the winner and its chance) and nothing of the

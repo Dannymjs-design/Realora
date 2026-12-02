@@ -1,4 +1,4 @@
-// 1.25 — EDGE: each sports reading's summary goes to the user's own Edge server, and nothing else does.
+// 1.26 — EDGE: each sports reading's summary goes to the user's own Edge server, and nothing else does.
 // The user, Dec 2 2026: "this is a advanced request , i was seeing if on autoexit if i have a line that my other repo realora has info
 // on state the projected outcome , if this isn't possible let me know , this will only be for sports of course and will help me set
 // stop losses". Checks: nothing is sent without a key; with one, one POST to the Edge address with only the summary's fields, no
@@ -52,7 +52,7 @@ const REC = {
   check('…the game, the slot, when it was read and its start', body.v === 1 && body.sport === 'nfl' && body.gameId === '88123' && body.slot === 'pre' && body.readAt === REC.at && body.start === Date.UTC(2026, 10, 16, 18, 0), body);
   check('…both sides as the panel names them, cleaned to Edge\'s letters and de-duplicated', JSON.stringify(body.away) === JSON.stringify({ names: NAMES.a, proj: 27 }) && JSON.stringify(body.home.names) === JSON.stringify(['BAL', 'Ravens', 'Baltimore', 'Baltimore Ravens']) && body.home.proj === 20, body.home);
   check('…who wins in the reading and its chance; the total and margin from the projected score', JSON.stringify(body.winner) === '{"side":"away","chance":68}' && body.total === 47 && body.margin === -7);
-  // (1.25, Edge's review: its total and spread "picks" mix team totals, halves, corners and handicaps at Real's lines — no record of a
+  // (1.26, Edge's review: its total and spread "picks" mix team totals, halves, corners and handicaps at Real's lines — no record of a
   // projected total or margin against Kalshi's line — so only its winner calls are sent.)
   check('…its own record of winner calls, pre-game and in-game, and no total or spread "picks" record',
     JSON.stringify(body.record) === JSON.stringify({ pre: { winner: { w: 40, l: 21, p: 0 } }, live: { winner: { w: 9, l: 3, p: 0 } } }), body.record);
