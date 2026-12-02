@@ -16,6 +16,7 @@
 //   SPORTS             comma list (default every sport Real has)
 //   DATA_DIR           profile, store and reports (default ./multigame-data; on Railway mount a volume at /data)
 //   SCRIPT_URL         test this copy of the script (default: the repository's own real-predictor.user.js)
+//   SCRIPT_SOURCE=newest  each run takes the highest @version among main and Realora's own open PR branches (the Dockerfile's default)
 //   TESTER_KEY         serve mode: the password for its pages (nothing is served without it)
 //   RUN_TIMES          serve mode, Chicago time: "* 18:45, Sat 12:00, Sun 12:00" (default)
 //   PORT               serve mode (default 8080)
@@ -49,14 +50,52 @@ const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 /* ------------------------------------------------------------------ */
 /*  The script under test                                               */
 /* ------------------------------------------------------------------ */
+const REPO = ENV.SCRIPT_REPO || 'Dannymjs-design/Realora';
+const verKey = v => String(v).split(/[.-]/).map(n => +n || 0);
+const newer = (a, b) => { const x = verKey(a), y = verKey(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+// SCRIPT_SOURCE=newest: at the start of each run, the highest @version among main and the repository's own open PR branches
+// (never a fork's, so only the repository owner's code runs); if GitHub's API is out of reach, every branch head instead. Main wins a tie.
+async function newestScript() {
+  const gh = u => fetch(u, { headers: { 'user-agent': 'realora-multigame-tester', accept: 'application/vnd.github+json' }, cache: 'no-store' });
+  const cands = [{ label: 'main', ref: 'main' }];
+  let listed = false;
+  try {
+    const r = await gh(`https://api.github.com/repos/${REPO}/pulls?state=open&per_page=50`);
+    if (r.ok) {
+      listed = true;
+      for (const p of await r.json()) if (p.head && p.head.repo && p.head.repo.full_name.toLowerCase() === REPO.toLowerCase()) cands.push({ label: `PR #${p.number} (${p.head.ref} @ ${p.head.sha.slice(0, 7)})`, ref: p.head.sha });
+    } else log(`newest script: GitHub's PR list answered ${r.status} (its unauthenticated limit is per IP); using the branch list instead`);
+  } catch (e) { log('newest script: ' + e.message + '; using the branch list instead'); }
+  if (!listed) {
+    // git's own ref list (not the rate-limited API): every branch head in the repository, so its open PR branches too
+    try {
+      const r = await fetch(`https://github.com/${REPO}.git/info/refs?service=git-upload-pack`, { headers: { 'user-agent': 'git/2.40 realora-multigame-tester' }, cache: 'no-store' });
+      if (r.ok) { for (const m of (await r.text()).matchAll(/([0-9a-f]{40}) refs\/heads\/([^\s\0]+)/g)) if (m[2] !== 'main') cands.push({ label: `branch ${m[2]} @ ${m[1].slice(0, 7)}`, ref: m[1] }); }
+      else log(`newest script: the branch list answered ${r.status}; main only`);
+    } catch (e) { log('newest script: ' + e.message + '; main only'); }
+  }
+  let best = null;
+  for (const c of cands) {
+    try {
+      const r = await fetch(`https://raw.githubusercontent.com/${REPO}/${c.ref}/real-predictor.user.js`, { cache: 'no-store' });
+      if (!r.ok) continue; const src = await r.text(); const v = (/@version\s+(\S+)/.exec(src) || [])[1]; if (!v) continue;
+      if (!best || newer(v, best.version)) best = { ...c, version: v, src };
+    } catch {}
+  }
+  if (best) log(`newest script: v${best.version} from ${best.label} (of ${cands.length} looked at)`);
+  return best;
+}
 async function loadScript() {
-  let src;
-  if (ENV.SCRIPT_URL) { const r = await fetch(ENV.SCRIPT_URL, { cache: 'no-store' }); if (!r.ok) throw new Error(`SCRIPT_URL answered ${r.status}`); src = await r.text(); }
+  let src, from = 'the local file';
+  const best = ENV.SCRIPT_SOURCE === 'newest' && await newestScript();
+  if (best) { src = best.src; from = best.label; }
+  else if (ENV.SCRIPT_URL) { const r = await fetch(ENV.SCRIPT_URL, { cache: 'no-store' }); if (!r.ok) throw new Error(`SCRIPT_URL answered ${r.status}`); src = await r.text(); }
   else src = fs.readFileSync(path.join(__dirname, '..', '..', 'real-predictor.user.js'), 'utf8');
+  if (!best && ENV.SCRIPT_URL) from = ENV.SCRIPT_URL;
   const version = (/@version\s+(\S+)/.exec(src) || [])[1] || '?';
   // the panel's shadow root opened so the tester can read it (the one change to the script), and a name for its stack traces
   const body = src.replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })") + '\n//# sourceURL=real-predictor.user.js';
-  return { version, body, opened: body.includes("attachShadow({ mode: 'open' })") };
+  return { version, from, body, opened: body.includes("attachShadow({ mode: 'open' })") };
 }
 
 /* ------------------------------------------------------------------ */
@@ -170,7 +209,7 @@ async function runSession(opts = {}) {
   const script = await loadScript();
   const store = makeStore(path.join(CFG.dataDir, 'store.json'));
   store.seed({ apiKey: KEY_PLACEHOLDER, model: CFG.model, auto: true, dailyBudget: CFG.budget, open: true, pinned: true, learn: true });
-  const R = { runId, startedAt, version: script.version, model: CFG.model, shadowOpened: script.opened, games: [], claude: [], blocked: [], pageErrors: {}, consoleErrors: {}, odd: {}, stuck: [], notes: [], spent: 0 };
+  const R = { runId, startedAt, version: script.version, from: script.from, model: CFG.model, shadowOpened: script.opened, games: [], claude: [], blocked: [], pageErrors: {}, consoleErrors: {}, odd: {}, stuck: [], notes: [], spent: 0 };
   const browser = opts.browser;
   const findings = (bucket, key, sample) => { const e = (bucket[key] ||= { n: 0, samples: [] }); e.n++; if (e.samples.length < 3 && sample && !e.samples.includes(sample)) e.samples.push(sample); };
 
@@ -243,7 +282,7 @@ async function runSession(opts = {}) {
     if (games.length < (opts.minGames || CFG.minGames)) { log(`session skipped: only ${games.length} live or about-to-start game(s)`); R.skipped = `only ${games.length} live or about-to-start game(s) on Real's slates (needs ${CFG.minGames})`; R.endedAt = Date.now(); writeReport(R, store, runDir); return R; }
   }
   games.forEach((g, i) => { g.label = `${g.sport} #${i + 1} ${(g.text || g.url).slice(0, 60)}`; });
-  log(`session ${runId}: ${games.length} games, model ${CFG.model}, script v${script.version}`);
+  log(`session ${runId}: ${games.length} games, model ${CFG.model}, script v${script.version} from ${script.from}`);
 
   // 2. a tab per game
   const tabs = [];
@@ -288,7 +327,7 @@ function writeReport(R, store, runDir) {
   const preds = Object.keys(store.data).filter(k => /^pred:/.test(k) && (store.data[k] && store.data[k].at || 0) >= R.startedAt);
   const calls = R.claude, failed = calls.filter(c => c.status !== 200);
   const L = [];
-  L.push(`# Real Predictor multi-game test · ${R.runId} (Chicago) · v${R.version} · ${R.model}`, '');
+  L.push(`# Real Predictor multi-game test · ${R.runId} (Chicago) · v${R.version} · ${R.model}`, '', `Script: v${R.version} from ${R.from || '?'}`, '');
   if (R.skipped) { L.push(`Skipped: ${R.skipped}.`, ''); }
   L.push(`- Games: ${R.games.length}${R.scouted ? ` (Real's slates showed ${R.scouted.live} live, ${R.scouted.soon} starting soon, ${R.scouted.total} in all)` : ''}`);
   L.push(`- Watched: ${Math.round(((R.endedAt || Date.now()) - R.startedAt) / 60000)} min · readings saved: ${preds.length} · Claude calls: ${calls.length} (${failed.length} failed) · spent about $${R.spent.toFixed(2)}`);

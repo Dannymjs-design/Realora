@@ -52,7 +52,7 @@ Deploy this repository with `RAILWAY_DOCKERFILE_PATH=tools/multigame/Dockerfile`
 | `RUN_TIMES` | optional, Chicago time; default `* 18:45, Sat 12:00, Sun 12:00` (every evening's prime-time overlap, plus weekend afternoons) |
 | `MAX_GAMES`, `RUN_MINUTES`, `BUDGET_USD`, `MIN_GAMES`, `SPORTS` | optional (6, 180, 4, 2, all) |
 
-It tests whatever is on `main` (`SCRIPT_URL`), i.e. the version Tampermonkey installs. Open `https://<the service's domain>/?key=<TESTER_KEY>`:
+Each run fetches the newest script (`SCRIPT_SOURCE=newest`): the highest `@version` among `main` and Realora's own open PR branches, so a version still in review gets tested with no redeploy. Each report says which version and branch it used. Open `https://<the service's domain>/?key=<TESTER_KEY>`:
 the latest report, all reports, **Run a session now**, and **Sign in to Real** — a picture of Real in the tester's own browser that
 you click and type into, once; the sign-in is kept on the volume. The page says "Signed in: yes" once Real's app starts reading
 from `web.realapp.com` (a signed-out Real page reads from `mobileweb.realapp.com`, which the script can't use).
