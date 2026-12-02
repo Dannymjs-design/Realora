@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.24.1
+// @version      1.24.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -3899,7 +3899,22 @@
     const talk = [];
     for (const p of d.posts?.posts || []) { const t = clip(textOfNodes(p.content?.nodes), 280); if (t && !/^Ask Real Bot|Draft your game lineup/i.test(t)) talk.push(`[post${p.header ? ' ' + p.header : ''}] ${t}${p.commentCount ? ` (${p.commentCount} comments)` : ''}`); }
     const said = c => clip(c.plainText || c.text || (typeof c.content === 'string' ? c.content : textOfNodes(c.content?.nodes)) || '', 280);
-    for (const c of (d.comments?.comments || []).slice(0, 80)) { const t = said(c); if (t) talk.push(`[game chat] ${t}`); }
+    // 1.24.2 — the game's own chat once the game is on: the live eyewitness section, newest first, each with when it was said (the user:
+    // "people in chat … can help read the game without watching it"); what was said before the start stays with the rest
+    const startMs = when.getTime(), nowMs = Date.now(), onNow = isLive(game) || playedOut(game), liveChat = [];
+    const chatAgo = ms => { const m = Math.max(0, Math.round((nowMs - ms) / 60000)); return nowMs - ms < 45000 || m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`; };
+    const chatAt = c => { const v = c?.createdAt; if (v == null) return NaN; if (typeof v === 'number') return v < 1e12 ? v * 1000 : v; const x = String(v).trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00'); return Date.parse(x); };
+    const chats = (d.comments?.comments || []).slice(0, 120).map(c => ({ c, t: said(c), at: chatAt(c) })).filter(x => x.t);
+    for (const x of chats) {
+      if (onNow && Number.isFinite(x.at) && Number.isFinite(startMs) && x.at >= startMs - 60000) liveChat.push(x);
+      else if (talk.filter(y => y.startsWith('[game chat]')).length < 80) talk.push(`[game chat] ${x.t}`);
+    }
+    if (liveChat.length) {
+      liveChat.sort((p1, p2) => p2.at - p1.at);
+
+      const ordN = k => `${k}${['th', 'st', 'nd', 'rd'][k % 10 > 3 || (k > 10 && k < 14) ? 0 : k % 10]}`, pn = c => { const k = +c.period, REG = REG_PERIODS[sport] || 0; if (!(c.period != null && c.period !== '' && k > 0 && k < 20)) return ''; if (REG && REG !== 9 && k > REG) { const w = extraWord(sport, { period: k }).replace(/^a /, ''), ot = k - REG; return `${ot > 1 && !/shoot/.test(w) ? ordN(ot) + ' ' : ''}${w}, `; } return `${partName(ordN(k), sport)}, `; };
+      L.push(`\n# LIVE CHAT (Real users talking during this game, newest first — eyewitness reports of what is happening: who's hurt, hot, in foul trouble, a run, a lineup change; their predictions and certainty are not evidence; the box score and plays win when they disagree)\n` + liveChat.slice(0, 80).map(x => `[${pn(x.c)}${chatAgo(x.at)}] ${x.t}`).join('\n'));
+    }
     for (const pc of d.postComments || []) {
       const head = clip(textOfNodes(pc?.post?.content?.nodes), 40);
       for (const c of (pc?.comments || []).slice(0, 12)) { const t = said(c); if (t) talk.push(`[on "${head}"] ${t}`); }
@@ -3918,7 +3933,7 @@
     { // comments that mention a player together with playing / sitting / injury words
       const AV = /\b(out|ruled out|not playing|won'?t play|sitting|sits|resting|rest|questionable|doubtful|probable|game[- ]time|available|warming up|warmups|in the lineup|starting|starts|returns?|returning|back|injur\w*|hurt|limp\w*|ankle|knee|hamstring|concussion|dnp|scratched|inactive|suspended|minutes restriction)\b/i;
       const people = (d.players?.players || []).map(p => ({ p, last: String(p.lastName || '').toLowerCase() })).filter(x => x.last.length >= 4);
-      const texts = [...talk, ...Object.values(d.extra?.pastTalk || {}).flat().map(t => `[recent game] ${t}`)];
+      const texts = [...liveChat.map(x => `[live chat, ${chatAgo(x.at)}] ${x.t}`), ...talk, ...Object.values(d.extra?.pastTalk || {}).flat().map(t => `[recent game] ${t}`)]; // (what people see now first: the section keeps 20)
       const hits = [];
       for (const t of texts) {
         if (!AV.test(t)) continue;
@@ -4007,7 +4022,7 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
   · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK.
   · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, tiebreaks, deciding sets, form on this surface, meetings set by set) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults): the winner, the set score, total games, tiebreaks, aces.
   · In-game, the "TONIGHT so far" lines inside these sections (tonight's shots and xG, pitch mix and velocity, shot range, foul trouble, substitutions, serve numbers) are the live evidence: project the rest from each side's usual numbers adjusted by them, never from the scoreboard's pace alone.
-- Also: INJURIES / STATUS is the official word on who plays (its "got hurt during a recent game" list flags players to double-check); LINEUP INFO is the confirmed lineup when there is one; REAL POLLS are crowd sentiment; REST & SCHEDULE is fatigue and travel; golf's CURRENT LEADERBOARD and LAST YEAR AT THIS EVENT are the tournament so far and course history.
+- Also: INJURIES / STATUS is the official word on who plays (its "got hurt during a recent game" list flags players to double-check); LINEUP INFO is the confirmed lineup when there is one; REAL POLLS are crowd sentiment, not evidence (see the crowd rule below); REST & SCHEDULE is fatigue and travel; golf's CURRENT LEADERBOARD and LAST YEAR AT THIS EVENT are the tournament so far and course history.
 - SCORING MODEL (basketball): the script's own projection, backtested on Real's games (before tip it's as accurate as the best pre-game numbers; in-game it beats "on pace for" by a wide margin). projected_points starts there. Move away from it only for something specific the season numbers don't already include (a key player out, a lineup change, a likely blowout's garbage time), by a measured amount, and say why in key_factors. In-game, NEVER project the rest from tonight's pace — the rest of a game follows the pre-game rate far more than the pace so far, and hot or cold shooting fades.
 - SCORING MODEL (soccer): the script's own goals model from Real's results and xG — each side's attack and defence against the league, home and away. projected_points starts there, pre-game and in-game. In-game it gives "expected from here" for each side: the pre-match rates for the time left, slowed for a side in front (two up: right down), nudged by the chances created — never by the goals themselves — and cut for a side a player down. NEVER project the rest of a match from how fast the goals have come: three goals in ten minutes is not a nine-goal game. When its luck check says the goals are ahead of the xG, the rest of the match is priced at the model's rate or below, not above.
 - MINUTE BY MINUTE: in-game, GAMES IN THE SAME SPOT is your base rate for who wins from here — how games that stood exactly like this one at this point actually finished (did the leader hold on, how much more scoring came). For the total in basketball, the SCORING MODEL comes first and this is a cross-check; in other sports start the final projection here, then adjust with LIVE PACE VS NORMAL (each team's usual finish from here) and IS IT SUSTAINABLE (hot or cold shooting and lopsided numbers usually even out; foul trouble matters). SCORING BY STRETCH shows when each team usually scores and fades (slow starts, strong closes, third-quarter runs) — use it pre-game too.
@@ -4020,7 +4035,8 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
 - Game logs marked [left the game: …] were cut short by an in-game injury or exit — don't read them as form.
 - Every sport works the same way. For UFC and tennis, the two sides are the fighters/players (winner.team is a name; projections are each competitor's key stats such as significant strikes, takedowns, aces, games won). For golf, winner.team is your pick to win and projections are finishing position and score to par for the main contenders.
 - If the briefing has a LIVE NOW section, the game is under way (often at halftime): predict the FINAL outcome from the current score and how the game has gone (pace, fouls, shooting luck, who's hot, injuries during the game), weighed against each side's GAME FLOW from the same situation. Projections are full-game totals including what players already have; mention the current score in the summary.
-- poll_picks: answer each Real poll with your pick and the crowd split.
+- poll_picks: answer each Real poll with your pick and the crowd split — from your own projections, not the crowd's: a lopsided split (80%+) is no lock and loses often (crowds pile onto favourites, overs and stars), so the crowd's side gets the confidence your numbers give it, no more. If YOUR TRACK RECORD lists how Real's crowd majorities have done, use that.
+- The crowd rule (REAL POLLS, WHAT PEOPLE ON REAL ARE SAYING, LIVE CHAT): what people predict or feel sure of is not evidence of how the game ends — confident chat and lopsided polls lose often, so never move a projection or a confidence toward the crowd's side because it agrees, and never copy its certainty. What the chat IS good for, above all in-game: eyewitness reports of what is happening right now that the numbers may not show yet — a player limping, heading to the locker room or back on the floor, foul trouble, who's hot or cold, a run and the momentum, a lineup change, an ejection, how the game is being called. Treat LIVE CHAT like a courtside reporter: use specific observations (two or more people saying the same thing counts for more; the box score and plays win when they disagree), and ignore predictions, hype, jokes and trolling.
 - If there's a YOUR TRACK RECORD section, it's how your own past predictions on this sport actually did: fix the projection biases it lists, match the calibration, follow the playbook unless this game's data clearly says otherwise. Where it lists the readings that would have warned of your misses, weigh those readings more in this game; where it lists readings your misses asked for, work out what they would show from the data you do have. Your three tables are graded after every game too — where it says your score by part (period_points), team numbers (team_stats) or yes/no chances (market_reads) have run high or low, correct for it in tonight's tables rather than repeating it.
 - Keep the summary, key factors and risks short and specific (numbers, not adjectives). Flag anything important that's missing (e.g. a star's status is unclear) in risks.
 - Start every key factor and every risk with the name of the reading it comes from, as the briefing heads it ("FOUL TROUBLE RIGHT NOW: Allen has 4 fouls with 7 minutes left in the 3rd"). risks: 6–12 of them, each a specific thing that could beat a pick (a player, a part of the game, a team number, the game script) — the picks step gives every pick its one main risk from this list.
@@ -4029,6 +4045,7 @@ Answer with the JSON object described by the response format.`;
   // Step 2 — the picks. Uses the fixed reading against the lines Real lists (numbers only, never prices).
   const PICKS_SYSTEM = `You turn a finished game reading into picks against the lines listed on Real.
 Time words: the "Start on the user's own clock" line (right under "Pre-game." / "LIVE GAME") gives the start on the user's clock, the day (today, tomorrow…) and the part of the day there (for wording only). Say "this game"; say "today" only when that line says today, and "tonight" or "night" only for an evening or night game today. Never call a morning or afternoon game a "night" game (no "shooting night", "tonight's pace"), and don't copy "tonight" from the reading.
+The crowd: a pick's confidence is your chance from the reading, never the crowd's — a lopsided Real poll or confident chat is no reason to raise one (crowds lose often), and never a reason or "against" on a card; what the chat saw happen (an injury, foul trouble, who's hot) is evidence only as the reading uses it.
 - THE READING IS FIXED. It was made from the games, players and matchups without seeing any lines or odds. Don't revise it, and never treat where a line sits as information about who is better: lines are only targets. You never see prices; don't guess or mention them.
 - confidence = your honest probability that the pick wins, derived from the reading: the projection, its range (low–high ≈ 10th–90th percentile), and how often the player/team cleared that number recently (LAST GAMES table, newest first). 50 = coin flip.
 - The reading carries three tables made for this step — use them, don't re-derive them from the final score: period_points (its projected score for each half, quarter, period, set or inning block) prices every half / quarter / period / first-5-innings market — result, spread, total and team totals of that part; team_stats (each side's projected corners, cards, shots, threes, sacks, touchdowns, shots on goal, strikeouts, aces…, with a low–high range) prices every market that counts one of those, for a team or both together; market_reads (its own probability for both teams to score, clean sheets, the draw, overtime, who scores first, a run in the 1st inning, a tiebreak…) prices the yes/no markets — the confidence of such a pick starts at that probability. The projection you give on a pick comes from the matching table.
@@ -4069,7 +4086,7 @@ Answer with the JSON object described by the response format.`;
     projected_points: obj({ away: n, home: n }),
     player_projections: { type: 'array', items: obj({ player: str, team: str, stats: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['stat', 'value'],
       properties: { stat: str, value: n, att: { type: 'number', description: 'attempts, only for made/attempted columns like FG 5/11 (value = the makes)' }, low: n, high: n } } } }) },
-    poll_picks: { type: 'array', items: obj({ poll: str, pick: str, confidence: pctN, crowd: str }) },
+    poll_picks: { type: 'array', items: obj({ poll: str, pick: str, confidence: pctN, crowd: { type: 'string', description: 'the crowd split as Real shows it, biggest share first, e.g. "84% Over / 16% Under"' } }) },
     // 1.19 — so every reading reaches every market: the score by part of the game, each side's team numbers, and the reading's own
     // probability for the yes/no questions markets ask. The picks step prices halves, periods, corners, cards, both-teams-to-score… from these.
     period_points: { type: 'array', items: obj({ period: str, away: n, home: n }) },
@@ -5308,6 +5325,7 @@ Answer with the JSON object described by the response format.`;
       }
       noteFix(L, m, saved, sport);
     }
+    try { noteCrowd(L, g, items, saved); } catch { /* the rest of the record stands */ }
     const T = g.tables; // 1.20: the reading's own tables — score by part, team numbers, yes/no chances
     if (T) {
       const lv = T.live ? 'live' : 'pre';
@@ -5376,6 +5394,52 @@ Answer with the JSON object described by the response format.`;
       const rel = dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : dd === -1 ? 'yesterday' : when.toLocaleDateString([], { month: 'short', day: 'numeric' });
       return `Start on the user's own clock: ${when.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} (${rel}) — ${part} game where the user is (for wording only: the user's clock, not the venue's local time, so it moves no projection). Wherever this briefing says "tonight" it just means this game.`;
     } catch { return ''; } }
+  /** 1.24.2 — how Real's crowd did (the user: "high percentage polls and people in chat … can still lose"): for every graded poll whose
+   *  crowd split the reading noted ("84% Over"), whether the crowd's side won — known when the reading picked the same side (its result),
+   *  when it went against the crowd and won (the crowd lost), or went against it on a two-way question and lost (the crowd won). Kept per
+   *  sport in bands of the crowd's share (L.crowd), told to the next readings (learnBlock) and shown on 📈. */
+  const CROWD_BANDS = ['50–59', '60–69', '70–79', '80–89', '90+'];
+  /** The crowd's side from a split as the reading wrote it — "84% Over", "Over 84% | Under 16%", "Over (84%)", "Cavaliers 72%, Pacers 28%":
+   *  every share read, the biggest taken (over half, and not tied). */
+  function crowdSide(txt) {
+    const segs = String(txt || '').split(/\s*[|\/;,]\s*|\s+vs\.?\s+/i).map(x => { const m = /(\d{1,3}(?:\.\d+)?)\s*%/.exec(x); return m ? { pct: +m[1], label: x.replace(m[0], ' ').replace(/[():]/g, ' ').replace(/\s+/g, ' ').trim() } : null; }).filter(x => x && x.label);
+    if (!segs.length) return null;
+    segs.sort((x, y) => y.pct - x.pct);
+    return segs[0].pct > 50 && segs[0].pct <= 100 && !(segs[1] && segs[1].pct === segs[0].pct) ? segs[0] : null;
+  }
+  function noteCrowd(L, g, items, saved = null) {
+    const names = namesOf(saved), sp = saved?.sport || '', words = sideWords(names);
+    const FILL = /\b(the|on|for|of|picked|chose|backed|voted|vote|votes|votes on|people|users)\b/g;
+    const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.+ ]/g, ' ').replace(FILL, ' ').replace(/\s+/g, ' ').trim();
+    const ou = x => (/^(over|o)\b/.test(x) ? 'over' : /^(under|u)\b/.test(x) ? 'under' : /^yes\b/.test(x) ? 'yes' : /^no\b/.test(x) ? 'no' : '');
+    const opp = { over: 'under', under: 'over', yes: 'no', no: 'yes' };
+    for (const p of g.picks || []) {
+      if (!['win', 'loss'].includes(p.result)) continue;
+      const ref = String(p.ref || '').toUpperCase(); if (!/^Q\d+$/.test(ref)) continue;
+      const it = items?.[ref]?.it; if (!it) continue;
+      const cs = crowdSide(it.crowd); if (!cs) continue;
+      // one count per game and poll: every reading of the game (pre, live, halftime…) answers the same poll
+      const pk = `${sp}|${saved?.label || ''}|${saved?.start || ''}|${norm(it.poll)}`;
+      if ((L.crowdSeen ||= []).includes(pk)) continue;
+      const sa = names ? sideIn(cs.label, names) : null, sm = names ? sideIn(String(it.pick || ''), names) : null;
+      let same = null, twoWay = false;
+      if (sa && sm && sa !== sm) { same = false; twoWay = sp !== 'soccer'; } // (two teams: two-way, except where a draw is a third answer)
+      else {
+        const rest = x => norm(sa && sm ? genericName(x, words, ' ') : x); // (both name the same team: the rest decides — "Cavaliers Over 112.5" vs "Cavaliers Under 112.5")
+        const a = rest(cs.label), b = rest(it.pick), wa = ou(a), wb = ou(b);
+        if (wa && wb) { same = wa === wb && a.replace(/^\S+\s*/, '') === b.replace(/^\S+\s*/, '') ? true : wa === wb ? null : opp[wa] === wb && a.replace(/^\S+\s*/, '') === b.replace(/^\S+\s*/, '') ? false : null; twoWay = same === false; }
+        else if (a && b && a === b) same = true;
+        else if (sa && sm && sa === sm && !a && !b) same = true;
+      }
+      const won = same === true ? p.result === 'win' : same === false ? (p.result === 'win' ? false : twoWay ? true : null) : null; // (unknown wording: not counted)
+      if (won == null) continue;
+      L.crowdSeen.push(pk); if (L.crowdSeen.length > 400) L.crowdSeen.splice(0, L.crowdSeen.length - 400);
+      const b2 = cs.pct >= 90 ? '90+' : CROWD_BANDS[Math.min(3, Math.floor((cs.pct - 50) / 10))];
+      const e = ((L.crowd ||= {})[b2] ||= { w: 0, n: 0 }); e.n++; if (won) e.w++;
+    }
+  }
+  const crowdLine = L => { const C = L?.crowd, bs = C ? CROWD_BANDS.filter(b => C[b]?.n) : []; const n = bs.reduce((a, b) => a + C[b].n, 0);
+    return n >= 5 ? bs.map(b => `${b}% crowds won ${C[b].w} of ${C[b].n} (${pct(C[b].w, C[b].n)}%)`).join(' · ') : ''; };
   /** 1.22 — what would have helped. For every miss of a pick the panel showed (once per bet), the review names the reading that would
    *  have warned of it (weighed more), or a reading to add or take deeper. Counted per sport: L.fix = { misses, warned: { NAME: { n, last,
    *  at } }, add: { NAME: { n, what, last, at } } }, at most 80 names each (the one just named is never the one trimmed); a "reading" that
@@ -5389,7 +5453,8 @@ Answer with the JSON object described by the response format.`;
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
     F.misses++;
     const keep = (k, name, add) => { const e = (F[k][name] ||= { n: 0 }); e.n++; e.last = pick; e.at = at; if (add) e.what = add; const ent = Object.entries(F[k]); if (ent.length > 80) F[k] = Object.fromEntries([...ent.filter(([x]) => x !== name).sort((x, y) => y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 79), [name, e]]); };
-    const odd = x => { if (!oddsBuilt(x, words)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
+    const crowdy = x => /^\s*(?:#\s*)?REAL POLLS\b/i.test(x) || /\b(crowd|polls?|public side|consensus|fans?'? (?:picks?|lean|side|votes?))\b/i.test(x); // (1.24.2: the crowd is never a reading to weigh — its record is kept apart)
+    const odd = x => { if (crowdy(x)) return true; if (!oddsBuilt(x, words)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
     let rd = String(m?.reading || '').replace(/\s+/g, ' ').trim(), warnedTo = null;
     if (rd && !FIX_BLANK.test(rd) && !odd(rd)) {
       const key = readingKey(rd, words, as);
@@ -5424,6 +5489,7 @@ Answer with the JSON object described by the response format.`;
     const out = [`# YOUR TRACK RECORD ON ${sport.toUpperCase()} (from ${L.games} graded predictions) — calibrate against it`];
     const rec = Object.entries(L.rec).filter(([, r]) => r.w + r.l > 0).sort((a, b) => (b[1].w + b[1].l) - (a[1].w + a[1].l));
     if (rec.length) out.push('Record: ' + rec.map(([c, r]) => `${catName(c)} ${r.w}-${r.l}${r.p ? '-' + r.p : ''} (${pct(r.w, r.w + r.l)}%)`).join(', '));
+    { const cl = crowdLine(L); if (cl) out.push(`Real's crowd on its polls (graded games — the side the crowd backed): ${cl}. A lopsided crowd is no lock: answer polls from your own numbers, never the crowd's.`); }
     const bands = CAL_BANDS.filter(b => L.calib[b]?.n >= 1);
     const auto = settings.learn ? bands.filter(b => L.calib[b].n >= CAL_MIN) : [];
     const cal = bands.filter(b => !auto.includes(b)).map(b => `rated ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (n=${Math.round(L.calib[b].n)})`);
@@ -5461,7 +5527,7 @@ Time words: your summary and notes are shown to the user. The "Start on the user
 - Every pick in the prediction has a ref (W, T1, P3, Q2…). Copy it into "ref"; an alt line uses its pick's ref with "a" added (T1a, P3a).
 - Grade every pick: the winner pick; every team pick at its stated line (spread, total, moneyline, anything else); every player prop at its line using the player's actual stat (x/y stats count the made ones; a player who didn't play is void); every alt line (a team pick's alt_pick, a prop's alt_line; a rung like "60+" means 60 or more) as its own pick with type "alt" and its alt_confidence; each poll pick when the answer can be told from the data. Use "void" when it can't be decided from the data. Give the actual number/outcome in "actual". Copy each pick's confidence.
 - Projections: up to 40 player/stat pairs where the actual value is in the box score (use the same stat labels as the projection).
-- For every losing pick: was the reason it lost flagged in the prediction's risks or key factors (yes / partly / no), and what was underestimated (one short sentence, specific). Then what would have helped: "reading" = the one reading from THE READINGS IT WAS MADE FROM (written exactly as listed) whose signal, weighed more, would have kept you off the pick or lowered it — empty if none had it; "add" = a reading the briefing doesn't have, or one that should go deeper, that would have warned — "NAME: what it reads" in one short line (e.g. "QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games") — empty if none would have. A miss that was plain luck (a buzzer-beater, a deflected goal) gets both empty. Give each miss its pick's ref. Never name or ask for a reading built on odds, prices, betting lines, line movement or where money is bet — the readings are made without them on purpose.
+- For every losing pick: was the reason it lost flagged in the prediction's risks or key factors (yes / partly / no), and what was underestimated (one short sentence, specific). Then what would have helped: "reading" = the one reading from THE READINGS IT WAS MADE FROM (written exactly as listed) whose signal, weighed more, would have kept you off the pick or lowered it — empty if none had it; "add" = a reading the briefing doesn't have, or one that should go deeper, that would have warned — "NAME: what it reads" in one short line (e.g. "QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games") — empty if none would have. A miss that was plain luck (a buzzer-beater, a deflected goal) gets both empty. Give each miss its pick's ref. Never name or ask for a reading built on odds, prices, betting lines, line movement or where money is bet — the readings are made without them on purpose. Never name REAL POLLS, or what people predicted, as the reading that would have warned, and never ask for a reading of the crowd's lean — the crowd's record is kept separately; the chat (WHAT PEOPLE ON REAL ARE SAYING, LIVE CHAT) counts only for something someone saw happen.
 - reads: the prediction's market_reads are yes/no questions, each with its probability and a ref (M1, M2…). For every one say whether it happened: "yes", "no" — or "unknown" when the data given doesn't settle it either way. Never guess: who scored first, a penalty or an empty-net goal usually can't be told from a box score, and "unknown" is then the right answer. Soccer questions are settled on the 90 minutes. An in-game prediction's reads were asked at the moment given: one worded about what comes after it ("another", "again", "next", "one more", "still", "from here", "rest of the game", "remaining") counts only what happened after that moment — "unknown" when the data can't tell what came after. Put the deciding fact in "actual". (The prediction's period_points and team_stats tables are checked by the script itself — leave them.)
 - Football: the "td" on a team's line is its DEFENCE's touchdowns only. The line "Touchdowns scored" gives every touchdown each team scored — use that for touchdown picks.
 - Playbook: you get the current playbook for this sport. Return the revised playbook — at most 12 short, general, actionable lessons for predicting this sport (not about one game or one player unless it's a durable pattern). Keep lessons that still hold, sharpen them with this result, merge duplicates, drop any this result contradicts. Don't over-react to one game.
@@ -6559,7 +6625,7 @@ Answer with the JSON object described by the response format.`;
   const clockTxt = s => { const x = Math.max(0, +s || 0), m = Math.floor(x / 60), r = x - m * 60; return `${m}:${(Math.floor(r * 10) / 10).toFixed(1).padStart(4, '0')}`; };
   /** 1.24 — where a live line stands `run` game seconds after the render (the clock as Real's own model has it run since): the clock down by
    *  that much, the projection = what it has + what was expected to come, shrunk with the time left. → { left, proj } */
-  const tickAt = (secs, have, more, run) => { const left = Math.max(0, secs - Math.max(0, +run || 0)); return { left, proj: have + (secs > 0 ? more * (left / secs) : 0) }; };
+  const tickAt = (secs, have, more, run) => { const left = Math.max(0, secs - Math.max(-12, +run || 0)); return { left, proj: have + (secs > 0 ? more * (left / secs) : 0) }; };
   /** The period's clock in seconds left (soccer counts up: to 45' or 90'; its "seconds" are added minutes — none here). null when there's no
    *  clock to run (a break, "End …", 0:00, baseball, not live). Basketball's last minute has tenths (clockDecimal), college football's own
    *  display fields when Real sends them. */
@@ -6581,11 +6647,26 @@ Answer with the JSON object described by the response format.`;
    * clock runs at the real second only while running, for no longer than Real's own updates come (`hold`), and stays put when stopped,
    * unknown, in a break, paused or hidden. The projections move with it — what is still to come only shrinks with game time. */
   const clockObs = []; // { key, period, left, at, src: 'store' | 'read' }
+  /* 1.24.2 — between Real's updates (the user: "Real skips times — I want it as live and accurate as possible"). Real's own app shows only
+   * the clock it was last sent, so it jumps; how often it's sent varies — every second on some nights, every 10–30 s (a play at a time) on
+   * others. When the updates are dense, silence means Real's clock has stopped (as in 1.24). When they're sparse, silence means nothing:
+   * after a sighting that showed the clock moving, it runs at the real second, then eases toward the share of the time this game's clock
+   * has been seen running (RUN_SHARE is the sport's usual share to start from) the longer Real stays quiet; after a stopped one it stays
+   * put for a typical stoppage, then eases up to that share — the clock's expected position, the smallest error between updates. What is
+   * shown never jumps: tickLive glides the shown clock to the estimate (it catches up within a second or two and never goes back unless
+   * Real's clock is well behind it — a correction), so the time left and the projections move smoothly. */
+  const RUN_SHARE = { nba: 0.45, wnba: 0.47, ncaam: 0.5, ncaaw: 0.5, nhl: 0.5, nfl: 0.33, ncaaf: 0.35 };
   function noteObs(g, at, src) {
     const key = cur.key, left = periodLeft(g, cur.sport);
     if (!key || left == null || !at) return;
     const last = clockObs[clockObs.length - 1];
     if (last && last.key === key && last.at === at) return;
+    // 1.24.2 — while Real's live store is the source, a read that brings back the clock already seen is Real's last update again (Real may
+    // simply not have sent a newer one), not a sighting at the time of the read: it says nothing about whether the clock runs. Without the
+    // store the reads are the only source, and a read that finds the clock where it was is a stoppage, as before.
+    let alive = false; try { alive = storeAlive(); } catch { /* not yet set up */ }
+    const lastK = alive && src === 'read' ? [...clockObs].reverse().find(x => x.key === key) : null;
+    if (lastK && lastK.period === +g.period && Math.abs(lastK.left - left) < 0.05) return;
     clockObs.push({ key, period: +g.period, left, at, src, min: countsUp(cur.sport) ? +g.timeRemainingMinutes : null });
     if (clockObs.length > 40) clockObs.splice(0, clockObs.length - 40);
   }
@@ -6604,17 +6685,36 @@ Answer with the JSON object described by the response format.`;
       return { left: Math.max(0, lft - (now - base.at) / 1000), period: last.period, running: true, src: last.src };
     }
     let prev = null; for (let i = obs.length - 2; i >= 0; i--) if (last.at - obs[i].at >= 1000) { prev = obs[i]; break; }
-    let running = false, state = 'unknown';
+    let state = 'unknown';
     if (prev) {
       const dt = (last.at - prev.at) / 1000, dc = prev.left - last.left;
-      if (dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1) { running = true; state = 'running'; }
+      if (dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1) state = 'running';
       else if (dc <= 0.2 && dt >= (last.src === 'store' ? 2 : 5)) state = 'stopped';
     }
-    // how long to keep running without a newer sighting: about as long as Real's own updates take to come (store: 1.5× their usual gap)
+    // how often Real sends its clock: within a few seconds (dense — silence then means its clock has stopped) or every 10–30 s (sparse —
+    // Real skips: silence means nothing)
     const gaps = obs.slice(-8).map((x, i, a) => (i ? (x.at - a[i - 1].at) / 1000 : null)).filter(x => x != null && x > 0).sort((a, b) => a - b);
-    const hold = last.src === 'store' ? Math.max(3, Math.min(25, 1.5 * (gaps.length ? gaps[Math.floor(gaps.length / 2)] : 10))) : 20;
-    const run = running ? Math.min(Math.max(0, ago), hold) : 0;
-    return { left: Math.max(0, last.left - run), period: last.period, running: running && ago < hold, state, src: last.src };
+    const gap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : (last.src === 'store' ? 10 : 15);
+    // …and, better, what Real's clock did during the silences seen lately: still when Real went quiet (silence = a stoppage) or running on
+    // (Real just didn't send it). Until a silence of 4 s+ has been seen, how often it is sent decides.
+    let lgDt = 0, lgDc = 0; const lgs = [];
+    for (let i = 1; i < obs.length; i++) { const dt = (obs[i].at - obs[i - 1].at) / 1000, dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 4 && dt <= 60 && dc >= -0.5) { lgDt += dt; lgDc += Math.max(0, Math.min(dt, dc)); lgs.push(dt); } }
+    const dense = last.src === 'store' && (lgDt > 0 ? lgDc / lgDt < 0.25 : gaps.length >= 3 && gap <= 4);
+    // the share of the time this game's clock has been running lately (sightings of the last 3 minutes, starting from the sport's usual)
+    const recent = obs.filter(x => last.at - x.at <= 180000); let sDt = 0, sDc = 0;
+    for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); } }
+    const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[cur.sport] ?? 0.45) * 30) / (sDt + 30)));
+    const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
+    const T1 = Math.max(3, Math.min(25, 1.5 * quiet)), K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
+    let run = 0, running = false;
+    if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < T1; }
+    else if (state === 'running') { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } // (at the real second, easing to the share)
+    else if (state === 'stopped') { // (a typical stoppage, then easing up — but not when Real has shown it stopped twice running, and never more than Real's usual quiet)
+      let stops = 0; for (let i = obs.length - 1; i > 0 && stops < 2; i--) { if ((obs[i].at - obs[i - 1].at) >= 1000 && obs[i - 1].left - obs[i].left <= 0.2) stops++; else break; }
+      run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; }
+    else if (prev) { run = share * a; running = ago < 150; } // (a move that isn't real time: the clock's expected run)
+    else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
+    return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
   }
   /* Real's own live game store (found once in Real's webpack modules: the module with 'class GameStore', 'AddGames', 'GetGame'): Real's
    * socket pushes each game update into it — the clock, the score, the period — so the panel reads the game as Real's scoreboard shows it,
@@ -6686,7 +6786,19 @@ Answer with the JSON object described by the response format.`;
     } catch { /* only the clock */ }
   }, 500);
   let clockReading = false; // (a clock read in flight: never two at once)
-  let tickRaf = 0, tickBase = null;
+  let tickRaf = 0, tickBase = null, glide = null;
+  /** 1.24.2 — the shown clock glides to the estimate instead of jumping: behind it (Real's clock ran on), it catches up within about a
+   *  second and a half (always a little faster than the clock, so the gap closes); ahead of it while the clock runs, it waits for the
+   *  estimate; ahead of it while Real's clock is stopped (the panel ran past a stoppage), it glides back up to Real's number; more than 12 s
+   *  off (a correction, a new game or period), it takes Real's number at once. */
+  function glideTo(c, now = Date.now()) {
+    const key = `${cur.key}|${c.period}`;
+    if (!glide || glide.key !== key || Math.abs(c.left - glide.shown) > 12) { glide = { key, shown: c.left, at: now }; return c.left; }
+    const dt = Math.min(0.25, Math.max(0, (now - glide.at) / 1000)), gap = Math.abs(glide.shown - c.left);
+    if (c.left < glide.shown) glide.shown = Math.max(c.left, glide.shown - dt * (1 + gap / 1.5)); // (behind: always a little faster than the clock, so the gap closes)
+    else if (!c.running && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
+    glide.at = now; return glide.shown;
+  }
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:
    *  the clock as Real's own model has it run since the render (clockNow), so it stops when Real's clock stops. */
   function tickLive() {
@@ -6696,18 +6808,20 @@ Answer with the JSON object described by the response format.`;
     if (!els.length && !hc.length) return;
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
     if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
-    const run = c && tickBase ? Math.max(0, tickBase.left - c.left) : 0;
+    const zero = !c && tickBase && cur.game && endState(cur.game, cur.sport) === 'zero' && +cur.game.period === tickBase.period; // (a bare 0:00 — a free throw at the buzzer: the period's clock is out, not unknown)
+    const shown = c ? glideTo(c) : zero ? 0 : null;
+    const run = (c || zero) && tickBase ? Math.max(-12, tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
     for (const el of els) {
       const d = el.dataset, x = tickAt(+d.s, +d.h, +d.m, run), lc = el.querySelector('.lc'), lp = el.querySelector('.lp');
       if (lc) lc.textContent = clockTxt(x.left);
       if (lp) lp.textContent = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(x.proj)}` : x.proj.toFixed(3);
     }
-    if (c && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) el.textContent = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - c.left) / 60))}'` : headClock(c.left);
+    if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) el.textContent = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown);
     if (typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive);
   }
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
   const headClock = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
-  const startTick = () => { noteClock(); const c = clockNow(cur.gameAt || Date.now()); tickBase = c ? { left: c.left, period: c.period } : null; /* (from the sighting the lines were drawn for — not the render's moment) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
+  const startTick = () => { noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
   /** A row's edge: ✓ / ✗ / = once settled, otherwise the colour of its grade (the reading's own number — never a live %). */
   const rowTone = (t, done) => (done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done ? ' s-mid' : ` e-${confClass(shownConf(t)).slice(2)}`);
   /** 1.22 — a pick's one main risk (the picks step takes it from the reading, risk_clear = the chance it doesn't happen) — since 1.24 folded
@@ -7310,6 +7424,7 @@ Answer with the JSON object described by the response format.`;
         ${cal.length ? `<div class="why" style="margin-top:6px">Confidence check: ${cal.map(b => `said ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (${Math.round(L.calib[b].n)})`).join(' · ')}</div>` : ''}
         ${bias.length ? `<div class="why">Projection bias: ${bias.map(([k, e]) => `${esc(k)} ${e.sum / e.n >= 0 ? '+' : ''}${(e.sum / e.n).toFixed(1)}`).join(', ')}</div>` : ''}
         ${L.risk.misses ? `<div class="why">Misses flagged in its risks: ${pct(L.risk.yes, L.risk.misses)}% yes · ${pct(L.risk.partly, L.risk.misses)}% partly · ${pct(L.risk.no, L.risk.misses)}% no</div>` : ''}
+        ${(cl => cl ? `<div class="why" style="margin-top:6px"><b>Real's crowd on its polls</b> (the side the crowd backed, graded games): ${esc(cl)}</div>` : '')(crowdLine(L))}
         ${(fx => fx ? `<div class="why" style="margin-top:6px"><b>What would have helped</b> (from ${fx.misses} reviewed miss${fx.misses > 1 ? 'es' : ''})${fx.warned.length ? `<br>Readings that would have warned — weighed more from now on: ${fx.warned.map(([k, e]) => `${esc(k)} ×${e.n}`).join(' · ')}` : ''}${fx.add.length ? `<br>Readings to add or take deeper: ${fx.add.map(([k, e]) => `<span title="${esc(e.what)}${e.last ? ` — e.g. ${esc(e.last)}` : ''}">${esc(k)} ×${e.n}</span>`).join(' · ')} <span class="dim">(in the 🔧 report too — send it to have them built)</span>` : ''}</div>` : '')(fixTop(L))}
         ${L.playbook.length ? `<div style="margin-top:8px"><div class="sec" style="margin:0 0 2px">Playbook</div><ul>${L.playbook.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).filter(Boolean);
