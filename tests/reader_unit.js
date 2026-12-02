@@ -17,7 +17,7 @@ Object.defineProperty(globalThis, 'performance', { configurable: true, writable:
 class FakeResponse { constructor(url) { this.url = url; } json() { return Promise.resolve({}); } }
 
 /** A stand-in of Real's page code: its webpack chunk list and, when `reader`, the module whose function reads Real with Real's sign-in. */
-function realCode({ reader = true, answer } = {}) {
+function realCode({ reader = true, answer, win } = {}) {
   const calls = [];
   async function realRequest(url, opts) { /* headers: RealRequestToken, RealSessionToken; cache: 'no-cache' */
     calls.push({ url, method: (opts && opts.method) || 'GET', signal: !!(opts && opts.signal) });
@@ -31,13 +31,13 @@ function realCode({ reader = true, answer } = {}) {
   const chunks = []; chunks.push = function (d) { pushes++; if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
   return { chunks, calls, pushes: () => pushes };
 }
-const NAMES = ['realGetRaw', 'wrappedFetch', 'pageNetLine', 'diag', 'canRead', 'pageNet', '~lateSeen', '~lateAct', 'heardAnswer'];
-function tab({ code, fetch, store = {}, timeouts = 'fast' } = {}) {
+const NAMES = ['realGetRaw', 'wrappedFetch', 'pageNetLine', 'diag', 'canRead', 'pageNet', '~lateSeen', '~lateAct', 'heardAnswer', 'headersBack', '~appHeaders', 'stepTxt', 'cur', 'unseenTxt'];
+function tab({ code, fetch, store = {}, timeouts = 'fast', Resp } = {}) {
   const reloads = [];
-  const win = { Response: FakeResponse, location: { reload: () => reloads.push(1) }, addEventListener() {}, ...(code ? { webpackChunkreal: code.chunks } : {}) };
+  const win = { Response: Resp || class extends FakeResponse {}, location: { reload: () => reloads.push(1) }, addEventListener() {}, ...(code ? { webpackChunkreal: code.chunks } : {}) };
   const S = load(NAMES, store, { win, fetch: fetch || (async () => { throw new Error('the page fetch was used'); }), doc: { hidden: false, readyState: 'interactive', addEventListener() {} },
     setTimeout: timeouts === 'fast' ? (fn, ms) => (ms === 25000 ? 0 : setTimeout(fn, Math.min(ms, 5))) : (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 5))) }); // ('nolong': a wait for Real's page — 12 s, 15 s — never ends)
-  return { S, reloads };
+  return { S, reloads, win };
 }
 const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x.detail}`);
 const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(() => r('__hung'), ms))]);
@@ -79,8 +79,8 @@ const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(()
       const { S } = tab({ code });
       await within(S.realGetRaw('/games/1/sport/nba/light'));
       refuse = true;
-      const a = await within(S.realGetRaw('/games/1/sport/nba/light'));
-      check('the reader refused on a read it answered before: nothing read, noted without a value', a === null && notes(S).some(x => /^Real refused a read — 401 \/games\/#\/sport\/nba\/light · through Real's own reader/.test(x)), notes(S));
+      const a = await within(S.realGetRaw('/games/1/sport/nba/light').catch(e => String(e.message)));
+      check('the reader refused on a read it answered before: Real isn\'t signing this tab in — the read says so (no-headers), noted without a value', a === 'no-headers' && notes(S).some(x => /^Real refused a read — 401 \/games\/#\/sport\/nba\/light · through Real's own reader — set aside for a minute/.test(x)), notes(S));
       check('…set aside: the panel can\'t read now (it waits for Real\'s page, as before)', S.canRead() === false && /found, refused just now/.test(S.pageNetLine()), S.canRead());
       const b = await within(S.realGetRaw('/games/1/sport/nba/stats').catch(e => String(e.message)));
       check('…a read meanwhile waits for Real\'s sign-in and says so when none comes', b === 'no-headers', b);
@@ -89,8 +89,48 @@ const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(()
       await within(t2.S.realGetRaw('/games/1/sport/nba/light'));
       await within(t2.S.realGetRaw('/games/1/sport/nba/momentum'));
       check('one kind of read refused (never answered before): the reader stays', t2.S.canRead() === true);
-      await within(t2.S.realGetRaw('/games/1/sport/nba/splits'));
-      check('…a second kind refused too: set aside', t2.S.canRead() === false);
+      const s2 = await within(t2.S.realGetRaw('/games/1/sport/nba/splits').catch(e => String(e.message)));
+      check('…a second kind refused too (no answer between): set aside', s2 === 'no-headers' && t2.S.canRead() === false, s2);
+      // two one-off refusals with answered reads between them don't add up (the borrowed sign-in's rule)
+      const code3 = realCode({ answer: async u => (/momentum|splits/.test(u) ? { __status: 403 } : { ok: 1 }) });
+      const t3 = tab({ code: code3 });
+      await within(t3.S.realGetRaw('/games/1/sport/nba/light')); await within(t3.S.realGetRaw('/games/1/sport/nba/momentum'));
+      for (let i = 0; i < 3; i++) await within(t3.S.realGetRaw('/games/1/sport/nba/stats'));
+      const s3 = await within(t3.S.realGetRaw('/games/1/sport/nba/splits').catch(e => String(e.message)));
+      check('two one-off refusals with answered reads between them: the reader stays', s3 === null && t3.S.canRead() === true, s3);
+      // a page Real hasn't signed in: nothing ever answered — set aside at the first refusal (no refused read every minute, the pause shows)
+      const code4 = realCode({ answer: async () => ({ __status: 401 }) });
+      const t4 = tab({ code: code4 });
+      const s4 = await within(t4.S.realGetRaw('/games/1/sport/nba/light').catch(e => String(e.message)));
+      check('a tab Real hasn\'t signed in (nothing answered yet): set aside at the first refusal', s4 === 'no-headers' && t4.S.canRead() === false && code4.calls.length === 1, s4);
+      t4.S.cur.waitSign = true; t4.S.cur.step = 'x'; t4.S.cur.unseen = { path: '/a', noSign: true };
+      check('…the panel says Real is refusing its reads and to check the Real sign-in — not "reload and it starts in time"', /Real is refusing the panel's reads/.test(t4.S.stepTxt()) && /check you're still signed in to Real/.test(t4.S.unseenTxt()) && !/starts in time/.test(t4.S.unseenTxt()), [t4.S.stepTxt(), t4.S.unseenTxt()]);
+      const realNow = Date.now; Date.now = () => realNow() + 61000;
+      const back = await within(t4.S.headersBack(240000), 3000);
+      Date.now = realNow;
+      check('…and a wait for Real\'s sign-in wakes when the reader\'s minute aside is over (not after 4 minutes)', back === true, back);
+    }
+    { // an error whose body isn't Real's JSON (a page in between): its status taken from the answer itself — a 429 still waits and tries again
+      class HtmlResponse { constructor(url, status) { this.url = url; this.status = status; } json() { return Promise.reject(new SyntaxError('Unexpected token <')); } }
+      const code = realCode({ answer: async (u, n) => { if (n === 1) { await new HtmlResponse(u, 429).json(); } return { ok: 3 }; } }); // (Real's reader reads the body first: a SyntaxError, no statusCode)
+      const t = tab({ code, Resp: HtmlResponse });
+      const j = await within(t.S.realGetRaw('/games/1/sport/nba/light'));
+      check('a 429 whose body isn\'t Real\'s JSON: its status is read from the answer, and it waits and tries again', j && j.ok === 3 && code.calls.length === 2, { j, calls: code.calls.length });
+    }
+    { // the reader's own requests go through the panel's fetch listener when it started in time: never taken for Real's page's
+      let pageFetch = null;
+      const code = realCode({ answer: async u => { await pageFetch(u, { headers: { 'real-request-token': 'fresh', 'real-session-token': 's' } }); return { ok: 1 }; } });
+      const t = tab({ code, fetch: async () => RJ(200, {}) }); pageFetch = t.S.wrappedFetch;
+      await within(t.S.realGetRaw('/games/1/sport/nba/light'));
+      check('the reader\'s own request through the fetch listener: not counted as Real\'s page, its sign-in not taken', t.S.pageNet.web === 0 && !t.S.appHeaders, { web: t.S.pageNet.web, borrowed: !!t.S.appHeaders });
+    }
+    { // a read through the reader that never answers: given up, and not counted as answered
+      const code = realCode({ answer: () => new Promise(() => {}) });
+      const reloads = [];
+      const S = load(NAMES, {}, { win: { Response: FakeResponse, location: { reload: () => reloads.push(1) }, addEventListener() {}, webpackChunkreal: code.chunks }, fetch: async () => RJ(200), doc: { hidden: false, readyState: 'interactive', addEventListener() {} },
+        setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
+      const j = await within(S.realGetRaw('/games/1/sport/nba/light'));
+      check('a read through the reader that never answers: given up (25 s), noted, and not counted as answered', j === null && /found \(0 kinds of read answered/.test(S.pageNetLine()) && notes(S).some(x => /^Real didn't answer in time/.test(x)), S.pageNetLine().split(' · ')[2]);
     }
     { // 429: spaced out and tried again
       const code = realCode({ answer: async (u, n) => (n === 1 ? { __status: 429 } : { ok: 2 }) });
@@ -102,7 +142,7 @@ const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(()
       let R = null;
       const code = realCode({ answer: async u => { await new R(u).json(); await new R(u).json(); return { ok: 1 }; } });
       const t = tab({ code });
-      R = FakeResponse; // (the stand-in Real reads its answer as Real's code does — through Response.prototype.json, which the panel listens on)
+      R = t.win.Response; // (the stand-in Real reads its answer as Real's code does — through Response.prototype.json, which the panel listens on)
       // (Real's code was there before the script: a late start)
       check('Real\'s app already running at the start: a late start', t.S.lateSeen > 0, t.S.lateAct);
       check('…with Real\'s own reader found there is nothing to reload for', t.reloads.length === 0 && /reads through Real's own reader/.test(t.S.lateAct), t.S.lateAct);

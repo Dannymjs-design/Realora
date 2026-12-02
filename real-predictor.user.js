@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.6
+// @version      1.23.7
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -206,7 +206,7 @@
   function wrappedFetch(input, init) {
     try {
       const url = typeof input === 'string' ? input : input && typeof input.url === 'string' ? input.url : input && typeof input.href === 'string' ? input.href : ''; // a Request, or a URL object
-      if (url && /realapp\.com/.test(url)) {
+      if (url && /realapp\.com/.test(url) && !ownUrls.has(url)) { // (the panel's own reads through Real's reader go through here too: not Real's page's)
         let h = headersObj(init && init.headers);
         if (!h && input && typeof input !== 'string' && input.headers) h = headersObj(input.headers);
         const creds = (init && init.credentials) || (input && typeof input !== 'string' && typeof input.credentials === 'string' ? input.credentials : null);
@@ -236,7 +236,8 @@
    *    and tells a late start for sure — never a value, only the address;
    *  - the page is reloaded once, by itself, when that can't disturb anything (`lateReload`), and the panel says plainly what happened. */
   // Real's own reader (see realClient), declared here: the late start below asks for it from the script's first moment
-  let realFn = null, realFnTried = 0, realFnWhy = 'not looked for yet', clientOff = 0;
+  let realFn = null, realFnTried = 0, realFnWhy = 'not looked for yet', clientOff = 0, clientOkAt = 0;
+  const ownStatus = new Map(); // the HTTP status of the reader's own answers (Real's reader drops it when an error's body isn't Real's JSON)
   const clientOk = new Set(), clientNo = new Set(); // path patterns Real answered / refused through it (the same rule as a borrowed sign-in's)
   const ownUrls = new Map(); // the reader's answers are the script's own, not Real's page reading (url → how many in flight)
   const dataHost = host => host === new URL(API).host || /^mobileweb\.realapp\.com$/.test(host); // Real's data (signed in / signed out)
@@ -274,11 +275,11 @@
     try { gs('lateStart', { ...(gv('lateStart', {}) || {}), pending: 0, lastLate: 0 }); } catch { /* only a tally */ }
     lateAct = 'Real\'s page was heard after all';
   }
-  function heardAnswer(url) {
+  function heardAnswer(url, status) {
     if (!url || !/realapp\.com/.test(url)) return;
     let host; try { host = new URL(url).host; } catch { return; }
     if (!dataHost(host)) return; // Real's data only (the same hosts as the requests heard — not its pictures or its own pages)
-    if (ownUrls.has(url)) return; // (the panel's own read through Real's reader)
+    if (ownUrls.has(url)) { if (status) ownStatus.set(url, +status); return; } // (the panel's own read through Real's reader — its status kept)
     pageNet.answers++;
     if (url.startsWith(API)) { // the game a page loads, found from its answer when its request went by unheard
       const m = GAME_RE.exec(url);
@@ -294,7 +295,7 @@
     for (const fn of ['json', 'text']) {
       const f0 = RP && RP[fn];
       if (typeof f0 !== 'function') continue;
-      RP[fn] = function () { try { if (!ownResp.has(this)) heardAnswer(String(this.url || '')); } catch { /* only listening */ } return f0.apply(this, arguments); };
+      RP[fn] = function () { try { if (!ownResp.has(this)) heardAnswer(String(this.url || ''), this.status); } catch { /* only listening */ } return f0.apply(this, arguments); };
     }
   } catch { /* never get in the app's way */ }
   try { // typing into a field on Real's page: a reload of ours must never cost it (only whether, never what)
@@ -371,7 +372,13 @@
     nudgeApp();
   });
   /** Resolves true once Real hands the page a fresh sign-in, false if it doesn't within ms. */
-  const headersBack = ms => new Promise(res => { if (canRead()) { res(true); return; } const t = setTimeout(() => res(false), ms); headerWaiters.push(() => { clearTimeout(t); res(true); }); nudgeApp(); });
+  const headersBack = ms => new Promise(res => {
+    if (canRead()) { res(true); return; }
+    let done = false, poll = 0; const end = ok => { if (done) return; done = true; clearTimeout(t); clearTimeout(poll); res(ok); };
+    const t = setTimeout(() => end(false), ms);
+    const look = () => { if (done) return; if (canRead()) end(true); else poll = setTimeout(look, 5000); }; poll = setTimeout(look, 5000); // (Real's own reader back after its minute aside)
+    headerWaiters.push(() => end(true)); nudgeApp();
+  });
 
   // Be gentle with Real's server: requests are spaced out, and if it says "slow down" (429) we wait and retry.
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -420,13 +427,14 @@
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     await throttle();
     netTally('GET', new URL(API).host); // (only ever GET — Real's reader is asked for GET, so it sends no body and nothing else)
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
-    ownUrls.set(url, (ownUrls.get(url) || 0) + 1);
+    let timedOut = false;
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
+    ownUrls.set(url, (ownUrls.get(url) || 0) + 1); ownStatus.delete(url);
     let j = null, st = 0, err = null;
     try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
-    catch (e) { err = e; st = +(e && e.statusCode) || 0; }
-    finally { setTimeout(() => { const n = (ownUrls.get(url) || 1) - 1; if (n > 0) ownUrls.set(url, n); else ownUrls.delete(url); }, 2000); }
-    if (err && ctl?.signal.aborted) return null;
+    catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
+    finally { setTimeout(() => { const n = (ownUrls.get(url) || 1) - 1; if (n > 0) ownUrls.set(url, n); else { ownUrls.delete(url); ownStatus.delete(url); } }, 2000); }
+    if (timedOut || (err && ctl?.signal.aborted)) return null; // (given up: neither answered nor refused)
     if (st === 429) {
       if (tries >= 3) { note('Real rate limit', pat); return null; }
       const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); await sleep(wait);
@@ -434,13 +442,21 @@
     }
     if (st === 401 || st === 403) {
       pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
-      note('Real refused a read', `${st} ${pat} · through Real's own reader`);
-      // (the same rule as a borrowed sign-in: a read it answered before, now refused, or a second one refused, means Real's page isn't signed in)
-      if (clientOk.has(pat) || clientNo.size >= 2) { clientOff = Date.now(); clientNo.clear(); }
+      // the borrowed sign-in's rule: only ONE kind of read that never answered, refused within a minute of an answered read, is that endpoint
+      // refusing (kept); anything else — a kind it answered before, a second kind since the last answer, or no answer for a minute (a page
+      // Real hasn't signed in) — means Real isn't signing this tab in: set aside for a minute, and the read says so ('no-headers')
+      const keep = Date.now() - clientOkAt < 60000 && !clientOk.has(pat) && clientNo.size < 2;
+      note(keep ? 'Real refused one read' : 'Real refused a read', `${st} ${pat} · through Real's own reader${keep ? ' (kept: Real answered it a moment ago)' : ' — set aside for a minute'}`);
+      if (keep) return null;
+      clientOff = Date.now(); clientNo.clear();
+      throw new Error('no-headers');
+    }
+    if (err) { // not Real's answer (a page in between, a network error): spaced a little further, never counted as answered
+      note('Real read failed', `${st || errLine(err)} ${pat} · through Real's own reader`);
+      if (st >= 500 || !st) nextSlot = Math.max(nextSlot, Date.now() + 1500);
       return null;
     }
-    if (err) { note('Real read failed', `${st || errLine(err)} ${pat} · through Real's own reader`); return null; }
-    clientOk.add(pat); clientNo.delete(pat);
+    clientOk.add(pat); clientNo.clear(); clientOkAt = Date.now();
     return j;
   }
   async function realGetRaw(path, { retry = true, tries = 0 } = {}) {
@@ -5957,9 +5973,12 @@ Answer with the JSON object described by the response format.`;
   /** A game page whose game can't be told (see gameByTitle). */
   const UNSEEN_TXT = 'Real opened this game from its own cache without loading it, so the panel can\'t tell which game it is. Reload the page (F5) and it picks it up.';
   const UNSIGNED_TXT = 'Real opened this game from its own cache and hasn\'t signed this page in yet, so the panel can\'t look the game up. Click Real\'s Feed or Game tab (or reload the page) — the panel then finds the game by itself.';
+  /** Real's own reader found, but Real refused it since its last answer (1.23.7): Real isn't signing this tab in — a reload alone won't do. */
+  const readerRefused = () => !!realFn && clientOff > clientOkAt;
+  const READER_NO_TXT = 'Real is refusing the panel\'s reads on this tab — check you\'re still signed in to Real, then reload the page (F5). The panel carries on by itself once Real answers.';
   /** What the panel is doing — unless it is waiting for a sign-in it can't get on this tab (a late start: only a reload helps). */
-  const stepTxt = () => (cur.waitSign && lateSeen ? 'Can\'t read Real on this tab — reload the page (F5)' : cur.step);
-  const unseenTxt = () => (cur.unseen?.noSign ? (lateSeen ? `Real opened this game from its own cache. ${lateTxt('look the game up')}` : UNSIGNED_TXT) : UNSEEN_TXT);
+  const stepTxt = () => (cur.waitSign && readerRefused() ? 'Real is refusing the panel\'s reads — check you\'re signed in to Real' : cur.waitSign && lateSeen ? 'Can\'t read Real on this tab — reload the page (F5)' : cur.step);
+  const unseenTxt = () => (cur.unseen?.noSign ? (readerRefused() ? `Real opened this game from its own cache. ${READER_NO_TXT}` : lateSeen ? `Real opened this game from its own cache. ${lateTxt('look the game up')}` : UNSIGNED_TXT) : UNSEEN_TXT);
   function predHtml() {
     const r = cur.data, p = r.pred || {};
     const TP = sorted(p.team_picks), PP = sorted(p.player_props);
@@ -6037,7 +6056,7 @@ Answer with the JSON object described by the response format.`;
     const sideBySide = / @ | vs /.test(String(r.label || '')) && (cur.sport || r.sport) !== 'golf', settles = !INDIVIDUAL.has(cur.sport || r.sport); // (golf has a field, not two sides; one-on-one sports aren't followed live)
     const finalNow = g0 && playedOut(g0) ? `<div class="live fin"><span class="lv">FINAL</span>${sideBySide ? `<span class="sep"> · </span><span class="sc">${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}</span>` : ''}${REG_PERIODS[cur.sport || r.sport] && +g0.period > REG_PERIODS[cur.sport || r.sport] ? `<span class="per"><span class="sep"> · </span>after ${esc(extraWord(cur.sport || r.sport, g0))}</span>` : ''}</div>${r.graded ? '' : `<div class="dim small msg">${settles ? 'Each pick below the panel can settle shows how it finished, from Real\'s final box (the rest are left to the review). ' : ''}${reviewTxt(r)}.</div>`}` : '';
     // the pause shows whenever the panel can't read a game that is on (or should be by now) — before its first live read too
-    const pauseNow = (pausedFor() > 0 && lateSeen ? `<div class="warn"><b>Can't read Real on this tab</b> — ${esc(lateTxt('read the game'))}${cur.gameAt ? ` The score below is from ${esc(ago(cur.gameAt))}.` : ''}</div>`
+    const pauseNow = (pausedFor() > 0 && (lateSeen || readerRefused()) ? `<div class="warn"><b>Can't read Real on this tab</b> — ${esc(readerRefused() ? READER_NO_TXT : lateTxt('read the game'))}${cur.gameAt ? ` The score below is from ${esc(ago(cur.gameAt))}.` : ''}</div>`
       : pausedFor() > 0 ? `<div class="warn"><b>Live lines paused since ${esc(new Date(cur.gameAt || signedOutAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</b> — Real hasn't renewed this page's sign-in, so the panel can't read the game: the score and lines below are from ${esc(ago(cur.gameAt || signedOutAt))}. <span class="after">They catch up by themselves the moment Real's page loads anything — clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it.</span></div>`
         : g0 && isLive(g0) && staleFor() > 0 ? `<div class="warn note">The live score below is from ${esc(ago(cur.gameAt))} — Real hasn't answered since (the panel keeps asking every minute).</div>` : '');
     const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${period ? `<span class="per"><span class="sep"> · </span>${esc(period)}</span>` : ''}</div>`
@@ -6139,7 +6158,7 @@ Answer with the JSON object described by the response format.`;
     if (view.record) { ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; }
     if (view.diag) { ui.body.innerHTML = diagHtml(); ui.body.scrollTop = scroll; return; }
     if (cur.phase === 'busy' && cur.data && view.open) ui.body.innerHTML = predHtml(); // a fresh read is on its way: what you have stays up, still tracked live
-    else if (cur.phase === 'busy') ui.body.innerHTML = `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`;
+    else if (cur.phase === 'busy') ui.body.innerHTML = `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`;
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
     else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span><button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -6436,7 +6455,7 @@ Answer with the JSON object described by the response format.`;
       } else if (m !== 'cancelled' && m !== 'no-headers') note('Prediction failed', errLine(err));
       if (showSaved()) { cur.phase = 'done'; render(); return; }
       cur.phase = 'error';
-      cur.error = m === 'no-headers' ? (lateSeen ? lateTxt() : "Real hasn't signed this page in for a while — reload the page, or press Try again.")
+      cur.error = m === 'no-headers' ? (readerRefused() ? READER_NO_TXT : lateSeen ? lateTxt() : "Real hasn't signed this page in for a while — reload the page, or press Try again.")
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
         : /credit|billing|balance/i.test(m) ? 'Your Anthropic account is out of credit.' : m;
       render();
@@ -6529,11 +6548,11 @@ Answer with the JSON object described by the response format.`;
         if (Date.now() - signedOutAt > 5 * 60000 && !hiddenSince(signedOutAt) && !lateSeen) noteOnce('Real stayed signed out', `${cur.watch.sport}: no sign-in from Real for 5+ minutes with the tab in front — the live lines paused`); // (in the background it's Chrome letting the tab sleep)
         return;
       }
-      signedOutAt = 0;
       const watch = cur.watch, askedAt = Date.now();
       const light = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/light`);
       if (!mine()) return;
       const game = light?.game;
+      if (game) signedOutAt = 0; // (a read went through: no pause — kept until then, so its "since" doesn't move while Real keeps refusing)
       if (!game || !cur.watch || cur.watch.id !== watch.id || game.id !== cur.watch.id) { render(); return; } // (no answer: the panel says how old its score is)
       const was = cur.game;
       cur.game = game; cur.gameAt = askedAt;
@@ -6688,7 +6707,9 @@ Answer with the JSON object described by the response format.`;
     const low = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(), is = (list, nm) => list.some(x => low(x).length >= 2 && (low(x) === low(nm) || low(nm).endsWith(' ' + low(x))));
     const who = (t, pl) => [t?.key, t?.name, t?.displayName, pl?.displayName, pl?.lastName, pl ? `${pl.firstName || ''} ${pl.lastName || ''}` : ''];
     for (const sp of order) {
-      const j = await realGetRaw(`/home/${sp}/day/next?cohort=0&day=${day}`).catch(() => null);
+      if (!canRead()) return 'nosign'; // (Real isn't signing this tab in: looked up again once it is)
+      const j = await realGetRaw(`/home/${sp}/day/next?cohort=0&day=${day}`).catch(e => (String(e?.message || e) === 'no-headers' ? 'nosign' : null));
+      if (j === 'nosign') return 'nosign';
       for (const g of j?.content?.games || []) {
         const A = who(g.awayTeam, g.awayPlayer), H = who(g.homeTeam, g.homePlayer);
         if (g.id != null && ((is(A, tt[0]) && is(H, tt[1])) || (is(A, tt[1]) && is(H, tt[0])))) return { id: +g.id, sport: g.sport || sp };
@@ -6716,7 +6737,7 @@ Answer with the JSON object described by the response format.`;
       hit = gameForPath(path);
       if (!hit && Date.now() - pathAt > 2500) {
         hit = gameByTitle(path);
-        if (!hit) { const sl = slateTried.get(path); if (sl && sl !== 'pending') hit = sl; else if (sl === undefined && titleTeams() && canRead()) { slateTried.set(path, 'pending'); gameBySlate(path).then(h => slateTried.set(path, h || null), () => slateTried.set(path, null)); } } // (never seen: that day's games on Real's own slate)
+        if (!hit) { const sl = slateTried.get(path); if (sl && sl !== 'pending') hit = sl; else if (sl === undefined && titleTeams() && canRead()) { slateTried.set(path, 'pending'); gameBySlate(path).then(h => (h === 'nosign' ? slateTried.delete(path) : slateTried.set(path, h || null)), () => slateTried.set(path, null)); } } // (never seen: that day's games on Real's own slate)
         if (hit) remember(path, hit);
       }
     }
