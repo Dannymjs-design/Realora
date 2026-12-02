@@ -327,12 +327,18 @@ const launch = (extra = {}) => puppeteer.launch({ headless: true, userDataDir: p
 /* ------------------------------------------------------------------ */
 async function serve() {
   const KEY = ENV.TESTER_KEY || '';
-  if (KEY.length < 16) { console.error('Set TESTER_KEY (16+ characters) before serving: it guards the reports and the sign-in view.'); process.exit(1); }
+  if (KEY.length < 16) {
+    // Stay up (no crash loop on a fresh deploy) but serve nothing until the password is set.
+    const msg = 'Waiting for TESTER_KEY (16+ characters): set it on the service and it restarts. Nothing is served or run until then.';
+    console.error(msg);
+    http.createServer((req, res) => { res.setHeader('content-type', 'text/plain; charset=utf-8'); res.end(req.url === '/health' ? 'ok' : msg); }).listen(+(ENV.PORT || 8080));
+    return;
+  }
   mkdirp(CFG.dataDir);
   const browser = await launch();
   let running = null, signin = null, lastSlot = '';
   const slots = (ENV.RUN_TIMES || '* 18:45, Sat 12:00, Sun 12:00').split(',').map(s => s.trim().split(/\s+/)).filter(x => x.length === 2);
-  const start = why => { if (running) return false; log(`session starting (${why})`); running = runSession({ browser }).catch(e => { log('session failed: ' + (e.stack || e)); fs.appendFileSync(path.join(CFG.dataDir, 'errors.log'), `${new Date().toISOString()} ${e.stack || e}\n`); }).finally(() => { running = null; }); return true; };
+  const start = why => { if (running) return false; if (!ENV.ANTHROPIC_API_KEY) { log(`session skipped (${why}): ANTHROPIC_API_KEY is not set`); return false; } log(`session starting (${why})`); running = runSession({ browser }).catch(e => { log('session failed: ' + (e.stack || e)); fs.appendFileSync(path.join(CFG.dataDir, 'errors.log'), `${new Date().toISOString()} ${e.stack || e}\n`); }).finally(() => { running = null; }); return true; };
   setInterval(() => { const c = chicago(); for (const [d, hm] of slots) if ((d === '*' || d === c.day) && hm === c.hm && lastSlot !== c.date + hm) { lastSlot = c.date + hm; start(`schedule ${d} ${hm}`); } }, 20000);
 
   const ok = (req, url) => { const k = url.searchParams.get('key') || ''; const a = Buffer.from(k), b = Buffer.from(KEY); return a.length === b.length && crypto.timingSafeEqual(a, b); };
