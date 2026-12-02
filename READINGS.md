@@ -11,7 +11,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## Soccer
 
-16 new readings, 28 existing, and 4 more in 1.25 (from the score at every shot of the play by play already read, the games read in full and minute by minute — a play-by-play summary saved before 1.25 is read once more, then kept). Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
+16 new readings, 28 existing, 4 more in 1.25 (from the score at every shot of the play by play already read, the games read in full and minute by minute — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 one new and three deepened (from the same boxes and summaries — no extra request, no re-read). Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -63,6 +63,10 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** TRAILING-SIDE PRESSURE (shots, on target and xG per 15 minutes by the score — behind by 2+, by 1, level, ahead by 1, by 2+ — for and against, the lift when behind, goals per 90 by state; real minutes, added time in the state it was played in; a blocked shot is a shot, not on target; live: tonight's rate in tonight's state, only while the feed's score is the game's) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
 | **NEW 1.25** PENALTIES & SET-PIECE TAKERS (penalties taken, scored and by whom, conceded; set-piece, penalty and header goals by scorer from Real's tags; penalty columns Real lists for the season) |  |  |  | ● |  | ● | ● | ● |  | ● |  |
 | **NEW 1.25** KEEPERS VS EXPECTED (each keeper's goals conceded against the xGOT he faced — Real's xGOTA 0 beside a goal or a save is a league without xGOT, left out — saves and save rate, shots on target faced, the last five, his season log; tonight's keeper from the posted XI) | ● |  | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SHOTS, XG & XA BY PLAYER (each outfield player's shots, shots on target, non-penalty xG — penalties out by the play by play, 0.76 each — and xA per 90 and his share of the team's in the matches he played; goals, assists, big chances created; minutes a start and what they give at his usual minutes; tonight's XI, bench and injury; all-zero boxes left out; live: his line tonight) |  |  |  | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** SUBSTITUTIONS — minutes a start and off the bench (for tonight's XI or the usual eleven: full 90s, the usual exit and the earliest, an exit before half-time as likely hurt, sendings-off, minutes a start, after a quick turnaround; the regular subs' minutes, shots, xG and goals off the bench) |  |  |  |  | ● |  | ● | ● | ● | ● |  |
+| **NEW 1.26** TRAILING-SIDE PRESSURE — corners by score state (each side's corners a shot from the games read in full, 4+ and 30+ shots, turning its shots per 15 by the score into corners for and against — an estimate: Real's feed has no corner plays) |  |  |  | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.26** PENALTIES & SET-PIECE TAKERS — tonight's penalty chances (the league's base rate from every match on file play by play, 15+; each side's won and conceded pulled toward it by 10 matches; each side's chance of a penalty and of one in the match; the usual taker's goals from the spot, none when the posted XI leaves him out) |  |  |  | ● |  | ● | ● | ● |  | ● |  |
 
 ## NBA
 

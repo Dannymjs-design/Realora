@@ -2167,6 +2167,107 @@
       }
       if (LU.length) L.push(`\n# LINE-UPS, FORMATION & BENCH (soccer: who starts tonight against each side's usual eleven — a missing regular or a changed shape moves the goals, the props of whoever takes the minutes, and the minutes themselves)\n` + LU.join('\n'));
 
+      // ---- (1.26) shared by SUBSTITUTIONS' new lines and SHOTS, XG & XA BY PLAYER: a player's box row in a match read in full, his
+      // minutes (Real's `min`, else the row's minutes), keepers (position G, or a keeper's columns), tonight's posted XI and bench
+      const boxRow = (g, id) => (g.full?.playerBoxScores || []).find(b => String(pidOf(b)) === String(id));
+      const boxMin = b => { if (!b) return null; const m = statMap(b.statValues); if (m.min != null) return toMin(m.min); return Number.isFinite(+b.minutes) && b.minutes != null ? +b.minutes : null; }; // (Real's "-" — a box still in play — is no minute: its row's minutes then say 1)
+      const keeperRow = b => !!b && (/^(G|GK|GKP|goalkeeper)$/i.test(String(b.position || b.player?.position || '')) || statMap(b.statValues).save != null || statMap(b.statValues).xGOTA != null);
+      const xiOf = lu => Object.entries(lu || {}).map(([slot, p]) => ({ slot, p })).filter(x => x.p && x.p.id != null);
+      const tonightXI = tid => { const now = tbNow(tid), xi = xiOf(now?.lineup); return xi.length >= 10 ? { xi, bench: now?.bench || [] } : null; };
+      const injOf = id => { const p = (d.players?.players || []).find(q => String(q.id) === String(id)); return p?.injuryStatus && !/^active$/i.test(p.injuryStatus) ? ` [${p.injuryStatus}]` : ''; };
+      const sentOff = (g, id) => (g.full?.metadata?.scorers?.redCards?.[g.home ? 'home' : 'away'] || []).some(r => String(r?.playerId) === String(id)) || (firstNum(statMap(boxRow(g, id)?.statValues).red) || 0) >= 1;
+      /** SUBSTITUTIONS, minutes a start: for tonight's XI (once posted) or the usual eleven — full 90s, when he usually comes off (an
+       *  exit before half-time likely an injury), sendings-off, minutes a start (box minutes, at most 90; else his exit minute or 90),
+       *  and with 2+ starts each side of it, minutes a start after a quick turnaround (3 days or fewer since his side's last match). */
+      const socStartMins = tid => {
+        // (matches whose box has stats or substitution minutes: an all-zero box with neither would make every starter a full 90)
+        const gs = G[tid].filter(g => xiOf(g.me.lineup).length >= 10 && ((firstNum(g.sm.chance) || 0) > 0 || Object.keys(g.me.subMinutes || {}).length || (g.me.bench || []).some(p => p.subOnMinute)));
+        if (gs.length < 2) return null;
+        const tn = tonightXI(tid), starts = new Map();
+        for (const g of gs) for (const { slot, p } of xiOf(g.me.lineup)) { const e = starts.get(p.id) || { n: 0, name: nameOf(p), gk: 0 }; e.n++; if (slot === '1' || keeperRow(boxRow(g, p.id))) e.gk++; starts.set(p.id, e); }
+        const who = tn ? tn.xi.filter(x => x.slot !== '1' && !(starts.get(x.p.id)?.gk > (starts.get(x.p.id)?.n || 0) / 2)).map(x => ({ id: x.p.id, name: nameOf(x.p) }))
+          : [...starts.entries()].sort((x, y) => y[1].n - x[1].n).slice(0, 11).filter(([, e]) => e.gk <= e.n / 2).map(([id, e]) => ({ id, name: e.name }));
+        if (!who.length) return null;
+        const i = d.teamIds.indexOf(tid), dates = (i >= 0 ? allGames(i) : []).map(x => ({ id: x.id, at: new Date(x.dateTime) })).filter(x => Number.isFinite(+x.at));
+        const restOf = g => { const prev = dates.filter(x => x.id !== g.id && x.at < g.at).sort((x, y) => y.at - x.at)[0]; return prev ? (g.at - prev.at) / 864e5 : null; };
+        const out = who.map(({ id, name }) => {
+          const mine = gs.filter(g => xiOf(g.me.lineup).some(x => String(x.p.id) === String(id)));
+          if (!mine.length) {
+            const benchM = G[tid].map(g => { const on = (g.me.bench || []).find(p => String(p.id) === String(id) && p.subOnMinute); if (!on) return null; const bm = boxMin(boxRow(g, id)); return bm != null ? bm : Math.max(0, 90 - (minOf(on.subOnMinute) ?? 90)); }).filter(v => v != null);
+            return `${name}${injOf(id)} no start in the last ${gs.length} read${benchM.length ? ` (on from the bench ${benchM.length}×, ~${Math.round(avg(benchM))}' each)` : ''}`;
+          }
+          let full = 0, reds = 0; const exits = [], early = [], mins = [], quick = [], rest = [];
+          for (const g of mine) {
+            const red = sentOff(g, id), bm = boxMin(boxRow(g, id)), off0 = minOf(g.me.subMinutes?.[id]?.subOffMinute), off = off0 != null ? off0 : bm != null && bm < 88 && !red ? Math.round(bm) : null; // (no substitution minutes in some boxes: his box minutes then)
+            if (red) reds++; else if (off == null || off >= 88) full++; else if (off < 46) early.push(off); else exits.push(off);
+            const m = bm != null ? Math.min(90, bm) : red ? null : off != null ? Math.min(90, off) : 90;
+            if (m == null) continue;
+            mins.push(m); const r = restOf(g); if (r != null) (r <= 3.5 ? quick : rest).push(m);
+          }
+          const n = mine.length;
+          if (n < 3) return `${name}${injOf(id)} only ${n} start${n > 1 ? 's' : ''} read (${mins.map(m => `${Math.round(m)}'`).join(', ') || '-'})${reds ? `, sent off ${reds}` : ''}${early.length ? ` — off ${early.map(m => `${m}'`).join(', ')} (likely hurt)` : ''}`;
+          const ex = exits.length ? `, else off ~${Math.round(avg(exits))}'${Math.min(...exits) < Math.round(avg(exits)) ? ` (earliest ${Math.min(...exits)}')` : ''}` : '';
+          const tr = quick.length >= 2 && rest.length >= 2 && Math.abs(avg(quick) - avg(rest)) >= 8 ? ` (~${Math.round(avg(quick))}' after 3 days' rest or less, ${quick.length} starts)` : '';
+          return `${name}${injOf(id)} ${full}/${n} full 90s${ex}${early.length ? `, off before half-time ${early.length === 1 ? `once (${early[0]}')` : `${early.length}× (${early.map(m => `${m}'`).join(', ')})`} — likely hurt` : ''}${reds ? `, sent off ${reds}` : ''}${mins.length ? ` → ~${Math.round(avg(mins))}'` : ''}${tr}`;
+        });
+        return `  ${tk(tid)} minutes a start (${tn ? "tonight's XI" : 'the usual eleven'}, last ${gs.length} read in full): ${out.join(' · ')}`;
+      };
+      /** SUBSTITUTIONS, off the bench: the regular subs' minutes, shots, xG and goals from the bench, from their box lines (2+ such). */
+      const socBenchOut = (tid, gs, on) => {
+        const rows = [...on.entries()].sort((x, y) => y[1].n - x[1].n).slice(0, 5).map(([id, e]) => {
+          let M = 0, S = 0, X = 0, gl = 0, as = 0, k = 0;
+          for (const g of gs) {
+            const onE = (g.me.bench || []).find(p => String(p.id) === String(id) && p.subOnMinute); if (!onE) continue;
+            const b = boxRow(g, id); if (!b || !appeared(b)) continue;
+            const m = statMap(b.statValues), bm = boxMin(b);
+            k++; M += bm != null ? bm : Math.max(0, 90 - (minOf(onE.subOnMinute) ?? 90)); S += firstNum(m.chance) || 0; X += firstNum(m.xG) || 0; gl += firstNum(m.goal) || 0; as += firstNum(m.ast) || 0;
+          }
+          return k >= 2 ? `${e.name} ×${k} (~${Math.round(avg(e.ms))}') — ${Math.round(M)}' off the bench: ${S} shot${S === 1 ? '' : 's'}, xG ${f2(X)}, ${gl} goal${gl === 1 ? '' : 's'}${as ? `, ${as} assist${as === 1 ? '' : 's'}` : ''}${M >= 45 ? ` (${f1((S * 90) / M)} shots / ${f2((X * 90) / M)} xG per 90)` : ''}` : null;
+        }).filter(Boolean);
+        return rows.length ? `  ${tk(tid)} off the bench (box lines of the regular subs): ${rows.join(' · ')}` : null;
+      };
+      /** SHOTS, XG & XA BY PLAYER for one side: a team line, then the top 8 outfield players by non-penalty xG + xA (and any midfielder or
+       *  forward in tonight's posted XI with 90'+ on file, up to 10) — per 90 and shares, penalties out of xG by the play-by-play's `pk`
+       *  (0.76 each), minutes a start and what they give at his usual minutes, tonight's XI / bench / injury, live: tonight's line. */
+      const socShotShare = tid => {
+        const gs = G[tid].filter(g => (firstNum(g.sm.chance) || 0) > 0 && (g.full?.playerBoxScores || []).some(b => b.teamId === tid && appeared(b))); // (all-zero boxes: no stats)
+        if (gs.length < 2) return null;
+        const n = gs.length, T = { s: 0, o: 0, x: 0, xa: 0 }, P = new Map();
+        for (const g of gs) {
+          const ts = firstNum(g.sm.chance) || 0, to = firstNum(g.sm.sot) || 0, tx = firstNum(g.sm.xG) || 0, txa = firstNum(g.sm.xA) || 0;
+          T.s += ts; T.o += to; T.x += tx; T.xa += txa;
+          const xi = new Set(xiOf(g.me.lineup).map(x => String(x.p.id))), sm = d.extra?.pbp?.[g.id], sd2 = sm && Array.isArray(sm.pk) ? (sm.a === tid ? 'a' : sm.h === tid ? 'h' : null) : null;
+          for (const b of g.full.playerBoxScores) {
+            if (b.teamId !== tid || !appeared(b) || keeperRow(b)) continue;
+            const M = boxMin(b); if (!M) continue;
+            const id = pidOf(b), m = statMap(b.statValues);
+            const e = P.get(String(id)) || { id, name: nameOf(b.player), pos: '', apps: 0, starts: 0, M: 0, sM: 0, S: 0, O: 0, X: 0, XA: 0, gl: 0, as: 0, bcc: 0, pen: 0, noPk: 0, ts: 0, to: 0 };
+            if (!e.pos) e.pos = String(b.position || b.player?.position || '');
+            e.apps++; e.M += M; e.S += firstNum(m.chance) || 0; e.O += firstNum(m.sot) || 0; e.X += firstNum(m.xG) || 0; e.XA += firstNum(m.xA) || 0;
+            e.gl += firstNum(m.goal) || 0; e.as += firstNum(m.ast) || 0; e.bcc += firstNum(m.bcc) || 0; e.ts += ts; e.to += to;
+            if (xi.has(String(id))) { e.starts++; e.sM += Math.min(90, M); }
+            if (sd2) e.pen += sm.pk.filter(q => q[0] === sd2 && q[1] != null && String(q[1]) === String(id)).length; else e.noPk++;
+            P.set(String(id), e);
+          }
+        }
+        if (!P.size) return null;
+        const npx = e => Math.max(0, e.X - 0.76 * e.pen), p90 = (v, e) => (v * 90) / e.M;
+        const tn = tonightXI(tid), inXI = new Set((tn?.xi || []).map(x => String(x.p.id))), onBench = new Set((tn?.bench || []).map(p => String(p.id)));
+        const ranked = [...P.values()].filter(e => e.S > 0 || e.XA > 0).sort((x, y) => npx(y) + y.XA - (npx(x) + x.XA)); // (a player with no shot and no xA on file has nothing to say)
+        const list = ranked.slice(0, 8);
+        for (const e of ranked.slice(8)) if (list.length < 10 && inXI.has(String(e.id)) && /^[MF]/i.test(e.pos) && e.M >= 90) list.push(e);
+        const nowRows = d.live ? d.stats?.playerBoxScores || [] : [];
+        const rows = list.map(e => {
+          const usual = e.starts ? e.sM / e.starts : e.M / e.apps, usualW = e.starts ? 'a start' : 'an appearance';
+          const penTxt = [e.pen ? `${e.pen} pen${e.pen > 1 ? 's' : ''} taken` : '', e.noPk ? `xG incl. any penalties in ${e.noPk} of his matches` : ''].filter(Boolean).join('; ');
+          const mark = tn ? (inXI.has(String(e.id)) ? ' · starts tonight' : onBench.has(String(e.id)) ? ' · on the bench tonight' : " · not in tonight's squad") : '';
+          const nb = nowRows.find(b => String(pidOf(b)) === String(e.id)), nm = nb && appeared(nb) ? statMap(nb.statValues) : null;
+          const ns = firstNum(nm?.chance) || 0, live = nm ? ` · tonight: ${ns} shot${ns === 1 ? '' : 's'}, ${firstNum(nm.sot) || 0} on target, xG ${f2(firstNum(nm.xG) || 0)}, xA ${f2(firstNum(nm.xA) || 0)}${boxMin(nb) != null ? ` in ${Math.round(boxMin(nb))}'` : ''}` : '';
+          return `  ${e.name}${e.pos ? ' ' + e.pos : ''}${injOf(e.id)}: ${f1(p90(e.S, e))} shots/90 (${pct(e.S, e.ts)} of the team's), ${f1(p90(e.O, e))} on target/90 (${pct(e.O, e.to)}), npxG ${f2(p90(npx(e), e))}/90${penTxt ? ` (${penTxt})` : ''}, xA ${f2(p90(e.XA, e))}/90 · ${e.gl} goal${e.gl === 1 ? '' : 's'}, ${e.as} assist${e.as === 1 ? '' : 's'}${e.bcc ? `, ${e.bcc} big chance${e.bcc === 1 ? '' : 's'} created` : ''} in ${Math.round(e.M)}' (${e.apps} app${e.apps === 1 ? '' : 's'}, ${e.starts} start${e.starts === 1 ? '' : 's'})${e.M < 270 ? ' — thin' : ''}${mark} · ~${Math.round(usual)}' ${usualW} → ~${f1((e.S * usual) / e.M)} shots, ~${f1((e.O * usual) / e.M)} on target, npxG ~${f2((npx(e) * usual) / e.M)}, xA ~${f2((e.XA * usual) / e.M)}${live}`;
+        });
+        return `${tk(tid)} (last ${n} read in full): ${f1(T.s / n)} shots a match, ${f1(T.o / n)} on target, xG ${f2(T.x / n)}, xA ${f2(T.xa / n)}\n${rows.join('\n')}`;
+      };
+
       // ---- substitutions: when each side changes things, who comes off and who comes on
       const SB = [];
       for (const tid of d.teamIds) {
@@ -2178,12 +2279,27 @@
           for (const x of ons) { const e = on.get(x.p.id) || { n: 0, name: nameOf(x.p), ms: [] }; e.n++; e.ms.push(x.m); on.set(x.p.id, e); }
           for (const p of Object.values(g.me.lineup || {})) { const m = minOf(g.me.subMinutes?.[p.id]?.subOffMinute); if (m == null) continue; const e = off.get(p.id) || { n: 0, name: nameOf(p), ms: [] }; e.n++; e.ms.push(m); off.set(p.id, e); }
         }
-        if (!counts.length) continue;
-        const top = mp => [...mp.values()].sort((x, y) => y.n - x.n).slice(0, 5).map(e => `${e.name} ×${e.n} (~${Math.round(avg(e.ms))}')`).join(', ');
-        const now = tbNow(tid), made = (now?.bench || []).filter(p => p.subOnMinute);
-        SB.push(`${tk(tid)} (last ${counts.length}): ${f1(avg(counts))} subs a match, first one around ${Math.round(avg(firsts))}' (earliest ${Math.min(...firsts)}'), ${f1(avg(early))} made by the hour · usually come off: ${top(off) || '-'} · usually come on: ${top(on) || '-'}${d.live && made.length ? ` · TONIGHT so far: ${made.map(p => `${nameOf(p)} on ${p.subOnMinute}`).join(', ')}` : d.live ? ' · tonight: no change yet' : ''}`);
+        const lines = [];
+        if (counts.length) {
+          const top = mp => [...mp.values()].sort((x, y) => y.n - x.n).slice(0, 5).map(e => `${e.name} ×${e.n} (~${Math.round(avg(e.ms))}')`).join(', ');
+          const now = tbNow(tid), made = (now?.bench || []).filter(p => p.subOnMinute);
+          lines.push(`${tk(tid)} (last ${counts.length}): ${f1(avg(counts))} subs a match, first one around ${Math.round(avg(firsts))}' (earliest ${Math.min(...firsts)}'), ${f1(avg(early))} made by the hour · usually come off: ${top(off) || '-'} · usually come on: ${top(on) || '-'}${d.live && made.length ? ` · TONIGHT so far: ${made.map(p => `${nameOf(p)} on ${p.subOnMinute}`).join(', ')}` : d.live ? ' · tonight: no change yet' : ''}`);
+        }
+        // (1.26) each starter's minutes a start — tonight's XI once posted, else the usual eleven, keepers left out
+        try { const t = socStartMins(tid); if (t) lines.push(t); } catch (e) { note('A reading section crashed', `SUBSTITUTIONS (minutes a start): ${errLine(e)}`); }
+        // (1.26) what the regular subs produce off the bench (2+ appearances from the bench with a box line)
+        try { const t = socBenchOut(tid, gs, on); if (t) lines.push(t); } catch (e) { note('A reading section crashed', `SUBSTITUTIONS (off the bench): ${errLine(e)}`); }
+        if (lines.length) SB.push(lines.join('\n'));
       }
-      if (SB.length) L.push(`\n# SUBSTITUTIONS (soccer: when each side changes, who is taken off and who comes on — a starter who is usually off by 65' rarely clears a high shots or passes line; a regular impact sub is a live scorer late)\n` + SB.join('\n'));
+      if (SB.length) L.push(`\n# SUBSTITUTIONS (soccer: when each side changes, who is taken off and who comes on — a starter who is usually off by 65' rarely clears a high shots or passes line; a regular impact sub is a live scorer late; each starter's minutes a start — full 90s and when he usually comes off — and what the regular subs produce off the bench)\n` + SB.join('\n'));
+
+      // ---- (1.26) shots, xG and xA by player: each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the
+      // team's, from the boxes read in full (every soccer player row has xA; `started` is 0 in soccer — starts come from the team box line-up)
+      try {
+        const PX = [];
+        for (const tid of d.teamIds) { const t = socShotShare(tid); if (t) PX.push(t); }
+        if (PX.length) L.push(`\n# SHOTS, XG & XA BY PLAYER (soccer, from the box scores read in full: each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the team's in the matches he played, his minutes a start and what those give at his usual minutes — shots and shots-on-target props, anytime scorer, assists; live, tonight's line so far)\n` + PX.join('\n'));
+      } catch (e) { note('A reading section crashed', `SHOTS, XG & XA BY PLAYER: ${errLine(e)}`); }
 
       // ---- goals: when they come and how (scorers' minutes from each recent match; play tags where Real gives them)
       const GW = [];
@@ -3349,6 +3465,19 @@
           TP.push(`${tk(tid)} (last ${rows.length}, every shot; ${STATES.map((s, i) => `${Math.round(mine.m[i])}' ${s}`).filter((x, i) => mine.m[i] >= 1).join(', ')}): per 15 minutes — ${fr.join(' · ') || '-'}`
             + `${Number.isFinite(lift) ? ` → behind, it shoots ${f2(lift)}x as often as when level${Number.isFinite(liftO) ? ` (on target ${f2(liftO)}x)` : ''}` : ''}${[1, 2, 3].some(i => Number.isFinite(g90(i))) ? ` · goals per 90: ${[1, 2, 3].filter(i => Number.isFinite(g90(i))).map(i => `${STATES[i]} ${f1(g90(i))}`).join(', ')}` : ''}`
             + `\n  what it allows, by its own score state: ${ag.join(' · ') || '-'}`);
+          // (1.26) corners by score state, estimated: Real's feed has no corner plays and the box's `cor` has no minute, so the side's own
+          // corners a shot (games read in full: 4+ with shots, 30+ shots) turn its shots per 15 by state into corners
+          try {
+            const cg = deepOf(tid).filter(x => (firstNum(x.sm.chance) || 0) > 0 && (firstNum(x.so.chance) || 0) > 0 && firstNum(x.sm.cor) != null && firstNum(x.so.cor) != null);
+            const CF = sum(cg.map(x => firstNum(x.sm.cor))), SF = sum(cg.map(x => firstNum(x.sm.chance))), CA = sum(cg.map(x => firstNum(x.so.cor))), SA = sum(cg.map(x => firstNum(x.so.chance)));
+            if (cg.length >= 4 && SF >= 30 && SA > 0) {
+              const rF = CF / SF, rA = CA / SA, idx = [0, 1, 2, 3, 4].filter(i => Number.isFinite(per(mine.s[i], mine.m[i], 15)));
+              const cor = (o, i, r) => { const s15 = per(o.s[i], o.m[i], 15); return Number.isFinite(s15) ? s15 * r : NaN; };
+              if (idx.length) TP[TP.length - 1] += `\n  corners (last ${cg.length} read in full): ${f1(CF / cg.length)} a match from ${f1(SF / cg.length)} shots (${f2(rF)} a shot), ${f1(CA / cg.length)} allowed (${f2(rA)} a shot) → estimated corners per 15 by its score state: `
+                + idx.map(i => `${STATES[i]} ${f2(cor(mine, i, rF))} (≈${f1(cor(mine, i, rF) * 6)} a match)`).join(', ')
+                + ` (allowed ${idx.map(i => f2(cor(opp, i, rA))).join(' / ')}) — Real's feed has no corner plays: these follow the shots`;
+            }
+          } catch (e) { crashed('TRAILING-SIDE PRESSURE (corners)', e); }
         }
         const pool2 = (pools.pbp || []).filter(sm => sm?.st);
         if (pool2.length >= 10) { const o = stSum(pool2.flatMap(sm => [{ sm, me: 'a' }, { sm, me: 'h' }]), 'me'), t = [0, 1, 2, 3, 4].map(i => fmt(o, i)).filter(Boolean); if (t.length) TP.push(`All soccer matches on file play by play (${pool2.length}) — per 15 minutes: ${t.join(' · ')}`); }
@@ -3380,6 +3509,35 @@
           const ty = Object.entries(kinds).map(([k, e]) => `${k}: ${Object.entries(e).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([pid, v]) => `${name(pid)} ${v}`).join(', ')}`).join(' · ');
           PK.push(`${tk(tid)} (last ${rows.length}, every play): penalties ${taken ? `taken ${taken}, scored ${scored} — by ${tk1}` : 'none taken'} · conceded ${against.n}${against.n ? ` (opponents scored ${against.g})` : ''}${sp ? `\n  goals from set pieces, penalties and headers (Real's tags) by scorer: ${sp}` : ''}${ty ? `\n  Real's own set-piece plays by player: ${ty}` : ''}`);
         }
+        // (1.26) the league's base rate from every soccer match on file play by play (15+: penalties a side a match, a penalty in the
+        // match, scored), each side's won / conceded pulled toward it by 10 matches, tonight's chance of a penalty for each side and in the
+        // match, and the usual taker's goals from the spot (none when tonight's posted XI leaves him out)
+        try {
+          const pool = (pools.pbp || []).filter(sm => sm && Array.isArray(sm.pk)), nP = pool.length, PKN = sum(pool.map(sm => sm.pk.length));
+          const lgPer = nP >= 15 ? PKN / (2 * nP) : 0.14, lgConv = nP >= 15 ? (sum(pool.map(sm => sum(sm.pk.map(q => q[2])))) + 0.77 * 20) / (PKN + 20) : 0.77;
+          if (nP >= 15) PK.push(`All soccer matches on file played by play (${nP}): a penalty in ${pc(pool.filter(sm => sm.pk.length).length, nP)} of them, ${f2(lgPer)} a side a match, ${pc(sum(pool.map(sm => sum(sm.pk.map(q => q[2])))), PKN)} scored`);
+          const S = {};
+          for (const tid of d.teamIds) {
+            const rows = Object.values(d.extra?.pbp || {}).filter(sm => sm && (sm.a === tid || sm.h === tid) && Array.isArray(sm.pk)), e = { n: rows.length, won: 0, conc: 0, takers: {} };
+            for (const sm of rows) for (const [s, pid, gl] of sm.pk) { if (s === (sm.a === tid ? 'a' : 'h')) { e.won++; if (pid) { const t = (e.takers[pid] ||= [0, 0]); t[0]++; t[1] += gl; } } else e.conc++; }
+            e.wonS = (e.won + 10 * lgPer) / (e.n + 10); e.concS = (e.conc + 10 * lgPer) / (e.n + 10);
+            S[tid] = e;
+          }
+          const [A, H] = d.teamIds, lam = { [A]: (S[A].wonS + S[H].concS) / 2, [H]: (S[H].wonS + S[A].concS) / 2 }, pr = l => 1 - Math.exp(-l);
+          if (nP >= 15 || d.teamIds.some(t => S[t].n >= 2)) { // (neither the league pool nor 2+ matches of a side's own: no line)
+            const out = [`Tonight (each side's rate pulled toward ${nP >= 15 ? `the ${f2(lgPer)} a side of the ${nP} matches on file` : 'an assumed 0.14 a side (fewer than 15 matches on file)'}, 10 matches' weight): `
+              + [[A, H], [H, A]].map(([t, o]) => `${tk(t)} wins ~${f2(S[t].wonS)} a match, ${tk(o)} concedes ~${f2(S[o].concS)} → ${tk(t)} ~${Math.round(100 * pr(lam[t]))}% to get a penalty`).join(' · ')
+              + ` · a penalty in the match ~${Math.round(100 * pr(lam[A] + lam[H]))}%`];
+            const xiNow = tid => { const lu = Object.values((d.stats?.gameBoxScore?.teamBoxScores || []).find(t => t.teamId === tid)?.lineup || {}).filter(p => p && p.id != null); return lu.length >= 10 ? new Set(lu.map(p => String(p.id))) : null; };
+            for (const tid of d.teamIds) {
+              const e = S[tid], top = Object.entries(e.takers).sort((x, y) => y[1][0] - x[1][0])[0];
+              if (!top) continue;
+              const [pid, [tk2, sc]] = top, conv = (sc + 3 * lgConv) / (tk2 + 3), xi = xiNow(tid), nm = who[pid] || `player ${pid}`;
+              out.push(xi && !xi.has(String(pid)) ? `  ${tk(tid)}'s usual taker ${nm} (scored ${sc} of ${tk2}) is not in tonight's XI — someone else takes them` : `  ${tk(tid)}'s taker ${nm} (scored ${sc} of ${tk2}, ${pc(tk2, e.won)} of its penalties) → about +${f2(lam[tid] * conv * (tk2 / e.won))} goals from the spot${xi ? '' : ' if he plays'}`);
+            }
+            PK.push(out.join('\n'));
+          }
+        } catch (e) { crashed('PENALTIES & SET-PIECE TAKERS (tonight)', e); }
         // season columns on the key players' feeds whose name says penalty (if Real lists any)
         const SEAS = [];
         (d.key || []).forEach((p, i) => { const st = d.feeds?.[i]?.statsInfo?.stats, list = (Array.isArray(st) ? st : Object.values(st || {}).flat()).filter(Boolean); const hit = list.filter(q => /^(pk|pen|pkg|pka|pkatt)\b|penalt/i.test(String(q.label || ''))).map(q => `${q.label} ${q.display ?? q.value}`); if (hit.length) SEAS.push(`${nameOf(p)} (${tk(p.teamId)}): ${hit.join(', ')}`); });
@@ -4903,7 +5061,7 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
 - market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest — soccer's draw and both teams to score from XG & COMEBACKS too, a penalty from PENALTIES & SET-PIECE TAKERS, a clean sheet from KEEPERS VS EXPECTED; hockey's power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS; in-game, leave out anything already settled.
 - IN-DEPTH SECTIONS — every one feeds named projections; use each where it applies and let it move the numbers:
   · Any sport — WEATHER, VENUE & OFFICIALS: totals, team totals, passing / kicking / home-run numbers (wind, cold, rain, a roof). STAKES & SETTING: the winner and minutes (play-off rotations, pre-season rest, elimination games, rankings). RESULTS PROFILE: how often each side's games are close, lopsided, high or low — spreads, totals, team totals, market_reads. TRAVEL & SCHEDULE SQUEEZE: tired legs — late scoring, minutes, rotation. MINUTES WATCH: set every player's MIN from it first (limits after a return, ceilings, minutes lost in one-sided games); every counting stat in player_projections follows the minutes. PLAYER PROFILES: age, size, stronger foot or hand, experience (older legs on a back-to-back, height for rebounds / headers / the serve, the hand for left / right match-ups). REAL'S PLAY TAGS and REAL'S BADGES: how Real itself labels each side's plays and performances — check every projection that depends on HOW a side plays.
-  · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers), XG & COMEBACKS (how often each side scores again, levels or scores twice after going behind, behind or ahead at 60', split by whether it out-created the leader on xG: the draw, double chance, both teams to score, the trailing side's goals; live, a side behind with 2x the leader's xG scores again far more often than one behind and out-created), TRAILING-SIDE PRESSURE (shots, shots on target and xG per 15 minutes by the score, for and against: shots and shots-on-target lines and the trailing side's goals; in-game, project the rest from tonight's score state, not the match average), PENALTIES & SET-PIECE TAKERS (who takes penalties and scores them, penalties won and conceded, set-piece and header goals by player: anytime scorer and shots of the taker, the penalty read), KEEPERS VS EXPECTED (goals conceded against the xGOT of the shots each keeper faced, saves and shots on target faced: saves, goals against, clean sheets, the total — a keeper far above expected comes back toward it).
+  · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers), XG & COMEBACKS (how often each side scores again, levels or scores twice after going behind, behind or ahead at 60', split by whether it out-created the leader on xG: the draw, double chance, both teams to score, the trailing side's goals; live, a side behind with 2x the leader's xG scores again far more often than one behind and out-created), TRAILING-SIDE PRESSURE (shots, shots on target and xG per 15 minutes by the score, for and against: shots and shots-on-target lines and the trailing side's goals; in-game, project the rest from tonight's score state, not the match average), PENALTIES & SET-PIECE TAKERS (who takes penalties and scores them, penalties won and conceded, set-piece and header goals by player: anytime scorer and shots of the taker, the penalty read), KEEPERS VS EXPECTED (goals conceded against the xGOT of the shots each keeper faced, saves and shots on target faced: saves, goals against, clean sheets, the total — a keeper far above expected comes back toward it). Also in soccer: SHOTS, XG & XA BY PLAYER (each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the team's in the matches he played: shots and shots-on-target props = his rate × the minutes you give him, moved by the team's projected shots in team_stats; anytime scorer from his npxG plus the penalty taker's share; assists from xA and big chances created; a player out tonight hands his share to whoever starts in his place); SUBSTITUTIONS also gives each starter's minutes a start — full 90s, when he usually comes off: set his MIN in player_projections from it, and his shots, passes and tackles with it; on a quick turnaround (TRAVEL & SCHEDULE SQUEEZE) lean toward his shorter games — and what the regular subs produce off the bench (a regular impact sub is a live scorer late: his output off the bench is listed); TRAILING-SIDE PRESSURE's corners line turns the same score-state lift into corners — team_stats corners, and in-game the corners still to come at tonight's state (an estimate from the shots: Real's feed has no corner plays); PENALTIES & SET-PIECE TAKERS' Tonight line (each side's chance of a penalty and of one in the match, pulled toward the league's base rate) is the base rate for the "a penalty" read — add the taker's penalty goals to his goals in player_projections, none when he is not in tonight's XI.
   · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more), HALVES & LEAD SWINGS (1st half against 2nd, how much a lead at the half or a big late lead shrinks, the 2nd half when behind: period_points, half lines, the spread when one side projects well ahead, live reads at the break), MINUTES BY GAME SCRIPT (minutes when the side wins or loses by 20+ and in games within 6: set MIN for the script you project — a likely blowout cuts the starters' minutes and every counting stat with them and lifts the bench's; one-game buckets are small samples), THREE-POINT VARIANCE & FREE THROWS (how often a side goes cold from three and what it scores then, free throws drawn and conceded: the low end of team totals and the total, low/high ranges, threes and free throws in team_stats), STEALS & ASSISTS SPREAD (whose share of the team's steals and assists: steals and assists props, and who takes a missing player's share). Also in basketball: the SCORING MODEL's one-sided-game chance is how likely the starters sit the 4th — weigh MIN (MINUTES BY GAME SCRIPT), bench props and the 4th-quarter / 2nd-half lines by it; MINUTES BY GAME SCRIPT's after-the-3rd rows show best when starters sit — weigh them by that chance (its "about N tonight" figure) when you set MIN, and live, a 15+ margin going into the 4th = use the 15+ row; MINUTES FROM HERE (live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — in an in-game reading set MIN from it, and scale what he adds from here by those minutes, not by the time left); FOUL LOAD (who gets into foul trouble and the minutes it costs — trim MIN for a foul-prone big, more so against a side that draws many free throws); WITH / WITHOUT's role split for a player out with no game without him on file is an estimate from positions and minutes — move MIN toward it, and the usage it doesn't cover goes mostly to the top scorers; REBOUND & ASSIST CHANCES (rebounds and assists follow the chances — his share on the floor × the minutes you give him × tonight's factor, the opponent's misses for rebounds, his side's made baskets for assists: rebounds / assists props, PRA, team rebounds and assists in team_stats); SHOOTING VS VOLUME (points, threes and PRA props: start a scorer's PTS from his volume line — shots and free throws per minute hold, a hot or cold shooting stretch is mostly noise; move off it only for a role change MINUTES WATCH or WITH / WITHOUT shows); THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes — start his MIN and per-minute numbers here, what his side gets from his position, not from his short log; keep his range wide); THREE-POINT VARIANCE & FREE THROWS' expected threes tonight is the centre for threes in team_stats, and its range is most of the team total's range; HALVES & LEAD SWINGS' league line is the base rate when a side's own games are few — for H1 in period_points the half-time margin ≈ the projected margin × the share in the league line, more than half in a projected rout; PACE & EFFICIENCY's MATCHUP line (possessions from both sides' pace, each offence against the other's defence, schedule-adjusted when it says so, turnovers and free throws expected) is a second estimate of the total and team totals beside the SCORING MODEL, and the base for turnovers and free throws in team_stats — possessions are the opportunities behind every counting prop; REST & SCHEDULE on a back-to-back's second night or a 3rd game in 4 nights lists each key player's own record on such nights — a "rest risk HIGH" player may sit: lower his MIN and weight the WITH / WITHOUT lines unless INJURIES / STATUS says he plays; SCORING BASELINE in college sets conference games apart from non-conference ones — when tonight is a conference game, lean on the conference row (familiar opponents, tighter margins), not a season average padded by non-conference mismatches.
   · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets — NFL with targets a route and route share, which say more about next week's looks than the share itself; college from the play-by-play — and each back's share of the carries: receptions, receiving and rushing yards, anytime touchdowns; when a pass-catcher or back is out, start from the 'without' line — the games he missed first, else the estimate), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks). Also in football: SITUATIONAL FOOTBALL splits the turnover margin into interceptions and fumbles with the fumble-recovery rate — recoveries are close to a coin flip, so lean on the expected margin (at an even split of loose balls), not the actual one, for spreads, winners and turnover numbers; and gives the sack rate per dropback and pressure for and against, and tonight's matchup: team sacks, a quarterback's yards and completions; QUARTERBACK STARTS (who started each recent game and how the offence did under each: when tonight's quarterback is not the usual starter, start the team total, spread, passing props and the receivers' shares from his games — or, with none, lower them and widen the ranges — not from the season's averages); RED-ZONE TOUCHES (who gets the carries and targets inside the 20 and the 10: anytime-touchdown props and team touchdowns — a goal-line back's or a big receiver's share there matters more than his yards; scale it by the red-zone trips in DOWN BY DOWN and the opponent's red-zone defence); PER-PLAY EFFICIENCY's plays tonight from both sides' tempo: × yards a play for team yards, × the pass rate for attempts — every yardage prop starts from it, then GAME SCRIPT moves the split; (college) PER-PLAY EFFICIENCY by opponent: start yardage from the row for tonight's kind of opponent — numbers piled up on smaller programs overstate an offence.
   · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow.
@@ -5798,6 +5956,11 @@ Answer with the JSON object described by the response format.`;
     ['soccer', 'TRAILING-SIDE PRESSURE', 'TRAILING-(SIDE|TEAM) (PRESSURE|SHOT LIFT|SHOTS?|SHOT VOLUME|XG|ATTACK|OFFENSE) | TRAILING OFFENSE | LIVE CHANCE RATE | (SHOTS?|XG|CHANCES?) BY (THE )?SCORE( STATE)? | (SCORE|GAME)-STATE (SHOTS?|XG|PRESSURE)'],
     ['soccer', 'PENALTIES & SET-PIECE TAKERS', 'SET-PIECE (TAKERS?|THREAT|SCORERS?) | PENALTY (TAKERS?|TAKING) | SPOT-KICK TAKERS?'],
     ['soccer', 'KEEPERS VS EXPECTED', '(GOAL)?KEEPER (XGOTA|LOAD|GOALS PREVENTED|SHOT-STOPPING|VS EXPECTED)( REGRESSION)? | XGOTA | GOALS PREVENTED'],
+    // soccer, 1.26 (Grok's readings)
+    ['soccer', 'SHOTS, XG & XA BY PLAYER', 'PLAYER (SHOT|XG|XA|CHANCE)S? SHARE | (SHOTS?|XG|XA|SHOTS ON TARGET) PER 90 | EXPECTED ASSISTS | NPXG | NON-PENALTY XG | SHOT SHARE BY PLAYER', 2],
+    ['soccer', 'SUBSTITUTIONS', 'MINUTES RISK( FOR STARTERS)? | STARTERS? MINUTES | SUPER-SUBS?( IMPACT)? | BENCH IMPACT', 2],
+    ['soccer', 'TRAILING-SIDE PRESSURE', 'CORNERS BY (GAME|SCORE) STATE', 2],
+    ['soccer', 'PENALTIES & SET-PIECE TAKERS', 'PENALTY RATE | PENALTIES? (WON|CONCEDED)', 2],
     // hockey
     ['nhl', 'SHOT VOLUME & SCORE STATE', 'SHOT SHARE( BY (THE )?SCORE( STATE)?)? | SHOT SUPPRESSION | SHOT-VOLUME( TREND)? | SHOTS? BY (THE )?SCORE( STATE)? | BLOCK(ED SHOTS?)? VOLUME | TRAILING OFFENSE'],
     ['nhl', 'SPECIAL TEAMS MATCHUP', '(PP|POWER-PLAY) (CONVERSION|MATCHUP|EFFICIENCY)( VS (PK|PENALTY KILL))? | PP VS PK | SPECIAL-TEAMS (MATCHUP|EDGE)'],
