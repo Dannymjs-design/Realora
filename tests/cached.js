@@ -10,6 +10,8 @@ const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predi
   .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 5: { id: 5, key: 'BOS', name: 'Celtics' }, 6: { id: 6, key: 'DAL', name: 'Mavericks' } };
 const ind = { id: 77, sport: 'nba', season: 2026, status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(now + 2 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 };
+const wild = { id: 2026020431, sport: 'nhl', season: 2026, status: 'inprogress', awayTeamId: 30, homeTeamId: 24, awayTeam: { id: 30, sport: 'nhl', key: 'MIN', name: 'Wild', displayName: 'Wild' }, homeTeam: { id: 24, sport: 'nhl', key: 'ANA', name: 'Ducks', displayName: 'Ducks' }, dateTime: new Date(now - 3600e3).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 11, timeRemainingSeconds: 4, awayTeamScore: 1, homeTeamScore: 2 };
+const slateReads = [];
 const pick = (market, p, c, against) => ({ market, pick: p, confidence: c, team: 'CLE', counts: 'score', reason: 'r', against });
 const saved = (label, names, start, picks) => ({ at: now - 3 * 3600e3, ver: '1.21.0', start, kind: 'pre', label, sport: 'nba', names, bar: 60, pred: { summary: 's', winner: { team: names.h[2], win_probability: 64 }, projected_points: { away: 104, home: 112 }, team_picks: picks, player_props: [] } });
 const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 },
@@ -33,6 +35,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
       const path = u.split('?')[0]; let body = {};
       if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: ind };
+      else if (/\/home\/[a-z]+\/day\/next$/.test(path)) { slateReads.push(u.replace('https://web.realapp.com', '')); body = /\/home\/nhl\//.test(path) && /day=2026-12-01/.test(u) ? { content: { day: '2026-12-01', games: [wild] } } : { content: { games: [] } }; }
+      else if (/\/games\/2026020431\/sport\/nhl\/light$/.test(path)) body = { game: wild };
       else if (/\/games\/55\/sport\/nba\/light$/.test(path)) body = { game: { ...ind, id: 55, awayTeamId: 5, homeTeamId: 6, awayTeam: T[5], homeTeam: T[6], status: 'closed', isClosed: true } };
       return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
     return r.continue(); });
@@ -63,6 +67,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   s = await root();
   check('a page that isn\'t a game (titled "Games") is no game the panel "can\'t tell": no notice, nothing in the problem log', !/Real opened this game from its own cache/.test(s.txt) && !(await p.evaluate(() => JSON.stringify(window.__store).includes('/yOTEivFEEL9bb'))), (s.txt.match(/Real opened this game[^.]*\./) || ['(no notice)'])[0]);
   check('no Claude call was needed (the readings were saved)', await p.evaluate(() => window.__calls) === 0, await p.evaluate(() => window.__calls));
+  // 1.23.2 — the report's next line: the same address, its title now "Wild vs Ducks Live Score & Player Stats - Dec 1, 2026" — a game never
+  // read before, opened from Real's cache: found on that day's games on Real (the slate Real's home page reads), the likeliest sport first
+  const before = slateReads.length;
+  await p.evaluate(() => { document.title = 'Wild vs Ducks Live Score & Player Stats - Dec 1, 2026 | Real Sports App'; });
+  await sleep(9000);
+  s = await root();
+  const st2 = await p.evaluate(() => ({ last: window.__store.lastGame, path: (window.__store.paths || {})['/yOTEivFEEL9bb'] }));
+  check('a game never read before, opened from Real\'s cache, is found on that day\'s games on Real by the title\'s two teams (Wild @ Ducks, Dec 1)', st2.last && st2.last.id === 2026020431 && st2.last.sport === 'nhl' && st2.path && st2.path.id === 2026020431 && !/Real opened this game from its own cache/.test(s.txt), st2);
+  check('…reading Dec 1\'s slate, a few GETs at most, and stopping at the first match', slateReads.length - before >= 1 && slateReads.length - before <= 11 && slateReads.slice(before).every(x => /day=2026-12-01/.test(x)) && /\/home\/nhl\//.test(slateReads[slateReads.length - 1]), slateReads.slice(before));
   check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));
   console.log(`${checks} checks, ${wrong} wrong`);
