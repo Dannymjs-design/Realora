@@ -4,8 +4,10 @@
 //  2. the end of a game: "End 2nd" / final settle every pick on Real's numbers (push, void, overtime, regulation-only markets, soccer
 //     extra time), and the review waits for settled numbers, runs once per reading, and backs off when Claude can't be reached;
 //  3. the live % starts at the when-made %, moves with the game, and the same bet is priced by one reading everywhere (1.22: the panel
-//     no longer shows that % — it drives the drift trigger and the hover box's "now"; the line under a pick says in words how it's going);
-//  4. the slipped rule (1.22: no slipped box on the panel — a row keeps its grade);  5. one row per bet across the sections;  6. the card text.
+//     no longer shows that % — it drives the drift trigger and the hover box's "now"; the line under a pick says in words how it's going,
+//     and which reading's numbers price it);
+//  4. the slipped rule (1.22: no slipped box on the panel — a row keeps its number, coloured by its grade: g-a…g-f, the letter is never
+//     shown);  5. one row per bet across the sections;  6. the card text.
 // Fixtures are shaped like Real's responses (box columns by Real's labels, periods '1st' / '2nd', periodName 'End 2nd').
 const { load, check, done } = require('./_script');
 const seen = []; // what the stand-in Real was asked: path, method, whether it carried a sign-in — never a header value
@@ -254,8 +256,9 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   // 1.22: no meter and no "~X% now" — the line under the pick is the tracker's own words; the moved price shows only as the hover box's "now"
   const sylLine = S.trackHtml(h2.pred.player_props[1], true, h2, syl);
   check('…and the line under the pick says it in words — the tracker\'s own ("Live: …") — with no meter, no "~X% now", no when-made %, no live tone', text(sylLine).trim() === `Live: ${syl.txt}` && /^<div class="trk"><span class="tl">Live: /.test(sylLine) && !/meter|%|t-ok|t-bad|t-mid/.test(sylLine), sylLine);
-  const sylRisk = text(S.riskHtml({ ...h2.pred.player_props[1], risk: 'MINUTES WATCH: Sylla has played 31+ minutes in each of his last 5', risk_clear: 68 }, syl));
-  check('…the moved price is still at work where 1.22 uses it: the hover box\'s chance the risk doesn\'t happen is lower "now" (D+ 68% when made, Sylla on 7 points)', /D\+ 68% that it doesn't happen · now [A-F][+-]? (\d+)%/.test(sylRisk) && +sylRisk.match(/now [A-F][+-]? (\d+)%/)[1] < 50, sylRisk);
+  const sylRiskHtml = S.riskHtml({ ...h2.pred.player_props[1], risk: 'MINUTES WATCH: Sylla has played 31+ minutes in each of his last 5', risk_clear: 68 }, syl), sylRisk = text(sylRiskHtml);
+  check('…the moved price is still at work where 1.22 uses it: the hover box\'s chance the risk doesn\'t happen is lower "now" (68% when made, in the D colour — no letter shown; Sylla on 7 points, now under 50% in the F colour)',
+    /his last 5 68% that it doesn't happen · now (\d+)%/.test(sylRisk) && +sylRisk.match(/now (\d+)%/)[1] < 50 && /<span class="g-d">68%<\/span> that it doesn't happen · <b>now <span class="g-f">\d+%<\/span><\/b>/.test(sylRiskHtml) && !/class="gr"|\b[A-F][+-]? \d+%/.test(sylRiskHtml), sylRiskHtml);
   const old = { ...h2.pred.team_picks[1] }; delete old.live0;
   check('a reading saved before 1.21 (no live0) is priced at the tracker\'s own price, as before', Math.round(S.liveOf(old, false, h2).p * 100) === Math.round(S.trackPick(old, false, h2, S.cur.game, S.cur.liveBox).p * 100));
   // the same bet in an older reading: priced by the newest reading that holds it
@@ -264,9 +267,14 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.cur.preds = { pre: null, live: first, half: h2, live2: null };
   const viaOld = S.liveOf(first.pred.team_picks[0], false, first), viaNew = S.liveOf(h2.pred.team_picks[2], false, h2);
   check('the same bet (USI Under 38.5 rebounds) in an older reading is priced the same as in the newest one (liveOf — the drift trigger and the hover box use it), and knows whose numbers', Math.round(viaOld.p * 100) === Math.round(viaNew.p * 100) && viaOld.by === h2 && !viaNew.by, { older: Math.round(viaOld.p * 100), newest: Math.round(viaNew.p * 100) });
-  { // its own number stays its own: on its own tab the older reading's row shows its 72% (as its grade, with its grade's edge), never the halftime reading's 70%
+  { // the hover box measures "now" from the confidence of the row that priced the bet (liveOf's c0: the halftime reading's 70%), so one risk reads the same on both tabs
+    const rk = (t, st) => (text(S.riskHtml({ ...t, risk: 'REBOUNDING EDGE: WGA out-rebounds USI by 10 a game', risk_clear: 68 }, st)).match(/now (\d+)%/) || [])[1];
+    check('…and the hover box measures its "now" from the confidence of the row that priced the bet (the halftime reading\'s 70%, not the older row\'s 72%), so the same risk reads the same on both tabs',
+      viaOld.c0 === 70 && viaNew.c0 === undefined && rk(first.pred.team_picks[0], viaOld) != null && rk(first.pred.team_picks[0], viaOld) === rk(h2.pred.team_picks[2], viaNew), { c0: viaOld.c0, olderTab: rk(first.pred.team_picks[0], viaOld), newestTab: rk(h2.pred.team_picks[2], viaNew) }); }
+  { // its own number stays its own: on its own tab the older reading's row shows its 72% (in its grade's colour, with its grade's edge), never the halftime reading's 70%
     const d0 = S.cur.data, p0 = S.cur.preds; S.cur.data = first; const rowOld = S.teamRow(first.pred.team_picks[0]); S.cur.data = d0; S.cur.preds = p0;
-    check('…its own number stays its own: the older reading\'s row shows its 72% as its grade (C- 72%, a C edge), not the newer reading\'s 70%, and its line is words only', /C- 72%/.test(text(rowOld)) && !/70%/.test(text(rowOld)) && /^<div class="row e-c"/.test(rowOld) && /Live: /.test(text(rowOld)) && !/when made|% now|meter/.test(rowOld), text(rowOld).slice(0, 200)); }
+    check('…its own number stays its own: the older reading\'s row shows its 72% in the C colour (no letter) with a C edge, not the newer reading\'s 70%, and its line is words only — naming whose numbers price it ("· by the halftime reading")',
+      /<span class="conf g-c">72%<\/span>/.test(rowOld) && !/70%/.test(text(rowOld)) && /^<div class="row e-c"/.test(rowOld) && text(rowOld).includes(`Live: ${viaOld.txt} · by the halftime reading`) && !/when made|% now|meter|class="gr"|C- 72%/.test(rowOld), text(rowOld).slice(0, 200)); }
   check('a "rest of the game" bet is never re-priced by another reading', S.newerBet(T('Rest of Game Total', 'Under 70.5', 60, { team: 'game' }), false, first) === null);
   check('an earlier reading\'s copy keeps its red cards (soccer)', JSON.stringify(S.snapEarlier({ ...first, reds: [1, 0], pred: first.pred }).reds) === '[1,0]');
   // team numbers: counted one at a time at any size — no jump when "expected more" crosses 30
@@ -315,28 +323,32 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const hRow = S.sorted(halfR.pred.team_picks).show.find(t => /135\.5/.test(t.promoted ? t.alt_pick : t.pick)), viaPre = S.liveOf(preR.pred.team_picks[0], false, preR), viaHalf = S.liveOf(hRow, false, halfR);
   check('the same bet (Over 135.5) on the pre-game tab and on the halftime tab is priced as one number — the halftime tab\'s own row (its safer line at 76%)', Math.round(viaPre.p * 100) === Math.round(viaHalf.p * 100) && Math.round(viaHalf.p * 100) === 76, { preTab: Math.round(viaPre.p * 100), halfTab: Math.round(viaHalf.p * 100) });
   const drift = { ...halfR, at: 2500, kind: 'live2', trigger: 'drift', atHalf: true, live: { away: 41, home: 59, period: '2nd', pnum: 2 } };
-  { // which reading prices a pick (1.22 no longer prints "by the … reading" — there is no live % to explain — but liveOf still decides it)
+  { // which reading prices a pick: liveOf decides it, and the line under a copy names that reading in words ("· by the halftime reading", "· by the 41-59 reading") — never a %
     const byHalf = viaPre.by, ownHalf = viaHalf.by;
     S.cur.preds = { pre: preR, live: null, half: halfR, live2: drift }; S.cur.game = G(41, 59, { timeRemainingMinutes: 15, periodName: '2nd' }); S.cur.livePeriods = [{ label: '1st', awayTeamScore: 30, homeTeamScore: 34 }, { label: '2nd', awayTeamScore: 11, homeTeamScore: 25 }];
     const preNow = S.liveOf(preR.pred.team_picks[0], false, preR), halfNow = S.liveOf(hRow, false, halfR), driftNow = S.liveOf(hRow, false, drift);
     check('the reading that prices a pick is the newest one that holds the same bet: the halftime reading for the pre-game copy (the halftime row itself is its own), then a later update (41-59) for both once there is one — and that one prices itself',
       byHalf === halfR && !ownHalf && preNow?.by === drift && halfNow?.by === drift && driftNow && !driftNow.by && Math.round(preNow.p * 100) === Math.round(driftNow.p * 100) && Math.round(halfNow.p * 100) === Math.round(driftNow.p * 100),
       { preTab: preNow?.by?.live, halfTab: halfNow?.by?.live, driftTab: driftNow && !driftNow.by });
-    check('…and the line under each copy is the same words, with no "by the … reading", no % and no meter', [preNow, halfNow].every(st => st && text(S.trackHtml(hRow, false, halfR, st)).trim() === `Live: ${driftNow.txt}`) && !/by the|%|meter/.test(S.trackHtml(preR.pred.team_picks[0], false, preR, preNow)), text(S.trackHtml(preR.pred.team_picks[0], false, preR, preNow)));
+    const lineOf = (t, r, st) => text(S.trackHtml(t, false, r, st)).trim(), preLines = [S.trackHtml(preR.pred.team_picks[0], false, preR, preNow), S.trackHtml(preR.pred.team_picks[0], false, preR, viaPre)];
+    check('…and the line under each copy is the same words, naming in words whose numbers price it ("· by the halftime reading", then "· by the 41-59 reading"), with no % and no meter; the 41-59 reading\'s own line names none',
+      [preNow, halfNow].every(st => st && lineOf(hRow, halfR, st) === `Live: ${driftNow.txt} · by the 41-59 reading`) && lineOf(preR.pred.team_picks[0], preR, viaPre) === `Live: ${viaPre.txt} · by the halftime reading` && lineOf(hRow, drift, driftNow) === `Live: ${driftNow.txt}`
+      && preLines.every(h => /^<div class="trk"><span class="tl">Live: [^<]*<\/span><span class="dim"> · by the (41-59|halftime) reading<\/span><\/div>$/.test(h) && !/%|meter/.test(h)),
+      [lineOf(preR.pred.team_picks[0], preR, preNow), lineOf(preR.pred.team_picks[0], preR, viaPre), lineOf(hRow, drift, driftNow)]);
     S.cur.preds = { pre: preR, live: null, half: halfR, live2: null }; S.cur.game = gH; S.cur.livePeriods = [{ label: '1st', awayTeamScore: 30, homeTeamScore: 34 }];
   }
 
   // ---------------------------------------------------------------- 4. the slipped rule (1.22: no slipped box on the panel)
   check('the rule (kept as a helper since 1.22): a pick has slipped when it is open, now under 50%, after being 50%+ when made (80% → 58% is not slipped)', S.slipOf({ confidence: 55 }, { p: 0.49 }) && !S.slipOf({ confidence: 80 }, { p: 0.62 }) && !S.slipOf({ confidence: 80 }, { p: 0.58 }) && S.slipOf({ confidence: 65 }, { p: 0.41 }) && !S.slipOf({ confidence: 80 }, { p: 0.2, done: 'lost' }) && !S.slipOf({ confidence: 40 }, { p: 0.3 }));
-  { // 1.22: a pick that has slipped by that rule gets no yellow box, no count, no "and N more" — its row keeps its grade and its grade's
-    // edge (no live tone), and says in words how it's going; the panel says the picks and grades are as read then
+  { // 1.22: a pick that has slipped by that rule gets no yellow box, no count, no "and N more" — its row keeps its number in its grade's
+    // colour and its grade's edge (no live tone; no letter is ever shown), and says in words how it's going; the panel says the picks and grades are as read then
     const keep = { data: S.cur.data, preds: S.cur.preds, game: S.cur.game, box: S.cur.liveBox, tbox: S.cur.liveTeamBox, per: S.cur.livePeriods, phase: S.cur.phase, gameAt: S.cur.gameAt, tab: S.view.tab };
     Object.assign(S.cur, { data: h2, preds: { pre: null, live: null, half: h2, live2: null }, game: live(33, 48, 12), phase: 'done', gameAt: Date.now(), livePeriods: [{ label: '1st', awayTeamScore: 22, homeTeamScore: 39 }, { label: '2nd', awayTeamScore: 11, homeTeamScore: 9 }],
       liveBox: [pl(1, 'F.', 'Sylla', { min: 25, pts: 7 }), pl(2, 'Jamal', 'Lewless', { min: 26, pts: 9 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 })], liveTeamBox: [{ teamId: 1, statValues: sv({ reb: 25, to: 7 }) }, { teamId: 2, statValues: sv({ reb: 33, to: 6 }) }] });
     S.view.tab = 'props';
     const sylSt = S.liveOf(h2.pred.player_props[1], true, h2), ph = String(S.predHtml()), sylRow = '<div class="row' + (ph.split('<div class="row').find(x => /Sylla/.test(x)) || '');
     check('since 1.22 there is no slipped box: Sylla Under 8.5 has slipped by the rule (70% → under 50%), yet the panel has no "slipped" box, no count, no "and N more", no meter and no "% now"', S.slipOf(h2.pred.player_props[1], sylSt) && !/slipped|slipAll|and \d+ more|class="meter"|% now|now ~/i.test(ph), text(ph).match(/.{0,40}(slipped|and \d+ more|% now).{0,40}/i)?.[0] || 'none');
-    check('…his row keeps the reading\'s grade (C- 70%) and its C edge (no live tone), and its line is in words', /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /C- 70%/.test(text(sylRow)) && new RegExp(`Live: ${syl.txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text(sylRow)), text(sylRow).slice(0, 200));
+    check('…his row keeps the reading\'s 70% in its grade\'s colour (C — no letter anywhere on the panel) and its C edge (no live tone), and its line is in words', /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /<span class="conf g-c">70%<\/span>/.test(sylRow) && !/class="gr"|C- 70%/.test(ph) && new RegExp(`Live: ${syl.txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text(sylRow)), text(sylRow).slice(0, 200));
     check('…and the panel says the picks and grades are as read then — the line under each pick says how it\'s going', /its picks and grades are as read then — the line under each pick says how it's going/.test(text(ph)), (text(ph).match(/Reasons on each card[^.]*\./) || [''])[0]);
     Object.assign(S.cur, { data: keep.data, preds: keep.preds, game: keep.game, liveBox: keep.box, liveTeamBox: keep.tbox, livePeriods: keep.per, phase: keep.phase, gameAt: keep.gameAt }); S.view.tab = keep.tab;
   }
@@ -346,12 +358,14 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   for (const e of [e1, e2]) S.tagBets(e.pred, names, 'ncaam');
   const cur3 = { ...h2, earlier: [e1, e2], pred: { ...h2.pred, team_picks: [...h2.pred.team_picks, T('Spread', 'WGA -14.5', 64, { team: 'WGA', counts: 'score' }), T('Total Threes', 'Over 11.5', 65, { team: 'game', counts: 'threes', projection: 13 })] } };
   S.tagBets(cur3.pred, names, 'ncaam');
-  const shown3 = S.sorted(cur3.pred.team_picks).show, plan = S.earlierPlan(cur3, false, shown3), eh = text(S.earlierHtml(cur3, false, plan, shown3));
+  const shown3 = S.sorted(cur3.pred.team_picks).show, plan = S.earlierPlan(cur3, false, shown3), ehHtml = S.earlierHtml(cur3, false, plan, shown3), eh = text(ehHtml);
   const usiRow = shown3.find(t => /Rebounds/.test(t.market));
   check('an earlier pick the current reading also shows is one row: not listed again, and the row says when it was picked before', !/USI Rebounds/.test(eh) && JSON.stringify(plan.also.get(usiRow)) === '["at 12-24 (68%)"]' && /Also picked earlier: at 12-24 \(68%\)/.test(text(S.teamRow(usiRow, plan))), plan.also.get(usiRow));
   check('a bet in two earlier readings is listed once — the latest', (eh.match(/USI \+11\.5/g) || []).length === 1 && /2 earlier picks are the same bet as one above/.test(eh), eh.slice(0, 300));
-  check('an earlier pick the latest reading takes the other side of says so (USI +11.5 → now WGA -14.5), and the row kept (the latest, 12-24, its grade C 73%) says it was also picked at 6-12', /USI \+11\.5 C 73% · also picked at 6-12 \(70%\) · the latest reading takes the other side: WGA -14\.5 \(64%\)/.test(eh), (eh.match(/USI \+11\.5[^·]*·[^)]*\)/) || [''])[0]);
-  check('…and an earlier Under 12.5 next to a later Over 11.5 is not the other side: both win if it ends on 12 (its row shows its grade, D- 60%)', /Under 12\.5 D- 60% · the latest reading has Over 11\.5 \(65%\) — not the other side: both win if it ends on 12/.test(eh), (eh.match(/Under 12\.5[^·]*·[^]*?both win if [^.)]*/) || [''])[0]);
+  check('an earlier pick the latest reading takes the other side of says so (USI +11.5 → now WGA -14.5), and the row kept (the latest, 12-24, its 73% in the C colour — no letter) says it was also picked at 6-12',
+    /USI \+11\.5 73% · also picked at 6-12 \(70%\) · the latest reading takes the other side: WGA -14\.5 \(64%\)/.test(eh) && /<b>USI \+11\.5<\/b> <span class="dim"><span class="g-c">73%<\/span> · also picked at 6-12 \(70%\)<\/span>/.test(ehHtml) && !/class="gr"/.test(ehHtml), (eh.match(/USI \+11\.5[^·]*·[^)]*\)/) || [''])[0]);
+  check('…and an earlier Under 12.5 next to a later Over 11.5 is not the other side: both win if it ends on 12 (its row shows its 60% in the D colour)',
+    /Under 12\.5 60% · the latest reading has Over 11\.5 \(65%\) — not the other side: both win if it ends on 12/.test(eh) && /<b>Under 12\.5<\/b> <span class="dim"><span class="g-d">60%<\/span><\/span>/.test(ehHtml), (eh.match(/Under 12\.5[^·]*·[^]*?both win if [^.)]*/) || [''])[0]);
   // the arithmetic behind "the other side" (1.21): who-wins bets by the home margin, totals and props by the line
   const B = (t, isProp = false) => S.betObj(t, isProp, false, names, 'ncaam');
   const rel = (x, y, ip) => JSON.stringify(S.betRelation(B(x, ip), B(y, ip)));
@@ -381,9 +395,10 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const went = S.flipCheck(newP, hr, () => 50, names, 'ncaam');
   check('…so a score update taking the other side of the 6-12 pick is caught (WGA -15.5 against USI +11.5, named by its score), and so is WGA -4.5 (the other team: both win only between 5 and 11 — a switch still needs the margin)', !!newP.team_picks[0].flip && newP.team_picks[0].flip.made === '6-12' && newP.team_picks[0].flip.clear === false && !!newP.team_picks[1].flip && newP.team_picks[1].flip.clear === false && went.length === 1, [newP.team_picks[0].flip, !!!newP.team_picks[1].flip && newP.team_picks[1].flip.clear === false]);
   const flipT = T('Total Goals', 'Over 4.5', 50, { flip: { vs: 'x', conf: 80, slot: 'pre', clear: false } }), withAlt = T('Total Goals', 'Over 3.5', 55, { alt_pick: 'Over 2.5', alt_confidence: 70 }), plain = T('Corners', 'Over 9.5', 52), low = T('Draw', 'Draw', 28, { rechecked: true });
-  const wh = text(S.watchHtml([flipT, withAlt, plain, low], false, 'promise'));
-  check('the watch list: a coin flip whose safer line is a row above, or that takes the other side of a pick you may hold, isn\'t repeated there (a row shows its grade: Corners F 52%)', !/Over 4\.5|Over 3\.5/.test(wh) && /Corners Over 9\.5 F 52%/.test(wh), wh);
-  check('…and a pick under 45% is not called a coin flip: it\'s listed apart as unlikely', /Unlikely · under 45% Draw Draw F 28% · an earlier pick, rechecked/.test(wh) && /coin flips \(45–59%\) get a second look at halftime/.test(wh), wh);
+  const whHtml = S.watchHtml([flipT, withAlt, plain, low], false, 'promise'), wh = text(whHtml);
+  check('the watch list: a coin flip whose safer line is a row above, or that takes the other side of a pick you may hold, isn\'t repeated there (a row shows its number in its grade\'s colour: Corners 52% in the F colour, no letter)',
+    !/Over 4\.5|Over 3\.5/.test(wh) && /Corners Over 9\.5 52%/.test(wh) && /<b>Over 9\.5<\/b> <span class="dim"><span class="g-f">52%<\/span>/.test(whHtml) && !/class="gr"|\bF \d+%/.test(whHtml), wh);
+  check('…and a pick under 45% is not called a coin flip: it\'s listed apart as unlikely (28% in the F colour)', /Unlikely · under 45% Draw Draw 28% · an earlier pick, rechecked/.test(wh) && /<b>Draw<\/b> <span class="dim"><span class="g-f">28%<\/span> · an earlier pick, rechecked/.test(whHtml) && /coin flips \(45–59%\) get a second look at halftime/.test(wh), wh);
 
   // a pick betOf leaves alone ("Overtime: No", a draw, to score…) is still one bet across readings, by its words (found in review)
   const otNo = c => T('Overtime', 'No', c, { team: 'game', counts: 'score' });
