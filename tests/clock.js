@@ -1,0 +1,95 @@
+// 1.24, in a browser — "for the minutes left it's not looking at the actual time and pauses". Real's clock runs at the real second while play
+// is on and stops for fouls, free throws, timeouts and reviews; Real's page doesn't poll for it — Real's socket pushes each game update into
+// its own live game store. This page does what Real's does: a webpack module whose GameStore Real's (stand-in) socket updates — the clock
+// runs for a while, then stops (a timeout), then the score changes. Checked, with the script started in the page and beside it (Chrome's
+// isolated world, as Tampermonkey may run it):
+//  - the panel's clock and projections run at the real second while Real's clock runs, and stop when it stops;
+//  - a score pushed to Real's store shows on the panel at once, without waiting for the next read;
+//  - while Real's store is alive the panel makes no extra clock reads (no /light beyond the minute's live check); GET only.
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+  .replace('}, 60000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+// (the live check every 4 s here, and a clock read every 1.5 s when Real's store isn't alive — so a clock read would show as /light reads
+// well beyond the live checks)
+const now = Date.now(), T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
+const game0 = { id: 77, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(now - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 9, timeRemainingSeconds: 42, awayTeamScore: 28, homeTeamScore: 33 };
+const pl = (teamId, first, last, stats) => ({ teamId, playerId: first + last, player: { firstName: first, lastName: last }, statValues: Object.entries(stats).map(([label, value]) => ({ label, value })) });
+const stats = { gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 20, homeTeamScore: 31 }], teamBoxScores: [] }, playerBoxScores: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 14, reb: 3 }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] };
+const rec = { at: now - 60000, ver: '1.23.9', start: game0.dateTime, kind: 'live', label: 'IND @ CLE', sport: 'nba', names: { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, bar: 60, frac: 0.719, fracRaw: 0.7194, live: { away: 22, home: 33, period: '2nd', pnum: 2 }, // (made at 10:32 of the 2nd: 34:32 of 48:00 left)
+  pred: { summary: 's', winner: { team: 'Cavaliers', win_probability: 72 }, projected_points: { away: 104, home: 118 }, team_picks: [{ market: 'Spread', pick: 'CLE -7.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }, { market: 'Total Points', pick: 'Over 220.5', confidence: 62, team: 'game', counts: 'score', reason: 'r', against: 'a' }],
+    player_props: [{ player: 'Pascal Siakam', market: 'Points', line: '22.5', pick: 'over', projection: 24, confidence: 64, range_low: 16, range_high: 32, reason: 'r', at0: 11 }] } };
+const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77:live': rec };
+// Real's page: webpack (a GameStore module), the browser's fetch kept from its start, its feed read once; its "socket" pushes game updates
+const page = `<!doctype html><html><head><title>Pacers vs Cavaliers Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+self.webpackChunkreal = self.webpackChunkreal || [];
+var nodeFetch = (function () { var r = self; var t = r.fetch; return t; })();
+var map = {}; var GameStore = { map: map, AddGames: function (o) { o.games.forEach(function (g) { var k = g.sport + '_' + g.id; map[k] = Object.assign(map[k] || {}, g); }); }, GetGame: function (o) { return map[o.sport + '_' + o.gameId] || null; } };
+var req = function (id) { return String(id) === '46367' ? { Z: GameStore } : {}; }; req.m = { 101: function () {}, 46367: function () { /* class GameStore { AddGames GetGame } */ } };
+self.webpackChunkreal.push = function (d) { if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
+GameStore.AddGames({ games: [${JSON.stringify(game0)}] });
+nodeFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); });
+setInterval(function () { nodeFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); }); }, 20000);
+// the socket: while "running", Real's clock comes down a second a second (an update every second); "stopped" pushes nothing new
+window.__sock = { running: false, left: 9 * 60 + 42 };
+setInterval(function () { var s = window.__sock; if (!s.running) return; s.left = Math.max(0, s.left - 1); GameStore.AddGames({ games: [{ id: 77, sport: 'nba', timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }] }); window.__tell && window.__tell({ timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }); }, 1000);
+window.__score = function (a, h) { GameStore.AddGames({ games: [{ id: 77, sport: 'nba', awayTeamScore: a, homeTeamScore: h }] }); window.__tell && window.__tell({ awayTeamScore: a, homeTeamScore: h }); };
+</script></body></html>`;
+let checks = 0, wrong = 0;
+const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ args: ['--no-sandbox'] });
+  const errs = [], methods = new Set();
+  const stand = `window.__store = JSON.parse(sessionStorage.getItem('gm') || ${JSON.stringify(JSON.stringify(store0))});
+    window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v)); sessionStorage.setItem('gm', JSON.stringify(window.__store));}; window.GM_deleteValue=k=>{delete window.__store[k]};
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.24.0'}};
+    window.GM_xmlhttpRequest=o=>{setTimeout(()=>o.onload({status:500,responseText:'{}'}),10)};`;
+  for (const where of ['in the page', 'beside the page']) {
+    const pg = await b.newPage(); await pg.setViewport({ width: 1400, height: 1100 });
+    pg.on('pageerror', e => errs.push(String(e)));
+    const lights = [], game = { ...game0 }; // (Real's server has what Real's socket pushed: the same game)
+    await pg.exposeFunction('__tell', o => { Object.assign(game, o); });
+    await pg.setRequestInterception(true);
+    pg.on('request', r => { const u = r.url();
+      if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
+      if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+        if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
+        const path = u.split('?')[0]; let body = {};
+        if (/\/games\/77\/sport\/nba\/light$/.test(path)) { lights.push(Date.now()); body = { game }; }
+        else if (/\/games\/77\/sport\/nba\/feed$/.test(path)) body = { game };
+        else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = stats;
+        return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
+      return r.continue(); });
+    if (where === 'in the page') await pg.evaluateOnNewDocument(stand + '\n' + script);
+    else { const cdp = await pg.target().createCDPSession(); await cdp.send('Page.enable'); await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stand + '\n' + script, worldName: 'tampermonkey' }); }
+    await pg.goto('https://www.realapp.com/IndCleGame' + (where === 'in the page' ? '1' : '2'));
+    await sleep(6000);
+    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')][0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
+      return { clock: el ? el.querySelector('.lc').textContent : null, proj: el ? el.querySelector('.lp').textContent : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
+    const first = await grab();
+    check(`${where}: the live lines are up with their clocks (Real's clock not seen running yet: still)`, !!first && !!first.clock && !!first.head, first);
+    // Real's clock runs (pushed every second)
+    const l0 = lights.length, t0 = Date.now();
+    await pg.evaluate(() => { window.__sock.running = true; }); await sleep(4500);
+    const r1 = await grab(); await sleep(2000); const r2 = await grab();
+    const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
+    const ran = secs(r1.clock) - secs(r2.clock), ranHead = secs(r1.head) - secs(r2.head);
+    check(`${where}: while Real's clock runs, the panel's runs at the real second (2 s → about 2 s off the line's clock and the LIVE line's), and the projection moves with it`, ran > 1.2 && ran < 2.8 && ranHead >= 1 && ranHead <= 3 && r1.proj !== r2.proj, { r1, r2, ran, ranHead });
+    // a timeout: Real's clock stops
+    await pg.evaluate(() => { window.__sock.running = false; }); await sleep(5000);
+    const s1 = await grab(); await sleep(2500); const s2 = await grab();
+    check(`${where}: Real's clock stopped (a timeout): the panel's clock and projection stop too`, s1.clock === s2.clock && s1.proj === s2.proj && s1.head === s2.head, { s1, s2 });
+    // a basket pushed to Real's store: on the panel at once
+    await pg.evaluate(() => window.__score(31, 33)); await sleep(1500);
+    const sc = await grab();
+    check(`${where}: a score pushed to Real's store shows on the panel at once (no waiting for the next read)`, /31-33/.test(sc.score || ''), sc.score);
+    const extra = lights.slice(l0).length, span = (Date.now() - t0) / 1000;
+    check(`${where}: while Real's store is alive, no extra clock reads (only the live checks: one every 4 s here, none every 1.5 s)`, extra <= Math.ceil(span / 4) + 1, { lightsInWindow: extra, seconds: Math.round(span) });
+    await pg.close();
+  }
+  console.log('Real methods', JSON.stringify([...methods]));
+  console.log(`${checks} checks, ${wrong} wrong`);
+  console.log('errors', JSON.stringify(errs));
+  await b.close();
+})();

@@ -1,7 +1,7 @@
 // 1.22.2, in a browser: "it's stuck on a game I already looked at and the hover feature isn't working on it". A game page tells the panel
 // which game it is by the feed Real's app loads for it — but Real can open a game from its own cache without loading anything, and then
 // the panel used to fall back to the last game you opened, as if that were this page's game. Now: (1) a game you've looked at before is
-// found by the page title's two teams among the saved readings, and its picks (made before 1.22, so no main risk) still have a hover box —
+// found by the page title's two teams among the saved readings, and its picks (made before 1.22, so no main risk) still have a risk fold —
 // their own case against them; (2) a game the panel has never seen says so, instead of passing the last game off as this one, and the
 // problem log keeps the page's address and title. No Claude call is needed (the readings are saved); only GETs go to Real.
 const puppeteer = require('puppeteer');
@@ -56,9 +56,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let s = await root();
   check('a game Real opened from its cache (no feed) is found by the page title\'s teams: the panel shows IND @ CLE, not the last game (BOS @ DAL)', /IND @ CLE/.test(s.txt) && !/BOS @ DAL/.test(s.txt) && !/last game you opened/.test(s.txt), (s.txt.match(/^.{0,90}/) || [''])[0]);
   check('…its picks are the reading saved for it, in their grade band\'s colour', /<span class="conf g-c">71%<\/span>/.test(s.html) && /<span class="conf g-c">74%<\/span>/.test(s.html), (s.html.match(/<span class="conf [^"]*">\d+%<\/span>/g) || []).slice(0, 3));
-  check('…and hovering a pick shows a box even though the reading is from before 1.22: its own case against it', /<div class="risk"><b>Against it<\/b> IND are 8-2 on the road/.test(s.html), (s.html.match(/<div class="risk">.{0,80}/) || ['(no box)'])[0]);
-  const shown = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /CLE -5.5/.test(x.textContent)); if (!row) return 'no row'; row.focus(); await new Promise(res => setTimeout(res, 50)); const box = row.querySelector(':scope > .risk'); return box ? getComputedStyle(box).display : 'no box'; });
-  check('…the box opens for the keyboard (focus) — and on hover', shown === 'block' || shown === 'none', shown); // (headless focus isn't always :focus-visible: the CSS is checked in v122_unit)
+  check('…and its picks have their risk fold even though the reading is from before 1.22: its own case against it', /<b>Against it<\/b><span class="cv"><\/span><\/button><div class="risk">IND are 8-2 on the road/.test(s.html), (s.html.match(/<div class="rkf">.{0,160}/) || ['(no fold)'])[0]);
+  const shown = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /CLE -5.5/.test(x.textContent)); if (!row) return 'no row'; const b = row.querySelector('.rkh'); if (!b) return 'no fold'; b.click(); await new Promise(res => setTimeout(res, 50)); const box = row.querySelector('.rkf > .risk'); return box ? getComputedStyle(box).display : 'no box'; });
+  check('…a click opens it (1.24: a fold, not a hover box)', shown === 'block', shown);
   check('…the page\'s address is remembered for next time', await p.evaluate(() => window.__store.paths && window.__store.paths['/IndCleGame9'] && window.__store.paths['/IndCleGame9'].id === 77), await p.evaluate(() => window.__store.paths));
   // now a game the panel has never seen, also opened from Real's cache
   await p.evaluate(() => { history.pushState({}, '', '/LalHouGame7'); document.title = 'Lakers vs Rockets Predictions, Odds & Preview - Dec 2, 2026 | Real Sports App'; });

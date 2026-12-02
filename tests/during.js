@@ -6,7 +6,9 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
-  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+// (1.24) Real's clock, when the test says it runs: it comes down with real time, as Real's does in play; otherwise it stays where it is (a stoppage)
+const clock = { running: false, at: 0, left: 0 };
 const read = { summary: 'CLE up 5 early in the 2nd quarter; Mobley and Allen own the glass.', winner: { team: 'Cleveland Cavaliers', win_probability: 76, projected_score: 'IND 104 - CLE 118' }, projected_points: { away: 104, home: 118 },
   team_picks: [{ market: '1st Half Spread (own line)', pick: 'CLE -7.5', confidence: 73, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'QUARTER SCORING: IND has won the 2nd quarter in 7 of its last 10', risk_clear: 70 }, { market: 'Spread', pick: 'CLE -7.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'GAME SCRIPT: a big lead sits CLE\'s starters', risk_clear: 75 },
     { market: 'Moneyline', pick: 'CLE', confidence: 76, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'LIVE NOW: IND\'s bench has outscored CLE\'s 14-4', risk_clear: 80 }],
@@ -35,7 +37,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
       const path = u.split('?')[0]; let body = {};
-      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game };
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) { if (clock.running) { const l = Math.max(0, clock.left - (Date.now() - clock.at) / 1000); Object.assign(game, { timeRemainingMinutes: Math.floor(l / 60), timeRemainingSeconds: Math.floor(l % 60) }); } body = { game }; }
       else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = boxOf(threes);
       else if (/\/games\/77\/sport\/nba\/players$/.test(path)) { // gathering everything takes a while — and the game goes on: IND's 6-0 run, Siakam's second three
         body = { players: [{ id: 11, teamId: 1, firstName: 'Pascal', lastName: 'Siakam', position: 'F', team: T[1] }, { id: 21, teamId: 2, firstName: 'Jarrett', lastName: 'Allen', position: 'C', team: T[2] }] };
@@ -61,20 +63,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /<span class="conf g-c">76%<\/span>/.test(h) && /<span class="conf g-d">66%<\/span>/.test(h) && confs.length >= 3 && confs.every(x => /^<span class="conf g-[a-f]">\d+%<\/span>$/.test(x))
     && /<div class="k">Winner<\/div><div class="v">Cleveland Cavaliers <span class="g-c">76%<\/span><\/div><div class="bar g-c">/.test(h) && !/class="gr"/.test(h) && !/\b[A-F][+-]? \d+%/.test(txt), confs.slice(0, 6));
   check('…the line under each pick says how it\'s going, in words', /Live: [^%]{4,80}/.test(txt) && /its picks and grades are as read then/.test(txt), (txt.match(/Live: [^·]{0,70}/) || [''])[0]);
-  check('…Top picks: no "Live: …" title on the row — the card\'s live line (numbers, running clock) is a line in its risk box', !/<div class="row[^"]*"[^>]*title="Live:/.test(h) && ((h.split('<div class="best">')[1] || '').split('<div class="row e-')[0].match(/<div class="rk2">Live: (?:(?!<\/div>)[^%])*?<span class="lt" [^%]*?<\/span> left · projected <b class="lp">[^<%]+<\/b><\/span><\/div>/g) || []).length === 3, (h.match(/<div class="rk2">Live: [^<]*/g) || []).slice(0, 3)); // (1.23: the card's own line, numbers and running clock)
-  check('…hover a pick: its main risk from the reading and the chance it doesn\'t happen (70%, in the C colour, no letter)', /Main risk ?QUARTER SCORING: IND has won the 2nd quarter/.test(txt) && /70% that it doesn't happen/.test(txt) && /QUARTER SCORING: IND has won the 2nd quarter[^<]*<div class="rk2"><span class="g-c">70%<\/span> that it doesn't happen/.test(h), (txt.match(/Main risk ?QUARTER[^·]{0,120}/) || [''])[0]);
-  { let shown = ''; // a real hover: the box opens (the 1st-half spread was lowered as the game moved — it sits on the watch list now)
-    for (let i = 0; i < 3 && !shown; i++) {
-      const el = (await p.evaluateHandle(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.row, .wrow')].find(x => /1st Half Spread/.test(x.textContent)) || null)).asElement();
-      if (!el) break; await el.hover();
-      shown = await p.evaluate(e => { const k = e.isConnected && e.querySelector(':scope > .risk'); return k && getComputedStyle(k).display !== 'none' ? k.textContent : ''; }, el); }
-    check('…and the box opens when the pick is hovered', /^Main risk ?QUARTER SCORING[^]*70% that it doesn't happen/.test(shown), shown.slice(0, 120)); }
-  { // 1.23 — the line's clock and projection run on their own between reads, every frame
+  check('…Top picks: no "Live: …" title on the row — the card\'s live line (numbers, running clock) is a line in its risk fold', !/<div class="row[^"]*"[^>]*title="Live:/.test(h) && ((h.split('<div class="best">')[1] || '').split('<div class="row e-')[0].match(/<div class="rk2">Live: (?:(?!<\/div>)[^%])*?<span class="lt" [^%]*?<\/span> left · projected <b class="lp">[^<%]+<\/b><\/span><\/div>/g) || []).length === 3, (h.match(/<div class="rk2">Live: [^<]*/g) || []).slice(0, 3)); // (1.23: the card's own line, numbers and running clock)
+  check('…a pick\'s main risk from the reading (in its fold) and the chance it doesn\'t happen (70%, in the C colour, no letter)', /Main risk · QUARTER SCORING ?QUARTER SCORING: IND has won the 2nd quarter/.test(txt) && /70% that it doesn't happen/.test(txt) && /QUARTER SCORING: IND has won the 2nd quarter[^<]*<div class="rk2"><span class="g-c">70%<\/span> that it doesn't happen/.test(h), (txt.match(/Main risk ?QUARTER[^·]{0,120}/) || [''])[0]);
+  { // 1.24 — a real click: the fold opens (the 1st-half spread was lowered as the game moved — it sits on the watch list now); a hover does nothing
+    // (the fold of that pick itself: its button carries the pick in its key)
+    const fold = () => p.evaluate(() => { const b = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkh')].find(x => /1st Half Spread/.test(x.dataset.k || '')); const k = b && b.parentElement.querySelector(':scope > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent : '') : 'no fold'; });
+    const head = async () => (await p.evaluateHandle(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkh')].find(x => /1st Half Spread/.test(x.dataset.k || '')) || null)).asElement();
+    let h1 = await head(); if (h1) await h1.hover(); await sleep(200);
+    check('1.24: hovering a pick no longer opens its risk', (await fold()) === '', await fold());
+    h1 = await head(); if (h1) await h1.click(); await sleep(250);
+    const shown = await fold();
+    check('…clicking its fold opens it: the main risk and the chance it doesn\'t happen', /^QUARTER SCORING: IND has won the 2nd quarter[^]*70% that it doesn't happen/.test(shown), shown.slice(0, 120));
+    await sleep(9000); // (a couple of live checks re-draw the panel)
+    check('…and it stays open across the live re-draws', /70% that it doesn't happen/.test(await fold()), (await fold()).slice(0, 60));
+    h1 = await head(); if (h1) await h1.click(); await sleep(250);
+    check('…a second click folds it again', (await fold()) === '', await fold()); }
+  { // 1.23 — the line's clock and projection run on their own between reads, every frame — 1.24: only while Real's clock is seen running
     // (two looks within one read — the same seconds-at-the-read — so the change is the ticking, not a new read)
+    Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500); // (two of Real's clock reads, 1.5 s apart, show it running)
     const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s] : null; });
     let a = null, b2 = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
-    check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d\.\d$/.test(b2[0]), { before: a, after: b2 }); }
+    check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own while Real\'s clock runs', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d\.\d$/.test(b2[0]), { before: a, after: b2 });
+    // 1.24 — a stoppage: Real's clock stays put, and so does the panel's (no running on through a timeout)
+    clock.running = false; await sleep(5000);
+    let s1 = null, s2 = null;
+    for (let i = 0; i < 6; i++) { s1 = await grab(); await sleep(1200); s2 = await grab(); if (s1 && s2 && s1[2] === s2[2]) break; }
+    check('1.24: when Real\'s clock stops (a timeout, free throws), the panel\'s clock and projection stop too — they follow Real\'s own clock', !!s1 && !!s2 && s1[0] === s2[0] && s1[1] === s2[1], { s1, s2 }); }
   await sleep(9000); // a couple of live checks later
   const txt2 = await look();
   check('ten seconds on, still no slipped box and no live %', !/slipped into the red|now ~|~\d+% now/.test(txt2), (txt2.match(/.{20}(slipped|now ~|% now).{20}/) || ['(none)'])[0]);
