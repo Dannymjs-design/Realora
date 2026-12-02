@@ -1,7 +1,7 @@
 // 1.26 — the shared groundwork for Grok's readings (Batch 0):
 //  - one play-by-play summary version per sport (PBP_V / pbpV): a saved summary older than its sport's number is read once more; 1.25's
-//    soccer / hockey summaries (stv, the score states) count as version 1, so they are not read again; a sport with no version (football
-//    until its own batch) uses its saved summaries as they are;
+//    soccer / hockey summaries (stv, the score states) count as version 1, so they are not read again; football is at 1 since Batch 2 (its
+//    `ply` field): a football summary saved before 1.26 is read once more, one saved with pv 1 is not;
 //  - FIX_BUILT_V 2, and the sports FIX_BUILT rows can name;
 //  - the opponent tiers hoisted out of SCORING BASELINE into the shared scope — the section's text is the same as 1.25's, word for word;
 //  - "(bench)" in KEY PLAYERS — LAST GAMES only for basketball (every MLB log line and a soccer keeper's 90 minutes said "(bench)").
@@ -16,7 +16,7 @@ const T = { [A]: { id: A, key: 'ATA', name: 'Atalanta' }, [H]: { id: H, key: 'LE
 const S = load(['brief', 'pbpSummary', 'PBP_V', 'pbpV', 'FIX_BUILT_V', 'FIX_BUILT', 'fixCover', 'diag']);
 
 // ===================================================================== the summary version
-check('PBP_V: soccer and hockey at 1 (1.25\'s score states); football has none yet', S.PBP_V.soccer === 1 && S.PBP_V.nhl === 1 && !S.PBP_V.nfl && !S.PBP_V.nba, S.PBP_V);
+check('PBP_V: soccer and hockey at 1 (1.25\'s score states); football at 1 (1.26: each player\'s touches, ply); basketball none', S.PBP_V.soccer === 1 && S.PBP_V.nhl === 1 && S.PBP_V.nfl === 1 && S.PBP_V.ncaaf === 1 && !S.PBP_V.nba, S.PBP_V);
 check('pbpV: a summary stamped pv reads as that; 1.25\'s stv as 1; nothing as 0', S.pbpV({ pv: 3 }) === 3 && S.pbpV({ stv: 1 }) === 1 && S.pbpV({}) === 0 && S.pbpV(null) === 0 && S.pbpV({ pv: 2, stv: 1 }) === 2);
 {
   const feed = sport => ({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: sport === 'soccer' ? 'Goal' : 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: sport === 'soccer' ? 1 : 2, awayTeamScore: sport === 'soccer' ? 1 : 2, homeTeamScore: 0 }] });
@@ -66,7 +66,7 @@ function fixture(sport) {
   check('…an MLB row and a soccer keeper\'s row with started 0 say nothing of the kind', !/\(bench\)/.test(mlb) && !/\(bench\)/.test(soc) && /Nov 1 vs/.test(mlb) && /Nov 1 vs/.test(soc), [mlb.split('\n').find(l => /Nov 1/.test(l)), soc.split('\n').find(l => /Nov 1/.test(l))]);
 }
 
-// ===================================================================== collect(): soccer's stv summary kept, football's used as it is
+// ===================================================================== collect(): soccer's stv summary kept, football's pv 1 summary kept
 const realNow = Date.now;
 let skew = 0;
 Date.now = () => realNow() + skew;
@@ -87,7 +87,7 @@ Date.now = () => realNow() + skew;
     };
     const R = load(['collect', 'wrappedFetch'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
-    store[`pbp2:${sport}:101`] = JSON.stringify({ ...old, stv: 1, st: { a: {}, h: {} } }); // saved by 1.25 with the score states: stv, no pv
+    store[`pbp2:${sport}:101`] = JSON.stringify(sport === 'soccer' ? { ...old, stv: 1, st: { a: {}, h: {} } } : { ...old, pv: 1 }); // soccer: saved by 1.25 with the score states (stv, no pv); football: saved by 1.26 (pv 1)
     store[`pbp2:${sport}:102`] = JSON.stringify(old);                                        // saved before 1.25
     store.flowidx = JSON.stringify([`pbp2:${sport}:101`, `pbp2:${sport}:102`]);
     const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x)).map(x => +x.split('/')[2]).sort();
@@ -99,8 +99,8 @@ Date.now = () => realNow() + skew;
       const saved = JSON.parse(store[`pbp2:${sport}:102`]);
       check('soccer: a summary 1.25 saved with stv (no pv) is not read again; the one from before 1.25 is, once, and saved with pv 1', n1.join() === '102' && !n2.length && saved.pv === 1 && saved.stv === 1 && !!d1?.extra?.pbp?.[101], { n1, n2, pv: saved.pv });
     } else {
-      // (football has no summary version yet — its own batch raises it, and its saved summaries are read once more then)
-      check('nfl: no summary version yet — its saved summaries are used as they are, none read again', !n1.length && !n2.length && !!d1?.extra?.pbp?.[101] && !!d1?.extra?.pbp?.[102], { n1, n2 });
+      const saved = JSON.parse(store[`pbp2:${sport}:102`]);
+      check('nfl: a summary saved by 1.26 (pv 1) is not read again; the one from before 1.26 is, once, and saved with pv 1', n1.join() === '102' && !n2.length && saved.pv === 1 && !!d1?.extra?.pbp?.[101], { n1, n2, pv: saved.pv });
     }
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
   }

@@ -330,7 +330,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## NFL
 
-11 new readings, 29 existing, and 3 more in 1.25 (from the timelines and games read in full that were already collected — no extra request). Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND.
+11 new readings, 29 existing, 3 more in 1.25, and in 1.26 two more and four deepened (from the timelines and games read in full that were already collected — no extra request; RED-ZONE TOUCHES needs each player's touches from the play-by-play, so a play-by-play summary saved before 1.26 is read once more, then kept). Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND.
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -377,10 +377,16 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads of 10+ at the half and 14+ after the 3rd quarter kept or given back, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
 | **NEW 1.25** TARGET & CARRY SHARE (each receiver's share of the targets and each back's share of the carries over the last five games read in full, catch rate, yards a target / carry, the share in the last two, who of them is out tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.25** SCORING BURSTS (quarters of 14+ points for and against, two-score swings inside a quarter, scoreless quarters, by quarter) | ● |  | ● | ● | ● |  |  |  | ● | ● |  |
+| **NEW 1.26** RED-ZONE TOUCHES (each player's carries and targets inside the 20 and the 10 over the recent games played by play, the touchdowns there, what each defence allows inside its 20; live: tonight's) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** QUARTERBACK STARTS (who started each of the last 10 games — the most throws — and how the offence did under each; tonight's starter when the usual one is out or listed, or no backup start at all; live: two quarterbacks throwing tonight) | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** SITUATIONAL FOOTBALL — turnover luck and the sack matchup (the margin split into interceptions and fumbles, the share of loose balls recovered and the margin at an even split; sacks per dropback allowed and made with pressure from the quarterbacks' pressured %, tonight's matchup) | ● | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** TARGET & CARRY SHARE — NFL targets a route and route share and the "without" line (a receiver or back out tonight: the teammates' shares in the games he missed, else an estimate of where his share goes; a back's carries to the other backs) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** PER-PLAY EFFICIENCY — plays tonight (from both sides' tempo against the league's, throws and runs at its pass rate before the game script, yards at its yards a play) |  |  | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** DEFENSE VS POSITION — the whole line (14 labels a position: an opposing quarterback's rushing touchdowns, sacks and lost fumbles, a back's targets — 9 cut them off) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 
 ## College football
 
-11 new readings, 29 existing, and 3 more in 1.25 (from the timelines and games read in full that were already collected — no extra request). Weather and wind: passed on whenever Real lists them; none seen for college football. Snap counts and routes are thinner than in the NFL (Real has fewer advanced columns).
+11 new readings, 29 existing, 3 more in 1.25, and in 1.26 two more and four deepened (from the timelines and games read in full that were already collected — no extra request; RED-ZONE TOUCHES and the college targets need each player's touches from the play-by-play, so a play-by-play summary saved before 1.26 is read once more, then kept). Weather and wind: passed on whenever Real lists them; none seen for college football. Snap counts and routes are thinner than in the NFL (Real has fewer advanced columns).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -427,6 +433,12 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads of 10+ at the half and 14+ after the 3rd quarter kept or given back, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
 | **NEW 1.25** TARGET & CARRY SHARE (each receiver's share of the targets — Real's college boxes have none, so the share of the catches and each back's share of the carries over the last five games read in full, catch rate, yards a target / carry, the share in the last two, who of them is out tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.25** SCORING BURSTS (quarters of 14+ points for and against, two-score swings inside a quarter, scoreless quarters, by quarter) | ● |  | ● | ● | ● |  |  |  | ● | ● |  |
+| **NEW 1.26** RED-ZONE TOUCHES (each player's carries and targets inside the 20 and the 10 over the recent games played by play, the touchdowns there, what each defence allows inside its 20; live: tonight's) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** QUARTERBACK STARTS (who started each of the last 10 games — the most throws — and how the offence did under each; tonight's starter when the usual one is out or listed, or no backup start at all; live: two quarterbacks throwing tonight) | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** SITUATIONAL FOOTBALL — turnover luck and the sack matchup (the margin split into interceptions and fumbles, the share of loose balls recovered and the margin at an even split; sacks per dropback allowed and made, tonight's matchup) | ● | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** TARGET & CARRY SHARE — targets from the play-by-play (Real's college boxes have none) and the "without" line (a receiver or back out tonight: the teammates' shares in the games he missed, else an estimate of where his share goes; a back's carries to the other backs) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** PER-PLAY EFFICIENCY — plays tonight (from both sides' tempo against the league's, throws and runs at its pass rate before the game script, yards at its yards a play); by opponent: yards a play for and against strong, average and smaller programs |  |  | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** DEFENSE VS POSITION — the whole line (14 labels a position: an opposing quarterback's rushing touchdowns, sacks and lost fumbles, a back's targets — 9 cut them off) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 
 ## NHL
 

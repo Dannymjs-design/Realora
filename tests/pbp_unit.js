@@ -48,6 +48,31 @@ const play = (teamId, type, o = {}) => ({ id: ++seq, sequence: seq, teamId, type
   check('nfl: tag 1061 was on 2 of the away side\'s plays, 1 of which scored', v.tg.a[1061].join() === '2,1', v.tg.a[1061]);
 }
 
+// ---------------- (1.26) football: each ball carrier's and target's touches by player (ply), kept for the offence's side
+{
+  const ai = (down, yte, more = {}) => ({ down, distanceToGo: 10, yardsToEndzone: yte, driveSequence: 1, possessionTeamId: more.poss ?? A, noPlay: false, ...more });
+  const RB = 21, WR = 31, TE = 41, QB = 11, DB = 99;
+  const plays = [
+    play(A, 'Touchdown', { subType: 'Rush', distance: 8, points: 7, label: '8-yd TD', primaryPlayerId: RB, tertiaryPlayerId: 61, additionalInfo: ai(2, 8) }),                       // a run by Real's subType (no "run" in the label)
+    play(A, 'PassCompleted', { distance: 9, label: '9-yd catch', primaryPlayerId: WR, secondaryPlayerId: QB, tertiaryPlayerId: 88, additionalInfo: ai(1, 15) }),                   // the receiver is the primary, the passer the secondary
+    play(A, 'PassIncomplete', { distance: 5, label: 'Incomplete 5-yd pass', primaryPlayerId: TE, secondaryPlayerId: QB, additionalInfo: ai(2, 5) }),
+    play(H, 'PassIntercepted', { distance: 0, label: 'Interception', primaryPlayerId: DB, secondaryPlayerId: QB, tertiaryPlayerId: WR, additionalInfo: ai(3, 12) }),             // the defence's play: the intended receiver is the tertiary
+    play(A, 'Touchdown', { subType: 'PassCompleted', distance: 4, points: 7, label: '4-yd TD', primaryPlayerId: TE, secondaryPlayerId: QB, tertiaryPlayerId: 61, additionalInfo: ai(1, 4) }),
+    play(A, 'Rush', { distance: -1, label: 'Kneel', primaryPlayerId: QB, additionalInfo: ai(1, 60, { kneel: true }) }),                                                         // a kneel-down: no carry
+    play(A, 'PassCompleted', { distance: 18, label: '18-yd catch', primaryPlayerId: WR, secondaryPlayerId: QB, additionalInfo: ai(1, 18, { noPlay: true }) }),                    // wiped out by a penalty
+    play(H, 'Touchdown', { subType: 'PassIntercepted', distance: 30, points: 6, label: '30-yd TD pick six', primaryPlayerId: DB, additionalInfo: ai(3, 30) }),                   // a pick six: the defence's touchdown
+    play(A, 'TwoPointConversion', { subType: 'Rush', points: 2, label: '2-pt conversion succeeded', primaryPlayerId: RB, additionalInfo: { possessionTeamId: A } }),           // a try: no down, no touch
+  ];
+  const v = S.pbpSummary({ game: game('nfl'), plays }, 'nfl'), ply = v.x.a.ply;
+  check('nfl ply: the runner — 1 carry for 8 inside the 10, a touchdown there (Real\'s subType "Rush" read before the label)', ply[RB].join() === '0,0,0,1,8,0,1,1,0,1,1,1', ply[RB]);
+  check('nfl ply: the receiver — a catch for 9 from the 15 and the target of the interception from the 12 (2 targets inside the 20)', ply[WR].join() === '2,1,9,0,0,2,0,0,0,0,0,0', ply[WR]);
+  check('nfl ply: the tight end — an incompletion from the 5 and a touchdown catch from the 4 (subType "PassCompleted")', ply[TE].join() === '2,1,4,0,0,2,0,1,2,0,1,1', ply[TE]);
+  check('nfl ply: nothing for the passer (the kneel, the wiped-out catch), the defender, the pick six or the two-point try; the defence\'s side has none',
+    Object.keys(ply).sort().join() === [RB, WR, TE].map(String).sort().join() && !v.x.h.ply, { a: Object.keys(ply), h: v.x.h.ply });
+  check('nfl: the summary carries football\'s version (pv 1) — a summary saved before 1.26 is read once more', v.pv === 1, v.pv);
+  check('nfl: the run touchdown by subType counts as a rush in the red zone and by down (2nd down: the run TD + the incompletion)', v.x.a.dn[2][0] === 2 && v.x.a.dn[2][4] === 1 && v.x.a.rzp[2] === 2, { dn2: v.x.a.dn[2], rzp: v.x.a.rzp });
+}
+
 // ---------------- hockey: shot types, distance, slot, zone faceoffs, penalties
 {
   const plays = [
