@@ -55,7 +55,8 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
   check('…one risk, one chance: the safer line (CLE -2.5) shows the same chance as its main line — more room changes the bet, not whether it happens', /75% that it doesn't happen/.test(altTxt) && /75% that it doesn't happen/.test(mainTxt), { main: mainTxt.match(/\d+% that/)?.[0], safer: altTxt.match(/\d+% that/)?.[0] });
   check('…"now" is measured from the row that priced the bet: a newer reading\'s 55% row at 55% moves nothing', !/ now /.test(txtOf(S.riskHtml(spr, { p: 0.55, c0: 55, by: { kind: 'half' } }))) && / now /.test(txtOf(S.riskHtml(spr, { p: 0.55 }))), txtOf(S.riskHtml(spr, { p: 0.55, c0: 55, by: {} })));
   check('…never 0% or 100%: the box keeps to 1–99', /99% that it doesn't happen/.test(txtOf(S.riskHtml({ ...spr, risk_clear: 99.8 }, { p: 1 }))) && !/100%/.test(txtOf(S.riskHtml({ ...spr, risk_clear: 99.8 }, { p: 1 }))) && /1% that it doesn't happen/.test(txtOf(S.riskHtml({ ...spr, risk_clear: 0.2 }, null))), txtOf(S.riskHtml({ ...spr, risk_clear: 99.8 }, { p: 1 })));
-  check('…settled: the box says how it ended; a pick with no risk (a reading before 1.22) has no box', /The pick won/.test(txtOf(S.riskHtml(spr, { done: 'won', p: 1 }))) && S.riskHtml(rec.pred.team_picks[2], null) === '', txtOf(S.riskHtml(spr, { done: 'won', p: 1 })));
+  check('…settled: the box says how it ended', /The pick won/.test(txtOf(S.riskHtml(spr, { done: 'won', p: 1 }))), txtOf(S.riskHtml(spr, { done: 'won', p: 1 })));
+  check('a pick from a reading before 1.22 (no main risk) still has a hover box: its own case against it, with no chance attached; a pick with neither has none (1.22.2 — "the hover feature isn\'t working on it")', txtOf(S.riskHtml({ market: 'Moneyline', pick: 'CLE', confidence: 76, against: 'IND are 8-2 on the road' }, null)) === 'Against it IND are 8-2 on the road' && S.riskHtml({ market: 'Moneyline', pick: 'CLE', confidence: 76 }, null) === '', txtOf(S.riskHtml({ market: 'Moneyline', pick: 'CLE', confidence: 76, against: 'IND are 8-2 on the road' }, null)));
   { const fx = S.fixPercents({ team_picks: [{ confidence: 0.66, risk_clear: 0.74 }], player_props: [{ confidence: 70, risk_clear: 68 }] });
     check('…a risk_clear Claude writes as 0.74 is read as 74% (as every confidence is), never shown as 1%', fx.team_picks[0].risk_clear === 74 && fx.player_props[0].risk_clear === 68 && /never a 0-1 decimal/.test(S.PICKS_SCHEMA.properties.team_picks.items.properties.risk_clear.description), [fx.team_picks[0].risk_clear, fx.player_props[0].risk_clear]); }
   { const top = String(S.topHtml(rec.pred, rec)), tt = txtOf(top);
@@ -82,6 +83,15 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     const keepTB = S.cur.liveTeamBox; S.cur.liveTeamBox = [{ teamId: 1, statValues: [{ label: 'pim', value: 6 }] }, { teamId: 2, statValues: [{ label: 'pim', value: 4 }] }];
     const lv = S.trackPick({ ...pim, projection: 11 }, false, nrec, ng, null); S.cur.liveTeamBox = keepTB;
     check('…the live tracker prices it the same way (6 so far, ~40 min left)', !!lv && !lv.done && lv.p < 0.8 && lv.p > 0.55 && /6 penalty minutes so far, needs 3 more/.test(lv.txt), lv && { p: +(lv.p * 100).toFixed(1), txt: lv.txt }); }
+
+  { // 1.22.2 — a game page Real opened from its own cache (no feed asked for): the game by the page title's two teams, from the saved readings
+    const st3 = { settings: { minConf: 60 } }, now = Date.now(), r0 = (names, start, at) => ({ at, start: new Date(start).toISOString(), kind: 'pre', names, label: 'x', pred: { team_picks: [], player_props: [] } });
+    st3['pred:nba:77'] = r0({ a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, now - 30 * 60e3, now - 3 * 3600e3);
+    st3['pred:nba:41'] = r0({ a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, now - 9 * 86400e3, now - 9 * 86400e3); // (their last meeting: another game)
+    st3['pred:nba:52:live'] = r0({ a: ['LAL', 'Los Angeles', 'Lakers'], h: ['HOU', 'Houston', 'Rockets'] }, now - 3600e3, now - 3600e3);
+    const by = title => { const R = load(['gameByTitle', 'titleTeams'], st3, { doc: { title } }); return [R.titleTeams(), R.gameByTitle('/AbCdEfGh12')]; };
+    const [t1, g1] = by('Pacers vs Cavaliers Predictions, Odds & Preview - Dec 2, 2026 | Real Sports App'), [, g2] = by('Lakers vs Rockets | Real Sports App'), [, g3] = by('Knicks vs Heat Predictions, Odds & Preview | Real Sports App'), [t4, g4] = by('Real Sports App');
+    check('a game Real opens from its cache is found by the page title\'s two teams — today\'s game, not their last meeting; a live slot counts too; teams with no saved reading, or no teams in the title, give nothing', JSON.stringify(t1) === '["Pacers","Cavaliers"]' && g1?.id === 77 && g1.sport === 'nba' && g2?.id === 52 && g3 === null && t4 === null && g4 === null, { t1, g1, g2, g3, t4 }); }
 
   // ---- the two steps: a main risk for every pick, from the readings; short stretches; no live % quoted back
   const tp = S.PICKS_SCHEMA.properties.team_picks.items, pp = S.PICKS_SCHEMA.properties.player_props.items;

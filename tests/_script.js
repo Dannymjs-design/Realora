@@ -14,7 +14,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
   const code = `return ${src.slice(start, end)}\n  return { ${names.join(', ')} };\n})();`;
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
-  const doc = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
+  const doc = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null, ...(opts.doc || {}) }; // opts.doc: e.g. { title } for a game page's title
   const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
