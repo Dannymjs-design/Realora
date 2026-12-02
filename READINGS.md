@@ -619,3 +619,31 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** SERVE & RETURN — every point (holds, breaks, break points saved and converted, service and return points, tiebreak points from Real's set histories; first serve, aces and double faults still from the notable games, and the partial note names only those; breaks of serve graded every time) | ● | ● | ● |  | ● | ● | ● | ● | ● | ◉ |  |
 | **NEW 1.26** MATCH SET-UP, SETS & TIEBREAKS — deepened (a win where the other player retired counts as a win — Real's winner first; games a match with its spread and range and how close the sets were, matches played out only; after winning and after losing the 1st set; each opponent with Real's rank and seed, and the record against Real's top 10 / 11–50 / 51+; each player's load — rest, matches, sets, tiebreaks and set time in the last 4 and 7 days, HEAVY, a match he retired from or a walkover, who is the fresher) | ● | ● | ● |  | ● | ● |  | ● | ● | ● |  |
 | **NEW 1.26** SETS & TOTAL GAMES MODEL (each player's hold, break and point rates from every point, pulled toward both samples' averages, met tonight → an exact set and match recursion, best of 3 or 5: the match, a set, the 1st set, set scores, a deciding set, a tiebreak in a set and in the match, games a set, total games and its middle half; live from the sets, games and server; 40+ service games each, "thin" under 80; without them, the chance of a set from set records alone) | ● | ● | ● |  | ● | ● |  | ● | ● | ◉ | the script's own set and match maths (as the goals model is soccer's) |
+
+## UFC
+
+New in 1.26 (UFC and golf had no table before). The fighters' own pages on Real — their fights and Real's career rates — are read since 1.26 (two GETs a reading), confirmed on a signed-out crawl. A fight's own box (`/stats`) is not used: Real's page hides it, and the crawl never saw one.
+
+| Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
+| LIVE NOW and the game header (card segment, weight class, scheduled rounds) | ● |  | ● |  | ● | ● |  | ● |  | ◉ |  |
+| FIGHTERS (record, weight class, country, DOB, height, stance) | ● |  |  |  |  | ● |  | ● |  | ● |  |
+| {FIGHTER} — LAST N (each fight's result and how it ended) | ● |  | ● |  | ● | ● | ● | ● |  | ● |  |
+| GAME FLOW (which round each fighter's wins and losses came in, by decision or finish) | ● |  | ● |  | ● | ● |  | ● |  | ● |  |
+| REAL POLLS · WHAT PEOPLE ON REAL ARE SAYING | ● |  |  |  |  |  |  |  |  | ● |  |
+| **NEW 1.26** GAME FLOW — distance line (each fighter's distance share and how his last 10 fights ended — KO/TKO, submission, decision — read from Real's results and contexts on its count-down round clock; finish rates pulled toward 25% by 4 fights → the fight goes the distance, each fighter inside it, a finish a round, the expected fight time from the scheduled rounds on Real's card; live: the round from Real's Round plays) | ● |  | ● |  | ● | ● | ● | ● | ● | ◉ | the script's own distance and fight-time estimate |
+| **NEW 1.26** STRIKES & TAKEDOWNS PER MINUTE (each fighter's career rates on Real — significant strikes landed and absorbed a minute, accuracy, defence, knockdowns, takedown tries a 15 with landed and defended shares, submission tries, average fight time; 3+ fights, thin at 2 — met tonight: landing against the other's absorbing × the expected fight time, and over the full distance; takedowns against the other's defence) |  |  |  |  |  | ● | ● | ● | ● | ● | the script's own strike and takedown projection |
+| **NEW 1.26** FIGHTERS — layoff (when each last fought and how it ended; a year or more out is a LONG LAYOFF) | ● |  |  |  |  | ● |  | ● |  | ● |  |
+
+## Golf
+
+New in 1.26. The key golfers are now the field's top 20 by ranking plus anyone with a prop (34 at most) — a golfer's "team" on Real is his flag, so the old nine-a-team choice picked by country — and their season logs are kept 12 hours, so only the first reading of a day reads them. ROUND CONDITIONS and COURSE HISTORY wait for 1.27: a tournament's leaderboard and past editions were not reachable signed out.
+
+| Reading | Winner | Top-N / position | Score to par | Rounds | Other markets | Player props | Projections tab | Live read |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| GAME (tournament, course, purse, defending champion) | ● | ● | ● |  |  |  | ● | ● |
+| FIELD (with Real's ranking and status) | ● | ● |  |  |  |  | ● | ● |
+| CURRENT LEADERBOARD | ● | ● | ● | ● | ● |  | ● | ◉ |
+| LAST YEAR AT THIS EVENT (top 25) | ● | ● | ● |  |  |  | ● | ● |
+| KEY PLAYERS — LAST GAMES (each golfer's log, season numbers with rank) | ● | ● | ● | ● | ● | ● | ● | ● |
+| **NEW 1.26** RECENT FORM (each contender's last 8 events, newest first: finishes, cuts made, top-10s and a weighted average finish — the newest counting most, a missed cut or withdrawal as 70 — sorted by it; under 3 events thin) | ● | ● | ● |  | ● |  | ● | ● |

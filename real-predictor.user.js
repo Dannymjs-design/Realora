@@ -846,6 +846,9 @@
   const PBP_GAMES = 6;     // each side's most recent games read play by play
   const PBP_MORE = { mlb: 10, ncaabb: 10 }; // baseball: more games, so results against left- and right-handed pitching have a sample
   const TENNIS_MATCHES = 8; // each player's most recent matches read point by point (serve and return numbers)
+  const GOLF_KEY = 20, GOLF_FEED_MS = 12 * 3600e3; // (1.26) golf: the field's top 20 by ranking (plus props, 34 at most) have their logs read, each kept 12 h
+  /** 1.26 — a golfer's season log without what no reading uses (each event's scorecard, emojis, tags…), for the 12-hour cache. */
+  const golfSlim = j => (j && Array.isArray(j.playerBoxScores) ? { ...j, perfData: undefined, playerBoxScores: j.playerBoxScores.map(b => { const { scoreCard, emojis, topStats, performanceTags, performanceTagsManual, advancedStatValues, fantasyStats, ...rest } = b || {}; return rest; }) } : null);
   const TN_AGAIN = 6; // (1.26) at most this many of a player's saved summaries without every point (no TN_V) read again a reading, newest first
   const FEED = view => `feed?version=2&view=${view}&viewFrame=default`;
   /** Real's label for a part of the game, as words: "1st" → "1st half" in men's college basketball, "1st quarter" in the NBA,
@@ -1418,6 +1421,122 @@
       if (st && (st.sa || st.sb)) { const lv = matchOf(set, set, bo, { sa: st.sa, sb: st.sb }); out.push(`RIGHT NOW (sets ${st.sa}-${st.sb}): ${tk(A)} wins the match ${P0(lv.win)}; ${st.sa + st.sb + 1 < bo ? `a deciding set ${P0(lv.decider)}` : 'this is the deciding set'}`); }
     }
     return out.length ? out.join('\n') : null;
+  }
+  /* ---------- 1.26 — UFC: how fights end and what fighters do a minute, from Real's own fight rows and fighter pages (a signed-out
+     crawl, Dec 2026: results 'UD' / 'SD' / 'KO/TKO' / 'Sub' / 'L'; context "Main · R2, :02\nPunch" — a finish, on Real's round clock,
+     which counts DOWN (a walkout reads R1 5:00, a full round :00) — "Prelims · R3\n30-27, 30-27, 29-28" — a decision — and, ahead of a
+     fight, "Main · MW\n3 Rnd (5-5-5)"; a fighter's page: statsInfo with SLpM, SApM, Str. Acc, Str. Def, KD Avg, TD Avg, TD Acc, TD Def,
+     Sub Avg, Fight Time over `games` fights). */
+  /** A fighter's finished fights, newest first: his recent fights and those on his page, once each. */
+  function ufcFights(d, i, game) {
+    const tid = d.teamIds?.[i], seen = new Set();
+    return [...(d.teamData?.[i * 3 + 1]?.games || []), ...(d.teamFeeds?.[i]?.games || [])].filter(x => x && x.id != null && x.id !== game?.id && isEnded(x) && (x.homeTeamId === tid || x.awayTeamId === tid) && !seen.has(x.id) && seen.add(x.id)).sort((p, q) => new Date(q.dateTime) - new Date(p.dateTime));
+  }
+  /** One past fight from a fighter's side → { won (true / false / null), method 'KO' | 'SUB' | 'DQ' | 'FIN' | 'DEC' | 'DRAW' | 'NC' | null, fin (ended
+   *  inside the distance), round, min (minutes from the start when it ended: a finish 5·(round − 1) + 5 − Real's clock, the round's middle
+   *  without a time; a decision its scheduled rounds × 5), rounds (scheduled, when it tells) }. */
+  function ufcFight(x, tid) {
+    const home = x.homeTeamId === tid, mine = String((home ? x.homeResult : x.awayResult) || '').trim(), theirs = String((home ? x.awayResult : x.homeResult) || '').trim(), ctx = String(x.context || '');
+    const lost = /^L$|^loss/i.test(mine), drew = /^(D|draw|NC)$|no contest/i.test(mine), won = mine ? (lost ? false : drew ? null : true) : /^L$/i.test(theirs) ? true : theirs ? false : null;
+    const how = won === false ? theirs : mine, judges = (ctx.match(/\b\d{2}-\d{2}\b/g) || []).map(t => t.split('-').map(Number));
+    const rm = /\bR(\d)\b(?:\s*,\s*(\d{0,2}):(\d{2}))?/.exec(ctx), round = rm ? +rm[1] : null, left = rm && rm[3] != null ? (+rm[2] || 0) + (+rm[3]) / 60 : null;
+    let method = /no contest|^NC$/i.test(how) || /no contest/i.test(ctx) ? 'NC' : /KO/i.test(how) ? 'KO' : /^sub/i.test(how) ? 'SUB' : /^DQ$|disqualif/i.test(how) ? 'DQ' : /^(U|S|M)D$|decision/i.test(how) || judges.length ? 'DEC' : /^(D|draw)$/i.test(how) ? 'DRAW' : null;
+    if (!method && left != null) method = 'FIN'; // (a finish Real names no method for)
+    const fin = /^(KO|SUB|DQ|FIN)$/.test(method || ''), hi = judges.length ? Math.max(...judges[0]) : null;
+    const rounds = !fin && round ? round : hi ? (hi >= 40 ? 5 : hi <= 30 ? 3 : null) : round >= 4 ? 5 : null;
+    const min = fin && round ? 5 * (round - 1) + (left != null ? Math.min(5, Math.max(0, 5 - left)) : 2.5) : method === 'DEC' || method === 'DRAW' ? 5 * (rounds || 3) : null;
+    return { id: x.id, day: x.day || String(x.dateTime || '').slice(0, 10), won, method, fin, round, min, rounds, how };
+  }
+  /** Tonight's scheduled rounds: Real's card ("3 Rnd (5-5-5)"), else possibleRounds (the stats' metadata, a Round play), else null. */
+  const ufcRounds = (game, d) => { const m = /(\d)\s*Rnd/i.exec(String(game?.context || '')); if (m) return { R: +m[1], from: `Real's card: "${String(game.context).split('\n').pop().trim()}"` };
+    const pr = +d?.stats?.metadata?.possibleRounds || +((d?.plays?.plays || d?.plays || []).find?.(p => p?.additionalInfo?.possibleRounds)?.additionalInfo?.possibleRounds) || 0;
+    return pr ? { R: pr, from: 'Real lists ' + pr + ' rounds' } : null; };
+  /** DISTANCE CHANCE (GAME FLOW's UFC lines): each fighter's finish rates over his last 10 fights (no-contests out) pulled toward 25% by
+   *  4 fights — fA wins inside the distance, xA losses inside it — pA = (fA + xB)/2, pB = (fB + xA)/2, the fight goes the distance
+   *  1 − min(.92, pA + pB); expected fight time = that × 5R + the rest × the mean finish minute of both fighters' finishes; a constant
+   *  finish chance a round h = 1 − P(distance)^(1/R). → { text, pDist, T, R } or null. */
+  function ufcDistance(d, game, tk) {
+    const S = [0, 1].map(i => { const tid = d.teamIds?.[i], F = ufcFights(d, i, game).map(x => ufcFight(x, tid)).filter(f => f.method && f.method !== 'NC').slice(0, 10);
+      const fw = F.filter(f => f.fin && f.won === true), fl = F.filter(f => f.fin && f.won === false);
+      return { tid, F, n: F.length, dist: F.filter(f => !f.fin).length, fw, fl, f: (fw.length + 1) / (F.length + 4), x: (fl.length + 1) / (F.length + 4) }; });
+    if (!S[0].n && !S[1].n) return null;
+    const rr = ufcRounds(game, d), R = rr ? rr.R : 3;
+    const pA = (S[0].f + S[1].x) / 2, pB = (S[1].f + S[0].x) / 2, pDist = 1 - Math.min(0.92, pA + pB), fin = 1 - pDist;
+    const mins = [...S[0].F, ...S[1].F].filter(f => f.fin && f.min != null).map(f => Math.min(5 * R, f.min)), M = mins.length ? mins.reduce((a, v) => a + v, 0) / mins.length : 0.4 * 5 * R;
+    const T = pDist * 5 * R + fin * M, h = 1 - Math.pow(pDist, 1 / R), P0 = v => `${Math.round(100 * v)}%`;
+    const by = (arr, m) => arr.filter(f => f.method === m).length, kinds = arr => ['KO', 'SUB', 'DQ', 'FIN'].map(m => [m, by(arr, m)]).filter(([, c]) => c).map(([m, c]) => `${m === 'FIN' ? 'finish' : m === 'KO' ? 'KO/TKO' : m === 'SUB' ? 'submission' : 'DQ'} ${c}`).join(', ');
+    const one = x => (x.n ? `${tk(x.tid)} went the distance ${x.dist} of ${x.n}${x.fw.length ? ` (won inside it: ${kinds(x.fw)}` : ' (no win inside it'}; finished ${x.fl.length}×${x.fl.length ? ` — ${kinds(x.fl)}` : ''})` : `${tk(x.tid)}: no finished fight on file`);
+    const lines = [`Distance: ${one(S[0])} · ${one(S[1])} → the script's estimate (each side's finish rates pulled toward 25% by 4 fights): the fight goes the distance ~${P0(pDist)}, ${tk(S[0].tid)} wins inside it ~${P0(fin * pA / (pA + pB))}, ${tk(S[1].tid)} ~${P0(fin * pB / (pA + pB))}; a finish in any one round ~${P0(h)} (round 1 too); expected fight time ~${T.toFixed(1)} min of ${5 * R} (${R} rounds — ${rr ? rr.from : "3 assumed: Real doesn't say"})${mins.length ? ` · finishes on file came at ~${M.toFixed(1)} min on average (Real's round clock counts down: "R2, 1:10" ended with 1:10 left in round 2)` : ' · no finish times on file: the finishes are put at 40% of the scheduled time'}`];
+    if (d.live) { // live: the round being fought, when Real's plays tell (a Round play is listed when a round ends)
+      const pl = d.plays?.plays || (Array.isArray(d.plays) ? d.plays : []), doneR = Math.max(0, ...pl.filter(p => p && p.type === 'Round' && +p.period > 0).map(p => +p.period));
+      const r = doneR ? doneR + 1 : null;
+      if (r && r <= R) lines.push(`RIGHT NOW: round ${r} of ${R} (${doneR} done) — at the same finish chance a round, a finish in this round ~${P0(h)}, the fight still goes the distance ~${P0(Math.pow(1 - h, R - r + 1))} (this round counted whole)`);
+    }
+    return { text: lines.join('\n'), pDist, T, R, rr };
+  }
+  /** A fighter's career rates from his page on Real (statsInfo) → numbers ({ n: fights counted, slpm, sapm, acc, def, kd, tda, tdacc, tddef, sub, ft }),
+   *  or { unknown: [labels] } when the strike rates aren't there under any name this knows, or null with no numbers at all. */
+  function ufcRates(feed) {
+    const si = feed?.statsInfo, st = si?.stats, list = (Array.isArray(st) ? st : Object.values(st || {}).flat()).filter(q => q && (q.label || q.displayLabel));
+    if (!list.length) return null;
+    const num = v => { const t = String(v ?? '').trim(), m = /^(\d+):(\d{2})$/.exec(t); if (m) return +m[1] + +m[2] / 60; const x = parseFloat(t.replace('%', '')); return Number.isFinite(x) ? (/%$/.test(t) ? x / 100 : x) : null; };
+    const find = (a, b) => { const q = list.find(x => a.test(String(x.label || '').trim())) || list.find(x => b.test(String(x.displayLabel || ''))); return q ? num(q.display ?? q.value) : null; };
+    const r = { n: +si.games || 0, slpm: find(/^slpm$/i, /landed \/ ?min/i), sapm: find(/^sapm$/i, /absorbed \/ ?min/i), acc: find(/^str\.? ?acc/i, /striking accuracy/i), def: find(/^str\.? ?def/i, /str(ike|\.)? ?def/i),
+      kd: find(/^kd/i, /knockdown/i), tda: find(/^td ?avg/i, /takedown avg/i), tdacc: find(/^td ?acc/i, /takedown accuracy/i), tddef: find(/^td ?def/i, /takedown def/i), sub: find(/^sub ?avg/i, /submission avg/i), ft: find(/^fight ?time/i, /fight time/i) };
+    if (r.slpm == null && r.sapm == null) return { unknown: list.map(q => q.label || q.displayLabel).slice(0, 20) };
+    return r;
+  }
+  /** STRIKES & TAKEDOWNS PER MINUTE's text: each fighter's career rates (ufcRates; 3+ fights, "thin" at 2, left out under 2), tonight's
+   *  significant strikes a minute for A = (A lands + B absorbs)/2, × the expected fight time (ufcDistance) and × the full time; takedowns:
+   *  A's tries a 15 × (A's accuracy + 1 − B's defence)/2 × minutes / 15 — Real's "TD Avg" read as tries: the captured page had 0.26 with
+   *  0% accuracy, which only tries can be. Real's labels it doesn't know → the problem log, no section. */
+  function ufcStrikes(d, game, tk, dist) {
+    const R = (dist && dist.R) || ufcRounds(game, d)?.R || 3, T = dist ? dist.T : null, full = 5 * R, P0 = v => `${Math.round(100 * v)}%`, f2 = v => (v == null ? '-' : v.toFixed(2));
+    const S = [0, 1].map(i => ({ tid: d.teamIds?.[i], r: ufcRates(d.teamFeeds?.[i]) }));
+    const unk = S.filter(x => x.r && x.r.unknown);
+    if (unk.length) { noteOnce('UFC fighter numbers not recognised', `Real's labels: ${unk[0].r.unknown.join(', ')}`); if (unk.length === 2) return null; }
+    const ok = x => x.r && !x.r.unknown && x.r.n >= 2 && x.r.slpm != null;
+    const lines = S.map(x => (!x.r || x.r.unknown ? `${tk(x.tid)} — no UFC numbers on Real` : x.r.n < 2 ? `${tk(x.tid)} — Real counts ${x.r.n} UFC fight${x.r.n === 1 ? '' : 's'}: too few to read` :
+      `${tk(x.tid)} — ${x.r.n} fights${x.r.n < 3 ? ' (thin)' : ''}: lands ${f2(x.r.slpm)} significant strikes a minute, absorbs ${f2(x.r.sapm)}${x.r.acc != null ? `, accuracy ${P0(x.r.acc)}` : ''}${x.r.def != null ? `, defence ${P0(x.r.def)}` : ''}${x.r.kd != null ? `, knockdown avg ${f2(x.r.kd)}` : ''} · takedown tries ${f2(x.r.tda)} a 15 min${x.r.tdacc != null ? `, ${P0(x.r.tdacc)} landed` : ''}${x.r.tddef != null ? `, defends ${P0(x.r.tddef)}` : ''}${x.r.sub != null ? ` · submission tries ${f2(x.r.sub)} a 15 min` : ''}${x.r.ft != null ? ` · his fights last ${Math.floor(x.r.ft)}:${String(Math.round((x.r.ft % 1) * 60)).padStart(2, '0')} on average` : ''}`));
+    const [a, b] = S;
+    if (ok(a) || ok(b)) {
+      const rate = (x, y) => (ok(y) && y.r.sapm != null ? (x.r.slpm + y.r.sapm) / 2 : x.r.slpm), td = (x, y) => { if (x.r.tda == null) return null; const a = x.r.tdacc, b = ok(y) && y.r.tddef != null ? 1 - y.r.tddef : null, m = a != null && b != null ? (a + b) / 2 : a ?? b; return m == null ? null : x.r.tda * m; };
+      const parts = [a, b].map((x, k) => { if (!ok(x)) return null; const y = k ? a : b, r = rate(x, y), t = td(x, y);
+        return `${tk(x.tid)} ~${f2(r)} a minute${ok(y) ? '' : ` (the other's absorbing unknown: his own rate)`}${T != null ? ` → ~${Math.round(r * T)} significant strikes in ~${T.toFixed(1)} expected minutes` : ''} (~${Math.round(r * full)} if it goes the ${full} minutes)${t != null ? ` · takedowns ~${((t * (T != null ? T : full)) / 15).toFixed(1)}${T != null ? ` (~${((t * full) / 15).toFixed(1)} over ${full})` : ''}` : ''}`; }).filter(Boolean);
+      lines.push(`→ tonight (each fighter's landing rate met with the other's absorbing; takedown tries met with the other's defence): ${parts.join(' · ')}${T == null ? ` — no distance line, so the full ${full} minutes only` : ''}`);
+    }
+    return lines.some(t => !/no UFC numbers on Real$/.test(t)) ? lines.join('\n') : null;
+  }
+  /* ---------- 1.26 — golf: a golfer's season log on Real (a signed-out crawl, Dec 2026: each event's row carries `position` — "T10",
+     "1", "CUT", "WD" — `positionDisplay`, `tournamentName`, `roundScores`, `day`, `gameId`, `gameStatus`). */
+  /** A finish as Real writes it → { pos: the place (ties by their place), made (the cut), txt } — CUT / MC / WD / DQ count as 70, MDF made
+   *  the cut and counts 70 too — or null when nothing reads as a finish. */
+  const golfFinish = b => { for (const v of [b?.position, b?.positionDisplay, b?.gameResultLabel, ...(b?.statValues || []).filter(q => /^(pos|position|place|finish|rank)$/i.test(String(q?.label || ''))).map(q => q.value)]) {
+    const t = String(v ?? '').trim().toUpperCase(); let m;
+    if ((m = /^T?(\d{1,3})$/.exec(t)) && +m[1] > 0) return { pos: +m[1], made: true, txt: t };
+    if (/^(CUT|MC)$/.test(t)) return { pos: 70, made: false, txt: 'MC' };
+    if (/^(WD|DQ|DNF|DNS)$/.test(t)) return { pos: 70, made: false, txt: t };
+    if (t === 'MDF') return { pos: 70, made: true, txt: t }; }
+    return null; };
+  /** RECENT FORM's text: for each key golfer with a log, his last 8 finished events (tonight's left out), cuts made, top-10s and a weighted
+   *  average finish (weights 0.8^i, newest first; under 3 events "thin"), contenders sorted by it. Rows with no finish this can read → the
+   *  problem log once, with what they carry. */
+  function golfForm(d, game, pname) {
+    const rows = [], odd = [];
+    (d.key || []).forEach((p, i) => {
+      const log = (d.feeds?.[i]?.playerBoxScores || []).filter(b => b && b.gameId !== game.id && (b.gameStatus == null || /final|closed|complete/i.test(String(b.gameStatus))) && b.didNotPlay !== true).sort((x, y) => new Date(y.dateTime || y.day) - new Date(x.dateTime || x.day));
+      if (!log.length) return;
+      const ev = log.map(b => ({ b, f: golfFinish(b) })).filter(e => e.f).slice(0, 8);
+      if (!ev.length) { odd.push(Object.keys(log[0]).filter(k => /pos|place|finish|rank|result|label/i.test(k)).map(k => `${k}=${JSON.stringify(log[0][k])}`).join(' ').slice(0, 160)); return; }
+      let ws = 0, w = 0; ev.forEach((e, k) => { const wt = Math.pow(0.8, k); ws += wt * e.f.pos; w += wt; });
+      rows.push({ p, ev, wavg: ws / w, cuts: ev.filter(e => e.f.made).length, t10: ev.filter(e => e.f.made && e.f.pos <= 10).length });
+    });
+    if (odd.length && !rows.length) noteOnce('Golf finishes not recognised', odd[0] || '(no field)');
+    if (!rows.length) return null;
+    rows.sort((x, y) => x.wavg - y.wavg);
+    const ord = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+    return rows.map((r, k) => `${pname(r.p)}${r.p.primaryRanking ? ` (#${r.p.primaryRanking})` : ''}: ${r.ev.map(e => e.f.txt).join(', ')} — cuts ${r.cuts}/${r.ev.length}, top-10s ${r.t10}, weighted average finish ${r.wavg.toFixed(1)} (${ord(k + 1)} best of the ${rows.length} read)${r.ev.length < 3 ? ' (thin)' : ''}`).join('\n')
+      + '\n(newest first; "T" a tie; MC a missed cut, WD a withdrawal — both count as 70)';
   }
   /** Two set distributions averaged (who serves first unknown). */
   const setMix = (d1, d2) => { const acc = new Map(); for (const [d, wt] of [[d1, 0.5], [d2, 0.5]]) for (const [w, g, v, t] of d) { const kk = `${w}${g}${t}`; const e = acc.get(kk) || [w, g, 0, t]; e[2] += wt * v; acc.set(kk, e); } return [...acc.values()]; };
@@ -2308,7 +2427,10 @@
     for (const p of allPlayers) (byTeam[p.teamId] ||= []).push(p);
     const per = PLAYERS_PER_TEAM[sport] || 9;
     const key = [];
-    for (const list of Object.values(byTeam)) {
+    if (sport === 'golf') { // (1.26: a golfer's "team" is his flag — the field by ranking, not nine a country: the top GOLF_KEY, then anyone with a prop)
+      const rk = p => +(p.primaryRanking ?? p.rankings?.primaryRanking ?? (/^\d+$/.test(String(p.position || '')) ? p.position : null)) || 9999;
+      key.push(...allPlayers.filter(p => !/^(out|wd|withdrawn)$/i.test(p.injuryStatus || '')).sort((p, q) => rk(p) - rk(q)).slice(0, GOLF_KEY));
+    } else for (const list of Object.values(byTeam)) {
       const ranked = list.filter(p => !/^out$|injured reserve|suspend/i.test(p.injuryStatus || ''))
         .sort((a, b) => (propIds.has(b.id) - propIds.has(a.id)) || ((b.seasonAverages?.minutes || b.seasonAverages?.timePerGame || 0) - (a.seasonAverages?.minutes || a.seasonAverages?.timePerGame || 0)) || ((a.primaryRanking || 9999) - (b.primaryRanking || 9999)));
       key.push(...ranked.slice(0, per));
@@ -2316,7 +2438,8 @@
     for (const id of propIds) if (!key.some(p => p.id === id)) { const p = allPlayers.find(x => x.id === id); if (p) key.push(p); }
     const keyPlayers = key.slice(0, 34);
     onStep(`Reading ${keyPlayers.length} players' game logs`);
-    const feeds = await pool(keyPlayers.map(p => () => realGet(`/players/${p.id}/sport/${sport}/seasonfeed`)), 2);
+    // (1.26, golf: a golfer's log changes only after an event — kept GOLF_FEED_MS, slimmed; so the first reading of a day reads them, later ones none)
+    const feeds = await pool(keyPlayers.map(p => () => { if (sport !== 'golf') return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`); const c = cacheGet(`gfeed:${p.id}`); if (c && c.v && Date.now() - c.at < GOLF_FEED_MS) return c.v; return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`).then(j => { const v = j && golfSlim(j); if (v) cachePut(`gfeed:${p.id}`, { at: Date.now(), v }); return v || j; }); }), 2);
     if (whoIs) feeds.forEach(f => playerLog(f, whoIs));
     if (sport === 'mlb') { // every batted ball this season: exit velocity, launch angle, expected average
       const bats = keyPlayers.filter(p => !/^(P|SP|RP)$/i.test(p.position || '')).slice(0, 14);
@@ -2332,8 +2455,8 @@
     onStep('Reading team rankings, splits and Real\'s prediction market');
     const [compare, awayFeed, homeFeed, awayRoad, homeHome, awayL10, homeL10, predMarkets] = await pool([
       () => (solo ? null : realGet(`/teams/sport/${sport}/compare?firstTeamId=${a}&secondTeamId=${h}&firstTeamSeason=${season}&secondTeamSeason=${season}&firstTeamSeasonType=${st}&secondTeamSeasonType=${st}`)),
-      () => (solo ? null : realGet(`/teams/${a}/sport/${sport}/seasonfeed?season=${season}`)),
-      () => (solo ? null : realGet(`/teams/${h}/sport/${sport}/seasonfeed?season=${season}`)),
+      () => (sport === 'ufc' ? realGet(`/teams/${a}/sport/ufc/seasonfeed`) : solo ? null : realGet(`/teams/${a}/sport/${sport}/seasonfeed?season=${season}`)), // (1.26, UFC: each fighter's page — his fights and Real's career rates, as Real's fighter page reads them)
+      () => (sport === 'ufc' ? realGet(`/teams/${h}/sport/ufc/seasonfeed`) : solo ? null : realGet(`/teams/${h}/sport/${sport}/seasonfeed?season=${season}`)),
       () => (solo ? null : realGet(`/teamstretch/${a}/stats?sport=${sport}&numGames=1000&location=away&season=${season}`)),
       () => (solo ? null : realGet(`/teamstretch/${h}/stats?sport=${sport}&numGames=1000&location=home&season=${season}`)),
       () => (solo ? null : realGet(`/teamstretch/${a}/stats?sport=${sport}&numGames=10&location=allLocations&season=${season}`)),
@@ -4354,11 +4477,16 @@
 
     // ---------- fighters / players (individual sports)
     if (solo && sport !== 'golf') {
-      L.push(`\n# ${sport === 'ufc' ? 'FIGHTERS' : 'PLAYERS'}`);
+      L.push(sport === 'ufc' ? `\n# FIGHTERS (UFC: record, weight class, country, age, size and stance, and when each last fought and how it ended — a year or more out is a long layoff)` : `\n# PLAYERS`);
       d.teamIds.forEach((tid, i) => {
         const t = d.teamData[i * 3 + 2]?.team || teams[tid] || {};
         if (game.sidesArePlayers) { const pl = (d.players?.players || []).find(q => q.id === tid) || d.whoIs?.[tid] || {}; L.push(`${t.name || tid}${t.key && t.key !== t.name ? ` (${t.key})` : ''}${t.country ? ` · ${t.country}` : ''}${t.rank ? ` · #${t.rank} in Real's player ranking` : ''}${pl.additionalInfo?.details?.length ? ' · ' + pl.additionalInfo.details.join(' · ') : ''}`); return; }
-        L.push(`${t.name || tid}: record ${t.wins ?? '?'}-${t.losses ?? '?'}${t.conference ? ` · ${t.conference}` : ''}${t.city ? ` · ${t.city}` : ''}${t.additionalInfo?.details?.length ? ' · ' + t.additionalInfo.details.join(' · ') : ''}`);
+        let lay = '';
+        if (sport === 'ufc') try { // 1.26 — the layoff: when he last fought and how it ended
+          const x = ufcFights(d, i, game)[0], f = x && ufcFight(x, tid), days = x ? (+when - Date.parse(x.dateTime)) / 864e5 : NaN;
+          if (f && Number.isFinite(days) && days >= 0) { const ago = days < 60 ? `${Math.round(days)} days` : `${Math.round(days / 30.44)} months`, res = f.won === true ? 'won' : f.won === false ? 'lost' : 'no result'; lay = ` · last fought ${ago} ago (${f.day}, ${res}${f.how && !/^L$/i.test(f.how) ? ` by ${f.how}` : ''}${f.fin && f.round ? ` R${f.round}` : ''})${days >= 365 ? ' — LONG LAYOFF' : ''}`; }
+        } catch (e) { note('A reading section crashed', `FIGHTERS (layoff): ${errLine(e)}`); }
+        L.push(`${t.name || tid}: record ${t.wins ?? '?'}-${t.losses ?? '?'}${t.conference ? ` · ${t.conference}` : ''}${t.city ? ` · ${t.city}` : ''}${t.additionalInfo?.details?.length ? ' · ' + t.additionalInfo.details.join(' · ') : ''}${lay}`);
       });
     }
 
@@ -4394,8 +4522,8 @@
       if (!f) return;
       const tid = d.teamIds[i], cats = f.statsInfo?.stats;
       if (cats) {
-        const groups = Array.isArray(cats) ? [['Season', cats]] : Object.entries(cats);
-        L.push(`${tk(tid)} ${groups.map(([c, l]) => `${c.toLowerCase()}: ` + (l || []).map(q => `${q.label} ${q.value}${q.rank ? ` (#${q.rank})` : ''}`).join(', ')).join(' · ')}`);
+        const groups = (Array.isArray(cats) ? [['Season', cats]] : Object.entries(cats)).filter(([, l]) => (l || []).length); // (1.26: a UFC debutant's page has no numbers — no empty line)
+        if (groups.length) L.push(`${tk(tid)} ${groups.map(([c, l]) => `${c.toLowerCase()}: ` + (l || []).map(q => `${q.label} ${q.value}${q.rank ? ` (#${q.rank})` : ''}`).join(', ')).join(' · ')}`);
       }
       const diff = f.diffData?.data?.[0]?.data;
       if (diff?.length) L.push(`${tk(tid)} recent point differentials: ` + diff.map(x => `${x.displayValue ?? x.value} ${x.primaryLabel || ''} ${x.subLabel || ''}`.replace(/\s+/g, ' ').trim()).join(', '));
@@ -5084,7 +5212,7 @@
       d.teamIds.forEach((tid, i) => {
         const games = (d.teamData[i * 3 + 1]?.games || []).filter(x => isEnded(x) && x.id !== game.id).sort((x, y) => new Date(y.dateTime) - new Date(x.dateTime)).slice(0, 10);
         if (sport === 'ufc') { // which round fights end in, and how often they go to the judges
-          const t = { winR: {}, winDec: 0, lossR: {}, lossDec: 0 };
+          const t = { winR: {}, winDec: 0, lossR: {}, lossDec: 0 }, games = ufcFights(d, i, game).slice(0, 10); // (1.26: his page's fights too)
           for (const x of games) {
             const home = x.homeTeamId === tid, res = (home ? x.homeResult : x.awayResult) || '';
             const ctx = String(x.context || ''), dec = /\d{2}-\d{2}/.test(ctx) || /decision/i.test(ctx), rd = (/R(\d)/.exec(ctx) || [])[1];
@@ -5168,7 +5296,10 @@
           flow.push(`  RIGHT NOW ${tk(tid)} is ${now} (${us}-${them}); in its recent games when ${now} after the ${after}: ${rec(now) || 'no such games'}`);
         }
       });
-      if (flow.length) L.push(`\n# GAME FLOW (how each side's recent games unfolded — slow starts, late surges, comebacks)\n` + flow.join('\n'));
+      let ufcD = null;
+      if (sport === 'ufc') { try { ufcD = ufcDistance(d, game, tk); if (ufcD) flow.push(ufcD.text); } catch (e) { note('A reading section crashed', `GAME FLOW (UFC distance): ${errLine(e)}`); } }
+      if (flow.length) L.push(`\n# GAME FLOW (how each side's recent games unfolded — slow starts, late surges, comebacks${sport === 'ufc' ? "; UFC: which round fights end in, and the distance line — the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time" : ''})\n` + flow.join('\n'));
+      if (sport === 'ufc') { try { const t = ufcStrikes(d, game, tk, ufcD); if (t) L.push(`\n# STRIKES & TAKEDOWNS PER MINUTE (UFC: each fighter's career rates on Real — significant strikes landed and absorbed a minute, accuracy, defence, knockdowns, takedowns and submissions a 15 minutes — met tonight and multiplied by the expected fight time from GAME FLOW's distance line, and by the full time if it goes the distance: significant-strike and takedown projections)\n` + t); } catch (e) { note('A reading section crashed', `STRIKES & TAKEDOWNS PER MINUTE: ${errLine(e)}`); } }
       // head-to-head over this season and last, with how each meeting unfolded
       const hh = (d.flow?.h2h || []).slice(-10);
       if (hh.length) {
@@ -5449,6 +5580,8 @@
       if (field.length) L.push(`\n# FIELD (${(d.players?.players || []).length} players; first ${field.length})\n` + field.map(p => `${pname(p)}${p.primaryRanking ? ' #' + p.primaryRanking : ''}${p.injuryStatus && p.injuryStatus !== 'Active' ? ' [' + p.injuryStatus + ']' : ''}`).join(', '));
       const cur = (d.stats?.playerBoxScores || []).slice(0, 40);
       if (cur.length) L.push('\n# CURRENT LEADERBOARD\n' + cur.map(b => `${pname(b.player)}: ${sv(b.statValues) || b.detail || ''}`).join('\n'));
+      try { const t = golfForm(d, game, pname); if (t) L.push(`\n# RECENT FORM (golf: each contender's last events on Real, newest first — finishes, cuts made, top-10s and a weighted average finish, the newest counting most and a missed cut or withdrawal as 70; with the ranking, the base for the winner, top-N and finishing positions)\n` + t); }
+      catch (e) { note('A reading section crashed', `RECENT FORM: ${errLine(e)}`); }
     }
 
     // ---------- season stats tables (every column Real shows for this sport)
@@ -5616,7 +5749,7 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
 - Use every section: TEAM STRENGTH ranks, TEAM SPLITS, DEFENSE VS POSITION (props), player splits (venue, vs this opponent), STANDINGS & STRENGTH OF SCHEDULE (how good the teams they beat or lost to were; playoff/relegation stakes), WITH / WITHOUT (how the team and teammates changed when a key player sat — the best guide to tonight when someone is out), REAL POWER RATINGS (7-day = current form), TEAM BOX AVERAGES, PACE & EFFICIENCY and the four factors (basketball), MINUTES/ICE TIME & ROLE TREND, SHOT PROFILE (basketball), USAGE TREND and PER-PLAY EFFICIENCY (football: snaps, routes, targets, air-yard share, yards per play), GOALIES, SPECIAL TEAMS & LUCK (hockey: who's in net and his form, power play/penalty kill, PDO), PITCHING STAFF & PARK (baseball: recent starters and rotation order, tired bullpens, run scoring at this park), PLATE APPEARANCES and CONTACT QUALITY (baseball), FINISHING & KEEPING LUCK (soccer: goals vs xG), GAME FLOW and HEAD-TO-HEAD (slow starts, late surges, who scores first, comebacks, scoring windows, momentum), rest, period scoring.
 - period_points: your projected score for each part of the game that markets are made on, adding up to projected_points — soccer "H1", "H2"; basketball "Q1"–"Q4" (men's college: "H1", "H2"); football "Q1"–"Q4"; hockey "P1"–"P3"; baseball "I1" (the first inning), "F5" (innings 1–5 together), "L4" (innings 6–9); tennis one entry per set you expect ("S1", "S2"…: games won by each player). Build them from SCORING BY STRETCH, PLAY BY PLAY by period, GOALS: WHEN THEY COME, HALVES & LEAD SWINGS, SCORING BURSTS, LATE GOALS & EMPTY NETS (hockey's 3rd period) and each side's first-half / second-half habits — not by splitting the final evenly. In-game: parts already played carry their real score, the part being played and those to come carry your projection.
 - team_stats: each side's projected team numbers that markets count, named exactly like this — soccer: corners, cards, shots, shots on target, tackles; basketball: threes, rebounds, assists, turnovers, steals, blocks, fouls, free throws; football: touchdowns (every one the team scores), sacks and interceptions (made by its defence), turnovers (the ones it gives away), first downs, rushing yards, passing yards, total yards, penalties; hockey: shots on goal, hits, blocked shots, penalty minutes; baseball: hits, strikeouts (by its pitchers), walks (drawn by its batters), home runs, stolen bases; tennis: aces, double faults, breaks of serve, games won. (For team sports these are the ones Real's box score counts, so a pick on them can be followed live and graded — don't add others.) value = expected for this game, low / high = roughly its 10th and 90th percentile. Use TEAM BOX AVERAGES (for and allowed), the play-by-play sections and the in-depth sections below. In-game: full-game numbers including what has already happened.
-- market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest — soccer's draw and both teams to score from XG & COMEBACKS too, a penalty from PENALTIES & SET-PIECE TAKERS, a clean sheet from KEEPERS VS EXPECTED; hockey's power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS; tennis's tiebreak, deciding set, first set and straight sets from SETS & TOTAL GAMES MODEL first; in-game, leave out anything already settled.
+- market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win; UFC: the fight going the distance, each fighter to win inside the distance, a finish in round 1. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest — soccer's draw and both teams to score from XG & COMEBACKS too, a penalty from PENALTIES & SET-PIECE TAKERS, a clean sheet from KEEPERS VS EXPECTED; hockey's power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS; tennis's tiebreak, deciding set, first set and straight sets from SETS & TOTAL GAMES MODEL first; UFC's from GAME FLOW's distance line; in-game, leave out anything already settled.
 - IN-DEPTH SECTIONS — every one feeds named projections; use each where it applies and let it move the numbers:
   · Any sport — WEATHER, VENUE & OFFICIALS: totals, team totals, passing / kicking / home-run numbers (wind, cold, rain, a roof). STAKES & SETTING: the winner and minutes (play-off rotations, pre-season rest, elimination games, rankings). RESULTS PROFILE: how often each side's games are close, lopsided, high or low — spreads, totals, team totals, market_reads. TRAVEL & SCHEDULE SQUEEZE: tired legs — late scoring, minutes, rotation. MINUTES WATCH: set every player's MIN from it first (limits after a return, ceilings, minutes lost in one-sided games); every counting stat in player_projections follows the minutes. PLAYER PROFILES: age, size, stronger foot or hand, experience (older legs on a back-to-back, height for rebounds / headers / the serve, the hand for left / right match-ups). REAL'S PLAY TAGS and REAL'S BADGES: how Real itself labels each side's plays and performances — check every projection that depends on HOW a side plays.
   · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers), XG & COMEBACKS (how often each side scores again, levels or scores twice after going behind, behind or ahead at 60', split by whether it out-created the leader on xG: the draw, double chance, both teams to score, the trailing side's goals; live, a side behind with 2x the leader's xG scores again far more often than one behind and out-created), TRAILING-SIDE PRESSURE (shots, shots on target and xG per 15 minutes by the score, for and against: shots and shots-on-target lines and the trailing side's goals; in-game, project the rest from tonight's score state, not the match average), PENALTIES & SET-PIECE TAKERS (who takes penalties and scores them, penalties won and conceded, set-piece and header goals by player: anytime scorer and shots of the taker, the penalty read), KEEPERS VS EXPECTED (goals conceded against the xGOT of the shots each keeper faced, saves and shots on target faced: saves, goals against, clean sheets, the total — a keeper far above expected comes back toward it). Also in soccer: SHOTS, XG & XA BY PLAYER (each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the team's in the matches he played: shots and shots-on-target props = his rate × the minutes you give him, moved by the team's projected shots in team_stats; anytime scorer from his npxG plus the penalty taker's share; assists from xA and big chances created; a player out tonight hands his share to whoever starts in his place); SUBSTITUTIONS also gives each starter's minutes a start — full 90s, when he usually comes off: set his MIN in player_projections from it, and his shots, passes and tackles with it; on a quick turnaround (TRAVEL & SCHEDULE SQUEEZE) lean toward his shorter games — and what the regular subs produce off the bench (a regular impact sub is a live scorer late: his output off the bench is listed); TRAILING-SIDE PRESSURE's corners line turns the same score-state lift into corners — team_stats corners, and in-game the corners still to come at tonight's state (an estimate from the shots: Real's feed has no corner plays); PENALTIES & SET-PIECE TAKERS' Tonight line (each side's chance of a penalty and of one in the match, pulled toward the league's base rate) is the base rate for the "a penalty" read — add the taker's penalty goals to his goals in player_projections, none when he is not in tonight's XI.
@@ -5625,6 +5758,8 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
   · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow.
   · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK. Also in baseball: PITCHING STAFF & PARK also gives each starter's leash (pitches per inning, usual exit pitch count, 6+ IP share, the outs and batters they imply; a tight leash after a short start or a return caps it) — set every starting pitcher's IP / outs, batters faced, strikeouts, hits and walks allowed from it, and give the bullpen the innings that are left (late innings, F5 against the full game); its bullpen line says who is likely out or limited tonight (pitched the last two days, 30+ pitches yesterday, 3 of 4 days) and how the available pen's ERA compares with the whole pen's — a worn pen adds runs in the late innings: the total, team totals, the full game against the F5, and the winner when it projects close; STRIKEOUT MATCHUP (MLB: each starter's strikeout rate met with the opposing nine's rate against his hand, times the batters his leash gives him — start every starting pitcher's K in player_projections, and team_stats strikeouts (by its pitchers), there; a line-up not yet confirmed is last game's nine, so check LINEUP INFO); WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters; midweek games are often bullpen days with more runs and wider ranges — use tonight's row for the total, team totals, F5, the winner and the starters' outs and strikeouts); in LEFT / RIGHT SPLITS, PITCH MIX & CONTACT a starter's fastball down 1.5+ mph from his earlier outings, or fading 2+ mph within tonight's game, means fewer strikeouts and an earlier exit: lower his K and outs, and lift the other side's runs a little — live, it is the first sign he is tiring.
   · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, games a match and how close the sets run, tiebreaks, deciding sets, form on this surface, the record after winning and after losing the 1st set, meetings set by set; recent results with each opponent's rank and how the player does against opponents ranked like tonight's; and each player's load — days since his last match, sets and time on court in the last days, a match he retired from — fatigue matters late in long tournaments and in deciding sets) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults — hold, break and break-point rates come from every point; first serve, aces and double faults from the notable games only): the winner, the set score, total games, tiebreaks, aces, breaks of serve. SETS & TOTAL GAMES MODEL is the script's own maths from both players' complete hold, break and point rates: start the winner, the set score, total games, a tiebreak, a deciding set and the first-set winner from it, then move it for surface, form, load and the meetings in MATCH SET-UP; live it starts from the score.
+  · UFC — GAME FLOW's distance line (each fighter's distance share and how his fights ended, the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time — Real's card gives the scheduled rounds; live, the finish chance from the round being fought): go the distance, method, round, each fighter inside the distance; STRIKES & TAKEDOWNS PER MINUTE (each fighter's career rates on Real met tonight × the expected fight time, and if it goes the distance): significant-strike and takedown projections; FIGHTERS' layoff (a year out is a long layoff): the winner, a finish.
+  · Golf — RECENT FORM (each contender's last events: finishes, cuts, top-10s, a weighted average finish): with the ranking, the base for the winner, top-N and finishing positions.
   · In-game, the "TONIGHT so far" lines inside these sections (tonight's shots and xG, pitch mix and velocity, shot range, foul trouble, substitutions, serve numbers) are the live evidence: project the rest from each side's usual numbers adjusted by them, never from the scoreboard's pace alone.
 - Also: INJURIES / STATUS is the official word on who plays (its "got hurt during a recent game" list flags players to double-check); LINEUP INFO is the confirmed lineup when there is one; REAL POLLS are crowd sentiment, not evidence (see the crowd rule below); REST & SCHEDULE is fatigue and travel; golf's CURRENT LEADERBOARD and LAST YEAR AT THIS EVENT are the tournament so far and course history.
 - SCORING MODEL (basketball): the script's own projection, backtested on Real's games (before tip it's as accurate as the best pre-game numbers; in-game it beats "on pace for" by a wide margin). projected_points starts there. Move away from it only for something specific the season numbers don't already include (a key player out, a lineup change, a likely blowout's garbage time), by a measured amount, and say why in key_factors. In-game, NEVER project the rest from tonight's pace — the rest of a game follows the pre-game rate far more than the pace so far, and hot or cold shooting fades.
@@ -6536,6 +6671,11 @@ Answer with the JSON object described by the response format.`;
     ['tennis', 'SETS & TOTAL GAMES MODEL', 'TOTAL GAMES (RANGE|MODEL|DISTRIBUTION) | HOLD-BREAK MODEL | TIEBREAK (CHANCE|PROBABILITY)', 2],
     ['tennis', 'SERVE & RETURN', 'HOLD (RATE|%) | BREAK (RATE|POINTS?)', 2],
     ['tennis', 'MATCH SET-UP, SETS & TIEBREAKS', 'MATCH LOAD | FATIGUE | FORM (BY|VS) OPPONENT RANK | AFTER THE (FIRST|1ST) SET', 2],
+    // UFC and golf, 1.26 (Grok's readings)
+    ['ufc', 'GAME FLOW', 'DISTANCE (CHANCE|PROBABILITY|RATE) | GOES THE DISTANCE | FINISH (RATE|CHANCE|PROBABILITY) | METHOD OF VICTORY | ROUND OF FINISH', 2],
+    ['ufc', 'STRIKES & TAKEDOWNS PER MINUTE', 'SIGNIFICANT STRIKES?( PER MINUTE| RATE| DIFFERENTIAL)? | STRIK(E|ING) (OUTPUT|ABSORPTION|RATES?|DIFFERENTIAL) | TAKEDOWN (MATCHUP|RATES?|DEFEN[SC]E|ACCURACY)', 2],
+    ['ufc', 'FIGHTERS', 'LAYOFF | RING RUST | TIME OFF', 2],
+    ['golf', 'RECENT FORM', '(RECENT )?FORM( GUIDE)? | RECENT FINISHES | WEIGHTED (AVERAGE )?FINISH | CUTS MADE', 2],
   ].map(([inS, to, asked, since = 1]) => {
     const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'], baseball: ['mlb', 'ncaabb'], mlb: ['mlb'], ncaabb: ['ncaabb'], tennis: ['tennis'], ufc: ['ufc'], golf: ['golf'] };
     const src = asked.replace(/ \| /g, '|').replace(/-/g, '[- ]?') // (only the top-level separators, always written " | ": a space inside a group — "EMPTY-NET( GOALS?| RATE)?" — is part of the name)
