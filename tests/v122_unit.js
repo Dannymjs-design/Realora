@@ -1,8 +1,8 @@
 // 1.22 — what the user asked for after the IND @ CLE game (Dec 2 2026): no "% to hit now" on the picks (it scared them off picks that
-// could still win — the reading's own number stays, as an American letter grade with a colour per letter, so a 70% pick reads C-, not
-// green); hover a pick for its one main risk and the chance it doesn't happen, live, taken from the readings; the misses teach which
-// reading would have warned (or which to add), per sport; a single quarter is graded apart. And the reading is made from where the game
-// is once everything has been gathered (the 6-0 run that came while it was gathered). Fixtures are shaped like Real's NBA responses.
+// could still win — the reading's own number stays, coloured by the American grading scale: 90+ green, 80s lime, 70s yellow, 60s orange,
+// under 60 red, "just colour wise", never the letters); hover a pick for its one main risk and the chance it doesn't happen, live, taken
+// from the readings; the misses teach which reading would have warned (or which to add), per sport; a single quarter is graded apart.
+// And the reading is made from where the game is once everything has been gathered. Fixtures are shaped like Real's NBA responses.
 const { load, check, done } = require('./_script');
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -12,14 +12,14 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
 
 (async () => {
   const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
-  const S = load(['gradeOf', 'confClass', 'gradeHtml', 'riskHtml', 'trackHtml', 'predHtml', 'topHtml', 'cur', 'view', 'tagBets', 'stampLive0', 'fracLeftRaw', 'liveOf', 'marketCat',
-    'briefSections', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'getLearn', 'PICKS_SCHEMA', 'PICKS_SYSTEM', 'READING_SYSTEM', 'GRADE_SCHEMA', 'GRADE_SYSTEM', 'shownConf'], store);
+  const S = load(['gradeOf', 'confClass', 'gradeHtml', 'riskHtml', 'trackHtml', 'trackPick', 'predHtml', 'topHtml', 'cur', 'view', 'tagBets', 'stampLive0', 'fracLeftRaw', 'liveOf', 'marketCat',
+    'briefSections', 'sideWords', 'noteFix', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'getLearn', 'fixPercents', 'PICKS_SCHEMA', 'PICKS_SYSTEM', 'READING_SYSTEM', 'GRADE_SCHEMA', 'GRADE_SYSTEM', 'shownConf', 'CSS', 'diag'], store);
 
-  // ---- grades
-  const G = [[100, 'A+'], [97, 'A+'], [96, 'A'], [93, 'A'], [92, 'A-'], [90, 'A-'], [89, 'B+'], [87, 'B+'], [86, 'B'], [83, 'B'], [82, 'B-'], [80, 'B-'], [79, 'C+'], [77, 'C+'], [76, 'C'], [73, 'C'], [72, 'C-'], [70, 'C-'], [69, 'D+'], [67, 'D+'], [66, 'D'], [63, 'D'], [62, 'D-'], [60, 'D-'], [59, 'F'], [45, 'F'], [69.6, 'C-']];
-  check('every % reads as an American letter grade (A+ 97+ … C- 70–72 … D- 60–62, F under 60; 69.6 shows as 70, so C-)', G.every(([c, g]) => S.gradeOf(c) === g), G.filter(([c, g]) => S.gradeOf(c) !== g));
-  check('…each letter its own colour: A green, B teal, C yellow, D orange, F red — a 70% pick is C- (yellow), not green', S.confClass(95) === 'g-a' && S.confClass(85) === 'g-b' && S.confClass(70) === 'g-c' && S.confClass(65) === 'g-d' && S.confClass(52) === 'g-f', [95, 85, 70, 65, 52].map(S.confClass));
-  check('…shown as the grade, then the number', txtOf(S.gradeHtml(73)) === 'C 73%' && txtOf(S.gradeHtml(88)) === 'B+ 88%', txtOf(S.gradeHtml(73)));
+  // ---- the colours: the American grading scale, colour only
+  const G = [[100, 'a'], [97, 'a'], [90, 'a'], [89, 'b'], [80, 'b'], [79, 'c'], [73, 'c'], [70, 'c'], [69.6, 'c'], [69, 'd'], [60, 'd'], [59, 'f'], [45, 'f']];
+  check('each % is coloured by the American grading scale: 90+ green (A), 80s lime (B), 70s yellow (C), 60s orange (D), under 60 red (F) — 69.6 shows as 70, so yellow', G.every(([c, g]) => S.confClass(c) === `g-${g}`), G.filter(([c, g]) => S.confClass(c) !== `g-${g}`));
+  check('…"just colour wise": the number alone, never a letter', S.gradeHtml(73) === '73%' && S.gradeHtml(88.4) === '88%' && !/class="gr"|\.gr \{/.test(S.CSS), S.gradeHtml(73));
+  check('…five colours of their own, green → lime → yellow → orange → red', ['--ga', '--gb', '--gc', '--gd', '--gf'].every(v => new RegExp(`${v}: #[0-9a-f]{6}`).test(S.CSS)) && ['a', 'b', 'c', 'd', 'f'].every(g => S.CSS.includes(`.g-${g} { color: var(--g${g}); }`)), (S.CSS.match(/--g[a-f]: #[0-9a-f]{6}/g) || []).join(' '));
 
   // ---- the live panel: IND @ CLE, a 2nd-quarter reading made at 22-33, the game now 28-33
   const names = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] };
@@ -40,50 +40,80 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
   S.cur.game = Gm(28, 33, 9, 42); S.cur.liveBox = box(2, 7);
   const html = String(S.predHtml()), txt = txtOf(html);
   check('no "% to hit now" anywhere on the picks — no live %, no meter, no "slipped into the red" box', !/now ~|~\d+% now|% now\b|slipped into the red|class="meter"/.test(html + txt), (txt.match(/.{30}(now ~|% now|slipped).{30}/) || ['(none)'])[0]);
-  check('…each pick keeps the reading\'s own number, as its grade (73% → C 73%, 66% → D 66%)', /C 73%/.test(txt) && /D 66%/.test(txt) && /C 76%/.test(txt), (txt.match(/[A-F][+-]? \d+%/g) || []).slice(0, 8));
-  check('…the edge of each row is its grade\'s colour, not a live one', /class="row e-c"/.test(html) && /class="row e-d"/.test(html) && !/ s-(ok|bad)\b/.test(html), (html.match(/class="row[^"]*"/g) || []).slice(0, 5));
+  check('…each pick keeps the reading\'s own number, in its band\'s colour (73% and 76% yellow, 66% orange) — no letters', /<span class="conf g-c">73%<\/span>/.test(html) && /<span class="conf g-d">66%<\/span>/.test(html) && /<span class="conf g-c">76%<\/span>/.test(html) && !/class="gr"|\b[A-F][+-]? \d+%/.test(txt), (html.match(/<span class="conf [^"]*">[^<]*<\/span>/g) || []).slice(0, 5));
+  check('…the edge of each row is its band\'s colour, not a live one', /class="row e-c"/.test(html) && /class="row e-d"/.test(html) && !/ s-(ok|bad)\b/.test(html), (html.match(/class="row[^"]*"/g) || []).slice(0, 5));
   check('…what the game has done to a pick is said in words ("Live: …"), with no % in it', /Live: [^%]*?(down|up|needs|has|must|level|so far)/.test(txt), (txt.match(/Live: [^·]{0,90}/) || [''])[0]);
-  check('…and the panel says the picks and grades are as read then (basketball: the "made at 22-33" line; a goal / run / touchdown sport gets its own note)', /made, at 22-33 2nd quarter; its picks and grades are as read then — the line under each pick says how it's going/.test(txt) && !/where it stands now/.test(txt), (txt.match(/Reasons on each card[^.]*\./) || [''])[0]);
-  const spr = rec.pred.team_picks[0], sprHtml = txtOf(S.riskHtml(spr, S.liveOf(spr, false, rec)));
-  check('hover a pick: its one main risk, from the reading, and the chance it doesn\'t happen (C- 70% when made)', /Main risk QUARTER SCORING: IND has won the 2nd quarter/.test(sprHtml) && /C- 70% that it doesn't happen/.test(sprHtml), sprHtml);
-  check('…live: the game moved against the pick (a 6-0 IND run), so that chance is lower now', /now [A-F][+-]? (\d+)%/.test(sprHtml) && +(sprHtml.match(/now [A-F][+-]? (\d+)%/) || [])[1] < 70, sprHtml.match(/now .*/)?.[0]);
-  check('…the hover box is on the row (and opens on tap: the row can take focus)', /<div class="row e-c" tabindex="0"><div class="risk"><b>Main risk<\/b> QUARTER SCORING/.test(html), (html.match(/<div class="row e-c"[^>]*>.{0,60}/) || [''])[0]);
+  check('…and the panel says the picks are as read then (basketball: the "made at 22-33" line; a goal / run / touchdown sport gets its own note)', /made, at 22-33 2nd quarter; its picks and grades are as read then — the line under each pick says how it's going/.test(txt) && !/where it stands now/.test(txt), (txt.match(/Reasons on each card[^.]*\./) || [''])[0]);
+  const spr = rec.pred.team_picks[0], sprHtml = S.riskHtml(spr, S.liveOf(spr, false, rec)), sprTxt = txtOf(sprHtml);
+  check('hover a pick: its one main risk, from the reading, and the chance it doesn\'t happen (70%, yellow)', /Main risk QUARTER SCORING: IND has won the 2nd quarter/.test(sprTxt) && /<span class="g-c">70%<\/span> that it doesn't happen/.test(sprHtml), sprTxt);
+  check('…live: the game moved against the pick (a 6-0 IND run), so that chance is lower now', +(sprTxt.match(/now (\d+)%/) || [])[1] < 70, sprTxt.match(/now .*/)?.[0]);
+  check('…the box sits on the row, which can take focus (keyboard) — shown on hover and keyboard focus, not left open by a click', /<div class="row e-c" tabindex="0"><div class="risk"><b>Main risk<\/b> QUARTER SCORING/.test(html) && /\.row:hover > \.risk, \.row:focus-visible > \.risk/.test(S.CSS) && !/focus-within > \.risk/.test(S.CSS), (html.match(/<div class="row e-c"[^>]*><div class="risk">.{0,40}/) || [''])[0]);
+  check('…near the bottom of the panel it opens upward (the "up" class), instead of being cut off', /\.row\.up > \.risk, \.wrow\.up > \.risk \{ top: auto; bottom: calc\(100% - 3px\); \}/.test(S.CSS));
   { S.cur.game = S0; S.cur.liveBox = box0; const at0 = txtOf(S.riskHtml(spr, S.liveOf(spr, false, rec)));
-    check('…at the moment the reading was made, "now" is the same as when made (so it isn\'t shown twice)', /C- 70% that it doesn't happen/.test(at0) && !/ now /.test(at0), at0); S.cur.game = Gm(28, 33, 9, 42); S.cur.liveBox = box(2, 7); }
-  const alt = { ...rec.pred.team_picks[1], promoted: true }, altTxt = txtOf(S.riskHtml(alt, null)), mainTxt = txtOf(S.riskHtml(rec.pred.team_picks[1], null));
-  check('…a safer line faces the same risk with more room (CLE -2.5 shown: a higher chance than for -7.5)', +(altTxt.match(/(\d+)% that/) || [])[1] > +(mainTxt.match(/(\d+)% that/) || [])[1], { main: mainTxt.match(/\S+ \d+% that/)?.[0], safer: altTxt.match(/\S+ \d+% that/)?.[0] });
+    check('…at the moment the reading was made, "now" is the same as when made (so it isn\'t shown twice)', /70% that it doesn't happen/.test(at0) && !/ now /.test(at0), at0); S.cur.game = Gm(28, 33, 9, 42); S.cur.liveBox = box(2, 7); }
+  const sp2 = rec.pred.team_picks[1], altTxt = txtOf(S.riskHtml({ ...sp2, promoted: true }, null)), mainTxt = txtOf(S.riskHtml(sp2, null));
+  check('…one risk, one chance: the safer line (CLE -2.5) shows the same chance as its main line — more room changes the bet, not whether it happens', /75% that it doesn't happen/.test(altTxt) && /75% that it doesn't happen/.test(mainTxt), { main: mainTxt.match(/\d+% that/)?.[0], safer: altTxt.match(/\d+% that/)?.[0] });
+  check('…"now" is measured from the row that priced the bet: a newer reading\'s 55% row at 55% moves nothing', !/ now /.test(txtOf(S.riskHtml(spr, { p: 0.55, c0: 55, by: { kind: 'half' } }))) && / now /.test(txtOf(S.riskHtml(spr, { p: 0.55 }))), txtOf(S.riskHtml(spr, { p: 0.55, c0: 55, by: {} })));
+  check('…never 0% or 100%: the box keeps to 1–99', /99% that it doesn't happen/.test(txtOf(S.riskHtml({ ...spr, risk_clear: 99.8 }, { p: 1 }))) && !/100%/.test(txtOf(S.riskHtml({ ...spr, risk_clear: 99.8 }, { p: 1 }))) && /1% that it doesn't happen/.test(txtOf(S.riskHtml({ ...spr, risk_clear: 0.2 }, null))), txtOf(S.riskHtml({ ...spr, risk_clear: 99.8 }, { p: 1 })));
   check('…settled: the box says how it ended; a pick with no risk (a reading before 1.22) has no box', /The pick won/.test(txtOf(S.riskHtml(spr, { done: 'won', p: 1 }))) && S.riskHtml(rec.pred.team_picks[2], null) === '', txtOf(S.riskHtml(spr, { done: 'won', p: 1 })));
+  { const fx = S.fixPercents({ team_picks: [{ confidence: 0.66, risk_clear: 0.74 }], player_props: [{ confidence: 70, risk_clear: 68 }] });
+    check('…a risk_clear Claude writes as 0.74 is read as 74% (as every confidence is), never shown as 1%', fx.team_picks[0].risk_clear === 74 && fx.player_props[0].risk_clear === 68 && /never a 0-1 decimal/.test(S.PICKS_SCHEMA.properties.team_picks.items.properties.risk_clear.description), [fx.team_picks[0].risk_clear, fx.player_props[0].risk_clear]); }
   { const top = String(S.topHtml(rec.pred, rec)), tt = txtOf(top);
-    check('Top picks: the grade, no live % (a chip only once a pick is settled), and the risk on hover', !/now ~|% now/.test(tt) && /[A-F][+-]? \d+%/.test(tt) && /class="risk"/.test(top), (tt.match(/Top picks.{0,140}/) || [''])[0]); }
+    check('Top picks: the number in its colour, no live % (a chip only once a pick is settled); how it\'s going sits in the hover box, not a tooltip', !/now ~|% now/.test(tt) && /<span class="conf g-[a-f]">\d+%<\/span>/.test(top) && /<div class="rk2">Live: [^<%]+<\/div>/.test(top) && !/title="Live:/.test(top), (top.match(/<div class="rk2">Live:[^<]*/) || [''])[0]); }
+  { const st = { ...S.liveOf(spr, false, rec), by: { kind: 'half', atHalf: true, fracRaw: 0.5, sport: 'nba' } }, tr = txtOf(S.trackHtml(spr, false, rec, st));
+    check('a card priced by a newer reading says whose numbers, in words — never a %', /Live: .* · by the halftime reading/.test(tr) && !/%/.test(tr), tr); }
   { S.cur.game = { ...Gm(104, 118, 0, 0), status: 'closed', isClosed: true, period: 4, periodName: 'Final' }; const fin = txtOf(String(S.predHtml()));
-    check('at the final: each pick says how it finished (✓ / ✗ / won / lost) — still no %', /Final: [^%]{0,120}→ (won|lost)/.test(fin) && !/now ~|% now/.test(fin), (fin.match(/Final: [^→]{0,80}→ \w+/) || [''])[0]);
+    check('at the final: each pick says how it finished (won / lost) — still no %', /Final: [^%]{0,120}→ (won|lost)/.test(fin) && !/now ~|% now/.test(fin), (fin.match(/Final: [^→]{0,80}→ \w+/) || [''])[0]);
     S.cur.game = Gm(28, 33, 9, 42); }
+  { const mrec = { sport: 'mlb', label: 'NYY @ BOS', names: { a: ['NYY', 'New York', 'Yankees'], h: ['BOS', 'Boston', 'Red Sox'] }, frac: 1, fracRaw: 1, live: null, pred: { projected_points: { away: 4.2, home: 4.8 } } };
+    const mg = { id: 9, sport: 'mlb', status: 'inprogress', period: 6, periodName: 'Top 6th', awayTeamScore: 2, homeTeamScore: 3, awayTeamId: 1, homeTeamId: 2 };
+    const r9 = S.trackPick({ market: 'Total Runs', pick: 'Over 8.5', confidence: 60, team: 'game', counts: 'score' }, false, mrec, mg, null);
+    check('baseball says how much is left in innings, never as a % of the game', !!r9 && /innings left/.test(r9.txt) && !/%/.test(r9.txt), r9 && r9.txt); }
 
-  // ---- the two steps: a main risk for every pick, from the readings; short stretches
+  // ---- the two steps: a main risk for every pick, from the readings; short stretches; no live % quoted back
   const tp = S.PICKS_SCHEMA.properties.team_picks.items, pp = S.PICKS_SCHEMA.properties.player_props.items;
   check('the picks step gives every pick a risk and the chance it does NOT happen (team picks and props, required)', ['risk', 'risk_clear'].every(k => tp.properties[k] && pp.properties[k] && tp.required.includes(k) && pp.required.includes(k)));
   check('…taken from the reading, naming the reading it comes from; the reading names the reading behind each risk and key factor', /risk and risk_clear: for every pick, the ONE thing most likely to beat it, taken from the reading/.test(S.PICKS_SYSTEM) && /Start every key factor and every risk with the name of the reading it comes from/.test(S.READING_SYSTEM));
+  check('…and never quotes a live "now" % in a reason, against or risk (those figures are for Claude only)', /Never put a live or "now" percentage in a reason, against or risk/.test(S.PICKS_SYSTEM));
   check('…a single quarter, period or inning needs a clearer edge (the 70% quarter pick that lost "right out of the gate")', /SHORT STRETCHES: a single quarter, period or inning is short/.test(S.PICKS_SYSTEM));
-  const MC = [['1st Quarter Spread', 'CLE -2.5', 'quarter / period'], ['Q3 Total', 'Over 55.5', 'quarter / period'], ['2nd Period Total', 'Under 1.5', 'quarter / period'], ['1st Inning Run', 'Yes', 'quarter / period'], ['1st Half Spread', 'CLE -4.5', 'spread'], ['First 5 Innings Total', 'Over 4.5', 'total'], ['Spread', 'CLE -7.5', 'spread']];
-  check('…and graded apart, so the track record says how short stretches do (quarters, periods, one inning — not halves, not the first five)', MC.every(([m, p, c]) => S.marketCat('team', m, p) === c), MC.map(([m, p]) => S.marketCat('team', m, p)));
+  const MC = [['1st Quarter Spread', 'CLE -2.5', 'quarter / period'], ['Q3 Total', 'Over 55.5', 'quarter / period'], ['2nd Period Total', 'Under 1.5', 'quarter / period'], ['1st Inning Run', 'Yes', 'quarter / period'],
+    ['7th Inning Total', 'Under 1.5', 'quarter / period'], ['I1 Runs', 'Over 0.5', 'quarter / period'], ['1st Qtr Spread', 'CLE -1.5', 'quarter / period'], ['Quarter 1 Total', 'Over 50.5', 'quarter / period'], ['Period 1 Total', 'Under 1.5', 'quarter / period'],
+    ['1st Half Spread', 'CLE -4.5', 'spread'], ['First 5 Innings Total', 'Over 4.5', 'total'], ['Spread', 'CLE -7.5', 'spread'], ['IND 3P Made', 'Over 12.5', 'total'], ['2nd Set Total Games', 'Over 9.5', 'total']];
+  check('…and graded apart, so the track record says how short stretches do (any single quarter / period / inning — not halves, not the first five, not "3P" threes)', MC.every(([m, p, c]) => S.marketCat('team', m, p) === c), MC.filter(([m, p, c]) => S.marketCat('team', m, p) !== c).map(([m, p]) => `${m} → ${S.marketCat('team', m, p)}`));
+  check('…Claude\'s safer line on a quarter is a quarter pick too (the shown version of a coin flip)', S.marketCat('alt', '1st Quarter Spread', 'CLE +1.5') === 'quarter / period' && S.marketCat('alt', 'Spread', 'CLE +4.5') === 'alt lines');
 
   // ---- the misses teach which reading would have helped
-  check('the review says, for every miss, which reading would have warned of it — and which reading to add or take deeper', !!S.GRADE_SCHEMA.properties.misses.items.properties.reading && !!S.GRADE_SCHEMA.properties.misses.items.properties.add && /THE READINGS IT WAS MADE FROM/.test(S.GRADE_SYSTEM));
-  const brief = 'x\n# GAME (NBA) IND @ CLE\n…\n# LIVE NOW — IND 22 - 33 CLE, 2nd quarter\n…\n# FOUL TROUBLE RIGHT NOW (basketball, live: 6 fouls and a player is out)\n…\n# QUARTER SCORING: by quarter\n';
-  check('a reading keeps the list of readings it was made from (its briefing\'s headings)', JSON.stringify(S.briefSections(brief)) === JSON.stringify(['GAME', 'LIVE NOW', 'FOUL TROUBLE RIGHT NOW', 'QUARTER SCORING']), S.briefSections(brief));
+  const mi = S.GRADE_SCHEMA.properties.misses.items.properties;
+  check('the review says, for every miss (by its ref), which reading would have warned of it — and which to add or take deeper — never one built on odds', !!mi.reading && !!mi.add && !!mi.ref && /THE READINGS IT WAS MADE FROM/.test(S.GRADE_SYSTEM) && /Never name or ask for a reading built on odds, prices, betting lines, line movement/.test(S.GRADE_SYSTEM));
+  const brief = 'x\n# GAME (NBA) IND @ CLE\n…\n# LIVE NOW — IND 22 - 33 CLE, 2nd quarter\n…\n# FOUL TROUBLE RIGHT NOW (basketball, live: 6 fouls and a player is out)\n…\n# QUARTER SCORING: by quarter\n# IND — LAST 12 (newest first)\n# CLE SEASON STATS (per game) — rank\n# Cavaliers HOME SPLITS\n';
+  const secs = S.briefSections(brief, S.sideWords(names, ['Cleveland Cavaliers']));
+  check('a reading keeps the readings it was made from, the game\'s own teams made generic (one reading, one name, in every game of the sport)', JSON.stringify(secs) === JSON.stringify(['GAME', 'LIVE NOW', 'FOUL TROUBLE RIGHT NOW', 'QUARTER SCORING', 'TEAM — LAST N', 'TEAM SEASON STATS', 'TEAM HOME SPLITS']), secs);
+  const saved1 = { sport: 'nba', names, sections: ['LIVE NOW', 'QUARTER SCORING', 'TEAM SEASON STATS'], pred: {} };
   S.updateLearn('nba', 'pre', { picks: [], misses: [
     { pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s bench run', reading: 'QUARTER SCORING', add: 'QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games' },
     { pick: 'Siakam Under 2.5 threes', flagged: 'partly', underestimated: 'his hot start', reading: 'Quarter scoring', add: '' },
-    { pick: 'Allen Under 10.5 rebounds', flagged: 'no', underestimated: 'IND missed 30 shots', reading: '', add: 'NEW: REBOUND CHANCES — misses each side gives up, by quarter' },
-    { pick: 'IND +3.5', flagged: 'no', underestimated: 'a buzzer three', reading: '', add: '' }] }, { sections: ['LIVE NOW', 'QUARTER SCORING'], pred: {} });
-  const fx = S.fixTop(S.getLearn('nba'));
-  check('…counted per sport: QUARTER SCORING would have warned twice; QUARTER RUNS and REBOUND CHANCES asked for; luck counts for nothing', fx && fx.misses === 4 && fx.warned[0][0] === 'QUARTER SCORING' && fx.warned[0][1].n === 2 && fx.add.map(x => x[0]).join() === 'QUARTER RUNS,REBOUND CHANCES', fx && { warned: fx.warned.map(([k, e]) => `${k} ${e.n}`), add: fx.add.map(([k, e]) => `${k} ${e.n}`) });
+    { pick: 'Allen Under 10.5 rebounds', flagged: 'no', underestimated: 'IND missed 30 shots', reading: 'N/A', add: 'NEW: REBOUND CHANCES — misses each side gives up, by quarter: last 20' },
+    { pick: 'IND +3.5', flagged: 'no', underestimated: 'a buzzer three', reading: 'None', add: '—' },
+    { pick: 'CLE team total over', flagged: 'no', underestimated: 'x', reading: 'IND SEASON STATS', add: 'LINE MOVEMENT: how far the spread moved before tip-off' },
+    { pick: 'CLE -7.5', flagged: 'no', underestimated: 'y', reading: 'BENCH MINUTES', add: 'New reading: PACE BY QUARTER: possessions per quarter' }] }, saved1);
+  const fx = S.fixTop(S.getLearn('nba'), 10), wn = fx && Object.fromEntries(fx.warned.map(([k, e]) => [k, e.n])), ad = fx && Object.fromEntries(fx.add.map(([k, e]) => [k, e.n]));
+  check('…counted per sport: QUARTER SCORING would have warned twice; another team\'s "IND SEASON STATS" is the same reading as TEAM SEASON STATS', fx && wn['QUARTER SCORING'] === 2 && wn['TEAM SEASON STATS'] === 1 && !wn.IND && !wn['IND SEASON STATS'], wn);
+  check('…the readings to add are named by what comes before the first separator (QUARTER RUNS, REBOUND CHANCES, PACE BY QUARTER)', fx && ad['QUARTER RUNS'] === 1 && ad['REBOUND CHANCES'] === 1 && ad['PACE BY QUARTER'] === 1, ad);
+  check('…"None" / "N/A" / "—" count for nothing, and a reading the briefing didn\'t have (BENCH MINUTES) counts as one to build', fx && !Object.keys({ ...wn, ...ad }).some(k => /^(NONE|N\/A|—)$/.test(k)) && ad['BENCH MINUTES'] === 1 && !wn['BENCH MINUTES'], { ...wn, ...ad });
+  check('…a reading built on odds or line movement is never counted (a hard rule) — and the problem log says one was left out', fx && !Object.keys(ad).some(k => /LINE|ODDS/.test(k)) && Object.values(S.diag.items || {}).some(x => /built on odds/.test(x.kind)), Object.keys(ad));
+  { const L = S.getLearn('nba'); const keepW = { ...L.fix.warned }; L.fix.warned = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`READING ${i}`, { n: 5, at: 1 }])); S.noteFix(L, { pick: 'x', reading: 'BRAND NEW READING' }, { sport: 'nba', names, sections: ['BRAND NEW READING'] });
+    check('…the list keeps at most 80 names, and never drops the one just named (a new reading can always start counting)', Object.keys(L.fix.warned).length === 80 && L.fix.warned['BRAND NEW READING']?.n === 1, Object.keys(L.fix.warned).length); L.fix.warned = keepW; L.fix.misses--; }
+  { // only the misses of picks the panel showed, once per bet
+    const pred = { team_picks: [{ market: '1st Quarter Spread', pick: 'LV -1.5', confidence: 55, alt_pick: 'LV +2.5', alt_confidence: 72, team: 'LV', counts: 'score' }, { market: 'Spread', pick: 'LV -4.5', confidence: 64, team: 'LV', counts: 'score' }, { market: 'Total', pick: 'Over 160.5', confidence: 52, team: 'game', counts: 'score' }], player_props: [] };
+    S.updateLearn('wnba', 'pre', { picks: [], misses: [{ ref: 'T1', pick: 'LV -1.5', flagged: 'no', underestimated: 'u', reading: 'QUARTER SCORING', add: '' }, { ref: 'T1a', pick: 'LV +2.5', flagged: 'no', underestimated: 'u', reading: 'QUARTER SCORING', add: '' }, { ref: 'T2', pick: 'LV -4.5', flagged: 'no', underestimated: 'u', reading: 'REST & SCHEDULE', add: '' }, { ref: 'T3', pick: 'Over 160.5', flagged: 'no', underestimated: 'u', reading: 'PACE', add: '' }] }, { sport: 'wnba', bar: 60, names: { a: ['LV'], h: ['NY'] }, sections: ['QUARTER SCORING', 'REST & SCHEDULE', 'PACE'], pred });
+    const f2 = S.fixTop(S.getLearn('wnba'), 10), w2 = f2 && Object.fromEntries(f2.warned.map(([k, e]) => [k, e.n]));
+    check('…only misses of picks the panel showed count, once per bet: the quarter bet (main + safer line) once, the shown spread — not the hidden coin flip', w2 && w2['QUARTER SCORING'] === 1 && w2['REST & SCHEDULE'] === 1 && !w2.PACE, w2); }
   const lb = S.learnBlock('nba');
-  check('…the next readings are told to weigh the readings that would have warned more, and to think the missing ones through', /weigh these more: QUARTER SCORING ×2/.test(lb) && /Readings your misses asked for[^:]*: QUARTER RUNS — how often each side gives up an 8-0 run/.test(lb), (lb.match(/Readings[^\n]*/g) || []).join(' | '));
+  check('…the next readings are told to weigh the readings that would have warned more, and to think the missing ones through', /weigh these more: QUARTER SCORING ×2/.test(lb) && /Readings your misses asked for[^\n]*QUARTER RUNS — how often each side gives up an 8-0 run/.test(lb) && !/LINE MOVEMENT|NONE/.test(lb), (lb.match(/Readings[^\n]*/g) || []).join(' | '));
   const rh = txtOf(S.recordHtml());
-  check('…📈 shows what would have helped, per sport', /What would have helped \(from 4 reviewed misses\)/.test(rh) && /QUARTER SCORING ×2/.test(rh) && /Readings to add or take deeper: QUARTER RUNS ×1/.test(rh), (rh.match(/What would have helped.{0,160}/) || [''])[0]);
-  const dr = S.diagReport();
-  check('…and the 🔧 report carries the readings the misses asked for, so they can be sent back and built', /READINGS THE MISSES ASKED FOR/.test(dr) && /\[nba\] add \/ take deeper: QUARTER RUNS ×1 — how often each side gives up an 8-0 run/.test(dr), (dr.match(/READINGS THE MISSES[\s\S]{0,200}/) || [''])[0]);
+  check('…📈 shows what would have helped, per sport', /What would have helped \(from \d+ reviewed misses\)/.test(rh) && /QUARTER SCORING ×2/.test(rh) && /Readings to add or take deeper: [^)]*QUARTER RUNS ×1/.test(rh), (rh.match(/What would have helped.{0,160}/) || [''])[0]);
+  const dr = S.diagReport(), drl = dr.split('\n'), at = drl.findIndex(l => /^READINGS THE MISSES ASKED FOR/.test(l));
+  check('…and the 🔧 report carries the readings the misses asked for, near the top (the report is cut at 60 000 characters), so they can be sent back and built', at > 0 && at <= 4 && /\[nba\] add \/ take deeper: QUARTER RUNS ×1 — how often each side gives up an 8-0 run/.test(dr) && dr.indexOf('READINGS THE MISSES') < dr.indexOf('[A review asked for a reading built on odds'), drl.slice(0, 6).map(l => l.slice(0, 60)));
 
   // ---- the review itself, end to end: told which readings were used; its answer reaches the learner and the Results tab
   {
@@ -92,14 +122,14 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     const fetch2 = async url => { const p = new URL(url).pathname; const body = /\/light$/.test(p) ? { game: fin } : /\/stats$/.test(p) ? { playerBoxScores: box(4, 12), gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 30, homeTeamScore: 28 }], teamBoxScores: [] } } : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
     let asked = '';
     const R = load(['gradeOne', 'wrappedFetch', 'getLearn', 'fixTop'], store2, { fetch: fetch2, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
-      claude: body => { asked = JSON.stringify(body.messages); return { picks: [{ ref: 'T1', type: 'team', market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, result: 'loss', actual: 'IND won the 1st 30-28' }], projections: [], misses: [{ pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s fast start', reading: 'QUARTER SCORING', add: 'QUARTER RUNS: 8-0 runs given up per quarter' }], reads: [], summary: 's', playbook: [] }; } });
+      claude: body => { asked = JSON.stringify(body.messages); return { picks: [{ ref: 'T1', type: 'team', market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, result: 'loss', actual: 'IND won the 1st 30-28' }], projections: [], misses: [{ ref: 'T1', pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s fast start', reading: 'QUARTER SCORING', add: 'QUARTER RUNS: 8-0 runs given up per quarter' }], reads: [], summary: 's', playbook: [] }; } });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     const key = 'pred:nba:78';
-    store2[key] = { at: Date.now() - 4 * 3600e3, kind: 'pre', sport: 'nba', label: 'IND @ CLE', names, sections: ['GAME', 'QUARTER SCORING', 'FOUL TROUBLE RIGHT NOW'], pred: { team_picks: [{ market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
+    store2[key] = { at: Date.now() - 4 * 3600e3, kind: 'pre', sport: 'nba', label: 'IND @ CLE', names, bar: 60, sections: ['GAME', 'QUARTER SCORING', 'FOUL TROUBLE RIGHT NOW'], pred: { team_picks: [{ market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
     const ok = await R.gradeOne(key, store2[key]);
     check('the review is told which readings the prediction was made from', ok && /THE READINGS IT WAS MADE FROM:\\nGAME · QUARTER SCORING · FOUL TROUBLE RIGHT NOW/.test(asked), (asked.match(/THE READINGS IT WAS MADE FROM:[^"]{0,90}/) || ['(not in the review)'])[0]);
     const f2 = R.fixTop(R.getLearn('nba')), g2 = store2[key].graded;
-    check('…and its answer reaches the learner (counted for NBA) and stays on the graded reading for the Results tab', f2 && f2.warned[0][0] === 'QUARTER SCORING' && f2.add[0][0] === 'QUARTER RUNS' && g2?.misses?.[0]?.reading === 'QUARTER SCORING', { fix: f2 && f2.warned.map(x => x[0]), graded: g2?.misses?.[0] });
+    check('…and its answer reaches the learner (the shown pick\'s miss, counted for NBA) and stays on the graded reading for the Results tab', f2 && f2.warned[0][0] === 'QUARTER SCORING' && f2.add[0][0] === 'QUARTER RUNS' && g2?.misses?.[0]?.reading === 'QUARTER SCORING', { fix: f2 && f2.warned.map(x => x[0]), graded: g2?.misses?.[0] });
     check('…the learner files a quarter pick under "quarter / period"', !!R.getLearn('nba').rec['quarter / period'], Object.keys(R.getLearn('nba').rec));
   }
 
@@ -120,7 +150,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
       claude: body => { claudeN++; if (!firstBrief) firstBrief = JSON.stringify(body.messages); return read; } });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     Object.assign(R.cur, { key: `${sport}:${id}`, gameId: id, sport, watch: { id, sport }, preds: { pre: null, live: null, half: null, live2: null } });
-    await R.run(true);
+    await R.run(opts.force !== false);
     const k = Object.keys(st).find(x => /^pred:/.test(x));
     return { saved: k ? st[k] : null, lights, statsN, claudeN, firstBrief };
   };
@@ -128,10 +158,14 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     const moved = { ...g, awayTeamScore: 28, timeRemainingMinutes: 9, timeRemainingSeconds: 42 };
     const r1 = await runOnce('nba', g, { lightAt: n => (n >= 3 ? moved : g) });
     check('a reading of a live game is made from the score once everything is gathered (22-33 when it began, 28-33 a minute later)', r1.saved?.live?.away === 28 && r1.saved?.live?.home === 33 && /28 - 33/.test(r1.firstBrief), { live: r1.saved?.live, lights: r1.lights });
+    check('…and it keeps the readings it was made from, the teams made generic', Array.isArray(r1.saved?.sections) && r1.saved.sections.includes('GAME') && !r1.saved.sections.some(x => /\b(IND|CLE)\b/.test(x)), r1.saved?.sections?.slice(0, 8));
     const r2 = await runOnce('nba', g, { lightAt: n => (n >= 3 ? moved : g), statsAt: (n, lights) => (lights >= 3 ? { __status: 503 } : { playerBoxScores: box(1, 6), gameBoxScore: { periods: [], teamBoxScores: [] } }) });
     check('…but never the new score without its own box: Real\'s box not answering keeps what was gathered (22-33)', r2.saved?.live?.away === 22 && r2.claudeN === 2, { live: r2.saved?.live });
     const r3 = await runOnce('nba', g, { lightAt: n => (n >= 3 ? { ...g, awayTeamScore: 104, homeTeamScore: 118, status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0 } : g) });
     check('…a game decided while it was gathered isn\'t paid for: no Claude call, nothing saved', r3.claudeN === 0 && !r3.saved, { claude: r3.claudeN, saved: !!r3.saved });
+    const level = n => (n >= 3 ? { ...g, period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 100 } : g);
+    const r6 = await runOnce('nba', g, { lightAt: level, force: false }), r7 = await runOnce('nba', g, { lightAt: level });
+    check('…an automatic reading stops once regulation\'s clock has run out (level at "End 4th"), as the live check would; a Refresh still reads for the overtime', r6.claudeN === 0 && !r6.saved && r7.claudeN === 2 && !!r7.saved, { automatic: r6.claudeN, refresh: r7.claudeN });
     const r4 = await runOnce('nba', g, { fast: true, lightAt: n => (n >= 3 ? moved : g) });
     check('…a gathering that was quick anyway reads nothing more (no extra GETs)', r4.lights === 2 && r4.saved?.live?.away === 22, { lights: r4.lights }); }
   { const USA = 312911, ESP = 152926, SH = 4329433, AL = 4329426;
