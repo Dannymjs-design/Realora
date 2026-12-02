@@ -4233,6 +4233,7 @@ Answer with the JSON object described by the response format.`;
     if (!(pa >= 0) || !(ph >= 0)) return null;
     const a0 = live ? Math.max(0, Math.round(+live.away) || 0) : 0, h0 = live ? Math.max(0, Math.round(+live.home) || 0) : 0;
     const ra = Math.max(0, pa - a0), rh = Math.max(0, ph - h0);
+    if (live && ra + rh <= 0) return null; // (in-game with no goals left in the projection: no outcome is that certain before full time)
     const pois = (m, k) => { let q = Math.exp(-m); for (let i = 1; i <= k; i++) q *= m / i; return q; };
     let aw = 0, dr = 0, hw = 0;
     for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = pois(ra, i) * pois(rh, j), A = a0 + i, H = h0 + j; if (A > H) aw += q; else if (A < H) hw += q; else dr += q; }

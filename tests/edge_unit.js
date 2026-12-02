@@ -67,6 +67,10 @@ const REC = {
   check('…the draw is independent Poisson goals\' own', Math.abs(soc.three.draw - Math.round(1000 * dr) / 10) <= 0.1, [soc.three.draw, Math.round(1000 * dr) / 10]);
   const socLive = S.edgeSummary({ ...SOC, kind: 'live', live: { away: 0, home: 2, period: '2nd Half', clock: '' }, pred: { ...SOC.pred, projected_points: { away: 0.3, home: 2.4 } } }, 'pred:soccer:501:live');
   check('…an in-game one from the score then and the goals still projected: 2-0 up with 0.4 / 0.3 to come is mostly a home win, never under 2 goals', socLive.three.home > 85 && socLive.three.away < 2, socLive.three);
+  // (the second review) An in-game reading whose projected score IS the score (the goals model not there, a whole-number projection):
+  // no goals are left in it before full time, which would read as a certain result. No three outcomes are sent then.
+  const socDone = S.edgeSummary({ ...SOC, kind: 'live', live: { away: 0, home: 1, period: '2nd Half', clock: '' }, pred: { ...SOC.pred, projected_points: { away: 0, home: 1 } } }, 'pred:soccer:501:live');
+  check('…none in-game when the projection leaves no goals to come (never a certain-looking 100%)', socDone.three === null, socDone.three);
   check('…and only for soccer', !('three' in body), Object.keys(body));
   const text = JSON.stringify(body);
   check('…nothing else of the reading or of Real: no picks, props, summary, lines, briefing, label or key', !/team_picks|player_props|secret reading|Herbert|briefChars|lines|label|sk-ant/.test(text), text.slice(0, 160));
