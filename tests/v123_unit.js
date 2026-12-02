@@ -30,6 +30,13 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
   const tT = txtOf(S.trackHtml(tot, false, rec)), tS = txtOf(S.trackHtml(spr, false, rec));
   check('a total: the points so far, what it needs, the time left, the projected total', /^Live: 61 so far, needs 160 more · 33:42\.0 left · projected 2\d\d\.\d{3}$/.test(tT), tT);
   check('a spread: the picked side\'s margin, what it must do, the time left, its projected margin', /^Live: CLE up 5, must win by 8\+ · 33:42\.0 left · projected CLE \+\d+\.\d{3}$/.test(tS), tS);
+  { // a player who can't add more says so on his line (fouled out / subbed off / hurt), and his numbers stop
+    const keepBox = S.cur.liveBox; S.cur.liveBox = [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 14, reb: 3, pf: 6 }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })];
+    const hf = String(S.trackHtml(sia, true, rec)); S.cur.liveBox = keepBox;
+    check('a player who can\'t add more keeps the note on his line (fouled out), and his clock and projection don\'t run', /^Live: has 14, needs 9 more · fouled out/.test(txtOf(hf)) && /data-t="0"/.test(hf), txtOf(hf)); }
+  { const S2 = load(['topHtml', 'cur', 'liveOf', 'trackHtml'], { settings: { minConf: 60 } }); Object.assign(S2.cur, { sport: 'nba', key: 'nba:77', liveBox: box(14), livePeriods: S.cur.livePeriods, data: rec, preds: S.cur.preds, game: Gm(28, 33, 2, 9, 42), gameAt: Date.now() });
+    const top = String(S2.topHtml(rec.pred, rec)), line = (top.match(/<div class="rk2">(Live: [\s\S]*?)<\/div><\/div><span class="rk">/) || [])[1];
+    check('Top picks: the hover box\'s live line is the card\'s own line — the same numbers, running with it', !!line && /<span class="lt" /.test(line) && String(S2.trackHtml(sia, true, rec)).includes(`<span class="tl">${line}</span>`) || (!!line && /<span class="lt" /.test(line) && [spr, tot].some(t => String(S2.trackHtml(t, false, rec)).includes(`<span class="tl">${line}</span>`))), line); }
   // the ticker's arithmetic
   const t0 = S.tickAt(2022, 14, 10, 0, 0.4, 582), t1 = S.tickAt(2022, 14, 10, 100, 0.4, 582), t2 = S.tickAt(2022, 14, 10, 5000, 0.4, 582), t3 = S.tickAt(2022, 14, 10, 100, 0, 582);
   check('between reads the clock runs at the game\'s pace and the projection slides with it (100 s at 0.4 → 40 s off the clock, the expected 10 more shrinks to match)', t0.left === 2022 && t0.proj === 24 && t1.left === 1982 && Math.abs(t1.proj - (14 + 10 * 1982 / 2022)) < 1e-9, { t0, t1 });
