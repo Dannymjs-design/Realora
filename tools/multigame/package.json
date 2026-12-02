@@ -1,0 +1,13 @@
+{
+  "name": "real-predictor-multigame-tester",
+  "private": true,
+  "description": "Runs the Real Predictor userscript on several live Real games at once, on the cheapest Claude model, and reports problems.",
+  "scripts": {
+    "start": "node run.js serve",
+    "once": "node run.js once",
+    "selftest": "node selftest.js"
+  },
+  "dependencies": {
+    "puppeteer": "^24.0.0"
+  }
+}

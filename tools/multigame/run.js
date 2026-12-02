@@ -1,0 +1,394 @@
+// Multi-game tester: runs the real userscript on several live Real games at once, in one signed-in headless Chrome, on the
+// cheapest Claude model, to FIND PROBLEMS (crashes, odd numbers, stuck panels, failed reads, failed Claude calls) — not to judge picks.
+//
+//   node tools/multigame/run.js once      one test session now (scouts Real's slates, opens up to MAX_GAMES games, watches, reports)
+//   node tools/multigame/run.js serve     always on: sessions on a schedule, a key-protected page with the reports, and a sign-in view
+//
+// Everything the script itself would do still holds: GET-only to Real (anything else to realapp.com is blocked here and counted), the
+// API key only ever goes to Anthropic. The page never holds the key: it sees a placeholder, and this process swaps the real key in on
+// the way to api.anthropic.com. Real's sign-in headers are never read, logged or stored by the tester.
+//
+// Settings (environment):
+//   ANTHROPIC_API_KEY  your key (required unless MOCK)         TESTER_MODEL  default claude-haiku-5-5 (forced on every call)
+//   MAX_GAMES          tabs at once (default 6)                RUN_MINUTES   how long a session watches (default 180)
+//   BUDGET_USD         hard cap per session (default 4)        MIN_GAMES     skip a session with fewer live / soon games (default 2)
+//   START_WINDOW_MIN   a scheduled game counts as "soon" when it starts within this many minutes (default 60)
+//   SPORTS             comma list (default every sport Real has)
+//   DATA_DIR           profile, store and reports (default ./multigame-data; on Railway mount a volume at /data)
+//   SCRIPT_URL         test this copy of the script (default: the repository's own real-predictor.user.js)
+//   TESTER_KEY         serve mode: the password for its pages (nothing is served without it)
+//   RUN_TIMES          serve mode, Chicago time: "* 18:45, Sat 12:00, Sun 12:00" (default)
+//   PORT               serve mode (default 8080)
+'use strict';
+const puppeteer = require('puppeteer');
+const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto');
+
+const ENV = process.env;
+const CFG = {
+  model: ENV.TESTER_MODEL || 'claude-haiku-5-5',
+  maxGames: +(ENV.MAX_GAMES || 6),
+  runMinutes: +(ENV.RUN_MINUTES || 180),
+  budget: +(ENV.BUDGET_USD || 4),
+  minGames: +(ENV.MIN_GAMES || 2),
+  startWindow: +(ENV.START_WINDOW_MIN || 60),
+  sports: (ENV.SPORTS || 'nba,nhl,ncaam,ncaaw,nfl,ncaaf,soccer,mlb,ncaabb,wnba,tennis').split(',').map(s => s.trim()).filter(Boolean),
+  dataDir: path.resolve(ENV.DATA_DIR || 'multigame-data'),
+  tz: 'America/Chicago',
+  snapSeconds: +(ENV.SNAP_SECONDS || 90),
+};
+// what a model costs per million tokens (prompt past 100k tokens billed at the higher rate), for the tester's own hard budget
+const PRICES = { 'claude-haiku-5-5': { inUsd: 0.10, outUsd: 0.50, bigAt: 100000, bigIn: 0.50, bigOut: 2.50 }, 'claude-sonnet-5-5': { inUsd: 2, outUsd: 10 }, 'claude-opus-5-5': { inUsd: 4, outUsd: 20 } };
+const KEY_PLACEHOLDER = 'sk-ant-held-by-the-tester';
+const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const mkdirp = d => fs.mkdirSync(d, { recursive: true });
+const chicago = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: CFG.tz, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d).map(x => [x.type, x.value]));
+  return { day: p.weekday, date: `${p.year}-${p.month}-${p.day}`, hm: `${p.hour === '24' ? '00' : p.hour}:${p.minute}`, mins: (+p.hour % 24) * 60 + +p.minute }; };
+const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
+
+/* ------------------------------------------------------------------ */
+/*  The script under test                                               */
+/* ------------------------------------------------------------------ */
+async function loadScript() {
+  let src;
+  if (ENV.SCRIPT_URL) { const r = await fetch(ENV.SCRIPT_URL, { cache: 'no-store' }); if (!r.ok) throw new Error(`SCRIPT_URL answered ${r.status}`); src = await r.text(); }
+  else src = fs.readFileSync(path.join(__dirname, '..', '..', 'real-predictor.user.js'), 'utf8');
+  const version = (/@version\s+(\S+)/.exec(src) || [])[1] || '?';
+  // the panel's shadow root opened so the tester can read it (the one change to the script), and a name for its stack traces
+  const body = src.replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })") + '\n//# sourceURL=real-predictor.user.js';
+  return { version, body, opened: body.includes("attachShadow({ mode: 'open' })") };
+}
+
+/* ------------------------------------------------------------------ */
+/*  Tampermonkey's storage, shared by every tab (as it is in Tampermonkey) */
+/* ------------------------------------------------------------------ */
+function makeStore(file) {
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* a fresh store */ }
+  const pages = new Set();
+  let dirty = false;
+  const save = () => { if (!dirty) return; dirty = false; const tmp = file + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, file); };
+  const push = (from, k, v) => { for (const p of pages) if (p !== from && !p.isClosed()) p.evaluate((k, v) => window.__gmPush && window.__gmPush(k, v), k, v === undefined ? null : v).catch(() => {}); };
+  return {
+    data, pages, save,
+    set(from, k, v) { data[k] = v; dirty = true; push(from, k, v); },
+    del(from, k) { delete data[k]; dirty = true; push(from, k, undefined); },
+    seed(settings) { data.settings = Object.assign({}, data.settings || {}, settings); dirty = true; },
+  };
+}
+
+// The stand-ins a page gets in place of Tampermonkey's (its storage mirrors the shared store; requests go out through this process).
+const shimFor = (seed, version) => `(() => {
+  const S = ${JSON.stringify(seed)}; const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  window.__gmPush = (k, v) => { if (v === null) delete S[k]; else S[k] = v; };
+  window.GM_getValue = k => copy(S[k]);
+  window.GM_setValue = (k, v) => { S[k] = copy(v); window.__gmSet(k, JSON.stringify(v === undefined ? null : v)); };
+  window.GM_deleteValue = k => { delete S[k]; window.__gmDel(k); };
+  window.GM_listValues = () => Object.keys(S);
+  window.GM_setClipboard = () => {};
+  window.GM_info = { script: { version: ${JSON.stringify(version)} } };
+  window.unsafeWindow = window;
+  window.GM_xmlhttpRequest = o => {
+    window.__gmXhr({ method: o.method || 'GET', url: o.url, headers: o.headers || {}, data: o.data || '', timeout: o.timeout || 0 }).then(r => {
+      if (r.kind === 'load') o.onload && o.onload({ status: r.status, responseText: r.text });
+      else if (r.kind === 'timeout') o.ontimeout && o.ontimeout({});
+      else o.onerror && o.onerror({ status: 0, error: r.error });
+    }, e => o.onerror && o.onerror({ status: 0, error: String(e) }));
+  };
+})();`;
+
+/* ------------------------------------------------------------------ */
+/*  Finding games: Real's own sport pages, read like a visitor would     */
+/* ------------------------------------------------------------------ */
+const LIVE_RE = /\bQ[1-4]\b|\b[1-4](st|nd|rd|th)\b|\bP[1-3]\b|\bH[12]\b|\bOT\b|Top \d|Bot \d|Mid \d|End \d|\bEnd\b|Half|HT\b|\d{1,3}'|Set \d|\b\d{1,2}:\d{2}\s*(?:-|–)/;
+const TIME_RE = /\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/i;
+const FINAL_RE = /\bFinal\b|\bFT\b|\bF\/\d|\bPostponed\b|\bCanceled\b|\bCancelled\b/i;
+const gameLike = t => /\d ?: ?\d\d ?(AM|PM)|Final|\bFT\b|\d+'|\bQ\d|\bP\d|\bH\d|Top|Bot|\bEnd\b|Half|Set \d|\bF\/|pt\b/.test(t) && !/ · \d+[mhd]\b/.test(t) && t.length > 12;
+function classify(text, now = chicago()) {
+  if (FINAL_RE.test(text)) return { state: 'final' };
+  const m = TIME_RE.exec(text);
+  if (m && !/\bTomorrow\b|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b|\d{1,2}\/\d{1,2}/.test(text)) {
+    let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; const start = h * 60 + +m[2];
+    return { state: 'scheduled', inMin: start - now.mins };
+  }
+  if (m) return { state: 'later' };
+  return LIVE_RE.test(text) ? { state: 'live' } : { state: 'unknown' };
+}
+async function scout(page, sports) {
+  const found = [];
+  for (const sport of sports) {
+    try {
+      await page.goto(`https://www.realapp.com/${sport}`, { waitUntil: 'networkidle2', timeout: 45000 });
+      await sleep(2500);
+      const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => ({ h: a.href, t: (a.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 120) }))
+        .filter(a => /^https:\/\/www\.realapp\.com\/[A-Za-z0-9]{8,16}$/.test(a.h)));
+      const seen = new Set();
+      for (const a of links) if (gameLike(a.t) && !seen.has(a.h)) { seen.add(a.h); found.push({ sport, url: a.h, text: a.t, ...classify(a.t) }); }
+      log(`scout ${sport}: ${seen.size} games on its page`);
+    } catch (e) { log(`scout ${sport}: ${e.message}`); }
+    await sleep(1500);
+  }
+  return found;
+}
+/** Live games first, one sport at a time round the list (so different sports run side by side), then the games starting soonest. */
+function pickGames(found, n) {
+  const live = found.filter(g => g.state === 'live'), soon = found.filter(g => g.state === 'scheduled' && g.inMin >= -15 && g.inMin <= CFG.startWindow).sort((a, b) => a.inMin - b.inMin);
+  const out = [], bySport = {};
+  for (const g of live) (bySport[g.sport] ||= []).push(g);
+  while (out.length < n && Object.values(bySport).some(l => l.length)) for (const s of Object.keys(bySport)) { const g = bySport[s].shift(); if (g && out.length < n) out.push(g); }
+  for (const g of soon) if (out.length < n && !out.some(x => x.url === g.url)) out.push(g);
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Looking at a panel                                                   */
+/* ------------------------------------------------------------------ */
+const ODD = [
+  [/\bNaN\b/, 'NaN on the panel'], [/\bundefined\b/, '"undefined" on the panel'], [/\[object Object\]/, '[object Object] on the panel'],
+  [/-?Infinity\b/, 'Infinity on the panel'], [/(^|[^A-Za-z])null([^A-Za-z]|$)/, '"null" on the panel'],
+  [/(?<![\d.])(?:1\d\d(?:\.\d+)?|[2-9]\d\d+(?:\.\d+)?)%/, 'a percentage over 100%'], [/(?<![\w.])-\d+(?:\.\d+)?%/, 'a negative percentage'],
+  [/Claude API error|Could not reach the Claude API|Claude took too long|key was rejected|Something went wrong|crashed/i, 'an error message on the panel'],
+];
+const panelText = page => page.evaluate(() => { const h = document.getElementById('real-predictor'); const r = h && h.shadowRoot; // the words on the panel, not its stylesheet
+  return r ? [...r.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() : null; });
+const around = (txt, re) => { const m = re.exec(txt); if (!m) return ''; const i = m.index; return txt.slice(Math.max(0, i - 60), i + m[0].length + 60); };
+
+/* ------------------------------------------------------------------ */
+/*  One session                                                          */
+/* ------------------------------------------------------------------ */
+/**
+ * opts.browser: a running browser (signed in to Real), opts.games: skip scouting and use these, opts.intercept(req) → true when it
+ * answered the request itself (tests), opts.claude(body, headers) → a stand-in Anthropic (tests). Returns the report object.
+ */
+async function runSession(opts = {}) {
+  const startedAt = Date.now(), now = chicago(), runId = `${now.date}_${now.hm.replace(':', '')}`;
+  const runDir = path.join(CFG.dataDir, 'runs', runId); mkdirp(runDir);
+  if (!opts.claude && !ENV.ANTHROPIC_API_KEY) throw new Error('ANTHROPIC_API_KEY is not set');
+  const script = await loadScript();
+  const store = makeStore(path.join(CFG.dataDir, 'store.json'));
+  store.seed({ apiKey: KEY_PLACEHOLDER, model: CFG.model, auto: true, dailyBudget: CFG.budget, open: true, pinned: true, learn: true });
+  const R = { runId, startedAt, version: script.version, model: CFG.model, shadowOpened: script.opened, games: [], claude: [], blocked: [], pageErrors: {}, consoleErrors: {}, odd: {}, stuck: [], notes: [], spent: 0 };
+  const browser = opts.browser;
+  const findings = (bucket, key, sample) => { const e = (bucket[key] ||= { n: 0, samples: [] }); e.n++; if (e.samples.length < 3 && sample && !e.samples.includes(sample)) e.samples.push(sample); };
+
+  const wire = async (page, game) => {
+    await page.emulateTimezone(CFG.tz).catch(() => {});
+    await page.setViewport({ width: 1400, height: 1100 });
+    await page.setRequestInterception(true);
+    page.on('request', r => {
+      try {
+        if (opts.intercept && opts.intercept(r)) return;
+        const u = r.url(), m = r.method();
+        if (/^https:\/\/([a-z0-9-]+\.)*realapp\.com\//.test(u) && !['GET', 'HEAD', 'OPTIONS'].includes(m)) {
+          R.blocked.push({ game: game && game.label, method: m, path: u.replace(/^https:\/\/[^/]+/, '').split('?')[0].replace(/\d+/g, '#') }); return r.abort();
+        }
+        r.continue();
+      } catch { /* already handled */ }
+    });
+    page.on('pageerror', e => { const s = String((e && e.stack) || e); findings(R.pageErrors, /real-predictor\.user\.js/.test(s) ? `[script] ${String(e.message || e).slice(0, 200)}` : '[Real\'s own app] page errors', game && game.label + ': ' + s.split('\n').slice(0, 3).join(' < ').slice(0, 300)); });
+    page.on('console', m => { if (m.type() !== 'error') return; const loc = m.location() || {}; if (!/real-predictor/.test(loc.url || '') && !/Real Predictor/i.test(m.text())) return; findings(R.consoleErrors, m.text().slice(0, 200), game && game.label); });
+    await page.exposeFunction('__gmSet', (k, json) => store.set(page, k, JSON.parse(json)));
+    await page.exposeFunction('__gmDel', k => store.del(page, k));
+    await page.exposeFunction('__gmXhr', req => claudeCall(req, game));
+    await page.evaluateOnNewDocument(shimFor(store.data, script.version));
+    await page.evaluateOnNewDocument(script.body);
+    store.pages.add(page);
+  };
+
+  async function claudeCall(req, game) {
+    const rec = { game: game && game.label, at: Date.now(), ms: 0, status: 0, model: CFG.model };
+    if (req.method !== 'POST' || req.url !== ANTHROPIC_URL) { rec.error = `blocked: the script asked for ${req.method} ${String(req.url).slice(0, 80)}`; R.claude.push(rec); return { kind: 'error', error: rec.error }; }
+    if (R.spent >= CFG.budget) { rec.status = 429; rec.error = 'tester budget reached'; R.claude.push(rec); return { kind: 'load', status: 429, text: JSON.stringify({ error: { message: `The tester's budget of $${CFG.budget} is used up for this session` } }) }; }
+    let body; try { body = JSON.parse(req.data); } catch { rec.error = 'the script sent a body that is not JSON'; R.claude.push(rec); return { kind: 'error', error: rec.error }; }
+    if (body.model !== CFG.model) rec.askedFor = body.model;
+    body.model = CFG.model; // cheapest model, whatever the page asked for
+    const headers = { 'content-type': 'application/json', 'anthropic-version': req.headers['anthropic-version'] || '2023-06-01', 'x-api-key': ENV.ANTHROPIC_API_KEY || '' };
+    const t0 = Date.now();
+    try {
+      let status, text;
+      if (opts.claude) { const ans = await opts.claude(body, { ...headers, 'x-api-key': req.headers['x-api-key'] === KEY_PLACEHOLDER ? 'placeholder-seen' : 'unexpected' }); status = ans.status || 200; text = JSON.stringify(ans.json); }
+      else {
+        const ctl = new AbortController(), t = req.timeout ? setTimeout(() => ctl.abort(), req.timeout) : null;
+        const r = await fetch(ANTHROPIC_URL, { method: 'POST', headers, body: JSON.stringify(body), signal: ctl.signal }).finally(() => t && clearTimeout(t));
+        status = r.status; text = await r.text();
+      }
+      rec.ms = Date.now() - t0; rec.status = status;
+      try { const j = JSON.parse(text); const u = j.usage || {}; rec.inTok = u.input_tokens || 0; rec.outTok = u.output_tokens || 0; rec.stop = j.stop_reason; if (status !== 200) rec.error = (j.error && j.error.message || '').slice(0, 200); } catch { rec.error = 'answer was not JSON'; }
+      const p = PRICES[CFG.model] || PRICES['claude-haiku-5-5'], big = p.bigAt && rec.inTok > p.bigAt;
+      rec.usd = ((rec.inTok || 0) * (big ? p.bigIn : p.inUsd) + (rec.outTok || 0) * (big ? p.bigOut : p.outUsd)) / 1e6; R.spent += rec.usd || 0;
+      R.claude.push(rec); log(`claude ${game && game.label}: ${status} ${rec.inTok || 0}/${rec.outTok || 0} tok $${(rec.usd || 0).toFixed(3)} ${rec.error || ''}`);
+      return { kind: 'load', status, text };
+    } catch (e) {
+      rec.ms = Date.now() - t0; rec.error = e.name === 'AbortError' ? 'timed out' : String(e.message || e).slice(0, 200); R.claude.push(rec);
+      return e.name === 'AbortError' ? { kind: 'timeout' } : { kind: 'error', error: rec.error };
+    }
+  }
+
+  // 1. which games
+  let games = opts.games;
+  if (!games) {
+    const sp = await browser.newPage(); await sp.emulateTimezone(CFG.tz).catch(() => {});
+    let signedIn = false;
+    if (opts.intercept) { await sp.setRequestInterception(true); sp.on('request', r => { if (!opts.intercept(r)) r.continue(); }); }
+    sp.on('request', r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) signedIn = true; });
+    const found = await scout(sp, CFG.sports); await sp.close();
+    fs.writeFileSync(path.join(runDir, 'scouted.json'), JSON.stringify(found, null, 1));
+    if (!signedIn) R.notes.push('Real looked signed out while the tester read its slates (no reads from web.realapp.com). Sign in again from the tester\'s sign-in page; the script waits for a signed-in page.');
+    games = pickGames(found, CFG.maxGames);
+    R.scouted = { total: found.length, live: found.filter(g => g.state === 'live').length, soon: found.filter(g => g.state === 'scheduled' && g.inMin >= -15 && g.inMin <= CFG.startWindow).length };
+    if (games.length < CFG.minGames) { R.skipped = `only ${games.length} live or about-to-start game(s) on Real's slates (needs ${CFG.minGames})`; R.endedAt = Date.now(); writeReport(R, store, runDir); return R; }
+  }
+  games.forEach((g, i) => { g.label = `${g.sport} #${i + 1} ${(g.text || g.url).slice(0, 60)}`; });
+  log(`session ${runId}: ${games.length} games, model ${CFG.model}, script v${script.version}`);
+
+  // 2. a tab per game
+  const tabs = [];
+  for (const g of games) {
+    const page = await browser.newPage(); await wire(page, g);
+    const t = { g, page, last: null, lastChange: Date.now(), snaps: [], missingSince: null, file: path.join(runDir, `panel-${tabs.length + 1}-${g.sport}.log`) };
+    await page.goto(g.url, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(e => R.notes.push(`${g.label}: the game page didn't load (${e.message})`));
+    tabs.push(t); R.games.push({ label: g.label, url: g.url, sport: g.sport, state: g.state }); await sleep(3000);
+  }
+
+  // 3. watch
+  const until = startedAt + CFG.runMinutes * 60000; let round = 0;
+  while (Date.now() < until && !opts.stop?.()) {
+    await sleep(CFG.snapSeconds * 1000); round++;
+    for (const t of tabs) {
+      if (t.page.isClosed()) continue;
+      // Real's app reads again (and renews the sign-in the script borrows) when its tab comes back to the front: do that now and then
+      if (round % 2 === 0) await t.page.bringToFront().catch(() => {});
+      const txt = await panelText(t.page).catch(() => null);
+      if (txt === null) { t.missingSince ||= Date.now(); if (Date.now() - t.missingSince > 5 * 60000 && !t.missingNoted) { t.missingNoted = true; R.stuck.push(`${t.g.label}: no panel on the page after 5 minutes`); } continue; }
+      t.missingSince = null;
+      for (const [re, what] of ODD) if (re.test(txt)) findings(R.odd, what, `${t.g.label}: …${around(txt, re)}…`);
+      if (txt !== t.last) { t.last = txt; t.lastChange = Date.now(); fs.appendFileSync(t.file, `\n--- ${new Date().toISOString()}\n${txt}\n`); }
+      else if (Date.now() - t.lastChange > 25 * 60000 && !/\bFINAL\b|Final:/.test(txt) && !t.stuckNoted) { t.stuckNoted = true; R.stuck.push(`${t.g.label}: the panel hasn't changed for 25 minutes (last: "${txt.slice(0, 160)}")`); }
+    }
+    store.save();
+    if (tabs.every(t => /\bFINAL\b/.test(t.last || '')) && round * CFG.snapSeconds > 40 * 60) { R.notes.push('Every game finished and had 40 minutes to be reviewed; the session ended early.'); break; }
+    if (R.spent >= CFG.budget) { R.notes.push(`The session's budget ($${CFG.budget}) ran out; the tabs stayed open, Claude calls were refused.`); }
+  }
+  for (const t of tabs) { store.pages.delete(t.page); await t.page.close().catch(() => {}); }
+  store.save(); R.endedAt = Date.now();
+  writeReport(R, store, runDir);
+  return R;
+}
+
+/* ------------------------------------------------------------------ */
+/*  The report                                                           */
+/* ------------------------------------------------------------------ */
+function writeReport(R, store, runDir) {
+  const diag = (store.data.diag && store.data.diag.items) || {}, fresh = Object.values(diag).filter(it => (it.last || 0) >= R.startedAt).sort((a, b) => b.n - a.n);
+  const net = (store.data.net && store.data.net.by) || {}, netBad = Object.keys(net).filter(k => k !== 'GET web.realapp.com' && k !== 'POST api.anthropic.com');
+  const preds = Object.keys(store.data).filter(k => /^pred:/.test(k) && (store.data[k] && store.data[k].at || 0) >= R.startedAt);
+  const calls = R.claude, failed = calls.filter(c => c.status !== 200);
+  const L = [];
+  L.push(`# Real Predictor multi-game test · ${R.runId} (Chicago) · v${R.version} · ${R.model}`, '');
+  if (R.skipped) { L.push(`Skipped: ${R.skipped}.`, ''); }
+  L.push(`- Games: ${R.games.length}${R.scouted ? ` (Real's slates showed ${R.scouted.live} live, ${R.scouted.soon} starting soon, ${R.scouted.total} in all)` : ''}`);
+  L.push(`- Watched: ${Math.round(((R.endedAt || Date.now()) - R.startedAt) / 60000)} min · readings saved: ${preds.length} · Claude calls: ${calls.length} (${failed.length} failed) · spent about $${R.spent.toFixed(2)}`);
+  if (!R.shadowOpened) L.push('- ⚠ The tester could not open the panel for reading (the script\'s attachShadow line changed): panel checks were skipped.');
+  for (const n of R.notes) L.push(`- ${n}`);
+  L.push('', '## Problems found', '');
+  let any = false;
+  const sec = (title, rows) => { if (!rows.length) return; any = true; L.push(`### ${title}`, ...rows, ''); };
+  sec('Script crashes (page errors from the script)', Object.entries(R.pageErrors).filter(([k]) => k.startsWith('[script]')).map(([k, e]) => `- ${k.slice(9)} ×${e.n}\n  ${e.samples.join('\n  ')}`));
+  sec('Script errors in the console', Object.entries(R.consoleErrors).map(([k, e]) => `- ${k} ×${e.n} (${e.samples.join('; ')})`));
+  sec('Odd text on the panel', Object.entries(R.odd).map(([k, e]) => `- ${k} ×${e.n}\n  ${e.samples.join('\n  ')}`));
+  sec('Panels that stopped moving or never showed', R.stuck.map(s => `- ${s}`));
+  sec('Claude calls that failed', Object.entries(failed.reduce((a, c) => { const k = `${c.status} ${c.error || ''}`.trim(); (a[k] ||= []).push(c.game); return a; }, {})).map(([k, g]) => `- ${k} ×${g.length} (${[...new Set(g)].join('; ')})`));
+  sec('Answers cut short (max_tokens)', calls.filter(c => c.stop === 'max_tokens').map(c => `- ${c.game}: ${c.outTok} output tokens`));
+  sec('Requests to Real that were not GET (blocked by the tester)', Object.entries(R.blocked.reduce((a, b) => { const k = `${b.method} ${b.path}`; a[k] = (a[k] || 0) + 1; return a; }, {})).map(([k, n]) => `- ${k} ×${n}`).concat(netBad.length ? [`- ⚠ the script's own tally lists: ${netBad.map(k => `${k} ×${net[k]}`).join(', ')}`] : []));
+  if (R.blocked.length && !netBad.length) L.push('(The script\'s own request tally shows GET only to Real, so the blocked requests above came from Real\'s app itself — e.g. its analytics — not from the script.)', '');
+  sec("The script's own problem log (new this session)", fresh.map(it => `- [${it.kind}] ×${it.n} (v${it.ver || '?'}) — ${it.detail}${(it.samples || []).length ? '\n  ' + it.samples.join('\n  ') : ''}`));
+  if (!any) L.push('Nothing wrong was seen.', '');
+  const pe = R.pageErrors['[Real\'s own app] page errors']; if (pe) L.push(`(Real's own app also threw ${pe.n} page errors — not the script's.)`, '');
+  L.push('## Games', '', ...R.games.map(g => { const c = calls.filter(x => x.game === g.label); return `- ${g.label} — ${g.state} when opened · ${c.length} Claude calls · $${c.reduce((a, x) => a + (x.usd || 0), 0).toFixed(2)} · ${g.url}`; }), '');
+  if (fresh.length) L.push('## Problem report (same format as the panel\'s 🔧 Copy)', '', '```', `REAL PREDICTOR PROBLEM REPORT · v${R.version} · from the multi-game tester ${R.runId} · ${fresh.length} kinds`, ...fresh.map(it => `[${it.kind}] ×${it.n} (v${it.ver || '?'}) — ${it.detail}${(it.samples || []).length ? '\n   ' + it.samples.join('\n   ') : ''}`), '```', '');
+  const md = L.join('\n');
+  fs.writeFileSync(path.join(runDir, 'report.md'), md);
+  fs.writeFileSync(path.join(runDir, 'report.json'), JSON.stringify({ ...R, problemLog: fresh }, null, 1));
+  mkdirp(path.join(CFG.dataDir, 'runs')); fs.writeFileSync(path.join(CFG.dataDir, 'runs', 'latest.txt'), R.runId);
+  log(`report: ${path.join(runDir, 'report.md')}`);
+  return md;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Browser                                                              */
+/* ------------------------------------------------------------------ */
+const launch = (extra = {}) => puppeteer.launch({ headless: true, userDataDir: path.join(CFG.dataDir, 'profile'), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], defaultViewport: null, ...extra });
+
+/* ------------------------------------------------------------------ */
+/*  serve: schedule + key-protected pages + sign-in view                 */
+/* ------------------------------------------------------------------ */
+async function serve() {
+  const KEY = ENV.TESTER_KEY || '';
+  if (KEY.length < 16) { console.error('Set TESTER_KEY (16+ characters) before serving: it guards the reports and the sign-in view.'); process.exit(1); }
+  mkdirp(CFG.dataDir);
+  const browser = await launch();
+  let running = null, signin = null, lastSlot = '';
+  const slots = (ENV.RUN_TIMES || '* 18:45, Sat 12:00, Sun 12:00').split(',').map(s => s.trim().split(/\s+/)).filter(x => x.length === 2);
+  const start = why => { if (running) return false; log(`session starting (${why})`); running = runSession({ browser }).catch(e => { log('session failed: ' + (e.stack || e)); fs.appendFileSync(path.join(CFG.dataDir, 'errors.log'), `${new Date().toISOString()} ${e.stack || e}\n`); }).finally(() => { running = null; }); return true; };
+  setInterval(() => { const c = chicago(); for (const [d, hm] of slots) if ((d === '*' || d === c.day) && hm === c.hm && lastSlot !== c.date + hm) { lastSlot = c.date + hm; start(`schedule ${d} ${hm}`); } }, 20000);
+
+  const ok = (req, url) => { const k = url.searchParams.get('key') || ''; const a = Buffer.from(k), b = Buffer.from(KEY); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  const page = (title, body) => `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="font:15px system-ui;margin:16px;max-width:1100px">${body}</body>`;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const latest = () => { try { const id = fs.readFileSync(path.join(CFG.dataDir, 'runs', 'latest.txt'), 'utf8').trim(); return { id, md: fs.readFileSync(path.join(CFG.dataDir, 'runs', id, 'report.md'), 'utf8') }; } catch { return null; } };
+  let opening = null;
+  const openSignin = () => opening || (opening = (async () => {
+    if (signin && !signin.isClosed()) return signin;
+    const p = await browser.newPage(); await p.setViewport({ width: 430, height: 860 }); p.__web = false;
+    p.on('request', r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) p.__web = true; });
+    await p.goto('https://www.realapp.com/', { waitUntil: 'networkidle2', timeout: 45000 })
+      .catch(async e => { await p.goto('about:blank').catch(() => {}); await p.setContent(`<p style="font:16px sans-serif;padding:20px">Real didn't load from here: ${String(e.message).replace(/</g, '&lt;').slice(0, 200)}</p>`).catch(() => {}); });
+    signin = p; return p;
+  })().finally(() => { opening = null; }));
+
+  http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, 'http://x');
+      if (url.pathname === '/health') { res.end('ok'); return; }
+      if (!ok(req, url)) { res.writeHead(404); res.end(); return; }
+      const k = encodeURIComponent(url.searchParams.get('key')), q = `?key=${k}`;
+      if (url.pathname === '/') {
+        const l = latest(), c = chicago();
+        res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(page('Real Predictor tester', `<h2>Real Predictor multi-game tester</h2><p>${running ? '<b>A session is running.</b>' : 'Idle.'} Chicago time ${c.day} ${c.hm}. Schedule: ${esc(slots.map(s => s.join(' ')).join(', '))}. Model ${esc(CFG.model)}, up to ${CFG.maxGames} games, $${CFG.budget} cap a session.</p>
+          <p><a href="/report${q}">Latest report</a>${l ? ` (${esc(l.id)})` : ' (none yet)'} · <a href="/runs${q}">All reports</a> · <a href="/run${q}">Run a session now</a> · <a href="/signin${q}">Sign in to Real</a></p>
+          ${l ? `<pre style="white-space:pre-wrap;background:#f4f4f4;padding:12px">${esc(l.md)}</pre>` : ''}`));
+        return;
+      }
+      if (url.pathname === '/report') { const id = url.searchParams.get('id'), l = id && /^[\d_-]+$/.test(id) ? { md: fs.readFileSync(path.join(CFG.dataDir, 'runs', id, 'report.md'), 'utf8') } : latest(); res.setHeader('content-type', 'text/plain; charset=utf-8'); res.end(l ? l.md : 'No report yet.'); return; }
+      if (url.pathname === '/runs') { const ids = fs.existsSync(path.join(CFG.dataDir, 'runs')) ? fs.readdirSync(path.join(CFG.dataDir, 'runs')).filter(x => /^\d/.test(x)).sort().reverse() : []; res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(page('Reports', ids.map(id => `<div><a href="/report${q}&id=${id}">${id}</a></div>`).join('') || 'None yet.')); return; }
+      if (url.pathname === '/run') { const s = start('asked from the page'); res.setHeader('content-type', 'text/html; charset=utf-8'); res.end(page('Run', `${s ? 'Started.' : 'A session is already running.'} <a href="/${q}">Back</a>`)); return; }
+      // the sign-in view: a picture of a Real page in the tester's own browser; a click on the picture clicks there, the box types there
+      if (url.pathname === '/signin') { const p = await openSignin(); res.setHeader('content-type', 'text/html; charset=utf-8');
+        res.end(page('Sign in to Real', `<p>Sign in to Real here, once: click on the picture where you'd tap, type in the box below. It refreshes every few seconds. <b>Signed in: ${p.__web ? 'yes' : 'not yet'}</b>. <a href="/signin/home${q}">Real's home</a> · <a href="/signin/close${q}">Done</a></p>
+          <a href="/signin/click${q}&at="><img ismap src="/signin/shot.png${q}&t=${Date.now()}" style="border:1px solid #888;max-width:100%"></a>
+          <form method="post" action="/signin/type${q}" style="margin-top:8px"><input name="text" autocomplete="off" style="width:260px" placeholder="text to type into the focused box"> <button>Type</button></form>
+          <p><a href="/signin/key${q}&k=Enter">Enter</a> · <a href="/signin/key${q}&k=Backspace">Backspace</a> · <a href="/signin/key${q}&k=Tab">Tab</a></p><script>setTimeout(()=>location.reload(),4000)</script>`)); return; }
+      if (url.pathname === '/signin/shot.png') { const p = await openSignin(); res.setHeader('content-type', 'image/png'); res.setHeader('cache-control', 'no-store'); res.end(await p.screenshot()); return; }
+      const back = () => { res.writeHead(303, { location: `/signin${q}` }); res.end(); };
+      if (url.pathname === '/signin/click') { const m = /\?(\d+),(\d+)$/.exec(req.url); if (m) { const p = await openSignin(); await p.mouse.click(+m[1], +m[2]); await sleep(800); } return back(); }
+      if (url.pathname === '/signin/key') { const k2 = url.searchParams.get('k'); if (['Enter', 'Backspace', 'Tab'].includes(k2)) await (await openSignin()).keyboard.press(k2); return back(); }
+      if (url.pathname === '/signin/home') { const p = await openSignin(); await p.goto('https://www.realapp.com/', { waitUntil: 'networkidle2', timeout: 45000 }).catch(() => {}); return back(); }
+      if (url.pathname === '/signin/close') { if (signin) await signin.close().catch(() => {}); signin = null; res.writeHead(303, { location: `/${q}` }); res.end(); return; }
+      if (url.pathname === '/signin/type' && req.method === 'POST') { let b = ''; for await (const c of req) { b += c; if (b.length > 2000) break; } const text = new URLSearchParams(b).get('text') || ''; if (text) await (await openSignin()).keyboard.type(text, { delay: 40 }); return back(); }
+      res.writeHead(404); res.end();
+    } catch (e) { res.writeHead(500); res.end('error'); log('page error: ' + e.message); }
+  }).listen(+(ENV.PORT || 8080), () => log(`serving on ${ENV.PORT || 8080}; schedule ${slots.map(s => s.join(' ')).join(', ')} (Chicago)`));
+}
+
+module.exports = { runSession, writeReport, classify, pickGames, gameLike, launch, CFG, KEY_PLACEHOLDER };
+
+if (require.main === module) {
+  const mode = process.argv[2] || 'once';
+  (async () => {
+    if (mode === 'serve') return serve();
+    mkdirp(CFG.dataDir);
+    const browser = await launch();
+    try { const R = await runSession({ browser }); process.exitCode = R.skipped ? 0 : 0; } finally { await browser.close(); }
+  })().catch(e => { console.error(e.stack || e); process.exit(1); });
+}
