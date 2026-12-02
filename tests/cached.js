@@ -25,26 +25,31 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ args: ['--no-sandbox'] });
-  const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1100 });
   const errs = [], methods = new Set();
-  p.on('pageerror', e => errs.push(String(e)));
-  await p.setRequestInterception(true);
-  p.on('request', r => { const u = r.url();
-    if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
-    if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
-      if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
-      const path = u.split('?')[0]; let body = {};
-      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: ind };
-      else if (/\/home\/[a-z]+\/day\/next$/.test(path)) { slateReads.push(u.replace('https://web.realapp.com', '')); body = /\/home\/nhl\//.test(path) && /day=2026-12-01/.test(u) ? { content: { day: '2026-12-01', games: [wild] } } : { content: { games: [] } }; }
-      else if (/\/games\/2026020431\/sport\/nhl\/light$/.test(path)) body = { game: wild };
-      else if (/\/games\/55\/sport\/nba\/light$/.test(path)) body = { game: { ...ind, id: 55, awayTeamId: 5, homeTeamId: 6, awayTeam: T[5], homeTeam: T[6], status: 'closed', isClosed: true } };
-      return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
-    return r.continue(); });
-  await p.evaluateOnNewDocument(`window.__store=${JSON.stringify(store)};
-    window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
-    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.22.2'}}; window.__calls=0;
-    window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:500,responseText:'{}'}),10)};`);
-  await p.evaluateOnNewDocument(script);
+  // a tab on Real: its page (html), the stand-in Real (GET only) and the stand-in Tampermonkey with the script at document start
+  const openTab = async (html, st = store) => {
+    const pg = await b.newPage(); await pg.setViewport({ width: 1400, height: 1100 });
+    pg.on('pageerror', e => errs.push(String(e)));
+    await pg.setRequestInterception(true);
+    pg.on('request', r => { const u = r.url();
+      if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: html });
+      if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+        if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
+        const path = u.split('?')[0]; let body = {};
+        if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: ind };
+        else if (/\/home\/[a-z]+\/day\/next$/.test(path)) { slateReads.push(u.replace('https://web.realapp.com', '')); body = /\/home\/nhl\//.test(path) && /day=2026-12-01/.test(u) ? { content: { day: '2026-12-01', games: [wild] } } : { content: { games: [] } }; }
+        else if (/\/games\/2026020431\/sport\/nhl\/light$/.test(path)) body = { game: wild };
+        else if (/\/games\/55\/sport\/nba\/light$/.test(path)) body = { game: { ...ind, id: 55, awayTeamId: 5, homeTeamId: 6, awayTeam: T[5], homeTeam: T[6], status: 'closed', isClosed: true } };
+        return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
+      return r.continue(); });
+    await pg.evaluateOnNewDocument(`window.__store=${JSON.stringify(st)};
+      window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
+      window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.23.3'}}; window.__calls=0;
+      window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:500,responseText:'{}'}),10)};`);
+    await pg.evaluateOnNewDocument(script);
+    return pg;
+  };
+  const p = await openTab(page);
   const root = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? { txt: r.textContent.replace(/\s+/g, ' '), html: r.innerHTML } : { txt: '', html: '' }; });
   await p.goto('https://www.realapp.com/IndCleGame9');
   await sleep(8000);
@@ -76,6 +81,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const st2 = await p.evaluate(() => ({ last: window.__store.lastGame, path: (window.__store.paths || {})['/yOTEivFEEL9bb'] }));
   check('a game never read before, opened from Real\'s cache, is found on that day\'s games on Real by the title\'s two teams (Wild @ Ducks, Dec 1)', st2.last && st2.last.id === 2026020431 && st2.last.sport === 'nhl' && st2.path && st2.path.id === 2026020431 && !/Real opened this game from its own cache/.test(s.txt), st2);
   check('…reading Dec 1\'s slate, a few GETs at most, and stopping at the first match', slateReads.length - before >= 1 && slateReads.length - before <= 11 && slateReads.slice(before).every(x => /day=2026-12-01/.test(x)) && /\/home\/nhl\//.test(slateReads[slateReads.length - 1]), slateReads.slice(before));
+  // 1.23.3 — the report after that: the same page in a tab where Real served everything from its cache and made no request at all — no sign-in
+  // to borrow, so nothing can be looked up yet: the panel says so (and logs nothing); the moment Real's page asks for anything, it finds the game
+  const quiet = `<!doctype html><html><head><title>Wild vs Ducks Live Score & Player Stats - Dec 1, 2026 | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const appFetch=window.fetch; window.__wake=()=>{ appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}); };</script></body></html>`;
+  const p2 = await openTab(quiet, { ...store, paths: {} });
+  await p2.goto('https://www.realapp.com/yOTEivFEEL9bb');
+  await sleep(8000);
+  const q = await p2.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return { txt: r ? r.textContent.replace(/\s+/g, ' ') : '', logged: JSON.stringify(window.__store).includes('Could not tell which game'), net: JSON.stringify(window.__store.net || {}) }; });
+  check('a tab Real signed nothing in (it served the game from its cache and made no request): the panel says why it can\'t look the game up yet, and how to wake it — nothing logged, nothing read', /hasn't signed this page in yet, so the panel can't look the game up\. Click Real's Feed or Game tab \(or reload the page\)/.test(q.txt) && !q.logged && !/web\.realapp\.com/.test(q.net), { notice: (q.txt.match(/Real opened this game[^.]*\./) || [''])[0], logged: q.logged });
+  await p2.evaluate(() => window.__wake()); // you click Real's Feed tab: Real's page asks for something, signed in
+  await sleep(6000);
+  const q2 = await p2.evaluate(() => ({ last: window.__store.lastGame, path: (window.__store.paths || {})['/yOTEivFEEL9bb'], logged: JSON.stringify(window.__store).includes('Could not tell which game') }));
+  check('…and the moment Real\'s page signs in, the panel looks the game up by itself and switches to it (Wild @ Ducks)', q2.last && q2.last.id === 2026020431 && q2.path && q2.path.id === 2026020431 && !q2.logged, q2);
   check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));
   console.log(`${checks} checks, ${wrong} wrong`);

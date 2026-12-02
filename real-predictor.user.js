@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.2
+// @version      1.23.3
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -5732,6 +5732,8 @@ Answer with the JSON object described by the response format.`;
 
   /** A game page whose game can't be told (see gameByTitle). */
   const UNSEEN_TXT = 'Real opened this game from its own cache without loading it, so the panel can\'t tell which game it is. Reload the page (F5) and it picks it up.';
+  const UNSIGNED_TXT = 'Real opened this game from its own cache and hasn\'t signed this page in yet, so the panel can\'t look the game up. Click Real\'s Feed or Game tab (or reload the page) — the panel then finds the game by itself.';
+  const unseenTxt = () => (cur.unseen?.noSign ? UNSIGNED_TXT : UNSEEN_TXT);
   function predHtml() {
     const r = cur.data, p = r.pred || {};
     const TP = sorted(p.team_picks), PP = sorted(p.player_props);
@@ -5818,7 +5820,7 @@ Answer with the JSON object described by the response format.`;
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
     const working = cur.phase === 'busy' ? `<div class="working"><i></i>${esc(cur.step || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></div>` : '';
-    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${UNSEEN_TXT} Until then this is the last game you opened.</div>` : ''}${working}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
+    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${body}
       <div class="foot"><span class="dim small">${madeLine}</span><span class="sp"></span>${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -5915,7 +5917,7 @@ Answer with the JSON object described by the response format.`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
     else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span><button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.data) ui.body.innerHTML = predHtml();
-    else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${UNSEEN_TXT}</div>` : '<div class="msg dim">Waiting for the game…</div>';
+    else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${unseenTxt()}</div>` : '<div class="msg dim">Waiting for the game…</div>';
     ui.body.scrollTop = scroll;
     try { startTick(); } catch { /* the live lines just don't run between reads */ }
   }
@@ -6499,7 +6501,15 @@ Answer with the JSON object described by the response format.`;
     if (shortCode && cur.path === path && Date.now() - pathAt < 5000) return; // page still loading
     // a game page whose game can't be told (Real opened it from its cache, and no saved reading names its teams): said, never passed off as
     // the last game — reloading the page makes Real load it, and the panel picks it up
-    if (shortCode && Date.now() - pathAt > 6000 && cur.unseen?.path !== path && titleTeams() && (slateTried.get(path) === null || !appHeaders)) { /* (only a page whose title names two teams is a game: Real gives other pages short addresses too — "Games") */ cur.unseen = { path }; noteOnce('Could not tell which game this page is', `${path} · "${clip(String(document.title || '').split(' | ')[0], 90)}" · Real didn't load its feed here, no saved reading names these teams, and that day's games on Real didn't either`); if (host && document.documentElement.contains(host)) render(); }
+    if (shortCode && Date.now() - pathAt > 6000 && titleTeams()) {
+      // a game page whose game can't be told: without a sign-in from Real the panel can't look it up yet (1.23.3, the report's "Wild vs Ducks":
+      // Real opened it from its cache and made no request at all) — said so, nothing logged, and the look-up runs the moment Real signs the page
+      // in; after a look-up that found nothing it's said and logged
+      const sl = slateTried.get(path), noSign = !appHeaders && sl === undefined;
+      if (sl === null && (cur.unseen?.path !== path || cur.unseen.noSign)) { cur.unseen = { path }; noteOnce('Could not tell which game this page is', `${path} · "${clip(String(document.title || '').split(' | ')[0], 90)}" · Real didn't load its feed here, no saved reading names these teams, and that day's games on Real didn't either`); if (host && document.documentElement.contains(host)) render(); }
+      else if (noSign && cur.unseen?.path !== path) { cur.unseen = { path, noSign: true }; if (host && document.documentElement.contains(host)) render(); }
+      else if (!noSign && cur.unseen?.noSign && cur.unseen.path === path && sl !== null) { cur.unseen = null; if (host && document.documentElement.contains(host)) render(); } // (signed in now: the look-up is on its way)
+    }
     else if (!shortCode && cur.unseen) cur.unseen = null;
     if (settings.pinned || (shortCode && cur.unseen?.path === path)) { showPinned(); return; }
     if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; }
