@@ -286,7 +286,7 @@ for (const sport of ['nba', 'mlb', 'nfl']) {
   const L = []; S.stateReadings({ ...soccerD, game: { ...soccerD.game, sport } }, L, { tk, sport, solo: false, game: soccerD.game, pools: {} });
   check(`${sport}: none of these sections (soccer and hockey only)`, !L.length, L.join('').slice(0, 80));
 }
-check('other sports\' play-by-play summaries carry no score states and no stv (their saved summaries are never re-read)', (() => { const v = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: 2 }] }, 'nba'); return v && !v.st && !v.stv && !S.STATE_CK.nba; })());
+check('other sports\' play-by-play summaries carry no score states, no stv and no summary version (pv) — a sport without a version (PBP_V) never re-reads its saved summaries', (() => { const v = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: 2 }] }, 'nba'); return v && !v.st && !v.stv && v.pv === undefined && !S.STATE_CK.nba; })());
 
 // ===================================================================== the league pool of saved summaries (pbpPool)
 {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.25.0
+// @version      1.26.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -912,6 +912,7 @@
     const all = STATE_CK[sport] ? P.filter(p => p.type !== 'Period' || (p.sequence != null && Number.isFinite(+p.sequence))).sort((x, y) => (+x.sequence || 0) - (+y.sequence || 0)) : null;
     try { Object.assign(out, pbpExtras(all ? Object.assign(plays.slice(), { all }) : plays, g, sport)); } catch (e) { note('Play-by-play detail could not be read', errLine(e)); }
     if (STATE_CK[sport]) out.stv = 1; // (1.25: read with the score states — set even when they couldn't be read, so a saved game is never asked for again because of it)
+    if (PBP_V[sport]) out.pv = PBP_V[sport]; // (1.26: the sport's summary version — stamped even when the extras couldn't be read, as stv is)
     // scoring droughts, runs and the last minutes (basketball): from every scoring play's clock time
     if (hoops && scoring.length) {
       const regEnd = regP * PERIOD_MIN[sport], end = out.ended ? regEnd : Math.min(regEnd, playMinute(g, sport) ?? regEnd);
@@ -1113,6 +1114,11 @@
      a carried score that goes down or jumps by more than 2 is ignored. A summary saved before 1.25 has none of this (no `stv`): collect()
      reads such a game once more (soccer, hockey). */
   const STATE_CK = { soccer: [15, 30, 45, 60, 75], nhl: [20, 40, 50, 55] };
+  /** (1.26) The play-by-play summary's version, per sport: a saved `pbp2:` summary older than its sport's number is read once more (collect),
+   *  through the same pool, and saved again. A sport not listed has no version: its saved summaries are used as they are. Raise a sport's
+   *  number when its summary gains a field (one bump, in one place). 1.25's soccer and hockey summaries (`stv`, the score states) count as 1. */
+  const PBP_V = { soccer: 1, nhl: 1 };
+  const pbpV = c => c?.pv ?? (c?.stv ? 1 : 0);
   /** Tonight's all-plays summary for a live reading — or null when, in soccer or hockey, its regulation score (rf) is not the game's own.
    *  The feed is read before the players' logs, splits and run()'s refresh (or is the last reading's, when the quick path's read failed),
    *  so a goal since then leaves it behind LIVE NOW: every TONIGHT line built from it is left out then (soccer's extra time too: rf leaves
@@ -1679,12 +1685,12 @@
       const pbpIds = [...new Set(teamIds.flatMap(t => (flow?.perTeam?.[t]?.length ? flow.perTeam[t] : recentIds).slice(-(PBP_MORE[sport] || PBP_GAMES))))];
       const pbp = {}, top = {}, miss = [], missTop = [], stale = {};
       for (const id of pbpIds) {
-        // (1.25) a soccer / hockey game saved before the score states (no `stv`) is read once more — through the same pool, two at a
-        // time — and saved again; until that read works the old summary is used as it is
-        const c = cacheGet(`pbp2:${sport}:${id}`); if (c && !(STATE_CK[sport] && !c.stv)) pbp[id] = c; else { if (c) stale[id] = c; miss.push(id); }
+        // (1.26) a summary saved under an older version of its sport's summary (PBP_V; 1.25's soccer / hockey score states count as 1) is
+        // read once more — through the same pool, two at a time — and saved again; until that read works the old summary is used as it is
+        const c = cacheGet(`pbp2:${sport}:${id}`); if (c && pbpV(c) >= (PBP_V[sport] || 0)) pbp[id] = c; else { if (c) stale[id] = c; miss.push(id); }
         const t = cacheGet(`top1:${sport}:${id}`); if (t) top[id] = t; else missTop.push(id);
       }
-      if (miss.length) onStep(`Reading ${miss.length} games play by play (every play, run and drought${Object.keys(stale).length ? ', and the score at every shot' : ''})`);
+      if (miss.length) onStep(`Reading ${miss.length} games play by play (every play, run and drought${Object.keys(stale).length ? `; ${Object.keys(stale).length} saved before the newest play-by-play readings, read once more` : ''})`);
       const gotP = await pool(miss.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('all')}`)), 2);
       miss.forEach((id, i) => { const v = pbpSummary(gotP[i], sport); if (!v) { if (stale[id]) pbp[id] = stale[id]; return; } pbp[id] = v; if (v.ended) cachePut(`pbp2:${sport}:${id}`, v); });
       const gotT = await pool(missTop.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('top')}`)), 2);
@@ -3256,6 +3262,19 @@
       const f1 = (v, k = 1) => (v == null || !Number.isFinite(v) ? '-' : v.toFixed(k));
       const sideBox = (full, tid) => { const tb = full?.gameBoxScore?.teamBoxScores || []; return [tb.find(t => t.teamId === tid), tb.find(t => t.teamId !== tid)]; };
       const ST = d.extra?.standings;
+      // (1.26: hoisted from SCORING BASELINE, unchanged — PACE & EFFICIENCY's schedule-adjusted ratings and football's yards a play by tier
+      // use them too) each team's standings row by id; Real's own rated teams; an opponent's tier: strong (ranked when they played, above
+      // .500, or in Real's rated list), mid, or — in college — a smaller program Real barely covers
+      const recAll = {};
+      if (ST) for (const cid of Object.keys(ST.tables || {}).sort((a, b) => (a === 'T25') - (b === 'T25'))) for (const r of ST.tables[cid].rows) if (!recAll[r.id]) recAll[r.id] = r;
+      const rated = new Set(['primary', 'secondary'].flatMap(t => (d.extra?.ranks?.[t]?.team || []).map(x => x[0])));
+      const tierOf = (oppId, rank) => {
+        if (rank) return 'strong';
+        const r = recAll[oppId];
+        if (r) { const gp = r.w + r.l + (r.t || 0); return gp && (r.w + 0.5 * (r.t || 0)) / gp > 0.5 ? 'strong' : 'mid'; }
+        if (rated.has(oppId)) return 'strong';
+        return /^ncaa/.test(sport) ? 'small' : 'mid';
+      };
 
       // standings + strength of schedule
       if (!solo && ST && Object.keys(ST.tables || {}).length) {
@@ -3291,17 +3310,7 @@
 
       // scoring baseline: each side's scoring vs opponents like tonight's (college schedules are full of blowouts of small schools) + data coverage
       if (!solo) {
-        const recAll = {};
-        if (ST) for (const cid of Object.keys(ST.tables || {}).sort((a, b) => (a === 'T25') - (b === 'T25'))) for (const r of ST.tables[cid].rows) if (!recAll[r.id]) recAll[r.id] = r;
-        const rated = new Set(['primary', 'secondary'].flatMap(t => (d.extra?.ranks?.[t]?.team || []).map(x => x[0])));
         const college = /^ncaa/.test(sport);
-        const tierOf = (oppId, rank) => {
-          if (rank) return 'strong';
-          const r = recAll[oppId];
-          if (r) { const gp = r.w + r.l + (r.t || 0); return gp && (r.w + 0.5 * (r.t || 0)) / gp > 0.5 ? 'strong' : 'mid'; }
-          if (rated.has(oppId)) return 'strong';
-          return college ? 'small' : 'mid';
-        };
         const S = d.teamIds.map((tid, i) => {
           const list = (d.teamData[i * 3 + 1]?.games || []).filter(x => isEnded(x) && x.id !== game.id).sort((a, b) => new Date(b.dateTime) - new Date(a.dateTime)).slice(0, 15);
           const by = { strong: [], mid: [], small: [] };
@@ -4033,7 +4042,7 @@
         for (const b of games) {
           const home = b.homeTeamId === b.teamId;
           const opp = home ? b.awayTeamId : b.homeTeamId;
-          logs.push(`${b.day} ${home ? 'vs' : '@'} ${tk(opp)} ${b.gameResultLabel || ''}${b.started === 0 ? ' (bench)' : ''}${b.label && /out|injur|eject|left/i.test(b.label) ? ` [left the game: ${b.label}]` : ''} | ${sv(b.statValues) || `min ${b.minutes ?? '?'}`}${(b.advancedStatValues || []).length ? ` | adv: ${sv(b.advancedStatValues)}` : ''}`);
+          logs.push(`${b.day} ${home ? 'vs' : '@'} ${tk(opp)} ${b.gameResultLabel || ''}${HOOPS.has(sport) && b.started === 0 ? ' (bench)' : ''}${b.label && /out|injur|eject|left/i.test(b.label) ? ` [left the game: ${b.label}]` : ''} | ${sv(b.statValues) || `min ${b.minutes ?? '?'}`}${(b.advancedStatValues || []).length ? ` | adv: ${sv(b.advancedStatValues)}` : ''}`);
         }
       });
     }
@@ -4937,7 +4946,7 @@ Answer with the JSON object described by the response format.`;
    *  getLearn moves a record's asks over (fixBuilt) on every load, so an ask an old tab wrote after the move goes too (L.fix.v: the
    *  FIX_BUILT_V the record was last moved under — add rows with the next `since` and raise it when more asks are built). An ask
    *  nothing here covers stays an ask. */
-  const FIX_BUILT_V = 1;
+  const FIX_BUILT_V = 2; // (2 = 1.26: Grok's readings)
   const FIX_BUILT = [
     // basketball
     ['hoops', 'MINUTES BY GAME SCRIPT', 'BLOWOUT MINUTES( DECAY)? | MINUTES IN (CLOSE|BLOWOUT|ONE-SIDED) GAMES | CLOSE-GAME MINUTES | GARBAGE-TIME MINUTES'],
@@ -4958,7 +4967,7 @@ Answer with the JSON object described by the response format.`;
     ['nhl', 'SPECIAL TEAMS MATCHUP', '(PP|POWER-PLAY) (CONVERSION|MATCHUP|EFFICIENCY)( VS (PK|PENALTY KILL))? | PP VS PK | SPECIAL-TEAMS (MATCHUP|EDGE)'],
     ['nhl', 'LATE GOALS & EMPTY NETS', 'REMAINING-GOALS( PACE)? | EMPTY-NET( GOALS?| RATE)? | EMPTY-NETTERS? | LATE GOALS | 3RD-PERIOD (SCORING|GOALS)'],
   ].map(([inS, to, asked, since = 1]) => {
-    const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'] };
+    const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'], baseball: ['mlb', 'ncaabb'], tennis: ['tennis'], ufc: ['ufc'], golf: ['golf'] };
     const src = asked.replace(/ \| /g, '|').replace(/-/g, '[- ]?') // (only the top-level separators, always written " | ": a space inside a group — "EMPTY-NET( GOALS?| RATE)?" — is part of the name)
       .replace(/\b3PT\b/g, '(?:THREE|N|3)[- ]?(?:POINT|PT)S?').replace(/\b1ST\b/g, '(?:FIRST|NST|1ST)').replace(/\b2ND\b/g, '(?:SECOND|NND|2ND)')
       .replace(/\b3RD\b/g, '(?:THIRD|NRD|3RD)').replace(/\b4TH\b/g, '(?:FOURTH|NTH|4TH)');
