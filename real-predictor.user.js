@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.26.1
+// @version      1.26.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -6297,11 +6297,14 @@ Answer with the JSON object described by the response format.`;
   ];
   const TD_ALTS = TEAM_STATS.find(([re]) => re.test('touchdowns'))[1]; // the entry footballTds stands in for
   // both teams together, per game — used for what's left when a pick has no projection of its own
-  const TEAM_TYPICAL = { soccer: { cor: 10, 'yellow+red': 4.2, sot: 8.5, chance: 24 }, nhl: { sog: 58, hits: 44, pim: 14, blks: 28, gva: 18 }, nfl: { sack: 4.8, td: 4.8, fd: 39, ruyds: 230, pyds: 440, yds: 670, to: 2.6, int: 1.5 },
+  const TEAM_TYPICAL = { soccer: { cor: 10, 'yellow+red': 4.2, sot: 8.5, chance: 24, tkl: 36 }, nhl: { sog: 58, hits: 44, pim: 14, blks: 28, gva: 18 }, nfl: { sack: 4.8, td: 4.8, fd: 39, ruyds: 230, pyds: 440, yds: 670, to: 2.6, int: 1.5 },
     ncaaf: { sack: 4.5, td: 6.4, fd: 42, ruyds: 330, pyds: 470, yds: 800, to: 3, int: 1.6 }, nba: { '3fg': 27, reb: 88, ast: 52, to: 27, stl: 15, blk: 10, pf: 38 }, wnba: { '3fg': 16, reb: 70, ast: 40, to: 26, stl: 15, blk: 8, pf: 36 },
     ncaam: { '3fg': 15, reb: 66, ast: 26, to: 23, stl: 12, blk: 6, pf: 34 }, ncaaw: { '3fg': 12, reb: 72, ast: 28, to: 31, stl: 16, blk: 7, pf: 34 } };
   const teamStatAlts = text => { for (const [re, alts] of TEAM_STATS) if (re.test(text)) return alts; return null; };
   /** A market about a team stat (corners, cards, shots on goal…) rather than the score — "Shots on Goal" is shots, not goals. */
+  /** 1.26.2 — for the problem log: what Real's live team box held when a team pick couldn't be read (its teams against the game's, and
+   *  its columns) — so a report says whether the box was another game's, had no such column, or was missing. Never a value. */
+  const teamBoxTxt = game => { try { const tb = cur.liveTeamBox || []; if (!tb.length) return ' · no live team box'; return ` · live team box: teams ${tb.map(x => x.teamId).join('/')} (game ${game?.awayTeamId}/${game?.homeTeamId}), columns ${[...new Set(tb.flatMap(x => (x.statValues || []).map(v => v.label)))].slice(0, 30).join(',')}`; } catch { return ''; } };
   const isTeamStatMarket = mk => !!teamStatAlts(mk) && !/\b(goals?|points?|runs?|score)\b/i.test(String(mk).replace(/corners?|cards?|shots? on (goal|target)|goal ?kicks?|\b(sog|sot)\b|points? off|paint points|fast[- ]?break points|second[- ]chance points|home runs?/gi, ''));
   /** A team-stat pick (corners, cards, shots, hits, sacks…) as counted events still to come: { m: expected more, base: already there,
    *  L: the line, over } from its own projection — or null when it isn't one, or can't be read. */
@@ -6609,6 +6612,7 @@ Answer with the JSON object described by the response format.`;
         if (win?.what === 'rest of the game' || (a0 != null && pj <= a0 && !win)) rest = pj * k;                       // a rest-of-game number
         else { const ws0 = win ? win.s0 : 0, ws1 = win ? win.s1 : 1, had = e0 > ws0 ? (a0 != null ? a0 : (pj * (Math.min(e0, ws1) - ws0)) / (ws1 - ws0)) : 0; rest = Math.max(0, pj - had) * Math.min(1, wNow / wAt); } // what was still to come of it, scaled to the time left
       } else if (typ) rest = typ * (team ? 0.5 : 1) * wNow;
+      else if (!win && e >= 0.2) rest = (v / e) * wNow; // (1.26.2: no projection and no typical number for it — this game's own pace so far, once a fifth of it is played)
       else return null;
       if (typ) rest = Math.min(rest, typ * (team ? 0.5 : 1) * wNow * 2.5 + 1); // a projection can't make 40 rushing yards happen in a minute
       const label0 = (mk.match(TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown))[0]) || ['it'])[0].toLowerCase(), label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
@@ -8081,7 +8085,7 @@ Answer with the JSON object described by the response format.`;
             if (PART_GAME.test(`${t.market} ${shown}`)) noteOnce('Live tracker skips part-game markets', `${sport}: "${t.market}"`);
             else if (isProp) { const b = findBox(box, t.player); noteOnce('Prop the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, b ? 'box labels ' + Object.keys(statMap(b.statValues)).join(',') : `player "${t.player}" not found in the live box`); }
             else if (countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${sport}: team numbers ("${t.market}") wait for it`); // (1.26.1: not a pick the tracker can't read)
-            else noteOnce('Pick the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, `teams ${JSON.stringify(rec.names || rec.label)}`);
+            else noteOnce('Pick the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, `teams ${JSON.stringify(rec.names || rec.label)}${teamBoxTxt(game)}`);
           }
         }
         const over = /\bover\b/i.test(shown) || (isProp && !/under/i.test(shown) && t.pick !== 'under'), under = /\bunder\b/i.test(shown) || (isProp && t.pick === 'under' && !/over/i.test(shown)), L = isProp ? lineIn(shown) : pickLine(shown);
@@ -8175,7 +8179,7 @@ Answer with the JSON object described by the response format.`;
       const auto = o => { if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes
       if (pastHalfway(game) && !realHalf(half)) { auto({ kind: 'half', rerun: !!half }); return; }
       const base = rec;
-      if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`; })() : `teams ${JSON.stringify(namesOf(base))}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
+      if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`; })() : `teams ${JSON.stringify(namesOf(base))}${teamBoxTxt(game)}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
       // Beyond the pre-game reading and the halftime second look, a fresh read comes only when the live tracker shows the game
       // has really moved a shown pick (20+ points — a goal, a run, a scoreless stretch, a player stuck on a number). A score on
       // its own doesn't trigger one: the live lines already show where each pick stands. At most two a game, 10+ minutes apart.
