@@ -17,16 +17,20 @@ const at = { day: 'Tue', date: '2026-12-01', hm: '18:00', mins: 18 * 60 };
 check('a game in its 2nd quarter reads as live', T.classify('IND @ CLE Q2 5:32 22-33', at).state === 'live');
 check('a 7:30 PM tip-off reads as starting in 90 minutes', T.classify('BOS @ NYK 7:30 PM', at).inMin === 90, T.classify('BOS @ NYK 7:30 PM', at));
 check('a finished game reads as final', T.classify('LAL 101 GSW 99 Final', at).state === 'final');
+check('Real\'s spaced tip-off time is read', T.classify('15-6 Wolves 14-6 Trail Blazers 9 : 00 PM NBC POR by 2.5 1.4k', at).inMin === 180);
+check('Real\'s live cards read as live', ['104 Knicks 112 Bulls 4 : 43 4th 250.9k 9 - 0 in last 1:36', '55 Clippers 44 Suns Half AZFa 154.1k 1.6', '5 Jazz 6 Warriors 10 : 19 1st NBCS 33.2k'].every(t => T.gameLike(t) && T.classify(t, at).state === 'live'));
+check('a play card is not taken for a game', !T.gameLike('97-99 Q4 2:08 7.2 Blocked shot') && !T.gameLike('5-6 Q1 10:19 2.9 Two J. Green · 2 pt 1'));
+check('a final reads as final', T.classify('124 Pacers 107 Cavaliers Final 257.4k 6.4', at).state === 'final');
 check('tomorrow\'s game is not "soon"', T.classify('BOS @ NYK Tomorrow 7:30 PM', at).state === 'later');
 const picked = T.pickGames([{ sport: 'nba', url: 'a', state: 'live' }, { sport: 'nba', url: 'b', state: 'live' }, { sport: 'nhl', url: 'c', state: 'live' }, { sport: 'nba', url: 'd', state: 'scheduled', inMin: 20 }, { sport: 'nba', url: 'e', state: 'scheduled', inMin: 300 }], 3);
 check('live games first, a sport at a time (nba, nhl, then nba)', picked.map(g => g.url).join('') === 'acb', picked.map(g => g.url));
 
 // ---- a stand-in Real
-const teams = { 77: { sport: 'nba', a: { id: 1, key: 'IND', name: 'Pacers' }, h: { id: 2, key: 'CLE', name: 'Cavaliers' }, path: 'IndCleGame1', label: 'IND @ CLE Q2 5:32 22-33' },
-  88: { sport: 'nhl', a: { id: 3, key: 'TOR', name: 'Maple Leafs' }, h: { id: 4, key: 'MTL', name: 'Canadiens' }, path: 'TorMtlGame1', label: 'TOR @ MTL P2 12:00 1-2' } };
+const teams = { 77: { sport: 'nba', a: { id: 1, key: 'IND', name: 'Pacers' }, h: { id: 2, key: 'CLE', name: 'Cavaliers' }, path: 'IndCleGame1', label: '22 Pacers 33 Cavaliers 5 : 32 2nd 120.4k' },
+  88: { sport: 'nhl', a: { id: 3, key: 'TOR', name: 'Maple Leafs' }, h: { id: 4, key: 'MTL', name: 'Canadiens' }, path: 'TorMtlGame1', label: '1 Maple Leafs 2 Canadiens 12 : 00 2nd 40.1k' } };
 const gameOf = id => { const t = teams[id]; return { id, sport: t.sport, season: 2026, status: 'inprogress', awayTeamId: t.a.id, homeTeamId: t.h.id, awayTeam: t.a, homeTeam: t.h, dateTime: new Date(Date.now() - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 5, timeRemainingSeconds: 32, awayTeamScore: t.sport === 'nba' ? 22 : 1, homeTeamScore: t.sport === 'nba' ? 33 : 2, isClosed: false, gameEndDateTime: null }; };
 const sportPage = sport => `<!doctype html><title>${sport} | Real</title><body>${Object.values(teams).filter(t => t.sport === sport).map(t => `<a href="https://www.realapp.com/${t.path}">${t.label}</a>`).join('<br>')}
-  ${sport === 'nba' ? '<br><a href="https://www.realapp.com/BosNykGame1">BOS @ NYK Tomorrow 7:30 PM</a>' : ''}
+  ${sport === 'nba' ? '<br><a href="https://www.realapp.com/BosNykGame1">BOS @ NYK Tomorrow 7:30 PM</a><br><a href="https://www.realapp.com/PlayCardCode1">22-33 Q2 5:32 7.2 Blocked shot</a><br><a href="https://www.realapp.com/FinalGame01">124 Pacers 107 Cavaliers Final 257.4k</a>' : ''}
   <script>setTimeout(()=>fetch('https://web.realapp.com/home/${sport}/next',{headers:{'real-request-token':'t'}}),100)</script></body>`;
 const gamePage = id => `<!doctype html><html><head><title>Game | Real Sports App</title></head><body><h1>Game</h1><script>
   const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/${id}/sport/${teams[id].sport}/feed',{headers:{'real-request-token':'t'+Date.now()}}),300);

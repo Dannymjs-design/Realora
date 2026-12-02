@@ -100,10 +100,13 @@ const shimFor = (seed, version) => `(() => {
 /* ------------------------------------------------------------------ */
 /*  Finding games: Real's own sport pages, read like a visitor would     */
 /* ------------------------------------------------------------------ */
-const LIVE_RE = /\bQ[1-4]\b|\b[1-4](st|nd|rd|th)\b|\bP[1-3]\b|\bH[12]\b|\bOT\b|Top \d|Bot \d|Mid \d|End \d|\bEnd\b|Half|HT\b|\d{1,3}'|Set \d|\b\d{1,2}:\d{2}\s*(?:-|–)/;
-const TIME_RE = /\b(\d{1,2}):(\d{2})\s*(AM|PM)\b/i;
+const LIVE_RE = /\bQ[1-4]\b|\b[1-4](st|nd|rd|th)\b|\bP[1-3]\b|\bH[12]\b|\bOT\b|Top \d|Bot \d|Mid \d|End \d|\bEnd\b|Half|HT\b|\d{1,3}'|Set \d|\b\d{1,2}\s*:\s*\d{2}\s*(?:-|–)|\b\d{1,2} : \d{2} (?:[1-4](?:st|nd|rd|th)|OT)\b/;
+// Real spaces its clock and tip-off times out as "4 : 00 AM".
+const TIME_RE = /\b(\d{1,2})\s*:\s*(\d{2})\s*(AM|PM)\b/i;
+// Play and highlight cards are links too ("97-99 Q4 2:08 Blocked…"); they are not games.
+const PLAY_RE = /^\d+-\d+ [QPH]\d\b|^\d+-\d+ (?:Top|Bot|Mid|End) \d/;
 const FINAL_RE = /\bFinal\b|\bFT\b|\bF\/\d|\bPostponed\b|\bCanceled\b|\bCancelled\b/i;
-const gameLike = t => /\d ?: ?\d\d ?(AM|PM)|Final|\bFT\b|\d+'|\bQ\d|\bP\d|\bH\d|Top|Bot|\bEnd\b|Half|Set \d|\bF\/|pt\b/.test(t) && !/ · \d+[mhd]\b/.test(t) && t.length > 12;
+const gameLike = t => !PLAY_RE.test(t) && /\d\s*:\s*\d\d\s*(AM|PM)|\b[1-4](st|nd|rd|th)\b|Final|\bFT\b|\d+'|\bQ\d|\bP\d|\bH\d|Top|Bot|\bEnd\b|Half|Set \d|\bF\/|pt\b/.test(t) && !/ · \d+[mhd]\b/.test(t) && t.length > 12;
 function classify(text, now = chicago()) {
   if (FINAL_RE.test(text)) return { state: 'final' };
   const m = TIME_RE.exec(text);
@@ -121,7 +124,7 @@ async function scout(page, sports) {
       await page.goto(`https://www.realapp.com/${sport}`, { waitUntil: 'networkidle2', timeout: 45000 });
       await sleep(2500);
       const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].map(a => ({ h: a.href, t: (a.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 120) }))
-        .filter(a => /^https:\/\/www\.realapp\.com\/[A-Za-z0-9]{8,16}$/.test(a.h)));
+        .filter(a => /^https:\/\/www\.realapp\.com\/[A-Za-z0-9]{10,12}$/.test(a.h)));
       const seen = new Set();
       for (const a of links) if (gameLike(a.t) && !seen.has(a.h)) { seen.add(a.h); found.push({ sport, url: a.h, text: a.t, ...classify(a.t) }); }
       log(`scout ${sport}: ${seen.size} games on its page`);
