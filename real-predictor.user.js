@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.8
+// @version      1.23.9
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -154,7 +154,7 @@
    * reader (GET only), and hands back only the answers. Real's sign-in never leaves Real's page. */
   const bridge = { on: false, NS: '', app: false, ready: false, q: [], seq: 0, wait: new Map(), found: null };
   // (asked as soon as the page has its root element — at document start it may have none yet; until then the script counts as in the page)
-  let pageWorld = true;
+  let pageWorld = true, worldSeen = ''; // worldSeen: 'page' / 'beside' / 'unknown' (the probe never answered) — for the report
   const askWorld = () => {
     try {
       const k = 'rpw' + Math.random().toString(36).slice(2, 10), el = document.documentElement;
@@ -163,74 +163,90 @@
       s.textContent = `document.documentElement.setAttribute('data-${k}', typeof window['${k}'])`;
       (document.head || el).appendChild(s); s.remove();
       const seen = el.getAttribute(`data-${k}`); el.removeAttribute(`data-${k}`); try { delete W[k]; } catch { /* only a mark */ }
+      worldSeen = seen === null ? 'unknown' : seen === 'number' ? 'page' : 'beside';
       return seen === null || seen === 'number'; // (no answer — a page that runs no scripts of ours — counts as the same space, as before)
-    } catch { return true; }
+    } catch { worldSeen = 'unknown'; return true; }
   };
   /** The listener put into Real's page when the script runs beside it. Self-contained (it is sent to the page as text): no variable of the
    *  script's is reachable from it. Its messages are JSON strings on DOM events named after a random word (NS). */
   function pageAgent(NS, API) {
-    if (window[NS]) return; window[NS] = 1;
+    // (no mark on the page's window: the event names stay known only to the panel and this listener)
     const send = o => { try { document.dispatchEvent(new CustomEvent(NS + ':s', { detail: JSON.stringify(o) })); } catch (e) { /* only a message */ } };
-    const nf = window.fetch, nfb = nf.bind(window), own = new Map();
-    let hdrs = null, creds = null, reader = null, readerAt = 0, readerWhy = 'not looked for yet';
+    const nf = window.fetch, nfb = nf.bind(window), ownRes = new WeakSet(), inFlight = new Map(), ctls = new Map();
+    let hdrs = null, cookie = false, store = null, storeAt = 0, readerWhy = 'not looked for yet';
+    const isApi = u => { try { return new URL(u).origin === API; } catch (e) { return false; } }; // (Real's data server exactly — never a look-alike address)
     const how = h => (!h ? null : Object.keys(h).some(k => /^real-/i.test(k)) ? 'real' : Object.keys(h).some(k => /^authorization$/i.test(k)) ? 'auth' : null);
     const hobj = h => { if (!h) return null; if (Array.isArray(h)) { const o = {}; for (const kv of h) if (kv && kv.length >= 2) o[kv[0]] = kv[1]; return o; } if (typeof h.forEach === 'function') { const o = {}; h.forEach((v, k) => { o[k] = v; }); return o; } return typeof h === 'object' ? h : null; };
-    const seen = (url, h, cr) => {
-      if (own.has(url)) return; // (a read of the panel's own)
-      const w = how(h);
-      if (url.indexOf(API) === 0 && (w || cr === 'include')) { hdrs = w ? Object.assign({}, h) : {}; creds = w ? null : 'include'; } // (kept here, in Real's page)
-      send({ t: 'seen', url, how: w || (cr === 'include' ? 'creds' : 'bare') });
+    const KEEP_NOT = /^(content-type|content-length|real-turnstile-token)$/i; // (a GET carries none of these: never replayed)
+    const seen = (url, h, cr, method) => {
+      if (inFlight.get(url)) return; // (a read of the panel's own, through Real's reader, in flight)
+      const w = how(h), get = !method || /^get$/i.test(method);
+      if (get && isApi(url)) { // the sign-in, from Real's own GETs only — kept here, in Real's page
+        if (w) { hdrs = {}; for (const k of Object.keys(h)) if (!KEEP_NOT.test(k)) hdrs[k] = h[k]; }
+        else if (cr === 'include') cookie = true;
+      }
+      send({ t: 'seen', url, method: get ? 'GET' : String(method).toUpperCase(), how: w || (cr === 'include' ? 'creds' : 'bare') });
     };
     window.fetch = function (input, init) {
       try { const url = typeof input === 'string' ? input : input && (typeof input.url === 'string' ? input.url : typeof input.href === 'string' ? input.href : '') || '';
-        if (/realapp\.com/.test(url)) { let h = hobj(init && init.headers); if (!h && input && typeof input !== 'string' && input.headers) h = hobj(input.headers); seen(String(url), h, (init && init.credentials) || (input && typeof input !== 'string' && typeof input.credentials === 'string' ? input.credentials : null)); }
+        if (/realapp\.com/.test(url)) { let h = hobj(init && init.headers); if (!h && input && typeof input !== 'string' && input.headers) h = hobj(input.headers);
+          seen(String(url), h, (init && init.credentials) || (input && typeof input !== 'string' && typeof input.credentials === 'string' ? input.credentials : null), (init && init.method) || (input && typeof input !== 'string' && input.method) || 'GET'); }
       } catch (e) { /* never in Real's way */ }
       return nf.apply(this, arguments);
     };
     try {
       const XP = XMLHttpRequest.prototype, o0 = XP.open, s0 = XP.setRequestHeader, d0 = XP.send, sx = new WeakMap();
-      XP.open = function (m, u) { try { const x = String(u || ''); if (/realapp\.com/.test(x)) sx.set(this, { u: x, h: {} }); else sx.delete(this); } catch (e) { /* */ } return o0.apply(this, arguments); };
+      XP.open = function (m, u) { try { const x = String(u || ''); if (/realapp\.com/.test(x)) sx.set(this, { u: x, m: String(m || 'GET'), h: {} }); else sx.delete(this); } catch (e) { /* */ } return o0.apply(this, arguments); };
       XP.setRequestHeader = function (k, v) { try { const x = sx.get(this); if (x) x.h[k] = v; } catch (e) { /* */ } return s0.apply(this, arguments); };
-      XP.send = function () { try { const x = sx.get(this); if (x) { sx.delete(this); seen(x.u, x.h, this.withCredentials ? 'include' : null); } } catch (e) { /* */ } return d0.apply(this, arguments); };
+      XP.send = function () { try { const x = sx.get(this); if (x) { sx.delete(this); seen(x.u, x.h, this.withCredentials ? 'include' : null, x.m); } } catch (e) { /* */ } return d0.apply(this, arguments); };
     } catch (e) { /* never in Real's way */ }
     try {
       const RP = Response.prototype;
       for (const fn of ['json', 'text']) { const f0 = RP[fn]; if (typeof f0 !== 'function') continue;
-        RP[fn] = function () { try { const u = String(this.url || ''); if (own.has(u)) own.set(u, this.status); else if (/^https:\/\/(web|mobileweb)\.realapp\.com\//.test(u)) send({ t: 'answer', url: u, status: this.status }); } catch (e) { /* */ } return f0.apply(this, arguments); }; }
+        RP[fn] = function () { try { const u = String(this.url || ''); if (ownRes.has(this)) { /* the panel's own */ } else if (inFlight.get(u)) inFlight.set(u, Object.assign(inFlight.get(u), { st: this.status })); else if (/^https:\/\/(web|mobileweb)\.realapp\.com\//.test(u)) send({ t: 'answer', url: u, status: this.status }); } catch (e) { /* */ } return f0.apply(this, arguments); }; }
     } catch (e) { /* never in Real's way */ }
-    const findReader = () => { // Real's own reader, in Real's webpack modules (as the script does it when it runs in the page)
-      if (reader) return reader;
-      if (Date.now() - readerAt < 30000) return null;
-      readerAt = Date.now();
+    const findStore = () => { // Real's own reader: the store Real's page reads with (it adds Real's whole sign-in itself), found in Real's webpack modules
+      if (store) return store;
+      if (Date.now() - storeAt < 30000) return null;
+      storeAt = Date.now();
       try {
         const key = Object.keys(window).find(k => /^webpackChunk/.test(k)), arr = key && window[key];
         if (!arr || typeof arr.push !== 'function') { readerWhy = "Real's code isn't loaded yet"; return null; }
         let req = null; arr.push([[NS + Date.now()], {}, r => { req = r; }]);
         if (typeof req !== 'function' || !req.m) { readerWhy = "Real's code didn't hand its modules over"; return null; }
         const has = (f, ...w) => { try { const t = Function.prototype.toString.call(f); return w.every(x => t.indexOf(x) >= 0); } catch (e) { return false; } };
-        for (const id of Object.keys(req.m)) { if (!has(req.m[id], 'RealRequestToken', 'RealSessionToken', 'no-cache')) continue; const ex = req(id) || {};
-          for (const k of Object.keys(ex)) if (typeof ex[k] === 'function' && has(ex[k], 'RealRequestToken')) { reader = ex[k]; readerWhy = 'found'; return reader; } }
+        for (const id of Object.keys(req.m)) { if (!has(req.m[id], 'ApiEndpoint', 'publicUrl', 'MobileWebApiEndpoint')) continue; let ex = null; try { ex = req(id); } catch (e) { continue; }
+          for (const k of Object.keys(ex || {})) { const v = ex[k]; if (v && typeof v === 'object' && typeof v.GetUrl === 'function' && v.Game && typeof v.Game.Get === 'function') { store = v; readerWhy = 'found'; return store; } } }
         readerWhy = "Real's reader wasn't found in its code";
       } catch (e) { readerWhy = "Real's reader couldn't be looked for"; }
       return null;
     };
-    const mine = url => { own.set(url, 0); setTimeout(() => own.delete(url), 60000); };
+    const path = u => String(u).replace(/^https:\/\/(web|mobileweb)\.realapp\.com/, '');
     document.addEventListener(NS + ':p', e => {
       let m; try { m = JSON.parse(e.detail); } catch (x) { return; }
-      if (!m || typeof m.url !== 'string' && m.t !== 'find') return;
-      if (m.t === 'find') { send({ t: 'found', ok: !!findReader(), why: readerWhy }); return; }
-      if (m.url.indexOf(API) !== 0) return; // (Real's data only)
-      if (m.t === 'get') { // with the sign-in Real's page used, GET only
-        if (!hdrs && !creds) { send({ t: 'got', id: m.id, status: -1 }); return; }
-        mine(m.url);
-        nfb(m.url, Object.assign({ method: 'GET', headers: hdrs || {} }, creds ? { credentials: creds } : {})).then(r => r.text().then(body => send({ t: 'got', id: m.id, status: r.status, ct: r.headers.get('content-type') || '', ra: r.headers.get('retry-after') || '', body })))
-          .catch(x => send({ t: 'got', id: m.id, status: 0, err: String(x && x.message || x).slice(0, 80) }));
+      if (!m || typeof m !== 'object') return;
+      if (m.t === 'find') { const st = findStore(); send({ t: 'found', ok: !!st, why: readerWhy, signed: !!(st && st.HasAuthInfo) }); return; }
+      if (m.t === 'abort') { const c = ctls.get(m.id); if (c) { ctls.delete(m.id); try { c.abort(); } catch (x) { /* */ } } return; }
+      if (typeof m.url !== 'string' || !isApi(m.url)) return; // (Real's data server only)
+      if (m.t === 'get') { // with the sign-in Real's page used (its headers, or its cookies when that is what the panel asks for), GET only
+        const useCookie = m.how === 'creds';
+        if (useCookie ? !cookie : !hdrs) { send({ t: 'got', id: m.id, status: -1 }); return; }
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null; if (ctl) ctls.set(m.id, ctl);
+        nfb(m.url, Object.assign({ method: 'GET' }, useCookie ? { credentials: 'include' } : { headers: hdrs }, ctl ? { signal: ctl.signal } : {}))
+          .then(r => { ownRes.add(r); return r.text().then(body => send({ t: 'got', id: m.id, status: r.status, ct: r.headers.get('content-type') || '', ra: r.headers.get('retry-after') || '', body })); })
+          .catch(x => send({ t: 'got', id: m.id, status: 0, err: String(x && x.message || x).slice(0, 80) }))
+          .then(() => ctls.delete(m.id));
       } else if (m.t === 'read') { // through Real's own reader, GET only
-        const fn = findReader();
-        if (!fn) { send({ t: 'read', id: m.id, status: -1 }); return; }
-        mine(m.url);
-        Promise.resolve().then(() => fn(m.url, { method: 'GET' })).then(j => send({ t: 'read', id: m.id, status: 200, body: JSON.stringify(j) }))
-          .catch(x => send({ t: 'read', id: m.id, status: +(x && x.statusCode) || own.get(m.url) || 0, err: String(x && x.message || x).slice(0, 80) }));
+        const st = findStore();
+        if (!st) { send({ t: 'read', id: m.id, status: -1 }); return; }
+        const p = path(m.url), urls = [API + p, 'https://mobileweb.realapp.com' + p];
+        for (const u of urls) inFlight.set(u, { n: ((inFlight.get(u) || {}).n || 0) + 1 });
+        const done = () => setTimeout(() => { for (const u of urls) { const f = inFlight.get(u); if (f && f.n > 1) f.n--; else inFlight.delete(u); } }, 2000);
+        const ctl = typeof AbortController === 'function' ? new AbortController() : null; if (ctl) ctls.set(m.id, ctl);
+        Promise.resolve().then(() => st.Game.Get(p, ctl ? { signal: ctl.signal } : {}))
+          .then(j => send({ t: 'read', id: m.id, status: 200, body: j === undefined ? 'null' : JSON.stringify(j) }))
+          .catch(x => send({ t: 'read', id: m.id, status: +(x && x.statusCode) || urls.map(u => (inFlight.get(u) || {}).st).find(Boolean) || 0, err: String(x && x.message || x).slice(0, 80) }))
+          .then(() => { ctls.delete(m.id); done(); });
       }
     });
     send({ t: 'ready', app: Object.keys(window).some(k => /^webpackChunk/.test(k)) });
@@ -244,28 +260,30 @@
     if (!bridge.ready) { if (bridge.q.length < 500) bridge.q.push(m); return; }
     try {
       if (m.t === 'seen') { const h = m.how === 'real' ? { 'real-seen': '1' } : m.how === 'auth' ? { authorization: '1' } : null, cr = m.how === 'creds' ? 'include' : null; // (which kind of sign-in only: its value stays in Real's page)
-        seePage(m.url, h, cr); if (String(m.url).startsWith(API)) sawAppRequest(m.url, h, cr); }
+        seePage(m.url, h, cr); if (String(m.url).startsWith(API)) sawAppRequest(m.url, m.method && m.method !== 'GET' ? null : h, m.method && m.method !== 'GET' ? null : cr); } // (a sign-in only from Real's GETs)
       else if (m.t === 'answer') heardAnswer(m.url, m.status);
     } catch { /* only listening */ }
   }
   const toPage = o => { try { document.dispatchEvent(new CustomEvent(bridge.NS + ':p', { detail: JSON.stringify(o) })); } catch { /* the read is given up by its time limit */ } };
   /** A GET with the sign-in Real's page used, made in Real's page (the script never holds it): a Response-shaped answer. */
-  function bridgeFetch(url) {
+  function bridgeFetch(url, init) {
     return new Promise((res, rej) => {
-      const id = ++bridge.seq;
+      const id = ++bridge.seq, sig = init && init.signal;
+      if (sig) sig.addEventListener('abort', () => { if (bridge.wait.delete(id)) { toPage({ t: 'abort', id }); rej(new Error('aborted')); } }, { once: true }); // (given up: stopped in the page too)
       bridge.wait.set(id, m => {
         if (m.status === -1) { rej(new Error('no sign-in heard in the page')); return; }
         if (!m.status) { rej(new Error(m.err || 'network error')); return; }
         res({ status: m.status, ok: m.status >= 200 && m.status < 300, headers: { get: k => (/content-type/i.test(k) ? m.ct || null : /retry-after/i.test(k) ? m.ra || null : null) }, json: async () => JSON.parse(m.body), text: async () => m.body });
       });
-      toPage({ t: 'get', id, url: String(url) });
+      toPage({ t: 'get', id, url: String(url), how: init && init.credentials === 'include' ? 'creds' : 'hdrs' }); // (the script's rule decides: headers, or cookies until Real refuses them)
     });
   }
   /** Real's own reader, used in Real's page: the answer, or an error with Real's status (as Real's reader throws it). */
-  function bridgeRead(url) {
+  function bridgeRead(url, opts) {
     return new Promise((res, rej) => {
-      const id = ++bridge.seq;
-      bridge.wait.set(id, m => (m.status === 200 ? res(JSON.parse(m.body)) : rej(Object.assign(new Error(m.err || 'Request failed'), { statusCode: m.status > 0 ? m.status : 0 }))));
+      const id = ++bridge.seq, sig = opts && opts.signal;
+      if (sig) sig.addEventListener('abort', () => { if (bridge.wait.delete(id)) { toPage({ t: 'abort', id }); rej(new Error('aborted')); } }, { once: true });
+      bridge.wait.set(id, m => { if (m.status === 200) { try { res(JSON.parse(m.body ?? 'null')); } catch (e) { rej(e); } } else rej(Object.assign(new Error(m.err || 'Request failed'), { statusCode: m.status > 0 ? m.status : 0 })); });
       toPage({ t: 'read', id, url: String(url) });
     });
   }
@@ -325,12 +343,15 @@
       if (host === new URL(API).host || /^mobileweb\./.test(host)) heardRequest(); // (in the way of Real's page after all: no late start)
     } catch { /* counting only */ }
   }
-  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · Real's own reader: ${realFn ? (Date.now() - clientOff < 60000 ? 'found, refused just now' : `found (${clientOk.size} kinds of read answered through it)`) : realFnWhy} · its reads Real refused: ${pageNet.refused} · answers Real's page read: ${pageNet.answers} · the panel started ${startTxt()} · it runs ${bridge.on ? "beside Real's page (Tampermonkey's own space — it listens and reads through a listener it put in the page)" : pageWorld ? "in Real's page" : "beside Real's page, without a way in"}`;
+  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · Real's own reader: ${realFn ? `${Date.now() - clientOff < 60000 ? 'found, refused just now' : `found (${clientOk.size} kinds of read answered through it)`}${realSigned() === true ? ", Real's page signed in" : realSigned() === false ? ", Real's page NOT signed in" : ''}` : realFnWhy} · its reads Real refused: ${pageNet.refused} · answers Real's page read: ${pageNet.answers} · the panel started ${startTxt()} · it runs ${bridge.on ? "beside Real's page (Tampermonkey's own space — it listens and reads through a listener it put in the page)" : worldSeen === 'page' ? "in Real's page" : worldSeen === 'unknown' ? "— couldn't tell where (the page ran no script of the panel's; taken as in Real's page)" : worldSeen === 'beside' ? "beside Real's page, without a way in" : "in Real's page (not asked yet)"}`;
   /** How the script started against Real's page (1.23.4): in time (it hears Real's page), late (Real's code ran first — see checkLate), or not known yet. */
   const startTxt = () => (lateSeen ? `LATE — after Real's page had loaded (page ${pageStart.ready}${pageStart.app ? ", Real's app already running" : ''}${pageStart.reads ? `, ${pageStart.reads} of Real's reads already made` : ''}${pageStart.nav ? `, this load: ${pageStart.nav}` : ''}) · ${lateAct || 'not reloaded'}` : heardCount() ? 'in time' : `— nothing heard yet (page ${pageStart.ready}${pageStart.nav ? `, this load: ${pageStart.nav}` : ''})`);
   /** One request the app made to Real: keep its sign-in (for our own GETs) and note which game page asked for its feed. */
-  function sawAppRequest(url, h, creds) {
+  const KEEP_NOT = /^(content-type|content-length|real-turnstile-token)$/i; // (a GET carries none of these: never replayed)
+  function sawAppRequest(url, h, creds, method) {
     if (!url || !url.startsWith(API)) return;
+    if (method && !/^get$/i.test(method)) { h = null; creds = null; } // (the sign-in only from Real's own GETs: a PUT or POST carries a Turnstile token the panel must never replay)
+    if (h) { const o = {}; for (const k of Object.keys(h)) if (!KEEP_NOT.test(k)) o[k] = h[k]; h = o; }
     // Real's sign-in: its own "real-…" headers, or an Authorization header (1.23.4); or, when the app signs with cookies only, the cookies —
     // the script then reads the way the app does (credentials: include), until Real refuses that
     const how = signHow(h), cookie = !how && creds === 'include' && credsFailed < 3;
@@ -352,11 +373,12 @@
         let h = headersObj(init && init.headers);
         if (!h && input && typeof input !== 'string' && input.headers) h = headersObj(input.headers);
         const creds = (init && init.credentials) || (input && typeof input !== 'string' && typeof input.credentials === 'string' ? input.credentials : null);
+        const method = (init && init.method) || (input && typeof input !== 'string' && input.method) || 'GET';
         seePage(url, h, creds);
-        if (url.startsWith(API)) sawAppRequest(url, h, creds);
+        if (url.startsWith(API)) sawAppRequest(url, h, creds, method);
       }
     } catch { /* never get in the app's way */ }
-    return nativeFetch(input, init);
+    return pageFetch(input, init); // (the world's own fetch, never the bridge: only the script's own reads go through that)
   }
   try { W.fetch = wrappedFetch; } catch { /* ignore */ }
   // …and the same for anything the app sends with XMLHttpRequest. Only listened to: the request goes out exactly as the app made it.
@@ -364,9 +386,9 @@
     const XP = W.XMLHttpRequest && W.XMLHttpRequest.prototype, open0 = XP && XP.open, set0 = XP && XP.setRequestHeader, send0 = XP && XP.send;
     if (open0 && set0 && send0) {
       const seenX = new WeakMap(); // per request, out of the page's sight (nothing is added to the app's own objects)
-      XP.open = function (method, url) { try { const u = String(url || ''); if (/realapp\.com/.test(u)) seenX.set(this, { url: u, h: {} }); else seenX.delete(this); } catch { /* ignore */ } return open0.apply(this, arguments); };
+      XP.open = function (method, url) { try { const u = String(url || ''); if (/realapp\.com/.test(u)) seenX.set(this, { url: u, m: String(method || 'GET'), h: {} }); else seenX.delete(this); } catch { /* ignore */ } return open0.apply(this, arguments); };
       XP.setRequestHeader = function (k, v) { try { const x = seenX.get(this); if (x) x.h[k] = v; } catch { /* ignore */ } return set0.apply(this, arguments); };
-      XP.send = function () { try { const x = seenX.get(this); if (x) { seenX.delete(this); const creds = this.withCredentials ? 'include' : null; seePage(x.url, x.h, creds); if (x.url.startsWith(API)) sawAppRequest(x.url, x.h, creds); } } catch { /* ignore */ } return send0.apply(this, arguments); };
+      XP.send = function () { try { const x = seenX.get(this); if (x) { seenX.delete(this); const creds = this.withCredentials ? 'include' : null; seePage(x.url, x.h, creds); if (x.url.startsWith(API)) sawAppRequest(x.url, x.h, creds, x.m); } } catch { /* ignore */ } return send0.apply(this, arguments); };
     }
   } catch { /* never get in the app's way */ }
 
@@ -378,7 +400,7 @@
    *    and tells a late start for sure — never a value, only the address;
    *  - the page is reloaded once, by itself, when that can't disturb anything (`lateReload`), and the panel says plainly what happened. */
   // Real's own reader (see realClient), declared here: the late start below asks for it from the script's first moment
-  let realFn = null, realFnTried = 0, realFnWhy = 'not looked for yet', clientOff = 0, clientOkAt = 0;
+  let realFn = null, realFnTried = 0, realFnWhy = 'not looked for yet', clientOff = 0, clientOkAt = 0, realSigned = () => null; // (realSigned: whether Real's page has its account sign-in — yes / no only)
   const ownStatus = new Map(); // the HTTP status of the reader's own answers (Real's reader drops it when an error's body isn't Real's JSON)
   const clientOk = new Set(), clientNo = new Set(); // path patterns Real answered / refused through it (the same rule as a borrowed sign-in's)
   const ownUrls = new Map(); // the reader's answers are the script's own, not Real's page reading (url → how many in flight)
@@ -550,7 +572,7 @@
     realFnTried = Date.now();
     if (bridge.on) { // beside the page: the page's listener looks for it there (it answers at once)
       bridge.found = null; toPage({ t: 'find' });
-      if (bridge.found && bridge.found.ok) { realFn = bridgeRead; realFnWhy = 'found'; return realFn; }
+      if (bridge.found && bridge.found.ok) { realFn = bridgeRead; realFnWhy = 'found'; realSigned = () => (bridge.found ? !!bridge.found.signed : null); return realFn; }
       realFnWhy = bridge.found ? String(bridge.found.why || 'not found') : "the listener in Real's page didn't answer";
       return null;
     }
@@ -561,10 +583,21 @@
       arr.push([['realPredictor' + Date.now()], {}, r => { req = r; }]); // (webpack hands its require to a chunk's start-up function — nothing is added)
       if (typeof req !== 'function' || !req.m) { realFnWhy = "Real's code didn't hand its modules over"; return null; }
       const has = (f, ...w) => { try { const t = Function.prototype.toString.call(f); return w.every(x => t.includes(x)); } catch { return false; } };
+      // 1.23.9 — the store Real's page reads with (module: `new ApiDalStore(ApiEndpoint, { publicUrl: MobileWebApiEndpoint })`): its dals'
+      // Get adds Real's WHOLE sign-in — the account part (real-auth-info) as well as the request and session parts. Calling the bare request
+      // function under it (1.23.6–1.23.8) left the account part out, and Real answered 401 (the report's "Real refused a read … through
+      // Real's own reader"). The store also picks Real's signed-out server for a page that isn't signed in, as Real's page does.
       for (const id of Object.keys(req.m)) {
-        if (!has(req.m[id], 'RealRequestToken', 'RealSessionToken', 'no-cache')) continue;
-        const ex = req(id) || {};
-        for (const k of Object.keys(ex)) { const v = ex[k]; if (typeof v === 'function' && has(v, 'RealRequestToken')) { realFn = v; realFnWhy = 'found'; return v; } }
+        if (!has(req.m[id], 'ApiEndpoint', 'publicUrl', 'MobileWebApiEndpoint')) continue;
+        let ex = null; try { ex = req(id); } catch { continue; }
+        for (const k of Object.keys(ex || {})) {
+          const st = ex[k];
+          if (st && typeof st === 'object' && typeof st.GetUrl === 'function' && st.Game && typeof st.Game.Get === 'function') {
+            realFn = (url, o = {}) => st.Game.Get(String(url).replace(/^https:\/\/(web|mobileweb)\.realapp\.com/, ''), o.signal ? { signal: o.signal } : {});
+            realSigned = () => { try { return !!st.HasAuthInfo; } catch { return null; } };
+            realFnWhy = 'found'; return realFn;
+          }
+        }
       }
       realFnWhy = "Real's reader wasn't found in its code";
     } catch (e) { realFnWhy = `Real's reader couldn't be looked for (${String(e && e.message || e).slice(0, 60)})`; }
@@ -578,11 +611,12 @@
     netTally('GET', new URL(API).host); // (only ever GET — Real's reader is asked for GET, so it sends no body and nothing else)
     let timedOut = false;
     const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
-    ownUrls.set(url, (ownUrls.get(url) || 0) + 1); ownStatus.delete(url);
+    const alt = 'https://mobileweb.realapp.com' + path, mark = u => ownUrls.set(u, (ownUrls.get(u) || 0) + 1); // (the store may read Real's signed-out server instead)
+    mark(url); mark(alt); ownStatus.delete(url); ownStatus.delete(alt);
     let j = null, st = 0, err = null;
     try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
-    catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
-    finally { setTimeout(() => { const n = (ownUrls.get(url) || 1) - 1; if (n > 0) ownUrls.set(url, n); else { ownUrls.delete(url); ownStatus.delete(url); } }, 2000); }
+    catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || ownStatus.get(alt) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
+    finally { setTimeout(() => { for (const u of [url, alt]) { const n = (ownUrls.get(u) || 1) - 1; if (n > 0) ownUrls.set(u, n); else { ownUrls.delete(u); ownStatus.delete(u); } } }, 2000); }
     if (timedOut || (err && ctl?.signal.aborted)) return null; // (given up: neither answered nor refused)
     if (st === 429) {
       if (tries >= 3) { note('Real rate limit', pat); return null; }

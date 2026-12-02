@@ -21,8 +21,9 @@ const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', 
 const page = (title, gid) => `<!doctype html><html><head><title>${title}</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];
 var nodeFetch = (function () { var r = self; var t = r.fetch; return t; })();
-async function realRequest(e, o) { /* RealRequestToken RealSessionToken no-cache */ o = o || {}; var y = { method: o.method || 'GET', cache: 'no-cache', headers: { Accept: 'application/json', 'real-device-uuid': 'u', 'real-request-token': 't' + Date.now(), 'real-session-token': 'sess' } }; if (o.signal) y.signal = o.signal; var v = await nodeFetch(e, y), C = await v.json(); if (v.ok) return C; var err = new Error('Request failed'); err.statusCode = v.status; throw err; }
-var req = function (id) { return String(id) === '58872' ? { Z: realRequest } : {}; }; req.m = { 101: function () {}, 58872: function () { /* RealRequestToken RealSessionToken no-cache */ } };
+async function realRequest(e, o) { /* RealRequestToken RealSessionToken no-cache */ o = o || {}; var y = { method: o.method || 'GET', cache: 'no-cache', headers: Object.assign({ Accept: 'application/json', 'real-device-uuid': 'u', 'real-request-token': 't' + Date.now(), 'real-session-token': 'sess' }, o.headers || {}) }; if (o.signal) y.signal = o.signal; var v = await nodeFetch(e, y), C = await v.json(); if (v.ok) return C; var err = new Error('Request failed'); err.statusCode = v.status; throw err; }
+var store = { HasAuthInfo: true, GetUrl: function () { return 'https://web.realapp.com'; } }; store.Game = { Get: function (p, t) { return realRequest('https://web.realapp.com' + p, Object.assign({ method: 'GET', headers: { 'real-auth-info': 'u!d!t' } }, t || {})); } };
+var req = function (id) { return String(id) === '68822' ? { Z: store } : String(id) === '58872' ? { Z: realRequest } : {}; }; req.m = { 101: function () {}, 58872: function () { /* RealRequestToken RealSessionToken no-cache */ }, 68822: function () { /* new ApiDalStore(ApiEndpoint, { publicUrl: MobileWebApiEndpoint }) */ } };
 self.webpackChunkreal.push = function (d) { if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
 setTimeout(function () { realRequest('https://web.realapp.com/games/${gid}/sport/nba/feed'); }, 150);
 setInterval(function () { realRequest('https://web.realapp.com/livefeed/all/feed'); }, 2000);
@@ -47,7 +48,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
         const path = u.split('?')[0]; let body = {};
-        if (!/\/feed$/.test(path)) reads.push({ path: path.replace('https://web.realapp.com', ''), token: !!r.headers()['real-request-token'], session: !!r.headers()['real-session-token'], method: r.method() });
+        if (!/\/feed$/.test(path)) reads.push({ path: path.replace('https://web.realapp.com', ''), token: !!r.headers()['real-request-token'], session: !!r.headers()['real-session-token'], auth: !!r.headers()['real-auth-info'], method: r.method() });
         if (/\/games\/77\/sport\/nba\/(light|feed)$/.test(path)) body = { game: ind };
         else if (/\/games\/88\/sport\/nba\/(light|feed)$/.test(path)) body = { game: cha };
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
@@ -85,7 +86,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await t2.runLate();
   await sleep(14000);
   const mine2 = t2.reads.filter(x => /\/games\/88\//.test(x.path));
-  check('late beside the page: the panel reads this game through Real\'s own reader in the page — GET, Real\'s own sign-in on each read', mine2.length >= 1 && mine2.every(x => x.method === 'GET' && x.token && x.session), mine2.slice(0, 3));
+  check('late beside the page: the panel reads this game through Real\'s own reader in the page — GET, Real\'s own sign-in on each read', mine2.length >= 1 && mine2.every(x => x.method === 'GET' && x.token && x.session && x.auth), mine2.slice(0, 3));
   txt = await root(t2.pg);
   check('…no "can\'t read Real" and no waiting for Real\'s sign-in', !/Can't read Real on this tab/.test(txt) && !/Waiting for Real's sign-in/.test(txt), (txt.match(/^.{0,140}/) || [''])[0]);
   const st2 = JSON.parse(await t2.pg.evaluate(() => sessionStorage.getItem('gm') || '{}'));

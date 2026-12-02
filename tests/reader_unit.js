@@ -17,16 +17,21 @@ Object.defineProperty(globalThis, 'performance', { configurable: true, writable:
 class FakeResponse { constructor(url) { this.url = url; } json() { return Promise.resolve({}); } }
 
 /** A stand-in of Real's page code: its webpack chunk list and, when `reader`, the module whose function reads Real with Real's sign-in. */
-function realCode({ reader = true, answer, win } = {}) {
+function realCode({ reader = true, answer, win, signed = true } = {}) {
   const calls = [];
   async function realRequest(url, opts) { /* headers: RealRequestToken, RealSessionToken; cache: 'no-cache' */
-    calls.push({ url, method: (opts && opts.method) || 'GET', signal: !!(opts && opts.signal) });
+    calls.push({ url, method: (opts && opts.method) || 'GET', signal: !!(opts && opts.signal), auth: !!(opts && opts.headers && opts.headers['real-auth-info']) });
     const r = await answer(url, calls.length);
     if (r && r.__status) { const e = new Error('Request failed'); e.statusCode = r.__status; throw e; }
     return r;
   }
-  const m = { 101: function other() { /* a module about colours */ }, ...(reader ? { 58872: function readerModule() { /* RealRequestToken RealSessionToken no-cache */ } } : {}) };
-  const req = id => (String(id) === '58872' && reader ? { Z: realRequest } : {}); req.m = m;
+  // Real's store (ApiDalStore): its dals' Get puts Real's account sign-in (real-auth-info) on top of the request function's own headers, and
+  // reads Real's signed-out server when the page isn't signed in — as Real's DalBase.Request does
+  const store = { get HasAuthInfo() { return signed; }, GetUrl: ({ method }) => (!signed && method === 'GET' ? 'https://mobileweb.realapp.com' : 'https://web.realapp.com') };
+  store.Game = { Get: (p, t = {}) => realRequest(`${store.GetUrl({ method: 'GET' })}${p}`, { method: 'GET', headers: signed ? { 'real-auth-info': 'u!d!t' } : {}, ...t }) };
+  const m = { 101: function other() { /* a module about colours */ }, 58872: function requestModule() { /* RealRequestToken RealSessionToken no-cache — the bare request function: never used alone */ },
+    ...(reader ? { 68822: function storeModule() { /* new ApiDalStore(ApiEndpoint, { publicUrl: MobileWebApiEndpoint }) */ } } : {}) };
+  const req = id => (String(id) === '68822' && reader ? { Z: store } : String(id) === '58872' ? { Z: realRequest } : {}); req.m = m;
   let pushes = 0;
   const chunks = []; chunks.push = function (d) { pushes++; if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
   return { chunks, calls, pushes: () => pushes };
@@ -49,9 +54,9 @@ const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(()
       const { S } = tab({ code });
       const j = await within(S.realGetRaw('/games/1/sport/nba/light'));
       check('no sign-in heard: Real\'s own reader reads it — the answer comes back', j && j.game && j.game.id === 1, j);
-      check('…GET only, to Real\'s data host, with a way to give up (an abort signal)', code.calls.length === 1 && code.calls[0].method === 'GET' && code.calls[0].url === 'https://web.realapp.com/games/1/sport/nba/light' && code.calls[0].signal, code.calls);
+      check('…GET only, to Real\'s data host, with Real\'s whole sign-in (its account part too, added by Real\'s store) and a way to give up', code.calls.length === 1 && code.calls[0].method === 'GET' && code.calls[0].url === 'https://web.realapp.com/games/1/sport/nba/light' && code.calls[0].signal && code.calls[0].auth, code.calls);
       check('…the panel can read (no "waiting for Real\'s sign-in")', S.canRead() === true);
-      check('…the report says the reader was found — and nothing of a sign-in', /Real's own reader: found \(1 kinds of read answered through it\)/.test(S.pageNetLine()) && !/token|sess/i.test(S.pageNetLine()), S.pageNetLine().split(' · ').slice(2, 4).join(' · '));
+      check('…the report says the reader was found and Real\'s page is signed in — and nothing of a sign-in', /Real's own reader: found \(1 kinds of read answered through it\), Real's page signed in/.test(S.pageNetLine()) && !/token|sess/i.test(S.pageNetLine()), S.pageNetLine().split(' · ').slice(2, 4).join(' · '));
       await within(S.realGetRaw('/games/1/sport/nba/stats'));
       check('…Real\'s code is looked into once, not on every read', code.pushes() === 1, code.pushes());
     }
@@ -163,6 +168,12 @@ const within = (p, ms = 3000) => Promise.race([p, new Promise(r => setTimeout(()
       await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
       const j = await within(S.realGetRaw('/games/1/sport/nba/light'));
       check('started in time (no Real code yet): the borrowed sign-in, as ever', j && j.ok === 1 && /Real's own reader: Real's code isn't loaded yet|Real's own reader: not looked for yet/.test(S.pageNetLine()), S.pageNetLine().split(' · ')[2]);
+    }
+    { // a page Real hasn't signed in: Real's store reads Real's signed-out server, as Real's page does — and the report says so
+      const code = realCode({ signed: false, answer: async u => (/mobileweb/.test(u) ? { ok: 'public' } : { __status: 401 }) });
+      const { S } = tab({ code });
+      const j = await within(S.realGetRaw('/home/nba/day/next?cohort=0&day=2026-12-02'));
+      check('a page Real hasn\'t signed in: the store reads Real\'s signed-out server (no account sign-in), and the report says the page isn\'t signed in', j && j.ok === 'public' && /mobileweb/.test(code.calls[0].url) && !code.calls[0].auth && /Real's page NOT signed in/.test(S.pageNetLine()), { call: code.calls[0], line: S.pageNetLine().split(' · ')[2] });
     }
   } finally { Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: realPerf }); }
   done();
