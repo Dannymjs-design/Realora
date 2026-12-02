@@ -105,7 +105,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('4. the panel says the two readings disagree', s.warn.some(w => /This reading disagrees with (a pick|\d+ picks) from the pre-game reading/.test(w)), (s.warn.find(w => /disagrees/.test(w)) || '').slice(0, 150));
   // 1.21, one row per bet: Over 4.5 isn't repeated on the watch list (its safer line Over 3.5 is a row, and it's the other side of a pick you may hold) — the pre-game pick's row says so instead
   check('4. …Over 4.5 is not repeated on the watch list', !s.watch.some(w => /Over 4\.5/.test(w)), s.watch.map(w => w.slice(0, 80)));
-  check('4. …and keeps the pre-game pick in view, tracked live, saying the latest reading takes the other side', s.earlier.some(e => /Your pre-game picks this reading disagrees with/.test(e) && /Under 3\.5 80% ?· the latest reading takes the other side: Over 3\.5 \(\d+%\) ?Live: 3 so far, room for 0 more/.test(e)), (s.earlier.find(e => /disagrees/.test(e)) || '').slice(0, 220));
+  check('4. …and keeps the pre-game pick in view, tracked live, saying the latest reading takes the other side', s.earlier.some(e => /Your pre-game picks this reading disagrees with/.test(e) && /Under 3\.5 B- 80% ?· the latest reading takes the other side: Over 3\.5 \(\d+%\) ?Live: 3 so far, room for 0 more/.test(e)), (s.earlier.find(e => /disagrees/.test(e)) || '').slice(0, 220));
   check('both readings keep their own tab', s.tabs.join('|') === 'Pre-game|Live', s.tabs.join('|'));
   const more = s.trk.map(x => +(x.match(/expected ~(\d\.\d) more/) || [])[1]).filter(Number.isFinite);
   check('1. no live line expects more than about 2.4 more goals in total', more.length > 0 && Math.max(...more) <= 2.45, more.join(' '));

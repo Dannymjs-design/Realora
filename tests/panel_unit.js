@@ -1,42 +1,69 @@
 // Panel wording checks without a browser (the panel is built as text first):
-//  • issue 3 from ATA @ LEC — "4 picks have slipped" listed only 3: now all are listed, or the rest are counted ("and 3 more");
-//  • the Total / Spread tiles show the whole game's line in goals / points — not corners, a half, or one team's total;
+//  • issue 3 from ATA @ LEC — "4 picks have slipped" listed only 3. 1.22 took the slipped box away on purpose (with the meter and the
+//    "~X% now"): every pick the game went against stays on the panel as its own card — its grade as read, an edge in that grade's
+//    colour, a line in words saying how it's going, ✓ / ✗ once settled — so none can go missing from a list. slippedOf (the old
+//    rule, still in the script) is checked to find every one of them;
+//  • the Total / Spread tiles show the whole game's line in goals / points — not corners, a half, or one team's total — with its grade;
 //  • while a fresh read is made, the reading on screen stays up (with a line saying what's happening) instead of going blank.
 const { load, check, done } = require('./_script');
-const S = load(['predHtml', 'andMore', 'cur', 'view', 'settings', 'trackPick'], { settings: { minConf: 60, auto: true } });
+const S = load(['predHtml', 'andMore', 'cur', 'view', 'settings', 'trackPick', 'liveOf', 'slippedOf', 'gradeOf', 'confClass'], { settings: { minConf: 60, auto: true } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', ...more });
 const reading = team_picks => ({ at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null, model: 'claude-sonnet-5-5', cost: 0.1,
   pred: { summary: 'Tight, low-scoring game expected.', winner: { team: 'ATA', win_probability: 52, projected_score: 'ATA 1 - LEC 1' }, projected_points: { away: 1.4, home: 1.1 }, team_picks, player_props: [], player_projections: [], poll_picks: [], key_factors: [], risks: [] } });
 const live = (a, h, min) => ({ id: 61698, sport: 'soccer', status: 'inprogress', period: 1, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, periodName: 'H1' });
+const final = (a, h) => ({ id: 61698, sport: 'soccer', status: 'final', period: 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, periodName: 'FT' });
 const show = (rec, game) => { S.cur.data = rec; S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.game = game; S.cur.sport = 'soccer'; S.cur.phase = 'done'; S.view.tab = 'team'; return S.predHtml(); };
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+// the pick cards (not the Top picks rows, whose rank comes before the pick), and what each says
+const cards = html => html.split('<div class="row').slice(1).filter(r => !/class="rk"/.test(r.split('<div class="pick">')[0]));
+const cardOf = (html, market, pick) => cards(html).find(r => r.includes(`<span class="dim">${market}</span><b>${pick}</b>`)) || '';
+const edge = r => (r.match(/^ ([es]-\w+)"/) || [])[1];
+const trkOf = r => (r.match(/<div class="trk">[\s\S]*?<\/div>/) || [''])[0];
+const graded = (r, c) => edge(r) === `e-${S.confClass(c).slice(2)}` && r.includes(`<span class="conf ${S.confClass(c)}"><i class="gr">${S.gradeOf(c)}</i> ${c}%</span>`); // its grade, its edge in that grade's colour
+const wordsOnly = r => /^<div class="trk"><span class="tl">Live: [^<%]+<\/span><\/div>$/.test(trkOf(r)); // a line in words: no % in it, no "→ ~X% now (Y% when made)"
+const noLivePct = html => !/class="meter"|slipped|data-act="slipAll"|more likely to lose|% when made|\d+% now|now ~\d|→ ~\d+%|by the [^<]{0,30} reading/i.test(html);
 
-// ---- the slipped banner: ATA went 1-0 at 5' and 2-0 at 6'
+// ---- the picks the game went against: ATA went 1-0 at 5' and 2-0 at 6'
 const four = reading([T('Total Goals', 'Under 3.5', 80), T('LEC Team Total', 'Under 1.5', 78, 'LEC'), T('ATA Team Total', 'Under 2.5', 76, 'ATA'), T('Both Teams To Score', 'No', 76), T('1st Half Total Goals', 'Under 1.5', 74), T('Moneyline (3-way)', 'Draw', 62),
   T('Total Corners', 'Over 8.5', 66, 'game', 'corners', { projection: 10 })]);
-const banner = html => (text(html).match(/\d+ picks? ha(?:ve|s) slipped .*?(?=A fresh read|Press Refresh)/) || [''])[0]; // 1.21: "N picks have slipped — now under 50%, or 20+ points below where they were made"
-const b4 = banner(show(four, live(2, 0, 6)));
-const said = +(b4.match(/(\d+) picks? ha(?:ve|s) slipped/) || [])[1], listed = (b4.match(/→ ~\d+%/g) || []).length;
-check('2-0 after 6\': four picks have slipped (Under 3.5, ATA Under 2.5, BTTS No, the draw)', said === 4, b4.slice(0, 330));
-check('…and lists every one of them (the count matches the list)', said === listed && !/and \d+ more/.test(b4), `${said} said, ${listed} listed`);
+const h4 = show(four, live(2, 0, 6));
+const slip4 = S.slippedOf(four.pred, four).map(x => `${x.t.market} ${x.t.pick}`);
+check('2-0 after 6\': four picks have slipped (Under 3.5, ATA Under 2.5, BTTS No, the draw) — the rule slippedOf still finds them', slip4.join() === 'Total Goals Under 3.5,ATA Team Total Under 2.5,Both Teams To Score No,Moneyline (3-way) Draw', slip4.join(' · '));
+check('…and the panel shows no slipped box, no meter and no "% now" for them: it says the picks and grades are as read then (0-0) and each line says how it\'s going',
+  noLivePct(h4) && /The score has moved since this reading was made \(0-0 then\) — its picks and grades are as read then; the line under each says how it's going\./.test(text(h4)), (text(h4).match(/The score has moved[^.]*\./) || [''])[0]);
+const four4 = [['Total Goals', 'Under 3.5', 80], ['ATA Team Total', 'Under 2.5', 76], ['Both Teams To Score', 'No', 76], ['Moneyline (3-way)', 'Draw', 62]].map(([m, p, c]) => ({ m, p, c, r: cardOf(h4, m, p) }));
+const tracked4 = cards(h4).filter(r => /class="trk"/.test(r)).length, trackable4 = four.pred.team_picks.filter(t => S.liveOf(t, false, four)).length;
+check('…every one of them is on the panel as its own card — its grade as read (B- 80%, C 76%, C 76%, D- 62%), its edge in that grade\'s colour, a "Live:" line in words — and every pick the tracker follows has its line (the count matches the list)',
+  four4.every(x => x.r && graded(x.r, x.c) && wordsOnly(x.r)) && tracked4 === trackable4 && trackable4 === 6 && !/and \d+ more/.test(text(h4)), `${four4.map(x => `${x.m} ${x.p}: ${edge(x.r)} · ${text(trkOf(x.r)).trim()}`).join(' | ')} · ${tracked4} lines, ${trackable4} tracked`);
 const nine = reading([...Array(9)].map((_, i) => T(`Goals market ${'ABCDEFGHI'[i]}`, `Under ${2.5 + (i % 2)}`, 80 - i)));
-const b9 = banner(show(nine, live(2, 0, 6)));
-const said9 = +(b9.match(/(\d+) picks have slipped/) || [])[1], listed9 = (b9.match(/→ ~\d+%/g) || []).length, more9 = +(b9.match(/and (\d+) more/) || [])[1] || 0;
-check('nine slipped: the first five are listed and the rest are counted', said9 === 9 && listed9 === 5 && more9 === 4, `${said9} said, ${listed9} listed, and ${more9} more`);
+const h9 = show(nine, live(2, 0, 6)), c9 = cards(h9), slip9 = S.slippedOf(nine.pred, nine).length;
+check('nine slipped: all nine are on the panel, each with its grade and a line in words — none cut to a list of five, no "and N more"',
+  slip9 === 9 && c9.length === 9 && c9.every((r, i) => graded(r, 80 - i) && wordsOnly(r)) && !/and \d+ more/.test(text(h9)) && noLivePct(h9), `${slip9} by the old rule, ${c9.length} cards: ${c9.map(r => `${edge(r)} ${(r.match(/<i class="gr">([^<]*)<\/i> (\d+)%/) || []).slice(1).join(' ')}`).join(', ')}`);
 check('andMore: short lists whole, long lists add up', S.andMore(['a', 'b', 'c', 'd']).length === 4 && S.andMore(['a', 'b', 'c', 'd', 'e', 'f']).length === 6 && S.andMore([1, 2, 3, 4, 5, 6, 7]).join() === '1,2,3,4,5,and 2 more');
-check('the score line shows the live score', /LIVE · ATA 2-0 LEC/.test(text(show(four, live(2, 0, 6)))));
+check('the score line shows the live score', /LIVE · ATA 2-0 LEC/.test(text(h4)));
+// ---- settled marks, instead of a live tone: the game decides, the card says so
+const half4 = cardOf(h4, '1st Half Total Goals', 'Under 1.5'), open4 = cards(h4).filter(r => /^ e-/.test(r));
+check('2-0 after 6\': the 1st-half Under 1.5 is lost — ✗, a "lost" edge and "→ lost"; open picks carry no live tone (no s-ok / s-bad), only their grade\'s edge',
+  edge(half4) === 's-lost' && /<span class="res loss"[^>]*>✗<\/span><span class="dim">1st Half Total Goals/.test(half4) && /<span class="tl">Live: 1st half: 2 so far, past 1\.5<\/span> → <span class="now t-bad">lost<\/span>/.test(half4)
+  && open4.length === 6 && !/ s-(ok|bad|mid)"/.test(h4) && open4.every(r => !/\bt-(ok|mid|bad)\b/.test(r)), cards(h4).map(edge).join(' '));
+const hf = show(four, final(2, 0)), wonF = ['Total Goals|Under 3.5', 'LEC Team Total|Under 1.5', 'ATA Team Total|Under 2.5', 'Both Teams To Score|No'].map(k => cardOf(hf, ...k.split('|'))), drawF = cardOf(hf, 'Moneyline (3-way)', 'Draw');
+check('final 2-0: the four that "slipped" early show how they finished — the unders and BTTS No won (✓, "Final: …" → won), the draw lost (✗) — each still with its grade as read',
+  wonF.every(r => edge(r) === 's-won' && /<span class="res win"[^>]*>✓<\/span>/.test(r) && /<span class="tl">Final: [^<%]+<\/span> → <span class="now t-ok">won<\/span>/.test(r)) && edge(drawF) === 's-lost' && /<span class="tl">Final: finished 2-0<\/span> → <span class="now t-bad">lost<\/span>/.test(drawF)
+  && graded(wonF[0].replace(/^ s-won"/, ' e-b"'), 80) && /<i class="gr">D-<\/i> 62%/.test(drawF) && noLivePct(hf), [...wonF, drawF].map(r => `${edge(r)} ${text(trkOf(r)).trim()}`).join(' | '));
 
 // ---- the tiles
-const tiles = html => Object.fromEntries([...html.matchAll(/<div class="k">([^<]+)<\/div><div class="v">(.*?)<\/div>/g)].map(m => [m[1], text(m[2]).trim()]));
-const t1 = tiles(show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 }), T('1st Half Total Goals', 'Under 1.5', 85), T('LEC Total Goals', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Under 3.5', 80),
-  T('1st Half Spread', 'ATA +0.5', 88, 'ATA'), T('Asian Handicap', 'ATA +1.5', 81, 'ATA')]), null));
-check('Total tile is the game total in goals — not corners, a half, or one team\'s', /^Under 3\.5 80%$/.test(t1.Total), t1.Total);
-check('Spread tile is the whole game\'s — not the 1st-half spread', /^ATA \+1\.5 81%$/.test(t1.Spread), t1.Spread);
+const tileRe = /<div class="k">([^<]+)<\/div><div class="v">(.*?)<\/div>(?:<div class="bar ([\w-]+)">)?/g;
+const tiles = html => Object.fromEntries([...html.matchAll(tileRe)].map(m => [m[1], text(m[2]).trim()]));
+const bars = html => Object.fromEntries([...html.matchAll(tileRe)].map(m => [m[1], m[3]]));
+const h1 = show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 }), T('1st Half Total Goals', 'Under 1.5', 85), T('LEC Total Goals', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Under 3.5', 80),
+  T('1st Half Spread', 'ATA +0.5', 88, 'ATA'), T('Asian Handicap', 'ATA +1.5', 81, 'ATA')]), null), t1 = tiles(h1), b1 = bars(h1);
+check('Total tile is the game total in goals — not corners, a half, or one team\'s (with its grade: B- 80%, a B bar)', /^Under 3\.5 B- 80%$/.test(t1.Total) && b1.Total === 'g-b', `${t1.Total} · ${b1.Total}`);
+check('Spread tile is the whole game\'s — not the 1st-half spread (B- 81%, a B bar)', /^ATA \+1\.5 B- 81%$/.test(t1.Spread) && b1.Spread === 'g-b', `${t1.Spread} · ${b1.Spread}`);
 const t2 = tiles(show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 })]), null));
 check('no game total among the picks: no Total tile at all (rather than a corners line)', t2.Total === undefined, JSON.stringify(t2));
-const t3 = tiles(show(reading([{ market: 'Total', pick: 'Over 2.5', confidence: 71, reason: 'r' }, { market: 'Spread', pick: 'ATA -0.5', confidence: 64, reason: 'r' }]), null)); // an older reading: no team / counts fields
-check('older readings without team / counts still fill both tiles', /^Over 2\.5 71%$/.test(t3.Total) && /^ATA -0\.5 64%$/.test(t3.Spread), JSON.stringify(t3));
+const h3 = show(reading([{ market: 'Total', pick: 'Over 2.5', confidence: 71, reason: 'r' }, { market: 'Spread', pick: 'ATA -0.5', confidence: 64, reason: 'r' }]), null), t3 = tiles(h3), b3 = bars(h3); // an older reading: no team / counts fields
+check('older readings without team / counts still fill both tiles (Over 2.5 C- 71%, ATA -0.5 D 64%)', /^Over 2\.5 C- 71%$/.test(t3.Total) && /^ATA -0\.5 D 64%$/.test(t3.Spread) && b3.Total === 'g-c' && b3.Spread === 'g-d', `${JSON.stringify(t3)} · ${JSON.stringify(b3)}`);
 
 // ---- a fresh read on its way: the current reading stays up
 show(four, live(2, 0, 6)); S.cur.phase = 'busy'; S.cur.step = 'Score changed (0-0 → 2-0): reading the game so far';
@@ -44,5 +71,5 @@ const busy = S.predHtml();
 check('during a fresh read the picks and the live score stay on screen', /class="working"/.test(busy) && /Score changed \(0-0 → 2-0\)/.test(busy) && /LIVE · ATA 2-0 LEC/.test(text(busy)) && /Under 3\.5/.test(busy));
 check('…and there\'s no Refresh button to press twice', !/data-act="refresh"/.test(busy));
 S.cur.phase = 'done';
-check('nothing odd printed anywhere', !/undefined|NaN|\[object Object\]|null%/.test(text(show(four, live(2, 0, 6))) + text(show(nine, live(2, 1, 16)))));
+check('nothing odd printed anywhere', !/undefined|NaN|\[object Object\]|null%/.test(text(show(four, live(2, 0, 6))) + text(show(nine, live(2, 1, 16))) + text(show(four, final(2, 0)))));
 done();

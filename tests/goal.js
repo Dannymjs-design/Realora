@@ -1,7 +1,7 @@
 // The ATA @ LEC report, end to end in a headless browser (mocked Real, stand-in Claude):
 //  1. track-record calibration no longer gives every main pick +12, and never lifts one past its own projection;
 //  2. hit rates say how often the pick itself won, counted from Real's game logs;
-//  3. the "slipped" banner lists every pick it counts;
+//  3. (since 1.22) no "slipped" banner and no live % — the cards keep the reading's grades, the lines say how each pick is going;
 //  4. after a goal the score and the live lines are right within one live check — also while a fresh read is being made;
 //  5. top picks that all lean on the same outcome are flagged.
 // Run: npm i puppeteer, then node tests/goal.js   (ends with "N checks, 0 wrong" and "errors []")
@@ -98,8 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   r = await afterGoal(() => { Object.assign(game, { awayTeamScore: 2, timeRemainingMinutes: 6 }); box.dk.sot = 1; }, 'ATA 2-0 LEC');
   check('4. 2-0 at 6\': the score line is right after one live check', r.polls === 1, `${r.polls} check(s), ${r.ms} ms`);
   check('4. …and the live lines moved with it (Under 3.5 now needs "room for 1 more")', r.s.trk.join(' | ') !== before && r.s.trk.some(x => /2 so far, room for 1 more/.test(x)), r.s.trk[0]);
-  const slip = r.s.warn.find(w => /slipped/.test(w)) || '', said = +(slip.match(/(\d+) picks? ha(?:ve|s) slipped/) || [])[1], listed = (slip.match(/→ ~\d+%/g) || []).length;
-  check('3. the slipped banner lists every pick it counts', said >= 2 && said === listed + (+(slip.match(/and (\d+) more/) || [])[1] || 0), `${said} said, ${listed} listed · ${slip.slice(0, 200)}`);
+  check('3. (1.22) two goals against the Unders: no "slipped" banner and no live % — each line says in words how its pick is going', !r.s.warn.some(w => /slipped/.test(w)) && r.s.trk.length >= 2 && r.s.trk.every(x => !/%/.test(x)), `${r.s.warn.filter(w => /slipped/.test(w)).length} slipped banners · ${r.s.trk[0]}`);
   await tab('props'); s = await ui();
   check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1, must stay under 2\.5/.test(x)), s.trk[0]);
   await tab('team');

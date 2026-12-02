@@ -257,13 +257,13 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   const sylRisk = text(S.riskHtml({ ...h2.pred.player_props[1], risk: 'MINUTES WATCH: Sylla has played 31+ minutes in each of his last 5', risk_clear: 68 }, syl));
   check('…the moved price is still at work where 1.22 uses it: the hover box\'s chance the risk doesn\'t happen is lower "now" (D+ 68% when made, Sylla on 7 points)', /D\+ 68% that it doesn't happen · now [A-F][+-]? (\d+)%/.test(sylRisk) && +sylRisk.match(/now [A-F][+-]? (\d+)%/)[1] < 50, sylRisk);
   const old = { ...h2.pred.team_picks[1] }; delete old.live0;
-  check('a reading saved before 1.21 (no live0) shows the tracker\'s own price, as before', Math.round(S.liveOf(old, false, h2).p * 100) === Math.round(S.trackPick(old, false, h2, S.cur.game, S.cur.liveBox).p * 100));
+  check('a reading saved before 1.21 (no live0) is priced at the tracker\'s own price, as before', Math.round(S.liveOf(old, false, h2).p * 100) === Math.round(S.trackPick(old, false, h2, S.cur.game, S.cur.liveBox).p * 100));
   // the same bet in an older reading: priced by the newest reading that holds it
   const first = { at: 500, sport: 'ncaam', names, label: 'USI @ WGA', frac: 0.6, fracRaw: 0.6, live: { away: 17, home: 35 }, pred: { projected_points: { away: 50, home: 80 }, team_picks: [T('USI Rebounds (live line)', 'USI Under 38.5', 72, { team: 'USI', counts: 'rebounds', projection: 37, at0: 16 })], player_props: [] } };
   S.tagBets(first.pred, names, 'ncaam'); S.stampLive0(first.pred, { ...first }, G(17, 35, { period: 1, timeRemainingMinutes: 3, periodName: '1st' }), []);
   S.cur.preds = { pre: null, live: first, half: h2, live2: null };
   const viaOld = S.liveOf(first.pred.team_picks[0], false, first), viaNew = S.liveOf(h2.pred.team_picks[2], false, h2);
-  check('the same bet (USI Under 38.5 rebounds) in an older reading shows the same live % as in the newest one, and says whose numbers', Math.round(viaOld.p * 100) === Math.round(viaNew.p * 100) && viaOld.by === h2 && !viaNew.by, { older: Math.round(viaOld.p * 100), newest: Math.round(viaNew.p * 100) });
+  check('the same bet (USI Under 38.5 rebounds) in an older reading is priced the same as in the newest one (liveOf — the drift trigger and the hover box use it), and knows whose numbers', Math.round(viaOld.p * 100) === Math.round(viaNew.p * 100) && viaOld.by === h2 && !viaNew.by, { older: Math.round(viaOld.p * 100), newest: Math.round(viaNew.p * 100) });
   { // its own number stays its own: on its own tab the older reading's row shows its 72% (as its grade, with its grade's edge), never the halftime reading's 70%
     const d0 = S.cur.data, p0 = S.cur.preds; S.cur.data = first; const rowOld = S.teamRow(first.pred.team_picks[0]); S.cur.data = d0; S.cur.preds = p0;
     check('…its own number stays its own: the older reading\'s row shows its 72% as its grade (C- 72%, a C edge), not the newer reading\'s 70%, and its line is words only', /C- 72%/.test(text(rowOld)) && !/70%/.test(text(rowOld)) && /^<div class="row e-c"/.test(rowOld) && /Live: /.test(text(rowOld)) && !/when made|% now|meter/.test(rowOld), text(rowOld).slice(0, 200)); }
@@ -313,7 +313,7 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.stampLive0(halfR.pred, halfR, gH, []);
   S.cur.preds = { pre: preR, live: null, half: halfR, live2: null }; S.cur.data = halfR; S.cur.game = gH;
   const hRow = S.sorted(halfR.pred.team_picks).show.find(t => /135\.5/.test(t.promoted ? t.alt_pick : t.pick)), viaPre = S.liveOf(preR.pred.team_picks[0], false, preR), viaHalf = S.liveOf(hRow, false, halfR);
-  check('the same bet (Over 135.5) on the pre-game tab and on the halftime tab shows one number — the halftime tab\'s own row (its safer line at 76%)', Math.round(viaPre.p * 100) === Math.round(viaHalf.p * 100) && Math.round(viaHalf.p * 100) === 76, { preTab: Math.round(viaPre.p * 100), halfTab: Math.round(viaHalf.p * 100) });
+  check('the same bet (Over 135.5) on the pre-game tab and on the halftime tab is priced as one number — the halftime tab\'s own row (its safer line at 76%)', Math.round(viaPre.p * 100) === Math.round(viaHalf.p * 100) && Math.round(viaHalf.p * 100) === 76, { preTab: Math.round(viaPre.p * 100), halfTab: Math.round(viaHalf.p * 100) });
   const drift = { ...halfR, at: 2500, kind: 'live2', trigger: 'drift', atHalf: true, live: { away: 41, home: 59, period: '2nd', pnum: 2 } };
   { // which reading prices a pick (1.22 no longer prints "by the … reading" — there is no live % to explain — but liveOf still decides it)
     const byHalf = viaPre.by, ownHalf = viaHalf.by;
