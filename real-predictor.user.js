@@ -2289,10 +2289,9 @@
     L.push(`# GAME (${sport.toUpperCase()}${game.seasonType ? ', ' + game.seasonType : ''})`);
     if (sport === 'golf') L.push(`${meta.tournamentName || 'Tournament'} — ${meta.courseName || ''} ${meta.city || ''} ${meta.countryCode || ''} — starts ${when.toUTCString()} — purse ${meta.purse || '?'} — status ${game.status}${meta.champion ? ` — defending champion ${meta.champion}` : ''}`);
     else L.push(`${tn(game.awayTeamId)} ${solo ? 'vs' : '@'} ${tn(game.homeTeamId)} — ${when.toUTCString()} — status: ${game.status}${game.context ? ` — ${game.context.replace(/\n/g, ' · ')}` : ''}`);
-    // 1.24.1 — the start in the user's own time and its part of the day ("it says shooting night and it's the morning"): the readings say
-    // "tonight" for "this game", and Claude took a morning tip-off for a night game
-    try { if (Number.isFinite(when.getTime())) { const hr = when.getHours(), part = hr < 12 ? 'a morning' : hr < 17 ? 'an afternoon' : hr < 21 ? 'an evening' : 'a night';
-      L.push(`Local start: ${when.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} (your time) — ${part} game. Wherever this briefing says "tonight" it means this game.`); } } catch { /* the UTC start above stands */ }
+    // 1.24.1 — the start on the user's own clock and its part of the day there ("it says shooting night and it's the morning"): the readings
+    // say "tonight" for "this game", and Claude took a morning tip-off for a night game. The user's clock, not the venue's: for wording only.
+    { const ls = localStart(when); if (ls) L.push(ls); }
     if (meta.eventName) L.push(`Event: ${meta.eventName}${meta.segment ? ` (${meta.segment} card)` : ''}${meta.possibleRounds ? `, ${meta.possibleRounds} rounds` : ''}`);
     if (!solo && (game.seriesWins != null || game.channel)) L.push(`${game.seriesWins != null ? `Series ${game.seriesWins}-${game.seriesLosses}` : ''}${game.channel ? `${game.seriesWins != null ? ', ' : ''}TV ${game.channel}` : ''}`);
     const details = (meta.details || []).map(x => x && (x.label || x)).filter(x => typeof x === 'string');
@@ -3381,7 +3380,7 @@
 
   // Step 1 — the reading. Made from games, players and matchups only: no odds, prices, lines or betting markets.
   const READING_SYSTEM = `You are a sharp, calibrated sports analyst. You get a briefing for one game from the Real Sports app: standings and schedule strength, rest, head-to-head, each side's recent games in full (period scores and box scores), season stats, every key player's recent game logs and splits, injuries and who plays without whom, Real's fan polls and what fans are saying.
-Time words: the GAME section gives the local start and the part of the day (a morning, afternoon, evening or night game). Never call it a "night" game or say "tonight" for a morning or afternoon game — say "today" or "this game"; the briefing's own "tonight" just means this game.
+Time words: the GAME section gives the start on the user's own clock and the part of the day there (a morning, afternoon, evening or night game where the user is) — for wording only: it is not when the game is played at the venue, so never adjust a projection for it. Never call it a "night" game or say "tonight" for a morning or afternoon game — say "today" or "this game"; the briefing's own "tonight" just means this game.
 On purpose, you see NO odds, prices, betting lines or betting markets. Build your own reading of the game from the evidence; lines come later in a separate step, after your reading is fixed.
 - Think like a professional scout and handicapper: weigh form (and how strong the opponents were), matchups, home/away, rest and travel, injuries and who absorbs the minutes/touches, pace and efficiency, and how games unfold. Treat polls and fan talk as crowd sentiment, not truth.
 - Be calibrated: win_probability is your honest probability (50 = coin flip); only go far from 50 when the evidence is overwhelming.
@@ -3422,7 +3421,7 @@ Answer with the JSON object described by the response format.`;
 
   // Step 2 — the picks. Uses the fixed reading against the lines Real lists (numbers only, never prices).
   const PICKS_SYSTEM = `You turn a finished game reading into picks against the lines listed on Real.
-Time words: the game's part of the day is given (a morning, afternoon, evening or night game). Never call it a "night" or say "tonight" for a morning or afternoon game — say "today" or "this game".
+Time words: the first line gives the start on the user's own clock and the part of the day there (a morning, afternoon, evening or night game where the user is — for wording only). Never call it a "night" or say "tonight" for a morning or afternoon game — say "today" or "this game".
 - THE READING IS FIXED. It was made from the games, players and matchups without seeing any lines or odds. Don't revise it, and never treat where a line sits as information about who is better: lines are only targets. You never see prices; don't guess or mention them.
 - confidence = your honest probability that the pick wins, derived from the reading: the projection, its range (low–high ≈ 10th–90th percentile), and how often the player/team cleared that number recently (LAST GAMES table, newest first). 50 = coin flip.
 - The reading carries three tables made for this step — use them, don't re-derive them from the final score: period_points (its projected score for each half, quarter, period, set or inning block) prices every half / quarter / period / first-5-innings market — result, spread, total and team totals of that part; team_stats (each side's projected corners, cards, shots, threes, sacks, touchdowns, shots on goal, strikeouts, aces…, with a low–high range) prices every market that counts one of those, for a team or both together; market_reads (its own probability for both teams to score, clean sheets, the draw, overtime, who scores first, a run in the 1st inning, a tiebreak…) prices the yes/no markets — the confidence of such a pick starts at that probability. The projection you give on a pick comes from the matching table.
@@ -4213,7 +4212,7 @@ Answer with the JSON object described by the response format.`;
     let r2 = null, picksError = null;
     try {
       const picksUser = [
-        live ? `LIVE GAME — right now: ${typeof live === 'string' ? live : 'in progress'}. Only picks that are still open at this score.` : 'Pre-game.',
+        (live ? `LIVE GAME — right now: ${typeof live === 'string' ? live : 'in progress'}. Only picks that are still open at this score.` : 'Pre-game.') + ((m => (m ? `\n${m[0].replace(/ Wherever this briefing says.*$/, '')}` : ''))(/^Start on the user's own clock: .*$/m.exec(String(briefing || '')))),
         `# THE READING (fixed)\n${JSON.stringify({ summary: reading.summary, winner: reading.winner, projected_points: reading.projected_points, period_points: reading.period_points || [], team_stats: reading.team_stats || [], market_reads: reading.market_reads || [], player_projections: reading.player_projections, key_factors: reading.key_factors, risks: reading.risks })}`,
         reading.model_points ? `projected_points blend the reading (${reading.claude_points.away}-${reading.claude_points.home}) with the script's own scoring model (${reading.model_points.away}-${reading.model_points.home}, total ${reading.model_points.total}) — use projected_points for totals${reading.model_points.lucky ? '. The goals so far are well ahead of the chances created (xG): that is luck, so nothing here assumes the scoring keeps coming at that pace' : ''}.` : '',
         `# LINES LISTED ON REAL (numbers only)\n${lines || '(no lines listed for this game)'}`,
@@ -4688,9 +4687,19 @@ Answer with the JSON object described by the response format.`;
   /** What a review's "reading" / "add" may not be: a placeholder ("None", "N/A", "—"), or anything built on odds, prices, betting lines
    *  or where money is bet — the readings are made without those on purpose (a hard rule). */
   const FIX_BLANK = /^[\s("'#]*(none|n\/?a|null|nil|nothing|no reading|no such reading|not applicable|luck|bad luck|variance|-+|—|–)[\s.)"']*$/i;
-  // (1.24.1: "QUARTER PACE: points per minute … to price remaining-quarter overs" is a pace reading — "price" as what it's used for isn't odds;
-  // prices as data — betting / market / odds prices, price moves — still are)
-  const FIX_ODDS = /\b(odds|(?:betting|market|book|odds|moneyline|money line) prices?|price (?:moves?|movement|changes?)|line movement|line moves?|moved lines?|opening lines?|closing (lines?|prices?)|betting|bettors?|sharp|public money|money ?line price|vig|juice|handle|sportsbooks?|market moves?)\b/i;
+  // A reading built on odds, prices, lines' movement or betting is never asked for (the reading uses no odds). 1.24.1: a reading that only
+  // says what it helps to price ("QUARTER PACE: … to price remaining-quarter overs") isn't one — the purpose is taken out before the check;
+  // "sharp" / "handle" / "steam" only in their betting sense ("SHARP DECLINE", "can he handle the press", "running out of steam" are readings).
+  const FIX_ODDS = /\b(odds|prices?|pricing|priced|betting|bettors?|bets? (?:share|splits?|count)|wagers?|sportsbooks?|bookmakers?|bookies|(?:spread|line|total)s? (?:moved|moves?|movement|history|opened)|(?:opening|closing) (?:lines?|numbers?|spreads?|totals?)|moved lines?|moneylines?|money line|implied (?:probability|probabilities|chances?|odds|win)|market (?:consensus|moves?|movement|prices?|lines?|totals?)|steam moves?|public (?:money|splits?|betting|side)|share of (?:tickets|bets|money|the handle)|tickets? (?:share|splits?)|sharp (?:money|action|side|bettors?|books?)|(?:betting|market) handle|handle (?:on|percentage|%)|vig|juice|vegas (?:lines?|odds|spreads?|totals?))\b/i;
+  const FIX_PURPOSE = /\b(?:to (?:help )?price|for pricing|when pricing|in pricing)\b/gi;
+  const oddsBuilt = x => FIX_ODDS.test(String(x || '').replace(FIX_PURPOSE, ' '));
+  /** 1.24.1 — the game's start on the user's own clock and the part of the day there (0–4 h is still the night before), for the words both
+   *  Claude steps use — never a fact about the game: tip-off at the venue may be another part of the day. */
+  function localStart(when) {
+    try { if (!(when instanceof Date) || !Number.isFinite(when.getTime())) return '';
+      const hr = when.getHours(), part = hr < 5 ? 'a night' : hr < 12 ? 'a morning' : hr < 17 ? 'an afternoon' : hr < 21 ? 'an evening' : 'a night';
+      return `Start on the user's own clock: ${when.toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })} — ${part} game where the user is (for wording only: not when the game is played at the venue, so it moves no projection). Wherever this briefing says "tonight" it just means this game.`;
+    } catch { return ''; } }
   /** 1.22 — what would have helped. For every miss of a pick the panel showed (once per bet), the review names the reading that would
    *  have warned of it (weighed more), or a reading to add or take deeper. Counted per sport: L.fix = { misses, warned: { NAME: { n, last,
    *  at } }, add: { NAME: { n, what, last, at } } }, at most 80 names each (the one just named is never the one trimmed); a "reading" that
@@ -4701,7 +4710,7 @@ Answer with the JSON object described by the response format.`;
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
     F.misses++;
     const keep = (k, name, add) => { const e = (F[k][name] ||= { n: 0 }); e.n++; e.last = pick; e.at = at; if (add) e.what = add; const ent = Object.entries(F[k]); if (ent.length > 80) F[k] = Object.fromEntries([...ent.filter(([x]) => x !== name).sort((x, y) => y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 79), [name, e]]); };
-    const odd = x => { if (!FIX_ODDS.test(x)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
+    const odd = x => { if (!oddsBuilt(x)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
     let rd = String(m?.reading || '').replace(/\s+/g, ' ').trim();
     if (rd && !FIX_BLANK.test(rd) && !odd(rd)) {
       const key = readingKey(rd, words, as);
@@ -6504,15 +6513,36 @@ Answer with the JSON object described by the response format.`;
       const gp = gameProjHtml(p, r);
       body = list.length || gp ? gp + groups.map(tableFor).join('') + '<div class="dim small">Tap a player for his props (or the lines a market would list) · hover a number for its likely range.</div>' : '<div class="dim msg">No projections returned.</div>';
     } else if (view.tab === 'polls') {
-      // 1.24.1 — each poll pick says whether it won once that's known: the review's grade (its ref Q1, Q2 …), else Real's final score where
-      // it settles the question (who wins, over / under the poll's number)
+      // 1.24.1 — each poll pick says whether it won once that's known: the review's grade (its ref Q1, Q2 …); before the review, Real's
+      // final score only where it settles the question beyond doubt — a plain "who wins" answered with a team, "Will <team> win?" answered
+      // Yes / No, an over / under on the game's total. Anything else (a margin, a stat battle, a player, a part of the game, "2+ goals") waits
+      // for the review: the score alone would settle it wrongly.
       const pollRes = (t, i) => { const g = (r.graded?.picks || []).find(x => String(x.ref || '').toUpperCase() === `Q${i + 1}` || (x.type === 'poll' && String(x.pick || '').trim() === String(t.pick || '').trim() && String(x.market || '').trim() === String(t.poll || '').trim()));
-        if (g && /^(win|loss|push|void)$/.test(g.result)) return { done: { win: 'won', loss: 'lost', push: 'push', void: 'void' }[g.result], actual: g.actual, by: 'review' };
-        const fin = cur.game && cur.key === `${r.sport}:${r.gameId || cur.gameId}` && playedOut(cur.game) ? cur.game : null;
-        if (fin) { let st = null; try { st = pickState({ market: String(t.poll || ''), pick: String(t.pick || '') }, fin); } catch { /* left open */ } if (st === 'won' || st === 'lost') return { done: st, by: 'score' }; }
+        if (g && /^(win|loss|push)$/.test(g.result)) return { done: { win: 'won', loss: 'lost', push: 'push' }[g.result], actual: g.actual, by: 'review' };
+        const open = g && g.result === 'void' ? { done: 'open', actual: g.actual, by: 'review' } : null; // (the review couldn't settle it from Real's numbers — unless the score plainly does)
+        const byScore = byScoreOf(t); return byScore || open; };
+      const byScoreOf = t => {
+        const fin = cur.game && playedOut(cur.game) ? cur.game : null, nmP = nm || {}; if (!fin || INDIVIDUAL.has(spR)) return null;
+        const q = String(t.poll || '').replace(/\s+/g, ' ').trim(), pk = String(t.pick || '').replace(/\s+/g, ' ').trim(), qn = ` ${normName(q)} `;
+        const named = (txt, s2) => { const tn = ` ${normName(txt)} `; return (nmP[s2] || []).some(n => { const nn = normName(n); return !!nn && tn.includes(` ${nn} `); }); };
+        const players = [...(p.player_projections || []), ...(p.player_props || [])].map(x => normName(x?.player).split(' ').pop()).filter(x => x && x.length >= 3);
+        const aboutPlayer = players.some(x => qn.includes(` ${x} `) && !named(x, 'a') && !named(x, 'h'));
+        const COND = /\d|\+|%|\bby\b|battle|\bhalf|quarter|period|inning|\bsets?\b|\bmaps?\b|\bround|first|1st|2nd|3rd|4th|cover|spread|handicap|rebound|assist|goal|point|\bruns?\b|score|lead|mvp|player|\bmost\b|\btop\b|series|award|regulation|overtime|\bot\b|extra|penalt|shoot|minute|time|margin|straight|again|next|both|either|neither|\bnot\b|n't|fail|lose|loss|draw|\btie/i;
+        const plainWin = /\b(win|wins|winner)\b/i.test(q) && !COND.test(q.replace(/\b(win|wins|winner)\b/gi, ' ')) && !aboutPlayer;
+        const sideOf = txt => named(txt, 'a') && !named(txt, 'h') ? 'a' : named(txt, 'h') && !named(txt, 'a') ? 'h' : null;
+        const settle = (s2, flip) => { const a = +fin.awayTeamScore, h = +fin.homeTeamScore; if (!Number.isFinite(a) || !Number.isFinite(h) || a === h) return null; // (level: a draw or a tie is the review's)
+          const won = (a > h) === (s2 === 'a'); return { done: won !== !!flip ? 'won' : 'lost', by: 'score' }; };
+        if (plainWin) {
+          const ans = sideOf(pk); if (ans && !/\d|\b(yes|no|draw|tie|either|neither|both)\b/i.test(pk)) return settle(ans, false); // "Who wins?" → "Cavaliers"
+          const yn = /^(yes|no)\b/i.exec(pk), inQ = sideOf(q); if (yn && inQ) return settle(inQ, /^no/i.test(yn[1])); // "Will the Cavaliers win?" → "No"
+          return null; }
+        const ou = /^(over|under)(?:\s+(\d+(?:\.\d+)?))?$/i.exec(pk), line = ou ? +(ou[2] || (/(\d+(?:\.\d+)?)/.exec(q) || [])[1]) : NaN;
+        if (ou && Number.isFinite(line) && /\b(total|combined)\b/i.test(q) && /\b(points|goals|runs)\b/i.test(q) && !sideOf(q) && !named(q, 'a') && !named(q, 'h') && !aboutPlayer && !/\bhalf|quarter|period|inning|first|1st|2nd|3rd|4th|\bsets?\b|\bmaps?\b|regulation|minute/i.test(q)) {
+          const tot = (+fin.awayTeamScore || 0) + (+fin.homeTeamScore || 0); if (tot === line) return { done: 'push', by: 'score' };
+          return { done: (tot > line) === /^over/i.test(ou[1]) ? 'won' : 'lost', by: 'score' }; }
         return null; };
       body = (p.poll_picks || []).map((t, i) => { const pr = pollRes(t, i);
-        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? stateMark(pr.done) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(t.pick)}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Void'}</b>${pr.actual ? ` — ${esc(pr.actual)}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${t.crowd ? `<div class="why">Crowd: ${esc(t.crowd)}</div>` : ''}</div>`; }).join('') || '<div class="dim msg">No polls on this game yet.</div>';
+        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(t.pick)}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(pr.actual)}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${t.crowd ? `<div class="why">Crowd: ${esc(t.crowd)}</div>` : ''}</div>`; }).join('') || '<div class="dim msg">No polls on this game yet.</div>';
     } else {
       body = `<div class="sec">Key factors</div><div class="panel"><ul>${(p.key_factors || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div><div class="sec">Risks</div><div class="panel"><ul>${(p.risks || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
     }
