@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.5
+// @version      1.23.6
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -183,7 +183,7 @@
       if (host === new URL(API).host || /^mobileweb\./.test(host)) heardRequest(); // (in the way of Real's page after all: no late start)
     } catch { /* counting only */ }
   }
-  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · its reads Real refused: ${pageNet.refused} · answers Real's page read: ${pageNet.answers} · the panel started ${startTxt()}`;
+  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · Real's own reader: ${realFn ? (Date.now() - clientOff < 60000 ? 'found, refused just now' : `found (${clientOk.size} kinds of read answered through it)`) : realFnWhy} · its reads Real refused: ${pageNet.refused} · answers Real's page read: ${pageNet.answers} · the panel started ${startTxt()}`;
   /** How the script started against Real's page (1.23.4): in time (it hears Real's page), late (Real's code ran first — see checkLate), or not known yet. */
   const startTxt = () => (lateSeen ? `LATE — after Real's page had loaded (page ${pageStart.ready}${pageStart.app ? ", Real's app already running" : ''}${pageStart.reads ? `, ${pageStart.reads} of Real's reads already made` : ''}${pageStart.nav ? `, this load: ${pageStart.nav}` : ''}) · ${lateAct || 'not reloaded'}` : heardCount() ? 'in time' : `— nothing heard yet (page ${pageStart.ready}${pageStart.nav ? `, this load: ${pageStart.nav}` : ''})`);
   /** One request the app made to Real: keep its sign-in (for our own GETs) and note which game page asked for its feed. */
@@ -235,6 +235,10 @@
    *  - the answers Real's page reads are still heard (Response.prototype.json / .text are looked up at every call), which finds the game
    *    and tells a late start for sure — never a value, only the address;
    *  - the page is reloaded once, by itself, when that can't disturb anything (`lateReload`), and the panel says plainly what happened. */
+  // Real's own reader (see realClient), declared here: the late start below asks for it from the script's first moment
+  let realFn = null, realFnTried = 0, realFnWhy = 'not looked for yet', clientOff = 0;
+  const clientOk = new Set(), clientNo = new Set(); // path patterns Real answered / refused through it (the same rule as a borrowed sign-in's)
+  const ownUrls = new Map(); // the reader's answers are the script's own, not Real's page reading (url → how many in flight)
   const dataHost = host => host === new URL(API).host || /^mobileweb\.realapp\.com$/.test(host); // Real's data (signed in / signed out)
   const pageStart = (() => {
     const o = { ready: '?', app: false, reads: 0, nav: '' };
@@ -274,6 +278,7 @@
     if (!url || !/realapp\.com/.test(url)) return;
     let host; try { host = new URL(url).host; } catch { return; }
     if (!dataHost(host)) return; // Real's data only (the same hosts as the requests heard — not its pictures or its own pages)
+    if (ownUrls.has(url)) return; // (the panel's own read through Real's reader)
     pageNet.answers++;
     if (url.startsWith(API)) { // the game a page loads, found from its answer when its request went by unheard
       const m = GAME_RE.exec(url);
@@ -326,6 +331,7 @@
   function lateDecide() {
     const L = (x => (x && Date.now() - (x.since || 0) < 3 * 864e5 ? x : { since: Date.now(), helped: 0, failed: 0 }))(gv('lateStart', null));
     const ed = (() => { try { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); } catch { return false; } })();
+    if (realClient()) { lateAct = "not reloaded: it reads through Real's own reader"; return; }
     if (pageStart.nav === 'reload' || ourReload) { lateAct = ourReload?.ours ? "not reloaded: the panel's own reload didn't help" : "not reloaded: a reload didn't help (this load was itself one)"; return; }
     if (L.failed >= 2 && !L.helped) { lateAct = "not reloaded: reloading hasn't helped in this browser"; return; }
     if (typedAt || ed) { lateAct = 'not reloaded: there was typing on the page'; return; }
@@ -365,7 +371,7 @@
     nudgeApp();
   });
   /** Resolves true once Real hands the page a fresh sign-in, false if it doesn't within ms. */
-  const headersBack = ms => new Promise(res => { if (appHeaders) { res(true); return; } const t = setTimeout(() => res(false), ms); headerWaiters.push(() => { clearTimeout(t); res(true); }); nudgeApp(); });
+  const headersBack = ms => new Promise(res => { if (canRead()) { res(true); return; } const t = setTimeout(() => res(false), ms); headerWaiters.push(() => { clearTimeout(t); res(true); }); nudgeApp(); });
 
   // Be gentle with Real's server: requests are spaced out, and if it says "slow down" (429) we wait and retry.
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -382,7 +388,63 @@
    *  computer sleeps or the network changes must never hold the live check (or a reading) up for good. */
   const READ_LIMIT = 25000;
   const withLimit = (p, onLate) => { let t; return Promise.race([Promise.resolve(p).finally(() => clearTimeout(t)), new Promise(res => { t = setTimeout(() => { try { onLate(); } catch { /* only a note */ } res(null); }, READ_LIMIT); })]); };
+  /* 1.23.6 — Real's own reader. When the panel has no sign-in of Real's to read with (Tampermonkey started it after Real's page, so it
+   * never heard one — the "still giving me issues" after 1.23.5 — or the one it heard has run out), it reads through the function Real's
+   * own page reads with: Real's code puts Real's sign-in on each read itself (a fresh one every time), so the panel never sees, keeps or
+   * makes one. Found once in Real's own code (its webpack modules: the one that sends Real's request and session headers), GET only,
+   * spaced and pooled like every read. Falls back to waiting for Real's page (as before) when it can't be found or Real refuses it. */
+  // (its state — realFn, clientOff, clientOk / clientNo, ownUrls — is declared with the late start's, which uses it from the script's start)
+  function realClient() {
+    if (realFn) return Date.now() - clientOff < 60000 ? null : realFn;
+    if (Date.now() - realFnTried < 30000) return null; // (looked for at most every 30 s)
+    realFnTried = Date.now();
+    try {
+      const key = Object.keys(W).find(k => /^webpackChunk/.test(k)), arr = key && W[key];
+      if (!arr || typeof arr.push !== 'function') { realFnWhy = "Real's code isn't loaded yet"; return null; }
+      let req = null;
+      arr.push([['realPredictor' + Date.now()], {}, r => { req = r; }]); // (webpack hands its require to a chunk's start-up function — nothing is added)
+      if (typeof req !== 'function' || !req.m) { realFnWhy = "Real's code didn't hand its modules over"; return null; }
+      const has = (f, ...w) => { try { const t = Function.prototype.toString.call(f); return w.every(x => t.includes(x)); } catch { return false; } };
+      for (const id of Object.keys(req.m)) {
+        if (!has(req.m[id], 'RealRequestToken', 'RealSessionToken', 'no-cache')) continue;
+        const ex = req(id) || {};
+        for (const k of Object.keys(ex)) { const v = ex[k]; if (typeof v === 'function' && has(v, 'RealRequestToken')) { realFn = v; realFnWhy = 'found'; return v; } }
+      }
+      realFnWhy = "Real's reader wasn't found in its code";
+    } catch (e) { realFnWhy = `Real's reader couldn't be looked for (${String(e && e.message || e).slice(0, 60)})`; }
+    return null;
+  }
+  /** Can the panel read Real now: a sign-in heard from Real's page, or Real's own reader. */
+  const canRead = () => !!appHeaders || !!realClient();
+  async function realGetApp(path, fn, tries = 0) {
+    const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
+    await throttle();
+    netTally('GET', new URL(API).host); // (only ever GET — Real's reader is asked for GET, so it sends no body and nothing else)
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
+    ownUrls.set(url, (ownUrls.get(url) || 0) + 1);
+    let j = null, st = 0, err = null;
+    try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
+    catch (e) { err = e; st = +(e && e.statusCode) || 0; }
+    finally { setTimeout(() => { const n = (ownUrls.get(url) || 1) - 1; if (n > 0) ownUrls.set(url, n); else ownUrls.delete(url); }, 2000); }
+    if (err && ctl?.signal.aborted) return null;
+    if (st === 429) {
+      if (tries >= 3) { note('Real rate limit', pat); return null; }
+      const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); await sleep(wait);
+      return realGetApp(path, fn, tries + 1);
+    }
+    if (st === 401 || st === 403) {
+      pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
+      note('Real refused a read', `${st} ${pat} · through Real's own reader`);
+      // (the same rule as a borrowed sign-in: a read it answered before, now refused, or a second one refused, means Real's page isn't signed in)
+      if (clientOk.has(pat) || clientNo.size >= 2) { clientOff = Date.now(); clientNo.clear(); }
+      return null;
+    }
+    if (err) { note('Real read failed', `${st || errLine(err)} ${pat} · through Real's own reader`); return null; }
+    clientOk.add(pat); clientNo.delete(pat);
+    return j;
+  }
   async function realGetRaw(path, { retry = true, tries = 0 } = {}) {
+    if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries); } // (no sign-in heard: Real's own reader)
     if (!appHeaders) await waitForFreshHeaders(12000);
     if (!appHeaders) throw new Error('no-headers');
     const used = appHeaders, usedAt = appHeadersAt, pat = path.split('?')[0].replace(/\d+/g, '#');
@@ -418,7 +480,7 @@
     if (keepSign) { note('Real refused one read', `${r.status} ${pat} · the sign-in kept (Real accepted it ${Math.round((Date.now() - signOkAt) / 1000)} s ago)`); return null; }
     if ((r.status === 401 || r.status === 403) && retry) {
       // The token expired: wait for the app's next request to hand us a new one.
-      if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); }
+      if (appHeaders === used) { appHeaders = null; if (!realClient()) await waitForFreshHeaders(15000); } // (Real's own reader carries on at once)
       return realGetRaw(path, { retry: false, tries });
     }
     if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
@@ -4576,7 +4638,7 @@ Answer with the JSON object described by the response format.`;
   // Grade finished games in the background: a couple at a time, spaced out, from any Real page.
   let grading = false, gradingOff = null; // gradingOff: an API key Anthropic refused — no grading until it changes
   async function gradePending() {
-    if (grading || !settings.learn || !settings.apiKey || cur.phase === 'busy' || !appHeaders) return; // Real hasn't signed this page in yet — try on the next round
+    if (grading || !settings.learn || !settings.apiKey || cur.phase === 'busy' || !canRead()) return; // Real hasn't signed this page in yet — try on the next round
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keyPrint(settings.apiKey)) return; // a key Anthropic refused: not until it changes or works again (in any tab)
     if (spend() >= (+settings.dailyBudget || 0)) return;
     grading = true;
@@ -6256,7 +6318,7 @@ Answer with the JSON object described by the response format.`;
       // the reading starts from now (1.22, after an IND @ CLE reading made from a score a 6-0 run had already left behind). Not when the
       // gathering was quick anyway, nor while Real's sign-in has lapsed (no waiting for it), and never longer than 8 s; the score is only
       // taken with its own box. One-on-one sports keep what collect() re-pointed to their players.
-      if (data.live && !INDIVIDUAL.has(target.sport) && appHeaders && Date.now() - readAt > 15000) {
+      if (data.live && !INDIVIDUAL.has(target.sport) && canRead() && Date.now() - readAt > 15000) {
         try {
           const g0 = `/games/${target.id}/sport/${target.sport}`, lim = q => Promise.race([q.catch(() => null), sleep(8000).then(() => null)]);
           const [l2, s2, p2, m2] = await Promise.all([lim(realGetRaw(`${g0}/light`)), lim(realGetRaw(`${g0}/stats`)), lim(realGetRaw(`${g0}/plays`)), lim(realGetRaw(`${g0}/momentum`))]);
@@ -6459,7 +6521,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (g && !isLive(g) && new Date(g.dateTime) - Date.now() > 60000) return; // hasn't started
       lastLiveCheck = Date.now();
-      if (!appHeaders) { // Real's sign-in lapsed: skip this round (the live lines stay as they were, marked paused) and nudge the app to renew it
+      if (!canRead()) { // Real's sign-in lapsed (and Real's own reader isn't there): skip this round (the live lines stay as they were, marked paused) and nudge the app to renew it
         nudgeApp();
         signedOutAt ||= Date.now();
         render(); // the panel shows the pause at once (pausedFor), and how old the score is
@@ -6533,7 +6595,7 @@ Answer with the JSON object described by the response format.`;
   };
   /** How long the live lines have been paused for want of Real's sign-in (ms, at least 1), or 0 — from the live check that found the
    *  sign-in gone, for a game that is on or should be by now (or one the panel hasn't read yet), until Real's page signs a request again. */
-  const pausedFor = () => (signedOutAt && !appHeaders && cur.watch && (!cur.game || dueLive(cur.game)) ? Math.max(1, Date.now() - signedOutAt) : 0);
+  const pausedFor = () => (signedOutAt && !canRead() && cur.watch && (!cur.game || dueLive(cur.game)) ? Math.max(1, Date.now() - signedOutAt) : 0);
   /** How long the live score on screen has gone without a fresh read although the live check has asked (ms), or 0: Real not answering,
    *  or a sign-in it keeps refusing. */
   const staleFor = () => (cur.game && isLive(cur.game) && cur.gameAt && Date.now() - cur.gameAt > 150000 && lastLiveCheck - cur.gameAt > 30000 ? Date.now() - cur.gameAt : 0);
@@ -6653,7 +6715,7 @@ Answer with the JSON object described by the response format.`;
       hit = gameForPath(path);
       if (!hit && Date.now() - pathAt > 2500) {
         hit = gameByTitle(path);
-        if (!hit) { const sl = slateTried.get(path); if (sl && sl !== 'pending') hit = sl; else if (sl === undefined && titleTeams() && appHeaders) { slateTried.set(path, 'pending'); gameBySlate(path).then(h => slateTried.set(path, h || null), () => slateTried.set(path, null)); } } // (never seen: that day's games on Real's own slate)
+        if (!hit) { const sl = slateTried.get(path); if (sl && sl !== 'pending') hit = sl; else if (sl === undefined && titleTeams() && canRead()) { slateTried.set(path, 'pending'); gameBySlate(path).then(h => slateTried.set(path, h || null), () => slateTried.set(path, null)); } } // (never seen: that day's games on Real's own slate)
         if (hit) remember(path, hit);
       }
     }
@@ -6670,7 +6732,7 @@ Answer with the JSON object described by the response format.`;
       // a game page whose game can't be told: without a sign-in from Real the panel can't look it up yet (1.23.3, the report's "Wild vs Ducks":
       // Real opened it from its cache and made no request at all) — said so, nothing logged, and the look-up runs the moment Real signs the page
       // in; after a look-up that found nothing it's said and logged
-      const sl = slateTried.get(path), noSign = !appHeaders && sl === undefined;
+      const sl = slateTried.get(path), noSign = !canRead() && sl === undefined;
       if (sl === null && (cur.unseen?.path !== path || cur.unseen.noSign)) { cur.unseen = { path }; noteOnce('Could not tell which game this page is', `${path} · "${clip(String(document.title || '').split(' | ')[0], 90)}" · Real didn't load its feed here, no saved reading names these teams, and that day's games on Real didn't either`); if (host && document.documentElement.contains(host)) render(); }
       else if (noSign && cur.unseen?.path !== path) { cur.unseen = { path, noSign: true }; if (host && document.documentElement.contains(host)) render(); }
       else if (!noSign && cur.unseen?.noSign && cur.unseen.path === path && sl !== null) { cur.unseen = null; if (host && document.documentElement.contains(host)) render(); } // (signed in now: the look-up is on its way)

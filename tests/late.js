@@ -24,9 +24,14 @@ const baseStore = () => ({ settings: { apiKey: 'sk-ant-test', model: 'claude-son
   'pred:nba:55': saved('BOS @ DAL', { a: ['BOS', 'Boston', 'Celtics'], h: ['DAL', 'Dallas', 'Mavericks'] }, new Date(now - 4 * 3600e3).toISOString(), [pick('Spread', 'DAL +6.5', 66)]),
   'pred:nba:77': saved('IND @ CLE', { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, ind.dateTime, [pick('Spread', 'CLE -5.5', 71), pick('Moneyline', 'CLE', 74)]) });
 // Real's page, as its bundle does it: a webpack global, and the browser's fetch kept from the moment its code ran (node-fetch's browser shim)
-const page = (title, gid) => `<!doctype html><html><head><title>${title}</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+// With `reader`, also as Real's bundle has it: webpack hands its require to a chunk's start-up function, and one module's function reads Real
+// with Real's own sign-in (made fresh on each read) — 1.23.6 reads through it when no sign-in was heard.
+const page = (title, gid, reader = false) => `<!doctype html><html><head><title>${title}</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];
 var nodeFetch = (function () { var r = self; var t = r.fetch; t.default = r.fetch.bind(r); return t; })();
+${reader ? `async function realRequest(e, o) { /* RealRequestToken RealSessionToken no-cache */ o = o || {}; var y = { method: o.method || 'GET', cache: 'no-cache', headers: { Accept: 'application/json', 'real-device-uuid': 'u', 'real-request-token': 't' + Date.now(), 'real-session-token': 'sess' } }; if (o.signal) y.signal = o.signal; var v = await nodeFetch(e, y), C = await v.json(); if (v.ok) return C; var err = new Error('Request failed'); err.statusCode = v.status; throw err; }
+var req = function (id) { return String(id) === '58872' ? { Z: realRequest } : {}; }; req.m = { 101: function () {}, 58872: function () { /* RealRequestToken RealSessionToken no-cache */ } };
+self.webpackChunkreal.push = function (d) { if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };` : ''}
 function api(path) { return nodeFetch('https://web.realapp.com' + path, { method: 'GET', cache: 'no-cache', headers: { Accept: 'application/json', 'real-device-uuid': 'u', 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); }); }
 setTimeout(function () { api('/games/${gid}/sport/nba/feed'); }, 150);
 setInterval(function () { api('/livefeed/all/feed'); }, 2000);
@@ -36,7 +41,7 @@ const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ args: ['--no-sandbox'] });
-  const errs = [], methods = new Set();
+  const errs = [], methods = new Set(), reads = [];
   // mode: 'late-first' (late on the first load only), 'always-late'
   const openTab = async (html, store, mode) => {
     const pg = await b.newPage(); await pg.setViewport({ width: 1400, height: 1100 });
@@ -47,6 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
         if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
         const path = u.split('?')[0]; let body = {};
+        if (!/\/(feed)$/.test(path)) reads.push({ path: path.replace('https://web.realapp.com', ''), token: !!r.headers()['real-request-token'], session: !!r.headers()['real-session-token'], method: r.method() });
         if (/\/games\/77\/sport\/nba\/(light|feed)$/.test(path)) body = { game: ind };
         else if (/\/games\/88\/sport\/nba\/(light|feed)$/.test(path)) body = { game: cha };
         return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
@@ -111,6 +117,19 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   st = await p3.evaluate(() => window.__store);
   check('…counted as a reload that didn\'t help, and noted', st.lateStart && st.lateStart.failed === 1 && !st.lateStart.helped && Object.values(st.diag?.items || {}).some(x => x.kind === "A reload didn't fix the late start"), st.lateStart);
   check('no Claude call was needed', await p3.evaluate(() => window.__calls) === 0, await p3.evaluate(() => window.__calls));
+  // 4. (1.23.6) late every time, but Real's own reader is there: no reload — the panel reads through it, with Real's own sign-in on each read
+  reads.length = 0;
+  const p4 = await openTab(page('Hornets vs Magic Predictions, Odds & Preview - Dec 2, 2026 | Real Sports App', 88, true), baseStore(), 'always-late');
+  await p4.goto('https://www.realapp.com/ChaOrlGame4');
+  await sleep(14000);
+  check('late, with Real\'s own reader on the page: no reload', await p4.evaluate(() => window.__loads) === 1, await p4.evaluate(() => window.__loads));
+  const mine = reads.filter(x => /\/games\/88\//.test(x.path));
+  check('…the panel reads this game through Real\'s reader: GET, each read carrying Real\'s own sign-in (made by Real\'s code, not the panel)', mine.length >= 2 && mine.every(x => x.method === 'GET' && x.token && x.session), mine.slice(0, 4));
+  txt = await root(p4);
+  check('…and the panel doesn\'t say it can\'t read Real, nor wait for Real\'s sign-in', !/Can't read Real on this tab/.test(txt) && !/Waiting for Real's sign-in/.test(txt), (txt.match(/^.{0,140}/) || [''])[0]);
+  st = await p4.evaluate(() => window.__store);
+  check('…the problem log: a late start, not reloaded because the panel reads through Real\'s own reader', Object.values(st.diag?.items || {}).some(x => x.kind === "The panel started after Real's page" && /not reloaded: it reads through Real's own reader/.test(x.detail)), Object.values(st.diag?.items || {}).map(x => `${x.kind} — ${x.detail}`.slice(0, 200)));
+  await p4.close();
   console.log('Real methods', JSON.stringify([...methods]));
   console.log(`${checks} checks, ${wrong} wrong`);
   console.log('errors', JSON.stringify(errs));
