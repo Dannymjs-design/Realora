@@ -6712,7 +6712,7 @@ Answer with the JSON object described by the response format.`;
     else if (state === 'stopped') { // (a typical stoppage, then easing up — but not when Real has shown it stopped twice running, and never more than Real's usual quiet)
       let stops = 0; for (let i = obs.length - 1; i > 0 && stops < 2; i--) { if ((obs[i].at - obs[i - 1].at) >= 1000 && obs[i - 1].left - obs[i].left <= 0.2) stops++; else break; }
       run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; }
-    else if (prev) { run = share * a; running = ago < 150; } // (a move that isn't real time: the clock's expected run)
+    else if (prev) { run = Math.min(quiet, share * a); running = ago < 150 && run < quiet; } // (a move that isn't real time: the clock's expected run — never past Real's usual quiet)
     else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
   }
@@ -6796,7 +6796,7 @@ Answer with the JSON object described by the response format.`;
     if (!glide || glide.key !== key || Math.abs(c.left - glide.shown) > 12) { glide = { key, shown: c.left, at: now }; return c.left; }
     const dt = Math.min(0.25, Math.max(0, (now - glide.at) / 1000)), gap = Math.abs(glide.shown - c.left);
     if (c.left < glide.shown) glide.shown = Math.max(c.left, glide.shown - dt * (1 + gap / 1.5)); // (behind: always a little faster than the clock, so the gap closes)
-    else if (!c.running && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
+    else if (c.state === 'stopped' && !c.running && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
     glide.at = now; return glide.shown;
   }
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:

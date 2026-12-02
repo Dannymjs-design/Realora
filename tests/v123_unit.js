@@ -73,8 +73,10 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     check('the shown clock glides to Real\'s: 3 s behind → catches up over a second or two (no jump), the running estimate going back → the shown clock waits, 12 s+ off → Real\'s number at once (1.24.2)', g0 === 500 && g1 < 500 && g1 > 497 && g2 === g1 && g3 >= 497 && g3 < g2 && g4 === 520, [g0, g1, g2, g3, g4]);
     { let t = 5000, x = S.glideTo({ ...R, left: 400 }, t); for (let k = 0; k < 120; k++) { t += 50; x = S.glideTo({ ...R, left: 400 - (t - 5000) / 1000 - 1.2 }, t); } // (a 1.2 s gap while the clock runs: closed within a few seconds)
       const gapRun = Math.abs(x - (400 - (t - 5000) / 1000 - 1.2));
-      let y = S.glideTo({ period: 3, running: false, left: 405 }, t + 50); for (let k = 0; k < 60; k++) y = S.glideTo({ period: 3, running: false, left: 405 }, t + 100 + k * 50);
-      check('…a small gap closes while the clock runs (the clock never stays a second behind), and when Real\'s clock is stopped above the shown one (the panel ran past a stoppage) it glides back up to Real\'s number (1.24.2 review)', gapRun < 0.05 && Math.abs(y - 405) < 0.01, [gapRun, y]); }
+      const x0 = x; let u = S.glideTo({ period: 3, running: false, state: 'unknown', left: x0 + 3 }, t + 50); for (let k = 0; k < 20; k++) u = S.glideTo({ period: 3, running: false, state: 'unknown', left: x0 + 3 }, t + 100 + k * 50);
+      check('…but not for a sighting that doesn\'t show it stopped (a restart Real hasn\'t pushed): the shown clock waits there, no bounce up and down (1.24.2 review)', Math.abs(u - x0) < 1e-9, [u, x0]);
+      let y = S.glideTo({ period: 3, running: false, state: 'stopped', left: x0 + 7 }, t + 1200); for (let k = 0; k < 60; k++) y = S.glideTo({ period: 3, running: false, state: 'stopped', left: x0 + 7 }, t + 1250 + k * 50);
+      check('…a small gap closes while the clock runs (the clock never stays a second behind), and when Real\'s clock is shown stopped above the shown one (the panel ran past a stoppage) it glides back up to Real\'s number, smoothly (1.24.2 review)', gapRun < 0.05 && Math.abs(y - (x0 + 7)) < 0.01, [gapRun, y, x0 + 7]); }
     S.cur.game = Gm(50, 52, 2, 0, 0, { periodName: 'Halftime' });
     check('in a break there is no clock to run at all', S.clockNow(T) === null);
     Object.assign(S.cur, keep); }
