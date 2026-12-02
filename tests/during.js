@@ -61,7 +61,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     /<span class="conf g-c">76%<\/span>/.test(h) && /<span class="conf g-d">66%<\/span>/.test(h) && confs.length >= 3 && confs.every(x => /^<span class="conf g-[a-f]">\d+%<\/span>$/.test(x))
     && /<div class="k">Winner<\/div><div class="v">Cleveland Cavaliers <span class="g-c">76%<\/span><\/div><div class="bar g-c">/.test(h) && !/class="gr"/.test(h) && !/\b[A-F][+-]? \d+%/.test(txt), confs.slice(0, 6));
   check('…the line under each pick says how it\'s going, in words', /Live: [^%]{4,80}/.test(txt) && /its picks and grades are as read then/.test(txt), (txt.match(/Live: [^·]{0,70}/) || [''])[0]);
-  check('…Top picks: no "Live: …" title on the row — the live words are a line in its risk box', !/<div class="row[^"]*"[^>]*title="Live:/.test(h) && ((h.split('<div class="best">')[1] || '').split('<div class="row e-')[0].match(/<div class="rk2">Live: [^%<]{4,120}<\/div>/g) || []).length === 3, (h.match(/<div class="rk2">Live: [^<]*<\/div>/g) || []).slice(0, 3));
+  check('…Top picks: no "Live: …" title on the row — the card\'s live line (numbers, running clock) is a line in its risk box', !/<div class="row[^"]*"[^>]*title="Live:/.test(h) && ((h.split('<div class="best">')[1] || '').split('<div class="row e-')[0].match(/<div class="rk2">Live: (?:(?!<\/div>)[^%])*?<span class="lt" [^%]*?<\/span> left · projected <b class="lp">[^<%]+<\/b><\/span><\/div>/g) || []).length === 3, (h.match(/<div class="rk2">Live: [^<]*/g) || []).slice(0, 3)); // (1.23: the card's own line, numbers and running clock)
   check('…hover a pick: its main risk from the reading and the chance it doesn\'t happen (70%, in the C colour, no letter)', /Main risk ?QUARTER SCORING: IND has won the 2nd quarter/.test(txt) && /70% that it doesn't happen/.test(txt) && /QUARTER SCORING: IND has won the 2nd quarter[^<]*<div class="rk2"><span class="g-c">70%<\/span> that it doesn't happen/.test(h), (txt.match(/Main risk ?QUARTER[^·]{0,120}/) || [''])[0]);
   { let shown = ''; // a real hover: the box opens (the 1st-half spread was lowered as the game moved — it sits on the watch list now)
     for (let i = 0; i < 3 && !shown; i++) {
@@ -69,6 +69,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (!el) break; await el.hover();
       shown = await p.evaluate(e => { const k = e.isConnected && e.querySelector(':scope > .risk'); return k && getComputedStyle(k).display !== 'none' ? k.textContent : ''; }, el); }
     check('…and the box opens when the pick is hovered', /^Main risk ?QUARTER SCORING[^]*70% that it doesn't happen/.test(shown), shown.slice(0, 120)); }
+  { // 1.23 — the line's clock and projection run on their own between reads, every frame
+    // (two looks within one read — the same seconds-at-the-read — so the change is the ticking, not a new read)
+    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s] : null; });
+    let a = null, b2 = null;
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
+    check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d\.\d$/.test(b2[0]), { before: a, after: b2 }); }
   await sleep(9000); // a couple of live checks later
   const txt2 = await look();
   check('ten seconds on, still no slipped box and no live %', !/slipped into the red|now ~|~\d+% now/.test(txt2), (txt2.match(/.{20}(slipped|now ~|% now).{20}/) || ['(none)'])[0]);

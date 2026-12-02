@@ -3,7 +3,9 @@
 //  2. hit rates say how often the pick itself won, counted from Real's game logs;
 //  3. (since 1.22) no "slipped" banner and no live % — the cards keep the reading's grades, the lines say how each pick is going;
 //  4. after a goal the score and the live lines are right within one live check — also while a fresh read is being made;
-//  5. top picks that all lean on the same outcome are flagged.
+//  5. top picks that all lean on the same outcome are flagged;
+//  6. (1.23) each live line shows what the pick has, the time left of its stretch and a projection — the clock running down between
+//     Real's reads and the projection sliding with it — and still no %.
 // Run: npm i puppeteer, then node tests/goal.js   (ends with "N checks, 0 wrong" and "errors []")
 const puppeteer = require('puppeteer');
 const fs = require('fs');
@@ -67,6 +69,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ui = (pg = p) => pg.evaluate(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return null; const q = s => sr.querySelector(s), all = s => [...sr.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, ' ').trim());
     return { refresh: !!q('[data-act="refresh"]'), live: q('.live')?.textContent.replace(/\s+/g, ' ').trim() || '', trk: all('.trk'), warn: all('.warn'), best: q('.best')?.textContent.replace(/\s+/g, ' ').trim() || '', rows: all('.body > .row'), working: q('.working')?.textContent.replace(/\s+/g, ' ').trim() || '', body: q('.body')?.textContent.replace(/\s+/g, ' ').trim() || '', foot: q('.foot')?.textContent.replace(/\s+/g, ' ').trim() || '' }; });
   const tab = name => p.evaluate(n => document.getElementById('real-predictor').shadowRoot.querySelector(`[data-tab="${n}"]`).click(), name);
+  /** (1.23) Each live line on the open tab with its pick, and its numbers: Real's last read under the line (s: seconds left of the
+   *  pick's own stretch, h: what it has, m: what's expected still to come, k: count / margin, t: whether it ticks) and the clock and
+   *  the projection as the panel shows them right now (left: the clock in seconds). */
+  const nums = (pg = p) => pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body .row')].filter(r => r.querySelector('.trk')).map(r => {
+    const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d\.\d)$/.exec(lc);
+    return { market: r.querySelector('.pick .lbl .dim')?.textContent.trim() || '', pick: r.querySelector('.pick .lbl b')?.textContent.trim() || '', txt: r.querySelector('.trk').textContent.replace(/\s+/g, ' ').trim(),
+      lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
+  const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · projected \d+\.\d{3}$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · projected 4.130"
+  /** The projection the panel shows agrees with its clock: what it has + what was expected to come, shrunk with the time left (to the
+   *  projection's three decimals, and the clock's tenth of a second — the clock shows the tenths it has run down to). */
+  const projFits = x => x.s > 0 && Math.abs(+x.lp - (x.h + (x.m * x.left) / x.s)) <= 0.0005 + (x.m * 0.1) / x.s + 1e-6;
   /** Changes the game, then counts how many live checks it took for the panel to show the new score (and returns what it showed). */
   const afterGoal = async (change, want) => { const t0 = Date.now(); change(); let s;
     for (;;) { s = await ui(); if (s && s.live.includes(want)) break; if (Date.now() - t0 > 20000) return { polls: 99, s }; await sleep(100); }
@@ -93,14 +106,35 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   Object.assign(game, { status: 'inprogress', period: 1, timeRemainingMinutes: 2, periodName: 'H1' }); await sleep(6000);
   s = await ui(); check('live at 0-0: score line and live lines are up', /LIVE · ATA 0-0 LEC/.test(s.live) && s.trk.length >= 4, `${s.live} · ${s.trk.length} live lines`);
   const before = s.trk.join(' | ');
+  let n = await nums(), u35 = n.find(x => x.market === 'Total Goals' && x.pick === 'Under 3.5'), cor = n.find(x => /Corners/.test(x.market));
+  check('6. (1.23) live at 0-0: the Under 3.5 line shows what it has, the time left of the game and a projection — no %', !!u35 && NUM_LINE.test(u35.txt) && /^Live: 0 so far, room for 3 more · /.test(u35.txt) && !/%/.test(u35.txt)
+    && u35.k === 'count' && u35.h === 0 && u35.s === 88 * 60 && u35.m > 1 && u35.m < 3 && u35.left <= u35.s && projFits(u35), u35 && { txt: u35.txt, secs: u35.s, have: u35.h, more: u35.m });
+  check('6. …and the corners (a team number from Real\'s box) the same way: 1 so far, the clock, a projection above 1', !!cor && NUM_LINE.test(cor.txt) && /^Live: 1 corner so far, needs 8 more · /.test(cor.txt) && !/%/.test(cor.txt) && cor.h === 1 && +cor.lp > 1 && projFits(cor), cor && cor.txt);
+  const proj00 = u35 ? +u35.lp : NaN;
   let r = await afterGoal(() => Object.assign(game, { awayTeamScore: 1, timeRemainingMinutes: 5 }), 'ATA 1-0 LEC');
   check('4. 1-0 at 5\': the score line is right after one live check', r.polls === 1, `${r.polls} check(s), ${r.ms} ms`);
   r = await afterGoal(() => { Object.assign(game, { awayTeamScore: 2, timeRemainingMinutes: 6 }); box.dk.sot = 1; }, 'ATA 2-0 LEC');
   check('4. 2-0 at 6\': the score line is right after one live check', r.polls === 1, `${r.polls} check(s), ${r.ms} ms`);
   check('4. …and the live lines moved with it (Under 3.5 now needs "room for 1 more")', r.s.trk.join(' | ') !== before && r.s.trk.some(x => /2 so far, room for 1 more/.test(x)), r.s.trk[0]);
   check('3. (1.22) two goals against the Unders: no "slipped" banner and no live % — each line says in words how its pick is going', !r.s.warn.some(w => /slipped/.test(w)) && r.s.trk.length >= 2 && r.s.trk.every(x => !/%/.test(x)), `${r.s.warn.filter(w => /slipped/.test(w)).length} slipped banners · ${r.s.trk[0]}`);
+  n = await nums(); u35 = n.find(x => x.market === 'Total Goals' && x.pick === 'Under 3.5');
+  // (what used to be "with ~84 min left (expected ~2.1 more)": the time left is now the clock, what's expected to come is projected − has)
+  check('6. (1.23) 2-0 at 6\': Under 3.5 shows it has 2, 84 minutes left and a projection — what it still expects is the projection minus the 2', !!u35 && NUM_LINE.test(u35.txt) && /^Live: 2 so far, room for 1 more · /.test(u35.txt)
+    && u35.h === 2 && u35.s === 84 * 60 && u35.m > 0.8 && u35.m < 2.6 && +u35.lp - u35.h > 0.8 && +u35.lp - u35.h <= u35.m + 0.0005 && projFits(u35), u35 && { txt: u35.txt, more: u35.m, projMinusHas: +(+u35.lp - u35.h).toFixed(3) });
+  check('6. …and the projection rose with the two goals (by less than 2: four minutes gone, and a side two up slows down)', !!u35 && +u35.lp - proj00 > 1 && +u35.lp - proj00 < 2, u35 && `${proj00} at 0-0 → ${u35.lp} at 2-0`);
+  { // between Real's reads the clock runs down at the game's pace (soccer: a second a second) and the projection slides with it
+    // (Under 3.5 expects ~2.1 more goals in 84 minutes — its third decimal moves about every 2½ seconds; the corners, ~10 more, move
+    //  several times a second: both must sit exactly where the clock says, every look)
+    const seen = [];
+    for (let i = 0; i < 14; i++) { seen.push(...(await nums()).filter(y => (y.market === 'Total Goals' && y.pick === 'Under 3.5') || /Corners/.test(y.market)).map(y => ({ ...y, corners: /Corners/.test(y.market) }))); await sleep(150); }
+    const below = seen.filter(x => x.left < x.s - 0.05), bad = seen.filter(x => x.t !== '1' || !(x.left <= x.s && x.left >= x.s - 8) || !projFits(x)), cProj = new Set(seen.filter(x => x.corners).map(x => x.lp));
+    check('6. the clock runs down between Real\'s reads (never above the read, never far below it) and each projection moves with it', seen.length === 28 && below.length >= 6 && !bad.length && cProj.size >= 3,
+      `${seen.length} looks · ${below.length} below Real's read · corners took ${cProj.size} projections: ${seen.filter(x => x.corners).slice(-3).map(x => `${x.lc} → ${x.lp}`).join(', ')} · Under 3.5: ${seen.filter(x => !x.corners).slice(-2).map(x => `${x.lc} → ${x.lp}`).join(', ')}${bad.length ? ` · off: ${JSON.stringify(bad[0])}` : ''}`);
+  }
   await tab('props'); s = await ui();
   check('4. props follow the live box score too (De Ketelaere "has 1")', s.trk.some(x => /has 1, must stay under 2\.5/.test(x)), s.trk[0]);
+  { const dk = (await nums()).find(x => /De Ketelaere/.test(x.txt) || /Shots on Target/.test(x.market));
+    check('6. (1.23) the prop line shows what he has, the time left and a projection of at least what he has — no %', !!dk && NUM_LINE.test(dk.txt) && /^Live: has 1, must stay under 2\.5 · /.test(dk.txt) && !/%/.test(dk.txt) && dk.h === 1 && dk.s === 84 * 60 && +dk.lp >= 1 && projFits(dk), dk && dk.txt); }
   await tab('team');
 
   // ---- a goal while a fresh read is being made: the reading stays up and keeps following the game
@@ -109,6 +143,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('4. during a fresh read the reading stays on screen', !!s.working && /LIVE · ATA 2-0 LEC/.test(s.live) && s.trk.length >= 4 && !s.refresh, `${s.working.slice(0, 60)} · ${s.live} · ${s.trk.length} live lines · Refresh button: ${s.refresh}`);
   r = await afterGoal(() => Object.assign(game, { homeTeamScore: 1, timeRemainingMinutes: 9 }), 'ATA 2-1 LEC');
   check('4. 2-1 at 9\', mid-read: the score line is right after one live check', r.polls === 1 && !!r.s.working, `${r.polls} check(s), ${r.ms} ms, still reading: ${!!r.s.working}`);
+  { n = await nums(); const x = n.find(y => y.market === 'Total Goals' && y.pick === 'Under 3.5');
+    check('6. …and mid-read the live lines keep their numbers: Under 3.5 has 3, 81 minutes left, its projection above 3 — no %', !!x && NUM_LINE.test(x.txt) && /^Live: 3 so far, room for 0 more · /.test(x.txt) && x.h === 3 && x.s === 81 * 60 && +x.lp > 3 && projFits(x) && n.every(y => !/%/.test(y.txt)), x && x.txt); }
   { const t0 = Date.now(); while (!(await p.evaluate(() => !!window.__store['pred:soccer:61698:live'])) && Date.now() - t0 < 40000) await sleep(300); await sleep(2500); }
   s = await ui();
   const live = await p.evaluate(() => window.__store['pred:soccer:61698:live']);

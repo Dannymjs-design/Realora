@@ -54,7 +54,8 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 | `/plays/{id}?type&version` | one play in full | already in the All-plays feed |
 | `/tags/{id}/sport/{s}/items/top`, `/items/recent` | the league's top or latest plays / performances carrying a tag | league-wide lists, not about this game; the tag's name and count (read) are what help |
 | `/players/{id}/sport/{s}` | a player card: birth date, height, weight, foot / hand, draft, rankings | the same fields come with the game's player list; one request per player otherwise |
-| `/home/{s}/next`, `/home/{s}/day/next`, `/livefeed/all/feed`, `/homemenu`, `/groupunseeninfo` | the slate, the cross-sport live ticker, menus | not about the game being read |
+| `/home/{s}/next`, `/livefeed/all/feed`, `/homemenu`, `/groupunseeninfo` | the slate's days, the cross-sport live ticker, menus | not about the game being read |
+| `/home/{s}/day/next?cohort=0&day=YYYY-MM-DD` | that day's games (`content.games`: id, sport, `awayTeam` / `homeTeam` with key and name, tennis `awayPlayer` / `homePlayer`) | read since 1.23.2 only to tell which game a page is when Real opened it from its cache (no feed) and no saved reading names it: the page title's two teams and date, the likeliest sports first, at most 11 reads, once per address (`gameBySlate`) |
 | `/games/{id}/sport/{s}/stadiumsvg` | a drawing of the stadium | no numbers in it |
 | `/games/playerratingcontest/…`, `/predictions/positionembed/{id}`, `/userpasses/…`, `/polls/{s}/userstreak/{id}`, `/intellisearch/…`, `/team/embedinfo/…`, `/players/embedinfo/…` | contests, your predictions, passes, streaks, search | account and game features — the script never touches predictions, contests or anything that posts |
 
