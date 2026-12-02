@@ -50,6 +50,26 @@ const json = (status, body = {}) => ({ status, ok: status >= 200 && status < 300
     const after = await R.realGetRaw('/games/1/sport/nhl/stats');
     check('one endpoint refusing a read (momentum 403) doesn\'t throw away a sign-in Real accepted seconds ago: the next read still goes through', m === null && !!after && after.ok === 1 && kinds(R).some(k => /^Real refused one read 403 \/games\/#\/sport\/nhl\/momentum · the sign-in kept/.test(k)) && kinds(R).length === 1, kinds(R)); // (one line in the log for it)
   }
+  { // a young sign-in Real stops accepting everywhere (two different reads refused): it has run out — dropped at the second (paused.js's USI @ WGA)
+    let expired = false;
+    const { R } = mk(async url => (expired ? json(401) : json(200, { ok: 1 })));
+    await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
+    await R.realGetRaw('/games/1/sport/nhl/light');
+    expired = true;
+    const a = await R.realGetRaw('/games/1/sport/nhl/light').catch(x => String(x.message));
+    check('…but a read Real answered with this sign-in, now refused: the sign-in has run out, however young — dropped, the panel waits for a fresh one', a === 'no-headers' && /the panel's sign-in: none/.test(R.pageNetLine()), a);
+    const { R: R3 } = mk(async url => (/(momentum|splits)/.test(url) ? json(403) : json(200, { ok: 1 })));
+    await R3.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
+    await R3.realGetRaw('/games/1/sport/nhl/light');
+    const m1 = await R3.realGetRaw('/games/1/sport/nhl/momentum'), m2 = await R3.realGetRaw('/games/1/sport/nhl/splits').catch(x => String(x.message));
+    check('…and two different reads refused in a row (neither answered before): run out too — dropped at the second', m1 === null && m2 === 'no-headers', { m1, m2 });
+    // the same one endpoint refusing again and again, between answered reads, never drops it
+    const { R: R2 } = mk(async url => (/momentum/.test(url) ? json(403) : json(200, { ok: 1 })));
+    await R2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
+    let ok = true;
+    for (let i = 0; i < 3; i++) { await R2.realGetRaw('/games/1/sport/nhl/light'); await R2.realGetRaw('/games/1/sport/nhl/momentum'); const s2 = await R2.realGetRaw('/games/1/sport/nhl/stats').catch(() => null); ok = ok && !!s2 && s2.ok === 1; }
+    check('…while one endpoint refusing again and again between answered reads never drops it', ok, ok);
+  }
   { // an expired sign-in still goes back to waiting for a fresh one (Real's page hands one over when it's used)
     const { R } = mk(async () => json(401));
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'old' } });

@@ -172,6 +172,7 @@
   const pageNet = { since: Date.now(), web: 0, real: 0, auth: 0, creds: 0, bare: 0, mobile: 0, other: 0, refused: 0, lastRefused: 0, credsAt: 0, answers: 0 };
   let appCreds = null, credsFailed = 0; // the app's own credentials mode when it signs with cookies only — mirrored on the script's GETs
   let signOkAt = 0, signOkWith = null; // the last read Real answered, and with which sign-in
+  let refusedWith = null, refusedPats = new Set(), okPats = new Set(); // the reads Real refused with that sign-in since it last answered one, and the reads it answered with it (by path pattern)
   const signHow = h => (!h ? null : Object.keys(h).some(k => /^real-/i.test(k)) ? 'real' : Object.keys(h).some(k => /^authorization$/i.test(k)) ? 'auth' : null);
   function seePage(url, h, creds) {
     try {
@@ -378,7 +379,10 @@
     if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
     // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
     // kept (only this read is refused). Throwing it away there left the panel "waiting for Real's sign-in" until Real's page was used again.
-    const keepSign = (r.status === 401 || r.status === 403) && retry && !credsUsed && signOkWith === used && Date.now() - signOkAt < 60000 && Date.now() - usedAt < 270000;
+    if (r.status === 401 || r.status === 403) { if (refusedWith !== used) { refusedWith = used; refusedPats = new Set(); } refusedPats.add(pat); }
+    // (only ONE endpoint that never answered with this sign-in: a read it answered before now refused, or a second endpoint refused too, means
+    // the sign-in itself has run out — dropped as before, and the live lines say they're paused)
+    const keepSign = (r.status === 401 || r.status === 403) && retry && !credsUsed && signOkWith === used && Date.now() - signOkAt < 60000 && Date.now() - usedAt < 270000 && refusedPats.size < 2 && !okPats.has(pat);
     if ((r.status === 401 || r.status === 403) && credsUsed) { credsFailed++; if (appCreds === credsUsed && appHeaders === used) { appHeaders = null; appCreds = null; } } // (cookies weren't Real's sign-in after all: back to waiting for its headers)
     if (r.status === 401 || r.status === 403) { // what refused, and how old the sign-in was — never the sign-in itself
       const ct = String(r.headers?.get?.('content-type') || ''), what = /json/i.test(ct) ? "Real's own answer" : `not Real's JSON (${ct.split(';')[0] || 'no type'})`;
@@ -392,7 +396,8 @@
       return realGetRaw(path, { retry: false, tries });
     }
     if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
-    signOkAt = Date.now(); signOkWith = used;
+    if (signOkWith !== used) okPats = new Set();
+    signOkAt = Date.now(); signOkWith = used; okPats.add(pat); if (refusedWith === used) refusedPats = new Set();
     return withLimit(r.json().catch(e => { if (ctl?.signal.aborted) return null; note('Real sent something that isn\'t JSON', pat); return null; }), late);
   }
 
