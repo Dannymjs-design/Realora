@@ -4452,6 +4452,9 @@ Answer with the JSON object described by the response format.`;
     let bare = ` ${normName(market)} `; // the wording without the teams' names: New Orleans is "NO" on Real, and "NO to score first" is not a negative
     for (const nm of [...(F?.names?.a || []), ...(F?.names?.h || [])]) { const k = normName(nm); if (k) bare = bare.split(` ${k} `).join('  '); }
     if (!F || !t || /\b(not?|without|neither|nobody|fails?|nrfi|under|fewer than)\b/.test(bare)) return null;
+    // 1.23.10 — a question about what comes AFTER the reading ("BOS power-play goal (another)", "a second goal", "next to score", "from here",
+    // "rest of the game") isn't settled by the final box alone: the box counts the goal scored before the reading too. Left to the review.
+    if (/\b(another|again|anymore|any more|additional|further|from (?:here|now)|rest of|remaining|next)\b|\b(?:second|third|fourth|2nd|3rd|4th) (?:goal|run|power[- ]?play|pp|touchdown|td|home run|homer|red card|card|score|basket|try|point)\b/.test(t)) return null;
     const kind = readKind(t), side = (F.names && sideIn(market, F.names)) || (/\bhome\b/.test(t) ? 'h' : /\b(away|visitors?|road)\b/.test(t) ? 'a' : null), i = side === 'h' ? 1 : 0;
     const sc = sport === 'soccer' ? F.ft : F.final, any = /\b(a|an|any|either)\b/.test(t);
     switch (kind) {
