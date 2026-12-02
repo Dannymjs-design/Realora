@@ -90,7 +90,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   txt = await root(t2.pg);
   check('…no "can\'t read Real" and no waiting for Real\'s sign-in', !/Can't read Real on this tab/.test(txt) && !/Waiting for Real's sign-in/.test(txt), (txt.match(/^.{0,140}/) || [''])[0]);
   const st2 = JSON.parse(await t2.pg.evaluate(() => sessionStorage.getItem('gm') || '{}'));
-  check('…the problem log: a late start, not reloaded because it reads through Real\'s own reader', Object.values(st2.diag?.items || {}).some(x => x.kind === "The panel started after Real's page" && /reads through Real's own reader/.test(x.detail)), Object.values(st2.diag?.items || {}).map(x => `${x.kind} — ${x.detail}`.slice(0, 160)));
+  check('…and no late-start problem in the log: Real\'s own reader took over, so the panel works (1.24.1 — the report\'s sign-in line still says it)', !Object.values(st2.diag?.items || {}).some(x => x.kind === "The panel started after Real's page"), Object.values(st2.diag?.items || {}).map(x => `${x.kind} — ${x.detail}`.slice(0, 160)));
   check('…and the page wasn\'t reloaded', (await t2.pg.evaluate(() => performance.getEntriesByType('navigation')[0].type)) === 'navigate');
   await t2.pg.close();
 
