@@ -115,13 +115,13 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
   S.updateLearn('nba', 'pre', { picks: [], misses: [
     { pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s bench run', reading: 'QUARTER SCORING', add: 'QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games' },
     { pick: 'Siakam Under 2.5 threes', flagged: 'partly', underestimated: 'his hot start', reading: 'Quarter scoring', add: '' },
-    { pick: 'Allen Under 10.5 rebounds', flagged: 'no', underestimated: 'IND missed 30 shots', reading: 'N/A', add: 'NEW: REBOUND CHANCES — misses each side gives up, by quarter: last 20' },
+    { pick: 'Allen Under 10.5 rebounds', flagged: 'no', underestimated: 'IND missed 30 shots', reading: 'N/A', add: 'NEW: LONG REBOUNDS — misses each side gives up, by quarter: last 20' },
     { pick: 'IND +3.5', flagged: 'no', underestimated: 'a buzzer three', reading: 'None', add: '—' },
     { pick: 'CLE team total over', flagged: 'no', underestimated: 'x', reading: 'IND SEASON STATS', add: 'LINE MOVEMENT: how far the spread moved before tip-off' },
     { pick: 'CLE -7.5', flagged: 'no', underestimated: 'y', reading: 'BENCH MINUTES', add: 'New reading: PACE BY QUARTER: possessions per quarter' }] }, saved1);
   const fx = S.fixTop(S.getLearn('nba'), 10), wn = fx && Object.fromEntries(fx.warned.map(([k, e]) => [k, e.n])), ad = fx && Object.fromEntries(fx.add.map(([k, e]) => [k, e.n]));
   check('…counted per sport: QUARTER SCORING would have warned twice; another team\'s "IND SEASON STATS" is the same reading as TEAM SEASON STATS', fx && wn['QUARTER SCORING'] === 2 && wn['TEAM SEASON STATS'] === 1 && !wn.IND && !wn['IND SEASON STATS'], wn);
-  check('…the readings to add are named by what comes before the first separator (QUARTER RUNS, REBOUND CHANCES, PACE BY QUARTER)', fx && ad['QUARTER RUNS'] === 1 && ad['REBOUND CHANCES'] === 1 && ad['PACE BY QUARTER'] === 1, ad);
+  check('…the readings to add are named by what comes before the first separator (QUARTER RUNS, LONG REBOUNDS, PACE BY QUARTER — 1.26 builds rebound chances, so another name)', fx && ad['QUARTER RUNS'] === 1 && ad['LONG REBOUNDS'] === 1 && ad['PACE BY QUARTER'] === 1, ad);
   check('…"None" / "N/A" / "—" count for nothing, and a reading the briefing didn\'t have (BENCH MINUTES) counts as one to build', fx && !Object.keys({ ...wn, ...ad }).some(k => /^(NONE|N\/A|—)$/.test(k)) && ad['BENCH MINUTES'] === 1 && !wn['BENCH MINUTES'], { ...wn, ...ad });
   check('…a reading built on odds or line movement is never counted (a hard rule) — and the problem log says one was left out', fx && !Object.keys(ad).some(k => /LINE|ODDS/.test(k)) && Object.values(S.diag.items || {}).some(x => /built on odds/.test(x.kind)), Object.keys(ad));
   { const L = S.getLearn('nba'); const keepW = { ...L.fix.warned }; L.fix.warned = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`READING ${i}`, { n: 5, at: 1 }])); S.noteFix(L, { pick: 'x', reading: 'BRAND NEW READING' }, { sport: 'nba', names, sections: ['BRAND NEW READING'] });

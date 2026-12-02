@@ -1,11 +1,11 @@
-# Readings and where each one is used — Real Predictor 1.25
+# Readings and where each one is used — Real Predictor 1.26
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
 - **●** the reading feeds that projection (the reading prompt directs it there, and the picks step prices the market from the reading's projected score, score by part, team numbers, yes/no chances and player lines)
 - **◉** (live column) it also has its own "tonight so far" line in an in-game reading
 - **Script's own maths** — where the script itself computes with it (model, live tracker, safer lines, hit rates, calibration), not just Claude
-- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25
+- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25; **NEW 1.26** marks those added in 1.26 (Grok's readings) — a row that names an existing section is what 1.26 added to it
 
 How a reading reaches each projection: the reading step sees the whole briefing and returns the winner, the projected score, **the score by half / quarter / period**, **each side's team numbers** (corners, cards, shots, threes, sacks…), **its own chance for the yes/no markets**, and every player's full stat line (the Projections tab). The picks step never sees the briefing — only that reading and Real's lines — so those three tables (new in 1.19) are what carry the readings into halves / periods and the other markets. Safer lines are priced from the same projections; in soccer the script prices them itself, one whole goal at a time.
 
@@ -66,7 +66,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## NBA
 
-13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -117,10 +117,22 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
 | **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists in the games he played of those read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SCORING MODEL — one-sided-game chance (one side 15+ ahead after the 3rd quarter: the model's projected margin at that point blended with both sides' timelines; live: from here, before the ¾ mark) |  | ● | ● |  | ● |  | ● | ● |  | ◉ | kept as `d.model.blow` for MINUTES BY GAME SCRIPT's "about N tonight" |
+| **NEW 1.26** MINUTES BY GAME SCRIPT — after the 3rd quarter (each key player's and the starters' minutes within 6 and 15+ either way after the 3rd quarter, overtime games left out; "about N tonight" at the one-sided-game chance; college boxes with no starter marked: the top five by minutes) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** MINUTES FROM HERE (live: each key player's minutes so far and what the clock, the margin and his fouls leave him — foul trouble, garbage time, a short night) |  |  |  |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** FOUL LOAD (fouls per 36, how often a player reaches foul trouble and the minutes it costs him; his norm beside FOUL TROUBLE RIGHT NOW live) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** WITH / WITHOUT — role split (a player out tonight with no game without him on file: his minutes shared by position and room, what it covers of his points, rebounds and assists) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** REBOUND & ASSIST CHANCES (tonight's rebound chances and made baskets against each side's usual; each player's share of the boards and assists on the floor, from the players' rows) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SHOOTING VS VOLUME (each scorer's shots and free throws a minute, his % pulled toward the league's, a volume line at his minutes with the opponent's free-throw factor; hot / cold / more or fewer shots lately) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes read in full: his position group's per 36 blended with his own, minutes from the side's starter at his position when he starts tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THREE-POINT VARIANCE & FREE THROWS — expected threes (tonight's threes for each side: tries from both sides, its % shrunk toward the league's, what the other side allows counted for little; the 10th–90th percentile range) |  |  | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half and after the 1st quarter; every NBA game on file: a 10+ lead at the half and a 15+ lead after the 3rd quarter — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
+| **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected, halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
+| **NEW 1.26** REST & SCHEDULE — rest nights (on a back-to-back's second night or a 3rd game in 4 nights: each key player's record on such nights this season — played, rested, hurt — his minutes there and a rest risk) |  |  |  |  |  |  | ● | ● |  | ● |  |
 
 ## WNBA
 
-13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -171,10 +183,22 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
 | **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists in the games he played of those read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SCORING MODEL — one-sided-game chance (one side 15+ ahead after the 3rd quarter: the model's projected margin at that point blended with both sides' timelines; live: from here, before the ¾ mark) |  | ● | ● |  | ● |  | ● | ● |  | ◉ | kept as `d.model.blow` for MINUTES BY GAME SCRIPT's "about N tonight" |
+| **NEW 1.26** MINUTES BY GAME SCRIPT — after the 3rd quarter (each key player's and the starters' minutes within 6 and 15+ either way after the 3rd quarter, overtime games left out; "about N tonight" at the one-sided-game chance; college boxes with no starter marked: the top five by minutes) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** MINUTES FROM HERE (live: each key player's minutes so far and what the clock, the margin and his fouls leave him — foul trouble, garbage time, a short night) |  |  |  |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** FOUL LOAD (fouls per 36, how often a player reaches foul trouble and the minutes it costs him; his norm beside FOUL TROUBLE RIGHT NOW live) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** WITH / WITHOUT — role split (a player out tonight with no game without him on file: his minutes shared by position and room, what it covers of his points, rebounds and assists) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** REBOUND & ASSIST CHANCES (tonight's rebound chances and made baskets against each side's usual; each player's share of the boards and assists on the floor, from the players' rows) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SHOOTING VS VOLUME (each scorer's shots and free throws a minute, his % pulled toward the league's, a volume line at his minutes with the opponent's free-throw factor; hot / cold / more or fewer shots lately) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes read in full: his position group's per 36 blended with his own, minutes from the side's starter at his position when he starts tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THREE-POINT VARIANCE & FREE THROWS — expected threes (tonight's threes for each side: tries from both sides, its % shrunk toward the league's, what the other side allows counted for little; the 10th–90th percentile range) |  |  | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half and after the 1st quarter; every WNBA game on file: a 10+ lead at the half and a 15+ lead after the 3rd quarter — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
+| **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected, halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
+| **NEW 1.26** REST & SCHEDULE — rest nights (on a back-to-back's second night or a 3rd game in 4 nights: each key player's record on such nights this season — played, rested, hurt — his minutes there and a rest risk) |  |  |  |  |  |  | ● | ● |  | ● |  |
 
 ## Men's college basketball
 
-13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -225,10 +249,22 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
 | **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists in the games he played of those read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SCORING MODEL — one-sided-game chance (one side 15+ ahead with 10 minutes left: the model's projected margin at that point blended with both sides' timelines; live: from here, before the ¾ mark) |  | ● | ● |  | ● |  | ● | ● |  | ◉ | kept as `d.model.blow` for MINUTES BY GAME SCRIPT's "about N tonight" |
+| **NEW 1.26** MINUTES BY GAME SCRIPT — with 10 minutes left (each key player's and the starters' minutes within 6 and 15+ either way with 10 minutes left, overtime games left out; "about N tonight" at the one-sided-game chance; college boxes with no starter marked: the top five by minutes) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** MINUTES FROM HERE (live: each key player's minutes so far and what the clock, the margin and his fouls leave him — foul trouble, garbage time, a short night) |  |  |  |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** FOUL LOAD (fouls per 36, how often a player reaches foul trouble and the minutes it costs him; his norm beside FOUL TROUBLE RIGHT NOW live) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** WITH / WITHOUT — role split (a player out tonight with no game without him on file: his minutes shared by position and room, what it covers of his points, rebounds and assists) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** REBOUND & ASSIST CHANCES (tonight's rebound chances and made baskets against each side's usual; each player's share of the boards and assists on the floor, from the players' rows) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SHOOTING VS VOLUME (each scorer's shots and free throws a minute, his % pulled toward the league's, a volume line at his minutes with the opponent's free-throw factor; hot / cold / more or fewer shots lately) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes read in full: his position group's per 36 blended with his own, minutes from the side's starter at his position when he starts tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THREE-POINT VARIANCE & FREE THROWS — expected threes (tonight's threes for each side: tries from both sides, its % shrunk toward the league's, what the other side allows counted for little; the 10th–90th percentile range) |  |  | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half; every NCAAM game on file: a 10+ lead at the half and a 15+ lead with 10 minutes left — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
+| **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected, halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
+| **NEW 1.26** SCORING BASELINE & DATA COVERAGE — conference rows (conference against non-conference games from the season feed's team objects, and which kind tonight is) | ● | ● | ● | ● | ● |  |  |  | ● | ● |  |
 
 ## Women's college basketball
 
-13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -279,6 +315,18 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
 | **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists in the games he played of those read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SCORING MODEL — one-sided-game chance (one side 15+ ahead after the 3rd quarter: the model's projected margin at that point blended with both sides' timelines; also 20+; live: from here, before the ¾ mark) |  | ● | ● |  | ● |  | ● | ● |  | ◉ | kept as `d.model.blow` for MINUTES BY GAME SCRIPT's "about N tonight" |
+| **NEW 1.26** MINUTES BY GAME SCRIPT — after the 3rd quarter (each key player's and the starters' minutes within 6 and 15+ either way after the 3rd quarter, overtime games left out; "about N tonight" at the one-sided-game chance; college boxes with no starter marked: the top five by minutes) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** MINUTES FROM HERE (live: each key player's minutes so far and what the clock, the margin and his fouls leave him — foul trouble, garbage time, a short night) |  |  |  |  |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.26** FOUL LOAD (fouls per 36, how often a player reaches foul trouble and the minutes it costs him; his norm beside FOUL TROUBLE RIGHT NOW live) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** WITH / WITHOUT — role split (a player out tonight with no game without him on file: his minutes shared by position and room, what it covers of his points, rebounds and assists) |  |  |  | ● |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** REBOUND & ASSIST CHANCES (tonight's rebound chances and made baskets against each side's usual; each player's share of the boards and assists on the floor, from the players' rows) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.26** SHOOTING VS VOLUME (each scorer's shots and free throws a minute, his % pulled toward the league's, a volume line at his minutes with the opponent's free-throw factor; hot / cold / more or fewer shots lately) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes read in full: his position group's per 36 blended with his own, minutes from the side's starter at his position when he starts tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** THREE-POINT VARIANCE & FREE THROWS — expected threes (tonight's threes for each side: tries from both sides, its % shrunk toward the league's, what the other side allows counted for little; the 10th–90th percentile range) |  |  | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half and after the 1st quarter; every NCAAW game on file: a 10+ lead at the half and a 15+ lead after the 3rd quarter — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
+| **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected, halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
+| **NEW 1.26** SCORING BASELINE & DATA COVERAGE — conference rows (conference against non-conference games from the season feed's team objects, and which kind tonight is) | ● | ● | ● | ● | ● |  |  |  | ● | ● |  |
 
 ## NFL
 
