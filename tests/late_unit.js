@@ -11,12 +11,12 @@
 const { load, check, done } = require('./_script');
 
 const realPerf = globalThis.performance;
-const setPerf = nav => Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => 0, getEntriesByType: t => (t === 'navigation' ? (nav ? [{ type: nav }] : []) : []) } });
+const setPerf = (nav, timeOrigin) => Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { now: () => 0, timeOrigin: timeOrigin || Date.now(), getEntriesByType: t => (t === 'navigation' ? (nav ? [{ type: nav }] : []) : []) } });
 class FakeResponse { constructor(url) { this.url = url; } json() { return Promise.resolve({ ok: 1 }); } text() { return Promise.resolve('{}'); } }
-const NAMES = ['~lateSeen', '~lateAct', 'pageStart', 'seenGames', 'pageNet', 'pageNetLine', 'realGetRaw', 'wrappedFetch', 'diag', 'unseenTxt', 'cur', 'LATE_TXT', 'heardAnswer'];
+const NAMES = ['~lateSeen', '~lateAct', 'pageStart', 'seenGames', 'pageNet', 'pageNetLine', 'realGetRaw', 'wrappedFetch', 'diag', 'unseenTxt', 'cur', 'lateTxt', 'heardAnswer'];
 
-function tab({ app = false, nav = 'navigate', hidden = false, store = {}, fetch, typed = false, focus = null } = {}) {
-  setPerf(nav);
+function tab({ app = false, nav = 'navigate', hidden = false, store = {}, fetch, typed = false, focus = null, opened = 0 } = {}) {
+  setPerf(nav, opened ? Date.now() - opened : 0);
   const timers = [], docL = {}, winL = {}, reloads = [];
   const doc = { hidden, readyState: app ? 'interactive' : 'loading', activeElement: focus, addEventListener: (k, fn) => { (docL[k] ||= []).push(fn); } };
   const win = { Response: class extends FakeResponse {}, location: { reload: () => reloads.push(Date.now()) }, addEventListener: (k, fn) => { (winL[k] ||= []).push(fn); }, ...(app ? { webpackChunkreal: [] } : {}) };
@@ -42,16 +42,40 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     check('the load after the reload: its marker cleared at once', t.store.lateStart.pending === 0, t.store.lateStart);
     await t.S.wrappedFetch.call(null, 'https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'x' } }).catch(() => {});
     t.fire(15000, 15000);
-    check('…Real\'s page heard this time: the reload is counted as having helped', t.store.lateStart.helped === 1 && t.store.lateStart.failed === 0 && t.S.lateSeen === 0, t.store.lateStart);
+    check('…Real\'s page heard this time: the reload is counted as having helped, at the first request heard', t.store.lateStart.helped === 1 && t.store.lateStart.failed === 0 && t.S.lateSeen === 0, t.store.lateStart);
     check('…and the report says the panel started in time', /the panel started in time/.test(t.S.pageNetLine()), t.S.pageNetLine().split(' · ').pop());
   }
   { // late again after our reload: counted as failed, noted, and never reloaded twice in a row
     const store = { lateStart: { since: Date.now(), helped: 0, failed: 0, pending: Date.now() - 2000 } };
     const t = tab({ app: true, nav: 'reload', store });
     t.fire(0, 900);
-    check('late again on the reload\'s own load: no second reload (never a loop)', t.reloads.length === 0 && /this load was itself a reload/.test(t.S.lateAct), t.S.lateAct);
-    t.fire(15000, 15000);
-    check('…counted as not having helped, and noted', t.store.lateStart.failed === 1 && notes(t.S).some(n => /^A reload didn't fix the late start/.test(n)), t.store.lateStart);
+    check('late again on the reload\'s own load: no second reload (never a loop)', t.reloads.length === 0 && /the panel's own reload didn't help/.test(t.S.lateAct), t.S.lateAct);
+    check('…and the panel says to reload to try again and send the report (not that a reload starts it in time)', /even after a reload/.test(t.S.lateTxt()) && /send the 🔧 report/.test(t.S.lateTxt()), t.S.lateTxt());
+    t.fire(0, 0);
+    check('…counted as not having helped at once (no waiting: a quick F5 can\'t lose it), and noted', t.store.lateStart.failed === 1 && notes(t.S).some(n => /^A reload didn't fix the late start/.test(n)), t.store.lateStart);
+  }
+  { // a reload's own load in a browser that gives no navigation type: the stored marker alone says it is ours — never reloaded again
+    const store = { lateStart: { since: Date.now(), helped: 0, failed: 0, pending: Date.now() - 2000 } };
+    const t = tab({ app: true, nav: '', store });
+    t.fire(0, 900);
+    check('no navigation type, our marker fresh: taken for our reload\'s load — not reloaded again', t.reloads.length === 0 && /own reload didn't help/.test(t.S.lateAct) && t.store.lateStart.failed === 1, t.S.lateAct);
+  }
+  { // Real's app global there at the start, but Real's page is heard all the same: no late start, and the reload is called off
+    const t = tab({ app: true });
+    check('Real\'s app already running: taken for a late start', t.S.lateSeen > 0, t.S.lateAct);
+    await t.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'x' } });
+    t.fire(0, 900);
+    check('…but a request of Real\'s page is heard before the reload: called off — no reload, no late start, the marker cleared', t.reloads.length === 0 && t.S.lateSeen === 0 && /heard after all/.test(t.S.lateAct) && !t.store.lateStart.pending, { act: t.S.lateAct, store: t.store.lateStart });
+    check('…the report says it started in time', /the panel started in time/.test(t.S.pageNetLine()), t.S.pageNetLine().split(' · ').pop());
+    const img = tab({ app: true });
+    await img.S.wrappedFetch('https://media.realapp.com/a.png').catch(() => {});
+    img.fire(0, 900);
+    check('…a picture fetched from Real is not Real\'s page reading its data: the reload still goes', img.reloads.length === 1, img.S.lateAct);
+  }
+  { // the 20 s are the page's own, not counted from the script's (late) start
+    const t = tab({ app: true, opened: 30000 });
+    t.fire(0, 900);
+    check('a page open 30 s before Tampermonkey started the script: not reloaded', t.reloads.length === 0 && /open a while/.test(t.S.lateAct), t.S.lateAct);
   }
   { // where reloading hasn't helped (twice, never once helping, these 3 days): not reloaded, said in the report
     const t = tab({ app: true, store: { lateStart: { since: Date.now() - 864e5, helped: 0, failed: 2 } } });
