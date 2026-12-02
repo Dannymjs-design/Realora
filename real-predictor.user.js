@@ -5089,9 +5089,12 @@ Answer with the JSON object described by the response format.`;
    *  FIX_BUILT_V the record was last moved under — add rows with the next `since` and raise it when more asks are built). An ask
    *  nothing here covers stays an ask. */
   const FIX_BUILT_V = 1;
-  /** 1.26.1 — parts of the briefing only an in-game reading has (some are blocks inside MINUTE BY MINUTE, not headings of their own): a
-   *  review of a pre-game reading may still name one as what would have warned — it exists, so it's "would have warned", not one to build. */
-  const LIVE_PARTS = /^(IS IT SUSTAINABLE|GAMES IN THE SAME SPOT|LIVE NOW|LIVE SITUATION|LIVE CHAT|FOUL TROUBLE RIGHT NOW|MINUTE BY MINUTE|PLAY BY PLAY TONIGHT|TONIGHT SO FAR|SCORING MODEL)\b/;
+  /** 1.26.1 — parts of the briefing a review may name that a given briefing can lack although the script has them for that sport: parts
+   *  only in-game readings have, and blocks inside MINUTE BY MINUTE that are not headings of their own (IS IT SUSTAINABLE, GAMES IN THE SAME
+   *  SPOT). Named as what would have warned, they exist — "would have warned", not one to build. Per sport: FOUL TROUBLE RIGHT NOW is
+   *  basketball's; the minute-by-minute parts and LIVE SITUATION are the team sports'. */
+  const LIVE_PARTS = [[/^(LIVE NOW|LIVE CHAT)\b/, () => true], [/^FOUL TROUBLE RIGHT NOW\b/, sp => HOOPS.has(sp)], [/^(IS IT SUSTAINABLE|GAMES IN THE SAME SPOT|MINUTE BY MINUTE|LIVE SITUATION)\b/, sp => !INDIVIDUAL.has(sp)]];
+  const livePart = (key, sport) => LIVE_PARTS.some(([re, ok]) => re.test(key) && ok(sport));
   const FIX_BUILT = [
     // basketball
     ['hoops', 'MINUTES BY GAME SCRIPT', 'BLOWOUT MINUTES( DECAY)? | MINUTES IN (CLOSE|BLOWOUT|ONE-SIDED) GAMES | CLOSE-GAME MINUTES | GARBAGE-TIME MINUTES'],
@@ -5672,7 +5675,7 @@ Answer with the JSON object described by the response format.`;
       if (key && key !== as && key.replace(/[^A-Z]/g, '').length >= 2) {
         const inBrief = sections && sections.length ? sections.includes(key) : null, to = inBrief ? null : fixCover(key, sport);
         if (to) keep('warned', (warnedTo = to));
-        else if (inBrief === false && LIVE_PARTS.test(key)) keep('warned', (warnedTo = key)); // (1.26.1: a part of the briefing only an in-game reading has — it exists; a pre-game miss naming it isn't a reading to build)
+        else if (inBrief === false && livePart(key, sport)) keep('warned', (warnedTo = key)); // (1.26.1: a part of the briefing only an in-game reading has — it exists; a pre-game miss naming it isn't a reading to build)
         else if (inBrief === false) keep('add', key, 'named as the reading that would have warned — not in that briefing'); else keep('warned', (warnedTo = key));
       }
     }
@@ -8077,6 +8080,7 @@ Answer with the JSON object described by the response format.`;
           if (!lm && !INDIVIDUAL.has(sport)) {
             if (PART_GAME.test(`${t.market} ${shown}`)) noteOnce('Live tracker skips part-game markets', `${sport}: "${t.market}"`);
             else if (isProp) { const b = findBox(box, t.player); noteOnce('Prop the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, b ? 'box labels ' + Object.keys(statMap(b.statValues)).join(',') : `player "${t.player}" not found in the live box`); }
+            else if (countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${sport}: team numbers ("${t.market}") wait for it`); // (1.26.1: not a pick the tracker can't read)
             else noteOnce('Pick the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, `teams ${JSON.stringify(rec.names || rec.label)}`);
           }
         }
@@ -8171,7 +8175,7 @@ Answer with the JSON object described by the response format.`;
       const auto = o => { if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes
       if (pastHalfway(game) && !realHalf(half)) { auto({ kind: 'half', rerun: !!half }); return; }
       const base = rec;
-      if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`; })() : `teams ${JSON.stringify(namesOf(base))}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
+      if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`; })() : `teams ${JSON.stringify(namesOf(base))}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
       // Beyond the pre-game reading and the halftime second look, a fresh read comes only when the live tracker shows the game
       // has really moved a shown pick (20+ points — a goal, a run, a scoreless stretch, a player stuck on a number). A score on
       // its own doesn't trigger one: the live lines already show where each pick stands. At most two a game, 10+ minutes apart.
