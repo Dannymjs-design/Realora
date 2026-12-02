@@ -34,6 +34,8 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   h = String(S.predHtml());
   check('…drawn again (a live re-draw), it is still open', /<div class="rkf open"><button class="rkh" data-act="risk"[^>]*aria-expanded="true">/.test(h));
   check('…and a second click folds it', click('risk', [...S.view.riskOpen][0]) === false && S.view.riskOpen.size === 0);
+  { const bal = x => { const o = (String(x).match(/<div\b/g) || []).length, c = (String(x).match(/<\/div>/g) || []).length; return o === c; }, rk = S.riskHtml(pred.team_picks[0], { p: 0.6 }, 'Live: x', 'k');
+    check('…its markup is balanced (every card closes where it should — a missing close nested each card in the one before)', bal(rk) && bal(S.predHtml()), { fold: bal(rk), panel: bal(S.predHtml()) }); }
 
   // the players: a name opens his props, or the panel's own lines
   S.view.tab = 'players';
