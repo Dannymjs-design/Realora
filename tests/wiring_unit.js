@@ -105,12 +105,16 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   // ---- 5. both prompts name the new sections; limits
   const sections = ['WEATHER, VENUE & OFFICIALS', 'STAKES & SETTING', 'RESULTS PROFILE', 'TRAVEL & SCHEDULE SQUEEZE', 'MINUTES WATCH', 'PLAYER PROFILES', "REAL'S PLAY TAGS", "REAL'S BADGES", 'LINE-UPS, FORMATION & BENCH', 'SUBSTITUTIONS', 'GOALS: WHEN THEY COME', 'DISCIPLINE', 'COMPETITION', 'SHOTS IN DETAIL', 'HOW THE SCORES CAME',
     'STARTERS, BENCH & ROTATION', 'THREES, FREE THROWS & WHERE POINTS COME FROM', 'CLOSE GAMES', 'CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE', 'FOUL TROUBLE RIGHT NOW', 'SITUATIONAL FOOTBALL', 'GAME SCRIPT', 'DOWN BY DOWN, DRIVES & BIG PLAYS',
-    'SHOTS, FACEOFFS & DISCIPLINE', 'SHOT QUALITY, ZONES & PENALTIES', 'GOALIE REST', 'THREE STARS', 'LEFT / RIGHT SPLITS, PITCH MIX & CONTACT', 'BATTING ORDER', 'MATCH SET-UP, SETS & TIEBREAKS', 'SERVE & RETURN'];
+    'SHOTS, FACEOFFS & DISCIPLINE', 'SHOT QUALITY, ZONES & PENALTIES', 'GOALIE REST', 'THREE STARS', 'LEFT / RIGHT SPLITS, PITCH MIX & CONTACT', 'BATTING ORDER', 'MATCH SET-UP, SETS & TIEBREAKS', 'SERVE & RETURN',
+    'HALVES & LEAD SWINGS', 'MINUTES BY GAME SCRIPT', 'THREE-POINT VARIANCE & FREE THROWS', 'STEALS & ASSISTS SPREAD', 'TARGET & CARRY SHARE', 'SCORING BURSTS', // (1.25: basketball and football)
+    'XG & COMEBACKS', 'TRAILING-SIDE PRESSURE', 'PENALTIES & SET-PIECE TAKERS', 'KEEPERS VS EXPECTED', 'SHOT VOLUME & SCORE STATE', 'SPECIAL TEAMS MATCHUP', 'LATE GOALS & EMPTY NETS']; // (1.25: soccer and hockey)
   const missing = sections.filter(x => !S.READING_SYSTEM.includes(x));
   check(`the reading prompt names all ${sections.length} new sections and what each is for`, !missing.length, missing);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
   const built = sections.filter(x => !src.includes('\\n# ' + x));
   check('…and every one of them is a section the briefing really builds', !built.length, built);
+  check('market_reads take the penalty, the power-play goal, the empty-net goal and overtime from their 1.25 sections', /- market_reads:[^\n]*a penalty from PENALTIES & SET-PIECE TAKERS[^\n]*power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS/.test(S.READING_SYSTEM));
+  check('period_points are built from HALVES & LEAD SWINGS and SCORING BURSTS too (1.25)', /- period_points:[^\n]*Build them from[^\n]*HALVES & LEAD SWINGS, SCORING BURSTS[^\n]*not by splitting the final evenly/.test(S.READING_SYSTEM));
   check('the reading still never sees odds: the new prompt text asks for none', !/\bodds\b[^.\n]*use|price[sd]? from the book/i.test(S.READING_SYSTEM.slice(S.READING_SYSTEM.indexOf('IN-DEPTH SECTIONS'), S.READING_SYSTEM.indexOf('Also: INJURIES'))));
   check('the briefing has room for all of it (600k characters) — nothing is trimmed to save cost', S.BRIEF_MAX >= 600000);
   check('Haiku\'s higher rate past 100k tokens is known, so the spend shown stays right with bigger briefings', S.MODELS['claude-haiku-5-5'].bigAt === 100000 && S.MODELS['claude-haiku-5-5'].bigIn === 0.5 && S.MODELS['claude-haiku-5-5'].bigOut === 2.5);
