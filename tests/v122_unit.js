@@ -13,7 +13,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
 (async () => {
   const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
   const S = load(['gradeOf', 'confClass', 'gradeHtml', 'riskHtml', 'trackHtml', 'trackPick', 'predHtml', 'topHtml', 'cur', 'view', 'tagBets', 'stampLive0', 'fracLeftRaw', 'liveOf', 'marketCat',
-    'briefSections', 'sideWords', 'noteFix', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'getLearn', 'fixPercents', 'PICKS_SCHEMA', 'PICKS_SYSTEM', 'READING_SYSTEM', 'GRADE_SCHEMA', 'GRADE_SYSTEM', 'shownConf', 'CSS', 'diag'], store);
+    'briefSections', 'sideWords', 'noteFix', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'getLearn', 'fixPercents', 'PICKS_SCHEMA', 'PICKS_SYSTEM', 'READING_SYSTEM', 'GRADE_SCHEMA', 'GRADE_SYSTEM', 'shownConf', 'CSS', 'diag', 'teamStatChance', 'poisChance'], store);
 
   // ---- the colours: the American grading scale, colour only
   const G = [[100, 'a'], [97, 'a'], [90, 'a'], [89, 'b'], [80, 'b'], [79, 'c'], [73, 'c'], [70, 'c'], [69.6, 'c'], [69, 'd'], [60, 'd'], [59, 'f'], [45, 'f']];
@@ -71,6 +71,17 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     const mg = { id: 9, sport: 'mlb', status: 'inprogress', period: 6, periodName: 'Top 6th', awayTeamScore: 2, homeTeamScore: 3, awayTeamId: 1, homeTeamId: 2 };
     const r9 = S.trackPick({ market: 'Total Runs', pick: 'Over 8.5', confidence: 60, team: 'game', counts: 'score' }, false, mrec, mg, null);
     check('baseball says how much is left in innings, never as a % of the game', !!r9 && /innings left/.test(r9.txt) && !/%/.test(r9.txt), r9 && r9.txt); }
+
+  { // 1.22.1 — the 🔧 report's COL @ BOS line: "COL Penalty Minutes: Over 8.5 — said 62%, the score and clock say ~88% (6 penalty minutes so
+    // far, needs 3 more with ~40 min left (expected ~5.0 more))". Penalty minutes come 2 at a time: 3 more minutes is two more minors (~71%).
+    const pim = { market: 'COL Penalty Minutes', pick: 'Over 8.5', confidence: 62, team: 'COL', counts: 'penalty minutes', projection: 11, at0: 6 };
+    const own = S.teamStatChance(pim, pim.pick), two = 1 - Math.exp(-2.5) * (1 + 2.5);
+    check('penalty minutes are counted a minor (2 minutes) at a time: needing 3 more with ~5 expected is two more penalties (~71%), not 88%', Math.abs(own - two) < 0.005 && Math.abs(S.poisChance(5, 6, 8.5, true) - 0.875) < 0.01, { now: +(own * 100).toFixed(1), byTheMinute: +(S.poisChance(5, 6, 8.5, true) * 100).toFixed(1) });
+    const nrec = { sport: 'nhl', label: 'COL @ BOS', names: { a: ['COL', 'Colorado', 'Avalanche'], h: ['BOS', 'Boston', 'Bruins'] }, frac: 0.667, fracRaw: 0.667, live: { away: 1, home: 1, period: '1st', pnum: 1 }, pred: { projected_points: { away: 3, home: 3 } } };
+    const ng = { id: 5, sport: 'nhl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 20, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2 };
+    const keepTB = S.cur.liveTeamBox; S.cur.liveTeamBox = [{ teamId: 1, statValues: [{ label: 'pim', value: 6 }] }, { teamId: 2, statValues: [{ label: 'pim', value: 4 }] }];
+    const lv = S.trackPick({ ...pim, projection: 11 }, false, nrec, ng, null); S.cur.liveTeamBox = keepTB;
+    check('…the live tracker prices it the same way (6 so far, ~40 min left)', !!lv && !lv.done && lv.p < 0.8 && lv.p > 0.55 && /6 penalty minutes so far, needs 3 more/.test(lv.txt), lv && { p: +(lv.p * 100).toFixed(1), txt: lv.txt }); }
 
   // ---- the two steps: a main risk for every pick, from the readings; short stretches; no live % quoted back
   const tp = S.PICKS_SCHEMA.properties.team_picks.items, pp = S.PICKS_SCHEMA.properties.player_props.items;

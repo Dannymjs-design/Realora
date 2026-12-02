@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.22.0
+// @version      1.22.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -4781,9 +4781,14 @@ Answer with the JSON object described by the response format.`;
   /** A team-stat pick (corners, cards, shots, hits, sacks…) as counted events still to come: { m: expected more, base: already there,
    *  L: the line, over } from its own projection — or null when it isn't one, or can't be read. */
   const poisCdf = (m, x) => { if (x < 0) return 0; if (m > 400) return phi((x + 0.5 - m) / Math.sqrt(m)); let term = Math.exp(-m), sum = term; for (let i = 1; i <= x; i++) { term *= m / i; sum += term; } return Math.min(1, sum); }; // (past a few hundred: the normal it tends to — exp(-m) would underflow)
-  const poisChance = (m, base, L, over) => (over ? 1 - poisCdf(m, Math.floor(L - base)) : poisCdf(m, Math.ceil(L - base) - 1));
+  /** lump: a number that comes in lumps of that size, counted as lumps (hockey's penalty minutes: a minor is 2 — "3 more minutes" is two
+   *  more penalties, not three of something; 1.22.1, after a COL Penalty Minutes Over 8.5 the tracker priced at 88% where two more minors in
+   *  40 minutes are ~71%). */
+  const poisChance = (m, base, L, over, lump = 1) => { const q = lump > 1 ? lump : 1; m /= q; base /= q; L /= q; return over ? 1 - poisCdf(m, Math.floor(L - base)) : poisCdf(m, Math.ceil(L - base) - 1); };
   /** Team numbers that come in lumps (yards), not one at a time. */
   const yardsStat = alts => !!alts && alts.some(l => l.some(x => /yds$/.test(x)));
+  /** Team numbers counted in fixed lumps: penalty minutes, 2 at a time (a minor). */
+  const lumpOf = alts => (alts && alts.some(l => l.some(x => x === 'pim')) ? 2 : 1);
   function teamStatModel(t, pick) {
     const mk = String(t.market || ''), pk = String(pick || '');
     if (!countsOf(t) || yardsStat(countsOf(t)) || /\b(2nd|second|3rd|third|4th|fourth)\b|\bq[2-4]\b|\bp[23]\b/i.test(`${mk} ${pk}`)) return null; // a later part of the game: what's on the board isn't its start
@@ -4791,10 +4796,10 @@ Answer with the JSON object described by the response format.`;
     if ((!over && !under) || !Number.isFinite(L) || !(pj > 0)) return null;
     const restOf = /rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/i.test(`${mk} ${pk}`), a0 = Number.isFinite(+t.at0) ? +t.at0 : 0;
     const [m, base] = restOf ? [pj, 0] : pj > a0 ? [pj - a0, a0] : [pj, a0]; // a projection at or under what's already there is a rest-of-game number
-    return m > 400 ? null : { m: Math.max(0.05, m), base, L, over };
+    return m > 400 ? null : { m: Math.max(0.05, m), base, L, over, lump: lumpOf(countsOf(t)) };
   }
   /** The chance a team-stat pick wins if its own projection is right (0–1), or null. */
-  const teamStatChance = (t, pick) => { const x = teamStatModel(t, pick); return x ? poisChance(x.m, x.base, x.L, x.over) : null; };
+  const teamStatChance = (t, pick) => { const x = teamStatModel(t, pick); return x ? poisChance(x.m, x.base, x.L, x.over, x.lump) : null; };
   /** Team-stat picks (corners, cards, shots, hits, sacks…) priced from their own projection, counted one at a time: a confidence far above
    *  what the projection supports comes down to it, and a coin flip gets a safer line worked out from the projection (as totals do). */
   function checkTeamStats(pred, T) {
@@ -4802,14 +4807,14 @@ Answer with the JSON object described by the response format.`;
     for (const t of pred?.team_picks || []) {
       const x = teamStatModel(t, t.pick);
       if (!x) continue;
-      const { m, base, L, over } = x, pc = poisChance(m, base, L, over);
+      const { m, base, L, over, lump } = x, pc = poisChance(m, base, L, over, lump);
       if (+t.confidence > pc * 100 + 20) { t.against_own = Math.round(+t.confidence); t.confidence = Math.max(3, Math.round(pc * 100)); }
-      if (t.alt_pick && +t.alt_confidence > 0) { const aL = pickLine(t.alt_pick), aOver = /\bover\b/i.test(t.alt_pick) || (!/\bunder\b/i.test(t.alt_pick) && over); if (Number.isFinite(aL)) { const pa = poisChance(m, base, aL, aOver); if (+t.alt_confidence > pa * 100 + 20) { t.alt_against_own = Math.round(+t.alt_confidence); t.alt_confidence = Math.max(3, Math.round(pa * 100)); } } }
+      if (t.alt_pick && +t.alt_confidence > 0) { const aL = pickLine(t.alt_pick), aOver = /\bover\b/i.test(t.alt_pick) || (!/\bunder\b/i.test(t.alt_pick) && over); if (Number.isFinite(aL)) { const pa = poisChance(m, base, aL, aOver, lump); if (+t.alt_confidence > pa * 100 + 20) { t.alt_against_own = Math.round(+t.alt_confidence); t.alt_confidence = Math.max(3, Math.round(pa * 100)); } } }
       if (+t.confidence >= T || (t.alt_pick && +t.alt_confidence >= T)) continue;
       for (let j = 0; j < 80; j++) { // the nearest half-point line that clears the bar by a few points
         const Lj = over ? L - 1 - j : L + 1 + j;
         if (over && Lj < 0) break;
-        const c = poisChance(m, base, Lj, over);
+        const c = poisChance(m, base, Lj, over, lump);
         if (c >= target) { if (c < 0.97) Object.assign(t, { alt_pick: `${over ? 'Over' : 'Under'} ${Lj}`, alt_confidence: Math.round(c * 100), alt_auto: true }); break; }
       }
     }
@@ -5085,7 +5090,7 @@ Answer with the JSON object described by the response format.`;
       if (sofar > L) return { p: isOver ? 1 : 0, txt: `${tag}${sofar} ${lab1(sofar)} so far, past ${L}`, done: isOver ? 'won' : 'lost' };
       if (settled && (!win || win.what === 'rest of the game')) { const won = isOver ? sofar > L : sofar < L; return { p: sofar === L ? 0.5 : won ? 1 : 0, txt: `finished with ${sofar} ${lab1(sofar)}`, done: sofar === L ? 'push' : won ? 'won' : 'lost' }; }
       let p;
-      if (!yardsStat(tsAlts)) p = poisChance(rest, sofar, L, isOver); // counted one at a time, as checkTeamStats prices it
+      if (!yardsStat(tsAlts)) p = poisChance(rest, sofar, L, isOver, lumpOf(tsAlts)); // counted one at a time (penalty minutes: a minor at a time), as checkTeamStats prices it
       else { const sd = Math.max(1.2 * Math.sqrt(rest), 0.3 * rest); p = isOver ? phi((sofar + rest - L) / sd) : phi((L - sofar - rest) / sd); }
       share = Math.min(1, wNow / (win && win.what !== 'rest of the game' ? Math.max(1e-6, win.s1 - Math.max(1 - fS, win.s0)) : fS)); // how much of its own stretch is still to play
       const need = Math.floor(L - sofar) + 1;
