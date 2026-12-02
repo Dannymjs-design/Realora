@@ -94,10 +94,13 @@ check('no xG in the live box: nothing is assumed about luck', S.goalsModel({ ...
   check('4. …above the bar it is left out, and the panel says why', /No chasing/.test(leftOut) && /Over 4\.5 \d\d% — the other side of your pre-game pick Total Goals: Under 3\.5 \(80% then\)/.test(leftOut) && /short of the 65% a switch needs/.test(leftOut) && !S.sorted(P.team_picks).show.some(x => !x.promoted && x.pick === 'Over 4.5'), leftOut.slice(0, 260));
   S.settings.minConf = 60;
   const against = [{ what: 'pre-game', slot: 'pre', sport: 'soccer', names, frac: 1, fracRaw: 1, live: null, pred: { projected_points: preShown.pred.projected_points, team_picks: went.filter(h => !h.isProp).map(h => h.t), player_props: [] } }];
-  const kept = S.againstHtml({ against }, false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  const shownNow = S.sorted(P.team_picks).show, withNow = S.againstHtml({ against, sport: 'soccer', names }, false, S.earlierPlan({ against, sport: 'soccer', names }, false, shownNow), shownNow).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  check('4. …and the pre-game Under 3.5 says the latest reading takes the other side (Over 3.5)', /Under 3\.5 80% · the latest reading takes the other side: Over 3\.5 \(\d\d%\)/.test(withNow), withNow.slice(0, 260));
-  check('4. the pre-game picks it disagrees with stay in view, tracked live (Under 3.5 with 3 goals in: room for 0 more)', /Your pre-game picks this reading disagrees with · still tracked live/.test(kept) && /Under 3\.5 80% Live: 3 so far, room for 0 more/.test(kept), kept.slice(0, 230));
+  const keptHtml = S.againstHtml({ against }, false), kept = keptHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  const shownNow = S.sorted(P.team_picks).show, withNowHtml = S.againstHtml({ against, sport: 'soccer', names }, false, S.earlierPlan({ against, sport: 'soccer', names }, false, shownNow), shownNow), withNow = withNowHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  // 1.22: an earlier row shows its confidence as the plain % coloured by its grade band (80% is the B band: class g-b) — the letter
+  // itself is never shown — and its live line is the tracker's own words ("Live: …") — no "% to hit now"
+  const under80 = h => /Under 3\.5<\/b>[^%]*?<span class="g-b">80%<\/span>/.test(h) && !/class="gr"|\bB-/.test(h);
+  check('4. …and the pre-game Under 3.5 (80%, coloured g-b, no letter) says the latest reading takes the other side (Over 3.5)', /Under 3\.5 80% · the latest reading takes the other side: Over 3\.5 \(\d\d%\)/.test(withNow) && under80(withNowHtml), withNow.slice(0, 260));
+  check('4. the pre-game picks it disagrees with stay in view, tracked live in words (Under 3.5 with 3 goals in: room for 0 more), no % now', /Your pre-game picks this reading disagrees with · still tracked live/.test(kept) && /Under 3\.5 80% Live: 3 so far, room for 0 more/.test(kept) && under80(keptHtml) && !/% now|now ~?\d+%|when made/.test(kept), kept.slice(0, 230));
   const row = S.teamRow({ ...o45, promoted: true }).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('4. a switch that does clear the margin is shown with the disagreement spelled out', /Goes against your pre-game pick Total Goals: Under 3\.5 \(80% then\)/.test(row) && /Capped at 88%|Lowered from 95%/.test(row), row.slice(0, 300));
   // what counts as "the other side"
