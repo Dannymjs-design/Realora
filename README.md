@@ -32,7 +32,7 @@ script, not in the file.
 
 In Edge, open Settings → Realora → Create key, and copy the key it shows once. In the panel's ⚙, paste it as "Edge key" (the Edge
 address is filled in; change it only if your Edge moved). The ⚙ line under it says when the last reading was sent, or why it wasn't.
-Remove the key there to stop sending.
+"Send recent readings now" sends the games already read (from the last 12 hours and the week ahead). Remove the key there to stop sending.
 
 ## Tests
 

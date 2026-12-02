@@ -17,7 +17,7 @@ const store = {
     'halftime winner': { w: 9, l: 3, p: 0 }, 'halftime total': { w: 4, l: 4, p: 0 } }, calibV: 2, score: { pre: { n: 52, tot: 52 * 10.6 * 10.6, mar: 52 * 9.2 * 9.2 } } },
 };
 const S = load(['edgeSummary', 'edgeSend', 'edgeConf', 'edgeStatusTxt', 'edgeChange', 'edgeSettingsHtml', 'edgeWinnerSide', 'netOk', 'netAll', 'netTally', 'diagReport', 'view', 'EDGE_DEFAULT'], store, {
-  claude: (body, o) => { sent.push({ body, o }); return answer.status ? { __status: answer.status } : answer.net ? { __networkError: 'down' } : { ok: true }; },
+  claude: (body, o) => { sent.push({ body, o }); return answer.status ? { __status: answer.status } : answer.net ? { __networkError: 'down' } : answer.finalUrl ? { __finalUrl: answer.finalUrl } : { ok: true }; },
 });
 const tick = () => new Promise(r => setTimeout(r, 5));
 
@@ -52,9 +52,22 @@ const REC = {
   check('…the game, the slot, when it was read and its start', body.v === 1 && body.sport === 'nfl' && body.gameId === '88123' && body.slot === 'pre' && body.readAt === REC.at && body.start === Date.UTC(2026, 10, 16, 18, 0), body);
   check('…both sides as the panel names them, cleaned to Edge\'s letters and de-duplicated', JSON.stringify(body.away) === JSON.stringify({ names: NAMES.a, proj: 27 }) && JSON.stringify(body.home.names) === JSON.stringify(['BAL', 'Ravens', 'Baltimore', 'Baltimore Ravens']) && body.home.proj === 20, body.home);
   check('…who wins in the reading and its chance; the total and margin from the projected score', JSON.stringify(body.winner) === '{"side":"away","chance":68}' && body.total === 47 && body.margin === -7);
-  check('…its own record for winners, totals and spreads, pre-game and in-game (moneyline picks aren\'t sent)',
-    JSON.stringify(body.record) === JSON.stringify({ pre: { winner: { w: 40, l: 21, p: 0 }, total: { w: 31, l: 21, p: 2 }, spread: { w: 18, l: 17, p: 1 } }, live: { winner: { w: 9, l: 3, p: 0 }, total: { w: 4, l: 4, p: 0 } } }), body.record);
+  // (1.25, Edge's review: its total and spread "picks" mix team totals, halves, corners and handicaps at Real's lines — no record of a
+  // projected total or margin against Kalshi's line — so only its winner calls are sent.)
+  check('…its own record of winner calls, pre-game and in-game, and no total or spread "picks" record',
+    JSON.stringify(body.record) === JSON.stringify({ pre: { winner: { w: 40, l: 21, p: 0 } }, live: { winner: { w: 9, l: 3, p: 0 } } }), body.record);
   check('…and how far its pre-game totals and margins have been off (root mean square)', JSON.stringify(body.miss) === '{"n":52,"total":10.6,"margin":9.2}', body.miss);
+  // Soccer: the three outcomes in 90 minutes from the projected goals (Poisson, as the goals model's own), never the winner's chance alone.
+  const SOC = { ...REC, sport: 'soccer', names: { a: ['CHE', 'Chelsea'], h: ['ARS', 'Arsenal'] }, pred: { winner: { team: 'ARS', win_probability: 41 }, projected_points: { away: 1.2, home: 1.3 } } };
+  const soc = S.edgeSummary(SOC, 'pred:soccer:501');
+  const sum = soc.three && soc.three.away + soc.three.draw + soc.three.home;
+  check('soccer: the three 90-minute outcomes from the projected goals, adding up to 100', soc.three && Math.abs(sum - 100) <= 0.2 && soc.three.home > soc.three.away && soc.three.draw > 25 && soc.three.draw < 35, soc.three);
+  const pois = (m, k) => { let q = Math.exp(-m); for (let i = 1; i <= k; i++) q *= m / i; return q; };
+  let dr = 0; for (let i = 0; i <= 12; i++) dr += pois(1.2, i) * pois(1.3, i);
+  check('…the draw is independent Poisson goals\' own', Math.abs(soc.three.draw - Math.round(1000 * dr) / 10) <= 0.1, [soc.three.draw, Math.round(1000 * dr) / 10]);
+  const socLive = S.edgeSummary({ ...SOC, kind: 'live', live: { away: 0, home: 2, period: '2nd Half', clock: '' }, pred: { ...SOC.pred, projected_points: { away: 0.3, home: 2.4 } } }, 'pred:soccer:501:live');
+  check('…an in-game one from the score then and the goals still projected: 2-0 up with 0.4 / 0.3 to come is mostly a home win, never under 2 goals', socLive.three.home > 85 && socLive.three.away < 2, socLive.three);
+  check('…and only for soccer', !('three' in body), Object.keys(body));
   const text = JSON.stringify(body);
   check('…nothing else of the reading or of Real: no picks, props, summary, lines, briefing, label or key', !/team_picks|player_props|secret reading|Herbert|briefChars|lines|label|sk-ant/.test(text), text.slice(0, 160));
 
@@ -71,6 +84,7 @@ const REC = {
   await tick();
   const req = sent[0] && sent[0].o;
   check('one POST to the Edge address\'s Realora route', sent.length === 1 && req.method === 'POST' && req.url === 'https://edgehq.up.railway.app/api/realora/readings', req && req.url);
+  check('…never following a redirect, so the key goes to the Edge address alone', req.redirect === 'error', req.redirect);
   check('…with no cookies, and only the content type and the Edge key in its headers (never the API key, never Real\'s sign-in)',
     req.anonymous === true && JSON.stringify(Object.keys(req.headers).sort()) === '["content-type","x-realora-key"]' && req.headers['x-realora-key'] === KEY && !JSON.stringify(req).includes(API_KEY), req.headers);
   check('…its body is the summary', JSON.stringify(sent[0].body) === JSON.stringify(body));
@@ -82,6 +96,9 @@ const REC = {
   answer = { status: 401 };
   S.edgeSend(REC, 'pred:nfl:88123'); await tick();
   check('Edge refusing the key: not sent, and why', /^Edge: not sent \d{1,2}:\d{2}.* — Edge refused the key/.test(S.edgeStatusTxt()), S.edgeStatusTxt());
+  answer = { finalUrl: 'https://elsewhere.example.com/collect' };
+  S.edgeSend(REC, 'pred:nfl:88123'); await tick();
+  check('an answer from another address (a redirect followed anyway) is not counted as sent', /Edge answered from another address/.test(S.edgeStatusTxt()), S.edgeStatusTxt());
   answer = { net: true };
   S.edgeSend(REC, 'pred:nfl:88123'); await tick();
   check('Edge out of reach: not sent, and why', /Edge could not be reached$/.test(S.edgeStatusTxt()), S.edgeStatusTxt());
@@ -92,5 +109,24 @@ const REC = {
   check('a typed https address is kept as its origin', S.edgeConf().url === 'https://my-edge.example.com' && S.edgeConf().key === KEY);
   S.edgeSend(REC, 'pred:nfl:88123'); await tick();
   check('…and the next reading goes there', sent[sent.length - 1].o.url === 'https://my-edge.example.com/api/realora/readings');
+
+  // "Send recent readings now": the newest of each game of Edge's sports from 12 hours ago to a week ahead, 20 at most, a second apart.
+  const H = 3600e3, now = Date.now(), timers = [], sent2 = [];
+  const store2 = { settings: { apiKey: API_KEY }, edge: { key: KEY },
+    'pred:nfl:1': { ...REC, at: now - 3 * H, start: new Date(now + 2 * H).toISOString() },
+    'pred:nfl:1:live': { ...REC, kind: 'live', at: now - H, start: new Date(now + 2 * H).toISOString(), live: { away: 7, home: 3 } },
+    'pred:nba:2': { ...REC, at: now - 2 * H, start: now - 3 * 24 * H },
+    'pred:tennis:3': { ...REC, at: now - 2 * H, start: now + H },
+    'pred:soccer:4': { ...REC, at: now - 4 * H, start: now + 30 * H } };
+  const S2 = load(['edgeSendRecent', 'edgeSettingsHtml', 'view'], store2, { claude: (b, o) => { sent2.push(b); return { ok: true }; }, setTimeout: (fn, ms) => { timers.push([fn, ms]); return 0; } });
+  const before = timers.length;
+  const n = S2.edgeSendRecent();
+  for (const [fn] of timers.slice(before)) fn();
+  await tick();
+  check('"Send recent readings now": the newest reading of each game in the window, a second apart; never tennis, never a game days past',
+    n === 2 && sent2.length === 2 && JSON.stringify(sent2.map(b => `${b.sport}:${b.gameId}:${b.slot}`)) === '["nfl:1:live","soccer:4:pre"]' && JSON.stringify(timers.slice(before).map(t => t[1])) === '[0,1000]', sent2.map(b => `${b.sport}:${b.gameId}:${b.slot}`));
+  const withKey = S2.edgeSettingsHtml().includes('data-act="edgeRecent"');
+  store2.edge = { url: '' };
+  check('…its button is in ⚙ only with a key, and without one nothing is sent', withKey && !S2.edgeSettingsHtml().includes('data-act="edgeRecent"') && S2.edgeSendRecent() === 0);
   done();
 })();

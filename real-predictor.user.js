@@ -4223,6 +4223,24 @@ Answer with the JSON object described by the response format.`;
     return a && !h ? 'away' : h && !a ? 'home' : null;
   }
   /** The summary Edge stores for one saved reading (`pred:{sport}:{id}[:slot]`), or null for a sport or reading it doesn't take. */
+  /**
+   * Soccer (1.25, Edge's review): the three outcomes in 90 minutes, in percent, from the reading's projected goals — independent Poisson
+   * goals, as the goals model's own chances are made (`goalsModel`'s hw / dr / aw); an in-game reading's from the score then plus the goals
+   * still projected. Edge reads these, never the reading's winner chance, for a soccer winner (a cup's "winner" may be who goes through;
+   * Kalshi settles in 90 minutes, with a TIE market).
+   */
+  function edgeThree(pa, ph, live) {
+    if (!(pa >= 0) || !(ph >= 0)) return null;
+    const a0 = live ? Math.max(0, Math.round(+live.away) || 0) : 0, h0 = live ? Math.max(0, Math.round(+live.home) || 0) : 0;
+    const ra = Math.max(0, pa - a0), rh = Math.max(0, ph - h0);
+    const pois = (m, k) => { let q = Math.exp(-m); for (let i = 1; i <= k; i++) q *= m / i; return q; };
+    let aw = 0, dr = 0, hw = 0;
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = pois(ra, i) * pois(rh, j), A = a0 + i, H = h0 + j; if (A > H) aw += q; else if (A < H) hw += q; else dr += q; }
+    const t = aw + dr + hw;
+    if (!(t > 0)) return null;
+    const pc = x => Math.round((1000 * x) / t) / 10;
+    return { away: pc(aw), draw: pc(dr), home: pc(hw) };
+  }
   function edgeSummary(rec, key) {
     const m = PRED_KEY_RE.exec(String(key || ''));
     if (!m || !rec || !rec.pred || !EDGE_SPORTS.has(m[1])) return null;
@@ -4236,13 +4254,16 @@ Answer with the JSON object described by the response format.`;
     const start = typeof rec.start === 'number' ? rec.start : Date.parse(rec.start || '');
     const lv = rec.live && Number.isFinite(+rec.live.away) && Number.isFinite(+rec.live.home) ? rec.live : null;
     const L = getLearn(sport), cell = c => { const r = L.rec && L.rec[c]; return r ? { w: Math.max(0, Math.round(+r.w || 0)), l: Math.max(0, Math.round(+r.l || 0)), p: Math.max(0, Math.round(+r.p || 0)) } : undefined; };
-    const recOf = inGame => { const o = {}; for (const k of ['winner', 'total', 'spread']) { const c = cell((inGame ? 'halftime ' : '') + k); if (c) o[k] = c; } return o; }; // ("halftime …" holds every in-game reading's picks)
+    // Its winner calls only ("halftime winner" holds every in-game reading's): its total and spread "picks" mix team totals, halves, corners
+    // and handicaps at Real's own lines, so they are no record of a projected total or margin against Kalshi's line (Edge's review).
+    const recOf = inGame => { const c = cell((inGame ? 'halftime ' : '') + 'winner'); return c ? { winner: c } : {}; };
     const sc = L.score && L.score.pre, rms = (sq, n) => (n > 0 && Number.isFinite(+sq) ? edgeNum(Math.sqrt(+sq / n), 0, 1000) : null);
     const slot = rec.kind === 'live' || rec.kind === 'half' || rec.kind === 'live2' ? rec.kind : 'pre';
     return {
       v: 1, sport, league: null, gameId: m[2], slot, readAt: Math.round(+rec.at), start: Number.isFinite(start) ? start : null,
       away: { names: away, proj: a }, home: { names: home, proj: h },
       winner: side ? { side, chance } : null,
+      ...(sport === 'soccer' && a !== null && h !== null ? { three: edgeThree(a, h, lv) } : {}),
       total: a !== null && h !== null ? Math.round((a + h) * 10) / 10 : null, margin: a !== null && h !== null ? Math.round((h - a) * 10) / 10 : null,
       live: lv ? { away: Math.max(0, Math.round(+lv.away)), home: Math.max(0, Math.round(+lv.home)),
         period: lv.period ? String(lv.period).replace(/[^\p{L}\p{N} .:'’\-/]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) || null : null,
@@ -4270,15 +4291,39 @@ Answer with the JSON object described by the response format.`;
     netTally('POST', new URL(conf.url).host);
     try {
       GM_xmlhttpRequest({
-        method: 'POST', url: conf.url + EDGE_PATH, anonymous: true, timeout: 20000,
+        method: 'POST', url: conf.url + EDGE_PATH, anonymous: true, timeout: 20000, redirect: 'error', // (never follow a redirect: the key goes to the Edge address alone)
         headers: { 'content-type': 'application/json', 'x-realora-key': conf.key },
         data: JSON.stringify(body),
-        onload: r => edgeNote(r.status === 200, r.status === 200 ? '' : EDGE_WHY[r.status] || `Edge answered ${r.status}`),
+        onload: r => (r.finalUrl && String(r.finalUrl) !== conf.url + EDGE_PATH ? edgeNote(false, 'Edge answered from another address (a redirect): not sent there')
+          : edgeNote(r.status === 200, r.status === 200 ? '' : EDGE_WHY[r.status] || `Edge answered ${r.status}`)),
         onerror: () => edgeNote(false, 'Edge could not be reached'),
         ontimeout: () => edgeNote(false, "Edge didn't answer in time"),
       });
     } catch { edgeNote(false, 'the request could not be made'); return false; }
     return true;
+  }
+  /**
+   * ⚙'s "Send recent readings now" (1.25, Edge's review: a reading saved before the key was set never went): the newest reading of each game
+   * of Edge's sports that starts from 12 hours ago to a week ahead, 20 at most, newest first, a second apart. Returns how many.
+   */
+  function edgeSendRecent() {
+    if (!edgeConf().key) return 0;
+    const now = Date.now(), by = new Map();
+    let keys = [];
+    try { keys = GM_listValues() || []; } catch { return 0; }
+    for (const k of keys) {
+      const m = PRED_KEY_RE.exec(k);
+      if (!m || !EDGE_SPORTS.has(m[1])) continue;
+      const r = gv(k, null);
+      if (!r || !r.pred) continue;
+      const start = typeof r.start === 'number' ? r.start : Date.parse(r.start || '');
+      if (!Number.isFinite(start) || start < now - 12 * 3600e3 || start > now + 7 * 864e5) continue;
+      const g = `${m[1]}:${m[2]}`, had = by.get(g);
+      if (!had || (+r.at || 0) > (+had.r.at || 0)) by.set(g, { k, r });
+    }
+    const list = [...by.values()].sort((x, y) => (+y.r.at || 0) - (+x.r.at || 0)).slice(0, 20);
+    list.forEach((x, i) => setTimeout(() => { try { edgeSend(x.r, x.k); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } }, i * 1000));
+    return list.length;
   }
   /** ⚙'s line under the Edge fields: off, waiting for its first reading, sent at …, or not sent and why. */
   function edgeStatusTxt() {
@@ -6890,7 +6935,8 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
-      <div class="small dim">${esc(edgeStatusTxt())}${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>`;
+      <div class="small dim">${esc(edgeStatusTxt())}${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
+      ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
   }
 
   function render() {
@@ -6938,6 +6984,7 @@ Answer with the JSON object described by the response format.`;
       if (on) { view.riskOpen.add(k); if (view.riskOpen.size > 300) view.riskOpen.delete(view.riskOpen.values().next().value); } else view.riskOpen.delete(k);
       if (box) box.classList.toggle('open', on); t.setAttribute('aria-expanded', String(on));
     }
+    else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); render(); }
     else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; render(); }
     else if (a === 'closeRecord') { view.record = false; render(); }
     else if (a === 'diag') { view.diag = true; render(); }

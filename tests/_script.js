@@ -23,6 +23,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
     opts.claude ? o => { const body = JSON.parse(o.data); Promise.resolve().then(() => { const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });
       if (ans && ans.__status) return o.onload({ status: ans.__status, responseText: JSON.stringify({ error: { message: ans.__message || 'error' } }) });
+      if (ans && ans.__finalUrl) return o.onload({ status: 200, finalUrl: ans.__finalUrl, responseText: '{}' }); // (1.25: an answer from another address)
       o.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(ans) }] }) }); }); } : nope('GM_xmlhttpRequest'),
     { script: { version: 'test' } }, () => 0, opts.setTimeout || (() => 0)); // timers never fire, unless the test hands in its own setTimeout
   out.store = store;
