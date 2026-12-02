@@ -276,6 +276,7 @@ async function runSession(opts = {}) {
     const found = await scout(sp, CFG.sports); await sp.close();
     fs.writeFileSync(path.join(runDir, 'scouted.json'), JSON.stringify(found, null, 1));
     log(`scout: ${found.length} games, ${found.filter(g => g.state === 'live').length} live; Real ${signedIn ? 'signed in' : 'looked signed out'}`);
+    if (!signedIn && !opts.allowSignedOut) { R.skipped = 'Real is signed out in the tester, so the script would only wait. Sign in again on the tester\'s sign-in page.'; log('session skipped: ' + R.skipped + ` (Real cookies: ${await describeRealSignin(browser)})`); R.endedAt = Date.now(); writeReport(R, store, runDir); return R; }
     if (!signedIn) R.notes.push('Real looked signed out while the tester read its slates (no reads from web.realapp.com). Sign in again from the tester\'s sign-in page; the script waits for a signed-in page.');
     games = pickGames(found, CFG.maxGames);
     R.scouted = { total: found.length, live: found.filter(g => g.state === 'live').length, soon: found.filter(g => g.state === 'scheduled' && g.inMin >= -15 && g.inMin <= CFG.startWindow).length };
@@ -314,6 +315,7 @@ async function runSession(opts = {}) {
   }
   for (const t of tabs) { store.pages.delete(t.page); await t.page.close().catch(() => {}); }
   store.save(); R.endedAt = Date.now();
+  if (!opts.claude) await saveRealSignin(browser); // Real renews its sign-in while the games run; keep the newest
   writeReport(R, store, runDir);
   return R;
 }
@@ -365,6 +367,25 @@ function writeReport(R, store, runDir) {
 // A container that stopped leaves Chromium's lock files in the profile on the volume, and the next one then refuses to start.
 // Only one container uses the volume, so they're stale: clear them (the sign-in lives in the profile's cookies, which stay).
 const clearProfileLocks = () => { for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) { try { fs.rmSync(path.join(CFG.dataDir, 'profile', f), { force: true }); } catch {} } };
+// Real's sign-in, kept on the volume so a restart doesn't lose it: Chromium drops session-only cookies when it restarts.
+// Only the tester reads this file; nothing prints its values.
+const COOKIE_FILE = () => path.join(CFG.dataDir, 'real-signin.json');
+const isReal = c => /(^|\.)realapp\.com$/.test(String(c.domain).replace(/^\./, ''));
+async function saveRealSignin(browser) {
+  try { const p = (await browser.pages())[0] || await browser.newPage(); const cdp = await p.createCDPSession(); const { cookies } = await cdp.send('Network.getAllCookies'); await cdp.detach();
+    const mine = cookies.filter(isReal); if (!mine.length) return 0;
+    fs.writeFileSync(COOKIE_FILE(), JSON.stringify(mine), { mode: 0o600 }); return mine.length; } catch (e) { log('keeping the sign-in failed: ' + e.message); return 0; }
+}
+async function restoreRealSignin(browser) {
+  try { if (!fs.existsSync(COOKIE_FILE())) return 0; const cookies = JSON.parse(fs.readFileSync(COOKIE_FILE(), 'utf8'));
+    const p = (await browser.pages())[0] || await browser.newPage(); const cdp = await p.createCDPSession();
+    await cdp.send('Network.setCookies', { cookies: cookies.map(({ size, session, priority, sourceScheme, sourcePort, partitionKey, ...c }) => c) }); await cdp.detach(); return cookies.length; } catch (e) { log('restoring the sign-in failed: ' + e.message); return 0; }
+}
+// names only, never values: what Real keeps for its sign-in, to tell a lost sign-in from a short-lived one
+async function describeRealSignin(browser) {
+  try { const p = (await browser.pages())[0] || await browser.newPage(); const cdp = await p.createCDPSession(); const { cookies } = await cdp.send('Network.getAllCookies'); await cdp.detach();
+    return cookies.filter(isReal).map(c => `${c.name}@${c.domain}${c.session ? ' (session-only)' : ` (until ${new Date(c.expires * 1000).toISOString().slice(0, 10)})`}`).join(', ') || 'no Real cookies'; } catch (e) { return 'unknown: ' + e.message; }
+}
 const launch = (extra = {}) => (clearProfileLocks(), puppeteer.launch({ headless: true, userDataDir: path.join(CFG.dataDir, 'profile'), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], defaultViewport: null, ...extra }));
 
 /* ------------------------------------------------------------------ */
@@ -381,7 +402,8 @@ async function serve() {
   }
   mkdirp(CFG.dataDir);
   const browser = await launch();
-  let running = null, signin = null, lastSlot = '';
+  log(`kept sign-in: ${await restoreRealSignin(browser)} cookies restored; Real cookies now: ${await describeRealSignin(browser)}`);
+  let running = null, signin = null, lastSlot = '', saidSignedIn = false;
   const slots = (ENV.RUN_TIMES || '* 18:45, Sat 12:00, Sun 12:00').split(',').map(s => s.trim().split(/\s+/)).filter(x => x.length === 2);
   const start = (why, o = {}) => { if (running) return false; if (!ENV.ANTHROPIC_API_KEY) { log(`session skipped (${why}): ANTHROPIC_API_KEY is not set`); return false; } log(`session starting (${why})`); running = runSession({ browser, ...o }).catch(e => { log('session failed: ' + (e.stack || e)); fs.appendFileSync(path.join(CFG.dataDir, 'errors.log'), `${new Date().toISOString()} ${e.stack || e}\n`); }).finally(() => { running = null; }); return true; };
   // One test session when the service starts with a new RUN_ON_START value (e.g. after it is set): RUN_ON_START_MINUTES long, 1 game is enough.
@@ -398,6 +420,7 @@ async function serve() {
     if (signin && !signin.isClosed()) return signin;
     const p = await browser.newPage(); await p.setViewport({ width: 430, height: 860 }); p.__web = false;
     p.on('request', r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) p.__web = true; });
+    p.on('response', async () => { if (p.__web && !saidSignedIn) { saidSignedIn = true; await sleep(3000); log(`sign-in view: signed in; kept ${await saveRealSignin(browser)} Real cookies (${await describeRealSignin(browser)})`); } });
     await p.goto('https://www.realapp.com/', { waitUntil: 'networkidle2', timeout: 45000 })
       .catch(async e => { await p.goto('about:blank').catch(() => {}); await p.setContent(`<p style="font:16px sans-serif;padding:20px">Real didn't load from here: ${String(e.message).replace(/</g, '&lt;').slice(0, 200)}</p>`).catch(() => {}); });
     signin = p; return p;
@@ -431,7 +454,7 @@ async function serve() {
       if (url.pathname === '/signin/click') { const m = /\?(\d+),(\d+)$/.exec(req.url); if (m) { const p = await openSignin(); await p.mouse.click(+m[1], +m[2]); await sleep(800); } return back(); }
       if (url.pathname === '/signin/key') { const k2 = url.searchParams.get('k'); if (['Enter', 'Backspace', 'Tab'].includes(k2)) await (await openSignin()).keyboard.press(k2); return back(); }
       if (url.pathname === '/signin/home') { const p = await openSignin(); await p.goto('https://www.realapp.com/', { waitUntil: 'networkidle2', timeout: 45000 }).catch(() => {}); return back(); }
-      if (url.pathname === '/signin/close') { if (signin) await signin.close().catch(() => {}); signin = null; res.writeHead(303, { location: `/${q}` }); res.end(); return; }
+      if (url.pathname === '/signin/close') { if (signin && signin.__web) log(`sign-in view closed: kept ${await saveRealSignin(browser)} Real cookies`); if (signin) await signin.close().catch(() => {}); signin = null; res.writeHead(303, { location: `/${q}` }); res.end(); return; }
       if (url.pathname === '/signin/type' && req.method === 'POST') { let b = ''; for await (const c of req) { b += c; if (b.length > 2000) break; } const text = new URLSearchParams(b).get('text') || ''; if (text) await (await openSignin()).keyboard.type(text, { delay: 40 }); return back(); }
       res.writeHead(404); res.end();
     } catch (e) { res.writeHead(500); res.end('error'); log('page error: ' + e.message); }
