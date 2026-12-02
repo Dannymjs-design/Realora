@@ -5,7 +5,7 @@ One table per sport. Readings (sections of the briefing) down the side; projecti
 - **●** the reading feeds that projection (the reading prompt directs it there, and the picks step prices the market from the reading's projected score, score by part, team numbers, yes/no chances and player lines)
 - **◉** (live column) it also has its own "tonight so far" line in an in-game reading
 - **Script's own maths** — where the script itself computes with it (model, live tracker, safer lines, hit rates, calibration), not just Claude
-- **NEW** marks readings added in 1.19
+- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25
 
 How a reading reaches each projection: the reading step sees the whole briefing and returns the winner, the projected score, **the score by half / quarter / period**, **each side's team numbers** (corners, cards, shots, threes, sacks…), **its own chance for the yes/no markets**, and every player's full stat line (the Projections tab). The picks step never sees the briefing — only that reading and Real's lines — so those three tables (new in 1.19) are what carry the readings into halves / periods and the other markets. Safer lines are priced from the same projections; in soccer the script prices them itself, one whole goal at a time.
 
@@ -62,7 +62,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## NBA
 
-13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -109,10 +109,14 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
 | **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
 | **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+| **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads at the half kept or given back, a big lead after the 3rd quarter, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
+| **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists over the games read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
 
 ## WNBA
 
-13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -159,10 +163,14 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
 | **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
 | **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+| **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads at the half kept or given back, a big lead after the 3rd quarter, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
+| **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists over the games read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
 
 ## Men's college basketball
 
-13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -209,10 +217,14 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
 | **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
 | **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+| **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads at the half kept or given back, a big lead with 10 minutes left, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
+| **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists over the games read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
 
 ## Women's college basketball
 
-13 new readings, 30 existing. Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, and 4 more in 1.25 (from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -259,10 +271,14 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** CLOSE GAMES (record when tight late, when up or down 10+ after three quarters) | ● | ● | ● |  |  | ● |  |  |  | ● |  |
 | **NEW** CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (last 5 minutes within 5, who takes those shots, rim / mid-range / three) | ● |  | ● |  |  | ● | ● | ● | ● | ◉ |  |
 | **NEW** FOUL TROUBLE RIGHT NOW (live) |  |  | ● |  |  |  | ● | ● | ● | ◉ | live tracker: a player who has fouled out adds nothing more |
+| **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads at the half kept or given back, a big lead after the 3rd quarter, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
+| **NEW 1.25** MINUTES BY GAME SCRIPT (each key player's minutes in wins and losses by 20+ and in games within 6 at the end and at the half; the starters' and the bench's minutes in close games and blowouts) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.25** THREE-POINT VARIANCE & FREE THROWS (3P% game by game, how often a side goes cold and its record and scoring then, threes' share of its points; free-throw attempts drawn and conceded game by game) |  | ● | ● | ● |  | ● |  | ● | ● | ● |  |
+| **NEW 1.25** STEALS & ASSISTS SPREAD (each player's share of the team's steals and assists over the games read in full, who of them is out tonight) |  |  |  |  |  | ● | ● | ● | ● | ● |  |
 
 ## NFL
 
-11 new readings, 29 existing. Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND.
+11 new readings, 29 existing, and 3 more in 1.25 (from the timelines and games read in full that were already collected — no extra request). Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND.
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -306,10 +322,13 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks and pressure, penalties, possession) | ● | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
 | **NEW** GAME SCRIPT (run / pass split in wins, losses, ahead and behind at the half) |  |  | ● |  | ● |  | ● | ● | ● | ● |  |
 | **NEW** DOWN BY DOWN, DRIVES & BIG PLAYS (EPA by down, 3rd down by distance, 4th-down decisions, points per drive, explosive plays, throw direction, YAC, FG range) |  | ● | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads of 10+ at the half and 14+ after the 3rd quarter kept or given back, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
+| **NEW 1.25** TARGET & CARRY SHARE (each receiver's share of the targets and each back's share of the carries over the last five games read in full, catch rate, yards a target / carry, the share in the last two, who of them is out tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.25** SCORING BURSTS (quarters of 14+ points for and against, two-score swings inside a quarter, scoreless quarters, by quarter) | ● |  | ● | ● | ● |  |  |  | ● | ● |  |
 
 ## College football
 
-11 new readings, 29 existing. Weather and wind: passed on whenever Real lists them; none seen for college football. Snap counts and routes are thinner than in the NFL (Real has fewer advanced columns).
+11 new readings, 29 existing, and 3 more in 1.25 (from the timelines and games read in full that were already collected — no extra request). Weather and wind: passed on whenever Real lists them; none seen for college football. Snap counts and routes are thinner than in the NFL (Real has fewer advanced columns).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -353,6 +372,9 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks and pressure, penalties, possession) | ● | ● | ● | ● |  | ● | ● | ● | ● | ● |  |
 | **NEW** GAME SCRIPT (run / pass split in wins, losses, ahead and behind at the half) |  |  | ● |  | ● |  | ● | ● | ● | ● |  |
 | **NEW** DOWN BY DOWN, DRIVES & BIG PLAYS (EPA by down, 3rd down by distance, 4th-down decisions, points per drive, explosive plays, throw direction, YAC, FG range) |  | ● | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.25** HALVES & LEAD SWINGS (1st half against 2nd, leads of 10+ at the half and 14+ after the 3rd quarter kept or given back, the 2nd half when behind; live: tonight's score at the half against the games that stood the same) | ● | ● | ● | ● | ● |  |  |  |  | ◉ |  |
+| **NEW 1.25** TARGET & CARRY SHARE (each receiver's share of the targets — Real's college boxes have none, so the share of the catches and each back's share of the carries over the last five games read in full, catch rate, yards a target / carry, the share in the last two, who of them is out tonight) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.25** SCORING BURSTS (quarters of 14+ points for and against, two-score swings inside a quarter, scoreless quarters, by quarter) | ● |  | ● | ● | ● |  |  |  | ● | ● |  |
 
 ## NHL
 

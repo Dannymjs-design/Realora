@@ -1921,6 +1921,100 @@
         }
         if (FT.length) L.push(`\n# FOUL TROUBLE RIGHT NOW (basketball, live: ${lim} fouls and a player is out — one in foul trouble sits, so price his props and his side's scoring down for the minutes he loses)\n` + FT.join('\n'));
       }
+      // ---- (1.25) minutes by game script, three-point variance and free throws, how steals and assists divide. All from what collect()
+      // already read (season logs, the games read in full): no request of their own. Each in its own try — one that trips over an odd box
+      // never takes the rest of the briefing with it. (The helpers stay inside this block.)
+      {
+        const sum = arr => arr.reduce((x, y) => x + y, 0), sg = v => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(1) : '-');
+        const rec = rs => `${rs.filter(r => r.us > r.them).length}-${rs.filter(r => r.us < r.them).length}`, few = k => `${k} game${k === 1 ? ' — small sample' : 's'}`;
+        const outTonight = id => { const p = (d.players?.players || []).find(q => q.id === id); return p?.injuryStatus && /^out\b|doubtful|injured reserve|suspend/i.test(p.injuryStatus) ? ` [${p.injuryStatus} tonight]` : ''; };
+        // MINUTES BY GAME SCRIPT: each key player's minutes when his side won or lost by 20+, in games within 6 at the end and at the half
+        if (d.key?.length && d.feeds) try {
+          const MS = [], BLOW = 20, CLOSE = 6, half = REG_PERIODS[sport] / 2;
+          const minsOf = b => { const m = statMap(b.statValues || []); return toMin(m.min) ?? (Number.isFinite(+b.minutes) ? +b.minutes + (+b.seconds || 0) / 60 : null); };
+          const played = b => !!b && b.played !== false && !b.didNotPlay && (minsOf(b) || 0) > 0;
+          const signed = b => { // his side's final margin from his own log: the two scores when Real gives them, else its "W 110-104"
+            if (b.homeTeamScore != null && b.awayTeamScore != null && b.teamId != null && b.homeTeamId != null) { const h = +b.homeTeamScore - +b.awayTeamScore; return b.teamId === b.homeTeamId ? h : -h; }
+            const m = /^\s*([WL])\w*\s+(\d+)\s*-\s*(\d+)/i.exec(String(b.gameResultLabel || '')); return m ? (m[1].toUpperCase() === 'W' ? 1 : -1) * Math.abs(+m[2] - +m[3]) : null;
+          };
+          const halfOf = g => { // the margin at the half of a game read in full: its period rows, else its timeline
+            const per = (g.full?.gameBoxScore?.periods || []).filter(q => q.awayTeamScore != null && q.homeTeamScore != null && !/^[a-z]$/i.test(String(q.label ?? '').trim()));
+            if (per.length >= half) { const s = per.slice(0, half).reduce((acc, q) => [acc[0] + (+q.awayTeamScore || 0), acc[1] + (+q.homeTeamScore || 0)], [0, 0]); return g.home ? s[1] - s[0] : s[0] - s[1]; }
+            const tl = d.flow?.sums?.[g.id]?.tl?.[8]; return Array.isArray(tl) ? (g.home ? tl[1] - tl[0] : tl[0] - tl[1]) : null;
+          };
+          // the side's starters together, from the games read in full
+          for (const tid of d.teamIds) {
+            const rows = (G[tid] || []).map(g => { const bx = (g.full.playerBoxScores || []).filter(b => b.teamId === tid && played(b)), st = bx.filter(b => b.started === 1 || b.started === true); return st.length >= 4 ? { st: avg(st.map(minsOf)), bench: sum(bx.filter(b => !st.includes(b)).map(minsOf)), mar: g.us - g.them } : null; }).filter(Boolean);
+            if (rows.length < 3) continue;
+            const cl = rows.filter(r => Math.abs(r.mar) <= CLOSE), bw = rows.filter(r => Math.abs(r.mar) >= BLOW);
+            if (!cl.length && !bw.length) continue;
+            MS.push(`${tk(tid)} starters (last ${rows.length} read in full): ${cl.length ? `${f1(avg(cl.map(r => r.st)))} min each in games within ${CLOSE} at the end (${few(cl.length)})` : `no game within ${CLOSE}`} · ${bw.length ? `${f1(avg(bw.map(r => r.st)))} in games decided by ${BLOW}+ (${few(bw.length)})` : `no game decided by ${BLOW}+`}${cl.length && bw.length ? ` — ${f1(avg(cl.map(r => r.st)) - avg(bw.map(r => r.st)))} fewer each in a blowout; the bench plays ${f1(avg(bw.map(r => r.bench)) - avg(cl.map(r => r.bench)))} more minutes` : ''}`);
+          }
+          d.key.forEach((p, i) => {
+            if (p.teamId == null) return;
+            const log = (d.feeds[i]?.playerBoxScores || []).filter(played).slice(0, 15); if (log.length < 4) return;
+            const usual = avg(log.map(minsOf)), rows = log.map(b => ({ min: minsOf(b), mar: signed(b) })).filter(r => r.mar != null);
+            const bw = rows.filter(r => r.mar >= BLOW), bl = rows.filter(r => r.mar <= -BLOW), cl = rows.filter(r => Math.abs(r.mar) <= CLOSE);
+            if (!bw.length && !bl.length && !cl.length) return;
+            const part = (lab, rs) => (rs.length ? `${lab} ${f1(avg(rs.map(r => r.min)))} (${few(rs.length)}, ${sg(avg(rs.map(r => r.min)) - usual)})` : null);
+            const hr = (G[p.teamId] || []).map(g => { const b = (g.full.playerBoxScores || []).find(x => pidOf(x) === p.id), hm = halfOf(g); return played(b) && hm != null ? { min: minsOf(b), hm } : null; }).filter(Boolean);
+            const hc = hr.filter(r => Math.abs(r.hm) <= CLOSE), hb = hr.filter(r => Math.abs(r.hm) >= 15);
+            const parts = [part(`won by ${BLOW}+`, bw), part(`lost by ${BLOW}+`, bl), part(`within ${CLOSE} at the end`, cl),
+              hc.length ? `within ${CLOSE} at the half ${f1(avg(hc.map(r => r.min)))} (${hc.length} of the last ${hr.length} read in full)` : null, hb.length ? `15+ either way at the half ${f1(avg(hb.map(r => r.min)))} (${hb.length})` : null].filter(Boolean);
+            const blow = [...bw, ...bl], cut = blow.length && cl.length ? avg(cl.map(r => r.min)) - avg(blow.map(r => r.min)) : null;
+            const flag = cut == null ? '' : cut >= 3 ? ` — a blowout costs him about ${f1(cut)} minutes (${pct(cut, avg(cl.map(r => r.min)))} of his close-game load, and his counting stats with it)` : cut <= -3 ? ` — he gains about ${f1(-cut)} minutes in blowouts (he plays the garbage time)` : ' — the score barely moves his minutes';
+            const starts = log.filter(b => b.started === 1 || b.started === true).length;
+            MS.push(`${nameOf(p)} (${tk(p.teamId)}${starts ? `, started ${starts}/${log.length}` : ', off the bench'})${outTonight(p.id)}: usual ${f1(usual)} min over his last ${log.length}${log.length < 8 ? ' (few games logged — small sample)' : ''} · ${parts.join(' · ')}${flag}`);
+          });
+          if (MS.length) L.push(`\n# MINUTES BY GAME SCRIPT (basketball: each key player's minutes when his side won or lost by ${BLOW}+, in games within ${CLOSE} at the end and at the half, and the starters' together — a projected blowout takes minutes, and every counting stat with them, from the starters and gives them to the bench; a close game adds them. "small sample" = one game: lean on it lightly)\n` + MS.join('\n'));
+        } catch (e) { note('A reading section crashed', `MINUTES BY GAME SCRIPT: ${errLine(e)}`); }
+
+        // THREE-POINT VARIANCE & FREE THROWS: 3P% game by game, how often it goes cold and what that costs; free-throw attempts drawn and conceded
+        try {
+          const TF = [];
+          for (const tid of d.teamIds) {
+            const rows = (G[tid] || []).map(g => {
+              const t3 = v2(g.sm, '3fg'), o3 = v2(g.so, '3fg'), ft = v2(g.sm, 'fts'), oft = v2(g.so, 'fts'), ofg = v2(g.so, 'fg');
+              return t3 && t3[1] > 0 ? { p3: (100 * t3[0]) / t3[1], m3: t3[0], o3: o3 && o3[1] > 0 ? (100 * o3[0]) / o3[1] : null, fta: ft && ft[1] != null ? ft[1] : null, ofta: oft && oft[1] != null ? oft[1] : null, ofga: ofg && ofg[1] != null ? ofg[1] : null, us: g.us, them: g.them } : null;
+            }).filter(Boolean);
+            const n = rows.length; if (n < 4) continue;
+            const c25 = rows.filter(r => r.p3 < 25), c20 = rows.filter(r => r.p3 < 20), hot = rows.filter(r => r.p3 >= 40), warm = rows.filter(r => r.p3 >= 25), op3 = rows.filter(r => r.o3 != null), oc = op3.filter(r => r.o3 < 25);
+            const pts = sum(rows.map(r => r.us)), out = [`${tk(tid)} (last ${n}): 3P% game by game, newest first: ${rows.map(r => Math.round(r.p3)).join(', ')} · under 25% in ${c25.length}/${n}${c25.length ? ` (${rec(c25)}, scoring ${f1(avg(c25.map(r => r.us)))}${warm.length ? ` against ${f1(avg(warm.map(r => r.us)))} otherwise` : ''})` : ''} · under 20% in ${c20.length}/${n}${c20.length ? ` (${rec(c20)})` : ''} · 40%+ in ${hot.length}/${n}${hot.length ? ` (${rec(hot)})` : ''} · threes are ${pct(3 * sum(rows.map(r => r.m3)), pts)} of its points${op3.length ? ` · opponents under 25% in ${oc.length}/${op3.length}` : ''}`];
+            const fr = rows.filter(r => r.fta != null && r.ofta != null);
+            if (fr.length >= 4) {
+              const dr = fr.map(r => r.fta), cn = fr.map(r => r.ofta), more = fr.filter(r => r.fta > r.ofta), sh = sum(fr.filter(r => r.ofga).map(r => r.ofga));
+              out.push(`  free-throw attempts drawn, newest first: ${dr.join(', ')} (avg ${f1(avg(dr))}, ${Math.min(...dr)}–${Math.max(...dr)}) · conceded: ${cn.join(', ')} (avg ${f1(avg(cn))}, ${Math.min(...cn)}–${Math.max(...cn)}${sh ? `; ${f2(sum(fr.filter(r => r.ofga).map(r => r.ofta)) / sh)} per opponent shot` : ''}) · drew more than it conceded in ${more.length}/${fr.length}${more.length ? ` (${rec(more)})` : ''}`);
+            }
+            TF.push(out.join('\n'));
+          }
+          if (TF.length) L.push(`\n# THREE-POINT VARIANCE & FREE THROWS (basketball, each side's last games read in full: its 3P% game by game, how often it goes cold — under 25% / 20% — and its record and scoring when it does, how much of its scoring is threes; free-throw attempts drawn and conceded game by game — for the low end of team totals and the total, spreads against a side that lives on threes, threes made and free throws in team_stats)\n` + TF.join('\n'));
+        } catch (e) { note('A reading section crashed', `THREE-POINT VARIANCE & FREE THROWS: ${errLine(e)}`); }
+
+        // STEALS & ASSISTS SPREAD: how each side's steals and assists divide among its players
+        try {
+          const SA = [];
+          for (const tid of d.teamIds) {
+            const gs = G[tid] || [], n = gs.length; if (n < 3) continue;
+            const out = [];
+            for (const [k, word, many] of [['stl', 'steals', 2], ['ast', 'assists', 5]]) {
+              const by = new Map(), tot = [];
+              for (const g of gs) {
+                let t = 0;
+                for (const b of (g.full.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b))) {
+                  const v = firstNum(statMap(b.statValues)[k]); if (v == null) continue;
+                  t += v; const e = by.get(pidOf(b)) || { id: pidOf(b), name: nameOf(b.player), v: 0, gp: 0, many: 0 }; e.v += v; e.gp++; if (v >= many) e.many++; by.set(pidOf(b), e);
+                }
+                tot.push(t);
+              }
+              const T = sum(tot); if (!T) continue;
+              const list = [...by.values()].sort((x, y) => y.v - x.v), top = list.filter(e => e.v / T >= 0.08).slice(0, 6), rest = T - sum(top.map(e => e.v)), restN = list.filter(e => !top.includes(e) && e.v > 0).length;
+              out.push(`${word} ${f1(T / n)} a game (${Math.min(...tot)}–${Math.max(...tot)}) — ${top.map(e => `${e.name}${outTonight(e.id)} ${pct(e.v, T)} (${f1(e.v / e.gp)} a game in ${e.gp}${e.many ? `, ${many}+ in ${e.many}` : ''})`).join(', ')}${rest > 0 ? ` · ${pct(rest, T)} spread over ${restN} other${restN === 1 ? '' : 's'}` : ''}`);
+            }
+            if (out.length) SA.push(`${tk(tid)} (last ${n} read in full): ${out.join('\n  ')}`);
+          }
+          if (SA.length) L.push(`\n# STEALS & ASSISTS SPREAD (basketball: how each side's steals and assists divide among its players over the games read in full — a team's steals or assists live with one or two players or are spread thin; for steals and assists props, the team numbers, and who picks up the share of a player who is out)\n` + SA.join('\n'));
+        } catch (e) { note('A reading section crashed', `STEALS & ASSISTS SPREAD: ${errLine(e)}`); }
+      }
     }
 
     // ================= football =================
@@ -1937,6 +2031,98 @@
       }
       if (SF.length) L.push(`\n# SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks and pressure, penalties, possession — for and against; red-zone and third-down rates decide whether yards become points, the turnover margin swings spreads, sacks allowed cap a quarterback's props)\n` + SF.join('\n'));
       if (GS.length) L.push(`\n# GAME SCRIPT (football: how each side's run/pass split moves with the scoreboard — a side expected to trail throws more: more attempts, completions and receiving yards, fewer carries; the side ahead runs the clock)\n` + GS.join('\n'));
+      // ---- (1.25) TARGET & CARRY SHARE: each receiver's share of the targets and each back's share of the carries over the last five games
+      // read in full (no request of its own; in its own try). College boxes carry no targets: the share of the catches is used, and said so.
+      try {
+        const sum = arr => arr.reduce((x, y) => x + y, 0);
+        const outTonight = id => { const p = (d.players?.players || []).find(q => q.id === id); return p?.injuryStatus && /^out\b|doubtful|injured reserve|suspend/i.test(p.injuryStatus) ? ` [${p.injuryStatus} tonight]` : ''; };
+        const TC = [];
+        for (const tid of d.teamIds) {
+          const gs = (G[tid] || []).slice(0, 5), n = gs.length; if (n < 2) continue;
+          const P = new Map(), team = []; // per game: the team's targets, catches, carries
+          gs.forEach((g, gi) => {
+            const rows = (g.full.playerBoxScores || []).filter(b => b.teamId === tid).map(b => { const m = statMap(b.statValues); return { b, tgt: firstNum(m.tgt), rec: firstNum(m.rec), car: firstNum(m.car), reyds: firstNum(m.reyds), ruyds: firstNum(m.ruyds) }; }).filter(r => r.tgt || r.rec || r.car);
+            const t = { tgt: sum(rows.map(r => r.tgt || 0)), rec: sum(rows.map(r => r.rec || 0)), car: sum(rows.map(r => r.car || 0)) }; team.push(t);
+            for (const r of rows) {
+              const id = pidOf(r.b), e = P.get(id) || { id, name: nameOf(r.b.player), pos: String(r.b.position || r.b.player?.position || '').toUpperCase(), gp: 0, tgt: 0, rec: 0, car: 0, reyds: 0, ruyds: 0, reN: 0, ruN: 0, T: 0, R: 0, C: 0, t2: 0, T2: 0 };
+              e.gp++; e.tgt += r.tgt || 0; e.rec += r.rec || 0; e.car += r.car || 0; e.T += t.tgt; e.R += t.rec; e.C += t.car; // the team's numbers in the games HE played
+              if (r.reyds != null) { e.reyds += r.reyds; e.reN++; } if (r.ruyds != null) { e.ruyds += r.ruyds; e.ruN++; } // (yards only where the box has them)
+              if (gi < 2) { e.t2 += r.tgt || 0; e.T2 += t.tgt; }
+              P.set(id, e);
+            }
+          });
+          const T = sum(team.map(t => t.tgt)), R = sum(team.map(t => t.rec)), C = sum(team.map(t => t.car)), useT = T > 0;
+          const recv = [...P.values()].filter(e => (useT ? e.tgt : e.rec) > 0).sort((x, y) => (useT ? y.tgt / y.T - x.tgt / x.T : y.rec / y.R - x.rec / x.R)).slice(0, 6);
+          const backs = [...P.values()].filter(e => e.car > 0).sort((x, y) => y.car / y.C - x.car / x.C).slice(0, 4);
+          const lines = [];
+          if (recv.length) lines.push(`${useT ? `targets ${f1(T / n)} a game` : `catches ${f1(R / n)} a game (no targets in this box: share of the catches)`} — ${recv.map(e => `${e.name}${e.pos ? ' ' + e.pos : ''}${outTonight(e.id)} ${useT ? pct(e.tgt, e.T) : pct(e.rec, e.R)} (${f1((useT ? e.tgt : e.rec) / e.gp)} a game in ${e.gp}${useT ? `, caught ${pct(e.rec, e.tgt)}${e.reN ? `, ${f1(e.reyds / e.tgt)} yds a target` : ''}${e.T2 && n >= 4 ? `, ${pct(e.t2, e.T2)} in the last 2` : ''}` : e.reN ? `, ${f1(e.reyds / e.rec)} yds a catch` : ''})`).join(', ')}`);
+          if (backs.length) lines.push(`carries ${f1(C / n)} a game — ${backs.map(e => `${e.name}${e.pos ? ' ' + e.pos : ''}${outTonight(e.id)} ${pct(e.car, e.C)} (${f1(e.car / e.gp)} a game in ${e.gp}${e.ruN ? `, ${f1(e.ruyds / e.car)} yds a carry` : ''})`).join(', ')}`);
+          if (lines.length) TC.push(`${tk(tid)} (last ${n}${n < 3 ? ' — small sample' : ''}): ${lines.join('\n  ')}`);
+        }
+        if (TC.length) L.push(`\n# TARGET & CARRY SHARE (football, each side's last 5 games read in full: each receiver's share of the team's targets in the games he played — with how often he catches them, yards a target and his share in the last two — and each back's share of the carries; for receptions, receiving-yards, rushing and anytime-touchdown props, and who takes the looks of a player who is out)\n` + TC.join('\n'));
+      } catch (e) { note('A reading section crashed', `TARGET & CARRY SHARE: ${errLine(e)}`); }
+    }
+
+    // ================= halves & lead swings, scoring bursts (basketball and football, 1.25) =================
+    // From each side's last ~20 timelines (d.flow: this season and last — already read for GAME FLOW, no request of their own). Each section
+    // in its own try. Only whole timelines count: from 0-0, never going down, and scoring after the half (a cut-off feed would read as a
+    // scoreless 2nd half).
+    if (!solo && (HOOPS.has(sport) || sport === 'nfl' || sport === 'ncaaf') && d.flow?.sums) {
+      const FOOT = sport === 'nfl' || sport === 'ncaaf', P = REG_PERIODS[sport];
+      const sum = arr => arr.reduce((x, y) => x + y, 0), sg = v => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(1) : '-');
+      // the score [away, home] at the end of regulation period k of P: the period's own boundary when the timeline is cut by period, else
+      // Real's 1/16 grid; at the end of regulation tl[16] (never fin, which has the overtime in it)
+      const at = (sm, k) => { if (k <= 0) return [0, 0]; if (k >= P) return sm.tl[16]; if (Number.isInteger(k) && Array.isArray(sm.cum) && Array.isArray(sm.lab) && sm.lab.length >= P && sm.cum[k]) return sm.cum[k]; return sm.tl[Math.round((16 * k) / P)]; };
+      const rowsOf = tid => (d.flow.perTeam?.[tid] || []).map(id => d.flow.sums[id])
+        .filter(sm => sm && !sm.none && Array.isArray(sm.tl) && sm.tl.length === 17 && (sm.a === tid || sm.h === tid) && sm.tl.every((x, k) => Array.isArray(x) && (k ? x[0] >= sm.tl[k - 1][0] && x[1] >= sm.tl[k - 1][1] : x[0] === 0 && x[1] === 0)) && sm.tl[16][0] + sm.tl[16][1] > sm.tl[8][0] + sm.tl[8][1])
+        .sort((x, y) => new Date(y.t || 0) - new Date(x.t || 0)).slice(0, 20).map(sm => {
+          const me = sm.h === tid ? 1 : 0, op = 1 - me, H = at(sm, P / 2), Q = at(sm, (3 * P) / 4), R = at(sm, P), F = sm.fin || R, m = x => x[me] - x[op];
+          return { h1f: H[me], h1a: H[op], h2f: R[me] - H[me], h2a: R[op] - H[op], mH: m(H), mQ: m(Q), mR: m(R), us: F[me], them: F[op], late: !(sm.coarse && P === 2), // (men's college: a coarse timeline has nothing exact with 10 minutes left)
+            q: FOOT ? [1, 2, 3, 4].map(k => [at(sm, k)[me] - at(sm, k - 1)[me], at(sm, k)[op] - at(sm, k - 1)[op]]) : null }; // (quarter by quarter: football only)
+        }).filter(r => [r.h1f, r.h1a, r.h2f, r.h2a, r.mQ].every(Number.isFinite) && r.h1f + r.h1a + r.h2f + r.h2a > 0);
+
+      // HALVES & LEAD SWINGS: 1st half against 2nd, leads at the half kept or given back, a big late lead, the 2nd half when behind
+      try {
+        const HS = [], BIG_H = 10, BIG_L = FOOT ? 14 : 15;
+        const lateTxt = sport === 'ncaam' ? 'with 10 minutes left' : 'after the 3rd quarter', lastTxt = sport === 'ncaam' ? 'the last 10 minutes' : 'the 4th quarter';
+        const tonightHalf = (() => { // tonight's score at the half (live, once the 2nd half is on), from Real's period rows
+          if (!d.live || !((+game.period || 0) > P / 2)) return null;
+          const per = (d.stats?.gameBoxScore?.periods || []).filter(q => q.awayTeamScore != null && q.homeTeamScore != null && !/^[a-z]$/i.test(String(q.label ?? '').trim()));
+          if (per.length < P / 2) return null;
+          return per.slice(0, P / 2).reduce((acc, q) => [acc[0] + (+q.awayTeamScore || 0), acc[1] + (+q.homeTeamScore || 0)], [0, 0]);
+        })();
+        for (const tid of d.teamIds) {
+          const rows = rowsOf(tid), n = rows.length; if (n < 4) continue;
+          const W = rs => rs.filter(r => r.us > r.them).length, Lo = rs => rs.filter(r => r.us < r.them).length, A = (rs, f) => avg(rs.map(f));
+          const H1 = sum(rows.map(r => r.h1f)), H2 = sum(rows.map(r => r.h2f)), won2 = rows.filter(r => r.h2f > r.h2a).length, lost2 = rows.filter(r => r.h2f < r.h2a).length;
+          const out = [`${tk(tid)} (last ${n}${n < 8 ? ' — few games on file, read loosely' : ''}): 1st half ${f1(A(rows, r => r.h1f))}-${f1(A(rows, r => r.h1a))}, 2nd half ${f1(A(rows, r => r.h2f))}-${f1(A(rows, r => r.h2a))} (regulation) · ${pct(H1, H1 + H2)} of its points come in the 1st half · game total ${f1(A(rows, r => r.h1f + r.h1a))} in the 1st half, ${f1(A(rows, r => r.h2f + r.h2a))} in the 2nd (the 2nd half higher in ${rows.filter(r => r.h2f + r.h2a > r.h1f + r.h1a).length}/${n}) · won the 2nd half ${won2}, lost it ${lost2}${n - won2 - lost2 ? `, level ${n - won2 - lost2}` : ''}`];
+          const up = rows.filter(r => r.mH >= BIG_H), dn = rows.filter(r => r.mH <= -BIG_H), shr = up.filter(r => r.mR < r.mH);
+          out.push(`  at the half: up ${BIG_H}+ in ${up.length}${up.length ? ` → won ${W(up)}, the 2nd half went ${sg(A(up, r => r.mR - r.mH))} on average, the lead shrank in ${shr.length}/${up.length}${shr.length ? ` (by ${f1(A(shr, r => r.mH - r.mR))} when it did)` : ''}, given up entirely in ${Lo(up)}` : ''} · down ${BIG_H}+ in ${dn.length}${dn.length ? ` → won ${W(dn)}, the 2nd half went ${sg(A(dn, r => r.mR - r.mH))} on average, gained ground in ${dn.filter(r => r.mR > r.mH).length}/${dn.length}` : ''}`);
+          const lr = rows.filter(r => r.late), ahead = lr.filter(r => r.mQ > 0), big = lr.filter(r => r.mQ >= BIG_L), behind = lr.filter(r => r.mQ < 0), bigT = lr.filter(r => r.mQ <= -BIG_L), q4 = r => r.mR - r.mQ;
+          if (lr.length >= 4) out.push(`  ${lateTxt}: ahead in ${ahead.length}${ahead.length ? ` — ${lastTxt} went ${sg(A(ahead, q4))} on average, the lead shrank in ${ahead.filter(r => q4(r) < 0).length}/${ahead.length}` : ''}${big.length ? `; up ${BIG_L}+ in ${big.length} → ${lastTxt} ${sg(A(big, q4))}, shrank in ${big.filter(r => q4(r) < 0).length}/${big.length}, won ${W(big)}` : ''} · behind in ${behind.length}${behind.length ? ` — ${lastTxt} went ${sg(A(behind, q4))}` : ''}${bigT.length ? `; down ${BIG_L}+ in ${bigT.length} → ${lastTxt} ${sg(A(bigT, q4))}, won ${W(bigT)}` : ''}`);
+          const tr = rows.filter(r => r.mH < 0), ld = rows.filter(r => r.mH > 0);
+          if (tr.length && ld.length) out.push(`  the 2nd half by the score at the half: trailing (${tr.length}) it scored ${f1(A(tr, r => r.h2f))} and the 2nd half totalled ${f1(A(tr, r => r.h2f + r.h2a))} · leading (${ld.length}) ${f1(A(ld, r => r.h2f))} and ${f1(A(ld, r => r.h2f + r.h2a))}`);
+          if (tonightHalf) {
+            const hm = game.homeTeamId === tid ? tonightHalf[1] - tonightHalf[0] : tonightHalf[0] - tonightHalf[1], sim = rows.filter(r => Math.sign(r.mH) === Math.sign(hm) && Math.abs(r.mH - hm) <= 4);
+            out.push(`  TONIGHT: ${hm > 0 ? `up ${hm}` : hm < 0 ? `down ${-hm}` : 'level'} at the half — in these ${n} games it stood within 4 of that at the half ${sim.length} time(s)${sim.length ? `: won ${W(sim)}, the 2nd half went ${sg(A(sim, r => r.mR - r.mH))} on average` : ''}`);
+          }
+          HS.push(out.join('\n'));
+        }
+        if (HS.length) L.push(`\n# HALVES & LEAD SWINGS (each side's last ~20 games, this season and last: 1st half against 2nd, leads at the half kept or given back, ${lastTxt} with a big lead, the 2nd half when behind — for half and quarter lines, second-half totals and spreads, live reads at the break, and how much a big lead shrinks late)\n` + HS.join('\n'));
+      } catch (e) { note('A reading section crashed', `HALVES & LEAD SWINGS: ${errLine(e)}`); }
+
+      // SCORING BURSTS (football): quarters of 14+ points for and against, two-score swings inside a quarter, scoreless quarters
+      if (FOOT) try {
+        const SB = [], QN = ['1st', '2nd', '3rd', '4th'];
+        for (const tid of d.teamIds) {
+          const rows = rowsOf(tid), n = rows.length; if (n < 4) continue;
+          const qs = rows.flatMap(r => r.q.map((x, k) => ({ k, f: x[0], a: x[1], r })));
+          const by = arr => QN.map((w, k) => `${w} ${arr.filter(x => x.k === k).length}`).join(', '), games = arr => new Set(arr.map(x => x.r)).size;
+          const bf = qs.filter(x => x.f >= 14), ba = qs.filter(x => x.a >= 14), zero = qs.filter(x => x.f === 0), sw = qs.filter(x => x.f - x.a >= 14), swa = qs.filter(x => x.a - x.f >= 14);
+          SB.push(`${tk(tid)} (last ${n}${n < 8 ? ' — few games on file' : ''}): scored 14+ in a quarter ${bf.length} time(s) in ${games(bf)}/${n} games (${by(bf)}) · allowed 14+ ${ba.length} time(s) in ${games(ba)}/${n} · a 14+ quarter either way in ${games([...bf, ...ba])}/${n} games · won a quarter by 14+ ${sw.length} time(s), lost one by 14+ ${swa.length} · scoreless in ${zero.length} of ${qs.length} quarters (${by(zero)})`);
+        }
+        if (SB.length) L.push(`\n# SCORING BURSTS (football: quarters of 14+ points for and against, two-score swings inside a quarter and scoreless quarters over each side's last ~20 games — for quarter and half totals, team totals, comebacks and live reads after a quick 14)\n` + SB.join('\n'));
+      } catch (e) { note('A reading section crashed', `SCORING BURSTS: ${errLine(e)}`); }
     }
 
     // ================= hockey =================
@@ -3388,14 +3574,14 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
 - When you describe a player, use the position Real lists for him in the briefing (G, F, C, QB, D…) — never guess a role from his stat line.
 - player_projections: for every player likely to play meaningful minutes on both teams, his FULL Real box-score line — every column of the line that fits him under REAL'S STAT LINES in the briefing (keepers/goalies/pitchers have their own line), in Real's order and named exactly like Real (capitals: MIN, PTS, REB, … / GOAL, SOT, PASS, …). Made/attempted columns (FG 5/11, 3FG, FTS, PASS 23/30, C/ATT): value = made and att = attempted. % columns: the percentage. MIN = minutes; +/- = plus-minus; ratings and expected-stat columns (XG, XA, …) as Real shows them. Don't skip columns. For each stat give value = your expected number for this game, plus (for the main counting stats at least) low and high = a realistic range for this game (roughly the 10th and 90th percentile — how far it can swing given his recent game-to-game spread, role and matchup).
 - Use every section: TEAM STRENGTH ranks, TEAM SPLITS, DEFENSE VS POSITION (props), player splits (venue, vs this opponent), STANDINGS & STRENGTH OF SCHEDULE (how good the teams they beat or lost to were; playoff/relegation stakes), WITH / WITHOUT (how the team and teammates changed when a key player sat — the best guide to tonight when someone is out), REAL POWER RATINGS (7-day = current form), TEAM BOX AVERAGES, PACE & EFFICIENCY and the four factors (basketball), MINUTES/ICE TIME & ROLE TREND, SHOT PROFILE (basketball), USAGE TREND and PER-PLAY EFFICIENCY (football: snaps, routes, targets, air-yard share, yards per play), GOALIES, SPECIAL TEAMS & LUCK (hockey: who's in net and his form, power play/penalty kill, PDO), PITCHING STAFF & PARK (baseball: recent starters and rotation order, tired bullpens, run scoring at this park), PLATE APPEARANCES and CONTACT QUALITY (baseball), FINISHING & KEEPING LUCK (soccer: goals vs xG), GAME FLOW and HEAD-TO-HEAD (slow starts, late surges, who scores first, comebacks, scoring windows, momentum), rest, period scoring.
-- period_points: your projected score for each part of the game that markets are made on, adding up to projected_points — soccer "H1", "H2"; basketball "Q1"–"Q4" (men's college: "H1", "H2"); football "Q1"–"Q4"; hockey "P1"–"P3"; baseball "I1" (the first inning), "F5" (innings 1–5 together), "L4" (innings 6–9); tennis one entry per set you expect ("S1", "S2"…: games won by each player). Build them from SCORING BY STRETCH, PLAY BY PLAY by period, GOALS: WHEN THEY COME and each side's first-half / second-half habits — not by splitting the final evenly. In-game: parts already played carry their real score, the part being played and those to come carry your projection.
+- period_points: your projected score for each part of the game that markets are made on, adding up to projected_points — soccer "H1", "H2"; basketball "Q1"–"Q4" (men's college: "H1", "H2"); football "Q1"–"Q4"; hockey "P1"–"P3"; baseball "I1" (the first inning), "F5" (innings 1–5 together), "L4" (innings 6–9); tennis one entry per set you expect ("S1", "S2"…: games won by each player). Build them from SCORING BY STRETCH, PLAY BY PLAY by period, GOALS: WHEN THEY COME, HALVES & LEAD SWINGS, SCORING BURSTS and each side's first-half / second-half habits — not by splitting the final evenly. In-game: parts already played carry their real score, the part being played and those to come carry your projection.
 - team_stats: each side's projected team numbers that markets count, named exactly like this — soccer: corners, cards, shots, shots on target, tackles; basketball: threes, rebounds, assists, turnovers, steals, blocks, fouls, free throws; football: touchdowns (every one the team scores), sacks and interceptions (made by its defence), turnovers (the ones it gives away), first downs, rushing yards, passing yards, total yards, penalties; hockey: shots on goal, hits, blocked shots, penalty minutes; baseball: hits, strikeouts (by its pitchers), walks (drawn by its batters), home runs, stolen bases; tennis: aces, double faults, breaks of serve, games won. (For team sports these are the ones Real's box score counts, so a pick on them can be followed live and graded — don't add others.) value = expected for this game, low / high = roughly its 10th and 90th percentile. Use TEAM BOX AVERAGES (for and allowed), the play-by-play sections and the in-depth sections below. In-game: full-game numbers including what has already happened.
 - market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest; in-game, leave out anything already settled.
 - IN-DEPTH SECTIONS — every one feeds named projections; use each where it applies and let it move the numbers:
   · Any sport — WEATHER, VENUE & OFFICIALS: totals, team totals, passing / kicking / home-run numbers (wind, cold, rain, a roof). STAKES & SETTING: the winner and minutes (play-off rotations, pre-season rest, elimination games, rankings). RESULTS PROFILE: how often each side's games are close, lopsided, high or low — spreads, totals, team totals, market_reads. TRAVEL & SCHEDULE SQUEEZE: tired legs — late scoring, minutes, rotation. MINUTES WATCH: set every player's MIN from it first (limits after a return, ceilings, minutes lost in one-sided games); every counting stat in player_projections follows the minutes. PLAYER PROFILES: age, size, stronger foot or hand, experience (older legs on a back-to-back, height for rebounds / headers / the serve, the hand for left / right match-ups). REAL'S PLAY TAGS and REAL'S BADGES: how Real itself labels each side's plays and performances — check every projection that depends on HOW a side plays.
   · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers).
-  · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more).
-  · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range).
+  · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more), HALVES & LEAD SWINGS (1st half against 2nd, how much a lead at the half or a big late lead shrinks, the 2nd half when behind: period_points, half lines, the spread when one side projects well ahead, live reads at the break), MINUTES BY GAME SCRIPT (minutes when the side wins or loses by 20+ and in games within 6: set MIN for the script you project — a likely blowout cuts the starters' minutes and every counting stat with them and lifts the bench's; one-game buckets are small samples), THREE-POINT VARIANCE & FREE THROWS (how often a side goes cold from three and what it scores then, free throws drawn and conceded: the low end of team totals and the total, low/high ranges, threes and free throws in team_stats), STEALS & ASSISTS SPREAD (whose share of the team's steals and assists: steals and assists props, and who takes a missing player's share).
+  · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets and each back's share of the carries over the last five, catch rate, yards a target: receptions, receiving and rushing yards, anytime touchdowns, and who takes a missing player's looks), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks).
   · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results).
   · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK.
   · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, tiebreaks, deciding sets, form on this surface, meetings set by set) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults): the winner, the set score, total games, tiebreaks, aces.
