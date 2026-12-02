@@ -5956,10 +5956,12 @@ Answer with the JSON object described by the response format.`;
     if (!key || left == null || !at) return;
     const last = clockObs[clockObs.length - 1];
     if (last && last.key === key && last.at === at) return;
-    // 1.24.2 — a read that brings back the clock already seen is Real's last update again, not a new sighting at the time of the read (Real
-    // may simply not have sent a newer one): it says nothing about whether the clock is running. (The store only changes on Real's updates.)
-    const lastK = [...clockObs].reverse().find(x => x.key === key);
-    if (src === 'read' && lastK && lastK.period === +g.period && Math.abs(lastK.left - left) < 0.05) return;
+    // 1.24.2 — while Real's live store is the source, a read that brings back the clock already seen is Real's last update again (Real may
+    // simply not have sent a newer one), not a sighting at the time of the read: it says nothing about whether the clock runs. Without the
+    // store the reads are the only source, and a read that finds the clock where it was is a stoppage, as before.
+    let alive = false; try { alive = storeAlive(); } catch { /* not yet set up */ }
+    const lastK = alive && src === 'read' ? [...clockObs].reverse().find(x => x.key === key) : null;
+    if (lastK && lastK.period === +g.period && Math.abs(lastK.left - left) < 0.05) return;
     clockObs.push({ key, period: +g.period, left, at, src, min: countsUp(cur.sport) ? +g.timeRemainingMinutes : null });
     if (clockObs.length > 40) clockObs.splice(0, clockObs.length - 40);
   }
@@ -6003,7 +6005,8 @@ Answer with the JSON object described by the response format.`;
     if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < T1; }
     else if (state === 'running') { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } // (at the real second, easing to the share)
     else if (state === 'stopped') { run = a <= T2 ? 0 : share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2)); running = ago > T2 && ago < 150; } // (a typical stoppage, then easing up)
-    else { run = share * a; running = ago < 150; } // (not known yet: the clock's expected run)
+    else if (prev) { run = share * a; running = ago < 150; } // (a move that isn't real time: the clock's expected run)
+    else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
   }
   /* Real's own live game store (found once in Real's webpack modules: the module with 'class GameStore', 'AddGames', 'GetGame'): Real's
@@ -6108,7 +6111,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
   const headClock = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
-  const startTick = () => { noteClock(); const c = clockNow(cur.gameAt || Date.now()); tickBase = c ? { left: c.left, period: c.period } : null; /* (from the sighting the lines were drawn for — not the render's moment) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
+  const startTick = () => { noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
   /** A row's edge: ✓ / ✗ / = once settled, otherwise the colour of its grade (the reading's own number — never a live %). */
   const rowTone = (t, done) => (done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done ? ' s-mid' : ` e-${confClass(shownConf(t)).slice(2)}`);
   /** 1.22 — a pick's one main risk (the picks step takes it from the reading, risk_clear = the chance it doesn't happen) — since 1.24 folded
