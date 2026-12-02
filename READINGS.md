@@ -442,7 +442,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## NHL
 
-13 new readings, 28 existing, and 3 more in 1.25 (from the games read in full, minute by minute and play by play — a play-by-play summary saved before 1.25 is read once more, then kept). The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back.
+13 new readings, 28 existing, 3 more in 1.25 (from the games read in full, minute by minute and play by play — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 three deepened (from the same games, logs and saved summaries — no extra request). The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back.
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -490,6 +490,9 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.25** SHOT VOLUME & SCORE STATE (shots on goal for and against, ranges and the last three, games outshot by 10+ and how they went, blocks for and against; shots on goal per 60 and goals per 60 by the score; live: tonight's rate in tonight's state) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
 | **NEW 1.25** SPECIAL TEAMS MATCHUP (power play and penalty kill over the games read in full, the last 5 against the games before, the season where Real lists it; tonight's power play against the other side's kill: chances, power-play goals, at least one; short-handed goals from Real's tags) | ● |  | ● | ● |  | ● | ● | ● | ● | ● |  |
 | **NEW 1.25** LATE GOALS & EMPTY NETS (3rd periods, the last 10 and 5 minutes, goals still to come after two periods, within a goal with 5 left — tied it, added one, let in the tie — overtime; the same over every NHL game on file; empty-net goals from Real's tags; live: goals still to come from this minute, not in overtime) | ● | ● | ● | ● | ● | ● |  |  | ● | ◉ |  |
+| **NEW 1.26** SHOT VOLUME & SCORE STATE — saves projection and the league's score effect (tonight's shots on goal for each side from its own rate against the other's allowed, both pulled toward the league's; each likely goalie's saves and goals against at a save rate pulled toward .900 by 1000 shots — .895 for a backup — from his last starts or his season log; every NHL game on file by the score; a state under 40 minutes thin; live: the goalie in net, his saves so far plus the shots still to come at tonight's score state) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** ICE TIME & ROLE TREND — shot rate (each skater's shots on goal per 60 over his last 10, pulled toward his season — or his whole log, or his position's usual — × his last-5 ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time, last 3 against before) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.26** SPECIAL TEAMS MATCHUP — power-play units (each skater's share of his side's power-play time from Real's `pp toi`, the top unit at 55%+, tonight's power-play goals with him on the ice) |  |  |  | ● |  | ● | ● | ● | ● | ● |  |
 
 ## MLB
 
