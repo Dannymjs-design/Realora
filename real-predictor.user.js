@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.7
+// @version      1.23.8
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -145,7 +145,149 @@
   /*  newest headers the app used and borrow them for our own GETs.        */
   /* ================================================================== */
 
-  const nativeFetch = W.fetch.bind(W);
+  /* 1.23.8 — the panel beside Real's page. Tampermonkey can run a script in its own space beside the page (an isolated world: the page's
+   * DOM is shared, its JavaScript isn't). There the listening below and Real's own reader can't reach Real's page at all — nothing heard,
+   * no reader found, nothing even reported as late (simulated on Real's live site: "×0", as in the reports after 1.23.4–1.23.7). So the
+   * script first asks which space it runs in (a one-line probe script on the page reads a mark only the script's own window has), and when
+   * it runs beside the page it puts a small listener into the page (`pageAgent`) that does there what the script does here: listens to
+   * Real's requests (only the address and which kind of sign-in — never a value), reads with the sign-in it heard or through Real's own
+   * reader (GET only), and hands back only the answers. Real's sign-in never leaves Real's page. */
+  const bridge = { on: false, NS: '', app: false, ready: false, q: [], seq: 0, wait: new Map(), found: null };
+  // (asked as soon as the page has its root element — at document start it may have none yet; until then the script counts as in the page)
+  let pageWorld = true;
+  const askWorld = () => {
+    try {
+      const k = 'rpw' + Math.random().toString(36).slice(2, 10), el = document.documentElement;
+      W[k] = 1; // (a mark on the script's own window: the probe on the page sees it only if the page's window is the script's)
+      const s = document.createElement('script');
+      s.textContent = `document.documentElement.setAttribute('data-${k}', typeof window['${k}'])`;
+      (document.head || el).appendChild(s); s.remove();
+      const seen = el.getAttribute(`data-${k}`); el.removeAttribute(`data-${k}`); try { delete W[k]; } catch { /* only a mark */ }
+      return seen === null || seen === 'number'; // (no answer — a page that runs no scripts of ours — counts as the same space, as before)
+    } catch { return true; }
+  };
+  /** The listener put into Real's page when the script runs beside it. Self-contained (it is sent to the page as text): no variable of the
+   *  script's is reachable from it. Its messages are JSON strings on DOM events named after a random word (NS). */
+  function pageAgent(NS, API) {
+    if (window[NS]) return; window[NS] = 1;
+    const send = o => { try { document.dispatchEvent(new CustomEvent(NS + ':s', { detail: JSON.stringify(o) })); } catch (e) { /* only a message */ } };
+    const nf = window.fetch, nfb = nf.bind(window), own = new Map();
+    let hdrs = null, creds = null, reader = null, readerAt = 0, readerWhy = 'not looked for yet';
+    const how = h => (!h ? null : Object.keys(h).some(k => /^real-/i.test(k)) ? 'real' : Object.keys(h).some(k => /^authorization$/i.test(k)) ? 'auth' : null);
+    const hobj = h => { if (!h) return null; if (Array.isArray(h)) { const o = {}; for (const kv of h) if (kv && kv.length >= 2) o[kv[0]] = kv[1]; return o; } if (typeof h.forEach === 'function') { const o = {}; h.forEach((v, k) => { o[k] = v; }); return o; } return typeof h === 'object' ? h : null; };
+    const seen = (url, h, cr) => {
+      if (own.has(url)) return; // (a read of the panel's own)
+      const w = how(h);
+      if (url.indexOf(API) === 0 && (w || cr === 'include')) { hdrs = w ? Object.assign({}, h) : {}; creds = w ? null : 'include'; } // (kept here, in Real's page)
+      send({ t: 'seen', url, how: w || (cr === 'include' ? 'creds' : 'bare') });
+    };
+    window.fetch = function (input, init) {
+      try { const url = typeof input === 'string' ? input : input && (typeof input.url === 'string' ? input.url : typeof input.href === 'string' ? input.href : '') || '';
+        if (/realapp\.com/.test(url)) { let h = hobj(init && init.headers); if (!h && input && typeof input !== 'string' && input.headers) h = hobj(input.headers); seen(String(url), h, (init && init.credentials) || (input && typeof input !== 'string' && typeof input.credentials === 'string' ? input.credentials : null)); }
+      } catch (e) { /* never in Real's way */ }
+      return nf.apply(this, arguments);
+    };
+    try {
+      const XP = XMLHttpRequest.prototype, o0 = XP.open, s0 = XP.setRequestHeader, d0 = XP.send, sx = new WeakMap();
+      XP.open = function (m, u) { try { const x = String(u || ''); if (/realapp\.com/.test(x)) sx.set(this, { u: x, h: {} }); else sx.delete(this); } catch (e) { /* */ } return o0.apply(this, arguments); };
+      XP.setRequestHeader = function (k, v) { try { const x = sx.get(this); if (x) x.h[k] = v; } catch (e) { /* */ } return s0.apply(this, arguments); };
+      XP.send = function () { try { const x = sx.get(this); if (x) { sx.delete(this); seen(x.u, x.h, this.withCredentials ? 'include' : null); } } catch (e) { /* */ } return d0.apply(this, arguments); };
+    } catch (e) { /* never in Real's way */ }
+    try {
+      const RP = Response.prototype;
+      for (const fn of ['json', 'text']) { const f0 = RP[fn]; if (typeof f0 !== 'function') continue;
+        RP[fn] = function () { try { const u = String(this.url || ''); if (own.has(u)) own.set(u, this.status); else if (/^https:\/\/(web|mobileweb)\.realapp\.com\//.test(u)) send({ t: 'answer', url: u, status: this.status }); } catch (e) { /* */ } return f0.apply(this, arguments); }; }
+    } catch (e) { /* never in Real's way */ }
+    const findReader = () => { // Real's own reader, in Real's webpack modules (as the script does it when it runs in the page)
+      if (reader) return reader;
+      if (Date.now() - readerAt < 30000) return null;
+      readerAt = Date.now();
+      try {
+        const key = Object.keys(window).find(k => /^webpackChunk/.test(k)), arr = key && window[key];
+        if (!arr || typeof arr.push !== 'function') { readerWhy = "Real's code isn't loaded yet"; return null; }
+        let req = null; arr.push([[NS + Date.now()], {}, r => { req = r; }]);
+        if (typeof req !== 'function' || !req.m) { readerWhy = "Real's code didn't hand its modules over"; return null; }
+        const has = (f, ...w) => { try { const t = Function.prototype.toString.call(f); return w.every(x => t.indexOf(x) >= 0); } catch (e) { return false; } };
+        for (const id of Object.keys(req.m)) { if (!has(req.m[id], 'RealRequestToken', 'RealSessionToken', 'no-cache')) continue; const ex = req(id) || {};
+          for (const k of Object.keys(ex)) if (typeof ex[k] === 'function' && has(ex[k], 'RealRequestToken')) { reader = ex[k]; readerWhy = 'found'; return reader; } }
+        readerWhy = "Real's reader wasn't found in its code";
+      } catch (e) { readerWhy = "Real's reader couldn't be looked for"; }
+      return null;
+    };
+    const mine = url => { own.set(url, 0); setTimeout(() => own.delete(url), 60000); };
+    document.addEventListener(NS + ':p', e => {
+      let m; try { m = JSON.parse(e.detail); } catch (x) { return; }
+      if (!m || typeof m.url !== 'string' && m.t !== 'find') return;
+      if (m.t === 'find') { send({ t: 'found', ok: !!findReader(), why: readerWhy }); return; }
+      if (m.url.indexOf(API) !== 0) return; // (Real's data only)
+      if (m.t === 'get') { // with the sign-in Real's page used, GET only
+        if (!hdrs && !creds) { send({ t: 'got', id: m.id, status: -1 }); return; }
+        mine(m.url);
+        nfb(m.url, Object.assign({ method: 'GET', headers: hdrs || {} }, creds ? { credentials: creds } : {})).then(r => r.text().then(body => send({ t: 'got', id: m.id, status: r.status, ct: r.headers.get('content-type') || '', ra: r.headers.get('retry-after') || '', body })))
+          .catch(x => send({ t: 'got', id: m.id, status: 0, err: String(x && x.message || x).slice(0, 80) }));
+      } else if (m.t === 'read') { // through Real's own reader, GET only
+        const fn = findReader();
+        if (!fn) { send({ t: 'read', id: m.id, status: -1 }); return; }
+        mine(m.url);
+        Promise.resolve().then(() => fn(m.url, { method: 'GET' })).then(j => send({ t: 'read', id: m.id, status: 200, body: JSON.stringify(j) }))
+          .catch(x => send({ t: 'read', id: m.id, status: +(x && x.statusCode) || own.get(m.url) || 0, err: String(x && x.message || x).slice(0, 80) }));
+      }
+    });
+    send({ t: 'ready', app: Object.keys(window).some(k => /^webpackChunk/.test(k)) });
+  }
+  /** A message from the listener in Real's page. Answers go to their waiting read at once; what Real's page did waits until the script is set up. */
+  function fromPage(m) {
+    if (!m || typeof m !== 'object') return;
+    if (m.t === 'got' || m.t === 'read') { const f = bridge.wait.get(m.id); if (f) { bridge.wait.delete(m.id); f(m); } return; }
+    if (m.t === 'found') { bridge.found = m; return; }
+    if (m.t === 'ready') { bridge.app = !!m.app; return; }
+    if (!bridge.ready) { if (bridge.q.length < 500) bridge.q.push(m); return; }
+    try {
+      if (m.t === 'seen') { const h = m.how === 'real' ? { 'real-seen': '1' } : m.how === 'auth' ? { authorization: '1' } : null, cr = m.how === 'creds' ? 'include' : null; // (which kind of sign-in only: its value stays in Real's page)
+        seePage(m.url, h, cr); if (String(m.url).startsWith(API)) sawAppRequest(m.url, h, cr); }
+      else if (m.t === 'answer') heardAnswer(m.url, m.status);
+    } catch { /* only listening */ }
+  }
+  const toPage = o => { try { document.dispatchEvent(new CustomEvent(bridge.NS + ':p', { detail: JSON.stringify(o) })); } catch { /* the read is given up by its time limit */ } };
+  /** A GET with the sign-in Real's page used, made in Real's page (the script never holds it): a Response-shaped answer. */
+  function bridgeFetch(url) {
+    return new Promise((res, rej) => {
+      const id = ++bridge.seq;
+      bridge.wait.set(id, m => {
+        if (m.status === -1) { rej(new Error('no sign-in heard in the page')); return; }
+        if (!m.status) { rej(new Error(m.err || 'network error')); return; }
+        res({ status: m.status, ok: m.status >= 200 && m.status < 300, headers: { get: k => (/content-type/i.test(k) ? m.ct || null : /retry-after/i.test(k) ? m.ra || null : null) }, json: async () => JSON.parse(m.body), text: async () => m.body });
+      });
+      toPage({ t: 'get', id, url: String(url) });
+    });
+  }
+  /** Real's own reader, used in Real's page: the answer, or an error with Real's status (as Real's reader throws it). */
+  function bridgeRead(url) {
+    return new Promise((res, rej) => {
+      const id = ++bridge.seq;
+      bridge.wait.set(id, m => (m.status === 200 ? res(JSON.parse(m.body)) : rej(Object.assign(new Error(m.err || 'Request failed'), { statusCode: m.status > 0 ? m.status : 0 }))));
+      toPage({ t: 'read', id, url: String(url) });
+    });
+  }
+  const setupWorld = () => {
+    pageWorld = askWorld();
+    if (pageWorld) return;
+    try {
+      bridge.NS = 'rp' + Math.random().toString(36).slice(2, 12);
+      document.addEventListener(bridge.NS + ':s', e => { try { fromPage(JSON.parse(e.detail)); } catch { /* not ours */ } });
+      const s = document.createElement('script');
+      s.textContent = `(${pageAgent.toString()})(${JSON.stringify(bridge.NS)}, ${JSON.stringify(API)});`;
+      (document.head || document.documentElement).appendChild(s); s.remove();
+      bridge.on = true;
+      if (bridge.ready) { pageStart.app = bridge.app; checkLate(); } // (set up after the script: Real's code may have run first)
+    } catch { /* the panel says it hears nothing, as before */ }
+  };
+  try {
+    if (document.documentElement) setupWorld();
+    else { const mo = new MutationObserver(() => { if (document.documentElement) { mo.disconnect(); setupWorld(); } }); mo.observe(document, { childList: true }); }
+  } catch { /* as before: in the page */ }
+
+  const pageFetch = W.fetch.bind(W), nativeFetch = (url, init) => (bridge.on ? bridgeFetch(url, init) : pageFetch(url, init));
   let appHeaders = null, appHeadersAt = 0;
   /** When this tab was last in the background (1.23.1): Real's sign-in lapsing while the tab sleeps there is expected, not a problem to report. */
   let lastHiddenAt = typeof document !== 'undefined' && document.hidden ? Date.now() : 0;
@@ -183,7 +325,7 @@
       if (host === new URL(API).host || /^mobileweb\./.test(host)) heardRequest(); // (in the way of Real's page after all: no late start)
     } catch { /* counting only */ }
   }
-  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · Real's own reader: ${realFn ? (Date.now() - clientOff < 60000 ? 'found, refused just now' : `found (${clientOk.size} kinds of read answered through it)`) : realFnWhy} · its reads Real refused: ${pageNet.refused} · answers Real's page read: ${pageNet.answers} · the panel started ${startTxt()}`;
+  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · Real's own reader: ${realFn ? (Date.now() - clientOff < 60000 ? 'found, refused just now' : `found (${clientOk.size} kinds of read answered through it)`) : realFnWhy} · its reads Real refused: ${pageNet.refused} · answers Real's page read: ${pageNet.answers} · the panel started ${startTxt()} · it runs ${bridge.on ? "beside Real's page (Tampermonkey's own space — it listens and reads through a listener it put in the page)" : pageWorld ? "in Real's page" : "beside Real's page, without a way in"}`;
   /** How the script started against Real's page (1.23.4): in time (it hears Real's page), late (Real's code ran first — see checkLate), or not known yet. */
   const startTxt = () => (lateSeen ? `LATE — after Real's page had loaded (page ${pageStart.ready}${pageStart.app ? ", Real's app already running" : ''}${pageStart.reads ? `, ${pageStart.reads} of Real's reads already made` : ''}${pageStart.nav ? `, this load: ${pageStart.nav}` : ''}) · ${lateAct || 'not reloaded'}` : heardCount() ? 'in time' : `— nothing heard yet (page ${pageStart.ready}${pageStart.nav ? `, this load: ${pageStart.nav}` : ''})`);
   /** One request the app made to Real: keep its sign-in (for our own GETs) and note which game page asked for its feed. */
@@ -244,7 +386,7 @@
   const pageStart = (() => {
     const o = { ready: '?', app: false, reads: 0, nav: '' };
     try { o.ready = document.readyState; } catch { /* no page */ }
-    try { o.app = Object.keys(W).some(k => /^webpackChunk/.test(k)); } catch { /* no page */ } // Real's code has already run
+    try { o.app = bridge.on ? bridge.app : Object.keys(W).some(k => /^webpackChunk/.test(k)); } catch { /* no page */ } // Real's code has already run (beside the page: as the page's listener saw it)
     try { o.reads = (performance.getEntriesByType('resource') || []).filter(e => { try { return /fetch|xmlhttprequest/.test(e.initiatorType) && dataHost(new URL(e.name).host); } catch { return false; } }).length; } catch { /* no timing */ }
     try { o.nav = (performance.getEntriesByType('navigation') || [])[0]?.type || ''; } catch { /* no timing */ }
     return o;
@@ -350,6 +492,7 @@
       try { W.location.reload(); } catch { /* the panel says so instead */ }
     }, pageNet.answers >= 1 ? 900 : 2500);
   }
+  bridge.ready = true; for (const m of bridge.q.splice(0)) fromPage(m); // (what Real's page did before the script was set up)
   checkLate();
   /** What to do about a late start: reload — or, where a reload has already failed to help, reload to try again and send the report. One
    *  wording for the waiting screen, the paused line, the error and a game the panel can't look up (`what`: what the panel can't do). */
@@ -405,6 +548,12 @@
     if (realFn) return Date.now() - clientOff < 60000 ? null : realFn;
     if (Date.now() - realFnTried < 30000) return null; // (looked for at most every 30 s)
     realFnTried = Date.now();
+    if (bridge.on) { // beside the page: the page's listener looks for it there (it answers at once)
+      bridge.found = null; toPage({ t: 'find' });
+      if (bridge.found && bridge.found.ok) { realFn = bridgeRead; realFnWhy = 'found'; return realFn; }
+      realFnWhy = bridge.found ? String(bridge.found.why || 'not found') : "the listener in Real's page didn't answer";
+      return null;
+    }
     try {
       const key = Object.keys(W).find(k => /^webpackChunk/.test(k)), arr = key && W[key];
       if (!arr || typeof arr.push !== 'function') { realFnWhy = "Real's code isn't loaded yet"; return null; }
