@@ -14,11 +14,24 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   S.cur.liveTeamBox = tb;
   const tk = S.trackPick({ market: 'ATM Tackles (own line)', pick: 'Over 27.5', confidence: 60 }, false, rec, game, []);
   check('soccer team tackles are tracked: 14 so far, about 9 more to come for one side in the 45 minutes left (a typical match ~36 for the two)', !!tk && /14 tackles so far, needs 14 more/.test(tk.txt) && tk.p < 0.2, tk && tk.txt);
-  // basketball team free throws have no typical count: this game's own pace so far
+  // NBA team free throws now have a typical count (~35 made a game for the two)
   const ng = { id: 2, sport: 'nba', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'IND', name: 'Pacers' }, homeTeam: { key: 'CLE', name: 'Cavaliers' }, awayTeamScore: 50, homeTeamScore: 55, period: 3, periodName: '3rd', timeRemainingMinutes: 12, timeRemainingSeconds: 0 };
+  const nrec = { sport: 'nba', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, frac: 0.5, fracRaw: 0.5, live: { away: 50, home: 55 }, pred: { projected_points: { away: 104, home: 110 } } };
   S.cur.liveTeamBox = [{ teamId: 1, statValues: sv({ fts: '12/16' }) }, { teamId: 2, statValues: sv({ fts: '10/12' }) }];
-  const ft = S.trackPick({ market: 'IND Free Throws Made', pick: 'Over 20.5', confidence: 55 }, false, { sport: 'nba', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, frac: 0.5, fracRaw: 0.5, live: { away: 50, home: 55 }, pred: { projected_points: { away: 104, home: 110 } } }, ng, []);
-  check('…a team number with no projection and no typical count goes by this game\'s pace once a fifth of it is played (IND 12 free throws made at the half: ~12 more)', !!ft && /12 .*so far/.test(ft.txt) && /expected ~12\.0 more/.test(ft.txt), ft && ft.txt);
+  const ft = S.trackPick({ market: 'IND Free Throws Made', pick: 'Over 20.5', confidence: 55 }, false, nrec, ng, []);
+  check('NBA team free throws made: priced from the typical count (12 at the half, ~8.8 more for one side)', !!ft && /12 free throws so far/.test(ft.txt) && /expected ~8\.8 more/.test(ft.txt), ft && ft.txt);
+  const pct = S.trackPick({ market: 'IND Free Throw Percentage', pick: 'Over 75.5', confidence: 55 }, false, nrec, ng, []), att = S.trackPick({ market: 'Free Throw Attempts', pick: 'Over 40.5', confidence: 55 }, false, nrec, ng, []);
+  check('…free-throw percentage and attempts aren\'t the made count Real\'s box gives: not tracked (review of 1.26.2)', pct === null && att === null, [pct && pct.txt, att && att.txt]);
+  // NHL: shots on goal and giveaways find their typical count (it was looked up under the wrong label)
+  const hg = { id: 3, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'BOS', name: 'Bruins' }, awayTeamScore: 1, homeTeamScore: 0, period: 2, periodName: '2nd', timeRemainingMinutes: 20, timeRemainingSeconds: 0 };
+  S.cur.liveTeamBox = [{ teamId: 5, statValues: sv({ sog: 9, gva: 3 }) }, { teamId: 6, statValues: sv({ sog: 6, gva: 1 }) }];
+  const sog = S.trackPick({ market: 'BOS Shots on Goal', pick: 'Over 26.5', confidence: 55 }, false, { sport: 'nhl', names: { a: ['NYR', 'Rangers'], h: ['BOS', 'Bruins'] }, frac: 0.67, fracRaw: 0.67, live: { away: 1, home: 0 }, pred: { projected_points: { away: 3, home: 3 } } }, hg, []);
+  check('NHL team shots on goal: the typical 58 a game is found now (BOS 6 after 20 minutes: ~19 more, not the pace\'s 12)', !!sog && /expected ~19\.3 more/.test(sog.txt), sog && sog.txt);
+  // a number with no typical count at all: the pace only from a real count, never in overtime
+  const sg = { ...game, period: 2, timeRemainingMinutes: 45 }, srec = rec;
+  S.cur.liveTeamBox = [{ teamId: 10, statValues: sv({ blks: 6 }) }, { teamId: 20, statValues: sv({ blks: 3 }) }];
+  const b6 = S.trackPick({ market: 'ATM Blocked Shots', pick: 'Over 9.5', confidence: 55 }, false, srec, sg, []), b3 = S.trackPick({ market: 'BAR Blocked Shots', pick: 'Over 4.5', confidence: 55 }, false, srec, sg, []);
+  check('…no typical count at all: this game\'s pace once the count is a real rate (ATM 6 blocked shots at the half: ~6 more); a count of 3 is no rate — not priced, never "nothing more to come" (review of 1.26.2)', !!b6 && /expected ~6\.0 more/.test(b6.txt) && b3 === null, [b6 && b6.txt, b3 && b3.txt]);
   // a team pick that still can't be read: the log says what the live box held
   const S2 = load(['auditPred', 'diag', 'cur'], { settings: { minConf: 60 } });
   const T = (market, pick, confidence) => ({ market, pick, confidence, reason: 'r', against: 'a' });
