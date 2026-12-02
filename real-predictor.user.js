@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.0
+// @version      1.23.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -146,6 +146,10 @@
 
   const nativeFetch = W.fetch.bind(W);
   let appHeaders = null, appHeadersAt = 0;
+  /** When this tab was last in the background (1.23.1): Real's sign-in lapsing while the tab sleeps there is expected, not a problem to report. */
+  let lastHiddenAt = typeof document !== 'undefined' && document.hidden ? Date.now() : 0;
+  try { document.addEventListener('visibilitychange', () => { if (document.hidden) lastHiddenAt = Date.now(); }); } catch { /* no page */ }
+  const hiddenSince = t => (typeof document !== 'undefined' && !!document.hidden) || lastHiddenAt >= t;
   const headerWaiters = [];
   const seenGames = []; // { id, sport, at, path }
   // A game page always loads its own feed: /games/{id}/sport/{sport}/feed. Post and player pages don't.
@@ -250,7 +254,8 @@
     }
     if (r.status === 401 || r.status === 403) { // what refused, and how old the sign-in was — never the sign-in itself
       const ct = String(r.headers?.get?.('content-type') || ''), what = /json/i.test(ct) ? "Real's own answer" : `not Real's JSON (${ct.split(';')[0] || 'no type'})`;
-      note('Real refused a read', `${r.status} ${pat} · ${what} · the sign-in was ${Math.round((Date.now() - usedAt) / 1000)} s old${retry ? '' : ' · a fresh one was refused too'}`);
+      const age = Math.round((Date.now() - usedAt) / 1000); // (Real's sign-in lasts about five minutes: an older one refused is just expired — only a younger one, or a fresh one refused too, is worth a note)
+      if (age < 270 || !retry) note('Real refused a read', `${r.status} ${pat} · ${what} · the sign-in was ${age} s old${retry ? '' : ' · a fresh one was refused too'}`);
     }
     if ((r.status === 401 || r.status === 403) && retry) {
       // The token expired: wait for the app's next request to hand us a new one.
@@ -4435,7 +4440,7 @@ Answer with the JSON object described by the response format.`;
           const m = String(e?.message || e);
           if (m === 'no-headers') return false;
           if (e?.status === 401 || /x-api-key|authentication/i.test(m)) { // the key, not this game: no backoff for the game, and no more tries anywhere until the key changes (or works again)
-            refused = true; gradingOff = settings.apiKey; gs('gradingOffKey', keyPrint(settings.apiKey)); noteOnce('Grading paused', 'Anthropic refused the API key — grading resumes when the key changes'); return false;
+            refused = true; gradingOff = settings.apiKey; gs('gradingOffKey', keyPrint(settings.apiKey)); noteOnce('Grading paused', 'Anthropic refused the API key (401) — reviews start again by themselves as soon as a call with the key goes through (the next reading), or when the key is changed in ⚙'); return false;
           }
           const errs = ((gv(k, null) || p).gradeErrs || 0) + 1;
           patchSaved(k, { gradeErrs: errs, retryAt: Date.now() + GRADE_BACKOFF[Math.min(errs - 1, GRADE_BACKOFF.length - 1)] * 60000, retryWhy: 'claude' });
@@ -6194,10 +6199,10 @@ Answer with the JSON object described by the response format.`;
       if (m === 'no-headers' && !opts.waitedHeaders) { // a lapsed sign-in: wait for Real to renew it and carry on by itself
         if (!showSaved()) { cur.phase = 'busy'; cur.step = 'Waiting for Real to finish signing in on this page — carries on by itself'; } else cur.phase = 'done';
         render();
-        const back = await headersBack(4 * 60000);
+        const waitFrom = Date.now(), back = await headersBack(4 * 60000);
         if (my !== runToken || cur.key !== myKey) return;
         if (back) { run(force, { ...opts, waitedHeaders: true }); return; }
-        note('Real didn\'t sign this page in', `${target.sport}: waited 4 minutes for Real's app to renew its sign-in (the tab may have been asleep in the background)`);
+        if (!hiddenSince(waitFrom)) note('Real didn\'t sign this page in', `${target.sport}: waited 4 minutes for Real's app to renew its sign-in with the tab in front`); // (a tab in the background sleeps: expected there)
       } else if (m !== 'cancelled' && m !== 'no-headers') note('Prediction failed', errLine(err));
       if (showSaved()) { cur.phase = 'done'; render(); return; }
       cur.phase = 'error';
@@ -6291,7 +6296,7 @@ Answer with the JSON object described by the response format.`;
         nudgeApp();
         signedOutAt ||= Date.now();
         render(); // the panel shows the pause at once (pausedFor), and how old the score is
-        if (Date.now() - signedOutAt > 5 * 60000) noteOnce('Real stayed signed out', `${cur.watch.sport}: no sign-in from Real for 5+ minutes on this page — the live lines paused`);
+        if (Date.now() - signedOutAt > 5 * 60000 && !hiddenSince(signedOutAt)) noteOnce('Real stayed signed out', `${cur.watch.sport}: no sign-in from Real for 5+ minutes with the tab in front — the live lines paused`); // (in the background it's Chrome letting the tab sleep)
         return;
       }
       signedOutAt = 0;
@@ -6449,7 +6454,7 @@ Answer with the JSON object described by the response format.`;
   }
   setInterval(() => {
     const path = location.pathname;
-    if (path !== lastPath) { lastPath = path; pathAt = Date.now(); leftKey = cur.key; }
+    if (path !== lastPath) { lastPath = path; pathAt = Date.now(); leftKey = cur.key; if (cur.unseen && cur.unseen.path !== path) { cur.unseen = null; if (host && document.documentElement.contains(host)) render(); } } // (a notice belongs to its own page)
     const shortCode = /^\/[A-Za-z0-9]{8,16}$/.test(path);
     let hit = null;
     if (shortCode) { hit = gameForPath(path); if (!hit && Date.now() - pathAt > 2500) { hit = gameByTitle(path); if (hit) remember(path, hit); } }
@@ -6462,7 +6467,7 @@ Answer with the JSON object described by the response format.`;
     if (shortCode && cur.path === path && Date.now() - pathAt < 5000) return; // page still loading
     // a game page whose game can't be told (Real opened it from its cache, and no saved reading names its teams): said, never passed off as
     // the last game — reloading the page makes Real load it, and the panel picks it up
-    if (shortCode && Date.now() - pathAt > 6000 && cur.unseen?.path !== path) { cur.unseen = { path }; noteOnce('Could not tell which game this page is', `${path} · "${clip(String(document.title || '').split(' | ')[0], 90)}" · Real didn't load its feed here and no saved reading names these teams`); if (host && document.documentElement.contains(host)) render(); }
+    if (shortCode && Date.now() - pathAt > 6000 && cur.unseen?.path !== path && titleTeams()) { /* (only a page whose title names two teams is a game: Real gives other pages short addresses too — "Games") */ cur.unseen = { path }; noteOnce('Could not tell which game this page is', `${path} · "${clip(String(document.title || '').split(' | ')[0], 90)}" · Real didn't load its feed here and no saved reading names these teams`); if (host && document.documentElement.contains(host)) render(); }
     else if (!shortCode && cur.unseen) cur.unseen = null;
     if (settings.pinned || (shortCode && cur.unseen?.path === path)) { showPinned(); return; }
     if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; }

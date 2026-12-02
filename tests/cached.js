@@ -57,6 +57,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   s = await root();
   check('a game the panel has never seen isn\'t passed off as the last one: the panel says it can\'t tell which game this is, and that reloading picks it up', /Real opened this game from its own cache without loading it, so the panel can't tell which game it is\. Reload the page \(F5\) and it picks it up\./.test(s.txt), (s.txt.match(/Real opened this game[^.]*\./) || ['(no notice)'])[0]);
   check('…and the problem log keeps the page\'s address and title, to look into', await p.evaluate(() => JSON.stringify(window.__store).includes('Could not tell which game this page is') && JSON.stringify(window.__store).includes('/LalHouGame7') && JSON.stringify(window.__store).includes('Lakers vs Rockets')));
+  // 1.23.1 — the report's "/yOTEivFEEL9bb · "Games"": a page of Real's with a short address that isn't a game (its title names no two teams)
+  await p.evaluate(() => { history.pushState({}, '', '/yOTEivFEEL9bb'); document.title = 'Games'; });
+  await sleep(9000);
+  s = await root();
+  check('a page that isn\'t a game (titled "Games") is no game the panel "can\'t tell": no notice, nothing in the problem log', !/Real opened this game from its own cache/.test(s.txt) && !(await p.evaluate(() => JSON.stringify(window.__store).includes('/yOTEivFEEL9bb'))), (s.txt.match(/Real opened this game[^.]*\./) || ['(no notice)'])[0]);
   check('no Claude call was needed (the readings were saved)', await p.evaluate(() => window.__calls) === 0, await p.evaluate(() => window.__calls));
   check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));

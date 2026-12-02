@@ -62,5 +62,22 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     S.cur.game = { ...Gm(104, 118, 4, 0, 0), status: 'closed', isClosed: true, periodName: 'Final' };
     const hf = txtOf(S.trackHtml(spr, false, rec));
     check('settled: the final line, no clock or projection', /^Final: finished up 14 → won$/.test(hf), hf); }
+  { // 1.23.1 — the problem report keeps what's worth looking into: a sign-in that simply expired (about five minutes old) or a tab Chrome put to
+    // sleep in the background are expected, not problems
+    const mk = (hidden) => load(['realGetRaw', 'wrappedFetch', 'diag', 'hiddenSince'], { settings: { minConf: 60 } }, { doc: { hidden }, fetch: async url => ({ status: 401, ok: false, headers: { get: k => (k === 'content-type' ? 'application/json' : null) }, json: async () => ({}) }),
+      setTimeout: (fn, ms) => (ms === 25000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+    const kinds = R => Object.values(R.diag.items || {}).map(x => `${x.kind} ${x.detail}`);
+    const R = mk(false), realNow = Date.now;
+    await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    Date.now = () => realNow() + 300000; // the sign-in is five minutes old now
+    await R.realGetRaw('/games/77/sport/nba/light').catch(() => null);
+    Date.now = realNow;
+    check('an expired sign-in (five minutes old) refused by Real isn\'t a problem to report', !kinds(R).some(k => /^Real refused a read/.test(k)), kinds(R));
+    const R2 = mk(false);
+    await R2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    await R2.realGetRaw('/games/77/sport/nba/light').catch(() => null);
+    check('…a young one refused is (Real refusing a read it should allow is worth looking into)', kinds(R2).some(k => /^Real refused a read 401 .* · the sign-in was \d+ s old/.test(k)), kinds(R2));
+    check('…and a lapse while the tab is in the background (asleep, as Chrome does) isn\'t either: the tab knows it was hidden', mk(true).hiddenSince(Date.now()) === true && mk(false).hiddenSince(Date.now() - 1000) === false);
+    check('the "Grading paused" note says reviews start again by themselves once a call with the key goes through', /reviews start again by themselves as soon as a call with the key goes through/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'))); }
   done();
 })().catch(e => { console.log('WRONG crashed: ' + (e && e.stack || e)); process.exitCode = 1; });
