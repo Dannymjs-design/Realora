@@ -75,6 +75,12 @@ const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
 {
   const txt = more(mkD()), sx = sec(txt, 'SHOTS, XG & XA BY PLAYER');
   check('SHOTS, XG & XA BY PLAYER: ATA\'s team line over the 6 matches with stats (the all-zero box left out)', has(sx, 'ATA (last 6 read in full): 13.0 shots a match, 5.0 on target, xG 1.40, xA 0.90'), line(sx, /ATA \(last[^\n]*/));
+  // (1.26 review) a team box carrying xA '0' while its players' rows carry real xA (as in Real's captured soccer stats__4): the players' sum
+  // (0.10 + 0.30 + 0.10 = 0.50 a match), never "xA 0.00"
+  { const d0 = mkD(), dz = JSON.parse(JSON.stringify(d0.deep));
+    for (const full of Object.values(dz)) for (const t of full.gameBoxScore.teamBoxScores) if (t.teamId === A) t.statValues = t.statValues.map(q => (q.label === 'xA' ? { ...q, value: '0' } : q));
+    const sz = sec(more({ ...d0, deep: dz }), 'SHOTS, XG & XA BY PLAYER');
+    check('…a team box with xA "0" beside players\' real xA: the team line takes the players\' sum — "xG 1.40, xA 0.50", not 0.00', has(sz, 'ATA (last 6 read in full): 13.0 shots a match, 5.0 on target, xG 1.40, xA 0.50'), line(sz, /ATA \(last[^\n]*/)); }
   // Starter9: 540', 24 shots of the team's 78 (31%), 12 on target of 30 (40%), xG 3.6 less one penalty (0.76) → 2.84 → 0.47 a 90; xA 0.6 → 0.10
   const s9 = line(sx, / {2}ATA Starter9[^\n]*/), npx = (3.6 - 0.76) * 90 / 540;
   check(`the striker: 4.0 shots/90 (31% of the team's), 2.0 on target/90 (40%), npxG ${f2(npx)}/90 (1 pen taken; xG incl. any penalties in 4 of his matches), xA 0.10/90 — penalties out of xG once`,

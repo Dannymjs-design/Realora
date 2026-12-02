@@ -371,6 +371,32 @@ Date.now = () => realNow() + skew;
     }
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
   }
+  // (1.26 review) football: the one-time re-read must never put a thinner summary in place of a full one — a feed of Real's top plays only
+  // (what a signed-out read may get) keeps the saved summary (130 plays), leaves it unmarked, and the next reading asks again
+  {
+    const store = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test' } }, asked = [], methods = new Set(), sport = 'nfl';
+    const full = { a: A, h: 901, P: 4, S: { a: { c: {}, pts: [7, 7, 0, 7], v: { Rush: [70, 0], PassCompleted: [60, 0] } }, h: { c: {}, pts: [0, 3, 7, 7], v: { Rush: [55, 0], PassCompleted: [50, 0] } } }, pl: {}, ended: true, sc: [], tg: {}, x: { a: {}, h: {} } };
+    const thin = id => ({ game: { id, awayTeamId: A, homeTeamId: 901, status: 'final', isClosed: true }, plays: [1, 2, 3, 4].map(k => ({ id: k, sequence: k, teamId: k % 2 ? A : 901, type: 'PassCompleted', period: k, timeRemainingMinutes: 5, timeRemainingSeconds: 0, points: 7, label: 'touchdown' })) });
+    const fetch = async (url, init = {}) => {
+      skew += 250; methods.add(String(init.method || 'GET').toUpperCase());
+      const u = new URL(url), p = u.pathname; asked.push(p + u.search);
+      let body = {};
+      if (p === `/games/1/sport/${sport}/light`) body = { game: { id: 1, sport, season: 2026, status: 'scheduled', dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamId: A, homeTeamId: H } };
+      else if (p === `/teams/${A}/sport/${sport}/recentgames`) body = { games: [{ id: 101, sport, status: 'final', isClosed: true, dateTime: new Date(Date.now() - 864e5).toISOString(), awayTeamId: A, homeTeamId: 901, awayTeamScore: 21, homeTeamScore: 17 }] };
+      else if (/^\/games\/\d+\/sport\/[a-z]+\/feed$/.test(p) && u.searchParams.get('view') === 'all') body = thin(+p.split('/')[2]);
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    const R = load(['collect', 'wrappedFetch', 'diag'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+    await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    store[`pbp2:${sport}:101`] = JSON.stringify(full); store.flowidx = JSON.stringify([`pbp2:${sport}:101`]);
+    const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x) && /\/games\/101\//.test(x)).length;
+    const d1 = await R.collect(1, sport, () => {}), n1 = feeds(), kept = JSON.parse(store[`pbp2:${sport}:101`]);
+    asked.length = 0; await R.collect(1, sport, () => {}); const n2 = feeds();
+    check('nfl: a re-read of a full saved summary (235 plays) that comes back with Real\'s top plays only (4) keeps the saved one for the reading and in storage, unmarked (no pv)',
+      n1 === 1 && kept.pv === undefined && kept.S.a.v.Rush[0] === 70 && d1?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70, { n1, pv: kept.pv, used: d1?.extra?.pbp?.[101]?.S?.a?.v });
+    check('…the next reading asks for it again (one GET), and the problem log says so once', n2 === 1 && Object.values(R.diag.items || {}).some(it => /re-read was thinner than the one saved/.test(it.kind) && /nfl game 101: 4 plays against 235/.test(it.detail)), { n2, kinds: Object.values(R.diag.items || {}).map(it => it.kind) });
+    check('nfl (thin re-read): GET only', methods.size === 1 && methods.has('GET'), [...methods]);
+  }
   // run(): with the score, box, plays and flow read again before Claude reads, a soccer / hockey game's all-plays feed is read once more too
   // (one GET), so tonight's score-state lines start from now; when that read fails, the summary gathered earlier is behind the score and
   // the TONIGHT lines are left out — every one of them, playReadings' too (SHOTS IN DETAIL's "TONIGHT so far"). Real answers each read a

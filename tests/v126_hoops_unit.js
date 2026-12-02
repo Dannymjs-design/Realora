@@ -153,6 +153,20 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   const g6 = [0, 1, 2, 3, 4, 5].map(k => mkGame(300 + k, A, false, 100, 90, k + 1, [row(A, St, { min: 34, pf: 2, st: 1 })], { fg: '40/85' }, { fg: '38/85' }));
   const d = mkD('nba', g6, { live: true, key: [St], feeds: [logOf(34)], game: { period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 44 }, stats: { playerBoxScores: [row(A, St, { min: 16, pf: 3, st: 1 })], stats: { injuries: [] }, gameBoxScore: { teamBoxScores: [], periods: [] } } });
   const txt = more(d), ft = sec(txt, 'FOUL TROUBLE RIGHT NOW'), mh = sec(txt, 'MINUTES FROM HERE');
+  // (1.26 review) college boxes mark no starters (Real's captured ncaam / ncaaw live boxes: started 0 on every row) — the side's top five by
+  // minutes start, as startersOf takes them: men's college, 2nd half 8:00, up 27, usual 26 (0.65 of 40), 22 min → garbage time, ×0.35 on
+  // 8 × 0.65 = 5.2 → 23.8 → "about 24", and no "(bench)" on anyone (Real marks no one)
+  { const C = R[A].slice(0, 7).map(p => ({ ...p, teamId: A })), mins = [22, 20, 18, 16, 14, 8, 6];
+    const rows = C.map((p, k) => row(A, p, { min: mins[k] })), mc = mf(live('ncaam', 2, 8, [80, 53], rows, [C[0], C[6]], [logOf(26), logOf(12)]));
+    check('college, no starters marked: a top-five-by-minutes player is a starter — garbage time cuts him (about 24, not 27), and nobody reads "(bench)"', /a blowout: garbage time/.test(mc[0]) && /^ATA: ATA One 22\.0 min, 0 PF → about 24 total \(garbage time: the starters sit\)/.test(mc[1]) && !/\(bench\)/.test(mc.join('\n')), mc);
+    const mk = mf(live('ncaam', 2, 8, [80, 53], rows.map((b, k) => ({ ...b, started: k < 5 ? 1 : 0 })), [C[0], C[6]], [logOf(26), logOf(12)]));
+    check('…the same game with Real marking the starters: the same 24, and a non-starter reads "(bench)"', /^ATA: ATA One 22\.0 min, 0 PF → about 24 total \(garbage time: the starters sit\) · ATA Seven \(bench\) 6\.0 min/.test(mk[1] || ''), mk); }
+  // (1.26 review) the short-night rule stays out of a blowout: NBA 4th 10:00, up 30, a starter (usual 34, 20 min) → garbage time ×0.35 on
+  // 10 × 0.708 = 7.08 → 22.5 (not 21.5 with "out of the rotation tonight?"); a bench player (usual 14, 5 min) → ×1.6 on 10 × 0.292 → 9.5
+  { const m5 = mf(live('nba', 4, 10, [110, 80], [row(A, St, { min: 20, pf: 1, st: 1 }), row(A, Bn, { min: 5, pf: 0 })], [St, Bn], [logOf(34), logOf(14)]));
+    check('blowout: no "short night — out of the rotation tonight?" on top of garbage time — the starter about 22.5, the bench player\'s lift not cut (about 9.5)', m5[1] === 'ATA: ATA One 20.0 min, 1 PF → about 22.5 total (garbage time: the starters sit) · ATA Six (bench) 5.0 min, 0 PF → about 9.5 total (garbage time: the bench plays)' && !/short night/.test(m5.join('\n')), m5);
+    const m6 = mf(live('nba', 4, 10, [96, 80], [row(A, St, { min: 20, pf: 1, st: 1 })], [St], [logOf(34)]));
+    check('…a blowout watch (up 16, 10:00 left) is no short night either; a close game with the same minutes still is', /blowout watch: starters' minutes trimmed\)$/.test(m6[1] || '') && !/short night/.test(m6[1] || '') && /short night — out of the rotation tonight\?/.test(mf(live('nba', 4, 10, [96, 92], [row(A, St, { min: 20, pf: 1, st: 1 })], [St], [logOf(34)]))[1] || ''), m6); }
   check('moreReadings: FOUL TROUBLE RIGHT NOW is still there, MINUTES FROM HERE right after it', !!ft && !!mh && txt.indexOf('# MINUTES FROM HERE') > txt.indexOf('# FOUL TROUBLE RIGHT NOW') && /ATA One 16\.0 min, 3 PF → about 34 total/.test(mh), mh.split('\n').slice(1));
 }
 
@@ -166,9 +180,9 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   const games = [...Array.from({ length: 8 }, (_, k) => mkA(k)), ...Array.from({ length: 8 }, (_, k) => mkH(k))];
   const d = mkD('nba', games), txt = sec(S.brief(d), 'PACE & EFFICIENCY'), lg = S.lgHoops('nba', d), mu = line(txt, /^MATCHUP tonight[^\n]*/m);
   const poss = (103 * 95) / lg.pace;
-  // the league from the 32 team-games read in full (pace 99.0) pulled toward 99.5 with 60 games' weight: 99.33 → 103 × 95 / 99.33 = 98.5
-  check('lgHoops: the pace of the games read in full (99.0 over 32 team-games) pulled toward the league\'s 99.5', lg.n === 32 && Math.abs(lg.pace - (32 * 99 + 60 * 99.5) / 92) < 1e-9, lg);
-  check('MATCHUP: ATA\'s road pace 103 × LEC\'s home pace 95 ÷ the league → 98.5 possessions (≈98.4 at the league\'s own 99.5)', new RegExp(`^MATCHUP tonight: pace ATA 103\\.0 \\(its road games\\) × LEC 95\\.0 \\(its home games\\) ÷ league 99\\.3 → ${f1(poss).replace('.', '\\.')} possessions`).test(mu) && Math.abs(poss - 98.4) < 0.15, mu.slice(0, 140));
+  // (1.26 review) the league is the constants: the 32 team-games read in full are tonight's two sides' own (pace 99.0), no league sample
+  check('lgHoops: the league\'s constants (pace 99.5, 115 per 100), never pulled toward tonight\'s two sides\' own games (32 team-games read, pace 99.0)', lg.n === 32 && lg.pace === 99.5 && lg.rtg === 115 && lg.tor === 0.14 && lg.tries3 === 16 * 58, lg);
+  check('MATCHUP: ATA\'s road pace 103 × LEC\'s home pace 95 ÷ the league\'s 99.5 → 98.3 possessions', new RegExp(`^MATCHUP tonight: pace ATA 103\\.0 \\(its road games\\) × LEC 95\\.0 \\(its home games\\) ÷ league 99\\.5 → ${f1(poss).replace('.', '\\.')} possessions`).test(mu) && Math.abs(poss - 98.34) < 0.01, mu.slice(0, 140));
   // ratings raw: ATA O 110/103 = 106.8, D 104/103 = 101.0; LEC O 102/95 = 107.4, D 98/95 = 103.2 · home edge 2.5 → ±1.25 per 100 at 98.5
   const RA = { O: 11000 / 103, D: 10400 / 103 }, RH = { O: 10200 / 95, D: 9800 / 95 }, hh = 125 / poss, oA = (RA.O * RH.D) / lg.rtg - hh, oH = (RH.O * RA.D) / lg.rtg + hh;
   check('…each offence against the other\'s defence over the league rating, the home edge split → each side\'s points and the total', mu.includes(`ATA offence ${f1(RA.O)} vs LEC's defence ${f1(RH.D)} → ${f1(oA)} (away −${f1(hh)}), LEC ${f1(RH.O)} vs ATA's ${f1(RA.D)} → ${f1(oH)} (home +${f1(hh)}) → ATA ${f1((poss * oA) / 100)} – LEC ${f1((poss * oH) / 100)}, total ${f1((poss * (oA + oH)) / 100)}`), mu.slice(130, 420));
@@ -176,6 +190,12 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   const tA = (((17 / 103) * (14 / 95)) / lg.tor) * poss, tH = (((14 / 95) * (17 / 103)) / lg.tor) * poss, ftA = (((25 / 103) * (25 / 95)) / lg.ftp) * poss;
   check('…turnovers and free throws expected (and points off turnovers from what each side scores per turnover it forces)', mu.includes(`turnovers ATA ${f1(tA)} (LEC forces ${((14 / 95) / lg.tor).toFixed(2)}× the league)`) && mu.includes(`LEC ${f1(tH)} (ATA forces`) && mu.includes(`→ points off turnovers ATA ${f1(tH * (15 / 17))}, LEC ${f1(tA * (15 / 14))}`) && mu.includes(`free throws tried ATA ${f1(ftA)}`), mu.slice(mu.indexOf('turnovers'), mu.indexOf('turnovers') + 260));
   check('…no records known for the opponents: "not adjusted", and the MATCHUP uses the raw ratings', /ATA — last 8: [^\n]*\(0 of 8 opponents' records known — not adjusted\)/.test(txt) && !/schedule-adjusted/.test(mu) && clean(txt));
+  { // (1.26 review) two fast, high-scoring sides: the pair effect is all theirs — 110 × 110 ÷ the league's 99.5, offences over the league's 115
+    const fa = k => mkGame(420 + k, A, false, 125, 119, k + 1, [], tb('47/92', '12/34', '19/25', 17), tb('45/92', '11/34', '18/25', 17), [], { opp: 920 + k });
+    const fh = k => mkGame(520 + k, H, true, 124, 121, k + 1, [], tb('46/92', '12/34', '20/25', 17), tb('45/92', '12/34', '19/25', 17), [], { opp: 970 + k });
+    const df = mkD('nba', [...Array.from({ length: 8 }, (_, k) => fa(k)), ...Array.from({ length: 8 }, (_, k) => fh(k))]), mf = line(sec(S.brief(df), 'PACE & EFFICIENCY'), /^MATCHUP tonight[^\n]*/m);
+    const pf = (110 * 110) / 99.5, RAf = { O: 12500 / 110, D: 11900 / 110 }, RHf = { O: 12400 / 110, D: 12100 / 110 }, hf = 125 / pf, Tf = (pf * ((RAf.O * RHf.D) / 115 - hf + (RHf.O * RAf.D) / 115 + hf)) / 100;
+    check('…two fast sides (110 possessions each): ÷ the league\'s 99.5 → 121.6 possessions and the total from the league\'s 115 — not cut back toward their own games (shrunk toward them it read about 255)', mf.includes(`÷ league 99.5 → ${f1(pf)} possessions`) && mf.includes(`total ${f1(Tf)}`) && Tf > 258, mf.slice(0, 420)); }
   const d3 = mkD('nba', [...games.slice(0, 3), ...games.slice(8)]);
   check('3 games on one side → no MATCHUP line', !/^MATCHUP tonight/m.test(sec(S.brief(d3), 'PACE & EFFICIENCY')));
   const noOreb = mkD('nba', games.map(g => ({ ...g, full: { ...g.full, gameBoxScore: { ...g.full.gameBoxScore, teamBoxScores: g.full.gameBoxScore.teamBoxScores.map(t => ({ ...t, statValues: t.statValues.filter(x => x.label !== 'oreb') })) } } })));
@@ -211,6 +231,13 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   const p1 = sec(more(d), 'MINUTES BY GAME SCRIPT').split('\n').find(l => /^ {2}after the 3rd: /.test(l)) || '';
   // Y = 27.0 (the 15+ games), Z = 35.5 (the four others) → E = 0.3 × 27 + 0.7 × 35.5 = 32.95; Z − Y = 8.5 ≥ 5 → blowout-sensitive
   check('with the SCORING MODEL\'s 30% one-sided-game chance: about 0.3·27.0 + 0.7·35.5 = 33.0 tonight, blowout-sensitive', /→ about (32\.9|33\.0) tonight at the SCORING MODEL's 30% one-sided-game chance \(blowout-sensitive\)$/.test(p1), p1);
+  // (1.26 review) in-game: the chance from here (blow.live), never the pre-game one; past the ¾ mark (no blow.live) no "about N tonight"
+  { const dl = mkD('nba', games, { key: [{ ...R[A][0], teamId: A }], feeds: [log], live: true }); dl.model = { blow: { p: 0.15, live: { p: 0.99 } } };
+    const pl = sec(more(dl), 'MINUTES BY GAME SCRIPT').split('\n').find(l => /^ {2}after the 3rd: /.test(l)) || '';
+    check('live: "about N tonight" at the from-here chance (99% → 0.99·27.0 + 0.01·35.5 = 27.1), not the pre-game 15%', /→ about 27\.1 tonight at the SCORING MODEL's from-here 99% one-sided-game chance/.test(pl) && !/15%/.test(pl), pl);
+    dl.model = { blow: { p: 0.15 } };
+    const pq = sec(more(dl), 'MINUTES BY GAME SCRIPT').split('\n').find(l => /^ {2}after the 3rd: /.test(l)) || '';
+    check('…past the ¾ mark (no from-here chance): no "about N tonight" — MINUTES FROM HERE sets MIN then', !/tonight at the SCORING MODEL/.test(pq) && /^ {2}after the 3rd: within 6 36\.0/.test(pq), pq); }
   check('…the starters\' line gets the same split', /\n {2}after the 3rd, each: within 6 [\d.]+ \(3 games\) · 15\+ either way [\d.]+ \(2 games\)/.test(sec(more(d), 'MINUTES BY GAME SCRIPT')));
   // men's college: with 10 minutes left, from the timeline's tl[12] — never a coarse one (built from the period rows)
   const gm = [0, 1, 2, 3].map(k => mkGame(650 + k, A, false, 70, 60, k + 1, R[A].map((p, i) => row(A, p, { min: i === 0 ? 30 + k : 20, st: i < 5 })), {}, {}, [{ label: '1st', awayTeamScore: 35, homeTeamScore: 30 }, { label: '2nd', awayTeamScore: 35, homeTeamScore: 30 }], { sport: 'ncaam' }));
@@ -300,6 +327,13 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
     lr === `ATA Rook (C; 2 games, 24 min read in full): starting tonight — ATA's starting C plays 30.0 (his first start: −3) → ~27.0 min · per 36 (pts / reb / ast / threes): his own 18.0 / 15.0 / 0.0 / 0.0; ATA's C group 14.4 / 10.8 / 2.7 / 0.0 → blended (14% his own) ${f1(bl(18, 14.4))} / ${f1(bl(15, 10.8))} / ${f1(bl(0, 2.7))} / 0.0 → at 27.0 min about ${at(bl(18, 14.4))} pts, ${at(bl(15, 10.8))} reb, ${at(bl(0, 2.7))} ast (keep the range wide: half to one and a half times this covers the 20th–80th)`, lr);
   check('a key player with a 6-game log is not listed (MINUTES WATCH has him); an Out player is not listed', !/ATA Six/.test(ts) && !/ATA Seven/.test(ts), ts.split('\n').slice(1));
   check('a side with fewer than 5 games read in full: no section', !/THIN-SAMPLE/.test(more(mkD('nba', games.slice(0, 4), { players: [{ ...rook, teamId: A }], stats: d.stats }))));
+  // (1.26 review) four mop-up players (24 min each in the newest game, none before) listed ahead of him on /players: the cap of 4 a side
+  // still takes the one starting tonight first, then by minutes in the newest game
+  { const deep = [1, 2, 3, 4].map(k => ({ id: A * 100 + 20 + k, displayName: `ATA Deep${k}`, firstName: 'ATA', lastName: `Deep${k}`, position: 'F' }));
+    const g2 = games.map((g, k) => (k === 0 ? { ...g, full: { ...g.full, playerBoxScores: [...g.full.playerBoxScores, ...deep.map(p => row(A, p, { min: 24, pts: 8 }))] } } : g));
+    const d2 = mkD('nba', g2, { key: [{ ...R[A][5], teamId: A }], feeds: [log6], players: [...deep.map(p => ({ ...p, teamId: A })), { ...rook, teamId: A }], stats: d.stats });
+    const t2 = sec(more(d2), 'THIN-SAMPLE PLAYERS'), names = (t2.match(/ATA (Rook|Deep\d) \(/g) || []).map(x => x.slice(4, -2));
+    check('the 4-a-side cap ranks before it cuts: ATA Rook (starting tonight) first, then three of the mop-up players — never roster order', names.length === 4 && names[0] === 'Rook' && names.slice(1).every(n => /^Deep\d$/.test(n)), names); }
 }
 
 // ===================================================================== THREE-POINT VARIANCE: tonight's expected threes
@@ -313,7 +347,7 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   check('expected threes: tries from both sides, his own % shrunk (250) plus what LEC allows over the league (750), the 10th–90th of makes',
     la === `ATA tonight: ~${f1(E)} threes on ~${f1(tries)} tries (${f1(100 * p3)}% — its own 34.3% on 175 tries pulled toward the league's ${f1(100 * L)}%; LEC allows 35.3%, which counts for little) · 10th–90th percentile ${Math.round(E - 1.2816 * sd)}–${Math.round(E + 1.2816 * sd)} made: threes alone move ATA's points by about ±${Math.round(3 * 1.2816 * sd)}`, la);
   const l0 = S.lgHoops('nba', { deep: {}, game: { id: 1 } });
-  check('the league\'s 3P% with no games read in full is the constant (NBA .36); with games, pulled toward it by 60 team-games', l0.p3 === 0.36 && l0.n === 0 && S.lgHoops('nba', d).n === 18 && Math.abs(L - (18 * (203 / 596) + 60 * 0.36) / 78) < 1e-9, { L, n: S.lgHoops('nba', d).n }); // (the pool: 60 + 55 + 40 + 48 = 203 of 175 + 165 + 120 + 136 = 596 tries, 18 team-games)
+  check('the league\'s 3P% is the constant (NBA .36), with no games read in full and with them (those are tonight\'s two sides\' own — no league sample)', l0.p3 === 0.36 && l0.n === 0 && S.lgHoops('nba', d).n === 18 && L === 0.36 && S.lgHoops('nba', d).tries3 === 596, { L, n: S.lgHoops('nba', d).n }); // (the pool: 175 + 165 + 120 + 136 = 596 tries, 18 team-games)
   check('a side with fewer than 4 games read in full: no "tonight" line for either side', !/tonight: ~/.test(sec(more(mkD('nba', [...gA, ...gH(3)])), 'THREE-POINT VARIANCE & FREE THROWS')));
 }
 
@@ -384,6 +418,11 @@ const r1 = v => Math.round(v * 10) / 10, f1 = v => v.toFixed(1);
   check('…the season-feed rows\' lines never reach the briefing', !/13\.25|333\.25|555|moneyline|spread/i.test(bl));
   const few = mkD('ncaam', [...non, ...conf.slice(0, 2)], { confA: 'Big 12', confH: 'Big 12' });
   check('fewer than 4 conference games: one line, "not enough yet"', /ATA — conference play: 2 games so far — not enough yet to set apart from its 9 non-conference games/.test(sec(S.brief(few), 'SCORING BASELINE')));
+  // (1.26 review) late in the season the season feed's page (newest ~20) holds 18 conference games and only 2 non-conference ones: the
+  // conference row still stands (no "not enough yet" beside 18 games), without a non-conference part
+  { const c18 = Array.from({ length: 18 }, (_, k) => mkGame(4200 + k, A, k % 2 === 0, 73, 70, 2 + k, [], {}, {}, [], { sport: 'ncaam', conf: 'Big 12', oconf: 'Big 12' }));
+    const late = sec(S.brief(mkD('ncaam', [...non.slice(0, 2), ...c18], { confA: 'Big 12', confH: 'Big 12' })), 'SCORING BASELINE'), ll = line(late, /ATA — (Big 12|non-conference|conference play)[^\n]*/);
+    check('18 conference games, 2 non-conference: "ATA — Big 12 (18): …" with no non-conference part and no "not enough yet"', ll === 'ATA — Big 12 (18): 73.0-70.0 (+3.0, total 143.0) → tonight is a Big 12 game: lean on the conference row' && !/not enough yet/.test(late), ll); }
   check('NBA: no conference rows', !/conference/i.test(sec(S.brief(mkD('nba', [...non, ...conf].map(g => ({ ...g, meta: { ...g.meta, sport: 'nba' } })), { confA: 'East', confH: 'East' })), 'SCORING BASELINE')));
 }
 

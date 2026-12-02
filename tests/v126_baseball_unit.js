@@ -30,9 +30,10 @@ const ipOf = outs => `${Math.floor(outs / 3)}.${outs % 3}`;
 
 // ===================================================================== the helpers
 check('outsOf: "5.2" → 17, "6.0" → 18, "0.1" → 1, "-" → null', S.outsOf('5.2') === 17 && S.outsOf('6.0') === 18 && S.outsOf(0.1) === 1 && S.outsOf('-') === null);
-check('isStartRow: MLB detail SP (started 0) and college started 1 are starts; a college "P" row with 70 pitches is one only by inference (card P); a reliever is not',
+check('isStartRow: MLB detail SP (started 0) and college started 1 are starts; an unmarked MLB log row with 70 pitches is one only by inference (card P / SP); a college "P" row Real doesn\'t mark is never one — college marks every start (1.26 review); a reliever is not',
   S.isStartRow({ detail: 'SP', started: 0, statValues: [] }, 'mlb') === true && S.isStartRow({ detail: 'P', position: 'P', started: 1, statValues: [] }, 'ncaabb') === true
-  && S.isStartRow({ detail: null, started: 0, statValues: sv({ ip: '2.2', 'p-st': '70-46' }) }, 'ncaabb', 'P') === 'inferred' && S.isStartRow({ detail: null, started: 0, statValues: sv({ ip: '1.0', 'p-st': '15-10' }) }, 'mlb', 'RP') === false);
+  && S.isStartRow({ detail: null, started: 0, statValues: sv({ ip: '2.2', 'p-st': '70-46' }) }, 'mlb', 'P') === 'inferred' && S.isStartRow({ detail: null, started: 0, statValues: sv({ ip: '2.2', 'p-st': '70-46' }) }, 'ncaabb', 'P') === false
+  && S.isStartRow({ detail: 'P', position: 'P', started: 0, statValues: sv({ ip: '5.0', 'p-st': '65-45' }) }, 'ncaabb', 'P') === false && S.isStartRow({ detail: null, started: 0, statValues: sv({ ip: '1.0', 'p-st': '15-10' }) }, 'mlb', 'RP') === false);
 { // log5 and slot weights (STRIKEOUT MATCHUP)
   const m = S.log5(0.27, 0.24, 0.222), w = S.slotWeights(22.4);
   check(`log5: p .27 against b .24 (league .222) → ${m.toFixed(3)} (≈ .290)`, Math.abs(m - 0.2904) < 0.0006, m);
@@ -44,6 +45,10 @@ check('isStartRow: MLB detail SP (started 0) and college started 1 are starts; a
   check('dayTag: Fri / Sat / Sun weekend; Tue / Wed midweek; a Thursday opener before Friday against the same side → weekend; a lone Thursday → midweek; a Monday finale after Sunday → weekend; postseason → tournament',
     S.dayTag('2026-03-13', 'regularseason') === 'weekend' && S.dayTag('2026-03-14') === 'weekend' && S.dayTag('2026-03-15') === 'weekend' && S.dayTag('2026-03-10') === 'midweek' && S.dayTag('2026-03-11') === 'midweek'
     && S.dayTag('2026-03-12', 'regularseason', same(new Set([1]))) === 'weekend' && S.dayTag('2026-03-12', 'regularseason') === 'midweek' && S.dayTag('2026-03-16', 'regularseason', same(new Set([-1]))) === 'weekend' && S.dayTag('2026-05-30', 'postseason') === 'tournament');
+  // (1.26 review) the direction matters: a Monday opening a Mon–Tue set and a Thursday closing a Wed–Thu set are midweek; a Thursday in a
+  // Wed–Thu–Fri run is still a weekend opener (the same side the next day)
+  check('dayTag: a Monday with the same side on Tuesday → midweek; a Thursday after Wednesday\'s game against the same side → midweek; a Thursday with the same side Wednesday and Friday → weekend',
+    S.dayTag('2026-03-16', 'regularseason', same(new Set([1]))) === 'midweek' && S.dayTag('2026-03-12', 'regularseason', same(new Set([-1]))) === 'midweek' && S.dayTag('2026-03-12', 'regularseason', same(new Set([-1, 1]))) === 'weekend');
 }
 { // the primary fastball: the family type he throws most; a cutter only when it is his most-thrown pitch
   check('fbType: 4S Fastball over Sinker; Cutter when it leads everything; none without a fastball', S.fbType({ '4S Fastball': [40], Sinker: [20], Slider: [30] }) === '4S Fastball' && S.fbType({ Cutter: [50], Sinker: [20], Curveball: [10] }) === 'Cutter'
@@ -111,6 +116,17 @@ const xOuts = Math.min(20, 0.5 * (sumO / 8) + 0.5 * ((94 / ppi) * 3)), xBF = (xO
   check(`live: "tonight 61 pitches through 14 outs (13.1 an inning) → at his usual ~93 about ${f1(rest)} more outs, ~${f1(14 + rest)} in all" (tonight's starter first)`, has(lv, `MIL J. Misiorowski (tonight's starter) — last 8 starts`) && has(lv, `\n    tonight 61 pitches through 14 outs (13.1 an inning) → at his usual ~93 about ${f1(rest)} more outs, ~${f1(14 + rest)} in all`), line(lv, / {4}tonight[^\n]*/));
 }
 
+// (1.26 review) live, the starter already replaced (80 pitches, 15 outs, 6 K; a reliever since, 14 pitches through 3 outs): his line is final
+{
+  const pulled = mkD({ live: true, game: { status: 'inprogress', period: 7 }, stats: { gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [pr(S1, A, { ip: '5.0', 'p-st': '80-52', h: 4, bb: 2, k: 6, er: 2 }, { detail: 'SP', position: 'SP' }), pr(R[0], A, { ip: '1.0', 'p-st': '14-9', h: 0, bb: 0, k: 1, er: 0 }, { detail: 'P', position: 'P' })] } });
+  const lp = sec(S.brief(pulled), 'PITCHING STAFF & PARK');
+  check('live, the starter replaced: "tonight: out of the game — 80 pitches, 15 outs, 6 K (final)", no more outs projected', has(lp, '\n    tonight: out of the game — 80 pitches, 15 outs, 6 K (final)') && !/tonight 80 pitches through 15 outs/.test(lp), line(lp, / {4}tonight[^\n]*/));
+  const still = mkD({ live: true, game: { status: 'inprogress', period: 6 }, stats: { gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [pr(S1, A, { ip: '5.0', 'p-st': '80-52', h: 4, bb: 2, k: 6, er: 2 }, { detail: 'SP', position: 'SP' }), pr(R[0], A, { ip: '0.0', 'p-st': '0-0', h: 0, bb: 0, k: 0, er: 0 }, { detail: 'P', position: 'P' })] } });
+  check('…a reliever listed with no pitch thrown yet: the starter is still in — his outs still projected', /\n {4}tonight 80 pitches through 15 outs/.test(sec(S.brief(still), 'PITCHING STAFF & PARK')));
+  const opener = mkD({ live: true, game: { status: 'inprogress', period: 5 }, stats: { gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [pr(SPOT, A, { ip: '1.0', 'p-st': '18-12', h: 0, bb: 0, k: 1, er: 0 }, { detail: 'SP', position: 'SP' }), pr(S1, A, { ip: '3.2', 'p-st': '55-36', h: 2, bb: 1, k: 4, er: 0 }, { detail: 'P', position: 'P' })] } });
+  check('…an opener started ahead of him and he is pitching now: still in (the opener is not the one who replaced him)', /tonight 55 pitches through 11 outs/.test(sec(S.brief(opener), 'PITCHING STAFF & PARK')) && !/tonight: out of the game/.test(sec(S.brief(opener), 'PITCHING STAFF & PARK')));
+}
+
 // ===================================================================== BULLPEN AVAILABILITY
 {
   const ps = sec(S.brief(mkD()), 'PITCHING STAFF & PARK'), bp = line(ps, / {2}MIL bullpen tonight[^\n]*/);
@@ -120,6 +136,14 @@ const xOuts = Math.min(20, 0.5 * (sumO / 8) + 0.5 * ((94 / ppi) * 3)), xBF = (xO
     has(bp, 'likely out: A. Uribe (12 yesterday, 15 2 days ago; ERA 2.10), T. Megill (31 yesterday; 1 save / hold / blown-save mark in these games; ERA 3.00)') && has(bp, 'limited: J. Romero (22 yesterday), N. Mears (22 yesterday)'), bp);
   check(`rested: G. Mears (ERA 2.95, 1 app) · pen ERA by use: whole ${f2(whole)}, available tonight ${f2(avail)} — weaker than usual`, has(bp, 'rested: G. Mears (ERA 2.95, 1 app)') && has(bp, `pen ERA by use: whole ${f2(whole)}, available tonight ${f2(avail)} — weaker than usual`) && !/bullpen, last 3 days/.test(ps), bp);
   check('…the starters are not in the pen (S1 and the others started their games)', !/bullpen tonight[^\n]*(Misiorowski|Peralta|Woodruff)/.test(ps));
+  // (1.26 review) tonight is game 2 of a doubleheader: game 1, earlier today, had G. Mears (rested before) throw 32 and a fresh arm 8 — they
+  // count like yesterday: G. Mears out ("32 earlier today"), the other limited ("8 earlier today"); neither rested
+  const FR = P(206, 'R. Fresh', 'RP');
+  const g1 = { gameBoxScore: { teamBoxScores: [{ teamId: A, statValues: sv({ r: 2 }) }, { teamId: 777, statValues: sv({ r: 1 }) }], periods: [] }, playerBoxScores: [pr(SPOT, A, { ip: '6.0', 'p-st': '90-60', h: 6, bb: 2, k: 6, er: 1, era: '3.50' }, { detail: 'SP', position: 'SP' }),
+    pr(R[3], A, { ip: '2.0', 'p-st': '32-20', h: 1, bb: 0, k: 2, er: 0, era: '2.40' }, { detail: 'P', position: 'P' }), pr(FR, A, { ip: '1.0', 'p-st': '8-6', h: 0, bb: 0, k: 1, er: 0, era: '1.80' }, { detail: 'P', position: 'P' })], metadata: {} };
+  const m1 = { id: 412, sport: 'mlb', season: 2026, seasonType: 'regularseason', status: 'final', isClosed: true, day: day(0), dateTime: new Date(+NOW - 5 * 3600e3).toISOString(), homeTeamId: A, awayTeamId: 777, homeTeamScore: 2, awayTeamScore: 1 };
+  const dh = line(sec(S.brief(mkD({ deep: { 412: g1 }, metas: [m1] })), 'PITCHING STAFF & PARK'), / {2}MIL bullpen tonight[^\n]*/);
+  check('doubleheader, game 1 earlier today: G. Mears "likely out (32 earlier today…)", R. Fresh "limited (8 earlier today)" — neither rested', /likely out: [^·]*G\. Mears \(32 earlier today; ERA 2\.40\)/.test(dh) && has(dh, 'R. Fresh (8 earlier today)') && /limited: [^·]*R\. Fresh/.test(dh) && !/rested: [^·]*(G\. Mears|R\. Fresh)/.test(dh), dh);
 }
 
 // ===================================================================== the college starter, WEEKEND VS MIDWEEK
@@ -159,6 +183,23 @@ const xOuts = Math.min(20, 0.5 * (sumO / 8) + 0.5 * ((94 / ppi) * 3)), xBF = (xO
   const wl2 = line(sec(S.brief({ ...d, flow: { sched: {}, perTeam: {}, sums: {} } }), 'WEEKEND VS MIDWEEK'), /MIL \(last[^\n]*/);
   check('…with no minute-by-minute or period sums, the listed games\' final scores give the same rows', has(wl2, 'weekend 8 — scored 5.5, allowed 2.8 (total 8.3)') && has(wl2, 'midweek 3 — scored 11.0, allowed 8.0 (total 19.0)'), wl2.slice(0, 120));
   check('MLB has no WEEKEND VS MIDWEEK', !sec(S.brief(mkD()), 'WEEKEND VS MIDWEEK'));
+}
+{ // (1.26 review) college: a starter whose newest outing was a long relief stint (65 pitches, 5.0 IP) behind another pitcher's started-1 start —
+  // as in Real's captured college boxes (C. Glauber behind R. Lynch) — is no start: his three real starts are the sample, no tight leash
+  const ST = P(520, 'C. Glauber', 'P'), OTH = P(521, 'R. Lynch', 'P'), cdeep = {}, cmetas = [];
+  [[2, false], [7, true], [14, true], [21, true]].forEach(([ago, starts], k) => {
+    const id = 680 + k, opp = 880 + k;
+    cmetas.push({ id, sport: 'ncaabb', season: 2026, seasonType: 'regularseason', status: 'final', isClosed: true, day: day(ago), dateTime: at(ago), homeTeamId: A, awayTeamId: opp, homeTeamScore: 5, awayTeamScore: 3 });
+    cdeep[id] = { gameBoxScore: { teamBoxScores: [{ teamId: A, statValues: sv({ r: 5 }) }, { teamId: opp, statValues: sv({ r: 3 }) }], periods: [] },
+      playerBoxScores: starts ? [pr(ST, A, { ip: '6.0', 'p-st': '95-60', h: 5, bb: 2, k: 7, er: 2 }, { detail: 'P', position: 'P', started: 1 })]
+        : [pr(OTH, A, { ip: '4.0', 'p-st': '58-36', h: 4, bb: 1, k: 3, er: 2 }, { detail: 'P', position: 'P', started: 1 }), pr(ST, A, { ip: '5.0', 'p-st': '65-45', h: 3, bb: 1, k: 4, er: 1 }, { detail: 'P', position: 'P', started: 0 })], metadata: {} };
+  });
+  const d = { ...mkD({ sport: 'ncaabb', key: [], feeds: [], players: [{ ...ST, teamId: A }, { ...OTH, teamId: A }] }), deep: cdeep };
+  d.teamData[1] = { games: cmetas }; d.teamFeeds[0] = { games: cmetas }; d.game = { ...d.game, sport: 'ncaabb' };
+  const st = S.pitcherStarts(d, 520, Object.fromEntries(cmetas.map(m => [m.id, m])), 'ncaabb');
+  check('college: a long relief outing behind another\'s started-1 start is no start — his starts are 95, 95, 95, none inferred', st.map(x => x.pc).join() === '95,95,95' && !st.inferred, st.map(x => x.pc));
+  const l = line(sec(S.brief(d), 'PITCHING STAFF & PARK'), / {2}MIL C\. Glauber[^\n]*/);
+  check('…his leash line: exits at 95, about 18.0 outs, no "leash tight", nothing inferred', has(l, 'exits at 95') && /18\.0 outs/.test(l) && !/leash tight|inferred/.test(l), l);
 }
 { // college: one starter's leash by kind — weekend starts (Fri 12, Sat 6, Sun 31 May: 95 pitches, 18 outs), midweek (Tue 9, Wed 3, Tue 26 May: 50, 9)
   const OU = P(501, 'J. Rose', 'P'), cdeep = {}, cmetas = [];
@@ -208,6 +249,10 @@ const xOuts = Math.min(20, 0.5 * (sumO / 8) + 0.5 * ((94 / ppi) * 3)), xBF = (xO
   const ppiL = (3 * (61 + 2 * ppi)) / 20, restO = ((exitM - 61) / ppiL) * 3, remBF = (restO * sumBF) / sumO;
   const kl = line(sec(run(live), 'STRIKEOUT MATCHUP'), / {2}tonight[^\n]*/);
   check(`live: "tonight 5 K through 14 outs → ~${f1(5 + remBF * m)} K (${f1(remBF)} more batters at the matchup rate)"`, has(kl, `tonight 5 K through 14 outs → ~${f1(5 + remBF * m)} K (${f1(remBF)} more batters at the matchup rate)`), kl);
+  // (1.26 review) the starter already replaced (6 K through 15 outs, a reliever since): his strikeouts are final
+  const gone = mkD({ pbp, scorebook, metas: metas2, live: true, game: { status: 'inprogress', period: 7 }, stats: { gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [pr(S1, A, { ip: '5.0', 'p-st': '80-52', h: 4, bb: 2, k: 6, er: 2 }, { detail: 'SP', position: 'SP' }), pr(R[0], A, { ip: '1.0', 'p-st': '14-9', h: 0, bb: 0, k: 1, er: 0 }, { detail: 'P', position: 'P' })] } });
+  const kg = line(sec(run(gone), 'STRIKEOUT MATCHUP'), / {2}tonight[^\n]*/);
+  check('live, the starter replaced: "tonight: out of the game — 6 K in 15 outs (final)", no more batters projected', kg === '  tonight: out of the game — 6 K in 15 outs (final)', kg);
   // VELOCITY TREND: 96.0 then 94.3 → −1.7 vs before ⚠ (one earlier outing: thin)
   const lr = sec(txt, 'LEFT / RIGHT SPLITS'), v1 = line(lr, / {2}J\. Misiorowski[^\n]*/);
   check('VELOCITY TREND: "4S Fastball by outing (oldest → newest) 96.0, 94.3 (−1.7 vs before ⚠ — thin: one earlier outing)"', has(v1, '· 4S Fastball by outing (oldest → newest) 96.0, 94.3 (−1.7 vs before ⚠ — thin: one earlier outing)'), v1.slice(-140));

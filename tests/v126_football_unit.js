@@ -106,6 +106,13 @@ const ataRows = (o = {}) => [
   // without him: WR Two 20/46 = 43%, TE 12/46 = 26%, RB 6/46 = 13%, WR Three 4/46 = 9%, TE Two 2/46 = 4%; with him (8 games, 200): 24%, 16%, 12%, 8%, 4%
   check('without (the games he missed): "in the 2 games he missed: WR Two 43% (24% with him), TE One 26% (16% with him), RB One 13% (12%), WR Three 9% (8%), TE Two 4% (4%) — 23.0 a game without him, 25.0 with him (small sample)"',
     /\n {2}without WR One \[Out tonight\]: in the 2 games he missed \(last 10 read in full, targets\): WR Two 43% \(24% with him\), TE One 26% \(16% with him\), RB One 13% \(12% with him\), WR Three 9% \(8% with him\), TE Two 4% \(4% with him\) — ATA 23\.0 a game without him, 25\.0 with him \(small sample\)/.test(tm) && !/est\. WR Two/.test(tm), line(tm, / {2}without[^\n]*/));
+  // (1.26 review) two pass-catchers out (WR One, who missed 2 of the 10, and TE One): the missed-games line tags TE One as out too, and the
+  // estimate takes both — every share they leave goes to someone (WR Two 31% → 62%), not WR One's to no one
+  const t2 = sec(more(mkD('nfl', g10, { players: [{ ...PL.wr1, injuryStatus: 'Out' }, { ...PL.te, injuryStatus: 'Out' }] })), 'TARGET & CARRY SHARE');
+  const e2 = line(t2, / {2}without WR One, TE One[^\n]*/), pr = [...e2.matchAll(/ (\d+)%→(\d+)%/g)].map(m => [+m[1], +m[2]]);
+  check('two receivers out: the missed-games line kept (TE One tagged [Out tonight] in it) and the estimate takes both — "without WR One, TE One (Out, Out tonight): est. WR Two 31%→62%…"',
+    /\n {2}without WR One \[Out tonight\]: in the 2 games he missed [^\n]*TE One \[Out tonight\] 26% \(16% with him\)/.test(t2) && /^ {2}without WR One, TE One \(Out, Out tonight\): est\. WR Two 31%→62% \(≈15\.1 targets at ATA's 24\.2 a game\), RB One 12%→21% \(≈5\.2\)/.test(e2) && !/TE One \d+%→/.test(e2), t2.split('\n').slice(2).map(x => x.slice(0, 140)));
+  check('…the estimate hands on both shares: the healthy receivers go from 55% to 107% of the looks (= 55% + WR One\'s 32% + TE One\'s 20%)', pr.length === 4 && Math.abs(pr.reduce((a, x) => a + x[0], 0) - 55) <= 2 && Math.abs(pr.reduce((a, x) => a + x[1], 0) - 107) <= 2, pr);
   check('…no NaN / undefined, no line from the season-feed rows', clean(tc + tb + tm) && noLines(tc + tb + tm));
 
   // college: no targets in Real's box → the play-by-play's (`ply`) when 3+ summaries carry it
@@ -148,6 +155,16 @@ const ataRows = (o = {}) => [
   const q2 = sec(more(mkD('nfl', g2, { players: [{ ...QA, injuryStatus: 'Injured Reserve' }, Q3] })), 'QUARTERBACK STARTS');
   check('…no other starter: "no start by QB Third in these games (9 passes in relief) — a first start by a backup usually means fewer points…"; the relief appearance listed',
     /ATA \(last 10 read in full\): QB Allen started 10 \(/.test(q2) && /\n {2}in relief lately: QB Third 4\/9 \(2 games ago\)/.test(q2) && /\n {2}tonight: QB Allen is Injured Reserve — no start by QB Third in these games \(9 passes in relief\) — a first start by a backup usually means fewer points, a lower yards-a-throw and more sacks: keep the team total lower and the ranges wider/.test(q2), q2.trim().split('\n').slice(1).map(l => l.slice(0, 130)));
+  // (1.26 review) the regular Out and the only other starter (the Backup, 2 starts) on Injured Reserve: his starts are no sample — the
+  // next man up is the third quarterback who came on in relief; and one no longer on the side's list (cut or traded) is no sample either
+  const g4 = res.map(([us, them], k) => gm(k, k < 8 ? 'A' : 'B', { us, them, extra: k === 1 ? [row(Q3, A, { 'c/att': '4/9', pyds: 30, sack: 1 })] : [] }));
+  const q4 = sec(more(mkD('nfl', g4, { players: [{ ...QA, injuryStatus: 'Out' }, { ...QB2, injuryStatus: 'Injured Reserve' }, { ...Q3, injuryStatus: 'Active' }] })), 'QUARTERBACK STARTS');
+  check('the other starter hurt too (Injured Reserve): "tonight: QB Allen is Out — no start by QB Third in these games (9 passes in relief)…", never the Backup\'s starts as the sample',
+    /\n {2}tonight: QB Allen is Out — no start by QB Third in these games \(9 passes in relief\) — a first start by a backup/.test(q4) && !/QB Backup's 2 starts/.test(q4) && /QB Backup started 2/.test(q4), line(q4, / {2}tonight[^\n]*/));
+  const q5 = sec(more(mkD('nfl', g4, { players: [{ ...QA, injuryStatus: 'Out' }, { ...Q3, injuryStatus: 'Active' }] })), 'QUARTERBACK STARTS');
+  check('…the Backup no longer on the side\'s list (Real\'s /players lists Allen and QB Third only): no start of his is tonight\'s sample either', /tonight: QB Allen is Out — no start by QB Third in these games \(9 passes in relief\)/.test(q5) && !/QB Backup's 2 starts/.test(q5), line(q5, / {2}tonight[^\n]*/));
+  const q6 = sec(more(mkD('nfl', g4, { players: [{ ...QA, injuryStatus: 'Out' }] })), 'QUARTERBACK STARTS');
+  check('…/players listing no other quarterback (only the starter, as Real sometimes does): the Backup\'s starts are still the sample', /tonight: QB Allen is Out — QB Backup's 2 starts above are the sample \(small\)/.test(q6), line(q6, / {2}tonight[^\n]*/));
   const g3 = res.map(([us, them], k) => gm(k, 'A', { us, them }));
   check('…one healthy starter in all 10 games → no section', !/QUARTERBACK STARTS/.test(more(mkD('nfl', g3, { players: [QA] }))));
   check('…a Questionable starter: "is listed Questionable — if he sits, …"', /tonight: QB Allen is listed Questionable — if he sits, QB Backup's 2 starts above are the sample \(small\)/.test(sec(more(mkD('nfl', games, { players: [{ ...QA, injuryStatus: 'Questionable' }] })), 'QUARTERBACK STARTS')));

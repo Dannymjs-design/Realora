@@ -147,6 +147,22 @@ const brief = (extraTn, live = false, game = tonight) => { const d = { game, liv
   check('no reading section crashed', !crashed.length, crashed.map(c => c.detail));
 }
 
+// ===================================================================== (1.26 review) live: TONIGHT from every point once a set is finished
+{
+  const liveG = { ...tonight, status: 'inprogress', isClosed: false };
+  const run = now => { const d = { game: liveG, live: true, stats: null, players: { players: [P[A], P[H]] }, whoIs: P, teamIds: [A, H], deep: {}, key: [], feeds: [], teamData: [], teamFeeds: [], extra: { tennis: {}, tennisNow: now } };
+    const L = []; const tk = t => (who[t] ? `${who[t].firstName} ${who[t].lastName}` : 'T' + t); S.playReadings(d, L, { tk, sport: 'tennis', solo: true, game: liveG }); return (sec(L.join('\n'), 'SERVE & RETURN').match(/^TONIGHT[\s\S]*$/m) || [''])[0].trim(); }; // (the TONIGHT lines close the section)
+  // set 1 finished (6-2, Shelton away: holds all 4, Alcaraz broken twice, saving 1 of 3 break points) with one notable game listed — Shelton's hold with 2 aces
+  const t1 = run(S.tennisSummary(feed(liveG, [[1, 6, 2, set1, '50m']], [notable])));
+  check('live, a set finished with its notable game: tonight\'s holds and break points from every point (Alcaraz holds 50% of 4, saves 1 of 3 break points); the notable game only for first serve and aces — no "TONIGHT so far" row of 1-game numbers',
+    /^TONIGHT, the sets finished, every point — Ben Shelton: holds 100% \(4 service games\)[^\n]* · Carlos Alcaraz: holds 50% \(4 service games\), saves 33% of 3 break points/.test(t1) && /\n {2}from the notable games only \(first serve, aces, double faults\) — Ben Shelton: first serve in [^·]*2\.00 aces[^·]* · Carlos Alcaraz: no notable game on his serve listed yet/.test(t1)
+    && !/TONIGHT so far/.test(t1) && !/\(0 service games\)|\(1 service game\)/.test(t1) && /\n {2}sets \(Ben Shelton–Carlos Alcaraz\): 6-2 in 50m/.test(t1), t1);
+  const t2 = run(S.tennisSummary(feed(liveG, [[1, 6, 2, set1, '50m']])));
+  check('…the Set play alone (no notable game): the every-point line and the sets — never a blank "first serve in -, 0.00 aces … (0 service games)" row', /^TONIGHT, the sets finished, every point — Ben Shelton: holds 100%/.test(t2) && !/notable games only|TONIGHT so far|first serve in -|0 service games/.test(t2) && /\n {2}sets \(Ben Shelton–Carlos Alcaraz\): 6-2 in 50m/.test(t2), t2);
+  const t3 = run(S.tennisSummary({ game: liveG, plays: [notable] }));
+  check('…no set finished yet, a notable game listed: the notable-game rows as before ("TONIGHT so far — …" for each player)', /^TONIGHT so far — Ben Shelton: first serve in/.test(t3) && /\nTONIGHT so far — Carlos Alcaraz: /.test(t3) && !/every point/.test(t3), t3);
+}
+
 // ===================================================================== FIX_BUILT: the asks these readings cover
 check('the misses\' asks map to the tennis sections (since 2): total games range → the model; hold rate → SERVE & RETURN; match load and form vs opponent rank → MATCH SET-UP; not in basketball',
   S.fixCover('TOTAL GAMES RANGE', 'tennis') === 'SETS & TOTAL GAMES MODEL' && S.fixCover('TIEBREAK PROBABILITY', 'tennis') === 'SETS & TOTAL GAMES MODEL' && S.fixCover('HOLD RATE', 'tennis') === 'SERVE & RETURN' && S.fixCover('BREAK POINTS', 'tennis') === 'SERVE & RETURN'

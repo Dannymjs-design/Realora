@@ -112,6 +112,19 @@ const mkD = (o = {}) => ({ game: o.game || game0, live: !!o.live, stats: null, p
   check('the reading prompt has a golf bullet for RECENT FORM', /· Golf — RECENT FORM \(each contender's last events/.test(S.READING_SYSTEM));
 }
 
+// ===================================================================== (1.26 review) UFC's "goes the distance" reads: their own kind, graded by the review
+{
+  const G = load(['gradeReads', 'finalFacts', 'readKind', 'readSettledAt']);
+  const names = { a: ['RB', 'Robert Bryczek'], h: ['AD', 'Anvarbek Daniyalbekov'] }, game = { id: 1, sport: 'ufc', status: 'final', awayTeamId: A, homeTeamId: H, awayTeamScore: 0, homeTeamScore: 1 };
+  const F = G.finalFacts('ufc', game, null, names, null), W = ['The fight goes the distance', 'Fight to go the distance', 'Going the distance', 'Fight goes to the judges'];
+  const pred = { market_reads: [...W.map(m => ({ market: m, probability: 56 })), { market: 'Robert Bryczek to win inside the distance', probability: 25 }] };
+  const reviewed = [1, 2, 3, 4, 5].map(i => ({ ref: 'M' + i, result: i <= 4 ? 'yes' : 'no', actual: 'went to the judges' }));
+  const pre = G.gradeReads(pred, 'ufc', F, reviewed, null), live = G.gradeReads(pred, 'ufc', F, reviewed, { sc: [0, 0], pnum: 2, REG: 0, names });
+  check('UFC: "goes / go / going the distance", "to the judges" are one kind — "goes the distance", never tennis\'s "deciding set" — and the review\'s yes stands, pre-game', pre.slice(0, 4).every(x => x.kind === 'goes the distance' && x.result === 'yes' && x.by === 'review') && pre[4].kind === 'other', pre.map(x => [x.market, x.kind, x.result]));
+  check('…in-game (round 2) too: a fight still going hasn\'t settled the distance question — graded by the review, not thrown away as "unknown"', live.slice(0, 4).every(x => x.kind === 'goes the distance' && x.result === 'yes') && !G.readSettledAt('The fight goes the distance', 'ufc', { sc: [0, 0], pnum: 2, REG: 0, names }), live.map(x => [x.market, x.kind, x.result]));
+  check('…tennis keeps its rows: "the match goes the distance" is still the deciding set there, and a kind with no sport given reads as before', G.readKind('The match goes the distance', 'tennis') === 'deciding set' && G.readKind('The fight goes the distance') === 'deciding set' && G.readKind('Going the distance', 'nba') === 'other');
+}
+
 // ===================================================================== FIX_BUILT
 check('the misses\' asks map to the new UFC and golf sections (since 2), not in other sports',
   S.fixCover('DISTANCE PROBABILITY', 'ufc') === 'GAME FLOW' && S.fixCover('METHOD OF VICTORY', 'ufc') === 'GAME FLOW' && S.fixCover('SIGNIFICANT STRIKES PER MINUTE', 'ufc') === 'STRIKES & TAKEDOWNS PER MINUTE' && S.fixCover('TAKEDOWN DEFENSE', 'ufc') === 'STRIKES & TAKEDOWNS PER MINUTE'

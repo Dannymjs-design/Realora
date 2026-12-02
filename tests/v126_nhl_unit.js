@@ -41,7 +41,7 @@ const mkD = (o = {}) => {
   for (const g of games) { deep[g.meta.id] = g.full; metas.push(g.meta); }
   const of = t => metas.filter(m => m.homeTeamId === t || m.awayTeamId === t);
   const game = { id: 1, sport: 'nhl', season: 2026, status: o.live ? 'inprogress' : 'scheduled', dateTime: NOW.toISOString(), awayTeamId: A, homeTeamId: H, awayTeam: T[A], homeTeam: T[H], ...(o.game || {}) };
-  return { game, live: !!o.live, stats: o.stats || null, teamIds: [A, H], deep, key: o.key || [], feeds: o.feeds || [], players: { players: [] }, extra: { pastTalk: {}, tags: {}, pbp: o.pbp || {}, ...(o.extra || {}) },
+  return { game, live: !!o.live, stats: o.stats || null, teamIds: [A, H], deep, key: o.key || [], feeds: o.feeds || [], players: { players: o.players || [] }, extra: { pastTalk: {}, tags: {}, pbp: o.pbp || {}, ...(o.extra || {}) },
     teamData: [{ team: T[A] }, { games: of(A) }, T[A], { team: T[H] }, { games: of(H) }, T[H]], teamFeeds: [{ games: of(A) }, { games: of(H) }], flow: { sched: {}, perTeam: {}, sums: {} }, posts: { posts: [] }, postComments: [], polls: [] };
 };
 const run = (d, pools = {}) => { const L = []; S.stateReadings(d, L, { tk, sport: 'nhl', solo: false, game: d.game, pools }); return L.join('\n'); };
@@ -77,6 +77,14 @@ const g1 = (224 + 900) / (240 + 1000), g2 = (50 + 895) / (60 + 1000), g3 = (260 
   const dk = mkD({ key: [G1], feeds: [{ playerBoxScores: Array.from({ length: 15 }, () => ({ played: true, statValues: sv({ 'sv/s': '28/30', toi: '60:00' }) })) }] });
   const gS = (420 + 900) / (450 + 1000);
   check(`…GoalieOne a key player with a 450-shot season log: "season .933 on 450 → ${f3(gS)}" (his log in place of the 240 of the last 10)`, new RegExp(esc(`LEC GoalieOne (8 of the last 10 starts): .933 on 240 shots, season .933 on 450 → ${f3(gS)} → faces ~${f1(xA)}: ~${f1(xA * gS)} saves`)).test(sec(run(dk), 'SHOT VOLUME & SCORE STATE')) && f3(gS) === '.910', line(sec(run(dk), 'SHOT VOLUME & SCORE STATE'), / {2}LEC in net[^\n]*/));
+  // (1.26 review) tonight's goalies only among those who can play: GoalieOne Out → GoalieTwo first; both out → the side's listed healthy
+  // call-up (no start in these games) at the backup's .895 prior; a goalie /players doesn't list stays as before
+  const CU = P(509, 'LEC CallUp', 'G', H), gC = 0.895;
+  const so1 = line(sec(run(mkD({ players: [{ ...G1, injuryStatus: 'Out' }, G2] })), 'SHOT VOLUME & SCORE STATE'), / {2}LEC in net[^\n]*/);
+  check('GoalieOne Out: "LEC in net — LEC GoalieTwo (2 of the last 10 starts) … faces ~32.7" and GoalieOne not named', so1.startsWith(`  LEC in net — LEC GoalieTwo (2 of the last 10 starts): .833 on 60 shots → ${f3(g2)} (a backup's .895 prior) → faces ~${f1(xA)}: ~${f1(xA * g2)} saves`) && !/GoalieOne/.test(so1), so1);
+  const so2 = line(sec(run(mkD({ players: [{ ...G1, injuryStatus: 'Injured Reserve' }, { ...G2, injuryStatus: 'Out' }, { ...CU, injuryStatus: 'Active' }, G3] })), 'SHOT VOLUME & SCORE STATE'), / {2}LEC in net[^\n]*/);
+  check(`both out: the call-up — "LEC CallUp (0 of the last 10 starts): no shots on file → .895 … faces ~${f1(xA)}: ~${f1(xA * gC)} saves, ~${f1(xA * (1 - gC))} against"`, so2 === `  LEC in net — LEC CallUp (0 of the last 10 starts): no shots on file → .895 (a backup's .895 prior) → faces ~${f1(xA)}: ~${f1(xA * gC)} saves, ~${f1(xA * (1 - gC))} against`, so2);
+  check('…a healthy listed goalie with no start comes in behind the two who have them (the Spare listed: still GoalieOne and GoalieTwo)', /LEC GoalieOne \(8 of the last 10 starts\)[^\n]*· LEC GoalieTwo \(2\)/.test(line(sec(run(mkD({ players: [G1, G2, G4] })), 'SHOT VOLUME & SCORE STATE'), / {2}LEC in net[^\n]*/)));
   // the league's score effect: 12 games on file, each seen from both sides — minutes [180, 300, 480, 300, 180], shots [108, 168, 228, 108, 60]
   check('the league line: All NHL games on file play by play (12): behind by 2+ 36.0, behind by 1 33.6, level 28.5, ahead by 1 21.6, ahead by 2+ 20.0 (all states 28.0)', /All NHL games on file play by play \(12\): shots on goal per 60 — behind by 2\+ 36\.0, behind by 1 33\.6, level 28\.5, ahead by 1 21\.6, ahead by 2\+ 20\.0 \(all states 28\.0\)/.test(sv2), line(sv2, /All NHL[^\n]*/));
   check('…fewer than 10 games on file: no league line', !/All NHL games on file play by play/.test(run(d, { pbp: pool.slice(0, 9) })));
@@ -95,6 +103,12 @@ const g1 = (224 + 900) / (240 + 1000), g2 = (50 + 895) / (60 + 1000), g3 = (260 
   check(`RIGHT NOW: LEC GoalieOne 14 saves on 15; ATA behind by 1 shoots ${f1(rA * 60)} per 60 (${f2(liftA)}x its own) → ~${f1(moreA)} more in 27' → ~${f1(14 + moreA * g1)} saves`,
     new RegExp(esc(`RIGHT NOW: LEC GoalieOne (LEC) 14 saves on 15; ATA behind by 1 shoots ${f1(rA * 60)} per 60 (${f2(liftA)}x — its own games in that state) → ~${f1(moreA)} more shots on goal in 27' left → ~${f1(14 + moreA * g1)} saves at ${f3(g1)}`)).test(sv2), line(sv2, /RIGHT NOW: LEC[^\n]*/));
   check(`…ATA Goalie 12 on 13; LEC ahead by 1 at the league's lift (0.77x) → ~${f1(12 + moreH * g3)} saves`, new RegExp(esc(`RIGHT NOW: ATA Goalie (ATA) 12 saves on 13; LEC ahead by 1 shoots ${f1(rH * 60)} per 60 (0.77x — the league's in that state) → ~${f1(moreH)} more shots on goal in 27' left → ~${f1(12 + moreH * g3)} saves at ${f3(g3)}`)).test(sv2), line(sv2, /RIGHT NOW: ATA[^\n]*/));
+  // (1.26 review) LEC's GoalieOne pulled after 32 minutes (14 saves on 18), GoalieTwo in net since (5 on 6): the line is GoalieTwo's, at
+  // his save rate; GoalieOne's saves are final
+  { const sp = { playerBoxScores: [row(G1, H, { 'sv/s': '14/18', toi: '32:00' }), row(G2, H, { 'sv/s': '5/6', toi: '01:00' }), row(G3, A, { 'sv/s': '12/13', toi: '33:00' })] };
+    const dp2 = mkD({ live: true, pbp: ataPbp, stats: sp, extra: { pbpNow: now }, game: { period: 2, awayTeamScore: 1, homeTeamScore: 2 } }), s3 = sec(run(dp2, { pbp: pool }), 'SHOT VOLUME & SCORE STATE');
+    check(`a goalie pulled: RIGHT NOW is the one in net now — LEC GoalieTwo 5 saves on 6 → ~${f1(5 + moreA * g2)} saves at ${f3(g2)} · LEC GoalieOne was pulled: 14 saves on 18 (final)`,
+      new RegExp(esc(`RIGHT NOW: LEC GoalieTwo (LEC) 5 saves on 6; ATA behind by 1 shoots ${f1(rA * 60)} per 60 (${f2(liftA)}x — its own games in that state) → ~${f1(moreA)} more shots on goal in 27' left → ~${f1(5 + moreA * g2)} saves at ${f3(g2)} · LEC GoalieOne was pulled: 14 saves on 18 (final)`)).test(s3) && !/RIGHT NOW: LEC GoalieOne/.test(s3), line(s3, /RIGHT NOW: LEC[^\n]*/)); }
   // a summary behind the score (rf 1-1 while the game is 1-2): pbpNowOf leaves it out — no RIGHT NOW line
   const stale = mkD({ live: true, pbp: ataPbp, stats, extra: { pbpNow: { ...now, rf: [1, 1] } }, game: { period: 2, awayTeamScore: 1, homeTeamScore: 2 } });
   check('…a summary behind the score: no RIGHT NOW saves line (and no TONIGHT so far)', !/RIGHT NOW|TONIGHT so far/.test(sec(run(stale, { pbp: pool }), 'SHOT VOLUME & SCORE STATE')));
