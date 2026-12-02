@@ -480,7 +480,8 @@
     if (keepSign) { note('Real refused one read', `${r.status} ${pat} · the sign-in kept (Real accepted it ${Math.round((Date.now() - signOkAt) / 1000)} s ago)`); return null; }
     if ((r.status === 401 || r.status === 403) && retry) {
       // The token expired: wait for the app's next request to hand us a new one.
-      if (appHeaders === used) { appHeaders = null; if (!realClient()) await waitForFreshHeaders(15000); } // (Real's own reader carries on at once)
+      if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
+      else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
       return realGetRaw(path, { retry: false, tries });
     }
     if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
