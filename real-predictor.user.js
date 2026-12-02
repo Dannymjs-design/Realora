@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.25.0
+// @version      1.26.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -18,6 +18,7 @@
 // @grant        GM_deleteValue
 // @grant        GM_setClipboard
 // @connect      api.anthropic.com
+// @connect      edgehq.up.railway.app
 // ==/UserScript==
 
 (function () {
@@ -67,7 +68,10 @@
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
   const netAll = () => { const t = netStored(), by = { ...t.by }; for (const [k, n] of Object.entries(net.pending)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netLine = tally => { const e = Object.entries(tally || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, n]) => `${k} ×${n}`).join(' · ') : 'none yet'; };
-  const netOk = tally => Object.keys(tally || {}).every(k => k === 'GET web.realapp.com' || k === 'POST api.anthropic.com');
+  // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too.)
+  const netOk = tally => Object.keys(tally || {}).every(k => k === 'GET web.realapp.com' || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}`);
+  const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
+  const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}`;
   const diagOnce = new Set();
   function note(kind, detail, ctx) {
     try {
@@ -116,7 +120,7 @@
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}`,
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ' — GET only to Real, POST only to Anthropic' : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -4847,6 +4851,153 @@ Answer with the JSON object described by the response format.`;
     });
   }
 
+  /* ================================================================== */
+  /*  Edge: each sports reading's summary goes to the user's own Edge     */
+  /*  server (1.26), and nothing else does.                               */
+  /* ================================================================== */
+  // The user, Dec 2 2026: "this is a advanced request , i was seeing if on autoexit if i have a line that my other repo realora has info
+  // on state the projected outcome , if this isn't possible let me know , this will only be for sports of course and will help me set
+  // stop losses". Edge (his Kalshi dashboard) can't read Tampermonkey's storage, so after each reading is saved (pre-game and every
+  // in-game one) its SUMMARY is sent to his Edge server with a key of Edge's own, and Edge's Auto exits card shows the projected outcome
+  // on a matched Kalshi sports position. Only when an Edge key is set in ⚙; only to the Edge address there; only `edgeSummary`'s
+  // fields; fire and forget (never awaited, never in the reading's way, never retried); no cookies (`anonymous`), never Real's sign-in
+  // or headers, never the API key. The key is kept in Tampermonkey's storage under its own name ('edge', apart from settings), never
+  // logged, and never shown again in full once saved (its last four only).
+  const EDGE_STORE = 'edge', EDGE_STATUS = 'edgeStatus', EDGE_DEFAULT = 'https://edgehq.up.railway.app', EDGE_PATH = '/api/realora/readings';
+  /** The sports Edge matches to Kalshi's markets (whole-game winners, totals and spreads). Tennis, golf and UFC aren't sent. */
+  const EDGE_SPORTS = new Set(['nfl', 'ncaaf', 'nba', 'wnba', 'ncaam', 'ncaaw', 'nhl', 'mlb', 'ncaabb', 'soccer']);
+  const EDGE_KEY_RE = /^rk_[A-Za-z0-9_-]{20,100}$/;
+  /** An https address's origin, or undefined. */
+  const edgeOrigin = u => { try { const x = new URL(String(u || '').trim()); return x.protocol === 'https:' && !x.username && !x.password ? x.origin : undefined; } catch { return undefined; } };
+  /** What ⚙ saved: the Edge address (its default until one is typed) and the key ('' when none). Read again each time: another tab may have changed it. */
+  function edgeConf() {
+    const e = gv(EDGE_STORE, null) || {};
+    return { url: edgeOrigin(e.url) || EDGE_DEFAULT, custom: !!edgeOrigin(e.url), key: typeof e.key === 'string' && EDGE_KEY_RE.test(e.key) ? e.key : '' };
+  }
+  /** A team's name as Edge takes it: letters (any script), digits, spaces and . , ' ’ ‘ & ( ) - / only, 64 characters at most. */
+  const edgeName = s => String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{N} .,'’‘&()\-/]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 64).trim();
+  const edgeNum = (x, lo, hi) => (x !== null && x !== '' && Number.isFinite(+x) && +x >= lo && +x <= hi ? Math.round(+x * 10) / 10 : null);
+  /** Which side a reading's winner names: 'away', 'home', 'draw' (soccer), or null when its name is either side's or neither's. */
+  function edgeWinnerSide(team, names) {
+    const t = String(team ?? '').trim().toLowerCase();
+    if (!t) return null;
+    if (/^(draw|tie|x)$/.test(t)) return 'draw';
+    const has = list => (list || []).some(n => String(n).trim().toLowerCase() === t);
+    const a = has(names.a), h = has(names.h);
+    return a && !h ? 'away' : h && !a ? 'home' : null;
+  }
+  /** The summary Edge stores for one saved reading (`pred:{sport}:{id}[:slot]`), or null for a sport or reading it doesn't take. */
+  /**
+   * Soccer (1.26, Edge's review): the three outcomes in 90 minutes, in percent, from the reading's projected goals — independent Poisson
+   * goals, as the goals model's own chances are made (`goalsModel`'s hw / dr / aw); an in-game reading's from the score then plus the goals
+   * still projected. Edge reads these, never the reading's winner chance, for a soccer winner (a cup's "winner" may be who goes through;
+   * Kalshi settles in 90 minutes, with a TIE market).
+   */
+  function edgeThree(pa, ph, live) {
+    if (!(pa >= 0) || !(ph >= 0)) return null;
+    const a0 = live ? Math.max(0, Math.round(+live.away) || 0) : 0, h0 = live ? Math.max(0, Math.round(+live.home) || 0) : 0;
+    const ra = Math.max(0, pa - a0), rh = Math.max(0, ph - h0);
+    if (live && ra + rh <= 0) return null; // (in-game with no goals left in the projection: no outcome is that certain before full time)
+    const pois = (m, k) => { let q = Math.exp(-m); for (let i = 1; i <= k; i++) q *= m / i; return q; };
+    let aw = 0, dr = 0, hw = 0;
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = pois(ra, i) * pois(rh, j), A = a0 + i, H = h0 + j; if (A > H) aw += q; else if (A < H) hw += q; else dr += q; }
+    const t = aw + dr + hw;
+    if (!(t > 0)) return null;
+    const pc = x => Math.round((1000 * x) / t) / 10;
+    return { away: pc(aw), draw: pc(dr), home: pc(hw) };
+  }
+  function edgeSummary(rec, key) {
+    const m = PRED_KEY_RE.exec(String(key || ''));
+    if (!m || !rec || !rec.pred || !EDGE_SPORTS.has(m[1])) return null;
+    const sport = m[1], names = rec.names;
+    if (!names || !Array.isArray(names.a) || !Array.isArray(names.h)) return null;
+    const list = arr => [...new Set(arr.map(edgeName).filter(n => n && !/^team \d+$/i.test(n)))].slice(0, 8); // ("team 12" is the briefing's stand-in for a team it has no name for: no name)
+    const away = list(names.a), home = list(names.h);
+    if (!away.length || !home.length || !Number.isFinite(+rec.at)) return null;
+    const pp = rec.pred.projected_points || {}, a = edgeNum(pp.away, 0, 1000), h = edgeNum(pp.home, 0, 1000);
+    const w = rec.pred.winner || {}, side = edgeWinnerSide(w.team, names), chance = edgeNum(w.win_probability, 0, 100);
+    const start = typeof rec.start === 'number' ? rec.start : Date.parse(rec.start || '');
+    const lv = rec.live && Number.isFinite(+rec.live.away) && Number.isFinite(+rec.live.home) ? rec.live : null;
+    const L = getLearn(sport), cell = c => { const r = L.rec && L.rec[c]; return r ? { w: Math.max(0, Math.round(+r.w || 0)), l: Math.max(0, Math.round(+r.l || 0)), p: Math.max(0, Math.round(+r.p || 0)) } : undefined; };
+    // Its winner calls only ("halftime winner" holds every in-game reading's): its total and spread "picks" mix team totals, halves, corners
+    // and handicaps at Real's own lines, so they are no record of a projected total or margin against Kalshi's line (Edge's review).
+    const recOf = inGame => { const c = cell((inGame ? 'halftime ' : '') + 'winner'); return c ? { winner: c } : {}; };
+    const sc = L.score && L.score.pre, rms = (sq, n) => (n > 0 && Number.isFinite(+sq) ? edgeNum(Math.sqrt(+sq / n), 0, 1000) : null);
+    const slot = rec.kind === 'live' || rec.kind === 'half' || rec.kind === 'live2' ? rec.kind : 'pre';
+    return {
+      v: 1, sport, league: null, gameId: m[2], slot, readAt: Math.round(+rec.at), start: Number.isFinite(start) ? start : null,
+      away: { names: away, proj: a }, home: { names: home, proj: h },
+      winner: side ? { side, chance } : null,
+      ...(sport === 'soccer' && a !== null && h !== null ? { three: edgeThree(a, h, lv) } : {}),
+      total: a !== null && h !== null ? Math.round((a + h) * 10) / 10 : null, margin: a !== null && h !== null ? Math.round((h - a) * 10) / 10 : null,
+      live: lv ? { away: Math.max(0, Math.round(+lv.away)), home: Math.max(0, Math.round(+lv.home)),
+        period: lv.period ? String(lv.period).replace(/[^\p{L}\p{N} .:'’\-/]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 24) || null : null,
+        clock: lv.clock && /^[0-9:.' +]{1,12}$/.test(String(lv.clock)) ? String(lv.clock) : null } : null,
+      ver: /^[0-9A-Za-z.+-]{1,16}$/.test(VER) ? VER : 'unknown',
+      record: { pre: recOf(false), live: recOf(true) },
+      miss: sc && sc.n > 0 ? { n: Math.round(sc.n), total: rms(sc.tot, sc.n), margin: rms(sc.mar, sc.n) } : null,
+    };
+  }
+  const EDGE_WHY = { 400: "Edge refused the summary's shape", 401: 'Edge refused the key — make a new one in Edge (Settings → Realora) and paste it in ⚙', 404: 'no Edge at that address (check it in ⚙)',
+    413: 'the summary was too large for Edge', 429: 'Edge asked to slow down', 503: "Edge couldn't store it just now" };
+  /** The last send's outcome, shared by every tab (never the key, never what was sent). */
+  function edgeNote(ok, why) {
+    gs(EDGE_STATUS, { at: Date.now(), ok: !!ok, why: ok ? '' : String(why || '') });
+    if (!ok) noteOnce('A reading was not sent to Edge', String(why || ''));
+    try { if (view.settings) render(); } catch { /* shown next time ⚙ opens */ }
+  }
+  /** Sends one saved reading's summary to Edge, when an Edge key is set. Fire and forget: nothing waits on it, nothing retries it. */
+  function edgeSend(rec, key) {
+    const conf = edgeConf();
+    if (!conf.key) return false; // no key: nothing is sent
+    let body;
+    try { body = edgeSummary(rec, key); } catch (e) { edgeNote(false, 'the summary could not be made'); noteOnce('Edge summary failed', errLine(e)); return false; }
+    if (!body) return false; // a sport Edge doesn't take (tennis, golf, UFC), or a reading without both sides
+    netTally('POST', new URL(conf.url).host);
+    try {
+      GM_xmlhttpRequest({
+        method: 'POST', url: conf.url + EDGE_PATH, anonymous: true, timeout: 20000, redirect: 'error', // (never follow a redirect: the key goes to the Edge address alone)
+        headers: { 'content-type': 'application/json', 'x-realora-key': conf.key },
+        data: JSON.stringify(body),
+        onload: r => (r.finalUrl && String(r.finalUrl) !== conf.url + EDGE_PATH ? edgeNote(false, 'Edge answered from another address (a redirect): not sent there')
+          : edgeNote(r.status === 200, r.status === 200 ? '' : EDGE_WHY[r.status] || `Edge answered ${r.status}`)),
+        onerror: () => edgeNote(false, 'Edge could not be reached'),
+        ontimeout: () => edgeNote(false, "Edge didn't answer in time"),
+      });
+    } catch { edgeNote(false, 'the request could not be made'); return false; }
+    return true;
+  }
+  /**
+   * ⚙'s "Send recent readings now" (1.26, Edge's review: a reading saved before the key was set never went): the newest reading of each game
+   * of Edge's sports that starts from 12 hours ago to a week ahead, 20 at most, newest first, a second apart. Returns how many.
+   */
+  function edgeSendRecent() {
+    if (!edgeConf().key) return 0;
+    const now = Date.now(), by = new Map();
+    let keys = [];
+    try { keys = GM_listValues() || []; } catch { return 0; }
+    for (const k of keys) {
+      const m = PRED_KEY_RE.exec(k);
+      if (!m || !EDGE_SPORTS.has(m[1])) continue;
+      const r = gv(k, null);
+      if (!r || !r.pred) continue;
+      const start = typeof r.start === 'number' ? r.start : Date.parse(r.start || '');
+      if (!Number.isFinite(start) || start < now - 12 * 3600e3 || start > now + 7 * 864e5) continue;
+      const g = `${m[1]}:${m[2]}`, had = by.get(g);
+      if (!had || (+r.at || 0) > (+had.r.at || 0)) by.set(g, { k, r });
+    }
+    const list = [...by.values()].sort((x, y) => (+y.r.at || 0) - (+x.r.at || 0)).slice(0, 20);
+    list.forEach((x, i) => setTimeout(() => { try { edgeSend(x.r, x.k); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } }, i * 1000));
+    return list.length;
+  }
+  /** ⚙'s line under the Edge fields: off, waiting for its first reading, sent at …, or not sent and why. */
+  function edgeStatusTxt() {
+    const conf = edgeConf(), st = gv(EDGE_STATUS, null), t = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    if (!conf.key) return 'Edge: off — no key, so nothing is sent.';
+    if (!st || !st.at) return 'Edge: key saved — the next reading of a football, basketball, hockey, baseball or soccer game is sent.';
+    return st.ok ? `Edge: sent ${t(st.at)}` : `Edge: not sent ${t(st.at)} — ${st.why || 'no reason given'}`;
+  }
+
   /** One structured-output call (falls back to plain JSON if the schema isn't accepted). */
   async function claudeJson(system, user, schema, hint, maxTokens) {
     const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5';
@@ -7496,7 +7647,7 @@ Answer with the JSON object described by the response format.`;
     const copied = view.diagCopied && Date.now() - view.diagCopied < 4000;
     return `<div class="row"><div class="pick"><b>Problem report</b><span class="dim">${fresh.length} new · ${items.length - fresh.length} sent · since ${esc(new Date(diag.since).toLocaleDateString())}</span></div>
       <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key.</div>
-      <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ' — <span class="c-hi">GET only to Real, POST only to Anthropic</span>' : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
+      <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
       <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓ — paste it to Claude' : fresh.length ? `Copy ${fresh.length} new for Claude` : 'Copy everything again'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
@@ -7513,7 +7664,21 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">Daily budget for automatic predictions (USD) — when today's spend reaches it, games wait for you to press Predict</div>
       <input type="number" min="0" step="0.5" data-set="dailyBudget" value="${esc(settings.dailyBudget)}">
       <div class="small dim">Spent today: $${spend().toFixed(2)}${VER ? ` · Real Predictor v${esc(VER)}` : ''}</div>
+      ${edgeSettingsHtml()}
       <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeSettings">Done</button></div>`;
+  }
+  /** ⚙'s Edge fields (1.26): the address, the key (never put back in the field once saved — its last four only), and the last send. */
+  function edgeSettingsHtml() {
+    const conf = edgeConf(), hint = conf.key ? conf.key.slice(-4) : '';
+    return `<div class="sec">Edge</div>
+      <div class="small dim">Sends each football, basketball, hockey, baseball and soccer reading's summary — the teams, the projected score, who wins and how likely, when it was read, and this panel's own record for winners, totals and spreads — to your Edge app, which shows it on Auto exits beside a matching Kalshi position. Nothing else goes there: not Real's sign-in, not your API key. Nothing is sent without a key.</div>
+      <div class="small dim">Edge address</div>
+      <input type="url" data-edge="url" placeholder="${esc(EDGE_DEFAULT)}" value="${esc(conf.custom ? conf.url : '')}" autocomplete="off">
+      <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
+      <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
+      ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
+      <div class="small dim">${esc(edgeStatusTxt())}${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
+      ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
   }
 
   function render() {
@@ -7561,6 +7726,8 @@ Answer with the JSON object described by the response format.`;
       if (on) { view.riskOpen.add(k); if (view.riskOpen.size > 300) view.riskOpen.delete(view.riskOpen.values().next().value); } else view.riskOpen.delete(k);
       if (box) box.classList.toggle('open', on); t.setAttribute('aria-expanded', String(on));
     }
+    else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); render(); }
+    else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; render(); }
     else if (a === 'closeRecord') { view.record = false; render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
@@ -7572,10 +7739,26 @@ Answer with the JSON object described by the response format.`;
     }
   }
   function onChange(e) {
+    if (e.target.dataset.edge) { edgeChange(e.target); return; }
     const k = e.target.dataset.set;
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
+  }
+
+  /** ⚙'s Edge address or key changed (1.25): saved under 'edge', the key checked for Edge's shape and the field emptied again. */
+  function edgeChange(el) {
+    const e = gv(EDGE_STORE, null) || {}, v = String(el.value || '').trim();
+    view.edgeBad = '';
+    if (el.dataset.edge === 'url') {
+      if (v && !edgeOrigin(v)) view.edgeBad = 'The Edge address has to start with https://';
+      else gs(EDGE_STORE, { ...e, url: v ? edgeOrigin(v) : '' });
+    } else if (el.dataset.edge === 'key') {
+      el.value = '';
+      if (v && !EDGE_KEY_RE.test(v)) view.edgeBad = "That isn't an Edge key (it starts with rk_) — copy it again from Edge's Settings → Realora.";
+      else if (v) { gs(EDGE_STORE, { ...e, key: v }); gs(EDGE_STATUS, null); }
+    }
+    render();
   }
 
   /* ================================================================== */
@@ -7825,6 +8008,8 @@ Answer with the JSON object described by the response format.`;
         earlier: kind !== 'pre' && prevIn ? [snapEarlier(prevIn), ...(prevIn.earlier || [])].filter(Boolean).slice(0, 3) : [], usedRecord: getLearn(sport).games, cost: res.cost, model: res.model, truncated: res.truncated, lines: { spread: game.pointSpread, total: game.overUnder },
         briefChars: briefing.length, label: data.label, sport, live: liveAt, facts0: liveG ? (() => { try { const F0 = finalFacts(sport, now, data.stats, names, null); return { ppg: F0.ppg || null, hr: F0.hr || null, reds: F0.reds || null }; } catch { return null; } })() : null, sections: briefSections(briefing, sideWords(names, [data.game?.awayTeam?.key, data.game?.homeTeam?.key, data.game?.awayTeam?.name, data.game?.homeTeam?.name]), INDIVIDUAL.has(sport) ? 'PLAYER' : 'TEAM') };
       gs(ck + SLOT_KEYS[kind], out);
+      // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
+      try { setTimeout(() => { try { edgeSend(out, ck + SLOT_KEYS[kind]); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } }, 0); } catch { /* the reading stands without it */ }
       auditPred(out, data, now);
       if (briefing.length > BRIEF_MAX * 1.15) note('Brief much longer than planned', `${target.sport}: ${briefing.length} chars`);
       if (cur.key !== myKey) return;
