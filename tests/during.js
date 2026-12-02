@@ -69,6 +69,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       if (!el) break; await el.hover();
       shown = await p.evaluate(e => { const k = e.isConnected && e.querySelector(':scope > .risk'); return k && getComputedStyle(k).display !== 'none' ? k.textContent : ''; }, el); }
     check('…and the box opens when the pick is hovered', /^Main risk ?QUARTER SCORING[^]*70% that it doesn't happen/.test(shown), shown.slice(0, 120)); }
+  { // 1.23 — the line's clock and projection run on their own between reads, every frame
+    // (two looks within one read — the same seconds-at-the-read — so the change is the ticking, not a new read)
+    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s] : null; });
+    let a = null, b2 = null;
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
+    check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d\.\d$/.test(b2[0]), { before: a, after: b2 }); }
   await sleep(9000); // a couple of live checks later
   const txt2 = await look();
   check('ten seconds on, still no slipped box and no live %', !/slipped into the red|now ~|~\d+% now/.test(txt2), (txt2.match(/.{20}(slipped|now ~|% now).{20}/) || ['(none)'])[0]);
