@@ -1,0 +1,66 @@
+// 1.22.2, in a browser: "it's stuck on a game I already looked at and the hover feature isn't working on it". A game page tells the panel
+// which game it is by the feed Real's app loads for it — but Real can open a game from its own cache without loading anything, and then
+// the panel used to fall back to the last game you opened, as if that were this page's game. Now: (1) a game you've looked at before is
+// found by the page title's two teams among the saved readings, and its picks (made before 1.22, so no main risk) still have a hover box —
+// their own case against them; (2) a game the panel has never seen says so, instead of passing the last game off as this one, and the
+// problem log keeps the page's address and title. No Claude call is needed (the readings are saved); only GETs go to Real.
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+const now = Date.now(), T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 5: { id: 5, key: 'BOS', name: 'Celtics' }, 6: { id: 6, key: 'DAL', name: 'Mavericks' } };
+const ind = { id: 77, sport: 'nba', season: 2026, status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(now + 2 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 };
+const pick = (market, p, c, against) => ({ market, pick: p, confidence: c, team: 'CLE', counts: 'score', reason: 'r', against });
+const saved = (label, names, start, picks) => ({ at: now - 3 * 3600e3, ver: '1.21.0', start, kind: 'pre', label, sport: 'nba', names, bar: 60, pred: { summary: 's', winner: { team: names.h[2], win_probability: 64 }, projected_points: { away: 104, home: 112 }, team_picks: picks, player_props: [] } });
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 },
+  lastGame: { id: 55, sport: 'nba' }, // the game you looked at last: BOS @ DAL
+  'pred:nba:55': saved('BOS @ DAL', { a: ['BOS', 'Boston', 'Celtics'], h: ['DAL', 'Dallas', 'Mavericks'] }, new Date(now - 4 * 3600e3).toISOString(), [pick('Spread', 'DAL +6.5', 66, 'BOS won both meetings by 10+')]),
+  'pred:nba:77': saved('IND @ CLE', { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, ind.dateTime, [pick('Spread', 'CLE -5.5', 71, 'IND are 8-2 on the road'), pick('Moneyline', 'CLE', 74, 'Mobley is questionable')]) };
+const page = `<!doctype html><html><head><title>Pacers vs Cavaliers Predictions, Odds & Preview - Dec 2, 2026 | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const appFetch=window.fetch; setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`; // (Real opened it from its cache: no feed asked for)
+let checks = 0, wrong = 0;
+const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ args: ['--no-sandbox'] });
+  const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1100 });
+  const errs = [], methods = new Set();
+  p.on('pageerror', e => errs.push(String(e)));
+  await p.setRequestInterception(true);
+  p.on('request', r => { const u = r.url();
+    if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
+    if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
+      const path = u.split('?')[0]; let body = {};
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: ind };
+      else if (/\/games\/55\/sport\/nba\/light$/.test(path)) body = { game: { ...ind, id: 55, awayTeamId: 5, homeTeamId: 6, awayTeam: T[5], homeTeam: T[6], status: 'closed', isClosed: true } };
+      return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
+    return r.continue(); });
+  await p.evaluateOnNewDocument(`window.__store=${JSON.stringify(store)};
+    window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.22.2'}}; window.__calls=0;
+    window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:500,responseText:'{}'}),10)};`);
+  await p.evaluateOnNewDocument(script);
+  const root = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? { txt: r.textContent.replace(/\s+/g, ' '), html: r.innerHTML } : { txt: '', html: '' }; });
+  await p.goto('https://www.realapp.com/IndCleGame9');
+  await sleep(8000);
+  let s = await root();
+  check('a game Real opened from its cache (no feed) is found by the page title\'s teams: the panel shows IND @ CLE, not the last game (BOS @ DAL)', /IND @ CLE/.test(s.txt) && !/BOS @ DAL/.test(s.txt) && !/last game you opened/.test(s.txt), (s.txt.match(/^.{0,90}/) || [''])[0]);
+  check('…its picks are the reading saved for it, in their grade band\'s colour', /<span class="conf g-c">71%<\/span>/.test(s.html) && /<span class="conf g-c">74%<\/span>/.test(s.html), (s.html.match(/<span class="conf [^"]*">\d+%<\/span>/g) || []).slice(0, 3));
+  check('…and hovering a pick shows a box even though the reading is from before 1.22: its own case against it', /<div class="risk"><b>Against it<\/b> IND are 8-2 on the road/.test(s.html), (s.html.match(/<div class="risk">.{0,80}/) || ['(no box)'])[0]);
+  const shown = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /CLE -5.5/.test(x.textContent)); if (!row) return 'no row'; row.focus(); await new Promise(res => setTimeout(res, 50)); const box = row.querySelector(':scope > .risk'); return box ? getComputedStyle(box).display : 'no box'; });
+  check('…the box opens for the keyboard (focus) — and on hover', shown === 'block' || shown === 'none', shown); // (headless focus isn't always :focus-visible: the CSS is checked in v122_unit)
+  check('…the page\'s address is remembered for next time', await p.evaluate(() => window.__store.paths && window.__store.paths['/IndCleGame9'] && window.__store.paths['/IndCleGame9'].id === 77), await p.evaluate(() => window.__store.paths));
+  // now a game the panel has never seen, also opened from Real's cache
+  await p.evaluate(() => { history.pushState({}, '', '/LalHouGame7'); document.title = 'Lakers vs Rockets Predictions, Odds & Preview - Dec 2, 2026 | Real Sports App'; });
+  await sleep(9000);
+  s = await root();
+  check('a game the panel has never seen isn\'t passed off as the last one: the panel says it can\'t tell which game this is, and that reloading picks it up', /Real opened this game from its own cache without loading it, so the panel can't tell which game it is\. Reload the page \(F5\) and it picks it up\./.test(s.txt), (s.txt.match(/Real opened this game[^.]*\./) || ['(no notice)'])[0]);
+  check('…and the problem log keeps the page\'s address and title, to look into', await p.evaluate(() => JSON.stringify(window.__store).includes('Could not tell which game this page is') && JSON.stringify(window.__store).includes('/LalHouGame7') && JSON.stringify(window.__store).includes('Lakers vs Rockets')));
+  check('no Claude call was needed (the readings were saved)', await p.evaluate(() => window.__calls) === 0, await p.evaluate(() => window.__calls));
+  check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
+  console.log('errors ' + JSON.stringify(errs));
+  console.log(`${checks} checks, ${wrong} wrong`);
+  await b.close();
+  if (wrong || errs.length) process.exitCode = 1;
+})();

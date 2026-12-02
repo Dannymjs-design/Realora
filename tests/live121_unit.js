@@ -23,10 +23,14 @@ let claudeCalls = 0, claudeAnswer = () => ({});
 const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
 const S = load(['headersObj', 'wrappedFetch', 'realGetRaw', 'diag', 'diagReport', 'netLine', 'netOk', 'callClaude', 'endState', 'trackPick', 'liveOf', 'stampLive0', 'newerBet', 'pickState',
   'predHtml', 'cur', 'view', 'settings', 'tagBets', 'sorted', 'earlierPlan', 'earlierHtml', 'againstHtml', 'watchHtml', 'teamRow', 'propRow', 'pickShown', 'snapEarlier', 'partWord', 'slipOf',
-  'gradeOne', 'gradePending', 'getLearn', 'READING_SYSTEM', 'riskHtml', 'gradeOf', 'teamStatChance', 'shownConf', 'trackHtml', 'betObj', 'betRelation', 'heldReadings', 'flipCheck', 'startFrac', 'pickLine', 'partName', 'watchMode', 'PICKS_SYSTEM', 'fillAlts', 'netAll', 'netFlush', 'sameBetKey', 'foldedHtml', 'betOf', 'restBet', 'periodSummary', 'partWord', 'propRow', 'loadPreds', 'scoreAt'], store,
+  'gradeOne', 'gradePending', 'getLearn', 'READING_SYSTEM', 'riskHtml', 'gradeOf', 'teamStatChance', 'shownConf', 'trackHtml', 'betObj', 'betRelation', 'heldReadings', 'flipCheck', 'startFrac', 'pickLine', 'partName', 'watchMode', 'PICKS_SYSTEM', 'fillAlts', 'clockTxt', 'netAll', 'netFlush', 'sameBetKey', 'foldedHtml', 'betOf', 'restBet', 'periodSummary', 'partWord', 'propRow', 'loadPreds', 'scoreAt'], store,
   { fetch: fetchStandIn, win: { XMLHttpRequest: FakeXHR }, claude: body => { claudeCalls++; return claudeAnswer(body); }, setTimeout: (fn, ms) => (ms <= 1000 ? setTimeout(fn, ms) : 0) }); // short waits (Real's request spacing) run; long ones never fire
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+// 1.23: a live pick's line is in numbers — what it has, what it needs, the time left of its own stretch of the game and where it's projected
+// to end — built from the tracker's own numbers (st.nums; its words, st.txt, are unchanged). This is the text that line should read.
+const numsTxt = n => !n ? '(no numbers)' : `${n.haveTxt}, ${n.needTxt} · ${Number.isFinite(n.secs) ? `${S.clockTxt(n.secs)} left` : n.leftTxt} · projected ${n.kind === 'margin' ? `${n.who ? `${n.who} ` : ''}${n.have + n.more >= 0 ? '+' : '−'}${Math.abs(n.have + n.more).toFixed(3)}` : (n.have + n.more).toFixed(3)}`;
+const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([^"]*)" data-h="([^"]*)" data-m="([^"]*)" data-k="([^"]*)" data-w="([^"]*)" data-t="([01])"><span class="lc">([^<]*)<\/span> left · projected <b class="lp">([^<]*)<\/b><\/span>/); return m && { s: +m[1], h: +m[2], m: +m[3], k: m[4], w: m[5], t: m[6], clock: m[7], proj: m[8] }; }; // the ticker's part of the line
 
 (async () => {
   // ---------------------------------------------------------------- 1. the sign-in, and the script's own record of its requests
@@ -253,9 +257,21 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.cur.liveTeamBox = [{ teamId: 1, statValues: sv({ reb: 25, to: 7 }) }, { teamId: 2, statValues: sv({ reb: 33, to: 6 }) }];
   const syl = S.liveOf(h2.pred.player_props[1], true, h2), lew = S.liveOf(h2.pred.player_props[0], true, h2);
   check('8 minutes into the 2nd half it moves with the game: Sylla Under 8.5 on 7 points is down to ~37%, Lewless Over 9.5 on 9 is up', syl.p < 0.45 && lew.p > 0.76 && Number.isFinite(syl.raw), { sylla: Math.round(syl.p * 100), lewless: Math.round(lew.p * 100) });
-  // 1.22: no meter and no "~X% now" — the line under the pick is the tracker's own words; the moved price shows only as the hover box's "now"
-  const sylLine = S.trackHtml(h2.pred.player_props[1], true, h2, syl);
-  check('…and the line under the pick says it in words — the tracker\'s own ("Live: …") — with no meter, no "~X% now", no when-made %, no live tone', text(sylLine).trim() === `Live: ${syl.txt}` && /^<div class="trk"><span class="tl">Live: /.test(sylLine) && !/meter|%|t-ok|t-bad|t-mid/.test(sylLine), sylLine);
+  // 1.22: no meter and no "~X% now" — the line under the pick says how it's going; the moved price shows only as the hover box's "now".
+  // 1.23: that line is in numbers — what he has, what he needs, the time left and where he's projected to end (the tracker's own numbers)
+  const sylLine = S.trackHtml(h2.pred.player_props[1], true, h2, syl), sylLt = ltOf(sylLine);
+  check('…and the line under the pick says how it\'s going in the tracker\'s own numbers ("Live: has 7, must stay under 8.5 · 12:00.0 left · projected 9.100") — with no meter, no "~X% now", no when-made %, no live tone',
+    text(sylLine).trim() === 'Live: has 7, must stay under 8.5 · 12:00.0 left · projected 9.100' && text(sylLine).trim() === `Live: ${numsTxt(syl.nums)}` && /^<div class="trk"><span class="tl">Live: /.test(sylLine) && !/meter|%|t-ok|t-bad|t-mid/.test(sylLine), sylLine);
+  check('…its projection is the tracker\'s own expectation (its words still say "expected ~9.1"), and the clock and projection are the ticker\'s live part of the line: 720 s left, has 7, 2.1 still expected (projected − has), ticking',
+    /has 7, must stay under 8\.5 with ~12 min left \(expected ~9\.1\)/.test(syl.txt) && !!sylLt && sylLt.s === 720 && sylLt.h === 7 && sylLt.k === 'count' && sylLt.t === '1' && sylLt.clock === '12:00.0'
+    && Math.abs(sylLt.m - 2.1) < 0.05 && Math.abs(+sylLt.proj - (sylLt.h + sylLt.m)) < 0.0005 && Math.abs(+sylLt.proj - 9.1) < 0.05, { words: syl.txt, ticker: sylLt });
+  { // a margin shows the picked side's: WGA up 15 at 33-48 — must win — with 12:00 left, projected margin = up 15 + what's still expected
+    const ml = { ...T('Moneyline', 'WGA', 88, { team: 'WGA', counts: 'score' }) }, mlSt = S.trackPick(ml, false, h2, S.cur.game, S.cur.liveBox), mlH = S.trackHtml(ml, false, h2, mlSt), mlLt = ltOf(mlH);
+    check('…a who-wins pick\'s line is the picked side\'s margin in numbers ("Live: WGA up 15, must win · 12:00.0 left · projected WGA +…"), never a %',
+      /^Live: WGA up 15, must win · 12:00\.0 left · projected WGA \+\d+\.\d{3}$/.test(text(mlH).trim()) && text(mlH).trim() === `Live: ${numsTxt(mlSt?.nums)}` && !!mlLt && mlLt.k === 'margin' && mlLt.w === 'WGA' && mlLt.h === 15 && Math.abs(+mlLt.proj.replace(/^WGA \+/, '') - (mlLt.h + mlLt.m)) < 0.0005 && !/%/.test(mlH), text(mlH).trim());
+    const otPick = T('Overtime', 'Yes', 10, { team: 'game', counts: 'score' }), otSt = S.trackPick(otPick, false, h2, S.cur.game, S.cur.liveBox), otH = S.trackHtml(otPick, false, h2, otSt);
+    check('…a pick the tracker has no running count for (overtime yes / no) keeps its words, with no clock or projection', !!otSt && !otSt.nums && text(otH).trim() === `Live: ${otSt.txt}` && !/class="lt"|projected/.test(otH), text(otH).trim());
+  }
   const sylRiskHtml = S.riskHtml({ ...h2.pred.player_props[1], risk: 'MINUTES WATCH: Sylla has played 31+ minutes in each of his last 5', risk_clear: 68 }, syl), sylRisk = text(sylRiskHtml);
   check('…the moved price is still at work where 1.22 uses it: the hover box\'s chance the risk doesn\'t happen is lower "now" (68% when made, in the D colour — no letter shown; Sylla on 7 points, now under 50% in the F colour)',
     /his last 5 68% that it doesn't happen · now (\d+)%/.test(sylRisk) && +sylRisk.match(/now (\d+)%/)[1] < 50 && /<span class="g-d">68%<\/span> that it doesn't happen · <b>now <span class="g-f">\d+%<\/span><\/b>/.test(sylRiskHtml) && !/class="gr"|\b[A-F][+-]? \d+%/.test(sylRiskHtml), sylRiskHtml);
@@ -273,8 +289,9 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       viaOld.c0 === 70 && viaNew.c0 === undefined && rk(first.pred.team_picks[0], viaOld) != null && rk(first.pred.team_picks[0], viaOld) === rk(h2.pred.team_picks[2], viaNew), { c0: viaOld.c0, olderTab: rk(first.pred.team_picks[0], viaOld), newestTab: rk(h2.pred.team_picks[2], viaNew) }); }
   { // its own number stays its own: on its own tab the older reading's row shows its 72% (in its grade's colour, with its grade's edge), never the halftime reading's 70%
     const d0 = S.cur.data, p0 = S.cur.preds; S.cur.data = first; const rowOld = S.teamRow(first.pred.team_picks[0]); S.cur.data = d0; S.cur.preds = p0;
-    check('…its own number stays its own: the older reading\'s row shows its 72% in the C colour (no letter) with a C edge, not the newer reading\'s 70%, and its line is words only — naming whose numbers price it ("· by the halftime reading")',
-      /<span class="conf g-c">72%<\/span>/.test(rowOld) && !/70%/.test(text(rowOld)) && /^<div class="row e-c"/.test(rowOld) && text(rowOld).includes(`Live: ${viaOld.txt} · by the halftime reading`) && !/when made|% now|meter|class="gr"|C- 72%/.test(rowOld), text(rowOld).slice(0, 200)); }
+    check('…its own number stays its own: the older reading\'s row shows its 72% in the C colour (no letter) with a C edge, not the newer reading\'s 70%, and its line is the halftime reading\'s numbers (has, room for, time left, projected — no %), naming in words whose numbers they are ("· by the halftime reading")',
+      /<span class="conf g-c">72%<\/span>/.test(rowOld) && !/70%/.test(text(rowOld)) && /^<div class="row e-c"/.test(rowOld) && text(rowOld).includes('Live: 25 rebounds so far, room for 13 more · 12:00.0 left · projected 34.600 · by the halftime reading')
+      && text(rowOld).includes(`Live: ${numsTxt(viaNew.nums)} · by the halftime reading`) && !/when made|% now|meter|class="gr"|C- 72%/.test(rowOld) && !/%/.test((rowOld.match(/<div class="trk">.*?<\/div>/) || [''])[0]), text(rowOld).slice(0, 200)); }
   check('a "rest of the game" bet is never re-priced by another reading', S.newerBet(T('Rest of Game Total', 'Under 70.5', 60, { team: 'game' }), false, first) === null);
   check('an earlier reading\'s copy keeps its red cards (soccer)', JSON.stringify(S.snapEarlier({ ...first, reds: [1, 0], pred: first.pred }).reds) === '[1,0]');
   // team numbers: counted one at a time at any size — no jump when "expected more" crosses 30
@@ -331,10 +348,14 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
       byHalf === halfR && !ownHalf && preNow?.by === drift && halfNow?.by === drift && driftNow && !driftNow.by && Math.round(preNow.p * 100) === Math.round(driftNow.p * 100) && Math.round(halfNow.p * 100) === Math.round(driftNow.p * 100),
       { preTab: preNow?.by?.live, halfTab: halfNow?.by?.live, driftTab: driftNow && !driftNow.by });
     const lineOf = (t, r, st) => text(S.trackHtml(t, false, r, st)).trim(), preLines = [S.trackHtml(preR.pred.team_picks[0], false, preR, preNow), S.trackHtml(preR.pred.team_picks[0], false, preR, viaPre)];
-    check('…and the line under each copy is the same words, naming in words whose numbers price it ("· by the halftime reading", then "· by the 41-59 reading"), with no % and no meter; the 41-59 reading\'s own line names none',
-      [preNow, halfNow].every(st => st && lineOf(hRow, halfR, st) === `Live: ${driftNow.txt} · by the 41-59 reading`) && lineOf(preR.pred.team_picks[0], preR, viaPre) === `Live: ${viaPre.txt} · by the halftime reading` && lineOf(hRow, drift, driftNow) === `Live: ${driftNow.txt}`
-      && preLines.every(h => /^<div class="trk"><span class="tl">Live: [^<]*<\/span><span class="dim"> · by the (41-59|halftime) reading<\/span><\/div>$/.test(h) && !/%|meter/.test(h)),
+    check('…and the line under each copy is the same numbers (so far, still needed, time left, projected — "100 so far, needs 36 more · 15:00.0 left · projected 130.750"), naming in words whose numbers price it ("· by the halftime reading", then "· by the 41-59 reading"), with no % and no meter; the 41-59 reading\'s own line names none',
+      lineOf(hRow, drift, driftNow) === 'Live: 100 so far, needs 36 more · 15:00.0 left · projected 130.750' && lineOf(hRow, drift, driftNow) === `Live: ${numsTxt(driftNow.nums)}`
+      && [preNow, halfNow].every(st => st && lineOf(hRow, halfR, st) === `Live: ${numsTxt(driftNow.nums)} · by the 41-59 reading`) && lineOf(preR.pred.team_picks[0], preR, viaPre) === `Live: ${numsTxt(viaPre.nums)} · by the halftime reading`
+      && preLines.every(h => /^<div class="trk"><span class="tl">Live: [^<]*<span class="lt" [^>]*><span class="lc">\d+:\d\d\.\d<\/span> left · projected <b class="lp">\d+\.\d{3}<\/b><\/span><\/span><span class="dim"> · by the (41-59|halftime) reading<\/span><\/div>$/.test(h) && !/%|meter/.test(h)),
       [lineOf(preR.pred.team_picks[0], preR, preNow), lineOf(preR.pred.team_picks[0], preR, viaPre), lineOf(hRow, drift, driftNow)]);
+    check('…the projection is the tracker\'s own expectation: projected − so far is what its words call "expected ~N more" (30.8 at 41-59 with 15:00 left), and the ticker carries it as data-m',
+      /^100 so far, needs 36 more with ~15 min left \(expected ~30\.8 more\)$/.test(driftNow.txt) && Math.abs(+ltOf(S.trackHtml(hRow, false, drift, driftNow)).proj - 100 - +driftNow.txt.match(/expected ~(\d+\.\d) more/)[1]) <= 0.05 + 1e-9
+      && Math.abs(ltOf(S.trackHtml(hRow, false, drift, driftNow)).m - 30.75) < 0.0005, { words: driftNow.txt, ticker: ltOf(S.trackHtml(hRow, false, drift, driftNow)) });
     S.cur.preds = { pre: preR, live: null, half: halfR, live2: null }; S.cur.game = gH; S.cur.livePeriods = [{ label: '1st', awayTeamScore: 30, homeTeamScore: 34 }];
   }
 
@@ -348,7 +369,9 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     S.view.tab = 'props';
     const sylSt = S.liveOf(h2.pred.player_props[1], true, h2), ph = String(S.predHtml()), sylRow = '<div class="row' + (ph.split('<div class="row').find(x => /Sylla/.test(x)) || '');
     check('since 1.22 there is no slipped box: Sylla Under 8.5 has slipped by the rule (70% → under 50%), yet the panel has no "slipped" box, no count, no "and N more", no meter and no "% now"', S.slipOf(h2.pred.player_props[1], sylSt) && !/slipped|slipAll|and \d+ more|class="meter"|% now|now ~/i.test(ph), text(ph).match(/.{0,40}(slipped|and \d+ more|% now).{0,40}/i)?.[0] || 'none');
-    check('…his row keeps the reading\'s 70% in its grade\'s colour (C — no letter anywhere on the panel) and its C edge (no live tone), and its line is in words', /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /<span class="conf g-c">70%<\/span>/.test(sylRow) && !/class="gr"|C- 70%/.test(ph) && new RegExp(`Live: ${syl.txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text(sylRow)), text(sylRow).slice(0, 200));
+    check('…his row keeps the reading\'s 70% in its grade\'s colour (C — no letter anywhere on the panel) and its C edge (no live tone), and its line says how it\'s going in numbers (has 7, must stay under 8.5, 12:00.0 left, projected 9.100 — no %), ticking between reads',
+      /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /<span class="conf g-c">70%<\/span>/.test(sylRow) && !/class="gr"|C- 70%/.test(ph) && text(sylRow).includes('Live: has 7, must stay under 8.5 · 12:00.0 left · projected 9.100')
+      && text(sylRow).includes(`Live: ${numsTxt(sylSt.nums)}`) && ltOf(sylRow)?.t === '1' && !/%/.test((sylRow.match(/<div class="trk">.*?<\/div>/) || [''])[0]), text(sylRow).slice(0, 200));
     check('…and the panel says the picks and grades are as read then — the line under each pick says how it\'s going', /its picks and grades are as read then — the line under each pick says how it's going/.test(text(ph)), (text(ph).match(/Reasons on each card[^.]*\./) || [''])[0]);
     Object.assign(S.cur, { data: keep.data, preds: keep.preds, game: keep.game, liveBox: keep.box, liveTeamBox: keep.tbox, livePeriods: keep.per, phase: keep.phase, gameAt: keep.gameAt }); S.view.tab = keep.tab;
   }
