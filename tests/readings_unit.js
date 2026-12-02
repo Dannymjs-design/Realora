@@ -87,6 +87,10 @@ const clean = txt => !/undefined|NaN|\[object|Infinity/.test(txt);
   check('soccer shots: what ATA allows, and its cards by minute', /allows: 2\.0 shots a match, 2\.0 on target, xG 0\.35/.test(sh) && /cards: 1\.0 a match \(opponents 0\.0\), 100% of its own before half-time/.test(sh), (sh.match(/cards: [^\n]*/) || [''])[0].slice(0, 160));
   const hs = sec(txt, 'HOW THE SCORES CAME');
   check('soccer set pieces: ATA\'s 4 goals — corner kick 4; 2 conceded from penalties; set-piece count 4 of 4', /ATA \(2 games played by play\): its 4 scores — corner kick 4, right-footed 2/.test(hs) && /the 2 it conceded — penalty 2/.test(hs) && /set pieces and penalties[^\n]*: 4 of its 4, 2 of the 2 conceded/.test(hs), hs.trim().split('\n').slice(1).join(' / ').slice(0, 300));
+  { // Real tags where a shot went in too (#bottomcorner): that's an open-play finish, not a corner kick
+    const feedB = opp => { const f = feed(opp); f.plays[2] = { ...f.plays[2], tags: [9410] }; return f; };
+    const hb = sec(run({ ...d, extra: { ...d.extra, pbp: { 100: S.pbpSummary(feedB(900), 'soccer'), 101: S.pbpSummary(feedB(901), 'soccer') }, tags: { ...d.extra.tags, 9410: ['bottomcorner', 'Bottom-corner', 1200] } } }, 'soccer', game), 'HOW THE SCORES CAME');
+    check('soccer set pieces: a #bottomcorner goal (where an open-play shot went in) is no set piece — 2 of its 4', /its 4 scores — [^\n]*bottom-corner 2/.test(hb) && /set pieces and penalties[^\n]*: 2 of its 4, 2 of the 2 conceded/.test(hb), hb.trim().split('\n').slice(1).join(' / ').slice(0, 300)); }
   const tg = sec(txt, "REAL'S PLAY TAGS");
   check('soccer tags: Real\'s own labels with how often those plays scored', /ATA per game over its last 2[^\n]*Corner kick 2\.0 \(100% scored\) \[opp 0\.0\]/.test(tg), (tg.match(/ATA per game[^\n]*/) || [''])[0].slice(0, 220));
   // live: tonight's changes show up, and the shots so far
@@ -247,6 +251,15 @@ const heads = txt => [...txt.matchAll(/\n# ([A-Z][^(\n]*?)(?: \(|\n)/g)].map(m =
   const sa = sec(txt, 'STEALS & ASSISTS SPREAD');
   check('steals: 8.3 a game (8–10) — Five 36% (out tonight), One 28%, then Two / Three / Six 12%', /steals 8\.3 a game \(8–10\) — ATA Five \[Out tonight\] 36% \(3\.0 a game in 6, 2\+ in 6\), ATA One 28% \(2\.3 a game in 6, 2\+ in 6\), ATA Two 12% \(1\.0 a game in 6\)/.test(sa), (sa.match(/steals[^\n]*/) || [''])[0]);
   check('assists: 25.0 a game — One 32%, Two 20%, Five 16%, Three 12%, Four and Six 8%; 4% spread over 1 other ("5+ in 0" left out)', /assists 25\.0 a game \(25–25\) — ATA One 32% \(8\.0 a game in 6, 5\+ in 6\), ATA Two 20%[^\n]*ATA Six 8% \(2\.0 a game in 6\) · 4% spread over 1 other/.test(sa) && !/\+ in 0\b/.test(sa), (sa.match(/assists[^\n]*/) || [''])[0]);
+  { // a player back for only the newest 3 of the 6 (3 steals, 3 assists a game): his share is of the team's in those 3 games — not of all 6,
+    // where he would read 15% of the steals and fall under 8% of the assists, out of the list
+    const nu = pl(A * 100 + 8, 'ATA New', 'G'), deep2 = {};
+    for (const [id, full] of Object.entries(deep)) deep2[id] = { ...full, playerBoxScores: [...full.playerBoxScores, ...(+id <= 102 ? [{ playerId: nu.id, teamId: A, player: nu, started: 0, minutes: 20, didNotPlay: false, statValues: sv({ min: 20, pts: 8, stl: 3, ast: 3, pf: 1 }) }] : [])] };
+    const sa2 = sec(run({ ...d, deep: deep2 }, 'nba', game), 'STEALS & ASSISTS SPREAD');
+    // steals: his 9 of the 35 in his 3 games (13, 11, 11) = 26%; assists: 9 of 84 (28 a game) = 11%
+    check('steals & assists: a player who missed games is shared out of the team\'s numbers in the games he played (26% of the steals in his 3, listed for assists at 11%)',
+      /steals 9\.8 a game \(8–13\) — [^\n]*ATA New 26% \(3\.0 a game in 3, 2\+ in 3\)/.test(sa2) && /assists 26\.5 a game \(25–28\) — [^\n]*ATA New 11% \(3\.0 a game in 3\)/.test(sa2), sa2.trim().split('\n').slice(1).join(' / '));
+  }
   const hd = heads(txt);
   check('1.25 nba: no heading appears twice (the new ones sit beside the existing sections)', hd.length === new Set(hd).size && ['HALVES & LEAD SWINGS', 'MINUTES BY GAME SCRIPT', 'THREE-POINT VARIANCE & FREE THROWS', 'STEALS & ASSISTS SPREAD', 'MINUTES WATCH', 'THREES, FREE THROWS & WHERE POINTS COME FROM'].every(h => hd.includes(h)), hd);
 }

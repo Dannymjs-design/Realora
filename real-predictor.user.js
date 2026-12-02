@@ -888,7 +888,9 @@
       if (p.primaryPlayerId) { const q = ((pl[p.primaryPlayerId] ||= {})[t] ||= [0, 0]); q[0]++; q[1] = Math.round((q[1] + val) * 10) / 10; }
     }
     const out = { a: g.awayTeamId, h: g.homeTeamId, P: maxP, S, pl, ended: isEnded(g) };
-    try { Object.assign(out, pbpExtras(plays, g, sport)); } catch (e) { note('Play-by-play detail could not be read', errLine(e)); }
+    // (stateExtras also gets Real's 'Period' plays — the end of each half carries its last added minute, 45:4 / 90:12 — when they have a place in the order)
+    const all = STATE_CK[sport] ? P.filter(p => p.type !== 'Period' || (p.sequence != null && Number.isFinite(+p.sequence))).sort((x, y) => (+x.sequence || 0) - (+y.sequence || 0)) : null;
+    try { Object.assign(out, pbpExtras(all ? Object.assign(plays.slice(), { all }) : plays, g, sport)); } catch (e) { note('Play-by-play detail could not be read', errLine(e)); }
     if (STATE_CK[sport]) out.stv = 1; // (1.25: read with the score states — set even when they couldn't be read, so a saved game is never asked for again because of it)
     // scoring droughts, runs and the last minutes (basketball): from every scoring play's clock time
     if (hoops && scoring.length) {
@@ -1037,7 +1039,7 @@
         if (shot && !/own goal/i.test(lab)) {
           const xg = xgOf(p), dist = +p.distance, np = ai.numPasses == null ? NaN : +ai.numPasses;
           const S2 = (X.sh ||= [0, 0, 0, 0, 0, 0, 0, 0, 0]); // shots, on target, goals, shots with an xG, xG sum, big chances (xG 0.3+), from 18 yards or closer, headers, best single chance
-          S2[0]++; if (t !== 'ShotOffTarget') S2[1]++; if (t === 'Goal') S2[2]++;
+          S2[0]++; if (t === 'Goal' || (t !== 'ShotOffTarget' && !/blocked/i.test(lab))) S2[1]++; if (t === 'Goal') S2[2]++; // (a blocked shot is typed ShotOnGoal — "28-yd shot blocked" — but Real's own sot leaves it out)
           if (xg != null) { S2[3]++; S2[4] = r3(S2[4] + xg); if (xg >= 0.3) S2[5]++; S2[8] = Math.max(S2[8], r3(xg)); }
           if (Number.isFinite(dist) && dist <= 18) S2[6]++; if (/header/i.test(lab)) S2[7]++;
           (X.q ||= [0, 0, 0, 0, 0, 0])[q]++; if (xg != null) { const QX = (X.qx ||= [0, 0, 0, 0, 0, 0]); QX[q] = r3(QX[q] + xg); }
@@ -1074,12 +1076,13 @@
     if (hoops && Object.keys(clp).length) out.clp = clp;
     // (1.25) soccer and hockey: the score state of every shot, checkpoints, every goal with its scorer, penalties — in its own try, so a
     // feed it can't read still keeps everything above
-    if (STATE_CK[sport]) try { Object.assign(out, stateExtras(plays, g, sport)); } catch (e) { note('Play-by-play detail could not be read', `score states: ${errLine(e)}`); }
+    if (STATE_CK[sport]) try { Object.assign(out, stateExtras(plays.all || plays, g, sport)); } catch (e) { note('Play-by-play detail could not be read', `score states: ${errLine(e)}`); }
     return out;
   }
   /* ---------- (1.25) the score state of every shot (soccer, hockey), added to a game's play-by-play summary by pbpExtras:
      st — per side, five score states from that side's view [behind 2+, behind 1, level, ahead 1, ahead 2+]:
-          m minutes spent in it (regulation only; soccer's added time folded into 45' / 90'), s shots (hockey: shots on goal),
+          m minutes spent in it (regulation only; soccer's added time — Real's clock stops at 45' / 90' and its 'seconds' are the added
+          minute — is credited to the state it was played in, so these are real minutes), s shots (hockey: shots on goal),
           o on target (soccer), x xG (soccer), g goals scored in it (each shot and goal counted in the state before it)
      sn — checkpoints [minute, away score, home score, away xG / shots on goal so far, home …] at 15/30/45/60/75' (hockey 20/40/50/55')
      rf — regulation score, cf — xG (soccer) / shots on goal (hockey) over regulation, tn — minutes covered (live: so far)
@@ -1103,6 +1106,7 @@
     const z5 = () => [0, 0, 0, 0, 0], one = () => ({ m: z5(), s: z5(), o: z5(), x: z5(), g: z5() });
     const st = { a: one(), h: one() }, sc = [0, 0], cum = [0, 0], sn = [], gl = [], pk = [];
     let t0 = 0, k = 0;
+    const addSeen = [0, 0, 0]; // soccer: the added minute reached in each half so far
     const idx = s => { const df = s === 'a' ? sc[0] - sc[1] : sc[1] - sc[0]; return df <= -2 ? 0 : df === -1 ? 1 : df === 0 ? 2 : df === 1 ? 3 : 4; };
     const pass = t => { // the clock runs on to minute t at the current score
       t = Math.max(t0, Math.min(REG, t));
@@ -1112,11 +1116,16 @@
     for (const p of plays) {
       const t = clk(p); if (t == null) continue;
       pass(t);
+      if (soc) { // added time: 45:4 is the 4th added minute of the 1st half — the minutes since the last one seen go to the score state they were played in
+        const per = +p.period || 1, mm = +p.timeRemainingMinutes || 0, add = mm >= (per === 1 ? 45 : 90) ? Math.min(30, +p.timeRemainingSeconds || 0) : 0;
+        if (add > addSeen[per]) { for (const s of ['a', 'h']) st[s].m[idx(s)] += add - addSeen[per]; addSeen[per] = add; }
+      }
+      if (String(p.type || '') === 'Period') continue; // (the end of a half: its clock only)
       const s = sideOf(p.teamId), type = String(p.type || ''), lab = String(p.label || ''), pts = +p.points || 0;
       if (s) {
         const shot = soc ? (type === 'ShotOnGoal' || type === 'ShotOffTarget' || type === 'Goal') && !/own goal/i.test(lab) : type === 'ShotOnGoal' || type === 'Goal';
         const X = st[s], i = idx(s), xg = soc ? xgOf(p) : null;
-        if (shot) { X.s[i]++; if (soc) { if (type !== 'ShotOffTarget') X.o[i]++; if (xg != null) { X.x[i] = r3(X.x[i] + xg); cum[s === 'a' ? 0 : 1] += xg; } } else cum[s === 'a' ? 0 : 1]++; }
+        if (shot) { X.s[i]++; if (soc) { if (type === 'Goal' || (type !== 'ShotOffTarget' && !/blocked/i.test(lab))) X.o[i]++; /* (blocked: typed ShotOnGoal, not on target in Real's sot) */ if (xg != null) { X.x[i] = r3(X.x[i] + xg); cum[s === 'a' ? 0 : 1] += xg; } } else cum[s === 'a' ? 0 : 1]++; }
         const dist = +p.distance;
         if (soc && (shot || /penalt/i.test(type)) && !/shoot-?out/i.test(lab) && (/penalt/i.test(lab) || /penalt/i.test(type) || (xg != null && xg >= 0.7 && xg <= 0.82 && dist >= 11 && dist <= 13)))
           pk.push([s, p.primaryPlayerId || null, type === 'Goal' ? 1 : 0, Math.round(t)]);
@@ -1945,7 +1954,7 @@
         for (const x of Object.values(d.extra.pbp)) { if (!x || !x.sc || (x.a !== tid && x.h !== tid)) continue; ng++; const me = x.a === tid ? 'a' : 'h';
           for (const [, s2, , tags, dist] of x.sc) { const mine = s2 === me, acc = mine ? f : a; if (mine) { nf++; if (dist > 0) df.push(dist); } else { na++; if (dist > 0) da.push(dist); } for (const t of tags || []) { const h = TG[t]?.[0]; if (h && !skip.test(h)) { acc[h] = (acc[h] || 0) + 1; nice[h] = TG[t][1] || h; } } } }
         if (!ng || nf + na < 3) continue;
-        const top = acc => Object.entries(acc).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([h, c]) => `${String(nice[h] || h).toLowerCase()} ${c}`).join(', ') || '-', setp = acc => Object.entries(acc).filter(([h]) => /corner|freekick|penalt|setpiece|throwin/i.test(h)).reduce((x, [, c]) => x + c, 0);
+        const top = acc => Object.entries(acc).sort((x, y) => y[1] - x[1]).slice(0, 14).map(([h, c]) => `${String(nice[h] || h).toLowerCase()} ${c}`).join(', ') || '-', setp = acc => Object.entries(acc).filter(([h]) => /corner ?kick|freekick|penalt|setpiece|throwin/i.test(h)).reduce((x, [, c]) => x + c, 0);
         HL.push(`${tk(tid)} (${ng} games played by play): its ${nf} scores — ${top(f)}${df.length ? ` · average distance ${f1(avg(df))}` : ''}\n  the ${na} it conceded — ${top(a)}${da.length ? ` · average distance ${f1(avg(da))}` : ''}${sport === 'soccer' ? `\n  set pieces and penalties (corner, free kick, penalty tags): ${setp(f)} of its ${nf}, ${setp(a)} of the ${na} conceded` : sport === 'nhl' ? `\n  special situations (power-play, short-handed, empty-net tags): for ${Object.entries(f).filter(([h]) => /powerplay|shorthand|emptynet/i.test(h)).map(([h, c]) => `${String(nice[h] || h).toLowerCase()} ${c}`).join(', ') || 'none'} · against ${Object.entries(a).filter(([h]) => /powerplay|shorthand|emptynet/i.test(h)).map(([h, c]) => `${String(nice[h] || h).toLowerCase()} ${c}`).join(', ') || 'none'}` : ''}`);
       }
       if (HL.length) L.push(`\n# HOW THE SCORES CAME (Real's own tags on every scoring play of the recent games — ${sport === 'soccer' ? 'corners, free kicks, penalties, headers, shots from distance, counters: for corners and set-piece lines, penalty risk, and which defenders and forwards the goals run through' : sport === 'nhl' ? 'power play, empty net, tips, one-timers, rebounds: for team totals, power-play scoring, and late empty-net goals that push totals over' : 'the kinds of scoring plays each side makes and gives up'})\n` + HL.join('\n'));
@@ -2071,21 +2080,18 @@
             const out = [];
             for (const [k, word, many] of [['stl', 'steals', 2], ['ast', 'assists', 5]]) {
               const by = new Map(), tot = [];
-              for (const g of gs) {
-                let t = 0;
-                for (const b of (g.full.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b))) {
-                  const v = firstNum(statMap(b.statValues)[k]); if (v == null) continue;
-                  t += v; const e = by.get(pidOf(b)) || { id: pidOf(b), name: nameOf(b.player), v: 0, gp: 0, many: 0 }; e.v += v; e.gp++; if (v >= many) e.many++; by.set(pidOf(b), e);
-                }
+              for (const g of gs) { // (a player's share is of his team's in the games he played — e.T — not of every game read: one back from injury for the last 3 of 10 is his share in those 3)
+                const rows = (g.full.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b)).map(b => [b, firstNum(statMap(b.statValues)[k])]).filter(r => r[1] != null), t = sum(rows.map(r => r[1]));
+                for (const [b, v] of rows) { const e = by.get(pidOf(b)) || { id: pidOf(b), name: nameOf(b.player), v: 0, gp: 0, many: 0, T: 0 }; e.v += v; e.T += t; e.gp++; if (v >= many) e.many++; by.set(pidOf(b), e); }
                 tot.push(t);
               }
               const T = sum(tot); if (!T) continue;
-              const list = [...by.values()].sort((x, y) => y.v - x.v), top = list.filter(e => e.v / T >= 0.08).slice(0, 6), rest = T - sum(top.map(e => e.v)), restN = list.filter(e => !top.includes(e) && e.v > 0).length;
-              out.push(`${word} ${f1(T / n)} a game (${Math.min(...tot)}–${Math.max(...tot)}) — ${top.map(e => `${e.name}${outTonight(e.id)} ${pct(e.v, T)} (${f1(e.v / e.gp)} a game in ${e.gp}${e.many ? `, ${many}+ in ${e.many}` : ''})`).join(', ')}${rest > 0 ? ` · ${pct(rest, T)} spread over ${restN} other${restN === 1 ? '' : 's'}` : ''}`);
+              const list = [...by.values()].sort((x, y) => y.v - x.v), top = list.filter(e => e.T && e.v / e.T >= 0.08).slice(0, 6), rest = T - sum(top.map(e => e.v)), restN = list.filter(e => !top.includes(e) && e.v > 0).length;
+              out.push(`${word} ${f1(T / n)} a game (${Math.min(...tot)}–${Math.max(...tot)}) — ${top.map(e => `${e.name}${outTonight(e.id)} ${pct(e.v, e.T)} (${f1(e.v / e.gp)} a game in ${e.gp}${e.many ? `, ${many}+ in ${e.many}` : ''})`).join(', ')}${rest > 0 ? ` · ${pct(rest, T)} spread over ${restN} other${restN === 1 ? '' : 's'}` : ''}`);
             }
             if (out.length) SA.push(`${tk(tid)} (last ${n} read in full): ${out.join('\n  ')}`);
           }
-          if (SA.length) L.push(`\n# STEALS & ASSISTS SPREAD (basketball: how each side's steals and assists divide among its players over the games read in full — a team's steals or assists live with one or two players or are spread thin; for steals and assists props, the team numbers, and who picks up the share of a player who is out)\n` + SA.join('\n'));
+          if (SA.length) L.push(`\n# STEALS & ASSISTS SPREAD (basketball: how each side's steals and assists divide among its players over the games read in full (a player's % is his share of the team's in the games he played; "spread over" is of all the games) — a team's steals or assists live with one or two players or are spread thin; for steals and assists props, the team numbers, and who picks up the share of a player who is out)\n` + SA.join('\n'));
         } catch (e) { note('A reading section crashed', `STEALS & ASSISTS SPREAD: ${errLine(e)}`); }
       }
     }
@@ -2586,7 +2592,11 @@
     const scoreAt = (r, m) => { let u = 0, t = 0; for (const x of r.goals) { if (x.m > m) break; if (x.us) u++; else t++; } return [u, t]; };
     // each side's last games play by play (PBP_GAMES), with the score-state numbers (stateExtras); a summary saved before 1.25 has none
     const pbpOf = tid => Object.values(d.extra?.pbp || {}).filter(sm => sm && sm.st && (sm.a === tid || sm.h === tid)).map(sm => ({ sm, me: sm.a === tid ? 'a' : 'h', op: sm.a === tid ? 'h' : 'a' }));
-    const nowP = d.live && d.extra?.pbpNow?.st ? d.extra.pbpNow : null;
+    // tonight's feed summary only while its regulation score is the game's own: the all-plays feed is read before the players' logs,
+    // splits and run()'s refresh (or is the last reading's, when the quick path's read failed) — a goal since then leaves its score
+    // state behind LIVE NOW, so no TONIGHT line then (soccer's extra time too: rf leaves its goals out)
+    const nowRaw = d.live && d.extra?.pbpNow?.st ? d.extra.pbpNow : null, gsc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0];
+    const nowP = nowRaw && (nowRaw.rf || [0, 0]).every((v, j) => v === gsc[j]) ? nowRaw : null;
     const STATES = ['behind by 2+', 'behind by 1', 'level', 'ahead by 1', 'ahead by 2+'];
     const stateOf = df => (df <= -2 ? 0 : df === -1 ? 1 : df === 0 ? 2 : df === 1 ? 3 : 4);
     const per = (n, mins, unit) => (mins >= (soc ? 30 : 20) ? (n * unit) / mins : NaN); // a rate per `unit` minutes, once there are enough minutes to say
@@ -2682,12 +2692,12 @@
         const pool2 = (pools.pbp || []).filter(sm => sm?.st);
         if (pool2.length >= 10) { const o = stSum(pool2.flatMap(sm => [{ sm, me: 'a' }, { sm, me: 'h' }]), 'me'), t = [0, 1, 2, 3, 4].map(i => fmt(o, i)).filter(Boolean); if (t.length) TP.push(`All soccer matches on file play by play (${pool2.length}) — per 15 minutes: ${t.join(' · ')}`); }
         if (nowP) for (const s of ['a', 'h']) { const X = nowP.st[s], sc = nowP.rf || [0, 0], i = stateOf(s === 'a' ? sc[0] - sc[1] : sc[1] - sc[0]); if (X) TP.push(`TONIGHT — ${tk(nowP[s])} is ${STATES[i]} (${sc[s === 'a' ? 0 : 1]}-${sc[s === 'a' ? 1 : 0]}); in that state tonight: ${X.s[i]} shots, ${X.o[i]} on target, xG ${f2(X.x[i])} in ${Math.round(X.m[i])}'${X.m[i] >= 10 ? ` (${f1((X.s[i] * 15) / X.m[i])} shots per 15')` : ''}`); }
-        if (TP.length) L.push(`\n# TRAILING-SIDE PRESSURE (soccer, from every shot: shots, shots on target and xG per 15 minutes by the score — behind by 2+, behind by 1, level, ahead by 1, ahead by 2+ — for each side and what it allows; a side behind pushes, a side ahead sits deeper. For shots and shots-on-target lines and the trailing side's goals; live, project the rest of the match from the rate in tonight's score state, not the whole-match average)\n` + TP.join('\n'));
+        if (TP.length) L.push(`\n# TRAILING-SIDE PRESSURE (soccer, from every shot: shots, shots on target and xG per 15 minutes by the score (real minutes: added time counted in the score state it was played in) — behind by 2+, behind by 1, level, ahead by 1, ahead by 2+ — for each side and what it allows; a side behind pushes, a side ahead sits deeper. For shots and shots-on-target lines and the trailing side's goals; live, project the rest of the match from the rate in tonight's score state, not the whole-match average)\n` + TP.join('\n'));
       } catch (e) { crashed('TRAILING-SIDE PRESSURE', e); }
 
       // ---------------- PENALTIES & SET-PIECE TAKERS
       try {
-        const PK = [], SP_RE = { penalty: /penalt/i, 'free kick': /free ?kick/i, corner: /corner/i, header: /header|head/i };
+        const PK = [], SP_RE = { penalty: /penalt/i, 'free kick': /free ?kick/i, corner: /corner ?kick/i, header: /header|head/i }; // (corner KICK: Real also tags where a shot went in — #bottomcorner — on open-play goals)
         for (const tid of d.teamIds) {
           const rows = Object.values(d.extra?.pbp || {}).filter(sm => sm && (sm.a === tid || sm.h === tid) && (sm.pk || sm.gl));
           if (rows.length < 2) continue;
@@ -2718,13 +2728,15 @@
 
       // ---------------- KEEPERS VS EXPECTED
       try {
+        // Real's box gives xGOTA 0 where a league has no xGOT (Liga MX: both keepers 'ga 2, save 1, xGOTA 0'); a goal or a save always carries xGOT above 0, so a 0 beside one is missing, not a number
+        const noXgot = m => firstNum(m.xGOTA) === 0 && ((firstNum(m.ga) || 0) > 0 || (firstNum(m.save) || 0) > 0);
         const KP = [], isGK = b => { const m = statMap(b.statValues); return /^(G|GK|GKP|goalkeeper)$/i.test(String(b.position || b.player?.position || '')) || m.xGOTA != null || m.save != null; };
         for (const tid of d.teamIds) {
           const by = {}, games = deepOf(tid);
           for (const x of games) {
             const gk = (x.full.playerBoxScores || []).filter(b => b.teamId === tid && isGK(b)).map(b => ({ b, m: statMap(b.statValues) })).sort((p, q) => (toMin(q.m.min) || +q.b.minutes || 90) - (toMin(p.m.min) || +p.b.minutes || 90))[0];
             if (!gk) continue;
-            const sv = firstNum(gk.m.save), ga = firstNum(gk.m.ga) ?? x.them, xgot = firstNum(gk.m.xGOTA), e = (by[pidOf(gk.b)] ||= { name: nameOf(gk.b.player) || who[pidOf(gk.b)] || 'keeper', n: 0, sv: 0, ga: 0, xg: 0, nx: 0, gaX: 0, last: [] });
+            const sv = firstNum(gk.m.save), ga = firstNum(gk.m.ga) ?? x.them, xgot0 = firstNum(gk.m.xGOTA), xgot = xgot0 === 0 && ((ga || 0) > 0 || (sv || 0) > 0) ? null : xgot0, e = (by[pidOf(gk.b)] ||= { name: nameOf(gk.b.player) || who[pidOf(gk.b)] || 'keeper', n: 0, sv: 0, ga: 0, xg: 0, nx: 0, gaX: 0, last: [] });
             e.n++; e.sv += sv || 0; e.ga += ga || 0; if (xgot != null) { e.xg += xgot; e.nx++; e.gaX += ga || 0; } if (e.last.length < 5) e.last.push(xgot != null ? xgot - (ga || 0) : null);
           }
           const list = Object.entries(by).sort((a, b) => b[1].n - a[1].n);
@@ -2732,7 +2744,7 @@
           const lines = list.map(([pid, e], k) => {
             const faced = e.sv + e.ga, prev = e.xg - e.gaX, l5 = e.last.filter(v => v != null);
             // his whole season, from his own game log when he is one of the key players
-            const ki = (d.key || []).findIndex(p => p.id === +pid), log = ki >= 0 ? (d.feeds?.[ki]?.playerBoxScores || []).filter(b => b.played !== false && !b.didNotPlay).map(b => statMap(b.statValues)).filter(m => m.xGOTA != null) : [];
+            const ki = (d.key || []).findIndex(p => p.id === +pid), log = ki >= 0 ? (d.feeds?.[ki]?.playerBoxScores || []).filter(b => b.played !== false && !b.didNotPlay).map(b => statMap(b.statValues)).filter(m => m.xGOTA != null && !noXgot(m)) : [];
             const sGa = sum(log.map(m => firstNum(m.ga))), sX = sum(log.map(m => firstNum(m.xGOTA))), sSv = sum(log.map(m => firstNum(m.save)));
             return `${k ? '  ' : ''}${e.name} (${e.n} of the last ${games.length} read in full): conceded ${e.ga}${e.nx ? ` from ${f1(e.xg)} xGOT faced${e.nx < e.n ? ` (xGOT in ${e.nx})` : ''} → ${sg(prev)} goals prevented (${sg(prev / e.nx, 2)} a match)` : ''} · saved ${of(e.sv, faced)} on target · faces ${f1(faced / e.n)} on target a match`
               + `${l5.length >= 3 ? ` · last ${l5.length}: ${l5.map(v => sg(v)).join(', ')}` : ''}${log.length >= 5 ? ` · season (his game log, ${log.length} matches): conceded ${sGa} from ${f1(sX)} xGOT (${sg(sX - sGa)}), ${f1(sSv / log.length)} saves a match` : ''}${e.nx >= 3 && Math.abs(prev / e.nx) >= 0.3 ? ` — ${prev > 0 ? 'stopping far more than expected: that tends to fade' : 'conceding far more than expected: that tends to bounce back'}` : ''}`;
@@ -2844,7 +2856,7 @@
       for (const tid of d.teamIds) { const rows = Object.values(d.extra?.pbp || {}).filter(sm => sm?.gl && (sm.a === tid || sm.h === tid)); if (rows.length < 2) continue; let f = 0, a = 0; for (const sm of rows) for (const [, s, , tags] of sm.gl) if (tagIs(tags, /empty.?net/i)) { if (s === (sm.a === tid ? 'a' : 'h')) f++; else a++; } LT.push(`${tk(tid)} empty-net goals (last ${rows.length} play by play, Real's tags): scored ${f}, allowed ${a}`); }
       // live: the goals still to come from this minute, in each side's games
       const nowF = d.live ? d.flow?.now : null;
-      if (nowF && nowF.xNow > 0.05 && nowF.xNow < 1) {
+      if (nowF && !(+game.period > 3) && nowF.xNow > 0.05 && nowF.xNow < 1) { // (not in overtime: Real's momentum axis calls it P4 and reads it as part of the game, but regulation is over and the next goal ends it)
         const m = nowF.xNow * REG, sc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0], gap = Math.abs(sc[0] - sc[1]);
         const lines = d.teamIds.map(tid => {
           const rows = flowOf(tid); if (rows.length < 5) return null;
@@ -4843,14 +4855,18 @@ Answer with the JSON object described by the response format.`;
   /** 1.25 — the readings the misses asked for that are built now. One row each: the sports the section runs in, the section (its "# "
    *  heading), and the names the reviews asked for it under ("|" between them). The names are read as readingKey writes them — the game's
    *  sides as TEAM / PLAYER, every number as N — so "2ND" here also reads "SECOND" and "NND" (from "2nd"), "1ST" / "3RD" / "4TH" likewise,
-   *  "3PT" reads "THREE-POINT", "3-POINT" ("N-POINT") and "3PT"; a "-" is a hyphen, a space or nothing. The section's own name counts too.
-   *  noteFix counts such an ask as "would have warned" for that section (the review should weigh it more), not as a reading to build; a
-   *  record kept from before is moved over once (fixBuilt; L.fix.v = FIX_BUILT_V — add rows and raise it when more asks are built). An ask
+   *  "3PT" reads "THREE-POINT", "3-POINT" ("N-POINT") and "3PT"; a "-" is a hyphen, a space or nothing. An alias is the whole name (a
+   *  side's "TEAM" / "PLAYER" before it allowed): "TARGET SHARE VS ZONE COVERAGE" or "COMEBACKS AWAY FROM HOME" ask for something narrower
+   *  that nothing builds, and stay asks. The section's own name counts too, but only for a record older than the row (`since`, the
+   *  FIX_BUILT_V the row came in): later, an ask under the section's own name was made with the section in the briefing — take it deeper.
+   *  noteFix counts such an ask as "would have warned" for that section (the review should weigh it more), not as a reading to build;
+   *  getLearn moves a record's asks over (fixBuilt) on every load, so an ask an old tab wrote after the move goes too (L.fix.v: the
+   *  FIX_BUILT_V the record was last moved under — add rows with the next `since` and raise it when more asks are built). An ask
    *  nothing here covers stays an ask. */
   const FIX_BUILT_V = 1;
   const FIX_BUILT = [
     // basketball
-    ['hoops', 'MINUTES BY GAME SCRIPT', 'BLOWOUT MINUTES | MINUTES IN (CLOSE|BLOWOUT|ONE-SIDED) GAMES | CLOSE-GAME MINUTES | MINUTES PROJECTION | GARBAGE-TIME MINUTES'],
+    ['hoops', 'MINUTES BY GAME SCRIPT', 'BLOWOUT MINUTES( DECAY)? | MINUTES IN (CLOSE|BLOWOUT|ONE-SIDED) GAMES | CLOSE-GAME MINUTES | GARBAGE-TIME MINUTES'],
     ['hoops', 'THREE-POINT VARIANCE & FREE THROWS', '3PT( SHOOTING)? (VARIANCE|DEPENDENCE|RELIANCE|VOLATILITY) | FT RATE ALLOWED | FREE-THROW RATE ALLOWED | FOUL DISCIPLINE'],
     ['hoops', 'STEALS & ASSISTS SPREAD', 'STEALS? (DISTRIBUTION|SHARE|CONCENTRATION) | ASSISTS? (SHARE|DISTRIBUTION|CONCENTRATION)'],
     // basketball and football
@@ -4867,23 +4883,26 @@ Answer with the JSON object described by the response format.`;
     ['nhl', 'SHOT VOLUME & SCORE STATE', 'SHOT SHARE( BY (THE )?SCORE( STATE)?)? | SHOT SUPPRESSION | SHOT-VOLUME( TREND)? | SHOTS? BY (THE )?SCORE( STATE)? | BLOCK(ED SHOTS?)? VOLUME | TRAILING OFFENSE'],
     ['nhl', 'SPECIAL TEAMS MATCHUP', '(PP|POWER-PLAY) (CONVERSION|MATCHUP|EFFICIENCY)( VS (PK|PENALTY KILL))? | PP VS PK | SPECIAL-TEAMS (MATCHUP|EDGE)'],
     ['nhl', 'LATE GOALS & EMPTY NETS', 'REMAINING-GOALS( PACE)? | EMPTY-NET( GOALS?| RATE)? | EMPTY-NETTERS? | LATE GOALS | 3RD-PERIOD (SCORING|GOALS)'],
-  ].map(([inS, to, asked]) => {
+  ].map(([inS, to, asked, since = 1]) => {
     const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'] };
     const src = asked.replace(/\s*\|\s*/g, '|').replace(/-/g, '[- ]?')
       .replace(/\b3PT\b/g, '(?:THREE|N|3)[- ]?(?:POINT|PT)S?').replace(/\b1ST\b/g, '(?:FIRST|NST|1ST)').replace(/\b2ND\b/g, '(?:SECOND|NND|2ND)')
       .replace(/\b3RD\b/g, '(?:THIRD|NRD|3RD)').replace(/\b4TH\b/g, '(?:FOURTH|NTH|4TH)');
-    return { sports: new Set(inS.split(' ').flatMap(g => FIX_SPORTS[g])), to, re: new RegExp(`^${to.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$|\\b(?:${src})\\b`) };
+    return { sports: new Set(inS.split(' ').flatMap(g => FIX_SPORTS[g])), to, since, re: new RegExp(`^(?:(?:TEAM|PLAYER)'?S? )?(?:${src})$`) };
   });
-  /** The built section that covers a reading a review asked for (its name as readingKey writes it), in this sport — null when none does. */
-  const fixCover = (name, sport) => { const k = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(); return (k && FIX_BUILT.find(b => b.sports.has(sport) && b.re.test(k))?.to) || null; };
-  /** Moves a record's asks that a built section now covers (FIX_BUILT) into "would have warned" under that section, their counts kept —
-   *  once per record (L.fix.v), so the 🔧 report and the next readings stop asking for what is built. Returns the names moved. */
+  /** The built section that covers a reading a review asked for (its name as readingKey writes it), in this sport — null when none does.
+   *  `from`: the FIX_BUILT_V a record was last moved under — a section's own name counts only for rows newer than that (see above). */
+  const fixCover = (name, sport, from = 0) => { const k = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(); return (k && FIX_BUILT.find(b => b.sports.has(sport) && (k === b.to ? b.since > from : b.re.test(k)))?.to) || null; }; // ("SCORING BURSTS" is an alias of its own section too: the name itself goes by `since` alone)
+  /** Moves a record's asks that a built section now covers (FIX_BUILT) into "would have warned" under that section, their counts kept,
+   *  so the 🔧 report and the next readings stop asking for what is built. Run on every load (getLearn): an alias is moved whenever it
+   *  turns up; a section's own name only by the rows newer than the record's mark (L.fix.v), so a take-deeper ask is never moved. Returns
+   *  the names moved. */
   function fixBuilt(L, sport) {
     const F = L?.fix;
     if (!F) return [];
-    const moved = [], into = new Set();
+    const moved = [], into = new Set(), from = +F.v || 0;
     for (const [name, e] of Object.entries(F.add || {})) {
-      const to = fixCover(name, sport);
+      const to = fixCover(name, sport, from);
       if (!to) continue;
       const w = ((F.warned ||= {})[to] ||= { n: 0 });
       w.n += +e?.n || 0;
@@ -4891,7 +4910,7 @@ Answer with the JSON object described by the response format.`;
       delete F.add[name]; moved.push(name); into.add(to);
     }
     const ent = Object.entries(F.warned || {}); // (at most 80 names, as noteFix keeps them — never the ones just moved in)
-    if (ent.length > 80) F.warned = Object.fromEntries(ent.sort((x, y) => into.has(y[0]) - into.has(x[0]) || y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 80));
+    if (into.size && ent.length > 80) F.warned = Object.fromEntries(ent.sort((x, y) => into.has(y[0]) - into.has(x[0]) || y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 80));
     F.v = FIX_BUILT_V;
     return moved;
   }
@@ -4909,9 +4928,10 @@ Answer with the JSON object described by the response format.`;
       L.calibV = CALIB_V; gs(learnKey(sport), L);
     }
     L.calibV = CALIB_V;
-    if (L.fix && (+L.fix.v || 0) < FIX_BUILT_V) { // (1.25: the asks for readings built since go, once per record, to the section that covers them)
-      try { fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
-      L.fix.v = FIX_BUILT_V; gs(learnKey(sport), L);
+    if (L.fix) { // (1.25: the asks for readings built since go to the section that covers them — on every load, so one an old tab wrote later goes too; saved only when something moved or the mark was behind)
+      const v0 = +L.fix.v || 0; let moved = [];
+      try { moved = fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
+      if (moved.length || v0 < FIX_BUILT_V) { L.fix.v = FIX_BUILT_V; gs(learnKey(sport), L); }
     }
     return L;
   }
@@ -5362,7 +5382,8 @@ Answer with the JSON object described by the response format.`;
    *  isn't one of that briefing's is counted as one to build. The most named go to the next readings (weigh them more; think the missing
    *  ones through), to 📈 and to the 🔧 report. 1.25: a reading asked for (or named but not in that briefing) that a built section covers
    *  (FIX_BUILT) counts as "would have warned" for that section — once a miss — not as one to build; a section that was in that briefing
-   *  and asked for again stays an ask (to take it deeper). */
+   *  and asked for again — under its own name or one FIX_BUILT reads as it — stays an ask, filed under the section's name (to take it
+   *  deeper). */
   function noteFix(L, m, saved = null, sport = saved?.sport) {
     const F = (L.fix ||= { misses: 0, warned: {}, add: {}, v: FIX_BUILT_V }), at = Date.now(), pick = clip(String(m?.pick || ''), 90);
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
@@ -5383,8 +5404,8 @@ Answer with the JSON object described by the response format.`;
       const cuts = [ad.indexOf(': '), ad.indexOf(' — '), ad.indexOf(' – '), ad.indexOf(' - ')].filter(i => i >= 2 && i <= 60), at0 = cuts.length ? Math.min(...cuts) : -1; // (the name ends at whichever comes first)
       const name = readingKey((at0 > 0 ? ad.slice(0, at0) : ad).replace(/^(NEW|ENHANCE|ENHANCED|ADD|DEEPER)\b\s*/i, ''), words, as) || 'A NEW READING', what = clip(at0 > 0 ? ad.slice(at0).replace(/^\s*[:—–-]\s*/, '') : ad, 170);
       if (name !== as && name.replace(/[^A-Z]/g, '').length >= 2) {
-        const to = sections?.includes(name) ? null : fixCover(name, sport); // (built since: weigh that section more — not twice for one miss)
-        if (!to) keep('add', name, what); else if (to !== warnedTo) keep('warned', to);
+        const cov = fixCover(name, sport), was = sections?.includes(name) ? name : cov && sections?.includes(cov) ? cov : null; // (in that briefing: take it deeper, under the section's own name)
+        if (was) keep('add', was, what); else if (!cov) keep('add', name, what); else if (cov !== warnedTo) keep('warned', cov); // (built since: weigh that section more — not twice for one miss)
       }
     }
   }
@@ -7529,13 +7550,15 @@ Answer with the JSON object described by the response format.`;
       if (data.live && !INDIVIDUAL.has(target.sport) && canRead() && Date.now() - readAt > 15000) {
         try {
           const g0 = `/games/${target.id}/sport/${target.sport}`, lim = q => Promise.race([q.catch(() => null), sleep(8000).then(() => null)]);
-          const [l2, s2, p2, m2] = await Promise.all([lim(realGetRaw(`${g0}/light`)), lim(realGetRaw(`${g0}/stats`)), lim(realGetRaw(`${g0}/plays`)), lim(realGetRaw(`${g0}/momentum`))]);
+          const st2 = !!STATE_CK[target.sport]; // (soccer, hockey: the all-plays feed once more too — one GET — so tonight's score-state lines start from now as well)
+          const [l2, s2, p2, m2, f2] = await Promise.all([lim(realGetRaw(`${g0}/light`)), lim(realGetRaw(`${g0}/stats`)), lim(realGetRaw(`${g0}/plays`)), lim(realGetRaw(`${g0}/momentum`)), st2 ? lim(realGetRaw(`${g0}/${FEED('all')}`)) : null]);
           if (my !== runToken) return;
           const g2 = l2?.game, es = g2 && g2.id === target.id ? endState(g2, target.sport) : null;
           if (g2 && g2.id === target.id && (isEnded(g2) || es === 'final' || es === 'regulation' || (es && !force))) { cur.phase = showSaved() ? 'done' : 'ended'; render(); return; } // decided while it was gathered (or, for an automatic reading, regulation's clock ran out — liveCheck's rule): nothing to pay for
           if (g2 && g2.id === target.id && isLive(g2) && s2 && typeof s2 === 'object') {
             data.game = g2; data.stats = s2; if (Array.isArray(p2?.plays)) data.plays = p2;
             if (data.flow) data.flow = { ...data.flow, now: (m2 && flowSummary(m2)) || periodSummary(s2, g2, target.sport) || data.flow.now };
+            if (st2 && f2) { let pn = null; try { pn = pbpSummary(f2, target.sport); } catch { /* keep the one gathered */ } if (pn) data.extra = { ...data.extra, pbpNow: pn }; }
             readAt = Date.now();
           }
         } catch { /* read as gathered */ }

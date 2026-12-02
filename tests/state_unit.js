@@ -130,10 +130,45 @@ const noLines = txt => !/55\.5|987|4321|8765/.test(txt);
   // Okoye: 6 games — ga 1+2+1+2+2+0 = 8 (games 100,101,103,105,108,102 → them 1,2,1,2,2,0), xGOTA 1.4+1.1+0.9+2.6+1.0+0.2 = 7.2, saves 18 (faced 26)
   check('keepers: Okoye conceded 8 from 7.2 xGOT (-0.8 prevented), saved 18 of 26; the backup listed; his season log; tonight\'s keeper', /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 from 7\.2 xGOT faced → -0\.8 goals prevented \(-0\.13 a match\) · saved 18 of 26 \(69%\) on target · faces 4\.3 on target a match/.test(kp) && /Backup Keeper \(1 of the last 7/.test(kp) && /season \(his game log, 6 matches\): conceded 3 from 6\.6 xGOT \(\+3\.6\)/.test(kp) && /tonight's keeper \(posted XI\): Maduka Okoye$/m.test(kp), kp.trim().split('\n').slice(1).join(' / ').slice(0, 400));
   // live: tonight's xG gap and state rates
-  const live = { ...d, live: true, game: { ...game, status: 'inprogress' }, extra: { ...d.extra, pbpNow: pbp({ game: { awayTeamId: A, homeTeamId: H, status: 'inprogress' }, plays: [play(H, 'Goal', 12, { xg: 0.2, sc: [0, 1] }), play(A, 'ShotOnGoal', 30, { xg: 0.7, sc: [0, 1] }), play(A, 'ShotOnGoal', 50, { xg: 0.6, sc: [0, 1] }), play(A, 'ShotOffTarget', 58, { xg: 0.1, sc: [0, 1] })] }, 'soccer') } };
+  const live = { ...d, live: true, game: { ...game, status: 'inprogress', awayTeamScore: 0, homeTeamScore: 1 }, extra: { ...d.extra, pbpNow: pbp({ game: { awayTeamId: A, homeTeamId: H, status: 'inprogress' }, plays: [play(H, 'Goal', 12, { xg: 0.2, sc: [0, 1] }), play(A, 'ShotOnGoal', 30, { xg: 0.7, sc: [0, 1] }), play(A, 'ShotOnGoal', 50, { xg: 0.6, sc: [0, 1] }), play(A, 'ShotOffTarget', 58, { xg: 0.1, sc: [0, 1] })] }, 'soccer') } };
   const lt = run(live, 'soccer', live.game, { pbp: poolPbp });
   check('live: tonight\'s score, xG and the side behind\'s xG multiple; the rate in tonight\'s state', /TONIGHT so far \(58\.0'\): ATA 0-1 LEC, xG 1\.40-0\.20 — the side behind has 7\.0x the leader's xG/.test(sec(lt, 'XG & COMEBACKS')) && /TONIGHT — ATA is behind by 1 \(0-1\); in that state tonight: 3 shots, 2 on target, xG 1\.40 in 46'/.test(sec(lt, 'TRAILING-SIDE PRESSURE')) && clean(lt), (lt.match(/TONIGHT[^\n]*/g) || []).join(' / '));
   check('pre-game: no TONIGHT line', !/TONIGHT/.test(txt));
+  // the all-plays feed was read before a goal LIVE NOW already has (1-1 now, the feed's summary still 0-1): no TONIGHT line names a score state that's gone
+  const moved = run({ ...live, game: { ...live.game, awayTeamScore: 1, homeTeamScore: 1 } }, 'soccer', { ...live.game, awayTeamScore: 1, homeTeamScore: 1 }, { pbp: poolPbp });
+  check('live: tonight\'s feed summary behind the game\'s own score (0-1 against 1-1 now) gives no TONIGHT line — the sections stay', !/TONIGHT/.test(moved) && !!sec(moved, 'XG & COMEBACKS') && !!sec(moved, 'TRAILING-SIDE PRESSURE') && clean(moved), (moved.match(/TONIGHT[^\n]*/g) || []).join(' / '));
+
+  // Real's xGOTA 0 where the league has no xGOT (Liga MX: "ga 2, save 1, xGOTA 0"): a goal or a save always carries xGOT, so 0 beside one is missing
+  const zero = sv0 => sv0.map(x => (x.label === 'xGOTA' ? { ...x, value: 0 } : x)), deepZ = {};
+  for (const [id, full] of Object.entries(d.deep)) deepZ[id] = { ...full, playerBoxScores: full.playerBoxScores.map(b => ({ ...b, statValues: zero(b.statValues) })) };
+  const kz = sec(run({ ...d, deep: deepZ, feeds: [{ playerBoxScores: d.feeds[0].playerBoxScores.map(b => ({ ...b, statValues: zero(b.statValues) })) }, d.feeds[1]] }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
+  check('keepers: Real\'s xGOTA 0 beside goals or saves is missing, not a number — no goals prevented, no bounce-back, no season xGOT line', /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 · saved 18 of 26 \(69%\) on target · faces 4\.3 on target a match/.test(kz) && !/xGOT|prevented|bounce|season \(his game log/.test(kz.trim().split('\n').slice(1).join('\n')) && clean(kz), kz.trim().split('\n').slice(1).join(' / ').slice(0, 300));
+  { const ok0 = { ...deepZ, 102: { ...d.deep[102], playerBoxScores: d.deep[102].playerBoxScores.map(b => ({ ...b, statValues: sv({ save: 0, ga: 0, xGOTA: 0, dives: 0 }) })) } };
+    const k0 = sec(run({ ...d, deep: ok0 }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
+    check('keepers: …but a 0 with nothing faced (no goal, no save) is a real 0', /conceded 8 from 0\.0 xGOT faced \(xGOT in 1\)/.test(k0), (k0.match(/Okoye[^\n]*/) || [''])[0].slice(0, 200)); }
+
+  // a blocked shot: Real types it ShotOnGoal ("28-yd shot blocked"), but its own sot leaves it out — a shot, not one on target
+  { seq = 0;
+    const bl = pbp({ game: { awayTeamId: A, homeTeamId: 905, status: 'final', isClosed: true }, plays: [play(A, 'Goal', 10, { xg: 0.3, sc: [1, 0], by: 1105 }), play(A, 'ShotOnGoal', 20, { xg: 0.1, label: 'shot on target diving save', sc: [1, 0] }), play(A, 'ShotOnGoal', 30, { xg: 0.05, label: '25-yd free-kick shot blocked', sc: [1, 0] })] }, 'soccer');
+    check('blocked shots: counted as shots, not on target — in the score states (the goal level, the save and the block 1-0 up: on target 1 and 1) and SHOTS IN DETAIL (3 shots, 2 on target, as Real\'s sot)', bl.st.a.s.join() === '0,0,1,2,0' && bl.st.a.o.join() === '0,0,1,1,0' && bl.x.a.sh[0] === 3 && bl.x.a.sh[1] === 2, { s: bl.st.a.s, o: bl.st.a.o, sh: bl.x.a.sh }); }
+
+  // Real tags where a shot went in too: #bottomcorner on an open-play goal is no corner kick
+  { seq = 0;
+    const f5 = { game: { id: 105, awayTeamId: A, homeTeamId: 906, status: 'final', isClosed: true }, plays: [play(A, 'Goal', 15, { xg: 0.2, label: 'Game-winning 16-yd bottom-corner top-class goal', tags: [9410], by: 1104, sc: [1, 0] }), play(A, 'Goal', 70, { xg: 0.3, label: 'goal', tags: [9060], by: 1110, sc: [2, 0] })] };
+    const pc = sec(run({ ...d, extra: { ...d.extra, pbp: { 100: v1, 105: pbp(f5, 'soccer') }, tags: { ...d.extra.tags, 9410: ['bottomcorner', 'Bottom-corner', 1200] } } }, 'soccer', game, {}), 'PENALTIES & SET-PIECE TAKERS');
+    check('set pieces: a #bottomcorner goal is not a corner (Big Header listed for nothing), a #cornerkick one still is', !/Big Header/.test(pc) && /Pen Taker [^\n]*corner 1/.test(pc), (pc.match(/by scorer: [^\n]*/) || ['(no scorer line)'])[0]); }
+
+  // added time: Real's clock stops at 45' / 90' and its "seconds" are the added minute — credited to the state it was played in (the halves'
+  // last added minutes from Real's 'Period' plays, which carry them)
+  { seq = 0;
+    const per = (m, add, sc) => ({ ...play(null, 'Period', m, { sc }), teamId: null, timeRemainingSeconds: add, label: 'End' });
+    const plays = [play(A, 'ShotOnGoal', 40, { xg: 0.1, sc: [0, 0] }), { ...play(H, 'Goal', 45, { xg: 0.3, sc: [0, 1] }), timeRemainingSeconds: 2 }, per(45, 5, [0, 1]),
+      play(A, 'ShotOnGoal', 50, { xg: 0.2, sc: [0, 1] }), { ...play(A, 'Goal', 90, { xg: 0.4, sc: [1, 1] }), timeRemainingSeconds: 3 }, per(90, 6, [1, 1])];
+    const at = pbp({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays }, 'soccer');
+    // ATA level 0–45 and the first 2 added minutes (47), behind from 45+2 to 45+5 (3), 45–90 (45) and 90+3 (3) = 51, level again to 90+6 (3) = 50
+    check('added time: real minutes by the score — level 50, behind by one 51 (101 in all: 90 + 5 + 6), the shot at 90+3 in the state it came in', at.st.a.m.join() === '0,51,50,0,0' && at.st.h.m.join() === '0,0,50,51,0' && at.st.a.s.join() === '0,2,1,0,0' && at.rf.join() === '1,1' && at.tn === 90, { a: at.st.a.m, h: at.st.h.m, s: at.st.a.s });
+    const noSeq = pbp({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: plays.map(p => (p.type === 'Period' ? { ...p, sequence: undefined } : p)) }, 'soccer');
+    check('added time: a Period play with no place in the order is left out (the added minutes the plays themselves carry still count)', noSeq.st.a.m.join() === '0,48,47,0,0', noSeq.st.a.m); }
 }
 
 // ===================================================================== hockey
@@ -192,6 +227,10 @@ let nhlD = null;
   check('late goals pool: within a goal with 5 left in 16 (another goal 63%); the side ahead by one added one 40%, let in the tie 20%', /All NHL games on file \(20\): within a goal with 5 minutes left in 16 — another goal came in 63%; the side ahead by one added one in 40%, let in the tying goal in 20% · goals still to come after two periods 1\.5 a game/.test(lt), (lt.match(/All NHL[^\n]*/) || [''])[0]);
   // after 48': g1 58; g2 50, 59; g3 56; g4 52; g5 57; g7 57; g9 54, 59; g10 51 → 10 goals in 10 games, none in g6, g8; 7 games within one at 48'
   check('late goals live: goals still to come from 48\' — 1.0 a game in ATA\'s, none in 2 of 10, 2+ in 2; 1.0 in the 7 within a goal', /RIGHT NOW \(48' played, 2-1\): goals still to come in regulation from this minute — ATA's games: 1\.0 more \(none in 2 of 10, 2\+ in 2\) — in the 7 that stood within the same margin: 1\.0/.test(lt), (lt.match(/RIGHT NOW[^\n]*/) || [''])[0]);
+  // overtime: Real's momentum axis names it P4 and puts it inside the axis (0.954 early in OT), but regulation is over — the next goal ends it
+  const ot = { ...lv, game: { ...lv.game, period: 4, periodName: 'OT', awayTeamScore: 2, homeTeamScore: 2 }, flow: { ...d.flow, now: { xNow: 0.954 } } };
+  const lo = sec(run(ot, 'nhl', ot.game, { flow: pool }), 'LATE GOALS & EMPTY NETS');
+  check('late goals in overtime: no "goals still to come in regulation" line (the section itself stays)', !!lo && !/RIGHT NOW/.test(lo), (lo.match(/RIGHT NOW[^\n]*/) || [''])[0]);
 }
 
 // ===================================================================== thin games never crash, never print
@@ -289,6 +328,39 @@ Date.now = () => realNow() + skew;
     }
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
   }
+  // run(): with the score, box, plays and flow read again before Claude reads, a soccer / hockey game's all-plays feed is read once more too
+  // (one GET), so tonight's score-state lines start from now; when that read fails, the summary gathered earlier is behind the score and
+  // the TONIGHT lines are left out
+  for (const failRefresh of [false, true]) {
+    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, methods2 = new Set();
+    let lights = 0, feedsAll = 0, firstBrief = '';
+    const teams = { awayTeam: { id: A, key: 'ATA', name: 'Atalanta' }, homeTeam: { id: H, key: 'LEC', name: 'Lecce' } };
+    const g0 = { id: 7, sport: 'soccer', season: 2026, status: 'inprogress', period: 2, periodName: '2nd Half', timeRemainingMinutes: 55, timeRemainingSeconds: 0, awayTeamId: A, homeTeamId: H, awayTeamScore: 0, homeTeamScore: 1, dateTime: new Date(Date.now() - 65 * 60000).toISOString(), ...teams };
+    const g1 = { ...g0, timeRemainingMinutes: 60, awayTeamScore: 1 };
+    let sq = 0;
+    const pp = (team, type, min, sc, xg) => ({ id: ++sq, sequence: sq, teamId: team, type, period: min <= 45 ? 1 : 2, timeRemainingMinutes: min, timeRemainingSeconds: 0, points: type === 'Goal' ? 1 : 0, label: 'shot', tags: [], awayTeamScore: sc[0], homeTeamScore: sc[1], additionalInfo: { expectedValues: [{ value: String(xg), statType: 23 }] } });
+    const early = [pp(H, 'Goal', 12, [0, 1], 0.2), pp(A, 'ShotOnGoal', 30, [0, 1], 0.7), pp(A, 'ShotOffTarget', 50, [0, 1], 0.1)], later = [...early, pp(A, 'Goal', 59, [1, 1], 0.5)];
+    const f = async (url, init = {}) => {
+      methods2.add(String(init.method || 'GET').toUpperCase());
+      const u = new URL(url), p = u.pathname; let body = {};
+      if (p === '/games/7/sport/soccer/light') { lights++; body = { game: lights >= 3 ? g1 : g0 }; }
+      else if (p === '/games/7/sport/soccer/stats') body = { playerBoxScores: [], gameBoxScore: { periods: [], teamBoxScores: [] } };
+      else if (p === '/games/7/sport/soccer/feed' && u.searchParams.get('view') === 'all') { feedsAll++; if (feedsAll >= 2 && failRefresh) return { status: 503, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => '' }; body = { game: feedsAll >= 2 ? g1 : g0, plays: (feedsAll >= 2 ? later : early).slice().reverse() }; }
+      else if (/\/players$/.test(p)) { skew += 20000; body = { players: [] }; } // (collect only: the gathering "takes" 20 s)
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    const read = { summary: 's', winner: { team: 'x', win_probability: 60, projected_score: '1-1' }, projected_points: { away: 1, home: 2 }, team_picks: [], player_props: [], player_projections: [], key_factors: [], risks: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
+    const R = load(['run', 'cur', 'wrappedFetch'], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
+      claude: body => { if (!firstBrief) firstBrief = JSON.parse(JSON.stringify(body.messages)).map(m => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n'); return read; } });
+    await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    Object.assign(R.cur, { key: 'soccer:7', gameId: 7, sport: 'soccer', watch: { id: 7, sport: 'soccer' }, preds: { pre: null, live: null, half: null, live2: null } });
+    await R.run(true);
+    const tl = (firstBrief.match(/TONIGHT[^\n]*/g) || []);
+    if (!failRefresh) check('run(): a soccer reading reads the all-plays feed once more with the score (2 in all) — its TONIGHT lines start from 1-1, not the 0-1 it was gathered at; GET only',
+      feedsAll === 2 && tl.some(x => /^TONIGHT so far \(59\.0'\): .+ 1-1 .+, xG 1\.30-0\.20/.test(x)) && tl.some(x => /^TONIGHT — .+ is level \(1-1\)/.test(x)) && !tl.some(x => /^TONIGHT (so far \(|— ).*0-1/.test(x)) && methods2.size === 1 && methods2.has('GET'), { feedsAll, lights, tl });
+    else check('run(): …when that read fails, the summary gathered at 0-1 is behind the 1-1 the reading starts from — no score-state TONIGHT line from it', feedsAll === 2 && !!firstBrief && !tl.some(x => /^TONIGHT so far \(|^TONIGHT — /.test(x)) && methods2.size === 1, { feedsAll, tl });
+  }
+
   // each new section runs in its own try (a crash is noted, never thrown) — none of the games above may have left such a note
   const crashed = Object.values(S.diag.items || {}).filter(it => /reading section crashed|play-by-play reading crashed|Play-by-play detail could not be read/i.test(it.kind)).map(it => `${it.kind}: ${it.detail}`);
   check('no section crashed and no play-by-play detail went unread on any game in this file', !crashed.length, crashed);
