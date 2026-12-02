@@ -2,7 +2,7 @@
 
 A Tampermonkey userscript (`real-predictor.user.js`) for realapp.com. It reads Real's game data, asks Claude (the user's own Anthropic API key) for a reading and picks in two steps, and shows them in a panel: team picks, player props, full player projections, polls, a live tracker, a learner that calibrates confidences from graded games, and a 🔧 problem log the user copies and sends back.
 
-Current version: see `@version` in the header (1.23.4 at hand-off). Bump it for every change you hand over.
+Current version: see `@version` in the header (1.23.5 at hand-off). Bump it for every change you hand over.
 
 The project lives at github.com/Dannymjs-design/Realora, and the script updates itself from there: its header carries `@updateURL` / `@downloadURL` pointing at `real-predictor.user.js` on `main`, so Tampermonkey installs whatever is on `main` once its `@version` is higher than the installed one. That makes a merge to `main` a release to the user's browser — work on a branch, open a pull request, run the whole suite first. **Never change `@name` or `@namespace`**: Tampermonkey would take it for a new script, and the track record (kept in the old script's storage) would be left behind. `tests/tables_unit.js` checks both.
 
