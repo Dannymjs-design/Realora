@@ -136,7 +136,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
   const rh = txtOf(S.recordHtml());
   check('…📈 shows what would have helped, per sport', /What would have helped \(from \d+ reviewed misses\)/.test(rh) && /QUARTER SCORING ×2/.test(rh) && /Readings to add or take deeper: [^)]*QUARTER RUNS ×1/.test(rh), (rh.match(/What would have helped.{0,160}/) || [''])[0]);
   const dr = S.diagReport(), drl = dr.split('\n'), at = drl.findIndex(l => /^READINGS THE MISSES ASKED FOR/.test(l));
-  check('…and the 🔧 report carries the readings the misses asked for, near the top (the report is cut at 60 000 characters), so they can be sent back and built', at > 0 && at <= 4 && /\[nba\] add \/ take deeper: QUARTER RUNS ×1 — how often each side gives up an 8-0 run/.test(dr) && dr.indexOf('READINGS THE MISSES') < dr.indexOf('[A review asked for a reading built on odds'), drl.slice(0, 6).map(l => l.slice(0, 60)));
+  check('…and the 🔧 report carries the readings the misses asked for, near the top (the report is cut at 60 000 characters), so they can be sent back and built', at > 0 && at <= 6 && /^Real's sign-in on this tab/.test(drl[3]) && /\[nba\] add \/ take deeper: QUARTER RUNS ×1 — how often each side gives up an 8-0 run/.test(dr) && dr.indexOf('READINGS THE MISSES') < dr.indexOf('[A review asked for a reading built on odds'), drl.slice(0, 6).map(l => l.slice(0, 60)));
 
   // ---- the review itself, end to end: told which readings were used; its answer reaches the learner and the Results tab
   {

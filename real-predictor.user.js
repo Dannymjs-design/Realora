@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.23.3
+// @version      1.23.4
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -111,7 +111,7 @@
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}`,
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ' — GET only to Real, POST only to Anthropic' : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ' — GET only to Real, POST only to Anthropic' : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -165,12 +165,32 @@
     if (typeof h.forEach === 'function') { const o = {}; h.forEach((v, k) => { o[k] = v; }); return o; }
     return typeof h === 'object' ? h : null;
   };
+  /** 1.23.4 — what Real's own page sends to Real on this tab, counted (never a header's value): how many requests, how many with Real's own
+   *  sign-in headers ("real-…"), with an Authorization header, or with only the browser's cookies ("credentials: include") — so a report shows
+   *  at once why the panel has no sign-in to read with. Also the script's own reads Real refused. */
+  const pageNet = { since: Date.now(), web: 0, real: 0, auth: 0, creds: 0, bare: 0, mobile: 0, other: 0, refused: 0, lastRefused: 0, credsAt: 0 };
+  let appCreds = null, credsFailed = 0; // the app's own credentials mode when it signs with cookies only — mirrored on the script's GETs
+  let signOkAt = 0, signOkWith = null; // the last read Real answered, and with which sign-in
+  const signHow = h => (!h ? null : Object.keys(h).some(k => /^real-/i.test(k)) ? 'real' : Object.keys(h).some(k => /^authorization$/i.test(k)) ? 'auth' : null);
+  function seePage(url, h, creds) {
+    try {
+      const host = new URL(url, location.href).host;
+      if (!/(^|\.)realapp\.com$/.test(host)) return;
+      if (host === new URL(API).host) { pageNet.web++; const how = signHow(h); if (how) pageNet[how]++; else if (creds === 'include') { pageNet.creds++; pageNet.credsAt = Date.now(); } else pageNet.bare++; }
+      else if (/^mobileweb\./.test(host)) pageNet.mobile++; else pageNet.other++;
+    } catch { /* counting only */ }
+  }
+  const pageNetLine = () => `Real's sign-in on this tab — Real's page asked web.realapp.com ×${pageNet.web} (${pageNet.real} with its own sign-in headers, ${pageNet.auth} with an Authorization header, ${pageNet.creds} with cookies only, ${pageNet.bare} with neither)${pageNet.mobile ? `, mobileweb.realapp.com ×${pageNet.mobile} (Real's signed-out site)` : ''}${pageNet.other ? `, other realapp.com ×${pageNet.other}` : ''} since ${new Date(pageNet.since).toLocaleTimeString()} · the panel's sign-in: ${appHeaders ? `${appCreds ? 'cookies' : 'borrowed'}, ${Math.round((Date.now() - appHeadersAt) / 1000)} s old` : 'none'} · its reads Real refused: ${pageNet.refused}`;
   /** One request the app made to Real: keep its sign-in (for our own GETs) and note which game page asked for its feed. */
-  function sawAppRequest(url, h) {
+  function sawAppRequest(url, h, creds) {
     if (!url || !url.startsWith(API)) return;
-    if (h && Object.keys(h).some(k => /^real-/i.test(k))) {
+    // Real's sign-in: its own "real-…" headers, or an Authorization header (1.23.4); or, when the app signs with cookies only, the cookies —
+    // the script then reads the way the app does (credentials: include), until Real refuses that
+    const how = signHow(h), cookie = !how && creds === 'include' && credsFailed < 3;
+    if (how || cookie) {
+      appCreds = how ? null : 'include';
       const lapsed = !appHeaders;
-      appHeaders = Object.assign({}, h); appHeadersAt = Date.now();
+      appHeaders = Object.assign({}, how ? h : {}); appHeadersAt = Date.now();
       headerWaiters.splice(0).forEach(fn => fn());
       if (lapsed && typeof onSignedIn === 'function') setTimeout(() => { try { onSignedIn(); } catch { /* only a catch-up */ } }, 600);
     }
@@ -181,10 +201,12 @@
   function wrappedFetch(input, init) {
     try {
       const url = typeof input === 'string' ? input : input && typeof input.url === 'string' ? input.url : input && typeof input.href === 'string' ? input.href : ''; // a Request, or a URL object
-      if (url && url.startsWith(API)) {
+      if (url && /realapp\.com/.test(url)) {
         let h = headersObj(init && init.headers);
         if (!h && input && typeof input !== 'string' && input.headers) h = headersObj(input.headers);
-        sawAppRequest(url, h);
+        const creds = (init && init.credentials) || (input && typeof input !== 'string' && typeof input.credentials === 'string' ? input.credentials : null);
+        seePage(url, h, creds);
+        if (url.startsWith(API)) sawAppRequest(url, h, creds);
       }
     } catch { /* never get in the app's way */ }
     return nativeFetch(input, init);
@@ -195,9 +217,9 @@
     const XP = W.XMLHttpRequest && W.XMLHttpRequest.prototype, open0 = XP && XP.open, set0 = XP && XP.setRequestHeader, send0 = XP && XP.send;
     if (open0 && set0 && send0) {
       const seenX = new WeakMap(); // per request, out of the page's sight (nothing is added to the app's own objects)
-      XP.open = function (method, url) { try { const u = String(url || ''); if (u.startsWith(API)) seenX.set(this, { url: u, h: {} }); else seenX.delete(this); } catch { /* ignore */ } return open0.apply(this, arguments); };
+      XP.open = function (method, url) { try { const u = String(url || ''); if (/realapp\.com/.test(u)) seenX.set(this, { url: u, h: {} }); else seenX.delete(this); } catch { /* ignore */ } return open0.apply(this, arguments); };
       XP.setRequestHeader = function (k, v) { try { const x = seenX.get(this); if (x) x.h[k] = v; } catch { /* ignore */ } return set0.apply(this, arguments); };
-      XP.send = function () { try { const x = seenX.get(this); if (x) { seenX.delete(this); sawAppRequest(x.url, x.h); } } catch { /* ignore */ } return send0.apply(this, arguments); };
+      XP.send = function () { try { const x = seenX.get(this); if (x) { seenX.delete(this); const creds = this.withCredentials ? 'include' : null; seePage(x.url, x.h, creds); if (x.url.startsWith(API)) sawAppRequest(x.url, x.h, creds); } } catch { /* ignore */ } return send0.apply(this, arguments); };
     }
   } catch { /* never get in the app's way */ }
 
@@ -242,7 +264,8 @@
     // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
     netTally('GET', new URL(API).host);
     const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
-    const r = await withLimit(nativeFetch(API + path, { method: 'GET', headers: used, ...(ctl ? { signal: ctl.signal } : {}) }).catch(e => { if (ctl?.signal.aborted) return null; throw e; }), late);
+    const credsUsed = appCreds;
+    const r = await withLimit(nativeFetch(API + path, { method: 'GET', headers: used, ...(credsUsed ? { credentials: credsUsed } : {}), ...(ctl ? { signal: ctl.signal } : {}) }).catch(e => { if (ctl?.signal.aborted) return null; throw e; }), late);
     if (!r) return null;
     if (r.status === 429) {
       if (tries >= 3) { note('Real rate limit', path.split('?')[0].replace(/\d+/g, '#')); return null; }
@@ -252,17 +275,24 @@
       await sleep(wait);
       return realGetRaw(path, { retry, tries: tries + 1 });
     }
+    if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
+    // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
+    // kept (only this read is refused). Throwing it away there left the panel "waiting for Real's sign-in" until Real's page was used again.
+    const keepSign = (r.status === 401 || r.status === 403) && retry && !credsUsed && signOkWith === used && Date.now() - signOkAt < 60000 && Date.now() - usedAt < 270000;
+    if ((r.status === 401 || r.status === 403) && credsUsed) { credsFailed++; if (appCreds === credsUsed && appHeaders === used) { appHeaders = null; appCreds = null; } } // (cookies weren't Real's sign-in after all: back to waiting for its headers)
     if (r.status === 401 || r.status === 403) { // what refused, and how old the sign-in was — never the sign-in itself
       const ct = String(r.headers?.get?.('content-type') || ''), what = /json/i.test(ct) ? "Real's own answer" : `not Real's JSON (${ct.split(';')[0] || 'no type'})`;
       const age = Math.round((Date.now() - usedAt) / 1000); // (Real's sign-in lasts about five minutes: an older one refused is just expired — only a younger one, or a fresh one refused too, is worth a note)
-      if (age < 270 || !retry) note('Real refused a read', `${r.status} ${pat} · ${what} · the sign-in was ${age} s old${retry ? '' : ' · a fresh one was refused too'}`);
+      if (!keepSign && (age < 270 || !retry)) note('Real refused a read', `${r.status} ${pat} · ${what} · the sign-in was ${age} s old${retry ? '' : ' · a fresh one was refused too'}`);
     }
+    if (keepSign) { note('Real refused one read', `${r.status} ${pat} · the sign-in kept (Real accepted it ${Math.round((Date.now() - signOkAt) / 1000)} s ago)`); return null; }
     if ((r.status === 401 || r.status === 403) && retry) {
       // The token expired: wait for the app's next request to hand us a new one.
       if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); }
       return realGetRaw(path, { retry: false, tries });
     }
     if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
+    signOkAt = Date.now(); signOkWith = used;
     return withLimit(r.json().catch(e => { if (ctl?.signal.aborted) return null; note('Real sent something that isn\'t JSON', pat); return null; }), late);
   }
 
@@ -5912,7 +5942,7 @@ Answer with the JSON object described by the response format.`;
     if (view.record) { ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; }
     if (view.diag) { ui.body.innerHTML = diagHtml(); ui.body.scrollTop = scroll; return; }
     if (cur.phase === 'busy' && cur.data && view.open) ui.body.innerHTML = predHtml(); // a fresh read is on its way: what you have stays up, still tracked live
-    else if (cur.phase === 'busy') ui.body.innerHTML = `<div class="wait"><i></i><div><div>${esc(cur.step)}…</div><div class="small dim">Reading Real's data, then asking Claude. Usually 20–60 seconds.</div></div></div>`;
+    else if (cur.phase === 'busy') ui.body.innerHTML = `<div class="wait"><i></i><div><div>${esc(cur.step)}…</div><div class="small dim">${cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`;
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
     else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span><button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -6199,10 +6229,11 @@ Answer with the JSON object described by the response format.`;
       if (my !== runToken) return;
       const m = String(err && err.message || err);
       if (m === 'no-headers' && !opts.waitedHeaders) { // a lapsed sign-in: wait for Real to renew it and carry on by itself
-        if (!showSaved()) { cur.phase = 'busy'; cur.step = 'Waiting for Real to finish signing in on this page — carries on by itself'; } else cur.phase = 'done';
+        if (!showSaved()) { cur.phase = 'busy'; cur.step = 'Waiting for Real\'s sign-in on this page — click Real\'s Feed or Game tab, or reload the page (F5); it carries on by itself'; cur.waitSign = true; } else cur.phase = 'done';
         render();
         const waitFrom = Date.now(), back = await headersBack(4 * 60000);
         if (my !== runToken || cur.key !== myKey) return;
+        cur.waitSign = false;
         if (back) { run(force, { ...opts, waitedHeaders: true }); return; }
         if (!hiddenSince(waitFrom)) note('Real didn\'t sign this page in', `${target.sport}: waited 4 minutes for Real's app to renew its sign-in with the tab in front`); // (a tab in the background sleeps: expected there)
       } else if (m !== 'cancelled' && m !== 'no-headers') note('Prediction failed', errLine(err));
@@ -6386,7 +6417,7 @@ Answer with the JSON object described by the response format.`;
     gs('paths', pathMap);
   };
   function activate(hit, path) {
-    signedOutAt = 0; // a pause belongs to the game it happened on
+    signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null;
     cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.which = null; view.userTab = false; view.tab = 'team';
