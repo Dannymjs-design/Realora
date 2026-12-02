@@ -572,7 +572,7 @@
     realFnTried = Date.now();
     if (bridge.on) { // beside the page: the page's listener looks for it there (it answers at once)
       bridge.found = null; toPage({ t: 'find' });
-      if (bridge.found && bridge.found.ok) { realFn = bridgeRead; realFnWhy = 'found'; realSigned = () => (bridge.found ? !!bridge.found.signed : null); return realFn; }
+      if (bridge.found && bridge.found.ok) { realFn = bridgeRead; realFnWhy = 'found'; realSigned = () => { bridge.found = null; toPage({ t: 'find' }); return bridge.found ? !!bridge.found.signed : null; }; return realFn; } // (asked afresh each time: the listener answers at once)
       realFnWhy = bridge.found ? String(bridge.found.why || 'not found') : "the listener in Real's page didn't answer";
       return null;
     }
@@ -608,7 +608,7 @@
   async function realGetApp(path, fn, tries = 0) {
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     await throttle();
-    netTally('GET', new URL(API).host); // (only ever GET — Real's reader is asked for GET, so it sends no body and nothing else)
+    netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
     let timedOut = false;
     const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
     const alt = 'https://mobileweb.realapp.com' + path, mark = u => ownUrls.set(u, (ownUrls.get(u) || 0) + 1); // (the store may read Real's signed-out server instead)
