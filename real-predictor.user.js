@@ -796,7 +796,8 @@
     // at an overtime label (OT, SO, ET), at full time (soccer's FT), else at the start of the period after the sport's last (Real's
     // momentum axis calls hockey's overtime "P4": P1–P3 are regulation, and the 1/16 grid is 60 minutes, not 65)
     const P = REG_PERIODS[sport];
-    const regLab = ax.find(a => /^(OT|SO|ET|\d+OT)/i.test(a.l)) || (ht ? ax.find(a => /^FT$/i.test(a.l)) : P && ax.length > P ? ax[P] : null);
+    const otLab = ax.find(a => /^(OT|SO|ET|\d+OT)/i.test(a.l)), pLab = !ht && P && ax.length > P ? ax[P] : null; // (whichever comes first: Real may call overtime "P4" and the shoot-out "SO")
+    const regLab = otLab && pLab ? (otLab.x <= pLab.x ? otLab : pLab) : otLab || (ht ? ax.find(a => /^FT$/i.test(a.l)) : pLab);
     const regEnd = regLab && regLab.x > 0 && regLab.x <= 1 ? regLab.x - (regLab.x < 1 ? half : 0) : 1; // (baseball's extra innings: the frame after the 9th's bottom half)
     const tl = Array.from({ length: 17 }, (_, k) => (k === 0 ? [0, 0] : at((k / 16) * regEnd)));
     const ms = Array.from({ length: 8 }, (_, k) => { const b0 = (k / 8) * regEnd, b1 = ((k + 1) / 8) * regEnd, ys = pts.filter(q => q.x >= b0 && q.x < b1).map(q => q.y); return ys.length ? +(ys.reduce((x, y) => x + y, 0) / ys.length).toFixed(2) : null; });

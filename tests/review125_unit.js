@@ -37,6 +37,8 @@ const stepScore = list => m => { let s = [0, 0]; for (const [t, a, h] of list) i
   check('nhl: …the goal at 19:30 is in the 1st period — Real\'s frame at the end of it reads \'0.308\' against the axis\' 0.307692 (it used to be dropped, the 1st read 0-0)', J(sm.cum[1]) === '[0,1]' && J(sm.tl[5]) === '[0,0]' && J(sm.tl[6]) === '[0,1]', [sm.cum[1], sm.tl[5], sm.tl[6]]);
   const noEv = S.flowSummary(feed(2, 65, sc, axis, [2, 3], { last: 63 }), 'nhl'), gg = S.goalsOf(noEv, 'nhl');
   check('nhl: without Real\'s events goalsOf reads the 1/16 timeline — 4 goals in regulation (2-2), the overtime winner not spread into the last minutes', gg && J(gg.reg) === '[2,2]' && gg.goals.length === 4 && gg.goals.filter(x => x.s === 'h').length === 2 && gg.goals.every(x => x.m <= 60), gg);
+  { const axSO = [...['P1', 'P2', 'P3', 'P4'].map((l, k) => ({ label: l, x: (100 * 20 * k) / 70 })), { label: 'SO', x: (100 * 65) / 70 }], soSm = S.flowSummary(feed(3, 70, sc, axSO, [2, 3], { last: 63 }), 'nhl');
+    check('nhl: overtime "P4" followed by a shoot-out "SO": regulation ends at the first of the two marks (P4), not at the shoot-out', J(soSm.tl[16]) === '[2,2]', soSm.tl[16]); }
   const g2 = S.goalsOf(sm, 'nhl');
   check('nhl: with Real\'s events: the four regulation goals at their minutes (19.5, 39.4, 45, 59.2), regulation 2-2', g2 && !g2.coarse && J(g2.reg) === '[2,2]' && g2.goals.map(x => `${x.m.toFixed(1)}${x.s}`).join() === '19.5h,39.4a,45.0a,59.2h', g2 && g2.goals.map(x => `${x.m.toFixed(1)}${x.s}`).join());
   const nonOt = S.flowSummary(feed(3, 60, stepScore([[40, 1, 0]]), ['P1', 'P2', 'P3'].map((l, k) => ({ label: l, x: (100 * k) / 3 })), [1, 0]), 'nhl');
