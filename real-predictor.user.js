@@ -5956,6 +5956,10 @@ Answer with the JSON object described by the response format.`;
     if (!key || left == null || !at) return;
     const last = clockObs[clockObs.length - 1];
     if (last && last.key === key && last.at === at) return;
+    // 1.24.2 — a read that brings back the clock already seen is Real's last update again, not a new sighting at the time of the read (Real
+    // may simply not have sent a newer one): it says nothing about whether the clock is running. (The store only changes on Real's updates.)
+    const lastK = [...clockObs].reverse().find(x => x.key === key);
+    if (src === 'read' && lastK && lastK.period === +g.period && Math.abs(lastK.left - left) < 0.05) return;
     clockObs.push({ key, period: +g.period, left, at, src, min: countsUp(cur.sport) ? +g.timeRemainingMinutes : null });
     if (clockObs.length > 40) clockObs.splice(0, clockObs.length - 40);
   }
@@ -5984,12 +5988,17 @@ Answer with the JSON object described by the response format.`;
     // Real skips: silence means nothing)
     const gaps = obs.slice(-8).map((x, i, a) => (i ? (x.at - a[i - 1].at) / 1000 : null)).filter(x => x != null && x > 0).sort((a, b) => a - b);
     const gap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : (last.src === 'store' ? 10 : 15);
-    const dense = last.src === 'store' && gaps.length >= 3 && gap <= 4;
+    // …and, better, what Real's clock did during the silences seen lately: still when Real went quiet (silence = a stoppage) or running on
+    // (Real just didn't send it). Until a silence of 4 s+ has been seen, how often it is sent decides.
+    let lgDt = 0, lgDc = 0; const lgs = [];
+    for (let i = 1; i < obs.length; i++) { const dt = (obs[i].at - obs[i - 1].at) / 1000, dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 4 && dt <= 60 && dc >= -0.5) { lgDt += dt; lgDc += Math.max(0, Math.min(dt, dc)); lgs.push(dt); } }
+    const dense = last.src === 'store' && (lgDt > 0 ? lgDc / lgDt < 0.25 : gaps.length >= 3 && gap <= 4);
     // the share of the time this game's clock has been running lately (sightings of the last 3 minutes, starting from the sport's usual)
     const recent = obs.filter(x => last.at - x.at <= 180000); let sDt = 0, sDc = 0;
     for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); } }
     const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[cur.sport] ?? 0.45) * 30) / (sDt + 30)));
-    const T1 = Math.max(3, Math.min(25, 1.5 * gap)), K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
+    const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
+    const T1 = Math.max(3, Math.min(25, 1.5 * quiet)), K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
     let run = 0, running = false;
     if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < T1; }
     else if (state === 'running') { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } // (at the real second, easing to the share)

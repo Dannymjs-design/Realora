@@ -31,8 +31,10 @@ GameStore.AddGames({ games: [${JSON.stringify(game0)}] });
 nodeFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); });
 setInterval(function () { nodeFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); }); }, 20000);
 // the socket: while "running", Real's clock comes down a second a second (an update every second); "stopped" pushes nothing new
-window.__sock = { running: false, left: 9 * 60 + 42 };
-setInterval(function () { var s = window.__sock; if (!s.running) return; s.left = Math.max(0, s.left - 1); GameStore.AddGames({ games: [{ id: 77, sport: 'nba', timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }] }); window.__tell && window.__tell({ timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }); }, 1000);
+window.__sock = { running: false, left: 9 * 60 + 42, sparse: 0, tick: 0 };
+setInterval(function () { var s = window.__sock; if (!s.running) return; s.tick++;
+  if (s.sparse) { s.left = Math.max(0, s.left - 1); if (s.tick % s.sparse) return; GameStore.AddGames({ games: [{ id: 77, sport: 'nba', timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }] }); window.__tell && window.__tell({ timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }); return; } /* (sparse: Real's clock runs, but it is sent only every few seconds — Real "skips") */
+  s.left = Math.max(0, s.left - 1); GameStore.AddGames({ games: [{ id: 77, sport: 'nba', timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }] }); window.__tell && window.__tell({ timeRemainingMinutes: Math.floor(s.left / 60), timeRemainingSeconds: s.left % 60 }); }, 1000);
 window.__score = function (a, h) { GameStore.AddGames({ games: [{ id: 77, sport: 'nba', awayTeamScore: a, homeTeamScore: h }] }); window.__tell && window.__tell({ awayTeamScore: a, homeTeamScore: h }); };
 </script></body></html>`;
 let checks = 0, wrong = 0;
@@ -86,6 +88,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     check(`${where}: a score pushed to Real's store shows on the panel at once (no waiting for the next read)`, /31-33/.test(sc.score || ''), sc.score);
     const extra = lights.slice(l0).length, span = (Date.now() - t0) / 1000;
     check(`${where}: while Real's store is alive, no extra clock reads (only the live checks: one every 4 s here, none every 1.5 s)`, extra <= Math.ceil(span / 4) + 1, { lightsInWindow: extra, seconds: Math.round(span) });
+    // 1.24.2 — Real skips: its clock runs, but is sent only every 8 s. The panel's clock keeps moving between the updates, never jumps
+    // (no step of more than ~1.6 s between half-second looks) and never goes back
+    if (where === 'in the page') {
+      await pg.evaluate(() => { window.__sock.sparse = 8; window.__sock.tick = 0; window.__sock.running = true; }); await sleep(18000);
+      const seen = [], tms = [], t00 = Date.now(); for (let k = 0; k < 40; k++) { const r = await grab(); seen.push(secs(r.head)); tms.push(Date.now() - t00); await sleep(500); }
+      await pg.evaluate(() => { window.__sock.running = false; window.__sock.sparse = 0; });
+      const steps = seen.slice(1).map((x, k) => seen[k] - x), moved = seen[0] - seen[seen.length - 1];
+      check(`${where}: Real sending its clock only every 8 s: the panel's clock keeps running between the updates (about 20 s in 20 s), never jumps (no step over 1.6 s) and never goes back`, moved > 12 && moved < 26 && steps.every(x => x >= -0.05 && x <= 1.6), { moved, maxStep: Math.max(...steps), minStep: Math.min(...steps), secs: (tms[tms.length - 1] / 1000).toFixed(1), seen: seen.join(' ') });
+    }
     await pg.close();
   }
   console.log('Real methods', JSON.stringify([...methods]));

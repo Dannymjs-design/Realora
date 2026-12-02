@@ -61,6 +61,8 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     S.cur.game = Gm(28, 33, 3, 6, 0); for (let k = 0; k <= 5; k++) S.noteObs(Gm(28, 33, 3, 6, 0 + 5 - k), T - 6000 + k * 1000, 'store');
     S.cur.game = Gm(28, 33, 3, 6, 0); const d1 = S.clockNow(T), d2 = S.clockNow(T + 10000);
     check('Real sending its clock every second (dense): it runs at the real second, and stops once Real goes quiet past its usual gap (1.24.2)', d1 && d1.dense && d1.running && Math.abs(d1.left - (360 - 1)) < 0.01 && d2 && !d2.running && Math.abs(d2.left - (360 - 3)) < 0.01, [d1, d2]);
+    { const before = S.clockNow(T).left; S.noteObs(Gm(28, 33, 3, 6, 0), T + 5000, 'read'); const after = S.clockNow(T + 5000);
+      check('a read that brings back the clock already seen is Real\'s last update again — no new sighting, so it doesn\'t look like a stoppage (1.24.2)', after && after.left < before && after.state !== 'stopped', [before, after]); }
     // the shown clock glides: it catches up quickly, never runs backwards, and takes a correction of more than 12 s at once
     const g0 = S.glideTo({ left: 500, period: 3 }, 1000), g1 = S.glideTo({ left: 497, period: 3 }, 1100), g2 = S.glideTo({ left: 503, period: 3 }, 1200), g3 = S.glideTo({ left: 497, period: 3 }, 3000), g4 = S.glideTo({ left: 520, period: 3 }, 3100);
     check('the shown clock glides to Real\'s: 3 s behind → catches up over a second or two (no jump), an estimate going back → the shown clock waits (never backwards), 12 s+ off → Real\'s number at once (1.24.2)', g0 === 500 && g1 < 500 && g1 > 497 && g2 === g1 && g3 >= 497 && g3 < g2 && g4 === 520, [g0, g1, g2, g3, g4]);
