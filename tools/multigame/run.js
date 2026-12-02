@@ -420,7 +420,9 @@ async function serve() {
     if (signin && !signin.isClosed()) return signin;
     const p = await browser.newPage(); await p.setViewport({ width: 430, height: 860 }); p.__web = false;
     p.on('request', r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) p.__web = true; });
-    p.on('response', async () => { if (p.__web && !saidSignedIn) { saidSignedIn = true; await sleep(3000); log(`sign-in view: signed in; kept ${await saveRealSignin(browser)} Real cookies (${await describeRealSignin(browser)})`); } });
+    p.on('response', async () => { if (p.__web && !saidSignedIn) { saidSignedIn = true; await sleep(3000); log(`sign-in view: signed in; kept ${await saveRealSignin(browser)} Real cookies (${await describeRealSignin(browser)})`);
+      // a fresh sign-in starts a short test straight away (RUN_AFTER_SIGNIN=0 turns this off); 1 game is enough
+      if (ENV.RUN_AFTER_SIGNIN !== '0') setTimeout(() => start('just signed in', { runMinutes: +(ENV.RUN_ON_START_MINUTES || 30), minGames: 1 }), 15000); } });
     await p.goto('https://www.realapp.com/', { waitUntil: 'networkidle2', timeout: 45000 })
       .catch(async e => { await p.goto('about:blank').catch(() => {}); await p.setContent(`<p style="font:16px sans-serif;padding:20px">Real didn't load from here: ${String(e.message).replace(/</g, '&lt;').slice(0, 200)}</p>`).catch(() => {}); });
     signin = p; return p;
