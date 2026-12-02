@@ -129,7 +129,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   txt = await root(p4);
   check('…and the panel doesn\'t say it can\'t read Real, nor wait for Real\'s sign-in', !/Can't read Real on this tab/.test(txt) && !/Waiting for Real's sign-in/.test(txt), (txt.match(/^.{0,140}/) || [''])[0]);
   st = await p4.evaluate(() => window.__store);
-  check('…the problem log: a late start, not reloaded because the panel reads through Real\'s own reader', Object.values(st.diag?.items || {}).some(x => x.kind === "The panel started after Real's page" && /not reloaded: it reads through Real's own reader/.test(x.detail)), Object.values(st.diag?.items || {}).map(x => `${x.kind} — ${x.detail}`.slice(0, 200)));
+  check('…and no late-start problem in the log: Real\'s own reader took over, so the panel works (1.24.1 — the report\'s sign-in line still says it)', !Object.values(st.diag?.items || {}).some(x => x.kind === "The panel started after Real's page"), Object.values(st.diag?.items || {}).map(x => `${x.kind} — ${x.detail}`.slice(0, 200)));
   await p4.close();
   console.log('Real methods', JSON.stringify([...methods]));
   console.log(`${checks} checks, ${wrong} wrong`);
