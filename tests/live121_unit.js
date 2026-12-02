@@ -3,8 +3,9 @@
 //     script counts its own requests by method and host for the 🔧 report (GET only to Real, POST only to Anthropic);
 //  2. the end of a game: "End 2nd" / final settle every pick on Real's numbers (push, void, overtime, regulation-only markets, soccer
 //     extra time), and the review waits for settled numbers, runs once per reading, and backs off when Claude can't be reached;
-//  3. the live % starts at the when-made %, moves with the game, and the same bet shows one number everywhere;
-//  4. the slipped box's rule, and earlier picks in it;  5. one row per bet across the sections;  6. the card text.
+//  3. the live % starts at the when-made %, moves with the game, and the same bet is priced by one reading everywhere (1.22: the panel
+//     no longer shows that % — it drives the drift trigger and the hover box's "now"; the line under a pick says in words how it's going);
+//  4. the slipped rule (1.22: no slipped box on the panel — a row keeps its grade);  5. one row per bet across the sections;  6. the card text.
 // Fixtures are shaped like Real's responses (box columns by Real's labels, periods '1st' / '2nd', periodName 'End 2nd').
 const { load, check, done } = require('./_script');
 const seen = []; // what the stand-in Real was asked: path, method, whether it carried a sign-in — never a header value
@@ -20,7 +21,7 @@ let claudeCalls = 0, claudeAnswer = () => ({});
 const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
 const S = load(['headersObj', 'wrappedFetch', 'realGetRaw', 'diag', 'diagReport', 'netLine', 'netOk', 'callClaude', 'endState', 'trackPick', 'liveOf', 'stampLive0', 'newerBet', 'pickState',
   'predHtml', 'cur', 'view', 'settings', 'tagBets', 'sorted', 'earlierPlan', 'earlierHtml', 'againstHtml', 'watchHtml', 'teamRow', 'propRow', 'pickShown', 'snapEarlier', 'partWord', 'slipOf',
-  'gradeOne', 'gradePending', 'getLearn', 'READING_SYSTEM', 'teamStatChance', 'shownConf', 'trackHtml', 'betObj', 'betRelation', 'heldReadings', 'flipCheck', 'startFrac', 'pickLine', 'partName', 'watchMode', 'PICKS_SYSTEM', 'fillAlts', 'netAll', 'netFlush', 'sameBetKey', 'foldedHtml', 'betOf', 'restBet', 'periodSummary', 'partWord', 'propRow', 'loadPreds', 'scoreAt'], store,
+  'gradeOne', 'gradePending', 'getLearn', 'READING_SYSTEM', 'riskHtml', 'gradeOf', 'teamStatChance', 'shownConf', 'trackHtml', 'betObj', 'betRelation', 'heldReadings', 'flipCheck', 'startFrac', 'pickLine', 'partName', 'watchMode', 'PICKS_SYSTEM', 'fillAlts', 'netAll', 'netFlush', 'sameBetKey', 'foldedHtml', 'betOf', 'restBet', 'periodSummary', 'partWord', 'propRow', 'loadPreds', 'scoreAt'], store,
   { fetch: fetchStandIn, win: { XMLHttpRequest: FakeXHR }, claude: body => { claudeCalls++; return claudeAnswer(body); }, setTimeout: (fn, ms) => (ms <= 1000 ? setTimeout(fn, ms) : 0) }); // short waits (Real's request spacing) run; long ones never fire
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -250,8 +251,11 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.cur.liveTeamBox = [{ teamId: 1, statValues: sv({ reb: 25, to: 7 }) }, { teamId: 2, statValues: sv({ reb: 33, to: 6 }) }];
   const syl = S.liveOf(h2.pred.player_props[1], true, h2), lew = S.liveOf(h2.pred.player_props[0], true, h2);
   check('8 minutes into the 2nd half it moves with the game: Sylla Under 8.5 on 7 points is down to ~37%, Lewless Over 9.5 on 9 is up', syl.p < 0.45 && lew.p > 0.76 && Number.isFinite(syl.raw), { sylla: Math.round(syl.p * 100), lewless: Math.round(lew.p * 100) });
-  const meter = S.trackHtml(h2.pred.player_props[1], true, h2, syl);
-  check('…and the meter says what the arithmetic alone would say', /the score, clock and projection alone say ~\d+%/.test(meter), (meter.match(/title="[^"]*"/) || [''])[0].slice(0, 200));
+  // 1.22: no meter and no "~X% now" — the line under the pick is the tracker's own words; the moved price shows only as the hover box's "now"
+  const sylLine = S.trackHtml(h2.pred.player_props[1], true, h2, syl);
+  check('…and the line under the pick says it in words — the tracker\'s own ("Live: …") — with no meter, no "~X% now", no when-made %, no live tone', text(sylLine).trim() === `Live: ${syl.txt}` && /^<div class="trk"><span class="tl">Live: /.test(sylLine) && !/meter|%|t-ok|t-bad|t-mid/.test(sylLine), sylLine);
+  const sylRisk = text(S.riskHtml({ ...h2.pred.player_props[1], risk: 'MINUTES WATCH: Sylla has played 31+ minutes in each of his last 5', risk_clear: 68 }, syl));
+  check('…the moved price is still at work where 1.22 uses it: the hover box\'s chance the risk doesn\'t happen is lower "now" (D+ 68% when made, Sylla on 7 points)', /D\+ 68% that it doesn't happen · now [A-F][+-]? (\d+)%/.test(sylRisk) && +sylRisk.match(/now [A-F][+-]? (\d+)%/)[1] < 50, sylRisk);
   const old = { ...h2.pred.team_picks[1] }; delete old.live0;
   check('a reading saved before 1.21 (no live0) shows the tracker\'s own price, as before', Math.round(S.liveOf(old, false, h2).p * 100) === Math.round(S.trackPick(old, false, h2, S.cur.game, S.cur.liveBox).p * 100));
   // the same bet in an older reading: priced by the newest reading that holds it
@@ -260,7 +264,9 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.cur.preds = { pre: null, live: first, half: h2, live2: null };
   const viaOld = S.liveOf(first.pred.team_picks[0], false, first), viaNew = S.liveOf(h2.pred.team_picks[2], false, h2);
   check('the same bet (USI Under 38.5 rebounds) in an older reading shows the same live % as in the newest one, and says whose numbers', Math.round(viaOld.p * 100) === Math.round(viaNew.p * 100) && viaOld.by === h2 && !viaNew.by, { older: Math.round(viaOld.p * 100), newest: Math.round(viaNew.p * 100) });
-  check('…its own "when made" stays its own (72%)', /\(72% when made · by the halftime reading\)/.test(text(S.trackHtml(first.pred.team_picks[0], false, first, viaOld))));
+  { // its own number stays its own: on its own tab the older reading's row shows its 72% (as its grade, with its grade's edge), never the halftime reading's 70%
+    const d0 = S.cur.data, p0 = S.cur.preds; S.cur.data = first; const rowOld = S.teamRow(first.pred.team_picks[0]); S.cur.data = d0; S.cur.preds = p0;
+    check('…its own number stays its own: the older reading\'s row shows its 72% as its grade (C- 72%, a C edge), not the newer reading\'s 70%, and its line is words only', /C- 72%/.test(text(rowOld)) && !/70%/.test(text(rowOld)) && /^<div class="row e-c"/.test(rowOld) && /Live: /.test(text(rowOld)) && !/when made|% now|meter/.test(rowOld), text(rowOld).slice(0, 200)); }
   check('a "rest of the game" bet is never re-priced by another reading', S.newerBet(T('Rest of Game Total', 'Under 70.5', 60, { team: 'game' }), false, first) === null);
   check('an earlier reading\'s copy keeps its red cards (soccer)', JSON.stringify(S.snapEarlier({ ...first, reds: [1, 0], pred: first.pred }).reds) === '[1,0]');
   // team numbers: counted one at a time at any size — no jump when "expected more" crosses 30
