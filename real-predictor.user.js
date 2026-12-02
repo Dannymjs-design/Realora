@@ -3295,6 +3295,7 @@
     // 1.24.2 — the game's own chat once the game is on: the live eyewitness section, newest first, each with when it was said (the user:
     // "people in chat … can help read the game without watching it"); what was said before the start stays with the rest
     const startMs = when.getTime(), nowMs = Date.now(), onNow = isLive(game) || playedOut(game), liveChat = [];
+    const chatAgo = ms => { const m = Math.max(0, Math.round((nowMs - ms) / 60000)); return nowMs - ms < 45000 || m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`; };
     const chatAt = c => { const v = c?.createdAt; if (v == null) return NaN; if (typeof v === 'number') return v < 1e12 ? v * 1000 : v; const x = String(v).trim().replace(' ', 'T').replace(/(\.\d{3})\d+/, '$1').replace(/([+-]\d{2})$/, '$1:00'); return Date.parse(x); };
     const chats = (d.comments?.comments || []).slice(0, 120).map(c => ({ c, t: said(c), at: chatAt(c) })).filter(x => x.t);
     for (const x of chats) {
@@ -3303,9 +3304,9 @@
     }
     if (liveChat.length) {
       liveChat.sort((p1, p2) => p2.at - p1.at);
-      const ago = ms => { const m = Math.max(0, Math.round((nowMs - ms) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : `${Math.floor(m / 60)} h ${m % 60} min ago`; };
-      const ordN = k => `${k}${['th', 'st', 'nd', 'rd'][k % 10 > 3 || (k > 10 && k < 14) ? 0 : k % 10]}`, pn = c => (c.period != null && c.period !== '' && +c.period > 0 && +c.period < 20 ? `${partName(ordN(+c.period), sport)}, ` : '');
-      L.push(`\n# LIVE CHAT (Real users talking during this game, newest first — eyewitness reports of what is happening: who's hurt, hot, in foul trouble, a run, a lineup change; their predictions and certainty are not evidence; the box score and plays win when they disagree)\n` + liveChat.slice(0, 80).map(x => `[${pn(x.c)}${ago(x.at)}] ${x.t}`).join('\n'));
+
+      const ordN = k => `${k}${['th', 'st', 'nd', 'rd'][k % 10 > 3 || (k > 10 && k < 14) ? 0 : k % 10]}`, pn = c => { const k = +c.period, REG = REG_PERIODS[sport] || 0; if (!(c.period != null && c.period !== '' && k > 0 && k < 20)) return ''; if (REG && REG !== 9 && k > REG) { const w = extraWord(sport, { period: k }).replace(/^a /, ''), ot = k - REG; return `${ot > 1 && !/shoot/.test(w) ? ordN(ot) + ' ' : ''}${w}, `; } return `${partName(ordN(k), sport)}, `; };
+      L.push(`\n# LIVE CHAT (Real users talking during this game, newest first — eyewitness reports of what is happening: who's hurt, hot, in foul trouble, a run, a lineup change; their predictions and certainty are not evidence; the box score and plays win when they disagree)\n` + liveChat.slice(0, 80).map(x => `[${pn(x.c)}${chatAgo(x.at)}] ${x.t}`).join('\n'));
     }
     for (const pc of d.postComments || []) {
       const head = clip(textOfNodes(pc?.post?.content?.nodes), 40);
@@ -3325,7 +3326,7 @@
     { // comments that mention a player together with playing / sitting / injury words
       const AV = /\b(out|ruled out|not playing|won'?t play|sitting|sits|resting|rest|questionable|doubtful|probable|game[- ]time|available|warming up|warmups|in the lineup|starting|starts|returns?|returning|back|injur\w*|hurt|limp\w*|ankle|knee|hamstring|concussion|dnp|scratched|inactive|suspended|minutes restriction)\b/i;
       const people = (d.players?.players || []).map(p => ({ p, last: String(p.lastName || '').toLowerCase() })).filter(x => x.last.length >= 4);
-      const texts = [...talk, ...liveChat.map(x => `[live chat] ${x.t}`), ...Object.values(d.extra?.pastTalk || {}).flat().map(t => `[recent game] ${t}`)];
+      const texts = [...liveChat.map(x => `[live chat, ${chatAgo(x.at)}] ${x.t}`), ...talk, ...Object.values(d.extra?.pastTalk || {}).flat().map(t => `[recent game] ${t}`)]; // (what people see now first: the section keeps 20)
       const hits = [];
       for (const t of texts) {
         if (!AV.test(t)) continue;
@@ -3478,7 +3479,7 @@ Answer with the JSON object described by the response format.`;
     projected_points: obj({ away: n, home: n }),
     player_projections: { type: 'array', items: obj({ player: str, team: str, stats: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['stat', 'value'],
       properties: { stat: str, value: n, att: { type: 'number', description: 'attempts, only for made/attempted columns like FG 5/11 (value = the makes)' }, low: n, high: n } } } }) },
-    poll_picks: { type: 'array', items: obj({ poll: str, pick: str, confidence: pctN, crowd: str }) },
+    poll_picks: { type: 'array', items: obj({ poll: str, pick: str, confidence: pctN, crowd: { type: 'string', description: 'the crowd split as Real shows it, biggest share first, e.g. "84% Over / 16% Under"' } }) },
     // 1.19 — so every reading reaches every market: the score by part of the game, each side's team numbers, and the reading's own
     // probability for the yes/no questions markets ask. The picks step prices halves, periods, corners, cards, both-teams-to-score… from these.
     period_points: { type: 'array', items: obj({ period: str, away: n, home: n }) },
@@ -4729,24 +4730,43 @@ Answer with the JSON object described by the response format.`;
    *  when it went against the crowd and won (the crowd lost), or went against it on a two-way question and lost (the crowd won). Kept per
    *  sport in bands of the crowd's share (L.crowd), told to the next readings (learnBlock) and shown on 📈. */
   const CROWD_BANDS = ['50–59', '60–69', '70–79', '80–89', '90+'];
+  /** The crowd's side from a split as the reading wrote it — "84% Over", "Over 84% | Under 16%", "Over (84%)", "Cavaliers 72%, Pacers 28%":
+   *  every share read, the biggest taken (over half, and not tied). */
+  function crowdSide(txt) {
+    const segs = String(txt || '').split(/\s*[|\/;,]\s*|\s+vs\.?\s+/i).map(x => { const m = /(\d{1,3}(?:\.\d+)?)\s*%/.exec(x); return m ? { pct: +m[1], label: x.replace(m[0], ' ').replace(/[():]/g, ' ').replace(/\s+/g, ' ').trim() } : null; }).filter(x => x && x.label);
+    if (!segs.length) return null;
+    segs.sort((x, y) => y.pct - x.pct);
+    return segs[0].pct > 50 && segs[0].pct <= 100 && !(segs[1] && segs[1].pct === segs[0].pct) ? segs[0] : null;
+  }
   function noteCrowd(L, g, items, saved = null) {
-    const names = namesOf(saved), sp = saved?.sport || '';
+    const names = namesOf(saved), sp = saved?.sport || '', words = sideWords(names);
+    const FILL = /\b(the|on|for|of|picked|chose|backed|voted|vote|votes|votes on|people|users)\b/g;
+    const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9.+ ]/g, ' ').replace(FILL, ' ').replace(/\s+/g, ' ').trim();
+    const ou = x => (/^(over|o)\b/.test(x) ? 'over' : /^(under|u)\b/.test(x) ? 'under' : /^yes\b/.test(x) ? 'yes' : /^no\b/.test(x) ? 'no' : '');
+    const opp = { over: 'under', under: 'over', yes: 'no', no: 'yes' };
     for (const p of g.picks || []) {
       if (!['win', 'loss'].includes(p.result)) continue;
       const ref = String(p.ref || '').toUpperCase(); if (!/^Q\d+$/.test(ref)) continue;
       const it = items?.[ref]?.it; if (!it) continue;
-      const m = /(\d{1,3}(?:\.\d+)?)\s*%\s*(.+)/.exec(String(it.crowd || '')); if (!m) continue;
-      const pctC = +m[1]; if (!(pctC >= 50 && pctC <= 100)) continue;
-      const side = normName(m[2]).replace(/\b(the|on|for|picked|voted|vote|votes)\b/g, ' ').replace(/\s+/g, ' ').trim(), mine = normName(it.pick);
-      if (!side || !mine) continue;
-      let same = side === mine || side.startsWith(mine + ' ') || mine.startsWith(side + ' ');
-      let twoWay = [['over', 'under'], ['yes', 'no']].some(([x, y]) => (side.startsWith(x) && mine.startsWith(y)) || (side.startsWith(y) && mine.startsWith(x)));
-      const sa = names ? sideIn(m[2], names) : null, sm = names ? sideIn(String(it.pick || ''), names) : null;
-      if (sa && sm) { same = sa === sm; twoWay = sa !== sm && sp !== 'soccer'; } // (two teams: two-way, except where a draw is a third answer)
-      const won = same ? p.result === 'win' : p.result === 'win' ? false : twoWay ? true : null;
+      const cs = crowdSide(it.crowd); if (!cs) continue;
+      // one count per game and poll: every reading of the game (pre, live, halftime…) answers the same poll
+      const pk = `${sp}|${saved?.label || ''}|${saved?.start || ''}|${norm(it.poll)}`;
+      if ((L.crowdSeen ||= []).includes(pk)) continue;
+      const sa = names ? sideIn(cs.label, names) : null, sm = names ? sideIn(String(it.pick || ''), names) : null;
+      let same = null, twoWay = false;
+      if (sa && sm && sa !== sm) { same = false; twoWay = sp !== 'soccer'; } // (two teams: two-way, except where a draw is a third answer)
+      else {
+        const rest = x => norm(sa && sm ? genericName(x, words, ' ') : x); // (both name the same team: the rest decides — "Cavaliers Over 112.5" vs "Cavaliers Under 112.5")
+        const a = rest(cs.label), b = rest(it.pick), wa = ou(a), wb = ou(b);
+        if (wa && wb) { same = wa === wb && a.replace(/^\S+\s*/, '') === b.replace(/^\S+\s*/, '') ? true : wa === wb ? null : opp[wa] === wb && a.replace(/^\S+\s*/, '') === b.replace(/^\S+\s*/, '') ? false : null; twoWay = same === false; }
+        else if (a && b && a === b) same = true;
+        else if (sa && sm && sa === sm && !a && !b) same = true;
+      }
+      const won = same === true ? p.result === 'win' : same === false ? (p.result === 'win' ? false : twoWay ? true : null) : null; // (unknown wording: not counted)
       if (won == null) continue;
-      const b = pctC >= 90 ? '90+' : CROWD_BANDS[Math.min(3, Math.floor((pctC - 50) / 10))];
-      const e = ((L.crowd ||= {})[b] ||= { w: 0, n: 0 }); e.n++; if (won) e.w++;
+      L.crowdSeen.push(pk); if (L.crowdSeen.length > 400) L.crowdSeen.splice(0, L.crowdSeen.length - 400);
+      const b2 = cs.pct >= 90 ? '90+' : CROWD_BANDS[Math.min(3, Math.floor((cs.pct - 50) / 10))];
+      const e = ((L.crowd ||= {})[b2] ||= { w: 0, n: 0 }); e.n++; if (won) e.w++;
     }
   }
   const crowdLine = L => { const C = L?.crowd, bs = C ? CROWD_BANDS.filter(b => C[b]?.n) : []; const n = bs.reduce((a, b) => a + C[b].n, 0);
@@ -4756,7 +4776,8 @@ Answer with the JSON object described by the response format.`;
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
     F.misses++;
     const keep = (k, name, add) => { const e = (F[k][name] ||= { n: 0 }); e.n++; e.last = pick; e.at = at; if (add) e.what = add; const ent = Object.entries(F[k]); if (ent.length > 80) F[k] = Object.fromEntries([...ent.filter(([x]) => x !== name).sort((x, y) => y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 79), [name, e]]); };
-    const odd = x => { if (!oddsBuilt(x, words)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
+    const crowdy = x => /^\s*(?:#\s*)?REAL POLLS\b/i.test(x) || /\b(crowd|polls?|public side|consensus|fans?'? (?:picks?|lean|side|votes?))\b/i.test(x); // (1.24.2: the crowd is never a reading to weigh — its record is kept apart)
+    const odd = x => { if (crowdy(x)) return true; if (!oddsBuilt(x, words)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
     let rd = String(m?.reading || '').replace(/\s+/g, ' ').trim();
     if (rd && !FIX_BLANK.test(rd) && !odd(rd)) {
       const key = readingKey(rd, words, as);
@@ -4822,7 +4843,7 @@ Time words: your summary and notes are shown to the user. The "Start on the user
 - Every pick in the prediction has a ref (W, T1, P3, Q2…). Copy it into "ref"; an alt line uses its pick's ref with "a" added (T1a, P3a).
 - Grade every pick: the winner pick; every team pick at its stated line (spread, total, moneyline, anything else); every player prop at its line using the player's actual stat (x/y stats count the made ones; a player who didn't play is void); every alt line (a team pick's alt_pick, a prop's alt_line; a rung like "60+" means 60 or more) as its own pick with type "alt" and its alt_confidence; each poll pick when the answer can be told from the data. Use "void" when it can't be decided from the data. Give the actual number/outcome in "actual". Copy each pick's confidence.
 - Projections: up to 40 player/stat pairs where the actual value is in the box score (use the same stat labels as the projection).
-- For every losing pick: was the reason it lost flagged in the prediction's risks or key factors (yes / partly / no), and what was underestimated (one short sentence, specific). Then what would have helped: "reading" = the one reading from THE READINGS IT WAS MADE FROM (written exactly as listed) whose signal, weighed more, would have kept you off the pick or lowered it — empty if none had it; "add" = a reading the briefing doesn't have, or one that should go deeper, that would have warned — "NAME: what it reads" in one short line (e.g. "QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games") — empty if none would have. A miss that was plain luck (a buzzer-beater, a deflected goal) gets both empty. Give each miss its pick's ref. Never name or ask for a reading built on odds, prices, betting lines, line movement or where money is bet — the readings are made without them on purpose.
+- For every losing pick: was the reason it lost flagged in the prediction's risks or key factors (yes / partly / no), and what was underestimated (one short sentence, specific). Then what would have helped: "reading" = the one reading from THE READINGS IT WAS MADE FROM (written exactly as listed) whose signal, weighed more, would have kept you off the pick or lowered it — empty if none had it; "add" = a reading the briefing doesn't have, or one that should go deeper, that would have warned — "NAME: what it reads" in one short line (e.g. "QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games") — empty if none would have. A miss that was plain luck (a buzzer-beater, a deflected goal) gets both empty. Give each miss its pick's ref. Never name or ask for a reading built on odds, prices, betting lines, line movement or where money is bet — the readings are made without them on purpose. Never name REAL POLLS, or what people predicted, as the reading that would have warned, and never ask for a reading of the crowd's lean — the crowd's record is kept separately; the chat (WHAT PEOPLE ON REAL ARE SAYING, LIVE CHAT) counts only for something someone saw happen.
 - reads: the prediction's market_reads are yes/no questions, each with its probability and a ref (M1, M2…). For every one say whether it happened: "yes", "no" — or "unknown" when the data given doesn't settle it either way. Never guess: who scored first, a penalty or an empty-net goal usually can't be told from a box score, and "unknown" is then the right answer. Soccer questions are settled on the 90 minutes. An in-game prediction's reads were asked at the moment given: one worded about what comes after it ("another", "again", "next", "one more", "still", "from here", "rest of the game", "remaining") counts only what happened after that moment — "unknown" when the data can't tell what came after. Put the deciding fact in "actual". (The prediction's period_points and team_stats tables are checked by the script itself — leave them.)
 - Football: the "td" on a team's line is its DEFENCE's touchdowns only. The line "Touchdowns scored" gives every touchdown each team scored — use that for touchdown picks.
 - Playbook: you get the current playbook for this sport. Return the revised playbook — at most 12 short, general, actionable lessons for predicting this sport (not about one game or one player unless it's a durable pattern). Keep lessons that still hold, sharpen them with this result, merge duplicates, drop any this result contradicts. Don't over-react to one game.
