@@ -12,9 +12,10 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const src = fs.readFileSync(FILE, 'utf8');
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
-  const code = `return ${src.slice(start, end)}\n  return { ${names.join(', ')} };\n})();`;
+  const code = `return ${src.slice(start, end)}\n  return { ${names.map(n => (n.startsWith('~') ? `get ${n.slice(1)}() { return ${n.slice(1)}; }` : n)).join(', ')} };\n})();`; // ('~name': read live — a let the script changes later)
   const nope = what => () => { throw new Error(`${what} was called in a unit test`); };
-  const doc = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null, ...(opts.doc || {}) }; // opts.doc: e.g. { title } for a game page's title
+  const doc0 = { hidden: false, addEventListener() {}, createElement: () => ({ attachShadow: () => ({ querySelector: () => null, addEventListener() {} }), remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: null };
+  const doc = opts.doc ? Object.assign(opts.doc, Object.fromEntries(Object.entries(doc0).filter(([k]) => !(k in opts.doc)))) : doc0; // opts.doc: e.g. { title } for a game page's title — the same object, so a test can change it later (hidden…)
   const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
