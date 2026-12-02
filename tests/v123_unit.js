@@ -63,9 +63,18 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     check('Real sending its clock every second (dense): it runs at the real second, and stops once Real goes quiet past its usual gap (1.24.2)', d1 && d1.dense && d1.running && Math.abs(d1.left - (360 - 1)) < 0.01 && d2 && !d2.running && Math.abs(d2.left - (360 - 3)) < 0.01, [d1, d2]);
     { const before = S.clockNow(T).left; S.noteObs(Gm(28, 33, 3, 6, 0), T + 5000, 'read'); const after = S.clockNow(T + 5000);
       check('without Real\'s live store the reads are the only source: a read that finds the clock where it was is a stoppage, as before (with the store alive a repeated read is no sighting — tests/clock.js) (1.24.2)', after && after.state === 'stopped' && after.left === 360, [before, after]); }
+    { const T0 = T + 400000; S.cur.game = Gm(28, 33, 4, 8, 0);
+      [[8, 40], [8, 32], [8, 24], [8, 16]].forEach(([m, sec], k) => S.noteObs(Gm(28, 33, 4, m, sec), T0 + k * 8000, 'store')); // (sparse: Real sends its running clock every 8 s)
+      S.noteObs({ ...Gm(28, 33, 4, 8, 16), awayTeamScore: 29 }, T0 + 30000, 'store'); S.noteObs({ ...Gm(28, 33, 4, 8, 16), awayTeamScore: 30 }, T0 + 44000, 'store'); // (two free throws, the clock where it stopped)
+      S.cur.game = Gm(30, 33, 4, 8, 16); const h = S.clockNow(T0 + 44000 + 90000);
+      check('sparse updates: a stoppage Real has shown twice running is held — no creeping on through the free throws and the timeout after (1.24.2 review)', h && h.left === 496 && !h.running, h); }
     // the shown clock glides: it catches up quickly, never runs backwards, and takes a correction of more than 12 s at once
-    const g0 = S.glideTo({ left: 500, period: 3 }, 1000), g1 = S.glideTo({ left: 497, period: 3 }, 1100), g2 = S.glideTo({ left: 503, period: 3 }, 1200), g3 = S.glideTo({ left: 497, period: 3 }, 3000), g4 = S.glideTo({ left: 520, period: 3 }, 3100);
-    check('the shown clock glides to Real\'s: 3 s behind → catches up over a second or two (no jump), an estimate going back → the shown clock waits (never backwards), 12 s+ off → Real\'s number at once (1.24.2)', g0 === 500 && g1 < 500 && g1 > 497 && g2 === g1 && g3 >= 497 && g3 < g2 && g4 === 520, [g0, g1, g2, g3, g4]);
+    const R = { period: 3, running: true }, g0 = S.glideTo({ ...R, left: 500 }, 1000), g1 = S.glideTo({ ...R, left: 497 }, 1100), g2 = S.glideTo({ ...R, left: 503 }, 1200), g3 = S.glideTo({ ...R, left: 497 }, 3000), g4 = S.glideTo({ ...R, left: 520 }, 3100);
+    check('the shown clock glides to Real\'s: 3 s behind → catches up over a second or two (no jump), the running estimate going back → the shown clock waits, 12 s+ off → Real\'s number at once (1.24.2)', g0 === 500 && g1 < 500 && g1 > 497 && g2 === g1 && g3 >= 497 && g3 < g2 && g4 === 520, [g0, g1, g2, g3, g4]);
+    { let t = 5000, x = S.glideTo({ ...R, left: 400 }, t); for (let k = 0; k < 120; k++) { t += 50; x = S.glideTo({ ...R, left: 400 - (t - 5000) / 1000 - 1.2 }, t); } // (a 1.2 s gap while the clock runs: closed within a few seconds)
+      const gapRun = Math.abs(x - (400 - (t - 5000) / 1000 - 1.2));
+      let y = S.glideTo({ period: 3, running: false, left: 405 }, t + 50); for (let k = 0; k < 60; k++) y = S.glideTo({ period: 3, running: false, left: 405 }, t + 100 + k * 50);
+      check('…a small gap closes while the clock runs (the clock never stays a second behind), and when Real\'s clock is stopped above the shown one (the panel ran past a stoppage) it glides back up to Real\'s number (1.24.2 review)', gapRun < 0.05 && Math.abs(y - 405) < 0.01, [gapRun, y]); }
     S.cur.game = Gm(50, 52, 2, 0, 0, { periodName: 'Halftime' });
     check('in a break there is no clock to run at all', S.clockNow(T) === null);
     Object.assign(S.cur, keep); }

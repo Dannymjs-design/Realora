@@ -6025,7 +6025,9 @@ Answer with the JSON object described by the response format.`;
     let run = 0, running = false;
     if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < T1; }
     else if (state === 'running') { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } // (at the real second, easing to the share)
-    else if (state === 'stopped') { run = a <= T2 ? 0 : share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2)); running = ago > T2 && ago < 150; } // (a typical stoppage, then easing up)
+    else if (state === 'stopped') { // (a typical stoppage, then easing up — but not when Real has shown it stopped twice running, and never more than Real's usual quiet)
+      let stops = 0; for (let i = obs.length - 1; i > 0 && stops < 2; i--) { if ((obs[i].at - obs[i - 1].at) >= 1000 && obs[i - 1].left - obs[i].left <= 0.2) stops++; else break; }
+      run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; }
     else if (prev) { run = share * a; running = ago < 150; } // (a move that isn't real time: the clock's expected run)
     else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
@@ -6102,13 +6104,15 @@ Answer with the JSON object described by the response format.`;
   let clockReading = false; // (a clock read in flight: never two at once)
   let tickRaf = 0, tickBase = null, glide = null;
   /** 1.24.2 — the shown clock glides to the estimate instead of jumping: behind it (Real's clock ran on), it catches up within about a
-   *  second and a half; ahead of it (the panel ran through a stoppage), it waits for the estimate; more than 12 s off (a correction, a new
-   *  game or period), it takes Real's number at once. Never backwards otherwise. */
+   *  second and a half (always a little faster than the clock, so the gap closes); ahead of it while the clock runs, it waits for the
+   *  estimate; ahead of it while Real's clock is stopped (the panel ran past a stoppage), it glides back up to Real's number; more than 12 s
+   *  off (a correction, a new game or period), it takes Real's number at once. */
   function glideTo(c, now = Date.now()) {
     const key = `${cur.key}|${c.period}`;
     if (!glide || glide.key !== key || Math.abs(c.left - glide.shown) > 12) { glide = { key, shown: c.left, at: now }; return c.left; }
-    const dt = Math.min(0.25, Math.max(0, (now - glide.at) / 1000));
-    if (c.left < glide.shown) glide.shown = Math.max(c.left, glide.shown - dt * Math.max(1, (glide.shown - c.left) / 1.5));
+    const dt = Math.min(0.25, Math.max(0, (now - glide.at) / 1000)), gap = Math.abs(glide.shown - c.left);
+    if (c.left < glide.shown) glide.shown = Math.max(c.left, glide.shown - dt * (1 + gap / 1.5)); // (behind: always a little faster than the clock, so the gap closes)
+    else if (!c.running && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
     glide.at = now; return glide.shown;
   }
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:
@@ -6120,14 +6124,15 @@ Answer with the JSON object described by the response format.`;
     if (!els.length && !hc.length) return;
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
     if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
-    const shown = c ? glideTo(c) : null;
-    const run = c && tickBase ? Math.max(-12, tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
+    const zero = !c && tickBase && cur.game && endState(cur.game, cur.sport) === 'zero' && +cur.game.period === tickBase.period; // (a bare 0:00 — a free throw at the buzzer: the period's clock is out, not unknown)
+    const shown = c ? glideTo(c) : zero ? 0 : null;
+    const run = (c || zero) && tickBase ? Math.max(-12, tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
     for (const el of els) {
       const d = el.dataset, x = tickAt(+d.s, +d.h, +d.m, run), lc = el.querySelector('.lc'), lp = el.querySelector('.lp');
       if (lc) lc.textContent = clockTxt(x.left);
       if (lp) lp.textContent = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(x.proj)}` : x.proj.toFixed(3);
     }
-    if (c && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) el.textContent = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown);
+    if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) el.textContent = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown);
     if (typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive);
   }
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
