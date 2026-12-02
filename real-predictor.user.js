@@ -4840,6 +4840,61 @@ Answer with the JSON object described by the response format.`;
   const emptyLearn = () => ({ games: 0, rec: {}, calib: {}, calibScript: {}, statErr: {}, risk: { misses: 0, yes: 0, partly: 0, no: 0 }, playbook: [], updatedAt: 0,
     shown: { w: 0, l: 0 }, score: {}, range: { n: 0, in: 0, below: 0, above: 0 }, mix: {}, calibBy: {}, partErr: {}, teamErr: {}, readRec: {}, readBands: {} });
   const CALIB_V = 2; // 2 = 5-point bands up to 90+ and per-market tables (1 had a single "70+" band)
+  /** 1.25 — the readings the misses asked for that are built now. One row each: the sports the section runs in, the section (its "# "
+   *  heading), and the names the reviews asked for it under ("|" between them). The names are read as readingKey writes them — the game's
+   *  sides as TEAM / PLAYER, every number as N — so "2ND" here also reads "SECOND" and "NND" (from "2nd"), "1ST" / "3RD" / "4TH" likewise,
+   *  "3PT" reads "THREE-POINT", "3-POINT" ("N-POINT") and "3PT"; a "-" is a hyphen, a space or nothing. The section's own name counts too.
+   *  noteFix counts such an ask as "would have warned" for that section (the review should weigh it more), not as a reading to build; a
+   *  record kept from before is moved over once (fixBuilt; L.fix.v = FIX_BUILT_V — add rows and raise it when more asks are built). An ask
+   *  nothing here covers stays an ask. */
+  const FIX_BUILT_V = 1;
+  const FIX_BUILT = [
+    // basketball
+    ['hoops', 'MINUTES BY GAME SCRIPT', 'BLOWOUT MINUTES | MINUTES IN (CLOSE|BLOWOUT|ONE-SIDED) GAMES | CLOSE-GAME MINUTES | MINUTES PROJECTION | GARBAGE-TIME MINUTES'],
+    ['hoops', 'THREE-POINT VARIANCE & FREE THROWS', '3PT( SHOOTING)? (VARIANCE|DEPENDENCE|RELIANCE|VOLATILITY) | FT RATE ALLOWED | FREE-THROW RATE ALLOWED | FOUL DISCIPLINE'],
+    ['hoops', 'STEALS & ASSISTS SPREAD', 'STEALS? (DISTRIBUTION|SHARE|CONCENTRATION) | ASSISTS? (SHARE|DISTRIBUTION|CONCENTRATION)'],
+    // basketball and football
+    ['hoops football', 'HALVES & LEAD SWINGS', '2ND-HALF (SWING|FADE|MARGIN|COLLAPSE) | LEAD (DECAY|SWINGS?|EROSION|PROTECTION) | HALFTIME LEADS? | 4TH-QUARTER MARGIN | 1ST-HALF SCORING SHARE | TRAILING-TEAM 2ND-HALF( SCORING)?'],
+    // football
+    ['football', 'TARGET & CARRY SHARE', 'TARGET SHARE | RUSH(ING)? SHARE( SPLIT)? | CARRY SHARE | CATCH RATE | BACKFIELD SPLIT'],
+    ['football', 'SCORING BURSTS', 'SCORING (BURSTS?|SPURTS?) | QUARTER BURSTS?'],
+    // soccer
+    ['soccer', 'XG & COMEBACKS', 'XG (GAP|DOMINANCE)( PERSISTENCE)? | COMEBACKS? | RESPONSE TO (CONCEDING|GOING BEHIND|FALLING BEHIND)'],
+    ['soccer', 'TRAILING-SIDE PRESSURE', 'TRAILING-(SIDE|TEAM) (PRESSURE|SHOT LIFT|SHOTS?|SHOT VOLUME|XG|ATTACK|OFFENSE) | TRAILING OFFENSE | LIVE CHANCE RATE | (SHOTS?|XG|CHANCES?) BY (THE )?SCORE( STATE)? | (SCORE|GAME)-STATE (SHOTS?|XG|PRESSURE)'],
+    ['soccer', 'PENALTIES & SET-PIECE TAKERS', 'SET-PIECE (TAKERS?|THREAT|SCORERS?) | PENALTY (TAKERS?|TAKING) | SPOT-KICK TAKERS?'],
+    ['soccer', 'KEEPERS VS EXPECTED', '(GOAL)?KEEPER (XGOTA|LOAD|GOALS PREVENTED|SHOT-STOPPING|VS EXPECTED)( REGRESSION)? | XGOTA | GOALS PREVENTED'],
+    // hockey
+    ['nhl', 'SHOT VOLUME & SCORE STATE', 'SHOT SHARE( BY (THE )?SCORE( STATE)?)? | SHOT SUPPRESSION | SHOT-VOLUME( TREND)? | SHOTS? BY (THE )?SCORE( STATE)? | BLOCK(ED SHOTS?)? VOLUME | TRAILING OFFENSE'],
+    ['nhl', 'SPECIAL TEAMS MATCHUP', '(PP|POWER-PLAY) (CONVERSION|MATCHUP|EFFICIENCY)( VS (PK|PENALTY KILL))? | PP VS PK | SPECIAL-TEAMS (MATCHUP|EDGE)'],
+    ['nhl', 'LATE GOALS & EMPTY NETS', 'REMAINING-GOALS( PACE)? | EMPTY-NET( GOALS?| RATE)? | EMPTY-NETTERS? | LATE GOALS | 3RD-PERIOD (SCORING|GOALS)'],
+  ].map(([inS, to, asked]) => {
+    const FIX_SPORTS = { hoops: [...HOOPS], football: ['nfl', 'ncaaf'], soccer: ['soccer'], nhl: ['nhl'] };
+    const src = asked.replace(/\s*\|\s*/g, '|').replace(/-/g, '[- ]?')
+      .replace(/\b3PT\b/g, '(?:THREE|N|3)[- ]?(?:POINT|PT)S?').replace(/\b1ST\b/g, '(?:FIRST|NST|1ST)').replace(/\b2ND\b/g, '(?:SECOND|NND|2ND)')
+      .replace(/\b3RD\b/g, '(?:THIRD|NRD|3RD)').replace(/\b4TH\b/g, '(?:FOURTH|NTH|4TH)');
+    return { sports: new Set(inS.split(' ').flatMap(g => FIX_SPORTS[g])), to, re: new RegExp(`^${to.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$|\\b(?:${src})\\b`) };
+  });
+  /** The built section that covers a reading a review asked for (its name as readingKey writes it), in this sport — null when none does. */
+  const fixCover = (name, sport) => { const k = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(); return (k && FIX_BUILT.find(b => b.sports.has(sport) && b.re.test(k))?.to) || null; };
+  /** Moves a record's asks that a built section now covers (FIX_BUILT) into "would have warned" under that section, their counts kept —
+   *  once per record (L.fix.v), so the 🔧 report and the next readings stop asking for what is built. Returns the names moved. */
+  function fixBuilt(L, sport) {
+    const F = L?.fix;
+    if (!F) return [];
+    const moved = [], into = new Set();
+    for (const [name, e] of Object.entries(F.add || {})) {
+      const to = fixCover(name, sport);
+      if (!to) continue;
+      const w = ((F.warned ||= {})[to] ||= { n: 0 });
+      w.n += +e?.n || 0;
+      if ((+e?.at || 0) >= (+w.at || 0)) { if (e?.last) w.last = e.last; if (e?.at) w.at = e.at; }
+      delete F.add[name]; moved.push(name); into.add(to);
+    }
+    const ent = Object.entries(F.warned || {}); // (at most 80 names, as noteFix keeps them — never the ones just moved in)
+    if (ent.length > 80) F.warned = Object.fromEntries(ent.sort((x, y) => into.has(y[0]) - into.has(x[0]) || y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 80));
+    F.v = FIX_BUILT_V;
+    return moved;
+  }
   /** The saved record for a sport. A record from before the finer bands is rebuilt once, from every graded reading still saved. */
   const calibTried = new Set(); // sports whose old record has been looked at this session — the rebuild reads every saved reading, so it's never done twice
   function getLearn(sport) {
@@ -4854,6 +4909,10 @@ Answer with the JSON object described by the response format.`;
       L.calibV = CALIB_V; gs(learnKey(sport), L);
     }
     L.calibV = CALIB_V;
+    if (L.fix && (+L.fix.v || 0) < FIX_BUILT_V) { // (1.25: the asks for readings built since go, once per record, to the section that covers them)
+      try { fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
+      L.fix.v = FIX_BUILT_V; gs(learnKey(sport), L);
+    }
     return L;
   }
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
@@ -5227,7 +5286,7 @@ Answer with the JSON object described by the response format.`;
         if (!onIt) continue;
         fixSeen.add(base);
       }
-      noteFix(L, m, saved);
+      noteFix(L, m, saved, sport);
     }
     const T = g.tables; // 1.20: the reading's own tables — score by part, team numbers, yes/no chances
     if (T) {
@@ -5301,23 +5360,32 @@ Answer with the JSON object described by the response format.`;
    *  have warned of it (weighed more), or a reading to add or take deeper. Counted per sport: L.fix = { misses, warned: { NAME: { n, last,
    *  at } }, add: { NAME: { n, what, last, at } } }, at most 80 names each (the one just named is never the one trimmed); a "reading" that
    *  isn't one of that briefing's is counted as one to build. The most named go to the next readings (weigh them more; think the missing
-   *  ones through), to 📈 and to the 🔧 report. */
-  function noteFix(L, m, saved = null) {
-    const F = (L.fix ||= { misses: 0, warned: {}, add: {} }), at = Date.now(), pick = clip(String(m?.pick || ''), 90);
+   *  ones through), to 📈 and to the 🔧 report. 1.25: a reading asked for (or named but not in that briefing) that a built section covers
+   *  (FIX_BUILT) counts as "would have warned" for that section — once a miss — not as one to build; a section that was in that briefing
+   *  and asked for again stays an ask (to take it deeper). */
+  function noteFix(L, m, saved = null, sport = saved?.sport) {
+    const F = (L.fix ||= { misses: 0, warned: {}, add: {}, v: FIX_BUILT_V }), at = Date.now(), pick = clip(String(m?.pick || ''), 90);
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
     F.misses++;
     const keep = (k, name, add) => { const e = (F[k][name] ||= { n: 0 }); e.n++; e.last = pick; e.at = at; if (add) e.what = add; const ent = Object.entries(F[k]); if (ent.length > 80) F[k] = Object.fromEntries([...ent.filter(([x]) => x !== name).sort((x, y) => y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 79), [name, e]]); };
     const odd = x => { if (!oddsBuilt(x, words)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
-    let rd = String(m?.reading || '').replace(/\s+/g, ' ').trim();
+    let rd = String(m?.reading || '').replace(/\s+/g, ' ').trim(), warnedTo = null;
     if (rd && !FIX_BLANK.test(rd) && !odd(rd)) {
       const key = readingKey(rd, words, as);
-      if (key && key !== as && key.replace(/[^A-Z]/g, '').length >= 2) { if (sections && sections.length && !sections.includes(key)) keep('add', key, 'named as the reading that would have warned — not in that briefing'); else keep('warned', key); }
+      if (key && key !== as && key.replace(/[^A-Z]/g, '').length >= 2) {
+        const inBrief = sections && sections.length ? sections.includes(key) : null, to = inBrief ? null : fixCover(key, sport);
+        if (to) keep('warned', (warnedTo = to));
+        else if (inBrief === false) keep('add', key, 'named as the reading that would have warned — not in that briefing'); else keep('warned', (warnedTo = key));
+      }
     }
     const ad = String(m?.add || '').replace(/\s+/g, ' ').trim().replace(/^(new|add|enhance|enhanced|deeper)(\s+reading)?\s*[-:—–]\s*/i, ''); // ("NEW: X — …" / "New reading: X: …")
     if (ad && !FIX_BLANK.test(ad) && !odd(ad)) {
       const cuts = [ad.indexOf(': '), ad.indexOf(' — '), ad.indexOf(' – '), ad.indexOf(' - ')].filter(i => i >= 2 && i <= 60), at0 = cuts.length ? Math.min(...cuts) : -1; // (the name ends at whichever comes first)
       const name = readingKey((at0 > 0 ? ad.slice(0, at0) : ad).replace(/^(NEW|ENHANCE|ENHANCED|ADD|DEEPER)\b\s*/i, ''), words, as) || 'A NEW READING', what = clip(at0 > 0 ? ad.slice(at0).replace(/^\s*[:—–-]\s*/, '') : ad, 170);
-      if (name !== as && name.replace(/[^A-Z]/g, '').length >= 2) keep('add', name, what);
+      if (name !== as && name.replace(/[^A-Z]/g, '').length >= 2) {
+        const to = sections?.includes(name) ? null : fixCover(name, sport); // (built since: weigh that section more — not twice for one miss)
+        if (!to) keep('add', name, what); else if (to !== warnedTo) keep('warned', to);
+      }
     }
   }
   /** The most-named readings from the misses (see noteFix) — null before any miss has been reviewed for them. */
