@@ -158,5 +158,8 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     check('…and a record from before 1.25 asking for PITCHING STAFF & PARK (in the briefing since before 1.25) keeps it as an ask', M3.add['PITCHING STAFF & PARK']?.what === 'by park' && !M3.warned['PITCHING STAFF & PARK'], M3);
     check('fixCover: the deepened sections\' own names never move, whatever the record\'s mark; their aliases always do',
       ['SCORING MODEL', 'PACE & EFFICIENCY', 'WITH / WITHOUT'].every(n => S3.fixCover(n, 'nba', 0) === null && S3.fixCover(n, 'nba', 1) === null) && S3.fixCover('BLOWOUT CHANCE', 'nba', 1) === 'SCORING MODEL' && S3.fixCover('MINUTES REDISTRIBUTION', 'wnba', 1) === 'WITH / WITHOUT' && S3.fixCover('REBOUND & ASSIST CHANCES', 'nba', 1) === 'REBOUND & ASSIST CHANCES' && S3.fixCover('REBOUND & ASSIST CHANCES', 'nba', 2) === null); }
+  { const st = { settings: { minConf: 60, learn: true }, 'learn:nhl': { games: 6, calibV: 2, rec: {}, calib: {}, fix: { misses: 5, warned: {}, v: 1, add: { 'ICE TIME & ROLE TREND': { n: 2, what: 'his ice time by score state', last: 'a', at: 10 }, 'SHOTS PER 60': { n: 1, what: 'shots per 60', last: 'b', at: 11 } } } } };
+    const F = load(['getLearn'], st).getLearn('nhl').fix;
+    check('NHL: a 1.25 record\'s take-deeper ask for ICE TIME & ROLE TREND (a section 1.24 already had) stays an ask with its words; its new alias SHOTS PER 60 moves to "would have warned" under it', F.add['ICE TIME & ROLE TREND']?.what === 'his ice time by score state' && !F.add['SHOTS PER 60'] && F.warned['ICE TIME & ROLE TREND']?.n >= 1, { add: Object.keys(F.add), warned: F.warned }); }
   done();
 })();

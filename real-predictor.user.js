@@ -6713,7 +6713,7 @@ Answer with the JSON object described by the response format.`;
     ['mlb', 'LEFT / RIGHT SPLITS, PITCH MIX & CONTACT', 'VELOCITY (TREND|DROP|DIP) | FASTBALL VELOCITY', 0],
     // hockey, 1.26 (Grok's readings)
     ['nhl', 'SHOT VOLUME & SCORE STATE', 'SAVES? PROJECTION | GOALIE SAVES | SHOTS FACED', 1],
-    ['nhl', 'ICE TIME & ROLE TREND', 'SHOTS? PER 60 | SHOT RATE ON ICE TIME | POWER-PLAY TIME', 2],
+    ['nhl', 'ICE TIME & ROLE TREND', 'SHOTS? PER 60 | SHOT RATE ON ICE TIME | POWER-PLAY TIME', 0], // (a section 1.24 already had: its own name is an old one — its aliases are new)
     ['nhl', 'SPECIAL TEAMS MATCHUP', 'POWER-PLAY (POINT GETTERS|UNITS?|TOP UNIT)', 1],
     // tennis, 1.26 (Grok's readings)
     ['tennis', 'SETS & TOTAL GAMES MODEL', 'TOTAL GAMES (RANGE|MODEL|DISTRIBUTION) | HOLD-BREAK MODEL | TIEBREAK (CHANCE|PROBABILITY)', 2],
