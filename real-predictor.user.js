@@ -6365,6 +6365,9 @@ Answer with the JSON object described by the response format.`;
     soccer: [['Goals', 1, 1], ['Assists', 1, 1], ['Shots', 1, 1], ['Shots on Target', 1, 1], ['Passes', 10, 0], ['Tackles', 1, 1], ['Saves', 1, 1]],
     baseball: [['Hits', 1, 1], ['Total Bases', 1, 0], ['Home Runs', 1, 1], ['RBIs', 1, 1], ['Runs', 1, 1], ['Hits + Runs + RBIs', 1, 1], ['Stolen Bases', 1, 1], ['Strikeouts', 1, 1], ['Outs Recorded', 3, 0], ['Earned Runs', 1, 1], ['Hits Allowed', 1, 1], ['Walks', 1, 1]],
   };
+  // a pitcher (he has innings pitched) gets what he records and allows, a batter what he does at the plate (strikeouts and walks: either);
+  // a batter's "Hits" never falls back to a pitcher's hits-allowed column
+  const OWN_PITCHER = new Set(['Outs Recorded', 'Earned Runs', 'Hits Allowed']), OWN_BATTER = new Set(['Hits', 'Total Bases', 'Home Runs', 'RBIs', 'Runs', 'Hits + Runs + RBIs', 'Stolen Bases']), OWN_BATTER_ONLY = { Hits: [['h/ab'], ['hits']] };
   const OWN_FAMILY = { nba: 'hoops', wnba: 'hoops', ncaam: 'hoops', ncaaw: 'hoops', nfl: 'football', ncaaf: 'football', nhl: 'nhl', soccer: 'soccer', mlb: 'baseball', ncaabb: 'baseball' };
   /** Two names for the same player: the same last name, the same first letter, and first names that don't differ (Jalen ≠ Jaylin). */
   const samePl = (a, b) => { const x = normName(a).split(' '), y = normName(b).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); };
@@ -6374,16 +6377,19 @@ Answer with the JSON object described by the response format.`;
     const by = {}; for (const x of Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) if (x && x.stat) by[String(x.stat).toLowerCase()] = x;
     const at = pl.at || {}, liveRead = !!rec?.live, rf = (() => { try { return rangeFactor(getLearn(sport)); } catch { return 1; } })();
     const b = cur.liveBox ? findBox(cur.liveBox, pl.player) : null, over0 = cur.game && playedOut(cur.game);
-    const out = [], used = new Set();
+    const out = [], used = new Set(), pitcher = 'ip' in by;
+    const outs = v => { const [w, f] = String(v ?? '').split('.'); return Number.isFinite(+w) ? +w * 3 + (+(f || 0) || 0) : NaN; }; // (innings pitched as outs: 6.2 → 20)
     for (const [market, step, counted] of OWN_MARKETS[fam]) {
+      if (fam === 'baseball' && (pitcher ? OWN_BATTER.has(market) : OWN_PITCHER.has(market))) continue;
       const ps = PROP_STATS.find(([re]) => re.test(market)); if (!ps) continue;
       let got = null;
-      for (const labs of ps[1]) { // the projection for this market, from his own columns (the first set of labels he has)
+      for (const labs of OWN_BATTER_ONLY[market] && fam === 'baseball' ? OWN_BATTER_ONLY[market] : ps[1]) { // the projection for this market, from his own columns (the first set of labels he has)
         let v = 0, vr = 0, a0 = 0, ok = true;
         for (const l of labs) { const [lab, idx] = l.split('#'), x = by[lab] || (lab === 'goal' ? by.g : null); if (!x) { ok = false; break; }
-          const val = idx === '2' ? +x.att : +x.value; if (!Number.isFinite(val)) { ok = false; break; } v += val;
-          const sd = Number.isFinite(+x.low) && Number.isFinite(+x.high) && +x.high > +x.low ? (+x.high - +x.low) / 2.563 : null; vr = vr == null || sd == null ? null : vr + sd * sd;
-          const a = parseStat(at[lab]); a0 += Number.isFinite(a) ? a : 0; }
+          const conv = q => (idx === 'outs' ? outs(q) : +q), val = idx === '2' ? +x.att : conv(x.value); if (!Number.isFinite(val)) { ok = false; break; } v += val;
+          const lo = conv(x.low), hi = conv(x.high), sd = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? (hi - lo) / 2.563 : null; vr = vr == null || sd == null ? null : vr + sd * sd;
+          // (his number at the reading's moment, as Real's box had it: the made part of "7/15", or innings as outs)
+          const a = at[lab] == null ? null : idx === 'outs' ? outs(at[lab]) : (parseStat(at[lab]) || [])[idx === '2' ? 1 : 0]; a0 += Number.isFinite(+a) ? +a : 0; }
         if (ok) { got = { v, sd: vr == null ? null : Math.sqrt(vr) * (labs.length > 1 ? 1.2 : 1), at0: a0, key: labs.join('+') }; break; }
       }
       if (!got || !(got.v > 0) || used.has(got.key)) continue; // (a pitcher's "Hits" and "Hits Allowed" are one line: listed once)
@@ -6405,12 +6411,13 @@ Answer with the JSON object described by the response format.`;
   function playerPropsHtml(pl, p, rec) {
     const sport = rec?.sport || cur.sport, mine = (p.player_props || []).filter(t => samePl(t.player, pl.player));
     if (mine.length) {
-      const so = sorted(p.player_props || []), shown = new Map(so.show.filter(t => t.player).map(t => [so.from.get(t) || t, t])), folded = new Map(so.folded.map(f => [f.t, f]));
+      const so = sorted(p.player_props || []), shown = new Map(so.show.filter(t => t.player).map(t => [so.from.get(t) || t, t])), folded = new Map(so.folded.map(f => [so.from.get(f.t) || f.t, f]));
       return `<div class="dim small">His props in this reading:</div>` + mine.map(t => {
         const row = shown.get(t), st = liveOf(row || t, true, rec), shownT = row || t, c = shownConf(shownT);
-        const what = row ? (row.promoted ? 'safer line' : 'pick') : folded.has(t) ? `folded into ${esc(folded.get(t).into ? shownText(folded.get(t).into, true) : 'another row')}` : +t.confidence < UNLIKELY ? 'unlikely' : 'coin flip';
-        const line = row?.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`;
-        return `<div class="pp">${stateMark(st?.done)}<span class="mk">${esc(t.market)}</span><b>${esc(line)}</b> <span class="${confClass(c)}">${gradeHtml(c)}</span> <span class="dim">· ${what} · projects ${esc(t.projection)}${hitTxt(t, !!row?.promoted) ? ` · ${hitTxt(t, !!row?.promoted)}` : ''}</span></div>`;
+        const f = folded.get(t), alt = !!(row?.promoted || f?.t?.promoted), cc = shownConf(row || f?.t || t);
+        const what = row ? (row.promoted ? 'safer line' : 'pick') : f ? (f.why === 'closing' ? `left out: the ${esc(t.closing?.what || 'part of the game it is about')} was nearly over when read` : `folded into ${esc(f.into ? shownText(f.into, true) : 'another row')}`) : cc < UNLIKELY ? 'unlikely' : cc < minConf() ? 'coin flip' : 'not shown';
+        const line = alt ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`;
+        return `<div class="pp">${stateMark(st?.done)}<span class="mk">${esc(t.market)}</span><b>${esc(line)}</b> <span class="${confClass(row ? c : cc)}">${gradeHtml(row ? c : cc)}</span> <span class="dim">· ${what} · projects ${esc(t.projection)}${hitTxt(t, alt) ? ` · ${hitTxt(t, alt)}` : ''}</span></div>`;
       }).join('');
     }
     const own = ownLines(pl, sport, rec);

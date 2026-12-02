@@ -62,6 +62,14 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
     const fin = S.ownLines(pred.player_projections[1], 'nba', rec).find(x => x.market === 'Points');
     check('final: every line says how it went (16 points: "20+" lost)', fin.lines.find(l => l.txt === '20+')?.mark === 'lost' && fin.lines.every(l => l.mark === 'won' || l.mark === 'lost'), fin.lines.map(l => `${l.txt}:${l.mark}`).join(' '));
     Object.assign(S.cur, { game, liveBox: null }); }
+  { // an in-game reading: priced on what is still to come from his number at that moment (7 rebounds then: "6+" is no longer a question)
+    const liveRec = { ...rec, kind: 'live', live: { away: 50, home: 55, period: '3rd', pnum: 3 } }, pl = { ...pred.player_projections[1], at: { pts: '10', reb: '7', ast: '1', blk: '0' } };
+    const reb = S.ownLines(pl, 'nba', liveRec).find(x => x.market === 'Rebounds'), ten = reb && reb.lines.find(l => l.txt === '10+');
+    check('in-game: his number at the reading\'s moment counts (7 rebounds, projected 10.2: "10+" priced on 3+ more, ~71% — not the whole 10 afresh)', !!ten && Math.abs(ten.c - Math.round(100 * S.propChance({ projection: 10.2, at0: 7, range_low: 0, range_high: 0 }, '10+', true, true))) <= 1 && !reb.lines.some(l => l.txt === '6+' && l.c < 99), reb && reb.lines.map(l => `${l.txt} ${l.c}%`).join(' · ')); }
+  { // baseball: a pitcher's outs from his innings (6.0 IP = 18 outs), and what he allows — never listed as his own "Hits"
+    const sp = { player: 'Gerrit Cole', team: 'NYY', stats: [{ stat: 'IP', value: 6, low: 4.1, high: 7.2 }, { stat: 'K', value: 7.2, low: 4, high: 10 }, { stat: 'H', value: 5.1 }, { stat: 'ER', value: 2.3 }, { stat: 'BB', value: 1.8 }] };
+    const ln = S.ownLines(sp, 'mlb', { ...rec, sport: 'mlb' }), outs = ln.find(x => x.market === 'Outs Recorded');
+    check('baseball: a pitcher\'s "Outs Recorded" reads his innings as outs (IP 6 → 18 outs: the main line "Over/Under 18.5"), his hits are "Hits Allowed", no batting lines', !!outs && outs.proj === 18 && /^(Over|Under) 18\.5$/.test(outs.lines[0].txt) && ln.some(x => x.market === 'Hits Allowed') && !ln.some(x => ['Hits', 'Total Bases', 'RBIs', 'Runs'].includes(x.market)), ln.map(x => `${x.market} ${x.proj}`).join(' · ')); }
   check('tennis, UFC and golf: nothing for the panel to price', S.ownLines(pred.player_projections[0], 'tennis', rec).length === 0 && S.ownLines(pred.player_projections[0], 'golf', rec).length === 0);
 
   // the reads: questions about what comes after an in-game reading aren't settled from the final box
