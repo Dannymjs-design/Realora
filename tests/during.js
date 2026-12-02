@@ -1,16 +1,16 @@
-// 1.21.1, in a browser: the game moves while Claude is reading. IND @ CLE, Dec 2 2026 — a 2nd-quarter reading was read at 22-33; while the
-// two Claude calls ran, IND went on an 8-0 run and Siakam hit his second three (28-33), and ten seconds after the reading appeared six
-// of its picks sat in "slipped into the red". Here Real's stand-in moves the game the moment the stand-in Claude is asked, and holds
-// its answer back a moment. The reading must open on numbers that are true when it appears: no slipped box, the picks the game went
-// against brought down to where they stand ("Lowered from"), the panel saying why — and only GETs to Real.
+// 1.22, in a browser: the game moves while a reading is made. IND @ CLE, Dec 2 2026 — a 2nd-quarter reading was gathered at 22-33;
+// IND's 6-0 run came while it was gathered, and more while Claude read; ten seconds after the reading appeared six picks sat in
+// "slipped into the red". Now the score is read again once everything is gathered (the reading starts from 28-33), and the panel shows
+// each pick at the reading's own number, as a letter grade — never a "% to hit now", never a slipped box — with the line under each
+// pick saying in words how it's going. Only GETs go to Real.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
   .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
-const read = { summary: 'CLE up 11 early in the 2nd quarter; Mobley and Allen own the glass.', winner: { team: 'Cleveland Cavaliers', win_probability: 76, projected_score: 'IND 104 - CLE 118' }, projected_points: { away: 104, home: 118 },
-  team_picks: [{ market: '1st Half Spread (own line)', pick: 'CLE -7.5', confidence: 73, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }, { market: 'Spread', pick: 'CLE -7.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a' },
-    { market: 'Moneyline', pick: 'CLE', confidence: 76, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }],
-  player_props: [{ player: 'Pascal Siakam', market: 'Made Threes', line: '2.5', pick: 'under', projection: 2.2, range_low: 1, range_high: 4, confidence: 66, hit_rate: '6/10', reason: 'r', against: 'a' }],
+const read = { summary: 'CLE up 5 early in the 2nd quarter; Mobley and Allen own the glass.', winner: { team: 'Cleveland Cavaliers', win_probability: 76, projected_score: 'IND 104 - CLE 118' }, projected_points: { away: 104, home: 118 },
+  team_picks: [{ market: '1st Half Spread (own line)', pick: 'CLE -7.5', confidence: 73, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'QUARTER SCORING: IND has won the 2nd quarter in 7 of its last 10', risk_clear: 70 }, { market: 'Spread', pick: 'CLE -7.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'GAME SCRIPT: a big lead sits CLE\'s starters', risk_clear: 75 },
+    { market: 'Moneyline', pick: 'CLE', confidence: 76, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'LIVE NOW: IND\'s bench has outscored CLE\'s 14-4', risk_clear: 80 }],
+  player_props: [{ player: 'Pascal Siakam', market: 'Made Threes', line: '2.5', pick: 'under', projection: 2.2, range_low: 1, range_high: 4, confidence: 66, hit_rate: '6/10', reason: 'r', against: 'a', risk: 'HOT HANDS: Siakam 2 of 3 from three', risk_clear: 64 }],
   player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
 const game = { id: 77, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(Date.now() - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 32, awayTeamScore: 22, homeTeamScore: 33, isClosed: false, gameEndDateTime: null };
@@ -26,40 +26,45 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   const b = await puppeteer.launch({ args: ['--no-sandbox'] });
   const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1300 });
-  const errs = [], methods = new Set(); let moved = false; const lightsAfterMove = [];
+  const errs = [], methods = new Set(); let threes = 1, gathered = false, briefing = '';
   p.on('pageerror', e => errs.push(String(e)));
-  await p.exposeFunction('__claudeAsked', () => { if (!moved) { moved = true; Object.assign(game, { awayTeamScore: 28, timeRemainingMinutes: 9, timeRemainingSeconds: 42 }); } }); // the 8-0 run, while Claude reads
+  await p.exposeFunction('__claudeAsked', body => { if (!briefing) briefing = body; Object.assign(game, { awayTeamScore: 30, timeRemainingMinutes: 8, timeRemainingSeconds: 51 }); }); // more scoring while Claude reads
   await p.setRequestInterception(true);
-  p.on('request', r => { const u = r.url();
+  p.on('request', async r => { const u = r.url();
     if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
     if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
       const path = u.split('?')[0]; let body = {};
-      if (/\/games\/77\/sport\/nba\/light$/.test(path)) { body = { game }; if (moved) lightsAfterMove.push(Date.now()); }
-      else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = boxOf(moved ? 2 : 1);
-      else if (/\/players$/.test(path)) body = { players: [{ id: 11, teamId: 1, firstName: 'Pascal', lastName: 'Siakam', position: 'F', team: T[1] }, { id: 21, teamId: 2, firstName: 'Jarrett', lastName: 'Allen', position: 'C', team: T[2] }] };
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game };
+      else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = boxOf(threes);
+      else if (/\/games\/77\/sport\/nba\/players$/.test(path)) { // gathering everything takes a while — and the game goes on: IND's 6-0 run, Siakam's second three
+        body = { players: [{ id: 11, teamId: 1, firstName: 'Pascal', lastName: 'Siakam', position: 'F', team: T[1] }, { id: 21, teamId: 2, firstName: 'Jarrett', lastName: 'Allen', position: 'C', team: T[2] }] };
+        if (!gathered) { gathered = true; Object.assign(game, { awayTeamScore: 28, timeRemainingMinutes: 9, timeRemainingSeconds: 42 }); threes = 2; await sleep(16000); } }
       return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
     return r.continue(); });
   await p.evaluateOnNewDocument(`window.__store={"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60}};
     window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
-    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.21.1'}}; window.__calls=0;
-    window.GM_xmlhttpRequest=o=>{window.__calls++; window.__claudeAsked(); setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}),1500)};`.replace('READ', JSON.stringify(read)));
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.22.0'}}; window.__calls=0;
+    window.GM_xmlhttpRequest=o=>{window.__calls++; window.__claudeAsked(window.__calls===1?String(o.data||''):''); setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}),1500)};`.replace('READ', JSON.stringify(read)));
   await p.evaluateOnNewDocument(script);
   const look = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? r.textContent.replace(/\s+/g, ' ') : ''; });
+  const html = () => p.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.innerHTML || '');
   await p.goto('https://www.realapp.com/IndCleGame1');
-  { const t0 = Date.now(); while (Date.now() - t0 < 90000) { const n = await p.evaluate(() => window.__calls); const saved = await p.evaluate(() => !!window.__store['pred:nba:77:live'] || !!window.__store['pred:nba:77']); if (n >= 2 && saved) break; await sleep(500); } }
-  await sleep(600); // (the panel is drawn as the reading is saved — this is the first look, well inside ten seconds)
-  const txt = await look(), saved = await p.evaluate(() => window.__store['pred:nba:77:live'] || window.__store['pred:nba:77']);
-  check('the reading was made from 22-33 and saved (two Claude calls)', !!saved && saved.live?.away === 22 && saved.live?.home === 33, saved && saved.live);
-  check('when the reading was ready, Real was read again (the game had moved: 28-33)', lightsAfterMove.length >= 1 && saved?.caughtUp?.now === '28-33' && saved?.caughtUp?.lowered >= 1, saved && saved.caughtUp);
-  check('the panel opens with no "slipped into the red" box — nothing slipped before you saw it', !/slipped into the red/.test(txt), (txt.match(/\d+ picks? (have|has) slipped[^:]*/) || ['(none)'])[0]);
-  check('…it says why some picks are lower than Claude gave them, with the scores', /The game moved on while this reading was being made \(22-33 → 28-33\)/.test(txt), (txt.match(/The game moved on[^.]*\./) || [''])[0]);
-  const spr = saved?.pred?.team_picks?.find(t => t.market === '1st Half Spread (own line)'), sia = saved?.pred?.player_props?.[0];
-  check('…the 1st-half spread (73% at 22-33) is shown at its chance now, and so is Siakam\'s Under 2.5 threes after his second three', spr?.cut?.why === 'moved' && spr.confidence < 60 && spr.raw_confidence === 73 && sia?.cut?.why === 'moved' && sia.confidence < 50, { spread: spr && [spr.raw_confidence, spr.confidence], siakam: sia && [sia.raw_confidence, sia.confidence] });
-  await sleep(9000); // a couple of live checks later, the game still where it was
+  { const t0 = Date.now(); while (Date.now() - t0 < 120000) { const n = await p.evaluate(() => window.__calls); const saved = await p.evaluate(() => !!window.__store['pred:nba:77:live'] || !!window.__store['pred:nba:77']); if (n >= 2 && saved) break; await sleep(500); } }
+  await sleep(800); // the first look, well inside ten seconds
+  const txt = await look(), h = await html(), saved = await p.evaluate(() => window.__store['pred:nba:77:live'] || window.__store['pred:nba:77']);
+  check('the reading starts from where the game was once everything was gathered: 28-33 (gathering began at 22-33)', !!saved && saved.live?.away === 28 && saved.live?.home === 33 && /LIVE NOW — [^\\]*28 - 33/.test(briefing), saved && saved.live);
+  check('…its readings listed with it (for the review to name the one that would have warned of a miss)', Array.isArray(saved?.sections) && saved.sections.includes('LIVE NOW'), saved?.sections?.slice(0, 6));
+  check('the panel opens with no "% to hit now" and no slipped box — while the game is already 30-33', !/slipped into the red|now ~|~\d+% now/.test(txt) && !/class="meter"/.test(h), (txt.match(/.{20}(slipped|now ~|% now).{20}/) || ['(none)'])[0]);
+  check('…each pick at the reading\'s own number, as its grade (the moneyline C 76%, the spread D 66%) — every % on a pick carries its grade', /C 76%/.test(txt) && /D 66%/.test(txt) && (h.match(/class="conf [^"]*">([^<]*<i class="gr">[^<]+<\/i>)? ?\d+%/g) || []).every(x => /class="gr"/.test(x)), (txt.match(/[A-F][+-]? \d+%/g) || []).slice(0, 6));
+  check('…the line under each pick says how it\'s going, in words', /Live: [^%]{4,80}/.test(txt) && /its picks and grades are as read then/.test(txt), (txt.match(/Live: [^·]{0,70}/) || [''])[0]);
+  check('…hover a pick: its main risk from the reading and the chance it doesn\'t happen', /Main risk ?QUARTER SCORING: IND has won the 2nd quarter/.test(txt) && /C- 70% that it doesn't happen/.test(txt), (txt.match(/Main risk ?QUARTER[^·]{0,120}/) || [''])[0]);
+  await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; const row = [...r.querySelectorAll('.row')].find(x => /1st Half Spread/.test(x.textContent)); row && row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
+  await sleep(9000); // a couple of live checks later
   const txt2 = await look();
-  check('ten seconds on, still nothing in the slipped box (the live % started where the picks were shown)', !/slipped into the red/.test(txt2), (txt2.match(/\d+ picks? (have|has) slipped[^:]*/) || ['(none)'])[0]);
+  check('ten seconds on, still no slipped box and no live %', !/slipped into the red|now ~|~\d+% now/.test(txt2), (txt2.match(/.{20}(slipped|now ~|% now).{20}/) || ['(none)'])[0]);
   console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
+  check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));
   console.log(`${checks} checks, ${wrong} wrong`);
   await b.close();
