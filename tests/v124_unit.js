@@ -80,11 +80,33 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
     const g = S.gradeReads({ market_reads: [{ market: 'BOS power-play goal', probability: 30 }, { market: 'a shutout', probability: 20 }] }, 'nhl', F, [], M);
     check('an in-game reading\'s plain "BOS power-play goal" when BOS already had one: not graded (it was about what was still to come); a shutout still is', g[0].result === 'unknown' && g[1].result === 'no', g.map(x => x.result)); }
 
+  // (review of 1.24) minute marks and "in the third" are windows the final box can't settle; "decided by 5 or fewer" still is
+  { const F = { final: [3, 2], ppg: [1, 1], reds: [1, 0], names: { a: ['ARS', 'Arsenal'], h: ['CHE', 'Chelsea'] }, ft: [3, 2] };
+    const r = m => S.readTruth(m, 'soccer', F);
+    check('a minute mark keeps its apostrophe for the window check ("both teams to score by 60\'", "red card 75\'-90\'"), and "in the third" is a part: left to the review', r("Both teams to score by 60'") === null && r("Red card 75'-90'") === null && S.readTruth('Power-play goal in the third', 'nhl', { final: [3, 2], ppg: [1, 1], names: F.names }) === null, [r("Both teams to score by 60'"), r("Red card 75'-90'")]);
+    check('…while "both teams to score" and a close game "decided by 5 or fewer" are still settled by the box', r('Both teams to score') === true && S.readTruth('Decided by 5 or fewer points', 'nba', { final: [101, 98], names: { a: ['IND'], h: ['CLE'] } }) === true); }
   // the API key another tab changed: never written back by this tab
   { const store = { settings: { minConf: 60, apiKey: 'sk-ant-old' } };
     const A = load(['settings', 'saveSettings', 'keyNow'], store), B = load(['settings', 'saveSettings', 'keyNow'], store);
     B.settings.apiKey = 'sk-ant-new'; B.saveSettings(); // (the user pastes the new key in tab B)
     A.settings.open = false; A.saveSettings(); // (then collapses the panel in tab A, opened before)
     check('a tab opened before the key changed keeps the new key when it saves (collapsing its panel no longer puts the old key back)', store.settings.apiKey === 'sk-ant-new' && A.keyNow() === 'sk-ant-new', store.settings.apiKey); }
+  { const store = { settings: { minConf: 60, apiKey: 'sk-ant-old' } };
+    const A = load(['settings', 'saveSettings', 'keyNow'], store), B = load(['settings', 'saveSettings', 'keyNow'], store);
+    B.settings.apiKey = ''; B.saveSettings(); // (the user clears the key in tab B)
+    A.settings.pinned = false; A.saveSettings(); // (then pins / collapses in tab A)
+    check('a key the user cleared in another tab stays cleared: this tab stops using it and never writes it back', store.settings.apiKey === '' && A.keyNow() === '' && B.keyNow() === '', [store.settings.apiKey, A.keyNow()]); }
+  { // Real's store: a score Real takes back (a review) is taken — never refused as "backwards" — while an older update is
+    const L = load(['storeGame', 'cur', 'clockNow', 'periodLeft'], { settings: { minConf: 60 } });
+    const g0 = { id: 7, sport: 'nba', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 5, timeRemainingSeconds: 40, awayTeamScore: 51, homeTeamScore: 48 };
+    Object.assign(L.cur, { sport: 'nba', key: 'nba:7', watch: { id: 7, sport: 'nba' }, game: { ...g0 } });
+    const T0 = Date.now();
+    L.storeGame({ period: 3, timeRemainingMinutes: 5, timeRemainingSeconds: 40, awayTeamScore: 51, homeTeamScore: 48 }, T0 - 4000); // (the first look: not counted)
+    L.storeGame({ period: 3, timeRemainingMinutes: 5, timeRemainingSeconds: 39, awayTeamScore: 51, homeTeamScore: 48 }, T0 - 3000);
+    L.storeGame({ period: 3, timeRemainingMinutes: 5, timeRemainingSeconds: 38, awayTeamScore: 50, homeTeamScore: 48 }, T0 - 2000); // (a three called a two on review)
+    check('Real\'s store: a score Real takes back (51 → 50 on review) is taken, with the clock moving on', L.cur.game.awayTeamScore === 50 && L.cur.game.timeRemainingSeconds === 38, [L.cur.game.awayTeamScore, L.cur.game.timeRemainingSeconds]);
+    L.storeGame({ period: 3, timeRemainingMinutes: 5, timeRemainingSeconds: 50, awayTeamScore: 50, homeTeamScore: 48 }, T0 - 1000); // (an older update: the clock behind)
+    check('…an update older than what the panel has (Real\'s clock behind it) is refused', L.cur.game.timeRemainingSeconds === 38, L.cur.game.timeRemainingSeconds);
+    check('…and soccer\'s extra time has no clock to run: Real\'s minute stays as it is', L.periodLeft({ status: 'inprogress', period: 3, timeRemainingMinutes: 97, timeRemainingSeconds: 0 }, 'soccer') === null); }
   done();
 })();
