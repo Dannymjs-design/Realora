@@ -20,7 +20,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
     k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, () => {}, // (values are copied both ways, as Tampermonkey stores them)
-    opts.claude ? o => { const body = JSON.parse(o.data); Promise.resolve().then(() => { const ans = opts.claude(body); // { __networkError } / { __status } stand for a failed call
+    opts.claude ? o => { const body = JSON.parse(o.data); Promise.resolve().then(() => { const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });
       if (ans && ans.__status) return o.onload({ status: ans.__status, responseText: JSON.stringify({ error: { message: ans.__message || 'error' } }) });
       o.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(ans) }] }) }); }); } : nope('GM_xmlhttpRequest'),

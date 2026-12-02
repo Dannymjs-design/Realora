@@ -115,7 +115,8 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   check('the briefing has room for all of it (600k characters) — nothing is trimmed to save cost', S.BRIEF_MAX >= 600000);
   check('Haiku\'s higher rate past 100k tokens is known, so the spend shown stays right with bigger briefings', S.MODELS['claude-haiku-5-5'].bigAt === 100000 && S.MODELS['claude-haiku-5-5'].bigIn === 0.5 && S.MODELS['claude-haiku-5-5'].bigOut === 2.5);
   check('pacing: at most 90 new tag names a reading, 10 baseball games play by play, 8 tennis matches point by point', S.TAG_NEW === 90 && S.PBP_MORE.mlb === 10 && S.TENNIS_MATCHES === 8);
-  check('Real is only ever asked with GET: the script has no other method for it', !/realGet[^\n]*method:\s*'(POST|PUT|PATCH|DELETE)'/.test(src) && (src.match(/method: 'POST'/g) || []).length === 1 && /method: 'POST',\s*\n\s*url: 'https:\/\/api\.anthropic\.com\/v1\/messages'/.test(src));
+  // (1.25: a second POST, a reading's summary to the user's own Edge — `edgeSend`, to the Edge address alone; see tests/edge_unit.js.)
+  check('Real is only ever asked with GET: the script has no other method for it — its POSTs are Anthropic\'s and Edge\'s alone', !/realGet[^\n]*method:\s*'(POST|PUT|PATCH|DELETE)'/.test(src) && (src.match(/method: 'POST'/g) || []).length === 2 && /method: 'POST',\s*\n\s*url: 'https:\/\/api\.anthropic\.com\/v1\/messages'/.test(src) && /method: 'POST', url: conf\.url \+ EDGE_PATH,/.test(src) && !/method: '(PUT|PATCH|DELETE)'/.test(src));
 
   // ---- Real's badges (decoded through the tag dictionary)
   const tb = (teamId, tags) => ({ teamId, statValues: [], performanceTags: tags });
