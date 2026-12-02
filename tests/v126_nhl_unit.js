@@ -150,7 +150,7 @@ const g1 = (224 + 900) / (240 + 1000), g2 = (50 + 895) / (60 + 1000), g3 = (260 
 // ===================================================================== the learner and the prompt
 {
   const ASK = [['nhl', 'SAVES PROJECTION', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'GOALIE SAVES', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOTS FACED', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOTS PER 60', 'ICE TIME & ROLE TREND'], ['nhl', 'POWER-PLAY TIME', 'ICE TIME & ROLE TREND'],
-    ['nhl', 'POWER-PLAY POINT GETTERS', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'POWER-PLAY TOP UNIT', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'ICE TIME & ROLE TREND', 'ICE TIME & ROLE TREND']];
+    ['nhl', 'POWER-PLAY POINT GETTERS', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'POWER-PLAY TOP UNIT', 'SPECIAL TEAMS MATCHUP']]; // (ICE TIME & ROLE TREND's own name is an old section's: it never moves — like SCORING MODEL's; tests/fixbuilt_unit.js)
   check('FIX_BUILT: the asks these pieces answer find their sections', ASK.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASK.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
   check('…never outside hockey; GOALIE REST stays an ask (not built)', S.fixCover('SAVES PROJECTION', 'soccer') === null && S.fixCover('SHOTS PER 60', 'nba') === null && S.fixCover('GOALIE REST', 'nhl') === null);
   const hk = (S.READING_SYSTEM.match(/\n {2}· Hockey — [^\n]*/) || [''])[0];
