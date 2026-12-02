@@ -62,6 +62,8 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     check('Top picks: the number in its colour, no live % (a chip only once a pick is settled); how it\'s going sits in the hover box, not a tooltip', !/now ~|% now/.test(tt) && /<span class="conf g-[a-f]">\d+%<\/span>/.test(top) && /<div class="rk2">Live: [^<%]+<\/div>/.test(top) && !/title="Live:/.test(top), (top.match(/<div class="rk2">Live:[^<]*/) || [''])[0]); }
   { const st = { ...S.liveOf(spr, false, rec), by: { kind: 'half', atHalf: true, fracRaw: 0.5, sport: 'nba' } }, tr = txtOf(S.trackHtml(spr, false, rec, st));
     check('a card priced by a newer reading says whose numbers, in words — never a %', /Live: .* · by the halftime reading/.test(tr) && !/%/.test(tr), tr); }
+  { rec.pred.market_reads = [{ market: 'Overtime', probability: 6, basis: 'b' }, { market: 'A 10-0 run', probability: 41, basis: 'b' }]; S.view.tab = 'players'; const ph = String(S.predHtml()); S.view.tab = 'team'; delete rec.pred.market_reads;
+    check('the reading\'s own yes/no chances (Projections tab) are plain numbers, every row intact — not graded picks', /<td[^>]*>Overtime<\/td><td><span>6%<\/span><\/td>/.test(ph) && /<td[^>]*>A 10-0 run<\/td><td><span>41%<\/span><\/td>/.test(ph) && !/class=">/.test(ph), (ph.match(/The reading's own chances.{0,260}/) || [''])[0]); }
   { S.cur.game = { ...Gm(104, 118, 0, 0), status: 'closed', isClosed: true, period: 4, periodName: 'Final' }; const fin = txtOf(String(S.predHtml()));
     check('at the final: each pick says how it finished (won / lost) — still no %', /Final: [^%]{0,120}→ (won|lost)/.test(fin) && !/now ~|% now/.test(fin), (fin.match(/Final: [^→]{0,80}→ \w+/) || [''])[0]);
     S.cur.game = Gm(28, 33, 9, 42); }
