@@ -323,7 +323,10 @@ function writeReport(R, store, runDir) {
 /* ------------------------------------------------------------------ */
 /*  Browser                                                              */
 /* ------------------------------------------------------------------ */
-const launch = (extra = {}) => puppeteer.launch({ headless: true, userDataDir: path.join(CFG.dataDir, 'profile'), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], defaultViewport: null, ...extra });
+// A container that stopped leaves Chromium's lock files in the profile on the volume, and the next one then refuses to start.
+// Only one container uses the volume, so they're stale: clear them (the sign-in lives in the profile's cookies, which stay).
+const clearProfileLocks = () => { for (const f of ['SingletonLock', 'SingletonSocket', 'SingletonCookie']) { try { fs.rmSync(path.join(CFG.dataDir, 'profile', f), { force: true }); } catch {} } };
+const launch = (extra = {}) => (clearProfileLocks(), puppeteer.launch({ headless: true, userDataDir: path.join(CFG.dataDir, 'profile'), args: ['--no-sandbox', '--disable-dev-shm-usage', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'], defaultViewport: null, ...extra }));
 
 /* ------------------------------------------------------------------ */
 /*  serve: schedule + key-protected pages + sign-in view                 */
