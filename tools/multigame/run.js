@@ -193,6 +193,43 @@ const ODD = [
 ];
 const panelText = page => page.evaluate(() => { const h = document.getElementById('real-predictor'); const r = h && h.shadowRoot; // the words on the panel, not its stylesheet
   return r ? [...r.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() : null; });
+// The test plan's panel checks (1.22–1.23), read from the panel's own DOM. Nothing here clicks: only reading, and a hover over a pick.
+const probePanel = page => page.evaluate(() => {
+  const h = document.getElementById('real-predictor'); const r = h && h.shadowRoot; if (!r) return null;
+  const text = [...r.childNodes].filter(n => n.nodeName !== 'STYLE').map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim();
+  const pct = [...r.querySelectorAll('.g-a,.g-b,.g-c,.g-d,.g-f')].map(e => { const m = /^(\d{1,3})%$/.exec((e.textContent || '').trim()); return m && { pct: +m[1], cls: [...e.classList].find(c => /^g-[a-f]$/.test(c)), color: getComputedStyle(e).color }; }).filter(Boolean);
+  const trk = [...r.querySelectorAll('.trk')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const row = [...r.querySelectorAll('.row, .wrow')].find(x => x.querySelector(':scope > .risk') && x.getBoundingClientRect().height > 0);
+  const rb = row && row.getBoundingClientRect();
+  return { text, pct, trk, res: { win: r.querySelectorAll('.res.win').length, loss: r.querySelectorAll('.res.loss').length }, hoverAt: rb && rb.top >= 0 && rb.bottom <= innerHeight ? { x: rb.left + Math.min(40, rb.width / 2), y: rb.top + rb.height / 2 } : null };
+});
+const readRisk = page => page.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; const row = r && [...r.querySelectorAll('.row, .wrow')].find(x => x.matches(':hover') && x.querySelector(':scope > .risk'));
+  if (!row) return null; const k = row.querySelector(':scope > .risk'); return { shown: getComputedStyle(k).display !== 'none', up: row.classList.contains('up'), text: k.textContent.replace(/\s+/g, ' ').trim() }; });
+const BAND = p => p >= 90 ? 'g-a' : p >= 80 ? 'g-b' : p >= 70 ? 'g-c' : p >= 60 ? 'g-d' : 'g-f';
+const BAND_NAME = { 'g-a': '90+', 'g-b': '80s', 'g-c': '70s', 'g-d': '60s', 'g-f': 'under 60' };
+const CHECKS = ['1. No "% to hit now"; live line reads "Live: has … needs … left · projected …"', '2. Clock counts down between Real\'s reads', '3. Percentages coloured by grade band, no letters', '4. Hovering a pick shows "Main risk …" / "NN% that it doesn\'t happen"', '5. No "slipped into the red" box', '6. The panel shows the game its page is for', '7. After a game ends: picks show won / lost'];
+async function panelChecks(t, R, live) {
+  const C = R.checks; const note = (i, ok, sample) => { const c = C[i]; ok ? c.ok++ : c.bad++; const arr = ok ? c.okSamples : c.badSamples; if (sample && arr.length < 3 && !arr.includes(sample)) arr.push(sample); };
+  const P = await probePanel(t.page).catch(() => null); if (!P || !P.text) return;
+  const L = t.g.label;
+  if (/to hit now/i.test(P.text)) note(0, false, `${L}: "…${around(P.text, /to hit now/i)}…"`);
+  const liveLine = P.trk.find(x => /Live:/.test(x)); if (liveLine) note(0, /has|so far|up \d|down \d|tied/i.test(liveLine) && /projected/i.test(liveLine), `${L}: "${liveLine.slice(0, 160)}"`);
+  for (const q of P.pct) { const want = BAND(q.pct); note(2, q.cls === want, `${L}: ${q.pct}% is ${BAND_NAME[q.cls] || q.cls} colour (${q.color})${q.cls === want ? '' : `, expected the ${BAND_NAME[want]} colour`}`); }
+  if (/\b[A-F][+-]?\s*\(?\d{1,3}%/.test(P.text)) note(2, false, `${L}: a grade letter beside a percentage: "…${around(P.text, /\b[A-F][+-]?\s*\(?\d{1,3}%/)}…"`);
+  if (/slipped/i.test(P.text)) note(4, false, `${L}: "…${around(P.text, /slipped/i)}…"`); else note(4, true);
+  if (/Could not tell which game/i.test(P.text)) note(5, false, `${L}: "…${around(P.text, /Could not tell which game/i)}…"`);
+  else if (!t.idChecked) { // once, on the first look: the panel names a team from the game's card on Real, or shows the card's score
+    t.idChecked = true; const names = (t.g.text || '').match(/[A-Z][a-z]+(?: [A-Z][a-z]+)?/g) || []; const hit = names.filter(n => P.text.includes(n));
+    const sc = /^(\d+) \D+? (\d+) /.exec(t.g.text || ''); const scoreHit = sc && new RegExp(`\\b${sc[1]}\\s*[-–]\\s*${sc[2]}\\b`).test(P.text);
+    if (names.length) note(5, hit.length > 0 || !!scoreHit, hit.length ? `${L}: the panel names ${hit[0]}` : scoreHit ? `${L}: the panel shows the card's score ${sc[1]}-${sc[2]}` : `${L}: the panel names none of ${names.slice(0, 4).join(', ')} ("${P.text.slice(0, 120)}")`); }
+  if (/\bFINAL\b|Final:/.test(P.text)) note(6, P.res.win + P.res.loss > 0, `${L}: after the final, ${P.res.win} won and ${P.res.loss} lost marks`);
+  if (P.hoverAt && !t.hovered) { t.hovered = true;
+    await t.page.mouse.move(P.hoverAt.x, P.hoverAt.y).catch(() => {}); await sleep(400); const k = await readRisk(t.page).catch(() => null); await t.page.mouse.move(1, 1).catch(() => {});
+    if (k) note(3, k.shown && /(Main risk|Against it)/.test(k.text) && /that it doesn.t happen/.test(k.text), `${L}: ${k.shown ? 'shown' : 'NOT shown'}${k.up ? ', opens upward' : ''}: "${k.text.slice(0, 160)}"`);
+    else note(3, false, `${L}: hovering a pick showed no box`); }
+  if (live && liveLine && /left/.test(liveLine) && !t.ticked) { t.ticked = true; await sleep(6000); const P2 = await probePanel(t.page).catch(() => null); const l2 = P2 && P2.trk.find(x => /Live:/.test(x));
+    const clk = x => (/([\d:.]+) left/.exec(x || '') || [])[1]; if (l2) note(1, clk(l2) !== clk(liveLine) || /half|end of|break|intermission/i.test(P2.text), `${L}: "${clk(liveLine)} left" then 6 s later "${clk(l2)} left"`); }
+}
 const around = (txt, re) => { const m = re.exec(txt); if (!m) return ''; const i = m.index; return txt.slice(Math.max(0, i - 60), i + m[0].length + 60); };
 
 /* ------------------------------------------------------------------ */
@@ -209,7 +246,7 @@ async function runSession(opts = {}) {
   const script = await loadScript();
   const store = makeStore(path.join(CFG.dataDir, 'store.json'));
   store.seed({ apiKey: KEY_PLACEHOLDER, model: CFG.model, auto: true, dailyBudget: CFG.budget, open: true, pinned: true, learn: true });
-  const R = { runId, startedAt, version: script.version, from: script.from, model: CFG.model, shadowOpened: script.opened, games: [], claude: [], blocked: [], pageErrors: {}, consoleErrors: {}, odd: {}, stuck: [], notes: [], spent: 0 };
+  const R = { runId, startedAt, version: script.version, from: script.from, model: CFG.model, shadowOpened: script.opened, checks: CHECKS.map(() => ({ ok: 0, bad: 0, okSamples: [], badSamples: [] })), games: [], claude: [], blocked: [], pageErrors: {}, consoleErrors: {}, odd: {}, stuck: [], notes: [], spent: 0 };
   const browser = opts.browser;
   const findings = (bucket, key, sample) => { const e = (bucket[key] ||= { n: 0, samples: [] }); e.n++; if (e.samples.length < 3 && sample && !e.samples.includes(sample)) e.samples.push(sample); };
 
@@ -305,6 +342,7 @@ async function runSession(opts = {}) {
       const txt = await panelText(t.page).catch(() => null);
       if (txt === null) { t.missingSince ||= Date.now(); if (Date.now() - t.missingSince > 5 * 60000 && !t.missingNoted) { t.missingNoted = true; R.stuck.push(`${t.g.label}: no panel on the page after 5 minutes`); } continue; }
       t.missingSince = null;
+      if (round % 2 === 1) await panelChecks(t, R, t.g.state === 'live' || !/\bFINAL\b/.test(txt)).catch(e => log('panel check: ' + e.message));
       for (const [re, what] of ODD) if (re.test(txt)) findings(R.odd, what, `${t.g.label}: …${around(txt, re)}…`);
       if (txt !== t.last) { t.last = txt; t.lastChange = Date.now(); fs.appendFileSync(t.file, `\n--- ${new Date().toISOString()}\n${txt}\n`); }
       else if (Date.now() - t.lastChange > 25 * 60000 && !/\bFINAL\b|Final:/.test(txt) && !t.stuckNoted) { t.stuckNoted = true; R.stuck.push(`${t.g.label}: the panel hasn't changed for 25 minutes (last: "${txt.slice(0, 160)}")`); }
@@ -350,6 +388,12 @@ function writeReport(R, store, runDir) {
   if (!any) L.push('Nothing wrong was seen.', '');
   const pe = R.pageErrors['[Real\'s own app] page errors']; if (pe) L.push(`(Real's own app also threw ${pe.n} page errors — not the script's.)`, '');
   L.push('## Games', '', ...R.games.map(g => { const c = calls.filter(x => x.game === g.label); return `- ${g.label} — ${g.state} when opened · ${c.length} Claude calls · $${c.reduce((a, x) => a + (x.usd || 0), 0).toFixed(2)} · ${g.url}`; }), '');
+  if (R.checks) {
+    L.push('## Test plan checks (1.22–1.23)', '');
+    R.checks.forEach((c, i) => { const st = c.bad ? `PROBLEM (${c.bad} of ${c.ok + c.bad})` : c.ok ? `ok (${c.ok} looks)` : 'not seen in this run'; L.push(`- ${CHECKS[i]}: ${st}`); for (const x of c.badSamples) L.push(`  - ✗ ${x}`); if (!c.bad) for (const x of c.okSamples.slice(0, 2)) L.push(`  - ✓ ${x}`); });
+    L.push('- Not checked by the tester: the Tampermonkey update menu (the tester loads the script itself), opening a game from Real\'s cache (it opens each game by its address), the Results tab and 📈 (it clicks nothing on the panel), and colours on hover boxes.', '');
+    L.push(netBad.length ? `- Requests the script made: NOT only GET to Real and POST to Anthropic: ${netBad.map(k => `${k} ×${net[k]}`).join(', ')}` : `- Requests the script made: GET only to Real, POST only to Anthropic (${Object.entries(net).map(([k, n]) => `${k} ×${n}`).join(', ') || 'none yet'})`, '');
+  }
   if (fresh.length) L.push('## Problem report (same format as the panel\'s 🔧 Copy)', '', '```', `REAL PREDICTOR PROBLEM REPORT · v${R.version} · from the multi-game tester ${R.runId} · ${fresh.length} kinds`, ...fresh.map(it => `[${it.kind}] ×${it.n} (v${it.ver || '?'}) — ${it.detail}${(it.samples || []).length ? '\n   ' + it.samples.join('\n   ') : ''}`), '```', '');
   const md = L.join('\n');
   fs.writeFileSync(path.join(runDir, 'report.md'), md);
