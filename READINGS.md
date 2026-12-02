@@ -11,7 +11,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## Soccer
 
-16 new readings, 28 existing. Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
+16 new readings, 28 existing, and 4 more in 1.25 (from the score at every shot of the play by play already read, the games read in full and minute by minute — a play-by-play summary saved before 1.25 is read once more, then kept). Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -59,6 +59,10 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** DISCIPLINE (cards for and against, reds, tonight's referee) | ● |  | ● |  |  | ● | ● |  | ● | ● | red cards cut / lift each side's rate in the goals model and the tracker |
 | **NEW** COMPETITION (league or cup, stage, two-legged ties; results and season numbers by competition, for the side and each player) | ● | ● | ● | ● |  |  | ● | ● |  | ● |  |
 | **NEW** SHOTS IN DETAIL (every shot: xG, big chances, distance, headers, build-up, quarter-hours; cards and changes by minute) |  |  | ● | ● | ● | ● | ● | ● | ● | ◉ | tonight's xG nudges the live rate (never the goals themselves) |
+| **NEW 1.25** XG & COMEBACKS (going behind and what followed — scored again, levelled, 2+ after; behind or ahead at 60'; split by whether the side out-created the leader on xG; a side behind with 2x the leader's xG at 30–75' in the matches on file; live: tonight's xG gap) | ● | ● | ● | ● |  | ● |  |  | ● | ◉ |  |
+| **NEW 1.25** TRAILING-SIDE PRESSURE (shots, on target and xG per 15 minutes by the score — behind by 2+, by 1, level, ahead by 1, by 2+ — for and against, the lift when behind, goals per 90 by state; live: tonight's rate in tonight's state) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.25** PENALTIES & SET-PIECE TAKERS (penalties taken, scored and by whom, conceded; set-piece, penalty and header goals by scorer from Real's tags; penalty columns Real lists for the season) |  |  |  | ● |  | ● | ● | ● |  | ● |  |
+| **NEW 1.25** KEEPERS VS EXPECTED (each keeper's goals conceded against the xGOT he faced, saves and save rate, shots on target faced, the last five, his season log; tonight's keeper from the posted XI) | ● |  | ● | ● |  | ● | ● | ● | ● | ● |  |
 
 ## NBA
 
@@ -378,7 +382,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## NHL
 
-13 new readings, 28 existing. The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back.
+13 new readings, 28 existing, and 3 more in 1.25 (from the games read in full, minute by minute and play by play — a play-by-play summary saved before 1.25 is read once more, then kept). The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back.
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -423,6 +427,9 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** SHOT QUALITY, ZONES & PENALTIES (shot types, distance, slot, zone faceoffs, penalties by kind, giveaways by zone) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
 | **NEW** GOALIE REST (who started when, save rates, back-to-back flag) | ● |  | ● | ● |  |  | ● | ● | ● | ● |  |
 | **NEW** THREE STARS (who Real named in recent games) | ● |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW 1.25** SHOT VOLUME & SCORE STATE (shots on goal for and against, ranges and the last three, games outshot by 10+ and how they went, blocks for and against; shots on goal per 60 and goals per 60 by the score; live: tonight's rate in tonight's state) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.25** SPECIAL TEAMS MATCHUP (power play and penalty kill over the games read in full, the last 5 against the games before, the season where Real lists it; tonight's power play against the other side's kill: chances, power-play goals, at least one; short-handed goals from Real's tags) | ● |  | ● | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.25** LATE GOALS & EMPTY NETS (3rd periods, the last 10 and 5 minutes, goals still to come after two periods, within a goal with 5 left — tied it, added one, let in the tie — overtime; the same over every NHL game on file; empty-net goals from Real's tags; live: goals still to come from this minute) | ● | ● | ● | ● | ● | ● |  |  | ● | ◉ |  |
 
 ## MLB
 
