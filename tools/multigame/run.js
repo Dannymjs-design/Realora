@@ -436,6 +436,13 @@ const launch = (extra = {}) => (clearProfileLocks(), puppeteer.launch({ headless
 /*  serve: schedule + key-protected pages + sign-in view                 */
 /* ------------------------------------------------------------------ */
 async function serve() {
+  if (ENV.PAUSED === '1') {
+    // Paused: answer the host's health check, then stop cleanly. With the restart policy "on failure", a clean stop stays stopped,
+    // so nothing runs or bills until PAUSED is removed (which redeploys).
+    log('paused (PAUSED=1): no browser, no runs; stopping in 2 minutes. Remove PAUSED to resume.');
+    http.createServer((req, res) => { res.end(req.url === '/health' ? 'ok' : 'Paused.'); }).listen(+(ENV.PORT || 8080));
+    setTimeout(() => process.exit(0), 120000); return;
+  }
   const KEY = ENV.TESTER_KEY || '';
   if (KEY.length < 16) {
     // Stay up (no crash loop on a fresh deploy) but serve nothing until the password is set.
