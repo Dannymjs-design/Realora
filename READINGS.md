@@ -598,7 +598,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## Tennis
 
-5 new readings, 9 existing. Tennis has no team tables on Real; the serve-and-return reading is built from every point of each player's last 8 matches.
+5 new readings, 9 existing, and in 1.26 one new and two deepened. Tennis has no team tables on Real; the serve-and-return reading is built from each player's last 8 matches — since 1.26 from every point of Real's set histories (each Set play's point history), read once more for a match saved before (at most 6 a player a reading).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -616,3 +616,6 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW** PLAYER PROFILES (age, size, stronger foot / hand, experience) | ● |  |  |  |  |  | ● | ● |  | ● |  |
 | **NEW** MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round, seeds; sets, tiebreaks, deciders, form on this surface; meetings set by set) | ● | ● | ● |  | ● | ● | ● | ● | ● | ◉ |  |
 | **NEW** SERVE & RETURN (first serve in, points behind each serve, aces, double faults, holds, breaks, break points) | ● | ● | ● |  | ● | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** SERVE & RETURN — every point (holds, breaks, break points saved and converted, service and return points, tiebreak points from Real's set histories; first serve, aces and double faults still from the notable games, and the partial note names only those; breaks of serve graded every time) | ● | ● | ● |  | ● | ● | ● | ● | ● | ◉ |  |
+| **NEW 1.26** MATCH SET-UP, SETS & TIEBREAKS — deepened (a win where the other player retired counts as a win — Real's winner first; games a match with its spread and range and how close the sets were, matches played out only; after winning and after losing the 1st set; each opponent with Real's rank and seed, and the record against Real's top 10 / 11–50 / 51+; each player's load — rest, matches, sets, tiebreaks and set time in the last 4 and 7 days, HEAVY, a match he retired from or a walkover, who is the fresher) | ● | ● | ● |  | ● | ● |  | ● | ● | ● |  |
+| **NEW 1.26** SETS & TOTAL GAMES MODEL (each player's hold, break and point rates from every point, pulled toward both samples' averages, met tonight → an exact set and match recursion, best of 3 or 5: the match, a set, the 1st set, set scores, a deciding set, a tiebreak in a set and in the match, games a set, total games and its middle half; live from the sets, games and server; 40+ service games each, "thin" under 80; without them, the chance of a set from set records alone) | ● | ● | ● |  | ● | ● |  | ● | ● | ◉ | the script's own set and match maths (as the goals model is soccer's) |
