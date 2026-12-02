@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.26.0
+// @version      1.26.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -5089,6 +5089,9 @@ Answer with the JSON object described by the response format.`;
    *  FIX_BUILT_V the record was last moved under — add rows with the next `since` and raise it when more asks are built). An ask
    *  nothing here covers stays an ask. */
   const FIX_BUILT_V = 1;
+  /** 1.26.1 — parts of the briefing only an in-game reading has (some are blocks inside MINUTE BY MINUTE, not headings of their own): a
+   *  review of a pre-game reading may still name one as what would have warned — it exists, so it's "would have warned", not one to build. */
+  const LIVE_PARTS = /^(IS IT SUSTAINABLE|GAMES IN THE SAME SPOT|LIVE NOW|LIVE SITUATION|LIVE CHAT|FOUL TROUBLE RIGHT NOW|MINUTE BY MINUTE|PLAY BY PLAY TONIGHT|TONIGHT SO FAR|SCORING MODEL)\b/;
   const FIX_BUILT = [
     // basketball
     ['hoops', 'MINUTES BY GAME SCRIPT', 'BLOWOUT MINUTES( DECAY)? | MINUTES IN (CLOSE|BLOWOUT|ONE-SIDED) GAMES | CLOSE-GAME MINUTES | GARBAGE-TIME MINUTES'],
@@ -5669,6 +5672,7 @@ Answer with the JSON object described by the response format.`;
       if (key && key !== as && key.replace(/[^A-Z]/g, '').length >= 2) {
         const inBrief = sections && sections.length ? sections.includes(key) : null, to = inBrief ? null : fixCover(key, sport);
         if (to) keep('warned', (warnedTo = to));
+        else if (inBrief === false && LIVE_PARTS.test(key)) keep('warned', (warnedTo = key)); // (1.26.1: a part of the briefing only an in-game reading has — it exists; a pre-game miss naming it isn't a reading to build)
         else if (inBrief === false) keep('add', key, 'named as the reading that would have warned — not in that briefing'); else keep('warned', (warnedTo = key));
       }
     }
@@ -8040,7 +8044,15 @@ Answer with the JSON object described by the response format.`;
 
   const PART_GAME = /quarter|period|inning|\b(1st|first) half\b|\b1h\b|\bq[1-4]\b|\b[1-4]q\b|\b(1st|2nd|3rd|4th)\b(?! half)/i;
   /** Looks over a new prediction for mistakes and gaps, and logs them (nothing is shown unless you open 🔧). */
+  /** 1.26.1 — the problem log's look at a fresh reading prices its picks with this game's own box, as stampLive0 does: the panel's live
+   *  boxes are only filled by the next live check, so a reading made on a game just opened noted every team number ("RSO Corners",
+   *  "Total Cards", shots on target) as a pick the live tracker can't read (RMA @ RSO). */
   function auditPred(rec, data, game) {
+    const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries };
+    if (data?.stats) Object.assign(cur, { liveBox: data.stats.playerBoxScores || null, livePeriods: data.stats.gameBoxScore?.periods || null, liveTeamBox: data.stats.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats.stats?.injuries || null });
+    try { auditPred0(rec, data, game); } finally { Object.assign(cur, keep); }
+  }
+  function auditPred0(rec, data, game) {
     try {
       const p = rec.pred || {}, sport = rec.sport, live = isLive(game), box = data?.stats?.playerBoxScores;
       if (HOOPS.has(sport) && data && !data.model && Object.values(data.flow?.sched || {}).length >= 2 && Object.values(data.flow.sched).every(l => l.length >= 3)) note('No scoring model for a basketball game', `${sport}: schedule games on file ${Object.values(data.flow?.sched || {}).map(l => l.length).join(' / ') || 'none'}`);
