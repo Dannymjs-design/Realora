@@ -4690,9 +4690,9 @@ Answer with the JSON object described by the response format.`;
   // A reading built on odds, prices, lines' movement or betting is never asked for (the reading uses no odds). 1.24.1: a reading that only
   // says what it helps to price ("QUARTER PACE: … to price remaining-quarter overs") isn't one — the purpose is taken out before the check;
   // "sharp" / "handle" / "steam" only in their betting sense ("SHARP DECLINE", "can he handle the press", "running out of steam" are readings).
-  const FIX_ODDS = /\b(odds|prices?|pricing|priced|betting|bettors?|bets? (?:share|splits?|count)|wagers?|sportsbooks?|bookmakers?|bookies|(?:spread|line|total)s? (?:moved|moves?|movement|history|opened)|(?:opening|closing) (?:lines?|numbers?|spreads?|totals?)|moved lines?|moneylines?|money line|implied (?:probability|probabilities|chances?|odds|win)|market (?:consensus|moves?|movement|prices?|lines?|totals?)|steam moves?|public (?:money|splits?|betting|side)|share of (?:tickets|bets|money|the handle)|tickets? (?:share|splits?)|sharp (?:money|action|side|bettors?|books?)|(?:betting|market) handle|handle (?:on|percentage|%)|vig|juice|vegas (?:lines?|odds|spreads?|totals?))\b/i;
-  const FIX_PURPOSE = /\b(?:to (?:help )?price|for pricing|when pricing|in pricing)\b/gi;
-  const oddsBuilt = x => FIX_ODDS.test(String(x || '').replace(FIX_PURPOSE, ' '));
+  const FIX_ODDS = /\b(odds|prices?|pricing|priced|betting|bettors?|bets? (?:share|splits?|count)|wagers?|sportsbooks?|bookmakers?|bookies|(?:spread|total)s? (?:moved|moves?|movement|opened)|spreads? history|lines? (?:moved|movement|opened)|closing (?:lines?|spreads?|totals?)|opening (?:spreads?|totals?)|moneylines?|money line|implied (?:probability|probabilities|chances?|odds|win|(?:team )?totals?)|market (?:consensus|moves?|movement|prices?|lines?|totals?)|steam moves?|public (?:money|splits?|betting|bettors?)|share of (?:tickets|bets|money|the handle)|tickets? (?:share|splits?)|sharps|sharp (?:money|action|side|bettors?|books?|plays?|lean|report|vs|and public)|(?:betting|market) handle|the handle|handle (?:splits?|percentages?)|vig|juice|against the spread|ats|ats records?|cover(?:s|ing)? (?:rate|record|the spread)|o\/u records?|over\/under records?|over-under records?|clv|closing line value|reverse line movement|rlm|prop lines?|(?:beats?|vs|versus|against) (?:the |his |her |its )?(?:prop |betting )?lines?)\b|\b(?:handle|money|tickets?|bets?|cover)\s*%|^\s*handle\s*:/i;
+  const FIX_PURPOSE = /\b(?:to|for|when|in|helps?|helping|better|would|could|can|should|which|that|what)\s+(?:(?:help|us|better|the)\s+){0,2}pric(?:e|es|ing)\b(?:\s+of\b)?/gi;
+  const oddsBuilt = (x, words = null) => FIX_ODDS.test((Array.isArray(words) && words.length ? genericName(String(x || ''), words, 'TEAM') : String(x || '')).replace(FIX_PURPOSE, ' '));
   /** 1.24.1 — the game's start on the user's own clock and the part of the day there (0–4 h is still the night before), for the words both
    *  Claude steps use — never a fact about the game: tip-off at the venue may be another part of the day. */
   function localStart(when) {
@@ -4710,7 +4710,7 @@ Answer with the JSON object described by the response format.`;
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
     F.misses++;
     const keep = (k, name, add) => { const e = (F[k][name] ||= { n: 0 }); e.n++; e.last = pick; e.at = at; if (add) e.what = add; const ent = Object.entries(F[k]); if (ent.length > 80) F[k] = Object.fromEntries([...ent.filter(([x]) => x !== name).sort((x, y) => y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 79), [name, e]]); };
-    const odd = x => { if (!oddsBuilt(x)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
+    const odd = x => { if (!oddsBuilt(x, words)) return false; noteOnce('A review asked for a reading built on odds — left out', clip(x, 140)); return true; };
     let rd = String(m?.reading || '').replace(/\s+/g, ' ').trim();
     if (rd && !FIX_BLANK.test(rd) && !odd(rd)) {
       const key = readingKey(rd, words, as);
@@ -5151,6 +5151,11 @@ Answer with the JSON object described by the response format.`;
     const st = scoreDecided(t, pick, game, namesOf(cur.data));
     return st === 'won' || st === 'lost' ? st : null;
   }
+  // 1.24.1 — the plain words a poll the final score settles may use (byScoreOf): anything else left in the question is the review's
+  const POLL_THE = new Set(['the']);
+  const POLL_WHO = new Set(['who', 'which', 'team', 'will', 'win', 'wins', 'winner', 'the', 'game', 'match', 'this', 'tonight', 'today', 'or', 'vs', 'versus', 'v', 'at', 'is', 'going', 'to', 'between', 'and', 'of']);
+  const POLL_YN = new Set(['will', 'can', 'do', 'does', 'the', 'win', 'this', 'game', 'match', 'tonight', 'today']);
+  const POLL_TOTAL = new Set(['total', 'combined', 'points', 'goals', 'runs', 'over', 'under', 'or', 'o', 'u', 'will', 'the', 'game', 'match', 'this', 'tonight', 'today', 'go', 'what', 'is', 's']);
   const stateMark = st => (st === 'won' ? '<span class="res win" title="The score has already won this">✓</span>' : st === 'lost' ? '<span class="res loss" title="The score has already lost this">✗</span>' : st === 'push' ? '<span class="res push" title="Finished exactly on the line: the stake comes back">=</span>' : st === 'void' ? '<span class="res void" title="He didn\'t play: no bet">–</span>' : '');
   /* ---------- live tracker: where each pick stands right now, from the score, the clock and the live box score (no Claude call).
      The rest of the game is expected at the rate the reading assumed — backtests show the rest follows the expected rate, not
@@ -6521,25 +6526,27 @@ Answer with the JSON object described by the response format.`;
         if (g && /^(win|loss|push)$/.test(g.result)) return { done: { win: 'won', loss: 'lost', push: 'push' }[g.result], actual: g.actual, by: 'review' };
         const open = g && g.result === 'void' ? { done: 'open', actual: g.actual, by: 'review' } : null; // (the review couldn't settle it from Real's numbers — unless the score plainly does)
         const byScore = byScoreOf(t); return byScore || open; };
-      const byScoreOf = t => {
+      const byScoreOf = t => { // (only when nothing is left of the question but the teams and a few plain words — whatever else it asks is the review's)
         const fin = cur.game && playedOut(cur.game) ? cur.game : null, nmP = nm || {}; if (!fin || INDIVIDUAL.has(spR)) return null;
-        const q = String(t.poll || '').replace(/\s+/g, ' ').trim(), pk = String(t.pick || '').replace(/\s+/g, ' ').trim(), qn = ` ${normName(q)} `;
-        const named = (txt, s2) => { const tn = ` ${normName(txt)} `; return (nmP[s2] || []).some(n => { const nn = normName(n); return !!nn && tn.includes(` ${nn} `); }); };
-        const players = [...(p.player_projections || []), ...(p.player_props || [])].map(x => normName(x?.player).split(' ').pop()).filter(x => x && x.length >= 3);
-        const aboutPlayer = players.some(x => qn.includes(` ${x} `) && !named(x, 'a') && !named(x, 'h'));
-        const COND = /\d|\+|%|\bby\b|battle|\bhalf|quarter|period|inning|\bsets?\b|\bmaps?\b|\bround|first|1st|2nd|3rd|4th|cover|spread|handicap|rebound|assist|goal|point|\bruns?\b|score|lead|mvp|player|\bmost\b|\btop\b|series|award|regulation|overtime|\bot\b|extra|penalt|shoot|minute|time|margin|straight|again|next|both|either|neither|\bnot\b|n't|fail|lose|loss|draw|\btie/i;
-        const plainWin = /\b(win|wins|winner)\b/i.test(q) && !COND.test(q.replace(/\b(win|wins|winner)\b/gi, ' ')) && !aboutPlayer;
-        const sideOf = txt => named(txt, 'a') && !named(txt, 'h') ? 'a' : named(txt, 'h') && !named(txt, 'a') ? 'h' : null;
-        const settle = (s2, flip) => { const a = +fin.awayTeamScore, h = +fin.homeTeamScore; if (!Number.isFinite(a) || !Number.isFinite(h) || a === h) return null; // (level: a draw or a tie is the review's)
-          const won = (a > h) === (s2 === 'a'); return { done: won !== !!flip ? 'won' : 'lost', by: 'score' }; };
-        if (plainWin) {
-          const ans = sideOf(pk); if (ans && !/\d|\b(yes|no|draw|tie|either|neither|both)\b/i.test(pk)) return settle(ans, false); // "Who wins?" → "Cavaliers"
-          const yn = /^(yes|no)\b/i.exec(pk), inQ = sideOf(q); if (yn && inQ) return settle(inQ, /^no/i.test(yn[1])); // "Will the Cavaliers win?" → "No"
-          return null; }
-        const ou = /^(over|under)(?:\s+(\d+(?:\.\d+)?))?$/i.exec(pk), line = ou ? +(ou[2] || (/(\d+(?:\.\d+)?)/.exec(q) || [])[1]) : NaN;
-        if (ou && Number.isFinite(line) && /\b(total|combined)\b/i.test(q) && /\b(points|goals|runs)\b/i.test(q) && !sideOf(q) && !named(q, 'a') && !named(q, 'h') && !aboutPlayer && !/\bhalf|quarter|period|inning|first|1st|2nd|3rd|4th|\bsets?\b|\bmaps?\b|regulation|minute/i.test(q)) {
-          const tot = (+fin.awayTeamScore || 0) + (+fin.homeTeamScore || 0); if (tot === line) return { done: 'push', by: 'score' };
-          return { done: (tot > line) === /^over/i.test(ou[1]) ? 'won' : 'lost', by: 'score' }; }
+        const q = String(t.poll || '').replace(/\s+/g, ' ').trim(), pk = String(t.pick || '').replace(/\s+/g, ' ').trim();
+        const tw = s2 => (nmP[s2] || []).map(normName).filter(x => x && x !== 'no' && x !== 'yes').sort((x, y) => y.length - x.length);
+        const named = (txt, s2) => { const tn = ` ${normName(txt)} `; return tw(s2).some(n => tn.includes(` ${n} `)); };
+        const rest = (txt, sides, words) => { let x = ` ${normName(txt)} `; for (const s2 of sides) for (const n of tw(s2)) x = x.split(` ${n} `).join(' '); return x.split(' ').filter(w => w && !words.has(w)).join(' '); };
+        const a = +fin.awayTeamScore, h = +fin.homeTeamScore; if (!Number.isFinite(a) || !Number.isFinite(h)) return null;
+        const settle = (s2, flip) => (a === h ? null : { done: ((a > h) === (s2 === 'a')) !== !!flip ? 'won' : 'lost', by: 'score' }); // (level: a draw or a tie is the review's)
+        const WIN = /\b(win|wins|winner)\b/i.test(q);
+        const yn = /^(yes|no)$/i.exec(pk.replace(/[.!]+$/, ''));
+        if (WIN && yn) { // "Will the Cavaliers win?" → "No" (No the other way round)
+          const one = named(q, 'a') !== named(q, 'h') ? (named(q, 'a') ? 'a' : 'h') : null;
+          return one && !rest(q, [one], POLL_YN) ? settle(one, /^no/i.test(yn[1])) : null; }
+        if (WIN && !yn) { // "Who wins?" → "Cavaliers"
+          const ans = named(pk, 'a') !== named(pk, 'h') ? (named(pk, 'a') ? 'a' : 'h') : null;
+          return ans && !rest(pk, [ans], POLL_THE) && !rest(q, ['a', 'h'], POLL_WHO) ? settle(ans, false) : null; }
+        const ou = /^(over|under)(?:\s+(\d+(?:\.\d+)?))?$/i.exec(pk), nums = [...new Set((q.match(/\d+(?:\.\d+)?/g) || []).map(Number))];
+        const unit = /^(mlb|ncaabb)$/.test(spR) ? 'runs' : /^(soccer|nhl)$/.test(spR) ? 'goals' : 'points';
+        if (ou && /\b(total|combined)\b/i.test(q) && new RegExp(`\\b${unit}\\b`, 'i').test(q) && !rest(q, [], POLL_TOTAL)) { // "Total points: over or under 220.5?" → "Under"
+          const line = ou[2] != null ? +ou[2] : nums.length === 1 ? nums[0] : NaN; if (!Number.isFinite(line) || (nums.length && !nums.includes(line))) return null;
+          const tot = a + h; return tot === line ? { done: 'push', by: 'score' } : { done: (tot > line) === /^over/i.test(ou[1]) ? 'won' : 'lost', by: 'score' }; }
         return null; };
       body = (p.poll_picks || []).map((t, i) => { const pr = pollRes(t, i);
         return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(t.pick)}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(pr.actual)}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${t.crowd ? `<div class="why">Crowd: ${esc(t.crowd)}</div>` : ''}</div>`; }).join('') || '<div class="dim msg">No polls on this game yet.</div>';
