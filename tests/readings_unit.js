@@ -95,10 +95,17 @@ const clean = txt => !/undefined|NaN|\[object|Infinity/.test(txt);
   check('soccer tags: Real\'s own labels with how often those plays scored', /ATA per game over its last 2[^\n]*Corner kick 2\.0 \(100% scored\) \[opp 0\.0\]/.test(tg), (tg.match(/ATA per game[^\n]*/) || [''])[0].slice(0, 220));
   // live: tonight's changes show up, and the shots so far
   const liveStats = JSON.parse(JSON.stringify(stats)); liveStats.gameBoxScore.teamBoxScores[0].bench[0].subOnMinute = "58'";
-  const dl = { ...d, live: true, stats: liveStats, game: { ...game, status: 'inprogress', period: 2 }, extra: { ...d.extra, pbpNow: { ...S.pbpSummary(feed(H), 'soccer'), a: A, h: H } } };
+  // (the live game stands where tonight's feed summary does — 2-1, its regulation score rf: a summary behind the score says nothing, below)
+  const dl = { ...d, live: true, stats: liveStats, game: { ...game, status: 'inprogress', period: 2, awayTeamScore: 2, homeTeamScore: 1 }, extra: { ...d.extra, pbpNow: { ...S.pbpSummary(feed(H), 'soccer'), a: A, h: H } } };
   const lt = run(dl, 'soccer', dl.game);
   check('soccer live: tonight\'s substitution is listed', /TONIGHT so far: ATA Starter10 on 58'/.test(sec(lt, 'SUBSTITUTIONS')), (sec(lt, 'SUBSTITUTIONS').match(/TONIGHT[^\n·]*/) || [''])[0]);
   check('soccer live: tonight\'s shots and xG for each side, without "a match"', /TONIGHT so far — ATA: 4\.0 shots, 3\.0 on target, xG 0\.95/.test(sec(lt, 'SHOTS IN DETAIL')) && /TONIGHT so far — LEC: 2\.0 shots/.test(sec(lt, 'SHOTS IN DETAIL')) && clean(lt));
+  // 1.25 review: a goal since tonight's feed was read (2-2 now, the summary still 2-1) leaves the summary behind LIVE NOW — no TONIGHT line
+  // from it in SHOTS IN DETAIL, nor anywhere else; soccer's extra time the same (a goal in it is not in the regulation score rf)
+  for (const [what, g2] of [['a goal since', { ...dl.game, homeTeamScore: 2 }], ['extra time', { ...dl.game, period: 3, awayTeamScore: 3 }]]) {
+    const ls = run({ ...dl, game: g2 }, 'soccer', g2);
+    check(`soccer live, ${what}: tonight's feed summary is behind the score — no TONIGHT line from it (SHOTS IN DETAIL, play tags), the substitution still listed`, !/TONIGHT so far — /.test(ls) && !/TONIGHT[^\n]*xG 0\.95/.test(ls) && /TONIGHT so far: ATA Starter10 on 58'/.test(sec(ls, 'SUBSTITUTIONS')) && clean(ls), (ls.match(/TONIGHT[^\n]*/g) || []).map(x => x.slice(0, 80)));
+  }
 }
 
 // ======================================================= basketball
@@ -242,7 +249,15 @@ const heads = txt => [...txt.matchAll(/\n# ([A-Z][^(\n]*?)(?: \(|\n)/g)].map(m =
   check('minutes: ATA starters 34.0 each in close games (4), 25.0 in blowouts (2) — 9.0 fewer, bench +21.0', /ATA starters \(last 6 read in full\): 34\.0 min each in games within 6 at the end \(4 games\) · 25\.0 in games decided by 20\+ \(2 games\) — 9\.0 fewer each in a blowout; the bench plays 21\.0 more minutes/.test(ms), (ms.match(/ATA starters[^\n]*/) || [''])[0]);
   check('minutes: ATA One usual 32.6 over 11 · won by 20+ 27.0 (2, -5.6) · lost by 20+ 27.0 (1 — small sample) · within 6 35.8 (5, +3.2) · at the half 36.0 (4 of 6) · 15+ at the half 27.0 — blowout costs 8.8 (25%)',
     /ATA One \(ATA, started 11\/11\): usual 32\.6 min over his last 11 · won by 20\+ 27\.0 \(2 games, -5\.6\) · lost by 20\+ 27\.0 \(1 game — small sample, -5\.6\) · within 6 at the end 35\.8 \(5 games, \+3\.2\) · within 6 at the half 36\.0 \(4 of the last 6 read in full\) · 15\+ either way at the half 27\.0 \(2\) — a blowout costs him about 8\.8 minutes \(25% of his close-game load/.test(ms), (ms.match(/ATA One[^\n]*/) || [''])[0]);
-  check('minutes: ATA Six off the bench, 6 games (small sample), gains 9.5 minutes in blowouts', /ATA Six \(ATA, off the bench\): usual 14\.7 min over his last 6 \(few games logged — small sample\) · won by 20\+ 22\.0 \(1 game — small sample, \+7\.3\)[^\n]*within 6 at the end 11\.5 \(4 games, -3\.2\)[^\n]*— he gains about 9\.5 minutes in blowouts/.test(ms), (ms.match(/ATA Six[^\n]*/) || [''])[0]);
+  check('minutes: ATA Six off the bench (in the 6 read in full, whose boxes name the starters), 6 games (small sample), gains 9.5 minutes in blowouts', /ATA Six \(ATA, off the bench in the 6 read in full\): usual 14\.7 min over his last 6 \(few games logged — small sample\) · won by 20\+ 22\.0 \(1 game — small sample, \+7\.3\)[^\n]*within 6 at the end 11\.5 \(4 games, -3\.2\)[^\n]*— he gains about 9\.5 minutes in blowouts/.test(ms), (ms.match(/ATA Six[^\n]*/) || [''])[0]);
+  { // 1.25 review: Real gives started 0 to every player where it doesn't fill the field (both men's college boxes on file, players' season
+    // rows) — a log without a start says nothing about the role, and neither do boxes that name no starters
+    const unSt = b => ({ ...b, started: 0 }), deep0 = Object.fromEntries(Object.entries(deep).map(([id, f]) => [id, { ...f, playerBoxScores: f.playerBoxScores.map(unSt) }]));
+    const feeds0 = feeds.map(f => ({ playerBoxScores: f.playerBoxScores.map(unSt) }));
+    const m0 = sec(run({ ...d, deep: deep0, feeds: feeds0 }, 'nba', game), 'MINUTES BY GAME SCRIPT');
+    check('minutes, no starts recorded anywhere (college-shaped): a 33-minute starter is not called "off the bench" — no role said at all, and no starters line', /ATA One \(ATA\): usual 32\.6 min/.test(m0) && /ATA Six \(ATA\): usual 14\.7 min/.test(m0) && !/off the bench|started \d/.test(m0) && !/ATA starters/.test(m0), (m0.match(/ATA (One|Six) \([^)]*\)/g) || []).join(' / '));
+    const m1 = sec(run({ ...d, feeds: feeds0 }, 'nba', game), 'MINUTES BY GAME SCRIPT');
+    check('minutes: a season log without starts, but boxes read in full that name the starters — his role from those boxes (started 6 of the 6; the 6th man off the bench in the 6)', /ATA One \(ATA, started 6 of the 6 read in full\)/.test(m1) && /ATA Six \(ATA, off the bench in the 6 read in full\)/.test(m1), (m1.match(/ATA (One|Six) \([^)]*\)/g) || []).join(' / ')); }
   const tf = sec(txt, 'THREE-POINT VARIANCE & FREE THROWS');
   check('threes: 45, 19, 34, 24, 41, 33 · under 25% in 2/6 (0-2, scoring 94.0 vs 110.8) · under 20% 1/6 (0-1) · 40%+ 2/6 (2-0) · 34% of points · opponents under 25% in 1/6',
     /ATA \(last 6\): 3P% game by game, newest first: 45, 19, 34, 24, 41, 33 · under 25% in 2\/6 \(0-2, scoring 94\.0 against 110\.8 otherwise\) · under 20% in 1\/6 \(0-1\) · 40%\+ in 2\/6 \(2-0\) · threes are 34% of its points · opponents under 25% in 1\/6/.test(tf), (tf.match(/ATA \(last[^\n]*/) || [''])[0]);
@@ -348,6 +363,11 @@ const heads = txt => [...txt.matchAll(/\n# ([A-Z][^(\n]*?)(?: \(|\n)/g)].map(m =
   check('nhl three stars: who Real named, and how often first', /ATA \(last 3\): S Hot ×2 \(first star 2\), S Warm ×2/.test(sec(txt, 'THREE STARS')), sec(txt, 'THREE STARS').trim().split('\n')[1]);
   const sq = sec(txt, 'SHOT QUALITY, ZONES & PENALTIES');
   check('nhl shot quality: types with goals, the average distance, the share from close in and from the slot', /shots on goal by type: wrist 2\.0 a game, tip-in 1\.0 a game \(2 goals, 100%\), snap 1\.0 a game · average shot from 27 ft; 50% from 20 ft or closer \(scoring on 50%\), 50% from the slot/.test(sq) && /penalties taken a game: tripping 1\.0 — 2\.0 minutes/.test(sq), sq.trim().split('\n').slice(2, 5).join(' / ').slice(0, 330));
+  // live (1.25 review): tonight's hockey shot line comes from the all-plays summary only while its regulation score (1-0 here) is the game's
+  // own — a goal since it was read leaves it behind LIVE NOW, and the line is left out (PLAY BY PLAY's TONIGHT too)
+  { const nowS = { ...S.pbpSummary(feed(H), 'nhl'), a: A, h: H }, same = { ...game, status: 'inprogress', period: 2, awayTeamScore: 1, homeTeamScore: 0 }, moved = { ...same, homeTeamScore: 1 };
+    const inStep = run({ ...d, live: true, game: same, extra: { ...d.extra, pbpNow: nowS } }, 'nhl', same), behind = run({ ...d, live: true, game: moved, extra: { ...d.extra, pbpNow: nowS } }, 'nhl', moved);
+    check('nhl live: tonight\'s shots by type while the summary stands at the score (1-0); none once a goal has come since (1-1) — in no section', /TONIGHT so far — ATA: /.test(sec(inStep, 'SHOT QUALITY, ZONES & PENALTIES')) && !/TONIGHT so far/.test(behind) && clean(behind), [(sec(inStep, 'SHOT QUALITY, ZONES & PENALTIES').match(/TONIGHT[^\n]*/) || [''])[0].slice(0, 120), (behind.match(/TONIGHT[^\n]*/g) || []).join(' / ').slice(0, 160)]); }
 }
 
 // ======================================================= baseball

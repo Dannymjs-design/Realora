@@ -6,7 +6,7 @@
 // is read once more for soccer / hockey (GET only, through the pool), never for other sports, never twice; the league pool of saved
 // summaries; brief() builds the sections.
 const { load, check, done } = require('./_script');
-const S = load(['stateReadings', 'stateExtras', 'goalsOf', 'pbpSummary', 'flowSummary', 'pbpPool', 'cachePut', 'STATE_CK', 'brief', 'diag']);
+const S = load(['stateReadings', 'stateExtras', 'goalsOf', 'pbpSummary', 'flowSummary', 'periodSummary', 'pbpPool', 'cachePut', 'STATE_CK', 'brief', 'diag']);
 const A = 11, H = 22, NOW = new Date('2026-11-30T19:45:00Z');
 const tk = t => (t === A ? 'ATA' : t === H ? 'LEC' : 'T' + t);
 const days = n => new Date(+NOW - n * 864e5).toISOString();
@@ -143,9 +143,23 @@ const noLines = txt => !/55\.5|987|4321|8765/.test(txt);
   for (const [id, full] of Object.entries(d.deep)) deepZ[id] = { ...full, playerBoxScores: full.playerBoxScores.map(b => ({ ...b, statValues: zero(b.statValues) })) };
   const kz = sec(run({ ...d, deep: deepZ, feeds: [{ playerBoxScores: d.feeds[0].playerBoxScores.map(b => ({ ...b, statValues: zero(b.statValues) })) }, d.feeds[1]] }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
   check('keepers: Real\'s xGOTA 0 beside goals or saves is missing, not a number — no goals prevented, no bounce-back, no season xGOT line', /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 · saved 18 of 26 \(69%\) on target · faces 4\.3 on target a match/.test(kz) && !/xGOT|prevented|bounce|season \(his game log/.test(kz.trim().split('\n').slice(1).join('\n')) && clean(kz), kz.trim().split('\n').slice(1).join(' / ').slice(0, 300));
-  { const ok0 = { ...deepZ, 102: { ...d.deep[102], playerBoxScores: d.deep[102].playerBoxScores.map(b => ({ ...b, statValues: sv({ save: 0, ga: 0, xGOTA: 0, dives: 0 }) })) } };
+  // (1.25 review) a goalless, save-less match in that same league is a placeholder 0 too: his other matches show the league gives no xGOT,
+  // so no "0.0 xGOT faced" set against the goals of every match (this used to read "conceded 8 from 0.0 xGOT faced (xGOT in 1)")
+  const nil = id => ({ ...d.deep[id], playerBoxScores: d.deep[id].playerBoxScores.map(b => ({ ...b, statValues: sv({ save: 0, ga: 0, xGOTA: 0, dives: 0 }) })) });
+  { const ok0 = { ...deepZ, 102: nil(102) };
     const k0 = sec(run({ ...d, deep: ok0 }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
-    check('keepers: …but a 0 with nothing faced (no goal, no save) is a real 0', /conceded 8 from 0\.0 xGOT faced \(xGOT in 1\)/.test(k0), (k0.match(/Okoye[^\n]*/) || [''])[0].slice(0, 200)); }
+    check('keepers: in a league without xGOT, a 0 with nothing faced (no goal, no save) is a placeholder as well — no xGOT clause at all', /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 · saved 15 of 23 \(65%\) on target/.test(k0) && !/xGOT faced|goals prevented|bounce/.test(k0.trim().split('\n').slice(1).join('\n')) && clean(k0), (k0.match(/Okoye[^\n]*/) || [''])[0].slice(0, 200)); }
+  { // …while in a league that has xGOT (his other matches carry real values) the 0/0/0 match is a real 0: 1.4+1.1+0.9+2.6+1.0+0 = 7.0 against 8
+    const k1 = sec(run({ ...d, deep: { ...d.deep, 102: nil(102) } }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
+    check('keepers: in an xGOT league a match with nothing faced counts as a real 0 — conceded 8 from 7.0 xGOT, -1.0 prevented over all 6', /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 from 7\.0 xGOT faced → -1\.0 goals prevented \(-0\.17 a match\) · saved 15 of 23/.test(k1), (k1.match(/Okoye[^\n]*/) || [''])[0].slice(0, 200)); }
+  { // one box without xGOTA (game 105: 2 conceded, 2.6 xGOT): the goals set against the xGOT are those of the 5 matches with it — 6, not 8
+    const noX = { ...d.deep, 105: { ...d.deep[105], playerBoxScores: d.deep[105].playerBoxScores.map(b => ({ ...b, statValues: b.statValues.filter(x => x.label !== 'xGOTA') })) } };
+    const k2 = sec(run({ ...d, deep: noX }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
+    check('keepers: with xGOT in 5 of his 6 matches — conceded 8 in all, and 6 from 4.6 xGOT in those 5 (-1.4 prevented, -0.28 a match)', /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 · in the 5 with xGOT: 6 from 4\.6 xGOT faced → -1\.4 goals prevented \(-0\.28 a match\) · saved 18 of 26/.test(k2), (k2.match(/Okoye[^\n]*/) || [''])[0].slice(0, 220)); }
+  { // his season log: one placeholder row (a goal beside xGOTA 0) and five goalless, save-less ones — all placeholders, no season xGOT line
+    const log = [{ played: true, statValues: sv({ save: 4, ga: 1, xGOTA: 0, dives: 2 }) }, ...Array.from({ length: 5 }, () => ({ played: true, statValues: sv({ save: 0, ga: 0, xGOTA: 0, dives: 0 }) }))];
+    const k3 = sec(run({ ...d, feeds: [{ playerBoxScores: log }, d.feeds[1]] }, 'soccer', game, {}), 'KEEPERS VS EXPECTED');
+    check('keepers: a season log whose league gives no xGOT says nothing about xGOT over the season (it used to read "5 matches: conceded 0 from 0.0 xGOT")', !/season \(his game log/.test(k3) && /Maduka Okoye \(6 of the last 7 read in full\): conceded 8 from 7\.2 xGOT faced/.test(k3), (k3.match(/Okoye[^\n]*/) || [''])[0].slice(0, 300)); }
 
   // a blocked shot: Real types it ShotOnGoal ("28-yd shot blocked"), but its own sot leaves it out — a shot, not one on target
   { seq = 0;
@@ -231,6 +245,31 @@ let nhlD = null;
   const ot = { ...lv, game: { ...lv.game, period: 4, periodName: 'OT', awayTeamScore: 2, homeTeamScore: 2 }, flow: { ...d.flow, now: { xNow: 0.954 } } };
   const lo = sec(run(ot, 'nhl', ot.game, { flow: pool }), 'LATE GOALS & EMPTY NETS');
   check('late goals in overtime: no "goals still to come in regulation" line (the section itself stays)', !!lo && !/RIGHT NOW/.test(lo), (lo.match(/RIGHT NOW[^\n]*/) || [''])[0]);
+
+  // 1.25 review: a game Real has no momentum feed for gets a timeline from its period scores (periodSummary, coarse) — each period's goals
+  // spread evenly, so a lone 3rd-period goal always "comes" at 50.6'. Those minutes are made up: LATE GOALS leaves such games out of every
+  // count (each side's, RIGHT NOW's, the league's). Six 2-1 games, period by period 1-0, 0-1, 1-0, used to read "last 10 minutes 6-0, last
+  // 5 0-0 … ahead by one in 6"
+  const coarse = k => S.periodSummary({ gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', awayTeamScore: 0, homeTeamScore: 1 }, { label: '3rd', awayTeamScore: 1, homeTeamScore: 0 }] } },
+    { id: 800 + k, awayTeamId: A, homeTeamId: 980 + k, awayTeamScore: 2, homeTeamScore: 1, status: 'final', isClosed: true, dateTime: days(1 + k) }, 'nhl');
+  const cs = Object.fromEntries([0, 1, 2, 3, 4, 5].map(k => [800 + k, coarse(k)]));
+  check('(periodSummary builds these as coarse timelines with the 3rd period\'s goal spread into its middle)', Object.values(cs).every(x => x && x.coarse && x.tl[16].join() === '2,1'), cs[800]);
+  const onlyC = { ...d, flow: { perTeam: { [A]: Object.keys(cs).map(Number), [H]: [] }, sums: cs, sched: {} }, extra: { pbp: {}, tags: {} } };
+  const lc = sec(run(onlyC, 'nhl', game, { flow: Object.values(cs) }), 'LATE GOALS & EMPTY NETS');
+  check('late goals: six games built from period scores give no "minute by minute" line (and no made-up "last 10 minutes 6-0")', !/ATA \(last \d+, minute by minute\)|last 10 minutes of regulation 6-0/.test(lc), lc.trim().split('\n').slice(1).join(' / '));
+  // five of the ten minute-by-minute games above (g1–g5) and two coarse ones: the counts are the five's alone
+  const mix = { ...d, flow: { perTeam: { [A]: [800, 801, 300, 301, 302, 303, 304] }, sums: { ...sums, 800: cs[800], 801: cs[801] }, sched: {} } };
+  const lm = sec(run(mix, 'nhl', game, {}), 'LATE GOALS & EMPTY NETS');
+  // g1–g5 after 50': 58 h; 59 a (and a 50 is not after 50); 56 a; 52 a; 57 a → last 10 4-1 (ATA 4), last 5: 58 h, 59 a, 56 a, 57 a → 3-1
+  check('late goals: two coarse games beside five minute-by-minute ones — "last 5" and its counts from the five alone (last 10 4-1, last 5 3-1)', /ATA \(last 5, minute by minute\): [^\n]*last 10 minutes of regulation 4-1 in all, last 5 3-1/.test(lm), (lm.match(/ATA \(last[^\n]*/) || [''])[0]);
+  // the league: twenty coarse games on file are no base rate; fifteen minute-by-minute ones beside ten coarse are fifteen
+  const lp = sec(run(d, 'nhl', game, { flow: [...Object.values(cs), ...Object.values(cs), ...Object.values(cs), ...Object.values(cs)] }), 'LATE GOALS & EMPTY NETS');
+  const lq = sec(run(d, 'nhl', game, { flow: [...pool.slice(0, 15), ...Object.values(cs), ...Object.values(cs).slice(0, 4)] }), 'LATE GOALS & EMPTY NETS');
+  check('late goals: the league line counts only minute-by-minute games — none from 24 coarse ones, 15 from 15 beside 10 coarse', !/All NHL games on file/.test(lp) && /All NHL games on file \(15\)/.test(lq), [(lp.match(/All NHL[^\n]*/) || [''])[0], (lq.match(/All NHL[^\n]*/) || [''])[0].slice(0, 60)]);
+  // live at 48': the same two coarse games add nothing to RIGHT NOW (five minute-by-minute games: still to come after 48' — g1 58; g2 50, 59; g3 56; g4 52; g5 57 = 6 in 5)
+  const lvm = { ...mix, live: true, game: lv.game, flow: { ...mix.flow, now: { xNow: 0.8 } } };
+  const lr = sec(run(lvm, 'nhl', lvm.game, {}), 'LATE GOALS & EMPTY NETS');
+  check('late goals live: RIGHT NOW from the five minute-by-minute games only — 1.2 a game, none in 0 of 5', /RIGHT NOW \(48' played, 2-1\): goals still to come in regulation from this minute — ATA's games: 1\.2 more \(none in 0 of 5, 2\+ in 1\)/.test(lr), (lr.match(/RIGHT NOW[^\n]*/) || [''])[0]);
 }
 
 // ===================================================================== thin games never crash, never print
@@ -330,10 +369,12 @@ Date.now = () => realNow() + skew;
   }
   // run(): with the score, box, plays and flow read again before Claude reads, a soccer / hockey game's all-plays feed is read once more too
   // (one GET), so tonight's score-state lines start from now; when that read fails, the summary gathered earlier is behind the score and
-  // the TONIGHT lines are left out
+  // the TONIGHT lines are left out — every one of them, playReadings' too (SHOTS IN DETAIL's "TONIGHT so far"). Real answers each read a
+  // little later here, so the reads that overlap show: the refresh's five go through the pool, never more than 2 at once (1.25 review).
   for (const failRefresh of [false, true]) {
     const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, methods2 = new Set();
-    let lights = 0, feedsAll = 0, firstBrief = '';
+    let lights = 0, feedsAll = 0, firstBrief = '', inflight = 0, maxAll = 0;
+    const order = [];
     const teams = { awayTeam: { id: A, key: 'ATA', name: 'Atalanta' }, homeTeam: { id: H, key: 'LEC', name: 'Lecce' } };
     const g0 = { id: 7, sport: 'soccer', season: 2026, status: 'inprogress', period: 2, periodName: '2nd Half', timeRemainingMinutes: 55, timeRemainingSeconds: 0, awayTeamId: A, homeTeamId: H, awayTeamScore: 0, homeTeamScore: 1, dateTime: new Date(Date.now() - 65 * 60000).toISOString(), ...teams };
     const g1 = { ...g0, timeRemainingMinutes: 60, awayTeamScore: 1 };
@@ -343,11 +384,15 @@ Date.now = () => realNow() + skew;
     const f = async (url, init = {}) => {
       methods2.add(String(init.method || 'GET').toUpperCase());
       const u = new URL(url), p = u.pathname; let body = {};
-      if (p === '/games/7/sport/soccer/light') { lights++; body = { game: lights >= 3 ? g1 : g0 }; }
-      else if (p === '/games/7/sport/soccer/stats') body = { playerBoxScores: [], gameBoxScore: { periods: [], teamBoxScores: [] } };
-      else if (p === '/games/7/sport/soccer/feed' && u.searchParams.get('view') === 'all') { feedsAll++; if (feedsAll >= 2 && failRefresh) return { status: 503, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => '' }; body = { game: feedsAll >= 2 ? g1 : g0, plays: (feedsAll >= 2 ? later : early).slice().reverse() }; }
-      else if (/\/players$/.test(p)) { skew += 20000; body = { players: [] }; } // (collect only: the gathering "takes" 20 s)
-      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+      inflight++; maxAll = Math.max(maxAll, inflight); order.push({ p: p.replace('/games/7/sport/soccer', '') + (u.searchParams.get('view') ? `?view=${u.searchParams.get('view')}` : ''), n: inflight });
+      try {
+        await new Promise(r => setTimeout(r, 12)); // (Real takes a moment to answer)
+        if (p === '/games/7/sport/soccer/light') { lights++; body = { game: lights >= 3 ? g1 : g0 }; }
+        else if (p === '/games/7/sport/soccer/stats') body = { playerBoxScores: [], gameBoxScore: { periods: [], teamBoxScores: [] } };
+        else if (p === '/games/7/sport/soccer/feed' && u.searchParams.get('view') === 'all') { feedsAll++; if (feedsAll >= 2 && failRefresh) return { status: 503, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => '' }; body = { game: feedsAll >= 2 ? g1 : g0, plays: (feedsAll >= 2 ? later : early).slice().reverse() }; }
+        else if (/\/players$/.test(p)) { skew += 20000; body = { players: [] }; } // (collect only: the gathering "takes" 20 s)
+        return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+      } finally { inflight--; }
     };
     const read = { summary: 's', winner: { team: 'x', win_probability: 60, projected_score: '1-1' }, projected_points: { away: 1, home: 2 }, team_picks: [], player_props: [], player_projections: [], key_factors: [], risks: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
     const R = load(['run', 'cur', 'wrappedFetch'], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
@@ -356,9 +401,13 @@ Date.now = () => realNow() + skew;
     Object.assign(R.cur, { key: 'soccer:7', gameId: 7, sport: 'soccer', watch: { id: 7, sport: 'soccer' }, preds: { pre: null, live: null, half: null, live2: null } });
     await R.run(true);
     const tl = (firstBrief.match(/TONIGHT[^\n]*/g) || []);
-    if (!failRefresh) check('run(): a soccer reading reads the all-plays feed once more with the score (2 in all) — its TONIGHT lines start from 1-1, not the 0-1 it was gathered at; GET only',
-      feedsAll === 2 && tl.some(x => /^TONIGHT so far \(59\.0'\): .+ 1-1 .+, xG 1\.30-0\.20/.test(x)) && tl.some(x => /^TONIGHT — .+ is level \(1-1\)/.test(x)) && !tl.some(x => /^TONIGHT (so far \(|— ).*0-1/.test(x)) && methods2.size === 1 && methods2.has('GET'), { feedsAll, lights, tl });
-    else check('run(): …when that read fails, the summary gathered at 0-1 is behind the 1-1 the reading starts from — no score-state TONIGHT line from it', feedsAll === 2 && !!firstBrief && !tl.some(x => /^TONIGHT so far \(|^TONIGHT — /.test(x)) && methods2.size === 1, { feedsAll, tl });
+    if (!failRefresh) check('run(): a soccer reading reads the all-plays feed once more with the score (2 in all) — its TONIGHT lines start from 1-1, not the 0-1 it was gathered at (SHOTS IN DETAIL\'s too: 3 shots, xG 1.30); GET only',
+      feedsAll === 2 && tl.some(x => /^TONIGHT so far \(59\.0'\): .+ 1-1 .+, xG 1\.30-0\.20/.test(x)) && tl.some(x => /^TONIGHT — .+ is level \(1-1\)/.test(x)) && !tl.some(x => /^TONIGHT (so far \(|— ).*0-1/.test(x))
+        && tl.some(x => /^TONIGHT so far — .*3\.0 shots, 2\.0 on target, xG 1\.30/.test(x)) && methods2.size === 1 && methods2.has('GET'), { feedsAll, lights, tl });
+    else check('run(): …when that read fails, the summary gathered at 0-1 is behind the 1-1 the reading starts from — no TONIGHT line from it at all (the score-state ones nor SHOTS IN DETAIL\'s)', feedsAll === 2 && !!firstBrief && /# LIVE NOW[^\n]*\n?[^#]*1 - 1|1-1/.test(firstBrief) && !tl.some(x => /^TONIGHT so far|^TONIGHT — /.test(x)) && methods2.size === 1, { feedsAll, tl });
+    const refresh = order.filter(x => /^\/(light|stats|plays|momentum|feed\?view=all)$/.test(x.p)).slice(-5); // (the last five game reads: the refresh's)
+    check(`run()${failRefresh ? ' (the feed failing)' : ''}: the refresh's five reads (light, stats, plays, momentum, the all-plays feed) go through the pool — never more than 2 at once, nor anywhere in the reading`,
+      refresh.map(x => x.p).join() === '/light,/stats,/plays,/momentum,/feed?view=all' && refresh.every(x => x.n <= 2) && refresh.some(x => x.n === 2) && maxAll <= 2, { refresh, maxAll });
   }
 
   // each new section runs in its own try (a crash is noted, never thrown) — none of the games above may have left such a note

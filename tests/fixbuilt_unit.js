@@ -125,5 +125,18 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
   S.updateLearn('wnba', 'pre', { picks: [], misses: [{ pick: 'LV -4.5', flagged: 'no', underestimated: 'u', reading: '', add: 'LEAD DECAY: how much a halftime lead shrinks' }] }, { sport: 'wnba', names, sections: ['GAME'], pred: {} });
   const W = S.getLearn('wnba').fix;
   check('…and through the review\'s own path (updateLearn, by its sport): "LEAD DECAY" is HALVES & LEAD SWINGS in a new record, already marked', W.warned['HALVES & LEAD SWINGS']?.n === 1 && !Object.keys(W.add).length && W.v === S.FIX_BUILT_V, W);
+
+  // ---- 1.25 review: "EMPTY-NET( GOALS?| RATE)?" — the space inside the group is part of the name (only the top-level " | " separates
+  // aliases), so "EMPTY-NET RATE" is LATE GOALS & EMPTY NETS — not a reading to build — and "EMPTY-NETRATE" is nothing
+  check('"EMPTY-NET RATE", "EMPTY NET RATE" and "TEAM EMPTY-NET RATE" find LATE GOALS & EMPTY NETS in hockey; the run-together "EMPTY-NETRATE" finds nothing',
+    ['EMPTY-NET RATE', 'EMPTY NET RATE', 'TEAM EMPTY-NET RATE', 'EMPTY-NET', 'EMPTY NET GOALS'].every(n => S.fixCover(n, 'nhl') === 'LATE GOALS & EMPTY NETS') && S.fixCover('EMPTY-NETRATE', 'nhl') === null && S.fixCover('EMPTY-NET RATE', 'soccer') === null,
+    ['EMPTY-NET RATE', 'EMPTY NET RATE', 'TEAM EMPTY-NET RATE', 'EMPTY-NETRATE'].map(n => `${n} → ${S.fixCover(n, 'nhl')}`));
+  { const st2 = { settings: store.settings, 'learn:nhl': old({ 'EMPTY-NET RATE': { n: 3, what: 'how often the side ahead by one adds an empty-netter', last: 'BOS -1.5', at: 500 }, 'EMPTY-NET GOALS': { n: 1, what: 'empty-net goals for and against', last: 'NYR Over 5.5', at: 400 } }) };
+    const S2 = load(['getLearn', 'learnBlock', 'noteFix'], st2), F2 = S2.getLearn('nhl').fix;
+    check('…an NHL record from before 1.25 with "EMPTY-NET RATE" ×3 and "EMPTY-NET GOALS" ×1: both are "would have warned: LATE GOALS & EMPTY NETS ×4", neither still asked for (the newest example kept)',
+      F2.warned['LATE GOALS & EMPTY NETS']?.n === 4 && F2.warned['LATE GOALS & EMPTY NETS'].last === 'BOS -1.5' && !Object.keys(F2.add).length && /weigh these more: [^\n]*LATE GOALS & EMPTY NETS ×4/.test(S2.learnBlock('nhl')) && !/EMPTY-NET RATE/.test(S2.learnBlock('nhl')), { warned: F2.warned, add: F2.add });
+    const N2 = {};
+    S2.noteFix(N2, { pick: 'p', add: 'Empty-net rate: how often a one-goal lead becomes two late' }, { sport: 'nhl', names, sections: ['GAME', 'GAME FLOW'] });
+    check('…and a new review asking "Empty-net rate: …" counts as "would have warned: LATE GOALS & EMPTY NETS", not as a reading to build', N2.fix.warned['LATE GOALS & EMPTY NETS']?.n === 1 && !Object.keys(N2.fix.add).length, N2.fix); }
   done();
 })();
