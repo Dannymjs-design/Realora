@@ -22,6 +22,12 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   check('NBA team free throws made: priced from the typical count (12 at the half, ~8.8 more for one side)', !!ft && /12 free throws so far/.test(ft.txt) && /expected ~8\.8 more/.test(ft.txt), ft && ft.txt);
   const pct = S.trackPick({ market: 'IND Free Throw Percentage', pick: 'Over 75.5', confidence: 55 }, false, nrec, ng, []), att = S.trackPick({ market: 'Free Throw Attempts', pick: 'Over 40.5', confidence: 55 }, false, nrec, ng, []);
   check('…free-throw percentage and attempts aren\'t the made count Real\'s box gives: not tracked (review of 1.26.2)', pct === null && att === null, [pct && pct.txt, att && att.txt]);
+  { S.cur.liveTeamBox = tb; const sa2 = S.trackPick({ market: 'BAR Shots Attempted', pick: 'Over 15.5', confidence: 60 }, false, rec, game, []);
+    check('…but soccer\'s shot attempts are Real\'s chance column: still tracked (review of 1.26.2)', !!sa2 && /9 shots so far/.test(sa2.txt), sa2 && sa2.txt); }
+  { const mg = { id: 9, sport: 'mlb', status: 'inprogress', awayTeamId: 7, homeTeamId: 8, awayTeam: { key: 'BOS', name: 'Red Sox' }, homeTeam: { key: 'NYY', name: 'Yankees' }, awayTeamScore: 1, homeTeamScore: 2, period: 3, periodName: 'Top 3rd' };
+    S.cur.liveTeamBox = [{ teamId: 7, statValues: sv({ k: 4, so: 3 }) }, { teamId: 8, statValues: sv({ k: 3, so: 4 }) }];
+    let ks = null, err = null; try { ks = S.trackPick({ market: 'NYY Ks', pick: 'Over 8.5', confidence: 60, team: 'NYY', counts: 'strikeouts' }, false, { sport: 'mlb', names: { a: ['BOS', 'Red Sox'], h: ['NYY', 'Yankees'] }, frac: 0.75, fracRaw: 0.75, live: { away: 1, home: 2 }, pred: { projected_points: { away: 4, home: 5 } } }, mg, []); } catch (e) { err = e.message; }
+    check('a team pick that came in by what it counts ("NYY Ks", counts strikeouts) — no market word the table knows: tracked, named by what it counts, never a crash (review of 1.26.2)', !err && !!ks && /strikeouts so far/.test(ks.txt), err || (ks && ks.txt)); }
   // NHL: shots on goal and giveaways find their typical count (it was looked up under the wrong label)
   const hg = { id: 3, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'BOS', name: 'Bruins' }, awayTeamScore: 1, homeTeamScore: 0, period: 2, periodName: '2nd', timeRemainingMinutes: 20, timeRemainingSeconds: 0 };
   S.cur.liveTeamBox = [{ teamId: 5, statValues: sv({ sog: 9, gva: 3 }) }, { teamId: 6, statValues: sv({ sog: 6, gva: 1 }) }];

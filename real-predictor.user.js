@@ -6596,7 +6596,7 @@ Answer with the JSON object described by the response format.`;
     const isOver = /\bover\b|^o\s?\d/i.test(shown) || rungLine(shown) != null, isUnder = /\bunder\b|^u\s?\d/i.test(shown); // ("70+" is an over at 69.5)
     const cnt = String(t.counts || '').toLowerCase(), tTeam = teamOf(t, names);
     const tsAlts = !(isOver || isUnder) ? null : cnt && cnt !== 'other' && COUNTS.includes(cnt) ? countsOf(t) : isTeamStatMarket(mk) ? teamStatAlts(mk) || teamStatAlts(shown) : null; // "Shots on Goal" is shots, not goals
-    if (tsAlts && /percent|%|\bpct\b|attempt/i.test(mk)) return null; // (1.26.2: free-throw percentage / attempts aren't the made count Real's box gives)
+    if (tsAlts && (/percent|%|\bpct\b/i.test(mk) || (/attempt/i.test(mk) && tsAlts.some(a => a.some(l => /^(fts|sb|3fg|fg)$/.test(l)))))) return null; // (1.26.2: a percentage, or attempts where Real's box gives the made count — free throws, steals; soccer's shot attempts are its `chance` column, read as before)
     if (tsAlts) { // corners, cards, team shots, hits, sacks, threes… from Real's live team box
       if (win && !(win.s0 === 0 && !ended) && win.what !== 'rest of the game') return null; // only the whole game, the rest of it, or a first half still being played
       const team = tTeam !== undefined ? tTeam : side(mk), teamId = team ? (team === 'a' ? game.awayTeamId : game.homeTeamId) : null;
@@ -6617,7 +6617,7 @@ Answer with the JSON object described by the response format.`;
       else if (!win && e >= 0.2 && v >= 5 && !(+game.period > (REG_PERIODS[sport] || 99))) rest = (v / e) * wNow; // (1.26.2: no projection and no typical number for it — this game's own pace so far: once a fifth of regulation is played and the count is a real rate, never in overtime)
       else return null;
       if (typ) rest = Math.min(rest, typ * (team ? 0.5 : 1) * wNow * 2.5 + 1); // a projection can't make 40 rushing yards happen in a minute
-      const label0 = (mk.match(TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown))[0]) || ['it'])[0].toLowerCase(), label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
+      const tsHit = TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown)), label0 = tsHit ? (mk.match(tsHit[0]) || shown.match(tsHit[0]) || [cnt || 'it'])[0].toLowerCase() : (cnt && cnt !== 'other' ? cnt : 'it'), /* (1.26.2: a pick that came in by its counts — "NYY Ks" — matches no market word: named by what it counts, never a crash) */ label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
       const lab1 = n => (n === 1 ? String(label).replace(/ies$/, 'y').replace(/([^s])s$/, '$1') : label); // "1 home run", "1 penalty", "1 corner"
       if (sofar > L) return { p: isOver ? 1 : 0, txt: `${tag}${sofar} ${lab1(sofar)} so far, past ${L}`, done: isOver ? 'won' : 'lost' };
       if (settled && (!win || win.what === 'rest of the game')) { const won = isOver ? sofar > L : sofar < L; return { p: sofar === L ? 0.5 : won ? 1 : 0, txt: `finished with ${sofar} ${lab1(sofar)}`, done: sofar === L ? 'push' : won ? 'won' : 'lost' }; }
