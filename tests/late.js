@@ -75,7 +75,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const loads = await p1.evaluate(() => window.__loads);
   check('late on the first load: the panel reloaded the page once by itself', loads === 2, loads);
   let st = await p1.evaluate(() => window.__store);
-  check('…the problem log says Tampermonkey started it after Real\'s page, and that it reloaded once', Object.values(st.diag?.items || {}).some(x => x.kind === "The panel started after Real's page" && /Real's app was already running/.test(x.detail) && /reloaded once to start in time/.test(x.detail)), Object.values(st.diag?.items || {}).map(x => x.kind));
+  check('…the problem log says Tampermonkey started it after Real\'s page, and that it reloaded once', Object.values(st.diag?.items || {}).some(x => x.kind === "The panel started after Real's page" && /Real's app (was )?already running/.test(x.detail) && /reloaded once to start in time/.test(x.detail)), Object.values(st.diag?.items || {}).map(x => `${x.kind} — ${x.detail}`));
   let txt = await root(p1);
   check('…after the reload it started in time: it hears Real\'s page and shows this game (IND @ CLE), not the last one', /IND @ CLE/.test(txt) && !/BOS @ DAL/.test(txt) && !/Can't read Real on this tab/.test(txt), (txt.match(/^.{0,90}/) || [''])[0]);
   let rep = await report(p1);

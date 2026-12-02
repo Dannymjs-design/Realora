@@ -235,11 +235,12 @@
    *  - the answers Real's page reads are still heard (Response.prototype.json / .text are looked up at every call), which finds the game
    *    and tells a late start for sure — never a value, only the address;
    *  - the page is reloaded once, by itself, when that can't disturb anything (`lateReload`), and the panel says plainly what happened. */
+  const dataHost = host => host === new URL(API).host || /^mobileweb\.realapp\.com$/.test(host); // Real's data (signed in / signed out)
   const pageStart = (() => {
     const o = { ready: '?', app: false, reads: 0, nav: '' };
     try { o.ready = document.readyState; } catch { /* no page */ }
     try { o.app = Object.keys(W).some(k => /^webpackChunk/.test(k)); } catch { /* no page */ } // Real's code has already run
-    try { o.reads = (performance.getEntriesByType('resource') || []).filter(e => { try { return /fetch|xmlhttprequest/.test(e.initiatorType) && /(^|\.)realapp\.com$/.test(new URL(e.name).host) && !/^media\./.test(new URL(e.name).host); } catch { return false; } }).length; } catch { /* no timing */ }
+    try { o.reads = (performance.getEntriesByType('resource') || []).filter(e => { try { return /fetch|xmlhttprequest/.test(e.initiatorType) && dataHost(new URL(e.name).host); } catch { return false; } }).length; } catch { /* no timing */ }
     try { o.nav = (performance.getEntriesByType('navigation') || [])[0]?.type || ''; } catch { /* no timing */ }
     return o;
   })();
@@ -253,24 +254,26 @@
   let lateSeen = 0, lateAct = '', lateTimer = 0, typedAt = 0, firstVisibleAt = (typeof document !== 'undefined' && document.hidden) ? 0 : ((typeof performance !== 'undefined' && +performance.timeOrigin) || Date.now());
   const heardCount = () => pageNet.web + pageNet.mobile; // requests to Real's data heard (pictures and other hosts aside)
   /** The load after a reload of ours (the stored marker, and a reload — or a browser that doesn't say): counted once, helped or not. */
-  const ourReload = (() => { try { const L0 = gv('lateStart', null); if (L0 && L0.pending && Date.now() - L0.pending < 90000 && (pageStart.nav === 'reload' || !pageStart.nav)) { gs('lateStart', { ...L0, pending: 0 }); return { settled: false }; } } catch { /* only a tally */ } return null; })();
+  //  (also the user's own F5 within two minutes of a late load: a reload all the same, and it counts the same way)
+  const ourReload = (() => { try { const L0 = gv('lateStart', null), rl = pageStart.nav === 'reload' || !pageStart.nav; if (L0 && rl && ((L0.pending && Date.now() - L0.pending < 90000) || (L0.lastLate && Date.now() - L0.lastLate < 120000))) { const ours = !!(L0.pending && Date.now() - L0.pending < 90000); gs('lateStart', { ...L0, pending: 0, lastLate: 0 }); return { settled: false, ours }; } } catch { /* only a tally */ } return null; })();
   function settleReload(ok) {
     if (!ourReload || ourReload.settled) return;
     ourReload.settled = true;
-    try { const L = gv('lateStart', {}) || {}; gs('lateStart', { since: L.since || Date.now(), helped: (L.helped || 0) + (ok ? 1 : 0), failed: (L.failed || 0) + (ok ? 0 : 1), pending: 0 }); } catch { /* only a tally */ }
+    try { const L = gv('lateStart', {}) || {}; gs('lateStart', { since: L.since || Date.now(), helped: (L.helped || 0) + (ok ? 1 : 0), failed: (L.failed || 0) + (ok ? 0 : 1), pending: 0, lastLate: L.lastLate || 0 }); } catch { /* only a tally */ }
     if (!ok) setTimeout(() => note('A reload didn\'t fix the late start', `Tampermonkey started the script after Real's page again (page ${pageStart.ready})`), 0);
   }
   /** A request to Real's data heard: the listening is in the way of Real's page after all — no late start (a reload not yet made is called off). */
   function heardRequest() {
     settleReload(true);
     if (!lateSeen) return;
-    lateSeen = 0; if (lateTimer) { clearTimeout(lateTimer); lateTimer = 0; try { gs('lateStart', { ...(gv('lateStart', {}) || {}), pending: 0 }); } catch { /* only a tally */ } }
+    lateSeen = 0; if (lateTimer) { clearTimeout(lateTimer); lateTimer = 0; }
+    try { gs('lateStart', { ...(gv('lateStart', {}) || {}), pending: 0, lastLate: 0 }); } catch { /* only a tally */ }
     lateAct = 'Real\'s page was heard after all';
   }
   function heardAnswer(url) {
     if (!url || !/realapp\.com/.test(url)) return;
     let host; try { host = new URL(url).host; } catch { return; }
-    if (!/(^|\.)realapp\.com$/.test(host) || /^media\./.test(host)) return; // Real's data, not its pictures
+    if (!dataHost(host)) return; // Real's data only (the same hosts as the requests heard — not its pictures or its own pages)
     pageNet.answers++;
     if (url.startsWith(API)) { // the game a page loads, found from its answer when its request went by unheard
       const m = GAME_RE.exec(url);
@@ -300,38 +303,51 @@
     if (lateSeen || heardCount() > 0) return;
     if (!(pageStart.app || pageStart.reads > 0 || pageNet.answers >= 2)) return;
     lateSeen = Date.now();
+    try { gs('lateStart', { ...(gv('lateStart', {}) || {}), lastLate: Date.now() }); } catch { /* only a tally */ }
     settleReload(false);
     lateReload();
-    const why = pageStart.app ? "Real's app was already running" : pageStart.reads ? `Real's page had already made ${pageStart.reads} reads` : `Real's page read ${pageNet.answers} answers the panel never heard asked for`;
-    setTimeout(() => note('The panel started after Real\'s page', `${why} when Tampermonkey started the script (page ${pageStart.ready}) — Real's app keeps the browser's fetch from its own start, so the panel can't hear Real's sign-in on this load · ${lateAct || 'not reloaded yet'}`), 0);
+  }
+  /** The problem log's line about a late start: written once its outcome is final (a reload made, or why not — never one called off). */
+  let lateNoted = false;
+  function lateNote() {
+    if (lateNoted || !lateSeen) return;
+    lateNoted = true;
+    const why = pageNet.answers >= 1 && !heardCount() ? `Real's page read ${pageNet.answers} answer${pageNet.answers > 1 ? 's' : ''} the panel never heard asked for` : pageStart.reads ? `Real's page had already made ${pageStart.reads} reads` : "Real's app was already running";
+    note('The panel started after Real\'s page', `${why} when Tampermonkey started the script (page ${pageStart.ready}${pageStart.app && pageNet.answers ? ", Real's app already running" : ''}) — Real's app keeps the browser's fetch from its own start, so the panel can't hear Real's sign-in on this load · ${lateAct || 'not reloaded'}`);
   }
   /** One reload, by itself, when it can't disturb anything: never on the load after a reload (ours or yours — so never twice in a row, and
    *  never a loop), only in the page's first 20 s in front, never after typing into a field, never while a field has the focus, and not in a
    *  browser where reloading hasn't helped (twice without once helping, these 3 days). */
   function lateReload() {
     if (lateAct && lateAct !== 'waiting for the tab to be in front') return;
+    lateDecide();
+    if (/^not reloaded/.test(lateAct)) lateNote(); // (final: noted now)
+  }
+  function lateDecide() {
     const L = (x => (x && Date.now() - (x.since || 0) < 3 * 864e5 ? x : { since: Date.now(), helped: 0, failed: 0 }))(gv('lateStart', null));
     const ed = (() => { try { const a = document.activeElement; return !!a && (/^(input|textarea|select)$/i.test(a.tagName) || a.isContentEditable); } catch { return false; } })();
-    if (pageStart.nav === 'reload' || ourReload) { lateAct = ourReload ? "not reloaded: the panel's own reload didn't help" : 'not reloaded: this load was itself a reload'; return; }
+    if (pageStart.nav === 'reload' || ourReload) { lateAct = ourReload?.ours ? "not reloaded: the panel's own reload didn't help" : "not reloaded: a reload didn't help (this load was itself one)"; return; }
     if (L.failed >= 2 && !L.helped) { lateAct = "not reloaded: reloading hasn't helped in this browser"; return; }
     if (typedAt || ed) { lateAct = 'not reloaded: there was typing on the page'; return; }
     if (typeof document !== 'undefined' && document.hidden) { lateAct = 'waiting for the tab to be in front'; return; }
     if (!firstVisibleAt || Date.now() - firstVisibleAt > 20000) { lateAct = 'not reloaded: the page had been open a while'; return; }
     lateAct = 'reloaded once to start in time';
     gs('lateStart', { ...L, pending: Date.now() });
-    lateTimer = setTimeout(() => { // (the storage write and the note get out first)
+    // (900 ms when Real's page has already read an answer the panel never heard asked for; when only Real's code was there first, 2.5 s for
+    // a request of Real's page to prove it otherwise — heardRequest calls the reload off)
+    lateTimer = setTimeout(() => {
       lateTimer = 0;
       if (!lateSeen) return; // (called off: Real's page was heard after all)
-      if (typedAt) { lateAct = 'not reloaded: there was typing on the page'; gs('lateStart', { ...L, pending: 0 }); return; }
-      diagFlush(); // (the note and the request count go with it)
+      if (typedAt) { lateAct = 'not reloaded: there was typing on the page'; gs('lateStart', { ...L, pending: 0 }); lateNote(); return; }
+      lateNote(); diagFlush(); // (the note and the request count go with it)
       try { W.location.reload(); } catch { /* the panel says so instead */ }
-    }, 900);
+    }, pageNet.answers >= 1 ? 900 : 2500);
   }
   checkLate();
-  /** What to do about a late start: reload — or, where a reload has already failed to help, reload to try again and send the report. */
-  const lateTxt = () => (/didn't help|hasn't helped/.test(lateAct)
-    ? 'Tampermonkey started the panel after Real\'s page had already loaded, even after a reload, so the panel can\'t hear Real\'s sign-in on this tab. Reload the page (F5) to try again — if it keeps happening, send the 🔧 report.'
-    : 'Tampermonkey started the panel after Real\'s page had already loaded, so the panel can\'t hear Real\'s sign-in on this tab. Reload the page (F5) and it starts in time.');
+  /** What to do about a late start: reload — or, where a reload has already failed to help, reload to try again and send the report. One
+   *  wording for the waiting screen, the paused line, the error and a game the panel can't look up (`what`: what the panel can't do). */
+  const lateFailed = () => /didn't help|hasn't helped/.test(lateAct);
+  const lateTxt = (what = 'hear Real\'s sign-in') => `Tampermonkey started the panel after Real's page had already loaded${lateFailed() ? ', even after a reload' : ''}, so the panel can't ${what} on this tab. ${lateFailed() ? 'Reload the page (F5) to try again — if it keeps happening, send the 🔧 report.' : 'Reload the page (F5) and it starts in time.'}`;
 
   let nudgedAt = 0, pathAt = 0; // pathAt: when the page's address last changed
   /** Real's sign-in on the page runs out now and then and is only renewed when Real's own app asks for something. This sends the app
@@ -5878,10 +5894,9 @@ Answer with the JSON object described by the response format.`;
   /** A game page whose game can't be told (see gameByTitle). */
   const UNSEEN_TXT = 'Real opened this game from its own cache without loading it, so the panel can\'t tell which game it is. Reload the page (F5) and it picks it up.';
   const UNSIGNED_TXT = 'Real opened this game from its own cache and hasn\'t signed this page in yet, so the panel can\'t look the game up. Click Real\'s Feed or Game tab (or reload the page) — the panel then finds the game by itself.';
-  const UNSIGNED_LATE_TXT = 'Real opened this game from its own cache, and Tampermonkey started the panel after Real\'s page had loaded, so the panel can\'t look the game up on this tab. Reload the page (F5) and it picks it up.';
   /** What the panel is doing — unless it is waiting for a sign-in it can't get on this tab (a late start: only a reload helps). */
   const stepTxt = () => (cur.waitSign && lateSeen ? 'Can\'t read Real on this tab — reload the page (F5)' : cur.step);
-  const unseenTxt = () => (cur.unseen?.noSign ? (lateSeen ? UNSIGNED_LATE_TXT : UNSIGNED_TXT) : UNSEEN_TXT);
+  const unseenTxt = () => (cur.unseen?.noSign ? (lateSeen ? `Real opened this game from its own cache. ${lateTxt('look the game up')}` : UNSIGNED_TXT) : UNSEEN_TXT);
   function predHtml() {
     const r = cur.data, p = r.pred || {};
     const TP = sorted(p.team_picks), PP = sorted(p.player_props);
@@ -5959,7 +5974,8 @@ Answer with the JSON object described by the response format.`;
     const sideBySide = / @ | vs /.test(String(r.label || '')) && (cur.sport || r.sport) !== 'golf', settles = !INDIVIDUAL.has(cur.sport || r.sport); // (golf has a field, not two sides; one-on-one sports aren't followed live)
     const finalNow = g0 && playedOut(g0) ? `<div class="live fin"><span class="lv">FINAL</span>${sideBySide ? `<span class="sep"> · </span><span class="sc">${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}</span>` : ''}${REG_PERIODS[cur.sport || r.sport] && +g0.period > REG_PERIODS[cur.sport || r.sport] ? `<span class="per"><span class="sep"> · </span>after ${esc(extraWord(cur.sport || r.sport, g0))}</span>` : ''}</div>${r.graded ? '' : `<div class="dim small msg">${settles ? 'Each pick below the panel can settle shows how it finished, from Real\'s final box (the rest are left to the review). ' : ''}${reviewTxt(r)}.</div>`}` : '';
     // the pause shows whenever the panel can't read a game that is on (or should be by now) — before its first live read too
-    const pauseNow = (pausedFor() > 0 ? `<div class="warn"><b>Live lines paused since ${esc(new Date(cur.gameAt || signedOutAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</b> — Real hasn't renewed this page's sign-in, so the panel can't read the game: the score and lines below are from ${esc(ago(cur.gameAt || signedOutAt))}. <span class="after">${lateSeen ? esc(lateTxt()) : 'They catch up by themselves the moment Real\'s page loads anything — clicking Real\'s Feed or Game tab, or switching to another browser tab and back, wakes it.'}</span></div>`
+    const pauseNow = (pausedFor() > 0 && lateSeen ? `<div class="warn"><b>Can't read Real on this tab</b> — ${esc(lateTxt('read the game'))}${cur.gameAt ? ` The score below is from ${esc(ago(cur.gameAt))}.` : ''}</div>`
+      : pausedFor() > 0 ? `<div class="warn"><b>Live lines paused since ${esc(new Date(cur.gameAt || signedOutAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</b> — Real hasn't renewed this page's sign-in, so the panel can't read the game: the score and lines below are from ${esc(ago(cur.gameAt || signedOutAt))}. <span class="after">They catch up by themselves the moment Real's page loads anything — clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it.</span></div>`
         : g0 && isLive(g0) && staleFor() > 0 ? `<div class="warn note">The live score below is from ${esc(ago(cur.gameAt))} — Real hasn't answered since (the panel keeps asking every minute).</div>` : '');
     const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${period ? `<span class="per"><span class="sep"> · </span>${esc(period)}</span>` : ''}</div>`
       + pauseNow

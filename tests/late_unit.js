@@ -32,7 +32,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     const t = tab({ app: true });
     check('Real\'s app already running at the start: a late start, told at once', t.S.lateSeen > 0 && t.S.pageStart.app === true, t.S.pageStart);
     check('…not reloaded on the spot (the storage write and the note get out first)', t.reloads.length === 0 && t.store.lateStart && t.store.lateStart.pending > 0, t.store.lateStart);
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('…then reloaded once', t.reloads.length === 1 && /reloaded once/.test(t.S.lateAct), t.S.lateAct);
     check('…and the problem log says why, without a value', notes(t.S).some(n => /^The panel started after Real's page — Real's app was already running/.test(n) && /reloaded once to start in time/.test(n)), notes(t.S));
   }
@@ -48,7 +48,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
   { // late again after our reload: counted as failed, noted, and never reloaded twice in a row
     const store = { lateStart: { since: Date.now(), helped: 0, failed: 0, pending: Date.now() - 2000 } };
     const t = tab({ app: true, nav: 'reload', store });
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('late again on the reload\'s own load: no second reload (never a loop)', t.reloads.length === 0 && /the panel's own reload didn't help/.test(t.S.lateAct), t.S.lateAct);
     check('…and the panel says to reload to try again and send the report (not that a reload starts it in time)', /even after a reload/.test(t.S.lateTxt()) && /send the 🔧 report/.test(t.S.lateTxt()), t.S.lateTxt());
     t.fire(0, 0);
@@ -57,33 +57,48 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
   { // a reload's own load in a browser that gives no navigation type: the stored marker alone says it is ours — never reloaded again
     const store = { lateStart: { since: Date.now(), helped: 0, failed: 0, pending: Date.now() - 2000 } };
     const t = tab({ app: true, nav: '', store });
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('no navigation type, our marker fresh: taken for our reload\'s load — not reloaded again', t.reloads.length === 0 && /own reload didn't help/.test(t.S.lateAct) && t.store.lateStart.failed === 1, t.S.lateAct);
   }
   { // Real's app global there at the start, but Real's page is heard all the same: no late start, and the reload is called off
     const t = tab({ app: true });
     check('Real\'s app already running: taken for a late start', t.S.lateSeen > 0, t.S.lateAct);
     await t.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'x' } });
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('…but a request of Real\'s page is heard before the reload: called off — no reload, no late start, the marker cleared', t.reloads.length === 0 && t.S.lateSeen === 0 && /heard after all/.test(t.S.lateAct) && !t.store.lateStart.pending, { act: t.S.lateAct, store: t.store.lateStart });
-    check('…the report says it started in time', /the panel started in time/.test(t.S.pageNetLine()), t.S.pageNetLine().split(' · ').pop());
+    check('…the report says it started in time, and the problem log has no late start in it', /the panel started in time/.test(t.S.pageNetLine()) && !notes(t.S).some(n => /^The panel started after Real's page/.test(n)), notes(t.S));
     const img = tab({ app: true });
     await img.S.wrappedFetch('https://media.realapp.com/a.png').catch(() => {});
-    img.fire(0, 900);
+    img.fire(0, 2500);
     check('…a picture fetched from Real is not Real\'s page reading its data: the reload still goes', img.reloads.length === 1, img.S.lateAct);
+  }
+  { // the user's own F5 within two minutes of a late load: a reload all the same — never reloaded again, counted, and the text says so
+    const store = { lateStart: { since: Date.now(), helped: 0, failed: 0, lastLate: Date.now() - 30000 } };
+    const t = tab({ app: true, nav: 'reload', store });
+    t.fire(0, 2500); t.fire(0, 0);
+    check('your own F5 after a late load, late again: not reloaded by the panel, counted as a reload that didn\'t help', t.reloads.length === 0 && /a reload didn't help/.test(t.S.lateAct) && t.store.lateStart.failed === 1, { act: t.S.lateAct, store: t.store.lateStart });
+    check('…and the panel no longer promises that F5 starts it in time', /even after a reload/.test(t.S.lateTxt()) && !/and it starts in time/.test(t.S.lateTxt()), t.S.lateTxt());
+    check('…the problem log says so once the outcome is known', notes(t.S).some(n => /^The panel started after Real's page/.test(n) && /a reload didn't help/.test(n)), notes(t.S));
+  }
+  { // answers from Real's own pages (www) or its pictures: not Real's data — no late start from them
+    const t = tab({ app: false });
+    const R = t.win.Response;
+    for (const u of ['https://www.realapp.com/api/x', 'https://www.realapp.com/y', 'https://media.realapp.com/z.json']) await new R(u).json();
+    t.fire(0, 2500);
+    check('answers from www.realapp.com and media.realapp.com: not counted, no late start, no reload', t.S.pageNet.answers === 0 && t.S.lateSeen === 0 && t.reloads.length === 0, t.S.pageNet.answers);
   }
   { // the 20 s are the page's own, not counted from the script's (late) start
     const t = tab({ app: true, opened: 30000 });
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('a page open 30 s before Tampermonkey started the script: not reloaded', t.reloads.length === 0 && /open a while/.test(t.S.lateAct), t.S.lateAct);
   }
   { // where reloading hasn't helped (twice, never once helping, these 3 days): not reloaded, said in the report
     const t = tab({ app: true, store: { lateStart: { since: Date.now() - 864e5, helped: 0, failed: 2 } } });
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('reloading hasn\'t helped in this browser: not reloaded', t.reloads.length === 0 && /hasn't helped/.test(t.S.lateAct), t.S.lateAct);
     check('…the report line says LATE and why there was no reload', /the panel started LATE — after Real's page had loaded \(page [^)]*Real's app already running[^)]*\) · not reloaded: reloading hasn't helped/.test(t.S.pageNetLine()), t.S.pageNetLine().split(' · ').slice(-2).join(' · '));
     const old = tab({ app: true, store: { lateStart: { since: Date.now() - 4 * 864e5, helped: 0, failed: 5 } } });
-    old.fire(0, 900);
+    old.fire(0, 2500);
     check('…a tally older than 3 days starts over (reloaded again)', old.reloads.length === 1, old.S.lateAct);
   }
   { // typing on the page, or a field with the focus: never reloaded
@@ -91,17 +106,17 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     (t.winL.input || []).forEach(fn => fn({ isTrusted: true }));
     const R = t.win.Response;
     await new R('https://web.realapp.com/livefeed/all/feed').json(); await new R('https://web.realapp.com/games/88/sport/nba/feed').json();
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('late (answers read, nothing heard asked for) after typing on the page: not reloaded', t.S.lateSeen > 0 && t.reloads.length === 0 && /typing/.test(t.S.lateAct), t.S.lateAct);
     const f = tab({ app: true, focus: { tagName: 'TEXTAREA' } });
-    f.fire(0, 900);
+    f.fire(0, 2500);
     check('…nor while a field has the focus', f.reloads.length === 0 && /typing/.test(f.S.lateAct), f.S.lateAct);
   }
   { // a tab opened in the background: waits until it comes to the front, then reloads
     const t = tab({ app: true, hidden: true });
     check('a hidden tab: not reloaded while hidden', t.reloads.length === 0 && /waiting for the tab to be in front/.test(t.S.lateAct), t.S.lateAct);
     t.doc.hidden = false; (t.docL.visibilitychange || []).forEach(fn => fn({ isTrusted: true }));
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('…reloaded the moment it first comes to the front', t.reloads.length === 1, t.S.lateAct);
   }
   { // answers Real's page reads find the game even when its requests went by unheard; the script's own reads are not Real's page
@@ -115,7 +130,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     check('…pictures and other sites are not Real\'s page reading', t.S.pageNet.answers === 2, t.S.pageNet.answers);
     t.S.cur.unseen = { path: '/abc', noSign: true };
     check('two answers and nothing heard asked for: a late start', t.S.lateSeen > 0, t.S.pageNet);
-    check('…the panel then says to reload, not to click Real\'s tabs', /Tampermonkey started the panel after Real's page had loaded/.test(t.S.unseenTxt()) && !/Click Real's Feed/.test(t.S.unseenTxt()), t.S.unseenTxt());
+    check('…the panel then says to reload, not to click Real\'s tabs', /Real opened this game from its own cache\. Tampermonkey started the panel after Real's page had already loaded, so the panel can't look the game up on this tab\. Reload the page \(F5\)/.test(t.S.unseenTxt()) && !/Click Real's Feed/.test(t.S.unseenTxt()), t.S.unseenTxt());
     // the script's own read (with a borrowed sign-in): its answer is not counted as Real's page
     await t.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'x' } }).catch(() => {});
     const before = t.S.pageNet.answers, j = await t.S.realGetRaw('/games/5/sport/nba/light');
@@ -126,7 +141,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind} — ${x
     await t.S.wrappedFetch('https://web.realapp.com/games/9/sport/nhl/feed', { headers: { 'real-request-token': 'x' } }).catch(() => {});
     const R = t.win.Response;
     await new R('https://web.realapp.com/games/9/sport/nhl/feed').json(); await new R('https://web.realapp.com/livefeed/all/feed').json();
-    t.fire(0, 900);
+    t.fire(0, 2500);
     check('on time (the request was heard): no late start, no reload, the game listed once', t.S.lateSeen === 0 && t.reloads.length === 0 && t.S.seenGames.filter(g => g.id === 9).length === 1, t.S.seenGames);
     check('…the report says the panel started in time', /the panel started in time/.test(t.S.pageNetLine()), t.S.pageNetLine().split(' · ').pop());
     const q = tab({ app: false });
