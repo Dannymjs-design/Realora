@@ -236,10 +236,11 @@ async function runSession(opts = {}) {
     sp.on('request', r => { if (/^https:\/\/web\.realapp\.com\//.test(r.url())) signedIn = true; });
     const found = await scout(sp, CFG.sports); await sp.close();
     fs.writeFileSync(path.join(runDir, 'scouted.json'), JSON.stringify(found, null, 1));
+    log(`scout: ${found.length} games, ${found.filter(g => g.state === 'live').length} live; Real ${signedIn ? 'signed in' : 'looked signed out'}`);
     if (!signedIn) R.notes.push('Real looked signed out while the tester read its slates (no reads from web.realapp.com). Sign in again from the tester\'s sign-in page; the script waits for a signed-in page.');
     games = pickGames(found, CFG.maxGames);
     R.scouted = { total: found.length, live: found.filter(g => g.state === 'live').length, soon: found.filter(g => g.state === 'scheduled' && g.inMin >= -15 && g.inMin <= CFG.startWindow).length };
-    if (games.length < CFG.minGames) { R.skipped = `only ${games.length} live or about-to-start game(s) on Real's slates (needs ${CFG.minGames})`; R.endedAt = Date.now(); writeReport(R, store, runDir); return R; }
+    if (games.length < (opts.minGames || CFG.minGames)) { log(`session skipped: only ${games.length} live or about-to-start game(s)`); R.skipped = `only ${games.length} live or about-to-start game(s) on Real's slates (needs ${CFG.minGames})`; R.endedAt = Date.now(); writeReport(R, store, runDir); return R; }
   }
   games.forEach((g, i) => { g.label = `${g.sport} #${i + 1} ${(g.text || g.url).slice(0, 60)}`; });
   log(`session ${runId}: ${games.length} games, model ${CFG.model}, script v${script.version}`);
@@ -254,7 +255,7 @@ async function runSession(opts = {}) {
   }
 
   // 3. watch
-  const until = startedAt + CFG.runMinutes * 60000; let round = 0;
+  const until = startedAt + (opts.runMinutes || CFG.runMinutes) * 60000; let round = 0;
   while (Date.now() < until && !opts.stop?.()) {
     await sleep(CFG.snapSeconds * 1000); round++;
     for (const t of tabs) {
@@ -314,6 +315,8 @@ function writeReport(R, store, runDir) {
   fs.writeFileSync(path.join(runDir, 'report.json'), JSON.stringify({ ...R, problemLog: fresh }, null, 1));
   mkdirp(path.join(CFG.dataDir, 'runs')); fs.writeFileSync(path.join(CFG.dataDir, 'runs', 'latest.txt'), R.runId);
   log(`report: ${path.join(runDir, 'report.md')}`);
+  // The report holds no keys or sign-in values; printing it lets the host's logs show it too.
+  for (const line of md.split('\n')) console.log('REPORT| ' + line);
   return md;
 }
 
@@ -338,7 +341,10 @@ async function serve() {
   const browser = await launch();
   let running = null, signin = null, lastSlot = '';
   const slots = (ENV.RUN_TIMES || '* 18:45, Sat 12:00, Sun 12:00').split(',').map(s => s.trim().split(/\s+/)).filter(x => x.length === 2);
-  const start = why => { if (running) return false; if (!ENV.ANTHROPIC_API_KEY) { log(`session skipped (${why}): ANTHROPIC_API_KEY is not set`); return false; } log(`session starting (${why})`); running = runSession({ browser }).catch(e => { log('session failed: ' + (e.stack || e)); fs.appendFileSync(path.join(CFG.dataDir, 'errors.log'), `${new Date().toISOString()} ${e.stack || e}\n`); }).finally(() => { running = null; }); return true; };
+  const start = (why, o = {}) => { if (running) return false; if (!ENV.ANTHROPIC_API_KEY) { log(`session skipped (${why}): ANTHROPIC_API_KEY is not set`); return false; } log(`session starting (${why})`); running = runSession({ browser, ...o }).catch(e => { log('session failed: ' + (e.stack || e)); fs.appendFileSync(path.join(CFG.dataDir, 'errors.log'), `${new Date().toISOString()} ${e.stack || e}\n`); }).finally(() => { running = null; }); return true; };
+  // One test session when the service starts with a new RUN_ON_START value (e.g. after it is set): RUN_ON_START_MINUTES long, 1 game is enough.
+  if (ENV.RUN_ON_START) { const f = path.join(CFG.dataDir, 'run-on-start.txt'); let prev = ''; try { prev = fs.readFileSync(f, 'utf8'); } catch {}
+    if (prev !== ENV.RUN_ON_START) { fs.writeFileSync(f, ENV.RUN_ON_START); setTimeout(() => start('RUN_ON_START', { runMinutes: +(ENV.RUN_ON_START_MINUTES || 30), minGames: 1 }), 5000); } }
   setInterval(() => { const c = chicago(); for (const [d, hm] of slots) if ((d === '*' || d === c.day) && hm === c.hm && lastSlot !== c.date + hm) { lastSlot = c.date + hm; start(`schedule ${d} ${hm}`); } }, 20000);
 
   const ok = (req, url) => { const k = url.searchParams.get('key') || ''; const a = Buffer.from(k), b = Buffer.from(KEY); return a.length === b.length && crypto.timingSafeEqual(a, b); };
