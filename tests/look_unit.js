@@ -80,7 +80,7 @@ check('no keyboard shortcuts anywhere', !/accesskey|keydown|keyup|keypress/i.tes
 // ---- light
 check('the stylesheet is plain CSS: nothing to download, nothing that runs', !/url\(|@import|@font-face|https?:|expression\(/i.test(S.CSS));
 const meterCss = (S.CSS.match(/[^{}]*\.meter\b[^{}]*\{[^}]*\}|\/\*[^*]*\bmeter\b[^*]*\*\//g) || []);
-check('…and small', S.CSS.length < 16000, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
+check('…and small (1.24 added the risk fold and the players\' props: under 17 000)', S.CSS.length < 17000, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
 check('…and nothing in it for the meter 1.22 took away', !meterCss.length, meterCss.map(x => x.trim().slice(0, 60)).join(' | '));
 check('animation is limited to three small pulses / a spinner, and respects "reduce motion"', count(S.CSS, /@keyframes/g) <= 2 && /prefers-reduced-motion/.test(S.CSS));
 done();

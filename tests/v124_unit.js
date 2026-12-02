@@ -1,0 +1,80 @@
+// 1.24 — what the user asked for after the sign-in nights:
+//  - "the cards should have the risk like a folded card to click on instead of hovering": the risk fold opens and folds with a click, and
+//    stays open across the live re-draws;
+//  - "when pressing on a player on projections show a list of its props if it has props, and if it doesn't make its own props you'd think
+//    markets would create": a player's name opens his props (the reading's), or the panel's own market-style lines priced from his
+//    projection (labelled as such; no odds; not graded), marked reached / won / lost from Real's box;
+//  - the reads' and reviews' health (the "another" power-play goal, a key another tab changed, reviews given up on during a bad night).
+const { load, check, done } = require('./_script');
+const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
+
+(async () => {
+  const S = load(['predHtml', 'onClick', 'view', 'cur', 'ownLines', 'playerPropsHtml', 'propChance', 'riskHtml', 'samePl', 'readTruth', 'gradeReads', 'readSettledAt', 'readMoment', 'finalFacts', 'settings', 'saveSettings', 'keyNow', 'reviveReviews', 'patchSaved'], { settings: { minConf: 60, apiKey: 'sk-ant-old' } });
+  const names = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] };
+  const game = { id: 77, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'IND', name: 'Pacers' }, homeTeam: { key: 'CLE', name: 'Cavaliers' }, period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() };
+  const pred = { summary: 's', winner: { team: 'Cavaliers', win_probability: 64 }, projected_points: { away: 104, home: 112 },
+    team_picks: [{ market: 'Spread', pick: 'CLE -5.5', confidence: 71, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'QUARTER SCORING: IND won the 2nd quarter in 7 of 10', risk_clear: 70 }],
+    player_props: [{ player: 'Pascal Siakam', market: 'Points', line: '22.5', pick: 'over', projection: 24, confidence: 66, range_low: 16, range_high: 32, reason: 'r', against: 'a' }],
+    player_projections: [
+      { player: 'Pascal Siakam', team: 'IND', stats: [{ stat: 'MIN', value: 34 }, { stat: 'PTS', value: 24, low: 16, high: 32 }, { stat: 'REB', value: 7, low: 4, high: 11 }] },
+      { player: 'Jarrett Allen', team: 'CLE', stats: [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: 13.6, low: 8, high: 20 }, { stat: 'REB', value: 10.2, low: 6, high: 15 }, { stat: 'AST', value: 1.8 }, { stat: 'BLK', value: 1.4 }] }],
+    statOrder: ['MIN', 'PTS', 'REB', 'AST', 'BLK'], statLines: [] };
+  const rec = { at: Date.now() - 600000, kind: 'pre', sport: 'nba', label: 'IND @ CLE', names, bar: 60, pred };
+  Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
+  const click = (act, k) => { const box = { classList: { on: null, toggle(c, v) { this.on = v; } } }; const el = { dataset: { act, k }, closest: () => box, setAttribute() {} }; S.onClick({ target: { closest: () => el } }); return box.classList.on; };
+
+  // the risk fold
+  S.view.tab = 'team';
+  let h = String(S.predHtml());
+  const key = (h.match(/data-act="risk" data-k="(c\|[^"]*CLE -5\.5)"/) || [])[1];
+  check('a card\'s risk is a folded button at its foot (closed to start with)', !!key && /<div class="rkf"><button class="rkh" data-act="risk"[^>]*aria-expanded="false"><b>Main risk<\/b> <span class="dim">· QUARTER SCORING<\/span>/.test(h), key);
+  const opened = click('risk', key.replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+  check('…a click opens it (no re-draw needed), and the panel remembers it', opened === true && S.view.riskOpen.size === 1, [...S.view.riskOpen]);
+  h = String(S.predHtml());
+  check('…drawn again (a live re-draw), it is still open', /<div class="rkf open"><button class="rkh" data-act="risk"[^>]*aria-expanded="true">/.test(h));
+  check('…and a second click folds it', click('risk', [...S.view.riskOpen][0]) === false && S.view.riskOpen.size === 0);
+
+  // the players: a name opens his props, or the panel's own lines
+  S.view.tab = 'players';
+  h = String(S.predHtml());
+  check('Projections: each player\'s name is a button; a player with props in the reading says how many', /<button class="lnk pl" data-act="pl" data-k="ind\|pascal siakam" aria-expanded="false">Pascal Siakam<\/button> <span class="dim small">· 1 prop<\/span>/.test(h) && /data-k="cle\|jarrett allen" aria-expanded="false">Jarrett Allen<\/button><\/td>/.test(h), (h.match(/<button class="lnk pl"[^]*?<\/td>/) || [''])[0]);
+  check('…the footer says so', /Tap a player for his props \(or the lines a market would list\)/.test(txtOf(h)));
+  S.onClick({ target: { closest: () => ({ dataset: { act: 'pl', k: 'ind|pascal siakam' }, closest: () => null }) } });
+  h = String(S.predHtml());
+  check('tapping a player with props opens them under him: the reading\'s own line, number in its colour, and what it is (a pick)', /<tr class="plx"><td colspan="\d+"><div class="plp"><div class="dim small">His props in this reading:<\/div><div class="pp"><span class="mk">Points<\/span><b>Over 22\.5<\/b> <span class="g-d">66%<\/span> <span class="dim">· pick · projects 24/.test(h), (h.match(/<div class="plp">[^]{0,300}/) || [''])[0]);
+  S.onClick({ target: { closest: () => ({ dataset: { act: 'pl', k: 'cle|jarrett allen' }, closest: () => null }) } });
+  h = String(S.predHtml());
+  const allen = txtOf((h.match(/data-k="cle\|jarrett allen"[^]*?<\/tr><tr class="plx">([^]*?)<\/tr>/) || [])[1] || '');
+  check('a player with no props: the lines a market would list, priced by the panel from his projection — labelled as the panel\'s own, no odds, not graded', /^No props in this reading for him — lines a market would list, priced by the panel from this reading's projection\. Not Real's lines, no odds; not graded\./.test(allen), allen.slice(0, 160));
+  const own = S.ownLines(pred.player_projections[1], 'nba', rec), pts = own.find(x => x.market === 'Points'), reb = own.find(x => x.market === 'Rebounds');
+  check('…his main line sits next to his projection (Points 13.6 → Over/Under 13.5), then rungs like Real\'s ("10+", "15+", "20+")', !!pts && /^(Over|Under) 13\.5$/.test(pts.lines[0].txt) && pts.lines.slice(1).every(l => /^\d+\+$/.test(l.txt)) && pts.lines.some(l => l.txt === '15+'), pts && pts.lines.map(l => `${l.txt} ${l.c}%`).join(' · '));
+  check('…each chance is the same arithmetic the panel uses to check Claude\'s props (propChance), a rung higher is never likelier', !!reb && reb.lines.filter(l => /\+$/.test(l.txt)).every((l, i, a) => !i || l.c <= a[i - 1].c) && Math.abs(reb.lines.find(l => l.txt === '10+').c - Math.round(100 * S.propChance({ projection: 10.2, range_low: 10.2 - 1.2816 * (9 / 2.563), range_high: 10.2 + 1.2816 * (9 / 2.563), at0: 0 }, '10+', true, true))) <= 1, reb && reb.lines.map(l => `${l.txt} ${l.c}%`).join(' · '));
+  check('…a stat counted one at a time (blocks 1.4) gets its rungs ("1+" …), the main line standing for the rung it equals ("Under 1.5" = not "2+")', (own.find(x => x.market === 'Blocks')?.lines || []).some(l => l.txt === '1+') && !(own.find(x => x.market === 'Blocks')?.lines || []).some(l => l.txt === '2+'), own.find(x => x.market === 'Blocks')?.lines.map(l => l.txt));
+  check('…two names for one player are matched carefully (an initial matches; Jalen ≠ Jaylin)', S.samePl('J. Allen', 'Jarrett Allen') && !S.samePl('Jalen Williams', 'Jaylin Williams') && !S.samePl('Pascal Siakam', 'Jarrett Allen'));
+  { // live: a rung he has already reached says so; at the final, every line says how it went
+    Object.assign(S.cur, { game: { ...game, status: 'inprogress', period: 3, timeRemainingMinutes: 5, timeRemainingSeconds: 0 }, liveBox: [{ teamId: 2, player: { firstName: 'Jarrett', lastName: 'Allen' }, statValues: sv({ pts: 16, reb: 9 }) }] });
+    const live = S.ownLines(pred.player_projections[1], 'nba', rec).find(x => x.market === 'Points');
+    check('live: an over rung he has already passed is marked won (16 points: "15+" ✓), nothing else is decided yet', live.lines.find(l => l.txt === '15+')?.mark === 'won' && live.lines.find(l => l.txt === '20+')?.mark === '', live.lines.map(l => `${l.txt}:${l.mark || '-'}`).join(' '));
+    Object.assign(S.cur, { game: { ...game, status: 'closed', isClosed: true, period: 4, gameEndDateTime: new Date().toISOString() }, liveBox: [{ teamId: 2, player: { firstName: 'Jarrett', lastName: 'Allen' }, statValues: sv({ pts: 16, reb: 9 }) }] });
+    const fin = S.ownLines(pred.player_projections[1], 'nba', rec).find(x => x.market === 'Points');
+    check('final: every line says how it went (16 points: "20+" lost)', fin.lines.find(l => l.txt === '20+')?.mark === 'lost' && fin.lines.every(l => l.mark === 'won' || l.mark === 'lost'), fin.lines.map(l => `${l.txt}:${l.mark}`).join(' '));
+    Object.assign(S.cur, { game, liveBox: null }); }
+  check('tennis, UFC and golf: nothing for the panel to price', S.ownLines(pred.player_projections[0], 'tennis', rec).length === 0 && S.ownLines(pred.player_projections[0], 'golf', rec).length === 0);
+
+  // the reads: questions about what comes after an in-game reading aren't settled from the final box
+  { const F = { final: [3, 2], ppg: [1, 0], names: { a: ['BOS', 'Boston', 'Bruins'], h: ['NYR', 'New York', 'Rangers'] } };
+    check('"BOS power-play goal (another)" is left to the review (the box counts the one before the reading too)', S.readTruth('BOS power-play goal (another)', 'nhl', F) === null);
+    check('…"a home run" is no team (the home side is "home" on its own)', S.readTruth('a home run', 'mlb', { final: [3, 2], hr: [1, 0], names: { a: ['NYY'], h: ['BOS'] } }) === true, S.readTruth('a home run', 'mlb', { final: [3, 2], hr: [1, 0], names: { a: ['NYY'], h: ['BOS'] } }));
+    const M = { sc: [1, 0], pnum: 2, REG: 3, names: F.names, ppg: [1, 0], hr: null, reds: null, half: null };
+    const g = S.gradeReads({ market_reads: [{ market: 'BOS power-play goal', probability: 30 }, { market: 'a shutout', probability: 20 }] }, 'nhl', F, [], M);
+    check('an in-game reading\'s plain "BOS power-play goal" when BOS already had one: not graded (it was about what was still to come); a shutout still is', g[0].result === 'unknown' && g[1].result === 'no', g.map(x => x.result)); }
+
+  // the API key another tab changed: never written back by this tab
+  { const store = { settings: { minConf: 60, apiKey: 'sk-ant-old' } };
+    const A = load(['settings', 'saveSettings', 'keyNow'], store), B = load(['settings', 'saveSettings', 'keyNow'], store);
+    B.settings.apiKey = 'sk-ant-new'; B.saveSettings(); // (the user pastes the new key in tab B)
+    A.settings.open = false; A.saveSettings(); // (then collapses the panel in tab A, opened before)
+    check('a tab opened before the key changed keeps the new key when it saves (collapsing its panel no longer puts the old key back)', store.settings.apiKey === 'sk-ant-new' && A.keyNow() === 'sk-ant-new', store.settings.apiKey); }
+  done();
+})();
