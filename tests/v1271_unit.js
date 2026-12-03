@@ -21,6 +21,17 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   check('…settled at the final on the margin (104-108, 4 apart: "5 or fewer" happened, so the No lost)', fNo?.done === 'lost', fNo);
   const q1 = S.trackPick({ market: '1st Quarter decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
   check('…a part of the game ("1st Quarter decided by 3 or fewer") is not read as the whole game\'s margin', !q1 || !/at the end is/.test(q1.txt), q1 && q1.txt);
+  { // review of 1.27.1: every way a part of the game is written, a side by name or role, overtime words, a half-point floor, count props without a projection
+    const parts = ['Second-half margin 6 or more', '1H winning margin 6+', '3rd Qtr margin 3 or fewer', 'Halftime margin 5 or fewer', 'Regulation margin 3 or fewer', 'Largest lead margin 10 or more', 'Rest of game margin 4 or fewer'];
+    const bad = parts.map(m => [m, S.trackPick({ market: m, pick: 'Yes', confidence: 55 }, false, brec, bg, [])]).filter(([, r]) => r && /at the end is/.test(r.txt));
+    check('…no part of the game is read as the whole game\'s margin (halves, 1H, Qtr, halftime, regulation, the largest lead, the rest of the game)', !bad.length, bad.map(([m, r]) => `${m}: ${r.txt}`));
+    const named = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes (BOS)', confidence: 55 }, false, brec, bg, []), role = S.trackPick({ market: 'Home team winning margin 6 or more', pick: 'Yes', confidence: 55 }, false, brec, bg, []);
+    check('…a side named in the pick ("Yes (BOS)") or by its role ("Home team …") is no either-side margin', !(named && /at the end is/.test(named.txt)) && !(role && /at the end is/.test(role.txt)), [named && named.txt, role && role.txt]);
+    const ot = S.trackPick({ market: 'Winning margin 6 or more (incl. OT)', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
+    check('…"(incl. OT)" is the margin, not the overtime yes / no (the same as without it)', !!ot && !!six && Math.abs(ot.p - six.p) < 1e-9 && /6\+ at the end is/.test(ot.txt), ot && ot.txt);
+    const half = S.trackPick({ market: 'Winning margin 5.5+', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
+    check('…"5.5+" is 6 or more, never 5 or more', !!half && !!six && Math.abs(half.p - six.p) < 1e-9 && /6\+ at the end/.test(half.txt), half && half.txt);
+  }
   // a prop with no projection
   const ng = { id: 1, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'TBL', name: 'Lightning' }, homeTeam: { key: 'NYR', name: 'Rangers' }, awayTeamScore: 0, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 17, timeRemainingSeconds: 34 };
   const box = [{ playerId: 11, teamId: 5, player: { firstName: 'Brayden', lastName: 'Point', id: 11 }, statValues: sv({ pts: 0, goal: 0, sog: 0, hits: 0, blks: 0, toi: '2:26' }) }];
@@ -28,6 +39,8 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const np = S.trackPick({ player: 'Brayden Point', market: 'Hits (own line)', line: '0.5', pick: 'under', confidence: 60 }, true, nrec, ng, box);
   const rg = S.trackPick({ player: 'Brayden Point', market: 'Hits (own line)', line: '0.5', pick: 'under', confidence: 60, range_low: 0, range_high: 2 }, true, nrec, ng, box);
   check('a prop with no projection: never "NaN%" — the middle of its range when it has one, else not priced', np === null && !!rg && Number.isFinite(rg.p) && !/NaN/.test(rg.txt), [np, rg && rg.txt]);
+  const sog = S.trackPick({ player: 'Brayden Point', market: 'Shots on Goal', line: '2.5', pick: 'over', confidence: 62 }, true, { ...nrec, frac: 0, fracRaw: 0 }, { ...ng, timeRemainingMinutes: 20, timeRemainingSeconds: 0 }, box);
+  check('…a count prop with no projection is still priced from its confidence (as before 1.27.1), never "NaN%"', !!sog && Number.isFinite(sog.p) && !/NaN/.test(sog.txt), [sog && sog.p, sog && sog.txt]);
   // the notes say why
   const T = (market, pick, c) => ({ market, pick, confidence: c, reason: 'r', against: 'a' });
   const rec2 = { at: Date.now(), sport: 'nhl', kind: 'live', label: 'TBL @ NYR', names: nrec.names, bar: 60, frac: 0.8, fracRaw: 0.8, live: { away: 0, home: 0, period: '1st' },

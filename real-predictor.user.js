@@ -8352,7 +8352,6 @@ Answer with the JSON object described by the response format.`;
         return res(p, over ? `longest so far ${cur0}, needs one past ${L} with ${left}` : `longest so far ${cur0}, none may pass ${L} with ${left}`);
       }
       const proj = Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null ? +t.projection : Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' ? (+t.range_low + +t.range_high) / 2 : NaN; // (1.27.1: no projection — the middle of its range, else it isn't priced: never "NaN%")
-      if (!Number.isFinite(proj)) return null;
       const c0 = restOf ? 0 : Number.isFinite(+t.at0) ? +t.at0 : f0 < 0.97 ? proj * (1 - f0) : 0;
       const isCount = COUNT_STAT.test(String(t.market || ''));
       // yards, points…: what's left of his projection (never quite nothing — a projection that includes what he already has can undershoot)
@@ -8384,11 +8383,24 @@ Answer with the JSON object described by the response format.`;
       if (gone) p = over ? 0.02 : 0.98; // (he hasn't passed the line, or this would have been settled above)
       if (gone || hurtF === 0) share = 0; // he can add nothing more: the arithmetic is the whole story now
       if (upDown) { const sd0 = (+t.range_high - +t.range_low) / 2.563, sd = Math.max(1, (sd0 > 0 ? sd0 : 8) * Math.sqrt(fNow)), pu = phi((cur0 - L) / sd); return res(over ? pu : 1 - pu, `at ${cur0 > 0 ? '+' : ''}${cur0} now, the line is ${L}, with ${left}` + hurtTxt); } // no drift assumed: from here it's as likely to rise as to fall
+      if (!Number.isFinite(p)) return null; // (1.27.1: no projection and no range, and the confidence can't stand in — never "NaN%")
       return res(p, (over ? `has ${cur0}, needs ${Math.floor(L - cur0) + 1} more with ${left} (expected ~${(exp - cur0).toFixed(1)} more)` : `has ${cur0}, must stay under ${L} with ${left} (expected ~${exp.toFixed(1)})`) + hurtTxt,
         { kind: 'count', have: cur0, more: Math.max(0, exp - cur0), secs, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${cur0}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, '') }); // (note: subbed off / sent off / fouled out / hurt — said on the line)
     }
     const shown = String((t.promoted ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${shown}`.toLowerCase();
     const names = namesOf(rec), side = txt => sideIn(txt, names);
+    { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
+      const mm = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
+      if (mm && ynm && !side(mk.replace(/\(.*?\)/g, '')) && !side(shown.replace(/^(yes|no)\b/i, '')) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
+        const le = /fewer|less|under/i.test(mm[2]), n = le ? Math.floor(+mm[1]) : Math.ceil(+mm[1]), yes = /^yes/i.test(ynm[1]), m0 = a - h;
+        const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n); // (a margin of 0 — still level — only in a sport that can end level)
+        if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, done: ok === yes ? 'won' : 'lost' }; }
+        let pIn;
+        if (disc) pIn = probOf(convDist(da(), dh(), -1), z => hit(m0 + z));
+        else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, Pc = (lo, hi) => phi((hi - mu) / sdM) - phi((lo - mu) / sdM), inside = Pc(-n - 0.5, n + 0.5); pIn = le ? inside : 1 - Pc(-(n - 1) - 0.5, (n - 1) + 0.5); }
+        return res(yes ? pIn : 1 - pIn, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left} — ${le ? `${n} or fewer` : `${n}+`} at the end is ${Math.round(pIn * 100)}%`);
+      }
+    }
     if (/overtime|\bot\b|extra (time|innings)/.test(both) && /^(yes|no)\b/i.test(shown) && !/(1st|2nd|3rd|first|second|third)\s*(half|period|quarter)/.test(both)) { // "Game goes to OT": regulation ends level
       const yes = /^yes/i.test(shown), P = REG_PERIODS[sport] || 0;
       if (P && +game.period > P) return { p: yes ? 1 : 0, txt: `in ${extraWord(sport, game)}`, done: yes ? 'won' : 'lost' };
@@ -8399,18 +8411,6 @@ Answer with the JSON object described by the response format.`;
       if (disc) pTie = probOf(convDist(da(), dh(), -1), z => m0 + z === 0);
       else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, w = /nfl|ncaaf/.test(sport) ? 1.6 : 0.5; pTie = phi((w - mu) / sdM) - phi((-w - mu) / sdM); }
       return res(yes ? pTie : 1 - pTie, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left}`);
-    }
-    { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
-      const mm = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
-      if (mm && ynm && !side(mk.replace(/\(.*?\)/g, '')) && !/(1st|2nd|3rd|4th|first|second|third|fourth)\s*(half|period|quarter|set|inning)|\b(q[1-4]|[1-4]q|h[12]|p[1-3])\b/i.test(both)) {
-        const n = Math.floor(+mm[1]), le = /fewer|less|under/i.test(mm[2]), yes = /^yes/i.test(ynm[1]), m0 = a - h;
-        const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n); // (a margin of 0 — still level — only in a sport that can end level)
-        if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, done: ok === yes ? 'won' : 'lost' }; }
-        let pIn;
-        if (disc) pIn = probOf(convDist(da(), dh(), -1), z => hit(m0 + z));
-        else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, Pc = (lo, hi) => phi((hi - mu) / sdM) - phi((lo - mu) / sdM), inside = Pc(-n - 0.5, n + 0.5); pIn = le ? inside : 1 - Pc(-(n - 1) - 0.5, (n - 1) + 0.5); }
-        return res(yes ? pIn : 1 - pIn, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left} — ${le ? `${n} or fewer` : `${n}+`} at the end is ${Math.round(pIn * 100)}%`);
-      }
     }
     const win = gameWindow(both, sport, rec, f0);
     if (win === false) return null;
