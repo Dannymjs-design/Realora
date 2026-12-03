@@ -41,11 +41,23 @@
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   const gs = (k, v) => { try { GM_setValue(k, v); } catch { /* ignore */ } };
   const settings = Object.assign({}, DEFAULTS, gv('settings', {}));
-  let keySeen = settings.apiKey; // the key as stored when this tab last read or wrote it
-  /** The API key, taken again from storage when another tab changed it (settings are read once, when the tab opens). */
-  // (a key another tab cleared counts as a change too — but only when the stored settings were really read: a failed read never wipes the key)
-  const keyNow = () => { const st = gv('settings', null); if (st && typeof st === 'object') { const k = st.apiKey || ''; if (k !== keySeen) { keySeen = k; settings.apiKey = k; } } return settings.apiKey; };
-  const saveSettings = () => { const st = gv('settings', null); if (st && typeof st === 'object') { const k = st.apiKey || ''; if (k !== keySeen && settings.apiKey === keySeen) settings.apiKey = k; } keySeen = settings.apiKey; gs('settings', settings); }; // (another tab's new key is kept, not overwritten by this tab's old one)
+  /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
+   * change used to write its whole old copy back when its panel was collapsed or pinned (auto, learn, the model, the bar, the budget). */
+  let setSeen = { ...settings };
+  const storedSet = (st, k) => (st[k] === undefined || st[k] === null ? (k in DEFAULTS ? DEFAULTS[k] : undefined) : st[k]);
+  /** One setting taken again from storage when another tab changed it since this tab last saw it (settings are read once, when the tab
+   *  opens). A setting another tab cleared counts as a change too — but only when the stored settings were really read: a failed read
+   *  never wipes one. (1.28: for the background reader; keyNow is this for the API key.) */
+  const setNow = k => { const st = gv('settings', null); if (st && typeof st === 'object') { const v = storedSet(st, k); if (v !== setSeen[k]) { setSeen[k] = v; settings[k] = v; } } return settings[k]; };
+  /** The API key, taken again from storage when another tab changed it. */
+  const keyNow = () => setNow('apiKey');
+  /** Writes only what this tab changed: a setting another tab changed since this tab last saw it, and this tab didn't, keeps the stored
+   *  value (1.24 did this for the key; 1.28 for every setting). */
+  const saveSettings = () => {
+    const st = gv('settings', null);
+    if (st && typeof st === 'object') for (const k of new Set([...Object.keys(DEFAULTS), ...Object.keys(st), ...Object.keys(settings)])) { const v = storedSet(st, k); if (v !== setSeen[k] && settings[k] === setSeen[k]) settings[k] = v; }
+    setSeen = { ...settings }; gs('settings', settings);
+  };
 
   /* ================================================================== */
   /*  Problem log: anything that looks wrong while you use the panel —   */
@@ -598,6 +610,9 @@
     if (at > now) await sleep(at - now);
   }
 
+  /** (1.28) The error a cancelled reading's steps stop with; `inFlight` when a Claude call was already on its way (it may be billed) — a Cancel (cancelRead) stops Real's reads and Claude's calls with it. */
+  const cancelErr = (inFlight = false) => Object.assign(new Error('cancelled'), inFlight ? { inFlight: true } : {});
+  const isCancel = e => String(e && e.message || e) === 'cancelled';
   /** GET from Real's data server with the app's headers. Read-only, never anything that changes your account. */
   /** How long one of the script's reads may take (the answer and its body) before it is given up — a connection that stalls after the
    *  computer sleeps or the network changes must never hold the live check (or a reading) up for good. */
@@ -648,25 +663,31 @@
   }
   /** Can the panel read Real now: a sign-in heard from Real's page, or Real's own reader. */
   const canRead = () => !!appHeaders || !!realClient();
-  async function realGetApp(path, fn, tries = 0) {
+  async function realGetApp(path, fn, tries = 0, signal = null) {
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
+    if (signal && signal.aborted) throw cancelErr();
     const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX)
+    let unhook = () => {};
     try {
+      if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
       await throttle();
+      if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
       netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
       let timedOut = false;
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
+      if (signal && ctl) { const ab = () => ctl.abort(); signal.addEventListener('abort', ab, { once: true }); unhook = () => signal.removeEventListener('abort', ab); } // (1.28: a Cancel stops it at once — its slot comes back)
       const alt = 'https://mobileweb.realapp.com' + path, mark = u => ownUrls.set(u, (ownUrls.get(u) || 0) + 1); // (the store may read Real's signed-out server instead)
       mark(url); mark(alt); ownStatus.delete(url); ownStatus.delete(alt);
       let j = null, st = 0, err = null;
       try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
       catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || ownStatus.get(alt) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
       finally { setTimeout(() => { for (const u of [url, alt]) { const n = (ownUrls.get(u) || 1) - 1; if (n > 0) ownUrls.set(u, n); else { ownUrls.delete(u); ownStatus.delete(u); } } }, 2000); }
+      if (signal && signal.aborted) throw cancelErr();
       if (timedOut || (err && ctl?.signal.aborted)) return null; // (given up: neither answered nor refused)
       if (st === 429) {
         if (tries >= 3) { note('Real rate limit', pat); return null; }
         const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); free(); await sleep(wait); // (the slot is given back for the wait)
-        return realGetApp(path, fn, tries + 1);
+        return realGetApp(path, fn, tries + 1, signal);
       }
       if (st === 401 || st === 403) {
         pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
@@ -686,21 +707,30 @@
       }
       clientOk.add(pat); clientNo.clear(); clientOkAt = Date.now();
       return j;
-    } finally { free(); }
+    } finally { unhook(); free(); }
   }
-  async function realGetRaw(path, { retry = true, tries = 0 } = {}) {
-    if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries); } // (no sign-in heard: Real's own reader)
+  /** (1.28) `signal`: a reading's Cancel — a read not sent yet never goes, one in flight is stopped at once (its slot given back) and
+   *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
+  async function realGetRaw(path, { retry = true, tries = 0, signal = null } = {}) {
+    if (signal && signal.aborted) throw cancelErr();
+    if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal); } // (no sign-in heard: Real's own reader)
     if (!appHeaders) await waitForFreshHeaders(12000);
+    if (signal && signal.aborted) throw cancelErr();
     if (!appHeaders) throw new Error('no-headers');
     const used = appHeaders, usedAt = appHeadersAt, pat = path.split('?')[0].replace(/\d+/g, '#');
     const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; given back before any wait below)
+    let unhook = () => {};
     try {
+      if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
       await throttle();
+      if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
       // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
       netTally('GET', new URL(API).host);
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
+      if (signal && ctl) { const ab = () => ctl.abort(); signal.addEventListener('abort', ab, { once: true }); unhook = () => signal.removeEventListener('abort', ab); } // (1.28: a Cancel stops it at once)
       const credsUsed = appCreds;
       const r = await withLimit(nativeFetch(API + path, { method: 'GET', headers: used, ...(credsUsed ? { credentials: credsUsed } : {}), ...(ctl ? { signal: ctl.signal } : {}) }).catch(e => { if (ctl?.signal.aborted) return null; throw e; }), late);
+      if (signal && signal.aborted) throw cancelErr();
       if (!r) return null;
       try { ownResp.add(r); } catch { /* (not Real's page reading) */ }
       if (r.status === 429) {
@@ -709,7 +739,7 @@
         const wait = after > 0 ? Math.min(after * 1000, 15000) : 1500 * 2 ** tries;
         nextSlot = Math.max(nextSlot, Date.now() + wait); // everyone waits, not just this request
         free(); await sleep(wait);
-        return realGetRaw(path, { retry, tries: tries + 1 });
+        return realGetRaw(path, { retry, tries: tries + 1, signal });
       }
       if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
       // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
@@ -730,13 +760,15 @@
         free(); // (the slot is given back for the wait; the retry takes one again)
         if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
         else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
-        return realGetRaw(path, { retry: false, tries });
+        return realGetRaw(path, { retry: false, tries, signal });
       }
       if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
       if (signOkWith !== used) okPats = new Set();
       signOkAt = Date.now(); signOkWith = used; okPats.add(pat); if (refusedWith === used) refusedPats = new Set();
-      return await withLimit(r.json().catch(e => { if (ctl?.signal.aborted) return null; note('Real sent something that isn\'t JSON', pat); return null; }), late); // (awaited here: the slot is held until the body is read)
-    } finally { free(); }
+      const body = await withLimit(r.json().catch(e => { if (ctl?.signal.aborted) return null; note('Real sent something that isn\'t JSON', pat); return null; }), late); // (awaited here: the slot is held until the body is read)
+      if (signal && signal.aborted) throw cancelErr();
+      return body;
+    } finally { unhook(); free(); }
   }
 
   /** Runs async jobs a few at a time, so we don't flood Real's server. */
@@ -2232,13 +2264,21 @@
 
   let collectToken = 0;
   let staticMemo = null; // the full read of the last game, so in-game updates only re-read what changes
-  async function collect(gameId, sport, onStep) {
+  /* (1.28) o.signal: the reading's Cancel — reads stop at once and collect() stops with 'cancelled' at the next stage (a superseded
+   * collect too: it used to run on to its end with nothing and keep that as the game's full read — staticMemo). o.get: a read function to
+   * use instead of realGetRaw (called (path, { signal })); o.bg: a background collect (never bumps or checks collectToken, never reads or
+   * writes staticMemo — the game on screen's own collect is left alone). */
+  async function collect(gameId, sport, onStep = () => {}, o = {}) {
     // If you open another game meanwhile, this one stops asking Real for more (keeps us well under Real's rate limits).
-    const token = ++collectToken;
-    const realGet = path => { if (token !== collectToken) return Promise.reject(new Error('cancelled')); return realGetRaw(path); };
+    const bg = !!o.bg, signal = o.signal || null, get = o.get || realGetRaw;
+    const token = bg ? 0 : ++collectToken;
+    const stopped = () => !!(signal && signal.aborted) || (!bg && token !== collectToken);
+    const stop = () => { if (stopped()) throw cancelErr(); }; // (after each stage: a cancelled collect goes no further)
+    const realGet = path => { if (stopped()) return Promise.reject(cancelErr()); return get(path, { signal }); };
     const g = `/games/${gameId}/sport/${sport}`;
     onStep('Reading the game');
     const light = await realGet(`${g}/light`);
+    stop();
     let game = light && light.game;
     if (!game) throw new Error('game-not-found');
     if (isEnded(game)) return { game, ended: true };
@@ -2246,9 +2286,10 @@
     // Real's live situational insights (e.g. NFL personnel, run/pass rate by down, success rate) — the details behind up to three of them
     const siItems = live ? (game.situationalInsights?.items || []).filter(x => x?.detailRef?.id).slice(0, 3) : [];
     const siDetail = siItems.length ? (await pool(siItems.map(x => () => realGet(`${g}/situational-insight?id=${encodeURIComponent(x.detailRef.id)}&revision=${encodeURIComponent(x.detailRef.revision || '')}`).catch(() => null)), 2)).map(j => j?.detail).filter(Boolean) : [];
+    stop();
 
     // In-game update of a game already read in full this session: history doesn't change mid-game, so only the live parts are re-read (seconds, not a minute).
-    const memo = staticMemo && staticMemo.key === `${sport}:${gameId}` && Date.now() - staticMemo.at < 6 * 3600e3 ? staticMemo.data : null;
+    const memo = !bg && staticMemo && staticMemo.key === `${sport}:${gameId}` && Date.now() - staticMemo.at < 6 * 3600e3 ? staticMemo.data : null;
     if (memo && live) {
       onStep('Reading the game so far (everything else is already loaded)');
       const [stats, players, posts, markets, comments, lineup, plays, nowMom, fans, liveShots] = await pool([
@@ -2257,9 +2298,12 @@
         () => realGet(`${g}/gamelineup`), () => realGet(`${g}/plays`), () => realGet(`${g}/momentum`), () => realGet(`${g}/teamselect`),
         () => (HOOPS.has(sport) ? realGet(`${g}/shotchart`) : null),
       ], 2);
+      stop();
       const [na, nt] = INDIVIDUAL.has(sport) ? [sport === 'tennis' ? await realGet(`${g}/${FEED('all')}`).catch(() => null) : null, null] : await pool([() => realGet(`${g}/${FEED('all')}`), () => realGet(`${g}/${FEED('top')}`)], 2);
+      stop(); // (before the memo is touched)
       memo.extra = { ...memo.extra, pbpNow: (!INDIVIDUAL.has(sport) && pbpSummary(na, sport)) || memo.extra?.pbpNow, topNow: topSummary(nt, sport) || memo.extra?.topNow, siDetail, tennisNow: (sport === 'tennis' && tennisSummary(na)) || memo.extra?.tennisNow };
       if (memo.extra.pbpNow && memo.extra.pbp) { try { memo.extra.tags = await tagNames(sport, { now: memo.extra.pbpNow }, realGet); } catch { /* keep the names already known */ } }
+      stop();
       if (memo.whoIs) { game = playerSides(game, memo.whoIs); playerStats(stats, game, memo.whoIs); for (const q of players?.players || []) if (q.id === game.awayTeamId || q.id === game.homeTeamId) { q.teamId = q.id; q.team = q.id === game.awayTeamId ? game.awayTeam : game.homeTeam; } }
       return { ...memo, game, live, stats: stats || memo.stats, players: players || memo.players, posts: posts || memo.posts, markets: markets || memo.markets, comments: comments || memo.comments, lineup, plays,
         flow: memo.flow ? { ...memo.flow, now: (nowMom && flowSummary(nowMom, sport)) || periodSummary(stats, game, sport) || memo.flow.now } : memo.flow, extra: { ...memo.extra, fans: fans || memo.extra?.fans, liveShots: liveShots ? shotSummary(liveShots, sport) : null }, fast: true };
@@ -2275,13 +2319,14 @@
       () => realGet(`${g}/gamelineup`),
       () => (live ? realGet(`${g}/plays`) : null),
     ], 2);
+    stop();
 
     // Tennis: the sides are the two players, not their flags (see playerSides). Names come from the game, the player list, or the match's own feed.
     let whoIs = null, ownFeed = null;
     if (sport === 'tennis' && game.awayPlayerId != null && game.homePlayerId != null) {
       whoIs = {};
       for (const q of players?.players || []) if (q && q.id != null) whoIs[q.id] = q;
-      if ((!game.awayPlayer && !whoIs[game.awayPlayerId]) || (!game.homePlayer && !whoIs[game.homePlayerId])) { ownFeed = await realGet(`${g}/${FEED('all')}`).catch(() => null); for (const k of ['awayPlayerBoxScore', 'homePlayerBoxScore']) { const pl = ownFeed?.matchPlayerBoxScores?.[k]?.player; if (pl && pl.id != null) whoIs[pl.id] = pl; } }
+      if ((!game.awayPlayer && !whoIs[game.awayPlayerId]) || (!game.homePlayer && !whoIs[game.homePlayerId])) { ownFeed = await realGet(`${g}/${FEED('all')}`).catch(() => null); stop(); for (const k of ['awayPlayerBoxScore', 'homePlayerBoxScore']) { const pl = ownFeed?.matchPlayerBoxScores?.[k]?.player; if (pl && pl.id != null) whoIs[pl.id] = pl; } }
       game = playerSides(game, whoIs); playerStats(stats, game, whoIs);
       for (const q of players?.players || []) if (q.id === game.awayTeamId || q.id === game.homeTeamId) { q.teamId = q.id; q.team = q.id === game.awayTeamId ? game.awayTeam : game.homeTeam; }
     }
@@ -2294,6 +2339,7 @@
       () => realGet(`/teams/${apiTeam(t)}/sport/${sport}/recentgames`),
       () => realGet(`/teams/${apiTeam(t)}/sport/${sport}`), // city and full name ("Cleveland", "Cleveland Cavaliers") — the team inside a game only has "CLE / Cavaliers"
     ]), 2);
+    stop();
 
     if (whoIs) teamIds.forEach((pid, i) => {
       const list = (teamData[i * 3 + 1]?.games || []).map(x => playerSides({ ...x, sport: 'tennis' }, whoIs)); // (every match passes through, so opponents' names are learnt)
@@ -2307,6 +2353,7 @@
     // (No line-movement or odds history: the reading is made without odds. Lines are only read as targets for the picks.)
     // (1.27: one pool, two at a time — two pools side by side had four in flight; the results split back in order)
     const both = await pool([...pollIds.map(id => () => realGet(`/polls/${id}`)), ...talked.map(p => () => realGet(`/comments/type/post/entity/${p.id}?sport=${sport}`))], 2);
+    stop();
     const polls = both.slice(0, pollIds.length), postComments = both.slice(pollIds.length);
     const history = [];
     postComments.forEach((c, i) => { if (c) c.post = talked[i]; });
@@ -2321,6 +2368,7 @@
     if (sport === 'golf' && stats?.previousYearGame?.id) recentIds.push(stats.previousYearGame.id);
     onStep(`Reading ${recentIds.length} recent games in full`);
     const deepList = await pool(recentIds.map(id => () => realGet(`/games/${id}/sport/${sport}/stats`)), 2);
+    stop();
     const deep = {};
     recentIds.forEach((id, i) => { if (deepList[i]) deep[id] = deepList[i]; });
     if (whoIs) for (const [id, st] of Object.entries(deep)) playerStats(st, teamData.flatMap(td => td?.games || []).find(x => x.id === +id) || null, whoIs);
@@ -2334,6 +2382,7 @@
         () => realGet(`/teams/${t}/sport/${sport}/schedule?season=${seasonNow - 1}`),
         () => realGet(`/teams/${t}/sport/${sport}/schedule?season=${seasonNow}`),
       ]), 2);
+      stop();
       const perTeam = {}, h2h = [], schedOut = {};
       teamIds.forEach((tid, i) => {
         const opp = teamIds[1 - i];
@@ -2352,6 +2401,7 @@
       for (const id of want) { const c = flowGet(sport, id); if (c && !flowStale(c, sport)) sums[id] = c; else { if (c) staleF[id] = c; missing.push(id); } }
       if (missing.length) onStep(`Reading ${missing.length} games minute by minute${want.length - missing.length ? ` (${want.length - missing.length} already saved)` : ''}`);
       const got = await pool(missing.map(id => () => realGet(`/games/${id}/sport/${sport}/momentum`)), 2);
+      stop(); // (nothing of a cancelled read is kept as a game's timeline)
       const noFeed = [];
       missing.forEach((id, i) => {
         const j = got[i];
@@ -2364,9 +2414,13 @@
       if (noFeed.length) { // no minute-by-minute feed for these: build the timeline from their period scores instead
         onStep(`Reading ${noFeed.length} games period by period`);
         const st = await pool(noFeed.map(([id]) => () => realGet(`/games/${id}/sport/${sport}/stats`)), 2);
-        noFeed.forEach(([id, gm], i) => { const s2 = periodSummary(st[i], gm, sport) || staleF[id] || { none: 1 }; if (s2 !== staleF[id]) flowPut(sport, id, s2); sums[id] = s2; });
+        stop();
+        // (1.28) a box that didn't come (Real not answering, a read cut off) is no answer: never kept as "no timeline" for good — only Real's
+        // own answer without period scores is
+        noFeed.forEach(([id, gm], i) => { if (!st[i]) { sums[id] = staleF[id] || { none: 1 }; return; } const s2 = periodSummary(st[i], gm, sport) || staleF[id] || { none: 1 }; if (s2 !== staleF[id]) flowPut(sport, id, s2); sums[id] = s2; });
       }
       const nowMom = live ? await realGet(`${g}/momentum`) : null;
+      stop();
       flow = { perTeam, sums, h2h, sched: schedOut, now: live ? (nowMom && flowSummary(nowMom, sport)) || periodSummary(stats, game, sport) : null };
     }
 
@@ -2379,6 +2433,7 @@
       for (const id of ids) { const c = cacheGet(`${perKind}:${sport}:${id}`); if (c) res[id] = c; else miss.push(id); }
       if (miss.length) onStep(`Reading ${miss.length} ${perKind === 'scorebook' ? 'scorebooks (every plate appearance)' : 'shot charts (every shot)'}`);
       const got = await pool(miss.map(id => () => realGet(`/games/${id}/sport/${sport}/${perKind}`)), 2);
+      stop();
       miss.forEach((id, i) => { if (!got[i]) return; const v = perKind === 'scorebook' ? scorebookSummary(got[i]) : shotSummary(got[i], sport); res[id] = v; cachePut(`${perKind}:${sport}:${id}`, v); });
       extra[perKind] = res;
     }
@@ -2394,6 +2449,7 @@
       }
       if (miss.length) onStep(`Reading ${miss.length} games play by play (every play, run and drought${Object.keys(stale).length ? `; ${Object.keys(stale).length} saved before the newest play-by-play readings, read once more` : ''})`);
       const gotP = await pool(miss.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('all')}`)), 2);
+      stop(); // (a cut-off re-read is never taken for a thin one — thinMark)
       // (1.26 review) a re-read clearly thinner than the summary saved (a feed of Real's top plays only — what a signed-out read may get)
       // never replaces it: the saved one is used — and (1.27) marked thin, so it is tried once more a day later, then kept for good
       // (thinHold), never read again on every reading; an answer with no plays at all counts as thin, a read that failed doesn't
@@ -2404,17 +2460,20 @@
         pbp[id] = v; if (v.ended) cachePut(`pbp2:${sport}:${id}`, v);
       });
       const gotT = await pool(missTop.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('top')}`)), 2);
+      stop();
       missTop.forEach((id, i) => { const v = topSummary(gotT[i], sport); if (!v) return; top[id] = v; if (v.ended) cachePut(`top1:${sport}:${id}`, v); });
       extra.pbp = pbp; extra.top = top;
-      if (live) { const [na, nt] = await pool([() => realGet(`${g}/${FEED('all')}`), () => realGet(`${g}/${FEED('top')}`)], 2); extra.pbpNow = pbpSummary(na, sport); extra.topNow = topSummary(nt, sport); }
+      if (live) { const [na, nt] = await pool([() => realGet(`${g}/${FEED('all')}`), () => realGet(`${g}/${FEED('top')}`)], 2); stop(); extra.pbpNow = pbpSummary(na, sport); extra.topNow = topSummary(nt, sport); }
       // Real's own names for the tags on those plays (corner kick, power play, pick six…) — each asked for once, then kept
       const badges = Object.values(deep).flatMap(full => [...(full?.gameBoxScore?.teamBoxScores || []), ...(full?.playerBoxScores || [])].flatMap(b => b.performanceTags || []));
       try { extra.tags = await tagNames(sport, { ...pbp, now: extra.pbpNow }, realGet, onStep, badges); } catch { extra.tags = {}; }
+      stop();
       // What people said in each side's last two games (kept once read) — injuries, who sat, who looked off
       const talkIds = [...new Set(teamIds.flatMap(t => (flow?.perTeam?.[t] || []).slice(-2)))];
       const past = {}, missC = [];
       for (const id of talkIds) { const c = cacheGet(`cmt2:${sport}:${id}`); if (c) past[id] = c; else missC.push(id); }
       const gotC = await pool(missC.map(id => () => realGet(`/comments/type/game/entity/${id}?sport=${sport}`)), 2);
+      stop();
       missC.forEach((id, i) => {
         const list = (gotC[i]?.comments || []).map(c => clip(c.plainText || c.text || (typeof c.content === 'string' ? c.content : textOfNodes(c.content?.nodes)) || '', 240)).filter(Boolean).slice(0, 30);
         past[id] = list; if (gotC[i]) cachePut(`cmt2:${sport}:${id}`, list);
@@ -2425,6 +2484,7 @@
       const hb = {}, missH = [];
       for (const id of h2hIds) { const c = cacheGet(`h2hbox:${sport}:${id}`); if (c) hb[id] = c; else if (deep[id]) hb[id] = slimLineup(deep[id]); else missH.push(id); }
       const gotH = await pool(missH.map(id => () => realGet(`/games/${id}/sport/${sport}/stats`)), 2);
+      stop();
       missH.forEach((id, i) => { if (!gotH[i]) return; hb[id] = slimLineup(gotH[i]); cachePut(`h2hbox:${sport}:${id}`, hb[id]); });
       extra.h2hBox = hb;
     }
@@ -2441,9 +2501,11 @@
       const read = [...miss, ...[...again].filter(id => !miss.includes(id))];
       if (read.length) onStep(`Reading ${read.length} matches point by point (serve and return)${again.size ? ` — ${again.size} read before, again for every point` : ''}`);
       const got = await pool(read.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('all')}`).catch(() => null)), 2);
+      stop(); // (a cut-off read never marks a summary thin)
       read.forEach((id, i) => { const v = tennisSummary(got[i]); if (!v) { if (got[i] && again.has(id) && res[id]) cachePut(`tn2:${id}`, thinMark(res[id])); return; } res[id] = v; if (v.ended) cachePut(`tn2:${id}`, v); }); // (1.27: an answer with no plays marks the old summary — thinHold)
       extra.tennis = res;
       if (live) extra.tennisNow = tennisSummary(ownFeed || (await realGet(`${g}/${FEED('all')}`).catch(() => null)));
+      stop();
     }
     // Real's power ratings (7-day, 30-day, season) for teams and players, kept for 3 hours per sport.
     if (sport !== 'ufc') {
@@ -2453,6 +2515,7 @@
         onStep('Reading Real\'s power ratings');
         const tabs = ['tertiary', 'secondary', 'primary'];
         const got = await pool(tabs.flatMap(t => [() => realGet(`/rankings/sport/${sport}/entity/team/ranking/${t}`), () => realGet(`/rankings/sport/${sport}/entity/player/ranking/${t}`)]), 2);
+        stop(); // (never a cut-off read kept for three hours)
         const slim = (j, player) => (j?.items || []).map((x, k) => [x.id, k + 1, Math.round(+x.rating * 10) / 10, player ? `${x.firstName || ''} ${x.lastName || ''}`.trim() : x.name, x.teamId || null]);
         const v = { at: Date.now() };
         tabs.forEach((t, k) => { v[t] = { team: slim(got[k * 2], false), player: slim(got[k * 2 + 1], true) }; });
@@ -2463,10 +2526,12 @@
     // Which side Real's fans are backing.
     extra.fans = await realGet(`${g}/teamselect`).catch(() => null);
     if (live && HOOPS.has(sport)) { const j = await realGet(`${g}/shotchart`).catch(() => null); extra.liveShots = j ? shotSummary(j, sport) : null; }
+    stop();
     if (!solo) {
       onStep('Reading the standings');
       const confOf = tid => { for (const td of teamData) for (const x of td?.games || []) for (const t of [x.homeTeam, x.awayTeam]) if (t && t.id === tid && t.conference) return t.conference; return null; };
       try { extra.standings = await standingsFor(sport, game.season, teamIds.map(confOf), realGet); } catch { /* standings are a bonus */ }
+      stop();
     }
 
     // Game logs for the players that matter: everyone with a prop, then the biggest roles on each team.
@@ -2489,11 +2554,13 @@
     onStep(`Reading ${keyPlayers.length} players' game logs`);
     // (1.26, golf: a golfer's log changes only after an event — kept GOLF_FEED_MS, slimmed; so the first reading of a day reads them, later ones none)
     const feeds = await pool(keyPlayers.map(p => () => { if (sport !== 'golf') return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`); const c = cacheGet(`gfeed:${p.id}`); if (c && c.v && Date.now() - c.at < GOLF_FEED_MS) return c.v; return realGet(`/players/${p.id}/sport/${sport}/seasonfeed`).then(j => { const v = j && golfSlim(j); if (v) cachePut(`gfeed:${p.id}`, { at: Date.now(), v }); return v || j; }); }), 2);
+    stop();
     if (whoIs) feeds.forEach(f => playerLog(f, whoIs));
     if (sport === 'mlb') { // every batted ball this season: exit velocity, launch angle, expected average
       const bats = keyPlayers.filter(p => !/^(P|SP|RP)$/i.test(p.position || '')).slice(0, 14);
       onStep(`Reading ${bats.length} hitters' batted balls`);
       const hc = await pool(bats.map(p => () => realGet(`/players/${p.id}/sport/mlb/hitchart?season=${game.season}`)), 2);
+      stop();
       extra.hits = {};
       bats.forEach((p, i) => { const v = hitSummary(hc[i]); if (v) extra.hits[p.id] = v; });
     }
@@ -2512,6 +2579,7 @@
       () => (solo ? null : realGet(`/teamstretch/${h}/stats?sport=${sport}&numGames=10&location=allLocations&season=${season}`)),
       () => null, // Real's prediction market is odds too — not read
     ], 2);
+    stop();
 
     // Player splits: this venue (home/away) this season, and vs tonight's opponent this season and last.
     const splitFor = keyPlayers.filter(p => propIds.has(p.id)).concat(keyPlayers.filter(p => !propIds.has(p.id))).slice(0, solo ? 0 : SPLIT_PLAYERS);
@@ -2524,12 +2592,14 @@
         () => realGet(`/playerstretch/${p.id}/stats?sport=${sport}&numGames=1000&location=allLocations&season=${season - 1}&opponentTeamId=${opp}`),
       ];
     }), 2);
+    stop();
     const splits = {};
     splitFor.forEach((p, i) => { splits[p.id] = { venue: splitRaw[i * 3], vsNow: splitRaw[i * 3 + 1], vsLast: splitRaw[i * 3 + 2], home: p.teamId === h }; });
 
     const result = { game, live, stats, players, posts, markets, comments, postComments, lineup, plays, teamIds, teamData, polls, history, deep, key: keyPlayers, feeds, whoIs,
       compare, teamFeeds: [awayFeed, homeFeed], teamSplits: { awayRoad, homeHome, awayL10, homeL10 }, predMarkets, splits, flow, extra };
-    staticMemo = { key: `${sport}:${gameId}`, at: Date.now(), data: result };
+    stop(); // (1.28: never a cancelled read kept as this game's full read)
+    if (!bg) staticMemo = { key: `${sport}:${gameId}`, at: Date.now(), data: result };
     return result;
   }
 
@@ -6596,24 +6666,32 @@ Answer with the JSON object described by the response format.`;
   /** Older answers stored stats as { label: value }; new ones as [{ stat, value }]. The panel takes either. */
   const statsOf = s => (Array.isArray(s) ? Object.fromEntries(s.filter(x => x && x.stat).map(x => [x.stat, x.value])) : s || {});
 
-  function callClaude(body) {
+  /** One call to Claude. (1.28) `signal`: the reading's Cancel — the request is aborted (Tampermonkey's handle; a stand-in may give
+   *  none) and the call rejects with 'cancelled'; never sent when the reading was cancelled already. The review passes none. */
+  function callClaude(body, signal = null) {
     return new Promise((resolve, reject) => {
+      if (signal && signal.aborted) { reject(cancelErr()); return; }
       netTally('POST', 'api.anthropic.com');
-      GM_xmlhttpRequest({
+      let h = null, off = () => {};
+      const stop = () => { off(); try { h?.abort?.(); } catch { /* gone already */ } reject(cancelErr(true)); };
+      if (signal) { signal.addEventListener('abort', stop, { once: true }); off = () => signal.removeEventListener('abort', stop); }
+      h = GM_xmlhttpRequest({
         method: 'POST',
         url: 'https://api.anthropic.com/v1/messages',
         headers: { 'content-type': 'application/json', 'x-api-key': keyNow(), 'anthropic-version': '2023-06-01' },
         data: JSON.stringify(body),
         timeout: 480000,
         onload: r => {
+          off();
           let j = null;
           try { j = JSON.parse(r.responseText); } catch { /* below */ }
           if (r.status !== 200 || !j) { const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; return reject(e); }
           try { if (gradingOff || gv('gradingOffKey', '')) { gradingOff = null; gs('gradingOffKey', ''); } } catch { /* reviews resume at the next round */ } // the key works: reviews aren't paused any more
           resolve(j);
         },
-        onerror: () => reject(new Error('Could not reach the Claude API')),
-        ontimeout: () => reject(new Error('Claude took too long — try Refresh')),
+        onerror: () => { off(); reject(new Error('Could not reach the Claude API')); },
+        ontimeout: () => { off(); reject(new Error('Claude took too long — try Refresh')); },
+        onabort: () => { off(); reject(cancelErr(true)); },
       });
     });
   }
@@ -6765,24 +6843,34 @@ Answer with the JSON object described by the response format.`;
     return st.ok ? `Edge: sent ${t(st.at)}` : `Edge: not sent ${t(st.at)} — ${st.why || 'no reason given'}`;
   }
 
-  /** One structured-output call (falls back to plain JSON if the schema isn't accepted). */
-  async function claudeJson(system, user, schema, hint, maxTokens) {
+  /** (1.28) What a Claude call cut off in flight may still be billed: its input, at ~3.5 characters a token (BRIEF_MAX's "600000 chars
+   *  ≈ 170k tokens"), at the model's rate for a prompt that size. Nothing for its answer, which never came. */
+  const inputCostEst = (body, model) => { const m = MODELS[model] || MODELS['claude-sonnet-5-5'], tok = JSON.stringify(body || {}).length / 3.5; return (tok * (m.bigAt && tok > m.bigAt ? m.bigIn : m.inUsd)) / 1e6; };
+  /** One structured-output call (falls back to plain JSON if the schema isn't accepted). (1.28) Its cost goes to today's spend as soon as
+   *  it returns — a step that finished before a Cancel, or before the reading failed, stays counted — and a call a Cancel cut off in flight
+   *  adds the estimate of its input (inputCostEst). The review counts its own calls. */
+  async function claudeJson(system, user, schema, hint, maxTokens, signal = null) {
     const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5';
     const base = { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] };
+    const call = async b => { try { return await callClaude(b, signal); } catch (e) { if (e && e.inFlight) addSpend(inputCostEst(b, model)); throw e; } };
     let j;
-    try { j = await callClaude({ ...base, output_config: { format: { type: 'json_schema', schema } } }); }
-    catch (e) { if (e.status !== 400 || !/output_config|format|schema|json/i.test(e.message)) throw e; note('Structured output refused, used plain JSON', `${settings.model}: ${e.message}`); j = await callClaude({ ...base, system: system + '\n\n' + hint }); }
+    try { j = await call({ ...base, output_config: { format: { type: 'json_schema', schema } } }); }
+    catch (e) { if (e.status !== 400 || !/output_config|format|schema|json/i.test(e.message)) throw e; note('Structured output refused, used plain JSON', `${settings.model}: ${e.message}`); j = await call({ ...base, system: system + '\n\n' + hint }); }
     const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
     const u = j.usage || {}, m = MODELS[model], big = m.bigAt && (u.input_tokens || 0) > m.bigAt;
-    return { json: parseJson(text), cost: ((u.input_tokens || 0) * (big ? m.bigIn : m.inUsd) + (u.output_tokens || 0) * (big ? m.bigOut : m.outUsd)) / 1e6, model, truncated: j.stop_reason === 'max_tokens' };
+    const cost = ((u.input_tokens || 0) * (big ? m.bigIn : m.inUsd) + (u.output_tokens || 0) * (big ? m.bigOut : m.outUsd)) / 1e6;
+    addSpend(cost);
+    return { json: parseJson(text), cost, model, truncated: j.stop_reason === 'max_tokens' };
   }
 
-  /** Two steps: (1) a reading of the game made without any odds or lines, (2) picks against Real's lines from that fixed reading. */
-  async function askClaude(briefing, lines, logs, live = false, sport = null, onStep = () => {}, recheck = [], model = null, held = []) {
-    if (!settings.apiKey) throw new Error('no-key');
+  /** Two steps: (1) a reading of the game made without any odds or lines, (2) picks against Real's lines from that fixed reading.
+   *  (1.28) `signal`: the reading's Cancel — either step stops with 'cancelled' (never a reading without its picks); the key is taken
+   *  again before each step (⚙ is usable while a reading is made: a key removed meanwhile stops it with 'no-key'). */
+  async function askClaude(briefing, lines, logs, live = false, sport = null, onStep = () => {}, recheck = [], model = null, held = [], signal = null) {
+    if (!keyNow()) throw new Error('no-key');
     const record = sport ? learnBlock(sport) : '';
     const liveTxt = live ? ` THIS GAME IS IN PROGRESS — see LIVE NOW${typeof live === 'string' ? ` (right now: ${live})` : ''}. This is an in-game update: predict the FINAL result from here, and keep player_projections to the ~8 most important players per team so the update is quick.` : '';
-    const r1 = await claudeJson(READING_SYSTEM, `Today is ${new Date().toDateString()}.${liveTxt}${record ? '\n\n' + record + '\n' : ''} Briefing:\n\n${briefing}`, READING_SCHEMA, READING_HINT, 30000);
+    const r1 = await claudeJson(READING_SYSTEM, `Today is ${new Date().toDateString()}.${liveTxt}${record ? '\n\n' + record + '\n' : ''} Briefing:\n\n${briefing}`, READING_SCHEMA, READING_HINT, 30000, signal);
     const reading = fixPercents(r1.json);
     if (!reading || !reading.winner) throw new Error(r1.truncated ? 'Claude ran out of room before finishing — press Refresh.' : 'Claude did not return a prediction');
     // Basketball: the projected total leans on the script's backtested scoring model as well as Claude's reading (the weights are
@@ -6807,6 +6895,8 @@ Answer with the JSON object described by the response format.`;
         if (reading.winner && model.keys && !model.soccer) reading.winner.projected_score = `${model.keys[0]} ${Math.round(na)} - ${model.keys[1]} ${Math.round(nh)}`; // (a soccer scoreline stays the reading's own: 1.4 – 1.1 isn't "1 - 1")
       }
     }
+    if (signal && signal.aborted) throw cancelErr();
+    if (!keyNow()) throw new Error('no-key'); // (removed in ⚙ while step 1 ran: nothing more is sent)
     onStep('Picking against the lines (reading is locked)');
     let r2 = null, picksError = null;
     try {
@@ -6821,13 +6911,14 @@ Answer with the JSON object described by the response format.`;
         record,
         minConf() > 65 ? `# YOUR BAR: the user only sees picks at ${minConf()}%+ — make alt_pick / alt_line land around ${Math.min(93, minConf() + 5)}–${Math.min(95, minConf() + 15)}% (further from the main number) so every pick has a version that clears it.` : '',
       ].filter(Boolean).join('\n\n');
-      r2 = await claudeJson(PICKS_SYSTEM, picksUser, PICKS_SCHEMA, PICKS_HINT, 24000);
-      if (r2?.truncated || !r2?.json) { // ran long: ask once more for a tighter answer
+      r2 = await claudeJson(PICKS_SYSTEM, picksUser, PICKS_SCHEMA, PICKS_HINT, 24000, signal);
+      if ((r2?.truncated || !r2?.json) && !(signal && signal.aborted)) { // ran long: ask once more for a tighter answer
         onStep('The picks ran long — asking again, briefer');
-        const r3 = await claudeJson(PICKS_SYSTEM + '\n- KEEP IT SHORT this time: one short sentence for each reason and against; at most 8 team picks and 15 props.', picksUser, PICKS_SCHEMA, PICKS_HINT, 24000);
+        const r3 = await claudeJson(PICKS_SYSTEM + '\n- KEEP IT SHORT this time: one short sentence for each reason and against; at most 8 team picks and 15 props.', picksUser, PICKS_SCHEMA, PICKS_HINT, 24000, signal);
         if (r3?.json && !r3.truncated) { r3.cost += r2?.cost || 0; r2 = r3; } else if (r3) r2 = { ...r3, cost: r3.cost + (r2?.cost || 0) };
       }
-    } catch (e) { picksError = String((e && e.message) || e); note('Picks step failed', picksError); }
+    } catch (e) { if (isCancel(e) || (signal && signal.aborted)) throw e; picksError = String((e && e.message) || e); note('Picks step failed', picksError); } // (1.28: a Cancel is never a reading saved without its picks)
+    if (signal && signal.aborted) throw cancelErr();
     const picks = fixPercents(r2?.json || {}) || {};
     const pred = { ...reading, team_picks: picks.team_picks || [], player_props: picks.player_props || [] };
     if (picksError || !r2?.json) pred.picksError = picksError || 'Claude did not return picks';
@@ -7822,6 +7913,7 @@ Answer with the JSON object described by the response format.`;
     .warn .after { color: var(--dim); }
     .working { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #a9c8ff; background: rgba(91,157,255,.08); border: 1px solid rgba(91,157,255,.25); border-radius: 10px; padding: 7px 9px; margin: 0 0 8px; }
     .working i { width: 7px; height: 7px; border-radius: 50%; background: var(--acc); flex: none; animation: pulse 1s infinite; }
+    .working .btn { margin-left: auto; padding: 2px 8px; font-size: 11px; }
     /* headline tiles */
     .headline { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-bottom: 10px; }
     .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 9px; position: relative; overflow: hidden; }
@@ -7917,6 +8009,12 @@ Answer with the JSON object described by the response format.`;
 
   let host = null, root = null, ui = null;
   const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set() }; // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
+  /* (1.28) Automatic readings the user cancelled, per game (cur.key) and stage: 'pre' | 'live' | 'half' | 'live2', 'update' (a score or
+   * drift update), 'open' (the reading opening the game starts, cancelled before its stage was known). None is started again by itself in
+   * this tab — not by the live check, not by opening the game again — until a Refresh / Predict of that game clears them (in run()). */
+  const declined = new Map();
+  const declineAuto = (key, group) => { if (!key || !group) return; if (!declined.has(key)) declined.set(key, new Set()); declined.get(key).add(group); };
+  const declinedHas = (key, group, opts = {}) => { const s = key ? declined.get(key) : null; return !!s && ((!!group && s.has(group)) || (s.has('open') && !opts.kind && !opts.reason)); };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   /** 1.22 — every chance is coloured by the American grading scale: A (90+) green, B (80s) lime, C (70s) yellow, D (60s) orange, F
    *  (under 60) red — so a 70% pick shows yellow, not green. Only the colour: the letters are never shown (gradeOf names the band). */
@@ -9145,7 +9243,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** Which watch-list heading a reading gets: its coin flips are rechecked by the halftime look only when it is the reading that look
    *  starts from (pre-game, else the first live one) and the look hasn't happened; the halftime reading's own are "after the second look". */
-  const watchMode = r => (r?.kind === 'half' ? 'half' : !realHalf(cur.preds?.half) && r && r.at === (cur.preds?.pre || cur.preds?.live)?.at && !(cur.game && isEnded(cur.game)) && settings.auto && spend() < (+settings.dailyBudget || 0) ? 'promise' : ''); // (a look that can come: the game not over, automatic readings on, budget left)
+  const watchMode = r => (r?.kind === 'half' ? 'half' : !realHalf(cur.preds?.half) && r && r.at === (cur.preds?.pre || cur.preds?.live)?.at && !(cur.game && isEnded(cur.game)) && settings.auto && spend() < (+settings.dailyBudget || 0) && !declinedHas(cur.key, 'half') ? 'promise' : ''); // (a look that can come: the game not over, automatic readings on, budget left — 1.28: and not one the user cancelled)
   /** The highest-probability picks of a reading, alt lines included, one per market: [{ t, isProp, alt, c }] — from the rows the
    *  panel shows (one per bet), so a pick folded into another, or held back as chasing, can't top the list either. */
   function topPicks(p, max = 5) {
@@ -9461,7 +9559,7 @@ Answer with the JSON object described by the response format.`;
 
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
-    const working = cur.phase === 'busy' ? `<div class="working"><i></i>${esc(stepTxt() || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></div>` : '';
+    const working = cur.phase === 'busy' ? `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>` : ''; // (1.28: with Cancel)
     return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${body}
@@ -9522,8 +9620,16 @@ Answer with the JSON object described by the response format.`;
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
       <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓ — paste it to Claude' : fresh.length ? `Copy ${fresh.length} new for Claude` : 'Copy everything again'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
+  /** (1.28) The Cancel button of the reading being made (none when there's nothing to cancel). */
+  const cancelBtn = () => (curRun && curRun.my === runToken ? '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
+  /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
+  const settingsBusyHtml = () => (cur.phase === 'busy' ? `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet</span></span>${cancelBtn()}</div>` : '');
+  const spentTxt = () => `$${spend().toFixed(2)}`;
+  /* (1.28) ⚙ is drawn once and then only patched (patchSettings): the step renders, the live checks and a review's render no longer
+   * rebuild the form under your typing (a key half pasted, a number, an open list). Only ⚙'s own actions (the Edge fields and buttons)
+   * draw it again — view.settingsRedraw. */
   function settingsHtml() {
-    return `<div class="sec">Settings</div>
+    return `<div data-view="settings"><div data-busy>${settingsBusyHtml()}</div><div class="sec">Settings</div>
       <div class="small dim">Claude API key (from console.anthropic.com). It's kept in Tampermonkey's storage and only sent to Anthropic — realapp.com can't see it.</div>
       <input type="password" data-set="apiKey" placeholder="sk-ant-…" value="${esc(settings.apiKey)}">
       <div class="small dim">Model</div>
@@ -9534,9 +9640,16 @@ Answer with the JSON object described by the response format.`;
       <input type="number" min="0" max="95" step="1" data-set="minConf" value="${esc(settings.minConf)}">
       <div class="small dim">Daily budget for automatic predictions (USD) — when today's spend reaches it, games wait for you to press Predict</div>
       <input type="number" min="0" step="0.5" data-set="dailyBudget" value="${esc(settings.dailyBudget)}">
-      <div class="small dim">Spent today: $${spend().toFixed(2)}${VER ? ` · Real Predictor v${esc(VER)}` : ''}</div>
+      <div class="small dim">Spent today: <span data-spent>${spentTxt()}</span>${VER ? ` · Real Predictor v${esc(VER)}` : ''}</div>
       ${edgeSettingsHtml()}
-      <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeSettings">Done</button></div>`;
+      <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeSettings">Done</button></div></div>`;
+  }
+  const patched = new WeakMap(); // (what each patched spot last showed: written again only when it changes — a click on Cancel is never cut off)
+  function patchSettings(sv, seed = false) { // (seed: just drawn — only noted)
+    const put = (sel, v, html) => { const el = sv.querySelector(sel); if (!el || patched.get(el) === v) return; patched.set(el, v); if (seed) return; if (html) el.innerHTML = v; else el.textContent = v; };
+    put('[data-busy]', settingsBusyHtml(), true);
+    put('[data-spent]', spentTxt(), false);
+    put('[data-edgest]', edgeStatusTxt(), false);
   }
   /** ⚙'s Edge fields (1.26): the address, the key (never put back in the field once saved — its last four only), and the last send. */
   function edgeSettingsHtml() {
@@ -9548,7 +9661,7 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">Edge key — from Edge: Settings → Realora → Create key</div>
       <input type="password" data-edge="key" placeholder="${conf.key ? `saved (…${esc(hint)}) — paste a new one to replace it` : 'rk_…'}" value="" autocomplete="off">
       ${view.edgeBad ? `<div class="small loss">${esc(view.edgeBad)}</div>` : ''}
-      <div class="small dim">${esc(edgeStatusTxt())}${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
+      <div class="small dim"><span data-edgest>${esc(edgeStatusTxt())}</span>${conf.key ? ' · <button class="btn" data-act="edgeForget">Remove the key</button>' : ''}</div>
       ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
   }
 
@@ -9565,11 +9678,18 @@ Answer with the JSON object described by the response format.`;
     ui.head.innerHTML = headHtml();
     ui.body.style.display = view.open ? '' : 'none';
     if (!view.open) return;
-    if (view.settings || cur.phase === 'nokey') { ui.body.innerHTML = settingsHtml(); return; }
+    if (view.settings || cur.phase === 'nokey') { // (1.28: drawn once, then patched — see settingsHtml)
+      const sv = ui.body.querySelector(':scope > [data-view="settings"]');
+      if (sv && !view.settingsRedraw) { patchSettings(sv); return; }
+      view.settingsRedraw = false; ui.body.innerHTML = settingsHtml(); if (sv) ui.body.scrollTop = scroll;
+      const nv = ui.body.querySelector(':scope > [data-view="settings"]'); if (nv) patchSettings(nv, true);
+      return;
+    }
     if (view.record) { ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; }
     if (view.diag) { ui.body.innerHTML = diagHtml(); ui.body.scrollTop = scroll; return; }
     if (cur.phase === 'busy' && cur.data && view.open) ui.body.innerHTML = predHtml(); // a fresh read is on its way: what you have stays up, still tracked live
-    else if (cur.phase === 'busy') ui.body.innerHTML = `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`;
+    else if (cur.phase === 'busy') ui.body.innerHTML = `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`
+      + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
     else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span><button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -9589,6 +9709,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'settings') { view.settings = true; render(); }
     else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && settings.apiKey) { cur.phase = 'ready'; run(true); } render(); }
     else if (a === 'refresh') run(true);
+    else if (a === 'cancelRead') cancelRead();
     else if (a === 'record') { view.record = true; render(); }
     else if (a === 'flips') { view.showFlips = !view.showFlips; render(); }
     else if (a === 'pl') { const k = t.dataset.k || ''; if (view.plOpen.has(k)) view.plOpen.delete(k); else view.plOpen.add(k); render(); } // (a player's props opened / closed on the Projections tab)
@@ -9597,8 +9718,8 @@ Answer with the JSON object described by the response format.`;
       if (on) { view.riskOpen.add(k); if (view.riskOpen.size > 300) view.riskOpen.delete(view.riskOpen.values().next().value); } else view.riskOpen.delete(k);
       if (box) box.classList.toggle('open', on); t.setAttribute('aria-expanded', String(on));
     }
-    else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); render(); }
-    else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; render(); }
+    else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); view.settingsRedraw = true; render(); }
+    else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; view.settingsRedraw = true; render(); }
     else if (a === 'closeRecord') { view.record = false; render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
@@ -9629,6 +9750,7 @@ Answer with the JSON object described by the response format.`;
       if (v && !EDGE_KEY_RE.test(v)) view.edgeBad = "That isn't an Edge key (it starts with rk_) — copy it again from Edge's Settings → Realora.";
       else if (v) { gs(EDGE_STORE, { ...e, key: v }); gs(EDGE_STATUS, null); }
     }
+    view.settingsRedraw = true; // (⚙'s own change: drawn again)
     render();
   }
 
@@ -9689,18 +9811,25 @@ Answer with the JSON object described by the response format.`;
   }
 
   let runToken = 0;
+  /** (1.28) The reading being made in this tab — what Cancel stops: { my (its runToken), key, ck, force, group (its stage, for the
+   *  declined automatic readings), ctl (its AbortController: Real's reads and Claude's calls) }. Cleared when the run ends. */
+  let curRun = null;
+  const CANCELLED_TXT = 'Reading cancelled — nothing was saved. Press Predict when you want one.';
   async function run(force = false, opts = {}) {
     const target = cur.watch;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
     const ck = cacheKey(target.sport, target.id);
+    const ctl = new AbortController(), signal = ctl.signal;
+    if (force) declined.delete(myKey); // (1.28: Refresh / Predict — this game's automatic readings may start again)
+    curRun = { my, key: myKey, ck, force, group: opts.reason === 'score' || opts.reason === 'drift' ? 'update' : opts.kind || null, ctl };
     cur.preds = loadPreds(ck);
     const predsThen = { ...cur.preds };
     const had = showSaved();
     if (had && !force) { cur.phase = 'done'; render(); }
     try {
       if (!had || force) { cur.phase = 'busy'; cur.step = 'Checking the game'; render(); }
-      const light = await realGetRaw(`/games/${target.id}/sport/${target.sport}/light`);
+      const light = await realGetRaw(`/games/${target.id}/sport/${target.sport}/light`, { signal });
       if (my !== runToken) return;
       const game = light?.game;
       if (!game) throw new Error("Couldn't read this game from Real.");
@@ -9741,6 +9870,7 @@ Answer with the JSON object described by the response format.`;
       const atHalf = pastHalfway(game), live0 = isLive(game);
       const kind = opts.reason === 'score' || opts.reason === 'drift' ? (atHalf ? 'live2' : 'live')
         : opts.kind || (!live0 ? 'pre' : !atHalf ? 'live' : force && realHalf(cur.preds.half) ? 'live2' : 'half');
+      if (curRun && curRun.my === my) curRun.group = opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind;
       // Coming back to a game never starts a new reading by itself when there's one for this stage already
       // (live in the first half: the pre-game one counts; past halfway: only a real halftime one does).
       const have = kind === 'pre' ? cur.preds.pre : kind === 'live' ? cur.preds.live || cur.preds.pre : kind === 'half' ? (realHalf(cur.preds.half) ? cur.preds.half : null) : cur.preds[kind];
@@ -9751,6 +9881,11 @@ Answer with the JSON object described by the response format.`;
           const old = Date.now() - have.at > 3 * 3600000;
           if (!(moved && old && settings.auto && !isLive(game))) { cur.phase = 'done'; render(); return; }
         } else { cur.phase = 'done'; render(); return; }
+      }
+      // (1.28) an automatic reading of this game the user cancelled (this stage, or the one opening it) isn't started again by itself
+      if (!force && declinedHas(myKey, opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind, opts)) {
+        if (had) { cur.phase = 'done'; render(); return; }
+        cur.phase = 'ready'; cur.step = 'You cancelled the automatic reading of this game — press Predict when you want one.'; render(); return;
       }
       if (!settings.apiKey) { cur.phase = 'nokey'; view.open = true; render(); return; }
       if (!force && (!settings.auto || spend() >= (+settings.dailyBudget || 0))) {
@@ -9766,7 +9901,7 @@ Answer with the JSON object described by the response format.`;
       const tag = opts.reason === 'score' ? `Score changed (${opts.from} → ${game.awayTeamScore ?? 0}-${game.homeTeamScore ?? 0}): ` : opts.reason === 'drift' ? `Picks moved since the last reading (${opts.from}): ` : kind === 'half' ? 'Halftime update: ' : '';
       if (had) { cur.phase = 'busy'; cur.step = tag ? tag + 'reading the game so far' : 'Updating'; render(); }
       let readAt = Date.now();
-      const data = await collect(target.id, target.sport, s => { if (my === runToken) { cur.step = tag + s; render(); } });
+      const data = await collect(target.id, target.sport, s => { if (my === runToken) { cur.step = tag + s; render(); } }, { signal });
       if (my !== runToken) return;
       if (data.ended) { cur.phase = showSaved() ? 'done' : 'ended'; render(); return; }
       // Gathering everything takes about a minute and the game doesn't wait: the score, box, latest plays and flow are read again, so
@@ -9782,7 +9917,7 @@ Answer with the JSON object described by the response format.`;
           // is used, and nothing not started by then is asked for (1.25 review: the 4–5 reads used to go out at once)
           const qs = ['light', 'stats', 'plays', 'momentum', ...(st2 ? [FEED('all')] : [])], got = [];
           let over = false;
-          const reads = pool(qs.map((q, i) => async () => { if (over || my !== runToken) return null; got[i] = await realGetRaw(`${g0}/${q}`).catch(() => null); return got[i]; }), 2);
+          const reads = pool(qs.map((q, i) => async () => { if (over || my !== runToken) return null; got[i] = await realGetRaw(`${g0}/${q}`, { signal }).catch(() => null); return got[i]; }), 2);
           await Promise.race([reads, sleep(8000)]); over = true;
           const [l2, s2, p2, m2, f2] = qs.map((_, i) => got[i] ?? null);
           if (my !== runToken) return;
@@ -9810,7 +9945,8 @@ Answer with the JSON object described by the response format.`;
       for (const { rec: r } of heldRecs) for (const [t, isProp] of shownOf(r.pred)) { const k = sameBetKey(t, isProp, !!t.promoted, namesOf(r), target.sport, r.at) || `${isProp}|${shownText(t, isProp)}`; heldSeen.set(k, { t, isProp, r }); }
       const held = [...heldSeen.values()].map(({ t, isProp, r }) => { let st = null; try { st = anchorLive(trackPick(t, isProp, r, now, data.stats?.playerBoxScores), t); } catch { /* listed without its live status */ }
         return `${shownText(t, isProp)} — ${shownConf(t)}% ${r.live ? `when it was ${r.live.away}-${r.live.home}` : 'pre-game'}${st ? ` → ${st.done ? st.done : `~${Math.round(st.p * 100)}% now`} (${st.txt})` : ''}`; }).slice(0, 40);
-      const res = await askClaude(briefing, linesBrief(data), logsTable(data), liveNow, target.sport, st => { if (my === runToken) { cur.step = tag + st; render(); } }, recheck, data.model || null, held);
+      const res = await askClaude(briefing, linesBrief(data), logsTable(data), liveNow, target.sport, st => { if (my === runToken) { cur.step = tag + st; render(); } }, recheck, data.model || null, held, signal);
+      if (signal.aborted) return; // (1.28: a cancelled reading is never saved — what it spent is counted as each call returned)
       const frac = fracLeft(now, target.sport, liveNow ? data.flow?.now : null), sport = target.sport, sameGame = cur.key === myKey, names = data.names || null;
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
@@ -9872,8 +10008,8 @@ Answer with the JSON object described by the response format.`;
       { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
         Object.assign(cur, { liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: sameGame ? cur.preds : predsThen }); // (this game's readings too: a 2nd-half pick counts from this game's halftime score, never another game's)
         try { stampLive0(res.pred, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, data.stats?.playerBoxScores); } /* (pre-game: priced where the tracker first sees the game — the first pitch reads as half an inning in) */ catch (e) { noteOnce('Could not stamp where the picks were made', errLine(e)); } finally { Object.assign(cur, keep); } }
-      // Paid for, so always keep it — even if you've moved on to another page in the meantime.
-      addSpend(res.cost);
+      // Paid for, so always keep it — even if you've moved on to another page in the meantime. (1.28: its cost was added to today's
+      // spend as each Claude call returned — claudeJson — and is kept with it.)
       const out = { at: Date.now(), ver: VER, start: game.dateTime, kind, pred: res.pred, atHalf, frac: +frac.toFixed(3), fracRaw, bar: T, trigger: opts.reason || null, from: opts.from || null,
         autoUpdates: kind !== 'pre' ? (prevLast?.autoUpdates || 0) + (opts.reason === 'score' ? 1 : 0) : 0, driftUpdates: kind !== 'pre' ? (prevLast?.driftUpdates || 0) + (opts.reason === 'drift' ? 1 : 0) : 0, names, halfScore, reds: reds0, against,
         earlier: kind !== 'pre' && prevIn ? [snapEarlier(prevIn), ...(prevIn.earlier || [])].filter(Boolean).slice(0, 3) : [], usedRecord: getLearn(sport).games, cost: res.cost, model: res.model, truncated: res.truncated, lines: { spread: game.pointSpread, total: game.overUnder },
@@ -9889,8 +10025,10 @@ Answer with the JSON object described by the response format.`;
       if (liveG) setTimeout(liveCheck, 1500); // the read took a minute: bring the score and the live lines up to date right away
       if (kind === 'pre') setTimeout(() => seedPool(target.sport), 5000);
     } catch (err) {
-      if (my !== runToken) return;
+      if (my !== runToken) { if (isCancel(err)) render(); return; } // (1.28: cancelled — drawn once more for today's spend, which the aborted call's estimate reaches only now)
       const m = String(err && err.message || err);
+      if (m === 'no-key') { cur.phase = 'nokey'; cur.step = ''; cur.waitSign = false; view.open = true; render(); return; } // (1.28: the key removed in ⚙ while it was read — never "no-key" on screen)
+      if (m === 'cancelled') { cur.waitSign = false; if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; } render(); return; } // (never "cancelled" on screen)
       if (m === 'no-headers' && !opts.waitedHeaders) { // a lapsed sign-in: wait for Real to renew it and carry on by itself
         if (!showSaved()) { cur.phase = 'busy'; cur.step = 'Waiting for Real\'s sign-in on this page — click Real\'s Feed or Game tab, or reload the page (F5); it carries on by itself'; cur.waitSign = true; } else cur.phase = 'done';
         render();
@@ -9906,7 +10044,24 @@ Answer with the JSON object described by the response format.`;
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
         : /credit|billing|balance/i.test(m) ? 'Your Anthropic account is out of credit.' : m;
       render();
+    } finally { if (curRun && curRun.my === my) curRun = null; }
+  }
+  /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
+   *  had finished stays counted in today's spend), the reading on screen before it stays (else "Reading cancelled"), and an automatic
+   *  reading cancelled is not started again by itself in this tab for that game and stage until Refresh / Predict. */
+  function cancelRead() {
+    const r = curRun;
+    if (!r || r.my !== runToken || cur.phase !== 'busy') return;
+    runToken++; collectToken++;
+    try { r.ctl.abort(); } catch { /* the run stops at its next check anyway */ }
+    curRun = null; cur.waitSign = false;
+    declineAuto(r.key, r.group || 'open');
+    if (cur.key === r.key) {
+      cur.preds = loadPreds(r.ck); // (nothing of this run was saved)
+      if (showSaved()) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; }
     }
+    render();
+    if (cur.game && isLive(cur.game)) setTimeout(liveCheck, 1500);
   }
 
   const PART_GAME = /quarter|period|inning|\b(1st|first) half\b|\b1h\b|\bq[1-4]\b|\b[1-4]q\b|\b(1st|2nd|3rd|4th)\b(?! half)/i;
@@ -10036,7 +10191,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (busy || cur.phase === 'busy') { if (cur.phase === 'busy') render(); return; } // a read is under way (or one started while this was checking)
       if (endState(game, watch.sport)) { render(); return; } // regulation's clock has run out (0:00, "End 2nd", level before overtime): no automatic reading — the picks settle, or overtime is priced
-      const auto = o => { if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes
+      const auto = o => { if (declinedHas(cur.key, o.reason ? 'update' : o.kind, o)) { render(); return; } if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
       if (pastHalfway(game) && !realHalf(half)) { auto({ kind: 'half', rerun: !!half }); return; }
       const base = rec;
       if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return (bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`) + whyNoTrack(t, true, base, game, cur.liveBox); })() : `teams ${JSON.stringify(namesOf(base))}${teamBoxTxt(game)}${whyNoTrack(t, false, base, game, cur.liveBox)}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
@@ -10217,7 +10372,7 @@ Answer with the JSON object described by the response format.`;
     }
     else if (!shortCode && cur.unseen) cur.unseen = null;
     if (settings.pinned || (shortCode && cur.unseen?.path === path)) { showPinned(); return; }
-    if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; }
+    if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; collectToken++; } // (1.28: its gathering stops too — nobody is looking; a Claude step already paid for is kept)
     cur.watch = null; cur.key = null; // unpinned and off the game: stop watching it
     unmount();
   }, 400);
