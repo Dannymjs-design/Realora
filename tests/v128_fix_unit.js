@@ -222,6 +222,9 @@ const golfProp = o => ({ player: 'Scottie Scheffler', market: 'Round 2 Score to 
   S.cur.data = { names: phiN }; S.cur.sport = 'nba';
   check('NBA PHI @ CLE, 80-70: "Sixers Team Total" Over 108.5 (team PHI) is tracked ("80 so far…"), "Cavs Total Points" Over 60.5 (team CLE) shows ✓',
     !!six && /^80 so far/.test(six.txt) && S.pickState(rec2.pred.team_picks[1], g2) === 'won', [six && six.txt, S.pickState(rec2.pred.team_picks[1], g2)]);
+  const prop = { player: 'Joel Embiid', team: 'PHI', market: 'Rebounds', line: 8.5, pick: 'over', confidence: 52, projection: 9, promoted: true, alt_line: 'Over-2.5', alt_confidence: 80 };
+  const pr = S.trackPick(prop, true, rec2, { ...g2, kickoff: true }, []);
+  check('a prop\'s safer line written with a glued minus ("Over-2.5") is Over 2.5 in the tracker: at 0 it is not won at once', !pr || !pr.done, pr && `${pr.txt} ${pr.done}`);
   S.auditPred(rec2, { stats: { gameBoxScore: { periods: [], teamBoxScores: [] }, playerBoxScores: [] }, extra: { pbp: {} }, flow: {} }, g2);
   const decided = noted(/Already-decided pick was shown/), cant = noted(/Pick the live tracker can't read/);
   check('…and the problem log says "Already-decided pick was shown" for the Cavs total again — never "can\'t read … not the score"', decided.length === 1 && /Cavs/.test(JSON.stringify(decided)) && !/not the score/.test(JSON.stringify(cant)), [decided.map(x => x.kind), JSON.stringify(cant).slice(0, 300)]);
