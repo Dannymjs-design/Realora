@@ -14,6 +14,8 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   check('"Game decided by 5 or fewer" is tracked: Yes and No add up to 100%, and a projected 9-point game makes 5 or fewer the less likely (about a quarter)', !!no && !!yes && Math.abs(no.p + yes.p - 1) < 1e-9 && yes.p > 0.15 && yes.p < 0.4, [no && no.txt, yes && yes.txt]);
   const six = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
   check('…and "6 or more" is its other side (the two add up to 100%)', !!six && Math.abs(six.p + yes.p - 1) < 1e-6, six && six.txt);
+  const side1 = S.trackPick({ market: 'CHA to win by 6 or more', pick: 'Yes', confidence: 40 }, false, brec, bg, []), side2 = S.trackPick({ market: 'BOS margin 6 or more', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
+  check('…a one-side margin ("CHA to win by 6 or more", "BOS margin 6 or more") is never read as either side\'s', !(side1 && /at the end is/.test(side1.txt)) && !(side2 && /at the end is/.test(side2.txt)), [side1 && side1.txt, side2 && side2.txt]);
   const fin = { ...bg, status: 'final', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 104, homeTeamScore: 108 };
   const fNo = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 70 }, false, brec, fin, []);
   check('…settled at the final on the margin (104-108, 4 apart: "5 or fewer" happened, so the No lost)', fNo?.done === 'lost', fNo);

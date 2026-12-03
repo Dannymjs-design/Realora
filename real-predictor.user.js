@@ -8401,8 +8401,8 @@ Answer with the JSON object described by the response format.`;
       return res(yes ? pTie : 1 - pTie, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left}`);
     }
     { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
-      const mm = /\b(?:decided by|won by|win by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
-      if (mm && ynm && !/(1st|2nd|3rd|4th|first|second|third|fourth)\s*(half|period|quarter|set|inning)|\b(q[1-4]|[1-4]q|h[12]|p[1-3])\b/i.test(both)) {
+      const mm = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
+      if (mm && ynm && !side(mk.replace(/\(.*?\)/g, '')) && !/(1st|2nd|3rd|4th|first|second|third|fourth)\s*(half|period|quarter|set|inning)|\b(q[1-4]|[1-4]q|h[12]|p[1-3])\b/i.test(both)) {
         const n = Math.floor(+mm[1]), le = /fewer|less|under/i.test(mm[2]), yes = /^yes/i.test(ynm[1]), m0 = a - h;
         const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n); // (a margin of 0 — still level — only in a sport that can end level)
         if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, done: ok === yes ? 'won' : 'lost' }; }
