@@ -5,32 +5,70 @@
 //    no line, no projection) — the NHL props in the report couldn't be told apart from the report alone.
 const { load, check, done } = require('./_script');
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
+const ng0 = () => ({ id: 1, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'TBL', name: 'Lightning' }, homeTeam: { key: 'NYR', name: 'Rangers' }, awayTeamScore: 0, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 17, timeRemainingSeconds: 34 });
+const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Lightning'], h: ['NYR', 'Rangers'] }, frac: 0.95, fracRaw: 0.95, live: { away: 0, home: 0 }, pred: { projected_points: { away: 3, home: 3 } } });
 
 (async () => {
-  const S = load(['trackPick', 'cur', 'auditPred', 'diag'], { settings: { minConf: 60 } });
+  const S = load(['trackPick', 'trackHtml', 'cur', 'auditPred', 'diag'], { settings: { minConf: 60 } });
   const bg = { id: 2, sport: 'nba', status: 'inprogress', awayTeamId: 2, homeTeamId: 9, awayTeam: { key: 'CHA', name: 'Hornets' }, homeTeam: { key: 'BOS', name: 'Celtics' }, awayTeamScore: 3, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 10, timeRemainingSeconds: 45 };
   const brec = { sport: 'nba', label: 'CHA @ BOS', names: { a: ['CHA', 'Charlotte Hornets', 'Charlotte', 'Hornets'], h: ['BOS', 'Boston Celtics', 'Boston', 'Celtics'] }, frac: 0.97, fracRaw: 0.97, live: { away: 3, home: 0 }, pred: { projected_points: { away: 108, home: 117 } } };
   const no = S.trackPick({ market: 'Game decided by 5 or fewer (own line)', pick: 'No', confidence: 70 }, false, brec, bg, []), yes = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'Yes', confidence: 30 }, false, brec, bg, []);
   check('"Game decided by 5 or fewer" is tracked: Yes and No add up to 100%, and a projected 9-point game makes 5 or fewer the less likely (about a quarter)', !!no && !!yes && Math.abs(no.p + yes.p - 1) < 1e-9 && yes.p > 0.15 && yes.p < 0.4, [no && no.txt, yes && yes.txt]);
+  check('…in words only, never a % (1.22: no live % on the panel), each side naming what it needs ("No" on 5 or fewer needs 6+)', !!no && !/%/.test(no.txt) && !/%/.test(yes.txt) && /needs 6\+ at the end/.test(no.txt) && /needs 5 or fewer at the end/.test(yes.txt), [no && no.txt, yes && yes.txt]);
+  { S.cur.game = bg; const html = S.trackHtml({ market: 'Game decided by 5 or fewer (own line)', pick: 'No', confidence: 70 }, false, brec, no);
+    check('…and the card\'s live line carries no %', !!html && /Live:/.test(html) && !/%/.test(html.replace(/<[^>]*>/g, '')), html); }
   const six = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
   check('…and "6 or more" is its other side (the two add up to 100%)', !!six && Math.abs(six.p + yes.p - 1) < 1e-6, six && six.txt);
   const side1 = S.trackPick({ market: 'CHA to win by 6 or more', pick: 'Yes', confidence: 40 }, false, brec, bg, []), side2 = S.trackPick({ market: 'BOS margin 6 or more', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
-  check('…a one-side margin ("CHA to win by 6 or more", "BOS margin 6 or more") is never read as either side\'s', !(side1 && /at the end is/.test(side1.txt)) && !(side2 && /at the end is/.test(side2.txt)), [side1 && side1.txt, side2 && side2.txt]);
+  check('…a one-side margin ("CHA to win by 6 or more", "BOS margin 6 or more") is never read as either side\'s', !(side1 && /at the end\b/.test(side1.txt)) && !(side2 && /at the end\b/.test(side2.txt)), [side1 && side1.txt, side2 && side2.txt]);
   const fin = { ...bg, status: 'final', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 104, homeTeamScore: 108 };
   const fNo = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 70 }, false, brec, fin, []);
   check('…settled at the final on the margin (104-108, 4 apart: "5 or fewer" happened, so the No lost)', fNo?.done === 'lost', fNo);
   const q1 = S.trackPick({ market: '1st Quarter decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
-  check('…a part of the game ("1st Quarter decided by 3 or fewer") is not read as the whole game\'s margin', !q1 || !/at the end is/.test(q1.txt), q1 && q1.txt);
+  check('…a part of the game ("1st Quarter decided by 3 or fewer") is not read as the whole game\'s margin', !q1 || !/at the end\b/.test(q1.txt), q1 && q1.txt);
   { // review of 1.27.1: every way a part of the game is written, a side by name or role, overtime words, a half-point floor, count props without a projection
     const parts = ['Second-half margin 6 or more', '1H winning margin 6+', '3rd Qtr margin 3 or fewer', 'Halftime margin 5 or fewer', 'Regulation margin 3 or fewer', 'Largest lead margin 10 or more', 'Rest of game margin 4 or fewer'];
-    const bad = parts.map(m => [m, S.trackPick({ market: m, pick: 'Yes', confidence: 55 }, false, brec, bg, [])]).filter(([, r]) => r && /at the end is/.test(r.txt));
+    const bad = parts.map(m => [m, S.trackPick({ market: m, pick: 'Yes', confidence: 55 }, false, brec, bg, [])]).filter(([, r]) => r && /at the end\b/.test(r.txt));
     check('…no part of the game is read as the whole game\'s margin (halves, 1H, Qtr, halftime, regulation, the largest lead, the rest of the game)', !bad.length, bad.map(([m, r]) => `${m}: ${r.txt}`));
     const named = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes (BOS)', confidence: 55 }, false, brec, bg, []), role = S.trackPick({ market: 'Home team winning margin 6 or more', pick: 'Yes', confidence: 55 }, false, brec, bg, []);
-    check('…a side named in the pick ("Yes (BOS)") or by its role ("Home team …") is no either-side margin', !(named && /at the end is/.test(named.txt)) && !(role && /at the end is/.test(role.txt)), [named && named.txt, role && role.txt]);
+    check('…a side named in the pick ("Yes (BOS)") or by its role ("Home team …") is no either-side margin', !(named && /at the end\b/.test(named.txt)) && !(role && /at the end\b/.test(role.txt)), [named && named.txt, role && role.txt]);
     const ot = S.trackPick({ market: 'Winning margin 6 or more (incl. OT)', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
-    check('…"(incl. OT)" is the margin, not the overtime yes / no (the same as without it)', !!ot && !!six && Math.abs(ot.p - six.p) < 1e-9 && /6\+ at the end is/.test(ot.txt), ot && ot.txt);
+    check('…"(incl. OT)" is the margin, not the overtime yes / no (the same as without it)', !!ot && !!six && Math.abs(ot.p - six.p) < 1e-9 && /6\+ at the end\b/.test(ot.txt), ot && ot.txt);
     const half = S.trackPick({ market: 'Winning margin 5.5+', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
     check('…"5.5+" is 6 or more, never 5 or more', !!half && !!six && Math.abs(half.p - six.p) < 1e-9 && /6\+ at the end/.test(half.txt), half && half.txt);
+  }
+  { // the second review of 1.27.1
+    const nb = { names: { a: ['NO', 'New Orleans Saints', 'New Orleans', 'Saints'], h: ['ATL', 'Atlanta Falcons', 'Atlanta', 'Falcons'] } };
+    const fg = { id: 4, sport: 'nfl', status: 'inprogress', awayTeamId: 31, homeTeamId: 32, awayTeam: { key: 'NO', name: 'Saints' }, homeTeam: { key: 'ATL', name: 'Falcons' }, awayTeamScore: 14, homeTeamScore: 3, period: 3, periodName: '3rd', timeRemainingMinutes: 10, timeRemainingSeconds: 0 };
+    const frec = { sport: 'nfl', label: 'NO @ ATL', ...nb, frac: 0.6, fracRaw: 0.6, live: { away: 7, home: 3 }, pred: { projected_points: { away: 27, home: 17 } } };
+    const k13 = S.trackPick({ market: 'Winning Margin', pick: 'NO 13+', confidence: 55 }, false, frec, fg, []), kNo = S.trackPick({ market: 'Game decided by 7 or fewer', pick: 'No', confidence: 55 }, false, frec, fg, []);
+    check('…"NO 13+" in a New Orleans game is the Saints\' key, never the answer No; a plain "No" there is still the answer', !(k13 && /at the end\b/.test(k13.txt)) && !!kNo && /needs 8\+ at the end/.test(kNo.txt), [k13 && k13.txt, kNo && kNo.txt]);
+    const fin2 = { ...bg, status: 'final', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 104 };
+    const br = S.trackPick({ market: 'Winning margin 6 or more (BOS)', pick: 'Yes', confidence: 55 }, false, brec, fin2, []), tm = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 55, team: 'BOS' }, false, brec, fin2, []), dg = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 55, team: 'BOS' }, false, brec, fin2, []);
+    check('…a side in brackets in the market, or in the pick\'s team, is no either-side margin (CHA won by 8: never "won" for BOS); "decided by" is either side whatever team is set', !(br && (/apart/.test(br.txt) || br.done === 'won')) && !(tm && (/apart/.test(tm.txt) || tm.done === 'won')) && dg?.done === 'won', [br, tm, dg]);
+    const reb = S.trackPick({ market: 'Rebound margin 8 or more', pick: 'Yes', confidence: 55, counts: 'rebounds', team: 'game' }, false, brec, fin2, []), cor = S.trackPick({ market: 'Corner margin 3 or more', pick: 'Yes', confidence: 55 }, false, brec, fin2, []), pnt = S.trackPick({ market: 'Points in the paint margin 10 or more', pick: 'Yes', confidence: 55 }, false, brec, fin2, []);
+    check('…a team-number margin (rebounds, corners, points in the paint) is never settled on the score', ![reb, cor, pnt].some(r => r && (/apart/.test(r.txt) || r.done)), [reb, cor, pnt]);
+    const alt = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'Yes', confidence: 35, alt_pick: 'Yes — 12 or fewer', promoted: true }, false, brec, bg, []), twelve = S.trackPick({ market: 'Game decided by 12 or fewer', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
+    const altF = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'Yes', confidence: 35, alt_pick: 'Yes — 12 or fewer', promoted: true }, false, brec, { ...fin2, awayTeamScore: 104, homeTeamScore: 115 }, []);
+    check('…a safer line is priced and settled on its own number (12 or fewer), not the market\'s 5', !!alt && !!twelve && Math.abs(alt.p - twelve.p) < 1e-9 && altF?.done === 'won', [alt && alt.txt, twelve && twelve.txt, altF]);
+    const tie = { ...bg, awayTeamScore: 100, homeTeamScore: 100, period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 0 };
+    const trec = { ...brec, frac: 0.03, fracRaw: 0.03, live: { away: 100, home: 100 }, pred: { projected_points: { away: 102.5, home: 102.5 } } };
+    const t6 = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 30 }, false, trec, tie, []), t3 = S.trackPick({ market: 'Game decided by 3 or fewer', pick: 'Yes', confidence: 70 }, false, trec, tie, []);
+    check('…level with a minute left in the NBA: a level end goes to overtime, decided there — never a margin of 0 ("6 or more" a real chance, "3 or fewer" under 95%)', !!t6 && t6.p > 0.025 && !!t3 && t3.p < 0.95 && t3.p > 0.4, [t6 && t6.p, t3 && t3.p]);
+    const mg = { id: 9, sport: 'mlb', status: 'inprogress', awayTeamId: 7, homeTeamId: 8, awayTeam: { key: 'BOS', name: 'Red Sox' }, homeTeam: { key: 'NYY', name: 'Yankees' }, awayTeamScore: 3, homeTeamScore: 3, period: 10, periodName: 'Top 10th' };
+    const mrec = { sport: 'mlb', label: 'BOS @ NYY', names: { a: ['BOS', 'Red Sox'], h: ['NYY', 'Yankees'] }, frac: 0.2, fracRaw: 0.2, live: { away: 2, home: 2 }, pred: { projected_points: { away: 4.4, home: 4.6 } } };
+    const m2 = S.trackPick({ market: 'Winning margin 2 or more', pick: 'Yes', confidence: 50 }, false, mrec, mg, []);
+    check('…MLB level in the 10th: "2 or more" is a real chance (about a third to a half), not the ~7% a level end at 0 gave', !!m2 && m2.p > 0.25 && m2.p < 0.7, m2 && [m2.p, m2.txt]);
+    const hg = { id: 3, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'BOS', name: 'Bruins' }, awayTeamScore: 2, homeTeamScore: 2, period: 4, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0 };
+    const hrec = { sport: 'nhl', label: 'NYR @ BOS', names: { a: ['NYR', 'Rangers'], h: ['BOS', 'Bruins'] }, frac: 0.2, fracRaw: 0.2, live: { away: 1, home: 1 }, pred: { projected_points: { away: 3, home: 3 } } };
+    const h1 = S.trackPick({ market: 'Game decided by 1 goal or fewer', pick: 'Yes', confidence: 50 }, false, hrec, hg, []), h2 = S.trackPick({ market: 'Winning margin 2 or more', pick: 'Yes', confidence: 50 }, false, hrec, hg, []);
+    check('…NHL level in overtime: decided by exactly one goal — "1 or fewer" won, "2 or more" lost, at once', h1?.done === 'won' && h2?.done === 'lost', [h1, h2]);
+    const W = load(['whyNoTrack', 'trackPick'], { settings: { minConf: 60 } });
+    const ot = { ...bg, awayTeamScore: 110, homeTeamScore: 110, period: 5, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 0 }, lrec = { ...brec, frac: 0.03, fracRaw: 0.03 };
+    const wOt = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, ot, []), wReg = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, { ...bg, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0 }, []);
+    check('…a "can\'t read" note in overtime never blames an earlier moment (the tracker never checks it there); in regulation it still does', !/earlier moment/.test(wOt) && /earlier moment/.test(wReg), [wOt, wReg]);
+    const wNull = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: null }, true, nrec0(), ng0(), []);
+    check('…a projection of null or \'\' is "no projection" in the note', /no projection/.test(wNull), wNull);
   }
   // a prop with no projection
   const ng = { id: 1, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'TBL', name: 'Lightning' }, homeTeam: { key: 'NYR', name: 'Rangers' }, awayTeamScore: 0, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 17, timeRemainingSeconds: 34 };
@@ -39,6 +77,8 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const np = S.trackPick({ player: 'Brayden Point', market: 'Hits (own line)', line: '0.5', pick: 'under', confidence: 60 }, true, nrec, ng, box);
   const rg = S.trackPick({ player: 'Brayden Point', market: 'Hits (own line)', line: '0.5', pick: 'under', confidence: 60, range_low: 0, range_high: 2 }, true, nrec, ng, box);
   check('a prop with no projection: never "NaN%" — the middle of its range when it has one, else not priced', np === null && !!rg && Number.isFinite(rg.p) && !/NaN/.test(rg.txt), [np, rg && rg.txt]);
+  const nr = S.trackPick({ player: 'Brayden Point', market: 'Hits (own line)', line: '0.5', pick: 'under', confidence: 60, projection: null, range_low: null, range_high: null }, true, nrec, ng, box);
+  check('…a range of null is no range: not priced (never a projection of 0 and a sure Under)', nr === null, nr && [nr.p, nr.txt]);
   const sog = S.trackPick({ player: 'Brayden Point', market: 'Shots on Goal', line: '2.5', pick: 'over', confidence: 62 }, true, { ...nrec, frac: 0, fracRaw: 0 }, { ...ng, timeRemainingMinutes: 20, timeRemainingSeconds: 0 }, box);
   check('…a count prop with no projection is still priced from its confidence (as before 1.27.1), never "NaN%"', !!sog && Number.isFinite(sog.p) && !/NaN/.test(sog.txt), [sog && sog.p, sog && sog.txt]);
   // the notes say why

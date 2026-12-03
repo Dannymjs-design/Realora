@@ -8125,8 +8125,9 @@ Answer with the JSON object described by the response format.`;
     if (!rec?.pred?.projected_points) why.push('the reading has no projected score');
     if (!rec?.label) why.push('the reading has no game label');
     const fNow = fracLeftRaw(game, sport), f0 = +(rec?.fracRaw ?? rec?.frac);
-    if (Number.isFinite(fNow) && Number.isFinite(f0) && fNow > f0 + 0.02) why.push(`the game shows an earlier moment than the reading (${Math.round((1 - fNow) * 100)}% played, the reading at ${Math.round((1 - f0) * 100)}%)`);
-    if (isProp) { const b = findBox(box, t.player); if (!b) why.push('player not in the live box'); else if (propValue(b, t.market) == null) why.push('no box column for the market'); if (!Number.isFinite(lineIn(`${t.pick} ${t.line}`))) why.push('no line'); if (!Number.isFinite(+t.projection) && !(Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high))) why.push('no projection'); }
+    const P0 = REG_PERIODS[sport] || 0, ot = (!!P0 && +game?.period > P0) || endState(game, sport) === 'level'; // (in overtime, or level before it, the tracker never gives up on the reading's moment — trackPick0's !otNow && !otNext)
+    if (!ot && Number.isFinite(fNow) && Number.isFinite(f0) && fNow > f0 + 0.02) why.push(`the game shows an earlier moment than the reading (${Math.round((1 - fNow) * 100)}% played, the reading at ${Math.round((1 - f0) * 100)}%)`);
+    if (isProp) { const b = findBox(box, t.player); if (!b) why.push('player not in the live box'); else if (propValue(b, t.market) == null) why.push('no box column for the market'); if (!Number.isFinite(lineIn(`${t.pick} ${t.line}`))) why.push('no line'); if (!(Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null) && !(Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high))) why.push('no projection'); }
     return ` · why: ${why.length ? why.join('; ') : 'none of the usual checks'}`;
   } catch { return ''; } };
   const teamBoxTxt = game => { try { const tb = cur.liveTeamBox || []; if (!tb.length) return ' · no live team box'; return ` · live team box: teams ${tb.map(x => x.teamId).join('/')} (game ${game?.awayTeamId}/${game?.homeTeamId}), columns ${[...new Set(tb.flatMap(x => (x.statValues || []).map(v => v.label)))].slice(0, 30).join(',')}`; } catch { return ''; } };
@@ -8351,7 +8352,7 @@ Answer with the JSON object described by the response format.`;
         const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100)), p = over ? 1 - Math.pow(1 - c, k) : Math.pow(c, k);
         return res(p, over ? `longest so far ${cur0}, needs one past ${L} with ${left}` : `longest so far ${cur0}, none may pass ${L} with ${left}`);
       }
-      const proj = Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null ? +t.projection : Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' ? (+t.range_low + +t.range_high) / 2 : NaN; // (1.27.1: no projection — the middle of its range, else it isn't priced: never "NaN%")
+      const proj = Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null ? +t.projection : Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' && t.range_low != null && t.range_high != null ? (+t.range_low + +t.range_high) / 2 : NaN; // (1.27.1: no projection — the middle of its range, else it isn't priced: never "NaN%")
       const c0 = restOf ? 0 : Number.isFinite(+t.at0) ? +t.at0 : f0 < 0.97 ? proj * (1 - f0) : 0;
       const isCount = COUNT_STAT.test(String(t.market || ''));
       // yards, points…: what's left of his projection (never quite nothing — a projection that includes what he already has can undershoot)
@@ -8390,15 +8391,32 @@ Answer with the JSON object described by the response format.`;
     const shown = String((t.promoted ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${shown}`.toLowerCase();
     const names = namesOf(rec), side = txt => sideIn(txt, names);
     { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
-      const mm = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
-      if (mm && ynm && !side(mk.replace(/\(.*?\)/g, '')) && !side(shown.replace(/^(yes|no)\b/i, '')) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
+      const NUM_RE = /(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i;
+      const mm0 = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
+      const rest = ynm ? shown.slice(ynm[0].length) : '', mm = (mm0 && NUM_RE.exec(rest)) || mm0; /* (a safer line carries its own number: it wins over the market's) */
+      const isKey = !!ynm && [...(names?.a || []), ...(names?.h || [])].includes(ynm[1]); /* ("NO 13+" is New Orleans' key, never the answer No) */
+      if (mm && ynm && !isKey && !side(mk) && !side(rest) && !(teamOf(t, names) && !/\bdecided by\b/.test(both)) && !countsOf(t) && !teamStatAlts(mk) && !/\b(paint|fast[- ]?break|second[- ]chance|bench|points? off)\b/.test(both) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
         const le = /fewer|less|under/i.test(mm[2]), n = le ? Math.floor(+mm[1]) : Math.ceil(+mm[1]), yes = /^yes/i.test(ynm[1]), m0 = a - h;
-        const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n); // (a margin of 0 — still level — only in a sport that can end level)
-        if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, done: ok === yes ? 'won' : 'lost' }; }
+        const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n);
+        const apart = `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, needs = yes ? (le ? `${n} or fewer` : `${n}+`) : le ? `${n + 1}+` : n > 1 ? `${n - 1} or fewer` : 'level';
+        if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${apart}`, done: ok === yes ? 'won' : 'lost' }; }
+        if (sport === 'nhl' && m0 === 0 && (otNow || otNext)) { const ok = hit(1); return { p: ok === yes ? 1 : 0, txt: `level${otNow ? ' in overtime' : ' — overtime next'}: one goal decides it, by 1`, done: ok === yes ? 'won' : 'lost' }; } // (sudden death, or the shoot-out goal Real adds: exactly one apart — as nhlOne for the total)
+        // where a game can't end level, a level end goes on to (another) overtime / extra inning and is decided there at the plain overtime rate — never a margin of 0
+        const otF = P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1);
+        const onTie = (() => {
+          if (sport === 'soccer' || !P0) return +hit(0);
+          if (sport === 'nhl') return +hit(1);
+          const rO = ((TYPICAL_TOTAL[sport] || 0) * otF) / 2;
+          if (disc) { const D = convDist(sideDist(sport, rO), sideDist(sport, rO), -1), nz = probOf(D, z => z !== 0); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
+          const s5 = learnedSd(sport, 'mar', 0.5), sO = s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null;
+          if (!sO) return +hit(0);
+          const Q = (lo, hi) => phi(hi / sO) - phi(lo / sO), lvl = Q(-0.5, 0.5);
+          return (le ? Q(-n - 0.5, n + 0.5) - lvl : 1 - Q(-(n - 1) - 0.5, (n - 1) + 0.5)) / Math.max(1e-9, 1 - lvl);
+        })();
         let pIn;
-        if (disc) pIn = probOf(convDist(da(), dh(), -1), z => hit(m0 + z));
-        else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, Pc = (lo, hi) => phi((hi - mu) / sdM) - phi((lo - mu) / sdM), inside = Pc(-n - 0.5, n + 0.5); pIn = le ? inside : 1 - Pc(-(n - 1) - 0.5, (n - 1) + 0.5); }
-        return res(yes ? pIn : 1 - pIn, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left} — ${le ? `${n} or fewer` : `${n}+`} at the end is ${Math.round(pIn * 100)}%`);
+        if (disc) { const D = convDist(da(), dh(), -1); pIn = probOf(D, z => m0 + z !== 0 && hit(m0 + z)) + probOf(D, z => m0 + z === 0) * onTie; }
+        else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, Pc = (lo, hi) => phi((hi - mu) / sdM) - phi((lo - mu) / sdM), lvl = Pc(-0.5, 0.5); pIn = (le ? Pc(-n - 0.5, n + 0.5) - lvl : 1 - Pc(-(n - 1) - 0.5, (n - 1) + 0.5)) + lvl * onTie; }
+        return res(yes ? pIn : 1 - pIn, `${apart} with ${left} — needs ${needs} at the end`); // (words only: never a % on the panel — 1.22)
       }
     }
     if (/overtime|\bot\b|extra (time|innings)/.test(both) && /^(yes|no)\b/i.test(shown) && !/(1st|2nd|3rd|first|second|third)\s*(half|period|quarter)/.test(both)) { // "Game goes to OT": regulation ends level
