@@ -96,6 +96,19 @@ const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Li
       const e4 = P3(lv(4, 'End 4th', 0, 0)), o10 = P3(lv(5, 'OT', 10, 0)), eOT = P3(lv(5, 'End OT', 0, 0));
       check('…NFL regular season level at "End 4th" is priced as at "OT 10:00" (one overtime, a level end of it a tie); level at "End OT" is settled — a tie, decided by 0', !!e4 && !!o10 && Math.abs(e4.p - o10.p) < 0.01 && eOT?.done === 'won', [e4 && e4.p, o10 && o10.p, eOT]);
     }
+    { // the last check
+      const nf9 = { id: 8, sport: 'nfl', seasonType: 'regularseason', status: 'inprogress', awayTeamId: 31, homeTeamId: 32, awayTeam: { key: 'NO', name: 'Saints' }, homeTeam: { key: 'ATL', name: 'Falcons' }, awayTeamScore: 14, homeTeamScore: 3, period: 3, periodName: '3rd', timeRemainingMinutes: 10, timeRemainingSeconds: 0 };
+      const nr9 = { sport: 'nfl', label: 'NO @ ATL', names: nb.names, frac: 0.6, fracRaw: 0.6, live: { away: 7, home: 3 }, pred: { projected_points: { away: 27, home: 17 } } };
+      const f9 = { ...nf9, status: 'final', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 31, homeTeamScore: 13 };
+      const odd = ['Winning margin 2+ scores (incl. OT)', 'Game decided by 2+ possessions (incl. OT)', 'NO margin 6 or more (incl. OT)'].flatMap(m => [S.trackPick({ market: m, pick: 'Yes', confidence: 62 }, false, nr9, nf9, []), S.trackPick({ market: m, pick: 'Yes', confidence: 62 }, false, nr9, f9, [])]);
+      const otq = S.trackPick({ market: 'Will the game go to overtime?', pick: 'Yes', confidence: 20 }, false, nr9, f9, []);
+      check('…a margin question is never taken for "goes to overtime" ("2+ scores (incl. OT)", a side\'s margin incl. OT); the overtime question itself still is', !odd.some(r => r && /overtime/.test(r.txt)) && otq?.txt === 'no overtime', [odd.map(r => r && r.txt), otq]);
+      const yes8 = S.trackPick({ market: 'Game decided by 8 or fewer', pick: 'Yes', confidence: 30 }, false, nr9, nf9, []), no8 = S.trackPick({ market: 'Game decided by 8 or fewer', pick: 'No', confidence: 70 }, false, nr9, nf9, []);
+      const poss = [['Game decided by 8 or fewer (one-possession game)', 'Yes', yes8], ['Game decided by 8 or fewer', 'Yes (one-possession game)', yes8], ['Game decided by 8 or fewer (one-possession game, incl. OT)', 'Yes', yes8], ['Game decided by 8 or fewer', 'No (2+ possession game)', no8], ['Game decided by 8 or fewer', 'No (two-possession game)', no8]]
+        .map(([m, pk, ref]) => [m, pk, ref, S.trackPick({ market: m, pick: pk, confidence: 60 }, false, nr9, nf9, [])]);
+      const ball = S.trackPick({ market: 'Possession margin 2 or more', pick: 'Yes', confidence: 60, counts: 'other' }, false, nr9, f9, []), top = S.trackPick({ market: 'Time of possession margin 5 or more', pick: 'Yes', confidence: 60 }, false, nr9, f9, []);
+      check('…"one-possession game" / "2+ possession game" is about the score (priced as the plain Yes / No); ball possession and time of possession margins stay out', !!yes8 && !!no8 && poss.every(([, , ref, r]) => r && Math.abs(r.p - ref.p) < 1e-9) && !(ball && ball.done) && !(top && top.done), [poss.map(([m, pk, , r]) => `${m} / ${pk}: ${r && r.txt}`), ball, top]);
+    }
     const W = load(['whyNoTrack', 'trackPick'], { settings: { minConf: 60 } });
     const ot = { ...bg, awayTeamScore: 110, homeTeamScore: 110, period: 5, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 0 }, lrec = { ...brec, frac: 0.03, fracRaw: 0.03 };
     const wOt = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, ot, []), wReg = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, { ...bg, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0 }, []);
