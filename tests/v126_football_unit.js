@@ -233,6 +233,8 @@ const sfGames = sport => {
   check('…an unranked opponent Real has no record of, in college: "a smaller program"', /— tonight it faces a smaller program$/m.test(pe2), line(pe2, / {2}by opponent[^\n]*/).slice(-60));
   const pn = sec(S.brief(mkD('nfl', games.map(g => ({ ...g, meta: { ...g.meta, sport: 'nfl' } })), { standings })), 'PER-PLAY EFFICIENCY');
   check('…the NFL gets no tier line (no smaller programs; points by tier are in SCORING BASELINE)', !!pn && !/by opponent/.test(pn));
+  check('(1.27) the heading promises the by-opponent rows only when a side has one: college with them says so; college without them (too few games a tier) doesn\'t',
+    /^# PER-PLAY EFFICIENCY \([^\n]*; by opponent: yards a play against each kind of opponent\)/m.test(pe) && (pc => !!pc && !/by opponent/.test(pc))(sec(S.brief(mkD('ncaaf', games.slice(0, 2).concat(games.filter(g => g.meta.homeTeamId === H || g.meta.awayTeamId === H)), { standings })), 'PER-PLAY EFFICIENCY')));
 }
 
 // ===================================================================== the learner and the prompt: the asks these sections answer
@@ -243,7 +245,7 @@ const sfGames = sport => {
   check('FIX_BUILT: the asks these sections answer find them (NFL and college)', ASK.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASK.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
   check('…never in another sport (no red-zone touches in basketball, no tempo row for hockey)', S.fixCover('RED-ZONE TOUCHES', 'nba') === null && S.fixCover('PLAY VOLUME', 'nhl') === null && S.fixCover('SACK RATE', 'soccer') === null);
   const fb = (S.READING_SYSTEM.match(/\n {2}· Football — [^\n]*/) || [''])[0];
-  check('READING_SYSTEM\'s football bullet names the new and deepened pieces with what they feed', /RED-ZONE TOUCHES \(who gets the carries and targets inside the 20 and the 10: anytime-touchdown props/.test(fb) && /QUARTERBACK STARTS \(who started each recent game/.test(fb) && /targets a route and route share/.test(fb) && /the 'without' line/.test(fb) && /lean on the expected margin/.test(fb) && /sack rate per dropback/.test(fb) && /PER-PLAY EFFICIENCY's plays tonight/.test(fb) && /\(college\) PER-PLAY EFFICIENCY by opponent/.test(fb), fb.length);
+  check('READING_SYSTEM\'s football bullet names the new and deepened pieces with what they feed', /RED-ZONE TOUCHES \(who gets the carries and targets inside the 20 and the 10: anytime-touchdown props/.test(fb) && /QUARTERBACK STARTS \(who started each recent game/.test(fb) && /targets a route and route share/.test(fb) && /the 'without' line/.test(fb) && /lean on the expected margin/.test(fb) && /sack rate per dropback/.test(fb) && /PER-PLAY EFFICIENCY's plays tonight/.test(fb) && /\(college\) PER-PLAY EFFICIENCY's by-opponent row, where a side has one/.test(fb), fb.length); // (1.27: "where a side has one" — the row isn't always there)
 }
 
 const crashed = Object.values(S.diag.items || {}).filter(it => /reading section crashed|play-by-play reading crashed|Play-by-play detail could not be read/i.test(it.kind)).map(it => `${it.kind}: ${it.detail}`);

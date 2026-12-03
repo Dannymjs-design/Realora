@@ -578,6 +578,19 @@
   // Be gentle with Real's server: requests are spaced out, and if it says "slow down" (429) we wait and retry.
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let nextSlot = 0;
+  /** (1.27) Never more than READ_MAX of the panel's reads to Real in flight at once, anywhere — collect()'s pools (two at a time each, and
+   *  it once ran two pools side by side: four in flight while Real took over ~400 ms to answer), the live check while a reading is being
+   *  gathered, the review, the slate look-up, the clock read. Each read takes a slot before its spacing (throttle — so starts stay ~200 ms
+   *  apart even when a slot frees) and gives it back once its answer's body is read or it is given up (READ_LIMIT). A wait for a sign-in
+   *  or a 429's backoff gives the slot back first and the retry takes one again, so reads waiting can never hold each other up. First come,
+   *  first served; no timer of its own. */
+  const READ_MAX = 2;
+  let readsOut = 0;
+  const readQ = [];
+  const readSlot = () => new Promise(res => { if (readsOut < READ_MAX) { readsOut++; res(); } else readQ.push(res); });
+  const readFree = () => { const nx = readQ.shift(); if (nx) nx(); else readsOut = Math.max(0, readsOut - 1); }; // (a waiting read takes the slot over)
+  /** A slot for one read, given back exactly once (`free` may be called early — before a wait — and again in a finally). */
+  const takeSlot = async () => { await readSlot(); let held = true; return () => { if (held) { held = false; readFree(); } }; };
   async function throttle(gap = 200) {
     const now = Date.now();
     const at = Math.max(now, nextSlot);
@@ -637,86 +650,93 @@
   const canRead = () => !!appHeaders || !!realClient();
   async function realGetApp(path, fn, tries = 0) {
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
-    await throttle();
-    netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
-    let timedOut = false;
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
-    const alt = 'https://mobileweb.realapp.com' + path, mark = u => ownUrls.set(u, (ownUrls.get(u) || 0) + 1); // (the store may read Real's signed-out server instead)
-    mark(url); mark(alt); ownStatus.delete(url); ownStatus.delete(alt);
-    let j = null, st = 0, err = null;
-    try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
-    catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || ownStatus.get(alt) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
-    finally { setTimeout(() => { for (const u of [url, alt]) { const n = (ownUrls.get(u) || 1) - 1; if (n > 0) ownUrls.set(u, n); else { ownUrls.delete(u); ownStatus.delete(u); } } }, 2000); }
-    if (timedOut || (err && ctl?.signal.aborted)) return null; // (given up: neither answered nor refused)
-    if (st === 429) {
-      if (tries >= 3) { note('Real rate limit', pat); return null; }
-      const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); await sleep(wait);
-      return realGetApp(path, fn, tries + 1);
-    }
-    if (st === 401 || st === 403) {
-      pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
-      // the borrowed sign-in's rule: only ONE kind of read that never answered, refused within a minute of an answered read, is that endpoint
-      // refusing (kept); anything else — a kind it answered before, a second kind since the last answer, or no answer for a minute (a page
-      // Real hasn't signed in) — means Real isn't signing this tab in: set aside for a minute, and the read says so ('no-headers')
-      const keep = Date.now() - clientOkAt < 60000 && !clientOk.has(pat) && clientNo.size < 2;
-      note(keep ? 'Real refused one read' : 'Real refused a read', `${st} ${pat} · through Real's own reader${keep ? ' (kept: Real answered it a moment ago)' : ' — set aside for a minute'}`);
-      if (keep) return null;
-      clientOff = Date.now(); clientNo.clear();
-      throw new Error('no-headers');
-    }
-    if (err) { // not Real's answer (a page in between, a network error): spaced a little further, never counted as answered
-      note('Real read failed', `${st || errLine(err)} ${pat} · through Real's own reader`);
-      if (st >= 500 || !st) nextSlot = Math.max(nextSlot, Date.now() + 1500);
-      return null;
-    }
-    clientOk.add(pat); clientNo.clear(); clientOkAt = Date.now();
-    return j;
+    const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX)
+    try {
+      await throttle();
+      netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
+      let timedOut = false;
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
+      const alt = 'https://mobileweb.realapp.com' + path, mark = u => ownUrls.set(u, (ownUrls.get(u) || 0) + 1); // (the store may read Real's signed-out server instead)
+      mark(url); mark(alt); ownStatus.delete(url); ownStatus.delete(alt);
+      let j = null, st = 0, err = null;
+      try { j = await withLimit(fn(url, { method: 'GET', ...(ctl ? { signal: ctl.signal } : {}) }), late); }
+      catch (e) { err = e; st = +(e && e.statusCode) || ownStatus.get(url) || ownStatus.get(alt) || 0; } // (an error whose body isn't Real's JSON: its status from the answer itself)
+      finally { setTimeout(() => { for (const u of [url, alt]) { const n = (ownUrls.get(u) || 1) - 1; if (n > 0) ownUrls.set(u, n); else { ownUrls.delete(u); ownStatus.delete(u); } } }, 2000); }
+      if (timedOut || (err && ctl?.signal.aborted)) return null; // (given up: neither answered nor refused)
+      if (st === 429) {
+        if (tries >= 3) { note('Real rate limit', pat); return null; }
+        const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); free(); await sleep(wait); // (the slot is given back for the wait)
+        return realGetApp(path, fn, tries + 1);
+      }
+      if (st === 401 || st === 403) {
+        pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
+        // the borrowed sign-in's rule: only ONE kind of read that never answered, refused within a minute of an answered read, is that endpoint
+        // refusing (kept); anything else — a kind it answered before, a second kind since the last answer, or no answer for a minute (a page
+        // Real hasn't signed in) — means Real isn't signing this tab in: set aside for a minute, and the read says so ('no-headers')
+        const keep = Date.now() - clientOkAt < 60000 && !clientOk.has(pat) && clientNo.size < 2;
+        note(keep ? 'Real refused one read' : 'Real refused a read', `${st} ${pat} · through Real's own reader${keep ? ' (kept: Real answered it a moment ago)' : ' — set aside for a minute'}`);
+        if (keep) return null;
+        clientOff = Date.now(); clientNo.clear();
+        throw new Error('no-headers');
+      }
+      if (err) { // not Real's answer (a page in between, a network error): spaced a little further, never counted as answered
+        note('Real read failed', `${st || errLine(err)} ${pat} · through Real's own reader`);
+        if (st >= 500 || !st) nextSlot = Math.max(nextSlot, Date.now() + 1500);
+        return null;
+      }
+      clientOk.add(pat); clientNo.clear(); clientOkAt = Date.now();
+      return j;
+    } finally { free(); }
   }
   async function realGetRaw(path, { retry = true, tries = 0 } = {}) {
     if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries); } // (no sign-in heard: Real's own reader)
     if (!appHeaders) await waitForFreshHeaders(12000);
     if (!appHeaders) throw new Error('no-headers');
     const used = appHeaders, usedAt = appHeadersAt, pat = path.split('?')[0].replace(/\d+/g, '#');
-    await throttle();
-    // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
-    netTally('GET', new URL(API).host);
-    const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
-    const credsUsed = appCreds;
-    const r = await withLimit(nativeFetch(API + path, { method: 'GET', headers: used, ...(credsUsed ? { credentials: credsUsed } : {}), ...(ctl ? { signal: ctl.signal } : {}) }).catch(e => { if (ctl?.signal.aborted) return null; throw e; }), late);
-    if (!r) return null;
-    try { ownResp.add(r); } catch { /* (not Real's page reading) */ }
-    if (r.status === 429) {
-      if (tries >= 3) { note('Real rate limit', path.split('?')[0].replace(/\d+/g, '#')); return null; }
-      const after = +r.headers.get('retry-after');
-      const wait = after > 0 ? Math.min(after * 1000, 15000) : 1500 * 2 ** tries;
-      nextSlot = Math.max(nextSlot, Date.now() + wait); // everyone waits, not just this request
-      await sleep(wait);
-      return realGetRaw(path, { retry, tries: tries + 1 });
-    }
-    if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
-    // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
-    // kept (only this read is refused). Throwing it away there left the panel "waiting for Real's sign-in" until Real's page was used again.
-    if (r.status === 401 || r.status === 403) { if (refusedWith !== used) { refusedWith = used; refusedPats = new Set(); } refusedPats.add(pat); }
-    // (only ONE endpoint that never answered with this sign-in: a read it answered before now refused, or a second endpoint refused too, means
-    // the sign-in itself has run out — dropped as before, and the live lines say they're paused)
-    const keepSign = (r.status === 401 || r.status === 403) && retry && !credsUsed && signOkWith === used && Date.now() - signOkAt < 60000 && Date.now() - usedAt < 270000 && refusedPats.size < 2 && !okPats.has(pat);
-    if ((r.status === 401 || r.status === 403) && credsUsed) { credsFailed++; if (appCreds === credsUsed && appHeaders === used) { appHeaders = null; appCreds = null; } } // (cookies weren't Real's sign-in after all: back to waiting for its headers)
-    if (r.status === 401 || r.status === 403) { // what refused, and how old the sign-in was — never the sign-in itself
-      const ct = String(r.headers?.get?.('content-type') || ''), what = /json/i.test(ct) ? "Real's own answer" : `not Real's JSON (${ct.split(';')[0] || 'no type'})`;
-      const age = Math.round((Date.now() - usedAt) / 1000); // (Real's sign-in lasts about five minutes: an older one refused is just expired — only a younger one, or a fresh one refused too, is worth a note)
-      if (!keepSign && (age < 270 || !retry)) note('Real refused a read', `${r.status} ${pat} · ${what} · the sign-in was ${age} s old${retry ? '' : ' · a fresh one was refused too'}`);
-    }
-    if (keepSign) { note('Real refused one read', `${r.status} ${pat} · the sign-in kept (Real accepted it ${Math.round((Date.now() - signOkAt) / 1000)} s ago)`); return null; }
-    if ((r.status === 401 || r.status === 403) && retry) {
-      // The token expired: wait for the app's next request to hand us a new one.
-      if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
-      else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
-      return realGetRaw(path, { retry: false, tries });
-    }
-    if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
-    if (signOkWith !== used) okPats = new Set();
-    signOkAt = Date.now(); signOkWith = used; okPats.add(pat); if (refusedWith === used) refusedPats = new Set();
-    return withLimit(r.json().catch(e => { if (ctl?.signal.aborted) return null; note('Real sent something that isn\'t JSON', pat); return null; }), late);
+    const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; given back before any wait below)
+    try {
+      await throttle();
+      // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
+      netTally('GET', new URL(API).host);
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
+      const credsUsed = appCreds;
+      const r = await withLimit(nativeFetch(API + path, { method: 'GET', headers: used, ...(credsUsed ? { credentials: credsUsed } : {}), ...(ctl ? { signal: ctl.signal } : {}) }).catch(e => { if (ctl?.signal.aborted) return null; throw e; }), late);
+      if (!r) return null;
+      try { ownResp.add(r); } catch { /* (not Real's page reading) */ }
+      if (r.status === 429) {
+        if (tries >= 3) { note('Real rate limit', path.split('?')[0].replace(/\d+/g, '#')); return null; }
+        const after = +r.headers.get('retry-after');
+        const wait = after > 0 ? Math.min(after * 1000, 15000) : 1500 * 2 ** tries;
+        nextSlot = Math.max(nextSlot, Date.now() + wait); // everyone waits, not just this request
+        free(); await sleep(wait);
+        return realGetRaw(path, { retry, tries: tries + 1 });
+      }
+      if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
+      // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
+      // kept (only this read is refused). Throwing it away there left the panel "waiting for Real's sign-in" until Real's page was used again.
+      if (r.status === 401 || r.status === 403) { if (refusedWith !== used) { refusedWith = used; refusedPats = new Set(); } refusedPats.add(pat); }
+      // (only ONE endpoint that never answered with this sign-in: a read it answered before now refused, or a second endpoint refused too, means
+      // the sign-in itself has run out — dropped as before, and the live lines say they're paused)
+      const keepSign = (r.status === 401 || r.status === 403) && retry && !credsUsed && signOkWith === used && Date.now() - signOkAt < 60000 && Date.now() - usedAt < 270000 && refusedPats.size < 2 && !okPats.has(pat);
+      if ((r.status === 401 || r.status === 403) && credsUsed) { credsFailed++; if (appCreds === credsUsed && appHeaders === used) { appHeaders = null; appCreds = null; } } // (cookies weren't Real's sign-in after all: back to waiting for its headers)
+      if (r.status === 401 || r.status === 403) { // what refused, and how old the sign-in was — never the sign-in itself
+        const ct = String(r.headers?.get?.('content-type') || ''), what = /json/i.test(ct) ? "Real's own answer" : `not Real's JSON (${ct.split(';')[0] || 'no type'})`;
+        const age = Math.round((Date.now() - usedAt) / 1000); // (Real's sign-in lasts about five minutes: an older one refused is just expired — only a younger one, or a fresh one refused too, is worth a note)
+        if (!keepSign && (age < 270 || !retry)) note('Real refused a read', `${r.status} ${pat} · ${what} · the sign-in was ${age} s old${retry ? '' : ' · a fresh one was refused too'}`);
+      }
+      if (keepSign) { note('Real refused one read', `${r.status} ${pat} · the sign-in kept (Real accepted it ${Math.round((Date.now() - signOkAt) / 1000)} s ago)`); return null; }
+      if ((r.status === 401 || r.status === 403) && retry) {
+        // The token expired: wait for the app's next request to hand us a new one.
+        free(); // (the slot is given back for the wait; the retry takes one again)
+        if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
+        else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
+        return realGetRaw(path, { retry: false, tries });
+      }
+      if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
+      if (signOkWith !== used) okPats = new Set();
+      signOkAt = Date.now(); signOkWith = used; okPats.add(pat); if (refusedWith === used) refusedPats = new Set();
+      return await withLimit(r.json().catch(e => { if (ctl?.signal.aborted) return null; note('Real sent something that isn\'t JSON', pat); return null; }), late); // (awaited here: the slot is held until the body is read)
+    } finally { free(); }
   }
 
   /** Runs async jobs a few at a time, so we don't flood Real's server. */
@@ -1148,6 +1168,16 @@
    *  is read once more (each side's last PBP_GAMES: at most 12 GETs for a game's first reading, once ever; a failed read keeps the old one). */
   const PBP_V = { soccer: 1, nhl: 1, nfl: 1, ncaaf: 1 }; // (football 1 = 1.26: ply, each player's carries and targets inside the 20 and the 10)
   const pbpV = c => c?.pv ?? (c?.stv ? 1 : 0);
+  /** (1.27) A saved summary a re-read came back thinner than (under 80% of its plays — Real's top plays only, what a signed-out read may
+   *  get) or with no plays at all is kept, and marked: `thin` (how many such answers) and `thinAt` (the last). It is tried once more a day
+   *  later — a thin answer may be one tab's or one moment's, and a signed-in read the next day can get every play — and after a second
+   *  thin answer kept as it is for good: it is whole for what it holds, only the newer fields (football's `ply`) stay missing, and the game
+   *  drops out of each side's last games soon anyway. So a game costs at most two extra reads, never one on every reading (it was read
+   *  again on every reading in the 1.27 build: up to 12 GETs a reading). A read that fails (no answer) is no thin answer: tried next time.
+   *  Never a `pv` stamp — `pbpV(sm) >= 1` means the summary carries the newer fields. The tennis summaries (`tn2:`) the same way. */
+  const THIN_WAIT = 864e5, THIN_MAX = 2;
+  const thinHold = (c, now = Date.now()) => (+c?.thin || 0) >= THIN_MAX || ((+c?.thin || 0) > 0 && now - (+c?.thinAt || 0) < THIN_WAIT);
+  const thinMark = c => ({ ...c, thin: (+c?.thin || 0) + 1, thinAt: Date.now() });
   /** Tonight's all-plays summary for a live reading — or null when, in soccer or hockey, its regulation score (rf) is not the game's own.
    *  The feed is read before the players' logs, splits and run()'s refresh (or is the last reading's, when the quick path's read failed),
    *  so a goal since then leaves it behind LIVE NOW: every TONIGHT line built from it is left out then (soccer's extra time too: rf leaves
@@ -2275,10 +2305,9 @@
     const talked = (posts?.posts || []).filter(p => p.commentCount > 0).sort((a, b) => b.commentCount - a.commentCount).slice(0, 6);
     onStep('Reading polls and comments');
     // (No line-movement or odds history: the reading is made without odds. Lines are only read as targets for the picks.)
-    const [polls, postComments] = await Promise.all([
-      pool(pollIds.map(id => () => realGet(`/polls/${id}`))),
-      pool(talked.map(p => () => realGet(`/comments/type/post/entity/${p.id}?sport=${sport}`))),
-    ]);
+    // (1.27: one pool, two at a time — two pools side by side had four in flight; the results split back in order)
+    const both = await pool([...pollIds.map(id => () => realGet(`/polls/${id}`)), ...talked.map(p => () => realGet(`/comments/type/post/entity/${p.id}?sport=${sport}`))], 2);
+    const polls = both.slice(0, pollIds.length), postComments = both.slice(pollIds.length);
     const history = [];
     postComments.forEach((c, i) => { if (c) c.post = talked[i]; });
 
@@ -2360,17 +2389,18 @@
       for (const id of pbpIds) {
         // (1.26) a summary saved under an older version of its sport's summary (PBP_V; 1.25's soccer / hockey score states count as 1) is
         // read once more — through the same pool, two at a time — and saved again; until that read works the old summary is used as it is
-        const c = cacheGet(`pbp2:${sport}:${id}`); if (c && pbpV(c) >= (PBP_V[sport] || 0)) pbp[id] = c; else { if (c) stale[id] = c; miss.push(id); }
+        const c = cacheGet(`pbp2:${sport}:${id}`); if (c && (pbpV(c) >= (PBP_V[sport] || 0) || thinHold(c))) pbp[id] = c; else { if (c) stale[id] = c; miss.push(id); } // (1.27: one a re-read came back thin for waits — thinHold)
         const t = cacheGet(`top1:${sport}:${id}`); if (t) top[id] = t; else missTop.push(id);
       }
       if (miss.length) onStep(`Reading ${miss.length} games play by play (every play, run and drought${Object.keys(stale).length ? `; ${Object.keys(stale).length} saved before the newest play-by-play readings, read once more` : ''})`);
       const gotP = await pool(miss.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('all')}`)), 2);
       // (1.26 review) a re-read clearly thinner than the summary saved (a feed of Real's top plays only — what a signed-out read may get)
-      // never replaces it: the saved one is used and left unmarked, so a later reading tries again
+      // never replaces it: the saved one is used — and (1.27) marked thin, so it is tried once more a day later, then kept for good
+      // (thinHold), never read again on every reading; an answer with no plays at all counts as thin, a read that failed doesn't
       const nPlays = sm => Object.values(sm?.S || {}).reduce((x, s) => x + Object.values(s?.v || {}).reduce((y, u) => y + (+u[0] || 0), 0), 0);
       miss.forEach((id, i) => {
         const v = pbpSummary(gotP[i], sport);
-        if (!v || (stale[id] && nPlays(v) < 0.8 * nPlays(stale[id]))) { if (stale[id]) { pbp[id] = stale[id]; if (v) noteOnce('A play-by-play re-read was thinner than the one saved — kept the saved one', `${sport} game ${id}: ${nPlays(v)} plays against ${nPlays(stale[id])}`); } return; }
+        if (!v || (stale[id] && nPlays(v) < 0.8 * nPlays(stale[id]))) { if (stale[id]) { pbp[id] = stale[id]; if (gotP[i]) { cachePut(`pbp2:${sport}:${id}`, thinMark(stale[id])); noteOnce('A play-by-play re-read was thinner than the one saved — kept the saved one', `${sport} game ${id}: ${nPlays(v)} plays against ${nPlays(stale[id])}`); } } return; }
         pbp[id] = v; if (v.ended) cachePut(`pbp2:${sport}:${id}`, v);
       });
       const gotT = await pool(missTop.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('top')}`)), 2);
@@ -2407,11 +2437,11 @@
       const ids = [...new Set(lists.flat())];
       const res = {}, miss = [], again = new Set();
       for (const id of ids) { const c = cacheGet(`tn2:${id}`); if (c) res[id] = c; else miss.push(id); }
-      for (const list of lists) list.filter(id => res[id] && (+res[id].pv || 0) < TN_V).slice(0, TN_AGAIN).forEach(id => again.add(id)); // (newest first)
+      for (const list of lists) list.filter(id => res[id] && (+res[id].pv || 0) < TN_V && !thinHold(res[id])).slice(0, TN_AGAIN).forEach(id => again.add(id)); // (newest first; 1.27: one Real answered with no plays waits — thinHold)
       const read = [...miss, ...[...again].filter(id => !miss.includes(id))];
       if (read.length) onStep(`Reading ${read.length} matches point by point (serve and return)${again.size ? ` — ${again.size} read before, again for every point` : ''}`);
       const got = await pool(read.map(id => () => realGet(`/games/${id}/sport/${sport}/${FEED('all')}`).catch(() => null)), 2);
-      read.forEach((id, i) => { const v = tennisSummary(got[i]); if (!v) return; res[id] = v; if (v.ended) cachePut(`tn2:${id}`, v); });
+      read.forEach((id, i) => { const v = tennisSummary(got[i]); if (!v) { if (got[i] && again.has(id) && res[id]) cachePut(`tn2:${id}`, thinMark(res[id])); return; } res[id] = v; if (v.ended) cachePut(`tn2:${id}`, v); }); // (1.27: an answer with no plays marks the old summary — thinHold)
       extra.tennis = res;
       if (live) extra.tennisNow = tennisSummary(ownFeed || (await realGet(`${g}/${FEED('all')}`).catch(() => null)));
     }
@@ -2875,6 +2905,7 @@
         if (FL.length) L.push(`\n# FOUL LOAD (basketball, the games read in full: each player's fouls per 36 minutes, how often he reaches ${tr}+ fouls (${lim} and he is out) and the minutes he plays in those games against the others — trim MIN for a foul-prone player, more so against a side that draws many free throws)\n` + FL.join('\n'));
       } catch (e) { note('A reading section crashed', `FOUL LOAD: ${errLine(e)}`); }
       // ---- live: foul trouble and minutes so far
+      let mfhN = 0; // (1.27: MINUTES FROM HERE's lines — in-game it sets MIN, and MINUTES BY GAME SCRIPT's after-the-3rd rows only check its blowout cut)
       if (d.live) {
         const per = +game.period || 1, half1 = per <= REG_PERIODS[sport] / 2, FT = [];
         const norm = id => { const e = foulNorm.get(id); return e ? ` (usually ${f1(e.per36)} per 36; ${lim - 1}+ fouls in ${e.trouble.length} of his last ${e.n})` : ''; };
@@ -2884,7 +2915,7 @@
         }
         if (FT.length) L.push(`\n# FOUL TROUBLE RIGHT NOW (basketball, live: ${lim} fouls and a player is out — one in foul trouble sits, so price his props and his side's scoring down for the minutes he loses)\n` + FT.join('\n'));
         // (1.26) MINUTES FROM HERE: each key player's minutes so far and what the clock, the margin and his fouls leave him
-        try { const MF = minutesFromHere(d, { tk, sport, game, nameOf, lim }); if (MF.length) L.push(`\n# MINUTES FROM HERE (basketball, live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — the regulation time left × his usual share of it, cut for foul trouble (a starter with early fouls sits the rest of the half), for garbage time in a blowout (starters sit, the bench plays) and for a short night; in-game, set MIN from this)\n` + MF.join('\n')); }
+        try { const MF = minutesFromHere(d, { tk, sport, game, nameOf, lim }); mfhN = MF.length; if (MF.length) L.push(`\n# MINUTES FROM HERE (basketball, live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — the regulation time left × his usual share of it, cut for foul trouble (a starter with early fouls sits the rest of the half), for garbage time in a blowout (starters sit, the bench plays) and for a short night; in-game, set MIN from this)\n` + MF.join('\n')); }
         catch (e) { note('A reading section crashed', `MINUTES FROM HERE: ${errLine(e)}`); }
       }
       // ---- (1.25) minutes by game script, three-point variance and free throws, how steals and assists divide. All from what collect()
@@ -2908,6 +2939,7 @@
           };
           // (1.26) the margin after three quarters (men's college: with 10 minutes left — the timeline's tl[12], never a coarse one) of a game
           // read in full, from this side's view; a game that went to overtime is left out (overtime inflates close-game minutes)
+          const mfhLive = !!(d.live && mfhN); // (1.27: in-game, MINUTES FROM HERE sets MIN — one instruction, not two)
           const q3Txt = sport === 'ncaam' ? 'with 10 minutes left' : 'after the 3rd', BIG3 = 15, bl = d.model?.blow, bp = d.live ? bl?.live?.p : bl?.p; // live: the chance from here (none past the ¾ mark — MINUTES FROM HERE sets MIN then)
           const q3Of = g => {
             const per = (g.full?.gameBoxScore?.periods || []).filter(q => q.awayTeamScore != null && q.homeTeamScore != null && !/^[a-z]$/i.test(String(q.label ?? '').trim()));
@@ -2921,7 +2953,7 @@
             const qc = qr.filter(r => Math.abs(r.q) <= CLOSE), qb = qr.filter(r => Math.abs(r.q) >= BIG3), qn = qr.filter(r => Math.abs(r.q) < BIG3);
             if (!qc.length && !qb.length) return '';
             const Y = avg(qb.map(r => r.min)), Z = avg(qn.map(r => r.min)), E = Number.isFinite(bp) && qb.length >= 2 && qn.length >= 2 ? bp * Y + (1 - bp) * Z : null;
-            return `\n  ${q3Txt}${who}: ${[qc.length ? `within ${CLOSE} ${f1(avg(qc.map(r => r.min)))} (${few(qc.length)})` : `never within ${CLOSE}`, qb.length ? `${BIG3}+ either way ${f1(Y)} (${few(qb.length)})` : `never ${BIG3}+ either way`].join(' · ')} (of ${qr.length} read in full, no overtime)${E != null ? ` → about ${f1(E)} tonight at the SCORING MODEL's ${d.live ? 'from-here ' : ''}${Math.round(100 * bp)}% one-sided-game chance${Z - Y >= (sport === 'nba' ? 5 : 4) ? ' (blowout-sensitive)' : ''}` : ''}`;
+            return `\n  ${q3Txt}${who}${mfhLive ? ' (whole-game minutes — only a check on the size of MINUTES FROM HERE\'s blowout cut, never MIN itself)' : ''}: ${[qc.length ? `within ${CLOSE} ${f1(avg(qc.map(r => r.min)))} (${few(qc.length)})` : `never within ${CLOSE}`, qb.length ? `${BIG3}+ either way ${f1(Y)} (${few(qb.length)})` : `never ${BIG3}+ either way`].join(' · ')} (of ${qr.length} read in full, no overtime)${E != null ? ` → about ${f1(E)} tonight at the SCORING MODEL's ${d.live ? 'from-here ' : ''}${Math.round(100 * bp)}% one-sided-game chance${Z - Y >= (sport === 'nba' ? 5 : 4) ? ' (blowout-sensitive)' : ''}` : ''}`;
           };
           // the side's starters together, from the games read in full (1.26: startersOf — where Real marks none, the top five by minutes)
           for (const tid of d.teamIds) {
@@ -2955,7 +2987,7 @@
             const qr = (G[p.teamId] || []).map(g => { const b = (g.full.playerBoxScores || []).find(x => pidOf(x) === p.id), q = q3Of(g); return played(b) && q != null ? { min: minsOf(b), q } : null; }).filter(Boolean);
             MS.push(`${nameOf(p)} (${tk(p.teamId)}${role})${outTonight(p.id)}: usual ${f1(usual)} min over his last ${log.length}${log.length < 8 ? ' (few games logged — small sample)' : ''} · ${parts.join(' · ')}${flag}${q3Line(qr, '')}`);
           });
-          if (MS.length) L.push(`\n# MINUTES BY GAME SCRIPT (basketball: each key player's minutes when his side won or lost by ${BLOW}+, in games within ${CLOSE} at the end and at the half, and the starters' together — a projected blowout takes minutes, and every counting stat with them, from the starters and gives them to the bench; a close game adds them. "small sample" = one game: lean on it lightly)\n` + MS.join('\n'));
+          if (MS.length) L.push(`\n# MINUTES BY GAME SCRIPT (basketball: each key player's minutes when his side won or lost by ${BLOW}+, in games within ${CLOSE} at the end and at the half, and the starters' together — a projected blowout takes minutes, and every counting stat with them, from the starters and gives them to the bench; a close game adds them. "small sample" = one game: lean on it lightly${mfhLive ? '. IN-GAME: MINUTES FROM HERE sets MIN — its garbage-time cut is the blowout already; these rows are whole-game minutes, only a check on the size of that cut' : ''})\n` + MS.join('\n'));
         } catch (e) { note('A reading section crashed', `MINUTES BY GAME SCRIPT: ${errLine(e)}`); }
 
         // THREE-POINT VARIANCE & FREE THROWS: 3P% game by game, how often it goes cold and what that costs; free-throw attempts drawn and conceded
@@ -2964,7 +2996,7 @@
           for (const tid of d.teamIds) {
             const rows = (G[tid] || []).map(g => {
               const t3 = v2(g.sm, '3fg'), o3 = v2(g.so, '3fg'), ft = v2(g.sm, 'fts'), oft = v2(g.so, 'fts'), ofg = v2(g.so, 'fg');
-              return t3 && t3[1] > 0 ? { p3: (100 * t3[0]) / t3[1], m3: t3[0], o3: o3 && o3[1] > 0 ? (100 * o3[0]) / o3[1] : null, fta: ft && ft[1] != null ? ft[1] : null, ofta: oft && oft[1] != null ? oft[1] : null, ofga: ofg && ofg[1] != null ? ofg[1] : null, us: g.us, them: g.them } : null;
+              return t3 && t3[1] > 0 ? { p3: (100 * t3[0]) / t3[1], m3: t3[0], o3: o3 && o3[1] > 0 ? (100 * o3[0]) / o3[1] : null, fta: ft && ft[1] != null ? ft[1] : null, ftm: ft && ft[0] != null ? ft[0] : null, ofta: oft && oft[1] != null ? oft[1] : null, ofga: ofg && ofg[1] != null ? ofg[1] : null, us: g.us, them: g.them } : null;
             }).filter(Boolean);
             const n = rows.length; if (n < 4) continue;
             const c25 = rows.filter(r => r.p3 < 25), c20 = rows.filter(r => r.p3 < 20), hot = rows.filter(r => r.p3 >= 40), warm = rows.filter(r => r.p3 >= 25), op3 = rows.filter(r => r.o3 != null), oc = op3.filter(r => r.o3 < 25);
@@ -2972,7 +3004,8 @@
             const fr = rows.filter(r => r.fta != null && r.ofta != null);
             if (fr.length >= 4) {
               const dr = fr.map(r => r.fta), cn = fr.map(r => r.ofta), more = fr.filter(r => r.fta > r.ofta), sh = sum(fr.filter(r => r.ofga).map(r => r.ofga));
-              out.push(`  free-throw attempts drawn, newest first: ${dr.join(', ')} (avg ${f1(avg(dr))}, ${Math.min(...dr)}–${Math.max(...dr)}) · conceded: ${cn.join(', ')} (avg ${f1(avg(cn))}, ${Math.min(...cn)}–${Math.max(...cn)}${sh ? `; ${f2(sum(fr.filter(r => r.ofga).map(r => r.ofta)) / sh)} per opponent shot` : ''}) · drew more than it conceded in ${more.length}/${fr.length}${more.length ? ` (${rec(more)})` : ''}`);
+              const mk = fr.filter(r => r.ftm != null), made = mk.length ? sum(mk.map(r => r.ftm)) : null, tried = mk.length ? sum(mk.map(r => r.fta)) : 0; // (1.27: the made ones beside them — team_stats' free throws)
+              out.push(`  free-throw attempts drawn, newest first: ${dr.join(', ')} (avg ${f1(avg(dr))}, ${Math.min(...dr)}–${Math.max(...dr)}${made != null && tried > 0 ? `; made ${f1(made / mk.length)} a game, ${Math.round((100 * made) / tried)}%` : ''}) · conceded: ${cn.join(', ')} (avg ${f1(avg(cn))}, ${Math.min(...cn)}–${Math.max(...cn)}${sh ? `; ${f2(sum(fr.filter(r => r.ofga).map(r => r.ofta)) / sh)} per opponent shot` : ''}) · drew more than it conceded in ${more.length}/${fr.length}${more.length ? ` (${rec(more)})` : ''}`);
             }
             TF.push(out.join('\n'));
           }
@@ -2989,7 +3022,7 @@
               TF.push(`${tk(tid)} tonight: ~${f1(E)} threes on ~${f1(tries)} tries (${f1(100 * p3)}% — its own ${f1((100 * me.m3) / me.a3)}% on ${me.a3} tries pulled toward the league's ${f1(100 * Lp)}%; ${tk(d.teamIds[1 - i])} allows ${f1((100 * op.om3) / op.oa3)}%, which counts for little) · 10th–90th percentile ${Math.max(0, Math.round(E - z * sdv))}–${Math.round(E + z * sdv)} made: threes alone move ${tk(tid)}'s points by about ±${Math.round(3 * z * sdv)}`);
             });
           } catch (e) { note('A reading section crashed', `THREE-POINT VARIANCE & FREE THROWS (expected threes): ${errLine(e)}`); }
-          if (TF.length) L.push(`\n# THREE-POINT VARIANCE & FREE THROWS (basketball, each side's last games read in full: its 3P% game by game, how often it goes cold — under 25% / 20% — and its record and scoring when it does, how much of its scoring is threes; free-throw attempts drawn and conceded game by game; tonight's expected threes for each side and their 10th–90th percentile range — for the low end of team totals and the total, spreads against a side that lives on threes, threes made and free throws in team_stats)\n` + TF.join('\n'));
+          if (TF.length) L.push(`\n# THREE-POINT VARIANCE & FREE THROWS (basketball, each side's last games read in full: its 3P% game by game, how often it goes cold — under 25% / 20% — and its record and scoring when it does, how much of its scoring is threes; free-throw attempts drawn and conceded game by game; tonight's expected threes for each side and their 10th–90th percentile range — for the low end of team totals and the total, spreads against a side that lives on threes, threes made in team_stats; team_stats' free throws are the made ones — the made a game here, PACE & EFFICIENCY's MATCHUP for tonight)\n` + TF.join('\n'));
         } catch (e) { note('A reading section crashed', `THREE-POINT VARIANCE & FREE THROWS: ${errLine(e)}`); }
 
         // STEALS & ASSISTS SPREAD: how each side's steals and assists divide among its players
@@ -4012,8 +4045,10 @@
             parts.push(`${tk(tid)} (last ${rows.length}, minute by minute${rows.some(r => r.coarse) ? '; a few from the score timeline only' : ''}): went behind in ${tr}${tr ? ` — scored again in ${of(again, tr)}, 2+ after going behind in ${of(two, tr)}, levelled in ${lev}, won ${won}, drew ${drew}` : ''}`
               + ` · behind at 60' in ${b60}${b60 ? ` — scored again in ${of(b60s, b60)} (${f1(avg(b60g))} goals a match after 60'), took a point or more in ${b60l}` : ''} · ahead at 60' in ${a60}${a60 ? ` — conceded again in ${of(a60c, a60)}, won ${a60w}` : ''}`);
           }
-          // xG over the match (team box) in the games read in full: did out-creating the opponent bring the goals back?
-          const gs = deepOf(tid).filter(x => firstNum(x.sm.xG) != null && firstNum(x.so.xG) != null);
+          // xG over the match (team box) in the games read in full: did out-creating the opponent bring the goals back? (1.27: an all-zero
+          // box — Real's for a game it has no stats for — is no 0.00 xG: left out, as SHOTS, XG & XA BY PLAYER leaves it out; the line names
+          // its side when the minute-by-minute line above it isn't there — under 5 timelines, or none from Real's momentum)
+          const gs = deepOf(tid).filter(x => boxReal(x.full?.gameBoxScore?.teamBoxScores) && firstNum(x.sm.xG) != null && firstNum(x.so.xG) != null);
           if (gs.length >= 3) {
             const xf = gs.map(x => firstNum(x.sm.xG)), xa = gs.map(x => firstNum(x.so.xG));
             const mins = list => (list || []).flatMap(y => (y.minutes || []).map(minOrd)).filter(v => v != null).sort((a, b) => a - b); // (in order: 45'+2 before 46')
@@ -4026,7 +4061,7 @@
             }).filter(Boolean);
             const tb = behind.filter(b => b.fell != null), up = tb.filter(b => firstNum(b.x.sm.xG) >= firstNum(b.x.so.xG)), dn = tb.filter(b => firstNum(b.x.sm.xG) < firstNum(b.x.so.xG));
             const res = list => `scored again in ${list.filter(b => b.again).length} (2+ in ${list.filter(b => b.again >= 2).length}), avoided defeat in ${list.filter(b => b.x.us >= b.x.them).length}`;
-            parts.push(`  xG (last ${gs.length} read in full): ${f2(avg(xf))} a match for, ${f2(avg(xa))} against; out-created the opponent in ${gs.filter((x, i) => xf[i] > xa[i]).length}${tb.length ? ` · of the ${tb.length} it went behind in: ahead on xG over the match in ${up.length}${up.length ? ` — ${res(up)}` : ''}; behind on xG in ${dn.length}${dn.length ? ` — ${res(dn)}` : ''}` : ' · never went behind in these'}`);
+            parts.push(`${parts.length ? '  ' : `${tk(tid)} `}xG (last ${gs.length} read in full): ${f2(avg(xf))} a match for, ${f2(avg(xa))} against; out-created the opponent in ${gs.filter((x, i) => xf[i] > xa[i]).length}${tb.length ? ` · of the ${tb.length} it went behind in: ahead on xG over the match in ${up.length}${up.length ? ` — ${res(up)}` : ''}; behind on xG in ${dn.length}${dn.length ? ` — ${res(dn)}` : ''}` : ' · never went behind in these'}`);
           }
           if (parts.length) XC.push(parts.join('\n'));
         }
@@ -4908,7 +4943,7 @@
         // line; an opponent's strength is its standings record (regressed: (w + 4) / (games + 8)) — never a line
         const SCALE = { nba: 30, wnba: 30, ncaam: 40, ncaaw: 45 }[sport], HCA = HOOPS_MODEL[sport]?.home || 0, sgn = v => (v >= 0 ? '+' : '') + v.toFixed(1), f2 = v => f1(v, 2);
         for (const tid of d.teamIds) {
-          let n = 0; const s = { P: 0, myP: 0, oP: 0, pts: 0, opts: 0, fgm: 0, fga: 0, tpm: 0, fta: 0, oreb: 0, dreb: 0, to: 0, ofgm: 0, ofga: 0, otpm: 0, ofta: 0, ooreb: 0, odreb: 0, oto: 0, pot: 0 }, rows = [];
+          let n = 0; const s = { P: 0, myP: 0, oP: 0, pts: 0, opts: 0, fgm: 0, fga: 0, tpm: 0, fta: 0, ftm: 0, oreb: 0, dreb: 0, to: 0, ofgm: 0, ofga: 0, otpm: 0, ofta: 0, oftm: 0, ooreb: 0, odreb: 0, oto: 0, pot: 0 }, rows = [];
           for (const id of teamGames(tid)) {
             const [me, op] = sideBox(d.deep[id], tid);
             if (!me || !op) continue;
@@ -4917,7 +4952,7 @@
             const poss = hoopsPoss;
             n++; s.P += (poss(a) + poss(b)) / 2; s.myP += poss(a); s.oP += poss(b);
             s.pts += 2 * a.fgm + a.tpm + a.ftm; s.opts += 2 * b.fgm + b.tpm + b.ftm; s.pot += a.pot;
-            for (const k of ['fgm', 'fga', 'tpm', 'fta', 'oreb', 'dreb', 'to']) { s[k] += a[k]; s['o' + k] += b[k]; }
+            for (const k of ['fgm', 'fga', 'tpm', 'fta', 'ftm', 'oreb', 'dreb', 'to']) { s[k] += a[k]; s['o' + k] += b[k]; } // (1.27: ftm — team_stats' free throws are the made ones)
             const x = gmeta[id];
             rows.push({ id, home: x?.homeTeamId === tid, opp: x ? (x.homeTeamId === tid ? x.awayTeamId : x.homeTeamId) : null, P: (poss(a) + poss(b)) / 2, pts: 2 * a.fgm + a.tpm + a.ftm, opts: 2 * b.fgm + b.tpm + b.ftm });
           }
@@ -4956,13 +4991,16 @@
             const tA = ((torA * fA) / lg.tor) * poss, tH = ((torH * fH) / lg.tor) * poss;
             const potA = a.s.pot > 0 && a.s.oto > 0 ? a.s.pot / a.s.oto : null, potH = h.s.pot > 0 && h.s.oto > 0 ? h.s.pot / h.s.oto : null; // (points a side scores per turnover it forces; college boxes carry none)
             const ftA = (((a.s.fta / a.s.myP) * (h.s.ofta / h.s.oP)) / lg.ftp) * poss, ftH = (((h.s.fta / h.s.myP) * (a.s.ofta / a.s.oP)) / lg.ftp) * poss;
+            // (1.27) the made ones — what Real's box counts (fts made/tried; teamStatValue takes the made part), so what team_stats' free
+            // throws are graded and followed on: the tries × each side's own FT%, pulled toward the league's by 40 tries
+            const ftPct = x => (x.s.ftm + 40 * (lg.ft || 0.75)) / (x.s.fta + 40), fmA = ftA * ftPct(a), fmH = ftH * ftPct(h);
             const M = d.model?.pre?.final, coll = (t, tor) => (t >= 1.15 * tor * poss ? ' — a turnover collision' : '');
             PL.push(`MATCHUP tonight${both ? ' (schedule-adjusted ratings)' : ''}: pace ${tk(A)} ${f1(pa.v)}${pa.where} × ${tk(H)} ${f1(ph.v)}${ph.where} ÷ league ${f1(lg.pace)} → ${f1(poss)} possessions · ${tk(A)} offence ${f1(RA.O)} vs ${tk(H)}'s defence ${f1(RH.D)} → ${f1(oA)} (away −${f1(hh)}), ${tk(H)} ${f1(RH.O)} vs ${tk(A)}'s ${f1(RA.D)} → ${f1(oH)} (home +${f1(hh)}) → ${tk(A)} ${f1(ptA)} – ${tk(H)} ${f1(ptH)}, total ${f1(T)}${Number.isFinite(share1) ? ` (1st half ~${f1(T * share1)}, 2nd ~${f1(T * (1 - share1))} by their timelines)` : ''}${Number.isFinite(M) ? ` (SCORING MODEL ${f1(M)})` : ''}`
-              + ` · turnovers ${tk(A)} ${f1(tA)} (${tk(H)} forces ${f2(fA / lg.tor)}× the league)${coll(tA, torA)}, ${tk(H)} ${f1(tH)} (${tk(A)} forces ${f2(fH / lg.tor)}×)${coll(tH, torH)}${potA != null || potH != null ? ` → points off turnovers ${tk(A)} ${potA != null ? f1(tH * potA) : '-'}, ${tk(H)} ${potH != null ? f1(tA * potH) : '-'}` : ''} · free throws tried ${tk(A)} ${f1(ftA)}, ${tk(H)} ${f1(ftH)}`
+              + ` · turnovers ${tk(A)} ${f1(tA)} (${tk(H)} forces ${f2(fA / lg.tor)}× the league)${coll(tA, torA)}, ${tk(H)} ${f1(tH)} (${tk(A)} forces ${f2(fH / lg.tor)}×)${coll(tH, torH)}${potA != null || potH != null ? ` → points off turnovers ${tk(A)} ${potA != null ? f1(tH * potA) : '-'}, ${tk(H)} ${potH != null ? f1(tA * potH) : '-'}` : ''} · free throws tried ${tk(A)} ${f1(ftA)}, ${tk(H)} ${f1(ftH)} → made (team_stats' free throws: the tries × each side's FT%, its own pulled toward the league's) ${tk(A)} ${f1(fmA)} (${Math.round(100 * ftPct(a))}%), ${tk(H)} ${f1(fmH)} (${Math.round(100 * ftPct(h))}%)`
               + (Number.isFinite(M) && Math.abs(T - M) >= 6 ? ` — this and the SCORING MODEL differ by ${f1(Math.abs(T - M))} on the total: say in key_factors which you trust and why` : ''));
           }
         } catch (e) { note('A reading section crashed', `PACE & EFFICIENCY (matchup): ${errLine(e)}`); }
-        if (PL.length) L.push(`\n# PACE & EFFICIENCY (per 100 possessions, computed from the recent box scores; adjusted for the opponents' records when 6+ are known; the MATCHUP line multiplies the two sides together — possessions, each offence against the other's defence, turnovers and free throws expected)\n` + PL.join('\n'));
+        if (PL.length) L.push(`\n# PACE & EFFICIENCY (per 100 possessions, computed from the recent box scores; adjusted for the opponents' records when 6+ are known; the MATCHUP line multiplies the two sides together — possessions, each offence against the other's defence, turnovers and free throws expected: tried, and made — the made ones are team_stats' free throws)\n` + PL.join('\n'));
       }
 
       // minutes / ice time / role trend for the key players
@@ -5017,6 +5055,7 @@
         });
         if (UL.length) L.push(`\n# USAGE TREND (${sport === 'nfl' ? 'osnp = offensive snaps, rout = routes run, tgt = targets, car = carries, rair% = share of team air yards, ruyoe = rush yards over expected, pup% = QB pressured %' : 'targets and carries'})\n` + UL.join('\n'));
         const EL = [], PV = {}, college = sport === 'ncaaf';
+        let byOpp = false; // (1.27: the heading promises the by-opponent rows only when a side has one)
         // (pass attempts and carries of one side in one box: plays = the two together)
         const passRun = (full, team) => (full.playerBoxScores || []).filter(b => b.teamId === team).reduce((acc, b) => { const m = statMap(b.statValues); acc[0] += (parseStat(m['c/att']) || [0, 0])[1] || 0; acc[1] += firstNum(m.car) || 0; return acc; }, [0, 0]);
         for (const tid of d.teamIds) {
@@ -5038,7 +5077,7 @@
           if (college) try {
             const NM = { strong: 'strong', mid: 'average', small: 'smaller programs' }, op = d.teamIds.find(t => t !== tid), opHome = op === game.homeTeamId;
             const rows = ['strong', 'mid', 'small'].filter(k => byT[k]?.n >= 2 && byT[k].plays > 0 && byT[k].oplays > 0).map(k => `vs ${NM[k]} (${byT[k].n}g) ${(byT[k].yds / byT[k].plays).toFixed(1)} yds a play, allowed ${(byT[k].oyds / byT[k].oplays).toFixed(1)}`);
-            if (rows.length >= 2) EL[EL.length - 1] += `\n  by opponent: ${rows.join(' · ')} — tonight it faces ${(t => (t === 'mid' ? 'an average' : `a ${NM[t]}`))(tierOf(op, opHome ? game.homeTeamRank : game.awayTeamRank))} opponent`.replace('a smaller programs opponent', 'a smaller program');
+            if (rows.length >= 2) byOpp = true, EL[EL.length - 1] += `\n  by opponent: ${rows.join(' · ')} — tonight it faces ${(t => (t === 'mid' ? 'an average' : `a ${NM[t]}`))(tierOf(op, opHome ? game.homeTeamRank : game.awayTeamRank))} opponent`.replace('a smaller programs opponent', 'a smaller program');
           } catch (e) { note('A reading section crashed', `PER-PLAY EFFICIENCY (by opponent): ${errLine(e)}`); }
         }
         // (1.26) tonight's plays from both sides' tempo: its plays a game × the other side's opponents' plays a game ÷ the league's (every
@@ -5054,7 +5093,7 @@
             }
           }
         } catch (e) { note('A reading section crashed', `PER-PLAY EFFICIENCY (plays tonight): ${errLine(e)}`); }
-        if (EL.length) L.push(`\n# PER-PLAY EFFICIENCY (plays = pass attempts + carries; tonight's plays from both sides' tempo — × yards a play for team yards, × the pass rate for throws and runs${college ? '; by opponent: yards a play against each kind of opponent' : ''})\n` + EL.join('\n'));
+        if (EL.length) L.push(`\n# PER-PLAY EFFICIENCY (plays = pass attempts + carries; tonight's plays from both sides' tempo — × yards a play for team yards, × the pass rate for throws and runs${college && byOpp ? '; by opponent: yards a play against each kind of opponent' : ''})\n` + EL.join('\n'));
       }
 
       // hockey: goalies, special teams and shooting/save luck
@@ -5123,7 +5162,7 @@
               const head = `  ${tk(tid)} ${c.name} (${c.why})`;
               if (Lh.few) { if (/tonight|next up/.test(c.why)) PL2.push(`${head} — ${st.length ? `only ${st.length} start${st.length > 1 ? 's' : ''} read (${st.map(s => `${s.pc} pitches, ${s.outs} outs`).join('; ')})` : 'no start read'}: too few starts read for a leash`); continue; }
               const pcl = st.map(s => s.pc).join(', ');
-              let t = `${head} — last ${Lh.n} starts (newest first ${pcl} pitches${st.inferred ? '; starts inferred from pitch counts' : ''})${Lh.n === 3 ? ' (thin)' : ''}: ${f1(Lh.ppi)} pitches an inning, ${f1(Lh.ppb)} a batter, exits at ${Math.round(Lh.exit)} (${Math.round(Lh.lo)}–${Math.round(Lh.hi)}), 6+ IP in ${Lh.six}/${Lh.n}, most ${Lh.outsMax} outs → about ${f1(Lh.xOuts)} outs, ~${f1(Lh.xBF)} batters; at his own K rate (${Math.round(100 * Lh.kRate)}%) ~${f1(Lh.xK)} K`;
+              let t = `${head} — last ${Lh.n} starts (newest first ${pcl} pitches${st.inferred ? '; starts inferred from pitch counts' : ''})${Lh.n === 3 ? ' (thin)' : ''}: ${f1(Lh.ppi)} pitches an inning, ${f1(Lh.ppb)} a batter, exits at ${Math.round(Lh.exit)} (${Math.round(Lh.lo)}–${Math.round(Lh.hi)}), 6+ IP in ${Lh.six}/${Lh.n}, most ${Lh.outsMax} outs → about ${f1(Lh.xOuts)} outs, ~${f1(Lh.xBF)} batters; at his own K rate (${Math.round(100 * Lh.kRate)}%) ~${f1(Lh.xK)} K${sport === 'mlb' ? ' (before the matchup — STRIKEOUT MATCHUP\'s K replaces this where it lists him)' : ''}`;
               if (Lh.tight) t += ` · leash tight (${Lh.tight}): about ${Lh.cap} pitches`;
               if (col) { // weekend / midweek: the leash by kind when each has 2+ starts
                 const by = { weekend: [], midweek: [] };
@@ -5798,15 +5837,15 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
 - player_projections: for every player likely to play meaningful minutes on both teams, his FULL Real box-score line — every column of the line that fits him under REAL'S STAT LINES in the briefing (keepers/goalies/pitchers have their own line), in Real's order and named exactly like Real (capitals: MIN, PTS, REB, … / GOAL, SOT, PASS, …). Made/attempted columns (FG 5/11, 3FG, FTS, PASS 23/30, C/ATT): value = made and att = attempted. % columns: the percentage. MIN = minutes; +/- = plus-minus; ratings and expected-stat columns (XG, XA, …) as Real shows them. Don't skip columns. For each stat give value = your expected number for this game, plus (for the main counting stats at least) low and high = a realistic range for this game (roughly the 10th and 90th percentile — how far it can swing given his recent game-to-game spread, role and matchup).
 - Use every section: TEAM STRENGTH ranks, TEAM SPLITS, DEFENSE VS POSITION (props), player splits (venue, vs this opponent), STANDINGS & STRENGTH OF SCHEDULE (how good the teams they beat or lost to were; playoff/relegation stakes), WITH / WITHOUT (how the team and teammates changed when a key player sat — the best guide to tonight when someone is out), REAL POWER RATINGS (7-day = current form), TEAM BOX AVERAGES, PACE & EFFICIENCY and the four factors (basketball), MINUTES/ICE TIME & ROLE TREND, SHOT PROFILE (basketball), USAGE TREND and PER-PLAY EFFICIENCY (football: snaps, routes, targets, air-yard share, yards per play), GOALIES, SPECIAL TEAMS & LUCK (hockey: who's in net and his form, power play/penalty kill, PDO), PITCHING STAFF & PARK (baseball: recent starters and rotation order, tired bullpens, run scoring at this park), PLATE APPEARANCES and CONTACT QUALITY (baseball), FINISHING & KEEPING LUCK (soccer: goals vs xG), GAME FLOW and HEAD-TO-HEAD (slow starts, late surges, who scores first, comebacks, scoring windows, momentum), rest, period scoring.
 - period_points: your projected score for each part of the game that markets are made on, adding up to projected_points — soccer "H1", "H2"; basketball "Q1"–"Q4" (men's college: "H1", "H2"); football "Q1"–"Q4"; hockey "P1"–"P3"; baseball "I1" (the first inning), "F5" (innings 1–5 together), "L4" (innings 6–9); tennis one entry per set you expect ("S1", "S2"…: games won by each player). Build them from SCORING BY STRETCH, PLAY BY PLAY by period, GOALS: WHEN THEY COME, HALVES & LEAD SWINGS, SCORING BURSTS, LATE GOALS & EMPTY NETS (hockey's 3rd period) and each side's first-half / second-half habits — not by splitting the final evenly. In-game: parts already played carry their real score, the part being played and those to come carry your projection.
-- team_stats: each side's projected team numbers that markets count, named exactly like this — soccer: corners, cards, shots, shots on target, tackles; basketball: threes, rebounds, assists, turnovers, steals, blocks, fouls, free throws; football: touchdowns (every one the team scores), sacks and interceptions (made by its defence), turnovers (the ones it gives away), first downs, rushing yards, passing yards, total yards, penalties; hockey: shots on goal, hits, blocked shots, penalty minutes; baseball: hits, strikeouts (by its pitchers), walks (drawn by its batters), home runs, stolen bases; tennis: aces, double faults, breaks of serve, games won. (For team sports these are the ones Real's box score counts, so a pick on them can be followed live and graded — don't add others.) value = expected for this game, low / high = roughly its 10th and 90th percentile. Use TEAM BOX AVERAGES (for and allowed), the play-by-play sections and the in-depth sections below. In-game: full-game numbers including what has already happened.
+- team_stats: each side's projected team numbers that markets count, named exactly like this — soccer: corners, cards, shots, shots on target, tackles; basketball: threes, rebounds, assists, turnovers, steals, blocks, fouls, free throws (MADE, never tried: Real's box gives fts as made/tried and counts the made ones); football: touchdowns (every one the team scores), sacks and interceptions (made by its defence), turnovers (the ones it gives away), first downs, rushing yards, passing yards, total yards, penalties; hockey: shots on goal, hits, blocked shots, penalty minutes; baseball: hits, strikeouts (by its pitchers), walks (drawn by its batters), home runs, stolen bases; tennis: aces, double faults, breaks of serve, games won. (For team sports these are the ones Real's box score counts, so a pick on them can be followed live and graded — don't add others.) value = expected for this game, low / high = roughly its 10th and 90th percentile. Use TEAM BOX AVERAGES (for and allowed), the play-by-play sections and the in-depth sections below. In-game: full-game numbers including what has already happened.
 - market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win; UFC: the fight going the distance, each fighter to win inside the distance, a finish in round 1. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest — soccer's draw and both teams to score from XG & COMEBACKS too, a penalty from PENALTIES & SET-PIECE TAKERS, a clean sheet from KEEPERS VS EXPECTED; hockey's power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS; tennis's tiebreak, deciding set, first set and straight sets from SETS & TOTAL GAMES MODEL first; UFC's from GAME FLOW's distance line; in-game, leave out anything already settled.
 - IN-DEPTH SECTIONS — every one feeds named projections; use each where it applies and let it move the numbers:
-  · Any sport — WEATHER, VENUE & OFFICIALS: totals, team totals, passing / kicking / home-run numbers (wind, cold, rain, a roof). STAKES & SETTING: the winner and minutes (play-off rotations, pre-season rest, elimination games, rankings). RESULTS PROFILE: how often each side's games are close, lopsided, high or low — spreads, totals, team totals, market_reads. TRAVEL & SCHEDULE SQUEEZE: tired legs — late scoring, minutes, rotation. MINUTES WATCH: set every player's MIN from it first (limits after a return, ceilings, minutes lost in one-sided games); every counting stat in player_projections follows the minutes. PLAYER PROFILES: age, size, stronger foot or hand, experience (older legs on a back-to-back, height for rebounds / headers / the serve, the hand for left / right match-ups). REAL'S PLAY TAGS and REAL'S BADGES: how Real itself labels each side's plays and performances — check every projection that depends on HOW a side plays.
+  · Any sport — WEATHER, VENUE & OFFICIALS: totals, team totals, passing / kicking / home-run numbers (wind, cold, rain, a roof). STAKES & SETTING: the winner and minutes (play-off rotations, pre-season rest, elimination games, rankings). RESULTS PROFILE: how often each side's games are close, lopsided, high or low — spreads, totals, team totals, market_reads. TRAVEL & SCHEDULE SQUEEZE: tired legs — late scoring, minutes, rotation. MINUTES WATCH: set every player's MIN from it first (limits after a return, ceilings, minutes lost in one-sided games) — in an in-game basketball reading MINUTES FROM HERE sets MIN for the players it lists instead; every counting stat in player_projections follows the minutes. PLAYER PROFILES: age, size, stronger foot or hand, experience (older legs on a back-to-back, height for rebounds / headers / the serve, the hand for left / right match-ups). REAL'S PLAY TAGS and REAL'S BADGES: how Real itself labels each side's plays and performances — check every projection that depends on HOW a side plays.
   · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers), XG & COMEBACKS (how often each side scores again, levels or scores twice after going behind, behind or ahead at 60', split by whether it out-created the leader on xG: the draw, double chance, both teams to score, the trailing side's goals; live, a side behind with 2x the leader's xG scores again far more often than one behind and out-created), TRAILING-SIDE PRESSURE (shots, shots on target and xG per 15 minutes by the score, for and against: shots and shots-on-target lines and the trailing side's goals; in-game, project the rest from tonight's score state, not the match average), PENALTIES & SET-PIECE TAKERS (who takes penalties and scores them, penalties won and conceded, set-piece and header goals by player: anytime scorer and shots of the taker, the penalty read), KEEPERS VS EXPECTED (goals conceded against the xGOT of the shots each keeper faced, saves and shots on target faced: saves, goals against, clean sheets, the total — a keeper far above expected comes back toward it). Also in soccer: SHOTS, XG & XA BY PLAYER (each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the team's in the matches he played: shots and shots-on-target props = his rate × the minutes you give him, moved by the team's projected shots in team_stats; anytime scorer from his npxG plus the penalty taker's share; assists from xA and big chances created; a player out tonight hands his share to whoever starts in his place); SUBSTITUTIONS also gives each starter's minutes a start — full 90s, when he usually comes off: set his MIN in player_projections from it, and his shots, passes and tackles with it; on a quick turnaround (TRAVEL & SCHEDULE SQUEEZE) lean toward his shorter games — and what the regular subs produce off the bench (a regular impact sub is a live scorer late: his output off the bench is listed); TRAILING-SIDE PRESSURE's corners line turns the same score-state lift into corners — team_stats corners, and in-game the corners still to come at tonight's state (an estimate from the shots: Real's feed has no corner plays); PENALTIES & SET-PIECE TAKERS' Tonight line (each side's chance of a penalty and of one in the match, pulled toward the league's base rate) is the base rate for the "a penalty" read — add the taker's penalty goals to his goals in player_projections, none when he is not in tonight's XI.
-  · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more), HALVES & LEAD SWINGS (1st half against 2nd, how much a lead at the half or a big late lead shrinks, the 2nd half when behind: period_points, half lines, the spread when one side projects well ahead, live reads at the break), MINUTES BY GAME SCRIPT (minutes when the side wins or loses by 20+ and in games within 6: set MIN for the script you project — a likely blowout cuts the starters' minutes and every counting stat with them and lifts the bench's; one-game buckets are small samples), THREE-POINT VARIANCE & FREE THROWS (how often a side goes cold from three and what it scores then, free throws drawn and conceded: the low end of team totals and the total, low/high ranges, threes and free throws in team_stats), STEALS & ASSISTS SPREAD (whose share of the team's steals and assists: steals and assists props, and who takes a missing player's share). Also in basketball: the SCORING MODEL's one-sided-game chance is how likely the starters sit the 4th — weigh MIN (MINUTES BY GAME SCRIPT), bench props and the 4th-quarter / 2nd-half lines by it; MINUTES BY GAME SCRIPT's after-the-3rd rows show best when starters sit — weigh them by that chance (its "about N tonight" figure) when you set MIN, and live, a 15+ margin going into the 4th = use the 15+ row; MINUTES FROM HERE (live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — in an in-game reading set MIN from it, and scale what he adds from here by those minutes, not by the time left); FOUL LOAD (who gets into foul trouble and the minutes it costs — trim MIN for a foul-prone big, more so against a side that draws many free throws); WITH / WITHOUT's role split for a player out with no game without him on file is an estimate from positions and minutes — move MIN toward it, and the usage it doesn't cover goes mostly to the top scorers; REBOUND & ASSIST CHANCES (rebounds and assists follow the chances — his share on the floor × the minutes you give him × tonight's factor, the opponent's misses for rebounds, his side's made baskets for assists: rebounds / assists props, PRA, team rebounds and assists in team_stats); SHOOTING VS VOLUME (points, threes and PRA props: start a scorer's PTS from his volume line — shots and free throws per minute hold, a hot or cold shooting stretch is mostly noise; move off it only for a role change MINUTES WATCH or WITH / WITHOUT shows); THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes — start his MIN and per-minute numbers here, what his side gets from his position, not from his short log; keep his range wide); THREE-POINT VARIANCE & FREE THROWS' expected threes tonight is the centre for threes in team_stats, and its range is most of the team total's range; HALVES & LEAD SWINGS' league line is the base rate when a side's own games are few — for H1 in period_points the half-time margin ≈ the projected margin × the share in the league line, more than half in a projected rout; PACE & EFFICIENCY's MATCHUP line (possessions from both sides' pace, each offence against the other's defence, schedule-adjusted when it says so, turnovers and free throws expected) is a second estimate of the total and team totals beside the SCORING MODEL, and the base for turnovers and free throws in team_stats — possessions are the opportunities behind every counting prop; REST & SCHEDULE on a back-to-back's second night or a 3rd game in 4 nights lists each key player's own record on such nights — a "rest risk HIGH" player may sit: lower his MIN and weight the WITH / WITHOUT lines unless INJURIES / STATUS says he plays; SCORING BASELINE in college sets conference games apart from non-conference ones — when tonight is a conference game, lean on the conference row (familiar opponents, tighter margins), not a season average padded by non-conference mismatches.
-  · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets — NFL with targets a route and route share, which say more about next week's looks than the share itself; college from the play-by-play — and each back's share of the carries: receptions, receiving and rushing yards, anytime touchdowns; when a pass-catcher or back is out, start from the 'without' line — the games he missed first, else the estimate), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks). Also in football: SITUATIONAL FOOTBALL splits the turnover margin into interceptions and fumbles with the fumble-recovery rate — recoveries are close to a coin flip, so lean on the expected margin (at an even split of loose balls), not the actual one, for spreads, winners and turnover numbers; and gives the sack rate per dropback and pressure for and against, and tonight's matchup: team sacks, a quarterback's yards and completions; QUARTERBACK STARTS (who started each recent game and how the offence did under each: when tonight's quarterback is not the usual starter, start the team total, spread, passing props and the receivers' shares from his games — or, with none, lower them and widen the ranges — not from the season's averages); RED-ZONE TOUCHES (who gets the carries and targets inside the 20 and the 10: anytime-touchdown props and team touchdowns — a goal-line back's or a big receiver's share there matters more than his yards; scale it by the red-zone trips in DOWN BY DOWN and the opponent's red-zone defence); PER-PLAY EFFICIENCY's plays tonight from both sides' tempo: × yards a play for team yards, × the pass rate for attempts — every yardage prop starts from it, then GAME SCRIPT moves the split; (college) PER-PLAY EFFICIENCY by opponent: start yardage from the row for tonight's kind of opponent — numbers piled up on smaller programs overstate an offence.
+  · Basketball — STARTERS, BENCH & ROTATION (tonight's five against the usual five; who absorbs a missing starter's minutes and shots; a thin bench on a back-to-back), THREES, FREE THROWS & WHERE POINTS COME FROM (three-point volume and how much it swings sets how wide the total's range is; an opponent's 3P% drifts back to the league's; free-throw rate and fouls), CLOSE GAMES and CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE (the winner when it projects close, late fouling in the total, who takes the last shots, assists), FOUL TROUBLE RIGHT NOW (live: fewer minutes for a player in foul trouble; fouled out = nothing more), HALVES & LEAD SWINGS (1st half against 2nd, how much a lead at the half or a big late lead shrinks, the 2nd half when behind: period_points, half lines, the spread when one side projects well ahead, live reads at the break), MINUTES BY GAME SCRIPT (minutes when the side wins or loses by 20+ and in games within 6: pre-game, set MIN for the script you project — a likely blowout cuts the starters' minutes and every counting stat with them and lifts the bench's; one-game buckets are small samples), THREE-POINT VARIANCE & FREE THROWS (how often a side goes cold from three and what it scores then, free throws drawn and conceded — attempts, with the made a game beside them: the low end of team totals and the total, low/high ranges, threes in team_stats), STEALS & ASSISTS SPREAD (whose share of the team's steals and assists: steals and assists props, and who takes a missing player's share). Also in basketball: the SCORING MODEL's one-sided-game chance is how likely the starters sit the 4th — weigh MIN (pre-game, MINUTES BY GAME SCRIPT), bench props and the 4th-quarter / 2nd-half lines by it; MINUTES BY GAME SCRIPT's after-the-3rd rows show best when starters sit — pre-game, weigh them by that chance (its "about N tonight" figure) when you set MIN; MINUTES FROM HERE (live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — in an in-game reading it sets MIN for every player it lists, a 15+ margin going into the 4th included (its garbage-time cut is that blowout): MINUTES BY GAME SCRIPT's rows — the 15+ row, an in-game "about N tonight" — and MINUTES WATCH then only check the size of its cut, and set MIN only for a player it doesn't list; scale what he adds from here by those minutes, not by the time left); FOUL LOAD (who gets into foul trouble and the minutes it costs — trim MIN for a foul-prone big, more so against a side that draws many free throws); WITH / WITHOUT's role split for a player out with no game without him on file is an estimate from positions and minutes — move MIN toward it, and the usage it doesn't cover goes mostly to the top scorers; REBOUND & ASSIST CHANCES (rebounds and assists follow the chances — his share on the floor × the minutes you give him × tonight's factor, the opponent's misses for rebounds, his side's made baskets for assists: rebounds / assists props, PRA, team rebounds and assists in team_stats); SHOOTING VS VOLUME (points, threes and PRA props: start a scorer's PTS from his volume line — shots and free throws per minute hold, a hot or cold shooting stretch is mostly noise; move off it only for a role change MINUTES WATCH or WITH / WITHOUT shows); THIN-SAMPLE PLAYERS (a player with under 5 games or 80 minutes — start his MIN and per-minute numbers here, what his side gets from his position, not from his short log; keep his range wide); THREE-POINT VARIANCE & FREE THROWS' expected threes tonight is the centre for threes in team_stats, and its range is most of the team total's range; HALVES & LEAD SWINGS' league line is the base rate when a side's own games are few — for H1 in period_points the half-time margin ≈ the projected margin × the share in the league line, more than half in a projected rout; PACE & EFFICIENCY's MATCHUP line (possessions from both sides' pace, each offence against the other's defence, schedule-adjusted when it says so, turnovers and free throws expected) is a second estimate of the total and team totals beside the SCORING MODEL, and the base for turnovers in team_stats and for free throws there — its "made" figure, never the tried one — possessions are the opportunities behind every counting prop; REST & SCHEDULE on a back-to-back's second night or a 3rd game in 4 nights lists each key player's own record on such nights — a "rest risk HIGH" player may sit: lower his MIN and weight the WITH / WITHOUT lines unless INJURIES / STATUS says he plays; SCORING BASELINE in college sets conference games apart from non-conference ones — when tonight is a conference game, lean on the conference row (familiar opponents, tighter margins), not a season average padded by non-conference mismatches.
+  · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets — NFL with targets a route and route share, which say more about next week's looks than the share itself; college from the play-by-play — and each back's share of the carries: receptions, receiving and rushing yards, anytime touchdowns; when a pass-catcher or back is out, start from the 'without' line — the games he missed first, else the estimate), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks). Also in football: SITUATIONAL FOOTBALL splits the turnover margin into interceptions and fumbles with the fumble-recovery rate — recoveries are close to a coin flip, so lean on the expected margin (at an even split of loose balls), not the actual one, for spreads, winners and turnover numbers; and gives the sack rate per dropback and pressure for and against, and tonight's matchup: team sacks, a quarterback's yards and completions; QUARTERBACK STARTS (who started each recent game and how the offence did under each: when tonight's quarterback is not the usual starter, start the team total, spread, passing props and the receivers' shares from his games — or, with none, lower them and widen the ranges — not from the season's averages); RED-ZONE TOUCHES (who gets the carries and targets inside the 20 and the 10: anytime-touchdown props and team touchdowns — a goal-line back's or a big receiver's share there matters more than his yards; scale it by the red-zone trips in DOWN BY DOWN and the opponent's red-zone defence); PER-PLAY EFFICIENCY's plays tonight from both sides' tempo: × yards a play for team yards, × the pass rate for attempts — every yardage prop starts from it, then GAME SCRIPT moves the split; (college) PER-PLAY EFFICIENCY's by-opponent row, where a side has one: start yardage from the row for tonight's kind of opponent — numbers piled up on smaller programs overstate an offence.
   · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow.
-  · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK. Also in baseball: PITCHING STAFF & PARK also gives each starter's leash (pitches per inning, usual exit pitch count, 6+ IP share, the outs and batters they imply; a tight leash after a short start or a return caps it) — set every starting pitcher's IP / outs, batters faced, strikeouts, hits and walks allowed from it, and give the bullpen the innings that are left (late innings, F5 against the full game); its bullpen line says who is likely out or limited tonight (pitched the last two days, 30+ pitches yesterday, 3 of 4 days) and how the available pen's ERA compares with the whole pen's — a worn pen adds runs in the late innings: the total, team totals, the full game against the F5, and the winner when it projects close; STRIKEOUT MATCHUP (MLB: each starter's strikeout rate met with the opposing nine's rate against his hand, times the batters his leash gives him — start every starting pitcher's K in player_projections, and team_stats strikeouts (by its pitchers), there; a line-up not yet confirmed is last game's nine, so check LINEUP INFO); WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters; midweek games are often bullpen days with more runs and wider ranges — use tonight's row for the total, team totals, F5, the winner and the starters' outs and strikeouts); in LEFT / RIGHT SPLITS, PITCH MIX & CONTACT a starter's fastball down 1.5+ mph from his earlier outings, or fading 2+ mph within tonight's game, means fewer strikeouts and an earlier exit: lower his K and outs, and lift the other side's runs a little — live, it is the first sign he is tiring.
+  · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK. Also in baseball: PITCHING STAFF & PARK also gives each starter's leash (pitches per inning, usual exit pitch count, 6+ IP share, the outs and batters they imply; a tight leash after a short start or a return caps it) — set every starting pitcher's IP / outs, batters faced, hits and walks allowed from it — and his strikeouts from its own-K-rate figure only in college baseball or for an MLB starter STRIKEOUT MATCHUP doesn't list — and give the bullpen the innings that are left (late innings, F5 against the full game); its bullpen line says who is likely out or limited tonight (pitched the last two days, 30+ pitches yesterday, 3 of 4 days) and how the available pen's ERA compares with the whole pen's — a worn pen adds runs in the late innings: the total, team totals, the full game against the F5, and the winner when it projects close; STRIKEOUT MATCHUP (MLB: each starter's strikeout rate met with the opposing nine's rate against his hand, times the batters his leash gives him — start every starting pitcher's K in player_projections, and team_stats strikeouts (by its pitchers), there — its matchup K replaces the leash's own-K-rate figure; a line-up not yet confirmed is last game's nine, so check LINEUP INFO); WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters; midweek games are often bullpen days with more runs and wider ranges — use tonight's row for the total, team totals, F5, the winner and the starters' outs and strikeouts); in LEFT / RIGHT SPLITS, PITCH MIX & CONTACT a starter's fastball down 1.5+ mph from his earlier outings, or fading 2+ mph within tonight's game, means fewer strikeouts and an earlier exit: lower his K and outs, and lift the other side's runs a little — live, it is the first sign he is tiring.
   · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, games a match and how close the sets run, tiebreaks, deciding sets, form on this surface, the record after winning and after losing the 1st set, meetings set by set; recent results with each opponent's rank and how the player does against opponents ranked like tonight's; and each player's load — days since his last match, sets and time on court in the last days, a match he retired from — fatigue matters late in long tournaments and in deciding sets) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults — hold, break and break-point rates come from every point; first serve, aces and double faults from the notable games only): the winner, the set score, total games, tiebreaks, aces, breaks of serve. SETS & TOTAL GAMES MODEL is the script's own maths from both players' complete hold, break and point rates: start the winner, the set score, total games, a tiebreak, a deciding set and the first-set winner from it, then move it for surface, form, load and the meetings in MATCH SET-UP; live it starts from the score.
   · UFC — GAME FLOW's distance line (each fighter's distance share and how his fights ended, the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time — Real's card gives the scheduled rounds; live, the finish chance from the round being fought): go the distance, method, round, each fighter inside the distance; STRIKES & TAKEDOWNS PER MINUTE (each fighter's career rates on Real met tonight × the expected fight time, and if it goes the distance): significant-strike and takedown projections; FIGHTERS' layoff (a year out is a long layoff): the winner, a finish.
   · Golf — RECENT FORM (each contender's last events: finishes, cuts, top-10s, a weighted average finish): with the ranking, the base for the winner, top-N and finishing positions.
@@ -6893,12 +6932,13 @@ Answer with the JSON object described by the response format.`;
   const fixCover = (name, sport, from = 0) => { const k = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(); return (k && FIX_BUILT.find(b => b.sports.has(sport) && (k === b.to ? b.since > from : b.re.test(k)))?.to) || null; }; // ("SCORING BURSTS" is an alias of its own section too: the name itself goes by `since` alone)
   /** Moves a record's asks that a built section now covers (FIX_BUILT) into "would have warned" under that section, their counts kept,
    *  so the 🔧 report and the next readings stop asking for what is built. Run on every load (getLearn): an alias is moved whenever it
-   *  turns up; a section's own name only by the rows newer than the record's mark (L.fix.v), so a take-deeper ask is never moved. Returns
+   *  turns up; a section's own name only by the rows newer than the record's mark (L.fix.v, and since 1.27 the higher of it and L.fix.built — a tab
+   *  still on 1.26.x writes v back to its own FIX_BUILT_V 1 and keeps `built` as it is), so a take-deeper ask is never moved. Returns
    *  the names moved. */
   function fixBuilt(L, sport) {
     const F = L?.fix;
     if (!F) return [];
-    const moved = [], into = new Set(), from = +F.v || 0;
+    const moved = [], into = new Set(), from = Math.max(+F.v || 0, +F.built || 0); // (1.27: `built` — a tab still on 1.26.x writes v back to its own 1, never `built`)
     for (const [name, e] of Object.entries(F.add || {})) {
       const to = fixCover(name, sport, from);
       if (!to) continue;
@@ -6909,7 +6949,7 @@ Answer with the JSON object described by the response format.`;
     }
     const ent = Object.entries(F.warned || {}); // (at most 80 names, as noteFix keeps them — never the ones just moved in)
     if (into.size && ent.length > 80) F.warned = Object.fromEntries(ent.sort((x, y) => into.has(y[0]) - into.has(x[0]) || y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 80));
-    F.v = FIX_BUILT_V;
+    F.v = F.built = FIX_BUILT_V;
     return moved;
   }
   /** The saved record for a sport. A record from before the finer bands is rebuilt once, from every graded reading still saved. */
@@ -6927,9 +6967,9 @@ Answer with the JSON object described by the response format.`;
     }
     L.calibV = CALIB_V;
     if (L.fix) { // (1.25: the asks for readings built since go to the section that covers them — on every load, so one an old tab wrote later goes too; saved only when something moved or the mark was behind)
-      const v0 = +L.fix.v || 0; let moved = [];
+      const v0 = Math.max(+L.fix.v || 0, +L.fix.built || 0), b0 = +L.fix.built || 0; let moved = []; // (1.27: the mark is the higher of the two — see fixBuilt; saved once with `built` so a 1.26.x tab's write can't take it back)
       try { moved = fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
-      if (moved.length || v0 < FIX_BUILT_V) { L.fix.v = FIX_BUILT_V; gs(learnKey(sport), L); }
+      if (moved.length || v0 < FIX_BUILT_V || b0 < FIX_BUILT_V) { L.fix.v = L.fix.built = FIX_BUILT_V; gs(learnKey(sport), L); }
     }
     return L;
   }
@@ -7434,7 +7474,7 @@ Answer with the JSON object described by the response format.`;
    *  and asked for again — under its own name or one FIX_BUILT reads as it — stays an ask, filed under the section's name (to take it
    *  deeper). */
   function noteFix(L, m, saved = null, sport = saved?.sport) {
-    const F = (L.fix ||= { misses: 0, warned: {}, add: {}, v: FIX_BUILT_V }), at = Date.now(), pick = clip(String(m?.pick || ''), 90);
+    const F = (L.fix ||= { misses: 0, warned: {}, add: {}, v: FIX_BUILT_V, built: FIX_BUILT_V }), at = Date.now(), pick = clip(String(m?.pick || ''), 90);
     const as = INDIVIDUAL.has(saved?.sport) ? 'PLAYER' : 'TEAM', words = sideWords(saved?.names), sections = Array.isArray(saved?.sections) ? saved.sections : null;
     F.misses++;
     const keep = (k, name, add) => { const e = (F[k][name] ||= { n: 0 }); e.n++; e.last = pick; e.at = at; if (add) e.what = add; const ent = Object.entries(F[k]); if (ent.length > 80) F[k] = Object.fromEntries([...ent.filter(([x]) => x !== name).sort((x, y) => y[1].n - x[1].n || (y[1].at || 0) - (x[1].at || 0)).slice(0, 79), [name, e]]); };
@@ -7456,7 +7496,9 @@ Answer with the JSON object described by the response format.`;
       const name = readingKey((at0 > 0 ? ad.slice(0, at0) : ad).replace(/^(NEW|ENHANCE|ENHANCED|ADD|DEEPER)\b\s*/i, ''), words, as) || 'A NEW READING', what = clip(at0 > 0 ? ad.slice(at0).replace(/^\s*[:—–-]\s*/, '') : ad, 170);
       if (name !== as && name.replace(/[^A-Z]/g, '').length >= 2) {
         const cov = fixCover(name, sport), was = sections?.includes(name) ? name : cov && sections?.includes(cov) ? cov : null; // (in that briefing: take it deeper, under the section's own name)
-        if (was) keep('add', was, what); else if (!cov) keep('add', name, what); else if (cov !== warnedTo) keep('warned', cov); // (built since: weigh that section more — not twice for one miss)
+        if (was) keep('add', was, what);
+        else if (!cov && livePart(name, sport)) { if (name !== warnedTo) keep('warned', name); } // (1.27: a part only some briefings have — an in-game one, a block inside MINUTE BY MINUTE — exists: "would have warned", as the reading branch counts it, never one to build; once a miss)
+        else if (!cov) keep('add', name, what); else if (cov !== warnedTo) keep('warned', cov); // (built since: weigh that section more — not twice for one miss)
       }
     }
   }

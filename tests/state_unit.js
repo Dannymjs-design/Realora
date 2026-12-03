@@ -372,7 +372,8 @@ Date.now = () => realNow() + skew;
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
   }
   // (1.26 review) football: the one-time re-read must never put a thinner summary in place of a full one — a feed of Real's top plays only
-  // (what a signed-out read may get) keeps the saved summary (130 plays), leaves it unmarked, and the next reading asks again
+  // (what a signed-out read may get) keeps the saved summary (130 plays). 1.27: and marks it thin — the next reading the same day doesn't ask
+  // again (it did on every reading: up to 12 GETs a reading), a day later it asks once more, and after a second thin answer never again
   {
     const store = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test' } }, asked = [], methods = new Set(), sport = 'nfl';
     const full = { a: A, h: 901, P: 4, S: { a: { c: {}, pts: [7, 7, 0, 7], v: { Rush: [70, 0], PassCompleted: [60, 0] } }, h: { c: {}, pts: [0, 3, 7, 7], v: { Rush: [55, 0], PassCompleted: [50, 0] } } }, pl: {}, ended: true, sc: [], tg: {}, x: { a: {}, h: {} } };
@@ -391,10 +392,16 @@ Date.now = () => realNow() + skew;
     store[`pbp2:${sport}:101`] = JSON.stringify(full); store.flowidx = JSON.stringify([`pbp2:${sport}:101`]);
     const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x) && /\/games\/101\//.test(x)).length;
     const d1 = await R.collect(1, sport, () => {}), n1 = feeds(), kept = JSON.parse(store[`pbp2:${sport}:101`]);
-    asked.length = 0; await R.collect(1, sport, () => {}); const n2 = feeds();
-    check('nfl: a re-read of a full saved summary (235 plays) that comes back with Real\'s top plays only (4) keeps the saved one for the reading and in storage, unmarked (no pv)',
-      n1 === 1 && kept.pv === undefined && kept.S.a.v.Rush[0] === 70 && d1?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70, { n1, pv: kept.pv, used: d1?.extra?.pbp?.[101]?.S?.a?.v });
-    check('…the next reading asks for it again (one GET), and the problem log says so once', n2 === 1 && Object.values(R.diag.items || {}).some(it => /re-read was thinner than the one saved/.test(it.kind) && /nfl game 101: 4 plays against 235/.test(it.detail)), { n2, kinds: Object.values(R.diag.items || {}).map(it => it.kind) });
+    asked.length = 0; const d2 = await R.collect(1, sport, () => {}); const n2 = feeds();
+    check('nfl: a re-read of a full saved summary (235 plays) that comes back with Real\'s top plays only (4) keeps the saved one for the reading and in storage — no pv (it lacks the newer fields), marked thin once (1.27)',
+      n1 === 1 && kept.pv === undefined && kept.thin === 1 && kept.thinAt > 0 && kept.S.a.v.Rush[0] === 70 && d1?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70, { n1, pv: kept.pv, thin: kept.thin, used: d1?.extra?.pbp?.[101]?.S?.a?.v });
+    check('…(1.27) the next reading the same day asks for none of it again (it did on every reading) and uses the saved one; the problem log says so once', n2 === 0 && d2?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70 && Object.values(R.diag.items || {}).filter(it => /re-read was thinner than the one saved/.test(it.kind) && /nfl game 101: 4 plays against 235/.test(it.detail)).length === 1, { n2, kinds: Object.values(R.diag.items || {}).map(it => it.kind) });
+    const dayLater = () => { const c = JSON.parse(store[`pbp2:${sport}:101`]); c.thinAt -= 864e5 + 60000; store[`pbp2:${sport}:101`] = JSON.stringify(c); };
+    dayLater(); asked.length = 0; await R.collect(1, sport, () => {}); const n3 = feeds(), kept3 = JSON.parse(store[`pbp2:${sport}:101`]);
+    check('…a day later it is asked for once more (one GET) — still thin: kept, marked a second time, still no pv', n3 === 1 && kept3.thin === 2 && kept3.pv === undefined && kept3.S.a.v.Rush[0] === 70, { n3, thin: kept3.thin });
+    dayLater(); asked.length = 0; const d4 = await R.collect(1, sport, () => {}); const n4 = feeds();
+    asked.length = 0; await R.collect(1, sport, () => {}); const n5 = feeds();
+    check('…after two thin answers it is kept for good: no GET a day later, nor after', n4 === 0 && n5 === 0 && d4?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70, { n4, n5 });
     check('nfl (thin re-read): GET only', methods.size === 1 && methods.has('GET'), [...methods]);
   }
   // run(): with the score, box, plays and flow read again before Claude reads, a soccer / hockey game's all-plays feed is read once more too

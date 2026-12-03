@@ -108,6 +108,7 @@ const xOuts = Math.min(20, 0.5 * (sumO / 8) + 0.5 * ((94 / ppi) * 3)), xBF = (xO
   check('fewer than 3 starts → no expectation', S.leashOf(st.slice(0, 2)).few === true && S.leashOf(st.slice(0, 2)).xOuts === undefined);
   const ps = sec(S.brief(mkD()), 'PITCHING STAFF & PARK'), l1 = line(ps, / {2}MIL J\. Misiorowski[^\n]*/);
   check('PITCHING STAFF & PARK: his leash line (a key player), the numbers above in words', has(l1, `MIL J. Misiorowski (a key player) — last 8 starts (newest first ${PCS.join(', ')} pitches; starts inferred from pitch counts): ${f1(ppi)} pitches an inning, ${f1(sumP / sumBF)} a batter, exits at 93 (90–98), 6+ IP in 5/8, most 20 outs → about ${f1(xOuts)} outs, ~${f1(xBF)} batters; at his own K rate (${Math.round(100 * kR)}%) ~${f1(kR * xBF)} K`), l1);
+  check('(1.27) …in MLB the own-K-rate figure says STRIKEOUT MATCHUP\'s K replaces it where it lists him — one K instruction, not two', has(l1, `~${f1(kR * xBF)} K (before the matchup — STRIKEOUT MATCHUP's K replaces this where it lists him)`), l1.slice(-120));
   check('…next up in the rotation with only 2 starts read: "too few starts read for a leash"; other starters with fewer than 3 are left out; nothing undefined; no line from the season-feed rows',
     has(ps, '  MIL C. Quintana (next up in the rotation) — only 2 starts read (90 pitches, 18 outs; 90 pitches, 18 outs): too few starts read for a leash') && !/F\. Peralta \(started lately\)/.test(ps) && clean(ps) && noLines(ps), ps.split('\n').filter(x => /^ {2}MIL [A-Z]\. /.test(x)).map(x => x.slice(0, 60)));
   // live: tonight he has thrown 61 pitches through 14 outs
@@ -212,6 +213,7 @@ const xOuts = Math.min(20, 0.5 * (sumO / 8) + 0.5 * ((94 / ppi) * 3)), xBF = (xO
   d.teamData[1] = { games: cmetas }; d.teamFeeds[0] = { games: cmetas }; d.game = { ...d.game, sport: 'ncaabb' };
   const l = line(sec(S.brief(d), 'PITCHING STAFF & PARK'), / {2}MIL J\. Rose[^\n]*/);
   check('college leash by day: "by day: weekend 3 — exits at 95, 18.0 outs a start · midweek 3 — exits at 50, 9.0 outs a start"', has(l, '· by day: weekend 3 — exits at 95, 18.0 outs a start · midweek 3 — exits at 50, 9.0 outs a start'), l.slice(-160));
+  check('(1.27) college (no STRIKEOUT MATCHUP): the leash\'s own-K-rate figure is the K, no word of the matchup', /at his own K rate \(\d+%\) ~[\d.]+ K/.test(l) && !/STRIKEOUT MATCHUP/.test(l), l.slice(0, 260));
 }
 
 // ===================================================================== STRIKEOUT MATCHUP and VELOCITY TREND (MLB, from the play by play)
