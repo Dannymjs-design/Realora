@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.27.0
+// @version      1.27.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -8119,6 +8119,16 @@ Answer with the JSON object described by the response format.`;
   /** A market about a team stat (corners, cards, shots on goal…) rather than the score — "Shots on Goal" is shots, not goals. */
   /** 1.26.2 — for the problem log: what Real's live team box held when a team pick couldn't be read (its teams against the game's, and
    *  its columns) — so a report says whether the box was another game's, had no such column, or was missing. Never a value. */
+  /** 1.27.1 — for the problem log: why the tracker had nothing for a pick (the checks it gives up on), so a report says which — never a value. */
+  const whyNoTrack = (t, isProp, rec, game, box) => { try {
+    const sport = rec?.sport || cur.sport, why = [];
+    if (!rec?.pred?.projected_points) why.push('the reading has no projected score');
+    if (!rec?.label) why.push('the reading has no game label');
+    const fNow = fracLeftRaw(game, sport), f0 = +(rec?.fracRaw ?? rec?.frac);
+    if (Number.isFinite(fNow) && Number.isFinite(f0) && fNow > f0 + 0.02) why.push(`the game shows an earlier moment than the reading (${Math.round((1 - fNow) * 100)}% played, the reading at ${Math.round((1 - f0) * 100)}%)`);
+    if (isProp) { const b = findBox(box, t.player); if (!b) why.push('player not in the live box'); else if (propValue(b, t.market) == null) why.push('no box column for the market'); if (!Number.isFinite(lineIn(`${t.pick} ${t.line}`))) why.push('no line'); if (!Number.isFinite(+t.projection) && !(Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high))) why.push('no projection'); }
+    return ` · why: ${why.length ? why.join('; ') : 'none of the usual checks'}`;
+  } catch { return ''; } };
   const teamBoxTxt = game => { try { const tb = cur.liveTeamBox || []; if (!tb.length) return ' · no live team box'; return ` · live team box: teams ${tb.map(x => x.teamId).join('/')} (game ${game?.awayTeamId}/${game?.homeTeamId}), columns ${[...new Set(tb.flatMap(x => (x.statValues || []).map(v => v.label)))].slice(0, 30).join(',')}`; } catch { return ''; } };
   const isTeamStatMarket = mk => !!teamStatAlts(mk) && !/\b(goals?|points?|runs?|score)\b/i.test(String(mk).replace(/corners?|cards?|shots? on (goal|target)|goal ?kicks?|\b(sog|sot)\b|points? off|paint points|fast[- ]?break points|second[- ]chance points|home runs?/gi, ''));
   /** A team-stat pick (corners, cards, shots, hits, sacks…) as counted events still to come: { m: expected more, base: already there,
@@ -8341,7 +8351,9 @@ Answer with the JSON object described by the response format.`;
         const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100)), p = over ? 1 - Math.pow(1 - c, k) : Math.pow(c, k);
         return res(p, over ? `longest so far ${cur0}, needs one past ${L} with ${left}` : `longest so far ${cur0}, none may pass ${L} with ${left}`);
       }
-      const proj = +t.projection, c0 = restOf ? 0 : Number.isFinite(+t.at0) ? +t.at0 : f0 < 0.97 ? proj * (1 - f0) : 0;
+      const proj = Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null ? +t.projection : Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' ? (+t.range_low + +t.range_high) / 2 : NaN; // (1.27.1: no projection — the middle of its range, else it isn't priced: never "NaN%")
+      if (!Number.isFinite(proj)) return null;
+      const c0 = restOf ? 0 : Number.isFinite(+t.at0) ? +t.at0 : f0 < 0.97 ? proj * (1 - f0) : 0;
       const isCount = COUNT_STAT.test(String(t.market || ''));
       // yards, points…: what's left of his projection (never quite nothing — a projection that includes what he already has can undershoot)
       let restExp = isCount ? Math.max(0, proj - c0) * k : Math.max(Math.max(0, proj - c0) * k, Number.isFinite(proj) && proj > Math.max(0, c0) ? 0.5 * (proj - Math.max(0, c0 * (1 - f0))) * fNow : 0);
@@ -8387,6 +8399,18 @@ Answer with the JSON object described by the response format.`;
       if (disc) pTie = probOf(convDist(da(), dh(), -1), z => m0 + z === 0);
       else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, w = /nfl|ncaaf/.test(sport) ? 1.6 : 0.5; pTie = phi((w - mu) / sdM) - phi((-w - mu) / sdM); }
       return res(yes ? pTie : 1 - pTie, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left}`);
+    }
+    { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
+      const mm = /\b(?:decided by|won by|win by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
+      if (mm && ynm && !/(1st|2nd|3rd|4th|first|second|third|fourth)\s*(half|period|quarter|set|inning)|\b(q[1-4]|[1-4]q|h[12]|p[1-3])\b/i.test(both)) {
+        const n = Math.floor(+mm[1]), le = /fewer|less|under/i.test(mm[2]), yes = /^yes/i.test(ynm[1]), m0 = a - h;
+        const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n); // (a margin of 0 — still level — only in a sport that can end level)
+        if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, done: ok === yes ? 'won' : 'lost' }; }
+        let pIn;
+        if (disc) pIn = probOf(convDist(da(), dh(), -1), z => hit(m0 + z));
+        else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, Pc = (lo, hi) => phi((hi - mu) / sdM) - phi((lo - mu) / sdM), inside = Pc(-n - 0.5, n + 0.5); pIn = le ? inside : 1 - Pc(-(n - 1) - 0.5, (n - 1) + 0.5); }
+        return res(yes ? pIn : 1 - pIn, `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`} with ${left} — ${le ? `${n} or fewer` : `${n}+`} at the end is ${Math.round(pIn * 100)}%`);
+      }
     }
     const win = gameWindow(both, sport, rec, f0);
     if (win === false) return null;
@@ -9899,9 +9923,9 @@ Answer with the JSON object described by the response format.`;
           if (lm && !lm.done && Math.abs(lm.p * 100 - c) >= 25) note('Confidence far from the live math', `${sport}: ${txt} — said ${c}%, the score and clock say ~${Math.round(lm.p * 100)}% (${lm.txt})`);
           if (!lm && !INDIVIDUAL.has(sport)) {
             if (PART_GAME.test(`${t.market} ${shown}`)) noteOnce('Live tracker skips part-game markets', `${sport}: "${t.market}"`);
-            else if (isProp) { const b = findBox(box, t.player); noteOnce('Prop the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, b ? 'box labels ' + Object.keys(statMap(b.statValues)).join(',') : `player "${t.player}" not found in the live box`); }
+            else if (isProp) { const b = findBox(box, t.player); noteOnce('Prop the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, (b ? 'box labels ' + Object.keys(statMap(b.statValues)).join(',') : `player "${t.player}" not found in the live box`) + whyNoTrack(t, true, rec, game, box)); }
             else if (countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${sport}: team numbers ("${t.market}") wait for it`); // (1.26.1: not a pick the tracker can't read)
-            else noteOnce('Pick the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, `teams ${JSON.stringify(rec.names || rec.label)}${teamBoxTxt(game)}`);
+            else noteOnce('Pick the live tracker can\'t read', `${sport}: "${t.market}" / "${shown}"`, `teams ${JSON.stringify(rec.names || rec.label)}${teamBoxTxt(game)}${whyNoTrack(t, false, rec, game, box)}`);
           }
         }
         const over = /\bover\b/i.test(shown) || (isProp && !/under/i.test(shown) && t.pick !== 'under'), under = /\bunder\b/i.test(shown) || (isProp && t.pick === 'under' && !/over/i.test(shown)), L = isProp ? lineIn(shown) : pickLine(shown);
@@ -9995,7 +10019,7 @@ Answer with the JSON object described by the response format.`;
       const auto = o => { if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes
       if (pastHalfway(game) && !realHalf(half)) { auto({ kind: 'half', rerun: !!half }); return; }
       const base = rec;
-      if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`; })() : `teams ${JSON.stringify(namesOf(base))}${teamBoxTxt(game)}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
+      if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return (bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`) + whyNoTrack(t, true, base, game, cur.liveBox); })() : `teams ${JSON.stringify(namesOf(base))}${teamBoxTxt(game)}${whyNoTrack(t, false, base, game, cur.liveBox)}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
       // Beyond the pre-game reading and the halftime second look, a fresh read comes only when the live tracker shows the game
       // has really moved a shown pick (20+ points — a goal, a run, a scoreless stretch, a player stuck on a number). A score on
       // its own doesn't trigger one: the live lines already show where each pick stands. At most two a game, 10+ minutes apart.
