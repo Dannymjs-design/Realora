@@ -80,6 +80,22 @@ const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Li
       const reg = S.trackPick({ market: 'Game decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, nfr, nf, []), post = S.trackPick({ market: 'Game decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, nfr, { ...nf, seasonType: 'postseason' }, []);
       check('…NFL level with 30 s of a regular-season overtime left: a tie is likeliest, so "3 or fewer" is near certain (a play-off overtime goes on: not so)', !!reg && reg.p > 0.85 && !!post && post.p < reg.p, [reg && reg.p, post && post.p]);
     }
+    { // the final review
+      const plain6 = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
+      const forms = [['Win margin 6 or more', 'Yes'], ['Game - Margin 6 or more', 'Yes'], ['Full Game - Margin 6+', 'Yes'], ['Game decided by 5 or fewer', 'No - margin 6 or more'], ['Total margin 6 or more', 'Yes']]
+        .map(([m, pk]) => [m, pk, S.trackPick({ market: m, pick: pk, confidence: 70 }, false, brec, bg, [])]);
+      check('…plain score-margin wordings stay tracked ("Win margin", a "-" before "margin", "Total margin"), priced as "Winning margin 6 or more"', !!plain6 && forms.every(([, , r]) => r && Math.abs(r.p - plain6.p) < 1e-9), forms.map(([m, pk, r]) => `${m} / ${pk}: ${r && r.txt}`));
+      const nf8 = { id: 6, sport: 'nfl', seasonType: 'regularseason', status: 'inprogress', awayTeamId: 31, homeTeamId: 32, awayTeam: { key: 'NO', name: 'Saints' }, homeTeam: { key: 'ATL', name: 'Falcons' }, awayTeamScore: 14, homeTeamScore: 10, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0 };
+      const nr8 = { sport: 'nfl', label: 'NO @ ATL', names: nb.names, frac: 0.6, fracRaw: 0.6, live: { away: 7, home: 3 }, pred: { projected_points: { away: 24, home: 20 } } };
+      const pNo = S.trackPick({ market: 'Game decided by 8 or fewer', pick: 'No', confidence: 50 }, false, nr8, nf8, []), units = ['No (2+ scores)', 'No (2+ TDs)', 'No (2+ possessions)'].map(pk => S.trackPick({ market: 'Game decided by 8 or fewer', pick: pk, confidence: 50 }, false, nr8, nf8, []));
+      const uF = S.trackPick({ market: 'Game decided by 8 or fewer', pick: 'No (2+ scores)', confidence: 50 }, false, nr8, { ...nf8, status: 'final', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 24, homeTeamScore: 21 }, []);
+      check('…a number in another unit after a No ("No (2+ scores)") is no margin: read as the plain No (needs 9+), lost in a 3-point game', !!pNo && units.every(r => r && Math.abs(r.p - pNo.p) < 1e-9 && /needs 9\+/.test(r.txt)) && uF?.done === 'lost', [pNo && pNo.txt, units.map(r => r && r.txt), uF]);
+      const lv = (period, periodName, m, s2) => ({ id: 7, sport: 'nfl', seasonType: 'regularseason', status: 'inprogress', awayTeamId: 31, homeTeamId: 32, awayTeam: { key: 'NO', name: 'Saints' }, homeTeam: { key: 'ATL', name: 'Falcons' }, awayTeamScore: 20, homeTeamScore: 20, period, periodName, timeRemainingMinutes: m, timeRemainingSeconds: s2 });
+      const lr = { sport: 'nfl', label: 'NO @ ATL', names: nb.names, frac: 0.05, fracRaw: 0.05, live: { away: 17, home: 17 }, pred: { projected_points: { away: 21, home: 21 } } };
+      const P3 = g => S.trackPick({ market: 'Game decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, lr, g, []);
+      const e4 = P3(lv(4, 'End 4th', 0, 0)), o10 = P3(lv(5, 'OT', 10, 0)), eOT = P3(lv(5, 'End OT', 0, 0));
+      check('…NFL regular season level at "End 4th" is priced as at "OT 10:00" (one overtime, a level end of it a tie); level at "End OT" is settled — a tie, decided by 0', !!e4 && !!o10 && Math.abs(e4.p - o10.p) < 0.01 && eOT?.done === 'won', [e4 && e4.p, o10 && o10.p, eOT]);
+    }
     const W = load(['whyNoTrack', 'trackPick'], { settings: { minConf: 60 } });
     const ot = { ...bg, awayTeamScore: 110, homeTeamScore: 110, period: 5, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 0 }, lrec = { ...brec, frac: 0.03, fracRaw: 0.03 };
     const wOt = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, ot, []), wReg = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, { ...bg, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0 }, []);
