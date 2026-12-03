@@ -46,7 +46,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   const S = load(['predHtml', 'gameProjHtml', 'projLive', 'trackPick0', 'tablesHtml', 'leanHtml', 'fixPercents', 'stampRowsAt0', 'tickAt', 'cur', 'view'], { settings: { minConf: 60 } });
   const F = fixture();
   const show = (game, extra = {}, rec = F.rec) => {
-    Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, watch: { id: 77, sport: 'nba' }, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveTeamBox: F.teamBox, liveBox: F.box, livePeriods: F.periods, liveInjuries: [], finalBox: undefined, ...extra });
+    Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, watch: { id: 77, sport: 'nba' }, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveTeamBox: F.teamBox, liveBox: F.box, livePeriods: F.periods, liveInjuries: [], finalBox: undefined, boxAt: Date.now(), ...extra });
     S.view.tab = 'players';
     return String(S.predHtml());
   };
@@ -142,7 +142,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     const rec = { at: Date.now() - 6000e3, kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, bar: 60, fracRaw: 1, pred };
     const tb = [{ teamId: 11, statValues: sv({ xG: '0.9', red: 0, corners: 3 }) }, { teamId: 22, statValues: sv({ xG: '0.3', red: 1, corners: 2 }) }];
     const box = [{ teamId: 11, player: { firstName: 'Ademola', lastName: 'Lookman' }, statValues: sv({ shots: 2, g: 1 }) }, ...['B', 'D', 'F'].map((n, i) => ({ teamId: i % 2 ? 11 : 22, player: { firstName: 'X', lastName: n }, statValues: [] }))];
-    Object.assign(S.cur, { sport: 'soccer', key: 'soccer:9', gameId: 9, watch: { id: 9, sport: 'soccer' }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveTeamBox: tb, liveBox: box, livePeriods: [{ label: 'H1', awayTeamScore: 1, homeTeamScore: 0 }, { label: 'H2', awayTeamScore: 0, homeTeamScore: 0 }], finalBox: undefined });
+    Object.assign(S.cur, { sport: 'soccer', key: 'soccer:9', gameId: 9, watch: { id: 9, sport: 'soccer' }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveTeamBox: tb, liveBox: box, livePeriods: [{ label: 'H1', awayTeamScore: 1, homeTeamScore: 0 }, { label: 'H2', awayTeamScore: 0, homeTeamScore: 0 }], finalBox: undefined, boxAt: Date.now() });
     const h = String(S.predHtml()), lv = S.projLive(rec), tot = S.trackPick0({ market: 'Total Goals', pick: 'Over 2.5', team: 'game', counts: 'score', confidence: 60 }, false, rec, g, box, false);
     check('soccer: the 1st half shows what it came to, the 2nd is being played (● 2nd Half, on its own 30 minutes)', /<th>1st Half<\/th><th>● 2nd Half<\/th>/.test(h) && h.includes('<td title="the reading: 0.7"><b>1</b></td>') && /<td title="the reading: 0\.9">0 › <span class="lt" data-s="1800"/.test(h), partsOf(h).slice(0, 500));
     check('…the final\'s rest is the goals model\'s (a red card for LEC: fewer of its goals to come) — exactly what the picks\' total goals line has still to come', !!lv && !!tot?.nums && Math.abs(lv.fin.more[0] + lv.fin.more[1] - tot.nums.more) < 1e-9 && (() => { S.cur.liveTeamBox = tb.map(x => ({ ...x, statValues: x.statValues.map(q => (q.label === 'red' ? { ...q, value: 0 } : q)) })); const m = S.projLive(rec).fin.more[1]; S.cur.liveTeamBox = tb; return m > lv.fin.more[1] * 1.2; })(), { tab: lv && lv.fin.more, pick: tot && tot.nums && tot.nums.more });
@@ -155,7 +155,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
       team_stats: [{ team: 'NYY', stat: 'hits', value: 8.5 }, { team: 'BOS', stat: 'strikeouts', value: 9 }], market_reads: [], team_picks: [], player_props: [], player_projections: [], statOrder: [], statLines: [] };
     const rec = { at: Date.now() - 6000e3, kind: 'pre', sport: 'mlb', label: 'NYY @ BOS', names, bar: 60, fracRaw: 1, pred };
     const per = [1, 2, 3, 4, 5].map(i => ({ label: String(i), awayTeamScore: i === 2 ? 2 : i === 4 ? 1 : 0, homeTeamScore: i === 3 ? 2 : 0 })).concat([{ label: '6', awayTeamScore: 0, homeTeamScore: null }, { label: 'H', awayTeamScore: 6, homeTeamScore: 4 }, { label: 'E', awayTeamScore: 0, homeTeamScore: 1 }]);
-    Object.assign(S.cur, { sport: 'mlb', key: 'mlb:5', gameId: 5, watch: { id: 5, sport: 'mlb' }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveTeamBox: [{ teamId: 1, statValues: sv({ 'h/ab': '6/22', k: 5 }) }, { teamId: 2, statValues: sv({ 'h/ab': '4/20', k: 7 }) }], liveBox: [], livePeriods: per, finalBox: undefined });
+    Object.assign(S.cur, { sport: 'mlb', key: 'mlb:5', gameId: 5, watch: { id: 5, sport: 'mlb' }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveTeamBox: [{ teamId: 1, statValues: sv({ 'h/ab': '6/22', k: 5 }) }, { teamId: 2, statValues: sv({ 'h/ab': '4/20', k: 7 }) }], liveBox: [], livePeriods: per, finalBox: undefined, boxAt: Date.now() });
     const h = String(S.predHtml());
     check('baseball: the legend says how many innings are left (no clock to run), the first five shows what it came to (3–2, not the hits row), the inning being played is marked', /<div class="dim small msg">Live — now › projected · ~\d(\.5)? innings left<\/div>/.test(h) && h.includes('<td title="the reading: 2.6"><b>3</b></td>') && h.includes('<td title="the reading: 2.2"><b>2</b></td>') && /<th>● I6<\/th>/.test(h), (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
     check('…team numbers as now › projected (hits 6 › …), nothing running between reads, no NaN', /<td title="the reading: 8\.5">6 › <b class="lp">\d+\.\d<\/b><\/td>/.test(h) && !lts(h) && !odd(h)); }
@@ -228,6 +228,71 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     check(`the live check, the panel ${what}: ${want ? 'reads Real\'s box once (the Projections tab\'s live numbers come from it)' : 'no box read for it'} — GET only`, stats.length === (want ? 1 : 0) && urls.every(u => /^GET /.test(u)) && (!want || (Q.cur.liveTeamBox || []).length === 2), urls);
   }
 
+  // ── 1.28 review fixes ──────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // an old box is never "now": the box an in-game reading was made from (or one read before the tab was left) can be an hour old
+  { const old = show(F.game, { boxAt: Date.now() - 3600e3 }), p = partsOf(old);
+    check('review: a box an hour old — the legend says the box numbers wait for Real\'s next box', /<div class="dim small msg">Live — now › projected · <span class="lt"[^]*?left<\/span> · the box numbers wait for Real's next box<\/div>/.test(old), (old.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+    check('…team numbers and Both stay as read, dimmed, and say why (never 8 › 12.7 from that box)', old.includes('<td class="dim" title="waiting for Real&#39;s next box (the last one read is over two minutes old)">12.4</td>') && old.includes('<td class="dim">25.4</td>') && !/>(8|9|17) › <span class="lt"/.test(old), (old.match(/<td[^>]*>12\.4<\/td>|<td title="the reading: 12\.4[^]*?<\/td>/) || [''])[0]);
+    check('…the parts played aren\'t read off its period rows (no bold "what it came to"); the part being played is marked, as read; the final runs from the game\'s own score', /<th>● Q3<\/th>/.test(p) && !/<b>(25|30|24)<\/b>/.test(p) && /<td>27<\/td><td>28<\/td><td>27<\/td><td>28<\/td><td title="the reading: 110 — the parts may not add up to it exactly">80 › <span class="lt"/.test(p), p.slice(0, 600));
+    check('…players\' numbers stay as read (no "has 18 now" from that box), no words from it in the opened row', !/has \d+ now/.test(old) && !/Live, from Real's box:/.test(old) && playersOf(old).includes('<td title="likely 16–32">24</td>') && !odd(old));
+    const none = show(F.game, { boxAt: 0, liveTeamBox: null, liveBox: [], livePeriods: null });
+    check('…no box read at all yet: as before — "isn\'t read yet", and no "wait for the next box" note', none.includes('<td class="dim" title="Real&#39;s live box isn&#39;t read yet">12.4</td>') && !/wait for Real's next box|over two minutes old/.test(none) && !odd(none));
+    const fresh = show(F.game, { boxAt: Date.now() - 100e3 });
+    check('…a box read 100 s ago (the live check reads it once a minute) is still "now"', fresh.includes('8 › <span class="lt" data-s="1080" data-h="8" data-m="4.65"') && !/wait for Real's next box/.test(fresh));
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    check('…run() gives the box it lends from an in-game reading its age (cur.boxAt = the read\'s time)', /cur\.liveInjuries = data\.stats\?\.stats\?\.injuries \|\| cur\.liveInjuries; if \(data\.stats\) cur\.boxAt = readAt; \}/.test(src)); }
+
+  // a player not in his own side's rows hasn't come on — never another side's player who shares his last name
+  { const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
+    const g = { id: 9, sport: 'soccer', status: 'inprogress', awayTeamId: 11, homeTeamId: 22, awayTeam: { key: 'ATA', name: 'Atalanta' }, homeTeam: { key: 'LEC', name: 'Lecce' }, period: 2, periodName: '2nd Half', timeRemainingMinutes: 60, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0 };
+    const pred = { summary: 's', winner: { team: 'Atalanta', win_probability: 55 }, projected_points: { away: 1.6, home: 1.1 }, period_points: [], team_stats: [], market_reads: [], team_picks: [], player_props: [],
+      player_projections: [{ player: 'Alex Silva', team: 'ATA', stats: [{ stat: 'SHOTS', value: 1.2 }, { stat: 'MIN', value: 25 }] }, { player: 'Bruno Silva', team: 'LEC', stats: [{ stat: 'SHOTS', value: 2.5 }, { stat: 'MIN', value: 80 }] }], statOrder: ['SHOTS', 'MIN'], statLines: [] };
+    const rec = { at: Date.now() - 6000e3, kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, bar: 60, fracRaw: 1, pred };
+    const box = [{ teamId: 11, player: { firstName: 'Ademola', lastName: 'Lookman' }, statValues: sv({ shots: 2, min: 60 }) }, { teamId: 22, player: { firstName: 'Bruno', lastName: 'Silva' }, statValues: sv({ shots: 4, min: 60 }) },
+      { teamId: 11, player: { firstName: 'X', lastName: 'B' }, statValues: sv({ shots: 0, min: 60 }) }, { teamId: 22, player: { firstName: 'X', lastName: 'D' }, statValues: sv({ shots: 1, min: 60 }) }];
+    Object.assign(S.cur, { sport: 'soccer', key: 'soccer:9', gameId: 9, watch: { id: 9, sport: 'soccer' }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, liveTeamBox: [{ teamId: 11, statValues: sv({ xG: '0.9', red: 0 }) }, { teamId: 22, statValues: sv({ xG: '0.3', red: 0 }) }], liveBox: box, livePeriods: [], finalBox: undefined, boxAt: Date.now() });
+    S.view.tab = 'players';
+    const h = String(S.predHtml()), row = (h.match(/data-k="ata\|alex silva"[^]*?<\/tr>/) || [''])[0], bruno = (h.match(/data-k="lec\|bruno silva"[^]*?<\/tr>/) || [''])[0];
+    check('review: a player not in his own side\'s rows (Alex Silva, not on yet) starts from 0 — never the other side\'s Bruno Silva\'s 4 shots and 60 minutes', /<td title="has 0 now · the reading: 1\.2">/.test(row) && /<td title="has 0 now · the reading: 25">/.test(row) && !/has (4|60) now/.test(row), row);
+    check('…Bruno Silva keeps his own line (4 shots, 60 minutes)', /<td title="has 4 now · the reading: 2\.5">/.test(bruno) && /<td title="has 60 now · the reading: 80">/.test(bruno), bruno); }
+
+  // minutes written as Real writes them ("25:48"): 25.8 minutes, never 25
+  { const pred = JSON.parse(JSON.stringify(F.pred));
+    pred.player_projections[0].stats.unshift({ stat: 'MIN', value: 36, low: 30, high: 40 }); pred.statOrder = ['MIN', ...pred.statOrder]; pred.player_projections[0].at = { min: '12:30', pts: '10' };
+    const rec = { ...F.rec, kind: 'live', fracRaw: 0.5, live: { away: 55, home: 54, period: 2 }, pred };
+    const box = F.box.map(b => (b.player.lastName === 'Siakam' ? { ...b, statValues: sv({ min: '25:48', pts: 18, reb: 5, '3fg': '2/4', 'fg%': 55 }) } : b));
+    const h = show(F.game, { liveBox: box }, rec), td = (h.match(/<td title="has 25[^"]*"[^]*?<\/td>/) || [''])[0];
+    check('review: MIN "25:48" in Real\'s box is 25.8 minutes ("has 25:48 now"), and "12:30" at the reading\'s moment 12.5 (36 − 12.5, ¾ of it to come → 25.8 + 17.625 = 43.4)', /^<td title="has 25:48 now · the reading: 36, likely 30–40"><span class="lt" data-s="1080" data-h="25\.8" data-m="17\.625"[^>]*><span class="lp pv">43\.4<\/span>/.test(td), td);
+    check('…the opened row says it the same way ("MIN: has 25:48 · projected 43.4")', /<span class="mk">MIN:<\/span><span>has 25:48 · projected <span class="lt"[^>]*><b class="lp">43\.4<\/b>/.test(openedOf(h)), txtOf(openedOf(h)).slice(-160));
+    const fin = show({ ...F.game, status: 'final', period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 108, homeTeamScore: 104 }, { liveBox: box, finalBox: 'nba:77', livePeriods: [F.periods[0], F.periods[1], F.periods[2], { label: '4th', awayTeamScore: 28, homeTeamScore: 26 }] }, rec);
+    check('…after the final: "25:48" in bold, as Real writes it', fin.includes('<td title="projected 36, likely 30–40"><b>25:48</b></td>') && !odd(fin)); }
+
+  // opening the Projections tab on a live game whose box is old reads it now (the live check) — never with a box read in the last minute;
+  // the live check reads the box for the tab alone no sooner than 45 s after the last one
+  { const mk = () => { const urls = [], body = u => (/\/light$/.test(u) ? { game: { ...F.game, period: 1, periodName: '1st', timeRemainingMinutes: 6 } } : /\/stats$/.test(u) ? { playerBoxScores: F.box, gameBoxScore: { teamBoxScores: F.teamBox, periods: F.periods }, stats: { injuries: [] } } : {});
+      const fetch = async (url, init = {}) => { urls.push(`${(init.method || 'GET').toUpperCase()} ${url}`); const b = body(String(url)); return { status: 200, ok: true, headers: { get: k => (/content-type/i.test(k) ? 'application/json' : null) }, json: async () => b, text: async () => JSON.stringify(b) }; };
+      const Q = load(['liveCheck', 'projWake', 'wrappedFetch', 'cur', 'view'], { settings: { minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+      return { Q, urls }; };
+    const prep = async (Q, urls, boxAt, tab = 'players') => { await Q.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); urls.length = 0;
+      Object.assign(Q.cur, { watch: { id: 77, sport: 'nba' }, key: 'nba:77', sport: 'nba', data: F.rec, preds: { pre: F.rec, live: null, half: null, live2: null }, phase: 'done', game: { ...F.game, period: 1, periodName: '1st', timeRemainingMinutes: 6 }, gameAt: Date.now() - 70000, liveTeamBox: F.teamBox, liveBox: F.box, livePeriods: F.periods, boxAt });
+      Q.view.tab = tab; Q.view.open = true; };
+    const statsOf = urls => urls.filter(u => /\/games\/77\/sport\/nba\/stats$/.test(u)).length;
+    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 3600e3);
+      await Q.projWake(); const n1 = statsOf(urls), age = Date.now() - Q.cur.boxAt; await Q.projWake(); const n2 = statsOf(urls);
+      check('review: the Projections tab opened with an hour-old box reads Real\'s box at once (one /stats, GET only), and opening it again right after reads nothing more', n1 === 1 && age < 5000 && n2 === 1 && urls.every(u => /^GET /.test(u)), urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 20e3);
+      await Q.projWake();
+      check('…with a box read 20 s ago: nothing is read (never two /stats within the minute)', urls.length === 0, urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 30e3);
+      await Q.liveCheck();
+      check('…the live check, the tab open, a box read 30 s ago: the score is read, not the box (the tab alone waits 45 s after a box read)', statsOf(urls) === 0 && urls.some(u => /\/light$/.test(u)), urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 50e3);
+      await Q.liveCheck();
+      check('…a box read 50 s ago: the live check reads it', statsOf(urls) === 1, urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 3600e3, 'team');
+      await Q.projWake();
+      check('…on the Team picks tab nothing is woken', urls.length === 0, urls); } }
+
   // the reading's own yes/no chances: the side it leans and how sure, in the grade's colour
   check('a yes/no chance shows the side it leans and how sure, in its grade\'s colour (6 → "No 94%" green, 54 → "Yes 54%" red, 81 → "Yes 81%")', S.leanHtml(6) === '<span class="g-a" title="the reading\'s chance of yes: 6%">No 94%</span>' && S.leanHtml(54) === '<span class="g-f" title="the reading\'s chance of yes: 54%">Yes 54%</span>' && S.leanHtml(81) === '<span class="g-b" title="the reading\'s chance of yes: 81%">Yes 81%</span>', [S.leanHtml(6), S.leanHtml(54), S.leanHtml(81)]);
   check('…exactly 50: just "50%", coloured as 50; never a single capital before the % (no grade letters)', S.leanHtml(50) === '<span class="g-f" title="the reading\'s chance of yes: 50%">50%</span>' && ![6, 30, 50, 54, 81, 99].some(v => /\b[A-Z] ?\d*%/.test(txtOf(S.leanHtml(v)))));
@@ -235,6 +300,10 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   { const p = { market_reads: [{ market: 'a', probability: 0.06 }, { market: 'b', probability: 0.54 }, { market: 'c', probability: 1 }] }, q = { market_reads: [{ market: 'a', probability: 1 }, { market: 'b', probability: 54 }] };
     S.fixPercents(p); S.fixPercents(q);
     check('chances written as decimals are read as percentages (0.06 → 6, 0.54 → 54, a 1 among decimals → 100); a 1 beside 54 stays 1%', p.market_reads.map(x => x.probability).join() === '6,54,100' && q.market_reads.map(x => x.probability).join() === '1,54', [p.market_reads.map(x => x.probability), q.market_reads.map(x => x.probability)]); }
+  { const pr = l => { const p = { market_reads: l.map((v, i) => ({ market: 'm' + i, probability: v })) }; S.fixPercents(p); return p.market_reads.map(x => x.probability).join(); };
+    check('review: a real sub-1% chance beside whole percentages stays (0.8, 81, 41 — never 80%); a lone 1 stays 1%, and so do 1 and 0; a list of decimals still converts (0.5, 0.25 → 50, 25)', pr([0.8, 81, 41]) === '0.8,81,41' && pr([1]) === '1' && pr([1, 0]) === '1,0' && pr([0.5, 0.25]) === '50,25' && pr([0.06, 0, 1]) === '6,0,100', [pr([0.8, 81, 41]), pr([1]), pr([1, 0]), pr([0.5, 0.25]), pr([0.06, 0, 1])]);
+    const p = { market_reads: [{ market: 'Overtime', probability: 0.8 }, { market: 'Both teams 100+', probability: 81 }] }; S.fixPercents(p); S.fixPercents(p);
+    check('…read twice (a saved reading shown again) it doesn\'t change, and the panel shows the 0.8% as "No 99%"', p.market_reads[0].probability === 0.8 && S.leanHtml(p.market_reads[0].probability).includes('>No 99%<')); }
   { const T = { reads: [{ market: 'Overtime', probability: 6, result: 'no', actual: 'no overtime' }, { market: 'Both teams 100+', probability: 81, result: 'yes' }, { market: 'A 10-0 run', probability: 50, result: 'yes' }] };
     const h = String(S.tablesHtml(T, F.rec));
     check('the Results tab\'s "Said" column the same way ("No 94%", "Yes 81%", "50%"), what happened beside it', h.includes('<tr><td title="no overtime">Overtime</td><td><span class="g-a" title="the reading\'s chance of yes: 6%">No 94%</span></td><td class="under">no</td></tr>') && h.includes('<td><span class="g-b" title="the reading\'s chance of yes: 81%">Yes 81%</span></td><td class="over">yes</td>') && h.includes('<td><span class="g-f" title="the reading\'s chance of yes: 50%">50%</span></td>'), h.slice(0, 400)); }

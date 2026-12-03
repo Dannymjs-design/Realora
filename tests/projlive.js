@@ -114,6 +114,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const n1 = reads.filter(x => /\/stats$/.test(x.path)).length, lights = reads.filter(x => /\/light$/.test(x.path)).length;
   check('on the Team tab with no pick to follow, the live check reads no box (it still reads the score)', n1 === n0 && lights >= 2, { statsBefore: n0, statsAfter: n1, lights });
   console.log('Real methods', JSON.stringify([...methods]));
+  check('GET only to Real (1.28 review: asserted, not just printed)', methods.size > 0 && [...methods].every(m => m === 'GET'), [...methods]);
   console.log(`${checks} checks, ${wrong} wrong`);
   console.log('errors', JSON.stringify(errs));
   await b.close();

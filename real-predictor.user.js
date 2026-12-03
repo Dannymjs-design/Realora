@@ -6507,10 +6507,12 @@ Answer with the JSON object described by the response format.`;
     if (!p || typeof p !== 'object') return p;
     if (p.winner) p.winner.win_probability = asPct(p.winner.win_probability);
     for (const k of ['team_picks', 'player_props', 'poll_picks', 'picks']) for (const t of p[k] || []) if (t) { t.confidence = asPct(t.confidence); if (t.risk_clear != null) t.risk_clear = asPct(t.risk_clear); if (t.alt_confidence != null) t.alt_confidence = asPct(t.alt_confidence); }
-    // 1.28 — the reading's own yes/no chances too (now coloured by how sure they are): a 0.06 is 6%. A 1 is 100% only in a list written
-    // as decimals — beside 54 and 31 it is 1%.
-    const mr = (Array.isArray(p.market_reads) ? p.market_reads : []).filter(x => x && typeof x === 'object'), dec = mr.length && mr.every(x => !(+x.probability > 1));
-    for (const x of mr) { const v = +x.probability; if (Number.isFinite(v) && v > 0 && (v < 1 || (v === 1 && dec))) x.probability = asPct(v); }
+    // 1.28 — the reading's own yes/no chances too (now coloured by how sure they are): a 0.06 is 6%, but only in a list written as
+    // decimals — every chance 1 or under and one of them a fraction. The schema asks for 0–100, so a 0.8 beside 81 and 41 is 0.8%, and
+    // a lone 1 (or 1 and 0) is 1% (1.28 review: both used to become 80% / 100%).
+    const mr = (Array.isArray(p.market_reads) ? p.market_reads : []).filter(x => x && typeof x === 'object'), pv = mr.map(x => +x.probability);
+    const dec = pv.length > 0 && pv.every(v => !(v > 1)) && pv.some(v => v > 0 && v < 1);
+    if (dec) for (const x of mr) { const v = +x.probability; if (Number.isFinite(v) && v > 0) x.probability = asPct(v); }
     return p;
   }
 
@@ -8972,6 +8974,10 @@ Answer with the JSON object described by the response format.`;
    * the game, after it without Real's final box, and in one-on-one sports the tab is exactly as it always was. */
   // rates, a best, innings pitched: what Real's box has is no running count — shown as the reading had it
   const PROJ_STATIC = /%|^(\+\/-|pm|plus ?minus|ip|era|whip|avg|obp|slg|ops|gaa|rtg|qbr|ypc|ypr|ypa|lng|long)$/i;
+  // (1.28 review) how old Real's box may be and still be shown as "now": the live check reads it once a minute (the tab's own reason
+  // waits 45 s after a box read — PROJ_GAP), so a box in use is never this old; the box an in-game reading was made from, or one read
+  // before the tab was left, can be — its numbers then wait for the next read (projWake reads it when the tab is opened)
+  const BOX_OLD = 120000, PROJ_GAP = 45000;
   /** Which stretch of regulation a part of the reading's score covers ([s0, s1] as shares), as partActual reads it — or null. */
   const partWin = (part, sport) => {
     const R = REG_PERIODS[sport] || 0, { kind, k } = part || {};
@@ -8990,6 +8996,10 @@ Answer with the JSON object described by the response format.`;
     const B = final ? null : liveBase(rec, g, { stop: et => et }); // (soccer's extra time, a bare 0:00, the game behind the reading: as before)
     if (!final && !B) return null;
     const num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = sport === 'soccer' ? goalCurve : x => x;
+    // (1.28 review) Real's box is "now" only while it is fresh: the box an in-game reading was made from, or one read before the tab was
+    // left, can be minutes old (the live check reads it once a minute only while something on screen needs it) — older than BOX_OLD,
+    // the box's numbers wait for the next read (the score itself comes from the game, read every minute and pushed by Real)
+    const fresh = final || !cur.boxAt || Date.now() - cur.boxAt < BOX_OLD; // (no box read yet: as before — "isn't read yet")
     const eNow = final || B.inOT || B.otNext || B.settled ? 1 : 1 - B.fNow, eAt = final ? 1 : 1 - B.f0;
     const brk = !final && !!PERIOD_MIN[sport] && periodLeft(g, sport) == null; // (a break: half-time, "End 1st" — the next part hasn't started)
     // the legend: the time left of the game, running with Real's clock — held at a break; baseball has innings, not a clock
@@ -8997,7 +9007,7 @@ Answer with the JSON object described by the response format.`;
     if (!final) {
       const sx = B.secs;
       const when = B.settled ? esc(String(g.periodName || 'regulation over')) : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"><span class="lc">${clockTxt(sx)}</span> left</span>`;
-      legend = `<div class="dim small msg">Live — now › projected · ${when}</div>`;
+      legend = `<div class="dim small msg">Live — now › projected · ${when}${fresh ? '' : ' · the box numbers wait for Real\'s next box'}</div>`;
     }
     // the score by part: what each part played came to, the part being played now › projected (its own clock), the parts to come as read
     const parts = new Map();
@@ -9007,8 +9017,9 @@ Answer with the JSON object described by the response format.`;
       const w = partWin(partOf(x?.period), sport);
       if (w) {
         const [s0, s1] = w;
-        if (eNow >= s1 - 1e-6) { const A = scoreAt(s1, sport, rec), Z = scoreAt(s0, sport, rec); if (A && Z) out = { state: 'done', got: [A[0] - Z[0], A[1] - Z[1]] }; }
+        if (eNow >= s1 - 1e-6) { const A = fresh && scoreAt(s1, sport, rec), Z = fresh && scoreAt(s0, sport, rec); if (A && Z) out = { state: 'done', got: [A[0] - Z[0], A[1] - Z[1]] }; } // (an old box's period rows are no "what it came to")
         else if (eNow < s0 - 1e-6 || (brk && eNow < s0 + 1e-6)) out = { state: 'next' };
+        else if (!fresh) out = { state: 'live', more: [null, null] }; // (being played, its numbers as read until the next box)
         else {
           const Z = scoreAt(s0, sport, rec);
           if (Z) {
@@ -9031,6 +9042,7 @@ Answer with the JSON object described by the response format.`;
       const stat = String(row?.stat || '').toLowerCase(), alts = teamStatAlts(stat), side = names ? sideIn(String(row?.team || ''), names) : null;
       if (side) {
         if (!alts || PROJ_STATIC.test(stat) || /percent|\bpct\b|\bper\b|average|\brate\b/.test(stat) || (/attempt|tried/.test(stat) && alts.some(a => a.some(l => /^(fts|sb|3fg|fg)$/.test(l))))) out = { none: 'count' }; // (a percentage, or attempts where Real's box counts the made ones)
+        else if (!fresh) out = { none: 'old' };
         else {
           const v = teamCount(cur.liveTeamBox, cur.liveBox, side === 'a' ? g.awayTeamId : g.homeTeamId, alts);
           if (v == null || !Number.isFinite(v)) out = { none: (cur.liveTeamBox || []).length ? 'count' : 'box' };
@@ -9051,7 +9063,7 @@ Answer with the JSON object described by the response format.`;
     const lineOf = pl => {
       if (lines.has(pl)) return lines.get(pl);
       const sd = names ? sideIn(String(pl?.team || ''), names) : null, own = sd ? byTeam.get(sd === 'a' ? g.awayTeamId : g.homeTeamId) : null;
-      const bx = (own && findBox(own, pl?.player)) || findBox(box, pl?.player) || null;
+      const bx = (own ? findBox(own, pl?.player) : findBox(box, pl?.player)) || null; // (his own side's rows only, when they are there — 1.28 review: Alex Silva, not on yet, took Bruno Silva's line from the other side)
       let o = null;
       if (bx) {
         const hurt = final ? null : findBox(cur.liveInjuries, pl.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0; // (as the props' tracker has it)
@@ -9060,19 +9072,20 @@ Answer with the JSON object described by the response format.`;
       lines.set(pl, o);
       return o;
     };
+    const MMSS = /^\d+:\d{2}$/, statNum = v => (MMSS.test(String(v ?? '').trim()) ? [toMin(v)] : parseStat(v)); // (1.28 review: MIN / TOI "18:45" is 18.75 minutes, never 18)
     const pl = (player, label, x) => {
-      if (!x || x.value == null || PROJ_STATIC.test(String(label))) return null;
+      if (!fresh || !x || x.value == null || PROJ_STATIC.test(String(label))) return null;
       const proj = num(x.value), L = lineOf(player), lab = String(label).toLowerCase();
       if (proj == null || !L) return null;
-      const now = lab in L.m ? parseStat(L.m[lab]) : L.empty && !final ? [0] : null;
+      const now = lab in L.m ? statNum(L.m[lab]) : L.empty && !final ? [0] : null;
       if (!now || !Number.isFinite(now[0])) return null;
-      const nowTxt = now.length > 1 && Number.isFinite(now[1]) ? `${now[0]}/${now[1]}` : String(now[0]);
+      const nowTxt = lab in L.m && MMSS.test(String(L.m[lab]).trim()) ? String(L.m[lab]).trim() : now.length > 1 && Number.isFinite(now[1]) ? `${now[0]}/${now[1]}` : String(now[0]);
       if (final) return { got: now[0], nowTxt };
-      const at = player.at ? parseStat(player.at[lab]) : null, c0 = at && Number.isFinite(at[0]) ? at[0] : B.f0 < 0.97 ? proj * (1 - B.f0) : 0; // (his number at the reading's moment, else his share of the projection by then)
+      const at = player.at ? statNum(player.at[lab]) : null, c0 = at && Number.isFinite(at[0]) ? at[0] : B.f0 < 0.97 ? proj * (1 - B.f0) : 0; // (his number at the reading's moment, else his share of the projection by then)
       const more = L.gone || B.settled ? 0 : Math.max(0, proj - c0) * B.k * L.hurtF;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt };
     };
-    return { final, legend, part, fin, team, pl };
+    return { final, fresh, legend, part, fin, team, pl };
   }
   /** "15.4": where a number is projected to end — running with Real's clock (tickLive, `d` decimals) while there is time left; plain: the
    *  player tables' weight, not bold. */
@@ -9121,7 +9134,7 @@ Answer with the JSON object described by the response format.`;
         const v = lv.team(x), t = `the reading: ${r1(x.value)}${rng(x) ? `, ${rng(x)}` : ''}`;
         if (v?.got != null) return gotTd(v.got, x.value, t);
         if (v?.have != null) return nowTd(v.have, v.more, v.secs, t);
-        return `<td class="dim" title="${v?.none === 'box' ? 'Real&#39;s live box isn&#39;t read yet' : `Real&#39;s ${lv.final ? 'final' : 'live'} box doesn&#39;t count this`}">${esc(r1(x.value))}</td>`;
+        return `<td class="dim" title="${v?.none === 'box' ? 'Real&#39;s live box isn&#39;t read yet' : v?.none === 'old' ? 'waiting for Real&#39;s next box (the last one read is over two minutes old)' : `Real&#39;s ${lv.final ? 'final' : 'live'} box doesn&#39;t count this`}">${esc(r1(x.value))}</td>`;
       };
       const both = (a, h) => {
         if (!(a && h)) return '<td></td>';
@@ -9429,7 +9442,7 @@ Answer with the JSON object described by the response format.`;
     root = host.attachShadow({ mode: 'closed' });
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="body"></div></div></div>`;
     ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card') };
-    ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); });
+    ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     // a risk box opens below its pick, or above it when the pick sits near the bottom of the panel (the box would be cut off there)
@@ -9797,7 +9810,7 @@ Answer with the JSON object described by the response format.`;
   function onClick(e) {
     const t = e.target.closest('[data-tab],[data-act],[data-which]');
     if (!t) return;
-    if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); return; }
+    if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
     if (t.dataset.which) { view.which = t.dataset.which; showSaved(); render(); return; }
     const a = t.dataset.act;
     if (a === 'pin') { settings.pinned = !settings.pinned; saveSettings(); if (!settings.pinned && cur.offPage) { unmount(); return; } render(); }
@@ -10030,7 +10043,7 @@ Answer with the JSON object described by the response format.`;
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
         if (!(cur.gameAt > readAt)) { cur.game = now; cur.gameAt = readAt; }
-        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; }
+        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) cur.boxAt = readAt; } // (1.28 review: the box keeps its age — the Projections tab shows an old one as old)
       }
       tidyProps(res.pred);
       realStatNames(res.pred, data, sport);
@@ -10244,7 +10257,7 @@ Answer with the JSON object described by the response format.`;
       const half = cur.preds.half, rec = latestRec(cur.preds), recs = Object.values(cur.preds).filter(Boolean);
       const anyProps = recs.some(r => r && (shownOf(r.pred).some(x => x[1]) || (r.earlier || []).some(e => e.pred?.player_props?.length)));
       const anyPart = recs.some(r => r && shownOf(r.pred).some(([t, isP]) => gameWindow(`${t.market} ${t.pick} ${t.alt_pick || ''}`.toLowerCase(), cur.watch.sport, r, 1) || (!isP && (countsOf(t) || teamStatAlts(t.market || '')))));
-      const projTab = view.open && view.tab === 'players' && !INDIVIDUAL.has(watch.sport) && ['team_stats', 'player_projections', 'period_points'].some(k => (cur.data?.pred?.[k] || []).length); // (1.28: the Projections tab's live numbers come from the same box — the one read a minute)
+      const projTab = view.open && view.tab === 'players' && !INDIVIDUAL.has(watch.sport) && ['team_stats', 'player_projections', 'period_points'].some(k => (cur.data?.pred?.[k] || []).length) && !(Date.now() - (+cur.boxAt || 0) < PROJ_GAP); // (1.28: the Projections tab's live numbers come from the same box — the one read a minute; for the tab alone never sooner than 45 s after the last, so opening the tab — projWake — adds no second read within the minute)
       if (rec && isLive(game) && (anyProps || anyPart || watch.sport === 'soccer' || projTab)) { // soccer: the box also carries tonight's xG, red cards and substitutions, which every goal pick's live price uses
         const boxAt = Date.now(), st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
         if (!mine() || !cur.watch || cur.watch.id !== watch.id) return;
@@ -10278,6 +10291,18 @@ Answer with the JSON object described by the response format.`;
     finally { if (mine()) liveChecking = false; }
   }
   setInterval(() => { liveCheck(); }, 60000);
+  /** 1.28 review — the Projections tab opened (or the panel opened on it) on a live game whose box is a minute old or more (the one an
+   *  in-game reading was made from, or one read before the tab was left): the live check runs now, as when the tab comes back to the
+   *  front, rather than showing nothing new for up to a minute. Never with a box read in the last minute, nor twice in 30 s. */
+  let projWokeAt = 0;
+  function projWake() {
+    try {
+      if (!view.open || view.tab !== 'players' || !cur.watch || !cur.game || !isLive(cur.game) || INDIVIDUAL.has(cur.watch.sport) || document.hidden) return;
+      if (!['team_stats', 'player_projections', 'period_points'].some(k => (cur.data?.pred?.[k] || []).length)) return;
+      if (Date.now() - (+cur.boxAt || 0) < 60000 || Date.now() - projWokeAt < 30000 || liveChecking) return;
+      projWokeAt = Date.now(); return liveCheck();
+    } catch { /* the next live check reads it */ }
+  }
   onSignedIn = () => { // back from a lapse: the note, then catch up now (the pause line goes at once)
     if (!signedOutAt) return;
     const from = Math.min(signedOutAt, cur.gameAt || signedOutAt), mins = (Date.now() - from) / 60000; // from the last good read
@@ -10308,7 +10333,7 @@ Answer with the JSON object described by the response format.`;
   function activate(hit, path) {
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
-    cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null;
+    cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
     cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.which = null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear();
     gs('lastGame', { id: hit.id, sport: hit.sport });
     mount(); render(); run(false);
