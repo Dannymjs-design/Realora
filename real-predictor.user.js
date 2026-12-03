@@ -8127,7 +8127,7 @@ Answer with the JSON object described by the response format.`;
     const fNow = fracLeftRaw(game, sport), f0 = +(rec?.fracRaw ?? rec?.frac);
     const P0 = REG_PERIODS[sport] || 0, ot = (!!P0 && +game?.period > P0) || endState(game, sport) === 'level'; // (in overtime, or level before it, the tracker never gives up on the reading's moment — trackPick0's !otNow && !otNext)
     if (!ot && Number.isFinite(fNow) && Number.isFinite(f0) && fNow > f0 + 0.02) why.push(`the game shows an earlier moment than the reading (${Math.round((1 - fNow) * 100)}% played, the reading at ${Math.round((1 - f0) * 100)}%)`);
-    if (isProp) { const b = findBox(box, t.player); if (!b) why.push('player not in the live box'); else if (propValue(b, t.market) == null) why.push('no box column for the market'); if (!Number.isFinite(lineIn(`${t.pick} ${t.line}`))) why.push('no line'); if (!(Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null) && !(Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high))) why.push('no projection'); }
+    if (isProp) { const b = findBox(box, t.player); if (!b) why.push('player not in the live box'); else if (propValue(b, t.market) == null) why.push('no box column for the market'); if (!Number.isFinite(lineIn(t.promoted ? String(t.alt_line || '') : `${t.pick} ${t.line}`))) why.push('no line'); if (!(Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null) && !(Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' && t.range_low != null && t.range_high != null)) why.push('no projection'); }
     return ` · why: ${why.length ? why.join('; ') : 'none of the usual checks'}`;
   } catch { return ''; } };
   const teamBoxTxt = game => { try { const tb = cur.liveTeamBox || []; if (!tb.length) return ' · no live team box'; return ` · live team box: teams ${tb.map(x => x.teamId).join('/')} (game ${game?.awayTeamId}/${game?.homeTeamId}), columns ${[...new Set(tb.flatMap(x => (x.statValues || []).map(v => v.label)))].slice(0, 30).join(',')}`; } catch { return ''; } };
@@ -8393,10 +8393,10 @@ Answer with the JSON object described by the response format.`;
     { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
       const NUM_RE = /(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i;
       const mm0 = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
-      const rest = ynm ? shown.slice(ynm[0].length) : '', mm = (mm0 && NUM_RE.exec(rest)) || mm0; /* (a safer line carries its own number: it wins over the market's) */
+      const rest = ynm ? shown.slice(ynm[0].length) : '', own = mm0 && NUM_RE.exec(rest), leOf = x => /fewer|less|under/i.test(x[2]), flip = !!own && leOf(own) !== leOf(mm0), mm = own || mm0; /* (a safer line carries its own number: it wins over the market's; one pointing the other way — "No (6+)" on "5 or fewer" — is the outcome the pick backs: a Yes to it) */
       const isKey = !!ynm && [...(names?.a || []), ...(names?.h || [])].includes(ynm[1]); /* ("NO 13+" is New Orleans' key, never the answer No) */
-      if (mm && ynm && !isKey && !side(mk) && !side(rest) && !(teamOf(t, names) && !/\bdecided by\b/.test(both)) && !countsOf(t) && !teamStatAlts(mk) && !/\b(paint|fast[- ]?break|second[- ]chance|bench|points? off)\b/.test(both) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
-        const le = /fewer|less|under/i.test(mm[2]), n = le ? Math.floor(+mm[1]) : Math.ceil(+mm[1]), yes = /^yes/i.test(ynm[1]), m0 = a - h;
+      if (mm && ynm && !isKey && !side(mk) && !side(rest) && !(teamOf(t, names) && !/\bdecided by\b/.test(both)) && !countsOf(t) && (String(t.counts || '').toLowerCase().trim() !== 'other' || /\b(decided by|winning margin|margin of victory)\b/.test(both)) && !teamStatAlts(mk) && !/\b(paint|fast[- ]?break|second[- ]chance|bench|points? off|three-points?|3-points?|free[- ]throws?|blocks?|shots?|hits?|face-?offs?|saves?|takeaways?|giveaways?|possession|errors?|yards?|first downs?|turnovers?)\b/.test(both) && [...both.matchAll(/(?:^|[^\w-])([\w-]+)\s+margin\b/g)].every(w => /^(the|a|game|full|full-game|match|final|live|winning|victory|points?|goals?|runs?|score|overall)$/.test(w[1])) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
+        const le = /fewer|less|under/i.test(mm[2]), n = le ? Math.floor(+mm[1]) : Math.ceil(+mm[1]), yes = flip || /^yes/i.test(ynm[1]), m0 = a - h;
         const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n);
         const apart = `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, needs = yes ? (le ? `${n} or fewer` : `${n}+`) : le ? `${n + 1}+` : n > 1 ? `${n - 1} or fewer` : 'level';
         if (settled) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${apart}`, done: ok === yes ? 'won' : 'lost' }; }
@@ -8404,10 +8404,11 @@ Answer with the JSON object described by the response format.`;
         // where a game can't end level, a level end goes on to (another) overtime / extra inning and is decided there at the plain overtime rate — never a margin of 0
         const otF = P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1);
         const onTie = (() => {
-          if (sport === 'soccer' || !P0) return +hit(0);
+          const tieOk = sport === 'nfl' && !/post/i.test(String(game.seasonType || '')); // (an NFL game outside the play-offs has one overtime, and a level end after it is a tie)
+          if (sport === 'soccer' || !P0 || (tieOk && inOT)) return +hit(0);
           if (sport === 'nhl') return +hit(1);
           const rO = ((TYPICAL_TOTAL[sport] || 0) * otF) / 2;
-          if (disc) { const D = convDist(sideDist(sport, rO), sideDist(sport, rO), -1), nz = probOf(D, z => z !== 0); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
+          if (disc) { const D = convDist(sideDist(sport, rO), sideDist(sport, rO), -1), nz = probOf(D, z => z !== 0); if (tieOk) return probOf(D, z => hit(z)); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
           const s5 = learnedSd(sport, 'mar', 0.5), sO = s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null;
           if (!sO) return +hit(0);
           const Q = (lo, hi) => phi(hi / sO) - phi(lo / sO), lvl = Q(-0.5, 0.5);

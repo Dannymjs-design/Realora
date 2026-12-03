@@ -63,12 +63,32 @@ const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Li
     const hrec = { sport: 'nhl', label: 'NYR @ BOS', names: { a: ['NYR', 'Rangers'], h: ['BOS', 'Bruins'] }, frac: 0.2, fracRaw: 0.2, live: { away: 1, home: 1 }, pred: { projected_points: { away: 3, home: 3 } } };
     const h1 = S.trackPick({ market: 'Game decided by 1 goal or fewer', pick: 'Yes', confidence: 50 }, false, hrec, hg, []), h2 = S.trackPick({ market: 'Winning margin 2 or more', pick: 'Yes', confidence: 50 }, false, hrec, hg, []);
     check('…NHL level in overtime: decided by exactly one goal — "1 or fewer" won, "2 or more" lost, at once', h1?.done === 'won' && h2?.done === 'lost', [h1, h2]);
+    { // the third review
+      const plainNo = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 70 }, false, brec, bg, []);
+      const sayNo = ['No (6+)', 'No — margin 6 or more', 'No - 6 or more'].map(pk => S.trackPick({ market: 'Game decided by 5 or fewer', pick: pk, confidence: 70 }, false, brec, bg, []));
+      const sayNoF = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No (6+)', confidence: 70 }, false, brec, fin2, []);
+      check('…a No that says what it needs ("No (6+)" on "5 or fewer") is the plain No: priced the same, "needs 6+", won at 8 apart', !!plainNo && sayNo.every(r => r && Math.abs(r.p - plainNo.p) < 1e-9 && /needs 6\+/.test(r.txt)) && sayNoF?.done === 'won', [plainNo && plainNo.txt, sayNo.map(r => r && r.txt), sayNoF]);
+      const no5 = S.trackPick({ market: 'Winning margin 6 or more', pick: 'No (5 or fewer)', confidence: 30 }, false, brec, fin2, []);
+      const alt4 = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 70, alt_pick: 'No (4+)', promoted: true }, false, brec, bg, []), yes4 = S.trackPick({ market: 'Winning margin 4 or more', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
+      check('…"No (5 or fewer)" on "6 or more" lost at 8 apart; a safer "No (4+)" is priced as 4 or more', no5?.done === 'lost' && !!alt4 && !!yes4 && Math.abs(alt4.p - yes4.p) < 1e-9 && /needs 4\+/.test(alt4.txt), [no5, alt4 && alt4.txt, yes4 && yes4.txt]);
+      const stat = [['Faceoff margin 5 or more', 'other'], ['Shot margin 5 or more', ''], ['Three-point margin 3 or more', 'score'], ['3-point margin 3 or more', ''], ['Block margin 3+', ''], ['Hit margin 5 or more', 'other'], ['Possession margin 2 or more', 'other'], ['Field goal margin 5 or more', 'other']]
+        .map(([m, c]) => [m, S.trackPick({ market: m, pick: 'Yes', confidence: 64, ...(c ? { counts: c } : {}) }, false, brec, fin2, [])]).filter(([, r]) => r && (/apart/.test(r.txt) || r.done));
+      const other = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 64, counts: 'other' }, false, brec, fin2, []), will = S.trackPick({ market: 'Will the winning margin be 6 or more?', pick: 'Yes', confidence: 60 }, false, brec, fin2, []);
+      check('…a team-number margin under any name (faceoffs, shots, threes, blocks, hits, possession, field goals) is never settled on the score; the score\'s own margin still is, whatever counts says', !stat.length && other?.done === 'won' && will?.done === 'won', [stat.map(([m, r]) => `${m}: ${r.txt}`), other, will]);
+      const nf = { id: 5, sport: 'nfl', seasonType: 'regularseason', status: 'inprogress', awayTeamId: 31, homeTeamId: 32, awayTeam: { key: 'NO', name: 'Saints' }, homeTeam: { key: 'ATL', name: 'Falcons' }, awayTeamScore: 20, homeTeamScore: 20, period: 5, periodName: 'OT', timeRemainingMinutes: 0, timeRemainingSeconds: 30 };
+      const nfr = { sport: 'nfl', label: 'NO @ ATL', names: nb.names, frac: 0.01, fracRaw: 0.01, live: { away: 20, home: 20 }, pred: { projected_points: { away: 21, home: 21 } } };
+      const reg = S.trackPick({ market: 'Game decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, nfr, nf, []), post = S.trackPick({ market: 'Game decided by 3 or fewer', pick: 'Yes', confidence: 60 }, false, nfr, { ...nf, seasonType: 'postseason' }, []);
+      check('…NFL level with 30 s of a regular-season overtime left: a tie is likeliest, so "3 or fewer" is near certain (a play-off overtime goes on: not so)', !!reg && reg.p > 0.85 && !!post && post.p < reg.p, [reg && reg.p, post && post.p]);
+    }
     const W = load(['whyNoTrack', 'trackPick'], { settings: { minConf: 60 } });
     const ot = { ...bg, awayTeamScore: 110, homeTeamScore: 110, period: 5, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 0 }, lrec = { ...brec, frac: 0.03, fracRaw: 0.03 };
     const wOt = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, ot, []), wReg = W.whyNoTrack({ market: 'Hits', pick: 'Over 0.5', confidence: 60 }, false, lrec, { ...bg, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0 }, []);
     check('…a "can\'t read" note in overtime never blames an earlier moment (the tracker never checks it there); in regulation it still does', !/earlier moment/.test(wOt) && /earlier moment/.test(wReg), [wOt, wReg]);
     const wNull = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: null }, true, nrec0(), ng0(), []);
     check('…a projection of null or \'\' is "no projection" in the note', /no projection/.test(wNull), wNull);
+    const wNullR = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: null, range_low: null, range_high: null }, true, nrec0(), ng0(), []), wEmptyR = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: '', range_low: '', range_high: '' }, true, nrec0(), ng0(), []);
+    const wPromo = W.whyNoTrack({ player: 'Brayden Point', market: 'Hits', line: '0.5', pick: 'under', confidence: 60, projection: 1, alt_line: 'safer', promoted: true }, true, nrec0(), ng0(), []);
+    check('…a null or \'\' range is no range in the note too; a promoted prop\'s note checks its safer line', /no projection/.test(wNullR) && /no projection/.test(wEmptyR) && /no line/.test(wPromo), [wNullR, wEmptyR, wPromo]);
   }
   // a prop with no projection
   const ng = { id: 1, sport: 'nhl', status: 'inprogress', awayTeamId: 5, homeTeamId: 6, awayTeam: { key: 'TBL', name: 'Lightning' }, homeTeam: { key: 'NYR', name: 'Rangers' }, awayTeamScore: 0, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 17, timeRemainingSeconds: 34 };
