@@ -99,7 +99,7 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   const html = S.gameProjHtml(r.pred, { names }), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('the Projections tab shows the score by part with the final', /Score by part H1 H2 Final ATA 0\.7 0\.9 1\.6 LEC 0\.5 0\.6 1\.1/.test(text), text.slice(0, 120));
   check('…each side\'s team numbers with the two together (hover: the likely range)', /Team numbers ATA LEC Both corners 5\.8 4\.1 9\.9 cards 2\.1/.test(text) && /title="likely 3–9"/.test(html), text.slice(text.indexOf('Team numbers'), text.indexOf('Team numbers') + 90));
-  check('…and the reading\'s own chances for yes/no markets (hover: why)', /both teams to score 54%/.test(text) && /title="both scored in 3 of ATA&#39;s last 6"|title="both scored in 3 of ATA's last 6"/.test(html), text.slice(-60));
+  check('…and the reading\'s own chances for yes/no markets — the side it leans and how sure, in the grade\'s colour (1.28; hover: why)', /both teams to score Yes 54%/.test(text) && /<span class="g-f" title="the reading's chance of yes: 54%">Yes 54%<\/span>/.test(html) && /title="both scored in 3 of ATA&#39;s last 6"|title="both scored in 3 of ATA's last 6"/.test(html), text.slice(-60));
   check('a reading saved before 1.19 (no such tables) shows nothing extra and does not break', S.gameProjHtml({ projected_points: { away: 1, home: 1 } }, { names }) === '');
 
   // ---- 5. both prompts name the new sections; limits
