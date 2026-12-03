@@ -27,7 +27,7 @@ const NAMES = ['run', 'cur', 'view', 'wrappedFetch', 'cancelRead', '~staticMemo'
 const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '',
   get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.sets++; this.kids = new Map(); },
   get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); this.sets++; },
-  addEventListener() {}, appendChild() {}, contains: () => true,
+  addEventListener() {}, appendChild() {}, contains: () => true, querySelectorAll: () => [],
   querySelector(sel) {
     if (sel === ':scope > [data-view="settings"]') { if (!this._h.startsWith('<div data-view="settings">')) return null; if (!this.kids.has(sel)) { const k = mkEl(); k._h = this._h; this.kids.set(sel, k); } return this.kids.get(sel); }
     if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
