@@ -3,8 +3,8 @@
 // PENALTIES & SET-PIECE TAKERS, KEEPERS VS EXPECTED (soccer), SHOT VOLUME & SCORE STATE, SPECIAL TEAMS MATCHUP, LATE GOALS & EMPTY NETS
 // (hockey). The feeds and momentum JSON below are made up but shaped like Real's (field names from real ones) and go through the
 // script's own pbpSummary / flowSummary; every number checked was worked out by hand. Also: a play-by-play summary saved before 1.25
-// is read once more for soccer / hockey (GET only, through the pool), never for other sports, never twice; the league pool of saved
-// summaries; brief() builds the sections.
+// is read once more for soccer / hockey (GET only, through the pool) — and, since 1.26, a football one saved before 1.26 (no pv) — never for
+// other sports, never twice; the league pool of saved summaries; brief() builds the sections.
 const { load, check, done } = require('./_script');
 const S = load(['stateReadings', 'stateExtras', 'goalsOf', 'pbpSummary', 'flowSummary', 'periodSummary', 'pbpPool', 'cachePut', 'STATE_CK', 'brief', 'diag']);
 const A = 11, H = 22, NOW = new Date('2026-11-30T19:45:00Z');
@@ -224,7 +224,7 @@ let nhlD = null;
   check('nhl: no line from the season feed\'s rows (spread, total, moneylines) anywhere — no odds, no prices', noLines(txt));
   const sv2 = sec(txt, 'SHOT VOLUME & SCORE STATE');
   check('shot volume: 31.8 for, 30.0 against (51%), outshot by 10+ twice (0-2, 1.5 goals), outshooting by 10+ twice (2-0), blocks 14.7', /ATA \(last 6 read in full\): shots on goal 31\.8 for, 30\.0 against \(51% of the shots; for ranges 25–40, against 22–38\) · last 3: 31\.0-30\.0 · outshot by 10\+ in 2 \(went 0-2, scored 1\.5 a game\) · outshot the opponent by 10\+ in 2 \(went 2-0\) · blocked 14\.7 of the opponents' attempts a game \(9–20\), had 10\.7 of its own blocked/.test(sv2), (sv2.match(/ATA \(last 6[^\n]*/) || [''])[0]);
-  check('shot volume by the score (the 59th-minute empty-netter makes it 44\' ahead by one): behind by one 9.0 for / 0.0 against; level 4.5 / 4.5; ahead by one 5.5 / 5.5', /by the score \(last 2, every shot; 20' behind by 1, 40' level, 44' ahead by 1, 16' ahead by 2\+\): shots on goal per 60 — behind by 1 9\.0 for \/ 0\.0 against \(100%\) · level 4\.5 for \/ 4\.5 against \(50%\) · ahead by 1 5\.5 for \/ 5\.5 against \(50%\) · goals per 60: behind by 1 3\.0, level 3\.0, ahead by 1 2\.7/.test(sv2), (sv2.match(/by the score[^\n]*/) || [''])[0]);
+  check('shot volume by the score (the 59th-minute empty-netter makes it 44\' ahead by one): behind by one 9.0 for / 0.0 against — thin (1.26: 20 minutes, under 40); level 4.5 / 4.5; ahead by one 5.5 / 5.5', /by the score \(last 2, every shot; 20' behind by 1, 40' level, 44' ahead by 1, 16' ahead by 2\+\): shots on goal per 60 — behind by 1 9\.0 for \/ 0\.0 against \(100%\) \(thin\) · level 4\.5 for \/ 4\.5 against \(50%\) · ahead by 1 5\.5 for \/ 5\.5 against \(50%\) · goals per 60: behind by 1 3\.0, level 3\.0, ahead by 1 2\.7/.test(sv2), (sv2.match(/ {2}by the score[^\n]*/) || [''])[0]);
   const stt = sec(txt, 'SPECIAL TEAMS MATCHUP');
   check('special teams: ATA 5 on 18 (28%), 3.0 chances, 0.83 a game, in 4 of 6; killed 15 of 20 (75%); the season from Real', /ATA power play \(last 6\): 5 goals on 18 chances \(28%\), 3\.0 chances and 0\.83 power-play goals a game, scored on the power play in 4 of 6 · season: pp% 22\.4 \(#9\)/.test(stt) && /ATA penalty kill \(last 6\): killed 15 of 20 \(75%\), short-handed 3\.3 times a game · season: pk% 80\.1 \(#14\)/.test(stt), stt.trim().split('\n').slice(1, 3).join(' / '));
   check('special teams matchup: ~3.5 chances at ~22% → ~0.76 power-play goals, at least one in ~53%', /Tonight — ATA's power play against LEC's kill: about 3\.5 chances \(ATA draws 3\.0 a game, LEC is short-handed 4\.0\) at ~22% \(ATA converts 28%, LEC allows 25%[^)]*\) → ~0\.76 power-play goals, at least one in ~53%/.test(stt), (stt.match(/Tonight — ATA[^\n]*/) || [''])[0]);
@@ -286,7 +286,7 @@ for (const sport of ['nba', 'mlb', 'nfl']) {
   const L = []; S.stateReadings({ ...soccerD, game: { ...soccerD.game, sport } }, L, { tk, sport, solo: false, game: soccerD.game, pools: {} });
   check(`${sport}: none of these sections (soccer and hockey only)`, !L.length, L.join('').slice(0, 80));
 }
-check('other sports\' play-by-play summaries carry no score states and no stv (their saved summaries are never re-read)', (() => { const v = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: 2 }] }, 'nba'); return v && !v.st && !v.stv && !S.STATE_CK.nba; })());
+check('other sports\' play-by-play summaries carry no score states, no stv and no summary version (pv) — a sport without a version (PBP_V) never re-reads its saved summaries', (() => { const v = S.pbpSummary({ game: { awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays: [{ sequence: 1, teamId: A, type: 'FieldGoalMade', period: 1, timeRemainingMinutes: 10, points: 2 }] }, 'nba'); return v && !v.st && !v.stv && v.pv === undefined && !S.STATE_CK.nba; })());
 
 // ===================================================================== the league pool of saved summaries (pbpPool)
 {
@@ -325,7 +325,7 @@ const realNow = Date.now;
 let skew = 0; // (each request to the stand-in Real takes a quarter of a second of the clock, so the pacing between reads never piles up)
 Date.now = () => realNow() + skew;
 (async () => {
-  for (const sport of ['soccer', 'nhl', 'mlb']) {
+  for (const sport of ['soccer', 'nhl', 'mlb', 'nfl']) { // (1.26: football's summary version is 1 — a football summary saved before 1.26 is read once more too)
     const store = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test' } }, asked = [], methods = new Set();
     let failFeed = false;
     const old = { a: A, h: 901, P: 2, S: {}, pl: {}, ended: true, sc: [], tg: {}, x: { a: {}, h: {} } };
@@ -344,14 +344,14 @@ Date.now = () => realNow() + skew;
     const R = load(['collect', 'wrappedFetch'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     store[`pbp2:${sport}:101`] = JSON.stringify(old);                                           // saved before 1.25
-    store[`pbp2:${sport}:102`] = JSON.stringify({ ...old, stv: 1, st: { a: {}, h: {} }, x: { a: {}, h: {} } }); // saved with the score states
+    store[`pbp2:${sport}:102`] = JSON.stringify(sport === 'nfl' ? { ...old, pv: 1 } : { ...old, stv: 1, st: { a: {}, h: {} }, x: { a: {}, h: {} } }); // saved with the score states (football: by 1.26, pv 1)
     store[`pbp2:${sport}:201`] = JSON.stringify(old);
     store.flowidx = JSON.stringify([`pbp2:${sport}:101`, `pbp2:${sport}:102`, `pbp2:${sport}:201`]);
     const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x)).map(x => +x.split('/')[2]).sort();
     failFeed = true;
     const d0 = await R.collect(1, sport, () => {});
     const n0 = feeds();
-    const keptOld = d0?.extra?.pbp?.[101] && !d0.extra.pbp[101].stv && JSON.parse(store[`pbp2:${sport}:101`]).stv === undefined;
+    const keptOld = d0?.extra?.pbp?.[101] && !d0.extra.pbp[101].stv && !d0.extra.pbp[101].pv && JSON.parse(store[`pbp2:${sport}:101`]).stv === undefined && JSON.parse(store[`pbp2:${sport}:101`]).pv === undefined;
     asked.length = 0; failFeed = false;
     const d1 = await R.collect(1, sport, () => {});
     const n1 = feeds(), saved = JSON.parse(store[`pbp2:${sport}:101`]);
@@ -360,12 +360,49 @@ Date.now = () => realNow() + skew;
     const n2 = feeds(), idx = JSON.parse(store.flowidx);
     if (sport === 'mlb') {
       check('mlb: a summary saved before 1.25 is used as it is — never read again', !n0.length && !n1.length && !n2.length && !!d1?.extra?.pbp?.[101], { n0, n1, n2 });
+    } else if (sport === 'nfl') {
+      check('nfl: the two summaries saved before 1.26 (no pv) are read once more — one feed GET each (101, 201), not 102 (saved with pv 1) — and saved with pv 1', n1.join() === '101,201' && saved.pv === 1 && d1?.extra?.pbp?.[101]?.pv === 1, { n1, pv: saved.pv });
+      check('nfl: Real not answering keeps the old summary for the reading and tries again next time', n0.join() === '101,201' && !!keptOld, { n0, keptOld: !!keptOld });
+      check('nfl: the next reading asks for none of them again (saved once, listed once)', !n2.length && idx.filter(k => k === `pbp2:${sport}:101`).length === 1, { n2, idx });
     } else {
       check(`${sport}: the two summaries saved before 1.25 are read once more (games 101, 201 — not 102, saved with them)`, n1.join() === '101,201' && saved.stv === 1 && !!saved.st && !!d1?.extra?.pbp?.[101]?.st, { n1, stv: saved.stv });
       check(`${sport}: Real not answering keeps the old summary for the reading and tries again next time`, n0.join() === '101,201' && !!keptOld, { n0, keptOld: !!keptOld });
       check(`${sport}: the next reading asks for none of them again (saved once, listed once)`, !n2.length && idx.filter(k => k === `pbp2:${sport}:101`).length === 1, { n2, idx });
     }
     check(`${sport}: GET only`, methods.size === 1 && methods.has('GET'), [...methods]);
+  }
+  // (1.26 review) football: the one-time re-read must never put a thinner summary in place of a full one — a feed of Real's top plays only
+  // (what a signed-out read may get) keeps the saved summary (130 plays). 1.27: and marks it thin — the next reading the same day doesn't ask
+  // again (it did on every reading: up to 12 GETs a reading), a day later it asks once more, and after a second thin answer never again
+  {
+    const store = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test' } }, asked = [], methods = new Set(), sport = 'nfl';
+    const full = { a: A, h: 901, P: 4, S: { a: { c: {}, pts: [7, 7, 0, 7], v: { Rush: [70, 0], PassCompleted: [60, 0] } }, h: { c: {}, pts: [0, 3, 7, 7], v: { Rush: [55, 0], PassCompleted: [50, 0] } } }, pl: {}, ended: true, sc: [], tg: {}, x: { a: {}, h: {} } };
+    const thin = id => ({ game: { id, awayTeamId: A, homeTeamId: 901, status: 'final', isClosed: true }, plays: [1, 2, 3, 4].map(k => ({ id: k, sequence: k, teamId: k % 2 ? A : 901, type: 'PassCompleted', period: k, timeRemainingMinutes: 5, timeRemainingSeconds: 0, points: 7, label: 'touchdown' })) });
+    const fetch = async (url, init = {}) => {
+      skew += 250; methods.add(String(init.method || 'GET').toUpperCase());
+      const u = new URL(url), p = u.pathname; asked.push(p + u.search);
+      let body = {};
+      if (p === `/games/1/sport/${sport}/light`) body = { game: { id: 1, sport, season: 2026, status: 'scheduled', dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamId: A, homeTeamId: H } };
+      else if (p === `/teams/${A}/sport/${sport}/recentgames`) body = { games: [{ id: 101, sport, status: 'final', isClosed: true, dateTime: new Date(Date.now() - 864e5).toISOString(), awayTeamId: A, homeTeamId: 901, awayTeamScore: 21, homeTeamScore: 17 }] };
+      else if (/^\/games\/\d+\/sport\/[a-z]+\/feed$/.test(p) && u.searchParams.get('view') === 'all') body = thin(+p.split('/')[2]);
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
+    };
+    const R = load(['collect', 'wrappedFetch', 'diag'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+    await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    store[`pbp2:${sport}:101`] = JSON.stringify(full); store.flowidx = JSON.stringify([`pbp2:${sport}:101`]);
+    const feeds = () => asked.filter(x => /\/feed\?/.test(x) && /view=all/.test(x) && /\/games\/101\//.test(x)).length;
+    const d1 = await R.collect(1, sport, () => {}), n1 = feeds(), kept = JSON.parse(store[`pbp2:${sport}:101`]);
+    asked.length = 0; const d2 = await R.collect(1, sport, () => {}); const n2 = feeds();
+    check('nfl: a re-read of a full saved summary (235 plays) that comes back with Real\'s top plays only (4) keeps the saved one for the reading and in storage — no pv (it lacks the newer fields), marked thin once (1.27)',
+      n1 === 1 && kept.pv === undefined && kept.thin === 1 && kept.thinAt > 0 && kept.S.a.v.Rush[0] === 70 && d1?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70, { n1, pv: kept.pv, thin: kept.thin, used: d1?.extra?.pbp?.[101]?.S?.a?.v });
+    check('…(1.27) the next reading the same day asks for none of it again (it did on every reading) and uses the saved one; the problem log says so once', n2 === 0 && d2?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70 && Object.values(R.diag.items || {}).filter(it => /re-read was thinner than the one saved/.test(it.kind) && /nfl game 101: 4 plays against 235/.test(it.detail)).length === 1, { n2, kinds: Object.values(R.diag.items || {}).map(it => it.kind) });
+    const dayLater = () => { const c = JSON.parse(store[`pbp2:${sport}:101`]); c.thinAt -= 864e5 + 60000; store[`pbp2:${sport}:101`] = JSON.stringify(c); };
+    dayLater(); asked.length = 0; await R.collect(1, sport, () => {}); const n3 = feeds(), kept3 = JSON.parse(store[`pbp2:${sport}:101`]);
+    check('…a day later it is asked for once more (one GET) — still thin: kept, marked a second time, still no pv', n3 === 1 && kept3.thin === 2 && kept3.pv === undefined && kept3.S.a.v.Rush[0] === 70, { n3, thin: kept3.thin });
+    dayLater(); asked.length = 0; const d4 = await R.collect(1, sport, () => {}); const n4 = feeds();
+    asked.length = 0; await R.collect(1, sport, () => {}); const n5 = feeds();
+    check('…after two thin answers it is kept for good: no GET a day later, nor after', n4 === 0 && n5 === 0 && d4?.extra?.pbp?.[101]?.S?.a?.v?.Rush?.[0] === 70, { n4, n5 });
+    check('nfl (thin re-read): GET only', methods.size === 1 && methods.has('GET'), [...methods]);
   }
   // run(): with the score, box, plays and flow read again before Claude reads, a soccer / hockey game's all-plays feed is read once more too
   // (one GET), so tonight's score-state lines start from now; when that read fails, the summary gathered earlier is behind the score and

@@ -107,7 +107,14 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
     'STARTERS, BENCH & ROTATION', 'THREES, FREE THROWS & WHERE POINTS COME FROM', 'CLOSE GAMES', 'CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE', 'FOUL TROUBLE RIGHT NOW', 'SITUATIONAL FOOTBALL', 'GAME SCRIPT', 'DOWN BY DOWN, DRIVES & BIG PLAYS',
     'SHOTS, FACEOFFS & DISCIPLINE', 'SHOT QUALITY, ZONES & PENALTIES', 'GOALIE REST', 'THREE STARS', 'LEFT / RIGHT SPLITS, PITCH MIX & CONTACT', 'BATTING ORDER', 'MATCH SET-UP, SETS & TIEBREAKS', 'SERVE & RETURN',
     'HALVES & LEAD SWINGS', 'MINUTES BY GAME SCRIPT', 'THREE-POINT VARIANCE & FREE THROWS', 'STEALS & ASSISTS SPREAD', 'TARGET & CARRY SHARE', 'SCORING BURSTS', // (1.25: basketball and football)
-    'XG & COMEBACKS', 'TRAILING-SIDE PRESSURE', 'PENALTIES & SET-PIECE TAKERS', 'KEEPERS VS EXPECTED', 'SHOT VOLUME & SCORE STATE', 'SPECIAL TEAMS MATCHUP', 'LATE GOALS & EMPTY NETS']; // (1.25: soccer and hockey)
+    'XG & COMEBACKS', 'TRAILING-SIDE PRESSURE', 'PENALTIES & SET-PIECE TAKERS', 'KEEPERS VS EXPECTED', 'SHOT VOLUME & SCORE STATE', 'SPECIAL TEAMS MATCHUP', 'LATE GOALS & EMPTY NETS', // (1.25: soccer and hockey)
+    'MINUTES FROM HERE', 'FOUL LOAD', 'REBOUND & ASSIST CHANCES', 'SHOOTING VS VOLUME', 'THIN-SAMPLE PLAYERS', 'SCORING MODEL', 'PACE & EFFICIENCY', 'WITH / WITHOUT', 'REST & SCHEDULE', 'SCORING BASELINE', // (1.26: basketball — new, then deepened)
+    'RED-ZONE TOUCHES', 'QUARTERBACK STARTS', 'PER-PLAY EFFICIENCY', // (1.26: football — new, then deepened; SITUATIONAL FOOTBALL and TARGET & CARRY SHARE are listed above)
+    'ICE TIME & ROLE TREND', // (1.26: hockey — deepened; SHOT VOLUME & SCORE STATE and SPECIAL TEAMS MATCHUP are listed above)
+    'SHOTS, XG & XA BY PLAYER', // (1.26: soccer — new; SUBSTITUTIONS, TRAILING-SIDE PRESSURE and PENALTIES & SET-PIECE TAKERS, deepened, are listed above)
+    'STRIKEOUT MATCHUP', 'WEEKEND VS MIDWEEK', 'PITCHING STAFF & PARK', // (1.26: baseball — new, then deepened; LEFT / RIGHT SPLITS, PITCH MIX & CONTACT is listed above)
+    'SETS & TOTAL GAMES MODEL', // (1.26: tennis — new; MATCH SET-UP, SETS & TIEBREAKS and SERVE & RETURN, deepened, are listed above)
+    'STRIKES & TAKEDOWNS PER MINUTE', 'RECENT FORM']; // (1.26: UFC and golf — new; GAME FLOW's distance line and FIGHTERS' layoff deepen sections already there)
   const missing = sections.filter(x => !S.READING_SYSTEM.includes(x));
   check(`the reading prompt names all ${sections.length} new sections and what each is for`, !missing.length, missing);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

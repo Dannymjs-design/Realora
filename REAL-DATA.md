@@ -66,6 +66,38 @@ A tennis match's two "teams" are **flags** (`awayTeam: { key: 'USA', name: 'USA'
 flag's id. Since 1.19.2 the script re-points every tennis game, box score and game log so each side is its player; Real is still
 asked for the flag's team page (there is no other way in), and only that player's matches are kept.
 
+## UFC and golf, from a signed-out crawl (1.26, Dec 2026)
+
+Nothing of either sport had been captured before 1.26; `tools/crawl.js ufc` and `tools/crawl.js golf` (GET only, navigation clicks)
+gave these. What they didn't reach is listed at the end.
+
+- **UFC fight rows** (a fighter's `/teams/{id}/sport/ufc/seasonfeed` and the game feed): `awayResult` / `homeResult` — the winner's method
+  (`UD`, `SD`, `KO/TKO`, `Sub`; `MD`, `DQ`, `NC`, draws not seen) and `L` for the loser; `context` — a finish
+  `"Main · R2, :02\nPunch"`, `"Prelims · R3, :26\nRear Naked Choke"`, a decision `"Main · R3\n30-27, 30-27, 29-28"` (the round the fight
+  ended — the last one — and the three judges), and ahead of a fight the card segment, weight class and scheduled rounds
+  `"Prelims · MW\n3 Rnd (5-5-5)"` / `"Main · MW\n5 Rnd (5-5-5-5-5)"`. `game.period` stays 1 whatever round a fight ended in.
+- **Real's UFC clock counts down**: a Walkout play reads R1 `5:00`, a finished round `:00`, and the fight-ending Round play's clock
+  (`:02`) is the context's time — so "R2, :02" ended with 2 seconds left in round 2 (4:58 in), and the script reads a finish as
+  5·(round − 1) + 5 − the clock.
+- **The game feed's plays** for a finished fight: `Walkout` (corner, weigh-in), one `Round` play per round ending (its `period` the round;
+  `additionalInfo.possibleRounds`, `cardSegment`, `weightClass`, `result` — `method`, `endingStrike`, `endingPosition` — the judges'
+  averages, and `roundStats`: TOTAL significant strikes landed / attempted (value / detail) split HEAD / BODY / LEGS, `KD`, `CONTROL`
+  m:ss, Real's PREDICTION). `hideBoxScore: true` on the fight; its `/stats` was not read by Real's page.
+- **A fighter's page** (`/teams/{id}/sport/ufc`): record (`wins`, `losses`), `conference` (weight class), `city` (country) and
+  `additionalInfo.details` (DOB, height, stance, weight class). Its season feed's `statsInfo` (season "All-time", `games` = UFC fights
+  counted; empty for a debutant) holds Real's career rates in two categories — Striking: `SLpM` (Sig. Str. Landed / Min), `SApM`
+  (Absorbed / Min), `Str. Acc`, `Str. Def` (percents), `KD Avg`; Grappling: `TD Avg` (Takedown Avg / 15 Min — read as tries: one
+  fighter had 0.26 with `TD Acc` 0%), `TD Acc`, `TD Def`, `Sub Avg` (/ 15 Min), `Fight Time` (Avg. Fight Time, m:ss). The script reads
+  both fighters' season feeds since 1.26 (2 GETs a reading) for GAME FLOW's distance line, STRIKES & TAKEDOWNS PER MINUTE and FIGHTERS.
+- **Golf** — a golfer is grouped under his flag (`teamId` 312911 = USA), so the key players are taken from the field by ranking. His
+  season log (`/players/{id}/sport/golf/seasonfeed`) is one row per event: `position` / `positionDisplay` / `label` ("T10", "1", "CUT",
+  "WD"), `rankOrder`, `tournamentName`, `roundScores` ([67, 70, 67, 67]; two for a missed cut), `currentRound`, `thru`, `day`, `gameId`,
+  `gameStatus`, `statValues` (`+/-` to par, `thru`, birdies…, strokes gained), and a hole-by-hole `scoreCard`; its `statsInfo` has wins,
+  top 10s / 25s, cuts ("11/15"), strokes gained. The golfer's own page (`/players/{id}/sport/golf`) carries the world ranking as
+  `position` ("105", `detailDisplay` "105 WGR") and Real's `rankings.primaryRanking`.
+- **Not reached signed out** (left to 1.27): a golf tournament's own page — its leaderboard (`/stats`), the field list and past editions
+  (`previousYearGame`, `previousMeetings`) — so ROUND CONDITIONS and COURSE HISTORY wait for a signed-in look; a UFC fight's `/stats` box.
+
 ## What the final box holds, learned while grading against it (1.20)
 
 - **Period rows** (`gameBoxScore.periods`): "1st"…"4th" (men's college basketball "1st", "2nd"), "H1" / "H2", innings by number followed by

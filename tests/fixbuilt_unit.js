@@ -44,7 +44,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['soccer', 'SET-PIECE TAKERS', 'PENALTIES & SET-PIECE TAKERS'], ['soccer', 'KEEPER XGOTA', 'KEEPERS VS EXPECTED'], ['soccer', 'KEEPER LOAD REGRESSION', 'KEEPERS VS EXPECTED'],
     ['nhl', 'SHOT SHARE BY SCORE', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOT-VOLUME TREND', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'BLOCK VOLUME', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'PP CONVERSION VS PK', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'REMAINING-GOALS PACE', 'LATE GOALS & EMPTY NETS'], ['nhl', 'EMPTY-NET GOALS', 'LATE GOALS & EMPTY NETS'], ['soccer', 'COMEBACKS', 'XG & COMEBACKS'], ['nba', 'TEAM THREE-POINT VARIANCE', 'THREE-POINT VARIANCE & FREE THROWS']];
   check('…the names the reviews asked under (as the learner writes them: "2nd" as NND, "4th" as NTH, "3-point" as N-POINT) find their section', ASKED.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASKED.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
-  const NOT = [['nba', 'OFFENSE FLOOR'], ['nba', 'BENCH MINUTES'], ['nba', 'QUARTER RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'REBOUND CHANCES'], ['nba', 'FOUL TROUBLE LOAD'], ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
+  const NOT = [['nba', 'OFFENSE FLOOR'], ['nba', 'BENCH MINUTES'], ['nba', 'QUARTER RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'FOUL TROUBLE LOAD'], // ("REBOUND CHANCES" is built in 1.26: REBOUND & ASSIST CHANCES) ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
     ['nfl', 'TARGET LEADER VS TOP DEFENSE'], ['nhl', 'LIVE PACE'], ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
     // (narrower asks that merely contain an alias: nothing builds them — minutes limits are MINUTES WATCH's subject, not game script)
     ['nba', 'MINUTES PROJECTION'], ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY'], ['nba', 'INJURY MINUTES PROJECTION'],
@@ -138,5 +138,28 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     const N2 = {};
     S2.noteFix(N2, { pick: 'p', add: 'Empty-net rate: how often a one-goal lead becomes two late' }, { sport: 'nhl', names, sections: ['GAME', 'GAME FLOW'] });
     check('…and a new review asking "Empty-net rate: …" counts as "would have warned: LATE GOALS & EMPTY NETS", not as a reading to build', N2.fix.warned['LATE GOALS & EMPTY NETS']?.n === 1 && !Object.keys(N2.fix.add).length, N2.fix); }
+
+  // ---- 1.26 review: a section already in the briefing before 1.26 (SCORING MODEL, PACE & EFFICIENCY, WITH / WITHOUT — deepened, not new)
+  // that 1.26 only gives new aliases keeps its own-name asks as take-deeper asks: a 1.25 record (v 1) keeps them in "add", only the
+  // aliases move; a section that is new in 1.26 (REBOUND & ASSIST CHANCES) still moves its own name once; a 1.25 section given 1.26
+  // aliases (soccer's TRAILING-SIDE PRESSURE) keeps its own name too
+  { const v1 = (add) => ({ games: 6, calibV: 2, rec: {}, calib: {}, fix: { misses: 5, warned: {}, add, v: 1 } });
+    const st3 = { settings: store.settings,
+      'learn:nba': v1({ 'PACE & EFFICIENCY': { n: 2, what: 'pace by quarter', last: 'a', at: 10 }, 'WITH / WITHOUT': { n: 1, what: 'his usage without the point guard', last: 'b', at: 11 }, 'SCORING MODEL': { n: 3, what: 'weigh the bench', last: 'c', at: 12 },
+        'PACE MATCHUP': { n: 1, what: 'pace against pace', last: 'd', at: 13 }, 'REBOUND & ASSIST CHANCES': { n: 1, what: 'rebound chances', last: 'e', at: 14 } }),
+      'learn:soccer': v1({ 'TRAILING-SIDE PRESSURE': { n: 2, what: 'by minute', last: 'f', at: 15 }, 'CORNERS BY GAME STATE': { n: 1, what: 'corners when behind', last: 'g', at: 16 } }),
+      'learn:mlb': { games: 3, calibV: 2, rec: {}, calib: {}, fix: { misses: 2, warned: {}, add: { 'PITCHING STAFF & PARK': { n: 1, what: 'by park', last: 'h', at: 17 } } } } }; // (a record from before 1.25: no mark)
+    const S3 = load(['getLearn', 'fixCover'], st3), F3 = S3.getLearn('nba').fix, G3 = S3.getLearn('soccer').fix, M3 = S3.getLearn('mlb').fix;
+    check('a 1.25 record\'s asks under PACE & EFFICIENCY, WITH / WITHOUT and SCORING MODEL\'s own names stay asks (their words kept) — they were in the briefing when asked',
+      F3.add['PACE & EFFICIENCY']?.what === 'pace by quarter' && F3.add['WITH / WITHOUT']?.n === 1 && F3.add['SCORING MODEL']?.what === 'weigh the bench' && !F3.warned['SCORING MODEL'] && !F3.warned['WITH / WITHOUT'], { add: Object.keys(F3.add), warned: F3.warned });
+    check('…while the new alias ("PACE MATCHUP") moves to PACE & EFFICIENCY, and a section new in 1.26 (REBOUND & ASSIST CHANCES) moves its own name once',
+      !F3.add['PACE MATCHUP'] && F3.warned['PACE & EFFICIENCY']?.n === 1 && !F3.add['REBOUND & ASSIST CHANCES'] && F3.warned['REBOUND & ASSIST CHANCES']?.n === 1 && F3.v === 2, F3);
+    check('…soccer: TRAILING-SIDE PRESSURE (built in 1.25) keeps its own-name ask; "CORNERS BY GAME STATE" (a 1.26 alias) moves', G3.add['TRAILING-SIDE PRESSURE']?.what === 'by minute' && !G3.add['CORNERS BY GAME STATE'] && G3.warned['TRAILING-SIDE PRESSURE']?.n === 1, G3);
+    check('…and a record from before 1.25 asking for PITCHING STAFF & PARK (in the briefing since before 1.25) keeps it as an ask', M3.add['PITCHING STAFF & PARK']?.what === 'by park' && !M3.warned['PITCHING STAFF & PARK'], M3);
+    check('fixCover: the deepened sections\' own names never move, whatever the record\'s mark; their aliases always do',
+      ['SCORING MODEL', 'PACE & EFFICIENCY', 'WITH / WITHOUT'].every(n => S3.fixCover(n, 'nba', 0) === null && S3.fixCover(n, 'nba', 1) === null) && S3.fixCover('BLOWOUT CHANCE', 'nba', 1) === 'SCORING MODEL' && S3.fixCover('MINUTES REDISTRIBUTION', 'wnba', 1) === 'WITH / WITHOUT' && S3.fixCover('REBOUND & ASSIST CHANCES', 'nba', 1) === 'REBOUND & ASSIST CHANCES' && S3.fixCover('REBOUND & ASSIST CHANCES', 'nba', 2) === null); }
+  { const st = { settings: { minConf: 60, learn: true }, 'learn:nhl': { games: 6, calibV: 2, rec: {}, calib: {}, fix: { misses: 5, warned: {}, v: 1, add: { 'ICE TIME & ROLE TREND': { n: 2, what: 'his ice time by score state', last: 'a', at: 10 }, 'SHOTS PER 60': { n: 1, what: 'shots per 60', last: 'b', at: 11 } } } } };
+    const F = load(['getLearn'], st).getLearn('nhl').fix;
+    check('NHL: a 1.25 record\'s take-deeper ask for ICE TIME & ROLE TREND (a section 1.24 already had) stays an ask with its words; its new alias SHOTS PER 60 moves to "would have warned" under it', F.add['ICE TIME & ROLE TREND']?.what === 'his ice time by score state' && !F.add['SHOTS PER 60'] && F.warned['ICE TIME & ROLE TREND']?.n >= 1, { add: Object.keys(F.add), warned: F.warned }); }
   done();
 })();

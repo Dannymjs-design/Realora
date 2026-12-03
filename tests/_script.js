@@ -9,7 +9,7 @@ const FILE = path.join(__dirname, '..', 'real-predictor.user.js');
 
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
-  const src = fs.readFileSync(FILE, 'utf8');
+  const src = fs.readFileSync(opts.file || FILE, 'utf8'); // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
   if (start < 0 || end < 0) throw new Error('the script is not shaped the way this loader expects');
   const code = `return ${src.slice(start, end)}\n  return { ${names.map(n => (n.startsWith('~') ? `get ${n.slice(1)}() { return ${n.slice(1)}; }` : n)).join(', ')} };\n})();`; // ('~name': read live — a let the script changes later)
