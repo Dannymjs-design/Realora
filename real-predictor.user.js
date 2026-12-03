@@ -2262,7 +2262,10 @@
     return { tables, labels };
   }
 
-  let collectToken = 0;
+  let collectToken = 0, gatherCtl = null; // (1.28 review) gatherCtl: the gathering in progress' own AbortController
+  /** (1.28 review) The game on screen's gathering stops: nothing more is asked for, and its reads in flight or waiting for a slot are
+   *  dropped at once (the slots go to whatever reads next) — a newer gathering, a newer run, Cancel, leaving the page. Claude isn't touched. */
+  const stopGathering = () => { collectToken++; const c = gatherCtl; gatherCtl = null; try { c?.abort(); } catch { /* it stops at its next stage anyway */ } };
   let staticMemo = null; // the full read of the last game, so in-game updates only re-read what changes
   /* (1.28) o.signal: the reading's Cancel — reads stop at once and collect() stops with 'cancelled' at the next stage (a superseded
    * collect too: it used to run on to its end with nothing and keep that as the game's full read — staticMemo). o.get: a read function to
@@ -2270,8 +2273,14 @@
    * writes staticMemo — the game on screen's own collect is left alone). */
   async function collect(gameId, sport, onStep = () => {}, o = {}) {
     // If you open another game meanwhile, this one stops asking Real for more (keeps us well under Real's rate limits).
-    const bg = !!o.bg, signal = o.signal || null, get = o.get || realGetRaw;
-    const token = bg ? 0 : ++collectToken;
+    const bg = !!o.bg, get = o.get || realGetRaw;
+    let signal = o.signal || null;
+    if (!bg && typeof AbortController === 'function') { // (its reads carry its own signal: aborted by the run's Cancel and by stopGathering)
+      stopGathering(); const own = new AbortController(); gatherCtl = own;
+      if (signal) { if (signal.aborted) own.abort(); else signal.addEventListener('abort', () => own.abort(), { once: true }); }
+      signal = own.signal;
+    } else if (!bg) collectToken++;
+    const token = bg ? 0 : collectToken;
     const stopped = () => !!(signal && signal.aborted) || (!bg && token !== collectToken);
     const stop = () => { if (stopped()) throw cancelErr(); }; // (after each stage: a cancelled collect goes no further)
     const realGet = path => { if (stopped()) return Promise.reject(cancelErr()); return get(path, { signal }); };
@@ -8012,9 +8021,23 @@ Answer with the JSON object described by the response format.`;
   /* (1.28) Automatic readings the user cancelled, per game (cur.key) and stage: 'pre' | 'live' | 'half' | 'live2', 'update' (a score or
    * drift update), 'open' (the reading opening the game starts, cancelled before its stage was known). None is started again by itself in
    * this tab — not by the live check, not by opening the game again — until a Refresh / Predict of that game clears them (in run()). */
-  const declined = new Map();
-  const declineAuto = (key, group) => { if (!key || !group) return; if (!declined.has(key)) declined.set(key, new Set()); declined.get(key).add(group); };
-  const declinedHas = (key, group, opts = {}) => { const s = key ? declined.get(key) : null; return !!s && ((!!group && s.has(group)) || (s.has('open') && !opts.kind && !opts.reason)); };
+  const declined = new Map(), openAt = new Map();
+  const declineAuto = (key, group) => { if (!key || !group) return; if (!declined.has(key)) declined.set(key, new Set()); declined.get(key).add(group); if (group === 'open') openAt.set(key, Date.now()); };
+  /* (1.28 review) 'open' stands for every stage until the game is next seen (settleOpen — run() and the live check do it right after
+   * reading the game, before deciding anything): the halftime look used to start by itself after a reading that would have been that
+   * very look was cancelled while it checked the game or waited for Real's sign-in, while the watch list said it wouldn't come. */
+  const declinedHas = (key, group) => { const s = key ? declined.get(key) : null; return !!s && ((!!group && s.has(group)) || s.has('open')); };
+  /** The stage a reading of this game opening now is for (run()'s rule, without a Refresh's 'live2' — no automatic reading is one). */
+  const stageOf = g => (!isLive(g) ? 'pre' : !pastHalfway(g) ? 'live' : 'half');
+  /** (1.28 review) 'open' becomes the stage of the reading that was cancelled, once the game is seen: 'pre' when the game hadn't started
+   *  at the Cancel, else the stage it is at now (a reading waiting for Real's sign-in would have been made for it). */
+  const settleOpen = (key, g) => {
+    const s = key && g ? declined.get(key) : null;
+    if (!s || !s.has('open')) return;
+    const at = openAt.get(key) || Date.now();
+    s.delete('open'); openAt.delete(key);
+    s.add((Date.parse(g.dateTime || '') || 0) > at ? 'pre' : stageOf(g));
+  };
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   /** 1.22 — every chance is coloured by the American grading scale: A (90+) green, B (80s) lime, C (70s) yellow, D (60s) orange, F
    *  (under 60) red — so a 70% pick shows yellow, not green. Only the colour: the letters are never shown (gradeOf names the band). */
@@ -9819,6 +9842,7 @@ Answer with the JSON object described by the response format.`;
     const target = cur.watch;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
+    stopGathering(); // (1.28 review: a reading still gathering is superseded by this run — its data would be thrown away: its reads stop now, even when this run gathers nothing, e.g. a game opened that has its reading)
     const ck = cacheKey(target.sport, target.id);
     const ctl = new AbortController(), signal = ctl.signal;
     if (force) declined.delete(myKey); // (1.28: Refresh / Predict — this game's automatic readings may start again)
@@ -9834,6 +9858,7 @@ Answer with the JSON object described by the response format.`;
       const game = light?.game;
       if (!game) throw new Error("Couldn't read this game from Real.");
       cur.game = game; cur.gameAt = Date.now();
+      settleOpen(myKey, game); // (1.28 review: a reading cancelled before its stage was known is that stage's now)
       if (!isEnded(game)) for (const [sl, v] of Object.entries(cur.preds)) { // on again after a stop (a postponed game under the same id, a suspension over): read afresh
         if (v?.graded?.void) { cur.preds[sl] = null; predsThen[sl] = null; try { GM_deleteValue(ck + SLOT_KEYS[sl]); } catch { /* left to be replaced */ } } // (a reading of the game that "wasn't played")
         else if (v?.ended && !v.graded) { v.ended = false; patchSaved(ck + SLOT_KEYS[sl], { ended: false }); }
@@ -9883,7 +9908,7 @@ Answer with the JSON object described by the response format.`;
         } else { cur.phase = 'done'; render(); return; }
       }
       // (1.28) an automatic reading of this game the user cancelled (this stage, or the one opening it) isn't started again by itself
-      if (!force && declinedHas(myKey, opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind, opts)) {
+      if (!force && declinedHas(myKey, opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind)) {
         if (had) { cur.phase = 'done'; render(); return; }
         cur.phase = 'ready'; cur.step = 'You cancelled the automatic reading of this game — press Predict when you want one.'; render(); return;
       }
@@ -10030,7 +10055,9 @@ Answer with the JSON object described by the response format.`;
       if (m === 'no-key') { cur.phase = 'nokey'; cur.step = ''; cur.waitSign = false; view.open = true; render(); return; } // (1.28: the key removed in ⚙ while it was read — never "no-key" on screen)
       if (m === 'cancelled') { cur.waitSign = false; if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; } render(); return; } // (never "cancelled" on screen)
       if (m === 'no-headers' && !opts.waitedHeaders) { // a lapsed sign-in: wait for Real to renew it and carry on by itself
-        if (!showSaved()) { cur.phase = 'busy'; cur.step = 'Waiting for Real\'s sign-in on this page — click Real\'s Feed or Game tab, or reload the page (F5); it carries on by itself'; cur.waitSign = true; } else cur.phase = 'done';
+        // (1.28 review: a Refresh waits busy over the reading on screen too — the working line says what it waits for and has its Cancel; an
+        // opening look with a reading on screen only checks the game once Real is back, and a reading it then starts is busy, with its Cancel)
+        if (!showSaved() || force) { cur.phase = 'busy'; cur.step = 'Waiting for Real\'s sign-in on this page — click Real\'s Feed or Game tab, or reload the page (F5); it carries on by itself'; cur.waitSign = true; } else cur.phase = 'done';
         render();
         const waitFrom = Date.now(), back = await headersBack(4 * 60000);
         if (my !== runToken || cur.key !== myKey) return;
@@ -10052,10 +10079,13 @@ Answer with the JSON object described by the response format.`;
   function cancelRead() {
     const r = curRun;
     if (!r || r.my !== runToken || cur.phase !== 'busy') return;
-    runToken++; collectToken++;
+    runToken++; stopGathering();
     try { r.ctl.abort(); } catch { /* the run stops at its next check anyway */ }
     curRun = null; cur.waitSign = false;
-    declineAuto(r.key, r.group || 'open');
+    // its stage: known once it read the game; before that, the stage of the game on screen when it was read lately (2 min), else 'open' —
+    // settled at the game's next sighting (settleOpen), so neither the live check nor the watch list takes it for another stage (1.28 review)
+    const g = cur.key === r.key && cur.game && cur.watch && String(cur.game.id) === String(cur.watch.id) && Date.now() - (cur.gameAt || 0) < 120000 ? cur.game : null;
+    declineAuto(r.key, r.group || (g ? stageOf(g) : 'open'));
     if (cur.key === r.key) {
       cur.preds = loadPreds(r.ck); // (nothing of this run was saved)
       if (showSaved()) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; }
@@ -10167,6 +10197,7 @@ Answer with the JSON object described by the response format.`;
       if (!game || !cur.watch || cur.watch.id !== watch.id || game.id !== cur.watch.id) { render(); return; } // (no answer: the panel says how old its score is)
       const was = cur.game;
       cur.game = game; cur.gameAt = askedAt;
+      settleOpen(cur.key, game); // (1.28 review: before anything automatic is decided)
       if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) render(); // a score: show it at once, before the box score is read
       if (isEnded(game)) { if (!busy && (playedOut(game) || !was || !isEnded(was))) run(false); render(); return; } // (still stopped: nothing new to do)
       if (game.timeRemainingMinutes != null && cur.watch.sport !== 'soccer' && PERIOD_MIN[cur.watch.sport]) {
@@ -10191,7 +10222,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (busy || cur.phase === 'busy') { if (cur.phase === 'busy') render(); return; } // a read is under way (or one started while this was checking)
       if (endState(game, watch.sport)) { render(); return; } // regulation's clock has run out (0:00, "End 2nd", level before overtime): no automatic reading — the picks settle, or overtime is priced
-      const auto = o => { if (declinedHas(cur.key, o.reason ? 'update' : o.kind, o)) { render(); return; } if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
+      const auto = o => { if (declinedHas(cur.key, o.reason ? 'update' : o.kind)) { render(); return; } if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
       if (pastHalfway(game) && !realHalf(half)) { auto({ kind: 'half', rerun: !!half }); return; }
       const base = rec;
       if (base && isLive(game) && !INDIVIDUAL.has(cur.watch.sport) && fracLeftRaw(game, cur.watch.sport) > 0 && !(cur.watch.sport === 'soccer' && +game.period > 2)) for (const [t, isProp] of shownOf(base.pred)) { try { if (!trackPick(t, isProp, base, game, cur.liveBox) && !PART_GAME.test(`${t.market} ${t.pick}`) && !(isProp && !cur.liveBox)) if (!isProp && countsOf(t) && !(cur.liveTeamBox || []).length) noteOnce('No live team box from Real yet', `${cur.watch.sport}: team numbers ("${t.market}") wait for it`); else noteOnce(isProp ? 'Prop the live tracker can\'t read' : 'Pick the live tracker can\'t read', `${cur.watch.sport}: "${t.market}" / "${isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick}"`, isProp ? (() => { const bx = findBox(cur.liveBox, t.player); return (bx ? 'box labels ' + Object.keys(statMap(bx.statValues)).join(',') : `player "${t.player}" not found in the live box`) + whyNoTrack(t, true, base, game, cur.liveBox); })() : `teams ${JSON.stringify(namesOf(base))}${teamBoxTxt(game)}${whyNoTrack(t, false, base, game, cur.liveBox)}`); } catch (e) { noteOnce('Live tracker crashed', errLine(e)); } }
@@ -10372,7 +10403,7 @@ Answer with the JSON object described by the response format.`;
     }
     else if (!shortCode && cur.unseen) cur.unseen = null;
     if (settings.pinned || (shortCode && cur.unseen?.path === path)) { showPinned(); return; }
-    if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; collectToken++; } // (1.28: its gathering stops too — nobody is looking; a Claude step already paid for is kept)
+    if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; stopGathering(); } // (1.28: its gathering stops too — nobody is looking; a Claude step already paid for is kept)
     cur.watch = null; cur.key = null; // unpinned and off the game: stop watching it
     unmount();
   }, 400);

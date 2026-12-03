@@ -20,7 +20,25 @@ const READ = { summary: 's', winner: { team: 'Cleveland Cavaliers', win_probabil
   key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
 const SAVED = id => ({ at: Date.now() - 3600e3, ver: '1.27.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, start: preGame(id).dateTime, pred: JSON.parse(JSON.stringify(READ)), autoUpdates: 0, driftUpdates: 0 });
 const NAMES = ['run', 'cur', 'view', 'wrappedFetch', 'cancelRead', '~staticMemo', '~curRun', '~runToken', '~collectToken', '~lastAutoRun', 'declinedHas', 'watchMode', 'liveCheck', 'spend', 'settings', 'saveSettings', 'setNow', 'keyNow',
-  'inputCostEst', 'claudeJson', 'callClaude', 'collect', 'render', 'mount', 'onClick', 'edgeChange', 'CANCELLED_TXT', 'diag', 'settingsHtml', 'predHtml', 'gradeOne', 'realGetRaw'];
+  'inputCostEst', 'claudeJson', 'callClaude', 'collect', 'render', 'mount', 'onClick', 'edgeChange', 'CANCELLED_TXT', 'diag', 'settingsHtml', 'predHtml', 'gradeOne', 'realGetRaw',
+  'activate', 'declineAuto', 'settleOpen'];
+/** Enough of a DOM for the panel (a shadow root with its head, body and card; the settings view inside the body, and its spots): `body`
+ *  counts how often it was drawn whole (`sets`). */
+const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '',
+  get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.sets++; this.kids = new Map(); },
+  get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); this.sets++; },
+  addEventListener() {}, appendChild() {}, contains: () => true,
+  querySelector(sel) {
+    if (sel === ':scope > [data-view="settings"]') { if (!this._h.startsWith('<div data-view="settings">')) return null; if (!this.kids.has(sel)) { const k = mkEl(); k._h = this._h; this.kids.set(sel, k); } return this.kids.get(sel); }
+    if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
+const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root = mkEl();
+  root.querySelector = sel => (sel === '.head' ? head : sel === '.body' ? body : sel === '.card' ? card : null);
+  return { body, doc: { createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } } }; };
+/** The stand-in timers: Real's spacing and the script's short waits run at once; the long waits (8 s and more) never fire — except
+ *  realGetRaw's 12 s wait for a sign-in, which a signed-out tab (o.signedOut) needs to end ('no-headers', then the run waits for Real). */
+const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+const SIGNED_OUT_TIMERS = (fn, ms) => (ms === 12000 ? setTimeout(fn, 2) : TIMERS(fn, ms));
+const signIn = R => R.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a request: the panel reads with it)
 
 /** A tab with a stand-in Real (every GET answered locally; a path matching R.hold never answers until its read is aborted) and a stand-in Claude. */
 async function tab(o = {}) {
@@ -36,9 +54,9 @@ async function tab(o = {}) {
   };
   R.game = o.game;
   R.st = st;
-  R.S = load(NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
+  R.S = load(NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: o.signedOut ? SIGNED_OUT_TIMERS : TIMERS,
     claude: (body, req) => { R.claude.push({ body, req }); const was = req.onabort; req.onabort = () => { R.claudeAborted++; if (was) was(); }; const step1 = /^You are a sharp/.test(body.system); return o.claude ? o.claude(step1, body, R) : READ; } });
-  await R.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a request: the panel reads with it)
+  if (!o.signedOut) await signIn(R); // (o.signedOut: Real's page hasn't signed a request on this tab yet)
   R.fetched.length = 0;
   if (o.game) Object.assign(R.S.cur, { key: `nba:${o.game.id}`, gameId: o.game.id, sport: 'nba', watch: { id: o.game.id, sport: 'nba' }, preds: { pre: null, live: null, half: null, live2: null } });
   return R;
@@ -123,16 +141,7 @@ const predKeys = st => Object.keys(st).filter(k => /^pred:/.test(k));
     check('…and it is not logged as a failed prediction', !Object.values(E.S.diag.items).some(x => /Prediction failed|Picks step failed/.test(x.kind)), Object.values(E.S.diag.items).map(x => x.kind)); }
 
   // ---- 6. ⚙ while a reading is made: drawn once, then patched — typing survives every render; Cancel there; only ⚙'s own actions redraw it
-  { const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '',
-      get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.sets++; this.kids = new Map(); },
-      get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); this.sets++; },
-      addEventListener() {}, appendChild() {}, contains: () => true,
-      querySelector(sel) { // (enough of a DOM for the panel: the settings view inside the body, and its spots)
-        if (sel === ':scope > [data-view="settings"]') { if (!this._h.startsWith('<div data-view="settings">')) return null; if (!this.kids.has(sel)) { const k = mkEl(); k._h = this._h; this.kids.set(sel, k); } return this.kids.get(sel); }
-        if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
-    const head = mkEl(), body = mkEl(), card = mkEl(), root = mkEl();
-    root.querySelector = sel => (sel === '.head' ? head : sel === '.body' ? body : sel === '.card' ? card : null);
-    const doc = { createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } };
+  { const { doc, body } = stubDom();
     const F = await tab({ game: preGame(506), doc, claude: (step1, b, R) => (step1 && R.holdClaude ? { __hold: true } : READ) });
     F.holdClaude = true;
     F.S.mount(); F.S.view.open = true; F.S.view.settings = true; F.S.render();
@@ -196,6 +205,81 @@ const predKeys = st => Object.keys(st).filter(k => /^pred:/.test(k));
     const get2 = async p => { n++; if (n === 4) ctl.abort(); return /\/light$/.test(p) ? { game: preGame(507) } : null; };
     let err = null; try { await G.S.collect(507, 'nba', () => {}, { bg: true, get: get2, signal: ctl.signal }); } catch (e) { err = e; }
     check('…and its own Cancel (o.signal) stops it with "cancelled" at the next stage — no read after it', err && err.message === 'cancelled' && n <= 5, { err: err && err.message, reads: n }); }
+  // ---- 10. (review) a reading cancelled before it knew its stage ('open'): settled at the game's next sighting, so neither the live check
+  //      nor the watch list takes it for another stage — the halftime look it would have been is not made by itself
+  { const A = await tab({ game: liveGame(601), hold: /\/light$/ }); // (3rd quarter, no reading yet: opening it would make the halftime look)
+    const pr = A.S.run(false); // (activate's run)
+    await A.held;
+    const was = { phase: A.S.cur.phase, group: A.S.curRun && A.S.curRun.group };
+    A.S.cancelRead();
+    check('(review) cancelled while it checked the game: its stage isn\'t known yet — "open", which stands for every stage until the game is seen', was.phase === 'busy' && was.group === null && A.S.declinedHas('nba:601', 'half') && A.S.declinedHas('nba:601', 'live'), was);
+    await pr; A.hold = null; skew += 4 * 60000;
+    const la = A.S.lastAutoRun;
+    await A.S.liveCheck(); await until(() => !A.S.curRun, 3000); await sleep(30); // (a reading it started would run to its end here)
+    check('…the live check reads the game, settles it as the halftime look and doesn\'t make it (nor spends an automatic-reading slot on it)', A.claude.length === 0 && !A.S.curRun && A.S.lastAutoRun === la && predKeys(A.st).length === 0 && A.S.declinedHas('nba:601', 'half') && !A.S.declinedHas('nba:601', 'live'), { claude: A.claude.length, saved: predKeys(A.st), live: A.S.declinedHas('nba:601', 'live') });
+    await A.S.run(false);
+    check('…opening the game again doesn\'t either', A.claude.length === 0 && /You cancelled the automatic reading/.test(A.S.cur.step), A.S.cur.step);
+    skew = 0; }
+  { const { doc, body } = stubDom();
+    const A = await tab({ game: liveGame(611), signedOut: true, doc }); // (the long window: waiting for Real's sign-in, no reading on screen)
+    A.S.mount(); A.S.view.open = true;
+    const pr = A.S.run(false);
+    await until(() => A.S.cur.waitSign);
+    check('(review) waiting for Real\'s sign-in, the first reading\'s wait screen has its Cancel', A.S.cur.phase === 'busy' && /class="wait"/.test(body.innerHTML) && /data-act="cancelRead"/.test(body.innerHTML), body.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 120));
+    A.S.cancelRead();
+    await signIn(A); await pr; await sleep(10); // (Real signs the page in again)
+    await A.S.liveCheck(); await until(() => !A.S.curRun, 3000); await sleep(30);
+    check('…cancelled there, Real signs the page in and the live check doesn\'t make that reading (the halftime look) by itself', A.claude.length === 0 && predKeys(A.st).length === 0 && A.S.cur.phase === 'ready' && A.S.cur.step === A.S.CANCELLED_TXT && A.S.declinedHas('nba:611', 'half'), { claude: A.claude.length, saved: predKeys(A.st), phase: A.S.cur.phase }); }
+  { const D = await tab({ game: liveGame(801), store: { 'pred:nba:801': SAVED(801) }, hold: /\/light$/ });
+    D.S.cur.preds = { pre: D.st['pred:nba:801'], live: null, half: null, live2: null }; D.S.cur.game = D.game; D.S.cur.gameAt = Date.now(); D.S.cur.data = D.st['pred:nba:801'];
+    const pr = D.S.run(true); await D.held; // (a Refresh, cancelled while it checks the game — the game on screen was read a moment ago)
+    D.S.cancelRead(); await pr; await sleep(10); D.hold = null;
+    const wm = D.S.watchMode(D.S.cur.preds.pre);
+    skew += 4 * 60000;
+    await D.S.liveCheck(); await until(() => !D.S.curRun, 3000); await sleep(30);
+    check('(review) a Refresh cancelled while it checked a game read a moment ago takes the game\'s stage (the halftime look); the watch list and the live check agree: no promise, no look', wm === '' && D.claude.length === 0 && predKeys(D.st).length === 1 && D.S.declinedHas('nba:801', 'half') && !D.S.declinedHas('nba:801', 'live'), { watchMode: wm, claude: D.claude.length, saved: predKeys(D.st) });
+    skew = 0; }
+  { const S = load(['declineAuto', 'settleOpen', 'declinedHas'], {});
+    const pre = liveGame(0), at = Date.now();
+    S.declineAuto('nba:901', 'open'); S.declineAuto('nba:902', 'open');
+    skew += 3 * 3600e3; // (seen again three hours on, in the 3rd quarter)
+    S.settleOpen('nba:901', { ...pre, id: 901, dateTime: new Date(at + 10 * 60000).toISOString() });
+    S.settleOpen('nba:902', { ...pre, id: 902, dateTime: new Date(at - 60 * 60000).toISOString() });
+    check('…settled once seen: a game that hadn\'t started at the Cancel declines its pre-game reading (the halftime look may come); one under way declines the stage it is at', S.declinedHas('nba:901', 'pre') && !S.declinedHas('nba:901', 'half') && S.declinedHas('nba:902', 'half') && !S.declinedHas('nba:902', 'pre'), { 901: ['pre', 'live', 'half'].filter(k => S.declinedHas('nba:901', k)), 902: ['pre', 'live', 'half'].filter(k => S.declinedHas('nba:902', k)) });
+    skew = 0; }
+
+  // ---- 11. (review) a Refresh waiting for Real's sign-in over a reading: busy, its working line with Cancel — cancelled, it never carries on
+  { const B = await tab({ game: preGame(612), signedOut: true, store: { 'pred:nba:612': SAVED(612) } });
+    B.S.cur.preds = { pre: B.st['pred:nba:612'], live: null, half: null, live2: null }; B.S.cur.data = B.st['pred:nba:612'];
+    const at0 = B.st['pred:nba:612'].at, pr = B.S.run(true);
+    await until(() => B.S.cur.waitSign);
+    const h = B.S.predHtml();
+    check('(review) a Refresh waiting for Real\'s sign-in, a reading on screen: busy, the working line says what it waits for and has Cancel (no Refresh)', B.S.cur.phase === 'busy' && /<div class="working">[^]*Waiting for Real's sign-in[^]*data-act="cancelRead"/.test(h) && !/data-act="refresh"/.test(h), (h.match(/<div class="working">.{0,160}/) || [''])[0]);
+    B.S.cancelRead();
+    check('…Cancel: back to the reading on screen', B.S.cur.phase === 'done' && !B.S.cur.waitSign && B.S.cur.data.at === at0, B.S.cur.phase);
+    await signIn(B); await pr; await until(() => !B.S.curRun, 3000); await sleep(30);
+    check('…and when Real signs the page in, the cancelled Refresh doesn\'t carry on: no reading, nothing saved, Claude never asked', B.claude.length === 0 && predKeys(B.st).length === 1 && B.st['pred:nba:612'].at === at0 && B.S.cur.phase === 'done', { claude: B.claude.length, saved: predKeys(B.st) }); }
+  { const B = await tab({ game: preGame(613), signedOut: true, store: { 'pred:nba:613': SAVED(613) } });
+    B.S.cur.preds = { pre: B.st['pred:nba:613'], live: null, half: null, live2: null }; B.S.cur.data = B.st['pred:nba:613'];
+    const pr = B.S.run(false);
+    await sleep(40);
+    check('…opening a game with its reading while Real\'s sign-in has lapsed stays as it was: the reading, no working line (it only checks the game once Real is back)', B.S.cur.phase === 'done' && !B.S.cur.waitSign && !/class="working"/.test(B.S.predHtml()), B.S.cur.phase);
+    await signIn(B); await pr; await sleep(30);
+    check('…and when Real is back it finds the reading for this stage: nothing more', B.claude.length === 0 && B.S.cur.phase === 'done', B.claude.length); }
+
+  // ---- 12. (review) opening another game that has its reading stops the gathering of the game left (its read in flight too)
+  { const { doc } = stubDom();
+    const gA = preGame(701), gB = preGame(702);
+    const A = await tab({ game: gA, doc, store: { 'pred:nba:702': SAVED(702) }, hold: /\/games\/701\/sport\/nba\/players$/,
+      body: p => (/\/games\/701\/sport\/nba\/light$/.test(p) ? { game: gA } : /\/games\/702\/sport\/nba\/light$/.test(p) ? { game: gB } : /\/teams\/1\/sport\/nba\/recentgames$/.test(p) ? { games: Array.from({ length: 6 }, (_, i) => ({ id: 9100 + i, sport: 'nba', status: 'closed', isClosed: true, awayTeamId: 1, homeTeamId: 3, dateTime: new Date(Date.now() - (i + 1) * 864e5).toISOString() })) } : {}) });
+    const prA = A.S.run(true); // (Predict on game A)
+    await A.held;
+    const n0 = A.fetched.length;
+    A.S.activate({ id: 702, sport: 'nba' }, '/abcdefgh12'); // (game B opened: it has its reading — no gathering of its own)
+    await Promise.race([prA, sleep(2000)]); await sleep(60); // (a gathering nobody stopped would still be waiting on its read)
+    const aReads = A.fetched.slice(n0).filter(p => !/\/702\//.test(p));
+    check('(review) opening another game that needs no new reading stops the gathering of the game left: its read in flight aborted, nothing more asked of Real for it', A.aborted.includes('/games/701/sport/nba/players') && aReads.length === 0 && A.claude.length === 0 && A.S.staticMemo === null, { aborted: A.aborted, readsAfter: aReads.slice(0, 5), claude: A.claude.length });
+    check('…game B shows its reading', A.S.cur.key === 'nba:702' && A.S.cur.phase === 'done' && predKeys(A.st).length === 1, { key: A.S.cur.key, phase: A.S.cur.phase }); }
   Date.now = realNow;
   done();
 })().catch(e => { Date.now = realNow; console.log('WRONG crashed: ' + (e && e.stack || e)); process.exitCode = 1; });
