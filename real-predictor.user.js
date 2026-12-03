@@ -7301,9 +7301,28 @@ Answer with the JSON object described by the response format.`;
   /* 1.28 — the Projections tab's player tables are graded by the script itself, every player and every column the final box has (the
      review checks 40 pairs at most, its own pick). Kept per sport, before the game and in-game apart (L.projErr), for the next reading,
      📈 and the ranges of the panel's own lines (rangeFactor). */
-  /** Columns that are no count: a %, plus-minus, a rate or average, a rating, a longest, a place — and innings pitched (written two ways: 5.2 is 5⅔). */
-  const PROJ_SKIP = /%|^\+\/-$|^(avg|ypc|ypr|ypa|y\/a|y\/c|y\/r|rtg|qbr|rating|era|whip|obp|slg|ops|gaa|lng|long|ip|pos|position|place|rank|thru)$/;
+  /** Columns that are no count: a %, plus-minus, a rate or average (any column with "avg" in it — football's pavg / ruavg / reavg, UFC's
+   *  KD Avg), a rating, a longest, a place. (Innings pitched is graded as outs — PROJ_IP; golf's +/- is the score to par — PROJ_PAR.) */
+  const PROJ_SKIP = /%|avg|^\+\/-$|^(ypc|ypr|ypa|y\/a|y\/c|y\/r|rtg|qbr|rating|era|whip|obp|slg|ops|gaa|lng|long|pos|position|place|rank|thru|slpm|sapm)$/;
   const PROJ_LABELS = 40; // stats kept per sport and kind of reading (the most graded)
+  /* (1.28, after review) golf projects the score to par and the finishing place: Real's golfer row has the score to par as `+/-` and the
+     place as `position` ("T3" — golfFinish). Whatever the reading called them, they are graded as TO PAR and POSITION. */
+  const PROJ_PAR = /^(\+\/-|(score|total|strokes)?\s*(to|vs\.?)\s*par|topar|par|score)$/, PROJ_POS = /^(pos|position|place|placing|finish|finishing|finish(ing)? (position|place))$/;
+  /** Innings pitched as outs: Real writes 5.2 for 5⅔ (outsOf); a projection written that way is read the same, any other decimal
+   *  (5.5, 6.33) as innings. */
+  const ipOuts = v => { const t = String(v ?? '').trim(); if (/^\d+(\.[012])?$/.test(t)) return outsOf(t); const x = parseFloat(t); return Number.isFinite(x) && x >= 0 ? x * 3 : null; };
+  /** The role a box row is graded under, where one label means another thing by role (1.28, after review): a pitcher's hits, runs, walks,
+   *  home runs and strikeouts are allowed / made, a batter's his own — every column of a pitcher's line is kept apart; a goalie's line
+   *  likewise; a passer's interceptions are thrown and his sacks taken (a defender's are made). '' = the sport's main role. */
+  const projRole = (b, m, sport, k) => {
+    const pos = String(b?.position || b?.player?.position || '').toUpperCase();
+    if (sport === 'mlb' || sport === 'ncaabb') return 'ip' in m || 'p-st' in m || 'era' in m || /^(S|R)?P$/.test(pos) ? 'pitchers' : '';
+    if (sport === 'nhl') return isGoalie(b) || 'sv/s' in m ? 'goalies' : '';
+    if (sport === 'nfl' || sport === 'ncaaf') return /^(int|ints|sack|sacks)$/.test(k) && ('c/att' in m || 'pyds' in m || pos === 'QB') ? 'passers' : '';
+    return '';
+  };
+  /** A record key's stat without its role ("H (pitchers)" → "H"). */
+  const projBase = k => String(k || '').replace(/\s*\([^)]*\)$/, '').toUpperCase();
   /** A projected player's line in a final box: his whole name, else his last name with the same first name (an initial or a short form —
    *  Herb / Herbert — matches; Jalen ≠ Jaylin), else the same names in another order. Two rows that fit equally: none (can't tell). */
   function projBoxRow(box, name) {
@@ -7335,16 +7354,32 @@ Answer with the JSON object described by the response format.`;
       if (b.didNotPlay || b.played === false || !(b.statValues || []).length) continue;
       const m = Object.fromEntries(b.statValues.map(q => [String(q?.label ?? '').toLowerCase(), q?.value])), mk = 'min' in m ? 'min' : 'toi' in m ? 'toi' : null;
       if (mk && !(toMin(m[mk]) > 0)) continue; // on the sheet, never on the floor
-      if (sport === 'golf' && golfFinish(b)?.made === false) continue; // (a missed cut's line is two rounds)
-      const seen = new Set();
+      const fin = sport === 'golf' ? golfFinish(b) : null;
+      if (fin && (!fin.made || fin.txt === 'MDF')) continue; // (a missed cut's line is two rounds, a withdrawal's or a made-cut-didn't-finish's short; their place is a stand-in)
+      const seen = new Set(), num = v => (v == null || String(v).trim() === '' ? NaN : +((parseStat(v) || [])[0] ?? NaN));
       for (const st of list) {
         const lab = String(st?.stat ?? '').trim(), k = lab.toLowerCase();
-        if (!lab || seen.has(k) || PROJ_SKIP.test(k) || !(k in m)) continue;
-        seen.add(k);
-        const time = /^min$|\btoi\b/.test(k), conv = v => (v == null || String(v).trim() === '' ? NaN : time ? +(toMin(v) ?? NaN) : +((parseStat(v) || [])[0] ?? NaN)); // (time on the ice / floor: "18:32" is 18.5)
-        const pv = conv(st.value), av = conv(m[k]), lo = conv(st.low), hi = conv(st.high);
+        if (!lab) continue;
+        let key = lab.toUpperCase(), col = k, conv;
+        if (sport === 'golf' && PROJ_PAR.test(k)) { /* the score to par: "-14", "+2", "E" (level) — a number past ±40 is strokes, not to par */
+          col = ['+/-', 'to par', 'topar', 'par', k].find(c => c in m); key = 'TO PAR';
+          conv = v => { const t = String(v ?? '').trim(); const x = /^e(ven)?$/i.test(t) ? 0 : num(t); return Math.abs(x) <= 40 ? x : NaN; };
+        } else if (sport === 'golf' && PROJ_POS.test(k)) { /* the finishing place: Real's "T3" is 3rd */
+          col = null; key = 'POSITION';
+          conv = v => { const x = /^\s*T?(\d{1,3})/i.exec(String(v ?? '')); return x && +x[1] > 0 ? +x[1] : NaN; };
+        } else if (k === 'ip') conv = v => { const o = ipOuts(v); return o == null ? NaN : o / 3; }; /* innings, from outs on both sides */
+        else if (PROJ_SKIP.test(k)) continue;
+        else conv = /^min$|\btoi\b/.test(k) ? v => (v == null || String(v).trim() === '' ? NaN : +(toMin(v) ?? NaN)) : num; // (time on the ice / floor: "18:32" is 18.5; a made / tried column by its made part)
+        if (col !== null && !(col && col in m)) continue;
+        const role = projRole(b, m, sport, col || k);
+        if (role) key += ` (${role})`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const pv = conv(st.value), av = col === null ? (fin ? fin.pos : NaN) : conv(m[col]);
+        let lo = conv(st.low), hi = conv(st.high);
         if (!Number.isFinite(pv) || !Number.isFinite(av)) continue;
-        out.push({ player: String(pl.player), stat: lab.toUpperCase(), projected: pv, actual: av, low: Number.isFinite(lo) ? lo : null, high: Number.isFinite(hi) ? hi : null });
+        if (Number.isFinite(lo) && Number.isFinite(hi) && lo > hi) [lo, hi] = [hi, lo]; // (a range written best-to-worst — a golfer's place 1–10 as 10 / 1)
+        out.push({ player: String(pl.player), stat: key, projected: pv, actual: av, low: Number.isFinite(lo) ? lo : null, high: Number.isFinite(hi) ? hi : null });
       }
     }
     if (tried >= 4 && !found && box.length >= 4) note('Player projections could not be checked', `${sport}: none of the ${tried} players projected (${clip((pred.player_projections || []).slice(0, 3).map(p => p?.player).join(', '), 80)}…) found among Real's ${box.length} box rows`);
@@ -7356,8 +7391,9 @@ Answer with the JSON object described by the response format.`;
     for (const e of Object.values(L?.projErr?.[lv] || {})) { s.n += +e?.rn || 0; s.in += +e?.in || 0; s.below += +e?.below || 0; s.above += +e?.above || 0; }
     return s;
   }
-  /** L.projErr as lines → { pre, live }, each { text (for the next reading), short (📈) } or null. `min`: the graded values a stat needs
-   *  to be quoted (30 for the reading; 📈 shows them sooner). */
+  /** L.projErr as lines → { pre, live }, each { text (for the next reading), short (📈), keys / shortKeys (the stats each names, without
+   *  their role — so the reviews' line leaves exactly those out) } or null. `min`: the graded values a stat needs to be quoted (30 for
+   *  the reading; 📈 shows them sooner). */
   function projLines(L, min = 30) {
     const sg = v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`, out = { pre: null, live: null };
     for (const [lv, max] of [['pre', 12], ['live', 6]]) {
@@ -7368,7 +7404,8 @@ Answer with the JSON object described by the response format.`;
       out[lv] = {
         text: lv === 'pre' ? `Player projections before the game, graded on Real's final box for every player (projected minus actual, + = too high): ${each}${rng != null ? ` — their low–high ranges caught ${rng}% (aim for 80%): ${pct(r.below, r.n)}% came in below the low, ${pct(r.above, r.n)}% above the high — ${rng < 72 ? 'widen them' : rng > 88 ? 'tighten them' : 'about right'}.` : '.'}`
           : `Player projections in in-game readings (full-game numbers against Real's final box, + = too high): ${each}${rng != null ? ` — ranges caught ${rng}%` : ''}.`,
-        short: `Player projections ${lv === 'pre' ? 'before the game' : 'in-game'} (every player, from Real's final box${games ? `, ${games} ${lv === 'pre' ? 'game' : 'reading'}${games > 1 ? 's' : ''}` : ''}): ` + top.slice(0, 8).map(([k, e]) => `${k} ${sg(e.sum / e.n)} (±${(e.abs / e.n).toFixed(1)}, ${e.n})`).join(' · ') + (rng != null ? ` · ranges caught ${rng}% (n=${r.n})` : '') };
+        short: `Player projections ${lv === 'pre' ? 'before the game' : 'in-game'} (every player, from Real's final box${games ? `, ${games} ${lv === 'pre' ? 'game' : 'reading'}${games > 1 ? 's' : ''}` : ''}): ` + top.slice(0, 8).map(([k, e]) => `${k} ${sg(e.sum / e.n)} (±${(e.abs / e.n).toFixed(1)}, ${e.n})`).join(' · ') + (rng != null ? ` · ranges caught ${rng}% (n=${r.n})` : ''),
+        keys: new Set(top.map(([k]) => projBase(k))), shortKeys: new Set(top.slice(0, 8).map(([k]) => projBase(k))) };
     }
     return out;
   }
@@ -7613,7 +7650,7 @@ Answer with the JSON object described by the response format.`;
     const pl = projLines(L); // 1.28: every player's projection graded by the script on Real's final box — the review's sample below only for the stats it doesn't cover yet
     if (pl.pre) out.push(pl.pre.text);
     if (pl.live) out.push(pl.live.text);
-    const bias = Object.entries(L.statErr).filter(([k, e]) => e.n >= 3 && !(+L.projErr?.pre?.[String(k).toUpperCase()]?.n >= 30)).sort((a, b) => b[1].n - a[1].n).slice(0, 12)
+    const bias = Object.entries(L.statErr).filter(([k, e]) => e.n >= 3 && !pl.pre?.keys.has(projBase(k))).sort((a, b) => b[1].n - a[1].n).slice(0, 12) // (a stat the script's line names is left out — by its name, whatever its role)
       .map(([k, e]) => `${k} ${e.sum / e.n >= 0 ? '+' : ''}${(e.sum / e.n).toFixed(1)} avg (miss by ${(e.abs / e.n).toFixed(1)}, n=${e.n})`);
     if (bias.length) out.push((pl.pre ? 'Projection bias for the other stats (the reviews\' samples; projected minus actual; + means you project too high): ' : 'Projection bias (projected minus actual; + means you project too high): ') + bias.join(', '));
     if (L.shown?.w + L.shown?.l) out.push(`Picks the panel showed (main lines at the bar, and safer lines standing in for coin flips): ${L.shown.w}-${L.shown.l} (${pct(L.shown.w, L.shown.w + L.shown.l)}%)`);
@@ -9571,7 +9608,7 @@ Answer with the JSON object described by the response format.`;
       const tw = rec.reduce((a, [, r]) => a + r.w, 0), tl = rec.reduce((a, [, r]) => a + r.l, 0);
       const cal = CAL_BANDS.filter(b => L.calib[b]?.n);
       const pj = projLines(L, 10), ownRg = projRange(L, 'pre').n >= 100; // (1.28: every player's projection, graded by the script on Real's final box)
-      const bias = Object.entries(L.statErr).filter(([k, e]) => e.n >= 3 && !(+L.projErr?.pre?.[String(k).toUpperCase()]?.n >= 30)).sort((a, b) => b[1].n - a[1].n).slice(0, 8);
+      const bias = Object.entries(L.statErr).filter(([k, e]) => e.n >= 3 && !pj.pre?.shortKeys.has(projBase(k))).sort((a, b) => b[1].n - a[1].n).slice(0, 8); // (only the stats the script's line above doesn't show)
       const sh = L.shown || { w: 0, l: 0 }, pre = L.score?.pre, liv = L.score?.live, rg = L.range || {}, rf = rangeFactor(L);
       const shifts = CAL_BANDS.map(b => [b, calShift(L.calib, BAND_MID[b])]).filter(([, d]) => Math.round(d));
       const sShifts = CAL_BANDS.map(b => [b, calShift(L.calibScript, BAND_MID[b])]).filter(([, d]) => Math.round(d));
@@ -9602,7 +9639,7 @@ Answer with the JSON object described by the response format.`;
         ${(fx => fx ? `<div class="why" style="margin-top:6px"><b>What would have helped</b> (from ${fx.misses} reviewed miss${fx.misses > 1 ? 'es' : ''})${fx.warned.length ? `<br>Readings that would have warned — weighed more from now on: ${fx.warned.map(([k, e]) => `${esc(k)} ×${e.n}`).join(' · ')}` : ''}${fx.add.length ? `<br>Readings to add or take deeper: ${fx.add.map(([k, e]) => `<span title="${esc(e.what)}${e.last ? ` — e.g. ${esc(e.last)}` : ''}">${esc(k)} ×${e.n}</span>`).join(' · ')} <span class="dim">(in the 🔧 report too — send it to have them built)</span>` : ''}</div>` : '')(fixTop(L))}
         ${L.playbook.length ? `<div style="margin-top:8px"><div class="sec" style="margin:0 0 2px">Playbook</div><ul>${L.playbook.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).filter(Boolean);
-    return `<div class="sec">Track record</div><div class="small dim" style="margin:0 0 10px">Every finished game is graded against Real's final numbers. The picks, the winner and the poll picks: by the review. Every player's projection on the Projections tab — each player who played, each column Real's final box has (no % columns, +/- or rates): by the script itself (the review checks a sample of them too). The projected final score and the reading's own tables (score by part, team numbers, yes / no chances): by the script — the yes / no chances by the box where it settles them, else by the review. The record, the confidence check, the projection biases and the playbook go into every new prediction for that sport — and the script itself corrects the picks' and the winner's confidences, leans the shown total on its scoring model (basketball, soccer) and sizes the ranges of the safer lines and the panel's own lines from it.</div>
+    return `<div class="sec">Track record</div><div class="small dim" style="margin:0 0 10px">Every finished game is graded against Real's final numbers. The picks, the winner and the poll picks: by the review. Every player's projection on the Projections tab — each player who played, each count the reading projected that Real's final box has (no % columns, plus-minus, averages or rates; innings pitched counted in outs; golf: the score to par and the finishing place), with a pitcher's and a goalie's numbers, and a passer's interceptions and sacks, kept apart from the others': by the script itself (the review checks a sample of them too). The projected final score and the reading's own tables (score by part, team numbers, yes / no chances): by the script — the yes / no chances by the box where it settles them, else by the review. The record, the confidence check, the projection biases and the playbook go into every new prediction for that sport — and the script itself corrects the picks' and the winner's confidences, leans the shown total on its scoring model (basketball, soccer) and sizes the ranges of the safer lines and the panel's own lines from it.</div>
       ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'}
       <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeRecord">Done</button></div>`;
   }

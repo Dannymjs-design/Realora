@@ -43,7 +43,7 @@ const PROJ = [
   check('an all-zero box (Real has no numbers for the game) grades nothing', S.gradePlayerProj({ player_projections: PROJ }, 'nba', { playerBoxScores: BOX.map(b => ({ ...b, statValues: b.statValues.map(q => ({ ...q, value: 0 })) })) }).length === 0);
   const golf = S.gradePlayerProj({ player_projections: [{ player: 'Scottie Scheffler', stats: [{ stat: 'SCORE', value: -12 }] }, { player: 'Rory McIlroy', stats: [{ stat: 'SCORE', value: -10 }] }] }, 'golf',
     { playerBoxScores: [{ player: { firstName: 'Scottie', lastName: 'Scheffler' }, position: 'T3', statValues: sv({ pos: 'T3', score: '-14' }) }, { player: { firstName: 'Rory', lastName: 'McIlroy' }, position: 'CUT', statValues: sv({ pos: 'CUT', score: '+2' }) }] });
-  check('golf: a signed score is read as it is (-14), a missed cut is left out (its line is two rounds), and the place is no count', golf.length === 1 && golf[0].actual === -14 && golf[0].projected === -12, golf);
+  check('golf: a signed score is read as it is (-14) and graded as the score to par, a missed cut is left out (its line is two rounds)', golf.length === 1 && golf[0].actual === -14 && golf[0].projected === -12 && golf[0].stat === 'TO PAR', golf);
   const nobody = S.gradePlayerProj({ player_projections: ['A One', 'B Two', 'C Three', 'D Four'].map(player => ({ player, stats: [{ stat: 'PTS', value: 10 }] })) }, 'nba', { playerBoxScores: BOX });
   check('none of 4+ projected players in the box: noted in the problem log, nothing graded', nobody.length === 0 && Object.values(S.diag.items || {}).some(x => /Player projections could not be checked/.test(x.kind) && /none of the 4 players projected/.test(x.detail)), Object.values(S.diag.items || {}).map(x => x.kind));
 
@@ -108,7 +108,7 @@ const PROJ = [
   // ---- 📈
   const rh = txtOf(S.recordHtml());
   check('📈 shows the new record: player projections before the game, every player, from Real\'s final box — top stats with bias, miss and n — and in-game apart', /Player projections before the game \(every player, from Real's final box, 15 games\): PTS -0\.5 \(±2\.5, 31\) · REB \+0\.8 \(±1\.0, 17\) · ranges caught 69% \(n=48\)/.test(rh) && /Player projections in-game \(every player, from Real's final box, 31 readings\): PTS \+0\.9/.test(rh), (rh.match(/Player projections.{0,140}/g) || []).join(' | '));
-  check('…its heading says exactly what is graded and by whom', /Every finished game is graded against Real's final numbers\. The picks, the winner and the poll picks: by the review\. Every player's projection on the Projections tab — each player who played, each column Real's final box has \(no % columns, \+\/- or rates\): by the script itself \(the review checks a sample of them too\)\./.test(rh), (rh.match(/Every finished game.{0,330}/) || [''])[0]);
+  check('…its heading says exactly what is graded and by whom', /Every finished game is graded against Real's final numbers\. The picks, the winner and the poll picks: by the review\. Every player's projection on the Projections tab — each player who played, each count the reading projected that Real's final box has \(no % columns, plus-minus, averages or rates; innings pitched counted in outs; golf: the score to par and the finishing place\), with a pitcher's and a goalie's numbers, and a passer's interceptions and sacks, kept apart from the others': by the script itself \(the review checks a sample of them too\)\./.test(rh), (rh.match(/Every finished game.{0,520}/) || [''])[0]);
   check('…the reviews\' "Projection bias" keeps only the other stats', /Projection bias, other stats \(the reviews' samples\): stl -0\.5/.test(rh) && !/Projection bias[^:]*: [^<]*\bpts\b/.test(rh), (rh.match(/Projection bias[^·]{0,80}/) || [''])[0]);
   check('…no NaN, undefined or null on 📈', !/NaN|undefined|null/.test(rh));
 
@@ -137,6 +137,89 @@ const PROJ = [
     const Lh = R.getLearn('nba');
     check('the in-game slot is its own reading: graded once, into the in-game record', ok2 && Lh.projErr.live?.PTS?.n === 3 && Lh.projErr.pre.PTS.n === 3 && Lh.projErr.games.live === 1 && reviews === 2, Lh.projErr.games);
     check('…nothing of the per-player grading is saved on the reading itself (the record holds it)', !('projBox' in (store2['pred:nba:78'].graded || {})) && !JSON.stringify(store2['pred:nba:78'].graded).includes('Herb Jones'));
+  }
+
+  // ---- after review (1.28): golf on Real's own labels, football's averages, innings pitched, one label by role, 📈's two lines
+  {
+    const G = load(['gradePlayerProj', 'updateLearn', 'getLearn', 'learnBlock', 'recordHtml'], { settings: { minConf: 60, learn: true } });
+    const gbox = [ // a golfer's row as Real writes it: the place in `position`, the score to par as `+/-`, holes as `thru`
+      { player: { firstName: 'Scottie', lastName: 'Scheffler' }, position: 'T3', statValues: sv({ '+/-': '-14', thru: 'F', birdies: 22 }) },
+      { player: { firstName: 'Rory', lastName: 'McIlroy' }, position: '5', statValues: sv({ '+/-': 'E', thru: 'F', birdies: 15 }) },
+      { player: { firstName: 'Jon', lastName: 'Rahm' }, position: 'CUT', statValues: sv({ '+/-': '+3', thru: 'F', birdies: 6 }) },
+      { player: { firstName: 'Xander', lastName: 'Schauffele' }, position: 'MDF', statValues: sv({ '+/-': '+1', thru: 'F', birdies: 9 }) },
+    ];
+    const gp = [
+      { player: 'Scottie Scheffler', stats: [{ stat: 'POSITION', value: 4, low: 10, high: 1 }, { stat: '+/-', value: -12, low: -16, high: -8 }, { stat: 'THRU', value: 18 }] },
+      { player: 'Rory McIlroy', stats: [{ stat: 'POS', value: 'T8' }, { stat: 'SCORE TO PAR', value: -10 }, { stat: 'SCORE', value: 274 }] },
+      { player: 'Jon Rahm', stats: [{ stat: 'POSITION', value: 12 }, { stat: '+/-', value: -6 }] },
+      { player: 'Xander Schauffele', stats: [{ stat: 'POSITION', value: 15 }, { stat: '+/-', value: -5 }] },
+    ];
+    const gr = G.gradePlayerProj({ player_projections: gp }, 'golf', { playerBoxScores: gbox });
+    const gb = Object.fromEntries(gr.map(r => [`${r.player}|${r.stat}`, r]));
+    check('golf on Real\'s labels: the score to par (+/-, "SCORE TO PAR") and the place (POSITION, POS — Real\'s "T3" is 3rd) are graded, "E" is level par', Object.keys(gb).sort().join(', ') === 'Rory McIlroy|POSITION, Rory McIlroy|TO PAR, Scottie Scheffler|POSITION, Scottie Scheffler|TO PAR'
+      && gb['Scottie Scheffler|TO PAR']?.actual === -14 && gb['Scottie Scheffler|TO PAR']?.projected === -12 && gb['Scottie Scheffler|POSITION']?.actual === 3 && gb['Rory McIlroy|POSITION']?.projected === 8 && gb['Rory McIlroy|TO PAR']?.actual === 0, gr);
+    check('…a missed cut and a made-cut-didn\'t-finish are left out, holes played and a score in strokes (274) are no projection to grade', !gr.some(r => /Rahm|Schauffele/.test(r.player)) && !gr.some(r => r.projected === 274 || r.projected === 18), gr.map(r => `${r.player}|${r.stat}`));
+    check('…a place range written best-to-worst (10 / 1) is read as 1–10', gb['Scottie Scheffler|POSITION']?.low === 1 && gb['Scottie Scheffler|POSITION']?.high === 10 && gb['Scottie Scheffler|TO PAR']?.low === -16, gb['Scottie Scheffler|POSITION']);
+    G.updateLearn('golf', 'pre', { picks: [], projBox: { live: false, rows: gr } }, { sport: 'golf', bar: 60, pred: { team_picks: [], player_props: [] } });
+    const Lg = G.getLearn('golf').projErr?.pre;
+    check('…and golf adds to the record (TO PAR: -12 vs -14 and -10 vs E → +2 and -10; POSITION +1 and +3)', Lg?.['TO PAR']?.n === 2 && Lg['TO PAR'].sum === -8 && Lg.POSITION?.n === 2 && Lg.POSITION.sum === 4 && Lg.POSITION.rn === 1 && Lg.POSITION.in === 1, Lg);
+
+    const fbox = [ // Real's NFL lines (tests/lines_unit.js): a QB's pavg, a runner's ruavg / reavg — per-attempt averages, no counts
+      pl(21, 'Bijan', 'Robinson', 1, { yds: 120, td: 1, car: 20, ruyds: 90, ruavg: '4.5', rutd: 1, lng: 22, rec: 3, reyds: 30, reavg: '10.0', retd: 0 }),
+      pl(22, 'Kirk', 'Cousins', 1, { 'c/att': '22/31', pyds: 258, pavg: '8.3', ptd: 2, int: 1, rtg: '104.2', car: 2, ruyds: 3, ruavg: '1.5', sack: 3 }),
+      pl(23, 'Drake', 'London', 1, { yds: 80, td: 0, rec: 6, reyds: 80, reavg: '13.3', car: 0, ruyds: 0, ruavg: '0.0' }),
+      pl(24, 'Jessie', 'Bates', 2, { tot: 7, solo: 5, sack: 1, int: 1, td: 0 }),
+    ];
+    const fp = [
+      { player: 'Bijan Robinson', stats: [{ stat: 'CAR', value: 18, low: 14, high: 23 }, { stat: 'RUAVG', value: 4.2, low: 3, high: 6 }, { stat: 'REAVG', value: 8, low: 4, high: 12 }] },
+      { player: 'Kirk Cousins', stats: [{ stat: 'PYDS', value: 245 }, { stat: 'PAVG', value: 7.1, low: 5, high: 9 }, { stat: 'INT', value: 0.6 }, { stat: 'SACK', value: 2.2 }] },
+      { player: 'Drake London', stats: [{ stat: 'REC', value: 5.5 }, { stat: 'RUAVG', value: 3 }] },
+      { player: 'Jessie Bates', stats: [{ stat: 'INT', value: 0.3 }, { stat: 'SACK', value: 0.4 }] },
+    ];
+    const fr = G.gradePlayerProj({ player_projections: fp }, 'nfl', { playerBoxScores: fbox });
+    check('football: the per-attempt averages (pavg, ruavg, reavg) are never graded as counts — a receiver with no carry (ruavg 0.0) is no miss', !fr.some(r => /AVG/.test(r.stat)) && fr.some(r => r.stat === 'CAR') && fr.some(r => r.stat === 'PYDS') && fr.some(r => r.player === 'Drake London' && r.stat === 'REC'), fr.map(r => `${r.player}|${r.stat}`));
+    check('…a passer\'s interceptions (thrown) and sacks (taken) are kept apart from a defender\'s (made)', fr.some(r => r.player === 'Kirk Cousins' && r.stat === 'INT (passers)') && fr.some(r => r.player === 'Kirk Cousins' && r.stat === 'SACK (passers)') && fr.some(r => r.player === 'Jessie Bates' && r.stat === 'INT') && fr.some(r => r.player === 'Jessie Bates' && r.stat === 'SACK'), fr.map(r => `${r.player}|${r.stat}`));
+
+    const bbox = [
+      pl(31, 'Gerrit', 'Cole', 1, { ip: '6.2', h: 6, r: 2, er: 2, bb: 1, k: 8, hr: 1, 'p-st': '98-64', era: '3.10' }, { position: 'SP' }),
+      pl(32, 'Mookie', 'Betts', 2, { ab: 4, r: 1, h: 1, rbi: 0, hr: 0, bb: 1, k: 1, avg: '.290' }),
+      pl(33, 'Tanner', 'Scott', 2, { ip: '1.0', h: 0, r: 0, er: 0, bb: 0, k: 2, hr: 0, 'p-st': '15-10', era: '2.40' }, { position: 'RP' }),
+    ];
+    const bp = [
+      { player: 'Gerrit Cole', stats: [{ stat: 'IP', value: 6.1, low: 4.2, high: 7.1 }, { stat: 'K', value: 7 }, { stat: 'H', value: 5 }, { stat: 'ERA', value: 3 }] },
+      { player: 'Mookie Betts', stats: [{ stat: 'H', value: 1.2 }, { stat: 'K', value: 0.8 }, { stat: 'AVG', value: 0.3 }] },
+      { player: 'Tanner Scott', stats: [{ stat: 'IP', value: 1.5 }] },
+    ];
+    const br = G.gradePlayerProj({ player_projections: bp }, 'mlb', { playerBoxScores: bbox });
+    const bb = Object.fromEntries(br.map(r => [`${r.player}|${r.stat}`, r]));
+    const near = (x, y) => Math.abs(x - y) < 1e-9;
+    check('baseball: a starter\'s innings pitched is graded, both sides read in outs (6.1 → 19, Real\'s 6.2 → 20; kept in innings: 6.33 vs 6.67, range 4.2–7.1 → 4.67–7.33)', bb['Gerrit Cole|IP (pitchers)'] && near(bb['Gerrit Cole|IP (pitchers)'].projected, 19 / 3) && near(bb['Gerrit Cole|IP (pitchers)'].actual, 20 / 3) && near(bb['Gerrit Cole|IP (pitchers)'].low, 14 / 3) && near(bb['Gerrit Cole|IP (pitchers)'].high, 22 / 3), bb['Gerrit Cole|IP (pitchers)']);
+    check('…a projection in plain decimals (1.5 innings) is read as innings', bb['Tanner Scott|IP (pitchers)'] && near(bb['Tanner Scott|IP (pitchers)'].projected, 1.5) && near(bb['Tanner Scott|IP (pitchers)'].actual, 1), bb['Tanner Scott|IP (pitchers)']);
+    check('…a pitcher\'s hits (allowed) and strikeouts are kept apart from a batter\'s; ERA and AVG never graded', bb['Gerrit Cole|H (pitchers)']?.actual === 6 && bb['Gerrit Cole|K (pitchers)']?.actual === 8 && bb['Mookie Betts|H']?.actual === 1 && bb['Mookie Betts|K']?.actual === 1 && !br.some(r => /ERA|AVG/.test(r.stat)), Object.keys(bb));
+    G.updateLearn('mlb', 'pre', { picks: [], projBox: { live: false, rows: br } }, { sport: 'mlb', bar: 60, pred: { team_picks: [], player_props: [] } });
+    const Lb = G.getLearn('mlb').projErr.pre;
+    check('…and the record keeps them apart: H (pitchers) 5 vs 6, H 1.2 vs 1', Lb['H (pitchers)']?.n === 1 && near(Lb['H (pitchers)'].sum, -1) && Lb.H?.n === 1 && near(Lb.H.sum, 0.2), Object.keys(Lb));
+
+    const nbox = [pl(41, 'Igor', 'Shesterkin', 1, { 'sv/s': '31/33', ga: 2, toi: '59:12' }, { position: 'G' }), pl(42, 'Artemi', 'Panarin', 1, { g: 1, a: 1, sog: 4, toi: '19:40' }, { position: 'LW' })];
+    const nr = G.gradePlayerProj({ player_projections: [{ player: 'Igor Shesterkin', stats: [{ stat: 'SV/S', value: 28 }, { stat: 'TOI', value: 60 }] }, { player: 'Artemi Panarin', stats: [{ stat: 'SOG', value: 3.5 }, { stat: 'TOI', value: 20 }] }] }, 'nhl', { playerBoxScores: nbox });
+    check('hockey: a goalie\'s line is kept apart (SV/S (goalies) by its saves, TOI (goalies)), a skater\'s TOI is a skater\'s', nr.some(r => r.stat === 'SV/S (goalies)' && r.actual === 31) && nr.some(r => r.stat === 'TOI (goalies)') && nr.some(r => r.player === 'Artemi Panarin' && r.stat === 'TOI'), nr.map(r => `${r.player}|${r.stat}`));
+  }
+  { // 📈: a stat the script's line shows (10+ graded values) is never in the reviews' "other stats" line too
+    const st = { settings: { minConf: 60, learn: true } }, R = load(['updateLearn', 'getLearn', 'learnBlock', 'recordHtml'], st);
+    const sv0 = { sport: 'nba', bar: 60, pred: { team_picks: [], player_props: [] } };
+    for (let i = 0; i < 12; i++) R.updateLearn('nba', 'pre', { picks: [], projBox: { live: false, rows: [{ player: 'X', stat: 'PTS', projected: 20, actual: 20, low: 15, high: 25 }] } }, sv0);
+    const Lr = R.getLearn('nba'); Lr.statErr = { pts: { n: 5, sum: 10, abs: 10 }, stl: { n: 4, sum: -2, abs: 4 } }; st['learn:nba'] = Lr;
+    const rh = txtOf(R.recordHtml());
+    check('📈: PTS (12 of the script\'s) is on the script\'s line and not again in the reviews\' "other stats" — stl is', /Player projections before the game \(every player, from Real's final box, 12 games\): PTS \+0\.0/.test(rh) && /Projection bias, other stats \(the reviews' samples\): stl -0\.5/.test(rh) && !/Projection bias[^:]*: [^<]*\bpts\b/.test(rh), (rh.match(/Projection bias.{0,60}/) || ['(none)'])[0]);
+    const lb = R.learnBlock('nba');
+    check('…while the next reading (30 needed) still gets PTS from the reviews\' line, as before', /^Projection bias \(projected minus actual; \+ means you project too high\): pts \+2\.0 avg/m.test(lb) && !/Player projections before the game/.test(lb), (lb.match(/Projection bias[^\n]*/) || ['(none)'])[0]);
+    Lr.statErr = { pts: { n: 5, sum: 10, abs: 10 } }; st['learn:nba'] = Lr;
+    check('…with only PTS in the reviews\' sample, no reviews\' line on 📈 at all', !/Projection bias/.test(txtOf(R.recordHtml())));
+    const Lk = R.getLearn('mlb'); for (let i = 0; i < 10; i++) R.updateLearn('mlb', 'pre', { picks: [], projBox: { live: false, rows: [{ player: 'Y', stat: 'K (pitchers)', projected: 6, actual: 7 }] } }, { ...sv0, sport: 'mlb' });
+    const Lk2 = R.getLearn('mlb'); Lk2.statErr = { k: { n: 6, sum: -3, abs: 6 }, rbi: { n: 3, sum: 1, abs: 2 } }; st['learn:mlb'] = Lk2;
+    const rh2 = txtOf(R.recordHtml());
+    check('…a stat kept by role on the script\'s line ("K (pitchers)") leaves the reviews\' "k" out too', /K \(pitchers\) -1\.0/.test(rh2) && /Projection bias, other stats \(the reviews' samples\): rbi/.test(rh2) && !/Projection bias[^:]*: [^<]*\bk\b/.test(rh2), (rh2.match(/MLB.{0,40}|Projection bias.{0,40}/g) || []).join(' | '));
+    void Lk;
   }
   done();
 })();
