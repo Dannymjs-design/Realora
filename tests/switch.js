@@ -30,7 +30,7 @@ setTimeout(()=>feed(CODES[location.pathname.slice(1)]),300); setInterval(()=>app
   await p.evaluateOnNewDocument(`window.__store={"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":${PINNED},"minConf":60}};
     window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v}; window.GM_deleteValue=k=>{delete window.__store[k]};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=0;
-    window.GM_xmlhttpRequest=o=>{window.__calls++; const u=JSON.parse(o.data).messages[0].content; const who=(u.match(/\\b(AWA|BWA|CWA) @ \\w+/)||['??'])[0];
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; const u=JSON.parse(o.data).messages[0].content; const who=(u.match(/\\b(AWA|BWA|CWA) @ \\w+/)||['??'])[0];
       const pred={summary:'Reading for '+who,winner:{team:who.slice(0,3),win_probability:60,projected_score:who},projected_points:{away:1.4,home:1.1},team_picks:[{market:'Total Goals',pick:'Under 3.5',confidence:75,reason:'r'}],player_props:[],player_projections:[{player:'P '+who,team:who.slice(0,3),stats:[{stat:'goals',value:0.4}]}],key_factors:['k'],risks:['r'],poll_picks:[]};
       setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:1000,output_tokens:500},content:[{type:'text',text:JSON.stringify(pred)}]})}),200)};`);
   await p.evaluateOnNewDocument(script);

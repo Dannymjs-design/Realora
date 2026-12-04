@@ -62,7 +62,7 @@ const picks = { team_picks: [T('Match Winner', 'Alcaraz', 72, 'Carlos Alcaraz'),
   await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'{}');
     window.GM_getValue=(k,d)=>(k in window.__store?window.__store[k]:d); window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
     window.GM_deleteValue=(k)=>{delete window.__store[k]}; window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__bodies=[];
-    window.GM_xmlhttpRequest=(o)=>{ const body=JSON.parse(o.data); window.__bodies.push({system:String(body.system).slice(0,30),user:body.messages[0].content,url:o.url});
+    window.GM_xmlhttpRequest=(o)=>{ if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ const body=JSON.parse(o.data); window.__bodies.push({system:String(body.system).slice(0,30),user:body.messages[0].content,url:o.url});
       const obj=/^You are a sharp/.test(body.system)?${JSON.stringify(reading)}:${JSON.stringify(picks)};
       setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:9000,output_tokens:2000},content:[{type:'text',text:JSON.stringify(obj)}]})}),200); };`);
   await p.evaluateOnNewDocument(script);

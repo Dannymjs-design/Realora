@@ -47,7 +47,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.28.0'}};
     window.__calls=0; window.__aborts=0; window.__gm=[]; window.__mode='hold';
-    window.GM_xmlhttpRequest=o=>{ window.__gm.push({ method:o.method, url:String(o.url) }); window.__calls++; let over=false;
+    window.GM_xmlhttpRequest=o=>{ if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__gm.push({ method:o.method, url:String(o.url) }); window.__calls++; let over=false;
       if(window.__mode==='answer') setTimeout(()=>{ if(over) return; over=true; o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}); },800);
       return { abort(){ if(over) return; over=true; window.__aborts++; if(o.onabort) o.onabort(); } }; };`.replace('READ', JSON.stringify(read)));
   await p.evaluateOnNewDocument(script);

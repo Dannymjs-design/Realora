@@ -19,6 +19,9 @@
 // @grant        GM_setClipboard
 // @connect      api.anthropic.com
 // @connect      edgehq.up.railway.app
+// @connect      api-web.nhle.com
+// @connect      site.api.espn.com
+// @connect      cdn.nba.com
 // ==/UserScript==
 
 (function () {
@@ -43,7 +46,7 @@
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
-      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|net)$/.test(k) ? 'problem log'
+      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?)$/.test(k) ? 'problem log'
       : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
@@ -100,17 +103,28 @@
    *  counted here. Nothing about a request is kept except its method and host. Kept under its own key ('net', with the time counting
    *  began) and added to what's stored every few seconds, so tabs never write over each other's counts (the problem log itself is
    *  merged on write — diagMergeIn). */
-  const NET_KEY = 'net', net = { session: {}, pending: {} };
-  const netTally = (method, host) => { const k = `${method} ${host}`; net.session[k] = (net.session[k] || 0) + 1; net.pending[k] = (net.pending[k] || 0) + 1; };
+  // (1.29 review: the outside scoreboards' GETs — the live clock's — are counted under a key of their own, 'netx', so a tab still on 1.28,
+  // whose check knows only Real, Anthropic and the Edge, never sees them in 'net' and never flags them; this version reads both.)
+  const NET_KEY = 'net', NETX_KEY = 'netx', net = { session: {}, pending: {}, pendingX: {} };
+  const netTally = (method, host) => { const k = `${method} ${host}`, P = extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
   const netStored = () => { const t = gv(NET_KEY, null); return t && t.by && t.since ? t : { since: Date.now(), by: {} }; };
-  const netFlush = () => { const ks = Object.keys(net.pending); if (!ks.length) return; const t = netStored(); for (const k of ks) t.by[k] = (t.by[k] || 0) + net.pending[k]; net.pending = {}; gs(NET_KEY, t); };
+  /** The outside scoreboards' counts — nothing from before the record's own start (a Clear made in a 1.28 tab resets 'net' only). */
+  const netxStored = (base = netStored()) => { const t = gv(NETX_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
+  const netFlush = () => {
+    const ks = Object.keys(net.pending); if (ks.length) { const t = netStored(); for (const k of ks) t.by[k] = (t.by[k] || 0) + net.pending[k]; net.pending = {}; gs(NET_KEY, t); }
+    const kx = Object.keys(net.pendingX); if (kx.length) { const t = netxStored(); for (const k of kx) t.by[k] = (t.by[k] || 0) + net.pendingX[k]; net.pendingX = {}; gs(NETX_KEY, t); }
+  };
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
-  const netAll = () => { const t = netStored(), by = { ...t.by }; for (const [k, n] of Object.entries(net.pending)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
+  const netAll = () => { const t = netStored(), x = netxStored(t), by = { ...t.by }; for (const src of [x.by, net.pending, net.pendingX]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netLine = tally => { const e = Object.entries(tally || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, n]) => `${k} ×${n}`).join(' · ') : 'none yet'; };
   // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too.)
-  const netOk = tally => Object.keys(tally || {}).every(k => k === 'GET web.realapp.com' || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}`);
+  // (1.29: a GET to an outside scoreboard — the NHL's own feed, ESPN's, the NBA's — is the live clock's (extClock): the address only, no
+  // cookies, no headers of the panel's, nothing of yours, Real's or the reading's — and is allowed too.)
+  const EXT_HOSTS = { nhl: 'api-web.nhle.com', espn: 'site.api.espn.com', nba: 'cdn.nba.com' };
+  const extHostSet = new Set(Object.values(EXT_HOSTS).map(h => `GET ${h}`));
+  const netOk = tally => Object.keys(tally || {}).every(k => k === 'GET web.realapp.com' || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}` || extHostSet.has(k));
   const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
-  const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}`;
+  const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}`;
   const diagOnce = new Set();
   function note(kind, detail, ctx) {
     try {
@@ -159,7 +173,7 @@
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}`,
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return extReport(); } catch { return []; } })(), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -6275,6 +6289,7 @@ Answer with the JSON object described by the response format.`;
     if (p > P) return 0.03;
     let part = 0.5;
     if (pm && game.timeRemainingMinutes != null) { const c = ((+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60) / pm; part = Math.max(0, Math.min(1, countsUp(sport) ? c : 1 - c)); }
+    else if (!pm) { const bs = baseSit(game, sport); if (bs) part = bs.part; } // (1.29: baseball — the half-inning played, from ESPN's outs, when they agree with Real's inning; else half an inning, as before)
     return Math.max(0.03, 1 - (p - 1 + part) / P);
   }
   /** The spread of final scores, learned from your graded games (blended with the sport's usual spread until there are plenty).
@@ -9083,6 +9098,7 @@ Answer with the JSON object described by the response format.`;
     .t-ok { color: var(--ok); } .t-mid { color: var(--mid); } .t-bad { color: var(--bad); }
     .trk .tl { color: var(--txt); opacity: .82; font-weight: 450; }
     .lt .lc, .lp { font-variant-numeric: tabular-nums; } .lp { font-weight: 700; color: var(--txt); } .lp.pv { font-weight: inherit; color: inherit; }
+    .lc.stp, .gclk.stp { opacity: .5; } /* 1.29: the clock is stopped (a timeout, a whistle, a review) */
     .chip { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; border: 1px solid currentColor; }
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
@@ -9308,6 +9324,10 @@ Answer with the JSON object described by the response format.`;
   /** The share of the game the tracker reads as still to play at the first moment it sees a game live: all of it with a clock;
    *  baseball (no clock, no outs from Real) reads the 1st inning as half played. */
   const startFrac = sport => (REG_PERIODS[sport] && !PERIOD_MIN[sport] && sport !== 'soccer' ? 1 - 0.5 / REG_PERIODS[sport] : 1);
+  /** 1.29 — baseball only: with ESPN's outs (baseSit) the game can read up to half an inning before a reading made in the same inning
+   *  without them (half an inning assumed then), or the other way round when they drop out — that is the reading's own moment, not an
+   *  earlier one: the time left is held at the reading's. */
+  const baseClamp = (fNow, f0, sport) => (/^(mlb|ncaabb)$/.test(sport || '') && Number.isFinite(f0) && fNow > f0 && fNow - f0 <= 0.5 / (REG_PERIODS[sport] || 9) + 0.005 ? f0 : fNow);
   function fracLeftRaw(game, sport) {
     if (game.fracKnown != null) return game.fracKnown; // the kick-off stand-in used to price a pre-game pick (supportOf)
     const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], p = +game.period || 1;
@@ -9359,7 +9379,7 @@ Answer with the JSON object described by the response format.`;
     const sport = rec?.sport || cur.sport, why = [];
     if (!rec?.pred?.projected_points) why.push('the reading has no projected score');
     if (!rec?.label) why.push('the reading has no game label');
-    const fNow = fracLeftRaw(game, sport), f0 = +(rec?.fracRaw ?? rec?.frac);
+    const f0 = +(rec?.fracRaw ?? rec?.frac), fNow = baseClamp(fracLeftRaw(game, sport), f0, sport);
     const P0 = REG_PERIODS[sport] || 0, ot = (!!P0 && +game?.period > P0) || endState(game, sport) === 'level'; // (in overtime, or level before it, the tracker never gives up on the reading's moment — trackPick0's !otNow && !otNext)
     if (!ot && Number.isFinite(fNow) && Number.isFinite(f0) && fNow > f0 + 0.02) why.push(`the game shows an earlier moment than the reading (${Math.round((1 - fNow) * 100)}% played, the reading at ${Math.round((1 - f0) * 100)}%)`);
     if (isProp) { const b = findBox(box, t.player); if (!b) why.push('player not in the live box'); else if (propValue(b, t.market) == null) why.push('no box column for the market'); if (!Number.isFinite(lineIn(t.promoted ? String(t.alt_line || '') : `${t.pick} ${t.line}`))) why.push('no line'); if (!(Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null) && !(Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' && t.range_low != null && t.range_high != null)) why.push('no projection'); }
@@ -9563,7 +9583,9 @@ Answer with the JSON object described by the response format.`;
     // plain price, as the tracker's rate is plain. A reading made in this same overtime keeps its view of it.
     const viewOver = (otNow || otNext) && +rec.live?.pnum !== +game.period + (otNext ? 1 : 0); // (a reading made for this overtime — in it, or level just before it — keeps its view of it)
     if (end === 'zero' && !inOT) return null; // 0:00 Real hasn't called the end of: a free throw or the try after a touchdown may still come — no line for those seconds, as before
-    const fNow = settled ? 0 : otNext ? (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1) : end === 'zero' ? 1 / (60 * Math.max(1, regMin || 1)) : fracLeftRaw(game, sport);
+    let fNow = settled ? 0 : otNext ? (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1) : end === 'zero' ? 1 / (60 * Math.max(1, regMin || 1)) : fracLeftRaw(game, sport);
+    const fWords = fNow; // (1.29 review: the line's words — where the game is, not the hold below)
+    if (!settled) fNow = baseClamp(fNow, f0, sport); // (1.29: baseball's outs can put the game a little before a reading made in the same inning without them — that reading's own moment)
     if (!settled && (!(fNow > 0) || (fNow > f0 + 0.02 && !otNow && !otNext))) return null; // (an overtime is more time than a late reading planned for)
     const k = Math.min(1, fNow / f0), a = reg90 ? +reg90[0] : +game.awayTeamScore || 0, h = reg90 ? +reg90[1] : +game.homeTeamScore || 0, a0 = +rec.live?.away || 0, h0 = +rec.live?.home || 0;
     const late = f0 < 0.1, moved = a !== a0 || h !== h0;
@@ -9595,7 +9617,11 @@ Answer with the JSON object described by the response format.`;
     if (!Number.isFinite(ra) || !Number.isFinite(rh)) return null;
     const szA = size && ra + rh > 0 ? (size * ra) / (ra + rh) : null, szH = size && ra + rh > 0 ? (size * rh) / (ra + rh) : null; // per side, so the two together carry exactly `size`
     const secs = regMin ? Math.round(fNow * regMin * 60) : null;
-    const left = secs == null ? (/^(mlb|ncaabb)$/.test(rec?.sport || '') ? `~${Math.max(0.5, Math.round(fNow * 9 * 2) / 2)} innings left` : `${Math.round(fNow * 100)}% of the game left`) : secs < 300 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} left` : `~${Math.round(secs / 60)} min left`;
+    const bs = secs == null && !settled ? baseSit(game, sport) : null; // (1.29: ESPN's half-inning and outs — "top 7th, 1 out · ~2.8 innings left")
+    // (1.29 review: the words say where the game is — from ESPN's half-inning and outs, never from the hold baseClamp puts on the pricing
+    // (k) — and extra innings are said so: "top 10th, 1 out · extra innings", "end of the 9th · extra innings next")
+    const P9 = REG_PERIODS[sport] || 9, innTxt = () => (bs ? `${baseWhere(bs)} · ${bs.inning > P9 ? 'extra innings' : bs.inning === P9 && bs.half === 'end' ? 'extra innings next' : `~${Math.max(0.1, Math.round((P9 - (bs.inning - 1 + bs.part)) * 10) / 10)} innings left`}` : `~${Math.max(0.5, Math.round(fWords * 9 * 2) / 2)} innings left`);
+    const left = secs == null ? (/^(mlb|ncaabb)$/.test(rec?.sport || '') ? innTxt() : `${Math.round(fNow * 100)}% of the game left`) : secs < 300 ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')} left` : `~${Math.round(secs / 60)} min left`;
     return { sport, end, regMin, P0, inOT, et, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, a0, h0, ra, rh, szA, szH, secs, left };
   }
   /** 1.28 — what is still to come of a team number (corners, cards, shots, sacks…): from its projection, else the sport's typical count,
@@ -10201,16 +10227,19 @@ Answer with the JSON object described by the response format.`;
     if (lastK && lastK.period === +g.period && Math.abs(lastK.left - left) < 0.05) return;
     clockObs.push({ key, period: +g.period, left, at, src, min: countsUp(cur.sport) ? +g.timeRemainingMinutes : null });
     if (clockObs.length > 40) clockObs.splice(0, clockObs.length - 40);
+    realHist.push({ key, period: +g.period, left, at, src }); if (realHist.length > 300) realHist.splice(0, realHist.length - 300); extVer++; // (1.29: for the outside clocks' lag pairs — extLags)
   }
   /** Notes Real's clock as the last read of /light had it (called after every render). */
   function noteClock() { if (cur.game && cur.gameAt) noteObs(cur.game, cur.gameAt, 'read'); }
-  /** Real's clock now, as its own model has it: { left, period, running, since } — or null (no clock to run). */
-  function clockNow(now = Date.now()) {
-    const g = cur.game; if (!g || periodLeft(g, cur.sport) == null) return null;
-    const obs = clockObs.filter(x => x.key === cur.key && x.period === +g.period);
+  /** One stream's clock now, as its own model has it (1.24.2 — Real's own sightings; 1.29: any stream's, `obs` the sightings of the period
+   *  being played): { left, period, running, state, src, share, dense } — or null (no sighting). ahead (1.29): the estimate that many
+   *  seconds later on the stream's own timeline (its lag behind the reference stream — clockNow) — the silence of a dense stream says
+   *  something only up to now, so a dense stream still running at `now` runs on at the real second for those seconds. */
+  function clockEst(obs, now, sport, ahead = 0) {
     const last = obs[obs.length - 1]; if (!last) return null;
+    if (ahead > 0) { const e0 = clockEst(obs, now, sport, 0); if (e0 && e0.dense) return e0.running ? { ...e0, left: Math.max(0, e0.left - ahead) } : e0; now += ahead * 1000; }
     const ago = (now - last.at) / 1000;
-    if (countsUp(cur.sport)) { // soccer: the clock always runs within a half; Real gives whole minutes — anchored where a minute was seen to turn
+    if (countsUp(sport)) { // soccer: the clock always runs within a half; Real gives whole minutes — anchored where a minute was seen to turn
       let anchor = null;
       for (let i = obs.length - 1; i > 0 && !anchor; i--) if (obs[i].min !== obs[i - 1].min && (obs[i].at - obs[i - 1].at) < 90000) anchor = obs[i];
       const base = anchor || last, lft = anchor ? base.left : Math.max(0, base.left - 30); // (no turn seen yet: half a minute in)
@@ -10235,7 +10264,7 @@ Answer with the JSON object described by the response format.`;
     // the share of the time this game's clock has been running lately (sightings of the last 3 minutes, starting from the sport's usual)
     const recent = obs.filter(x => last.at - x.at <= 180000); let sDt = 0, sDc = 0;
     for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); } }
-    const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[cur.sport] ?? 0.45) * 30) / (sDt + 30)));
+    const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt + 30)));
     const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
     const T1 = Math.max(3, Math.min(25, 1.5 * quiet)), K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
     let run = 0, running = false;
@@ -10247,6 +10276,152 @@ Answer with the JSON object described by the response format.`;
     else if (prev) { run = Math.min(quiet, share * a); running = ago < 150 && run < quiet; } // (a move that isn't real time: the clock's expected run — never past Real's usual quiet)
     else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
+  }
+  /* 1.29 — a better live clock from outside scoreboards (the user: "a better server or site it can pull from for even more accurate time
+   * left that accounts for the stops, etc., for all the sports"). Besides Real's own clock (its live store, else its reads), the NHL's own
+   * feed (a snapshot every ~20 s whose Age header says how old it is, with a flag saying whether the clock was running), ESPN's scoreboard
+   * (asked every 6 s; its clock moves every ~10 s, ~7–10 s behind the NHL's) and the NBA's own (where it answers) are streams of sightings
+   * too (extObs, filled by the outside-clock module below — only sightings whose period and score agree with Real's). Each stream gives
+   * its own estimate — Real's by its 1.24.2 model (clockEst, unchanged), the NHL's by its flag (flagEst), ESPN's and the NBA's by the same
+   * model as Real's sparse updates — and how far each runs behind the others is learnt from moments both were seen running at the real
+   * second (extLags). The stream least behind is the reference: every stream is moved to its time (its estimate that many seconds later on
+   * its own timeline — a stopped clock isn't moved, the lag is in time, not in value) and the one whose latest news is the most recent gives
+   * the clock (glideTo smooths a switch). A source whose lag isn't learnt yet is only a fallback: used when no other stream has seen the
+   * period in the last 30 s. */
+  const EXT_LIST = ['nhl', 'espn', 'nba'];
+  const extObs = { nhl: [], espn: [], nba: [] }; // { key, period, left, at, run?, src } — the outside clocks' sightings of the game on screen
+  const realHist = []; // Real's own sightings, kept longer than clockObs (for the lag pairs only)
+  let extVer = 0, lagMemo = { v: -1, key: '', t: 0, out: null };
+  const EXT_WHO = { real: "Real's own clock", nhl: "the NHL's own feed", espn: "ESPN's scoreboard", nba: "the NBA's own feed" };
+  /** A feed that says itself whether its clock runs (the NHL's flag) is worth a few seconds of freshness over a stream whose state is told
+   *  from two sightings: in the experiments (the recorded NHL nights, the simulation) a 4 s credit gave the least error — 0 and 8 s more. */
+  const FLAG_CREDIT = 4;
+  /** The NHL's own feed, carried by its own running flag: running — at the real second until a little past when its next snapshot is due,
+   *  then easing toward the share of the time its clock has been running (as clockEst does for Real's sparse updates); stopped — it holds
+   *  until then, then eases up at that share. */
+  function flagEst(obs, now, sport, ahead = 0) {
+    const last = obs[obs.length - 1]; if (!last) return null;
+    const ago = (now + ahead * 1000 - last.at) / 1000, a = Math.max(0, Math.min(ago, 150));
+    const gaps = obs.slice(-6).map((x, i, arr) => (i ? (x.at - arr[i - 1].at) / 1000 : null)).filter(x => x != null && x > 2).sort((p, q) => p - q);
+    const gap = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 20, Tr = Math.min(40, gap + 5), K = 10;
+    let sDt = 0, sDc = 0; for (const x of obs) if (last.at - x.at <= 180000) { sDt += 1; sDc += x.run ? 1 : 0; } // (the share of its snapshots that found the clock running, lately)
+    const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 3) / (sDt + 3)));
+    let run, running;
+    if (last.run) { run = a <= Tr ? a : Tr + share * (a - Tr) + (1 - share) * K * (1 - Math.exp(-(a - Tr) / K)); running = ago < 150; }
+    else { run = a <= Tr ? 0 : Math.min(share * gap, share * (a - Tr) - share * 15 * (1 - Math.exp(-(a - Tr) / 15))); running = a > Tr && ago < 150; }
+    return { left: Math.max(0, last.left - run), period: last.period, running, state: last.run ? 'running' : 'stopped', src: last.src, share, dense: false, flag: true };
+  }
+  /** Two sightings show the clock running at about the real second between them: down by about the time between them (the scoreboards
+   *  move in steps — ESPN's every ~10 s, the NHL's feed itself in bursts — so "about": LAG_RATE, with a second and a half to spare). */
+  const LAG_RATE = [0.7, 1.4];
+  const atPace = (dt, dc) => dt > 0 && dc >= LAG_RATE[0] * dt - 1.5 && dc <= LAG_RATE[1] * dt + 1.5;
+  /** Where a stream's clock stood at instant t when it was seen running across t — two sightings around t, ≤ 30 s apart (45 s for a
+   *  flagged feed's snapshots, both flagged running), the clock down by about the time between them; else null. */
+  function runAt(obs, t, flag) {
+    for (let i = 1; i < obs.length; i++) {
+      const p = obs[i - 1], q = obs[i]; if (q.at < t) continue; if (p.at > t) break;
+      if (p.period !== q.period || p.key !== q.key) return null;
+      const dt = (q.at - p.at) / 1000, dc = p.left - q.left;
+      if (dt > (flag ? 45 : 30) || (flag && !(p.run && q.run)) || !atPace(dt, dc)) return null;
+      return p.left - (dc / dt) * ((t - p.at) / 1000); // (along the line between them)
+    }
+    return null;
+  }
+  /** The pairs that say how far stream X runs behind stream Y (seconds; + = X shows more time left — it's behind): at an instant where
+   *  both were seen running — each of X's sightings that shows X running (the NHL's: three running snapshots in a row; others: moving at
+   *  about the real second since the one before) with Y running across it, and the same the other way round (Y's sightings, X's run
+   *  across them; at most one every 5 s, so a dense stream doesn't outvote the rest). */
+  function lagPairs(X, xFlag, Y, yFlag, since = -Infinity) {
+    const out = [];
+    const sides = (A, aFlag, B, bFlag, sign) => { let lastAt = -Infinity;
+      for (let i = 1; i < A.length; i++) {
+        const x = A[i], p = A[i - 1]; if (x.at < since || p.period !== x.period || x.at - lastAt < 5000) continue;
+        const dt = (x.at - p.at) / 1000, dc = p.left - x.left;
+        if (aFlag) { const n = A[i + 1]; if (!n || n.period !== x.period || !(p.run && x.run && n.run) || dt > 45 || !atPace(dt, dc) || !atPace((n.at - x.at) / 1000, x.left - n.left)) continue; }
+        else if (!(dt <= 30 && atPace(dt, dc))) continue;
+        const v = runAt(B, x.at, bFlag); if (v == null) continue;
+        out.push({ at: x.at, d: sign * (x.left - v) }); lastAt = x.at;
+      } };
+    sides(X, xFlag, Y, yFlag, 1); sides(Y, yFlag, X, xFlag, -1);
+    return out.sort((a, b) => a.at - b.at);
+  }
+  /** A lag from its pairs: the median of the last 3 minutes' (3 at least); after a break (an intermission, halftime — no pairs while the
+   *  clock is stopped) the median of the last 5, if they are from the last 25 minutes. Kept within ±30 s. null: not learnt. */
+  function lagFrom(pairs, now, o) {
+    let use = pairs.filter(x => now - x.at <= 180000);
+    if (o) o.n = use.length; // (review: the pairs the lag stands on, for the 🔧 report — not every pair ever made)
+    if (use.length < 3) { const l5 = pairs.slice(-5); use = l5.length >= 3 && now - l5[0].at <= 25 * 60000 ? l5 : []; if (o && use.length) o.n = use.length; }
+    if (use.length < 3) return null;
+    const ds = use.map(x => x.d).sort((a, b) => a - b), m = ds.length % 2 ? ds[(ds.length - 1) / 2] : (ds[ds.length / 2 - 1] + ds[ds.length / 2]) / 2;
+    return Math.max(-30, Math.min(30, m));
+  }
+  /** Each stream's lag behind the base stream (Real's own when it has been seen; else the NHL's feed): { base, real?, nhl?, espn?, nba?,
+   *  n: { stream: pairs } } — a stream whose lag isn't learnt is absent. Worked out again only when a sighting comes in (or 5 s on). */
+  function extLags(now = Date.now()) {
+    const key = cur.key;
+    if (lagMemo.v === extVer && lagMemo.key === key && Math.abs(now - lagMemo.t) < 5000) return lagMemo.out;
+    const R = realHist.filter(x => x.key === key), S = Object.fromEntries(EXT_LIST.map(n => [n, extObs[n].filter(x => x.key === key)]));
+    const out = { base: null, n: {}, via: {} }; // n: the pairs each lag stands on (the last 3 minutes', else the last 5); via: a lag learnt through the NHL's feed
+    if (R.length) {
+      out.base = 'real'; out.real = 0;
+      for (const n of EXT_LIST) { if (!S[n].length) continue; const o = {}, l = lagFrom(lagPairs(S[n], n === 'nhl', R, false), now, o); out.n[n] = o.n; if (l != null) out[n] = l; }
+      if (out.nhl != null) for (const n of ['espn', 'nba']) if (out[n] == null && S[n].length) { const o = {}, l = lagFrom(lagPairs(S[n], false, S.nhl, true), now, o); if (l != null) { out[n] = Math.max(-30, Math.min(30, out.nhl + l)); out.n[n] = o.n; out.via[n] = 'nhl'; } } // (behind the NHL's feed, whose lag behind Real's is known)
+    } else if (S.nhl.length) { // Real's own clock not seen (no store, no reads): the NHL's feed is the base
+      out.base = 'nhl'; out.nhl = 0;
+      for (const n of ['espn', 'nba']) if (S[n].length) { const o = {}, l = lagFrom(lagPairs(S[n], false, S.nhl, true), now, o); out.n[n] = o.n; if (l != null) out[n] = l; }
+    }
+    lagMemo = { v: extVer, key, t: now, out };
+    const G = extState.get(key); if (G) G.lags = out; // (the 🔧 report's lags)
+    return out;
+  }
+  /** The game's clock now: { left, period, running, state, src, share, dense, from, stopped, behind } — or null (no clock to run). from:
+   *  whose clock it is ('real', 'nhl', 'espn', 'nba'); stopped: known stopped; behind: how many seconds Real's scoreboard trails the
+   *  reference stream (when a source's lag is learnt). With no outside clock this is Real's own, exactly as 1.24.2 had it. */
+  function clockNow(now = Date.now()) {
+    const g = cur.game; if (!g || periodLeft(g, cur.sport) == null) return null;
+    const sport = cur.sport, per = +g.period, key = cur.key;
+    const own = clockObs.filter(x => x.key === key && x.period === per);
+    const srcs = EXT_LIST.map(n => [n, extObs[n].filter(x => x.key === key && x.period === per)]).filter(([, o]) => o.length);
+    const done = (e, from, behind = null, more) => e && { ...e, from, stopped: !e.running && (!!e.dense || e.state === 'stopped'), behind, ...more };
+    if (!srcs.length) return done(clockEst(own, now, sport), 'real');
+    const lg = extLags(now); let cands = [];
+    if (own.length) cands.push({ from: 'real', obs: own, L: lg.real ?? null });
+    for (const [n, o] of srcs) cands.push({ from: n, obs: o, L: lg[n] ?? null, flag: n === 'nhl' });
+    const known = cands.filter(c => c.L != null), ref = known.length ? Math.min(...known.map(c => c.L)) : 0;
+    const refFrom = known.length ? known.reduce((p, q) => (q.L < p.L ? q : p)).from : null;
+    // (1.29 review) Real's own sightings when they come sparse or by reads, and the unflagged outside streams whose lag is learnt (ESPN's,
+    // the NBA's): one stream — every sighting moved onto the reference's time by its lag — estimated as Real's own sparse updates are
+    // (clockEst). More sightings tell sooner whether the clock runs: in the simulation, with ESPN alone, ~7% less error than 1.24.2 with
+    // Real by reads (each stream on its own: ~1–3%) and ~44–60% less with Real sparse. Not with a dense Real stream: its silence is its
+    // news, and an outside sighting in it would read as a move. Every sighting is read as Real's own kind (a store's, a read's).
+    const ownE = own.length && lg.real != null ? clockEst(own, now, sport) : null;
+    if (ownE && !ownE.dense) {
+      const mix = cands.filter(c => !c.flag && c.L != null);
+      if (mix.some(c => c.from !== 'real')) {
+        const obs = mix.flatMap(c => c.obs.map(x => ({ ...x, at: x.at - (c.L - ref) * 1000, src: own[own.length - 1].src, from: c.from }))).filter(x => x.at <= now).sort((p, q) => p.at - q.at);
+        if (obs.length) cands = [...cands.filter(c => !mix.includes(c)), { from: 'mix', obs, L: ref }];
+      }
+    }
+    const ests = [];
+    for (const c of cands) {
+      const ahead = c.L != null ? c.L - ref : 0, e = (c.flag ? flagEst : clockEst)(c.obs, now, sport, ahead); if (!e) continue;
+      const lastAt = c.obs[c.obs.length - 1].at, info = (e.dense ? Math.min(now, lastAt + 30000) : lastAt) - ahead * 1000 + (c.flag ? FLAG_CREDIT * 1000 : 0); // (a dense stream's silence is news too — up to 30 s of it)
+      ests.push({ c, e, info });
+    }
+    // every stream whose lag is learnt competes; one not learnt yet only when nothing learnt has news of the last 30 s
+    const learnt = ests.filter(x => x.c.L != null), pool = learnt.some(x => now - x.info <= 30000) ? learnt : ests;
+    let best = null; for (const x of pool) if (!best || x.info > best.info) best = x;
+    if (!best) return null;
+    // (review) a dense stream's silence says the clock is still stopped — not where it stopped (its own model holds T1 past its last
+    // change). When a flagged feed's snapshot said "stopped" after that last change (both on the reference's time), the clock is that
+    // snapshot's value, held: the clock shown no longer flips between Real's hold and the NHL's stopped value through a stoppage.
+    if (best.e.dense && !best.e.running) {
+      const seen = x => x.c.obs[x.c.obs.length - 1].at - (x.c.L != null ? x.c.L - ref : 0) * 1000;
+      let st = null; for (const x of pool) { const l = x.c.obs[x.c.obs.length - 1]; if (x !== best && x.c.flag && x.c.L != null && l.run === false && seen(x) > seen(best) && (!st || seen(x) > seen(st))) st = x; }
+      if (st) { const l = st.c.obs[st.c.obs.length - 1]; best = { c: st.c, e: { ...st.e, left: l.left, running: false, state: 'stopped' } }; }
+    }
+    const from = best.c.from === 'mix' ? best.c.obs[best.c.obs.length - 1].from : best.c.from, Lf = from === 'real' ? lg.real : lg[from]; // (the merged stream: whose sighting was the latest)
+    return done(best.e, from, lg.base === 'real' && EXT_LIST.some(n => lg[n] != null) ? Math.max(0, -ref) : null, { moved: Lf != null ? Lf - ref : 0, refFrom });
   }
   /* Real's own live game store (found once in Real's webpack modules: the module with 'class GameStore', 'AddGames', 'GetGame'): Real's
    * socket pushes each game update into it — the clock, the score, the period — so the panel reads the game as Real's scoreboard shows it,
@@ -10318,18 +10493,271 @@ Answer with the JSON object described by the response format.`;
     } catch { /* only the clock */ }
   }, 500);
   let clockReading = false; // (a clock read in flight: never two at once)
+  /* ================================================================== */
+  /*  1.29 — the outside clocks (the user: "a better server or site it can pull from for even more accurate time left that accounts for  */
+  /*  the stops, etc., for all the sports"): the NHL's own feed and ESPN's scoreboard for hockey; the NBA's own (where it answers — it   */
+  /*  refused the build machine) and ESPN's for the NBA; ESPN's for the WNBA, college basketball, the NFL, college football and baseball.   */
+  /*  Only for the game on screen, while it is live, the tab in front and the panel open with a ticking line or the LIVE clock on screen   */
+  /*  (baseball: a live line). Plain GETs of public scoreboards — the address only: no cookies (anonymous), no headers of the panel's,     */
+  /*  never a redirect to another host, nothing of yours, Real's or the reading's. Real is never asked for anything more.               */
+  /*  Finding the game: once, the day's scoreboard (the start's US date; the neighbouring day when nothing on it fits), both sides named  */
+  /*  the same way round (both swapped only on a neutral site), the start within 3 hours. Then the game's own page: the NHL's just after  */
+  /*  its cache runs out (~one request in 20 s), ESPN's and the NBA's every 6 s. A sighting is taken only when its period and score agree  */
+  /*  with Real's (a score one of them shows first, within a minute, is allowed). Three failures in a row: that source rests 5 minutes   */
+  /*  for the game; three rests: off for the session (the 🔧 log says so once).                                                         */
+  /* ================================================================== */
+  const EXT_SPORTS = { nhl: ['nhl', 'espn'], nba: ['nba', 'espn'], wnba: ['espn'], ncaam: ['espn'], ncaaw: ['espn'], nfl: ['espn'], ncaaf: ['espn'], mlb: ['espn'], ncaabb: ['espn'] };
+  const ESPN_PATH = { nhl: 'hockey/nhl', nba: 'basketball/nba', wnba: 'basketball/wnba', ncaam: 'basketball/mens-college-basketball', ncaaw: 'basketball/womens-college-basketball', nfl: 'football/nfl', ncaaf: 'football/college-football', mlb: 'baseball/mlb', ncaabb: 'baseball/college-baseball' };
+  const ESPN_LIST = { ncaam: '&groups=50&limit=500', ncaaw: '&groups=50&limit=500', ncaaf: '&groups=80&limit=300', ncaabb: '&limit=300' }; // (college basketball's day lists only the top games without groups=50 — every D1 game with it; college football's FBS is 80)
+  const NBA_TODAY = 'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json';
+  const EXT_EVERY = 6000, EXT_TIMEOUT = 8000, EXT_FAILS = 3, EXT_REST = 300000, EXT_OFFS = 3;
+  const EXT_SHORT = { nhl: "the NHL's own feed", espn: 'ESPN', nba: "the NBA's own feed" };
+  const EV_MAX = { nhl: 1, nba: 4, wnba: 4, ncaam: 4, ncaaw: 4, nfl: 8, ncaaf: 8, mlb: 4, ncaabb: 4 }; // (the most one scoring event adds)
+  const extState = new Map(); // Real's game key → { key, sport, id, label, srcs: { name: … }, use: { stream: seconds }, useAt, lags }
+  const extOffs = {}, extDead = {}; // per source: its rests this session; off for the session
+  const extBase = new Map(); // `${sport}:${Real's game id}` → ESPN's baseball situation { at, inning, half, outs, a, h, ra, rh }
+  let realScores = { key: '', hist: [] };
+  const extNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+  /** The US date (Eastern) of an instant, "2026-12-03" — the scoreboards list games by it. */
+  const usDate = ms => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); } catch { return new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); } };
+  const usHour = ms => { try { return +new Date(ms).toLocaleString('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }) % 24; } catch { return new Date(ms - 5 * 3600e3).getUTCHours(); } };
+  /** The scoreboard days to look on for a game starting at `start`: its US date, then the neighbouring one (the day before for a game
+   *  after midnight in the East, else the day after). */
+  const extDates = start => { const d0 = usDate(start), nb = usHour(start) < 8 ? start - 86400e3 : start + 86400e3; return [d0, usDate(nb)].filter((x, i, a) => a.indexOf(x) === i); };
+  /** Real's two sides, every way the panel knows them (the readings' names, Real's own team objects) — a name both share left out. */
+  function extRealNames() {
+    const a = new Set(), h = new Set(), add = (S, x) => { const n = extNorm(x); if (n.length >= 2) S.add(n); };
+    for (const r of [cur.data, ...Object.values(cur.preds || {})]) { const nm = r && (r.sport || cur.sport) === cur.sport ? namesOf(r) : null; if (nm) { (nm.a || []).forEach(x => add(a, x)); (nm.h || []).forEach(x => add(h, x)); } }
+    const g = cur.game || {};
+    for (const [S, t] of [[a, g.awayTeam], [h, g.homeTeam]]) if (t) [t.key, t.name, t.city, t.fullName, t.shortName, t.displayName, t.city && t.name ? `${t.city} ${t.name}` : null].forEach(x => add(S, x));
+    for (const x of [...a]) if (h.has(x)) { a.delete(x); h.delete(x); }
+    return { a, h };
+  }
+  /** How well a side on an outside scoreboard fits one of Real's: 3 for its key or full name, 2 for its nickname, 1 for its place or short
+   *  name — whole names only ("Indiana" is not "Indiana State"). */
+  function sideFit(t, real) { const has = x => { const n = extNorm(x); return !!n && real.has(n); }; return (has(t.abbr) || has(t.full) ? 3 : 0) + (has(t.nick) ? 2 : 0) + (has(t.loc) || has(t.short) ? 1 : 0); }
+  /** The entry of a scoreboard that is Real's game: both sides fit the same way round (or both swapped, on a neutral site only), the start
+   *  within 3 hours; the best fit, then the nearest start. → { i, flip } or null. */
+  function extPick(list, names, start) {
+    let best = null;
+    list.forEach((e, i) => {
+      if (start && e.start && Math.abs(e.start - start) > 3 * 3600e3) return;
+      for (const flip of e.neutral ? [false, true] : [false]) {
+        const fa = sideFit(flip ? e.h : e.a, names.a), fh = sideFit(flip ? e.a : e.h, names.h); if (!fa || !fh) continue;
+        const sc = fa + fh - (flip ? 0.5 : 0), dt = start && e.start ? Math.abs(e.start - start) : 0;
+        if (!best || sc > best.sc || (sc === best.sc && dt < best.dt)) best = { i, flip, sc, dt };
+      }
+    });
+    return best;
+  }
+  const nhlTeam = t => { const pl = t?.placeName?.default, nk = t?.commonName?.default || t?.name?.default; return { abbr: t?.abbrev, nick: nk, loc: pl, full: pl && nk ? `${pl} ${nk}` : null }; };
+  const espnTeam = t => ({ abbr: t?.abbreviation, full: t?.displayName, short: t?.shortDisplayName, nick: t?.name, loc: t?.location });
+  const nbaTeam = t => ({ abbr: t?.teamTricode, nick: t?.teamName, loc: t?.teamCity, full: t?.teamCity && t?.teamName ? `${t.teamCity} ${t.teamName}` : null });
+  /** A scoreboard's games in one shape: { id, start, neutral, a, h, raw } (sides as sideFit reads them) — null when it isn't one. */
+  function extList(name, j) {
+    if (name === 'nhl') return Array.isArray(j?.games) ? j.games.map(g => ({ id: g.id, start: Date.parse(g.startTimeUTC) || 0, neutral: !!g.neutralSite, a: nhlTeam(g.awayTeam), h: nhlTeam(g.homeTeam), raw: g })) : null;
+    if (name === 'nba') return Array.isArray(j?.scoreboard?.games) ? j.scoreboard.games.map(g => ({ id: g.gameId, start: Date.parse(g.gameTimeUTC) || 0, neutral: false, a: nbaTeam(g.awayTeam), h: nbaTeam(g.homeTeam), raw: g })) : null;
+    if (!Array.isArray(j?.events)) return null;
+    return j.events.map(ev => { const c = ev?.competitions?.[0], cs = c?.competitors || [], A = cs.find(x => x.homeAway === 'away'), H = cs.find(x => x.homeAway === 'home'); return A && H ? { id: ev.id, start: Date.parse(ev.date || c.date) || 0, neutral: !!c.neutralSite, a: espnTeam(A.team), h: espnTeam(H.team), raw: ev } : null; }).filter(Boolean);
+  }
+  /** A sighting from the NHL's own feed (its game page or its day's scores): { state, period, left, run, brk, a, h } — brk: no clock to
+   *  run (an intermission, before or after the game). null: not the NHL's shape. */
+  function nhlSight(g) {
+    if (!g || !g.awayTeam || !g.homeTeam || !g.clock || typeof g.clock !== 'object') return null;
+    const st = String(g.gameState || ''), live = /^(LIVE|CRIT)$/.test(st), c = g.clock;
+    return { state: live ? 'in' : /^(FUT|PRE)$/.test(st) ? 'pre' : 'post', period: +g.periodDescriptor?.number || null, left: live && !c.inIntermission && Number.isFinite(+c.secondsRemaining) && c.secondsRemaining !== null ? +c.secondsRemaining : null, run: !!c.running, brk: !live || !!c.inIntermission, a: +g.awayTeam.score || 0, h: +g.homeTeam.score || 0 };
+  }
+  /** A sighting from ESPN's scoreboard (one event): its clock (seconds left), period and score; halftime, the end of a period, a delay:
+   *  no clock to run. Baseball: the half-inning and the outs (base). */
+  function espnSight(ev, sport) {
+    const c = ev?.competitions?.[0], cs = c?.competitors; if (!Array.isArray(cs)) return null;
+    const A = cs.find(x => x.homeAway === 'away'), H = cs.find(x => x.homeAway === 'home'); if (!A || !H) return null;
+    const st = c.status || ev.status || {}, ty = st.type || {}, state = ty.state === 'in' ? 'in' : ty.state === 'pre' ? 'pre' : 'post';
+    const brk = state !== 'in' || /HALFTIME|END_PERIOD|END_OF|DELAY|SUSPEND|POSTPONE/i.test(String(ty.name || '')) || /^(half|end of|halftime)\b/i.test(String(ty.shortDetail || ''));
+    let base = null;
+    if (/^(mlb|ncaabb)$/.test(sport) && state === 'in') { const m = /^(top|bot|bottom|mid|middle|end)\b/i.exec(String(ty.shortDetail || ty.detail || '').trim()); if (m) { const w = m[1].toLowerCase(); base = { half: w === 'top' ? 'top' : w.startsWith('bot') ? 'bot' : w.startsWith('mid') ? 'mid' : 'end', outs: Number.isFinite(+c.situation?.outs) && c.situation?.outs != null ? +c.situation.outs : null }; } }
+    return { state, period: +st.period || null, left: brk || /^(mlb|ncaabb)$/.test(sport) || st.clock == null || !Number.isFinite(+st.clock) ? null : +st.clock, brk, a: +A.score || 0, h: +H.score || 0, base }; // (baseball has no clock — ESPN's 0 there is none)
+  }
+  /** A sighting from the NBA's own scoreboard (one game; its clock "PT05M12.00S"). */
+  function nbaSight(g) {
+    if (!g || !g.homeTeam || !g.awayTeam) return null;
+    const m = /^PT(\d+)M([\d.]+)S$/.exec(String(g.gameClock || '')), live = +g.gameStatus === 2, brk = !live || !m || /half|end|final/i.test(String(g.gameStatusText || ''));
+    return { state: live ? 'in' : +g.gameStatus === 1 ? 'pre' : 'post', period: +g.period || null, left: brk ? null : +m[1] * 60 + +m[2], brk, a: +g.awayTeam.score || 0, h: +g.homeTeam.score || 0 };
+  }
+  /** Real's score as the panel has seen it change (for the sighting check: a score one side showed first, within a minute). */
+  function extRealScore(at = Date.now()) {
+    const g = cur.game; if (!g) return;
+    if (realScores.key !== cur.key) realScores = { key: cur.key, hist: [] };
+    const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0, l = realScores.hist[realScores.hist.length - 1];
+    if (!l || l.a !== a || l.h !== h) { realScores.hist.push({ at, a, h }); if (realScores.hist.length > 20) realScores.hist.shift(); }
+  }
+  const heldWithin = (hist, side, v, now, ms = 60000) => hist.some((x, i) => x[side] === v && (i + 1 < hist.length ? hist[i + 1].at : now) >= now - ms);
+  /** An outside score agrees with Real's: the same, or one side apart by one scoring event that Real or the source showed in the last
+   *  minute (the other side still at the value it had then). */
+  function extScoreOk(st, a, h, now, sport = cur.sport) {
+    const ra = +cur.game?.awayTeamScore || 0, rh = +cur.game?.homeTeamScore || 0;
+    if (a === ra && h === rh) return true;
+    if (a !== ra && h !== rh) return false;
+    const side = a !== ra ? 'a' : 'h', sv = side === 'a' ? a : h, rv = side === 'a' ? ra : rh;
+    if (Math.abs(sv - rv) > (EV_MAX[sport] || 1)) return false;
+    return heldWithin(realScores.hist, side, sv, now) || heldWithin(st.hist, side, rv, now);
+  }
+  /** The outside-clock state of the game on screen (made on first use). */
+  function extGame() {
+    let G = extState.get(cur.key);
+    if (!G) {
+      const id = cur.watch?.id ?? cur.gameId, start = Date.parse(cur.game?.dateTime || '') || 0;
+      G = { key: cur.key, sport: cur.sport, id, start, label: `${cur.sport} ${cur.data?.label || [cur.game?.awayTeam?.key, cur.game?.homeTeam?.key].filter(Boolean).join(' @ ') || 'game'} (Real ${id})`, srcs: {}, use: {}, useAt: 0, lags: null };
+      for (const name of EXT_SPORTS[cur.sport] || []) G.srcs[name] = { name, phase: 'find', dates: name === 'nba' ? [''] : extDates(start || Date.now()), di: 0, id: null, flip: false, label: '', next: 0, busy: false, fails: 0, rests: 0, offUntil: 0, asked: 0, answered: 0, failed: 0, used: 0, ignored: 0, brk: 0, hist: [], why: '' };
+      extState.set(cur.key, G);
+    }
+    return G;
+  }
+  /** One GET of an outside scoreboard: anonymous (no cookies), no headers of the panel's, 8 s at most, never a redirect to another host.
+   *  done(ok, json, age, at): age — the Age header (how old a cached answer is, in seconds), at — when it came. */
+  function extGet(url, done) {
+    let host = ''; try { host = new URL(url).host; } catch { return done(false, null, null, Date.now()); }
+    let over = false; const fin = (ok, j = null, age = null) => { if (over) return; over = true; try { done(ok, j, age, Date.now()); } catch (e) { noteOnce('Outside clock crashed', errLine(e)); } };
+    netTally('GET', host);
+    try {
+      GM_xmlhttpRequest({
+        method: 'GET', url, anonymous: true, timeout: EXT_TIMEOUT, redirect: 'error',
+        onload: r => { try { if (r.finalUrl && new URL(r.finalUrl).host !== host) return fin(false); if (r.status !== 200) return fin(false); const m = /(?:^|\n)\s*age:\s*(\d+)/i.exec(String(r.responseHeaders || '')); fin(true, JSON.parse(r.responseText), m ? +m[1] : null); } catch { fin(false); } },
+        onerror: () => fin(false), ontimeout: () => fin(false), onabort: () => fin(false),
+      });
+    } catch { fin(false); }
+  }
+  /** A source that didn't answer (or answered something else): three in a row → it rests 5 minutes for the game; three rests → off for
+   *  the session. */
+  function extFail(st, at) {
+    st.failed++; st.fails++; st.next = at + EXT_EVERY;
+    if (st.fails < EXT_FAILS) return;
+    st.fails = 0; st.rests++; st.offUntil = at + EXT_REST; extOffs[st.name] = (extOffs[st.name] || 0) + 1;
+    if (extOffs[st.name] >= EXT_OFFS && !extDead[st.name]) { extDead[st.name] = true; noteOnce('An outside clock was turned off for this session', `${EXT_SHORT[st.name]}: no answer three times in a row, three times over — the panel goes on with the other clocks`); }
+  }
+  /** Takes a sighting from a source into its stream — only when its period and score agree with Real's. Returns true when taken. */
+  function extSee(name, sg, at, st) {
+    if (!sg || !cur.game || !isLive(cur.game)) return false;
+    extRealScore(at);
+    const a = st.flip ? sg.h : sg.a, h = st.flip ? sg.a : sg.h, hl = st.hist[st.hist.length - 1];
+    if (!hl || hl.a !== a || hl.h !== h) { st.hist.push({ at, a, h }); if (st.hist.length > 20) st.hist.shift(); }
+    if (sg.base && sg.period) { // baseball: where the inning is — kept for fracLeft when it is Real's inning and the score agrees
+      if (sg.period === +cur.game.period && extScoreOk(st, a, h, at)) {
+        const k = `${cur.sport}:${cur.game.id}`, was = extBase.get(k), now = { at, inning: sg.period, half: sg.base.half, outs: sg.base.outs ?? null, a, h, ra: +cur.game.awayTeamScore || 0, rh: +cur.game.homeTeamScore || 0 };
+        extBase.set(k, now); st.used++;
+        if ((!was || was.half !== now.half || was.outs !== now.outs || was.inning !== now.inning) && typeof host !== 'undefined' && host && document.documentElement.contains(host) && !view.settings && ui?.body?.querySelector('.trk')) render(); // (no clock to tick: the lines are drawn afresh when the half-inning or the outs change)
+        return true;
+      }
+      st.ignored++; return false;
+    }
+    if (sg.brk || sg.left == null || !sg.period) { st.brk++; return false; }
+    if (sg.period !== +cur.game.period || !extScoreOk(st, a, h, at)) { st.ignored++; return false; }
+    const arr = extObs[name]; let prev = null; for (let i = arr.length - 1; i >= 0 && !prev; i--) if (arr[i].key === cur.key) prev = arr[i];
+    if (prev && (name === 'nhl' ? Math.abs(prev.at - at) < 5000 : prev.period === sg.period && Math.abs(prev.left - sg.left) < 0.05)) return true; // (the same snapshot again / the clock where it was: nothing new)
+    st.used++;
+    arr.push({ key: cur.key, period: sg.period, left: sg.left, at, run: name === 'nhl' ? !!sg.run : undefined, src: name });
+    if (arr.length > 60) arr.splice(0, arr.length - 60);
+    extVer++;
+    return true;
+  }
+  /** Asks one source once (finding the game, or its own page). */
+  function extAsk(G, st, now) {
+    const sport = G.sport, find = st.phase === 'find', key = G.key;
+    const url = st.name === 'nhl' ? (find ? `https://api-web.nhle.com/v1/score/${st.dates[st.di]}` : `https://api-web.nhle.com/v1/gamecenter/${encodeURIComponent(st.id)}/landing`)
+      : st.name === 'espn' ? `https://site.api.espn.com/apis/site/v2/sports/${ESPN_PATH[sport]}/scoreboard${find ? `?dates=${st.dates[st.di].replace(/-/g, '')}${ESPN_LIST[sport] || ''}` : `/${encodeURIComponent(st.id)}`}`
+        : NBA_TODAY;
+    st.busy = true; st.asked++;
+    extGet(url, (ok, j, age, at) => {
+      st.busy = false;
+      if (!ok || !j || typeof j !== 'object') return extFail(st, at);
+      const mine = cur.key === key; // (an answer for a game left meanwhile counts, but feeds nothing)
+      const sgOf = raw => (st.name === 'nhl' ? nhlSight(raw) : st.name === 'nba' ? nbaSight(raw) : espnSight(raw, sport));
+      const atOf = () => at - (st.name === 'nhl' && age != null ? Math.min(60, age) * 1000 : 0); // (the NHL's snapshot is as old as its Age says)
+      const nextAt = () => (st.name === 'nhl' ? at + (age != null ? Math.max(5, 19 - age + 1) : 20) * 1000 : at + EXT_EVERY);
+      let raw = null;
+      if (find || st.name === 'nba') {
+        const list = extList(st.name, j); if (!list) return extFail(st, at);
+        st.fails = 0; st.answered++;
+        let hit = null;
+        if (st.id != null) { const e = list.find(x => String(x.id) === String(st.id)); if (e) hit = { e }; }
+        else if (mine) { const pk = extPick(list, extRealNames(), G.start); if (pk) { const e = list[pk.i]; hit = { e }; st.id = e.id; st.flip = pk.flip; st.label = `${e.a.abbr || e.a.nick || '?'} ${pk.flip ? 'vs' : '@'} ${e.h.abbr || e.h.nick || '?'}${e.start ? `, start ${new Date(e.start).toISOString().slice(0, 16).replace('T', ' ')} UTC` : ''}${pk.flip ? ' (sides swapped — a neutral site)' : ''} (${st.name === 'nhl' ? 'NHL game' : st.name === 'nba' ? 'NBA game' : 'ESPN event'} ${e.id})`; } }
+        if (!hit) {
+          if (st.id != null) { st.next = nextAt(); return; } // (the NBA's day moved on: asked again later)
+          if (!mine) { st.next = at + EXT_EVERY; return; }
+          if (++st.di < st.dates.length) { st.next = at + 1000; return; }
+          st.phase = 'none'; st.why = `not found on its list for ${st.name === 'nba' ? 'today' : st.dates.join(' / ')}`; return;
+        }
+        st.phase = 'poll'; raw = hit.e.raw;
+      } else {
+        raw = st.name === 'espn' && j.events ? (j.events.find(e => String(e.id) === String(st.id)) || null) : j;
+        if (!raw || (raw.id != null && String(raw.id) !== String(st.id))) return extFail(st, at);
+        st.fails = 0; st.answered++;
+      }
+      st.next = nextAt();
+      const sg = sgOf(raw); if (!sg) { st.failed++; return; }
+      if (sg.state === 'post') { st.phase = 'done'; return; }
+      if (mine) extSee(st.name, sg, atOf(), st);
+    });
+  }
+  /** Whether the panel shows something an outside clock serves: a ticking line or the LIVE clock (baseball: a live line or the LIVE line). */
+  const extOnScreen = sport => { const b = ui?.body; if (!b) return false; return /^(mlb|ncaabb)$/.test(sport) ? !!b.querySelector('.trk, .live') : !!b.querySelector('.lt[data-t="1"], .gclk'); };
+  /** Once a second: asks each outside source of the game on screen that is due. */
+  function extTick(now = Date.now(), seen = extOnScreen) {
+    try {
+      if (!cur.watch || !cur.key || !cur.game || !isLive(cur.game) || document.hidden || !view.open) return;
+      const sport = cur.watch.sport; if (!EXT_SPORTS[sport] || sport !== cur.sport || !seen(sport)) return;
+      extRealScore(now);
+      const G = extGame();
+      for (const st of Object.values(G.srcs)) if (!extDead[st.name] && !st.busy && now >= st.next && now >= st.offUntil && (st.phase === 'find' || st.phase === 'poll')) extAsk(G, st, now);
+    } catch (e) { noteOnce('Outside clock crashed', errLine(e)); }
+  }
+  setInterval(() => extTick(), 1000);
+  /** How long the panel's clock came from each stream (the 🔧 report's share). */
+  function extUseNote(c, now = Date.now()) { const G = extState.get(cur.key); if (!G || !c) return; const dt = G.useAt ? Math.min(1, Math.max(0, (now - G.useAt) / 1000)) : 0; G.useAt = now; G.use[c.from] = (G.use[c.from] || 0) + dt; }
+  /** 🔧 — what the outside clocks did this session, per game (the field experiment the build machine couldn't run): the sources, their
+   *  requests, what they matched (their teams and start — nothing of yours), the sightings taken or set aside as a mismatch, how far Real's
+   *  clock ran behind or ahead of each (median of the pairs) and how long the panel's clock came from each stream. */
+  function extReport() {
+    const lines = [];
+    for (const G of extState.values()) {
+      const parts = Object.values(G.srcs).filter(st => st.asked || extDead[st.name]).map(st => {
+        const L = G.lags?.[st.name], n = G.lags?.n?.[st.name] || 0, base = G.lags?.base, via = G.lags?.via?.[st.name] === 'nhl' ? "through the NHL's feed: " : '', pairs = `${via}${via ? 'median of ' : ''}${n} pair${n === 1 ? '' : 's'}${via ? ' with it' : ''}`; // (review: a lag learnt through the NHL's feed says so, and counts its own pairs)
+        const lag = base === st.name ? "the clock the others were measured against (Real's own clock not seen)" : L == null ? `its lag not learnt (${n} pair${n === 1 ? '' : 's'})` : base === 'real' ? (Math.abs(L) < 0.5 ? `Real's clock level with it (${pairs})` : `Real's clock ~${Math.abs(L).toFixed(1)} s ${L > 0 ? 'ahead of' : 'behind'} it (${via ? pairs : `median of ${pairs}`})`) : `~${Math.abs(L).toFixed(1)} s ${L > 0 ? 'behind' : 'ahead of'} the NHL's feed (Real's own clock not seen)`;
+        return `${EXT_SHORT[st.name]}: ${st.label ? `matched ${st.label}` : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.rests ? `, rested ${st.rests}×` : ''}${extDead[st.name] ? ', OFF for this session' : ''}; sightings taken ${st.used}, set aside as a mismatch ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}; ${lag}`;
+      });
+      if (!parts.length) continue;
+      const tot = Object.values(G.use).reduce((a, b) => a + b, 0), share = tot > 0 ? Object.entries(G.use).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k === 'real' ? 'Real' : EXT_SHORT[k]} ${Math.round((100 * v) / tot)}%`).join(', ') : 'not shown yet';
+      lines.push(`Outside clocks — ${G.label}: ${parts.join(' · ')} · the panel's clock came from: ${share}`);
+    }
+    return lines;
+  }
+  /** 1.29 — where a baseball game is within its inning, from ESPN's situation when it is Real's inning, under a minute old and the score
+   *  agrees: the share of the inning played (top: outs / 6; bottom: ½ + outs / 6; middle ½; end 1) — else null (as before: half an inning). */
+  function baseSit(game, sport, now = Date.now()) {
+    if (!/^(mlb|ncaabb)$/.test(sport || '') || !game || game.id == null || game.fracKnown != null) return null;
+    const s = extBase.get(`${sport}:${game.id}`); if (!s || now - s.at > 60000 || s.inning !== +game.period) return null;
+    const ga = +game.awayTeamScore || 0, gh = +game.homeTeamScore || 0; if (!((ga === s.a && gh === s.h) || (ga === s.ra && gh === s.rh))) return null;
+    if ((s.half === 'top' || s.half === 'bot') && (s.outs == null || !Number.isFinite(+s.outs))) return null; // (review: ESPN's half-inning without its outs — as before, half an inning; the line never claims "0 outs")
+    const o = Math.max(0, Math.min(3, +s.outs || 0));
+    return { ...s, outs: o, part: s.half === 'top' ? o / 6 : s.half === 'bot' ? 0.5 + o / 6 : s.half === 'mid' ? 0.5 : 1 };
+  }
+  const ordN = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+  /** "top 7th, 1 out" / "bottom 7th, 2 outs" / "middle of the 7th" / "end of the 7th". */
+  const baseWhere = s => (s.half === 'top' || s.half === 'bot' ? `${s.half === 'top' ? 'top' : 'bottom'} ${ordN(s.inning)}, ${s.outs} out${s.outs === 1 ? '' : 's'}` : `${s.half === 'mid' ? 'middle' : 'end'} of the ${ordN(s.inning)}`);
   let tickRaf = 0, tickBase = null, glide = null;
   const tickKids = new WeakMap(); // a ticking line's clock and projection elements (1.28)
   /** 1.24.2 — the shown clock glides to the estimate instead of jumping: behind it (Real's clock ran on), it catches up within about a
    *  second and a half (always a little faster than the clock, so the gap closes); ahead of it while the clock runs, it waits for the
    *  estimate; ahead of it while Real's clock is stopped (the panel ran past a stoppage), it glides back up to Real's number; more than 12 s
-   *  off (a correction, a new game or period), it takes Real's number at once. */
+   *  off (a correction, a new game or period), it takes Real's number at once. (1.29 review: "stopped" is also a dense stream held after
+   *  its silence — Real's store moved on to an outside clock's time runs past a whistle by that lag before its silence says so, and the
+   *  shown clock climbs back to its hold; not a stream whose last move wasn't at the real second — after a silence that is a restart.) */
   function glideTo(c, now = Date.now()) {
     const key = `${cur.key}|${c.period}`;
     if (!glide || glide.key !== key || Math.abs(c.left - glide.shown) > 12) { glide = { key, shown: c.left, at: now }; return c.left; }
     const dt = Math.min(0.25, Math.max(0, (now - glide.at) / 1000)), gap = Math.abs(glide.shown - c.left);
     if (c.left < glide.shown) glide.shown = Math.max(c.left, glide.shown - dt * (1 + gap / 1.5)); // (behind: always a little faster than the clock, so the gap closes)
-    else if (c.state === 'stopped' && !c.running && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
+    else if (!c.running && (c.state === 'stopped' || (c.dense && c.state === 'running')) && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
     glide.at = now; return glide.shown;
   }
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:
@@ -10341,18 +10769,27 @@ Answer with the JSON object described by the response format.`;
     if (!els.length && !hc.length) return;
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
     if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
+    if (c) extUseNote(c); const stp = !!(c && c.stopped), whose = c ? clockWho(c) : ''; // (1.29: a stopped clock is dimmed; the LIVE clock's title says whose it is)
     const zero = !c && tickBase && cur.game && endState(cur.game, cur.sport) === 'zero' && +cur.game.period === tickBase.period; // (a bare 0:00 — a free throw at the buzzer: the period's clock is out, not unknown)
     const shown = c ? glideTo(c) : zero ? 0 : null;
     const run = (c || zero) && tickBase ? Math.max(-12, tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
     for (const el of els) { // (1.28: the Projections tab can hold hundreds — each line's two children looked up once, and written only when their text changes)
       const d = el.dataset, x = tickAt(+d.s, +d.h, +d.m, run);
-      let kid = tickKids.get(el); if (!kid) { kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null }; tickKids.set(el, kid); }
-      if (kid.lc) { const t = clockTxt(x.left); if (t !== kid.c) { kid.lc.textContent = t; kid.c = t; } }
+      let kid = tickKids.get(el); if (!kid) { kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false }; tickKids.set(el, kid); }
+      if (kid.lc) { const t = clockTxt(x.left); if (t !== kid.c) { kid.lc.textContent = t; kid.c = t; } if (kid.s !== stp) { if (kid.lc.classList) kid.lc.classList.toggle('stp', stp); setTip(kid.lc, stp ? 'clock stopped' : ''); kid.s = stp; } }
       if (kid.lp) { const t = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(x.proj)}` : x.proj.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 3); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } } // (data-d: the decimals — the picks' lines 3, the Projections tab's 1)
     }
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
+    for (const el of hc) { const own = stp ? `clock stopped — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
     if (typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive);
   }
+  /** 1.29 (review) — an element's title, or none at all: an empty title="" would hide the title of the line around it (the LIVE line's
+   *  "read at …", 1.21). */
+  const setTip = (el, t) => { if (!el) return; if (t) { if (el.title !== t) el.title = t; } else if (el.hasAttribute ? el.hasAttribute('title') : el.title) { if (el.removeAttribute) el.removeAttribute('title'); else el.title = ''; } };
+  /** 1.29 — whose clock the panel shows, for the LIVE clock's title: "the clock from the NHL's own feed — Real's scoreboard ~6 s behind
+   *  it" / "Real's own clock". */
+  const REF_TIME = { real: "Real's scoreboard's time", nhl: "the NHL's feed's time", espn: "ESPN's time", nba: "the NBA's feed's time" };
+  const clockWho = c => (!c ? '' : c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}${c.moved >= 0.5 ? `, moved on ~${Math.round(c.moved)} s to ${REF_TIME[c.refFrom] || "the leading clock's time"}${c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : ''}` : c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : c.behind != null ? " — level with Real's scoreboard" : ''}` : `Real's own clock${c.behind >= 0.5 ? `, moved on ~${Math.round(c.behind)} s to the outside clock's time (Real's scoreboard runs ~${Math.round(c.behind)} s behind it)` : ''}`); // (review: a source behind Real's scoreboard, moved on to its time, says so — never "level")
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
   const headClock = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
   const startTick = () => { noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
@@ -11715,7 +12152,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; gs(NET_KEY, { since: Date.now(), by: {} }); render(); }
+    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); render(); }
     else if (a === 'diagCopy') {
       const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
       const fallback = () => { try { GM_setClipboard(txt, 'text'); done(); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } finally { ta.remove(); } } };

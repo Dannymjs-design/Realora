@@ -18,9 +18,12 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const doc = opts.doc ? Object.assign(opts.doc, Object.fromEntries(Object.entries(doc0).filter(([k]) => !(k in opts.doc)))) : doc0; // opts.doc: e.g. { title } for a game page's title — the same object, so a test can change it later (hidden…)
   const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
+  // (1.29) opts.gm(o): a stand-in for any GM_xmlhttpRequest — e.g. the outside scoreboards' GETs; it answers through o.onload / o.onerror
+  // itself and returns a handle (undefined: the request goes on to the stand-in Claude, or fails as before)
+  const gmBy = gmFn => (opts.gm ? o => { const h = opts.gm(o); return h === undefined ? gmFn(o) : h; } : gmFn);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
     k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
-    opts.claude ? o => { const body = JSON.parse(o.data); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
+    gmBy(opts.claude ? o => { const body = JSON.parse(o.data); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__hold) return; // (1.28) { __hold: true }: a call that never answers — until it is aborted (the handle below)
       if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });
       if (ans && ans.__status) return o.onload({ status: ans.__status, responseHeaders: ans.__headers || '', responseText: JSON.stringify({ error: { message: ans.__message || 'error' } }) }); // (1.28: __headers — e.g. a 429's retry-after)
@@ -28,7 +31,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
       if (ans && ans.__raw) return o.onload({ status: 200, responseText: JSON.stringify(ans.__raw) }); // (1.28) a whole message as the API sends it (a refusal, a cut-off answer)
       if (ans && ans.__finalUrl) return o.onload({ status: 200, finalUrl: ans.__finalUrl, responseText: '{}' }); // (1.25: an answer from another address)
       o.onload({ status: 200, responseText: JSON.stringify({ stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(ans) }] }) }); });
-      return { abort() { if (aborted) return; aborted = true; if (o.onabort) o.onabort(); } }; } : nope('GM_xmlhttpRequest'), // (1.28: Tampermonkey's handle — abort() calls onabort, and an answer not given yet never comes)
+      return { abort() { if (aborted) return; aborted = true; if (o.onabort) o.onabort(); } }; } : nope('GM_xmlhttpRequest')), // (1.28: Tampermonkey's handle — abort() calls onabort, and an answer not given yet never comes)
     { script: { version: 'test' } }, opts.setInterval || (() => 0), opts.setTimeout || (() => 0)); // (1.28: opts.setInterval — a test's own interval timer) // timers never fire, unless the test hands in its own setTimeout
   out.store = store;
   return out;
