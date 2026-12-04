@@ -145,7 +145,9 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       Object.assign(X.cur, { sport: 'mlb', key: 'mlb:9', game, gameAt: Date.now(), liveBox: null, livePeriods: null, liveTeamBox: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null } });
       return rec.pred.team_picks.map(t => ({ per, pick: `${t.market} ${t.pick}`, st: X.trackPick(t, false, rec, game, null), h: String(X.trackHtml(t, false, rec)) })); }).flat(); };
   { const r = mlbTied(S), tied = r.filter(x => x.per >= 9 && /^Total/.test(x.pick)), other = r.filter(x => !tied.includes(x));
-    check('baseball level in the 9th or later: no band on the game\'s total (its projection and its price count the run that must come differently) — the 7th, and a team\'s own total, keep theirs', tied.every(x => x.st?.nums && x.st.nums.spread === null && !/class="l[bg]"/.test(x.h) && /projected 9\.000$/.test(txtOf(x.h))) && other.every(x => x.st?.nums?.spread && /likely/.test(txtOf(x.h))), r.map(x => `${x.per} ${x.pick}: ${txtOf(x.h)}`)); }
+    // (1.29 track: the game's total level from the 9th on is the board's 8 and what is still to come played on until someone leads —
+    //  its band from the very distribution its price reads (d "b"), never below the run that must come; tests/v129_track_unit.js)
+    check('baseball level in the 9th or later: the game\'s total is the board\'s 8, its band from the distribution its price reads (at least one more run) — the 7th, and a team\'s own total, keep theirs', tied.every(x => x.st?.nums && x.st.nums.spread?.d === 'b' && x.st.nums.have === 8 && x.st.nums.more >= 1 && /likely (9|1\d)–/.test(txtOf(x.h))) && other.every(x => x.st?.nums?.spread && /likely/.test(txtOf(x.h))), r.map(x => `${x.per} ${x.pick}: ${txtOf(x.h)}`)); }
   { setNba(S, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 14, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] });
     const x = L('nba prop threes (a count, Poisson)'), h = String(S.trackHtml(x.t, true, x.rec));
     check('a line already settled (he has his 3rd three on an Over 2.5): won — no band, no gauge', /→ <span class="now [^"]*">won<\/span>/.test(h) && !/class="l[bg]"/.test(h), txtOf(h)); }
@@ -254,8 +256,8 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
           if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== String(O.trackHtml(b.picks[i][0], isProp, b.rec))) diff.push([`nba ${status}`, label]); }
         S.cur.liveInjuries = null; O.cur.liveInjuries = null; }
       const ra = mlbTied(S), rb = mlbTied(O);
-      ra.forEach((x, i) => { if (Math.abs((x.st?.p ?? 0) - (rb[i].st?.p ?? 0)) > 1e-12 || x.st?.txt !== rb[i].st?.txt || strip(x.h) !== rb[i].h) diff.push(['mlb level', x.per, x.pick]); }); }
-    check('the tracker prices every pick exactly as 1.28 did (its chance, its words, its numbers) — and each line reads as 1.28\'s once the band and gauge are taken out', !diff.length, diff.length ? diff : `${Object.keys(lines).length} picks in ${SETS.length} sports, 3 more NBA states, a player out hurt or questionable, baseball level in the 9th and 10th`);
+      ra.forEach((x, i) => { if (x.per < 9 && (Math.abs((x.st?.p ?? 0) - (rb[i].st?.p ?? 0)) > 1e-12 || x.st?.txt !== rb[i].st?.txt || strip(x.h) !== rb[i].h)) diff.push(['mlb level', x.per, x.pick]); }); } // (1.29 track: level from the 9th on and extra innings are priced anew on purpose — tests/v129_track_unit.js's grid holds the rest to 1.28)
+    check('the tracker prices every pick exactly as 1.28 did (its chance, its words, its numbers) — and each line reads as 1.28\'s once the band and gauge are taken out', !diff.length, diff.length ? diff : `${Object.keys(lines).length} picks in ${SETS.length} sports, 3 more NBA states, a player out hurt or questionable, baseball level in the 7th`);
   }
   done();
 })();
