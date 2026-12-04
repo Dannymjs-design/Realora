@@ -29,13 +29,15 @@ const noLetters = html => !/class="gr"|\b[A-DF][+-]? \d+%/.test(html) && !/\b[A-
 const confOf = r => (r.match(/<span class="conf ([\w-]+)">(\d+)%<\/span>/) || []).slice(1).join(' ');
 const wordsOnly = r => /^<div class="trk"><span class="tl">Live: [^<%]+<\/span><\/div>$/.test(trkOf(r)); // a line in words: no % in it, no "→ ~X% now (Y% when made)"
 // 1.23 — a line in numbers: "Live: {what it has}, {what it needs} · {m:ss.t} left · projected {what it has + what's still expected}", the clock and
-// the projection in the span the panel ticks (data-s seconds left, data-h has, data-m still expected, data-k count / margin, data-w the side) — no % anywhere
-const numsRe = /^<div class="trk"><span class="tl">Live: ([^<%]+?), ([^<%]+) · <span class="lt" data-s="(\d+)" data-h="([^"%]+)" data-m="([^"%]+)" data-k="(count|margin)" data-w="([^"%]*)" data-t="([01])"><span class="lc">([^<%]+)<\/span> left · projected <b class="lp">([^<%]+)<\/b><\/span><\/span><\/div>$/;
+// the projection in the span the panel ticks (data-s seconds left, data-h has, data-m still expected, data-k count / margin, data-w the side) — no % anywhere;
+// 1.29: then " · likely {low–high}" (where it is likely to end — the calm band) and its small gauge at the foot of the line
+const numsRe = /^<div class="trk"><span class="tl">Live: ([^<%]+?), ([^<%]+) · <span class="lt" data-s="(\d+)" data-h="([^"%]+)" data-m="([^"%]+)" data-k="(count|margin)" data-w="([^"%]*)" data-t="([01])"><span class="lc">([^<%]+)<\/span> left · projected <b class="lp">([^<%]+)<\/b><\/span><span class="lb" title="[^"%]+"> · likely <span class="lbv">([^<%]+)<\/span><\/span><\/span><span class="lg" [^%]*?<\/span><\/span><\/div>$/;
 const mss = s => `${Math.floor(s / 60)}:${(Math.floor((s % 60) * 10) / 10).toFixed(1).padStart(4, '0')}`; // the clock as the panel writes it ("84:00.0")
 const numsOf = r => { const m = numsRe.exec(trkOf(r)); if (!m) return null;
-  const n = { have: m[1], need: m[2], s: +m[3], h: +m[4], m: +m[5], k: m[6], w: m[7], t: m[8], clock: m[9], proj: m[10] }, v = n.h + n.m;
+  const n = { have: m[1], need: m[2], s: +m[3], h: +m[4], m: +m[5], k: m[6], w: m[7], t: m[8], clock: m[9], proj: m[10], band: m[11] }, v = n.h + n.m;
   n.ok = [n.s, n.h, n.m].every(Number.isFinite) && n.clock === mss(n.s) // the clock says the seconds it runs from, the projection is what it has + what's still expected
-    && n.proj === (n.k === 'margin' ? `${n.w ? `${n.w} ` : ''}${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(3)}` : v.toFixed(3));
+    && n.proj === (n.k === 'margin' ? `${n.w ? `${n.w} ` : ''}${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(3)}` : v.toFixed(3))
+    && (n.k === 'margin' ? new RegExp(`^${n.w} (0|[+−]\\d+)( to (0|[+−]\\d+))?$`).test(n.band) : /^\d+(–\d+)?$/.test(n.band)); // (a range of whole numbers — a margin's by its side)
   return n; };
 const numbers = r => !!numsOf(r)?.ok;
 const liveLine = r => wordsOnly(r) || numbers(r); // how it's going: in numbers where the tracker counts, in words where it doesn't — never a %
