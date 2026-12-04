@@ -10444,6 +10444,7 @@ Answer with the JSON object described by the response format.`;
   // aren't anything else there: "Yankees CF / SS" are positions, a team's "AFC North" its conference.
   const KEYED_CLUB = new Set('FC SC AC CF AFC CFC SSC SV FK SK BK IF CD UD SD RC RCD AS SS US BSC'.split(' '));
   const KEYED_CLUB_AFTER = new Set('FC SC CFC SSC'.split(' '));
+  const KEYED_DAY_CLUB = new Set(['Sheffield Wednesday']); // (1.29 final review, round 4: a club whose second word is a day name)
   const reLit = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const titleWord = w => /^\p{Lu}\p{Ll}/u.test(w);
   const keyedPlans = new Map();
@@ -10551,6 +10552,7 @@ Answer with the JSON object described by the response format.`;
         if (titleWord(w) && !KEYED_OK.has(w) && !(w2 && KEYED_PAIR.has(`${w} ${w2[1]}`)) && !candAt(at)) continue;
         if (!titleWord(w) && w.includes('&') && w !== key && w !== other) continue;
         if (KEYED_CLUB_AFTER.has(w) && w !== key && w !== other) continue; // ("Paris FC", "Toronto FC": another club)
+        if (KEYED_DAY_CLUB.has(`${name.split(/\s+/).pop()} ${w}`)) continue; // ("Sheffield Wednesday" is a club, never "SHU Wednesday" — a day name after a town is otherwise a market's: "Dallas Sunday")
       }
       // "(…)" after it, a place or a code and nothing else: its own key is absorbed ("Pacers (IND)" is IND), the other's or a player's name
       // is fine ("Pacers (Haliburton)"), anything else is another school — "Miami (OH)", "Miami (Ohio)"; "Pacers (Over 112.5)" and

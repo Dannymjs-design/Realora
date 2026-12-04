@@ -26,7 +26,8 @@
 //  1. a take-back the 15-s clock read of /light sees first (no live store — the read that usually sees it first) lets go of the marks it
 //     undid, as the live check's read does (rsRead: every read the panel takes a score from);
 //  2. a level line's tickCalm cut is kept in game seconds between redraws (lvlTickMemo) — a redraw a few seconds later doesn't bisect afresh
-//     — and the band and the cut are the very ones a fresh look gives.
+//     — and the band and the cut are the very ones a fresh look gives;
+//  3. keyed(): "Sheffield Wednesday" is a club, never "SHU Wednesday" (KEYED_DAY_CLUB).
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -390,6 +391,9 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const NYY = namesFrom('mlb', { key: 'NYY', name: 'New York Yankees', city: 'New York', short: 'Yankees' }, { key: 'SD', name: 'San Diego Padres', city: 'San Diego', short: 'Padres' });
     const g4 = S.ky('Yankees CF Aaron Judge and Yankees SS Volpe; San Diego SD', rec('mlb', NYY, ['Aaron Judge']));
     check('…a position after a side ("Yankees CF", "Yankees SS") is that side; a game\'s own key is never a club code', g4 === 'NYY CF Aaron Judge and NYY SS Volpe; SD SD', g4);
+    { const sh = S.keyed('Sheffield Wednesday 2 - Sheffield United 1 last week; Sheffield host Leeds.', { a: ['SHU', 'Sheffield United', 'Sheffield', 'Blades'], h: ['LEE', 'Leeds United', 'Leeds'] }),
+        sw = S.keyed('Sheffield Wednesday 1 - 1 Leeds; Leeds host Sheffield Wednesday on Saturday.', { a: ['SHW', 'Sheffield Wednesday', 'Sheffield', 'Owls'], h: ['LEE', 'Leeds United', 'Leeds'] });
+      check('…round 4: "Sheffield Wednesday" in a Sheffield United reading stays Sheffield Wednesday (never "SHU Wednesday"); as the side itself it is its key', sh === 'Sheffield Wednesday 2 - SHU 1 last week; SHU host LEE.' && sw === 'SHW 1 - 1 LEE; LEE host SHW on Saturday.', { sh, sw }); }
     // 7. the nickname Real's own name ends with
     const MIN = { a: ['MIN', 'Minnesota Timberwolves', 'Minnesota', 'Wolves'], h: ['LAC', 'Los Angeles Clippers', 'Los Angeles', 'Clippers'] };
     const g5 = S.keyed('The Timberwolves lead and Minnesota should hold off the Clippers; the Timberwolves\' bench. Timberwolves -4.5', MIN);
