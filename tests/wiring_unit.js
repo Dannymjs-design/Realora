@@ -89,7 +89,7 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 // ---- 4. the reading's three new tables reach the picks step and the panel
 (async () => {
   const P = S.READING_SCHEMA.properties;
-  check('the reading must return period_points, team_stats and market_reads', ['period_points', 'team_stats', 'market_reads'].every(k => P[k]?.type === 'array' && S.READING_SCHEMA.required.includes(k)) && P.team_stats.items.required.join() === 'team,stat,value,low,high' && P.market_reads.items.required.join() === 'market,probability,basis');
+  check('the reading must return period_points, team_stats and market_reads', ['period_points', 'team_stats', 'market_reads'].every(k => P[k]?.type === 'array' && S.READING_SCHEMA.required.includes(k)) && P.team_stats.items.required.join() === 'team,stat,value,low,high' && P.market_reads.items.required.join() === 'market,team,probability,basis');
   const r = await S.askClaude('BRIEFING', 'Game: total 2.5', 'logs', false, 'soccer');
   const picksBody = bodies.find(b => !/^You are a sharp/.test(b.system)), user = picksBody.messages[0].content;
   check('the picks step is handed all three with the reading', /"period_points":\[\{"period":"H1","away":0\.7,"home":0\.5\}/.test(user) && /"team_stats":\[\{"team":"ATA","stat":"corners","value":5\.8/.test(user) && /"market_reads":\[\{"market":"both teams to score","probability":54/.test(user));
@@ -99,7 +99,7 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   const html = S.gameProjHtml(r.pred, { names }), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('the Projections tab shows the score by part with the final', /Score by part H1 H2 Final ATA 0\.7 0\.9 1\.6 LEC 0\.5 0\.6 1\.1/.test(text), text.slice(0, 120));
   check('…each side\'s team numbers with the two together (hover: the likely range)', /Team numbers ATA LEC Both corners 5\.8 4\.1 9\.9 cards 2\.1/.test(text) && /title="likely 3–9"/.test(html), text.slice(text.indexOf('Team numbers'), text.indexOf('Team numbers') + 90));
-  check('…and the reading\'s own chances for yes/no markets (hover: why)', /both teams to score 54%/.test(text) && /title="both scored in 3 of ATA&#39;s last 6"|title="both scored in 3 of ATA's last 6"/.test(html), text.slice(-60));
+  check('…and the reading\'s own chances for yes/no markets — the side it leans and how sure, in the grade\'s colour (1.28; hover: why)', /both teams to score Yes 54%/.test(text) && /<span class="g-f" title="the reading's chance of yes: 54%">Yes 54%<\/span>/.test(html) && /title="both scored in 3 of ATA&#39;s last 6"|title="both scored in 3 of ATA's last 6"/.test(html), text.slice(-60));
   check('a reading saved before 1.19 (no such tables) shows nothing extra and does not break', S.gameProjHtml({ projected_points: { away: 1, home: 1 } }, { names }) === '');
 
   // ---- 5. both prompts name the new sections; limits

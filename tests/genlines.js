@@ -1,0 +1,96 @@
+// 1.28 wave 3, in a browser: the panel's own lines. The user: "for the team picks page I want it to have generated lines that it would
+// think the markets would have, based on the projected numbers from the team numbers page, and use the same format as the other picks …
+// the same thing for player props". A live NBA reading (IND @ CLE, 2nd quarter) whose picks step gave one spread and no props: the Team
+// picks and Props tabs show the panel's own lines after Claude's cards, each with its badge, drawn as Claude's cards are (the number in
+// its grade's colour, the live line in words and numbers, its fold), "and N more" opening the rest; their live lines tick with Real's
+// clock between reads; the reading is saved with them apart from Claude's picks (`gen`); only GETs go to Real, one call to Claude.
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+const clock = { running: false, at: 0, left: 0 };
+const players = [['Pascal', 'Siakam', 1, 24, 7, 3.9, 1.6], ['Tyrese', 'Haliburton', 1, 19, 4, 9.1, 2.9], ['Myles', 'Turner', 1, 15, 7.2, 1.5, 1.8], ['Andrew', 'Nembhard', 1, 11, 3.1, 4.6, 1.1], ['Obi', 'Toppin', 1, 9.5, 4.1, 1.2, 0.9],
+  ['Jarrett', 'Allen', 2, 13.6, 10.2, 1.8, 0], ['Donovan', 'Mitchell', 2, 26.5, 4.5, 5.2, 3.3], ['Darius', 'Garland', 2, 20.1, 2.9, 6.8, 2.4], ['Evan', 'Mobley', 2, 18.4, 9.1, 3.2, 0.9], ['Max', 'Strus', 2, 10.2, 4, 2.6, 2.1]];
+const read = { summary: 'CLE by 6.', winner: { team: 'Cleveland Cavaliers', win_probability: 70, projected_score: 'IND 108.4 - CLE 114.2' }, projected_points: { away: 108.4, home: 114.2 },
+  period_points: [{ period: 'Q1', away: 27, home: 29 }, { period: 'Q2', away: 27.5, home: 28.5 }, { period: 'Q3', away: 27, home: 28.5 }, { period: 'Q4', away: 26.9, home: 28.2 }],
+  team_stats: [{ team: 'IND', stat: 'threes', value: 12.4, low: 8, high: 17 }, { team: 'CLE', stat: 'threes', value: 13.1, low: 9, high: 18 }, { team: 'IND', stat: 'rebounds', value: 42, low: 35, high: 50 }, { team: 'CLE', stat: 'rebounds', value: 45.5, low: 38, high: 53 },
+    { team: 'IND', stat: 'assists', value: 27, low: 21, high: 33 }, { team: 'CLE', stat: 'assists', value: 25.5, low: 20, high: 31 }, { team: 'IND', stat: 'turnovers', value: 13, low: 9, high: 18 }, { team: 'CLE', stat: 'turnovers', value: 12.4, low: 8, high: 17 }],
+  team_picks: [{ market: 'Spread', pick: 'CLE -5.5', confidence: 68, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: IND runs', risk_clear: 70 }],
+  player_props: [], player_projections: players.map(([f, l, tm, pts, reb, ast, th]) => ({ player: `${f} ${l}`, team: tm === 1 ? 'IND' : 'CLE', stats: [{ stat: 'MIN', value: 32 }, { stat: 'PTS', value: pts, low: pts * 0.6, high: pts * 1.4 }, { stat: 'REB', value: reb, low: reb * 0.5, high: reb * 1.6 }, { stat: 'AST', value: ast, low: ast * 0.4, high: ast * 1.7 }, { stat: '3FG', value: th, low: 0, high: th * 2 + 1 }] })),
+  key_factors: ['k'], risks: ['r'], poll_picks: [], market_reads: [] };
+const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
+const game = { id: 77, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(Date.now() - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 32, awayTeamScore: 22, homeTeamScore: 33, isClosed: false, gameEndDateTime: null };
+const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
+const stats = () => ({ playerBoxScores: players.map(([f, l, tm, pts, reb, ast], i) => ({ teamId: tm, playerId: 10 + i, player: { firstName: f, lastName: l }, statValues: sv({ min: 13, pts: Math.round(pts / 3), reb: Math.round(reb / 3), ast: Math.round(ast / 3), '3fg': '1/3', stl: 0, blk: 0 }) })),
+  gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 20, homeTeamScore: 31 }], teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '3/11', reb: 13, ast: 6, to: 4, fts: '3/4' }) }, { teamId: 2, statValues: sv({ '3fg': '5/12', reb: 17, ast: 9, to: 3, fts: '4/5' }) }] } });
+const page = `<!doctype html><html><head><title>Pacers vs Cavaliers | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/77/sport/nba/feed',{headers:{'real-request-token':'t'+Date.now()}}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`;
+let checks = 0, wrong = 0;
+const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ args: ['--no-sandbox'] });
+  const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1300 });
+  const errs = [], methods = new Set();
+  p.on('pageerror', e => errs.push(String(e)));
+  await p.setRequestInterception(true);
+  p.on('request', async r => { const u = r.url();
+    if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
+    if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
+      const path = u.split('?')[0]; let body = {};
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) { if (clock.running) { const l = Math.max(0, clock.left - (Date.now() - clock.at) / 1000); Object.assign(game, { timeRemainingMinutes: Math.floor(l / 60), timeRemainingSeconds: Math.floor(l % 60) }); } body = { game }; }
+      else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = stats();
+      else if (/\/games\/77\/sport\/nba\/players$/.test(path)) body = { players: players.map(([f, l, tm], i) => ({ id: 10 + i, teamId: tm, firstName: f, lastName: l, position: 'F', team: T[tm] })) };
+      return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
+    return r.continue(); });
+  await p.evaluateOnNewDocument(`window.__store={"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60}};
+    window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.28.0'}}; window.__calls=0;
+    window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}),800)};`.replace('READ', JSON.stringify(read)));
+  await p.evaluateOnNewDocument(script);
+  const root = 'document.getElementById("real-predictor").shadowRoot';
+  const html = () => p.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.innerHTML || '');
+  const tab = k => p.evaluate(k => { const x = document.getElementById('real-predictor').shadowRoot.querySelector(`button[data-tab="${k}"]`); if (x) x.click(); return !!x; }, k);
+  const genRows = () => p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.row')].filter(r => [...r.querySelectorAll(':scope > .pick .badge2')].some(x => /panel's line/.test(x.textContent))).map(r => r.textContent.replace(/\s+/g, ' ')));
+  await p.goto('https://www.realapp.com/IndCleGame1');
+  { const t0 = Date.now(); while (Date.now() - t0 < 120000) { const saved = await p.evaluate(() => !!window.__store['pred:nba:77:live'] || !!window.__store['pred:nba:77']); if (saved) break; await sleep(500); } }
+  await sleep(1500);
+  const saved = await p.evaluate(() => window.__store['pred:nba:77:live'] || window.__store['pred:nba:77']);
+  check('the reading is saved with the panel\'s own lines apart from Claude\'s picks (`gen`: team and props), Claude\'s spread its only team pick', !!saved?.gen && saved.gen.team.length >= 6 && saved.gen.props.length >= 12 && saved.pred.team_picks.length === 1 && !saved.pred.team_picks.some(t => t.gen) && !saved.pred.player_props.length, saved?.gen && { team: saved.gen.team.length, props: saved.gen.props.length });
+  check('…in-game, every team line starts from what was there at the reading (at0 from Real\'s live team box) and lies above it', (saved?.gen?.team || []).filter(t => t.counts && t.counts !== 'score').every(t => Number.isFinite(+t.at0) && +String(t.pick).split(' ')[1] > +t.at0), (saved?.gen?.team || []).filter(t => t.counts !== 'score').map(t => `${t.market} ${t.pick} from ${t.at0}`).slice(0, 4));
+  await tab('team'); await sleep(400);
+  let h = await html(); const tr = await genRows();
+  check('Team picks: Claude\'s spread first, then "The panel\'s own lines" — each row with its "panel\'s line" badge, the number in its grade\'s colour', h.indexOf('CLE -5.5') > 0 && h.indexOf("The panel's own lines") > h.indexOf('CLE -5.5') && tr.length >= 6 && tr.length <= 12 && !/undefined|NaN|\[object Object\]|null%/.test(tr.join(' ')), tr.slice(0, 3));
+  check('…each live, in words and numbers (no "% to hit now")', tr.every(x => /Live: /.test(x)) && !tr.some(x => /\d+% (now|to hit)|~\d+% now/.test(x)), tr.map(x => (x.match(/Live: .{0,60}/) || [''])[0]).slice(0, 3));
+  await tab('props'); await sleep(400);
+  h = await html(); let pr = await genRows();
+  check('Props: the panel\'s own lines for the players (Claude gave no props) — 20 at most, then "and N more"', pr.length >= 12 && pr.length <= 20 && (pr.length < 20 || /data-act="genall" data-k="props" aria-expanded="false">and \d+ more<\/button>/.test(h)) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length, more: (h.match(/and \d+ more<\/button>/) || [''])[0] });
+  if (/data-act="genall" data-k="props"/.test(h)) {
+    await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('button[data-act="genall"][data-k="props"]').click()); await sleep(300);
+    const pr2 = await genRows();
+    check('…a click on "and N more" opens the rest in place', pr2.length > pr.length && /Show fewer/.test(await html()), { before: pr.length, after: pr2.length }); pr = pr2;
+  }
+  { // a fold opened with a click: where the line comes from, no chance in it
+    const fold = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const bt = row && row.querySelector('.rkh'); if (!bt) return 'no fold'; bt.click(); return null; });
+    await sleep(300);
+    const txt = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const k = row && row.querySelector('.rkf > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent.replace(/\s+/g, ' ') : '(closed)') : '(none)'; });
+    check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /The panel's own line from the projection/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
+  }
+  { // the live lines tick with Real's clock between reads
+    Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
+    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, rows = [...r.querySelectorAll('.row')].filter(x => /panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const el = rows.map(x => x.querySelector('.lt[data-t="1"]')).filter(Boolean).sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s] : null; });
+    let a = null, b2 = null;
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
+    check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1], { before: a, after: b2 });
+    clock.running = false;
+  }
+  const tabs = await p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('button[data-tab]')].map(x => x.textContent));
+  check('the Props tab counts Claude\'s props only (0 — the panel\'s lines aren\'t counted)', tabs.includes('Props (0)'), tabs);
+  console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
+  check('the reading\'s two calls to Claude only (the panel\'s lines cost none); only GETs went to Real', (await p.evaluate(() => window.__calls)) === 2 && [...methods].every(m => m === 'GET'), [...methods]);
+  console.log('errors ' + JSON.stringify(errs));
+  console.log(`${checks} checks, ${wrong} wrong`);
+  await b.close();
+  if (wrong || errs.length) process.exitCode = 1;
+})();

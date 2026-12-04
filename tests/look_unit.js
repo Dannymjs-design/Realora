@@ -67,7 +67,10 @@ check('live: each top pick says where it stands — open ones in words ("Live: �
 check('before the game: the bar is the confidence, in its grade band\'s colour, no chips', count(pre, /class="chip /g) === 0 && /<span class="conf g-b">80%<\/span><\/div><div class="cbar g-b"><i style="width:80%">/.test(bestPre));
 // ---- tiles and tabs
 const tiles = pre.split('<div class="tile">').slice(1).map(x => { const m = x.match(/<span class="(g-\w)">(\d+)%<\/span><\/div><div class="bar (g-\w)"><i style="width:(\d+)%">/) || []; return { cls: m[1], c: +m[2], bar: m[3], w: +m[4] }; });
-check('tiles carry a confidence bar, in the colour of the grade band of the number they show (Winner 52% g-f, Spread 72% g-c, Total 80% g-b)', count(pre, /<div class="tile">[\s\S]*?<div class="bar g-[abcdf]"><i style="width:\d+%">/g) >= 2 && tiles.every(t => t.cls === S.confClass(t.c) && t.bar === t.cls && t.w === t.c) && tiles.map(t => `${t.c}% ${t.cls}`).join() === '52% g-f,72% g-c,80% g-b', tiles.map(t => `${t.c}% ${t.cls} ${t.bar}`).join(' · '));
+// (1.28: a winner in the red — ATA 52% — is never shown as a red pick: with no row at the red line or above on its side (the only handicap
+//  is LEC's), the Winner tile is a coin flip that leans ATA, no number and no bar)
+const winTile = (pre.split('<div class="tile">')[1] || '').split('</div></div>')[0], numTiles = tiles.filter(t => t.c);
+check('tiles carry a confidence bar, in the colour of the grade band of the number they show (Spread 72% g-c, Total 80% g-b); the Winner in the red (ATA 52%) is a coin flip leaning ATA — no red number, no bar', count(pre, /<div class="tile">[\s\S]*?<div class="bar g-[abcdf]"><i style="width:\d+%">/g) >= 2 && numTiles.every(t => t.cls === S.confClass(t.c) && t.bar === t.cls && t.w === t.c) && numTiles.map(t => `${t.c}% ${t.cls}`).join() === '72% g-c,80% g-b' && /coin flip/.test(winTile) && /leans ATA/.test(winTile) && !/\d+%|class="bar/.test(winTile), [text(winTile), ...numTiles.map(t => `${t.c}% ${t.cls} ${t.bar}`)].join(' · '));
 check('all five tabs are there (six with Results once graded)', ['team', 'props', 'players', 'polls', 'why'].every(t => pre.includes(`data-tab="${t}"`)));
 for (const tab of ['props', 'players', 'polls', 'why']) { const h = show(live, tab); if (/undefined|NaN|\[object Object\]/.test(text(h))) check(`tab ${tab} draws cleanly`, false, text(h).slice(0, 120)); }
 check('every tab draws cleanly', true);
@@ -75,6 +78,7 @@ check('every tab draws cleanly', true);
 const acts = h => [...new Set([...h.matchAll(/data-act="(\w+)"/g)].map(m => m[1]))].sort().join(',');
 check('reading view: Refresh, track record, problem log and settings are all still there (and each pick\'s risk fold)', acts(pre) === 'diag,record,refresh,risk,settings', acts(pre));
 check('track record, problem log and settings keep their buttons', acts(S.recordHtml()) === 'closeRecord' && acts(S.diagHtml()) === 'closeDiag,diagClear,diagCopy' && acts(S.settingsHtml()) === 'closeSettings' && ['apiKey', 'model', 'auto', 'learn', 'minConf', 'dailyBudget'].every(k => S.settingsHtml().includes(`data-set="${k}"`)));
+check('…and once there is a learner record, 📈 adds "Copy the learner" (1.28)', acts(load(['recordHtml'], { settings: { minConf: 60, learn: true }, 'learn:nba': { games: 3, rec: { spread: { w: 2, l: 1 } }, calib: {}, shown: { w: 2, l: 1 } } }).recordHtml()) === 'closeRecord,learnCopy');
 check('the header keeps its pin', /data-act="pin"/.test(S.headHtml()));
 check('no keyboard shortcuts anywhere', !/accesskey|keydown|keyup|keypress/i.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
 // ---- light
