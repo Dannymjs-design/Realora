@@ -320,7 +320,7 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
 // ─────────────────────────────── 7. the grid: every other state as 1.28 priced it ───────────────────────────────
 if (!OLD) check(`grid: the 1.28 script isn't in this checkout (git show a932a06 — ${why}) — the before / after grid is skipped`, true);
 else {
-  const sig = r => (r == null ? 'null' : JSON.stringify({ p: r.p, txt: r.txt, done: r.done || null, share: r.share, nums: r.nums || null, capped: r.capped || null }));
+  const sig = r => (r == null ? 'null' : JSON.stringify({ p: r.p, txt: r.txt, done: r.done || null, share: r.share, nums: r.nums ? (({ tp, ...o }) => o)(r.nums) : null, capped: r.capped || null })); // (1.29.1's tp — a part-of-game moneyline whose level end pushes — is the gauge card's display flag, no price)
   const baseSig = B => { if (!B) return 'null'; const o = { ...B }; delete o.so; delete o.en; delete o.enD; return JSON.stringify(o); };
   const partSig = P => (P ? JSON.stringify({ fin: P.fin, legend: P.legend, parts: P.__parts }) : 'null');
   const PICKS = {

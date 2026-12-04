@@ -108,6 +108,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('moving the pointer away hides the card and the marker', (await card())?.shown === false && (await mark()).n === 0, [(await card())?.shown, await mark()]);
   const lb = await box('.lb');
   if (lb) { await p.mouse.move(lb.x, lb.y, { steps: 3 }); await sleep(400); const c5 = await card(); check('hovering a line\'s "likely …" words shows the line as a whole (now, the projection against the line, the range, what it needs) and invites moving along the bar', !!c5 && c5.shown && /Projected/.test(c5.txt) && /Likely/.test(c5.txt) && /To come/.test(c5.txt) && /move along the bar/.test(c5.txt) && (await mark()).n === 0, c5 && c5.txt.slice(0, 120)); await p.mouse.move(5, 5, { steps: 3 }); await sleep(300); }
+  await p.evaluate(() => document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') window.__pid = e.pointerId; }, true)); // (the touch's own pointer, for the events the browser sends it)
   const g1 = await gauge(), px = g1.x + ((g0.tick - g0.x) + 20);
   await p.mouse.move(px, g1.y, { steps: 3 }); await sleep(200);
   await p.mouse.click(px, g1.y); await sleep(300);
@@ -124,6 +125,64 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…it follows its line through a live re-draw (the gauges drawn afresh; the card, its number and the marker on the new gauge)', re && !!c6 && c6.shown && head(c6.txt) === pinV && mOn, { redrawn: re, shown: c6 && c6.shown, v: c6 && head(c6.txt), pinV, mOn });
   await p.mouse.click(30, 1250); await sleep(300);
   check('a click elsewhere lets it go (the card and the marker)', (await card())?.shown === false && (await mark()).n === 0, [(await card())?.shown, await mark()]);
+  // review fixes: a resting pointer's card through a re-draw — kept while the pointer is still on that pick's bar, gone once a re-draw
+  // moved the bar from under it; a pinned card scrolled out of the panel; a touch the browser took for a scroll
+  const redraw = async () => { await p.evaluate(() => { for (const e of document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lg')) e.__old = 1; }); const t0 = Date.now(); while (Date.now() - t0 < 15000) { if (await p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lg')].some(e => !e.__old))) break; await sleep(300); } await sleep(500); };
+  const lineAt = (x, y) => p.evaluate((x, y) => { const r = document.getElementById('real-predictor').shadowRoot, el = r.querySelector('.lgx')?.closest('.lg'); if (!el) return null; const b = el.getBoundingClientRect(), a = +el.dataset.a, z = +el.dataset.z, L = +el.dataset.l; // (the line popAlt reads at the pointer on this bar's own scale)
+    const raw = a + Math.max(0, Math.min(1, (x - b.left) / b.width)) * (z - a), pxPer = b.width / (z - a), snap = Math.min(6 / pxPer, Number.isInteger(L * 2) && !Number.isInteger(L) ? 0.5 : 0.25);
+    return Math.abs(L - raw) <= snap ? L : Math.max(0.5, Math.round(raw - 0.5) + 0.5); }, x, y);
+  { const g = await gauge(), x = g.x + g.w * 0.3; await p.mouse.move(x, g.y, { steps: 3 }); await sleep(300);
+    const before = await card();
+    await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, st = document.createElement('style'); st.id = '__narrow'; st.textContent = '.lg{max-width:170px !important}'; r.appendChild(st); }); // (the bar's scale under the resting pointer changes — as a re-draw's new range does)
+    await redraw(); const after = await card(), want = await lineAt(x, g.y);
+    check('an unpinned card stays through a live re-draw while the pointer still rests on that pick\'s bar — reading the line under the pointer on the new bar (review: it kept the old bar\'s value)', !!before && before.shown && !!after && after.shown && want != null && +head(after.txt) === want, [before && head(before.txt), after && after.shown, after && head(after.txt), want]);
+    await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.getElementById('__narrow')?.remove()); await p.mouse.move(x, g.y + 1, { steps: 1 }); await sleep(300);
+    await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, st = document.createElement('style'); st.id = '__shift'; st.textContent = '.lg{margin-left:160px !important}'; r.appendChild(st); });
+    await redraw(); const moved = await card();
+    check('…and goes once a re-draw moved the bar from under the resting pointer (review: it stayed, pointing at nothing)', !!moved && moved.shown === false && (await mark()).n === 0, [moved && moved.shown, await mark()]);
+    await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.getElementById('__shift')?.remove()); await p.mouse.move(5, 5, { steps: 2 }); await sleep(300); }
+  { const g = await gauge(), x = g.x + g.w * 0.3; await p.mouse.click(x, g.y); await sleep(300);
+    const pinned = await card();
+    const sc = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, body = r.querySelector('.body'), el = r.querySelector('.lgx')?.closest('.lg'); if (!body || !el) return null; const b0 = body.getBoundingClientRect(), e0 = el.getBoundingClientRect(); body.scrollTop += (e0.bottom - b0.top) + 40; return { can: body.scrollHeight > body.clientHeight, top: body.scrollTop }; });
+    await sleep(400); const out = await card();
+    const vis = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, body = r.querySelector('.body'), el = r.querySelector('.lg[data-t="1"]'), b = body.getBoundingClientRect(); return [...r.querySelectorAll('.lg')].some(e => { const q = e.getBoundingClientRect(); return q.bottom < b.top; }); });
+    check('a pinned card hides while its bar is scrolled out of the panel (review: it floated over the panel\'s head)', !!pinned && pinned.shown && !!sc && (!vis || (!!out && out.shown === false)), { pinned: pinned && pinned.shown, sc, vis, out: out && out.shown });
+    await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = r.querySelector('.lgx')?.closest('.lg'); if (el) el.scrollIntoView({ block: 'center' }); }); await sleep(400);
+    const back = await card();
+    check('…and shows again, on the same line, once it is scrolled back', !!back && back.shown && head(back.txt) === head(pinned.txt), [back && back.shown, back && head(back.txt), head(pinned.txt)]);
+    await p.mouse.click(30, 1250); await sleep(300); }
+  { const g = await gauge(), xp = g.x + g.w * 0.25; await p.mouse.click(xp, g.y); await sleep(300);
+    const before = await card(); await p.mouse.move(5, 5, { steps: 2 }); await sleep(200);
+    await p.touchscreen.touchStart(g.x + g.w * 0.7, g.y); await sleep(250);
+    const on = await card();
+    await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = r.querySelector('.lgx')?.closest('.lg') || r.querySelector('.lg'); el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, composed: true, pointerType: 'touch', pointerId: window.__pid })); });
+    await sleep(200); const off = await card();
+    await p.touchscreen.touchMove(g.x + g.w * 0.7, g.y + 300); await p.touchscreen.touchEnd(); await sleep(800); const after = await card();
+    check('a touch the browser takes for a scroll (pointercancel) pins nothing new, and the card pinned before it comes back on its line (review: a swipe starting on a bar threw it away)', !!before && before.shown && !!on && on.shown && head(on.txt) !== head(before.txt) && !!off && off.shown && head(off.txt) === head(before.txt) && /tap elsewhere to close/.test(off.txt) && !!after && after.shown && head(after.txt) === head(before.txt), [before && head(before.txt), on && head(on.txt), off && off.shown && head(off.txt), after && after.shown && head(after.txt)]);
+    await p.mouse.click(30, 1250); await sleep(300); }
+  // a pinned card keeps the line it was pinned on when the bar's scale changes (review: the snap to the pick's own line was re-decided
+  // in pixels at every re-draw's new scale, so a pin switched between "Your pick's line" and an alt line on its own)
+  { const g = await gauge(); await p.mouse.click(g.tick + 4, g.y); await sleep(300);
+    const own = await card();
+    await p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgx')?.closest('.lg'); if (!el) return; const L = +el.dataset.l; el.dataset.a = String(L - 4); el.dataset.z = String(L + 4); });
+    await sleep(400); const still = await card();
+    check('a card pinned on the pick\'s own line stays on it when the bar\'s scale narrows', !!own && /Your pick's line/.test(own.txt) && !!still && still.shown && /Your pick's line/.test(still.txt) && !/Alt line/.test(still.txt), [own && own.txt.slice(0, 60), still && still.txt.slice(0, 60)]);
+    await p.mouse.click(30, 1250); await sleep(300); }
+  // review round 3: a tap on a pinned card closes it and nothing beneath it acts; a drag whose lift lands outside the panel still ends
+  { const g = await gauge(); await p.mouse.click(g.x + g.w * 0.4, g.y); await sleep(300);
+    const c = await card(), st0 = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return { open: r.querySelectorAll('.rkf.open, .rkf[open], .rkb:not([hidden])').length, tab: r.querySelector('button[data-tab].on, button[data-tab].act')?.dataset.tab || '' }; });
+    const cx = c.left + c.w / 2, cy = c.top + 12;
+    const hit = await p.evaluate((x, y) => { const e = document.getElementById('real-predictor').shadowRoot.elementFromPoint(x, y); return e ? (e.closest('.lgpop') ? 'card' : e.className || e.tagName) : null; }, cx, cy);
+    await p.mouse.click(cx, cy); await sleep(300);
+    const gone = await card(), st1 = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return { open: r.querySelectorAll('.rkf.open, .rkf[open], .rkb:not([hidden])').length, tab: r.querySelector('button[data-tab].on, button[data-tab].act')?.dataset.tab || '' }; });
+    check('a pinned card takes a tap on it (review: it let taps through to the fold, Refresh or another bar beneath): the tap closes it, nothing beneath acts', !!c && c.shown && hit === 'card' && !!gone && gone.shown === false && (await mark()).n === 0 && st1.open === st0.open && st1.tab === st0.tab, { hit, shown: gone && gone.shown, st0, st1 }); }
+  { const g = await gauge(); await p.touchscreen.touchStart(g.x + g.w * 0.3, g.y); await sleep(250);
+    const on = await card();
+    await p.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerType: 'touch', pointerId: window.__pid }))); await sleep(100); // (the lift heard outside the panel — a re-draw took the bar it started on)
+    await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = r.querySelector('.lg'); el.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true, composed: true, pointerType: 'touch', pointerId: window.__pid })); }); await sleep(200);
+    const kept = await card();
+    check('a drag whose lift lands outside the panel still ends (review: the drag stayed on and a later scroll threw the pinned card away)', !!on && on.shown && !!kept && kept.shown && head(kept.txt) === head(on.txt) && /tap elsewhere to close/.test(kept.txt), [on && head(on.txt), kept && kept.shown, kept && head(kept.txt)]);
+    await p.touchscreen.touchEnd(); await sleep(800); await p.mouse.click(30, 1250); await sleep(300); }
   // a finger: a touch drags along the bar (pointer events of the touch kind), the card stays pinned after the finger lifts
   const g2 = await gauge(), t1 = g2.x + g2.w * 0.2, t2 = g2.x + g2.w * 0.8;
   await p.touchscreen.touchStart(t1, g2.y); await sleep(250);

@@ -9203,7 +9203,7 @@ Answer with the JSON object described by the response format.`;
     .lgd{top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--txt);box-shadow:0 0 0 2px var(--card)}
     .lg{cursor:crosshair;touch-action:pan-y} .lb{cursor:help} .lgx{top:-6px;height:15px;margin-left:-0.5px;border-left:1px dashed var(--txt);opacity:.8;pointer-events:none}
     .lgpop{position:fixed;z-index:2147483001;max-width:300px;min-width:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px 7px;font-size:12px;line-height:1.45;color:var(--txt);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none}
-    .lgpop .pph{font-weight:650;margin-bottom:4px} .lgpop .ppr{display:flex;gap:8px} .lgpop .ppk{flex:none;width:64px;color:var(--dim)} .lgpop .pps{font-size:13px;margin:0 0 4px} .lgpop .ppl{margin-top:5px;font-size:10.5px;color:var(--mute)}
+    .lgpop.pin{pointer-events:auto;cursor:default} .lgpop .pph{font-weight:650;margin-bottom:4px} .lgpop .ppr{display:flex;gap:8px} .lgpop .ppk{flex:none;width:64px;color:var(--dim)} .lgpop .pps{font-size:13px;margin:0 0 4px} .lgpop .ppl{margin-top:5px;font-size:10.5px;color:var(--mute)}
     .chip { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; border: 1px solid currentColor; }
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
@@ -10376,7 +10376,7 @@ Answer with the JSON object described by the response format.`;
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
-      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}` }); // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
+      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
   }
   /** The picks a saved prediction shows (confident ones, and safer lines standing in for coin flips), as [pick, isProp]. */
   const shownOf = pred => [...sorted(pred?.team_picks).show.map(t => [t, false]), ...sorted(pred?.player_props).show.map(t => [t, true])];
@@ -10957,7 +10957,7 @@ Answer with the JSON object described by the response format.`;
     const m = calmOf(n0); if (!m) return '';
     const { n, b } = m, [a, z] = gaugeScale(n, b), P = v => gaugeAt(v, a, z), L = +n.line, hasL = n.line != null && Number.isFinite(L), mar = n.kind === 'margin';
     const lineTxt = !hasL ? '' : n.tick != null && n.tick !== '' ? String(n.tick) : mar ? bandSigned(Math.round(L * 100) / 100) : tickTxt(L); // (the tick's words: what the line is — trackPick0's nums.tick; a quarter line is never rounded)
-    const pd = ` data-act="gz" data-l="${hasL ? gf(L) : ''}" data-dr="${esc(n.dir || '')}" data-ln="${esc(lineTxt)}" data-tw="${esc(mar && n.tickWhat ? n.tickWhat : '')}" data-ht="${esc(n.haveTxt || '')}" data-lf="${esc(n.leftTxt || '')}"`; // (1.29.1: what the card says when the pointer moves along the gauge — popHtml; no native title: the card says what each part is)
+    const pd = ` data-act="gz" data-l="${hasL ? gf(L) : ''}" data-dr="${esc(n.dir || '')}" data-ln="${esc(lineTxt)}" data-tw="${esc(mar && n.tickWhat ? n.tickWhat : '')}"${mar && n.tp ? ' data-tp="1"' : ''} data-ht="${esc(n.haveTxt || '')}" data-lf="${esc(n.leftTxt || '')}"`; // (1.29.1: what the card says when the pointer moves along the gauge — popHtml; no native title: the card says what each part is)
     return `<span class="lg"${bandData(n)} data-a="${gf(a)}" data-z="${gf(z)}"${pd} aria-hidden="true"><span class="lgr"><span class="lgb" style="--x:${gf(P(b[0]))};--w:${gf(P(b[1]) - P(b[0]))}"></span>${hasL ? `<span class="lgt" style="--x:${gf(P(L))}" data-n="${esc(lineTxt)}"></span>` : ''}<span class="lgd" style="--x:${gf(P(+n.have + (+n.more || 0)))}"></span></span></span>`;
   }
   const calmKids = new WeakMap(); // a band's or gauge's numbers and parts, read once (as tickKids)
@@ -11000,7 +11000,7 @@ Answer with the JSON object described by the response format.`;
    * tap or click pins the card at that alt line (a touch screen has no hover: a finger drags along the bar), a click anywhere else lets it
    * go; it follows its line across the live re-draws. Never a % — a ladder of lines priced live would be the "% to hit now" 1.22 took
    * away — and no colours of a grade or a tone. Display only: no alt line is saved, graded or sent anywhere. */
-  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, drag: false, touchAt: 0 };
+  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, alt: null, prev: null, drag: false, dragId: null, touchAt: 0, px: null, py: null };
   let popClock = null, popDocOn = false; // (tickLive's clock this frame; the page's click listener added once)
   const POP_SNAP = 6; // (px: the pointer this close to the pick's own line's tick reads that line itself)
   /** The gauge a hovered or tapped element belongs to: the gauge itself, or the one beside its line's "likely …" words. */
@@ -11013,23 +11013,52 @@ Answer with the JSON object described by the response format.`;
   };
   /** The value under the pointer: the gauge's scale (data-a / data-z) read at its x. */
   const gaugeVal = (g, clientX) => { if (!g || typeof g.getBoundingClientRect !== 'function' || !Number.isFinite(clientX)) return null; const r = g.getBoundingClientRect(), a = +g.dataset.a, z = +g.dataset.z; if (!r || !(r.width > 0) || !Number.isFinite(a) || !Number.isFinite(z)) return null; const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width)); return a + f * (z - a); };
-  /** A gauge's place among the panel's gauges and what line it is (to find it again after a re-draw). */
-  const popSig = g => { const d = g.dataset, all = ui?.body ? [...ui.body.querySelectorAll('.lg')] : []; return `${all.indexOf(g)}|${d.k}|${d.w}|${d.l}|${d.dr}|${d.ln}|${d.tw}`; };
-  const popFind = sig => {
-    if (!ui?.body || !sig) return null;
-    const all = [...ui.body.querySelectorAll('.lg')], [i, ...id] = sig.split('|'), key = id.join('|'), same = g => { const d = g.dataset; return `${d.k}|${d.w}|${d.l}|${d.dr}|${d.ln}|${d.tw}` === key; };
-    if (all[+i] && same(all[+i])) return all[+i];
-    const m = all.filter(same); return m.length === 1 ? m[0] : null;
+  /** The pick a gauge belongs to, as its row names it: a card's label ("CLE Threes (made)"), or an earlier reading's row — its market and pick
+   *  ("Pascal Siakam Points Over 22.5"). '' when neither. */
+  const popWhat = g => {
+    try {
+      const lb = g.closest('.row')?.querySelector(':scope > .pick .lbl');
+      if (lb) { const c2 = lb.cloneNode(true); for (const x of c2.querySelectorAll('.badge2, .res, .mk, .leandot, .conf')) x.remove(); return [...c2.childNodes].map(x => x.textContent).join(' ').replace(/\s+/g, ' ').replace(/^[✓✗=–\s]+/, '').trim().slice(0, 90); }
+      const wr = g.closest('.wrow'); if (wr) return [wr.querySelector(':scope > .dim'), wr.querySelector(':scope > b')].filter(Boolean).map(x => x.textContent).join(' ').replace(/\s+/g, ' ').trim().slice(0, 90);
+    } catch { /* the line's own words */ }
+    return '';
   };
-  /** The alt line under the pointer (raw: the value there): the pick's own line within POP_SNAP pixels of its tick, else the half-point
-   *  line nearest the pointer. { v, own }. */
+  /** Which pick a gauge belongs to (to find it again after a re-draw): its row's own risk-fold key (riskKey — the reading, the pick and
+   *  where it is shown), else the row's label, with the gauge's own line. Review: line numbers alone are shared by two players' Over 4.5. */
+  const popSig = g => {
+    const d = g.dataset; let id = '';
+    try { const f = g.closest('.rkf') || g.closest('.row, .wrow'), h = f && f.querySelector('.rkh'); id = h && h.dataset ? h.dataset.k || '' : ''; if (!id) id = popWhat(g); } catch { /* none */ } // (review: an earlier reading's rows are .wrow — their fold key, riskKey('e', …))
+    return `${id}|${d.k}|${d.w}|${d.l}|${d.dr}|${d.ln}|${d.tw}`;
+  };
+  const popFind = sig => {
+    if (!ui?.body || !sig || sig.startsWith('|')) return null; // (a gauge with no pick to name is never matched by its numbers alone)
+    const m = [...ui.body.querySelectorAll('.lg')].filter(g => popSig(g) === sig); return m.length === 1 ? m[0] : null;
+  };
+  /** The alt line under the pointer (raw: the value there): the pick's own line within POP_SNAP pixels of its tick (and never further than
+   *  the half-point lines beside it: half a point for a half-point line, a quarter for a whole or quarter line), else the half-point line
+   *  nearest the pointer. { v, own }. */
   function popAlt(g, raw) {
-    const d = g.dataset, L = d.l !== '' && Number.isFinite(+d.l) ? +d.l : null, a = +d.a, z = +d.z;
+    const d = g.dataset, { L, Lc } = popLine(d), a = +d.a, z = +d.z;
     const r = typeof g.getBoundingClientRect === 'function' ? g.getBoundingClientRect() : null, pxPer = r && r.width > 0 && z > a ? r.width / (z - a) : 0;
-    if (L != null && Math.abs(L - raw) * pxPer <= POP_SNAP) return { v: L, own: true };
-    const v = Math.round(raw - 0.5) + 0.5;
-    return { v, own: L != null && Math.abs(v - L) < 1e-9 };
+    const snapPts = Math.min(pxPer > 0 ? POP_SNAP / pxPer : Infinity, L != null && Number.isInteger(L * 2) && !Number.isInteger(L) ? 0.5 : 0.25); // (review: never wider than the half-point lines beside it — on a wide NBA total or NFL spread 6 px was 3 points, and the lines next to the pick could not be read)
+    if (L != null && Math.abs(L - raw) <= snapPts) return { v: Lc, own: true, at: L }; // (the marker on the pick's own tick)
+    let v = Math.round(raw - 0.5) + 0.5;
+    if (d.k !== 'margin' && v < 0.5) v = 0.5; // (review: a count has no line under half a point — "Over -3.5" at 0)
+    const own = Lc != null && Math.abs(v - Lc) < 1e-9; return own && L !== Lc ? { v, own, at: L } : { v, own }; // (the pick's own line: its marker on its tick)
   }
+  /** The pick's line on the gauge (L: where its tick is) and the line it amounts to among the half-point alt lines (Lc). A plain
+   *  moneyline's margin must end above 0 — the half-point spread "−0.5" (review: its ±0.5 neighbours read as harder / safer than itself,
+   *  every gap half a point off); a written +0 / draw no bet keeps 0 (a draw pushes it, so ±0.5 really are harder and safer). */
+  const popLine = d => { const L = d.l !== '' && Number.isFinite(+d.l) ? +d.l : null; return { L, Lc: L === 0 && d.k === 'margin' && / to win$/.test(d.tw || '') && d.tp !== '1' ? 0.5 : L }; }; // (data-tp: a moneyline on part of the game, a level end pushes — its own 0)
+  /** A gap between two lines as written: up to two decimals (a quarter line's 0.25 is never "0.3"). */
+  const gapTxt = a => String(Math.round(Math.abs(a) * 100) / 100);
+  /** What an Under at line X leaves room for at `have` — and still wins (an Under 22.5 at 14: 8 more). On a whole line the line itself is a
+   *  push: an Under 3 at 2 has room for none, one more is a push; at 3 it sits on the line (review: it read "already over it"). */
+  const popRoom = (X, have, withHas = true) => {
+    if (have > X + 1e-9) return `already over it${withHas ? ` (has ${bandNum(have)})` : ''}`;
+    if (Number.isInteger(X) && Math.abs(have - X) < 1e-9) return 'on the line — a push if no more';
+    const m = Math.ceil(X - have - 1e-9) - 1; return Number.isInteger(X) ? `room for ${m} more · ${m + 1} more is a push` : `room for ${m} more`;
+  };
   /** The card's words for a gauge: its line's numbers now (k.x — this frame's clock and projection; k.band — this frame's likely range),
    *  or at the render for a gauge that doesn't tick (baseball); with alt (popAlt: the alt line under the pointer) that alt line. */
   function popHtml(g, k, alt = null) {
@@ -11039,9 +11068,9 @@ Answer with the JSON object described by the response format.`;
     if (!band || !Number.isFinite(proj) || !Number.isFinite(n.have)) return '';
     const L = d.l !== '' && Number.isFinite(+d.l) ? +d.l : null, over = d.dr !== 'under', f1 = v => bandNum(Math.round(v * 10) / 10), who = n.who ? `${n.who} ` : '';
     const vTxt = v => (mar ? `${who}${bandSigned(Math.round(v * 10) / 10)}` : f1(v));
-    const own = mar ? d.tw || `${who}${d.ln}` : `${over ? 'Over' : 'Under'} ${d.ln || (L != null ? bandNum(L) : '')}`.trim();
-    let what = ''; try { const lb = g.closest('.row')?.querySelector(':scope > .pick .lbl'); if (lb) { const c2 = lb.cloneNode(true); for (const x of c2.querySelectorAll('.badge2, .res, .mk, .leandot, .conf')) x.remove(); what = [...c2.childNodes].map(x => x.textContent).join(' ').replace(/\s+/g, ' ').replace(/^[✓✗=–\s]+/, '').trim().slice(0, 90); } } catch { /* the line's own words */ }
-    const head = what && !mar ? `${what}${what.includes(own) ? '' : ` · ${own}`}` : own; // (the pick as its card names it: "CLE Threes (made) · alt Over 10.5")
+    const own = mar ? d.tw || `${who}${d.ln}` : over && /\+$/.test(d.ln || '') ? d.ln : `${over ? 'Over' : 'Under'} ${d.ln || (L != null ? bandNum(L) : '')}`.trim(); // (a rung "13+" as written)
+    const what = popWhat(g), wrow = !!(what && typeof g.closest === 'function' && !g.closest('.row') && g.closest('.wrow'));
+    const head = what && (!mar || wrow) ? `${what}${what.includes(own) ? '' : ` · ${own}`}` : own; // (the pick as its card names it: "CLE Threes (made) · alt Over 10.5")
     const leftTxt = left != null ? `${clockTxt(left)} left` : d.lf || '';
     const nowTxt = d.ht || (mar ? `${who}${bandSigned(n.have)}` : `${n.have} so far`);
     const come = proj - n.have, mins = left != null ? left / 60 : null;
@@ -11050,42 +11079,46 @@ Answer with the JSON object described by the response format.`;
     const rowsHtml = rows => rows.map(([a, b]) => `<div class="ppr"><span class="ppk">${a}</span><span>${b}</span></div>`).join('');
     const pin = pop.pin ? ' · tap elsewhere to close' : '';
     const rangeWhere = v => (v < band[0] - 1e-9 ? 'below the likely range' : v > band[1] + 1e-9 ? 'above the likely range' : 'inside the likely range');
+    // (one wording for both cards — review: per 10 min to one decimal printed 0.33 and 0.27 as "0.3 · 0.3"; an Under has room, never "needs")
+    const paceRow = (m, verb) => { if (!(m > 0 && come > 0 && mins > 0.5)) return null; const ten = Math.max(m, come) / mins < 0.5, u = v => ((ten ? 10 * v : v) / mins).toFixed(2); return ['Pace', `${verb} ${u(m)} ${ten ? 'per 10 min' : 'a minute'} · projected ${u(come)}`]; };
     if (alt && Number.isFinite(alt.v)) { // ── the alt line under the pointer
-      const X = alt.v, rows = [], ownTxt = mar ? d.tw || `${who}${d.ln}` : `${over ? 'Over' : 'Under'} ${d.ln || (L != null ? bandNum(L) : '')}`.trim();
-      const hTxt = v => { const x = -v, r = Math.round(Math.abs(x) * 100) / 100; return `${who}${x > 0 ? '+' : x < 0 ? '−' : ''}${bandNum(r)}`; }; // (a spread as the pick writes it: the picked side's handicap)
-      const rung = !mar && over && /\+$/.test(d.ln || ''), altTxt = alt.own ? (mar ? (d.tw || '').split(' — ')[0] || hTxt(X) : ownTxt) : mar ? hTxt(X) : rung && Number.isInteger(X - 0.5) ? `${X + 0.5}+` : `${over ? 'Over' : 'Under'} ${bandNum(X)}`;
+      const X = alt.v, rows = [], Lc = popLine(d).Lc, rung = !mar && over && /\+$/.test(d.ln || '');
+      const ownTxt = mar ? d.tw || `${who}${d.ln}` : rung ? d.ln : `${over ? 'Over' : 'Under'} ${d.ln || (L != null ? bandNum(L) : '')}`.trim(); // (review: a rung "13+" is its own words — "Over 13+" read as 14+)
+      const hTxt = v => { const x = -v, r = Math.round(Math.abs(x) * 100) / 100; return `${who}${x > 0 ? '+' : x < 0 ? '−' : ''}${String(r)}`; }; // (a spread as the pick writes it: the picked side's handicap)
+      const twPre = (d.tw || '').split(' — ')[0], ownMar = /[+−-]\d/.test(twPre) ? twPre : d.tw || hTxt(X); // (a handicap's own number; a moneyline "IND to win", a double chance "RBL — a win or a draw" whole — review: "Your pick's line RBL")
+      const altTxt = alt.own ? (mar ? ownMar : ownTxt) : mar ? hTxt(X) : rung && Number.isInteger(X - 0.5) ? `${X + 0.5}+` : `${over ? 'Over' : 'Under'} ${bandNum(X)}`;
       const top = `${alt.own ? "Your pick's line" : 'Alt line'} <b>${esc(altTxt)}</b>`;
       let need;
       if (mar) { const m = Math.floor(X) + 1; need = m > 0 ? `${who}must win by ${m}+` : m === 0 ? `${who}must not lose` : `${who}can lose by up to ${-m}`; const fr = Math.floor(X - n.have) + 1; need += fr > 0 ? ` — must outscore the other side by ${fr}+ from here` : fr === 0 ? ' — must not be outscored from here' : ` — can be outscored by up to ${-fr} from here`; }
       else if (over) { const m = Math.floor(X - n.have) + 1; need = m > 0 ? `needs ${m} more` : `already past it (has ${bandNum(n.have)})`; }
-      else { const m = Math.ceil(X - n.have) - 1; need = m >= 0 ? `room for ${m} more` : `already over it (has ${bandNum(n.have)})`; }
+      else need = popRoom(X, n.have); // (review: a whole-number Under counts its room as the tracker does — a push on the line)
       if (leftTxt) need += left != null ? ` · ${clockTxt(left)} left` : ` · ${leftTxt}`;
       rows.push(['From now', esc(need)]);
-      if (!mar && over) { const m = Math.floor(X - n.have) + 1; if (m > 0 && come > 0 && mins > 0.5) { const ten = Math.max(m, come) / mins < 0.5, u = x => (ten ? (10 * x) / mins : x / mins).toFixed(ten ? 1 : 2); rows.push(['Pace', `needs ${u(m)} ${ten ? 'per 10 min' : 'a minute'} · projected ${u(come)}`]); } } // (one unit for both: a minute, or per 10 minutes for the slower counts — threes, rebounds a side, goals)
+      if (!mar && over) { const pr = paceRow(Math.floor(X - n.have) + 1, 'needs'); if (pr) rows.push(pr); } // (one unit for both: a minute, or per 10 minutes for the slower counts — threes, rebounds a side, goals)
       { const dp = proj - X, a = Math.abs(dp) < 0.05 ? 0 : Math.abs(dp), won = mar || over ? dp > 0 : dp < 0;
         rows.push(['Projected', `${esc(vTxt(proj))} — ${!a ? 'right on it' : `${f1(a)} ${won ? (mar ? 'clear of it' : over ? 'past it' : 'under it') : (mar ? 'short of it' : over ? 'short of it' : 'over it')}`}`]); }
       { const lo = band[0], hi = band[1], up = mar || over;
         const w = X < lo ? (up ? 'the whole range clears this line' : 'the whole range is over this line') : X > hi ? (up ? 'none of the range reaches this line' : 'the whole range stays under this line') : 'this line is inside it';
         rows.push(['Likely', `${esc(bandTxt(n, band))} — ${w} <span class="dim">(8 times in 10)</span>`]); }
-      if (L != null && !alt.own) { const dv = X - L, a = Math.abs(dv), safer = (mar || over) ? dv < 0 : dv > 0; rows.push(['Your pick', `${esc(ownTxt)} — this line is ${f1(a)} ${dv < 0 ? 'lower' : 'higher'}: ${safer ? 'safer' : 'harder'}`]); }
+      if (Lc != null && !alt.own) { const dv = X - Lc, safer = (mar || over) ? dv < 0 : dv > 0, sh = mar ? -dv : dv; rows.push(['Your pick', `${esc(mar ? ownMar : ownTxt)} — this line is ${gapTxt(dv)} ${sh < 0 ? 'lower' : 'higher'}: ${safer ? 'safer' : 'harder'}`]); } // (review: a spread compared as it is written — the handicap, CLE −3.5 is 4 higher than CLE −7.5)
       const sum = [`Now ${nowTxt}`, leftTxt, clockLine].filter(Boolean).join(' · ');
       return `<div class="pph">${esc(head)}</div><div class="pps">${top}</div>${rowsHtml(rows)}<div class="ppl">${esc(sum)} · an alt line for this pick, read off the bar — not priced, not one of the reading's picks${pin}</div>`;
     }
     // ── the line as a whole (its "likely …" words, or a gauge pinned without a point)
     const rows = [];
     rows.push(['Now', `${esc(nowTxt)}${leftTxt ? ` · ${esc(leftTxt)}` : ''}`]);
-    let rel = '';
-    if (L != null) { const dv = proj - L, a = Math.abs(dv) < 0.05 ? 0 : Math.abs(dv); rel = !a ? 'right on the line' : mar ? (dv > 0 ? `${f1(a)} clear of what it needs` : `${f1(a)} short of what it needs`) : over ? (dv > 0 ? `${f1(a)} past the line` : `${f1(a)} short of the line`) : dv < 0 ? `${f1(a)} under the line` : `${f1(a)} over the line`; }
+    let rel = ''; const Lc = popLine(d).Lc; // (review: a moneyline is compared as the half-point it amounts to, as the alt card does)
+    if (L != null) { const dv = proj - Lc, a = Math.abs(dv) < 0.05 ? 0 : Math.abs(dv); rel = !a ? 'right on the line' : mar ? (dv > 0 ? `${f1(a)} clear of what it needs` : `${f1(a)} short of what it needs`) : over ? (dv > 0 ? `${f1(a)} past the line` : `${f1(a)} short of the line`) : dv < 0 ? `${f1(a)} under the line` : `${f1(a)} over the line`; }
     rows.push(['Projected', `<b>${esc(vTxt(proj))}</b>${rel ? ` — ${rel}` : ''}`]);
     rows.push(['Likely', `${esc(bandTxt(n, band))} <span class="dim">(8 times in 10)</span>`]);
-    if (L != null) rows.push([mar ? 'Needs' : 'Line', `${esc(mar ? d.tw || d.ln : d.ln || bandNum(L))} — ${rangeWhere(L)}`]);
+    if (L != null) rows.push([mar ? 'Needs' : 'Line', `${esc(mar ? d.tw || d.ln : d.ln || bandNum(L))} — ${rangeWhere(Lc)}`]);
     const sw = (band[1] - band[0]) / 2; if (sw > 0) rows.push(['Swing', `about ±${f1(sw)} is normal from here`]);
     if (L != null) {
-      const need = mar || over ? Math.floor(L - n.have) + 1 : Math.ceil(L - n.have) - 1; // (whole numbers: an Over 22.5 at 14 needs 9; an Under 22.5 has room for 8; a margin must end past its line)
+      const need = mar || over ? Math.floor(Lc - n.have) + 1 : Math.ceil(L - n.have - 1e-9) - 1; // (whole numbers: an Over 22.5 at 14 needs 9; an Under 22.5 has room for 8; a margin must end past its line)
       const comeTxt = mar ? `projected to ${come < -0.05 ? 'give up' : 'gain'} ${f1(Math.abs(come))}` : `${f1(Math.max(0, come))} more projected`;
-      const needTxt = mar ? (need > 0 ? `must gain ${need}` : `can give up ${-need}`) : over ? (need > 0 ? `needs ${need} more` : 'already past it') : need >= 0 ? `room for ${need} more` : 'already over it';
+      const needTxt = mar ? (need > 0 ? `must gain ${need}` : `can give up ${-need}`) : over ? (need > 0 ? `needs ${need} more` : 'already past it') : popRoom(L, n.have, false);
       rows.push(['To come', `${needTxt} · ${comeTxt}`]);
-      if (!mar && need > 0 && come > 0 && mins > 0.5) { const ten = Math.max(need, come) / mins < 0.2, u = v => (ten ? (10 * v) / mins : v / mins).toFixed(2); rows.push(['Pace', `needs ${u(need)} ${ten ? 'per 10 min' : 'a minute'} · projected ${u(come)}`]); }
+      if (!mar) { const pr = paceRow(need, over ? 'needs' : 'room for'); if (pr) rows.push(pr); }
     }
     if (w) rows.push(['Clock', `${c.stopped ? 'stopped · ' : 'running · '}${esc(w)}`]);
     return `<div class="pph">${esc(head)}</div>${rowsHtml(rows)}<div class="ppl">move along the bar to read any point · the shaded part: where it is likely to end, 8 times in 10 · the tick: the line · the dot: projected${pin}</div>`;
@@ -11100,24 +11133,35 @@ Answer with the JSON object described by the response format.`;
     if (!m) { m = document.createElement('span'); m.className = 'lgx'; rail.appendChild(m); }
     const s = gf(x); if (m.style.getPropertyValue('--x') !== s) m.style.setProperty('--x', s);
   }
-  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.drag = false; if (pop.el) { pop.el.style.display = 'none'; pop.html = ''; pop.pos = ''; } }
-  function popShow(g, pin = false, cv = null) { if (!g) return; if (pop.g && pop.g !== g) popMark(pop.g, null); pop.g = g; pop.pin = !!pin; pop.sig = popSig(g); pop.cv = cv; pop.html = ''; pop.pos = ''; popTick(); }
+  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.alt = null; pop.drag = false; pop.dragId = null; if (pop.el) { pop.el.style.display = 'none'; pop.el.classList?.remove('pin'); pop.html = ''; pop.pos = ''; } }
+  /** Show a gauge's card. A pinned one keeps the line chosen when it was pinned (pop.alt — review: re-deciding it on every re-draw's new
+   *  scale switched a pin between the pick's own line and an alt line on its own). */
+  function popShow(g, pin = false, cv = null, alt) { if (!g) return; if (pop.g && pop.g !== g) popMark(pop.g, null); pop.g = g; pop.pin = !!pin; pop.sig = popSig(g); pop.cv = cv; pop.alt = pin ? (alt !== undefined ? alt : cv != null ? popAlt(g, cv) : null) : null; pop.html = ''; pop.pos = ''; popTick(); }
   /** The pointer moved along the gauge: the value under it (the card and the marker follow in this frame). */
-  function popScrub(g, clientX) { if (!g || pop.g !== g) return; const v = gaugeVal(g, clientX); if (v == null) return; pop.cv = v; popTick(); }
+  function popScrub(g, clientX) { if (!g || pop.g !== g) return; const v = gaugeVal(g, clientX); if (v == null) return; pop.cv = v; if (pop.pin) pop.alt = popAlt(g, v); popTick(); }
   /** Each frame (tickCalm) and after a re-draw (startTick): the card's words, the marker and the card's place — written only when they change. */
   function popTick() {
     if (!pop.g) return;
     try {
-      if (!pop.g.isConnected) { const g = popFind(pop.sig); if (!g) { popHide(); return; } pop.g = g; pop.pos = ''; }
+      if (!host || host.isConnected === false) { popHide(); return; } // (review: the panel taken off the page — nothing left to point at)
+      if (!pop.g.isConnected) {
+        const g = popFind(pop.sig); if (!g) { popHide(); return; }
+        // (review: a re-draw can move the pick away from a resting pointer — an unpinned card stays only while the pointer is still on it)
+        if (!pop.pin && !pop.drag) { let t = null; try { t = pop.px != null && typeof root?.elementFromPoint === 'function' ? root.elementFromPoint(pop.px, pop.py) : null; } catch { t = null; } if (gaugeOf(t) !== g) { popHide(); return; }
+          pop.cv = t && typeof t.closest === 'function' && t.closest('.lg') ? gaugeVal(g, pop.px) : null; pop.html = ''; } // (review: the new bar's scale — the line under the resting pointer now, not the value read on the old bar)
+        pop.g = g; pop.pos = '';
+      }
       const g = pop.g, k = calmKids.get(g), el = popEnsure(); if (!el) return;
       if ((k && k.hid) || g.style?.display === 'none' || !view.open) { el.style.display = 'none'; pop.pos = ''; popMark(g, null); return; }
-      const a = +g.dataset.a, z = +g.dataset.z, alt = pop.cv != null && z > a ? popAlt(g, pop.cv) : null, cx = alt ? Math.max(0, Math.min(1, (alt.v - a) / (z - a))) : null; // (the marker on the alt line; a re-draw's new scale keeps the value under the pin)
+      const a = +g.dataset.a, z = +g.dataset.z, alt = pop.pin && pop.alt ? pop.alt : pop.cv != null && z > a ? popAlt(g, pop.cv) : null, cx = alt ? Math.max(0, Math.min(1, ((alt.at != null ? alt.at : alt.v) - a) / (z - a))) : null; // (the marker on the alt line; a re-draw's new scale keeps the value under the pin)
       const html = popHtml(g, k, alt); if (!html) { el.style.display = 'none'; pop.pos = ''; popMark(g, null); return; }
       popMark(g, cx);
       if (html !== pop.html) { el.innerHTML = html; pop.html = html; }
+      if (el.classList && el.classList.contains('pin') !== !!pop.pin) el.classList.toggle('pin', !!pop.pin); // (review: a pinned card takes the taps on it — they close it, never reach the fold, Refresh or another bar beneath it)
       if (el.style.display === 'none') el.style.display = '';
       const r = g.getBoundingClientRect(), vw = window.innerWidth || 800, vh = window.innerHeight || 600, pw = el.offsetWidth || 280, ph = el.offsetHeight || 160;
-      if (!r || (!r.width && !r.height) || r.bottom < 0 || r.top > vh) { el.style.display = 'none'; pop.pos = ''; return; }
+      const br = typeof ui?.body?.getBoundingClientRect === 'function' ? ui.body.getBoundingClientRect() : null; // (review: a gauge scrolled out of the panel's own view)
+      if (!r || (!r.width && !r.height) || r.bottom < 0 || r.top > vh || (br && (br.width || br.height) && (r.bottom < br.top || r.top > br.bottom))) { el.style.display = 'none'; pop.pos = ''; return; } // (the marker stays: it is out of view with its bar)
       const ax = cx != null ? r.left + cx * r.width - pw / 2 : r.left; // (centred on the marker while reading an alt line)
       const x = Math.max(8, Math.min(vw - pw - 8, ax)), y = r.bottom + 6 + ph <= vh - 8 ? r.bottom + 6 : Math.max(8, r.top - ph - 6), pos = `${Math.round(x)}|${Math.round(y)}`;
       if (pos !== pop.pos) { el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`; pop.pos = pos; }
@@ -12456,25 +12500,37 @@ Answer with the JSON object described by the response format.`;
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
-    if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true; document.addEventListener('click', e => { if (pop.pin && host && e.target !== host) popHide(); }, true); } // (a click on the page outside the panel: the panel's own clicks reach the document as its host)
+    if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true; document.addEventListener('click', e => { if (pop.pin && host && e.target !== host) popHide(); }, true); // (a click on the page outside the panel: the panel's own clicks reach the document as its host)
+      // (review: a finger's drag ends wherever it lifts — a re-draw during the drag takes the bar it started on away, and a lift outside
+      //  the panel never reached the panel's own listeners: the drag stayed on and a later scroll threw the card away. Its own pointer only.)
+      const popDragOf = e => pop.drag && (pop.dragId == null || e.pointerId === pop.dragId);
+      document.addEventListener('pointerup', e => { if (!popDragOf(e)) return; pop.drag = false; pop.dragId = null; pop.prev = null; pop.touchAt = Date.now(); }, true);
+      document.addEventListener('pointercancel', e => { // (review: a swipe that started on a bar is the page scrolling — the browser took it: no new pin, and the card pinned before it comes back)
+        if (!popDragOf(e)) return; const p = pop.prev; pop.prev = null; popHide();
+        if (p && p.g) { const g = p.g.isConnected ? p.g : popFind(p.sig); if (g) popShow(g, true, p.cv, p.alt); }
+      }, true); }
     // (1.29.1: moving along a gauge reads that point of it — popHtml; the "likely …" words show the line as a whole; a finger drags along the bar)
     root.addEventListener('pointermove', e => {
-      if (e.pointerType && e.pointerType !== 'mouse') { if (pop.drag && pop.g) popScrub(pop.g, e.clientX); return; }
+      if (e.pointerType && e.pointerType !== 'mouse') { if (pop.drag && pop.g && (pop.dragId == null || e.pointerId === pop.dragId)) popScrub(pop.g, e.clientX); return; }
+      pop.px = e.clientX; pop.py = e.clientY;
       if (pop.pin) return;
-      const g = gaugeOf(e.target); if (!g) return;
+      const g = gaugeOf(e.target); if (!g) { if (pop.g) popHide(); return; } // (review: off every gauge — a card left from a re-draw goes)
       const onBar = !!(e.target.closest && e.target.closest('.lg'));
       if (pop.g !== g) popShow(g, false, onBar ? gaugeVal(g, e.clientX) : null);
       else if (onBar) popScrub(g, e.clientX); else if (pop.cv != null) { pop.cv = null; popTick(); }
     });
-    root.addEventListener('pointerdown', e => { if (!e.pointerType || e.pointerType === 'mouse') return; const g = e.target.closest && e.target.closest('.lg'); if (!g) return; pop.drag = true; popShow(g, true, gaugeVal(g, e.clientX)); });
-    const dragEnd = () => { if (pop.drag) { pop.drag = false; pop.touchAt = Date.now(); } };
-    root.addEventListener('pointerup', dragEnd); root.addEventListener('pointercancel', dragEnd);
+    root.addEventListener('pointerdown', e => {
+      if (!e.pointerType || e.pointerType === 'mouse') return;
+      if (pop.drag) { pop.drag = false; pop.dragId = null; pop.prev = null; } // (a drag whose lift was never heard: over — this touch starts afresh)
+      const g = e.target.closest && e.target.closest('.lg'); if (!g || !g.dataset || g.dataset.act !== 'gz') return;
+      pop.prev = pop.pin && pop.g ? { g: pop.g, sig: pop.sig, cv: pop.cv, alt: pop.alt } : null; popShow(g, true, gaugeVal(g, e.clientX)); if (pop.g === g) { pop.drag = true; pop.dragId = e.pointerId ?? null; } // (a card popShow had to hide at once leaves no drag on)
+    });
     root.addEventListener('mouseout', e => { if (pop.pin || !pop.g) return; const from = gaugeOf(e.target), to = gaugeOf(e.relatedTarget); if (from === pop.g && to !== pop.g) popHide(); });
     if (typeof ui.body.addEventListener === 'function') ui.body.addEventListener('scroll', () => { if (pop.g) { if (pop.pin) popTick(); else popHide(); } }, { passive: true });
     // a risk box opens below its pick, or above it when the pick sits near the bottom of the panel (the box would be cut off there)
     (document.body || document.documentElement).appendChild(host);
   }
-  function unmount() { host?.remove(); host = null; }
+  function unmount() { popHide(); if (pop.el) { pop.el.remove(); pop.el = null; } host?.remove(); host = null; }
 
   // state of the game on screen
   const cur = { key: null, gameId: null, sport: null, watch: null, phase: 'idle', step: '', error: '', data: null, game: null, preds: emptyPreds() };
@@ -13322,6 +13378,7 @@ Answer with the JSON object described by the response format.`;
   }
 
   function onClick(e) {
+    { const pc = e.target && typeof e.target.closest === 'function' ? e.target.closest('.lgpop') : null; if (pc && pc.classList && typeof pc.classList.contains === 'function' && pc.classList.contains('lgpop')) { popHide(); return; } } // (1.29.1 review: a tap on the pinned card closes it — nothing beneath it acts)
     { const g = gaugeOf(e.target); // (1.29.1: the gauge's card — a click pins it at that point, a second click on it or a click elsewhere lets it go; a finger's tap or drag pinned it already — pointerdown)
       if (g) {
         if (pop.pin && pop.g === g && Date.now() - pop.touchAt < 700) return;
