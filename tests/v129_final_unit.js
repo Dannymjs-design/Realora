@@ -11,6 +11,12 @@
 //  6. keyed(): a club's code beside a town makes it another club ("Paris FC", "FC Dallas", "Toronto FC");
 //  7. keyed(): the nickname Real's own name ends with ("Minnesota Timberwolves" → "Timberwolves", "Indiana Hoosiers" → "Hoosiers");
 //  8. the folded list never shows one line twice (one copy of a pick by name, one by key).
+// Round 2 (checks marked "round 2" fail on round 1's script, d12d5f2 — most pass on de1b803, which they bring back):
+//  2. the moneyline's band and projection in a level 9th stay its own every half-inning, "End 9th" too — never switching to the game's
+//     outcomes where two prices happen to meet; in extra innings with a reading made there, its own every half-inning too;
+//  3. a panel line a take-back reopened, ended the other way: shown with its ✓ / ✗ — the tab and the Results line count the same lines;
+//  4. a level game keeps its band where it still holds the final (NFL 17-17 with 12:00 left, NBA 100-100 with 4:00), and the band never
+//     blinks back on as the clock runs down without a score.
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -87,11 +93,29 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     { const g = G(3, 3, 9, 'Bot 9th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, null]]) });
       const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, rec, g, []);
       check('…in the 9th, where the game\'s outcomes would give another price than the moneyline\'s own, its band and projection stay its own (as before)', st.nums.spread && st.nums.spread.d !== 'b' && Math.abs(st.nums.more - 0.0667) < 0.001, { d: st.nums.spread && st.nums.spread.d, more: st.nums.more }); }
+    // round 2: by the state, never by two prices meeting — close projections make the game's outcomes give the plain price by chance at the
+    // top of the 9th and at "End 9th" (the walk-off doesn't change who wins over a whole inning): the band and projection jumped half a run
+    for (const pp of [{ away: 4.5, home: 4.4 }, { away: 4.2, home: 4.2 }]) {
+      const r2 = { ...rec, live: { away: 1, home: 1, period: 'Top 5th', pnum: 5 }, frac: 0.55, fracRaw: 0.55, pred: { ...rec.pred, projected_points: pp, period_points: [] } };
+      const seen = [['Top 9th', [...per8, [9, null, null]]], ['Mid 9th', [...per8, [9, 0, null]]], ['Bot 9th', [...per8, [9, 0, null]]], ['End 9th', [...per8, [9, 0, 0]]]].map(([pn, per]) => {
+        const g = G(3, 3, 9, pn); Object.assign(S.cur, { game: g, livePeriods: rows(per) });
+        const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, r2, g, []); return { pn, d: st.nums.spread && st.nums.spread.d, more: +st.nums.more.toFixed(4), p: +st.p.toFixed(4) };
+      });
+      check(`…round 2: a level 9th, projected ${pp.away}-${pp.home}: the moneyline's band and projection the same every half-inning ("End 9th" too) — its own, never the game's outcomes in one half and its own in the next`, seen.every(x => x.d !== 'b' && x.more === seen[0].more && x.p === seen[0].p), seen);
+    }
+    { // a reading made in the top of the 10th, level, nothing scored since: its own view of the extra innings (xiView), which the plain price doesn't read
+      const r3 = { ...rec, live: { away: 3, home: 3, period: 'Top 10th', pnum: 10 }, frac: 0.1111, fracRaw: 0.1111, pred: { ...rec.pred, projected_points: { away: 3.9, home: 4.3 }, period_points: [] } };
+      const seen = [['Top 10th', [...per8, [9, 0, 0], [10, null, null]]], ['Mid 10th', [...per8, [9, 0, 0], [10, 0, null]]], ['Bot 10th', [...per8, [9, 0, 0], [10, 0, null]]]].map(([pn, per]) => {
+        const g = G(3, 3, 10, pn); Object.assign(S.cur, { game: g, livePeriods: rows(per) });
+        const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, r3, g, []); return { pn, d: st && st.nums && st.nums.spread && st.nums.spread.d };
+      });
+      check('…round 2: extra innings with a reading made there (its own view of them): the moneyline\'s own band every half-inning, never switching with the half', seen.every(x => x.d && x.d === seen[0].d && x.d !== 'b'), seen);
+    }
   });
 
   // ── 3. the panel's own lines a goal settled while the reading was made: marked, hidden, back after a take-back, graded ───────────────────
   await sec("3. the panel's own lines a goal settled while the reading was made: marked, hidden, back after a take-back, graded", async () => {
-    const R = load(['readSettled', 'cur', 'genHtml', 'storeGame', 'gradeGen'], { settings: { minConf: 60, learn: false } }, { ...FILE, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }) });
+    const R = load(['readSettled', 'cur', 'genHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine'], { settings: { minConf: 60, learn: false } }, { ...FILE, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }) });
     const BOS = { id: 1, key: 'BOS', name: 'Bruins' }, TOR = { id: 2, key: 'TOR', name: 'Maple Leafs' };
     const nhl = (a, h, period, min, sec = 0, status = 'inprogress') => ({ id: 501, sport: 'nhl', season: 2026, status, isClosed: status === 'final', awayTeamId: 1, homeTeamId: 2, awayTeam: BOS, homeTeam: TOR,
       dateTime: new Date(Date.now() - 90 * 60000).toISOString(), period, periodName: ['', '1st', '2nd', '3rd'][period], timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h });
@@ -110,6 +134,11 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     check('…Real\'s store takes the goal back (3-1): the line is shown again, open', R.cur.game.awayTeamScore === 3 && /Over 4\.5 75%/.test(back) && /Live: 4 so far, needs 1 more/.test(back), back.slice(0, 200));
     const gr = R.gradeGen(rec, 'nhl', nhl(3, 1, 3, 0, 0, 'final'), box(), true);
     check('…and graded at the final like any line shown (3-1: Over 4.5 lost)', gr && gr.rows && gr.rows.length === 1 && gr.rows[0].done === 'lost' && gr.rows[0].shown === 1, gr);
+    // round 2: the line given back ends the other way (Over 4.5 lost at 3-1) — shown with its ✗ at the final, as the Results line counts it
+    R.storeGame(nhl(3, 1, 3, 0, 0, 'final'), 5000); R.cur.game = nhl(3, 1, 3, 0, 0, 'final');
+    const fin = txt(R.genHtml(rec, false)), tally = R.genTally(gr);
+    check('…round 2: at the 3-1 final the line reopened by the take-back and lost is on the tab with its ✗ — the tab shows the lines the Results line counts', /✗ panel's line Total Goals · alt Over 4\.5/.test(fin) && /finished on 4 → lost/.test(fin) && tally.w + tally.l === (fin.match(/panel's line/g) || []).length, { tally, fin: fin.slice(0, 300) });
+    check('…and a mark the final went against no longer holds: no "won while this reading was being made" for a line that lost', R.rsLine(gen.team[0], false, true, rec) === false, R.rsLine(gen.team[0], false, true, rec));
     const gen2 = JSON.parse(JSON.stringify(gen)); delete gen2.settledInRead; gen2.team[0].alt_read_settled = 'won';
     const gr2 = R.gradeGen({ ...rec, gen: gen2 }, 'nhl', nhl(5, 1, 3, 0, 0, 'final'), box(), true);
     check('…a line whose mark the final bears out (5-1) is left out of the grading, as before (nothing to grade: no row)', gr2 == null, gr2);
@@ -139,6 +168,32 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const nb = lines('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, nbaPicks(), G('nba', 110, 110, 4, '4th', 0, 5), perB);
     const nb6 = lines('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, nbaPicks(), G('nba', 110, 110, 4, '4th', 6, 0), perB);
     check('…NBA level with 0:05 left: no band; with 6:00 left the bands stay', nb.every(x => !x.band) && nb6.every(x => x.band), { late: nb.map(x => x.card.slice(0, 120)), early: nb6.map(x => x.card.slice(0, 120)) });
+    // round 2: basketball and football by the same test as hockey — the band goes only where it misses the final, not wherever regulation
+    // can end level a tenth of the time (most of a level 2nd half in football, the last 5 minutes in basketball)
+    const nb4 = lines('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, nbaPicks(), G('nba', 100, 100, 4, '4th', 4, 0), perB);
+    check('…round 2: NBA 100-100 with 4:00 left: the bands stay ("likely 218–234", "CLE −4 to +5") — no gauge that comes and goes with every tying basket', nb4.every(x => x.band), nb4.map(x => x.card.slice(0, 140)));
+    const NF = { a: ['KC', 'Kansas City', 'Chiefs'], h: ['BUF', 'Buffalo', 'Bills'] }, perF = [{ label: '1st', awayTeamScore: 7, homeTeamScore: 3 }, { label: '2nd', awayTeamScore: 3, homeTeamScore: 7 }, { label: '3rd', awayTeamScore: 7, homeTeamScore: 7 }];
+    const nflPicks = () => [T('Total Points', 'Over 47.5', 62), T('Spread', 'BUF -2.5', 61, 'BUF'), T('BUF Team Total', 'Over 24.5', 60, 'BUF'), T('Moneyline', 'BUF', 63, 'BUF')];
+    const nf12 = lines('nfl', NF, G('nfl', 17, 14, 3, '3rd', 5, 0), { away: 24, home: 25 }, nflPicks(), G('nfl', 17, 17, 4, '4th', 12, 0), perF);
+    check('…round 2: NFL 17-17 with 12:00 left: the total, the spread, the team total and the moneyline keep their bands (each still holds the final about 8 times in 10, overtime included)', nf12.every(x => x.band), nf12.map(x => x.card.slice(0, 140)));
+    const nf0 = lines('nfl', NF, G('nfl', 17, 14, 3, '3rd', 5, 0), { away: 24, home: 25 }, nflPicks(), G('nfl', 17, 17, 4, '4th', 0, 40), perF);
+    check('…NFL 17-17 with 0:40 left: no band (regulation\'s rest all but certain to end level — the band would say "BUF 0")', nf0.every(x => !x.band), nf0.map(x => x.card.slice(0, 140)));
+    // as the clock runs down without a score, a band that went never comes back (the test's edges as smooth as the band's own)
+    const run = (sport, names, S0, proj, picks, a, P, pm, per, from) => {
+      const fr = +S.fracLeftRaw(S0, sport).toFixed(4);
+      const rec = { at: Date.now() - 1800e3, kind: 'live', sport, label: 'x', names, frac: fr, fracRaw: fr, live: { away: S0.awayTeamScore, home: S0.homeTeamScore, period: S0.periodName, pnum: S0.period }, pred: { projected_points: proj, team_picks: picks, player_props: [] } };
+      Object.assign(S.cur, { sport, key: `${sport}:5`, game: S0, gameAt: Date.now(), liveBox: null, livePeriods: per, liveTeamBox: null, data: rec, preds: { pre: null, live: rec, half: null, live2: null } });
+      S.tagBets(rec.pred, names, sport); S.stampLive0(rec.pred, rec, S0, null);
+      const seq = picks.map(() => '');
+      for (let left = from; left >= 10; left -= 10) {
+        const g = G(sport, a, a, P, ['', '1st', '2nd', '3rd', '4th'][P], Math.floor(left / 60), left % 60); Object.assign(S.cur, { game: g });
+        rec.pred.team_picks.forEach((t, i) => { const st = S.trackPick(t, false, rec, g, null); seq[i] += st && st.nums ? (st.nums.spread ? 'b' : '-') : '.'; });
+      }
+      return rec.pred.team_picks.map((t, i) => ({ pick: `${t.market} ${t.pick}`, seq: seq[i], back: /-b/.test(seq[i].replace(/\./g, '')), firstGone: seq[i].indexOf('-') < 0 ? null : from - 10 * seq[i].indexOf('-') }));
+    };
+    const blink = [...run('nfl', NF, G('nfl', 10, 7, 3, '3rd', 9, 0), { away: 24, home: 25 }, nflPicks(), 17, 4, 15, perF, 480), ...run('nfl', NF, G('nfl', 3, 3, 2, '2nd', 2, 0), { away: 20, home: 27 }, nflPicks(), 3, 4, 15, perF, 480),
+      ...run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, nbaPicks(), 98, 4, 12, perB, 300), ...run('nhl', NH, G('nhl', 1, 3, 2, '2nd', 10, 0), { away: 2.4, home: 3.9 }, nhlPicks(), 3, 3, 20, perN, 300)];
+    check('…round 2: a level game as its clock runs down (NFL from 8:00, NBA and NHL from 5:00, 10 s at a time): a band that went never comes back without a score, and none goes before the last 5 minutes', blink.every(x => !x.back && (x.firstGone == null || x.firstGone <= 300)), blink.map(x => `${x.pick}: ${x.seq}`));
   });
 
   // ── 5. the NHL's CDN: a stale copy served again and again, a frozen origin served fresh, a clock far above Real's ─────────────────────────

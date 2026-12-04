@@ -377,9 +377,10 @@ else {
         continue;
       }
       // (1.29 final review: a whole-game line on the score, level in regulation late in a sport whose level end goes on, has no calm band
-      //  where the band drawn from regulation's rest misses the final number — lvlNoBand; everything else on it exactly as 1.28's)
+      //  where the band drawn from regulation's rest misses the final number — lvlNoBand; everything else on it exactly as 1.28's. Round 2:
+      //  only in the last 3 minutes of regulation — earlier the band holds the final as it says)
       let r1c = r1, r0c = r0;
-      if (r1 !== r0 && /^(nhl|nba|nfl)$/.test(sport) && g.awayTeamScore === g.homeTeamScore && !/^end/i.test(g.periodName) && +g.period <= ({ nhl: 3, nba: 4, nfl: 4 })[sport]) {
+      if (r1 !== r0 && /^(nhl|nba|nfl)$/.test(sport) && g.awayTeamScore === g.homeTeamScore && !/^end/i.test(g.periodName) && +g.period === ({ nhl: 3, nba: 4, nfl: 4 })[sport] && (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0) <= 180) {
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0);
         if (a1.nums && a1.nums.spread === null && a0.nums && a0.nums.spread) { nLvl++; a1.nums.spread = a0.nums.spread = 'lvl'; r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); }
       }
