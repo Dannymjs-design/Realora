@@ -5967,11 +5967,11 @@ The crowd: a pick's confidence is your chance from the reading, never the crowd'
 - TEAM PICKS: the moneyline (from the reading's winner), spread, total and team totals when listed, plus any other listed game market where you have a clear view (halves/periods, both teams to score…). If a main game line isn't listed, set a sensible one from the projected score and mark the market "(own line)".
 - PLAYER PROPS: go through EVERY listed prop market and ladder, compare each projection to the line, and return the 12–20 props where the projection sits furthest from the line (over or under). If Real lists no props for this game, make them for the key players at half-point lines near their projection and mark the market "(own line)".
 - hit_rate: in how many of the player's last games (LAST GAMES) THE PICK ITSELF would have won, written like "7/10" — for an over, the games above the line; for an under, the games that stayed under it (an Under 2.5 he went over once in ten games is "9/10", never "1/10"). A ladder rung like "60+ Yards" means 60 or more. alt_hit_rate: the same count for the alt line. (The panel recounts both from Real's game logs when it can.)
-- ALT LINES (safer picks): for every team pick and prop, alt_pick / alt_line = the same direction at a safer number where your probability is about 72–85% — e.g. "Over 82.5" → "Over 64.5" or the ladder rung "60+ Yards"; "LOU +10.5" → "LOU +17.5"; "Under 22.5" → "Under 27.5". Prefer an alternate line or ladder rung that Real lists; otherwise the nearest half-point. Give alt_confidence (and alt_hit_rate for props). Use "" and 0 when no sensible alt exists (e.g. a moneyline).
+- ALT LINES (safer picks): for every team pick and prop, alt_pick / alt_line = the same direction at a safer number where your probability is about 72–85% — e.g. "Over 82.5" → "Over 64.5" or the ladder rung "60+ Yards"; "LOU +10.5" → "LOU +17.5"; "Under 22.5" → "Under 27.5". Prefer an alternate line or ladder rung that Real lists; otherwise the nearest half-point. Give alt_confidence (and alt_hit_rate for props). Use "" and 0 only when no sensible alt exists — a who-wins pick (moneyline, to win, match result) has one: see CONFIDENT VERSIONS.
 - LIVE (when a current score is given): every pick and alt must still be undecided at this score — never a full-game Over the total has already passed, both teams to score when both have scored, a finished period, or a player Over he's already reached. Build live versions instead (the next line above the current total, rest-of-game, the period being played, each player's remaining number, "(live line)" in the market) and set still_open true only for picks that can still win or lose. Skip a half, quarter or period with less than a fifth of its time left — a possession or two decides it; pick the next part of the game or the rest of it instead.
 - SOCCER: a pick that still needs a goal to be scored — an Over short of its line, both teams to score with a side still on 0, a side that isn't ahead to win or cover, a player to score or assist — is never above 88%, and "N more goals" is priced from the reading's expected goals from here (projected_points minus the score), never from how fast the goals have come so far.
 - Nothing above 95% unless the game is nearly over and the line is out of reach — a player not scoring, a low team total or an under is rarely that safe with plenty left.
-- CONFIDENT VERSIONS, NOT COIN FLIPS: every pick needs a version that's 60% or more. When the main line is close to a coin flip, keep it (honest confidence) but ALWAYS fill alt_pick / alt_line with the same pick at a safer number where your honest probability is 70–85% — that version is shown instead, and the main line waits for a second look at halftime. Props: prefer a listed ladder rung (e.g. "10+ Points"); otherwise a half-point line near the 25th percentile of the player's range for overs (75th for unders). Spreads: more points for your side; totals: a few more points of room. Never raise a confidence to clear the bar — move the line instead. Give at least 10 team picks and 15–25 props, spread across the market menu below.
+- CONFIDENT VERSIONS, NOT COIN FLIPS: every pick needs a version that's 60% or more. When the main line is close to a coin flip, keep it (honest confidence) but ALWAYS fill alt_pick / alt_line with the same pick at a safer number where your honest probability is 70–85% — that version is shown instead, and the main line waits for a second look at halftime. Props: prefer a listed ladder rung (e.g. "10+ Points"); otherwise a half-point line near the 25th percentile of the player's range for overs (75th for unders). Spreads: more points for your side; totals: a few more points of room. A who-wins pick under the bar (a moneyline, to win, match result) gets a winner-type safer line like any other: the same side with room — double chance or draw no bet where a draw is possible, else a + handicap ("CHI +6.5", "TOR +1.5") — but "" when your spread / handicap pick already gives that side a + line (one row per bet: the two would fold into one); the panel works one out from the projected score when you don't. Never raise a confidence to clear the bar — move the line instead. Give at least 10 team picks and 15–25 props, spread across the market menu below.
 - MARKET MENU — cover a wide range, not just the main lines. Where the data supports it, include picks from this list for the sport (own lines are fine; label the market clearly, e.g. "1st Half Spread", "Total Corners", "Freiburg Corners", "Total Cards"):
   soccer: result (3-way, double chance, draw no bet) for the match and the 1st half; spreads / Asian handicap (match and 1st half); total goals (match, each team, 1st half, 2nd half); both teams to score (match and 1st half); total corners and each team's corners (match and 1st half); total cards; team shots on target; clean sheet / win to nil / team to score. Props: shots, shots on target, goals, assists, saves, tackles, passes, chances created.
   basketball: spread, total and moneyline for the game, the 1st half and quarters; team totals (game and 1st half); total threes, total rebounds. Props: points, rebounds, assists, threes, steals, blocks, turnovers, and the combos (P+R+A, P+R, P+A, R+A, steals+blocks).
@@ -6166,7 +6166,7 @@ Answer with the JSON object described by the response format.`;
       if (!(sd > 0)) continue;
       const cc = center(main, +t.confidence, sd, over), mu = over ? Math.min(cc, pr) : Math.max(cc, pr); // safe by both its confidence and its projection
       const r = safer(main, mu, sd, over, T);
-      if (r && (!over || r.L > 0 || main < 0)) Object.assign(t, { alt_line: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_hit_rate: '', alt_auto: true }); // (no "Over -0.5" on a count — but a line already below 0, golf's score to par, goes further below: 1.28)
+      if (r && (!over || r.L > 0 || main < 0)) Object.assign(freshAlt(t), { alt_line: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_hit_rate: '', alt_auto: true }); // (no "Over -0.5" on a count — but a line already below 0, golf's score to par, goes further below: 1.28)
     }
     const tsd = learnedSd(sport, 'tot', frac, L), msd = learnedSd(sport, 'mar', frac, L), teamSd = learnedSd(sport, 'team', frac, L);
     if (!tsd) return p;
@@ -6182,13 +6182,13 @@ Answer with the JSON object described by the response format.`;
         const tm = String(t.team || ''), main = rungLine(pk) ?? (Number.isFinite(pickLine(pk)) ? pickLine(pk) : numIn(m)), sd = (tm && !/^(game|both|match|total|all|none|-)$/i.test(tm)) || /team total/.test(both) ? teamSd : tsd;
         if (!Number.isFinite(main)) continue;
         const r = safer(main, center(main, +t.confidence, sd, over), sd, over, T);
-        if (r && (!over || r.L > 0)) Object.assign(t, { alt_pick: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_auto: true });
+        if (r && (!over || r.L > 0)) Object.assign(freshAlt(t), { alt_pick: `${over ? 'Over' : 'Under'} ${r.L}`, alt_confidence: r.c, alt_auto: true });
       } else if (/spread|handicap|run line|puck line|line/.test(both) && msd) { // "BYU -9.5" → the same side with more room
         const mm = /^(.*?)\s*([+-]\d+(?:\.\d+)?)\s*$/.exec(pk.trim());
         if (!mm) continue;
         // margin needed to cover = -handicap; treat "margin" as the over side of that number
         const need = -+mm[2], mu = center(need, +t.confidence, msd, true), r = safer(need, mu, msd, true, T);
-        if (r) { const h = -r.L; Object.assign(t, { alt_pick: `${mm[1].trim()} ${h > 0 ? '+' : ''}${h}`, alt_confidence: r.c, alt_auto: true }); }
+        if (r) { const h = -r.L; Object.assign(freshAlt(t), { alt_pick: `${mm[1].trim()} ${h > 0 ? '+' : ''}${h}`, alt_confidence: r.c, alt_auto: true }); }
       }
     }
     return p;
@@ -6351,10 +6351,84 @@ Answer with the JSON object described by the response format.`;
         if (sup == null) break;
         priced++;
         const c = Math.min(sup, needs(probe, false, true) ? GOAL_CAP * 100 : 95);
-        if (c >= T) { Object.assign(t, { alt_pick: cand, alt_confidence: Math.round(c), alt_auto: true, alt_own: true }); delete t.alt_line; found = true; break; }
+        if (c >= T) { Object.assign(freshAlt(t), { alt_pick: cand, alt_confidence: Math.round(c), alt_auto: true, alt_own: true }); found = true; break; }
       }
       // nothing within reach clears the bar by the script's own price: a bell-curve guess from fillAlts doesn't stand in for it
       if (!found && priced === cands.length && cands.length && t.alt_auto) { delete t.alt_pick; delete t.alt_confidence; delete t.alt_auto; }
+    }
+    return pred;
+  }
+  /** 1.28 — the reading's winner in the red gets a winner-type safer line at your bar or above (the user, Dec 2026: "it always shows a
+   *  winner pick even when the percentage is in the red, so let's not do that and replace it with a pick that is above the percentage
+   *  threshold"). The red line is under 60% — or under your bar when that is higher (winBar). A whole-game who-wins pick (moneyline, to
+   *  win, match result) under it, without a line of Claude's own that clears it, gets its own side with room — priced by the tracker's
+   *  score maths at the reading's moment (support) and carried to the pick's own chance of the plain win on a probit scale (as anchorLive
+   *  carries a confidence), so a 55% moneyline never turns into a 71% "+1.5". Soccer: the double chance, then +1.5, +2.5 (a "Draw"
+   *  winner: the double chance of the side projected ahead); hockey +1.5, +2.5; baseball +1.5 … +3.5 (+4.5 college) — whole units, the
+   *  first that clears the bar (as soccerAlts); basketball and football the smallest +X.5 at fillAlts' aim. Never the same bet as a row
+   *  of Claude's the panel shows, nor of a line made here a moment ago (one row per bet would fold one into the other) — the winner's
+   *  side is laddered first. A "Draw" pick gets the double chance only when the reading's winner is the draw. When the picks step gave
+   *  no who-wins pick at all (either side, or the draw), one is made from the reading's winner (own: 'winner'), kept only when it gets a
+   *  line; its main line is the winner, never counted twice (calibNote, updateLearn). A made line drops the old line's numbers (freshAlt).
+   *  Tennis, UFC and golf: none. */
+  const winBar = (T = minConf()) => Math.max(+T || 0, 60);
+  /** A safer line the script puts in place of another drops what belonged to the old one — its number before the track record
+   *  (raw_alt_confidence: calibrateScriptAlts would skip the new line, the card would say "Safer line was 58%", and the review would
+   *  file the new line's result under the old line's number), its held-back mark, its lowered-from, its hit rate. */
+  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
+  const halfSteps = (a, b) => Array.from({ length: Math.round(b - a) + 1 }, (_, i) => a + i);
+  const WIN_LADDER = { nba: halfSteps(1.5, 15.5), wnba: halfSteps(1.5, 13.5), ncaam: halfSteps(1.5, 17.5), ncaaw: halfSteps(1.5, 17.5), nfl: halfSteps(1.5, 14.5), ncaaf: halfSteps(1.5, 17.5),
+    nhl: [1.5, 2.5], mlb: [1.5, 2.5, 3.5], ncaabb: [1.5, 2.5, 3.5, 4.5], soccer: ['dc', 1.5, 2.5] };
+  const WIN_FINE = /^(nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/; // half-point ladders: aimed like fillAlts; whole units: the first at the bar, like soccerAlts
+  const WIN_SPECIAL = /both halves|either half|margin|exact|correct score|to nil|clean sheet|method|decision|knock ?out|\bko\b|submission|from behind|half ?time|ht\s*\/\s*ft|\brace\b/i; // a "who wins" with a twist: not a plain win
+  function winAlts(pred, sport, T, support, needs, names) {
+    const ladder = WIN_LADDER[sport];
+    if (!pred || !ladder || INDIVIDUAL.has(sport)) return pred;
+    const WB = winBar(T), e = x => Math.min(0.9995, Math.max(0.0005, x)), list = pred.team_picks || (pred.team_picks = []);
+    const keyOf = (t, alt) => { try { return betOf(t, false, alt, names, sport)?.k || null; } catch { return null; } };
+    const shownKeys = except => new Set(list.filter(u => u !== except).flatMap(u => [+u.confidence >= T ? keyOf(u, false) : null, (u.alt_pick || u.alt_line) && +u.alt_confidence >= T ? keyOf(u, true) : null]).filter(Boolean)); // (a line made here a moment ago is a shown row too: two made lines of one question would fold one away)
+    const regLine = t => sport !== 'soccer' && /3-?way|1x2|regulation|60[- ]?min/i.test(`${t.market || ''} ${t.pick || ''}`); // a regulation-only result is another question than the reading's winner
+    const whoPlain = t => { // a plain win of the whole game → its side
+      if (WIN_SPECIAL.test(`${t.market || ''} ${t.pick || ''}`) || regLine(t) || /(^|\s)[+-]\d/.test(String(t.pick || ''))) return null;
+      const ws = whoSide(t, false, names, sport), k = keyOf(t, false);
+      return ws && ws.key === 'result|game' && (!k || k === 'moneyline|game') ? ws.dir : null;
+    };
+    const plainDraw = t => sport === 'soccer' && /^(the )?(draw|tie)$/i.test(String(t.pick || '').trim()) && !WIN_SPECIAL.test(String(t.market || '')) && !PART_TOKENS.test(String(t.market || '').toLowerCase()) && !/half|1st|2nd|first|second/i.test(String(t.market || ''));
+    const pa = +pred.projected_points?.away, ph = +pred.projected_points?.home, ahead = Number.isFinite(pa) && Number.isFinite(ph) && pa !== ph ? (pa > ph ? 'a' : 'h') : null;
+    const w = pred.winner, wt = String(w?.team || '').trim(), ws = w && sideIn(wt, names), wDraw = !ws && sport === 'soccer' && /^(the )?(draw|tie)$/i.test(wt);
+    const make = t => {
+      const draw = wDraw && plainDraw(t), side = draw ? ahead : whoPlain(t); // (a "Draw" pick gets the double chance only when the reading's winner is the draw: a 27% long shot beside a FUL winner stays a long shot)
+      if (!side || !(+t.confidence < WB) || ((t.alt_pick || t.alt_line) && !t.alt_auto && +t.alt_confidence >= WB)) return false;
+      const base = support({ ...t, alt_pick: undefined, alt_line: undefined }, false, false);
+      if (base == null) return false;
+      const shift = zOf(e(+t.confidence / 100)) - zOf(e(base / 100)), key = tkOf(names, side), taken = shownKeys(t), got = [];
+      for (const L of draw ? ['dc'] : ladder) {
+        const cand = L === 'dc' ? `${key} or Draw` : `${key} +${L}`, probe = { ...t, alt_pick: cand, alt_line: undefined }, k = keyOf(probe, true);
+        if (k && taken.has(k)) continue; // the same bet as a row of Claude's the panel shows: never
+        const sup = support(probe, false, true);
+        if (sup == null) continue; // (already decided by the score, or can't be priced)
+        let q = 100 * phi(zOf(e(sup / 100)) + (draw ? 0 : shift)); // (a draw's own chance isn't its double chance's: priced plainly)
+        if (sport === 'soccer' && needs(probe, false, true)) q = Math.min(q, GOAL_CAP * 100);
+        got.push({ cand, q: Math.round(q) }); // (as shown: a line at 75% meets an aim of 75)
+      }
+      const ok = x => x.q >= WB && x.q < 96, aim = Math.max(75, Math.min(93, T + 5));
+      const hit = WIN_FINE.test(sport) ? got.find(x => ok(x) && x.q >= aim) || [...got].reverse().find(ok) : got.find(ok);
+      if (!hit) return false;
+      freshAlt(t);
+      Object.assign(t, { alt_pick: hit.cand, alt_confidence: hit.q, alt_auto: true, alt_own: true, alt_win: true });
+      return true;
+    };
+    // the reading's winner's side first: when two of Claude's rows ask the same question, the made line goes to the winner's
+    const first = t => (wDraw ? plainDraw(t) : !!ws && whoPlain(t) === ws) ? 0 : 1;
+    for (const t of [...list].sort((x, y) => first(x) - first(y))) make(t);
+    // the picks step gave no who-wins pick at all (on either side, or the draw): one is made from the reading's winner — kept only when it gets a line
+    if (w && (ws || wDraw) && +w.win_probability < WB && !list.some(t => whoPlain(t) || plainDraw(t))) {
+      const key = ws ? tkOf(names, ws) : 'Draw', c = Math.round(+w.win_probability);
+      const t = { market: sport === 'soccer' ? 'Match Result' : 'Moneyline', pick: key, team: ws ? key : 'game', counts: 'score', confidence: c, ...(w.raw_win_probability != null ? { raw_confidence: w.raw_win_probability } : {}),
+        projection: ws && Number.isFinite(pa) && Number.isFinite(ph) ? +((ws === 'a' ? pa - ph : ph - pa).toFixed(2)) : null, alt_pick: '', alt_confidence: 0,
+        reason: `The reading's winner${ws ? `: ${key} to win` : ', a draw,'} is ${c < UNLIKELY ? 'unlikely' : 'a coin flip'} (${c}%) — the panel gives it room, priced from the reading's projected score`,
+        against: '', still_open: true, rechecked: false, own: 'winner' };
+      if (make(t)) list.push(t);
     }
     return pred;
   }
@@ -6961,7 +7035,7 @@ Answer with the JSON object described by the response format.`;
 
   const learnKey = sport => `learn:${sport}`;
   const emptyLearn = () => ({ games: 0, rec: {}, calib: {}, calibScript: {}, statErr: {}, risk: { misses: 0, yes: 0, partly: 0, no: 0 }, playbook: [], updatedAt: 0,
-    shown: { w: 0, l: 0 }, score: {}, range: { n: 0, in: 0, below: 0, above: 0 }, mix: {}, calibBy: {}, partErr: {}, teamErr: {}, readRec: {}, readBands: {}, projErr: {} }); // (projErr, 1.28: { pre, live: { STAT: { n, sum, abs, rn, in, below, above, at } }, games: { pre, live } })
+    shown: { w: 0, l: 0 }, score: {}, range: { n: 0, in: 0, below: 0, above: 0 }, mix: {}, calibBy: {}, partErr: {}, teamErr: {}, readRec: {}, readBands: {}, projErr: {}, gen: {} }); // (projErr, 1.28: { pre, live: { STAT: { n, sum, abs, rn, in, below, above, at } }, games: { pre, live } })
   const CALIB_V = 2; // 2 = 5-point bands up to 90+ and per-market tables (1 had a single "70+" band)
   /** 1.25 — the readings the misses asked for that are built now. One row each: the sports the section runs in, the section (its "# "
    *  heading), and the names the reviews asked for it under ("|" between them). The names are read as readingKey writes them — the game's
@@ -7125,7 +7199,7 @@ Answer with the JSON object described by the response format.`;
     const c = JSON.parse(JSON.stringify(pred || {}));
     for (const [ref, { it }] of Object.entries(refMap(c))) {
       it.ref = ref;
-      for (const k of ['raw_confidence', 'raw_alt_confidence', 'raw_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0']) delete it[k]; // the panel's own bookkeeping: not part of what's graded
+      for (const k of ['raw_confidence', 'raw_alt_confidence', 'raw_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win']) delete it[k]; // the panel's own bookkeeping: not part of what's graded
     }
     if (Array.isArray(c.market_reads)) c.market_reads.forEach((x, i) => { if (x && typeof x === 'object') x.ref = 'M' + (i + 1); }); // the yes/no chances: M1, M2…
     if (Array.isArray(c.team_stats)) c.team_stats.forEach(x => { if (x && typeof x === 'object') delete x.at0; }); // (1.28: the panel's own stamp of the box at the reading's moment)
@@ -7142,6 +7216,7 @@ Answer with the JSON object described by the response format.`;
   /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market. */
   function calibNote(L, x, won) {
     if (!Number.isFinite(x.conf) || x.conf < 50) return;
+    if (x.it?.own === 'winner' && !x.isAlt) return; // (1.28: a who-wins pick the panel made from the reading's winner — the winner is counted as itself already; only its safer line counts here)
     const k = calibBucket(x.conf), add = table => { const b = (table[k] ||= { n: 0, hit: 0, sum: 0 }); b.n++; b.sum = (b.sum || 0) + x.conf; if (won) b.hit++; };
     if (x.script) { add((L.calibScript ||= {})); return; }
     add((L.calib ||= {})); add(((L.calibBy ||= {})[x.base] ||= {}));
@@ -7505,6 +7580,43 @@ Answer with the JSON object described by the response format.`;
     if (tried >= 4 && !found && box.length >= 4) note('Player projections could not be checked', `${sport}: none of the ${tried} players projected (${clip((pred.player_projections || []).slice(0, 3).map(p => p?.player).join(', '), 80)}…) found among Real's ${box.length} box rows`);
     return out;
   }
+  /** 1.28 — the panel's own lines of a reading (its `gen`, genLines) settled by the tracker on Real's final box: by the script, never Claude,
+   *  no request. Each line once — as the panel showed it at the reading's bar (its safer line when that was promoted); a line the panel
+   *  didn't show (a coin flip) by its main line, kept for the bands but not the tally. → { live, rows: [{ k: 't' | 's' | 'p', kind, c, shown,
+   *  done }] } or null. */
+  const genKind = (t, isProp) => (isProp ? `prop:${String(t.market || '').toLowerCase()}` : countsOf(t) ? `team:${String(t.counts || '').toLowerCase()}` : `score:${/team total/i.test(t.market) ? 'team total' : /1st half/i.test(t.market) ? '1st half total' : /^total/i.test(t.market) ? 'total' : 'spread'}`);
+  function gradeGen(saved, sport, game, stats, inGame) {
+    const G = saved?.gen;
+    if (!G || !game || !((G.team || []).length || (G.props || []).length)) return null;
+    const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
+    Object.assign(cur, { liveBox: stats?.playerBoxScores || null, livePeriods: stats?.gameBoxScore?.periods || null, liveTeamBox: stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: null, preds: {} }); // (the final box, lent to the tracker as auditPred does)
+    try {
+      const rows = [], bar = +G.bar || +saved.bar || minConf(), rec = { ...saved, sport: saved.sport || sport };
+      for (const [list, isProp] of [[G.team || [], false], [G.props || [], true]]) {
+        const S = sorted(list, bar), shown = new Map();
+        for (const row of S.show) shown.set(S.from.get(row) || row, row);
+        for (const t of list) {
+          const row = shown.get(t) || { ...t, promoted: false };
+          let st = null; try { st = trackPick(row, isProp, rec, game, stats?.playerBoxScores); } catch { st = null; }
+          if (!st?.done) continue;
+          rows.push({ k: isProp ? 'p' : countsOf(t) ? 't' : 's', kind: genKind(t, isProp), c: shownConf(row), shown: shown.has(t) ? 1 : 0, done: st.done });
+        }
+      }
+      return rows.length ? { live: !!inGame, rows } : null;
+    } finally { Object.assign(cur, keep); }
+  }
+  /** The tally of the lines the panel showed → { w, l, p, team: { w, l }, props: { w, l } } (graded.gen, the Results tab). */
+  const genTally = gg => { const o = { w: 0, l: 0, p: 0, team: { w: 0, l: 0 }, props: { w: 0, l: 0 } }; for (const x of gg?.rows || []) { if (!x.shown) continue; const s = x.k === 'p' ? o.props : o.team; if (x.done === 'won') { o.w++; s.w++; } else if (x.done === 'lost') { o.l++; s.l++; } else if (x.done === 'push') o.p++; } return o; };
+  /** The Results tab's line for them. */
+  const genResHtml = x => (x && x.w + x.l + x.p ? `<div class="why" style="margin-top:8px"><b>The panel's own lines: ${x.w}-${x.l}${x.p ? `-${x.p}` : ''}</b>${x.team.w + x.team.l && x.props.w + x.props.l ? ` <span class="dim">(team ${x.team.w}-${x.team.l} · props ${x.props.w}-${x.props.l})</span>` : ''} <span class="dim">— lines it worked out from this reading's projections, graded by the script on Real's final box; not Claude's picks</span></div>` : '');
+  /** 📈's line: how the panel's own lines have done, before the game and in-game, by the chance each was shown at (5+ a band). */
+  function genRecLine(L) {
+    const G = L?.gen;
+    if (!G) return '';
+    const part = lv => { const e = G[lv]; if (!e || !(e.w + e.l)) return ''; const bands = CAL_BANDS.filter(b => +e.bands?.[b]?.n >= 5).map(b => `said ${b}% → hit ${pct(e.bands[b].won, e.bands[b].n)}% (${e.bands[b].n})`); return `${lv === 'pre' ? 'before the game' : 'in-game'} ${e.w}-${e.l}${e.p ? `-${e.p}` : ''} (${pct(e.w, e.w + e.l)}%)${bands.length ? ` · ${bands.join(' · ')}` : ''}`; };
+    const parts = ['pre', 'live'].map(part).filter(Boolean);
+    return parts.length ? `The panel's own lines (from the readings' projections, graded by the script — kept apart from Claude's picks and not fed to the readings): ${parts.join('; ')}` : '';
+  }
   /** The script's range checks of one kind of reading (pre / live), all stats together → { n, in, below, above }. */
   function projRange(L, lv) {
     const s = { n: 0, in: 0, below: 0, above: 0 };
@@ -7540,6 +7652,7 @@ Answer with the JSON object described by the response format.`;
     for (const p of g.picks || []) {
       if (!['win', 'loss', 'push'].includes(p.result)) continue;
       const x = gradedPick(items, p), { ref, it, isAlt } = x;
+      if (it?.own === 'winner' && !isAlt) continue; // (1.28: the main line of a who-wins pick the panel made from the reading's winner is the winner itself, counted as W — not again under moneyline; its safer line counts)
       let cat;
       if (isAlt && it) cat = it.alt_auto ? 'safer lines (script)' : x.base === 'quarter / period' ? x.base : 'alt lines';
       else if (it?.rechecked) cat = '2nd look';
@@ -7581,10 +7694,23 @@ Answer with the JSON object described by the response format.`;
       const ent = Object.entries(by);
       if (ent.length > PROJ_LABELS) P[lv] = Object.fromEntries(ent.sort((a, b) => b[1].n - a[1].n || (b[1].at || 0) - (a[1].at || 0)).slice(0, PROJ_LABELS)); // (the most graded; a tie goes to the newer)
     }
+    const GG = g.gen; // 1.28: the panel's own lines, settled by the script — a record of their own, never mixed with Claude's picks nor fed to the readings
+    if (GG && Array.isArray(GG.rows) && GG.rows.length) {
+      const lv = GG.live ? 'live' : 'pre', R = (L.gen ||= {}), e = (R[lv] ||= { w: 0, l: 0, p: 0, bands: {} }), by = (R.byKind ||= {});
+      for (const x of GG.rows) {
+        if (x.shown) { if (x.done === 'won') e.w++; else if (x.done === 'lost') e.l++; else if (x.done === 'push') e.p = (+e.p || 0) + 1; }
+        if (x.done !== 'won' && x.done !== 'lost') continue;
+        const b = ((e.bands ||= {})[calibBucket(+x.c)] ||= { n: 0, won: 0, sum: 0 }); b.n++; b.sum += +x.c || 0; if (x.done === 'won') b.won++;
+        const k = (by[String(x.kind || '?').slice(0, 40)] ||= { w: 0, l: 0 }); if (x.done === 'won') k.w++; else k.l++;
+      }
+      (R.games ||= {})[lv] = (+R.games[lv] || 0) + 1;
+      const ks = Object.entries(by); if (ks.length > 60) R.byKind = Object.fromEntries(ks.sort((a, b) => b[1].w + b[1].l - (a[1].w + a[1].l)).slice(0, 60)); // (the kinds most graded)
+    }
     const fixSeen = new Set(); // (what would have helped: the misses of picks the panel showed — the main line or its safer line — once per bet)
     for (const m of g.misses || []) {
-      L.risk.misses++; if (L.risk[m.flagged] !== undefined) L.risk[m.flagged]++;
       const rf = String(m.ref || '').toUpperCase().trim();
+      if (/^T\d+$/.test(rf) && items[rf]?.it?.own === 'winner') continue; // (1.28: the made winner pick's main line — the winner's own miss, counted under W, never twice)
+      L.risk.misses++; if (L.risk[m.flagged] !== undefined) L.risk[m.flagged]++;
       if (rf) {
         const base = rf.replace(/A$/, ''), x = gradedPick(items, { ref: rf });
         if (fixSeen.has(base)) continue;
@@ -7961,9 +8087,10 @@ Answer with the JSON object described by the response format.`;
     try { g.tables = gradeTables(saved, sport, game, stats, tn, g.reads, inGame); } catch (e) { g.tables = null; note('Checking a reading\'s tables against the final box failed', errLine(e)); }
     // 1.28: …and every player projection against the final box, by the script (the review's pairs above are only its own sample)
     try { const rows = gradePlayerProj(saved.pred, sport, stats); if (rows.length) g.projBox = { live: inGame, rows }; } catch (e) { note('Grading the player projections against the final box failed', errLine(e)); }
+    g.gen = null; try { g.gen = gradeGen(saved, sport, game, stats, inGame); } catch (e) { note('Grading the panel\'s own lines against the final box failed', errLine(e)); } // (1.28: the panel's own lines, by the script)
     const { shown } = updateLearn(sport, half ? 'half' : 'pre', g, saved);
     const counted = g.picks.filter(p => p.result === 'win' || p.result === 'loss');
-    const graded = { at: Date.now(), picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null,
+    const graded = { at: Date.now(), picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null, gen: g.gen ? genTally(g.gen) : null,
       wins: counted.filter(p => p.result === 'win').length, losses: counted.filter(p => p.result === 'loss').length, shown,
       final: { away: game.awayTeamScore, home: game.homeTeamScore } };
     const fin = gv(key, null) || saved; // merged into what's stored now, so nothing another write added meanwhile is lost
@@ -8083,7 +8210,7 @@ Answer with the JSON object described by the response format.`;
     .headline { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 6px; margin-bottom: 10px; }
     .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 9px; position: relative; overflow: hidden; }
     .tile .k { font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); }
-    .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; }
+    .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .ts { font-size: 10.5px; font-weight: 450; color: var(--mute); margin-top: 1px; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* tabs */
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
@@ -8173,7 +8300,7 @@ Answer with the JSON object described by the response format.`;
   `;
 
   let host = null, root = null, ui = null;
-  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), board: false }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
+  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), genAll: new Set(), board: false }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
   /* (1.28) Automatic readings the user cancelled, per game (cur.key) and stage: 'pre' | 'live' | 'half' | 'live2', 'update' (a score or
    * drift update), 'open' (the reading opening the game starts, cancelled before its stage was known). None is started again by itself in
    * this tab — not by the live check, not by opening the game again — until a Refresh / Predict of that game clears them (in run()). */
@@ -8998,7 +9125,7 @@ Answer with the JSON object described by the response format.`;
   function liveOf(t, isProp, rec) {
     try {
       const r0 = rec || cur.data;
-      let nb = newerBet(t, isProp, r0), [tt, rr] = nb || [t, r0];
+      let nb = t.gen ? null : newerBet(t, isProp, r0), [tt, rr] = nb || [t, r0]; // (1.28: the panel's own lines are priced as their own reading's — never by a newer reading's row)
       let st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt);
       if (!st && nb) { nb = null; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
       if (st && !st.done && rr?.sport === 'soccer' && st.p > GOAL_CAP && needsGoal(tt, isProp, rr, cur.game, cur.liveBox)) st = { ...st, p: GOAL_CAP, capped: true };
@@ -9253,10 +9380,10 @@ Answer with the JSON object described by the response format.`;
     const z = own && Number.isFinite(r0) && r0 > 0 && r0 < 100 ? zOf(e(r0 / 100)) : null;
     const made = z == null ? null : Math.round(e(phi(z)) * 100);
     const now = made != null && st && !st.done && Number.isFinite(st.p) && Number.isFinite(c0) && c0 > 0 ? Math.round(e(phi(z + zOf(e(st.p)) - zOf(e(c0)))) * 100) : null;
-    const end = !txt ? '' : st?.done === 'won' ? 'The pick won — this didn\'t beat it.' : st?.done === 'lost' ? 'The pick lost.' : '';
+    const end = !txt ? '' : t?.gen ? (st?.done === 'won' ? 'The line won.' : st?.done === 'lost' ? 'The line lost.' : '') : st?.done === 'won' ? 'The pick won — this didn\'t beat it.' : st?.done === 'lost' ? 'The pick lost.' : ''; // (the panel's own line: its fold holds where it comes from, not a risk)
     const name = own ? ((/^([A-Z0-9][^a-z:]{1,46}?):\s/.exec(own) || [])[1] || '') : '', open = !!key && view.riskOpen.has(key); // (the reading it comes from: "QUARTER SCORING")
-    const mainTxt = !own && t?.promoted ? (t.player ? `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}` : teamPickTxt(t, false, names)) : ''; // (a safer line's case against was written about its main line)
-    return `<div class="rkf${open ? ' open' : ''}"><button class="rkh" data-act="risk" data-k="${esc(key)}" aria-expanded="${open}">${txt ? `<b>${own ? 'Main risk' : mainTxt ? `Against the main line (${esc(mainTxt)})` : 'Against it'}</b>${name ? ` <span class="dim">· ${esc(name)}</span>` : ''}` : '<b>How it\'s going</b>'}<span class="cv"></span></button><div class="risk">${txt ? esc(txt) : ''}${made != null ? `<div class="rk2"><span class="${confClass(made)}">${made}%</span> that it doesn't happen${now != null && now !== made ? ` · <b>now <span class="${confClass(now)}">${now}%</span></b>` : ''}${end ? ` · ${end}` : ''}</div>` : end ? `<div class="rk2">${end}</div>` : ''}${extra ? `<div class="rk2">${extra}</div>` : ''}</div></div>`; // (the body, then the fold)
+    const mainTxt = !own && t?.promoted && !t?.gen ? (t.player ? `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}` : teamPickTxt(t, false, names)) : ''; // (a safer line's case against was written about its main line)
+    return `<div class="rkf${open ? ' open' : ''}"><button class="rkh" data-act="risk" data-k="${esc(key)}" aria-expanded="${open}">${txt ? `<b>${own ? 'Main risk' : t?.gen ? 'Where it comes from' : mainTxt ? `Against the main line (${esc(mainTxt)})` : 'Against it'}</b>${name ? ` <span class="dim">· ${esc(name)}</span>` : ''}` : '<b>How it\'s going</b>'}<span class="cv"></span></button><div class="risk">${txt ? esc(txt) : ''}${made != null ? `<div class="rk2"><span class="${confClass(made)}">${made}%</span> that it doesn't happen${now != null && now !== made ? ` · <b>now <span class="${confClass(now)}">${now}%</span></b>` : ''}${end ? ` · ${end}` : ''}</div>` : end ? `<div class="rk2">${end}</div>` : ''}${extra ? `<div class="rk2">${extra}</div>` : ''}</div></div>`; // (the body, then the fold)
   }
   /** "won 9 of last 10" — how often this pick itself won in the player's recent games (see hitOf). */
   const hitTxt = (t, alt) => { const h = hitOf(t, alt), raw = String((alt ? t.alt_hit_rate : t.hit_rate) || '').trim(); return h ? `<span title="${h.logs ? 'Counted from his last games on Real: how often this exact pick would have won' : 'Claude\'s count of how often this pick would have won in his last games'}">won ${h.w} of last ${h.n}</span>${!alt && h.logs && /^\d+\/\d+$/.test(String(t.hit_venue || '')) ? ` · <span title="The same count over his games ${t.hit_at === 'home' ? 'at home' : 'away'} — where he plays this game">${esc(String(t.hit_venue).replace('/', ' of '))} ${t.hit_at === 'home' ? 'at home' : 'away'}</span>` : ''}` : raw ? `hit ${esc(raw)}` : ''; };
@@ -9471,7 +9598,8 @@ Answer with the JSON object described by the response format.`;
     const show = [], hidden = [], folded = [], from = new Map();
     const weak = f => !!f && !f.clear; // on the other side of an earlier pick, without a clear margin from the projection
     for (const t of list || []) {
-      const row = +t.confidence >= T && !weak(t.flip) ? t : (t.alt_pick || t.alt_line) && +t.alt_confidence >= T && !weak(t.alt_flip) ? { ...t, promoted: true } : null;
+      const winRed = !!t.alt_win && +t.confidence < winBar(T) && +t.alt_confidence >= winBar(T) && !weak(t.alt_flip); // (1.28: a who-wins pick in the red — under 60% — shows as its winner-type safer line even when your bar is lower)
+      const row = +t.confidence >= T && !weak(t.flip) && !winRed ? t : (t.alt_pick || t.alt_line) && +t.alt_confidence >= T && !weak(t.alt_flip) ? { ...t, promoted: true } : null;
       if (!row) { hidden.push(t); continue; }
       from.set(row, t);
       if (t.closing) folded.push({ t: row, why: 'closing', into: null }); else show.push(row);
@@ -9602,14 +9730,27 @@ Answer with the JSON object described by the response format.`;
   }
   /** "Also picked at 6-12 (70%)": a bet the current reading shares with earlier ones is one row, which says so. */
   const alsoTxt = (t, plan) => { const l = plan?.also?.get(t); return l && l.length ? `<div class="why dim">Also picked earlier: ${esc(l.join(', '))}</div>` : ''; };
+  /** 1.28 — the panel's own lines on the Team picks and Props tabs (genLines): drawn by teamRow / propRow themselves, marked as the panel's,
+   *  after Claude's cards — the strongest first, 12 team lines / 20 props, then "and N more" opening in place (view.genAll). */
+  const GEN_BADGE = '<span class="badge2">panel\'s line</span>', GEN_SHOW = { team: 12, props: 20 };
+  function genHtml(r, isProp) {
+    const g = r?.gen, list = (isProp ? g?.props : g?.team) || [];
+    if (!list.length) return '';
+    const rows = sorted(list).show; // (sorted: their safer lines promoted as Claude's are, coin flips left out, the strongest first)
+    if (!rows.length) return '';
+    const k = isProp ? 'props' : 'team', max = GEN_SHOW[k], all = view.genAll.has(k), shown = all ? rows : rows.slice(0, max);
+    return `<div class="sec">The panel's own lines <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from this reading's projections — not Claude's picks; no odds</span></div>`
+      + shown.map(t => (isProp ? propRow(t) : teamRow(t))).join('')
+      + (rows.length > max ? `<button class="lnk" data-act="genall" data-k="${k}" aria-expanded="${all}">${all ? 'Show fewer' : `and ${rows.length - max} more`}</button>` : '');
+  }
   function teamRow(t, plan = null) {
     const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, false);
-    return `<div class="row${rowTone(t, st?.done || pickState(t, cur.game, !!t.promoted))}"><div class="pick"><span class="lbl">${stateMark(st?.done || pickState(t, cur.game, !!t.promoted))}${t.rechecked ? '<span class="badge2">2nd look</span>' : ''}<span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span><b>${esc(pickShown(t.market, pk))}</b></span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span></div>${trackHtml(t, false, null, st)}${flipTxt(t)}<div class="why">${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection (${esc(t.projection)}), so it now matches the projection · ` : ''}${calTxt(t)}${t.promoted ? `Main line ${esc(pickShown(t.market, t.pick))} ${+t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`} (${Math.round(t.confidence)}%)${t.alt_auto ? ' · safer line worked out from the reading' : ''} · ` : altTxt(t) ? altTxt(t) + ' · ' : ''}${Number.isFinite(+t.projection) && !(t.promoted ? t.alt_against_own : t.against_own) && isTeamStatMarket(t.market || '') ? `Projects ${esc(t.projection)} · ` : ''}${esc(t.reason)}</div>${t.risk ? againstTxt(t, false) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey('c', cur.data?.at, t, false))}</div>`;
+    return `<div class="row${rowTone(t, st?.done || pickState(t, cur.game, !!t.promoted))}"><div class="pick"><span class="lbl">${stateMark(st?.done || pickState(t, cur.game, !!t.promoted))}${t.rechecked ? '<span class="badge2">2nd look</span>' : ''}${t.gen ? GEN_BADGE : ''}<span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span><b>${esc(pickShown(t.market, pk))}</b></span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span></div>${trackHtml(t, false, null, st)}${flipTxt(t)}<div class="why">${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection (${esc(t.projection)}), so it now matches the projection · ` : ''}${calTxt(t)}${t.promoted ? `Main line ${esc(pickShown(t.market, t.pick))} ${+t.confidence >= minConf() && !(t.alt_win && +t.confidence < winBar()) ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`} (${Math.round(t.confidence)}%)${t.alt_auto ? ' · safer line worked out from the reading' : ''} · ` : altTxt(t) ? altTxt(t) + ' · ' : ''}${Number.isFinite(+t.projection) && !(t.promoted ? t.alt_against_own : t.against_own) && isTeamStatMarket(t.market || '') ? `Projects ${esc(t.projection)} · ` : ''}${esc(t.reason)}</div>${t.risk ? againstTxt(t, false) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, false))}</div>`;
   }
   function propRow(t, plan = null) {
     const c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, true);
     const line = t.promoted ? `<b>${esc(t.alt_line)}</b>` : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`;
-    return `<div class="row${rowTone(t, st?.done)}"><div class="pick"><span class="lbl">${stateMark(st?.done)}${t.rechecked ? '<span class="badge2">2nd look</span>' : ''}<b>${esc(t.player)}</b><span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span></div>${trackHtml(t, true, null, st)}${flipTxt(t)}<div class="why">${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}Projects ${esc(t.projection)}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${+t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${esc(t.reason)}</div>${t.risk ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey('c', cur.data?.at, t, true))}</div>`;
+    return `<div class="row${rowTone(t, st?.done)}"><div class="pick"><span class="lbl">${stateMark(st?.done)}${t.rechecked ? '<span class="badge2">2nd look</span>' : ''}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b><span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span></div>${trackHtml(t, true, null, st)}${flipTxt(t)}<div class="why">${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}Projects ${esc(t.projection)}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${+t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${esc(t.reason)}</div>${t.risk ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
   }
   /** Picks from earlier in-game readings that a newer update replaced — you may already have gone with them — still tracked live.
    *  One row per bet: what the current reading also shows, or an even later reading already listed, isn't repeated. */
@@ -9747,13 +9888,50 @@ Answer with the JSON object described by the response format.`;
   const cur = { key: null, gameId: null, sport: null, watch: null, phase: 'idle', step: '', error: '', data: null, game: null, preds: emptyPreds() };
   diagWhere = () => `${cur.sport || ''} ${cur.data?.label || latestRec(cur.preds)?.label || ''}${cur.game && isLive(cur.game) ? ` (live ${cur.game.awayTeamScore ?? 0}-${cur.game.homeTeamScore ?? 0}, P${cur.game.period ?? '?'} ${cur.game.timeRemainingMinutes ?? ''}:${String(cur.game.timeRemainingSeconds ?? '').padStart(2, '0')})` : ''}`.trim();
 
+  /** 1.28 — what the Winner tile, the head and the board show for a reading's winner: the winner itself when its chance is at the red
+   *  line or above (winBar: 60%, or your bar when higher — golf's field winner always, uncoloured, as before); else the row the panel shows
+   *  that is closest to a plain win for the winner — its moneyline's safer line, double chance, draw no bet, a + handicap (a "Draw"
+   *  winner: a double chance on either side) — at the red line or above; else a coin flip that leans to the winner, never the red pick.
+   *  Readings saved before 1.28 have no made line: Claude's own rows only, nothing worked out at render time.
+   *  → { kind: 'winner' | 'row' | 'flip', t, c, txt, lean, leanC, draw } or null without a winner. */
+  function winnerShown(r, TP = null) {
+    const p = r?.pred, w = p?.winner, sport = r?.sport || cur.sport, c = +w?.win_probability;
+    if (!w) return null;
+    if (sport === 'golf' || !(c < winBar())) return { kind: 'winner', txt: w.team, c };
+    const names = namesOf(r), wt = String(w.team || '').trim(), side = sideIn(wt, names), draw = !side && /^(the )?(draw|tie)$/i.test(wt), WB = winBar(), flip = { kind: 'flip', lean: wt, leanC: c, draw };
+    if (sport === 'ufc' || (!side && !draw)) return flip; // (UFC has no winner-type line; a winner whose side can't be told leans nowhere the panel can name)
+    let best = null;
+    for (const t of (TP || sorted(p.team_picks)).show) {
+      if (t.player) continue;
+      let b = t.promoted ? t.alt_bet : t.bet;
+      if (b === undefined) { try { b = betOf(t, false, !!t.promoted, names, sport); } catch { b = null; } }
+      const ww = whoWins(b), shown = String((t.promoted ? t.alt_pick : t.pick) || '');
+      let need, d;
+      if (ww && ww.win === 'game') { need = String(b.k).startsWith('draw no bet|') ? 0.5 : b.d === 'h' ? ww.lo : -ww.hi; d = b.d; } // 1 = a plain win, 0.5 = draw no bet (a draw gives the stake back), 0 = a win or a draw, -6 = may lose by 6
+      else if (sport === 'tennis' || WIN_SPECIAL.test(`${t.market || ''} ${shown}`)) continue;
+      else {
+        const s2 = whoSide(t, !!t.promoted, names, sport);
+        if (!s2 || s2.key !== 'result|game') continue;
+        const hc = /(?:^|\s)([+-]\d+(?:\.\d+)?)\s*$/.exec(shown.replace(/\([^)]*\)/g, '').trim());
+        need = hc ? (+hc[1] > 0 ? -(Math.ceil(+hc[1]) - 1) : Math.floor(-hc[1]) + 1) : /double chance|or (the )?draw|draw or/i.test(`${t.market || ''} ${shown}`) ? 0 : /draw no bet|\bdnb\b/i.test(`${t.market || ''} ${shown}`) ? 0.5 : 1; d = s2.dir;
+      }
+      if (!Number.isFinite(need) || (side && d !== side) || (draw ? need > 0 : need >= 1)) continue; // (only a row weaker than the plain win: a plain win or a minus handicap under "CHI to win: a coin flip" would say two things at once)
+      const cc = shownConf(t);
+      if (!(cc >= WB)) continue;
+      const dist = Math.abs(need - (draw ? 0 : 1));
+      if (!best || dist < best.dist || (dist === best.dist && cc > best.c)) best = { t, dist, c: cc };
+    }
+    return best ? { kind: 'row', t: best.t, c: best.c, txt: teamPickTxt(best.t, !!best.t.promoted, names), lean: wt, leanC: c, draw } : flip;
+  }
+  /** The words under a replaced winner: "CHI to win: a coin flip" — never its red number. */
+  const winLeanTxt = W => `${W.draw ? 'A draw' : `${esc(W.lean)} to win`}: ${W.leanC < UNLIKELY ? 'unlikely' : 'a coin flip'}`;
   function headHtml() {
     const dotCls = cur.phase === 'busy' ? 'busy' : cur.phase === 'error' ? 'err' : cur.phase === 'done' ? (pausedFor() > 0 || staleFor() > 0 ? 'paused' : 'done') : 'off';
     let title = 'Real Predictor';
     const p = cur.data?.pred;
     const gd = cur.data?.graded;
     if (cur.phase === 'done' && gd && !gd.void) title = `Went ${gd.shown ? `${gd.shown.wins}-${gd.shown.losses}` : `${gd.wins}-${gd.losses}`} · ${esc(cur.data.label || '')}`;
-    else if (cur.phase === 'done' && p?.winner) title = `${esc(p.winner.team)} ${Math.round(p.winner.win_probability)}% · ${esc(p.winner.projected_score)}`;
+    else if (cur.phase === 'done' && p?.winner) { const W = winnerShown(cur.data); title = W?.kind === 'row' ? `${esc(W.txt)} ${Math.round(W.c)}% · ${esc(p.winner.projected_score)}` : W?.kind === 'flip' ? `Coin flip · ${esc(p.winner.projected_score)}` : `${esc(p.winner.team)} ${Math.round(p.winner.win_probability)}% · ${esc(p.winner.projected_score)}`; } // (1.28: a winner in the red is never the title — winnerShown)
     else if (cur.phase === 'busy') title = esc(stepTxt() || 'Working…');
     else if (cur.phase === 'ended') title = 'Game is over — no new prediction';
     else if (cur.phase === 'nokey') title = 'Add your Claude API key';
@@ -9790,12 +9968,32 @@ Answer with the JSON object described by the response format.`;
   const OWN_FAMILY = { nba: 'hoops', wnba: 'hoops', ncaam: 'hoops', ncaaw: 'hoops', nfl: 'football', ncaaf: 'football', nhl: 'nhl', soccer: 'soccer', mlb: 'baseball', ncaabb: 'baseball' };
   /** Two names for the same player: the same last name, the same first letter, and first names that don't differ (Jalen ≠ Jaylin). */
   const samePl = (a, b) => { const x = normName(a).split(' '), y = normName(b).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); };
-  /** The panel's own lines for one player: [{ market, proj, lines: [{ txt, line, over, c, mark }] }]. */
-  function ownLines(pl, sport, rec) {
+  /** 1.28 — the main line of the panel's own lines: the half-point line whose over and under are closest to an even chance. A market sets
+   *  its main line near the middle of what can happen, not at floor(projection) + .5, which put the under ahead on most counted markets
+   *  (threes projected 12.4: Over 11.5 55%, Over 12.5 44%). Never at or under what is already there in-game (`floor`: the number at the
+   *  reading's moment) nor under `min` (0.5 on a count). A tie keeps floor(projection) + .5. price(L) = the over's chance (0–1) or null.
+   *  → { L, q (the over's chance there) } or null. */
+  function evenLine(price, proj, floor = null, min = 0.5) {
+    if (!Number.isFinite(+proj) || proj === '' || proj == null) return null;
+    const lo = Math.max(min, floor != null && Number.isFinite(+floor) ? Math.floor(+floor) + 0.5 : -Infinity);
+    let L = Math.max(lo, Math.floor(+proj) + 0.5), q = price(L);
+    if (q == null || !Number.isFinite(q)) return null;
+    for (let i = 0; i < 400; i++) { // the over's chance only falls as the line goes up: walk toward 50% while it gets strictly closer
+      const L2 = q > 0.5 ? L + 1 : L - 1;
+      if (L2 < lo) break;
+      const q2 = price(L2);
+      if (q2 == null || !Number.isFinite(q2) || !(Math.abs(q2 - 0.5) < Math.abs(q - 0.5) - 1e-9)) break;
+      L = L2; q = q2;
+    }
+    return { L, q };
+  }
+  /** 1.24 / 1.28 — a player's projection for each market the panel can list for him, from his own columns — shared by the Projections tab's
+   *  lines (ownLines) and the Props tab's own lines (genLines), so the two never price a line two ways → [{ market, step, counted, v, sd,
+   *  t (propChance's shape: projection, range, at0), count, pitcher }]. */
+  function ownProj(pl, sport, rec) {
     const fam = OWN_FAMILY[sport]; if (!fam) return [];
     const by = {}; for (const x of Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) if (x && x.stat) by[String(x.stat).toLowerCase()] = x;
     const at = pl.at || {}, liveRead = !!rec?.live, rf = (() => { try { return rangeFactor(getLearn(sport)); } catch { return 1; } })();
-    const b = cur.liveBox ? findBox(cur.liveBox, pl.player) : null, over0 = cur.game && playedOut(cur.game);
     const out = [], used = new Set(), pitcher = 'ip' in by;
     const outs = v => { const [w, f] = String(v ?? '').split('.'); return Number.isFinite(+w) ? +w * 3 + (+(f || 0) || 0) : NaN; }; // (innings pitched as outs: 6.2 → 20)
     for (const [market, step, counted] of OWN_MARKETS[fam]) {
@@ -9815,17 +10013,180 @@ Answer with the JSON object described by the response format.`;
       used.add(got.key);
       const sd = got.sd ? got.sd * rf : null, t = { projection: got.v, range_low: sd ? got.v - 1.2816 * sd : undefined, range_high: sd ? got.v + 1.2816 * sd : undefined, at0: liveRead ? got.at0 : 0 };
       const count = !!counted && got.v - t.at0 <= 12 && (!liveRead || pl.at != null || !sd); // (an in-game reading without his numbers then: the range covers the final total)
-      const ch = (line, over) => { const q = propChance(t, line, over, count); return q == null ? null : Math.round(100 * Math.min(0.99, Math.max(0.01, q))); };
-      const have = b ? propValue(b, market) : null, mk = (L, over) => (have == null ? '' : over0 ? ((over ? have > L : have < L) ? 'won' : 'lost') : over && have > L ? 'won' : !over && have > L ? 'lost' : '');
-      const lines = [], spread = sd || Math.sqrt(Math.max(1, got.v)), L0 = Math.floor(got.v) + 0.5;
-      if (!(counted && got.v < 1)) { const o = ch(String(L0), true); if (o != null) lines.push(o >= 50 ? { txt: `Over ${L0}`, line: L0, over: true, c: o, mark: mk(L0, true) } : { txt: `Under ${L0}`, line: L0, over: false, c: 100 - o, mark: mk(L0, false) }); }
-      for (let k = Math.max(step, Math.ceil((got.v - 3 * spread) / step) * step); k <= got.v + 3 * spread && lines.length < 6; k += step) {
-        if (k - 0.5 === L0) continue; const c = ch(`${k}+`, true); if (c != null && c >= 10 && c <= 95) lines.push({ txt: `${k}+`, line: k - 0.5, over: true, c, mark: mk(k - 0.5, true) });
-      }
-      if (lines.length) out.push({ market, proj: Math.round(got.v * 10) / 10, lines });
+      out.push({ market, step, counted: !!counted, v: got.v, sd, t, count, pitcher });
     }
     return out;
   }
+  /** The panel's own lines for one player on the Projections tab: [{ market, proj, lines: [{ txt, line, over, c, mark }] }]. */
+  function ownLines(pl, sport, rec) {
+    const b = cur.liveBox ? findBox(cur.liveBox, pl.player) : null, over0 = cur.game && playedOut(cur.game), out = [];
+    for (const { market, step, counted, v, sd, t, count } of ownProj(pl, sport, rec)) {
+      const raw = (line, over) => propChance(t, line, over, count), ch = (line, over) => { const q = raw(line, over); return q == null ? null : Math.round(100 * Math.min(0.99, Math.max(0.01, q))); };
+      const have = b ? propValue(b, market) : null, mk = (L, over) => (have == null ? '' : over0 ? ((over ? have > L : have < L) ? 'won' : 'lost') : over && have > L ? 'won' : !over && have > L ? 'lost' : '');
+      const ev = evenLine(L => raw(String(L), true), v, rec?.live ? t.at0 : null), L0 = ev ? ev.L : Math.floor(v) + 0.5; // (1.28: the main line closest to even — the Props tab's own lines use the same)
+      const lines = [], spread = sd || Math.sqrt(Math.max(1, v));
+      if (!(counted && v < 1)) { const o = ch(String(L0), true); if (o != null) lines.push(o >= 50 ? { txt: `Over ${L0}`, line: L0, over: true, c: o, mark: mk(L0, true) } : { txt: `Under ${L0}`, line: L0, over: false, c: 100 - o, mark: mk(L0, false) }); }
+      for (let k = Math.max(step, Math.ceil((v - 3 * spread) / step) * step); k <= v + 3 * spread && lines.length < 6; k += step) {
+        if (k - 0.5 === L0) continue; const c = ch(`${k}+`, true); if (c != null && c >= 10 && c <= 95) lines.push({ txt: `${k}+`, line: k - 0.5, over: true, c, mark: mk(k - 0.5, true) });
+      }
+      if (lines.length) out.push({ market, proj: Math.round(v * 10) / 10, lines });
+    }
+    return out;
+  }
+  /* 1.28 — the panel's own lines (the user: "for the team picks page I want it to have generated lines that it would think the markets would
+   * have, based on the projected numbers from the team numbers page, and use the same format as the other picks that were already there.
+   * This is the same thing for player props"). Made from this reading's own numbers only — team_stats, the projected score (and
+   * period_points' first half) and player_projections; no odds, prices or Real's lines, no request — in the shape of Claude's picks plus
+   * gen: 1, so teamRow / propRow draw them, sorted() promotes their safer lines, the tracker follows them live and settles them. The main
+   * line is the half-point line closest to an even chance (evenLine), on the side the projection favours; a safer line is stepped to the
+   * aim fillAlts and checkTeamStats use. Kept as the reading's `gen`, never in `pred`: the review, the learner's calibration, the drift
+   * trigger, Top picks, the board, the tab count, the problem log's pick checks and Edge never see them. Graded by the script (gradeGen). */
+  const GEN_MIN = { // the least projection for a player's line to be listed (a market lists bench players thinly); a market not named here isn't listed
+    hoops: { Points: 8, Rebounds: 3, Assists: 2, 'Made Threes': 0.8, Steals: 0.8, Blocks: 0.8, 'Pts + Reb + Ast': 12, 'Pts + Reb': 12, 'Pts + Ast': 12, 'Reb + Ast': 6 },
+    football: { 'Passing Yards': 120, 'Passing Touchdowns': 0.8, Completions: 12, 'Rushing Yards': 20, 'Rushing Attempts': 8, Receptions: 1.5, 'Receiving Yards': 20, 'Anytime Touchdown': 0.15 },
+    nhl: { 'Shots on Goal': 1.5, Points: 0.4, Goals: 0.3, Assists: 0.3, Saves: 15 },
+    soccer: { Shots: 0.8, 'Shots on Target': 0.4, Goals: 0.3, Passes: 20, Tackles: 1, Saves: 1.5 },
+    baseball: { Hits: 0.6, 'Total Bases': 1, Strikeouts: 3, 'Outs Recorded': 12, 'Hits Allowed': 3 },
+  };
+  const GEN_ONLY_WITH_POINTS = new Set(['Steals', 'Blocks']), GEN_PER_PLAYER = 4, GEN_TEAM_MAX = 24, GEN_PROP_MAX = 40;
+  // the game totals a market lists beside each side's (both sides added together)
+  const GEN_GAME = { soccer: ['corners', 'cards', 'shots', 'shots on target'], nhl: ['shots on goal', 'hits', 'blocked shots', 'penalty minutes'], nba: ['threes', 'rebounds'], wnba: ['threes', 'rebounds'], ncaam: ['threes', 'rebounds'], ncaaw: ['threes', 'rebounds'],
+    mlb: ['hits', 'strikeouts', 'home runs'], ncaabb: ['hits', 'strikeouts', 'home runs'], nfl: ['touchdowns', 'sacks', 'turnovers'], ncaaf: ['touchdowns', 'sacks', 'turnovers'] };
+  // what each count is, said on the card (a side's: its sacks are its defence's, its strikeouts its pitchers', its free throws the made ones)
+  const GEN_LABEL = { threes: ['Threes (made)', 'Threes (made, both sides)'], 'free throws': ['Free Throws Made', 'Free Throws Made (both sides)'], sacks: ['Sacks (by its defence)', 'Sacks (both defences)'],
+    interceptions: ['Interceptions (by its defence)', 'Interceptions (both defences)'], strikeouts: ['Strikeouts (by its pitchers)', 'Strikeouts (both pitching staffs)'], walks: ['Walks (drawn by its batters)', 'Walks (both sides)'],
+    turnovers: ['Turnovers (given away)', 'Turnovers (both sides)'], touchdowns: ['Touchdowns (scored)', 'Touchdowns (both sides)'] };
+  const GEN_HALF = /^(nba|wnba|ncaam|ncaaw|nfl|ncaaf|soccer)$/, GEN_WHOLE = /^(soccer|nhl|mlb|ncaabb)$/; // first-half totals; handicaps in whole goals / runs (±1.5 and out)
+  const GEN_SKIP = /%|\bpct\b|percent|rate|possession|attempt|tried|\batt\b|accuracy|average|\bavg\b|\bper\b|longest|\blng\b/i; // a share, an average or the tries where Real's box gives the made ones: not a count to list
+  const titleCase = x => String(x || '').replace(/\b[a-z]/g, c => c.toUpperCase());
+  /** → { v: 1, bar, rf, team: [...], props: [...] } or null (one-on-one sports, a reading without sides). ctx: { sport, names, live (the
+   *  reading's moment in-game: { away, home, … }), T (the bar), fracRaw, support(t, isProp, alt) → 0–100 (the score lines: the tracker's
+   *  price at the reading's moment), track(t, isProp) → the tracker's result at that moment (only lines it can read are kept) }. */
+  function genLines(pred, ctx = {}) {
+    const { sport, names, live = null, support = null, track = null } = ctx, T = +ctx.T || minConf(), fam = OWN_FAMILY[sport];
+    if (!pred || !fam || INDIVIDUAL.has(sport) || !names?.a?.length || !names?.h?.length) return null;
+    const target = Math.max(0.75, Math.min(0.93, (T + 5) / 100)), rf = (() => { try { return rangeFactor(getLearn(sport)); } catch { return 1; } })();
+    const r1 = x => Math.round(+x * 10) / 10, cl = q => Math.round(100 * Math.min(0.99, Math.max(0.01, q))), key = s => names[s][0];
+    const rng = (lo, hi, f = 0) => { const a = Math.max(Number.isFinite(+f) ? +f : 0, +lo); return Number.isFinite(+lo) && Number.isFinite(+hi) && lo !== '' && hi !== '' && lo != null && hi != null && +hi > a ? ` (range ${r1(a)}–${r1(hi)})` : ''; }; // (a count's range never shown under 0, nor in-game under what's there)
+    const claudeT = pred.team_picks || [], claudeP = pred.player_props || [];
+    const part = c => PART_MARKET.test(`${c.market || ''} ${c.pick || ''}`.toLowerCase());
+    const sideOf = c => { const tm = teamOf(c, names); return tm !== undefined ? tm : sideIn(c.market, names) || null; };
+    // what Claude's picks already cover: the same bet question (score lines), the same count for the same side (team numbers), the same player and market (props)
+    const qKeys = new Set(claudeT.flatMap(c => { const out = []; for (const alt of [false, true]) { if (alt && !c.alt_pick) continue; try { const b = (alt ? c.alt_bet : c.bet) || betOf(c, false, alt, names, sport); if (b?.k) out.push(b.k); } catch { /* unreadable: no key */ } } return out; }));
+    const takenT = (alts, side) => claudeT.some(c => !part(c) && countsOf(c) === alts && sideOf(c) === side);
+    const psRow = m => PROP_STATS.findIndex(([re]) => re.test(String(m || '')));
+    const takenP = (player, market) => claudeP.some(c => samePl(c.player, player) && !PART_MARKET.test(String(c.market || '').toLowerCase()) && psRow(c.market) === psRow(market) && psRow(market) >= 0);
+    const readable = (t, isProp) => { if (!track) return true; let st = null; try { st = track(t, isProp); } catch { st = null; } return !!st && !st.done && Number.isFinite(st.p); };
+    const keep = (t, isProp) => { // only lines the tracker reads, at least an even chance shown
+      if (!readable(t, isProp)) return false;
+      if ((isProp ? t.alt_line : t.alt_pick) && !readable({ ...t, promoted: true }, isProp)) Object.assign(t, isProp ? { alt_line: '' } : { alt_pick: '' }, { alt_confidence: 0 });
+      return Math.max(+t.confidence || 0, +t.alt_confidence || 0) >= 50;
+    };
+    const team = [], props = [];
+    // the score: the game total, each side's total, the spread, the first half's total — priced by the tracker's score maths at the reading's moment
+    const pp = pred.projected_points, pa = +pp?.away, ph = +pp?.home;
+    if (support && Number.isFinite(pa) && Number.isFinite(ph) && pa + ph > 0) {
+      const W = sport === 'soccer' || sport === 'nhl' ? 'Goals' : sport === 'mlb' || sport === 'ncaabb' ? 'Runs' : 'Points', score = `the reading's projected score (${key('a')} ${r1(pa)} – ${key('h')} ${r1(ph)})`;
+      const sup = t => { const v = support(t, false, false); return v == null || !Number.isFinite(+v) ? null : +v / 100; };
+      const ouLine = (base, proj, floor, projTxt) => { // an over / under on the score
+        if (qKeys.has((() => { try { return betOf({ ...base, pick: 'Over 1.5' }, false, false, names, sport)?.k; } catch { return null; } })())) return;
+        const ev = evenLine(L => sup({ ...base, pick: `Over ${L}` }), proj, floor);
+        if (!ev) return;
+        const over = ev.q >= 0.5, side = over ? 'Over' : 'Under', main = sup({ ...base, pick: `${side} ${ev.L}` });
+        if (main == null) return;
+        const t = { gen: 1, ...base, pick: `${side} ${ev.L}`, projection: r1(proj), confidence: cl(main), alt_pick: '', alt_confidence: 0, reason: `From ${score}`, against: `The panel's own line from the projection: ${projTxt}`, still_open: true };
+        for (let j = 1; j <= 60; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && floor != null && Lj <= floor)) break; const c = sup({ ...base, pick: `${side} ${Lj}` }); if (c == null) break; if (c >= target) { if (c < 0.97) Object.assign(t, { alt_pick: `${side} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+        if (keep(t, false)) team.push(t);
+      };
+      ouLine({ market: `Total ${W}`, team: 'game', counts: 'score' }, pa + ph, live ? (+live.away || 0) + (+live.home || 0) : null, `${r1(pa + ph)} in all`);
+      for (const s of ['a', 'h']) ouLine({ market: `${key(s)} Team Total`, team: key(s), counts: 'score' }, s === 'a' ? pa : ph, live ? +live[s === 'a' ? 'away' : 'home'] || 0 : null, `${key(s)} ${r1(s === 'a' ? pa : ph)}`);
+      const m = ph - pa, mk = { soccer: 'Handicap', nhl: 'Puck Line', mlb: 'Run Line', ncaabb: 'Run Line' }[sport] || 'Spread', whole = GEN_WHOLE.test(sport);
+      const spKey = (() => { try { return betOf({ market: mk, team: key(m > 0 ? 'h' : 'a'), counts: 'score', pick: `${key(m > 0 ? 'h' : 'a')} -1.5` }, false, false, names, sport)?.k; } catch { return null; } })();
+      if (Math.abs(m) >= 0.05 && spKey && !qKeys.has(spKey)) { // the side projected ahead giving the line closest to even, or the other side taking it
+        const fav = m > 0 ? 'h' : 'a', dog = fav === 'a' ? 'h' : 'a', hcTxt = h => `${h > 0 ? '+' : ''}${h}`, at = (s, h) => sup({ market: mk, team: key(s), counts: 'score', pick: `${key(s)} ${hcTxt(h)}` });
+        const ev = evenLine(L => at(fav, -L), Math.abs(m), null, whole ? 1.5 : 0.5);
+        if (ev) {
+          const s = ev.q >= 0.5 ? fav : dog, h0 = s === fav ? -ev.L : ev.L, c0 = at(s, h0);
+          if (c0 != null) {
+            const t = { gen: 1, market: mk, team: key(s), counts: 'score', pick: `${key(s)} ${hcTxt(h0)}`, projection: r1(Math.abs(m)), confidence: cl(c0), alt_pick: '', alt_confidence: 0, reason: `From ${score}`, against: `The panel's own line from the projection: ${key(fav)} by ${r1(Math.abs(m))}`, still_open: true };
+            for (let h = h0 + 1, j = 0; j < 40; j++, h++) { if (whole && Math.abs(h) < 1.5) continue; const c = at(s, h); if (c == null) break; if (c >= target) { if (c < 0.97) Object.assign(t, { alt_pick: `${key(s)} ${hcTxt(h)}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+            if (keep(t, false)) team.push(t);
+          }
+        }
+      }
+      if (GEN_HALF.test(sport) && (!live || +ctx.fracRaw > 0.52)) { // the first half from period_points: its H1, or its 1st and 2nd quarters
+        const rows = (pred.period_points || []).map(x => ({ x, p: partOf(x.period) })).filter(r => r.p);
+        const h1 = rows.filter(r => r.p.kind === 'h' && r.p.k === 1), q12 = rows.filter(r => r.p.kind === 'q' && (r.p.k === 1 || r.p.k === 2)), use = h1.length === 1 ? h1 : q12.length === 2 ? q12 : null;
+        const tot = use ? use.reduce((z, r) => z + (+r.x.away || 0) + (+r.x.home || 0), 0) : NaN;
+        if (use && use.every(r => Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home)) && tot > 0) ouLine({ market: '1st Half Total', team: 'game', counts: 'score' }, tot, live ? (+live.away || 0) + (+live.home || 0) : null, `${r1(tot)} in the 1st half (period_points)`);
+      }
+    }
+    // the team numbers: each side's row of team_stats, and the game totals a market lists, counted as the tracker counts them
+    const rowsBy = new Map(); // counts word → { a, h }
+    for (const row of pred.team_stats || []) {
+      const stat = String(row?.stat || ''), alts = teamStatAlts(stat), s = sideIn(String(row?.team || ''), names), v = +row?.value;
+      if (!alts || !s || GEN_SKIP.test(stat) || !Number.isFinite(v) || !(v > 0)) continue;
+      let word = COUNTS.find(w => w !== 'score' && w !== 'other' && teamStatAlts(w) === alts);
+      if (!word) continue;
+      if (word === 'shots on target' && sport !== 'soccer') word = 'shots on goal';
+      const a0 = live ? (Number.isFinite(+row.at0) && row.at0 !== '' && row.at0 != null ? +row.at0 : null) : 0;
+      if (a0 == null || v <= a0) continue; // in-game: priced from where it stood when read (a projection at or under that is no line)
+      const e = rowsBy.get(word) || {}; if (!e[s]) e[s] = { v, a0, lo: row.low, hi: row.high, alts }; rowsBy.set(word, e);
+    }
+    const teamLine = (word, side, x) => {
+      const yards = yardsStat(x.alts), lab = GEN_LABEL[word] || [titleCase(word), `${titleCase(word)} (both sides)`];
+      const market = side ? `${key(side)} ${lab[0]}` : `Total ${lab[1]}`, base = { market, team: side ? key(side) : 'game', counts: word };
+      const price = L => { // the over's chance at line L
+        if (!yards) return teamStatChance({ ...base, projection: x.v, at0: x.a0 }, `Over ${L}`);
+        const rest = Math.max(0, x.v - x.a0), sd = Math.max(1.2 * Math.sqrt(rest), 0.3 * rest); // (the tracker's own spread for yards)
+        return rest > 0 ? phi((x.a0 + rest - L) / sd) : x.a0 > L ? 1 : 0;
+      };
+      const ev = evenLine(price, x.v, live ? x.a0 : null);
+      if (!ev) return;
+      const over = ev.q >= 0.5, side2 = over ? 'Over' : 'Under', at = L => { const q = price(L); return q == null ? null : over ? q : 1 - q; };
+      if (!over && ev.L === 0.5) return; // ("Under 0.5" — none at all — is no line a market leads with)
+      const t = { gen: 1, ...base, pick: `${side2} ${ev.L}`, projection: r1(x.v), low: x.lo, high: x.hi, confidence: cl(at(ev.L)), alt_pick: '', alt_confidence: 0, ...(live ? { at0: x.a0 } : {}),
+        reason: `From the reading's team numbers${rng(x.lo, x.hi, live ? x.a0 : 0)}${live ? ` · ${x.a0} when read` : ''}`, against: `The panel's own line from the projection: ${r1(x.v)}${rng(x.lo, x.hi, live ? x.a0 : 0)}`, still_open: true };
+      for (let j = 1; j <= 80; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && live && Lj <= x.a0)) break; const c = at(Lj); if (c == null) break; if (c >= target) { if (c < 0.97) Object.assign(t, { alt_pick: `${side2} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+      if (keep(t, false)) team.push(t);
+    };
+    const gameWords = new Set((GEN_GAME[sport] || []).map(w => teamStatAlts(w)));
+    for (const [word, e] of rowsBy) {
+      for (const s of ['a', 'h']) if (e[s] && !takenT(e[s].alts, s)) teamLine(word, s, e[s]);
+      if (e.a && e.h && gameWords.has(e.a.alts) && !takenT(e.a.alts, null)) {
+        const sdOf = x => (Number.isFinite(+x.lo) && Number.isFinite(+x.hi) && +x.hi > +x.lo ? (+x.hi - +x.lo) / 2.563 : null), sa = sdOf(e.a), sh = sdOf(e.h), sd = sa != null && sh != null ? Math.sqrt(sa * sa + sh * sh) : null;
+        const v = e.a.v + e.h.v;
+        teamLine(word, null, { v, a0: e.a.a0 + e.h.a0, lo: sd ? v - 1.2816 * sd : null, hi: sd ? v + 1.2816 * sd : null, alts: e.a.alts });
+      }
+    }
+    // the players: the markets a book lists for each (OWN_MARKETS, past GEN_MIN), up to four a player — priced as the Projections tab prices them
+    const mins = GEN_MIN[fam] || {}, recLike = { live, sport };
+    for (const pl of pred.player_projections || []) {
+      if (!pl?.player) continue;
+      let n = 0; const list = ownProj(pl, sport, recLike), pts = list.find(x => x.market === 'Points');
+      for (const { market, counted, v, t: base, count, pitcher } of list) {
+        if (n >= GEN_PER_PLAYER) break;
+        const min = mins[market];
+        if (min == null || v < min || (GEN_ONLY_WITH_POINTS.has(market) && fam === 'hoops' && !(pts && pts.v >= mins.Points)) || (fam === 'baseball' && market === 'Strikeouts' && !pitcher)) continue;
+        if (takenP(pl.player, market)) continue;
+        if (live && !(v > (+base.at0 || 0))) continue; // in-game: a projection at or under what he already has is no line (as the team numbers: an "Under 9.5" at 97% for a player on 9)
+        const qo = L => propChance(base, String(L), true, count), ev = evenLine(qo, v, live ? base.at0 : null);
+        if (!ev) continue;
+        const over = ev.q >= 0.5;
+        if (counted && ev.L === 0.5 && !over) continue; // "Under 0.5" (he doesn't score) is no line a market leads with
+        const t = { gen: 1, player: pl.player, team: pl.team, market, line: String(ev.L), pick: over ? 'over' : 'under', projection: r1(v), range_low: base.range_low != null ? r1(base.range_low) : '', range_high: base.range_high != null ? r1(base.range_high) : '',
+          confidence: cl(over ? ev.q : 1 - ev.q), alt_line: '', alt_confidence: 0, ...(live ? { at0: base.at0 } : {}),
+          reason: `From the reading's projection of him${rng(base.range_low, base.range_high, live ? base.at0 : 0)}${live ? ` · ${base.at0} when read` : ''}`, against: `The panel's own line from the projection: ${r1(v)}${rng(base.range_low, base.range_high, live ? base.at0 : 0)}`, still_open: true };
+        for (let j = 1; j <= 80; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && live && Lj <= base.at0)) break; const c = propChance(base, String(Lj), over, count); if (c == null) break; if (c >= target) { if (c < 0.97) Object.assign(t, { alt_line: `${over ? 'Over' : 'Under'} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+        if (!keep(t, true)) continue;
+        props.push(t); n++;
+      }
+    }
+    const best = t => Math.max(+t.confidence || 0, +t.alt_confidence || 0);
+    return { v: 1, bar: T, rf: +rf.toFixed(3), team: team.sort((x, y) => best(y) - best(x)).slice(0, GEN_TEAM_MAX), props: props.sort((x, y) => best(y) - best(x)).slice(0, GEN_PROP_MAX) };
+  }
+  /** The panel's own lines of a reading as Claude's lists (for tagBets, stampLive0, markClosing). */
+  const genPred = g => ({ team_picks: g?.team || [], player_props: g?.props || [] });
   /** What opens under a player on the Projections tab. */
   function playerPropsHtml(pl, p, rec) {
     const sport = rec?.sport || cur.sport, mine = (p.player_props || []).filter(t => samePl(t.player, pl.player));
@@ -9849,13 +10210,16 @@ Answer with the JSON object described by the response format.`;
     const TP = sorted(p.team_picks), PP = sorted(p.player_props);
     const nm = namesOf(r), whole = t => !PART_MARKET.test(String(t.market || '').toLowerCase()) && !countsOf(t); // the whole game, in points / goals
     const isSpread = t => whole(t) && /spread|handicap|run ?line|puck ?line/i.test(t.market), isTotal = t => whole(t) && /total|over|under/i.test(t.market) && !/team total/i.test(t.market) && !(teamOf(t, nm) || sideIn(t.market, nm));
+    const held = f => { let x = f.into; for (let i = 0; i < 4 && x && !TP.show.includes(x); i++) x = TP.folded.find(g => g.t === x)?.into || null; return x && TP.show.includes(x) ? x : null; }; // (the shown row a folded one went into, through a fold of a fold)
     const tile = (k, test) => {
-      const t = TP.show.find(test);
+      const t = TP.show.find(test) || TP.folded.filter(f => f.why !== 'closing' && test(f.t)).map(held).find(Boolean); // (1.28 review: its own row folded into another of the same bet — a moneyline's + handicap holding the spread's rung — the tile shows the row that holds it, never nothing)
       if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = cur.game && playedOut(cur.game) ? liveOf(t, false)?.done : null; return tileHtml(k, `${stateMark(fin)}${esc(pickShown(t.market, pk))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
       return TP.hidden.some(test) ? tileHtml(k, '<span class="dim">coin flip</span>') : '';
     };
-    const tiles = [
-      tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && d ? stateMark((sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(p.winner?.team)} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
+    const W = winnerShown(r, TP), tiles = [
+      W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(cur.game && playedOut(cur.game) ? liveOf(W.t, false)?.done : null)}${esc(W.txt)} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
+        : W && W.kind === 'flip' ? tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(W.lean)}</div>`)
+        : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && d ? stateMark((sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(p.winner?.team)} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
       tile('Spread', isSpread), tile('Total', isTotal),
     ].join('');
     const gr = r.graded && !r.graded.void ? r.graded : null;
@@ -9873,12 +10237,12 @@ Answer with the JSON object described by the response format.`;
         + (gr.picks || []).map(x => `<div class="row${x.result === 'win' ? ' s-won' : x.result === 'loss' ? ' s-lost' : ''}"><div class="pick"><span class="lbl">${icon[x.result] || ''}<span class="dim">${esc(x.market)}</span><b>${esc(x.pick)}</b></span><span class="conf ${Number.isFinite(+x.confidence) ? confClass(+x.confidence) : 'dim'}">${Number.isFinite(+x.confidence) ? gradeHtml(+x.confidence) : ''}</span></div>${x.actual ? `<div class="why">Actual: ${esc(x.actual)}</div>` : ''}</div>`).join('')
         + ((gr.misses || []).length ? `<div class="sec">Why the misses missed</div>` + gr.misses.map(x => `<div class="row"><div class="pick"><span class="lbl"><b>${esc(x.pick)}</b></span><span class="conf small ${x.flagged === 'yes' ? 'c-mid' : x.flagged === 'partly' ? 'c-lo' : 'loss'}">${x.flagged === 'yes' ? 'flagged in risks' : x.flagged === 'partly' ? 'partly flagged' : 'not flagged'}</span></div><div class="why">Underestimated: ${esc(x.underestimated)}</div>${x.reading ? `<div class="why">Would have warned: <b>${esc(x.reading)}</b></div>` : ''}${x.add ? `<div class="why">A reading to add: ${esc(x.add)}</div>` : ''}</div>`).join('') : '')
         + (projs.length ? `<div class="sec">Projections vs actual <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· biggest misses first</span></div><div class="tbl"><table><thead><tr><th>Player</th><th>Stat</th><th>Proj</th><th>Actual</th><th>Diff</th></tr></thead><tbody>${projs.map(x => `<tr><td>${esc(x.player)}</td><td>${esc(x.stat)}</td><td>${esc(+(+x.projected).toFixed(1))}</td><td>${esc(+(+x.actual).toFixed(1))}</td><td class="${x.projected - x.actual > 0 ? 'under' : 'over'}">${x.projected - x.actual > 0 ? '+' : ''}${(x.projected - x.actual).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>` : '')
-        + tablesHtml(gr.tables, r);
+        + tablesHtml(gr.tables, r) + genResHtml(gr.gen);
     } else
     if (view.tab === 'team') {
-      body = `<div class="lead">${esc(p.summary)}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + boardBlockHtml(r) + (TP.show.length ? TP.show.map(t => teamRow(t, planT)).join('') : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show);
+      body = `<div class="lead">${esc(p.summary)}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + boardBlockHtml(r) + (TP.show.length ? TP.show.map(t => teamRow(t, planT)).join('') : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show) + genHtml(r, false);
     } else if (view.tab === 'props') {
-      body = asOf + (PP.show.length ? PP.show.map(t => propRow(t, planP)).join('') : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show);
+      body = asOf + (PP.show.length ? PP.show.map(t => propRow(t, planP)).join('') : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
     } else if (view.tab === 'players') {
       const list = p.player_projections || [];
       const labels = [];
@@ -10012,6 +10376,7 @@ Answer with the JSON object described by the response format.`;
         ...['pre', 'live'].map(k => (pj[k] ? `<div class="why">${esc(pj[k].short)}${k === 'pre' && ownRg && Math.abs(rf - 1) > 0.04 ? ` → safer prop lines and the panel's own lines use ${rf > 1 ? 'wider' : 'narrower'} ranges (×${rf.toFixed(2)})` : ''}</div>` : '')),
         rg.n ? `<div class="why">Stat ranges caught ${pct(rg.in, rg.n)}% of actual values (the reviews' samples, aim 80%, n=${rg.n}) · ${pct(rg.below, rg.n)}% below · ${pct(rg.above, rg.n)}% above${!ownRg && Math.abs(rf - 1) > 0.04 ? ` → safer prop lines use ${rf > 1 ? 'wider' : 'narrower'} ranges (×${rf.toFixed(2)})` : ''}</div>` : '',
         ...tableLines(L).map(x => `<div class="why">${esc(x.short)}</div>`),
+        (gl => (gl ? `<div class="why">${esc(gl)}</div>` : ''))(genRecLine(L)),
         scal.length ? `<div class="why">Script safer lines: ${scal.map(b => `said ${b}% → hit ${pct(L.calibScript[b].hit, L.calibScript[b].n)}% (${Math.round(L.calibScript[b].n)})`).join(' · ')}</div>` : '',
         shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, per kind of market once it has ${CAL_MIN} graded picks of its own, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">Confidence correction starts once a 5-point confidence band has ${CAL_MIN} graded picks.</div>`,
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
@@ -10142,6 +10507,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'record') { view.record = true; render(); }
     else if (a === 'flips') { view.showFlips = !view.showFlips; render(); }
     else if (a === 'pl') { const k = t.dataset.k || ''; if (view.plOpen.has(k)) view.plOpen.delete(k); else view.plOpen.add(k); render(); } // (a player's props opened / closed on the Projections tab)
+    else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'risk') { // a pick's risk unfolded / folded — no re-render (the ticking lines and the scroll stay as they are)
       const k = t.dataset.k || '', box = t.closest('.rkf'), on = !view.riskOpen.has(k);
       if (on) { view.riskOpen.add(k); if (view.riskOpen.size > 300) view.riskOpen.delete(view.riskOpen.values().next().value); } else view.riskOpen.delete(k);
@@ -10317,6 +10683,7 @@ Answer with the JSON object described by the response format.`;
       if (!liveG || fracRaw > 0.1) for (const t of [...(res.pred.team_picks || []), ...(res.pred.player_props || [])]) for (const [k, rk] of [['confidence', 'raw_confidence'], ['alt_confidence', 'raw_alt_confidence']]) if (+t[k] > 95) { if (t[rk] == null) t[rk] = +t[k]; t[k] = 95; }
       fillAlts(res.pred, sport, data.label, T, frac, undefined, names);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
+      try { winAlts(res.pred, sport, T, support, needs, names); } catch (e) { noteOnce('The winner\'s safer line could not be made', errLine(e)); } // (1.28: the reading's winner in the red gets a winner-type line at your bar or above)
       calibrateScriptAlts(res.pred, sport, undefined, support);
       // 3) the last word: never surer than the script's own price (2nd looks and safer lines included); soccer picks that need a goal ≤ 88%
       priceCheck(res.pred, sport, support, needs);
@@ -10330,6 +10697,15 @@ Answer with the JSON object described by the response format.`;
       // 5) one row per bet: the panel folds the same pick under another name, other rungs of a ladder and the other side of a market into the strongest row
       tagBets(res.pred, names, sport);
       if (liveG) markClosing(res.pred, sport, recNow, fracRaw);
+      // 5b) 1.28: the panel's own lines from this reading's own projections (genLines) — priced at the reading's moment with this game's own
+      //     box lent, as stampLive0 below does; kept as the reading's `gen`, never in its picks
+      let gen = null;
+      { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds }, box = data.stats?.playerBoxScores;
+        Object.assign(cur, { liveBox: box || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: sameGame ? cur.preds : predsThen });
+        try {
+          gen = genLines(res.pred, { sport, names, live: liveAt, T, fracRaw, support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box) });
+          if (gen) { const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
+        } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } finally { Object.assign(cur, keep); } }
       // 6) the live % starts where each pick was made: the tracker's own price at this moment is kept with it (stampLive0 / anchorLive).
       //    This game's own box is lent for it even when a live check read a newer one meanwhile.
       { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
@@ -10342,6 +10718,7 @@ Answer with the JSON object described by the response format.`;
         earlier: kind !== 'pre' && prevIn ? [snapEarlier(prevIn), ...(prevIn.earlier || [])].filter(Boolean).slice(0, 3) : [], usedRecord: getLearn(sport).games, cost: res.cost, model: res.model, truncated: res.truncated, lines: { spread: game.pointSpread, total: game.overUnder },
         briefChars: briefing.length, label: data.label, sport, live: liveAt, facts0: liveG ? (() => { try { const F0 = finalFacts(sport, now, data.stats, names, null); return { ppg: F0.ppg || null, hr: F0.hr || null, reds: F0.reds || null }; } catch { return null; } })() : null, sections: briefSections(briefing, sideWords(names, [data.game?.awayTeam?.key, data.game?.homeTeam?.key, data.game?.awayTeam?.name, data.game?.homeTeam?.name]), INDIVIDUAL.has(sport) ? 'PLAYER' : 'TEAM') };
       if (o.extra) Object.assign(out, o.extra); // (1.28: the background's auto / autoWith)
+      if (gen) out.gen = gen; // (1.28: the panel's own lines — outside pred)
       if (o.beforeSave && o.beforeSave(out)) return null; // (1.28: the background's last look — a pre-game reading saved meanwhile stands)
       gs(ck + SLOT_KEYS[kind], out);
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
@@ -10656,7 +11033,8 @@ Answer with the JSON object described by the response format.`;
       const anyProps = recs.some(r => r && (shownOf(r.pred).some(x => x[1]) || (r.earlier || []).some(e => e.pred?.player_props?.length)));
       const anyPart = recs.some(r => r && shownOf(r.pred).some(([t, isP]) => gameWindow(`${t.market} ${t.pick} ${t.alt_pick || ''}`.toLowerCase(), cur.watch.sport, r, 1) || (!isP && (countsOf(t) || teamStatAlts(t.market || '')))));
       const projTab = view.open && view.tab === 'players' && !INDIVIDUAL.has(watch.sport) && ['team_stats', 'player_projections', 'period_points'].some(k => (cur.data?.pred?.[k] || []).length) && !(Date.now() - (+cur.boxAt || 0) < PROJ_GAP); // (1.28: the Projections tab's live numbers come from the same box — the one read a minute; for the tab alone never sooner than 45 s after the last, so opening the tab — projWake — adds no second read within the minute)
-      if (rec && isLive(game) && (anyProps || anyPart || watch.sport === 'soccer' || projTab)) { // soccer: the box also carries tonight's xG, red cards and substitutions, which every goal pick's live price uses
+      const anyGen = recs.some(r => r?.gen && ((r.gen.team || []).length || (r.gen.props || []).length)); // (1.28: the panel's own lines are followed live from the same box — still one read a minute)
+      if (rec && isLive(game) && (anyProps || anyPart || anyGen || watch.sport === 'soccer' || projTab)) { // soccer: the box also carries tonight's xG, red cards and substitutions, which every goal pick's live price uses
         const boxAt = Date.now(), st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
         if (!mine() || !cur.watch || cur.watch.id !== watch.id) return;
         if (st) cur.boxAt = boxAt;
@@ -11297,7 +11675,8 @@ Answer with the JSON object described by the response format.`;
     const each = games.map(g => {
       const p = g.rec && g.rec.pred, w = p && p.winner, wp = w ? +w.win_probability : NaN, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? ` · ${esc(A || '')} ${Math.round(+pp.away)}-${Math.round(+pp.home)} ${esc(H || '')}` : '';
-      const what = g.rec ? `${w && w.team ? `${esc(w.team)}${Number.isFinite(wp) ? ` <span class="${confClass(wp)}">${gradeHtml(wp)}</span>` : ''}` : ''}${score}` : `<span class="dim">${esc(g.state)}</span>`;
+      const W = g.rec ? winnerShown(g.rec) : null; // (1.28: a winner in the red shows its winner-type line, or a coin flip)
+      const what = g.rec ? `${W && W.kind === 'row' ? `${esc(W.txt)} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(W.lean)}</span>` : w && w.team ? `${esc(w.team)}${Number.isFinite(wp) ? ` <span class="${confClass(wp)}">${gradeHtml(wp)}</span>` : ''}` : ''}${score}` : `<span class="dim">${esc(g.state)}</span>`;
       return `<div class="row"><div class="pick"><span class="lbl"><b>${lbl(g)}</b><span class="dim">${g.start ? esc(bgTime(g.start)) : ''}</span></span><span>${what}</span></div></div>`;
     }).join('');
     return `<div class="sec">Games starting at ${esc(groupTime(G))} · ${esc(String(G.sport || '').toUpperCase())}</div>${boardProgHtml(boardProgress(G, games, cur.key))}
@@ -11326,7 +11705,7 @@ Answer with the JSON object described by the response format.`;
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
-    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear();
+    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.genAll.clear();
     gs('lastGame', { id: hit.id, sport: hit.sport });
     mount(); render(); run(false);
   }
