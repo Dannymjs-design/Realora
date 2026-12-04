@@ -85,6 +85,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // the NHL's feed found and its lag learnt: the title says whose clock it is
   let g1 = null; for (let k = 0; k < 40; k++) { g1 = await grab(); if (/the NHL's own feed — Real's scoreboard ~[5-7] s behind it|moved on ~[5-7] s to the outside clock's time/.test(g1.title || '')) break; await sleep(2000); }
   check('the game found on the NHL\'s own list, and Real\'s scoreboard learnt to run ~6 s behind it — the LIVE clock\'s title says whose clock it is', /the NHL's own feed — Real's scoreboard ~[5-7] s behind it|moved on ~[5-7] s to the outside clock's time/.test(g1.title || ''), g1.title);
+  check('…and goes on with the LIVE line\'s own title — the score and when it was read (1.21) — never hiding it', / · read at \d/.test(g1.title || ''), g1.title);
   await sleep(1500);
   const g2 = await grab();
   check('…the LIVE clock follows the NHL\'s (the true clock, within 1.5 s) — not Real\'s scoreboard, 6 s behind', Math.abs(secs(g2.head) - g2.truth) <= 1.5 && g2.real - secs(g2.head) >= 4, { head: g2.head, truth: g2.truth.toFixed(1), realShows: g2.real });
