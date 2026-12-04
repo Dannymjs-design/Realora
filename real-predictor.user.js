@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.29.0
+// @version      1.29.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -9201,6 +9201,9 @@ Answer with the JSON object described by the response format.`;
     .lgr>*{position:absolute;left:calc(var(--x)*100%)} .lgb{top:-2px;bottom:-2px;width:calc(var(--w)*100%);min-width:3px;border-radius:4px;background:rgba(236,238,242,.24)}
     .lgt{top:-4px;height:11px;border-left:1.5px solid var(--dim)} .lgt::after{content:attr(data-n);position:absolute;top:12px;left:0;transform:translateX(calc(var(--x)*-100%));font-size:9.5px;line-height:1;color:var(--mute);white-space:nowrap}
     .lgd{top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--txt);box-shadow:0 0 0 2px var(--card)}
+    .lg{cursor:crosshair;touch-action:pan-y} .lb{cursor:help} .lgx{top:-6px;height:15px;margin-left:-0.5px;border-left:1px dashed var(--txt);opacity:.8;pointer-events:none}
+    .lgpop{position:fixed;z-index:2147483001;max-width:300px;min-width:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px 7px;font-size:12px;line-height:1.45;color:var(--txt);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none}
+    .lgpop .pph{font-weight:650;margin-bottom:4px} .lgpop .ppr{display:flex;gap:8px} .lgpop .ppk{flex:none;width:64px;color:var(--dim)} .lgpop .pps{font-size:13px;margin:0 0 4px} .lgpop .ppl{margin-top:5px;font-size:10.5px;color:var(--mute)}
     .chip { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; border: 1px solid currentColor; }
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
@@ -10884,7 +10887,6 @@ Answer with the JSON object described by the response format.`;
    * the gauge's scale is fixed at the render, so nothing jitters. Baseball (no clock) and lines that don't tick: the band at the read.
    * Display only — nothing about how a pick is priced or projected changes. */
   const BAND_Z = 1.2815516; // (the 10th and the 90th)
-  const BAND_TIP = 'where it is likely to end — 8 times in 10, from the reading\'s own numbers and the time left';
   /** The 10th (p 0.1) or 90th (0.9) of a Poisson count with mean lam. */
   function poisQ(lam, p) {
     if (!(lam > 0)) return 0;
@@ -10934,7 +10936,7 @@ Answer with the JSON object described by the response format.`;
   /** " · likely 19–29" after the projection (liveNumsHtml; it moves with its line's gauge, gaugeHtml). */
   function bandHtml(n0) {
     const m = calmOf(n0); if (!m) return '';
-    return `<span class="lb" title="${esc(BAND_TIP)}"> · likely <span class="lbv">${esc(bandTxt(m.n, m.b))}</span></span>`;
+    return `<span class="lb"> · likely <span class="lbv">${esc(bandTxt(m.n, m.b))}</span></span>`; // (1.29.1: no native title — hovering the words shows the gauge's card, popHtml)
   }
   /** The gauge's fixed scale: every value the band, the line and the projection can take from the read to the end of the stretch, with a margin.
    *  A count's band only shrinks toward what it has (the hull: what it has to the band's top at the read); a margin's low end can dip below
@@ -10955,8 +10957,8 @@ Answer with the JSON object described by the response format.`;
     const m = calmOf(n0); if (!m) return '';
     const { n, b } = m, [a, z] = gaugeScale(n, b), P = v => gaugeAt(v, a, z), L = +n.line, hasL = n.line != null && Number.isFinite(L), mar = n.kind === 'margin';
     const lineTxt = !hasL ? '' : n.tick != null && n.tick !== '' ? String(n.tick) : mar ? bandSigned(Math.round(L * 100) / 100) : tickTxt(L); // (the tick's words: what the line is — trackPick0's nums.tick; a quarter line is never rounded)
-    const tip = `the shaded part: where ${mar ? `${n.who ? `${n.who}'s` : 'the'} margin` : 'it'} is likely to end (8 times in 10)${hasL ? ` · the tick: ${mar && n.tickWhat ? n.tickWhat : `the line, ${lineTxt}`}` : ''} · the dot: where it is projected to end`;
-    return `<span class="lg"${bandData(n)} data-a="${gf(a)}" data-z="${gf(z)}" title="${esc(tip)}" aria-hidden="true"><span class="lgr"><span class="lgb" style="--x:${gf(P(b[0]))};--w:${gf(P(b[1]) - P(b[0]))}"></span>${hasL ? `<span class="lgt" style="--x:${gf(P(L))}" data-n="${esc(lineTxt)}"></span>` : ''}<span class="lgd" style="--x:${gf(P(+n.have + (+n.more || 0)))}"></span></span></span>`;
+    const pd = ` data-act="gz" data-l="${hasL ? gf(L) : ''}" data-dr="${esc(n.dir || '')}" data-ln="${esc(lineTxt)}" data-tw="${esc(mar && n.tickWhat ? n.tickWhat : '')}" data-ht="${esc(n.haveTxt || '')}" data-lf="${esc(n.leftTxt || '')}"`; // (1.29.1: what the card says when the pointer moves along the gauge — popHtml; no native title: the card says what each part is)
+    return `<span class="lg"${bandData(n)} data-a="${gf(a)}" data-z="${gf(z)}"${pd} aria-hidden="true"><span class="lgr"><span class="lgb" style="--x:${gf(P(b[0]))};--w:${gf(P(b[1]) - P(b[0]))}"></span>${hasL ? `<span class="lgt" style="--x:${gf(P(L))}" data-n="${esc(lineTxt)}"></span>` : ''}<span class="lgd" style="--x:${gf(P(+n.have + (+n.more || 0)))}"></span></span></span>`;
   }
   const calmKids = new WeakMap(); // a band's or gauge's numbers and parts, read once (as tickKids)
   /** Between reads (tickLive): each ticking gauge's band and dot, and its line's band text, move with the time left — written only when their
@@ -10973,7 +10975,7 @@ Answer with the JSON object described by the response format.`;
       const x = tickAt(k.s, k.n.have, k.n.more, run), r = k.s > 0 ? x.left / k.s : 0, step = k.n.spread.d === 'e' ? 200 : 500, rq = Math.round(r * step) / step; // (a score band of the low-scoring sports convolves its plays: worked out a little less often)
       // (1.29 final review, round 3: a level line past the point where a redraw's test would drop its band — lvc — shows none, as a redraw
       //  then does: never "likely BOS 0" at 2-2 between redraws; lvf — narrowed no further than a redraw's test was run for)
-      const hide = k.c > 0 && rq < k.c;
+      const hide = k.c > 0 && rq < k.c; k.x = x;
       if (hide !== k.hid) { k.hid = hide; for (const e of [el, k.lb]) if (e && e.style) e.style.display = hide ? 'none' : ''; }
       if (hide) continue;
       const rb = Math.max(rq, k.f);
@@ -10983,6 +10985,143 @@ Answer with the JSON object described by the response format.`;
       if (k.b && Number.isFinite(k.a) && Number.isFinite(k.z)) { const x0 = gaugeAt(k.band[0], k.a, k.z), w = gaugeAt(k.band[1], k.a, k.z) - x0, bx = `${gf(x0)}|${gf(w)}`; if (bx !== k.bx) { k.b.style.setProperty('--x', gf(x0)); k.b.style.setProperty('--w', gf(w)); k.bx = bx; } }
       if (k.dot && Number.isFinite(k.a) && Number.isFinite(k.z)) { const dx = gf(gaugeAt(x.proj, k.a, k.z)); if (dx !== k.dx) { k.dot.style.setProperty('--x', dx); k.dx = dx; } }
     }
+    popTick(); // (1.29.1: the hover card, in the same frame)
+  }
+  /* 1.29.1 — moving along the gauge: an alt line for the pick at each point (the user, watching a basketball game on 1.29: "I see you
+   * added a bar for the live projection can we have a hover feature?" — "i was thinking of a moving through the bar type of hover" — "when
+   * scrolling through the bar with the cursor it should show like alt line for that pick then the rest of the info on that card can stay").
+   * Moving the pointer along a live line's gauge reads the bar as a ladder of alt lines for that same pick: the half-point line under the
+   * pointer (the pick's own line when the pointer is within a few pixels of its tick), written the way the pick is ("Over 12.5", a rung
+   * "13+", a spread "CLE −9.5"), a marker on the bar where that line sits, and a small card: what that line needs from now (how many more
+   * in the time left, at what pace beside the pace projected; for a spread, by how much the side must win or may lose), the projection
+   * past or short of it, where it sits against the likely range (8 times in 10), and whether it is safer or harder than the pick's own
+   * line — then, as before, where the line stands now, the time left and the clock. The card runs with the clock as the line does (the
+   * projection, the range and the time left move under a still pointer). Hovering the line's "likely …" words shows the line as a whole. A
+   * tap or click pins the card at that alt line (a touch screen has no hover: a finger drags along the bar), a click anywhere else lets it
+   * go; it follows its line across the live re-draws. Never a % — a ladder of lines priced live would be the "% to hit now" 1.22 took
+   * away — and no colours of a grade or a tone. Display only: no alt line is saved, graded or sent anywhere. */
+  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, drag: false, touchAt: 0 };
+  let popClock = null, popDocOn = false; // (tickLive's clock this frame; the page's click listener added once)
+  const POP_SNAP = 6; // (px: the pointer this close to the pick's own line's tick reads that line itself)
+  /** The gauge a hovered or tapped element belongs to: the gauge itself, or the one beside its line's "likely …" words. */
+  const gaugeOf = t => {
+    if (!t || typeof t.closest !== 'function') return null;
+    const g = t.closest('.lg'); if (g && g.dataset && g.dataset.act === 'gz') return g;
+    const lb = t.closest('.lb'); if (!lb || !lb.classList || typeof lb.classList.contains !== 'function' || !lb.classList.contains('lb')) return null;
+    for (let p = lb.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) { const x = p.querySelector && p.querySelector('.lg'); if (x && x.dataset && x.dataset.act === 'gz') return x; }
+    return null;
+  };
+  /** The value under the pointer: the gauge's scale (data-a / data-z) read at its x. */
+  const gaugeVal = (g, clientX) => { if (!g || typeof g.getBoundingClientRect !== 'function' || !Number.isFinite(clientX)) return null; const r = g.getBoundingClientRect(), a = +g.dataset.a, z = +g.dataset.z; if (!r || !(r.width > 0) || !Number.isFinite(a) || !Number.isFinite(z)) return null; const f = Math.max(0, Math.min(1, (clientX - r.left) / r.width)); return a + f * (z - a); };
+  /** A gauge's place among the panel's gauges and what line it is (to find it again after a re-draw). */
+  const popSig = g => { const d = g.dataset, all = ui?.body ? [...ui.body.querySelectorAll('.lg')] : []; return `${all.indexOf(g)}|${d.k}|${d.w}|${d.l}|${d.dr}|${d.ln}|${d.tw}`; };
+  const popFind = sig => {
+    if (!ui?.body || !sig) return null;
+    const all = [...ui.body.querySelectorAll('.lg')], [i, ...id] = sig.split('|'), key = id.join('|'), same = g => { const d = g.dataset; return `${d.k}|${d.w}|${d.l}|${d.dr}|${d.ln}|${d.tw}` === key; };
+    if (all[+i] && same(all[+i])) return all[+i];
+    const m = all.filter(same); return m.length === 1 ? m[0] : null;
+  };
+  /** The alt line under the pointer (raw: the value there): the pick's own line within POP_SNAP pixels of its tick, else the half-point
+   *  line nearest the pointer. { v, own }. */
+  function popAlt(g, raw) {
+    const d = g.dataset, L = d.l !== '' && Number.isFinite(+d.l) ? +d.l : null, a = +d.a, z = +d.z;
+    const r = typeof g.getBoundingClientRect === 'function' ? g.getBoundingClientRect() : null, pxPer = r && r.width > 0 && z > a ? r.width / (z - a) : 0;
+    if (L != null && Math.abs(L - raw) * pxPer <= POP_SNAP) return { v: L, own: true };
+    const v = Math.round(raw - 0.5) + 0.5;
+    return { v, own: L != null && Math.abs(v - L) < 1e-9 };
+  }
+  /** The card's words for a gauge: its line's numbers now (k.x — this frame's clock and projection; k.band — this frame's likely range),
+   *  or at the render for a gauge that doesn't tick (baseball); with alt (popAlt: the alt line under the pointer) that alt line. */
+  function popHtml(g, k, alt = null) {
+    const d = g.dataset; let sp = null; try { sp = JSON.parse(d.q || 'null'); } catch { /* none */ }
+    const n = { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, mar = n.kind === 'margin', tick = k && k.x && d.t === '1';
+    const band = tick && k.band ? k.band : bandOf(n, 1), proj = tick ? k.x.proj : n.have + n.more, left = tick ? k.x.left : null;
+    if (!band || !Number.isFinite(proj) || !Number.isFinite(n.have)) return '';
+    const L = d.l !== '' && Number.isFinite(+d.l) ? +d.l : null, over = d.dr !== 'under', f1 = v => bandNum(Math.round(v * 10) / 10), who = n.who ? `${n.who} ` : '';
+    const vTxt = v => (mar ? `${who}${bandSigned(Math.round(v * 10) / 10)}` : f1(v));
+    const own = mar ? d.tw || `${who}${d.ln}` : `${over ? 'Over' : 'Under'} ${d.ln || (L != null ? bandNum(L) : '')}`.trim();
+    let what = ''; try { const lb = g.closest('.row')?.querySelector(':scope > .pick .lbl'); if (lb) { const c2 = lb.cloneNode(true); for (const x of c2.querySelectorAll('.badge2, .res, .mk, .leandot, .conf')) x.remove(); what = [...c2.childNodes].map(x => x.textContent).join(' ').replace(/\s+/g, ' ').replace(/^[✓✗=–\s]+/, '').trim().slice(0, 90); } } catch { /* the line's own words */ }
+    const head = what && !mar ? `${what}${what.includes(own) ? '' : ` · ${own}`}` : own; // (the pick as its card names it: "CLE Threes (made) · alt Over 10.5")
+    const leftTxt = left != null ? `${clockTxt(left)} left` : d.lf || '';
+    const nowTxt = d.ht || (mar ? `${who}${bandSigned(n.have)}` : `${n.have} so far`);
+    const come = proj - n.have, mins = left != null ? left / 60 : null;
+    const c = tick && cur.game && isLive(cur.game) ? popClock : null, w = c ? clockWho(c) : ''; // (this frame's clock, as tickLive took it — none while the live lines are paused)
+    const clockLine = w ? `clock ${c.stopped ? 'stopped' : 'running'} · ${w}` : '';
+    const rowsHtml = rows => rows.map(([a, b]) => `<div class="ppr"><span class="ppk">${a}</span><span>${b}</span></div>`).join('');
+    const pin = pop.pin ? ' · tap elsewhere to close' : '';
+    const rangeWhere = v => (v < band[0] - 1e-9 ? 'below the likely range' : v > band[1] + 1e-9 ? 'above the likely range' : 'inside the likely range');
+    if (alt && Number.isFinite(alt.v)) { // ── the alt line under the pointer
+      const X = alt.v, rows = [], ownTxt = mar ? d.tw || `${who}${d.ln}` : `${over ? 'Over' : 'Under'} ${d.ln || (L != null ? bandNum(L) : '')}`.trim();
+      const hTxt = v => { const x = -v, r = Math.round(Math.abs(x) * 100) / 100; return `${who}${x > 0 ? '+' : x < 0 ? '−' : ''}${bandNum(r)}`; }; // (a spread as the pick writes it: the picked side's handicap)
+      const rung = !mar && over && /\+$/.test(d.ln || ''), altTxt = alt.own ? (mar ? (d.tw || '').split(' — ')[0] || hTxt(X) : ownTxt) : mar ? hTxt(X) : rung && Number.isInteger(X - 0.5) ? `${X + 0.5}+` : `${over ? 'Over' : 'Under'} ${bandNum(X)}`;
+      const top = `${alt.own ? "Your pick's line" : 'Alt line'} <b>${esc(altTxt)}</b>`;
+      let need;
+      if (mar) { const m = Math.floor(X) + 1; need = m > 0 ? `${who}must win by ${m}+` : m === 0 ? `${who}must not lose` : `${who}can lose by up to ${-m}`; const fr = Math.floor(X - n.have) + 1; need += fr > 0 ? ` — must outscore the other side by ${fr}+ from here` : fr === 0 ? ' — must not be outscored from here' : ` — can be outscored by up to ${-fr} from here`; }
+      else if (over) { const m = Math.floor(X - n.have) + 1; need = m > 0 ? `needs ${m} more` : `already past it (has ${bandNum(n.have)})`; }
+      else { const m = Math.ceil(X - n.have) - 1; need = m >= 0 ? `room for ${m} more` : `already over it (has ${bandNum(n.have)})`; }
+      if (leftTxt) need += left != null ? ` · ${clockTxt(left)} left` : ` · ${leftTxt}`;
+      rows.push(['From now', esc(need)]);
+      if (!mar && over) { const m = Math.floor(X - n.have) + 1; if (m > 0 && come > 0 && mins > 0.5) { const ten = Math.max(m, come) / mins < 0.5, u = x => (ten ? (10 * x) / mins : x / mins).toFixed(ten ? 1 : 2); rows.push(['Pace', `needs ${u(m)} ${ten ? 'per 10 min' : 'a minute'} · projected ${u(come)}`]); } } // (one unit for both: a minute, or per 10 minutes for the slower counts — threes, rebounds a side, goals)
+      { const dp = proj - X, a = Math.abs(dp) < 0.05 ? 0 : Math.abs(dp), won = mar || over ? dp > 0 : dp < 0;
+        rows.push(['Projected', `${esc(vTxt(proj))} — ${!a ? 'right on it' : `${f1(a)} ${won ? (mar ? 'clear of it' : over ? 'past it' : 'under it') : (mar ? 'short of it' : over ? 'short of it' : 'over it')}`}`]); }
+      { const lo = band[0], hi = band[1], up = mar || over;
+        const w = X < lo ? (up ? 'the whole range clears this line' : 'the whole range is over this line') : X > hi ? (up ? 'none of the range reaches this line' : 'the whole range stays under this line') : 'this line is inside it';
+        rows.push(['Likely', `${esc(bandTxt(n, band))} — ${w} <span class="dim">(8 times in 10)</span>`]); }
+      if (L != null && !alt.own) { const dv = X - L, a = Math.abs(dv), safer = (mar || over) ? dv < 0 : dv > 0; rows.push(['Your pick', `${esc(ownTxt)} — this line is ${f1(a)} ${dv < 0 ? 'lower' : 'higher'}: ${safer ? 'safer' : 'harder'}`]); }
+      const sum = [`Now ${nowTxt}`, leftTxt, clockLine].filter(Boolean).join(' · ');
+      return `<div class="pph">${esc(head)}</div><div class="pps">${top}</div>${rowsHtml(rows)}<div class="ppl">${esc(sum)} · an alt line for this pick, read off the bar — not priced, not one of the reading's picks${pin}</div>`;
+    }
+    // ── the line as a whole (its "likely …" words, or a gauge pinned without a point)
+    const rows = [];
+    rows.push(['Now', `${esc(nowTxt)}${leftTxt ? ` · ${esc(leftTxt)}` : ''}`]);
+    let rel = '';
+    if (L != null) { const dv = proj - L, a = Math.abs(dv) < 0.05 ? 0 : Math.abs(dv); rel = !a ? 'right on the line' : mar ? (dv > 0 ? `${f1(a)} clear of what it needs` : `${f1(a)} short of what it needs`) : over ? (dv > 0 ? `${f1(a)} past the line` : `${f1(a)} short of the line`) : dv < 0 ? `${f1(a)} under the line` : `${f1(a)} over the line`; }
+    rows.push(['Projected', `<b>${esc(vTxt(proj))}</b>${rel ? ` — ${rel}` : ''}`]);
+    rows.push(['Likely', `${esc(bandTxt(n, band))} <span class="dim">(8 times in 10)</span>`]);
+    if (L != null) rows.push([mar ? 'Needs' : 'Line', `${esc(mar ? d.tw || d.ln : d.ln || bandNum(L))} — ${rangeWhere(L)}`]);
+    const sw = (band[1] - band[0]) / 2; if (sw > 0) rows.push(['Swing', `about ±${f1(sw)} is normal from here`]);
+    if (L != null) {
+      const need = mar || over ? Math.floor(L - n.have) + 1 : Math.ceil(L - n.have) - 1; // (whole numbers: an Over 22.5 at 14 needs 9; an Under 22.5 has room for 8; a margin must end past its line)
+      const comeTxt = mar ? `projected to ${come < -0.05 ? 'give up' : 'gain'} ${f1(Math.abs(come))}` : `${f1(Math.max(0, come))} more projected`;
+      const needTxt = mar ? (need > 0 ? `must gain ${need}` : `can give up ${-need}`) : over ? (need > 0 ? `needs ${need} more` : 'already past it') : need >= 0 ? `room for ${need} more` : 'already over it';
+      rows.push(['To come', `${needTxt} · ${comeTxt}`]);
+      if (!mar && need > 0 && come > 0 && mins > 0.5) { const ten = Math.max(need, come) / mins < 0.2, u = v => (ten ? (10 * v) / mins : v / mins).toFixed(2); rows.push(['Pace', `needs ${u(need)} ${ten ? 'per 10 min' : 'a minute'} · projected ${u(come)}`]); }
+    }
+    if (w) rows.push(['Clock', `${c.stopped ? 'stopped · ' : 'running · '}${esc(w)}`]);
+    return `<div class="pph">${esc(head)}</div>${rowsHtml(rows)}<div class="ppl">move along the bar to read any point · the shaded part: where it is likely to end, 8 times in 10 · the tick: the line · the dot: projected${pin}</div>`;
+  }
+  function popEnsure() { if (pop.el && pop.el.isConnected) return pop.el; const w = ui?.card?.parentElement; if (!w || !document?.createElement) return null; const el = document.createElement('div'); el.className = 'lgpop'; el.style.display = 'none'; el.setAttribute('role', 'tooltip'); w.appendChild(el); pop.el = el; pop.html = ''; pop.pos = ''; return el; }
+  /** The marker on the bar where the pointer is (a dashed line in the gauge's rail), or none. */
+  function popMark(g, x) {
+    if (!g || typeof g.querySelector !== 'function') return;
+    const rail = g.querySelector('.lgr'); if (!rail) return;
+    let m = rail.querySelector('.lgx');
+    if (x == null) { if (m) m.remove(); return; }
+    if (!m) { m = document.createElement('span'); m.className = 'lgx'; rail.appendChild(m); }
+    const s = gf(x); if (m.style.getPropertyValue('--x') !== s) m.style.setProperty('--x', s);
+  }
+  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.drag = false; if (pop.el) { pop.el.style.display = 'none'; pop.html = ''; pop.pos = ''; } }
+  function popShow(g, pin = false, cv = null) { if (!g) return; if (pop.g && pop.g !== g) popMark(pop.g, null); pop.g = g; pop.pin = !!pin; pop.sig = popSig(g); pop.cv = cv; pop.html = ''; pop.pos = ''; popTick(); }
+  /** The pointer moved along the gauge: the value under it (the card and the marker follow in this frame). */
+  function popScrub(g, clientX) { if (!g || pop.g !== g) return; const v = gaugeVal(g, clientX); if (v == null) return; pop.cv = v; popTick(); }
+  /** Each frame (tickCalm) and after a re-draw (startTick): the card's words, the marker and the card's place — written only when they change. */
+  function popTick() {
+    if (!pop.g) return;
+    try {
+      if (!pop.g.isConnected) { const g = popFind(pop.sig); if (!g) { popHide(); return; } pop.g = g; pop.pos = ''; }
+      const g = pop.g, k = calmKids.get(g), el = popEnsure(); if (!el) return;
+      if ((k && k.hid) || g.style?.display === 'none' || !view.open) { el.style.display = 'none'; pop.pos = ''; popMark(g, null); return; }
+      const a = +g.dataset.a, z = +g.dataset.z, alt = pop.cv != null && z > a ? popAlt(g, pop.cv) : null, cx = alt ? Math.max(0, Math.min(1, (alt.v - a) / (z - a))) : null; // (the marker on the alt line; a re-draw's new scale keeps the value under the pin)
+      const html = popHtml(g, k, alt); if (!html) { el.style.display = 'none'; pop.pos = ''; popMark(g, null); return; }
+      popMark(g, cx);
+      if (html !== pop.html) { el.innerHTML = html; pop.html = html; }
+      if (el.style.display === 'none') el.style.display = '';
+      const r = g.getBoundingClientRect(), vw = window.innerWidth || 800, vh = window.innerHeight || 600, pw = el.offsetWidth || 280, ph = el.offsetHeight || 160;
+      if (!r || (!r.width && !r.height) || r.bottom < 0 || r.top > vh) { el.style.display = 'none'; pop.pos = ''; return; }
+      const ax = cx != null ? r.left + cx * r.width - pw / 2 : r.left; // (centred on the marker while reading an alt line)
+      const x = Math.max(8, Math.min(vw - pw - 8, ax)), y = r.bottom + 6 + ph <= vh - 8 ? r.bottom + 6 : Math.max(8, r.top - ph - 6), pos = `${Math.round(x)}|${Math.round(y)}`;
+      if (pos !== pop.pos) { el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`; pop.pos = pos; }
+    } catch (e) { noteOnce('The gauge\'s hover card crashed', errLine(e)); popHide(); }
   }
   const fmtSigned = v => { const r = Math.abs(v) < 0.0005 ? 0 : v; return `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(3)}`; }; // (three decimals: the projection visibly moves with the clock; 1.29 review: a margin that rounds to 0 reads "+0.000", never "−0.000")
   /** "18:32.4": minutes, seconds and tenths left. */
@@ -11645,7 +11784,7 @@ Answer with the JSON object described by the response format.`;
     if (!els.length && !hc.length) return;
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
     if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
-    if (c) extUseNote(c); const stp = !!(c && c.stopped), whose = c ? clockWho(c) : ''; // (1.29: a stopped clock is dimmed; the LIVE clock's title says whose it is)
+    if (c) extUseNote(c); popClock = c; const stp = !!(c && c.stopped), whose = c ? clockWho(c) : ''; // (1.29: a stopped clock is dimmed; the LIVE clock's title says whose it is)
     const zero = !c && tickBase && cur.game && endState(cur.game, cur.sport) === 'zero' && +cur.game.period === tickBase.period; // (a bare 0:00 — a free throw at the buzzer: the period's clock is out, not unknown)
     const shown = c ? glideTo(c) : zero ? 0 : null;
     const run = (c || zero) && tickBase ? Math.max(-12, tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
@@ -11669,7 +11808,7 @@ Answer with the JSON object described by the response format.`;
   const clockWho = c => (!c ? '' : c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}${c.moved >= 0.5 ? `, moved on ~${Math.round(c.moved)} s to ${REF_TIME[c.refFrom] || "the leading clock's time"}${c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : ''}` : c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : c.behind != null ? " — level with Real's scoreboard" : ''}` : `Real's own clock${c.behind >= 0.5 ? `, moved on ~${Math.round(c.behind)} s to the outside clock's time (Real's scoreboard runs ~${Math.round(c.behind)} s behind it)` : ''}`); // (review: a source behind Real's scoreboard, moved on to its time, says so — never "level")
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
   const headClock = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
-  const startTick = () => { noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
+  const startTick = () => { if (pop.g) setTimeout(popTick, 0); noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
   /** A row's edge: ✓ / ✗ / = once settled, otherwise the colour of its grade (the reading's own number — never a live %). */
   const rowTone = (t, done) => (done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done ? ' s-mid' : ` e-${confClass(shownConf(t)).slice(2)}`);
   /** 1.22 — a pick's one main risk (the picks step takes it from the reading, risk_clear = the chance it doesn't happen) — since 1.24 folded
@@ -12317,6 +12456,21 @@ Answer with the JSON object described by the response format.`;
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
+    if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true; document.addEventListener('click', e => { if (pop.pin && host && e.target !== host) popHide(); }, true); } // (a click on the page outside the panel: the panel's own clicks reach the document as its host)
+    // (1.29.1: moving along a gauge reads that point of it — popHtml; the "likely …" words show the line as a whole; a finger drags along the bar)
+    root.addEventListener('pointermove', e => {
+      if (e.pointerType && e.pointerType !== 'mouse') { if (pop.drag && pop.g) popScrub(pop.g, e.clientX); return; }
+      if (pop.pin) return;
+      const g = gaugeOf(e.target); if (!g) return;
+      const onBar = !!(e.target.closest && e.target.closest('.lg'));
+      if (pop.g !== g) popShow(g, false, onBar ? gaugeVal(g, e.clientX) : null);
+      else if (onBar) popScrub(g, e.clientX); else if (pop.cv != null) { pop.cv = null; popTick(); }
+    });
+    root.addEventListener('pointerdown', e => { if (!e.pointerType || e.pointerType === 'mouse') return; const g = e.target.closest && e.target.closest('.lg'); if (!g) return; pop.drag = true; popShow(g, true, gaugeVal(g, e.clientX)); });
+    const dragEnd = () => { if (pop.drag) { pop.drag = false; pop.touchAt = Date.now(); } };
+    root.addEventListener('pointerup', dragEnd); root.addEventListener('pointercancel', dragEnd);
+    root.addEventListener('mouseout', e => { if (pop.pin || !pop.g) return; const from = gaugeOf(e.target), to = gaugeOf(e.relatedTarget); if (from === pop.g && to !== pop.g) popHide(); });
+    if (typeof ui.body.addEventListener === 'function') ui.body.addEventListener('scroll', () => { if (pop.g) { if (pop.pin) popTick(); else popHide(); } }, { passive: true });
     // a risk box opens below its pick, or above it when the pick sits near the bottom of the panel (the box would be cut off there)
     (document.body || document.documentElement).appendChild(host);
   }
@@ -13168,6 +13322,14 @@ Answer with the JSON object described by the response format.`;
   }
 
   function onClick(e) {
+    { const g = gaugeOf(e.target); // (1.29.1: the gauge's card — a click pins it at that point, a second click on it or a click elsewhere lets it go; a finger's tap or drag pinned it already — pointerdown)
+      if (g) {
+        if (pop.pin && pop.g === g && Date.now() - pop.touchAt < 700) return;
+        const onBar = !!(e.target.closest && e.target.closest('.lg'));
+        if (pop.pin && pop.g === g) { popHide(); if (onBar) popShow(g, false, gaugeVal(g, e.clientX)); } else popShow(g, true, onBar ? gaugeVal(g, e.clientX) : null);
+        return;
+      }
+      if (pop.pin) popHide(); }
     const t = e.target.closest('[data-tab],[data-act],[data-which]');
     if (!t) return;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }

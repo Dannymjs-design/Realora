@@ -1,0 +1,144 @@
+// 1.29.1, in a browser: moving along the gauge. The user, watching a basketball game on 1.29: "I see you added a bar for the live
+// projection can we have a hover feature?" — "i was thinking of a moving through the bar type of hover". A live NBA reading (IND @ CLE,
+// 2nd quarter) — and "when scrolling through the bar with the cursor it should show like alt line for that pick then the rest of the info
+// on that card can stay": the real mouse moving along a live line's gauge reads an alt line for the pick there ("Alt line Over 8.5": what
+// it needs from now, the projection and the range against it, safer or harder than the pick's own line, then now / the time left / the
+// clock as before), a marker where that line sits; higher lines need more; the pick's own tick reads its own line; never a %; its clock
+// runs with Real's; leaving hides it; the "likely …" words show the line as a whole; a click pins it on its line through a live re-draw,
+// a click elsewhere lets it go; a finger drags along it; no native titles doubling it; only GETs to Real.
+//   node tests/hover.js   (SHOT=<file.png> saves a screenshot of the card)
+const puppeteer = require('puppeteer');
+const fs = require('fs');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+const clock = { running: false, at: 0, left: 0 };
+const players = [['Pascal', 'Siakam', 1, 24, 7, 3.9, 1.6], ['Tyrese', 'Haliburton', 1, 19, 4, 9.1, 2.9], ['Myles', 'Turner', 1, 15, 7.2, 1.5, 1.8], ['Andrew', 'Nembhard', 1, 11, 3.1, 4.6, 1.1], ['Obi', 'Toppin', 1, 9.5, 4.1, 1.2, 0.9],
+  ['Jarrett', 'Allen', 2, 13.6, 10.2, 1.8, 0], ['Donovan', 'Mitchell', 2, 26.5, 4.5, 5.2, 3.3], ['Darius', 'Garland', 2, 20.1, 2.9, 6.8, 2.4], ['Evan', 'Mobley', 2, 18.4, 9.1, 3.2, 0.9], ['Max', 'Strus', 2, 10.2, 4, 2.6, 2.1]];
+const read = { summary: 'CLE by 6.', winner: { team: 'Cleveland Cavaliers', win_probability: 70, projected_score: 'IND 108.4 - CLE 114.2' }, projected_points: { away: 108.4, home: 114.2 },
+  period_points: [{ period: 'Q1', away: 27, home: 29 }, { period: 'Q2', away: 27.5, home: 28.5 }, { period: 'Q3', away: 27, home: 28.5 }, { period: 'Q4', away: 26.9, home: 28.2 }],
+  team_stats: [{ team: 'IND', stat: 'threes', value: 12.4, low: 8, high: 17 }, { team: 'CLE', stat: 'threes', value: 13.1, low: 9, high: 18 }, { team: 'IND', stat: 'rebounds', value: 42, low: 35, high: 50 }, { team: 'CLE', stat: 'rebounds', value: 45.5, low: 38, high: 53 },
+    { team: 'IND', stat: 'assists', value: 27, low: 21, high: 33 }, { team: 'CLE', stat: 'assists', value: 25.5, low: 20, high: 31 }, { team: 'IND', stat: 'turnovers', value: 13, low: 9, high: 18 }, { team: 'CLE', stat: 'turnovers', value: 12.4, low: 8, high: 17 }],
+  team_picks: [{ market: 'Spread', pick: 'CLE -5.5', confidence: 68, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: IND runs', risk_clear: 70 }],
+  player_props: [], player_projections: players.map(([f, l, tm, pts, reb, ast, th]) => ({ player: `${f} ${l}`, team: tm === 1 ? 'IND' : 'CLE', stats: [{ stat: 'MIN', value: 32 }, { stat: 'PTS', value: pts, low: pts * 0.6, high: pts * 1.4 }, { stat: 'REB', value: reb, low: reb * 0.5, high: reb * 1.6 }, { stat: 'AST', value: ast, low: ast * 0.4, high: ast * 1.7 }, { stat: '3FG', value: th, low: 0, high: th * 2 + 1 }] })),
+  key_factors: ['k'], risks: ['r'], poll_picks: [], market_reads: [] };
+const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
+const game = { id: 77, sport: 'nba', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(Date.now() - 50 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 32, awayTeamScore: 22, homeTeamScore: 33, isClosed: false, gameEndDateTime: null };
+const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
+const stats = () => ({ playerBoxScores: players.map(([f, l, tm, pts, reb, ast], i) => ({ teamId: tm, playerId: 10 + i, player: { firstName: f, lastName: l }, statValues: sv({ min: 13, pts: Math.round(pts / 3), reb: Math.round(reb / 3), ast: Math.round(ast / 3), '3fg': '1/3', stl: 0, blk: 0 }) })),
+  gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 20, homeTeamScore: 31 }], teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '3/11', reb: 13, ast: 6, to: 4, fts: '3/4' }) }, { teamId: 2, statValues: sv({ '3fg': '5/12', reb: 17, ast: 9, to: 3, fts: '4/5' }) }] } });
+const page = `<!doctype html><html><head><title>Pacers vs Cavaliers | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
+const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/77/sport/nba/feed',{headers:{'real-request-token':'t'+Date.now()}}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`;
+let checks = 0, wrong = 0;
+const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+(async () => {
+  const b = await puppeteer.launch({ args: ['--no-sandbox'] });
+  const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1300, hasTouch: true });
+  const errs = [], methods = new Set();
+  p.on('pageerror', e => errs.push(String(e)));
+  await p.setRequestInterception(true);
+  p.on('request', async r => { const u = r.url();
+    if (u.startsWith('https://www.realapp.com/')) return r.respond({ contentType: 'text/html', body: page });
+    if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
+      if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
+      const path = u.split('?')[0]; let body = {};
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) { if (clock.running) { const l = Math.max(0, clock.left - (Date.now() - clock.at) / 1000); Object.assign(game, { timeRemainingMinutes: Math.floor(l / 60), timeRemainingSeconds: Math.floor(l % 60) }); } body = { game }; }
+      else if (/\/games\/77\/sport\/nba\/stats$/.test(path)) body = stats();
+      else if (/\/games\/77\/sport\/nba\/players$/.test(path)) body = { players: players.map(([f, l, tm], i) => ({ id: 10 + i, teamId: tm, firstName: f, lastName: l, position: 'F', team: T[tm] })) };
+      return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
+    return r.continue(); });
+  await p.evaluateOnNewDocument(`window.__store={"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60}};
+    window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
+    window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.28.0'}}; window.__calls=0;
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}),800)};`.replace('READ', JSON.stringify(read)));
+  await p.evaluateOnNewDocument(script);
+  const root = 'document.getElementById("real-predictor").shadowRoot';
+  const html = () => p.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.innerHTML || '');
+  const tab = k => p.evaluate(k => { const x = document.getElementById('real-predictor').shadowRoot.querySelector(`button[data-tab="${k}"]`); if (x) x.click(); return !!x; }, k);
+  const genRows = () => p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.row')].filter(r => [...r.querySelectorAll(':scope > .pick .badge2')].some(x => /panel's line/.test(x.textContent))).map(r => r.textContent.replace(/\s+/g, ' ')));
+  await p.goto('https://www.realapp.com/IndCleGame1');
+  { const t0 = Date.now(); while (Date.now() - t0 < 120000) { const saved = await p.evaluate(() => !!window.__store['pred:nba:77:live'] || !!window.__store['pred:nba:77']); if (saved) break; await sleep(500); } }
+  await sleep(1500);
+  const saved = await p.evaluate(() => window.__store['pred:nba:77:live'] || window.__store['pred:nba:77']);
+  check('…in-game, every team line starts from what was there at the reading (at0 from Real\'s live team box) and lies above it', (saved?.gen?.team || []).filter(t => t.counts && t.counts !== 'score').every(t => Number.isFinite(+t.at0) && +String(t.pick).split(' ')[1] > +t.at0), (saved?.gen?.team || []).filter(t => t.counts !== 'score').map(t => `${t.market} ${t.pick} from ${t.at0}`).slice(0, 4));
+  check('the reading is saved', !!saved);
+  await tab('team'); await sleep(500);
+  Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500); // (Real's clock runs: the lines tick)
+  const R = () => document.getElementById('real-predictor').shadowRoot;
+  const box = sel => p.evaluate((sel) => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll(sel)].find(e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.top > 0 && b.bottom < innerHeight; }); if (!el) return null; el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, h: b.height }; }, sel);
+  const card = () => p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgpop'); if (!el) return null; const cs = getComputedStyle(el), b = el.getBoundingClientRect(); return { shown: cs.display !== 'none' && b.width > 0, txt: [...el.children].map(x => [...x.childNodes].map(c => c.textContent).join(' ')).join(' · ').replace(/\s+/g, ' ').trim(), html: el.innerHTML, top: b.top, left: b.left, w: b.width, h: b.height }; });
+  const titles = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return [...r.querySelectorAll('.lg[title], .lb[title]')].length; });
+  check('the gauges and their "likely …" words carry no native title (the card says it; no tooltip doubling it)', titles === 0, titles);
+  // a live count line with a line on it (an Over): its gauge, the tick's and the dot's x on screen
+  const gauge = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot;
+    const el = [...r.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count' && e.dataset.l !== '' && e.dataset.dr !== 'under' && e.querySelector('.lgt'));
+    if (!el) return null; el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(), at = s => { const x = el.querySelector(s); if (!x) return null; const q = x.getBoundingClientRect(); return q.left + (s === '.lgd' ? q.width / 2 : 0); };
+    return { x: b.left, y: b.top + 6, w: b.width, h: b.height, cy: b.top + b.height / 2, tick: at('.lgt'), dot: at('.lgd'), line: +el.dataset.l, have: +el.dataset.h, a: +el.dataset.a, z: +el.dataset.z }; });
+  const mark = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, m = r.querySelectorAll('.lgx'); if (m.length !== 1) return { n: m.length }; const b = m[0].getBoundingClientRect(); return { n: 1, x: b.left }; });
+  const g0 = await gauge();
+  check('a live count line with a gauge and its line is on the Team picks tab', !!g0 && g0.w > 100 && Number.isFinite(g0.tick), g0);
+  await p.mouse.move(5, 5); await sleep(200);
+  const xAt = v => g0.x + ((v - g0.a) / (g0.z - g0.a)) * g0.w;
+  const head = t => (t.match(/(?:Alt line|Your pick's line) (?:Over|Under) ([−+]?[\d.]+)/) || [])[1];
+  // a lower alt line (left of the pick's tick by more than the snap): safer for an Over
+  const vLo = Math.max(g0.have + 1, g0.a + 0.6), lo = Math.min(xAt(vLo), g0.tick - 12);
+  await p.mouse.move(lo, g0.y, { steps: 4 }); await sleep(400);
+  const c1 = await card(), m1 = await mark();
+  check('moving onto the bar shows an alt line for the pick there ("Alt line Over N.5"), what it needs from now with the time left, the projection against it, the likely range against it, how it compares with the pick\'s own line — and the rest as before (now, the time left, the clock)',
+    !!c1 && c1.shown && /Alt line Over \d+\.5/.test(c1.txt) && /From now (needs \d+ more|already past it) · \d+:\d\d\.\d left/.test(c1.txt) && /Projected [\d.]+ — ([\d.]+ (past|short of) it|right on it)/.test(c1.txt) && /Likely .+ — .+ \(8 times in 10\)/.test(c1.txt) && /Your pick Over 10\.5 — this line is [\d.]+ lower: safer/.test(c1.txt) && /Now .+ left · clock (running|stopped) · /.test(c1.txt) && /not priced, not one of the reading's picks/.test(c1.txt), c1 && c1.txt);
+  check('…the alt line is a half-point line under the pointer, with a marker on the bar where that line sits', !!head(c1.txt) && /\.5$/.test(head(c1.txt)) && m1.n === 1 && Math.abs(m1.x - xAt(+head(c1.txt))) < 3, { alt: head(c1.txt), m1, at: head(c1.txt) && xAt(+head(c1.txt)) });
+  check('…never a % (1.22), never undefined / NaN', !!c1 && !/%/.test(c1.txt) && !/undefined|NaN|null|\[object/.test(c1.txt), c1 && c1.txt);
+  check('…placed beside the bar, inside the window, centred near the marker', !!c1 && c1.top > 0 && c1.left >= 0 && c1.left + c1.w <= 1400 && Math.abs(c1.top - g0.cy) < 260 && Math.abs(c1.left + c1.w / 2 - m1.x) < c1.w, c1 && { top: c1.top, left: c1.left, w: c1.w, gauge: g0 });
+  if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT }); console.log('screenshot', process.env.SHOT); }
+  // a higher alt line: harder, needs more
+  const hi = Math.min(g0.x + g0.w - 2, Math.max(g0.tick + 18, xAt(Math.ceil(g0.line) + 3)));
+  await p.mouse.move(hi, g0.y, { steps: 6 }); await sleep(300);
+  const c2 = await card(), m2 = await mark(), needN = t => +((t.match(/From now needs (\d+) more/) || [])[1] || 0);
+  check('moving right along the bar reads higher alt lines, each needing more — and harder than the pick\'s own line', !!c2 && +head(c2.txt) > +head(c1.txt) && needN(c2.txt) > needN(c1.txt) && /this line is [\d.]+ higher: harder/.test(c2.txt), [head(c1.txt), head(c2.txt), c2 && c2.txt.slice(0, 200)]);
+  check('…the marker moves to that line', m2.n === 1 && m2.x > m1.x && Math.abs(m2.x - xAt(+head(c2.txt))) < 3, { m2, at: xAt(+head(c2.txt)) });
+  if (process.env.SHOT) { await p.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-2.png') }); }
+  await p.mouse.move(g0.tick + 2, g0.y, { steps: 3 }); await sleep(300);
+  const c3 = await card();
+  check('on the pick\'s own tick it reads the pick\'s own line', !!c3 && /Your pick's line Over 10\.5/.test(c3.txt) && !/Your pick Over/.test(c3.txt), c3 && c3.txt.slice(0, 200));
+  await p.mouse.move(lo, g0.y, { steps: 3 }); await sleep(300);
+  const c4a = await card(); await sleep(1600); const c4b = await card();
+  const clk = t => (t.match(/(\d+:\d\d\.\d) left/) || [])[1];
+  check('…it runs with the clock as the line does (the time left moves while the pointer rests)', !!c4b && c4b.shown && !!clk(c4a.txt) && !!clk(c4b.txt) && clk(c4a.txt) !== clk(c4b.txt), [clk(c4a.txt), clk(c4b && c4b.txt)]);
+  await p.mouse.move(lo, g0.y + 140, { steps: 3 }); await sleep(300);
+  check('moving the pointer away hides the card and the marker', (await card())?.shown === false && (await mark()).n === 0, [(await card())?.shown, await mark()]);
+  const lb = await box('.lb');
+  if (lb) { await p.mouse.move(lb.x, lb.y, { steps: 3 }); await sleep(400); const c5 = await card(); check('hovering a line\'s "likely …" words shows the line as a whole (now, the projection against the line, the range, what it needs) and invites moving along the bar', !!c5 && c5.shown && /Projected/.test(c5.txt) && /Likely/.test(c5.txt) && /To come/.test(c5.txt) && /move along the bar/.test(c5.txt) && (await mark()).n === 0, c5 && c5.txt.slice(0, 120)); await p.mouse.move(5, 5, { steps: 3 }); await sleep(300); }
+  const g1 = await gauge(), px = g1.x + ((g0.tick - g0.x) + 20);
+  await p.mouse.move(px, g1.y, { steps: 3 }); await sleep(200);
+  await p.mouse.click(px, g1.y); await sleep(300);
+  const pinV = head((await card()).txt);
+  await p.mouse.move(px + 300, g1.y + 200, { steps: 3 }); await sleep(300);
+  let c6 = await card();
+  check('a click pins the card on that alt line: it stays after the pointer leaves, on the same line, and says a tap elsewhere closes it', !!c6 && c6.shown && head(c6.txt) === pinV && /tap elsewhere to close/.test(c6.txt) && (await mark()).n === 1, [pinV, c6 && c6.txt.slice(-80)]);
+  await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; for (const e of r.querySelectorAll('.lg')) e.__old = 1; });
+  { const t0 = Date.now(); while (Date.now() - t0 < 15000) { const re = await p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lg')].some(e => !e.__old)); if (re) break; await sleep(300); } }
+  await sleep(500);
+  const re = await p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lg')].every(e => !e.__old));
+  c6 = await card();
+  const mOn = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, m = r.querySelector('.lgx'); return !!m && !m.closest('.lg').__old; });
+  check('…it follows its line through a live re-draw (the gauges drawn afresh; the card, its number and the marker on the new gauge)', re && !!c6 && c6.shown && head(c6.txt) === pinV && mOn, { redrawn: re, shown: c6 && c6.shown, v: c6 && head(c6.txt), pinV, mOn });
+  await p.mouse.click(30, 1250); await sleep(300);
+  check('a click elsewhere lets it go (the card and the marker)', (await card())?.shown === false && (await mark()).n === 0, [(await card())?.shown, await mark()]);
+  // a finger: a touch drags along the bar (pointer events of the touch kind), the card stays pinned after the finger lifts
+  const g2 = await gauge(), t1 = g2.x + g2.w * 0.2, t2 = g2.x + g2.w * 0.8;
+  await p.touchscreen.touchStart(t1, g2.y); await sleep(250);
+  const v1 = head((await card())?.txt || '');
+  await p.touchscreen.touchMove(t2, g2.y); await sleep(250);
+  const v2 = head((await card())?.txt || '');
+  await p.touchscreen.touchEnd(); await sleep(900);
+  const c7 = await card();
+  check('a finger on the bar reads that point, dragging it along reads further, and the card stays once the finger lifts', v1 != null && v2 != null && +v2 > +v1 && !!c7 && c7.shown && head(c7.txt) === v2 && /tap elsewhere to close/.test(c7.txt), { v1, v2, after: c7 && c7.shown && head(c7.txt) });
+  await p.mouse.click(30, 1250); await sleep(300);
+  clock.running = false;
+  console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
+  check('only GETs went to Real', [...methods].every(m => m === 'GET'), [...methods]);
+  console.log('errors ' + JSON.stringify(errs));
+  console.log(`${checks} checks, ${wrong} wrong`);
+  await b.close();
+  if (wrong || errs.length) process.exitCode = 1;
+})();
