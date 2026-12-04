@@ -175,7 +175,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const hit = await p.evaluate((x, y) => { const e = document.getElementById('real-predictor').shadowRoot.elementFromPoint(x, y); return e ? (e.closest('.lgpop') ? 'card' : e.className || e.tagName) : null; }, cx, cy);
     await p.mouse.click(cx, cy); await sleep(300);
     const gone = await card(), st1 = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return { open: r.querySelectorAll('.rkf.open, .rkf[open], .rkb:not([hidden])').length, tab: r.querySelector('button[data-tab].on, button[data-tab].act')?.dataset.tab || '' }; });
-    check('a pinned card takes a tap on it (review: it let taps through to the fold, Refresh or another bar beneath): the tap closes it, nothing beneath acts', !!c && c.shown && hit === 'card' && !!gone && gone.shown === false && (await mark()).n === 0 && st1.open === st0.open && st1.tab === st0.tab, { hit, shown: gone && gone.shown, st0, st1 }); }
+    check('a click on a pinned card closes it and nothing beneath it acts (review: it let clicks through to the fold, Refresh or another bar beneath) — the card itself takes no pointer events (review 4: a pinned card that did took the wheel and swipes)', !!c && c.shown && hit !== 'card' && !!gone && gone.shown === false && (await mark()).n === 0 && st1.open === st0.open && st1.tab === st0.tab, { hit, shown: gone && gone.shown, st0, st1 }); }
+  { const g = await gauge(); await p.mouse.click(g.x + g.w * 0.4, g.y); await sleep(300);
+    const c = await card(), look = await p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgpop'), cs = getComputedStyle(el); return { op: cs.opacity, f: cs.filter, pe: cs.pointerEvents }; });
+    check('a pinned card is drawn whole — never faded or grey (review 4: it took the 📌 button\'s .pin style)', !!c && c.shown && look.op === '1' && look.f === 'none' && look.pe === 'none', look);
+    await p.mouse.move(c.left + c.w / 2, c.top + 20); await sleep(150);
+    const sc0 = await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.body').scrollTop);
+    await p.mouse.wheel({ deltaY: 120 }); await sleep(250); await p.mouse.wheel({ deltaY: 120 }); await sleep(350);
+    const sc1 = await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.body').scrollTop), win = await p.evaluate(() => scrollY);
+    check('…the wheel over a pinned card scrolls the panel, notch after notch (review 4: it stuck after one and scrolled Real\'s page)', sc1 >= sc0 + 200 && win === 0, { sc0, sc1, win });
+    await p.mouse.click(30, 1250); await sleep(300);
+    await p.evaluate(() => { document.getElementById('real-predictor').shadowRoot.querySelector('.body').scrollTop = 0; }); await sleep(300); }
+  { const g = await gauge(); await p.touchscreen.tap(g.x + g.w * 0.4, g.y); await sleep(500);
+    const c = await card(); await p.touchscreen.tap(c.left + c.w / 2, c.top + 14); await sleep(500);
+    const after = await card();
+    check('a finger: a tap pins the card, a tap on the card closes it, and pins nothing beneath it', !!c && c.shown && !!after && after.shown === false && (await mark()).n === 0, [c && c.shown, after && after.shown]); }
+  { const g = await gauge(); await p.touchscreen.touchStart(g.x + g.w * 0.2, g.y); await sleep(250);
+    const v1 = head((await card())?.txt || '');
+    await p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgx')?.closest('.lg'); el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true, pointerType: 'touch', pointerId: 4242, isPrimary: false, clientX: 20, clientY: 20 })); });
+    await p.touchscreen.touchMove(g.x + g.w * 0.8, g.y); await sleep(300);
+    const v2 = head((await card())?.txt || '');
+    check('a second finger touching the panel leaves the first finger\'s drag going (review 4: it ended it)', v1 && v2 && +v2 > +v1, [v1, v2]);
+    await p.touchscreen.touchEnd(); await sleep(800); await p.mouse.click(30, 1250); await sleep(300); }
   { const g = await gauge(); await p.touchscreen.touchStart(g.x + g.w * 0.3, g.y); await sleep(250);
     const on = await card();
     await p.evaluate(() => document.body.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, composed: true, pointerType: 'touch', pointerId: window.__pid }))); await sleep(100); // (the lift heard outside the panel — a re-draw took the bar it started on)
@@ -183,6 +204,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const kept = await card();
     check('a drag whose lift lands outside the panel still ends (review: the drag stayed on and a later scroll threw the pinned card away)', !!on && on.shown && !!kept && kept.shown && head(kept.txt) === head(on.txt) && /tap elsewhere to close/.test(kept.txt), [on && head(on.txt), kept && kept.shown, kept && head(kept.txt)]);
     await p.touchscreen.touchEnd(); await sleep(800); await p.mouse.click(30, 1250); await sleep(300); }
+  { await p.setViewport({ width: 800, height: 400, hasTouch: true }); await sleep(600);
+    const g = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'); if (!el) return null; el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return { x: b.left, y: b.top + 6, w: b.width, top: b.top, bottom: b.bottom }; });
+    await sleep(300); await p.touchscreen.tap(g.x + g.w * 0.5, g.y); await sleep(600);
+    const c = await card(), gb = await p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgx')?.closest('.lg'); if (!el) return null; const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; });
+    check('a landscape phone (800×400): a tap on a bar in the middle of the panel shows its card, beside the bar — never over it (review 4: it covered the bar and the tap\'s own click closed it)', !!g && !!c && c.shown && !!gb && (c.top >= gb.bottom || c.top + c.h <= gb.top), { g, c: c && { shown: c.shown, top: c.top, h: c.h }, gb });
+    await p.mouse.click(30, 390); await sleep(300); await p.setViewport({ width: 1400, height: 1300, hasTouch: true }); await sleep(600); }
   // a finger: a touch drags along the bar (pointer events of the touch kind), the card stays pinned after the finger lifts
   const g2 = await gauge(), t1 = g2.x + g2.w * 0.2, t2 = g2.x + g2.w * 0.8;
   await p.touchscreen.touchStart(t1, g2.y); await sleep(250);

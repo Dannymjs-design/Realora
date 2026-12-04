@@ -9202,8 +9202,8 @@ Answer with the JSON object described by the response format.`;
     .lgt{top:-4px;height:11px;border-left:1.5px solid var(--dim)} .lgt::after{content:attr(data-n);position:absolute;top:12px;left:0;transform:translateX(calc(var(--x)*-100%));font-size:9.5px;line-height:1;color:var(--mute);white-space:nowrap}
     .lgd{top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--txt);box-shadow:0 0 0 2px var(--card)}
     .lg{cursor:crosshair;touch-action:pan-y} .lb{cursor:help} .lgx{top:-6px;height:15px;margin-left:-0.5px;border-left:1px dashed var(--txt);opacity:.8;pointer-events:none}
-    .lgpop{position:fixed;z-index:2147483001;max-width:300px;min-width:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px 7px;font-size:12px;line-height:1.45;color:var(--txt);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none}
-    .lgpop.pin{pointer-events:auto;cursor:default} .lgpop .pph{font-weight:650;margin-bottom:4px} .lgpop .ppr{display:flex;gap:8px} .lgpop .ppk{flex:none;width:64px;color:var(--dim)} .lgpop .pps{font-size:13px;margin:0 0 4px} .lgpop .ppl{margin-top:5px;font-size:10.5px;color:var(--mute)}
+    .lgpop{position:fixed;z-index:2147483001;max-width:300px;min-width:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px 7px;font-size:12px;line-height:1.45;color:var(--txt);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;overflow:hidden}
+    .lgpop .pph{font-weight:650;margin-bottom:4px} .lgpop .ppr{display:flex;gap:8px} .lgpop .ppk{flex:none;width:64px;color:var(--dim)} .lgpop .pps{font-size:13px;margin:0 0 4px} .lgpop .ppl{margin-top:5px;font-size:10.5px;color:var(--mute)}
     .chip { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; border: 1px solid currentColor; }
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
@@ -11133,7 +11133,9 @@ Answer with the JSON object described by the response format.`;
     if (!m) { m = document.createElement('span'); m.className = 'lgx'; rail.appendChild(m); }
     const s = gf(x); if (m.style.getPropertyValue('--x') !== s) m.style.setProperty('--x', s);
   }
-  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.alt = null; pop.drag = false; pop.dragId = null; if (pop.el) { pop.el.style.display = 'none'; pop.el.classList?.remove('pin'); pop.html = ''; pop.pos = ''; } }
+  /** A point inside the pinned card as it is drawn (the card itself takes no pointer events). */
+  const popInCard = (x, y) => { const el = pop.el; if (!pop.pin || !el || el.style.display === 'none' || typeof el.getBoundingClientRect !== 'function' || !Number.isFinite(x) || !Number.isFinite(y)) return false; const b = el.getBoundingClientRect(); return b.width > 0 && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; };
+  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.alt = null; pop.drag = false; pop.dragId = null; if (pop.el) { pop.el.style.display = 'none'; pop.html = ''; pop.pos = ''; } }
   /** Show a gauge's card. A pinned one keeps the line chosen when it was pinned (pop.alt — review: re-deciding it on every re-draw's new
    *  scale switched a pin between the pick's own line and an alt line on its own). */
   function popShow(g, pin = false, cv = null, alt) { if (!g) return; if (pop.g && pop.g !== g) popMark(pop.g, null); pop.g = g; pop.pin = !!pin; pop.sig = popSig(g); pop.cv = cv; pop.alt = pin ? (alt !== undefined ? alt : cv != null ? popAlt(g, cv) : null) : null; pop.html = ''; pop.pos = ''; popTick(); }
@@ -11157,13 +11159,18 @@ Answer with the JSON object described by the response format.`;
       const html = popHtml(g, k, alt); if (!html) { el.style.display = 'none'; pop.pos = ''; popMark(g, null); return; }
       popMark(g, cx);
       if (html !== pop.html) { el.innerHTML = html; pop.html = html; }
-      if (el.classList && el.classList.contains('pin') !== !!pop.pin) el.classList.toggle('pin', !!pop.pin); // (review: a pinned card takes the taps on it — they close it, never reach the fold, Refresh or another bar beneath it)
       if (el.style.display === 'none') el.style.display = '';
-      const r = g.getBoundingClientRect(), vw = window.innerWidth || 800, vh = window.innerHeight || 600, pw = el.offsetWidth || 280, ph = el.offsetHeight || 160;
+      const r = g.getBoundingClientRect(), vw = window.innerWidth || 800, vh = window.innerHeight || 600, pw = el.offsetWidth || 280, ph = (el.scrollHeight > 0 ? el.scrollHeight + 2 : el.offsetHeight) || 160; // (its whole height, even while capped below)
       const br = typeof ui?.body?.getBoundingClientRect === 'function' ? ui.body.getBoundingClientRect() : null; // (review: a gauge scrolled out of the panel's own view)
       if (!r || (!r.width && !r.height) || r.bottom < 0 || r.top > vh || (br && (br.width || br.height) && (r.bottom < br.top || r.top > br.bottom))) { el.style.display = 'none'; pop.pos = ''; return; } // (the marker stays: it is out of view with its bar)
       const ax = cx != null ? r.left + cx * r.width - pw / 2 : r.left; // (centred on the marker while reading an alt line)
-      const x = Math.max(8, Math.min(vw - pw - 8, ax)), y = r.bottom + 6 + ph <= vh - 8 ? r.bottom + 6 : Math.max(8, r.top - ph - 6), pos = `${Math.round(x)}|${Math.round(y)}`;
+      // (below the bar, else above it; review: where neither fits — a landscape phone — never over its own bar: the side with more room,
+      //  the card cut to it, rather than covering the bar the finger is on)
+      const below = vh - 8 - (r.bottom + 6), above = r.top - 6 - 8; let y, cap = 0;
+      if (ph <= below) y = r.bottom + 6; else if (ph <= above) y = r.top - 6 - ph;
+      else if (below >= above) { cap = Math.max(48, Math.floor(below)); y = r.bottom + 6; } else { cap = Math.max(48, Math.floor(above)); y = r.top - 6 - cap; }
+      const mh = cap ? `${Math.max(30, cap - 17)}px` : ''; if (el.style.maxHeight !== mh) el.style.maxHeight = mh; // (17: its padding and border)
+      const x = Math.max(8, Math.min(vw - pw - 8, ax)), pos = `${Math.round(x)}|${Math.round(y)}`;
       if (pos !== pop.pos) { el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`; pop.pos = pos; }
     } catch (e) { noteOnce('The gauge\'s hover card crashed', errLine(e)); popHide(); }
   }
@@ -12498,6 +12505,10 @@ Answer with the JSON object described by the response format.`;
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="body"></div></div></div>`;
     ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card') };
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
+    root.addEventListener('click', e => { // (1.29.1 review: the card never takes pointer events — the wheel and a swipe scroll the panel under it — so a click in a pinned card's area is caught here, before anything beneath it: it closes the card and nothing else acts)
+      if (Date.now() - pop.touchAt < 700 || !popInCard(e.clientX, e.clientY)) return; // (the click that ends the tap which pinned it is the tap's own)
+      e.preventDefault(); e.stopPropagation(); popHide();
+    }, true);
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true; document.addEventListener('click', e => { if (pop.pin && host && e.target !== host) popHide(); }, true); // (a click on the page outside the panel: the panel's own clicks reach the document as its host)
@@ -12521,7 +12532,9 @@ Answer with the JSON object described by the response format.`;
     });
     root.addEventListener('pointerdown', e => {
       if (!e.pointerType || e.pointerType === 'mouse') return;
+      if (e.isPrimary === false) return; // (review: a second finger never touches the drag of the first)
       if (pop.drag) { pop.drag = false; pop.dragId = null; pop.prev = null; } // (a drag whose lift was never heard: over — this touch starts afresh)
+      if (popInCard(e.clientX, e.clientY)) return; // (a tap on the pinned card: its click closes it — no drag on the bar beneath)
       const g = e.target.closest && e.target.closest('.lg'); if (!g || !g.dataset || g.dataset.act !== 'gz') return;
       pop.prev = pop.pin && pop.g ? { g: pop.g, sig: pop.sig, cv: pop.cv, alt: pop.alt } : null; popShow(g, true, gaugeVal(g, e.clientX)); if (pop.g === g) { pop.drag = true; pop.dragId = e.pointerId ?? null; } // (a card popShow had to hide at once leaves no drag on)
     });
@@ -13378,7 +13391,6 @@ Answer with the JSON object described by the response format.`;
   }
 
   function onClick(e) {
-    { const pc = e.target && typeof e.target.closest === 'function' ? e.target.closest('.lgpop') : null; if (pc && pc.classList && typeof pc.classList.contains === 'function' && pc.classList.contains('lgpop')) { popHide(); return; } } // (1.29.1 review: a tap on the pinned card closes it — nothing beneath it acts)
     { const g = gaugeOf(e.target); // (1.29.1: the gauge's card — a click pins it at that point, a second click on it or a click elsewhere lets it go; a finger's tap or drag pinned it already — pointerdown)
       if (g) {
         if (pop.pin && pop.g === g && Date.now() - pop.touchAt < 700) return;
