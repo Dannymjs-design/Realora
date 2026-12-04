@@ -9202,7 +9202,7 @@ Answer with the JSON object described by the response format.`;
     .lgt{top:-4px;height:11px;border-left:1.5px solid var(--dim)} .lgt::after{content:attr(data-n);position:absolute;top:12px;left:0;transform:translateX(calc(var(--x)*-100%));font-size:9.5px;line-height:1;color:var(--mute);white-space:nowrap}
     .lgd{top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--txt);box-shadow:0 0 0 2px var(--card)}
     .lg{cursor:crosshair;touch-action:pan-y} .lb{cursor:help} .lgx{top:-6px;height:15px;margin-left:-0.5px;border-left:1px dashed var(--txt);opacity:.8;pointer-events:none}
-    .lgpop{position:fixed;z-index:2147483001;max-width:300px;min-width:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px 7px;font-size:12px;line-height:1.45;color:var(--txt);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;overflow:hidden}
+    .lgpop{position:fixed;z-index:2147483001;max-width:300px;min-width:200px;background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:8px 10px 7px;font-size:12px;line-height:1.45;color:var(--txt);box-shadow:0 10px 28px rgba(0,0,0,.55);pointer-events:none;overflow:hidden;font-variant-numeric:tabular-nums}
     .lgpop .pph{font-weight:650;margin-bottom:4px} .lgpop .ppr{display:flex;gap:8px} .lgpop .ppk{flex:none;width:64px;color:var(--dim)} .lgpop .pps{font-size:13px;margin:0 0 4px} .lgpop .ppl{margin-top:5px;font-size:10.5px;color:var(--mute)}
     .chip { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; border: 1px solid currentColor; }
     /* top picks */
@@ -11000,7 +11000,7 @@ Answer with the JSON object described by the response format.`;
    * tap or click pins the card at that alt line (a touch screen has no hover: a finger drags along the bar), a click anywhere else lets it
    * go; it follows its line across the live re-draws. Never a % — a ladder of lines priced live would be the "% to hit now" 1.22 took
    * away — and no colours of a grade or a tone. Display only: no alt line is saved, graded or sent anywhere. */
-  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, alt: null, prev: null, drag: false, dragId: null, touchAt: 0, tap: null, px: null, py: null };
+  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, alt: null, prev: null, drag: false, dragId: null, touchAt: 0, tap: null, px: null, py: null, side: '' };
   let popClock = null, popDocOn = false; // (tickLive's clock this frame; the page's click listener added once)
   const POP_SNAP = 6; // (px: the pointer this close to the pick's own line's tick reads that line itself)
   /** The gauge a hovered or tapped element belongs to: the gauge itself, or the one beside its line's "likely …" words. */
@@ -11137,10 +11137,10 @@ Answer with the JSON object described by the response format.`;
   /** The click that ends the touch which pinned the card (where that touch went down, within a second) — the tap's own, never a click on the card. */
   const popOwnTap = e => { const t = pop.tap; return !!t && Date.now() - t.at < 1000 && Math.abs(e.clientX - t.x) <= 12 && Math.abs(e.clientY - t.y) <= 12; };
   const popInCard = (x, y) => { const el = pop.el; if (!pop.pin || !el || el.style.display === 'none' || typeof el.getBoundingClientRect !== 'function' || !Number.isFinite(x) || !Number.isFinite(y)) return false; const b = el.getBoundingClientRect(); return b.width > 0 && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; };
-  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.alt = null; pop.drag = false; pop.dragId = null; if (pop.el) { pop.el.style.display = 'none'; pop.html = ''; pop.pos = ''; } }
+  function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.alt = null; pop.drag = false; pop.dragId = null; pop.side = ''; if (pop.el) { pop.el.style.display = 'none'; pop.html = ''; pop.pos = ''; } }
   /** Show a gauge's card. A pinned one keeps the line chosen when it was pinned (pop.alt — review: re-deciding it on every re-draw's new
    *  scale switched a pin between the pick's own line and an alt line on its own). */
-  function popShow(g, pin = false, cv = null, alt) { if (!g) return; if (pop.g && pop.g !== g) popMark(pop.g, null); pop.g = g; pop.pin = !!pin; pop.sig = popSig(g); pop.cv = cv; pop.alt = pin ? (alt !== undefined ? alt : cv != null ? popAlt(g, cv) : null) : null; pop.html = ''; pop.pos = ''; popTick(); }
+  function popShow(g, pin = false, cv = null, alt) { if (!g) return; if (pop.g && pop.g !== g) popMark(pop.g, null); if (pop.g !== g) pop.side = ''; pop.g = g; pop.pin = !!pin; pop.sig = popSig(g); pop.cv = cv; pop.alt = pin ? (alt !== undefined ? alt : cv != null ? popAlt(g, cv) : null) : null; pop.html = ''; pop.pos = ''; popTick(); }
   /** The pointer moved along the gauge: the value under it (the card and the marker follow in this frame). */
   function popScrub(g, clientX) { if (!g || pop.g !== g) return; const v = gaugeVal(g, clientX); if (v == null) return; pop.cv = v; if (pop.pin) pop.alt = popAlt(g, v); popTick(); }
   /** Each frame (tickCalm) and after a re-draw (startTick): the card's words, the marker and the card's place — written only when they change. */
@@ -11169,8 +11169,10 @@ Answer with the JSON object described by the response format.`;
       // (below the bar, else above it; review: where neither fits — a landscape phone — never over its own bar: the side with more room,
       //  the card cut to it, rather than covering the bar the finger is on)
       const below = vh - 8 - (r.bottom + 6), above = r.top - 6 - 8; let y, cap = 0;
-      if (ph <= below) y = r.bottom + 6; else if (ph <= above) y = r.top - 6 - ph;
-      else if (below >= above) { cap = Math.max(48, Math.floor(below)); y = r.bottom + 6; } else { cap = Math.max(48, Math.floor(above)); y = r.top - 6 - cap; }
+      // (review round 6: where both fit, the side already chosen is kept — a card whose words re-wrap by a line never flips sides)
+      const fitB = ph <= below, fitA = ph <= above;
+      if (fitB && !(fitA && pop.side === 'a')) { y = r.bottom + 6; pop.side = 'b'; } else if (fitA) { y = r.top - 6 - ph; pop.side = 'a'; }
+      else if (below >= above) { cap = Math.max(48, Math.floor(below)); y = r.bottom + 6; pop.side = 'b'; } else { cap = Math.max(48, Math.floor(above)); y = r.top - 6 - cap; pop.side = 'a'; }
       const mh = cap ? `${Math.max(30, cap - 17)}px` : ''; if (el.style.maxHeight !== mh) el.style.maxHeight = mh; // (17: its padding and border)
       const pr = typeof ui?.card?.getBoundingClientRect === 'function' ? ui.card.getBoundingClientRect() : null, lo = pr && pr.width >= pw + 8 ? Math.max(8, pr.left + 4) : 8, hi = pr && pr.width >= pw + 8 ? Math.min(vw - 8, pr.right - 4) : vw - 8; // (review 5: kept over the panel sideways — a card hanging past it over Real's page drew clicks there)
       const x = Math.max(lo, Math.min(hi - pw, ax)), pos = `${Math.round(x)}|${Math.round(y)}`;
