@@ -1,0 +1,400 @@
+// 1.28 — the background reader and the board. "Games starting together": the other games of the sport that start with the one on screen
+// (±15 minutes on Real's day list) are read one at a time, before they start only, by one Real tab at a time, after the game on screen;
+// learning mode reads a few games about to start (20–75 minutes) on its own so the learner gets more finished games. Both go through the
+// same reading steps as run() (readingSteps). The board shows the best picks across a group. Real here is a stand-in (GET only); the day
+// list's games are wrapped so that any read of an odds field is caught; the first section uses a slimmed copy of Real's own NBA day list.
+const { load, check, done } = require('./_script');
+const realNow = Date.now;
+let skew = 0;
+Date.now = () => realNow() + skew; // (the script shares this clock: a test moves it past a cache's life)
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (fn, ms = 6000) => { const t0 = realNow(); while (!fn()) { if (realNow() - t0 > ms) return false; await sleep(2); } return true; };
+const today = () => new Date().toLocaleDateString('en-CA');
+/** The stand-in timers: Real's spacing and the script's short waits run at once; the long waits (8 s and more: the background's kick, its
+ *  pause between games, the next tick) never fire — the test calls bgTick itself. */
+const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+const EDGE_KEY = 'rk_' + 'aB3_dE5-gH7'.repeat(4).slice(0, 43);
+const ODDS = ['pointSpread', 'overUnder', 'homeMoneyline', 'awayMoneyline', 'drawMoneyline', 'spreadTeamId'];
+const oddsRead = [];
+/** A day-list game as Real sends it, any read of an odds field recorded (a get, a spread, an entries walk, JSON). */
+const watchOdds = g => new Proxy(g, {
+  get(t, k, r) { if (ODDS.includes(k)) oddsRead.push(k); return Reflect.get(t, k, r); },
+  getOwnPropertyDescriptor(t, k) { if (ODDS.includes(k)) oddsRead.push(k); return Reflect.getOwnPropertyDescriptor(t, k); },
+});
+
+// Real's NBA day list for 2026-12-02 (a signed-out crawl, Dec 2026) — each game's own fields kept as Real sends them, odds fields included
+// (so that reading one would be caught), the rest of Real's ~90 fields left out.
+const CRAWL = [
+  {"id":24205,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T00:00:00.000Z","homeTeamId":7,"awayTeamId":20,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T02:34:06.030Z","closedAt":"2026-12-03T02:34:06.030Z","period":4,"pointSpread":"7.5","overUnder":"224.5","homeMoneyline":160,"awayMoneyline":-190,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":20,"key":"DEN","name":"Nuggets"},"homeTeam":{"id":7,"key":"PHI","name":"76ers"}},
+  {"id":24204,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T00:00:00.000Z","homeTeamId":14,"awayTeamId":21,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T02:57:16.366Z","closedAt":"2026-12-03T02:57:16.366Z","period":4,"pointSpread":"-4.5","overUnder":"216.5","homeMoneyline":-300,"awayMoneyline":245,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":21,"key":"MEM","name":"Grizzlies"},"homeTeam":{"id":14,"key":"DET","name":"Pistons"}},
+  {"id":24206,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T00:30:00.000Z","homeTeamId":9,"awayTeamId":2,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T02:58:41.755Z","closedAt":"2026-12-03T02:58:41.755Z","period":4,"pointSpread":"-12.5","overUnder":"205.5","homeMoneyline":-590,"awayMoneyline":440,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":2,"key":"CHA","name":"Hornets"},"homeTeam":{"id":9,"key":"BOS","name":"Celtics"}},
+  {"id":24209,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T01:00:00.000Z","homeTeamId":23,"awayTeamId":27,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T03:39:11.639Z","closedAt":"2026-12-03T03:39:11.639Z","period":4,"pointSpread":"8.5","overUnder":"229.5","homeMoneyline":290,"awayMoneyline":-360,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":27,"key":"LAL","name":"Lakers"},"homeTeam":{"id":23,"key":"NOP","name":"Pelicans"}},
+  {"id":25095,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T01:00:00.000Z","homeTeamId":3,"awayTeamId":13,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T03:43:46.453Z","closedAt":"2026-12-03T03:43:46.453Z","period":4,"pointSpread":"-6.5","overUnder":"229.5","homeMoneyline":-270,"awayMoneyline":220,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":13,"key":"IND","name":"Pacers"},"homeTeam":{"id":3,"key":"ATL","name":"Hawks"}},
+  {"id":24208,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T01:00:00.000Z","homeTeamId":15,"awayTeamId":6,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T03:27:01.420Z","closedAt":"2026-12-03T03:27:01.420Z","period":4,"pointSpread":"7.5","overUnder":"219.5","homeMoneyline":245,"awayMoneyline":-300,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":6,"key":"NYK","name":"Knicks"},"homeTeam":{"id":15,"key":"MIL","name":"Bucks"}},
+  {"id":24210,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T01:00:00.000Z","homeTeamId":18,"awayTeamId":8,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T03:42:36.574Z","closedAt":"2026-12-03T03:42:36.574Z","period":4,"pointSpread":"-12.5","overUnder":"223.5","homeMoneyline":-520,"awayMoneyline":400,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":8,"key":"BKN","name":"Nets"},"homeTeam":{"id":18,"key":"OKC","name":"Thunder"}},
+  {"id":24207,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T01:00:00.000Z","homeTeamId":25,"awayTeamId":5,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T03:41:26.395Z","closedAt":"2026-12-03T03:41:26.395Z","period":4,"pointSpread":"-1.5","overUnder":"220.5","homeMoneyline":-108,"awayMoneyline":-108,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":5,"key":"ORL","name":"Magic"},"homeTeam":{"id":25,"key":"DAL","name":"Mavs"}},
+  {"id":25096,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T01:00:00.000Z","homeTeamId":24,"awayTeamId":10,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T03:50:16.692Z","closedAt":"2026-12-03T03:50:16.692Z","period":4,"pointSpread":"-15.5","overUnder":"217.5","homeMoneyline":-720,"awayMoneyline":520,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":10,"key":"TOR","name":"Raptors"},"homeTeam":{"id":24,"key":"SAS","name":"Spurs"}},
+  {"id":24211,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T02:00:00.000Z","homeTeamId":29,"awayTeamId":30,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T04:45:36.518Z","closedAt":"2026-12-03T04:45:36.518Z","period":4,"pointSpread":"-9.5","overUnder":"225.5","homeMoneyline":-430,"awayMoneyline":350,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":30,"key":"SAC","name":"Kings"},"homeTeam":{"id":29,"key":"PHX","name":"Suns"}},
+  {"id":24212,"sport":"nba","status":"final","day":"2026-12-02","dateTime":"2026-12-03T03:30:00.000Z","homeTeamId":28,"awayTeamId":16,"periodName":"End Q4","isClosed":true,"gameEndDateTime":"2026-12-03T06:11:21.675Z","closedAt":"2026-12-03T06:11:21.675Z","period":4,"pointSpread":"4.5","overUnder":"216.5","homeMoneyline":176,"awayMoneyline":-210,"drawMoneyline":null,"spreadTeamId":null,"awayTeam":{"id":16,"key":"MIN","name":"Wolves"},"homeTeam":{"id":28,"key":"LAC","name":"Clippers"}},
+];
+
+// The games of the live tests: 501 is on screen; 502–504 and 508 start with it, 505 ten minutes later, 506 forty minutes later.
+const SIDES = { 501: ['IND', 'Pacers', 'CLE', 'Cavaliers'], 502: ['BOS', 'Celtics', 'DAL', 'Mavericks'], 503: ['LAL', 'Lakers', 'NOP', 'Pelicans'], 504: ['NYK', 'Knicks', 'MIL', 'Bucks'],
+  505: ['ORL', 'Magic', 'ATL', 'Hawks'], 506: ['TOR', 'Raptors', 'SAS', 'Spurs'], 507: ['MIN', 'Wolves', 'LAC', 'Clippers'], 508: ['PHX', 'Suns', 'SAC', 'Kings'],
+  509: ['DEN', 'Nuggets', 'PHI', '76ers'], 510: ['MEM', 'Grizzlies', 'DET', 'Pistons'], 511: ['CHA', 'Hornets', 'MIA', 'Heat'], 512: ['GSW', 'Warriors', 'POR', 'Blazers'],
+  601: ['UTA', 'Jazz', 'WAS', 'Wizards'], 602: ['HOU', 'Rockets', 'CHI', 'Bulls'], 603: ['MIN', 'Wolves', 'POR', 'Blazers'], 701: ['BOS', 'Bruins', 'TOR', 'Maple Leafs'], 702: ['NYR', 'Rangers', 'NJD', 'Devils'] };
+const START = Math.round((realNow() + 3 * 3600e3) / 60000) * 60000, GK = `bgGroup:nba:${START / 60000}`;
+const mkGame = (id, start = START, o = {}, sport = 'nba') => { const [ak, an, hk, hn] = SIDES[id] || ['AWY', 'Away', 'HOM', 'Home'], aid = id * 2, hid = id * 2 + 1;
+  return { id, sport, season: 2027, status: 'scheduled', day: new Date(start - 5 * 3600e3).toISOString().slice(0, 10), dateTime: new Date(start).toISOString(), awayTeamId: aid, homeTeamId: hid,
+    awayTeam: { id: aid, key: ak, name: an }, homeTeam: { id: hid, key: hk, name: hn }, period: 0, periodName: null, awayTeamScore: 0, homeTeamScore: 0, isClosed: false, gameEndDateTime: null, closedAt: null,
+    pointSpread: '-4.5', overUnder: '221.5', homeMoneyline: -180, awayMoneyline: 150, drawMoneyline: null, spreadTeamId: null, ...o }; };
+const liveOf = g => ({ ...g, status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 9, timeRemainingSeconds: 12, awayTeamScore: 6, homeTeamScore: 4 });
+const DAY = [501, 502, 503, 504].map(id => mkGame(id)).concat([mkGame(505, START + 10 * 60000), mkGame(506, START + 40 * 60000), mkGame(508)]);
+const READ = { summary: 's', winner: { team: 'Home', win_probability: 61, projected_score: '108-114' }, projected_points: { away: 108, home: 114 },
+  team_picks: [{ market: 'Total Points', pick: 'Over 214.5', confidence: 67, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: a slow night', risk_clear: 70 }],
+  player_props: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
+const SAVED = (id, o = {}) => { const [ak, an, hk, hn] = SIDES[id] || ['AWY', 'Away', 'HOM', 'Home'];
+  return { at: Date.now() - 600e3, ver: '1.27.1', kind: 'pre', sport: 'nba', label: `${ak} @ ${hk}`, names: { a: [ak, an], h: [hk, hn] }, bar: 60, start: new Date(o.start || START).toISOString(),
+    pred: JSON.parse(JSON.stringify(o.pred || READ)), autoUpdates: 0, driftUpdates: 0, ...(o.extra || {}) }; };
+const NAMES = ['BGQ', 'cur', 'view', 'run', 'cancelRead', 'wrappedFetch', 'bgTick', 'bgReadOne', 'bgSlate', 'slimSlate', 'bgTogether', 'bgFind', 'bgNextLearn', 'bgGate', 'bgGet', 'bgStop',
+  'bgLeaseTake', 'bgLeaseOther', 'bgLeaseFree', 'bgMay', 'bgSports', 'boardHtml', 'boardBlockHtml', 'boardPool', 'boardGames', 'learnModeHtml', 'predHtml', 'settingsHtml', 'diagReport',
+  'gradePending', 'onClick', 'TAB_ID', 'diag', 'settings', 'keyPrint', 'spend', '~readsOut', '~curRun', 'loadPreds', 'pickShown', 'recordHtml', 'CANCELLED_TXT'];
+const ALL = []; // every tab, for the GET-only and two-in-flight checks at the end
+
+/** A tab: a stand-in Real (the day list, /light per game — R.games[id], or a function of how often it was read — and {} for the rest; a
+ *  path matching R.hold waits for R.release() or its abort) and a stand-in Claude (Edge's POST told apart by its address). */
+async function tab(o = {}) {
+  const st = o.st || {};
+  if (!st.settings) st.settings = { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, ...(o.settings || {}) };
+  Object.assign(st, o.store || {});
+  const R = { st, fetched: [], methods: new Set(), claude: [], edge: [], posts: [], aborted: [], flight: 0, maxFlight: 0, maxOut: 0, day: o.day || { nba: DAY }, games: o.games || {}, lightN: {}, hold: o.hold || null, holding: null, release: () => {} };
+  const answer = p => {
+    const m1 = /^\/home\/([a-z]+)\/day\/next$/.exec(p), m2 = /^\/games\/(\d+)\/sport\/([a-z]+)\/light$/.exec(p), m3 = /^\/teams\/(\d+)\/sport\/([a-z]+)$/.exec(p);
+    let body = {};
+    if (m3) { const t = +m3[1], sd = SIDES[Math.floor(t / 2)]; body = sd ? { team: { id: t, sport: m3[2], key: sd[t % 2 ? 2 : 0], name: sd[t % 2 ? 3 : 1] } } : {}; } // (a team's page: its key and name)
+    else if (m1) body = R.day[m1[1]] ? { content: { games: R.day[m1[1]].map(watchOdds) } } : {};
+    else if (m2) { const id = +m2[1]; R.lightN[id] = (R.lightN[id] || 0) + 1; const g0 = R.games[id] || DAY.find(g => g.id === id) || Object.values(R.day).flat().find(g => g.id === id) || null, g = typeof g0 === 'function' ? g0(R.lightN[id]) : g0; body = g ? { game: JSON.parse(JSON.stringify(g)) } : {}; }
+    return { status: 200, ok: true, headers: { get: () => null }, json: async () => body };
+  };
+  const f = (url, init = {}) => {
+    const u = new URL(url), p = u.pathname;
+    skew += 200; // (Real's ~200 ms between reads: the clock moves on with them, as it does in a browser — the script's spacing never runs ahead of it)
+    R.fetched.push(p + u.search); R.methods.add(init.method || 'GET');
+    R.flight++; R.maxFlight = Math.max(R.maxFlight, R.flight); R.maxOut = Math.max(R.maxOut, R.S ? R.S.readsOut : 0);
+    const gate = R.hold && R.hold.test(p) ? new Promise((res, rej) => { R.holding = p; R.release = () => { R.hold = null; R.holding = null; res(); };
+      if (init.signal) init.signal.addEventListener('abort', () => { R.aborted.push(p); R.hold = null; R.holding = null; rej(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })); }); }) : sleep(1);
+    return gate.then(() => { R.flight--; return answer(p); }, e => { R.flight--; throw e; });
+  };
+  R.S = load(NAMES, st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: TIMERS,
+    claude: (body, req) => { R.posts.push({ method: req.method, url: req.url });
+      if (/\/api\/realora\//.test(String(req.url || ''))) { R.edge.push({ body, req }); return { ok: true }; }
+      const step1 = /^You are a sharp/.test(body.system); R.claude.push({ body, req, step1 });
+      return o.claude ? o.claude(step1, body, R) : READ; } });
+  if (!o.signedOut) await R.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a request: the panel reads with it)
+  R.fetched.length = 0; R.methods.clear(); R.maxFlight = 0;
+  ALL.push(R);
+  return R;
+}
+/** The game on screen: its pre-game reading saved and shown. */
+const onScreen = (R, id, rec) => Object.assign(R.S.cur, { key: `nba:${id}`, gameId: id, sport: 'nba', watch: { id, sport: 'nba' }, game: mkGame(id), gameAt: Date.now(), preds: { pre: rec || null, live: null, half: null, live2: null }, data: rec || null, phase: rec ? 'done' : 'idle', step: '' });
+const job = (id, o = {}) => ({ key: `nba:${id}`, sport: 'nba', id, label: `${SIDES[id][0]} @ ${SIDES[id][2]}`, start: START, src: 'together', ...o });
+const gamesRead = R => [...new Set(R.fetched.map(p => (/^\/games\/(\d+)\//.exec(p) || [])[1]).filter(Boolean))];
+const kinds = R => Object.values(R.S.diag.items).map(x => x.kind);
+const click = (S, act) => S.onClick({ target: { closest: () => ({ dataset: { act } }) } });
+
+(async () => {
+  // ---- 1. Real's day list slimmed field by field: never an odds field; the groups on Real's own list
+  { const S = (await tab()).S;
+    oddsRead.length = 0;
+    const slim = CRAWL.map(x => S.slimSlate(watchOdds(x), 'nba'));
+    check('Real\'s day list (its own NBA list) slimmed field by field: no odds field is ever read (pointSpread, overUnder, the moneylines, spreadTeamId)', oddsRead.length === 0, oddsRead);
+    check('…each game keeps its id, start, day, status, closed, period and both sides (id, key, name) — nothing else, no odds value', slim.every(g => Object.keys(g).sort().join() === 'a,day,h,id,isClosed,period,periodName,sport,start,status' && Object.keys(g.a).sort().join() === 'id,key,name')
+      && !/Spread|overUnder|Moneyline|spreadTeam|224\.5|-190/.test(JSON.stringify(slim)) && slim[3].a.key === 'LAL' && slim[3].h.name === 'Pelicans' && slim[3].start === Date.parse('2026-12-03T01:00:00.000Z') && slim[3].isClosed === true, slim[3]);
+    const s01 = Date.parse('2026-12-03T01:00:00.000Z'), open = slim.map(g => ({ ...g, status: 'scheduled', isClosed: false }));
+    const T1 = S.bgTogether(slim, 'nba', 24209, s01, s01 - 3 * 3600e3, () => true);
+    check('the games starting with LAL @ NOP on Real\'s list (±15 min): the five others at 8 pm ET — not the 7:30 or the 9 pm games; none to read (all over)', T1.keys.join() === 'nba:24209,nba:25095,nba:24208,nba:24210,nba:24207,nba:25096' && T1.queue.length === 0, T1.keys);
+    const T2 = S.bgTogether(open, 'nba', 24209, s01, s01 - 3 * 3600e3, () => true);
+    check('…the same list before tip-off: those five queued in Real\'s order, labelled by Real\'s keys, as "together"', T2.queue.map(j => j.label).join() === 'IND @ ATL,NYK @ MIL,BKN @ OKC,ORL @ DAL,TOR @ SAS' && T2.queue.every(j => j.src === 'together' && j.start === s01 && j.sport === 'nba'), T2.queue.map(j => j.label));
+    check('…none queued within 8 minutes of the start (never in-game)', S.bgTogether(open, 'nba', 24209, s01, s01 - 5 * 60000, () => true).queue.length === 0);
+    const T4 = S.bgTogether(open, 'nba', 24209, s01, s01 - 3 * 3600e3, (sp, id) => id !== 24208);
+    check('…a game the background may not read (bgMay: read, on screen, declined) is not queued, but stays on the board', !T4.queue.some(j => j.id === 24208) && T4.keys.includes('nba:24208'), T4.queue.map(j => j.id));
+    const many = Array.from({ length: 14 }, (_, i) => ({ ...open[3], id: 9000 + i }));
+    const T5 = S.bgTogether(many, 'nba', 9000, s01, s01 - 3 * 3600e3, () => true);
+    check('…8 queued at most, 12 in a group at most', T5.queue.length === 8 && T5.keys.length === 12, { q: T5.queue.length, k: T5.keys.length }); }
+
+  // ---- 2. the day list read once per sport and day per 20 minutes (stored slim), never an odds field
+  { const R = await tab(), S = R.S, day = '2026-12-03';
+    oddsRead.length = 0;
+    const g1 = await S.bgSlate('nba', day), g2 = await S.bgSlate('nba', day);
+    check('the day list: one GET of Real\'s own list for the sport and day (/home/nba/day/next), then from storage', R.fetched.length === 1 && R.fetched[0] === `/home/nba/day/next?cohort=0&day=${day}` && g1.length === DAY.length && g2.length === DAY.length, R.fetched);
+    check('…kept slim under slate:nba:{day} — no odds field read, none stored', oddsRead.length === 0 && Array.isArray(R.st[`slate:nba:${day}`].games) && !/Spread|overUnder|Moneyline|spreadTeam/.test(JSON.stringify(R.st[`slate:nba:${day}`])), oddsRead);
+    skew += 21 * 60000; await S.bgSlate('nba', day);
+    check('…read again once 20 minutes old', R.fetched.length === 2, R.fetched.length); }
+
+  // ---- 3. the group found and read one game at a time, never touching the panel; saved as "together", sent to Edge
+  let A;
+  { A = await tab({ store: { 'pred:nba:501': SAVED(501), 'pred:nba:508': SAVED(508), edge: { key: EDGE_KEY } } });
+    const S = A.S, rec501 = A.st['pred:nba:501'];
+    onScreen(A, 501, rec501); S.view.tab = 'team'; S.view.which = 'pre';
+    const before = { phase: S.cur.phase, data: S.cur.data, step: S.cur.step, preds: S.cur.preds, tab: S.view.tab, which: S.view.which, board: S.view.board };
+    const out = await S.bgTick();
+    const G = A.st[GK];
+    check('the game on screen read before its start: its group found on the day list — one GET of it — and kept (bgGroup:nba:{start minute})', A.fetched.filter(p => /day\/next/.test(p)).length === 1 && G && G.keys.join() === 'nba:501,nba:502,nba:503,nba:504,nba:508,nba:505' && G.start === START && G.g['nba:502'].label === 'BOS @ DAL', G && G.keys);
+    const rec = A.st['pred:nba:502'];
+    check('…the first game queued (BOS @ DAL) read and saved as a pre-game reading marked "together" with the group\'s start', !!out && !!rec && rec.kind === 'pre' && rec.auto === 'together' && rec.autoWith === START && out.at === rec.at && rec.label === 'BOS @ DAL', rec && { auto: rec.auto, autoWith: rec.autoWith });
+    check('…one game at a time: only that game was read (the rest wait in the queue: 503, 504, 505 — 508 has its reading, 506 starts 40 minutes later)', gamesRead(A).join() === '502' && S.BGQ.queue.map(j => j.id).join() === '503,504,505' && !A.st['pred:nba:503'], { read: gamesRead(A), queue: S.BGQ.queue.map(j => j.id) });
+    check('…the panel\'s own state untouched (phase, step, the reading on screen, its readings, the tab)', S.cur.phase === before.phase && S.cur.data === before.data && S.cur.step === before.step && S.cur.preds === before.preds && S.view.tab === before.tab && S.view.which === before.which && S.view.board === before.board, { phase: S.cur.phase });
+    const samples = Object.values(S.diag.items).flatMap(x => x.samples);
+    check('…its record says saved, the lease is given back; what the problem log notes of it names that game, "read in the background" (never the game on screen), and no failure', A.st.bgRead['nba:502'].st === 'saved' && A.st.bgLease === null
+      && samples.length > 0 && samples.every(x => /nba BOS @ DAL \(read in the background\)/.test(x)) && !kinds(A).some(k => /background reading failed|crash/i.test(k)), { rec: A.st.bgRead['nba:502'], samples });
+    await sleep(20);
+    const e = A.edge[0];
+    check('…its summary sent to Edge like any reading: one POST, its own game, no cookies, only the content type and the Edge key', A.edge.length === 1 && e.req.url === 'https://edgehq.up.railway.app/api/realora/readings' && e.req.method === 'POST' && e.body.gameId === '502' && e.body.slot === 'pre' && e.req.anonymous === true
+      && Object.keys(e.req.headers).sort().join() === 'content-type,x-realora-key', e && e.body);
+    check('…two Claude calls, both to Anthropic', A.claude.length === 2 && A.claude.every(c => /^https:\/\/api\.anthropic\.com\//.test(c.req.url)), A.claude.length);
+    const n = A.fetched.length;
+    check('a pause between two background games: the next tick reads nothing', (await S.bgTick()) === null && A.fetched.length === n);
+    S.BGQ.restUntil = 0;
+    await S.bgTick();
+    check('…then the next one (LAL @ NOP), without reading the day list again', !!A.st['pred:nba:503'] && A.st['pred:nba:503'].auto === 'together' && A.fetched.slice(n).filter(p => /day\/next/.test(p)).length === 0 && gamesRead(A).join() === '502,503', gamesRead(A));
+
+    // the board on the game on screen's Team picks tab, and in full
+    const block = S.boardBlockHtml();
+    check('the Team picks tab, under Top picks: the best across the games read so far (4 of 6) and "All 6 games"', /Best across 4 games at/.test(block) && /data-act="board">All 6 games</.test(block) && (block.match(/class="rk"/g) || []).length === 3, block.slice(0, 160));
+    check('…with the background\'s progress while games wait, and its Stop', /Reading the others: 3 of 5 done — the next one shortly/.test(block) && /data-act="bgStop"/.test(block), (block.match(/Reading the others[^<]*/) || [''])[0]);
+    check('…and in the Team picks tab itself', /Best across 4 games at/.test(S.predHtml()));
+    click(S, 'board');
+    const full = S.boardHtml();
+    check('"All 6 games" opens the board: the best picks across the games, then each game — the ones read with who wins, the rest "waiting"', S.view.board === GK && /Games starting at/.test(full) && /Best picks across the games/.test(full) && /Each game/.test(full) && (full.match(/>waiting</g) || []).length === 2 && /BOS @ DAL/.test(full), S.view.board);
+    // Stop while a game is being read: it stops at once, the rest of the queue is dropped, the readings made stay
+    S.BGQ.restUntil = 0; A.hold = /^\/games\/504\/sport\/nba\/players$/;
+    const p = S.bgTick();
+    await until(() => A.holding);
+    const c0 = A.claude.length;
+    click(S, 'bgStop'); await p;
+    check('Stop while NYK @ MIL is read: its read stops at once, nothing of it saved, no Claude call; the queue dropped', A.aborted.includes('/games/504/sport/nba/players') && !A.st['pred:nba:504'] && A.claude.length === c0 && S.BGQ.queue.length === 0 && A.st.bgRead['nba:504'].st === 'skipped' && A.st.bgRead['nba:504'].why === 'stopped', A.st.bgRead['nba:504']);
+    check('…the readings made so far stay; the Stop is kept (bgStopped) for the other tabs', !!A.st['pred:nba:502'] && !!A.st['pred:nba:503'] && +A.st.bgStopped[GK] > 0);
+    S.BGQ.restUntil = 0; S.BGQ.found.clear(); const n2 = A.fetched.length;
+    await S.bgTick();
+    check('…a stopped group isn\'t looked up or read again', A.fetched.length === n2, A.fetched.slice(n2));
+    const B = await tab({ st: A.st }); onScreen(B, 501, A.st['pred:nba:501']);
+    await B.S.bgTick();
+    check('…nor by another tab', B.fetched.length === 0, B.fetched);
+    click(S, 'closeBoard');
+    check('Done closes the board', S.view.board === false); }
+
+  // ---- 4. the game on screen wins: opening a game read in the background stops that reading and reads it in the panel
+  { const C = await tab({ store: { 'pred:nba:501': SAVED(501) }, hold: /^\/games\/502\/sport\/nba\/players$/ });
+    const S = C.S; onScreen(C, 501, C.st['pred:nba:501']);
+    const p = S.bgTick();
+    await until(() => C.holding);
+    Object.assign(S.cur, { key: 'nba:502', gameId: 502, watch: { id: 502, sport: 'nba' }, game: null, gameAt: 0, preds: { pre: null, live: null, half: null, live2: null }, data: null, phase: 'idle' });
+    await S.run(false); await p;
+    const rec = C.st['pred:nba:502'];
+    check('run() for the game being read in the background stops that reading ("opened")…', C.aborted.includes('/games/502/sport/nba/players') && C.st.bgRead['nba:502'].st === 'skipped' && C.st.bgRead['nba:502'].why === 'opened', C.st.bgRead['nba:502']);
+    check('…and reads it itself: saved as the panel\'s own reading (no "auto"), shown, two Claude calls only', !!rec && rec.auto === undefined && S.cur.phase === 'done' && S.cur.data && S.cur.data.at === rec.at && C.claude.length === 2, { auto: rec && rec.auto, phase: S.cur.phase, calls: C.claude.length }); }
+
+  // ---- 5. a game on screen when its background reading is ready: handed to the panel
+  { const H = await tab({ claude: (step1, b, R) => { if (step1) onScreen(R, 503, null); return READ; } });
+    await H.S.bgReadOne(job(503));
+    check('a background reading of the game now on screen is handed to the panel (shown, done)', !!H.st['pred:nba:503'] && H.S.cur.preds.pre && H.S.cur.preds.pre.at === H.st['pred:nba:503'].at && H.S.cur.phase === 'done', H.S.cur.phase); }
+
+  // ---- 6. a reading of it saved meanwhile (another tab, the panel): the background's isn't saved over it
+  { const D = await tab({ store: { edge: { key: EDGE_KEY } }, claude: (step1, b, R) => { if (step1) R.st['pred:nba:502'] = SAVED(502, { extra: { by: 'another tab' } }); return READ; } });
+    const out = await D.S.bgReadOne(job(502)); await sleep(20);
+    check('a pre-game reading of the game saved while Claude read it: the background\'s is not saved (that one stands), nor sent to Edge', out === null && D.st['pred:nba:502'].by === 'another tab' && D.st['pred:nba:502'].auto === undefined && D.edge.length === 0 && D.st.bgRead['nba:502'].st === 'skipped' && D.st.bgRead['nba:502'].why === 'read', D.st.bgRead['nba:502']); }
+
+  // ---- 7. never in-game: a game that started is skipped before Claude is asked
+  { const E = await tab({ games: { 502: n => (n === 1 ? mkGame(502) : liveOf(mkGame(502, Date.now() - 2 * 60000))), 503: liveOf(mkGame(503, Date.now() - 5 * 60000)), 504: mkGame(504, Date.now() + 2 * 60000) }, store: { 'pred:nba:508': SAVED(508) } });
+    const S = E.S;
+    await S.bgReadOne(job(502));
+    check('a game that went live while it was gathered: no Claude call, nothing saved, marked "live"', E.claude.length === 0 && !E.st['pred:nba:502'] && E.st.bgRead['nba:502'].st === 'skipped' && E.st.bgRead['nba:502'].why === 'live', E.st.bgRead['nba:502']);
+    let n = E.fetched.length; await S.bgReadOne(job(503));
+    check('…one live at the first look (/light): skipped after that one read', E.fetched.length - n === 1 && E.st.bgRead['nba:503'].why === 'live' && E.claude.length === 0, E.fetched.slice(n));
+    n = E.fetched.length; await S.bgReadOne(job(504));
+    check('…one starting within 3 minutes: skipped after its look ("soon")', E.fetched.length - n === 1 && E.st.bgRead['nba:504'].why === 'soon', E.st.bgRead['nba:504']);
+    n = E.fetched.length; await S.bgReadOne(job(508));
+    check('…one with a saved reading: skipped ("read"), never read again', E.fetched.length - n === 1 && E.st.bgRead['nba:508'].why === 'read' && E.st['pred:nba:508'].auto === undefined, E.st.bgRead['nba:508']);
+    check('…and none of them may be taken up again', ![502, 503, 504, 508].some(id => S.bgMay('nba', id))); }
+
+  // ---- 8. the same steps: a pre-game reading of the same data is the same from the panel and from the background
+  { const F = await tab(), G = await tab();
+    onScreen(F, 502, null); await F.S.run(true);
+    await G.S.bgReadOne(job(502));
+    const drop = (k, v) => (/^(at|auto|autoWith)$/.test(k) ? undefined : v), a = F.st['pred:nba:502'], b = G.st['pred:nba:502'];
+    const ja = JSON.stringify(a, drop), jb = JSON.stringify(b, drop);
+    check('the same pre-game reading from the panel (run) and from the background (bgReadOne): one set of steps — the same saved reading but for when and "auto"', !!a && !!b && ja === jb && b.auto === 'together', ja === jb ? 'same' : [ja.slice(0, 400), jb.slice(0, 400)]);
+    check('…the background\'s carries no group start when read on its own', b.autoWith === undefined); }
+
+  // ---- 9. one tab at a time: the lease across two tabs on one store
+  { const store = {}, H1 = await tab({ st: store }), H2 = await tab({ st: store, hold: null });
+    check('two tabs: the first takes the lease, the second can\'t', H1.S.bgLeaseTake('nba:502', 'x') === true && H2.S.bgLeaseTake('nba:503', 'y') === false && H2.S.bgLeaseOther() === true && H1.S.bgLeaseOther() === false);
+    onScreen(H2, 501, null);
+    check('…the second tab\'s tick reads nothing while the lease is the first\'s', (await H2.S.bgTick()) === null && H2.fetched.length === 0, H2.fetched);
+    store.bgLease.at = Date.now() - 3.5 * 60000;
+    check('…a lease not renewed for 3 minutes lapses: the second takes it, the first no longer has it', H2.S.bgLeaseTake('nba:503', 'y') === true && H1.S.bgLeaseTake('nba:502', 'x') === false);
+    H1.S.bgLeaseFree();
+    check('…a tab gives back only its own lease', store.bgLease && store.bgLease.by === H2.S.TAB_ID);
+    H2.S.bgLeaseFree();
+    check('…given back', store.bgLease === null);
+    // a reading that loses its lease mid-way stops (nothing paid for), and isn't counted as an attempt
+    H1.hold = /^\/games\/502\/sport\/nba\/players$/;
+    const p = H1.S.bgReadOne(job(502));
+    await until(() => H1.holding);
+    check('…renewed at each step while a game is read', store.bgLease && store.bgLease.by === H1.S.TAB_ID && store.bgLease.key === 'nba:502', store.bgLease);
+    store.bgLease = { by: 'othertab', at: Date.now(), key: 'nba:999', step: 'x' };
+    H1.release(); await p;
+    check('…another tab holding it: the reading stops at its next step — no Claude call, nothing saved, not counted as tried, the other tab\'s lease left alone', H1.claude.length === 0 && !store['pred:nba:502'] && !(store.bgRead && store.bgRead['nba:502']) && store.bgLease.by === 'othertab' && H1.S.BGQ.run === null, store.bgRead);
+    // …and re-checked before Claude's second step
+    store.bgLease = null;
+    const H3 = await tab({ claude: (step1, b, R) => { if (step1) R.st.bgLease = { by: 'othertab', at: Date.now(), key: 'nba:999', step: 'x' }; return READ; } });
+    await H3.S.bgReadOne(job(503));
+    check('…the lease lost while Claude read the game: the picks step is never sent, nothing saved', H3.claude.length === 1 && !H3.st['pred:nba:503'], H3.claude.length); }
+
+  // ---- 10. the background waits for the panel and for another tab's reading, and stops without Real's sign-in
+  { const store = {}, Y = await tab({ st: store, hold: /^\/games\/501\/sport\/nba\/players$/ }), Z = await tab({ st: store });
+    const S = Z.S;
+    S.cur.phase = 'busy';
+    let got = false; const p1 = S.bgGet('/games/77/sport/nba/light', {}).then(() => { got = true; });
+    await sleep(40);
+    check('bgGet yields while this tab reads for the game on screen: nothing asked of Real', !got && Z.fetched.length === 0, Z.fetched);
+    S.cur.phase = 'done'; await p1;
+    check('…and reads once it is done', got && Z.fetched.length === 1);
+    onScreen(Y, 501, null);
+    const pr = Y.S.run(true);
+    await until(() => Y.holding);
+    check('run() marks that it reads Real (readBusy, this tab\'s)', store.readBusy && store.readBusy.by === Y.S.TAB_ID, store.readBusy);
+    got = false; const p2 = S.bgGet('/games/78/sport/nba/light', {}).then(() => { got = true; });
+    await sleep(40);
+    check('…another tab\'s background read waits while it is fresh', !got && Z.fetched.length === 1);
+    Y.release(); await pr; await p2;
+    check('…cleared when the reading is done, and the other tab reads', !store.readBusy && got && Z.fetched.length === 2, store.readBusy);
+    store.readBusy = { by: 'gone', at: Date.now() - 31000 }; got = false;
+    await S.bgGet('/games/79/sport/nba/light', {}).then(() => { got = true; });
+    check('…a beacon over 30 s old is no longer waited for', got);
+    const N = await tab({ signedOut: true });
+    let err = null; await N.S.bgGet('/games/80/sport/nba/light', {}).catch(e => { err = e; });
+    check('no sign-in from Real\'s page: a background read stops ("cancelled" — no crash, no wait)', err && err.message === 'cancelled' && N.fetched.length === 0, err && err.message);
+    await N.S.bgReadOne(job(502));
+    check('…a background reading without a sign-in counts as a Real failure: one more try is allowed', N.st.bgRead['nba:502'].st === 'failed' && N.st.bgRead['nba:502'].why === 'real' && N.st.bgRead['nba:502'].n === 1 && N.S.bgMay('nba', 502), N.st.bgRead['nba:502']);
+    await N.S.bgReadOne(job(502));
+    check('…after a second, none', N.st.bgRead['nba:502'].n === 2 && !N.S.bgMay('nba', 502) && !kinds(N).some(k => /crash|failed/i.test(k)), kinds(N)); }
+
+  // ---- 11. a foreground Cancel never touches the background; the reviews wait while a background reading gathers
+  { const FC = await tab({ store: {}, hold: /^\/games\/501\/sport\/nba\/players$/, claude: (step1, b, R) => (R.claude.length === 1 ? { __hold: true } : READ) });
+    const S = FC.S;
+    const bp = S.bgReadOne(job(502));
+    await until(() => FC.claude.length === 1);
+    onScreen(FC, 501, null);
+    const pr = S.run(true);
+    await until(() => FC.holding);
+    S.cancelRead(); await pr;
+    check('Cancel stops the panel\'s reading, never the background\'s (still reading BOS @ DAL)', S.cur.phase === 'ready' && S.cur.step === S.CANCELLED_TXT && S.BGQ.run && S.BGQ.run.key === 'nba:502' && !S.BGQ.run.ctl.signal.aborted, S.cur.step);
+    S.BGQ.run.why = 'stopped'; S.BGQ.run.ctl.abort(); await bp;
+    check('…which ends only when it is stopped itself', S.BGQ.run === null && !FC.st['pred:nba:502']);
+    const GR = await tab({ settings: { learn: true }, store: { 'pred:nba:700': SAVED(700, { start: Date.now() - 5 * 3600e3, extra: { at: Date.now() - 6 * 3600e3 } }) } });
+    GR.S.BGQ.run = { key: 'nba:9', collecting: true, ctl: new AbortController(), step: '' };
+    await GR.S.gradePending();
+    check('the reviews wait while a background reading gathers (Real\'s reads go to it)', GR.fetched.length === 0 && GR.claude.length === 0, GR.fetched);
+    GR.S.BGQ.run = null;
+    await GR.S.gradePending();
+    check('…and go on once it is done', GR.fetched.some(p => /^\/games\/700\//.test(p)), GR.fetched.slice(0, 3)); }
+
+  // ---- 12. learning mode: the user's sports, games 20–75 minutes off, the fewest graded first, a few a day
+  { const now = Date.now(), at = m => now + m * 60000;
+    const day = { nba: [mkGame(601, at(10)), mkGame(602, at(50)), mkGame(603, at(90))], nhl: [mkGame(701, at(60), {}, 'nhl'), liveOf(mkGame(702, at(30), {}, 'nhl'))] };
+    const base = { 'pred:nba:9002': SAVED(9002), 'pred:nba:9003': SAVED(9003), 'pred:nhl:9001': SAVED(9001), 'learn:nba': { games: 40, calibV: 2 }, 'learn:soccer': { games: 2, calibV: 2 } };
+    const L = await tab({ settings: { learn: true }, store: { ...base }, day });
+    const S = L.S;
+    check('learning mode\'s sports are the user\'s own (saved readings, then a learner record), most read first', S.bgSports().join() === 'nba,nhl,soccer', S.bgSports());
+    const j1 = await S.bgNextLearn();
+    check('…its game: one starting in 20–75 minutes, not live, of the sport with the fewest graded games (NHL, none graded) — before a sooner NBA game', j1 && j1.key === 'nhl:701' && j1.src === 'learn', j1);
+    L.st['learn:nhl'] = { games: 60, calibV: 2 };
+    const j2 = await S.bgNextLearn();
+    check('…the NBA game 50 minutes off once NBA has fewer graded (never the one 10 or 90 minutes off)', j2 && j2.key === 'nba:602', j2);
+    check('…the day lists read once each (soccer\'s too, empty)', L.fetched.filter(p => /day\/next/.test(p)).length === L.fetched.length && new Set(L.fetched).size === L.fetched.length, L.fetched);
+    // the gates
+    check('gates: all open for both', S.bgGate('together') === '' && S.bgGate('learn') === '');
+    L.st.spend = { [today()]: 30 };
+    check('…the budget keeps a reserve: learning mode up to 50% of the daily budget, games starting together up to 85%', S.bgGate('learn') === 'budget' && S.bgGate('together') === '', [S.bgGate('learn'), S.bgGate('together')]);
+    L.st.spend = { [today()]: 43 };
+    check('…over 85%: neither', S.bgGate('together') === 'budget');
+    L.st.spend = {};
+    L.st.settings = { ...L.st.settings, learnAuto: false };
+    check('…learning mode off in ⚙ (another tab\'s change read at once)', S.bgGate('learn') === 'learning mode off' && S.bgGate('together') === '');
+    L.st.settings = { ...L.st.settings, learnAuto: true, learn: false };
+    check('…Learn off: learning mode off too', S.bgGate('learn') === 'learning mode off');
+    L.st.settings = { ...L.st.settings, learn: true, together: false };
+    check('…games starting together off', S.bgGate('together') === 'games starting together off' && S.bgGate('learn') === '');
+    L.st.settings = { ...L.st.settings, together: true, auto: false };
+    check('…automatic readings off: neither', S.bgGate('together') === 'automatic readings off' && S.bgGate('learn') === 'automatic readings off');
+    L.st.settings = { ...L.st.settings, auto: true };
+    L.st.gradingOffKey = S.keyPrint('sk-ant-test');
+    check('…a key Anthropic refused: neither', S.bgGate('learn') === 'key refused');
+    L.st.gradingOffKey = '';
+    L.st.settings = { ...L.st.settings, apiKey: '' };
+    check('…no key: neither', S.bgGate('learn') === 'no key');
+    L.st.settings = { ...L.st.settings, apiKey: 'sk-ant-test' };
+    const NS = await tab({ signedOut: true });
+    check('…no sign-in from Real\'s page: neither', NS.S.bgGate('together') === 'no sign-in');
+    // a game read by learning mode
+    L.fetched.length = 0;
+    const out = await S.bgTick();
+    const rec = L.st['pred:nba:602'];
+    check('learning mode reads its game on its own: saved as a pre-game reading marked "learn" (no group)', !!out && !!rec && rec.auto === 'learn' && rec.autoWith === undefined && rec.kind === 'pre', rec && rec.auto);
+    check('…counted for today (bgLearn) and shown in 📈', L.st.bgLearn.n === 1 && L.st.bgLearn.total === 1 && L.st.bgLearn.day === today() && /Learning mode: 1 game read on its own today \(4 a day at most\), 1 in all/.test(S.learnModeHtml()), S.learnModeHtml());
+    L.st.bgLearn = { day: today(), n: 4, total: 9 };
+    check('…no more once today\'s count reaches learnPerDay', (await S.bgNextLearn()) === null);
+    // the made line
+    onScreen(L, 602, rec); S.view.which = 'pre'; S.view.tab = 'team';
+    check('the reading says it was read on its own (learning mode)', /Read on its own \(learning mode\)/.test(S.predHtml()), (S.predHtml().match(/Read on its own[^·]*/) || [''])[0]); }
+
+  // ---- 13. the board: the best picks across a group's readings, each in its own reading's words
+  { const now = Date.now(), pk = (market, pick, c, o = {}) => ({ market, pick, confidence: c, reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: a slow night', risk_clear: 70, ...o });
+    const P = (...team_picks) => ({ ...READ, team_picks });
+    const store = {
+      'pred:nba:501': SAVED(501, { pred: P(pk('Total Points', 'Over 214.5', 72, { team: 'game', counts: 'score' }), pk('Spread', 'CLE -4.5', 64, { team: 'CLE', counts: 'score' }), pk('1st Half Total', 'Over 110.5', 61, { team: 'game', counts: 'score' })) }),
+      'pred:nba:502': SAVED(502, { pred: P(pk('Total Points', 'Under 230.5', 90, { team: 'game', counts: 'score' }), pk('DAL Rebounds', 'DAL Over 41.5', 81, { team: 'DAL', counts: 'rebounds' }), pk('Spread', 'DAL -3.5', 77, { team: 'DAL', counts: 'score' })),
+        extra: { auto: 'together', autoWith: START } }),
+      'pred:nba:503': SAVED(503, { pred: P(pk('Total Points', 'Over 221.5', 76, { team: 'game', counts: 'score' }), pk('Spread', 'NOP +6.5', 70, { team: 'NOP', counts: 'score' })),
+        extra: { graded: { picks: [{ ref: 'T1', result: 'win' }, { ref: 'T2', result: 'loss' }] } } }),
+      ...Object.fromEntries([508, 509, 510, 511].map((id, i) => [`pred:nba:${id}`, SAVED(id, { pred: P(pk('Total Points', 'Over 215.5', 74 - i, { team: 'game', counts: 'score' }), pk('Spread', `${SIDES[id][2]} -2.5`, 66 - i, { team: SIDES[id][2], counts: 'score' })) })])),
+      bgRead: { 'nba:506': { st: 'skipped', why: 'stopped', at: now, by: 'x' } },
+    };
+    const keys = [501, 502, 503, 504, 505, 506, 507, 508, 509, 510, 511].map(id => `nba:${id}`);
+    store[GK] = { sport: 'nba', start: START, keys, g: Object.fromEntries(keys.map(k => { const id = +k.split(':')[1]; return [k, { label: `${SIDES[id][0]} @ ${SIDES[id][2]}`, start: id === 505 ? now - 10 * 60000 : START }]; })), at: now };
+    const K = await tab({ store });
+    const S = K.S;
+    onScreen(K, 501, K.st['pred:nba:501']); S.view.tab = 'team'; S.view.which = 'pre';
+    S.BGQ.run = { key: 'nba:504', step: 'Reading players\' game logs', ctl: new AbortController(), group: GK };
+    const G = { ...K.st[GK], k: GK }, games = S.boardGames(G), pool = S.boardPool(games, 10);
+    const per = {}; for (const x of pool) per[x.g.key] = (per[x.g.key] || 0) + 1;
+    check('the board\'s pool: each reading\'s top picks, at most 2 a game, sorted by the panel\'s chance, the top 10', pool.length === 10 && Object.values(per).every(n => n <= 2) && pool.every((x, i) => !i || pool[i - 1].c >= x.c) && pool[0].c === 90 && !pool.some(x => x.c === 77), pool.map(x => `${x.g.key}:${x.c}`));
+    check('…each game\'s state: being read (here), started before it was read, not read (stopped), waiting', ['reading…', 'not read — it started first', 'not read', 'waiting'].join() === ['nba:504', 'nba:505', 'nba:506', 'nba:507'].map(k => games.find(g => g.key === k).state).join(), games.map(g => g.state));
+    S.view.board = GK;
+    const full = S.boardHtml();
+    check('…a pick in its own reading\'s words: "DAL Rebounds · Over 41.5" (DAL @ BOS\'s names drop the team the market names — the game on screen\'s wouldn\'t)', /DAL Rebounds<\/span><b>Over 41\.5<\/b>/.test(full) && S.pickShown('DAL Rebounds', 'DAL Over 41.5') === 'DAL Over 41.5', (full.match(/DAL Rebounds<\/span><b>[^<]*/) || [''])[0]);
+    check('…coloured by its grade, the number only', /<span class="conf g-a">90%?<\/span>/.test(full) || /class="conf g-a"/.test(full), (full.match(/class="conf g-[a-f]"[^<]*/) || [''])[0]);
+    check('…each pick\'s risk fold keyed by its game (two games\' picks never share a fold)', /data-act="risk" data-k="b:nba:502\|/.test(full) && /data-act="risk" data-k="b:nba:503\|/.test(full));
+    const r503 = full.split('<div class="row">').filter(x => /LAL @ NOP ·/.test(x));
+    check('…once a game is reviewed: won ✓ and lost ✗ from its review', r503.length === 2 && r503.some(x => /res win/.test(x)) && r503.some(x => /res loss/.test(x)), r503.length);
+    check('…each game: who wins or its state; the background\'s step and Stop on top', /reading…/.test(full) && /not read — it started first/.test(full) && /Reading the others: [0-9]+ of 10 — NYK @ MIL · Reading players/.test(full) && /data-act="bgStop"/.test(full), (full.match(/Reading the others[^<]*/) || [''])[0]);
+    check('…no odds on it', !/moneyline|spread line|odds/i.test(full.replace(/no odds/gi, '')));
+    S.view.board = false;
+    // the made line of a reading made with the group, and ⚙ / the report
+    onScreen(K, 502, K.st['pred:nba:502']); S.view.which = 'pre';
+    const when = new Date(START).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    check('a reading made with the group says so: "Read with the 8:00 PM games"', S.predHtml().includes(`Read with the ${when} games`), when);
+    S.BGQ.run = null;
+    S.view.settings = true; const set = S.settingsHtml(); S.view.settings = false;
+    check('⚙: "games starting together", learning mode and its number a day', /data-set="together"/.test(set) && /data-set="learnAuto"/.test(set) && /data-set="learnPerDay"[^>]*value="4"/.test(set), (set.match(/data-set="learnPerDay"[^>]*/) || [''])[0]);
+    check('the 🔧 report\'s settings line lists them', /together true, learnAuto true, learnPerDay 4/.test(S.diagReport()), (S.diagReport().match(/together[^\n]*/) || [''])[0]); }
+
+  // ---- 14. Real is read-only and gently: GET only, never more than two reads in flight; Claude and Edge get POSTs, nothing else
+  const methods = new Set(ALL.flatMap(R => [...R.methods])), posts = ALL.flatMap(R => R.posts);
+  check('only GETs went to Real, from every tab', [...methods].every(m => m === 'GET'), [...methods]);
+  check('…never more than two of Real\'s reads in flight (READ_MAX), background and panel alike', ALL.every(R => R.maxOut <= 2 && R.maxFlight <= 2), ALL.map(R => [R.maxOut, R.maxFlight]));
+  check('…POSTs only to Anthropic and the Edge address', posts.every(p => p.method === 'POST' && /^https:\/\/(api\.anthropic\.com|edgehq\.up\.railway\.app)\//.test(p.url)), [...new Set(posts.map(p => p.url))]);
+  check('no odds field of a day list was ever read', oddsRead.length === 0, oddsRead);
+  done();
+})().catch(e => { console.error(e); process.exitCode = 1; });
