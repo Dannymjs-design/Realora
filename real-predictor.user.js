@@ -11325,13 +11325,13 @@ Answer with the JSON object described by the response format.`;
       if (storeAlive() || periodLeft(cur.game, cur.sport) == null || !ui?.body?.querySelector('.lt[data-t="1"]')) return;
       if (clockReading || Date.now() - lastClockRead < CLOCK_READ_MS || Date.now() - lastLiveCheck < 10000 || !canRead() || Date.now() - clientOff < 60000 || cur.phase === 'busy' || staleFor() > 0 || pausedFor() > 0) return;
       lastClockRead = Date.now(); clockReading = true;
-      const watch = cur.watch;
+      const watch = cur.watch, askC = Date.now();
       realGetRaw(`/games/${watch.id}/sport/${watch.sport}/light`).then(j => {
         const g = j?.game; if (!g) { lastClockRead = Date.now() + 45000; return; } // (no answer: a minute before the next try)
         if (!cur.watch || cur.watch.id !== watch.id || +g.id !== +watch.id || !cur.game) return;
         const was = cur.game, at = Date.now();
-        if (+g.period < +was.period) return;
-        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = at; noteObs(cur.game, at, 'read'); markScore(cur.game, at);
+        if (+g.period < +was.period || +cur.gameAt > askC) return; // (1.29 final review, round 5: an answer older than the score on screen — a live check or run() read the game after this was asked — is left: never the score or clock put back, never a take-back)
+        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = askC; noteObs(cur.game, at, 'read'); markScore(cur.game, at); // (gameAt: when it was asked, as the live check's — run()'s newer0 compares with it)
         rsRead(was, cur.game); // (1.29 final review, round 4: the read that usually sees a take-back first when no live store is alive)
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if (moved && host && document.documentElement.contains(host) && !view.settings) render();

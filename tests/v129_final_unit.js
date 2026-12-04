@@ -28,6 +28,8 @@
 //  2. a level line's tickCalm cut is kept in game seconds between redraws (lvlTickMemo) — a redraw a few seconds later doesn't bisect afresh
 //     — and the band and the cut are the very ones a fresh look gives;
 //  3. keyed(): "Sheffield Wednesday" is a club, never "SHU Wednesday" (KEYED_DAY_CLUB).
+// Round 5 (fails on round 4's script, d104b7a): the 15-s clock read leaves an answer older than the score on screen (asked before a live
+//  check that read the goal) — never the score or clock put back, never taken for a take-back.
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -226,6 +228,20 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       check('…round 4: with no live store, the 15-s clock read sees the take-back first (4-1 → 3-1): the marks are let go there — on screen and saved; a later real goal (4-1) leaves the panel\'s line on the tab and Claude\'s pick in Top picks',
         !!tick && shown === '3-1' && after === '-/-' && saved === '-/-' && R.rsBack.key === 'nhl:501' && R.rsLine(rec.gen.team[0], false, true, rec) === false && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec),
         { tick: !!tick, shown, after, saved, rsBack: R.rsBack, top: R.topPicks(pred, 5, rec).map(x => x.t.pick) }); }
+    { // round 5: a clock read asked before the goal (3-1) whose answer comes in after a live check read 4-1 is left — no score put back, no take-back
+      const resp = body => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } });
+      const hold = { on: false, go: null }, fetchH = async (url, o) => { const pth = new URL(url).pathname;
+        if (hold.on && !hold.go && /\/light$/.test(pth)) { const snap = { game: { ...st.game } }; return new Promise(res => { hold.go = () => res(resp(snap)); }); }
+        return fetch(url, o); };
+      const ints = [], { R, store, rec, pred } = await tab({ fetch: fetchH, setInterval: (fn, ms) => { ints.push([fn, ms]); return ints.length; }, setTimeout: (fn, ms) => (ms >= 20000 ? 0 : setTimeout(fn, 0)) });
+      R.view.open = true; R.setUi({ body: { querySelector: q => (/\.lt\[data-t="1"\]|\.gclk/.test(q) ? { nodeType: 1 } : null), querySelectorAll: () => [] } });
+      st.game = nhl(3, 1, 3, 15, 10); hold.on = true; // (Real before the goal when the clock read is asked; its answer is slow)
+      const tick = ints.find(x => x[1] === 500); skew += 20000; tick[0](); await new Promise(r => setTimeout(r, 30));
+      hold.on = false; st.game = nhl(4, 1, 3, 13, 30); await R.liveCheck(); // (the goal: a live check reads 4-1 while the clock read is out)
+      const asked = !!hold.go; if (hold.go) hold.go(); await new Promise(r => setTimeout(r, 50)); skew -= 20000;
+      const shown = `${R.cur.game.awayTeamScore}-${R.cur.game.homeTeamScore} ${R.cur.game.timeRemainingMinutes}:${String(R.cur.game.timeRemainingSeconds).padStart(2, '0')}`;
+      check('…round 5: a clock read asked before the goal (3-1) and answered after a live check read 4-1 is left: the score and clock stay 4-1 13:30, no take-back is recorded, the marks stay (on screen and saved)',
+        asked && shown === '4-1 13:30' && R.rsBack.key === '' && marks(rec) === 'won/won' && marks(store[KEY]) === 'won/won', { asked, shown, rsBack: R.rsBack, mem: marks(rec), saved: marks(store[KEY]) }); }
   });
 
   // ── 4. level late in regulation: no band that states a range the game can't end in ────────────────────────────────────────────────────
