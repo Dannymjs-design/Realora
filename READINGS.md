@@ -1,4 +1,4 @@
-# Readings and where each one is used — Real Predictor 1.26
+# Readings and where each one is used — Real Predictor 1.28
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
@@ -9,6 +9,8 @@ One table per sport. Readings (sections of the briefing) down the side; projecti
 
 How a reading reaches each projection: the reading step sees the whole briefing and returns the winner, the projected score, **the score by half / quarter / period**, **each side's team numbers** (corners, cards, shots, threes, sacks…), **its own chance for the yes/no markets**, and every player's full stat line (the Projections tab). The picks step never sees the briefing — only that reading and Real's lines — so those three tables (new in 1.19) are what carry the readings into halves / periods and the other markets. Safer lines are priced from the same projections; in soccer the script prices them itself, one whole goal at a time.
 
+**1.28** adds no section. A deep pre-game reading (90+ minutes before the start, ⚙ "deep") reads more games into the same sections (`DEEP`: more boxes, timelines, play by play, splits, key players, meetings) at 350 ms spacing; the reading's period_points and soccer / hockey yes/no chances are kept in line with the blended score (`blendCarry`) and checked against it (`tableCheck`, a check step in deep readings); every yes/no chance the score can price is priced by the script from the reading's own projected score and shown beside it (`stampReads` — "From its score"); and the panel makes its own lines from the projections (`genLines` — the score lines, team numbers and props, never Claude's picks).
+
 ## Soccer
 
 16 new readings, 28 existing, 4 more in 1.25 (from the score at every shot of the play by play already read, the games read in full and minute by minute — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 one new and three deepened (from the same boxes and summaries — no extra request, no re-read). Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
@@ -17,7 +19,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
 | LIVE NOW (score, clock) and the game header | ● | ● | ● | ● | ● | ● | ● | ● | ● | ◉ | live tracker: every live price starts from the score and the clock |
 | LIVE SITUATION (ball, down and distance, Real's insights, clutch, bonus, injuries tonight, runs) | ● |  | ● | ● | ● | ● | ● | ● |  | ◉ | live tracker: a player hurt tonight adds little or nothing more |
-| **NEW** SCORING MODEL (the script's own goals model: attack / defence vs the league, home / away, game state, red cards, tonight's xG) | ● | ● | ● | ● | ● | ● |  |  | ● | ◉ | blended into the projected score; live tracker "expected more"; price check; 88% cap; safer lines |
+| **NEW** SCORING MODEL (the script's own goals model: attack / defence vs the league, home / away, game state, red cards, tonight's xG; 1.28: in-game, the model's own chances from here — each side to win, the draw, over 2.5, both teams to score) | ● | ● | ● | ● | ● | ● |  |  | ● | ◉ | blended into the projected score; live tracker "expected more"; price check; 88% cap; safer lines |
 | STANDINGS / RECORDS | ● | ● |  |  |  |  |  |  |  |  |  |
 | STANDINGS & STRENGTH OF SCHEDULE | ● | ● | ● |  |  |  |  |  |  | ● |  |
 | REST & SCHEDULE | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
