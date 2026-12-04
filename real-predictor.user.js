@@ -11052,6 +11052,7 @@ Answer with the JSON object described by the response format.`;
     const snapPts = Math.min(pxPer > 0 ? POP_SNAP / pxPer : Infinity, L != null && Number.isInteger(L * 2) && !Number.isInteger(L) ? 0.5 : 0.25); // (review: never wider than the half-point lines beside it — on a wide NBA total or NFL spread 6 px was 3 points, and the lines next to the pick could not be read)
     if (L != null && Math.abs(L - raw) <= snapPts) return { v: Lc, own: true, at: L }; // (the marker on the pick's own tick)
     let v = Math.round(raw - 0.5) + 0.5;
+    if (L != null && !Number.isInteger(L * 2) && (v - L) * (raw - L) < 0) v += raw < L ? -1 : 1; // (review 7: a quarter line's tick sits inside a half-point cell — the line read stays on the pointer's side of it, never "2.5" left of a 2.25 tick)
     if (d.k !== 'margin' && v < 0.5) v = 0.5; // (review: a count has no line under half a point — "Over -3.5" at 0)
     const own = Lc != null && Math.abs(v - Lc) < 1e-9; return own && L !== Lc ? { v, own, at: L } : { v, own }; // (the pick's own line: its marker on its tick)
   }
@@ -12866,6 +12867,8 @@ Answer with the JSON object described by the response format.`;
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true;
+      // (review 7: the window resized or a phone turned — the panel moves, and a card no frame redraws (baseball: no clock ticking) is placed again)
+      try { window.addEventListener('resize', () => { if (pop.g) popTick(); }, { passive: true }); } catch { /* no window */ }
       // (a click on the page outside the panel lets a pinned card go — the panel's own clicks reach the document as its host. Review 5: one
       //  in the card's area over Real's page — where it reaches past the panel, above or below it — only closes the card: Real's page
       //  never gets it, nor the press before it)
