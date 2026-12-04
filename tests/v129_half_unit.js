@@ -24,7 +24,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const NAMES = ['run', 'cur', 'view', 'settings', 'wrappedFetch', 'liveCheck', 'lateNoAuto', 'nearHalf', 'halfCovered', 'realHalf', 'pastHalfway', 'watchMode', 'headHtml', 'predHtml',
-  'movedSince', 'edgeSummary', 'readSettled', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool', 'withRefs', 'genHtml', 'halfFracOf'];
+  'movedSince', 'edgeSummary', 'readSettled', 'genView', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool', 'withRefs', 'genHtml', 'halfFracOf'];
 const BASE = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true } };
 
 // ---- NHL: BOS @ TOR
@@ -280,8 +280,10 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     const n = R.readSettled(pred, gen, { recNow, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
     check('readSettled: Over 2.5 — already over at the moment (3 goals) — isn\'t "settled while read"; Over 4.5 and its safer line Over 3.5 are (4-1)',
       !pred.team_picks[0].read_settled && pred.team_picks[1].read_settled === 'won' && pred.team_picks[1].alt_read_settled === 'won' && n === 2, pred.team_picks.map(t => [t.read_settled || '-', t.alt_read_settled || '-']));
-    check('…the panel\'s own lines the newer score settled are left out (BOS Team Total Under 3.5 lost), the rest kept as made, counted as gen.settledInRead',
-      gen.team.length === 2 && !gen.team.some(t => /BOS Team Total/.test(t.market)) && gen.settledInRead === 1 && gen.team[0].confidence === 60, { lines: gen.team.map(t => `${t.market} ${t.pick}`), settledInRead: gen.settledInRead });
+    const genShown = g => R.genView(g.team, false, (t, alt) => !!(alt ? t.alt_read_settled : t.read_settled)).S.show.map(t => `${t.market} ${t.promoted ? t.alt_pick : t.pick}`);
+    check('…the panel\'s own lines the newer score settled are marked (BOS Team Total Under 3.5 lost) and kept — not removed, so a goal Real takes back brings them back — the rest kept as made, counted as gen.settledInRead',
+      gen.team.length === 3 && gen.team[0].read_settled === 'lost' && !gen.team[1].read_settled && !gen.team[2].read_settled && gen.settledInRead === 1 && gen.team[1].confidence === 60, { lines: gen.team.map(t => `${t.market} ${t.pick} ${t.read_settled || '-'}`), settledInRead: gen.settledInRead });
+    check('…and left out of the shown lines while the mark holds', !genShown(gen).some(x => /BOS Team Total/.test(x)) && genShown(gen).some(x => /Total Goals Under 6\.5/.test(x)), genShown(gen));
     R.cur.gameAt = 500; const p2 = JSON.parse(JSON.stringify(pred)); R.readSettled(p2, null, { recNow: { ...recNow, pred: p2 }, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
     check('…and nothing at all when the tab\'s game was read before the reading\'s moment', p2.team_picks.every(t => !t.read_settled && !t.alt_read_settled), p2.team_picks.map(t => t.read_settled || '-'));
     // review: a panel line shown as its safer line (its main line under the bar, as most are) whose hidden main line settled — the safer line still open
@@ -297,7 +299,7 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     check('…its card says the main line lost while the reading was being made — not "a coin flip"', /Main line Under 4\.5 lost while this reading was being made \(52%\)/.test(gh) && !/Main line Under 4\.5 is a coin flip/.test(gh), gh.slice(0, 300));
     const gen3 = { v: 1, team: [{ gen: 1, market: 'Total Goals', pick: 'Under 4.5', confidence: 66, team: 'game', counts: 'score', alt_pick: 'Under 5.5', alt_confidence: 78, reason: 'r' }], props: [] };
     R.readSettled(JSON.parse(JSON.stringify(p3)), gen3, { recNow: { ...recNow, pred: p3 }, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
-    check('…a panel line whose shown main line (66%, over the bar) the score settled is still left out', gen3.team.length === 0 && gen3.settledInRead === 1, gen3);
+    check('…a panel line whose shown main line (66%, over the bar) the score settled is still left out of the shown lines (kept and marked)', gen3.team.length === 1 && gen3.team[0].read_settled === 'lost' && genShown(gen3).length === 0 && R.genView(gen3.team, false, () => false).S.show.length === 1 && gen3.settledInRead === 1, gen3);
   }
   {
     // review: the marks are the panel's own — kept out of the review; let go when Real takes the score back; a settled safer line is told under the picks

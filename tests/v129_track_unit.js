@@ -362,7 +362,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0; const bbMoved = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0; const bbMoved = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -376,7 +376,15 @@ else {
         if (!(a1.txt === a0.txt && a1.done === a0.done && a1.p >= a0.p - 1e-12 && a1.p - a0.p < 0.1 && d1 === d0)) bbMoved.push(`${sp} ${g.periodName} ${t.market}: ${a0.p} → ${a1.p}`);
         continue;
       }
-      n++; if (r1 !== r0 || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
+      // (1.29 final review: a whole-game line on the score, level in regulation late in a sport whose level end goes on, has no calm band
+      //  where the band drawn from regulation's rest misses the final number — lvlNoBand; everything else on it exactly as 1.28's. Round 2:
+      //  only in the last 3 minutes of regulation — earlier the band holds the final as it says)
+      let r1c = r1, r0c = r0;
+      if (r1 !== r0 && /^(nhl|nba|nfl)$/.test(sport) && g.awayTeamScore === g.homeTeamScore && !/^end/i.test(g.periodName) && +g.period === ({ nhl: 3, nba: 4, nfl: 4 })[sport] && (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0) <= 180) {
+        const a1 = JSON.parse(r1), a0 = JSON.parse(r0);
+        if (a1.nums && a1.nums.spread === null && a0.nums && a0.nums.spread) { nLvl++; a1.nums.spread = a0.nums.spread = 'lvl'; r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); }
+      }
+      n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
     if (sport !== 'soccer') { // (the soccer tab's part being played follows the Final's rest by design — checked above)
       const P1 = S.projLive(rec), P0 = OLD.projLive(rec);
@@ -386,6 +394,7 @@ else {
   }
   check(`grid: baseball "decided by N or fewer" not yet level from the 9th (${nBb} moved): the same words, only its level-end share redone by the walk-off — likelier, by under 10 points`, bbMoved.length === 0 && nBb > 0, bbMoved.join(' | '));
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
+  check(`grid: ${nLvl} lines level late in regulation (NHL 3-3 with 1:00 left, NFL 21-21 with 0:40) lost only their calm band — the rest as 1.28's`, nLvl >= 10, nLvl);
   // and the states it did change differ (the grid would be blind otherwise)
   const g = G('nhl', 3, 3, 4, 'OT', 3, 30); for (const X of [S, OLD]) set(X, g, [...per3, ['OT', 0, 0]]);
   const ch = sig(S.trackPick(tp('Puck Line', 'TOR -1.5', 'TOR'), false, nhlRec, g, [])) !== sig(OLD.trackPick(tp('Puck Line', 'TOR -1.5', 'TOR'), false, nhlRec, g, []));
