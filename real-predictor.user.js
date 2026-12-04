@@ -10179,7 +10179,7 @@ Answer with the JSON object described by the response format.`;
     //  floor kept is then still LVL_AHEAD − LVL_AGAIN ahead; a threshold the clock has reached is asked afresh too.)
     const lvlTick = what => {
       if (!lvlCand() || !(secs > 0)) return null;
-      const nf = Math.max(1e-6, fNow), tk = `${game.id}|${rec?.at}|${sport}|${a}-${h}|${game.period}|${game.seasonType || ''}|${pev ? 1 : 0}|${what.margin || ''}|${what.team || ''}|${(ra / nf).toFixed(5)}|${(rh / nf).toFixed(5)}|${szA}|${szH}|${disc ? '' : ['mar', 'tot', 'team'].map(w => learnedSd(sport, w, 0.5)).join(',')}`;
+      const nf = Math.max(1e-6, fNow), tk = `${game.id}|${rec?.at}|${sport}|${a}-${h}|${game.period}|${game.seasonType || ''}|${pev ? 1 : 0}|${what.margin || ''}|${what.team || ''}|${(ra / nf).toFixed(5)}|${(rh / nf).toFixed(5)}|${wShare.toFixed(5)}|${szA}|${szH}|${disc ? '' : ['mar', 'tot', 'team'].map(w => learnedSd(sport, w, 0.5)).join(',')}`; // (round 7: the window's share too — a rest-of-the-game line drawn while the game shows a moment before the reading's has its own cut, never the whole game's)
       const was = lvlTickMemo.get(tk);
       if (was && secs <= was.s0 && secs >= was.s0 - LVL_AGAIN) {
         if (was.c == null) return was.f > 0 ? { lvf: q4(was.f / secs) } : null;

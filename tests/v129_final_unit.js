@@ -35,6 +35,8 @@
 //     another date — a stoppage Real's reads showed three times running holds (1.24.2), never creeping down;
 //  2. a started window that runs to the end with overtime in it (a 2nd half, a 4th quarter, the rest of the game) is tested like the whole
 //     game: level in the last seconds, no band the game can't end in ("likely BOS 0", "likely BUF 0").
+// Round 7 (fails on round 6's script, 6804cd5): a rest-of-the-game line drawn while the game shows a moment before the reading's keeps
+//  its own tickCalm cut — never the whole game's line's, or the whole game's its (the window's share in lvlTickMemo's key).
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -481,6 +483,29 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       all.every(x => !x.band && !/likely/.test(x.card)), all.map(x => `${x.pick}: ${x.card}`));
     const far = run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, [T('2nd Half Total Points', 'Over 112.5', 64), T('2nd Half Spread', 'CLE -1.5', 61, 'CLE')], G('nba', 100, 100, 4, '4th', 4, 0), perB);
     check('…a 2nd-half line level with 4:00 left keeps its band (as the whole game\'s does)', far.every(x => x.band && /likely/.test(x.card)), far.map(x => `${x.pick}: ${x.card}`));
+  });
+
+  // ── 10 (round 7). a rest-of-the-game line and the whole game's keep their own cut ────────────────────────────────────────────────────
+  await sec('10', async () => {
+    const T = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
+    const G = (a, h, m, s) => ({ id: 7, sport: 'nba', status: 'inprogress', period: 4, periodName: '4th', timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' });
+    const NB = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, perB = [{ label: '1st', awayTeamScore: 26, homeTeamScore: 27 }, { label: '2nd', awayTeamScore: 27, homeTeamScore: 26 }, { label: '3rd', awayTeamScore: 27, homeTeamScore: 27 }, { label: '4th', awayTeamScore: 20, homeTeamScore: 20 }];
+    const PK = { whole: T('Moneyline', 'CLE', 63, 'CLE'), rest: T('Rest of the Game Moneyline', 'CLE', 63, 'CLE'), wholeT: T('Total Points', 'Over 207.5', 62), restT: T('Rest of the Game Total Points', 'Over 5.5', 62) };
+    const draw = (kinds, S0, g) => { // (a fresh script each time: lvlTickMemo starts empty)
+      const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } }, FILE), fr = +S.fracLeftRaw(S0, 'nba').toFixed(4);
+      const rec = { at: Date.now() - 600e3, kind: 'live', sport: 'nba', label: 'x', names: NB, frac: fr, fracRaw: fr, live: { away: S0.awayTeamScore, home: S0.homeTeamScore, period: S0.periodName, pnum: S0.period }, pred: { projected_points: { away: 106, home: 108 }, period_points: [], team_picks: kinds.map(k => ({ ...PK[k] })), player_props: [] } };
+      Object.assign(S.cur, { sport: 'nba', key: 'nba:7', game: S0, gameAt: Date.now(), liveBox: null, livePeriods: perB, liveTeamBox: null, data: rec, preds: { pre: null, live: rec, half: null, live2: null } });
+      S.tagBets(rec.pred, NB, 'nba'); S.stampLive0(rec.pred, rec, S0, null);
+      Object.assign(S.cur, { game: g, gameAt: Date.now(), livePeriods: perB, boxAt: Date.now() });
+      const out = {}; rec.pred.team_picks.forEach((t, i) => { const m = /data-c="([^"]*)"/.exec(S.trackHtml(t, false, rec, S.trackPick(t, false, rec, g, null))); out[kinds[i]] = m ? m[1] : '-'; });
+      return out;
+    };
+    const S0 = G(100, 100, 1, 30), g = G(100, 100, 2, 20), bad = []; // (read at 100-100 with 1:30 left; the game shown is a read behind it: 2:20, still level)
+    for (const [w, r] of [['whole', 'rest'], ['wholeT', 'restT']]) {
+      const alone = { ...draw([w], S0, g), ...draw([r], S0, g) }, wf = draw([w, r], S0, g), rf = draw([r, w], S0, g);
+      if (alone[w] === '-' || alone[r] === '-' || alone[w] === alone[r] || wf[w] !== alone[w] || wf[r] !== alone[r] || rf[w] !== alone[w] || rf[r] !== alone[r]) bad.push({ alone, wf, rf });
+    }
+    check('10. round 7: a level NBA game shown a read behind the reading\'s moment — the rest of the game\'s line and the whole game\'s each keep their own cut whichever is drawn first (the window\'s share is in lvlTickMemo\'s key)', !bad.length, bad);
   });
   done();
 })();
