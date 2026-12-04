@@ -485,7 +485,7 @@ const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([
   check('the tracker\'s price at a reading\'s moment is kept to 1/10,000 of a point (in the tails 0.1 is a big step)', [...h2.pred.team_picks, ...h2.pred.player_props].some(t => /\.\d{2,}/.test(String(t.live0))), [...h2.pred.team_picks, ...h2.pred.player_props].map(t => t.live0));
   // the watch list promises a second look at halftime only where one is coming: the reading the halftime look starts from, before it
   const wPre = { at: 10, kind: 'pre' }, wHalf = { at: 20, kind: 'half', atHalf: true, fracRaw: 0.5 }, wDrift = { at: 30, kind: 'live2', trigger: 'drift', atHalf: true };
-  S.cur.preds = { pre: wPre, live: null, half: null, live2: null };
+  S.cur.preds = { pre: wPre, live: null, half: null, live2: null }; S.cur.game = null; // (1.29: not the level "End 2nd" game left from the check above — no look comes in the last minutes or overtime, lateNoAuto)
   const mBefore = S.watchMode(wPre);
   S.cur.preds = { pre: wPre, live: null, half: wHalf, live2: wDrift };
   check('the watch list\'s heading: the pre-game reading before the halftime look "gets a second look at halftime"; the halftime reading\'s "after the second look"; a later update\'s and the pre-game one\'s afterwards just "coin flips"',
