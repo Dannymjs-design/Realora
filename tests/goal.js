@@ -76,7 +76,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d\.\d)$/.exec(lc);
     return { market: r.querySelector('.pick .lbl .dim')?.textContent.trim() || '', pick: r.querySelector('.pick .lbl b')?.textContent.trim() || '', txt: r.querySelector('.trk').textContent.replace(/\s+/g, ' ').trim(),
       lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
-  const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · projected \d+\.\d{3}$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · projected 4.130"
+  const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · projected \d+\.\d{3} · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · projected 4.130 · likely 2–6" (1.29: then where it is likely to end)
   /** The projection the panel shows agrees with its clock: what it has + what was expected to come, shrunk with the time left (to the
    *  projection's three decimals, and the clock's tenth of a second — the clock shows the tenths it has run down to). */
   const projFits = x => x.s > 0 && Math.abs(+x.lp - (x.h + (x.m * x.left) / x.s)) <= 0.0005 + (x.m * 0.1) / x.s + 1e-6;

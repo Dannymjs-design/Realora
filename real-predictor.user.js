@@ -6273,6 +6273,8 @@ Answer with the JSON object described by the response format.`;
   const pickLine = x => { const t = String(x || '').replace(/[\u2212\u2013]/g, '-').replace(/\b\d+(st|nd|rd|th)\b|\b[1-4][hq]\b|\b[hqp][1-4]\b|\bf5\b|\b[23]-?way\b|\b(first|last|next) \d+( (innings?|minutes?|mins?|plays?))?\b/gi, ' '), m = /\b(?:over|under)\s*(?:(?:half|quarter|period|inning|innings|set|game|games)\s+)*((?:(?<=\s)-|-(?=\d+\.\d))?\d+(?:\.\d+)?)/i.exec(t) || /(?:^|\s)[ou]\s?(\d+(?:\.\d+)?)\b/i.exec(t); return m ? +m[1] : numIn(t); }; // (the part of the game, as numIn drops it; 1.28: the word form takes a sign — golf's "Under -4.5", "Under-4.5" — but a whole number glued to the word is an age group, "England Under-21", as the bare "U" form always is: "U-21")
   /** A bare ladder rung as the pick ("70+" = 70 or more): its line as an over (69.5), or null. */
   const rungLine = x => { const m = /^(\d+(?:\.\d+)?)\s?\+$/.exec(String(x || '').trim()); return m ? +m[1] - 0.5 : null; };
+  /** 1.29 — a count's line as the calm gauge's tick names it: a rung as written ("5+"), else its number unrounded ("2.25", "22.5"). */
+  const tickTxt = (L, rung) => (rung ? `${rung}+` : String(Math.round(Math.abs(+L) * 100) / 100));
   /** The number a prop has to beat. A ladder rung — "25+ Points", "60+ Yards" — means 25 (60) or more, so its line is 24.5 (59.5). */
   const lineIn = x => { const m = /(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(String(x || '')); return m ? +m[1] - 0.5 : numIn(x); };
   /** How much of the game is still to play (1 before it starts). Uses Real's minute-by-minute position when there is one, else the clock. */
@@ -9099,6 +9101,12 @@ Answer with the JSON object described by the response format.`;
     .trk .tl { color: var(--txt); opacity: .82; font-weight: 450; }
     .lt .lc, .lp { font-variant-numeric: tabular-nums; } .lp { font-weight: 700; color: var(--txt); } .lp.pv { font-weight: inherit; color: inherit; }
     .lc.stp, .gclk.stp { opacity: .5; } /* 1.29: the clock is stopped (a timeout, a whistle, a review) */
+    /* 1.29 the calm band: neutral colours only */
+    .lb{color:var(--dim);white-space:nowrap} .lbv{font-variant-numeric:tabular-nums;color:var(--txt)}
+    .lg{display:block;position:relative;height:20px;max-width:240px;margin:6px 3px 0} .lgr{position:absolute;left:0;right:0;top:4px;height:3px;border-radius:2px;background:var(--line)}
+    .lgr>*{position:absolute;left:calc(var(--x)*100%)} .lgb{top:-2px;bottom:-2px;width:calc(var(--w)*100%);min-width:3px;border-radius:4px;background:rgba(236,238,242,.24)}
+    .lgt{top:-4px;height:11px;border-left:1.5px solid var(--dim)} .lgt::after{content:attr(data-n);position:absolute;top:12px;left:0;transform:translateX(calc(var(--x)*-100%));font-size:9.5px;line-height:1;color:var(--mute);white-space:nowrap}
+    .lgd{top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:var(--txt);box-shadow:0 0 0 2px var(--card)}
     .chip { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-variant-numeric: tabular-nums; white-space: nowrap; border: 1px solid currentColor; }
     /* top picks */
     .best { background: linear-gradient(180deg, #131a26, #11151d); border: 1px solid #22344f; border-radius: 14px; padding: 10px 11px 5px; margin: 0 0 10px; }
@@ -9318,6 +9326,9 @@ Answer with the JSON object described by the response format.`;
     if (o.tempoA) ra *= o.tempoA; if (o.tempoH) rh *= o.tempoH;
     return { ra, rh, size: RATE_K.soccer[f0 >= 0.97 && a + h === 0 ? 'pre' : 'live'] };
   }
+  /** 1.29 — a discrete score distribution as the tracker prices it, for the calm band (liveNumsHtml): one side's points from here (a), and the
+   *  other side's (b) added (g 1: a total) or taken off (g −1: a margin); each [expected points, size] — size 0: plain Poisson plays. */
+  const evSpread = (sport, pev, a, b, g) => ({ d: 'e', sp: sport, pv: pev ? 1 : 0, a: [Math.max(0, +a[0] || 0), a[1] > 0 ? +a[1] : 0], b: b ? [Math.max(0, +b[0] || 0), b[1] > 0 ? +b[1] : 0] : null, g });
   const convDist = (d1, d2, sign) => { const o = new Map(); for (const [x, p1] of d1) for (const [y, p2] of d2) { const z = x + sign * y; o.set(z, (o.get(z) || 0) + p1 * p2); } return o; };
   const probOf = (dist, ok) => { let p = 0, tot = 0; for (const [x, px] of dist) { tot += px; if (ok(x)) p += px; } return tot ? p / tot : 0; };
   /** Share of regulation left, without the floor fracLeft uses — the last seconds matter here. In overtime: what's left of it. */
@@ -9696,20 +9707,22 @@ Answer with the JSON object described by the response format.`;
       if (gone) restExp = 0;
       const hurtTxt = gone ? ` · ${gone}` : hurt && hurtF < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : '';
       const exp = cur0 + restExp;
-      let p;
+      let p, spread = null; // (1.29: how what's still to come is spread, as priced here — the calm band, liveNumsHtml)
       if (isCount && restExp <= 25) { // counted one at a time: what's left is Poisson
         const cdf = m => { if (m < 0) return 0; let term = Math.exp(-restExp), sum = term; for (let i = 1; i <= m; i++) { term *= restExp / i; sum += term; } return Math.min(1, sum); };
         p = over ? 1 - cdf(Math.floor(L - cur0)) : cdf(Math.ceil(L - cur0) - 1);
+        spread = { d: 'p', l: Math.max(0, restExp) };
       } else {
-        const rangeSd = (+t.range_high - +t.range_low) / 2.563, sd = Math.max(0.3, (rangeSd > 0 ? rangeSd : Math.max(1, proj * 0.35)) * Math.sqrt(k));
+        const rangeSd = (+t.range_high - +t.range_low) / 2.563, sd0 = (rangeSd > 0 ? rangeSd : Math.max(1, proj * 0.35)) * Math.sqrt(k), sd = Math.max(0.3, sd0);
         p = over ? phi((exp - L) / sd) : phi((L - exp) / sd);
+        spread = { d: 'n', s: sd0, f: 0.3 };
       }
       if (gone) p = over ? 0.02 : 0.98; // (he hasn't passed the line, or this would have been settled above)
       if (gone || hurtF === 0) share = 0; // he can add nothing more: the arithmetic is the whole story now
       if (upDown) { const sd0 = (+t.range_high - +t.range_low) / 2.563, sd = Math.max(1, (sd0 > 0 ? sd0 : 8) * Math.sqrt(fNow)), pu = phi((cur0 - L) / sd); return res(over ? pu : 1 - pu, `at ${cur0 > 0 ? '+' : ''}${cur0} now, the line is ${L}, with ${left}` + hurtTxt); } // no drift assumed: from here it's as likely to rise as to fall
       if (!Number.isFinite(p)) return null; // (1.27.1: no projection and no range, and the confidence can't stand in — never "NaN%")
       return res(p, (over ? `has ${cur0}, needs ${Math.floor(L - cur0) + 1} more with ${left} (expected ~${(exp - cur0).toFixed(1)} more)` : `has ${cur0}, must stay under ${L} with ${left} (expected ~${exp.toFixed(1)})`) + hurtTxt,
-        { kind: 'count', have: cur0, more: Math.max(0, exp - cur0), secs, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${cur0}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, '') }); // (note: subbed off / sent off / fouled out / hurt — said on the line)
+        { kind: 'count', have: cur0, more: Math.max(0, exp - cur0), secs, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${cur0}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, ''), spread: gone || hurtF === 0 ? null : spread, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, (/(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(shown) || [])[1]) }); // (note: subbed off / sent off / fouled out / hurt — said on the line; 1.29: spread / line / dir / tick — the calm band: none for a player who can add nothing more — gone, or out hurt (hurtF 0) — as his projection has nothing more; the tick names a rung as written, as lineIn reads it)
     }
     const shown = String((t.promoted ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${shown}`.toLowerCase();
     const names = namesOf(rec), side = txt => sideIn(txt, names);
@@ -9799,10 +9812,11 @@ Answer with the JSON object described by the response format.`;
       let p;
       if (!yardsStat(tsAlts)) p = poisChance(rest, sofar, L, isOver, lumpOf(tsAlts)); // counted one at a time (penalty minutes: a minor at a time), as checkTeamStats prices it
       else { const sd = Math.max(1.2 * Math.sqrt(rest), 0.3 * rest); p = isOver ? phi((sofar + rest - L) / sd) : phi((L - sofar - rest) / sd); }
+      const lumpT = lumpOf(tsAlts), spreadT = yardsStat(tsAlts) ? { d: 'y' } : { d: 'p', l: Math.max(0, rest) / lumpT, q: lumpT }; // (1.29: the calm band — the same counting as the price: in lumps of 2 for penalty minutes, yards' wide spread)
       share = Math.min(1, wNow / (win && win.what !== 'rest of the game' ? Math.max(1e-6, win.s1 - Math.max(1 - fS, win.s0)) : fS)); // how much of its own stretch is still to play
       const need = Math.floor(L - sofar) + 1;
       return res(p, isOver ? `${tag}${sofar} ${lab1(sofar)} so far, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${sofar} ${lab1(sofar)} so far, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more` });
+        { kind: 'count', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) });
     }
     if (/both teams to score|\bbtts\b/.test(both) && !/\b(over|under)\b/i.test(shown)) { // both teams to score: yes / no
       const yes = !/\bno\b/i.test(shown);
@@ -9835,12 +9849,12 @@ Answer with the JSON object described by the response format.`;
       if (nhlOne) { const fin1 = cur2 + 1; return { p: fin1 === L ? 0.5 : (over ? fin1 > L : fin1 < L) ? 1 : 0, txt: `${tag}level in overtime: one more goal decides it, ${fin1} in all`, done: fin1 === L ? 'push' : (over ? fin1 > L : fin1 < L) ? 'won' : 'lost' }; }
       if (runMore) { if (cur2 + 1 > L) return { p: over ? 1 : 0, txt: `${tag}level in the ${+game.period}th: at least one more run, past ${L}`, done: over ? 'won' : 'lost' }; cur2 += 1; rest = Math.max(0, rest - 1); }
       if (ended) return { p: cur2 === L ? 0.5 : under && cur2 < L ? 1 : 0, txt: `${tag}finished on ${cur2}`, done: cur2 === L ? 'push' : under && cur2 < L ? 'won' : 'lost' };
-      let p;
-      if (disc) { const dist = team === 'a' ? wda() : team === 'h' ? wdh() : convDist(wda(), wdh(), 1); p = over ? probOf(dist, x => cur2 + x > L) : probOf(dist, x => cur2 + x < L); }
-      else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); }
+      let p, spreadS;
+      if (disc) { const dist = team === 'a' ? wda() : team === 'h' ? wdh() : convDist(wda(), wdh(), 1); p = over ? probOf(dist, x => cur2 + x > L) : probOf(dist, x => cur2 + x < L); spreadS = evSpread(sport, pev, team === 'h' ? [wrh, szH] : [wra, szA], team ? null : [wrh, szH], 1); }
+      else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
       const need = Math.floor(L - cur2) + 1;
       return res(p, over ? `${tag}${cur2} so far, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more` });
+        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: runMore ? null : spreadS, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: no calm band for a baseball game level in the 9th or later — its projection counts the run that must come in place of what was still expected, its price on top of it: a band from the price would sit above the projection all inning)
     }
     const marginDist = s2 => convDist(s2 === 'a' ? wda() : wdh(), s2 === 'a' ? wdh() : wda(), -1);
     if (/^(the )?(draw|tie)\b(?!\s*no bet)/i.test(shown) && !side(shown)) { // the draw itself ("Draw", "Draw 2nd half")
@@ -9880,14 +9894,15 @@ Answer with the JSON object described by the response format.`;
     const threeWay = /3-?way|1x2|regulation|60[- ]?min/i.test(both) || (!hc && (sport === 'soccer' || (sport === 'nhl' && !!win))); // a draw is a result of its own: a side loses on it
     const tiePays = !dbl && (!!hc || !threeWay); // a written handicap (+0 too) or a 2-way line: a tie gives the stake back (or, over a whole game, goes to overtime)
     if (ended) { const okE = dbl ? mNow >= 0 : mNow + x > 0, tie = !dbl && mNow + x === 0, push = tie && tiePays; return { p: push ? 0.5 : okE ? 1 : 0, txt: `${tag}finished ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}${push ? ' (stake back)' : ''}`, done: push ? 'push' : okE ? 'won' : 'lost' }; }
-    let p;
+    let p, spreadM;
     if (disc) {
       const dist = marginDist(s2);
       p = dbl ? probOf(dist, z => mNow + z >= 0) : probOf(dist, z => mNow + z + x > 0) + (Number.isInteger(x) && tiePays && (x !== 0 || !noTies || !!hc || !!win) ? 0.5 * probOf(dist, z => mNow + z + x === 0) : 0); // a tie: overtime over a whole game, the stake back on a part — call it half
-    } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); }
+      spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
+    } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
-      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: mRest, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM });
+      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: mRest, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: spreadM, line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}` }); // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
   }
   /** The picks a saved prediction shows (confident ones, and safer lines standing in for coin flips), as [pick, isProp]. */
   const shownOf = pred => [...sorted(pred?.team_picks).show.map(t => [t, false]), ...sorted(pred?.player_props).show.map(t => [t, true])];
@@ -10165,7 +10180,7 @@ Answer with the JSON object described by the response format.`;
     const halfLook = r0 => r0?.kind === 'half' && !r0.trigger && r0.atHalf !== false && (+(r0.fracRaw ?? r0.frac) || 0.5) >= 0.38, halves = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(st.by?.sport || cur.sport || '');
     const byTxt = st.by ? ` · by the ${halfLook(st.by) ? (halves ? 'halftime' : 'mid-game') : readingName(st.by)} reading` : ''; // (a newer reading holds the same bet: its numbers — said, never a %)
     const nums = !st.done && !over && st.nums && cur.game && isLive(cur.game) ? liveNumsHtml(st.nums) : '';
-    return `<div class="trk"><span class="tl">${over ? 'Final' : 'Live'}: ${nums || esc(st.txt)}</span>${byTxt ? `<span class="dim">${esc(byTxt)}</span>` : ''}${st.done ? ` → <span class="now ${toneClass(liveTone(st))}">${doneWord(st.done)}</span>` : ''}</div>`;
+    return `<div class="trk"><span class="tl">${over ? 'Final' : 'Live'}: ${nums || esc(st.txt)}</span>${byTxt ? `<span class="dim">${esc(byTxt)}</span>` : ''}${st.done ? ` → <span class="now ${toneClass(liveTone(st))}">${doneWord(st.done)}</span>` : ''}${nums ? gaugeHtml(st.nums) : ''}</div>`; // (1.29: the calm band's gauge at the foot of the line)
   }
   /** 1.23 — the live line in numbers: what the pick has, what it needs, the time left of its own stretch of the game and where it's
    *  projected to end ("has 14, needs 9 more · 18:32.4 left · projected 23.614"). The clock and the projection then run on their own,
@@ -10175,8 +10190,116 @@ Answer with the JSON object described by the response format.`;
   function liveNumsHtml(n) {
     const proj = n.kind === 'margin' ? `${n.who ? `${n.who} ` : ''}${fmtSigned(n.have + n.more)}` : (n.have + n.more).toFixed(3);
     const head = `${esc(n.haveTxt)}, ${esc(n.needTxt)}${n.note ? ` · ${esc(n.note)}` : ''} · `;
-    if (!Number.isFinite(n.secs)) return `${head}${esc(n.leftTxt || '')} · projected <b class="lp">${esc(proj)}</b>`;
-    return `${head}<span class="lt" data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks ? 1 : 0}"><span class="lc">${clockTxt(n.secs)}</span> left · projected <b class="lp">${esc(proj)}</b></span>`;
+    if (!Number.isFinite(n.secs)) return `${head}${esc(n.leftTxt || '')} · projected <b class="lp">${esc(proj)}</b>${bandHtml(n)}`;
+    return `${head}<span class="lt" data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks ? 1 : 0}"><span class="lc">${clockTxt(n.secs)}</span> left · projected <b class="lp">${esc(proj)}</b></span>${bandHtml(n)}`;
+  }
+  /* 1.29 — the calm band (the user: "live projections can jump up and down during games, scaring pre-game/live-game projected numbers … if
+   * there's another feature in mind for that alone that would be an extra add-on if it doesn't clash with anything else"). A projection
+   * crossing its line for a minute is mostly noise; what tells is how much room is normal from here. So each live line also says where its
+   * number is likely to end — "projected 23.614 · likely 19–29": the 10th to the 90th of the final number (what it has + what is still to
+   * come), from the very distribution the tracker prices the pick with (trackPick0's nums.spread: Poisson for what is counted one at a time
+   * — in minors of 2 for hockey's penalty minutes —, the normal for basketball's points and margins, yards' wide spread, the goals / runs /
+   * scoring plays of the low-scoring sports) — and a small gauge under the line: the band shaded, the line a tick with its number, the
+   * projection a dot. Neutral colours only and never a % (1.22): a range, never a chance. Between reads the band narrows with the time left
+   * (λ × r, sd × √r — r = the time left / the time left at the read, as tickAt slides the projection) and the dot moves with the projection;
+   * the gauge's scale is fixed at the render, so nothing jitters. Baseball (no clock) and lines that don't tick: the band at the read.
+   * Display only — nothing about how a pick is priced or projected changes. */
+  const BAND_Z = 1.2815516; // (the 10th and the 90th)
+  const BAND_TIP = 'where it is likely to end — 8 times in 10, from the reading\'s own numbers and the time left';
+  /** The 10th (p 0.1) or 90th (0.9) of a Poisson count with mean lam. */
+  function poisQ(lam, p) {
+    if (!(lam > 0)) return 0;
+    if (lam > 400) return Math.max(0, Math.round(lam + (p < 0.5 ? -BAND_Z : BAND_Z) * Math.sqrt(lam))); // (the normal it tends to — as poisCdf)
+    let k = 0, term = Math.exp(-lam), sum = term;
+    while (sum < p - 1e-12 && k < 5000) { k++; term *= lam / k; sum += term; }
+    return k;
+  }
+  /** The value at which a discrete distribution (a Map value → chance) reaches p. */
+  function distQ(dist, p) {
+    const xs = [...dist].sort((u, v) => u[0] - v[0]); let tot = 0; for (const e of xs) tot += e[1];
+    if (!xs.length || !(tot > 0)) return 0;
+    let c = 0; for (const [x, px] of xs) { c += px; if (c / tot >= p - 1e-9) return x; }
+    return xs[xs.length - 1][0];
+  }
+  /** Where a live line's number is likely to end, r of the time left at the read still to go (1 at the read, 0 at the end of its stretch):
+   *  [low, high] — the 10th and the 90th of what it has + what is still to come; null without a spread. A count never ends below what it has. */
+  function bandOf(n, r = 1) {
+    const sp = n && n.spread, have = +n?.have, more = +n?.more || 0;
+    if (!sp || !Number.isFinite(have)) return null;
+    const rr = Math.max(0, Number.isFinite(+r) ? +r : 1), margin = n.kind === 'margin', whole = Number.isInteger(have), R = v => (whole ? Math.round(v) : Math.round(v * 10) / 10);
+    let lo, hi;
+    if (sp.d === 'p') { const q = sp.q > 1 ? sp.q : 1, lam = Math.max(0, +sp.l || 0) * rr; lo = have + q * poisQ(lam, 0.1); hi = have + q * poisQ(lam, 0.9); }
+    else if (sp.d === 'n' || sp.d === 'y') {
+      const mean = have + more * rr, rest = Math.max(0, more * rr), sd = sp.d === 'y' ? Math.max(1.2 * Math.sqrt(rest), 0.3 * rest) : Math.max(+sp.f || 0, (+sp.s || 0) * Math.sqrt(rr));
+      lo = R(mean - BAND_Z * sd); hi = R(mean + BAND_Z * sd);
+    } else if (sp.d === 'e' && Array.isArray(sp.a) && EVENT_PTS[sp.sp]) {
+      let dist = sideDist(sp.sp, sp.a[0] * rr, sp.a[1] || null, !!sp.pv);
+      if (sp.b) dist = convDist(dist, sideDist(sp.sp, sp.b[0] * rr, sp.b[1] || null, !!sp.pv), sp.g < 0 ? -1 : 1);
+      lo = have + distQ(dist, 0.1); hi = have + distQ(dist, 0.9);
+    } else return null;
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return null;
+    if (!margin) { lo = Math.max(have, lo); hi = Math.max(lo, hi); } else if (hi < lo) hi = lo;
+    return [lo, hi];
+  }
+  const bandNum = v => (Number.isInteger(v) ? String(v) : (Math.round(v * 10) / 10).toFixed(1));
+  const bandSigned = v => (v > 0 ? `+${bandNum(v)}` : v < 0 ? `−${bandNum(-v)}` : '0');
+  /** "19–29", "14"; a margin by the picked side: "IU +4 to +24", "IU −3 to +9". */
+  const bandTxt = (n, b) => (n.kind === 'margin' ? `${n.who ? `${n.who} ` : ''}${bandSigned(b[0])}${b[1] !== b[0] ? ` to ${bandSigned(b[1])}` : ''}` : `${bandNum(b[0])}${b[1] !== b[0] ? `–${bandNum(b[1])}` : ''}`);
+  /** A line's numbers as the band and gauge carry them (to 4 decimals — the page's data and the band drawn from it are the same numbers). */
+  const r4 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10000) / 10000 : v);
+  const calmN = n => ({ ...n, more: r4(+n.more || 0), spread: n.spread ? JSON.parse(JSON.stringify(n.spread, (k, v) => r4(v))) : null });
+  /** The data a gauge ticks from (the line's own numbers at the read) — its line's band text ticks with it (the gauge's parent holds both). */
+  const bandData = n => ` data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"`;
+  /** A line's numbers as the band and gauge use them, and its band at the read — worked out once for the line's text and its gauge (a
+   *  football score's band convolves every scoring play to come: a few milliseconds). */
+  const calmMemo = new WeakMap();
+  const calmOf = n0 => { if (!n0 || !n0.spread) return null; let m = calmMemo.get(n0); if (!m) { const n = calmN(n0); m = { n, b: bandOf(n, 1) }; calmMemo.set(n0, m); } return m.b ? m : null; };
+  /** " · likely 19–29" after the projection (liveNumsHtml; it moves with its line's gauge, gaugeHtml). */
+  function bandHtml(n0) {
+    const m = calmOf(n0); if (!m) return '';
+    return `<span class="lb" title="${esc(BAND_TIP)}"> · likely <span class="lbv">${esc(bandTxt(m.n, m.b))}</span></span>`;
+  }
+  /** The gauge's fixed scale: every value the band, the line and the projection can take from the read to the end of the stretch, with a margin.
+   *  A count's band only shrinks toward what it has (the hull: what it has to the band's top at the read); a margin's low end can dip below
+   *  its value at the read on the way (the mean moves by `more`, the spread by √r), so a few moments between are looked at too. */
+  function gaugeScale(n, b1 = bandOf(n, 1)) {
+    const vals = [+n.have, +n.have + (+n.more || 0)]; if (Number.isFinite(+n.line)) vals.push(+n.line); if (b1) vals.push(b1[0], b1[1]);
+    if (n.kind === 'margin') for (const r of [0.1, 0.25, 0.5, 0.75]) { const b = bandOf(n, r); if (b) vals.push(b[0], b[1]); }
+    let a = Math.min(...vals), z = Math.max(...vals);
+    if (z - a < 1) { a -= (1 - (z - a)) / 2; z = a + 1; }
+    const pad = Math.max(0.5, 0.1 * (z - a));
+    return [a - pad, z + pad];
+  }
+  const gaugeAt = (v, a, z) => Math.max(0, Math.min(1, (v - a) / Math.max(1e-9, z - a)));
+  const gf = v => String(Math.round(v * 10000) / 10000);
+  /** The small gauge under a live line: a thin neutral bar, the band shaded, the line a tick with its number, the projection a dot (no colours
+   *  of a grade or a tone — 1.22; positions as fractions in custom properties, so nothing in it reads as a %). */
+  function gaugeHtml(n0) {
+    const m = calmOf(n0); if (!m) return '';
+    const { n, b } = m, [a, z] = gaugeScale(n, b), P = v => gaugeAt(v, a, z), L = +n.line, hasL = n.line != null && Number.isFinite(L), mar = n.kind === 'margin';
+    const lineTxt = !hasL ? '' : n.tick != null && n.tick !== '' ? String(n.tick) : mar ? bandSigned(Math.round(L * 100) / 100) : tickTxt(L); // (the tick's words: what the line is — trackPick0's nums.tick; a quarter line is never rounded)
+    const tip = `the shaded part: where ${mar ? `${n.who ? `${n.who}'s` : 'the'} margin` : 'it'} is likely to end (8 times in 10)${hasL ? ` · the tick: ${mar && n.tickWhat ? n.tickWhat : `the line, ${lineTxt}`}` : ''} · the dot: where it is projected to end`;
+    return `<span class="lg"${bandData(n)} data-a="${gf(a)}" data-z="${gf(z)}" title="${esc(tip)}" aria-hidden="true"><span class="lgr"><span class="lgb" style="--x:${gf(P(b[0]))};--w:${gf(P(b[1]) - P(b[0]))}"></span>${hasL ? `<span class="lgt" style="--x:${gf(P(L))}" data-n="${esc(lineTxt)}"></span>` : ''}<span class="lgd" style="--x:${gf(P(+n.have + (+n.more || 0)))}"></span></span></span>`;
+  }
+  const calmKids = new WeakMap(); // a band's or gauge's numbers and parts, read once (as tickKids)
+  /** Between reads (tickLive): each ticking gauge's band and dot, and its line's band text, move with the time left — written only when their
+   *  text or position changes; the band itself is worked out again only when the time left has moved by 1/500 of what it was at the read (1/200 for a score band). */
+  function tickCalm(run, root = ui && ui.body) {
+    if (!root) return;
+    for (const el of root.querySelectorAll('.lg[data-t="1"]')) {
+      let k = calmKids.get(el);
+      if (!k) { // (what the render drew is what is there: nothing is written until it changes)
+        const d = el.dataset, v = el.parentElement?.querySelector('.lbv') || null, b = el.querySelector('.lgb'), dot = el.querySelector('.lgd'), pv = (e, p) => String(e?.style?.getPropertyValue?.(p) ?? '').trim();
+        let sp = null; try { sp = JSON.parse(d.q || 'null'); } catch { /* none */ }
+        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null }; calmKids.set(el, k); }
+      if (!k.n.spread || !Number.isFinite(k.s)) continue;
+      const x = tickAt(k.s, k.n.have, k.n.more, run), r = k.s > 0 ? x.left / k.s : 0, step = k.n.spread.d === 'e' ? 200 : 500, rq = Math.round(r * step) / step; // (a score band of the low-scoring sports convolves its plays: worked out a little less often)
+      if (rq !== k.rq) { k.rq = rq; k.band = bandOf(k.n, rq); }
+      if (!k.band) continue;
+      if (k.v) { const t = bandTxt(k.n, k.band); if (t !== k.t) { k.v.textContent = t; k.t = t; } }
+      if (k.b && Number.isFinite(k.a) && Number.isFinite(k.z)) { const x0 = gaugeAt(k.band[0], k.a, k.z), w = gaugeAt(k.band[1], k.a, k.z) - x0, bx = `${gf(x0)}|${gf(w)}`; if (bx !== k.bx) { k.b.style.setProperty('--x', gf(x0)); k.b.style.setProperty('--w', gf(w)); k.bx = bx; } }
+      if (k.dot && Number.isFinite(k.a) && Number.isFinite(k.z)) { const dx = gf(gaugeAt(x.proj, k.a, k.z)); if (dx !== k.dx) { k.dot.style.setProperty('--x', dx); k.dx = dx; } }
+    }
   }
   const fmtSigned = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(3)}`; // (three decimals: the projection visibly moves with the clock)
   /** "18:32.4": minutes, seconds and tenths left. */
@@ -10779,6 +10902,7 @@ Answer with the JSON object described by the response format.`;
       if (kid.lc) { const t = clockTxt(x.left); if (t !== kid.c) { kid.lc.textContent = t; kid.c = t; } if (kid.s !== stp) { if (kid.lc.classList) kid.lc.classList.toggle('stp', stp); setTip(kid.lc, stp ? 'clock stopped' : ''); kid.s = stp; } }
       if (kid.lp) { const t = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(x.proj)}` : x.proj.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 3); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } } // (data-d: the decimals — the picks' lines 3, the Projections tab's 1)
     }
+    tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
     for (const el of hc) { const own = stp ? `clock stopped — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
     if (typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive);
@@ -11322,7 +11446,7 @@ Answer with the JSON object described by the response format.`;
     const row = (x, i) => {
       const st = live ? liveOf({ ...x.t, promoted: x.alt }, x.isProp, rec) : null, done = st?.done, tone = done ? toneClass(liveTone(st)) : confClass(x.c);
       const chip = done ? `<span class="chip ${tone}" title="${esc(st.txt)}">${doneWord(done)}</span>` : ''; // (settled: how it finished; open: its grade — never a live %)
-      const liveLine = !st || done ? '' : st.nums && cur.game && isLive(cur.game) && !playedOut(cur.game) ? `Live: ${liveNumsHtml(st.nums)}` : esc(`Live: ${st.txt}`); // (the card's own line, running with it)
+      const liveLine = !st || done ? '' : st.nums && cur.game && isLive(cur.game) && !playedOut(cur.game) ? `Live: ${liveNumsHtml(st.nums)}${gaugeHtml(st.nums)}` : esc(`Live: ${st.txt}`); // (the card's own line, running with it — 1.29: and its gauge)
       return `<div class="row"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${label(x)}${flag && flag.hit.includes(i) ? '<span class="leandot" title="Leans on the same outcome as the others marked like this">●</span>' : ''}</span>${chip}<span class="conf ${confClass(x.c)}">${gradeHtml(x.c)}</span></div><div class="cbar ${tone}"><i style="width:${Math.max(2, Math.min(100, Math.round(done ? (done === 'won' ? 100 : done === 'push' || done === 'void' ? 50 : 2) : x.c)))}%"></i></div>${x.isProp && hitTxt(x.t, x.alt) ? `<div class="why">${hitTxt(x.t, x.alt)}</div>` : ''}${riskHtml({ ...x.t, promoted: x.alt }, st, liveLine, riskKey('top', rec?.at, { ...x.t, promoted: x.alt }, x.isProp))}</div>`;
     };
     return `<div class="best"><div class="h">Top picks <span>· highest probability (alt lines included)</span></div>${flag ? `<div class="warn lean"><b>⚠ Same bet, ${flag.n} times:</b> ${esc(flag.txt)}</div>` : ''}${top.map(row).join('')}</div>`;
