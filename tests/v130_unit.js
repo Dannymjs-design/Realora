@@ -314,7 +314,154 @@ const holdTest = (async () => {
   }
 })();
 
+// ── 2. readings keep going while you browse Real: the tray, Pause / Resume, Cancel ──
+// A reading belongs to its game: one begun on a game carries on when you open another (or leave for any page of Real), listed in the tray
+// with Pause / Resume and Cancel; pausing holds its next read from Real and its next Claude call; another tab's reading is never paid for twice.
+const trayTest = async () => { // (run after the other sections: it moves the clock on)
+  const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (fn, ms = 4000) => { const t0 = realNow(); while (!fn()) { if (realNow() - t0 > ms) return false; await sleep(2); } return true; };
+  const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', name: 'Cavaliers' };
+  const mkG = (id, o = {}) => ({ id, sport: 'nba', season: 2026, status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: IND, homeTeam: CLE, dateTime: new Date(Date.now() + 3 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0, ...o });
+  const liveG = (id, o = {}) => mkG(id, { status: 'inprogress', dateTime: new Date(Date.now() - 40 * 60000).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10, awayTeamScore: 50, homeTeamScore: 40, ...o });
+  const READ = { summary: 's', winner: { team: 'CLE', win_probability: 66, projected_score: 'IND 104 - CLE 112' }, projected_points: { away: 104, home: 112 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['GAME: x'], risks: ['GAME: y'], poll_picks: [] };
+  const PICKS = { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'GAME: x', risk_clear: 70 }], player_props: [] };
+  const SAVED = id => ({ at: Date.now() - 3600e3, ver: '1.29.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, start: mkG(id).dateTime, pred: { ...JSON.parse(JSON.stringify(READ)), ...JSON.parse(JSON.stringify(PICKS)) } });
+  const NAMES = ['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'activate', 'trayLive', 'trayEnded', 'trayHtml', 'trayClick', 'pauseRead', 'resumeRead', 'cancelRead', 'claudeAhead', 'fgRuns',
+    '~curRun', '~lastAutoRun', 'autoAt', 'readSlot', 'readFree', '~readsOut', 'leftGame', 'ELSE_TXT', 'fgElse', 'declinedHas'];
+  /** A tab: games by id (mutable — a test moves them on), a read whose path matches `gate.re` waits for gate.open(); Claude's reading step
+   *  calls o.onRead(S) first. Two tabs share one store when given the same `st`. */
+  /** Enough of a DOM for the panel to mount (activate does): its head, body and card. */
+  const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, scrollTop: 0, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
+    addEventListener() {}, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
+  const stubDoc = () => { const root = mkEl(); return { createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; };
+  const mk = (o = {}) => {
+    const st = o.st || { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    Object.assign(st, o.store || {});
+    const R = { reads: [], methods: [], claude: [], games: o.games || {}, gate: null };
+    const f = async (url, init) => { const p = new URL(url).pathname; R.reads.push(p); R.methods.push(String((init && init.method) || 'GET').toUpperCase());
+      if (R.gate && R.gate.re.test(p)) { const g = R.gate; g.hit = p; await g.p; }
+      let body = {}; const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p);
+      if (m && R.games[+m[1]]) body = { game: { ...R.games[+m[1]] } }; else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
+    const S = load(NAMES, st, { fetch: f, doc: stubDoc(), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } },
+      setTimeout: (fn, ms) => (ms >= 8000 && !/\bthrottle\b/.test(new Error().stack || '') ? 0 : setTimeout(fn, Math.min(ms, 3))), setInterval: o.setInterval, // (Real's spacing always runs at once — a deep reading's runs ahead of this clock)
+      claude: body => { const step1 = /^You are a sharp/.test(body.system); R.claude.push({ step1, body }); if (step1 && o.onRead) o.onRead(S, body); return step1 ? READ : PICKS; } });
+    R.hold = re => { let open; R.gate = { re, p: new Promise(r => { open = r; }), hit: null }; R.gate.open = () => { R.gate = null; open(); }; return R.gate; };
+    return { S, st, R, sign: () => S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }),
+      show: (id, path = `/g${id}abcdefgh`) => Object.assign(S.cur, { key: `nba:${id}`, gameId: id, sport: 'nba', path, watch: { id, sport: 'nba' }, game: null, preds: { pre: st[`pred:nba:${id}`] || null, live: null, half: null, live2: null }, data: null, phase: 'idle' }) };
+  };
+  const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  { // Pause on screen while Claude reads: the picks step waits; the working line says Paused with Resume; Resume finishes it
+    let html = '';
+    const T = mk({ games: { 801: liveG(801) }, store: { 'pred:nba:801': SAVED(801) }, onRead: S => { S.pauseRead(S.curRun); } });
+    await T.sign(); T.show(801);
+    const pr = T.S.run(true);
+    await until(() => T.R.claude.length === 1 && T.S.curRun && T.S.curRun.paused);
+    await sleep(30);
+    html = T.S.predHtml();
+    check('Pause while Claude reads a reading on screen: the call on its way finishes, the picks step waits (one Claude call), nothing saved yet', T.R.claude.length === 1 && !T.st['pred:nba:801:live'], T.R.claude.length);
+    check('…the working line says Paused, with Resume and Cancel beside it', /Paused/.test(txt(html)) && /data-act="resumeRead"/.test(html) && /data-act="cancelRead"/.test(html), txt(html).slice(0, 300));
+    T.S.resumeRead(T.S.curRun); await pr;
+    check('…Resume: the picks step is asked and the reading saved', T.R.claude.length === 2 && !!T.st['pred:nba:801:live'] && T.S.cur.phase === 'done', T.R.claude.length);
+  }
+  { // a reading on screen under way has Pause beside its Cancel
+    const T = mk({ games: { 806: mkG(806, { dateTime: new Date(Date.now() + 30 * 60000).toISOString() }) }, store: { 'pred:nba:806': SAVED(806) } });
+    await T.sign(); T.show(806);
+    const g = T.R.hold(/\/games\/806\/sport\/nba\/players$/);
+    const pr = T.S.run(true); await until(() => g.hit);
+    const h = T.S.predHtml();
+    check('a reading under way on screen: Pause beside its Cancel in the working line', /data-act="pauseRead"/.test(h) && /data-act="cancelRead"/.test(h) && !T.S.trayLive().some(r => r.key === 'nba:806' && r.onScreen() && false), h.slice(0, 200));
+    g.open(); await pr;
+  }
+  { // an in-game reading left (another game opened), paused while it gathers, resumed after the game moved on: it reads the game again first
+    const T = mk({ games: { 802: liveG(802), 803: mkG(803) }, store: { 'pred:nba:803': SAVED(803) } });
+    await T.sign(); T.show(802);
+    const g = T.R.hold(/\/games\/802\/sport\/nba\/players$/);
+    const pr = T.S.run(true); await until(() => g.hit);
+    T.S.activate({ id: 803, sport: 'nba' }, '/g803abcdefgh'); await sleep(20);
+    const r = T.S.trayLive().find(x => x.key === 'nba:802');
+    check('opening another game leaves the in-game reading going — the tray lists it, as a live reading', !!r && r.kind === 'live' && T.S.cur.key === 'nba:803', T.S.trayLive().map(x => [x.key, x.kind]));
+    T.S.pauseRead(r);
+    const n0 = T.R.reads.length; g.open(); await sleep(40);
+    check('…Pause: nothing more read for it, Claude not asked', T.R.reads.slice(n0).filter(p => /\/802\/|\/teams\//.test(p)).length === 0 && T.R.claude.length === 0, T.R.reads.slice(n0));
+    const html = T.S.trayHtml(T.S.trayLive(), []);
+    check('…the tray row: its game, "live", Paused, Resume and Cancel', /IND @ CLE/.test(txt(html)) && / · live/.test(txt(html)) && /Paused/.test(txt(html)) && /data-tact="resume"/.test(html) && /data-tact="cancel"/.test(html), txt(html));
+    T.R.games[802] = liveG(802, { awayTeamScore: 57, homeTeamScore: 44, timeRemainingMinutes: 2, timeRemainingSeconds: 0 }); skew += 5 * 60000;
+    const n1 = T.R.reads.length; T.S.resumeRead(r); await pr; await sleep(10);
+    const body1 = (T.R.claude.find(c => c.step1) || {}).body, said = JSON.stringify(body1 || '');
+    check('…Resume after the game moved on: it reads the game again first (light and box), and Claude reads 57-44, not 50-40', T.R.reads.slice(n1).includes('/games/802/sport/nba/light') && T.R.reads.slice(n1).includes('/games/802/sport/nba/stats') && /57-44/.test(said) && !/score 50-40/.test(said), T.R.reads.slice(n1).slice(0, 8));
+    check('…saved off screen; the game on screen untouched; the tray says it is ready', !!T.st['pred:nba:802:live'] && T.S.cur.key === 'nba:803' && T.S.cur.phase === 'done' && (T.S.trayEnded.get('nba:802') || {}).how === 'ready');
+    check('…saved off screen, it doesn\'t hold back the game on screen\'s automatic updates — opening its game takes its spacing up', T.S.lastAutoRun === 0 && T.S.autoAt.get('nba:802') > 0, { last: T.S.lastAutoRun });
+    T.S.activate({ id: 802, sport: 'nba' }, '/g802abcdefgh'); await sleep(10);
+    check('…opening it: its spacing taken up, and its ready row goes', T.S.lastAutoRun >= T.S.autoAt.get('nba:802') && !T.S.trayEnded.has('nba:802'));
+    check('…GET only to Real', T.R.methods.every(m => m === 'GET'), [...new Set(T.R.methods)]);
+  }
+  { // a pre-game reading paused, its game started meanwhile: Resume stops it — no Claude call, the tray says why
+    const T = mk({ games: { 804: mkG(804), 803: mkG(803) }, store: { 'pred:nba:803': SAVED(803) } });
+    await T.sign(); T.show(804);
+    const g = T.R.hold(/\/games\/804\/sport\/nba\/players$/);
+    const pr = T.S.run(true); await until(() => g.hit);
+    T.S.activate({ id: 803, sport: 'nba' }, '/g803abcdefgh'); await sleep(20);
+    const r = T.S.trayLive().find(x => x.key === 'nba:804');
+    T.S.pauseRead(r); g.open(); await sleep(20);
+    T.R.games[804] = liveG(804);
+    T.S.resumeRead(r); await pr; await sleep(10);
+    const e = T.S.trayEnded.get('nba:804') || {};
+    check('a pre-game reading resumed after its game started: stopped — no Claude call, nothing saved; the tray says the game started while it was paused', T.R.claude.length === 0 && !T.st['pred:nba:804'] && e.how === 'stopped' && /started while it was paused/.test(e.why) && /Stopped — the game started/.test(txt(T.S.trayHtml([], [{ ...e, key: 'nba:804' }]))), e);
+  }
+  { // leaving for a page that is no game: the reading goes on, the panel isn't left busy; Cancel in the tray (by its button) stops it
+    const T = mk({ games: { 805: mkG(805) } });
+    await T.sign(); T.show(805);
+    const g = T.R.hold(/\/games\/805\/sport\/nba\/players$/);
+    const pr = T.S.run(true); await until(() => g.hit);
+    T.S.leftGame();
+    check('leaving for a page of Real that is no game: the panel isn\'t left busy, the reading carries on in the tray', T.S.cur.phase === 'idle' && T.S.trayLive().map(x => x.key).join() === 'nba:805', { phase: T.S.cur.phase });
+    T.S.trayClick({ target: { closest: () => ({ dataset: { tact: 'cancel', k: 'nba:805' } }) }, preventDefault() {}, stopPropagation() {} });
+    g.open(); await pr; await sleep(10);
+    check('…the tray\'s Cancel button: stopped, nothing saved, no Claude call, gone from the tray (no row left behind)', !T.st['pred:nba:805'] && T.R.claude.length === 0 && !T.S.trayLive().length && !T.S.trayEnded.has('nba:805'));
+  }
+  { // two tabs: a game being read in one tab, opened in the other, is never read twice — the second shows it once it is saved
+    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const ivs = [], A = mk({ st, games: { 807: mkG(807) } }), B = mk({ st, games: { 807: mkG(807) }, setInterval: (fn, ms) => (ms === 5000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
+    await A.sign(); await B.sign(); A.show(807); B.show(807);
+    const g = A.R.hold(/\/games\/807\/sport\/nba\/players$/);
+    const pa = A.S.run(true); await until(() => g.hit);
+    await B.S.run(false);
+    check('a game another tab is reading: opening it here starts nothing (no read past its look, no Claude call) and says so', B.R.claude.length === 0 && B.R.reads.filter(p => !/\/light$|livefeed/.test(p)).length === 0 && B.S.cur.step === B.S.ELSE_TXT, { step: B.S.cur.step, reads: B.R.reads });
+    g.open(); await pa;
+    await until(() => B.S.cur.phase === 'done', 2000);
+    for (const t of ivs) clearInterval(t);
+    check('…once that tab saves it, it shows here — still one reading paid for', B.S.cur.phase === 'done' && !!B.S.cur.data && A.R.claude.length === 2 && B.R.claude.length === 0, { phase: B.S.cur.phase, a: A.R.claude.length, b: B.R.claude.length });
+  }
+  { // the pieces: two readings with Claude at most, the slow lane for reads made off screen, the tray's rows
+    const T = mk();
+    const run = (k, o) => ({ key: k, ctl: new AbortController(), at: Date.now(), ...o });
+    T.S.fgRuns.clear();
+    const a = run('nba:1', { claude: true }), b = run('nba:2', { claudeNext: true }), c = run('nba:3');
+    for (const r of [a, b, c]) T.S.fgRuns.set(r.key, { run: r });
+    check('two of this tab\'s readings with Claude: a third off screen waits its turn (claudeAhead)', T.S.claudeAhead(c) === 2 && T.S.claudeAhead(a) === 1);
+    a.saved = true; check('…one saved: the next may go', T.S.claudeAhead(c) === 1);
+    T.S.fgRuns.clear();
+    const order = [];
+    await T.S.readSlot(); await T.S.readSlot();
+    const low = T.S.readSlot(true).then(() => order.push('off screen')), hi = T.S.readSlot().then(() => order.push('on screen'));
+    T.S.readFree(); await sleep(5); T.S.readFree(); await Promise.all([low, hi]);
+    check('a read for the game on screen waits ahead of one for a reading made off screen (READ_MAX still 2)', order.join() === 'on screen,off screen', order);
+    T.S.readFree(); T.S.readFree();
+    const live = [{ key: 'nba:9', label: 'IND @ CLE', path: '/abc', kind: 'half', step: 'Halftime update: Reading odds, polls, posts and players', at: Date.now() - 65000, ctl: new AbortController() }];
+    T.S.fgRuns.set('nba:9', { run: live[0] });
+    const h = T.S.trayHtml(live, [{ key: 'nba:10', label: 'BOS @ DAL', path: '/def', kind: 'pre', how: 'ready', at: Date.now() }, { key: 'nba:11', label: 'NYK @ MIL', kind: 'live', how: 'failed', why: 'Real\'s sign-in lapsed on this page — open the game to read it again', at: Date.now() }]);
+    check('the tray: how many are under way, each game with its stage, its time, Pause and Cancel', /1 reading under way/.test(txt(h)) && /IND @ CLE · halftime look/.test(txt(h)) && /Reading odds, polls, posts and players… · 1:0[45]/.test(txt(h)) && /data-tact="pause"/.test(h) && /data-tact="cancel"/.test(h), txt(h));
+    check('…a reading ready (open it) and one not saved, with why', /✓ BOS @ DAL · pre-game Ready — open the game to see it/.test(txt(h)) && /NYK @ MIL · live Not saved — Real's sign-in lapsed/.test(txt(h)), txt(h));
+    check('…while a reading is under way here a game opens in a new tab (reloading this one would stop it) — never a % or a pick in the tray', /target="_blank"/.test(h) && !/%/.test(txt(h)));
+    T.S.fgRuns.clear();
+  }
+  Date.now = realNow;
+};
+
 let finished3 = 0;
-function finish() { if (++finished3 === 3) done(); }
+function finish() { if (++finished3 === 3) trayTest().then(() => finish(), e => { check('the tray section ran to its end', false, String(e && e.stack || e)); finish(); }); else if (finished3 === 4) done(); }
 holdTest.then(() => finish(), e => { check('the hold section ran to its end', false, String(e && e.stack || e)); finish(); });
 carryTest.then(() => finish(), e => { check('the carry section ran to its end', false, String(e && e.stack || e)); finish(); });

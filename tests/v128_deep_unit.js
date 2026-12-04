@@ -45,7 +45,7 @@ function sse(obj, o = {}) {
 const SCRIPT_NAMES = ['readPlan', 'DEEP', 'DEEP_LEAD', 'DEEP_TIMEOUT', 'settings', 'cur', 'view', 'spend', 'sseMessage', 'callClaude', 'claudeJson', 'askClaude', 'inputCostEst',
   'READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'READING_HINT', 'blendCarry', 'tableCheck', 'marginChance', 'collect', '~staticMemo', 'run', 'cancelRead',
   'wrappedFetch', 'predHtml', 'render', 'mount', 'stageGo', 'deepStagesHtml', 'deepWaitHtml', 'deepWorkHtml', 'diag', 'updateLearn', 'getLearn', 'byModeLine', 'recordHtml', 'BGQ',
-  'bgReadOne', 'bgTick', 'bgGet', 'bgLeave', 'bgLeaseOther', '~curRun', '~readsOut', 'realGetRaw', 'learnedSd', 'phi', 'settingsHtml', 'onClick', 'cupOf', 'seedPool', 'playedAt'];
+  'bgReadOne', 'bgTick', 'bgGet', 'bgLeave', 'trayLive', 'bgLeaseOther', '~curRun', '~readsOut', 'realGetRaw', 'learnedSd', 'phi', 'settingsHtml', 'onClick', 'cupOf', 'seedPool', 'playedAt'];
 const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '', found: {},
   get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.sets++; this.kids = new Map(); },
   get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); this.sets++; },
@@ -457,7 +457,8 @@ const bodyOf = c => JSON.parse(c.req.data);
     check('…and reads once the game on screen is at its Claude steps (a deep call can take 15 minutes)', got === true && T.S.curRun && T.S.curRun.claude === true);
     T.S.cancelRead(); await pr; }
 
-  // ---- 13. a deep reading still gathering when you move to another game: handed to the background (src 'left'), else noted as left
+  // ---- 13. (1.30, replacing 1.28's hand-off to the background) a deep reading still gathering when you move to another game carries on in
+  //          this tab — the tray lists it — and is saved as the panel's own, deep; nothing is handed to the background or noted as left
   for (const together of [true, false]) {
     const T = await tab({ game: preGame(901), settings: { together, learn: false, learnAuto: false }, real: p => { const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p); return m ? { game: preGame(+m[1], 200) } : null; }, claude: () => READ });
     T.hold = /\/games\/901\/sport\/nba\/players$/;
@@ -465,16 +466,13 @@ const bodyOf = c => JSON.parse(c.req.data);
     await until(() => !!T.holding);
     Object.assign(T.S.cur, { key: 'nba:902', gameId: 902, watch: { id: 902, sport: 'nba' }, preds: { pre: null, live: null, half: null, live2: null } }); // (you open another game: the panel reads that one)
     const pr2 = T.S.run(true);
+    await until(() => T.S.trayLive().some(r => r.key === 'nba:901'));
+    const tray = T.S.trayLive().map(r => r.key);
+    T.release();
     await pr; await pr2; await sleep(5);
-    if (together) {
-      check('moving away from a deep reading still gathering: handed to the background reader\'s queue (src "left") — "games starting together" is on', T.S.BGQ.left.length === 1 && T.S.BGQ.left[0].key === 'nba:901' && T.S.BGQ.left[0].src === 'left' && !kinds(T).includes('A deep reading was left'), T.S.BGQ.left);
-      T.S.BGQ.restUntil = 0;
-      await T.S.bgTick();
-      const rec = T.st['pred:nba:901'];
-      check('…the background reads it, deep (3 h away), and saves it — its made line says it was finished after you moved on', rec && rec.deep === true && rec.auto === 'left' && T.S.BGQ.left.length === 0, rec && { deep: rec.deep, auto: rec.auto });
-      T.S.cur.preds = { pre: rec, live: null, half: null, live2: null }; T.S.cur.data = rec; T.S.cur.phase = 'done'; T.S.view.tab = 'team'; T.S.view.which = 'pre'; T.S.cur.key = 'nba:901';
-      check('…"Deep pre-game reading · … · Finished in the background after you moved on"', /Deep pre-game reading · (checked · )?Finished in the background after you moved on · /.test(T.S.predHtml()), (/Deep pre-game reading[^<]*/.exec(T.S.predHtml()) || [''])[0]);
-    } else check('…with neither "games starting together" nor learning mode on: not handed on, noted as left (why said)', T.S.BGQ.left.length === 0 && detailsOf(T, 'A deep reading was left').some(x => /nba IND @ CLE: you moved to another game while it was gathered — not finished in the background \(neither games starting together nor learning mode is on\)/.test(x)), detailsOf(T, 'A deep reading was left'));
+    const rec = T.st['pred:nba:901'];
+    check(`(1.30) moving away from a deep reading still gathering (games starting together ${together ? 'on' : 'off'}): it carries on here — the tray listed it — and is saved deep, as the panel's own; nothing handed to the background, nothing noted as left`,
+      tray.includes('nba:901') && rec && rec.deep === true && !rec.auto && T.S.BGQ.left.length === 0 && !kinds(T).includes('A deep reading was left') && !!T.st['pred:nba:902'], { tray, deep: rec && rec.deep, auto: rec && rec.auto, left: T.S.BGQ.left.length, notes: kinds(T) });
   }
 
   // ---- the stage list itself
@@ -568,8 +566,8 @@ const bodyOf = c => JSON.parse(c.req.data);
     await pr; await pr2; await sleep(5);
     check(`run(): a deep game left within its 2.5-s settle wait ("Getting ready") — ${together ? 'games starting together on' : 'nothing to finish it'}: not handed to the background, not noted as left, nothing of it read but /light`, plan && plan.deep && T.S.BGQ.left.length === 0 && !kinds(T).includes('A deep reading was left') && T.fetched.filter(p => /\/games\/911\//.test(p) && !/\/light$/.test(p)).length === 0, { left: T.S.BGQ.left, notes: detailsOf(T, 'A deep reading was left') });
   }
-  // the wait body promises the background finishes a reading only when bgLeave would take it (the budget the background may spend included)
-  for (const [spent, promise] of [[3.1, false], [0.5, true]]) {
+  // (1.30) the wait body says a reading left carries on in this tab, whatever the budget the background may spend — and it does
+  for (const spent of [3.1, 0.5]) {
     const T = await tab({ game: preGame(921), settings: { together: true, learn: false, learnAuto: false, dailyBudget: 3 }, real: p => { const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p); return m ? { game: preGame(+m[1], 200) } : null; }, claude: () => READ });
     T.st.spend = { [today()]: spent };
     T.hold = /\/games\/921\/sport\/nba\/players$/;
@@ -579,9 +577,9 @@ const bodyOf = c => JSON.parse(c.req.data);
     T.st['pred:nba:922'] = { at: Date.now(), pred: clone(READ), sport: 'nba', names: NAMES };
     Object.assign(T.S.cur, { key: 'nba:922', gameId: 922, watch: { id: 922, sport: 'nba' }, preds: { pre: T.st['pred:nba:922'], live: null, half: null, live2: null } });
     const pr2 = T.S.run(false);
-    await pr; await pr2; await sleep(5);
-    check(promise ? '…with the background\'s budget left: "the reading finishes in the background", and it is handed on when you move away'
-      : 'the wait body of a Predict made over the budget (deep regardless): never "finishes in the background" — moving away then drops it (noted), as it says', deep && (promise ? /the reading finishes in the background/.test(w) && T.S.BGQ.left.length === 1 : !/finishes in the background/.test(w) && /once Real's data is in/.test(w) && T.S.BGQ.left.length === 0 && detailsOf(T, 'A deep reading was left').some(x => /budget/.test(x))), { w: w.replace(/\s+/g, ' ').slice(-200), left: T.S.BGQ.left.length });
+    await pr2; T.release(); await pr; await sleep(5);
+    check(`(1.30) the wait body of a deep Predict ($${spent} of $3 spent): "carries on in this tab", never "finishes in the background" — and moving away it does: saved, nothing handed on or noted as left`,
+      deep && /carries on in this tab/.test(w) && !/finishes in the background/.test(w) && !!T.st['pred:nba:921'] && T.S.BGQ.left.length === 0 && !kinds(T).includes('A deep reading was left'), { w: w.slice(0, 300), saved: !!T.st['pred:nba:921'] });
   }
   // a deep reading seeds the league once — before Claude — not again 5 s after
   for (const deep of [true, false]) {

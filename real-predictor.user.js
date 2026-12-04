@@ -657,11 +657,11 @@
    *  first served; no timer of its own. */
   const READ_MAX = 2;
   let readsOut = 0;
-  const readQ = [];
-  const readSlot = () => new Promise(res => { if (readsOut < READ_MAX) { readsOut++; res(); } else readQ.push(res); });
-  const readFree = () => { const nx = readQ.shift(); if (nx) nx(); else readsOut = Math.max(0, readsOut - 1); }; // (a waiting read takes the slot over)
+  const readQ = [], readQLow = []; // (1.30: readQLow — the reads of readings made off screen wait behind the game on screen's, the live check's and the clock's)
+  const readSlot = (low = false) => new Promise(res => { if (readsOut < READ_MAX) { readsOut++; res(); } else (low ? readQLow : readQ).push(res); });
+  const readFree = () => { const nx = readQ.shift() || readQLow.shift(); if (nx) nx(); else readsOut = Math.max(0, readsOut - 1); }; // (a waiting read takes the slot over)
   /** A slot for one read, given back exactly once (`free` may be called early — before a wait — and again in a finally). */
-  const takeSlot = async () => { await readSlot(); let held = true; return () => { if (held) { held = false; readFree(); } }; };
+  const takeSlot = async (low = false) => { await readSlot(low); let held = true; return () => { if (held) { held = false; readFree(); } }; };
   async function throttle(gap = 200) {
     const now = Date.now();
     const at = Math.max(now, nextSlot);
@@ -672,6 +672,23 @@
   /** (1.28) The error a cancelled reading's steps stop with; `inFlight` when a Claude call was already on its way (it may be billed) — a Cancel (cancelRead) stops Real's reads and Claude's calls with it. */
   const cancelErr = (inFlight = false) => Object.assign(new Error('cancelled'), inFlight ? { inFlight: true } : {});
   const isCancel = e => String(e && e.message || e) === 'cancelled';
+  /** 1.30 — Pause. A reading's run record by its signal (run() registers it once it starts gathering); while the run is paused its next read
+   *  from Real (realGetRaw) and its next Claude call (callClaude) wait here — a read or call already on its way finishes. Cancel (the
+   *  signal) ends the wait. Nothing else is ever held: the live check, the reviews and the background reader carry no registered signal. */
+  const RUN_GATES = new WeakMap();
+  const gateOf = signal => (signal && RUN_GATES.get(signal)) || null;
+  function gateWait(signal) {
+    const r = gateOf(signal);
+    if (!r || !r.paused) return null;
+    return new Promise((res, rej) => {
+      if (signal.aborted) { rej(cancelErr()); return; }
+      const ab = () => rej(cancelErr());
+      signal.addEventListener('abort', ab, { once: true });
+      (r.waiters || (r.waiters = [])).push(() => { signal.removeEventListener('abort', ab); res(); });
+    });
+  }
+  /** A read of a reading made off screen (its game isn't the one the panel shows): it waits for a slot behind everything else. */
+  const lowRead = signal => { const r = gateOf(signal); return !!r && !r.onScreen(); };
   /** GET from Real's data server with the app's headers. Read-only, never anything that changes your account. */
   /** How long one of the script's reads may take (the answer and its body) before it is given up — a connection that stalls after the
    *  computer sleeps or the network changes must never hold the live check (or a reading) up for good. */
@@ -725,7 +742,7 @@
   async function realGetApp(path, fn, tries = 0, signal = null, gap = 200) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     if (signal && signal.aborted) throw cancelErr();
-    const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX)
+    const free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; 1.30: a reading made off screen waits behind the rest)
     let unhook = () => {};
     try {
       if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
@@ -772,12 +789,13 @@
    *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
   async function realGetRaw(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
+    { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
     if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal, gap); } // (no sign-in heard: Real's own reader)
     if (!appHeaders) await waitForFreshHeaders(12000);
     if (signal && signal.aborted) throw cancelErr();
     if (!appHeaders) throw new Error('no-headers');
     const used = appHeaders, usedAt = appHeadersAt, pat = path.split('?')[0].replace(/\d+/g, '#');
-    const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; given back before any wait below)
+    const free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; given back before any wait below. 1.30: a reading made off screen waits behind the rest)
     let unhook = () => {};
     try {
       if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
@@ -2438,6 +2456,11 @@
    *  dropped at once (the slots go to whatever reads next) — a newer gathering, a newer run, Cancel, leaving the page. Claude isn't touched. */
   const stopGathering = () => { collectToken++; const c = gatherCtl; gatherCtl = null; try { c?.abort(); } catch { /* it stops at its next stage anyway */ } };
   let staticMemo = null; // the full read of the last game, so in-game updates only re-read what changes
+  /** 1.30 — the full read of each game gathered lately (the last 4, newest last; staticMemo is still the newest of them): readings of
+   *  several games made at once never throw each other's away, and an in-game update of any of them only re-reads what changes. */
+  const staticMemos = new Map();
+  const memoOf = k => { const m = staticMemos.get(k) || (staticMemo && staticMemo.key === k ? staticMemo : null); return m && Date.now() - m.at < 6 * 3600e3 ? m : null; };
+  const memoPut = m => { staticMemo = m; staticMemos.delete(m.key); staticMemos.set(m.key, m); while (staticMemos.size > 4) staticMemos.delete(staticMemos.keys().next().value); };
   /** (1.28) A deep pre-game read cut back to what a standard read of the game holds (its `std`: the ids and players a standard read
    *  takes — every one of them read by the deep one too), so an in-game update made from it is briefed exactly as from a standard read. */
   function trimDeep(d) {
@@ -2468,13 +2491,15 @@
     // reads exactly as before
     const bg = !!o.bg, get = o.get || realGetRaw, dp = o.plan && o.plan.deep ? DEEP : null;
     let signal = o.signal || null;
-    if (!bg && typeof AbortController === 'function') { // (its reads carry its own signal: aborted by the run's Cancel and by stopGathering)
+    // (1.30) a reading's own gathering (run() gives it its signal) goes on when you move to another game — only its run's Cancel, or a newer
+    // run of the same game, stops it; it is never stopped by another game's gathering (the tray lists it). Without a signal, as before.
+    const own1 = !bg && !!signal;
+    if (!bg && !own1 && typeof AbortController === 'function') { // (its reads carry its own signal: aborted by stopGathering)
       stopGathering(); const own = new AbortController(); gatherCtl = own;
-      if (signal) { if (signal.aborted) own.abort(); else signal.addEventListener('abort', () => own.abort(), { once: true }); }
       signal = own.signal;
-    } else if (!bg) collectToken++;
-    const token = bg ? 0 : collectToken;
-    const stopped = () => !!(signal && signal.aborted) || (!bg && token !== collectToken);
+    } else if (!bg && !own1) collectToken++;
+    const token = bg || own1 ? 0 : collectToken;
+    const stopped = () => !!(signal && signal.aborted) || (!bg && !own1 && token !== collectToken);
     const stop = () => { if (stopped()) throw cancelErr(); }; // (after each stage: a cancelled collect goes no further)
     const realGet = path => { if (stopped()) return Promise.reject(cancelErr()); return get(path, dp ? { signal, gap: DEEP.gap } : { signal }); };
     const g = `/games/${gameId}/sport/${sport}`;
@@ -2491,8 +2516,9 @@
     stop();
 
     // In-game update of a game already read in full this session: history doesn't change mid-game, so only the live parts are re-read (seconds, not a minute).
-    let memo = !bg && staticMemo && staticMemo.key === `${sport}:${gameId}` && Date.now() - staticMemo.at < 6 * 3600e3 ? staticMemo.data : null;
-    if (memo && live && memo.std) memo = staticMemo.data = trimDeep(memo); // (1.28: a deep pre-game read, cut back once to a standard one's depth — the in-game reading is made as always)
+    const mm = bg ? null : memoOf(`${sport}:${gameId}`);
+    let memo = mm ? mm.data : null;
+    if (memo && live && memo.std) memo = mm.data = trimDeep(memo); // (1.28: a deep pre-game read, cut back once to a standard one's depth — the in-game reading is made as always)
     if (memo && live) {
       onStep('Reading the game so far (everything else is already loaded)');
       const [stats, players, posts, markets, comments, lineup, plays, nowMom, fans, liveShots] = await pool([
@@ -2828,7 +2854,7 @@
     const result = { game, live, stats, players, posts, markets, comments, postComments, lineup, plays, teamIds, teamData, polls, history, deep, key: keyPlayers, feeds, whoIs,
       compare, teamFeeds: [awayFeed, homeFeed], teamSplits: { awayRoad, homeHome, awayL10, homeL10 }, predMarkets, splits, flow, extra, ...(std ? { std } : {}) };
     stop(); // (1.28: never a cancelled read kept as this game's full read)
-    if (!bg) staticMemo = { key: `${sport}:${gameId}`, at: Date.now(), data: result };
+    if (!bg) memoPut({ key: `${sport}:${gameId}`, at: Date.now(), data: result });
     return result;
   }
 
@@ -7154,7 +7180,9 @@ Answer with the JSON object described by the response format.`;
    *  (1.28) `o`: a deep reading's calls — `timeout` (DEEP_TIMEOUT), `onprogress` (what has come of a streamed answer so far, if
    *  Tampermonkey hands it over — only a progress line ever uses it). A body with stream: true is read from its SSE text (sseMessage).
    *  The error a call fails with says why: `status` (and `retryAfter`, a 429's), `network`, `timeout` — claudeJson's retries go by them. */
-  function callClaude(body, signal = null, o = {}) {
+  /** 1.30: a paused reading's next Claude call waits for Resume (gateWait) — a call already on its way finishes and is paid for. */
+  function callClaude(body, signal = null, o = {}) { const w = gateWait(signal); return w ? w.then(() => callClaude0(body, signal, o)) : callClaude0(body, signal, o); }
+  function callClaude0(body, signal = null, o = {}) {
     return new Promise((resolve, reject) => {
       if (signal && signal.aborted) { reject(cancelErr()); return; }
       netTally('POST', 'api.anthropic.com');
@@ -12888,6 +12916,13 @@ Answer with the JSON object described by the response format.`;
   const andMore = (items, max = 6) => (items.length > max ? [...items.slice(0, max - 1), `and ${items.length - max + 1} more`] : items);
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
 
+  /** 1.30 — the tray's own stylesheet (its own host, bottom left of any Real page; the panel is top right, the results notice bottom right). */
+  const TRAY_CSS = `:host{all:initial}.tw{position:fixed;left:14px;bottom:16px;z-index:2147483001;font:12.5px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+    .tr{width:min(320px,calc(100vw - 28px));box-sizing:border-box;background:#10151c;color:#e8edf3;border:1px solid #2b3644;border-radius:12px;padding:8px 10px;box-shadow:0 10px 30px rgba(0,0,0,.35);max-height:46vh;overflow:auto}
+    .th{display:flex;align-items:center;gap:6px;font-weight:650;color:#c9d3de}.sp{flex:1}.fd{background:none;border:0;color:#93a1b3;cursor:pointer;font-size:13px;padding:0 4px}
+    .rw{border-top:1px solid #1f2935;margin-top:7px;padding-top:7px}.l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g{color:#7fb2ff;text-decoration:none;font-weight:650}.g:hover{text-decoration:underline}
+    .k,.s{color:#93a1b3}.s{font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}.ok{color:#3ecf8e;font-weight:700}.failed .s{color:#ff8a80}
+    .b{display:flex;gap:6px;margin-top:5px}.b button{background:#1b2430;color:#e8edf3;border:1px solid #2b3644;border-radius:8px;font:inherit;font-size:12px;padding:3px 10px;cursor:pointer}.b button:hover{border-color:#5b9dff}`;
   function mount() {
     if (host && document.documentElement.contains(host)) return;
     host = document.createElement('div');
@@ -13477,7 +13512,7 @@ Answer with the JSON object described by the response format.`;
 
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
-    const working = cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
+    const working = cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
     return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${body}
@@ -13682,9 +13717,9 @@ Answer with the JSON object described by the response format.`;
   /** How long until the game starts, from its start (st.tip — never frozen at the plan's lead), patched in place by deepTick ([data-until]). */
   const untilHtml = st => (st.tip ? `<span data-until="${+st.tip}">${esc(leadTxt(st.tip - Date.now()))}</span>` : esc(leadTxt(st.lead)));
   /** The wait body of a deep pre-game reading made with nothing on screen yet. */
-  const deepWaitHtml = st => `<div class="wait"><i></i><div><div>Deep pre-game reading — the game starts in ${untilHtml(st)}, so the panel takes its time.</div>${deepStagesHtml(st)}${st.cur === 'real' && cur.step ? `<div class="small dim">${esc(stepTxt())}…</div>` : ''}<div class="small dim">Usually 6–15 minutes. ${bgCanFinish() ? 'Moving to another game is fine — the reading finishes in the background.' : 'Moving to another game is fine once Real\'s data is in — the reading finishes and is saved. Closing the tab stops it.'}</div></div></div>`;
+  const deepWaitHtml = st => `<div class="wait"><i></i><div><div>Deep pre-game reading — the game starts in ${untilHtml(st)}, so the panel takes its time.</div>${deepStagesHtml(st)}${st.cur === 'real' && cur.step ? `<div class="small dim">${esc(stepTxt())}…</div>` : ''}<div class="small dim">Usually 6–15 minutes. Moving to another game is fine — the reading carries on in this tab (the tray at the bottom left lists it, with Pause and Cancel). Closing or reloading the tab stops it.</div></div></div>`;
   /** The working line over a reading on screen while a deep one is made. */
-  const deepWorkHtml = st => `<div class="working"><i></i><span>Deep pre-game reading · ${elapsedHtml(st.start)} · ${esc(STAGE_NOW[st.cur] || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`;
+  const deepWorkHtml = st => `<div class="working"><i></i><span>${pausedTag()}Deep pre-game reading · ${elapsedHtml(st.start)} · ${esc(STAGE_NOW[st.cur] || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`;
   let deepT = 0;
   /** The stage clocks, once a second while a deep reading is made in this tab (only the [data-elapsed] spans' text). */
   function deepTick() {
@@ -13700,7 +13735,10 @@ Answer with the JSON object described by the response format.`;
       } catch { /* drawn at the next render */ }
     }, 1000) || 0;
   }
-  const cancelBtn = () => (runMine(curRun) ? '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
+  // (1.30: Pause / Resume beside Cancel once the reading is under way — the tray has the same buttons for readings made off screen)
+  const pauseBtn = r => (r && fgRuns.get(r.key)?.run === r ? (r.paused ? '<button class="btn on" data-act="resumeRead" title="Carry on with this reading from where it stopped">Resume</button>' : '<button class="btn" data-act="pauseRead" title="Hold this reading where it is — what is on its way finishes; Resume carries on">Pause</button>') : '');
+  const cancelBtn = () => (runMine(curRun) ? pauseBtn(curRun) + '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
+  const pausedTag = () => (runMine(curRun) && curRun.paused ? '<b>Paused</b> · ' : '');
   /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
   const settingsBusyHtml = () => (cur.phase === 'busy' ? `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet</span></span>${cancelBtn()}</div>` : '');
   const spentTxt = () => `$${spend().toFixed(2)}`;
@@ -13808,6 +13846,8 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && settings.apiKey) { cur.phase = 'ready'; run(true); } render(); }
     else if (a === 'refresh') run(true);
     else if (a === 'cancelRead') cancelRead();
+    else if (a === 'pauseRead') pauseRead(curRun);
+    else if (a === 'resumeRead') resumeRead(curRun);
     else if (a === 'hold') { // (1.30) the game's Hold switch: on — nothing reads it by itself (an automatic reading under way stops); off — they may start again
       const k = cur.key; if (!k) return;
       const on = !gameHeld(k); setHold(k, on); cur.grace = null;
@@ -14155,23 +14195,24 @@ Answer with the JSON object described by the response format.`;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
     if (BGQ.run && BGQ.run.key === myKey) bgAbort('opened'); // (1.28: the game on screen wins — the background reading of it stops, and this run reads it)
-    stopGathering(); // (1.28 review: a reading still gathering is superseded by this run — its data would be thrown away: its reads stop now, even when this run gathers nothing, e.g. a game opened that has its reading)
+    // (1.30) another game's reading still gathering is NOT stopped any more: it carries on off screen (the tray lists it, with Pause and
+    // Cancel). Refresh / Predict of a game whose reading is under way here replaces that one — never two paid for.
+    if (force) { const old = fgRuns.get(myKey); if (old && old.run) { old.run.replaced = true; try { old.run.ctl.abort(); } catch { /* it stops at its next read */ } } }
     const ck = cacheKey(target.sport, target.id);
     const ctl = new AbortController(), signal = ctl.signal;
     if (force) declined.delete(myKey); // (1.28: Refresh / Predict — this game's automatic readings may start again)
-    const meRun = curRun = { my, key: myKey, ck, force, group: opts.reason === 'score' || opts.reason === 'drift' ? 'update' : opts.kind || null, ctl };
+    const meRun = curRun = { my, key: myKey, ck, force, group: opts.reason === 'score' || opts.reason === 'drift' ? 'update' : opts.kind || null, ctl, sport: target.sport, id: target.id, path: cur.path || null };
     const mine = () => my === runToken || meRun.adopted === runToken; // (1.28 final: this run is the one the panel follows — its own look, or taken up again)
+    const scr = () => mine() && cur.key === myKey; // (1.30: the panel shows this run — else it goes on off screen, in the tray)
+    meRun.onScreen = scr;
     cur.preds = loadPreds(ck);
     if (view.overAtOpen == null && cur.key === myKey && readingsOver(cur.preds)) view.overAtOpen = true; // (1.28: opened over — its pre-game reading first, before Real is even asked)
     const predsThen = { ...cur.preds };
     const had = showSaved();
     if (had && !force) { cur.phase = 'done'; render(); }
-    // (1.28) readPlan's plan for this reading, once its stage is known; a deep pre-game one still gathering when you move to another game is
-    // handed to the background (leave) — never one you cancelled, never once Claude reads (that carries on and is saved as before), and
-    // never one still in its 2.5-s settle wait (a game only passed by is never read — nor noted as left)
+    // (1.28) readPlan's plan for this reading, once its stage is known. (1.30: a reading you move away from carries on in this tab — the
+    // tray lists it — so nothing is handed to the background any more; a game only passed by, still in its settle wait, is never read)
     let plan = null, game0 = null, kind0 = null, myStages = null, holdId = null, fgT = 0;
-    // (1.28 final) its mark goes first: the background never takes up a game the panel's mark names (fgMark)
-    const leave = () => { try { if (plan && plan.deep && kind0 === 'pre' && !signal.aborted && cur.key !== myKey && !meRun.claude) { fgMark(myKey, my, false); bgLeave(target, game0); } } catch (e) { noteOnce('A deep reading left could not be handed on', errLine(e)); } };
     try {
       if (!had || force) { cur.phase = 'busy'; cur.step = 'Checking the game'; render(); }
       const askT0 = Date.now();
@@ -14222,14 +14263,15 @@ Answer with the JSON object described by the response format.`;
       let atHalf = pastHalfway(game), kind = opts.reason === 'score' || opts.reason === 'drift' ? (atHalf ? 'live2' : 'live')
         : opts.kind || (!isLive(game) ? 'pre' : !atHalf ? 'live' : force && realHalf(cur.preds.half) ? 'live2' : 'half');
       const live0 = isLive(game);
-      if (curRun && curRun.my === my) curRun.group = opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind;
+      meRun.group = opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind;
       // (1.28 final) a reading of this game still with Claude — begun before you moved away — is followed again, never made twice: its
       // working line, stage list and Cancel come back, and its own save shows it. Predict / Refresh starts a new one as before.
+      // (1.30: a reading still gathering — or paused — is followed again the same way; the tray stops listing it while it is on screen)
       const fl = !force ? fgRuns.get(myKey) : null;
       if (fl && fl.run !== meRun && !fl.run.ctl.signal.aborted) {
         fl.run.adopted = my; curRun = fl.run;
         if (fl.stages) cur.stages = fl.stages;
-        cur.phase = 'busy'; cur.step = fl.run.step || 'Claude is reading the game (no odds)'; render();
+        cur.phase = 'busy'; cur.step = fl.run.step || (fl.run.claude ? 'Claude is reading the game (no odds)' : 'Reading the game'); render(); trayDraw();
         return;
       }
       // Coming back to a game never starts a new reading by itself when there's one for this stage already
@@ -14254,6 +14296,10 @@ Answer with the JSON object described by the response format.`;
       if (!force && gameHeld(myKey)) { // (1.30: this game is on hold — what is saved stays on screen)
         if (had) { cur.phase = 'done'; render(); return; }
         cur.phase = 'ready'; cur.step = HOLD_TXT; render(); return;
+      }
+      if (!force && fgElse(myKey)) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved)
+        if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = ELSE_TXT; }
+        render(); fgWaitElse(myKey, ck); return;
       }
       if (!settings.apiKey) { cur.phase = 'nokey'; view.open = true; render(); return; }
       if (!force && (!settings.auto || spend() >= (+settings.dailyBudget || 0))) {
@@ -14280,29 +14326,48 @@ Answer with the JSON object described by the response format.`;
         await sleep(2500);
         if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
       }
-      fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute)
+      fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute; 1.30: paused too)
+      // (1.30) from here the reading is the game's, not the screen's: moving to another game leaves it going in the tray (Pause, Cancel)
+      Object.assign(meRun, { kind, label: trayLabel(game, target.sport), at: Date.now(), plan }); RUN_GATES.set(signal, meRun); fgRuns.set(myKey, { run: meRun, stages: myStages }); trayEnded.delete(myKey); trayDraw();
       // (1.29: the working line's tag is made again from the moment read once the game is gathered — the step texts read it when called)
       const tagFor = (g, k) => (opts.reason === 'score' ? `Score changed (${opts.from} → ${g.awayTeamScore ?? 0}-${g.homeTeamScore ?? 0}): ` : opts.reason === 'drift' ? `Picks moved since the last reading (${opts.from}): ` : k === 'half' ? 'Halftime update: ' : '');
       let tag = tagFor(game, kind);
       if (had) { cur.phase = 'busy'; cur.step = tag ? tag + 'reading the game so far' : 'Updating'; render(); }
       let readAt = Date.now();
       const get = (p, o) => { readBusyMark(); if (st) st.reads++; return realGetRaw(p, o); }; // (1.28: readBusy — another tab's background reader waits while this gathers; a deep reading counts its reads)
-      const data = await collect(target.id, target.sport, s => { if (my === runToken) { cur.step = tag + s; render(); } }, { signal, get, plan });
-      if (my !== runToken) { leave(); return; }
-      if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; if (curRun && curRun.my === my) curRun.plan = plan; cur.stages = null; spendHold(holdId, 0); holdId = null; } // (it started while it was gathered: never a deep in-game reading)
+      const data = await collect(target.id, target.sport, s => { meRun.step = tag + s; trayDraw(); if (scr()) { cur.step = tag + s; render(); } }, { signal, get, plan });
+      if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; meRun.plan = plan; if (cur.stages === myStages) cur.stages = null; myStages = null; spendHold(holdId, 0); holdId = null; } // (it started while it was gathered: never a deep in-game reading)
       let seeded = false;
       if (plan.deep && !data.ended) { // (1.28) a deep reading seeds the league pool before Claude reads (seedPool runs after a standard one)
-        cur.step = 'Reading recent games across the league for the league-wide numbers'; render();
-        await seedPool(target.sport, { force: true, signal, get: (p, o) => (my !== runToken ? Promise.reject(cancelErr()) : get(p, o)), gap: DEEP.gap }); // (another game opened meanwhile: it stops at its next read)
+        meRun.step = 'Reading recent games across the league for the league-wide numbers'; trayDraw(); if (scr()) { cur.step = meRun.step; render(); }
+        await seedPool(target.sport, { force: true, signal, get, gap: DEEP.gap }); // (1.30: it goes on off screen too — its run's Cancel stops it)
         seeded = true;
         if (signal.aborted) throw cancelErr();
-        if (my !== runToken) { leave(); return; }
       }
-      if (data.ended) { cur.phase = showSaved() ? 'done' : 'ended'; render(); return; }
+      if (data.ended) { meRun.endWhy = 'the game is over'; if (scr()) { cur.phase = showSaved() ? 'done' : 'ended'; render(); } return; }
       // Gathering everything takes about a minute and the game doesn't wait: the score, box, latest plays and flow are read again, so
       // the reading starts from now (1.22, after an IND @ CLE reading made from a score a 6-0 run had already left behind). Not when the
       // gathering was quick anyway, nor while Real's sign-in has lapsed (no waiting for it), and never longer than 8 s; the score is only
       // taken with its own box. One-on-one sports keep what collect() re-pointed to their players.
+      // (1.30) at most two of this tab's readings with Claude at once: one made off screen waits its turn here (the game on screen's never
+      // does), then reads the moment as below — an in-game reading Claude can't take now would fail (in-game calls are never retried)
+      while (!scr() && claudeAhead(meRun) >= 2) {
+        meRun.step = 'Waiting — two other readings are with Claude'; trayDraw();
+        await sleep(1500);
+        if (signal.aborted) throw cancelErr();
+      }
+      meRun.claudeNext = true;
+      // (1.30) a pause ends here before the moment is read: a pre-game reading resumed after its game started stops (open the game for a
+      // live one); an in-game one reads the game again (its gathering was long ago by then), and again when it was paused meanwhile
+      for (let pass = 0; pass < 3; pass++) {
+      { const w = gateWait(signal); if (w) await w; }
+      const p0 = meRun.pauses || 0;
+      if (kind === 'pre' && p0 && !meRun.preLook) {
+        meRun.preLook = true;
+        const l3 = await realGetRaw(`/games/${target.id}/sport/${target.sport}/light`, { signal }).catch(e => { if (isCancel(e)) throw e; return null; });
+        const g3 = l3 && l3.game;
+        if (g3 && (isLive(g3) || isEnded(g3))) { meRun.endWhy = isEnded(g3) ? 'the game is over' : 'the game started while it was paused — open it for a live reading'; if (scr()) { cur.phase = showSaved() ? 'done' : 'ready'; cur.step = cur.phase === 'ready' ? 'The game started while its pre-game reading was paused — press Predict for a live reading.' : ''; render(); } return; }
+      }
       if (data.live && !INDIVIDUAL.has(target.sport) && canRead() && Date.now() - readAt > 15000) {
         try {
           const g0 = `/games/${target.id}/sport/${target.sport}`;
@@ -14312,13 +14377,13 @@ Answer with the JSON object described by the response format.`;
           // is used, and nothing not started by then is asked for (1.25 review: the 4–5 reads used to go out at once)
           const qs = ['light', 'stats', 'plays', 'momentum', ...(st2 ? [FEED('all')] : [])], got = [], askT = [];
           let over = false;
-          const reads = pool(qs.map((q, i) => async () => { if (over || my !== runToken) return null; readBusyMark(); askT[i] = Date.now(); got[i] = await realGetRaw(`${g0}/${q}`, { signal }).catch(() => null); return got[i]; }), 2); // (1.29: askT — when each was asked, for the tab's own score below)
+          const reads = pool(qs.map((q, i) => async () => { if (over || signal.aborted) return null; readBusyMark(); askT[i] = Date.now(); got[i] = await realGetRaw(`${g0}/${q}`, { signal }).catch(() => null); return got[i]; }), 2); // (1.29: askT — when each was asked, for the tab's own score below)
           await Promise.race([reads, sleep(8000)]); over = true;
           const [l2, s2, p2, m2, f2] = qs.map((_, i) => got[i] ?? null);
-          if (my !== runToken) return;
+          if (signal.aborted) throw cancelErr();
           const g2 = l2?.game, es = g2 && g2.id === target.id ? endState(g2, target.sport) : null;
-          if (g2 && g2.id === target.id && (isEnded(g2) || es === 'final' || es === 'regulation' || (es && !force))) { cur.phase = showSaved() ? 'done' : 'ended'; render(); return; } // decided while it was gathered (or, for an automatic reading, regulation's clock ran out — liveCheck's rule): nothing to pay for
-          if (g2 && g2.id === target.id && !force && had && lateNoAuto(g2, target.sport)) { if (cur.key === myKey) { cur.phase = 'done'; render(); } return; } // (1.29: an automatic reading of a game with a reading that reached its last minutes or overtime while it was gathered — lateNoAuto, liveCheck's rule)
+          if (g2 && g2.id === target.id && (isEnded(g2) || es === 'final' || es === 'regulation' || (es && !force))) { meRun.endWhy = 'the game was decided while it was read — nothing to pay for'; if (scr()) { cur.phase = showSaved() ? 'done' : 'ended'; render(); } return; } // decided while it was gathered (or, for an automatic reading, regulation's clock ran out — liveCheck's rule): nothing to pay for
+          if (g2 && g2.id === target.id && !force && had && lateNoAuto(g2, target.sport)) { meRun.endWhy = 'the game reached its last minutes — no automatic reading then'; if (scr()) { cur.phase = 'done'; render(); } return; } // (1.29: an automatic reading of a game with a reading that reached its last minutes or overtime while it was gathered — lateNoAuto, liveCheck's rule)
           if (g2 && g2.id === target.id && isLive(g2) && s2 && typeof s2 === 'object') {
             // (1.29) the panel's own score follows this read when it is newer than the tab's (the live check's read a minute ago, or the one run()
             // began with): the score the working line names is the score Claude reads, and the panel shows it at once — only with its own box, as
@@ -14329,7 +14394,9 @@ Answer with the JSON object described by the response format.`;
             if (st2 && f2) { let pn = null; try { pn = pbpSummary(f2, target.sport); } catch { /* keep the one gathered */ } if (pn) data.extra = { ...data.extra, pbpNow: pn }; }
             readAt = Date.now();
           }
-        } catch { /* read as gathered */ }
+        } catch (e) { if (isCancel(e)) throw e; /* read as gathered */ }
+      }
+      if ((meRun.pauses || 0) === p0 && !meRun.paused) break;
       }
       readBusyClear();
       // (1.29) the stage follows the moment read: a reading begun before halfway — opening the game, or the panel's automatic one — whose
@@ -14340,40 +14407,49 @@ Answer with the JSON object described by the response format.`;
       // (1.29 review) a score update whose score has gone back to the reading's while it was gathered (a goal Real took back — a coach's
       // challenge, an offside) has nothing left to read: the reading on screen stands, nothing is paid for ("Score changed (1-1 → 1-1)"
       // was the working line). The next live check decides again from the game as it is.
-      if (opts.reason === 'score' && !force && nowG && `${+nowG.awayTeamScore || 0}-${+nowG.homeTeamScore || 0}` === String(opts.from || '')) { if (cur.key === myKey) { if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); } return; }
+      if (opts.reason === 'score' && !force && nowG && `${+nowG.awayTeamScore || 0}-${+nowG.homeTeamScore || 0}` === String(opts.from || '')) { meRun.endWhy = 'the score went back while it was read — nothing to pay for'; if (scr()) { if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); } return; }
       if (live0 && !atHalf && nowG && isLive(nowG) && pastHalfway(nowG)) {
         atHalf = true;
         if (kind === 'live') {
           if (opts.reason === 'score' || opts.reason === 'drift') kind = 'live2';
-          else if (!opts.kind && !declinedHas(myKey, 'half')) { kind = realHalf(predsThen.half) ? 'live2' : 'half'; if (curRun && curRun.my === my) curRun.group = kind; }
+          else if (!opts.kind && !declinedHas(myKey, 'half')) { kind = realHalf(predsThen.half) ? 'live2' : 'half'; meRun.group = kind; }
         }
       }
       const tag0 = tag; tag = tagFor(nowG, kind);
-      if (tag !== tag0 && mine() && cur.key === myKey && cur.phase === 'busy' && typeof cur.step === 'string') { cur.step = tag + (tag0 && cur.step.startsWith(tag0) ? cur.step.slice(tag0.length) : cur.step); render(); }
+      meRun.kind = kind;
+      if (tag !== tag0 && typeof meRun.step === 'string') { meRun.step = tag + (tag0 && meRun.step.startsWith(tag0) ? meRun.step.slice(tag0.length) : meRun.step); trayDraw(); }
+      if (tag !== tag0 && scr() && cur.phase === 'busy' && typeof cur.step === 'string') { cur.step = tag + (tag0 && cur.step.startsWith(tag0) ? cur.step.slice(tag0.length) : cur.step); render(); }
       // (1.28 final) a reading of this stage saved meanwhile — in another tab — stands: an automatic one isn't paid for twice
       // (1.29 review: the stage it began as too, when the moment read moved it — another tab's 'live' reading saved while this one gathered
       //  past halfway — and, for one that became the halftime look, any saved reading that covers the look now — halfCovered)
       if (!force) {
         const newer = k => { const sv = gv(ck + SLOT_KEYS[k], null); return !!(sv && typeof sv === 'object' && (+sv.at || 0) > (+(predsThen[k] && predsThen[k].at) || 0)); };
-        if ([...new Set([kind0 || kind, kind])].some(newer) || (kind === 'half' && kind0 !== 'half' && !halfCovered(predsThen) && halfCovered(loadPreds(ck)))) { cur.preds = loadPreds(ck); if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); if (kind === 'pre') bgKick(); return; }
+        if ([...new Set([kind0 || kind, kind])].some(newer) || (kind === 'half' && kind0 !== 'half' && !halfCovered(predsThen) && halfCovered(loadPreds(ck)))) { meRun.endWhy = 'a reading of it was saved meanwhile in another tab'; if (scr()) { cur.preds = loadPreds(ck); if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); } if (kind === 'pre') bgKick(); return; }
       }
-      if (curRun && curRun.my === my) curRun.claude = true; // (1.28: Claude's steps — the background reader's reads no longer wait for this run, and moving away no longer hands it on)
-      meRun.claude = true; meRun.step = cur.step;
-      const stNow = plan.deep ? cur.stages : null, onStage = stNow ? (k, x) => { stageGo(stNow, k, x); if (mine() && cur.key === myKey) render(); } : undefined;
+      meRun.claude = true; if (scr()) meRun.step = cur.step; // (1.28: Claude's steps — the background reader's reads no longer wait for this run)
+      const stNow = plan.deep ? myStages : null, onStage = stNow ? (k, x) => { stageGo(stNow, k, x); trayDraw(); if (scr()) render(); } : undefined;
       fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
-      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, onStep: s2 => { meRun.step = tag + s2; if (mine()) { cur.step = tag + s2; render(); } } });
-      if (!r) return;
+      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; render(); } } });
+      if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
-      if (liveG) lastAutoRun = Date.now(); // (1.29: any in-game reading saved — opened, Refresh, the halftime look — starts the 3-minute spacing of automatic updates from its save)
+      meRun.saved = true;
+      // (1.29: any in-game reading saved — opened, Refresh, the halftime look — starts the 3-minute spacing of automatic updates from its save;
+      //  1.30: the spacing of its own game — one saved off screen holds the game on screen's back no more, and opening its game takes it up)
+      if (liveG) { autoAt.set(myKey, Date.now()); if (cur.key === myKey) lastAutoRun = Date.now(); }
+      if (kind === 'pre') { if (!seeded) setTimeout(() => seedPool(target.sport), 5000); bgKick(); } // (1.28: and the games starting with it, in the background; a deep reading seeded before Claude — not again)
       if (cur.key !== myKey) return;
       cur.preds[kind] = out; view.which = kind;
       showSaved(); cur.phase = 'done'; if (!had || !view.userTab || view.tab === 'results') view.tab = 'team'; render();
       if (liveG) setTimeout(liveCheck, 1500); // the read took a minute: bring the score and the live lines up to date right away
-      if (kind === 'pre') { if (!seeded) setTimeout(() => seedPool(target.sport), 5000); bgKick(); } // (1.28: and the games starting with it, in the background; a deep reading seeded before Claude — not again)
     } catch (err) {
-      if (!mine()) { if (isCancel(err)) { leave(); render(); } return; } // (1.28 final: a run taken up again shows how it ended) (1.28: cancelled — drawn once more for today's spend, which the aborted call's estimate reaches only now; a deep reading superseded while it gathered: handed on)
+      if (!scr()) { // (1.30: a reading made off screen ends in the tray — cancelled: gone; failed: said there, and noted under its own game)
+        if (!isCancel(err)) { const m = String(err && err.message || err); meRun.failWhy = m === 'no-headers' ? 'Real\'s sign-in lapsed on this page — open the game to read it again' : m === 'no-key' ? 'no Claude API key — add it in ⚙' : clip(m, 140);
+          if (m !== 'no-headers' && m !== 'no-key') withDiag(`${target.sport} ${meRun.label || target.id} (read off screen)`, () => note('Prediction failed', errLine(err))); }
+        else render();
+        return;
+      }
       const m = String(err && err.message || err);
       if (m === 'no-key') { cur.phase = 'nokey'; cur.step = ''; cur.waitSign = false; view.open = true; render(); return; } // (1.28: the key removed in ⚙ while it was read — never "no-key" on screen)
       if (m === 'cancelled') { cur.waitSign = false; if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; } render(); return; } // (never "cancelled" on screen)
@@ -14382,8 +14458,10 @@ Answer with the JSON object described by the response format.`;
         // opening look with a reading on screen only checks the game once Real is back, and a reading it then starts is busy, with its Cancel)
         if (!showSaved() || force) { cur.phase = 'busy'; cur.step = 'Waiting for Real\'s sign-in on this page — click Real\'s Feed or Game tab, or reload the page (F5); it carries on by itself'; cur.waitSign = true; } else cur.phase = 'done';
         render();
+        meRun.step = 'Waiting for Real\'s sign-in on this page'; trayDraw();
         const waitFrom = Date.now(), back = await headersBack(4 * 60000);
-        if (my !== runToken || cur.key !== myKey) return;
+        if (signal.aborted) return; // (1.30: cancelled while it waited — from the tray too)
+        if (my !== runToken || cur.key !== myKey) { meRun.failWhy = 'Real\'s sign-in lapsed on this page — open the game to read it again'; return; }
         cur.waitSign = false;
         if (back) { run(force, { ...opts, waitedHeaders: true }); return; }
         if (!hiddenSince(waitFrom) && !lateSeen) note('Real didn\'t sign this page in', `${target.sport}: waited 4 minutes for Real's app to renew its sign-in with the tab in front`); // (a tab in the background sleeps: expected there)
@@ -14402,28 +14480,139 @@ Answer with the JSON object described by the response format.`;
       fgMark(myKey, my, false); // (only this run's own mark: another run's or another tab's is left as it is)
       spendHold(holdId, 0);
       readBusyClear();
+      clearTimeout(meRun.pauseT);
+      trayEnd(meRun); // (1.30: a reading that ended off screen stays in the tray a while — ready, stopped and why, or failed)
       if (!curRun && !cur.key && cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; } // (1.28 review: a run given up when its page was left — no game on screen — never leaves the panel 'busy')
     }
   }
   /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
    *  had finished stays counted in today's spend), the reading on screen before it stays (else "Reading cancelled"), and an automatic
    *  reading cancelled is not started again by itself in this tab for that game and stage until Refresh / Predict. */
-  function cancelRead() {
-    const r = curRun;
-    if (!runMine(r) || cur.phase !== 'busy') return; // (1.28 final: a reading taken up again is cancelled the same way)
-    runToken++; stopGathering();
+  function cancelRead(rr) {
+    const r = rr || curRun; // (1.30: rr — a reading in the tray, on screen or not)
+    if (!r || r.ctl.signal.aborted) return;
+    const shown = runMine(r) && cur.key === r.key;
+    if (!rr && (!runMine(r) || cur.phase !== 'busy')) return; // (1.28 final: a reading taken up again is cancelled the same way)
+    if (shown) { runToken++; stopGathering(); }
+    r.cancelled = true; clearTimeout(r.pauseT);
     try { r.ctl.abort(); } catch { /* the run stops at its next check anyway */ }
-    curRun = null; cur.waitSign = false;
+    if (curRun === r) curRun = null;
+    if (fgRuns.get(r.key)?.run === r) fgRuns.delete(r.key); // (1.30: out of the tray at once — a run waiting on a timer unwinds later)
+    if (shown) cur.waitSign = false;
     // its stage: known once it read the game; before that, the stage of the game on screen when it was read lately (2 min), else 'open' —
     // settled at the game's next sighting (settleOpen), so neither the live check nor the watch list takes it for another stage (1.28 review)
     const g = cur.key === r.key && cur.game && cur.watch && String(cur.game.id) === String(cur.watch.id) && Date.now() - (cur.gameAt || 0) < 120000 ? cur.game : null;
     declineAuto(r.key, r.group || (g ? stageOf(g) : 'open'));
-    if (cur.key === r.key) {
+    if (cur.key === r.key && (shown || cur.phase === 'busy')) {
       cur.preds = loadPreds(r.ck); // (nothing of this run was saved)
       if (showSaved()) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; }
     }
-    render();
-    if (cur.game && isLive(cur.game)) setTimeout(liveCheck, 1500);
+    trayDraw(); render();
+    if (shown && cur.game && isLive(cur.game)) setTimeout(liveCheck, 1500);
+  }
+  /** 1.30 — Pause and Resume, for a reading on screen (beside its Cancel) or in the tray: paused, its next read from Real and its next call
+   *  to Claude wait (gateWait) — what is on its way finishes. Resumed, it carries on; an in-game one reads the game again before Claude
+   *  reads it, a pre-game one whose game started meanwhile stops (run()'s pause loop). Half an hour paused and it is cancelled. */
+  const PAUSE_MAX = 30 * 60000;
+  function pauseRead(r) {
+    if (!r || r.paused || r.ctl.signal.aborted || fgRuns.get(r.key)?.run !== r) return;
+    r.paused = true; r.pausedAt = Date.now(); r.pauses = (r.pauses || 0) + 1;
+    clearTimeout(r.pauseT); r.pauseT = setTimeout(() => { if (r.paused && !r.ctl.signal.aborted) { r.endWhy = 'paused for half an hour — stopped, nothing saved'; cancelRead(r); } }, PAUSE_MAX);
+    trayDraw(); if (runMine(r) && cur.key === r.key) render();
+  }
+  function resumeRead(r) {
+    if (!r || !r.paused) return;
+    r.paused = false; r.pausedMs = (r.pausedMs || 0) + (Date.now() - (+r.pausedAt || Date.now())); clearTimeout(r.pauseT);
+    const w = r.waiters || []; r.waiters = [];
+    for (const f of w) { try { f(); } catch { /* one waiter */ } }
+    trayDraw(); if (runMine(r) && cur.key === r.key) render();
+  }
+  /** Readings of this tab with Claude now (or about to be), other than r — at most two at once (run()). */
+  const claudeAhead = r => [...fgRuns.values()].filter(x => x.run !== r && (x.run.claude || x.run.claudeNext) && !x.run.ctl.signal.aborted && !x.run.saved).length;
+
+  /* ================================================================== */
+  /*  1.30 — the tray: readings under way in this tab, on every Real page  */
+  /* ================================================================== */
+  // A reading belongs to its game, not to the screen: one begun on a game (after the moment opening it gives you to move on) carries on
+  // when you go to another game or another page of Real — this tab's readings are listed here, each with Pause / Resume and Cancel, its
+  // game as a link. The one the panel shows isn't listed (its working line has the same buttons). A reading that ended off screen stays
+  // ten minutes: ready (open it), stopped and why, or failed and why. Readings live in this tab: reloading or closing it stops them.
+  const trayEnded = new Map(); // key → { label, path, sport, kind, how: 'ready' | 'stopped' | 'failed', why, at }
+  const TRAY_KEEP = 10 * 60000;
+  let trayRoot = null, trayFold = false, trayTimer = 0;
+  const TRAY_KIND = { pre: 'pre-game', live: 'live', half: 'halftime look', live2: '2nd-half look' };
+  function trayLabel(g, sport) {
+    try {
+      const nm = (t, p) => (INDIVIDUAL.has(sport) && p ? p.lastName || p.shortName || p.name || p.displayName : null) || (t && (t.key || t.abbreviation || t.name)) || '';
+      const a = nm(g && g.awayTeam, g && g.awayPlayer), h = nm(g && g.homeTeam, g && g.homePlayer);
+      return a && h ? `${a} @ ${h}` : `${String(sport || '').toUpperCase()} game`;
+    } catch { return 'A game'; }
+  }
+  const panelOn = () => !!(host && document.documentElement.contains(host));
+  const trayLive = () => [...fgRuns.values()].map(x => x.run).filter(r => r && r.at && !r.ctl.signal.aborted && !(r.onScreen && r.onScreen() && panelOn()));
+  function trayEnd(r) {
+    try {
+      if (!r || !r.at) return; // (never past its settle wait: never listed)
+      if (r.replaced || (r.cancelled && !r.endWhy)) { trayEnded.delete(r.key); return; }
+      if (r.onScreen && r.onScreen() && panelOn()) { trayEnded.delete(r.key); return; } // (ended where you see it)
+      const how = r.saved ? 'ready' : r.failWhy ? 'failed' : r.endWhy ? 'stopped' : null;
+      if (!how) return;
+      trayEnded.set(r.key, { label: r.label, path: r.path, sport: r.sport, kind: r.kind, how, why: r.failWhy || r.endWhy || '', at: Date.now() });
+    } catch { /* only the tray */ } finally { trayDraw(); }
+  }
+  const trayMins = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  function trayHref(path) { try { return path ? siteOrigin() + path : ''; } catch { return ''; } }
+  function trayHtml(live, ended) {
+    const busy = fgRuns.size > 0, tgt = busy ? ' target="_blank" rel="noopener" title="Opens in a new tab — reloading this one would stop its readings"' : '';
+    const link = (label, path) => { const h = trayHref(path); return h ? `<a class="g" href="${esc(h)}"${tgt}>${esc(label || 'A game')}</a>` : `<b>${esc(label || 'A game')}</b>`; };
+    const n = live.length, head = n ? `${n} reading${n === 1 ? '' : 's'} under way` : `${ended.length} reading${ended.length === 1 ? '' : 's'} finished`;
+    const rows = trayFold ? '' : live.map(r => `<div class="rw"><div class="l">${link(r.label, r.path)}<span class="k"> · ${esc(TRAY_KIND[r.kind] || 'reading')}</span></div>`
+      + `<div class="s">${r.paused ? '<b>Paused</b> · ' : ''}${esc(clip(String(r.step || 'Reading the game').replace(/…$/, ''), 90))}… · <span data-from="${+r.at || Date.now()}" data-off="${(+r.pausedMs || 0) + (r.paused ? Date.now() - (+r.pausedAt || Date.now()) : 0)}" data-p="${r.paused ? 1 : 0}">${trayMins(Date.now() - (+r.at || Date.now()) - (+r.pausedMs || 0) - (r.paused ? Date.now() - (+r.pausedAt || Date.now()) : 0))}</span></div>`
+      + `<div class="b"><button data-tact="${r.paused ? 'resume' : 'pause'}" data-k="${esc(r.key)}">${r.paused ? 'Resume' : 'Pause'}</button><button data-tact="cancel" data-k="${esc(r.key)}">Cancel</button></div></div>`).join('')
+      + ended.map(e => `<div class="rw ${e.how}"><div class="l">${e.how === 'ready' ? '<span class="ok">✓</span> ' : ''}${link(e.label, e.path)}<span class="k"> · ${esc(TRAY_KIND[e.kind] || 'reading')}</span></div>`
+      + `<div class="s">${e.how === 'ready' ? 'Ready — open the game to see it' : e.how === 'failed' ? `Not saved — ${esc(e.why)}` : `Stopped — ${esc(e.why)}`}</div>`
+      + `<div class="b"><button data-tact="x" data-ek="${esc(e.key || '')}" aria-label="Dismiss">×</button></div></div>`).join('');
+    return `<div class="tr" role="region" aria-label="Readings"><div class="th"><span>${esc(head)}</span><span class="sp"></span><button class="fd" data-tact="fold" aria-label="${trayFold ? 'Show' : 'Hide'} the list">${trayFold ? '▸' : '▾'}</button></div>${rows}</div>`;
+  }
+  function trayDraw() {
+    try {
+      if (typeof document === 'undefined' || !document.documentElement) return;
+      const now = Date.now();
+      for (const [k, e] of trayEnded) if (now - (+e.at || 0) > TRAY_KEEP || k === cur.key) trayEnded.delete(k);
+      const live = trayLive(), ended = [...trayEnded.entries()].map(([k, e]) => ({ ...e, key: k }));
+      if (!live.length && !ended.length) { if (trayRoot && trayRoot.host) { try { trayRoot.host.remove(); } catch { /* gone */ } } trayRoot = null; clearInterval(trayTimer); trayTimer = 0; return; }
+      if (!document.body) return;
+      if (!trayRoot || !document.documentElement.contains(trayRoot.host)) {
+        const h = document.createElement('div'); h.id = 'real-predictor-tray';
+        trayRoot = shadowOf(h); trayRoot.host = h;
+        trayRoot.innerHTML = `<style>${TRAY_CSS}</style><div class="tw"></div>`;
+        trayRoot.addEventListener('click', trayClick);
+        (document.body || document.documentElement).appendChild(h);
+      }
+      const wrap = trayRoot.querySelector('.tw'), html = trayHtml(live, ended);
+      if (wrap.innerHTML !== html) wrap.innerHTML = html;
+      if (live.length && !trayTimer) trayTimer = setInterval(trayTick, 1000);
+      if (!live.length && trayTimer) { clearInterval(trayTimer); trayTimer = 0; }
+    } catch { /* only the tray */ }
+  }
+  function trayTick() {
+    try {
+      if (!trayRoot) return;
+      if (trayEnded.size && [...trayEnded.values()].some(e => Date.now() - (+e.at || 0) > TRAY_KEEP)) { trayDraw(); return; }
+      for (const el of trayRoot.querySelectorAll('[data-from]')) { if (el.dataset.p === '1') continue; const t = trayMins(Date.now() - (+el.dataset.from || 0) - (+el.dataset.off || 0)); if (el.textContent !== t) el.textContent = t; }
+    } catch { /* the next second */ }
+  }
+  function trayClick(e) {
+    const b = e.target.closest && e.target.closest('[data-tact]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    const a = b.dataset.tact, k = b.dataset.k, r = k ? fgRuns.get(k)?.run : null;
+    if (a === 'fold') { trayFold = !trayFold; trayDraw(); return; }
+    if (a === 'x') { trayEnded.delete(b.dataset.ek); trayDraw(); return; }
+    if (!r) { trayDraw(); return; }
+    if (a === 'pause') pauseRead(r);
+    else if (a === 'resume') resumeRead(r);
+    else if (a === 'cancel') cancelRead(r);
   }
 
   const PART_GAME = /quarter|period|inning|\b(1st|first) half\b|\b1h\b|\bq[1-4]\b|\b[1-4]q\b|\b(1st|2nd|3rd|4th)\b(?! half)/i;
@@ -14502,6 +14691,8 @@ Answer with the JSON object described by the response format.`;
   // sports once a prediction is up, every 2 minutes otherwise — keep the panel's live score current, make the halftime update once
   // the game passes halfway, and in soccer/hockey/baseball remake the in-game prediction when the score changes (up to 3 times a game).
   let lastLiveCheck = 0, lastAutoRun = 0, signedOutAt = 0, liveChecking = false, liveCheckFrom = 0, liveRound = 0;
+  /** 1.30: when each game's last in-game reading was saved (a reading made off screen) — opening that game takes its 3-minute spacing up. */
+  const autoAt = new Map();
   /** A game that is on, or should be by now (a pause can start before the first read that shows it live). */
   const dueLive = g => !!g && !isEnded(g) && (isLive(g) || (Date.parse(g.dateTime || '') || Infinity) <= Date.now());
   /** Whether anything on screen reads Real's live box (the live check's own test): a reading's props (or an earlier reading's), a pick on a
@@ -14749,6 +14940,24 @@ Answer with the JSON object described by the response format.`;
    * saved by itself (bgMay, bgStep, bgReadOne — 'taken': no attempt, tried again once the mark is gone without a reading). */
   const fgMarks = () => { const m = gv('fgReading', null); return m && typeof m === 'object' ? m : {}; };
   const fgMarked = key => { const e = fgMarks()[key]; return !!e && Date.now() - (+e.at || 0) < BG_LEASE; };
+  /** 1.30: another tab's reading of this game under way (a fresh mark of another tab) — opening the game here waits for it (fgWaitElse). */
+  const fgElse = key => { const e = fgMarks()[key]; return !!e && e.by !== TAB_ID && Date.now() - (+e.at || 0) < BG_LEASE; };
+  let fgWaitT = 0;
+  /** Opening a game another tab is reading: nothing is started here — its reading shows once that tab saves it (looked for every 5 s); if
+   *  that tab's mark goes without a reading (cancelled, failed, closed), the game is looked at again as on opening. */
+  function fgWaitElse(key, ck) {
+    clearInterval(fgWaitT);
+    const since = Date.now(), at0 = Math.max(0, ...Object.values(loadPreds(ck)).map(v => +(v && v.at) || 0));
+    fgWaitT = setInterval(() => {
+      try {
+        if (cur.key !== key) { clearInterval(fgWaitT); fgWaitT = 0; return; }
+        const p = loadPreds(ck), at = Math.max(0, ...Object.values(p).map(v => +(v && v.at) || 0));
+        if (at > at0) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') { cur.preds = p; if (showSaved()) { cur.phase = 'done'; cur.step = ''; } render(); } return; }
+        if (!fgElse(key) || Date.now() - since > 30 * 60000) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') run(false); }
+      } catch { /* the next look */ }
+    }, 5000);
+  }
+  const ELSE_TXT = 'This game is being read in another tab of Real — the reading shows here once that tab saves it.';
   function fgMark(key, my, on = true) {
     try {
       const m = fgMarks(), now = Date.now(), e = m[key];
@@ -14762,7 +14971,7 @@ Answer with the JSON object described by the response format.`;
    *  phase alone could outlive its run — one given up when its page was left returned with it still 'busy' — and the background then waited
    *  for good, renewing its lease: no other tab could read in the background, and every tab's reviews waited.) Not once that run is at
    *  its Claude steps (a deep one's call can take 15 minutes — the background reads meanwhile; Real is read by one of them at a time all the same). */
-  const fgBusy = () => (cur.phase === 'busy' && !!curRun && !curRun.claude) || liveChecking;
+  const fgBusy = () => (cur.phase === 'busy' && !!curRun && !curRun.claude && !(curRun.onScreen && !curRun.onScreen())) || liveChecking; // (1.30: only the reading the panel shows — one made off screen reads behind the rest, readSlot's low lane)
 
   /* The lease: one Real tab reads in the background at a time — bgLease { by, at, key, step }, BG_LEASE long, renewed at each step (at most
    * every 15 s for the same step) and before each Claude call, re-checked just before it (the review's pattern), given back when the game
@@ -15127,6 +15336,7 @@ Answer with the JSON object described by the response format.`;
    *  an attempt (the lease, a setting, the key, Real's sign-in gone) puts the game's record back as it was. A failure backs the reader off. */
   async function bgReadOne(job) {
     const { sport, id, src } = job, key = `${sport}:${id}`, ck = cacheKey(sport, id), ctl = new AbortController(), signal = ctl.signal;
+    RUN_GATES.set(signal, { onScreen: () => false }); // (1.30: its reads wait behind the game on screen's, as an off-screen reading's do — never paused)
     if (gameHeld(key)) { bgMark(key, { st: 'skipped', why: 'held', src, group: job.group || null }); bgDraw(true); return null; } // (1.30: a game on hold is never read by itself)
     if (!bgLeaseTake(key, 'Checking the game', true)) return null;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
@@ -15424,7 +15634,17 @@ Answer with the JSON object described by the response format.`;
     cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.genAll.clear();
     view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
     gs('lastGame', { id: hit.id, sport: hit.sport });
-    mount(); render(); run(false);
+    lastAutoRun = Math.max(lastAutoRun, autoAt.get(cur.key) || 0); // (1.30: a reading of it saved off screen spaces its automatic updates as one saved here)
+    mount(); render(); run(false); trayDraw();
+  }
+  /** Unpinned and off a game page: the panel stops watching the game and goes. (1.30: a reading of it under way carries on — the tray lists
+   *  it; the panel is never left 'busy' with no game, and the reading is no longer the one it follows.) */
+  function leftGame() {
+    if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; }
+    cur.watch = null; cur.key = null; // unpinned and off the game: stop watching it
+    if (cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; }
+    if (curRun && !runMine(curRun)) curRun = null;
+    unmount(); trayDraw();
   }
   /** Pinned and not on a game page: keep showing the last game's saved prediction (never starts a new one). */
   function showPinned() {
@@ -15548,8 +15768,6 @@ Answer with the JSON object described by the response format.`;
     }
     else if (!shortCode && cur.unseen) cur.unseen = null;
     if (settings.pinned || (shortCode && cur.unseen?.path === path)) { showPinned(); return; }
-    if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; stopGathering(); } // (1.28: its gathering stops too — nobody is looking; a Claude step already paid for is kept)
-    cur.watch = null; cur.key = null; // unpinned and off the game: stop watching it
-    unmount();
+    leftGame();
   }, 400);
 })();

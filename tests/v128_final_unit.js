@@ -368,13 +368,14 @@ const onScreen = (R, id, rec) => Object.assign(R.S.cur, { key: `nba:${id}`, game
     const T = await tab({ doc, settings: { dailyBudget: 3 }, games: { 601: mkGame(601), 602: mkGame(602) }, store: { spend: { [today()]: 1.40 } } }), S = T.S;
     S.mount(); S.view.open = true;
     let moved = false, text = null;
-    T.onFetch = p => { if (!moved && /\/games\/601\//.test(p) && !/light$/.test(p) && T.fetched.filter(x => /\/601\//.test(x)).length > 4) { moved = true; S.render(); text = /finishes in the background/.test(body.innerHTML); setTimeout(() => S.activate({ id: 602, sport: 'nba' }, '/gameB'), 0); } };
+    T.onFetch = p => { if (!moved && /\/games\/601\//.test(p) && !/light$/.test(p) && T.fetched.filter(x => /\/601\//.test(x)).length > 4) { moved = true; S.render(); text = /carries on in this tab/.test(body.innerHTML); setTimeout(() => S.activate({ id: 602, sport: 'nba' }, '/gameB'), 0); } };
     S.activate({ id: 601, sport: 'nba' }, '/gameA'); // a deep reading ($1.40 + its $1.20 within $3), gathering
     await until(() => moved && S.cur.key === 'nba:602', 30000);
     await until(() => !(T.st.fgReading || {})['nba:601'], 30000);
     await sleep(30);
-    check('a deep reading you leave while it gathers, $1.40 spent of $3: handed to the background — never refused by its own hold ("today\'s budget … is spent") — and its wait screen said so',
-      text === true && S.BGQ.left.map(j => j.key).join() === 'nba:601' && !kinds(T).includes('A deep reading was left'), { text, left: S.BGQ.left.map(j => j.key), notes: kinds(T) }); }
+    const rec = T.st['pred:nba:601'];
+    check('(1.30) a deep reading you leave while it gathers, $1.40 spent of $3: it carries on in this tab and is saved deep — never refused by its own hold ("today\'s budget … is spent"), nothing handed to the background — and its wait screen said so',
+      text === true && !!rec && rec.deep === true && !rec.auto && S.BGQ.left.length === 0 && !kinds(T).includes('A deep reading was left'), { text, saved: !!rec, deep: rec && rec.deep, left: S.BGQ.left.map(j => j.key), notes: kinds(T) }); }
 
   // ================================================================ 11. (round 3) the check step skipped for the budget; a hold is a heartbeat
   { const ask = async (spent, ans) => {

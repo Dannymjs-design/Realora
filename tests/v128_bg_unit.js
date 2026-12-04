@@ -64,7 +64,7 @@ const NAMES = ['BGQ', 'cur', 'view', 'run', 'cancelRead', 'wrappedFetch', 'bgTic
   'bgLeaseTake', 'bgLeaseOther', 'bgLeaseFree', 'bgMay', 'bgSports', 'boardHtml', 'boardBlockHtml', 'boardPool', 'boardGames', 'learnModeHtml', 'predHtml', 'settingsHtml', 'diagReport',
   'gradePending', 'onClick', 'TAB_ID', 'diag', 'settings', 'keyPrint', 'spend', '~readsOut', '~curRun', 'loadPreds', 'pickShown', 'recordHtml', 'CANCELLED_TXT',
   'bgWatch', 'mount', 'render', 'onChange', 'setNow', 'saveSettings', 'bgGroupOf', 'setAppHeaders(v) { appHeaders = v; }',
-  'stopGathering', 'bgGatheringElsewhere', 'bumpRun() { runToken++; }', 'setCurRun(v) { curRun = v; }'];
+  'stopGathering', 'bgGatheringElsewhere', 'leftGame', 'trayLive', 'fgBusy', 'bumpRun() { runToken++; }', 'setCurRun(v) { curRun = v; }'];
 const ALL = []; // every tab, for the GET-only and two-in-flight checks at the end
 
 /** A tab: a stand-in Real (the day list, /light per game — R.games[id], or a function of how often it was read — and {} for the rest; a
@@ -571,11 +571,15 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const p = S.bgTick();
     await until(() => A.holding && /510/.test(A.holding));
     const busy0 = S.cur.phase, bg0 = S.BGQ.run && S.BGQ.run.key;
-    S.bumpRun(); S.stopGathering(); S.cur.gameId = null; S.cur.path = null; S.cur.watch = null; S.cur.key = null; // (what the address watcher does on Real's home page, the panel unpinned)
+    S.leftGame(); // (what the address watcher does on Real's home page, the panel unpinned)
     await until(() => !S.BGQ.run, 6000);
     const B = await tab({ st: store });
+    const tray = S.trayLive().map(r => r.key);
     check('a page left while its reading gathered (the panel unpinned): the panel isn\'t left "busy", and the background reading that waited behind it carries on — saved, its lease given back', busy0 === 'busy' && bg0 === 'nba:502' && S.cur.phase === 'idle' && !S.BGQ.run && !!store['pred:nba:502'] && store['pred:nba:502'].auto === 'together' && !store.bgLease,
       { busy0, bg0, phase: S.cur.phase, run: S.BGQ.run && S.BGQ.run.key, saved: !!store['pred:nba:502'], lease: store.bgLease });
+    check('(1.30) …the reading of the page left carries on off screen — the tray lists it, and the background never waited on it', tray.join() === 'nba:510' && !S.fgBusy(), { tray });
+    const r510 = S.trayLive()[0]; if (r510) S.cancelRead(r510);
+    check('(1.30) …the tray\'s Cancel stops it: its read in flight aborted, out of the tray, nothing saved', A.aborted.some(p => /\/games\/510\/sport\/nba\/players$/.test(p)) && !S.trayLive().length && !store['pred:nba:510'], { aborted: A.aborted, tray: S.trayLive().map(r => r.key) });
     check('…so another tab\'s reviews don\'t wait on it, and that tab may read in the background', !B.S.bgGatheringElsewhere() && B.S.bgLeaseTake('nba:999', 'x') === true && (B.S.bgLeaseFree(), !store.bgLease));
     if (S.BGQ.run) S.BGQ.run.ctl.abort();
     await Promise.race([p, sleep(500)]); }
