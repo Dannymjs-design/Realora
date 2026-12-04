@@ -6321,6 +6321,85 @@ Answer with the JSON object described by the response format.`;
   const MARGIN_SD = { nba: 12, wnba: 11, ncaam: 11, ncaaw: 12, nfl: 13, ncaaf: 15, nhl: 1.6, mlb: 3.2, ncaabb: 4, soccer: 1.3 };
   const phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp((-z * z) / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
   const zOf = c => { let lo = -4, hi = 4; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (phi(m) < c) lo = m; else hi = m; } return (lo + hi) / 2; };
+  /* 1.30 — the same-game combos' simulation helpers: a seeded generator (every tab and every test draws the same numbers), inversions
+     that keep where a draw fell inside its whole number (`near`, the tie-break that lets lines on one count nest), and a fast select. */
+  /** cyrb53: a 53-bit string hash, seeded. */
+  const cyrb53 = (str, seed = 0) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
+  /** mulberry32: a small seeded generator → a function giving uniforms strictly inside (0, 1). */
+  const mulberry32 = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), a | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return (((t ^ (t >>> 14)) >>> 0) + 0.5) / 4294967296; }; };
+  /** The normal quantile: Acklam's rational approximation, then one Halley step against the script's own phi — so it inverts the very
+   *  phi zOf bisects (zOf is too slow for every draw). */
+  const NI_A = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239], NI_B = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const NI_C = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783], NI_D = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const normInv = p => {
+    if (!(p > 1e-300)) return -37; if (!(p < 1)) return 37;
+    let x;
+    if (p < 0.02425 || p > 0.97575) { const q = Math.sqrt(-2 * Math.log(p < 0.5 ? p : 1 - p)), v = (((((NI_C[0] * q + NI_C[1]) * q + NI_C[2]) * q + NI_C[3]) * q + NI_C[4]) * q + NI_C[5]) / ((((NI_D[0] * q + NI_D[1]) * q + NI_D[2]) * q + NI_D[3]) * q + 1); x = p < 0.5 ? v : -v; }
+    else { const q = p - 0.5, r = q * q; x = ((((((NI_A[0] * r + NI_A[1]) * r + NI_A[2]) * r + NI_A[3]) * r + NI_A[4]) * r + NI_A[5]) * q) / (((((NI_B[0] * r + NI_B[1]) * r + NI_B[2]) * r + NI_B[3]) * r + NI_B[4]) * r + 1); }
+    if (Math.abs(x) > 8) return x; // (phi's own tails are flat there)
+    const u = (phi(x) - p) * Math.sqrt(2 * Math.PI) * Math.exp((x * x) / 2);
+    return x - u / (1 + (x * u) / 2);
+  };
+  /** Two independent standard normals from two uniforms (Box–Muller). */
+  const boxMuller = rng => { const u = rng(), v = rng(), m = Math.sqrt(-2 * Math.log(u)), t = 2 * Math.PI * v; return [m * Math.cos(t), m * Math.sin(t)]; };
+  /** A Poisson count by inversion of u → { x, near: where u fell inside x's own step, (u − F(x−1)) / f(x) }. Past 400: the normal it tends to. */
+  const poisInv = (lam, u) => {
+    if (!(lam > 0)) return { x: 0, near: u };
+    if (lam > 400) { const v = lam + Math.sqrt(lam) * normInv(u), x = Math.max(0, Math.round(v)); return { x, near: Math.min(1, Math.max(0, v - (x - 0.5))) }; }
+    let x = 0, p = Math.exp(-lam), F = p;
+    while (u > F && x < 2000) { x++; p *= lam / x; F += p; }
+    return { x, near: p > 0 ? Math.min(1, Math.max(0, (u - (F - p)) / p)) : 0.5 };
+  };
+  /** A gamma draw (shape k, scale th): Marsaglia–Tsang (a shape under 1 boosted by u^(1/k)). */
+  function gammaDraw(k, th, rng) {
+    if (!(k > 0) || !(th > 0)) return 0;
+    if (k < 1) return gammaDraw(k + 1, th, rng) * Math.pow(rng(), 1 / k);
+    const d = k - 1 / 3, c = 1 / Math.sqrt(9 * d);
+    for (let n = 0; n < 1000; n++) {
+      let x, v;
+      do { x = boxMuller(rng)[0]; v = 1 + c * x; } while (v <= 0);
+      v = v * v * v;
+      const u = rng();
+      if (u < 1 - 0.0331 * x * x * x * x || Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v * th;
+    }
+    return k * th;
+  }
+  /** A binomial count (n tries at q) by inversion of u → { x, near } as poisInv. */
+  const binomInv = (n, q, u) => {
+    n = Math.max(0, Math.round(+n || 0));
+    if (!(q > 0) || n === 0) return { x: 0, near: u };
+    if (q >= 1) return { x: n, near: u };
+    let x = 0, p = Math.pow(1 - q, n), F = p;
+    const r = q / (1 - q);
+    while (u > F && x < n) { p *= ((n - x) / (x + 1)) * r; x++; F += p; }
+    return { x, near: p > 0 ? Math.min(1, Math.max(0, (u - (F - p)) / p)) : 0.5 };
+  };
+  /** The k-th largest value of arr (Floyd–Rivest select on a copy): every value above it is in the top k. */
+  function quickThreshold(arr, k) {
+    const n = arr.length;
+    if (!(k >= 1) || !n) return Infinity;
+    if (k >= n) { let m = Infinity; for (let i = 0; i < n; i++) if (arr[i] < m) m = arr[i]; return m; }
+    const a = Float64Array.from(arr), K = n - k;
+    const sw = (i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; };
+    const sel = (left, right) => {
+      while (right > left) {
+        if (right - left > 600) {
+          const m = right - left + 1, i = K - left + 1, z = Math.log(m), s = 0.5 * Math.exp((2 * z) / 3), sd = 0.5 * Math.sqrt((z * s * (m - s)) / m) * (i - m / 2 < 0 ? -1 : 1);
+          sel(Math.max(left, Math.floor(K - (i * s) / m + sd)), Math.min(right, Math.floor(K + ((m - i) * s) / m + sd)));
+        }
+        const t = a[K]; let i = left, j = right;
+        sw(left, K); if (a[right] > t) sw(left, right);
+        while (i < j) { sw(i, j); i++; j--; while (a[i] < t) i++; while (a[j] > t) j--; }
+        if (a[left] === t) sw(left, j); else { j++; sw(j, right); }
+        if (j <= K) left = j + 1;
+        if (K <= j) right = j - 1;
+      }
+    };
+    sel(0, n - 1);
+    return a[K];
+  }
+  /** The set bits of a 32-bit word. */
+  const popcount32 = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24; };
   const Z75 = 0.674;
   // Expected value implied by "c% to clear `line`" on the over side, given spread sd
   const center = (line, c, sd, overSide) => line + (overSide ? 1 : -1) * zOf(Math.min(0.75, Math.max(0.5, c / 100))) * sd;
@@ -9594,7 +9673,7 @@ Answer with the JSON object described by the response format.`;
     else { const inn = Math.max(1e-6, B.fNow * 9); qa = (B.ra / inn) * hv.a; qh = (B.rh / inn) * hv.h; } // (each side's half-inning at the reading's own rate)
     const J = xiPlay(sport, B.a, B.h, qa, qh, r, pev);
     let sm = 0, ea = 0, eh = 0; for (const [k, p] of J) { sm += p; ea += Math.floor(k / XK) * p; eh += (k % XK) * p; }
-    return { J, ea: ea / Math.max(1e-12, sm), eh: eh / Math.max(1e-12, sm), mean: (ea + eh) / Math.max(1e-12, sm), view: s };
+    return { J, ea: ea / Math.max(1e-12, sm), eh: eh / Math.max(1e-12, sm), mean: (ea + eh) / Math.max(1e-12, sm), view: s, qa, qh, r }; // (1.30: qa / qh / r — the same-game combos rebuild J from them, xiPlay)
   }
   /** The chance of an outcome of xiGame's / xiPlay's map: ok(away's runs still to come, home's). */
   const xiProb = (J, ok) => { let p = 0, t = 0; for (const [k, q] of J) { t += q; if (ok(Math.floor(k / XK), k % XK)) p += q; } return t ? p / t : 0; };
@@ -12861,6 +12940,902 @@ Answer with the JSON object described by the response format.`;
   }
   /** The panel's own lines of a reading as Claude's lists (for tagBets, stampLive0, markClosing). */
   const genPred = g => ({ team_picks: g?.team || [], player_props: g?.props || [] });
+  /* 1.30 — same-game combos (SGP). Combos of the lines a reading shows, priced from the reading's own numbers: one seeded simulation from
+     the reading's moment whose score layer is the tracker's own (liveBase's rests, EVENT_PTS plays split into the parts = sideDist,
+     basketball's total and margin as normal segments at wsd's spreads, a level end played on as the tracker plays it), players and team
+     numbers on a latent factor of each side's score (SGP_PRIOR or the learnt links, × √κ), structure where a straight line isn't enough
+     (scorers / touchdowns / runs thinned from their side's scoring, saves = the other side's saved shots, composites summed, basketball
+     starters cut in the one-sided draws). Each leg wins in the top c of the draws by its own value (c = its card's %), so a one-leg combo is
+     its card and lines on one variable nest. No odds, no request, no Claude call; outside pred — never the review, learnBlock, calibration
+     or Edge. */
+  const SGP_MV = 1, SGP_N = 32768, SGP_W = SGP_N >>> 5;
+  const SGP_MAX = 4, SGP_MINE_MAX = 6, SGP_CAND = 40, SGP_BEAM = 40;
+  const SGP_SURE = 95, SGP_FLOOR = 35, SGP_TOGETHER = 1.1, SGP_PAD = 0.98, SGP_IMPLIED = 0.999, SGP_APART = 0.92;
+  const SGP_AGREE = { score: 8, count: 15 }, SGP_KGRID = [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5], SGP_KMIN = 30, SGP_LINK_K = 30, SGP_LOAD_MAX = 0.95;
+  const SGP_BANDS = ['<40', '40-49', '50-59', '60-69', '70-79', '80+'];
+  // starting latent correlations with the player's own side's score still to come and the other side's ([own, opp]); same: one player's
+  // two numbers (labels upper-cased, sorted); t: a side's team numbers by COUNTS' word. Estimates — the learnt links replace them (κ scales them).
+  const SGP_PRIOR = {
+    hoops: { p: { PTS: [0.45, 0.1], '3FG': [0.38, 0.05], AST: [0.35, 0.05], REB: [0.05, 0.1], STL: [0, 0.05], BLK: [0, 0.05], TO: [0.05, 0.1] },
+      same: { 'AST+PTS': 0.15, 'PTS+REB': 0.1, 'AST+REB': 0.1, '3FG+PTS': 0.55 }, t: { threes: [0.55, 0], 'free throws': [0.35, 0], turnovers: [-0.25, 0], rebounds: [0, -0.3] } },
+    football: { p: { PYDS: [0.45, 0.25], 'C/ATT#2': [0.2, 0.4], 'C/ATT': [0.3, 0.35], RUYDS: [0.3, -0.25], CAR: [0.25, -0.35], REYDS: [0.35, 0.15], REC: [0.25, 0.2] },
+      same: { 'C/ATT+PYDS': 0.6, 'CAR+RUYDS': 0.6, 'REC+REYDS': 0.6 }, t: { sacks: [0, -0.35] } },
+    nhl: { p: { SOG: [0.25, 0.1], AST: [0.55, 0], BLKS: [-0.1, 0.2] }, same: { 'PTS+SOG': 0.25 }, t: {} },
+    soccer: { p: { CHANCE: [0.3, 0.1], SOT: [0.35, 0.05], AST: [0.4, 0], TKL: [0, 0.1] }, same: { 'CHANCE+SOT': 0.6 }, t: { corners: [0.15, 0.15], shots: [0.35, 0.2] } },
+    baseball: { p: { 'H/AB': [0.35, 0], TB: [0.4, 0], HR: [0.3, 0], 'K (pitchers)': [0, -0.3], 'IP#OUTS (pitchers)': [0, -0.55], 'H (pitchers)': [0, 0.6], 'ER (pitchers)': [0, 0.85], 'BB (pitchers)': [0, 0.3] },
+      same: { 'H/AB+TB': 0.7 }, t: { hits: [0.7, 0], strikeouts: [0, -0.4], walks: [0.3, 0], 'home runs': [0.5, 0] } },
+  };
+  const SGP_SAME = 0.15, SGP_REF = 0.55, SGP_SAVES = [0.15, 0.35];
+  // a player's numbers counted one at a time (Poisson, as ownProj counts them); everything else is normal on its range
+  const SGP_CNT = new Set('reb oreb dreb ast 3fg stl blk to ptd rutd retd td int rec sack solo goal sog sot blks hits sv/s save ga chance cc bcc bcm tkl h/ab h hr rbi r sb k so bb er pf fouls yellow red fo gva tka pim'.split(' '));
+  // the numbers thinned from their side's scoring (never on the latent factor) — the EVENT_PTS sports
+  const SGP_STRUCT = { soccer: ['goal', 'g'], nhl: ['goal', 'g'], nfl: ['td', 'rutd', 'retd', 'ptd'], ncaaf: ['td', 'rutd', 'retd', 'ptd'], mlb: ['r', 'rbi'], ncaabb: ['r', 'rbi'] };
+  const sgpStruct = (sport, l) => (SGP_STRUCT[sport] || []).includes(String(l || '').split('#')[0]);
+  const SGP_KEEPER = ['sv/s', 'save']; // a goalie's / keeper's saves (hockey, soccer)
+  const sgpPartMk = mk => PART_MARKET.test(String(mk || '').toLowerCase()) || /longest|\blng\b|plus[\s-]*minus|\+\/-/i.test(String(mk || ''));
+  const sgpRng = (sim, name) => mulberry32(cyrb53(name, sim.seed));
+  /** N standard normals from a named stream (Box–Muller pairs), kept for the simulation. */
+  function sgpNormals(sim, name) {
+    const hit = sim.nrm.get(name); if (hit) return hit;
+    const r = sgpRng(sim, name), o = new Float64Array(SGP_N);
+    for (let i = 0; i < SGP_N; i += 2) { const m = Math.sqrt(-2 * Math.log(r())), t = 2 * Math.PI * r(); o[i] = m * Math.cos(t); o[i + 1] = m * Math.sin(t); }
+    sim.nrm.set(name, o);
+    return o;
+  }
+  let SGP_NI = null; // the normal scores of the ranks (built once)
+  const sgpNI = () => SGP_NI || (SGP_NI = Float64Array.from({ length: SGP_N }, (_, r) => normInv((r + 0.5) / SGP_N)));
+  /** The normal scores of a key's ranks (ties by draw order): a side's score rest as the factor players and team numbers load on. */
+  function sgpRankNormal(key) {
+    const N = SGP_N, NI = sgpNI(); let mn = Infinity, mx = -Infinity;
+    for (let i = 0; i < N; i++) { const v = key[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    const span = mx - mn > 0 ? mx - mn : 1, P = new Float64Array(N);
+    for (let i = 0; i < N; i++) P[i] = Math.floor(((key[i] - mn) / span) * 1073741823) * N + i;
+    P.sort();
+    const out = new Float32Array(N);
+    for (let r = 0; r < N; r++) out[P[r] % N] = NI[r];
+    return out;
+  }
+  const sgpCorr = (x, y) => { const N = x.length; let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0; for (let i = 0; i < N; i++) { const a = x[i], b = y[i]; sx += a; sy += b; sxx += a * a; syy += b * b; sxy += a * b; } const vx = sxx - (sx * sx) / N, vy = syy - (sy * sy) / N; return vx > 0 && vy > 0 ? (sxy - (sx * sy) / N) / Math.sqrt(vx * vy) : 0; };
+  /** A Poisson(mu)'s cut points on the latent normal: the count is the first x whose cut is above u. */
+  function sgpPoisZ(mu) {
+    const zs = []; let p = Math.exp(-mu), F = p, x = 0;
+    while (x < 5000) { if (1 - F < 1e-12) break; zs.push(normInv(F)); x++; p *= mu / x; F += p; }
+    zs.push(Infinity);
+    return Float64Array.from(zs);
+  }
+  const SGP_PLO = -8, SGP_PSC = 64, SGP_PB = 1024; // (the cut table's buckets: 1/64 of the latent each over [−8, 8))
+  /** A Poisson(mu)'s cut table: its cuts (sgpPoisZ) and, for each bucket of the latent, the first cut above the bucket's lower edge — a
+   *  count is then a step or two from its bucket (sgpPoisAt): the first cut above u, as a search of the cuts gives it. Past 400: the
+   *  normal it tends to. */
+  function sgpPoisT(mu) {
+    if (mu > 400) return { big: true, mu, s: Math.sqrt(mu), zs: null, ix: null };
+    const zs = sgpPoisZ(mu), ix = new Int32Array(SGP_PB + 1); let m = 0;
+    for (let b = 0; b <= SGP_PB; b++) { const e = SGP_PLO + b / SGP_PSC - 1e-9; while (zs[m] <= e) m++; ix[b] = m; }
+    return { big: false, mu, s: 0, zs, ix };
+  }
+  /** A Poisson count from the latent u, by its cut table (sgpPoisT). */
+  function sgpPoisAt(T, u) {
+    if (T.big) return Math.max(0, Math.round(T.mu + T.s * u));
+    const zs = T.zs; let b = Math.floor((u - SGP_PLO) * SGP_PSC), c;
+    if (!(b >= 0)) c = 0; else c = T.ix[b > SGP_PB ? SGP_PB : b];
+    while (u >= zs[c]) c++;
+    return c;
+  }
+  const sgpTb = u => 0.5 + u / (2 * (1 + Math.abs(u))); // (a tie-break in (0, 1) that rises with the latent value)
+  const sgpAt = x => 0.5 * Math.log((1 + x) / (1 - x));
+  const sgpClampR = x => Math.max(-0.999, Math.min(0.999, x));
+  const sgpNum = v => (v !== null && v !== '' && v !== undefined && Number.isFinite(+v) ? +v : null);
+  /** A learnt link's ρ (Pearson from the record's sums, shrunk to the prior by games: SGP_LINK_K), or null with nothing learnt. */
+  function sgpLinkRho(sport, key, prior) {
+    let s = null; try { s = getLearn(sport)?.sgp?.link?.[key]; } catch { s = null; }
+    if (!s || !(+s.g > 0) || !(+s.n > 2)) return null;
+    const n = +s.n, vx = s.sxx - (s.sx * s.sx) / n, vy = s.syy - (s.sy * s.sy) / n, cxy = s.sxy - (s.sx * s.sy) / n;
+    if (!(vx > 0 && vy > 0) || !Number.isFinite(cxy)) return null;
+    const r = sgpClampR(cxy / Math.sqrt(vx * vy)), rho = Math.tanh((s.g * sgpAt(r) + SGP_LINK_K * sgpAt(sgpClampR(prior))) / (s.g + SGP_LINK_K));
+    return Number.isFinite(rho) ? +Math.max(-0.6, Math.min(0.9, rho)).toFixed(4) : null;
+  }
+  /** The reading's players as the combos see them: his projection's name (normName) → { name, side, by: label → its stats row, at }. */
+  function sgpPlayers(rec) {
+    const out = new Map(), names = namesOf(rec);
+    for (const pl of rec?.pred?.player_projections || []) {
+      if (!pl?.player) continue;
+      const canon = normName(pl.player); if (!canon || out.has(canon)) continue;
+      const by = {}; for (const x of Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) if (x && x.stat != null) by[String(x.stat).toLowerCase()] = x;
+      out.set(canon, { name: pl.player, canon, side: sideIn(String(pl.team || ''), names) || null, by, at: rec.live ? pl.at || null : null });
+    }
+    return out;
+  }
+  const sgpCanon = (P, name) => { const n = normName(name); if (P.has(n)) return n; for (const [k, v] of P) if (samePl(v.name, name)) return k; return n; };
+  const sgpHas = (by, l) => { const b = String(l).split('#')[0]; return !!by && (by[b] != null || (b === 'goal' && by.g != null)); };
+  /** A prop market's labels for this player: the first of PROP_STATS' sets he has, else its first. */
+  const sgpLabels = (market, by) => { const ps = PROP_STATS.find(([re]) => re.test(String(market || ''))); return ps ? ps[1].find(set => set.every(l => sgpHas(by, l))) || ps[1][0] : null; };
+  const sgpRole = (sport, label, by) => {
+    const fam = OWN_FAMILY[sport], b = String(label).split('#')[0];
+    if (fam === 'baseball' && by && by.ip != null) return ' (pitchers)';
+    if (sport === 'nhl' && by && by['sv/s'] != null) return ' (goalies)';
+    if (fam === 'football' && (b === 'int' || b === 'sack') && by && (by['c/att'] != null || by.pyds != null)) return ' (passers)';
+    return '';
+  };
+  const sgpOuts = v => { const [w, f] = String(v ?? '').split('.'); return Number.isFinite(+w) && String(v ?? '').trim() !== '' ? +w * 3 + (+(f || 0) || 0) : NaN; }; // (innings as outs, as ownProj reads them: 6.2 → 20)
+  /** A player's props in the reading (Claude's, then the panel's own), as written. */
+  const sgpPropsOf = (rec, P, canon) => [...(rec?.pred?.player_props || []), ...(rec?.gen?.props || [])].filter(t => t?.player && sgpCanon(P, t.player) === canon);
+  /** The labels a player's own variables are drawn on together (his props' labels, less the structural ones): his residual correlations. */
+  function sgpTokens(sim, canon) {
+    if (sim.tok.has(canon)) return sim.tok.get(canon);
+    const by = sim.P.get(canon)?.by || {}, set = new Set();
+    for (const t of sgpPropsOf(sim.rec, sim.P, canon)) { if (sgpPartMk(t.market)) continue; const ls = sgpLabels(t.market, by); if (ls) for (const l of ls) set.add(l); }
+    const out = [...set].filter(l => { const b = l.split('#')[0]; return !sgpStruct(sim.sport, l) && !SGP_KEEPER.includes(b) && b !== 'ga' && !PROJ_SKIP.test(b) && !/^(min|toi|ip|pos)$/.test(b); }).sort();
+    sim.tok.set(canon, out);
+    return out;
+  }
+  /** The rest-of-game pieces a reading's moment needs that its saved reading doesn't hold (prep, §4.10 — kept on out.sgp until the
+   *  review). ctx: { recNow, gameNow, data, liveG }. → prep, or null (a moment the score layer can't start from). Inside lendMoment. */
+  function sgpPrep(rec, ctx = {}) {
+    const { recNow = null, gameNow = null, data = {}, liveG = false } = ctx, sport = rec.sport, R = recNow || rec;
+    const B = liveBase(R, gameNow);
+    if (!B || B.settled || B.so) return null;
+    const P0 = B.P0, hoops = HOOPS.has(sport), r6 = x => (Number.isFinite(+x) ? +(+x).toFixed(6) : x);
+    let mode = 'reg', xi = null;
+    if (P0 === 9) { const X = xiGame(R, gameNow, B, false); if (X) { mode = 'xi'; xi = { qa: r6(X.qa), qh: r6(X.qh), r: r6(X.r) }; } else if (B.otNow) return null; }
+    else if (B.otNow || B.otNext) { if (sport === 'soccer') return null; mode = 'ot'; }
+    const pp = rec.pred?.projected_points || {}, regMin = B.regMin || 0;
+    const base = { ra: r6(B.ra), rh: r6(B.rh), szA: B.szA == null ? null : r6(B.szA), szH: B.szH == null ? null : r6(B.szH), fNow: r6(B.fNow), f0: r6(B.f0), a: B.a, h: B.h, a0: B.a0, h0: B.h0, otNow: !!B.otNow, otNext: !!B.otNext, regMin, P0, mode,
+      tieOk: sport === 'nfl' && !/post/i.test(String(gameNow?.seasonType || '')), otF: r6(P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1)), xir: P0 === 9 ? r6(xiRuns(sport, gameNow)) : null, xi,
+      pp: { a: sgpNum(pp.away), h: sgpNum(pp.home) } };
+    let parts = null;
+    if (mode === 'reg') {
+      const Pp = hoops ? 4 : P0, e = 1 - B.fNow, curve = sport === 'soccer' ? goalCurve : x => x, jc = Math.min(Pp - 1, Math.floor(e * Pp + 1e-9)), inProg = e > jc / Pp + 1e-9;
+      const s = Array.from({ length: Pp }, (_, j) => (j < jc ? 0 : r6(Math.max(0, curve((j + 1) / Pp) - curve(Math.max(j / Pp, e))) / Math.max(1e-9, 1 - curve(e)))));
+      const at = {}; for (let j = 1; j <= jc; j++) { let v = null; try { v = scoreAt(j / Pp, sport, R); } catch { v = null; } at[j] = v ? [+v[0] || 0, +v[1] || 0] : null; }
+      // the rest split over the parts still to come by period_points' rows (blendCarry made them agree), else by time
+      const rows = (rec.pred?.period_points || []).map(x => ({ x, w: partWin(partOf(x?.period), sport) })).filter(r => r.w && Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home));
+      const rowOf = (j, side) => {
+        const a = j / Pp, b = (j + 1) / Pp; let best = null;
+        for (const r of rows) if (r.w[0] <= a + 1e-9 && r.w[1] >= b - 1e-9 && (!best || r.w[1] - r.w[0] < best.w[1] - best.w[0])) best = r;
+        if (!best) return null;
+        return +best.x[side] * ((curve(b) - curve(a)) / Math.max(1e-9, curve(best.w[1]) - curve(best.w[0])));
+      };
+      const w = {};
+      for (const [k, side] of [['a', 'away'], ['h', 'home']]) {
+        const from = inProg ? jc + 1 : jc, vals = []; let ok = true, sum = 0;
+        for (let j = from; j < Pp; j++) { const v = rowOf(j, side); if (!(v > 0)) { ok = false; break; } vals[j] = v; sum += v; }
+        if (ok && from < Pp && sum > 0) w[k] = Array.from({ length: Pp }, (_, j) => (j < jc ? 0 : j === jc && inProg ? s[jc] : r6((vals[j] / sum) * (inProg ? 1 - s[jc] : 1))));
+        else w[k] = s.slice();
+      }
+      parts = { Pp, jc, inProg, s, at, w };
+    }
+    const sd = hoops ? { tot: r6(learnedSd(sport, 'tot', 0.5) / Math.SQRT1_2), mar: r6(learnedSd(sport, 'mar', 0.5) / Math.SQRT1_2) } : null; // (wsd's spreads, as the tracker reads them)
+    let blow = null;
+    if (hoops && mode === 'reg' && 1 - B.fNow < 0.75) { const bl = data?.model?.blow, p = rec.live ? bl?.live?.p : bl?.p; if (Number.isFinite(+p) && p > 0 && p < 1) blow = { p: r6(p) }; }
+    let rf = 1; try { rf = rangeFactor(getLearn(sport)); } catch { rf = 1; }
+    // the players: side, starter, the minutes cut in a one-sided game (basketball), gone / hurt at the moment (in-game only: the box lent)
+    const P = sgpPlayers(rec), pl = {}, box = liveG ? cur.liveBox : null, add = (canon, name, side0) => {
+      if (pl[canon]) return;
+      const b = box ? findBox(box, name) : null, side = side0 || (b && gameNow ? (b.teamId === gameNow.awayTeamId ? 'a' : b.teamId === gameNow.homeTeamId ? 'h' : null) : null);
+      const hurt = liveG ? findBox(cur.liveInjuries, name) : null, hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
+      pl[canon] = { s: side, st: 0, kap: 1, gone: liveG && b && goneFor(b, sport, cur.liveTeamBox) ? 1 : 0, hurt: hurtF };
+    };
+    for (const [canon, x] of P) add(canon, x.name, x.side);
+    for (const t of [...(rec.pred?.player_props || []), ...(rec.gen?.props || [])]) if (t?.player) add(sgpCanon(P, t.player), t.player, sideIn(String(t.team || ''), namesOf(rec)) || null);
+    if (hoops) {
+      const mins = x => { const m = x?.by?.min; const v = m ? toMin(m.value) : null; return Number.isFinite(v) ? v : 0; };
+      for (const side of ['a', 'h']) {
+        const mine = [...P.values()].filter(x => pl[x.canon]?.s === side), sideBox = (box || []).filter(b => gameNow && b.teamId === (side === 'a' ? gameNow.awayTeamId : gameNow.homeTeamId)), marked = sideBox.some(isStarter);
+        const top = mine.slice().sort((x, y) => mins(y) - mins(x)).slice(0, 5);
+        for (const x of mine) {
+          const st = marked ? isStarter(findBox(sideBox, x.name)) : top.includes(x) && mins(x) > 0, pro = sport === 'nba' || sport === 'wnba';
+          const k0 = st ? (pro ? 0.8 : 0.85) : mins(x) >= 10 ? (pro ? 1.25 : 1.2) : 1;
+          let kap = k0;
+          if (k0 !== 1) { const k = (data?.key || []).findIndex(p => samePl(pname(p), x.name)); if (k >= 0) { let ld = null; try { ld = minLoad(data, k, { sport }); } catch { ld = null; } const ratio = ld && ld.close > 0 && Number.isFinite(ld.blow) ? ld.blow / ld.close : null; if (ratio != null && ld.blowN > 0) kap = (ratio * ld.blowN + 4 * k0) / (ld.blowN + 4); } }
+          Object.assign(pl[x.canon], { st: st ? 1 : 0, kap: r6(kap) });
+        }
+      }
+    }
+    // the team numbers' counts at the moment (0 before kick-off; null: Real's box doesn't have it — unread)
+    const tat = {}, seen = new Set();
+    for (const x of [...(rec.pred?.team_stats || []).map(r => teamStatAlts(String(r?.stat || '').toLowerCase())), ...[...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].map(t => countsOf(t))]) {
+      if (!x || seen.has(x)) continue; seen.add(x);
+      const key = x[0].join('+');
+      for (const side of ['a', 'h']) {
+        let v = 0;
+        if (liveG) { const id = side === 'a' ? gameNow?.awayTeamId : gameNow?.homeTeamId; try { v = teamCount(cur.liveTeamBox, cur.liveBox, id, x); } catch { v = null; } }
+        tat[`${side}|${key}`] = v == null || !Number.isFinite(+v) ? null : +v;
+      }
+    }
+    // the learnt links this game's players and team numbers would use (only learnt ones: the prior is the code's own)
+    const links = {}, fam = OWN_FAMILY[sport], pri = SGP_PRIOR[fam] || { p: {}, same: {}, t: {} };
+    const want = (key, prior) => { const r = sgpLinkRho(sport, key, prior); if (r != null) links[key] = r; };
+    for (const [canon, x] of P) {
+      const ls = new Set(Object.keys(x.by)); for (const t of sgpPropsOf(rec, P, canon)) for (const l of sgpLabels(t.market, x.by) || []) ls.add(l);
+      const toks = [...ls].filter(l => { const b = l.split('#')[0]; return !PROJ_SKIP.test(b) && !/^(min|toi|ip|pos)$/.test(b) && !sgpStruct(sport, l); }).sort();
+      for (const l of toks) { const L = l.toUpperCase() + sgpRole(sport, l, x.by), pr = pri.p[L] || [0, 0]; want(`p:${L}~own`, pr[0]); want(`p:${L}~opp`, pr[1]); }
+      for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++) { const k = [toks[i].toUpperCase(), toks[j].toUpperCase()].sort().join('+'); want(`p:${k}~same`, pri.same[k] ?? SGP_SAME); }
+    }
+    for (const x of seen) { const word = COUNTS.find(w => teamStatAlts(w) === x); if (!word) continue; const pr = pri.t[word] || [0, 0]; want(`t:${word}~own`, pr[0]); want(`t:${word}~opp`, pr[1]); }
+    let kappa = 1; try { const k = getLearn(sport)?.sgp?.kappa?.[rec.live ? 'live' : 'pre']; if (Number.isFinite(+k) && k !== null) kappa = +k; } catch { kappa = 1; }
+    return { base, parts, sd, blow, rf: r6(rf), pl, tat, links, kappa };
+  }
+  const P0of = sport => REG_PERIODS[sport] || 0;
+  /** Baseball's extra innings from a level 9th (xiPlayOn's outcomes), cumulated for inversion. */
+  function sgpXiOn(sim) {
+    if (sim.xiOn) return sim.xiOn;
+    const J = xiPlayOn(sim.sport, null, false, sim.prep.base.xir || xiRuns(sim.sport, null)).J.slice().sort((x, y) => x[0] - y[0] || x[1] - y[1]), cum = []; let c = 0;
+    for (const e of J) { c += e[2]; cum.push(c); }
+    return (sim.xiOn = { J, cum, c });
+  }
+  /** The score layer: each side's regulation (reg) and final (fin) score, what of it falls in each part still to come (seg), a draw's place
+   *  inside its whole number (near — the tie-break), football's touchdown plays (td); G — the normal scores of each side's rest; c their
+   *  correlation; blow (basketball before the ¾ mark: the reading's own one-sided share of draws). Mode 'reg' (parts), 'ot' (an overtime
+   *  being played, or level at "End" with one next: its rest at the plain rate) or 'xi' (baseball level from the 9th: xiPlay's outcomes). */
+  function sgpScoreLayer(sim) {
+    const { prep, sport } = sim, B = prep.base, parts = prep.parts, N = SGP_N, cont = !EVENT_PTS[sport], mode = B.mode, fb = /^(nfl|ncaaf)$/.test(sport);
+    const cur2 = [B.a, B.h], mk = () => new Float32Array(N);
+    const L = { cont, mode, reg: [mk(), mk()], fin: [mk(), mk()], near: [mk(), mk()], seg: [[], []], td: fb ? [mk(), mk()] : null };
+    const ev = EVENT_PTS[sport] || null, evMean = ev ? ev.reduce((x, [pt, w]) => x + pt * w, 0) : 1, evCum = []; if (ev) { let c = 0; for (const [, w] of ev) { c += w; evCum.push(c); } }
+    const evPick = u => { let k = 0; while (k < evCum.length - 1 && u > evCum[k]) k++; return ev[k][0]; };
+    const TT = TYPICAL_TOTAL[sport] || 0, sT = prep.sd?.tot || 0, sM = prep.sd?.mar || 0;
+    const sideEvents = (s, lam, sz, segW) => { // a side's plays from here: how many (Poisson, or its gamma mixture), each one's points and part
+      const rS = sgpRng(sim, `side:${'ah'[s]}`), rE = sgpRng(sim, `ev:${'ah'[s]}`), rG = sz > 0 && lam > 0 ? sgpRng(sim, `gam:${'ah'[s]}`) : null;
+      for (let i = 0; i < N; i++) {
+        const q = poisInv(rG ? gammaDraw(sz, lam / sz, rG) : lam, rS()); let tot = 0, td = 0;
+        for (let k = 0; k < q.x; k++) {
+          const pt = evPick(rE());
+          if (segW) { const u = rE(); let j = segW.from; while (j < segW.cum.length - 1 && u > segW.cum[j]) j++; L.seg[s][j][i] += pt; }
+          tot += pt; if (pt === 7 || pt === 6) td++;
+        }
+        L.reg[s][i] = cur2[s] + tot; L.near[s][i] = q.near; if (L.td) L.td[s][i] = td;
+      }
+    };
+    if (mode === 'xi') {
+      const J = [...xiPlay(sport, B.a, B.h, B.xi.qa, B.xi.qh, B.xi.r, false)].sort((x, y) => x[0] - y[0]), cum = []; let c = 0; for (const [, p] of J) { c += p; cum.push(c); }
+      const r = sgpRng(sim, 'side:a');
+      for (let i = 0; i < N; i++) {
+        const u = r() * c; let lo = 0, hi = cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (u <= cum[m]) hi = m; else lo = m + 1; }
+        const k = J[lo][0], p = J[lo][1], nr = p > 0 ? Math.min(1, Math.max(0, (u - (cum[lo] - p)) / p)) : 0.5, x = Math.floor(k / XK), y = k % XK;
+        L.reg[0][i] = B.a + x; L.reg[1][i] = B.h + y; L.near[0][i] = L.near[1][i] = nr;
+      }
+    } else if (cont) { // basketball: the total and the margin as normal segments (wsd's spreads), in the parts still to come — or the overtime being played
+      const segs = mode === 'reg' ? [] : [{ j: 'ot', mT: B.ra + B.rh, mD: B.ra - B.rh, sh: 1 }];
+      if (mode === 'reg') for (let j = parts.jc; j < parts.Pp; j++) { const sj = parts.s[j]; if (!(sj > 0)) continue; segs.push({ j, mT: B.ra * parts.w.a[j] + B.rh * parts.w.h[j], mD: B.ra * parts.w.a[j] - B.rh * parts.w.h[j], sh: sj }); }
+      for (let s = 0; s < 2; s++) { L.reg[s].fill(cur2[s]); L.near[s].fill(0.5); }
+      for (const g of segs) {
+        const r = sgpRng(sim, `seg:${g.j}`), sdT = sT * Math.sqrt(B.fNow * g.sh), sdD = sM * Math.sqrt(B.fNow * g.sh), sa = g.j === 'ot' ? null : (L.seg[0][g.j] = mk()), sh = g.j === 'ot' ? null : (L.seg[1][g.j] = mk());
+        for (let i = 0; i < N; i++) {
+          const m = Math.sqrt(-2 * Math.log(r())), t = 2 * Math.PI * r(), T = g.mT + sdT * m * Math.cos(t), D = g.mD + sdD * m * Math.sin(t), a = (T + D) / 2, h = (T - D) / 2;
+          L.reg[0][i] += a; L.reg[1][i] += h; if (sa) { sa[i] = a; sh[i] = h; }
+        }
+      }
+    } else if (mode === 'reg') { // goals, runs, touchdowns and field goals: plays by inversion, each to its part by the rest's weights
+      const { Pp, jc } = parts;
+      for (let s = 0; s < 2; s++) {
+        for (let j = jc; j < Pp; j++) L.seg[s][j] = mk();
+        const w = parts.w['ah'[s]], cum = []; let c = 0; for (let j = 0; j < Pp; j++) { c += j >= jc ? w[j] || 0 : 0; cum.push(c); }
+        for (let j = 0; j < Pp; j++) cum[j] = c > 0 ? cum[j] / c : (j + 1) / Pp;
+        const R = Math.max(0, s ? B.rh : B.ra);
+        sideEvents(s, R / evMean, s ? B.szH : B.szA, { from: jc, cum });
+      }
+    } else if (sport === 'nhl') { for (let s = 0; s < 2; s++) { L.reg[s].fill(cur2[s]); L.near[s].fill(0.5); } } // (sudden death: the coin below)
+    else for (let s = 0; s < 2; s++) sideEvents(s, Math.max(0, s ? B.rh : B.ra) / evMean, null, null); // (football's overtime being played, or next)
+    // a level end, for whole-game legs only (regulation-only legs read reg): played on as the tracker plays it
+    const rO = sgpRng(sim, 'ot'), otF = B.otF || 0, nflOts = B.tieOk ? (mode === 'ot' ? 0 : 1) : 8;
+    for (let i = 0; i < N; i++) {
+      let a = L.reg[0][i], h = L.reg[1][i];
+      if (mode !== 'xi' && sport !== 'soccer') {
+        if (sport === 'nhl') { if (a === h) { if (rO() < 0.5) a++; else h++; } }
+        else if (cont) {
+          for (let n = 0; Math.abs(a - h) < 0.5 && n < 4; n++) { const m = Math.sqrt(-2 * Math.log(rO())), t = 2 * Math.PI * rO(), T = TT * otF + sT * Math.sqrt(otF) * m * Math.cos(t), D = sM * Math.sqrt(otF) * m * Math.sin(t); a += (T + D) / 2; h += (T - D) / 2; }
+          if (Math.abs(a - h) < 0.5) { if (rO() < 0.5) a += 1; else h += 1; }
+        } else if (fb) {
+          const lam = (TT * otF) / 2 / evMean;
+          for (let n = 0; a === h && n < nflOts; n++) for (let s = 0; s < 2; s++) { const q = poisInv(lam, rO()); for (let k = 0; k < q.x; k++) { const pt = evPick(rO()); if (s) h += pt; else a += pt; if (pt === 7 || pt === 6) L.td[s][i]++; } }
+          if (a === h && !B.tieOk) { if (rO() < 0.5) a += 3; else h += 3; }
+        } else if (P0of(sport) === 9 && a === h) {
+          const C = sgpXiOn(sim), u = rO() * C.c; let lo = 0, hi = C.cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (u <= C.cum[m]) hi = m; else lo = m + 1; }
+          a += C.J[lo][0]; h += C.J[lo][1];
+        }
+      }
+      L.fin[0][i] = a; L.fin[1][i] = h;
+    }
+    // the factors: each side's rest, its normal scores (ties by the side's own near)
+    const key = s => { const o = new Float64Array(N); for (let i = 0; i < N; i++) o[i] = L.reg[s][i] - cur2[s] + 0.999 * L.near[s][i]; return o; };
+    L.G = [sgpRankNormal(key(0)), sgpRankNormal(key(1))];
+    L.c = sgpCorr(L.G[0], L.G[1]);
+    if (cont && mode === 'reg' && 1 - B.fNow < 0.75) { // the one-sided draws: |margin at the ¾ mark| in the top blow.p share, else 15+
+      const D3 = new Float64Array(N);
+      for (let i = 0; i < N; i++) { let d = B.a - B.h; for (let j = parts.jc; j <= 2; j++) if (L.seg[0][j]) d += L.seg[0][j][i] - L.seg[1][j][i]; D3[i] = Math.abs(d); }
+      const mask = new Uint8Array(N); let n = 0;
+      if (prep.blow) { const k = Math.round(prep.blow.p * N), t = quickThreshold(D3, k); for (let i = 0; i < N; i++) if (D3[i] > t) { mask[i] = 1; n++; } for (let i = 0; i < N && n < k; i++) if (D3[i] === t && !mask[i]) { mask[i] = 1; n++; } }
+      else for (let i = 0; i < N; i++) if (D3[i] >= 15) { mask[i] = 1; n++; }
+      L.blow = mask; L.pB = n / N;
+    } else { L.blow = null; L.pB = 0; }
+    return L;
+  }
+  /** One simulation of a reading from its prep: the score layer at once, every other variable when a leg needs it (lazy, each from its own
+   *  stream — so building one never moves another's draws). */
+  function sgpSim(rec, prep) {
+    const seed = (Number.isFinite(+prep?.seed) ? +prep.seed : cyrb53(`${rec?.at}|${rec?.label || ''}|${SGP_MV}`) % 4294967296) >>> 0;
+    const sim = { rec, prep, sport: rec.sport, seed, kappa: Number.isFinite(+prep.kappa) ? +prep.kappa : 1, names: namesOf(rec), P: sgpPlayers(rec), vars: new Map(), bits: new Map(), legs: new Map(), nrm: new Map(), eps: new Map(), tok: new Map() };
+    sim.L = sgpScoreLayer(sim);
+    sim.goalie = { a: null, h: null }; // one goalie / keeper a side: the one projected for the most saves
+    if (sim.sport === 'nhl' || sim.sport === 'soccer') for (const s of ['a', 'h']) {
+      let best = null, bv = -Infinity;
+      for (const [canon, x] of sim.P) { const side = prep.pl?.[canon]?.s ?? x.side, lab = SGP_KEEPER.find(l => x.by[l] != null), v = lab ? sgpNum(x.by[lab].value) : null; if (side === s && v != null && v > bv) { best = { canon, lab }; bv = v; } }
+      sim.goalie[s] = best;
+    }
+    return sim;
+  }
+  /** A score variable: who (a, h, tot, mar, btts) over a stretch (game: the final, overtime played on; reg: regulation; j0-j1: parts j0
+   *  to j1 of regulation, in play-by-play order) → { v, g (the tracker's view: regulation's rest for whole-game lines, as it prices them),
+   *  tb, int }. */
+  function sgpScoreVar(sim, who, win) {
+    const L = sim.L, B = sim.prep.base, parts = sim.prep.parts, N = SGP_N, sport = sim.sport;
+    let A, H, gA, gH;
+    if (win === 'game') { A = L.fin[0]; H = L.fin[1]; const gFin = B.mode === 'xi' || (B.mode === 'ot' && sport === 'nhl'); gA = gFin ? A : L.reg[0]; gH = gFin ? H : L.reg[1]; }
+    else if (win === 'reg') { A = gA = L.reg[0]; H = gH = L.reg[1]; }
+    else {
+      const m = /^(\d+)-(\d+)$/.exec(String(win)); if (!m || B.mode !== 'reg' || !parts) return null;
+      const j0 = +m[1], j1 = +m[2], { jc, inProg, at } = parts;
+      if (j1 <= jc || j0 >= j1 || j1 > parts.Pp) return null; // (a stretch already played: the tracker settles it)
+      let s0 = [0, 0];
+      if (j0 < jc || (j0 === jc && inProg)) { const st = j0 === 0 ? [0, 0] : at[j0]; if (!st) return null; s0 = [B.a - st[0], B.h - st[1]]; } // (what it has so far)
+      A = new Float32Array(N); H = new Float32Array(N);
+      for (let s = 0; s < 2; s++) { const o = s ? H : A; o.fill(s0[s]); for (let j = Math.max(j0, jc); j < j1; j++) { const sg = L.seg[s][j]; if (sg) for (let i = 0; i < N; i++) o[i] += sg[i]; } }
+      gA = A; gH = H;
+      if (j1 === parts.Pp && /^(nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport)) { // (a stretch to the end: its overtime counts here, as the tracker settles it)
+        const vA = new Float32Array(A), vH = new Float32Array(H); for (let i = 0; i < N; i++) { vA[i] += L.fin[0][i] - L.reg[0][i]; vH[i] += L.fin[1][i] - L.reg[1][i]; } A = vA; H = vH;
+      }
+    }
+    const nA = L.near[0], nH = L.near[1], v = new Float32Array(N), g = gA === A && gH === H ? v : new Float32Array(N), tb = new Float32Array(N);
+    for (let i = 0; i < N; i++) {
+      if (who === 'a') { v[i] = A[i]; g[i] = gA[i]; tb[i] = nA[i]; }
+      else if (who === 'h') { v[i] = H[i]; g[i] = gH[i]; tb[i] = nH[i]; }
+      else if (who === 'tot') { v[i] = A[i] + H[i]; g[i] = gA[i] + gH[i]; tb[i] = (nA[i] + nH[i]) / 2; }
+      else if (who === 'mar') { v[i] = A[i] - H[i]; g[i] = gA[i] - gH[i]; tb[i] = (nA[i] - nH[i] + 1) / 2; }
+      else if (who === 'btts') { v[i] = Math.min(A[i], H[i]); g[i] = Math.min(gA[i], gH[i]); tb[i] = A[i] <= H[i] ? nA[i] : nH[i]; }
+      else return null;
+    }
+    return { v, g, tb, int: !L.cont, kd: false };
+  }
+  /** The latent normal of a player or team number: λo·G_own + λp·G_opp (+ a shared factor) + e·ε, loadings solved against the sides'
+   *  correlation c, × √κ when scaled, the variance they explain at most SGP_LOAD_MAX. side null: ε alone. */
+  function sgpLoads(sim, side, ro, rp, kap, scaled = true, extra = null) {
+    if (side !== 'a' && side !== 'h') return { lo: 0, lp: 0, ex: 0, e: 1, Go: null, Gp: null, X: null };
+    const c = sim.L.c, d = Math.max(1e-6, 1 - c * c), k = scaled ? Math.sqrt(Math.max(0, +kap || 0)) : 1;
+    let lo = ((ro - c * rp) / d) * k, lp = ((rp - c * ro) / d) * k, ex = extra ? extra.r * k : 0;
+    let v = lo * lo + lp * lp + 2 * c * lo * lp + ex * ex;
+    if (v > SGP_LOAD_MAX) { const f = Math.sqrt(SGP_LOAD_MAX / v); lo *= f; lp *= f; ex *= f; v = SGP_LOAD_MAX; }
+    return { lo, lp, ex, e: Math.sqrt(Math.max(0, 1 - v)), Go: sim.L.G[side === 'a' ? 0 : 1], Gp: sim.L.G[side === 'a' ? 1 : 0], X: extra ? extra.z : null };
+  }
+  function sgpLatent(sim, side, ro, rp, kap, eps, scaled = true, extra = null) {
+    const N = SGP_N, out = new Float64Array(N), { lo, lp, ex, e, Go, Gp, X } = sgpLoads(sim, side, ro, rp, kap, scaled, extra);
+    if (!Go) { out.set(eps); return out; }
+    if (X) for (let i = 0; i < N; i++) out[i] = lo * Go[i] + lp * Gp[i] + ex * X[i] + e * eps[i];
+    else for (let i = 0; i < N; i++) out[i] = lo * Go[i] + lp * Gp[i] + e * eps[i];
+    return out;
+  }
+  /** A player's residual normal for one of his labels: his labels drawn together (Cholesky of the same-player correlations — the learnt
+   *  links, else SGP_PRIOR's, else SGP_SAME — shrunk ×0.8 until it factors); a label outside them: its own stream. */
+  function sgpEps(sim, canon, token) {
+    const toks = sgpTokens(sim, canon), i = toks.indexOf(token);
+    if (i < 0) return sgpNormals(sim, `pl:${canon}:${token}`);
+    let E = sim.eps.get(canon);
+    if (!E) {
+      const n = toks.length, pri = SGP_PRIOR[OWN_FAMILY[sim.sport]] || { same: {} }, R = [];
+      for (let a = 0; a < n; a++) { R.push([]); for (let b = 0; b < n; b++) { if (a === b) { R[a][b] = 1; continue; } const k = [toks[a].toUpperCase(), toks[b].toUpperCase()].sort().join('+'); R[a][b] = sgpClampR(sim.prep.links?.[`p:${k}~same`] ?? pri.same?.[k] ?? SGP_SAME); } }
+      let C = null;
+      for (let tries = 0; tries < 40 && !C; tries++) {
+        C = Array.from({ length: n }, () => new Float64Array(n));
+        for (let a = 0; a < n && C; a++) for (let b = 0; b <= a; b++) {
+          let s = R[a][b]; for (let k = 0; k < b; k++) s -= C[a][k] * C[b][k];
+          if (a === b) { if (!(s > 1e-9)) { C = null; break; } C[a][a] = Math.sqrt(s); } else C[a][b] = s / C[b][b];
+        }
+        if (!C) for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) if (a !== b) R[a][b] *= 0.8;
+      }
+      if (!C) { C = Array.from({ length: n }, (_, a) => { const r = new Float64Array(n); r[a] = 1; return r; }); }
+      const Xi = toks.map(t => sgpNormals(sim, `pl:${canon}:${t}`));
+      E = toks.map((_, a) => { if (a === 0) return Xi[0]; const o = new Float64Array(SGP_N); for (let b = 0; b <= a; b++) { const w = C[a][b]; if (!w) continue; const x = Xi[b]; for (let q = 0; q < SGP_N; q++) o[q] += w * x[q]; } return o; });
+      sim.eps.set(canon, E);
+    }
+    return E[i];
+  }
+  /** One label's source: Claude's prop on exactly that number, else the panel's own, else the projection (as ownProj reads it) → { proj,
+   *  sd, at0, count } (props as propChance prices them: their own range, not widened; the projection's range × rangeFactor). */
+  function sgpPropSrc(t) {
+    const pr = sgpNum(t?.projection) ?? (sgpNum(t?.range_low) != null && sgpNum(t?.range_high) != null ? (+t.range_low + +t.range_high) / 2 : null);
+    if (pr == null) return null;
+    const rsd = (+t.range_high - +t.range_low) / 2.563, at0 = sgpNum(t.at0) ?? 0;
+    return { proj: pr, sd: rsd > 0 ? rsd : Math.max(1, 0.35 * Math.abs(pr)), at0, count: COUNT_STAT.test(String(t.market || '')) && pr - at0 <= 25 && pr >= 0 };
+  }
+  function sgpSrc(sim, canon, label) {
+    const x = sim.P.get(canon), by = x?.by || {};
+    for (const t of sgpPropsOf(sim.rec, sim.P, canon)) { if (sgpPartMk(t.market)) continue; const ls = sgpLabels(t.market, by); if (ls && ls.length === 1 && ls[0] === label) { const s = sgpPropSrc(t); if (s) return s; } }
+    const [b, idx] = String(label).split('#'), st = by[b] || (b === 'goal' ? by.g : null);
+    if (!st) return null;
+    const conv = q => (idx === 'outs' ? sgpOuts(q) : +q), v = idx === '2' ? +st.att : conv(st.value);
+    if (!Number.isFinite(v) || st.value === '' || st.value == null) return null;
+    const lo = conv(st.low), hi = conv(st.high), sd = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? ((hi - lo) / 2.563) * (+sim.prep.rf || 1) : Math.max(1, 0.35 * Math.abs(v));
+    let at0 = 0;
+    if (sim.rec.live && x?.at) { const a = x.at[b]; const z = a == null ? null : idx === 'outs' ? sgpOuts(a) : (parseStat(a) || [])[idx === '2' ? 1 : 0]; if (Number.isFinite(+z) && z !== null) at0 = +z; }
+    return { proj: v, sd, at0, count: (SGP_CNT.has(b) || (sim.sport === 'nhl' && b === 'pts')) && v - at0 <= 12 };
+  }
+  /** A latent player number from its source: count (Poisson on the latent) or normal; gone adds nothing; basketball's minutes cut in the
+   *  one-sided draws (κ_p) with the mean kept. */
+  function sgpLatentPl(sim, canon, token, priLabel, src, kap) {
+    const sport = sim.sport, x = sim.P.get(canon), by = x?.by || {}, plp = sim.prep.pl?.[canon] || {}, side = plp.s ?? x?.side ?? null, N = SGP_N;
+    const LAB = String(priLabel).toUpperCase() + sgpRole(sport, priLabel, by), pri = SGP_PRIOR[OWN_FAMILY[sport]]?.p?.[LAB] || [0, 0];
+    const ro = sim.prep.links?.[`p:${LAB}~own`] ?? pri[0], rp = sim.prep.links?.[`p:${LAB}~opp`] ?? pri[1];
+    const eps = sgpEps(sim, canon, token), { lo, lp, e, Go, Gp } = sgpLoads(sim, side, ro, rp, kap, true), G1 = Go || eps, G2 = Gp || eps; // (no side: ε alone — lo = lp = 0)
+    const v = new Float32Array(N), tb = new Float32Array(N), at0 = src.at0, hurt = Number.isFinite(+plp.hurt) ? +plp.hurt : 1, kp = Number.isFinite(+plp.kap) ? +plp.kap : 1, bl = sim.L.blow, pB = sim.L.pB;
+    const mOf = bl && kp !== 1 && pB > 0 && pB < 1 ? [Math.max(0.7, Math.min(1.3, (1 - pB * kp) / (1 - pB))), kp] : null; // [a closer game, a one-sided one]
+    if (plp.gone) { for (let i = 0; i < N; i++) tb[i] = sgpTb(lo * G1[i] + lp * G2[i] + e * eps[i]); v.fill(at0); return { v, tb, int: !!src.count, kd: true, at0 }; }
+    if (src.count) {
+      const mu0 = Math.max(0, src.proj - at0) * hurt, T0 = sgpPoisT(Math.max(0.03, mu0 * (mOf ? mOf[0] : 1))), T1 = mOf ? sgpPoisT(Math.max(0.03, mu0 * mOf[1])) : T0;
+      if (mOf) for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; tb[i] = 0.5 + u / (2 * (1 + Math.abs(u))); v[i] = at0 + sgpPoisAt(bl[i] ? T1 : T0, u); }
+      else for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; tb[i] = 0.5 + u / (2 * (1 + Math.abs(u))); v[i] = at0 + sgpPoisAt(T0, u); }
+    } else {
+      const mu0 = (src.proj - at0) * hurt, m0 = mOf ? mOf[0] : 1, m1 = mOf ? mOf[1] : 1;
+      // (the minutes cut is a part of his spread, not more of it: the spread inside each kind of game narrows so the whole keeps his range)
+      const Em = mOf ? pB * m1 + (1 - pB) * m0 : 1, Em2 = mOf ? pB * m1 * m1 + (1 - pB) * m0 * m0 : 1, sd = mOf ? Math.sqrt(Math.max(0.25 * src.sd * src.sd, (src.sd * src.sd - mu0 * mu0 * (Em2 - Em * Em)) / Em2)) : src.sd;
+      // (a value on a continuous scale needs no tie-break: sgpBits and sgpScore read tb only for whole numbers — kept null)
+      if (mOf) for (let i = 0; i < N; i++) { const u = lo * G1[i] + lp * G2[i] + e * eps[i]; v[i] = at0 + (bl[i] ? m1 : m0) * (mu0 + sd * u); }
+      else for (let i = 0; i < N; i++) v[i] = at0 + mu0 + sd * (lo * G1[i] + lp * G2[i] + e * eps[i]);
+      return { v, tb: null, int: false, kd: true, at0 };
+    }
+    return { v, tb, int: !!src.count, kd: true, at0 };
+  }
+  /** A player variable `pl:<name>:<labels>`: composites summed; scorers, touchdowns, runs and RBIs thinned from their side's scoring; a
+   *  side's goalie's saves from the other side's shots (its own latent, not scaled by κ); goals against = the other side's goals. */
+  function sgpPlVar(sim, canon, labs, kap) {
+    const N = SGP_N;
+    if (labs.length > 1) {
+      const comps = labs.map(l => sgpVar(sim, `pl:${canon}:${l}`, kap));
+      if (comps.every(Boolean)) {
+        const whole = comps.every(c => c.int && c.tb), v = new Float32Array(N), tb = whole ? new Float32Array(N) : null, nc = comps.length;
+        for (const c of comps) { const cv = c.v; for (let i = 0; i < N; i++) v[i] += cv[i]; if (whole) { const ct = c.tb; for (let i = 0; i < N; i++) tb[i] += ct[i] / nc; } }
+        return { v, tb, int: whole, kd: comps.some(c => c.kd), at0: comps.reduce((s, c) => s + (+c.at0 || 0), 0) };
+      }
+      const by = sim.P.get(canon)?.by || {}, row = sgpPropsOf(sim.rec, sim.P, canon).find(t => !sgpPartMk(t.market) && (sgpLabels(t.market, by) || []).join('+') === labs.join('+')), src = row ? sgpPropSrc(row) : null;
+      return src ? sgpLatentPl(sim, canon, labs.join('+'), labs[0], src, kap) : null; // (a part missing: the composite's own row, on its first label's prior)
+    }
+    const l = labs[0], b = l.split('#')[0], sport = sim.sport, x = sim.P.get(canon), plp = sim.prep.pl?.[canon] || {}, side = plp.s ?? x?.side ?? null, L = sim.L, B = sim.prep.base;
+    const src = sgpSrc(sim, canon, l);
+    if (!src) return null;
+    const si = side === 'a' ? 0 : side === 'h' ? 1 : -1, hurt = Number.isFinite(+plp.hurt) ? +plp.hurt : 1;
+    if (si >= 0 && sgpStruct(sport, l) && EVENT_PTS[sport]) { // thinned: each of his side's goals / touchdowns / runs still to come is his with chance q
+      const fb = /^(nfl|ncaaf)$/.test(sport), R = new Float64Array(N);
+      for (let i = 0; i < N; i++) R[i] = fb ? L.td[si][i] : (P0of(sport) === 9 ? L.fin[si][i] : L.reg[si][i]) - [B.a, B.h][si];
+      let E = 0; for (let i = 0; i < N; i++) E += R[i]; E /= N;
+      const mu = Math.max(0, src.proj - src.at0) * hurt, q = plp.gone || !(E > 0) ? 0 : Math.min(fb || P0of(sport) === 9 ? 0.95 : 0.6, mu / E);
+      const r = sgpRng(sim, `pl:${canon}:${l}`), v = new Float32Array(N), tb = new Float32Array(N);
+      for (let i = 0; i < N; i++) { const z = binomInv(R[i], q, r()); v[i] = src.at0 + z.x; tb[i] = z.near; }
+      return { v, tb, int: true, kd: false, at0: src.at0 };
+    }
+    if (si >= 0 && SGP_KEEPER.includes(b) && sim.goalie?.[side]?.canon === canon) { // the side's goalie: saves on the latent of both sides' scoring (score effects), not κ
+      const u = sgpLatent(sim, side, SGP_SAVES[0], SGP_SAVES[1], 1, sgpNormals(sim, `pl:${canon}:${l}`), false), F = sgpPoisT(Math.max(0.03, plp.gone ? 0 : Math.max(0, src.proj - src.at0) * hurt));
+      const v = new Float32Array(N), tb = new Float32Array(N);
+      for (let i = 0; i < N; i++) { v[i] = src.at0 + (plp.gone ? 0 : sgpPoisAt(F, u[i])); tb[i] = sgpTb(u[i]); }
+      return { v, tb, int: true, kd: false, at0: src.at0 };
+    }
+    if (si >= 0 && b === 'ga' && (sport === 'nhl' || sport === 'soccer')) { // goals against: the other side's goals still to come
+      const o = 1 - si, v = new Float32Array(N), tb = new Float32Array(N);
+      for (let i = 0; i < N; i++) { v[i] = src.at0 + (plp.gone ? 0 : L.reg[o][i] - [B.a, B.h][o]); tb[i] = L.near[o][i]; }
+      return { v, tb, int: true, kd: false, at0: src.at0 };
+    }
+    return sgpLatentPl(sim, canon, l, l, src, kap);
+  }
+  const sgpAltsOf = key => TEAM_STATS.find(([, alts]) => alts[0].join('+') === key)?.[1] || null;
+  /** A team number `ts:<a|h|tot>:<key>` from the moment's count (prep.tat): football touchdowns are its side's touchdown plays; shots on
+   *  target / goal = its goals + the other goalie's saves; else Poisson (yards: normal) on the latent, its rest from the reading's
+   *  team_stats row, else a team pick's projection, else half a game pick's, else half the sport's typical count. */
+  function sgpTeamVar(sim, who, key, kap) {
+    const N = SGP_N;
+    if (who === 'tot') {
+      const a = sgpVar(sim, `ts:a:${key}`, kap), h = sgpVar(sim, `ts:h:${key}`, kap); if (!a || !h) return null;
+      const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = a.v[i] + h.v[i]; tb[i] = (a.tb[i] + h.tb[i]) / 2; }
+      return { v, tb, int: a.int && h.int, kd: a.kd || h.kd, at0: (a.at0 || 0) + (h.at0 || 0) };
+    }
+    if (who !== 'a' && who !== 'h') return null;
+    const alts = sgpAltsOf(key), s = who, si = s === 'a' ? 0 : 1, at0 = sim.prep.tat?.[`${s}|${key}`];
+    if (!alts || at0 == null || !Number.isFinite(+at0)) return null;
+    const sport = sim.sport, L = sim.L, B = sim.prep.base, rec = sim.rec, names = sim.names;
+    if (alts === TD_ALTS && L.td) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + L.td[si][i]; tb[i] = L.near[si][i]; } return { v, tb, int: true, kd: false, at0 }; }
+    const og = sim.goalie?.[s === 'a' ? 'h' : 'a'];
+    if (key === 'sot' && og && (sport === 'nhl' || sport === 'soccer')) {
+      const sv = sgpVar(sim, `pl:${og.canon}:${og.lab}`, kap);
+      if (sv) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); tb[i] = sv.tb ? sv.tb[i] : 0.5; } return { v, tb, int: true, kd: !!sv.kd, at0 }; }
+    }
+    let mu = null;
+    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s) continue; const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : v; break; }
+    const sideOf = t => { const tm = teamOf(t, names); return tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null; };
+    const picks = [...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].filter(t => countsOf(t) === alts && sgpNum(t.projection) > 0);
+    if (mu == null) for (const t of picks) if (sideOf(t) === s) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? at0; mu = pj > a0 ? pj - a0 : pj; break; }
+    if (mu == null) for (const t of picks) if (sideOf(t) == null) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? (at0 + (+sim.prep.tat?.[`${s === 'a' ? 'h' : 'a'}|${key}`] || 0)); mu = (pj > a0 ? pj - a0 : pj) * 0.5; break; }
+    if (mu == null) { const typ = alts.map(a => TEAM_TYPICAL[sport]?.[a.join('+')]).find(x => x != null); if (typ != null) mu = typ * 0.5 * (+B.fNow || 0); }
+    if (mu == null || !Number.isFinite(mu)) return null;
+    const word = COUNTS.find(w => teamStatAlts(w) === alts) || '', pri = SGP_PRIOR[OWN_FAMILY[sport]]?.t?.[word] || [0, 0];
+    const ro = sim.prep.links?.[`t:${word}~own`] ?? pri[0], rp = sim.prep.links?.[`t:${word}~opp`] ?? pri[1];
+    const cards = sport === 'soccer' && alts.some(a => a.includes('yellow')), u = sgpLatent(sim, s, ro, rp, kap, sgpNormals(sim, `ts:${s}:${key}`), true, cards ? { r: SGP_REF, z: sgpNormals(sim, 'ref') } : null);
+    const v = new Float32Array(N), tb = new Float32Array(N);
+    if (yardsStat(alts)) { const m = Math.max(0, mu), sd = Math.max(1.2 * Math.sqrt(m), 0.3 * m); for (let i = 0; i < N; i++) { v[i] = at0 + m + sd * u[i]; tb[i] = sgpTb(u[i]); } return { v, tb, int: false, kd: true, at0 }; }
+    const lump = lumpOf(alts), F = sgpPoisT(Math.max(0.05, mu) / lump);
+    for (let i = 0; i < N; i++) { v[i] = at0 + lump * sgpPoisAt(F, u[i]); tb[i] = sgpTb(u[i]); }
+    return { v, tb, int: true, kd: true, at0 };
+  }
+  /** A variable by its key (sc: / pl: / ts:) at κ, built once — κ-free variables once for every κ. */
+  function sgpVar(sim, key, kap = sim.kappa) {
+    const k0 = `${key}|*`, k1 = `${key}|${kap}`;
+    if (sim.vars.has(k0)) return sim.vars.get(k0);
+    if (sim.vars.has(k1)) return sim.vars.get(k1);
+    let x = null;
+    try {
+      const p = String(key).split(':');
+      if (p[0] === 'sc') x = sgpScoreVar(sim, p[1], p.slice(2).join(':'));
+      else if (p[0] === 'pl') x = sgpPlVar(sim, p[1], p.slice(2).join(':').split('+'), kap);
+      else if (p[0] === 'ts') x = sgpTeamVar(sim, p[1], p.slice(2).join(':'), kap);
+    } catch (e) { x = null; noteOnce('A combo variable could not be built', `${sim.sport} ${String(key).replace(/^pl:[^:]+/, 'pl:PLAYER')}: ${errLine(e)}`); }
+    sim.vars.set(x && !x.kd ? k0 : k1, x);
+    return x;
+  }
+  /** A line as a leg: its variable, the direction that wins, its line, kind (score / count), Yes-side (y), a score-margin leg (mar), its
+   *  question (q: one line a bet) and bet → null for anything the combos don't read (half-point lines only). o: { P, parts }. */
+  function sgpLeg(row, isProp, rec, o = {}) {
+    if (!row || !rec) return null;
+    const sport = rec.sport, names = namesOf(rec), alt = !!row.promoted, half = x => Number.isFinite(x) && Math.abs(Math.abs(x - Math.round(x)) - 0.5) < 1e-9;
+    let b = null; try { b = (alt ? row.alt_bet : row.bet) || betOf(row, isProp, alt, names, sport); } catch { b = null; }
+    if (isProp) {
+      const mk = String(row.market || ''); if (!row.player || sgpPartMk(mk)) return null;
+      const txt = String((alt ? row.alt_line : row.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : row.pick !== 'under') : row.pick !== 'under';
+      let L = lineIn(txt); if (!Number.isFinite(L)) return null; L = Math.abs(L); if (!half(L)) return null;
+      const P = o.P || sgpPlayers(rec), canon = sgpCanon(P, row.player), labs = sgpLabels(mk, P.get(canon)?.by);
+      if (!labs || labs.some(l => { const z = l.split('#')[0]; return PROJ_SKIP.test(z) || /^(min|toi|ip|pos|lng|xg)$/i.test(z); })) return null;
+      return { v: `pl:${canon}:${labs.join('+')}`, dir: over ? 1 : -1, L, kind: 'count', y: over ? 1 : 0, mar: 0, q: `P|${b?.k || `${canon}|${labs.join('+')}`}`, b };
+    }
+    if (!b || !b.k) return null;
+    const p = String(b.k).split('|'), fam = p[0];
+    const shown = String((alt ? row.alt_pick : row.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), both = `${row.market || ''} ${shown}`.toLowerCase();
+    let w; try { w = gameWindow(both, sport, rec, +(rec.fracRaw ?? rec.frac) || 1); } catch { w = false; }
+    if (w === false || (w && w.what === 'rest of the game')) return null;
+    let win = 'game';
+    if (w) {
+      const parts = o.parts; if (!parts) return null;
+      const j0 = w.s0 * parts.Pp, j1 = w.s1 * parts.Pp;
+      if (Math.abs(j0 - Math.round(j0)) > 1e-9 || Math.abs(j1 - Math.round(j1)) > 1e-9) return null;
+      win = `${Math.round(j0)}-${Math.round(j1)}`;
+    } else if (/3-?way|1x2|regulation|60[- ]?min/.test(both)) win = 'reg';
+    const q = `T|${b.k}`, f5 = !!w && w.what === 'first 5 innings';
+    if (fam === 'total' && p[1] === 'score') {
+      const who = p[2] === 'a' || p[2] === 'h' ? p[2] : 'tot', over = b.d === 'over', L = Math.abs(+b.l); if (!half(L)) return null;
+      return { v: `sc:${who}:${win}`, dir: over ? 1 : -1, L, kind: 'score', y: over && (win === 'game' || f5) ? 1 : 0, mar: 0, q, b };
+    }
+    if (fam === 'total' && /^stat /.test(p[1] || '')) {
+      if (win !== 'game' || /attempt|tried|%|percent|\bpct\b/i.test(both)) return null;
+      const alts = countsOf(row); if (!alts) return null;
+      const who = p[2] === 'a' || p[2] === 'h' ? p[2] : 'tot', over = b.d === 'over', L = Math.abs(+b.l); if (!half(L)) return null;
+      return { v: `ts:${who}:${alts[0].join('+')}`, dir: over ? 1 : -1, L, kind: 'count', y: 0, mar: 0, q, b };
+    }
+    if (fam === 'btts') { const yes = b.d !== 'no'; return { v: `sc:btts:${win}`, dir: yes ? 1 : -1, L: 0.5, kind: 'score', y: yes && win === 'game' ? 1 : 0, mar: 0, q, b }; }
+    if (fam === 'spread' && !p[1] && (b.d === 'a' || b.d === 'h')) { const l = +b.l; if (!half(l)) return null; return { v: `sc:mar:${win}`, dir: b.d === 'a' ? 1 : -1, L: b.d === 'a' ? -l : l, kind: 'score', y: l < 0 ? 1 : 0, mar: 1, q, b }; }
+    if (fam === 'moneyline' && p[1] === 'game' && win === 'game' && (b.d === 'a' || b.d === 'h')) return { v: 'sc:mar:game', dir: b.d === 'a' ? 1 : -1, L: 0, kind: 'score', y: 1, mar: 1, q, b };
+    if (fam === 'double chance' && p[1] === 'game' && win === 'game' && (b.d === 'a' || b.d === 'h')) return { v: 'sc:mar:game', dir: b.d === 'a' ? 1 : -1, L: b.d === 'a' ? -0.5 : 0.5, kind: 'score', y: 0, mar: 1, q, b };
+    return null;
+  }
+  /** A leg's ranking of the draws: its value in its direction (whole numbers broken by the variable's own tie-break, value + 0.49·tb). */
+  function sgpScore(sim, leg, kap = sim.kappa) {
+    const x = leg ? sgpVar(sim, leg.v, kap) : null; if (!x) return null;
+    const N = SGP_N, s = new Float64Array(N), d = leg.dir;
+    if (x.int) for (let i = 0; i < N; i++) s[i] = d * (x.v[i] + 0.49 * x.tb[i]);
+    else for (let i = 0; i < N; i++) s[i] = d * x.v[i];
+    return s;
+  }
+  /** The simulation's own price of a leg at its line, before the re-threshold — where the tracker would put it (the guard): the score at
+   *  the tracker's view (g), a level end of a whole-game moneyline counted half, as the tracker counts it (not soccer: its draw loses). */
+  function sgpPrice(x, leg, sport) {
+    const N = SGP_N, g = leg.kind === 'score' && x.g ? x.g : x.v, d = leg.dir, L = leg.L, half = !!leg.mar && L === 0 && sport !== 'soccer' && /:game$/.test(leg.v);
+    let w = 0, t = 0; for (let i = 0; i < N; i++) { const z = d * (g[i] - L); if (z > 1e-9) w++; else if (z >= -1e-9) t++; }
+    return (w + (half ? 0.5 * t : 0)) / N;
+  }
+  /** A leg's draws: the top round(c · N) by its ranking (sgpScore), ties at the cut by draw order → a bitset (Uint32Array(N/32)), kept.
+   *  Whole numbers are ranked level by level (a count's levels never mix: .49·tb < 1), the tie-break only among the draws on the cut level
+   *  — the same draws sgpScore's order gives, without sorting them all. */
+  function sgpBits(sim, ref, kap = sim.kappa) {
+    const leg = sim.legs.get(ref); if (!leg) return null;
+    const x = sgpVar(sim, leg.v, kap); if (!x) return null;
+    const key = `${ref}|${x.kd ? kap : '*'}`; if (sim.bits.has(key)) return sim.bits.get(key);
+    const N = SGP_N, k = Math.max(0, Math.min(N, Math.round((+leg.c / 100) * N))), b = new Uint32Array(SGP_W), d = leg.dir, v = x.v;
+    let n = 0;
+    const put = i => { b[i >>> 5] |= 1 << (i & 31); n++; };
+    const fill = (idx, sc, r) => { // the r best of these draws by sc (higher first), ties by draw order
+      if (r <= 0) return;
+      const t = quickThreshold(sc, r); let m = 0;
+      for (let q = 0; q < idx.length; q++) if (sc[q] > t) { put(idx[q]); m++; }
+      for (let q = 0; q < idx.length && m < r; q++) if (sc[q] === t) { put(idx[q]); m++; }
+    };
+    if (k >= N) { b.fill(0xffffffff); n = N; }
+    else if (k > 0) {
+      let mn = Infinity, mx = -Infinity, whole = !!x.int;
+      for (let i = 0; i < N; i++) { const z = v[i]; if (z < mn) mn = z; if (z > mx) mx = z; if (whole && z !== Math.round(z)) whole = false; }
+      if (whole && mx - mn <= 1e5) {
+        const H = new Int32Array(mx - mn + 1); for (let i = 0; i < N; i++) H[v[i] - mn]++;
+        let acc = 0, lev = d > 0 ? mx : mn;
+        for (;;) { const h = H[lev - mn]; if (acc + h >= k) break; acc += h; lev += d > 0 ? -1 : 1; }
+        const cnt = H[lev - mn], idx = new Int32Array(cnt), sc = new Float64Array(cnt), tb = x.tb; let q = 0;
+        for (let i = 0; i < N; i++) { const z = v[i]; if (d > 0 ? z > lev : z < lev) put(i); else if (z === lev) { idx[q] = i; sc[q] = d * tb[i]; q++; } }
+        fill(idx, sc, k - acc);
+      } else if (!x.int) { // continuous: by the value in its direction
+        const t = d > 0 ? quickThreshold(v, k) : quickThreshold(v, N - k + 1);
+        for (let i = 0; i < N; i++) if (d > 0 ? v[i] > t : v[i] < t) put(i);
+        for (let i = 0; i < N && n < k; i++) if (v[i] === t && !((b[i >>> 5] >>> (i & 31)) & 1)) put(i);
+      } else {
+        const s = sgpScore(sim, leg, kap), t = quickThreshold(s, k);
+        for (let i = 0; i < N; i++) if (s[i] > t) put(i);
+        for (let i = 0; i < N && n < k; i++) if (s[i] === t && !((b[i >>> 5] >>> (i & 31)) & 1)) put(i);
+      }
+    }
+    b.k = n; // (its draws, counted: a leg's chance alone)
+    sim.bits.set(key, b);
+    return b;
+  }
+  const SGP_PC = (() => { const t = new Uint8Array(65536); for (let i = 1; i < 65536; i++) t[i] = (i & 1) + t[i >>> 1]; return t; })(); // (bits set in 16 bits)
+  /** Draws every leg wins in, and with each leg left out in turn, in one pass over the words → { n, o: [n without leg i] } (counts). */
+  function sgpCounts(B) {
+    const W = SGP_W, T = SGP_PC, m = B.length;
+    let all = 0;
+    if (m === 1) { const a = B[0]; for (let w = 0; w < W; w++) { const x = a[w]; all += T[x & 65535] + T[x >>> 16]; } return { n: all, o: [SGP_N] }; }
+    if (m === 2) { const a = B[0], b = B[1]; for (let w = 0; w < W; w++) { const x = a[w] & b[w]; all += T[x & 65535] + T[x >>> 16]; } return { n: all, o: [b.k, a.k] }; }
+    if (m === 3) {
+      const a = B[0], b = B[1], c = B[2]; let ab = 0, ac = 0, bc = 0;
+      for (let w = 0; w < W; w++) { const x = a[w], y = b[w], z = c[w], xy = x & y, xz = x & z, yz = y & z, q = xy & z; ab += T[xy & 65535] + T[xy >>> 16]; ac += T[xz & 65535] + T[xz >>> 16]; bc += T[yz & 65535] + T[yz >>> 16]; all += T[q & 65535] + T[q >>> 16]; }
+      return { n: all, o: [bc, ac, ab] };
+    }
+    if (m === 4) {
+      const a = B[0], b = B[1], c = B[2], d = B[3]; let o0 = 0, o1 = 0, o2 = 0, o3 = 0;
+      for (let w = 0; w < W; w++) { const x = a[w], y = b[w], z = c[w], v = d[w], xy = x & y, zv = z & v, q = xy & zv, p0 = y & zv, p1 = x & zv, p2 = xy & v, p3 = xy & z; all += T[q & 65535] + T[q >>> 16]; o0 += T[p0 & 65535] + T[p0 >>> 16]; o1 += T[p1 & 65535] + T[p1 >>> 16]; o2 += T[p2 & 65535] + T[p2 >>> 16]; o3 += T[p3 & 65535] + T[p3 >>> 16]; }
+      return { n: all, o: [o0, o1, o2, o3] };
+    }
+    const o = new Array(m).fill(0), pre = new Uint32Array(m + 1), suf = new Uint32Array(m + 1);
+    for (let w = 0; w < W; w++) {
+      pre[0] = 0xffffffff; suf[m] = 0xffffffff;
+      for (let i = 0; i < m; i++) pre[i + 1] = pre[i] & B[i][w];
+      for (let i = m - 1; i >= 0; i--) suf[i] = suf[i + 1] & B[i][w];
+      const q = pre[m]; all += T[q & 65535] + T[q >>> 16];
+      for (let i = 0; i < m; i++) { const x = pre[i] & suf[i + 1]; o[i] += T[x & 65535] + T[x >>> 16]; }
+    }
+    return { n: all, o };
+  }
+  /** The share of draws every leg wins in (skip: one leg left out). */
+  function sgpJoint(sim, refs, kap = sim.kappa, skip = -1) {
+    const B = []; for (let i = 0; i < refs.length; i++) { if (i === skip) continue; const b = sgpBits(sim, refs[i], kap); if (!b) return null; B.push(b); }
+    if (!B.length) return 1;
+    return sgpCounts(B).n / SGP_N;
+  }
+  /** A combo's numbers: together (c, %), the legs multiplied (ind, %), lift, the leg most likely to break it (weak, weakP: P(it | the
+   *  others) %), the most any leg adds little (cond), two lines on one variable out of order (ooo); o.full: its tie and the κ grid. */
+  function sgpCombo(sim, refs, o = {}) {
+    const kap = o.kappa ?? sim.kappa, legs = refs.map(r => sim.legs.get(r));
+    if (!refs.length || legs.some(l => !l)) return null;
+    const B = refs.map(r => sgpBits(sim, r, kap)); if (B.some(b => !b)) return null;
+    const J = sgpCounts(B), p = J.n / SGP_N;
+    const cs = legs.map(l => +l.c / 100), pi = cs.reduce((x, y) => x * y, 1), n = refs.length;
+    if (n === 1) return { c: Math.round(p * 100), ind: Math.round(p * 100), lift: 1, weak: null, weakP: null, tie: null, kg: null, cond: 0, ooo: null, p, pi };
+    let weak = null, wp = Infinity, cond = 0;
+    for (let i = 0; i < n; i++) { const oth = J.o[i] / SGP_N, pc = oth > 0 ? p / oth : 0; if (pc < wp) { wp = pc; weak = refs[i]; } cond = Math.max(cond, pc); }
+    const lo = Math.max(0, cs.reduce((x, y) => x + y, 0) - (n - 1)), hi = Math.min(...cs);
+    if (p < lo - (n + 1) / SGP_N || p > hi + (n + 1) / SGP_N) noteOnce('A combo\'s chance broke its own bounds', `${sim.sport} ${sim.rec?.label || ''}: ${refs.join('+')} — ${(p * 100).toFixed(2)}% outside ${(lo * 100).toFixed(2)}–${(hi * 100).toFixed(2)}%`);
+    let ooo = null;
+    for (let i = 0; i < n && !ooo; i++) for (let j = i + 1; j < n && !ooo; j++) {
+      const a = legs[i], b = legs[j]; if (a.v !== b.v || a.dir !== b.dir || a.L === b.L) continue;
+      const [st, lz] = a.dir * a.L > b.dir * b.L ? [i, j] : [j, i]; // (the stricter line: higher in its direction)
+      if (+legs[st].c > +legs[lz].c) ooo = [refs[st], refs[lz]];
+    }
+    const out = { c: Math.round(p * 100), ind: Math.round(pi * 100), lift: pi > 0 ? +(p / pi).toFixed(2) : 0, weak, weakP: Math.round(wp * 100), tie: null, kg: null, cond, ooo, p, pi };
+    if (o.full) { out.tie = sgpTie(sim, refs, kap); out.kg = SGP_KGRID.map(k => +(100 * (sgpJoint(sim, refs, k) ?? 0)).toFixed(1)); }
+    return out;
+  }
+  /** What the legs lean on together: a driver (a's or h's scoring, a high- or low-scoring game, a side winning, a one-sided game) that
+   *  every leg follows by r ≥ .30 → { d, s, lo, hi, x }; else each leg's own (groups); else null. */
+  function sgpTie(sim, refs, kap = sim.kappa) {
+    const N = SGP_N, L = sim.L, B = sim.prep.base, bits = refs.map(r => sgpBits(sim, r, kap)); if (bits.some(b => !b)) return null;
+    if (!sim.tieD) { // the drivers, once a simulation: each one's draws, mean and spread
+      const k = new Float64Array(N); for (let i = 0; i < N; i++) k[i] = L.reg[0][i] + L.reg[1][i] - B.a - B.h + (0.999 * (L.near[0][i] + L.near[1][i])) / 2;
+      const mar = new Float64Array(N); for (let i = 0; i < N; i++) mar[i] = L.fin[0][i] - L.fin[1][i];
+      const D = { a: L.G[0], h: L.G[1], tot: sgpRankNormal(k), mar }; if (L.blow) D.blow = L.blow;
+      sim.tieD = Object.entries(D).map(([key, X]) => { let m = 0, q = 0; for (let i = 0; i < N; i++) { m += X[i]; q += X[i] * X[i]; } m /= N; return { key, X, m, sd: Math.sqrt(Math.max(0, q / N - m * m)) }; });
+      sim.tieR = new Map();
+    }
+    const rOf = (b, ref) => { // a leg's point-biserial r with each driver (kept: a leg's draws don't change within a simulation and κ)
+      const ck = `${ref}|${kap}`; if (sim.tieR.has(ck)) return sim.tieR.get(ck);
+      const sums = sim.tieD.map(() => 0), W = SGP_W; let n = 0;
+      for (let w = 0; w < W; w++) { let x = b[w]; while (x) { const t = x & -x, i = (w << 5) + 31 - Math.clz32(t); n++; for (let d = 0; d < sums.length; d++) sums[d] += sim.tieD[d].X[i]; x ^= t; } }
+      const pp = n / N, out = {};
+      sim.tieD.forEach((d, j) => { out[d.key] = d.sd > 0 && n > 0 && n < N ? ((sums[j] / n - d.m) / d.sd) * Math.sqrt(pp / (1 - pp)) : 0; });
+      sim.tieR.set(ck, out); return out;
+    };
+    const R = refs.map((ref, i) => rOf(bits[i], ref)), keys = sim.tieD.map(d => d.key);
+    let best = null;
+    for (const k of keys) for (const s of [1, -1]) { const mn = Math.min(...R.map(x => s * x[k])); if (!best || mn > best.mn) best = { k, s, mn }; }
+    if (best && best.mn >= 0.3) {
+      const on = (b, i) => (b[i >>> 5] >>> (i & 31)) & 1, all = new Uint32Array(SGP_W); for (let w = 0; w < SGP_W; w++) { let x = 0xffffffff; for (const b of bits) x &= b[w]; all[w] = x; }
+      const pct = inG => { let n = 0, w = 0; for (let i = 0; i < N; i++) if (inG(i)) { n++; w += on(all, i); } return n ? Math.round((100 * w) / n) : null; };
+      const fA = L.fin[0], fH = L.fin[1], pp = B.pp || {}, mean = f => { let s = 0; for (let i = 0; i < N; i++) s += f(i); return s / N; };
+      if (best.k === 'a' || best.k === 'h') { const F = L.fin[best.k === 'a' ? 0 : 1], x = pp[best.k] != null ? +pp[best.k] : mean(i => F[i]); return { d: best.k, s: best.s, lo: pct(i => F[i] < x), hi: pct(i => F[i] >= x), x: Math.round(x * 10) / 10 }; }
+      if (best.k === 'tot') { const x = pp.a != null && pp.h != null ? +pp.a + +pp.h : mean(i => fA[i] + fH[i]); return { d: 'tot', s: best.s, lo: pct(i => fA[i] + fH[i] < x), hi: pct(i => fA[i] + fH[i] >= x), x: Math.round(x * 10) / 10 }; }
+      if (best.k === 'mar') { const K = best.s > 0 ? i => fA[i] > fH[i] : i => fH[i] > fA[i]; return { d: 'mar', s: best.s, lo: pct(i => !K(i)), hi: pct(K), x: 0 }; }
+      return { d: 'blow', s: best.s, lo: pct(i => !L.blow[i]), hi: pct(i => !!L.blow[i]), x: null };
+    }
+    const groups = new Map();
+    refs.forEach((ref, i) => {
+      let bk = null; for (const k of keys) { const x = R[i][k]; if (Math.abs(x) >= 0.3 && (!bk || Math.abs(x) > Math.abs(bk.x))) bk = { k, x }; }
+      if (!bk) return; const g = `${bk.k}|${bk.x > 0 ? 1 : -1}`; if (!groups.has(g)) groups.set(g, [[], bk.k, bk.x > 0 ? 1 : -1]); groups.get(g)[0].push(ref);
+    });
+    return groups.size ? { g: [...groups.values()] } : null;
+  }
+  /** The suggestions (§5): pairs, the best SGP_BEAM extended to 3 legs, the best of those to 4 — legs of different bets, never against each
+   *  other, none at SGP_SURE+, none adding little (P(leg | others) ≥ SGP_PAD), together > 0 and no less than multiplied — for all legs and
+   *  for Yes-side legs: per size the likeliest at your bar ('best'), else from SGP_FLOOR ('under'); the strongest lift ≥ SGP_TOGETHER at the
+   *  bar ('together'). Merged by id: ≤ 8, with their tie, weak leg and κ grid. */
+  function sgpSuggest(cands, sim, T) {
+    const kap = sim.kappa, leg = r => sim.legs.get(r), C0 = (cands || []).filter(r => leg(r) && sgpBits(sim, r, kap)), pos = new Map(C0.map((r, i) => [r, i]));
+    const rel = new Map(), compat = (x, y) => {
+      const k = x < y ? `${x}|${y}` : `${y}|${x}`; if (rel.has(k)) return rel.get(k);
+      const a = leg(x), b = leg(y); let ok = a.q !== b.q && !(a.v === b.v && a.dir === b.dir);
+      if (ok) { let rr = null; try { rr = betRelation(a.b, b.b); } catch { rr = null; } if (againstRel(rr)) ok = false; }
+      rel.set(k, ok); return ok;
+    };
+    const memo = new Map(), nMar = refs => refs.reduce((s, r) => s + (leg(r).mar ? 1 : 0), 0);
+    const evalC = refs => {
+      const sorted0 = refs.slice().sort((x, y) => pos.get(x) - pos.get(y)), id = refs.slice().sort().join('+');
+      if (memo.has(id)) return memo.get(id);
+      const x = sgpCombo(sim, sorted0, { kappa: kap });
+      const r = x && x.p > 0 && x.lift >= 1 && x.cond < SGP_PAD ? { id, legs: sorted0, ...x, nm: nMar(sorted0) } : null;
+      memo.set(id, r); return r;
+    };
+    const order = (x, y) => y.c - x.c || y.lift - x.lift || x.nm - y.nm || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+    const pick = [], seen = new Set();
+    const add = (x, w, y) => { if (!x || seen.has(x.id)) return; seen.add(x.id); pick.push({ x, w, y }); };
+    for (const yesOnly of [false, true]) {
+      const C = yesOnly ? C0.filter(r => leg(r).y) : C0;
+      const bySize = { 2: [], 3: [], 4: [] };
+      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (compat(C[i], C[j])) { const x = evalC([C[i], C[j]]); if (x) bySize[2].push(x); }
+      for (const n of [3, 4]) {
+        if (n > SGP_MAX) break;
+        const beam = bySize[n - 1].slice().sort(order).slice(0, SGP_BEAM), got = new Set();
+        for (const x of beam) for (const r of C) {
+          if (x.legs.includes(r) || !x.legs.every(z => compat(z, r))) continue;
+          const id = [...x.legs, r].sort().join('+'); if (got.has(id)) continue; got.add(id);
+          const y = evalC([...x.legs, r]); if (y) bySize[n].push(y);
+        }
+      }
+      const all = [];
+      for (const n of [2, 3, 4]) {
+        const L = bySize[n].sort(order); all.push(...L);
+        const best = L.find(x => x.c >= T);
+        if (best) add(best, 'best', yesOnly); else add(L.find(x => x.c >= SGP_FLOOR), 'under', yesOnly);
+      }
+      const tg = all.filter(x => x.c >= T && x.lift >= SGP_TOGETHER).sort((x, y) => y.lift - x.lift || order(x, y))[0];
+      if (tg) add(tg, 'together', yesOnly);
+    }
+    return pick.slice(0, 8).map(({ x, w }) => {
+      const f = sgpCombo(sim, x.legs, { kappa: kap, full: true }) || x;
+      return { id: x.id, w, size: x.legs.length, legs: x.legs, c: f.c, ind: f.ind, lift: f.lift, y: x.legs.every(r => leg(r).y) ? 1 : 0, weak: f.weak, weakP: f.weakP, tie: f.tie, kg: f.kg };
+    });
+  }
+  /** The lines a reading's combos can use: either line of a row the panel shows (Claude's, and the panel's own), at your bar — never a line
+   *  held back as chasing, a winner in the red, or one the moment had settled (read_settled). → [{ ref, t, isProp, alt }]. */
+  function sgpLines(rec, T) {
+    const out = [], weak = f => !!f && !f.clear, refs = new Set();
+    const lineOk = (t, alt, isProp) => {
+      if (alt) return !!(isProp ? t.alt_line : t.alt_pick) && +t.alt_confidence >= T && !weak(t.alt_flip) && !t.alt_read_settled;
+      const winRed = !!t.alt_win && +t.confidence < winBar(T) && +t.alt_confidence >= winBar(T) && !weak(t.alt_flip);
+      return +t.confidence >= T && !weak(t.flip) && !t.read_settled && !winRed;
+    };
+    const push = (ref, t, isProp, alt) => { if (refs.has(ref)) return; refs.add(ref); out.push({ ref, t, isProp, alt }); };
+    for (const [list, isProp, pre] of [[rec?.pred?.team_picks, false, 'T'], [rec?.pred?.player_props, true, 'P']]) {
+      const L = list || []; if (!L.length) continue;
+      const S = sorted(L, T);
+      for (const row of S.show) { const t = S.from.get(row) || row, i = L.indexOf(t); if (i < 0) continue; for (const alt of [false, true]) if (lineOk(t, alt, isProp)) push(`${pre}${i + 1}${alt ? 'A' : ''}`, t, isProp, alt); }
+    }
+    for (const [list, isProp, pre] of [[rec?.gen?.team, false, 'gT'], [rec?.gen?.props, true, 'gP']]) {
+      const L = list || []; if (!L.length) continue;
+      const { S, items } = genView(L, isProp, () => true, T);
+      for (const row of S.show) { const t2 = S.from.get(row) || row, it = items.find(x => x.t2 === t2), t = it ? it.t : t2, i = L.indexOf(t); if (i < 0) continue; for (const alt of [false, true]) if (lineOk(t, alt, isProp)) push(`${pre}${i + 1}${alt ? 'A' : ''}`, t, isProp, alt); }
+    }
+    return out;
+  }
+  let sgpMemo = null; // { key, sim } — one reading's simulation, for the taps on its legs (sgpSimFor)
+  /** readingSteps' step 7b: the combos of a reading, at its moment. ctx: { sport, names, T, recNow, gameNow, data, support, kind, liveG,
+   *  label, at, box? } → out.sgp (§3.1). No request, no Claude call; inside lendMoment (the box at the moment). */
+  function sgpBuild(pred, gen, ctx = {}) {
+    const { sport, recNow = null, gameNow = null, data = {}, support = null, liveG = false } = ctx, T = Number.isFinite(+ctx.T) ? +ctx.T : minConf();
+    const names = ctx.names || recNow?.names || null, at = ctx.at ?? Date.now(), label = ctx.label ?? data?.label ?? '';
+    const rec = { ...(recNow || {}), sport, pred, gen: gen || null, names, at, label };
+    const out = { v: 1, mv: SGP_MV, n: SGP_N, bar: T, kappa: 1, ok: [], leg: {}, list: [], drop: { guard: 0, unread: 0, settled: 0 }, prep: null };
+    const lines = sgpLines(rec, T);
+    if (!lines.length) return out;
+    const prep = sgpPrep(rec, { recNow: rec, gameNow, data, liveG });
+    if (!prep) { out.drop.unread = lines.length; return out; }
+    prep.seed = cyrb53(`${at}|${label || ''}|${SGP_MV}`) % 4294967296;
+    out.kappa = prep.kappa; out.prep = prep;
+    const sim = sgpSim(rec, prep), box = ctx.box !== undefined ? ctx.box : liveG ? cur.liveBox : null;
+    for (const { ref, t, isProp, alt } of lines) {
+      const row = alt ? { ...t, promoted: true } : t;
+      let st = null; try { st = trackPick(row, isProp, rec, gameNow, box); } catch { st = null; }
+      if (st?.done) { out.drop.settled++; continue; }
+      const leg = sgpLeg(row, isProp, rec, { P: sim.P, parts: prep.parts });
+      let sup = null; try { sup = support ? support(t, isProp, alt) : null; } catch { sup = null; }
+      const x = leg ? sgpVar(sim, leg.v) : null;
+      if (!leg || !x || sup == null || !Number.isFinite(+sup)) { out.drop.unread++; continue; }
+      const price = sgpPrice(x, leg, sport) * 100;
+      if (Math.abs(price - +sup) > SGP_AGREE[leg.kind === 'score' ? 'score' : 'count']) {
+        note('A combo leg\'s numbers disagreed with the tracker', `${sport} ${label}: ${shownText(row, isProp, names)} — simulated ${price.toFixed(1)}%, the tracker ${(+sup).toFixed(1)}%`);
+        out.drop.guard++; continue;
+      }
+      const c = Math.round(alt ? +t.alt_confidence : +t.confidence);
+      out.ok.push(ref); out.leg[ref] = { c, y: leg.y }; sim.legs.set(ref, { ...leg, c });
+    }
+    const cands = out.ok.filter(r => out.leg[r].c < SGP_SURE && out.leg[r].c >= T).sort((x, y) => out.leg[y].c - out.leg[x].c).slice(0, SGP_CAND);
+    out.list = cands.length >= 2 ? sgpSuggest(cands, sim, T) : [];
+    sgpMemo = { key: `${sport}|${at}|${label || ''}`, sim };
+    return out;
+  }
+  /** The simulation of a saved reading (its sgp.prep), for a tap: memoised (one reading), its ok lines as legs at their frozen chances. */
+  function sgpSimFor(rec) {
+    const sg = rec?.sgp; if (!sg?.prep || !rec?.sport) return null;
+    const key = `${rec.sport}|${rec.at}|${rec.label || ''}`;
+    if (sgpMemo && sgpMemo.key === key) return sgpMemo.sim;
+    const sim = sgpSim(rec, sg.prep);
+    for (const ref of sg.ok || []) { const r = sgpRow(rec, ref); if (!r) continue; const leg = sgpLeg(r[0], r[1], rec, { P: sim.P, parts: sg.prep.parts }); if (leg && Number.isFinite(+sg.leg?.[ref]?.c)) sim.legs.set(ref, { ...leg, c: +sg.leg[ref].c }); }
+    sgpMemo = { key, sim };
+    return sim;
+  }
+  /** A ref back to its row: T / P (Claude's team pick / prop, 1-based), g (the panel's own), A (its safer line) → [row, isProp, t, alt] or null. */
+  function sgpRow(rec, ref) {
+    const m = /^(g)?([TP])(\d+)(A)?$/.exec(String(ref || '')); if (!m || !rec) return null;
+    const isProp = m[2] === 'P', list = m[1] ? (isProp ? rec.gen?.props : rec.gen?.team) : (isProp ? rec.pred?.player_props : rec.pred?.team_picks), t = (list || [])[+m[3] - 1];
+    if (!t) return null;
+    const alt = !!m[4]; if (alt && !(isProp ? t.alt_line : t.alt_pick)) return null;
+    return [alt ? { ...t, promoted: true } : t, isProp, t, alt];
+  }
+  /** A shown row's ref: its source (sorted()'s from map, else itself) in the reading's lists, + 'A' when it shows its safer line. */
+  function sgpRefOf(row, rec, from = null) {
+    if (!row || !rec) return null;
+    const t = (from && from.get && from.get(row)) || row, A = row.promoted ? 'A' : '';
+    const lists = [[rec.pred?.team_picks, 'T'], [rec.pred?.player_props, 'P'], [rec.gen?.team, 'gT'], [rec.gen?.props, 'gP']];
+    for (const [L, p] of lists) { const i = (L || []).indexOf(t); if (i >= 0) return `${p}${i + 1}${A}`; }
+    const same = (x, y) => !!x && !!y && !!x.gen === !!y.gen && String(x.market ?? '') === String(y.market ?? '') && String(x.player ?? '') === String(y.player ?? '') && String(x.pick ?? '') === String(y.pick ?? '') && String(x.line ?? '') === String(y.line ?? '') && String(x.alt_pick ?? x.alt_line ?? '') === String(y.alt_pick ?? y.alt_line ?? '');
+    for (const [L, p] of lists) { const i = (L || []).findIndex(x => same(x, t)); if (i >= 0) return `${p}${i + 1}${A}`; }
+    return null;
+  }
+  /** A leg as an exchange's combo lists it (Copy legs): "BOS −1.5 (wins by 2+)", "Over 210.5 points (211+ in all)", "Tatum Over 21.5
+   *  points (22+)", "Both teams to score: Yes", a part of the game first ("1st half: "). */
+  function sgpKalTxt(row, isProp, rec) {
+    const sport = rec?.sport, names = namesOf(rec), alt = !!row?.promoted, mn = x => String(x).replace(/-/g, '−');
+    const ceil = L => Math.floor(L) + 1, floor = L => Math.ceil(L) - 1, num = L => String(L).replace(/^-/, '−');
+    if (!row) return '';
+    if (isProp) {
+      const txt = String((alt ? row.alt_line : row.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : row.pick !== 'under') : row.pick !== 'under', L = Math.abs(lineIn(txt));
+      if (!Number.isFinite(L)) return shownText(row, true, names);
+      return `${row.player} ${over ? 'Over' : 'Under'} ${num(L)} ${String(row.market || '').toLowerCase()} (${over ? `${ceil(L)}+` : `${floor(L)} or fewer`})`;
+    }
+    let b = null; try { b = (alt ? row.alt_bet : row.bet) || betOf(row, false, alt, names, sport); } catch { b = null; }
+    const shown = String((alt ? row.alt_pick : row.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), both = `${row.market || ''} ${shown}`.toLowerCase();
+    let w = null; try { w = gameWindow(both, sport, rec || { live: null }, 1); } catch { w = null; }
+    const pre = w && w.what !== 'rest of the game' ? `${w.what[0].toUpperCase()}${w.what.slice(1)}: ` : '';
+    const unit = sport === 'soccer' || sport === 'nhl' ? 'goals' : /^(mlb|ncaabb)$/.test(sport || '') ? 'runs' : 'points', K = s => tkOf(names, s);
+    if (!b || !b.k) return shownText(row, false, names);
+    const p = String(b.k).split('|');
+    if (p[0] === 'moneyline') return `${pre}${K(b.d)} to win${sport === 'soccer' ? ' (in 90 minutes)' : ''}`;
+    if (p[0] === 'double chance') return `${pre}${K(b.d)} or a draw`;
+    if (p[0] === 'spread' && !p[1]) { const l = +b.l, n = Math.ceil(l) - 1; return l < 0 ? `${pre}${K(b.d)} ${mn(l)} (wins by ${Math.floor(-l) + 1}+)` : `${pre}${K(b.d)} +${l} (${n >= 1 ? `wins, or loses by ${n} or fewer` : 'doesn\'t lose'})`; }
+    if (p[0] === 'btts') return `${pre}Both teams to score: ${b.d === 'no' ? 'No' : 'Yes'}`;
+    if (p[0] === 'total' && Number.isFinite(+b.l)) {
+      const L = Math.abs(+b.l), over = b.d === 'over', tail = over ? `${ceil(L)}+` : `${floor(L)} or fewer`;
+      if (p[1] === 'score') return p[2] === 'a' || p[2] === 'h' ? `${pre}${K(p[2])} ${over ? 'Over' : 'Under'} ${num(L)} ${unit} (${tail})` : `${pre}${over ? 'Over' : 'Under'} ${num(L)} ${unit} (${tail} in all)`;
+      return `${pre}${String(row.market || '').trim()} ${over ? 'Over' : 'Under'} ${num(L)} (${tail}${p[2] === 'a' || p[2] === 'h' ? '' : ' in all'})`;
+    }
+    return shownText(row, false, names);
+  }
+  /** The learnt links a reading's combos were made with (its prep's), for the review's link record. */
+  const sgpLinksUsed = prep => Object.keys(prep?.links || {});
   /** 1.29 — readingSteps' last look before a reading is saved: the picks (and safer lines) that the newer moment the tab already holds has
    *  settled since the reading's own moment get read_settled / alt_read_settled ('won' | 'lost'); nothing else on them changes (their
    *  confidence, live0, at0, place in the reading and the learner's count stay as made — never removed for what came after the moment).
