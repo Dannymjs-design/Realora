@@ -89,7 +89,7 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 // ---- 4. the reading's three new tables reach the picks step and the panel
 (async () => {
   const P = S.READING_SCHEMA.properties;
-  check('the reading must return period_points, team_stats and market_reads', ['period_points', 'team_stats', 'market_reads'].every(k => P[k]?.type === 'array' && S.READING_SCHEMA.required.includes(k)) && P.team_stats.items.required.join() === 'team,stat,value,low,high' && P.market_reads.items.required.join() === 'market,probability,basis');
+  check('the reading must return period_points, team_stats and market_reads', ['period_points', 'team_stats', 'market_reads'].every(k => P[k]?.type === 'array' && S.READING_SCHEMA.required.includes(k)) && P.team_stats.items.required.join() === 'team,stat,value,low,high' && P.market_reads.items.required.join() === 'market,team,probability,basis');
   const r = await S.askClaude('BRIEFING', 'Game: total 2.5', 'logs', false, 'soccer');
   const picksBody = bodies.find(b => !/^You are a sharp/.test(b.system)), user = picksBody.messages[0].content;
   check('the picks step is handed all three with the reading', /"period_points":\[\{"period":"H1","away":0\.7,"home":0\.5\}/.test(user) && /"team_stats":\[\{"team":"ATA","stat":"corners","value":5\.8/.test(user) && /"market_reads":\[\{"market":"both teams to score","probability":54/.test(user));
