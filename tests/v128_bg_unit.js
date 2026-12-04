@@ -13,6 +13,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 /** The stand-in timers: Real's spacing and the script's short waits run at once; the long waits (8 s and more: the background's kick, its
  *  pause between games, the next tick) never fire — the test calls bgTick itself. */
 const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+const BG_WAIT_MS = 8 * 60000; // (the script's BG_WAIT: how long a background read waits behind the game on screen at most)
 const EDGE_KEY = 'rk_' + 'aB3_dE5-gH7'.repeat(4).slice(0, 43);
 const ODDS = ['pointSpread', 'overUnder', 'homeMoneyline', 'awayMoneyline', 'drawMoneyline', 'spreadTeamId'];
 const oddsRead = [];
@@ -58,7 +59,9 @@ const SAVED = (id, o = {}) => { const [ak, an, hk, hn] = SIDES[id] || ['AWY', 'A
     pred: JSON.parse(JSON.stringify(o.pred || READ)), autoUpdates: 0, driftUpdates: 0, ...(o.extra || {}) }; };
 const NAMES = ['BGQ', 'cur', 'view', 'run', 'cancelRead', 'wrappedFetch', 'bgTick', 'bgReadOne', 'bgSlate', 'slimSlate', 'bgTogether', 'bgFind', 'bgNextLearn', 'bgGate', 'bgGet', 'bgStop',
   'bgLeaseTake', 'bgLeaseOther', 'bgLeaseFree', 'bgMay', 'bgSports', 'boardHtml', 'boardBlockHtml', 'boardPool', 'boardGames', 'learnModeHtml', 'predHtml', 'settingsHtml', 'diagReport',
-  'gradePending', 'onClick', 'TAB_ID', 'diag', 'settings', 'keyPrint', 'spend', '~readsOut', '~curRun', 'loadPreds', 'pickShown', 'recordHtml', 'CANCELLED_TXT'];
+  'gradePending', 'onClick', 'TAB_ID', 'diag', 'settings', 'keyPrint', 'spend', '~readsOut', '~curRun', 'loadPreds', 'pickShown', 'recordHtml', 'CANCELLED_TXT',
+  'bgWatch', 'mount', 'render', 'onChange', 'setNow', 'saveSettings', 'bgGroupOf', 'setAppHeaders(v) { appHeaders = v; }',
+  'stopGathering', 'bgGatheringElsewhere', 'bumpRun() { runToken++; }', 'setCurRun(v) { curRun = v; }'];
 const ALL = []; // every tab, for the GET-only and two-in-flight checks at the end
 
 /** A tab: a stand-in Real (the day list, /light per game — R.games[id], or a function of how often it was read — and {} for the rest; a
@@ -69,6 +72,7 @@ async function tab(o = {}) {
   Object.assign(st, o.store || {});
   const R = { st, fetched: [], methods: new Set(), claude: [], edge: [], posts: [], aborted: [], flight: 0, maxFlight: 0, maxOut: 0, day: o.day || { nba: DAY }, games: o.games || {}, lightN: {}, hold: o.hold || null, holding: null, release: () => {} };
   const answer = p => {
+    if (o.status && o.status(p)) return { status: o.status(p), ok: false, headers: { get: () => null }, json: async () => ({}) }; // (o.status: Real answering a path with an error)
     const m1 = /^\/home\/([a-z]+)\/day\/next$/.exec(p), m2 = /^\/games\/(\d+)\/sport\/([a-z]+)\/light$/.exec(p), m3 = /^\/teams\/(\d+)\/sport\/([a-z]+)$/.exec(p);
     let body = {};
     if (m3) { const t = +m3[1], sd = SIDES[Math.floor(t / 2)]; body = sd ? { team: { id: t, sport: m3[2], key: sd[t % 2 ? 2 : 0], name: sd[t % 2 ? 3 : 1] } } : {}; } // (a team's page: its key and name)
@@ -80,12 +84,14 @@ async function tab(o = {}) {
     const u = new URL(url), p = u.pathname;
     skew += 200; // (Real's ~200 ms between reads: the clock moves on with them, as it does in a browser — the script's spacing never runs ahead of it)
     R.fetched.push(p + u.search); R.methods.add(init.method || 'GET');
+    if (R.onFetch) R.onFetch(p + u.search, R); // (a test's hook: what happens on the page as this read goes out)
+    if (o.fail && o.fail.test(p)) return Promise.reject(new TypeError('Failed to fetch')); // (o.fail: a read that never reaches Real)
     R.flight++; R.maxFlight = Math.max(R.maxFlight, R.flight); R.maxOut = Math.max(R.maxOut, R.S ? R.S.readsOut : 0);
     const gate = R.hold && R.hold.test(p) ? new Promise((res, rej) => { R.holding = p; R.release = () => { R.hold = null; R.holding = null; res(); };
       if (init.signal) init.signal.addEventListener('abort', () => { R.aborted.push(p); R.hold = null; R.holding = null; rej(Object.assign(new Error('The operation was aborted'), { name: 'AbortError' })); }); }) : sleep(1);
     return gate.then(() => { R.flight--; return answer(p); }, e => { R.flight--; throw e; });
   };
-  R.S = load(NAMES, st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: TIMERS,
+  R.S = load(NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: TIMERS,
     claude: (body, req) => { R.posts.push({ method: req.method, url: req.url });
       if (/\/api\/realora\//.test(String(req.url || ''))) { R.edge.push({ body, req }); return { ok: true }; }
       const step1 = /^You are a sharp/.test(body.system); R.claude.push({ body, req, step1 });
@@ -101,6 +107,14 @@ const job = (id, o = {}) => ({ key: `nba:${id}`, sport: 'nba', id, label: `${SID
 const gamesRead = R => [...new Set(R.fetched.map(p => (/^\/games\/(\d+)\//.exec(p) || [])[1]).filter(Boolean))];
 const kinds = R => Object.values(R.S.diag.items).map(x => x.kind);
 const click = (S, act) => S.onClick({ target: { closest: () => ({ dataset: { act } }) } });
+/** Enough of a DOM for the panel to be drawn (a shadow root with its head, body and card); `body.sets` counts how often it was drawn. */
+const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '',
+  get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.sets++; this.kids = new Map(); },
+  get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); this.sets++; },
+  addEventListener() {}, appendChild() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
+const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root = mkEl();
+  root.querySelector = sel => (sel === '.head' ? head : sel === '.body' ? body : sel === '.card' ? card : null);
+  return { body, doc: { hidden: false, createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } } }; };
 
 (async () => {
   // ---- 1. Real's day list slimmed field by field: never an odds field; the groups on Real's own list
@@ -254,11 +268,11 @@ const click = (S, act) => S.onClick({ target: { closest: () => ({ dataset: { act
   // ---- 10. the background waits for the panel and for another tab's reading, and stops without Real's sign-in
   { const store = {}, Y = await tab({ st: store, hold: /^\/games\/501\/sport\/nba\/players$/ }), Z = await tab({ st: store });
     const S = Z.S;
-    S.cur.phase = 'busy';
+    S.cur.phase = 'busy'; S.setCurRun({ my: -1, key: 'nba:77' }); // (a reading of the game on screen in flight — the phase alone isn't one: section 19)
     let got = false; const p1 = S.bgGet('/games/77/sport/nba/light', {}).then(() => { got = true; });
     await sleep(40);
     check('bgGet yields while this tab reads for the game on screen: nothing asked of Real', !got && Z.fetched.length === 0, Z.fetched);
-    S.cur.phase = 'done'; await p1;
+    S.cur.phase = 'done'; S.setCurRun(null); await p1;
     check('…and reads once it is done', got && Z.fetched.length === 1);
     onScreen(Y, 501, null);
     const pr = Y.S.run(true);
@@ -276,9 +290,10 @@ const click = (S, act) => S.onClick({ target: { closest: () => ({ dataset: { act
     let err = null; await N.S.bgGet('/games/80/sport/nba/light', {}).catch(e => { err = e; });
     check('no sign-in from Real\'s page: a background read stops ("cancelled" — no crash, no wait)', err && err.message === 'cancelled' && N.fetched.length === 0, err && err.message);
     await N.S.bgReadOne(job(502));
-    check('…a background reading without a sign-in counts as a Real failure: one more try is allowed', N.st.bgRead['nba:502'].st === 'failed' && N.st.bgRead['nba:502'].why === 'real' && N.st.bgRead['nba:502'].n === 1 && N.S.bgMay('nba', 502), N.st.bgRead['nba:502']);
+    check('…a background reading without a sign-in is no attempt (1.28 review): nothing recorded, the game may be read later', !(N.st.bgRead || {})['nba:502'] && N.S.bgMay('nba', 502) && !kinds(N).some(k => /crash|failed/i.test(k)), (N.st.bgRead || {})['nba:502']);
+    N.st.bgRead = { 'nba:502': { st: 'failed', why: 'real', n: 1, src: 'together', at: Date.now(), by: 'x' } };
     await N.S.bgReadOne(job(502));
-    check('…after a second, none', N.st.bgRead['nba:502'].n === 2 && !N.S.bgMay('nba', 502) && !kinds(N).some(k => /crash|failed/i.test(k)), kinds(N)); }
+    check('…and a game Real failed once keeps its count through such a try (its one retry still to come, never a fresh start)', N.st.bgRead['nba:502'].st === 'failed' && N.st.bgRead['nba:502'].n === 1 && N.S.bgMay('nba', 502), N.st.bgRead['nba:502']); }
 
   // ---- 11. a foreground Cancel never touches the background; the reviews wait while a background reading gathers
   { const FC = await tab({ store: {}, hold: /^\/games\/501\/sport\/nba\/players$/, claude: (step1, b, R) => (R.claude.length === 1 ? { __hold: true } : READ) });
@@ -370,7 +385,7 @@ const click = (S, act) => S.onClick({ target: { closest: () => ({ dataset: { act
     const G = { ...K.st[GK], k: GK }, games = S.boardGames(G), pool = S.boardPool(games, 10);
     const per = {}; for (const x of pool) per[x.g.key] = (per[x.g.key] || 0) + 1;
     check('the board\'s pool: each reading\'s top picks, at most 2 a game, sorted by the panel\'s chance, the top 10', pool.length === 10 && Object.values(per).every(n => n <= 2) && pool.every((x, i) => !i || pool[i - 1].c >= x.c) && pool[0].c === 90 && !pool.some(x => x.c === 77), pool.map(x => `${x.g.key}:${x.c}`));
-    check('…each game\'s state: being read (here), started before it was read, not read (stopped), waiting', ['reading…', 'not read — it started first', 'not read', 'waiting'].join() === ['nba:504', 'nba:505', 'nba:506', 'nba:507'].map(k => games.find(g => g.key === k).state).join(), games.map(g => g.state));
+    check('…each game\'s state: being read (here), started before it was read, not read (stopped), waiting', ['reading…', 'not read — it started first', 'not read — stopped', 'waiting'].join() === ['nba:504', 'nba:505', 'nba:506', 'nba:507'].map(k => games.find(g => g.key === k).state).join(), games.map(g => g.state));
     S.view.board = GK;
     const full = S.boardHtml();
     check('…a pick in its own reading\'s words: "DAL Rebounds · Over 41.5" (DAL @ BOS\'s names drop the team the market names — the game on screen\'s wouldn\'t)', /DAL Rebounds<\/span><b>Over 41\.5<\/b>/.test(full) && S.pickShown('DAL Rebounds', 'DAL Over 41.5') === 'DAL Over 41.5', (full.match(/DAL Rebounds<\/span><b>[^<]*/) || [''])[0]);
@@ -389,6 +404,238 @@ const click = (S, act) => S.onClick({ target: { closest: () => ({ dataset: { act
     S.view.settings = true; const set = S.settingsHtml(); S.view.settings = false;
     check('⚙: "games starting together", learning mode and its number a day', /data-set="together"/.test(set) && /data-set="learnAuto"/.test(set) && /data-set="learnPerDay"[^>]*value="4"/.test(set), (set.match(/data-set="learnPerDay"[^>]*/) || [''])[0]);
     check('the 🔧 report\'s settings line lists them', /together true, learnAuto true, learnPerDay 4/.test(S.diagReport()), (S.diagReport().match(/together[^\n]*/) || [''])[0]); }
+
+  // ---- 15. (1.28 review) the reading itself: never after the start, the settings as stored now, Real's sign-in only while reading Real,
+  //          a failure's count kept, a first look that fails is Real's
+  { const st0 = Date.now() + 9 * 60000, g = mkGame(502, st0);
+    const A = await tab({ games: { 502: g }, hold: /^\/games\/502\/sport\/nba\/players$/ });
+    const p = A.S.bgReadOne(job(502, { start: st0 }));
+    await until(() => A.holding);
+    skew += 12 * 60000; // (the gathering held up past the start — the panel's reads first, a hidden tab's slow timers — while Real's /light still says before it)
+    A.release(); await p;
+    check('a gathering that outlasts the time to the start: no Claude call, nothing saved, marked "started" — the clock decides, not only collect\'s first look', A.claude.length === 0 && !A.st['pred:nba:502'] && A.st.bgRead['nba:502'].st === 'skipped' && A.st.bgRead['nba:502'].why === 'started' && A.fetched.filter(x => /\/light$/.test(x)).length === 2, { calls: A.claude.length, rec: A.st.bgRead['nba:502'] });
+    const st1 = Date.now() + 5 * 60000, B = await tab({ games: { 503: mkGame(503, st1) }, hold: /^\/games\/503\/sport\/nba\/players$/ });
+    const p1 = B.S.bgReadOne(job(503, { start: st1 }));
+    await until(() => B.holding); skew += 3 * 60000; B.release(); await p1;
+    check('…one within 3 minutes of its start once gathered: no Claude call either ("soon")', B.claude.length === 0 && B.st.bgRead['nba:503'].why === 'soon', B.st.bgRead['nba:503']); }
+  { const store = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-opus-5-5', open: true, pinned: true } };
+    const A = await tab({ st: store });
+    store.settings = { ...store.settings, model: 'claude-haiku-5-5', minConf: 75 }; // (the user, in another tab's ⚙, later)
+    await A.S.bgReadOne(job(502));
+    check('a tab left in the background reads with the settings as stored now (another tab\'s ⚙): the model sent and the bar saved', A.claude.length === 2 && A.claude.every(c => c.body.model === 'claude-haiku-5-5') && store['pred:nba:502'].bar === 75, { models: [...new Set(A.claude.map(c => c.body.model))], bar: store['pred:nba:502'] && store['pred:nba:502'].bar }); }
+  { const dry = await tab(); await dry.S.bgReadOne(job(502)); const last = dry.fetched[dry.fetched.length - 1];
+    const A = await tab(); A.onFetch = (pth, R) => { if (pth === last) R.S.setAppHeaders(null); }; // (Real's borrowed sign-in lapses as the gathering's last read goes out)
+    await A.S.bgReadOne(job(502));
+    check('Real\'s sign-in lapsing once the game is gathered: the Claude steps go on (they read nothing from Real), the reading is saved', A.claude.length === 2 && !!A.st['pred:nba:502'] && A.st.bgRead['nba:502'].st === 'saved', { last, calls: A.claude.length, rec: A.st.bgRead['nba:502'] }); }
+  { const store = { bgRead: { 'nba:502': { st: 'failed', why: 'real', n: 1, src: 'together', at: Date.now(), by: 'x' } } }, A = await tab({ st: store, hold: /^\/games\/502\/sport\/nba\/players$/ });
+    const p = A.S.bgReadOne(job(502));
+    await until(() => A.holding);
+    store.bgLease = { by: 'othertab', at: Date.now(), key: 'nba:999', step: 'x' };
+    A.release(); await p;
+    check('a retry another tab\'s lease stops (no attempt) puts the game\'s record back as it was: Real\'s one failure still counted', store.bgRead?.['nba:502']?.st === 'failed' && store.bgRead['nba:502'].n === 1 && A.claude.length === 0, store.bgRead?.['nba:502']);
+    store.bgLease = null;
+    const E = await tab({ fail: /^\/games\/503\/sport\/nba\/light$/ });
+    await E.S.bgReadOne(job(503));
+    check('a first look (/light) that never reaches Real is Real\'s failure: tried once more later', E.st.bgRead['nba:503'].st === 'failed' && E.st.bgRead['nba:503'].why === 'real' && E.S.bgMay('nba', 503), E.st.bgRead['nba:503']); }
+
+  // ---- 16. (1.28 review) a Claude that keeps failing: the reader backs off in every tab, learning mode's day counts what it sent
+  { const now = Date.now(), at = m => now + m * 60000, games = Array.from({ length: 8 }, (_, i) => mkGame(801 + i, at(30 + i * 4)));
+    SIDES[801] = SIDES[802] = SIDES[803] = SIDES[804] = SIDES[805] = SIDES[806] = SIDES[807] = SIDES[808] = ['AAA', 'Aaa', 'BBB', 'Bbb'];
+    const L = await tab({ settings: { learn: true, learnPerDay: 2 }, store: { 'pred:nba:9002': SAVED(9002) }, day: { nba: games }, claude: () => ({ __status: 529, __message: 'Overloaded' }) });
+    for (let i = 0; i < 4; i++) { skew += 20000; L.S.BGQ.restUntil = 0; await L.S.bgTick(); } // (four ticks over 80 s)
+    const g1 = gamesRead(L);
+    check('Claude failing (529): one game gathered and sent, then the reader backs off (3 minutes) — not the next game a tick later', g1.length === 1 && L.claude.length === 1 && L.st.bgBackoff && L.st.bgBackoff.n === 1 && L.st.bgRead?.[`nba:${g1[0]}`]?.why === 'claude', { games: g1, calls: L.claude.length, backoff: L.st.bgBackoff });
+    const n0 = L.fetched.length; skew += 60000; L.S.BGQ.restUntil = 0; await L.S.bgTick();
+    check('…nothing asked of Real while it backs off (not even a day list)', L.fetched.length === n0, L.fetched.slice(n0));
+    const T2 = await tab({ st: L.st }); onScreen(T2, 501, SAVED(501)); T2.S.BGQ.queue.push(job(503, { group: GK, groupStart: START }));
+    check('…in every tab, for games starting together too', (await T2.S.bgTick()) === null && T2.fetched.length === 0 && T2.S.BGQ.queue.length === 1, T2.fetched);
+    skew += 2 * 60000; L.S.BGQ.restUntil = 0; await L.S.bgTick();
+    check('…then the next game, and a longer wait after a second failure (10 minutes)', gamesRead(L).length === 2 && L.st.bgBackoff?.n === 2 && L.st.bgBackoff.until - Date.now() > 9 * 60000, { games: gamesRead(L), backoff: L.st.bgBackoff });
+    L.st.bgBackoff = null;
+    check('…learning mode\'s day counts every game it took to Claude, read or not: none after learnPerDay (2) failed', L.st.bgLearn?.t === 2 && L.st.bgLearn.n === 0 && (await L.S.bgNextLearn()) === null, L.st.bgLearn);
+    const OK = await tab({ st: L.st, claude: () => READ });
+    L.st.bgBackoff = { n: 3, until: Date.now() - 1 };
+    await OK.S.bgReadOne(job(504));
+    check('…a reading saved starts the waits over', !!L.st['pred:nba:504'] && L.st.bgBackoff === null, L.st.bgBackoff); }
+
+  // ---- 17. (1.28 review) Real gently: a failed day list kept 20 minutes; the pause between two games holds across the tabs; the reviews
+  //          wait for another tab's gathering
+  { const R = await tab({ status: p => (/day\/next/.test(p) ? 500 : 0) }), day = '2026-12-05';
+    await R.S.bgSlate('nba', day); skew += 6 * 60000; await R.S.bgSlate('nba', day);
+    check('a day list Real failed: not read again for 20 minutes (one GET of it)', R.fetched.filter(p => /day\/next/.test(p)).length === 1, R.fetched);
+    skew += 15 * 60000; await R.S.bgSlate('nba', day);
+    check('…read again after them', R.fetched.filter(p => /day\/next/.test(p)).length === 2, R.fetched.length); }
+  { const store = {}, A = await tab({ st: store }), B = await tab({ st: store });
+    onScreen(B, 501, SAVED(501)); B.S.BGQ.queue.push(job(503, { group: GK, groupStart: START }));
+    await A.S.bgReadOne(job(502));
+    check('a background game done in one tab: the pause before the next holds in the others (no read there)', !!store['pred:nba:502'] && (await B.S.bgTick()) === null && B.fetched.length === 0 && store.bgRest && store.bgRest.by === A.S.TAB_ID, { rest: store.bgRest, reads: B.fetched });
+    skew += 16000; await B.S.bgTick();
+    check('…then the next', !!store['pred:nba:503'], gamesRead(B)); }
+  { const store = {}, A = await tab({ st: store, settings: { learn: true }, hold: /^\/games\/502\/sport\/nba\/players$/ }), B = await tab({ st: store, settings: { learn: true } });
+    store['pred:nba:700'] = SAVED(700, { start: Date.now() - 5 * 3600e3, extra: { at: Date.now() - 6 * 3600e3 } });
+    const p = A.S.bgReadOne(job(502));
+    await until(() => A.holding);
+    await B.S.gradePending();
+    check('the reviews of another tab wait while this tab\'s background reading gathers (its lease says so)', store.bgLease?.c === 1 && B.fetched.length === 0 && B.claude.length === 0, B.fetched.slice(0, 3));
+    A.release(); await p;
+    await B.S.gradePending();
+    check('…and go on once it is done', B.fetched.some(x => /^\/games\/700\//.test(x)), B.fetched.slice(0, 3)); }
+
+  // ---- 18. (1.28 review) the board: absolute links, an honest progress line, Stop's games, a group of its own start, 8 a group, drawn
+  //          again in the tab that isn't reading, the settings an old tab can't take back
+  { const K = await tab({ store: { 'pred:nba:501': SAVED(501), 'pred:nba:502': SAVED(502), paths: { '/AbCdEf1234': { id: 502, sport: 'nba' } } } });
+    const S = K.S; K.st[GK] = { sport: 'nba', start: START, keys: ['nba:501', 'nba:502', 'nba:503', 'nba:504'], g: {}, at: Date.now() };
+    onScreen(K, 501, K.st['pred:nba:501']); S.view.board = GK;
+    const full = S.boardHtml();
+    check('a game\'s label links to its page on Real\'s own site (absolute: Real\'s pages carry a <base> to realsports.io)', /<a class="lnk" href="https:\/\/www\.realapp\.com\/AbCdEf1234">BOS @ DAL<\/a>/.test(full), (full.match(/<a class="lnk"[^>]*>/) || [''])[0]);
+    S.view.board = false; S.view.tab = 'team'; S.view.which = 'pre';
+    S.BGQ.queue = [job(503, { group: GK, groupStart: START, start: START }), job(504, { group: GK, groupStart: START, start: START })];
+    check('while games wait: the progress line and Stop', /Reading the others: 1 of 3 done — the next one shortly/.test(S.boardBlockHtml()), (S.boardBlockHtml().match(/Reading the others[^<]*/) || [''])[0]);
+    K.st.spend = { [today()]: 45 };
+    check('…the budget past 85%: no "next one shortly", no Stop', !/Reading the others|bgStop/.test(S.boardBlockHtml()), (S.boardBlockHtml().match(/Reading the others[^<]*/) || [''])[0]);
+    await S.bgTick();
+    check('…and the queue goes at the next tick', S.BGQ.queue.length === 0);
+    K.st.spend = {};
+    S.BGQ.queue = [job(503, { group: GK, groupStart: START, start: Date.now() + 5 * 60000 })];
+    check('…a queued game too close to its start now doesn\'t count as waiting', !/Reading the others/.test(S.boardBlockHtml()));
+    S.BGQ.queue = [job(503, { group: GK, groupStart: START, start: START })];
+    K.st.settings = { ...K.st.settings, auto: false };
+    check('…automatic readings turned off (another tab\'s ⚙): no progress line, the queue goes', !/Reading the others/.test(S.boardBlockHtml()) && ((await S.bgTick()), S.BGQ.queue.length === 0));
+    K.st.settings = { ...K.st.settings, auto: true };
+    S.BGQ.queue = [job(503, { group: GK, groupStart: START, start: START }), job(504, { group: GK, groupStart: START, start: START })];
+    click(S, 'bgStop');
+    const st1 = S.boardGames({ ...K.st[GK], k: GK }).map(g => g.state).join('|');
+    skew += 4 * 3600e3;
+    const st2 = S.boardGames({ ...K.st[GK], k: GK }).map(g => g.state).join('|');
+    check('after Stop the games dropped say so — "not read — stopped", never "waiting", nor "started first" once their start has passed', st1 === '||not read — stopped|not read — stopped' && st2 === st1, [st1, st2]);
+    skew -= 4 * 3600e3; }
+  { const t0 = Math.round((Date.now() + 3 * 3600e3) / 60000) * 60000, M = 60000, d = '2026-12-06';
+    const sl = (id, at2) => ({ id, sport: 'nba', start: at2, day: d, status: 'scheduled', isClosed: false, period: 0, periodName: null, a: { id: id * 2, key: 'A' + id, name: 'Away' }, h: { id: id * 2 + 1, key: 'H' + id, name: 'Home' } });
+    const list = [sl(901, t0), sl(902, t0 + 15 * M), sl(903, t0 + 30 * M), sl(904, t0 + 45 * M)];
+    const C = await tab({ store: { [`slate:nba:${d}`]: { at: Date.now(), games: list } } }), S = C.S;
+    const open = id => { const x = list.find(y => y.id === id), gm = { ...mkGame(id, x.start), day: d }, rec = C.st[`pred:nba:${id}`] || SAVED(id, { start: x.start }); C.st[`pred:nba:${id}`] = rec; onScreen(C, id, rec); C.S.cur.game = gm; };
+    open(901); await S.bgFind();
+    const gA = `bgGroup:nba:${t0 / M}`, gB = `bgGroup:nba:${(t0 + 15 * M) / M}`;
+    for (const j of S.BGQ.queue) C.st[`pred:nba:${j.id}`] = SAVED(j.id, { start: j.start, extra: { auto: 'together', autoWith: j.groupStart } });
+    S.BGQ.queue = [];
+    open(902); await S.bgFind();
+    check('opening a game read with the 8:00 games (it starts at 8:15) makes its own group, at its own start — the 8:00 group isn\'t grown with the 8:30 game', C.st[gA]?.keys.join() === 'nba:901,nba:902' && C.st[gB] && C.st[gB].start === t0 + 15 * M && C.st[gB].keys.includes('nba:903') && S.BGQ.queue.map(j => `${j.id}:${j.groupStart === t0 + 15 * M}`).join() === '903:true', { A: C.st[gA]?.keys, B: C.st[gB] && C.st[gB].keys, q: S.BGQ.queue.map(j => j.id) });
+    check('…and its board is its own group', S.bgGroupOf('nba:902') && S.bgGroupOf('nba:902').k === gB, S.bgGroupOf('nba:902') && S.bgGroupOf('nba:902').k); }
+  { const t0 = Math.round((Date.now() + 3 * 3600e3) / 60000) * 60000, d = '2026-12-07', gk = `bgGroup:ncaam:${t0 / 60000}`;
+    const list = Array.from({ length: 31 }, (_, i) => ({ id: 100 + i, sport: 'ncaam', start: t0, day: d, status: 'scheduled', isClosed: false, period: 0, periodName: null, a: { id: 1, key: 'A' + i, name: 'A' }, h: { id: 2, key: 'H' + i, name: 'H' } }));
+    const C = await tab({ store: { [`slate:ncaam:${d}`]: { at: Date.now(), games: list } } }), S = C.S;
+    const pre = { ...SAVED(501, { start: t0 }), sport: 'ncaam', label: 'S1 @ S2' }; C.st['pred:ncaam:100'] = pre;
+    Object.assign(S.cur, { key: 'ncaam:100', gameId: 100, sport: 'ncaam', watch: { id: 100, sport: 'ncaam' }, game: { ...mkGame(100, t0), sport: 'ncaam', day: d }, preds: { pre, live: null, half: null, live2: null }, data: pre, phase: 'done', offPage: false });
+    const read = [];
+    for (let pass = 0; pass < 3; pass++) {
+      S.BGQ.found.clear(); await S.bgFind();
+      for (const j of S.BGQ.queue) { read.push(j.key); C.st[`pred:ncaam:${j.id}`] = { ...pre, label: j.label }; const m = C.st.bgRead || {}; m[j.key] = { st: 'saved', src: 'together', group: j.group, at: Date.now(), by: S.TAB_ID, n: 0 }; C.st.bgRead = m; } // (as bgReadOne marks what it read for the group)
+      S.BGQ.queue = [];
+    }
+    check('many games at one start: 8 read for the group in all, however often it is looked at again — every one of them on its board', read.length === 8 && read.every(k => C.st[gk]?.keys.includes(k)) && C.st[gk].keys.length <= 16, { read: read.length, keys: C.st[gk]?.keys.length, missing: read.filter(k => !C.st[gk]?.keys.includes(k)) }); }
+  { const store = { 'pred:nba:501': SAVED(501), [GK]: { sport: 'nba', start: START, keys: ['nba:501', 'nba:502', 'nba:503'], g: {}, at: Date.now() } }, { body, doc } = stubDom();
+    const A = await tab({ st: store }), B = await tab({ st: store, doc });
+    onScreen(B, 501, store['pred:nba:501']); B.S.mount(); B.S.view.open = true; B.S.view.tab = 'team'; B.S.view.which = 'pre'; B.S.render();
+    store.bgLease = { by: A.S.TAB_ID, at: Date.now(), key: 'nba:502', step: 'Reading the box scores', c: 1 };
+    const w0 = B.S.bgWatch(), s0 = body.sets;
+    store.bgLease = { ...store.bgLease, step: 'Claude is reading the game (no odds)', at: Date.now() };
+    const w1 = B.S.bgWatch(), s1 = body.sets, w2 = B.S.bgWatch();
+    store['pred:nba:502'] = SAVED(502); store.bgLease = null;
+    const w3 = B.S.bgWatch();
+    check('the board in a tab that isn\'t reading is drawn again when another tab\'s reading moves on or is saved (looked at every 5 s), never when nothing changed', !w0 && w1 && s1 > s0 && !w2 && w3 && /BOS @ DAL/.test(body.innerHTML), { w0, w1, w2, w3, draws: [s0, s1, body.sets] }); }
+  { const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } }, N = await tab({ st: store });
+    N.S.onChange({ target: { dataset: { set: 'learnAuto' }, type: 'checkbox', checked: false } });
+    N.S.onChange({ target: { dataset: { set: 'together' }, type: 'checkbox', checked: false } });
+    const { together, learnAuto, learnPerDay, ...old } = store.settings; store.settings = old; // (a tab still on 1.27 writes its whole copy, which never had them, when its panel is collapsed)
+    const N2 = await tab({ st: store });
+    check('a tab still on 1.27 writing its settings back never turns learning mode or "games starting together" on again (kept apart in settingsNew)', N.S.setNow('together') === false && N.S.setNow('learnAuto') === false && N.S.bgGate('learn', { sign: false }) === 'learning mode off' && N.S.bgGate('together', { sign: false }) === 'games starting together off' && N2.S.settings.together === false && N2.S.settings.learnAuto === false && N2.S.settings.learnPerDay === 4, { stored: store.settings, mirror: store.settingsNew }); }
+
+  // ---- 19. (1.28 review, round 2) the background never waits for good — a page left while its reading gathered leaves the panel idle
+  //          and the background reads on; the game on screen waiting for Real's sign-in, or reading longer than BG_WAIT, ends the wait (no
+  //          attempt, the lease back) — and the board says "waiting" only while a reader holds the game
+  { const store = {}, A = await tab({ st: store, store: { 'pred:nba:501': SAVED(501) }, games: { 510: mkGame(510) } }), S = A.S;
+    S.settings.pinned = false; store.settings.pinned = false;
+    onScreen(A, 501, store['pred:nba:501']);
+    let opened = false;
+    A.onFetch = (pth, R) => {
+      if (!opened && /^\/games\/502\/sport\/nba\/players/.test(pth)) { // (the background gathers BOS @ DAL: the user opens MEM @ DET now)
+        opened = true;
+        Object.assign(S.cur, { key: 'nba:510', gameId: 510, watch: { id: 510, sport: 'nba' }, game: null, gameAt: 0, preds: { pre: null, live: null, half: null, live2: null }, data: null, phase: 'idle' });
+        R.hold = /^\/games\/510\/sport\/nba\/players$/;
+        S.run(false);
+      }
+    };
+    const p = S.bgTick();
+    await until(() => A.holding && /510/.test(A.holding));
+    const busy0 = S.cur.phase, bg0 = S.BGQ.run && S.BGQ.run.key;
+    S.bumpRun(); S.stopGathering(); S.cur.gameId = null; S.cur.path = null; S.cur.watch = null; S.cur.key = null; // (what the address watcher does on Real's home page, the panel unpinned)
+    await until(() => !S.BGQ.run, 6000);
+    const B = await tab({ st: store });
+    check('a page left while its reading gathered (the panel unpinned): the panel isn\'t left "busy", and the background reading that waited behind it carries on — saved, its lease given back', busy0 === 'busy' && bg0 === 'nba:502' && S.cur.phase === 'idle' && !S.BGQ.run && !!store['pred:nba:502'] && store['pred:nba:502'].auto === 'together' && !store.bgLease,
+      { busy0, bg0, phase: S.cur.phase, run: S.BGQ.run && S.BGQ.run.key, saved: !!store['pred:nba:502'], lease: store.bgLease });
+    check('…so another tab\'s reviews don\'t wait on it, and that tab may read in the background', !B.S.bgGatheringElsewhere() && B.S.bgLeaseTake('nba:999', 'x') === true && (B.S.bgLeaseFree(), !store.bgLease));
+    if (S.BGQ.run) S.BGQ.run.ctl.abort();
+    await Promise.race([p, sleep(500)]); }
+  { const A = await tab({ store: { 'pred:nba:501': SAVED(501) } }), S = A.S;
+    onScreen(A, 501, A.st['pred:nba:501']); S.cur.phase = 'busy'; // (a phase left 'busy' by a path that ended without saying so — no reading in flight)
+    const out = await S.bgTick();
+    check('a phase left "busy" with no reading of the game on screen in flight doesn\'t hold the background back', !!out && !!A.st['pred:nba:502'] && !S.curRun, { out: !!out, curRun: S.curRun }); }
+  for (const how of ['sign', 'long']) {
+    const A = await tab({ store: { 'pred:nba:501': SAVED(501) }, hold: /^\/games\/502\/sport\/nba\/players$/ }), S = A.S;
+    onScreen(A, 501, A.st['pred:nba:501']);
+    const p = S.bgTick();
+    await until(() => A.holding);
+    S.cur.phase = 'busy'; S.setCurRun({ my: -1, key: 'nba:501' }); // (the game on screen: a reading of it in flight — waiting for Real's sign-in, or one that goes on and on)
+    if (how === 'sign') S.cur.waitSign = true;
+    A.release();
+    await sleep(60); const n0 = A.fetched.length; await sleep(60);
+    const waiting = !!S.BGQ.run && A.fetched.length === n0 && A.st.bgLease && A.st.bgLease.c === 1; // (the background waits behind it, its lease held, reading Real)
+    if (how === 'sign') S.setAppHeaders(null); else skew += BG_WAIT_MS + 60000;
+    await until(() => !S.BGQ.run, 3000);
+    await Promise.race([p, sleep(500)]);
+    check(how === 'sign' ? 'the game on screen waiting for Real\'s sign-in: the background reading waiting behind it stops at once — no attempt (no record), its lease given back, nothing sent to Claude'
+      : '…a reading of the game on screen that goes on and on: the background waits 8 minutes at most (BG_WAIT), then stops — no attempt, its lease given back',
+    waiting && !S.BGQ.run && !A.st.bgLease && !(A.st.bgRead || {})['nba:502'] && !A.st['pred:nba:502'] && A.claude.length === 0, { waiting, run: S.BGQ.run && S.BGQ.run.key, lease: A.st.bgLease, rec: (A.st.bgRead || {})['nba:502'], claude: A.claude.length });
+    if (S.BGQ.run) S.BGQ.run.ctl.abort();
+    S.setCurRun(null); S.cur.phase = 'done'; S.cur.waitSign = false;
+  }
+  { const A = await tab({ store: { 'pred:nba:501': SAVED(501) } }), S = A.S;
+    onScreen(A, 501, A.st['pred:nba:501']); S.view.tab = 'team';
+    await S.bgTick(); // (BOS @ DAL read; LAL @ NOP, NYK @ MIL, PHX @ SAC and ORL @ ATL wait in this tab's queue)
+    const G = { ...A.st[GK], k: GK }, states = () => S.boardGames(G).filter(g => !g.rec).map(g => g.state);
+    const s0 = states();
+    A.st.settings = { ...A.st.settings, together: false }; S.BGQ.restUntil = 0; await S.bgTick();
+    const s1 = states();
+    S.view.board = GK; const full = S.boardHtml(); S.view.board = false;
+    check('"games starting together" turned off (⚙, here or in another tab): the queue goes and the board says why its games won\'t be read — never "waiting"', s0.length === 4 && s0.every(x => x === 'waiting') && S.BGQ.queue.length === 0
+      && s1.length === 4 && s1.every(x => x === 'not read — turned off in ⚙') && !/>waiting</.test(full) && (full.match(/not read — turned off in ⚙/g) || []).length === 4, { s0, s1 });
+    A.st.settings = { ...A.st.settings, together: true };
+    const s2 = states();
+    A.st.spend = { [today()]: 45 };
+    const s3 = states();
+    A.st.spend = {}; A.st.settings = { ...A.st.settings, auto: false };
+    const s4 = states();
+    A.st.settings = { ...A.st.settings, auto: true }; A.st.settings = { ...A.st.settings, apiKey: '' };
+    const s5 = states();
+    A.st.settings = { ...A.st.settings, apiKey: 'sk-ant-test' };
+    check('…on again: "waiting" (this tab looks at its group again at its next tick); the budget past 85%, automatic readings off, no key: "not read" and why', s2.every(x => x === 'waiting') && s3.every(x => x === 'not read — most of today\'s budget is spent')
+      && s4.every(x => x === 'not read — automatic readings are off') && s5.every(x => x === 'not read — no API key in ⚙'), { s2, s3: s3[0], s4: s4[0], s5: s5[0] }); }
+  { const store = { 'pred:nba:501': SAVED(501) }, A = await tab({ st: store }), S = A.S;
+    onScreen(A, 501, store['pred:nba:501']);
+    await S.bgTick(); // (A reads BOS @ DAL and holds the rest in its queue — bgQueued says so to the other tabs)
+    const { body, doc } = stubDom(), B = await tab({ st: store, doc });
+    Object.assign(B.S.cur, { key: 'nba:501', gameId: 501, sport: 'nba', watch: { id: 501, sport: 'nba' }, game: liveOf(mkGame(501)), gameAt: Date.now(), preds: { pre: store['pred:nba:501'], live: null, half: null, live2: null }, data: store['pred:nba:501'], phase: 'done', step: '' });
+    B.S.mount(); B.S.view.open = true; B.S.view.board = GK; B.S.render(); // (B: the same game, started — its own look at the group queues nothing)
+    const G = { ...store[GK], k: GK }, st = T => T.S.boardGames(G).filter(g => !g.rec).map(g => g.state);
+    const q = store.bgQueued && store.bgQueued[S.TAB_ID], w0 = B.S.bgWatch(), b0 = st(B);
+    skew += 4 * 60000; // (A closed: its queue's mark not renewed for 4 minutes)
+    const w1 = B.S.bgWatch(), b1 = st(B);
+    check('another tab\'s queue: "waiting" while that tab holds it (bgQueued, renewed each minute); once that tab is gone (3 minutes without a word) "not read" — and the board there is drawn again', !!q && q.keys.join() === 'nba:503,nba:504,nba:508,nba:505'
+      && b0.length === 4 && b0.every(x => x === 'waiting') && b1.every(x => x === 'not read') && !w0 && w1 && !/>waiting</.test(body.innerHTML), { q, b0, b1, w0, w1 });
+    const C = await tab({ st: store }); onScreen(C, 501, store['pred:nba:501']);
+    const c0 = st(C), G2 = { ...G, g: { ...G.g, 'nba:505': { label: 'ORL @ ATL', start: Date.now() + 5 * 60000 } } }, c1 = C.S.boardGames(G2).find(g => g.key === 'nba:505').state;
+    check('…a tab with the group\'s own game on screen before its start (a reload: no queue yet): "waiting" — its next look at the group queues them; one now too close to its start: "not read — it started first"', c0.length === 4 && c0.every(x => x === 'waiting') && c1 === 'not read — it started first', { c0, c1 });
+  }
 
   // ---- 14. Real is read-only and gently: GET only, never more than two reads in flight; Claude and Edge get POSTs, nothing else
   const methods = new Set(ALL.flatMap(R => [...R.methods])), posts = ALL.flatMap(R => R.posts);

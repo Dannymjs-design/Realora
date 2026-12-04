@@ -40,11 +40,16 @@
   const DEFAULTS = { apiKey: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4 }; // (1.28: together / learnAuto / learnPerDay — the background reader)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   const gs = (k, v) => { try { GM_setValue(k, v); } catch { /* ignore */ } };
-  const settings = Object.assign({}, DEFAULTS, gv('settings', {}));
+  /* (1.28) The settings a 1.27 tab doesn't know are kept apart as well (settingsNew): a tab still on 1.27 (not reloaded since the update)
+   * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
+   * "games starting together" back on). A setting missing from the stored settings is taken from there before its default. */
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay'];
+  const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
+  const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
    * change used to write its whole old copy back when its panel was collapsed or pinned (auto, learn, the model, the bar, the budget). */
   let setSeen = { ...settings };
-  const storedSet = (st, k) => (st[k] === undefined || st[k] === null ? (k in DEFAULTS ? DEFAULTS[k] : undefined) : st[k]);
+  const storedSet = (st, k) => (st[k] === undefined || st[k] === null ? (SET_NEW.includes(k) && setsNew()[k] != null ? setsNew()[k] : k in DEFAULTS ? DEFAULTS[k] : undefined) : st[k]);
   /** One setting taken again from storage when another tab changed it since this tab last saw it (settings are read once, when the tab
    *  opens). A setting another tab cleared counts as a change too — but only when the stored settings were really read: a failed read
    *  never wipes one. (1.28: for the background reader; keyNow is this for the API key.) */
@@ -56,7 +61,7 @@
   const saveSettings = () => {
     const st = gv('settings', null);
     if (st && typeof st === 'object') for (const k of new Set([...Object.keys(DEFAULTS), ...Object.keys(st), ...Object.keys(settings)])) { const v = storedSet(st, k); if (v !== setSeen[k] && settings[k] === setSeen[k]) settings[k] = v; }
-    setSeen = { ...settings }; gs('settings', settings);
+    setSeen = { ...settings }; gs('settings', settings); gs('settingsNew', Object.fromEntries(SET_NEW.map(k => [k, settings[k]])));
   };
 
   /* ================================================================== */
@@ -7974,7 +7979,7 @@ Answer with the JSON object described by the response format.`;
   async function gradePending() {
     keyNow();
     if (grading || !settings.learn || !settings.apiKey || cur.phase === 'busy' || !canRead()) return; // Real hasn't signed this page in yet — try on the next round
-    if (BGQ.run && BGQ.run.collecting) return; // (1.28: a background reading is gathering — Real's reads go to it; the next round reviews)
+    if ((BGQ.run && BGQ.run.collecting) || bgGatheringElsewhere()) return; // (1.28: a background reading is gathering — this tab's or another's, by its lease — Real's reads go to it; the next round reviews)
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keyPrint(settings.apiKey)) return; // a key Anthropic refused: not until it changes or works again (in any tab)
     if (spend() >= (+settings.dailyBudget || 0)) return;
     grading = true;
@@ -10502,7 +10507,11 @@ Answer with the JSON object described by the response format.`;
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
         : /credit|billing|balance/i.test(m) ? 'Your Anthropic account is out of credit.' : m;
       render();
-    } finally { if (curRun && curRun.my === my) curRun = null; readBusyClear(); }
+    } finally {
+      if (curRun && curRun.my === my) curRun = null;
+      readBusyClear();
+      if (!curRun && !cur.key && cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; } // (1.28 review: a run given up when its page was left — no game on screen — never leaves the panel 'busy')
+    }
   }
   /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
    *  had finished stays counted in today's spend), the reading on screen before it stays (else "Reading cancelled"), and an automatic
@@ -10719,7 +10728,7 @@ Answer with the JSON object described by the response format.`;
   /*  (readingSteps). The board shows the best picks across a group.    */
   /* ================================================================== */
   // (the tick is its own interval — BG_TICK — never one of the strings the browser tests replace)
-  const BG_TICK = 60 * 1000, BG_LEASE = 3 * 60000, BG_REST = 15000, BG_KICK = 10000, SLATE_TTL = 20 * 60000, BG_NEAR = 15 * 60000;
+  const BG_TICK = 60 * 1000, BG_LEASE = 3 * 60000, BG_REST = 15000, BG_KICK = 10000, SLATE_TTL = 20 * 60000, BG_NEAR = 15 * 60000, BG_WAIT = 8 * 60000, BG_QFRESH = 3 * 60000;
   /** Real's US day of a moment (its day lists are by the US day): the date in the US East. */
   const easternDay = ms => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); } catch { return new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); } };
   const easternHour = ms => { try { const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(ms)); if (Number.isFinite(h)) return h % 24; } catch { /* below */ } return new Date(ms - 5 * 3600e3).getUTCHours(); };
@@ -10733,20 +10742,39 @@ Answer with the JSON object described by the response format.`;
   function readBusyMark() { if (Date.now() - busyAt < 10000) return; busyAt = Date.now(); gs('readBusy', { by: TAB_ID, at: busyAt }); }
   function readBusyClear() { if (!busyAt) return; busyAt = 0; const b = gv('readBusy', null); if (b && b.by === TAB_ID) gs('readBusy', null); }
   const otherTabBusy = () => { const b = gv('readBusy', null); return !!b && b.by !== TAB_ID && Date.now() - (+b.at || 0) < 30000; };
+  /** This tab reads for the game on screen: a reading of it under way (its run in flight, the phase busy) or a live check. (1.28 review: the
+   *  phase alone could outlive its run — one given up when its page was left returned with it still 'busy' — and the background then waited
+   *  for good, renewing its lease: no other tab could read in the background, and every tab's reviews waited.) */
+  const fgBusy = () => (cur.phase === 'busy' && !!curRun) || liveChecking;
 
   /* The lease: one Real tab reads in the background at a time — bgLease { by, at, key, step }, BG_LEASE long, renewed at each step (at most
    * every 15 s for the same step) and before each Claude call, re-checked just before it (the review's pattern), given back when the game
    * is done, failed or stopped. Other tabs show its step on the board. */
   const bgLease = () => { const l = gv('bgLease', null); return l && typeof l === 'object' ? l : null; };
   const bgLeaseOther = () => { const l = bgLease(); return !!l && l.by !== TAB_ID && Date.now() - (+l.at || 0) < BG_LEASE; };
-  function bgLeaseTake(key, step = '') {
+  /** Takes or renews the lease. c: the reading is reading Real now (its look and its gathering, before its Claude steps) — another tab's
+   *  reviews wait for it (1.28 review: gradePending only knew this tab's). */
+  function bgLeaseTake(key, step = '', c = false) {
     const l = bgLease(), st = clip(step, 80);
     if (l && l.by !== TAB_ID && Date.now() - (+l.at || 0) < BG_LEASE) return false;
-    if (l && l.by === TAB_ID && l.key === key && l.step === st && Date.now() - (+l.at || 0) < 15000) return true;
-    gs('bgLease', { by: TAB_ID, at: Date.now(), key, step: st });
+    if (l && l.by === TAB_ID && l.key === key && l.step === st && !!l.c === !!c && Date.now() - (+l.at || 0) < 15000) return true;
+    gs('bgLease', { by: TAB_ID, at: Date.now(), key, step: st, ...(c ? { c: 1 } : {}) });
     return true;
   }
   function bgLeaseFree() { const l = bgLease(); if (l && l.by === TAB_ID) gs('bgLease', null); }
+  /** Another tab's background reading is reading Real right now (its lease, fresh, says so). */
+  function bgGatheringElsewhere() { const l = bgLease(); return !!l && l.by !== TAB_ID && !!l.c && Date.now() - (+l.at || 0) < BG_LEASE; }
+  /* (1.28 review) The pause between two background games holds across the tabs (bgRest { by, until }): another tab doesn't start the next
+   * game the moment this one gave the lease back. */
+  const bgRestElsewhere = () => { const x = gv('bgRest', null); return !!x && x.by !== TAB_ID && Date.now() < (+x.until || 0); };
+  /* (1.28 review) After a background reading failed, the whole reader waits, in every tab — 3, 10, 30, 60, 120 minutes (the reviews'
+   * steps), none again once one is saved: a Claude that keeps refusing (no credit, overloaded) or a step that keeps failing would otherwise
+   * have the next game gathered in full (~50–150 of Real's reads) only to fail the same way, one after another. */
+  const bgBackoffNow = () => { const b = gv('bgBackoff', null); return b && typeof b === 'object' && Date.now() < (+b.until || 0) ? b : null; };
+  function bgBackOff(why) {
+    const b = gv('bgBackoff', null), n = (b && Date.now() - (+b.until || 0) < 6 * 3600e3 ? +b.n || 0 : 0) + 1; // (failures 6 hours apart start again from 3 minutes)
+    gs('bgBackoff', { n, until: Date.now() + GRADE_BACKOFF[Math.min(n - 1, GRADE_BACKOFF.length - 1)] * 60000, why });
+  }
 
   /* What happened to each game the background took up — bgRead { 'nba:77': { at, by, st: 'reading' | 'saved' | 'skipped' | 'failed', why,
    * n, src } }, kept 3 days, 300 at most. One attempt a game, and one more after Real failed it; never a game with a saved reading. */
@@ -10758,6 +10786,9 @@ Answer with the JSON object described by the response format.`;
     const ks = Object.keys(m); if (ks.length > 300) ks.sort((a, b) => (+m[a].at || 0) - (+m[b].at || 0)).slice(0, ks.length - 300).forEach(k => delete m[k]);
     gs('bgRead', m);
   }
+  /** A record put back exactly as it was (null: none) — a try that wasn't an attempt leaves the game as it found it (1.28 review: deleting
+   *  it lost a Real failure's count, and with it the one-retry cap). */
+  function bgPut(key, rec) { const m = bgReadAll(); if (rec && typeof rec === 'object') m[key] = rec; else delete m[key]; gs('bgRead', m); }
   const hasSlot = ck => Object.values(SLOT_KEYS).some(x => !!gv(ck + x, null));
   /** May the background read this game now? Not the game on screen (run() reads it), not one whose automatic reading was cancelled here,
    *  never one with a saved reading; per bgRead: never one saved, skipped or being read (another tab's reading left for 10 minutes is over),
@@ -10788,25 +10819,30 @@ Answer with the JSON object described by the response format.`;
     return '';
   }
   /** Stops the background reading in this tab. why: 'opened' (it is the game on screen now), 'stopped' (Stop), 'nosign' (Real's sign-in
-   *  is gone), 'lease' (another tab reads in the background now), 'off' (a setting, the key or the budget says no). */
+   *  is gone), 'lease' (another tab reads in the background now), 'off' (a setting, the key or the budget says no), 'wait' (it waited
+   *  longer than BG_WAIT for the reads of the game on screen). */
   function bgAbort(why) { const r = BGQ.run; if (!r) return; if (!r.why) r.why = why; try { r.ctl.abort(); } catch { /* it stops at its next read */ } }
   /** Each step of a background reading: its lease renewed (another tab holding it: stop), Stop pressed in another tab, a setting or the key
    *  gone (the budget only before its Claude steps: one paid for is finished); the board drawn when the step's words change. */
   function bgStep(r, s) {
     const moved = !!s && s !== r.step;
     if (s) r.step = s;
-    if (!bgLeaseTake(r.key, r.step)) { bgAbort('lease'); return; }
+    if (!bgLeaseTake(r.key, r.step, !r.claude)) { bgAbort('lease'); return; }
     if (bgStoppedGroup(r.group)) { bgAbort('stopped'); return; }
     if (bgGate(r.src, { sign: false, budget: !r.claude })) { bgAbort('off'); return; }
     if (moved) bgDraw();
   }
   /** A background read (collect()'s o.get): it waits, a second at a time, while this tab reads for the game on screen (a reading being made,
    *  a live check) or another tab's reading gathers (readBusy), then reads through realGetRaw — Real's limits as for every read (two in
-   *  flight, the spacing, 429's backoff). No sign-in: the reading stops ('cancelled' — not a crash; tried once more later). */
+   *  flight, the spacing, 429's backoff). No sign-in: the reading stops ('cancelled' — not a crash; tried once more later) — at once, also
+   *  while it waits (1.28 review: the game on screen waiting up to 4 minutes for Real's sign-in kept the lease meanwhile). A wait longer
+   *  than BG_WAIT stops it too ('wait': no attempt — the lease goes back, the game is tried again later). */
   async function bgGet(path, o = {}) {
-    const signal = o.signal || null, r = BGQ.run && BGQ.run.ctl.signal === signal ? BGQ.run : null, dead = () => !!(signal && signal.aborted);
-    while (cur.phase === 'busy' || liveChecking || otherTabBusy()) {
+    const signal = o.signal || null, r = BGQ.run && BGQ.run.ctl.signal === signal ? BGQ.run : null, dead = () => !!(signal && signal.aborted), from = Date.now();
+    while (fgBusy() || otherTabBusy()) {
       if (dead()) throw cancelErr();
+      if (!canRead()) { bgAbort('nosign'); throw cancelErr(); }
+      if (Date.now() - from > BG_WAIT) { bgAbort('wait'); throw cancelErr(); }
       if (r) bgStep(r);
       await Promise.race([sleep(1000), r ? r.dead : new Promise(() => {})]);
     }
@@ -10836,11 +10872,12 @@ Answer with the JSON object described by the response format.`;
       a: side(x.awayTeam, x.awayTeamId, ten ? x.awayPlayer : null, ten ? x.awayPlayerId : null), h: side(x.homeTeam, x.homeTeamId, ten ? x.homePlayer : null, ten ? x.homePlayerId : null) };
   }
   /** A sport's day list (Real's /home/{sport}/day/next — the list Real's own home page reads, GET), slimmed and kept in storage for 20
-   *  minutes (slate:{sport}:{day}, shared by the tabs; a failed read for 5): one read per sport and day per 20 minutes at most. */
+   *  minutes (slate:{sport}:{day}, shared by the tabs): one read per sport and day per 20 minutes at most — a failed read or an answer with
+   *  no games list too (1.28 review: those were read again every 5 minutes, in every sport learning mode looks at). */
   const slateBusy = new Map();
   async function bgSlate(sport, day) {
     const k = `slate:${sport}:${day}`, c = gv(k, null);
-    if (c && typeof c === 'object' && Date.now() - (+c.at || 0) < (Array.isArray(c.games) ? SLATE_TTL : 5 * 60000)) return Array.isArray(c.games) ? c.games : null;
+    if (c && typeof c === 'object' && Date.now() - (+c.at || 0) < SLATE_TTL) return Array.isArray(c.games) ? c.games : null;
     if (slateBusy.has(k)) return slateBusy.get(k);
     const p = (async () => {
       let j = null;
@@ -10876,8 +10913,10 @@ Answer with the JSON object described by the response format.`;
     bgGroupsAt = Date.now(); bgGroupsC = out;
     return out;
   }
-  /** The newest group holding this game, or null. */
-  const bgGroupOf = key => (key ? bgGroups().filter(g => g.keys.includes(key)).sort((a, b) => (+b.at || 0) - (+a.at || 0))[0] || null : null);
+  /** The group holding this game — its own (the one at its own start, made when it was opened) before one it was read with — the newest
+   *  first; or null. */
+  const bgGroupOf = key => { if (!key) return null; const own = g => (+(g.g && g.g[key] && g.g[key].start) || 0) === +g.start;
+    return bgGroups().filter(g => g.keys.includes(key)).sort((a, b) => own(b) - own(a) || (+b.at || 0) - (+a.at || 0))[0] || null; };
   const bgStoppedAll = () => { const m = gv('bgStopped', null); return m && typeof m === 'object' ? m : {}; };
   /** A group whose Stop was pressed (here, or in another tab within 6 hours): its games aren't read in the background any more. */
   const bgStoppedGroup = gk => !!gk && (BGQ.stopped.has(gk) || Date.now() - (+bgStoppedAll()[gk] || 0) < 6 * 3600e3);
@@ -10892,44 +10931,87 @@ Answer with the JSON object described by the response format.`;
     const G = gv(gk, null), keys = new Set((G && G.keys) || []);
     BGQ.queue = BGQ.queue.filter(j => j.group !== gk && !keys.has(j.key));
     if (BGQ.run && (BGQ.run.group === gk || keys.has(BGQ.run.key))) bgAbort('stopped');
+    bgQueueSync();
+  }
+  /* (1.28 review) Which games the tabs' queues hold — bgQueued { tab: { at, keys } }: written when this tab's queue changes and refreshed at
+   * each tick (a minute); an entry older than BG_QFRESH is a tab gone (closed, asleep). The board says "waiting" only for a game a reader
+   * holds — never for one nothing will read (a queue dropped when "games starting together" shut, a closed tab's). */
+  let bgQSig = '', bgQAt = 0;
+  function bgQueueSync() {
+    try {
+      const keys = BGQ.queue.map(j => j.key), sig = keys.join(), now = Date.now();
+      if (sig === bgQSig && (!keys.length || now - bgQAt < 50000)) return;
+      const m0 = gv('bgQueued', null), m = m0 && typeof m0 === 'object' ? m0 : {};
+      for (const k of Object.keys(m)) if (!m[k] || now - (+m[k].at || 0) > BG_QFRESH) delete m[k];
+      if (keys.length) m[TAB_ID] = { at: now, keys }; else delete m[TAB_ID];
+      gs('bgQueued', Object.keys(m).length ? m : null);
+      bgQSig = sig; bgQAt = now;
+    } catch { /* written at the next tick */ }
+  }
+  /** The games a reader holds now: this tab's queue, and the other tabs' (fresh). */
+  function bgQueuedKeys() {
+    const out = new Set(BGQ.queue.map(j => j.key)), m = gv('bgQueued', null), now = Date.now();
+    if (m && typeof m === 'object') for (const [by, e] of Object.entries(m)) if (by !== TAB_ID && e && now - (+e.at || 0) <= BG_QFRESH && Array.isArray(e.keys)) e.keys.forEach(k => out.add(String(k)));
+    return out;
   }
 
   /** The games starting with this one (within 15 minutes either way) on Real's day list (slimmed): `keys` — the group: this game first,
    *  then the nearest starts (the ones already read or started too, for the board; 12 in all at most, the queued ones always in); `queue`
    *  — the ones to read: not live or over, starting 8+ minutes from now, that the background may read (bgMay), 8 at most, the nearest
-   *  starts first, then Real's order. Pure but for `may`. */
-  function bgTogether(games, sport, id, start, now = Date.now(), may = bgMay) {
+   *  starts first, then Real's order. `taken`: the group's games the background has already taken up (read, tried, queued) — they count
+   *  toward its 8 (1.28 review: a look 20 minutes later queued 8 more, and 8 more after that). Pure but for `may`. */
+  function bgTogether(games, sport, id, start, now = Date.now(), may = bgMay, taken = null) {
     const near = (games || []).map((x, i) => ({ x, i })).filter(({ x }) => x && String(x.id) !== String(id) && Number.isFinite(x.start) && Math.abs(x.start - start) <= BG_NEAR)
       .sort((p, q) => Math.abs(p.x.start - start) - Math.abs(q.x.start - start) || p.i - q.i).map(({ x }) => x);
-    const queue = near.filter(x => !isLive(x) && !isEnded(x) && x.start - now >= 8 * 60000 && may(sport, x.id)).slice(0, 8);
+    let left = 8 - (taken ? taken.size : 0);
+    const queue = near.filter(x => !isLive(x) && !isEnded(x) && x.start - now >= 8 * 60000 && may(sport, x.id))
+      .filter(x => (taken && taken.has(`${sport}:${x.id}`)) || (left > 0 && left-- > 0)).slice(0, 8); // (one taken already — a retry — is no new one)
     const inQ = new Set(queue.map(x => String(x.id))), room = Math.max(0, 11 - queue.length);
     let extra = 0;
     const members = near.filter(x => inQ.has(String(x.id)) || (extra < room && ++extra > 0));
     return { keys: [`${sport}:${id}`, ...members.map(x => `${sport}:${x.id}`)], games: members, queue: queue.map(x => ({ key: `${sport}:${x.id}`, sport, id: +x.id, label: slateLabel(x, sport), start: x.start, src: 'together' })) };
   }
   /** "Games starting together": the game on screen, before its start, with its pre-game reading — its group looked up on the sport's day
-   *  list (every 20 minutes at most), remembered, and its unread games queued in this tab. */
+   *  list (every 20 minutes at most), remembered, and its unread games queued in this tab. The group is this game's own start —
+   *  bgGroup:{sport}:{its start minute} — never another game's it was read with (1.28 review: opening an 8:15 game read with the 8:00 games
+   *  grew the 8:00 group with the 8:30 ones, and so on down the evening); 8 games read for it at most, ever, all of them on its board. */
   async function bgFind() {
     const w = cur.watch, g = cur.game;
     if (!w || !g || String(g.id) !== String(w.id) || cur.offPage || !SLATE_SPORTS.includes(w.sport)) return;
     if (isLive(g) || isEnded(g) || !cur.preds || !cur.preds.pre) return;
     const key = `${w.sport}:${w.id}`, start = Date.parse(g.dateTime || '') || 0;
     if (!start || start <= Date.now() || Date.now() - (BGQ.found.get(key) || 0) < SLATE_TTL) return;
-    const G0 = bgGroupOf(key);
-    if (G0 && bgStoppedGroup(G0.k)) return;
+    const gk = `bgGroup:${w.sport}:${Math.round(start / 60000)}`;
+    if (bgStoppedGroup(gk)) return;
     const day = /^\d{4}-\d{2}-\d{2}$/.test(String(g.day || '')) ? String(g.day) : easternDay(start);
     const games = await bgSlate(w.sport, day);
-    BGQ.found.set(key, games ? Date.now() : Date.now() - SLATE_TTL + 5 * 60000);
+    BGQ.found.set(key, Date.now()); // (a failed day list is kept 20 minutes too: looked at again then)
     if (!games) return;
-    const T = bgTogether(games, w.sport, w.id, start);
+    const reads = bgReadAll(), taken = new Set([...Object.keys(reads).filter(k => reads[k] && reads[k].group === gk), ...BGQ.queue.filter(j => j.group === gk).map(j => j.key)]);
+    const T = bgTogether(games, w.sport, w.id, start, Date.now(), bgMay, taken);
     if (T.keys.length < 2) return;
-    const gk = G0 ? G0.k : `bgGroup:${w.sport}:${Math.round(start / 60000)}`, was = G0 || gv(gk, null) || {}, info = { ...(was.g || {}) };
+    const was = gv(gk, null) || {}, info = { ...(was.g || {}) };
     info[key] = { label: (cur.preds.pre && cur.preds.pre.label) || bgLabel(g, w.sport), start };
     for (const x of T.games) info[`${w.sport}:${x.id}`] = { label: slateLabel(x, w.sport), start: x.start };
     const gStart = +was.start || start;
-    gs(gk, { sport: w.sport, start: gStart, keys: [...new Set([...(was.keys || []), ...T.keys])].slice(0, 16), g: info, at: Date.now() });
+    // 16 games on a board at most — never leaving out one the background took up for it (read, tried or queued), nor the game that began it
+    const all = [...new Set([...(was.keys || []), ...T.keys])], must = new Set([all[0], key, ...taken, ...T.queue.map(j => j.key)]);
+    let room = Math.max(0, 16 - all.filter(k => must.has(k)).length);
+    const keys = all.filter(k => must.has(k) || (room > 0 && room-- > 0));
+    gs(gk, { sport: w.sport, start: gStart, keys, g: Object.fromEntries(Object.entries(info).filter(([k]) => keys.includes(k))), at: Date.now() });
     bgGroupsAt = 0;
     for (const j of T.queue) if (!BGQ.queue.some(q => q.key === j.key)) BGQ.queue.push({ ...j, group: gk, groupStart: gStart });
+  }
+  /** (1.28 review) The group's games this tab's next look at its group would queue (bgFind's terms: the game on screen is the group's own
+   *  game, before its start, with its pre-game reading; the group's 8 counted as bgFind counts them) — a set of keys. */
+  function bgWouldFind(G, reads = bgReadAll()) {
+    const w = cur.watch, g = cur.game, none = new Set();
+    if (!G || !G.k || !w || !g || String(g.id) !== String(w.id) || cur.offPage || !SLATE_SPORTS.includes(w.sport) || isLive(g) || isEnded(g) || !cur.preds || !cur.preds.pre) return none;
+    const start = Date.parse(g.dateTime || '') || 0;
+    if (!start || start <= Date.now() || G.k !== `bgGroup:${w.sport}:${Math.round(start / 60000)}`) return none;
+    const taken = new Set([...Object.keys(reads).filter(k => reads[k] && reads[k].group === G.k), ...BGQ.queue.filter(j => j.group === G.k).map(j => j.key)]);
+    const games = (G.keys || []).filter(k => String(k).split(':')[0] === w.sport).map(k => ({ id: String(k).split(':')[1], start: +((G.g && G.g[k] && G.g[k].start) || 0) }));
+    return new Set(bgTogether(games, w.sport, w.id, start, Date.now(), bgMay, taken).queue.map(j => j.key));
   }
   /** The next game of the queue still to read — dropped: a stopped group's, one read or taken meanwhile, one too close to its start now
    *  (never in-game: marked "started first"). */
@@ -10937,15 +11019,18 @@ Answer with the JSON object described by the response format.`;
     while (BGQ.queue.length) {
       const j = BGQ.queue.shift();
       if (bgStoppedGroup(j.group) || !bgMay(j.sport, j.id)) continue;
-      if (!(j.start - Date.now() >= 8 * 60000)) { bgMark(j.key, { st: 'skipped', why: 'started', src: 'together' }); continue; }
+      if (!(j.start - Date.now() >= 8 * 60000)) { bgMark(j.key, { st: 'skipped', why: 'started', src: 'together', group: j.group || null }); continue; }
       return j;
     }
     return null;
   }
 
-  /** Learning mode's count: bgLearn { day (local), n — read on its own that day, total }. */
-  const bgLearnNow = () => { const b = gv('bgLearn', null) || {}; return b.day === today() ? { day: b.day, n: +b.n || 0, total: +b.total || 0 } : { day: today(), n: 0, total: +b.total || 0 }; };
-  const bgLearnAdd = () => { const b = bgLearnNow(); b.n++; b.total++; gs('bgLearn', b); };
+  /** Learning mode's count: bgLearn { day (local), n — read on its own that day, total, t — games it took to Claude that day, read or not }.
+   *  learnPerDay caps t (1.28 review: a Claude that failed every time — no credit, overloaded — had every game gathered and sent, the cap
+   *  counting only the ones saved). */
+  const bgLearnNow = () => { const b = gv('bgLearn', null) || {}; return b.day === today() ? { day: b.day, n: +b.n || 0, total: +b.total || 0, t: Math.max(+b.t || 0, +b.n || 0) } : { day: today(), n: 0, total: +b.total || 0, t: 0 }; };
+  const bgLearnAdd = () => { const b = bgLearnNow(); b.n++; b.total++; b.t = Math.max(b.t, b.n); gs('bgLearn', b); };
+  const bgLearnTry = () => { const b = bgLearnNow(); b.t++; gs('bgLearn', b); };
   /** Learning mode's sports: the user's own — the ones with saved readings or a learner record, most readings first, 5 at most (tennis only
    *  with tennis readings; golf and UFC never: they aren't on Real's day lists) — else the sport on screen. */
   function bgSports() {
@@ -10958,7 +11043,7 @@ Answer with the JSON object described by the response format.`;
    *  soonest start — while today's count is under learnPerDay. */
   async function bgNextLearn() {
     const per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0));
-    if (bgLearnNow().n >= per) return null;
+    if (bgLearnNow().t >= per) return null; // (what it took to Claude today, read or not)
     const now = Date.now(), days = bgDays(now);
     let best = null;
     for (const sport of bgSports()) {
@@ -10972,18 +11057,25 @@ Answer with the JSON object described by the response format.`;
     return best ? { key: `${best.sport}:${best.x.id}`, sport: best.sport, id: +best.x.id, label: slateLabel(best.x, best.sport), start: best.x.start, src: 'learn' } : null;
   }
 
+  /** The settings a reading's steps read (the model, the bar, the learner), as stored now: a tab left in the background reads with what
+   *  ⚙ says now, never what it said when the tab opened (1.28 review) — taken by setNow's rule (another tab's change since this one saw it). */
+  const BG_SETS = ['apiKey', 'model', 'minConf', 'learn'];
   /** One game read in the background (job: { key, sport, id, label, start, src, group, groupStart }): /light first — skipped when live,
    *  over, starting within 3 minutes or already read; then gathered (collect(), bg: its reads through bgGet), skipped when it started
-   *  meanwhile (no Claude call — never in-game); then, the lease and the gates checked again, the same steps as run() (readingSteps, bg:
-   *  this game's own data lent where the steps read `cur`, the problem log naming it), saved as a pre-game reading marked `auto` — unless a
-   *  reading of it was saved meanwhile — and handed to the panel when it is the game on screen. Never touches the panel's own state. */
+   *  meanwhile or is within 3 minutes of its start now (no Claude call — never in-game); then, the lease and the gates checked again (not
+   *  Real's sign-in: nothing more is read from Real), the settings taken as stored now, the same steps as run() (readingSteps, bg: this
+   *  game's own data lent where the steps read `cur`, the problem log naming it), saved as a pre-game reading marked `auto` — unless a
+   *  reading of it was saved meanwhile — and handed to the panel when it is the game on screen. Never touches the panel's own state.
+   *  bgRead: 'saved', 'skipped' (and why), 'failed' ('real' before its Claude steps — tried once more —, 'claude' after); a try that wasn't
+   *  an attempt (the lease, a setting, the key, Real's sign-in gone) puts the game's record back as it was. A failure backs the reader off. */
   async function bgReadOne(job) {
     const { sport, id, src } = job, key = `${sport}:${id}`, ck = cacheKey(sport, id), ctl = new AbortController(), signal = ctl.signal;
-    if (!bgLeaseTake(key, 'Checking the game')) return null;
+    if (!bgLeaseTake(key, 'Checking the game', true)) return null;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
     let st = null, why = null, out = null;
-    bgMark(key, { st: 'reading', why: null, src });
+    const prev = bgReadAll()[key] || null; // (put back when this try turns out not to be an attempt)
+    bgMark(key, { st: 'reading', why: null, src, group: job.group || null });
     bgDraw(true);
     try {
       const light = await bgGet(`/games/${id}/sport/${sport}/light`, { signal });
@@ -10998,19 +11090,28 @@ Answer with the JSON object described by the response format.`;
       const data = await collect(id, sport, s => bgStep(r, s), { signal, get: bgGet, bg: true });
       r.collecting = false;
       if (signal.aborted) throw cancelErr();
-      const g2 = (data && data.game) || game;
+      const g2 = (data && data.game) || game, start2 = Date.parse((g2 && g2.dateTime) || '') || start;
       if (data.ended || isEnded(g2)) { st = 'skipped'; why = 'ended'; return null; }
       if (data.live || isLive(g2)) { st = 'skipped'; why = 'live'; return null; } // (it started while it was gathered: nothing to pay for)
+      // (1.28 review) collect()'s game is its first look, made when the gathering began — and a gathering can outlast the time to the start
+      // (the panel's reads first, another tab's, a hidden tab's slow timers): the clock decides too. Within 3 minutes of the start, or past it:
+      // no Claude call — a reading made after the start would be saved as a pre-game one.
+      if (!start2 || start2 - Date.now() < 3 * 60000) { st = 'skipped'; why = start2 && start2 <= Date.now() ? 'started' : 'soon'; return null; }
       if (hasSlot(ck)) { st = 'skipped'; why = 'read'; return null; }
-      // just before Claude is asked: the lease (another tab took over — nothing paid yet) and the gates again (the key, the settings, the budget)
+      // just before Claude is asked: the lease (another tab took over — nothing paid yet) and the gates again (the key, the settings, the
+      // budget). Not Real's sign-in: the gathering is done and the Claude steps read nothing from Real (1.28 review: a sign-in that lapsed
+      // right then threw the whole gathering away).
       if (!bgLeaseTake(key, 'Claude is reading the game (no odds)')) bgAbort('lease');
-      else if (bgGate(src)) bgAbort(canRead() ? 'off' : 'nosign');
+      else if (bgGate(src, { sign: false })) bgAbort('off');
       if (signal.aborted) throw cancelErr();
+      for (const k of BG_SETS) setNow(k);
       r.claude = true;
+      if (src === 'learn') bgLearnTry();
       const res = await readingSteps({ target: { id, sport }, kind: 'pre', game, data, predsThen: { ...loadPreds(ck) }, opts: {}, signal, myKey: key, readAt: Date.now(), atHalf: false, bg: true, label: r.label,
         onStep: s => bgStep(r, s), extra: { auto: src, ...(job.groupStart ? { autoWith: +job.groupStart } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
       if (!res) { if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'read'; return null; } // (a reading of it was saved meanwhile — by the game on screen or another tab: it stands)
       st = 'saved'; out = res.out;
+      gs('bgBackoff', null);
       if (src === 'learn') bgLearnAdd();
       if (cur.key === key) { cur.preds = loadPreds(ck); showSaved(); if (cur.phase !== 'busy') cur.phase = 'done'; render(); } // (the game on screen: shown as a finished reading is)
       return out;
@@ -11018,14 +11119,13 @@ Answer with the JSON object described by the response format.`;
       if (isCancel(e) || signal.aborted) {
         const w = r.why;
         if (w === 'opened' || w === 'stopped') { st = 'skipped'; why = w; }
-        else if (w === 'nosign') { st = 'failed'; why = 'real'; }
-        else st = null; // (another tab took over, or a setting, the key or the budget said no: not an attempt — it may be read later)
+        else st = null; // (another tab took over; a setting, the key or the budget said no; Real's sign-in went: not an attempt — it may be read later, its record as it was)
       } else {
         const m = String(e && e.message || e);
         if (m === 'no-key') st = null;
         else {
           st = 'failed';
-          why = m === 'game-not-found' || r.collecting ? 'real' : r.claude ? 'claude' : 'error';
+          why = r.claude ? 'claude' : 'real'; // (before the Claude steps it is Real's reads — its first look, a section's — tried once more later)
           if (e && (e.status === 401 || /x-api-key|authentication/i.test(m))) { gradingOff = keyNow(); gs('gradingOffKey', keyPrint(keyNow())); } // (a refused key: no tab tries it again until it changes or works — as the reviews)
           note('A background reading failed', errLine(e), `${sport} ${r.label} (${src})`);
         }
@@ -11034,11 +11134,13 @@ Answer with the JSON object described by the response format.`;
     } finally {
       r.collecting = false;
       const was = bgReadAll()[key];
-      if (st === null) bgMark(key, null);
+      if (st === null) bgPut(key, prev);
       else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0 });
+      if (st === 'failed') bgBackOff(why);
       if (BGQ.run === r) BGQ.run = null;
       bgLeaseFree();
       BGQ.restUntil = Date.now() + BG_REST;
+      gs('bgRest', { by: TAB_ID, until: BGQ.restUntil });
       setTimeout(() => { bgTick(); }, BG_REST + 500); // (a pause between two background games, then the next)
       bgDraw(true);
     }
@@ -11051,27 +11153,50 @@ Answer with the JSON object described by the response format.`;
   async function bgTick() {
     try {
       if (BGQ.run) { bgStep(BGQ.run); return null; }
-      if (bgPicking || Date.now() < BGQ.restUntil) return null;
+      if (bgPicking) return null;
+      // (1.28 review) "games starting together" shut for more than the moment (⚙, the key, the budget): this tab's queue goes — nothing
+      // would read it, and the board's progress line and Stop go with it. Real's sign-in only pauses it.
+      if (BGQ.queue.length && bgGate('together', { sign: false })) { BGQ.queue = []; BGQ.found.clear(); bgDraw(true); }
+      if (Date.now() < BGQ.restUntil || bgRestElsewhere() || bgBackoffNow()) return null; // (the pause between two games — this tab's or another's —, or a failure's)
       bgPrune();
       if (!keyNow() || !canRead() || !setNow('auto')) return null;
-      if (cur.phase === 'busy' || liveChecking || otherTabBusy() || bgLeaseOther()) return null;
+      if (fgBusy() || otherTabBusy() || bgLeaseOther()) return null;
       bgPicking = true;
       let job = null;
       try {
         if (!bgGate('together')) { await bgFind(); job = bgNextTogether(); }
-        else if (!setNow('together')) BGQ.queue = [];
         if (!job && !BGQ.queue.length && !bgGate('learn')) job = await bgNextLearn();
       } finally { bgPicking = false; }
       if (!job) return null;
-      if (BGQ.run || cur.phase === 'busy' || liveChecking || bgLeaseOther()) { if (job.src === 'together') BGQ.queue.unshift(job); return null; } // (the game on screen came first meanwhile: next time)
+      if (BGQ.run || fgBusy() || bgLeaseOther()) { if (job.src === 'together') BGQ.queue.unshift(job); return null; } // (the game on screen came first meanwhile: next time)
+      bgQueueSync();
       return await bgReadOne(job);
     } catch (e) { noteOnce('The background reader crashed', errLine(e)); return null; }
+    finally { bgQueueSync(); } // (what this tab's queue holds, for the other tabs' boards — refreshed each tick)
   }
   /** The background reader looks soon (10 s on — the game on screen first): after the game on screen's pre-game reading is shown or saved,
    *  when Real's sign-in comes back, when a setting changes. */
   function bgKick() { if (bgKickT) return; bgKickT = setTimeout(() => { bgKickT = 0; bgTick(); }, BG_KICK) || 0; }
   setInterval(() => { bgTick(); }, BG_TICK);
-  let bgDrawAt = 0;
+  let bgDrawAt = 0, bgSeen = '';
+  /** (1.28 review) The board where this tab isn't the one reading: drawn again when what it shows changes in another tab — its step, a game
+   *  taken up, read, skipped or saved there — looked at every 5 seconds while it shows (storage only, nothing asked of Real). → true when
+   *  it was drawn again. */
+  function bgWatch() {
+    try {
+      if (!ui || !view.open || view.settings || view.record || view.diag || document.hidden) return false;
+      const G = view.board ? gv(view.board, null) : view.tab === 'team' && cur.data ? bgGroupOf(cur.key) : null;
+      if (!G || !Array.isArray(G.keys)) { bgSeen = ''; return false; }
+      const l = bgLease(), reads = bgReadAll(), live = !!l && Date.now() - (+l.at || 0) < BG_LEASE;
+      const sig = JSON.stringify([view.board || cur.key, live ? [l.by, l.key, l.step] : null, G.keys.map(k => { const [sp, id] = k.split(':'), b = reads[k]; return [b && b.st, b && b.why, (gv(cacheKey(sp, id), null) || {}).at || 0]; }),
+        boardGames({ ...G, k: G.k || view.board }).map(g => g.state)]); // (and each game's state: another tab's queue taken up or gone, ⚙ shut or open again there)
+      if (sig === bgSeen) return false;
+      const first = !bgSeen; bgSeen = sig;
+      if (first) return false;
+      bgDraw(true); return true;
+    } catch { return false; }
+  }
+  setInterval(bgWatch, 5000);
   /** The panel drawn again for the background's progress — only where it shows: the board, or the Team picks tab of a game in a group. */
   function bgDraw(force = false) {
     try {
@@ -11083,20 +11208,32 @@ Answer with the JSON object described by the response format.`;
   }
 
   /* ---------- the board: the best picks across the games starting together ---------- */
+  /** The address of Real's own site (this page's), for a link to one of its game pages. */
+  const siteOrigin = () => { try { const o = String(location.origin || ''); if (/^https:\/\/([a-z0-9-]+\.)*realapp\.com$/i.test(o)) return o; } catch { /* below */ } return 'https://www.realapp.com'; };
   let bgPathsAt = 0, bgPathsC = {};
   /** The address of each game Real's pages were seen with (paths): a game's label links to it only then. */
   const bgPaths = () => { if (Date.now() - bgPathsAt > 5000) { bgPathsAt = Date.now(); bgPathsC = {}; for (const [p, h] of Object.entries(gv('paths', {}) || {})) if (h && h.sport && h.id != null && /^\/[A-Za-z0-9]{8,16}$/.test(p)) bgPathsC[`${h.sport}:${h.id}`] = p; } return bgPathsC; };
+  /** (1.28 review) Why the board's unread games won't be read while "games starting together" is shut (bgGate's reasons). */
+  const BG_OFF_TXT = { 'no key': 'no API key in ⚙', 'key refused': 'the API key was refused', 'automatic readings off': 'automatic readings are off', 'games starting together off': 'turned off in ⚙', budget: "most of today's budget is spent" };
   /** A group's games: each with its newest reading (the pre-game one before the start; once started, the newest slot), or its state — being
-   *  read in the background (here or in another tab), not read before it started, not read, or waiting. */
+   *  read in the background (here or in another tab), not read before it started (or too close to its start to be read now), stopped (Stop,
+   *  here or in another tab: one that started before it was pressed still "started first"), not read and why when "games starting together"
+   *  is shut (⚙, automatic readings, the key, the budget), waiting — only while a reader holds it (a tab's queue, or this tab's next look
+   *  at its group) — else not read. */
   function boardGames(G) {
-    const now = Date.now(), lease = bgLease(), reads = bgReadAll();
+    const now = Date.now(), lease = bgLease(), reads = bgReadAll(), stopAt = G && G.k ? +bgStoppedAll()[G.k] || (BGQ.stopped.has(G.k) ? now : 0) : 0;
+    const gate = bgGate('together', { sign: false }), held = gate ? new Set() : bgQueuedKeys(), would = gate ? new Set() : bgWouldFind(G, reads);
     return ((G && G.keys) || []).map(key => {
       const [sport, id] = key.split(':'), P = loadPreds(cacheKey(sport, id)), info = (G.g && G.g[key]) || {}, last = latestRec(P);
       const start = Date.parse((P.pre && P.pre.start) || (last && last.start) || '') || +info.start || 0;
       const rec = start && now < start ? P.pre || last : last, br = reads[key];
       const here = !!(BGQ.run && BGQ.run.key === key), there = !here && !!lease && lease.key === key && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE;
-      const state = rec ? '' : here || there ? 'reading…' : (start && start <= now) || (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) ? 'not read — it started first'
-        : br && (br.st === 'skipped' || (br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2))) ? 'not read' : 'waiting';
+      const state = rec ? '' : here || there ? 'reading…' : (start && start <= (stopAt || now)) || (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) ? 'not read — it started first'
+        : stopAt || (br && br.st === 'skipped' && br.why === 'stopped') ? 'not read — stopped'
+        : br && (br.st === 'skipped' || (br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2))) ? 'not read'
+        : gate ? `not read — ${BG_OFF_TXT[gate] || gate}`
+        : start && start - now < 8 * 60000 ? 'not read — it started first' // (too close to its start: the background never takes it up now)
+        : held.has(key) || would.has(key) ? 'waiting' : 'not read';
       return { key, sport, id, start, rec, label: (rec && rec.label) || info.label || key, state, step: here ? BGQ.run.step : there ? String(lease.step || '') : '' };
     });
   }
@@ -11129,11 +11266,14 @@ Answer with the JSON object described by the response format.`;
   /** The background's progress on a group, from the game on screen's side ("Reading the others: 2 of 5 — IND @ CLE · players' game logs"),
    *  or null when none of its games is being read or waits in this tab's queue. */
   function boardProgress(G, games, selfKey) {
-    const others = games.filter(g => g.key !== selfKey), now0 = others.find(g => g.state === 'reading…');
-    const queued = BGQ.queue.some(j => j.group === G.k || (G.keys || []).includes(j.key));
+    const others = games.filter(g => g.key !== selfKey), now0 = others.find(g => g.state === 'reading…'), t = Date.now();
+    // (1.28 review) only a queued game that can still be read counts — never one past its time, one of a stopped group, or any while
+    // "games starting together" is shut (⚙, the key, the budget: the queue goes at the next tick)
+    const queued = !bgGate('together', { sign: false }) && BGQ.queue.some(j => (j.group === G.k || (G.keys || []).includes(j.key)) && j.start - t >= 8 * 60000 && !bgStoppedGroup(j.group));
     if (!now0 && !queued) return null;
-    const done = others.filter(g => g.rec || /^not read/.test(g.state)).length;
-    return { txt: now0 ? `Reading the others: ${Math.min(others.length, done + 1)} of ${others.length} — ${now0.label}${now0.step ? ` · ${now0.step}` : ''}` : `Reading the others: ${done} of ${others.length} done — the next one shortly` };
+    const done = others.filter(g => g.rec || /^not read/.test(g.state)).length, bo = bgBackoffNow();
+    const next = !canRead() ? "waiting for Real's sign-in" : bo ? `paused after a reading failed — again at ${bgTime(+bo.until)}` : 'the next one shortly';
+    return { txt: now0 ? `Reading the others: ${Math.min(others.length, done + 1)} of ${others.length} — ${now0.label}${now0.step ? ` · ${now0.step}` : ''}` : `Reading the others: ${done} of ${others.length} done — ${next}` };
   }
   const boardProgHtml = pr => (pr ? `<div class="working"><i></i><span>${esc(pr.txt)}</span><button class="btn" data-act="bgStop" title="Stop reading the other games — the ones read so far stay">Stop</button></div>` : '');
   const groupTime = G => (G && +G.start ? bgTime(+G.start) : 'the same time');
@@ -11153,7 +11293,7 @@ Answer with the JSON object described by the response format.`;
     const G0 = view.board ? gv(view.board, null) : null;
     if (!G0 || !Array.isArray(G0.keys)) return `<div class="msg dim">These games aren't on file any more.</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeBoard">Done</button></div>`;
     const G = { ...G0, k: view.board }, games = boardGames(G), rows = boardPool(games, 10), paths = bgPaths();
-    const lbl = g => (paths[g.key] ? `<a class="lnk" href="${esc(paths[g.key])}">${esc(g.label)}</a>` : esc(g.label));
+    const lbl = g => (paths[g.key] ? `<a class="lnk" href="${esc(siteOrigin() + paths[g.key])}">${esc(g.label)}</a>` : esc(g.label)); // (absolute: Real's pages carry <base href="https://realsports.io/…/">, which a bare "/AbCd…" would go to)
     const each = games.map(g => {
       const p = g.rec && g.rec.pred, w = p && p.winner, wp = w ? +w.win_probability : NaN, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? ` · ${esc(A || '')} ${Math.round(+pp.away)}-${Math.round(+pp.home)} ${esc(H || '')}` : '';
