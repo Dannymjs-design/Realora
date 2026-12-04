@@ -11000,7 +11000,7 @@ Answer with the JSON object described by the response format.`;
    * tap or click pins the card at that alt line (a touch screen has no hover: a finger drags along the bar), a click anywhere else lets it
    * go; it follows its line across the live re-draws. Never a % — a ladder of lines priced live would be the "% to hit now" 1.22 took
    * away — and no colours of a grade or a tone. Display only: no alt line is saved, graded or sent anywhere. */
-  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, alt: null, prev: null, drag: false, dragId: null, touchAt: 0, px: null, py: null };
+  const pop = { el: null, g: null, pin: false, sig: '', html: '', pos: '', cv: null, alt: null, prev: null, drag: false, dragId: null, touchAt: 0, tap: null, px: null, py: null };
   let popClock = null, popDocOn = false; // (tickLive's clock this frame; the page's click listener added once)
   const POP_SNAP = 6; // (px: the pointer this close to the pick's own line's tick reads that line itself)
   /** The gauge a hovered or tapped element belongs to: the gauge itself, or the one beside its line's "likely …" words. */
@@ -11134,6 +11134,8 @@ Answer with the JSON object described by the response format.`;
     const s = gf(x); if (m.style.getPropertyValue('--x') !== s) m.style.setProperty('--x', s);
   }
   /** A point inside the pinned card as it is drawn (the card itself takes no pointer events). */
+  /** The click that ends the touch which pinned the card (where that touch went down, within a second) — the tap's own, never a click on the card. */
+  const popOwnTap = e => { const t = pop.tap; return !!t && Date.now() - t.at < 1000 && Math.abs(e.clientX - t.x) <= 12 && Math.abs(e.clientY - t.y) <= 12; };
   const popInCard = (x, y) => { const el = pop.el; if (!pop.pin || !el || el.style.display === 'none' || typeof el.getBoundingClientRect !== 'function' || !Number.isFinite(x) || !Number.isFinite(y)) return false; const b = el.getBoundingClientRect(); return b.width > 0 && x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; };
   function popHide() { if (pop.g) popMark(pop.g, null); pop.g = null; pop.pin = false; pop.sig = ''; pop.cv = null; pop.alt = null; pop.drag = false; pop.dragId = null; if (pop.el) { pop.el.style.display = 'none'; pop.html = ''; pop.pos = ''; } }
   /** Show a gauge's card. A pinned one keeps the line chosen when it was pinned (pop.alt — review: re-deciding it on every re-draw's new
@@ -11170,7 +11172,8 @@ Answer with the JSON object described by the response format.`;
       if (ph <= below) y = r.bottom + 6; else if (ph <= above) y = r.top - 6 - ph;
       else if (below >= above) { cap = Math.max(48, Math.floor(below)); y = r.bottom + 6; } else { cap = Math.max(48, Math.floor(above)); y = r.top - 6 - cap; }
       const mh = cap ? `${Math.max(30, cap - 17)}px` : ''; if (el.style.maxHeight !== mh) el.style.maxHeight = mh; // (17: its padding and border)
-      const x = Math.max(8, Math.min(vw - pw - 8, ax)), pos = `${Math.round(x)}|${Math.round(y)}`;
+      const pr = typeof ui?.card?.getBoundingClientRect === 'function' ? ui.card.getBoundingClientRect() : null, lo = pr && pr.width >= pw + 8 ? Math.max(8, pr.left + 4) : 8, hi = pr && pr.width >= pw + 8 ? Math.min(vw - 8, pr.right - 4) : vw - 8; // (review 5: kept over the panel sideways — a card hanging past it over Real's page drew clicks there)
+      const x = Math.max(lo, Math.min(hi - pw, ax)), pos = `${Math.round(x)}|${Math.round(y)}`;
       if (pos !== pop.pos) { el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(y)}px`; pop.pos = pos; }
     } catch (e) { noteOnce('The gauge\'s hover card crashed', errLine(e)); popHide(); }
   }
@@ -12506,12 +12509,18 @@ Answer with the JSON object described by the response format.`;
     ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card') };
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
     root.addEventListener('click', e => { // (1.29.1 review: the card never takes pointer events — the wheel and a swipe scroll the panel under it — so a click in a pinned card's area is caught here, before anything beneath it: it closes the card and nothing else acts)
-      if (Date.now() - pop.touchAt < 700 || !popInCard(e.clientX, e.clientY)) return; // (the click that ends the tap which pinned it is the tap's own)
+      if (!popInCard(e.clientX, e.clientY) || popOwnTap(e)) return; // (review 5: only the pinning tap's own click is let through — a quick tap on the card after it closes it like any other)
       e.preventDefault(); e.stopPropagation(); popHide();
     }, true);
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
-    if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true; document.addEventListener('click', e => { if (pop.pin && host && e.target !== host) popHide(); }, true); // (a click on the page outside the panel: the panel's own clicks reach the document as its host)
+    if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true;
+      // (a click on the page outside the panel lets a pinned card go — the panel's own clicks reach the document as its host. Review 5: one
+      //  in the card's area over Real's page — where it reaches past the panel, above or below it — only closes the card: Real's page
+      //  never gets it, nor the press before it)
+      document.addEventListener('click', e => { if (!pop.pin || !host || e.target === host) return; if (popInCard(e.clientX, e.clientY) && !popOwnTap(e)) { e.preventDefault(); e.stopImmediatePropagation(); } popHide(); }, true);
+      const popEat = e => { if (pop.pin && host && e.target !== host && popInCard(e.clientX, e.clientY)) { e.stopImmediatePropagation(); if (e.type === 'mousedown') e.preventDefault(); } };
+      document.addEventListener('pointerdown', popEat, true); document.addEventListener('mousedown', popEat, true);
       // (review: a finger's drag ends wherever it lifts — a re-draw during the drag takes the bar it started on away, and a lift outside
       //  the panel never reached the panel's own listeners: the drag stayed on and a later scroll threw the card away. Its own pointer only.)
       const popDragOf = e => pop.drag && (pop.dragId == null || e.pointerId === pop.dragId);
@@ -12536,7 +12545,7 @@ Answer with the JSON object described by the response format.`;
       if (pop.drag) { pop.drag = false; pop.dragId = null; pop.prev = null; } // (a drag whose lift was never heard: over — this touch starts afresh)
       if (popInCard(e.clientX, e.clientY)) return; // (a tap on the pinned card: its click closes it — no drag on the bar beneath)
       const g = e.target.closest && e.target.closest('.lg'); if (!g || !g.dataset || g.dataset.act !== 'gz') return;
-      pop.prev = pop.pin && pop.g ? { g: pop.g, sig: pop.sig, cv: pop.cv, alt: pop.alt } : null; popShow(g, true, gaugeVal(g, e.clientX)); if (pop.g === g) { pop.drag = true; pop.dragId = e.pointerId ?? null; } // (a card popShow had to hide at once leaves no drag on)
+      pop.prev = pop.pin && pop.g ? { g: pop.g, sig: pop.sig, cv: pop.cv, alt: pop.alt } : null; popShow(g, true, gaugeVal(g, e.clientX)); if (pop.g === g) { pop.drag = true; pop.dragId = e.pointerId ?? null; pop.tap = { x: e.clientX, y: e.clientY, at: Date.now() }; } // (a card popShow had to hide at once leaves no drag on)
     });
     root.addEventListener('mouseout', e => { if (pop.pin || !pop.g) return; const from = gaugeOf(e.target), to = gaugeOf(e.relatedTarget); if (from === pop.g && to !== pop.g) popHide(); });
     if (typeof ui.body.addEventListener === 'function') ui.body.addEventListener('scroll', () => { if (pop.g) { if (pop.pin) popTick(); else popHide(); } }, { passive: true });

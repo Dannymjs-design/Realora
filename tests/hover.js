@@ -204,6 +204,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const kept = await card();
     check('a drag whose lift lands outside the panel still ends (review: the drag stayed on and a later scroll threw the pinned card away)', !!on && on.shown && !!kept && kept.shown && head(kept.txt) === head(on.txt) && /tap elsewhere to close/.test(kept.txt), [on && head(on.txt), kept && kept.shown, kept && head(kept.txt)]);
     await p.touchscreen.touchEnd(); await sleep(800); await p.mouse.click(30, 1250); await sleep(300); }
+  // review 5: the card stays over the panel sideways; where it can't (a panel narrower than it), a click on the part over Real's page only
+  // closes it — Real's page gets neither the click nor the press; a quick tap on the card just after pinning closes it too
+  { const g = await gauge(); await p.mouse.click(g.x + 4, g.y); await sleep(300);
+    const c = await card(), pr = await p.evaluate(() => { const b = document.getElementById('real-predictor').shadowRoot.querySelector('.card').getBoundingClientRect(); return { left: b.left, right: b.right }; });
+    check('a card pinned at the left end of a bar stays over the panel (review 5: it hung past it over Real\'s page)', !!c && c.shown && c.left >= pr.left - 0.5 && c.left + c.w <= pr.right + 0.5, { c: c && { left: c.left, w: c.w }, pr });
+    await p.mouse.click(30, 1250); await sleep(300); }
+  { await p.evaluate(() => { const d = document.createElement('div'); d.id = '__catch'; d.style.cssText = 'position:fixed;inset:0;z-index:1'; window.__hits = 0; for (const t of ['click', 'mousedown', 'pointerdown']) d.addEventListener(t, () => { window.__hits++; }); document.body.appendChild(d);
+      const st = document.createElement('style'); st.id = '__thin'; st.textContent = '.wrap{width:250px !important}'; document.getElementById('real-predictor').shadowRoot.appendChild(st); });
+    await sleep(500); const g = await gauge(); await p.mouse.click(g.x + 4, g.y); await sleep(300);
+    const c = await card(), pr = await p.evaluate(() => { const b = document.getElementById('real-predictor').shadowRoot.querySelector('.card').getBoundingClientRect(); return { left: b.left, top: b.top, bottom: b.bottom }; });
+    const pt = c && c.left < pr.left - 6 ? { x: c.left + 3, y: c.top + Math.min(20, c.h / 2) } : null;
+    await p.evaluate(() => { window.__hits = 0; }); if (pt) { await p.mouse.click(pt.x, pt.y); await sleep(300); }
+    const hits = await p.evaluate(() => window.__hits), after = await card();
+    check('a panel narrower than the card: a click on the part of the pinned card over Real\'s page closes it, and Real\'s page gets neither the click nor the press (review 5: it went through)', !!pt && hits === 0 && !!after && after.shown === false, { pt, hits, shown: after && after.shown, c: c && { left: c.left }, pr });
+    await p.evaluate(() => { document.getElementById('__catch')?.remove(); document.getElementById('real-predictor').shadowRoot.getElementById('__thin')?.remove(); }); await sleep(500); }
+  { const g = await gauge(); await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'), body = r.querySelector('.body'); body.scrollTop += el.getBoundingClientRect().top - body.getBoundingClientRect().top - 30; }); await sleep(400);
+    const g2 = await p.evaluate(() => { const el = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'), b = el.getBoundingClientRect(); return { x: b.left, y: b.top + 6, w: b.width }; });
+    await p.touchscreen.tap(g2.x + g2.w * 0.5, g2.y); await sleep(250);
+    const c = await card(), spot = c && c.shown ? await p.evaluate(c => { const r = document.getElementById('real-predictor').shadowRoot; for (let y = c.top + 8; y < c.top + c.h - 4; y += 6) for (let x = c.left + 8; x < c.left + c.w - 4; x += 12) { const e = r.elementFromPoint(x, y); if (e && (e.closest('.rkh') || (e.closest('.lg') && e.closest('.lg').dataset.act === 'gz'))) return { x, y, what: e.closest('.rkh') ? 'fold' : 'bar' }; } return null; }, c) : null;
+    const st0 = await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkf.open').length);
+    if (spot) await p.touchscreen.tap(spot.x, spot.y); await sleep(500);
+    const after = await card(), st1 = await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkf.open').length);
+    check('a quick tap on the card just after a tap pinned it (well within 0.7 s) closes it — the fold or bar beneath it does nothing (review 5: it fell through for 700 ms)', !!c && c.shown && !!spot && !!after && after.shown === false && st1 === st0, { spot, shown: after && after.shown, st0, st1 });
+    await p.mouse.click(30, 1250); await sleep(300); }
   { await p.setViewport({ width: 800, height: 400, hasTouch: true }); await sleep(600);
     const g = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lg[data-t="1"]')].find(e => e.dataset.k === 'count'); if (!el) return null; el.scrollIntoView({ block: 'center' }); const b = el.getBoundingClientRect(); return { x: b.left, y: b.top + 6, w: b.width, top: b.top, bottom: b.bottom }; });
     await sleep(300); await p.touchscreen.tap(g.x + g.w * 0.5, g.y); await sleep(600);
