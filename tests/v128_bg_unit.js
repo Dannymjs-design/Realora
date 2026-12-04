@@ -13,6 +13,7 @@ const today = () => new Date().toLocaleDateString('en-CA');
 /** The stand-in timers: Real's spacing and the script's short waits run at once; the long waits (8 s and more: the background's kick, its
  *  pause between games, the next tick) never fire — the test calls bgTick itself. */
 const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+const BG_WAIT_MS = 8 * 60000; // (the script's BG_WAIT: how long a background read waits behind the game on screen at most)
 const EDGE_KEY = 'rk_' + 'aB3_dE5-gH7'.repeat(4).slice(0, 43);
 const ODDS = ['pointSpread', 'overUnder', 'homeMoneyline', 'awayMoneyline', 'drawMoneyline', 'spreadTeamId'];
 const oddsRead = [];
@@ -59,7 +60,8 @@ const SAVED = (id, o = {}) => { const [ak, an, hk, hn] = SIDES[id] || ['AWY', 'A
 const NAMES = ['BGQ', 'cur', 'view', 'run', 'cancelRead', 'wrappedFetch', 'bgTick', 'bgReadOne', 'bgSlate', 'slimSlate', 'bgTogether', 'bgFind', 'bgNextLearn', 'bgGate', 'bgGet', 'bgStop',
   'bgLeaseTake', 'bgLeaseOther', 'bgLeaseFree', 'bgMay', 'bgSports', 'boardHtml', 'boardBlockHtml', 'boardPool', 'boardGames', 'learnModeHtml', 'predHtml', 'settingsHtml', 'diagReport',
   'gradePending', 'onClick', 'TAB_ID', 'diag', 'settings', 'keyPrint', 'spend', '~readsOut', '~curRun', 'loadPreds', 'pickShown', 'recordHtml', 'CANCELLED_TXT',
-  'bgWatch', 'mount', 'render', 'onChange', 'setNow', 'saveSettings', 'bgGroupOf', 'setAppHeaders(v) { appHeaders = v; }'];
+  'bgWatch', 'mount', 'render', 'onChange', 'setNow', 'saveSettings', 'bgGroupOf', 'setAppHeaders(v) { appHeaders = v; }',
+  'stopGathering', 'bgGatheringElsewhere', 'bumpRun() { runToken++; }', 'setCurRun(v) { curRun = v; }'];
 const ALL = []; // every tab, for the GET-only and two-in-flight checks at the end
 
 /** A tab: a stand-in Real (the day list, /light per game — R.games[id], or a function of how often it was read — and {} for the rest; a
@@ -266,11 +268,11 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   // ---- 10. the background waits for the panel and for another tab's reading, and stops without Real's sign-in
   { const store = {}, Y = await tab({ st: store, hold: /^\/games\/501\/sport\/nba\/players$/ }), Z = await tab({ st: store });
     const S = Z.S;
-    S.cur.phase = 'busy';
+    S.cur.phase = 'busy'; S.setCurRun({ my: -1, key: 'nba:77' }); // (a reading of the game on screen in flight — the phase alone isn't one: section 19)
     let got = false; const p1 = S.bgGet('/games/77/sport/nba/light', {}).then(() => { got = true; });
     await sleep(40);
     check('bgGet yields while this tab reads for the game on screen: nothing asked of Real', !got && Z.fetched.length === 0, Z.fetched);
-    S.cur.phase = 'done'; await p1;
+    S.cur.phase = 'done'; S.setCurRun(null); await p1;
     check('…and reads once it is done', got && Z.fetched.length === 1);
     onScreen(Y, 501, null);
     const pr = Y.S.run(true);
@@ -547,6 +549,93 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const { together, learnAuto, learnPerDay, ...old } = store.settings; store.settings = old; // (a tab still on 1.27 writes its whole copy, which never had them, when its panel is collapsed)
     const N2 = await tab({ st: store });
     check('a tab still on 1.27 writing its settings back never turns learning mode or "games starting together" on again (kept apart in settingsNew)', N.S.setNow('together') === false && N.S.setNow('learnAuto') === false && N.S.bgGate('learn', { sign: false }) === 'learning mode off' && N.S.bgGate('together', { sign: false }) === 'games starting together off' && N2.S.settings.together === false && N2.S.settings.learnAuto === false && N2.S.settings.learnPerDay === 4, { stored: store.settings, mirror: store.settingsNew }); }
+
+  // ---- 19. (1.28 review, round 2) the background never waits for good — a page left while its reading gathered leaves the panel idle
+  //          and the background reads on; the game on screen waiting for Real's sign-in, or reading longer than BG_WAIT, ends the wait (no
+  //          attempt, the lease back) — and the board says "waiting" only while a reader holds the game
+  { const store = {}, A = await tab({ st: store, store: { 'pred:nba:501': SAVED(501) }, games: { 510: mkGame(510) } }), S = A.S;
+    S.settings.pinned = false; store.settings.pinned = false;
+    onScreen(A, 501, store['pred:nba:501']);
+    let opened = false;
+    A.onFetch = (pth, R) => {
+      if (!opened && /^\/games\/502\/sport\/nba\/players/.test(pth)) { // (the background gathers BOS @ DAL: the user opens MEM @ DET now)
+        opened = true;
+        Object.assign(S.cur, { key: 'nba:510', gameId: 510, watch: { id: 510, sport: 'nba' }, game: null, gameAt: 0, preds: { pre: null, live: null, half: null, live2: null }, data: null, phase: 'idle' });
+        R.hold = /^\/games\/510\/sport\/nba\/players$/;
+        S.run(false);
+      }
+    };
+    const p = S.bgTick();
+    await until(() => A.holding && /510/.test(A.holding));
+    const busy0 = S.cur.phase, bg0 = S.BGQ.run && S.BGQ.run.key;
+    S.bumpRun(); S.stopGathering(); S.cur.gameId = null; S.cur.path = null; S.cur.watch = null; S.cur.key = null; // (what the address watcher does on Real's home page, the panel unpinned)
+    await until(() => !S.BGQ.run, 6000);
+    const B = await tab({ st: store });
+    check('a page left while its reading gathered (the panel unpinned): the panel isn\'t left "busy", and the background reading that waited behind it carries on — saved, its lease given back', busy0 === 'busy' && bg0 === 'nba:502' && S.cur.phase === 'idle' && !S.BGQ.run && !!store['pred:nba:502'] && store['pred:nba:502'].auto === 'together' && !store.bgLease,
+      { busy0, bg0, phase: S.cur.phase, run: S.BGQ.run && S.BGQ.run.key, saved: !!store['pred:nba:502'], lease: store.bgLease });
+    check('…so another tab\'s reviews don\'t wait on it, and that tab may read in the background', !B.S.bgGatheringElsewhere() && B.S.bgLeaseTake('nba:999', 'x') === true && (B.S.bgLeaseFree(), !store.bgLease));
+    if (S.BGQ.run) S.BGQ.run.ctl.abort();
+    await Promise.race([p, sleep(500)]); }
+  { const A = await tab({ store: { 'pred:nba:501': SAVED(501) } }), S = A.S;
+    onScreen(A, 501, A.st['pred:nba:501']); S.cur.phase = 'busy'; // (a phase left 'busy' by a path that ended without saying so — no reading in flight)
+    const out = await S.bgTick();
+    check('a phase left "busy" with no reading of the game on screen in flight doesn\'t hold the background back', !!out && !!A.st['pred:nba:502'] && !S.curRun, { out: !!out, curRun: S.curRun }); }
+  for (const how of ['sign', 'long']) {
+    const A = await tab({ store: { 'pred:nba:501': SAVED(501) }, hold: /^\/games\/502\/sport\/nba\/players$/ }), S = A.S;
+    onScreen(A, 501, A.st['pred:nba:501']);
+    const p = S.bgTick();
+    await until(() => A.holding);
+    S.cur.phase = 'busy'; S.setCurRun({ my: -1, key: 'nba:501' }); // (the game on screen: a reading of it in flight — waiting for Real's sign-in, or one that goes on and on)
+    if (how === 'sign') S.cur.waitSign = true;
+    A.release();
+    await sleep(60); const n0 = A.fetched.length; await sleep(60);
+    const waiting = !!S.BGQ.run && A.fetched.length === n0 && A.st.bgLease && A.st.bgLease.c === 1; // (the background waits behind it, its lease held, reading Real)
+    if (how === 'sign') S.setAppHeaders(null); else skew += BG_WAIT_MS + 60000;
+    await until(() => !S.BGQ.run, 3000);
+    await Promise.race([p, sleep(500)]);
+    check(how === 'sign' ? 'the game on screen waiting for Real\'s sign-in: the background reading waiting behind it stops at once — no attempt (no record), its lease given back, nothing sent to Claude'
+      : '…a reading of the game on screen that goes on and on: the background waits 8 minutes at most (BG_WAIT), then stops — no attempt, its lease given back',
+    waiting && !S.BGQ.run && !A.st.bgLease && !(A.st.bgRead || {})['nba:502'] && !A.st['pred:nba:502'] && A.claude.length === 0, { waiting, run: S.BGQ.run && S.BGQ.run.key, lease: A.st.bgLease, rec: (A.st.bgRead || {})['nba:502'], claude: A.claude.length });
+    if (S.BGQ.run) S.BGQ.run.ctl.abort();
+    S.setCurRun(null); S.cur.phase = 'done'; S.cur.waitSign = false;
+  }
+  { const A = await tab({ store: { 'pred:nba:501': SAVED(501) } }), S = A.S;
+    onScreen(A, 501, A.st['pred:nba:501']); S.view.tab = 'team';
+    await S.bgTick(); // (BOS @ DAL read; LAL @ NOP, NYK @ MIL, PHX @ SAC and ORL @ ATL wait in this tab's queue)
+    const G = { ...A.st[GK], k: GK }, states = () => S.boardGames(G).filter(g => !g.rec).map(g => g.state);
+    const s0 = states();
+    A.st.settings = { ...A.st.settings, together: false }; S.BGQ.restUntil = 0; await S.bgTick();
+    const s1 = states();
+    S.view.board = GK; const full = S.boardHtml(); S.view.board = false;
+    check('"games starting together" turned off (⚙, here or in another tab): the queue goes and the board says why its games won\'t be read — never "waiting"', s0.length === 4 && s0.every(x => x === 'waiting') && S.BGQ.queue.length === 0
+      && s1.length === 4 && s1.every(x => x === 'not read — turned off in ⚙') && !/>waiting</.test(full) && (full.match(/not read — turned off in ⚙/g) || []).length === 4, { s0, s1 });
+    A.st.settings = { ...A.st.settings, together: true };
+    const s2 = states();
+    A.st.spend = { [today()]: 45 };
+    const s3 = states();
+    A.st.spend = {}; A.st.settings = { ...A.st.settings, auto: false };
+    const s4 = states();
+    A.st.settings = { ...A.st.settings, auto: true }; A.st.settings = { ...A.st.settings, apiKey: '' };
+    const s5 = states();
+    A.st.settings = { ...A.st.settings, apiKey: 'sk-ant-test' };
+    check('…on again: "waiting" (this tab looks at its group again at its next tick); the budget past 85%, automatic readings off, no key: "not read" and why', s2.every(x => x === 'waiting') && s3.every(x => x === 'not read — most of today\'s budget is spent')
+      && s4.every(x => x === 'not read — automatic readings are off') && s5.every(x => x === 'not read — no API key in ⚙'), { s2, s3: s3[0], s4: s4[0], s5: s5[0] }); }
+  { const store = { 'pred:nba:501': SAVED(501) }, A = await tab({ st: store }), S = A.S;
+    onScreen(A, 501, store['pred:nba:501']);
+    await S.bgTick(); // (A reads BOS @ DAL and holds the rest in its queue — bgQueued says so to the other tabs)
+    const { body, doc } = stubDom(), B = await tab({ st: store, doc });
+    Object.assign(B.S.cur, { key: 'nba:501', gameId: 501, sport: 'nba', watch: { id: 501, sport: 'nba' }, game: liveOf(mkGame(501)), gameAt: Date.now(), preds: { pre: store['pred:nba:501'], live: null, half: null, live2: null }, data: store['pred:nba:501'], phase: 'done', step: '' });
+    B.S.mount(); B.S.view.open = true; B.S.view.board = GK; B.S.render(); // (B: the same game, started — its own look at the group queues nothing)
+    const G = { ...store[GK], k: GK }, st = T => T.S.boardGames(G).filter(g => !g.rec).map(g => g.state);
+    const q = store.bgQueued && store.bgQueued[S.TAB_ID], w0 = B.S.bgWatch(), b0 = st(B);
+    skew += 4 * 60000; // (A closed: its queue's mark not renewed for 4 minutes)
+    const w1 = B.S.bgWatch(), b1 = st(B);
+    check('another tab\'s queue: "waiting" while that tab holds it (bgQueued, renewed each minute); once that tab is gone (3 minutes without a word) "not read" — and the board there is drawn again', !!q && q.keys.join() === 'nba:503,nba:504,nba:508,nba:505'
+      && b0.length === 4 && b0.every(x => x === 'waiting') && b1.every(x => x === 'not read') && !w0 && w1 && !/>waiting</.test(body.innerHTML), { q, b0, b1, w0, w1 });
+    const C = await tab({ st: store }); onScreen(C, 501, store['pred:nba:501']);
+    const c0 = st(C), G2 = { ...G, g: { ...G.g, 'nba:505': { label: 'ORL @ ATL', start: Date.now() + 5 * 60000 } } }, c1 = C.S.boardGames(G2).find(g => g.key === 'nba:505').state;
+    check('…a tab with the group\'s own game on screen before its start (a reload: no queue yet): "waiting" — its next look at the group queues them; one now too close to its start: "not read — it started first"', c0.length === 4 && c0.every(x => x === 'waiting') && c1 === 'not read — it started first', { c0, c1 });
+  }
 
   // ---- 14. Real is read-only and gently: GET only, never more than two reads in flight; Claude and Edge get POSTs, nothing else
   const methods = new Set(ALL.flatMap(R => [...R.methods])), posts = ALL.flatMap(R => R.posts);

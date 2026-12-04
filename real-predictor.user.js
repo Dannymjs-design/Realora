@@ -10505,7 +10505,11 @@ Answer with the JSON object described by the response format.`;
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
         : /credit|billing|balance/i.test(m) ? 'Your Anthropic account is out of credit.' : m;
       render();
-    } finally { if (curRun && curRun.my === my) curRun = null; readBusyClear(); }
+    } finally {
+      if (curRun && curRun.my === my) curRun = null;
+      readBusyClear();
+      if (!curRun && !cur.key && cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; } // (1.28 review: a run given up when its page was left — no game on screen — never leaves the panel 'busy')
+    }
   }
   /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
    *  had finished stays counted in today's spend), the reading on screen before it stays (else "Reading cancelled"), and an automatic
@@ -10722,7 +10726,7 @@ Answer with the JSON object described by the response format.`;
   /*  (readingSteps). The board shows the best picks across a group.    */
   /* ================================================================== */
   // (the tick is its own interval — BG_TICK — never one of the strings the browser tests replace)
-  const BG_TICK = 60 * 1000, BG_LEASE = 3 * 60000, BG_REST = 15000, BG_KICK = 10000, SLATE_TTL = 20 * 60000, BG_NEAR = 15 * 60000;
+  const BG_TICK = 60 * 1000, BG_LEASE = 3 * 60000, BG_REST = 15000, BG_KICK = 10000, SLATE_TTL = 20 * 60000, BG_NEAR = 15 * 60000, BG_WAIT = 8 * 60000, BG_QFRESH = 3 * 60000;
   /** Real's US day of a moment (its day lists are by the US day): the date in the US East. */
   const easternDay = ms => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); } catch { return new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); } };
   const easternHour = ms => { try { const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(ms)); if (Number.isFinite(h)) return h % 24; } catch { /* below */ } return new Date(ms - 5 * 3600e3).getUTCHours(); };
@@ -10736,6 +10740,10 @@ Answer with the JSON object described by the response format.`;
   function readBusyMark() { if (Date.now() - busyAt < 10000) return; busyAt = Date.now(); gs('readBusy', { by: TAB_ID, at: busyAt }); }
   function readBusyClear() { if (!busyAt) return; busyAt = 0; const b = gv('readBusy', null); if (b && b.by === TAB_ID) gs('readBusy', null); }
   const otherTabBusy = () => { const b = gv('readBusy', null); return !!b && b.by !== TAB_ID && Date.now() - (+b.at || 0) < 30000; };
+  /** This tab reads for the game on screen: a reading of it under way (its run in flight, the phase busy) or a live check. (1.28 review: the
+   *  phase alone could outlive its run — one given up when its page was left returned with it still 'busy' — and the background then waited
+   *  for good, renewing its lease: no other tab could read in the background, and every tab's reviews waited.) */
+  const fgBusy = () => (cur.phase === 'busy' && !!curRun) || liveChecking;
 
   /* The lease: one Real tab reads in the background at a time — bgLease { by, at, key, step }, BG_LEASE long, renewed at each step (at most
    * every 15 s for the same step) and before each Claude call, re-checked just before it (the review's pattern), given back when the game
@@ -10809,7 +10817,8 @@ Answer with the JSON object described by the response format.`;
     return '';
   }
   /** Stops the background reading in this tab. why: 'opened' (it is the game on screen now), 'stopped' (Stop), 'nosign' (Real's sign-in
-   *  is gone), 'lease' (another tab reads in the background now), 'off' (a setting, the key or the budget says no). */
+   *  is gone), 'lease' (another tab reads in the background now), 'off' (a setting, the key or the budget says no), 'wait' (it waited
+   *  longer than BG_WAIT for the reads of the game on screen). */
   function bgAbort(why) { const r = BGQ.run; if (!r) return; if (!r.why) r.why = why; try { r.ctl.abort(); } catch { /* it stops at its next read */ } }
   /** Each step of a background reading: its lease renewed (another tab holding it: stop), Stop pressed in another tab, a setting or the key
    *  gone (the budget only before its Claude steps: one paid for is finished); the board drawn when the step's words change. */
@@ -10823,11 +10832,15 @@ Answer with the JSON object described by the response format.`;
   }
   /** A background read (collect()'s o.get): it waits, a second at a time, while this tab reads for the game on screen (a reading being made,
    *  a live check) or another tab's reading gathers (readBusy), then reads through realGetRaw — Real's limits as for every read (two in
-   *  flight, the spacing, 429's backoff). No sign-in: the reading stops ('cancelled' — not a crash; tried once more later). */
+   *  flight, the spacing, 429's backoff). No sign-in: the reading stops ('cancelled' — not a crash; tried once more later) — at once, also
+   *  while it waits (1.28 review: the game on screen waiting up to 4 minutes for Real's sign-in kept the lease meanwhile). A wait longer
+   *  than BG_WAIT stops it too ('wait': no attempt — the lease goes back, the game is tried again later). */
   async function bgGet(path, o = {}) {
-    const signal = o.signal || null, r = BGQ.run && BGQ.run.ctl.signal === signal ? BGQ.run : null, dead = () => !!(signal && signal.aborted);
-    while (cur.phase === 'busy' || liveChecking || otherTabBusy()) {
+    const signal = o.signal || null, r = BGQ.run && BGQ.run.ctl.signal === signal ? BGQ.run : null, dead = () => !!(signal && signal.aborted), from = Date.now();
+    while (fgBusy() || otherTabBusy()) {
       if (dead()) throw cancelErr();
+      if (!canRead()) { bgAbort('nosign'); throw cancelErr(); }
+      if (Date.now() - from > BG_WAIT) { bgAbort('wait'); throw cancelErr(); }
       if (r) bgStep(r);
       await Promise.race([sleep(1000), r ? r.dead : new Promise(() => {})]);
     }
@@ -10916,6 +10929,28 @@ Answer with the JSON object described by the response format.`;
     const G = gv(gk, null), keys = new Set((G && G.keys) || []);
     BGQ.queue = BGQ.queue.filter(j => j.group !== gk && !keys.has(j.key));
     if (BGQ.run && (BGQ.run.group === gk || keys.has(BGQ.run.key))) bgAbort('stopped');
+    bgQueueSync();
+  }
+  /* (1.28 review) Which games the tabs' queues hold — bgQueued { tab: { at, keys } }: written when this tab's queue changes and refreshed at
+   * each tick (a minute); an entry older than BG_QFRESH is a tab gone (closed, asleep). The board says "waiting" only for a game a reader
+   * holds — never for one nothing will read (a queue dropped when "games starting together" shut, a closed tab's). */
+  let bgQSig = '', bgQAt = 0;
+  function bgQueueSync() {
+    try {
+      const keys = BGQ.queue.map(j => j.key), sig = keys.join(), now = Date.now();
+      if (sig === bgQSig && (!keys.length || now - bgQAt < 50000)) return;
+      const m0 = gv('bgQueued', null), m = m0 && typeof m0 === 'object' ? m0 : {};
+      for (const k of Object.keys(m)) if (!m[k] || now - (+m[k].at || 0) > BG_QFRESH) delete m[k];
+      if (keys.length) m[TAB_ID] = { at: now, keys }; else delete m[TAB_ID];
+      gs('bgQueued', Object.keys(m).length ? m : null);
+      bgQSig = sig; bgQAt = now;
+    } catch { /* written at the next tick */ }
+  }
+  /** The games a reader holds now: this tab's queue, and the other tabs' (fresh). */
+  function bgQueuedKeys() {
+    const out = new Set(BGQ.queue.map(j => j.key)), m = gv('bgQueued', null), now = Date.now();
+    if (m && typeof m === 'object') for (const [by, e] of Object.entries(m)) if (by !== TAB_ID && e && now - (+e.at || 0) <= BG_QFRESH && Array.isArray(e.keys)) e.keys.forEach(k => out.add(String(k)));
+    return out;
   }
 
   /** The games starting with this one (within 15 minutes either way) on Real's day list (slimmed): `keys` — the group: this game first,
@@ -10964,6 +10999,17 @@ Answer with the JSON object described by the response format.`;
     gs(gk, { sport: w.sport, start: gStart, keys, g: Object.fromEntries(Object.entries(info).filter(([k]) => keys.includes(k))), at: Date.now() });
     bgGroupsAt = 0;
     for (const j of T.queue) if (!BGQ.queue.some(q => q.key === j.key)) BGQ.queue.push({ ...j, group: gk, groupStart: gStart });
+  }
+  /** (1.28 review) The group's games this tab's next look at its group would queue (bgFind's terms: the game on screen is the group's own
+   *  game, before its start, with its pre-game reading; the group's 8 counted as bgFind counts them) — a set of keys. */
+  function bgWouldFind(G, reads = bgReadAll()) {
+    const w = cur.watch, g = cur.game, none = new Set();
+    if (!G || !G.k || !w || !g || String(g.id) !== String(w.id) || cur.offPage || !SLATE_SPORTS.includes(w.sport) || isLive(g) || isEnded(g) || !cur.preds || !cur.preds.pre) return none;
+    const start = Date.parse(g.dateTime || '') || 0;
+    if (!start || start <= Date.now() || G.k !== `bgGroup:${w.sport}:${Math.round(start / 60000)}`) return none;
+    const taken = new Set([...Object.keys(reads).filter(k => reads[k] && reads[k].group === G.k), ...BGQ.queue.filter(j => j.group === G.k).map(j => j.key)]);
+    const games = (G.keys || []).filter(k => String(k).split(':')[0] === w.sport).map(k => ({ id: String(k).split(':')[1], start: +((G.g && G.g[k] && G.g[k].start) || 0) }));
+    return new Set(bgTogether(games, w.sport, w.id, start, Date.now(), bgMay, taken).queue.map(j => j.key));
   }
   /** The next game of the queue still to read — dropped: a stopped group's, one read or taken meanwhile, one too close to its start now
    *  (never in-game: marked "started first"). */
@@ -11112,7 +11158,7 @@ Answer with the JSON object described by the response format.`;
       if (Date.now() < BGQ.restUntil || bgRestElsewhere() || bgBackoffNow()) return null; // (the pause between two games — this tab's or another's —, or a failure's)
       bgPrune();
       if (!keyNow() || !canRead() || !setNow('auto')) return null;
-      if (cur.phase === 'busy' || liveChecking || otherTabBusy() || bgLeaseOther()) return null;
+      if (fgBusy() || otherTabBusy() || bgLeaseOther()) return null;
       bgPicking = true;
       let job = null;
       try {
@@ -11120,9 +11166,11 @@ Answer with the JSON object described by the response format.`;
         if (!job && !BGQ.queue.length && !bgGate('learn')) job = await bgNextLearn();
       } finally { bgPicking = false; }
       if (!job) return null;
-      if (BGQ.run || cur.phase === 'busy' || liveChecking || bgLeaseOther()) { if (job.src === 'together') BGQ.queue.unshift(job); return null; } // (the game on screen came first meanwhile: next time)
+      if (BGQ.run || fgBusy() || bgLeaseOther()) { if (job.src === 'together') BGQ.queue.unshift(job); return null; } // (the game on screen came first meanwhile: next time)
+      bgQueueSync();
       return await bgReadOne(job);
     } catch (e) { noteOnce('The background reader crashed', errLine(e)); return null; }
+    finally { bgQueueSync(); } // (what this tab's queue holds, for the other tabs' boards — refreshed each tick)
   }
   /** The background reader looks soon (10 s on — the game on screen first): after the game on screen's pre-game reading is shown or saved,
    *  when Real's sign-in comes back, when a setting changes. */
@@ -11138,7 +11186,8 @@ Answer with the JSON object described by the response format.`;
       const G = view.board ? gv(view.board, null) : view.tab === 'team' && cur.data ? bgGroupOf(cur.key) : null;
       if (!G || !Array.isArray(G.keys)) { bgSeen = ''; return false; }
       const l = bgLease(), reads = bgReadAll(), live = !!l && Date.now() - (+l.at || 0) < BG_LEASE;
-      const sig = JSON.stringify([view.board || cur.key, live ? [l.by, l.key, l.step] : null, G.keys.map(k => { const [sp, id] = k.split(':'), b = reads[k]; return [b && b.st, b && b.why, (gv(cacheKey(sp, id), null) || {}).at || 0]; })]);
+      const sig = JSON.stringify([view.board || cur.key, live ? [l.by, l.key, l.step] : null, G.keys.map(k => { const [sp, id] = k.split(':'), b = reads[k]; return [b && b.st, b && b.why, (gv(cacheKey(sp, id), null) || {}).at || 0]; }),
+        boardGames({ ...G, k: G.k || view.board }).map(g => g.state)]); // (and each game's state: another tab's queue taken up or gone, ⚙ shut or open again there)
       if (sig === bgSeen) return false;
       const first = !bgSeen; bgSeen = sig;
       if (first) return false;
@@ -11162,11 +11211,16 @@ Answer with the JSON object described by the response format.`;
   let bgPathsAt = 0, bgPathsC = {};
   /** The address of each game Real's pages were seen with (paths): a game's label links to it only then. */
   const bgPaths = () => { if (Date.now() - bgPathsAt > 5000) { bgPathsAt = Date.now(); bgPathsC = {}; for (const [p, h] of Object.entries(gv('paths', {}) || {})) if (h && h.sport && h.id != null && /^\/[A-Za-z0-9]{8,16}$/.test(p)) bgPathsC[`${h.sport}:${h.id}`] = p; } return bgPathsC; };
+  /** (1.28 review) Why the board's unread games won't be read while "games starting together" is shut (bgGate's reasons). */
+  const BG_OFF_TXT = { 'no key': 'no API key in ⚙', 'key refused': 'the API key was refused', 'automatic readings off': 'automatic readings are off', 'games starting together off': 'turned off in ⚙', budget: "most of today's budget is spent" };
   /** A group's games: each with its newest reading (the pre-game one before the start; once started, the newest slot), or its state — being
-   *  read in the background (here or in another tab), not read before it started, stopped (Stop, here or in another tab: one that started
-   *  before it was pressed still "started first"), not read, or waiting. */
+   *  read in the background (here or in another tab), not read before it started (or too close to its start to be read now), stopped (Stop,
+   *  here or in another tab: one that started before it was pressed still "started first"), not read and why when "games starting together"
+   *  is shut (⚙, automatic readings, the key, the budget), waiting — only while a reader holds it (a tab's queue, or this tab's next look
+   *  at its group) — else not read. */
   function boardGames(G) {
     const now = Date.now(), lease = bgLease(), reads = bgReadAll(), stopAt = G && G.k ? +bgStoppedAll()[G.k] || (BGQ.stopped.has(G.k) ? now : 0) : 0;
+    const gate = bgGate('together', { sign: false }), held = gate ? new Set() : bgQueuedKeys(), would = gate ? new Set() : bgWouldFind(G, reads);
     return ((G && G.keys) || []).map(key => {
       const [sport, id] = key.split(':'), P = loadPreds(cacheKey(sport, id)), info = (G.g && G.g[key]) || {}, last = latestRec(P);
       const start = Date.parse((P.pre && P.pre.start) || (last && last.start) || '') || +info.start || 0;
@@ -11174,7 +11228,10 @@ Answer with the JSON object described by the response format.`;
       const here = !!(BGQ.run && BGQ.run.key === key), there = !here && !!lease && lease.key === key && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE;
       const state = rec ? '' : here || there ? 'reading…' : (start && start <= (stopAt || now)) || (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) ? 'not read — it started first'
         : stopAt || (br && br.st === 'skipped' && br.why === 'stopped') ? 'not read — stopped'
-        : br && (br.st === 'skipped' || (br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2))) ? 'not read' : 'waiting';
+        : br && (br.st === 'skipped' || (br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2))) ? 'not read'
+        : gate ? `not read — ${BG_OFF_TXT[gate] || gate}`
+        : start && start - now < 8 * 60000 ? 'not read — it started first' // (too close to its start: the background never takes it up now)
+        : held.has(key) || would.has(key) ? 'waiting' : 'not read';
       return { key, sport, id, start, rec, label: (rec && rec.label) || info.label || key, state, step: here ? BGQ.run.step : there ? String(lease.step || '') : '' };
     });
   }
