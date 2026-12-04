@@ -37,7 +37,7 @@
     'claude-haiku-5-5': { label: 'Haiku 5.5 (cheapest)', inUsd: 0.10, outUsd: 0.50, bigAt: 100000, bigIn: 0.50, bigOut: 2.50 }, // a prompt past 100k tokens is billed at the higher rate
     'claude-opus-5-5': { label: 'Opus 5.5 (smartest, priciest)', inUsd: 4, outUsd: 20 },
   };
-  const DEFAULTS = { apiKey: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4 }; // (1.28: together / learnAuto / learnPerDay — the background reader)
+  const DEFAULTS = { apiKey: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   const gs = (k, v) => { try { GM_setValue(k, v); } catch { /* ignore */ } };
   const settings = Object.assign({}, DEFAULTS, gv('settings', {}));
@@ -133,7 +133,7 @@
     diagMergeIn();
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
-      `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}`,
+      `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}`,
       (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
@@ -665,14 +665,14 @@
   }
   /** Can the panel read Real now: a sign-in heard from Real's page, or Real's own reader. */
   const canRead = () => !!appHeaders || !!realClient();
-  async function realGetApp(path, fn, tries = 0, signal = null) {
+  async function realGetApp(path, fn, tries = 0, signal = null, gap = 200) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     if (signal && signal.aborted) throw cancelErr();
     const free = await takeSlot(); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX)
     let unhook = () => {};
     try {
       if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
-      await throttle();
+      await throttle(gap);
       if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
       netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
       let timedOut = false;
@@ -689,7 +689,7 @@
       if (st === 429) {
         if (tries >= 3) { note('Real rate limit', pat); return null; }
         const wait = 1500 * 2 ** tries; nextSlot = Math.max(nextSlot, Date.now() + wait); free(); await sleep(wait); // (the slot is given back for the wait)
-        return realGetApp(path, fn, tries + 1, signal);
+        return realGetApp(path, fn, tries + 1, signal, gap);
       }
       if (st === 401 || st === 403) {
         pageNet.refused++; pageNet.lastRefused = Date.now(); clientNo.add(pat);
@@ -713,9 +713,9 @@
   }
   /** (1.28) `signal`: a reading's Cancel — a read not sent yet never goes, one in flight is stopped at once (its slot given back) and
    *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
-  async function realGetRaw(path, { retry = true, tries = 0, signal = null } = {}) {
+  async function realGetRaw(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
-    if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal); } // (no sign-in heard: Real's own reader)
+    if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal, gap); } // (no sign-in heard: Real's own reader)
     if (!appHeaders) await waitForFreshHeaders(12000);
     if (signal && signal.aborted) throw cancelErr();
     if (!appHeaders) throw new Error('no-headers');
@@ -724,7 +724,7 @@
     let unhook = () => {};
     try {
       if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
-      await throttle();
+      await throttle(gap);
       if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
       // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
       netTally('GET', new URL(API).host);
@@ -741,7 +741,7 @@
         const wait = after > 0 ? Math.min(after * 1000, 15000) : 1500 * 2 ** tries;
         nextSlot = Math.max(nextSlot, Date.now() + wait); // everyone waits, not just this request
         free(); await sleep(wait);
-        return realGetRaw(path, { retry, tries: tries + 1, signal });
+        return realGetRaw(path, { retry, tries: tries + 1, signal, gap });
       }
       if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
       // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
@@ -762,7 +762,7 @@
         free(); // (the slot is given back for the wait; the retry takes one again)
         if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
         else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
-        return realGetRaw(path, { retry: false, tries, signal });
+        return realGetRaw(path, { retry: false, tries, signal, gap });
       }
       if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
       if (signOkWith !== used) okPats = new Set();
@@ -805,6 +805,27 @@
   const DVP_GAMES = 10;      // recent games per team read to work out defense vs each position
   const FLOW_GAMES = 20;     // games per team (this season + last) read minute by minute for GAME FLOW
   const SPLIT_PLAYERS = 12;  // players who get home/away and vs-this-opponent splits (prop players first)
+  /* (1.28) A deep pre-game reading (readPlan): made DEEP_LEAD or more before the start, it reads more of each side's past from Real — the
+   * same endpoints, spaced further apart (gap), still two at a time — and lets Claude think longer. One table for all of it: boxes a side
+   * (dvp), games minute by minute (flow), play by play (pbp; baseball pbpMore), players' splits, key players (keyPlus a side, keyMax in
+   * all; golf golfKey), head-to-head boxes, tennis matches, UFC boxes, MLB hitters' batted balls; seed: the league pool read before Claude. */
+  const DEEP_LEAD = 90 * 60e3;
+  const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 350 };
+  const DEEP_TIMEOUT = 30 * 60000; // a deep reading's Claude calls: 30 minutes each (a standard one's: 8)
+  const DEEP_COST = { 'claude-sonnet-5-5': 1.2, 'claude-opus-5-5': 2.4, 'claude-haiku-5-5': 0.1 }; // what the budget gate counts a deep reading at ($)
+  /** (1.28) How a reading is made → { deep, mode: 'deep' | 'standard', why, lead (ms to the start) }. Deep: a pre-game reading (o.kind, 'pre'
+   *  by default) of a game not started, whose start is DEEP_LEAD or more away, with ⚙'s `deep` on and — for an automatic reading — room left
+   *  in the day's budget for it (o.share: the part of the budget the caller may use, the background's 0.85); else standard. A Predict /
+   *  Refresh (o.force) may go deep whatever the budget. Never in-game: an in-game reading is made exactly as before. */
+  function readPlan(game, o = {}) {
+    const lead = (Date.parse((game && game.dateTime) || '') || 0) - Date.now(), std = why => ({ deep: false, mode: 'standard', why, lead });
+    if ((o.kind || 'pre') !== 'pre' || !game || isLive(game) || isEnded(game)) return std('in-game');
+    if (setNow('deep') === false) return std('off');
+    if (!(lead >= DEEP_LEAD)) return std('soon');
+    const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5';
+    if (!o.force && spend() + (DEEP_COST[model] ?? 1.2) > (+settings.dailyBudget || 0) * (o.share ?? 1)) return std('budget');
+    return { deep: true, mode: 'deep', why: 'far', lead };
+  }
   const BRIEF_MAX = 600000;  // characters (~170k tokens; every model here reads 1M). Nothing is cut to save cost: only a briefing past this loses the tail of its player logs, and that is noted in the problem log
 
   /* ---------- game flow from Real's momentum feed (score at every point of the game, who was pushing, scoring times) */
@@ -6689,9 +6710,55 @@ Answer with the JSON object described by the response format.`;
   /** Older answers stored stats as { label: value }; new ones as [{ stat, value }]. The panel takes either. */
   const statsOf = s => (Array.isArray(s) ? Object.fromEntries(s.filter(x => x && x.stat).map(x => [x.stat, x.value])) : s || {});
 
+  /** (1.28) A streamed answer (stream: true — a deep reading's calls) rebuilt from the SSE text Tampermonkey hands over at the end →
+   *  { content, usage, stop_reason, stop_details }, or null when the text isn't a stream (an error answered as plain JSON). The usage of
+   *  message_start and message_delta merged (the input there, the output here); text, tool input (input_json_delta → partial_json, parsed
+   *  into `input` once whole), thinking and signature deltas added up per block. An `error` event throws as that call's error would have
+   *  come: an overload as 529, a rate limit as 429, else 500. A stream that ends without its stop_reason was cut off on the way. */
+  function sseMessage(text) {
+    const s = String(text || '');
+    if (!/^\s*(event|data):/m.test(s)) return null;
+    let msg = null;
+    const blocks = [];
+    for (const chunk of s.split(/\r?\n\r?\n/)) {
+      const data = chunk.split(/\r?\n/).filter(l => l.startsWith('data:')).map(l => l.slice(5).replace(/^ /, '')).join('\n');
+      if (!data.trim()) continue;
+      let ev;
+      try { ev = JSON.parse(data); } catch { continue; } // (an event cut off at the end: the stop_reason check below catches it)
+      if (!ev || typeof ev !== 'object') continue;
+      if (ev.type === 'error') {
+        const t = ev.error && ev.error.type, e = new Error((ev.error && ev.error.message) || 'Claude API error (stream)');
+        e.status = t === 'overloaded_error' ? 529 : t === 'rate_limit_error' ? 429 : 500; e.stream = true; throw e;
+      }
+      if (ev.type === 'message_start') msg = { ...(ev.message || {}), content: [] };
+      else if (ev.type === 'content_block_start') blocks[ev.index] = { ...(ev.content_block || {}) };
+      else if (ev.type === 'content_block_delta') {
+        const b = blocks[ev.index] || (blocks[ev.index] = { type: 'text', text: '' }), d = ev.delta || {};
+        if (d.type === 'text_delta') b.text = (b.text || '') + (d.text || '');
+        else if (d.type === 'input_json_delta') b.partial_json = (b.partial_json || '') + (d.partial_json || '');
+        else if (d.type === 'thinking_delta') b.thinking = (b.thinking || '') + (d.thinking || '');
+        else if (d.type === 'signature_delta') b.signature = (b.signature || '') + (d.signature || '');
+      } else if (ev.type === 'message_delta') {
+        if (!msg) msg = { content: [] };
+        const d = ev.delta || {};
+        if (d.stop_reason !== undefined) msg.stop_reason = d.stop_reason;
+        const sd = d.stop_details !== undefined ? d.stop_details : ev.stop_details;
+        if (sd !== undefined) msg.stop_details = sd;
+        msg.usage = { ...(msg.usage || {}) };
+        for (const [k, v] of Object.entries(ev.usage || {})) if (v != null) msg.usage[k] = v;
+      }
+    }
+    if (!msg) return null;
+    msg.content = blocks.filter(Boolean).map(b => { if (b.partial_json == null) return b; try { return { ...b, input: JSON.parse(b.partial_json || '{}') }; } catch { return b; } });
+    return msg;
+  }
+  const retryAfterOf = r => { const m = /^retry-after:\s*(\d+(?:\.\d+)?)\s*$/mi.exec(String((r && r.responseHeaders) || '')); return m ? +m[1] : 0; };
   /** One call to Claude. (1.28) `signal`: the reading's Cancel — the request is aborted (Tampermonkey's handle; a stand-in may give
-   *  none) and the call rejects with 'cancelled'; never sent when the reading was cancelled already. The review passes none. */
-  function callClaude(body, signal = null) {
+   *  none) and the call rejects with 'cancelled'; never sent when the reading was cancelled already. The review passes none.
+   *  (1.28) `o`: a deep reading's calls — `timeout` (DEEP_TIMEOUT), `onprogress` (what has come of a streamed answer so far, if
+   *  Tampermonkey hands it over — only a progress line ever uses it). A body with stream: true is read from its SSE text (sseMessage).
+   *  The error a call fails with says why: `status` (and `retryAfter`, a 429's), `network`, `timeout` — claudeJson's retries go by them. */
+  function callClaude(body, signal = null, o = {}) {
     return new Promise((resolve, reject) => {
       if (signal && signal.aborted) { reject(cancelErr()); return; }
       netTally('POST', 'api.anthropic.com');
@@ -6703,17 +6770,20 @@ Answer with the JSON object described by the response format.`;
         url: 'https://api.anthropic.com/v1/messages',
         headers: { 'content-type': 'application/json', 'x-api-key': keyNow(), 'anthropic-version': '2023-06-01' },
         data: JSON.stringify(body),
-        timeout: 480000,
+        timeout: o.timeout || 480000,
+        ...(o.onprogress ? { onprogress: r => { try { o.onprogress(r); } catch { /* only a progress line */ } } } : {}),
         onload: r => {
           off();
           let j = null;
-          try { j = JSON.parse(r.responseText); } catch { /* below */ }
-          if (r.status !== 200 || !j) { const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; return reject(e); }
+          if (body && body.stream && r.status === 200) { try { j = sseMessage(r.responseText); } catch (e) { return reject(e); } } // (an error event in the stream)
+          if (!j) try { j = JSON.parse(r.responseText); } catch { /* below */ }
+          if (r.status !== 200 || !j) { const e = new Error((j && j.error && j.error.message) || `Claude API error ${r.status}`); e.status = r.status; e.retryAfter = retryAfterOf(r); if (!r.status) e.network = true; return reject(e); }
+          if (body && body.stream && !j.stop_reason) { const e = new Error('Claude\'s answer was cut off on the way'); e.network = true; e.inFlight = true; return reject(e); } // (billed as far as it came)
           try { if (gradingOff || gv('gradingOffKey', '')) { gradingOff = null; gs('gradingOffKey', ''); } } catch { /* reviews resume at the next round */ } // the key works: reviews aren't paused any more
           resolve(j);
         },
-        onerror: () => { off(); reject(new Error('Could not reach the Claude API')); },
-        ontimeout: () => { off(); reject(new Error('Claude took too long — try Refresh')); },
+        onerror: () => { off(); const e = new Error('Could not reach the Claude API'); e.network = true; reject(e); },
+        ontimeout: () => { off(); const e = new Error('Claude took too long — try Refresh'); e.timeout = true; if (body && body.stream) e.inFlight = true; reject(e); }, // (1.28: a streamed call cut off at its 30 minutes may be billed for its input)
         onabort: () => { off(); reject(cancelErr(true)); },
       });
     });
@@ -6869,21 +6939,69 @@ Answer with the JSON object described by the response format.`;
   /** (1.28) What a Claude call cut off in flight may still be billed: its input, at ~3.5 characters a token (BRIEF_MAX's "600000 chars
    *  ≈ 170k tokens"), at the model's rate for a prompt that size. Nothing for its answer, which never came. */
   const inputCostEst = (body, model) => { const m = MODELS[model] || MODELS['claude-sonnet-5-5'], tok = JSON.stringify(body || {}).length / 3.5; return (tok * (m.bigAt && tok > m.bigAt ? m.bigIn : m.inUsd)) / 1e6; };
+  /** (1.28) The highest effort a deep reading asks of a model: its reading step's xhigh is high on Haiku (the docs list xhigh for Haiku 5.5
+   *  too; high is the choice made for it). Sonnet 5.5 and Opus 5.5 take xhigh. */
+  const EFFORT_TOP = { 'claude-haiku-5-5': 'high' };
+  const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
+  const effortFor = (model, lvl) => { const top = EFFORT_TOP[model]; return top && EFFORT_ORDER.indexOf(lvl) > EFFORT_ORDER.indexOf(top) ? top : lvl; };
+  const CLAUDE_RETRY = new Set([429, 500, 502, 503, 504, 529]); // (overloaded, rate-limited, Anthropic's own errors — never a 400 / 401 / 403 / 404 / 413)
+  /** A wait a Cancel cuts short ('cancelled'). */
+  const sleepFor = (ms, signal) => new Promise((res, rej) => {
+    if (signal && signal.aborted) { rej(cancelErr()); return; }
+    let t = 0;
+    const ab = () => { try { clearTimeout(t); } catch { /* gone */ } rej(cancelErr()); };
+    t = setTimeout(() => { if (signal) signal.removeEventListener('abort', ab); res(); }, ms);
+    if (signal) signal.addEventListener('abort', ab, { once: true });
+  });
   /** One structured-output call (falls back to plain JSON if the schema isn't accepted). (1.28) Its cost goes to today's spend as soon as
    *  it returns — a step that finished before a Cancel, or before the reading failed, stays counted — and a call a Cancel cut off in flight
-   *  adds the estimate of its input (inputCostEst). The review counts its own calls. */
-  async function claudeJson(system, user, schema, hint, maxTokens, signal = null) {
+   *  adds the estimate of its input (inputCostEst). The review counts its own calls.
+   *  (1.28) `o` — a deep reading's calls only (a standard or in-game reading's request is exactly as before): `effort` (in output_config,
+   *  beside format; effortFor caps it per model), `stream` (stream: true, read from the SSE text), `timeout`, `onprogress`, `retries` (on
+   *  429 / 5xx / 529, no answer or a stream cut off: after 5 s, then 20 s — a 429's retry-after up to 60 s; never on a refusal, a 4xx, a
+   *  timeout or a Cancel; each attempt that may be billed is counted), `what` ('read' / 'check' / 'picks', for the words), `onRetry`.
+   *  A 400 drops only the part it refused: the effort (named in the message), else the format — never both for one refusal. A refusal
+   *  (stop_reason 'refusal') is named ("Claude declined …") and noted with its category, never retried. */
+  async function claudeJson(system, user, schema, hint, maxTokens, signal = null, o = {}) {
     const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5';
-    const base = { model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] };
-    const call = async b => { try { return await callClaude(b, signal); } catch (e) { if (e && e.inFlight) addSpend(inputCostEst(b, model)); throw e; } };
-    let j;
-    try { j = await call({ ...base, output_config: { format: { type: 'json_schema', schema } } }); }
-    catch (e) { if (e.status !== 400 || !/output_config|format|schema|json/i.test(e.message)) throw e; note('Structured output refused, used plain JSON', `${settings.model}: ${e.message}`); j = await call({ ...base, system: system + '\n\n' + hint }); }
+    const base = { model, max_tokens: maxTokens, ...(o.stream ? { stream: true } : {}), system, messages: [{ role: 'user', content: user }] };
+    const copts = o.timeout || o.onprogress ? { timeout: o.timeout, onprogress: o.onprogress } : undefined;
+    const call = async b => {
+      for (let t = 0; ; t++) {
+        try { return await callClaude(b, signal, copts); }
+        catch (e) {
+          if (e && e.inFlight) addSpend(inputCostEst(b, model));
+          if (t >= (+o.retries || 0) || isCancel(e) || (signal && signal.aborted) || e.timeout || !(CLAUDE_RETRY.has(+e.status) || e.network)) throw e;
+          const wait = +e.status === 429 && e.retryAfter > 0 ? Math.min(60000, e.retryAfter * 1000) : t ? 20000 : 5000;
+          noteOnce('Claude call retried', `${e.status || 'no answer'}${o.what ? ` (${o.what})` : ''} — asked again in ${Math.round(wait / 1000)} s`);
+          if (o.onRetry) { try { o.onRetry(t + 1, wait); } catch { /* only words */ } }
+          await sleepFor(wait, signal);
+        }
+      }
+    };
+    let useFormat = true, effort = o.effort ? effortFor(model, o.effort) : null, j;
+    for (;;) {
+      const oc = { ...(useFormat ? { format: { type: 'json_schema', schema } } : {}), ...(effort ? { effort } : {}) };
+      const body = { ...base, ...(useFormat ? {} : { system: system + '\n\n' + hint }), ...(Object.keys(oc).length ? { output_config: oc } : {}) };
+      try { j = await call(body); break; }
+      catch (e) {
+        const msg = String((e && e.message) || '');
+        if (!e || e.status !== 400) throw e;
+        if (effort && /effort/i.test(msg)) { note('Effort level refused', `${model} ${effort}: ${msg}`); effort = null; continue; } // (only the effort goes — the schema stays)
+        if (useFormat && /output_config|format|schema|json/i.test(msg)) { note('Structured output refused, used plain JSON', `${settings.model}: ${msg}`); useFormat = false; continue; } // (only the format goes — the effort stays)
+        throw e;
+      }
+    }
     const text = (j.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
     const u = j.usage || {}, m = MODELS[model], big = m.bigAt && (u.input_tokens || 0) > m.bigAt;
     const cost = ((u.input_tokens || 0) * (big ? m.bigIn : m.inUsd) + (u.output_tokens || 0) * (big ? m.bigOut : m.outUsd)) / 1e6;
     addSpend(cost);
-    return { json: parseJson(text), cost, model, truncated: j.stop_reason === 'max_tokens' };
+    if (j.stop_reason === 'refusal') { // (1.28) Claude declined: said so, never retried
+      const cat = j.stop_details && typeof j.stop_details === 'object' ? j.stop_details.category : null;
+      note('Claude declined', `${model}${o.what ? ` · ${o.what}` : ''}${cat ? ` · ${cat}` : ''}`);
+      const e = new Error(o.what === 'picks' ? 'Claude declined to make picks for this game.' : o.what === 'check' ? 'Claude declined to check the reading.' : 'Claude declined to read this game.'); e.refusal = true; e.cost = cost; throw e;
+    }
+    return { json: parseJson(text), cost, model, truncated: j.stop_reason === 'max_tokens', ...(effort ? { effort } : {}) };
   }
 
   /** Two steps: (1) a reading of the game made without any odds or lines, (2) picks against Real's lines from that fixed reading.
@@ -10052,6 +10170,7 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">Model</div>
       <select data-set="model">${Object.entries(MODELS).map(([k, m]) => `<option value="${k}" ${settings.model === k ? 'selected' : ''}>${esc(m.label)} — $${m.inUsd}/$${m.outUsd} per M tokens</option>`).join('')}</select>
       <label class="chk"><input type="checkbox" data-set="auto" ${settings.auto ? 'checked' : ''}> Predict automatically when I open a game</label>
+      <label class="chk"><input type="checkbox" data-set="deep" ${settings.deep !== false ? 'checked' : ''}> Take longer on pre-game readings when the game is 90+ minutes away — reads more of each side's past games and lets Claude think longer</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>
@@ -10163,7 +10282,7 @@ Answer with the JSON object described by the response format.`;
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
-    if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
+    if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
   }
 
   /** ⚙'s Edge address or key changed (1.25): saved under 'edge', the key checked for Edge's shape and the field emptied again. */
