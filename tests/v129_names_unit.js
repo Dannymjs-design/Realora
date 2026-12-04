@@ -28,7 +28,7 @@ const S = load(['keyed', 'kNames', 'ky', 'brief', 'READING_SYSTEM', 'PICKS_SYSTE
 // (Real's shapes, as collect() builds d.names: the key, Real's team-page name — the full name in US sports, "Washington Wizards", the club's
 // own in soccer, "Everton" —, its city, "city name" when the name doesn't hold the city, then the game's own names: "Wizards")
 const NBA = { a: ['IND', 'Indiana Pacers', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland Cavaliers', 'Cleveland', 'Cavaliers'] };
-const CBB = { a: ['IU', 'Indiana Hoosiers', 'Indiana', 'Hoosiers'], h: ['PUR', 'Purdue Boilermakers', 'Purdue', 'Boilermakers'] };
+const CBB = { a: ['IU', 'Indiana Hoosiers', 'Indiana'], h: ['PUR', 'Purdue Boilermakers', 'Purdue'] }; // (1.29, final review: Real's shape — the game object names the school, "Indiana", never the nickname)
 const NHL = { a: ['LA', 'Los Angeles Kings', 'Los Angeles', 'Kings'], h: ['ANA', 'Anaheim Ducks', 'Anaheim', 'Ducks'] };
 const LAX = { a: ['LAL', 'Los Angeles Lakers', 'Los Angeles', 'Lakers'], h: ['LAC', 'Los Angeles Clippers', 'Los Angeles', 'Clippers'] };
 const SOC = { a: ['FUL', 'Fulham', 'London', 'London Fulham'], h: ['TOT', 'Tottenham Hotspur', 'London', 'London Tottenham Hotspur', 'Tottenham', 'Spurs'] };

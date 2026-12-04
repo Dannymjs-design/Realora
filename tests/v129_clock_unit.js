@@ -73,7 +73,7 @@ const D = iso => Date.parse(iso);
   { const gm = o => {
       const u = o.url;
       if (u === 'https://api-web.nhle.com/v1/score/2026-12-03') return answer(o, FX.nhl_score, { age: 7 });
-      if (u === 'https://api-web.nhle.com/v1/gamecenter/2026020458/landing') return answer(o, FX.nhl_landing, { age: 0 }); // (fresh — the test runs both rounds within a second)
+      if (u === 'https://api-web.nhle.com/v1/gamecenter/2026020458/landing') return answer(o, { ...FX.nhl_landing, clock: { ...FX.nhl_landing.clock, secondsRemaining: 268, timeRemaining: '04:28' } }, { age: 0 }); // (fresh — the test runs both rounds within a second: the clock 7 s on from the day list's snapshot, 7 s old — 1.29 final review: a running clock where the last running one stood is a frozen feed, never news)
       if (u === 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard?dates=20261203') return answer(o, FX.espn_nhl);
       if (u === 'https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/scoreboard/401892853') return answer(o, FX.espn_nhl.events.find(e => e.id === '401892853'));
       reqs.push(o); o.onerror({ status: 0 }); return { abort() {} };
