@@ -123,7 +123,10 @@
   // cookies, no headers of the panel's, nothing of yours, Real's or the reading's — and is allowed too.)
   const EXT_HOSTS = { nhl: 'api-web.nhle.com', espn: 'site.api.espn.com', nba: 'cdn.nba.com' };
   const extHostSet = new Set(Object.values(EXT_HOSTS).map(h => `GET ${h}`));
-  const netOk = tally => Object.keys(tally || {}).every(k => k === 'GET web.realapp.com' || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}` || extHostSet.has(k));
+  // (1.30: a read through Real's own reader on a page Real hasn't signed in goes to Real's signed-out server, mobileweb.realapp.com —
+  // still a GET to Real, counted as such by realGetApp; it used to make the report and the 🔧 view shout "⚠ SOMETHING OTHER THAN GET".)
+  const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
+  const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}` || extHostSet.has(k));
   const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
   const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}`;
   const diagOnce = new Set();
