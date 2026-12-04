@@ -20,7 +20,7 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'{"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":3,"open":true,"pinned":true}}');
     window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=JSON.parse(sessionStorage.getItem('calls')||'[]');
-    window.GM_xmlhttpRequest=o=>{const body=JSON.parse(o.data);const live=/IN PROGRESS|LIVE GAME/.test(body.messages[0].content);window.__calls.push(live?'live':'pre');sessionStorage.setItem('calls',JSON.stringify(window.__calls));
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ const body=JSON.parse(o.data);const live=/IN PROGRESS|LIVE GAME/.test(body.messages[0].content);window.__calls.push(live?'live':'pre');sessionStorage.setItem('calls',JSON.stringify(window.__calls));
       setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(${'${'}JSON.stringify(pred('pre'))${'}'})}]})}),300)};`.replace('${JSON.stringify(pred(\'pre\'))}', JSON.stringify(pred('pre'))));
   await p.evaluateOnNewDocument(script);
   const calls=()=>p.evaluate(()=>window.__calls);
@@ -35,7 +35,7 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   await step('B live 0-0 at 30\'',{status:'inprogress',period:1,periodName:'H1',timeRemainingMinutes:15,awayTeamScore:0,homeTeamScore:0},99,14000);
   await step('C goal 1-0 (1st half)',{awayTeamScore:1},4);
   await step('D still 1-0',{},99,7000);
-  await step('E halftime (2nd half starts)',{period:2,periodName:'H2',timeRemainingMinutes:44},6);
+  await step('E halftime (2nd half starts)',{period:2,periodName:'H2',timeRemainingMinutes:46},6); // (1.29: soccer's clock is the minute of the match — 44 in the 2nd half reads as 89' (fracLeft), where no automatic reading starts now: lateNoAuto)
   await step('F goal 2-0',{awayTeamScore:2},8);
   await step('G goal 2-1',{homeTeamScore:1},10);
   await step('H goal 3-1 (cap of 3 reached)',{awayTeamScore:3},99,9000);

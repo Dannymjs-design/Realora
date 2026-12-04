@@ -83,7 +83,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   const rRec = recOf({ ...red.pred, player_props: [], player_projections: [] });
   { const W = S.winnerShown(rRec), h = showRec(rRec), tl = tileOf(h);
     check('winnerShown, pre-game, a 55% winner: the row closest to a plain win at the red line or above — the made line CHI +6.5 75%', W.kind === 'row' && W.txt === 'CHI +6.5' && W.c === 75, W);
-    check('…the Winner tile shows it in its own colour, with a dim line in words — "Chicago Bulls to win: a coin flip", no red number', /CHI \+6\.5 <span class="g-c">75%<\/span><div class="ts">Chicago Bulls to win: a coin flip/.test(tl) && !/55%/.test(tl), txtOf(tl));
+    check('…the Winner tile shows it in its own colour, with a dim line in words — "CHI to win: a coin flip" (1.29: the winner "Chicago Bulls" by its key), no red number', /CHI \+6\.5 <span class="g-c">75%<\/span><div class="ts">CHI to win: a coin flip/.test(tl) && !/55%/.test(tl), txtOf(tl));
     S.view.open = true;
     check('…the head reads "CHI +6.5 75% · <projected score>"', /<b>CHI \+6\.5 75% · MIL 113 - CHI 118<\/b>/.test(String(S.headHtml())), txtOf(S.headHtml())); }
   { const liveG = { ...nbaGame, status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 47 }, tl = tileOf(showRec(rRec, liveG));

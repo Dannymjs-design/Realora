@@ -58,7 +58,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'null')||STORE_J; window.__asked=JSON.parse(sessionStorage.getItem('asked')||'[]');
     window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store);
-    window.GM_xmlhttpRequest=o=>{const body=JSON.parse(o.data), u=body.messages[0].content, live=/LIVE NOW|LIVE GAME/.test(u);
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ const body=JSON.parse(o.data), u=body.messages[0].content, live=/LIVE NOW|LIVE GAME/.test(u);
       window.__asked.push({step:/^You are a sharp/.test(body.system)?'reading':'picks',live,model:(u.match(/# SCORING MODEL[^\\n]*\\n(?:[^#\\n][^\\n]*\\n?)*/)||[''])[0].slice(0,2600),held:(u.match(/# PICKS FROM EARLIER READINGS[^\\n]*\\n(?:- [^\\n]*\\n?)*/)||[''])[0].slice(0,900)}); sessionStorage.setItem('asked',JSON.stringify(window.__asked));
       setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(live?HOT_J:PRE_J)}]})}),300)};`
     .replace('STORE_J', JSON.stringify(store)).replace('HOT_J', JSON.stringify(hot)).replace('PRE_J', JSON.stringify(pre)));
@@ -90,7 +90,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let s = await ui(); const u35 = s.lines.find(x => /2 so far, room for 1 more/.test(x.txt)) || {};
   // 1.23: what's expected still to come is the line's data-m (= the projection minus what it has), no longer "(expected ~2.1 more)" in words
   check('2-0 after 6\': the tracker expects fewer goals from a side two up (under 2.3 more, where the pre-match rate alone says 2.4)', Number.isFinite(u35.m) && Math.round(u35.m * 10) / 10 < 2.3, `${u35.txt} · expected more ${u35.m}`);
-  check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d\.\d left · projected \d+\.\d{3}$/.test(u35.txt || '') && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
+  check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d\.\d left · projected \d+\.\d{3} · likely 2–\d+$/.test(u35.txt || '') && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
   check('2-0 after 6\': the projection is what it has plus what\'s expected still to come', Math.abs(projOf(u35) - (u35.h + u35.m)) < 0.02 && projOf(u35) <= u35.h + u35.m + 0.0005, `${u35.lp} vs ${u35.h} + ${u35.m}`);
   { // between Real's reads the clock runs down frame by frame and the projection slides down with it (never below what it has)
     const f = (await frames('2 so far, room for 1 more')).filter(Boolean), pairs = f.slice(1).map((b, i) => [f[i], b]).filter(([a, b]) => a.s === b.s); // (same read)
@@ -132,7 +132,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const more = s.lines.filter(x => x.k === 'count' && Number.isFinite(x.m)).map(x => Math.round(x.m * 10) / 10);
   check('1. no live line expects more than about 2.4 more goals in total', more.length > 0 && Math.max(...more) <= 2.45, more.join(' '));
   const open = s.lines.filter(x => !/→ (won|lost|push|void)/.test(x.txt));
-  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d\.\d left · projected (ATA |LEC )?[+−]?\d+\.\d{3}( · by the [^%]+ reading)?$/.test(x.txt) && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.02),
+  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d\.\d left · projected (ATA |LEC )?[+−]?\d+\.\d{3} · likely ((ATA |LEC )?(0|[+−]\d+)( to (0|[+−]\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.02),
     open.map(x => `${x.txt} [h ${x.h} m ${x.m.toFixed(3)} s ${x.s}]`).join(' | ').slice(0, 900));
   check('nothing odd on the panel, no problem logged about the tracker', !/undefined|NaN|\[object Object\]/.test(s.body) && !Object.values((await p.evaluate(() => window.__store.diag))?.items || {}).some(it => /crashed/i.test(it.kind)));
   console.log(`${checks} checks, ${wrong} wrong`);

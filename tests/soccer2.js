@@ -49,7 +49,7 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'{"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60}}');
     window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=JSON.parse(sessionStorage.getItem('calls')||'[]');
-    window.GM_xmlhttpRequest=o=>{const body=JSON.parse(o.data);const u=body.messages[0].content;const sl=u.indexOf('# SECOND LOOK');
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ const body=JSON.parse(o.data);const u=body.messages[0].content;const sl=u.indexOf('# SECOND LOOK');
       window.__calls.push({second:sl>=0?u.slice(sl,sl+900):null});sessionStorage.setItem('calls',JSON.stringify(window.__calls));
       const out=window.__calls.length<=2?HALFP:SECONDP;
       setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(out)}]})}),300)};window.HALFP=HALF_J;window.SECONDP=SECOND_J;`.replace('HALF_J',JSON.stringify(half)).replace('SECOND_J',JSON.stringify(second)));
