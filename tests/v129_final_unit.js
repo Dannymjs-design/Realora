@@ -22,6 +22,11 @@
 //  2+4. a mark Real's take-back undid stays undone (rsReopen): a reopened line that later wins the way it was marked stays on the tab with
 //     its ✓, in Top picks, and is graded; a /light behind Real's live store is no take-back;
 //  3. tickCalm hides a level line's band where a redraw's test would drop it (lvc), never narrowing it to "likely BOS 0" between redraws.
+// Round 4 (checks marked "round 4" fail on round 3's script, 3229113):
+//  1. a take-back the 15-s clock read of /light sees first (no live store — the read that usually sees it first) lets go of the marks it
+//     undid, as the live check's read does (rsRead: every read the panel takes a score from);
+//  2. a level line's tickCalm cut is kept in game seconds between redraws (lvlTickMemo) — a redraw a few seconds later doesn't bisect afresh
+//     — and the band and the cut are the very ones a fresh look gives.
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -172,9 +177,9 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const fetch = async url => { const pth = new URL(url).pathname, body = /\/light$/.test(pth) ? { game: { ...st.game } } : /\/stats$/.test(pth) ? st.box : {};
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
     // a reading made at 3-1 with 15:00 left; a BOS goal heard while Claude read (4-1 at 13:30) settles Claude's Over 4.5 and the panel's alt Over 4.5
-    const tab = async () => {
-      const store = {}, R = load(['readSettled', 'cur', 'genHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack'], store,
-        { ...FILE, fetch, setTimeout: fn => setTimeout(fn, 0), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+    const tab = async (o = {}) => {
+      const store = {}, R = load(['readSettled', 'cur', 'view', 'genHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack', 'setUi(v) { ui = v; }'], store,
+        { ...FILE, fetch, setTimeout: fn => setTimeout(fn, 0), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, ...o });
       Object.assign(store, { settings: { minConf: 60, learn: false, auto: false, apiKey: 'sk-ant-test' } });
       await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a read: the panel can read)
       const g0 = nhl(3, 1, 3, 15, 0);
@@ -210,6 +215,16 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       const { R, store, rec } = await tab();
       st.game = nhl(3, 1, 3, 13, 0); await R.liveCheck();
       check('…round 3: with no live store, a live check whose /light goes down (4-1 → 3-1) is Real\'s take-back: the marks are let go, on screen and saved', R.cur.game.awayTeamScore === 3 && marks(rec) === '-/-' && marks(store[KEY]) === '-/-', { mem: marks(rec), saved: marks(store[KEY]) }); }
+    { // round 4: no live store, and the 15-s clock read of /light (the 500-ms interval's) sees the take-back before the live check does
+      const ints = [], { R, store, rec, pred } = await tab({ setInterval: (fn, ms) => { ints.push([fn, ms]); return ints.length; } });
+      R.view.open = true; R.setUi({ body: { querySelector: q => (/\.lt\[data-t="1"\]|\.gclk/.test(q) ? { nodeType: 1 } : null), querySelectorAll: () => [] } }); // (a ticking line on screen: the clock read runs)
+      st.game = nhl(3, 1, 3, 13, 40); // (Real takes BOS's goal back)
+      const tick = ints.find(x => x[1] === 500); skew += 20000; tick[0](); await new Promise(r => setTimeout(r, 50)); skew -= 20000;
+      const shown = `${R.cur.game.awayTeamScore}-${R.cur.game.homeTeamScore}`, after = marks(rec), saved = marks(store[KEY]);
+      st.game = nhl(3, 1, 3, 13, 0); await R.liveCheck(); st.game = nhl(4, 1, 3, 6, 0); await R.liveCheck(); // (the live check now sees 3-1 → 3-1, then a real BOS goal: 4-1)
+      check('…round 4: with no live store, the 15-s clock read sees the take-back first (4-1 → 3-1): the marks are let go there — on screen and saved; a later real goal (4-1) leaves the panel\'s line on the tab and Claude\'s pick in Top picks',
+        !!tick && shown === '3-1' && after === '-/-' && saved === '-/-' && R.rsBack.key === 'nhl:501' && R.rsLine(rec.gen.team[0], false, true, rec) === false && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec),
+        { tick: !!tick, shown, after, saved, rsBack: R.rsBack, top: R.topPicks(pred, 5, rec).map(x => x.t.pick) }); }
   });
 
   // ── 4. level late in regulation: no band that states a range the game can't end in ────────────────────────────────────────────────────
@@ -294,6 +309,39 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       ticks.every(x => x.bad === 0 && x.hid) && !ticks.some(x => /likely (BOS|TOR|CLE) 0(?! to)|likely 4(?!–)/.test(x.seq)), ticks.map(x => x.seq));
     const far = tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 300);
     check('…a level line far from that point (NHL 2-2 with 5:00 left) keeps its band ticking for the minute, as before', far.bad === 0 && !far.hid && !/none/.test(far.seq), far.seq);
+  });
+
+  // ── 4b (round 4). a level line's cut kept in game seconds between redraws ─────────────────────────────────────────────────────────────
+  await sec("4b. a level line's cut kept in game seconds between redraws", async () => {
+    // KC @ BUF level 20-20 late in the 4th: a redraw every 7 s of clock (store pushes) of five kinds of line, against the same draws each
+    // made fresh (a new tab: nothing kept). The band shown, the cut (data-c) and the floor (data-f) in game seconds.
+    const T = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
+    const G = (sport, a, h, per, pn, m, s) => ({ id: 5, sport, status: 'inprogress', period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' });
+    const NF2 = { a: ['KC', 'Kansas City', 'Chiefs'], h: ['BUF', 'Buffalo', 'Bills'] }, perF4 = [{ label: '1st', awayTeamScore: 7, homeTeamScore: 3 }, { label: '2nd', awayTeamScore: 3, homeTeamScore: 7 }, { label: '3rd', awayTeamScore: 7, homeTeamScore: 7 }, { label: '4th', awayTeamScore: 3, homeTeamScore: 3 }];
+    const picks = () => [T('Total Points', 'Over 47.5', 62), T('Spread', 'BUF -2.5', 61, 'BUF'), T('BUF Team Total', 'Over 24.5', 60, 'BUF'), T('Moneyline', 'BUF', 63, 'BUF'), T('Spread', 'KC +3.5', 61, 'KC')];
+    const tabOf = () => load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'cur', 'lvlMemo', 'lvlTickMemo'], { settings: { minConf: 60 } }, FILE);
+    const setUp = C => { const rec = { at: Date.now() - 3 * 3600e3, kind: 'pre', sport: 'nfl', label: 'x', names: NF2, pred: { projected_points: { away: 24, home: 25 }, team_picks: picks(), player_props: [] } }, k0 = G('nfl', 0, 0, 1, '1st', 15, 0);
+      Object.assign(C.cur, { sport: 'nfl', key: 'nfl:5', game: k0, gameAt: Date.now(), liveBox: null, livePeriods: [], liveTeamBox: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null } });
+      C.tagBets(rec.pred, NF2, 'nfl'); C.stampLive0(rec.pred, rec, { ...k0, fracKnown: 1 }, null); return rec; };
+    const draw = (C, rec, left) => { const g = G('nfl', 20, 20, 4, '4th', Math.floor(left / 60), left % 60); Object.assign(C.cur, { game: g, livePeriods: perF4, boxAt: Date.now() });
+      return rec.pred.team_picks.map(t => { const h = C.trackHtml(t, false, rec, C.trackPick(t, false, rec, g, null)), q = /data-q="([^"]*)"/.exec(h), c = /data-c="([\d.]+)"/.exec(h), f = /data-f="([\d.]+)"/.exec(h);
+        return { q: q ? q[1] : null, c: c ? +c[1] * left : null, f: f ? +f[1] * left : null }; }); };
+    const K = tabOf(), kr = setUp(K); let cut = 0, fresh = 0, same = 0, n = 0, worse = 0, early = 0;
+    for (let left = 470; left >= 20; left -= 7) {
+      const kept = draw(K, kr, left), F = tabOf(), fr = draw(F, setUp(F), left);
+      kept.forEach((k, i) => { const f = fr[i]; n++;
+        if (k.q === f.q) same++;
+        if (k.c != null && f.c != null) { cut++; if (Math.abs(k.c - f.c) > 1) worse++; } // (the clock where tickCalm hides the band: within a second of a fresh look)
+        else if (k.c != null && f.c == null) early++; // (a kept cut a fresh look doesn't give: hidden where a redraw would show it — never)
+        else if (k.c == null && f.c != null && !(k.f != null && k.f >= f.c)) worse++; // (no kept cut: then a floor above where a fresh look cuts — narrowing stops before it)
+        if (f.c != null || f.f != null) fresh++; });
+    }
+    check('4b. round 4: KC @ BUF level 20-20, a redraw every 7 s of clock from 7:50: each card shows the very band a fresh look shows; where a fresh look cuts it, the kept cut is within a second of it, or narrowing stops at a floor above it — a band is never hidden where a fresh look keeps it',
+      n > 0 && same === n && worse === 0 && early === 0 && cut > 0 && fresh > 0, { n, same, cut, worse, early, fresh });
+    // the cost: a redraw within the kept minutes asks the level test only at the render (r = 1) — no bisection
+    const M = tabOf(), mr = setUp(M); draw(M, mr, 400); const t1 = M.lvlMemo.size, k1 = M.lvlTickMemo.size; draw(M, mr, 393); const t2 = M.lvlMemo.size;
+    check('…round 4: a redraw 7 s of clock later reuses the kept cuts (lvlTickMemo): it adds only the render\'s own level tests, no bisection (round 3: ~10 a kind of line at every redraw)',
+      k1 > 0 && t2 - t1 > 0 && t2 - t1 <= mr.pred.team_picks.length, { firstDraw: t1, kept: k1, added: t2 - t1 });
   });
 
   // ── 5. the NHL's CDN: a stale copy served again and again, a frozen origin served fresh, a clock far above Real's ─────────────────────────

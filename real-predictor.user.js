@@ -9542,6 +9542,8 @@ Answer with the JSON object described by the response format.`;
   }
   const xvMemo = new Map();
   const lvlMemo = new Map(); // (1.29 final review: trackPick0's lvlNoBand — a level game's band test, by its state)
+  const lvlTickMemo = new Map(); // (1.29 final review, round 4: trackPick0's lvlTick — where a level line's band drops, in game seconds)
+  const lvlOtMemo = new Map(); // (1.29 final review, round 4: lvlNoBand — football's overtime step, by its state)
   /** A reading made in this state — level from the 9th on, or in extra innings — whose score hasn't moved since: its projected rest already
    *  holds the extra innings, so it is never played through the inning and then given extra innings again. Its view is kept as a scale on
    *  the plain rates (a plain half-inning in the 9th, xiRuns past it) that makes the game's own rules give, at the reading's own moment,
@@ -10122,20 +10124,30 @@ Answer with the JSON object described by the response format.`;
         const mA = r === 1 ? wda() : sideDist(sport, ra1, szA, pev), mH = r === 1 ? wdh() : sideDist(sport, rh1, szH, pev), DA = [...mA], DH = [...mH];
         let pL = 0; for (const [x, px] of DA) pL += px * (mH.get(x) || 0);
         if (pL <= 0.8 - LVL_COV) return put(false); // (the band holds 8 in 10 of regulation's rest or more: a level end can take no more than its own share off)
-        let OT = null; // (football's overtime: [away's points, home's, chance])
-        if (sport !== 'nhl') {
-          const D1 = [...sideDist(sport, ((TYPICAL_TOTAL[sport] || 0) * otF) / 2, null, pev)]; let nz = 0; OT = [];
-          for (const [u, pu] of D1) for (const [v, pv] of D1) { const q = pu * pv; if (q < 1e-7 || (!tieOk && u === v)) continue; OT.push([u, v, q]); nz += q; }
-          if (!(nz > 0)) return put(false);
-          for (const e of OT) e[2] /= nz;
-        }
         const val = (x, y) => (what.margin ? (what.margin === 'a' ? x - y : y - x) : what.team === 'a' ? x : what.team === 'h' ? y : x + y);
+        // (football's overtime: what it adds to the line's number from a level end — val(x + u, x + w) = val(x, x) + dOf(u, w) — as one
+        //  distribution of that step, kept by its state (lvlOtMemo: it doesn't move with the clock); round 4 — the pairs of points, ~700 for
+        //  each level end, were walked at every test, most of a football card's drawing)
+        let OTd = null;
+        if (sport !== 'nhl') {
+          const ok = `${sport}|${otF.toFixed(6)}|${pev ? 1 : 0}|${tieOk ? 1 : 0}|${what.margin || ''}|${what.team || ''}`;
+          if (lvlOtMemo.has(ok)) OTd = lvlOtMemo.get(ok);
+          else {
+            const D1 = [...sideDist(sport, ((TYPICAL_TOTAL[sport] || 0) * otF) / 2, null, pev)], OT = []; let nz = 0;
+            for (const [u, pu] of D1) for (const [v, pv] of D1) { const q = pu * pv; if (q < 1e-7 || (!tieOk && u === v)) continue; OT.push([u, v, q]); nz += q; }
+            const dOf = (u, w) => (what.margin ? (what.margin === 'a' ? u - w : w - u) : what.team === 'a' ? u : what.team === 'h' ? w : u + w);
+            if (nz > 0) { const M = new Map(); for (const [u, w, q] of OT) xiAdd(M, dOf(u, w), q / nz); OTd = [...M]; }
+            if (lvlOtMemo.size >= 100) lvlOtMemo.clear();
+            lvlOtMemo.set(ok, OTd);
+          }
+          if (!OTd) return put(false);
+        }
         const R = new Map(), F = new Map();
         for (const [x, px] of DA) for (const [y, py] of DH) {
           const q = px * py; if (q < 1e-12) continue;
           const v = val(x, y); xiAdd(R, v, q);
           if (x !== y) xiAdd(F, v, q);
-          else if (OT) for (const [u, w, qo] of OT) xiAdd(F, val(x + u, y + w), q * qo);
+          else if (OTd) for (const [d, qo] of OTd) xiAdd(F, v + d, q * qo);
           else { xiAdd(F, val(x + 1, y), q / 2); xiAdd(F, val(x, y + 1), q / 2); }
         }
         const lo = distQ(R, 0.1), hi = distQ(R, 0.9); let cov = 0, tot = 0; for (const [v, q] of F) { tot += q; if (v >= lo && v <= hi) cov += q; }
@@ -10160,13 +10172,25 @@ Answer with the JSON object described by the response format.`;
     // drops it (bisected to 1/512 within the next LVL_AHEAD seconds of clock) — tickCalm hides the band and its gauge there, as a redraw
     // does; or, where it holds past that, lvf: tickCalm narrows it no further than that (a redraw comes first). Pricing untouched. Asked
     // only when a gauge is drawn (nums.lvlCut, a function — no number of the tracker's changes, and JSON never carries it).
-    const LVL_AHEAD = 240, q4 = v => Math.round(v * 10000) / 10000;
+    const LVL_AHEAD = 240, LVL_AGAIN = 120, q4 = v => Math.round(v * 10000) / 10000;
+    // (round 4: the answer kept in game seconds — lvlTickMemo — by the state with the rates per share of the game left, so a redraw a few
+    //  seconds of clock later reuses it instead of bisecting afresh: ~10 tests a line kind at every render tripled the cards' drawing in a
+    //  level football game late in the 4th. Asked afresh after LVL_AGAIN seconds of clock, a clock put back, or any change of state — the
+    //  floor kept is then still LVL_AHEAD − LVL_AGAIN ahead; a threshold the clock has reached is asked afresh too.)
     const lvlTick = what => {
       if (!lvlCand() || !(secs > 0)) return null;
+      const nf = Math.max(1e-6, fNow), tk = `${game.id}|${rec?.at}|${sport}|${a}-${h}|${game.period}|${game.seasonType || ''}|${pev ? 1 : 0}|${what.margin || ''}|${what.team || ''}|${(ra / nf).toFixed(5)}|${(rh / nf).toFixed(5)}|${szA}|${szH}|${disc ? '' : ['mar', 'tot', 'team'].map(w => learnedSd(sport, w, 0.5)).join(',')}`;
+      const was = lvlTickMemo.get(tk);
+      if (was && secs <= was.s0 && secs >= was.s0 - LVL_AGAIN) {
+        if (was.c == null) return was.f > 0 ? { lvf: q4(was.f / secs) } : null;
+        if (was.c < secs) return { lvc: q4(was.c / secs) };
+      }
+      const keep = v => { if (lvlTickMemo.size >= 400) lvlTickMemo.clear(); lvlTickMemo.set(tk, v); };
       const rLo = Math.max(0, (secs - LVL_AHEAD) / secs);
-      if (!lvlNoBand(what, rLo)) return rLo > 0 ? { lvf: q4(rLo) } : null;
+      if (!lvlNoBand(what, rLo)) { keep({ s0: secs, f: rLo * secs }); return rLo > 0 ? { lvf: q4(rLo) } : null; }
       let lo = rLo, hi = 1;
       for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (lvlNoBand(what, m)) lo = m; else hi = m; }
+      keep({ s0: secs, c: hi * secs });
       return { lvc: q4(hi) };
     };
     const isOver = /\bover\b|^o\s?\d/i.test(shown) || rungLine(shown) != null, isUnder = /\bunder\b|^u\s?\d/i.test(shown); // ("70+" is an over at 69.5)
@@ -11306,6 +11330,7 @@ Answer with the JSON object described by the response format.`;
         const was = cur.game, at = Date.now();
         if (+g.period < +was.period) return;
         cur.game = { ...was, ...pickGame(g) }; cur.gameAt = at; noteObs(cur.game, at, 'read'); markScore(cur.game, at);
+        rsRead(was, cur.game); // (1.29 final review, round 4: the read that usually sees a take-back first when no live store is alive)
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if (moved && host && document.documentElement.contains(host) && !view.settings) render();
       }).catch(() => { lastClockRead = Date.now() + 45000; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
@@ -11465,7 +11490,7 @@ Answer with the JSON object described by the response format.`;
   /** Takes a sighting from a source into its stream — only when its period and score agree with Real's. Returns true when taken. */
   function extSee(name, sg, at, st) {
     if (!sg || !cur.game || !isLive(cur.game)) return false;
-    extRealScore(at);
+    extRealScore(); // (when the panel sees Real's score — now; `at` is the outside snapshot's own instant, its Age earlier)
     const a = st.flip ? sg.h : sg.a, h = st.flip ? sg.a : sg.h, hl = st.hist[st.hist.length - 1];
     if (!hl || hl.a !== a || hl.h !== h) { st.hist.push({ at, a, h }); if (st.hist.length > 20) st.hist.shift(); }
     if (sg.base && sg.period) { // baseball: where the inning is — kept for fracLeft when it is Real's inning and the score agrees
@@ -12186,6 +12211,11 @@ Answer with the JSON object described by the response format.`;
       return n;
     } catch (e) { noteOnce('Could not let go of a mark a take-back undid', errLine(e)); return 0; }
   }
+  /** (round 4) a read that put the shown score of the game on screen down, with no live store to say otherwise: Real's take-back. Every
+   *  read the panel takes a score from goes through it — the live check, the 15-s clock read, run()'s first read and its refresh, a
+   *  reading's own moment — so whichever sees the take-back first lets go of the marks it undid (the clock read usually sees it first:
+   *  the live check's `was` was already the lower score). Within a take-back's minutes it looks again at each read (rsReopen). */
+  const rsRead = (was, g) => { if (was && g && +was.id === +g.id) rsReopen(scoreDown(was, g) && !storeAlive()); };
   /** 1.29 — the line a shown row stands for was settled by the score while its reading was being made (readSettled). */
   const rsRow = (t, isProp = !!t?.player, rec) => rsLine(t, isProp, !!t?.promoted, rec);
   /** 1.29 — the one line under the picks about them: how many the score settled while the reading was being made — the lines the rows
@@ -13309,7 +13339,7 @@ Answer with the JSON object described by the response format.`;
       const frac = fracLeft(now, target.sport, liveNow ? data.flow?.now : null), sport = target.sport, sameGame = !bg && cur.key === myKey, names = data.names || null;
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
-        if (!(cur.gameAt > readAt)) { cur.game = now; cur.gameAt = readAt; }
+        if (!(cur.gameAt > readAt)) { const w3 = cur.game; cur.game = now; cur.gameAt = readAt; rsRead(w3, now); }
         if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) cur.boxAt = readAt; } // (1.28 review: the box keeps its age — the Projections tab shows an old one as old)
       }
       tidyProps(res.pred);
@@ -13445,11 +13475,14 @@ Answer with the JSON object described by the response format.`;
     const leave = () => { try { if (plan && plan.deep && kind0 === 'pre' && !signal.aborted && cur.key !== myKey && !meRun.claude) { fgMark(myKey, my, false); bgLeave(target, game0); } } catch (e) { noteOnce('A deep reading left could not be handed on', errLine(e)); } };
     try {
       if (!had || force) { cur.phase = 'busy'; cur.step = 'Checking the game'; render(); }
+      const askT0 = Date.now();
       const light = await realGetRaw(`/games/${target.id}/sport/${target.sport}/light`, { signal });
       if (my !== runToken) return;
       const game = light?.game;
       if (!game) throw new Error("Couldn't read this game from Real.");
+      const was0 = cur.game, newer0 = +cur.gameAt > askT0;
       cur.game = game; cur.gameAt = Date.now();
+      if (!newer0 && cur.key === myKey) rsRead(was0, game); // (round 4: a take-back this read sees first)
       if (view.overAtOpen == null && cur.key === myKey) view.overAtOpen = isEnded(game); // (1.28: the first look since the game was opened — over then: its pre-game reading first; ending later keeps what's on screen)
       settleOpen(myKey, game); // (1.28 review: a reading cancelled before its stage was known is that stage's now)
       if (!isEnded(game)) for (const [sl, v] of Object.entries(cur.preds)) { // on again after a stop (a postponed game under the same id, a suspension over): read afresh
@@ -13579,7 +13612,7 @@ Answer with the JSON object described by the response format.`;
             // (1.29) the panel's own score follows this read when it is newer than the tab's (the live check's read a minute ago, or the one run()
             // began with): the score the working line names is the score Claude reads, and the panel shows it at once — only with its own box, as
             // Claude takes it (review: a /light whose box didn't come back in the 8 s put a score on the LIVE line that Claude wasn't reading)
-            if (cur.key === myKey && !(+cur.gameAt > +askT[0])) { cur.game = g2; cur.gameAt = askT[0]; settleOpen(myKey, g2); }
+            if (cur.key === myKey && !(+cur.gameAt > +askT[0])) { const w2 = cur.game; cur.game = g2; cur.gameAt = askT[0]; settleOpen(myKey, g2); rsRead(w2, g2); }
             data.game = g2; data.stats = s2; if (Array.isArray(p2?.plays)) data.plays = p2;
             if (data.flow) data.flow = { ...data.flow, now: (m2 && flowSummary(m2, target.sport)) || periodSummary(s2, g2, target.sport) || data.flow.now };
             if (st2 && f2) { let pn = null; try { pn = pbpSummary(f2, target.sport); } catch { /* keep the one gathered */ } if (pn) data.extra = { ...data.extra, pbpNow: pn }; }
@@ -13879,7 +13912,7 @@ Answer with the JSON object described by the response format.`;
       if (!game || !cur.watch || cur.watch.id !== watch.id || game.id !== cur.watch.id) { render(); return; } // (no answer: the panel says how old its score is)
       const was = cur.game;
       cur.game = game; cur.gameAt = askedAt; markScore(game, askedAt);
-      rsReopen(scoreDown(was, game) && !storeAlive()); // (1.29 final review, round 3: a score gone down with no live store to say otherwise is Real's take-back — a mark it undid stays undone)
+      if (was && +was.id === +game.id) rsReopen(scoreDown(was, game) && !storeAlive()); else rsReopen(); // (1.29 final review, round 3: a score gone down with no live store to say otherwise is Real's take-back — a mark it undid stays undone; rsRead's rule)
       settleOpen(cur.key, game); // (1.28 review: before anything automatic is decided)
       if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) render(); // a score: show it at once, before the box score is read
       if (isEnded(game)) { if (!busy && (playedOut(game) || !was || !isEnded(was))) run(false); render(); return; } // (still stopped: nothing new to do)
