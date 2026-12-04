@@ -247,6 +247,12 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
   const g5 = G('mlb', 3, 2, 5, 'Bot 5th', null, null); set(S, g5, [['1', 1, 0], ['2', 0, 1], ['3', 2, 0], ['4', 0, 1], ['5', 0, 0]]);
   const preRec = REC('mlb', { away: 4.6, home: 4.2 }, []), r5 = S.trackPick(tp('Total Runs', 'Over 8.5', 'game'), false, preRec, g5, []), rl5 = S.trackPick(tp('Run Line', 'BOS +1.5', 'BOS'), false, preRec, g5, []);
   check('F12: … nor a regulation line in the 5th', r5 && !r5.xo && rl5 && !rl5.xo, [r5 && r5.xo, rl5 && rl5.xo]);
+  { // (re-check: level at "End 9th" the inning still to play is the 10th — an extra inning with its runner on 2nd, priced as the top of the 10th, never as a plain 9th)
+    const gE = G('mlb', 3, 3, 9, 'End 9th', null, null), gT = G('mlb', 3, 3, 10, 'Top 10th', null, null), pE = inn(9), pT = inn(9).concat([['10', null, null]]);
+    const at = (gg, pp, m, pick, team = 'game') => { set(S, gg, pp); return S.trackPick(tp(m, pick, team), false, preRec, gg, []); };
+    const same = [['Total Runs', 'Over 7.5'], ['Total Runs', 'Under 8.5'], ['Run Line', 'BOS -1.5', 'BOS'], ['Run Line', 'NYY +1.5', 'NYY'], ['NYY Team Total', 'Over 3.5', 'NYY']].map(([m, pk, tm]) => [at(gE, pE, m, pk, tm), at(gT, pT, m, pk, tm)]);
+    check('re-check: MLB "End 9th" 3-3 — totals, run lines and team totals priced as the top of the 10th (its runner on 2nd), not a plain 9th', same.every(([e, t]) => e && t && !e.done && near(e.p, t.p, 1e-9) && e.xo), same.map(([e, t]) => `${pct(e)}/${pct(t)}`).join(' '));
+  }
   // the Projections tab's Final level from the 9th on: the same whole game as the total
   set(S, g, inn(9)); const P = S.projLive(mlbRec), B = S.liveBase(mlbRec, g), X = S.xiGame(mlbRec, g, B, false);
   check('F2: the Projections tab\'s Final in a level 9th — what each side still adds, from the walk-off-aware game (xiGame)', P && X && near(P.fin.more[0], X.ea, 1e-9) && near(P.fin.more[1], X.eh, 1e-9) && near(X.ea + X.eh, o75.nums.more, 1e-6), [P && P.fin.more, X && [X.ea, X.eh], o75.nums.more]);
@@ -273,6 +279,9 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
     check(`F5/F7 NHL ${nm}: TOR +1 open — a win, or a push on a one-goal loss; BOS ±1 the same way round`, p1 && !p1.done && near(p1.p, pW + 0.5 * (1 - pW), 1e-9) && bm1 && !bm1.done && near(bm1.p, 0.5 * (1 - pW), 1e-9) && bp1 && !bp1.done && near(bp1.p, (1 - pW) + 0.5 * pW, 1e-9), [pct(p1), pct(bm1), pct(bp1)]);
     check(`F5/F7 NHL ${nm}: scoreDecided leaves ±1 open (it only settles past 1)`, ['TOR -1', 'TOR +1', 'BOS -1', 'BOS +1'].every(pk => S.scoreDecided(tp('Puck Line', pk, pk.slice(0, 3)), pk, g, nhlRec.names, 'nhl') == null));
     check(`F12 NHL ${nm}: the ±1 lines and the team totals carry xo; the moneyline doesn't`, m1.xo && S.trackPick(tp('TOR Team Total', 'Over 3.5', 'TOR'), false, nhlRec, g, []).xo && !S.trackPick(tp('Moneyline', 'TOR', 'TOR'), false, nhlRec, g, []).xo);
+    // (re-check: a ±0.5 line level in overtime is the win price now — 1.28 had TOR +0.5 at 86% in OT — so it carries xo too; a +0 line is the moneyline's own price and doesn't)
+    const h05 = T('TOR +0.5', 'TOR'), m05 = T('BOS -0.5', 'BOS'), h0 = T('TOR +0', 'TOR');
+    check(`F12 NHL ${nm}: a ±0.5 puck line (re-priced to the win chance) carries xo; a +0 line (the moneyline's price, as 1.28) doesn't`, h05 && h05.xo && !h05.done && m05 && m05.xo && h0 && !h0.xo && near(h0.p, pW, 1e-12), [h05 && h05.xo, m05 && m05.xo, h0 && h0.xo, pct(h0)]);
   }
 }
 { // F9 / F10 / F11: the shoot-out

@@ -9521,8 +9521,8 @@ Answer with the JSON object described by the response format.`;
     if (!Number.isFinite(R)) return null;
     const pnm = String(lv.period || '').trim(), hv = Math.max(0, Math.min(2, (+(rec.fracRaw ?? rec.frac) || 0) * 18)); // the reading's own half: Real's words then, else its share of the game left
     const x0 = /^top\b/i.test(pnm) ? { a: 1, h: 1 } : /^(bot|bottom|mid|middle)\b/i.test(pnm) ? { a: 0, h: 1 } : /^end\b/i.test(pnm) ? { a: 1, h: 1 } : { a: Math.max(0, hv - 1), h: Math.min(1, hv) };
-    const r0 = xiRuns(sport, game), b0 = pn > P ? r0 : (TYPICAL_TOTAL[sport] || 0) / 18;
-    const key = `${sport}|${pev ? 1 : 0}|${r0}|${pn > P ? 1 : 0}|${x0.a}|${x0.h}|${a0 - h0}|${R.toFixed(4)}`;
+    const xt = pn > P || /^end\b/i.test(pnm), r0 = xiRuns(sport, game), b0 = xt ? r0 : (TYPICAL_TOTAL[sport] || 0) / 18; // (re-check: level at "End 9th" the inning still to play is the 10th — an extra inning, MLB's with its runner on 2nd)
+    const key = `${sport}|${pev ? 1 : 0}|${r0}|${xt ? 1 : 0}|${x0.a}|${x0.h}|${a0 - h0}|${R.toFixed(4)}`;
     if (xvMemo.has(key)) return xvMemo.get(key);
     // (the runs rise with the scale, then fall again where a walk-off would end it sooner — a level bottom half can't give more than about
     //  two runs on average at any rate: the first scale on a coarse ladder that reaches the reading's runs, then halved down to it; one that
@@ -9548,9 +9548,10 @@ Answer with the JSON object described by the response format.`;
     const sport = B?.sport;
     if (!B || B.P0 !== 9 || B.settled || !EVENT_PTS[sport] || !(B.otNow || (B.a === B.h && +game.period >= 9))) return null;
     const hv = xiHalves(game, sport), r0 = xiRuns(sport, game), s = xiView(rec, sport, game, B, pev);
+    const xt = B.otNow || xiLeft(game, sport).half === 'end'; // (re-check: level at "End 9th" — Real's words or ESPN's — the inning still to play is the 10th, an extra inning at xiRuns, never the 9th's plain half)
     let qa, qh, r = r0;
-    if (s) { const b = B.otNow ? r0 : (TYPICAL_TOTAL[sport] || 0) / 18; qa = b * s * hv.a; qh = b * s * hv.h; r = r0 * s; }
-    else if (B.otNow) { qa = r0 * hv.a; qh = r0 * hv.h; }
+    if (s) { const b = xt ? r0 : (TYPICAL_TOTAL[sport] || 0) / 18; qa = b * s * hv.a; qh = b * s * hv.h; r = r0 * s; }
+    else if (xt) { qa = r0 * hv.a; qh = r0 * hv.h; }
     else { const inn = Math.max(1e-6, B.fNow * 9); qa = (B.ra / inn) * hv.a; qh = (B.rh / inn) * hv.h; } // (each side's half-inning at the reading's own rate)
     const J = xiPlay(sport, B.a, B.h, qa, qh, r, pev);
     let sm = 0, ea = 0, eh = 0; for (const [k, p] of J) { sm += p; ea += Math.floor(k / XK) * p; eh += (k % XK) * p; }
@@ -10187,7 +10188,7 @@ Answer with the JSON object described by the response format.`;
     let p, spreadM, moreM = mRest;
     if (nhlLvl) {
       const dist = marginDist(s2), pW = probOf(dist, z => z > 0) + 0.5 * probOf(dist, z => z === 0); // (the Moneyline row's own price, as before)
-      if (Math.abs(x) >= 1) xo = true; // (a whole line of 1: this version's maths)
+      if (x !== 0) xo = true; // (a whole line of 1 — and ±0.5, which 1.28 priced as lost / won on a level end (TOR +0.5 86% in OT, now the win price): this version's maths; the moneyline and +0 are 1.28's own price)
       p = pW * cov1(1) + (1 - pW) * cov1(-1); const mm = 2 * pW - 1; moreM = Math.abs(mm) < 1e-9 ? 0 : mm; spreadM = { d: 'b', v: [[-1, r4(1 - pW)], [1, r4(pW)]] }; // (1.29 review: an even game's margin is 0, never "−0.000")
     } else if (disc) {
       const dist = marginDist(s2);
