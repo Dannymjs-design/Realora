@@ -65,8 +65,9 @@
   const gvTry = k => { try { return { ok: true, v: GM_getValue(k) }; } catch { return { ok: false, v: undefined }; } };
   /* (1.28) The settings a 1.27 tab doesn't know are kept apart as well (settingsNew): a tab still on 1.27 (not reloaded since the update)
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
-   * "games starting together" back on). A setting missing from the stored settings is taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay'];
+   * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
+   * taken from there before its default. */
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep'];
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -852,6 +853,41 @@
   const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 350 };
   const DEEP_TIMEOUT = 30 * 60000; // a deep reading's Claude calls: 30 minutes each (a standard one's: 8)
   const DEEP_COST = { 'claude-sonnet-5-5': 1.2, 'claude-opus-5-5': 2.4, 'claude-haiku-5-5': 0.1 }; // what the budget gate counts a deep reading at ($)
+  /* (1.28 final) Spend held: a deep reading admitted whose Claude calls are still out — spendHeld { id: { usd, at } }, shared by the tabs
+   * (id: the tab and the run — TAB_ID:fg:N for the panel's, TAB_ID:bg for the background's). Today's spend grows only as each call comes
+   * back, so the budget gates (readPlan, bgGate, a deep reading's extra calls) count the other readings' holds beside it: a deep reading
+   * with Claude no longer lets a second one through on the same budget. A hold comes down as the reading's own calls are counted (askClaude)
+   * and goes when the reading ends. (1.28 final, round 3) A hold is a heartbeat: the tab holding it writes it again every HOLD_BEAT while its reading
+   * runs (holdSync — whatever the reading is doing: gathering, waiting for Real's sign-in, with Claude) and takes its holds out when the page
+   * goes (pagehide; back from the back-forward cache, pageshow writes them again); one not written for HOLD_MS is a tab gone (closed,
+   * reloaded, crashed) — it used to count for an hour from its first write, pausing every tab's background and turning automatic deep
+   * readings standard although nothing was with Claude any more. */
+  const HOLD_BEAT = 60 * 1000, HOLD_MS = 4 * HOLD_BEAT; // (four beats: a hidden tab's timers can run a minute late)
+  const spendHeldAll = () => { const m = gv('spendHeld', null); return m && typeof m === 'object' ? m : {}; };
+  const holdsHere = new Map(); // this tab's holds: id → usd
+  let holdT = 0;
+  /** The other readings' holds ($): every fresh one but `except`. */
+  function heldElse(except) { const now = Date.now(); let s = 0; for (const [k, e] of Object.entries(spendHeldAll())) if (k !== except && e && now - (+e.at || 0) < HOLD_MS) s += Math.max(0, +e.usd || 0); return s; }
+  /** Writes this tab's holds with the time now, drops `drop` and the holds of tabs gone (`gone`: this tab's own too — the page is going). */
+  function holdSync(drop = null, gone = false) {
+    try {
+      const m = spendHeldAll(), now = Date.now();
+      for (const k of Object.keys(m)) if (!m[k] || k === drop || now - (+m[k].at || 0) >= HOLD_MS || (gone && holdsHere.has(k))) delete m[k];
+      if (!gone) for (const [k, usd] of holdsHere) m[k] = { usd, at: now };
+      gs('spendHeld', Object.keys(m).length ? m : null);
+    } catch { /* the gates count today's spend alone */ }
+  }
+  /** Holds usd for id (0: gives it back) — written again every HOLD_BEAT while this tab holds it. */
+  function spendHold(id, usd) {
+    if (!id) return;
+    const had = holdsHere.delete(id);
+    if (usd > 0) holdsHere.set(id, +(+usd).toFixed(4));
+    else if (!had && !(id in spendHeldAll())) return; // (nothing to give back)
+    holdSync(usd > 0 ? null : id);
+    if (holdsHere.size && !holdT) holdT = setInterval(() => holdSync(), HOLD_BEAT) || 0;
+    else if (!holdsHere.size && holdT) { clearInterval(holdT); holdT = 0; }
+  }
+  try { window.addEventListener('pagehide', () => holdSync(null, true)); window.addEventListener('pageshow', e => { if (e && e.persisted && holdsHere.size) holdSync(); }); } catch { /* the holds age out (HOLD_MS) */ }
   /** (1.28) How a reading is made → { deep, mode: 'deep' | 'standard', why, lead (ms to the start) }. Deep: a pre-game reading (o.kind, 'pre'
    *  by default) of a game not started, whose start is DEEP_LEAD or more away, with ⚙'s `deep` on and — for an automatic reading — room left
    *  in the day's budget for it (o.share: the part of the budget the caller may use, the background's 0.85); else standard. A Predict /
@@ -862,8 +898,9 @@
     if (setNow('deep') === false) return std('off');
     if (!(lead >= DEEP_LEAD)) return std('soon');
     const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5';
-    if (!o.force && spend() + (DEEP_COST[model] ?? 1.2) > (+setNow('dailyBudget') || 0) * (o.share ?? 1)) return std('budget');
-    return { deep: true, mode: 'deep', why: 'far', lead };
+    const usd = DEEP_COST[model] ?? 1.2; // (1.28 final: the other deep readings still with Claude count too — heldElse; o.hold: the caller's own)
+    if (!o.force && spend() + heldElse(o.hold) + usd > (+setNow('dailyBudget') || 0) * (o.share ?? 1)) return std('budget');
+    return { deep: true, mode: 'deep', why: 'far', lead, auto: !o.force, share: o.share ?? 1, usd }; // (auto / share: askClaude's room for the extra calls)
   }
   const BRIEF_MAX = 600000;  // characters (~170k tokens; every model here reads 1M). Nothing is cut to save cost: only a briefing past this loses the tail of its player logs, and that is noted in the problem log
 
@@ -1944,8 +1981,10 @@
   /* (1.28) The cache's index: `flowidx2` = [[key, size], …], oldest first — the oldest are deleted past CACHE_MAX entries or CACHE_BYTES
    * (they can be read from Real again; nothing the learner or a saved reading needs is in this cache). A put writes its value at once and
    * the index once a second at most (cacheFlush: storage read again and merged — another tab's puts kept — then written once), instead of
-   * re-reading and rewriting the whole index for every summary. The 1.27 index (`flowidx`, keys only) is taken in at the first flush and
-   * deleted once the new one is written; a 1.27 tab still writing it is taken in again. */
+   * re-reading and rewriting the whole index for every summary. The 1.27 index (`flowidx`, keys only) is taken in at each flush (keys the
+   * new one lacks), and kept — minus the keys this index deletes: a 1.27 tab still open (not reloaded since the update) reads its league
+   * pools from it alone (1.28 final: deleting it left that tab with no pool, and its seedPool reading Real's day lists again after every
+   * pre-game reading); its puts are taken in again. */
   const CACHE_MAX = 6000, CACHE_BYTES = 60e6, CACHE_IDX = 'flowidx2', CACHE_OLD = 'flowidx';
   const cachePending = new Map(); // key → size, put in this tab and not yet in the stored index
   let cacheFlushT = 0;
@@ -1976,12 +2015,13 @@
       const stored = cacheIdxRead();
       if (!stored) { if (cachePending.size && !cacheFlushT) cacheFlushT = setTimeout(cacheFlush, 10000) || 0; return; } // (the index couldn't be read: left pending — tried again)
       let idx = cacheIndex(stored); // (stored + 1.27 list + this tab's puts)
+      if (!cachePending.size && idx.length === stored.length) return; // (nothing new: the 1.27 list holds nothing the index lacks)
       let bytes = idx.reduce((a, e) => a + (+e[1] || 0), 0);
       const keep = new Set(cachePending.keys()), cut = [];
       while (idx.length && (idx.length > CACHE_MAX || bytes > CACHE_BYTES) && !keep.has(idx[0][0])) { const e = idx.shift(); bytes -= +e[1] || 0; cut.push(e[0]); }
       if (!gsOk(CACHE_IDX, JSON.stringify(idx))) return; // (left pending: tried again at the next put)
       cachePending.clear();
-      if (old) { try { GM_deleteValue(CACHE_OLD); } catch { /* taken in again next time */ } }
+      if (old && cut.length) { const cs = new Set(cut), rest = old.filter(k => !cs.has(k)); if (rest.length < old.length) gsOk(CACHE_OLD, JSON.stringify(rest)); } // (1.27's list kept for a 1.27 tab, without the summaries deleted here)
       for (const k of cut) { try { GM_deleteValue(k); } catch { /* ignore */ } }
     } catch { /* the next flush tries again */ }
   }
@@ -7472,14 +7512,23 @@ Answer with the JSON object described by the response format.`;
     const readUser = `Today is ${new Date().toDateString()}.${liveTxt}${record ? '\n\n' + record + '\n' : ''} Briefing:\n\n${briefing}`;
     stage('read');
     let r1 = await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, deep ? { ...xo('read'), effort: 'xhigh' } : xo('read'));
-    let cost = r1.cost;
+    let cost = r1.cost, overBudget = false;
+    // (1.28 final) an automatic deep reading's extra calls — the ask with more room, the check step — are made only while the day's budget
+    // (its share of it: the background's 85% / 50%) has room for one more call about the size of its reading step, counting today's spend
+    // and the other readings still with Claude (heldElse); its own hold comes down as its calls are counted. The picks always run.
+    const room = usd => !deep || !plan.auto || spend() + heldElse(plan.hold) + usd <= (+setNow('dailyBudget') || 0) * (plan.share ?? 1);
+    const holdLeft = () => { if (deep && plan.hold) spendHold(plan.hold, Math.max(0, (+plan.usd || 0) - cost)); };
+    holdLeft();
     if (deep && (r1.truncated || !r1.json) && !(signal && signal.aborted)) { // (1.28: a deep reading that ran out of room is asked once more, with twice the room)
-      onStep('Claude ran long — asking once more with more room'); stage('read', { more: true });
-      const r1b = await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, 128000, signal, { ...xo('read'), effort: 'xhigh' });
-      cost += r1b.cost; r1 = r1b;
+      if (!room(r1.cost)) { overBudget = true; note('A deep reading was not asked again', `${sport}: it ran out of room, and asking again with more room would go past today's budget`); }
+      else {
+        onStep('Claude ran long — asking once more with more room'); stage('read', { more: true });
+        const r1b = await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, 128000, signal, { ...xo('read'), effort: 'xhigh' });
+        cost += r1b.cost; r1 = r1b; holdLeft();
+      }
     }
     let reading = fixPercents(r1.json);
-    if (!reading || !reading.winner) throw new Error(r1.truncated ? 'Claude ran out of room before finishing — press Refresh.' : 'Claude did not return a prediction');
+    if (!reading || !reading.winner) throw new Error(r1.truncated ? (overBudget ? "Claude ran out of room before finishing, and asking again with more room would go past today's budget — press Refresh." : 'Claude ran out of room before finishing — press Refresh.') : 'Claude did not return a prediction');
     // Basketball: the projected total leans on the script's backtested scoring model as well as Claude's reading (the weights are
     // learned from both one's misses on your graded games). Claude's margin is kept, so who wins doesn't change — only the points.
     if (model && sport && reading.projected_points) {
@@ -7510,13 +7559,14 @@ Answer with the JSON object described by the response format.`;
     let issues = [];
     try { issues = tableCheck(reading, cctx); } catch (e) { noteOnce('Could not check the reading\'s numbers', errLine(e)); }
     checks.found = issues.map(x => x.k); checks.left = issues;
-    if (deep && issues.length) {
+    if (deep && issues.length && !room(r1.cost)) { checks.step = 'budget'; stage('check', { skip: 'budget' }); } // (1.28 final: no room left today — the reading keeps what it found; its stage says the check was skipped, never that the numbers agree)
+    else if (deep && issues.length) {
       if (signal && signal.aborted) throw cancelErr();
       if (!keyNow()) throw new Error('no-key');
       onStep('Checking the reading\'s numbers against each other'); stage('check');
       try {
         const ck = await checkStep(reading, issues, readUser, cctx, signal, xo('check'));
-        cost += ck.cost; reading = ck.reading; checks.step = 'ran'; checks.left = ck.left; checks.fixed = Math.max(0, issues.length - ck.left.length);
+        cost += ck.cost; holdLeft(); reading = ck.reading; checks.step = 'ran'; checks.left = ck.left; checks.fixed = Math.max(0, issues.length - ck.left.length);
       } catch (e) {
         if (isCancel(e) || (signal && signal.aborted)) throw e; // (a Cancel during the check is a cancelled reading)
         if (Number.isFinite(e && e.cost)) cost += e.cost;
@@ -11215,8 +11265,16 @@ Answer with the JSON object described by the response format.`;
           else if (final) out = { got: v };
           else {
             const typ = alts.map(a => TEAM_TYPICAL[sport]?.[a.join('+')]).find(x => x != null);
-            const more = teamRest({ pj: +row.value, a0: num(row.at0), v, typ, team: side, win: null, wNow: B.fNow, wAt: B.f0, k: B.k, e: 1 - B.fNow, e0: 1 - B.f0, sport, game: g, row: true }); // (a whole-game number: never read as a rest-of-game one)
-            out = { have: v, more: Number.isFinite(more) ? Math.max(0, more) : 0, secs: B.secs };
+            // (1.28 final) an in-game reading saved without Real's box number at its moment (made before 1.28 — stampRowsAt0 —, or Real's box
+            // lacked it then): its team pick on the same number and side holds it (at0, since 1.21); else the row stays as read — the share
+            // of its number "had by then" is a pre-game reading's guess, and even at the reading's own moment it isn't the reading's number
+            let a0 = num(row.at0);
+            if (a0 == null && B.f0 < 0.97) for (const t of p.team_picks || []) { if (countsOf(t) !== alts || num(t.at0) == null) continue; const tm = teamOf(t, names), sd2 = tm !== undefined ? tm : sideIn(String(t.market || ''), names); if (sd2 === side) { a0 = num(t.at0); break; } }
+            if (a0 == null && B.f0 < 0.97) out = { none: 'moment' };
+            else {
+              const more = teamRest({ pj: +row.value, a0, v, typ, team: side, win: null, wNow: B.fNow, wAt: B.f0, k: B.k, e: 1 - B.fNow, e0: 1 - B.f0, sport, game: g, row: true }); // (a whole-game number: never read as a rest-of-game one)
+              out = { have: v, more: Number.isFinite(more) ? Math.max(0, more) : 0, secs: B.secs };
+            }
           }
         }
       }
@@ -11308,7 +11366,7 @@ Answer with the JSON object described by the response format.`;
         const v = lv.team(x), t = `the reading: ${r1(x.value)}${rng(x) ? `, ${rng(x)}` : ''}`;
         if (v?.got != null) return gotTd(v.got, x.value, t);
         if (v?.have != null) return nowTd(v.have, v.more, v.secs, t);
-        return `<td class="dim" title="${v?.none === 'box' ? 'Real&#39;s live box isn&#39;t read yet' : v?.none === 'old' ? 'waiting for Real&#39;s next box (the last one read is over two minutes old)' : `Real&#39;s ${lv.final ? 'final' : 'live'} box doesn&#39;t count this`}">${esc(r1(x.value))}</td>`;
+        return `<td class="dim" title="${v?.none === 'box' ? 'Real&#39;s live box isn&#39;t read yet' : v?.none === 'old' ? 'waiting for Real&#39;s next box (the last one read is over two minutes old)' : v?.none === 'moment' ? 'as read — this reading was saved without Real&#39;s box at its moment, so what is still to come can&#39;t be counted from it' : `Real&#39;s ${lv.final ? 'final' : 'live'} box doesn&#39;t count this`}">${esc(r1(x.value))}</td>`;
       };
       const both = (a, h) => {
         if (!(a && h)) return '<td></td>';
@@ -11867,15 +11925,31 @@ Answer with the JSON object described by the response format.`;
     if (support && Number.isFinite(pa) && Number.isFinite(ph) && pa + ph > 0) {
       const W = sport === 'soccer' || sport === 'nhl' ? 'Goals' : sport === 'mlb' || sport === 'ncaabb' ? 'Runs' : 'Points', score = `the reading's projected score (${key('a')} ${r1(pa)} – ${key('h')} ${r1(ph)})`;
       const sup = t => { const v = support(t, false, false); return v == null || !Number.isFinite(+v) ? null : +v / 100; };
-      const ouLine = (base, proj, floor, projTxt) => { // an over / under on the score
+      const ouLine = (base, proj, floor, projTxt, price = sup) => { // an over / under on the score (price: the chance of a pick — the tracker's at the reading's moment by default)
         if (qKeys.has((() => { try { return betOf({ ...base, pick: 'Over 1.5' }, false, false, names, sport)?.k; } catch { return null; } })())) return;
-        const ev = evenLine(L => sup({ ...base, pick: `Over ${L}` }), proj, floor);
+        const ev = evenLine(L => price({ ...base, pick: `Over ${L}` }), proj, floor);
         if (!ev) return;
-        const over = ev.q >= 0.5, side = over ? 'Over' : 'Under', main = sup({ ...base, pick: `${side} ${ev.L}` });
+        const over = ev.q >= 0.5, side = over ? 'Over' : 'Under', main = price({ ...base, pick: `${side} ${ev.L}` });
         if (main == null) return;
         const t = { gen: 1, ...base, pick: `${side} ${ev.L}`, projection: r1(proj), confidence: cl(main), alt_pick: '', alt_confidence: 0, reason: `From ${score}`, against: `The panel's own line from the projection: ${projTxt}`, still_open: true };
-        for (let j = 1; j <= 60; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && floor != null && Lj <= floor)) break; const c = sup({ ...base, pick: `${side} ${Lj}` }); if (c == null) break; if (c >= target) { if (c < 0.97) Object.assign(t, { alt_pick: `${side} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+        for (let j = 1; j <= 60; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && floor != null && Lj <= floor)) break; const c = price({ ...base, pick: `${side} ${Lj}` }); if (c == null) break; if (c >= target) { if (c < 0.97) Object.assign(t, { alt_pick: `${side} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
         if (keep(t, false)) team.push(t);
+      };
+      /* (1.28 final) The first half priced from the reading's own first half (its H1 row, or Q1 + Q2), never the whole game's even split —
+       * the line and its chances follow the number the card names (the user: lines "based on the projected numbers"). ctx.at(pts): the
+       * tracker at the reading's moment with another projected score. Pre-game as readAsPicks prices a half: goals and touchdowns as a game
+       * of its own (Total), basketball through the 1st-half window of a game projected at twice the row (the half keeps a half's spread);
+       * in-game the projected score scaled about the score then, so that what the tracker still sees coming in the 1st half is the row's. */
+      const halfPrice = (hA, hH) => {
+        if (typeof ctx.at !== 'function') return sup;
+        const pr = (A, t) => { const v = A.support(t); return v == null || !Number.isFinite(+v) ? null : +v / 100; };
+        if (!live) { const disc = !!EVENT_PTS[sport], A = ctx.at({ away: (disc ? 1 : 2) * hA, home: (disc ? 1 : 2) * hH }); return t => pr(A, disc ? { ...t, market: `Total ${W}` } : t); }
+        const la = +live.away || 0, lh = +live.home || 0, want = hA + hH - la - lh, probe = { market: '1st Half Total', team: 'game', counts: 'score', pick: `Over ${Math.floor(la + lh) + 0.5}` }; // (a line still open: one already passed is settled, with no numbers)
+        if (!(want > 0)) return null; // (the row already reached with the half still on: no line from it)
+        const more = pts => { let st = null; try { st = ctx.at(pts).track(probe); } catch { st = null; } const m = st && st.nums ? +st.nums.more : NaN; return Number.isFinite(m) && m > 0 ? m : null; };
+        let pts = { away: pa, home: ph };
+        for (let i = 0; i < 2; i++) { const m = more(pts); if (m == null) return null; const f = want / m; if (Math.abs(f - 1) < 0.005) break; pts = { away: la + f * (pts.away - la), home: lh + f * (pts.home - lh) }; } // (once more for soccer, whose rest isn't quite in proportion)
+        const A = ctx.at(pts); return t => pr(A, t);
       };
       ouLine({ market: `Total ${W}`, team: 'game', counts: 'score' }, pa + ph, live ? (+live.away || 0) + (+live.home || 0) : null, `${r1(pa + ph)} in all`);
       for (const s of ['a', 'h']) ouLine({ market: `${key(s)} Team Total`, team: key(s), counts: 'score' }, s === 'a' ? pa : ph, live ? +live[s === 'a' ? 'away' : 'home'] || 0 : null, `${key(s)} ${r1(s === 'a' ? pa : ph)}`);
@@ -11897,7 +11971,10 @@ Answer with the JSON object described by the response format.`;
         const rows = (pred.period_points || []).map(x => ({ x, p: partOf(x.period) })).filter(r => r.p);
         const h1 = rows.filter(r => r.p.kind === 'h' && r.p.k === 1), q12 = rows.filter(r => r.p.kind === 'q' && (r.p.k === 1 || r.p.k === 2)), use = h1.length === 1 ? h1 : q12.length === 2 ? q12 : null;
         const tot = use ? use.reduce((z, r) => z + (+r.x.away || 0) + (+r.x.home || 0), 0) : NaN;
-        if (use && use.every(r => Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home)) && tot > 0) ouLine({ market: '1st Half Total', team: 'game', counts: 'score' }, tot, live ? (+live.away || 0) + (+live.home || 0) : null, `${r1(tot)} in the 1st half (period_points)`);
+        if (use && use.every(r => Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home)) && tot > 0) {
+          const price = halfPrice(use.reduce((z, r) => z + (+r.x.away || 0), 0), use.reduce((z, r) => z + (+r.x.home || 0), 0));
+          if (price) ouLine({ market: '1st Half Total', team: 'game', counts: 'score' }, tot, live ? (+live.away || 0) + (+live.home || 0) : null, `${r1(tot)} in the 1st half (period_points)`, price);
+        }
       }
     }
     // the team numbers: each side's row of team_stats, and the game totals a market lists, counted as the tracker counts them
@@ -11990,12 +12067,14 @@ Answer with the JSON object described by the response format.`;
     const nm = namesOf(r), whole = t => !PART_MARKET.test(String(t.market || '').toLowerCase()) && !countsOf(t); // the whole game, in points / goals
     const isSpread = t => whole(t) && /spread|handicap|run ?line|puck ?line/i.test(t.market), isTotal = t => whole(t) && /total|over|under/i.test(t.market) && !/team total/i.test(t.market) && !(teamOf(t, nm) || sideIn(t.market, nm));
     const held = f => { let x = f.into; for (let i = 0; i < 4 && x && !TP.show.includes(x); i++) x = TP.folded.find(g => g.t === x)?.into || null; return x && TP.show.includes(x) ? x : null; }; // (the shown row a folded one went into, through a fold of a fold)
+    const W = winnerShown(r, TP), inWin = W && W.kind === 'row' ? W.t : null; // (1.28 final: the row the Winner tile shows — a + spread, a set handicap — is never shown again in the Spread tile beside it)
     const tile = (k, test) => {
-      const t = TP.show.find(test) || TP.folded.filter(f => f.why !== 'closing' && test(f.t)).map(held).find(Boolean); // (1.28 review: its own row folded into another of the same bet — a moneyline's + handicap holding the spread's rung — the tile shows the row that holds it, never nothing)
+      const t = TP.show.find(x => x !== inWin && test(x)) || TP.folded.filter(f => f.why !== 'closing' && test(f.t)).map(held).find(x => x && x !== inWin); // (1.28 review: its own row folded into another of the same bet — a moneyline's + handicap holding the spread's rung — the tile shows the row that holds it, never nothing)
+      if (!t && inWin && (test(inWin) || TP.folded.some(f => f.why !== 'closing' && test(f.t) && held(f) === inWin))) return ''; // (that bet is the Winner tile's)
       if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = cur.game && playedOut(cur.game) ? liveOf(t, false)?.done : null; return tileHtml(k, `${stateMark(fin)}${esc(ky(pickShown(t.market, pk), r))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
       return TP.hidden.some(test) ? tileHtml(k, '<span class="dim">coin flip</span>') : '';
     };
-    const W = winnerShown(r, TP), tiles = [
+    const tiles = [
       W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(cur.game && playedOut(cur.game) ? liveOf(W.t, false)?.done : null)}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
         : W && W.kind === 'flip' ? tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`)
         : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && d ? stateMark((sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
@@ -12300,12 +12379,12 @@ Answer with the JSON object described by the response format.`;
    * [data-elapsed] spans a one-second timer patches in place (deepTick) — nothing is drawn again, so an open fold or ⚙ stays as it is. */
   const mmss = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   const leadTxt = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
-  const deepNow = () => (cur.phase === 'busy' && curRun && curRun.my === runToken && curRun.plan && curRun.plan.deep && cur.stages && cur.stages.key === cur.key ? cur.stages : null);
+  const deepNow = () => (cur.phase === 'busy' && runMine(curRun) && curRun.plan && curRun.plan.deep && cur.stages && cur.stages.key === cur.key ? cur.stages : null);
   const elapsedHtml = t0 => `<span data-elapsed="${+t0}">${mmss(Date.now() - t0)}</span>`;
   function stageGo(st, k, x = {}) {
     if (!st) return;
     const now = Date.now();
-    if (x.skip) { st.skip[k] = true; return; }
+    if (x.skip) { st.skip[k] = x.skip; return; } // (true: nothing to do there — the check found nothing; 'budget': skipped, today's budget had no room)
     if (x.retry) { st.retry = { k, until: now + (+x.wait || 0) }; return; }
     if (x.more) st.more = true;
     if (k !== st.cur) { if (st.cur && st.at[st.cur] && !st.at[st.cur][1]) st.at[st.cur][1] = now; if (!st.at[k]) st.at[k] = [now, 0]; st.cur = k; }
@@ -12315,6 +12394,7 @@ Answer with the JSON object described by the response format.`;
   function deepStagesHtml(st) {
     const now = Date.now();
     return '<div class="stages">' + ['real', 'read', 'check', 'picks'].map(k => {
+      if (k === 'check' && st.skip.check === 'budget') return '<div class="stg">– Numbers not checked against each other — today\'s budget has no room for the check</div>';
       if (k === 'check' && st.skip.check) return '<div class="stg done">✓ Numbers agree — no check needed</div>';
       const a = st.at[k], done = !!(a && a[1]), on = !!(a && !a[1]);
       const t = a ? ` · ${done ? mmss(a[1] - a[0]) : elapsedHtml(a[0])}` : '', n = k === 'real' && st.reads ? ` · ${st.reads} reads` : '';
@@ -12325,7 +12405,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The background may finish a deep reading you leave while it gathers: bgLeave's own gate (games starting together or learning mode
    *  on, automatic readings on, the key, and the budget the background may spend — bgShare's share), read fresh at each draw. */
-  const bgCanFinish = () => { try { return bgGate('left', { sign: false }) === ''; } catch { return false; } };
+  const bgCanFinish = () => { try { return bgGate('left', { sign: false, held: false }) === ''; } catch { return false; } }; // (1.28 final, round 2: as bgLeave — the reading's own hold never counts against it)
   /** How long until the game starts, from its start (st.tip — never frozen at the plan's lead), patched in place by deepTick ([data-until]). */
   const untilHtml = st => (st.tip ? `<span data-until="${+st.tip}">${esc(leadTxt(st.tip - Date.now()))}</span>` : esc(leadTxt(st.lead)));
   /** The wait body of a deep pre-game reading made with nothing on screen yet. */
@@ -12347,7 +12427,7 @@ Answer with the JSON object described by the response format.`;
       } catch { /* drawn at the next render */ }
     }, 1000) || 0;
   }
-  const cancelBtn = () => (curRun && curRun.my === runToken ? '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
+  const cancelBtn = () => (runMine(curRun) ? '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
   /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
   const settingsBusyHtml = () => (cur.phase === 'busy' ? `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet</span></span>${cancelBtn()}</div>` : '');
   const spentTxt = () => `$${spend().toFixed(2)}`;
@@ -12671,7 +12751,8 @@ Answer with the JSON object described by the response format.`;
       { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds }, box = data.stats?.playerBoxScores;
         Object.assign(cur, { liveBox: box || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: sameGame ? cur.preds : predsThen });
         try {
-          gen = genLines(res.pred, { sport, names, live: liveAt, T, fracRaw, support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box) });
+          gen = genLines(res.pred, { sport, names, live: liveAt, T, fracRaw, support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
+            at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
           if (gen) { const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } finally { Object.assign(cur, keep); } }
       // 6) the live % starts where each pick was made: the tracker's own price at this moment is kept with it (stampLive0 / anchorLive).
@@ -12705,6 +12786,11 @@ Answer with the JSON object described by the response format.`;
   /** (1.28) The reading being made in this tab — what Cancel stops: { my (its runToken), key, ck, force, group (its stage, for the
    *  declined automatic readings), ctl (its AbortController: Real's reads and Claude's calls) }. Cleared when the run ends. */
   let curRun = null;
+  /** (1.28 final) This tab's readings at their Claude steps, by game — { run (its curRun record), stages } — while they last: coming back to
+   *  a game whose reading is still with Claude follows that one (run() takes it up again) instead of making a second. A run taken up again
+   *  carries `adopted` (the runToken of the look that took it up): the working line, its stage list and Cancel are its own then (runMine). */
+  const fgRuns = new Map();
+  const runMine = r => !!r && (r.my === runToken || r.adopted === runToken);
   const CANCELLED_TXT = 'Reading cancelled — nothing was saved. Press Predict when you want one.';
   async function run(force = false, opts = {}) {
     const target = cur.watch;
@@ -12715,7 +12801,8 @@ Answer with the JSON object described by the response format.`;
     const ck = cacheKey(target.sport, target.id);
     const ctl = new AbortController(), signal = ctl.signal;
     if (force) declined.delete(myKey); // (1.28: Refresh / Predict — this game's automatic readings may start again)
-    curRun = { my, key: myKey, ck, force, group: opts.reason === 'score' || opts.reason === 'drift' ? 'update' : opts.kind || null, ctl };
+    const meRun = curRun = { my, key: myKey, ck, force, group: opts.reason === 'score' || opts.reason === 'drift' ? 'update' : opts.kind || null, ctl };
+    const mine = () => my === runToken || meRun.adopted === runToken; // (1.28 final: this run is the one the panel follows — its own look, or taken up again)
     cur.preds = loadPreds(ck);
     if (view.overAtOpen == null && cur.key === myKey && readingsOver(cur.preds)) view.overAtOpen = true; // (1.28: opened over — its pre-game reading first, before Real is even asked)
     const predsThen = { ...cur.preds };
@@ -12724,8 +12811,9 @@ Answer with the JSON object described by the response format.`;
     // (1.28) readPlan's plan for this reading, once its stage is known; a deep pre-game one still gathering when you move to another game is
     // handed to the background (leave) — never one you cancelled, never once Claude reads (that carries on and is saved as before), and
     // never one still in its 2.5-s settle wait (a game only passed by is never read — nor noted as left)
-    let plan = null, game0 = null, kind0 = null, myStages = null;
-    const leave = () => { try { if (plan && plan.deep && kind0 === 'pre' && !signal.aborted && cur.key !== myKey && !(curRun && curRun.my === my && curRun.claude)) bgLeave(target, game0); } catch (e) { noteOnce('A deep reading left could not be handed on', errLine(e)); } };
+    let plan = null, game0 = null, kind0 = null, myStages = null, holdId = null, fgT = 0;
+    // (1.28 final) its mark goes first: the background never takes up a game the panel's mark names (fgMark)
+    const leave = () => { try { if (plan && plan.deep && kind0 === 'pre' && !signal.aborted && cur.key !== myKey && !meRun.claude) { fgMark(myKey, my, false); bgLeave(target, game0); } } catch (e) { noteOnce('A deep reading left could not be handed on', errLine(e)); } };
     try {
       if (!had || force) { cur.phase = 'busy'; cur.step = 'Checking the game'; render(); }
       const light = await realGetRaw(`/games/${target.id}/sport/${target.sport}/light`, { signal });
@@ -12772,6 +12860,15 @@ Answer with the JSON object described by the response format.`;
       const kind = opts.reason === 'score' || opts.reason === 'drift' ? (atHalf ? 'live2' : 'live')
         : opts.kind || (!live0 ? 'pre' : !atHalf ? 'live' : force && realHalf(cur.preds.half) ? 'live2' : 'half');
       if (curRun && curRun.my === my) curRun.group = opts.reason === 'score' || opts.reason === 'drift' ? 'update' : kind;
+      // (1.28 final) a reading of this game still with Claude — begun before you moved away — is followed again, never made twice: its
+      // working line, stage list and Cancel come back, and its own save shows it. Predict / Refresh starts a new one as before.
+      const fl = !force ? fgRuns.get(myKey) : null;
+      if (fl && fl.run !== meRun && !fl.run.ctl.signal.aborted) {
+        fl.run.adopted = my; curRun = fl.run;
+        if (fl.stages) cur.stages = fl.stages;
+        cur.phase = 'busy'; cur.step = fl.run.step || 'Claude is reading the game (no odds)'; render();
+        return;
+      }
       // Coming back to a game never starts a new reading by itself when there's one for this stage already
       // (live in the first half: the pre-game one counts; past halfway: only a real halftime one does).
       const have = kind === 'pre' ? cur.preds.pre : kind === 'live' ? cur.preds.live || cur.preds.pre : kind === 'half' ? (realHalf(cur.preds.half) ? cur.preds.half : null) : cur.preds[kind];
@@ -12796,6 +12893,7 @@ Answer with the JSON object described by the response format.`;
       }
       // (1.28) standard or deep (readPlan): a pre-game reading of a game 90+ minutes away reads more and lets Claude think longer; an in-game one never
       plan = kind === 'pre' ? readPlan(game, { kind, force }) : { deep: false, mode: 'standard', why: 'in-game', lead: 0 };
+      if (plan.deep) { holdId = plan.hold = `${TAB_ID}:fg:${my}`; spendHold(holdId, plan.usd); } // (1.28 final: what it will cost is held until its calls are counted — other readings' gates see it)
       game0 = game; kind0 = kind;
       if (curRun && curRun.my === my) curRun.plan = plan;
       const st = plan.deep ? (myStages = cur.stages = { key: myKey, lead: plan.lead, tip: Date.parse(game.dateTime || '') || Date.now() + (+plan.lead || 0), start: Date.now(), cur: null, at: {}, reads: 0, skip: {}, more: false, retry: null }) : null;
@@ -12805,13 +12903,14 @@ Answer with the JSON object described by the response format.`;
         await sleep(2500);
         if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
       }
+      fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute)
       const tag = opts.reason === 'score' ? `Score changed (${opts.from} → ${game.awayTeamScore ?? 0}-${game.homeTeamScore ?? 0}): ` : opts.reason === 'drift' ? `Picks moved since the last reading (${opts.from}): ` : kind === 'half' ? 'Halftime update: ' : '';
       if (had) { cur.phase = 'busy'; cur.step = tag ? tag + 'reading the game so far' : 'Updating'; render(); }
       let readAt = Date.now();
       const get = (p, o) => { readBusyMark(); if (st) st.reads++; return realGetRaw(p, o); }; // (1.28: readBusy — another tab's background reader waits while this gathers; a deep reading counts its reads)
       const data = await collect(target.id, target.sport, s => { if (my === runToken) { cur.step = tag + s; render(); } }, { signal, get, plan });
       if (my !== runToken) { leave(); return; }
-      if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; if (curRun && curRun.my === my) curRun.plan = plan; cur.stages = null; } // (it started while it was gathered: never a deep in-game reading)
+      if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; if (curRun && curRun.my === my) curRun.plan = plan; cur.stages = null; spendHold(holdId, 0); holdId = null; } // (it started while it was gathered: never a deep in-game reading)
       let seeded = false;
       if (plan.deep && !data.ended) { // (1.28) a deep reading seeds the league pool before Claude reads (seedPool runs after a standard one)
         cur.step = 'Reading recent games across the league for the league-wide numbers'; render();
@@ -12849,11 +12948,15 @@ Answer with the JSON object described by the response format.`;
         } catch { /* read as gathered */ }
       }
       readBusyClear();
+      // (1.28 final) a reading of this stage saved meanwhile — in another tab — stands: an automatic one isn't paid for twice
+      if (!force) { const sv = gv(ck + SLOT_KEYS[kind], null); if (sv && typeof sv === 'object' && (+sv.at || 0) > (+(predsThen[kind] && predsThen[kind].at) || 0)) { cur.preds = loadPreds(ck); if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); if (kind === 'pre') bgKick(); return; } }
       if (curRun && curRun.my === my) curRun.claude = true; // (1.28: Claude's steps — the background reader's reads no longer wait for this run, and moving away no longer hands it on)
-      const stNow = plan.deep ? cur.stages : null, onStage = stNow ? (k, x) => { stageGo(stNow, k, x); if (my === runToken && cur.key === myKey) render(); } : undefined;
+      meRun.claude = true; meRun.step = cur.step;
+      const stNow = plan.deep ? cur.stages : null, onStage = stNow ? (k, x) => { stageGo(stNow, k, x); if (mine() && cur.key === myKey) render(); } : undefined;
+      fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
-      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, onStep: s2 => { if (my === runToken) { cur.step = tag + s2; render(); } } });
+      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, onStep: s2 => { meRun.step = tag + s2; if (mine()) { cur.step = tag + s2; render(); } } });
       if (!r) return;
       const { out, liveG } = r;
       if (cur.key !== myKey) return;
@@ -12862,7 +12965,7 @@ Answer with the JSON object described by the response format.`;
       if (liveG) setTimeout(liveCheck, 1500); // the read took a minute: bring the score and the live lines up to date right away
       if (kind === 'pre') { if (!seeded) setTimeout(() => seedPool(target.sport), 5000); bgKick(); } // (1.28: and the games starting with it, in the background; a deep reading seeded before Claude — not again)
     } catch (err) {
-      if (my !== runToken) { if (isCancel(err)) { leave(); render(); } return; } // (1.28: cancelled — drawn once more for today's spend, which the aborted call's estimate reaches only now; a deep reading superseded while it gathered: handed on)
+      if (!mine()) { if (isCancel(err)) { leave(); render(); } return; } // (1.28 final: a run taken up again shows how it ended) (1.28: cancelled — drawn once more for today's spend, which the aborted call's estimate reaches only now; a deep reading superseded while it gathered: handed on)
       const m = String(err && err.message || err);
       if (m === 'no-key') { cur.phase = 'nokey'; cur.step = ''; cur.waitSign = false; view.open = true; render(); return; } // (1.28: the key removed in ⚙ while it was read — never "no-key" on screen)
       if (m === 'cancelled') { cur.waitSign = false; if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; } render(); return; } // (never "cancelled" on screen)
@@ -12886,6 +12989,10 @@ Answer with the JSON object described by the response format.`;
     } finally {
       if (curRun && curRun.my === my) curRun = null;
       if (myStages && cur.stages === myStages) cur.stages = null;
+      if (fgRuns.get(myKey)?.run === meRun) fgRuns.delete(myKey);
+      if (fgT) clearInterval(fgT);
+      fgMark(myKey, my, false); // (only this run's own mark: another run's or another tab's is left as it is)
+      spendHold(holdId, 0);
       readBusyClear();
       if (!curRun && !cur.key && cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; } // (1.28 review: a run given up when its page was left — no game on screen — never leaves the panel 'busy')
     }
@@ -12895,7 +13002,7 @@ Answer with the JSON object described by the response format.`;
    *  reading cancelled is not started again by itself in this tab for that game and stage until Refresh / Predict. */
   function cancelRead() {
     const r = curRun;
-    if (!r || r.my !== runToken || cur.phase !== 'busy') return;
+    if (!runMine(r) || cur.phase !== 'busy') return; // (1.28 final: a reading taken up again is cancelled the same way)
     runToken++; stopGathering();
     try { r.ctl.abort(); } catch { /* the run stops at its next check anyway */ }
     curRun = null; cur.waitSign = false;
@@ -13128,6 +13235,22 @@ Answer with the JSON object described by the response format.`;
   function readBusyMark() { if (Date.now() - busyAt < 10000) return; busyAt = Date.now(); gs('readBusy', { by: TAB_ID, at: busyAt }); }
   function readBusyClear() { if (!busyAt) return; busyAt = 0; const b = gv('readBusy', null); if (b && b.by === TAB_ID) gs('readBusy', null); }
   const otherTabBusy = () => { const b = gv('readBusy', null); return !!b && b.by !== TAB_ID && Date.now() - (+b.at || 0) < 30000; };
+  /* (1.28 final) The panel's readings in flight — fgReading { 'nba:502': { by, at, my } }, shared by the tabs: written when run() starts
+   * gathering a reading, renewed every minute (a deep reading's Claude steps can take 15 minutes; it carries on when you move to another
+   * game), cleared when it ends — saved, cancelled, failed, superseded while it gathered, or handed to the background (leave). The
+   * background never takes up, gathers on or asks Claude about a game a fresh mark (under BG_LEASE) names: the panel's reading of it is
+   * saved by itself (bgMay, bgStep, bgReadOne — 'taken': no attempt, tried again once the mark is gone without a reading). */
+  const fgMarks = () => { const m = gv('fgReading', null); return m && typeof m === 'object' ? m : {}; };
+  const fgMarked = key => { const e = fgMarks()[key]; return !!e && Date.now() - (+e.at || 0) < BG_LEASE; };
+  function fgMark(key, my, on = true) {
+    try {
+      const m = fgMarks(), now = Date.now(), e = m[key];
+      if (!on && !(e && e.by === TAB_ID && e.my === my)) return; // (another run's, or another tab's: left as it is)
+      for (const k of Object.keys(m)) if (!m[k] || now - (+m[k].at || 0) >= BG_LEASE) delete m[k];
+      if (on) m[key] = { by: TAB_ID, at: now, my }; else delete m[key];
+      gs('fgReading', Object.keys(m).length ? m : null);
+    } catch { /* the background looks at the saved readings as before */ }
+  }
   /** This tab reads for the game on screen: a reading of it under way (its run in flight, the phase busy) or a live check. (1.28 review: the
    *  phase alone could outlive its run — one given up when its page was left returned with it still 'busy' — and the background then waited
    *  for good, renewing its lease: no other tab could read in the background, and every tab's reviews waited.) Not once that run is at
@@ -13182,7 +13305,7 @@ Answer with the JSON object described by the response format.`;
    *  once more after Real failed it once. */
   function bgMay(sport, id) {
     const key = `${sport}:${id}`;
-    if ((BGQ.run && BGQ.run.key === key) || cur.key === key || declinedHas(key, 'pre') || hasSlot(cacheKey(sport, id))) return false;
+    if ((BGQ.run && BGQ.run.key === key) || cur.key === key || declinedHas(key, 'pre') || hasSlot(cacheKey(sport, id)) || fgMarked(key)) return false; // (1.28 final: nor one the panel is reading — here or in another tab, its Claude steps included)
     const r = bgReadAll()[key];
     if (!r) return true;
     if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2;
@@ -13192,7 +13315,10 @@ Answer with the JSON object described by the response format.`;
 
   /** The background reader's gates, read fresh (another tab may have changed a setting, the key or today's spend): '' when it may read for
    *  src ('together' | 'learn'), else why not. The budget keeps a reserve for the games you open and the reviews: 'together' up to 85% of
-   *  the daily budget, learning mode up to 50%. o.sign / o.budget: false to leave that gate out (mid-reading). */
+   *  the daily budget, learning mode up to 50%. o.sign / o.budget: false to leave that gate out (mid-reading). o.held: false leaves out the
+   *  deep readings still with Claude (their holds, spendHeld) — they only pause the background until their calls are counted: its queue,
+   *  a reading it gathers and a deep reading you leave are kept for them (1.28 final, round 2: a hold shut the gate for a few minutes
+   *  and the group's queue went for good, a gathering was thrown away, a deep reading you left was refused by its own hold). */
   function bgGate(src, o = {}) {
     const key = keyNow();
     if (!key) return 'no key';
@@ -13203,24 +13329,30 @@ Answer with the JSON object described by the response format.`;
     if (src === 'together' && !setNow('together')) return 'games starting together off';
     if (src === 'learn' && !(setNow('learn') && setNow('learnAuto'))) return 'learning mode off';
     if (src === 'left' && !setNow('together') && !(setNow('learn') && setNow('learnAuto'))) return 'background reading off';
-    if (o.budget !== false && !(spend() < (+setNow('dailyBudget') || 0) * bgShare(src))) return 'budget';
+    if (o.budget !== false && !(spend() + (o.held === false ? 0 : heldElse(BG_HOLD())) < (+setNow('dailyBudget') || 0) * bgShare(src))) return 'budget'; // (1.28 final: and the deep readings still with Claude — the panel's, another tab's)
     return '';
   }
+  /** (1.28 final, round 2) Only the deep readings still with Claude keep src's gate shut: their holds — gone in a few minutes. */
+  const bgHeldOnly = src => bgGate(src, { sign: false }) === 'budget' && !bgGate(src, { sign: false, held: false });
   /** The share of the daily budget the background may spend for src: 'together' 85%, learning mode 50%, a deep reading you left as
    *  'together' allows (85%) when that is on, else as learning mode (50%). */
   const bgShare = src => (src === 'learn' || (src === 'left' && !setNow('together')) ? 0.5 : 0.85);
+  /** (1.28 final) This tab's background reading's own hold (spendHeld) — never counted against itself. */
+  const BG_HOLD = () => `${TAB_ID}:bg`;
   /** Stops the background reading in this tab. why: 'opened' (it is the game on screen now), 'stopped' (Stop), 'nosign' (Real's sign-in
    *  is gone), 'lease' (another tab reads in the background now), 'off' (a setting, the key or the budget says no), 'wait' (it waited
-   *  longer than BG_WAIT for the reads of the game on screen). */
+   *  longer than BG_WAIT for the reads of the game on screen), 'taken' (the panel reads it — here or in another tab: fgMark), 'held' (gathered,
+   *  it waited BG_WAIT for the deep readings still with Claude — bgHeldOnly — and they still hold the budget: read again once they are back). */
   function bgAbort(why) { const r = BGQ.run; if (!r) return; if (!r.why) r.why = why; try { r.ctl.abort(); } catch { /* it stops at its next read */ } }
   /** Each step of a background reading: its lease renewed (another tab holding it: stop), Stop pressed in another tab, a setting or the key
    *  gone (the budget only before its Claude steps: one paid for is finished); the board drawn when the step's words change. */
   function bgStep(r, s) {
     const moved = !!s && s !== r.step;
     if (s) r.step = s;
-    if (!bgLeaseTake(r.key, r.step, !r.claude)) { bgAbort('lease'); return; }
+    if (!bgLeaseTake(r.key, r.step, !r.claude && !r.heldWait)) { bgAbort('lease'); return; } // (waiting for the holds it reads nothing from Real: another tab's reviews needn't wait)
     if (bgStoppedGroup(r.group)) { bgAbort('stopped'); return; }
-    if (bgGate(r.src, { sign: false, budget: !r.claude })) { bgAbort('off'); return; }
+    if (!r.claude && fgMarked(r.key)) { bgAbort('taken'); return; } // (1.28 final: the panel started reading it — in another tab: its gathering is the one kept)
+    if (bgGate(r.src, { sign: false, budget: !r.claude, held: false })) { bgAbort('off'); return; } // (round 2: never for the holds — bgReadOne waits for them before its Claude steps)
     if (moved) bgDraw();
   }
   /** A background read (collect()'s o.get): it waits, a second at a time, while this tab reads Real for the game on screen (a reading gathering,
@@ -13435,7 +13567,8 @@ Answer with the JSON object described by the response format.`;
     if (!sport || id0 == null || !game) return false;
     const id = /^\d+$/.test(String(id0)) ? +id0 : id0, key = `${sport}:${id}`, start = Date.parse(game.dateTime || '') || 0, label = bgLabel(game, sport);
     if (BGQ.left.some(j => j.key === key) || (BGQ.run && BGQ.run.key === key)) return true;
-    const g = bgGate('left', { sign: false }), why = g ? (g === 'budget' ? "today's budget for background readings is spent" : g === 'background reading off' ? 'neither games starting together nor learning mode is on' : g)
+    // (1.28 final, round 2) never refused for the holds — this reading's own among them: they only pause BGQ.left until they are back
+    const g = bgGate('left', { sign: false, held: false }), why = g ? (g === 'budget' ? "today's budget for background readings is spent" : g === 'background reading off' ? 'neither games starting together nor learning mode is on' : g)
       : !bgMay(sport, id) ? 'it has a reading saved or being made' : !(start - Date.now() >= 8 * 60000) ? 'it starts too soon' : '';
     if (why) { note('A deep reading was left', `${sport} ${label}: you moved to another game while it was gathered — not finished in the background (${why})`); return false; }
     BGQ.left.push({ key, sport, id, label, start, src: 'left' });
@@ -13490,7 +13623,7 @@ Answer with the JSON object described by the response format.`;
     if (!bgLeaseTake(key, 'Checking the game', true)) return null;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
-    let st = null, why = null, out = null, renew = 0;
+    let st = null, why = null, out = null, renew = 0, again = false, held = false;
     const prev = bgReadAll()[key] || null; // (put back when this try turns out not to be an attempt)
     bgMark(key, { st: 'reading', why: null, src, group: job.group || null });
     bgDraw(true);
@@ -13504,8 +13637,9 @@ Answer with the JSON object described by the response format.`;
       if (!start || start - Date.now() < 3 * 60000) { st = 'skipped'; why = 'soon'; return null; }
       if (hasSlot(ck)) { st = 'skipped'; why = 'read'; return null; }
       // (1.28: games starting together, and a deep reading you left, read deep 90+ minutes before the start — as run() would; learning mode never)
-      const plan = src === 'together' || src === 'left' ? readPlan(game, { kind: 'pre', share: bgShare(src) }) : null;
+      const plan = src === 'together' || src === 'left' ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: BG_HOLD() }) : null;
       r.deep = !!(plan && plan.deep);
+      if (r.deep) { plan.hold = BG_HOLD(); spendHold(plan.hold, plan.usd); held = true; } // (1.28 final: held until its calls are counted — spendHeld)
       r.collecting = true;
       const data = await collect(id, sport, s => bgStep(r, s), { signal, get: bgGet, bg: true, ...(r.deep ? { plan } : {}) });
       r.collecting = false;
@@ -13515,6 +13649,12 @@ Answer with the JSON object described by the response format.`;
       if (data.live || isLive(g2)) { st = 'skipped'; why = 'live'; return null; } // (it started while it was gathered: nothing to pay for)
       // (a deep one: the league's recent games too, before the clock is asked — the seed reads Real and can take its time)
       if (r.deep) { r.collecting = true; bgStep(r, 'Reading recent games across the league'); await seedPool(sport, { force: true, signal, get: bgGet, gap: DEEP.gap }); r.collecting = false; if (signal.aborted) throw cancelErr(); }
+      // (1.28 final, round 2) only the deep readings still with Claude (their holds) keep the budget shut: the gathering waits for them — a
+      // second at a time, BG_WAIT at most, its lease renewed (Stop, the game opened, the panel taking it up still stop it) — never thrown away
+      // for a hold gone in a few minutes; still held after that, it goes back on its queue ('held') and is read once they are back
+      for (const t0 = Date.now(); !signal.aborted && bgHeldOnly(src) && Date.now() - t0 < BG_WAIT;) { r.heldWait = true; bgStep(r, 'Gathered — waiting for another reading with Claude'); await Promise.race([sleep(1000), r.dead]); }
+      r.heldWait = false;
+      if (signal.aborted) throw cancelErr();
       // (1.28 review) collect()'s game is its first look, made when the gathering began — and a gathering can outlast the time to the start
       // (the panel's reads first, another tab's, a hidden tab's slow timers): the clock decides too. Within 3 minutes of the start, or past it:
       // no Claude call — a reading made after the start would be saved as a pre-game one.
@@ -13523,8 +13663,9 @@ Answer with the JSON object described by the response format.`;
       // just before Claude is asked: the lease (another tab took over — nothing paid yet) and the gates again (the key, the settings, the
       // budget). Not Real's sign-in: the gathering is done and the Claude steps read nothing from Real (1.28 review: a sign-in that lapsed
       // right then threw the whole gathering away).
-      if (!bgLeaseTake(key, 'Claude is reading the game (no odds)')) bgAbort('lease');
-      else if (bgGate(src, { sign: false })) bgAbort('off');
+      if (fgMarked(key)) bgAbort('taken'); // (1.28 final: the panel reads it now — here or in another tab)
+      else if (!bgLeaseTake(key, 'Claude is reading the game (no odds)')) bgAbort('lease');
+      else if (bgGate(src, { sign: false })) bgAbort(bgHeldOnly(src) ? 'held' : 'off');
       if (signal.aborted) throw cancelErr();
       for (const k of BG_SETS) setNow(k);
       r.claude = true;
@@ -13544,10 +13685,10 @@ Answer with the JSON object described by the response format.`;
       if (isCancel(e) || signal.aborted) {
         const w = r.why;
         if (w === 'opened' || w === 'stopped') { st = 'skipped'; why = w; }
-        else st = null; // (another tab took over; a setting, the key or the budget said no; Real's sign-in went: not an attempt — it may be read later, its record as it was)
+        else { st = null; again = w === 'nosign' || w === 'wait' || w === 'lease' || w === 'taken' || w === 'held'; } // (another tab took over; a setting, the key or the budget said no; Real's sign-in went: not an attempt — it may be read later, its record as it was)
       } else {
         const m = String(e && e.message || e);
-        if (m === 'no-key') st = null;
+        if (m === 'no-key') { st = null; again = true; }
         else {
           st = 'failed';
           why = r.claude ? 'claude' : 'real'; // (before the Claude steps it is Real's reads — its first look, a section's — tried once more later)
@@ -13560,8 +13701,13 @@ Answer with the JSON object described by the response format.`;
       r.collecting = false;
       if (renew) clearInterval(renew);
       const was = bgReadAll()[key];
-      if (st === null) bgPut(key, prev);
-      else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0 });
+      if (st === null) {
+        bgPut(key, prev);
+        // (1.28 final) …and the job goes back where it came from (bgNextLeft / bgNextTogether took it off): Real's sign-in back, the lease
+        // free, the panel's reads done — it is read then (a deep reading you left included), or dropped there if it can't be any more
+        if (again) { const q = src === 'left' ? BGQ.left : src === 'together' ? BGQ.queue : null; if (q && !q.some(j => j.key === key)) q.unshift(job); }
+      } else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0 });
+      if (held) spendHold(BG_HOLD(), 0);
       if (st === 'failed') bgBackOff(why);
       if (BGQ.run === r) BGQ.run = null;
       bgLeaseFree();
@@ -13582,7 +13728,7 @@ Answer with the JSON object described by the response format.`;
       if (bgPicking) return null;
       // (1.28 review) "games starting together" shut for more than the moment (⚙, the key, the budget): this tab's queue goes — nothing
       // would read it, and the board's progress line and Stop go with it. Real's sign-in only pauses it.
-      if (BGQ.queue.length && bgGate('together', { sign: false })) { BGQ.queue = []; BGQ.found.clear(); bgDraw(true); }
+      if (BGQ.queue.length && bgGate('together', { sign: false, held: false })) { BGQ.queue = []; BGQ.found.clear(); bgDraw(true); } // (1.28 final, round 2: never for the holds — the deep readings still with Claude only pause it: no pick below until they are back)
       if (Date.now() < BGQ.restUntil || bgRestElsewhere() || bgBackoffNow()) return null; // (the pause between two games — this tab's or another's —, or a failure's)
       bgPrune();
       if (!keyNow() || !canRead() || !setNow('auto')) return null;
@@ -13640,28 +13786,37 @@ Answer with the JSON object described by the response format.`;
   let bgPathsAt = 0, bgPathsC = {};
   /** The address of each game Real's pages were seen with (paths): a game's label links to it only then. */
   const bgPaths = () => { if (Date.now() - bgPathsAt > 5000) { bgPathsAt = Date.now(); bgPathsC = {}; for (const [p, h] of Object.entries(gv('paths', {}) || {})) if (h && h.sport && h.id != null && /^\/[A-Za-z0-9]{8,16}$/.test(p)) bgPathsC[`${h.sport}:${h.id}`] = p; } return bgPathsC; };
+  /** (1.28 final, round 2) A game of the group the panel is reading (fgMarked — here or in another tab): never "not read", never counted
+   *  as done by the progress line until its reading is saved, never the background's "reading" there. */
+  const PANEL_READING = 'reading… (in the panel)';
   /** (1.28 review) Why the board's unread games won't be read while "games starting together" is shut (bgGate's reasons). */
   const BG_OFF_TXT = { 'no key': 'no API key in ⚙', 'key refused': 'the API key was refused', 'automatic readings off': 'automatic readings are off', 'games starting together off': 'turned off in ⚙', budget: "most of today's budget is spent" };
   /** A group's games: each with its newest reading (the pre-game one before the start; once started, the newest slot), or its state — being
    *  read in the background (here or in another tab), not read before it started (or too close to its start to be read now), stopped (Stop,
    *  here or in another tab: one that started before it was pressed still "started first"), not read and why when "games starting together"
    *  is shut (⚙, automatic readings, the key, the budget), waiting — only while a reader holds it (a tab's queue, or this tab's next look
-   *  at its group) — else not read. */
+   *  at its group) — else not read (past the group's 8 games taken up: "8 games a group at most", `never` — 1.28 final). Round 2: being read
+   *  in the panel (PANEL_READING), and waiting while the deep readings still with Claude hold the budget — never "budget spent" for them. */
   function boardGames(G) {
     const now = Date.now(), lease = bgLease(), reads = bgReadAll(), stopAt = G && G.k ? +bgStoppedAll()[G.k] || (BGQ.stopped.has(G.k) ? now : 0) : 0;
-    const gate = bgGate('together', { sign: false }), held = gate ? new Set() : bgQueuedKeys(), would = gate ? new Set() : bgWouldFind(G, reads);
+    // (1.28 final, round 2) the deep readings still with Claude (their holds) only pause the background: its games wait, and say why
+    const gate = bgGate('together', { sign: false, held: false }), wait = !gate && bgHeldOnly('together'), held = gate ? new Set() : bgQueuedKeys(), would = gate ? new Set() : bgWouldFind(G, reads);
+    // (1.28 final) the group's 8 taken up (read, tried, being read, queued): the others on the board are never read for it — said so, and
+    // left out of the progress line's count (boardProgress)
+    const taken = new Set([...Object.keys(reads).filter(k => reads[k] && G && reads[k].group === G.k), ...((G && G.keys) || []).filter(k => held.has(k))]), full = taken.size >= 8;
     return ((G && G.keys) || []).map(key => {
       const [sport, id] = key.split(':'), P = loadPreds(cacheKey(sport, id)), info = (G.g && G.g[key]) || {}, last = latestRec(P);
       const start = Date.parse((P.pre && P.pre.start) || (last && last.start) || '') || +info.start || 0;
       const rec = start && now < start ? P.pre || last : last, br = reads[key];
       const here = !!(BGQ.run && BGQ.run.key === key), there = !here && !!lease && lease.key === key && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE;
-      const state = rec ? '' : here || there ? 'reading…' : (start && start <= (stopAt || now)) || (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) ? 'not read — it started first'
+      const state = rec ? '' : here || there ? 'reading…' : fgMarked(key) ? PANEL_READING // (1.28 final, round 2: the panel reads it — here or in another tab, its Claude steps included)
+        : (start && start <= (stopAt || now)) || (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) ? 'not read — it started first'
         : stopAt || (br && br.st === 'skipped' && br.why === 'stopped') ? 'not read — stopped'
         : br && (br.st === 'skipped' || (br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2))) ? 'not read'
         : gate ? `not read — ${BG_OFF_TXT[gate] || gate}`
         : start && start - now < 8 * 60000 ? 'not read — it started first' // (too close to its start: the background never takes it up now)
-        : held.has(key) || would.has(key) ? 'waiting' : 'not read';
-      return { key, sport, id, start, rec, label: (rec && rec.label) || info.label || key, state, step: here ? BGQ.run.step : there ? String(lease.step || '') : '' };
+        : held.has(key) || would.has(key) ? (wait ? 'waiting — another reading is with Claude now' : 'waiting') : full && !taken.has(key) && !br ? 'not read — 8 games a group at most' : 'not read';
+      return { key, sport, id, start, rec, label: (rec && rec.label) || info.label || key, state, step: here ? BGQ.run.step : there ? String(lease.step || '') : '', ...(state === 'not read — 8 games a group at most' ? { never: true } : {}) };
     });
   }
   /** The best picks across a group's readings: each reading's top picks (topPicks: the rows the panel shows, over its bar), at most 2 a
@@ -13693,13 +13848,14 @@ Answer with the JSON object described by the response format.`;
   /** The background's progress on a group, from the game on screen's side ("Reading the others: 2 of 5 — IND @ CLE · players' game logs"),
    *  or null when none of its games is being read or waits in this tab's queue. */
   function boardProgress(G, games, selfKey) {
-    const others = games.filter(g => g.key !== selfKey), now0 = others.find(g => g.state === 'reading…'), t = Date.now();
+    const others = games.filter(g => g.key !== selfKey && !g.never), now0 = others.find(g => g.state === 'reading…'), t = Date.now(); // (1.28 final: never the games past the group's 8 — they are never read)
     // (1.28 review) only a queued game that can still be read counts — never one past its time, one of a stopped group, or any while
     // "games starting together" is shut (⚙, the key, the budget: the queue goes at the next tick)
-    const queued = !bgGate('together', { sign: false }) && BGQ.queue.some(j => (j.group === G.k || (G.keys || []).includes(j.key)) && j.start - t >= 8 * 60000 && !bgStoppedGroup(j.group));
+    // (1.28 final, round 2: the deep readings still with Claude only pause it — the queue stays, and the line says what it waits for)
+    const queued = !bgGate('together', { sign: false, held: false }) && BGQ.queue.some(j => (j.group === G.k || (G.keys || []).includes(j.key)) && j.start - t >= 8 * 60000 && !bgStoppedGroup(j.group));
     if (!now0 && !queued) return null;
     const done = others.filter(g => g.rec || /^not read/.test(g.state)).length, bo = bgBackoffNow();
-    const next = !canRead() ? "waiting for Real's sign-in" : bo ? `paused after a reading failed — again at ${bgTime(+bo.until)}` : 'the next one shortly';
+    const next = !canRead() ? "waiting for Real's sign-in" : bo ? `paused after a reading failed — again at ${bgTime(+bo.until)}` : bgHeldOnly('together') ? 'waiting while another reading is with Claude' : 'the next one shortly';
     return { txt: now0 ? `Reading the others: ${Math.min(others.length, done + 1)} of ${others.length} — ${now0.label}${now0.step ? ` · ${now0.step}` : ''}` : `Reading the others: ${done} of ${others.length} done — ${next}` };
   }
   const boardProgHtml = pr => (pr ? `<div class="working"><i></i><span>${esc(pr.txt)}</span><button class="btn" data-act="bgStop" title="Stop reading the other games — the ones read so far stay">Stop</button></div>` : '');

@@ -228,14 +228,14 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('50 puts: the values are written, the index not yet (batched); the tab sees them all', w0 === 0 && t.sets.filter(k => /^flow2:/.test(k)).length === 50 && S.cacheIndex().length === 52, { w0, idx: S.cacheIndex().length });
     S.cacheFlush();
     const idx = JSON.parse(st.flowidx2);
-    check('…one write of the index for all 50; 1.27\'s index taken in (at the front) and deleted once the new one is written', t.sets.filter(k => k === 'flowidx2').length === 1 && !('flowidx' in st) && idx.length === 52 && idx[0][0] === 'pbp2:nba:1' && idx[2][0] === 'flow2:nba:100' && idx[2][1] === JSON.stringify({ tl: [0] }).length, idx.slice(0, 3));
+    check('…one write of the index for all 50; 1.27\'s index taken in (at the front) and kept for a 1.27 tab still open (1.28 final)', t.sets.filter(k => k === 'flowidx2').length === 1 && JSON.parse(st.flowidx).join() === 'pbp2:nba:1,pbp2:nba:2' && idx.length === 52 && idx[0][0] === 'pbp2:nba:1' && idx[2][0] === 'flow2:nba:100' && idx[2][1] === JSON.stringify({ tl: [0] }).length, idx.slice(0, 3));
     S.cachePut('flow2:nba:100', { tl: [1, 2] }); S.cacheFlush();
     const idx2 = JSON.parse(st.flowidx2).map(e => e[0]);
     check('a key saved again moves to the end, listed once (never trimmed with its new value)', idx2[idx2.length - 1] === 'flow2:nba:100' && idx2.filter(k => k === 'flow2:nba:100').length === 1);
     for (let i = 0; i < S.CACHE_MAX; i++) S.cachePut(`top1:nba:${i}`, 1);
     S.cacheFlush();
     const idx3 = JSON.parse(st.flowidx2);
-    check(`past ${S.CACHE_MAX} entries the oldest are deleted (the index and the values)`, S.CACHE_MAX === 6000 && idx3.length === 6000 && !('pbp2:nba:1' in st) && !('flow2:nba:100' in st) && 'top1:nba:0' in st && idx3[0][0] === 'top1:nba:0', idx3.length);
+    check(`past ${S.CACHE_MAX} entries the oldest are deleted (the index and the values; 1.27's list loses them too — never taken in again)`, S.CACHE_MAX === 6000 && idx3.length === 6000 && !('pbp2:nba:1' in st) && !('flow2:nba:100' in st) && 'top1:nba:0' in st && idx3[0][0] === 'top1:nba:0' && JSON.parse(st.flowidx).length === 0 && S.cacheIndex().length === 6000, { n: idx3.length, old: st.flowidx });
     const st2 = {}, S2 = load(NAMES, st2), big = 'x'.repeat(21e6);
     for (const k of ['gfeed:1', 'gfeed:2', 'gfeed:3']) { S2.cachePut(k, big); S2.cacheFlush(); }
     check(`past ${S2.CACHE_BYTES / 1e6} MB the oldest go too`, S2.CACHE_BYTES === 60e6 && !('gfeed:1' in st2) && 'gfeed:2' in st2 && 'gfeed:3' in st2 && JSON.parse(st2.flowidx2).map(e => e[0]).join() === 'gfeed:2,gfeed:3');

@@ -37,13 +37,16 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   return out;
 }
 
-let checks = 0, wrong = 0;
+let checks = 0, wrong = 0, finished = false;
+/* (1.28 final) A test that stops partway — an awaited step that never settles (a stand-in timer that never fires) lets Node exit 0 with the
+ * rest of its checks never run, and run_all.js would call it passed. Checks made but done() never reached is a failure. */
+process.on('exit', () => { if (checks && !finished) { console.log(`WRONG the test stopped after ${checks} checks without reaching its end (done() never ran — something awaited never settled)`); process.exitCode = 1; } });
 /** One line per check: "ok" or "WRONG", what it is, and what came out. */
 function check(what, ok, got) {
   checks++; if (!ok) wrong++;
   console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`);
 }
 /** Prints the tally and makes the process fail when anything was wrong. */
-function done() { console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; }
+function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; }
 
 module.exports = { load, check, done };
