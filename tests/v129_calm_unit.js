@@ -130,6 +130,22 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     check('picks without numbers (overtime, both teams to score): no band, no gauge — the tracker\'s words as before', none.every(x => !!x.st && !x.n && !/class="l[bg]"/.test(x.h) && /^<div class="trk"><span class="tl">Live: /.test(x.h)), none.map(x => txtOf(x.h))); }
   { setNba(S, { box: nbaBox(14, { pf: 6 }) }); const sia = L('nba prop points').t, h = String(S.trackHtml(sia, true, L('nba prop points').rec)), st = S.trackPick(sia, true, L('nba prop points').rec, S.cur.game, S.cur.liveBox);
     check('a player who can\'t add more (fouled out): no band, no gauge — his number is what it is', /fouled out/.test(txtOf(h)) && !/class="l[bg]"/.test(h) && st?.nums && st.nums.spread === null, txtOf(h)); }
+  { // (review: a player Real's in-game injuries list as out — hurtF 0 — projects nothing more, yet kept a band "likely 14–22" that ticked down the clock)
+    const out = [];
+    for (const status of ['Out', 'Day-To-Day', 'Questionable']) {
+      setNba(S); S.cur.liveInjuries = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status, boxScoreLabel: `${status} (ankle)` }];
+      for (const k of ['nba prop points', 'nba prop threes (a count, Poisson)']) { const x = L(k), st = S.trackPick(x.t, true, x.rec, S.cur.game, S.cur.liveBox), h = String(S.trackHtml(x.t, true, x.rec)); out.push({ status, k, spread: st?.nums?.spread ?? null, band: /class="l[bg]"/.test(h), txt: txtOf(h) }); }
+    }
+    S.cur.liveInjuries = null;
+    const gone = out.filter(o => o.status !== 'Questionable'), q = out.filter(o => o.status === 'Questionable');
+    check('a player out hurt (Real\'s in-game injuries: "Out", "Day-To-Day" — he can add nothing more, as his projection says): no band, no gauge — as for a player who is gone; one questionable keeps his (half the rest still to come)', gone.every(o => o.spread === null && !o.band && /projected (14|2)\.000 /.test(o.txt) && !/likely/.test(o.txt)) && q.every(o => o.spread && o.band && /likely/.test(o.txt)), out.map(o => `${o.status} · ${o.k}: ${o.txt}`)); }
+  const mlbTied = X => { // (review: a baseball game level in the 9th or later — the projection counts the run that must come, the price adds it on top: "projected 9.000 · likely 9–11")
+    const rec = { at: Date.now(), kind: 'pre', sport: 'mlb', label: 'NYY @ BOS', names: { a: ['NYY', 'New York', 'Yankees'], h: ['BOS', 'Boston', 'Red Sox'] }, frac: 1, fracRaw: 1, live: null, pred: { projected_points: { away: 4.2, home: 4.8 }, team_picks: [T('Total Runs', 'Under 9.5', 60), T('Total Runs', 'Over 9.5', 60), T('NYY Team Total', 'Over 4.5', 60, 'NYY')], player_props: [] } };
+    return [9, 10, 7].map(per => { const game = { id: 9, sport: 'mlb', status: 'inprogress', period: per, periodName: `Top ${per}th`, awayTeamScore: 4, homeTeamScore: 4, awayTeamId: 1, homeTeamId: 2 };
+      Object.assign(X.cur, { sport: 'mlb', key: 'mlb:9', game, gameAt: Date.now(), liveBox: null, livePeriods: null, liveTeamBox: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null } });
+      return rec.pred.team_picks.map(t => ({ per, pick: `${t.market} ${t.pick}`, st: X.trackPick(t, false, rec, game, null), h: String(X.trackHtml(t, false, rec)) })); }).flat(); };
+  { const r = mlbTied(S), tied = r.filter(x => x.per >= 9 && /^Total/.test(x.pick)), other = r.filter(x => !tied.includes(x));
+    check('baseball level in the 9th or later: no band on the game\'s total (its projection and its price count the run that must come differently) — the 7th, and a team\'s own total, keep theirs', tied.every(x => x.st?.nums && x.st.nums.spread === null && !/class="l[bg]"/.test(x.h) && /projected 9\.000$/.test(txtOf(x.h))) && other.every(x => x.st?.nums?.spread && /likely/.test(txtOf(x.h))), r.map(x => `${x.per} ${x.pick}: ${txtOf(x.h)}`)); }
   { setNba(S, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 14, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] });
     const x = L('nba prop threes (a count, Poisson)'), h = String(S.trackHtml(x.t, true, x.rec));
     check('a line already settled (he has his 3rd three on an Over 2.5): won — no band, no gauge', /→ <span class="now [^"]*">won<\/span>/.test(h) && !/class="l[bg]"/.test(h), txtOf(h)); }
@@ -152,7 +168,18 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     }
     check('the gauge\'s band, tick and dot are where the band, the line and the projection are on its scale — all inside the bar, the dot inside the band, and the scale holds the band to the end of its stretch', !bad.length, bad.length ? bad : `${Object.values(lines).filter(x => x.n && x.n.spread).length} gauges`); }
   { const x = L('nba total (basketball points, the normal)');
-    check('…the tick carries the line\'s number (shown under it by the stylesheet, so the line\'s words stay as they are)', /<span class="lgt" style="--x:[\d.]+" data-n="220\.5"><\/span>/.test(x.h) && /<span class="lgt"[^>]*data-n="\+7\.5"|data-n="7\.5"/.test(L('nba spread (a margin, the normal)').h), (x.h.match(/<span class="lgt"[^>]*>/) || [''])[0]); }
+    check('…the tick carries the line\'s number (shown under it by the stylesheet, so the line\'s words stay as they are)', /<span class="lgt" style="--x:[\d.]+" data-n="220\.5"><\/span>/.test(x.h) && /title="[^"]*the tick: the line, 220\.5 ·/.test(x.h), (x.h.match(/<span class="lgt"[^>]*>/) || [''])[0]); }
+  { // (review: a margin's tick said "+1.5" under "BOS −1.5", "−0.3" for a +0.25 handicap, "−0.5" for a double chance, "4.5" for a "5+" rung — the
+    //  gauge reads the picked side's margin, so its tick says what that margin must be, its title the pick's line as written; a count's tick its line as written)
+    const tickOf = h => (String(h).match(/<span class="lgt"[^>]*data-n="([^"]*)"/) || [])[1], tipOf = h => unesc((String(h).match(/<span class="lg"[^>]*title="([^"]*)"/) || [])[1] || '');
+    const sp = L('nba spread (a margin, the normal)').h, pk = L('nhl puck line (a margin of goals)').h, nf = L('nfl spread (a margin of scoring plays)').h;
+    check('a margin\'s tick says what the picked side\'s margin must be ("win by 8+" for CLE −7.5, "lose by up to 1" for COL +1.5, "win by 4+" for BUF −3.5) and its title names the pick\'s line as written', tickOf(sp) === 'win by 8+' && /where CLE's margin is likely to end .* the tick: CLE −7\.5 — must win by 8\+ ·/.test(tipOf(sp)) && tickOf(pk) === 'lose by up to 1' && /the tick: COL \+1\.5 — can lose by up to 1 ·/.test(tipOf(pk)) && tickOf(nf) === 'win by 4+', [tickOf(sp), tipOf(sp), tickOf(pk), tipOf(pk), tickOf(nf)]);
+    const rec = { at: Date.now(), kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names: socNames, frac: 1, fracRaw: 1, live: null, pred: { projected_points: { away: 1.5, home: 1.0 }, period_points: [], team_picks: [
+      T('Asian Handicap', 'LEC +0.25', 60, 'LEC'), T('Asian Handicap', 'ATA -0.75', 60, 'ATA'), T('Double Chance', 'LEC or Draw', 60, 'LEC'), T('Moneyline', 'ATA', 60, 'ATA'), T('ATA Corners', '5+', 60, 'ATA', 'corners', { projection: 6 }), T('Total Goals', 'Over 2.25', 60)], player_props: [] } };
+    Object.assign(S.cur, { sport: 'soccer', key: 'soccer:2', game: { id: 2, sport: 'soccer', status: 'inprogress', period: 1, periodName: 'H1', timeRemainingMinutes: 20, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2 }, gameAt: Date.now(), liveBox: [], livePeriods: null,
+      liveTeamBox: [{ teamId: 1, statValues: sv({ cor: 2 }) }, { teamId: 2, statValues: sv({ cor: 1 }) }], data: rec, preds: { pre: rec, live: null, half: null, live2: null } });
+    const hs = rec.pred.team_picks.map(t => String(S.trackHtml(t, false, rec))), ticks = hs.map(tickOf), tips = hs.map(tipOf);
+    check('…a quarter handicap\'s sign and its number as written ("LEC +0.25 — must not lose", "ATA −0.75"), a double chance "win or draw", a moneyline "win", a rung "5+", a quarter total "2.25" — never rounded, never turned', JSON.stringify(ticks) === JSON.stringify(['not lose', 'win', 'win or draw', 'win', '5+', '2.25']) && /the tick: LEC \+0\.25 — must not lose ·/.test(tips[0]) && /the tick: ATA −0\.75 — must win by 1\+ ·/.test(tips[1]) && /the tick: LEC — a win or a draw ·/.test(tips[2]) && /the tick: ATA to win ·/.test(tips[3]) && /the tick: the line, 5\+ ·/.test(tips[4]) && /the tick: the line, 2\.25 ·/.test(tips[5]) && hs.every(h => !/%/.test(h)), { ticks, tips }); }
   { const css = String(S.CSS), rules = [...css.matchAll(/(\.(?:lb|lbv|lg|lgr|lgb|lgt|lgd)\b[^{]*)\{([^}]*)\}/g)].map(m => m[0]);
     check('neutral colours only: the band\'s and gauge\'s rules use no grade colour (--ga…--gf) and no tone (ok / mid / bad / red / accent)', rules.length >= 7 && rules.every(r => !/--g[a-f]\b|--ok|--mid|--bad|--red|--acc|--cal|t-ok|t-bad/.test(r)), rules.map(r => r.slice(0, 60))); }
 
@@ -209,7 +236,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
-        const nA = sa && sa.nums ? (({ spread, line, dir, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
+        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
         const same = (!sa && !sb) || (!!sa && !!sb && Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB));
         const ha = strip(S.trackHtml(ta, isProp, a.rec)), hb = String(O.trackHtml(tb, isProp, b.rec));
         if (!same || ha !== hb) diff.push([sport, label, { p: [sa?.p, sb?.p], txt: [sa?.txt, sb?.txt], html: ha === hb ? 'same' : [ha.slice(0, 200), hb.slice(0, 200)] }]);
@@ -221,7 +248,14 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i], sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
         if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== String(O.trackHtml(b.picks[i][0], isProp, b.rec))) diff.push(['nba variant', label]); }
     }
-    check('the tracker prices every pick exactly as 1.28 did (its chance, its words, its numbers) — and each line reads as 1.28\'s once the band and gauge are taken out', !diff.length, diff.length ? diff : `${Object.keys(lines).length} picks in ${SETS.length} sports, 3 more NBA states`);
+    { // (the review's cases too: a player out hurt, baseball level in the 9th and the 10th)
+      for (const status of ['Out', 'Questionable']) { const a = setNba(S), b = setNba(O); const inj = [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status }]; S.cur.liveInjuries = inj; O.cur.liveInjuries = inj;
+        for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i], sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
+          if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== String(O.trackHtml(b.picks[i][0], isProp, b.rec))) diff.push([`nba ${status}`, label]); }
+        S.cur.liveInjuries = null; O.cur.liveInjuries = null; }
+      const ra = mlbTied(S), rb = mlbTied(O);
+      ra.forEach((x, i) => { if (Math.abs((x.st?.p ?? 0) - (rb[i].st?.p ?? 0)) > 1e-12 || x.st?.txt !== rb[i].st?.txt || strip(x.h) !== rb[i].h) diff.push(['mlb level', x.per, x.pick]); }); }
+    check('the tracker prices every pick exactly as 1.28 did (its chance, its words, its numbers) — and each line reads as 1.28\'s once the band and gauge are taken out', !diff.length, diff.length ? diff : `${Object.keys(lines).length} picks in ${SETS.length} sports, 3 more NBA states, a player out hurt or questionable, baseball level in the 9th and 10th`);
   }
   done();
 })();
