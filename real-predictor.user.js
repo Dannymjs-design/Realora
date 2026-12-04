@@ -843,21 +843,37 @@
    * (id: the tab and the run — TAB_ID:fg:N for the panel's, TAB_ID:bg for the background's). Today's spend grows only as each call comes
    * back, so the budget gates (readPlan, bgGate, a deep reading's extra calls) count the other readings' holds beside it: a deep reading
    * with Claude no longer lets a second one through on the same budget. A hold comes down as the reading's own calls are counted (askClaude)
-   * and goes when the reading ends; one older than HOLD_MS is a tab gone. */
-  const HOLD_MS = 2 * DEEP_TIMEOUT;
+   * and goes when the reading ends. (1.28 final, round 3) A hold is a heartbeat: the tab holding it writes it again every HOLD_BEAT while its reading
+   * runs (holdSync — whatever the reading is doing: gathering, waiting for Real's sign-in, with Claude) and takes its holds out when the page
+   * goes (pagehide; back from the back-forward cache, pageshow writes them again); one not written for HOLD_MS is a tab gone (closed,
+   * reloaded, crashed) — it used to count for an hour from its first write, pausing every tab's background and turning automatic deep
+   * readings standard although nothing was with Claude any more. */
+  const HOLD_BEAT = 60 * 1000, HOLD_MS = 4 * HOLD_BEAT; // (four beats: a hidden tab's timers can run a minute late)
   const spendHeldAll = () => { const m = gv('spendHeld', null); return m && typeof m === 'object' ? m : {}; };
+  const holdsHere = new Map(); // this tab's holds: id → usd
+  let holdT = 0;
   /** The other readings' holds ($): every fresh one but `except`. */
   function heldElse(except) { const now = Date.now(); let s = 0; for (const [k, e] of Object.entries(spendHeldAll())) if (k !== except && e && now - (+e.at || 0) < HOLD_MS) s += Math.max(0, +e.usd || 0); return s; }
-  /** Holds usd for id (0: gives it back). */
-  function spendHold(id, usd) {
-    if (!id) return;
+  /** Writes this tab's holds with the time now, drops `drop` and the holds of tabs gone (`gone`: this tab's own too — the page is going). */
+  function holdSync(drop = null, gone = false) {
     try {
-      const m = spendHeldAll(), now = Date.now(), had = id in m;
-      for (const k of Object.keys(m)) if (!m[k] || now - (+m[k].at || 0) >= HOLD_MS) delete m[k];
-      if (usd > 0) m[id] = { usd: +(+usd).toFixed(4), at: (had && m[id] && +m[id].at) || now }; else if (!had) return; else delete m[id];
+      const m = spendHeldAll(), now = Date.now();
+      for (const k of Object.keys(m)) if (!m[k] || k === drop || now - (+m[k].at || 0) >= HOLD_MS || (gone && holdsHere.has(k))) delete m[k];
+      if (!gone) for (const [k, usd] of holdsHere) m[k] = { usd, at: now };
       gs('spendHeld', Object.keys(m).length ? m : null);
     } catch { /* the gates count today's spend alone */ }
   }
+  /** Holds usd for id (0: gives it back) — written again every HOLD_BEAT while this tab holds it. */
+  function spendHold(id, usd) {
+    if (!id) return;
+    const had = holdsHere.delete(id);
+    if (usd > 0) holdsHere.set(id, +(+usd).toFixed(4));
+    else if (!had && !(id in spendHeldAll())) return; // (nothing to give back)
+    holdSync(usd > 0 ? null : id);
+    if (holdsHere.size && !holdT) holdT = setInterval(() => holdSync(), HOLD_BEAT) || 0;
+    else if (!holdsHere.size && holdT) { clearInterval(holdT); holdT = 0; }
+  }
+  try { window.addEventListener('pagehide', () => holdSync(null, true)); window.addEventListener('pageshow', e => { if (e && e.persisted && holdsHere.size) holdSync(); }); } catch { /* the holds age out (HOLD_MS) */ }
   /** (1.28) How a reading is made → { deep, mode: 'deep' | 'standard', why, lead (ms to the start) }. Deep: a pre-game reading (o.kind, 'pre'
    *  by default) of a game not started, whose start is DEEP_LEAD or more away, with ⚙'s `deep` on and — for an automatic reading — room left
    *  in the day's budget for it (o.share: the part of the budget the caller may use, the background's 0.85); else standard. A Predict /
@@ -7524,7 +7540,7 @@ Answer with the JSON object described by the response format.`;
     let issues = [];
     try { issues = tableCheck(reading, cctx); } catch (e) { noteOnce('Could not check the reading\'s numbers', errLine(e)); }
     checks.found = issues.map(x => x.k); checks.left = issues;
-    if (deep && issues.length && !room(r1.cost)) { checks.step = 'budget'; stage('check', { skip: true }); } // (1.28 final: no room left today — the reading keeps what it found)
+    if (deep && issues.length && !room(r1.cost)) { checks.step = 'budget'; stage('check', { skip: 'budget' }); } // (1.28 final: no room left today — the reading keeps what it found; its stage says the check was skipped, never that the numbers agree)
     else if (deep && issues.length) {
       if (signal && signal.aborted) throw cancelErr();
       if (!keyNow()) throw new Error('no-key');
@@ -11614,7 +11630,7 @@ Answer with the JSON object described by the response format.`;
   function stageGo(st, k, x = {}) {
     if (!st) return;
     const now = Date.now();
-    if (x.skip) { st.skip[k] = true; return; }
+    if (x.skip) { st.skip[k] = x.skip; return; } // (true: nothing to do there — the check found nothing; 'budget': skipped, today's budget had no room)
     if (x.retry) { st.retry = { k, until: now + (+x.wait || 0) }; return; }
     if (x.more) st.more = true;
     if (k !== st.cur) { if (st.cur && st.at[st.cur] && !st.at[st.cur][1]) st.at[st.cur][1] = now; if (!st.at[k]) st.at[k] = [now, 0]; st.cur = k; }
@@ -11624,6 +11640,7 @@ Answer with the JSON object described by the response format.`;
   function deepStagesHtml(st) {
     const now = Date.now();
     return '<div class="stages">' + ['real', 'read', 'check', 'picks'].map(k => {
+      if (k === 'check' && st.skip.check === 'budget') return '<div class="stg">– Numbers not checked against each other — today\'s budget has no room for the check</div>';
       if (k === 'check' && st.skip.check) return '<div class="stg done">✓ Numbers agree — no check needed</div>';
       const a = st.at[k], done = !!(a && a[1]), on = !!(a && !a[1]);
       const t = a ? ` · ${done ? mmss(a[1] - a[0]) : elapsedHtml(a[0])}` : '', n = k === 'real' && st.reads ? ` · ${st.reads} reads` : '';

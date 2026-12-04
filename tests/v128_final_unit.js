@@ -18,6 +18,9 @@
 // 10. (round 2) The deep readings still with Claude (their holds) only pause the background: the group's queue is kept and read once they
 //     are back, the board says what it waits for (never "budget spent"), a gathering isn't thrown away for them (it waits; past BG_WAIT it
 //     goes back on its queue), and a deep reading you leave is handed on — never refused by its own hold.
+// 11. (round 3) A deep reading's check step skipped for the budget says so on its stage list — never "✓ Numbers agree". A spend hold is a
+//     heartbeat: written again every minute while its tab reads (a long Claude call keeps it), taken out when the page goes (pagehide), and
+//     one not written for four minutes is a tab gone (closed, reloaded) — no hour of "another reading is with Claude" and standard readings.
 const { load, check, done } = require('./_script');
 const realNow = Date.now;
 let skew = 0;
@@ -60,7 +63,7 @@ function sse(obj, o = {}) {
 
 const NAMES = ['run', 'activate', 'cur', 'view', 'mount', 'render', 'cancelRead', '~curRun', 'BGQ', 'bgMay', 'bgReadOne', 'bgTick', 'bgNextTogether', 'bgFind', 'bgGate', 'boardGames',
   'boardProgress', 'readPlan', 'setNow', 'saveSettings', 'settings', 'spend', 'askClaude', 'wrappedFetch', 'diag', 'TAB_ID', 'setAppHeaders(v) { appHeaders = v; }', 'projLive', 'stampRowsAt0',
-  'predHtml', 'genLines', 'trackPick', 'supportOf', 'heldElse', 'spendHold', 'fgMarked', 'loadPreds', 'CANCELLED_TXT', 'BG_WAIT'];
+  'predHtml', 'genLines', 'trackPick', 'supportOf', 'heldElse', 'spendHold', 'fgMarked', 'loadPreds', 'CANCELLED_TXT', 'BG_WAIT', 'stageGo', 'deepStagesHtml'];
 const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, scrollTop: 0, value: '', found: {},
   get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
   get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); },
@@ -95,7 +98,7 @@ async function tab(o = {}) {
   };
   const timers = (fn, ms) => { const stk = new Error().stack || ''; if (ms > 0 && /\bthrottle\b/.test(stk)) { skew += ms; return setTimeout(fn, 1); } if (/\bsleepFor\b/.test(stk)) return setTimeout(fn, 1);
     return ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)); }; // (the long waits — the background's kick and pause, READ_LIMIT — never fire: a test calls what it needs)
-  R.S = load(NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: timers,
+  R.S = load(NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} }, ...(o.win || {}) }, setTimeout: timers, setInterval: o.setInterval, // (o.win: e.g. the page's addEventListener; o.setInterval: a test's own interval timer)
     claude: (body, req) => {
       if (/\/api\/realora\//.test(String(req.url || ''))) return { ok: true };
       const kind = String(body.system).startsWith('You are a sharp') ? (/# YOUR READING \(to check\)/.test(body.messages[0].content) ? 'check' : 'read') : 'picks';
@@ -372,6 +375,47 @@ const onScreen = (R, id, rec) => Object.assign(R.S.cur, { key: `nba:${id}`, game
     await sleep(30);
     check('a deep reading you leave while it gathers, $1.40 spent of $3: handed to the background — never refused by its own hold ("today\'s budget … is spent") — and its wait screen said so',
       text === true && S.BGQ.left.map(j => j.key).join() === 'nba:601' && !kinds(T).includes('A deep reading was left'), { text, left: S.BGQ.left.map(j => j.key), notes: kinds(T) }); }
+
+  // ================================================================ 11. (round 3) the check step skipped for the budget; a hold is a heartbeat
+  { const ask = async (spent, ans) => {
+      const T = await tab({ settings: { dailyBudget: 3 }, store: { spend: { [today()]: spent } }, claude: kind => (kind === 'read' ? ans() : READ) }), S = T.S;
+      const stg = { key: 'nba:501', lead: 3 * 3600e3, tip: Date.now() + 3 * 3600e3, start: Date.now(), cur: null, at: {}, reads: 0, skip: {}, more: false, retry: null };
+      let atPicks = '';
+      const plan = { deep: true, mode: 'deep', why: 'far', lead: 3 * 3600e3, auto: true, share: 0.85, usd: 1.2, hold: `${S.TAB_ID}:fg:1`, game: mkGame(501), names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] },
+        onStage: (k, x) => { S.stageGo(stg, k, x); if (k === 'picks' && !x) atPicks = S.deepStagesHtml(stg).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); } };
+      S.spendHold(plan.hold, 1.2);
+      const res = await S.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], null, plan).then(x => x, e => ({ err: String(e && e.message || e) }));
+      return { T, res, atPicks };
+    };
+    const B = await ask(2.40, OFF), K = await ask(0, OFF), N = await ask(2.40, () => clone(READ));
+    check('a deep reading whose numbers don\'t add up, its check step skipped for today\'s budget: while the picks are made its stage list says the numbers weren\'t checked — never "✓ Numbers agree"',
+      B.res.checks && B.res.checks.step === 'budget' && /Numbers not checked against each other — today's budget has no room for the check/.test(B.atPicks) && !/Numbers agree/.test(B.atPicks) && /● Picks against the lines/.test(B.atPicks), { step: B.res.checks && B.res.checks.step, list: B.atPicks });
+    check('…with room, the check step runs and shows done; numbers that agree still say "✓ Numbers agree — no check needed"',
+      K.res.checks.step === 'ran' && /✓ Checking the reading's numbers against each other/.test(K.atPicks) && !/not checked/.test(K.atPicks) && N.res.checks.step === 'none' && /✓ Numbers agree — no check needed/.test(N.atPicks),
+      { K: [K.res.checks.step, K.atPicks], N: [N.res.checks.step, N.atPicks] }); }
+  { const st = { spend: { [today()]: 1.40 } }, beats = [], lis = {};
+    const A = await tab({ st, settings: { dailyBudget: 3 }, setInterval: (fn, ms) => { if (/holdSync/.test(String(fn))) beats.push({ fn, ms }); return 0; }, win: { addEventListener: (t, fn) => { (lis[t] = lis[t] || []).push(fn); } } });
+    const B = await tab({ st }), id = `${A.S.TAB_ID}:fg:1`, g = mkGame(603);
+    const beat = () => beats.forEach(b => b.fn());
+    A.S.spendHold(id, 1.2); // tab A: an automatic deep reading of a game 3 h away is with Claude ($1.40 spent of $3)
+    const one = B.S.heldElse(), every = beats.length === 1 && beats[0].ms === 60000;
+    for (let i = 0; i < 20; i++) { skew += 60000; beat(); } // twenty minutes with Claude, tab A alive: its hold written again every minute
+    const alive = [B.S.heldElse(), B.S.readPlan(g, { kind: 'pre' }).why, B.S.bgGate('together', { sign: false })];
+    check('a hold is written again every minute while its tab reads: twenty minutes on another tab still counts it ($1.40 + $1.20 held + $1.20 > $3: standard, the background paused)',
+      one === 1.2 && every && alive[0] === 1.2 && alive[1] === 'budget' && alive[2] === 'budget', { one, beats: beats.map(b => b.ms), alive });
+    skew += 5 * 60000; // tab A closed or reloaded without its pagehide (a crash, Chrome discarding it): nothing writes its hold any more
+    const goneP = B.S.readPlan(g, { kind: 'pre' });
+    check('…its tab gone, the hold counts no more within four minutes: another tab\'s automatic reading 3 h away is deep, the background open — no hour of "another reading is with Claude"',
+      B.S.heldElse() === 0 && goneP.deep && B.S.bgGate('together', { sign: false }) === '', { held: B.S.heldElse(), plan: goneP.why, gate: B.S.bgGate('together', { sign: false }) });
+    beat(); B.S.spendHold('othertab:fg:2', 0.5);
+    const before = B.S.heldElse();
+    (lis.pagehide || []).forEach(fn => fn({}));
+    const after = B.S.heldElse(), keys = Object.keys(st.spendHeld || {});
+    (lis.pageshow || []).forEach(fn => fn({ persisted: true }));
+    const back = B.S.heldElse();
+    A.S.spendHold(id, 0); B.S.spendHold('othertab:fg:2', 0);
+    check('…the page going (pagehide) takes its holds out at once, another tab\'s left as they are; back from the back-forward cache they are written again; given back, nothing is held',
+      before === 1.7 && after === 0.5 && keys.join() === 'othertab:fg:2' && back === 1.7 && !Object.keys(st.spendHeld || {}).length, { before, after, keys, back, left: st.spendHeld }); }
 
   check('GET only to Real, never more than two of its reads in flight — every tab', ALL.every(R => [...R.methods].every(m => m === 'GET') && R.maxFlight <= 2), ALL.map(R => [[...R.methods].join(), R.maxFlight]));
   done();
