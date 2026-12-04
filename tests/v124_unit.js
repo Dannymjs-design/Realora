@@ -122,7 +122,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
     Object.assign(P.cur, { sport: 'nba', key: 'nba:77', gameId: 77, game, data: r2, preds: { pre: r2, live: null, half: null, live2: null }, phase: 'done' });
     P.view.tab = 'polls'; P.view.userTab = true;
     const h2 = String(P.predHtml()), tx = txtOf(h2);
-    check('after the review, each poll pick says whether it won — marked like a pick (won / lost), with what happened', /class="row s-won"/.test(h2) && /class="row s-lost"/.test(h2) && /Who wins\? Cavaliers 64% Won — CLE won 112-104/.test(tx), tx.slice(0, 200)); }
+    check('after the review, each poll pick says whether it won — marked like a pick (won / lost), with what happened (1.29: "Cavaliers" shown as CLE)', /class="row s-won"/.test(h2) && /class="row s-lost"/.test(h2) && /Who wins\? CLE 64% Won — CLE won 112-104/.test(tx), tx.slice(0, 200)); }
   { // polls before the review: the final score settles only what it settles beyond doubt (the 1.24.1 review: a "No" read as "Yes", a
     // margin, a stat battle, a player's over / under and "2+ goals" were all settled on the plain score)
     const P = load(['predHtml', 'view', 'cur'], { settings: { minConf: 60 } });
