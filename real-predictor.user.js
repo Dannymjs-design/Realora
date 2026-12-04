@@ -39,7 +39,27 @@
   };
   const DEFAULTS = { apiKey: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4 }; // (1.28: together / learnAuto / learnPerDay — the background reader)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
-  const gs = (k, v) => { try { GM_setValue(k, v); } catch { /* ignore */ } };
+  /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
+  const storeFam = k => { try {
+    return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
+      : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
+      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|net)$/.test(k) ? 'problem log'
+      : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
+  } catch { return 'settings & small'; } };
+  /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
+   *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
+   *  tab can be seen. */
+  const gsFailFam = new Set();
+  const gsOk = (k, v) => {
+    try { GM_setValue(k, v); return true; } catch (e) {
+      try { const why = String(e?.name && e.name !== 'Error' ? e.name : e?.message || e).replace(/\s+/g, ' ').slice(0, 80), fam = storeFam(k);
+        if (!gsFailFam.has(fam)) { gsFailFam.add(fam); note('Could not save to Tampermonkey storage', `${fam} — ${/[{"'[]|sk-ant/i.test(why) ? 'an error' : why}`); } } catch { /* (before the problem log is up) */ } // (an error's own words only when they can't carry a value)
+      return false;
+    }
+  };
+  const gs = (k, v) => void gsOk(k, v);
+  /** (1.28) Reads, telling "not there" from "couldn't read": { ok, v } — a failed read must never pass for an empty record. */
+  const gvTry = k => { try { return { ok: true, v: GM_getValue(k) }; } catch { return { ok: false, v: undefined }; } };
   const settings = Object.assign({}, DEFAULTS, gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
    * change used to write its whole old copy back when its panel was collapsed or pinned (auto, learn, the model, the bar, the budget). */
@@ -1861,12 +1881,11 @@
   /** Every finished game of this sport whose minute-by-minute summary is saved (grows as you browse), plus the ones given. */
   function flowPool(sport, extra) {
     const out = new Map(), pre = `flow2:${sport}:`;
-    let idx = [];
-    try { idx = JSON.parse(GM_getValue('flowidx', '[]')); } catch { /* none yet */ }
+    const idx = cacheIndex().map(e => e[0]);
     // (a summary saved before 1.25's regulation fix of a game with more periods than regulation stays out: its 1/16 timeline has the
     // overtime in it — until seedPool or a reading reads it again; the other old ones are off by a minute at most and stay in)
     const ok = v => v && v.tl && !(flowStale(v, sport) && v.lab.length > (REG_PERIODS[sport] || 99));
-    for (const k of idx.slice(-2500)) if (k.startsWith(pre)) { const v = cacheGet(k); if (ok(v)) out.set(k, v); }
+    for (const k of idx.filter(x => x.startsWith(pre)).slice(-2500)) { const v = cacheGet(k); if (ok(v)) out.set(k, v); } // (1.28: the newest 2500 of this sport — of all sports before)
     for (const [id, v] of Object.entries(extra || {})) if (ok(v)) out.set(pre + id, v);
     return [...out.values()];
   }
@@ -1874,22 +1893,61 @@
    *  TRAILING-SIDE PRESSURE): the most recent `max` saved, plus the ones given. */
   function pbpPool(sport, extra, max = 400) {
     const out = new Map(), pre = `pbp2:${sport}:`;
-    let idx = [];
-    try { idx = JSON.parse(GM_getValue('flowidx', '[]')); } catch { /* none yet */ }
+    const idx = cacheIndex().map(e => e[0]);
     for (const k of idx.filter(x => x.startsWith(pre)).slice(-max)) { const v = cacheGet(k); if (v && v.st) out.set(k, v); }
     for (const [id, v] of Object.entries(extra || {})) if (v && v.st) out.set(pre + id, v);
     return [...out.values()];
   }
+  /* (1.28) The cache's index: `flowidx2` = [[key, size], …], oldest first — the oldest are deleted past CACHE_MAX entries or CACHE_BYTES
+   * (they can be read from Real again; nothing the learner or a saved reading needs is in this cache). A put writes its value at once and
+   * the index once a second at most (cacheFlush: storage read again and merged — another tab's puts kept — then written once), instead of
+   * re-reading and rewriting the whole index for every summary. The 1.27 index (`flowidx`, keys only) is taken in at the first flush and
+   * deleted once the new one is written; a 1.27 tab still writing it is taken in again. */
+  const CACHE_MAX = 6000, CACHE_BYTES = 60e6, CACHE_IDX = 'flowidx2', CACHE_OLD = 'flowidx';
+  const cachePending = new Map(); // key → size, put in this tab and not yet in the stored index
+  let cacheFlushT = 0;
+  const cacheIdxRead = () => { let a = []; try { const v = GM_getValue(CACHE_IDX, null); a = v ? JSON.parse(v) : []; } catch { a = []; } return Array.isArray(a) ? a.filter(e => Array.isArray(e) && typeof e[0] === 'string') : []; };
+  const cacheOldRead = () => { try { const v = GM_getValue(CACHE_OLD, null); const a = v ? JSON.parse(v) : null; return Array.isArray(a) ? a.filter(k => typeof k === 'string') : null; } catch { return null; } };
+  /** The whole index as this tab sees it — what's stored, the 1.27 list, and this tab's puts not flushed yet — oldest first. */
+  function cacheIndex() {
+    const idx = cacheIdxRead(), seen = new Set(idx.map(e => e[0])), old = cacheOldRead() || [];
+    const out = [...old.filter(k => !seen.has(k)).map(k => [k, 0]), ...idx];
+    if (cachePending.size) { const pend = new Set(cachePending.keys()); return [...out.filter(e => !pend.has(e[0])), ...[...cachePending].map(([k, n]) => [k, n])]; }
+    return out;
+  }
+  /** Writes the index once: merged with what's stored (and the 1.27 list), this tab's puts at the end, the oldest deleted past the caps. */
+  function cacheFlush() {
+    if (cacheFlushT) { try { clearTimeout(cacheFlushT); } catch { /* ignore */ } cacheFlushT = 0; }
+    const old = cacheOldRead();
+    if (!cachePending.size && !old) return;
+    try {
+      let idx = cacheIndex(); // (stored + 1.27 list + this tab's puts)
+      let bytes = idx.reduce((a, e) => a + (+e[1] || 0), 0);
+      const keep = new Set(cachePending.keys()), cut = [];
+      while (idx.length && (idx.length > CACHE_MAX || bytes > CACHE_BYTES) && !keep.has(idx[0][0])) { const e = idx.shift(); bytes -= +e[1] || 0; cut.push(e[0]); }
+      if (!gsOk(CACHE_IDX, JSON.stringify(idx))) return; // (left pending: tried again at the next put)
+      cachePending.clear();
+      if (old) { try { GM_deleteValue(CACHE_OLD); } catch { /* taken in again next time */ } }
+      for (const k of cut) { try { GM_deleteValue(k); } catch { /* ignore */ } }
+    } catch { /* the next flush tries again */ }
+  }
+  /** Old cache entries the index doesn't list (a write lost between tabs, an index that couldn't be written) — put at its front, so
+   *  they go first. [[key, size]] from the storage measure. */
+  function cacheAdopt(list) {
+    if (!list.length) return;
+    try { const idx = cacheIdxRead(), have = new Set(idx.map(e => e[0])), add = list.filter(e => !have.has(e[0]) && !cachePending.has(e[0])); if (add.length) gsOk(CACHE_IDX, JSON.stringify([...add, ...idx])); } catch { /* ignore */ }
+  }
   function cachePut(key, v) {
     try {
-      GM_setValue(key, JSON.stringify(v));
-      const idx = JSON.parse(GM_getValue('flowidx', '[]'));
-      const was = idx.indexOf(key); if (was >= 0) idx.splice(was, 1); // (a key saved again — a summary re-read in 1.25 — moves to the end: listed twice, trimming the old entry would delete the new value)
-      idx.push(key);
-      while (idx.length > 3000) { const old = idx.shift(); try { GM_deleteValue(old); } catch { /* ignore */ } }
-      GM_setValue('flowidx', JSON.stringify(idx));
-    } catch { /* storage full or unavailable — just don't cache */ }
+      const str = JSON.stringify(v);
+      if (!gsOk(key, str)) return; // (storage full or unavailable — just not cached; said once in the problem log)
+      cachePending.delete(key); cachePending.set(key, str.length); // (a key saved again moves to the end — never trimmed with its new value)
+      if (cachePending.size >= 200) cacheFlush();
+      else if (!cacheFlushT) cacheFlushT = setTimeout(cacheFlush, 1000) || 0;
+    } catch { /* just don't cache */ }
   }
+  try { window.addEventListener('pagehide', () => { try { cacheFlush(); } catch { /* ignore */ } }); } catch { /* ignore */ }
+  try { document.addEventListener('visibilitychange', () => { if (document.hidden) { try { cacheFlush(); } catch { /* ignore */ } } }); } catch { /* no page */ }
   /** A team's finished games from its schedule (last season + this season), oldest first. */
   const schedGames = sch => (sch?.schedule?.sections || []).filter(sec => !/pre-?season|off-?season|all-?star/i.test(sec.title || ''))
     .flatMap(sec => sec.items || []).filter(it => it && it.type === 'game' && it.gameId && /final|closed|complete/i.test(it.status || '') && it.outcome);
@@ -6301,18 +6359,18 @@ Answer with the JSON object described by the response format.`;
   }
   /** Claude's own numbers (main lines, its alt lines, the winner) get corrected by its record; the script's safer lines by theirs.
    *  support(t, isProp, alt) → what that pick's own projection supports (see supportOf). */
-  function calibrate(p, sport, L = getLearn(sport), support = null) {
+  function calibrate(p, sport, L = getLearn(sport), support = null, kind = null) {
     if (!p || !settings.learn) return p;
-    const by = L.calibBy || {};
+    const by = L.calibBy || {}, pooled = kind == null ? L.calib : kindTable(L, kind === 'pre' ? 'pre' : 'live'); // (1.28: kind — the reading's slot)
     // with a support function, a pick whose support can't be worked out is never lifted (it can still come down)
     const one = (t, isProp, alt, table, own) => { const key = alt ? 'alt_confidence' : 'confidence', sup = support ? support(t, isProp, alt) : undefined;
       calibrateConf(t, key, alt ? 'raw_alt_confidence' : 'raw_confidence', table, own, sup === undefined ? null : sup == null ? +t[key] : sup);
       if (support && sup == null) delete t[alt ? 'alt_cal_held' : 'cal_held']; };
     for (const [list, isProp] of [[p.team_picks || [], false], [p.player_props || [], true]]) for (const t of list) {
-      one(t, isProp, false, L.calib, by[marketCat(isProp ? 'prop' : 'team', t.market, t.pick)]);
-      if ((t.alt_pick || t.alt_line) && !t.alt_auto) one(t, isProp, true, L.calib, by[isProp ? 'alt lines' : marketCat('alt', t.market, t.alt_pick)]);
+      one(t, isProp, false, pooled, by[marketCat(isProp ? 'prop' : 'team', t.market, t.pick)]);
+      if ((t.alt_pick || t.alt_line) && !t.alt_auto) one(t, isProp, true, pooled, by[isProp ? 'alt lines' : marketCat('alt', t.market, t.alt_pick)]);
     }
-    if (p.winner) calibrateConf(p.winner, 'win_probability', 'raw_win_probability', L.calib, by.winner);
+    if (p.winner) calibrateConf(p.winner, 'win_probability', 'raw_win_probability', pooled, by.winner);
     return p;
   }
   function calibrateScriptAlts(p, sport, L = getLearn(sport), support = null) {
@@ -7068,8 +7126,40 @@ Answer with the JSON object described by the response format.`;
   }
   /** The saved record for a sport. A record from before the finer bands is rebuilt once, from every graded reading still saved. */
   const calibTried = new Set(); // sports whose old record has been looked at this session — the rebuild reads every saved reading, so it's never done twice
+  const isRec = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const learnBakKey = sport => `learnbak:${sport}`;
+  /** (1.28) The record as stored: { ok, L } — ok false when it couldn't be read. A record that is missing, unreadable (not an object) or
+   *  empty while the day's backup holds games is put back from the backup (noted); a read that fails takes the backup for this moment
+   *  only (never written: the record itself may be fine). */
+  function learnStored(sport) {
+    const r = gvTry(learnKey(sport));
+    const bak = () => { const b = gvTry(learnBakKey(sport)); return b.ok && isRec(b.v) && isRec(b.v.L) && +b.v.L.games > 0 ? b.v : null; };
+    if (!r.ok) { noteOnce('Could not read the learner\'s record', sport.toUpperCase()); const b = bak(); return { ok: false, L: b ? JSON.parse(JSON.stringify(b.L)) : {} }; }
+    if (isRec(r.v) && +r.v.games > 0) return { ok: true, L: r.v };
+    const b = bak();
+    if (!b) return { ok: true, L: isRec(r.v) ? r.v : {} };
+    const L = JSON.parse(JSON.stringify(b.L));
+    if (gsOk(learnKey(sport), L)) {
+      note('The learner\'s record was missing — restored from its backup', `${sport.toUpperCase()} of ${b.day || new Date(b.at || 0).toLocaleDateString('en-CA')} (${L.games} graded readings; the readings reviewed since are counted again from their saved reviews)`);
+      try { learnWalkSoon(); } catch { /* (at start-up: the day's walk does it) */ } // (the readings reviewed since the backup are put back from their saved reviews — learnReconcile)
+    }
+    return { ok: true, L };
+  }
+  /** (1.28) Writes a sport's record — never one made from a failed read (`unread`), never over a stored record with more games (a tab
+   *  holding an older copy), and the stored record is copied to `learnbak:{sport}` first once a local day. → false when not written. */
+  function learnSave(sport, L) {
+    if (!L || L.unread) return false;
+    const r = gvTry(learnKey(sport));
+    if (!r.ok) { noteOnce('Could not read the learner\'s record', sport.toUpperCase()); return false; }
+    const st = isRec(r.v) ? r.v : null;
+    if (st && (+st.games || 0) > (+L.games || 0)) { noteOnce('The learner kept its stored record', `${sport.toUpperCase()}: a copy with fewer graded readings (${+L.games || 0}, against ${+st.games || 0} stored) was not written over it`); return false; }
+    if (st && +st.games > 0) { const b = gvTry(learnBakKey(sport)); if (b.ok && (!isRec(b.v) || b.v.day !== today())) gsOk(learnBakKey(sport), { at: Date.now(), day: today(), ver: VER, L: st }); } // (the day's first change: yesterday's record kept)
+    const out = { ...L }; delete out.unread;
+    return gsOk(learnKey(sport), out);
+  }
   function getLearn(sport) {
-    const L = Object.assign(emptyLearn(), gv(learnKey(sport), {}));
+    const got = learnStored(sport), L = Object.assign(emptyLearn(), got.L);
+    if (!got.ok) { Object.defineProperty(L, 'unread', { value: true, enumerable: false }); return L; } // (used as it is — never written)
     if (L.games && L.calibV !== CALIB_V) {
       let ok = false;
       if (!calibTried.has(sport)) { calibTried.add(sport); try { ok = rebuildCalib(sport, L); } catch (e) { note('Rebuilding the confidence check failed', errLine(e)); } }
@@ -7077,13 +7167,13 @@ Answer with the JSON object described by the response format.`;
         if (L.calib?.['70+']) { (L.calibOld ||= {})['70+'] = L.calib['70+']; delete L.calib['70+']; }
         if (L.calibScript?.['70+']) delete L.calibScript['70+'];
       }
-      L.calibV = CALIB_V; gs(learnKey(sport), L);
+      L.calibV = CALIB_V; learnSave(sport, L);
     }
     L.calibV = CALIB_V;
     if (L.fix) { // (1.25: the asks for readings built since go to the section that covers them — on every load, so one an old tab wrote later goes too; saved only when something moved or the mark was behind)
       const v0 = Math.max(+L.fix.v || 0, +L.fix.built || 0), b0 = +L.fix.built || 0; let moved = []; // (1.27: the mark is the higher of the two — see fixBuilt; saved once with `built` so a 1.26.x tab's write can't take it back)
       try { moved = fixBuilt(L, sport); } catch (e) { note('Moving the built readings in the record failed', errLine(e)); }
-      if (moved.length || v0 < FIX_BUILT_V || b0 < FIX_BUILT_V) { L.fix.v = L.fix.built = FIX_BUILT_V; gs(learnKey(sport), L); }
+      if (moved.length || v0 < FIX_BUILT_V || b0 < FIX_BUILT_V) { L.fix.v = L.fix.built = FIX_BUILT_V; learnSave(sport, L); }
     }
     return L;
   }
@@ -7134,15 +7224,25 @@ Answer with the JSON object described by the response format.`;
     const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? it.alt_confidence) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? it.confidence);
     return { ref, it, isAlt, type, conf, script: !!(isAlt && it?.alt_auto), base: marketCat(type, it?.market || p.market, it?.pick || p.pick) };
   }
-  /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market. */
-  function calibNote(L, x, won) {
+  /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market — and (1.28, `kd` 'pre' /
+   *  'live') the band for its kind of reading, `L.calibKind`, which calibrate uses for a band with 15+ picks of that kind. */
+  function calibNote(L, x, won, kd = null) {
     if (!Number.isFinite(x.conf) || x.conf < 50) return;
     const k = calibBucket(x.conf), add = table => { const b = (table[k] ||= { n: 0, hit: 0, sum: 0 }); b.n++; b.sum = (b.sum || 0) + x.conf; if (won) b.hit++; };
     if (x.script) { add((L.calibScript ||= {})); return; }
     add((L.calib ||= {})); add(((L.calibBy ||= {})[x.base] ||= {}));
+    if (kd === 'pre' || kd === 'live') add(((L.calibKind ||= {})[kd] ||= {}));
   }
   /** Older results fade a little with each newly graded game, so the check follows how the picks are doing lately. */
-  const calibFade = L => { for (const table of [L.calib || {}, L.calibScript || {}, ...Object.values(L.calibBy || {})]) for (const b of Object.values(table)) { b.n *= 0.99; b.hit *= 0.99; if (b.sum) b.sum *= 0.99; } };
+  const fadeTable = (table, f = 0.99) => { for (const b of Object.values(table || {})) { b.n *= f; b.hit *= f; if (b.sum) b.sum *= f; } };
+  const calibFade = L => { for (const table of [L.calib || {}, L.calibScript || {}, ...Object.values(L.calibBy || {})]) fadeTable(table); };
+  /** (1.28) A kind's own table fades with each graded reading of that kind only — pre-game evidence no longer fades three times as fast
+   *  as in-game evidence because a game gives up to three in-game readings. */
+  const kindFade = (L, kd) => fadeTable(L.calibKind?.[kd]);
+  /** (1.28) The table calibrate reads for a kind of reading: each band from that kind's own picks once it has 15+ of them, else the pooled
+   *  band as before (so a band switches over by itself as its picks come in). */
+  const kindTable = (L, kd) => { const own = (kd && L.calibKind?.[kd]) || {}, pooled = L.calib || {}; if (!Object.keys(own).length) return pooled;
+    return Object.fromEntries([...new Set([...Object.keys(pooled), ...Object.keys(own)])].map(b => [b, own[b]?.n >= CAL_MIN ? own[b] : pooled[b]]).filter(([, v]) => v)); };
   /** Rebuilds a sport's confidence check from every graded reading still saved (oldest first), in the current bands. */
   function rebuildCalib(sport, L) {
     let keys = [];
@@ -7524,9 +7624,19 @@ Answer with the JSON object described by the response format.`;
     }
     return out;
   }
-  function updateLearn(sport, kind, g, saved = null) {
-    const L = getLearn(sport);
+  /* (1.28) The readings a record has counted — `L.counted` = { "pred:nba:123:live|<the reading's at>": the review's time } — so a reading
+   * is never counted twice (a review made again after its graded write failed, two tabs, learnReconcile). At most COUNTED_MAX; the oldest go,
+   * and `L.countedBefore` remembers up to when: a reading reviewed before then is taken as counted. */
+  const COUNTED_MAX = 6000, CROWD_SEEN_MAX = 2000;
+  const countedKey = (key, saved) => (key ? `${key}|${+saved?.at || 0}` : null);
+  /** key: the reading's storage key (null: not tracked — the tests' direct calls); at: the review's time (graded.at). → { L, shown, saved:
+   *  the record was written, dup: it had counted this reading already (nothing written) }. */
+  function updateLearn(sport, kind, g, saved = null, key = null, at = null) {
+    const L = getLearn(sport), ck = countedKey(key, saved), dup = !!ck && (L.counted?.[ck] != null || (at != null && +at <= (+L.countedBefore || 0)));
+    const kd = kind === 'pre' ? 'pre' : 'live';
     L.games++;
+    const gb = (L.gamesBy ||= { pre: 0, live: 0 }); gb[kd] = (+gb[kd] || 0) + 1; // (1.28: pre-game and in-game counted apart)
+    kindFade(L, kd);
     const items = refMap(saved?.pred), bar = +saved?.bar || minConf(), shown = { bar, wins: 0, losses: 0 };
     const onPanel = new Set(); // what the panel showed at that bar: one row per bet, nothing held back as chasing or as nearly over
     for (const list of [saved?.pred?.team_picks, saved?.pred?.player_props]) { const S = sorted(list, bar); for (const row of S.show) { const src = S.from.get(row); if (src) onPanel.add(row.promoted ? `alt:${(list || []).indexOf(src)}:${list === saved.pred.team_picks ? 'T' : 'P'}` : `main:${(list || []).indexOf(src)}:${list === saved.pred.team_picks ? 'T' : 'P'}`); } }
@@ -7544,7 +7654,7 @@ Answer with the JSON object described by the response format.`;
       r[p.result === 'win' ? 'w' : p.result === 'loss' ? 'l' : 'p']++;
       if (p.result === 'push') continue;
       const won = p.result === 'win';
-      calibNote(L, x, won);
+      calibNote(L, x, won, kd);
       // what the panel actually showed: main lines at the bar or above, and safer lines that stood in for a coin flip
       const wasShown = it ? (ref.kind === 'team' || ref.kind === 'prop') && onPanel.has(rowKey(it, isAlt, ref.kind)) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
       if (wasShown) { won ? shown.wins++ : shown.losses++; L.shown.w += won ? 1 : 0; L.shown.l += won ? 0 : 1; }
@@ -7604,10 +7714,15 @@ Answer with the JSON object described by the response format.`;
         for (const e of [((L.readRec ||= {})[x.kind] ||= { n: 0, yes: 0, sum: 0 }), ((L.readBands ||= {})[readBand(x.probability)] ||= { n: 0, yes: 0, sum: 0 })]) { e.n++; e.sum += x.probability; if (x.result === 'yes') e.yes++; }
       }
     }
-    if (Array.isArray(g.playbook) && g.playbook.length) L.playbook = g.playbook.map(x => clip(x, 220)).filter(Boolean).slice(0, 12);
+    if (Array.isArray(g.playbook) && g.playbook.length && !(at != null && +at < (+L.playbookAt || 0))) { L.playbook = g.playbook.map(x => clip(x, 220)).filter(Boolean).slice(0, 12); L.playbookAt = +at || Date.now(); } // (an older review put back later never replaces a newer playbook)
     L.updatedAt = Date.now();
-    gs(learnKey(sport), L);
-    return { L, shown };
+    if (dup) return { L, shown, saved: true, dup: true }; // counted already: nothing written
+    if (ck) {
+      const C = (L.counted ||= {}); C[ck] = +at || Date.now();
+      const ent = Object.entries(C);
+      if (ent.length > COUNTED_MAX) { ent.sort((a, b) => a[1] - b[1]); for (const [k2, t] of ent.slice(0, ent.length - COUNTED_MAX)) { delete C[k2]; L.countedBefore = Math.max(+L.countedBefore || 0, +t || 0); } }
+    }
+    return { L, shown, saved: learnSave(sport, L) };
   }
 
   /** How the reading's three tables have done, as lines for the track record (text: for the next reading; short: for the 📈 panel). */
@@ -7697,7 +7812,7 @@ Answer with the JSON object described by the response format.`;
       }
       const won = same === true ? p.result === 'win' : same === false ? (p.result === 'win' ? false : twoWay ? true : null) : null; // (unknown wording: not counted)
       if (won == null) continue;
-      L.crowdSeen.push(pk); if (L.crowdSeen.length > 400) L.crowdSeen.splice(0, L.crowdSeen.length - 400);
+      L.crowdSeen.push(pk); if (L.crowdSeen.length > CROWD_SEEN_MAX) L.crowdSeen.splice(0, L.crowdSeen.length - CROWD_SEEN_MAX); // (1.28: 2000 — the space is there; a review revived weeks later never counts a poll twice)
       const b2 = cs.pct >= 90 ? '90+' : CROWD_BANDS[Math.min(3, Math.floor((cs.pct - 50) / 10))];
       const e = ((L.crowd ||= {})[b2] ||= { w: 0, n: 0 }); e.n++; if (won) e.w++;
     }
@@ -7852,8 +7967,118 @@ Answer with the JSON object described by the response format.`;
   function patchSaved(key, fields) {
     const now = gv(key, null);
     if (!now || now.graded || leasedElsewhere(now)) return null;
-    Object.assign(now, fields); gs(key, now);
+    Object.assign(now, fields);
+    if (gsOk(key, now)) gradeqSet(key, gradeDue(now)); // (1.28: the review queue follows — a void reading or one given up leaves it)
     return now;
+  }
+
+  /* ================================================================== */
+  /*  (1.28) The review queue: gradePending reads only the readings not  */
+  /*  reviewed yet (`gradeq`), not every reading ever saved — that copied */
+  /*  every saved reading every 3 minutes in every Real tab.              */
+  /* ================================================================== */
+  const GQ_KEY = 'gradeq', GQ_SLICE = 150;
+  /** When a saved reading can next be reviewed (ms), or null when it is reviewed, void or given up — gradePending's own rules. */
+  function gradeDue(p) {
+    if (!p || p.graded || (p.gradeFails || 0) >= 3 || p.gradeGaveUp) return null;
+    const startedAt = Date.parse(p.start || '') || +p.at || 0;
+    const base = p.gradeAfter != null ? +p.gradeAfter || 0 : Math.max(startedAt + 2 * 3600000, p.checkedAt ? +p.checkedAt + 40 * 60000 : 0);
+    return Math.max(base, +p.retryAt || 0);
+  }
+  /** { ver, q: { key: due }, seen: [every reading key looked at] } — or null when it can't be read (gradePending then walks as before). */
+  const gradeqRead = () => { const r = gvTry(GQ_KEY); if (!r.ok) return null; const v = isRec(r.v) ? r.v : {}; return { ver: v.ver || '', q: isRec(v.q) ? { ...v.q } : {}, seen: Array.isArray(v.seen) ? v.seen : [] }; };
+  /** A reading joins the queue (due: a time), leaves it (null), or is moved — written only when that changes something. */
+  function gradeqSet(key, due) {
+    try {
+      const st = gradeqRead(); if (!st) return;
+      const seen = new Set(st.seen), had = key in st.q;
+      if (due == null && !had && seen.has(key)) return;
+      if (due != null && had && Math.abs(+st.q[key] - due) < 60000 && seen.has(key)) return;
+      if (due == null) delete st.q[key]; else st.q[key] = due;
+      seen.add(key);
+      gsOk(GQ_KEY, { ver: st.ver, q: st.q, seen: [...seen] }); // (the version mark only gradeqSync sets: its walk is what covers every reading)
+    } catch { /* gradePending finds it as before */ }
+  }
+  /** The one save of a reading (readingSteps): written, and queued for its review. → false when Tampermonkey refused it. */
+  function savePred(key, out) { if (!gsOk(key, out)) return false; gradeqSet(key, gradeDue(out)); return true; }
+  /** The queue for this round, newest-due first: readings this tab hasn't seen listed (saved by an older tab, a lost write) are read once
+   *  and queued when not reviewed — GQ_SLICE a round; once per version every reading is looked at again, in such slices. → [keys], or
+   *  null when the queue can't be read. */
+  function gradeqSync() {
+    const st = gradeqRead(); if (!st) return null;
+    let keys; try { keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { return null; }
+    const have = new Set(keys), seen = new Set(st.ver === VER ? st.seen : []);
+    let changed = st.ver !== VER;
+    for (const k of Object.keys(st.q)) if (!have.has(k)) { delete st.q[k]; changed = true; }
+    for (const k of [...seen]) if (!have.has(k)) { seen.delete(k); changed = true; }
+    const idOf = k => +(PRED_KEY_RE.exec(k) || [])[2] || 0;
+    const fresh = keys.filter(k => !seen.has(k)).sort((a, b) => idOf(b) - idOf(a)).slice(0, GQ_SLICE); // (the newest games first)
+    for (const k of fresh) { const d = gradeDue(gv(k, null)); seen.add(k); if (d != null) st.q[k] = d; else delete st.q[k]; changed = true; }
+    if (changed) gsOk(GQ_KEY, { ver: VER, q: st.q, seen: [...seen] });
+    return Object.entries(st.q).sort((a, b) => a[1] - b[1]).map(([k]) => k);
+  }
+
+  /* (1.28) The learner's daily look over the saved reviews (learnReconcile), a slice each gradePending round: a review whose learner write
+   * was refused or written over (another tab's older copy) is put back from what the review saved — no Claude call; and once, the counts
+   * of pre-game and in-game readings and their own confidence tables are filled from the reviews made before 1.28 (`kindSeeded`). */
+  const LW = { keys: null, i: 0, day: '', items: null };
+  const learnWalkSoon = () => { if (!LW.keys) LW.day = ''; };
+  const LW_SLICE = 120;
+  function learnWalkStep(max = LW_SLICE) {
+    if (!LW.keys) {
+      if (LW.day === today()) return false;
+      try { LW.keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)).sort(); } catch { return false; }
+      LW.day = today(); LW.i = 0; LW.items = {};
+    }
+    for (const k of LW.keys.slice(LW.i, LW.i + max)) {
+      const r = gv(k, null), G = r?.graded, m = PRED_KEY_RE.exec(k);
+      if (!m || !G || G.void || !Array.isArray(G.picks)) continue;
+      const kd = m[3] ? 'live' : 'pre', it = { k, at: +G.at || 0, kd, ck: countedKey(k, r), learn: !!G.learn };
+      if (!it.learn) { const items = refMap(r.pred); it.cal = G.picks.filter(p => p.result === 'win' || p.result === 'loss').map(p => { const x = gradedPick(items, p); return [x.conf, x.script ? 1 : 0, p.result === 'win' ? 1 : 0]; }); } // (what the seed needs — nothing else is kept)
+      (LW.items[m[1]] ||= []).push(it);
+    }
+    LW.i += max;
+    if (LW.i < LW.keys.length) return true;
+    const found = LW.items; LW.keys = null; LW.items = null;
+    for (const [sport, items] of Object.entries(found)) { try { learnReconcile(sport, items); } catch (e) { note('Putting reviews back into the learner failed', errLine(e), sport); } }
+    return false;
+  }
+  /** (1.28) What updateLearn reads beyond graded's own fields, kept with the review: the score and model misses, the range check, the
+   *  playbook, and every player projection against the box — compact (rows as arrays), read back by learnInputsBack. */
+  const learnInputs = (g, kind) => ({ kind, scoreErr: g.scoreErr || null, mixErr: g.mixErr || null, rangeHits: g.rangeHits || null, playbook: Array.isArray(g.playbook) ? g.playbook : [],
+    pb: g.projBox && Array.isArray(g.projBox.rows) ? { live: !!g.projBox.live, rows: g.projBox.rows.map(x => [x.player, x.stat, x.projected, x.actual, x.low ?? null, x.high ?? null]) } : null });
+  const learnInputsBack = I => ({ scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
+    projBox: I?.pb && Array.isArray(I.pb.rows) ? { live: !!I.pb.live, rows: I.pb.rows.map(([player, stat, projected, actual, low, high]) => ({ player, stat, projected, actual, low, high })) } : null });
+  /** One sport: the seed (once), then every review saved with its learner inputs that the record hasn't counted — oldest first. */
+  function learnReconcile(sport, items) {
+    let L = getLearn(sport);
+    if (L.unread) return;
+    if (!L.kindSeeded && +L.games > 0) { // (1.28, once: reviews from before pre-game and in-game were counted apart — never twice: a review 1.28 made is counted by updateLearn)
+      const old = items.filter(x => !x.learn).sort((a, b) => a.at - b.at), seed = { pre: {}, live: {} }, n = { pre: 0, live: 0 }, since = { pre: 0, live: 0 };
+      for (const x of old) { fadeTable(seed[x.kd]); n[x.kd]++; for (const [conf, script, won] of x.cal || []) if (!script && Number.isFinite(conf) && conf >= 50) { const b = (seed[x.kd][calibBucket(conf)] ||= { n: 0, hit: 0, sum: 0 }); b.n++; b.sum += conf; if (won) b.hit++; } }
+      for (const x of items) if (x.learn) since[x.kd]++;
+      const gb = (L.gamesBy ||= { pre: 0, live: 0 }), avail = Math.max(0, (+L.games || 0) - (+gb.pre || 0) - (+gb.live || 0)), f = n.pre + n.live ? Math.min(1, avail / (n.pre + n.live)) : 0;
+      const addPre = Math.round(n.pre * f); gb.pre = (+gb.pre || 0) + addPre; gb.live = (+gb.live || 0) + Math.min(avail - addPre, Math.round(n.live * f));
+      for (const kd of ['pre', 'live']) {
+        if (!Object.keys(seed[kd]).length) continue;
+        fadeTable(seed[kd], Math.pow(0.99, since[kd])); // (older than every review counted since: faded by them)
+        const T = ((L.calibKind ||= {})[kd] ||= {});
+        for (const [b, e] of Object.entries(seed[kd])) { const t = (T[b] ||= { n: 0, hit: 0, sum: 0 }); t.n += e.n; t.hit += e.hit; t.sum = (t.sum || 0) + e.sum; }
+      }
+      L.kindSeeded = 1;
+      if (!learnSave(sport, L)) return;
+    }
+    const todo = items.filter(x => x.learn && !(L.counted && L.counted[x.ck] != null) && x.at > (+L.countedBefore || 0)).sort((a, b) => a.at - b.at);
+    let put = 0;
+    for (const x of todo) {
+      const r = gv(x.k, null), G = r?.graded;
+      if (!G || !G.learn || +G.at !== x.at) continue;
+      const res = updateLearn(sport, G.learn.kind || (x.kd === 'pre' ? 'pre' : 'half'), { picks: G.picks, projections: G.projections || [], misses: G.misses || [], tables: G.tables || null, ...learnInputsBack(G.learn) }, r, x.k, G.at);
+      if (res.dup) continue;
+      if (!res.saved) break;
+      put++;
+    }
+    if (put) note('The learner took back reviews it had missed', `${sport.toUpperCase()}: ${put} (from their saved reviews — no new review)`);
   }
   /** A fingerprint of an API key (never the key): a key Anthropic refused isn't tried again by any tab until it changes. */
   const keyPrint = k => { let h = 0x811c9dc5; for (const c of String(k || '')) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
@@ -7956,16 +8181,21 @@ Answer with the JSON object described by the response format.`;
     try { g.tables = gradeTables(saved, sport, game, stats, tn, g.reads, inGame); } catch (e) { g.tables = null; note('Checking a reading\'s tables against the final box failed', errLine(e)); }
     // 1.28: …and every player projection against the final box, by the script (the review's pairs above are only its own sample)
     try { const rows = gradePlayerProj(saved.pred, sport, stats); if (rows.length) g.projBox = { live: inGame, rows }; } catch (e) { note('Grading the player projections against the final box failed', errLine(e)); }
-    const { shown } = updateLearn(sport, half ? 'half' : 'pre', g, saved);
+    // (1.28) the learner is written first, then the reading is marked reviewed; what updateLearn reads beyond graded's own fields is kept
+    // with it (graded.learn), so a learner write Tampermonkey refused — or one another tab's older copy wrote over — is put back later
+    // without a Claude call (learnReconcile), and L.counted keeps it from ever being counted twice
+    const gAt = Date.now(), kindL = half ? 'half' : 'pre';
+    const { shown, saved: learned } = updateLearn(sport, kindL, g, saved, key, gAt);
     const counted = g.picks.filter(p => p.result === 'win' || p.result === 'loss');
-    const graded = { at: Date.now(), picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null,
+    const graded = { at: gAt, picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null,
       wins: counted.filter(p => p.result === 'win').length, losses: counted.filter(p => p.result === 'loss').length, shown,
-      final: { away: game.awayTeamScore, home: game.homeTeamScore } };
+      final: { away: game.awayTeamScore, home: game.homeTeamScore },
+      learned: learned ? 1 : 0, learn: learnInputs(g, kindL) };
     const fin = gv(key, null) || saved; // merged into what's stored now, so nothing another write added meanwhile is lost
     if (fin.graded) return false;
     Object.assign(fin, { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt });
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
-    gs(key, fin);
+    if (gsOk(key, fin)) gradeqSet(key, null); // (off the review queue; a refused write leaves it queued — reviewed again, never counted twice)
     return true;
   }
 
@@ -7973,19 +8203,22 @@ Answer with the JSON object described by the response format.`;
   let grading = false, gradingOff = null; // gradingOff: an API key Anthropic refused — no grading until it changes
   async function gradePending() {
     keyNow();
+    if (!grading && settings.learn && cur.phase !== 'busy') { try { learnWalkStep(); } catch (e) { LW.keys = null; note('Putting reviews back into the learner failed', errLine(e)); } } // (1.28: no Real read, no Claude call)
     if (grading || !settings.learn || !settings.apiKey || cur.phase === 'busy' || !canRead()) return; // Real hasn't signed this page in yet — try on the next round
     if (BGQ.run && BGQ.run.collecting) return; // (1.28: a background reading is gathering — Real's reads go to it; the next round reviews)
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keyPrint(settings.apiKey)) return; // a key Anthropic refused: not until it changes or works again (in any tab)
     if (spend() >= (+settings.dailyBudget || 0)) return;
     grading = true;
     try {
-      let list = [];
-      try { list = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { list = []; }
+      let list = null;
+      try { list = gradeqSync(); } catch { list = null; } // (1.28: the readings not reviewed yet — a queue that can't be read: every reading, as before)
+      if (!list) { try { list = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { list = []; } }
       let done = 0, tried = 0;
       for (const k of list) {
         if (done >= 2 || tried >= 3) break;
-        const p = gv(k, null);
-        if (!p || p.graded || (p.gradeFails || 0) >= 3 || p.gradeGaveUp) continue;
+        const pr = gvTry(k); if (!pr.ok) continue; // (couldn't be read this time: left queued)
+        const p = pr.v ?? null;
+        if (!p || p.graded || (p.gradeFails || 0) >= 3 || p.gradeGaveUp) { gradeqSet(k, null); continue; } // (off the queue)
         if (p.retryAt && Date.now() < p.retryAt) continue;                 // it failed lately: waiting a while before trying again
         const startedAt = Date.parse(p.start || '') || p.at;
         if (p.gradeAfter != null) { if (Date.now() < p.gradeAfter) continue; } // seen over: graded once Real's final numbers have settled
@@ -8056,6 +8289,7 @@ Answer with the JSON object described by the response format.`;
     .sw { display: inline-flex; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
     .sw button { background: none; border: 0; color: var(--dim); font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; cursor: pointer; }
     .sw button:hover { color: var(--txt); } .sw button.on { background: var(--acc2); color: #fff; }
+    .rstrip { display: flex; flex-wrap: wrap; border-radius: 12px; margin: 0 0 8px; } .sw button.on .dim { color: #fff; opacity: .8; }
     .badge { font-size: 11px; color: #fff; background: var(--acc2); border-radius: 999px; padding: 2px 8px; }
     .badge2 { font-size: 9.5px; color: #1a1300; background: var(--mid); border-radius: 4px; padding: 1px 5px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; flex: none; align-self: center; }
     /* the live score */
@@ -9641,6 +9875,25 @@ Answer with the JSON object described by the response format.`;
     if (spend() >= (+settings.dailyBudget || 0)) return 'Claude\'s review of the game waits for tomorrow\'s budget';
     return 'Claude\'s review of the game follows on its own, once Real\'s final numbers have settled (about 20 minutes)';
   }
+  /** (1.28) A reading's review in a few words, for the Results strip. */
+  function reviewShort(r) {
+    if (r.graded?.void) return 'not played';
+    if (r.gradeGaveUp || (r.gradeFails || 0) >= 3) return 'couldn\'t be reviewed';
+    if (!settings.learn || !settings.apiKey) return 'not reviewed (learning is off)';
+    if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keyPrint(settings.apiKey)) return 'review paused';
+    if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? 'not reviewed yet — Real didn\'t answer' : r.retryWhy === 'suspended' ? 'waits for the game to finish' : 'not reviewed yet';
+    if (r.gradeAfter > Date.now()) { const m = Math.max(1, Math.round((r.gradeAfter - Date.now()) / 60000)); return `review in about ${m} min`; }
+    return 'not reviewed yet';
+  }
+  /** (1.28) The Results tab's strip: every reading of the game, the pre-game one first, each with its record or how its review stands —
+   *  a tap shows that reading (data-which, as the switcher). */
+  function resultsStrip(r, slotName, recOf) {
+    const P = cur.preds || {}, sls = Object.keys(SLOT_KEYS).filter(sl => P[sl]).sort((x, y) => (x === 'pre' ? -1 : y === 'pre' ? 1 : (P[x].at || 0) - (P[y].at || 0)));
+    if (!sls.length) return '';
+    return `<div class="sw rstrip">${sls.map(sl => { const x = P[sl], g = x.graded && !x.graded.void ? x.graded : null;
+      const tip = x.live ? `made at ${x.live.away}-${x.live.home}${x.live.period ? ' ' + partName(x.live.period, x.sport || cur.sport) : ''}` : 'made before the game';
+      return `<button data-which="${sl}" class="${x === r ? 'on' : ''}" title="${esc(tip)}">${esc(slotName(sl))} ${g ? `<b>${esc(recOf(g))}</b>` : `<span class="dim">${esc(reviewShort(x))}</span>`}</button>`; }).join('')}</div>`;
+  }
   /** Which watch-list heading a reading gets: its coin flips are rechecked by the halftime look only when it is the reading that look
    *  starts from (pre-game, else the first live one) and the look hasn't happened; the halftime reading's own are "after the second look". */
   const watchMode = r => (r?.kind === 'half' ? 'half' : !realHalf(cur.preds?.half) && r && r.at === (cur.preds?.pre || cur.preds?.live)?.at && !(cur.game && isEnded(cur.game)) && settings.auto && spend() < (+settings.dailyBudget || 0) && !declinedHas(cur.key, 'half') ? 'promise' : ''); // (a look that can come: the game not over, automatic readings on, budget left — 1.28: and not one the user cancelled)
@@ -9854,17 +10107,23 @@ Answer with the JSON object described by the response format.`;
       tile('Spread', isSpread), tile('Total', isTotal),
     ].join('');
     const gr = r.graded && !r.graded.void ? r.graded : null;
-    const tabs = [...(gr ? [['results', `Results ${gr.shown ? `${gr.shown.wins}-${gr.shown.losses}` : `${gr.wins}-${gr.losses}`}`]] : []), ['team', 'Team picks'], ['props', `Props (${PP.show.length})`], ['players', 'Projections'], ['polls', 'Polls'], ['why', 'Why']];
-    if (gr && !view.userTab) view.tab = 'results';
-    if (!gr && view.tab === 'results') view.tab = 'team';
+    const HALVES = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r.sport || cur.sport || '');
+    const slotName = sl => { const x = cur.preds[sl]; return sl === 'pre' ? (x.live ? 'First look' : 'Pre-game') : sl === 'live' ? 'Live' : sl === 'live2' ? (HALVES ? '2nd half' : 'Late game') : (x.trigger || x.atHalf === false || (+(x.fracRaw ?? x.frac) || 0.5) < 0.38 ? 'Live' : HALVES ? 'Halftime' : 'Midgame'); };
+    // (1.28) the Results tab is the game's: it shows once any reading of the game is reviewed, with a strip of every reading
+    const anyGr = Object.values(cur.preds || {}).some(x => x && x.graded && !x.graded.void);
+    const recOf = g => (g.shown ? `${g.shown.wins}-${g.shown.losses}` : `${g.wins}-${g.losses}`);
+    const tabs = [...(anyGr ? [['results', gr ? `Results ${recOf(gr)}` : 'Results']] : []), ['team', 'Team picks'], ['props', `Props (${PP.show.length})`], ['players', 'Projections'], ['polls', 'Polls'], ['why', 'Why']];
+    if (anyGr && !view.userTab) view.tab = 'results';
+    if (!anyGr && view.tab === 'results') view.tab = 'team';
     let body = '';
     const spR = r.sport || cur.sport, twoSides = / @ | vs /.test(String(r.label || '')) && spR !== 'golf', tracked = !INDIVIDUAL.has(spR); // (golf: a field, not two sides; one-on-one sports aren't followed live)
     const asOf = r.live ? `<div class="dim small msg">Reasons on each card were written when this reading was made${twoSides ? `, at ${esc(r.live.away)}-${esc(r.live.home)}` : ''}${r.live.period ? `${twoSides ? ' ' : ' — '}${esc(partName(r.live.period, spR))}` : ''}${tracked ? `; its picks and grades are as read then — the line under each pick says ${cur.game && playedOut(cur.game) ? 'how it finished' : 'how it\'s going'}` : ''}.</div>` : '';
     const planT = earlierPlan(r, false, TP.show), planP = earlierPlan(r, true, PP.show);
-    if (view.tab === 'results' && gr) {
+    if (view.tab === 'results' && anyGr && !gr) body = resultsStrip(r, slotName, recOf) + `<div class="msg dim">This reading: ${r.graded?.void ? esc(r.graded.summary || 'the game wasn\'t played') : esc(reviewTxt(r))}. The results of this game's other readings are above — tap one.</div>`;
+    else if (view.tab === 'results' && gr) {
       const icon = { win: '<span class="res win">✓</span>', loss: '<span class="res loss">✗</span>', push: '<span class="res push">=</span>', void: '<span class="res void">–</span>' };
       const projs = (gr.projections || []).filter(x => Number.isFinite(+x.projected) && Number.isFinite(+x.actual)).sort((a, b) => Math.abs(b.projected - b.actual) - Math.abs(a.projected - a.actual)).slice(0, 16);
-      body = `<div class="lead"><b>Went ${gr.shown ? `${gr.shown.wins}-${gr.shown.losses}</b> on picks ${gr.shown.bar}%+ <span class="dim">(${gr.wins}-${gr.losses} counting hidden coin flips and alt lines)</span>` : `${gr.wins}-${gr.losses}</b>`}${gr.final ? ` · final ${esc(gr.final.away)}-${esc(gr.final.home)}` : ''} · ${esc(gr.summary)}</div>`
+      body = resultsStrip(r, slotName, recOf) + `<div class="lead"><b>Went ${gr.shown ? `${gr.shown.wins}-${gr.shown.losses}</b> on picks ${gr.shown.bar}%+ <span class="dim">(${gr.wins}-${gr.losses} counting hidden coin flips and alt lines)</span>` : `${gr.wins}-${gr.losses}</b>`}${gr.final ? ` · final ${esc(gr.final.away)}-${esc(gr.final.home)}` : ''} · ${esc(gr.summary)}</div>`
         + (gr.picks || []).map(x => `<div class="row${x.result === 'win' ? ' s-won' : x.result === 'loss' ? ' s-lost' : ''}"><div class="pick"><span class="lbl">${icon[x.result] || ''}<span class="dim">${esc(x.market)}</span><b>${esc(x.pick)}</b></span><span class="conf ${Number.isFinite(+x.confidence) ? confClass(+x.confidence) : 'dim'}">${Number.isFinite(+x.confidence) ? gradeHtml(+x.confidence) : ''}</span></div>${x.actual ? `<div class="why">Actual: ${esc(x.actual)}</div>` : ''}</div>`).join('')
         + ((gr.misses || []).length ? `<div class="sec">Why the misses missed</div>` + gr.misses.map(x => `<div class="row"><div class="pick"><span class="lbl"><b>${esc(x.pick)}</b></span><span class="conf small ${x.flagged === 'yes' ? 'c-mid' : x.flagged === 'partly' ? 'c-lo' : 'loss'}">${x.flagged === 'yes' ? 'flagged in risks' : x.flagged === 'partly' ? 'partly flagged' : 'not flagged'}</span></div><div class="why">Underestimated: ${esc(x.underestimated)}</div>${x.reading ? `<div class="why">Would have warned: <b>${esc(x.reading)}</b></div>` : ''}${x.add ? `<div class="why">A reading to add: ${esc(x.add)}</div>` : ''}</div>`).join('') : '')
         + (projs.length ? `<div class="sec">Projections vs actual <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· biggest misses first</span></div><div class="tbl"><table><thead><tr><th>Player</th><th>Stat</th><th>Proj</th><th>Actual</th><th>Diff</th></tr></thead><tbody>${projs.map(x => `<tr><td>${esc(x.player)}</td><td>${esc(x.stat)}</td><td>${esc(+(+x.projected).toFixed(1))}</td><td>${esc(+(+x.actual).toFixed(1))}</td><td class="${x.projected - x.actual > 0 ? 'under' : 'over'}">${x.projected - x.actual > 0 ? '+' : ''}${(x.projected - x.actual).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>` : '')
@@ -9947,8 +10206,6 @@ Answer with the JSON object described by the response format.`;
     }
     const madeLine = `${r.auto === 'together' ? `Read with the ${esc(bgTime(+r.autoWith || Date.parse(r.start || '') || r.at))} games · ` : r.auto === 'learn' ? 'Read on its own (learning mode) · ' : ''}${r.live ? `Made ${twoSides ? `at ${esc(r.live.away)}-${esc(r.live.home)}` : 'in play'}${r.live.period ? ' ' + esc(partName(r.live.period, spR)) : ''}${r.live.clock && !/^(half|halftime|ht|end\b)/i.test(String(r.live.period || '')) ? ' ' + esc(r.live.clock) : ''} · ` : r.ended ? 'Made before the game · ' : ''}${ago(r.at)} · ${esc(MODELS[r.model]?.label.split(' (')[0] || r.model)} · ${r.cost != null ? '$' + r.cost.toFixed(3) : ''}${r.truncated ? ' · cut short' : ''} · ${r.ver ? 'made by v' + esc(r.ver) : 'made by an older version — press Refresh'}`;
     const have = Object.keys(SLOT_KEYS).filter(sl => cur.preds[sl]).sort((x, y) => (cur.preds[x].at || 0) - (cur.preds[y].at || 0)), mine = Object.keys(SLOT_KEYS).find(sl => cur.preds[sl] === r);
-    const HALVES = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r.sport || cur.sport || '');
-    const slotName = sl => { const x = cur.preds[sl]; return sl === 'pre' ? (x.live ? 'First look' : 'Pre-game') : sl === 'live' ? 'Live' : sl === 'live2' ? (HALVES ? '2nd half' : 'Late game') : (x.trigger || x.atHalf === false || (+(x.fracRaw ?? x.frac) || 0.5) < 0.38 ? 'Live' : HALVES ? 'Halftime' : 'Midgame'); };
     const switcher = have.length > 1 ? `<span class="sw">${have.map(sl => `<button data-which="${sl}" class="${sl === mine ? 'on' : ''}" title="${esc(cur.preds[sl].live ? `made at ${cur.preds[sl].live.away}-${cur.preds[sl].live.home}${cur.preds[sl].live.period ? ' ' + partName(cur.preds[sl].live.period, cur.preds[sl].sport || cur.sport) : ''}` : 'made before the game')}">${slotName(sl)}</button>`).join('')}</span>`
       : r.kind !== 'pre' && r.live ? `<span class="badge">${r.trigger === 'score' ? 'Updated after a score' : r.trigger === 'drift' ? 'Fresh read · picks moved' : r.atHalf && (+(r.fracRaw ?? r.frac) || 0.5) >= 0.38 ? (HALVES ? 'Halftime update' : 'Mid-game update') : 'Live reading'}</span>` : '';
     const g0 = cur.game, was = r.live || (g0 && isLive(g0) ? { away: 0, home: 0 } : null);
@@ -9980,6 +10237,85 @@ Answer with the JSON object described by the response format.`;
       <div class="foot"><span class="dim small">${madeLine}</span><span class="sp"></span>${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
   }
 
+  /* ================================================================== */
+  /*  (1.28) How much is stored — measured when 📈 opens (at most every  */
+  /*  30 minutes, a slice of keys at a time; shared by every tab as      */
+  /*  `storeStat`). Sizes are the stored JSON's length (~bytes).          */
+  /* ================================================================== */
+  const STORE_STAT = 'storeStat', STORE_EVERY = 30 * 60000, STORE_SLICE = 25, STORE_HEAVY = 250e6;
+  let storeRun = null;
+  const mb = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e8 ? 0 : 1)} MB` : n >= 1e3 ? `${Math.round(n / 1e3)} KB` : `${Math.max(0, Math.round(n))} bytes`);
+  const storeStatNow = () => { const v = gv(STORE_STAT, null); return isRec(v) && Number.isFinite(+v.total) && v.fam ? v : null; };
+  /** Measures every stored value by family — and the saved readings (how many, of how many games, reviewed or waiting, pre-game or
+   *  in-game, since when). Never while a reading is being made. sync: all at once (the tests). Old cache entries its index doesn't list
+   *  are put on it (so they're trimmed in turn), and entries listed without a size get theirs. */
+  function storeMeasure(sync = false) {
+    if (storeRun || (!sync && cur.phase === 'busy')) return false;
+    let keys; try { keys = (GM_listValues() || []).slice(); } catch { return false; }
+    const fam = {}, R = { n: 0, games: new Set(), graded: 0, waiting: 0, void: 0, pre: 0, inGame: 0, oldest: 0 }, sports = new Set(), cacheSz = new Map();
+    let i = 0, total = 0;
+    storeRun = { at: Date.now() };
+    const step = () => {
+      const end = sync ? keys.length : Math.min(keys.length, i + STORE_SLICE);
+      for (; i < end; i++) {
+        const k = keys[i], r = gvTry(k); if (!r.ok || r.v === undefined) continue;
+        let n = 0; try { n = typeof r.v === 'string' ? r.v.length : (JSON.stringify(r.v) || '').length; } catch { n = 0; }
+        const f = storeFam(k), e = (fam[f] ||= { n: 0, bytes: 0 }); e.n++; e.bytes += n; total += n;
+        if (f === 'learner') sports.add(k.slice(6));
+        if (f === 'Real summaries cache' && !/^flowidx2?$/.test(k)) cacheSz.set(k, n);
+        const m = PRED_KEY_RE.exec(k);
+        if (m && isRec(r.v)) {
+          const v = r.v; R.n++; R.games.add(`${m[1]}:${m[2]}`); if (m[3]) R.inGame++; else R.pre++;
+          if (v.graded?.void) R.void++; else if (v.graded) R.graded++; else R.waiting++;
+          const t = Date.parse(v.start || '') || +v.at || 0; if (t && (!R.oldest || t < R.oldest)) R.oldest = t;
+        }
+      }
+      if (i < keys.length) { if (!(storeRun.t = setTimeout(step, 0))) { /* (no timers: finish now) */ step(); } return; }
+      finish();
+    };
+    const finish = () => {
+      try { // the cache's index: entries it doesn't list adopted, sizes filled in
+        const idx = cacheIdxRead(), listed = new Set([...idx.map(e => e[0]), ...cachePending.keys(), ...(cacheOldRead() || [])]);
+        cacheAdopt([...cacheSz].filter(([k]) => !listed.has(k)).map(([k, n]) => [k, n]));
+        const idx2 = cacheIdxRead(); let fixed = 0;
+        for (const e of idx2) if (!(+e[1] > 0) && cacheSz.has(e[0])) { e[1] = cacheSz.get(e[0]); fixed++; }
+        if (fixed) gsOk(CACHE_IDX, JSON.stringify(idx2));
+      } catch { /* measured all the same */ }
+      const cacheN = (() => { try { return cacheIndex().length; } catch { return 0; } })();
+      const st = { at: Date.now(), ver: VER, total, fam, sports: sports.size, cacheN, cacheMax: CACHE_MAX,
+        readings: { n: R.n, games: R.games.size, graded: R.graded, waiting: R.waiting, void: R.void, pre: R.pre, inGame: R.inGame, oldest: R.oldest } };
+      gsOk(STORE_STAT, st); storeRun = null;
+      if (!sync && view.open && (view.record || view.settings)) render();
+    };
+    step();
+    return true;
+  }
+  /** 📈 opened: measured again when the last measure (any tab's) is 30+ minutes old. */
+  const storeMeasureMaybe = () => { try { const st = storeStatNow(); if (!st || Date.now() - st.at > STORE_EVERY || st.ver !== VER) storeMeasure(); } catch { /* the line says so */ } };
+  /** ⚙'s line. */
+  const storeTotalTxt = () => { const st = storeStatNow(); return st ? `${mb(st.total)} (details in 📈)` : storeRun ? 'measuring…' : 'open 📈 to measure it'; };
+  /** 📈's storage line (HTML). */
+  function storeHtml() {
+    const st = storeStatNow();
+    if (!st) return `<div class="why">Storage: ${storeRun ? 'measuring…' : 'not measured yet'}</div>`;
+    const F = n => st.fam[n] || { n: 0, bytes: 0 }, L = F('learner'), B = F('learner backup'), P = F('saved readings'), C = F('Real summaries cache'), R = st.readings || {};
+    const other = Math.max(0, st.total - L.bytes - B.bytes - P.bytes - C.bytes), num = n => Number(n || 0).toLocaleString('en-US');
+    const since = R.oldest ? ` since ${new Date(R.oldest).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : '';
+    const parts = [
+      `learner ${mb(L.bytes)} (${num(st.sports)} sport${st.sports === 1 ? '' : 's'}${B.n ? `, backups ${mb(B.bytes)}` : ''})`,
+      `saved readings ${mb(P.bytes)} (${num(R.n)} reading${R.n === 1 ? '' : 's'} of ${num(R.games)} game${R.games === 1 ? '' : 's'}${since}; ${num(R.graded)} reviewed, ${num(R.waiting)} waiting${R.void ? `, ${num(R.void)} not played` : ''})`,
+      `Real summaries cache ${mb(C.bytes)} (${num(st.cacheN)} of ${num(st.cacheMax || CACHE_MAX)})`,
+      `other ${mb(other)}`, `total ${mb(st.total)}`];
+    return `<div class="why"><b>Stored:</b> ${esc(parts.join(' · '))} <span class="dim">— measured ${esc(new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${storeRun ? ', measuring again…' : ''}. Nothing the learner learned from is deleted for space; only the cache of Real summaries is trimmed (read from Real again when needed).</span>${st.total > STORE_HEAVY ? ` <span class="dim">Every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower.</span>` : ''}</div>`;
+  }
+  /** (1.28) "Copy the learner": every sport's record as JSON — the learner only (never the settings, the API key, the Edge key or
+   *  anything of Real's sign-in), for safe keeping. */
+  function learnerCopyTxt() {
+    let ks = []; try { ks = (GM_listValues() || []).filter(k => /^learn:[a-z0-9]+$/.test(k)); } catch { ks = []; }
+    const learn = {};
+    for (const k of ks.sort()) { const r = gvTry(k); if (r.ok && isRec(r.v)) learn[k.slice(6)] = r.v; }
+    return JSON.stringify({ realPredictorLearner: 1, ver: VER, at: new Date().toISOString(), learn });
+  }
   function recordHtml() {
     let sports = [];
     try { sports = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => k.slice(6)); } catch { /* ignore */ }
@@ -10011,10 +10347,11 @@ Answer with the JSON object described by the response format.`;
         shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, per kind of market once it has ${CAL_MIN} graded picks of its own, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">Confidence correction starts once a 5-point confidence band has ${CAL_MIN} graded picks.</div>`,
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
       ].join('');
-      return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${L.games} graded</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
+      return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
         <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${pct(r.w, r.w + r.l) >= 52.4 ? 'over' : 'under'}"><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
         ${learnedBits}
         ${cal.length ? `<div class="why" style="margin-top:6px">Confidence check: ${cal.map(b => `said ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (${Math.round(L.calib[b].n)})`).join(' · ')}</div>` : ''}
+        ${(t => (t ? `<div class="why">${esc(t)}</div>` : ''))(kindCalTxt(L))}
         ${bias.length ? `<div class="why">Projection bias${pj.pre ? ', other stats (the reviews\' samples)' : ' (the reviews\' samples)'}: ${bias.map(([k, e]) => `${esc(k)} ${e.sum / e.n >= 0 ? '+' : ''}${(e.sum / e.n).toFixed(1)}`).join(', ')}</div>` : ''}
         ${L.risk.misses ? `<div class="why">Misses flagged in its risks: ${pct(L.risk.yes, L.risk.misses)}% yes · ${pct(L.risk.partly, L.risk.misses)}% partly · ${pct(L.risk.no, L.risk.misses)}% no</div>` : ''}
         ${(cl => cl ? `<div class="why" style="margin-top:6px"><b>Real's crowd on its polls</b> (the side the crowd backed, graded games): ${esc(cl)}</div>` : '')(crowdLine(L))}
@@ -10022,9 +10359,26 @@ Answer with the JSON object described by the response format.`;
         ${L.playbook.length ? `<div style="margin-top:8px"><div class="sec" style="margin:0 0 2px">Playbook</div><ul>${L.playbook.map(x => `<li class="small">${esc(x)}</li>`).join('')}</ul></div>` : ''}</div>`;
     }).filter(Boolean);
     return `<div class="sec">Track record</div><div class="small dim" style="margin:0 0 10px">Every finished game is graded against Real's final numbers. The picks, the winner and the poll picks: by the review. Every player's projection on the Projections tab — each player who played, each count the reading projected that Real's final box has (no % columns, plus-minus, averages or rates; innings pitched counted in outs; golf: the score to par and the finishing place), with a pitcher's and a goalie's numbers, and a passer's interceptions and sacks, kept apart from the others': by the script itself (the review checks a sample of them too). The projected final score and the reading's own tables (score by part, team numbers, yes / no chances): by the script — the yes / no chances by the box where it settles them, else by the review. The record, the confidence check, the projection biases and the playbook go into every new prediction for that sport — and the script itself corrects the picks' and the winner's confidences, leans the shown total on its scoring model (basketball, soccer) and sizes the ranges of the safer lines and the panel's own lines from it.</div>
+      ${storeHtml()}
       ${learnModeHtml()}
       ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'}
-      <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeRecord">Done</button></div>`;
+      <div class="foot">${blocks.length ? `<button class="btn" data-act="learnCopy" title="Every sport's record as text, for safe keeping — the learner only: no settings, no API key">${view.learnCopied && Date.now() - view.learnCopied < 4000 ? 'Copied ✓ — keep it somewhere safe' : 'Copy the learner'}</button>` : ''}<span class="sp"></span><button class="btn primary" data-act="closeRecord">Done</button></div>`;
+  }
+  /** (1.28) "412 graded readings (150 pre-game · 262 in-game)" — readings counted before they were told apart said so. */
+  function gradedCountTxt(L) {
+    const n = Math.round(+L.games || 0), gb = L.gamesBy || {}, pre = Math.round(+gb.pre || 0), liv = Math.round(+gb.live || 0), rest = n - pre - liv;
+    return `${n} graded reading${n === 1 ? '' : 's'} (${pre} pre-game · ${liv} in-game${rest > 0 ? ` · ${rest} from before they were counted apart` : ''})`;
+  }
+  /** (1.28) Which table the confidence check uses for each kind of reading: a band with 15+ picks of its kind uses its own, else all picks
+   *  together. '' with nothing graded by kind yet. */
+  function kindCalTxt(L) {
+    const K = L.calibKind || {}, one = (kd, name) => {
+      const T = K[kd] || {}, n = Math.round(Object.values(T).reduce((a, b) => a + (+b.n || 0), 0)); if (!n) return '';
+      const own = CAL_BANDS.filter(b => T[b]?.n >= CAL_MIN);
+      return `${name} picks ${n}: ${own.length ? `own table in ${own.map(b => `${b}%`).join(', ')} (${own.map(b => `hit ${pct(T[b].hit, T[b].n)}%`).join(', ')}), the pooled one elsewhere` : 'the pooled table (no band has 15 of them yet)'}`;
+    };
+    const parts = [one('pre', 'Pre-game'), one('live', 'In-game')].filter(Boolean);
+    return parts.length ? `Confidence check by kind of reading — ${parts.join(' · ')}. A band uses its own kind's picks once it has 15 of them.` : '';
   }
 
   function diagHtml() {
@@ -10060,6 +10414,7 @@ Answer with the JSON object described by the response format.`;
       <div class="small dim">Daily budget for automatic predictions (USD) — when today's spend reaches it, games wait for you to press Predict</div>
       <input type="number" min="0" step="0.5" data-set="dailyBudget" value="${esc(settings.dailyBudget)}">
       <div class="small dim">Spent today: <span data-spent>${spentTxt()}</span>${VER ? ` · Real Predictor v${esc(VER)}` : ''}</div>
+      <div class="small dim">Storage used: <span data-store>${esc(storeTotalTxt())}</span></div>
       ${edgeSettingsHtml()}
       <div class="foot"><span class="sp"></span><button class="btn primary" data-act="closeSettings">Done</button></div></div>`;
   }
@@ -10068,6 +10423,7 @@ Answer with the JSON object described by the response format.`;
     const put = (sel, v, html) => { const el = sv.querySelector(sel); if (!el || patched.get(el) === v) return; patched.set(el, v); if (seed) return; if (html) el.innerHTML = v; else el.textContent = v; };
     put('[data-busy]', settingsBusyHtml(), true);
     put('[data-spent]', spentTxt(), false);
+    put('[data-store]', storeTotalTxt(), false);
     put('[data-edgest]', edgeStatusTxt(), false);
   }
   /** ⚙'s Edge fields (1.26): the address, the key (never put back in the field once saved — its last four only), and the last send. */
@@ -10127,14 +10483,19 @@ Answer with the JSON object described by the response format.`;
     const t = e.target.closest('[data-tab],[data-act],[data-which]');
     if (!t) return;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
-    if (t.dataset.which) { view.which = t.dataset.which; showSaved(); render(); return; }
+    if (t.dataset.which) { view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
     if (a === 'pin') { settings.pinned = !settings.pinned; saveSettings(); if (!settings.pinned && cur.offPage) { unmount(); return; } render(); }
     else if (a === 'settings') { view.settings = true; render(); }
     else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && settings.apiKey) { cur.phase = 'ready'; run(true); } render(); }
     else if (a === 'refresh') run(true);
     else if (a === 'cancelRead') cancelRead();
-    else if (a === 'record') { view.record = true; render(); }
+    else if (a === 'record') { view.record = true; storeMeasureMaybe(); render(); }
+    else if (a === 'learnCopy') { // (1.28) the learner's records only, to the clipboard — the same way as the 🔧 report
+      const txt = learnerCopyTxt(), done = () => { view.learnCopied = Date.now(); render(); setTimeout(render, 4200); };
+      const fallback = () => { try { GM_setClipboard(txt, 'text'); done(); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } finally { ta.remove(); } } };
+      try { navigator.clipboard.writeText(txt).then(done, fallback); } catch { fallback(); }
+    }
     else if (a === 'flips') { view.showFlips = !view.showFlips; render(); }
     else if (a === 'pl') { const k = t.dataset.k || ''; if (view.plOpen.has(k)) view.plOpen.delete(k); else view.plOpen.add(k); render(); } // (a player's props opened / closed on the Projections tab)
     else if (a === 'risk') { // a pick's risk unfolded / folded — no re-render (the ticking lines and the scroll stay as they are)
@@ -10205,8 +10566,16 @@ Answer with the JSON object described by the response format.`;
   const scoreLine = g => `${cur.data?.label?.split(/ @ | vs /)[0] || 'Away'} ${g.awayTeamScore ?? 0}-${g.homeTeamScore ?? 0} ${cur.data?.label?.split(/ @ | vs /)[1] || 'Home'}${g.periodName ? ' · ' + g.periodName : g.period ? ' · P' + g.period : ''}`;
 
   /** Shows the right saved prediction (halftime if there is one, unless you picked pre-game). */
+  /** (1.28) The reading a finished game opens on: the pre-game one (not void), else the first reviewed one. */
+  const pick0 = P => (P?.pre && !P.pre.graded?.void ? P.pre : Object.values(P || {}).filter(r => r && r.graded && !r.graded.void).sort((a, b) => (a.at || 0) - (b.at || 0))[0] || null);
+  /** (1.28) Every saved reading of the game is over (ended or reviewed) — the game is over, as far as its readings tell. */
+  const readingsOver = P => { const v = Object.values(P || {}).filter(Boolean); return !!v.length && v.every(r => r.ended || r.graded); };
+  /** (1.28) The reading picked in this tab for a finished game (the strip, the switcher) — kept when the game is opened again. */
+  const whichMem = new Map();
   function showSaved() {
-    cur.data = (view.which && cur.preds[view.which]) || latestRec(cur.preds);
+    // (1.28) your pick first; a game that was over when it was opened starts on its pre-game reading; else the newest, as before (a game
+    // that ends while you watch keeps the reading you were on)
+    cur.data = (view.which && cur.preds[view.which]) || (view.overAtOpen && pick0(cur.preds)) || latestRec(cur.preds);
     if (cur.data) { fixPercents(cur.data.pred); if (cur.data.graded) fixPercents(cur.data.graded); }
     return cur.data;
   }
@@ -10308,7 +10677,7 @@ Answer with the JSON object described by the response format.`;
         try { return fn(); } finally { Object.assign(cur, keep); } };
       const support = (t, isProp, alt) => lend(() => supportOf(t, isProp, alt, recNow, gameNow, data.stats?.playerBoxScores));
       const needs = (t, isProp, alt) => lend(() => needsGoal({ ...t, promoted: !!alt }, isProp, recNow, gameNow, data.stats?.playerBoxScores));
-      calibrate(res.pred, sport, undefined, support);
+      calibrate(res.pred, sport, undefined, support, kind); // (1.28: a band with 15+ graded picks of this kind of reading — pre-game / in-game — uses its own table)
       if (!liveG || fracRaw > 0.1) for (const t of [...(res.pred.team_picks || []), ...(res.pred.player_props || [])]) for (const [k, rk] of [['confidence', 'raw_confidence'], ['alt_confidence', 'raw_alt_confidence']]) if (+t[k] > 95) { if (t[rk] == null) t[rk] = +t[k]; t[k] = 95; }
       fillAlts(res.pred, sport, data.label, T, frac, undefined, names);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
@@ -10338,7 +10707,7 @@ Answer with the JSON object described by the response format.`;
         briefChars: briefing.length, label: data.label, sport, live: liveAt, facts0: liveG ? (() => { try { const F0 = finalFacts(sport, now, data.stats, names, null); return { ppg: F0.ppg || null, hr: F0.hr || null, reds: F0.reds || null }; } catch { return null; } })() : null, sections: briefSections(briefing, sideWords(names, [data.game?.awayTeam?.key, data.game?.homeTeam?.key, data.game?.awayTeam?.name, data.game?.homeTeam?.name]), INDIVIDUAL.has(sport) ? 'PLAYER' : 'TEAM') };
       if (o.extra) Object.assign(out, o.extra); // (1.28: the background's auto / autoWith)
       if (o.beforeSave && o.beforeSave(out)) return null; // (1.28: the background's last look — a pre-game reading saved meanwhile stands)
-      gs(ck + SLOT_KEYS[kind], out);
+      savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
       try { setTimeout(() => { try { edgeSend(out, ck + SLOT_KEYS[kind]); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } }, 0); } catch { /* the reading stands without it */ }
       auditPred(out, data, now);
@@ -10363,6 +10732,7 @@ Answer with the JSON object described by the response format.`;
     if (force) declined.delete(myKey); // (1.28: Refresh / Predict — this game's automatic readings may start again)
     curRun = { my, key: myKey, ck, force, group: opts.reason === 'score' || opts.reason === 'drift' ? 'update' : opts.kind || null, ctl };
     cur.preds = loadPreds(ck);
+    if (view.overAtOpen == null && cur.key === myKey && readingsOver(cur.preds)) view.overAtOpen = true; // (1.28: opened over — its pre-game reading first, before Real is even asked)
     const predsThen = { ...cur.preds };
     const had = showSaved();
     if (had && !force) { cur.phase = 'done'; render(); }
@@ -10373,6 +10743,7 @@ Answer with the JSON object described by the response format.`;
       const game = light?.game;
       if (!game) throw new Error("Couldn't read this game from Real.");
       cur.game = game; cur.gameAt = Date.now();
+      if (view.overAtOpen == null && cur.key === myKey) view.overAtOpen = isEnded(game); // (1.28: the first look since the game was opened — over then: its pre-game reading first; ending later keeps what's on screen)
       settleOpen(myKey, game); // (1.28 review: a reading cancelled before its stage was known is that stage's now)
       if (!isEnded(game)) for (const [sl, v] of Object.entries(cur.preds)) { // on again after a stop (a postponed game under the same id, a suspension over): read afresh
         if (v?.graded?.void) { cur.preds[sl] = null; predsThen[sl] = null; try { GM_deleteValue(ck + SLOT_KEYS[sl]); } catch { /* left to be replaced */ } } // (a reading of the game that "wasn't played")
@@ -11175,18 +11546,19 @@ Answer with the JSON object described by the response format.`;
 
   // Watch for game pages. A game page's address is a short code, and the app loads /games/{id}/sport/{sport}/feed for it.
   // We remember which address belongs to which game, because Real sometimes reopens a game from its cache without asking again.
-  const pathMap = gv('paths', {});
+  const pathMap = gv('paths', {}), PATHS_MAX = 2000;
   const remember = (path, hit) => {
     if (pathMap[path] && pathMap[path].id === hit.id) return;
     pathMap[path] = { id: hit.id, sport: hit.sport };
-    const keys = Object.keys(pathMap); if (keys.length > 400) keys.slice(0, keys.length - 400).forEach(k => delete pathMap[k]);
+    const keys = Object.keys(pathMap); if (keys.length > PATHS_MAX) keys.slice(0, keys.length - PATHS_MAX).forEach(k => delete pathMap[k]); // (1.28: 2000 — 400 before)
     gs('paths', pathMap);
   };
   function activate(hit, path) {
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
-    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear();
+    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear();
+    view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
     gs('lastGame', { id: hit.id, sport: hit.sport });
     mount(); render(); run(false);
   }
@@ -11197,6 +11569,7 @@ Answer with the JSON object described by the response format.`;
       if (!last) return;
       const ck = cacheKey(last.sport, last.id);
       cur.preds = loadPreds(ck);
+      view.overAtOpen = readingsOver(cur.preds); view.which = whichMem.get(`${last.sport}:${last.id}`) || null; // (1.28: a finished game: its pre-game reading first)
       if (!showSaved()) return;
       cur.key = `${last.sport}:${last.id}`; cur.gameId = null; cur.sport = last.sport; cur.watch = { id: last.id, sport: last.sport }; cur.phase = 'done';
     }

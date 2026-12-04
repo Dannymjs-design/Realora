@@ -136,7 +136,9 @@ const PROJ = [
     const ok2 = await R.gradeOne('pred:nba:78:live', store2['pred:nba:78:live']);
     const Lh = R.getLearn('nba');
     check('the in-game slot is its own reading: graded once, into the in-game record', ok2 && Lh.projErr.live?.PTS?.n === 3 && Lh.projErr.pre.PTS.n === 3 && Lh.projErr.games.live === 1 && reviews === 2, Lh.projErr.games);
-    check('…nothing of the per-player grading is saved on the reading itself (the record holds it)', !('projBox' in (store2['pred:nba:78'].graded || {})) && !JSON.stringify(store2['pred:nba:78'].graded).includes('Herb Jones'));
+    // (1.28 store: the learner's inputs are kept with the review, compact, so a learner write that was refused or written over is put back
+    // later without a Claude call — learnReconcile; nowhere else on the reading)
+    check('…the per-player grading is kept on the reading only as the learner\'s compact inputs (graded.learn.pb), nowhere else', !('projBox' in (store2['pred:nba:78'].graded || {})) && !JSON.stringify({ ...store2['pred:nba:78'].graded, learn: null }).includes('Herb Jones') && Array.isArray(store2['pred:nba:78'].graded?.learn?.pb?.rows) && Array.isArray(store2['pred:nba:78'].graded.learn.pb.rows[0]));
   }
 
   // ---- after review (1.28): golf on Real's own labels, football's averages, innings pitched, one label by role, 📈's two lines

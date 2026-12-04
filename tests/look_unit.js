@@ -75,6 +75,7 @@ check('every tab draws cleanly', true);
 const acts = h => [...new Set([...h.matchAll(/data-act="(\w+)"/g)].map(m => m[1]))].sort().join(',');
 check('reading view: Refresh, track record, problem log and settings are all still there (and each pick\'s risk fold)', acts(pre) === 'diag,record,refresh,risk,settings', acts(pre));
 check('track record, problem log and settings keep their buttons', acts(S.recordHtml()) === 'closeRecord' && acts(S.diagHtml()) === 'closeDiag,diagClear,diagCopy' && acts(S.settingsHtml()) === 'closeSettings' && ['apiKey', 'model', 'auto', 'learn', 'minConf', 'dailyBudget'].every(k => S.settingsHtml().includes(`data-set="${k}"`)));
+check('…and once there is a learner record, 📈 adds "Copy the learner" (1.28)', acts(load(['recordHtml'], { settings: { minConf: 60, learn: true }, 'learn:nba': { games: 3, rec: { spread: { w: 2, l: 1 } }, calib: {}, shown: { w: 2, l: 1 } } }).recordHtml()) === 'closeRecord,learnCopy');
 check('the header keeps its pin', /data-act="pin"/.test(S.headHtml()));
 check('no keyboard shortcuts anywhere', !/accesskey|keydown|keyup|keypress/i.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
 // ---- light

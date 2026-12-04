@@ -19,7 +19,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const win = { fetch: opts.fetch || nope('fetch'), Event: function () {}, dispatchEvent() {}, document: doc, ...(opts.win || {}) }; // opts.fetch: a stand-in Real (GETs answered locally); opts.win: extra page objects (e.g. XMLHttpRequest)
   const fn = new Function('unsafeWindow', 'window', 'document', 'location', 'navigator', 'GM_getValue', 'GM_setValue', 'GM_listValues', 'GM_deleteValue', 'GM_setClipboard', 'GM_xmlhttpRequest', 'GM_info', 'setInterval', 'setTimeout', code);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
-    k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, () => {}, // (values are copied both ways, as Tampermonkey stores them)
+    k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
     opts.claude ? o => { const body = JSON.parse(o.data); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__hold) return; // (1.28) { __hold: true }: a call that never answers — until it is aborted (the handle below)
       if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });
