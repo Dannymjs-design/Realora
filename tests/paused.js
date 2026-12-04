@@ -39,7 +39,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluateOnNewDocument(`window.__store=${JSON.stringify(store)};
     window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.21.0'}}; window.__calls=0;
-    window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:200,responseText:'{"content":[{"type":"text","text":"{}"}]}'}),200)};`);
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:'{"content":[{"type":"text","text":"{}"}]}'}),200)};`);
   await p.evaluateOnNewDocument(script);
   const look = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? { dot: r.querySelector('.dot')?.className, live: (r.querySelector('.live .sc')?.textContent || '').trim(), txt: r.textContent.replace(/\s+/g, ' ') } : null; });
   await p.goto('https://www.realapp.com/UsiWgaGame1'); await sleep(7000);

@@ -61,7 +61,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluateOnNewDocument(`window.__store=JSON.parse(sessionStorage.getItem('gm')||'null')||STORE_J;
     window.GM_getValue=k=>window.__store[k]; window.GM_setValue=(k,v)=>{window.__store[k]=v;sessionStorage.setItem('gm',JSON.stringify(window.__store))};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.__calls=0; window.__delay=300;
-    window.GM_xmlhttpRequest=o=>{window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ_J)}]})}),window.__delay)};`.replace('STORE_J', JSON.stringify(store)).replace('READ_J', JSON.stringify(reading)));
+    window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ_J)}]})}),window.__delay)};`.replace('STORE_J', JSON.stringify(store)).replace('READ_J', JSON.stringify(reading)));
   await p.evaluateOnNewDocument(code); return p; };
   const p = await open(script);
   const calls = () => p.evaluate(() => window.__calls);
