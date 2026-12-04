@@ -8427,6 +8427,7 @@ Answer with the JSON object described by the response format.`;
     calibFade(L);
     for (const p of g.picks || []) {
       if (!['win', 'loss', 'push'].includes(p.result)) continue;
+      if (p.disputed) continue; // (1.30: Real's final box and the review disagree — shown on the Results tab, left out of the record)
       const x = gradedPick(items, p), { ref, it, isAlt } = x;
       if (it?.own === 'winner' && !isAlt) continue; // (1.28: the main line of a who-wins pick the panel made from the reading's winner is the winner itself, counted as W — not again under moneyline; its safer line counts)
       let cat;
@@ -8920,7 +8921,7 @@ Answer with the JSON object described by the response format.`;
     if (!now || now.graded) { gradeHold.delete(key); return true; }
     const fin = { ...now, ...h.fin, retryAt: 0, retryWhy: null };
     if (!gsOk(key, fin)) return false;
-    gradeHold.delete(key); gradeqSet(key, null); return true;
+    gradeHold.delete(key); gradeqSet(key, null); try { const m = PRED_KEY_RE.exec(key); if (m) gradeNews(m[1], m[2], 'graded'); } catch { /* only the notice */ } return true;
   }
   async function gradeOne(key, saved) {
     const m = PRED_KEY_RE.exec(key);
@@ -9023,22 +9024,35 @@ Answer with the JSON object described by the response format.`;
     // 1.28: …and every player projection against the final box, by the script (the review's pairs above are only its own sample)
     try { const rows = gradePlayerProj(saved.pred, sport, stats); if (rows.length) g.projBox = { live: inGame, rows }; } catch (e) { note('Grading the player projections against the final box failed', errLine(e)); }
     g.gen = null; try { g.gen = gradeGen(saved, sport, game, stats, inGame); } catch (e) { note('Grading the panel\'s own lines against the final box failed', errLine(e)); } // (1.28: the panel's own lines, by the script)
+    // 1.30 — the script's own settlement on this very box (no request): kept beside the review, and a pick the two settle differently is
+    // shown both ways on the Results tab and left out of the learner (never replaced silently — the problem log names it)
+    let settledNow = null; try { settledNow = settleOf(saved, sport, game, stats, true); } catch { settledNow = null; }
+    if (settledNow) {
+      const byRef = new Map(settledNow.picks.map(x => [x.ref, settledRes(x.done)])), dropped = new Set();
+      for (const p of g.picks) {
+        const rf = String(p?.ref || '').toUpperCase().trim(), bx = byRef.get(rf);
+        if (!bx || !['win', 'loss', 'push', 'void'].includes(p.result) || bx === p.result) continue;
+        p.disputed = { box: bx, review: p.result }; dropped.add(rf);
+        note('A pick was graded two ways', `${sport} ${saved.label || id} ${rf} "${clip(`${p.market || ''} ${p.pick || ''}`, 70)}": Real's final box says ${bx}, the review ${p.result} — left out of the record`);
+      }
+      if (dropped.size) g.misses = (g.misses || []).filter(m => !dropped.has(String(m?.ref || '').toUpperCase().trim()));
+    }
     // (1.28) the learner is written first, then the reading is marked reviewed; what updateLearn reads beyond graded's own fields is kept
     // with it (graded.learn), so a learner write Tampermonkey refused — or one another tab's older copy wrote over — is put back later
     // without a Claude call (learnReconcile), and L.counted keeps it from ever being counted twice
     const gAt = Date.now(), kindL = half ? 'half' : 'pre';
     const { shown, saved: learned } = updateLearn(sport, kindL, g, saved, key, gAt);
-    const counted = g.picks.filter(p => p.result === 'win' || p.result === 'loss');
+    const counted = g.picks.filter(p => (p.result === 'win' || p.result === 'loss') && !p.disputed);
     const graded = { at: gAt, picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null, gen: g.gen ? genTally(g.gen) : null,
       wins: counted.filter(p => p.result === 'win').length, losses: counted.filter(p => p.result === 'loss').length, shown,
       final: { away: game.awayTeamScore, home: game.homeTeamScore },
       learned: learned ? 1 : 0, learn: learnInputs(g, kindL) };
     const fin = gv(key, null) || saved; // merged into what's stored now, so nothing another write added meanwhile is lost
     if (fin.graded) return false;
-    const add = { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt };
+    const add = { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt, ...(settledNow ? { settled: settledNow } : {}) };
     Object.assign(fin, add);
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
-    if (gsOk(key, fin)) { gradeqSet(key, null); return true; } // (off the review queue)
+    if (gsOk(key, fin)) { gradeqSet(key, null); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
     // (1.28) Tampermonkey refused the reviewed reading: the review is kept in this tab and only its write tried again each round (holdSave) —
     // never paid for again here; other tabs are told to wait (a smaller write — the reading as it was — usually still goes through), longer
     // each time: if one reviews it after all, the learner counts it once (L.counted)
@@ -9115,6 +9129,200 @@ Answer with the JSON object described by the response format.`;
   setTimeout(gradePending, 25000);
   setInterval(gradePending, 180000);
 
+  /* ================================================================== */
+  /*  1.30 — Settling finished games by the script ("settle games even   */
+  /*  if I don't open them"): no Claude call, two GETs a finished game   */
+  /*  (its /light, then its /stats), the same tracker the open panel     */
+  /*  settles its cards with. The results go on each saved reading as    */
+  /*  `settled` (outside pred: the review never sees them); the board,   */
+  /*  the Results tab and the graded notice show them at once, and       */
+  /*  Claude's review still follows for the learner.                     */
+  /* ================================================================== */
+  const SETTLE_LEN = { nba: 125, wnba: 115, ncaam: 115, ncaaw: 115, nfl: 180, ncaaf: 195, nhl: 140, soccer: 110, mlb: 155, ncaabb: 165, tennis: 75, ufc: 45, golf: 240 }; // minutes from the start to the first look
+  const SETTLE_BACKOFF = [2, 5, 15, 30, 60], SETTLE_LEASE = 2 * 60000, SQ_KEY = 'settleq';
+  /** A box with real numbers in it (Real's box for a game it has no stats for is all zeros: never settled as 0 — the 1.30 review). */
+  const boxRows = pb => (pb || []).some(b => (b.statValues || []).some(q => { const v = parseStat(q.value); return !!v && v.some(x => x !== 0); }));
+  /** How each pick of a saved reading finished on Real's final box (main and safer lines by ref — T3, T3A, P2, W), what the panel showed
+   *  at its bar (shown: w / l / p), the lines it can't tell (open: left to the review) and the panel's own lines. cur is lent, synchronously,
+   *  as gradeGen does: the final box (only real numbers), Real's period rows (only when they add up to the final) and the game's readings. */
+  function settleOf(saved, sport, game, stats, firm) {
+    if (!saved?.pred || !game) return null;
+    const P = saved.pred, names = namesOf(saved), rec = { ...saved, sport: saved.sport || sport };
+    const tb = stats?.gameBoxScore?.teamBoxScores, per = stats?.gameBoxScore?.periods, pb = boxRows(stats?.playerBoxScores) ? stats.playerBoxScores : null;
+    const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
+    Object.assign(cur, { liveBox: pb, livePeriods: playedParts(per, game, sport) ? per : null, liveTeamBox: boxReal(tb) ? tb : null, liveInjuries: null, preds: loadPreds(cacheKey(sport, game.id || saved.gameId || '')) });
+    try {
+      const picks = [], at = (t, isProp, alt) => { try { return trackPick({ ...t, promoted: alt }, isProp, rec, game, pb)?.done || null; } catch { return null; } };
+      let open = 0;
+      const lists = [[P.team_picks || [], false, 'T'], [P.player_props || [], true, 'P']];
+      if (!INDIVIDUAL.has(sport)) for (const [list, isProp, L] of lists) list.forEach((t, i) => {
+        if (!t || typeof t !== 'object') return;
+        const d = at(t, isProp, false); if (d) picks.push({ ref: `${L}${i + 1}`, done: d }); else open++;
+        if (isProp ? t.alt_line : t.alt_pick) { const d2 = at(t, isProp, true); if (d2) picks.push({ ref: `${L}${i + 1}A`, done: d2 }); else open++; }
+      });
+      const fa = +game.awayTeamScore, fh = +game.homeTeamScore, ws = P.winner && !INDIVIDUAL.has(sport) ? sideIn(String(P.winner.team || ''), names) : null;
+      if (ws && Number.isFinite(fa) && Number.isFinite(fh) && fa !== fh) picks.push({ ref: 'W', done: (ws === 'a') === (fa > fh) ? 'won' : 'lost' });
+      const bar = +saved.bar || minConf(), shown = { bar, w: 0, l: 0, p: 0 };
+      if (!INDIVIDUAL.has(sport)) for (const [list, , L] of lists) { const S = sorted(list, bar); for (const row of S.show) { const src = S.from.get(row) || row, i = list.indexOf(src); if (i < 0) continue; const x = picks.find(p => p.ref === `${L}${i + 1}${row.promoted ? 'A' : ''}`); if (!x) continue; if (x.done === 'won') shown.w++; else if (x.done === 'lost') shown.l++; else if (x.done === 'push') shown.p++; } }
+      let gen = null; try { const gg = gradeGen(saved, sport, game, stats, !!saved.live); gen = gg ? genTally(gg) : null; } catch { gen = null; }
+      return { at: Date.now(), ver: VER, firm: !!firm, final: { away: game.awayTeamScore, home: game.homeTeamScore }, picks, open, shown, gen };
+    } finally { Object.assign(cur, keep); }
+  }
+  /** settled.picks as the review writes graded.picks' results (won → win…), for the places that read either. */
+  const settledRes = d => (d === 'won' ? 'win' : d === 'lost' ? 'loss' : d === 'push' ? 'push' : d === 'void' ? 'void' : null);
+  /** Writes each reading of a finished game its settlement (never one reviewed, or one another tab is reviewing; a firm one is never
+   *  replaced by a provisional one), and dates its end so the review comes due at once — not on the 2 h / 40 min look of gradePending.
+   *  → how many readings were settled. */
+  function settleGame(sport, id, game, stats, firm) {
+    const ck = cacheKey(sport, id), now = Date.now();
+    let n = 0;
+    for (const sl of Object.keys(SLOT_KEYS)) {
+      const key = ck + SLOT_KEYS[sl], saved = gv(key, null);
+      if (!saved || saved.graded || leasedElsewhere(saved)) continue;
+      if (saved.settled?.firm && !firm) continue;
+      let st = null; try { st = settleOf(saved, sport, game, stats, firm); } catch (e) { noteOnce('Settling a finished game from Real\'s box failed', errLine(e)); }
+      if (!st) continue;
+      const endSeen = saved.endSeen || now, endedAt = Date.parse(game.gameEndDateTime || game.closedAt || '') || 0, after = game.isPostProcessed ? now : (endedAt ? Math.min(endedAt, endSeen) : endSeen) + 20 * 60000;
+      const f = { settled: st, ended: true, endSeen, ...(saved.gradeAfter == null || saved.gradeAfter > after ? { gradeAfter: after } : {}) };
+      if (saved.suspSeen) Object.assign(f, { suspSeen: null, retryAt: 0, retryWhy: null }); // (finished after a suspension: this is its end)
+      if (patchSaved(key, f)) n++;
+    }
+    if (n) { gradeNews(sport, id, 'settled'); try { if (cur.watch && cur.watch.sport === sport && String(cur.watch.id) === String(id)) { cur.preds = loadPreds(ck); showSaved(); render(); } else bgDraw(true); } catch { /* drawn on the next render */ } }
+    return n;
+  }
+  const settleqRead = () => { const r = gvTry(SQ_KEY); const v = r.ok && isRec(r.v) ? r.v : {}; return { v: 1, g: isRec(v.g) ? { ...v.g } : {} }; };
+  const settleqPut = (gk, v) => { const q = settleqRead(); if (v == null) delete q.g[gk]; else q.g[gk] = { ...(q.g[gk] || {}), ...v }; gsOk(SQ_KEY, q); return q.g[gk] || null; };
+  let settling = false;
+  /** The settle round (every minute, in every Real tab; one tab settles a game — its lease in `settleq`): games with a saved reading not
+   *  reviewed yet, looked at from SETTLE_LEN after their start; a game still on is looked at again near its expected end, one finished is
+   *  read once (/stats) and settled — provisionally until Real's numbers have settled, then once more for good. Never while the panel or
+   *  the background reader gathers, without Real's sign-in, or for the game on screen while it is on (run() and the live check have it). */
+  async function settlePending() {
+    if (settling || !canRead() || fgBusy() || (BGQ.run && BGQ.run.collecting) || bgGatheringElsewhere()) return;
+    settling = true;
+    try {
+      const st = gradeqRead(); let keys = st && st.ver === VER ? Object.keys(st.q) : null; // (the review queue, once this version has filled it — gradeqSync — else every saved reading)
+      if (!keys) { try { keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { keys = []; } }
+      const games = new Map();
+      for (const k of keys) { const m = PRED_KEY_RE.exec(k); if (m) { const gk = `${m[1]}:${m[2]}`; if (!games.has(gk)) games.set(gk, { sport: m[1], id: m[2] }); } }
+      const q = settleqRead(), now = Date.now();
+      for (const gk of Object.keys(q.g)) if (!games.has(gk)) { settleqPut(gk, null); } // (reviewed, or gone: off the list)
+      let did = 0;
+      for (const [gk, g] of [...games].sort((a, b) => (+(q.g[a[0]]?.next) || 0) - (+(q.g[b[0]]?.next) || 0))) {
+        if (did >= 2) break;
+        const e = q.g[gk] || {};
+        if (e.done || (+e.next || 0) > now) continue;
+        if (e.by && e.by !== TAB_ID && now - (+e.at || 0) < SETTLE_LEASE) continue; // another tab is settling it
+        if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === gk && !(cur.game && isEnded(cur.game))) continue; // the game on screen, still on: the panel has it
+        const ck = cacheKey(g.sport, g.id), slots = Object.keys(SLOT_KEYS).map(sl => gv(ck + SLOT_KEYS[sl], null)).filter(Boolean), open = slots.filter(x => !x.graded);
+        if (!open.length) { settleqPut(gk, null); continue; }
+        const firmDue = open.every(x => x.settled) ? Math.max(...open.map(x => +x.gradeAfter || 0)) : 0;
+        if (open.every(x => x.settled?.firm)) { settleqPut(gk, { done: 1 }); continue; }
+        if (firmDue && firmDue > now) { settleqPut(gk, { next: firmDue }); continue; } // settled for now: once more for good when Real's numbers have settled
+        const start = Math.min(...slots.map(x => Date.parse(x.start || '') || Infinity));
+        if (!e.next && Number.isFinite(start) && start + (SETTLE_LEN[g.sport] || 150) * 60000 > now) { settleqPut(gk, { next: start + (SETTLE_LEN[g.sport] || 150) * 60000 }); continue; } // (first seen: its first look is near its end)
+        if (Number.isFinite(start) && now - start > 4 * 864e5) { settleqPut(gk, { done: 1 }); continue; } // (four days on: the review's own rules have it)
+        settleqPut(gk, { by: TAB_ID, at: now });
+        if (settleqRead().g[gk]?.by !== TAB_ID) continue; // (another tab took it at the same moment)
+        did++;
+        const fail = () => { const n = (+e.n || 0) + 1; settleqPut(gk, { by: null, n, next: Date.now() + SETTLE_BACKOFF[Math.min(n - 1, SETTLE_BACKOFF.length - 1)] * 60000 }); };
+        let light = null;
+        try { light = await realGetRaw(`/games/${g.id}/sport/${g.sport}/light`); } catch (err) { if (String(err?.message || err) === 'no-headers') { settleqPut(gk, { by: null }); break; } }
+        const game = light?.game;
+        if (!game) { if (Date.now() - Math.max(signOkAt, clientOkAt) > 5 * 60000) settleqPut(gk, { by: null, next: Date.now() + 5 * 60000 }); else fail(); continue; } // (Real answered nothing at all lately: not this game's fault)
+        if (!isEnded(game)) { const f = fracLeftRaw(game, g.sport), len = SETTLE_LEN[g.sport] || 150, mins = Math.max(8, Math.min(30, Number.isFinite(f) ? f * len * 0.9 : 30)); settleqPut(gk, { by: null, n: 0, next: Date.now() + mins * 60000 }); continue; }
+        if (!playedOut(game)) { settleqPut(gk, { by: null, n: 0, next: Date.now() + 2 * 3600000 }); continue; } // (called off or suspended: the review's own rules void it or wait)
+        const firm = !!game.isPostProcessed || open.some(x => (+x.gradeAfter || Infinity) <= Date.now());
+        let stats = null;
+        try { stats = await realGetRaw(`/games/${g.id}/sport/${g.sport}/stats`); } catch (err) { if (String(err?.message || err) === 'no-headers') { settleqPut(gk, { by: null }); break; } }
+        if (!stats) { fail(); continue; }
+        settleGame(g.sport, g.id, game, stats, firm);
+        const after = loadPreds(ck), still = Object.values(after).filter(x => x && !x.graded), due = Math.max(0, ...still.map(x => +x.gradeAfter || 0));
+        settleqPut(gk, firm || !still.length ? { by: null, n: 0, done: 1 } : { by: null, n: 0, next: Math.max(Date.now() + 60000, due) });
+      }
+    } finally { settling = false; }
+  }
+  setTimeout(settlePending, 30000);
+  setInterval(settlePending, 60000);
+
+  /* ================================================================== */
+  /*  1.30 — "an animated notification when a game has been graded": a   */
+  /*  small notice on any Real page when a game's results come in        */
+  /*  (settled from Real's final box) and again when Claude's review is  */
+  /*  in. One tab shows it (the one in front first); storage only.       */
+  /* ================================================================== */
+  const NEWS_KEY = 'gradedNews', NEWS_LIFE = 8000;
+  const newsRank = k => (k === 'graded' ? 2 : k === 'settled' ? 1 : 0);
+  const newsRead = () => { const r = gvTry(NEWS_KEY); return r.ok && isRec(r.v) && Array.isArray(r.v.items) ? { v: 1, items: r.v.items.filter(isRec) } : { v: 1, items: [] }; };
+  /** A game's results, as one news item: each reading's record at its bar (the review's, else the box's), the final, how many readings
+   *  still wait for their review. kind: 'settled' (Real's box) or 'graded' (Claude's review) — the notice says which. */
+  function gradeNews(sport, id, kind) {
+    try {
+      const P = loadPreds(cacheKey(sport, id)), slots = {};
+      let wait = 0, label = '', final = null;
+      for (const sl of Object.keys(SLOT_KEYS)) {
+        const x = P[sl]; if (!x) continue;
+        label ||= x.label || '';
+        const gr = x.graded && !x.graded.void ? x.graded : null, se = !x.graded && x.settled ? x.settled : null;
+        if (gr) { slots[sl] = { w: gr.shown ? +gr.shown.wins || 0 : +gr.wins || 0, l: gr.shown ? +gr.shown.losses || 0 : +gr.losses || 0, live: !!x.live, half: !!x.atHalf }; final ||= gr.final || null; }
+        else if (se) { slots[sl] = { w: +se.shown.w || 0, l: +se.shown.l || 0, live: !!x.live, half: !!x.atHalf, box: 1 }; final ||= se.final || null; wait++; }
+        else if (!x.graded) wait++;
+      }
+      if (!Object.keys(slots).length) return;
+      const v = newsRead(), k = `${sport}:${id}`, now = Date.now(), old = v.items.find(x => x.k === k);
+      // 'graded' only once every reading of the game is reviewed: the review of one reading while another waits is still a 'settled' notice
+      const k2 = !wait && Object.values(slots).some(x => !x.box) ? 'graded' : 'settled';
+      const it = { ...(old || {}), k, sport, id: String(id), label, upd: now, at: old?.at || now, kind: newsRank(k2) >= newsRank(old?.kind) ? k2 : old.kind, final, slots, wait };
+      v.items = [it, ...v.items.filter(x => x.k !== k && now - (+x.upd || 0) < 2 * 864e5)].slice(0, 40);
+      gsOk(NEWS_KEY, v);
+    } catch { /* only the notice */ }
+  }
+  let newsSeen = {}, noteEl = null, noteRoot = null, noteTimer = 0, noteLeft = 0, noteFrom = 0;
+  /** The notice's words: "Results in · BOS @ DAL · final 112-104", then each reading's record ("Pre-game 7-2 · Halftime 3-1"), then
+   *  whose numbers they are. Plain numbers — never a %, a letter grade or a NaN. */
+  function newsText(list) {
+    const one = x => { const recs = Object.entries(x.slots || {}).sort((a, b) => (a[0] === 'pre' ? -1 : b[0] === 'pre' ? 1 : 0)).map(([sl, r]) => `${sl === 'pre' ? (r.live ? 'First look' : 'Pre-game') : sl === 'half' ? (r.half ? 'Halftime' : 'Live') : sl === 'live2' ? '2nd half' : 'Live'} ${Math.round(+r.w || 0)}-${Math.round(+r.l || 0)}`).join(' · ');
+      const fin = x.final && Number.isFinite(+x.final.away) && Number.isFinite(+x.final.home) ? ` · final ${+x.final.away}-${+x.final.home}` : '';
+      const box = Object.values(x.slots || {}).some(r => r.box);
+      return { head: `${x.label || x.k}${fin}`, recs, by: !x.wait ? 'Claude\'s review is in' : box ? 'Settled from Real\'s final box — Claude\'s review follows' : 'Claude\'s review of the first readings is in — the rest follow' }; };
+    return list.slice(0, 3).map(one);
+  }
+  function noteHide() { clearTimeout(noteTimer); noteTimer = 0; if (!noteEl) return; const el = noteEl; el.classList.remove('on'); setTimeout(() => { try { if (el.parentNode && !el.classList.contains('on')) el.remove(); } catch { /* gone */ } }, 300); }
+  function noteShow(list) {
+    try {
+      if (!document.body) return;
+      if (!noteRoot || !document.documentElement.contains(noteRoot.host)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; noteRoot.host = h; (document.body || document.documentElement).appendChild(h);
+        noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
+      const T = newsText(list), wrap = noteRoot.querySelector('.nw'), paths = bgPaths();
+      wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}<div class="bar"><i></i></div></div>`;
+      noteEl = wrap.querySelector('.t');
+      const el = noteEl, start = () => { noteFrom = Date.now(); const bar = el.querySelector('.bar i'); if (bar) { bar.style.transition = 'none'; bar.style.width = `${(noteLeft / NEWS_LIFE) * 100}%`; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = '0%'; bar.style.transitionDuration = `${noteLeft}ms`; } clearTimeout(noteTimer); noteTimer = setTimeout(noteHide, noteLeft); };
+      el.addEventListener('pointerenter', () => { clearTimeout(noteTimer); noteLeft = Math.max(1500, noteLeft - (Date.now() - noteFrom)); const bar = el.querySelector('.bar i'); if (bar) { const w = getComputedStyle(bar).width; bar.style.transition = 'none'; bar.style.width = w; } });
+      el.addEventListener('pointerleave', start);
+      noteLeft = NEWS_LIFE;
+      requestAnimationFrame(() => { el.classList.add('on'); start(); });
+    } catch { /* only the notice */ }
+  }
+  /** Every 4 seconds in each Real tab in front: a game on screen whose results came in elsewhere is drawn again; news not shown yet is
+   *  claimed — at once by the tab with the focus, after 15 seconds by any tab in front — and shown, one notice for all of it. */
+  function newsTick() {
+    try {
+      if (document.hidden) return;
+      const v = newsRead(), now = Date.now();
+      if (!v.items.length) return;
+      if (cur.watch) { const k = `${cur.watch.sport}:${cur.watch.id}`, it = v.items.find(x => x.k === k); if (it && (newsSeen[k] || 0) < +it.upd) { const first = newsSeen[k] == null; newsSeen[k] = +it.upd; if (!first && cur.phase !== 'busy') { cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); } } }
+      const focus = typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+      const due = v.items.filter(x => newsRank(x.kind) > newsRank(x.shownKind) && now - (+x.upd || 0) < 6 * 3600000 && (focus || now - (+x.upd || 0) > 15000));
+      if (!due.length) return;
+      for (const x of due) { x.shownKind = x.kind; x.shownAt = now; x.shownBy = TAB_ID; }
+      if (!gsOk(NEWS_KEY, v)) return;
+      const back = newsRead(), mine = due.filter(x => (back.items.find(y => y.k === x.k) || {}).shownBy === TAB_ID);
+      if (mine.length) noteShow(mine);
+    } catch { /* the next tick */ }
+  }
+  setInterval(newsTick, 4000);
+  document.addEventListener('visibilitychange', e => { if (e.isTrusted && !document.hidden) newsTick(); });
+
 
   /* ================================================================== */
   /*  Panel                                                               */
@@ -9122,6 +9330,16 @@ Answer with the JSON object described by the response format.`;
 
   // The look: one small set of colours and sizes (the --variables), cards with an edge in their grade's colour (✓ / ✗ once settled).
   // Plain CSS only — no images, no fonts to load, nothing that runs — so the panel stays light.
+  /** 1.30 — the one closed shadow root a host of the script's gets (the panel's and the results notice's): one place, so the browser tests' one
+   *  replacement opens both. */
+  const shadowOf = el => el.attachShadow({ mode: 'closed' });
+  /** The results notice's own stylesheet (its own host, any Real page): it fades and slides in by transitions — no animation of its own —
+   *  and not at all where the system asks for less motion; it takes no focus and only its own clicks. */
+  const NOTE_CSS = `:host{all:initial}.nw{position:fixed;right:14px;bottom:16px;z-index:2147483002;pointer-events:none;font:13px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+    .t{pointer-events:auto;position:relative;width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:#10151c;color:#e8edf3;border:1px solid #2b3644;border-radius:12px;padding:10px 30px 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);transition:opacity .25s ease,transform .25s ease;overflow:hidden}
+    .t.on{opacity:1;transform:none}.g{display:block;color:inherit;text-decoration:none;cursor:pointer;margin-top:4px}.g:first-of-type{margin-top:0}.ok{color:#3ecf8e;font-weight:700}.r{margin-top:2px;font-weight:600}.d{color:#93a1b3;font-size:12px;margin-top:2px}
+    .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#93a1b3;font-size:16px;cursor:pointer;padding:2px 4px}.bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#1b2430}.bar i{display:block;height:100%;width:100%;background:#3ecf8e;transition:width 8s linear}
+    @media (prefers-reduced-motion: reduce){.t,.bar i{transition:none}}`;
   const CSS = `
     :host { all: initial; }
     .wrap { --bg: #0c0d10; --head: #111318; --card: #15171c; --card2: #1b1e25; --line: #252932; --line2: #1c1f27; --txt: #eceef2; --dim: #9ba2ae; --mute: #6d7481;
@@ -12360,6 +12578,20 @@ Answer with the JSON object described by the response format.`;
     return (flips.length ? `<div class="watch"><div class="h">${mode === 'half' ? `Still coin flips after the second look (${LOW}–${minConf() - 1}%)` : mode === 'promise' ? `Halftime watch · coin flips (${LOW}–${minConf() - 1}%) get a second look at halftime` : `Coin flips (${LOW}–${minConf() - 1}%)`}</div>${flips.map(t => `<div class="wrow">${line(t)} <span class="dim"><span class="${confClass(t.confidence)}">${gradeHtml(t.confidence)}</span>${instead(t)}${other(t)}</span>${riskHtml({ ...t, promoted: false }, null, '', riskKey('w', cur.data?.at, { ...t, promoted: false }, !!t.player))}</div>`).join('')}</div>` : '')
       + (unlikely.length ? `<div class="watch"><div class="h">Unlikely · under ${LOW}%</div>${unlikely.map(t => `<div class="wrow">${line(t)} <span class="dim"><span class="${confClass(t.confidence)}">${gradeHtml(t.confidence)}</span>${t.rechecked ? ' · an earlier pick, rechecked' : ''}${other(t)}</span>${riskHtml({ ...t, promoted: false }, null, '', riskKey('w', cur.data?.at, { ...t, promoted: false }, !!t.player))}</div>`).join('')}</div>` : '');
   }
+  const RES_WORD = { win: 'won', loss: 'lost', push: 'a push', void: 'void' };
+  /** 1.30 — the Results tab of a reading settled from Real's final box, its review still to come: its record at the bar, the final, and
+   *  every pick the panel showed with how it finished (a line the box can't tell waits for the review). */
+  function settledHtml(r, se, TP, PP) {
+    const icon = { won: '<span class="res win">✓</span>', lost: '<span class="res loss">✗</span>', push: '<span class="res push">=</span>', void: '<span class="res void">–</span>' }, names = namesOf(r);
+    const by = new Map((se.picks || []).map(x => [x.ref, x.done])), rows = [];
+    for (const [S, list, isProp, L] of [[TP, r.pred?.team_picks || [], false, 'T'], [PP, r.pred?.player_props || [], true, 'P']]) for (const row of S.show) {
+      const src = S.from.get(row) || row, i = list.indexOf(src); if (i < 0) continue;
+      const d = by.get(`${L}${i + 1}${row.promoted ? 'A' : ''}`) || null, c = shownConf(row);
+      rows.push(`<div class="row${d === 'won' ? ' s-won' : d === 'lost' ? ' s-lost' : ''}"><div class="pick"><span class="lbl">${icon[d] || ''}${isProp ? `<b>${esc(row.player)}</b><span class="dim">${esc(row.market)}</span><b>${esc(row.promoted ? row.alt_line : `${row.pick === 'over' ? 'Over' : 'Under'} ${row.line}`)}</b>` : `<span class="dim">${esc(ky(row.market, r))}</span><b>${esc(ky(teamPickTxt(row, row.promoted, names), r))}</b>`}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span></div>${d ? '' : '<div class="why dim">Real\'s box doesn\'t settle this one — it waits for the review</div>'}</div>`);
+    }
+    const w = by.get('W');
+    return `<div class="lead"><b>Went ${se.shown.w}-${se.shown.l}${se.shown.p ? `-${se.shown.p}` : ''}</b> on picks ${esc(se.shown.bar)}%+ <span class="dim">(settled from Real's final box)</span>${se.final ? ` · final ${esc(se.final.away)}-${esc(se.final.home)}` : ''}${w ? ` · winner pick ${w === 'won' ? '✓' : '✗'}` : ''}</div><div class="msg dim">${esc(String(reviewTxt(r)).replace(/[.\s]+$/, ''))}.</div>${rows.join('')}${genResHtml(se.gen)}`;
+  }
   /** Where a finished game's review stands, for the panel's FINAL line. */
   function reviewTxt(r) {
     const at = t => esc(new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
@@ -12390,7 +12622,8 @@ Answer with the JSON object described by the response format.`;
     if (!sls.length) return '';
     return `<div class="sw rstrip">${sls.map(sl => { const x = P[sl], g = x.graded && !x.graded.void ? x.graded : null;
       const tip = x.live ? `made at ${x.live.away}-${x.live.home}${x.live.period ? ' ' + partName(x.live.period, x.sport || cur.sport) : ''}` : 'made before the game';
-      return `<button data-which="${sl}" class="${x === r ? 'on' : ''}" title="${esc(tip)}">${esc(slotName(sl))} ${g ? `<b>${esc(recOf(g))}</b>` : `<span class="dim">${esc(reviewShort(x))}</span>`}</button>`; }).join('')}</div>`;
+      const se = !g && !x.graded && x.settled ? x.settled : null; // (1.30: settled from Real's final box, the review to come)
+      return `<button data-which="${sl}" class="${x === r ? 'on' : ''}" title="${esc(tip)}">${esc(slotName(sl))} ${g ? `<b>${esc(recOf(g))}</b>` : se ? `<b>${se.shown.w}-${se.shown.l}</b> <span class="dim">by the box</span>` : `<span class="dim">${esc(reviewShort(x))}</span>`}</button>`; }).join('')}</div>`;
   }
   /** Which watch-list heading a reading gets: its coin flips are rechecked by the halftime look only when it is the reading that look
    *  starts from (pre-game, else the first live one) and the look hasn't happened; the halftime reading's own are "after the second look". */
@@ -12543,7 +12776,7 @@ Answer with the JSON object described by the response format.`;
     if (host && document.documentElement.contains(host)) return;
     host = document.createElement('div');
     host.id = 'real-predictor';
-    root = host.attachShadow({ mode: 'closed' });
+    root = shadowOf(host);
     root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="body"></div></div></div>`;
     ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card') };
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
@@ -13006,21 +13239,23 @@ Answer with the JSON object described by the response format.`;
     const HALVES = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r.sport || cur.sport || '');
     const slotName = sl => { const x = cur.preds[sl]; return sl === 'pre' ? (x.live ? 'First look' : 'Pre-game') : sl === 'live' ? 'Live' : sl === 'live2' ? (HALVES ? '2nd half' : 'Late game') : (x.trigger || x.atHalf === false || (+(x.fracRaw ?? x.frac) || 0.5) < 0.38 ? 'Live' : HALVES ? 'Halftime' : 'Midgame'); };
     // (1.28) the Results tab is the game's: it shows once any reading of the game is reviewed, with a strip of every reading
-    const anyGr = Object.values(cur.preds || {}).some(x => x && x.graded && !x.graded.void);
+    const anyGr = Object.values(cur.preds || {}).some(x => x && ((x.graded && !x.graded.void) || (x.settled && !x.graded))); // (1.30: or settled from Real's final box, the review still to come)
     const recOf = g => (g.shown ? `${g.shown.wins}-${g.shown.losses}` : `${g.wins}-${g.losses}`);
-    const tabs = [...(anyGr ? [['results', gr ? `Results ${recOf(gr)}` : 'Results']] : []), ['team', 'Team picks'], ['props', `Props (${PP.show.length})`], ['players', 'Projections'], ['polls', 'Polls'], ['why', 'Why']];
+    const se = !gr && !r.graded && r.settled ? r.settled : null;
+    const tabs = [...(anyGr ? [['results', gr ? `Results ${recOf(gr)}` : se ? `Results ${se.shown.w}-${se.shown.l}` : 'Results']] : []), ['team', 'Team picks'], ['props', `Props (${PP.show.length})`], ['players', 'Projections'], ['polls', 'Polls'], ['why', 'Why']];
     if (anyGr && !view.userTab) view.tab = 'results';
     if (!anyGr && view.tab === 'results') view.tab = 'team';
     let body = '';
     const spR = r.sport || cur.sport, twoSides = / @ | vs /.test(String(r.label || '')) && spR !== 'golf', tracked = !INDIVIDUAL.has(spR); // (golf: a field, not two sides; one-on-one sports aren't followed live)
     const asOf = r.live ? `<div class="dim small msg">Reasons on each card were written when this reading was made${twoSides ? `, at ${esc(r.live.away)}-${esc(r.live.home)}` : ''}${r.live.period ? `${twoSides ? ' ' : ' — '}${esc(partName(r.live.period, spR))}` : ''}${tracked ? `; its picks and grades are as read then — the line under each pick says ${cur.game && playedOut(cur.game) ? 'how it finished' : 'how it\'s going'}` : ''}.</div>` : '';
     const planT = earlierPlan(r, false, TP.show), planP = earlierPlan(r, true, PP.show);
-    if (view.tab === 'results' && anyGr && !gr) body = resultsStrip(r, slotName, recOf) + `<div class="msg dim">This reading: ${esc(String(r.graded?.void ? r.graded.summary || 'the game wasn\'t played' : reviewTxt(r)).replace(/[.\s]+$/, ''))}. The results of this game's other readings are above — tap one.</div>`;
+    if (view.tab === 'results' && se) body = resultsStrip(r, slotName, recOf) + settledHtml(r, se, TP, PP);
+    else if (view.tab === 'results' && anyGr && !gr) body = resultsStrip(r, slotName, recOf) + `<div class="msg dim">This reading: ${esc(String(r.graded?.void ? r.graded.summary || 'the game wasn\'t played' : reviewTxt(r)).replace(/[.\s]+$/, ''))}. The results of this game's other readings are above — tap one.</div>`;
     else if (view.tab === 'results' && gr) {
       const icon = { win: '<span class="res win">✓</span>', loss: '<span class="res loss">✗</span>', push: '<span class="res push">=</span>', void: '<span class="res void">–</span>' };
       const projs = (gr.projections || []).filter(x => Number.isFinite(+x.projected) && Number.isFinite(+x.actual)).sort((a, b) => Math.abs(b.projected - b.actual) - Math.abs(a.projected - a.actual)).slice(0, 16);
       body = resultsStrip(r, slotName, recOf) + `<div class="lead"><b>Went ${gr.shown ? `${gr.shown.wins}-${gr.shown.losses}</b> on picks ${gr.shown.bar}%+ <span class="dim">(${gr.wins}-${gr.losses} counting hidden coin flips and alt lines)</span>` : `${gr.wins}-${gr.losses}</b>`}${gr.final ? ` · final ${esc(gr.final.away)}-${esc(gr.final.home)}` : ''} · ${esc(ky(gr.summary, r))}</div>`
-        + (gr.picks || []).map(x => `<div class="row${x.result === 'win' ? ' s-won' : x.result === 'loss' ? ' s-lost' : ''}"><div class="pick"><span class="lbl">${icon[x.result] || ''}<span class="dim">${esc(ky(x.market, r))}</span><b>${esc(ky(x.pick, r))}</b></span><span class="conf ${Number.isFinite(+x.confidence) ? confClass(+x.confidence) : 'dim'}">${Number.isFinite(+x.confidence) ? gradeHtml(+x.confidence) : ''}</span></div>${x.actual ? `<div class="why">Actual: ${esc(ky(x.actual, r))}</div>` : ''}</div>`).join('')
+        + (gr.picks || []).map(x => { const res = x.disputed ? x.disputed.box : x.result; return `<div class="row${res === 'win' ? ' s-won' : res === 'loss' ? ' s-lost' : ''}"><div class="pick"><span class="lbl">${icon[res] || ''}<span class="dim">${esc(ky(x.market, r))}</span><b>${esc(ky(x.pick, r))}</b></span><span class="conf ${Number.isFinite(+x.confidence) ? confClass(+x.confidence) : 'dim'}">${Number.isFinite(+x.confidence) ? gradeHtml(+x.confidence) : ''}</span></div>${x.actual ? `<div class="why">Actual: ${esc(ky(x.actual, r))}</div>` : ''}${x.disputed ? `<div class="why dim">Real's final box says ${esc(RES_WORD[x.disputed.box] || x.disputed.box)}, the review said ${esc(RES_WORD[x.disputed.review] || x.disputed.review)} — shown by the box, left out of the record</div>` : ''}</div>`; }).join('')
         + ((gr.misses || []).length ? `<div class="sec">Why the misses missed</div>` + gr.misses.map(x => `<div class="row"><div class="pick"><span class="lbl"><b>${esc(ky(x.pick, r))}</b></span><span class="conf small ${x.flagged === 'yes' ? 'c-mid' : x.flagged === 'partly' ? 'c-lo' : 'loss'}">${x.flagged === 'yes' ? 'flagged in risks' : x.flagged === 'partly' ? 'partly flagged' : 'not flagged'}</span></div><div class="why">Underestimated: ${esc(ky(x.underestimated, r))}</div>${x.reading ? `<div class="why">Would have warned: <b>${esc(x.reading)}</b></div>` : ''}${x.add ? `<div class="why">A reading to add: ${esc(ky(x.add, r))}</div>` : ''}</div>`).join('') : '')
         + (projs.length ? `<div class="sec">Projections vs actual <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· biggest misses first</span></div><div class="tbl"><table><thead><tr><th>Player</th><th>Stat</th><th>Proj</th><th>Actual</th><th>Diff</th></tr></thead><tbody>${projs.map(x => `<tr><td>${esc(x.player)}</td><td>${esc(x.stat)}</td><td>${esc(+(+x.projected).toFixed(1))}</td><td>${esc(+(+x.actual).toFixed(1))}</td><td class="${x.projected - x.actual > 0 ? 'under' : 'over'}">${x.projected - x.actual > 0 ? '+' : ''}${(x.projected - x.actual).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>` : '')
         + tablesHtml(gr.tables, r) + genResHtml(gr.gen);
@@ -13782,6 +14017,7 @@ Answer with the JSON object described by the response format.`;
         cur.finalBoxFor = target.id; // (the live check wraps a game up only once)
         if (firstEnd && cur.phase === 'done' && playedOut(game) && !INDIVIDUAL.has(target.sport)) { // the final box, read once: every card then shows how its pick finished
           realGetRaw(`/games/${target.id}/sport/${target.sport}/stats`).then(st => {
+            if (st) try { settleGame(target.sport, target.id, game, st, !!game.isPostProcessed); } catch { /* the settle round tries again */ } // (1.30: every reading of it settled on this box — no other request)
             if (!st || !cur.watch || cur.watch.id !== target.id) return;
             if (st.playerBoxScores) cur.liveBox = st.playerBoxScores; if (st.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores;
             cur.boxAt = Date.now(); cur.finalBox = `${target.sport}:${target.id}`; render(); // (1.28: the Projections tab shows the actual numbers once this box is in — projLive)
@@ -14841,7 +15077,7 @@ Answer with the JSON object described by the response format.`;
       const G = view.board ? gv(view.board, null) : view.tab === 'team' && cur.data ? bgGroupOf(cur.key) : null;
       if (!G || !Array.isArray(G.keys)) { bgSeen = ''; return false; }
       const l = bgLease(), reads = bgReadAll(), live = !!l && Date.now() - (+l.at || 0) < BG_LEASE;
-      const sig = JSON.stringify([view.board || cur.key, live ? [l.by, l.key, l.step] : null, G.keys.map(k => { const [sp, id] = k.split(':'), b = reads[k]; return [b && b.st, b && b.why, (gv(cacheKey(sp, id), null) || {}).at || 0]; }),
+      const sig = JSON.stringify([view.board || cur.key, live ? [l.by, l.key, l.step] : null, G.keys.map(k => { const [sp, id] = k.split(':'), b = reads[k], x = gv(cacheKey(sp, id), null) || {}; return [b && b.st, b && b.why, x.at || 0, x.settled?.at || 0, x.graded?.at || 0]; }), // (1.30: a game settled or reviewed in another tab shows its marks here too)
         boardGames({ ...G, k: G.k || view.board }).map(g => g.state)]); // (and each game's state: another tab's queue taken up or gone, ⚙ shut or open again there)
       if (sig === bgSeen) return false;
       const first = !bgSeen; bgSeen = sig;
@@ -14908,13 +15144,15 @@ Answer with the JSON object described by the response format.`;
   }
   /** How a board pick finished, once its game was reviewed (graded.picks, by its ref: T1, P2, T3A for a safer line) — or null. */
   function boardMark(rec, x) {
-    const gd = rec && rec.graded;
-    if (!gd || gd.void || !Array.isArray(gd.picks)) return null;
+    const gd = rec && rec.graded, se = !gd && rec && rec.settled && Array.isArray(rec.settled.picks) ? rec.settled : null; // (1.30: settled from Real's final box before the review)
+    if (!se && (!gd || gd.void || !Array.isArray(gd.picks))) return null;
     const list = (x.isProp ? rec.pred && rec.pred.player_props : rec.pred && rec.pred.team_picks) || [];
     let i = list.indexOf(x.t);
     if (i < 0) i = list.findIndex(t => t && t.market === x.t.market && t.pick === x.t.pick && (t.player || '') === (x.t.player || '') && String(t.line ?? '') === String(x.t.line ?? ''));
     if (i < 0) return null;
-    const ref = `${x.isProp ? 'P' : 'T'}${i + 1}${x.alt ? 'A' : ''}`, gp = gd.picks.find(p => String((p && p.ref) || '').toUpperCase().trim() === ref), res = gp && gp.result;
+    const ref = `${x.isProp ? 'P' : 'T'}${i + 1}${x.alt ? 'A' : ''}`;
+    if (se) return (se.picks.find(p => p && p.ref === ref) || {}).done || null;
+    const gp = gd.picks.find(p => String((p && p.ref) || '').toUpperCase().trim() === ref), res = gp && (gp.disputed ? gp.disputed.box : gp.result);
     return res === 'win' ? 'won' : res === 'loss' ? 'lost' : res === 'push' ? 'push' : res === 'void' ? 'void' : null;
   }
   /** One board row: the game, the pick in its own reading's words (that reading's names, never the game on screen's), its chance in its
