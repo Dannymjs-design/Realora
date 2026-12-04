@@ -9,7 +9,7 @@
 const { load, check, done } = require('./_script');
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
-const S = load(['keyed', 'kNames', 'ky', 'READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'cur', 'view', 'predHtml', 'headHtml', 'teamRow', 'shownText', 'teamPickTxt',
+const S = load(['keyed', 'kNames', 'ky', 'brief', 'READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'cur', 'view', 'predHtml', 'headHtml', 'teamRow', 'shownText', 'teamPickTxt',
   'riskKey', 'sideIn', 'sorted', 'boardRowHtml', 'tablesHtml', 'gameProjHtml', 'topHtml', 'watchHtml', 'foldedHtml'], { settings: { minConf: 60, learn: true } });
 
 // ── A. the prompts ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -25,16 +25,18 @@ const S = load(['keyed', 'kNames', 'ky', 'READING_SYSTEM', 'PICKS_SYSTEM', 'GRAD
   check('GRADE_SYSTEM: what the Results tab shows (summary, actual, underestimated, add, playbook) names sides by their keys', /summary, every actual, underestimated and add, and the playbook/.test(gn) && /never its city, nickname or full name/.test(gn), gn); }
 
 // ── B. keyed() on Real's shapes ────────────────────────────────────────────────────────────────────────────────────────────────────────
-const NBA = { a: ['IND', 'Pacers', 'Indiana', 'Indiana Pacers'], h: ['CLE', 'Cavaliers', 'Cleveland', 'Cleveland Cavaliers'] }; // (as collect() builds d.names: key, name, city, full name, city + name, aliases)
-const CBB = { a: ['IU', 'Hoosiers', 'Indiana', 'Indiana Hoosiers'], h: ['PUR', 'Boilermakers', 'Purdue', 'Purdue Boilermakers'] };
-const NHL = { a: ['LA', 'Kings', 'Los Angeles', 'Los Angeles Kings'], h: ['ANA', 'Ducks', 'Anaheim', 'Anaheim Ducks'] };
-const LAX = { a: ['LAL', 'Lakers', 'Los Angeles', 'Los Angeles Lakers'], h: ['LAC', 'Clippers', 'Los Angeles', 'Los Angeles Clippers'] };
-const SOC = { a: ['FUL', 'Fulham', 'Fulham FC'], h: ['TOT', 'Tottenham', 'Tottenham Hotspur', 'Spurs'] };
-const MAD = { a: ['ATM', 'Atlético Madrid', 'Atlético', 'Madrid'], h: ['RMA', 'Real Madrid', 'Real', 'Madrid'] };
-const MIA = { a: ['ORL', 'Magic', 'Orlando', 'Orlando Magic'], h: ['MIA', 'Heat', 'Miami', 'Miami Heat'] };
-const NFL = { a: ['PHI', 'Eagles', 'Philadelphia', 'Philadelphia Eagles'], h: ['DAL', 'Cowboys', 'Dallas', 'Dallas Cowboys'] };
-const NOP = { a: ['NO', 'Pelicans', 'New Orleans', 'New Orleans Pelicans'], h: ['MEM', 'Grizzlies', 'Memphis', 'Memphis Grizzlies'] };
-const NYX = { a: ['NYR', 'Rangers', 'New York', 'New York Rangers'], h: ['NYI', 'Islanders', 'New York', 'New York Islanders'] };
+// (Real's shapes, as collect() builds d.names: the key, Real's team-page name — the full name in US sports, "Washington Wizards", the club's
+// own in soccer, "Everton" —, its city, "city name" when the name doesn't hold the city, then the game's own names: "Wizards")
+const NBA = { a: ['IND', 'Indiana Pacers', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland Cavaliers', 'Cleveland', 'Cavaliers'] };
+const CBB = { a: ['IU', 'Indiana Hoosiers', 'Indiana', 'Hoosiers'], h: ['PUR', 'Purdue Boilermakers', 'Purdue', 'Boilermakers'] };
+const NHL = { a: ['LA', 'Los Angeles Kings', 'Los Angeles', 'Kings'], h: ['ANA', 'Anaheim Ducks', 'Anaheim', 'Ducks'] };
+const LAX = { a: ['LAL', 'Los Angeles Lakers', 'Los Angeles', 'Lakers'], h: ['LAC', 'Los Angeles Clippers', 'Los Angeles', 'Clippers'] };
+const SOC = { a: ['FUL', 'Fulham', 'London', 'London Fulham'], h: ['TOT', 'Tottenham Hotspur', 'London', 'London Tottenham Hotspur', 'Tottenham', 'Spurs'] };
+const MAD = { a: ['ATM', 'Atlético Madrid', 'Madrid', 'Atlético'], h: ['RMA', 'Real Madrid', 'Madrid', 'Real'] };
+const MIA = { a: ['ORL', 'Orlando Magic', 'Orlando', 'Magic'], h: ['MIA', 'Miami Heat', 'Miami', 'Heat'] };
+const NFL = { a: ['PHI', 'Philadelphia Eagles', 'Philadelphia', 'Eagles'], h: ['DAL', 'Dallas Cowboys', 'Dallas', 'Cowboys'] };
+const NOP = { a: ['NO', 'New Orleans Pelicans', 'New Orleans', 'Pelicans'], h: ['MEM', 'Memphis Grizzlies', 'Memphis', 'Grizzlies'] };
+const NYX = { a: ['NYR', 'New York Rangers', 'New York', 'Rangers'], h: ['NYI', 'New York Islanders', 'New York', 'Islanders'] };
 const K = (txt, N) => S.keyed(txt, N);
 const cases = [
   ['NBA: "Indiana Pacers" → IND, "the Pacers\'" → "IND\'s", a city → its key', NBA, 'The Indiana Pacers have won 5 straight; the Pacers\' bench and Cleveland\'s defence', 'IND have won 5 straight; IND\'s bench and CLE\'s defence'],
@@ -47,19 +49,71 @@ const cases = [
   ['…a place word before it makes another school ("North Indiana", "West Purdue" left)', CBB, 'beat North Indiana and West Purdue', 'beat North Indiana and West Purdue'],
   ['NHL: "Los Angeles Kings" → LA, "Anaheim Ducks" / "Ducks" → ANA; "Kings" alone is a plain word, left', NHL, 'The Los Angeles Kings visit Anaheim; the Ducks lost 4 straight; the Kings\' power play', 'LA visit ANA; ANA lost 4 straight; the Kings\' power play'],
   ['LAL vs LAC: the full names and nicknames, never the "Los Angeles" both share', LAX, 'Los Angeles Lakers vs Los Angeles Clippers in Los Angeles; the Lakers beat the Clippers', 'LAL vs LAC in Los Angeles; LAL beat LAC'],
-  ['soccer: "Tottenham Hotspur" / "Spurs" → TOT ("Spurs\'" → "TOT\'s"), "Tottenham Hotspur Stadium" left', SOC, 'Spurs to score; Tottenham Hotspur clean sheet; Spurs\' press at Tottenham Hotspur Stadium; Fulham sit deep', 'TOT to score; TOT clean sheet; TOT\'s press at Tottenham Hotspur Stadium; FUL sit deep'],
+  ['soccer: "Tottenham Hotspur" / "Spurs" → TOT ("Spurs\'" → "TOT\'s"), "Tottenham Hotspur Stadium" left, the town both are in ("London") left', SOC, 'Spurs to score; Tottenham Hotspur clean sheet; Spurs\' press at Tottenham Hotspur Stadium; Fulham sit deep in London', 'TOT to score; TOT clean sheet; TOT\'s press at Tottenham Hotspur Stadium; FUL sit deep in London'],
   ['Real Madrid vs Atlético Madrid: the full names → RMA / ATM, "Atlético" → ATM; "Madrid" (both) and "Real" (a plain word) left', MAD, 'Real Madrid vs Atlético Madrid, the Madrid derby; Real press high; Atlético sit deep', 'RMA vs ATM, the Madrid derby; Real press high; ATM sit deep'],
   ['the stoplist: Miami Heat vs Orlando Magic — "the heat of the game", "Heat" and "Magic" alone untouched; the full names and cities keyed', MIA, 'In the heat of the game the Heat lean on Orlando\'s size — Miami Heat at Orlando Magic; Magic numbers', 'In the heat of the game the Heat lean on ORL\'s size — MIA at ORL; Magic numbers'],
   ['a key that is a word ("NO" for New Orleans) stays as it is; "New Orleans Pelicans" → NO', NOP, 'NO has no answer for the New Orleans Pelicans\' size; Memphis by 6', 'NO has no answer for NO\'s size; MEM by 6'],
   ['two sides sharing a city: "New York" left alone, the nicknames keyed', NYX, 'New York Rangers at New York Islanders: the Rangers in New York', 'NYR at NYI: NYR in New York'],
   ['a player named like a city ("Dallas Goedert", PHI) — without the reading\'s players, the name after it keeps "Dallas" whole', NFL, 'Dallas Goedert has 5 catches; Dallas\'s defence; Dallas-Fort Worth', 'Dallas Goedert has 5 catches; DAL\'s defence; Dallas-Fort Worth'],
   ['…and with the reading\'s players (kNames hands them in): his name is never touched, mid-sentence or at its start', { ...NFL, players: ['Dallas Goedert', 'Jalen Hurts'] }, 'Expect Dallas Goedert over Dallas. Dallas Goedert again', 'Expect Dallas Goedert over DAL. Dallas Goedert again'],
-  ['a nickname another school shares ("Auburn Tigers" in an LSU game) is that school — at a sentence\'s start too; after a full stop it is the side', { a: ['LSU', 'Tigers', 'Louisiana State', 'LSU Tigers'], h: ['ALA', 'Crimson Tide', 'Alabama', 'Alabama Crimson Tide'] }, 'Auburn Tigers beat Alabama. Tigers at home; the Crimson Tide', 'Auburn Tigers beat ALA. LSU at home; ALA'],
+  ['a nickname another school shares ("Auburn Tigers" in an LSU game) is that school — at a sentence\'s start too; after a full stop it is the side', { a: ['LSU', 'LSU Tigers', 'Tigers'], h: ['ALA', 'Alabama Crimson Tide', 'Alabama', 'Crimson Tide'] }, 'Auburn Tigers beat Alabama. Tigers at home; the Crimson Tide\'s defense', 'Auburn Tigers beat ALA. LSU at home; ALA\'s defense'],
   ['names with no city (a team page Real didn\'t answer): "Cleveland Cavaliers" stays whole — never half a name ("Cleveland CLE")', { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, 'Cleveland Cavaliers by 7; the Pacers\' bench. Cavaliers -4.5', 'Cleveland Cavaliers by 7; IND\'s bench. CLE -4.5'],
 ];
 for (const [what, N, txt, want] of cases) { const got = K(txt, N); check(what, got === want, got); }
 check('keyed is idempotent: keying keyed text changes nothing', cases.every(([, N, txt]) => K(K(txt, N), N) === K(txt, N)));
 check('text that names no side, empty text, no names: returned as it is', K('Over 220.5', NBA) === 'Over 220.5' && K('', NBA) === '' && K(null, NBA) === '' && K('Indiana Pacers', null) === 'Indiana Pacers' && K('Indiana Pacers', { a: ['IND'], h: ['CLE'] }) === 'Indiana Pacers');
+
+// ── B2. after review: on names collect() / brief() builds from Real's own team pages ─────────────────────────────────────────────────────
+// (captured: NBA "Washington Wizards" / city "Washington", college "Oklahoma Sooners" / "Oklahoma", soccer "Milan" / city "Milano")
+const namesFrom = (sport, A, H) => {
+  const game = { id: 5, sport, status: 'scheduled', awayTeamId: 10, homeTeamId: 20, awayTeam: { key: A.key, name: A.short || A.name }, homeTeam: { key: H.key, name: H.short || H.name }, dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamScore: 0, homeTeamScore: 0 };
+  const d = { game, teamIds: [10, 20], teamData: [null, null, { team: { id: 10, key: A.key, name: A.name, city: A.city } }, null, null, { team: { id: 20, key: H.key, name: H.name, city: H.city } }], extra: { pastTalk: {} }, players: { players: [] }, posts: { posts: [] }, postComments: [], deep: {}, feeds: [], key: [], polls: [] };
+  S.brief(d); return d.names; };
+const recOf = (sport, names, players = []) => ({ sport, label: 'x', names, pred: { player_projections: players.map(p => ({ player: p })) } });
+{ const EVE = namesFrom('soccer', { key: 'EVE', name: 'Everton', city: 'Liverpool' }, { key: 'ARS', name: 'Arsenal', city: 'London' });
+  check('brief() writes a town Real\'s own name doesn\'t hold beside it ("Liverpool Everton", "London Arsenal") — the shape the town rule reads', EVE.a.join() === 'EVE,Everton,Liverpool,Liverpool Everton' && EVE.h.join() === 'ARS,Arsenal,London,London Arsenal', EVE);
+  const got = S.ky('FORM: Everton lost the Merseyside derby to Liverpool 2-0; Arsenal beat Chelsea in London.', recOf('soccer', EVE));
+  check('soccer: a side\'s town is never the side — Everton\'s "Liverpool" is another club, Arsenal\'s "London" a city', got === 'FORM: EVE lost the Merseyside derby to Liverpool 2-0; ARS beat Chelsea in London.', got);
+  const LAZ = namesFrom('soccer', { key: 'NAP', name: 'Napoli', city: 'Napoli' }, { key: 'LAZ', name: 'Lazio', city: 'Roma' }), g2 = S.ky('Lazio are unbeaten since losing the derby to Roma; Napoli travel well.', recOf('soccer', LAZ));
+  check('…Lazio\'s "Roma" stays Roma; a club named like its town ("Napoli") is keyed', g2 === 'LAZ are unbeaten since losing the derby to Roma; NAP travel well.', g2);
+  const ROM = namesFrom('soccer', { key: 'ROM', name: 'Roma', city: 'Roma' }, { key: 'LAZ', name: 'Lazio', city: 'Roma' }), g3 = S.ky('Roma beat Lazio; Lazio lost to Roma', recOf('soccer', ROM));
+  check('…in the derby itself Lazio\'s town is Roma\'s own name, and only Roma\'s: "Roma" → ROM', g3 === 'ROM beat LAZ; LAZ lost to ROM', g3);
+  const DER = namesFrom('soccer', { key: 'EVE', name: 'Everton', city: 'Liverpool' }, { key: 'LIV', name: 'Liverpool', city: 'Liverpool' }), g4 = S.ky('Everton host Liverpool; Liverpool -1.5', recOf('soccer', DER));
+  check('…Everton vs Liverpool: "Liverpool" is LIV (Everton\'s town is LIV\'s name, not a name they share)', g4 === 'EVE host LIV; LIV -1.5', g4);
+  const TOT = namesFrom('soccer', { key: 'LIV', name: 'Liverpool', city: 'Liverpool' }, { key: 'TOT', name: 'Tottenham Hotspur', city: 'London', short: 'Spurs' }), g5 = S.ky('LIV travel to London to face Spurs; the north London derby; Tottenham Hotspur Yellow Cards · Tottenham Hotspur Red Cards', recOf('soccer', TOT));
+  check('…"London" stays London for TOT; "Yellow Cards" / "Red Cards" are a market\'s words', g5 === 'LIV travel to London to face TOT; the north London derby; TOT Yellow Cards · TOT Red Cards', g5);
+  const WAS = namesFrom('nba', { key: 'DAL', name: 'Dallas Mavericks', city: 'Dallas', short: 'Mavericks' }, { key: 'WAS', name: 'Washington Wizards', city: 'Washington', short: 'Wizards' });
+  check('US sports: Real\'s name holds its city ("Washington Wizards") — no "city name" made, the city is the side', WAS.h.join() === 'WAS,Washington Wizards,Washington,Wizards' && S.ky('Washington by 3', recOf('nba', WAS)) === 'WAS by 3', WAS.h);
+  const g6 = S.ky('INJURIES: Dallas without P.J. Washington (ankle) is thin at the four; P. Washington too.', recOf('nba', WAS, ['Luka Doncic', 'Kyrie Irving']));
+  check('a player written with initials ("P.J. Washington", "P. Washington") the reading doesn\'t project is never a key', g6 === 'INJURIES: DAL without P.J. Washington (ankle) is thin at the four; P. Washington too.', g6);
+  const TEX = namesFrom('ncaaf', { key: 'TEX', name: 'Texas Longhorns', city: 'Texas', short: 'Longhorns' }, { key: 'ARK', name: 'Arkansas Razorbacks', city: 'Arkansas', short: 'Razorbacks' });
+  const g7 = S.ky('Texas beat Texas A&M 24-17; Arkansas beat Arkansas–Pine Bluff by 41; Texas lost to Texas–Arlington.', recOf('ncaaf', TEX));
+  check('another school after the name: a code with "&" ("Texas A&M") or an en dash ("Arkansas–Pine Bluff", "Texas–Arlington") leaves it', g7 === 'TEX beat Texas A&M 24-17; ARK beat Arkansas–Pine Bluff by 41; TEX lost to Texas–Arlington.', g7);
+  const MIAc = namesFrom('ncaaf', { key: 'MIA', name: 'Miami Hurricanes', city: 'Miami', short: 'Hurricanes' }, { key: 'FSU', name: 'Florida State Seminoles', city: 'Florida State', short: 'Seminoles' });
+  const g8 = S.ky('Miami beat Miami (Ohio) and Miami (OH); Miami (MIA) by 7; Hurricanes (Over 52.5); Miami (Fla.)', recOf('ncaaf', MIAc));
+  check('…"(Ohio)", "(OH)", "(Fla.)" after it: another school; its own key absorbed, a market\'s word fine', g8 === 'MIA beat Miami (Ohio) and Miami (OH); MIA by 7; MIA (Over 52.5); Miami (Fla.)', g8);
+  const IND = namesFrom('nba', { key: 'IND', name: 'Indiana Pacers', city: 'Indiana', short: 'Pacers' }, { key: 'CLE', name: 'Cleveland Cavaliers', city: 'Cleveland', short: 'Cavaliers' });
+  const g9 = S.ky('Indiana (Haliburton out) is thin; Pacers (Haliburton) too', recOf('nba', IND, ['Tyrese Haliburton']));
+  check('…but a player\'s name or a phrase in brackets is no school ("Indiana (Haliburton out)" → IND)', g9 === 'IND (Haliburton out) is thin; IND (Haliburton) too', g9);
+  const AMER = namesFrom('ncaam', { key: 'AMER', name: 'American Eagles', city: 'American', short: 'Eagles' }, { key: 'NAVY', name: 'Navy Midshipmen', city: 'Navy', short: 'Midshipmen' }), g10 = S.ky('Their All-American guard; American beat Navy', recOf('ncaam', AMER));
+  check('a word glued before it ("All-American") is a compound, never a key', g10 === 'Their All-American guard; AMER beat Navy', g10);
+  const RMA = namesFrom('soccer', { key: 'BAR', name: 'Barcelona', city: 'Barcelona' }, { key: 'RMA', name: 'Real Madrid', city: 'Madrid' }), g11 = S.ky('Madrid lost to Atlético de Madrid; Real Madrid at home', recOf('soccer', RMA));
+  check('…a particle before it ("Atlético de Madrid") makes another club', g11 === 'RMA lost to Atlético de Madrid; RMA at home', g11);
+  const g12 = S.ky("Despite Indiana's pace, Given Cleveland's size. Although Indiana leads, Unless Indiana hits, Because Cleveland rebounds, Like Indiana.", recOf('nba', IND));
+  check('the plain words a sentence starts with ("Despite", "Given", "Although", "Unless", "Because", "Like") leave the name keyed', g12 === "Despite IND's pace, Given CLE's size. Although IND leads, Unless IND hits, Because CLE rebounds, Like IND.", g12);
+  const g13 = S.ky('Indiana Pacers Offensive Rebounds · Cavaliers Fast Break Points · Cavaliers Paint Points · Pacers Second Chance Points · Pacers Made Threes · Pacers Largest Lead · Pacers Personal Fouls · Cleveland beat Indiana Nov 3', recOf('nba', IND));
+  check('a market\'s own words after the name ("Offensive Rebounds", "Fast Break Points", "Made Threes", "Largest Lead"…) and dates ("Nov 3")', g13 === 'IND Offensive Rebounds · CLE Fast Break Points · CLE Paint Points · IND Second Chance Points · IND Made Threes · IND Largest Lead · IND Personal Fouls · CLE beat IND Nov 3', g13);
+  const SOX = namesFrom('mlb', { key: 'NYY', name: 'New York Yankees', city: 'New York', short: 'Yankees' }, { key: 'BOS', name: 'Boston Red Sox', city: 'Boston', short: 'Red Sox' });
+  const ALA = namesFrom('ncaaf', { key: 'LSU', name: 'LSU Tigers', city: 'LSU', short: 'Tigers' }, { key: 'ALA', name: 'Alabama Crimson Tide', city: 'Alabama', short: 'Crimson Tide' });
+  const g14 = S.ky('the Red Sox bullpen; the Yankees lineup; the Boston Red Sox', recOf('mlb', SOX)), g15 = S.ky("the Crimson Tide's defense", recOf('ncaaf', ALA));
+  check('"the" + a nickname that is the end of Real\'s name ("the Red Sox", "the Crimson Tide") → the key, as "the Pacers"', g14 === 'BOS bullpen; NYY lineup; BOS' && g15 === "ALA's defense", [g14, g15]);
+  check('…and "Boston Red Sox" in a Celtics game is the Red Sox: "Red" is no market\'s word ("Red Cards" is)', S.ky('the Boston Red Sox', recOf('nba', { a: ['NYK', 'New York Knicks', 'New York', 'Knicks'], h: ['BOS', 'Boston Celtics', 'Boston', 'Celtics'] })) === 'the Boston Red Sox');
+  const OM = namesFrom('nba', { key: 'ORL', name: 'Orlando Magic', city: 'Orlando', short: 'Magic' }, { key: 'MIA', name: 'Miami Heat', city: 'Miami', short: 'Heat' }), om = recOf('nba', OM);
+  const fields = ['Heat', 'Heat -6.5', 'Magic +6.5', 'Magic 100 - Heat 108', '70% Heat', 'Heat 66%', 'Heat (MIA)'].map(t => S.ky(t, om));
+  check('a field that is a side\'s name and nothing else is keyed even for a plain-word name ("Heat", "Heat -6.5", "Magic 100 - Heat 108", "70% Heat")', fields.join('|') === 'MIA|MIA -6.5|ORL +6.5|ORL 100 - MIA 108|70% MIA|MIA 66%|MIA', fields);
+  check('…free text with it is left as before ("the heat of the game", "the Heat lean on…", "Heat check")', S.ky('the heat of the game', om) === 'the heat of the game' && S.ky('the Heat lean on Adebayo', om) === 'the Heat lean on Adebayo' && S.ky('Heat check', om) === 'Heat check');
+  const OKC = namesFrom('nba', { key: 'OKC', name: 'Oklahoma City Thunder', city: 'Oklahoma City', short: 'Thunder' }, { key: 'UTA', name: 'Utah Jazz', city: 'Utah', short: 'Jazz' });
+  check('…the same for Thunder / Jazz; a name both sides share is never a field ("Los Angeles")', S.ky('Thunder -9.5', recOf('nba', OKC)) === 'OKC -9.5' && S.ky('Jazz', recOf('nba', OKC)) === 'UTA' && S.ky('Los Angeles', recOf('nba', LAX)) === 'Los Angeles'); }
 
 // ── C. kNames: team sports only ───────────────────────────────────────────────────────────────────────────────────────────────────────
 { const ten = { sport: 'tennis', label: 'C. Alcaraz vs J. Sinner', names: { a: ['C. Alcaraz', 'Carlos Alcaraz', 'Alcaraz'], h: ['J. Sinner', 'Jannik Sinner', 'Sinner'] }, pred: {} };
@@ -124,6 +178,26 @@ const F = reading(true), Kr = reading(false), F0 = JSON.stringify(F);
 check('nothing stored changes: the reading is as written after every tab was drawn', JSON.stringify(F) === F0);
 { const t = F.pred.team_picks[0];
   check('display only: the stored text still drives every check — shownText, teamPickTxt, the risk key and sideIn read "Cavaliers -4.5" as written', S.shownText(t, false) === 'Spread: Cavaliers -4.5' && S.teamPickTxt(t, false) === 'Cavaliers -4.5' && /Cavaliers -4\.5$/.test(S.riskKey('c', 1, t, false)) && S.sideIn(t.pick, NBA) === 'h', S.shownText(t, false)); }
+
+// ── D2. after review: a reading whose side fields hold a plain-word nickname ("Heat") reads as one in keys ───────────────────────────────
+{ const OM = { a: ['ORL', 'Orlando Magic', 'Orlando', 'Magic'], h: ['MIA', 'Miami Heat', 'Miami', 'Heat'] };
+  const g2 = { id: 8, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'ORL', name: 'Magic' }, homeTeam: { key: 'MIA', name: 'Heat' }, period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() };
+  const rd = full => { const n = (f, k) => (full ? f : k); return { at: Date.now() - 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'ORL @ MIA', names: OM, bar: 60, frac: 1, fracRaw: 1, live: null, pred: {
+    summary: n('Miami should win.', 'MIA should win.'), winner: { team: n('Heat', 'MIA'), win_probability: 66, projected_score: n('Magic 100 - Heat 108', 'ORL 100 - MIA 108') }, projected_points: { away: 100, home: 108 },
+    team_picks: [pick('Spread', n('Heat -6.5', 'MIA -6.5'), { team: 'MIA', c: 70 })], player_props: [],
+    player_projections: [{ player: 'Bam Adebayo', team: n('Heat', 'MIA'), stats: [{ stat: 'PTS', value: 20 }] }, { player: 'Paolo Banchero', team: n('Magic', 'ORL'), stats: [{ stat: 'PTS', value: 24 }] }],
+    poll_picks: [{ poll: 'Who wins?', pick: n('Heat', 'MIA'), confidence: 64, crowd: n('70% Heat', '70% MIA') }], period_points: [], team_stats: [], market_reads: [], key_factors: [], risks: [] } }; };
+  const showG = (rec, tab) => { Object.assign(S.cur, { sport: 'nba', key: 'nba:8', gameId: 8, game: g2, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.tab = tab; S.view.userTab = true; return String(S.predHtml()); };
+  const A = rd(true), B = rd(false), A0 = JSON.stringify(A);
+  const tA = tileOf(showG(A, 'team')), tB = tileOf(showG(B, 'team'));
+  check('ORL @ MIA, one reading with "Heat", one with "MIA": the Winner and Spread tiles the same ("Winner MIA 66% · Spread MIA -6.5 70%")', tA === tB && /Winner MIA 66%/.test(tA) && /Spread MIA -6\.5 70%/.test(tA), [tA, tB]);
+  S.cur.data = A; const hA = txtOf(S.headHtml()); S.cur.data = B; const hB = txtOf(S.headHtml());
+  check('…the head\'s title the same ("MIA 66% · ORL 100 - MIA 108")', hA === hB && /MIA 66% · ORL 100 - MIA 108/.test(hA), [hA, hB]);
+  const heads = h => [...h.matchAll(/<tr class="team-h"><td[^>]*>([^<]*)<\/td>/g)].map(m => m[1]);
+  check('…the Projections tab\'s groups the same (MIA, ORL — never "Heat" beside "MIA")', heads(showG(A, 'players')).sort().join() === 'MIA,ORL' && heads(showG(B, 'players')).sort().join() === 'MIA,ORL', [heads(showG(A, 'players')), heads(showG(B, 'players'))]);
+  const pA = txtOf(showG(A, 'polls')), pB = txtOf(showG(B, 'polls'));
+  check('…the Polls tab the same ("MIA 64%", "Crowd: 70% MIA")', pA.split('Who wins?')[1] === pB.split('Who wins?')[1] && /Who wins\? MIA 64%/.test(pA) && /Crowd: 70% MIA/.test(pA), pA.split('Who wins?')[1]?.slice(0, 60));
+  check('…and nothing stored changes', JSON.stringify(A) === A0); }
 
 // ── E. the board: each game's rows in its own reading's names ────────────────────────────────────────────────────────────────────────
 { S.cur.data = Kr; // (the game on screen is another one)

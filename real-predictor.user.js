@@ -9888,6 +9888,10 @@ Answer with the JSON object described by the response format.`;
    * name that is also a plain word (KEYED_STOP: "Heat", "Magic" — "the heat of the game"), never inside a player's name (the reading's own
    * players: "Dallas Goedert"), never a place that is part of another name ("Indiana State", "North Carolina", "Los Angeles Clippers": a
    * capitalised word beside it that isn't a market's own word, KEYED_OK), never a key changed. "the Pacers" → "IND", "Pacers'" → "IND's".
+   * (1.29, after review: a side's town is its name only when Real's own name for it holds the town — "Washington Wizards" holds Washington,
+   * "Everton" doesn't hold Liverpool, nor Lazio Roma, nor Arsenal London; another school after it — "Texas A&M", "Arkansas–Pine Bluff",
+   * "Miami (Ohio)" — or a compound or a person's initials before it — "All-American", "P.J. Washington" — leave it; a field that is a
+   * side's name and nothing else — "Heat", "Heat -6.5", "Magic 100 - Heat 108" — is keyed even when the name is a plain word.)
    * Display only (kNames / ky at each place the panel shows text): every check, fold, bet key, tracker, grading and Edge reads the stored
    * words as before. Team sports only — tennis, UFC and golf are shown as written. */
   const KEYED_STOP = new Set(['Heat', 'Magic', 'Wild', 'Thunder', 'Jazz', 'Kings', 'Sun', 'Sky', 'Fire', 'Union', 'United', 'City', 'Real', 'Inter', 'Storm', 'Fever',
@@ -9904,14 +9908,32 @@ Answer with the JSON object described by the response format.`;
     + 'Minus Exact Highest Odd Even To And Or Yes No Vs Versus Against At In On Of By With Without For From The A An Is Are Was Were Has Have Had Will Would '
     + 'Should Can Could May Might Must Need Needs Lose Loses Lost Beat Beats Cover Covers Season Stats Form Record Pace Both Each Only As If When While After '
     + 'Before Since Than Then So But Not Neither Either Expect Expected Projected Projects Leads Trails Up Down Big Ahead Behind Tonight Today Also Even '
-    + 'Still Healthy Rested Every Most Many Few All Here There This That These Those Why How Where').split(' '));
+    + 'Still Healthy Rested Every Most Many Few All Here There This That These Those Why How Where '
+    // (1.29, after review) more of a market's own words: "Pacers Made Threes", "Cavaliers Fast Break Points", "Tottenham Yellow Cards", "Spurs
+    // Possession"…
+    + 'Made Makes Missed Attempted Attempts Offensive Defensive Paint Fast Break Breaks Second Third Fourth Largest Longest Biggest Personal '
+    + 'Technical Flagrant Possession Possessions Offside Offsides Takeaways Giveaways Yellow Pointers Pointer Bases Doubles Triples Singles Errors '
+    + 'Target Targets Kicks Kick Throw Throws Crosses Clearances Passes Pass Completions Completion Receptions Reception Carries Rushes Rush Punts '
+    + 'Punt Returns Return Sack Fumbles Fumble Conversions Conversion Zone Time Shorthanded Empty Net Correct Halftime Full Chances Plays Drives '
+    // …the plain words a sentence starts with: "Despite Indiana's pace", "Given Cleveland's size", "Because Cleveland rebounds"…
+    + 'Despite Given Although Though Unless Because Like Unlike Until Once Whether However Meanwhile Moreover Furthermore Instead Overall '
+    + 'Otherwise Thus Hence Therefore Again Already Always Never Often Usually Recently Lately Historically Typically Generally Notably Yet Just '
+    + 'Nor Too Very Much More Less Least Better Best Worse Worst Its Their They Them He His She Her We Our Us You Your It My Me Any Some Such '
+    + 'Same Other Another Which What Who Whose Whom Note Watch Look Fade Take Lean Trust Ride Avoid Keep Hold Holds Play Playing Played Get '
+    + 'Gets Got Make Do Does Did Be Been Being Let Facing Hosting Visiting Including Considering Within Between Among Through Across Around '
+    + 'Into Onto Upon Toward Towards Per Via Amid Outside Inside Near Past Off Out Above Below Beyond Except '
+    // …and dates: "Cleveland beat Indiana Nov 3"
+    + 'Jan Feb Mar Apr Jun Jul Aug Sep Sept Oct Nov Dec January February March April June July August September October November December '
+    + 'Monday Tuesday Wednesday Thursday Friday Saturday Sunday Mon Tue Tues Wed Thu Thur Thurs Fri Sat').split(' '));
+  const KEYED_PAIR = new Set(['Red Card', 'Red Cards', 'Red Zone']); // (two words a market starts with whose first is a name's too: "Boston Red Sox")
+  const KEYED_PARTICLE = new Set(['de', 'del', 'della', 'di', 'da', 'do', 'dos', 'das', 'du', 'van', 'von', 'la', 'le', 'el']); // ("Atlético de Madrid")
   // a capitalised word before a place that makes it another one ("North Carolina", "West Virginia", "San Diego State")
   const KEYED_BEFORE = new Set(['North', 'South', 'East', 'West', 'Northern', 'Southern', 'Eastern', 'Western', 'Central', 'New', 'Saint', 'St', 'St.', 'San',
     'Santa', 'Fort', 'Ft.', 'Mount', 'Mt.', 'Old', 'Upper', 'Lower', 'Little', 'Great', 'Ole']);
   const reLit = x => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const titleWord = w => /^\p{Lu}\p{Ll}/u.test(w);
   const keyedPlans = new Map();
-  /** What keyed() looks for, for one pair of sides: { re, st (sticky), by: name → { s, key }, prot (players' names) } — or null. */
+  /** What keyed() looks for, for one pair of sides: { re, st (sticky), by: name → { s, key, nick }, keys, field (a side field: one / two), last (players' last names), prot (players' names) } — or null. */
   function keyedPlan(names) {
     const clean = l => [...new Set((Array.isArray(l) ? l : []).map(x => String(x ?? '').trim()).filter(Boolean))];
     const A = clean(names?.a), H = clean(names?.h), P = clean(names?.players);
@@ -9922,22 +9944,42 @@ Answer with the JSON object described by the response format.`;
     if (ka && kh && String(ka).trim() !== String(kh).trim()) {
       const lc = x => x.toLowerCase(), wordIn = (hay, n) => new RegExp(`(?<![\\p{L}\\p{N}])${reLit(n)}(?![\\p{L}\\p{N}])`, 'iu').test(hay);
       const last = new Set(P.map(p => p.split(/\s+/).pop()));
-      const cands = [];
-      for (const [s, own, other] of [['a', A, H], ['h', H, A]]) {
-        const key = String(names[s][0]).trim(), nick = String(names[s][1] ?? '').trim(); // (its nickname: Real's team name — "Crimson Tide")
+      const cands = [], whole = [];
+      // (1.29, after review) a town Real's own name doesn't hold is a place, not the side: collect() writes it as "town name" beside Real's
+      // name ("Liverpool Everton", "London Arsenal", "Roma Lazio") — "Liverpool" is another club, "London" a city; "Washington Wizards"
+      // holds Washington, so Washington is the side. A side's town (and its "town name") isn't a name the other side shares either: Everton's
+      // town is Liverpool FC's own name.
+      const realOf = s => String(names[s][1] ?? '').trim(); // (Real's own name for the side: "Indiana Pacers", "Everton")
+      const townOf = (s, own) => { const real = realOf(s), t = own.filter(n => real && n !== real && !wordIn(real, n) && own.includes(`${n} ${real}`)); return { t, made: t.map(n => `${n} ${real}`) }; };
+      const side = {};
+      for (const [s, own] of [['a', A], ['h', H]]) { const { t, made } = townOf(s, own); side[s] = { own: own.filter(n => !t.includes(n)), share: own.filter(n => !t.includes(n) && !made.includes(n)) }; }
+      for (const [s, o] of [['a', 'h'], ['h', 'a']]) {
+        const key = String(names[s][0]).trim(), real = realOf(s), own = side[s].own, other = side[o].share;
         for (const n of own) {
           if (n === key || n.length < 2 || !/\p{L}/u.test(n) || lc(n) === lc(key)) continue;
           if (other.some(m => lc(m) === lc(n) || wordIn(m, n))) continue; // (a name both sides share, or part of the other's: "Los Angeles", "Madrid")
-          if (!/\s/.test(n) && (KEYED_STOP.has(n) || KEYED_STOP.has(n[0].toUpperCase() + n.slice(1).toLowerCase()) || !/^[\p{Lu}\p{N}]/u.test(n))) continue; // (one word: a capitalised name that isn't a plain word)
           if (P.includes(n) || last.has(n)) continue; // (a player's name)
-          cands.push({ n, s, key, nick: n === nick || /s$/.test(n) });
+          whole.push({ n, s, key });
+          if (!/\s/.test(n) && (KEYED_STOP.has(n) || KEYED_STOP.has(n[0].toUpperCase() + n.slice(1).toLowerCase()) || !/^[\p{Lu}\p{N}]/u.test(n))) continue; // (one word: a capitalised name that isn't a plain word)
+          // (its nickname — "the Pacers", "the Crimson Tide", "the Red Sox": Real's name itself, the end of it, or a name ending in "s")
+          cands.push({ n, s, key, nick: n === real || /s$/.test(n) || (real.length > n.length && real.endsWith(` ${n}`)) });
         }
       }
-      if (cands.length) {
+      // (1.29, after review) a field that is a side's name and nothing else — winner.team "Heat", a pick "Heat -6.5", a score "Magic 100 -
+      // Heat 108", a crowd split "70% Heat" — is that side even when the name is a plain word: nothing else can be meant
+      let field = null;
+      if (whole.length) {
+        whole.sort((x, y) => y.n.length - x.n.length);
+        const alt = whole.map(c => reLit(c.n)).join('|'), num = '\\d+(?:\\.\\d+)?';
+        field = { by: new Map(whole.map(c => [c.n, c])),
+          one: new RegExp(`^([ \\t]*(?:${num}%[ \\t]+)?)(${alt})((?:[ \\t]+(?:[+\\-−–][ \\t]?${num}|${num}%?|ML|\\([^()]*\\)))?[ \\t]*)$`, 'u'),
+          two: new RegExp(`^([ \\t]*)(${alt})([ \\t]+${num}[ \\t]*[-–—][ \\t]*)(${alt})([ \\t]+${num}[ \\t]*)$`, 'u') };
+      }
+      if (cands.length || field) {
         cands.sort((x, y) => y.n.length - x.n.length);
-        const src = `(?<![\\p{L}\\p{N}])(?:${cands.map(c => reLit(c.n)).join('|')})(?![\\p{L}\\p{N}])`;
+        const src = cands.length ? `(?<![\\p{L}\\p{N}])(?:${cands.map(c => reLit(c.n)).join('|')})(?![\\p{L}\\p{N}])` : '(?!)';
         const pl = P.filter(p => /\s/.test(p) && cands.some(c => wordIn(p, c.n))).sort((x, y) => y.length - x.length);
-        plan = { re: new RegExp(src, 'gu'), st: new RegExp(src, 'uy'), by: new Map(cands.map(c => [c.n, c])), keys: { a: String(ka).trim(), h: String(kh).trim() },
+        plan = { re: new RegExp(src, 'gu'), st: new RegExp(src, 'uy'), by: new Map(cands.map(c => [c.n, c])), keys: { a: String(ka).trim(), h: String(kh).trim() }, field, last,
           prot: pl.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${pl.map(reLit).join('|')})(?![\\p{L}\\p{N}])`, 'gu') : null };
       }
     }
@@ -9951,6 +9993,13 @@ Answer with the JSON object described by the response format.`;
     if (!s || !names) return s;
     const plan = keyedPlan(names);
     if (!plan) return s;
+    if (plan.field) { // (a side's name and nothing else: see keyedPlan)
+      const F = plan.field, k = n => F.by.get(n)?.key;
+      const two = F.two.exec(s);
+      if (two && k(two[2]) && k(two[4]) && k(two[2]) !== k(two[4])) return two[1] + k(two[2]) + two[3] + k(two[4]) + two[5];
+      const one = F.one.exec(s);
+      if (one && k(one[2])) return one[1] + k(one[2]) + (one[3].trim() === `(${k(one[2])})` ? '' : one[3]); // ("Heat (MIA)" → "MIA")
+    }
     plan.re.lastIndex = 0;
     if (!plan.re.test(s)) return s;
     const prot = [];
@@ -9970,19 +10019,33 @@ Answer with the JSON object described by the response format.`;
       }
       plan.re.lastIndex = j;
       const name = s.slice(i, j), key = c.key, other = plan.keys[c.s === 'a' ? 'h' : 'a'];
-      // what follows: a capitalised word that isn't a market's own (nor another name of the game) makes it another name — "Indiana State"
-      const nw = /^(?:[ \t]+|-)(\p{Lu}\p{Ll}[\p{L}\p{M}'’]*)/u.exec(s.slice(j));
-      if (nw && !KEYED_OK.has(nw[1].replace(/['’]s?$/, '')) && !candAt(j + nw[0].length - nw[1].length)) continue;
-      const par = /^[ \t]*\((\p{Lu}[\p{Lu}\p{N}&]{0,4})\)/u.exec(s.slice(j)); // "Miami (OH)" is another school; "Pacers (IND)" is IND
-      if (par && par[1] !== other) { if (par[1] === key) j += par[0].length; else continue; }
+      // what follows: a capitalised word that isn't a market's own (nor another name of the game) makes it another name — "Indiana State",
+      // "Arkansas–Pine Bluff" (an en dash too); so does a code with "&" in it — "Texas A&M", "North Carolina A&T" (1.29, after review)
+      const nw = /^(?:[ \t]+|[-–])(\p{Lu}[\p{L}\p{M}\p{N}&'’]*)/u.exec(s.slice(j));
+      if (nw) {
+        const w = nw[1].replace(/['’]s?$/, ''), at = j + nw[0].length - nw[1].length;
+        const w2 = /^[ \t]+(\p{Lu}[\p{L}]*)/u.exec(s.slice(at + nw[1].length));
+        if (titleWord(w) && !KEYED_OK.has(w) && !(w2 && KEYED_PAIR.has(`${w} ${w2[1]}`)) && !candAt(at)) continue;
+        if (!titleWord(w) && w.includes('&') && w !== key && w !== other) continue;
+      }
+      // "(…)" after it, a place or a code and nothing else: its own key is absorbed ("Pacers (IND)" is IND), the other's or a player's name
+      // is fine ("Pacers (Haliburton)"), anything else is another school — "Miami (OH)", "Miami (Ohio)"; "Pacers (Over 112.5)" and
+      // "Indiana (Haliburton out)" aren't a place
+      const par = /^[ \t]*\(((\p{Lu}[\p{L}\p{N}&.'’]*)(?:[ \t]+\p{Lu}[\p{L}\p{N}&.'’]*){0,2})\)/u.exec(s.slice(j));
+      if (par) {
+        if (par[1] === key || plan.by.get(par[1])?.s === c.s) j += par[0].length; // ("Pacers (Indiana)": one IND)
+        else if (par[2] !== key && par[2] !== other && !KEYED_OK.has(par[2]) && !plan.last.has(par[2]) && !plan.by.has(par[1])) continue;
+      }
       // what comes before: a place word ("North Carolina"), or any other capitalised word — at a sentence's start too: "Auburn Tigers" in an
       // LSU game is another side, and "Cleveland Cavaliers" with no "Cleveland" among the names stays whole, never "Cleveland CLE"
-      const pv = /([\p{L}\p{N}.'’&]+)([ \t]+|-)$/u.exec(s.slice(0, i));
+      const pv = /([\p{L}\p{N}.'’&]+)([ \t]+|[-–])$/u.exec(s.slice(0, i));
       let lead = i;
       if (pv) {
         const w = pv[1];
         if (w === key) lead = pv.index; // ("IND Pacers": one IND)
-        else if (KEYED_BEFORE.has(w)) continue;
+        else if (KEYED_BEFORE.has(w) || KEYED_PARTICLE.has(w)) continue; // ("Atlético de Madrid")
+        else if (/^(?:\p{Lu}\.){1,3}$/u.test(w)) continue; // (1.29, after review: a person's initials — "P.J. Washington", "P. Washington")
+        else if (!/^[ \t]/.test(pv[2]) && !plan.by.has(w) && w !== other) continue; // (glued to a word that isn't a name of the game: "All-American")
         else if (titleWord(w) && !/\.$/.test(w) && !KEYED_OK.has(w) && !plan.by.has(w) && w !== other) continue; // ("Indiana. Pacers": a sentence's end)
       }
       let rep = key;
