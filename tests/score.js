@@ -35,7 +35,7 @@ const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/ga
   await step('B live 0-0 at 30\'',{status:'inprogress',period:1,periodName:'H1',timeRemainingMinutes:15,awayTeamScore:0,homeTeamScore:0},99,14000);
   await step('C goal 1-0 (1st half)',{awayTeamScore:1},4);
   await step('D still 1-0',{},99,7000);
-  await step('E halftime (2nd half starts)',{period:2,periodName:'H2',timeRemainingMinutes:44},6);
+  await step('E halftime (2nd half starts)',{period:2,periodName:'H2',timeRemainingMinutes:46},6); // (1.29: soccer's clock is the minute of the match — 44 in the 2nd half reads as 89' (fracLeft), where no automatic reading starts now: lateNoAuto)
   await step('F goal 2-0',{awayTeamScore:2},8);
   await step('G goal 2-1',{homeTeamScore:1},10);
   await step('H goal 3-1 (cap of 3 reached)',{awayTeamScore:3},99,9000);
