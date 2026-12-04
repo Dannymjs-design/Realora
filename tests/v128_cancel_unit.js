@@ -36,7 +36,8 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   return { body, doc: { createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } } }; };
 /** The stand-in timers: Real's spacing and the script's short waits run at once; the long waits (8 s and more) never fire — except
  *  realGetRaw's 12 s wait for a sign-in, which a signed-out tab (o.signedOut) needs to end ('no-headers', then the run waits for Real). */
-const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+const quickWait = () => /\b(throttle|sleepFor)\b/.test(new Error().stack || ''); // (1.28 final) Real's spacing and a Claude retry's wait always run at once, however long — a deep reading's spacing runs ahead of this clock, and a dropped wait left the test stopped partway
+const TIMERS = (fn, ms) => (ms >= 8000 && !quickWait() ? 0 : setTimeout(fn, Math.min(ms, 3)));
 const SIGNED_OUT_TIMERS = (fn, ms) => (ms === 12000 ? setTimeout(fn, 2) : TIMERS(fn, ms));
 const signIn = R => R.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a request: the panel reads with it)
 

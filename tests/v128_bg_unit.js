@@ -11,8 +11,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (fn, ms = 6000) => { const t0 = realNow(); while (!fn()) { if (realNow() - t0 > ms) return false; await sleep(2); } return true; };
 const today = () => new Date().toLocaleDateString('en-CA');
 /** The stand-in timers: Real's spacing and the script's short waits run at once; the long waits (8 s and more: the background's kick, its
- *  pause between games, the next tick) never fire — the test calls bgTick itself. */
-const TIMERS = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+ *  pause between games, the next tick) never fire — the test calls bgTick itself. (1.28 final) Real's spacing (throttle — a deep reading's
+ *  350 ms a read runs ahead of this stand-in clock) and a Claude call's retry wait (sleepFor: 5 s, then 20 s) always run at once, however
+ *  long: dropped, the awaited read or reading never settled and the test stopped partway with its later checks never run. */
+const quickWait = () => /\b(throttle|sleepFor)\b/.test(new Error().stack || '');
+const TIMERS = (fn, ms) => (ms >= 8000 && !quickWait() ? 0 : setTimeout(fn, Math.min(ms, 3)));
 const BG_WAIT_MS = 8 * 60000; // (the script's BG_WAIT: how long a background read waits behind the game on screen at most)
 const EDGE_KEY = 'rk_' + 'aB3_dE5-gH7'.repeat(4).slice(0, 43);
 const ODDS = ['pointSpread', 'overUnder', 'homeMoneyline', 'awayMoneyline', 'drawMoneyline', 'spreadTeamId'];
@@ -444,7 +447,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const L = await tab({ settings: { learn: true, learnPerDay: 2 }, store: { 'pred:nba:9002': SAVED(9002) }, day: { nba: games }, claude: () => ({ __status: 529, __message: 'Overloaded' }) });
     for (let i = 0; i < 4; i++) { skew += 20000; L.S.BGQ.restUntil = 0; await L.S.bgTick(); } // (four ticks over 80 s)
     const g1 = gamesRead(L);
-    check('Claude failing (529): one game gathered and sent, then the reader backs off (3 minutes) — not the next game a tick later', g1.length === 1 && L.claude.length === 1 && L.st.bgBackoff && L.st.bgBackoff.n === 1 && L.st.bgRead?.[`nba:${g1[0]}`]?.why === 'claude', { games: g1, calls: L.claude.length, backoff: L.st.bgBackoff });
+    check('Claude failing (529): one game gathered and sent (asked three times: again after 5 s and 20 s, as every pre-game reading is), then the reader backs off (3 minutes) — not the next game a tick later', g1.length === 1 && L.claude.length === 3 && L.st.bgBackoff && L.st.bgBackoff.n === 1 && L.st.bgRead?.[`nba:${g1[0]}`]?.why === 'claude', { games: g1, calls: L.claude.length, backoff: L.st.bgBackoff });
     const n0 = L.fetched.length; skew += 60000; L.S.BGQ.restUntil = 0; await L.S.bgTick();
     check('…nothing asked of Real while it backs off (not even a day list)', L.fetched.length === n0, L.fetched.slice(n0));
     const T2 = await tab({ st: L.st }); onScreen(T2, 501, SAVED(501)); T2.S.BGQ.queue.push(job(503, { group: GK, groupStart: START }));

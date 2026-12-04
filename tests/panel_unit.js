@@ -89,7 +89,14 @@ const tones = html => Object.fromEntries([...html.matchAll(tileRe)].map(m => [m[
 const h1 = show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 }), T('1st Half Total Goals', 'Under 1.5', 85), T('LEC Total Goals', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Under 3.5', 80),
   T('1st Half Spread', 'ATA +0.5', 88, 'ATA'), T('Asian Handicap', 'ATA +1.5', 81, 'ATA')]), null), t1 = tiles(h1), b1 = bars(h1), o1 = tones(h1);
 check('Total tile is the game total in goals — not corners, a half, or one team\'s (80% in the B colour, a B bar, no letter)', /^Under 3\.5 80%$/.test(t1.Total) && o1.Total === 'g-b' && b1.Total === 'g-b' && noLetters(h1), `${t1.Total} · ${o1.Total} · ${b1.Total}`);
-check('Spread tile is the whole game\'s — not the 1st-half spread (81% in the B colour, a B bar)', /^ATA \+1\.5 81%$/.test(t1.Spread) && o1.Spread === 'g-b' && b1.Spread === 'g-b', `${t1.Spread} · ${o1.Spread} · ${b1.Spread}`);
+// (1.28 final) the reading's winner here is ATA at 52% (in the red): the Winner tile shows the whole-game handicap ATA +1.5 81% — and no
+// Spread tile repeats that row; with the winner at 65% the Winner tile is the winner and the Spread tile is that handicap
+check('the winner in the red: the Winner tile is the whole game\'s handicap ATA +1.5 81% (never the 1st-half spread), and no Spread tile repeats it', /^ATA \+1\.5 81%/.test(t1.Winner) && t1.Spread === undefined, JSON.stringify(t1));
+const r1g = reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 }), T('1st Half Total Goals', 'Under 1.5', 85), T('LEC Total Goals', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Under 3.5', 80),
+  T('1st Half Spread', 'ATA +0.5', 88, 'ATA'), T('Asian Handicap', 'ATA +1.5', 81, 'ATA')]);
+r1g.pred.winner = { ...r1g.pred.winner, win_probability: 65 };
+const h1g = show(r1g, null), t1g = tiles(h1g), b1g = bars(h1g), o1g = tones(h1g);
+check('Spread tile is the whole game\'s — not the 1st-half spread (81% in the B colour, a B bar)', /^ATA \+1\.5 81%$/.test(t1g.Spread) && o1g.Spread === 'g-b' && b1g.Spread === 'g-b' && /^ATA 65%/.test(t1g.Winner), `${t1g.Spread} · ${o1g.Spread} · ${b1g.Spread} · ${t1g.Winner}`);
 const t2 = tiles(show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 })]), null));
 check('no game total among the picks: no Total tile at all (rather than a corners line)', t2.Total === undefined, JSON.stringify(t2));
 const h3 = show(reading([{ market: 'Total', pick: 'Over 2.5', confidence: 71, reason: 'r' }, { market: 'Spread', pick: 'ATA -0.5', confidence: 64, reason: 'r' }]), null), t3 = tiles(h3), b3 = bars(h3), o3 = tones(h3); // an older reading: no team / counts fields
