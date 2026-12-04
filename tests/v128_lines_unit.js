@@ -287,5 +287,95 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     check('a review end to end: the generated lines are graded by the script into L.gen and graded.gen — GET only to Real, one call to Claude', ok && !!Lr.gen?.pre && Lr.gen.pre.w + Lr.gen.pre.l > 0 && !!gr?.gen && gr.gen.w + gr.gen.l > 0 && gets.every(m => m === 'GET') && bodies.length === 1, { ok, gen: Lr.gen?.pre && [Lr.gen.pre.w, Lr.gen.pre.l], graded: gr?.gen });
     check('…the review\'s request never contains them (no "panel\'s line", no generated market, no gen field)', !/panel's own line|"gen"|Threes \(made\)|Free Throws Made|Turnovers \(given away\)/.test(bodies[0] || '') && !genTexts.some(x => (bodies[0] || '').includes(x)), genTexts.filter(x => (bodies[0] || '').includes(x))); }
 
+  // ── the review of the unit (wave 3): each finding reproduced, then held ───────────────────────────────────────────────────────────────
+  { const R = load(['winAlts', 'supportOf', 'needsGoal', 'sorted', 'tagBets', 'winnerShown', 'calibrate', 'calibrateScriptAlts', 'fillAlts', 'soccerAlts', 'gradedPick', 'refMap', 'calibBucket', 'teamRow', 'cur', 'view', 'predHtml', 'PICKS_SYSTEM', 'updateLearn', 'getLearn', 'genLines', 'trackPick', 'riskHtml'], { settings: { minConf: 60, learn: true } });
+    const kk = (sport, pred, nm) => { const game = { id: 1, sport, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }, rec = { sport, pred, frac: 1, fracRaw: 1, names: nm, live: null };
+      return { game, rec, support: (t, p, a) => R.supportOf(t, p, a, rec, game, null), needs: (t, p, a) => R.needsGoal({ ...t, promoted: !!a }, p, rec, game, null) }; };
+    const reading = (sport, A, H, pa, ph, wKey, wConf, picks) => ({ projected_points: { away: pa, home: ph }, winner: { team: wKey, win_probability: wConf, projected_score: `${A} ${pa} - ${H} ${ph}` }, team_picks: picks, player_props: [] });
+    const run = (sport, nm, pred, T = 60) => { const k = kk(sport, pred, nm); R.winAlts(pred, sport, T, k.support, k.needs, nm); R.tagBets(pred, nm, sport); return { k, S: R.sorted(pred.team_picks, T) }; };
+    const ml = (market, key, c, extra = {}) => ({ market, pick: key, team: key, counts: 'score', confidence: c, reason: 'r', against: 'a', ...extra });
+    const NB = { a: ['MIL', 'Milwaukee', 'Bucks'], h: ['CHI', 'Chicago', 'Bulls'] }, NH = { a: ['BOS', 'Boston', 'Bruins'], h: ['TOR', 'Toronto', 'Maple Leafs'] }, SO = { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham'] };
+
+    // 1) the picks step gave a who-wins pick on the other side: no Moneyline is made for the winner, and nothing of Claude's is folded away
+    { const p = reading('nba', 'MIL', 'CHI', 113, 118, 'CHI', 55, [ml('Moneyline', 'MIL', 45)]), { S } = run('nba', NB, p);
+      check('review: Claude\'s only who-wins pick is the underdog\'s (Moneyline MIL 45, winner CHI 55) — no Moneyline is made for CHI (the picks step gave a who-wins pick), its own line stays, nothing folded', !p.team_picks.some(t => t.own === 'winner') && /^MIL \+\d+\.5$/.test(p.team_picks[0].alt_pick) && S.folded.length === 0 && S.show.length === 1, { picks: p.team_picks.map(t => `${t.pick} → ${t.alt_pick}`), folded: S.folded.map(f => f.why) }); }
+    { const p = reading('nhl', 'BOS', 'TOR', 2.9, 3.2, 'TOR', 54, [ml('Moneyline', 'BOS', 47)]), { S } = run('nhl', NH, p);
+      check('…hockey (BOS 47 from Claude, TOR the winner at 54): Claude\'s own BOS +1.5 is shown, never folded away by a made TOR +1.5', !p.team_picks.some(t => t.own === 'winner') && S.show.length === 1 && S.show[0].alt_pick === 'BOS +1.5' && S.folded.length === 0, { show: S.show.map(t => t.alt_pick), folded: S.folded.map(f => `${f.t.alt_pick} ${f.why}`) }); }
+    { const p = reading('nba', 'MIL', 'CHI', 113, 118, 'CHI', 55, [ml('Moneyline', 'MIL', 45), ml('Moneyline', 'CHI', 55)]), { S } = run('nba', NB, p);
+      check('…Claude gave both sides\' moneylines: the made line goes to the winner\'s side (CHI) and the other row gets none on the same question — one shown row, nothing folded', /^CHI \+\d+\.5$/.test(p.team_picks[1].alt_pick) && !p.team_picks[0].alt_pick && S.folded.length === 0, { picks: p.team_picks.map(t => `${t.pick} → ${t.alt_pick || '-'}`), folded: S.folded.map(f => f.why) }); }
+
+    // 2) a soccer Draw pick beside a team winner: no double chance (only a Draw winner gets one); a Draw winner's Draw and the side's own pick never share a line
+    { const p = reading('soccer', 'FUL', 'TOT', 1.5, 1.1, 'FUL', 45, [ml('Match Result', 'Draw', 27, { team: 'game' }), ml('Match Result', 'FUL', 45)]), { S } = run('soccer', SO, p);
+      check('review: soccer, winner FUL 45 — Claude\'s "Draw" 27% gets no double chance (a long shot stays hidden); FUL\'s own pick shows "FUL or Draw", nothing folded', !p.team_picks[0].alt_pick && p.team_picks[1].alt_pick === 'FUL or Draw' && S.show.length === 1 && S.show[0].pick === 'FUL' && S.folded.length === 0, { picks: p.team_picks.map(t => `${t.pick} → ${t.alt_pick || '-'} ${t.alt_confidence || ''}`), folded: S.folded.map(f => f.why) }); }
+    { const p = reading('soccer', 'FUL', 'TOT', 1.3, 1.1, 'Draw', 34, [ml('Match Result', 'FUL', 33), ml('Match Result', 'Draw', 34, { team: 'game' })]), { S } = run('soccer', SO, p);
+      const dc = p.team_picks.filter(t => t.alt_pick === 'FUL or Draw');
+      check('…a "Draw" winner: its Draw pick gets the double chance of the side ahead (FUL or Draw), FUL\'s own pick another line — never the same bet twice, nothing folded', p.team_picks[1].alt_pick === 'FUL or Draw' && dc.length === 1 && S.folded.length === 0, { picks: p.team_picks.map(t => `${t.pick} → ${t.alt_pick || '-'}`), folded: S.folded.map(f => f.why) }); }
+
+    // 3) a made line replacing an alt the track record had corrected drops the old line's number: calibrated as a fresh script line, graded in its own band
+    { const L = { games: 80, calib: { '60-64': { n: 60, hit: 27, sum: 60 * 62 } }, calibScript: { '75-79': { n: 40, hit: 24, sum: 40 * 76 } }, calibBy: {} };
+      const p = reading('nba', 'MIL', 'CHI', 113, 118, 'CHI', 55, [ml('Moneyline', 'CHI', 55, { alt_pick: 'CHI +2.5', alt_confidence: 62 })]), k = kk('nba', p, NB), t = p.team_picks[0];
+      R.calibrate(p, 'nba', L, k.support);
+      const lowered = t.raw_alt_confidence === 62 && t.alt_confidence < 60;
+      R.winAlts(p, 'nba', 60, k.support, k.needs, NB);
+      const made = t.alt_confidence, stale = 'raw_alt_confidence' in t || 'alt_cal_held' in t;
+      R.calibrateScriptAlts(p, 'nba', L, k.support);
+      check('review: Claude\'s own CHI +2.5 (62 → lowered under the bar by the record) replaced by the made CHI +6.5 — the old line\'s raw 62 is dropped, so the script\'s record calibrates the new line from its own number', lowered && t.alt_pick === 'CHI +6.5' && !stale && t.raw_alt_confidence === made && t.alt_confidence < made, { lowered, made, now: t.alt_confidence, raw: t.raw_alt_confidence });
+      R.tagBets(p, NB, 'nba'); Object.assign(R.cur, { sport: 'nba', game: null, data: { sport: 'nba', names: NB, pred: p, at: 1 }, preds: {} });
+      const card = txtOf(R.teamRow(R.sorted(p.team_picks).show[0])), g = R.gradedPick(R.refMap(p), { ref: 'T1A' });
+      check('…the card says "Safer line was <the made line\'s number>", never the old 62; the review files it under that number\'s band (script table), not 60-64', !/was 62%/.test(card) && new RegExp(`Safer line was ${made}%`).test(card) && g.conf === made && g.script && R.calibBucket(g.conf) === R.calibBucket(made), { card: card.slice(0, 120), conf: g.conf }); }
+    { const L = { games: 80, calib: { '60-64': { n: 60, hit: 27, sum: 60 * 62 } }, calibScript: {}, calibBy: {} };
+      const p = { projected_points: { away: 113, home: 118 }, team_picks: [ml('Spread', 'CHI -6.5', 52, { team: 'CHI', alt_pick: 'CHI -2.5', alt_confidence: 62 })], player_props: [{ player: 'Zach LaVine', market: 'Points', line: '24.5', pick: 'over', projection: 25.5, range_low: 17, range_high: 34, confidence: 52, alt_line: 'Over 20.5', alt_confidence: 62, alt_hit_rate: '8/10' }] };
+      R.calibrate(p, 'nba', L, null); const was = [p.team_picks[0].raw_alt_confidence, p.player_props[0].raw_alt_confidence];
+      R.fillAlts(p, 'nba', 'MIL @ CHI', 60, 1, L, NB);
+      const sp = p.team_picks[0], pp = p.player_props[0];
+      check('…the same in fillAlts (a spread and a prop whose own safer line the record lowered under the bar): the new line keeps no raw number or hit rate of the old one', was[0] === 62 && was[1] === 62 && sp.alt_auto && pp.alt_auto && !('raw_alt_confidence' in sp) && !('raw_alt_confidence' in pp) && pp.alt_hit_rate === '', { was, spread: `${sp.alt_pick} ${sp.alt_confidence} raw ${sp.raw_alt_confidence}`, prop: `${pp.alt_line} ${pp.alt_confidence} raw ${pp.raw_alt_confidence} hit ${pp.alt_hit_rate}` });
+      const sP = { projected_points: { away: 1.2, home: 1.3 }, team_picks: [ml('Total Goals', 'Under 2.5', 52, { team: 'game', counts: undefined, alt_pick: 'Under 3.5', alt_confidence: 62 })], player_props: [] }, sk = kk('soccer', sP, SO);
+      R.calibrate(sP, 'soccer', L, null); const sw = sP.team_picks[0].raw_alt_confidence;
+      R.soccerAlts(sP, 60, sk.support, sk.needs, SO);
+      const st = sP.team_picks[0];
+      check('…and in soccerAlts (Under 3.5 62 lowered by the record, replaced by the goals maths): no raw number of the old line', sw === 62 && st.alt_auto && st.alt_own && !('raw_alt_confidence' in st), `${st.alt_pick} ${st.alt_confidence} raw ${st.raw_alt_confidence}`); }
+
+    // 4) the made Moneyline's main line is the winner: never a second count under moneyline, nor a second miss
+    { const made = { market: 'Moneyline', pick: 'CHI', team: 'CHI', counts: 'score', confidence: 55, alt_pick: 'CHI +6.5', alt_confidence: 75, alt_auto: true, alt_own: true, alt_win: true, own: 'winner', reason: 'r', against: '' };
+      const saved = { bar: 60, frac: 1, names: NB, sport: 'nba', pred: { projected_points: { away: 113, home: 118 }, winner: { team: 'CHI', win_probability: 55 }, team_picks: [made], player_props: [] } };
+      const L0 = JSON.parse(JSON.stringify(R.getLearn('mlb'))); // (a sport nothing else here writes to: its record starts empty)
+      R.updateLearn('mlb', 'pre', { picks: [{ ref: 'W', result: 'loss' }, { ref: 'T1', result: 'loss' }, { ref: 'T1A', result: 'loss' }], misses: [{ ref: 'W', flagged: 'no', why: 'w' }, { ref: 'T1', flagged: 'no', why: 'w' }], projections: [] }, saved);
+      const L = R.getLearn('mlb'), rec = L.rec || {};
+      check('review: a made Moneyline (own: winner) — its main line isn\'t counted again under "moneyline" (the winner is W), its safer line is (safer lines, script), and its miss isn\'t a second one', !rec.moneyline && (rec.winner?.l || 0) === 1 && (rec['safer lines (script)']?.l || 0) === 1 && L.risk.misses - (L0.risk?.misses || 0) === 1, { rec, misses: L.risk.misses }); }
+
+    // 5) Claude's moneyline with a + handicap safer line folds its spread's rung: the Spread tile shows the row that holds the spread's bet
+    { const p = { summary: 's', projected_points: { away: 113, home: 118 }, winner: { team: 'CHI', win_probability: 55, projected_score: 'MIL 113 - CHI 118' }, player_props: [], player_projections: [],
+        team_picks: [ml('Moneyline', 'CHI', 55, { alt_pick: 'CHI +6.5', alt_confidence: 77 }), ml('Spread', 'CHI -2.5', 52, { alt_pick: 'CHI +3.5', alt_confidence: 72 }), ml('Total Points', 'Over 228.5', 62, { team: 'game' })] };
+      R.tagBets(p, NB, 'nba');
+      const rec = { at: Date.now() - 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'MIL @ CHI', names: NB, bar: 60, frac: 1, fracRaw: 1, live: null, pred: p };
+      Object.assign(R.cur, { sport: 'nba', key: 'nba:9', gameId: 9, game: { id: 9, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, period: 0, awayTeamScore: 0, homeTeamScore: 0 }, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); R.view.tab = 'team';
+      const h = String(R.predHtml()), tiles = txtOf(h.slice(h.indexOf('<div class="tile">'), h.indexOf('<div class="tile">') + 1400)), S = R.sorted(p.team_picks);
+      check('review: Claude\'s Moneyline CHI with its + handicap (CHI +6.5 77) folds the Spread\'s rung (CHI +3.5 72) — the Spread tile still shows, with the row that holds its bet', S.folded.some(f => /Spread/.test(f.t.market) && f.why === 'rung') && /Spread CHI \+6\.5 77%/.test(tiles) && /Total Over 228\.5 62%/.test(tiles), tiles.slice(0, 200));
+      check('…PICKS_SYSTEM: a who-wins safer line is left "" when the spread pick already gives that side a + line (one row per bet)', /who-wins pick under the bar[^]{0,300}?else a \+ handicap [^]{0,40}? — but "" when your spread \/ handicap pick already gives that side a \+ line \(one row per bet/.test(R.PICKS_SYSTEM)); }
+
+    // 6) the Winner tile under the red line shows only a row weaker than a plain win — never a plain win or a minus handicap under "to win: a coin flip"
+    { const rec = picks => { const p = { projected_points: { away: 112, home: 116 }, winner: { team: 'CHI', win_probability: 57, projected_score: 'MIL 112 - CHI 116' }, team_picks: picks, player_props: [] }; R.tagBets(p, NB, 'nba'); return { sport: 'nba', names: NB, pred: p, at: 1 }; };
+      const a = R.winnerShown(rec([ml('Moneyline', 'CHI', 61)])), b = R.winnerShown(rec([ml('Spread', 'CHI -4.5', 62)])), c = R.winnerShown(rec([ml('Spread', 'CHI -4.5', 62), ml('Spread (alt)', 'CHI +3.5', 76)]));
+      check('review: winner CHI 57 — Claude\'s plain Moneyline CHI 61 or Spread CHI -4.5 62 is no winner-type line ("coin flip · leans CHI"); a + handicap (CHI +3.5 76) is', a.kind === 'flip' && b.kind === 'flip' && c.kind === 'row' && c.txt === 'CHI +3.5', [a.kind, b.kind, c.kind, c.txt]);
+      const sp = { projected_points: { away: 1.5, home: 1.1 }, winner: { team: 'FUL', win_probability: 45 }, team_picks: [ml('Draw No Bet', 'FUL', 66), ml('Double Chance', 'FUL or Draw', 74)], player_props: [] }; R.tagBets(sp, SO, 'soccer');
+      const d = R.winnerShown({ sport: 'soccer', names: SO, pred: sp, at: 1 });
+      check('…draw no bet is a winner-type line, nearer a plain win than the double chance: FUL DNB 66 is the row', d.kind === 'row' && d.c === 66 && /FUL/.test(d.txt), d); }
+
+    // 7) in-game, a player's projection at or under what he already has is no line
+    { const box = [{ teamId: 1, player: { firstName: 'Pascal', lastName: 'Siakam' }, statValues: sv({ min: 28, pts: 25, reb: 9, ast: 4, '3fg': '3/5' }) }, {}, {}, {}];
+      const live = { id: 77, sport: 'nba', status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, period: 3, periodName: '3rd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 80, homeTeamScore: 77 }, liveAt = { away: 80, home: 77, period: '3rd', pnum: 3, clock: '6:00' };
+      const p = { projected_points: { away: 110, home: 106 }, period_points: [], team_stats: [], team_picks: [], player_props: [],
+        player_projections: [{ player: 'Pascal Siakam', team: 'IND', at: { min: 28, pts: 25, reb: 9, ast: 4, '3fg': '3/5' }, stats: [{ stat: 'PTS', value: 24, low: 18, high: 30 }, { stat: 'REB', value: 8.5, low: 6, high: 11 }, { stat: 'AST', value: 5.5, low: 3, high: 8 }] }] };
+      const nI = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, rec = { sport: 'nba', pred: p, frac: 0.375, fracRaw: 0.375, names: nI, live: liveAt };
+      Object.assign(R.cur, { sport: 'nba', liveBox: box, liveTeamBox: null, livePeriods: [], preds: {} }); R.tagBets(p, nI, 'nba');
+      const G2 = R.genLines(p, { sport: 'nba', names: nI, live: liveAt, T: 60, fracRaw: 0.375, support: (t, q, a) => R.supportOf(t, q, a, rec, live, box), track: (t, q) => R.trackPick(t, q, rec, live, box) });
+      const ms = G2.props.map(t => t.market);
+      check('review: in-game, Siakam on 9 rebounds projected 8.5 and on 25 points projected 24 — no line for either (never an "Under 9.5" at 97%); his assists (4, projected 5.5) stay', !ms.includes('Rebounds') && !ms.includes('Points') && ms.includes('Assists') && G2.props.every(t => +t.projection > +t.at0), G2.props.map(t => `${t.market} ${t.pick} ${t.line} ${t.confidence} (at0 ${t.at0}, proj ${t.projection})`)); }
+
+    // 8) a panel's line, settled: its fold says how the line went, not "this didn't beat it"
+    { const g = { gen: 1, market: 'Total Points', team: 'game', counts: 'score', pick: 'Over 222.5', confidence: 55, against: 'The panel\'s own line from the projection: 222.6 in all' };
+      const won = txtOf(R.riskHtml(g, { done: 'won', p: 1 }, '', 'g:1')), lost = txtOf(R.riskHtml(g, { done: 'lost', p: 0 }, '', 'g:2')), claude = txtOf(R.riskHtml({ ...g, gen: undefined, against: 'a' }, { done: 'won', p: 1 }, '', 'c:1'));
+      check('review: a settled panel line\'s fold — "The line won." / "The line lost.", never "The pick won — this didn\'t beat it." (it holds no risk); Claude\'s cards unchanged', /The line won\./.test(won) && /The line lost\./.test(lost) && !/beat it|The pick/.test(won + lost) && /The pick won — this didn't beat it\./.test(claude), [won, lost]); }
+  }
   done();
 })();
