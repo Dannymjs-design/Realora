@@ -6,7 +6,7 @@
 // is read once more for soccer / hockey (GET only, through the pool) — and, since 1.26, a football one saved before 1.26 (no pv) — never for
 // other sports, never twice; the league pool of saved summaries; brief() builds the sections.
 const { load, check, done } = require('./_script');
-const S = load(['stateReadings', 'stateExtras', 'goalsOf', 'pbpSummary', 'flowSummary', 'periodSummary', 'pbpPool', 'cachePut', 'STATE_CK', 'brief', 'diag']);
+const S = load(['stateReadings', 'stateExtras', 'goalsOf', 'pbpSummary', 'flowSummary', 'periodSummary', 'pbpPool', 'cachePut', 'cacheIndex', 'STATE_CK', 'brief', 'diag']);
 const A = 11, H = 22, NOW = new Date('2026-11-30T19:45:00Z');
 const tk = t => (t === A ? 'ATA' : t === H ? 'LEC' : 'T' + t);
 const days = n => new Date(+NOW - n * 864e5).toISOString();
@@ -297,7 +297,7 @@ check('other sports\' play-by-play summaries carry no score states, no stv and n
   S.cachePut('pbp2:soccer:6000', { a: 1, h: 2, sc: [] }); // (saved before 1.25: no score states)
   S.cachePut('pbp2:nhl:7000', keep(7000));
   S.cachePut('pbp2:soccer:5003', keep(5003)); // (the same game saved again)
-  const idx = JSON.parse(store.flowidx);
+  const idx = S.cacheIndex().map(e => e[0]); // (1.28: the index is flowidx2 — [key, size] — written once a second; cacheIndex is what the tab sees, its puts not yet written included)
   check('cachePut: a key saved again moves to the end of the index, never listed twice', idx.filter(k => k === 'pbp2:soccer:5003').length === 1 && idx[idx.length - 1] === 'pbp2:soccer:5003', idx.slice(-3));
   const p = S.pbpPool('soccer', { 1: keep(1), 2: { a: 1 } });
   check('pbpPool: the saved soccer summaries with score states, plus the ones given — not hockey\'s, not one saved before 1.25', p.length === 13 && !p.some(v => v.id === 7000) && p.some(v => v.id === 1), p.map(v => v.id));
@@ -341,7 +341,7 @@ Date.now = () => realNow() + skew;
       else if (/^\/games\/\d+\/sport\/[a-z]+\/feed$/.test(p) && u.searchParams.get('view') === 'all') { if (failFeed) return { status: 503, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => '' }; body = feedOf(+p.split('/')[2]); }
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
     };
-    const R = load(['collect', 'wrappedFetch'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+    const R = load(['collect', 'wrappedFetch', 'cacheIndex'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     store[`pbp2:${sport}:101`] = JSON.stringify(old);                                           // saved before 1.25
     store[`pbp2:${sport}:102`] = JSON.stringify(sport === 'nfl' ? { ...old, pv: 1 } : { ...old, stv: 1, st: { a: {}, h: {} }, x: { a: {}, h: {} } }); // saved with the score states (football: by 1.26, pv 1)
@@ -357,7 +357,7 @@ Date.now = () => realNow() + skew;
     const n1 = feeds(), saved = JSON.parse(store[`pbp2:${sport}:101`]);
     asked.length = 0;
     await R.collect(1, sport, () => {});
-    const n2 = feeds(), idx = JSON.parse(store.flowidx);
+    const n2 = feeds(), idx = R.cacheIndex().map(e => e[0]); // (1.28: the index as the tab sees it — flowidx2 with the 1.27 list taken in)
     if (sport === 'mlb') {
       check('mlb: a summary saved before 1.25 is used as it is — never read again', !n0.length && !n1.length && !n2.length && !!d1?.extra?.pbp?.[101], { n0, n1, n2 });
     } else if (sport === 'nfl') {
