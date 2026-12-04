@@ -10112,7 +10112,7 @@ Answer with the JSON object described by the response format.`;
     // (round 3: r — the band tickCalm narrows between redraws is the render's own with the rests scaled by r, the time left against the
     //  render's (λ×r, sd×√r, as bandOf): the same test at r says where a redraw's test would drop the band it shows — lvlTick)
     const LVL_SPORTS = /^(nhl|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/, LVL_COV = 0.65;
-    const lvlCand = () => !(win || regOnly || settled || otNow || otNext || a !== h || !LVL_SPORTS.test(sport));
+    const lvlCand = () => !((win && !(toEnd && !before)) || regOnly || settled || otNow || otNext || a !== h || !LVL_SPORTS.test(sport)); // (1.29 final review, round 6: a started window that runs to the end with overtime in it — a 2nd half, a 4th quarter in basketball / football, any sport's rest of the game — is the whole game's rest from here: the same test)
     const lvlNoBand = (what, r0 = 1) => {
       if (!lvlCand()) return false;
       const r = Math.max(1e-3, Math.min(1, +r0 || 0)), ra1 = wra * r, rh1 = wrh * r;
@@ -11331,7 +11331,7 @@ Answer with the JSON object described by the response format.`;
         if (!cur.watch || cur.watch.id !== watch.id || +g.id !== +watch.id || !cur.game) return;
         const was = cur.game, at = Date.now();
         if (+g.period < +was.period || +cur.gameAt > askC) return; // (1.29 final review, round 5: an answer older than the score on screen — a live check or run() read the game after this was asked — is left: never the score or clock put back, never a take-back)
-        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = askC; noteObs(cur.game, at, 'read'); markScore(cur.game, at); // (gameAt: when it was asked, as the live check's — run()'s newer0 compares with it)
+        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = askC; noteObs(cur.game, askC, 'read'); markScore(cur.game, askC); // (dated when it was asked, as the live check's — run()'s newer0 compares with it; round 6: the sighting too, so a render's noteClock — noteObs(cur.game, cur.gameAt) — never notes it again with another date)
         rsRead(was, cur.game); // (1.29 final review, round 4: the read that usually sees a take-back first when no live store is alive)
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if (moved && host && document.documentElement.contains(host) && !view.settings) render();

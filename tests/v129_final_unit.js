@@ -30,6 +30,11 @@
 //  3. keyed(): "Sheffield Wednesday" is a club, never "SHU Wednesday" (KEYED_DAY_CLUB).
 // Round 5 (fails on round 4's script, d104b7a): the 15-s clock read leaves an answer older than the score on screen (asked before a live
 //  check that read the goal) — never the score or clock put back, never taken for a take-back.
+// Round 6 (fail on round 5's script, ac15bae):
+//  1. the clock read's sighting is dated like its score (when it was asked), so a render's noteClock never notes it a second time with
+//     another date — a stoppage Real's reads showed three times running holds (1.24.2), never creeping down;
+//  2. a started window that runs to the end with overtime in it (a 2nd half, a 4th quarter, the rest of the game) is tested like the whole
+//     game: level in the last seconds, no band the game can't end in ("likely BOS 0", "likely BUF 0").
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -438,6 +443,44 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const TP = S.sorted(pred.team_picks, 60);
     const rows = [...String(S.foldedHtml(TP, false)).matchAll(/<div class="wrow">([\s\S]*?)<\/span><\/div>/g)].map(m => txt(m[1]));
     check('8. BOS @ DAL: "DAL +8.5" and "Dallas Mavericks +8.5" (74%, both the other side of BOS +6.5) read the same once keyed — the folded list says it once', TP.folded.length === 2 && rows.length === 1 && /^Spread DAL \+8\.5 74% — the other side of BOS \+6\.5/.test(rows[0]), { folded: TP.folded.length, rows });
+  });
+  // ── 9 (round 6). the clock read's sighting once; windows that run into overtime ───────────────────────────────────────────────────────
+  await sec('9. the clock read\'s sighting once; windows that run into overtime', async () => {
+    { const Tm = [{ id: 1, key: 'BOS', name: 'Celtics' }, { id: 2, key: 'NYK', name: 'Knicks' }];
+      const nba = (a, h, min, sec) => ({ id: 9, sport: 'nba', status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: Tm[0], homeTeam: Tm[1], dateTime: new Date(Date.now() - 2 * 3600e3).toISOString(), period: 4, periodName: '4th', timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h });
+      const st = { game: nba(100, 98, 3, 0) }, resp = body => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } });
+      const fetch = async url => { const pth = new URL(url).pathname; if (/\/light$/.test(pth)) { const snap = { game: { ...st.game } }; skew += 600; return resp(snap); } return resp({}); }; // (each answer 0.6 s after its ask)
+      const ints = [], R = load(['cur', 'view', 'clockObs', 'clockNow', 'noteClock', 'wrappedFetch', 'setUi(v) { ui = v; }'], {}, { ...FILE, fetch, setInterval: (fn, ms) => { ints.push([fn, ms]); return ints.length; }, setTimeout: (fn, ms) => (ms >= 20000 ? 0 : setTimeout(fn, 0)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+      await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+      Object.assign(R.cur, { key: 'nba:9', sport: 'nba', watch: { id: 9, sport: 'nba' }, gameId: 9, game: nba(100, 98, 3, 0), gameAt: Date.now(), phase: 'done', preds: { pre: null, live: null, half: null, live2: null } });
+      R.view.open = true; R.setUi({ body: { querySelector: q => (/\.lt\[data-t="1"\]|\.gclk/.test(q) ? { nodeType: 1 } : null), querySelectorAll: () => [] } });
+      const tick = ints.find(x => x[1] === 500)[0], s0 = skew, read = async () => { skew += 15100; tick(); await new Promise(r => setTimeout(r, 30)); };
+      await read(); R.noteClock(); await read(); st.game = nba(101, 98, 3, 0); await read(); R.noteClock(); // (Real's clock stopped at 3:00 across three reads, the third a made free throw; the panel drawn after the 1st and 3rd)
+      const ordered = R.clockObs.every((x, i, a) => !i || x.at > a[i - 1].at); skew += 25000; const e = R.clockNow(); skew += 15000; const e2 = R.clockNow(); skew = s0;
+      check('9. round 6: the clock read\'s sighting is noted once, in order, when the panel is drawn after it; Real\'s clock shown stopped at 3:00 three reads running holds 25 s and 40 s later (stopped, never creeping)',
+        R.clockObs.length === 3 && ordered && e && e.left === 180 && e.stopped && e2 && e2.left === 180 && e2.stopped, { n: R.clockObs.length, ordered, at25: e && { left: e.left, stopped: e.stopped }, at40: e2 && { left: e2.left, stopped: e2.stopped } }); }
+    const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } }, FILE);
+    const T = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
+    const G = (sport, a, h, per, pn, m, s) => ({ id: 5, sport, status: 'inprogress', period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' });
+    const run = (sport, names, S0, proj, picks, g, per) => {
+      const fr = +S.fracLeftRaw(S0, sport).toFixed(4);
+      const rec = { at: Date.now() - 1800e3, kind: 'live', sport, label: 'x', names, frac: fr, fracRaw: fr, live: { away: S0.awayTeamScore, home: S0.homeTeamScore, period: S0.periodName, pnum: S0.period }, pred: { projected_points: proj, period_points: [], team_picks: picks, player_props: [] } };
+      Object.assign(S.cur, { sport, key: `${sport}:5`, game: S0, gameAt: Date.now(), liveBox: null, livePeriods: per, liveTeamBox: null, data: rec, preds: { pre: null, live: rec, half: null, live2: null } });
+      S.tagBets(rec.pred, names, sport); S.stampLive0(rec.pred, rec, S0, null);
+      Object.assign(S.cur, { game: g, gameAt: Date.now(), livePeriods: per, boxAt: Date.now() });
+      return rec.pred.team_picks.map(t => { const st = S.trackPick(t, false, rec, g, null); return { pick: `${t.market} ${t.pick}`, band: !!(st && st.nums && st.nums.spread), card: txt(S.trackHtml(t, false, rec)).slice(0, 150) }; });
+    };
+    const NB = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, perB = [{ label: '1st', awayTeamScore: 28, homeTeamScore: 27 }, { label: '2nd', awayTeamScore: 27, homeTeamScore: 28 }, { label: '3rd', awayTeamScore: 27, homeTeamScore: 27 }, { label: '4th', awayTeamScore: 28, homeTeamScore: 28 }];
+    const NF = { a: ['KC', 'Kansas City', 'Chiefs'], h: ['BUF', 'Buffalo', 'Bills'] }, perF = [{ label: '1st', awayTeamScore: 7, homeTeamScore: 3 }, { label: '2nd', awayTeamScore: 3, homeTeamScore: 7 }, { label: '3rd', awayTeamScore: 7, homeTeamScore: 7 }, { label: '4th', awayTeamScore: 0, homeTeamScore: 0 }];
+    const NH = { a: ['BOS', 'Boston', 'Bruins'], h: ['TOR', 'Toronto', 'Maple Leafs'] }, perN = [{ label: '1st', awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', awayTeamScore: 1, homeTeamScore: 1 }, { label: '3rd', awayTeamScore: 0, homeTeamScore: 0 }];
+    const nb = run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, [T('2nd Half Total Points', 'Over 112.5', 64), T('2nd Half Spread', 'CLE -1.5', 61, 'CLE'), T('4th Quarter Total Points', 'Over 56.5', 64)], G('nba', 110, 110, 4, '4th', 0, 5), perB);
+    const nf = run('nfl', NF, G('nfl', 10, 10, 2, '2nd', 5, 0), { away: 24, home: 25 }, [T('2nd Half Total Points', 'Over 20.5', 64), T('2nd Half Spread', 'BUF -1.5', 61, 'BUF'), T('Rest of the Game Total Points', 'Over 3.5', 60)], G('nfl', 17, 17, 4, '4th', 0, 30), perF);
+    const nh = run('nhl', NH, G('nhl', 2, 2, 2, '2nd', 5, 0), { away: 3, home: 3 }, [T('Rest of the Game Spread', 'BOS -0.5', 60, 'BOS')], G('nhl', 2, 2, 3, '3rd', 0, 40), perN);
+    const all = [...nb, ...nf, ...nh];
+    check('…round 6: level in the last seconds with overtime next (NBA 110-110 at 0:05, NFL 17-17 at 0:30, NHL 2-2 at 0:40): a 2nd half, a 4th quarter and the rest of the game show no band ("likely BOS 0", "likely BUF 0" gone), as the whole game\'s lines',
+      all.every(x => !x.band && !/likely/.test(x.card)), all.map(x => `${x.pick}: ${x.card}`));
+    const far = run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, [T('2nd Half Total Points', 'Over 112.5', 64), T('2nd Half Spread', 'CLE -1.5', 61, 'CLE')], G('nba', 100, 100, 4, '4th', 4, 0), perB);
+    check('…a 2nd-half line level with 4:00 left keeps its band (as the whole game\'s does)', far.every(x => x.band && /likely/.test(x.card)), far.map(x => `${x.pick}: ${x.card}`));
   });
   done();
 })();
