@@ -17,6 +17,11 @@
 //  3. a panel line a take-back reopened, ended the other way: shown with its ✓ / ✗ — the tab and the Results line count the same lines;
 //  4. a level game keeps its band where it still holds the final (NFL 17-17 with 12:00 left, NBA 100-100 with 4:00), and the band never
 //     blinks back on as the clock runs down without a score.
+// Round 3 (checks marked "round 3" fail on round 2's script, 5c59948):
+//  1. the moneyline level in the 9th shows no band (its plain band, the inning's rest, said "likely BOS 0" of a game that can't end level);
+//  2+4. a mark Real's take-back undid stays undone (rsReopen): a reopened line that later wins the way it was marked stays on the tab with
+//     its ✓, in Top picks, and is graded; a /light behind Real's live store is no take-back;
+//  3. tickCalm hides a level line's band where a redraw's test would drop it (lvc), never narrowing it to "likely BOS 0" between redraws.
 //   node tests/v129_final_unit.js        (V129_FILE=<an older copy of the script> runs the same checks on it)
 const { load, check, done } = require('./_script');
 const FX = require('./_extclock_fixtures.json');
@@ -92,7 +97,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       check('…the moneyline level in the bottom 10th: its price as before (73.5%), its projection the Projections tab\'s Final (BOS +0.32, never +1.100)', Math.abs(st.p - 0.735) < 0.002 && Math.abs(st.nums.more - fin) < 0.01, { p: st.p, more: st.nums.more, fin }); }
     { const g = G(3, 3, 9, 'Bot 9th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, null]]) });
       const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, rec, g, []);
-      check('…in the 9th, where the game\'s outcomes would give another price than the moneyline\'s own, its band and projection stay its own (as before)', st.nums.spread && st.nums.spread.d !== 'b' && Math.abs(st.nums.more - 0.0667) < 0.001, { d: st.nums.spread && st.nums.spread.d, more: st.nums.more }); }
+      check('…in the 9th, where the game\'s outcomes would give another price than the moneyline\'s own, its projection stays its own (as before) — and, round 3, no band (its plain band is the inning\'s rest, which a level game never ends on)', !st.nums.spread && Math.abs(st.nums.more - 0.0667) < 0.001, { d: st.nums.spread && st.nums.spread.d, more: st.nums.more }); }
     // round 2: by the state, never by two prices meeting — close projections make the game's outcomes give the plain price by chance at the
     // top of the 9th and at "End 9th" (the walk-off doesn't change who wins over a whole inning): the band and projection jumped half a run
     for (const pp of [{ away: 4.5, home: 4.4 }, { away: 4.2, home: 4.2 }]) {
@@ -102,6 +107,19 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
         const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, r2, g, []); return { pn, d: st.nums.spread && st.nums.spread.d, more: +st.nums.more.toFixed(4), p: +st.p.toFixed(4) };
       });
       check(`…round 2: a level 9th, projected ${pp.away}-${pp.home}: the moneyline's band and projection the same every half-inning ("End 9th" too) — its own, never the game's outcomes in one half and its own in the next`, seen.every(x => x.d !== 'b' && x.more === seen[0].more && x.p === seen[0].p), seen);
+    }
+    // round 3: the moneyline level in the 9th showed its plain band — the rest of the inning, which a level game is never decided by:
+    // "likely BOS 0" (a second look projecting 3.6-3.6), "likely BOS −1 to 0" (4.6-4.4). No band there, every half-inning; its price and
+    // projection as before (1.28's), the run line on the same side keeps its own band (the game's outcomes)
+    for (const [pp, live, fr] of [[{ away: 3.6, home: 3.6 }, { away: 2, home: 2, period: 'Bot 5th', pnum: 5 }, 0.5], [{ away: 4.6, home: 4.4 }, { away: 3, home: 3, period: 'Top 6th', pnum: 6 }, 0.45], [{ away: 4.2, home: 4.2 }, { away: 3, home: 3, period: 'Top 6th', pnum: 6 }, 0.45]]) {
+      const r9 = { ...rec, live, frac: fr, fracRaw: fr, pred: { ...rec.pred, projected_points: pp, period_points: [] } };
+      const seen = [['Top 9th', [...per8, [9, null, null]]], ['Mid 9th', [...per8, [9, 0, null]]], ['Bot 9th', [...per8, [9, 0, null]]], ['End 9th', [...per8, [9, 0, 0]]]].map(([pn, per]) => {
+        const g = G(3, 3, 9, pn); Object.assign(S.cur, { game: g, livePeriods: rows(per) });
+        const ml = tp('Moneyline', 'BOS', 'BOS'), st = S.trackPick(ml, false, r9, g, []), rl = tp('Run Line', 'BOS -1.5', 'BOS'), sr = S.trackPick(rl, false, r9, g, []);
+        return { pn, card: txt(S.trackHtml(ml, false, r9, { ...st, done: null })).replace(/^.*Live:/, 'Live:'), band: !!st.nums.spread, p: +st.p.toFixed(4), more: +st.nums.more.toFixed(4), rl: !!(sr.nums && sr.nums.spread) };
+      });
+      check(`…round 3: a level 9th (3-3), read at ${live.period} projecting ${pp.away}-${pp.home}: the moneyline shows no band any half-inning — never "likely BOS 0" — its price and projection the same every half-inning; the run line keeps its band`,
+        seen.every(x => !x.band && !/likely/.test(x.card) && x.p === seen[0].p && x.more === seen[0].more && x.rl), seen.map(x => `${x.pn}: ${x.card}${x.rl ? ' | run line banded' : ''}`));
     }
     { // a reading made in the top of the 10th, level, nothing scored since: its own view of the extra innings (xiView), which the plain price doesn't read
       const r3 = { ...rec, live: { away: 3, home: 3, period: 'Top 10th', pnum: 10 }, frac: 0.1111, fracRaw: 0.1111, pred: { ...rec.pred, projected_points: { away: 3.9, home: 4.3 }, period_points: [] } };
@@ -142,6 +160,56 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const gen2 = JSON.parse(JSON.stringify(gen)); delete gen2.settledInRead; gen2.team[0].alt_read_settled = 'won';
     const gr2 = R.gradeGen({ ...rec, gen: gen2 }, 'nhl', nhl(5, 1, 3, 0, 0, 'final'), box(), true);
     check('…a line whose mark the final bears out (5-1) is left out of the grading, as before (nothing to grade: no row)', gr2 == null, gr2);
+  });
+
+  // ── 3b (round 3). a mark a take-back undid stays undone ─────────────────────────────────────────────────────────────────────────────
+  await sec('3b. a mark a take-back undid stays undone', async () => {
+    const BOS = { id: 1, key: 'BOS', name: 'Bruins' }, TOR = { id: 2, key: 'TOR', name: 'Maple Leafs' }, KEY = 'pred:nhl:501:live';
+    const nhl = (a, h, period, min, sec = 0, status = 'inprogress') => ({ id: 501, sport: 'nhl', season: 2026, status, isClosed: status === 'final', awayTeamId: 1, homeTeamId: 2, awayTeam: BOS, homeTeam: TOR,
+      dateTime: new Date(Date.now() - 90 * 60000).toISOString(), period, periodName: ['', '1st', '2nd', '3rd'][period], timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h });
+    const box = (a3 = 0) => ({ playerBoxScores: [], gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', awayTeamScore: 2, homeTeamScore: 1 }, { label: '3rd', awayTeamScore: a3, homeTeamScore: 0 }], teamBoxScores: [] }, stats: { injuries: [] } });
+    const st = { game: nhl(4, 1, 3, 13, 30), box: box(1) };
+    const fetch = async url => { const pth = new URL(url).pathname, body = /\/light$/.test(pth) ? { game: { ...st.game } } : /\/stats$/.test(pth) ? st.box : {};
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
+    // a reading made at 3-1 with 15:00 left; a BOS goal heard while Claude read (4-1 at 13:30) settles Claude's Over 4.5 and the panel's alt Over 4.5
+    const tab = async () => {
+      const store = {}, R = load(['readSettled', 'cur', 'genHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack'], store,
+        { ...FILE, fetch, setTimeout: fn => setTimeout(fn, 0), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+      Object.assign(store, { settings: { minConf: 60, learn: false, auto: false, apiKey: 'sk-ant-test' } });
+      await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a read: the panel can read)
+      const g0 = nhl(3, 1, 3, 15, 0);
+      const pred = { projected_points: { away: 3.9, home: 1.8 }, period_points: [], team_picks: [{ market: 'Total Goals', pick: 'Over 4.5', confidence: 72, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] };
+      const gen = { v: 1, bar: 60, team: [{ gen: 1, market: 'Total Goals', pick: 'Over 5.5', confidence: 41, alt_pick: 'Over 4.5', alt_confidence: 75, team: 'game', counts: 'score', reason: 'From 3.9-1.8' },
+        { gen: 1, market: 'TOR Team Total', pick: 'Under 2.5', confidence: 80, team: 'TOR', counts: 'score', reason: 'From 1.8' }], props: [] };
+      const rec = { at: Date.now() - 60000, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: { a: ['BOS', 'Bruins'], h: ['TOR', 'Maple Leafs'] }, live: { away: 3, home: 1, period: '3rd', pnum: 3, clock: '15:00' }, fracRaw: 0.25, frac: 0.25, bar: 60, pred, gen };
+      Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', watch: { id: 501, sport: 'nhl' }, game: nhl(4, 1, 3, 13, 30), gameAt: Date.now(), boxAt: Date.now(), liveBox: [], livePeriods: box(1).gameBoxScore.periods, liveTeamBox: [] });
+      R.readSettled(pred, gen, { recNow: rec, gameNow: g0, now: g0, readAt: Date.now() - 120000, data: { stats: box() }, lend: fn => fn() });
+      store[KEY] = JSON.parse(JSON.stringify(rec)); // (saved as made)
+      Object.assign(R.cur, { data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done' });
+      return { R, store, rec, pred, gen };
+    };
+    const marks = r => [r.pred.team_picks[0].read_settled || '-', r.gen.team[0].alt_read_settled || '-'].join('/');
+    { const { R, store, rec, pred, gen } = await tab();
+      check('3b. round 3: marked while read (4-1): Claude\'s Over 4.5 and the panel\'s alt Over 4.5 held (out of Top picks and the tab), saved with their marks', marks(rec) === 'won/won' && marks(store[KEY]) === 'won/won' && !R.topPicks(pred, 5, rec).length, marks(store[KEY]));
+      R.storeGame(nhl(4, 1, 3, 13, 10)); R.storeGame(nhl(3, 1, 3, 13, 40)); // (Real's store: the goal taken back, its clock put back)
+      check('…Real\'s store takes the goal back (3-1): both marks let go — on screen and in the saved reading (one write)', R.cur.game.awayTeamScore === 3 && marks(rec) === '-/-' && marks(store[KEY]) === '-/-' && R.rsBack.key === 'nhl:501', { mem: marks(rec), saved: marks(store[KEY]) });
+      R.storeGame(nhl(4, 1, 3, 6, 0)); st.game = nhl(4, 1, 3, 6, 0); // (a real BOS goal later: 4-1 — the same way the lines were marked)
+      const tabTxt = txt(R.genHtml(rec, false));
+      check('…a later real goal (4-1) wins the reopened lines the way they were marked: the panel\'s line stays on the tab with its ✓, Claude\'s pick stays in Top picks, and no "settled while this reading was being made"',
+        /✓ panel's line Total Goals · alt Over 4\.5/.test(tabTxt) && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec), { tab: tabTxt.slice(0, 220), top: R.topPicks(pred, 5, rec).map(x => x.t.pick) });
+      const fin = nhl(4, 1, 3, 0, 0, 'final'), gr = R.gradeGen(store[KEY], 'nhl', fin, box(1), true), tal = gr ? R.genTally(gr) : null;
+      check('…and at the 4-1 final the saved reading grades it (won) beside the never-marked TOR Under 2.5 — the Results line counts the line the tab showed', !!gr && gr.rows.length === 2 && gr.rows.every(r => r.done === 'won') && tal.w === 2, gr); }
+    { // a read going down while Real's live store still has the goal is no take-back (a /light a moment behind the store)
+      const { R, store, rec } = await tab();
+      R.storeGame(nhl(4, 1, 3, 13, 20)); R.storeGame(nhl(4, 1, 3, 13, 10)); // (the store alive, the goal in it)
+      st.game = nhl(3, 1, 3, 13, 5); await R.liveCheck();
+      const stale = marks(rec), staleSaved = marks(store[KEY]), shown = `${R.cur.game.awayTeamScore}-${R.cur.game.homeTeamScore}`;
+      st.game = nhl(4, 1, 3, 12, 0); await R.liveCheck();
+      check('…round 3: a live check\'s /light behind Real\'s live store (3-1 while the store has 4-1) lets no mark go; the next read (4-1) holds them as before', shown === '3-1' && R.rsBack.key === '' && stale === 'won/won' && staleSaved === 'won/won' && marks(rec) === 'won/won' && R.rsLine(rec.gen.team[0], false, true, rec) === true, { shown, stale, staleSaved, after: marks(rec) }); }
+    { // no live store: a read going down is Real's take-back
+      const { R, store, rec } = await tab();
+      st.game = nhl(3, 1, 3, 13, 0); await R.liveCheck();
+      check('…round 3: with no live store, a live check whose /light goes down (4-1 → 3-1) is Real\'s take-back: the marks are let go, on screen and saved', R.cur.game.awayTeamScore === 3 && marks(rec) === '-/-' && marks(store[KEY]) === '-/-', { mem: marks(rec), saved: marks(store[KEY]) }); }
   });
 
   // ── 4. level late in regulation: no band that states a range the game can't end in ────────────────────────────────────────────────────
@@ -194,6 +262,38 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const blink = [...run('nfl', NF, G('nfl', 10, 7, 3, '3rd', 9, 0), { away: 24, home: 25 }, nflPicks(), 17, 4, 15, perF, 480), ...run('nfl', NF, G('nfl', 3, 3, 2, '2nd', 2, 0), { away: 20, home: 27 }, nflPicks(), 3, 4, 15, perF, 480),
       ...run('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, nbaPicks(), 98, 4, 12, perB, 300), ...run('nhl', NH, G('nhl', 1, 3, 2, '2nd', 10, 0), { away: 2.4, home: 3.9 }, nhlPicks(), 3, 3, 20, perN, 300)];
     check('…round 2: a level game as its clock runs down (NFL from 8:00, NBA and NHL from 5:00, 10 s at a time): a band that went never comes back without a score, and none goes before the last 5 minutes', blink.every(x => !x.back && (x.firstGone == null || x.firstGone <= 300)), blink.map(x => `${x.pick}: ${x.seq}`));
+    // round 3: between redraws tickCalm narrows the band with the clock — the band a redraw let through went on to "likely BOS 0" (2-2),
+    // "likely 4" (2-2, a 5th goal certain), NBA "likely CLE 0" until the next live check. Run the script's own tickCalm on the card
+    // trackHtml draws (stand-in nodes from its data): wherever a band shows, a redraw at that clock shows one too; past that it is hidden
+    const C = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'cur', 'tickCalm'], { settings: { minConf: 60 } }, FILE);
+    const sty = () => { const m = new Map(); return { display: '', setProperty: (k, v) => m.set(k, v), getPropertyValue: k => m.get(k) || '' }; };
+    const card = html => { const g = /<span class="lg"([^>]*)>/.exec(html); if (!g) return null;
+      const ds = {}; for (const [, k, v] of g[1].matchAll(/data-([a-z]+)="([^"]*)"/g)) ds[k] = v.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+      const lb = { style: sty() }, lbv = { textContent: (/<span class="lbv">([^<]*)<\/span>/.exec(html) || [])[1] || '', parentElement: lb }, lgb = { style: sty() }, lgd = { style: sty() };
+      const el = { dataset: ds, style: sty(), parentElement: { querySelector: q => (q === '.lbv' ? lbv : null) }, querySelector: q => (q === '.lgb' ? lgb : q === '.lgd' ? lgd : null) };
+      return { el, lb, lbv, root: { querySelectorAll: () => (ds.t === '1' ? [el] : []) } }; };
+    const tick = (sport, names, proj, pick, a, P, pn, per, at) => {
+      const rec = { at: Date.now() - 3 * 3600e3, kind: 'pre', sport, label: 'x', names, pred: { projected_points: proj, team_picks: [pick], player_props: [] } }, k0 = G(sport, 0, 0, 1, '1st', sport === 'nhl' ? 20 : 12, 0);
+      Object.assign(C.cur, { sport, key: `${sport}:5`, game: k0, gameAt: Date.now(), liveBox: null, livePeriods: [], liveTeamBox: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null } });
+      C.tagBets(rec.pred, names, sport); C.stampLive0(rec.pred, rec, { ...k0, fracKnown: 1 }, null);
+      const t = rec.pred.team_picks[0], draw = left => { const g = { ...G(sport, a, a, P, pn, Math.floor(left / 60), left % 60), dateTime: new Date(Date.now() - 2 * 3600e3).toISOString() }; Object.assign(C.cur, { game: g, livePeriods: per, boxAt: Date.now() }); return C.trackHtml(t, false, rec, C.trackPick(t, false, rec, g, null)); };
+      const c = card(draw(at)); if (!c) return { pick: t.pick, at, seq: 'no band at the render', bad: 0, hid: false };
+      let bad = 0, hid = false, seq = `${at}s likely ${c.lbv.textContent}`;
+      for (let run = 5; run <= 60 && at - run >= 0; run += 5) {
+        C.tickCalm(run, c.root); const off = c.el.style.display === 'none' && c.lb.style.display === 'none', redraw = card(draw(at - run)); draw(at);
+        if (!off && !redraw) bad++; if (off) hid = true;
+        seq += ` › ${at - run}s ${off ? '(none)' : `likely ${c.lbv.textContent}`}${!off && !redraw ? ' ← a redraw shows none' : ''}`;
+      }
+      return { pick: t.pick, at, seq, bad, hid };
+    };
+    const NH3 = [{ label: '1st', awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', awayTeamScore: 1, homeTeamScore: 2 }, { label: '3rd', awayTeamScore: 0, homeTeamScore: 0 }], NB4 = [...perB, { label: '4th', awayTeamScore: 23, homeTeamScore: 23 }];
+    const ticks = [tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 150), tick('nhl', NH, { away: 3, home: 3 }, T('Puck Line', 'TOR +1.5', 70, 'TOR'), 2, 3, '3rd', NH3, 150),
+      tick('nhl', NH, { away: 3, home: 3 }, T('Total Goals', 'Over 4.5', 60), 2, 3, '3rd', NH3, 80), tick('nba', NB, { away: 112, home: 114 }, T('Moneyline', 'CLE', 66, 'CLE'), 105, 4, '4th', NB4, 60),
+      tick('nba', NB, { away: 112, home: 114 }, T('Total Points', 'Over 210.5', 60), 105, 4, '4th', NB4, 120)];
+    check('…round 3: between redraws (tickCalm, a minute of clock) a level line\'s band shows only where a redraw at that clock shows one — gone, never narrowed to "likely BOS 0" or "likely 4" at 2-2 (NHL ML and +1.5 from 2:30, Over 4.5 from 1:20; NBA ML from 1:00, the total from 2:00)',
+      ticks.every(x => x.bad === 0 && x.hid) && !ticks.some(x => /likely (BOS|TOR|CLE) 0(?! to)|likely 4(?!–)/.test(x.seq)), ticks.map(x => x.seq));
+    const far = tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 300);
+    check('…a level line far from that point (NHL 2-2 with 5:00 left) keeps its band ticking for the minute, as before', far.bad === 0 && !far.hid && !/none/.test(far.seq), far.seq);
   });
 
   // ── 5. the NHL's CDN: a stale copy served again and again, a frozen origin served fresh, a clock far above Real's ─────────────────────────

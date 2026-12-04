@@ -10107,16 +10107,20 @@ Answer with the JSON object described by the response format.`;
     //  it blinked off at every tying score. Basketball's band is normal: its edges taken unrounded, smooth as the clock runs; football's and
     //  hockey's are whole numbers, and at two times in three the test doesn't flicker as the band's edges step.) what: { team } for a total
     // ('a' / 'h' / null — the game's), { margin: side } for a margin. Memoized: the same state gives every line of a kind the same answer.
+    // (round 3: r — the band tickCalm narrows between redraws is the render's own with the rests scaled by r, the time left against the
+    //  render's (λ×r, sd×√r, as bandOf): the same test at r says where a redraw's test would drop the band it shows — lvlTick)
     const LVL_SPORTS = /^(nhl|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/, LVL_COV = 0.65;
-    const lvlNoBand = what => {
-      if (win || regOnly || settled || otNow || otNext || a !== h || !LVL_SPORTS.test(sport)) return false;
+    const lvlCand = () => !(win || regOnly || settled || otNow || otNext || a !== h || !LVL_SPORTS.test(sport));
+    const lvlNoBand = (what, r0 = 1) => {
+      if (!lvlCand()) return false;
+      const r = Math.max(1e-3, Math.min(1, +r0 || 0)), ra1 = wra * r, rh1 = wrh * r;
       const otF = (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1), tieOk = sport === 'nfl' && !/post/i.test(String(game.seasonType || ''));
-      const key = `${sport}|${tieOk ? 1 : 0}|${pev ? 1 : 0}|${(+wra).toFixed(6)}|${(+wrh).toFixed(6)}|${szA}|${szH}|${otF.toFixed(6)}|${what.margin || ''}|${what.team || ''}|${disc ? '' : `${wsd('mar')}|${wsd('tot')}|${wsd('team')}`}`;
+      const key = `${sport}|${tieOk ? 1 : 0}|${pev ? 1 : 0}|${(+wra).toFixed(6)}|${(+wrh).toFixed(6)}|${szA}|${szH}|${otF.toFixed(6)}|${what.margin || ''}|${what.team || ''}|${disc ? '' : `${wsd('mar')}|${wsd('tot')}|${wsd('team')}`}|${r}`;
       if (lvlMemo.has(key)) return lvlMemo.get(key);
       const put = v => { if (lvlMemo.size >= 400) lvlMemo.clear(); lvlMemo.set(key, v); return v; };
       if (disc) {
-        const DA = [...wda()], DH = [...wdh()];
-        let pL = 0; for (const [x, px] of DA) pL += px * (wdh().get(x) || 0);
+        const mA = r === 1 ? wda() : sideDist(sport, ra1, szA, pev), mH = r === 1 ? wdh() : sideDist(sport, rh1, szH, pev), DA = [...mA], DH = [...mH];
+        let pL = 0; for (const [x, px] of DA) pL += px * (mH.get(x) || 0);
         if (pL <= 0.8 - LVL_COV) return put(false); // (the band holds 8 in 10 of regulation's rest or more: a level end can take no more than its own share off)
         let OT = null; // (football's overtime: [away's points, home's, chance])
         if (sport !== 'nhl') {
@@ -10138,17 +10142,32 @@ Answer with the JSON object described by the response format.`;
         return put(tot > 0 && cov / tot < LVL_COV);
       }
       const BZ = 1.2815516, Pn = (m, sd, l, u) => (u > l ? phi((u - m) / sd) - phi((l - m) / sd) : 0); // (BAND_Z: the band's 10th and 90th, as bandOf draws it)
-      const sdM = wsd('mar'), s5m = learnedSd(sport, 'mar', 0.5); if (!sdM || !s5m) return put(false);
-      const muM = wra - wrh, pL = Pn(muM, sdM, -0.5, 0.5);
+      const sdM0 = wsd('mar'), s5m = learnedSd(sport, 'mar', 0.5); if (!sdM0 || !s5m) return put(false);
+      const sdM = sdM0 * Math.sqrt(r), muM = ra1 - rh1, pL = Pn(muM, sdM, -0.5, 0.5);
       if (what.margin) { // (a level end — within half a point — never stays level: the overtime's own margin, until it isn't level)
         const mu = what.margin === 'a' ? muM : -muM, lo = mu - BZ * sdM, hi = mu + BZ * sdM, l0 = Math.max(lo, -0.5), h0 = Math.min(hi, 0.5);
         const sO = (s5m / Math.SQRT1_2) * Math.sqrt(otF), lO = Pn(0, sO, -0.5, 0.5);
         return put(Pn(mu, sdM, lo, hi) - Pn(mu, sdM, l0, h0) + (pL * (Pn(0, sO, lo, hi) - Pn(0, sO, l0, h0))) / Math.max(1e-9, 1 - lO) < LVL_COV);
       }
-      const which = what.team ? 'team' : 'tot', sd = wsd(which), s5 = learnedSd(sport, which, 0.5); if (!sd || !s5) return put(false);
-      const rest = what.team === 'a' ? wra : what.team === 'h' ? wrh : wra + wrh, lo = rest - BZ * sd, hi = rest + BZ * sd;
+      const which = what.team ? 'team' : 'tot', sd0 = wsd(which), s5 = learnedSd(sport, which, 0.5); if (!sd0 || !s5) return put(false);
+      const sd = sd0 * Math.sqrt(r), rest = what.team === 'a' ? ra1 : what.team === 'h' ? rh1 : ra1 + rh1, lo = rest - BZ * sd, hi = rest + BZ * sd;
       const otM = (TYPICAL_TOTAL[sport] || 0) * otF * (what.team ? 0.5 : 1), sdO = (s5 / Math.SQRT1_2) * Math.sqrt(otF); // (a level end adds an overtime's points)
       return put((1 - pL) * Pn(rest, sd, lo, hi) + pL * Pn(rest + otM, Math.hypot(sd, sdO), lo, hi) < LVL_COV);
+    };
+    // 1.29 final review, round 3 — lvlNoBand decided only at a redraw, and tickCalm narrowed the band it let through between redraws (up to
+    // the live check's minute) to the very range it drops: "likely BOS 0" at 2-2, "likely 4" at 2-2, NBA "likely CLE 0". For a level line
+    // whose band is kept: lvc, the share of the time left at the render under which the same test, on the band tickCalm then draws,
+    // drops it (bisected to 1/512 within the next LVL_AHEAD seconds of clock) — tickCalm hides the band and its gauge there, as a redraw
+    // does; or, where it holds past that, lvf: tickCalm narrows it no further than that (a redraw comes first). Pricing untouched. Asked
+    // only when a gauge is drawn (nums.lvlCut, a function — no number of the tracker's changes, and JSON never carries it).
+    const LVL_AHEAD = 240, q4 = v => Math.round(v * 10000) / 10000;
+    const lvlTick = what => {
+      if (!lvlCand() || !(secs > 0)) return null;
+      const rLo = Math.max(0, (secs - LVL_AHEAD) / secs);
+      if (!lvlNoBand(what, rLo)) return rLo > 0 ? { lvf: q4(rLo) } : null;
+      let lo = rLo, hi = 1;
+      for (let i = 0; i < 9; i++) { const m = (lo + hi) / 2; if (lvlNoBand(what, m)) lo = m; else hi = m; }
+      return { lvc: q4(hi) };
     };
     const isOver = /\bover\b|^o\s?\d/i.test(shown) || rungLine(shown) != null, isUnder = /\bunder\b|^u\s?\d/i.test(shown); // ("70+" is an over at 69.5)
     const cnt = String(t.counts || '').toLowerCase(), tTeam = teamOf(t, names);
@@ -10244,7 +10263,7 @@ Answer with the JSON object described by the response format.`;
       else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
       const need = Math.floor(L - cur2) + 1, lvl9 = runMore ? ` — level in the ${ordN(+game.period)}, at least one more to come` : '';
       return res(p, over ? `${tag}${cur2} so far${lvl9}, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far${lvl9}, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
+        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
     }
     const marginDist = s2 => convDist(s2 === 'a' ? wda() : wdh(), s2 === 'a' ? wdh() : wda(), -1);
     if (/^(the )?(draw|tie)\b(?!\s*no bet)/i.test(shown) && !side(shown)) { // the draw itself ("Draw", "Draw 2nd half")
@@ -10322,11 +10341,15 @@ Answer with the JSON object described by the response format.`;
         xo = true; p = xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0);
         fromX();
       } else if (X && otNow && !X.view && Math.abs(xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0) - p) < 0.005) fromX();
+      // (1.29 final review, round 3: the moneyline level from the 9th on, before extra innings — X there means exactly that state: its price
+      //  and projection stay 1.28's, but its plain band is the rest of the inning, which a level game never ends on — "likely BOS 0", "BOS −1
+      //  to 0" — so no band there, the whole 9th alike (as lvlNoBand in the other sports; a test of its cover would blink half-inning by half-inning))
+      else if (X && !otNow) spreadM = null;
       else spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
-      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}` }); // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
+      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}` }); // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
   }
   /** The picks a saved prediction shows (confident ones, and safer lines standing in for coin flips), as [pick, isProp]. */
   const shownOf = pred => [...sorted(pred?.team_picks).show.map(t => [t, false]), ...sorted(pred?.player_props).show.map(t => [t, true])];
@@ -10876,7 +10899,8 @@ Answer with the JSON object described by the response format.`;
   const r4 = v => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10000) / 10000 : v);
   const calmN = n => ({ ...n, more: r4(+n.more || 0), spread: n.spread ? JSON.parse(JSON.stringify(n.spread, (k, v) => r4(v))) : null });
   /** The data a gauge ticks from (the line's own numbers at the read) — its line's band text ticks with it (the gauge's parent holds both). */
-  const bandData = n => ` data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"`;
+  const bandData = n => { const c = (typeof n.lvlCut === 'function' && n.lvlCut()) || {};
+    return ` data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"${c.lvc > 0 ? ` data-c="${c.lvc}"` : ''}${c.lvf > 0 ? ` data-f="${c.lvf}"` : ''}`; }; // (1.29 final review, round 3: a level line's lvc / lvf — trackPick0's lvlTick)
   /** A line's numbers as the band and gauge use them, and its band at the read — worked out once for the line's text and its gauge (a
    *  football score's band convolves every scoring play to come: a few milliseconds). */
   const calmMemo = new WeakMap();
@@ -10918,10 +10942,16 @@ Answer with the JSON object described by the response format.`;
       if (!k) { // (what the render drew is what is there: nothing is written until it changes)
         const d = el.dataset, v = el.parentElement?.querySelector('.lbv') || null, b = el.querySelector('.lgb'), dot = el.querySelector('.lgd'), pv = (e, p) => String(e?.style?.getPropertyValue?.(p) ?? '').trim();
         let sp = null; try { sp = JSON.parse(d.q || 'null'); } catch { /* none */ }
-        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null }; calmKids.set(el, k); }
+        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null, c: +d.c || 0, f: +d.f || 0, lb: v ? v.parentElement || null : null, hid: false }; calmKids.set(el, k); }
       if (!k.n.spread || !Number.isFinite(k.s)) continue;
       const x = tickAt(k.s, k.n.have, k.n.more, run), r = k.s > 0 ? x.left / k.s : 0, step = k.n.spread.d === 'e' ? 200 : 500, rq = Math.round(r * step) / step; // (a score band of the low-scoring sports convolves its plays: worked out a little less often)
-      if (rq !== k.rq) { k.rq = rq; k.band = bandOf(k.n, rq); }
+      // (1.29 final review, round 3: a level line past the point where a redraw's test would drop its band — lvc — shows none, as a redraw
+      //  then does: never "likely BOS 0" at 2-2 between redraws; lvf — narrowed no further than a redraw's test was run for)
+      const hide = k.c > 0 && rq < k.c;
+      if (hide !== k.hid) { k.hid = hide; for (const e of [el, k.lb]) if (e && e.style) e.style.display = hide ? 'none' : ''; }
+      if (hide) continue;
+      const rb = Math.max(rq, k.f);
+      if (rb !== k.rq) { k.rq = rb; k.band = bandOf(k.n, rb); }
       if (!k.band) continue;
       if (k.v) { const t = bandTxt(k.n, k.band); if (t !== k.t) { k.v.textContent = t; k.t = t; } }
       if (k.b && Number.isFinite(k.a) && Number.isFinite(k.z)) { const x0 = gaugeAt(k.band[0], k.a, k.z), w = gaugeAt(k.band[1], k.a, k.z) - x0, bx = `${gf(x0)}|${gf(w)}`; if (bx !== k.bx) { k.b.style.setProperty('--x', gf(x0)); k.b.style.setProperty('--w', gf(w)); k.bx = bx; } }
@@ -11219,11 +11249,12 @@ Answer with the JSON object described by the response format.`;
     // (1.29) …even with Real's clock put back with it (an offside challenge: the NHL puts the clock back to the offside) — when Real's store
     // itself took the score back (its own previous sighting had it) and the panel still shows it. A store lagging behind a newer read
     // (/light already had the goal, the store's last sighting didn't) is still an old update.
-    const took = tookBack(prevS, o, was);
-    if (old && !took) return;
+    const took = tookBack(prevS, o, was), back = tookBack(prevS, o, prevS); // (back — 1.29 final review, round 3: the store's own sightings took a score back, shown already or not — rsReopen)
+    if (old && !took) { if (back) rsReopen(true); return; }
     storeSeen.at = at; storeSeen.n++;
     if (old) clockRestart(cur.key, +g.period, g, was); // (the clock went back with the score: its estimate starts again from Real's number)
     cur.game = g; cur.gameAt = at; noteObs(g, at, 'store'); markScore(g, at);
+    if (back || rsBack.key === cur.key) rsReopen(back); // (a mark the take-back undid stays undone)
     const scored = ['awayTeamScore', 'homeTeamScore'].some(k => String(g[k]) !== String(was[k]));
     const moved = scored || ['period', 'periodName', 'status'].some(k => String(g[k]) !== String(was[k]));
     if (scored) boxSoon(at); // (1.29: the box the score's lines read follows the score — one read, brought forward)
@@ -11305,6 +11336,7 @@ Answer with the JSON object described by the response format.`;
   const extOffs = {}, extDead = {}; // per source: its rests this session; off for the session
   const extBase = new Map(); // `${sport}:${Real's game id}` → ESPN's baseball situation { at, inning, half, outs, a, h, ra, rh }
   let realScores = { key: '', hist: [] };
+  let rsBack = { key: '', at: 0 }; // (1.29 final review, round 3: when Real last took a score back on the game on screen — rsReopen)
   const extNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   /** The US date (Eastern) of an instant, "2026-12-03" — the scoreboards list games by it. */
   const usDate = ms => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }); } catch { return new Date(ms - 5 * 3600e3).toISOString().slice(0, 10); } };
@@ -12118,6 +12150,42 @@ Answer with the JSON object described by the response format.`;
     const st = liveOf({ ...t, promoted: alt }, isProp, rec);
     return !st || st.done === (alt ? t.alt_read_settled : t.read_settled); // (the tracker can't price it now: kept as marked; 1.29 final review, round 2: done the way it was marked — a line Real's take-back reopened that then ended the other way is a pick like any other, shown with its ✓ / ✗, as gradeGen grades it (mark === fin), never left off the tab while the Results line counts it, nor "won while this reading was being made" for a line that lost)
   };
+  /** 1.29 final review, round 3 — a mark a take-back undid stays undone. rsLine looks at the game on every render, so a line Real's
+   *  take-back reopened that later ended the way it was marked looked never reopened: it left the tab at the moment it won (no ✓), left
+   *  Top picks again, "was settled while this reading was being made", and gradeGen left it out (a reopened line was graded only when it
+   *  ended against its mark). So once Real has taken a score back on the game on screen (back: its own live store's sightings going down —
+   *  storeGame —, or a read going down with no live store to say otherwise — liveCheck), for RS_BACK_MS (the box catches up meanwhile:
+   *  a prop's line reopens with it), each marked line of this game's readings saved before it that the tracker now finds open (or ended
+   *  the other way) loses its mark — in the reading on screen and the saved one (as patchSaved: never a reviewed one, nor one another tab
+   *  is reviewing). From then on it is a pick like any other: on the tab with its ✓ / ✗, in Top picks, graded. A single read going
+   *  down while Real's live store still has the goal is no take-back. No request. */
+  const RS_BACK_MS = 300000, RS_LISTS = [['pred', 'team_picks', false], ['pred', 'player_props', true], ['gen', 'team', false], ['gen', 'props', true]];
+  const scoreDown = (was, g) => !!was && !!g && ((+g.awayTeamScore || 0) < (+was.awayTeamScore || 0) || (+g.homeTeamScore || 0) < (+was.homeTeamScore || 0));
+  function rsReopen(back = false) {
+    try {
+      if (back) rsBack = { key: cur.key, at: Date.now() };
+      if (!cur.game || !cur.watch || !cur.key || rsBack.key !== cur.key || Date.now() - rsBack.at > RS_BACK_MS) return 0;
+      const ck = cacheKey(cur.watch.sport, cur.watch.id); let n = 0;
+      for (const [sl, rec] of Object.entries(cur.preds || {})) {
+        if (!rec || rec.graded || !(rsBack.at > +rec.at) || !(sl in SLOT_KEYS)) continue;
+        const off = [];
+        for (const [o, k, isProp] of RS_LISTS) (Array.isArray(rec[o]?.[k]) ? rec[o][k] : []).forEach((t, i) => {
+          for (const f of ['read_settled', 'alt_read_settled']) {
+            const m = t && t[f]; if (!m) continue;
+            const st = liveOf({ ...t, promoted: f === 'alt_read_settled' }, isProp, rec);
+            if (st && st.done !== m) { delete t[f]; off.push([o, k, i, f, t.market]); }
+          }
+        });
+        if (!off.length) continue;
+        n += off.length;
+        const key = ck + SLOT_KEYS[sl], s = gv(key, null);
+        if (!s || s.graded || leasedElsewhere(s) || +s.at !== +rec.at) continue;
+        for (const [o, k, i, f, mk] of off) { const t = s[o]?.[k]?.[i]; if (t && t.market === mk) delete t[f]; }
+        gsOk(key, s);
+      }
+      return n;
+    } catch (e) { noteOnce('Could not let go of a mark a take-back undid', errLine(e)); return 0; }
+  }
   /** 1.29 — the line a shown row stands for was settled by the score while its reading was being made (readSettled). */
   const rsRow = (t, isProp = !!t?.player, rec) => rsLine(t, isProp, !!t?.promoted, rec);
   /** 1.29 — the one line under the picks about them: how many the score settled while the reading was being made — the lines the rows
@@ -13714,6 +13782,7 @@ Answer with the JSON object described by the response format.`;
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
     if (st) { cur.boxAt = boxAt; boxSeen = { at: boxAt, key, sc, where, settled }; }
     if (st?.playerBoxScores) cur.liveBox = st.playerBoxScores; if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || [];
+    if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     return { at: st ? boxAt : 0 };
   }
   /* 1.29 — the box after a pushed score. Real's live store shows a goal the moment it is scored, but the lines that read the box (the
@@ -13810,6 +13879,7 @@ Answer with the JSON object described by the response format.`;
       if (!game || !cur.watch || cur.watch.id !== watch.id || game.id !== cur.watch.id) { render(); return; } // (no answer: the panel says how old its score is)
       const was = cur.game;
       cur.game = game; cur.gameAt = askedAt; markScore(game, askedAt);
+      rsReopen(scoreDown(was, game) && !storeAlive()); // (1.29 final review, round 3: a score gone down with no live store to say otherwise is Real's take-back — a mark it undid stays undone)
       settleOpen(cur.key, game); // (1.28 review: before anything automatic is decided)
       if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) render(); // a score: show it at once, before the box score is read
       if (isEnded(game)) { if (!busy && (playedOut(game) || !was || !isEnded(was))) run(false); render(); return; } // (still stopped: nothing new to do)
