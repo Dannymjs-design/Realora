@@ -10,6 +10,10 @@
 //      panel's own lines settled then are left out; the tiles show ✓ / ✗ live too
 //   6. every step of an in-game reading prices on the moment's own box (a box the live check read meanwhile never leaks in)
 //   7. Edge gets an in-game reading's moment as its read time
+//   review: a score update that crossed halfway is no halftime look; nearHalf by the sport's own halfway (baseball's 6th; none for tennis);
+//      another tab's reading of the stage this one began as stops it; the LIVE line's score only with its box; a score update whose goal was
+//      taken back while it gathered stops; a panel line shown as its open safer line is kept; the marks are kept out of the review, let go
+//      when a score is taken back, and a settled safer line is counted in the line under the picks
 const { load, check, done } = require('./_script');
 
 const realNow = Date.now;
@@ -20,7 +24,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const NAMES = ['run', 'cur', 'view', 'settings', 'wrappedFetch', 'liveCheck', 'lateNoAuto', 'nearHalf', 'halfCovered', 'realHalf', 'pastHalfway', 'watchMode', 'headHtml', 'predHtml',
-  'movedSince', 'edgeSummary', 'readSettled', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool'];
+  'movedSince', 'edgeSummary', 'readSettled', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool', 'withRefs', 'genHtml', 'halfFracOf'];
 const BASE = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true } };
 
 // ---- NHL: BOS @ TOR
@@ -92,9 +96,18 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
       R.NEAR_HALF === 0.58 && R.nearHalf(r('live', 0.56)) && R.nearHalf(r('live', 0.58)) && !R.nearHalf(r('live', 0.62)) && !R.nearHalf(r('live', 0.56, { trigger: 'score' })) && !R.nearHalf({ kind: 'pre', live: null, fracRaw: 1 }),
       [R.nearHalf(r('live', 0.56)), R.nearHalf(r('live', 0.62)), R.nearHalf(r('live', 0.56, { trigger: 'score' }))]);
     const P0 = { pre: { at: 1, kind: 'pre', live: null, fracRaw: 1 }, live: null, half: null, live2: null };
-    check('halfCovered: a reading whose moment was past halfway (any slot — a score update that crossed it too) or the newest one near it covers the look; one made at 0.70 doesn\'t',
-      R.halfCovered({ ...P0, live2: r('live2', 0.49, { atHalf: true, trigger: 'score' }) }) && R.halfCovered({ ...P0, live: r('live', 0.55) }) && !R.halfCovered({ ...P0, live: r('live', 0.7) }) && !R.halfCovered(P0),
-      [R.halfCovered({ ...P0, live2: r('live2', 0.49, { atHalf: true, trigger: 'score' }) }), R.halfCovered({ ...P0, live: r('live', 0.55) }), R.halfCovered({ ...P0, live: r('live', 0.7) })]);
+    check('halfCovered: a reading made without a trigger whose moment was past halfway (any slot) or the newest one near it covers the look; one made at 0.70 doesn\'t',
+      R.halfCovered({ ...P0, live: r('live', 0.49, { atHalf: true }) }) && R.halfCovered({ ...P0, live: r('live', 0.55) }) && !R.halfCovered({ ...P0, live: r('live', 0.7) }) && !R.halfCovered(P0),
+      [R.halfCovered({ ...P0, live: r('live', 0.49, { atHalf: true }) }), R.halfCovered({ ...P0, live: r('live', 0.55) }), R.halfCovered({ ...P0, live: r('live', 0.7) })]);
+    check('review: …a score / drift update whose read crossed halfway is one of the two extra updates, never the look (a live2 at 0.497 with trigger score covers nothing)',
+      !R.halfCovered({ ...P0, live: r('live', 0.83), live2: r('live2', 0.497, { atHalf: true, trigger: 'score', at: 2000 }) }) && !R.halfCovered({ ...P0, live2: r('live2', 0.45, { atHalf: true, trigger: 'drift' }) }), null);
+    const b = (fracRaw, sport, more = {}) => r('live', fracRaw, { sport, ...more });
+    const rowsH = [['NHL', R.halfFracOf('nhl'), 0.5], ['NBA', R.halfFracOf('nba'), 0.5], ['soccer', R.halfFracOf('soccer'), 0.5], ['MLB (the 6th: 4 of 9 innings left)', +R.halfFracOf('mlb').toFixed(4), 0.4444], ['college baseball', +R.halfFracOf('ncaabb').toFixed(4), 0.4444], ['tennis', R.halfFracOf('tennis'), null], ['UFC', R.halfFracOf('ufc'), null], ['golf', R.halfFracOf('golf'), null]];
+    check('review: halfFracOf — the share left where pastHalfway calls the game past halfway, per sport (none for tennis, UFC, golf)', rowsH.every(([, got, want]) => got === want), rowsH.filter(([, got, want]) => got !== want));
+    const rowsN = [['MLB 4th, outs known (0.611)', R.nearHalf(b(0.611, 'mlb')), false], ['MLB early 5th, outs known (0.556)', R.nearHalf(b(0.556, 'mlb')), false], ['MLB mid 5th (0.5)', R.nearHalf(b(0.5, 'mlb')), true], ['MLB 6th (0.44)', R.nearHalf(b(0.44, 'mlb')), true],
+      ['tennis set 1 (every live tennis reading reads 0.5)', R.nearHalf(b(0.5, 'tennis')), false], ['UFC round 1', R.nearHalf(b(0.5, 'ufc')), false], ['NBA 0.56', R.nearHalf(b(0.56, 'nba')), true], ['NBA 0.62', R.nearHalf(b(0.62, 'nba')), false]];
+    check('review: nearHalf by the sport\'s own halfway — baseball within ~8% of its 6th inning (0.524, not 0.58: a 4th or early-5th inning reading no longer stands in for the look); never tennis, UFC or golf (their fracRaw is 0.5 all match long)',
+      rowsN.every(([, got, want]) => got === want), rowsN.filter(([, got, want]) => got !== want));
     R.cur.key = 'nhl:1'; R.cur.sport = 'nhl'; R.cur.game = nhl(1, 1, 2, 14); R.cur.game.id = 1;
     R.cur.preds = { ...P0, live: r('live', 0.7) };
     const wFar = R.watchMode(R.cur.preds.pre);
@@ -138,7 +151,39 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
       !!u && u.kind === 'live2' && u.trigger === 'score' && u.atHalf === true && S.slot(':live')?.live?.clock === '15:00', { slots: S.slots(), kind: u?.kind, trigger: u?.trigger });
     check('3. the working line names the score Claude reads ("Score changed (1-1 → 3-1)"), not the one the update began at (2-1)', S.C.steps.length >= 2 && S.C.steps.every(s => /^Score changed \(1-1 → 3-1\): /.test(s)), S.C.steps);
     check('…and the panel\'s own score is the refreshed one while Claude reads', S.C.games.every(g => g === '3-1'), S.C.games);
-    check('…the reading made past halfway covers the halftime look (no second full reading follows it)', S.R.halfCovered(S.R.cur.preds), Object.keys(S.R.cur.preds).filter(k => S.R.cur.preds[k]));
+    check('review: …an update is no halftime look: it doesn\'t cover it', !S.R.halfCovered(S.R.cur.preds), Object.keys(S.R.cur.preds).filter(k => S.R.cur.preds[k]));
+    // 4 minutes later the live check makes the halftime second look, as before 1.29 (one of the two extra updates was spent; the look is apart)
+    const c1 = S.C.claude; skew += 240000; S.R.cur.phase = 'done';
+    await S.R.liveCheck(); for (let i = 0; i < 80 && !S.slot(':half'); i++) await sleep(30);
+    check('review: …4 minutes later the live check still makes the halftime look (base made it too; it is not one of the two extra updates)', S.C.claude === c1 + 2 && !!S.slot(':half') && S.R.realHalf(S.slot(':half')), { claude: S.C.claude - c1, slots: S.slots() });
+  }
+  {
+    skew = 0; // review: two tabs — tab B saves its opening 'live' reading (made at 2nd 10:10, near halfway) while this tab's gathering runs past halfway
+    const bRec = () => ({ at: Date.now(), ver: 'test', kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, bar: 60, frac: 0.508, fracRaw: 0.5083, atHalf: false, live: { away: 2, home: 2, period: '2nd', pnum: 2, clock: '10:10' },
+      pred: { projected_points: { away: 3, home: 3 }, winner: { team: 'BOS', win_probability: 52, projected_score: 'BOS 3 - TOR 3' }, team_picks: [], player_props: [] } });
+    const S = nhlTab(n => (n >= 3 ? nhl(2, 2, 2, 9, 50) : nhl(2, 2, 2, 10, 40)), { slow: true });
+    await S.open();
+    const iv = setInterval(() => { if (S.C.reads.some(p => /\/players$/.test(p)) && !S.st['pred:nhl:501:live']) S.st['pred:nhl:501:live'] = bRec(); }, 1);
+    await S.R.run(false); clearInterval(iv);
+    check('review: another tab\'s reading of the stage this one began as (live), saved while this one gathered past halfway, stands — this tab pays for no second reading of nearly the same moment',
+      S.C.claude === 0 && S.slots().join(',') === 'pred:nhl:501:live' && !S.slot(':half'), { claude: S.C.claude, slots: S.slots() });
+  }
+  {
+    skew = 0; // review: a score update (1-1 → 2-1) whose refresh read 3-1 but whose box didn't come back in the 8 s: Claude reads collect's 2-1
+    const S = nhlTab(n => (n >= 3 ? nhl(3, 1, 2, 12, 0) : nhl(2, 1, 2, 12, 40)), { slow: true, boxAt: n => (n >= 3 ? null : nhlBox(2, 1)), store: { 'pred:nhl:501:live': oldRec('live', { away: 1, home: 1, period: '2nd', pnum: 2, clock: '16:00' }) } });
+    await S.open(); await S.R.run(false, { kind: 'half', rerun: true, reason: 'score', from: '1-1' });
+    check('review: the refresh\'s score without its box isn\'t taken — the LIVE line stays on the score Claude reads (2-1), as the working line says',
+      S.C.claude === 2 && S.C.games.every(g => g === '2-1') && S.C.steps.every(s => /^Score changed \(1-1 → 2-1\): /.test(s)) && S.slot(':live2') == null && S.slot(':live')?.trigger === 'score' && S.slot(':live')?.live?.away === 2,
+      { games: S.C.games, steps: S.C.steps, slots: S.slots() });
+  }
+  {
+    skew = 0; // review: a score update (1-1 → 2-1) whose goal Real took back while it gathered (the refresh reads 1-1 with its box)
+    const was = oldRec('live', { away: 1, home: 1, period: '2nd', pnum: 2, clock: '16:00' });
+    const S = nhlTab(n => (n >= 3 ? nhl(1, 1, 2, 12, 0) : nhl(2, 1, 2, 12, 40)), { slow: true, boxAt: n => (n >= 3 ? nhlBox(1, 1) : nhlBox(2, 1)), store: { 'pred:nhl:501:live': was } });
+    await S.open(); S.R.cur.preds = { pre: null, live: was, half: null, live2: null }; S.R.cur.data = was;
+    await S.R.run(false, { kind: 'half', rerun: true, reason: 'score', from: '1-1' });
+    check('review: a score update whose score went back to the reading\'s while it gathered (a goal taken back) stops before Claude — no "Score changed (1-1 → 1-1)", nothing paid for, the reading on screen stays',
+      S.C.claude === 0 && S.slots().join(',') === 'pred:nhl:501:live' && S.slot(':live').live.clock === '16:00' && S.R.cur.phase === 'done', { claude: S.C.claude, slots: S.slots(), phase: S.R.cur.phase, step: S.R.cur.step });
   }
 
   // ============ liveCheck: a reading near halfway is the look; the last minutes start nothing ============
@@ -239,6 +284,44 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
       gen.team.length === 2 && !gen.team.some(t => /BOS Team Total/.test(t.market)) && gen.settledInRead === 1 && gen.team[0].confidence === 60, { lines: gen.team.map(t => `${t.market} ${t.pick}`), settledInRead: gen.settledInRead });
     R.cur.gameAt = 500; const p2 = JSON.parse(JSON.stringify(pred)); R.readSettled(p2, null, { recNow: { ...recNow, pred: p2 }, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
     check('…and nothing at all when the tab\'s game was read before the reading\'s moment', p2.team_picks.every(t => !t.read_settled && !t.alt_read_settled), p2.team_picks.map(t => t.read_settled || '-'));
+    // review: a panel line shown as its safer line (its main line under the bar, as most are) whose hidden main line settled — the safer line still open
+    const gen2 = { v: 1, team: [{ gen: 1, market: 'Total Goals', pick: 'Under 4.5', confidence: 52, team: 'game', counts: 'score', alt_pick: 'Under 5.5', alt_confidence: 78, reason: 'r' }], props: [] };
+    R.cur.game = nhl(3, 2, 2, 9, 20); R.cur.gameAt = 2000;
+    const p3 = { ...JSON.parse(JSON.stringify(pred)), projected_points: { away: 3.0, home: 2.2 } };
+    R.readSettled(p3, gen2, { recNow: { ...recNow, pred: p3 }, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
+    check('review: a panel line shown as its open safer line (Under 5.5 at 3-2) stays — only its hidden main line (Under 4.5, lost) is marked, counted as gen.settledInRead',
+      gen2.team.length === 1 && gen2.team[0].alt_pick === 'Under 5.5' && gen2.team[0].read_settled === 'lost' && gen2.settledInRead === 1, { lines: gen2.team.map(t => [t.pick, t.alt_pick, t.read_settled || '-']), settledInRead: gen2.settledInRead });
+    const rg = { at: 5, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, live: { away: 2, home: 1, period: '2nd', pnum: 2, clock: '12:00' }, fracRaw: 0.6, frac: 0.6, bar: 60, pred: p3, gen: gen2 };
+    Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rg, preds: { pre: null, live: rg, half: null, live2: null }, phase: 'done', liveBox: [], livePeriods: [] });
+    const gh = txt(R.genHtml(rg, false));
+    check('…its card says the main line lost while the reading was being made — not "a coin flip"', /Main line Under 4\.5 lost while this reading was being made \(52%\)/.test(gh) && !/Main line Under 4\.5 is a coin flip/.test(gh), gh.slice(0, 300));
+    const gen3 = { v: 1, team: [{ gen: 1, market: 'Total Goals', pick: 'Under 4.5', confidence: 66, team: 'game', counts: 'score', alt_pick: 'Under 5.5', alt_confidence: 78, reason: 'r' }], props: [] };
+    R.readSettled(JSON.parse(JSON.stringify(p3)), gen3, { recNow: { ...recNow, pred: p3 }, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
+    check('…a panel line whose shown main line (66%, over the bar) the score settled is still left out', gen3.team.length === 0 && gen3.settledInRead === 1, gen3);
+  }
+  {
+    // review: the marks are the panel's own — kept out of the review; let go when Real takes the score back; a settled safer line is told under the picks
+    const S = tab({ id: 501, sport: 'nhl', lightAt: () => ({}) }), R = S.R;
+    const mk = () => ({ at: 7, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, live: { away: 2, home: 1, period: '2nd', pnum: 2, clock: '12:00' }, fracRaw: 0.6, frac: 0.6, bar: 60,
+      pred: { winner: { team: 'BOS', win_probability: 70, projected_score: 'BOS 4 - TOR 3' }, projected_points: { away: 3.6, home: 2.6 }, period_points: [], team_picks: [
+        { market: 'Total Goals', pick: 'Over 4.5', confidence: 72, team: 'game', counts: 'score', reason: 'r', against: 'a', read_settled: 'won' },
+        { market: 'TOR Team Total', pick: 'Under 2.5', confidence: 64, team: 'TOR', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } });
+    const rec = mk();
+    const wr = R.withRefs(rec.pred).team_picks[0];
+    check('review: withRefs keeps read_settled / alt_read_settled out of what the review is given (the panel\'s own won / lost)', !('read_settled' in wr) && !('alt_read_settled' in wr) && wr.ref === 'T1', wr);
+    Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', game: nhl(4, 1, 2, 9, 20), liveBox: [], livePeriods: nhlBox(4, 1).gameBoxScore.periods }); R.view.tab = 'team';
+    const tp1 = R.topPicks(rec.pred, 5, rec).map(x => `${x.t.market} ${x.t.pick}`), l1 = (txt(R.predHtml()).match(/\d picks? w[^.]*settled while[^.]*\./) || [''])[0];
+    R.cur.game = nhl(2, 1, 2, 8, 0); R.cur.livePeriods = nhlBox(2, 1).gameBoxScore.periods; // (Real took both goals back: 2-1 at 8:00)
+    const tp2 = R.topPicks(rec.pred, 5, rec).map(x => `${x.t.market} ${x.t.pick}`), body2 = txt(R.predHtml()), l2 = (body2.match(/\d picks? w[^.]*settled while[^.]*\./) || [''])[0], tot2 = (body2.match(/Total (coin flip|[✓✗]? ?(Over|Under) [\d.]+ \d+%)/) || [''])[0];
+    check('review: a pick marked settled while the reading was made is a pick again once Real takes the score back — in Top picks, the Total tile, and no line saying it was settled',
+      !tp1.includes('Total Goals Over 4.5') && /1 pick was settled/.test(l1) && tp2[0] === 'Total Goals Over 4.5' && !l2 && /^Total Over 4\.5 72%/.test(tot2), { before: tp1, line1: l1, after: tp2, line2: l2, tile: tot2 });
+    const other = mk(); other.at = 99; other.label = 'NYR @ NJD';
+    check('…another game\'s reading (the board) keeps its mark as made', !R.boardPool([{ rec: other }]).some(x => x.t.market === 'Total Goals' && !x.alt), R.boardPool([{ rec: other }]).map(x => `${x.t.market} ${x.t.pick}`));
+    // a shown main line still open whose safer line the score settled while the reading was made
+    const r2 = mk(); r2.pred.team_picks[0] = { market: 'Total Goals', pick: 'Over 5.5', confidence: 66, team: 'game', counts: 'score', reason: 'r', against: 'a', alt_pick: 'Over 4.5', alt_confidence: 80, alt_read_settled: 'won' };
+    Object.assign(R.cur, { data: r2, preds: { pre: null, live: r2, half: null, live2: null }, game: nhl(4, 1, 2, 9, 20), livePeriods: nhlBox(4, 1).gameBoxScore.periods });
+    const b3 = txt(R.predHtml()), l3 = (b3.match(/\d (picks?|safer lines?)[^.]*settled while[^.]*\./) || [''])[0];
+    check('review: a shown row\'s safer line settled while the reading was made (Safer: ✓ Over 4.5) is told under the picks too', /^1 safer line was settled while this reading was being made — won \/ lost as shown\.$/.test(l3) && /Safer: ✓/.test(b3), l3 || b3.slice(0, 200));
   }
   {
     // the head tiles show ✓ / ✗ while live (not only once the game is played out)
