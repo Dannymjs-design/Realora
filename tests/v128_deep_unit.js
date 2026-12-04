@@ -45,7 +45,7 @@ function sse(obj, o = {}) {
 const SCRIPT_NAMES = ['readPlan', 'DEEP', 'DEEP_LEAD', 'DEEP_TIMEOUT', 'settings', 'cur', 'view', 'spend', 'sseMessage', 'callClaude', 'claudeJson', 'askClaude', 'inputCostEst',
   'READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'READING_HINT', 'blendCarry', 'tableCheck', 'marginChance', 'collect', '~staticMemo', 'run', 'cancelRead',
   'wrappedFetch', 'predHtml', 'render', 'mount', 'stageGo', 'deepStagesHtml', 'deepWaitHtml', 'deepWorkHtml', 'diag', 'updateLearn', 'getLearn', 'byModeLine', 'recordHtml', 'BGQ',
-  'bgReadOne', 'bgTick', 'bgGet', 'bgLeave', 'bgLeaseOther', '~curRun', '~readsOut', 'realGetRaw', 'learnedSd', 'phi', 'settingsHtml', 'onClick'];
+  'bgReadOne', 'bgTick', 'bgGet', 'bgLeave', 'bgLeaseOther', '~curRun', '~readsOut', 'realGetRaw', 'learnedSd', 'phi', 'settingsHtml', 'onClick', 'cupOf', 'seedPool', 'playedAt'];
 const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '', found: {},
   get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.sets++; this.kids = new Map(); },
   get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); this.sets++; },
@@ -60,7 +60,7 @@ const ALL = [];
  *  its abort) and a stand-in Claude (o.claude(kind, body, R, req): 'read' | 'check' | 'picks'; a streamed call gets its answer as SSE). */
 async function tab(o = {}) {
   const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, ...(o.settings || {}) }, ...(o.store || {}) };
-  const R = { st, fetched: [], events: [], methods: new Set(), flight: 0, maxFlight: 0, maxOut: 0, claude: [], claudeAborted: 0, waits: [], spaced: [], ivs: [], fast: new Set(), hold: o.hold || null, holding: null, release: () => {}, aborted: [], gets: [] };
+  const R = { st, fetched: [], events: [], methods: new Set(), flight: 0, maxFlight: 0, maxOut: 0, claude: [], claudeAborted: 0, waits: [], spaced: [], ivs: [], fast: new Set(), never: new Set(), slow: new Map(), hold: o.hold || null, holding: null, release: () => {}, aborted: [], gets: [] };
   const f = (url, init = {}) => {
     const u = new URL(url), p = u.pathname;
     R.fetched.push(p + u.search); R.events.push('real ' + p + u.search); R.methods.add(init.method || 'GET');
@@ -73,7 +73,7 @@ async function tab(o = {}) {
   // (Real's read spacing — throttle's own wait — moves this file's clock on by the wait, so 2 reads in flight 350 ms apart behave as they
   // would over minutes of reads: the script's nextSlot never runs ahead of the clock. R.spaced: each such wait, in ms.)
   const timers = (fn, ms) => { if (ms > 0 && /\bthrottle\b/.test(new Error().stack || '')) { R.spaced.push(ms); skew += ms; return setTimeout(fn, 1); }
-    if (ms >= 4000) R.waits.push(ms); if (R.fast.has(ms)) return setTimeout(fn, 2); return ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)); };
+    if (ms >= 4000) R.waits.push(ms); if (R.never.has(ms)) return 0; if (R.fast.has(ms)) return setTimeout(fn, 2); if (R.slow.has(ms)) return setTimeout(fn, R.slow.get(ms)); return ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)); }; // (R.never: a wait that never fires; R.slow: one that takes longer)
   const intervals = (fn, ms) => { const h = setInterval(fn, 1e9); h.unref(); R.ivs.push({ fn, ms, h }); return h; }; // (never fires by itself: a test calls fn)
   R.game = o.game || null;
   R.S = load(SCRIPT_NAMES, st, { fetch: f, doc: o.doc, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: timers, setInterval: intervals,
@@ -202,7 +202,7 @@ const bodyOf = c => JSON.parse(c.req.data);
       const r = await R.S.claudeJson(SYS, 'u', SCH, 'hint', 64000, null, deepO);
       const est = R.S.inputCostEst(JSON.parse(R.claude[0].req.data), 'claude-sonnet-5-5');
       check('…a stream cut off on the way: asked again, and its input counted as spent (it may be billed) beside the answer\'s cost', r.json.a === 4 && R.claude.length === 2 && est > 0 && Math.abs(R.S.spend() - (est + r.cost)) < 1e-12, { spend: R.S.spend(), est, cost: r.cost }); }
-    { const R = await tab({ claude: () => ({ __status: 529 }) }); // (the 5 s wait never fires: cancelled during it)
+    { const R = await tab({ claude: () => ({ __status: 529 }) }); R.never = new Set([5000]); // (the 5 s wait never fires: cancelled during it — R.never, so the retry can't go out before the Cancel)
       const ctl = new AbortController(), p = R.S.claudeJson(SYS, 'u', SCH, 'hint', 64000, ctl.signal, deepO).then(() => null, x => x);
       await until(() => R.waits.includes(5000)); ctl.abort();
       const e = await Promise.race([p, sleep(200).then(() => 'still waiting')]);
@@ -318,7 +318,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     const pr = R.S.run(true);
     await until(() => R.claude.length === 1);
     const st = R.S.cur.stages;
-    check('Predict on a game 3 h away: a deep reading — the panel lists its stages, Real\'s data done with its reads counted, Claude reading with a clock', R.S.curRun.plan.deep && st && st.reads > 20 && /Deep pre-game reading — the game starts in [23] h/.test(body.innerHTML) && /✓ Real's data · \d+:\d\d · \d+ reads/.test(body.innerHTML)
+    check('Predict on a game 3 h away: a deep reading — the panel lists its stages, Real\'s data done with its reads counted, Claude reading with a clock', R.S.curRun.plan.deep && st && st.reads > 20 && /Deep pre-game reading — the game starts in [23] h/.test(body.innerHTML.replace(/<[^>]+>/g, '')) && /✓ Real's data · \d+:\d\d · \d+ reads/.test(body.innerHTML)
       && /● Claude reads the game \(no odds\) · <span data-elapsed="\d+">0:0\d<\/span>/.test(body.innerHTML) && /○ Checking the reading's numbers against each other/.test(body.innerHTML) && /○ Picks against the lines/.test(body.innerHTML) && /Usually 6–15 minutes/.test(body.innerHTML), body.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400));
     check('…Real read deeper before Claude: the league\'s recent games (seedPool\'s day lists) read before the first Claude call', R.events.findIndex(e => /^claude/.test(e)) > R.events.findIndex(e => /^real \/games\/nba\/day\//.test(e)) && R.events.some(e => /^real \/games\/nba\/day\//.test(e)), R.events.filter(e => /day|claude/.test(e)).slice(0, 4));
     check('…nothing in the panel\'s words is "undefined", "NaN", "[object Object]" or "null%"', !BAD_WORDS.test(body.innerHTML.replace(/<[^>]+>/g, ' ')));
@@ -328,6 +328,11 @@ const bodyOf = c => JSON.parse(c.req.data);
     const tick = R.ivs.filter(x => x.ms === 1000).pop();
     tick.fn();
     check('…its clock patched in place (2:05), the body not drawn again', el.textContent === '2:05' && body.sets === sets0, { text: el.textContent, draws: body.sets - sets0 });
+    // (wave 3 review) "the game starts in …" counted from the game's start, patched in place too — never the lead frozen when the plan was made
+    const tip = +(/data-until="(\d+)"/.exec(body.innerHTML) || [])[1], el2 = { t: Date.now() + 100 * 60000, textContent: '3 h 20 min', getAttribute() { return String(this.t); } };
+    body.found['[data-until]'] = [el2]; tick.fn();
+    check('…"the game starts in …" is the game\'s own start (data-until), patched in place by the same tick (1 h 40 min left → "1 h 40 min")', tip === Date.parse(R.game.dateTime) && el2.textContent === '1 h 40 min' && body.sets === sets0, { tip, start: Date.parse(R.game.dateTime), text: el2.textContent });
+    body.found['[data-until]'] = [];
     holdRead = false; R.claude[0].req.onload({ status: 200, responseText: sse(OFF()) });
     await pr; await sleep(5);
     const out = R.st['pred:nba:501'];
@@ -486,6 +491,112 @@ const bodyOf = c => JSON.parse(c.req.data);
     st.cur = 'read';
     check('…and while Claude reads: "Claude is thinking (usually 6–15 minutes)"', /Deep pre-game reading · .* · Claude is thinking \(usually 6–15 minutes\)…/.test(S.deepWorkHtml(st).replace(/<[^>]+>/g, '')));
     check('…the wait body: "Deep pre-game reading — the game starts in 3 h 12 min, so the panel takes its time." and no bad words', /Deep pre-game reading — the game starts in 3 h 12 min, so the panel takes its time\./.test(S.deepWaitHtml(st)) && !BAD_WORDS.test(S.deepWaitHtml(st).replace(/<[^>]+>/g, ' '))); }
+
+  // ---- 14. the wave 3 review's fixes
+  { const S = (await tab()).S, sum = (rows, s) => +rows.reduce((n, x) => n + x[s], 0).toFixed(2);
+    // the part being played keeps what is already in it: only its rest scales (soccer 40', ARS 1-0; the 'lucky' cap took the blend to 1.79-0.59)
+    const SA = { a: ['ARS', 'Arsenal'], h: ['CHE', 'Chelsea'] };
+    const g40 = { id: 9, sport: 'soccer', status: 'inprogress', period: 1, periodName: '1st Half', timeRemainingMinutes: 40, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2 };
+    const s1 = { claude_points: { away: 2.0, home: 0.8 }, projected_points: { away: 1.79, home: 0.59 }, period_points: [{ period: '1st Half', away: 1.1, home: 0.1 }, { period: '2nd Half', away: 0.9, home: 0.7 }], winner: { team: 'Arsenal', win_probability: 80 }, market_reads: [] };
+    S.blendCarry(s1, { sport: 'soccer', names: SA, game: g40, live: true });
+    const [h1, h2] = s1.period_points;
+    check('blendCarry in-game: the half being played keeps the goal already in it (ARS 1-0 at 40\': H1 1.08-0.07, never under 1) — only what is still to come scales; the halves add up to 1.79-0.59', h1.away === 1.08 && h1.home === 0.07 && h2.away === 0.71 && h2.home === 0.52 && sum(s1.period_points, 'away') === 1.79 && sum(s1.period_points, 'home') === 0.59, s1.period_points);
+    const n3 = { claude_points: { away: 108, home: 116 }, projected_points: { away: 100, home: 112 }, period_points: [{ period: 'Q1', away: 25, home: 27 }, { period: 'Q2', away: 27, home: 30 }, { period: 'Q3', away: 28, home: 30 }, { period: 'Q4', away: 28, home: 29 }], winner: { team: 'Cavaliers', win_probability: 80 }, market_reads: [] };
+    const gq3 = { ...liveGame(1), period: 3, periodName: '3rd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 70, homeTeamScore: 78 };
+    S.blendCarry(n3, { sport: 'nba', names: NAMES, game: gq3, live: true });
+    const q = n3.period_points;
+    check('…basketball, the 3rd with 6:00 left at 70-78: Q3 keeps the 18-21 already in it and only its 10-9 still to come scales with Q4\'s (Q3 25.9-29.1, Q4 22.1-25.9), adding up to 100-112', q[0].away === 25 && q[1].home === 30 && q[2].away === 25.9 && q[2].home === 29.1 && q[3].away === 22.1 && q[3].home === 25.9 && Math.abs(sum(q, 'away') - 100) < 0.25 && Math.abs(sum(q, 'home') - 112) < 0.25, q);
+    // overtime / extra time: regulation is over — nothing in it is rewritten
+    const gOT = { ...liveGame(1), period: 5, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 110 };
+    const ot = { claude_points: { away: 118, home: 115 }, projected_points: { away: 116, home: 113 }, period_points: [{ period: 'Q1', away: 27, home: 26 }, { period: 'Q2', away: 27, home: 28 }, { period: 'Q3', away: 27, home: 27 }, { period: 'Q4', away: 27, home: 27 }, { period: 'OT', away: 10, home: 7 }], winner: { team: 'Pacers', win_probability: 72 }, market_reads: [] };
+    const ot0 = clone(ot.period_points);
+    S.blendCarry(ot, { sport: 'nba', names: NAMES, game: gOT, live: true });
+    const SL = { a: ['LIV', 'Liverpool'], h: ['RMA', 'Real Madrid'] };
+    const gET = { id: 2, sport: 'soccer', status: 'inprogress', period: 3, periodName: 'ET1', timeRemainingMinutes: 100, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 };
+    const et = { claude_points: { away: 1.5, home: 1.4 }, projected_points: { away: 1.3, home: 1.2 }, period_points: [{ period: '1st Half', away: 1, home: 0 }, { period: '2nd Half', away: 0, home: 1 }], winner: { team: 'Liverpool', win_probability: 50 }, market_reads: [{ market: 'Both teams to score', probability: 97 }] };
+    S.blendCarry(et, { sport: 'soccer', names: SL, game: gET, live: true });
+    check('…in overtime the 4th quarter already played is never rewritten (regulation counted as played: playedAt 1), nor in soccer\'s extra time the 2nd half, its 90-minute chances or the winner\'s chance', S.playedAt(gOT, 'nba') === 1 && S.playedAt(gET, 'soccer') === 1 && JSON.stringify(ot.period_points) === JSON.stringify(ot0) && ot.carried.parts === 0
+      && et.period_points[1].away === 0 && et.period_points[1].home === 1 && et.winner.win_probability === 50 && et.market_reads[0].probability === 97 && et.carried.parts === 0, { nba: ot.period_points[3], soccer: et.period_points[1], win: et.winner.win_probability });
+    // tableCheck: no false alarms once regulation is over — its parts can't add up to a final with overtime in it, and overtime isn't a normal margin
+    const NH = { a: ['BOS', 'Bruins'], h: ['TOR', 'Maple Leafs'] }, NF = { a: ['KC', 'Chiefs'], h: ['BUF', 'Bills'] }, NM = { a: ['NYY', 'Yankees'], h: ['BOS', 'Red Sox'] };
+    const otCases = [['nba', NAMES, gOT, { projected_points: { away: 118, home: 115 }, period_points: ot0, winner: { team: 'Pacers', win_probability: 72 } }],
+      ['nhl', NH, { id: 2, sport: 'nhl', status: 'inprogress', period: 4, periodName: 'OT', timeRemainingMinutes: 3, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 2 }, { projected_points: { away: 2.6, home: 2.4 }, period_points: [{ period: 'P1', away: 1, home: 0 }, { period: 'P2', away: 0, home: 1 }, { period: 'P3', away: 1, home: 1 }], winner: { team: 'Bruins', win_probability: 55 } }],
+      ['nfl', NF, { id: 3, sport: 'nfl', status: 'inprogress', period: 5, periodName: 'OT', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 20, homeTeamScore: 20 }, { projected_points: { away: 24, home: 21 }, period_points: [{ period: 'Q1', away: 7, home: 3 }, { period: 'Q2', away: 3, home: 7 }, { period: 'Q3', away: 7, home: 3 }, { period: 'Q4', away: 3, home: 7 }], winner: { team: 'Chiefs', win_probability: 58 } }],
+      ['mlb', NM, { id: 4, sport: 'mlb', status: 'inprogress', period: 10, periodName: 'Top 10th', awayTeamScore: 3, homeTeamScore: 3 }, { projected_points: { away: 4.1, home: 3.6 }, period_points: [{ period: 'First 5 innings', away: 2, home: 2 }, { period: 'Last 4 innings', away: 1, home: 1 }], winner: { team: 'Yankees', win_probability: 56 } }],
+      ['nba', NAMES, { ...liveGame(1), period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 108, homeTeamScore: 108 }, { projected_points: { away: 114, home: 112 }, period_points: ot0.slice(0, 4).map(x => ({ ...x, away: 27, home: 27 })), winner: { team: 'Pacers', win_probability: 62 } }]];
+    const otFa = otCases.map(([sp, nm, g, r]) => [sp, S.tableCheck(r, { sport: sp, names: nm, game: g, live: true })]).filter(([, x]) => x.length);
+    check('tableCheck: consistent in-game readings made in overtime (NBA, NHL, NFL), extra innings (MLB, the 10th) or level at "End 4th" — no "doesn\'t add up"', otFa.length === 0, otFa);
+    check('…but a winner who isn\'t the side projected ahead is still found in overtime', S.tableCheck({ projected_points: { away: 118, home: 115 }, period_points: ot0, winner: { team: 'Cavaliers', win_probability: 55 } }, { sport: 'nba', names: NAMES, game: gOT, live: true }).map(x => x.k).join() === 'winner');
+    // the winner's chance on the probit itself (a rough one flattened 55–75%)
+    const wk = (a, h, wp) => S.tableCheck({ projected_points: { away: a, home: h }, winner: { team: 'Cavaliers', win_probability: wp } }, { sport: 'nba', names: NAMES }).map(x => x.k).join();
+    check('…the winner\'s chance held on the true probit: CLE at 70% on 110-111.6 (~55%) found, as is 72% on 110-112; 61% on 110-111 (~53%) and 49% on 110-110.8 not', wk(110, 111.6, 70) === 'winner %' && wk(110, 112, 72) === 'winner %' && wk(110, 111, 61) === '' && wk(110, 110.8, 49) === '', [wk(110, 111.6, 70), wk(110, 112, 72), wk(110, 111, 61), wk(110, 110.8, 49)]);
+    // a soccer cup tie: the winner's chance may be to go through
+    const cupR = (a, h, team, wp) => ({ projected_points: { away: a, home: h }, winner: { team, win_probability: wp } });
+    const ck = (r, cup) => S.tableCheck(r, { sport: 'soccer', names: SL, cup }).map(x => x.k).join();
+    check('…a soccer cup tie (a knockout stage): the winner\'s chance isn\'t held to the 90 minutes (RMA to go through at 59% on 1.2-1.5); a league match still is; a two-legged tie\'s winner may be the side behind tonight', ck(cupR(1.2, 1.5, 'Real Madrid', 59), 'ko') === '' && ck(cupR(1.2, 1.5, 'Real Madrid', 59), null) === 'winner %'
+      && ck(cupR(1.5, 1.0, 'Real Madrid', 62), 'agg') === '' && ck(cupR(1.5, 1.0, 'Real Madrid', 62), 'ko') === 'winner' && ck(cupR(1.2, 1.5, 'Real Madrid', 59), 'agg') === '');
+    check('…cupOf reads it as the briefing\'s COMPETITION line does: a stage that isn\'t the regular season, a two-legged tie\'s aggregate; never outside soccer', S.cupOf({ stats: { metadata: { stageName: 'Quarter-finals' } } }, {}, 'soccer') === 'ko' && S.cupOf({ stats: { metadata: { stageName: 'Regular Season' } } }, {}, 'soccer') === null
+      && S.cupOf({ stats: { metadata: { stageName: 'Round of 16' } } }, { context: '2nd leg · Agg 1-0' }, 'soccer') === 'agg' && S.cupOf({ stats: { metadata: { stageName: 'Playoffs' } } }, {}, 'nba') === null && S.cupOf({}, {}, 'soccer') === null);
+    check('…and readingSteps hands it to askClaude with the reading\'s moment', /cup: cupOf\(data, now, target\.sport\)/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'))); }
+  { const soc = () => ({ summary: 's', winner: { team: 'Real Madrid', win_probability: 59, projected_score: 'LIV 1.2 - RMA 1.5' }, projected_points: { away: 1.2, home: 1.5 }, period_points: [{ period: 'H1', away: 0.5, home: 0.7 }, { period: 'H2', away: 0.7, home: 0.8 }], team_stats: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], market_reads: [] });
+    const SL = { a: ['LIV', 'Liverpool'], h: ['RMA', 'Real Madrid'] }, res = {};
+    for (const cup of [null, 'ko']) { const R = await tab({ claude: kind => (kind === 'read' ? soc() : READ) }); res[cup || 'league'] = (await R.S.askClaude('B', 'L', 'G', false, 'soccer', () => {}, [], null, [], null, { deep: false, game: preGame(1, 60), names: SL, cup })).checks; }
+    check('…through askClaude: a cup tie\'s plan (cup) spares its winner\'s chance; a league match\'s is still noted', res.league.kinds.join() === 'winner %' && res.ko.found.length === 0, res); }
+  // the learner: a "First look" (an in-game reading saved in the pre slot) is not a standard pre-game reading
+  { const S = (await tab()).S;
+    S.updateLearn('nba', 'pre', { picks: [{ ref: 'W', type: 'winner', result: 'win', confidence: 80 }], scoreErr: { live: true, frac: 0.5, eTot: 3, eMar: 1, eA: 1, eH: 2 } }, { sport: 'nba', bar: 60, live: { away: 50, home: 60, period: '2nd' }, frac: 0.5, fracRaw: 0.5, pred: clone(READ) });
+    S.updateLearn('nba', 'pre', { picks: [{ ref: 'W', type: 'winner', result: 'win', confidence: 70 }], scoreErr: { live: false, frac: 1, eTot: 4, eMar: 1, eA: 2, eH: 2 } }, { sport: 'nba', bar: 60, pred: clone(READ) });
+    const B = S.getLearn('nba').byMode || {};
+    check('L.byMode: a "First look" saved in the pre slot (made in-game) isn\'t counted as a standard pre-game reading; a real pre-game one is', B.std && B.std.n === 1 && B.std.ww === 1 && B.std.tn === 1 && !B.deep, B); }
+  // seedPool: a deep reading's forced seed runs even while another seed runs (that one's games are skipped); an unforced one still gives way
+  { const S = (await tab()).S, aR = [], bR = [], cR = [], day = { games: [{ id: 6001, status: 'final', isClosed: true }, { id: 6002, status: 'final', isClosed: true }] };
+    S.seedPool('nba', { get: p => { aR.push(p); return /momentum$/.test(p) ? new Promise(() => {}) : Promise.resolve(clone(day)); } }); // (the background's, waiting on its first game)
+    await until(() => aR.some(p => /momentum$/.test(p)));
+    await S.seedPool('nba', { force: true, get: p => { bR.push(p); return Promise.resolve(/\/day\//.test(p) ? clone(day) : /momentum$/.test(p) ? { game: { id: 6002, status: 'final' }, momentum: [] } : {}); } });
+    await S.seedPool('nba', { get: p => { cR.push(p); return Promise.resolve(clone(day)); } });
+    check('seedPool: a deep reading\'s forced seed reads the league even while another seed runs (it never returns at once) — skipping the game that one is reading; an unforced seed still gives way', bR.filter(p => /\/games\/nba\/day\//.test(p)).length === 10 && bR.includes('/games/6002/sport/nba/momentum') && !bR.includes('/games/6001/sport/nba/momentum') && cR.length === 0, { b: bR.slice(0, 4), c: cR.length }); }
+  // run(): a game only passed by (left within the 2.5-s settle wait) is never read — not handed to the background, nor noted as left
+  for (const together of [true, false]) {
+    const T = await tab({ game: preGame(911), settings: { together, learn: false, learnAuto: false }, real: p => { const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p); return m ? { game: preGame(+m[1], 200) } : null; }, claude: () => READ });
+    T.slow.set(2500, 150);
+    const pr = T.S.run(false); // (automatic, as when a game page opens)
+    await until(() => T.S.cur.step === 'Getting ready');
+    const plan = T.S.curRun && T.S.curRun.plan;
+    T.st['pred:nba:912'] = { at: Date.now(), pred: clone(READ), sport: 'nba', names: NAMES };
+    Object.assign(T.S.cur, { key: 'nba:912', gameId: 912, watch: { id: 912, sport: 'nba' }, preds: { pre: T.st['pred:nba:912'], live: null, half: null, live2: null } });
+    const pr2 = T.S.run(false);
+    await pr; await pr2; await sleep(5);
+    check(`run(): a deep game left within its 2.5-s settle wait ("Getting ready") — ${together ? 'games starting together on' : 'nothing to finish it'}: not handed to the background, not noted as left, nothing of it read but /light`, plan && plan.deep && T.S.BGQ.left.length === 0 && !kinds(T).includes('A deep reading was left') && T.fetched.filter(p => /\/games\/911\//.test(p) && !/\/light$/.test(p)).length === 0, { left: T.S.BGQ.left, notes: detailsOf(T, 'A deep reading was left') });
+  }
+  // the wait body promises the background finishes a reading only when bgLeave would take it (the budget the background may spend included)
+  for (const [spent, promise] of [[3.1, false], [0.5, true]]) {
+    const T = await tab({ game: preGame(921), settings: { together: true, learn: false, learnAuto: false, dailyBudget: 3 }, real: p => { const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p); return m ? { game: preGame(+m[1], 200) } : null; }, claude: () => READ });
+    T.st.spend = { [today()]: spent };
+    T.hold = /\/games\/921\/sport\/nba\/players$/;
+    const pr = T.S.run(true);
+    await until(() => !!T.holding);
+    const deep = !!(T.S.curRun && T.S.curRun.plan && T.S.curRun.plan.deep), w = T.S.deepWaitHtml(T.S.cur.stages).replace(/<[^>]+>/g, ' ');
+    T.st['pred:nba:922'] = { at: Date.now(), pred: clone(READ), sport: 'nba', names: NAMES };
+    Object.assign(T.S.cur, { key: 'nba:922', gameId: 922, watch: { id: 922, sport: 'nba' }, preds: { pre: T.st['pred:nba:922'], live: null, half: null, live2: null } });
+    const pr2 = T.S.run(false);
+    await pr; await pr2; await sleep(5);
+    check(promise ? '…with the background\'s budget left: "the reading finishes in the background", and it is handed on when you move away'
+      : 'the wait body of a Predict made over the budget (deep regardless): never "finishes in the background" — moving away then drops it (noted), as it says', deep && (promise ? /the reading finishes in the background/.test(w) && T.S.BGQ.left.length === 1 : !/finishes in the background/.test(w) && /once Real's data is in/.test(w) && T.S.BGQ.left.length === 0 && detailsOf(T, 'A deep reading was left').some(x => /budget/.test(x))), { w: w.replace(/\s+/g, ' ').slice(-200), left: T.S.BGQ.left.length });
+  }
+  // a deep reading seeds the league once — before Claude — not again 5 s after
+  for (const deep of [true, false]) {
+    let n = 0;
+    const real = p => { let m;
+      if ((m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p))) return { game: preGame(+m[1], 200) };
+      if (/^\/games\/nba\/day\//.test(p)) return { games: Array.from({ length: 30 }, () => ({ id: 70000 + (n++), sport: 'nba', status: 'final', isClosed: true })) };
+      if ((m = /^\/games\/(\d+)\/sport\/nba\/momentum$/.exec(p))) return { game: { id: +m[1], status: 'final', isClosed: true }, momentum: [] };
+      return null; };
+    const T = await tab({ game: preGame(931), settings: { deep, together: false, learn: false, learnAuto: false }, real, claude: () => READ });
+    await T.S.run(true); await sleep(300);
+    const mom = T.fetched.filter(p => /\/momentum$/.test(p) && !/\/games\/931\//.test(p)).length, days = T.fetched.filter(p => /\/games\/nba\/day\//.test(p)).length, c0 = T.events.findIndex(e => /^claude/.test(e));
+    const before = T.events.slice(0, c0).filter(e => /\/games\/nba\/day\//.test(e)).length;
+    check(deep ? 'a deep reading seeds the league pool once, before Claude (40 games, 2 day lists) — not again 5 s after it is saved' : '…a standard one once, after it is saved (as before)', mom === 40 && days === 2 && before === (deep ? 2 : 0), { mom, days, before });
+  }
 
   const all = ALL.flatMap(R => [...R.methods]);
   check('every stand-in Real here was only ever asked with GET', all.every(m => m === 'GET'), [...new Set(all)]);

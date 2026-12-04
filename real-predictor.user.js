@@ -7080,8 +7080,12 @@ Answer with the JSON object described by the response format.`;
     if (R === 3) return all(['p1', 'p2', 'p3']);
     return null;
   }
-  /** (1.28) How much of regulation an in-game reading's moment had played (0 pre-game). */
-  const playedAt = (game, sport) => { try { return game && isLive(game) ? Math.max(0, Math.min(1, 1 - fracLeftRaw(game, sport))) : 0; } catch { return 0; } };
+  /** (1.28) Regulation over at the reading's moment: overtime, soccer's extra time, extra innings — or level at "End …" with an
+   *  overtime next. Every regulation part is played by then (fracLeftRaw reads overtime's own time left there, and soccer's / baseball's
+   *  fracLeft never goes under 3%). */
+  const regOver = (game, sport) => { try { const P = REG_PERIODS[sport] || 0; return !!(game && isLive(game) && P && (+game.period > P || endState(game, sport) === 'level')); } catch { return false; } };
+  /** (1.28) How much of regulation an in-game reading's moment had played (0 pre-game; all of it once regulation is over — regOver). */
+  const playedAt = (game, sport) => { try { return game && isLive(game) ? (regOver(game, sport) ? 1 : Math.max(0, Math.min(1, 1 - fracLeftRaw(game, sport)))) : 0; } catch { return 0; } };
   /** (1.28) The whole-game yes/no reads the projected goals price on their own (soccer, hockey): over / under a total, both teams to score,
    *  the draw, a named side's clean sheet → the condition on the final score, or null. A part of the game, a count of something else, a
    *  team total, two questions in one or a question about what comes later are left alone. */
@@ -7096,6 +7100,9 @@ Answer with the JSON object described by the response format.`;
     if (k === 'clean sheet / shutout' && /clean sheet/.test(t) && !/to nil|shut|\bno\b|\bnot\b/.test(t)) { const s = sideIn(t, names); return s === 'a' ? (a, h) => h === 0 : s === 'h' ? (a, h) => a === 0 : null; }
     return null;
   }
+  /** (1.28) A soccer cup tie, as the briefing's COMPETITION section tells it (Real's stage name not the regular season, or a two-legged
+   *  tie's aggregate in the game's context): 'agg' (two legs), 'ko' (a knockout or cup stage), else null. d: collect()'s. */
+  const cupOf = (d, game, sport) => { if (sport !== 'soccer') return null; const stage = d?.stats?.metadata?.stageName, cx = String(game?.context || d?.game?.context || ''); return /agg/i.test(cx) ? 'agg' : stage && !/regular/i.test(stage) ? 'ko' : null; };
   /** The winner side's chance from a projected score (pa-ph), as the sport's own maths give it — soccer 3-way in 90 minutes, hockey
    *  regulation plus half the tie (overtime), the rest a normal margin with the learned spread (an in-game one over the time left), or null. */
   function marginChance(side, pa, ph, sport, game) {
@@ -7117,7 +7124,9 @@ Answer with the JSON object described by the response format.`;
    * (1.28) askClaude's blend moves projected_points toward the script's own scoring model; the tables that hang on them used to stay at
    * Claude's own numbers (a soccer reading with its parts adding up to 1.1-1.9 under a 0.86-1.66 projection, and its both-teams-to-score
    * chance priced on the goals it no longer projects). Now: each side's period_points scaled with it (an in-game reading's parts already
-   * played kept as they are — only what is still to come scales), and in the goals sports the whole-game yes/no reads the projected goals
+   * played kept as they are — only what is still to come scales: the part being played keeps what is already in it, the score then less
+   * the parts before it, and only the rest of it moves; nothing in regulation once it is over — overtime, extra time, extra innings — nor
+   * the goals sports' reads and winner there), and in the goals sports the whole-game yes/no reads the projected goals
    * price, and the winner's chance, moved by exactly the blend's difference in their Poisson price (Claude's own departure from Poisson
    * kept; Claude's number kept as raw_probability / claude_win_probability). Never team_stats or players. Writes reading.carried. ctx:
    * { sport, names, game (the reading's moment) }.
@@ -7132,20 +7141,39 @@ Answer with the JSON object described by the response format.`;
     const sc = Array.isArray(ctx.sc) ? ctx.sc : null, game = ctx.game && isLive(ctx.game) ? ctx.game : ctx.live && sc ? { status: 'inprogress', awayTeamScore: sc[0], homeTeamScore: sc[1] } : null;
     const live = !!game || !!ctx.live, f0 = ctx.game && game === ctx.game ? playedAt(game, sport) : 0, dp = POIS_SPORTS.has(sport) ? 100 : 10, rnd = v => Math.round(v * dp) / dp;
     const carried = { parts: 0, reads: [], win: null };
-    // 1) the score by part of the game
+    // 1) the score by part of the game. Only what is still to come scales, by (blended − the score then) ÷ (Claude's − the score then): a
+    //    part already played stands; the part being played keeps what is already in it (the score then less the parts before it — the
+    //    reading's own rows for those) and only its rest moves; one not started moves whole. (A part being played whose start can't be
+    //    placed against the reading's rows is left as written.)
     const rows = (reading.period_points || []).filter(x => x && Number.isFinite(+x.away) && Number.isFinite(+x.home));
     if (rows.length && (!live || game === ctx.game)) {
-      const over = x => { const w = partWin(partOf(x.period), sport); return !!(live && w && w[1] <= f0 + 1e-6); }; // (a part already played: its score stands)
-      const tile = partTiling(rows, sport), done = s => (tile ? tile.filter(over).reduce((n, x) => n + +x[s], 0) : live ? +(s === 'away' ? game.awayTeamScore : game.homeTeamScore) || 0 : 0);
-      const fa = (na - done('away')) / (ca - done('away')), fh = (nh - done('home')) / (ch - done('home'));
-      if (Number.isFinite(fa) && Number.isFinite(fh) && fa > 0 && fh > 0) for (const x of rows) {
-        if (!partWin(partOf(x.period), sport) || over(x)) continue; // (overtime, a set or a part the script can't place: left as written)
-        const a2 = Math.max(0, rnd(+x.away * fa)), h2 = Math.max(0, rnd(+x.home * fh));
+      const win = x => partWin(partOf(x.period), sport), over = x => { const w = win(x); return !!(live && w && w[1] <= f0 + 1e-6); }; // (a part already played: its score stands)
+      const tile = partTiling(rows, sport), S0 = s => (live ? +(s === 'away' ? game.awayTeamScore : game.homeTeamScore) || 0 : 0);
+      const before = (t, s) => { // the score in regulation up to share t: the reading's rows of the parts that end there (null when none do)
+        if (t <= 1e-6) return 0;
+        if (!tile) return null;
+        const end = tile.filter(x => win(x)[1] <= t + 1e-6);
+        return end.length && Math.abs(win(end[end.length - 1])[1] - t) < 1e-6 ? end.reduce((n, x) => n + +x[s], 0) : null;
+      };
+      const g = s => { const c = s === 'away' ? ca : ch, n = s === 'away' ? na : nh, k = (n - S0(s)) / (c - S0(s)); return c - S0(s) > 1e-9 && Number.isFinite(k) && k >= 0 ? k : null; };
+      const k = { away: g('away'), home: g('home') };
+      for (const x of rows) {
+        const w = win(x);
+        if (!w || over(x)) continue; // (overtime, a set or a part the script can't place: left as written)
+        const on = live && w[0] < f0 - 1e-6, nx = {};
+        for (const s of ['away', 'home']) {
+          if (k[s] == null) continue;
+          const b = on ? before(w[0], s) : 0, now = on && b != null ? Math.max(0, S0(s) - b) : 0, v = +x[s];
+          if (b == null || v < now) continue; // (where it started can't be told, or the row is below what is already in it: Claude's own, left)
+          nx[s] = Math.max(0, rnd(now + (v - now) * k[s]));
+        }
+        const a2 = nx.away ?? +x.away, h2 = nx.home ?? +x.home;
         if (a2 !== +x.away || h2 !== +x.home) { x.away = a2; x.home = h2; carried.parts++; }
       }
     }
-    // 2) the goals sports' yes/no reads and the winner's chance: the blend's Poisson difference
-    if (POIS_SPORTS.has(sport) && (!live || game)) {
+    // 2) the goals sports' yes/no reads and the winner's chance: the blend's Poisson difference (not once regulation is over: the 90
+    //    minutes' questions are settled, and overtime / extra time isn't the Poisson of the whole game)
+    if (POIS_SPORTS.has(sport) && (!live || game) && !(game && regOver(game, sport))) {
       const a0 = live ? +game.awayTeamScore || 0 : 0, h0 = live ? +game.homeTeamScore || 0 : 0;
       const rest = (x, s0) => Math.max(0, x - s0), cA = rest(ca, a0), cH = rest(ch, h0), bA = rest(na, a0), bH = rest(nh, h0);
       if (!(live && cA + cH <= 0)) {
@@ -7171,28 +7199,33 @@ Answer with the JSON object described by the response format.`;
   }
   /**
    * (1.28) The reading's numbers held against each other (no model call, no odds): the parts of regulation add up to the final; the winner
-   * is the side projected ahead; the winner's chance fits the projected margin (within 10 points — and 0.3 on the probit scale, so the
-   * tails aren't held to a point); the players listed don't add up to more than their team (only key players are listed: one way only).
-   * market_reads are not held against the projected score here (unit "reads" prices those — stampReads). → [{ k, txt }]. One-on-one
-   * sports: nothing. ctx: { sport, names, game (the reading's moment) }.
+   * is the side projected ahead; the winner's chance fits the projected margin (10 points apart and 0.3 on the probit scale — zOf, the
+   * true one: through the middle that is ~12 points, in the tails less than 10 never counts); the players listed don't add up to more
+   * than their team (only key players are listed: one way only). Once regulation is over at the reading's moment (overtime, extra time,
+   * extra innings, level at "End …"), the parts and the chance aren't held to the projection: regulation's parts can't add up to a final
+   * with overtime in it, and overtime isn't a normal margin. A soccer cup tie (ctx.cup: 'ko' a knockout stage, 'agg' a two-legged tie —
+   * cupOf) may give the winner's chance as the chance to go through: not held to the 90 minutes; in a two-legged tie the winner may be
+   * the side behind tonight. market_reads are not held against the projected score here (unit "reads" prices those — stampReads).
+   * → [{ k, txt }]. One-on-one sports: nothing. ctx: { sport, names, game (the reading's moment), cup }.
    */
   function tableCheck(reading, ctx = {}) {
     const { sport, names } = ctx, out = [], pp = reading?.projected_points || {}, A = +pp.away, H = +pp.home, tol = CHECK_TOL[sport];
     const game = ctx.game && isLive(ctx.game) ? ctx.game : null, noMoment = !!ctx.live && !game; // (an in-game reading without its moment: its chance isn't priced)
     if (!reading || !tol || INDIVIDUAL.has(sport) || !Number.isFinite(A) || !Number.isFinite(H)) return out;
+    const reg = !!game && regOver(game, sport), cup = sport === 'soccer' ? ctx.cup || null : null; // (regulation over at its moment; a soccer cup tie)
     const nf = v => +(+v).toFixed(POIS_SPORTS.has(sport) || REG_PERIODS[sport] === 9 ? 2 : 1), tkA = tkOf(names, 'a'), tkH = tkOf(names, 'h');
     // 1) the parts add up to the whole
-    const tile = partTiling(reading.period_points, sport);
+    const tile = reg ? null : partTiling(reading.period_points, sport);
     if (tile) {
       const sa = tile.reduce((n, x) => n + +x.away, 0), sh = tile.reduce((n, x) => n + +x.home, 0);
       if (Math.abs(sa - A) > tol || Math.abs(sh - H) > tol) out.push({ k: 'parts', txt: `period_points (${tile.map(x => x.period).join(' + ')}) add up to ${tkA} ${nf(sa)} - ${tkH} ${nf(sh)}, projected_points say ${tkA} ${nf(A)} - ${tkH} ${nf(H)}` });
     }
     // 2) the winner is the side projected ahead, and its chance fits the projected margin
     const w = reading.winner || {}, side = sideIn(String(w.team || ''), names), m = H - A;
-    if (side && Math.abs(m) > tol && (side === 'h') !== (m > 0)) out.push({ k: 'winner', txt: `the winner is ${w.team}, but projected_points have ${m > 0 ? tkH : tkA} ahead (${tkA} ${nf(A)} - ${tkH} ${nf(H)})` });
-    else if (side && !noMoment && Number.isFinite(+w.win_probability)) {
+    if (side && cup !== 'agg' && Math.abs(m) > tol && (side === 'h') !== (m > 0)) out.push({ k: 'winner', txt: `the winner is ${w.team}, but projected_points have ${m > 0 ? tkH : tkA} ahead (${tkA} ${nf(A)} - ${tkH} ${nf(H)})` });
+    else if (side && !noMoment && !reg && !cup && Number.isFinite(+w.win_probability)) {
       const q = marginChance(side, A, H, sport, game), given = +w.win_probability;
-      const pr = x => { const c = Math.max(0.005, Math.min(0.995, x)); return Math.sign(c - 0.5) * Math.sqrt(-2 * Math.log(Math.min(c, 1 - c))); }; // (a rough probit, only to spare the tails)
+      const pr = x => zOf(Math.max(0.005, Math.min(0.995, x))); // (the probit itself — a rough one flattened 55–75%, where most winners sit)
       if (q != null && Number.isFinite(q) && Math.abs(given - 100 * q) >= 10 && Math.abs(pr(given / 100) - pr(q)) >= 0.3)
         out.push({ k: 'winner %', txt: `${w.team} to win at ${Math.round(given)}% — the projected score (${tkA} ${nf(A)} - ${tkH} ${nf(H)}) gives about ${Math.round(100 * q)}%${sport === 'soccer' ? ' (in 90 minutes, each side\'s goals independent)' : sport === 'nhl' ? ' (independent goals, half of a tie to each side for overtime)' : ''}` });
     }
@@ -7289,7 +7322,7 @@ Answer with the JSON object described by the response format.`;
     }
     // (1.28) the reading agrees with itself: the blend carried into the tables that hang on the score (blendCarry), then its numbers held
     // against each other (tableCheck) — every reading, no call and no read; a deep one sends what still disagrees back once (checkStep)
-    const cctx = { sport, names: (plan && plan.names) || null, game: (plan && plan.game) || null, live: !!live, sc: (model && model.live && model.live.sc) || null };
+    const cctx = { sport, names: (plan && plan.names) || null, game: (plan && plan.game) || null, live: !!live, sc: (model && model.live && model.live.sc) || null, cup: (plan && plan.cup) || null };
     const checks = { found: [], fixed: 0, left: [], step: deep ? 'none' : null };
     try { blendCarry(reading, cctx); } catch (e) { noteOnce('Could not carry the blend into the reading\'s tables', errLine(e)); }
     let issues = [];
@@ -7948,8 +7981,9 @@ Answer with the JSON object described by the response format.`;
       s.n++; s.tot += sc.eTot * sc.eTot * w; s.totB += sc.eTot; s.mar += sc.eMar * sc.eMar * w; s.marB += sc.eMar; s.nt += 2; s.team += (sc.eA * sc.eA + sc.eH * sc.eH) * w;
     }
     // (1.28) deep and standard pre-game readings apart: graded readings, the winner call, the projected total's miss, the picks the panel showed.
-    // A record only — no confidence is corrected by it.
-    if (kind === 'pre' && saved) {
+    // A record only — no confidence is corrected by it. (A "First look" — a pre-slot reading the game went live under while it was
+    // gathered, saved with its moment — is an in-game reading, as gradeOne grades it: not counted.)
+    if (kind === 'pre' && saved && !saved.live) {
       const m = ((L.byMode ||= {})[saved.deep ? 'deep' : 'std'] ||= { n: 0, ww: 0, wl: 0, tn: 0, tot: 0, sw: 0, sl: 0 });
       m.n++;
       const wp = (g.picks || []).find(p => p && p.type === 'winner' && (p.result === 'win' || p.result === 'loss'));
@@ -10478,10 +10512,13 @@ Answer with the JSON object described by the response format.`;
       return `<div class="stg${done ? ' done' : on ? ' on' : ''}">${done ? '✓' : on ? '●' : '○'} ${esc(STAGE_TXT[k] + more)}${t}${n}${busy}${got}</div>`;
     }).join('') + '</div>';
   }
-  /** The background may finish a deep reading you leave while it gathers (games starting together or learning mode on). */
-  const bgCanFinish = () => !!(setNow('auto') && (setNow('together') || (setNow('learn') && setNow('learnAuto'))));
+  /** The background may finish a deep reading you leave while it gathers: bgLeave's own gate (games starting together or learning mode
+   *  on, automatic readings on, the key, and the budget the background may spend — bgShare's share), read fresh at each draw. */
+  const bgCanFinish = () => { try { return bgGate('left', { sign: false }) === ''; } catch { return false; } };
+  /** How long until the game starts, from its start (st.tip — never frozen at the plan's lead), patched in place by deepTick ([data-until]). */
+  const untilHtml = st => (st.tip ? `<span data-until="${+st.tip}">${esc(leadTxt(st.tip - Date.now()))}</span>` : esc(leadTxt(st.lead)));
   /** The wait body of a deep pre-game reading made with nothing on screen yet. */
-  const deepWaitHtml = st => `<div class="wait"><i></i><div><div>Deep pre-game reading — the game starts in ${esc(leadTxt(st.lead))}, so the panel takes its time.</div>${deepStagesHtml(st)}${st.cur === 'real' && cur.step ? `<div class="small dim">${esc(stepTxt())}…</div>` : ''}<div class="small dim">Usually 6–15 minutes. ${bgCanFinish() ? 'Moving to another game is fine — the reading finishes in the background.' : 'Moving to another game is fine once Real\'s data is in — the reading finishes and is saved. Closing the tab stops it.'}</div></div></div>`;
+  const deepWaitHtml = st => `<div class="wait"><i></i><div><div>Deep pre-game reading — the game starts in ${untilHtml(st)}, so the panel takes its time.</div>${deepStagesHtml(st)}${st.cur === 'real' && cur.step ? `<div class="small dim">${esc(stepTxt())}…</div>` : ''}<div class="small dim">Usually 6–15 minutes. ${bgCanFinish() ? 'Moving to another game is fine — the reading finishes in the background.' : 'Moving to another game is fine once Real\'s data is in — the reading finishes and is saved. Closing the tab stops it.'}</div></div></div>`;
   /** The working line over a reading on screen while a deep one is made. */
   const deepWorkHtml = st => `<div class="working"><i></i><span>Deep pre-game reading · ${elapsedHtml(st.start)} · ${esc(STAGE_NOW[st.cur] || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`;
   let deepT = 0;
@@ -10493,6 +10530,7 @@ Answer with the JSON object described by the response format.`;
         if (!deepNow()) { clearInterval(deepT); deepT = 0; return; }
         if (!ui || !ui.body) return;
         for (const el of ui.body.querySelectorAll('[data-elapsed]')) { const v = mmss(Date.now() - +el.getAttribute('data-elapsed')); if (el.textContent !== v) el.textContent = v; }
+        for (const el of ui.body.querySelectorAll('[data-until]')) { const v = leadTxt(+el.getAttribute('data-until') - Date.now()); if (el.textContent !== v) el.textContent = v; } // (the game's start comes nearer as the reading is made)
         const st = deepNow(), g = st && st.got && st.got.k === st.cur && st.got.kb > 0 ? ` · ${st.got.kb} KB received` : '';
         for (const el of ui.body.querySelectorAll('[data-got]')) if (el.textContent !== g) el.textContent = g; // (only when Tampermonkey hands over a streamed answer as it comes)
       } catch { /* drawn at the next render */ }
@@ -10675,12 +10713,15 @@ Answer with the JSON object described by the response format.`;
 
   /** Builds up the "games in the same spot" pool: reads recent finished league games minute by minute, in the background,
    *  until about 150 games of this sport are saved (at most 40 per run, gently). */
-  let seeding = false;
+  let seeding = 0; const seedNow = new Set(); // (seeds running; the games they are reading)
   /** (1.28) o — a deep pre-game reading seeds the pool before Claude reads, as part of its gathering: `force` (it goes on while that
    *  reading is busy — it is the reading), its `signal` (Cancel), `get` (its read function) and `gap` (DEEP.gap). */
   async function seedPool(sport, o = {}) {
-    if (seeding || INDIVIDUAL.has(sport)) return;
-    seeding = true;
+    // (1.28: a forced seed — a deep reading's own step, in run() or the background — runs even while another seed runs (the background's
+    // waiting in bgGet while this tab gathers, or an older reading's 5-s seed that stops at the first busy check); the games one is reading
+    // are skipped by the other, seedNow. An unforced one still gives way to any seed running.)
+    if ((seeding && !o.force) || INDIVIDUAL.has(sport)) return;
+    seeding++;
     const rd = p => (o.get || realGetRaw)(p, { signal: o.signal || null, ...(o.gap ? { gap: o.gap } : {}) }), busy = () => !o.force && cur.phase === 'busy';
     try {
       if (flowPool(sport).length >= 150) return;
@@ -10691,16 +10732,21 @@ Answer with the JSON object described by the response format.`;
         for (const x of (j?.games || []).filter(isEnded)) {
           if (added >= 40 || busy()) break;
           const had = flowGet(sport, x.id); if (had && !flowStale(had, sport)) continue; // (an old one the regulation fix changes is read again, within the 40)
-          const m = await rd(`/games/${x.id}/sport/${sport}/momentum`);
-          if (!m?.game) continue;
-          let v = flowSummary(m, sport);
-          if (!v) v = periodSummary(await rd(`/games/${x.id}/sport/${sport}/stats`), m.game, sport);
-          flowPut(sport, x.id, v || { none: 1 });
-          added++;
+          const sk = `${sport}:${x.id}`;
+          if (seedNow.has(sk)) continue; // (another seed is reading it right now)
+          seedNow.add(sk);
+          try {
+            const m = await rd(`/games/${x.id}/sport/${sport}/momentum`);
+            if (!m?.game) continue;
+            let v = flowSummary(m, sport);
+            if (!v) v = periodSummary(await rd(`/games/${x.id}/sport/${sport}/stats`), m.game, sport);
+            flowPut(sport, x.id, v || { none: 1 });
+            added++;
+          } finally { seedNow.delete(sk); }
         }
         if (busy()) break; // a prediction needs Real's attention — stop for now
       }
-    } catch { /* it's only a head start */ } finally { seeding = false; }
+    } catch { /* it's only a head start */ } finally { seeding = Math.max(0, seeding - 1); }
   }
 
   /** (1.28) A reading's steps once its game is gathered: the briefing, Claude's two steps, every step after them in run()'s order, the
@@ -10731,7 +10777,7 @@ Answer with the JSON object described by the response format.`;
       return { briefing, now, liveNow, T, recheck, held, lines: linesBrief(data), logs: logsTable(data) };
     });
     // (1.28) o.plan: readPlan's (a deep pre-game reading: more room, more effort, streamed, its numbers checked); o.onStage / o.onProgress: the stage list
-    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), game: now, names: data.names || null, onStage: o.onStage, onProgress: o.onProgress });
+    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), game: now, names: data.names || null, cup: cupOf(data, now, target.sport), onStage: o.onStage, onProgress: o.onProgress });
     if (signal.aborted) return null; // (1.28: a cancelled reading is never saved — what it spent is counted as each call returned)
     return asBg(() => {
       const frac = fracLeft(now, target.sport, liveNow ? data.flow?.now : null), sport = target.sport, sameGame = !bg && cur.key === myKey, names = data.names || null;
@@ -10836,7 +10882,8 @@ Answer with the JSON object described by the response format.`;
     const had = showSaved();
     if (had && !force) { cur.phase = 'done'; render(); }
     // (1.28) readPlan's plan for this reading, once its stage is known; a deep pre-game one still gathering when you move to another game is
-    // handed to the background (leave) — never one you cancelled, never once Claude reads (that carries on and is saved as before)
+    // handed to the background (leave) — never one you cancelled, never once Claude reads (that carries on and is saved as before), and
+    // never one still in its 2.5-s settle wait (a game only passed by is never read — nor noted as left)
     let plan = null, game0 = null, kind0 = null, myStages = null;
     const leave = () => { try { if (plan && plan.deep && kind0 === 'pre' && !signal.aborted && cur.key !== myKey && !(curRun && curRun.my === my && curRun.claude)) bgLeave(target, game0); } catch (e) { noteOnce('A deep reading left could not be handed on', errLine(e)); } };
     try {
@@ -10910,12 +10957,12 @@ Answer with the JSON object described by the response format.`;
       plan = kind === 'pre' ? readPlan(game, { kind, force }) : { deep: false, mode: 'standard', why: 'in-game', lead: 0 };
       game0 = game; kind0 = kind;
       if (curRun && curRun.my === my) curRun.plan = plan;
-      const st = plan.deep ? (myStages = cur.stages = { key: myKey, lead: plan.lead, start: Date.now(), cur: null, at: {}, reads: 0, skip: {}, more: false, retry: null }) : null;
+      const st = plan.deep ? (myStages = cur.stages = { key: myKey, lead: plan.lead, tip: Date.parse(game.dateTime || '') || Date.now() + (+plan.lead || 0), start: Date.now(), cur: null, at: {}, reads: 0, skip: {}, more: false, retry: null }) : null;
       if (st) stageGo(st, 'real');
       if (!force && !atHalf && !opts.rerun) { // wait until you've settled on this game before reading ~50 things from Real
         cur.step = 'Getting ready'; if (!had) render();
         await sleep(2500);
-        if (my !== runToken) { leave(); return; }
+        if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
       }
       const tag = opts.reason === 'score' ? `Score changed (${opts.from} → ${game.awayTeamScore ?? 0}-${game.homeTeamScore ?? 0}): ` : opts.reason === 'drift' ? `Picks moved since the last reading (${opts.from}): ` : kind === 'half' ? 'Halftime update: ' : '';
       if (had) { cur.phase = 'busy'; cur.step = tag ? tag + 'reading the game so far' : 'Updating'; render(); }
@@ -10924,9 +10971,11 @@ Answer with the JSON object described by the response format.`;
       const data = await collect(target.id, target.sport, s => { if (my === runToken) { cur.step = tag + s; render(); } }, { signal, get, plan });
       if (my !== runToken) { leave(); return; }
       if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; if (curRun && curRun.my === my) curRun.plan = plan; cur.stages = null; } // (it started while it was gathered: never a deep in-game reading)
+      let seeded = false;
       if (plan.deep && !data.ended) { // (1.28) a deep reading seeds the league pool before Claude reads (seedPool runs after a standard one)
         cur.step = 'Reading recent games across the league for the league-wide numbers'; render();
         await seedPool(target.sport, { force: true, signal, get: (p, o) => (my !== runToken ? Promise.reject(cancelErr()) : get(p, o)), gap: DEEP.gap }); // (another game opened meanwhile: it stops at its next read)
+        seeded = true;
         if (signal.aborted) throw cancelErr();
         if (my !== runToken) { leave(); return; }
       }
@@ -10970,7 +11019,7 @@ Answer with the JSON object described by the response format.`;
       cur.preds[kind] = out; view.which = kind;
       showSaved(); cur.phase = 'done'; if (!had || !view.userTab || view.tab === 'results') view.tab = 'team'; render();
       if (liveG) setTimeout(liveCheck, 1500); // the read took a minute: bring the score and the live lines up to date right away
-      if (kind === 'pre') { setTimeout(() => seedPool(target.sport), 5000); bgKick(); } // (1.28: and the games starting with it, in the background)
+      if (kind === 'pre') { if (!seeded) setTimeout(() => seedPool(target.sport), 5000); bgKick(); } // (1.28: and the games starting with it, in the background; a deep reading seeded before Claude — not again)
     } catch (err) {
       if (my !== runToken) { if (isCancel(err)) { leave(); render(); } return; } // (1.28: cancelled — drawn once more for today's spend, which the aborted call's estimate reaches only now; a deep reading superseded while it gathered: handed on)
       const m = String(err && err.message || err);
