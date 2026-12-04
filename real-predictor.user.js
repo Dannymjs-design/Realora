@@ -10805,6 +10805,10 @@ Answer with the JSON object described by the response format.`;
    * every half second while it is on screen, without a request. Beside the page, the listener in the page does the same and sends what
    * changed. Counted as Real's clock only while it changes (signed out Real pushes nothing). */
   let gameStoreFn = null, gameStoreTried = 0, storeSeen = { at: 0, n: 0, last: '', key: '' }, lastClockRead = 0;
+  /* (1.29 re-check) when the panel first showed the score it shows now — the store's push, the live check's /light, the clock read; any
+   * other way (run()'s reads) is marked at the next box read, later than it was (never a box called settled too soon). boxStill asks it. */
+  let scoreMark = { key: '', sc: '', at: 0 };
+  function markScore(g, at = Date.now()) { if (!g) return; const sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`; if (scoreMark.key !== cur.key || scoreMark.sc !== sc) scoreMark = { key: cur.key, sc, at }; }
   const STORE_FIELDS = ['period', 'periodName', 'timeRemainingMinutes', 'timeRemainingSeconds', 'clockDecimal', 'status', 'awayTeamScore', 'homeTeamScore', 'isClosed', 'gameEndDateTime'];
   const pickGame = g => { if (!g) return null; const o = {}; for (const k of STORE_FIELDS) { try { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } catch { /* a getter */ } } try { const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds }; } catch { /* */ } return o; };
   function realGameStore() {
@@ -10846,7 +10850,7 @@ Answer with the JSON object described by the response format.`;
     if (old && !took) return;
     storeSeen.at = at; storeSeen.n++;
     if (old) clockRestart(cur.key, +g.period, g, was); // (the clock went back with the score: its estimate starts again from Real's number)
-    cur.game = g; cur.gameAt = at; noteObs(g, at, 'store');
+    cur.game = g; cur.gameAt = at; noteObs(g, at, 'store'); markScore(g, at);
     const scored = ['awayTeamScore', 'homeTeamScore'].some(k => String(g[k]) !== String(was[k]));
     const moved = scored || ['period', 'periodName', 'status'].some(k => String(g[k]) !== String(was[k]));
     if (scored) boxSoon(at); // (1.29: the box the score's lines read follows the score — one read, brought forward)
@@ -10897,7 +10901,7 @@ Answer with the JSON object described by the response format.`;
         if (!cur.watch || cur.watch.id !== watch.id || +g.id !== +watch.id || !cur.game) return;
         const was = cur.game, at = Date.now();
         if (+g.period < +was.period) return;
-        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = at; noteObs(cur.game, at, 'read');
+        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = at; noteObs(cur.game, at, 'read'); markScore(cur.game, at);
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if (moved && host && document.documentElement.contains(host) && !view.settings) render();
       }).catch(() => { lastClockRead = Date.now() + 45000; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
@@ -13165,9 +13169,10 @@ Answer with the JSON object described by the response format.`;
    *  else { at }: the box's time (cur.boxAt), 0 when Real gave no answer. */
   async function readLiveBox(watch, still = () => true) {
     const boxAt = Date.now(), key = cur.key, sc = scoreSig(cur.game), where = boardSig(cur.game); // (1.29 review: the score and scoreboard the box was read at — boxSeen)
+    markScore(cur.game, boxAt); const settled = scoreMark.key === key && scoreMark.sc === sc && boxAt - scoreMark.at >= BOX_SOON_MS; // (1.29 re-check: the score had had its seconds — Real's box credits a scorer a few seconds after the goal)
     const st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
-    if (st) { cur.boxAt = boxAt; boxSeen = { at: boxAt, key, sc, where }; }
+    if (st) { cur.boxAt = boxAt; boxSeen = { at: boxAt, key, sc, where, settled }; }
     if (st?.playerBoxScores) cur.liveBox = st.playerBoxScores; if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || [];
     return { at: st ? boxAt : 0 };
   }
@@ -13193,14 +13198,16 @@ Answer with the JSON object described by the response format.`;
    * back by a live check whose box nothing on the scoreboard has moved since — the clock stopped (a review, a timeout, a TV break) or a
    * break between periods, the same score: skipping that read loses nothing (boxStill). Never more than one read ahead of 1.28's count,
    * and that one is paid back at the first stopped minute. */
-  let boxSeen = { at: 0, key: '', sc: '', where: '' }, boxOwe = 0;
+  let boxSeen = { at: 0, key: '', sc: '', where: '', settled: false }, boxOwe = 0;
   const scoreSig = g => (g ? `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}` : '');
   const boardSig = g => { if (!g) return ''; const ai = g.additionalInfo || {}; return JSON.stringify([g.period, g.periodName, g.timeRemainingMinutes, g.timeRemainingSeconds, g.clockDecimal, ai.displayMinutes, ai.displaySeconds, g.status, scoreSig(g)]); };
   /** 1.29 review — nothing on the scoreboard has moved since the box we hold was read (`games`: the panel's before this round's read and
    *  /light's), in a sport with a clock (baseball has none to tell by): the same score, period, status and clock to the second — a stopped
-   *  clock or a break; soccer's whole minutes only in a break. Within 5 minutes of the box. */
+   *  clock or a break; soccer's whole minutes only in a break. Within 5 minutes of the box. (1.29 re-check) Only a box read 8 s+ after its
+   *  score was first on the board (boxSeen.settled): one read right after a goal — the live check's /light showed it first — may not credit
+   *  the scorer yet, and the minute's next read (1.28's) is the one that does, whether or not the clock has moved since. */
   function boxStill(sport, ...games) {
-    if (!PERIOD_MIN[sport] || boxSeen.key !== cur.key || boxSeen.at !== cur.boxAt || !boxSeen.where || Date.now() - boxSeen.at > 5 * 60000) return false;
+    if (!PERIOD_MIN[sport] || boxSeen.key !== cur.key || boxSeen.at !== cur.boxAt || !boxSeen.where || !boxSeen.settled || Date.now() - boxSeen.at > 5 * 60000) return false;
     if (!games.every(g => g && boardSig(g) === boxSeen.where)) return false;
     return sport !== 'soccer' || games.every(g => /half ?time|^half$|^ht$|^end\b|intermission|break/i.test(String(g.periodName || '')));
   }
@@ -13262,7 +13269,7 @@ Answer with the JSON object described by the response format.`;
       if (game) signedOutAt = 0; // (a read went through: no pause — kept until then, so its "since" doesn't move while Real keeps refusing)
       if (!game || !cur.watch || cur.watch.id !== watch.id || game.id !== cur.watch.id) { render(); return; } // (no answer: the panel says how old its score is)
       const was = cur.game;
-      cur.game = game; cur.gameAt = askedAt;
+      cur.game = game; cur.gameAt = askedAt; markScore(game, askedAt);
       settleOpen(cur.key, game); // (1.28 review: before anything automatic is decided)
       if (was && isLive(game) && (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0) !== (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0)) render(); // a score: show it at once, before the box score is read
       if (isEnded(game)) { if (!busy && (playedOut(game) || !was || !isEnded(was))) run(false); render(); return; } // (still stopped: nothing new to do)

@@ -255,7 +255,7 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     const S = await panel();
     const g0 = G(1, 2, 1, 6, 20); // (the 1st period: no halftime look started)
     S.cur.game = { ...g0 }; S.st.game = { ...g0 };
-    await S.liveCheck(); // (a box read at 6:20)
+    await S.liveCheck(); skew += 60000; await S.liveCheck(); // (a box read at 6:20, the score on the board a minute by then)
     const g1 = { ...g0 }, g2 = G(1, 2, 1, 6, 19), g3 = G(1, 3, 1, 6, 20), gEnd = G(1, 2, 1, 0, 0, { periodName: 'End 1st' });
     check('boxStill: nothing moved since the box (6:20, 1-2) yes; the clock a second on no; a goal no; NHL', S.boxStill('nhl', g1, g1) && !S.boxStill('nhl', g1, g2) && !S.boxStill('nhl', g3, g1));
     S.cur.game = { ...gEnd }; S.st.game = { ...gEnd }; skew += 60000; await S.liveCheck();
@@ -266,6 +266,23 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     S.cur.game = { ...sh }; S.st.game = { ...sh }; skew += 60000; await S.liveCheck();
     check('…soccer at half time: yes', S.boxStill('soccer', sh, sh));
     check('…baseball (no clock to tell by): never', !S.boxStill('mlb', sh, sh));
+    queue.length = 0; }
+  { // (1.29 re-check) the owed read is never paid back by a box read right after a goal the live check's /light showed first: Real may
+    // not have credited the scorer in it yet, and 1.28's next read (a minute on, the clock stopped at the goal) is the one that shows him
+    const S = await panel({ rec: recOf([{ ...PROP, line: '2.5', projection: 2.6, range_high: 3 }, PROP2]) });
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30));
+    skew += 8000; S.st.box = boxP(2, 1); fireDue(); await tick();
+    skew += 4000; S.st.game = G(2, 2, 1, 7, 20); S.storeGame(G(2, 2, 1, 7, 20)); skew += 4000; S.st.box = boxP(2, 2);
+    skew += 14000; await S.liveCheck(); fireDue(); await tick(); // (a pair of goals: owed)
+    skew += 60000; S.st.game = G(2, 2, 1, 6, 20); S.storeGame(G(2, 2, 1, 6, 20)); await S.liveCheck(); fireDue(); await tick();
+    const owed = S.boxOwe;
+    skew += 60000; S.st.game = G(2, 3, 1, 5, 40); S.st.box = boxP(2, 2); await S.liveCheck(); fireDue(); await tick(); // (Matthews' 3rd: /light first, the box not crediting him yet)
+    skew += 3000; S.st.box = boxP(3, 2); S.storeGame(G(2, 3, 1, 5, 40)); skew += 20000; fireDue(); await tick();
+    S.st.reads.length = 0; skew += 37000; await S.liveCheck(); // (a minute on, the clock still stopped at 5:40 — a TV timeout)
+    const t = S.trackPick({ ...PROP, line: '2.5', projection: 2.6, range_high: 3 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
+    check('a read owed, then a goal the live check\'s /light shows first and a box read right after it that doesn\'t credit the scorer yet: the next live check, the clock stopped at the goal, still reads /stats (no pay-back on that box) — "Matthews Goals over 2.5" won, as 1.28 (re-check: "has 2, needs 1 more" another minute)', owed === 1 && S.st.reads.length === 2 && t?.done === 'won' && S.boxOwe === 1, [owed, S.st.reads, t && t.txt, S.boxOwe]);
+    S.st.reads.length = 0; skew += 60000; await S.liveCheck();
+    check('…and the minute after (still stopped, the box now read well after the goal) pays it back', S.st.reads.length === 1 && S.boxOwe === 0, [S.st.reads, S.boxOwe]);
     queue.length = 0; }
   { // a goal taken back with Real's clock put back under 12 s: the shown clock starts again from Real's number too (review: it held the old time)
     for (const back of [8, 32]) {
