@@ -1847,6 +1847,9 @@
       const x = soccerRest(expA, expH, 0, 0, sc[0], sc[1], 1, 1 - f, { redA: reds[0], redH: reds[1], tempoA: tempo[0], tempoH: tempo[1] });
       out.live = { f, sc, rest: [x.ra, x.rh], a: sc[0] + x.ra, h: sc[1] + x.rh, T: sc[0] + sc[1] + x.ra + x.rh, otPts: 0, final: sc[0] + sc[1] + x.ra + x.rh, left: 1 - goalCurve(f),
         xg: xgKnown ? xg : null, sot: both('sot'), shots: both('chance'), pos: both('pos'), cor: both('cor'), reds, tempo, state: [stateMult(sc[0], sc[1]), stateMult(sc[1], sc[0])], ahead, lucky, sd: learnedSd('soccer', 'tot', Math.max(0.03, 1 - f)) };
+      // 1.28 — the model's own chances from here: the score now plus each side's goals still to come, independent Poisson (as before kick-off)
+      const L1 = out.live; L1.hw = 0; L1.dr = 0; L1.aw = 0; L1.o25 = 0; L1.bt = 0;
+      for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = pois(x.ra, i) * pois(x.rh, j), A2 = sc[0] + i, H2 = sc[1] + j; if (A2 > H2) L1.aw += q; else if (A2 < H2) L1.hw += q; else L1.dr += q; if (A2 + H2 > 2.5) L1.o25 += q; if (A2 > 0 && H2 > 0) L1.bt += q; }
     }
     return out;
   }
@@ -4510,7 +4513,11 @@
     const sport = game.sport;
     const solo = INDIVIDUAL.has(sport);
     const teams = {};
-    const addTeam = t => { if (!t || !t.id) return; if (!teams[t.id]) teams[t.id] = { ...t }; else for (const [k, v] of Object.entries(t)) if (teams[t.id][k] == null && v != null) teams[t.id][k] = v; };
+    // 1.28 — every name Real gives a side anywhere (its page's "Tottenham Hotspur", the game's "Spurs"), for d.names: a yes/no read
+    // written with either name then finds its side (FUL @ TOT)
+    const alias = {}, aliasOf = (t, id) => { if (!t || !id) return; for (const v of [t.name, t.displayName, t.shortName, t.fullName]) if (typeof v === 'string' && v.trim().length >= 2) (alias[id] ||= new Set()).add(v.trim()); };
+    const addTeam = t => { if (!t || !t.id) return; aliasOf(t, t.id); if (!teams[t.id]) teams[t.id] = { ...t }; else for (const [k, v] of Object.entries(t)) if (teams[t.id][k] == null && v != null) teams[t.id][k] = v; };
+    aliasOf(game.awayTeam, game.awayTeamId); aliasOf(game.homeTeam, game.homeTeamId);
     d.teamIds.forEach((tid, i) => addTeam(d.teamData[i * 3 + 2]?.team || d.teamData[i * 3 + 2]));
     for (const p of d.players?.players || []) addTeam(p.team);
     for (const td of d.teamData) for (const x of td?.games || []) { addTeam(x.homeTeam); addTeam(x.awayTeam); }
@@ -4613,7 +4620,7 @@
           `  from ${tk(A)} ${src(sa, 'away from home')} and ${tk(H)} ${src(sh, 'at home')} · league average ${f2(mdl.lg)} goals per side per match${mdl.lgN ? ` (${mdl.lgN} team-matches in the table)` : ' (a usual figure: the table wasn\'t on hand)'} · home sides score about a fifth more than visitors`];
         if (mdl.live) {
           const Lv = mdl.live, min = Math.round(Lv.f * 90), st = (k, id) => (Lv.state[k] === 1 ? '' : `${tk(id)} ×${Lv.state[k].toFixed(2)}`);
-          ML.push(`Right now (${min}' played, ${tk(A)} ${Lv.sc[0]}-${Lv.sc[1]} ${tk(H)}): expected from here ${tk(A)} +${f2(Lv.rest[0])}, ${tk(H)} +${f2(Lv.rest[1])} (${f2(Lv.rest[0] + Lv.rest[1])} more goals) → projected final ${tk(A)} ${f2(Lv.a)} – ${tk(H)} ${f2(Lv.h)}, total ${f2(Lv.T)}`);
+          ML.push(`Right now (${min}' played, ${tk(A)} ${Lv.sc[0]}-${Lv.sc[1]} ${tk(H)}): expected from here ${tk(A)} +${f2(Lv.rest[0])}, ${tk(H)} +${f2(Lv.rest[1])} (${f2(Lv.rest[0] + Lv.rest[1])} more goals) → projected final ${tk(A)} ${f2(Lv.a)} – ${tk(H)} ${f2(Lv.h)}, total ${f2(Lv.T)}${Number.isFinite(Lv.hw) ? ` · the model's own chances from here: ${tk(H)} win ${pc(Lv.hw)}, draw ${pc(Lv.dr)}, ${tk(A)} win ${pc(Lv.aw)} · over 2.5 goals ${pc(Lv.o25)} · both teams to score ${pc(Lv.bt)}` : ''}`);
           ML.push(`  how: the pre-match rates for what's left (${pc(Lv.left)} of a match's goals are still to come at this point — later minutes carry more) × game state (${[st(0, A), st(1, H)].filter(Boolean).join(', ') || 'level: no change'} — a side in front slows down, two up right down; the side behind pushes a little)${Lv.reds[0] || Lv.reds[1] ? ` × red cards (${tk(A)} ${Lv.reds[0] || 0}, ${tk(H)} ${Lv.reds[1] || 0}: a side a player down scores about a third less, the other about a fifth more)` : ''}${Lv.xg ? ` × chances created so far (xG ${tk(A)} ${f2(Lv.xg[0])}, ${tk(H)} ${f2(Lv.xg[1])} → ×${Lv.tempo[0].toFixed(2)} / ×${Lv.tempo[1].toFixed(2)}; early on this barely counts${Lv.lucky ? ', and with the goals ahead of the chances it is never allowed to raise the rate' : ''})` : ''}`);
           if (Lv.xg) ML.push(`  luck check: ${Lv.sc[0] + Lv.sc[1]} goal${Lv.sc[0] + Lv.sc[1] === 1 ? '' : 's'} from ${f2(Lv.xg[0] + Lv.xg[1])} xG${Lv.lucky ? ` — the scoring is ${f2(Lv.ahead)} goals AHEAD of the chances created. That is finishing luck, not a faster game: do not raise the rate for the rest because of it` : Lv.ahead <= -1 ? ` — the scoring is ${f2(-Lv.ahead)} goals behind the chances created: the chances say more than the scoreline` : ' — in line with the chances created'}.`);
           const more = ['sot', 'shots', 'cor', 'pos'].filter(k => Lv[k][0] != null && Lv[k][1] != null).map(k => `${{ sot: 'shots on target', shots: 'shots', cor: 'corners', pos: 'possession %' }[k]} ${Lv[k][0]}-${Lv[k][1]}`);
@@ -5893,7 +5900,7 @@
       });
     }
     d.tk = tk;
-    d.names = game.sidesArePlayers ? Object.fromEntries([['a', game.awayTeam], ['h', game.homeTeam]].map(([k, t]) => [k, [...new Set([t?.name, t?.key, t?.lastName].filter(x => x && String(x).length >= 2 && !/^(opponent|player) /.test(x)))]])) : solo ? null : Object.fromEntries([['a', game.awayTeamId], ['h', game.homeTeamId]].map(([k, id]) => [k, [...new Set([tk(id), teams[id]?.name, teams[id]?.city, teams[id]?.fullName, teams[id]?.shortName, teams[id]?.displayName, teams[id]?.city && teams[id]?.name && !String(teams[id].name).includes(teams[id].city) ? `${teams[id].city} ${teams[id].name}` : null].filter(x => x && String(x).length >= 2))]]));
+    d.names = game.sidesArePlayers ? Object.fromEntries([['a', game.awayTeam], ['h', game.homeTeam]].map(([k, t]) => [k, [...new Set([t?.name, t?.key, t?.lastName].filter(x => x && String(x).length >= 2 && !/^(opponent|player) /.test(x)))]])) : solo ? null : Object.fromEntries([['a', game.awayTeamId], ['h', game.homeTeamId]].map(([k, id]) => [k, [...new Set([tk(id), teams[id]?.name, teams[id]?.city, teams[id]?.fullName, teams[id]?.shortName, teams[id]?.displayName, teams[id]?.city && teams[id]?.name && !String(teams[id].name).includes(teams[id].city) ? `${teams[id].city} ${teams[id].name}` : null, ...(alias[id] || [])].filter(x => x && String(x).length >= 2))]]));
     d.label = sport === 'golf' ? (meta.tournamentName || 'Golf tournament') : `${tk(game.awayTeamId)} ${solo ? 'vs' : '@'} ${tk(game.homeTeamId)}`;
     if (!solo) {
       const lines = realLines(d), labs = realLabels(d, sport);
@@ -5924,7 +5931,7 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
 - Use every section: TEAM STRENGTH ranks, TEAM SPLITS, DEFENSE VS POSITION (props), player splits (venue, vs this opponent), STANDINGS & STRENGTH OF SCHEDULE (how good the teams they beat or lost to were; playoff/relegation stakes), WITH / WITHOUT (how the team and teammates changed when a key player sat — the best guide to tonight when someone is out), REAL POWER RATINGS (7-day = current form), TEAM BOX AVERAGES, PACE & EFFICIENCY and the four factors (basketball), MINUTES/ICE TIME & ROLE TREND, SHOT PROFILE (basketball), USAGE TREND and PER-PLAY EFFICIENCY (football: snaps, routes, targets, air-yard share, yards per play), GOALIES, SPECIAL TEAMS & LUCK (hockey: who's in net and his form, power play/penalty kill, PDO), PITCHING STAFF & PARK (baseball: recent starters and rotation order, tired bullpens, run scoring at this park), PLATE APPEARANCES and CONTACT QUALITY (baseball), FINISHING & KEEPING LUCK (soccer: goals vs xG), GAME FLOW and HEAD-TO-HEAD (slow starts, late surges, who scores first, comebacks, scoring windows, momentum), rest, period scoring.
 - period_points: your projected score for each part of the game that markets are made on, adding up to projected_points — soccer "H1", "H2"; basketball "Q1"–"Q4" (men's college: "H1", "H2"); football "Q1"–"Q4"; hockey "P1"–"P3"; baseball "I1" (the first inning), "F5" (innings 1–5 together), "L4" (innings 6–9); tennis one entry per set you expect ("S1", "S2"…: games won by each player). Build them from SCORING BY STRETCH, PLAY BY PLAY by period, GOALS: WHEN THEY COME, HALVES & LEAD SWINGS, SCORING BURSTS, LATE GOALS & EMPTY NETS (hockey's 3rd period) and each side's first-half / second-half habits — not by splitting the final evenly. In-game: parts already played carry their real score, the part being played and those to come carry your projection.
 - team_stats: each side's projected team numbers that markets count, named exactly like this — soccer: corners, cards, shots, shots on target, tackles; basketball: threes, rebounds, assists, turnovers, steals, blocks, fouls, free throws (MADE, never tried: Real's box gives fts as made/tried and counts the made ones); football: touchdowns (every one the team scores), sacks and interceptions (made by its defence), turnovers (the ones it gives away), first downs, rushing yards, passing yards, total yards, penalties; hockey: shots on goal, hits, blocked shots, penalty minutes; baseball: hits, strikeouts (by its pitchers), walks (drawn by its batters), home runs, stolen bases; tennis: aces, double faults, breaks of serve, games won. (For team sports these are the ones Real's box score counts, so a pick on them can be followed live and graded — don't add others.) value = expected for this game, low / high = roughly its 10th and 90th percentile. Use TEAM BOX AVERAGES (for and allowed), the play-by-play sections and the in-depth sections below. In-game: full-game numbers including what has already happened.
-- market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win; UFC: the fight going the distance, each fighter to win inside the distance, a finish in round 1. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest — soccer's draw and both teams to score from XG & COMEBACKS too, a penalty from PENALTIES & SET-PIECE TAKERS, a clean sheet from KEEPERS VS EXPECTED; hockey's power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS; tennis's tiebreak, deciding set, first set and straight sets from SETS & TOTAL GAMES MODEL first; UFC's from GAME FLOW's distance line; in-game, leave out anything already settled.
+- market_reads: your own probability (0–100) for the yes/no questions markets ask, each with a one-line basis from the data — soccer: both teams to score, a clean sheet for each side, the draw, a goal in the 1st half, goals in both halves, each side to score first, a red card, a penalty; basketball: overtime, each side to lead at half-time, a game decided by 5 or fewer; football: overtime, each side to score first, a defensive or special-teams touchdown; hockey: overtime, each side to score first, an empty-net goal, a shutout, a power-play goal for each side; baseball: a run in the 1st inning, extra innings, each side to score first, a home run for each side; tennis: a tiebreak in the match, the match going to a deciding set, each player to win the first set, a straight-sets win; UFC: the fight going the distance, each fighter to win inside the distance, a finish in round 1. Use RESULTS PROFILE, GOALS: WHEN THEY COME, CLOSE GAMES, HOW THE SCORES CAME, SERVE & RETURN and the rest — soccer's draw and both teams to score from XG & COMEBACKS too, a penalty from PENALTIES & SET-PIECE TAKERS, a clean sheet from KEEPERS VS EXPECTED; hockey's power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS; tennis's tiebreak, deciding set, first set and straight sets from SETS & TOTAL GAMES MODEL first; UFC's from GAME FLOW's distance line; in-game, leave out anything already settled. Name a side by its key exactly as the briefing writes it ("TOT to score in the 1st half", "FUL clean sheet"), with team = that key — or team = 'game' for a question about both or either side (both teams to score, the draw, overtime, a goal in the 1st half) — never another name for it. Make every chance agree with your own projected_points and period_points: where a question follows from the score (both teams to score, a side to score, a clean sheet or shutout, the draw and each side to win, a goal in the 1st half, goals in both halves, a side to lead at half-time, overtime, a game decided by N or fewer, a run in the 1st inning from your I1 row), start from what your own projected score gives — each side's goals or runs still to come as roughly independent Poisson: a side scores at least once with 1 − e^(−its goals still to come), so 0.8 → 55%, 1.3 → 73%; both teams to score is the product of the two (in-game, only a side still on 0 counts); the draw and each side's win come from the grid of scores, and the SCORING MODEL gives the model's own figures — then move from there only for what the projected score doesn't hold (a side that sits on a lead, RESULTS PROFILE's habits, a draw a few points above the Poisson figure in a tight low-scoring game), and say so in basis. A chance far from what your own projected score gives is a contradiction: fix the score or the chance.
 - IN-DEPTH SECTIONS — every one feeds named projections; use each where it applies and let it move the numbers:
   · Any sport — WEATHER, VENUE & OFFICIALS: totals, team totals, passing / kicking / home-run numbers (wind, cold, rain, a roof). STAKES & SETTING: the winner and minutes (play-off rotations, pre-season rest, elimination games, rankings). RESULTS PROFILE: how often each side's games are close, lopsided, high or low — spreads, totals, team totals, market_reads. TRAVEL & SCHEDULE SQUEEZE: tired legs — late scoring, minutes, rotation. MINUTES WATCH: set every player's MIN from it first (limits after a return, ceilings, minutes lost in one-sided games) — in an in-game basketball reading MINUTES FROM HERE sets MIN for the players it lists instead; every counting stat in player_projections follows the minutes. PLAYER PROFILES: age, size, stronger foot or hand, experience (older legs on a back-to-back, height for rebounds / headers / the serve, the hand for left / right match-ups). REAL'S PLAY TAGS and REAL'S BADGES: how Real itself labels each side's plays and performances — check every projection that depends on HOW a side plays.
   · Soccer — LINE-UPS, FORMATION & BENCH (the confirmed eleven against the usual one: a missing regular moves the goals, the winner and whoever takes his minutes; a man not in the eleven gets bench minutes at most), SUBSTITUTIONS (who comes off when — it caps a starter's shots, passes and minutes; a regular impact sub scores late), GOALS: WHEN THEY COME (period_points, first goal, late goals, the response to going behind), DISCIPLINE (cards in team_stats, the red-card read), COMPETITION (cup rotation, two-legged ties, results and season numbers by competition — for the side and for each player), SHOTS IN DETAIL (chance quality, build-up and timing: totals, team totals, both teams to score, shots; live, whether the score flatters a side), HOW THE SCORES CAME (set pieces, penalties, headers: corners, scorers), XG & COMEBACKS (how often each side scores again, levels or scores twice after going behind, behind or ahead at 60', split by whether it out-created the leader on xG: the draw, double chance, both teams to score, the trailing side's goals; live, a side behind with 2x the leader's xG scores again far more often than one behind and out-created), TRAILING-SIDE PRESSURE (shots, shots on target and xG per 15 minutes by the score, for and against: shots and shots-on-target lines and the trailing side's goals; in-game, project the rest from tonight's score state, not the match average), PENALTIES & SET-PIECE TAKERS (who takes penalties and scores them, penalties won and conceded, set-piece and header goals by player: anytime scorer and shots of the taker, the penalty read), KEEPERS VS EXPECTED (goals conceded against the xGOT of the shots each keeper faced, saves and shots on target faced: saves, goals against, clean sheets, the total — a keeper far above expected comes back toward it). Also in soccer: SHOTS, XG & XA BY PLAYER (each player's shots, shots on target, non-penalty xG and xA per 90 and his share of the team's in the matches he played: shots and shots-on-target props = his rate × the minutes you give him, moved by the team's projected shots in team_stats; anytime scorer from his npxG plus the penalty taker's share; assists from xA and big chances created; a player out tonight hands his share to whoever starts in his place); SUBSTITUTIONS also gives each starter's minutes a start — full 90s, when he usually comes off: set his MIN in player_projections from it, and his shots, passes and tackles with it; on a quick turnaround (TRAVEL & SCHEDULE SQUEEZE) lean toward his shorter games — and what the regular subs produce off the bench (a regular impact sub is a live scorer late: his output off the bench is listed); TRAILING-SIDE PRESSURE's corners line turns the same score-state lift into corners — team_stats corners, and in-game the corners still to come at tonight's state (an estimate from the shots: Real's feed has no corner plays); PENALTIES & SET-PIECE TAKERS' Tonight line (each side's chance of a penalty and of one in the match, pulled toward the league's base rate) is the base rate for the "a penalty" read — add the taker's penalty goals to his goals in player_projections, none when he is not in tonight's XI.
@@ -6005,7 +6012,7 @@ Answer with the JSON object described by the response format.`;
     // probability for the yes/no questions markets ask. The picks step prices halves, periods, corners, cards, both-teams-to-score… from these.
     period_points: { type: 'array', items: obj({ period: str, away: n, home: n }) },
     team_stats: { type: 'array', items: obj({ team: str, stat: str, value: n, low: n, high: n }) },
-    market_reads: { type: 'array', items: obj({ market: str, probability: pctN, basis: str }) },
+    market_reads: { type: 'array', items: obj({ market: str, team: { type: 'string', description: "the side the question is about — its key exactly as in the briefing (e.g. TOT) — or 'game' for both / either side; '' when neither fits" }, probability: pctN, basis: str }) },
     key_factors: { type: 'array', items: str },
     risks: { type: 'array', items: str },
   });
@@ -6022,7 +6029,7 @@ Answer with the JSON object described by the response format.`;
  "player_projections":[{"player":"…","team":"IND","stats":[{"stat":"MIN","value":33},{"stat":"PTS","value":21.8,"low":14,"high":30},{"stat":"REB","value":6.4,"low":3,"high":10},{"stat":"FG","value":8.1,"att":16.5},…every other column of his line]}],
  "poll_picks":[{"poll":"…","pick":"…","confidence":58,"crowd":"84% Over"}],
  "period_points":[{"period":"Q1","away":27.5,"home":29},{"period":"Q2","away":28,"home":30}],"team_stats":[{"team":"IND","stat":"threes","value":12.4,"low":8,"high":17}],
- "market_reads":[{"market":"overtime","probability":6,"basis":"…"}],"key_factors":["…"],"risks":["…"]}`;
+ "market_reads":[{"market":"overtime","team":"game","probability":6,"basis":"…"}],"key_factors":["…"],"risks":["…"]}`;
   const PICKS_HINT = `Reply with one JSON object only, no other text, shaped like:
 {"team_picks":[{"market":"Spread","pick":"CHI -2.5","confidence":57,"team":"CHI","counts":"score","projection":3.5,"alt_pick":"CHI +4.5","alt_confidence":76,"reason":"…","against":"…","risk":"GAME SCRIPT: …","risk_clear":74,"still_open":true,"rechecked":false}],
  "player_props":[{"player":"…","market":"Points","line":"23.5","pick":"under","projection":21.8,"confidence":56,"hit_rate":"6/10","alt_line":"Under 27.5","alt_confidence":78,"alt_hit_rate":"8/10","range_low":14,"range_high":30,"reason":"…","against":"…","risk":"FOUL TROUBLE RIGHT NOW: …","risk_clear":71,"still_open":true,"rechecked":false}]}`;
@@ -7201,7 +7208,7 @@ Answer with the JSON object described by the response format.`;
       it.ref = ref;
       for (const k of ['raw_confidence', 'raw_alt_confidence', 'raw_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win']) delete it[k]; // the panel's own bookkeeping: not part of what's graded
     }
-    if (Array.isArray(c.market_reads)) c.market_reads.forEach((x, i) => { if (x && typeof x === 'object') x.ref = 'M' + (i + 1); }); // the yes/no chances: M1, M2…
+    if (Array.isArray(c.market_reads)) c.market_reads.forEach((x, i) => { if (x && typeof x === 'object') { x.ref = 'M' + (i + 1); delete x.own; delete x.own_q; delete x.own_c; } }); // the yes/no chances: M1, M2… (1.28: without the panel's own price of each — stampReads)
     if (Array.isArray(c.team_stats)) c.team_stats.forEach(x => { if (x && typeof x === 'object') delete x.at0; }); // (1.28: the panel's own stamp of the box at the reading's moment)
     return c;
   }
@@ -7360,6 +7367,67 @@ Answer with the JSON object described by the response format.`;
   const READ_ANY_SCORE = new Set(['both teams to score', 'to score first', 'goal in the 1st half', 'goals in both halves', 'run in the 1st inning', 'clean sheet / shutout']);
   const READ_SUBJECT = /penalt|own[- ]?goal|header|headed|free[- ]?kick|set[- ]?piece|corner|power[- ]?play|short[- ]?handed|empty[- ]?net|home ?runs?|homers?|field goal|touchdown|\btds?\b|safety|three|3[- ]?pointer|dunk|substitute|\bsub\b|defender|midfielder|striker|anytime/;
   const READ_AFTER = /\b(another|again|anymore|any more|one more|additional|further|later|still|from (?:here|now)|rest of|remaining|next)\b|\b(?:second|third|fourth|2nd|3rd|4th) (?:goal|run|power[- ]?play|pp|ppg|touchdown|td|home run|homer|red card|card|score|basket|try|point)\b/;
+  // 1.28 — a one-side read must name its side the way the reading's names know it (FUL @ TOT: Real calls TOT "Spurs", so "Tottenham to
+  // score in the 1st half" named no side and the final box graded it as "a goal in the 1st half"). A kind below that names no side, and
+  // whose wording keeps a word that could be a team (readUnnamed), is left to the review — in readTruth, readSettledAt and readAsPicks.
+  const READ_SIDED = new Set(['goal in the 1st half', 'goals in both halves', 'clean sheet / shutout', 'red card', 'home run', 'power-play goal', 'run in the 1st inning', 'lead at half-time', 'to score first', 'first set', 'straight sets']);
+  const READ_PLAIN = new Set(('a an any either both each the to in of at by for on with will there be is are was were goal goals score scores scored scoring team teams side sides ' +
+    'game games match total yes keep keeps kept clean sheet sheets shutout shutouts shut out record records post posts nil win wins won red card cards shown sent off sending ' +
+    'player players hr hrs run runs hit hits power play ppg pp lead leads leading ahead level draw tied tie half halves time halftime break first 1st second 2nd inning innings ' +
+    'period set sets anyone someone get gets goalie goalkeeper keeper v vs versus full fulltime normal regular during against concede concedes conceded conceding allow ' +
+    'allows allowed zero its their own frame up front happen happens there state').split(' '));
+  const READ_GAME_TEAM = /^(game|both|either|match|total|all|any|neither|none|-)$/i;
+  /** A side named by a word of its names that the other side's names don't share (5+ letters: "Tottenham" of "Tottenham Hotspur"), for
+   *  the yes/no reads only — 'a' / 'h', or null (none, or both). */
+  function nameWordHits(text, names) {
+    const words = new Set(normName(text).split(' ').filter(Boolean)), of = list => new Set((list || []).flatMap(n => normName(n).split(' ')).filter(w => w.length >= 5 && !READ_PLAIN.has(w)));
+    const A = of(names?.a), H = of(names?.h);
+    return { a: [...A].some(w => !H.has(w) && words.has(w)), h: [...H].some(w => !A.has(w) && words.has(w)) };
+  }
+  function nameWordSide(text, names) { const { a, h } = nameWordHits(text, names); return a && !h ? 'a' : h && !a ? 'h' : null; }
+  /** (1.28 review) Both sides named in a read's wording ("FUL to score in the 1st half vs TOT", "Fulham to keep a clean sheet against
+   *  Spurs") — readSide gives no side then, yet a one-side kind is still about one of them: the review's, never the box's either-side rule. */
+  const readBoth = (text, names) => {
+    if (!names) return false;
+    const w = nameWordHits(text, names);
+    return (sideIn(text, { a: names.a || [], h: [] }) === 'a' || w.a) && (sideIn(text, { a: [], h: names.h || [] }) === 'h' || w.h);
+  };
+  /** (1.28 review) The kinds whose rule takes no side (overtime, a close game, a tiebreak, a deciding set; the draw when the wording asks
+   *  for a win — "TOT to win the tie"): worded about one side ("BOS to win in overtime", "CLE to win by 5 or fewer", "Alcaraz to win a
+   *  tiebreak") they are another question — the review's, never priced. */
+  const READ_ANYSIDE = new Set(['overtime', 'close game', 'tiebreak', 'deciding set']);
+  const readOneSide = (kind, t, side) => !!side && (READ_ANYSIDE.has(kind) || (kind === 'the draw' && (!/\bdraw/.test(t) || /\b(win|wins|won|winning|lose|loses|lost|beat|beats|advance\w*|qualif\w*|progress\w*|through)\b/.test(t))));
+  /** The side a read's wording names: sideIn, else (neither side named) a word of one side's names — and none when the other side is
+   *  named by a word of its own beside it ("Fulham or Tottenham": Tottenham of "Tottenham Hotspur"). */
+  const readSide = (text, names) => {
+    if (!names) return null;
+    const s = sideIn(text, names);
+    if (s) return nameWordHits(text, names)[s === 'a' ? 'h' : 'a'] ? null : s;
+    if (sideIn(text, { a: names.a || [], h: [] }) || sideIn(text, { a: [], h: names.h || [] })) return null;
+    return nameWordSide(text, names);
+  };
+  /** Words of a read's wording that could name a side the reading's names don't know ('' when none): the names each side has alone,
+   *  the kind's own words (READ_KINDS) and plain words taken out. */
+  function readUnnamed(market, sport, names) {
+    let t = readText(market).replace(/\bhome[- ]?runs?\b|\bhomers?\b/g, ' hr ');
+    const A = names?.a || [], H = names?.h || [], shared = (n, other) => other.some(m => normName(m) === normName(n));
+    for (const nm of [...A.filter(n => !shared(n, H)), ...H.filter(n => !shared(n, A))]) { const k = readText(nm); if (k && k.length >= 2) t = t.replace(new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9])`, 'g'), '$1 '); }
+    const re = (READ_KINDS.find(([k]) => k === readKind(market, sport)) || [])[1];
+    if (re) t = t.replace(new RegExp(re.source, 'g'), ' ');
+    return t.split(/[^a-z0-9]+/).filter(w => w && !READ_PLAIN.has(w) && !/^\d+$/.test(w) && !/^(home|away|visitors?|road)$/.test(w)).join(' ');
+  }
+  /** Who a read is about: { side: 'a' | 'h' | null, game: the reading's own team field says both / either side, clash: the field names a
+   *  side the wording doesn't (or names a side while the wording names the other) — then nothing settles it but the review }. `team` is
+   *  market_reads' own field (1.28; '' and older readings: the wording alone). */
+  function readWho(market, names, team) {
+    const t = readText(market), tHr = t.replace(/\bhome[- ]?runs?\b|\bhomers?\b/g, ' hr ');
+    const w = readSide(market, names) || (/\bhome\b/.test(tHr) ? 'h' : /\b(away|visitors?|road)\b/.test(tHr) ? 'a' : null), tm = String(team ?? '').trim();
+    if (!tm) return { side: w, game: false, clash: false };
+    if (READ_GAME_TEAM.test(tm)) return { side: null, game: !w, clash: !!w };
+    const k = names ? sideIn(tm, names) || nameWordSide(tm, names) : null, k2 = k || (/^home$/i.test(tm) ? 'h' : /^(away|visitors?|road)$/i.test(tm) ? 'a' : null);
+    if (!k2) return { side: w, game: false, clash: false }; // (a key it doesn't know: the wording, as before)
+    return w && w !== k2 ? { side: null, game: false, clash: true } : { side: k2, game: false, clash: false };
+  }
   const READ_BANDS = ['0-19', '20-39', '40-59', '60-79', '80-100'];
   const readBand = p => READ_BANDS[Math.max(0, Math.min(4, Math.floor(+p / 20)))];
   /** What Real's final box settles about a game, for the yes/no reads: the score after regulation, by half, who scored first (soccer:
@@ -7399,25 +7467,45 @@ Answer with the JSON object described by the response format.`;
   /** What the final box says about one yes/no read: true, false — or null when it can't settle it BOTH ways (then the review's grade
    *  stands). Strict on purpose, because a wrong rule here would teach the wrong lesson: anything worded as a negative, and any
    *  question about one side that doesn't name the side, is left alone. Soccer questions are settled on the 90 minutes. */
-  function readTruth(market, sport, F) {
-    const t = readText(market);
+  /** Wordings neither the final box nor the reading's own score can settle as asked: a negative, what comes after the reading, a part of
+   *  the game that isn't the question's own, a count above one, two questions in one, a kind of score the score doesn't name (readTruth,
+   *  readAsPicks). */
+  function readOdd(market, sport, names) {
+    const t = readText(market), kind = readKind(t, sport), A = names?.a || [], H = names?.h || [];
     let bare = ` ${normName(market)} `; // the wording without the teams' names: New Orleans is "NO" on Real, and "NO to score first" is not a negative
-    for (const nm of [...(F?.names?.a || []), ...(F?.names?.h || [])]) { const k = normName(nm); if (k) bare = bare.split(` ${k} `).join('  '); }
-    if (!F || !t || /\b(not?|without|neither|nobody|fails?|nrfi|under|fewer than)\b/.test(bare)) return null;
+    for (const nm of [...A, ...H]) { const k = normName(nm); if (k) bare = bare.split(` ${k} `).join('  '); }
+    if (!t || /\b(not?|without|neither|nobody|fails?|nrfi|under|fewer than)\b/.test(bare)) return true;
     // 1.23.10 — a question about what comes AFTER the reading ("BOS power-play goal (another)", "a second goal", "next to score", "from here",
     // "rest of the game") isn't settled by the final box alone: the box counts the goal scored before the reading too. Left to the review.
-    if (READ_AFTER.test(t)) return null;
-    const kind = readKind(t, sport), tHr = t.replace(/\bhome[- ]?runs?\b|\bhomers?\b/g, ' hr '); // ("a home run" is no team: the home side is "home" on its own)
-    const side = (F.names && sideIn(market, F.names)) || (/\bhome\b/.test(tHr) ? 'h' : /\b(away|visitors?|road)\b/.test(tHr) ? 'a' : null), i = side === 'h' ? 1 : 0;
-    let tn = t; for (const nm of [...(F?.names?.a || []), ...(F?.names?.h || [])]) { const k = readText(nm); if (k && k.length >= 2) tn = tn.replace(new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9])`, 'g'), '$1 '); } // (the wording without the teams' names)
+    if (READ_AFTER.test(t)) return true;
+    let tn = t; for (const nm of [...A, ...H]) { const k = readText(nm); if (k && k.length >= 2) tn = tn.replace(new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=$|[^a-z0-9])`, 'g'), '$1 '); } // (the wording without the teams' names)
     let tw = String(market || '').toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, ' '); // (with its apostrophes: "by 60'", "75'-90'")
-    for (const nm of [...(F?.names?.a || []), ...(F?.names?.h || [])]) { const k = String(nm || '').toLowerCase(); if (k.length >= 2) tw = tw.split(k).join(' '); }
+    for (const nm of [...A, ...H]) { const k = String(nm || '').toLowerCase(); if (k.length >= 2) tw = tw.split(k).join(' '); }
     const OWN = READ_OWN_WINDOW[kind], rest = OWN ? tn.replace(OWN, ' ') : tn, restW = OWN ? tw.replace(OWN, ' ') : tw;
-    if (READ_WINDOW.test(rest) || READ_WINDOW.test(restW) || /\bin the (?:first|second|third|fourth|fifth|final|last)\b(?! (?:to|team|player|goal|score))/.test(rest) || READ_COMBO.test(tn) || (kind !== 'close game' && READ_COUNT.test(tn)) || (READ_ANY_SCORE.has(kind) && READ_SUBJECT.test(tn)) || (kind === 'run in the 1st inning' && /home ?runs?|homers?/.test(t))) return null;
-    const sc = sport === 'soccer' ? F.ft : F.final, any = /\b(a|an|any|either)\b/.test(t);
+    return READ_WINDOW.test(rest) || READ_WINDOW.test(restW) || /\bin the (?:first|second|third|fourth|fifth|final|last)\b(?! (?:to|team|player|goal|score))/.test(rest) || READ_COMBO.test(tn) || (kind !== 'close game' && READ_COUNT.test(tn)) || (READ_ANY_SCORE.has(kind) && READ_SUBJECT.test(tn)) || (kind === 'run in the 1st inning' && /home ?runs?|homers?/.test(t));
+  }
+  function readTruth(market, sport, F, team, how) {
+    const t = readText(market);
+    if (!F || !t || readOdd(market, sport, F.names)) return null;
+    const kind = readKind(t, sport); // ("a home run" is no team: the home side is "home" on its own — readWho)
+    const who = readWho(market, F.names, team), side = who.side, i = side === 'h' ? 1 : 0;
+    if (how) { how.side = side; how.sided = READ_SIDED.has(kind); }
+    if (who.clash) return null; // (its team field and its wording name different sides: the review's)
+    // 1.28 — a one-side kind that names no side the names know, with a word left that could be a side ("Tottenham" for "Spurs"), or that
+    // names both sides ("FUL to score in the 1st half vs TOT"): the review's
+    if (!side && READ_SIDED.has(kind) && (readUnnamed(market, sport, F.names) || readBoth(market, F.names))) return null;
+    if (readOneSide(kind, t, side)) return null; // (1.28 review: "BOS to win in overtime" — a side-free rule can't answer it)
+    const sc = sport === 'soccer' ? F.ft : F.final, any = /\b(a|an|any|either)\b/.test(t) || who.game;
     switch (kind) {
       case 'both teams to score': return sc ? sc[0] > 0 && sc[1] > 0 : null;
-      case 'clean sheet / shutout': return !sc ? null : side ? sc[1 - i] === 0 : any ? sc[0] === 0 || sc[1] === 0 : null;
+      case 'clean sheet / shutout': { // 1.28: "to be shut out" is the side's own 0; "to win to nil" needs the win; a bare "X shut out" reads either way
+        if (!sc) return null;
+        const passive = /\b(?:be|been|being|get|gets|got)\s+shut ?out\b|\bshut ?out by\b|\bheld scoreless\b/.test(t), nil = /\bto nil\b/.test(t);
+        if (side && passive) return sc[i] === 0;
+        if (/\bshut out\b/.test(t) && !/\ba shut out\b/.test(t)) return null;
+        if (side) return nil ? sc[1 - i] === 0 && sc[i] > 0 : sc[1 - i] === 0;
+        return any ? (nil ? (sc[0] === 0) !== (sc[1] === 0) : sc[0] === 0 || sc[1] === 0) : null;
+      }
       case 'the draw': return sport === 'soccer' && sc && !/\bbet\b|double chance|\bor\b/.test(t) ? sc[0] === sc[1] : null;
       case 'overtime': return F.played ? F.played.length > F.REG : null;
       case 'goals in both halves': return !F.halves ? null : side ? F.halves[0][i] > 0 && F.halves[1][i] > 0 : F.halves[0][0] + F.halves[0][1] > 0 && F.halves[1][0] + F.halves[1][1] > 0;
@@ -7443,20 +7531,26 @@ Answer with the JSON object described by the response format.`;
   /** Was this yes/no question already settled when the in-game reading asked it? Then it was about what was still to come (as if worded
    *  "another"), and neither the final box nor a plain-worded review can grade it: left out. What wasn't kept counts as settled when the
    *  side asked about had scored by then (a goal it had may have been a power-play goal). */
-  function readSettledAt(market, sport, M) {
+  function readSettledAt(market, sport, M, team) {
     if (!M) return false;
-    const t = readText(market), kind = readKind(t, sport), tHr = t.replace(/\bhome[- ]?runs?\b|\bhomers?\b/g, ' hr ');
-    const side = (M.names && sideIn(market, M.names)) || (/\bhome\b/.test(tHr) ? 'h' : /\b(away|visitors?|road)\b/.test(tHr) ? 'a' : null), i = side === 'h' ? 1 : 0;
+    const t = readText(market), kind = readKind(t, sport), who = readWho(market, M.names, team), side = who.side, i = side === 'h' ? 1 : 0;
+    // 1.28 — a side it can't name (a word the names don't know, or a team field the wording contradicts): what depends on the side is
+    // not settled by the moment — the review's verdict stands
+    const unknown = who.clash || (!side && READ_SIDED.has(kind) && (!!readUnnamed(market, sport, M.names) || readBoth(market, M.names)));
+    if (unknown && /^(clean sheet \/ shutout|power-play goal|home run|red card|goals in both halves)$/.test(kind)) return false;
     const sc = M.sc, any = sc[0] + sc[1] > 0, mine = side ? sc[i] > 0 : any, both2 = /\b(both|each)\b/.test(t);
     const cnt = v => (side ? v[i] > 0 : both2 ? v[0] > 0 && v[1] > 0 : v[0] + v[1] > 0), pastHalf = M.REG >= 2 && M.REG % 2 === 0 && M.pnum > M.REG / 2;
     switch (kind) {
       case 'both teams to score': return sc[0] > 0 && sc[1] > 0;
-      case 'clean sheet / shutout': return side ? sc[1 - i] > 0 : sc[0] > 0 && sc[1] > 0;
+      case 'clean sheet / shutout': { // (1.28: "to be shut out" is settled once the side itself has scored)
+        const passive = /\b(?:be|been|being|get|gets|got)\s+shut ?out\b|\bshut ?out by\b|\bheld scoreless\b/.test(t);
+        return side ? sc[passive ? i : 1 - i] > 0 : sc[0] > 0 && sc[1] > 0;
+      }
       case 'to score first': return any;
       case 'power-play goal': return M.ppg ? cnt(M.ppg) : both2 ? sc[0] > 0 || sc[1] > 0 : mine;
       case 'home run': return M.hr ? cnt(M.hr) : both2 ? sc[0] > 0 || sc[1] > 0 : mine;
       case 'red card': return M.reds ? cnt(M.reds) : true;
-      case 'overtime': return M.REG > 0 && M.pnum > M.REG;
+      case 'overtime': return !side && M.REG > 0 && M.pnum > M.REG; // ("BOS to win in overtime" isn't settled by being in it)
       case 'goal in the 1st half': case 'lead at half-time': return pastHalf;
       case 'goals in both halves': return pastHalf && (!M.half || M.half[0] + M.half[1] === 0 || (side ? sc[i] > M.half[i] && M.half[i] > 0 : sc[0] + sc[1] > M.half[0] + M.half[1]));
       case 'run in the 1st inning': return M.pnum > 1;
@@ -7472,14 +7566,18 @@ Answer with the JSON object described by the response format.`;
     for (const r of reviewed || []) { const k = String(r?.ref || '').toUpperCase().trim(); if (/^M\d+$/.test(k)) by[k] = r; }
     (pred?.market_reads || []).forEach((x, i) => {
       if (!x || !x.market || !numOk(x.probability)) return;
-      let own = null; try { own = readTruth(x.market, sport, F); } catch { own = null; }
-      let gone = false; try { gone = !!M && readSettledAt(x.market, sport, M); } catch { gone = true; }
+      const how = {}; let own = null; try { own = readTruth(x.market, sport, F, x.team, how); } catch { own = null; }
+      let gone = false; try { gone = !!M && readSettledAt(x.market, sport, M, x.team); } catch { gone = true; }
       const cl = by['M' + (i + 1)], said0 = cl && (cl.result === 'yes' || cl.result === 'no') ? cl.result === 'yes' : null;
       // settled before an in-game reading asked it: a question about what was still to come — the box can't grade it; the review only when worded so
       if (gone) own = null;
-      const said = gone && !READ_AFTER.test(readText(x.market)) ? null : said0, res = own != null ? own : said;
-      if (own != null && said != null && own !== said) note('A yes/no read was graded two ways', `${sport} "${clip(x.market, 60)}": the final box says ${own ? 'yes' : 'no'}, the review said ${said ? 'yes' : 'no'}${cl.actual ? ` (${clip(cl.actual, 80)})` : ''} — the box was used`);
-      out.push({ market: clip(x.market, 80), kind: readKind(x.market, sport), probability: Math.max(0, Math.min(100, +x.probability)), result: res == null ? 'unknown' : res ? 'yes' : 'no', actual: own != null && said != null && own !== said ? '' : clip(cl?.actual || '', 120), by: own != null ? 'box' : said != null ? 'review' : '' });
+      const said = gone && !READ_AFTER.test(readText(x.market)) ? null : said0, two = own != null && said != null && own !== said;
+      // 1.28 — the box wins a disagreement only where its verdict needed no side (both teams to score, the draw, overtime, a close game, a
+      // set; a one-side kind worded game-wide). Where it read a side, the box and the review read the question differently: ungraded.
+      const nm = how.side ? tkOf(F.names, how.side) : '', disputed = two && !!how.side && how.sided, res = disputed ? null : own != null ? own : said;
+      if (two) note('A yes/no read was graded two ways', `${sport} "${clip(x.market, 60)}": the final box${how.sided ? ` (as about ${how.side ? nm : 'either side'})` : ''} says ${own ? 'yes' : 'no'}, the review said ${said ? 'yes' : 'no'}${cl.actual ? ` (${clip(cl.actual, 80)})` : ''} — ${disputed ? 'left ungraded' : 'the box was used'}`);
+      const ownP = ['own', 'own_q'].filter(k => x[k] != null && x[k] !== '' && Number.isFinite(+x[k])).reduce((o, k) => ({ ...o, [k]: +x[k] }), {}); // (1.28: what its own projected score gave it — the Results tab shows it beside)
+      out.push({ market: clip(x.market, 80), kind: readKind(x.market, sport), probability: Math.max(0, Math.min(100, +x.probability)), result: res == null ? 'unknown' : res ? 'yes' : 'no', actual: two ? '' : clip(cl?.actual || '', 120), by: disputed ? 'disputed' : own != null ? 'box' : said != null ? 'review' : '', ...ownP });
     });
     return out;
   }
@@ -8278,7 +8376,7 @@ Answer with the JSON object described by the response format.`;
     th { color: var(--mute); font-weight: 650; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; position: sticky; top: 0; background: var(--bg); }
     tbody tr:hover td { background: rgba(255,255,255,.025); }
     .team-h td { color: var(--acc); font-weight: 700; padding-top: 10px; text-transform: uppercase; font-size: 10.5px; letter-spacing: .07em; }
-    .tbl { overflow: auto; margin-bottom: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 2px 6px 4px; } .tbl th { background: var(--card); }
+    .tbl { overflow: auto; margin-bottom: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 2px 6px 4px; } .tbl th { background: var(--card); } .tbl .off { color: var(--mid); }
     .rate { display: inline-block; width: 46px; height: 4px; border-radius: 2px; background: var(--line2); vertical-align: middle; margin-right: 6px; } .rate i { display: block; height: 100%; border-radius: 2px; background: currentColor; }
     ul { margin: 4px 0; padding-left: 18px; } li { margin: 3px 0; }
     .sec { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); margin: 12px 0 6px; } .sec:first-child { margin-top: 0; }
@@ -8433,8 +8531,9 @@ Answer with the JSON object described by the response format.`;
   /** Points one side adds from here: scoring plays arriving at random (Poisson), each worth the sport's usual points.
    *  size (optional) = how unsure the rate itself is: the number of plays is then negative-binomial with that size (smaller = less
    *  sure) — "two more goals" is never as certain as a fixed rate makes it look. */
-  function sideDist(sport, expPts, size = null) {
-    const ev = EVENT_PTS[sport], mean = ev.reduce((x, [pt, w]) => x + pt * w, 0), lam = Math.max(0, expPts) / mean;
+  // plainEv (1.28 review): one point a play — baseball's runs as plain Poisson, the yes/no reads' second price (readPrice)
+  function sideDist(sport, expPts, size = null, plainEv = false) {
+    const ev = plainEv ? [[1, 1]] : EVENT_PTS[sport], mean = ev.reduce((x, [pt, w]) => x + pt * w, 0), lam = Math.max(0, expPts) / mean;
     const nb = size > 0 && lam > 0, q = nb ? lam / (size + lam) : 0;
     const out = new Map(); let conv = new Map([[0, 1]]), pn = nb ? Math.pow(size / (size + lam), size) : Math.exp(-lam);
     for (let n = 0; n <= (nb ? 22 : 14); n++) {
@@ -8760,6 +8859,7 @@ Answer with the JSON object described by the response format.`;
       ra = x.ra; rh = x.rh; size = x.size;
     }
     if (o.noMore) { ra = 0; rh = 0; size = null; } // "if nothing more is scored" — used to tell which picks still need a goal
+    if (o.plain) size = null; // 1.28: plain Poisson goals (the yes/no reads' second price — readPrice); the default is unchanged
     if (!Number.isFinite(ra) || !Number.isFinite(rh)) return null;
     const szA = size && ra + rh > 0 ? (size * ra) / (ra + rh) : null, szH = size && ra + rh > 0 ? (size * rh) / (ra + rh) : null; // per side, so the two together carry exactly `size`
     const secs = regMin ? Math.round(fNow * regMin * 60) : null;
@@ -8783,17 +8883,17 @@ Answer with the JSON object described by the response format.`;
     if (typ) rest = Math.min(rest, typ * (team ? 0.5 : 1) * wNow * 2.5 + 1); // a projection can't make 40 rushing yards happen in a minute
     return rest;
   }
-  function trackPick0(t, isProp, rec, game, box, noMore) {
-    const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review)
+  function trackPick0(t, isProp, rec, game, box, noMore, plain) {
+    const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review)
     if (!B) return null;
     const { sport, end, regMin, P0, inOT, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, ra, rh, szA, szH, secs, left } = B;
     const kS = Math.min(1, fNow / fS);
     let share = kS; // how much of the pick's own stretch of the game is still to play, against when it was made — set per market below
     const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt, share: viewOver ? 0 : share, ...(nums ? { nums } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml)
     const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); return s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)) : null; };
-    const disc = !!EVENT_PTS[sport];
+    const disc = !!EVENT_PTS[sport], pev = !!plain && P0 === 9; // (1.28 review: plain — baseball's runs one at a time, as goals are)
     let DA = null, DH = null;
-    const da = () => (DA ||= sideDist(sport, ra, szA)), dh = () => (DH ||= sideDist(sport, rh, szH));
+    const da = () => (DA ||= sideDist(sport, ra, szA, pev)), dh = () => (DH ||= sideDist(sport, rh, szH, pev));
     if (isProp) {
       const bx = findBox(box, t.player), restOf = /rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/i.test(t.market);
       let cur0 = propValue(bx, t.market);
@@ -8873,7 +8973,7 @@ Answer with the JSON object described by the response format.`;
           if (sport === 'soccer' || !P0 || (tieOk && (inOT || otNext))) return +hit(0); // (in that overtime, or level at "End 4th": da / dh are already the one overtime — its level end is the tie)
           if (sport === 'nhl') return +hit(1);
           const rO = ((TYPICAL_TOTAL[sport] || 0) * otF) / 2;
-          if (disc) { const D = convDist(sideDist(sport, rO), sideDist(sport, rO), -1), nz = probOf(D, z => z !== 0); if (tieOk) return probOf(D, z => hit(z)); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
+          if (disc) { const D = convDist(sideDist(sport, rO, null, pev), sideDist(sport, rO, null, pev), -1), nz = probOf(D, z => z !== 0); if (tieOk) return probOf(D, z => hit(z)); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
           const s5 = learnedSd(sport, 'mar', 0.5), sO = s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null;
           if (!sO) return +hit(0);
           const Q = (lo, hi) => phi(hi / sO) - phi(lo / sO), lvl = Q(-0.5, 0.5);
@@ -8914,7 +9014,7 @@ Answer with the JSON object described by the response format.`;
     const wLeft = !win ? left : before ? `the ${win.what} still to start` : wSecs == null ? `part of the ${win.what} left` : wSecs < 300 ? `${Math.floor(wSecs / 60)}:${String(wSecs % 60).padStart(2, '0')} of the ${win.what} left` : `~${Math.round(wSecs / 60)} min of the ${win.what} left`;
     const tag = win && win.what !== 'rest of the game' ? `${win.what}: ` : win ? 'since the reading: ' : '';
     let WA = null, WH = null;
-    const wda = () => (WA ||= sideDist(sport, wra, szA)), wdh = () => (WH ||= sideDist(sport, wrh, szH));
+    const wda = () => (WA ||= sideDist(sport, wra, szA, pev)), wdh = () => (WH ||= sideDist(sport, wrh, szH, pev));
     const wsd = which => { const s5 = learnedSd(sport, which, 0.5); return s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow * wShare)) : null; };
     const isOver = /\bover\b|^o\s?\d/i.test(shown) || rungLine(shown) != null, isUnder = /\bunder\b|^u\s?\d/i.test(shown); // ("70+" is an over at 69.5)
     const cnt = String(t.counts || '').toLowerCase(), tTeam = teamOf(t, names);
@@ -9080,6 +9180,166 @@ Answer with the JSON object described by the response format.`;
       let st = null; try { st = trackPick({ ...t, promoted: alt }, isProp, rec, game, box); } catch { st = null; }
       if (st && !st.done && Number.isFinite(st.p)) t[key] = +(st.p * 100).toFixed(4);
     }
+  }
+  /* 1.28 — the reading's yes/no chances against its own projected score (FUL @ TOT: "both teams to score 52%" beside a projected FUL 1.3 –
+     TOT 0.8 before kick-off, which gives 36–40%). Each read the score can price gets own (the tracker's maths at the reading's moment),
+     own_q (plain Poisson goals: soccer, hockey, baseball) and own_c (from Claude's own score, when the scoring model's blend moved it);
+     the audit (readFit) and the Projections tab use them. Arithmetic on the reading only: nothing is read from Real for it. */
+  /** A reading's own moment as the tracker reads it: the score then and the share of the game left (its fracRaw — no clock). Before
+   *  kick-off: the kick-off stand-in. */
+  const momentGame = (rec, game) => ({ sport: rec?.sport, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, awayTeamId: game?.awayTeamId ?? 'a', homeTeamId: game?.homeTeamId ?? 'h', seasonType: game?.seasonType,
+    period: rec?.live ? +rec.live.pnum || 1 : 1, periodName: rec?.live?.period || '', awayTeamScore: rec?.live ? +rec.live.away || 0 : 0, homeTeamScore: rec?.live ? +rec.live.home || 0 : 0,
+    fracKnown: rec?.live ? Math.max(0.0005, Math.min(1, +(rec.fracRaw ?? rec.frac) || 1)) : 1, kickoff: !rec?.live });
+  // the kinds the projected score holds (the rest — red cards, penalties, who scores first, power-play goals, home runs, empty nets — it doesn't)
+  const READ_PRICED = new Set(['both teams to score', 'the draw', 'clean sheet / shutout', 'goal in the 1st half', 'goals in both halves', 'lead at half-time', 'overtime', 'close game', 'run in the 1st inning', 'other']);
+  const READ_Q = new Set(['soccer', 'nhl', 'mlb', 'ncaabb']); // goals and runs: a second, plain-Poisson price beside the tracker's
+  // (1.28 review) the words a plain "X to win" / "X to score" may hold beside its side; soccer's "in normal time" is its 3-way result
+  const READ_BARE_WIN = new Set('to win wins won the match game outright will at home away on road'.split(' '));
+  const READ_BARE_90 = new Set('in normal full fulltime regular time'.split(' '));
+  const READ_BARE_SCORE = new Set('to score scores scored a an goal run at least one 1 any will the match game in on home away road'.split(' '));
+  /** A read's words once both sides' names (and the words of them only one side has) are taken out — digits kept. */
+  function readRest(market, names) {
+    let t = readText(market);
+    const A = names?.a || [], H = names?.h || [], rx = k => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const nm of [...A, ...H].sort((x, y) => String(y).length - String(x).length)) { const k = readText(nm); if (k && k.length >= 2) t = t.replace(new RegExp(`(^|[^a-z0-9])${rx(k)}(?=$|[^a-z0-9])`, 'g'), '$1 '); }
+    const words = list => new Set((list || []).flatMap(n => normName(n).split(' ')).filter(w => w.length >= 5 && !READ_PLAIN.has(w)));
+    const nw = new Set([...words(A), ...words(H)]);
+    return t.split(/[^a-z0-9]+/).filter(w => w && !nw.has(w));
+  }
+  /** A market_read as the tracker's own pick(s): { how: 'and' (multiplied) | 'or' (added: they can't both happen), parts: [{ t, rec? }] }
+   *  — null for what the projected score can't price, a wording it can't settle as asked (readOdd), or a side it can't name (the strict
+   *  side rule, as the box's). A part with a period_points row of its own (soccer's 1st / 2nd half before kick-off, baseball's 1st inning)
+   *  is priced from that row as a whole "game" of its own (rec). */
+  function readAsPicks(x, rec) {
+    const sport = rec?.sport, names = namesOf(rec), m = String(x?.market || ''), t = readText(m), kind = readKind(m, sport);
+    if (!sport || INDIVIDUAL.has(sport) || !names?.a?.length || !names?.h?.length || !READ_PRICED.has(kind) || readOdd(m, sport, names)) return null;
+    const pp = rec.pred?.projected_points;
+    if (!pp || pp.away === '' || pp.home === '' || pp.away == null || pp.home == null || !(+pp.away >= 0) || !(+pp.home >= 0)) return null;
+    const who = readWho(m, names, x.team);
+    if (who.clash || (!who.side && READ_SIDED.has(kind) && (readUnnamed(m, sport, names) || readBoth(m, names))) || readOneSide(kind, t, who.side)) return null;
+    const side = who.side, key = side ? tkOf(names, side) : null, oKey = side ? tkOf(names, side === 'a' ? 'h' : 'a') : null, soc = sport === 'soccer', disc = !!EVENT_PTS[sport], pre = !rec.live, fb = /^(nfl|ncaaf)$/.test(sport);
+    const P = (market, pick, team = 'game') => ({ market, pick, team, counts: 'score' }), one = (tt, r) => ({ how: 'and', parts: [{ t: tt, ...(r ? { rec: r } : {}) }] });
+    const row = (kd, k) => (rec.pred?.period_points || []).find(r => { const q = partOf(r?.period); return q && q.kind === kd && q.k === k && r.away !== '' && r.home !== '' && r.away != null && r.home != null && +r.away >= 0 && +r.home >= 0; });
+    // a part as a game of its own (rowOf / rowPts: the row it came from, for the audit's words — readBasisTxt); k: its projected score ×k
+    // (basketball's 1st half as twice its row: the whole-game market's own 1st-half window then holds the row, with its own spread)
+    const own = (r, k = 1) => ({ sport, names, live: null, frac: 1, fracRaw: 1, halfScore: null, rowOf: String(r.period), rowPts: { away: +r.away, home: +r.home }, pred: { projected_points: { away: k * +r.away, home: k * +r.home } } });
+    const half1 = () => { const h = row('h', 1); if (h) return h; const q1 = row('q', 1), q2 = row('q', 2); return q1 && q2 ? { period: `${q1.period} + ${q2.period}`, away: +q1.away + +q2.away, home: +q1.home + +q2.home } : null; }; // (the reading's own 1st half: its H1 row, else Q1 + Q2)
+    const any = /\b(a|an|any|either)\b/.test(t) || who.game;
+    const tot = (n, rw) => (rw ? { t: P(side ? `${key} Team Total` : 'Total Goals', 'Over 0.5', key || 'game'), rec: own(rw) } : { t: P(side ? `${key} ${n === 1 ? '1st' : '2nd'} Half Team Total` : `${n === 1 ? '1st' : '2nd'} Half Total Goals`, 'Over 0.5', key || 'game') });
+    switch (kind) {
+      case 'both teams to score': return disc ? one(P('Both teams to score', 'Yes')) : null;
+      case 'the draw': return soc && !/\bbet\b|double chance|\bor\b/.test(t) ? one(P('3-way result', 'Draw')) : null;
+      case 'clean sheet / shutout': {
+        if (!disc) return null;
+        const passive = /\b(?:be|been|being|get|gets|got)\s+shut ?out\b|\bshut ?out by\b|\bheld scoreless\b/.test(t), nil = /\bto nil\b/.test(t);
+        if (side && passive) return one(P(`${oKey} clean sheet`, 'Yes', oKey)); // (the side asked about is the one kept to 0)
+        if (/\bshut out\b/.test(t) && !/\ba shut out\b/.test(t)) return null; // (a bare "X shut out" reads either way)
+        if (side) return one(P(`${key} ${nil ? 'win to nil' : 'clean sheet'}`, 'Yes', key));
+        if (!any) return null;
+        return nil ? { how: 'or', parts: [{ t: P(`${tkOf(names, 'a')} win to nil`, 'Yes', tkOf(names, 'a')) }, { t: P(`${tkOf(names, 'h')} win to nil`, 'Yes', tkOf(names, 'h')) }] } : one(P('Both teams to score', 'No'));
+      }
+      case 'goal in the 1st half': return soc && /goal|scor/.test(t) ? { how: 'and', parts: [tot(1, pre && row('h', 1))] } : null;
+      case 'goals in both halves': return soc ? { how: 'and', parts: [tot(1, pre && row('h', 1)), tot(2, pre && row('h', 2))] } : null;
+      case 'lead at half-time': {
+        if (!(soc || HOOPS.has(sport) || fb)) return null;
+        // the reading's own 1st half where it has one (H1, or Q1 + Q2) — goals and touchdowns as a game of its own, basketball through the
+        // 1st-half window of a game projected at twice that row (its spread is a half's); else the whole projected score's 1st half
+        const h1 = pre ? half1() : null, r1 = h1 ? own(h1, disc ? 1 : 2) : null, mk = h1 && disc ? '3-way result' : '1st Half 3-way result';
+        if (/\b(draw|tied?|level)\b/.test(t)) return disc ? one(P(mk, 'Draw'), r1) : null;
+        return side && /\b(leads?|leading|ahead|up|winning|in front)\b/.test(t) ? one(P(disc ? mk : '1st Half Moneyline', key, key), r1) : null; // (a level half is no lead)
+      }
+      case 'overtime': return soc ? null : one(P(REG_PERIODS[sport] === 9 ? 'Extra innings' : 'Overtime', 'Yes'));
+      case 'close game': { // (not football: its margin is counted in touchdowns and field goals, wider than real margins — an even game
+        // "decided by 8 or fewer" 38% against about half — so the tracker's figure is no yardstick for it)
+        if (soc || fb) return null;
+        const mm = /(\d+)(?: points?| runs?| goals?)? or (?:fewer|less)|\bwithin (\d+)/.exec(t);
+        const n = mm ? +(mm[1] || mm[2]) : /one[- ]possession/.test(t) && HOOPS.has(sport) ? 3 : NaN;
+        return n >= 0 ? one(P(`Game decided by ${n} or fewer`, 'Yes')) : null;
+      }
+      case 'run in the 1st inning': { // only from the reading's own 1st-inning row (an even ninth of the game is no 1st inning)
+        const r = REG_PERIODS[sport] === 9 && pre && /\brun\b|scor|yrfi/.test(t) ? row('i', 1) : null;
+        return r ? one(P(side ? `${key} Team Total` : 'Total Runs', 'Over 0.5', key || 'game'), own(r)) : null;
+      }
+      default: { // "TOT to win", "TOT to score": a side and nothing else — any other word ("by 2", "1-0", "both halves", "1st") is another question
+        if (!side) return null;
+        const left = readRest(m, names); // (stricter than readUnnamed: a word of no side's names is never one of these)
+        if (/\bto win\b|\bwins?\b|\bwon\b/.test(t)) return left.every(w => READ_BARE_WIN.has(w) || (soc && READ_BARE_90.has(w))) ? one(P(soc ? '3-way result' : 'Moneyline', key, key)) : null;
+        if (disc && /\bscor/.test(t) && left.every(w => READ_BARE_SCORE.has(w))) return one(P(`${key} to score`, 'Yes', key));
+        return null;
+      }
+    }
+  }
+  /** What the reading's projected score gives one market_read at the reading's own moment, 0–1 — or null when it can't price it, or the
+   *  read was already decided then. pts: another projected score (Claude's own, before the blend); plain: plain Poisson goals. Uses the
+   *  live boxes in `cur` (the caller lends the moment's own). */
+  function readPrice(x, rec, game, pts = null, plain = false) {
+    const R = readAsPicks(x, rec);
+    if (!R || (pts && R.parts.every(q => q.rec))) return null; // (priced from the reading's own rows alone: Claude's own score before the blend has no say)
+    const rec0 = pts ? { ...rec, pred: { ...rec.pred, projected_points: pts } } : rec, g = momentGame(rec, game);
+    let acc = R.how === 'or' ? 0 : 1, open = false;
+    for (const part of R.parts) {
+      const st = trackPick0(part.t, false, part.rec || rec0, part.rec ? momentGame(part.rec, game) : g, [], false, plain);
+      if (!st || !Number.isFinite(st.p)) return null;
+      if (st.done) { if (R.how === 'or' ? st.p >= 1 : st.p <= 0) return null; } else open = true; // (decided at its moment: nothing to price)
+      acc = R.how === 'or' ? acc + st.p : acc * st.p;
+    }
+    return open ? Math.max(0, Math.min(1, acc)) : null;
+  }
+  /** readingSteps: each read the projected score can price gets own / own_q / own_c (%, one decimal). stats: the moment's own boxes,
+   *  lent to the tracker for it (a later box never leaks in). */
+  function stampReads(pred, rec, game, stats) {
+    const reads = (pred?.market_reads || []).filter(x => x && typeof x === 'object');
+    if (!reads.length || !rec || INDIVIDUAL.has(rec.sport)) return;
+    const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
+    if (stats !== undefined) Object.assign(cur, { liveBox: stats?.playerBoxScores || null, livePeriods: stats?.gameBoxScore?.periods || null, liveTeamBox: stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: stats?.stats?.injuries || null, preds: {} }); // (the halftime score comes with rec — never another game's readings)
+    try {
+      const r0 = { ...rec, pred }, pp = pred.projected_points, cp = pred.claude_points, M = rec.live ? readMoment(r0, rec.sport) : null, pc = v => Math.round(v * 1000) / 10;
+      const cOk = !!cp && !!pp && Number.isFinite(+cp.away) && Number.isFinite(+cp.home) && (Math.abs(+cp.away - +pp.away) >= 0.01 || Math.abs(+cp.home - +pp.home) >= 0.01);
+      for (const x of reads) {
+        delete x.own; delete x.own_q; delete x.own_c;
+        if (!x.market || (M && readSettledAt(x.market, rec.sport, M, x.team))) continue; // (settled at its moment: the prompt asks for these to be left out)
+        let v = null; try { v = readPrice(x, r0, game); } catch { v = null; }
+        if (v == null) continue;
+        x.own = pc(v);
+        if (READ_Q.has(rec.sport)) { let q = null; try { q = readPrice(x, r0, game, null, true); } catch { q = null; } if (q != null) x.own_q = pc(q); }
+        if (cOk) { let c = null; try { c = readPrice(x, r0, game, { away: +cp.away, home: +cp.home }); } catch { c = null; } if (c != null) x.own_c = pc(c); }
+      }
+    } finally { Object.assign(cur, keep); }
+  }
+  /** How far a read sits from what its own projected score gives: { p, lo, hi, d (points from the nearer price), off (past the audit's
+   *  line), c (own_c) } — or null when it has no price. Soccer / hockey / baseball (two prices, the honest model gap between them): off at
+   *  10+ points from the nearer, or 5+ and 0.35 apart on the probit scale (the tails); basketball / football (one cruder price): 12+, or 5+
+   *  and 0.5. compute: price a reading saved before 1.28 on the fly (the audit; the panel shows only what was saved). */
+  function readFit(x, rec, game, compute = false) {
+    const p = +x?.probability;
+    if (!x || x.probability == null || x.probability === '' || !Number.isFinite(p) || !rec || INDIVIDUAL.has(rec.sport)) return null;
+    let own = x.own != null && x.own !== '' ? +x.own : NaN, q = x.own_q != null && x.own_q !== '' ? +x.own_q : NaN;
+    if (!Number.isFinite(own) && compute) {
+      const M = rec.live ? readMoment(rec, rec.sport) : null;
+      if (M && readSettledAt(x.market, rec.sport, M, x.team)) return null;
+      try { const v = readPrice(x, rec, game); if (v != null) own = v * 100; if (v != null && READ_Q.has(rec.sport)) { const w = readPrice(x, rec, game, null, true); if (w != null) q = w * 100; } } catch { return null; }
+    }
+    if (!Number.isFinite(own)) return null;
+    if (!Number.isFinite(q)) q = own;
+    const lo = Math.min(own, q), hi = Math.max(own, q), near = p < lo ? lo : p > hi ? hi : p, d = Math.abs(p - near), Qs = READ_Q.has(rec.sport);
+    const e = v => Math.min(0.995, Math.max(0.005, v / 100)), gap = Math.abs(zOf(e(p)) - zOf(e(near)));
+    return { p, lo, hi, d, off: Qs ? d >= 10 || (d >= 5 && gap >= 0.35) : d >= 12, c: x.own_c != null && x.own_c !== '' && Number.isFinite(+x.own_c) ? +x.own_c : null };
+  }
+  /** (1.28 review) What a read was priced from, in words: "its projected score FUL 1.30 – TOT 0.80 (before kick-off)", or — for a part
+   *  priced from the reading's own row (a run in the 1st inning, a goal in the 1st half, a lead at the half) — that row: "its projected I1
+   *  NYY 0.55 – BOS 0.50 (before kick-off)". */
+  function readBasisTxt(x, rec) {
+    let R = null; try { R = readAsPicks(x, rec); } catch { R = null; }
+    const rows = (R?.parts || []).map(q => q.rec).filter(r => r && r.rowOf && r.rowPts);
+    if (!rows.length) return `its projected score ${readScoreTxt(rec)}`;
+    const whole = R.parts.some(q => !q.rec);
+    return `its projected ${rows.map(r => `${r.rowOf} ${readScoreTxt(rec, r.rowPts)}`).join(' and ')}${whole ? ` and score ${readScoreTxt(rec, rec.pred?.projected_points || {})}` : ''} (before kick-off)`;
+  }
+  /** "FUL 1.30 – TOT 0.80 (before kick-off)" — a reading's projected score (or pts) and its moment, for the audit and the panel's titles. */
+  function readScoreTxt(rec, pts) {
+    const names = namesOf(rec), pp = pts || rec?.pred?.projected_points || {}, low = rec?.sport === 'soccer' || rec?.sport === 'nhl' || REG_PERIODS[rec?.sport] === 9;
+    const f = v => (v != null && v !== '' && Number.isFinite(+v) ? (+v).toFixed(low ? 2 : 1) : '?');
+    return `${tkOf(names, 'a')} ${f(pp.away)} – ${tkOf(names, 'h')} ${f(pp.home)}${pts ? '' : ` (${rec?.live ? `at ${+rec.live.away || 0}-${+rec.live.home || 0}${rec.live.period ? `, ${rec.live.period}` : ''}` : 'before kick-off'})`}`;
   }
   /** The live % a pick shows: the tracker's own price now, carried from where the pick was made. When a reading is made, its confidence
    *  and the tracker's arithmetic (live0) can differ — the reading saw more than the score, the clock and the projection — so that
@@ -9521,6 +9781,14 @@ Answer with the JSON object described by the response format.`;
     const y = Math.max(0, Math.min(100, Math.round(+v))), l = Math.max(y, 100 - y);
     return Number.isFinite(y) ? `<span class="${confClass(l)}" title="the reading's chance of yes: ${y}%">${y === 50 ? '' : y > 50 ? 'Yes ' : 'No '}${l}%</span>` : '';
   };
+  /** 1.28 — the "From its score" cell: the projected score's own chance of a read, in the reading's own Yes / No orientation ("Yes 50–55%"
+   *  beside "Yes 52%": the tracker's and plain Poisson's), dim — amber when the two don't fit (readFit's line). Empty when it has none. */
+  function readOwnCell(x, f, rec) {
+    if (!f) return '<td></td>';
+    const yes = Math.round(+x.probability) >= 50, v = n => Math.round(yes ? n : 100 - n), a = Math.min(v(f.lo), v(f.hi)), b = Math.max(v(f.lo), v(f.hi));
+    const t = `what the reading's ${readBasisTxt(x, rec).replace(/^its /, '')} gives — by the script's own ${rec?.sport === 'soccer' ? 'goals ' : ''}maths${f.off ? ": this chance doesn't fit the reading's own projected score" : ''}`;
+    return `<td class="${f.off ? 'off' : 'dim'}" title="${esc(t)}">${yes ? 'Yes' : 'No'} ${a === b ? a : `${a}–${b}`}%</td>`;
+  }
   /** The game's own projections on the Projections tab: the score by half / quarter / period, each side's team numbers
    *  (corners, cards, shots, threes, sacks…) and the reading's probability for the yes/no markets. Older readings have none.
    *  lv: the live numbers (projLive) — while the game is on, or after it with Real's final box. */
@@ -9569,7 +9837,9 @@ Answer with the JSON object described by the response format.`;
       if (rows) out.push(`<div class="tbl"><table><thead><tr><th>Team numbers</th><th>${esc(an)}</th><th>${esc(hn)}</th><th>Both</th></tr></thead><tbody>${rows}</tbody></table></div>`);
     }
     const mr = (p.market_reads || []).filter(x => x && x.market && Number.isFinite(+x.probability)).slice(0, 20);
-    if (mr.length) out.push(`<div class="tbl"><table><thead><tr><th>The reading's own chances</th><th></th></tr></thead><tbody>${mr.map(x => `<tr><td${x.basis ? ` title="${esc(x.basis)}"` : ''}>${esc(x.market)}</td><td>${leanHtml(x.probability)}</td></tr>`).join('')}</tbody></table></div>`);
+    // 1.28: beside each chance, what the reading's own projected score gives it (stampReads) — dim, amber where the two don't fit (readFit)
+    const fits = mr.map(x => { try { return readFit(x, rec); } catch { return null; } }), own = fits.some(Boolean);
+    if (mr.length) out.push(`<div class="tbl"><table><thead><tr><th>The reading's own chances</th><th></th>${own ? `<th class="dim" title="what the reading's own projected score gives each question, by the script's own ${rec?.sport === 'soccer' ? 'goals ' : ''}maths — no odds">From its score</th>` : ''}</tr></thead><tbody>${mr.map((x, i) => `<tr><td${x.basis ? ` title="${esc(x.basis)}"` : ''}>${esc(x.market)}</td><td>${leanHtml(x.probability)}</td>${own ? readOwnCell(x, fits[i], rec) : ''}</tr>`).join('')}</tbody></table></div>`);
     return (lv && (pp.length || stats.length) ? lv.legend : '') + out.join(''); // (the live legend on top, where there are live numbers)
   }
   /** On the Results tab: the reading's own tables next to what happened — the score by part, team numbers, yes/no chances. */
@@ -9580,8 +9850,10 @@ Answer with the JSON object described by the response format.`;
     if ((T.parts || []).length) out.push(`<div class="sec">Score by part vs actual</div><div class="tbl"><table><thead><tr><th>Part</th><th>Projected <span class="dim">${esc(an)} – ${esc(hn)}</span></th><th>Actual</th><th>Total off by</th></tr></thead><tbody>${T.parts.map(x => `<tr><td>${esc(x.part)}</td><td>${r1(x.pa)} – ${r1(x.ph)}</td><td>${r1(x.aa)} – ${r1(x.ah)}</td>${off(x.pa + x.ph - x.aa - x.ah)}</tr>`).join('')}</tbody></table></div>`);
     const tm = (T.team || []).slice().sort((x, y) => Math.abs(y.projected - y.actual) / Math.max(1, y.actual, y.projected) - Math.abs(x.projected - x.actual) / Math.max(1, x.actual, x.projected)).slice(0, 30);
     if (tm.length) out.push(`<div class="sec">Team numbers vs actual <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· biggest misses first</span></div><div class="tbl"><table><thead><tr><th>Team</th><th>Stat</th><th>Proj</th><th>Actual</th><th>Diff</th></tr></thead><tbody>${tm.map(x => `<tr><td>${esc(x.team)}</td><td>${esc(x.stat)}</td><td${x.low != null && x.high != null ? ` title="likely ${r1(x.low)}–${r1(x.high)}"` : ''}>${r1(x.projected)}</td><td>${r1(x.actual)}</td>${off(x.projected - x.actual)}</tr>`).join('')}</tbody></table></div>`);
-    const rd = (T.reads || []).filter(x => x.result === 'yes' || x.result === 'no'), unk = (T.reads || []).length - rd.length;
-    if (rd.length) out.push(`<div class="sec">Yes / no chances vs what happened</div><div class="tbl"><table><thead><tr><th>Question</th><th>Said</th><th>Happened</th></tr></thead><tbody>${rd.map(x => `<tr><td${x.actual ? ` title="${esc(x.actual)}"` : ''}>${esc(x.market)}</td><td>${leanHtml(x.probability)}</td><td class="${x.result === 'yes' ? 'over' : 'under'}">${x.result}</td></tr>`).join('')}</tbody></table></div>${unk ? `<div class="dim small">${unk} more could not be told from the final box.</div>` : ''}`);
+    const rd = (T.reads || []).filter(x => x.result === 'yes' || x.result === 'no'), dis = (T.reads || []).filter(x => x.by === 'disputed').length, unk = (T.reads || []).length - rd.length - dis;
+    const fits = rd.map(x => { try { return readFit(x, rec); } catch { return null; } }), own = fits.some(Boolean); // (1.28: beside each, what its own projected score gave it)
+    if (rd.length) out.push(`<div class="sec">Yes / no chances vs what happened</div><div class="tbl"><table><thead><tr><th>Question</th><th>Said</th>${own ? '<th class="dim" title="what the reading\'s own projected score gave each question">From its score</th>' : ''}<th>Happened</th></tr></thead><tbody>${rd.map((x, i) => `<tr><td${x.actual ? ` title="${esc(x.actual)}"` : ''}>${esc(x.market)}</td><td>${leanHtml(x.probability)}</td>${own ? readOwnCell(x, fits[i], rec) : ''}<td class="${x.result === 'yes' ? 'over' : 'under'}">${x.result}</td></tr>`).join('')}</tbody></table></div>${unk ? `<div class="dim small">${unk} more could not be told from the final box.</div>` : ''}${dis ? `<div class="dim small">${dis} more read one way by the final box and another by the review — left ungraded.</div>` : ''}`);
+    else if (dis) out.push(`<div class="dim small">${dis} yes / no chance${dis > 1 ? 's' : ''} read one way by the final box and another by the review — left ungraded.</div>`);
     return out.join('');
   }
   /** "Safer: Over 64.5 81% (won 9 of last 10)" — the alt line under a pick. */
@@ -10711,6 +10983,7 @@ Answer with the JSON object described by the response format.`;
       { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
         Object.assign(cur, { liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: sameGame ? cur.preds : predsThen }); // (this game's readings too: a 2nd-half pick counts from this game's halftime score, never another game's)
         try { stampLive0(res.pred, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, data.stats?.playerBoxScores); } /* (pre-game: priced where the tracker first sees the game — the first pitch reads as half an inning in) */ catch (e) { noteOnce('Could not stamp where the picks were made', errLine(e)); } finally { Object.assign(cur, keep); } }
+      try { stampReads(res.pred, recNow, now, data.stats || null); } catch (e) { noteOnce('Could not price the yes/no reads', errLine(e)); } // (1.28: each yes/no chance beside what its own projected score gives — readFit)
       // Paid for, so always keep it — even if you've moved on to another page in the meantime. (1.28: its cost was added to today's
       // spend as each Claude call returned — claudeJson — and is kept with it.)
       const out = { at: Date.now(), ver: VER, start: game.dateTime, kind, pred: res.pred, atHalf, frac: +frac.toFixed(3), fracRaw, bar: T, trigger: opts.reason || null, from: opts.from || null,
@@ -10935,6 +11208,14 @@ Answer with the JSON object described by the response format.`;
       if (rec.atHalf && (+(rec.fracRaw ?? rec.frac) || 1) > 0.6 && !rec.trigger) note('Halftime reading made early', `${sport}: ${Math.round((1 - (+(rec.fracRaw ?? rec.frac) || 1)) * 100)}% of the game played, period ${game?.period ?? '?'} ${game?.timeRemainingMinutes ?? '?'}:${game?.timeRemainingSeconds ?? '?'} (${game?.periodName || 'no period name'})`);
       if (rec.truncated) note('Claude ran out of room', `${sport}: brief ${rec.briefChars} chars`);
       if (data?.model && p.claude_points) { const base = data.model.live || data.model.pre, c = +p.claude_points.away + +p.claude_points.home; if (Math.abs(c - base.final) > 2 * (base.sd || 15)) note('Claude far from the scoring model', `${sport}: Claude ${c.toFixed(1)} vs model ${base.final.toFixed(1)} (typical miss ±${(base.sd || 0).toFixed(1)})`); }
+      // 1.28 — a yes/no chance far from what the reading's own projected score gives it (FUL @ TOT: both teams to score 52% beside a
+      // projected FUL 1.3 – TOT 0.8 before kick-off, 36–40%) — readFit's line; a reading made before 1.28 is priced here
+      if (!INDIVIDUAL.has(sport)) for (const x of Array.isArray(p.market_reads) ? p.market_reads : []) {
+        let f = null; try { f = x && x.market ? readFit(x, rec, game, true) : null; } catch { f = null; }
+        if (!f || !f.off) continue;
+        const rg = (lo, hi) => (Math.round(lo) === Math.round(hi) ? `${Math.round(lo)}%` : `${Math.round(lo)}–${Math.round(hi)}%`);
+        note('A chance of the reading doesn\'t fit its own projected score', `${sport} "${clip(x.market, 60)}" ${Math.round(f.p)}% — ${readBasisTxt(x, rec)} gives ${rg(f.lo, f.hi)}${f.c != null && p.claude_points ? ` · Claude's own ${readScoreTxt(rec, p.claude_points)} before the scoring model's blend: ${rg(f.c, f.c)}` : ''}`);
+      }
       const pp = p.projected_points, T = pp ? +pp.away + +pp.home : NaN, sides = {};
       for (const [t, isProp] of shownOf(p)) {
         const txt = shownText(t, isProp, namesOf(rec)), c = shownConf(t), shown = String(isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : t.promoted ? t.alt_pick : t.pick) || '';
