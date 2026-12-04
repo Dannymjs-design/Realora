@@ -1906,11 +1906,20 @@
   const CACHE_MAX = 6000, CACHE_BYTES = 60e6, CACHE_IDX = 'flowidx2', CACHE_OLD = 'flowidx';
   const cachePending = new Map(); // key → size, put in this tab and not yet in the stored index
   let cacheFlushT = 0;
-  const cacheIdxRead = () => { let a = []; try { const v = GM_getValue(CACHE_IDX, null); a = v ? JSON.parse(v) : []; } catch { a = []; } return Array.isArray(a) ? a.filter(e => Array.isArray(e) && typeof e[0] === 'string') : []; };
+  /** The stored index, [[key, size]] — [] when there is none, null when it couldn't be read (a flush then leaves this tab's puts pending:
+   *  writing only them would drop every other entry from the index — never trimmed, never pooled). One that can't be parsed is rebuilt
+   *  from the cache's own keys (sizes unknown: 0, filled in by the next storage measure). */
+  const cacheIdxRead = () => {
+    let v; try { v = GM_getValue(CACHE_IDX, null); } catch { return null; }
+    if (!v) return [];
+    let a = null; try { a = JSON.parse(v); } catch { a = null; }
+    if (!Array.isArray(a)) { try { return (GM_listValues() || []).filter(k => storeFam(k) === 'Real summaries cache' && !/^flowidx2?$/.test(k)).map(k => [k, 0]); } catch { return null; } }
+    return a.filter(e => Array.isArray(e) && typeof e[0] === 'string');
+  };
   const cacheOldRead = () => { try { const v = GM_getValue(CACHE_OLD, null); const a = v ? JSON.parse(v) : null; return Array.isArray(a) ? a.filter(k => typeof k === 'string') : null; } catch { return null; } };
   /** The whole index as this tab sees it — what's stored, the 1.27 list, and this tab's puts not flushed yet — oldest first. */
-  function cacheIndex() {
-    const idx = cacheIdxRead(), seen = new Set(idx.map(e => e[0])), old = cacheOldRead() || [];
+  function cacheIndex(idx = cacheIdxRead() || []) {
+    const seen = new Set(idx.map(e => e[0])), old = cacheOldRead() || [];
     const out = [...old.filter(k => !seen.has(k)).map(k => [k, 0]), ...idx];
     if (cachePending.size) { const pend = new Set(cachePending.keys()); return [...out.filter(e => !pend.has(e[0])), ...[...cachePending].map(([k, n]) => [k, n])]; }
     return out;
@@ -1921,7 +1930,9 @@
     const old = cacheOldRead();
     if (!cachePending.size && !old) return;
     try {
-      let idx = cacheIndex(); // (stored + 1.27 list + this tab's puts)
+      const stored = cacheIdxRead();
+      if (!stored) { if (cachePending.size && !cacheFlushT) cacheFlushT = setTimeout(cacheFlush, 10000) || 0; return; } // (the index couldn't be read: left pending — tried again)
+      let idx = cacheIndex(stored); // (stored + 1.27 list + this tab's puts)
       let bytes = idx.reduce((a, e) => a + (+e[1] || 0), 0);
       const keep = new Set(cachePending.keys()), cut = [];
       while (idx.length && (idx.length > CACHE_MAX || bytes > CACHE_BYTES) && !keep.has(idx[0][0])) { const e = idx.shift(); bytes -= +e[1] || 0; cut.push(e[0]); }
@@ -1935,7 +1946,7 @@
    *  they go first. [[key, size]] from the storage measure. */
   function cacheAdopt(list) {
     if (!list.length) return;
-    try { const idx = cacheIdxRead(), have = new Set(idx.map(e => e[0])), add = list.filter(e => !have.has(e[0]) && !cachePending.has(e[0])); if (add.length) gsOk(CACHE_IDX, JSON.stringify([...add, ...idx])); } catch { /* ignore */ }
+    try { const idx = cacheIdxRead(); if (!idx) return; const have = new Set(idx.map(e => e[0])), add = list.filter(e => !have.has(e[0]) && !cachePending.has(e[0])); if (add.length) gsOk(CACHE_IDX, JSON.stringify([...add, ...idx])); } catch { /* ignore */ }
   }
   function cachePut(key, v) {
     try {
@@ -6339,19 +6350,27 @@ Answer with the JSON object described by the response format.`;
     const said = b.sum ? b.sum / b.n : BAND_MID[k], hit = (100 * b.hit) / b.n;
     return { at: said, by: Math.max(-12, Math.min(12, ((hit - said) * b.n) / (b.n + 30))) };
   }
-  function calShift(table, c, own = null) {
-    const k = calibBucket(c), s = bandShift(table, own, k);
-    if (!s) return 0;
-    const s2 = bandShift(table, own, CAL_BANDS[CAL_BANDS.indexOf(k) + (c >= s.at ? 1 : -1)]); // the band next door, on c's side
-    if (!s2 || s2.at === s.at) return s.by;
-    return s.by + (s2.by - s.by) * Math.min(1, Math.abs(c - s.at) / Math.abs(s2.at - s.at));
+  function calShift(table, c, own = null, kindT = null) {
+    const at = (tb, ow) => {
+      const k = calibBucket(c), s = bandShift(tb, ow, k);
+      if (!s) return 0;
+      const s2 = bandShift(tb, ow, CAL_BANDS[CAL_BANDS.indexOf(k) + (c >= s.at ? 1 : -1)]); // the band next door, on c's side
+      if (!s2 || s2.at === s.at) return s.by;
+      return s.by + (s2.by - s.by) * Math.min(1, Math.abs(c - s.at) / Math.abs(s2.at - s.at));
+    };
+    const d = at(table, own);
+    if (!kindT || kindT === table) return d;
+    // (1.28) the kind of reading's own table (kindTable: a band with 15+ pre-game / in-game picks of its own): how far its picks hit from
+    // all picks together is added to the market's own correction — a band of a kind of market with 15+ picks of its own no longer hides
+    // the gap between pre-game and in-game picks; still at most 12 points either way
+    return Math.max(-12, Math.min(12, d + at(kindT, null) - at(table, null)));
   }
   /** cap = what the pick's own projection supports (0–100, or null when that can't be told): the track record may lift a
    *  confidence up to it, never past it — an Under 3.5 on a 2.5-goal projection can't be corrected to 92%. Lowering is never capped. */
-  function calibrateConf(t, key, rawKey, table, own = null, cap = null) {
+  function calibrateConf(t, key, rawKey, table, own = null, cap = null, kindT = null) {
     const c = +t[key];
     if (!Number.isFinite(c) || c < 50 || t[rawKey] != null) return;
-    let a = c + calShift(table, c, own);
+    let a = c + calShift(table, c, own, kindT);
     const held = a > c && cap != null && Number.isFinite(+cap) && Math.round(a) > Math.round(Math.max(c, +cap));
     if (held) { a = Math.max(c, +cap); t[key === 'alt_confidence' ? 'alt_cal_held' : 'cal_held'] = Math.round(+cap); }
     a = Math.round(Math.max(50, Math.min(97, a)));
@@ -6361,16 +6380,16 @@ Answer with the JSON object described by the response format.`;
    *  support(t, isProp, alt) → what that pick's own projection supports (see supportOf). */
   function calibrate(p, sport, L = getLearn(sport), support = null, kind = null) {
     if (!p || !settings.learn) return p;
-    const by = L.calibBy || {}, pooled = kind == null ? L.calib : kindTable(L, kind === 'pre' ? 'pre' : 'live'); // (1.28: kind — the reading's slot)
+    const by = L.calibBy || {}, pooled = L.calib, kt = kind == null ? null : kindTable(L, kind === 'pre' ? 'pre' : 'live'); // (1.28: kind — the reading's slot; its own bands are added on top of each market's, calShift)
     // with a support function, a pick whose support can't be worked out is never lifted (it can still come down)
     const one = (t, isProp, alt, table, own) => { const key = alt ? 'alt_confidence' : 'confidence', sup = support ? support(t, isProp, alt) : undefined;
-      calibrateConf(t, key, alt ? 'raw_alt_confidence' : 'raw_confidence', table, own, sup === undefined ? null : sup == null ? +t[key] : sup);
+      calibrateConf(t, key, alt ? 'raw_alt_confidence' : 'raw_confidence', table, own, sup === undefined ? null : sup == null ? +t[key] : sup, kt);
       if (support && sup == null) delete t[alt ? 'alt_cal_held' : 'cal_held']; };
     for (const [list, isProp] of [[p.team_picks || [], false], [p.player_props || [], true]]) for (const t of list) {
       one(t, isProp, false, pooled, by[marketCat(isProp ? 'prop' : 'team', t.market, t.pick)]);
       if ((t.alt_pick || t.alt_line) && !t.alt_auto) one(t, isProp, true, pooled, by[isProp ? 'alt lines' : marketCat('alt', t.market, t.alt_pick)]);
     }
-    if (p.winner) calibrateConf(p.winner, 'win_probability', 'raw_win_probability', pooled, by.winner);
+    if (p.winner) calibrateConf(p.winner, 'win_probability', 'raw_win_probability', pooled, by.winner, null, kt);
     return p;
   }
   function calibrateScriptAlts(p, sport, L = getLearn(sport), support = null) {
@@ -7135,12 +7154,16 @@ Answer with the JSON object described by the response format.`;
     const r = gvTry(learnKey(sport));
     const bak = () => { const b = gvTry(learnBakKey(sport)); return b.ok && isRec(b.v) && isRec(b.v.L) && +b.v.L.games > 0 ? b.v : null; };
     if (!r.ok) { noteOnce('Could not read the learner\'s record', sport.toUpperCase()); const b = bak(); return { ok: false, L: b ? JSON.parse(JSON.stringify(b.L)) : {} }; }
-    if (isRec(r.v) && +r.v.games > 0) return { ok: true, L: r.v };
-    const b = bak();
+    const b = bak(), has = isRec(r.v) && +r.v.games > 0;
+    // (1.28) a record only grows: one with fewer graded readings than its backup was written over (a tab still on an older version whose
+    // read failed wrote a 1-game record over 412) — restored from the backup like a missing one, before anything writes over the backup
+    if (has && !(b && +b.L.games > +r.v.games)) return { ok: true, L: r.v };
     if (!b) return { ok: true, L: isRec(r.v) ? r.v : {} };
     const L = JSON.parse(JSON.stringify(b.L));
     if (gsOk(learnKey(sport), L)) {
-      note('The learner\'s record was missing — restored from its backup', `${sport.toUpperCase()} of ${b.day || new Date(b.at || 0).toLocaleDateString('en-CA')} (${L.games} graded readings; the readings reviewed since are counted again from their saved reviews)`);
+      const day = b.day || new Date(b.at || 0).toLocaleDateString('en-CA');
+      if (has) note('The learner\'s record had lost graded readings — restored from its backup', `${sport.toUpperCase()}: ${+r.v.games} stored against ${L.games} in the backup of ${day} (the readings reviewed since are counted again from their saved reviews)`);
+      else note('The learner\'s record was missing — restored from its backup', `${sport.toUpperCase()} of ${day} (${L.games} graded readings; the readings reviewed since are counted again from their saved reviews)`);
       try { learnWalkSoon(); } catch { /* (at start-up: the day's walk does it) */ } // (the readings reviewed since the backup are put back from their saved reviews — learnReconcile)
     }
     return { ok: true, L };
@@ -7153,7 +7176,7 @@ Answer with the JSON object described by the response format.`;
     if (!r.ok) { noteOnce('Could not read the learner\'s record', sport.toUpperCase()); return false; }
     const st = isRec(r.v) ? r.v : null;
     if (st && (+st.games || 0) > (+L.games || 0)) { noteOnce('The learner kept its stored record', `${sport.toUpperCase()}: a copy with fewer graded readings (${+L.games || 0}, against ${+st.games || 0} stored) was not written over it`); return false; }
-    if (st && +st.games > 0) { const b = gvTry(learnBakKey(sport)); if (b.ok && (!isRec(b.v) || b.v.day !== today())) gsOk(learnBakKey(sport), { at: Date.now(), day: today(), ver: VER, L: st }); } // (the day's first change: yesterday's record kept)
+    if (st && +st.games > 0) { const b = gvTry(learnBakKey(sport)); if (b.ok && (!isRec(b.v) || (b.v.day !== today() && !(isRec(b.v.L) && +b.v.L.games > +st.games)))) gsOk(learnBakKey(sport), { at: Date.now(), day: today(), ver: VER, L: st }); } // (the day's first change: yesterday's record kept — never a smaller record over a bigger backup)
     const out = { ...L }; delete out.unread;
     return gsOk(learnKey(sport), out);
   }
@@ -8013,7 +8036,7 @@ Answer with the JSON object described by the response format.`;
     for (const k of [...seen]) if (!have.has(k)) { seen.delete(k); changed = true; }
     const idOf = k => +(PRED_KEY_RE.exec(k) || [])[2] || 0;
     const fresh = keys.filter(k => !seen.has(k)).sort((a, b) => idOf(b) - idOf(a)).slice(0, GQ_SLICE); // (the newest games first)
-    for (const k of fresh) { const d = gradeDue(gv(k, null)); seen.add(k); if (d != null) st.q[k] = d; else delete st.q[k]; changed = true; }
+    for (const k of fresh) { const r = gvTry(k); if (!r.ok) continue; const d = gradeDue(r.v ?? null); seen.add(k); if (d != null) st.q[k] = d; else delete st.q[k]; changed = true; } // (a read that failed: left as it was — queued if it was — and looked at again next round; a failed read never passes for "not there")
     if (changed) gsOk(GQ_KEY, { ver: VER, q: st.q, seen: [...seen] });
     return Object.entries(st.q).sort((a, b) => a[1] - b[1]).map(([k]) => k);
   }
@@ -8083,13 +8106,30 @@ Answer with the JSON object described by the response format.`;
   /** A fingerprint of an API key (never the key): a key Anthropic refused isn't tried again by any tab until it changes. */
   const keyPrint = k => { let h = 0x811c9dc5; for (const c of String(k || '')) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16); };
   const GRADE_BACKOFF = [3, 10, 30, 60, 120]; // minutes before a failed review is tried again
+  /** (1.28) Readings Tampermonkey wouldn't write (storage full or unavailable), in this tab only — storage is what refused, so nothing about
+   *  them can be kept there: key → { n, until, fin? }. A lease that couldn't be written: Real isn't read for it until `until` (3, 10, 30,
+   *  60, 120 minutes — it used to be read again every round, no Claude call ever stopping it). A review made and not saved (`fin`, what
+   *  the reading is to be written with): only its write is tried again each round — never a second Claude call for it from this tab (the
+   *  learner already counted it). */
+  const gradeHold = new Map();
+  const holdLease = key => { const h = gradeHold.get(key) || { n: 0 }; h.n++; h.until = Date.now() + GRADE_BACKOFF[Math.min(h.n - 1, GRADE_BACKOFF.length - 1)] * 60000; gradeHold.set(key, h); };
+  /** A review held in this tab, written again: true once it is stored (or another tab's review is). */
+  function holdSave(key, h) {
+    const now = gv(key, null);
+    if (!now || now.graded) { gradeHold.delete(key); return true; }
+    const fin = { ...now, ...h.fin, retryAt: 0, retryWhy: null };
+    if (!gsOk(key, fin)) return false;
+    gradeHold.delete(key); gradeqSet(key, null); return true;
+  }
   async function gradeOne(key, saved) {
     const m = PRED_KEY_RE.exec(key);
     if (!m || gradingKeys.has(key)) return false;
     const stored = gv(key, null);
     if (!stored || stored.graded || leasedElsewhere(stored)) return false; // done already, or another tab is on it
+    stored.gradingAt = Date.now(); stored.gradingBy = TAB_ID; // the lease, taken before anything is read: another tab won't start the same review
+    if (!gsOk(key, stored)) { holdLease(key); return false; } // (1.28: Tampermonkey refused it — nothing read from Real for this reading until a while later)
+    gradeHold.delete(key);
     gradingKeys.add(key);
-    stored.gradingAt = Date.now(); stored.gradingBy = TAB_ID; gs(key, stored); // the lease, taken before anything is read: another tab won't start the same review
     try { return await gradeOne0(key, stored, m); }
     finally { gradingKeys.delete(key); const now = gv(key, null); if (now && !now.graded && now.gradingBy === TAB_ID && now.gradingAt) { now.gradingAt = 0; gs(key, now); } } // (the lease is let go however it ended)
   }
@@ -8193,9 +8233,17 @@ Answer with the JSON object described by the response format.`;
       learned: learned ? 1 : 0, learn: learnInputs(g, kindL) };
     const fin = gv(key, null) || saved; // merged into what's stored now, so nothing another write added meanwhile is lost
     if (fin.graded) return false;
-    Object.assign(fin, { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt });
+    const add = { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt };
+    Object.assign(fin, add);
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
-    if (gsOk(key, fin)) gradeqSet(key, null); // (off the review queue; a refused write leaves it queued — reviewed again, never counted twice)
+    if (gsOk(key, fin)) { gradeqSet(key, null); return true; } // (off the review queue)
+    // (1.28) Tampermonkey refused the reviewed reading: the review is kept in this tab and only its write tried again each round (holdSave) —
+    // never paid for again here; other tabs are told to wait (a smaller write — the reading as it was — usually still goes through), longer
+    // each time: if one reviews it after all, the learner counts it once (L.counted)
+    gradeHold.set(key, { n: 1, until: 0, fin: add });
+    const sf = ((gv(key, null) || saved).saveFails || 0) + 1;
+    patchSaved(key, { gradingAt: 0, saveFails: sf, retryAt: Date.now() + Math.min(24, sf * sf) * 3600000, retryWhy: 'save' });
+    note('A review was made but Tampermonkey wouldn\'t save it', `${sport} ${saved.label || id} (${half ? half.slice(1) : 'pre-game'}): kept in this tab and saved as soon as storage takes it — the learner counted it once`);
     return true;
   }
 
@@ -8218,7 +8266,10 @@ Answer with the JSON object described by the response format.`;
         if (done >= 2 || tried >= 3) break;
         const pr = gvTry(k); if (!pr.ok) continue; // (couldn't be read this time: left queued)
         const p = pr.v ?? null;
-        if (!p || p.graded || (p.gradeFails || 0) >= 3 || p.gradeGaveUp) { gradeqSet(k, null); continue; } // (off the queue)
+        if (!p || p.graded || (p.gradeFails || 0) >= 3 || p.gradeGaveUp) { gradeHold.delete(k); gradeqSet(k, null); continue; } // (off the queue)
+        const hd = gradeHold.get(k);
+        if (hd?.fin) { holdSave(k, hd); continue; }                         // (1.28) reviewed in this tab, not saved yet: only the write again
+        if (hd && Date.now() < hd.until) continue;                          // (1.28) its lease couldn't be written lately: Real isn't read for it yet
         if (p.retryAt && Date.now() < p.retryAt) continue;                 // it failed lately: waiting a while before trying again
         const startedAt = Date.parse(p.start || '') || p.at;
         if (p.gradeAfter != null) { if (Date.now() < p.gradeAfter) continue; } // seen over: graded once Real's final numbers have settled
@@ -9869,9 +9920,10 @@ Answer with the JSON object described by the response format.`;
     const at = t => esc(new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
     if (r.gradeGaveUp) return 'Claude\'s review of this game couldn\'t be made — Real didn\'t answer for the game (the 🔧 log says so)';
     if ((r.gradeFails || 0) >= 3) return 'Claude\'s review of this game couldn\'t be made — its answer couldn\'t be read (the 🔧 log says so)';
-    if (!settings.learn || !settings.apiKey) return 'Claude\'s review of the game follows when learning is on';
+    if (!settings.learn) return 'Claude\'s review of the game follows when learning is on';
+    if (!settings.apiKey) return 'Claude\'s review of the game follows once an API key is in ⚙';
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keyPrint(settings.apiKey)) return 'Reviews are paused: Anthropic refused the API key — they start again when the key works (⚙)';
-    if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? `Real didn't answer for the game — the review is tried again on its own around ${at(r.retryAt)}` : r.retryWhy === 'suspended' ? 'The game was suspended — it\'s reviewed once Real says it\'s finished' : `Claude's review of the game didn't go through — it's tried again on its own around ${at(r.retryAt)}`;
+    if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? `Real didn't answer for the game — the review is tried again on its own around ${at(r.retryAt)}` : r.retryWhy === 'suspended' ? 'The game was suspended — it\'s reviewed once Real says it\'s finished' : r.retryWhy === 'save' ? 'Claude reviewed the game but Tampermonkey wouldn\'t save the review (storage full or unavailable — the 🔧 log says so) — it\'s saved as soon as storage takes it' : `Claude's review of the game didn't go through — it's tried again on its own around ${at(r.retryAt)}`;
     if (spend() >= (+settings.dailyBudget || 0)) return 'Claude\'s review of the game waits for tomorrow\'s budget';
     return 'Claude\'s review of the game follows on its own, once Real\'s final numbers have settled (about 20 minutes)';
   }
@@ -9879,9 +9931,10 @@ Answer with the JSON object described by the response format.`;
   function reviewShort(r) {
     if (r.graded?.void) return 'not played';
     if (r.gradeGaveUp || (r.gradeFails || 0) >= 3) return 'couldn\'t be reviewed';
-    if (!settings.learn || !settings.apiKey) return 'not reviewed (learning is off)';
+    if (!settings.learn) return 'not reviewed (learning is off)';
+    if (!settings.apiKey) return 'not reviewed (no API key in ⚙)';
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keyPrint(settings.apiKey)) return 'review paused';
-    if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? 'not reviewed yet — Real didn\'t answer' : r.retryWhy === 'suspended' ? 'waits for the game to finish' : 'not reviewed yet';
+    if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? 'not reviewed yet — Real didn\'t answer' : r.retryWhy === 'suspended' ? 'waits for the game to finish' : r.retryWhy === 'save' ? 'reviewed, not saved yet' : 'not reviewed yet';
     if (r.gradeAfter > Date.now()) { const m = Math.max(1, Math.round((r.gradeAfter - Date.now()) / 60000)); return `review in about ${m} min`; }
     return 'not reviewed yet';
   }
@@ -10119,7 +10172,7 @@ Answer with the JSON object described by the response format.`;
     const spR = r.sport || cur.sport, twoSides = / @ | vs /.test(String(r.label || '')) && spR !== 'golf', tracked = !INDIVIDUAL.has(spR); // (golf: a field, not two sides; one-on-one sports aren't followed live)
     const asOf = r.live ? `<div class="dim small msg">Reasons on each card were written when this reading was made${twoSides ? `, at ${esc(r.live.away)}-${esc(r.live.home)}` : ''}${r.live.period ? `${twoSides ? ' ' : ' — '}${esc(partName(r.live.period, spR))}` : ''}${tracked ? `; its picks and grades are as read then — the line under each pick says ${cur.game && playedOut(cur.game) ? 'how it finished' : 'how it\'s going'}` : ''}.</div>` : '';
     const planT = earlierPlan(r, false, TP.show), planP = earlierPlan(r, true, PP.show);
-    if (view.tab === 'results' && anyGr && !gr) body = resultsStrip(r, slotName, recOf) + `<div class="msg dim">This reading: ${r.graded?.void ? esc(r.graded.summary || 'the game wasn\'t played') : esc(reviewTxt(r))}. The results of this game's other readings are above — tap one.</div>`;
+    if (view.tab === 'results' && anyGr && !gr) body = resultsStrip(r, slotName, recOf) + `<div class="msg dim">This reading: ${esc(String(r.graded?.void ? r.graded.summary || 'the game wasn\'t played' : reviewTxt(r)).replace(/[.\s]+$/, ''))}. The results of this game's other readings are above — tap one.</div>`;
     else if (view.tab === 'results' && gr) {
       const icon = { win: '<span class="res win">✓</span>', loss: '<span class="res loss">✗</span>', push: '<span class="res push">=</span>', void: '<span class="res void">–</span>' };
       const projs = (gr.projections || []).filter(x => Number.isFinite(+x.projected) && Number.isFinite(+x.actual)).sort((a, b) => Math.abs(b.projected - b.actual) - Math.abs(a.projected - a.actual)).slice(0, 16);
@@ -10275,10 +10328,10 @@ Answer with the JSON object described by the response format.`;
     };
     const finish = () => {
       try { // the cache's index: entries it doesn't list adopted, sizes filled in
-        const idx = cacheIdxRead(), listed = new Set([...idx.map(e => e[0]), ...cachePending.keys(), ...(cacheOldRead() || [])]);
-        cacheAdopt([...cacheSz].filter(([k]) => !listed.has(k)).map(([k, n]) => [k, n]));
-        const idx2 = cacheIdxRead(); let fixed = 0;
-        for (const e of idx2) if (!(+e[1] > 0) && cacheSz.has(e[0])) { e[1] = cacheSz.get(e[0]); fixed++; }
+        const idx = cacheIdxRead(), listed = idx && new Set([...idx.map(e => e[0]), ...cachePending.keys(), ...(cacheOldRead() || [])]);
+        if (listed) cacheAdopt([...cacheSz].filter(([k]) => !listed.has(k)).map(([k, n]) => [k, n])); // (an index that couldn't be read: nothing adopted this time)
+        const idx2 = listed ? cacheIdxRead() : null; let fixed = 0;
+        for (const e of idx2 || []) if (!(+e[1] > 0) && cacheSz.has(e[0])) { e[1] = cacheSz.get(e[0]); fixed++; }
         if (fixed) gsOk(CACHE_IDX, JSON.stringify(idx2));
       } catch { /* measured all the same */ }
       const cacheN = (() => { try { return cacheIndex().length; } catch { return 0; } })();
@@ -10290,14 +10343,16 @@ Answer with the JSON object described by the response format.`;
     step();
     return true;
   }
-  /** 📈 opened: measured again when the last measure (any tab's) is 30+ minutes old. */
-  const storeMeasureMaybe = () => { try { const st = storeStatNow(); if (!st || Date.now() - st.at > STORE_EVERY || st.ver !== VER) storeMeasure(); } catch { /* the line says so */ } };
+  /** 📈 opened: measured again when the last measure (any tab's) is 30+ minutes old. While a reading is being made it waits (storeWant):
+   *  📈 drawn again once the reading is done measures then. */
+  let storeWant = false;
+  const storeMeasureMaybe = () => { try { const st = storeStatNow(); if (!st || Date.now() - st.at > STORE_EVERY || st.ver !== VER) { storeWant = cur.phase === 'busy'; if (!storeWant) storeMeasure(); } } catch { /* the line says so */ } };
   /** ⚙'s line. */
-  const storeTotalTxt = () => { const st = storeStatNow(); return st ? `${mb(st.total)} (details in 📈)` : storeRun ? 'measuring…' : 'open 📈 to measure it'; };
+  const storeTotalTxt = () => { const st = storeStatNow(); return st ? `${mb(st.total)} (details in 📈)` : storeRun ? 'measuring…' : cur.phase === 'busy' ? 'measured in 📈 once the reading being made is done' : 'open 📈 to measure it'; };
   /** 📈's storage line (HTML). */
   function storeHtml() {
     const st = storeStatNow();
-    if (!st) return `<div class="why">Storage: ${storeRun ? 'measuring…' : 'not measured yet'}</div>`;
+    if (!st) return `<div class="why">Storage: ${storeRun ? 'measuring…' : cur.phase === 'busy' ? 'measured once the reading being made is done' : 'not measured yet'}</div>`;
     const F = n => st.fam[n] || { n: 0, bytes: 0 }, L = F('learner'), B = F('learner backup'), P = F('saved readings'), C = F('Real summaries cache'), R = st.readings || {};
     const other = Math.max(0, st.total - L.bytes - B.bytes - P.bytes - C.bytes), num = n => Number(n || 0).toLocaleString('en-US');
     const since = R.oldest ? ` since ${new Date(R.oldest).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}` : '';
@@ -10328,11 +10383,15 @@ Answer with the JSON object described by the response format.`;
       const pj = projLines(L, 10), ownRg = projRange(L, 'pre').n >= 100; // (1.28: every player's projection, graded by the script on Real's final box)
       const bias = Object.entries(L.statErr).filter(([k, e]) => e.n >= 3 && !pj.pre?.shortKeys.has(projBase(k))).sort((a, b) => b[1].n - a[1].n).slice(0, 8); // (only the stats the script's line above doesn't show)
       const sh = L.shown || { w: 0, l: 0 }, pre = L.score?.pre, liv = L.score?.live, rg = L.range || {}, rf = rangeFactor(L);
-      const shifts = CAL_BANDS.map(b => [b, calShift(L.calib, BAND_MID[b])]).filter(([, d]) => Math.round(d));
+      // (1.28) what a band's correction is for each kind of reading (pre-game / in-game: kindTable, added on top in calShift) — one number
+      // when both kinds get the same, else both: the pooled number alone is what no reading uses once both kinds have their own band
+      const kT = { pre: kindTable(L, 'pre'), live: kindTable(L, 'live') }, sg = d => `${d > 0 ? '+' : ''}${Math.round(d)}`;
+      const byKind = (c, own = null) => { const a = calShift(L.calib, c, own, kT.pre), b = calShift(L.calib, c, own, kT.live); return Math.round(a) === Math.round(b) ? (Math.round(a) ? sg(a) : '') : `${sg(a)} pre-game, ${sg(b)} in-game`; };
+      const shifts = CAL_BANDS.map(b => [b, byKind(BAND_MID[b])]).filter(([, d]) => d);
       const sShifts = CAL_BANDS.map(b => [b, calShift(L.calibScript, BAND_MID[b])]).filter(([, d]) => Math.round(d));
       const scal = CAL_BANDS.filter(b => L.calibScript?.[b]?.n);
       // a kind of market with 15+ graded picks in a band of its own gets its own correction there
-      const ownShifts = Object.entries(L.calibBy || {}).flatMap(([c, tb]) => CAL_BANDS.filter(b => tb[b]?.n >= CAL_MIN).map(b => [c, b, calShift(L.calib, BAND_MID[b], tb)])).filter(([, , d]) => Math.round(d));
+      const ownShifts = Object.entries(L.calibBy || {}).flatMap(([c, tb]) => CAL_BANDS.filter(b => tb[b]?.n >= CAL_MIN).map(b => [c, b, byKind(BAND_MID[b], tb)])).filter(([, , d]) => d);
       const old70 = L.calibOld?.['70+'];
       const sdNow = learnedSd(sp, 'tot', 1, L), sdPrior = TOTAL_SD[sp];
       const learnedBits = [
@@ -10344,7 +10403,7 @@ Answer with the JSON object described by the response format.`;
         rg.n ? `<div class="why">Stat ranges caught ${pct(rg.in, rg.n)}% of actual values (the reviews' samples, aim 80%, n=${rg.n}) · ${pct(rg.below, rg.n)}% below · ${pct(rg.above, rg.n)}% above${!ownRg && Math.abs(rf - 1) > 0.04 ? ` → safer prop lines use ${rf > 1 ? 'wider' : 'narrower'} ranges (×${rf.toFixed(2)})` : ''}</div>` : '',
         ...tableLines(L).map(x => `<div class="why">${esc(x.short)}</div>`),
         scal.length ? `<div class="why">Script safer lines: ${scal.map(b => `said ${b}% → hit ${pct(L.calibScript[b].hit, L.calibScript[b].n)}% (${Math.round(L.calibScript[b].n)})`).join(' · ')}</div>` : '',
-        shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, per kind of market once it has ${CAL_MIN} graded picks of its own, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">Confidence correction starts once a 5-point confidence band has ${CAL_MIN} graded picks.</div>`,
+        shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, per kind of market once it has ${CAL_MIN} graded picks of its own, pre-game and in-game picks apart once a band has ${CAL_MIN} of that kind, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">Confidence correction starts once a 5-point confidence band has ${CAL_MIN} graded picks.</div>`,
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
       ].join('');
       return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
@@ -10369,16 +10428,16 @@ Answer with the JSON object described by the response format.`;
     const n = Math.round(+L.games || 0), gb = L.gamesBy || {}, pre = Math.round(+gb.pre || 0), liv = Math.round(+gb.live || 0), rest = n - pre - liv;
     return `${n} graded reading${n === 1 ? '' : 's'} (${pre} pre-game · ${liv} in-game${rest > 0 ? ` · ${rest} from before they were counted apart` : ''})`;
   }
-  /** (1.28) Which table the confidence check uses for each kind of reading: a band with 15+ picks of its kind uses its own, else all picks
-   *  together. '' with nothing graded by kind yet. */
+  /** (1.28) How each kind of reading's own picks hit in the bands where it has 15+ of them, against all picks together — that gap is added to
+   *  the kind's corrections there (calShift), on top of each kind of market's own. '' with nothing graded by kind yet. */
   function kindCalTxt(L) {
-    const K = L.calibKind || {}, one = (kd, name) => {
+    const K = L.calibKind || {}, P = L.calib || {}, one = (kd, name) => {
       const T = K[kd] || {}, n = Math.round(Object.values(T).reduce((a, b) => a + (+b.n || 0), 0)); if (!n) return '';
       const own = CAL_BANDS.filter(b => T[b]?.n >= CAL_MIN);
-      return `${name} picks ${n}: ${own.length ? `own table in ${own.map(b => `${b}%`).join(', ')} (${own.map(b => `hit ${pct(T[b].hit, T[b].n)}%`).join(', ')}), the pooled one elsewhere` : 'the pooled table (no band has 15 of them yet)'}`;
+      return `${name} picks ${n}: ${own.length ? own.map(b => `${b}% hit ${pct(T[b].hit, T[b].n)}%${P[b]?.n ? ` (all picks ${pct(P[b].hit, P[b].n)}%)` : ''}`).join(', ') : `no band has ${CAL_MIN} of them yet`}`;
     };
     const parts = [one('pre', 'Pre-game'), one('live', 'In-game')].filter(Boolean);
-    return parts.length ? `Confidence check by kind of reading — ${parts.join(' · ')}. A band uses its own kind's picks once it has 15 of them.` : '';
+    return parts.length ? `Confidence check by kind of reading — ${parts.join(' · ')}. Once a band has ${CAL_MIN} picks of a kind, how far they hit from all picks is added to that kind's correction there (on top of each kind of market's own); until then all picks together.` : '';
   }
 
   function diagHtml() {
@@ -10463,7 +10522,7 @@ Answer with the JSON object described by the response format.`;
       const nv = ui.body.querySelector(':scope > [data-view="settings"]'); if (nv) patchSettings(nv, true);
       return;
     }
-    if (view.record) { ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; }
+    if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; } // (1.28: 📈 opened during a reading — measured now it's done)
     if (view.board) { ui.body.innerHTML = boardHtml(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); ui.body.scrollTop = scroll; return; }
     if (cur.phase === 'busy' && cur.data && view.open) ui.body.innerHTML = predHtml(); // a fresh read is on its way: what you have stays up, still tracked live

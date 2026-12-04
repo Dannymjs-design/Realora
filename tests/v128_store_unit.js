@@ -14,13 +14,13 @@ const XHR = class { open() {} setRequestHeader() {} send() {} };
 const NAMES = ['gsOk', 'gvTry', 'storeFam', 'getLearn', 'updateLearn', 'learnSave', 'learnReconcile', 'learnWalkStep', 'LW', 'gradeOne', 'gradePending', 'gradeqSync', 'gradeqSet',
   'gradeDue', 'savePred', 'patchSaved', 'cachePut', 'cacheFlush', 'cacheIndex', 'storeMeasure', 'storeHtml', 'storeTotalTxt', 'recordHtml', 'settingsHtml', 'onClick', 'cur', 'view', 'diag',
   'settings', 'wrappedFetch', 'predHtml', 'headHtml', 'showSaved', 'loadPreds', 'run', 'activate', 'showPinned', 'calibrate', 'noteCrowd', 'refMap', 'remember', 'learnerCopyTxt',
-  'CROWD_SEEN_MAX', 'PATHS_MAX', 'COUNTED_MAX', 'CACHE_MAX', 'CACHE_BYTES', 'gradedCountTxt', 'kindCalTxt'];
+  'CROWD_SEEN_MAX', 'PATHS_MAX', 'COUNTED_MAX', 'CACHE_MAX', 'CACHE_BYTES', 'gradedCountTxt', 'kindCalTxt', 'gradeHold', 'reviewShort', 'reviewTxt', 'mount', 'render', 'cacheIdxRead'];
 const SET = (o = {}) => ({ minConf: 60, learn: true, apiKey: 'sk-ant-SECRET-KEY-1234', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, ...o });
 /** A store whose reads or writes can be made to throw, and which counts them (string keys only). */
 function trapStore(base, t) {
   return new Proxy(base, {
     get(o, k) { if (typeof k === 'string') { if (t.gets) t.gets.push(k); if (t.failGet && t.failGet(k)) throw new Error('read failed'); } return o[k]; },
-    set(o, k, v) { if (t.failSet && t.failSet(k)) throw new Error('QUOTA_BYTES quota exceeded'); if (t.sets) t.sets.push(k); o[k] = v; return true; },
+    set(o, k, v) { if (t.failSet && t.failSet(k, v)) throw new Error('QUOTA_BYTES quota exceeded'); if (t.sets) t.sets.push(k); o[k] = v; return true; },
   });
 }
 const LREC = n => ({ games: n, calibV: 2, rec: { spread: { w: 120, l: 100, p: 3 } }, calib: { '65-69': { n: 30, hit: 18, sum: 2010 } }, calibScript: {}, calibBy: {}, statErr: {}, risk: { misses: 0, yes: 0, partly: 0, no: 0 }, playbook: ['Keep it.'], shown: { w: 5, l: 4 }, score: {}, range: { n: 0, in: 0, below: 0, above: 0 }, mix: {}, partErr: {}, teamErr: {}, readRec: {}, readBands: {}, projErr: {} });
@@ -36,10 +36,11 @@ const REVIEW = { picks: [{ ref: 'T1', type: 'team', market: 'Spread', pick: 'CLE
 const BOX = { playerBoxScores: [], gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 26, homeTeamScore: 28 }, { label: '2nd', awayTeamScore: 26, homeTeamScore: 28 }, { label: '3rd', awayTeamScore: 26, homeTeamScore: 28 }, { label: '4th', awayTeamScore: 26, homeTeamScore: 28 }], teamBoxScores: [] } };
 /** A tab with a stand-in Real (GETs answered here: every game is over, or o.game(id)) and a stand-in Claude (the review), signed in. */
 async function reviewTab(st, o = {}) {
-  const R = { claude: 0, methods: new Set() };
+  const R = { claude: 0, methods: new Set(), paths: [] };
   const fetch = async (url, init = {}) => {
     R.methods.add(String(init.method || 'GET').toUpperCase());
     const p = new URL(url).pathname, m = /\/games\/(\d+)\/sport\/(\w+)\/(light|stats)$/.exec(p);
+    R.paths.push(p);
     const body = !m ? {} : m[3] === 'light' ? { game: o.game ? o.game(+m[1]) : finGame(+m[1]) } : BOX;
     return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body) };
   };
@@ -305,7 +306,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('an in-game reading: 10 in-game picks in the band → the pooled table (hit 50%: 72 → 60)', live === 60, live);
     check('…and no kind given: the pooled table, as before', none === 60, none);
     const t = S.kindCalTxt(L);
-    check('📈 says which applies', /Confidence check by kind of reading — Pre-game picks 20: own table in 70-74% \(hit 90%\), the pooled one elsewhere · In-game picks 10: the pooled table \(no band has 15 of them yet\)\. A band uses its own kind's picks once it has 15 of them\./.test(t), t);
+    check('📈 says which applies', /Confidence check by kind of reading — Pre-game picks 20: 70-74% hit 90% \(all picks 50%\) · In-game picks 10: no band has 15 of them yet\. Once a band has 15 picks of a kind, how far they hit from all picks is added to that kind's correction there \(on top of each kind of market's own\); until then all picks together\./.test(t), t);
     const st = { settings: SET(), 'learn:nba': LREC(4) }, S2 = load(NAMES, st);
     S2.updateLearn('nba', 'half', { picks: [{ ref: 'T1', result: 'win' }] }, { at: 1, bar: 60, pred: { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 72 }] } }, 'pred:nba:5:half', 1000);
     const Lk = st['learn:nba'];
@@ -360,6 +361,123 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const B = await reviewTab(st2, { doc: stubDom().doc });
     B.S.activate({ id: 82, sport: 'nba' }, '/abcd82'); await sleep(40);
     check('no pre-game reading: the first reviewed one opens', B.S.cur.data && B.S.cur.data.graded.summary === 'LIVE REVIEW SUMMARY');
+  }
+
+  // ================================================================ wave 3 review fixes
+  // C2: a kind of market with 15+ picks of its own in a band no longer hides the pre-game / in-game gap (the kind's gap is added on top)
+  {
+    const band = (n, hit, said) => ({ n, hit, sum: n * said });
+    const L = { games: 400, calib: { '65-69': band(60, 40, 67), '70-74': band(60, 42, 72) }, calibScript: {}, calibBy: { spread: { '65-69': band(30, 20, 67), '70-74': band(30, 21, 72) } },
+      calibKind: { pre: { '65-69': band(30, 27, 67), '70-74': band(30, 28, 72) }, live: { '65-69': band(30, 10, 67), '70-74': band(30, 10, 72) } }, gamesBy: { pre: 100, live: 300 } };
+    const S = load(NAMES, { settings: SET() });
+    const conf = (kind, market) => S.calibrate({ team_picks: [{ market, pick: market === 'Spread' ? 'CLE -4.5' : 'CLE Over 110.5', confidence: 67 }] }, 'nba', L, null, kind).team_picks[0].confidence;
+    const sp = [conf('pre', 'Spread'), conf('live', 'Spread'), conf(null, 'Spread')], tt = [conf('pre', 'Team Total'), conf('live', 'Team Total')];
+    check('C2 with a market table of its own (Spread, 30 picks in the band, hit 67%): a pre-game pick still moves by the pre-game gap (67 → 79), an in-game one by the in-game gap (67 → 55); no kind: as before (67)',
+      sp[0] === 79 && sp[1] === 55 && sp[2] === 67, sp);
+    check('…a market without a table of its own as before (79 / 55)', tt[0] === 79 && tt[1] === 55, tt);
+    const W = { games: 40, gamesBy: { pre: 20, live: 20 }, calibV: 2, rec: { spread: { w: 20, l: 20 } }, shown: { w: 20, l: 20 }, calib: { '70-74': band(40, 20, 72) }, calibKind: { pre: { '70-74': band(20, 18, 72) }, live: { '70-74': band(20, 2, 72) } } };
+    const S2 = load(NAMES, { settings: SET(), 'learn:nba': W }), line = (txt(S2.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
+    const p = { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 72 }] }; S2.calibrate(p, 'nba', undefined, null, 'pre');
+    check('📈\'s "Confidence correction in use" gives each kind\'s correction (the pooled -12 alone is used by no reading): "70-74% +7 pre-game, -12 in-game" — a pre-game 72 becomes 79',
+      /^Confidence correction in use: 70-74% \+7 pre-game, -12 in-game $/.test(line) && p.team_picks[0].confidence === 79, [line, p.team_picks[0].confidence]);
+    const S3 = load(NAMES, { settings: SET(), 'learn:nba': { ...W, calibBy: { spread: { '70-74': band(20, 10, 72) } } } }), l3 = (txt(S3.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
+    check('…a kind of market\'s own band too, with the kind\'s gap on top of it ("spread 70-74% +10 pre-game, -9 in-game": its own -9, +19 for pre-game picks)', /· spread 70-74% \+10 pre-game, -9 in-game $/.test(l3), l3);
+    const S4 = load(NAMES, { settings: SET(), 'learn:nba': { ...W, calibKind: {} } }), l4 = (txt(S4.recordHtml()).match(/Confidence correction in use: [^—]*/) || [''])[0];
+    check('…with no kind tables, one number as before ("70-74% -12")', /^Confidence correction in use: 70-74% -12 $/.test(l4), l4);
+  }
+  // S4: a read that fails during the once-per-version walk leaves the reading queued (it used to drop it until the next version)
+  {
+    const t = {}, st = trapStore({ settings: SET(), 'learn:nba': LREC(10), 'pred:nba:501': mkRec(), gradeq: { ver: '1.27.9', q: { 'pred:nba:501': Date.now() - 1000 }, seen: ['pred:nba:501'] } }, t);
+    const A = await reviewTab(st);
+    let once = true; t.failGet = k => { if (k === 'pred:nba:501' && once) { once = false; return true; } return false; };
+    const list = A.S.gradeqSync(); t.failGet = null;
+    check('the version walk\'s read of a queued reading fails: it stays queued and unseen (looked at again next round)', 'pred:nba:501' in st.gradeq.q && !st.gradeq.seen.includes('pred:nba:501') && list.includes('pred:nba:501'), st.gradeq);
+    for (let i = 0; i < 2; i++) await A.S.gradePending();
+    check('…and is reviewed (one Claude call)', !!st['pred:nba:501'].graded && A.claude === 1, A.claude);
+  }
+  // S5: a read of the cache index that fails during a flush never replaces the index with this tab's puts
+  {
+    const t = {}, base = { settings: SET() }, idx = [];
+    for (let i = 0; i < 50; i++) { base[`flow2:nba:${i}`] = JSON.stringify({ tl: [i] }); idx.push([`flow2:nba:${i}`, 10]); }
+    base.flowidx2 = JSON.stringify(idx);
+    const st = trapStore(base, t), S = load(NAMES, st);
+    let once = true; t.failGet = k => { if (k === 'flowidx2' && once) { once = false; return true; } return false; };
+    S.cachePut('flow2:nba:999', { tl: [9] }); S.cacheFlush();
+    const after1 = JSON.parse(st.flowidx2).map(e => e[0]);
+    check('a flush whose read of the index fails writes nothing (50 entries stay listed; the put waits)', after1.length === 50 && !after1.includes('flow2:nba:999') && S.cacheIndex().length === 51, after1.length);
+    S.cacheFlush();
+    const after2 = JSON.parse(st.flowidx2).map(e => e[0]);
+    check('…the next flush writes it: 51, the new one last', after2.length === 51 && after2[50] === 'flow2:nba:999', after2.length);
+    st.flowidx2 = '{not json';
+    const rebuilt = S.cacheIdxRead();
+    check('an index that can\'t be parsed is rebuilt from the cache\'s own keys (none orphaned)', Array.isArray(rebuilt) && rebuilt.length === 51 && rebuilt.every(e => /^flow2:/.test(e[0])), rebuilt && rebuilt.length);
+  }
+  // a reviewed reading Tampermonkey won't write: the review isn't paid for again every round
+  {
+    const t = {}, st = trapStore({ settings: SET(), 'learn:nba': LREC(10), 'pred:nba:501': mkRec() }, t);
+    t.failSet = (k, v) => k === 'pred:nba:501' && v && v.graded; // (the reviewed write only — e.g. too big for the store)
+    const A = await reviewTab(st);
+    for (let i = 0; i < 4; i++) await A.S.gradePending();
+    const r = st['pred:nba:501'];
+    check('a reviewed write refused: 4 rounds make one Claude call (it made 4), the learner counts it once (11)', A.claude === 1 && st['learn:nba'].games === 11 && !r.graded, { claude: A.claude, games: st['learn:nba'].games });
+    check('…other tabs are told to wait (retryAt about an hour, "save"), and the strip says it was reviewed but not saved', r.retryWhy === 'save' && r.retryAt > Date.now() + 50 * 60000 && A.S.reviewShort(r) === 'reviewed, not saved yet' && /Tampermonkey wouldn't save the review/.test(A.S.reviewTxt(r)), [r.retryWhy, A.S.reviewShort(r)]);
+    check('…the problem log names the game', kinds(A.S).includes('A review was made but Tampermonkey wouldn\'t save it'));
+    t.failSet = null; await A.S.gradePending();
+    check('…storage takes it again: the same review is saved with no new Claude call, off the queue, nothing counted twice', !!st['pred:nba:501'].graded && st['pred:nba:501'].graded.learned === 1 && A.claude === 1 && !('pred:nba:501' in st.gradeq.q) && st['learn:nba'].games === 11 && !A.S.gradeHold.has('pred:nba:501'),
+      { graded: !!st['pred:nba:501'].graded, claude: A.claude, q: st.gradeq.q });
+  }
+  // a reading whose lease Tampermonkey won't write: Real isn't read for it every round
+  {
+    const t = { gets: [] }, st = trapStore({ settings: SET(), 'pred:nba:300': mkRec({ ended: true, gradeAfter: Date.now() - 60000 }) }, t);
+    const A = await reviewTab(st);
+    t.failSet = k => /^pred:/.test(k);
+    const reads = () => A.paths.filter(x => /\/games\/300\//.test(x)).length;
+    for (let i = 0; i < 4; i++) await A.S.gradePending();
+    const h = A.S.gradeHold.get('pred:nba:300');
+    check('a lease Tampermonkey refuses: 4 rounds read nothing from Real for it (they read /light and /stats every round: 8), no Claude call; held in the tab 3 minutes first', reads() === 0 && h && h.n === 1 && h.until > Date.now() + 2 * 60000 && A.claude === 0 && !st['pred:nba:300'].graded, [reads(), h]);
+    t.failSet = null; h.until = 0; await A.S.gradePending();
+    check('…once storage takes writes and the wait is over, it is reviewed', !!st['pred:nba:300'].graded && !A.S.gradeHold.has('pred:nba:300') && A.claude === 1 && reads() === 2, [A.claude, reads()]);
+  }
+  // the learner: a record that lost graded readings is restored from a bigger backup, and a smaller record never rotates over it
+  {
+    const yday = new Date(Date.now() - 864e5).toLocaleDateString('en-CA');
+    const st = { settings: SET(), 'learn:nba': LREC(412), 'learnbak:nba': { at: Date.now() - 864e5, day: yday, ver: '1.28.0', L: LREC(412) } };
+    const S = load(NAMES, st);
+    st['learn:nba'] = { ...LREC(1), rec: { spread: { w: 1, l: 0, p: 0 } } }; // (a tab still on 1.27 whose read failed wrote a 1-game record)
+    const L = S.getLearn('nba');
+    check('a record with fewer graded readings than its backup (1 against 412) is restored from it and noted', L.games === 412 && st['learn:nba'].games === 412 && kinds(S).includes('The learner\'s record had lost graded readings — restored from its backup'), L.games);
+    S.updateLearn('nba', 'pre', { picks: [] }, { at: 5, bar: 60, pred: PRED() }, 'pred:nba:5', Date.now());
+    check('…the next review: 413, and the day\'s backup is the 412-game record', st['learn:nba'].games === 413 && st['learnbak:nba'].L.games === 412 && st['learnbak:nba'].day === today());
+    const st2 = { settings: SET(), 'learn:nba': LREC(1), 'learnbak:nba': { at: Date.now() - 864e5, day: yday, ver: '1.28.0', L: LREC(412) } };
+    const S2 = load(NAMES, st2);
+    S2.learnSave('nba', LREC(2));
+    check('…a smaller stored record never replaces a bigger backup at the day\'s first change (412 kept)', st2['learnbak:nba'].L.games === 412 && st2['learn:nba'].games === 2, st2['learnbak:nba'].L.games);
+    const st3 = { settings: SET(), 'learn:nba': LREC(10), 'learnbak:nba': { at: 1, day: yday, ver: 'x', L: LREC(8) } };
+    const S3 = load(NAMES, st3);
+    check('…a record bigger than its backup is read as it is (nothing restored)', S3.getLearn('nba').games === 10 && !kinds(S3).some(k => /restored/.test(k)));
+  }
+  // S3: 📈 opened while a reading is being made — measured once the reading is done (📈 drawn again)
+  {
+    const st = { settings: SET(), 'learn:nba': LREC(3), 'pred:nba:5': gradedRec(2, 1) };
+    const dom = stubDom(), A = await reviewTab(st, { doc: dom.doc, setTimeout: fn => setTimeout(fn, 1) });
+    A.S.mount(); A.S.cur.phase = 'busy';
+    click(A.S, { act: 'record' }); await sleep(20);
+    check('📈 opened during a reading: not measured, and it says when it will be (not "not measured yet"); ⚙ too', !st.storeStat && /Storage: measured once the reading being made is done/.test(txt(A.S.storeHtml())) && A.S.storeTotalTxt() === 'measured in 📈 once the reading being made is done', [txt(A.S.storeHtml()), A.S.storeTotalTxt()]);
+    A.S.cur.phase = 'done'; A.S.render(); await sleep(30);
+    check('…the reading done and 📈 drawn again: measured', !!st.storeStat && /Stored: learner/.test(txt(A.S.storeHtml())) && /\(details in 📈\)$/.test(A.S.storeTotalTxt()), A.S.storeTotalTxt());
+  }
+  // the Results tab: a void reading's words end with one full stop; a missing API key isn't "learning is off"
+  {
+    const st = { settings: SET({ learn: false }), 'pred:nba:90': gradedRec(9, 4),
+      'pred:nba:90:live': mkRec({ kind: 'live', ended: true, at: Date.now() - 4.5 * 3600e3, live: { away: 10, home: 12, period: '1st', clock: '3:00' }, graded: { at: Date.now(), void: true, summary: 'Game was not played.' } }) };
+    const A = await reviewTab(st, { doc: stubDom().doc });
+    A.S.activate({ id: 90, sport: 'nba' }, '/x90'); await sleep(40);
+    click(A.S, { which: 'live' });
+    const h = txt(A.S.predHtml());
+    check('a void reading on the Results tab: "This reading: Game was not played. The results …" (one full stop)', /This reading: Game was not played\. The results/.test(h) && !/\.\./.test(h), (h.match(/This reading:.{0,60}/) || [''])[0]);
+    const S = load(NAMES, { settings: SET({ apiKey: '' }) }), r = mkRec({ ended: true });
+    check('no API key (learning on): the strip and the FINAL line say the key is missing, not that learning is off', S.reviewShort(r) === 'not reviewed (no API key in ⚙)' && /once an API key is in ⚙/.test(S.reviewTxt(r))
+      && load(NAMES, { settings: SET({ learn: false }) }).reviewShort(r) === 'not reviewed (learning is off)', [S.reviewShort(r), S.reviewTxt(r)]);
   }
 
   done();
