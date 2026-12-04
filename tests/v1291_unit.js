@@ -159,4 +159,20 @@ const mlb = gaugeFor({ kind: 'count', have: 4, more: 3.4, secs: null, leftTxt: '
 
 // ── display only: nothing saved ──
 check('reading the bar saves nothing (no stored value written)', Object.keys(S.store).every(k => k === 'settings'), Object.keys(S.store));
+
+// review 7: a quarter line's tick sits inside a half-point cell — the line read stays on the pointer's side of the tick and the ladder only rises
+{ const sweep = (G, L) => { let prev = -Infinity, ok = true, bad = null, wrongSide = 0;
+    for (let px = 0; px <= W; px += 0.5) { const v = +G.d.a + (px / W) * (+G.d.z - +G.d.a), alt = S.popAlt(G.g, v), lv = alt.own ? L : alt.v;
+      if (!(lv >= prev - 1e-9)) { ok = false; bad = bad || { px, v, alt, prev }; }
+      if (!alt.own && (alt.v - L) * (v - L) < 0) { wrongSide++; bad = bad || { px, v, alt }; }
+      prev = lv; }
+    return { ok: ok && !wrongSide, bad, wrongSide }; };
+  const q1 = gaugeFor({ kind: 'count', have: 1, more: 1.6, secs: 2400, leftTxt: '40:00.0 left', ticks: true, haveTxt: 'has 1', spread: { d: 'p', l: 1.6 }, line: 2.25, dir: 'over' });
+  const q2 = gaugeFor({ kind: 'count', have: 1, more: 1.6, secs: 2400, leftTxt: '40:00.0 left', ticks: true, haveTxt: 'has 1', spread: { d: 'p', l: 1.6 }, line: 2.75, dir: 'over' });
+  const q3 = gaugeFor({ kind: 'margin', who: 'LEC', have: 0, more: 0.3, secs: 2400, leftTxt: '40:00.0 left', ticks: true, haveTxt: 'LEC level', spread: { d: 'n', s: 1.2 }, line: 0.25, dir: 'over', tick: 'win', tickWhat: 'LEC −0.25' });
+  const r1 = q1 && sweep(q1, 2.25), r2 = q2 && sweep(q2, 2.75), r3 = q3 && sweep(q3, 0.25);
+  check('a quarter line (Over 2.25, Over 2.75, a −0.25 handicap): across the bar half a pixel at a time the line read only rises and is never on the other side of the pick\'s tick from the pointer (review 7: 6–15 px left of a 2.25 tick read "Over 2.5 … harder", its marker right of the tick)', !!r1 && r1.ok && !!r2 && r2.ok && !!r3 && r3.ok, { r1, r2, r3 });
+  const pxPer = W / (+q1.d.z - +q1.d.a), left = S.popAlt(q1.g, 2.25 - 10 / pxPer);
+  check('…10 px left of a 2.25 tick it reads Over 1.5 (safer), not 2.5', left.v === 1.5 && !left.own, left); }
+
 done();
