@@ -10282,6 +10282,9 @@ Answer with the JSON object described by the response format.`;
   const realHist = []; // Real's own sightings, kept longer than clockObs (for the lag pairs only)
   let extVer = 0, lagMemo = { v: -1, key: '', t: 0, out: null };
   const EXT_WHO = { real: "Real's own clock", nhl: "the NHL's own feed", espn: "ESPN's scoreboard", nba: "the NBA's own feed" };
+  /** A feed that says itself whether its clock runs (the NHL's flag) is worth a few seconds of freshness over a stream whose state is told
+   *  from two sightings: in the experiments (the recorded NHL nights, the simulation) a 4 s credit gave the least error — 0 and 8 s more. */
+  const FLAG_CREDIT = 4;
   /** The NHL's own feed, carried by its own running flag: running — at the real second until a little past when its next snapshot is due,
    *  then easing toward the share of the time its clock has been running (as clockEst does for Real's sparse updates); stopped — it holds
    *  until then, then eases up at that share. */
@@ -10376,7 +10379,7 @@ Answer with the JSON object described by the response format.`;
     const ests = [];
     for (const c of cands) {
       const ahead = c.L != null ? c.L - ref : 0, e = (c.flag ? flagEst : clockEst)(c.obs, now, sport, ahead); if (!e) continue;
-      const lastAt = c.obs[c.obs.length - 1].at, info = (e.dense ? Math.min(now, lastAt + 30000) : lastAt) - ahead * 1000; // (a dense stream's silence is news too — up to 30 s of it)
+      const lastAt = c.obs[c.obs.length - 1].at, info = (e.dense ? Math.min(now, lastAt + 30000) : lastAt) - ahead * 1000 + (c.flag ? FLAG_CREDIT * 1000 : 0); // (a dense stream's silence is news too — up to 30 s of it)
       ests.push({ c, e, info });
     }
     // every stream whose lag is learnt competes; one not learnt yet only when nothing learnt has news of the last 30 s
