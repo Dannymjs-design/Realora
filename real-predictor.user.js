@@ -6265,13 +6265,13 @@ Answer with the JSON object described by the response format.`;
     if (PART_MARKET.test(both) || countsOf(t)) return null;
     if (/both teams|btts/.test(both)) return a > 0 && h > 0 ? (/\bno\b/.test(pk) ? 'lost' : /\byes\b/.test(pk) ? 'won' : 'done') : null;
     // 1.29 — the NHL level in overtime, or level at "End …" with overtime / the shoot-out next: the final margin is exactly 1 (sudden death,
-    // or the shoot-out goal Real adds to the winner) — a whole-game line of 1 or more on a side is settled now (+1.5 won, −1.5 lost), as
+    // or the shoot-out goal Real adds to the winner) — a whole-game line past 1 on a side is settled now (+1.5 won, −1.5 lost), as
     // the tracker settles it; regulation's own lines, 3-ways and double chances are not the whole game's
     const regW = /\b(regulation|regular time|reg|3 ?way|1x2)\b|\b(60|90) ?min/.test(both.replace(/[^a-z0-9 ]+/g, ' '));
     const nhlLvl = sport === 'nhl' && a === h && isLive(game) && !playedOut(game) && (+game.period > (REG_PERIODS.nhl || 3) || endState(game, 'nhl') === 'level') && !regW;
     if (nhlLvl && !/\b(over|under)\b/.test(pk) && !/double chance|or (the )?draw|draw or|margin|decided by|exact|correct score/.test(both) && !teamStatAlts(String(t.market || ''))) {
       const hc = /([+-]\d+(?:\.\d+)?)\s*$/.exec(pk.replace(/\([^)]*\)/g, '').trim());
-      if (hc && Math.abs(+hc[1]) >= 1) return +hc[1] > 0 ? 'won' : 'lost';
+      if (hc && Math.abs(+hc[1]) > 1) return +hc[1] > 0 ? 'won' : 'lost'; // (1.29 review: a whole line of 1 is a push on the one-goal end — never settled before it)
     }
     if (!/total|goals|points|runs|over\/under|o\/u/.test(both) || /player|corner|card|shot/.test(both) || !/over|under/.test(pk)) return null;
     if (notScore(t.market, names, sport)) return null; // (1.28: a total of something else — aces, tiebreaks, field goals, strikes — is never the score's; tennis's sets are)
@@ -9359,7 +9359,9 @@ Answer with the JSON object described by the response format.`;
   // stretch (PULL_SHARE — whistles, the goalie back for a faceoff in his own end). Over that stretch the leader scores into the empty net
   // at ~14 goals a 60 (EN_RATE, a goal a minute: 0.233) and the side with the extra attacker at ~6.4 a 60 (X_RATE, 6-on-5 goals for:
   // 0.107 — Hockey-Graphs, Meghan Hall 2020; the league's empty-net goals per 60 of empty-net time are higher still: these are the low end).
-  const PULL_SECS = { 1: 150, 2: 240 }, PULL_SHARE = 0.85, EN_RATE = 14 / 60, X_RATE = 6.4 / 60;
+  // (1.29 review: PULL_RAMP — coaches pull at different times, some well before those 2½ / 4 minutes: the expected empty-net time ahead eases in
+  //  over the 2 minutes before them, from none to the whole stretch, so the price moves with the clock instead of jumping at 2:30 or 4:00)
+  const PULL_SECS = { 1: 150, 2: 240 }, PULL_SHARE = 0.85, EN_RATE = 14 / 60, X_RATE = 6.4 / 60, PULL_RAMP = 120;
   // Baseball's extra innings: MLB's regular season puts a runner on 2nd to start every half-inning from the 10th — run expectancy with a
   // runner on 2nd and nobody out ≈ 1.1 a half-inning (MLB's RE24 tables, 2015–2024), against ≈ 0.5 for a plain half-inning (8.8 / 18).
   // The play-offs and college baseball play a plain inning (the sport's usual total / 18 a side).
@@ -9414,22 +9416,148 @@ Answer with the JSON object described by the response format.`;
   const evSpread = (sport, pev, a, b, g) => ({ d: 'e', sp: sport, pv: pev ? 1 : 0, a: [Math.max(0, +a[0] || 0), a[1] > 0 ? +a[1] : 0], b: b ? [Math.max(0, +b[0] || 0), b[1] > 0 ? +b[1] : 0] : null, g });
   const convDist = (d1, d2, sign) => { const o = new Map(); for (const [x, p1] of d1) for (const [y, p2] of d2) { const z = x + sign * y; o.set(z, (o.get(z) || 0) + p1 * p2); } return o; };
   const probOf = (dist, ok) => { let p = 0, tot = 0; for (const [x, px] of dist) { tot += px; if (ok(x)) p += px; } return tot ? p / tot : 0; };
-  /** 1.29 — a baseball game level after the inning being played goes on, an extra inning at a time (both halves at xiRuns), until an inning
-   *  isn't level → { tot: Map(runs those innings add → chance), mar: Map(the deciding inning's margin, never 0 → chance), mean }: the
-   *  continuation the total, the run line and the "decided by" questions all play on (the walk-off's cut-short bottom half left aside). */
-  const xiMemo = new Map();
-  function xiPlayOn(sport, game, pev) {
-    const r = xiRuns(sport, game), key = `${sport}|${r}|${pev ? 1 : 0}`;
-    if (xiMemo.has(key)) return xiMemo.get(key);
-    const add = (m, x, p) => m.set(x, (m.get(x) || 0) + p), D = [...sideDist(sport, r, null, pev)].filter(e => e[1] > 1e-9);
-    const F = new Map(), M = new Map(), Lv = new Map(); // an inning that decides it: its runs (F) and margin (M); one that stays level: its runs (Lv)
-    for (const [x, px] of D) for (const [y, py] of D) { if (x === y) add(Lv, x + y, px * py); else { add(F, x + y, px * py); add(M, x - y, px * py); } }
-    const tot = new Map(); let lvl = new Map([[0, 1]]);
-    for (let i = 0; i < 12 && lvl.size; i++) { const nx = new Map(); for (const [acc, pl] of lvl) { for (const [v, pv] of F) add(tot, acc + v, pl * pv); for (const [v, pv] of Lv) if (pl * pv > 1e-12) add(nx, acc + v, pl * pv); } lvl = nx; }
-    for (const [acc, pl] of lvl) add(tot, acc + 1, pl); // (still level after twelve more: a run more — a vanishing share)
-    const sm = [...tot.values()].reduce((u, v) => u + v, 0), mean = [...tot].reduce((u, [x, p]) => u + x * p, 0) / Math.max(1e-12, sm);
-    const out = { tot, mar: M, mean }; xiMemo.set(key, out); return out;
+  /** 1.29 — a baseball game from the 9th on, played by its rules: the home side's half is played only when it isn't ahead, and ends the
+   *  moment it takes the lead (a walk-off: the winning run, and a walk-off play's further runs only when it is a home run); a game level
+   *  after an inning goes on, an extra inning at a time. Everything below is memoized (each map capped at XI_MEMO_MAX entries). */
+  // (1.29 review: the walk-off — every extra inning used to be played out in full on both sides, an Over in a level 9th 20–29 points too
+  //  high and a home −1.5 at ~29% where a walk-off ends by one run unless it is a home run)
+  // WO_HR: by the size of the play that wins it (EVENT_PTS), the chance its runs past the winning one count — a home run's do, a two-run
+  // single that wins it counts one. EVENT_PTS' bigger plays stand for an inning's clusters as much as for one swing, so they are far from all
+  // home runs: with these about one walk-off in seven ends by 2+ (a multi-run walk-off home run), as MLB's walk-offs do. An estimate.
+  const WO_HR = { 2: 0.25, 3: 0.3, 4: 0.5 }, XI_MEMO_MAX = 600;
+  const xiPut = (m, k, v) => { if (m.size >= XI_MEMO_MAX) m.clear(); m.set(k, v); return v; };
+  const xiAdd = (m, k, p) => m.set(k, (m.get(k) || 0) + p);
+  const XK = 1024, xk = (x, y) => x * XK + y; // (a joint outcome — the away side's runs still to come, the home side's — as one number)
+  const woMemo = new Map();
+  /** The runs a home half-inning adds when it bats needing `need` to take the lead (need ≥ 1): scoring plays at random (Poisson, as
+   *  sideDist), each worth EVENT_PTS' runs, the half ending at the play that puts it ahead — that play counting up to the winning run
+   *  unless it is a home run (WO_HR). → Map(runs → chance); a need nobody reaches is sideDist's own. */
+  function woHalf(sport, rate, need, pev) {
+    const key = `${sport}|${(+rate).toFixed(6)}|${need}|${pev ? 1 : 0}`;
+    if (woMemo.has(key)) return woMemo.get(key);
+    const ev = pev ? [[1, 1]] : EVENT_PTS[sport], mean = ev.reduce((x, [pt, w]) => x + pt * w, 0), lam = Math.max(0, +rate || 0) / mean;
+    const out = new Map(); let st = new Map([[0, 1]]), pn = Math.exp(-lam), ge = 1; // st: the plays so far adding to c, still short of the lead; pn = P(N = n); ge = P(N > n)
+    for (let n = 0; n <= 14 && st.size; n++) {
+      for (const [c, q] of st) xiAdd(out, c, pn * q); // exactly n plays: the half ends short of the lead
+      ge -= pn;
+      const nx = new Map();
+      for (const [c, q] of st) for (const [k, w] of ev) {
+        if (c + k < need) { xiAdd(nx, c + k, q * w); continue; }
+        const hr = k > need - c ? WO_HR[k] || 0 : 0; // (the play that wins it: its runs past the winning one only off a home run)
+        if (hr) xiAdd(out, c + k, Math.max(0, ge) * q * w * hr);
+        xiAdd(out, need, Math.max(0, ge) * q * w * (1 - hr));
+      }
+      st = nx; pn *= lam / (n + 1);
+    }
+    return xiPut(woMemo, key, out);
   }
+  const xiMemo = new Map();
+  /** A baseball game level at the start of an extra inning, both halves at `r` a half-inning (xiRuns: MLB's runner on 2nd, else a plain
+   *  half), played until an inning isn't level → { J: [[away, home, chance]…] (the runs each side adds), tot: Map(runs added → chance),
+   *  mar: Map(away − home, never 0 → chance), mean, inn (the runs one inning adds, on average), pL (the chance an inning stays level) }:
+   *  the continuation the total, the run line, the team totals and the "decided by" questions all play on. */
+  function xiPlayOn(sport, game, pev, r = xiRuns(sport, game)) {
+    const key = `${sport}|${(+r).toFixed(6)}|${pev ? 1 : 0}`;
+    if (xiMemo.has(key)) return xiMemo.get(key);
+    const D = [...sideDist(sport, r, null, pev)].filter(e => e[1] > 1e-9);
+    const F = [], Lv = new Map(); let inn = 0, pL = 0; // an inning that decides it (F: [away, home, chance]); one that stays level (Lv: runs a side → chance)
+    for (const [x, px] of D) for (const [y, py] of woHalf(sport, r, x + 1, pev)) { const q = px * py; if (q < 1e-12) continue; inn += q * (x + y); if (y === x) { xiAdd(Lv, x, q); pL += q; } else F.push([x, y, q]); }
+    const J = new Map(); let lvl = new Map([[0, 1]]);
+    for (let i = 0; i < 12 && lvl.size; i++) { const nx = new Map(); for (const [acc, pl] of lvl) { for (const [x, y, q] of F) xiAdd(J, xk(acc + x, acc + y), pl * q); for (const [v, q] of Lv) if (pl * q > 1e-12) xiAdd(nx, acc + v, pl * q); } lvl = nx; }
+    for (const [acc, pl] of lvl) xiAdd(J, xk(acc, acc + 1), pl); // (still level after twelve more: a walk-off run — a vanishing share)
+    const arr = [...J].map(([k, p]) => [Math.floor(k / XK), k % XK, p]), tot = new Map(), mar = new Map();
+    for (const [x, y, p] of arr) { xiAdd(tot, x + y, p); xiAdd(mar, x - y, p); }
+    const sm = arr.reduce((u, e) => u + e[2], 0), mean = arr.reduce((u, [x, y, p]) => u + (x + y) * p, 0) / Math.max(1e-12, sm);
+    return xiPut(xiMemo, key, { J: arr, tot, mar, mean, inn, pL });
+  }
+  /** The halves of the inning being played still to come { a, h } (0–1 of a whole half-inning each): Real's / ESPN's words (xiLeft), else
+   *  the share of the game the tracker reads as left (half an inning without a word: the bottom half). */
+  function xiHalves(game, sport) {
+    const x = xiLeft(game, sport);
+    if (x.half) return { a: x.a, h: x.h };
+    const hv = Math.max(0, Math.min(2, fracLeftRaw(game, sport) * 18));
+    return { a: Math.max(0, hv - 1), h: Math.min(1, hv) };
+  }
+  /** What a baseball game from the 9th on still adds, side by side: the inning being played (away qa, home qh — what each still has of
+   *  its half), the home half by the walk-off's rule, and where it ends level, extra innings at r (xiPlayOn) → Map(xk(away, home) → chance). */
+  const xjMemo = new Map();
+  function xiPlay(sport, a, h, qa, qh, r, pev) {
+    const key = `${sport}|${a - h}|${(+qa).toFixed(6)}|${(+qh).toFixed(6)}|${(+r).toFixed(6)}|${pev ? 1 : 0}`;
+    if (xjMemo.has(key)) return xjMemo.get(key);
+    const DA = qa > 0 ? [...sideDist(sport, qa, null, pev)] : [[0, 1]], C = xiPlayOn(sport, null, pev, r), J = new Map();
+    for (const [x, px] of DA) {
+      if (px < 1e-12) continue;
+      const d = a + x - h;
+      if (d < 0) { xiAdd(J, xk(x, 0), px); continue; } // (the home side ahead: its half isn't played)
+      for (const [y, py] of qh > 0 ? woHalf(sport, qh, d + 1, pev) : new Map([[0, 1]])) {
+        const q = px * py; if (q < 1e-12) continue;
+        if (y === d) for (const [cx, cy, pc] of C.J) xiAdd(J, xk(x + cx, y + cy), q * pc); // level after it: extra innings
+        else xiAdd(J, xk(x, y), q);
+      }
+    }
+    return xiPut(xjMemo, key, J);
+  }
+  /** The runs a game from the 9th on adds, on average (as xiPlay, without building the outcomes): the reading's own scale below. */
+  function xiMeanOf(sport, a, h, qa, qh, r, pev) {
+    const C = xiPlayOn(sport, null, pev, r), eC = C.inn / Math.max(1e-9, 1 - C.pL); let m = 0;
+    for (const [x, px] of qa > 0 ? [...sideDist(sport, qa, null, pev)] : [[0, 1]]) {
+      if (px < 1e-12) continue;
+      const d = a + x - h; if (d < 0) { m += px * x; continue; }
+      for (const [y, py] of qh > 0 ? woHalf(sport, qh, d + 1, pev) : new Map([[0, 1]])) m += px * py * (x + y + (y === d ? eC : 0));
+    }
+    return m;
+  }
+  const xvMemo = new Map();
+  /** A reading made in this state — level from the 9th on, or in extra innings — whose score hasn't moved since: its projected rest already
+   *  holds the extra innings, so it is never played through the inning and then given extra innings again. Its view is kept as a scale on
+   *  the plain rates (a plain half-inning in the 9th, xiRuns past it) that makes the game's own rules give, at the reading's own moment,
+   *  exactly the runs it projected → s, or null (no such reading). */
+  function xiView(rec, sport, game, B, pev) {
+    const lv = rec?.live, pp = rec?.pred?.projected_points;
+    if (!lv || !pp) return null;
+    const pn = +lv.pnum || 0, a0 = +lv.away || 0, h0 = +lv.home || 0, P = REG_PERIODS[sport] || 9;
+    if (!(pn > P || (pn >= P && a0 === h0)) || B.a !== a0 || B.h !== h0) return null; // (the score moved since: the plain rates, as liveBase)
+    const R = Math.max(0, +pp.away - a0) + Math.max(0, +pp.home - h0);
+    if (!Number.isFinite(R)) return null;
+    const pnm = String(lv.period || '').trim(), hv = Math.max(0, Math.min(2, (+(rec.fracRaw ?? rec.frac) || 0) * 18)); // the reading's own half: Real's words then, else its share of the game left
+    const x0 = /^top\b/i.test(pnm) ? { a: 1, h: 1 } : /^(bot|bottom|mid|middle)\b/i.test(pnm) ? { a: 0, h: 1 } : /^end\b/i.test(pnm) ? { a: 1, h: 1 } : { a: Math.max(0, hv - 1), h: Math.min(1, hv) };
+    const r0 = xiRuns(sport, game), b0 = pn > P ? r0 : (TYPICAL_TOTAL[sport] || 0) / 18;
+    const key = `${sport}|${pev ? 1 : 0}|${r0}|${pn > P ? 1 : 0}|${x0.a}|${x0.h}|${a0 - h0}|${R.toFixed(4)}`;
+    if (xvMemo.has(key)) return xvMemo.get(key);
+    // (the runs rise with the scale, then fall again where a walk-off would end it sooner — a level bottom half can't give more than about
+    //  two runs on average at any rate: the first scale on a coarse ladder that reaches the reading's runs, then halved down to it; one that
+    //  is never reached takes the ladder's most)
+    const E = s => xiMeanOf(sport, a0, h0, b0 * s * x0.a, b0 * s * x0.h, r0 * s, pev), LAD = [0.2, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8, 4];
+    let prev = null, best = [LAD[0], -1];
+    for (const st of LAD) {
+      const e = E(st); if (e > best[1]) best = [st, e];
+      if (e >= R) {
+        if (prev == null) return xiPut(xvMemo, key, st); // (a reading projecting less than a game played on can bring: the lowest scale)
+        let lo = prev, hi = st; for (let i = 0; i < 16; i++) { const mid = (lo + hi) / 2; if (E(mid) < R) lo = mid; else hi = mid; }
+        return xiPut(xvMemo, key, (lo + hi) / 2);
+      }
+      prev = st;
+    }
+    return xiPut(xvMemo, key, best[0]);
+  }
+  /** 1.29 review — the whole game from here, for a baseball game level from the 9th on or in extra innings → { J: Map(xk(away, home) →
+   *  chance), mean, ea, eh, view } or null (any other state). The inning being played: in extra innings each half at xiRuns (MLB's runner on
+   *  2nd); in the 9th each side's own rate from the reading (its rest by the half-innings it has left); a reading made in this state, its
+   *  own scale (xiView). */
+  function xiGame(rec, game, B, pev) {
+    const sport = B?.sport;
+    if (!B || B.P0 !== 9 || B.settled || !EVENT_PTS[sport] || !(B.otNow || (B.a === B.h && +game.period >= 9))) return null;
+    const hv = xiHalves(game, sport), r0 = xiRuns(sport, game), s = xiView(rec, sport, game, B, pev);
+    let qa, qh, r = r0;
+    if (s) { const b = B.otNow ? r0 : (TYPICAL_TOTAL[sport] || 0) / 18; qa = b * s * hv.a; qh = b * s * hv.h; r = r0 * s; }
+    else if (B.otNow) { qa = r0 * hv.a; qh = r0 * hv.h; }
+    else { const inn = Math.max(1e-6, B.fNow * 9); qa = (B.ra / inn) * hv.a; qh = (B.rh / inn) * hv.h; } // (each side's half-inning at the reading's own rate)
+    const J = xiPlay(sport, B.a, B.h, qa, qh, r, pev);
+    let sm = 0, ea = 0, eh = 0; for (const [k, p] of J) { sm += p; ea += Math.floor(k / XK) * p; eh += (k % XK) * p; }
+    return { J, ea: ea / Math.max(1e-12, sm), eh: eh / Math.max(1e-12, sm), mean: (ea + eh) / Math.max(1e-12, sm), view: s };
+  }
+  /** The chance of an outcome of xiGame's / xiPlay's map: ok(away's runs still to come, home's). */
+  const xiProb = (J, ok) => { let p = 0, t = 0; for (const [k, q] of J) { t += q; if (ok(Math.floor(k / XK), k % XK)) p += q; } return t ? p / t : 0; };
   /** Share of regulation left, without the floor fracLeft uses — the last seconds matter here. In overtime: what's left of it. */
   /** The share of the game the tracker reads as still to play at the first moment it sees a game live: all of it with a clock;
    *  baseball (no clock, no outs from Real) reads the 1st inning as half played. */
@@ -9630,8 +9758,8 @@ Answer with the JSON object described by the response format.`;
     return null;
   }
   /** Where one shown pick stands now: { p: chance it still wins (0–1), txt, done: 'won' | 'lost' | undefined }. rec = the saved prediction it came from. */
-  function trackPick(t, isProp, rec, game, box) {
-    const r = trackPick0(t, isProp, rec, game, box, false);
+  function trackPick(t, isProp, rec, game, box, o) {
+    const r = trackPick0(t, isProp, rec, game, box, false, false, o || {}); // (o.noEn, 1.29 review: the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!r || r.done || rec?.sport !== 'soccer' || !(r.p > GOAL_CAP)) return r;
     if (needsGoal(t, isProp, rec, game, box)) { r.p = GOAL_CAP; r.capped = true; }
     return r;
@@ -9728,10 +9856,10 @@ Answer with the JSON object described by the response format.`;
     //  scores into the empty net and the trailer with its extra attacker, at the league's rates (PULL_SECS, EN_RATE, X_RATE); never in
     //  overtime or level at "End", never once settled — the arithmetic the tracker had, "expected ~0.2 more" at 2-3 with 1:30 left)
     let en = false, enD = null; // (enD: what the empty net added to each side — projLive's part being played takes it, so the parts add up to the Final)
-    if (sport === 'nhl' && !inOT && !otNext && !settled && !end && regMin) {
+    if (sport === 'nhl' && !o.noEn && !inOT && !otNext && !settled && !end && regMin) { // (1.29 review: o.noEn — the price without it, for the live check's drift trigger)
       const m = Math.abs(a - h), sx = fNow * regMin * 60;
-      if ((m === 1 || m === 2) && sx > 0 && sx <= PULL_SECS[m]) {
-        const pulled = Math.min(sx, PULL_SECS[m]) * PULL_SHARE, f = pulled / sx, lead = a > h ? 'a' : 'h';
+      if ((m === 1 || m === 2) && sx > 0 && sx < PULL_SECS[m] + PULL_RAMP) {
+        const pulled = Math.min(sx, PULL_SECS[m]) * PULL_SHARE * Math.min(1, (PULL_SECS[m] + PULL_RAMP - sx) / PULL_RAMP), f = pulled / sx, lead = a > h ? 'a' : 'h'; // (the ramp: whole from PULL_SECS down, none PULL_RAMP before it)
         const lift = (r, rate) => r * (1 - f) + (rate * pulled) / 60, was = [ra, rh];
         if (lead === 'a') { ra = lift(ra, EN_RATE); rh = lift(rh, X_RATE); } else { rh = lift(rh, EN_RATE); ra = lift(ra, X_RATE); }
         en = true; enD = [ra - was[0], rh - was[1]];
@@ -9770,17 +9898,23 @@ Answer with the JSON object described by the response format.`;
     if (typ) rest = Math.min(rest, typ * (team ? 0.5 : 1) * wNow * 2.5 + 1); // a projection can't make 40 rushing yards happen in a minute
     return rest;
   }
-  function trackPick0(t, isProp, rec, game, box, noMore, plain) {
-    const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review)
+  function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
+    const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;
     const { sport, end, regMin, P0, inOT, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, ra, rh, szA, szH, secs, left, so } = B;
     const kS = Math.min(1, fNow / fS);
     let share = kS; // how much of the pick's own stretch of the game is still to play, against when it was made — set per market below
-    const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en ? { en: true } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger leaves it alone
+    // xo (1.29 review): a line priced by this version's overtime / extra-innings maths — every line in baseball's extra innings, and below the
+    // NHL's level-in-overtime team totals and whole puck lines, a baseball game's total, team totals, run lines and margins level in the 9th:
+    // the live check's drift trigger never starts a reading on a price only that maths moved
+    let xo = P0 === 9 && otNow;
+    const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en ? { en: true } : {}), ...(xo ? { xo: true } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without
     const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); return s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)) : null; };
     const disc = !!EVENT_PTS[sport], pev = !!plain && P0 === 9; // (1.28 review: plain — baseball's runs one at a time, as goals are)
-    let DA = null, DH = null;
+    let DA = null, DH = null, XG;
     const da = () => (DA ||= sideDist(sport, ra, szA, pev)), dh = () => (DH ||= sideDist(sport, rh, szH, pev));
+    const xg = () => (XG === undefined ? (XG = xiGame(rec, game, B, pev)) : XG); // (1.29 review: baseball level from the 9th on, or in extra innings — the whole game from here by its rules, walk-off included)
+    const lvlTxt = so ? 'level — a shoot-out decides it' : `level ${otNow ? 'in overtime' : '— overtime next'}`; // (1.29: the NHL level past regulation, or level at its "End …")
     if (isProp) {
       const bx = findBox(box, t.player), restOf = /rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/i.test(t.market);
       let cur0 = propValue(bx, t.market);
@@ -9795,10 +9929,10 @@ Answer with the JSON object described by the response format.`;
       const upDown = /plus[\s-]*minus|\+\/-/i.test(String(t.market || '')); // goes down as well as up: never decided before the end
       if (L < 0 && !upDown) L = -L; // (1.28: a count never goes below 0 — a safer line written "Over-2.5" is Over 2.5; the tracker never sees golf, whose lines are signed)
       if (cur0 > L && !upDown) return { p: over ? 1 : 0, txt: L !== numIn(shown) ? `has ${cur0}, reached ${L + 0.5}+` : `has ${cur0}, past ${L}`, done: over ? 'won' : 'lost' };
-      if (settled) {
+      if (settled || so) { // (1.29 review: the NHL's shoot-out, or level at "End OT" with it next — nothing a player does there counts: his line is final)
         if (bx?.didNotPlay || bx?.played === false || (end === 'final' && (!bx || !(bx.statValues || []).length))) return { p: 0.5, txt: 'did not play', done: 'void' };
         const won = over ? cur0 > L : cur0 < L;
-        return { p: cur0 === L ? 0.5 : won ? 1 : 0, txt: `finished with ${cur0}${cur0 === L ? ', on the line' : ''}`, done: cur0 === L ? 'push' : won ? 'won' : 'lost' };
+        return { p: cur0 === L ? 0.5 : won ? 1 : 0, txt: `finished with ${cur0}${cur0 === L ? ', on the line' : ''}${so ? ' — a shoot-out decides the game' : ''}`, done: cur0 === L ? 'push' : won ? 'won' : 'lost' };
       }
       if (/longest|\blng\b/i.test(String(t.market || '')) && !restOf) { // a longest catch / rush: only his best one counts, nothing adds up — the chance it comes shrinks with the time left
         const c = Math.min(0.99, Math.max(0.01, shownConf(t) / 100)), p = over ? 1 - Math.pow(1 - c, k) : Math.pow(c, k);
@@ -9855,13 +9989,13 @@ Answer with the JSON object described by the response format.`;
         const apart = `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, needs = yes ? (le ? `${n} or fewer` : `${n}+`) : le ? `${n + 1}+` : n > 1 ? `${n - 1} or fewer` : 'level';
         const tieOk = sport === 'nfl' && !/post/i.test(String(game.seasonType || '')); // (an NFL game outside the play-offs has one overtime, and a level end after it is a tie)
         if (settled || (tieOk && inOT && otNext)) { const ok = hit(m0); return { p: ok === yes ? 1 : 0, txt: `finished ${apart}`, done: ok === yes ? 'won' : 'lost' }; } // (level at "End OT" in the regular season: a tie, before Real calls it final)
-        if (sport === 'nhl' && m0 === 0 && (otNow || otNext)) { const ok = hit(1); return { p: ok === yes ? 1 : 0, txt: `level${otNow ? ' in overtime' : ' — overtime next'}: one goal decides it, by 1`, done: ok === yes ? 'won' : 'lost' }; } // (sudden death, or the shoot-out goal Real adds: exactly one apart — as nhlOne for the total)
+        if (sport === 'nhl' && m0 === 0 && (otNow || otNext)) { const ok = hit(1); return { p: ok === yes ? 1 : 0, txt: `${lvlTxt}: one goal decides it, by 1`, done: ok === yes ? 'won' : 'lost' }; } // (sudden death, or the shoot-out goal Real adds: exactly one apart — as nhlOne for the total)
         // where a game can't end level, a level end goes on to (another) overtime / extra inning and is decided there at the plain overtime rate — never a margin of 0
         const otF = P0 === 9 ? 1 / 9 : (OT_MIN[sport] || PERIOD_MIN[sport] || 0) / Math.max(1, regMin || 1);
         const onTie = (() => {
           if (sport === 'soccer' || !P0 || (tieOk && (inOT || otNext))) return +hit(0); // (in that overtime, or level at "End 4th": da / dh are already the one overtime — its level end is the tie)
           if (sport === 'nhl') return +hit(1);
-          if (P0 === 9 && disc && xiGhost(sport, game)) return probOf(xiPlayOn(sport, game, pev).mar, z => hit(z)); // (1.29: MLB's regular season — the deciding extra inning's margin with its runner on 2nd, as the total and the run line play it on; college and the play-offs play a plain inning, as below — the same continuation)
+          if (P0 === 9 && disc) return probOf(xiPlayOn(sport, game, pev).mar, z => hit(z)); // (1.29: the deciding extra inning's margin, as the total and the run line play it on — MLB's regular season with its runner on 2nd; 1.29 review: every baseball game by its rules, the home side's half ending at the winning run — college and the play-offs too, their plain inning no longer a symmetric margin)
           const rO = ((TYPICAL_TOTAL[sport] || 0) * otF) / 2;
           if (disc) { const D = convDist(sideDist(sport, rO, null, pev), sideDist(sport, rO, null, pev), -1), nz = probOf(D, z => z !== 0); if (tieOk) return probOf(D, z => hit(z)); return nz > 1e-9 ? probOf(D, z => z !== 0 && hit(z)) / nz : +hit(0); }
           const s5 = learnedSd(sport, 'mar', 0.5), sO = s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(otF) : null;
@@ -9870,7 +10004,9 @@ Answer with the JSON object described by the response format.`;
           return (le ? Q(-n - 0.5, n + 0.5) - lvl : 1 - Q(-(n - 1) - 0.5, (n - 1) + 0.5)) / Math.max(1e-9, 1 - lvl);
         })();
         let pIn;
-        if (disc) { const D = convDist(da(), dh(), -1); pIn = probOf(D, z => m0 + z !== 0 && hit(m0 + z)) + probOf(D, z => m0 + z === 0) * onTie; }
+        const X = disc ? xg() : null;
+        if (X) { xo = true; pIn = xiProb(X.J, (x, y) => hit(m0 + x - y)); } // (1.29 review: level from the 9th on, or in extra innings — the whole game by its rules: a walk-off wins by the run it needs)
+        else if (disc) { const D = convDist(da(), dh(), -1); pIn = probOf(D, z => m0 + z !== 0 && hit(m0 + z)) + probOf(D, z => m0 + z === 0) * onTie; }
         else { const sdM = sdAt('mar'); if (!sdM) return null; const mu = m0 + ra - rh, Pc = (lo, hi) => phi((hi - mu) / sdM) - phi((lo - mu) / sdM), lvl = Pc(-0.5, 0.5); pIn = (le ? Pc(-n - 0.5, n + 0.5) - lvl : 1 - Pc(-(n - 1) - 0.5, (n - 1) + 0.5)) + lvl * onTie; }
         return res(yes ? pIn : 1 - pIn, `${apart} with ${left} — needs ${needs} at the end`); // (words only: never a % on the panel — 1.22)
       }
@@ -9927,7 +10063,7 @@ Answer with the JSON object described by the response format.`;
       const tsHit = TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown)), label0 = tsHit ? (mk.match(tsHit[0]) || shown.match(tsHit[0]) || [cnt || 'it'])[0].toLowerCase() : (cnt && cnt !== 'other' ? cnt : 'it'), /* (1.26.2: a pick that came in by its counts — "NYY Ks" — matches no market word: named by what it counts, never a crash) */ label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
       const lab1 = n => (n === 1 ? String(label).replace(/ies$/, 'y').replace(/([^s])s$/, '$1') : label); // "1 home run", "1 penalty", "1 corner"
       if (sofar > L) return { p: isOver ? 1 : 0, txt: `${tag}${sofar} ${lab1(sofar)} so far, past ${L}`, done: isOver ? 'won' : 'lost' };
-      if (settled && (!win || win.what === 'rest of the game')) { const won = isOver ? sofar > L : sofar < L; return { p: sofar === L ? 0.5 : won ? 1 : 0, txt: `finished with ${sofar} ${lab1(sofar)}`, done: sofar === L ? 'push' : won ? 'won' : 'lost' }; }
+      if ((settled || so) && (!win || win.what === 'rest of the game')) { const won = isOver ? sofar > L : sofar < L; return { p: sofar === L ? 0.5 : won ? 1 : 0, txt: `finished with ${sofar} ${lab1(sofar)}${so ? ' — a shoot-out decides the game' : ''}`, done: sofar === L ? 'push' : won ? 'won' : 'lost' }; } // (1.29 review: in the shoot-out a team's numbers are final too)
       let p;
       if (!yardsStat(tsAlts)) p = poisChance(rest, sofar, L, isOver, lumpOf(tsAlts)); // counted one at a time (penalty minutes: a minor at a time), as checkTeamStats prices it
       else { const sd = Math.max(1.2 * Math.sqrt(rest), 0.3 * rest); p = isOver ? phi((sofar + rest - L) / sd) : phi((L - sofar - rest) / sd); }
@@ -9966,7 +10102,7 @@ Answer with the JSON object described by the response format.`;
       // in the 9th or later needs at least one more run — so the total is already that much higher
       // (1.29: never for a regulation-only total — "Total Goals (Regulation)" settles on regulation's own rows, below)
       const nhlOne = sport === 'nhl' && !team && !win && !regOnly && !settled && a === h && (otNow || otNext), runMore = P0 === 9 && !team && !win && !regOnly && !settled && a === h && +game.period >= 9;
-      if (nhlOne) { const fin1 = cur2 + 1; return { p: fin1 === L ? 0.5 : (over ? fin1 > L : fin1 < L) ? 1 : 0, txt: `${tag}level in overtime: one more goal decides it, ${fin1} in all`, done: fin1 === L ? 'push' : (over ? fin1 > L : fin1 < L) ? 'won' : 'lost' }; }
+      if (nhlOne) { const fin1 = cur2 + 1; return { p: fin1 === L ? 0.5 : (over ? fin1 > L : fin1 < L) ? 1 : 0, txt: `${tag}${lvlTxt}: ${so ? 'one goal to its winner' : 'one more goal decides it'}, ${fin1} in all`, done: fin1 === L ? 'push' : (over ? fin1 > L : fin1 < L) ? 'won' : 'lost' }; } // (1.29 review: in the shoot-out — or level at "End OT" with it next — "a shoot-out decides it: the winner's one goal", never an overtime goal still to come)
       if (runMore && cur2 + 1 > L) return { p: over ? 1 : 0, txt: `${tag}level in the ${ordN(+game.period)}: at least one more run, past ${L}`, done: over ? 'won' : 'lost' };
       if (ended) return { p: cur2 === L ? 0.5 : under && cur2 < L ? 1 : 0, txt: `${tag}finished on ${cur2}`, done: cur2 === L ? 'push' : under && cur2 < L ? 'won' : 'lost' };
       // 1.29 — a team's total, the NHL game level in overtime (or level at "End", overtime / the shoot-out next): the side ends on what it
@@ -9975,7 +10111,7 @@ Answer with the JSON object described by the response format.`;
       if (sport === 'nhl' && team && !win && !regOnly && !settled && a === h && (otNow || otNext)) {
         const D = convDist(team === 'a' ? wda() : wdh(), team === 'a' ? wdh() : wda(), -1), pW = probOf(D, z => z > 0) + 0.5 * probOf(D, z => z === 0);
         const hiV = cur2 + 1, okOf = v => (v === L ? 0.5 : (over ? v > L : v < L) ? 1 : 0), okHi = okOf(hiV), okLo = okOf(cur2), tk = tkOf(names, team);
-        const lvlTxt = so ? 'level — a shoot-out decides it' : `level ${otNow ? 'in overtime' : '— overtime next'}`;
+        xo = true;
         if (okHi === okLo) return { p: okHi, txt: `${tag}${lvlTxt}: ${tk}'s total ends on ${cur2} or ${hiV}${okHi === 0.5 ? ', on the line either way' : ''}`, done: okHi === 0.5 ? 'push' : okHi ? 'won' : 'lost' };
         const need = Math.floor(L - cur2) + 1;
         return res(pW * okHi + (1 - pW) * okLo, `${tag}${lvlTxt}: ${tk}'s total goes to ${hiV} if ${tk} wins, stays on ${cur2} if not`,
@@ -9984,11 +10120,13 @@ Answer with the JSON object described by the response format.`;
       // 1.29 — a baseball game total level from the 9th on, or in extra innings: what is still to come of the inning being played, and where
       // it is still level after it, extra innings until one isn't (xiPlayOn) — never "the run that must come" in place of what was still
       // expected ("7 so far" at 3-3, "expected ~0.0 more"): the board's total, and at least one more to come.
-      const playOn = P0 === 9 && disc && !team && !win && !regOnly && !settled && (+game.period > P0 || runMore);
+      // (1.29 review: played by the game's rules — xiGame: the home side's half only when it isn't ahead, ending at the winning run — and a
+      //  side's own total the same way; a reading made in this state keeps the runs it projected, never given the extra innings twice)
+      const X = P0 === 9 && disc && !win && !regOnly && !settled ? xg() : null, playOn = !!X;
       let p, spreadS, Tdist = null;
       if (playOn) {
-        const C = xiPlayOn(sport, game, pev), T = new Map(), add = (x, q) => T.set(x, (T.get(x) || 0) + q);
-        for (const [x, px] of wda()) for (const [y, py] of wdh()) { const q = px * py; if (q < 1e-12) continue; if (wa + x !== wh + y) add(x + y, q); else for (const [e, pe] of C.tot) add(x + y + e, q * pe); }
+        xo = true;
+        const T = new Map(); for (const [kk, q] of X.J) { const x = Math.floor(kk / XK), y = kk % XK, v = team === 'a' ? x : team === 'h' ? y : x + y; T.set(v, (T.get(v) || 0) + q); }
         const tot = [...T.values()].reduce((u, v) => u + v, 0); rest = [...T].reduce((u, [x, q]) => u + x * q, 0) / Math.max(1e-12, tot);
         p = over ? probOf(T, x => cur2 + x > L) : probOf(T, x => cur2 + x < L);
         Tdist = [...T].filter(e => e[1] / Math.max(1e-12, tot) > 1e-5).sort((u, v) => u[0] - v[0]).map(([x, q]) => [x, r4(q / tot)]);
@@ -10039,25 +10177,26 @@ Answer with the JSON object described by the response format.`;
     const tiePays = !dbl && (!!hc || !threeWay); // a written handicap (+0 too) or a 2-way line: a tie gives the stake back (or, over a whole game, goes to overtime)
     if (ended) { const okE = dbl ? mNow >= 0 : mNow + x > 0, tie = !dbl && mNow + x === 0, push = tie && tiePays; return { p: push ? 0.5 : okE ? 1 : 0, txt: `${tag}finished ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}${push ? ' (stake back)' : ''}`, done: push ? 'push' : okE ? 'won' : 'lost' }; }
     // 1.29 — the NHL level in overtime (or level at "End", overtime / the shoot-out next), a whole-game line on a side (never regulation's,
-    // a 3-way, a double chance): sudden death, or the shoot-out goal Real adds to the winner — the final margin is exactly 1. A line of 1 or
-    // more is settled now (+1.5 won, −1.5 lost: "must win by 2+" can't happen); the moneyline and ±0.5 are the plain win price, its margin
-    // ending −1 or +1 (as nhlOne settles the total and the 1.27.1 margin question "decided by").
+    // a 3-way, a double chance): sudden death, or the shoot-out goal Real adds to the winner — the final margin is exactly 1. A line past 1
+    // is settled now (+1.5 won, −1.5 lost: "must win by 2+" can't happen); the moneyline and ±0.5 are the plain win price, its margin
+    // ending −1 or +1 (as nhlOne settles the total and the 1.27.1 margin question "decided by"). (1.29 review: a whole line of 1 is a push
+    // on a one-goal end — −1 a push or lost, +1 won or a push: priced as half on the push, never settled before the goal)
     const nhlLvl = sport === 'nhl' && disc && !win && !regOnly && !threeWay && !dbl && !settled && mNow === 0 && (otNow || otNext);
-    const lvlTxt = so ? 'level — a shoot-out decides it' : `level ${otNow ? 'in overtime' : '— overtime next'}`;
-    if (nhlLvl && Math.abs(x) >= 1) return { p: x > 0 ? 1 : 0, txt: `${tag}${lvlTxt}: one goal decides it, by 1`, done: x > 0 ? 'won' : 'lost' };
+    const cov1 = m => (m + x > 0 ? 1 : m + x === 0 && Number.isInteger(x) && tiePays ? 0.5 : 0); // (the pick's line against a final margin of m)
+    if (nhlLvl && cov1(1) === cov1(-1)) { xo = true; return { p: cov1(1), txt: `${tag}${lvlTxt}: one goal decides it, by 1`, done: cov1(1) === 1 ? 'won' : cov1(1) === 0 ? 'lost' : 'push' }; }
     let p, spreadM, moreM = mRest;
     if (nhlLvl) {
       const dist = marginDist(s2), pW = probOf(dist, z => z > 0) + 0.5 * probOf(dist, z => z === 0); // (the Moneyline row's own price, as before)
-      p = pW; moreM = 2 * pW - 1; spreadM = { d: 'b', v: [[-1, r4(1 - pW)], [1, r4(pW)]] };
+      if (Math.abs(x) >= 1) xo = true; // (a whole line of 1: this version's maths)
+      p = pW * cov1(1) + (1 - pW) * cov1(-1); const mm = 2 * pW - 1; moreM = Math.abs(mm) < 1e-9 ? 0 : mm; spreadM = { d: 'b', v: [[-1, r4(1 - pW)], [1, r4(pW)]] }; // (1.29 review: an even game's margin is 0, never "−0.000")
     } else if (disc) {
       const dist = marginDist(s2);
       p = dbl ? probOf(dist, z => mNow + z >= 0) : probOf(dist, z => mNow + z + x > 0) + (Number.isInteger(x) && tiePays && (x !== 0 || !noTies || !!hc || !!win) ? 0.5 * probOf(dist, z => mNow + z + x === 0) : 0); // a tie: overtime over a whole game, the stake back on a part — call it half
-      // (1.29: baseball level from the 9th on, or in extra innings — a level end of the inning being played is decided by the next extra
-      //  inning that isn't level (xiPlayOn's margin): a +1.5 is no longer "won" by a tie, nor a −1.5 lost by one; the moneyline as before)
-      if (P0 === 9 && !win && !regOnly && !dbl && !settled && (+game.period > P0 || (a === h && +game.period >= P0))) {
-        const M = xiPlayOn(sport, game, pev).mar, cover = probOf(M, z => z + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * probOf(M, z => z + x === 0) : 0);
-        p = probOf(dist, z => mNow + z !== 0 && mNow + z + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * probOf(dist, z => mNow + z !== 0 && mNow + z + x === 0) : 0) + probOf(dist, z => mNow + z === 0) * cover;
-      }
+      // (1.29: baseball level from the 9th on, or in extra innings — a written line (run line, handicap) is priced on the whole game from here,
+      //  played by its rules (xiGame: the home side's half ending at the winning run, a level end going on): a +1.5 is no longer "won" by a
+      //  tie, nor a home −1.5 the away side's ~30% in a walk-off; the moneyline as before)
+      const X = hc && !win && !regOnly && !dbl ? xg() : null;
+      if (X) { xo = true; const fm = (u, v) => mNow + (s2 === 'a' ? u - v : v - u); p = xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0); }
       spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
@@ -10655,7 +10794,7 @@ Answer with the JSON object described by the response format.`;
       if (k.dot && Number.isFinite(k.a) && Number.isFinite(k.z)) { const dx = gf(gaugeAt(x.proj, k.a, k.z)); if (dx !== k.dx) { k.dot.style.setProperty('--x', dx); k.dx = dx; } }
     }
   }
-  const fmtSigned = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(3)}`; // (three decimals: the projection visibly moves with the clock)
+  const fmtSigned = v => { const r = Math.abs(v) < 0.0005 ? 0 : v; return `${r >= 0 ? '+' : '−'}${Math.abs(r).toFixed(3)}`; }; // (three decimals: the projection visibly moves with the clock; 1.29 review: a margin that rounds to 0 reads "+0.000", never "−0.000")
   /** "18:32.4": minutes, seconds and tenths left. */
   const clockTxt = s => { const x = Math.max(0, +s || 0), m = Math.floor(x / 60), r = x - m * 60; return `${m}:${(Math.floor(r * 10) / 10).toFixed(1).padStart(4, '0')}`; };
   /** 1.24 — where a live line stands `run` game seconds after the render (the clock as Real's own model has it run since): the clock down by
@@ -11388,9 +11527,9 @@ Answer with the JSON object described by the response format.`;
     if (!final && !B.settled && B.a === B.h && sport === 'nhl' && (B.otNow || B.otNext)) { // (1.29: level in overtime — one more goal, to the winner: each side now › now + its win chance, the two adding up to the game's certain total; nothing to tick)
       const D = convDist(sideDist(sport, B.ra), sideDist(sport, B.rh), -1), pA = probOf(D, z => z > 0) + 0.5 * probOf(D, z => z === 0);
       fin.more = [pA, 1 - pA]; fin.secs = null;
-    } else if (!final && !B.settled && B.P0 === 9 && (B.inOT || (B.a === B.h && +g.period >= B.P0))) { // (1.29: baseball level from the 9th on, or in extra innings — a level end of this inning plays on: half of the extra innings' runs to each side)
-      const D = convDist(sideDist(sport, B.ra, B.szA), sideDist(sport, B.rh, B.szH), -1), pL = probOf(D, z => B.a - B.h + z === 0), e = (pL * xiPlayOn(sport, g, false).mean) / 2;
-      fin.more = [B.ra + e, B.rh + e];
+    } else if (!final && !B.settled && B.P0 === 9 && (B.inOT || (B.a === B.h && +g.period >= B.P0))) { // (1.29: baseball level from the 9th on, or in extra innings — a level end of this inning plays on; 1.29 review: each side's runs from the very game the picks' totals and run lines read — xiGame, the walk-off and a reading made in this state included)
+      const X = xiGame(rec, g, B, false);
+      if (X) fin.more = [X.ea, X.eh];
     }
     // team numbers: Real's live team box now, and what is still to come of the reading's whole-game number (as the tracker prices a team number)
     const teams = new Map();
@@ -13308,7 +13447,10 @@ Answer with the JSON object described by the response format.`;
       // its own doesn't trigger one: the live lines already show where each pick stands. At most two a game, 10+ minutes apart.
       const extra = (base?.autoUpdates || 0) + (base?.driftUpdates || 0);
       if (base && isLive(game) && settings.auto && extra < 2 && Date.now() - (base.at || 0) >= 10 * 60000 && (+(base.fracRaw ?? base.frac) || 1) - fracLeftRaw(game, cur.watch.sport) >= 0.08) {
-        const mv = shownOf(base.pred).map(([t, isProp]) => ({ t, isProp, st: anchorLive(trackPick(t, isProp, base, game, cur.liveBox), t) })).filter(x => x.st && !x.st.done && !x.st.en && shownConf(x.t) - x.st.p * 100 >= SLIP_PTS); // (1.29: never a pick priced with the pulled goalie's empty net — a reading started in the last minutes of a one- or two-goal game lands after it)
+        // (1.29: never on the pulled goalie's empty net — a line priced with it slips by its price without it, so a goal still counts and the
+        //  empty net alone never does; 1.29 review: nor on a line this version's overtime / extra-innings maths prices — xo: a price only the
+        //  new maths moved never spends an automatic reading)
+        const mv = shownOf(base.pred).map(([t, isProp]) => { let st = anchorLive(trackPick(t, isProp, base, game, cur.liveBox), t); if (st?.en && !st.done) st = anchorLive(trackPick(t, isProp, base, game, cur.liveBox, { noEn: true }), t); return { t, isProp, st }; }).filter(x => x.st && !x.st.done && !x.st.xo && shownConf(x.t) - x.st.p * 100 >= SLIP_PTS);
         if (mv.length) {
           const was0 = base.live || { away: 0, home: 0 }, scored = +was0.away !== +(game.awayTeamScore || 0) || +was0.home !== +(game.homeTeamScore || 0);
           auto(scored ? { kind: 'half', rerun: true, reason: 'score', from: `${+was0.away || 0}-${+was0.home || 0}` } : { kind: 'half', rerun: true, reason: 'drift', from: mv.slice(0, 2).map(x => shownText(x.t, x.isProp)).join(', ') }); // (named, never a live %)

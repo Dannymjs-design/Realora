@@ -7,7 +7,7 @@ const path = require('path'), { execSync } = require('child_process');
 const { load, check, done } = require('./_script');
 
 const NAMES = ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'bandOf', 'bandTxt', 'xiLeft', 'xiPlayOn', 'xiRuns', 'extBase',
-  'PULL_SECS', 'PULL_SHARE', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml'];
+  'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned'];
 const S = load(NAMES, {});
 let OLD = null, why = '';
 try { // the script this unit started from (1.28 + wave 1) — the grid's "before"
@@ -107,21 +107,23 @@ for (const [nm, [g, per, lvl]] of Object.entries(nhlStates)) {
 }
 
 // ─────────────────────────────── 2. the pulled goalie ───────────────────────────────
-check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it empty, 14 and 6.4 goals a 60', S.PULL_SECS[1] === 150 && S.PULL_SECS[2] === 240 && S.PULL_SHARE === 0.85 && near(S.EN_RATE, 14 / 60) && near(S.X_RATE, 6.4 / 60));
+check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it empty, 14 and 6.4 goals a 60, a 120 s ramp before it (1.29 review)', S.PULL_SECS[1] === 150 && S.PULL_SECS[2] === 240 && S.PULL_SHARE === 0.85 && near(S.EN_RATE, 14 / 60) && near(S.X_RATE, 6.4 / 60) && S.PULL_RAMP === 120);
 {
   const per = [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]];
-  for (const [m, s, a, h, lifted] of [[1, 30, 2, 3, true], [0, 45, 2, 3, true], [3, 30, 1, 3, true], [3, 0, 2, 3, false], [4, 30, 1, 3, false], [1, 0, 1, 4, false], [1, 30, 3, 3, false]]) {
+  for (const [m, s, a, h, lifted] of [[1, 30, 2, 3, true], [0, 45, 2, 3, true], [3, 30, 1, 3, true], [3, 0, 2, 3, 'ramp'], [4, 30, 1, 3, 'ramp'], [4, 40, 2, 3, false], [6, 10, 1, 3, false], [1, 0, 1, 4, false], [1, 30, 3, 3, false]]) {
     const g = G('nhl', a, h, 3, '3rd', m, s); set(S, g, per);
     const B = S.liveBase(nhlRec, g), tag = `BOS ${a} - TOR ${h}, 3rd ${m}:${String(s).padStart(2, '0')}`;
     const un = S.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, []);
-    check(`pulled goalie ${tag}: ${lifted ? 'empty-net rates' : 'no lift'}${lifted ? ', the line carries en' : ''}`, B && B.en === lifted && !!(un && un.en) === lifted, [B && B.en, un && un.en]);
+    check(`pulled goalie ${tag}: ${lifted === 'ramp' ? 'the ramp before the pull (1.29 review)' : lifted ? 'empty-net rates' : 'no lift'}${lifted ? ', the line carries en' : ''}`, B && B.en === !!lifted && !!(un && un.en) === !!lifted, [B && B.en, un && un.en]);
     if (OLD) {
       set(OLD, g, per); const B0 = OLD.liveBase(nhlRec, g), u0 = OLD.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, []);
       if (lifted) {
-        const sx = B.fNow * B.regMin * 60, pulled = Math.min(sx, S.PULL_SECS[Math.abs(a - h)]) * S.PULL_SHARE, f = pulled / sx, lead = a > h ? 'a' : 'h';
+        const sx = B.fNow * B.regMin * 60, P1 = S.PULL_SECS[Math.abs(a - h)], pulled = Math.min(sx, P1) * S.PULL_SHARE * Math.min(1, (P1 + S.PULL_RAMP - sx) / S.PULL_RAMP), f = pulled / sx, lead = a > h ? 'a' : 'h';
         const wantA = B0.ra * (1 - f) + (lead === 'a' ? S.EN_RATE : S.X_RATE) * pulled / 60, wantH = B0.rh * (1 - f) + (lead === 'h' ? S.EN_RATE : S.X_RATE) * pulled / 60;
         check(`pulled goalie ${tag}: ra' = ra(1 − f) + rate × pulled / 60 — the leader TOR at EN_RATE, BOS at X_RATE`, near(B.ra, wantA, 1e-12) && near(B.rh, wantH, 1e-12) && B.rh > B0.rh && near(B.enD[0], B.ra - B0.ra, 1e-12), [B0.ra, B.ra, B0.rh, B.rh]);
-        check(`pulled goalie ${tag}: the Under on the board's total is less sure than 1.28 had it`, un.p < u0.p - 0.05, [pct(u0), pct(un)]);
+        check(`pulled goalie ${tag}: the Under on the board's total is less sure than 1.28 had it`, un.p < u0.p - (lifted === 'ramp' ? 0.02 : 0.05), [pct(u0), pct(un)]);
+        const un0 = S.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, [], { noEn: true });
+        check(`pulled goalie ${tag}: without the empty net (the drift trigger's price) exactly 1.28's`, un0 && un0.p === u0.p && un0.txt === u0.txt && !un0.en, [pct(u0), pct(un0)]);
       } else check(`pulled goalie ${tag}: priced exactly as 1.28`, un && u0 && un.p === u0.p && un.txt === u0.txt, [pct(u0), pct(un)]);
     }
   }
@@ -132,7 +134,9 @@ check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it emp
   if (OLD) { set(OLD, g, per); const P0 = OLD.projLive(nhlRec), B = S.liveBase(nhlRec, g), row = nhlRec.pred.period_points[2], x = P.part(row), x0 = P0.part(row);
     check('pulled goalie: the 3rd period being played takes what the empty net adds to the Final', x && x0 && x.state === 'live' && near(x.more[0], x0.more[0] + B.enD[0], 1e-9) && near(x.more[1], x0.more[1] + B.enD[1], 1e-9), [x0 && x0.more, x && x.more]); }
   const src = require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-  check('the live check\'s drift trigger leaves a line priced with the empty net alone (never a fresh reading for it)', /\.filter\(x => x\.st && !x\.st\.done && !x\.st\.en && shownConf\(x\.t\) - x\.st\.p \* 100 >= SLIP_PTS\)/.test(src));
+  // (1.29 review: the drift trigger used to leave out every line the empty net priced, so a goal that sank a pick in the last minutes
+  // started no fresh reading — now it measures the slip on the price without the empty net, and leaves out only the new extras maths)
+  check('the live check\'s drift trigger measures a line the empty net priced without the empty net (a goal still starts a fresh reading), and leaves out lines the new extras / overtime maths priced', /let st = anchorLive\(trackPick\(t, isProp, base, game, cur\.liveBox\), t\); if \(st\?\.en && !st\.done\) st = anchorLive\(trackPick\(t, isProp, base, game, cur\.liveBox, \{ noEn: true \}\), t\);/.test(src) && /\.filter\(x => x\.st && !x\.st\.done && !x\.st\.xo && shownConf\(x\.t\) - x\.st\.p \* 100 >= SLIP_PTS\)/.test(src));
   for (const [gg, w] of [[G('nhl', 3, 3, 4, 'OT', 1, 30), 'overtime'], [G('nhl', 2, 3, 3, 'End 3rd', 0, 0), 'End 3rd']]) { set(S, gg, per); const B = S.liveBase(nhlRec, gg); check(`pulled goalie: never in ${w}`, !B || !B.en); }
 }
 
@@ -184,14 +188,26 @@ const inn = n => Array.from({ length: n }, (_, i) => [String(i + 1), i === 0 ? 3
   const o85 = S.trackPick(tp('Total Runs', 'Over 8.5', 'game'), false, mlbRec, g10, []);
   check('MLB Top 10th 3-3: "6 so far — level in the 10th", ~3 runs still expected (both halves with their runner, played on)', o85 && /^6 so far — level in the 10th/.test(o85.txt) && o85.nums.more > 2.5 && o85.nums.more < 4.5, [o85 && o85.nums.more, o85 && o85.txt]);
   const C = S.xiPlayOn('mlb', g10, false);
-  check('xiPlayOn: the deciding inning\'s margin is never 0 and symmetric; the runs it adds have a mean of 2–4', ![...C.mar.keys()].includes(0) && near([...C.mar].reduce((u, [x, p]) => u + x * p, 0), 0, 1e-9) && C.mean > 2 && C.mean < 4, C.mean);
-  // "decided by 1 or fewer" level at the end of the 9th: onTie — MLB's regular season through xiPlayOn's deciding inning (its runner on
-  // 2nd), so a level end is no longer a plain inning's margin; the play-offs and college exactly as 1.28 (the grid below)
+  { const sm = [...C.mar.values()].reduce((u, p) => u + p, 0), P = ok => [...C.mar].reduce((u, [x, p]) => u + (ok(x) ? p : 0), 0), hw = P(x => x < 0), h2 = P(x => x <= -2), a2 = P(x => x >= 2);
+    // (1.29 review: the home half ends at the winning run — a walk-off wins by one unless it is a home run; the away side's wins are played out)
+    check('xiPlayOn: the deciding inning\'s margin is never 0, its chances add to 1, the runs it adds have a mean of 2–4', ![...C.mar.keys()].includes(0) && near(sm, 1, 1e-6) && C.mean > 2 && C.mean < 4, [sm, C.mean]);
+    check('xiPlayOn (1.29 review, the walk-off): the home side wins by 2+ in under 12% (a multi-run walk-off home run), the away side by 2+ far more often; either side wins 40–60%', h2 < 0.12 && a2 > h2 + 0.1 && hw > 0.4 && hw < 0.6, [Math.round(h2 * 1000) / 10, Math.round(a2 * 1000) / 10, Math.round(hw * 1000) / 10]);
+    const big = S.woHalf('mlb', 0.55, 99, false), sd = new Map(S.sideDist('mlb', 0.55, null, false)), sb = [...big.values()].reduce((u, p) => u + p, 0);
+    check('woHalf: its chances add to 1; a lead out of reach is sideDist\'s own half-inning', near(sb, 1, 1e-6) && [...sd].every(([x, p]) => near(big.get(x) || 0, p, 1e-9)), sb);
+    const w1 = S.woHalf('mlb', 0.55, 1, false), ws = [...w1.values()].reduce((u, p) => u + p, 0);
+    check('woHalf needing 1 (level): it ends at 0 or 1 run, or more only off a home run (a small share)', near(ws, 1, 1e-6) && (w1.get(0) || 0) > 0.5 && (w1.get(1) || 0) > 0.2 && [...w1].filter(([x]) => x >= 2).reduce((u, [, p]) => u + p, 0) < 0.1, [...w1].map(([x, p]) => `${x}:${Math.round(p * 1000) / 10}`)); }
+  // "decided by 1 or fewer" level at the end of the 9th: the whole game played on by its rules (xiGame) — 1.29 review: the home side's
+  // half ends at the winning run, so a one-run end is MORE likely than 1.28's symmetric plain inning had it (63% against 48.6%), never less
   const D1 = S.xiPlayOn('mlb', g, false).mar; let hit1 = 0, all1 = 0; for (const [x, q] of D1) { all1 += q; if (Math.abs(x) <= 1) hit1 += q; }
   const ge = G('mlb', 3, 3, 9, 'End 9th', null, null); set(S, ge, inn(9));
   const dec = S.trackPick(tp('Game decided by 1 or fewer', 'Yes', 'game', 'other'), false, mlbRec, ge, []);
-  check('"decided by 1 or fewer" level in the 9th: priced (a level end decided by the next extra inning that isn\'t level)', dec && !dec.done && dec.p > 0.2 && dec.p < 0.8 && hit1 / all1 > 0.2 && hit1 / all1 < 0.6, [pct(dec), Math.round(hit1 / all1 * 1000) / 10]);
-  if (OLD) { set(OLD, ge, inn(9)); const d0 = OLD.trackPick(tp('Game decided by 1 or fewer', 'Yes', 'game', 'other'), false, mlbRec, ge, []); check('… against 1.28\'s plain inning (no runner on 2nd): one-run innings are rarer with the runner', d0 && dec.p < d0.p, [pct(d0), pct(dec)]); }
+  check('"decided by 1 or fewer" level in the 9th: priced (a level end decided by the next extra inning that isn\'t level — a walk-off by one)', dec && !dec.done && dec.p > 0.5 && dec.p < 0.8 && hit1 / all1 > 0.5 && hit1 / all1 < 0.8 && dec.xo, [pct(dec), Math.round(hit1 / all1 * 1000) / 10]);
+  if (OLD) { set(OLD, ge, inn(9)); const d0 = OLD.trackPick(tp('Game decided by 1 or fewer', 'Yes', 'game', 'other'), false, mlbRec, ge, []); check('… against 1.28\'s symmetric plain inning (F4 of the review: 1.29 had moved it the wrong way): a walk-off makes one-run ends likelier', d0 && dec.p > d0.p + 0.05, [pct(d0), pct(dec)]); }
+  for (const [pn, ww] of [['Top 10th', 10], ['Bot 9th', 9], ['Top 9th', 9]]) {
+    const gg = G('mlb', 3, 3, ww, pn, null, null); set(S, gg, ww === 9 && /^Top/.test(pn) ? inn(8).concat([['9', 0, null]]) : inn(9));
+    const d1 = S.trackPick(tp('Game decided by 1 or fewer', 'Yes', 'game', 'other'), false, mlbRec, gg, []);
+    check(`"decided by 1 or fewer" level, ${pn}: 55–75% (a walk-off by one), never the 40% a symmetric margin gave`, d1 && pct(d1) > 55 && pct(d1) < 75, d1 && pct(d1));
+  }
 }
 
 // ─────────────────────────────── 5. soccer's Projections tab ───────────────────────────────
@@ -212,6 +228,85 @@ const inn = n => Array.from({ length: n }, (_, i) => [String(i + 1), i === 0 ? 3
 check('bandOf a fixed distribution (d "b"): 3 + {0: ½, 1: ½} → 3–4, never scaled by the time left', JSON.stringify(S.bandOf({ kind: 'count', have: 3, more: 0.5, spread: { d: 'b', v: [[0, 0.5], [1, 0.5]] } }, 0.2)) === '[3,4]');
 check('bandOf "b": a margin −1 / +1 → −1 to +1; a one-sided one → that end only', JSON.stringify(S.bandOf({ kind: 'margin', have: 0, more: 0, spread: { d: 'b', v: [[-1, 0.4], [1, 0.6]] } })) === '[-1,1]' && JSON.stringify(S.bandOf({ kind: 'count', have: 3, more: 0, spread: { d: 'b', v: [[0, 0.95], [1, 0.05]] } })) === '[3,3]');
 check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', have: 3, more: 0, spread: { d: 'b', v: [] } }) == null && S.bandOf({ kind: 'count', have: 3, more: 0, spread: { d: 'b', v: [['x', 1]] } }) == null);
+
+// ─────────────────────────────── 6b. the review's findings (1.29 review) ───────────────────────────────
+{ // F2 / F3 / F4: a baseball game level from the 9th on, played by its rules — the home half ends at the winning run (a walk-off)
+  const g = G('mlb', 3, 3, 9, 'Bot 9th', null, null); set(S, g, inn(9));
+  const T = (m, pick, team = 'game') => S.trackPick(tp(m, pick, team), false, mlbRec, g, []);
+  const o75 = T('Total Runs', 'Over 7.5'), o85 = T('Total Runs', 'Over 8.5'), rlH = T('Run Line', 'BOS -1.5', 'BOS'), rlA = T('Run Line', 'NYY +1.5', 'NYY');
+  check('F2: MLB Bot 9th 3-3 — Over 7.5 40–55% (a walk-off single ends it at 7; was ~70%), Over 8.5 25–45%', pct(o75) > 40 && pct(o75) < 55 && pct(o85) > 25 && pct(o85) < 45, [pct(o75), pct(o85)]);
+  check('F3: MLB Bot 9th 3-3 — the home side −1.5 under 12% (a walk-off wins by one unless it is a home run), the away +1.5 the rest', pct(rlH) < 12 && near(rlH.p + rlA.p, 1, 1e-9), [pct(rlH), pct(rlA)]);
+  const g10 = G('mlb', 3, 3, 10, 'Top 10th', null, null); set(S, g10, inn(9));
+  const T10 = (m, pick, team = 'game') => S.trackPick(tp(m, pick, team), false, mlbRec, g10, []);
+  const hm = T10('Run Line', 'BOS -1.5', 'BOS'), ap = T10('Run Line', 'NYY +1.5', 'NYY'), am = T10('Run Line', 'NYY -1.5', 'NYY'), hp = T10('Run Line', 'BOS +1.5', 'BOS'), ml = T10('Moneyline', 'BOS', 'BOS');
+  check('F3: MLB Top 10th 3-3 — BOS (home) −1.5 5–10%, NYY +1.5 90–95% (was ~29% / ~71%, a symmetric margin)', pct(hm) > 5 && pct(hm) < 10 && pct(ap) > 90 && pct(ap) < 95 && near(hm.p + ap.p, 1, 1e-9), [pct(hm), pct(ap)]);
+  check('F3: … NYY (away) −1.5 20–40%, BOS +1.5 the rest; the moneyline still near even', pct(am) > 20 && pct(am) < 40 && near(am.p + hp.p, 1, 1e-9) && pct(ml) > 40 && pct(ml) < 60, [pct(am), pct(hp), pct(ml)]);
+  check('F12: these lines carry xo (priced by the extras maths — the drift trigger leaves them alone)', hm.xo && ap.xo && o75.xo && o85.xo && rlH.xo, [hm.xo, o75.xo, rlH.xo]);
+  set(S, g, inn(9)); const ml9 = T('Moneyline', 'NYY', 'NYY');
+  check('F12: … the 9th\'s moneyline (priced as 1.28) carries no xo', ml9 && !ml9.xo);
+  const g5 = G('mlb', 3, 2, 5, 'Bot 5th', null, null); set(S, g5, [['1', 1, 0], ['2', 0, 1], ['3', 2, 0], ['4', 0, 1], ['5', 0, 0]]);
+  const preRec = REC('mlb', { away: 4.6, home: 4.2 }, []), r5 = S.trackPick(tp('Total Runs', 'Over 8.5', 'game'), false, preRec, g5, []), rl5 = S.trackPick(tp('Run Line', 'BOS +1.5', 'BOS'), false, preRec, g5, []);
+  check('F12: … nor a regulation line in the 5th', r5 && !r5.xo && rl5 && !rl5.xo, [r5 && r5.xo, rl5 && rl5.xo]);
+  // the Projections tab's Final level from the 9th on: the same whole game as the total
+  set(S, g, inn(9)); const P = S.projLive(mlbRec), B = S.liveBase(mlbRec, g), X = S.xiGame(mlbRec, g, B, false);
+  check('F2: the Projections tab\'s Final in a level 9th — what each side still adds, from the walk-off-aware game (xiGame)', P && X && near(P.fin.more[0], X.ea, 1e-9) && near(P.fin.more[1], X.eh, 1e-9) && near(X.ea + X.eh, o75.nums.more, 1e-6), [P && P.fin.more, X && [X.ea, X.eh], o75.nums.more]);
+}
+{ // F1: a reading made level in the 9th (or in extra innings): its projected rest already holds the extra innings — never added twice
+  for (const [pn, pnum, sport, A, H] of [['Bot 9th', 9, 'mlb', 4.25, 4.25], ['Top 10th', 10, 'mlb', 4.2, 4.3], ['Bot 9th', 9, 'ncaabb', 4.5, 4.5]]) {
+    const g = G(sport, 3, 3, pnum, pn, null, null), rest = (A - 3) + (H - 3);
+    set(S, g, inn(9)); const rec = REC(sport, { away: A, home: H }, [], { away: 3, home: 3, period: pn, pnum, clock: '' }, +S.fracLeftRaw(g, sport).toFixed(4));
+    const o = S.trackPick(tp('Total Runs', 'Over 7.5', 'game'), false, rec, g, []);
+    const reach = sport === 'mlb'; // (college's plain half-inning, cut short by the walk-off, can't reach 2.5 from a level bottom 9th: the most it can, under the reading's)
+    check(`F1: ${sport} reading made at ${pn} 3-3 projecting ${rest} more — still ${rest} more at that moment (was ~3.5: the inning played, then extra innings again)`, o && (reach ? near(o.nums.more, rest, 0.02) : o.nums.more < rest && o.nums.more > 1.8), o && o.nums.more);
+    const gm = G(sport, 4, 3, pnum, pn, null, null); set(S, gm, inn(9).map(r => (r[0] === String(pnum > 9 ? 9 : 8) ? [r[0], r[1] + 1, r[2]] : r)));
+    const B = S.liveBase(rec, gm);
+    check(`F1: … once the score moves (4-3), the reading's view is dropped (xiView null)`, S.xiView(rec, sport, gm, B, false) == null);
+  }
+}
+{ // F5 / F7: the NHL level in overtime (or at "End 3rd" / the shoot-out) — a whole puck line ±1 can push: never settled at once
+  for (const [nm, [g, per]] of Object.entries(nhlStates)) {
+    set(S, g, per);
+    const T = (pick, team) => S.trackPick(tp('Puck Line', pick, team), false, nhlRec, g, []);
+    const pW = S.trackPick(tp('Moneyline', 'TOR', 'TOR'), false, nhlRec, g, []).p;
+    const m1 = T('TOR -1', 'TOR'), p1 = T('TOR +1', 'TOR'), bm1 = T('BOS -1', 'BOS'), bp1 = T('BOS +1', 'BOS');
+    check(`F5/F7 NHL ${nm}: TOR −1 open — a TOR win by one pushes (½ of the win chance), never "lost" at once`, m1 && !m1.done && near(m1.p, 0.5 * pW, 1e-9), [m1 && m1.done, pct(m1)]);
+    check(`F5/F7 NHL ${nm}: TOR +1 open — a win, or a push on a one-goal loss; BOS ±1 the same way round`, p1 && !p1.done && near(p1.p, pW + 0.5 * (1 - pW), 1e-9) && bm1 && !bm1.done && near(bm1.p, 0.5 * (1 - pW), 1e-9) && bp1 && !bp1.done && near(bp1.p, (1 - pW) + 0.5 * pW, 1e-9), [pct(p1), pct(bm1), pct(bp1)]);
+    check(`F5/F7 NHL ${nm}: scoreDecided leaves ±1 open (it only settles past 1)`, ['TOR -1', 'TOR +1', 'BOS -1', 'BOS +1'].every(pk => S.scoreDecided(tp('Puck Line', pk, pk.slice(0, 3)), pk, g, nhlRec.names, 'nhl') == null));
+    check(`F12 NHL ${nm}: the ±1 lines and the team totals carry xo; the moneyline doesn't`, m1.xo && S.trackPick(tp('TOR Team Total', 'Over 3.5', 'TOR'), false, nhlRec, g, []).xo && !S.trackPick(tp('Moneyline', 'TOR', 'TOR'), false, nhlRec, g, []).xo);
+  }
+}
+{ // F9 / F10 / F11: the shoot-out
+  const [g, per] = nhlStates.SO; set(S, g, per);
+  const box = [{ player: { firstName: 'Auston', lastName: 'Matthews' }, teamId: 2, statValues: [{ label: 'sog', value: 3 }, { label: 'g', value: 1 }] }, ...[1, 2, 3].map(i => ({ player: { firstName: 'P', lastName: `Pad${i}` }, teamId: 1, statValues: [{ label: 'sog', value: 1 }] }))];
+  const pr = { player: 'Auston Matthews', market: 'Shots on Goal', pick: 'over', line: 3.5, confidence: 60, projection: 4.1 };
+  const r = S.trackPick(pr, true, nhlRec, g, box);
+  check('F9 NHL SO: a player\'s prop is final (nothing in the shoot-out counts) — "finished with 3 — a shoot-out decides the game", lost', r && r.done === 'lost' && /^finished with 3 — a shoot-out decides the game/.test(r.txt), r && [r.done, r.txt]);
+  S.cur.liveTeamBox = [{ teamId: 1, statValues: [{ label: 'sog', value: 27 }] }, { teamId: 2, statValues: [{ label: 'sog', value: 33 }] }];
+  const tsog = S.trackPick(tp('TOR Shots on Goal', 'Over 35.5', 'TOR', 'shots on goal'), false, nhlRec, g, []), bsog = S.trackPick(tp('BOS Shots on Goal', 'Under 30.5', 'BOS', 'shots on goal'), false, nhlRec, g, []);
+  check('F9 NHL SO: a team number is final too — TOR shots on goal 33: Over 35.5 lost, BOS\'s 27 Under 30.5 won, with the shoot-out\'s words (no "needs 3 more")', tsog && tsog.done === 'lost' && / — a shoot-out decides the game$/.test(tsog.txt) && bsog && bsog.done === 'won' && / — a shoot-out decides the game$/.test(bsog.txt), [tsog && tsog.txt, bsog && bsog.txt]);
+  const tot = S.trackPick(tp('Total Goals', 'Over 6.5', 'game'), false, nhlRec, g, []);
+  check('F11 NHL SO: the game total says "one goal to its winner" (Real adds the shoot-out\'s goal), never "one more goal decides it"', tot && /level — a shoot-out decides it: one goal to its winner, 7 in all/.test(tot.txt) && !/one more goal decides it/.test(tot.txt), tot && tot.txt);
+  const [ge, pe] = nhlStates['End 3rd']; set(S, ge, pe);
+  const te = S.trackPick(tp('Total Goals', 'Over 6.5', 'game'), false, nhlRec, ge, []);
+  check('F11 NHL End 3rd: "level — overtime next: one more goal decides it"', te && /level — overtime next: one more goal decides it, 7 in all/.test(te.txt), te && te.txt);
+  check('F10: fmtSigned never writes "−0.000" (a float a hair under 0 is +0.000)', S.fmtSigned(-1e-17) === '+0.000' && S.fmtSigned(-0.0004) === '+0.000' && S.fmtSigned(-0.4) === '−0.400' && S.fmtSigned(1.25) === '+1.250');
+  set(S, g, per);
+  for (const team of ['TOR', 'BOS']) {
+    const ml = S.trackPick(tp('Moneyline', team, team), false, nhlRec, g, []);
+    const h = ml?.nums ? S.liveNumsHtml(ml.nums) : '';
+    check(`F10 NHL SO: the ${team} moneyline's margin line never shows "−0.000"`, !/−0\.000/.test(h), h.replace(/<[^>]+>/g, ''));
+  }
+}
+{ // F8: the pulled goalie comes in over PULL_RAMP — no cliff at PULL_SECS
+  const per = [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]];
+  const U = (m, s) => { const g = G('nhl', 2, 3, 3, '3rd', m, s); set(S, g, per); return S.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g, []); };
+  const a = U(2, 31), b = U(2, 30), c = U(4, 29), d = U(4, 31);
+  check('F8: down 1 — Under 5.5 at 2:31 and 2:30 within half a point (was a 15-point cliff at 2:30)', a && b && Math.abs(a.p - b.p) < 0.005, [pct(a), pct(b)]);
+  if (OLD) { const g = G('nhl', 2, 3, 3, '3rd', 4, 29); set(OLD, g, per); const c0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g, []);
+    check('F8: … at the ramp\'s far edge (4:29) within half a point of 1.28, and outside it (4:31) exactly 1.28\'s own pricing', c && c0 && Math.abs(c.p - c0.p) < 0.005 && d && !d.en, [pct(c0), pct(c), d && d.en]); }
+  const prices = []; for (let s = 280; s >= 150; s -= 10) { const u = U(Math.floor(s / 60), s % 60); prices.push(u.p); }
+  check('F8: … and through the ramp (4:40 down to 2:30) the Under moves by under 1.5 points in any 10 seconds (no cliff anywhere)', prices.every((p, i) => !i || Math.abs(prices[i - 1] - p) < 0.015), prices.map(p => Math.round(p * 1000) / 10).join(' '));
+}
 
 // ─────────────────────────────── 7. the grid: every other state as 1.28 priced it ───────────────────────────────
 if (!OLD) check(`grid: the 1.28 script isn't in this checkout (git show a932a06 — ${why}) — the before / after grid is skipped`, true);
@@ -244,7 +339,7 @@ else {
   };
   const STATES = {
     nhl: [[G('nhl', 0, 0, 1, '1st', 12, 0), [['1st', 0, 0]]], [G('nhl', 1, 2, 2, '2nd', 5, 0), [['1st', 1, 1], ['2nd', 0, 1]]], [G('nhl', 2, 2, 3, '3rd', 10, 0), per3.map(r => [r[0], r[1], r[2] - (r[0] === '3rd' ? 1 : 0)])],
-      [G('nhl', 2, 3, 3, '3rd', 5, 0), [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]]], [G('nhl', 2, 3, 3, '3rd', 3, 0), [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]]], [G('nhl', 1, 3, 3, '3rd', 4, 30), [['1st', 0, 1], ['2nd', 1, 1], ['3rd', 0, 1]]],
+      [G('nhl', 2, 3, 3, '3rd', 5, 0), [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]]], [G('nhl', 2, 3, 3, '3rd', 4, 40), [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]]], [G('nhl', 1, 3, 3, '3rd', 6, 10), [['1st', 0, 1], ['2nd', 1, 1], ['3rd', 0, 1]]],
       [G('nhl', 1, 5, 3, '3rd', 1, 0), [['1st', 0, 2], ['2nd', 1, 2], ['3rd', 0, 1]]], [G('nhl', 3, 3, 3, '3rd', 1, 0), per3], [G('nhl', 2, 3, 3, 'End 3rd', 0, 0), [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]]]],
     nba: [[G('nba', 50, 48, 2, '2nd', 6, 0), [['1st', 26, 25], ['2nd', 24, 23]]], [G('nba', 82, 80, 3, '3rd', 1, 10), [['1st', 26, 25], ['2nd', 28, 27], ['3rd', 28, 28]]], [G('nba', 100, 98, 4, '4th', 2, 0), [['1st', 26, 25], ['2nd', 28, 27], ['3rd', 28, 28], ['4th', 18, 18]]],
       [G('nba', 100, 100, 4, 'End 4th', 0, 0), [['1st', 26, 25], ['2nd', 28, 27], ['3rd', 28, 28], ['4th', 18, 20]]], [G('nba', 104, 102, 5, 'OT', 3, 0), [['1st', 26, 25], ['2nd', 28, 27], ['3rd', 28, 28], ['4th', 18, 20], ['OT', 4, 2]]]],
@@ -255,9 +350,10 @@ else {
     ncaabb: [[G('ncaabb', 2, 1, 4, 'Top 4th', null, null), [['1', 2, 1]]], [G('ncaabb', 5, 7, 9, 'Top 9th', null, null), [['1', 5, 7]]], [G('ncaabb', 4, 4, 8, 'Bot 8th', null, null), [['1', 4, 4]]]],
     soccer: [[G('soccer', 0, 0, 1, '1st Half', 20, 0), [['1st Half', 0, 0]]], [G('soccer', 1, 0, 2, '2nd Half', 66, 0), [['1st Half', 1, 0], ['2nd Half', 0, 0]]], [G('soccer', 1, 1, 2, '2nd Half', 88, 0), [['1st Half', 1, 0], ['2nd Half', 0, 1]]]],
   };
-  // a few more in MLB's play-offs, where the 9th's "decided by" (onTie's continuation) is the plain inning as before
+  // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
+  // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [];
+  let n = 0, diff = [], nBb = 0; const bbMoved = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -266,6 +362,11 @@ else {
     for (const t of PICKS[sp]) {
       const r1 = sig(S.trackPick(t, false, rec, g, [])), r0 = sig(OLD.trackPick(t, false, rec, g, []));
       const d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport);
+      if (/^(mlb|ncaabb)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) { // (a level end is now played on by the walk-off's rule: "or fewer" only ever likelier)
+        const a1 = JSON.parse(r1), a0 = JSON.parse(r0); nBb++;
+        if (!(a1.txt === a0.txt && a1.done === a0.done && a1.p >= a0.p - 1e-12 && a1.p - a0.p < 0.1 && d1 === d0)) bbMoved.push(`${sp} ${g.periodName} ${t.market}: ${a0.p} → ${a1.p}`);
+        continue;
+      }
       n++; if (r1 !== r0 || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
     if (sport !== 'soccer') { // (the soccer tab's part being played follows the Final's rest by design — checked above)
@@ -274,7 +375,8 @@ else {
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);
     }
   }
-  check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, 6).join(' | ') || `${n} compared`);
+  check(`grid: baseball "decided by N or fewer" not yet level from the 9th (${nBb} moved): the same words, only its level-end share redone by the walk-off — likelier, by under 10 points`, bbMoved.length === 0 && nBb > 0, bbMoved.join(' | '));
+  check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   // and the states it did change differ (the grid would be blind otherwise)
   const g = G('nhl', 3, 3, 4, 'OT', 3, 30); for (const X of [S, OLD]) set(X, g, [...per3, ['OT', 0, 0]]);
   const ch = sig(S.trackPick(tp('Puck Line', 'TOR -1.5', 'TOR'), false, nhlRec, g, [])) !== sig(OLD.trackPick(tp('Puck Line', 'TOR -1.5', 'TOR'), false, nhlRec, g, []));
