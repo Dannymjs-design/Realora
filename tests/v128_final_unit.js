@@ -13,6 +13,11 @@
 //  7. The Projections tab: an in-game reading saved without Real's box at its moment (1.27.1, or a box without that number) shows its team
 //     numbers as read — or counts from its team pick's at0 — never a guess that disagrees with the reading at its own moment.
 //  8. The panel's own 1st Half Total line is priced from the reading's own 1st half (period_points), not the whole game's even share.
+//  9. (round 2) The board while the panel reads one of the group's games (its mark, fgReading — this tab or another): "reading… (in the
+//     panel)", never "not read", and the progress line counts it done only once it is saved.
+// 10. (round 2) The deep readings still with Claude (their holds) only pause the background: the group's queue is kept and read once they
+//     are back, the board says what it waits for (never "budget spent"), a gathering isn't thrown away for them (it waits; past BG_WAIT it
+//     goes back on its queue), and a deep reading you leave is handed on — never refused by its own hold.
 const { load, check, done } = require('./_script');
 const realNow = Date.now;
 let skew = 0;
@@ -55,7 +60,7 @@ function sse(obj, o = {}) {
 
 const NAMES = ['run', 'activate', 'cur', 'view', 'mount', 'render', 'cancelRead', '~curRun', 'BGQ', 'bgMay', 'bgReadOne', 'bgTick', 'bgNextTogether', 'bgFind', 'bgGate', 'boardGames',
   'boardProgress', 'readPlan', 'setNow', 'saveSettings', 'settings', 'spend', 'askClaude', 'wrappedFetch', 'diag', 'TAB_ID', 'setAppHeaders(v) { appHeaders = v; }', 'projLive', 'stampRowsAt0',
-  'predHtml', 'genLines', 'trackPick', 'supportOf', 'heldElse', 'spendHold', 'fgMarked', 'loadPreds', 'CANCELLED_TXT'];
+  'predHtml', 'genLines', 'trackPick', 'supportOf', 'heldElse', 'spendHold', 'fgMarked', 'loadPreds', 'CANCELLED_TXT', 'BG_WAIT'];
 const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, scrollTop: 0, value: '', found: {},
   get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
   get textContent() { return this._h.replace(/<[^>]*>/g, ''); }, set textContent(v) { this._h = String(v); },
@@ -288,6 +293,85 @@ const onScreen = (R, id, rec) => Object.assign(R.S.cur, { key: `nba:${id}`, game
     const box = [{ label: '1st', awayTeamScore: 28, homeTeamScore: 26 }, { label: '2nd', awayTeamScore: 22, homeTeamScore: 22 }, { label: '3rd', awayTeamScore: null, homeTeamScore: null }, { label: '4th', awayTeamScore: null, homeTeamScore: null }];
     const hLive = half({ away: 116, home: 112 }, q(28, 26, 29, 28, 30, 29, 29, 29), now, { away: 50, home: 48, period: '2nd', pnum: 2, clock: '6:00' }, box, 0.625);
     check('in-game (50-48, 6:00 left in the 2nd, its 1st half read at 111): the line sits around 111 — the 13 points still to come by its own row — never 120+', hLive && Math.abs(lineOf(hLive) - 111) <= 2 && hLive.projection === 111, hLive && `${hLive.pick} ${hLive.confidence} · ${hLive.alt_pick} ${hLive.alt_confidence}`); }
+
+  // ================================================================ 9. (round 2) the board while the panel reads one of the group's games
+  { const { doc, body } = stubDom();
+    const DAY = [501, 502, 503, 504].map(id => mkGame(id));
+    const T = await tab({ doc, day: { nba: DAY }, store: { 'pred:nba:501': SAVED(501) }, claude: (kind, b, R) => (kind === 'read' && !R.held.length ? { __hold: true } : READ) }), S = T.S;
+    S.mount(); S.view.open = true;
+    S.activate({ id: 502, sport: 'nba' }, '/gameA'); // no reading yet: its automatic deep pre-game reading goes to Claude
+    await until(() => T.held.length === 1);
+    S.activate({ id: 501, sport: 'nba' }, '/gameB'); // moved to the group's own game (read) while 502's reading is with Claude
+    await until(() => S.cur.key === 'nba:501' && S.cur.phase === 'done' && S.cur.game && S.cur.game.id === 501 && !S.curRun);
+    await S.bgFind();
+    const G = { ...T.st[GK], k: GK }, st = () => S.boardGames(G).map(g => `${g.key}=${g.state || 'read'}`).join(' | '), s0 = st(), p0 = S.boardProgress(G, S.boardGames(G), 'nba:501');
+    S.view.tab = 'team'; S.render();
+    const line = (/Reading the others[^<]*/.exec(body.innerHTML) || [''])[0];
+    check('the panel\'s own reading of a group\'s game is with Claude (you moved to another game of the group): the board says it is being read in the panel — never "not read" — and the progress line counts nothing done yet',
+      s0 === 'nba:501=read | nba:502=reading… (in the panel) | nba:503=waiting | nba:504=waiting' && !!p0 && p0.txt === 'Reading the others: 0 of 3 done — the next one shortly' && line === p0.txt && S.BGQ.queue.map(j => j.key).join() === 'nba:503,nba:504',
+      { s0, p0: p0 && p0.txt, line, queue: S.BGQ.queue.map(j => j.key) });
+    const T2 = await tab({ st: T.st }); // (another Real tab on the same storage: the panel's mark is read there too)
+    Object.assign(T2.S.cur, { key: 'nba:501', watch: { id: 501, sport: 'nba' }, game: mkGame(501), preds: { pre: T.st['pred:nba:501'], live: null, half: null, live2: null }, data: T.st['pred:nba:501'] });
+    const s2 = T2.S.boardGames(G).map(g => g.state).join('|');
+    check('…the same in another tab (the mark is shared): "reading… (in the panel)", never the background\'s "reading…" nor "not read"', s2.split('|')[1] === 'reading… (in the panel)', s2);
+    T.held[0].req.onload({ status: 200, responseText: sse(READ) });
+    await until(() => !!T.st['pred:nba:502']);
+    const p1 = S.boardProgress(G, S.boardGames(G), 'nba:501');
+    check('…once its reading is saved: shown read, and counted done (1 of 3)', st().startsWith('nba:501=read | nba:502=read |') && !!p1 && p1.txt === 'Reading the others: 1 of 3 done — the next one shortly', { s: st(), p1: p1 && p1.txt }); }
+
+  // ================================================================ 10. (round 2) the deep readings still with Claude only pause the background
+  { const DAY = [501, 502, 503, 504].map(id => mkGame(id));
+    const T = await tab({ settings: { dailyBudget: 3 }, day: { nba: DAY }, store: { 'pred:nba:501': SAVED(501), spend: { [today()]: 1.40 } } }), S = T.S;
+    onScreen(T, 501, T.st['pred:nba:501']);
+    await S.bgFind();
+    const q0 = S.BGQ.queue.map(j => j.key).join();
+    Object.assign(S.cur, { key: 'nba:601', gameId: 601, watch: { id: 601, sport: 'nba' }, game: mkGame(601, START + 2 * 3600e3), preds: { pre: null, live: null, half: null, live2: null }, data: null, phase: 'busy' }); // (you opened a later game: its deep reading is with Claude)
+    S.spendHold(`${S.TAB_ID}:fg:9`, 1.2);
+    const G = { ...T.st[GK], k: GK }, gate = S.bgGate('together', { sign: false }), b0 = S.boardGames(G).map(g => g.state);
+    S.BGQ.restUntil = 0; delete T.st.bgRest;
+    await S.bgTick();
+    const q1 = S.BGQ.queue.map(j => j.key).join(), c1 = T.claude.length;
+    onScreen(T, 501, T.st['pred:nba:501']); // (back on the group's game: its progress line)
+    const p1 = S.boardProgress(G, S.boardGames(G), 'nba:501');
+    check('$1.40 spent of $3 and a deep reading with Claude holding $1.20: the background pauses — its queue for the 8:00 games kept, nothing read — and the board says the games wait for that reading, never that the budget is spent',
+      q0 === 'nba:502,nba:503,nba:504' && gate === 'budget' && q1 === q0 && c1 === 0 && b0.slice(1).every(x => x === 'waiting — another reading is with Claude now') && !!p1 && p1.txt === 'Reading the others: 0 of 3 done — waiting while another reading is with Claude',
+      { q0, gate, q1, c1, b0, p1: p1 && p1.txt });
+    S.spendHold(`${S.TAB_ID}:fg:9`, 0); T.st.spend = { [today()]: 2.10 }; // (its answer came: $0.70 counted, the hold gone — under 85% of $3 again)
+    for (let i = 0; i < 4; i++) { S.BGQ.restUntil = 0; delete T.st.bgRest; await S.bgTick(); }
+    check('…the reading back: the queued games are read, as before the hold', ['502', '503', '504'].every(i => !!T.st['pred:nba:' + i]) && !S.BGQ.queue.length, { saved: ['502', '503', '504'].map(i => !!T.st['pred:nba:' + i]), queue: S.BGQ.queue.length }); }
+  { const T = await tab({ settings: { dailyBudget: 3 }, day: { nba: [501, 502, 503].map(id => mkGame(id)) }, store: { spend: { [today()]: 1.40 } } }), S = T.S;
+    let n = 0, waitStep = '', leaseC = null;
+    T.onFetch = p => { if (/\/games\/502\//.test(p) && ++n === 6) S.spendHold('othertab:fg:3', 1.2); }; // (another tab's panel starts a deep reading while 502 is gathered)
+    const iv = setInterval(() => { const r = S.BGQ.run; if (r && !waitStep && /waiting for another reading/.test(r.step)) { waitStep = r.step; leaseC = (T.st.bgLease || {}).c; setTimeout(() => { S.spendHold('othertab:fg:3', 0); T.st.spend = { [today()]: 2.0 }; }, 20); } }, 2);
+    await S.bgReadOne(job(502, { group: GK, groupStart: START }));
+    clearInterval(iv);
+    const n502 = T.fetched.filter(p => /\/502\//.test(p)).length;
+    check('a deep reading elsewhere starts holding while the background gathers a game: the gathering goes on (no reads thrown away), waits once gathered — its lease not marked as reading Real, so other tabs\' reviews go on — and is read once that reading is back',
+      n502 > 6 && waitStep === 'Gathered — waiting for another reading with Claude' && !leaseC && !!T.st['pred:nba:502'] && T.st.bgRead['nba:502'].st === 'saved' && reads(T).length === 1, { n502, waitStep, leaseC, saved: !!T.st['pred:nba:502'], rec: (T.st.bgRead || {})['nba:502'] }); }
+  { const T = await tab({ settings: { dailyBudget: 3 }, day: { nba: [501, 502, 503].map(id => mkGame(id)) }, store: { spend: { [today()]: 1.40 } } }), S = T.S;
+    let n = 0, moved = false;
+    T.onFetch = p => { if (/\/games\/502\//.test(p) && ++n === 6) S.spendHold('othertab:fg:3', 1.2); };
+    const iv = setInterval(() => { const r = S.BGQ.run; if (r && !moved && /waiting for another reading/.test(r.step)) { moved = true; setTimeout(() => { skew += S.BG_WAIT + 60000; T.st.spendHeld['othertab:fg:3'].at = Date.now(); }, 20); } }, 2); // (still with Claude after BG_WAIT)
+    S.BGQ.queue = [job(503, { group: GK, groupStart: START })];
+    await S.bgReadOne(job(502, { group: GK, groupStart: START }));
+    clearInterval(iv);
+    check('…a hold that outlasts the wait: no Claude call, no record (no attempt), the job back at the head of its queue', moved && T.claude.length === 0 && !(T.st.bgRead || {})['nba:502'] && S.BGQ.queue.map(j => j.key).join() === 'nba:502,nba:503',
+      { moved, claude: T.claude.length, rec: (T.st.bgRead || {})['nba:502'], queue: S.BGQ.queue.map(j => j.key) });
+    S.spendHold('othertab:fg:3', 0);
+    onScreen(T, 601);
+    for (let i = 0; i < 3; i++) { S.BGQ.restUntil = 0; delete T.st.bgRest; await S.bgTick(); }
+    check('…and read once it is back', !!T.st['pred:nba:502'] && !!T.st['pred:nba:503'] && !S.BGQ.queue.length, { saved: [!!T.st['pred:nba:502'], !!T.st['pred:nba:503']], queue: S.BGQ.queue.map(j => j.key) }); }
+  { const { doc, body } = stubDom();
+    const T = await tab({ doc, settings: { dailyBudget: 3 }, games: { 601: mkGame(601), 602: mkGame(602) }, store: { spend: { [today()]: 1.40 } } }), S = T.S;
+    S.mount(); S.view.open = true;
+    let moved = false, text = null;
+    T.onFetch = p => { if (!moved && /\/games\/601\//.test(p) && !/light$/.test(p) && T.fetched.filter(x => /\/601\//.test(x)).length > 4) { moved = true; S.render(); text = /finishes in the background/.test(body.innerHTML); setTimeout(() => S.activate({ id: 602, sport: 'nba' }, '/gameB'), 0); } };
+    S.activate({ id: 601, sport: 'nba' }, '/gameA'); // a deep reading ($1.40 + its $1.20 within $3), gathering
+    await until(() => moved && S.cur.key === 'nba:602', 30000);
+    await until(() => !(T.st.fgReading || {})['nba:601'], 30000);
+    await sleep(30);
+    check('a deep reading you leave while it gathers, $1.40 spent of $3: handed to the background — never refused by its own hold ("today\'s budget … is spent") — and its wait screen said so',
+      text === true && S.BGQ.left.map(j => j.key).join() === 'nba:601' && !kinds(T).includes('A deep reading was left'), { text, left: S.BGQ.left.map(j => j.key), notes: kinds(T) }); }
 
   check('GET only to Real, never more than two of its reads in flight — every tab', ALL.every(R => [...R.methods].every(m => m === 'GET') && R.maxFlight <= 2), ALL.map(R => [[...R.methods].join(), R.maxFlight]));
   done();
