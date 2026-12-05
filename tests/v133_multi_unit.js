@@ -10,6 +10,10 @@ const realNow = Date.now;
 let skew = 0;
 Date.now = () => realNow() + skew;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// a stand-in page for the panel (as tests/v130_find_unit.js's): mount() draws into it
+const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
+  addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
+const stubDoc = () => { const root0 = mkEl(); return { createElement: () => ({ attachShadow: () => root0, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; };
 const quickWait = () => /\b(throttle|sleepFor)\b/.test(new Error().stack || '');
 const TIMERS = (fn, ms) => (ms >= 8000 && !quickWait() ? 0 : setTimeout(fn, Math.min(ms, 3)));
 const T = 60;
@@ -99,10 +103,10 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     rec.graded.picks[0] = { ref: tRef, result: 'loss', disputed: { box: 'win', review: 'loss' } };
     check('…and where the box and the review disagreed, the box', X.multiLegDone(rec, tRef) === 'won');
     rec.graded.void = true; delete rec.settled;
-    check('…a review that voided the reading settles nothing', X.multiLegDone(rec, tRef) === null);
+    check('…a review that voided the reading (a game not played): its legs are void (1.33 review — they used to stay open for good)', X.multiLegDone(rec, tRef) === 'void' && X.multiLegDone(rec, 'gT1') === 'void');
     const g2 = [{ rec: { graded: { picks: [{ ref: 'T1', result: 'win' }] } } }, { rec: { graded: { picks: [{ ref: 'T1', result: 'loss' }] } } }, { rec: { graded: { picks: [{ ref: 'T1', result: 'push' }] } } }, { rec: null }];
     const D = legs2 => X.multiDone({ legs: legs2.map(gi => ({ gi, ref: 'T1' })) }, g2);
-    check('a combo: lost once any leg lost, won once all won, "not whole" with a push among the wins, open while any is open', D([0, 1]) === 'lost' && D([0, 0]) === 'won' && D([0, 2]) === 'reduced' && D([0, 3]) === null && D([1, 3]) === 'lost');
+    check('a combo: lost once any leg lost, won once all won, "not whole" with a push among the wins, open while any is open, every leg pushed or void: void (1.33 review)', D([0, 1]) === 'lost' && D([0, 0]) === 'won' && D([0, 2]) === 'reduced' && D([0, 3]) === null && D([2, 2]) === 'void' && D([1, 3]) === 'lost');
   }
 
   // ── 3. the list in a tab: the queue is the list, explicit (no automatic readings), the picker, the view ─────────────────────────────
@@ -116,7 +120,8 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     team_picks: [{ market: 'Total Points', pick: 'Over 214.5', confidence: 67, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: a slow night', risk_clear: 70 }],
     player_props: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
   const NAMES = ['BGQ', 'cur', 'view', 'bgTick', 'bgGate', 'bgSlate', 'multiNext', 'multiMay', 'multiAll', 'multiGet', 'multiPut', 'multiGames', 'multiHtml', 'pickHtml', 'pickAct', 'pickOpen', 'pickCost', 'multiStop', 'multiResume',
-    'onClick', 'headHtml', 'render', 'wrappedFetch', 'diag', 'settings', 'spend', 'TAB_ID', 'loadPreds', 'bgReadAll', 'MULTI_MAX', 'easternDay'];
+    'onClick', 'headHtml', 'render', 'wrappedFetch', 'diag', 'settings', 'spend', 'TAB_ID', 'loadPreds', 'bgReadAll', 'MULTI_MAX', 'easternDay',
+    'run', 'listRun', 'LIST_TXT', 'bgStep', 'bgStop', 'multiRec', 'pickGameState', 'pickDay', 'pickWake', 'multiSig', 'multiCardHtml', 'MULTI_LEAD', 'multiStopped', 'mount', '~ui', 'gradeOne'];
   const tab = async (o = {}) => {
     const st = o.st || {};
     if (!st.settings) st.settings = { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: false, together: false, model: 'claude-sonnet-5-5', open: true, pinned: true, ...(o.settings || {}) };
@@ -130,7 +135,7 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body };
     };
     const f = (url, init = {}) => { const u = new URL(url); skew += 200; R.fetched.push(u.pathname + u.search); R.methods.add(init.method || 'GET'); return sleep(1).then(() => answer(u.pathname)); };
-    R.S = load(NAMES, st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: TIMERS,
+    R.S = load(NAMES, st, { ...(o.doc ? { doc: o.doc } : {}), fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: TIMERS,
       claude: (body, req) => { R.posts.push({ method: req.method, url: req.url }); if (/\/api\/realora\//.test(String(req.url || ''))) return { ok: true }; R.claude.push({ body, req }); return READ; } });
     await R.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     R.fetched.length = 0; R.methods.clear();
@@ -201,6 +206,116 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     check('…spent: the list\'s gate shut ("budget"), its unread games say why — no read, no Claude call', S.bgGate('pick', { sign: false }) === 'budget' && /today's budget is spent/.test(gB.state), gB.state);
     R.st.spend = spent0;
     check('no problem noted', !Object.values(S.diag.items).some(x => /crash|failed/i.test(x.kind)), Object.values(S.diag.items).map(x => x.kind));
+  }
+  // ── 4. the review's findings (1.33 review — each check fails on the build before them) ──────────────────────────────────────────────
+  {
+    const R = await tab({ doc: stubDoc() }), S = R.S, st = R.st, now = Date.now();
+    const at = (h, m = 0) => now + h * 3600e3 + m * 60000;
+    S.multiPut({ id: 'mFar', made: now - 1000, games: [{ key: 'nba:501', sport: 'nba', id: 501, label: 'IND @ CLE', start: at(20) }] });
+    S.multiPut({ id: 'mNear', made: now, games: [{ key: 'nba:502', sport: 'nba', id: 502, label: 'BOS @ DAL', start: at(1) }, { key: 'nhl:701', sport: 'nhl', id: 701, label: 'BOS @ TOR', start: at(0, 6) }] });
+    check('the soonest start first, across the lists — a list of games a day away made earlier waits; a game 6 minutes from its start is not taken (8 now, as games starting together)', S.multiNext()?.key === 'nba:502' && S.MULTI_LEAD === 8 * 60000, S.multiNext());
+    const pg = m => S.pickGameState({ ...mkGame(503, 'nba', at(0, m)), start: at(0, m) }, 'nba');
+    check('…nor offered in the picker', !pg(6).ok && pg(9).ok, [pg(6), pg(9)]);
+    // the game on screen is the panel's (Predict reads it) — the list reads it only while you look at the list or the picker
+    Object.assign(S.cur, { key: 'nba:502', offPage: false, phase: 'ready' }); S.view.multi = null; S.view.pick = null;
+    const onScr = S.multiMay('nba', 502); S.view.multi = 'mNear'; const onList = S.multiMay('nba', 502); S.cur.phase = 'busy'; const busy = S.multiMay('nba', 502);
+    check('the game the panel shows is never read for a list behind its Predict — only while you look at the list or the picker, never while the panel reads it', !onScr && onList && !busy, { onScr, onList, busy });
+    Object.assign(S.cur, { key: null, phase: 'idle' }); S.view.multi = null;
+    // Stop in one tab, Resume in another
+    const B = (await tab({ st })).S;
+    S.multiStop('mNear');
+    check('Stop: no tab reads the list', S.multiNext()?.key === 'nba:501' && B.multiNext()?.key === 'nba:501');
+    B.multiResume('mNear');
+    check('…Resume in another tab: this one reads it again (a list\'s stop is the stored one)', S.multiNext()?.key === 'nba:502' && !S.multiStopped(S.multiGet('mNear')));
+    // a game taken out of its list while it is read for it
+    const mk = (key, group) => ({ key, sport: key.split(':')[0], id: +key.split(':')[1], src: 'pick', group, ctl: new AbortController(), step: 's', why: null, claude: false });
+    const r1 = mk('nba:502', 'multi:mNear'); S.BGQ.run = r1; st.bgLease = null;
+    S.bgStep(r1, 'Reading the game'); const kept = !r1.ctl.signal.aborted;
+    const L0 = S.multiGet('mNear'); S.multiPut({ ...L0, games: L0.games.filter(g => g.key !== 'nba:502') });
+    S.bgStep(r1, 'Reading more');
+    check('a game taken out of its list while it is read for it stops at its next step', kept && r1.ctl.signal.aborted && r1.why === 'stopped', { kept, why: r1.why });
+    S.BGQ.run = null; st.bgLease = null; S.multiPut(L0);
+    // "Save" after "Edit games" keeps a stopped list stopped
+    S.multiStop('mNear'); S.pickOpen('mNear'); await sleep(20);
+    S.view.pick.sel = S.view.pick.sel.filter(g => g.key !== 'nhl:701').concat([{ key: 'nba:501', sport: 'nba', id: 501, label: 'IND @ CLE', start: at(20) }]);
+    click(S, 'pickRead');
+    check('"Save" after "Edit games" keeps a list you stopped stopped — "Read the rest" reads it', !!S.multiGet('mNear').stop && S.multiNext()?.group === 'multi:mFar' && /data-act="multiResume"/.test(S.multiHtml()), S.multiNext());
+    S.multiResume('mNear');
+    // the board's Stop and a list's reading of a game the two share
+    st['bgGroup:nba:X'] = { keys: ['nba:502'], at: now };
+    const r2 = mk('nba:502', 'multi:mNear'); S.BGQ.run = r2; S.bgStop('bgGroup:nba:X');
+    check('the board\'s Stop never cuts off a list\'s reading of a game the two share', !r2.ctl.signal.aborted);
+    S.BGQ.run = null;
+    // run(): a list's reading of the game stops only once the panel reads it; with Claude, it is the one kept
+    Object.assign(S.cur, { watch: { id: 502, sport: 'nba' }, key: 'nba:502', gameId: 502, sport: 'nba', path: null, offPage: false });
+    S.view.multi = null; S.view.pick = null;
+    const r3 = mk('nba:502', 'multi:mNear'); S.BGQ.run = r3;
+    await S.run(false);
+    check('run() with automatic readings off: a list\'s reading of the game on screen goes on (it used to stop it before run() knew it would read nothing)', !r3.ctl.signal.aborted && S.cur.phase === 'ready' && S.listRun('nba:502') === r3);
+    S.mount(); S.view.open = true; S.render();
+    check('…the panel says the list reads it — Predict reads it here instead while it is still gathered', S.ui.body.innerHTML.includes(S.LIST_TXT) && /Predict reads it here instead/.test(S.ui.body.innerHTML) && /data-act="refresh"/.test(S.ui.body.innerHTML));
+    r3.claude = true; S.render();
+    check('…once it is with Claude, no Predict (it would pay for the game twice)', S.ui.body.innerHTML.includes(S.LIST_TXT) && !/data-act="refresh"/.test(S.ui.body.innerHTML));
+    S.settings.auto = true; const n0 = R.claude.length;
+    await S.run(false);
+    check('…with automatic readings on and the list\'s reading with Claude: the panel starts no reading of its own (no Claude call), the list\'s is kept', !r3.ctl.signal.aborted && R.claude.length === n0 && S.cur.phase === 'ready' && !st['pred:nba:502']);
+    r3.claude = false;
+    await S.run(false);
+    check('…still gathering: it stops once run() has passed its checks, and the panel reads the game', r3.ctl.signal.aborted && r3.why === 'opened' && !!st['pred:nba:502'] && st['pred:nba:502'].auto !== 'pick', { why: r3.why, saved: !!st['pred:nba:502'] });
+    S.BGQ.run = null; S.settings.auto = false; Object.assign(S.cur, { watch: null, key: null, phase: 'idle' });
+    // a list's reading is a pre-game one only
+    check('a list\'s reading is the game\'s pre-game one only — never an in-game reading, nor a "First look" made in-game', S.multiRec({ pre: { at: 1 }, live: { at: 2 } })?.at === 1 && S.multiRec({ live: { at: 2 } }) === null && S.multiRec({ pre: { at: 1, live: { away: 1 } } }) === null);
+    // Copy legs copies the combo tapped — or nothing once the list was rebuilt without it
+    let clip = null; const C = load(NAMES0, { settings: { minConf: T, learn: true } }, { clipboard: t => { clip = t; } });
+    const games = ['nba', 'nhl', 'soccer'].map((sp, i) => ({ key: `${sp}:${100 + i}`, sport: sp, id: 100 + i, label: readings[sp].label, start: START, rec: readings[sp] }));
+    const cb = C.multiBuild(games, T).combos;
+    check('a combo card names its combo by its legs (Copy legs), never by its place in the list', cb.length >= 2 && cb.every(x => S.multiSig(x, games) === x.legs.map(l => `${games[l.gi].key}/${l.ref}`).join(',')) && new Set(cb.map(x => S.multiSig(x, games))).size === cb.length);
+    void clip;
+    // the picker from 🔧, the notice's tap, a day list Tampermonkey won't keep, tomorrow on a clock change
+    S.view.diag = true; S.view.record = true; S.pickOpen(); await sleep(20);
+    check('🎯 from 🔧 or 📈 shows the picker (bgWatch and bgDraw stop on them)', !!S.view.pick && !S.view.diag && !S.view.record);
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    check('…the results notice\'s tap leaves the picker and the list for the game\'s Results', /view\.settings = view\.record = view\.diag = false; view\.board = null; view\.pick = view\.multi = null; view\.tab = 'results'/.test(src));
+    const k = `slate:${S.view.pick.sport}:${S.pickDay(0)}`, gets = () => R.fetched.filter(p => /day\/next/.test(p)).length;
+    delete st[k]; const g0 = gets(); S.pickWake(); await sleep(20); delete st[k]; S.pickWake(); await sleep(20); delete st[k]; S.pickWake(); await sleep(20);
+    check('a day list Tampermonkey won\'t keep is asked again at most once a minute by itself (it was every 5 s)', gets() - g0 === 0 || gets() - g0 === 1, gets() - g0);
+    S.view.pick = null;
+    const sk0 = skew; skew += Date.parse('2026-11-01T04:30:00Z') - Date.now();
+    const fallBack = S.pickDay(1); skew += Date.parse('2027-0314T04:30:00Z'.replace('0314', '03-14')) - Date.now(); const springFwd = S.pickDay(1); skew = sk0;
+    check('"Tomorrow" is the next calendar day on a clock change too', fallBack === '2026-11-02' && springFwd === '2027-03-14', { fallBack, springFwd });
+    check('GET only to Real', [...R.methods].join() === 'GET', [...R.methods]);
+  }
+  { // a failed read of the lists is never "no lists": nothing is written over them
+    let fail = false;
+    const base = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: false, together: false, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const st = new Proxy(base, { get(t, k) { if (k === 'multi' && fail) throw new Error('storage'); return t[k]; } });
+    const R = await tab({ st }), S = R.S;
+    S.multiPut({ id: 'a', made: Date.now(), games: [{ key: 'nba:501', sport: 'nba', id: 501, label: 'IND @ CLE', start: START }] });
+    S.multiPut({ id: 'b', made: Date.now(), games: [{ key: 'nba:502', sport: 'nba', id: 502, label: 'BOS @ DAL', start: START }] });
+    fail = true;
+    const ok = S.multiPut({ id: 'c', made: Date.now(), games: [{ key: 'nba:503', sport: 'nba', id: 503, label: 'LAL @ NOP', start: START }] });
+    S.view.multi = 'a'; click(S, 'multiDel');
+    fail = false;
+    check('a read of the lists Tampermonkey refused: no list saved over them, Delete writes nothing — both lists still there, the problem noted', ok === false && S.multiAll().map(s => s.id).sort().join() === 'a,b' && Object.values(S.diag.items).some(x => /Could not read your games lists/.test(x.kind)), S.multiAll().map(s => s.id));
+  }
+  { // a list's game keeps its combos' simulation through its review — its same-game pairs stay; without a list it is dropped as in 1.32
+    for (const listed of [true, false]) {
+      const store = { settings: { minConf: T, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } };
+      const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
+      const PER = [['1st', 30, 26], ['2nd', 29, 27], ['3rd', 30, 25], ['4th', 29, 26]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
+      const fin = { id: 78, sport: 'nba', status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 118, homeTeamScore: 104, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'BOS', name: 'Celtics' }, homeTeam: { id: 2, key: 'DAL', name: 'Mavericks' } };
+      const STATS = { playerBoxScores: [{ teamId: 1, player: { firstName: 'Jayson', lastName: 'Tatum', displayName: 'Jayson Tatum' }, statValues: sv({ min: 37, pts: 30 }) }], gameBoxScore: { periods: PER, teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '16/40', reb: 46 }) }, { teamId: 2, statValues: sv({ '3fg': '11/35', reb: 41 }) }] } };
+      const fetch = async url => { const p = new URL(url).pathname, body = /\/light$/.test(p) ? { game: fin } : /\/stats$/.test(p) ? STATS : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
+      const X = load(['gradeOne', 'wrappedFetch', 'multiPut', 'multiBuild'], store, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
+        claude: () => ({ picks: [], projections: [], misses: [], reads: [], summary: 's', playbook: [] }) });
+      await X.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+      if (listed) X.multiPut({ id: 'g', made: Date.now(), games: [{ key: 'nba:78', sport: 'nba', id: 78, label: 'BOS @ DAL', start: START }, { key: 'nhl:101', sport: 'nhl', id: 101, label: readings.nhl.label, start: START }] });
+      const s = { ...deep(readings.nba), at: Date.now() - 4 * 3600e3 }; store['pred:nba:78'] = s;
+      const ok = await X.gradeOne('pred:nba:78', s), after = store['pred:nba:78'];
+      const pairs = recs => X.multiBuild([{ key: 'nba:78', sport: 'nba', id: 78, label: 'BOS @ DAL', start: START, rec: recs }, { key: 'nhl:101', sport: 'nhl', id: 101, label: readings.nhl.label, start: START, rec: readings.nhl }], T).combos.reduce((n, x) => n + x.legs.filter(l => l.gi === 0).length - 1 > 0 ? n + 1 : n, 0);
+      if (listed) check('a games list\'s game reviewed: its combos\' simulation kept — its same-game pairs still priced after the review', ok && !!after.graded && !!after.sgp?.prep && pairs({ ...after, sport: 'nba' }) > 0, { ok, prep: !!after.sgp?.prep });
+      else check('…a game no list holds: dropped at the review, as in 1.32', ok && !!after.graded && !after.sgp?.prep);
+    }
   }
   { // (1.33's review) no function is declared twice at the script's top level — the picker's own pickState once replaced the tracker's (hoisting: the last one wins), and every ✓ / ✗ after the final went with it
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

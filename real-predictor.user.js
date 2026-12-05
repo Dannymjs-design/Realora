@@ -10024,7 +10024,7 @@ Answer with the JSON object described by the response format.`;
     const fin = gv(key, null) || saved; // merged into what's stored now, so nothing another write added meanwhile is lost
     if (fin.graded) return false;
     const add = { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt, ...(settledNow ? { settled: settledNow } : {}) };
-    if (fin.sgp?.prep) { const { prep, ...sg } = fin.sgp; add.sgp = sg; } // (1.32: what a later tap would have needed — the game is over)
+    if (fin.sgp?.prep && !(!half && multiHolds(`${sport}:${id}`))) { const { prep, ...sg } = fin.sgp; add.sgp = sg; } // (1.32: what a later tap would have needed — the game is over; 1.33 review: kept on a pre-game reading a games list holds — its same-game pairs are priced from it)
     Object.assign(fin, add);
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
     if (gsOk(key, fin)) { gradeqSet(key, null); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
@@ -10271,7 +10271,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (!document.body) return;
       if (!noteRoot || !noteHost || !document.documentElement.contains(noteHost)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteHost = h; /* (a ShadowRoot's host is read-only: assigning it throws in strict mode) */ noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; (document.body || document.documentElement).appendChild(h);
-        noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
+        noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
       const T = newsText(list), wrap = noteRoot.querySelector('.nw'), paths = bgPaths();
       wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}<div class="bar"><i></i></div></div>`;
       noteEl = wrap.querySelector('.t');
@@ -16378,7 +16378,7 @@ Answer with the JSON object described by the response format.`;
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
-    else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}<button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
+    else if (cur.phase === 'ready') { const lr = listRun(cur.key); ui.body.innerHTML = `<div class="msg dim">${esc(lr ? `${LIST_TXT}${lr.claude ? '' : ' Predict reads it here instead.'}` : cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}${lr && lr.claude ? '' : '<button class="btn primary" data-act="refresh">Predict</button>'}<button class="btn" data-act="settings">⚙</button></div>`; }
     else if (cur.data) { ui.body.innerHTML = predHtml(); findDrew = true; }
     else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${unseenTxt()}</div>` : '<div class="msg dim">Waiting for the game…</div>';
     ui.body.scrollTop = scroll;
@@ -16401,7 +16401,7 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
     if (t.dataset.which) { view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
-    if (a === 'pickHead') { if (view.pick || view.multi) { view.pick = null; view.multi = null; } else { pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.33: 🎯 — the picker, or back)
+    if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (settings.apiKey) view.settings = false; settings.open = true; saveSettings(); } else { pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
     if (a && /^(pick|multi)/.test(a) && pickAct(a, t)) return;
     if (a === 'pin') { settings.pinned = !settings.pinned; saveSettings(); if (!settings.pinned && cur.offPage) { unmount(); return; } render(); }
     else if (a === 'settings') { view.settings = true; render(); }
@@ -16773,7 +16773,7 @@ Answer with the JSON object described by the response format.`;
     const target = cur.watch;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
-    if (BGQ.run && BGQ.run.key === myKey && (BGQ.run.src !== 'pick' || force || (setNow('auto') && !gameHeld(myKey)))) bgAbort('opened'); // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's game only when this run will read it)
+    if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src !== 'pick') bgAbort('opened'); // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's reading only once this run passed its checks — below, at fgMark)
     // (1.30) another game's reading still gathering is NOT stopped any more: it carries on off screen (the tray lists it, with Pause and
     // Cancel). Refresh / Predict of a game whose reading is under way here replaces that one — never two paid for.
     if (force) { const old = fgRuns.get(myKey); if (old && old.run) { old.run.replaced = true; try { old.run.ctl.abort(); } catch { /* it stops at its next read */ } } }
@@ -16905,6 +16905,10 @@ Answer with the JSON object described by the response format.`;
         await sleep(2500);
         if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
         if (gameHeld(myKey)) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = HOLD_TXT; } render(); return; } // (1.30 review: Hold pressed while it was getting ready — after the grace, before anything is read)
+      }
+      if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src === 'pick') { // (1.33 review) a list's reading of this game: with Claude already, it is the one kept — its own save shows it here; still gathering, it stops now (this run reads it)
+        if (BGQ.run.claude) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = ''; } render(); return; }
+        bgAbort('opened');
       }
       fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute; 1.30: paused too)
       // (1.30) from here the reading is the game's, not the screen's: moving to another game leaves it going in the tray (Pause, Cancel)
@@ -17540,6 +17544,9 @@ Answer with the JSON object described by the response format.`;
     }, 5000);
   }
   const ELSE_TXT = 'This game is being read in another tab of Real — the reading shows here once that tab saves it.';
+  /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
+  const listRun = key => (key && BGQ.run && BGQ.run.key === key && BGQ.run.src === 'pick' ? BGQ.run : null);
+  const LIST_TXT = 'This game is being read for your games list — the reading shows here once it is saved.';
   function fgMark(key, my, on = true) {
     try {
       const m = fgMarks(), now = Date.now(), e = m[key];
@@ -17656,6 +17663,7 @@ Answer with the JSON object described by the response format.`;
     if (s) r.step = s;
     if (!bgLeaseTake(r.key, r.step, !r.claude && !r.heldWait)) { bgAbort('lease'); return; } // (waiting for the holds it reads nothing from Real: another tab's reviews needn't wait)
     if (bgStoppedGroup(r.group)) { bgAbort('stopped'); return; }
+    if (r.src === 'pick') { const s = multiGet(String(r.group || '').replace(/^multi:/, '')); if (!s || s.stop || !s.games.some(g => g && `${g.sport}:${g.id}` === r.key)) { bgAbort('stopped'); return; } } // (1.33 review: a list stopped, deleted or edited without this game — in any tab)
     if (!r.claude && fgMarked(r.key)) { bgAbort('taken'); return; } // (1.28 final: the panel started reading it — in another tab: its gathering is the one kept)
     if (bgGate(r.src, { sign: false, budget: !r.claude, held: false })) { bgAbort('off'); return; } // (round 2: never for the holds — bgReadOne waits for them before its Claude steps)
     if (moved) bgDraw();
@@ -17747,7 +17755,7 @@ Answer with the JSON object described by the response format.`;
     return bgGroups().filter(g => g.keys.includes(key)).sort((a, b) => own(b) - own(a) || (+b.at || 0) - (+a.at || 0))[0] || null; };
   const bgStoppedAll = () => { const m = gv('bgStopped', null); return m && typeof m === 'object' ? m : {}; };
   /** A group whose Stop was pressed (here, or in another tab within 6 hours): its games aren't read in the background any more. */
-  const bgStoppedGroup = gk => !!gk && (BGQ.stopped.has(gk) || Date.now() - (+bgStoppedAll()[gk] || 0) < 6 * 3600e3);
+  const bgStoppedGroup = gk => !!gk && ((!/^multi:/.test(gk) && BGQ.stopped.has(gk)) || Date.now() - (+bgStoppedAll()[gk] || 0) < 6 * 3600e3); // (1.33 review: a list's stop from storage only — Resume in another tab undoes it here too)
   /** Stop: the background reading of the group's games stops (the one being read — in another tab too, at its next step) and the rest of
    *  the group's queue is dropped. The readings made so far stay. Learning mode goes by its own ⚙ box. */
   function bgStop(gk) {
@@ -17758,7 +17766,7 @@ Answer with the JSON object described by the response format.`;
     gs('bgStopped', m);
     const G = gv(gk, null), keys = new Set((G && G.keys) || []);
     BGQ.queue = BGQ.queue.filter(j => j.group !== gk && !keys.has(j.key));
-    if (BGQ.run && (BGQ.run.group === gk || keys.has(BGQ.run.key))) bgAbort('stopped');
+    if (BGQ.run && (BGQ.run.group === gk || (BGQ.run.src !== 'pick' && keys.has(BGQ.run.key)))) bgAbort('stopped'); // (1.33 review: a list's reading of a game the board shares stops only with the list)
     bgQueueSync();
   }
   /* (1.28 review) Which games the tabs' queues hold — bgQueued { tab: { at, keys } }: written when this tab's queue changes and refreshed at
@@ -18017,6 +18025,7 @@ Answer with the JSON object described by the response format.`;
       if (held) spendHold(BG_HOLD(), 0);
       if (st === 'failed') bgBackOff(why);
       if (BGQ.run === r) BGQ.run = null;
+      if (src === 'pick' && cur.key === key && cur.phase === 'ready' && ui && view.open && !view.settings && !view.record && !view.diag) render(); // (1.33 review: the panel of the game no longer says the list reads it)
       bgLeaseFree();
       BGQ.restUntil = Date.now() + BG_REST;
       gs('bgRest', { by: TAB_ID, until: BGQ.restUntil });
@@ -18091,7 +18100,7 @@ Answer with the JSON object described by the response format.`;
   function bgDraw(force = false) {
     try {
       if (!ui || !view.open || view.settings || view.record || view.diag) return;
-      if (!view.board && !view.multi && !view.pick && !(view.tab === 'team' && cur.data && bgGroupOf(cur.key))) return;
+      if (!view.board && !view.multi && !view.pick && !(view.tab === 'team' && cur.data && bgGroupOf(cur.key)) && !(cur.phase === 'ready' && listRun(cur.key))) return; // (1.33 review: the 'ready' panel of a game a list reads)
       if (!force && Date.now() - bgDrawAt < 1000) return;
       bgDrawAt = Date.now(); render();
     } catch { /* drawn at the next render */ }
@@ -18244,10 +18253,12 @@ Answer with the JSON object described by the response format.`;
   /*  Edge, no Claude call of its own. Each leg ✓ / ✗ once its game is  */
   /*  settled (the settle round) or reviewed.                           */
   /* ================================================================== */
-  const MULTI_KEY = 'multi', MULTI_MAX = 16, MULTI_SETS = 10, MULTI_KEEP = 3 * 864e5, MULTI_LEGS = 6, MULTI_BEAM = 40, MULTI_LEAD = 5 * 60000, MULTI_STD = 0.35;
+  const MULTI_KEY = 'multi', MULTI_MAX = 16, MULTI_SETS = 10, MULTI_KEEP = 3 * 864e5, MULTI_LEGS = 6, MULTI_BEAM = 40, MULTI_LEAD = 8 * 60000, MULTI_STD = 0.35;
   const MULTI_TAG = { nba: 'NBA', nhl: 'NHL', nfl: 'NFL', ncaam: 'NCAAM', ncaaf: 'NCAAF', soccer: 'Soccer', ncaaw: 'NCAAW', wnba: 'WNBA', mlb: 'MLB', ncaabb: 'NCAA baseball', tennis: 'Tennis' };
   /** The lists, as stored (a list Tampermonkey can't read is no list — never written over: multiWrite reads it first). */
-  const multiAll = () => { const r = gvTry(MULTI_KEY), v = r.ok && isRec(r.v) ? r.v : {}; return (Array.isArray(v.sets) ? v.sets : []).filter(s => isRec(s) && typeof s.id === 'string' && Array.isArray(s.games)); };
+  /** The lists, or null when Tampermonkey couldn't read them (1.33 review: never taken for none — multiWrite then writes nothing). */
+  const multiRead = () => { const r = gvTry(MULTI_KEY); if (!r.ok) return null; const v = isRec(r.v) ? r.v : {}; return (Array.isArray(v.sets) ? v.sets : []).filter(s => isRec(s) && typeof s.id === 'string' && Array.isArray(s.games)); };
+  const multiAll = () => multiRead() || [];
   const multiGet = id => (id ? multiAll().find(s => s.id === id) || null : null);
   const multiEnd = s => Math.max(0, ...(s.games || []).map(g => +g.start || 0));
   /** Writes the lists: the newest MULTI_SETS, none whose last game started more than MULTI_KEEP ago. → whether it was written. */
@@ -18255,16 +18266,20 @@ Answer with the JSON object described by the response format.`;
     const now = Date.now(), keep = sets.filter(s => now - (multiEnd(s) || +s.made || 0) < MULTI_KEEP).sort((a, b) => (+b.made || 0) - (+a.made || 0)).slice(0, MULTI_SETS);
     return gsOk(MULTI_KEY, { v: 1, sets: keep });
   }
-  const multiPut = s => multiWrite([...multiAll().filter(x => x.id !== s.id), s]);
+  const multiPut = s => { const L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); return false; } return multiWrite([...L.filter(x => x.id !== s.id), s]); };
   const multiGroup = id => `multi:${id}`;
-  /** A list's reading of a game: the pre-game one (the one read for it), else the newest. */
-  const multiRec = P => (P && (P.pre || latestRec(P))) || null;
-  /** May the list's reader read this game now? As bgMay, but the game on screen too — unless the panel reads it now — and a game the
+  /** (1.33 review) Does a stored list hold this game? (a list Tampermonkey can't read: yes — nothing is dropped on a guess) */
+  const multiHolds = key => { const L = multiRead(); return !L || L.some(s => s.games.some(g => g && `${g.sport}:${g.id}` === key)); };
+  /** A list's reading of a game: its pre-game one only (1.33 review: an in-game reading's "rest of the game" lines aren't whole-game bets,
+   *  and its live updates would change the legs — a "First look" made in-game neither). */
+  const multiRec = P => (P && P.pre && !P.pre.live ? P.pre : null);
+  /** May the list's reader read this game now? As bgMay — the game on screen only while you look at the list or the picker over it, never
+   *  while the panel reads it — and a game the
    *  background passed over for its own reasons (opened, stopped, on hold) again: you picked it. Never one read, being read, past its
    *  start, or failed (but once more after Real failed it). */
   function multiMay(sport, id) {
     const key = `${sport}:${id}`;
-    if ((BGQ.run && BGQ.run.key === key) || hasSlot(cacheKey(sport, id)) || fgMarked(key) || (cur.key === key && cur.phase === 'busy')) return false;
+    if ((BGQ.run && BGQ.run.key === key) || hasSlot(cacheKey(sport, id)) || fgMarked(key) || (cur.key === key && (cur.phase === 'busy' || (!cur.offPage && !view.multi && !view.pick)))) return false; // (1.33 review: the game the panel shows is the panel's — Predict reads it, never paid twice)
     const r = bgReadAll()[key];
     if (!r) return true;
     if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2;
@@ -18272,18 +18287,22 @@ Answer with the JSON object described by the response format.`;
     if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
     return false;
   }
-  const multiStopped = s => !!s.stop || bgStoppedGroup(multiGroup(s.id));
-  /** The next game a list holds to read: the oldest list first, its games in order — one not read yet, 5+ minutes from its start. */
+  const multiStopped = s => !!s.stop; // (1.33 review: the stored list — every Stop writes s.stop, every Resume deletes it, in any tab)
+  /** The next game a list holds to read: across the lists not stopped, the one starting soonest (1.33 review: never in tap order — a far
+   *  game's deep reading kept tonight's waiting past their start) — not read yet, MULTI_LEAD+ from its start. */
   function multiNext() {
-    const now = Date.now();
+    const now = Date.now(), seen = new Set();
+    let best = null;
     for (const s of multiAll().sort((a, b) => (+a.made || 0) - (+b.made || 0))) {
       if (multiStopped(s)) continue;
       for (const g of s.games) {
-        if (!g || !g.sport || g.id == null || !(+g.start - now >= MULTI_LEAD) || !multiMay(g.sport, g.id)) continue;
-        return { key: `${g.sport}:${g.id}`, sport: g.sport, id: g.id, label: g.label || `${g.sport}:${g.id}`, start: +g.start, src: 'pick', group: multiGroup(s.id) };
+        if (!g || !g.sport || g.id == null) continue;
+        const key = `${g.sport}:${g.id}`; if (seen.has(key)) continue; seen.add(key);
+        if (!(+g.start - now >= MULTI_LEAD) || (best && !(+g.start < best.start)) || !multiMay(g.sport, g.id)) continue;
+        best = { key, sport: g.sport, id: g.id, label: g.label || key, start: +g.start, src: 'pick', group: multiGroup(s.id) };
       }
     }
-    return null;
+    return best;
   }
   /** Stop: the list's reading stops (the game being read — in another tab too, at its next step); the readings made stay. */
   function multiStop(id) {
@@ -18394,7 +18413,7 @@ Answer with the JSON object described by the response format.`;
   let multiMemo = null;
   /** multiBuild, again only when a reading of the list or the bar changed. */
   function multiBuilt(s, games, T) {
-    const sig = `${s.id}|${T}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}` : '')).join(',')}`;
+    const sig = `${s.id}|${T}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}${g.rec.sgp?.prep ? 'p' : ''}` : '')).join(',')}`;
     if (multiMemo && multiMemo.sig === sig) return multiMemo.out;
     const out = multiBuild(games, T); multiMemo = { sig, out };
     return out;
@@ -18403,16 +18422,18 @@ Answer with the JSON object described by the response format.`;
    *  (graded: the review's result — the box's where the two disagreed — and the panel's own lines' `lines`) → 'won' | 'lost' | 'push' |
    *  'void' | null. */
   function multiLegDone(rec, ref) {
+    if (rec && rec.graded && rec.graded.void) return 'void'; // (1.33 review: a game not played — called off, or suspended past a week)
     const gd = rec && rec.graded && !rec.graded.void ? rec.graded : null, se = rec && rec.settled;
     if (/^g/.test(ref)) return (gd && gd.lines && gd.lines[ref]) || (se && se.lines && se.lines[ref]) || null;
     if (gd && Array.isArray(gd.picks)) { const gp = gd.picks.find(p => String((p && p.ref) || '').toUpperCase().trim() === ref); if (gp) return SGP_RES[gp.disputed ? gp.disputed.box : gp.result] || null; }
     if (se && Array.isArray(se.picks)) return (se.picks.find(p => p && p.ref === ref) || {}).done || null;
     return null;
   }
-  /** A combo's state from its legs: lost (any leg lost), won (all won), reduced (the rest won, a push or void among them), else open. */
+  /** A combo's state from its legs: lost (any leg lost), won (all won), reduced (the rest won, a push or void among them), void (every leg
+   *  pushed or void — 1.33 review), else open. */
   function multiDone(x, games) {
     const d = x.legs.map(l => multiLegDone(games[l.gi] && games[l.gi].rec, l.ref));
-    return d.includes('lost') ? 'lost' : d.every(v => v === 'won') ? 'won' : d.every(v => v === 'won' || v === 'push' || v === 'void') && d.some(v => v === 'won') ? 'reduced' : null;
+    return d.includes('lost') ? 'lost' : d.every(v => v === 'won') ? 'won' : d.every(v => v === 'won' || v === 'push' || v === 'void') ? (d.some(v => v === 'won') ? 'reduced' : 'void') : null;
   }
   /** One leg as a row: its game, its line in its own reading's words, its chance in its grade's colour, how it finished. */
   function multiLegHtml(l, games, i) {
@@ -18422,14 +18443,16 @@ Answer with the JSON object described by the response format.`;
   }
   /** One combo as a card. */
   function multiCardHtml(x, games, k, sid) {
-    const done = multiDone(x, games), tone = done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done === 'reduced' ? ' s-mid' : ` e-${confClass(x.c).slice(2)}`;
+    const done = multiDone(x, games), tone = done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done === 'reduced' || done === 'void' ? ' s-mid' : ` e-${confClass(x.c).slice(2)}`;
     const two = [...new Set(x.legs.map(l => l.gi).filter((gi, i, a) => a.indexOf(gi) !== i))].map(gi => esc(games[gi].label));
-    const copied = view.multiCopied && view.multiCopied.k === `${sid}|${k}` && Date.now() - view.multiCopied.at < 4000;
-    const end = done === 'won' ? '✓ Won — every leg in.' : done === 'lost' ? '✗ Lost.' : done === 'reduced' ? '= Not a whole combo — a leg pushed or was void, the others won.' : '';
+    const copied = view.multiCopied && view.multiCopied.k === `${sid}|${multiSig(x, games)}` && Date.now() - view.multiCopied.at < 4000;
+    const end = done === 'won' ? '✓ Won — every leg in.' : done === 'lost' ? '✗ Lost.' : done === 'reduced' ? '= Not a whole combo — a leg pushed or was void, the others won.' : done === 'void' ? '= No leg decided — every leg pushed or was void.' : '';
     return `<div class="best sgp${tone}"><div class="h">${x.size} legs<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span><span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}`
       + `${end ? `<div class="why sgpend">${end}</div>` : ''}${two.length ? `<div class="why dim">${two.join(', ')}: two legs of one game — counted together as its reading's own numbers move them, not multiplied.</div>` : ''}`
-      + `<div class="sgpb"><button class="lnk" data-act="multiCopy" data-k="${k}">${copied ? 'Copied ✓' : 'Copy legs'}</button></div></div>`;
+      + `<div class="sgpb"><button class="lnk" data-act="multiCopy" data-k="${esc(multiSig(x, games))}">${copied ? 'Copied ✓' : 'Copy legs'}</button></div></div>`;
   }
+  /** (1.33 review) A combo's own name: its legs, each its game and ref. */
+  const multiSig = (x, games) => x.legs.map(l => `${(games[l.gi] && games[l.gi].key) || l.gi}/${l.ref}`).join(',');
   /** A combo's legs to paste. */
   function multiCopyTxt(x, games) {
     return [`Your games — ${x.size} legs across ${x.games} games, together ${Math.round(x.c)}% as read before each game (no odds)`,
@@ -18456,7 +18479,7 @@ Answer with the JSON object described by the response format.`;
     const top = [], per = new Map();
     for (const l of singles) { if (top.length >= 12) break; const n = per.get(l.gi) || 0; if (n >= 3) continue; per.set(l.gi, n + 1); top.push(l); }
     const at = combos.filter(x => !x.under), under = combos.filter(x => x.under);
-    const fin = combos.map(x => multiDone(x, games)).filter(Boolean), rec = fin.length ? `<div class="dim small msg">These combos so far: ${fin.filter(d => d === 'won').length} won · ${fin.filter(d => d === 'lost').length} lost${fin.filter(d => d === 'reduced').length ? ` · ${fin.filter(d => d === 'reduced').length} not whole` : ''} · ${combos.length - fin.length} open</div>` : '';
+    const fin = combos.map(x => multiDone(x, games)).filter(Boolean), rec = fin.length ? `<div class="dim small msg">These combos so far: ${fin.filter(d => d === 'won').length} won · ${fin.filter(d => d === 'lost').length} lost${fin.filter(d => d === 'reduced' || d === 'void').length ? ` · ${fin.filter(d => d === 'reduced' || d === 'void').length} not whole` : ''} · ${combos.length - fin.length} open</div>` : '';
     const none = read.length < 2 ? `<div class="dim msg">${read.length ? 'One game is read so far' : 'No game is read yet'} — the combos start once two are.</div>`
       : !combos.length ? `<div class="dim msg">No combo across these games reaches ${SGP_FLOOR}% from team picks at your bar of ${T}%.</div>` : '';
     return `<div class="sec">Your games · ${s.games.length} game${s.games.length === 1 ? '' : 's'} · ${esc(sports)}</div>${prog}
@@ -18468,13 +18491,14 @@ Answer with the JSON object described by the response format.`;
       <div class="foot"><button class="btn" data-act="multiDel" title="Forget this list — the readings stay">Delete list</button><span class="sp"></span><button class="btn" data-act="multiEdit">Edit games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
   }
   /* --- the picker (view.pick: { day: 0 | 1, sport, sel: [{ key, sport, id, label, start }], set: the list being edited, busy: Set }) --- */
-  const pickDay = d => easternDay(Date.now() + (d ? 864e5 : 0));
-  /** What one game of a day list may be in a list: a game read already (any time before it ends), or one 5+ minutes from its start. */
+  const pickDay = d => { const t = easternDay(Date.now()); if (!d) return t; const [y, m, dd] = t.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10); }; // (1.33 review: the next calendar day — +24 h was wrong for an hour on a clock change)
+  /** What one game of a day list may be in a list: a game with its pre-game reading (any time before it ends), or one MULTI_LEAD+ (8
+   *  minutes, as the background's own: a gathering can take minutes) from its start. */
   function pickGameState(x, sport) {
-    const key = `${sport}:${x.id}`, read = hasSlot(cacheKey(sport, x.id)), lead = (+x.start || 0) - Date.now();
+    const key = `${sport}:${x.id}`, read = !!multiRec(loadPreds(cacheKey(sport, x.id))), lead = (+x.start || 0) - Date.now();
     if (isEnded(x)) return { ok: false, txt: 'final' };
     if (read) return { ok: true, txt: isLive(x) ? 'live · read' : 'read', read: true };
-    if (isLive(x)) return { ok: false, txt: 'live — not read' };
+    if (isLive(x)) return { ok: false, txt: 'live — not read before it started' };
     if (!(lead >= MULTI_LEAD)) return { ok: false, txt: 'starting — too late to read' };
     return { ok: true, txt: bgReadAll()[key]?.st === 'reading' ? 'being read' : '' };
   }
@@ -18483,7 +18507,7 @@ Answer with the JSON object described by the response format.`;
   function pickCost(sel) {
     const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5', deep = DEEP_COST[model] ?? 1.2, now = Date.now();
     let usd = 0, n = 0;
-    for (const g of sel) { if (hasSlot(cacheKey(g.sport, g.id))) continue; n++; usd += setNow('deep') !== false && +g.start - now >= DEEP_LEAD ? deep : deep * MULTI_STD; }
+    for (const g of sel) { if (multiRec(loadPreds(cacheKey(g.sport, g.id)))) continue; n++; usd += setNow('deep') !== false && +g.start - now >= DEEP_LEAD ? deep : deep * MULTI_STD; }
     return { n, usd };
   }
   /** Loads a sport's day list for the picker (bgSlate: one GET a sport and day per 20 minutes). */
@@ -18491,11 +18515,13 @@ Answer with the JSON object described by the response format.`;
     const P = view.pick; if (!P || !sport) return;
     const day = pickDay(d), k = `${sport}|${day}`;
     if (P.busy.has(k) || !canRead()) return;
-    P.busy.add(k);
+    P.busy.add(k); pickAsked.set(k, Date.now());
     bgSlate(sport, day).catch(() => null).finally(() => { P.busy.delete(k); if (view.pick === P) render(); });
   }
-  /** (bgWatch, every 5 s while the picker shows) the sport's day list read once Real can be read and it isn't kept fresh. */
-  function pickWake() { const P = view.pick; if (!P || !P.sport) return; const day = pickDay(P.day), c = gv(`slate:${P.sport}:${day}`, null); if ((!c || Date.now() - (+c.at || 0) >= SLATE_TTL) && canRead() && !P.busy.has(`${P.sport}|${day}`)) pickLoad(P.sport, P.day); }
+  /** (bgWatch, every 5 s while the picker shows) the sport's day list read once Real can be read and it isn't kept fresh — at most once a
+   *  minute by itself (1.33 review: a cache write Tampermonkey refused asked Real every 5 s). */
+  const pickAsked = new Map();
+  function pickWake() { const P = view.pick; if (!P || !P.sport) return; const day = pickDay(P.day), k = `${P.sport}|${day}`, c = gv(`slate:${P.sport}:${day}`, null); if ((!c || Date.now() - (+c.at || 0) >= SLATE_TTL) && canRead() && !P.busy.has(k) && !(Date.now() - (pickAsked.get(k) || 0) < 60000)) pickLoad(P.sport, P.day); }
   function pickHtml() {
     const P = view.pick, day = pickDay(P.day), k = `slate:${P.sport}:${day}`, c = gv(k, null), lists = multiAll().filter(s => s.id !== P.set).sort((a, b) => (+b.made || 0) - (+a.made || 0));
     const chip = (act, on, txt, extra = '') => `<button class="${on ? 'on' : ''}" data-act="${act}"${extra}>${esc(txt)}</button>`;
@@ -18527,6 +18553,7 @@ Answer with the JSON object described by the response format.`;
     const s = setId ? multiGet(setId) : null, sp = SLATE_SPORTS.includes(cur.sport) ? cur.sport : SLATE_SPORTS[0];
     view.pick = { day: 0, sport: sp, sel: s ? s.games.map(g => ({ ...g })) : [], set: s ? s.id : null, busy: new Set() };
     view.multi = null; view.open = true;
+    view.diag = false; view.record = false; if (settings.apiKey) view.settings = false; // (1.33 review: drawn over by none of them — and bgWatch / bgDraw, which stop on them, draw it)
     pickLoad(sp, 0);
   }
   /** The picker's taps. */
@@ -18538,11 +18565,11 @@ Answer with the JSON object described by the response format.`;
     if (a === 'multiEdit') { pickOpen(view.multi); render(); return true; }
     if (a === 'multiStop') { multiStop(view.multi); render(); return true; }
     if (a === 'multiResume') { multiResume(view.multi); render(); return true; }
-    if (a === 'multiDel') { const id = view.multi; multiStop(id); multiWrite(multiAll().filter(x => x.id !== id)); view.multi = null; render(); return true; }
+    if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; } multiStop(id); multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = null; render(); return true; }
     if (a === 'multiRetry') { const k = el.dataset.k, b = bgReadAll()[k]; if (b && b.st === 'failed') bgPut(k, null); bgKick(); render(); return true; }
     if (a === 'multiCopy') {
       const s = multiGet(view.multi); if (!s) return true;
-      const games = multiGames(s), x = multiBuilt(s, games, minConf()).combos[+el.dataset.k]; if (!x) return true;
+      const games = multiGames(s), x = multiBuilt(s, games, minConf()).combos.find(c => multiSig(c, games) === el.dataset.k); if (!x) { render(); return true; } // (1.33 review: the combo tapped, or nothing — the list is drawn again)
       copyTxt(multiCopyTxt(x, games), () => { view.multiCopied = { k: `${s.id}|${el.dataset.k}`, at: Date.now() }; render(); setTimeout(() => render(), 4100); });
       return true;
     }
@@ -18565,8 +18592,8 @@ Answer with the JSON object described by the response format.`;
       if (P.sel.length < 2) return true;
       const old = P.set ? multiGet(P.set) : null, s = { ...(old || {}), id: old ? old.id : `m${Date.now().toString(36)}`, made: old ? old.made : Date.now(), games: P.sel.map(g => ({ key: g.key, sport: g.sport, id: g.id, label: g.label, start: g.start })) };
       if (!multiPut(s)) { noteOnce('Could not save your games list', 'Tampermonkey refused the write'); return true; }
-      view.pick = null; view.multi = s.id; multiResume(s.id);
-      setTimeout(() => { bgTick(); }, 300);
+      view.pick = null; view.multi = s.id;
+      if (!(old && old.stop)) { multiResume(s.id); setTimeout(() => { bgTick(); }, 300); } // (1.33 review: a list you stopped stays stopped when you edit it — "Read the rest" reads it)
       render(); return true;
     }
     return false;
