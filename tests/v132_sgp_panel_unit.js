@@ -42,7 +42,7 @@ function screen(store = mkStore(), o = {}) {
     check('…the filter line while ⚙ "as Kalshi\'s combos list them" is on', txt.includes('Legs as Kalshi\'s combos list them — a side to win or to win by over N, an Over, a player\'s N+, both teams to score. Unders and + spreads: ⚙.'));
     check('…the sections: Best combos · the likeliest at your bar (60%+), Under your bar · the likeliest of each size from 35%', txt.includes('Best combos · the likeliest at your bar (60%+)') && (txt.includes('Under your bar · the likeliest of each size from 35%') || !X.sgpShown(PRE).under.length));
     check('…Your combo with its hint before any tap', txt.includes('Your combo Tap ＋ on any pick or safer line to build a combo — it\'s kept, followed live and graded.'));
-    const card = (hs.split('<div class="best sgp')[2] || '');
+    const card = hs.split('<div class="best sgp').slice(1).find(x => x.includes('<div class="h">Best ')) || ''; // (1.36: the demon's card comes first)
     check('…a card: "together" in its grade\'s colour, "alone, multiplied: N% — …" plain, its legs, the ties, the leg most likely to break it, Copy legs · Build from this',
       /· together <b class="g-[a-f]">\d+%<\/b>/.test(card) && /<span class="dim">· alone, multiplied: \d+% — (they move together|they move about independently|they pull apart)<\/span>/.test(card) && /Ties: /.test(strip(card)) && /Most likely to break it: /.test(strip(card)) && /data-act="sgpCopy"/.test(card) && /data-act="sgpFrom"/.test(card), strip(card).slice(0, 400));
     check('…no live %, no NaN — on every tab', ['team', 'props', 'sgp', 'proj'].every(t => { const h = X.show(t); return !LIVE_PCT.test(strip(h)) && !odd(h); }));

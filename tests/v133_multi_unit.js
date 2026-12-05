@@ -275,7 +275,7 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     S.view.diag = true; S.view.record = true; S.pickOpen(); await sleep(20);
     check('🎯 from 🔧 or 📈 shows the picker (bgWatch and bgDraw stop on them)', !!S.view.pick && !S.view.diag && !S.view.record);
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-    check('…the results notice\'s tap leaves the picker and the list for the game\'s Results', /view\.settings = view\.record = view\.diag = false; view\.board = null; view\.pick = view\.multi = null; view\.tab = 'results'/.test(src));
+    check('…the results notice\'s tap leaves the picker and the list for the game\'s Results', /view\.settings = view\.record = view\.diag = false; view\.board = null; view\.pick = view\.multi = null; (view\.slip = false; )?view\.tab = 'results'/.test(src));
     const k = `slate:${S.view.pick.sport}:${S.pickDay(0)}`, gets = () => R.fetched.filter(p => /day\/next/.test(p)).length;
     delete st[k]; const g0 = gets(); S.pickWake(); await sleep(20); delete st[k]; S.pickWake(); await sleep(20); delete st[k]; S.pickWake(); await sleep(20);
     check('a day list Tampermonkey won\'t keep is asked again at most once a minute by itself (it was every 5 s)', gets() - g0 === 0 || gets() - g0 === 1, gets() - g0);

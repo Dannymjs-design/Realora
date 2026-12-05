@@ -35,10 +35,10 @@ const deep = x => JSON.parse(JSON.stringify(x));
   {
     const X = load(NAMES, { settings: { minConf: T, learn: true } });
     const G = X.gradeSgp(saved, 'nba', FIN, STATS, false, [], 'nba:7');
-    const legRef = new Map(); X.lendFinal(STATS, () => { for (const x of saved.sgp.list) for (const r of x.legs) { const [row, isProp] = X.sgpRow(saved, r); legRef.set(r, X.trackPick(row, isProp, saved, FIN, BOX)?.done || null); } });
+    const legRef = new Map(); X.lendFinal(STATS, () => { for (const x of [...saved.sgp.list, ...(saved.sgp.demon || [])]) for (const r of x.legs) { const [row, isProp] = X.sgpRow(saved, r); legRef.set(r, X.trackPick(row, isProp, saved, FIN, BOX)?.done || null); } });
     const bad = (G?.rows || []).filter(x => x.legs.some((d, i) => d !== (legRef.get(x.refs[i]) || 'open')) || x.done !== X.sgpDone(x.legs));
-    check('every suggestion graded: each leg is the tracker\'s own settlement on the final box, the combo\'s end follows from its legs', !!G && G.rows.length === saved.sgp.list.length && !bad.length && !G.live, bad.map(x => `${x.id}: ${x.legs} ${x.done}`));
-    check('…each row carries what the record needs: its size, its chance together and multiplied, the κ grid (suggestions)', G.rows.every(x => x.n === x.refs.length && Number.isFinite(+x.c) && Number.isFinite(+x.ind) && Array.isArray(x.kg) && x.kg.length === X.SGP_KGRID.length));
+    check('every suggestion graded: each leg is the tracker\'s own settlement on the final box, the combo\'s end follows from its legs', !!G && G.rows.length === saved.sgp.list.length + (saved.sgp.demon || []).length && !bad.length && !G.live, bad.map(x => `${x.id}: ${x.legs} ${x.done}`));
+    check('…each row carries what the record needs: its size, its chance together and multiplied, the κ grid (suggestions)', G.rows.every(x => x.n === x.refs.length && Number.isFinite(+x.c) && Number.isFinite(+x.ind) && (x.w === 'demon' ? x.kg === null : Array.isArray(x.kg) && x.kg.length === X.SGP_KGRID.length)));
     check('…the lending is undone: the panel\'s live box is what it was before the review', X.cur.liveBox == null && X.cur.livePeriods == null && X.cur.liveTeamBox == null);
     check('…nothing logged on a clean final (no leg read two ways, none left unsettled)', !kinds(X).some(k => /combo leg/.test(k)), kinds(X));
     const ty = X.sgpTally(G);
