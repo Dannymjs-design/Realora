@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.32.0
+// @version      1.33.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -10017,14 +10017,14 @@ Answer with the JSON object described by the response format.`;
     const gAt = Date.now(), kindL = half ? 'half' : 'pre';
     const { shown, saved: learned } = updateLearn(sport, kindL, g, saved, key, gAt);
     const counted = g.picks.filter(p => (p.result === 'win' || p.result === 'loss') && !p.disputed);
-    const graded = { at: gAt, picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null, gen: g.gen ? genTally(g.gen) : null, ...(saved.sgp ? { sgp: sgpTally(g.sgp) } : {}),
+    const graded = { at: gAt, picks: g.picks, projections: g.projections || [], misses: g.misses || [], summary: g.summary || '', tables: g.tables || null, gen: g.gen ? genTally(g.gen) : null, ...(saved.sgp ? { sgp: sgpTally(g.sgp) } : {}), ...(settledNow?.lines ? { lines: settledNow.lines } : {}),
       wins: counted.filter(p => p.result === 'win').length, losses: counted.filter(p => p.result === 'loss').length, shown,
       final: { away: game.awayTeamScore, home: game.homeTeamScore },
       learned: learned ? 1 : 0, learn: learnInputs(g, kindL) };
     const fin = gv(key, null) || saved; // merged into what's stored now, so nothing another write added meanwhile is lost
     if (fin.graded) return false;
     const add = { graded, ended: true, gradingAt: 0, endSeen: fin.endSeen || saved.endSeen, checkedAt: saved.checkedAt, ...(settledNow ? { settled: settledNow } : {}) };
-    if (fin.sgp?.prep) { const { prep, ...sg } = fin.sgp; add.sgp = sg; } // (1.32: what a later tap would have needed — the game is over)
+    if (fin.sgp?.prep && !(!half && multiHolds(`${sport}:${id}`))) { const { prep, ...sg } = fin.sgp; add.sgp = sg; } // (1.32: what a later tap would have needed — the game is over; 1.33 review: kept on a pre-game reading a games list holds — its same-game pairs are priced from it)
     Object.assign(fin, add);
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
     if (gsOk(key, fin)) { gradeqSet(key, null); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
@@ -10140,7 +10140,9 @@ Answer with the JSON object described by the response format.`;
       const bar = +saved.bar || minConf(), shown = { bar, w: 0, l: 0, p: 0 };
       if (!INDIVIDUAL.has(sport)) for (const [list, , L] of lists) { const S = sorted(list, bar); for (const row of S.show) { const src = S.from.get(row) || row, i = list.indexOf(src); if (i < 0 || src.own === 'carry') continue; /* (1.30 review: a carried pick counts in the reading it was picked in, never twice — as updateLearn) */ const x = picks.find(p => p.ref === `${L}${i + 1}${row.promoted ? 'A' : ''}`); if (!x) continue; if (x.done === 'won') shown.w++; else if (x.done === 'lost') shown.l++; else if (x.done === 'push') shown.p++; } }
       let gen = null; try { const gg = gradeGen(saved, sport, game, stats, !!saved.live); gen = gg ? genTally(gg) : null; } catch { gen = null; }
-      return { at: Date.now(), ver: VER, firm: !!firm, final: { away: game.awayTeamScore, home: game.homeTeamScore }, picks, open, shown, gen };
+      // (1.33) the panel's own team lines by ref (gT2, gT2A) — the games lists' legs read them
+      const lines = {}; if (!INDIVIDUAL.has(sport)) (saved.gen?.team || []).forEach((t, i) => { if (!t || typeof t !== 'object') return; const d = at(t, false, false); if (d) lines[`gT${i + 1}`] = d; if (t.alt_pick) { const d2 = at(t, false, true); if (d2) lines[`gT${i + 1}A`] = d2; } });
+      return { at: Date.now(), ver: VER, firm: !!firm, final: { away: game.awayTeamScore, home: game.homeTeamScore }, picks, open, shown, gen, ...(Object.keys(lines).length ? { lines } : {}) };
     } finally { Object.assign(cur, keep); }
   }
   /** settled.picks as the review writes graded.picks' results (won → win…), for the places that read either. */
@@ -10269,7 +10271,7 @@ Answer with the JSON object described by the response format.`;
     try {
       if (!document.body) return;
       if (!noteRoot || !noteHost || !document.documentElement.contains(noteHost)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteHost = h; /* (a ShadowRoot's host is read-only: assigning it throws in strict mode) */ noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; (document.body || document.documentElement).appendChild(h);
-        noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
+        noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
       const T = newsText(list), wrap = noteRoot.querySelector('.nw'), paths = bgPaths();
       wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}<div class="bar"><i></i></div></div>`;
       noteEl = wrap.querySelector('.t');
@@ -10456,6 +10458,8 @@ Answer with the JSON object described by the response format.`;
     .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
     .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
+.btn.on { border-color: var(--acc2); color: var(--acc); }
+.btn:disabled { opacity: .45; cursor: default; }
     label.chk { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; cursor: pointer; } label.chk input { width: auto; margin: 2px 0 0; accent-color: var(--acc); }
     .msg { padding: 2px 0 8px; } .err { color: var(--bad); }
     .lead { font-size: 13px; color: var(--txt); margin: 0 0 10px; }
@@ -10468,7 +10472,7 @@ Answer with the JSON object described by the response format.`;
   `;
 
   let host = null, root = null, ui = null;
-  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), plShut: null, plAuto: null, genAll: new Set(), board: false, find: '', sgpMsg: null, sgpCopied: null }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
+  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), plShut: null, plAuto: null, genAll: new Set(), board: false, find: '', sgpMsg: null, sgpCopied: null, pick: null, multi: null, multiCopied: null }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
   /* (1.28) Automatic readings the user cancelled, per game (cur.key) and stage: 'pre' | 'live' | 'half' | 'live2', 'update' (a score or
    * drift update), 'open' (the reading opening the game starts, cancelled before its stage was known). None is started again by itself in
    * this tab — not by the live check, not by opening the game again — until a Refresh / Predict of that game clears them (in run()). */
@@ -14300,7 +14304,7 @@ Answer with the JSON object described by the response format.`;
     else if (cur.phase === 'nokey') title = 'Add your Claude API key';
     else if (cur.phase === 'error') title = 'Prediction failed';
     else if (cur.phase === 'ready') title = 'Prediction ready to run';
-    return `<span class="dot ${dotCls}"></span><b>${title}</b><span class="sp"></span><button class="pin ${settings.pinned ? 'on' : ''}" data-act="pin" title="${settings.pinned ? 'Pinned: stays on screen on every Real page. Click to unpin.' : 'Pin: keep this panel on screen on every Real page'}">📌</button><span class="dim small">${view.open ? '▾' : '▸'}</span>`;
+    return `<span class="dot ${dotCls}"></span><b>${title}</b><span class="sp"></span><button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read — the best team picks and combos across them">🎯</button><button class="pin ${settings.pinned ? 'on' : ''}" data-act="pin" title="${settings.pinned ? 'Pinned: stays on screen on every Real page. Click to unpin.' : 'Pin: keep this panel on screen on every Real page'}">📌</button><span class="dim small">${view.open ? '▾' : '▸'}</span>`;
   }
 
   function tileHtml(k, v, c) { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div>${Number.isFinite(+c) && +c > 0 ? `<div class="bar ${confClass(+c)}"><i style="width:${Math.min(100, Math.round(+c))}%"></i></div>` : ''}</div>`; }
@@ -15999,7 +16003,7 @@ Answer with the JSON object described by the response format.`;
     } else {
       body = `<div class="sec">Key factors</div><div class="panel"><ul>${(p.key_factors || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div><div class="sec">Risks</div><div class="panel"><ul>${(p.risks || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div>`;
     }
-    const madeLine = `${r.deep ? `Deep pre-game reading${r.checks && r.checks.step === 'ran' ? ' · checked' : ''} · ` : ''}${r.auto === 'together' ? `Read with the ${esc(bgTime(+r.autoWith || Date.parse(r.start || '') || r.at))} games · ` : r.auto === 'learn' ? 'Read on its own (learning mode) · ' : r.auto === 'left' ? 'Finished in the background after you moved on · ' : ''}${r.live ? `Made ${twoSides ? `at ${esc(r.live.away)}-${esc(r.live.home)}` : 'in play'}${r.live.period ? ' ' + esc(partName(r.live.period, spR)) : ''}${r.live.clock && !/^(half|halftime|ht|end\b)/i.test(String(r.live.period || '')) ? ' ' + esc(r.live.clock) : ''} · ` : r.ended ? 'Made before the game · ' : ''}${ago(r.at)} · ${esc(MODELS[r.model]?.label.split(' (')[0] || r.model)} · ${r.cost != null ? '$' + r.cost.toFixed(3) : ''}${r.truncated ? ' · cut short' : ''} · ${r.ver ? 'made by v' + esc(r.ver) : 'made by an older version — press Refresh'}`;
+    const madeLine = `${r.deep ? `Deep pre-game reading${r.checks && r.checks.step === 'ran' ? ' · checked' : ''} · ` : ''}${r.auto === 'together' ? `Read with the ${esc(bgTime(+r.autoWith || Date.parse(r.start || '') || r.at))} games · ` : r.auto === 'learn' ? 'Read on its own (learning mode) · ' : r.auto === 'left' ? 'Finished in the background after you moved on · ' : r.auto === 'pick' ? 'Read for your games list · ' : ''}${r.live ? `Made ${twoSides ? `at ${esc(r.live.away)}-${esc(r.live.home)}` : 'in play'}${r.live.period ? ' ' + esc(partName(r.live.period, spR)) : ''}${r.live.clock && !/^(half|halftime|ht|end\b)/i.test(String(r.live.period || '')) ? ' ' + esc(r.live.clock) : ''} · ` : r.ended ? 'Made before the game · ' : ''}${ago(r.at)} · ${esc(MODELS[r.model]?.label.split(' (')[0] || r.model)} · ${r.cost != null ? '$' + r.cost.toFixed(3) : ''}${r.truncated ? ' · cut short' : ''} · ${r.ver ? 'made by v' + esc(r.ver) : 'made by an older version — press Refresh'}`;
     const have = Object.keys(SLOT_KEYS).filter(sl => cur.preds[sl]).sort((x, y) => (cur.preds[x].at || 0) - (cur.preds[y].at || 0)), mine = Object.keys(SLOT_KEYS).find(sl => cur.preds[sl] === r);
     const switcher = have.length > 1 ? `<span class="sw">${have.map(sl => `<button data-which="${sl}" class="${sl === mine ? 'on' : ''}" title="${esc(cur.preds[sl].live ? `made at ${cur.preds[sl].live.away}-${cur.preds[sl].live.home}${cur.preds[sl].live.period ? ' ' + partName(cur.preds[sl].live.period, cur.preds[sl].sport || cur.sport) : ''}` : 'made before the game')}">${slotName(sl)}</button>`).join('')}</span>`
       : r.kind !== 'pre' && r.live ? `<span class="badge">${r.trigger === 'score' ? 'Updated after a score' : r.trigger === 'drift' ? 'Fresh read · picks moved' : r.atHalf && (+(r.fracRaw ?? r.frac) || 0.5) >= 0.38 ? (HALVES ? 'Halftime update' : 'Mid-game update') : 'Live reading'}</span>` : '';
@@ -16365,6 +16369,8 @@ Answer with the JSON object described by the response format.`;
       return;
     }
     if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; } // (1.28: 📈 opened during a reading — measured now it's done)
+    if (view.pick) { ui.body.innerHTML = pickHtml(); ui.body.scrollTop = scroll; return; } // (1.33: picking games for a list)
+    if (view.multi) { ui.body.innerHTML = multiHtml(); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos)
     if (view.board) { ui.body.innerHTML = boardHtml(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); ui.body.scrollTop = scroll; return; }
     if (cur.phase === 'busy' && cur.data && view.open) { ui.body.innerHTML = predHtml(); findDrew = true; } // a fresh read is on its way: what you have stays up, still tracked live
@@ -16372,7 +16378,7 @@ Answer with the JSON object described by the response format.`;
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
-    else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}<button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
+    else if (cur.phase === 'ready') { const lr = listRun(cur.key); ui.body.innerHTML = `<div class="msg dim">${esc(lr ? `${LIST_TXT}${lr.claude ? '' : ' Predict reads it here instead.'}` : cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}${lr && lr.claude ? '' : '<button class="btn primary" data-act="refresh">Predict</button>'}<button class="btn" data-act="settings">⚙</button></div>`; }
     else if (cur.data) { ui.body.innerHTML = predHtml(); findDrew = true; }
     else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${unseenTxt()}</div>` : '<div class="msg dim">Waiting for the game…</div>';
     ui.body.scrollTop = scroll;
@@ -16395,6 +16401,8 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
     if (t.dataset.which) { view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
+    if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (settings.apiKey) view.settings = false; settings.open = true; saveSettings(); } else { pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
+    if (a && /^(pick|multi)/.test(a) && pickAct(a, t)) return;
     if (a === 'pin') { settings.pinned = !settings.pinned; saveSettings(); if (!settings.pinned && cur.offPage) { unmount(); return; } render(); }
     else if (a === 'settings') { view.settings = true; render(); }
     else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && settings.apiKey) { cur.phase = 'ready'; run(true); } render(); }
@@ -16765,7 +16773,7 @@ Answer with the JSON object described by the response format.`;
     const target = cur.watch;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
-    if (BGQ.run && BGQ.run.key === myKey) bgAbort('opened'); // (1.28: the game on screen wins — the background reading of it stops, and this run reads it)
+    if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src !== 'pick') bgAbort('opened'); // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's reading only once this run passed its checks — below, at fgMark)
     // (1.30) another game's reading still gathering is NOT stopped any more: it carries on off screen (the tray lists it, with Pause and
     // Cancel). Refresh / Predict of a game whose reading is under way here replaces that one — never two paid for.
     if (force) { const old = fgRuns.get(myKey); if (old && old.run) { old.run.replaced = true; try { old.run.ctl.abort(); } catch { /* it stops at its next read */ } } }
@@ -16897,6 +16905,10 @@ Answer with the JSON object described by the response format.`;
         await sleep(2500);
         if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
         if (gameHeld(myKey)) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = HOLD_TXT; } render(); return; } // (1.30 review: Hold pressed while it was getting ready — after the grace, before anything is read)
+      }
+      if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src === 'pick') { // (1.33 review) a list's reading of this game: with Claude already, it is the one kept — its own save shows it here; still gathering, it stops now (this run reads it)
+        if (BGQ.run.claude) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = ''; } render(); return; }
+        bgAbort('opened');
       }
       fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute; 1.30: paused too)
       // (1.30) from here the reading is the game's, not the screen's: moving to another game leaves it going in the tray (Pause, Cancel)
@@ -17532,6 +17544,9 @@ Answer with the JSON object described by the response format.`;
     }, 5000);
   }
   const ELSE_TXT = 'This game is being read in another tab of Real — the reading shows here once that tab saves it.';
+  /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
+  const listRun = key => (key && BGQ.run && BGQ.run.key === key && BGQ.run.src === 'pick' ? BGQ.run : null);
+  const LIST_TXT = 'This game is being read for your games list — the reading shows here once it is saved.';
   function fgMark(key, my, on = true) {
     try {
       const m = fgMarks(), now = Date.now(), e = m[key];
@@ -17622,7 +17637,7 @@ Answer with the JSON object described by the response format.`;
     const off = gv('gradingOffKey', '');
     if (off && off === keyPrint(key)) return 'key refused';
     if (o.sign !== false && !canRead()) return 'no sign-in';
-    if (!setNow('auto')) return 'automatic readings off';
+    if (src !== 'pick' && !setNow('auto')) return 'automatic readings off'; // (1.33: your games list is yours — it needs no automatic readings)
     if (src === 'together' && !setNow('together')) return 'games starting together off';
     if (src === 'learn' && !(setNow('learn') && setNow('learnAuto'))) return 'learning mode off';
     if (src === 'left' && !setNow('together') && !(setNow('learn') && setNow('learnAuto'))) return 'background reading off';
@@ -17633,7 +17648,7 @@ Answer with the JSON object described by the response format.`;
   const bgHeldOnly = src => bgGate(src, { sign: false }) === 'budget' && !bgGate(src, { sign: false, held: false });
   /** The share of the daily budget the background may spend for src: 'together' 85%, learning mode 50%, a deep reading you left as
    *  'together' allows (85%) when that is on, else as learning mode (50%). */
-  const bgShare = src => (src === 'learn' || (src === 'left' && !setNow('together')) ? 0.5 : 0.85);
+  const bgShare = src => (src === 'pick' ? 1 : src === 'learn' || (src === 'left' && !setNow('together')) ? 0.5 : 0.85);
   /** (1.28 final) This tab's background reading's own hold (spendHeld) — never counted against itself. */
   const BG_HOLD = () => `${TAB_ID}:bg`;
   /** Stops the background reading in this tab. why: 'opened' (it is the game on screen now), 'stopped' (Stop), 'nosign' (Real's sign-in
@@ -17648,6 +17663,7 @@ Answer with the JSON object described by the response format.`;
     if (s) r.step = s;
     if (!bgLeaseTake(r.key, r.step, !r.claude && !r.heldWait)) { bgAbort('lease'); return; } // (waiting for the holds it reads nothing from Real: another tab's reviews needn't wait)
     if (bgStoppedGroup(r.group)) { bgAbort('stopped'); return; }
+    if (r.src === 'pick') { const s = multiGet(String(r.group || '').replace(/^multi:/, '')); if (!s || s.stop || !s.games.some(g => g && `${g.sport}:${g.id}` === r.key)) { bgAbort('stopped'); return; } } // (1.33 review: a list stopped, deleted or edited without this game — in any tab)
     if (!r.claude && fgMarked(r.key)) { bgAbort('taken'); return; } // (1.28 final: the panel started reading it — in another tab: its gathering is the one kept)
     if (bgGate(r.src, { sign: false, budget: !r.claude, held: false })) { bgAbort('off'); return; } // (round 2: never for the holds — bgReadOne waits for them before its Claude steps)
     if (moved) bgDraw();
@@ -17739,7 +17755,7 @@ Answer with the JSON object described by the response format.`;
     return bgGroups().filter(g => g.keys.includes(key)).sort((a, b) => own(b) - own(a) || (+b.at || 0) - (+a.at || 0))[0] || null; };
   const bgStoppedAll = () => { const m = gv('bgStopped', null); return m && typeof m === 'object' ? m : {}; };
   /** A group whose Stop was pressed (here, or in another tab within 6 hours): its games aren't read in the background any more. */
-  const bgStoppedGroup = gk => !!gk && (BGQ.stopped.has(gk) || Date.now() - (+bgStoppedAll()[gk] || 0) < 6 * 3600e3);
+  const bgStoppedGroup = gk => !!gk && ((!/^multi:/.test(gk) && BGQ.stopped.has(gk)) || Date.now() - (+bgStoppedAll()[gk] || 0) < 6 * 3600e3); // (1.33 review: a list's stop from storage only — Resume in another tab undoes it here too)
   /** Stop: the background reading of the group's games stops (the one being read — in another tab too, at its next step) and the rest of
    *  the group's queue is dropped. The readings made so far stay. Learning mode goes by its own ⚙ box. */
   function bgStop(gk) {
@@ -17750,7 +17766,7 @@ Answer with the JSON object described by the response format.`;
     gs('bgStopped', m);
     const G = gv(gk, null), keys = new Set((G && G.keys) || []);
     BGQ.queue = BGQ.queue.filter(j => j.group !== gk && !keys.has(j.key));
-    if (BGQ.run && (BGQ.run.group === gk || keys.has(BGQ.run.key))) bgAbort('stopped');
+    if (BGQ.run && (BGQ.run.group === gk || (BGQ.run.src !== 'pick' && keys.has(BGQ.run.key)))) bgAbort('stopped'); // (1.33 review: a list's reading of a game the board shares stops only with the list)
     bgQueueSync();
   }
   /* (1.28 review) Which games the tabs' queues hold — bgQueued { tab: { at, keys } }: written when this tab's queue changes and refreshed at
@@ -17918,7 +17934,7 @@ Answer with the JSON object described by the response format.`;
   async function bgReadOne(job) {
     const { sport, id, src } = job, key = `${sport}:${id}`, ck = cacheKey(sport, id), ctl = new AbortController(), signal = ctl.signal;
     RUN_GATES.set(signal, { onScreen: () => false }); // (1.30: its reads wait behind the game on screen's, as an off-screen reading's do — never paused)
-    if (gameHeld(key)) { bgMark(key, { st: 'skipped', why: 'held', src, group: job.group || null }); bgDraw(true); return null; } // (1.30: a game on hold is never read by itself)
+    if (src !== 'pick' && gameHeld(key)) { bgMark(key, { st: 'skipped', why: 'held', src, group: job.group || null }); bgDraw(true); return null; } // (1.30: a game on hold is never read by itself — 1.33: one you picked for a list is read: you asked)
     if (!bgLeaseTake(key, 'Checking the game', true)) return null;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
@@ -17936,7 +17952,7 @@ Answer with the JSON object described by the response format.`;
       if (!start || start - Date.now() < 3 * 60000) { st = 'skipped'; why = 'soon'; return null; }
       if (hasSlot(ck)) { st = 'skipped'; why = 'read'; return null; }
       // (1.28: games starting together, and a deep reading you left, read deep 90+ minutes before the start — as run() would; learning mode never)
-      const plan = src === 'together' || src === 'left' ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: BG_HOLD() }) : null;
+      const plan = src === 'together' || src === 'left' || src === 'pick' ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: BG_HOLD() }) : null;
       r.deep = !!(plan && plan.deep);
       if (r.deep) { plan.hold = BG_HOLD(); spendHold(plan.hold, plan.usd); held = true; } // (1.28 final: held until its calls are counted — spendHeld)
       r.collecting = true;
@@ -18009,6 +18025,7 @@ Answer with the JSON object described by the response format.`;
       if (held) spendHold(BG_HOLD(), 0);
       if (st === 'failed') bgBackOff(why);
       if (BGQ.run === r) BGQ.run = null;
+      if (src === 'pick' && cur.key === key && cur.phase === 'ready' && ui && view.open && !view.settings && !view.record && !view.diag) render(); // (1.33 review: the panel of the game no longer says the list reads it)
       bgLeaseFree();
       BGQ.restUntil = Date.now() + BG_REST;
       gs('bgRest', { by: TAB_ID, until: BGQ.restUntil });
@@ -18030,14 +18047,17 @@ Answer with the JSON object described by the response format.`;
       if (BGQ.queue.length && bgGate('together', { sign: false, held: false })) { BGQ.queue = []; BGQ.found.clear(); bgDraw(true); } // (1.28 final, round 2: never for the holds — the deep readings still with Claude only pause it: no pick below until they are back)
       if (Date.now() < BGQ.restUntil || bgRestElsewhere() || bgBackoffNow()) return null; // (the pause between two games — this tab's or another's —, or a failure's)
       bgPrune();
-      if (!keyNow() || !canRead() || !setNow('auto')) return null;
+      if (!keyNow() || !canRead()) return null;
       if (fgBusy() || otherTabBusy() || bgLeaseOther()) return null;
       bgPicking = true;
       let job = null;
       try {
-        if (BGQ.left.length) { const w = bgGate('left'); if (!w) job = bgNextLeft(); else if (w === 'background reading off' || w === 'automatic readings off') BGQ.left = []; } // (a deep reading you left first)
-        if (!job && !bgGate('together')) { await bgFind(); job = bgNextTogether(); }
-        if (!job && !BGQ.queue.length && !bgGate('learn')) job = await bgNextLearn();
+        if (!bgGate('pick')) job = multiNext(); // (1.33: your games lists first — they need no automatic readings)
+        if (!job && setNow('auto')) {
+          if (BGQ.left.length) { const w = bgGate('left'); if (!w) job = bgNextLeft(); else if (w === 'background reading off' || w === 'automatic readings off') BGQ.left = []; } // (a deep reading you left first)
+          if (!job && !bgGate('together')) { await bgFind(); job = bgNextTogether(); }
+          if (!job && !BGQ.queue.length && !bgGate('learn')) job = await bgNextLearn();
+        }
       } finally { bgPicking = false; }
       if (!job) return null;
       if (BGQ.run || fgBusy() || bgLeaseOther()) { if (job.src === 'together') BGQ.queue.unshift(job); else if (job.src === 'left') BGQ.left.unshift(job); return null; } // (the game on screen came first meanwhile: next time)
@@ -18057,6 +18077,13 @@ Answer with the JSON object described by the response format.`;
   function bgWatch() {
     try {
       if (!ui || !view.open || view.settings || view.record || view.diag || document.hidden) return false;
+      if (view.pick) { pickWake(); return false; } // (1.33: the picker — its day list once Real answers)
+      if (view.multi) { // (1.33: a list — its games read, being read or settled, here or in another tab)
+        const s = multiGet(view.multi), sig = JSON.stringify([view.multi, s ? multiGames(s).map(g => [g.state, g.step, g.rec?.at || 0, g.rec?.settled?.at || 0, g.rec?.graded?.at || 0]) : null]);
+        if (sig === bgSeen) return false;
+        const first = !bgSeen; bgSeen = sig; if (first) return false;
+        bgDraw(true); return true;
+      }
       const G = view.board ? gv(view.board, null) : view.tab === 'team' && cur.data ? bgGroupOf(cur.key) : null;
       if (!G || !Array.isArray(G.keys)) { bgSeen = ''; return false; }
       const l = bgLease(), reads = bgReadAll(), live = !!l && Date.now() - (+l.at || 0) < BG_LEASE;
@@ -18073,7 +18100,7 @@ Answer with the JSON object described by the response format.`;
   function bgDraw(force = false) {
     try {
       if (!ui || !view.open || view.settings || view.record || view.diag) return;
-      if (!view.board && !(view.tab === 'team' && cur.data && bgGroupOf(cur.key))) return;
+      if (!view.board && !view.multi && !view.pick && !(view.tab === 'team' && cur.data && bgGroupOf(cur.key)) && !(cur.phase === 'ready' && listRun(cur.key))) return; // (1.33 review: the 'ready' panel of a game a list reads)
       if (!force && Date.now() - bgDrawAt < 1000) return;
       bgDrawAt = Date.now(); render();
     } catch { /* drawn at the next render */ }
@@ -18172,6 +18199,9 @@ Answer with the JSON object described by the response format.`;
     const head = read.length >= 2 ? `Best across ${read.length} games at ${esc(groupTime(G))} <span>· the panel's own chances</span>` : `Games starting at ${esc(groupTime(G))}`;
     return `<div class="best"><div class="h">${head}</div>${boardProgHtml(pr)}${read.length >= 2 ? boardPool(games, 3).map(boardRowHtml).join('') + `<div class="foot" style="margin-top:4px;padding-top:6px"><span class="sp"></span><button class="btn" data-act="board">All ${games.length} games</button></div>` : ''}</div>`;
   }
+  /** (1.33) A projected score on the board and a list's rows: whole points where they are whole (basketball, football), to a tenth where a
+   *  goal or a run is one (soccer, hockey, baseball: 2.6-3.4 read as "3-3" was a tie that wasn't one). */
+  const ppTxt = (v, sport) => (POIS_SPORTS.has(sport) || OWN_FAMILY[sport] === 'baseball' ? (+v).toFixed(1) : String(Math.round(+v)));
   /** The board in full (view.board — the group's storage key): the best picks across the games (top 10, at most 2 a game), then each game:
    *  its start, who wins and how likely, the projected score — or where it stands. No odds, no live tracker. */
   function boardHtml() {
@@ -18181,7 +18211,7 @@ Answer with the JSON object described by the response format.`;
     const lbl = g => (paths[g.key] ? `<a class="lnk" href="${esc(siteOrigin() + paths[g.key])}">${esc(g.label)}</a>` : esc(g.label)); // (absolute: Real's pages carry <base href="https://realsports.io/…/">, which a bare "/AbCd…" would go to)
     const each = games.map(g => {
       const p = g.rec && g.rec.pred, w = p && p.winner, wp = w ? +w.win_probability : NaN, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
-      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? ` · ${esc(A || '')} ${Math.round(+pp.away)}-${Math.round(+pp.home)} ${esc(H || '')}` : '';
+      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? ` · ${esc(A || '')} ${ppTxt(pp.away, g.sport || g.rec?.sport)}-${ppTxt(pp.home, g.sport || g.rec?.sport)} ${esc(H || '')}` : '';
       const W = g.rec ? winnerShown(g.rec) : null; // (1.28: a winner in the red shows its winner-type line, or a coin flip)
       const what = g.rec ? `${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}</span>` : w && w.team ? `${esc(ky(w.team, g.rec))}${Number.isFinite(wp) ? ` <span class="${confClass(wp)}">${gradeHtml(wp)}</span>` : ''}` : ''}${score}` : `<span class="dim">${esc(g.state)}</span>`;
       return `<div class="row"><div class="pick"><span class="lbl"><b>${lbl(g)}</b><span class="dim">${g.start ? esc(bgTime(g.start)) : ''}</span></span><span>${what}</span></div></div>`;
@@ -18199,6 +18229,377 @@ Answer with the JSON object described by the response format.`;
   }
 
 
+  /* ================================================================== */
+  /*  1.33 — your games list (the user: "select multiple games to read  */
+  /*  it can be multiple sports then it makes a sgp related list for    */
+  /*  the best picks for those games … it reads everything for the      */
+  /*  games but only gives out the team picks"). 🎯 in the panel's head */
+  /*  opens the picker: Real's day lists (the same GET the background   */
+  /*  reader uses, one a sport and day per 20 minutes), any sports, up  */
+  /*  to MULTI_MAX games. "Read them" saves the list (`multi` in        */
+  /*  storage) and the background reader reads each game not read yet  */
+  /*  in full, one after another — a whole reading, deep 90+ minutes    */
+  /*  before its start where the budget allows, saved as the game's     */
+  /*  pre-game reading (auto: 'pick'), learnt from like any other. Its  */
+  /*  queue is the list itself (multiNext), so a reload or another tab  */
+  /*  carries on. Explicit: it needs no automatic readings, and the     */
+  /*  whole daily budget is its to spend; Stop / Resume per list. The   */
+  /*  list's view shows only TEAM picks: the best across the games and  */
+  /*  combos across them — 2 to MULTI_LEGS legs from 2+ games, at most  */
+  /*  two from one game (priced together by that reading's own          */
+  /*  simulation, 1.32's — never two legs of one game without it), the  */
+  /*  games multiplied. Every leg a line the panel shows at your bar;   */
+  /*  never a price, never odds, nothing to the review, the learner or  */
+  /*  Edge, no Claude call of its own. Each leg ✓ / ✗ once its game is  */
+  /*  settled (the settle round) or reviewed.                           */
+  /* ================================================================== */
+  const MULTI_KEY = 'multi', MULTI_MAX = 16, MULTI_SETS = 10, MULTI_KEEP = 3 * 864e5, MULTI_LEGS = 6, MULTI_BEAM = 40, MULTI_LEAD = 8 * 60000, MULTI_STD = 0.35;
+  const MULTI_TAG = { nba: 'NBA', nhl: 'NHL', nfl: 'NFL', ncaam: 'NCAAM', ncaaf: 'NCAAF', soccer: 'Soccer', ncaaw: 'NCAAW', wnba: 'WNBA', mlb: 'MLB', ncaabb: 'NCAA baseball', tennis: 'Tennis' };
+  /** The lists, as stored (a list Tampermonkey can't read is no list — never written over: multiWrite reads it first). */
+  /** The lists, or null when Tampermonkey couldn't read them (1.33 review: never taken for none — multiWrite then writes nothing). */
+  const multiRead = () => { const r = gvTry(MULTI_KEY); if (!r.ok) return null; const v = isRec(r.v) ? r.v : {}; return (Array.isArray(v.sets) ? v.sets : []).filter(s => isRec(s) && typeof s.id === 'string' && Array.isArray(s.games)); };
+  const multiAll = () => multiRead() || [];
+  const multiGet = id => (id ? multiAll().find(s => s.id === id) || null : null);
+  const multiEnd = s => Math.max(0, ...(s.games || []).map(g => +g.start || 0));
+  /** Writes the lists: the newest MULTI_SETS, none whose last game started more than MULTI_KEEP ago. → whether it was written. */
+  function multiWrite(sets) {
+    const now = Date.now(), keep = sets.filter(s => now - (multiEnd(s) || +s.made || 0) < MULTI_KEEP).sort((a, b) => (+b.made || 0) - (+a.made || 0)).slice(0, MULTI_SETS);
+    return gsOk(MULTI_KEY, { v: 1, sets: keep });
+  }
+  const multiPut = s => { const L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); return false; } return multiWrite([...L.filter(x => x.id !== s.id), s]); };
+  const multiGroup = id => `multi:${id}`;
+  /** (1.33 review) Does a stored list hold this game? (a list Tampermonkey can't read: yes — nothing is dropped on a guess) */
+  const multiHolds = key => { const L = multiRead(); return !L || L.some(s => s.games.some(g => g && `${g.sport}:${g.id}` === key)); };
+  /** A list's reading of a game: its pre-game one only (1.33 review: an in-game reading's "rest of the game" lines aren't whole-game bets,
+   *  and its live updates would change the legs — a "First look" made in-game neither). */
+  const multiRec = P => (P && P.pre && !P.pre.live ? P.pre : null);
+  /** May the list's reader read this game now? As bgMay — the game on screen only while you look at the list or the picker over it, never
+   *  while the panel reads it — and a game the
+   *  background passed over for its own reasons (opened, stopped, on hold) again: you picked it. Never one read, being read, past its
+   *  start, or failed (but once more after Real failed it). */
+  function multiMay(sport, id) {
+    const key = `${sport}:${id}`;
+    if ((BGQ.run && BGQ.run.key === key) || hasSlot(cacheKey(sport, id)) || fgMarked(key) || (cur.key === key && (cur.phase === 'busy' || (!cur.offPage && !view.multi && !view.pick)))) return false; // (1.33 review: the game the panel shows is the panel's — Predict reads it, never paid twice)
+    const r = bgReadAll()[key];
+    if (!r) return true;
+    if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2;
+    if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > 10 * 60000;
+    if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
+    return false;
+  }
+  const multiStopped = s => !!s.stop; // (1.33 review: the stored list — every Stop writes s.stop, every Resume deletes it, in any tab)
+  /** The next game a list holds to read: across the lists not stopped, the one starting soonest (1.33 review: never in tap order — a far
+   *  game's deep reading kept tonight's waiting past their start) — not read yet, MULTI_LEAD+ from its start. */
+  function multiNext() {
+    const now = Date.now(), seen = new Set();
+    let best = null;
+    for (const s of multiAll().sort((a, b) => (+a.made || 0) - (+b.made || 0))) {
+      if (multiStopped(s)) continue;
+      for (const g of s.games) {
+        if (!g || !g.sport || g.id == null) continue;
+        const key = `${g.sport}:${g.id}`; if (seen.has(key)) continue; seen.add(key);
+        if (!(+g.start - now >= MULTI_LEAD) || (best && !(+g.start < best.start)) || !multiMay(g.sport, g.id)) continue;
+        best = { key, sport: g.sport, id: g.id, label: g.label || key, start: +g.start, src: 'pick', group: multiGroup(s.id) };
+      }
+    }
+    return best;
+  }
+  /** Stop: the list's reading stops (the game being read — in another tab too, at its next step); the readings made stay. */
+  function multiStop(id) {
+    const s = multiGet(id); if (!s) return;
+    s.stop = Date.now(); multiPut(s);
+    bgStop(multiGroup(id));
+  }
+  /** Resume: the list's games not read yet are read again. */
+  function multiResume(id) {
+    const s = multiGet(id); if (!s) return;
+    delete s.stop; multiPut(s);
+    const gk = multiGroup(id), m = bgStoppedAll(); BGQ.stopped.delete(gk);
+    if (gk in m) { delete m[gk]; gs('bgStopped', m); }
+    bgKick();
+  }
+  /** Why a list's games wait (bgGate's reasons). */
+  const MULTI_OFF_TXT = { 'no key': 'no API key in ⚙', 'key refused': 'the API key was refused', budget: "today's budget is spent — raise it in ⚙ and the list carries on" };
+  /** A list's games, each with its reading (multiRec) or its state: being read (here, in another tab, in the panel), waiting, not read —
+   *  it started first / the reading failed / stopped / why the reader can't. */
+  function multiGames(s) {
+    const now = Date.now(), reads = bgReadAll(), lease = bgLease(), gate = bgGate('pick', { sign: false, held: false }), heldOnly = !gate && bgHeldOnly('pick'), stopped = multiStopped(s);
+    return (s.games || []).map(g => {
+      const key = `${g.sport}:${g.id}`, P = loadPreds(cacheKey(g.sport, g.id)), rec0 = multiRec(P), rec = rec0 ? { ...rec0, sport: rec0.sport || g.sport } : null, br = reads[key];
+      const here = !!(BGQ.run && BGQ.run.key === key), there = !here && !!lease && lease.key === key && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE;
+      const failed = !!br && br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2);
+      const state = rec ? '' : here || there ? 'reading…' : fgMarked(key) || (cur.key === key && cur.phase === 'busy') ? PANEL_READING
+        : failed ? 'not read — the reading failed'
+        : (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) || !(+g.start - now >= MULTI_LEAD) ? 'not read — it started first'
+        : stopped ? 'not read — stopped' : gate ? `not read yet — ${MULTI_OFF_TXT[gate] || gate}`
+        : heldOnly ? 'waiting — another reading is with Claude now' : 'waiting';
+      return { ...g, key, rec, state, failed, step: here ? BGQ.run.step : there ? String(lease.step || '') : '' };
+    });
+  }
+  /** The list's progress line, or null when nothing of it is being read or waits. */
+  function multiProgress(s, games) {
+    const now0 = games.find(g => g.state === 'reading…'), wait = games.filter(g => /^waiting/.test(g.state)), done = games.filter(g => g.rec || /^not read/.test(g.state)).length;
+    if (!now0 && !wait.length) return null;
+    const bo = bgBackoffNow();
+    const next = !canRead() ? "waiting for Real's sign-in" : bo ? `paused after a reading failed — again at ${bgTime(+bo.until)}` : bgHeldOnly('pick') ? 'waiting while another reading is with Claude' : 'the next one shortly';
+    return { txt: now0 ? `Reading ${Math.min(games.length, done + 1)} of ${games.length} — ${now0.label}${now0.step ? ` · ${now0.step}` : ''}` : `${done} of ${games.length} read — ${next}` };
+  }
+  /* --- the combos across the games --- */
+  const multiSims = new Map();
+  /** A reading's simulation (its saved sgp.prep), its ok lines as legs at their frozen chances — as sgpSimFor, kept for 20 readings
+   *  (a list's games are read side by side: sgpSimFor keeps one). */
+  function multiSim(rec) {
+    const sg = rec?.sgp; if (!sg?.prep || !rec?.sport) return null;
+    const key = `${rec.sport}|${rec.at}|${rec.label || ''}`;
+    if (multiSims.has(key)) return multiSims.get(key);
+    if (sgpMemo && sgpMemo.key === key) return sgpMemo.sim;
+    const sim = sgpSim(rec, sg.prep);
+    for (const ref of sg.ok || []) { const r = sgpRow(rec, ref); if (!r) continue; const leg = sgpLeg(r[0], r[1], rec, { P: sim.P, parts: sg.prep.parts }); if (leg && Number.isFinite(+sg.leg?.[ref]?.c)) sim.legs.set(ref, { ...leg, c: +sg.leg[ref].c }); }
+    multiSims.set(key, sim); if (multiSims.size > 20) multiSims.delete(multiSims.keys().next().value);
+    return sim;
+  }
+  /** A game's team legs: the team lines its reading shows at your bar (sgpLines: Claude's and the panel's own, a safer line where it is
+   *  shown) under SGP_SURE — never a prop. → [{ gi, ref, t, alt, c }], the likeliest first. */
+  function multiLegs(rec, gi, T) {
+    let lines = []; try { lines = sgpLines(rec, T).filter(x => !x.isProp); } catch { lines = []; }
+    return lines.map(x => ({ gi, ref: x.ref, t: x.t, alt: !!x.alt, c: Math.round(x.alt ? +x.t.alt_confidence : +x.t.confidence) }))
+      .filter(l => Number.isFinite(l.c) && l.c >= T && l.c < SGP_SURE).sort((a, b) => b.c - a.c);
+  }
+  /** The best team picks and the combos across a list's read games. games: multiGames' (rec on the read ones). Within one game the
+   *  options are each leg alone and — where its reading has a simulation — each pair of its legs that can go together by 1.32's rules
+   *  (another question, not the same variable the same way, never against each other, lift ≥ 1, neither adds little), priced together;
+   *  across games the options multiply. A beam over the games keeps the likeliest MULTI_BEAM per (legs, one game / two or more). → {
+   *  singles, combos: [{ size, c, p, legs, games, pairs, under }] — per size from 2 to MULTI_LEGS the likeliest, with 2+ games, from
+   *  SGP_FLOOR }. Pure but for the simulations' cache. */
+  function multiBuild(games, T) {
+    const opts = [], singles = [];
+    games.forEach((g, gi) => {
+      const rec = g && g.rec; if (!rec || !rec.pred) return;
+      const legs = multiLegs(rec, gi, T); if (!legs.length) return;
+      singles.push(...legs);
+      const o = legs.slice(0, 8).map(l => ({ legs: [l], p: l.c / 100 }));
+      let sim = null; if (legs.length >= 2 && !INDIVIDUAL.has(rec.sport) && rec.sgp && rec.sgp.prep) { try { sim = multiSim(rec); } catch { sim = null; } }
+      if (sim) {
+        const pairs = [];
+        for (let i = 0; i < legs.length; i++) for (let j = i + 1; j < legs.length; j++) {
+          const A = sim.legs.get(legs[i].ref), B = sim.legs.get(legs[j].ref); if (!A || !B || A.q === B.q || (A.v === B.v && A.dir === B.dir)) continue;
+          let rr = null; try { rr = betRelation(A.b, B.b); } catch { rr = null; }
+          if (againstRel(rr)) continue;
+          let x = null; try { x = sgpCombo(sim, [legs[i].ref, legs[j].ref]); } catch { x = null; }
+          if (!x || !(x.p > 0) || x.lift < 1 || x.cond >= SGP_PAD) continue;
+          pairs.push({ legs: [legs[i], legs[j]], p: x.p, pair: true });
+        }
+        o.push(...pairs.sort((a, b) => b.p - a.p).slice(0, 10));
+      }
+      opts.push(o);
+    });
+    let states = [{ p: 1, parts: [], n: 0 }];
+    for (const o of opts) {
+      const next = states.slice();
+      for (const s of states) for (const x of o) { const n = s.n + x.legs.length; if (n <= MULTI_LEGS) next.push({ p: s.p * x.p, parts: [...s.parts, x], n }); }
+      const by = new Map(); for (const s of next) { const k = `${s.n}|${Math.min(2, s.parts.length)}`; if (!by.has(k)) by.set(k, []); by.get(k).push(s); }
+      states = [...by.values()].flatMap(L => L.sort((a, b) => b.p - a.p).slice(0, MULTI_BEAM));
+    }
+    const combos = [];
+    for (let n = 2; n <= MULTI_LEGS; n++) {
+      const best = states.filter(s => s.n === n && s.parts.length >= 2).sort((a, b) => b.p - a.p)[0];
+      if (!best) continue;
+      const c = Math.round(best.p * 100); if (c < SGP_FLOOR) continue;
+      combos.push({ size: n, c, p: best.p, legs: best.parts.flatMap(x => x.legs), games: best.parts.length, pairs: best.parts.filter(x => x.pair).length, under: c < T });
+    }
+    singles.sort((a, b) => b.c - a.c);
+    return { singles, combos };
+  }
+  let multiMemo = null;
+  /** multiBuild, again only when a reading of the list or the bar changed. */
+  function multiBuilt(s, games, T) {
+    const sig = `${s.id}|${T}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}${g.rec.sgp?.prep ? 'p' : ''}` : '')).join(',')}`;
+    if (multiMemo && multiMemo.sig === sig) return multiMemo.out;
+    const out = multiBuild(games, T); multiMemo = { sig, out };
+    return out;
+  }
+  /** How a leg finished: its game settled from Real's box (settled: picks by ref, the panel's own lines by ref in `lines`) or reviewed
+   *  (graded: the review's result — the box's where the two disagreed — and the panel's own lines' `lines`) → 'won' | 'lost' | 'push' |
+   *  'void' | null. */
+  function multiLegDone(rec, ref) {
+    if (rec && rec.graded && rec.graded.void) return 'void'; // (1.33 review: a game not played — called off, or suspended past a week)
+    const gd = rec && rec.graded && !rec.graded.void ? rec.graded : null, se = rec && rec.settled;
+    if (/^g/.test(ref)) return (gd && gd.lines && gd.lines[ref]) || (se && se.lines && se.lines[ref]) || null;
+    if (gd && Array.isArray(gd.picks)) { const gp = gd.picks.find(p => String((p && p.ref) || '').toUpperCase().trim() === ref); if (gp) return SGP_RES[gp.disputed ? gp.disputed.box : gp.result] || null; }
+    if (se && Array.isArray(se.picks)) return (se.picks.find(p => p && p.ref === ref) || {}).done || null;
+    return null;
+  }
+  /** A combo's state from its legs: lost (any leg lost), won (all won), reduced (the rest won, a push or void among them), void (every leg
+   *  pushed or void — 1.33 review), else open. */
+  function multiDone(x, games) {
+    const d = x.legs.map(l => multiLegDone(games[l.gi] && games[l.gi].rec, l.ref));
+    return d.includes('lost') ? 'lost' : d.every(v => v === 'won') ? 'won' : d.every(v => v === 'won' || v === 'push' || v === 'void') ? (d.some(v => v === 'won') ? 'reduced' : 'void') : null;
+  }
+  /** One leg as a row: its game, its line in its own reading's words, its chance in its grade's colour, how it finished. */
+  function multiLegHtml(l, games, i) {
+    const g = games[l.gi], rec = g.rec, names = namesOf(rec), done = multiLegDone(rec, l.ref);
+    const what = `<span class="dim">${esc(ky(l.t.market, rec))}${l.alt ? ' · alt' : ''}</span><b>${esc(ky(teamPickTxt(l.t, l.alt, names), rec))}</b>`;
+    return `<div class="row${done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : ''}"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[done] || ''}<span class="dim">${esc(g.label)} ·</span>${/^g/.test(l.ref) ? GEN_BADGE : ''}${what}</span><span class="conf ${confClass(l.c)}">${gradeHtml(l.c)}</span></div></div>`;
+  }
+  /** One combo as a card. */
+  function multiCardHtml(x, games, k, sid) {
+    const done = multiDone(x, games), tone = done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done === 'reduced' || done === 'void' ? ' s-mid' : ` e-${confClass(x.c).slice(2)}`;
+    const two = [...new Set(x.legs.map(l => l.gi).filter((gi, i, a) => a.indexOf(gi) !== i))].map(gi => esc(games[gi].label));
+    const copied = view.multiCopied && view.multiCopied.k === `${sid}|${multiSig(x, games)}` && Date.now() - view.multiCopied.at < 4000;
+    const end = done === 'won' ? '✓ Won — every leg in.' : done === 'lost' ? '✗ Lost.' : done === 'reduced' ? '= Not a whole combo — a leg pushed or was void, the others won.' : done === 'void' ? '= No leg decided — every leg pushed or was void.' : '';
+    return `<div class="best sgp${tone}"><div class="h">${x.size} legs<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span><span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}`
+      + `${end ? `<div class="why sgpend">${end}</div>` : ''}${two.length ? `<div class="why dim">${two.join(', ')}: two legs of one game — counted together as its reading's own numbers move them, not multiplied.</div>` : ''}`
+      + `<div class="sgpb"><button class="lnk" data-act="multiCopy" data-k="${esc(multiSig(x, games))}">${copied ? 'Copied ✓' : 'Copy legs'}</button></div></div>`;
+  }
+  /** (1.33 review) A combo's own name: its legs, each its game and ref. */
+  const multiSig = (x, games) => x.legs.map(l => `${(games[l.gi] && games[l.gi].key) || l.gi}/${l.ref}`).join(',');
+  /** A combo's legs to paste. */
+  function multiCopyTxt(x, games) {
+    return [`Your games — ${x.size} legs across ${x.games} games, together ${Math.round(x.c)}% as read before each game (no odds)`,
+      ...x.legs.map((l, i) => { const g = games[l.gi], r0 = sgpRow(g.rec, l.ref); return `${i + 1}. ${g.label} — ${r0 ? sgpKalTxt(r0[0], r0[1], g.rec) : l.ref}`; })].join('\n');
+  }
+  const multiWhen = ms => { const d = new Date(ms), t = bgTime(ms), day = easternDay(ms), now = easternDay(Date.now()); return day === now ? t : `${d.toLocaleDateString([], { weekday: 'short' })} ${t}`; };
+  const multiLbl = (g, paths) => (paths[g.key] ? `<a class="lnk" href="${esc(siteOrigin() + paths[g.key])}">${esc(g.label)}</a>` : esc(g.label));
+  /** The list's view (view.multi — its id). */
+  function multiHtml() {
+    const s = multiGet(view.multi);
+    if (!s) return `<div class="msg dim">This list isn't on file any more.</div><div class="foot"><span class="sp"></span><button class="btn" data-act="pick">🎯 Pick games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
+    const T = minConf(), games = multiGames(s), read = games.filter(g => g.rec), pr = multiProgress(s, games), paths = bgPaths(), { singles, combos } = multiBuilt(s, games, T);
+    const sports = [...new Set(s.games.map(g => MULTI_TAG[g.sport] || g.sport))].join(', ');
+    const stopBtn = pr ? '<button class="btn" data-act="multiStop" title="Stop reading this list\'s games — the ones read so far stay">Stop</button>' : '';
+    const resume = !pr && multiStopped(s) && games.some(g => !g.rec && g.state === 'not read — stopped') ? '<div class="foot" style="margin-top:4px"><span class="dim small">Stopped.</span><span class="sp"></span><button class="btn" data-act="multiResume">Read the rest</button></div>' : '';
+    const prog = pr ? `<div class="working"><i></i><span>${esc(pr.txt)}</span>${stopBtn}</div>` : resume;
+    const each = games.map(g => {
+      const p = g.rec && g.rec.pred, W = g.rec ? winnerShown(g.rec) : null, w = p && p.winner, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
+      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
+      const what = g.rec ? `${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}</span>` : w ? `${esc(ky(w.team, g.rec))} <span class="${confClass(+w.win_probability)}">${gradeHtml(+w.win_probability)}</span>` : ''}${score}`
+        : `<span class="dim">${esc(g.state)}${g.step ? ` · ${esc(g.step)}` : ''}</span>${g.failed ? ` <button class="lnk" data-act="multiRetry" data-k="${esc(g.key)}">Try again</button>` : ''}`;
+      return `<div class="row"><div class="pick"><span class="lbl"><b>${multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${g.start ? esc(multiWhen(+g.start)) : ''}</span></span><span>${what}</span></div></div>`;
+    }).join('');
+    const top = [], per = new Map();
+    for (const l of singles) { if (top.length >= 12) break; const n = per.get(l.gi) || 0; if (n >= 3) continue; per.set(l.gi, n + 1); top.push(l); }
+    const at = combos.filter(x => !x.under), under = combos.filter(x => x.under);
+    const fin = combos.map(x => multiDone(x, games)).filter(Boolean), rec = fin.length ? `<div class="dim small msg">These combos so far: ${fin.filter(d => d === 'won').length} won · ${fin.filter(d => d === 'lost').length} lost${fin.filter(d => d === 'reduced' || d === 'void').length ? ` · ${fin.filter(d => d === 'reduced' || d === 'void').length} not whole` : ''} · ${combos.length - fin.length} open</div>` : '';
+    const none = read.length < 2 ? `<div class="dim msg">${read.length ? 'One game is read so far' : 'No game is read yet'} — the combos start once two are.</div>`
+      : !combos.length ? `<div class="dim msg">No combo across these games reaches ${SGP_FLOOR}% from team picks at your bar of ${T}%.</div>` : '';
+    return `<div class="sec">Your games · ${s.games.length} game${s.games.length === 1 ? '' : 's'} · ${esc(sports)}</div>${prog}
+      <div class="dim small msg">Each game is read in full; this list shows only its team picks — who wins, spreads, totals, halves, team numbers. The chances are the readings' own, as read before each game. No odds, no prices.</div>
+      ${each}
+      <div class="best"><div class="h">Best team picks across the games <span>· at your bar (${T}%+), at most 3 a game</span></div>${top.length ? top.map((l, i) => multiLegHtml(l, games, i)).join('') : '<div class="dim msg">No team pick over your bar yet.</div>'}</div>
+      <div class="sec">Combos across the games <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size, 2+ games</span></div>${rec}${none}${at.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id)).join('')}
+      ${under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}%</span></div>${under.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id)).join('')}` : ''}
+      <div class="foot"><button class="btn" data-act="multiDel" title="Forget this list — the readings stay">Delete list</button><span class="sp"></span><button class="btn" data-act="multiEdit">Edit games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
+  }
+  /* --- the picker (view.pick: { day: 0 | 1, sport, sel: [{ key, sport, id, label, start }], set: the list being edited, busy: Set }) --- */
+  const pickDay = d => { const t = easternDay(Date.now()); if (!d) return t; const [y, m, dd] = t.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10); }; // (1.33 review: the next calendar day — +24 h was wrong for an hour on a clock change)
+  /** What one game of a day list may be in a list: a game with its pre-game reading (any time before it ends), or one MULTI_LEAD+ (8
+   *  minutes, as the background's own: a gathering can take minutes) from its start. */
+  function pickGameState(x, sport) {
+    const key = `${sport}:${x.id}`, read = !!multiRec(loadPreds(cacheKey(sport, x.id))), lead = (+x.start || 0) - Date.now();
+    if (isEnded(x)) return { ok: false, txt: 'final' };
+    if (read) return { ok: true, txt: isLive(x) ? 'live · read' : 'read', read: true };
+    if (isLive(x)) return { ok: false, txt: 'live — not read before it started' };
+    if (!(lead >= MULTI_LEAD)) return { ok: false, txt: 'starting — too late to read' };
+    return { ok: true, txt: bgReadAll()[key]?.st === 'reading' ? 'being read' : '' };
+  }
+  /** The spend a list's games to read would come to: a deep reading's at DEEP_COST (90+ minutes away, ⚙ deep on), a standard one's at a
+   *  share of it — an estimate. */
+  function pickCost(sel) {
+    const model = MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5', deep = DEEP_COST[model] ?? 1.2, now = Date.now();
+    let usd = 0, n = 0;
+    for (const g of sel) { if (multiRec(loadPreds(cacheKey(g.sport, g.id)))) continue; n++; usd += setNow('deep') !== false && +g.start - now >= DEEP_LEAD ? deep : deep * MULTI_STD; }
+    return { n, usd };
+  }
+  /** Loads a sport's day list for the picker (bgSlate: one GET a sport and day per 20 minutes). */
+  function pickLoad(sport, d) {
+    const P = view.pick; if (!P || !sport) return;
+    const day = pickDay(d), k = `${sport}|${day}`;
+    if (P.busy.has(k) || !canRead()) return;
+    P.busy.add(k); pickAsked.set(k, Date.now());
+    bgSlate(sport, day).catch(() => null).finally(() => { P.busy.delete(k); if (view.pick === P) render(); });
+  }
+  /** (bgWatch, every 5 s while the picker shows) the sport's day list read once Real can be read and it isn't kept fresh — at most once a
+   *  minute by itself (1.33 review: a cache write Tampermonkey refused asked Real every 5 s). */
+  const pickAsked = new Map();
+  function pickWake() { const P = view.pick; if (!P || !P.sport) return; const day = pickDay(P.day), k = `${P.sport}|${day}`, c = gv(`slate:${P.sport}:${day}`, null); if ((!c || Date.now() - (+c.at || 0) >= SLATE_TTL) && canRead() && !P.busy.has(k) && !(Date.now() - (pickAsked.get(k) || 0) < 60000)) pickLoad(P.sport, P.day); }
+  function pickHtml() {
+    const P = view.pick, day = pickDay(P.day), k = `slate:${P.sport}:${day}`, c = gv(k, null), lists = multiAll().filter(s => s.id !== P.set).sort((a, b) => (+b.made || 0) - (+a.made || 0));
+    const chip = (act, on, txt, extra = '') => `<button class="${on ? 'on' : ''}" data-act="${act}"${extra}>${esc(txt)}</button>`;
+    const sel = new Set(P.sel.map(g => g.key));
+    let list = '';
+    if (!P.sport) list = '<div class="dim msg">Pick a sport.</div>';
+    else if (P.busy.has(`${P.sport}|${day}`)) list = '<div class="dim msg">Loading Real\'s games…</div>';
+    else if (!c || !(Date.now() - (+c.at || 0) < SLATE_TTL)) list = canRead() ? '<div class="dim msg">Loading Real\'s games…</div>' : '<div class="dim msg">Waiting for Real\'s sign-in — the games show once Real answers.</div>';
+    else if (!Array.isArray(c.games)) list = `<div class="dim msg">Real didn't send this day's games. <button class="lnk" data-act="pickAgain">Try again</button></div>`;
+    else if (!c.games.length) list = '<div class="dim msg">No games that day.</div>';
+    else list = c.games.slice().sort((a, b) => (+a.start || 0) - (+b.start || 0)).map(x => {
+      const key = `${P.sport}:${x.id}`, st = pickGameState(x, P.sport), on = sel.has(key), full = !on && P.sel.length >= MULTI_MAX;
+      const btn = st.ok || on ? `<button class="btn${on ? ' on' : ''}" data-act="pickTog" data-k="${esc(key)}"${full ? ' disabled title="16 games a list at most"' : ''}>${on ? '✓' : '＋'}</button>` : '';
+      return `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${x.start ? esc(bgTime(+x.start)) : ''}</span><b>${esc(slateLabel(x, P.sport))}</b>${st.txt ? `<span class="dim">${esc(st.txt)}</span>` : ''}</span>${btn}</div></div>`;
+    }).join('');
+    const cost = pickCost(P.sel), bud = +settings.dailyBudget || 0;
+    const picked = P.sel.length ? `<div class="best"><div class="h">Picked · ${P.sel.length}<span>· ${cost.n} to read</span></div>${P.sel.map(g => `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${esc(multiWhen(+g.start))}</span><b>${esc(g.label)}</b></span><button class="lnk" data-act="pickTog" data-k="${esc(g.key)}">Remove</button></div></div>`).join('')}`
+      + `<div class="why dim">${cost.n ? `About $${cost.usd.toFixed(2)} to read the ${cost.n} not read yet (deep readings 90+ minutes before the start, as the budget allows) · spent today $${spend().toFixed(2)} of $${bud.toFixed(2)}.` : 'Every game picked is read already — nothing to pay for.'} One game at a time, in the background — a few minutes each, a deep one up to 15.</div></div>` : '';
+    return `<div class="sec">Pick games to read</div>
+      <div class="dim small msg">Pick games — any sports, up to ${MULTI_MAX}. Each is read in full before it starts, one after another in the background; then the list shows the best team picks across them and combos of those picks. No odds.</div>
+      ${lists.length ? `<div class="fc" style="margin:0 0 8px">${lists.map(s => `<button data-act="multiOpen" data-id="${esc(s.id)}">${s.games.length} games · ${esc([...new Set(s.games.map(g => MULTI_TAG[g.sport] || g.sport))].join(', '))} · ${esc(multiWhen(+s.made))}</button>`).join('')}</div>` : ''}
+      <div class="fc">${chip('pickDay', !P.day, 'Today', ' data-d="0"')}${chip('pickDay', !!P.day, 'Tomorrow', ' data-d="1"')}</div>
+      <div class="fc" style="margin-bottom:8px">${SLATE_SPORTS.map(sp => chip('pickSport', P.sport === sp, MULTI_TAG[sp] || sp, ` data-s="${sp}"`)).join('')}</div>
+      ${list}${picked}
+      <div class="foot"><button class="btn" data-act="pickClose">Cancel</button><span class="sp"></span>${P.sel.length ? '<button class="btn" data-act="pickClear">Clear</button>' : ''}<button class="btn primary" data-act="pickRead"${P.sel.length >= 2 ? '' : ' disabled title="Pick two or more games"'}>${P.set ? 'Save' : 'Read them'}</button></div>`;
+  }
+  /** Opens the picker — on a list (edit) or new; the sport on screen first. */
+  function pickOpen(setId = null) {
+    const s = setId ? multiGet(setId) : null, sp = SLATE_SPORTS.includes(cur.sport) ? cur.sport : SLATE_SPORTS[0];
+    view.pick = { day: 0, sport: sp, sel: s ? s.games.map(g => ({ ...g })) : [], set: s ? s.id : null, busy: new Set() };
+    view.multi = null; view.open = true;
+    view.diag = false; view.record = false; if (settings.apiKey) view.settings = false; // (1.33 review: drawn over by none of them — and bgWatch / bgDraw, which stop on them, draw it)
+    pickLoad(sp, 0);
+  }
+  /** The picker's taps. */
+  function pickAct(a, el) {
+    const P = view.pick;
+    if (a === 'pick') { pickOpen(); render(); return true; }
+    if (a === 'multiOpen') { view.multi = el.dataset.id; view.pick = null; render(); return true; }
+    if (a === 'multiClose') { view.multi = null; render(); return true; }
+    if (a === 'multiEdit') { pickOpen(view.multi); render(); return true; }
+    if (a === 'multiStop') { multiStop(view.multi); render(); return true; }
+    if (a === 'multiResume') { multiResume(view.multi); render(); return true; }
+    if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; } multiStop(id); multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = null; render(); return true; }
+    if (a === 'multiRetry') { const k = el.dataset.k, b = bgReadAll()[k]; if (b && b.st === 'failed') bgPut(k, null); bgKick(); render(); return true; }
+    if (a === 'multiCopy') {
+      const s = multiGet(view.multi); if (!s) return true;
+      const games = multiGames(s), x = multiBuilt(s, games, minConf()).combos.find(c => multiSig(c, games) === el.dataset.k); if (!x) { render(); return true; } // (1.33 review: the combo tapped, or nothing — the list is drawn again)
+      copyTxt(multiCopyTxt(x, games), () => { view.multiCopied = { k: `${s.id}|${el.dataset.k}`, at: Date.now() }; render(); setTimeout(() => render(), 4100); });
+      return true;
+    }
+    if (!P) return false;
+    if (a === 'pickClose') { view.pick = null; if (P.set) view.multi = P.set; render(); return true; }
+    if (a === 'pickDay') { P.day = +el.dataset.d ? 1 : 0; pickLoad(P.sport, P.day); render(); return true; }
+    if (a === 'pickSport') { P.sport = el.dataset.s; pickLoad(P.sport, P.day); render(); return true; }
+    if (a === 'pickAgain') { const k = `slate:${P.sport}:${pickDay(P.day)}`, c = gv(k, null); if (!c || Date.now() - (+c.at || 0) > 30000) GM_deleteValue(k); pickLoad(P.sport, P.day); render(); return true; }
+    if (a === 'pickClear') { P.sel = []; render(); return true; }
+    if (a === 'pickTog') {
+      const k = el.dataset.k, i = P.sel.findIndex(g => g.key === k);
+      if (i >= 0) P.sel.splice(i, 1);
+      else if (P.sel.length < MULTI_MAX) {
+        const [sport, id] = k.split(':'), c = gv(`slate:${sport}:${pickDay(P.day)}`, null), x = c && Array.isArray(c.games) ? c.games.find(z => String(z.id) === id) : null;
+        if (x && pickGameState(x, sport).ok) P.sel.push({ key: k, sport, id: +id, label: slateLabel(x, sport), start: +x.start || 0 });
+      }
+      render(); return true;
+    }
+    if (a === 'pickRead') {
+      if (P.sel.length < 2) return true;
+      const old = P.set ? multiGet(P.set) : null, s = { ...(old || {}), id: old ? old.id : `m${Date.now().toString(36)}`, made: old ? old.made : Date.now(), games: P.sel.map(g => ({ key: g.key, sport: g.sport, id: g.id, label: g.label, start: g.start })) };
+      if (!multiPut(s)) { noteOnce('Could not save your games list', 'Tampermonkey refused the write'); return true; }
+      view.pick = null; view.multi = s.id;
+      if (!(old && old.stop)) { multiResume(s.id); setTimeout(() => { bgTick(); }, 300); } // (1.33 review: a list you stopped stays stopped when you edit it — "Read the rest" reads it)
+      render(); return true;
+    }
+    return false;
+  }
+
+
   // Watch for game pages. A game page's address is a short code, and the app loads /games/{id}/sport/{sport}/feed for it.
   // We remember which address belongs to which game, because Real sometimes reopens a game from its cache without asking again.
   const pathMap = gv('paths', {}), PATHS_MAX = 2000;
@@ -18212,7 +18613,7 @@ Answer with the JSON object described by the response format.`;
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
-    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear();
+    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.pick = null; view.multi = null; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear();
     view.sgpMsg = null; view.sgpCopied = null; // (1.32: the combo builder's last message is the game's)
     view.find = ''; view.findDrawn = ''; clearTimeout(findT); if (ui && ui.findIn) ui.findIn.value = ''; // (1.30: the find box is per game)
     view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
