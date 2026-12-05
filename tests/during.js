@@ -104,7 +104,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // 1.24 — a stoppage: Real's clock stays put, and so does the panel's (no running on through a timeout)
     clock.running = false; await sleep(5000);
     let s1 = null, s2 = null;
-    for (let i = 0; i < 6; i++) { s1 = await grab(); await sleep(1200); s2 = await grab(); if (s1 && s2 && s1[2] === s2[2]) break; }
+    for (let i = 0; i < 6; i++) { s1 = await grab(); await sleep(1200); s2 = await grab(); if (s1 && s2 && s1[2] === s2[2] && s1[0] === s2[0] && s1[1] === s2[1]) break; } // (1.38: a re-draw at the stopped clock glides the projection to Real's number for a second or so — then it holds; a clock running on would never hold)
     check('1.24: when Real\'s clock stops (a timeout, free throws), the panel\'s clock and projection stop too — they follow Real\'s own clock', !!s1 && !!s2 && s1[0] === s2[0] && s1[1] === s2[1], { s1, s2 });
     check('1.29: …and so do its band and its gauge\'s dot', !!s1 && !!s2 && s1[3] === s2[3] && s1[4] === s2[4] && s1[5] === s2[5], { s1: s1 && s1.slice(3), s2: s2 && s2.slice(3) }); }
   await sleep(9000); // a couple of live checks later

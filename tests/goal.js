@@ -75,11 +75,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const nums = (pg = p) => pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body .row')].filter(r => r.querySelector('.trk')).map(r => {
     const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d\.\d)$/.exec(lc);
     return { market: r.querySelector('.pick .lbl .dim')?.textContent.trim() || '', pick: r.querySelector('.pick .lbl b')?.textContent.trim() || '', txt: r.querySelector('.trk').textContent.replace(/\s+/g, ' ').trim(),
-      lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
+      lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, hd: d.hd === '1', go: +(d.go || 0), lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
   const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · projected \d+\.\d{3} · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · projected 4.130 · likely 2–6" (1.29: then where it is likely to end)
   /** The projection the panel shows agrees with its clock: what it has + what was expected to come, shrunk with the time left (to the
    *  projection's three decimals, and the clock's tenth of a second — the clock shows the tenths it has run down to). */
-  const projFits = x => x.s > 0 && Math.abs(+x.lp - (x.h + (x.m * x.left) / x.s)) <= 0.0005 + (x.m * 0.1) / x.s + 1e-6;
+  const projFits = x => x.s > 0 && Math.abs(+x.lp - ((x.hd ? x.h + x.m : x.h + (x.m * x.left) / x.s) + (x.go || 0))) <= 0.0006 + (x.hd ? 0 : (x.m * 0.1) / x.s) + 1e-6; // (1.38: a count from Real's box holds between box reads — data-hd: what it has + what was to come —; a number gliding to a new one carries what is left of the glide — data-go)
   /** Changes the game, then counts how many live checks it took for the panel to show the new score (and returns what it showed). */
   const afterGoal = async (change, want) => { const t0 = Date.now(); change(); let s;
     for (;;) { s = await ui(); if (s && s.live.includes(want)) break; if (Date.now() - t0 > 20000) return { polls: 99, s }; await sleep(100); }
@@ -127,8 +127,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     //  several times a second: both must sit exactly where the clock says, every look)
     const seen = [];
     for (let i = 0; i < 14; i++) { seen.push(...(await nums()).filter(y => (y.market === 'Total Goals' && y.pick === 'Under 3.5') || /Corners/.test(y.market)).map(y => ({ ...y, corners: /Corners/.test(y.market) }))); await sleep(150); }
-    const below = seen.filter(x => x.left < x.s - 0.05), bad = seen.filter(x => x.t !== '1' || !(x.left <= x.s && x.left >= x.s - 8) || !projFits(x)), cProj = new Set(seen.filter(x => x.corners).map(x => x.lp));
-    check('6. the clock runs down between Real\'s reads (never above the read, never far below it) and each projection moves with it', seen.length === 28 && below.length >= 6 && !bad.length && cProj.size >= 3,
+    const below = seen.filter(x => x.left < x.s - 0.05), bad = seen.filter(x => x.t !== '1' || !(x.left <= x.s && x.left >= x.s - 8) || !projFits(x)), cProj = new Set(seen.filter(x => x.corners).map(x => x.lp)), cHeld = seen.filter(x => x.corners).every(x => x.hd) && seen.filter(x => !x.corners).every(x => !x.hd);
+    // (1.38: the corners — a team number from Real's box — hold between box reads; the score's Under 3.5 still runs with the clock)
+    check('6. the clock runs down between Real\'s reads (never above the read, never far below it) and each projection sits where the clock says — the corners (Real\'s box) held between box reads (1.38)', seen.length === 28 && below.length >= 6 && !bad.length && cHeld,
       `${seen.length} looks · ${below.length} below Real's read · corners took ${cProj.size} projections: ${seen.filter(x => x.corners).slice(-3).map(x => `${x.lc} → ${x.lp}`).join(', ')} · Under 3.5: ${seen.filter(x => !x.corners).slice(-2).map(x => `${x.lc} → ${x.lp}`).join(', ')}${bad.length ? ` · off: ${JSON.stringify(bad[0])}` : ''}`);
   }
   await tab('props'); s = await ui();
