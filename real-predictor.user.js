@@ -18190,6 +18190,9 @@ Answer with the JSON object described by the response format.`;
     const head = read.length >= 2 ? `Best across ${read.length} games at ${esc(groupTime(G))} <span>· the panel's own chances</span>` : `Games starting at ${esc(groupTime(G))}`;
     return `<div class="best"><div class="h">${head}</div>${boardProgHtml(pr)}${read.length >= 2 ? boardPool(games, 3).map(boardRowHtml).join('') + `<div class="foot" style="margin-top:4px;padding-top:6px"><span class="sp"></span><button class="btn" data-act="board">All ${games.length} games</button></div>` : ''}</div>`;
   }
+  /** (1.33) A projected score on the board and a list's rows: whole points where they are whole (basketball, football), to a tenth where a
+   *  goal or a run is one (soccer, hockey, baseball: 2.6-3.4 read as "3-3" was a tie that wasn't one). */
+  const ppTxt = (v, sport) => (POIS_SPORTS.has(sport) || OWN_FAMILY[sport] === 'baseball' ? (+v).toFixed(1) : String(Math.round(+v)));
   /** The board in full (view.board — the group's storage key): the best picks across the games (top 10, at most 2 a game), then each game:
    *  its start, who wins and how likely, the projected score — or where it stands. No odds, no live tracker. */
   function boardHtml() {
@@ -18199,7 +18202,7 @@ Answer with the JSON object described by the response format.`;
     const lbl = g => (paths[g.key] ? `<a class="lnk" href="${esc(siteOrigin() + paths[g.key])}">${esc(g.label)}</a>` : esc(g.label)); // (absolute: Real's pages carry <base href="https://realsports.io/…/">, which a bare "/AbCd…" would go to)
     const each = games.map(g => {
       const p = g.rec && g.rec.pred, w = p && p.winner, wp = w ? +w.win_probability : NaN, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
-      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? ` · ${esc(A || '')} ${Math.round(+pp.away)}-${Math.round(+pp.home)} ${esc(H || '')}` : '';
+      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? ` · ${esc(A || '')} ${ppTxt(pp.away, g.sport || g.rec?.sport)}-${ppTxt(pp.home, g.sport || g.rec?.sport)} ${esc(H || '')}` : '';
       const W = g.rec ? winnerShown(g.rec) : null; // (1.28: a winner in the red shows its winner-type line, or a coin flip)
       const what = g.rec ? `${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}</span>` : w && w.team ? `${esc(ky(w.team, g.rec))}${Number.isFinite(wp) ? ` <span class="${confClass(wp)}">${gradeHtml(wp)}</span>` : ''}` : ''}${score}` : `<span class="dim">${esc(g.state)}</span>`;
       return `<div class="row"><div class="pick"><span class="lbl"><b>${lbl(g)}</b><span class="dim">${g.start ? esc(bgTime(g.start)) : ''}</span></span><span>${what}</span></div></div>`;
@@ -18445,7 +18448,7 @@ Answer with the JSON object described by the response format.`;
     const prog = pr ? `<div class="working"><i></i><span>${esc(pr.txt)}</span>${stopBtn}</div>` : resume;
     const each = games.map(g => {
       const p = g.rec && g.rec.pred, W = g.rec ? winnerShown(g.rec) : null, w = p && p.winner, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
-      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${esc(A || '')} ${Math.round(+pp.away)}-${Math.round(+pp.home)} ${esc(H || '')}` : '';
+      const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
       const what = g.rec ? `${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}</span>` : w ? `${esc(ky(w.team, g.rec))} <span class="${confClass(+w.win_probability)}">${gradeHtml(+w.win_probability)}</span>` : ''}${score}`
         : `<span class="dim">${esc(g.state)}${g.step ? ` · ${esc(g.step)}` : ''}</span>${g.failed ? ` <button class="lnk" data-act="multiRetry" data-k="${esc(g.key)}">Try again</button>` : ''}`;
       return `<div class="row"><div class="pick"><span class="lbl"><b>${multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${g.start ? esc(multiWhen(+g.start)) : ''}</span></span><span>${what}</span></div></div>`;
