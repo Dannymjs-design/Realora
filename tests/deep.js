@@ -82,8 +82,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 1) the panel reads the game on its own, deep: the stages while Real's data is read
   await until(() => q('.wait .stages'), 30000);
   const w1 = await txt('.wait');
-  check('a game 3 h away is read deep: the wait screen says so and lists the stages, Real\'s data being read with its reads counted', /Deep pre-game reading — the game starts in (2 h 5\d min|3 h)( \d+ min)?, so the panel takes its time\./.test(w1) && /● Real's data · \d+:\d\d/.test(w1)
-    && /○ Claude reads the game \(no odds\)/.test(w1) && /○ Checking the reading's numbers against each other/.test(w1) && /○ Picks against the lines/.test(w1) && /Usually 6–15 minutes/.test(w1), w1.slice(0, 300));
+  check('a game 3 h away is read deep: the wait screen says so and lists the stages, Real\'s data being read with its reads counted, and (1.35) when it should be ready in place of "Usually 6–15 minutes"', /Deep pre-game reading — the game starts in (2 h 5\d min|3 h)( \d+ min)?, so the panel takes its time\./.test(w1) && /● Real's data · \d+:\d\d/.test(w1)
+    && /○ Claude reads the game \(no odds\)/.test(w1) && /○ Checking the reading's numbers against each other/.test(w1) && /○ Picks against the lines/.test(w1) && /about \d+:\d\d left · ready ~\d{1,2}:\d\d/.test(w1) && !/Usually 6–15 minutes/.test(w1), w1.slice(0, 300));
   check('…Cancel and ⚙ are on the wait screen, on top of the panel (1.34)', !!(await q('.wait')) && !!(await q('.foot.ftop [data-act="cancelRead"]')) && !!(await q('.foot.ftop [data-act="settings"]')));
   // 2) Claude reading: Real's data done (time and reads), Claude's clock moving, the streamed KB beside it
   await until(async () => (await gm()).length >= 1);

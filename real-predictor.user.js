@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.34.0
+// @version      1.35.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -8297,7 +8297,7 @@ Answer with the JSON object described by the response format.`;
     if (!keyNow()) throw new Error('no-key');
     const nw = fn => withDiag(plan && plan.where ? plan.where() : null, fn); // (1.30: its notes name the game being read, not the one on screen)
     const deep = !!(plan && plan.deep), stage = (k, x) => { try { if (plan && plan.onStage) plan.onStage(k, x); } catch { /* only words */ } };
-    const xo = what => (deep ? { stream: true, timeout: DEEP_TIMEOUT, retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...(plan.onProgress ? { onprogress: r => plan.onProgress(what, r) } : {}) } : !live ? { retries: 2, what } : {});
+    const xo = what => (deep ? { stream: true, timeout: DEEP_TIMEOUT, retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }), ...(plan.onProgress ? { onprogress: r => plan.onProgress(what, r) } : {}) } : !live ? { retries: 2, what, onRetry: (n, ms) => stage(what, { retry: n, wait: ms }) } : {}); // (1.35 review: a standard pre-game reading's retries are told to its stages too — never kept as a usual time; the request is unchanged)
     const record = sport ? learnBlock(sport) : '';
     const liveTxt = live ? ` THIS GAME IS IN PROGRESS — see LIVE NOW${typeof live === 'string' ? ` (right now: ${live})` : ''}. This is an in-game update: predict the FINAL result from here, and keep player_projections to the ~8 most important players per team so the update is quick.` : '';
     const readUser = `Today is ${new Date().toDateString()}.${liveTxt}${record ? '\n\n' + record + '\n' : ''} Briefing:\n\n${briefing}`;
@@ -10420,6 +10420,8 @@ Answer with the JSON object described by the response format.`;
     .trk .tl { color: var(--txt); opacity: .82; font-weight: 450; }
     .lt .lc, .lp { font-variant-numeric: tabular-nums; } .lp { font-weight: 700; color: var(--txt); } .lp.pv { font-weight: inherit; color: inherit; }
     .lc.stp, .gclk.stp { opacity: .5; } /* 1.29: the clock is stopped (a timeout, a whistle, a review) */
+    .lc.g-a, .lp.g-a, .rk2 b.lp.g-a { color: var(--ga); } .lc.g-b, .lp.g-b, .rk2 b.lp.g-b { color: var(--gb); } .lc.g-c, .lp.g-c, .rk2 b.lp.g-c { color: var(--gc); } .lc.g-d, .lp.g-d, .rk2 b.lp.g-d { color: var(--gd); } .lc.g-f, .lp.g-f, .rk2 b.lp.g-f { color: var(--gf); } /* 1.35: the time left and the projection coloured (tlCls / pjCls / refCls) */
+    .lc, .lp { transition: color .6s; }
     /* 1.29 the calm band: neutral colours only */
     .lb{color:var(--dim);white-space:nowrap} .lbv{font-variant-numeric:tabular-nums;color:var(--txt)}
     .lg{display:block;position:relative;height:20px;max-width:240px;margin:6px 3px 0} .lgr{position:absolute;left:0;right:0;top:4px;height:3px;border-radius:2px;background:var(--line)}
@@ -11325,7 +11327,7 @@ Answer with the JSON object described by the response format.`;
       if (upDown) { const sd0 = (+t.range_high - +t.range_low) / 2.563, sd = Math.max(1, (sd0 > 0 ? sd0 : 8) * Math.sqrt(fNow)), pu = phi((cur0 - L) / sd); return res(over ? pu : 1 - pu, `at ${cur0 > 0 ? '+' : ''}${cur0} now, the line is ${L}, with ${left}` + hurtTxt); } // no drift assumed: from here it's as likely to rise as to fall
       if (!Number.isFinite(p)) return null; // (1.27.1: no projection and no range, and the confidence can't stand in — never "NaN%")
       return res(p, (over ? `has ${cur0}, needs ${Math.floor(L - cur0) + 1} more with ${left} (expected ~${(exp - cur0).toFixed(1)} more)` : `has ${cur0}, must stay under ${L} with ${left} (expected ~${exp.toFixed(1)})`) + hurtTxt,
-        { kind: 'count', have: cur0, more: Math.max(0, exp - cur0), secs, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${cur0}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, ''), spread: gone || hurtF === 0 ? null : spread, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, (/(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(shown) || [])[1]) }); // (note: subbed off / sent off / fouled out / hurt — said on the line; 1.29: spread / line / dir / tick — the calm band: none for a player who can add nothing more — gone, or out hurt (hurtF 0) — as his projection has nothing more; the tick names a rung as written, as lineIn reads it)
+        { kind: 'count', have: cur0, more: Math.max(0, exp - cur0), secs, tot: regMin ? Math.round((restOf ? f0 : 1) * regMin * 60) : null, leftTxt: left, ticks: secs != null && !gone, haveTxt: `has ${cur0}`, needTxt: over ? `needs ${Math.floor(L - cur0) + 1} more` : `must stay under ${L}`, note: hurtTxt.replace(/^\s*·\s*/, ''), spread: gone || hurtF === 0 ? null : spread, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, (/(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(shown) || [])[1]) }); // (note: subbed off / sent off / fouled out / hurt — said on the line; 1.29: spread / line / dir / tick — the calm band: none for a player who can add nothing more — gone, or out hurt (hurtF 0) — as his projection has nothing more; the tick names a rung as written, as lineIn reads it)
     }
     const shown = String((t.promoted ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${shown}`.toLowerCase();
     const names = namesOf(rec), side = txt => sideIn(txt, names);
@@ -11533,7 +11535,7 @@ Answer with the JSON object described by the response format.`;
       share = Math.min(1, wNow / (win && win.what !== 'rest of the game' ? Math.max(1e-6, win.s1 - Math.max(1 - fS, win.s0)) : fS)); // how much of its own stretch is still to play
       const need = Math.floor(L - sofar) + 1;
       return res(p, isOver ? `${tag}${sofar} ${lab1(sofar)} so far, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${sofar} ${lab1(sofar)} so far, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) });
+        { kind: 'count', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) });
     }
     if (/both teams to score|\bbtts\b/.test(both) && !/\b(over|under)\b/i.test(shown)) { // both teams to score: yes / no
       const yes = !/\bno\b/i.test(shown);
@@ -11598,7 +11600,7 @@ Answer with the JSON object described by the response format.`;
       else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
       const need = Math.floor(L - cur2) + 1, lvl9 = runMore ? ` — level in the ${ordN(+game.period)}, at least one more to come` : '';
       return res(p, over ? `${tag}${cur2} so far${lvl9}, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far${lvl9}, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
-        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
+        { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
     }
     const marginDist = s2 => convDist(s2 === 'a' ? wda() : wdh(), s2 === 'a' ? wdh() : wda(), -1);
     if (/^(the )?(draw|tie)\b(?!\s*no bet)/i.test(shown) && !side(shown)) { // the draw itself ("Draw", "Draw 2nd half")
@@ -11684,7 +11686,7 @@ Answer with the JSON object described by the response format.`;
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
-      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
+      { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
   }
   /** The picks a saved prediction shows (confident ones, and safer lines standing in for coin flips), as [pick, isProp]. */
   const shownOf = pred => [...sorted(pred?.team_picks).show.map(t => [t, false]), ...sorted(pred?.player_props).show.map(t => [t, true])];
@@ -12151,6 +12153,7 @@ Answer with the JSON object described by the response format.`;
       let nb = t.gen ? null : newerBet(t, isProp, r0), [tt, rr] = nb || [t, r0]; // (1.28: the panel's own lines are priced as their own reading's — never by a newer reading's row)
       let st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt);
       if (!st && nb) { nb = null; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
+      if (st && st.nums && !st.nums.bk) try { st.nums.bk = bandKey(t, isProp, r0); } catch { /* no memory of its band */ } // (1.35: the line's likely range is held to what it showed — bandHold)
       if (st && !st.done && rr?.sport === 'soccer' && st.p > GOAL_CAP && needsGoal(tt, isProp, rr, cur.game, cur.liveBox)) st = { ...st, p: GOAL_CAP, capped: true };
       return st && nb ? { ...st, by: rr, c0: shownConf(tt) } : st; // (c0: the confidence of the row that priced it — the risk box measures from it)
     } catch (e) { noteOnce('Live tracker crashed', errLine(e)); return null; }
@@ -12180,9 +12183,29 @@ Answer with the JSON object described by the response format.`;
   function liveNumsHtml(n) {
     const proj = n.kind === 'margin' ? `${n.who ? `${n.who} ` : ''}${fmtSigned(n.have + n.more)}` : (n.have + n.more).toFixed(3);
     const head = `${esc(n.haveTxt)}, ${esc(n.needTxt)}${n.note ? ` · ${esc(n.note)}` : ''} · `;
-    if (!Number.isFinite(n.secs)) return `${head}${esc(n.leftTxt || '')} · projected <b class="lp">${esc(proj)}</b>${bandHtml(n)}`;
-    return `${head}<span class="lt" data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks ? 1 : 0}"><span class="lc">${clockTxt(n.secs)}</span> left · projected <b class="lp">${esc(proj)}</b></span>${bandHtml(n)}`;
+    // (1.35, ask 15: the projection coloured by how it stands against the pick's line — its margin over the room still normal from here — and
+    //  the time left by how much of the pick's stretch is still to play; tickLive keeps both as the clock runs: data-l / -dr / -u / -o)
+    const L = +n.line, hasL = n.line != null && n.line !== '' && Number.isFinite(L) && (n.dir === 'over' || n.dir === 'under'), u = hasL ? lineScale(n) : null;
+    const pc = hasL ? pjCls(n.have + n.more, L, n.dir, u) : '';
+    const ld = hasL ? ` data-l="${L}" data-dr="${n.dir}" data-u="${u}"` : '';
+    if (!Number.isFinite(n.secs)) return `${head}${esc(n.leftTxt || '')} · projected <b class="lp${pc ? ` ${pc}` : ''}">${esc(proj)}</b>${bandHtml(n)}`;
+    const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '';
+    return `${head}<span class="lt" data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-t="${n.ticks ? 1 : 0}"${tot ? ` data-o="${tot}"` : ''}${ld}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(n.secs)}</span> left · projected <b class="lp${pc ? ` ${pc}` : ''}">${esc(proj)}</b></span>${bandHtml(n)}`;
   }
+  /* 1.35 — colour on the live numbers (the user: "for live projections and time left , have that color coded"). The time left by the share
+   * of the pick's own stretch still to play (green half or more, yellow a quarter, orange a tenth, red the last tenth — tlCls); the
+   * projection by where it stands against the pick's line (pjCls): its margin past the line in the pick's direction against the room that is
+   * normal from here (the likely range's half-width at the read — lineScale — narrowed with the time left, as the range is): well past it
+   * green, past it lime / yellow, short of it orange, well short red; on the Projections tab (no line) against the reading's own number
+   * (refCls: 8%+ ahead of it green, 2%+ lime, 2%+ behind orange, 8%+ red, about the same no colour — numbers under 2 held to 2 units). The grade colours — never a %; display only. */
+  const tlCls = (left, tot) => { const r = Math.max(0, +left) / Math.max(1, +tot); return !(tot > 0) ? '' : r >= 0.5 ? 'g-a' : r >= 0.25 ? 'g-c' : r >= 0.1 ? 'g-d' : 'g-f'; };
+  /** The room a line's projection has from here: the half-width of its likely range at the read (the 10th to the 90th, so ±1.28 sd → one sd),
+   *  never under half a unit; without a range, a tenth of the line or 1. */
+  const lineScale = n => { const m = calmOf(n), b = m && m.b; const w = b ? (b[1] - b[0]) / 2 / BAND_Z : NaN; return Math.round(Math.max(0.5, Number.isFinite(w) && w > 0 ? w : Math.max(1, Math.abs(+n.line || 0) * 0.1)) * 1000) / 1000; };
+  const pjCls = (proj, L, dir, u) => { const m = dir === 'under' ? L - proj : proj - L, z = m / Math.max(0.25, u != null && u !== '' && Number.isFinite(+u) ? +u : 1); return !Number.isFinite(z) ? '' : z >= 1 ? 'g-a' : z >= 0.4 ? 'g-b' : z > 0 ? 'g-c' : z > -0.6 ? 'g-d' : 'g-f'; };
+  const refCls = (v, ref) => { if (v == null || v === '' || ref == null || ref === '' || !Number.isFinite(+v) || !Number.isFinite(+ref)) return ''; const d = (+v - +ref) / Math.max(2, Math.abs(+ref)); return d >= 0.08 ? 'g-a' : d >= 0.02 ? 'g-b' : d <= -0.08 ? 'g-f' : d <= -0.02 ? 'g-d' : ''; }; // (a small number is held to 2 units: 0.1 against 0.2 steals is a shade, not red)
+  /** A live line's key for the memory of its likely range: the game, the reading, the pick as shown. */
+  const bandKey = (t, isProp, rec) => `${cur.key}|${rec?.at ?? ''}|${isProp ? 'P' : 'T'}|${t.promoted ? 'A' : ''}|${shownText(t, isProp)}`;
   /* 1.29 — the calm band (the user: "live projections can jump up and down during games, scaring pre-game/live-game projected numbers … if
    * there's another feature in mind for that alone that would be an extra add-on if it doesn't clash with anything else"). A projection
    * crossing its line for a minute is mostly noise; what tells is how much room is normal from here. So each live line also says where its
@@ -12236,11 +12259,36 @@ Answer with the JSON object described by the response format.`;
   const calmN = n => ({ ...n, more: r4(+n.more || 0), spread: n.spread ? JSON.parse(JSON.stringify(n.spread, (k, v) => r4(v))) : null });
   /** The data a gauge ticks from (the line's own numbers at the read) — its line's band text ticks with it (the gauge's parent holds both). */
   const bandData = n => { const c = (typeof n.lvlCut === 'function' && n.lvlCut()) || {};
-    return ` data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"${c.lvc > 0 ? ` data-c="${c.lvc}"` : ''}${c.lvf > 0 ? ` data-f="${c.lvf}"` : ''}`; }; // (1.29 final review, round 3: a level line's lvc / lvf — trackPick0's lvlTick)
+    return `${n.bk ? ` data-bk="${esc(n.bk)}"` : ''} data-s="${n.secs}" data-h="${n.have}" data-m="${n.more}" data-k="${n.kind}" data-w="${esc(n.who || '')}" data-q="${esc(JSON.stringify(n.spread))}" data-t="${n.ticks && Number.isFinite(n.secs) ? 1 : 0}"${c.lvc > 0 ? ` data-c="${c.lvc}"` : ''}${c.lvf > 0 ? ` data-f="${c.lvf}"` : ''}`; }; // (1.29 final review, round 3: a level line's lvc / lvf — trackPick0's lvlTick)
   /** A line's numbers as the band and gauge use them, and its band at the read — worked out once for the line's text and its gauge (a
    *  football score's band convolves every scoring play to come: a few milliseconds). */
   const calmMemo = new WeakMap();
-  const calmOf = n0 => { if (!n0 || !n0.spread) return null; let m = calmMemo.get(n0); if (!m) { const n = calmN(n0); m = { n, b: bandOf(n, 1) }; calmMemo.set(n0, m); } return m.b ? m : null; };
+  const calmOf = n0 => { if (!n0 || !n0.spread) return null; let m = calmMemo.get(n0); if (!m) { const n = calmN(n0); m = { n, b: bandHold(n0.bk, n, bandOf(n, 1), +n.have + (+n.more || 0), +n.secs) }; calmMemo.set(n0, m); } return m.b ? m : null; };
+  /* 1.35 — the likely range only narrows (the user: "for the likely numbers have that live but dont make the range get wide all of a sudden it
+   * should already be well ranged just shrinking"). Each live line's range is the 10th to the 90th of its final number at the read; between
+   * reads it narrows with the time left (tickCalm), and at the next read it was worked out afresh from Real's new numbers — a score, a new
+   * box, a player off — and could come back wider. Now each line keeps the width it last showed (bandMem, by bandKey — the game, the
+   * reading, the pick; this tab), and a range worked out wider than that is drawn at that width, around the new projection, in the same
+   * proportions either side (a count never below what it has); a new reading starts its own. Only a moment with no more time left than
+   * the one the width was shown at is held to it: a clock put back by more than BAND_BACK seconds (an earlier moment drawn again, the
+   * officials putting time back) draws its own range. Display only: the pick's price, its projection and the gauge's line are as before. */
+  const bandMem = new Map(); // band key → { w: the width last shown, s: the time left it was shown at }
+  const BAND_BACK = 20;
+  function bandHold(bk, n, b, mean, left, keep = true) {
+    if (!b || !bk) return b;
+    const m0 = bandMem.get(bk), w0 = m0 ? m0.w : NaN, W = b[1] - b[0], back = m0 && Number.isFinite(+left) && Number.isFinite(m0.s) && +left > m0.s + BAND_BACK;
+    let out = b;
+    if (Number.isFinite(w0) && !back && W > w0 + 1e-9) {
+      const c = Number.isFinite(mean) ? Math.min(b[1], Math.max(b[0], mean)) : (b[0] + b[1]) / 2, f = w0 / Math.max(1e-9, W), whole = Number.isInteger(+n.have) && b.every(Number.isInteger);
+      const q = n.spread && n.spread.d === 'p' && +n.spread.q > 1 ? +n.spread.q : 1, h = +n.have; // (counted a lump at a time — hockey's minors of 2: the ends stay on what it has + whole lumps)
+      let lo = c - (c - b[0]) * f, hi = c + (b[1] - c) * f;
+      if (whole) { lo = h + q * Math.round((lo - h) / q); hi = lo + q * Math.floor(Math.min(hi - lo + q / 2, w0) / q); if (hi - lo > w0) hi = lo + q * Math.floor(w0 / q); } else { lo = Math.round(lo * 10) / 10; hi = Math.round(hi * 10) / 10; }
+      if (n.kind !== 'margin') { lo = Math.max(+n.have, lo); hi = Math.max(lo, hi); } else if (hi < lo) hi = lo;
+      out = [lo, hi];
+    }
+    if (keep) { bandMem.delete(bk); bandMem.set(bk, { w: out[1] - out[0], s: Number.isFinite(+left) ? +left : NaN }); if (bandMem.size > 600) bandMem.delete(bandMem.keys().next().value); } // (keep false: a look only — the hover card)
+    return out;
+  }
   /** " · likely 19–29" after the projection (liveNumsHtml; it moves with its line's gauge, gaugeHtml). */
   function bandHtml(n0) {
     const m = calmOf(n0); if (!m) return '';
@@ -12263,7 +12311,7 @@ Answer with the JSON object described by the response format.`;
    *  of a grade or a tone — 1.22; positions as fractions in custom properties, so nothing in it reads as a %). */
   function gaugeHtml(n0) {
     const m = calmOf(n0); if (!m) return '';
-    const { n, b } = m, [a, z] = gaugeScale(n, b), P = v => gaugeAt(v, a, z), L = +n.line, hasL = n.line != null && Number.isFinite(L), mar = n.kind === 'margin';
+    const { b } = m, n = { ...m.n, bk: n0.bk }, [a, z] = gaugeScale(n, b), P = v => gaugeAt(v, a, z), L = +n.line, hasL = n.line != null && Number.isFinite(L), mar = n.kind === 'margin';
     const lineTxt = !hasL ? '' : n.tick != null && n.tick !== '' ? String(n.tick) : mar ? bandSigned(Math.round(L * 100) / 100) : tickTxt(L); // (the tick's words: what the line is — trackPick0's nums.tick; a quarter line is never rounded)
     const pd = ` data-act="gz" data-l="${hasL ? gf(L) : ''}" data-dr="${esc(n.dir || '')}" data-ln="${esc(lineTxt)}" data-tw="${esc(mar && n.tickWhat ? n.tickWhat : '')}"${mar && n.tp ? ' data-tp="1"' : ''} data-ht="${esc(n.haveTxt || '')}" data-lf="${esc(n.leftTxt || '')}"`; // (1.29.1: what the card says when the pointer moves along the gauge — popHtml; no native title: the card says what each part is)
     return `<span class="lg"${bandData(n)} data-a="${gf(a)}" data-z="${gf(z)}"${pd} aria-hidden="true"><span class="lgr"><span class="lgb" style="--x:${gf(P(b[0]))};--w:${gf(P(b[1]) - P(b[0]))}"></span>${hasL ? `<span class="lgt" style="--x:${gf(P(L))}" data-n="${esc(lineTxt)}"></span>` : ''}<span class="lgd" style="--x:${gf(P(+n.have + (+n.more || 0)))}"></span></span></span>`;
@@ -12278,7 +12326,7 @@ Answer with the JSON object described by the response format.`;
       if (!k) { // (what the render drew is what is there: nothing is written until it changes)
         const d = el.dataset, v = el.parentElement?.querySelector('.lbv') || null, b = el.querySelector('.lgb'), dot = el.querySelector('.lgd'), pv = (e, p) => String(e?.style?.getPropertyValue?.(p) ?? '').trim();
         let sp = null; try { sp = JSON.parse(d.q || 'null'); } catch { /* none */ }
-        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null, c: +d.c || 0, f: +d.f || 0, lb: v ? v.parentElement || null : null, hid: false }; calmKids.set(el, k); }
+        k = { n: { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, bk: d.bk || '', s: +d.s, v, b, dot, a: +d.a, z: +d.z, rq: null, band: null, t: v ? v.textContent : null, bx: b ? `${pv(b, '--x')}|${pv(b, '--w')}` : null, dx: dot ? pv(dot, '--x') : null, c: +d.c || 0, f: +d.f || 0, lb: v ? v.parentElement || null : null, hid: false }; calmKids.set(el, k); }
       if (!k.n.spread || !Number.isFinite(k.s)) continue;
       const x = tickAt(k.s, k.n.have, k.n.more, run), r = k.s > 0 ? x.left / k.s : 0, step = k.n.spread.d === 'e' ? 200 : 500, rq = Math.round(r * step) / step; // (a score band of the low-scoring sports convolves its plays: worked out a little less often)
       // (1.29 final review, round 3: a level line past the point where a redraw's test would drop its band — lvc — shows none, as a redraw
@@ -12287,7 +12335,7 @@ Answer with the JSON object described by the response format.`;
       if (hide !== k.hid) { k.hid = hide; for (const e of [el, k.lb]) if (e && e.style) e.style.display = hide ? 'none' : ''; }
       if (hide) continue;
       const rb = Math.max(rq, k.f);
-      if (rb !== k.rq) { k.rq = rb; k.band = bandOf(k.n, rb); }
+      if (rb !== k.rq) { k.rq = rb; k.band = bandHold(k.bk, k.n, bandOf(k.n, rb), x.proj, k.s * rb); } // (1.35: never wider than it showed — bandHold)
       if (!k.band) continue;
       if (k.v) { const t = bandTxt(k.n, k.band); if (t !== k.t) { k.v.textContent = t; k.t = t; } }
       if (k.b && Number.isFinite(k.a) && Number.isFinite(k.z)) { const x0 = gaugeAt(k.band[0], k.a, k.z), w = gaugeAt(k.band[1], k.a, k.z) - x0, bx = `${gf(x0)}|${gf(w)}`; if (bx !== k.bx) { k.b.style.setProperty('--x', gf(x0)); k.b.style.setProperty('--w', gf(w)); k.bx = bx; } }
@@ -12373,7 +12421,7 @@ Answer with the JSON object described by the response format.`;
   function popHtml(g, k, alt = null) {
     const d = g.dataset; let sp = null; try { sp = JSON.parse(d.q || 'null'); } catch { /* none */ }
     const n = { have: +d.h, more: +d.m, kind: d.k, who: d.w, spread: sp }, mar = n.kind === 'margin', tick = k && k.x && d.t === '1';
-    const band = tick && k.band ? k.band : bandOf(n, 1), proj = tick ? k.x.proj : n.have + n.more, left = tick ? k.x.left : null;
+    const band = tick && k.band ? k.band : bandHold(d.bk || '', n, bandOf(n, 1), n.have + n.more, Number.isFinite(+d.s) ? +d.s : 0, false), proj = tick ? k.x.proj : n.have + n.more, left = tick ? k.x.left : null; // (1.35 review: the band as the gauge drew it — held)
     if (!band || !Number.isFinite(proj) || !Number.isFinite(n.have)) return '';
     const L = d.l !== '' && Number.isFinite(+d.l) ? +d.l : null, over = d.dr !== 'under', f1 = v => bandNum(Math.round(v * 10) / 10), who = n.who ? `${n.who} ` : '';
     const vTxt = v => (mar ? `${who}${bandSigned(Math.round(v * 10) / 10)}` : f1(v));
@@ -13501,7 +13549,13 @@ Answer with the JSON object described by the response format.`;
     const run = (c || zero) && tickBase ? Math.max(-12, tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
     for (const el of els) { // (1.28: the Projections tab can hold hundreds — each line's two children looked up once, and written only when their text changes)
       const d = el.dataset, x = tickAt(+d.s, +d.h, +d.m, run);
-      let kid = tickKids.get(el); if (!kid) { kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false }; tickKids.set(el, kid); }
+      let kid = tickKids.get(el); if (!kid) { const cl = e => (e && e.classList ? ['g-a', 'g-b', 'g-c', 'g-d', 'g-f'].find(z => e.classList.contains(z)) || '' : ''); kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false }; kid.tc = cl(kid.lc); kid.pc = cl(kid.lp); tickKids.set(el, kid); }
+      { // (1.35: the time left's colour and the projection's, as the clock runs — tlCls / pjCls / refCls)
+        const sw = (e, was, now) => { if (!e || !e.classList || was === now) return now; if (was) e.classList.remove(was); if (now) e.classList.add(now); return now; };
+        if (kid.lc && d.o) kid.tc = sw(kid.lc, kid.tc, tlCls(x.left, +d.o));
+        if (kid.lp && d.l != null && d.l !== '') kid.pc = sw(kid.lp, kid.pc, pjCls(x.proj, +d.l, d.dr, (+d.u || 1) * Math.sqrt(Math.max(0, Math.min(1, x.left / Math.max(1, +d.s))))));
+        else if (kid.lp && d.r != null && d.r !== '') kid.pc = sw(kid.lp, kid.pc, refCls(x.proj, +d.r));
+      }
       if (kid.lc) { const t = clockTxt(x.left); if (t !== kid.c) { kid.lc.textContent = t; kid.c = t; } if (kid.s !== stp) { if (kid.lc.classList) kid.lc.classList.toggle('stp', stp); setTip(kid.lc, stp ? 'clock stopped' : ''); kid.s = stp; } }
       if (kid.lp) { const t = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(x.proj)}` : x.proj.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 3); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } } // (data-d: the decimals — the picks' lines 3, the Projections tab's 1)
     }
@@ -13570,8 +13624,11 @@ Answer with the JSON object described by the response format.`;
   function projLive(rec, p = rec?.pred) {
     const g = cur.game, sport = rec?.sport, names = namesOf(rec);
     if (!g || !p || !sport || INDIVIDUAL.has(sport) || !p.projected_points) return null;
-    const final = playedOut(g);
-    if (final ? !(cur.finalBox === cur.key && (boxReal(cur.liveTeamBox) || boxReal(cur.liveBox))) : !isLive(g)) return null; // (after the final: only with Real's final box)
+    const final = playedOut(g), fbox = final && cur.finalBox === cur.key;
+    if (final && !fbox && !(cur.finalBoxFor !== cur.watch?.id || cur.finalBoxWait === cur.key)) return null; // (1.35 review: no final box to come — its read failed and was given up — the tab as read, as 1.34 had it)
+    // (1.35: after the final, Real's final box — and until it is read, a few seconds after the final (endWatch), Real's last live box, said
+    //  so: the tab no longer falls back to the reading's own numbers once the game is over)
+    if (final ? !(boxReal(cur.liveTeamBox) || boxReal(cur.liveBox)) : !isLive(g)) return null;
     const B = final ? null : liveBase(rec, g, { stop: et => et }); // (soccer's extra time, a bare 0:00, the game behind the reading: as before)
     if (!final && !B) return null;
     const num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = sport === 'soccer' ? goalCurve : x => x;
@@ -13582,10 +13639,11 @@ Answer with the JSON object described by the response format.`;
     const eNow = final || B.inOT || B.otNext || B.settled ? 1 : 1 - B.fNow, eAt = final ? 1 : 1 - B.f0;
     const brk = !final && !!PERIOD_MIN[sport] && periodLeft(g, sport) == null; // (a break: half-time, "End 1st" — the next part hasn't started)
     // the legend: the time left of the game, running with Real's clock — held at a break; baseball has innings, not a clock
-    let legend = '<div class="dim small msg">Final — actual (projected)</div>';
+    let legend = fbox ? '<div class="dim small msg">Final — actual (projected)</div>' : '<div class="dim small msg">Final — actual (projected), from Real\'s last live box · its final box is read in a moment</div>';
     if (!final) {
       const sx = B.secs;
-      const when = B.settled ? esc(String(g.periodName || 'regulation over')) : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"><span class="lc">${clockTxt(sx)}</span> left</span>`;
+      const tot = B.regMin ? Math.max(B.regMin * 60, Number.isFinite(sx) ? sx : 0) : null, tc = tot && Number.isFinite(sx) ? tlCls(sx, tot) : ''; // (1.35: the time left coloured by the game's share still to play)
+      const when = B.settled ? esc(String(g.periodName || 'regulation over')) : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${tc ? `<span class="${tc}">${clockTxt(sx)}</span>` : clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(sx)}</span> left</span>`;
       legend = `<div class="dim small msg">Live — now › projected · ${when}${fresh ? '' : ' · the box numbers wait for Real\'s next box'}</div>`;
     }
     // the score by part: what each part played came to, the part being played now › projected (its own clock), the parts to come as read
@@ -13684,15 +13742,16 @@ Answer with the JSON object described by the response format.`;
       const more = L.gone || B.settled ? 0 : Math.max(0, proj - c0) * B.k * L.hurtF;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt };
     };
-    return { final, fresh, legend, part, fin, team, pl };
+    return { final, fbox, fresh, legend, part, fin, team, pl };
   }
   /** "15.4": where a number is projected to end — running with Real's clock (tickLive, `d` decimals) while there is time left; plain: the
    *  player tables' weight, not bold. */
-  const projNumHtml = (have, more, secs, ticks = true, d = 1, plain = false) => {
+  const projNumHtml = (have, more, secs, ticks = true, d = 1, plain = false, ref = null) => {
     const h = +have, m = Math.max(0, +more || 0), v = h + m;
     if (!Number.isFinite(h) || !Number.isFinite(v)) return '';
-    const inner = plain ? `<span class="lp pv">${v.toFixed(d)}</span>` : `<b class="lp">${v.toFixed(d)}</b>`;
-    return ticks && Number.isFinite(secs) && secs > 0 ? `<span class="lt" data-s="${secs}" data-h="${h}" data-m="${+m.toFixed(4)}" data-t="1" data-d="${d}">${inner}</span>` : inner;
+    const rc = ref != null && ref !== '' && Number.isFinite(+ref) ? refCls(v, +ref) : null; // (1.35: against the reading's own number — refCls)
+    const inner = plain ? `<span class="lp pv${rc ? ` ${rc}` : ''}">${v.toFixed(d)}</span>` : `<b class="lp${rc ? ` ${rc}` : ''}">${v.toFixed(d)}</b>`;
+    return ticks && Number.isFinite(secs) && secs > 0 ? `<span class="lt" data-s="${secs}" data-h="${h}" data-m="${+m.toFixed(4)}" data-t="1" data-d="${d}"${rc != null ? ` data-r="${+ref}"` : ''}>${inner}</span>` : inner;
   };
   /** 1.28 — the reading's own chance of a yes/no question, as the side it leans and how sure, in the grade's colour: P(yes) 6 → "No 94%"
    *  (the reading's chance of yes in the title); exactly 50: "50%". */
@@ -13714,7 +13773,7 @@ Answer with the JSON object described by the response format.`;
   function gameProjHtml(p, rec, lv = projLive(rec, p)) {
     const names = namesOf(rec), an = names?.a?.[0] || 'Away', hn = names?.h?.[0] || 'Home', out = [];
     const r1 = v => { const x = Math.round(+v * 10) / 10; return Number.isFinite(x) ? String(x) : ''; };
-    const nowTd = (have, more, secs, title) => `<td title="${esc(title)}">${esc(r1(have))} › ${projNumHtml(have, more, secs)}</td>`; // "8 › 15.4"
+    const nowTd = (have, more, secs, title, ref = null) => `<td title="${esc(title)}">${esc(r1(have))} › ${projNumHtml(have, more, secs, true, 1, false, ref)}</td>`; // "8 › 15.4" (1.35: coloured against the reading's own number, ref)
     const gotTd = (got, read, title) => `<td title="${esc(title)}"><b>${esc(r1(got))}</b> <span class="dim">(${esc(r1(read))})</span></td>`; // after the final: "16 (15.2)"
     const pp = (p.period_points || []).filter(x => x && x.period && (Number.isFinite(+x.away) || Number.isFinite(+x.home))).slice(0, 12);
     if (pp.length && !lv) out.push(`<div class="tbl"><table><thead><tr><th>Score by part</th>${pp.map(x => `<th>${esc(x.period)}</th>`).join('')}<th>Final</th></tr></thead><tbody>${[['away', an], ['home', hn]].map(([k, nm]) => `<tr><td>${esc(nm)}</td>${pp.map(x => `<td>${esc(r1(x[k]))}</td>`).join('')}<td><b>${esc(r1(p.projected_points?.[k]))}</b></td></tr>`).join('')}</tbody></table></div>`);
@@ -13722,13 +13781,13 @@ Answer with the JSON object described by the response format.`;
       const td = (x, k, i) => {
         const v = lv.part(x), read = r1(x[k]);
         if (v?.state === 'done') return `<td${read ? ` title="the reading: ${esc(read)}"` : ''}><b>${esc(r1(v.got[i]))}</b></td>`;
-        if (v?.state === 'live' && v.more[i] != null) return nowTd(v.have[i], v.more[i], v.secs, `the reading: ${read}`);
+        if (v?.state === 'live' && v.more[i] != null) return nowTd(v.have[i], v.more[i], v.secs, `the reading: ${read}`, x[k]);
         return `<td>${esc(read)}</td>`;
       };
       const fin = (k, i) => {
         const read = r1(p.projected_points?.[k]), f = lv.fin;
         if (f.got) return gotTd(f.got[i], read, `the reading: ${read}`);
-        return Number.isFinite(f.more[i]) ? nowTd(f.have[i], f.more[i], f.secs, `the reading: ${read} — the parts may not add up to it exactly`) : `<td><b>${esc(read)}</b></td>`;
+        return Number.isFinite(f.more[i]) ? nowTd(f.have[i], f.more[i], f.secs, `the reading: ${read} — the parts may not add up to it exactly`, p.projected_points?.[k]) : `<td><b>${esc(read)}</b></td>`;
       };
       out.push(`<div class="tbl"><table><thead><tr><th>Score by part</th>${pp.map(x => `<th>${lv.part(x)?.state === 'live' ? '● ' : ''}${esc(x.period)}</th>`).join('')}<th>Final</th></tr></thead><tbody>${[['away', an], ['home', hn]].map(([k, nm], i) => `<tr><td>${esc(nm)}</td>${pp.map(x => td(x, k, i)).join('')}${fin(k, i)}</tr>`).join('')}</tbody></table></div>`);
     }
@@ -13740,8 +13799,8 @@ Answer with the JSON object described by the response format.`;
         if (!x) return '<td></td>';
         const v = lv.team(x), t = `the reading: ${r1(x.value)}${rng(x) ? `, ${rng(x)}` : ''}`;
         if (v?.got != null) return gotTd(v.got, x.value, t);
-        if (v?.have != null) return nowTd(v.have, v.more, v.secs, t);
-        return `<td class="dim" title="${v?.none === 'box' ? 'Real&#39;s live box isn&#39;t read yet' : v?.none === 'old' ? 'waiting for Real&#39;s next box (the last one read is over two minutes old)' : v?.none === 'moment' ? 'as read — this reading was saved without Real&#39;s box at its moment, so what is still to come can&#39;t be counted from it' : `Real&#39;s ${lv.final ? 'final' : 'live'} box doesn&#39;t count this`}">${esc(r1(x.value))}</td>`;
+        if (v?.have != null) return nowTd(v.have, v.more, v.secs, t, x.value);
+        return `<td class="dim" title="${v?.none === 'box' ? 'Real&#39;s live box isn&#39;t read yet' : v?.none === 'old' ? 'waiting for Real&#39;s next box (the last one read is over two minutes old)' : v?.none === 'moment' ? 'as read — this reading was saved without Real&#39;s box at its moment, so what is still to come can&#39;t be counted from it' : `Real&#39;s ${lv.fbox ? 'final' : lv.final ? 'last live' : 'live'} box doesn&#39;t count this`}">${esc(r1(x.value))}</td>`;
       };
       const both = (a, h) => {
         if (!(a && h)) return '<td></td>';
@@ -13749,7 +13808,7 @@ Answer with the JSON object described by the response format.`;
         if (!lv) return `<td>${esc(r1(sum))}</td>`;
         const va = lv.team(a), vh = lv.team(h);
         if (va?.got != null && vh?.got != null) return gotTd(va.got + vh.got, sum, `the reading: ${r1(sum)}`);
-        if (va?.have != null && vh?.have != null) return nowTd(va.have + vh.have, va.more + vh.more, va.secs, `the reading: ${r1(sum)}`);
+        if (va?.have != null && vh?.have != null) return nowTd(va.have + vh.have, va.more + vh.more, va.secs, `the reading: ${r1(sum)}`, sum);
         return `<td class="dim">${esc(r1(sum))}</td>`;
       };
       const rows = stats.map(st => { const a = of(st, 'a'), h = of(st, 'h'); return a || h ? `<tr><td>${esc(st)}</td>${cell(a)}${cell(h)}${both(a, h)}</tr>` : ''; }).join('');
@@ -15851,7 +15910,7 @@ Answer with the JSON object described by the response format.`;
    *  end: won (every leg), lost (any leg), reduced (no loss, a push or void, the rest won), open. → null before the game. */
   function sgpTrack(rec, refs) {
     const g = cur.game; if (!g || !rec || !(isLive(g) || playedOut(g))) return null;
-    const legs = refs.map(ref => { const x = sgpRow(rec, ref); let st = null; try { st = x ? trackPick(x[0], x[1], rec, g, cur.liveBox) : null; } catch { st = null; } return { ref, st, done: st?.done || null }; });
+    const legs = refs.map(ref => { const x = sgpRow(rec, ref); let st = null; try { st = x ? trackPick(x[0], x[1], rec, g, cur.liveBox) : null; } catch { st = null; } if (st && st.nums && !st.nums.bk) st.nums.bk = 'sgp|' + bandKey(x[0], x[1], rec); return { ref, st, done: st?.done || null }; }); // (1.35 review: the leg to watch's likely range only shrinks, as every other live line's — its own key)
     const won = legs.filter(l => l.done === 'won').length, lost = legs.filter(l => l.done === 'lost'), red = legs.filter(l => l.done === 'push' || l.done === 'void');
     const done = lost.length ? 'lost' : won === legs.length ? 'won' : red.length && won + red.length === legs.length ? 'reduced' : null;
     let watch = null; if (!done && !playedOut(g)) for (const l of legs) if (!l.done && l.st && (!watch || (+l.st.p || 0) < (+watch.st.p || 0))) watch = l;
@@ -16209,13 +16268,13 @@ Answer with the JSON object described by the response format.`;
         const v = lv ? lv.pl(x, c, v0) : null;
         if (!v) return `<td${tip(v0)}>${esc(cell(v0))}</td>`;
         if (v.got != null) return `<td title="projected ${esc(cell(v0))}${lik(v0)}"><b>${esc(v.nowTxt)}</b></td>`;
-        return `<td title="has ${esc(v.nowTxt)} now${v.gone ? ` · ${esc(v.gone)}` : ''} · the reading: ${esc(cell(v0))}${lik(v0)}">${projNumHtml(v.have, v.more, v.secs, v.ticks, 1, true)}${v0.att != null && Number.isFinite(+v0.att) ? `/${esc(r1(v0.att))}` : ''}</td>`;
+        return `<td title="has ${esc(v.nowTxt)} now${v.gone ? ` · ${esc(v.gone)}` : ''} · the reading: ${esc(cell(v0))}${lik(v0)}">${projNumHtml(v.have, v.more, v.secs, v.ticks, 1, true, v0?.value)}${v0.att != null && Number.isFinite(+v0.att) ? `/${esc(r1(v0.att))}` : ''}</td>`;
       };
       // …and, opened under him, each of those numbers in words: "PTS: has 14 · projected 26.7"
       const plWords = (x, cols, st) => { if (!lv) return '';
         const ws = cols.map(c => { const v = lv.pl(x, c, st[c]), made = st[c]?.att != null && Number.isFinite(+st[c].att) ? ' made' : '';
           return !v ? '' : `<div class="pp"><span class="mk">${esc(c)}:</span><span>${v.got != null ? `finished with ${esc(v.nowTxt)} · projected ${esc(cell(st[c]))}` : `has ${esc(v.nowTxt)}${v.gone ? ` · ${esc(v.gone)}` : ''} · projected ${projNumHtml(v.have, v.more, v.secs, v.ticks, 1)}${made}`}</span></div>`; }).join('');
-        return ws ? `<div class="dim small">${lv.final ? 'From Real\'s final box:' : 'Live, from Real\'s box:'}</div>${ws}` : ''; };
+        return ws ? `<div class="dim small">${lv.fbox ? 'From Real\'s final box:' : lv.final ? 'From Real\'s last live box (its final box is read in a moment):' : 'Live, from Real\'s box:'}</div>${ws}` : ''; };
       // one table per kind of line (e.g. outfield players and keepers), each with every column that line has
       const lines = (p.statLines || []).filter(l => l.length), lineOf = pl => { const ks = Object.keys(full(pl)); if (!lines.length) return 0; let best = 0, bs = -1; lines.forEach((l, i) => { const sc = ks.filter(k => l.includes(k)).length - 0.01 * l.length; if (sc > bs) { bs = sc; best = i; } }); return best; };
       const groups = [...new Set(list.map(lineOf))].sort((a, b) => a - b);
@@ -16305,7 +16364,7 @@ Answer with the JSON object described by the response format.`;
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
     const quiet = workQuiet(TP.show.length + PP.show.length);
-    const working = quiet ? '' : cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
+    const working = quiet ? '' : cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
     return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${quiet ? workChip() : ''}${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
       ${body}
@@ -16483,6 +16542,64 @@ Answer with the JSON object described by the response format.`;
   const leadTxt = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return h ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`; };
   const deepNow = () => (cur.phase === 'busy' && runMine(curRun) && curRun.plan && curRun.plan.deep && cur.stages && cur.stages.key === cur.key ? cur.stages : null);
   const elapsedHtml = t0 => `<span data-elapsed="${+t0}">${mmss(Date.now() - t0)}</span>`;
+  /* 1.35 — how long a reading has left (the user: "when it is reading can it give a live estimated finishing time instead of saying usually
+   * 20-60 seconds"). Each reading this tab makes on its own (run()) times its stages — Real's data, Claude's reading, the check (deep only),
+   * the picks — and keeps the last RT_KEEP of each kind of reading (pre-game standard, deep, in-game) in Tampermonkey storage (`readTimes`:
+   * durations only); one paused or cut off is not kept. While one is made, the wait screen and the working line say "about 0:42 left · ready
+   * ~3:41 PM": the usual time of each stage still to come (the median of the last ones — three at least — else RT_DEF), less what the
+   * stage under way has run (paused time left out); past it, "finishing — a little longer than usual". Counted down once a second
+   * (etaTick, [data-eta]). Display only. */
+  const RT_KEEP = 15, RT_ORDER = ['real', 'read', 'check', 'picks'];
+  const RT_DEF = { std: { real: 12000, read: 30000, picks: 18000 }, live: { real: 6000, read: 25000, picks: 15000 }, deep: { real: 150000, read: 540000, check: 90000, picks: 150000 } };
+  const rtModeOf = (plan, kind) => (plan && plan.deep ? 'deep' : kind && kind !== 'pre' ? 'live' : 'std');
+  const rtLoad = () => { const v = gv('readTimes', null); return v && typeof v === 'object' && v.s && typeof v.s === 'object' ? v : { v: 1, s: {} }; };
+  const rtMed = xs => { const a = (xs || []).filter(x => Number.isFinite(x) && x > 0).sort((p, q) => p - q); return a.length >= 3 ? a[Math.floor(a.length / 2)] : null; };
+  /** A stage's usual time for a kind of reading (ms). */
+  const rtUsual = (mode, k, R = rtLoad()) => rtMed(R.s[`${mode}:${k}`]) ?? (RT_DEF[mode] || RT_DEF.std)[k] ?? 0;
+  /** tm: { start, cur, at: { stage: [from, to] }, skip: { check }, pausedMs } → the stage moves on (as stageGo, times only). */
+  function tmGo(tm, k, x = {}) {
+    if (!tm) return;
+    if (x.skip) { tm.skip[k] = true; return; }
+    const now = Date.now();
+    if (k !== tm.cur) { if (tm.cur && tm.at[tm.cur] && !tm.at[tm.cur][1]) tm.at[tm.cur][1] = now; if (!tm.at[k]) tm.at[k] = [now, 0]; tm.cur = k; tm.pausedIn = 0; }
+  }
+  /** A reading done: each stage's time kept for its kind (not when it was paused, cancelled or ran into a retry). */
+  function rtSave(tm, mode) {
+    try {
+      if (!tm || tm.paused || !RT_DEF[mode]) return;
+      const now = Date.now(); if (tm.cur && tm.at[tm.cur] && !tm.at[tm.cur][1]) tm.at[tm.cur][1] = now;
+      const R = rtLoad();
+      for (const k of RT_ORDER) { const a = tm.at[k]; if (!a || !(a[1] > a[0])) continue; const key = `${mode}:${k}`, xs = Array.isArray(R.s[key]) ? R.s[key] : []; xs.push(a[1] - a[0]); R.s[key] = xs.slice(-RT_KEEP); }
+      gs('readTimes', R);
+    } catch { /* only the estimate's history */ }
+  }
+  /** What is left of a reading under way (ms) and when it should be ready, from its stages so far and the usual times. */
+  function rtEst(tm, mode, now = Date.now(), R = rtLoad()) {
+    if (!tm || !tm.cur) return null;
+    const order = RT_ORDER.filter(k => (k !== 'check' || mode === 'deep') && !tm.skip[k]), i = order.indexOf(tm.cur);
+    if (i < 0) return null;
+    const a = tm.at[tm.cur], ran = a ? Math.max(0, now - a[0] - (tm.pausedIn || 0)) : 0, usual = rtUsual(mode, tm.cur, R);
+    let left = Math.max(usual - ran, 0), over = ran > usual;
+    if (over) left = Math.max(3000, usual * 0.15);
+    for (const k of order.slice(i + 1)) left += rtUsual(mode, k, R);
+    return { left, at: now + left, over: over && i === order.length - 1 };
+  }
+  const rtClock = t => { try { return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+  const etaTxt = (e, paused) => (paused ? 'paused' : !e ? '' : e.over ? 'finishing — a little longer than usual' : `about ${mmss(Math.ceil(e.left / 1000) * 1000)} left · ready ~${rtClock(e.at)}`);
+  /** The countdown of the run on screen ('' when there is none). */
+  const etaHtml = r => { if (!r || !r.tm) return ''; const mode = rtModeOf(r.plan, r.kind || r.group), t = etaTxt(rtEst(r.tm, mode), r.paused); return t ? `<span data-eta="${esc(r.key)}">${esc(t)}</span>` : ''; };
+  let etaT = 0;
+  /** The countdowns, once a second while a reading is made in this tab ([data-eta] spans' text only). */
+  function etaTick() {
+    if (etaT) return;
+    etaT = setInterval(() => {
+      try {
+        const els = ui && ui.body ? [...ui.body.querySelectorAll('[data-eta]')] : [];
+        if (!els.length && cur.phase !== 'busy') { clearInterval(etaT); etaT = 0; return; }
+        for (const el of els) { const r = fgRuns.get(el.getAttribute('data-eta'))?.run; if (!r) continue; const v = etaTxt(rtEst(r.tm, rtModeOf(r.plan, r.kind || r.group)), r.paused); if (v && el.textContent !== v) el.textContent = v; }
+      } catch { /* drawn at the next render */ }
+    }, 1000) || 0;
+  }
   function stageGo(st, k, x = {}) {
     if (!st) return;
     const now = Date.now();
@@ -16511,9 +16628,9 @@ Answer with the JSON object described by the response format.`;
   /** How long until the game starts, from its start (st.tip — never frozen at the plan's lead), patched in place by deepTick ([data-until]). */
   const untilHtml = st => (st.tip ? `<span data-until="${+st.tip}">${esc(leadTxt(st.tip - Date.now()))}</span>` : esc(leadTxt(st.lead)));
   /** The wait body of a deep pre-game reading made with nothing on screen yet. */
-  const deepWaitHtml = st => `<div class="wait"><i></i><div><div>Deep pre-game reading — the game starts in ${untilHtml(st)}, so the panel takes its time.</div>${deepStagesHtml(st)}${st.cur === 'real' && cur.step ? `<div class="small dim">${esc(stepTxt())}…</div>` : ''}<div class="small dim">Usually 6–15 minutes. Moving to another game is fine — the reading carries on in this tab (the tray at the bottom left lists it, with Pause and Cancel). Closing or reloading the tab stops it.</div></div></div>`;
+  const deepWaitHtml = st => `<div class="wait"><i></i><div><div>Deep pre-game reading — the game starts in ${untilHtml(st)}, so the panel takes its time.</div>${deepStagesHtml(st)}${st.cur === 'real' && cur.step ? `<div class="small dim">${esc(stepTxt())}…</div>` : ''}<div class="small dim">${runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)}.` : 'Usually 6–15 minutes.'} Moving to another game is fine — the reading carries on in this tab (the tray at the bottom left lists it, with Pause and Cancel). Closing or reloading the tab stops it.</div></div></div>`;
   /** The working line over a reading on screen while a deep one is made. */
-  const deepWorkHtml = st => `<div class="working"><i></i><span>${pausedTag()}Deep pre-game reading · ${elapsedHtml(st.start)} · ${esc(STAGE_NOW[st.cur] || 'Working')}… <span class="dim">this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`;
+  const deepWorkHtml = st => `<div class="working"><i></i><span>${pausedTag()}Deep pre-game reading · ${elapsedHtml(st.start)} · ${esc(STAGE_NOW[st.cur] || 'Working')}… <span class="dim">${runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`;
   let deepT = 0;
   /** The stage clocks, once a second while a deep reading is made in this tab (only the [data-elapsed] spans' text). */
   function deepTick() {
@@ -16593,6 +16710,7 @@ Answer with the JSON object described by the response format.`;
   }
 
   function render() {
+    try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
     try {
       const txt = ui && ui.body ? ui.body.textContent || '' : '', m = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/.exec(txt);
@@ -16660,7 +16778,7 @@ Answer with the JSON object described by the response format.`;
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`, flSame = flK === flipKey && !!cur.data && (view.tab === 'team' || view.tab === 'props'); flipKey = flK;
     if (flSame) flipBefore(); else flipRects = null;
     if (cur.phase === 'busy' && cur.data && view.open) { ui.body.innerHTML = predHtml(); findDrew = true; } // a fresh read is on its way: what you have stays up, still tracked live
-    else if (cur.phase === 'busy') ui.body.innerHTML = (deepNow() && !cur.waitSign ? deepWaitHtml(deepNow()) : `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`)
+    else if (cur.phase === 'busy') ui.body.innerHTML = (deepNow() && !cur.waitSign ? deepWaitHtml(deepNow()) : `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : `Reading Real's data, then asking Claude${runMine(curRun) && etaHtml(curRun) ? ` · ${etaHtml(curRun)}` : '. Usually 20–60 seconds.'}`}</div></div></div>`)
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
@@ -16673,6 +16791,7 @@ Answer with the JSON object described by the response format.`;
     if (flipRects) flipAfter();
     try { startTick(); } catch { /* the live lines just don't run between reads */ }
     if (deepNow()) deepTick(); // (1.28: a deep reading's stage clocks)
+    if (cur.phase === 'busy') etaTick(); // (1.35: how long the reading has left)
   }
 
   /** 1.34 — the buttons on top (the user: "Put the buttons on top of the panel not on the bottom so you dont have to scroll for it"): a
@@ -17054,6 +17173,13 @@ Answer with the JSON object described by the response format.`;
   /** (1.28) The reading being made in this tab — what Cancel stops: { my (its runToken), key, ck, force, group (its stage, for the
    *  declined automatic readings), ctl (its AbortController: Real's reads and Claude's calls) }. Cleared when the run ends. */
   let curRun = null;
+  /* (1.35 review) Real's final box not read (a 5xx, the 25 s limit, 429s, no sign-in): the next live check (or the final's wrap-up) tries again —
+   * twice more a game; after that the Projections tab goes back to the reading's own numbers (it no longer says the final box comes). */
+  let finalTries = { key: '', n: 0 };
+  function finalMiss(key, id) {
+    if (finalTries.key !== key) finalTries = { key, n: 0 };
+    if (++finalTries.n < 3 && cur.key === key && cur.finalBoxFor === id && cur.finalBox !== key) cur.finalBoxFor = null;
+  }
   /** (1.28 final) This tab's readings at their Claude steps, by game — { run (its curRun record), stages } — while they last: coming back to
    *  a game whose reading is still with Claude follows that one (run() takes it up again) instead of making a second. A run taken up again
    *  carries `adopted` (the runToken of the look that took it up): the working line, its stage list and Cancel are its own then (runMine). */
@@ -17104,6 +17230,7 @@ Answer with the JSON object described by the response format.`;
       if (!newer0 && cur.key === myKey) rsRead(was0, game); // (round 4: a take-back this read sees first)
       if (view.overAtOpen == null && cur.key === myKey) view.overAtOpen = isEnded(game); // (1.28: the first look since the game was opened — over then: its pre-game reading first; ending later keeps what's on screen)
       settleOpen(myKey, game); // (1.28 review: a reading cancelled before its stage was known is that stage's now)
+      if (!isEnded(game) && cur.key === myKey && cur.finalBoxFor === target.id) { cur.finalBoxFor = null; if (cur.finalBox === myKey) cur.finalBox = null; } // (1.35 review: on again after a stop — its real end is wrapped up, its final box read, when it comes)
       if (!isEnded(game)) for (const [sl, v] of Object.entries(cur.preds)) { // on again after a stop (a postponed game under the same id, a suspension over): read afresh
         if (v?.graded?.void) { cur.preds[sl] = null; predsThen[sl] = null; try { GM_deleteValue(ck + SLOT_KEYS[sl]); } catch { /* left to be replaced */ } } // (a reading of the game that "wasn't played")
         else if (v?.ended && !v.graded) { v.ended = false; patchSaved(ck + SLOT_KEYS[sl], { ended: false }); }
@@ -17116,12 +17243,14 @@ Answer with the JSON object described by the response format.`;
         const firstEnd = cur.finalBoxFor !== target.id;
         cur.finalBoxFor = target.id; // (the live check wraps a game up only once)
         if (firstEnd && cur.phase === 'done' && playedOut(game) && !INDIVIDUAL.has(target.sport)) { // the final box, read once: every card then shows how its pick finished
+          cur.finalBoxWait = myKey; // (1.35 review: the Projections tab shows Real's last live box as the final only while this read is to come or under way)
           realGetRaw(`/games/${target.id}/sport/${target.sport}/stats`).then(st => {
             if (st) try { settleGame(target.sport, target.id, game, st, !!game.isPostProcessed); } catch { /* the settle round tries again */ } // (1.30: every reading of it settled on this box — no other request)
+            if (!st) finalMiss(myKey, target.id);
             if (!st || !cur.watch || cur.watch.id !== target.id) return;
             if (st.playerBoxScores) cur.liveBox = st.playerBoxScores; if (st.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores;
             cur.boxAt = Date.now(); cur.finalBox = `${target.sport}:${target.id}`; render(); // (1.28: the Projections tab shows the actual numbers once this box is in — projLive)
-          }).catch(() => { /* the cards keep the last live numbers */ });
+          }).catch(() => { finalMiss(myKey, target.id); /* the cards keep the last live numbers */ }).finally(() => { if (cur.finalBoxWait === myKey) { cur.finalBoxWait = null; if (cur.key === myKey && cur.finalBox !== myKey && host && !view.settings) render(); } });
         }
         for (const [sl, v] of Object.entries(cur.preds)) if (v && (v.gradeGaveUp || v.realFails) && !v.graded) { v.gradeGaveUp = null; v.realFails = 0; patchSaved(ck + SLOT_KEYS[sl], { gradeGaveUp: null, realFails: 0 }); } // Real answers for it again
         if (settings.learn && settings.apiKey && playedOut(game)) { // review it once Real's final numbers have settled, rather than at the next background round (not a game stopped or called off)
@@ -17200,6 +17329,7 @@ Answer with the JSON object described by the response format.`;
       if (curRun && curRun.my === my) curRun.plan = plan;
       const st = plan.deep ? (myStages = cur.stages = { key: myKey, lead: plan.lead, tip: Date.parse(game.dateTime || '') || Date.now() + (+plan.lead || 0), start: Date.now(), cur: null, at: {}, reads: 0, skip: {}, more: false, retry: null }) : null;
       if (st) stageGo(st, 'real');
+      meRun.tm = { start: Date.now(), cur: null, at: {}, skip: {}, pausedIn: 0 }; tmGo(meRun.tm, 'real'); // (1.35: every reading's stages timed — etaHtml)
       if (!force && !atHalf && !opts.rerun) { // wait until you've settled on this game before reading ~50 things from Real
         cur.step = 'Getting ready'; if (!had) render();
         await sleep(2500);
@@ -17236,7 +17366,7 @@ Answer with the JSON object described by the response format.`;
       // (1.30) at most two of this tab's readings with Claude at once: one made off screen waits its turn here (the game on screen's never
       // does), then reads the moment as below — an in-game reading Claude can't take now would fail (in-game calls are never retried)
       while (!scr() && claudeAhead(meRun) >= 2) {
-        meRun.step = 'Waiting — two other readings are with Claude'; trayDraw();
+        meRun.step = 'Waiting — two other readings are with Claude'; trayDraw(); if (meRun.tm) meRun.tm.paused = true; // (1.35 review: a wait for Claude's turn is no usual time)
         await sleep(1500);
         if (signal.aborted) throw cancelErr();
       }
@@ -17311,7 +17441,7 @@ Answer with the JSON object described by the response format.`;
         if ([...new Set([kind0 || kind, kind])].some(newer) || (kind === 'half' && kind0 !== 'half' && !halfCovered(predsThen) && halfCovered(loadPreds(ck)))) { meRun.endWhy = 'a reading of it was saved meanwhile in another tab'; if (scr()) { cur.preds = loadPreds(ck); if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); } if (kind === 'pre') bgKick(); return; }
       }
       meRun.claude = true; if (scr()) meRun.step = cur.step; // (1.28: Claude's steps — the background reader's reads no longer wait for this run)
-      const stNow = plan.deep ? myStages : null, onStage = stNow ? (k, x) => { stageGo(stNow, k, x); trayDraw(); if (scr()) render(); } : undefined;
+      const stNow = plan.deep ? myStages : null, onStage = (k, x) => { tmGo(meRun.tm, k, x); if (x && x.retry && meRun.tm) meRun.tm.paused = true; if (stNow) { stageGo(stNow, k, x); trayDraw(); if (scr()) render(); } }; // (1.35: every reading's stages timed; a retry's wait is no usual time — not kept)
       fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
@@ -17319,6 +17449,7 @@ Answer with the JSON object described by the response format.`;
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
+      if (meRun.tm && !meRun.pauses) rtSave(meRun.tm, rtModeOf(plan, kind)); // (1.35: its stages' times — the next reading's estimate)
       // (1.29: any in-game reading saved — opened, Refresh, the halftime look — starts the 3-minute spacing of automatic updates from its save;
       //  1.30: the spacing of its own game — one saved off screen holds the game on screen's back no more, and opening its game takes it up)
       if (liveG) { autoAt.set(myKey, Date.now()); if (cur.key === myKey) lastAutoRun = Date.now(); }
@@ -17406,7 +17537,7 @@ Answer with the JSON object described by the response format.`;
   }
   function resumeRead(r) {
     if (!r || !r.paused) return;
-    r.paused = false; r.pausedMs = (r.pausedMs || 0) + (Date.now() - (+r.pausedAt || Date.now())); clearTimeout(r.pauseT);
+    r.paused = false; r.pausedMs = (r.pausedMs || 0) + (Date.now() - (+r.pausedAt || Date.now())); if (r.tm) { const a = r.tm.at[r.tm.cur]; r.tm.pausedIn = (r.tm.pausedIn || 0) + Math.max(0, Date.now() - Math.max(+r.pausedAt || Date.now(), (a && a[0]) || 0)); } // (1.35 review: a stage begun during the pause — a Claude call already in flight finishes — loses only what of the pause it was in) clearTimeout(r.pauseT);
     const w = r.waiters || []; r.waiters = [];
     for (const f of w) { try { f(); } catch { /* one waiter */ } }
     trayDraw(); if (runMine(r) && cur.key === r.key) render();
@@ -17618,6 +17749,42 @@ Answer with the JSON object described by the response format.`;
    * a minute after the last, comes within 40 s of it and finds it fresh. Any other box — a live check's, projWake's, the one an in-game
    * reading was made from — leaves the live check as it was. GET through realGetRaw (pooled, spaced). */
   const BOX_EVENT = new Set(['nhl', 'soccer', 'nfl', 'ncaaf', 'mlb', 'ncaabb']);
+  /* 1.35 — the end of the game, at once (the user: "make sure the live projection actually ends on the number when the game ends , if the
+   * number is higer it should start lowering or low to high based off what is left , i saw live projections still showing wrong
+   * projections even after the game had 2 seconds left or was finished"). The projections run down to what Real's box last had as the
+   * time runs out — and the box on screen could be up to a minute old at the end; after the final the Projections tab went back to the
+   * reading's own numbers until the live check's next round read Real's final box (cur.finalBox). Now, seen however it comes (Real's
+   * store, a read — endWatch, at each draw): regulation's clock out with a winner (Real keeps the game "in progress" for a minute — "End
+   * 4th") brings ONE box read forward, ~3 s later, once a game, every sport (endBoxFire — the box then holds the last seconds); the final
+   * starts the live check's wrap-up ~2 s later (run()'s ended branch reads Real's final box once, as it did up to a minute later before —
+   * moved, not added), tried again a few seconds on while another round is under way; and projLive shows the last live box as the final
+   * numbers until the final box is in, said so. Same guards as the box after a score: the tab in front, Real readable, nothing paused or stale. */
+  const END_SOON_MS = 2000, END_BOX_MS = 3000;
+  let endSeen = { key: '', st: null }, endBoxFor = '';
+  /** What the end needs, from the state last seen (`was`) to this one: 'wrap' (the final), 'box' (regulation's end), or null. */
+  const endAct = (was, st) => (st === 'final' && was !== 'final' && was != null ? 'wrap' : st === 'reg' && was === '' ? 'box' : null);
+  function endWatch() {
+    const g = cur.game, w = cur.watch;
+    if (!g || !w || INDIVIDUAL.has(w.sport)) return;
+    const st = playedOut(g) ? 'final' : isLive(g) && endState(g, w.sport) === 'regulation' ? 'reg' : isLive(g) ? '' : 'other';
+    if (endSeen.key !== cur.key) { endSeen = { key: cur.key, st }; return; } // (a game just opened: run() reads it as it is)
+    const act = endAct(endSeen.st, st); endSeen.st = st;
+    const key = cur.key;
+    if (act === 'wrap') {
+      let n = 0;
+      const go = () => { try { if (cur.key !== key || !cur.watch || cur.finalBoxFor === cur.watch.id || document.hidden) return; const runs = !!(curRun && curRun.key === key); if ((liveChecking || runs) && ++n <= 3) { setTimeout(go, 4000); return; } if (runs) return; liveCheck(); } catch { /* the next round wraps it up */ } }; // (review: a run of this game in flight reads the final itself — never a second run and a second /light)
+      setTimeout(go, END_SOON_MS);
+    } else if (act === 'box' && endBoxFor !== key) { endBoxFor = key; setTimeout(() => endBoxFire(key), END_BOX_MS); }
+  }
+  function endBoxFire(key) {
+    try {
+      const watch = cur.watch;
+      if (!watch || cur.key !== key || !cur.game || playedOut(cur.game) || document.hidden) return; // (the final's wrap-up reads the box)
+      if (liveChecking || boxReadP || !canRead() || Date.now() - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0 || !boxReaders(watch)) return;
+      if (Date.now() - (+cur.boxAt || 0) < 8000) return; // (the box is a few seconds old already)
+      boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (r && host && document.documentElement.contains(host) && !view.settings) render(); }).catch(() => {}).finally(() => { boxReadP = null; });
+    } catch { /* the live check reads the box */ }
+  }
   const BOX_SOON_MS = 8000, BOX_SOON_AGE = 30000, BOX_SOON_GAP = 60000, BOX_SOON_AFTER = 20000, BOX_OWE_MAX = 1;
   let boxSoonT = null, boxSoonDue = 0, boxSoonKey = '', boxSoonAt = 0, boxSoonGot = 0, boxSoonFor = 0, boxReadP = null; // (boxSoonGot: the time of the box it brought; boxSoonFor: the latest score it was asked for)
   /* (1.29 review) the box a score brought is this minute's only while the board still shows the score it was read at: a second score (or
