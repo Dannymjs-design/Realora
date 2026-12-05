@@ -49,6 +49,10 @@ const REC = {
   // The summary.
   const body = S.edgeSummary(REC, 'pred:nfl:88123');
   check('the summary is these fields and no others', JSON.stringify(Object.keys(body)) === JSON.stringify(['v', 'sport', 'league', 'gameId', 'slot', 'readAt', 'start', 'away', 'home', 'winner', 'total', 'margin', 'live', 'ver', 'record', 'miss']), Object.keys(body));
+  { // (1.32) a reading's same-game combos stay off Edge: the summary is the same with them and without
+    const withSgp = S.edgeSummary({ ...REC, sgp: { v: 1, bar: 60, ok: ['T1', 'T2'], leg: { T1: { c: 68, y: 1 }, T2: { c: 66, y: 1 } }, list: [{ id: 'c1', w: 'best', size: 2, legs: ['T1', 'T2'], c: 51, ind: 45, lift: 1.13, y: 1 }] } }, 'pred:nfl:88123');
+    check('…a reading\'s same-game combos never reach it (the same summary with and without, no combo key)', JSON.stringify(withSgp) === JSON.stringify(body) && !/sgp|combo|legs/i.test(JSON.stringify(withSgp)));
+  }
   check('…the game, the slot, when it was read and its start', body.v === 1 && body.sport === 'nfl' && body.gameId === '88123' && body.slot === 'pre' && body.readAt === REC.at && body.start === Date.UTC(2026, 10, 16, 18, 0), body);
   check('…both sides as the panel names them, cleaned to Edge\'s letters and de-duplicated', JSON.stringify(body.away) === JSON.stringify({ names: NAMES.a, proj: 27 }) && JSON.stringify(body.home.names) === JSON.stringify(['BAL', 'Ravens', 'Baltimore', 'Baltimore Ravens']) && body.home.proj === 20, body.home);
   check('…who wins in the reading and its chance; the total and margin from the projected score', JSON.stringify(body.winner) === '{"side":"away","chance":68}' && body.total === 47 && body.margin === -7);

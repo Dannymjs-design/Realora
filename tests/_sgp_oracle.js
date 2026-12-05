@@ -1,4 +1,4 @@
-// 1.30 — exact prices the same-game combos' simulation is held against (tests/v130_sgp_model_unit.js). Plain Node, no script needed:
+// 1.30 — exact prices the same-game combos' simulation is held against (tests/v132_sgp_model_unit.js). Plain Node, no script needed:
 //  - soccer: each side's goals from here negative-binomial (size, mean — as sideDist's NB) or Poisson (no size), every goal in the 1st
 //    half with chance p (the part's weight), the two sides independent → the exact joint of (away 1st half, away 2nd, home 1st, home 2nd);
 //  - NHL: each side's goals Poisson (sideDist's [[1, 1]]), a level regulation end settled by one goal on a coin — the tracker's nhlOne;

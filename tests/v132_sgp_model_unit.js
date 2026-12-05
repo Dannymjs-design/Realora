@@ -2,7 +2,7 @@
 // the NBA, FUL @ TOT in soccer, an NHL, an NFL and an MLB game), its score layer against exact prices (tests/_sgp_oracle.js), every compiled
 // leg's own price against the tracker's (supportOf) pre-game and at 75 / 40 / 10% left, the structure (scorers, saves, composites, the
 // one-sided basketball game) and the speed of a build.
-//   node tests/v130_sgp_model_unit.js            (SGP_DEBUG=1 prints every leg's two prices)
+//   node tests/v132_sgp_model_unit.js            (SGP_DEBUG=1 prints every leg's two prices)
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
 const O = require('./_sgp_oracle');

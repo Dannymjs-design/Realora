@@ -1,4 +1,4 @@
-// 1.32 — the combos' test fixtures (moved out of v130_sgp_model_unit.js so the grading and learning tests read the same games):
+// 1.32 — the combos' test fixtures (moved out of v132_sgp_model_unit.js so the grading and learning tests read the same games):
 //   const { FX, IDS, moment, lend, build } = require('./_sgp_fx')(S, T);   S: a loaded script with fracLeftRaw and goalCurve; T: the bar
 module.exports = (S, T) => {
 // ── fixtures ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

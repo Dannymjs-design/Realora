@@ -1,5 +1,7 @@
 # Same-game combos (SGP): build spec for 1.30.0
 
+> Shipped as **1.32.0** (1.30.0, 1.30.1 and 1.31.0 went out while it was built). Where this spec says 1.30 for the combos, read 1.32; the tests are `tests/v132_sgp_*_unit.js` and `tests/combos.js`.
+
 This merges the three designs (maths, owner, rules) into one spec for the user's ask, "A sgp feature?" The user trades Kalshi's Combos.
 
 Base: `/home/user/realora-1291/real-predictor.user.js`. Line numbers are as of 1.29.0 and 1.29.1's work in progress. Build on whatever 1.29.x is on `main` when you start: the 1.29.1 gauge card works on the leg-to-watch gauge below without any change.

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.31.0
+// @version      1.32.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -6906,7 +6906,7 @@ Answer with the JSON object described by the response format.`;
   const MARGIN_SD = { nba: 12, wnba: 11, ncaam: 11, ncaaw: 12, nfl: 13, ncaaf: 15, nhl: 1.6, mlb: 3.2, ncaabb: 4, soccer: 1.3 };
   const phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp((-z * z) / 2), p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
   const zOf = c => { let lo = -4, hi = 4; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (phi(m) < c) lo = m; else hi = m; } return (lo + hi) / 2; };
-  /* 1.30 — the same-game combos' simulation helpers: a seeded generator (every tab and every test draws the same numbers), inversions
+  /* 1.32 (built as "1.30" in docs/SGP-SPEC.md) — the same-game combos' simulation helpers: a seeded generator (every tab and every test draws the same numbers), inversions
      that keep where a draw fell inside its whole number (`near`, the tie-break that lets lines on one count nest), and a fast select. */
   /** cyrb53: a 53-bit string hash, seeded. */
   const cyrb53 = (str, seed = 0) => { let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed; for (let i = 0, ch; i < str.length; i++) { ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); } h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507); h1 ^= Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507); h2 ^= Math.imul(h1 ^ (h1 >>> 13), 3266489909); return 4294967296 * (2097151 & h2) + (h1 >>> 0); };
@@ -10863,7 +10863,7 @@ Answer with the JSON object described by the response format.`;
     else { const inn = Math.max(1e-6, B.fNow * 9); qa = (B.ra / inn) * hv.a; qh = (B.rh / inn) * hv.h; } // (each side's half-inning at the reading's own rate)
     const J = xiPlay(sport, B.a, B.h, qa, qh, r, pev);
     let sm = 0, ea = 0, eh = 0; for (const [k, p] of J) { sm += p; ea += Math.floor(k / XK) * p; eh += (k % XK) * p; }
-    return { J, ea: ea / Math.max(1e-12, sm), eh: eh / Math.max(1e-12, sm), mean: (ea + eh) / Math.max(1e-12, sm), view: s, qa, qh, r }; // (1.30: qa / qh / r — the same-game combos rebuild J from them, xiPlay)
+    return { J, ea: ea / Math.max(1e-12, sm), eh: eh / Math.max(1e-12, sm), mean: (ea + eh) / Math.max(1e-12, sm), view: s, qa, qh, r }; // (1.32: qa / qh / r — the same-game combos rebuild J from them, xiPlay)
   }
   /** The chance of an outcome of xiGame's / xiPlay's map: ok(away's runs still to come, home's). */
   const xiProb = (J, ok) => { let p = 0, t = 0; for (const [k, q] of J) { t += q; if (ok(Math.floor(k / XK), k % XK)) p += q; } return t ? p / t : 0; };
@@ -14565,7 +14565,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The panel's own lines of a reading as Claude's lists (for tagBets, stampLive0, markClosing). */
   const genPred = g => ({ team_picks: g?.team || [], player_props: g?.props || [] });
-  /* 1.30 — same-game combos (SGP). Combos of the lines a reading shows, priced from the reading's own numbers: one seeded simulation from
+  /* 1.32 — same-game combos (SGP). Combos of the lines a reading shows, priced from the reading's own numbers: one seeded simulation from
      the reading's moment whose score layer is the tracker's own (liveBase's rests, EVENT_PTS plays split into the parts = sideDist,
      basketball's total and margin as normal segments at wsd's spreads, a level end played on as the tracker plays it), players and team
      numbers on a latent factor of each side's score (SGP_PRIOR or the learnt links, × √κ), structure where a straight line isn't enough
