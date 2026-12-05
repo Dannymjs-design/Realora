@@ -9178,6 +9178,7 @@ Answer with the JSON object described by the response format.`;
     let leg = null; try { leg = sgpLeg(x[0], x[1], saved); } catch { leg = null; }
     const m = /^sc:(a|h|tot|mar|btts):(game|reg)$/.exec(leg?.v || ''); if (!m) return null;
     const sport = saved.sport || game.sport, a = +game.awayTeamScore, h = +game.homeTeamScore; if (!Number.isFinite(a) || !Number.isFinite(h)) return null;
+    if (sport === 'soccer' && (+game.period > 2 || /\b(et|aet|extra|pen)/i.test(String(game.periodName || '')))) return null; // (1.32 review: soccer's legs are its 90 minutes — the final's score holds extra time)
     if (m[2] === 'reg' && !(+game.period <= (REG_PERIODS[sport] || 0) && !/ot|overtime|so\b|shoot|extra/i.test(String(game.periodName || '')))) return null; // (regulation's own score needs the period rows)
     if (m[1] === 'btts') return (leg.dir > 0) === (a > 0 && h > 0) ? 'won' : 'lost';
     const v = m[1] === 'a' ? a : m[1] === 'h' ? h : m[1] === 'tot' ? a + h : a - h, z = leg.dir * (v - leg.L);
@@ -9194,25 +9195,28 @@ Answer with the JSON object described by the response format.`;
     const sg = saved?.sgp; if (!sg || !game || !Array.isArray(sg.list)) return null;
     const rec = { ...saved, sport: saved.sport || sport }, label = saved.label || '', names = namesOf(rec), box = stats?.playerBoxScores || null;
     const st = gameKey ? sgpLoad(sgpStoreKey(gameKey)) : null, mine = (st?.combos || []).filter(c => !c.rm && +c.at === +saved.at && (c.legs || []).length >= 2);
-    if (!sg.list.length && !mine.length) return null;
+    const moved = (st?.combos || []).filter(c => !c.rm && c.fz != null && +c.movedTo === +saved.at && (c.legs || []).length >= 2 && sgpFzRec(c, st)); // (1.32 review: built on a reading this one replaced)
+    if (!sg.list.length && !mine.length && !moved.length) return null;
     const review = new Map((picks || []).map(p => [String(p?.ref || '').toUpperCase().trim(), SGP_RES[p?.result] || null]).filter(([k, v]) => k && v));
     return lendFinal(stats, () => {
       const memo = new Map();
-      const legDone = ref => {
-        if (memo.has(ref)) return memo.get(ref);
-        const x = sgpRow(rec, ref); let d = null;
-        if (x) { try { d = trackPick(x[0], x[1], rec, game, box)?.done || null; } catch { d = null; } }
-        if (x && d) { let f = null; try { f = sgpFinal(rec, ref, game, box, stats?.gameBoxScore?.teamBoxScores || null); } catch { f = null; } if (f && f !== d) note('A combo leg was read two ways', `${sport} ${label}: ${shownText(x[0], x[1], names)} — the tracker: ${d}, the combo's reading of the box: ${f}`); }
-        if (!d && x && !/^g/.test(ref)) d = review.get(ref) || null; // (a Claude leg the box can't settle: the review's result for that line)
-        if (!d) { let why = ''; try { why = x ? whyNoTrack(x[0], x[1], rec, game, box) : 'not in the reading'; } catch { why = ''; } note('A combo leg could not be settled', `${sport} ${label}: ${x ? shownText(x[0], x[1], names) : ref}${why ? ` — ${why}` : ''}`); }
-        memo.set(ref, d); return d;
+      const legDone = (ref, rc = rec) => {
+        const mk = `${rc === rec ? '' : rc.at}|${ref}`; if (memo.has(mk)) return memo.get(mk);
+        const x = sgpRow(rc, ref), nm = rc === rec ? names : namesOf(rc); let d = null;
+        if (x) { try { d = trackPick(x[0], x[1], rc, game, box)?.done || null; } catch { d = null; } }
+        if (x && d) { let f = null; try { f = sgpFinal(rc, ref, game, box, stats?.gameBoxScore?.teamBoxScores || null); } catch { f = null; } if (f && f !== d) note('A combo leg was read two ways', `${sport} ${label}: ${shownText(x[0], x[1], nm)} — the tracker: ${d}, the combo's reading of the box: ${f}`); }
+        if (!d && x && rc === rec && !/^g/.test(ref)) d = review.get(ref) || null; // (a Claude leg the box can't settle: the review's result for that line — this reading's own refs only)
+        if (!d) { let why = ''; try { why = x ? whyNoTrack(x[0], x[1], rc, game, box) : 'not in the reading'; } catch { why = ''; } note('A combo leg could not be settled', `${sport} ${label}: ${x ? shownText(x[0], x[1], nm) : ref}${why ? ` — ${why}` : ''}`); }
+        memo.set(mk, d); return d;
       };
       const rows = [];
-      for (const x of sg.list) { const ds = (x.legs || []).map(legDone); rows.push({ id: x.id, w: x.w, n: ds.length, refs: x.legs.slice(), c: x.c, ind: x.ind, kg: Array.isArray(x.kg) ? x.kg : null, y: x.y ? 1 : 0, done: sgpDone(ds), legs: ds.map(d => d || 'open') }); }
-      for (const c of mine) { const refs = c.legs.map(l => l.ref), ds = refs.map(legDone); rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open') }); }
+      for (const x of sg.list) { const ds = (x.legs || []).map(r0 => legDone(r0)); rows.push({ id: x.id, w: x.w, n: ds.length, refs: x.legs.slice(), c: x.c, ind: x.ind, kg: Array.isArray(x.kg) ? x.kg : null, y: x.y ? 1 : 0, done: sgpDone(ds), legs: ds.map(d => d || 'open') }); }
+      for (const c of mine) { const refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0)); rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open') }); }
+      for (const c of moved) { const f = sgpFzRec(c, st), rc = { ...f, sport: f.sport || sport }, refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0, rc));
+        rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), txt: refs.map(r0 => sgpLegTxt(rc, r0)) }); } // (its legs in words: the Results tab has this reading, not the one they were built on)
       // your combos keep how they ended in their own store (the Combos tab shows it; a tab that never opened the game still finds it)
       const res = new Map(rows.filter(x => x.w === 'mine').map(x => [x.id, x]));
-      if (res.size) sgpSave(o => { let ch = false; for (const c of o.combos) { const x = res.get(c.id); if (!x || c.rm || +c.at !== +saved.at) continue; c.res = { done: x.done, legs: x.legs, at: Date.now() }; ch = true; } return ch ? undefined : false; }, sgpStoreKey(gameKey));
+      if (res.size) sgpSave(o => { let ch = false; for (const c of o.combos) { const x = res.get(c.id); if (!x || c.rm || (+c.at !== +saved.at && !(c.fz != null && +c.movedTo === +saved.at))) continue; c.res = { done: x.done, legs: x.legs, at: Date.now() }; ch = true; } return ch ? undefined : false; }, sgpStoreKey(gameKey));
       return rows.length ? { live: !!inGame, rows } : null;
     });
   }
@@ -9224,7 +9228,7 @@ Answer with the JSON object described by the response format.`;
       const t = x.w === 'mine' ? o.mine : x.w === 'under' ? o.under : o.sug;
       t[x.done === 'won' ? 'w' : x.done === 'lost' ? 'l' : x.done === 'reduced' ? 'r' : 'o']++;
     }
-    o.rows = (gs?.rows || []).slice(0, 12).map(x => ({ id: x.id, w: x.w, c: x.c, refs: x.refs, done: x.done, legs: x.legs }));
+    o.rows = (gs?.rows || []).slice(0, 12).map(x => ({ id: x.id, w: x.w, c: x.c, refs: x.refs, done: x.done, legs: x.legs, ...(Array.isArray(x.txt) ? { txt: x.txt } : {}) }));
     return o;
   }
   const sgpBand = c => (c < 40 ? '<40' : c < 50 ? '40-49' : c < 60 ? '50-59' : c < 70 ? '60-69' : c < 80 ? '70-79' : '80+');
@@ -9263,7 +9267,7 @@ Answer with the JSON object described by the response format.`;
       const s = sideOf.get(normName(x.player || '')); if (s !== 'a' && s !== 'h') continue;
       const r = resid(+x.projected, +x.actual, +x.low, +x.high, SGP_CNT.has(b.split('#')[0]) || (sport === 'nhl' && b === 'pts'), rf); if (r == null) continue;
       add(`p:${lab}~own`, Z[s], r); add(`p:${lab}~opp`, Z[s === 'a' ? 'h' : 'a'], r);
-      const P = byPl.get(x.player) || []; if (!P.some(q => q[0] === base)) P.push([base, r]); byPl.set(x.player, P);
+      const P = byPl.get(x.player) || []; if (!P.some(q => q[0] === lab)) P.push([lab, r]); byPl.set(x.player, P); // (1.32 review: with its role — a pitcher's K + BB is never pooled with a batter's)
     }
     for (const P of byPl.values()) for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const [u, v] = [P[i], P[j]].sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0)); add(`p:${u[0]}+${v[0]}~same`, u[1], v[1]); }
     for (const x of teamRows || []) {
@@ -9331,7 +9335,7 @@ Answer with the JSON object described by the response format.`;
     const wl = t => `${t.w}-${t.l}${t.r ? ` (${t.r} reduced)` : ''}`, made = (x.rows || []).filter(z => (z.w === 'best' || z.w === 'together') && (z.done === 'won' || z.done === 'lost') && Number.isFinite(+z.c)).map(z => `${Math.round(z.c)}%`);
     if (!(x.sug.w + x.sug.l + x.sug.r + x.under.w + x.under.l + x.mine.w + x.mine.l + x.mine.r)) return '';
     const mk = { won: '✓', lost: '✗', push: '=', void: '–', reduced: '=', open: '·' }, head = { best: 'Best', together: 'Moves together most', under: 'Under your bar', mine: 'Yours' };
-    const rows = (x.rows || []).map(z => `<div class="row${z.done === 'won' ? ' s-won' : z.done === 'lost' ? ' s-lost' : z.done === 'reduced' ? ' s-mid' : ''}"><div class="pick"><span class="lbl">${SGP_MARK[z.done] || ''}<span class="dim">${esc(head[z.w] || z.w)}${(z.refs || []).length ? ` · ${z.refs.length} legs` : ''}</span><span>${(z.refs || []).map((ref, i) => `${esc(sgpLegTxt(r, ref))} ${mk[z.legs?.[i]] || '·'}`).join(' · ')}</span></span>${Number.isFinite(+z.c) ? `<span class="conf ${confClass(+z.c)}">${Math.round(z.c)}%</span>` : ''}</div></div>`).join('');
+    const rows = (x.rows || []).map(z => `<div class="row${z.done === 'won' ? ' s-won' : z.done === 'lost' ? ' s-lost' : z.done === 'reduced' ? ' s-mid' : ''}"><div class="pick"><span class="lbl">${SGP_MARK[z.done] || ''}<span class="dim">${esc(head[z.w] || z.w)}${(z.refs || []).length ? ` · ${z.refs.length} legs` : ''}</span><span>${(z.refs || []).map((ref, i) => `${esc(z.txt?.[i] ?? sgpLegTxt(r, ref))} ${mk[z.legs?.[i]] || '·'}`).join(' · ')}</span></span>${Number.isFinite(+z.c) ? `<span class="conf ${confClass(+z.c)}">${Math.round(z.c)}%</span>` : ''}</div></div>`).join('');
     return `<div class="why" style="margin-top:8px"><b>Same-game combos: the panel's ${wl(x.sug)}</b> at your bar${made.length ? ` (made at ${made.join(', ')})` : ''}${x.under.w + x.under.l ? ` · under the bar ${wl(x.under)}` : ''}${x.mine.w + x.mine.l + x.mine.r ? ` · yours ${wl(x.mine)}` : ''} <span class="dim">— combos of this reading's legs, graded by the script on Real's final box; never a price</span></div>${rows}`;
   }
   /** The script's range checks of one kind of reading (pre / live), all stats together → { n, in, below, above }. */
@@ -12318,7 +12322,7 @@ Answer with the JSON object described by the response format.`;
    *  where it is shown), else the row's label, with the gauge's own line. Review: line numbers alone are shared by two players' Over 4.5. */
   const popSig = g => {
     const d = g.dataset; let id = '';
-    try { const f = g.closest('.rkf') || g.closest('.row, .wrow'), h = f && f.querySelector('.rkh'); id = h && h.dataset ? h.dataset.k || '' : ''; if (!id) id = popWhat(g); } catch { /* none */ } // (review: an earlier reading's rows are .wrow — their fold key, riskKey('e', …))
+    try { const f = g.closest('.rkf') || g.closest('.row, .wrow'), h = f && f.querySelector('.rkh'); id = h && h.dataset ? h.dataset.k || '' : ''; if (!id && f && f.dataset && f.dataset.pk) id = f.dataset.pk; if (!id) id = popWhat(g); } catch { /* none */ } // (review: an earlier reading's rows are .wrow — their fold key, riskKey('e', …))
     return `${id}|${d.k}|${d.w}|${d.l}|${d.dr}|${d.ln}|${d.tw}`;
   };
   const popFind = sig => {
@@ -14587,7 +14591,7 @@ Answer with the JSON object described by the response format.`;
       same: { 'C/ATT+PYDS': 0.6, 'CAR+RUYDS': 0.6, 'REC+REYDS': 0.6 }, t: { sacks: [0, -0.35] } },
     nhl: { p: { SOG: [0.25, 0.1], AST: [0.55, 0], BLKS: [-0.1, 0.2] }, same: { 'PTS+SOG': 0.25 }, t: {} },
     soccer: { p: { CHANCE: [0.3, 0.1], SOT: [0.35, 0.05], AST: [0.4, 0], TKL: [0, 0.1] }, same: { 'CHANCE+SOT': 0.6 }, t: { corners: [0.15, 0.15], shots: [0.35, 0.2] } },
-    baseball: { p: { 'H/AB': [0.35, 0], TB: [0.4, 0], HR: [0.3, 0], 'K (pitchers)': [0, -0.3], 'IP#OUTS (pitchers)': [0, -0.55], 'H (pitchers)': [0, 0.6], 'ER (pitchers)': [0, 0.85], 'BB (pitchers)': [0, 0.3] },
+    baseball: { p: { 'H/AB': [0.35, 0], TB: [0.4, 0], HR: [0.3, 0], 'K (pitchers)': [0, -0.3], 'IP#OUTS (pitchers)': [0, -0.55], 'H (pitchers)': [0, 0.6], 'ER (pitchers)': [0, 0.85], 'R (pitchers)': [0, 0.85], 'BB (pitchers)': [0, 0.3] },
       same: { 'H/AB+TB': 0.7 }, t: { hits: [0.7, 0], strikeouts: [0, -0.4], walks: [0.3, 0], 'home runs': [0.5, 0] } },
   };
   const SGP_SAME = 0.15, SGP_REF = 0.55, SGP_SAVES = [0.15, 0.35];
@@ -14651,8 +14655,8 @@ Answer with the JSON object described by the response format.`;
   const sgpClampR = x => Math.max(-0.999, Math.min(0.999, x));
   const sgpNum = v => (v !== null && v !== '' && v !== undefined && Number.isFinite(+v) ? +v : null);
   /** A learnt link's ρ (Pearson from the record's sums, shrunk to the prior by games: SGP_LINK_K), or null with nothing learnt. */
-  function sgpLinkRho(sport, key, prior) {
-    let s = null; try { s = getLearn(sport)?.sgp?.link?.[key]; } catch { s = null; }
+  function sgpLinkRho(sport, key, prior, table) { // (table: the learner's link table, read once by the caller — 1.32 review: a read a key slowed every build as the learner grew)
+    let s = null; try { s = (table !== undefined ? table : getLearn(sport)?.sgp?.link)?.[key]; } catch { s = null; }
     if (!s || !(+s.g > 0) || !(+s.n > 2)) return null;
     const n = +s.n, vx = s.sxx - (s.sx * s.sx) / n, vy = s.syy - (s.sy * s.sy) / n, cxy = s.sxy - (s.sx * s.sy) / n;
     if (!(vx > 0 && vy > 0) || !Number.isFinite(cxy)) return null;
@@ -14732,7 +14736,8 @@ Answer with the JSON object described by the response format.`;
     const sd = hoops ? { tot: r6(learnedSd(sport, 'tot', 0.5) / Math.SQRT1_2), mar: r6(learnedSd(sport, 'mar', 0.5) / Math.SQRT1_2) } : null; // (wsd's spreads, as the tracker reads them)
     let blow = null;
     if (hoops && mode === 'reg' && 1 - B.fNow < 0.75) { const bl = data?.model?.blow, p = rec.live ? bl?.live?.p : bl?.p; if (Number.isFinite(+p) && p > 0 && p < 1) blow = { p: r6(p) }; }
-    let rf = 1; try { rf = rangeFactor(getLearn(sport)); } catch { rf = 1; }
+    let LL = null; try { LL = getLearn(sport); } catch { LL = null; } // (the learner read once a build: the range, the links, κ — 1.32 review)
+    let rf = 1; try { rf = rangeFactor(LL); } catch { rf = 1; }
     // the players: side, starter, the minutes cut in a one-sided game (basketball), gone / hurt at the moment (in-game only: the box lent)
     const P = sgpPlayers(rec), pl = {}, box = liveG ? cur.liveBox : null, add = (canon, name, side0) => {
       if (pl[canon]) return;
@@ -14769,15 +14774,15 @@ Answer with the JSON object described by the response format.`;
     }
     // the learnt links this game's players and team numbers would use (only learnt ones: the prior is the code's own)
     const links = {}, fam = OWN_FAMILY[sport], pri = SGP_PRIOR[fam] || { p: {}, same: {}, t: {} };
-    const want = (key, prior) => { const r = sgpLinkRho(sport, key, prior); if (r != null) links[key] = r; };
+    const linkT = LL?.sgp?.link || null, want = (key, prior) => { const r = sgpLinkRho(sport, key, prior, linkT); if (r != null) links[key] = r; };
     for (const [canon, x] of P) {
       const ls = new Set(Object.keys(x.by)); for (const t of sgpPropsOf(rec, P, canon)) for (const l of sgpLabels(t.market, x.by) || []) ls.add(l);
       const toks = [...ls].filter(l => { const b = l.split('#')[0]; return !PROJ_SKIP.test(b) && !/^(min|toi|ip|pos)$/.test(b) && !sgpStruct(sport, l); }).sort();
       for (const l of toks) { const L = l.toUpperCase() + sgpRole(sport, l, x.by), pr = pri.p[L] || [0, 0]; want(`p:${L}~own`, pr[0]); want(`p:${L}~opp`, pr[1]); }
-      for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++) { const k = [toks[i].toUpperCase(), toks[j].toUpperCase()].sort().join('+'); want(`p:${k}~same`, pri.same[k] ?? SGP_SAME); }
+      for (let i = 0; i < toks.length; i++) for (let j = i + 1; j < toks.length; j++) { const k = [toks[i].toUpperCase() + sgpRole(sport, toks[i], x.by), toks[j].toUpperCase() + sgpRole(sport, toks[j], x.by)].sort().join('+'), k0 = [toks[i].toUpperCase(), toks[j].toUpperCase()].sort().join('+'); want(`p:${k}~same`, pri.same[k] ?? pri.same[k0] ?? SGP_SAME); }
     }
     for (const x of seen) { const word = COUNTS.find(w => teamStatAlts(w) === x); if (!word) continue; const pr = pri.t[word] || [0, 0]; want(`t:${word}~own`, pr[0]); want(`t:${word}~opp`, pr[1]); }
-    let kappa = 1; try { const k = getLearn(sport)?.sgp?.kappa?.[rec.live ? 'live' : 'pre']; if (Number.isFinite(+k) && k !== null) kappa = +k; } catch { kappa = 1; }
+    let kappa = 1; try { const k = LL?.sgp?.kappa?.[rec.live ? 'live' : 'pre']; if (Number.isFinite(+k) && k !== null) kappa = +k; } catch { kappa = 1; }
     return { base, parts, sd, blow, rf: r6(rf), pl, tat, links, kappa };
   }
   const P0of = sport => REG_PERIODS[sport] || 0;
@@ -14945,8 +14950,8 @@ Answer with the JSON object described by the response format.`;
     if (i < 0) return sgpNormals(sim, `pl:${canon}:${token}`);
     let E = sim.eps.get(canon);
     if (!E) {
-      const n = toks.length, pri = SGP_PRIOR[OWN_FAMILY[sim.sport]] || { same: {} }, R = [];
-      for (let a = 0; a < n; a++) { R.push([]); for (let b = 0; b < n; b++) { if (a === b) { R[a][b] = 1; continue; } const k = [toks[a].toUpperCase(), toks[b].toUpperCase()].sort().join('+'); R[a][b] = sgpClampR(sim.prep.links?.[`p:${k}~same`] ?? pri.same?.[k] ?? SGP_SAME); } }
+      const n = toks.length, pri = SGP_PRIOR[OWN_FAMILY[sim.sport]] || { same: {} }, R = [], by = sim.P.get(canon)?.by || {}, U = t => t.toUpperCase() + sgpRole(sim.sport, t, by);
+      for (let a = 0; a < n; a++) { R.push([]); for (let b = 0; b < n; b++) { if (a === b) { R[a][b] = 1; continue; } const k = [U(toks[a]), U(toks[b])].sort().join('+'), k0 = [toks[a].toUpperCase(), toks[b].toUpperCase()].sort().join('+'); R[a][b] = sgpClampR(sim.prep.links?.[`p:${k}~same`] ?? pri.same?.[k] ?? pri.same?.[k0] ?? SGP_SAME); } }
       let C = null;
       for (let tries = 0; tries < 40 && !C; tries++) {
         C = Array.from({ length: n }, () => new Float64Array(n));
@@ -15026,7 +15031,7 @@ Answer with the JSON object described by the response format.`;
     const src = sgpSrc(sim, canon, l);
     if (!src) return null;
     const si = side === 'a' ? 0 : side === 'h' ? 1 : -1, hurt = Number.isFinite(+plp.hurt) ? +plp.hurt : 1;
-    if (si >= 0 && sgpStruct(sport, l) && EVENT_PTS[sport]) { // thinned: each of his side's goals / touchdowns / runs still to come is his with chance q
+    if (si >= 0 && sgpStruct(sport, l) && EVENT_PTS[sport] && !(OWN_FAMILY[sport] === 'baseball' && sgpRole(sport, l, x?.by) === ' (pitchers)')) { // (1.32 review: a pitcher's runs are the ones he allows — his latent, 'R (pitchers)') thinned: each of his side's goals / touchdowns / runs still to come is his with chance q
       const fb = /^(nfl|ncaaf)$/.test(sport), R = new Float64Array(N);
       for (let i = 0; i < N; i++) R[i] = fb ? L.td[si][i] : (P0of(sport) === 9 ? L.fin[si][i] : L.reg[si][i]) - [B.a, B.h][si];
       let E = 0; for (let i = 0; i < N; i++) E += R[i]; E /= N;
@@ -15470,7 +15475,8 @@ Answer with the JSON object described by the response format.`;
   /** Your combos of a game, as stored: { v, open, combos } (a removed one is a tombstone — rm — so another tab's copy can't bring it back). */
   function sgpLoad(k = sgpStoreKey()) {
     const o = k ? gv(k, null) : null;
-    return o && typeof o === 'object' && Array.isArray(o.combos) ? { v: 1, open: o.open ?? null, combos: o.combos.filter(c => c && c.id && Array.isArray(c.legs)) } : { v: 1, open: null, combos: [] };
+    const fz = o && o.fz && typeof o.fz === 'object' && !Array.isArray(o.fz) ? o.fz : {};
+    return o && typeof o === 'object' && Array.isArray(o.combos) ? { v: 1, open: o.open ?? null, combos: o.combos.filter(c => c && c.id && Array.isArray(c.legs)), fz } : { v: 1, open: null, combos: [], fz: {} };
   }
   /** Read fresh, change, write: every change is made on what storage holds now, so another tab's combos and removals stay. At most
    *  SGP_LIVE_MAX combos kept a game (the oldest closed one goes first), tombstones trimmed oldest first. → the object written, or null. */
@@ -15481,7 +15487,37 @@ Answer with the JSON object described by the response format.`;
     for (const c of live.filter(c => c.id !== o.open).sort((a, b) => (+a.ed || 0) - (+b.ed || 0)).slice(0, Math.max(0, live.length - SGP_LIVE_MAX))) c.rm = Date.now();
     const dead = o.combos.filter(c => c.rm).sort((a, b) => b.rm - a.rm).slice(0, Math.max(0, SGP_KEEP - o.combos.filter(c => !c.rm).length));
     o.combos = o.combos.filter(c => !c.rm || dead.includes(c));
+    const used = new Set(o.combos.filter(c => !c.rm && c.fz != null).map(c => String(c.fz))); for (const z of Object.keys(o.fz || {})) if (!used.has(z)) delete o.fz[z]; // (a replaced reading's copy goes with the last combo that needs it)
     return gsOk(k, o) ? o : null;
+  }
+  /* (1.32 review) A reading saved over another in its slot — a Refresh before the game, a score or drift update — used to leave your combos
+   * of the one replaced on no tab, never graded, and the builder said they were "kept". Now they keep a copy of what their legs are read
+   * from (fz: the moment, the projections and the lists the tracker reads — one copy a reading, in the store's fz) and go with the new
+   * reading (movedTo): shown on its Combos tab, followed live on their own legs and graded with it. A combo of fewer than two legs is set
+   * aside. The copy is never graded itself and never reaches the review, the learner's block or Edge. */
+  const SGP_FZ_KEYS = ['at', 'sport', 'kind', 'label', 'names', 'live', 'frac', 'fracRaw', 'bar', 'start', 'readAt', 'reds', 'halfScore', 'facts0', 'carried', 'pred', 'gen'];
+  function sgpFreezeRec(rec) {
+    const o = { frozen: 1 }; for (const k of SGP_FZ_KEYS) if (rec[k] !== undefined) o[k] = rec[k];
+    o.sgp = { ok: rec.sgp?.ok || [], leg: rec.sgp?.leg || {}, bar: rec.sgp?.bar, list: [] }; return o;
+  }
+  /** The reading a moved combo's legs are read from (its frozen copy), or null. */
+  const sgpFzRec = (c, st) => (c && c.fz != null && st?.fz ? st.fz[c.fz] || null : null);
+  function sgpReplaced(gameKey, prev, out) {
+    if (!prev || !out || !(+prev.at) || +prev.at === +out.at) return;
+    const pAt = +prev.at, now = Date.now();
+    sgpSave(o => {
+      let ch = false;
+      for (const c of o.combos) {
+        if (c.rm) continue;
+        if (c.fz != null && +c.movedTo === pAt) { c.movedTo = out.at; ch = true; continue; } // (moved once already: on with the newest)
+        if (+c.at !== pAt || c.fz != null) continue;
+        if (o.open === c.id) o.open = null;
+        if ((c.legs || []).length < 2) c.rm = now;
+        else { if (!o.fz[pAt]) o.fz[pAt] = sgpFreezeRec(prev); c.fz = pAt; c.movedTo = out.at; }
+        ch = true;
+      }
+      return ch ? undefined : false;
+    }, sgpStoreKey(gameKey));
   }
   const SGP_SLOT = { pre: 'pre-game', live: 'live', half: 'halftime', live2: 'late' };
   const sgpSlotOf = rec => Object.keys(SLOT_KEYS).find(sl => cur.preds?.[sl] === rec) || (rec?.kind === 'pre' ? 'pre' : rec?.kind || 'live');
@@ -15537,7 +15573,7 @@ Answer with the JSON object described by the response format.`;
     const X = sgpCtx; if (!X || !ref || X.r !== rec || !X.prep || X.fin || done || !X.ok.has(ref)) return '';
     const row = sgpRow(rec, ref); if (!row || rsLine(row[2], row[1], row[3], rec)) return '';
     const on = X.refs.has(ref) || X.keys.has(X.keyOf(ref));
-    return `<button class="sgpadd${on ? ' on' : ''}" data-act="sgpAdd" data-r="${esc(ref)}" title="${on ? 'In your combo — tap to take it out' : 'Add to your combo'}" aria-pressed="${on}">${on ? '✓' : '＋'}</button>`;
+    return `<button class="sgpadd${on ? ' on' : ''}" data-act="sgpAdd" data-r="${esc(ref)}" data-on="${on ? 1 : 0}" data-id="${esc(X.open?.id || '')}" title="${on ? 'In your combo — tap to take it out' : 'Add to your combo'}" aria-pressed="${on}">${on ? '✓' : '＋'}</button>`;
   }
   /** The cards at your bar and under it, under ⚙'s filter (Yes-side legs only, or all): per size the likeliest, and the one that moves
    *  together most. Both pools are saved; this only chooses what's shown. */
@@ -15580,23 +15616,24 @@ Answer with the JSON object described by the response format.`;
     const cOf = ref => { const l = (x.legs || []).find(z => z && z.ref === ref); return Math.round(+(l?.c ?? sg.leg?.[ref]?.c)); };
     const trk = sgpTrack(rec, refs), res = o.mine ? x.res : null, gr = !o.mine ? (rec?.graded?.sgp?.rows || []).find(z => z.id === x.id) : null;
     const fin = gr ? { done: gr.done, legs: gr.legs } : res ? { done: res.done, legs: res.legs } : null; // (the review's, once made)
-    const doneOf = i => fin?.legs?.[i] || trk?.legs[i]?.done || null, done = fin ? (fin.done === 'open' ? null : fin.done) : trk?.done || null;
+    const doneOf = i => { const d = fin?.legs?.[i]; return d && d !== 'open' ? d : trk?.legs[i]?.done || null; }, done = fin ? (fin.done === 'open' ? null : fin.done) : trk?.done || null;
     const tone = done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done === 'reduced' ? ' s-mid' : x.c != null ? ` e-${confClass(x.c).slice(2)}` : '';
     const legTxt = ref => `<b>${esc(sgpLegTxt(rec, ref))}</b>`;
-    const head = `<div class="h">${esc(o.head || 'Combo')}${x.mom ? `<span>· built at ${esc(x.mom)}</span>` : ''}${x.c != null ? `<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span><span class="dim">· alone, multiplied: ${Math.round(x.ind)}% — ${sgpLiftTxt(+x.lift)}</span>` : ''}${trk && !done && !trk.over && n ? `<span>· Live: ${trk.won} of ${n} in, ${n - trk.won} to go</span>` : ''}</div>`;
+    const wasTxt = o.was ? `<span class="dim">· built on the ${esc(SGP_SLOT[o.was.kind] || 'earlier')} reading${o.was.live ? ` at ${esc(o.was.live.away)}-${esc(o.was.live.home)}` : ''}</span>` : '';
+    const head = `<div class="h">${esc(o.head || 'Combo')}${wasTxt}${x.mom ? `<span>· built at ${esc(x.mom)}</span>` : ''}${x.c != null ? `<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span><span class="dim">· alone, multiplied: ${Math.round(x.ind)}% — ${sgpLiftTxt(+x.lift)}</span>` : ''}${trk && !done && !trk.over && n ? `<span>· Live: ${trk.won} of ${n} in, ${n - trk.won} to go</span>` : ''}</div>`;
     const legRow = (ref, i) => {
       const r0 = sgpRow(rec, ref); if (!r0) return '';
       const [row, isProp] = r0, c = cOf(ref), d = doneOf(i), st = trk?.legs[i]?.st;
       const lbl = isProp ? `<b>${esc(row.player)}</b><span class="dim">${esc(row.market)}${row.promoted ? ' · alt' : ''}</span><b>${esc(row.promoted ? row.alt_line : `${row.pick === 'over' ? 'Over' : 'Under'} ${row.line}`)}</b>`
         : `<span class="dim">${esc(ky(row.market, rec))}${row.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(row.market, row.promoted ? row.alt_pick : row.pick, names), rec))}</b>`;
-      const del = o.open ? `<button class="sgpx" data-act="sgpDel" data-r="${esc(ref)}" title="Take this leg out">×</button>` : '';
+      const del = o.open ? `<button class="sgpx" data-act="sgpDel" data-r="${esc(ref)}" data-id="${esc(x.id)}" title="Take this leg out">×</button>` : '';
       let live = '';
       if (st && !fin) {
         if (trk.watch && trk.watch.ref === ref && st.nums && isLive(cur.game)) live = `<div class="trk"><span class="tl">Leg to watch — ${liveNumsHtml(st.nums)}</span>${gaugeHtml(st.nums)}</div>`;
         else if (trk.watch && trk.watch.ref === ref) live = `<div class="trk"><span class="tl">Leg to watch — ${esc(st.txt)}</span></div>`;
         else live = `<div class="why dim small">${esc(st.txt)}</div>`;
       }
-      return `<div class="row${d === 'won' ? ' s-won' : d === 'lost' ? ' s-lost' : ''}${done === 'lost' && d !== 'lost' ? ' dimr' : ''}"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[d] || ''}${row.gen ? GEN_BADGE : ''}${lbl}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${del}</div>${live}</div>`;
+      return `<div class="row${d === 'won' ? ' s-won' : d === 'lost' ? ' s-lost' : ''}${done === 'lost' && d !== 'lost' ? ' dimr' : ''}"${live && /class="lg/.test(live) ? ` data-pk="${esc(riskKey(`sgp-${x.id}-${ref}`, rec?.at, row, isProp, names))}"` : ''}><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[d] || ''}${row.gen ? GEN_BADGE : ''}${lbl}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${del}</div>${live}</div>`;
     };
     let end = '';
     if (n >= 2) {
@@ -15609,12 +15646,13 @@ Answer with the JSON object described by the response format.`;
       else if (trk?.over || (fin && fin.done === 'open')) { const i = refs.findIndex((_, k) => !doneOf(k)); if (i >= 0) end = `Not settled — ${leg(i)} can't be read from Real's numbers.`; }
     }
     const tie = n >= 2 && x.c != null ? `<div class="why">${sgpTieTxt(x.tie, n, rec, legTxt)}</div>` : '';
-    const weak = n >= 2 && x.weak && !done && !end ? `<div class="why">Most likely to break it: ${legTxt(x.weak)} — it comes in ${Math.round(x.weakP)}% of the times the other${n > 2 ? 's do' : ' does'}.</div>` : '';
+    const over = !!fin || !!trk?.over; // (1.32 review: a finished game has no leg "most likely to break it")
+    const weak = n >= 2 && x.weak && !done && !end && !over ? `<div class="why">Most likely to break it: ${legTxt(x.weak)} — it comes in ${Math.round(x.weakP)}% of the times the other${n > 2 ? 's do' : ' does'}.</div>` : '';
     let fold = '';
-    if (x.weak && !done && n >= 2) { const w = sgpRow(rec, x.weak), i = refs.indexOf(x.weak), st = trk?.legs[i]?.st; if (w) fold = riskHtml(w[0], st ? { done: st.done } : null, '', riskKey(`sgp-${x.id}`, rec.at, w[0], w[1]), names, rec); }
+    if (x.weak && !done && !over && n >= 2) { const w = sgpRow(rec, x.weak), i = refs.indexOf(x.weak), st = trk?.legs[i]?.st; if (w) fold = riskHtml(w[0], st ? { done: st.done } : null, '', riskKey(`sgp-${x.id}`, rec.at, w[0], w[1]), names, rec); }
     const btn = (act, txt, extra = '') => `<button class="lnk" data-act="${act}" data-id="${esc(x.id)}"${extra}>${txt}</button>`;
     const copied = view.sgpCopied && view.sgpCopied.id === x.id && Date.now() - view.sgpCopied.at < 4000;
-    const btns = n >= 1 ? `<div class="sgpb">${btn('sgpCopy', copied ? 'Copied ✓' : 'Copy legs', ` data-w="${o.mine ? 'mine' : 'sug'}"`)}${o.mine ? ` · ${btn('sgpNew', 'New combo')} · ${btn('sgpRm', 'Remove')}` : sg.prep && !(cur.game && playedOut(cur.game)) ? ` · ${btn('sgpFrom', 'Build from this')}` : ''}</div>` : '';
+    const btns = n >= 1 ? `<div class="sgpb">${btn('sgpCopy', copied ? 'Copied ✓' : 'Copy legs', ` data-w="${o.mine ? 'mine' : 'sug'}"`)}${o.mine ? ` · ${btn('sgpNew', 'New combo')} · ${btn('sgpRm', 'Remove')}` : sg.prep && !(cur.game && playedOut(cur.game)) && !done && !over ? ` · ${btn('sgpFrom', 'Build from this')}` : ''}</div>` : '';
     return `<div class="best sgp${tone}">${head}${refs.map(legRow).join('')}${end ? `<div class="why sgpend">${end}</div>` : ''}${tie}${weak}${fold}${btns}</div>`;
   }
   /** The Combos tab. */
@@ -15625,6 +15663,7 @@ Answer with the JSON object described by the response format.`;
     const intro = '<div class="dim small msg">Same-game combos from this reading — every leg is a pick or a line the panel shows, at its own chance. Together counts how the legs move together in the reading\'s own numbers, not their chances multiplied. No odds, no prices.</div>';
     const filt = settings.sgpYes !== false ? '<div class="dim small msg">Legs as Kalshi\'s combos list them — a side to win or to win by over N, an Over, a player\'s N+, both teams to score. Unders and + spreads: ⚙.</div>' : '';
     const st = sgpLoad(), mine = st.combos.filter(c => !c.rm && +c.at === +r.at), open = mine.find(c => c.id === st.open) || null, closed = mine.filter(c => c !== open && c.legs.length >= 2);
+    const moved = st.combos.filter(c => !c.rm && c.fz != null && +c.movedTo === +r.at && c.legs.length >= 2 && sgpFzRec(c, st)); // (1.32 review: built on a reading this one replaced)
     const msgs = (view.sgpMsg && view.sgpMsg.key === cur.key ? view.sgpMsg.list : []).map(m => `<div class="${m.warn ? 'warn' : 'why'} sgpmsg">${m.html}</div>`).join('');
     const can = !!sg.prep && !(cur.game && playedOut(cur.game));
     const yours = open && open.legs.length ? sgpCardHtml(open, r, { mine: true, open: can, head: `Your combo · ${open.legs.length} leg${open.legs.length > 1 ? 's' : ''}` }) + msgs
@@ -15636,7 +15675,8 @@ Answer with the JSON object described by the response format.`;
     return asOf + intro + filt + yours
       + `<div class="sec">Best combos <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest at your bar (${T}%+)</span></div>${best}`
       + (S.under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size from ${SGP_FLOOR}%</span></div>${S.under.map(x => sgpCardHtml(x, r, { head: `${x.size} legs` })).join('')}` : '')
-      + (closed.length ? `<div class="sec">Your combos</div>${closed.map(c => sgpCardHtml(c, r, { mine: true, head: `Your combo · ${c.legs.length} legs` })).join('')}` : '');
+      + (closed.length ? `<div class="sec">Your combos</div>${closed.map(c => sgpCardHtml(c, r, { mine: true, head: `Your combo · ${c.legs.length} legs` })).join('')}` : '')
+      + (moved.length ? `<div class="sec">Your combos from the reading this one replaced <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· their legs and chances are that reading's</span></div>${moved.map(c => { const f = sgpFzRec(c, st); return sgpCardHtml(c, { ...f, sport: f.sport || sp }, { mine: true, head: `Your combo · ${c.legs.length} legs`, was: f }); }).join('')}` : '');
   }
   /** One line under Top picks: the at-bar card with the most legs (or your combo while you build one), and a link to the tab. */
   function sgpTeaser(r) {
@@ -15673,6 +15713,7 @@ Answer with the JSON object described by the response format.`;
     try { navigator.clipboard.writeText(txt).then(done, fallback); } catch { fallback(); }
   }
   const sgpSay = list => { view.sgpMsg = list.length ? { key: cur.key, at: Date.now(), list } : null; };
+  const SGP_STALE = 'Your combo changed in another tab — shown here as it is now; nothing was changed. Tap again to change it.';
   /** The builder's taps (clicks only; saved at once). */
   function sgpAct(a, el) {
     const r = cur.data, sg = r?.sgp; if (!sgpUse(r) || !sg) return;
@@ -15680,23 +15721,28 @@ Answer with the JSON object described by the response format.`;
     const mom = live ? `${cur.game.awayTeamScore ?? 0}-${cur.game.homeTeamScore ?? 0}` : null, can = !!sg.prep && !(cur.game && playedOut(cur.game));
     const freeze = (c, rec = r) => { const px = sgpPriceMine(rec, c.legs.map(l => l.ref)); if (px) Object.assign(c, { c: px.c, ind: px.ind, lift: px.lift, weak: px.weak, weakP: px.weakP, tie: px.tie }); c.ed = now; if (mom && +c.at === +r.at) c.mom = mom; return px; };
     const closeOpen = (o, out) => { const c = o.combos.find(x => x.id === o.open && !x.rm); if (!c) { o.open = null; return; }
-      if (c.legs.length >= 2) { if (+c.at !== +r.at) out.push({ html: `A combo holds one reading's legs — your combo from the ${esc(SGP_SLOT[c.slot] || c.slot)} reading is kept; this starts a new one.` }); }
+      if (c.legs.length >= 2) { if (+c.at !== +r.at) out.push({ html: sgpRecAt(c.at) ? `A combo holds one reading's legs — your combo from the ${esc(SGP_SLOT[c.slot] || c.slot)} reading is kept; this starts a new one.` : 'A combo holds one reading\'s legs — your combo from an earlier reading is closed; this starts a new one.' }); }
       else { if (c.legs.length === 1 && +c.at !== +r.at) out.push({ html: `A combo holds one reading's legs — your 1-leg combo from the ${esc(SGP_SLOT[c.slot] || c.slot)} reading was set aside; this starts a new one.` }); c.rm = now; }
       o.open = null; };
     const fresh = o => { const c = { id: 'u' + now.toString(36) + Math.random().toString(36).slice(2, 6), slot: sgpSlotOf(r), at: r.at, legs: [], c: null, ind: null, lift: null, weak: null, weakP: null, tie: null, made: now, ed: now, mom }; o.combos.push(c); o.open = c.id; return c; };
     if (a === 'sgpAdd') {
       const ref = el.dataset.r || '', sim = can && (sg.ok || []).includes(ref) ? sgpSimFor(r) : null, L = sim?.legs.get(ref); if (!L) return;
-      const out = [], T = minConf(), lab = x => `<b>${esc(sgpLegTxt(r, x))}</b>`, names = namesOf(r);
+      const out = [], T = minConf(), lab = x => `<b>${esc(sgpLegTxt(r, x))}</b>`, names = namesOf(r), wasOn = el.dataset.on, shownId = el.dataset.id ?? null;
       const keyOf = ref2 => { const x = sgpRow(r, ref2); return x ? sameBetKey(x[2], x[1], x[3], names, r.sport, r.at) || ref2 : ref2; };
+      let stale = false;
       sgpSave(o => {
         let c = o.combos.find(x => x.id === o.open && !x.rm) || null;
+        // (1.32 review: what this tab showed — the open combo and whether the leg was in it — must still be so; another tab's New combo or
+        //  Remove since then changes nothing here: a ✓ never adds, a ＋ never takes out)
+        const here = c && +c.at === +r.at ? c : null, inIt = !!here && here.legs.some(x => x.ref === ref || keyOf(x.ref) === keyOf(ref));
+        if (wasOn != null && shownId != null && ((here?.id || '') !== shownId || (wasOn === '1') !== inIt)) { stale = true; return false; }
         if (c && +c.at !== +r.at) { closeOpen(o, out); c = null; }
         if (!c) c = fresh(o);
         const same = c.legs.find(x => x.ref === ref || keyOf(x.ref) === keyOf(ref));
         if (same) { c.legs = c.legs.filter(x => x !== same); freeze(c); out.push({ html: `${lab(same.ref)} taken out of your combo.` }); return; }
         const one = c.legs.find(x => sim.legs.get(x.ref)?.q === L.q);
         if (!one) {
-          const vs = c.legs.find(x => { const lx = sim.legs.get(x.ref); let rr = null; try { rr = lx && betRelation(lx.b, L.b); } catch { rr = null; } return againstRel(rr); });
+          const vs = c.legs.find(x => { const lx = sim.legs.get(x.ref); let rr = null; try { rr = lx && betRelation(lx.b, L.b); } catch { rr = null; } return rr === 'against'; }); // (1.32 review: a middle — ML BOS and DAL +10.5 — can both win: added, its pull-apart said; legs that never win together are refused below)
           if (vs) { out.push({ warn: 1, html: `⚠ ${lab(vs.ref)} and ${lab(ref)} can't both win — not added.` }); return; }
           if (c.legs.length >= SGP_MINE_MAX) { out.push({ html: `A combo here holds up to ${SGP_MINE_MAX} legs.` }); return; }
         }
@@ -15714,11 +15760,11 @@ Answer with the JSON object described by the response format.`;
         if (+sg.leg[ref].c < T) out.push({ html: `${lab(ref)} is a coin flip alone (${Math.round(+sg.leg[ref].c)}%) — under your bar.` });
         if (settings.sgpYes !== false && !L.y) out.push({ html: `${lab(ref)}: ${sgpNotYes(L)} — Kalshi's combos may not list it.` });
       });
-      sgpSay(out);
+      sgpSay(stale ? [{ html: SGP_STALE }] : out);
     } else if (a === 'sgpDel') {
-      const ref = el.dataset.r || '';
-      sgpSave(o => { const c = o.combos.find(x => x.id === o.open && !x.rm); if (!c || +c.at !== +r.at) return false; c.legs = c.legs.filter(x => x.ref !== ref); freeze(c); });
-      sgpSay([]);
+      const ref = el.dataset.r || '', id = el.dataset.id || null; let stale = false;
+      sgpSave(o => { const c = o.combos.find(x => x.id === o.open && !x.rm); if (!c || +c.at !== +r.at || (id && c.id !== id) || !c.legs.some(x => x.ref === ref)) { stale = true; return false; } c.legs = c.legs.filter(x => x.ref !== ref); freeze(c); });
+      sgpSay(stale ? [{ html: SGP_STALE }] : []);
     } else if (a === 'sgpNew') {
       const out = [];
       sgpSave(o => { closeOpen(o, out); if (can) fresh(o); }); // (the open combo is kept with 2+ legs, set aside with fewer)
@@ -15729,12 +15775,18 @@ Answer with the JSON object described by the response format.`;
       sgpSay([]);
     } else if (a === 'sgpFrom') {
       const x = (sg.list || []).find(z => z.id === el.dataset.id); if (!x || !can) return;
-      const out = [];
-      sgpSave(o => { closeOpen(o, out); const c = fresh(o); c.legs = x.legs.map(ref => ({ ref, c: +sg.leg?.[ref]?.c })); freeze(c); });
+      const out = [], lab = ref => `<b>${esc(sgpLegTxt(r, ref))}</b>`, g = cur.game;
+      // (1.32 review: a leg already settled — by the game on screen, or while the reading was made — is left out, as the ＋ chip leaves it)
+      const doneNow = ref => { const z = sgpRow(r, ref); if (!z) return 'gone'; const m = rsLine(z[2], z[1], z[3], r); if (m) return z[3] ? z[2].alt_read_settled : z[2].read_settled;
+        if (!g || !(isLive(g) || playedOut(g))) return null; try { return trackPick(z[0], z[1], r, g, cur.liveBox)?.done || null; } catch { return null; } };
+      const legs = x.legs.filter(ref => !doneNow(ref)), off = x.legs.filter(ref => !legs.includes(ref));
+      if (!legs.length) { sgpSay([{ html: 'Every leg of that combo is settled already — nothing to build from.' }]); render(); return; }
+      sgpSave(o => { closeOpen(o, out); const c = fresh(o); c.legs = legs.map(ref => ({ ref, c: +sg.leg?.[ref]?.c })); freeze(c); });
+      if (off.length) out.push({ html: `${off.map(lab).join(', ')} left out — settled already.` });
       sgpSay(out);
     } else if (a === 'sgpCopy') {
       const id = el.dataset.id || '', mine = el.dataset.w === 'mine';
-      const x = mine ? sgpLoad().combos.find(z => z.id === id) : (sg.list || []).find(z => z.id === id), rec = mine && x ? sgpRecAt(x.at) || r : r;
+      const st0 = mine ? sgpLoad() : null, x = mine ? st0.combos.find(z => z.id === id) : (sg.list || []).find(z => z.id === id), fz = mine && x ? sgpFzRec(x, st0) : null, rec = mine && x ? (fz ? { ...fz, sport: fz.sport || r.sport } : sgpRecAt(x.at) || r) : r;
       if (!x) return;
       copyTxt(sgpCopyTxt(x, rec), () => { view.sgpCopied = { id, at: Date.now() }; render(); setTimeout(render, 4200); });
       return;
@@ -15867,9 +15919,9 @@ Answer with the JSON object described by the response format.`;
         + tablesHtml(gr.tables, r) + genResHtml(gr.gen) + sgpResHtml(gr.sgp, r);
     } else
     if (view.tab === 'team') {
-      body = (FQ ? findLine(fT.length, TP.show.length, 'team pick', 'team picks', 'team') + asOf + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') : `<div class="lead">${esc(ky(p.summary, r))}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + sgpTeaser(r) + boardBlockHtml(r)) + (fT.length ? fT.map(t => teamRow(t, planT, sgpRefOf(t, r, TP.from))).join('') : FQ ? '' : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + readSettledHtml(fT, false, r) + carriedWonHtml(r, false) + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show) + genHtml(r, false);
+      body = (FQ ? findLine(fT.length, TP.show.length, 'team pick', 'team picks', 'team') + sgpPropsLine(r) + asOf + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') : `<div class="lead">${esc(ky(p.summary, r))}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + sgpTeaser(r) + boardBlockHtml(r)) + (fT.length ? fT.map(t => teamRow(t, planT, sgpRefOf(t, r, TP.from))).join('') : FQ ? '' : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + readSettledHtml(fT, false, r) + carriedWonHtml(r, false) + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show) + genHtml(r, false);
     } else if (view.tab === 'props') {
-      body = (FQ ? findLine(fP.length, PP.show.length, 'prop', 'props', 'props') : sgpPropsLine(r)) + asOf + (fP.length ? fP.map(t => propRow(t, planP, sgpRefOf(t, r, PP.from))).join('') : FQ ? '' : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + readSettledHtml(fP, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
+      body = (FQ ? findLine(fP.length, PP.show.length, 'prop', 'props', 'props') + sgpPropsLine(r) : sgpPropsLine(r)) + asOf + (fP.length ? fP.map(t => propRow(t, planP, sgpRefOf(t, r, PP.from))).join('') : FQ ? '' : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + readSettledHtml(fP, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
     } else if (view.tab === 'sgp') {
       body = sgpHtml(r); // (1.32: same-game combos)
     } else if (view.tab === 'players') {
@@ -16678,7 +16730,9 @@ Answer with the JSON object described by the response format.`;
       if (sgp) out.sgp = sgp; // (1.32: the same-game combos — outside pred, never to the review, the learner's calibration or Edge)
       if (liveG) out.readAt = readAt; // (1.29: the time of its moment — the game was read then; `at` is when it was saved, a minute or two later. Edge sends it)
       if (o.beforeSave && o.beforeSave(out)) return null; // (1.28: the background's last look — a pre-game reading saved meanwhile stands)
-      savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
+      let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
+      const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
+      if (savedOk && slotWas && slotWas.sgp && +slotWas.at !== +out.at) { try { sgpReplaced(`${target.sport}:${target.id}`, slotWas, out); } catch (e) { noteOnce('Your combos could not go with the new reading', errLine(e)); } } // (1.32 review: your combos of the reading replaced go with this one)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
       try { setTimeout(() => { try { edgeSend(out, ck + SLOT_KEYS[kind]); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } }, 0); } catch { /* the reading stands without it */ }
       auditPred(out, data, now);
