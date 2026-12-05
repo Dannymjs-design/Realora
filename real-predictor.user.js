@@ -9598,6 +9598,9 @@ Answer with the JSON object described by the response format.`;
     .btn:hover { border-color: var(--acc); background: #20242d; } .btn.primary { background: var(--acc2); border-color: var(--acc2); color: #fff; } .btn.primary:hover { background: #3a7bea; }
     input, select { width: 100%; box-sizing: border-box; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font: inherit; margin: 4px 0 10px; outline: none; }
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
+    .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
+    .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; }
+    .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
     label.chk { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; cursor: pointer; } label.chk input { width: auto; margin: 2px 0 0; accent-color: var(--acc); }
     .msg { padding: 2px 0 8px; } .err { color: var(--bad); }
     .lead { font-size: 13px; color: var(--txt); margin: 0 0 10px; }
@@ -9610,7 +9613,7 @@ Answer with the JSON object described by the response format.`;
   `;
 
   let host = null, root = null, ui = null;
-  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), genAll: new Set(), board: false }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
+  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), genAll: new Set(), board: false, find: '' }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
   /* (1.28) Automatic readings the user cancelled, per game (cur.key) and stage: 'pre' | 'live' | 'half' | 'live2', 'update' (a score or
    * drift update), 'open' (the reading opening the game starts, cancelled before its stage was known). None is started again by itself in
    * this tab — not by the live check, not by opening the game again — until a Refresh / Predict of that game clears them (in run()). */
@@ -9666,6 +9669,53 @@ Answer with the JSON object described by the response format.`;
      The rest of the game is expected at the rate the reading assumed — backtests show the rest follows the expected rate, not
      tonight's pace — so a scoreless stretch shows up as overs needing more in less time, and unders getting safer. */
   const normName = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]/g, ' ').replace(/\b(jr|sr|ii|iii|iv)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  /** 1.30 — the find box (asks 4 and 9: "a pick search bar … instead of scrolling", "a player name search bar"). Every word typed must
+   *  start a word of the row — its market, its line, the player, the side and every name Real gives that side ("celtics", "bos", "boston").
+   *  Accents and case off; "P.J." / "De'Aaron" read joined and split; a minus before a digit kept, and the number without it too; a few short
+   *  market words read as the long ones (pts → points); "70%" or "70%+" is the least chance shown. It only changes what is drawn — never
+   *  what sorted(), earlierPlan, Top picks, the tiles, the grading or the learner see. */
+  const FIND_SYN = { pts: 'points', reb: 'rebounds', rebs: 'rebounds', ast: 'assists', asts: 'assists', '3pm': 'threes', '3pt': 'threes', '3fg': 'threes', '3s': 'threes', sog: 'shots', ks: 'strikeouts', ml: 'moneyline', td: 'touchdowns', tds: 'touchdowns', yds: 'yards', stl: 'steals', blk: 'blocks' };
+  const FIND_TABS = /^(team|props|players)$/;
+  function findWords(s) {
+    const b = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[−–—]/g, '-'), out = new Set();
+    const add = w => { w = w.replace(/^[.+]+|[.]+$/g, ''); if (!/[a-z0-9]/.test(w)) return; out.add(w);
+      const u = w.replace(/^[-+]+/, ''); if (u !== w && u) out.add(u); // (a signed line: "-2.5" and "2.5")
+      if (/[a-z0-9]-/.test(w)) for (const x of w.split('-')) if (/[a-z0-9]/.test(x)) out.add(x); };
+    for (const form of [b, b.replace(/['’`]/g, '').replace(/(?<![0-9])\.|\.(?![0-9])/g, '')]) // split ("p j", "de aaron"), then joined ("pj", "deaaron")
+      for (const w of form.replace(/[^a-z0-9.+%-]+/g, ' ').replace(/-(?![0-9])/g, ' ').replace(/(?<![0-9])\.|\.(?![0-9])/g, ' ').split(' ')) add(w);
+    for (const w of [...out]) if (FIND_SYN[w]) out.add(FIND_SYN[w]);
+    if (out.has('pts') && out.has('reb') && out.has('ast')) out.add('pra');
+    return out;
+  }
+  /** The query: its words, and the least chance asked for ("70%", "80%+"). */
+  const findQuery = q => { const min = [], ws = [];
+    for (const x of String(q || '').trim().split(/\s+/)) { const m = /^(\d{1,2})%\+?$/.exec(x); if (m) min.push(+m[1]); else if (x) ws.push(x); }
+    return { q: String(q || '').trim(), words: [...findWords(ws.join(' '))], min: min.length ? Math.max(...min) : null }; };
+  const findHit = (Q, hay, conf = null) => (Q.min == null || (conf != null && +conf >= Q.min))
+    && Q.words.every(x => { const y = FIND_SYN[x]; for (const w of hay) if (w.startsWith(x) || (y && w.startsWith(y))) return true; return false; });
+  /** A pick's words: market, line, the player, the side and its names (a player's side from the reading's projections), "panel line". */
+  const findHays = new WeakMap();
+  function findHay(t, isProp, rec) {
+    if (findHays.has(t)) return findHays.get(t);
+    const names = namesOf(rec) || namesOf(cur.data) || {}, parts = [t.market, t.counts];
+    let side = null;
+    if (isProp) {
+      parts.push(t.player, t.pick === 'over' ? 'over' : t.pick === 'under' ? 'under' : t.pick, t.line, t.alt_line);
+      const pl = (rec?.pred?.player_projections || cur.data?.pred?.player_projections || []).find(x => samePl(x.player, t.player));
+      if (pl) { parts.push(pl.team); side = sideIn(String(pl.team || ''), names); }
+    } else {
+      parts.push(t.pick, t.alt_pick, t.team);
+      const tf = teamOf(t, names); side = tf !== undefined ? tf : sideIn(String(t.pick || ''), names) || sideIn(String(t.market || ''), names);
+    }
+    if (side) parts.push(...(names[side] || []));
+    if (t.gen) parts.push('panel line');
+    const hay = findWords(parts.filter(x => x != null && x !== '').join(' '));
+    findHays.set(t, hay);
+    return hay;
+  }
+  let findQ = null; // the query predHtml is drawing with (null: none)
+  /** Whether a row is drawn — every row without a query. */
+  const fk = (t, isProp, rec) => !findQ || findHit(findQ, findHay(t, isProp, rec), shownConf(t));
   const lettersOnly = x => normName(x).replace(/ /g, '');
   function findBox(box, name) {
     const n = normName(name).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
@@ -12556,7 +12606,7 @@ Answer with the JSON object described by the response format.`;
   const slippedOf = (p, rec) => shownOf(p).map(([t, isProp]) => ({ t, isProp, st: liveOf(t, isProp, rec) })).filter(x => slipOf(x.t, x.st));
   /** Under the picks: what was folded into another row, and why — nothing disappears without a word. */
   function foldedHtml(S, isProp) {
-    const rows = (S?.folded || []).map(({ t, why, into }) => {
+    const rows = (S?.folded || []).filter(f => fk(f.t, isProp)).map(({ t, why, into }) => {
       const cf = shownConf(t), what = isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${esc(t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, t.promoted)))}</b>`;
       const to = into ? esc(isProp ? `${into.player} ${into.promoted ? into.alt_line : `${into.pick === 'over' ? 'Over' : 'Under'} ${into.line}`}` : ky(teamPickTxt(into, into.promoted))) : '';
       const safer = into && !into.promoted && (isProp ? into.alt_line : into.alt_pick) && +into.alt_confidence > shownConf(into) ? `, safer ${esc(isProp ? into.alt_line : ky(teamPickTxt(into, true)))} ${Math.round(into.alt_confidence)}%` : '';
@@ -12581,7 +12631,7 @@ Answer with the JSON object described by the response format.`;
   /** Picks left out because they take the other side of an earlier pick without a clear margin — listed, so nothing is hidden. */
   function leftOutHtml(list, isProp) {
     const T = minConf(), weak = f => !!f && !f.clear;
-    const rows = (list || []).filter(t => (weak(t.flip) && +t.confidence >= T) || (weak(t.alt_flip) && (t.alt_pick || t.alt_line) && +t.alt_confidence >= T && !(+t.confidence >= T && !weak(t.flip)))).map(t => {
+    const rows = (list || []).filter(t => (weak(t.flip) && +t.confidence >= T) || (weak(t.alt_flip) && (t.alt_pick || t.alt_line) && +t.alt_confidence >= T && !(+t.confidence >= T && !weak(t.flip)))).filter(t => fk(t, isProp)).map(t => {
       const main = weak(t.flip) && +t.confidence >= T, f = main ? t.flip : t.alt_flip, c = Math.round(main ? t.confidence : t.alt_confidence);
       const what = isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${esc(main ? `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}` : t.alt_line)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, !main)))}</b>`;
       return `<div class="wrow">${what} <span class="dim">${c}% — the other side of your ${flipWho(f)} pick ${esc(ky(f.vs))} (${f.conf}% then). ${f.sup == null ? 'The script can\'t price it' : `The numbers give it about ${f.sup}%`}: short of the ${FLIP_MIN}% a switch needs, so it isn't shown as a pick.</span></div>`; });
@@ -12650,7 +12700,7 @@ Answer with the JSON object described by the response format.`;
   /** The earlier picks this reading takes the other side of — kept in view, still tracked live. */
   function againstHtml(r, isProp, plan = earlierPlan(r, isProp, []), shownRows = []) {
     const fin = !!cur.game && playedOut(cur.game);
-    return (plan.against || []).map(({ e, rows }) => rows.length ? `<div class="earlier"><div class="h">Your ${esc(e.what)} picks this reading disagrees with${fin ? '' : ' · still tracked live'}</div>${rows.map(t => earlierRow(t, isProp, e, shownRows, r, plan)).join('')}</div>` : '').join('');
+    return (plan.against || []).map(({ e, rows: all }) => ({ e, rows: all.filter(t => fk(t, isProp, e)) })).map(({ e, rows }) => rows.length ? `<div class="earlier"><div class="h">Your ${esc(e.what)} picks this reading disagrees with${fin ? '' : ' · still tracked live'}</div>${rows.map(t => earlierRow(t, isProp, e, shownRows, r, plan)).join('')}</div>` : '').join('');
   }
   /** "Also picked at 6-12 (70%)": a bet the current reading shares with earlier ones is one row, which says so. */
   const alsoTxt = (t, plan) => { const l = plan?.also?.get(t); return l && l.length ? `<div class="why dim">Also picked earlier: ${esc(l.join(', '))}</div>` : ''; };
@@ -12674,12 +12724,12 @@ Answer with the JSON object described by the response format.`;
   function genHtml(r, isProp) {
     const g = r?.gen, list = (isProp ? g?.props : g?.team) || [];
     if (!list.length) return '';
-    const rows = genView(list, isProp, (t, alt) => rsLine(t, isProp, alt, r)).S.show; // (sorted: their safer lines promoted as Claude's are, coin flips left out, the strongest first — 1.29: a line the score settled while the reading was made left out while that holds)
+    const rows = genView(list, isProp, (t, alt) => rsLine(t, isProp, alt, r)).S.show.filter(t => fk(t, isProp, r)); // (sorted: their safer lines promoted as Claude's are, coin flips left out, the strongest first — 1.29: a line the score settled while the reading was made left out while that holds)
     if (!rows.length) return '';
-    const k = isProp ? 'props' : 'team', max = GEN_SHOW[k], all = view.genAll.has(k), shown = all ? rows : rows.slice(0, max);
+    const k = isProp ? 'props' : 'team', max = GEN_SHOW[k], all = view.genAll.has(k) || !!findQ, shown = all ? rows : rows.slice(0, max); // (1.30: every line the find box keeps)
     return `<div class="sec">The panel's own lines <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from this reading's projections — not Claude's picks; no odds</span></div>`
       + shown.map(t => (isProp ? propRow(t) : teamRow(t))).join('')
-      + (rows.length > max ? `<button class="lnk" data-act="genall" data-k="${k}" aria-expanded="${all}">${all ? 'Show fewer' : `and ${rows.length - max} more`}</button>` : '');
+      + (rows.length > max && !findQ ? `<button class="lnk" data-act="genall" data-k="${k}" aria-expanded="${all}">${all ? 'Show fewer' : `and ${rows.length - max} more`}</button>` : '');
   }
   function teamRow(t, plan = null) {
     const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, false);
@@ -12694,8 +12744,8 @@ Answer with the JSON object described by the response format.`;
    *  One row per bet: what the current reading also shows, or an even later reading already listed, isn't repeated. */
   function earlierHtml(r, isProp, plan = earlierPlan(r, isProp, []), shownRows = []) {
     const fin = !!cur.game && playedOut(cur.game);
-    return (plan.earlier || []).map(({ e, rows }) => rows.length ? `<div class="earlier"><div class="h">Earlier picks · ${esc(e.what)}${e.live && !/\d+-\d+/.test(String(e.what || '')) ? ` at ${esc(e.live.away)}-${esc(e.live.home)}` : ''}${fin ? '' : ' · tracked live'}</div>${rows.map(t => earlierRow(t, isProp, e, shownRows, r, plan)).join('')}</div>` : '').join('')
-      + (plan.dup ? `<div class="dim small msg">${plan.dup} earlier pick${plan.dup > 1 ? 's are' : ' is'} the same bet as one above — one row per bet, which says when it was also picked.</div>` : '');
+    return (plan.earlier || []).map(({ e, rows: all }) => ({ e, rows: all.filter(t => fk(t, isProp, e)) })).map(({ e, rows }) => rows.length ? `<div class="earlier"><div class="h">Earlier picks · ${esc(e.what)}${e.live && !/\d+-\d+/.test(String(e.what || '')) ? ` at ${esc(e.live.away)}-${esc(e.live.home)}` : ''}${fin ? '' : ' · tracked live'}</div>${rows.map(t => earlierRow(t, isProp, e, shownRows, r, plan)).join('')}</div>` : '').join('')
+      + (plan.dup && !findQ ? `<div class="dim small msg">${plan.dup} earlier pick${plan.dup > 1 ? 's are' : ' is'} the same bet as one above — one row per bet, which says when it was also picked.</div>` : '');
   }
   /** Under this a pick is "unlikely" (the reading leans the other way), not a coin flip — on the rows and in the watch list. */
   const UNLIKELY = 45;
@@ -12705,7 +12755,7 @@ Answer with the JSON object described by the response format.`;
     const shownAlt = t => (t.alt_pick || t.alt_line) && +t.alt_confidence >= minConf() && !(t.alt_flip && !t.alt_flip.clear); // its safer line is a row above
     const heldB = heldReadings(cur.preds, 'live').filter(x => x.rec !== cur.data && (+x.rec.at || 0) < (+cur.data?.at || 0)).flatMap(({ rec }) => shownOf(rec.pred).filter(([, ip]) => ip === isProp).map(([t]) => ({ b: betObj(t, isProp, !!t.promoted, namesOf(rec), rec.sport, rec.at, rec.live), ps: isProp ? null : whoSide(t, !!t.promoted, namesOf(rec), rec.sport) }))).filter(x => x.b || x.ps);
     const againstHeld = t => { const b = betObj(t, isProp, false, namesOf(cur.data), cur.data?.sport || cur.sport, cur.data?.at, cur.data?.live), ps = isProp ? null : whoSide(t, false, namesOf(cur.data), cur.data?.sport || cur.sport); return heldB.some(x => (x.b && b ? againstRel(betRelation(x.b, b)) : !!x.ps && !!ps && x.ps.key === ps.key && x.ps.dir !== ps.dir)); };
-    const keep = (list || []).filter(t => !t.flip && !shownAlt(t) && !againstHeld(t));
+    const keep = (list || []).filter(t => !t.flip && !shownAlt(t) && !againstHeld(t) && fk(t, isProp));
     const LOW = Math.min(UNLIKELY, minConf()), flips = keep.filter(t => +t.confidence >= LOW && +t.confidence < minConf()), unlikely = keep.filter(t => Number.isFinite(+t.confidence) && +t.confidence < LOW);
     if (!flips.length && !unlikely.length) return '';
     const line = t => (isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, false)))}</b>`);
@@ -12829,7 +12879,7 @@ Answer with the JSON object described by the response format.`;
     return c.next ? `<span class="badge2" title="The earlier pick ${esc(c.after || '')} (${esc(c.conf)}% ${esc(c.from === 'pre-game' ? 'pre-game' : `at ${c.from}`)}) has won — this is the next line">next line · ${esc(c.after || '')} won</span>`
       : `<span class="badge2" title="Picked on this same line by the ${esc(c.from)} reading (${esc(c.conf)}% then) and still at your bar">kept · ${esc(c.from)} ${esc(c.conf)}%</span>`; };
   /** 1.30 — the earlier picks that had won by this reading's moment (their next lines are among the picks). */
-  const carriedWonHtml = (rec, isProp) => { const w = ((rec && rec.carried && rec.carried.won) || []).filter(x => !!x.isProp === !!isProp); if (!w.length) return '';
+  const carriedWonHtml = (rec, isProp) => { const w = ((rec && rec.carried && rec.carried.won) || []).filter(x => !!x.isProp === !!isProp && (!findQ || findHit(findQ, findWords(String(x.txt || '')), x.conf))); if (!w.length) return '';
     return `<div class="dim msg">Won already, from earlier readings: ${w.slice(0, 8).map(x => `✓ ${esc(ky(x.txt, rec))} (${esc(x.conf)}% ${esc(x.from === 'pre-game' ? 'pre-game' : `at ${x.from}`)})`).join(' · ')}${w.length > 8 ? ` · and ${w.length - 8} more` : ''}.</div>`; };
   const readSettledHtml = (rows, isProp = false, rec) => {
     const n = (rows || []).filter(t => rsRow(t, isProp, rec)).length, a = (rows || []).filter(t => !t.promoted && rsLine(t, isProp, true, rec)).length; // (the line each card shows — its ✓ / ✗ and words are on the card)
@@ -12928,8 +12978,13 @@ Answer with the JSON object described by the response format.`;
     host = document.createElement('div');
     host.id = 'real-predictor';
     root = shadowOf(host);
-    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="body"></div></div></div>`;
-    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card') };
+    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="body"></div></div></div>`;
+    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc') };
+    findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
+    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); });
+    root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); });
+    // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
+    { const fieldKeys = e => { const f = e.target; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName || '')) e.stopPropagation(); }; root.addEventListener('keydown', fieldKeys); root.addEventListener('keyup', fieldKeys); } /* field keys: stopPropagation only */
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
     root.addEventListener('click', e => { // (1.29.1 review: the card never takes pointer events — the wheel and a swipe scroll the panel under it — so a click in a pinned card's area is caught here, before anything beneath it: it closes the card and nothing else acts)
       if (!popInCard(e.clientX, e.clientY) || popOwnTap(e)) return; // (review 5: only the pinning tap's own click is let through — a quick tap on the card after it closes it like any other)
@@ -13363,9 +13418,17 @@ Answer with the JSON object described by the response format.`;
     return `<div class="dim small">No props in this reading for him — lines a market would list, priced by the panel from this reading's projection${rec?.live ? ` (as read at ${esc(rec.live.away)}-${esc(rec.live.home)} ${esc(partName(rec.live.period, sport))})` : ''}. Not Real's lines, no odds; not graded.</div>`
       + own.map(x => `<div class="pp"><span class="mk">${esc(x.market)} <span class="dim">· ${esc(x.proj)}</span></span>${x.lines.map(l => `<span>${stateMark(l.mark)}${esc(l.txt)} <span class="${confClass(l.c)}">${gradeHtml(l.c)}</span></span>`).join(' ')}</div>`).join('');
   }
+  /** 1.30 — with a query in the find box (Team picks, Props, Projections) only the matching rows are drawn: findQ is set for the builders while
+   *  the panel is drawn, and only then. With the box empty the panel is drawn exactly as before. */
   function predHtml() {
+    const q = FIND_TABS.test(view.tab) ? String(view.find || '').trim() : '';
+    findQ = q ? findQuery(q) : null; if (findQ && !findQ.words.length && findQ.min == null) findQ = null;
+    try { const h = predHtml0(); view.findDrawn = findQ ? findQ.q : ''; return h; } finally { findQ = null; }
+  }
+  function predHtml0() {
     const r = cur.data, p = r.pred || {};
     const TP = sorted(p.team_picks), PP = sorted(p.player_props);
+    const FQ = findQ, fT = FQ ? TP.show.filter(t => fk(t, false, r)) : TP.show, fP = FQ ? PP.show.filter(t => fk(t, true, r)) : PP.show; // (1.30: the cards the find box keeps)
     const nm = namesOf(r), whole = t => !PART_MARKET.test(String(t.market || '').toLowerCase()) && !countsOf(t); // the whole game, in points / goals
     const isSpread = t => whole(t) && /spread|handicap|run ?line|puck ?line/i.test(t.market), isTotal = t => whole(t) && /total|over|under/i.test(t.market) && !/team total/i.test(t.market) && !(teamOf(t, nm) || sideIn(t.market, nm));
     const held = f => { let x = f.into; for (let i = 0; i < 4 && x && !TP.show.includes(x); i++) x = TP.folded.find(g => g.t === x)?.into || null; return x && TP.show.includes(x) ? x : null; }; // (the shown row a folded one went into, through a fold of a fold)
@@ -13393,13 +13456,21 @@ Answer with the JSON object described by the response format.`;
     const anyGr = Object.values(cur.preds || {}).some(x => x && ((x.graded && !x.graded.void) || (x.settled && !x.graded))); // (1.30: or settled from Real's final box, the review still to come)
     const recOf = g => (g.shown ? `${g.shown.wins}-${g.shown.losses}` : `${g.wins}-${g.losses}`);
     const se = !gr && !r.graded && r.settled ? r.settled : null;
-    const tabs = [...(anyGr ? [['results', gr ? `Results ${recOf(gr)}` : se ? `Results ${se.shown.w}-${se.shown.l}` : 'Results']] : []), ['team', 'Team picks'], ['props', `Props (${PP.show.length})`], ['players', 'Projections'], ['polls', 'Polls'], ['why', 'Why']];
+    const tabs = [...(anyGr ? [['results', gr ? `Results ${recOf(gr)}` : se ? `Results ${se.shown.w}-${se.shown.l}` : 'Results']] : []), ['team', 'Team picks'], ['props', `Props (${FQ ? `${fP.length} of ` : ''}${PP.show.length})`], ['players', 'Projections'], ['polls', 'Polls'], ['why', 'Why']];
     if (anyGr && !view.userTab) view.tab = 'results';
     if (!anyGr && view.tab === 'results') view.tab = 'team';
     let body = '';
     const spR = r.sport || cur.sport, twoSides = / @ | vs /.test(String(r.label || '')) && spR !== 'golf', tracked = !INDIVIDUAL.has(spR); // (golf: a field, not two sides; one-on-one sports aren't followed live)
     const asOf = r.live ? `<div class="dim small msg">Reasons on each card were written when this reading was made${twoSides ? `, at ${esc(r.live.away)}-${esc(r.live.home)}` : ''}${r.live.period ? `${twoSides ? ' ' : ' — '}${esc(partName(r.live.period, spR))}` : ''}${tracked ? `; its picks and grades are as read then — the line under each pick says ${cur.game && playedOut(cur.game) ? 'how it finished' : 'how it\'s going'}` : ''}.</div>` : '';
     const planT = earlierPlan(r, false, TP.show), planP = earlierPlan(r, true, PP.show);
+    // (1.30) the find box: a player matches by his name, his side and its names; "N of M … match", with the other tabs' matches one tap away
+    const FW = FQ && FQ.words.length ? { ...FQ, min: null } : null, plList = p.player_projections || [];
+    const plHit = pl => { if (!FW) return true; const s2 = sideIn(String(pl.team || ''), nm || {}); return findHit(FW, findWords([pl.player, pl.team, ...(s2 ? (nm || {})[s2] || [] : [])].filter(Boolean).join(' '))); };
+    const nPl = () => (FW ? plList.filter(plHit).length : 0);
+    const findLine = (n, of, one, many, here) => {
+      const others = [['team', 'team pick', 'team picks', () => fT.length], ['props', 'prop', 'props', () => fP.length], ['players', 'player', 'players', nPl]].filter(x => x[0] !== here).map(x => [x, x[3]()]).filter(([, c]) => c > 0)
+        .map(([x, c]) => ` · <button class="lnk" data-tab="${x[0]}">${c} ${c > 1 ? x[2] : x[1]}${x[0] === 'players' ? ' on Projections' : ''}</button>`).join('');
+      return `<div class="msg dim">${n ? `${n} of ${of} ${of === 1 ? one : many} match` : `No ${one} matches`} “${esc(FQ.q)}”${others} · <button class="lnk" data-act="findClear">Clear</button></div>`; };
     if (view.tab === 'results' && se) body = resultsStrip(r, slotName, recOf) + settledHtml(r, se, TP, PP);
     else if (view.tab === 'results' && anyGr && !gr) body = resultsStrip(r, slotName, recOf) + `<div class="msg dim">This reading: ${esc(String(r.graded?.void ? r.graded.summary || 'the game wasn\'t played' : reviewTxt(r)).replace(/[.\s]+$/, ''))}. The results of this game's other readings are above — tap one.</div>`;
     else if (view.tab === 'results' && gr) {
@@ -13412,11 +13483,11 @@ Answer with the JSON object described by the response format.`;
         + tablesHtml(gr.tables, r) + genResHtml(gr.gen);
     } else
     if (view.tab === 'team') {
-      body = `<div class="lead">${esc(ky(p.summary, r))}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + boardBlockHtml(r) + (TP.show.length ? TP.show.map(t => teamRow(t, planT)).join('') : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + readSettledHtml(TP.show, false, r) + carriedWonHtml(r, false) + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show) + genHtml(r, false);
+      body = (FQ ? findLine(fT.length, TP.show.length, 'team pick', 'team picks', 'team') + asOf + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') : `<div class="lead">${esc(ky(p.summary, r))}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + boardBlockHtml(r)) + (fT.length ? fT.map(t => teamRow(t, planT)).join('') : FQ ? '' : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + readSettledHtml(fT, false, r) + carriedWonHtml(r, false) + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show) + genHtml(r, false);
     } else if (view.tab === 'props') {
-      body = asOf + (PP.show.length ? PP.show.map(t => propRow(t, planP)).join('') : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + readSettledHtml(PP.show, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
+      body = (FQ ? findLine(fP.length, PP.show.length, 'prop', 'props', 'props') : '') + asOf + (fP.length ? fP.map(t => propRow(t, planP)).join('') : FQ ? '' : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + readSettledHtml(fP, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
     } else if (view.tab === 'players') {
-      const list = p.player_projections || [];
+      const list = FW ? plList.filter(plHit) : plList; // (1.30: the find box — the players it matches)
       const labels = [];
       for (const k of p.statOrder || []) if (list.some(pl => k in statsOf(pl.stats))) labels.push(k);
       for (const pl of list) for (const k of Object.keys(statsOf(pl.stats))) if (!labels.includes(k)) labels.push(k);
@@ -13443,13 +13514,16 @@ Answer with the JSON object described by the response format.`;
       const groups = [...new Set(list.map(lineOf))].sort((a, b) => a - b);
       const tmOf = x => ky(x.team, r), teams = [...new Set(list.map(tmOf))]; // (1.29: by the side's key — "IND" and "Indiana Pacers" are one group)
       const plKey = x => `${normName(x.team)}|${normName(x.player)}`, nProps = x => (p.player_props || []).filter(t => samePl(t.player, x.player)).length;
+      const one = FW && list.length === 1 ? plKey(list[0]) : null, plOn = x => view.plOpen.has(plKey(x)) || plKey(x) === one; // (1.30: the one player the find box matches opens — without opening him for later)
       const tableFor = gi => {
         const rows = list.filter(pl => lineOf(pl) === gi), has = new Set(rows.flatMap(pl => Object.keys(full(pl))));
         const cols = (lines[gi] ? lines[gi].filter(c => has.has(c)) : []).concat(labels.filter(c => has.has(c) && !(lines[gi] || []).includes(c)));
-        return `<div class="tbl"><table><thead><tr><th>Player</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${teams.map(t => { const tr = rows.filter(x => tmOf(x) === t); return tr.length ? `<tr class="team-h"><td colspan="${cols.length + 1}">${esc(t)}</td></tr>` + tr.map(x => { const st = full(x); return `<tr><td><button class="lnk pl" data-act="pl" data-k="${esc(plKey(x))}" aria-expanded="${view.plOpen.has(plKey(x))}">${esc(x.player)}</button>${nProps(x) ? ` <span class="dim small">· ${nProps(x)} prop${nProps(x) > 1 ? 's' : ''}</span>` : ''}</td>${cols.map(c => plTd(x, c, st[c])).join('')}</tr>${view.plOpen.has(plKey(x)) ? `<tr class="plx"><td colspan="${cols.length + 1}"><div class="plp">${playerPropsHtml(x, p, r)}${plWords(x, cols, st)}</div></td></tr>` : ''}`; }).join('') : ''; }).join('')}</tbody></table></div>`;
+        return `<div class="tbl"><table><thead><tr><th>Player</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${teams.map(t => { const tr = rows.filter(x => tmOf(x) === t); return tr.length ? `<tr class="team-h"><td colspan="${cols.length + 1}">${esc(t)}</td></tr>` + tr.map(x => { const st = full(x); return `<tr><td><button class="lnk pl" data-act="pl" data-k="${esc(plKey(x))}" aria-expanded="${plOn(x)}">${esc(x.player)}</button>${nProps(x) ? ` <span class="dim small">· ${nProps(x)} prop${nProps(x) > 1 ? 's' : ''}</span>` : ''}</td>${cols.map(c => plTd(x, c, st[c])).join('')}</tr>${plOn(x) ? `<tr class="plx"><td colspan="${cols.length + 1}"><div class="plp">${playerPropsHtml(x, p, r)}${plWords(x, cols, st)}</div></td></tr>` : ''}`; }).join('') : ''; }).join('')}</tbody></table></div>`;
       };
-      const gp = gameProjHtml(p, r, lv), legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
-      body = list.length || gp ? legend + gp + groups.map(tableFor).join('') + '<div class="dim small">Tap a player for his props (or the lines a market would list) · hover a number for its likely range.</div>' : '<div class="dim msg">No projections returned.</div>';
+      const sideQ = !FW || ['a', 'h'].some(s2 => findHit(FW, findWords(((nm || {})[s2] || []).join(' ')))); // (1.30: the game's own tables only when the find box names a side)
+      const gp = sideQ ? gameProjHtml(p, r, lv) : '', legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
+      body = FW ? findLine(list.length, plList.length, 'player', 'players', 'players') : '';
+      body += !FW || list.length || gp ? (list.length || gp ? legend + gp + groups.map(tableFor).join('') + '<div class="dim small">Tap a player for his props (or the lines a market would list) · hover a number for its likely range.</div>' : '<div class="dim msg">No projections returned.</div>') : '';
     } else if (view.tab === 'polls') {
       // 1.24.1 — each poll pick says whether it won once that's known: the review's grade (its ref Q1, Q2 …); before the review, Real's
       // final score only where it settles the question beyond doubt — a plain "who wins" answered with a team, "Will <team> win?" answered
@@ -13795,10 +13869,46 @@ Answer with the JSON object described by the response format.`;
     } catch { /* ignore */ }
   }
   let tblKey = ''; // what the tables on screen were drawn for (renderInner)
+  /** 1.30 — the find box: typed, then drawn ~120 ms later (each word re-draws the lists, never the box). The first word takes the panel to its
+   *  top (your place is kept for when the box is emptied); a query takes the tab as yours (a review landing meanwhile never moves you). */
+  let findT = 0, findChips = null, findDrew = false;
+  function findInput(v) {
+    view.find = String(v || '').slice(0, 80); view.userTab = true;
+    clearTimeout(findT); findT = setTimeout(findDraw, 120);
+  }
+  function findDraw() {
+    findT = 0; const now = !!String(view.find || '').trim(), before = !!String(view.findDrawn || '').trim();
+    if (now && !before && ui) view.findScroll = ui.body.scrollTop;
+    render();
+    if (ui && (now || before)) ui.body.scrollTop = now ? 0 : view.findScroll || 0;
+  }
+  function findSetQ(q) { clearTimeout(findT); view.find = q; view.userTab = true; if (ui && ui.findIn) ui.findIn.value = q; findDraw(); }
+  /** The chips under the box: a tap fills the query (no keyboard, nothing focused) — each side's key, the prop markets listed most, 70%+ / 80%+. */
+  function findChipsHtml() {
+    const r = cur.data, p = r?.pred || {}, names = namesOf(r) || {}, out = [];
+    if ((r?.sport || cur.sport) !== 'golf' && names.a && names.h) out.push(tkOf(names, 'a'), tkOf(names, 'h'));
+    if (view.tab === 'props') { const n = new Map(); for (const t of sorted(p.player_props).show) { const m = String(t.market || '').trim(); if (m && m.length <= 28) n.set(m, (n.get(m) || 0) + 1); }
+      out.push(...[...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([m]) => m)); }
+    if (view.tab !== 'players') out.push('70%+', '80%+');
+    const q = String(view.find || '').trim().toLowerCase();
+    return [...new Set(out.filter(Boolean))].map(x => `<button class="${q === x.toLowerCase() ? 'on' : ''}" data-act="findSet" data-q="${esc(x)}">${esc(x)}</button>`).join('');
+  }
+  function findBar(on) {
+    const f = ui && ui.find; if (!f || !f.style) return;
+    const d = on ? '' : 'none'; if (f.style.display !== d) f.style.display = d;
+    if (!on) { if (ui.body.style.maxHeight) ui.body.style.maxHeight = ''; return; }
+    const ch = findChipsHtml(); if (ui.fc && ch !== findChips) { findChips = ch; ui.fc.innerHTML = ch; }
+    if (ui.findIn && ui.findIn.value !== (view.find || '') && root.activeElement !== ui.findIn) ui.findIn.value = view.find || '';
+    const mh = `calc(100vh - ${150 + (+f.offsetHeight || 40)}px)`; if (ui.body.style.maxHeight !== mh) ui.body.style.maxHeight = mh;
+  }
   function renderInner() {
+    findDrew = false;
+    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); }
+  }
+  function renderInner0() {
     if (!ui) return;
     const scroll = ui.body.scrollTop; // keep your place in the panel when it updates
-    const tblK = `${cur.key}|${view.tab}|${view.which || ''}|${+!!view.settings}${+!!view.record}${+!!view.diag}${+!!view.board}`, tblX = tblK === tblKey ? [...ui.body.querySelectorAll('.tbl')].map(x => x.scrollLeft) : []; // (1.28: the wide tables' sideways scroll too — the same tab of the same game)
+    const tblK = `${cur.key}|${view.tab}|${view.which || ''}|${+!!view.settings}${+!!view.record}${+!!view.diag}${+!!view.board}|${String(view.find || '').trim()}`, tblX = tblK === tblKey ? [...ui.body.querySelectorAll('.tbl')].map(x => x.scrollLeft) : []; // (1.28: the wide tables' sideways scroll too — the same tab of the same game)
     tblKey = tblK;
     ui.head.innerHTML = headHtml();
     ui.body.style.display = view.open ? '' : 'none';
@@ -13813,13 +13923,13 @@ Answer with the JSON object described by the response format.`;
     if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); ui.body.scrollTop = scroll; return; } // (1.28: 📈 opened during a reading — measured now it's done)
     if (view.board) { ui.body.innerHTML = boardHtml(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); ui.body.scrollTop = scroll; return; }
-    if (cur.phase === 'busy' && cur.data && view.open) ui.body.innerHTML = predHtml(); // a fresh read is on its way: what you have stays up, still tracked live
+    if (cur.phase === 'busy' && cur.data && view.open) { ui.body.innerHTML = predHtml(); findDrew = true; } // a fresh read is on its way: what you have stays up, still tracked live
     else if (cur.phase === 'busy') ui.body.innerHTML = (deepNow() && !cur.waitSign ? deepWaitHtml(deepNow()) : `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : 'Reading Real\'s data, then asking Claude. Usually 20–60 seconds.'}</div></div></div>`)
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
     else if (cur.phase === 'ready') ui.body.innerHTML = `<div class="msg dim">${esc(cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}<button class="btn primary" data-act="refresh">Predict</button><button class="btn" data-act="settings">⚙</button></div>`;
-    else if (cur.data) ui.body.innerHTML = predHtml();
+    else if (cur.data) { ui.body.innerHTML = predHtml(); findDrew = true; }
     else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${unseenTxt()}</div>` : '<div class="msg dim">Waiting for the game…</div>';
     ui.body.scrollTop = scroll;
     if (tblX.some(Boolean)) ui.body.querySelectorAll('.tbl').forEach((x, i) => { if (tblX[i]) x.scrollLeft = tblX[i]; });
@@ -13862,6 +13972,8 @@ Answer with the JSON object described by the response format.`;
       try { navigator.clipboard.writeText(txt).then(done, fallback); } catch { fallback(); }
     }
     else if (a === 'flips') { view.showFlips = !view.showFlips; render(); }
+    else if (a === 'findSet') { const q = String(t.dataset.q || ''); findSetQ(String(view.find || '').trim().toLowerCase() === q.toLowerCase() ? '' : q); } // (1.30: a chip fills the find box; tapped again, empties it)
+    else if (a === 'findClear') findSetQ('');
     else if (a === 'pl') { const k = t.dataset.k || ''; if (view.plOpen.has(k)) view.plOpen.delete(k); else view.plOpen.add(k); render(); } // (a player's props opened / closed on the Projections tab)
     else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'risk') { // a pick's risk unfolded / folded — no re-render (the ticking lines and the scroll stay as they are)
@@ -15632,6 +15744,7 @@ Answer with the JSON object described by the response format.`;
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
     cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.genAll.clear();
+    view.find = ''; view.findDrawn = ''; clearTimeout(findT); if (ui && ui.findIn) ui.findIn.value = ''; // (1.30: the find box is per game)
     view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
     gs('lastGame', { id: hit.id, sport: hit.sport });
     lastAutoRun = Math.max(lastAutoRun, autoAt.get(cur.key) || 0); // (1.30: a reading of it saved off screen spaces its automatic updates as one saved here)

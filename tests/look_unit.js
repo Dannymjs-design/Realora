@@ -84,11 +84,13 @@ check('reading view: Refresh, track record, problem log and settings are all sti
 check('track record, problem log and settings keep their buttons', acts(S.recordHtml()) === 'closeRecord' && acts(S.diagHtml()) === 'closeDiag,diagClear,diagCopy' && acts(S.settingsHtml()) === 'closeSettings' && ['apiKey', 'model', 'auto', 'learn', 'minConf', 'dailyBudget'].every(k => S.settingsHtml().includes(`data-set="${k}"`)));
 check('…and once there is a learner record, 📈 adds "Copy the learner" (1.28)', acts(load(['recordHtml'], { settings: { minConf: 60, learn: true }, 'learn:nba': { games: 3, rec: { spread: { w: 2, l: 1 } }, calib: {}, shown: { w: 2, l: 1 } } }).recordHtml()) === 'closeRecord,learnCopy');
 check('the header keeps its pin', /data-act="pin"/.test(S.headHtml()));
-check('no keyboard shortcuts anywhere', !/accesskey|keydown|keyup|keypress/i.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
+{ const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').split('\n'), kept = src.filter(l => l.includes('/* field keys'));
+  check('no keyboard shortcuts anywhere — 1.30: one marked line keeps the panel\'s own fields\' keys from Real\'s page, and only stops them going further (no key read, nothing prevented)',
+    !/accesskey|keydown|keyup|keypress/i.test(src.filter(l => !l.includes('/* field keys')).join('\n')) && kept.length === 1 && /stopPropagation\(\)/.test(kept[0]) && !/preventDefault|\.key\b|\.code\b|keyCode|\.which\b|accesskey|keypress/i.test(kept[0]), kept); }
 // ---- light
 check('the stylesheet is plain CSS: nothing to download, nothing that runs', !/url\(|@import|@font-face|https?:|expression\(/i.test(S.CSS));
 const meterCss = (S.CSS.match(/[^{}]*\.meter\b[^{}]*\{[^}]*\}|\/\*[^*]*\bmeter\b[^*]*\*\//g) || []);
-check('…and small (1.24 added the risk fold and the players\' props, 1.29 the calm band\'s gauge, 1.29.1 the card that reads a point of the gauge: under 18 500)', S.CSS.length < 18500, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
+check('…and small (1.24 added the risk fold and the players\' props, 1.29 the calm band\'s gauge, 1.29.1 the card that reads a point of the gauge, 1.30 the find box: under 19 200)', S.CSS.length < 19200, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
 check('…and nothing in it for the meter 1.22 took away', !meterCss.length, meterCss.map(x => x.trim().slice(0, 60)).join(' | '));
 check('animation is limited to three small pulses / a spinner, and respects "reduce motion"', count(S.CSS, /@keyframes/g) <= 2 && /prefers-reduced-motion/.test(S.CSS));
 done();
