@@ -143,19 +143,19 @@ check('READING_SYSTEM: the leash sets a starter\'s strikeouts only in college or
   const st = { settings: { minConf: 60, learn: true }, 'learn:nba': rec({ misses: 1, warned: {}, add: { 'MINUTES FROM HERE': { n: 1, what: 'also count the bonus fouls', last: 'p', at: 5 } }, v: 1, built: 2 }) };
   const S1 = load(['getLearn'], st), F = S1.getLearn('nba').fix;
   check('after a 1.26.x tab wrote the record back (v 1, built 2): 1.27 keeps the take-deeper ask under MINUTES FROM HERE, its words too — nothing moved to "would have warned"',
-    F.add['MINUTES FROM HERE']?.what === 'also count the bonus fouls' && !F.warned['MINUTES FROM HERE'] && F.built === 2, F);
+    F.add['MINUTES FROM HERE']?.what === 'also count the bonus fouls' && !F.warned['MINUTES FROM HERE'] && F.built === S.FIX_BUILT_V, F);
   const st2 = { settings: { minConf: 60, learn: true }, 'learn:nba': rec({ misses: 1, warned: {}, add: { 'MINUTES FROM HERE': { n: 2, what: 'minutes left by the margin', last: 'p', at: 5 } }, v: 1 }) };
   const F2 = load(['getLearn'], st2).getLearn('nba').fix;
   check('…a 1.26 record (v 1, no built) asking for MINUTES FROM HERE — built in 1.27 — still moves it once to "would have warned", and is saved with built 2',
     F2.warned['MINUTES FROM HERE']?.n === 2 && !F2.add['MINUTES FROM HERE'] && st2['learn:nba'].fix.built === S.FIX_BUILT_V && st2['learn:nba'].fix.v === S.FIX_BUILT_V, F2);
   const st3 = { settings: { minConf: 60, learn: true }, 'learn:nba': rec({ misses: 1, warned: {}, add: { 'MINUTES FROM HERE': { n: 1, what: 'x', last: 'p', at: 5 } }, v: 2 }) };
   load(['getLearn'], st3).getLearn('nba');
-  check('…a record 1.27 marked before `built` existed (v 2) is saved once with built 2, its take-deeper ask kept', st3['learn:nba'].fix.built === 2 && st3['learn:nba'].fix.add['MINUTES FROM HERE']?.what === 'x');
-  const N = {}; S.noteFix(N, { pick: 'p', add: 'OFFENSE FLOOR: x' }, { sport: 'nba', names: { a: ['IND'], h: ['CLE'] }, sections: ['GAME'] });
+  check('…a record 1.27 marked before `built` existed (v 2) is saved once with built set, its take-deeper ask kept', st3['learn:nba'].fix.built === S.FIX_BUILT_V && st3['learn:nba'].fix.add['MINUTES FROM HERE']?.what === 'x');
+  const N = {}; S.noteFix(N, { pick: 'p', add: 'TRANSITION DEFENSE: x' }, { sport: 'nba', names: { a: ['IND'], h: ['CLE'] }, sections: ['GAME'] });
   check('…a new record carries built as well as v', N.fix.v === S.FIX_BUILT_V && N.fix.built === S.FIX_BUILT_V, N.fix);
   // the stale tab's own code path: a 1.26.x fixBuilt sets v to its own 1 and leaves built alone — then this version's fixBuilt moves nothing
   const L = { fix: { misses: 1, warned: {}, add: { 'MINUTES FROM HERE': { n: 1, what: 'y', at: 1 } }, v: 1, built: 2 } };
-  check('fixBuilt: from the higher of v and built — nothing moved, both marked', !S.fixBuilt(L, 'nba').length && L.fix.add['MINUTES FROM HERE'] && L.fix.v === 2 && L.fix.built === 2);
+  check('fixBuilt: from the higher of v and built — nothing moved, both marked', !S.fixBuilt(L, 'nba').length && L.fix.add['MINUTES FROM HERE'] && L.fix.v === S.FIX_BUILT_V && L.fix.built === S.FIX_BUILT_V);
 }
 
 // ===================================================================== collect(): a thin tennis re-read, Real's reads at most 2 in flight

@@ -1,19 +1,21 @@
-# Readings and where each one is used — Real Predictor 1.28
+# Readings and where each one is used — Real Predictor 1.31
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
 - **●** the reading feeds that projection (the reading prompt directs it there, and the picks step prices the market from the reading's projected score, score by part, team numbers, yes/no chances and player lines)
 - **◉** (live column) it also has its own "tonight so far" line in an in-game reading
 - **Script's own maths** — where the script itself computes with it (model, live tracker, safer lines, hit rates, calibration), not just Claude
-- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25; **NEW 1.26** marks those added in 1.26 (Grok's readings) — a row that names an existing section is what 1.26 added to it
+- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25; **NEW 1.26** marks those added in 1.26 (Grok's readings) — a row that names an existing section is what 1.26 added to it; **NEW 1.31** marks those added in 1.31 (the readings the misses asked for in the 🔧 report after 1.29.1 — a row that names an existing section is what 1.31 added to it)
 
 How a reading reaches each projection: the reading step sees the whole briefing and returns the winner, the projected score, **the score by half / quarter / period**, **each side's team numbers** (corners, cards, shots, threes, sacks…), **its own chance for the yes/no markets**, and every player's full stat line (the Projections tab). The picks step never sees the briefing — only that reading and Real's lines — so those three tables (new in 1.19) are what carry the readings into halves / periods and the other markets. Safer lines are priced from the same projections; in soccer the script prices them itself, one whole goal at a time.
 
 **1.28** adds no section. A deep pre-game reading (90+ minutes before the start, ⚙ "deep") reads more games into the same sections (`DEEP`: more boxes, timelines, play by play, splits, key players, meetings) at 350 ms spacing; the reading's period_points and soccer / hockey yes/no chances are kept in line with the blended score (`blendCarry`) and checked against it (`tableCheck`, a check step in deep readings); every yes/no chance the score can price is priced by the script from the reading's own projected score and shown beside it (`stampReads` — "From its score"); and the panel makes its own lines from the projections (`genLines` — the score lines, team numbers and props, never Claude's picks).
 
+**1.31** builds the readings the reviews of missed picks asked for (the 🔧 report's READINGS THE MISSES ASKED FOR): eight for basketball, three for hockey, four for soccer and a lean-games line in NFL's TARGET & CARRY SHARE — all from the timelines, games read in full and play-by-play summaries already collected (no new request; `askedReadings`, each in its own try). Every ask in that report now maps to a section (`FIX_BUILT`, `FIX_BUILT_V` 3), so the next reviews' "would have warned" counts land on them.
+
 ## Soccer
 
-16 new readings, 28 existing, 4 more in 1.25 (from the score at every shot of the play by play already read, the games read in full and minute by minute — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 one new and three deepened (from the same boxes and summaries — no extra request, no re-read). Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none).
+16 new readings, 28 existing, 4 more in 1.25 (from the score at every shot of the play by play already read, the games read in full and minute by minute — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 one new and three deepened (from the same boxes and summaries — no extra request, no re-read). Weather shows when Real lists it for the match (it listed the stadium, stage and referee in every match seen; weather in none). In 1.31, 4 more (the readings the misses asked for — from what was already collected, no extra request).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -69,10 +71,14 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** SUBSTITUTIONS — minutes a start and off the bench (for tonight's XI or the usual eleven: full 90s, the usual exit and the earliest, an exit before half-time as likely hurt, sendings-off, minutes a start, after a quick turnaround; the regular subs' minutes, shots, xG and goals off the bench) |  |  |  |  | ● |  | ● | ● | ● | ● |  |
 | **NEW 1.26** TRAILING-SIDE PRESSURE — corners by score state (each side's corners a shot from the games read in full, 4+ and 30+ shots, turning its shots per 15 by the score into corners for and against — an estimate: Real's feed has no corner plays) |  |  |  | ● |  | ● |  | ● | ● | ● |  |
 | **NEW 1.26** PENALTIES & SET-PIECE TAKERS — tonight's penalty chances (the league's base rate from every match on file play by play, 15+; each side's won and conceded pulled toward it by 10 matches; each side's chance of a penalty and of one in the match; the usual taker's goals from the spot, none when the posted XI leaves him out) |  |  |  | ● |  | ● | ● | ● |  | ● |  |
+| **NEW 1.31** LEADS & HOW EACH SIDE HOLDS THEM (what each side did after leading by one or by two at half-time, how often a one-goal lead was kept, the shots it allows and takes per 15 minutes ahead against level, its corners by the score, its passes when two goals up) | ● | ● | ● | ● | ● | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** LATE IN A LEVEL MATCH (the last 15 minutes and added time of matches level and 0-0 at 75': shots, shots on target, xG, how often a goal comes — from the 75th minute; extra time left out) | ● |  | ● |  | ● | ● |  | ● |  | ◉ |  |
+| **NEW 1.31** HALF-TIME CHANGES (how often each side changes at the break by the score, its forwards taken off when not winning, the starters it has taken off then) |  |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW 1.31** CARDS BY PLAYER (each booked player's cards per 90, who of them starts tonight, the side's late cards) |  |  |  |  |  | ● | ● | ● |  |  |  |
 
 ## NBA
 
-13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10). In 1.31, 8 more (the readings the misses asked for — from what was already collected, no extra request).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -135,10 +141,18 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half and after the 1st quarter; every NBA game on file: a 10+ lead at the half and a 15+ lead after the 3rd quarter — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
 | **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected — tried, and made at each side's FT% (1.27: the made ones are team_stats' free throws, as Real's box counts them), halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
 | **NEW 1.26** REST & SCHEDULE — rest nights (on a back-to-back's second night or a 3rd game in 4 nights: each key player's record on such nights this season — played, rested, hurt — his minutes there and a rest risk) |  |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW 1.31** SECOND HALF AFTER THE FIRST (after a slow start of its own or a low-scoring 1st half, what each side's 2nd half did; what a 15+ lead at the half became; the 4th quarter by the score going in; the league's line at 60+ games on file; live TONIGHT at the break) | ● | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** RUNS & BIG QUARTERS (how often each side wins or loses a quarter by 10+, its biggest unanswered runs and its biggest net swing within 6 minutes, made and allowed, from the play by play; the league's lines; live TONIGHT) | ● | ● |  |  | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** FRONTCOURT, BOARDS & ROTATION (rebounds for and against and the game's total, each big's minutes and share of the boards, the guards' share, the backup big and how often it changed hands, a big's boards with and without the other, where a missing big's boards went) |  |  |  |  |  | ● | ● | ● |  | ● |  |
+| **NEW 1.31** FOULS & FREE THROWS FOR AND AGAINST (fouls committed and drawn, free throws tried for and against, by the margin, what a 10+ free-throw edge did, the game's total fouls, the MATCHUP line; live the pace so far) |  | ● | ● | ● |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** WHO SCORES WHEN THE TEAM SHOOTS WELL (each regular's points and share in the side's best-shooting third of its games against the rest) |  |  |  | ● |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
+| **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
 
 ## WNBA
 
-13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10). In 1.31, 8 more (the readings the misses asked for — from what was already collected, no extra request).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -201,10 +215,18 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half and after the 1st quarter; every WNBA game on file: a 10+ lead at the half and a 15+ lead after the 3rd quarter — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
 | **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected — tried, and made at each side's FT% (1.27: the made ones are team_stats' free throws, as Real's box counts them), halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
 | **NEW 1.26** REST & SCHEDULE — rest nights (on a back-to-back's second night or a 3rd game in 4 nights: each key player's record on such nights this season — played, rested, hurt — his minutes there and a rest risk) |  |  |  |  |  |  | ● | ● |  | ● |  |
+| **NEW 1.31** SECOND HALF AFTER THE FIRST (after a slow start of its own or a low-scoring 1st half, what each side's 2nd half did; what a 15+ lead at the half became; the 4th quarter by the score going in; the league's line at 60+ games on file; live TONIGHT at the break) | ● | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** RUNS & BIG QUARTERS (how often each side wins or loses a quarter by 10+, its biggest unanswered runs and its biggest net swing within 5 minutes, made and allowed, from the play by play; the league's lines; live TONIGHT) | ● | ● |  |  | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** FRONTCOURT, BOARDS & ROTATION (rebounds for and against and the game's total, each big's minutes and share of the boards, the guards' share, the backup big and how often it changed hands, a big's boards with and without the other, where a missing big's boards went) |  |  |  |  |  | ● | ● | ● |  | ● |  |
+| **NEW 1.31** FOULS & FREE THROWS FOR AND AGAINST (fouls committed and drawn, free throws tried for and against, by the margin, what a 10+ free-throw edge did, the game's total fouls, the MATCHUP line; live the pace so far) |  | ● | ● | ● |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** WHO SCORES WHEN THE TEAM SHOOTS WELL (each regular's points and share in the side's best-shooting third of its games against the rest) |  |  |  | ● |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
+| **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
 
 ## Men's college basketball
 
-13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10). In 1.31, 8 more (the readings the misses asked for — from what was already collected, no extra request).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -267,10 +289,18 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half; every NCAAM game on file: a 10+ lead at the half and a 15+ lead with 10 minutes left — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
 | **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected — tried, and made at each side's FT% (1.27: the made ones are team_stats' free throws, as Real's box counts them), halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
 | **NEW 1.26** SCORING BASELINE & DATA COVERAGE — conference rows (conference against non-conference games from the season feed's team objects, and which kind tonight is) | ● | ● | ● | ● | ● |  |  |  | ● | ● |  |
+| **NEW 1.31** SECOND HALF AFTER THE FIRST (after a slow start of its own or a low-scoring 1st half, what each side's 2nd half did; what a 15+ lead at the half became; the last 10 minutes by the score going in; the league's line at 60+ games on file; live TONIGHT at the break) | ● | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** RUNS & BIG QUARTERS (how often each side wins or loses a 10-minute stretch by 10+, its biggest unanswered runs and its biggest net swing within 5 minutes, made and allowed, from the play by play; the league's lines; live TONIGHT) | ● | ● |  |  | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** FRONTCOURT, BOARDS & ROTATION (rebounds for and against and the game's total, each big's minutes and share of the boards, the guards' share, the backup big and how often it changed hands, a big's boards with and without the other, where a missing big's boards went) |  |  |  |  |  | ● | ● | ● |  | ● |  |
+| **NEW 1.31** FOULS & FREE THROWS FOR AND AGAINST (fouls committed and drawn, free throws tried for and against, by the margin, what a 10+ free-throw edge did, the game's total fouls, the MATCHUP line; live the pace so far) |  | ● | ● | ● |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** WHO SCORES WHEN THE TEAM SHOOTS WELL (each regular's points and share in the side's best-shooting third of its games against the rest) |  |  |  | ● |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
+| **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
 
 ## Women's college basketball
 
-13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10).
+13 new readings, 30 existing, 4 more in 1.25, and in 1.26 five more and seven deepened (all from the timelines, logs and games read in full that were already collected — no extra request). Minutes caps: Real publishes none, so MINUTES WATCH infers them (minutes since a return against the usual load, the most he has played in his last 10). In 1.31, 8 more (the readings the misses asked for — from what was already collected, no extra request).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -333,10 +363,18 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** HALVES & LEAD SWINGS — routs and the league line (in a side's wins and losses by 15+, the share of the final margin there at the half and after the 1st quarter; every NCAAW game on file: a 10+ lead at the half and a 15+ lead after the 3rd quarter — what came next — and the half-time share of the final margin) | ● | ● |  |  | ● |  |  |  |  | ● |  |
 | **NEW 1.26** PACE & EFFICIENCY — MATCHUP (possessions from both sides' pace by venue, each offence against the other's defence, ratings adjusted for the opponents' records when 6+ are known, turnovers, points off them and free throws expected — tried, and made at each side's FT% (1.27: the made ones are team_stats' free throws, as Real's box counts them), halves from the timelines, beside the SCORING MODEL) |  | ● | ● | ● | ● | ● | ● | ● |  | ● |  |
 | **NEW 1.26** SCORING BASELINE & DATA COVERAGE — conference rows (conference against non-conference games from the season feed's team objects, and which kind tonight is) | ● | ● | ● | ● | ● |  |  |  | ● | ● |  |
+| **NEW 1.31** SECOND HALF AFTER THE FIRST (after a slow start of its own or a low-scoring 1st half, what each side's 2nd half did; what a 15+ lead at the half became; the 4th quarter by the score going in; the league's line at 60+ games on file; live TONIGHT at the break) | ● | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** RUNS & BIG QUARTERS (how often each side wins or loses a quarter by 10+, its biggest unanswered runs and its biggest net swing within 5 minutes, made and allowed, from the play by play; the league's lines; live TONIGHT) | ● | ● |  |  | ● |  |  | ● |  | ◉ |  |
+| **NEW 1.31** FRONTCOURT, BOARDS & ROTATION (rebounds for and against and the game's total, each big's minutes and share of the boards, the guards' share, the backup big and how often it changed hands, a big's boards with and without the other, where a missing big's boards went) |  |  |  |  |  | ● | ● | ● |  | ● |  |
+| **NEW 1.31** FOULS & FREE THROWS FOR AND AGAINST (fouls committed and drawn, free throws tried for and against, by the margin, what a 10+ free-throw edge did, the game's total fouls, the MATCHUP line; live the pace so far) |  | ● | ● | ● |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** WHO SCORES WHEN THE TEAM SHOOTS WELL (each regular's points and share in the side's best-shooting third of its games against the rest) |  |  |  | ● |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
+| **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
+| **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
 
 ## NFL
 
-11 new readings, 29 existing, 3 more in 1.25, and in 1.26 two more and four deepened (from the timelines and games read in full that were already collected — no extra request; RED-ZONE TOUCHES needs each player's touches from the play-by-play, so a play-by-play summary saved before 1.26 is read once more, then kept). Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND.
+11 new readings, 29 existing, 3 more in 1.25, and in 1.26 two more and four deepened (from the timelines and games read in full that were already collected — no extra request; RED-ZONE TOUCHES needs each player's touches from the play-by-play, so a play-by-play summary saved before 1.26 is read once more, then kept). Weather and wind: the reading passes them on whenever Real lists them in the game details; in the games visible while building this, Real listed none for football. Fourth-down decisions and snap counts come from the play-by-play and USAGE TREND. In 1.31, TARGET & CARRY SHARE's lean-games line (from the games already read in full).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -389,6 +427,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** TARGET & CARRY SHARE — NFL targets a route and route share and the "without" line (a receiver or back out tonight: the teammates' shares in the games he missed, else an estimate of where his share goes; a back's carries to the other backs) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.26** PER-PLAY EFFICIENCY — plays tonight (from both sides' tempo against the league's, throws and runs at its pass rate before the game script, yards at its yards a play) |  |  | ● | ● |  | ● | ● | ● | ● | ● |  |
 | **NEW 1.26** DEFENSE VS POSITION — the whole line (14 labels a position: an opposing quarterback's rushing touchdowns, sacks and lost fumbles, a back's targets — 9 cut them off) |  |  |  |  |  |  | ● | ● | ● | ● |  |
+| **NEW 1.31** TARGET & CARRY SHARE — lean games (the main target's share of the targets, his targets and yards when his side scored 17 or fewer, against its other games — the last 10 read in full) |  |  |  |  |  |  | ● | ● |  |  |  |
 
 ## College football
 
@@ -448,7 +487,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 
 ## NHL
 
-13 new readings, 28 existing, 3 more in 1.25 (from the games read in full, minute by minute and play by play — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 three deepened (from the same games, logs and saved summaries — no extra request). The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back.
+13 new readings, 28 existing, 3 more in 1.25 (from the games read in full, minute by minute and play by play — a play-by-play summary saved before 1.25 is read once more, then kept), and in 1.26 three deepened (from the same games, logs and saved summaries — no extra request). The confirmed starting goalie comes from LINEUP INFO when Real posts it; GOALIE REST adds who started when and flags a back-to-back. In 1.31, 3 more (the readings the misses asked for — from what was already collected, no extra request).
 
 | Reading | Winner | Spread | Total | Team totals | Halves / periods | Other markets | Player props | Projections tab | Safer lines | Live read & 2nd look | Script's own maths |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|---|
@@ -499,6 +538,9 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.26** SHOT VOLUME & SCORE STATE — saves projection and the league's score effect (tonight's shots on goal for each side from its own rate against the other's allowed, both pulled toward the league's; each likely goalie's saves and goals against at a save rate pulled toward .900 by 1000 shots — .895 for a backup — from his last starts or his season log; every NHL game on file by the score; a state under 40 minutes thin; live: the goalie in net, his saves so far plus the shots still to come at tonight's score state) |  |  | ● | ● |  | ● | ● | ● | ● | ◉ |  |
 | **NEW 1.26** ICE TIME & ROLE TREND — shot rate (each skater's shots on goal per 60 over his last 10, pulled toward his season — or his whole log, or his position's usual — × his last-5 ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time, last 3 against before) |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | **NEW 1.26** SPECIAL TEAMS MATCHUP — power-play units (each skater's share of his side's power-play time from Real's `pp toi`, the top unit at 55%+, tonight's power-play goals with him on the ice) |  |  |  | ● |  | ● | ● | ● | ● | ● |  |
+| **NEW 1.31** SHOT SHARE, SHOT TOTALS & BIG LEADS (how much of the 1st period's shot share carries into the rest of regulation, how a 3-goal lead tilts the 3rd's shots, what a 2-0 lead became — 5+ goals, a 4+ win — and each side's shots for, against and the game's total over its last 10; live TONIGHT) | ● | ● | ● | ● |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** HITS, PACE & SCORE STATE (hits for and against and the game's total, leading after two and trailing, each regular hitter's hits a game and per 60 and how often he gets one; live the pace) |  |  |  |  |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.31** PERIOD ENDS (goals in a period's last 6 minutes for and against, leads with 6 minutes left kept to the break) | ● |  | ● |  | ● | ● |  | ● |  | ◉ |  |
 
 ## MLB
 

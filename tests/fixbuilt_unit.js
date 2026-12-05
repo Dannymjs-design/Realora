@@ -1,7 +1,7 @@
 // 1.25 — the readings the misses asked for that are built now (FIX_BUILT: asked name → the section that covers it, per sport). A record's
 // old asks for them move, once, to "would have warned" under the new heading (their counts kept), so the 🔧 report, 📈 and the next
 // readings stop asking for what is built; a new ask a built section covers counts as "would have warned" for it; an ask nothing covers
-// stays an ask; odds are still never asked for. The aliases are whole names ("TARGET SHARE VS ZONE COVERAGE" is narrower: still an ask);
+// stays an ask; odds are still never asked for. The aliases are whole names ("ZONE COVERAGE TARGETS" is narrower: still an ask);
 // an alias an older tab writes after the move goes on the next load; an ask under a section's own name, made with that section in the
 // briefing, is a take-deeper ask and stays one (filed under the section's name, its words kept). Plain Node, no installs.
 const fs = require('fs'), path = require('path');
@@ -18,14 +18,14 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
       'THREE-POINT VARIANCE': { n: 2, what: 'how often each side shoots under 30% from three', last: 'CLE -7.5', at: 100 },
       'TEAM THREE-POINT VARIANCE': { n: 1, what: '3P% game to game', last: 'IND Over 112.5', at: 200 },
       'BLOWOUT MINUTES': { n: 3, what: "starters' minutes when it's decided by 20+", last: 'Mitchell Over 27.5 pts', at: 150 },
-      'OFFENSE FLOOR': { n: 2, what: 'lowest scoring against top-10 defences', last: 'CLE Over 115.5', at: 120 },
+      'TRANSITION DEFENSE': { n: 2, what: 'lowest scoring against top-10 defences', last: 'CLE Over 115.5', at: 120 },
       'TARGET SHARE': { n: 1, what: 'a football ask in the wrong sport', last: 'x', at: 90 },
     }, { 'QUARTER SCORING': { n: 4, last: 'CLE 1Q -1.5', at: 50 } }),
     'learn:nfl': old({
       'TARGET SHARE': { n: 2, what: "each receiver's share of the targets, last 5", last: 'Nacua Over 6.5 rec', at: 300 },
       'RUSH SHARE SPLIT': { n: 1, what: 'carries between the backs', last: 'Williams Over 60.5 rush yds', at: 310 },
       'CATCH RATE': { n: 1, what: 'catches per target', last: 'Kupp Over 5.5 rec', at: 320 },
-      'TARGET LEADER VS TOP DEFENSE': { n: 1, what: 'the top target against a top-10 pass defence', last: 'y', at: 330 },
+      'ZONE COVERAGE TARGETS': { n: 1, what: 'the top target against a top-10 pass defence', last: 'y', at: 330 },
     }),
   };
   const S = load(['FIX_BUILT', 'FIX_BUILT_V', 'fixCover', 'fixBuilt', 'noteFix', 'getLearn', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'diag'], store);
@@ -44,11 +44,11 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['soccer', 'SET-PIECE TAKERS', 'PENALTIES & SET-PIECE TAKERS'], ['soccer', 'KEEPER XGOTA', 'KEEPERS VS EXPECTED'], ['soccer', 'KEEPER LOAD REGRESSION', 'KEEPERS VS EXPECTED'],
     ['nhl', 'SHOT SHARE BY SCORE', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOT-VOLUME TREND', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'BLOCK VOLUME', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'PP CONVERSION VS PK', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'REMAINING-GOALS PACE', 'LATE GOALS & EMPTY NETS'], ['nhl', 'EMPTY-NET GOALS', 'LATE GOALS & EMPTY NETS'], ['soccer', 'COMEBACKS', 'XG & COMEBACKS'], ['nba', 'TEAM THREE-POINT VARIANCE', 'THREE-POINT VARIANCE & FREE THROWS']];
   check('…the names the reviews asked under (as the learner writes them: "2nd" as NND, "4th" as NTH, "3-point" as N-POINT) find their section', ASKED.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASKED.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
-  const NOT = [['nba', 'OFFENSE FLOOR'], ['nba', 'BENCH MINUTES'], ['nba', 'QUARTER RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'FOUL TROUBLE LOAD'], // ("REBOUND CHANCES" is built in 1.26: REBOUND & ASSIST CHANCES) ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
-    ['nfl', 'TARGET LEADER VS TOP DEFENSE'], ['nhl', 'LIVE PACE'], ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
+  const NOT = [['nba', 'TRANSITION DEFENSE'], ['nba', 'BENCH MINUTES'], ['nba', 'BENCH RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'FOUL TROUBLE LOAD'], // ("REBOUND CHANCES" is built in 1.26: REBOUND & ASSIST CHANCES) ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
+    ['nfl', 'ZONE COVERAGE TARGETS'], ['nhl', 'LIVE PACE'], ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
     // (narrower asks that merely contain an alias: nothing builds them — minutes limits are MINUTES WATCH's subject, not game script)
-    ['nba', 'MINUTES PROJECTION'], ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY'], ['nba', 'INJURY MINUTES PROJECTION'],
-    ['nfl', 'TARGET SHARE VS ZONE COVERAGE'], ['soccer', 'COMEBACKS AWAY FROM HOME'], ['nba', 'LEAD PROTECTION IN CLUTCH']];
+    ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY'], ['nba', 'INJURY MINUTES PROJECTION'],
+    ['nfl', 'ZONE COVERAGE TARGETS'], ['soccer', 'COMEBACKS AWAY FROM HOME'], ['nba', 'LEAD PROTECTION IN CLUTCH']];
   check('…and an ask nothing built covers stays an ask (an alias is the whole name, not part of a narrower one)', NOT.every(([sp, n]) => S.fixCover(n, sp) === null), NOT.filter(([sp, n]) => S.fixCover(n, sp)).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
 
   // ---- an old record: its asks for what is built move to "would have warned" under the new heading, once
@@ -57,11 +57,11 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     F.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 3 && F.warned['THREE-POINT VARIANCE & FREE THROWS'].last === 'IND Over 112.5' && !F.add['THREE-POINT VARIANCE'] && !F.add['TEAM THREE-POINT VARIANCE'], F.warned);
   check('…"BLOWOUT MINUTES" ×3 is MINUTES BY GAME SCRIPT ×3; what was already there (QUARTER SCORING ×4) and the misses count are untouched',
     F.warned['MINUTES BY GAME SCRIPT']?.n === 3 && !F.add['BLOWOUT MINUTES'] && F.warned['QUARTER SCORING']?.n === 4 && F.misses === 9, { warned: Object.keys(F.warned), misses: F.misses });
-  check('…"OFFENSE FLOOR" (not built) stays an ask, and so does a football ask in a basketball record ("TARGET SHARE")', F.add['OFFENSE FLOOR']?.n === 2 && F.add['TARGET SHARE']?.n === 1 && Object.keys(F.add).length === 2, Object.keys(F.add));
-  check('…saved, with the mark that it was done (the record is moved once)', st.v === S.FIX_BUILT_V && st.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 3 && !st.add['BLOWOUT MINUTES'] && st.add['OFFENSE FLOOR'], { v: st.v, add: Object.keys(st.add) });
+  check('…"TRANSITION DEFENSE" (not built) stays an ask, and so does a football ask in a basketball record ("TARGET SHARE")', F.add['TRANSITION DEFENSE']?.n === 2 && F.add['TARGET SHARE']?.n === 1 && Object.keys(F.add).length === 2, Object.keys(F.add));
+  check('…saved, with the mark that it was done (the record is moved once)', st.v === S.FIX_BUILT_V && st.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 3 && !st.add['BLOWOUT MINUTES'] && st.add['TRANSITION DEFENSE'], { v: st.v, add: Object.keys(st.add) });
   const Lf = S.getLearn('nfl').fix;
-  check('an old football record: "TARGET SHARE" ×2, "RUSH SHARE SPLIT" and "CATCH RATE" are TARGET & CARRY SHARE ×4; "TARGET LEADER VS TOP DEFENSE" stays an ask',
-    Lf.warned['TARGET & CARRY SHARE']?.n === 4 && Lf.warned['TARGET & CARRY SHARE'].last === 'Kupp Over 5.5 rec' && JSON.stringify(Object.keys(Lf.add)) === '["TARGET LEADER VS TOP DEFENSE"]', { warned: Lf.warned, add: Object.keys(Lf.add) });
+  check('an old football record: "TARGET SHARE" ×2, "RUSH SHARE SPLIT" and "CATCH RATE" are TARGET & CARRY SHARE ×4; "ZONE COVERAGE TARGETS" stays an ask',
+    Lf.warned['TARGET & CARRY SHARE']?.n === 4 && Lf.warned['TARGET & CARRY SHARE'].last === 'Kupp Over 5.5 rec' && JSON.stringify(Object.keys(Lf.add)) === '["ZONE COVERAGE TARGETS"]', { warned: Lf.warned, add: Object.keys(Lf.add) });
   { const ref = store['learn:nba']; S.getLearn('nba');
     check('…a record already moved, with nothing to move, is not written again', store['learn:nba'] === ref); }
   store['learn:nba'].fix.add['LEAD DECAY'] = { n: 1, what: 'w', last: 'l', at: 400 }; // (written by a tab still on an older version, after the move)
@@ -84,13 +84,13 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
 
   // ---- what the next readings, 📈 and the 🔧 report say now
   const lb = S.learnBlock('nba'), lbAdd = (lb.match(/Readings your misses asked for[^\n]*/) || [''])[0];
-  check('the next readings are told to weigh the built sections more, and asked only for what isn\'t built', /weigh these more: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3/.test(lb) && /MINUTES BY GAME SCRIPT ×3/.test(lb) && /OFFENSE FLOOR — lowest scoring/.test(lbAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(lbAdd), lbAdd);
+  check('the next readings are told to weigh the built sections more, and asked only for what isn\'t built', /weigh these more: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3/.test(lb) && /MINUTES BY GAME SCRIPT ×3/.test(lb) && /TRANSITION DEFENSE — lowest scoring/.test(lbAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(lbAdd), lbAdd);
   const rh = txtOf(S.recordHtml()), rhAdd = (rh.match(/Readings to add or take deeper:[^(]*/) || [''])[0];
-  check('…📈\'s "What would have helped" shows them as readings that would have warned, and asks only for the rest', /Readings that would have warned — weighed more from now on: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3 · MINUTES BY GAME SCRIPT ×3/.test(rh) && /OFFENSE FLOOR ×2/.test(rhAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(rhAdd), rhAdd);
+  check('…📈\'s "What would have helped" shows them as readings that would have warned, and asks only for the rest', /Readings that would have warned — weighed more from now on: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3 · MINUTES BY GAME SCRIPT ×3/.test(rh) && /TRANSITION DEFENSE ×2/.test(rhAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(rhAdd), rhAdd);
   const dr = S.diagReport();
   check('…and the 🔧 report stops asking for what is built (THREE-POINT VARIANCE, BLOWOUT MINUTES, TARGET SHARE in football) but still asks for the rest',
     !/add \/ take deeper: (THREE-POINT VARIANCE|TEAM THREE-POINT VARIANCE|BLOWOUT MINUTES) /.test(dr) && !/\[nfl\] add \/ take deeper: (TARGET SHARE|RUSH SHARE SPLIT|CATCH RATE) /.test(dr)
-    && /\[nba\] would have warned: THREE-POINT VARIANCE & FREE THROWS ×3/.test(dr) && /\[nfl\] would have warned: TARGET & CARRY SHARE ×4/.test(dr) && /\[nba\] add \/ take deeper: OFFENSE FLOOR ×2/.test(dr) && /\[nfl\] add \/ take deeper: TARGET LEADER VS TOP DEFENSE ×1/.test(dr),
+    && /\[nba\] would have warned: THREE-POINT VARIANCE & FREE THROWS ×3/.test(dr) && /\[nfl\] would have warned: TARGET & CARRY SHARE ×4/.test(dr) && /\[nba\] add \/ take deeper: TRANSITION DEFENSE ×2/.test(dr) && /\[nfl\] add \/ take deeper: ZONE COVERAGE TARGETS ×1/.test(dr),
     (dr.match(/^\[n(ba|fl)\] .*$/gm) || []).map(x => x.slice(0, 70)));
 
   // ---- new asks, from a review
@@ -113,8 +113,8 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     N.fix.add['THREE-POINT VARIANCE & FREE THROWS']?.what === 'by the opponent\'s three-point defence' && N.fix.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 1, { add: N.fix.add['THREE-POINT VARIANCE & FREE THROWS'], warned: N.fix.warned['THREE-POINT VARIANCE & FREE THROWS'] });
   { const moved = S.fixBuilt(N, 'nba');
     check('…the next load leaves those take-deeper asks where they are (fixBuilt moves nothing in a record marked with this version)', !moved.length && N.fix.add['MINUTES BY GAME SCRIPT']?.n === 2 && !!N.fix.add['THREE-POINT VARIANCE & FREE THROWS'], moved); }
-  nba({ add: 'OFFENSE FLOOR: lowest scoring against top-10 defences' });
-  check('…an ask nothing covers stays an ask', N.fix.add['OFFENSE FLOOR']?.n === 1 && N.fix.add['OFFENSE FLOOR'].what === 'lowest scoring against top-10 defences', N.fix.add['OFFENSE FLOOR']);
+  nba({ add: 'TRANSITION DEFENSE: lowest scoring against top-10 defences' });
+  check('…an ask nothing covers stays an ask', N.fix.add['TRANSITION DEFENSE']?.n === 1 && N.fix.add['TRANSITION DEFENSE'].what === 'lowest scoring against top-10 defences', N.fix.add['TRANSITION DEFENSE']);
   const So = {}, Ho = {};
   S.noteFix(So, { pick: 'p', add: "SHOT SUPPRESSION: shots allowed against the opponent's usual" }, { sport: 'soccer', names, sections: ['GAME'] });
   S.noteFix(Ho, { pick: 'p', add: "SHOT SUPPRESSION: shots allowed against the opponent's usual" }, { sport: 'nhl', names, sections: ['GAME'] });
@@ -153,7 +153,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     check('a 1.25 record\'s asks under PACE & EFFICIENCY, WITH / WITHOUT and SCORING MODEL\'s own names stay asks (their words kept) — they were in the briefing when asked',
       F3.add['PACE & EFFICIENCY']?.what === 'pace by quarter' && F3.add['WITH / WITHOUT']?.n === 1 && F3.add['SCORING MODEL']?.what === 'weigh the bench' && !F3.warned['SCORING MODEL'] && !F3.warned['WITH / WITHOUT'], { add: Object.keys(F3.add), warned: F3.warned });
     check('…while the new alias ("PACE MATCHUP") moves to PACE & EFFICIENCY, and a section new in 1.26 (REBOUND & ASSIST CHANCES) moves its own name once',
-      !F3.add['PACE MATCHUP'] && F3.warned['PACE & EFFICIENCY']?.n === 1 && !F3.add['REBOUND & ASSIST CHANCES'] && F3.warned['REBOUND & ASSIST CHANCES']?.n === 1 && F3.v === 2, F3);
+      !F3.add['PACE MATCHUP'] && F3.warned['PACE & EFFICIENCY']?.n === 1 && !F3.add['REBOUND & ASSIST CHANCES'] && F3.warned['REBOUND & ASSIST CHANCES']?.n === 1 && F3.v === S.FIX_BUILT_V, F3);
     check('…soccer: TRAILING-SIDE PRESSURE (built in 1.25) keeps its own-name ask; "CORNERS BY GAME STATE" (a 1.26 alias) moves', G3.add['TRAILING-SIDE PRESSURE']?.what === 'by minute' && !G3.add['CORNERS BY GAME STATE'] && G3.warned['TRAILING-SIDE PRESSURE']?.n === 1, G3);
     check('…and a record from before 1.25 asking for PITCHING STAFF & PARK (in the briefing since before 1.25) keeps it as an ask', M3.add['PITCHING STAFF & PARK']?.what === 'by park' && !M3.warned['PITCHING STAFF & PARK'], M3);
     check('fixCover: the deepened sections\' own names never move, whatever the record\'s mark; their aliases always do',

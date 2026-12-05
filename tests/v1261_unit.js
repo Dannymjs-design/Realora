@@ -24,8 +24,8 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const L = { fix: { misses: 0, warned: {}, add: {}, v: 9 } };
   S.noteFix(L, { pick: 'ARMY turnovers under 12.5', reading: 'IS IT SUSTAINABLE', add: '' }, { sport: 'ncaam', names: { a: ['ARMY'], h: ['UMBC'] }, sections: ['GAME', 'PACE & EFFICIENCY'] });
   check('a pre-game miss that names IS IT SUSTAINABLE (a part only in-game readings have): "would have warned", not a reading to build', L.fix.warned['IS IT SUSTAINABLE']?.n === 1 && !L.fix.add['IS IT SUSTAINABLE'], L.fix);
-  S.noteFix(L, { pick: 'x', reading: 'QUARTER RUNS', add: '' }, { sport: 'ncaam', names: { a: ['ARMY'], h: ['UMBC'] }, sections: ['GAME'] });
-  check('…a reading that is neither in that briefing nor one the script has is still one to build', !!L.fix.add['QUARTER RUNS'], L.fix.add);
+  S.noteFix(L, { pick: 'x', reading: 'BENCH RUNS', add: '' }, { sport: 'ncaam', names: { a: ['ARMY'], h: ['UMBC'] }, sections: ['GAME'] });
+  check('…a reading that is neither in that briefing nor one the script has is still one to build', !!L.fix.add['BENCH RUNS'], L.fix.add);
   { const f = (sport, reading) => { const L2 = { fix: { misses: 0, warned: {}, add: {}, v: 9 } }; S.noteFix(L2, { pick: 'x', reading, add: '' }, { sport, names: { a: ['AAA'], h: ['BBB'] }, sections: ['GAME'] }); return L2.fix.warned[reading] ? 'warned' : L2.fix.add[reading] ? 'add' : '-'; };
     const got = { nbaFoul: f('nba', 'FOUL TROUBLE RIGHT NOW'), nhlFoul: f('nhl', 'FOUL TROUBLE RIGHT NOW'), nhlModel: f('nhl', 'SCORING MODEL'), tennisMbm: f('tennis', 'MINUTE BY MINUTE'), soccerSpot: f('soccer', 'GAMES IN THE SAME SPOT') };
     check('…by sport (review of 1.26.1): FOUL TROUBLE RIGHT NOW is basketball\'s, the minute-by-minute parts the team sports\' — elsewhere a review naming them asks for something to build; SCORING MODEL is never taken for a live-only part (NHL has none)', JSON.stringify(got) === JSON.stringify({ nbaFoul: 'warned', nhlFoul: 'add', nhlModel: 'add', tennisMbm: 'add', soccerSpot: 'warned' }), got); }

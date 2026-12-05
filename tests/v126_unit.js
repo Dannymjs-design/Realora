@@ -25,7 +25,7 @@ check('pbpV: a summary stamped pv reads as that; 1.25\'s stv as 1; nothing as 0'
 }
 
 // ===================================================================== FIX_BUILT
-check('FIX_BUILT_V is 2 (1.26)', S.FIX_BUILT_V === 2);
+check('FIX_BUILT_V is 2 or later (1.26; 3 since 1.31)', S.FIX_BUILT_V >= 2);
 check('every FIX_BUILT row names sports that exist (FIX_SPORTS: baseball, tennis, UFC and golf too)', S.FIX_BUILT.every(b => b.sports.size && ![...b.sports].includes(undefined)), S.FIX_BUILT.filter(b => [...b.sports].includes(undefined)).map(b => b.to));
 
 // ===================================================================== SCORING BASELINE, the same text after the hoist
