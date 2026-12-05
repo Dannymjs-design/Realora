@@ -6460,6 +6460,7 @@ Answer with the JSON object described by the response format.`;
 
   /** The chance a prop wins if its own projection is right: Poisson for things counted one at a time, else a spread from its range. */
   function propChance(t, lineTxt, over, count = COUNT_STAT.test(String(t.market || ''))) {
+    if (t.projection == null || t.projection === '') return null; // (1.30 review: no projection is no price — never a projection of 0: a carried Under came back at 95%)
     const pr = +t.projection, L = lineIn(lineTxt);
     if (!Number.isFinite(pr) || !Number.isFinite(L)) return null;
     const v = Number.isFinite(+t.at0) ? +t.at0 : 0;
@@ -9289,7 +9290,7 @@ Answer with the JSON object described by the response format.`;
       const fa = +game.awayTeamScore, fh = +game.homeTeamScore, ws = P.winner && !INDIVIDUAL.has(sport) ? sideIn(String(P.winner.team || ''), names) : null;
       if (ws && Number.isFinite(fa) && Number.isFinite(fh) && fa !== fh) picks.push({ ref: 'W', done: (ws === 'a') === (fa > fh) ? 'won' : 'lost' });
       const bar = +saved.bar || minConf(), shown = { bar, w: 0, l: 0, p: 0 };
-      if (!INDIVIDUAL.has(sport)) for (const [list, , L] of lists) { const S = sorted(list, bar); for (const row of S.show) { const src = S.from.get(row) || row, i = list.indexOf(src); if (i < 0) continue; const x = picks.find(p => p.ref === `${L}${i + 1}${row.promoted ? 'A' : ''}`); if (!x) continue; if (x.done === 'won') shown.w++; else if (x.done === 'lost') shown.l++; else if (x.done === 'push') shown.p++; } }
+      if (!INDIVIDUAL.has(sport)) for (const [list, , L] of lists) { const S = sorted(list, bar); for (const row of S.show) { const src = S.from.get(row) || row, i = list.indexOf(src); if (i < 0 || src.own === 'carry') continue; /* (1.30 review: a carried pick counts in the reading it was picked in, never twice — as updateLearn) */ const x = picks.find(p => p.ref === `${L}${i + 1}${row.promoted ? 'A' : ''}`); if (!x) continue; if (x.done === 'won') shown.w++; else if (x.done === 'lost') shown.l++; else if (x.done === 'push') shown.p++; } }
       let gen = null; try { const gg = gradeGen(saved, sport, game, stats, !!saved.live); gen = gg ? genTally(gg) : null; } catch { gen = null; }
       return { at: Date.now(), ver: VER, firm: !!firm, final: { away: game.awayTeamScore, home: game.homeTeamScore }, picks, open, shown, gen };
     } finally { Object.assign(cur, keep); }
@@ -9300,6 +9301,7 @@ Answer with the JSON object described by the response format.`;
    *  replaced by a provisional one), and dates its end so the review comes due at once — not on the 2 h / 40 min look of gradePending.
    *  → how many readings were settled. */
   function settleGame(sport, id, game, stats, firm) {
+    if (INDIVIDUAL.has(sport)) return 0; // (1.30 review: one-on-one sports' picks are the review's — the box settles none of them, and a "0-0" is no result)
     const ck = cacheKey(sport, id), now = Date.now();
     let n = 0;
     for (const sl of Object.keys(SLOT_KEYS)) {
@@ -9317,7 +9319,7 @@ Answer with the JSON object described by the response format.`;
     return n;
   }
   const settleqRead = () => { const r = gvTry(SQ_KEY); const v = r.ok && isRec(r.v) ? r.v : {}; return { v: 1, g: isRec(v.g) ? { ...v.g } : {} }; };
-  const settleqPut = (gk, v) => { const q = settleqRead(); if (v == null) delete q.g[gk]; else q.g[gk] = { ...(q.g[gk] || {}), ...v }; gsOk(SQ_KEY, q); return q.g[gk] || null; };
+  const settleqPut = (gk, v) => { const q = settleqRead(); if (v == null) { if (!(gk in q.g)) return null; /* (1.30 review: nothing to take off — nothing written) */ delete q.g[gk]; } else q.g[gk] = { ...(q.g[gk] || {}), ...v }; gsOk(SQ_KEY, q); return q.g[gk] || null; };
   let settling = false;
   /** The settle round (every minute, in every Real tab; one tab settles a game — its lease in `settleq`): games with a saved reading not
    *  reviewed yet, looked at from SETTLE_LEN after their start; a game still on is looked at again near its expected end, one finished is
@@ -9338,6 +9340,7 @@ Answer with the JSON object described by the response format.`;
         if (did >= 2) break;
         const e = q.g[gk] || {};
         if (e.done || (+e.next || 0) > now) continue;
+        if (INDIVIDUAL.has(g.sport)) { settleqPut(gk, { done: 1 }); continue; } // (1.30 review: tennis, UFC, golf — left to the review, no read)
         if (e.by && e.by !== TAB_ID && now - (+e.at || 0) < SETTLE_LEASE) continue; // another tab is settling it
         if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === gk && !(cur.game && isEnded(cur.game))) continue; // the game on screen, still on: the panel has it
         const ck = cacheKey(g.sport, g.id), slots = Object.keys(SLOT_KEYS).map(sl => gv(ck + SLOT_KEYS[sl], null)).filter(Boolean), open = slots.filter(x => !x.graded);
@@ -9355,16 +9358,16 @@ Answer with the JSON object described by the response format.`;
         let light = null;
         try { light = await realGetRaw(`/games/${g.id}/sport/${g.sport}/light`); } catch (err) { if (String(err?.message || err) === 'no-headers') { settleqPut(gk, { by: null }); break; } }
         const game = light?.game;
-        if (!game) { if (Date.now() - Math.max(signOkAt, clientOkAt) > 5 * 60000) settleqPut(gk, { by: null, next: Date.now() + 5 * 60000 }); else fail(); continue; } // (Real answered nothing at all lately: not this game's fault)
-        if (!isEnded(game)) { const f = fracLeftRaw(game, g.sport), len = SETTLE_LEN[g.sport] || 150, mins = Math.max(8, Math.min(30, Number.isFinite(f) ? f * len * 0.9 : 30)); settleqPut(gk, { by: null, n: 0, next: Date.now() + mins * 60000 }); continue; }
-        if (!playedOut(game)) { settleqPut(gk, { by: null, n: 0, next: Date.now() + 2 * 3600000 }); continue; } // (called off or suspended: the review's own rules void it or wait)
+        if (!game) { const sk = (+e.skips || 0) + 1; if (Date.now() - Math.max(signOkAt, clientOkAt) > 5 * 60000 && sk <= 12) settleqPut(gk, { by: null, skips: sk, next: Date.now() + 5 * 60000 }); else fail(); continue; } // (Real answered nothing at all lately: not this game's fault — for an hour at most, as gradeOne's realSkips; then the backoff)
+        if (!isEnded(game)) { const f = fracLeftRaw(game, g.sport), len = SETTLE_LEN[g.sport] || 150, mins = Math.max(8, Math.min(30, Number.isFinite(f) ? f * len * 0.9 : 30)); settleqPut(gk, { by: null, n: 0, skips: 0, next: Date.now() + mins * 60000 }); continue; }
+        if (!playedOut(game)) { settleqPut(gk, { by: null, n: 0, skips: 0, next: Date.now() + 2 * 3600000 }); continue; } // (called off or suspended: the review's own rules void it or wait)
         const firm = !!game.isPostProcessed || open.some(x => (+x.gradeAfter || Infinity) <= Date.now());
         let stats = null;
         try { stats = await realGetRaw(`/games/${g.id}/sport/${g.sport}/stats`); } catch (err) { if (String(err?.message || err) === 'no-headers') { settleqPut(gk, { by: null }); break; } }
         if (!stats) { fail(); continue; }
         settleGame(g.sport, g.id, game, stats, firm);
         const after = loadPreds(ck), still = Object.values(after).filter(x => x && !x.graded), due = Math.max(0, ...still.map(x => +x.gradeAfter || 0));
-        settleqPut(gk, firm || !still.length ? { by: null, n: 0, done: 1 } : { by: null, n: 0, next: Math.max(Date.now() + 60000, due) });
+        settleqPut(gk, firm || !still.length ? { by: null, n: 0, done: 1 } : { by: null, n: 0, skips: 0, next: Math.max(Date.now() + 60000, due) });
       }
     } finally { settling = false; }
   }
@@ -9403,7 +9406,7 @@ Answer with the JSON object described by the response format.`;
       gsOk(NEWS_KEY, v);
     } catch { /* only the notice */ }
   }
-  let newsSeen = {}, noteEl = null, noteRoot = null, noteTimer = 0, noteLeft = 0, noteFrom = 0;
+  let newsSeen = {}, noteEl = null, noteRoot = null, noteHost = null, noteTimer = 0, noteLeft = 0, noteFrom = 0;
   /** The notice's words: "Results in · BOS @ DAL · final 112-104", then each reading's record ("Pre-game 7-2 · Halftime 3-1"), then
    *  whose numbers they are. Plain numbers — never a %, a letter grade or a NaN. */
   function newsText(list) {
@@ -9417,7 +9420,7 @@ Answer with the JSON object described by the response format.`;
   function noteShow(list) {
     try {
       if (!document.body) return;
-      if (!noteRoot || !document.documentElement.contains(noteRoot.host)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; noteRoot.host = h; (document.body || document.documentElement).appendChild(h);
+      if (!noteRoot || !noteHost || !document.documentElement.contains(noteHost)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteHost = h; /* (a ShadowRoot's host is read-only: assigning it throws in strict mode) */ noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; (document.body || document.documentElement).appendChild(h);
         noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
       const T = newsText(list), wrap = noteRoot.querySelector('.nw'), paths = bgPaths();
       wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}<div class="bar"><i></i></div></div>`;
@@ -9613,7 +9616,7 @@ Answer with the JSON object described by the response format.`;
   `;
 
   let host = null, root = null, ui = null;
-  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), genAll: new Set(), board: false, find: '' }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
+  const view = { tab: 'team', open: settings.open, settings: false, which: null, riskOpen: new Set(), plOpen: new Set(), plShut: null, plAuto: null, genAll: new Set(), board: false, find: '' }; // (1.28: board — the games starting together, full panel: the group's storage key) // riskOpen / plOpen (1.24): the risks and players opened, kept across live re-renders
   /* (1.28) Automatic readings the user cancelled, per game (cur.key) and stage: 'pre' | 'live' | 'half' | 'live2', 'update' (a score or
    * drift update), 'open' (the reading opening the game starts, cancelled before its stage was known). None is started again by itself in
    * this tab — not by the live check, not by opening the game again — until a Refresh / Predict of that game clears them (in run()). */
@@ -9677,7 +9680,7 @@ Answer with the JSON object described by the response format.`;
   const FIND_SYN = { pts: 'points', reb: 'rebounds', rebs: 'rebounds', ast: 'assists', asts: 'assists', '3pm': 'threes', '3pt': 'threes', '3fg': 'threes', '3s': 'threes', sog: 'shots', ks: 'strikeouts', ml: 'moneyline', td: 'touchdowns', tds: 'touchdowns', yds: 'yards', stl: 'steals', blk: 'blocks' };
   const FIND_TABS = /^(team|props|players)$/;
   function findWords(s) {
-    const b = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[−–—]/g, '-'), out = new Set();
+    const b = String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[−–—]/g, '-').replace(/([a-z])\+(?=[a-z])/g, '$1 '), out = new Set(); // (1.30 review: "Pts+Reb+Ast" is three words — a rung "25+" and a line "+3.5" stay as they are)
     const add = w => { w = w.replace(/^[.+]+|[.]+$/g, ''); if (!/[a-z0-9]/.test(w)) return; out.add(w);
       const u = w.replace(/^[-+]+/, ''); if (u !== w && u) out.add(u); // (a signed line: "-2.5" and "2.5")
       if (/[a-z0-9]-/.test(w)) for (const x of w.split('-')) if (/[a-z0-9]/.test(x)) out.add(x); };
@@ -9715,7 +9718,7 @@ Answer with the JSON object described by the response format.`;
   }
   let findQ = null; // the query predHtml is drawing with (null: none)
   /** Whether a row is drawn — every row without a query. */
-  const fk = (t, isProp, rec) => !findQ || findHit(findQ, findHay(t, isProp, rec), shownConf(t));
+  const fk = (t, isProp, rec, conf) => !findQ || findHit(findQ, findHay(t, isProp, rec), conf ?? shownConf(t)); // (conf: the chance the row itself shows, where it isn't shownConf's — 1.30 review)
   const lettersOnly = x => normName(x).replace(/ /g, '');
   function findBox(box, name) {
     const n = normName(name).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
@@ -12631,7 +12634,7 @@ Answer with the JSON object described by the response format.`;
   /** Picks left out because they take the other side of an earlier pick without a clear margin — listed, so nothing is hidden. */
   function leftOutHtml(list, isProp) {
     const T = minConf(), weak = f => !!f && !f.clear;
-    const rows = (list || []).filter(t => (weak(t.flip) && +t.confidence >= T) || (weak(t.alt_flip) && (t.alt_pick || t.alt_line) && +t.alt_confidence >= T && !(+t.confidence >= T && !weak(t.flip)))).filter(t => fk(t, isProp)).map(t => {
+    const rows = (list || []).filter(t => (weak(t.flip) && +t.confidence >= T) || (weak(t.alt_flip) && (t.alt_pick || t.alt_line) && +t.alt_confidence >= T && !(+t.confidence >= T && !weak(t.flip)))).filter(t => fk(t, isProp, undefined, Math.round(weak(t.flip) && +t.confidence >= T ? +t.confidence : +t.alt_confidence))).map(t => { // (1.30 review: a % query reads the chance this row shows)
       const main = weak(t.flip) && +t.confidence >= T, f = main ? t.flip : t.alt_flip, c = Math.round(main ? t.confidence : t.alt_confidence);
       const what = isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${esc(main ? `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}` : t.alt_line)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, !main)))}</b>`;
       return `<div class="wrow">${what} <span class="dim">${c}% — the other side of your ${flipWho(f)} pick ${esc(ky(f.vs))} (${f.conf}% then). ${f.sup == null ? 'The script can\'t price it' : `The numbers give it about ${f.sup}%`}: short of the ${FLIP_MIN}% a switch needs, so it isn't shown as a pick.</span></div>`; });
@@ -13514,7 +13517,8 @@ Answer with the JSON object described by the response format.`;
       const groups = [...new Set(list.map(lineOf))].sort((a, b) => a - b);
       const tmOf = x => ky(x.team, r), teams = [...new Set(list.map(tmOf))]; // (1.29: by the side's key — "IND" and "Indiana Pacers" are one group)
       const plKey = x => `${normName(x.team)}|${normName(x.player)}`, nProps = x => (p.player_props || []).filter(t => samePl(t.player, x.player)).length;
-      const one = FW && list.length === 1 ? plKey(list[0]) : null, plOn = x => view.plOpen.has(plKey(x)) || plKey(x) === one; // (1.30: the one player the find box matches opens — without opening him for later)
+      const one = FW && list.length === 1 ? plKey(list[0]) : null, shut = view.plShut && view.plShut.q === view.find ? view.plShut.k : null, plOn = x => view.plOpen.has(plKey(x)) || (plKey(x) === one && shut !== one); // (1.30: the one player the find box matches opens — without opening him for later; a tap folds him for this query — plShut)
+      view.plAuto = one;
       const tableFor = gi => {
         const rows = list.filter(pl => lineOf(pl) === gi), has = new Set(rows.flatMap(pl => Object.keys(full(pl))));
         const cols = (lines[gi] ? lines[gi].filter(c => has.has(c)) : []).concat(labels.filter(c => has.has(c) && !(lines[gi] || []).includes(c)));
@@ -13974,7 +13978,10 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'flips') { view.showFlips = !view.showFlips; render(); }
     else if (a === 'findSet') { const q = String(t.dataset.q || ''); findSetQ(String(view.find || '').trim().toLowerCase() === q.toLowerCase() ? '' : q); } // (1.30: a chip fills the find box; tapped again, empties it)
     else if (a === 'findClear') findSetQ('');
-    else if (a === 'pl') { const k = t.dataset.k || ''; if (view.plOpen.has(k)) view.plOpen.delete(k); else view.plOpen.add(k); render(); } // (a player's props opened / closed on the Projections tab)
+    else if (a === 'pl') { // (a player's props opened / closed on the Projections tab — as he is drawn: one the find box opened by itself folds with a tap, for that query, and isn't left open for later — 1.30 review)
+      const k = t.dataset.k || '', shutNow = !!view.plShut && view.plShut.q === view.find && view.plShut.k === k, auto = !!k && k === view.plAuto && !!view.find;
+      if (view.plOpen.has(k) || (auto && !shutNow)) { view.plOpen.delete(k); if (auto) view.plShut = { q: view.find, k }; } else { view.plOpen.add(k); if (shutNow) view.plShut = null; }
+      render(); }
     else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'risk') { // a pick's risk unfolded / folded — no re-render (the ticking lines and the scroll stay as they are)
       const k = t.dataset.k || '', box = t.closest('.rkf'), on = !view.riskOpen.has(k);
@@ -14437,6 +14444,7 @@ Answer with the JSON object described by the response format.`;
         cur.step = 'Getting ready'; if (!had) render();
         await sleep(2500);
         if (my !== runToken) return; // (only passed by — nothing gathered yet: never handed on, never noted as left)
+        if (gameHeld(myKey)) { if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = HOLD_TXT; } render(); return; } // (1.30 review: Hold pressed while it was getting ready — after the grace, before anything is read)
       }
       fgMark(myKey, my); fgT = setInterval(() => fgMark(myKey, my), BG_LEASE_RENEW); // (1.28 final: the background leaves this game alone while it is read here — renewed every minute; 1.30: paused too)
       // (1.30) from here the reading is the game's, not the screen's: moving to another game leaves it going in the tray (Pause, Cancel)
@@ -14573,7 +14581,7 @@ Answer with the JSON object described by the response format.`;
         meRun.step = 'Waiting for Real\'s sign-in on this page'; trayDraw();
         const waitFrom = Date.now(), back = await headersBack(4 * 60000);
         if (signal.aborted) return; // (1.30: cancelled while it waited — from the tray too)
-        if (my !== runToken || cur.key !== myKey) { meRun.failWhy = 'Real\'s sign-in lapsed on this page — open the game to read it again'; return; }
+        if (!mine() || cur.key !== myKey) { meRun.failWhy = 'Real\'s sign-in lapsed on this page — open the game to read it again'; return; } // (1.30 review: mine() — a run taken up again on screen is the panel's own here too, never left 'busy')
         cur.waitSign = false;
         if (back) { run(force, { ...opts, waitedHeaders: true }); return; }
         if (!hiddenSince(waitFrom) && !lateSeen) note('Real didn\'t sign this page in', `${target.sport}: waited 4 minutes for Real's app to renew its sign-in with the tab in front`); // (a tab in the background sleeps: expected there)
@@ -14651,7 +14659,7 @@ Answer with the JSON object described by the response format.`;
   // ten minutes: ready (open it), stopped and why, or failed and why. Readings live in this tab: reloading or closing it stops them.
   const trayEnded = new Map(); // key → { label, path, sport, kind, how: 'ready' | 'stopped' | 'failed', why, at }
   const TRAY_KEEP = 10 * 60000;
-  let trayRoot = null, trayFold = false, trayTimer = 0;
+  let trayRoot = null, trayHost = null, traySig = null, trayFold = false, trayTimer = 0;
   const TRAY_KIND = { pre: 'pre-game', live: 'live', half: 'halftime look', live2: '2nd-half look' };
   function trayLabel(g, sport) {
     try {
@@ -14675,11 +14683,11 @@ Answer with the JSON object described by the response format.`;
   const trayMins = ms => { const t = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
   function trayHref(path) { try { return path ? siteOrigin() + path : ''; } catch { return ''; } }
   function trayHtml(live, ended) {
-    const busy = fgRuns.size > 0, tgt = busy ? ' target="_blank" rel="noopener" title="Opens in a new tab — reloading this one would stop its readings"' : '';
+    const now = Date.now(), busy = fgRuns.size > 0, tgt = busy ? ' target="_blank" rel="noopener" title="Opens in a new tab — reloading this one would stop its readings"' : '';
     const link = (label, path) => { const h = trayHref(path); return h ? `<a class="g" href="${esc(h)}"${tgt}>${esc(label || 'A game')}</a>` : `<b>${esc(label || 'A game')}</b>`; };
     const n = live.length, head = n ? `${n} reading${n === 1 ? '' : 's'} under way` : `${ended.length} reading${ended.length === 1 ? '' : 's'} finished`;
     const rows = trayFold ? '' : live.map(r => `<div class="rw"><div class="l">${link(r.label, r.path)}<span class="k"> · ${esc(TRAY_KIND[r.kind] || 'reading')}</span></div>`
-      + `<div class="s">${r.paused ? '<b>Paused</b> · ' : ''}${esc(clip(String(r.step || 'Reading the game').replace(/…$/, ''), 90))}… · <span data-from="${+r.at || Date.now()}" data-off="${(+r.pausedMs || 0) + (r.paused ? Date.now() - (+r.pausedAt || Date.now()) : 0)}" data-p="${r.paused ? 1 : 0}">${trayMins(Date.now() - (+r.at || Date.now()) - (+r.pausedMs || 0) - (r.paused ? Date.now() - (+r.pausedAt || Date.now()) : 0))}</span></div>`
+      + `<div class="s">${r.paused ? '<b>Paused</b> · ' : ''}${esc(clip(String(r.step || 'Reading the game').replace(/…$/, ''), 90))}… · <span data-from="${+r.at || now}" data-off="${+r.pausedMs || 0}" data-p="${r.paused ? 1 : 0}">${trayMins((r.paused ? +r.pausedAt || now : now) - (+r.at || now) - (+r.pausedMs || 0))}</span></div>`
       + `<div class="b"><button data-tact="${r.paused ? 'resume' : 'pause'}" data-k="${esc(r.key)}">${r.paused ? 'Resume' : 'Pause'}</button><button data-tact="cancel" data-k="${esc(r.key)}">Cancel</button></div></div>`).join('')
       + ended.map(e => `<div class="rw ${e.how}"><div class="l">${e.how === 'ready' ? '<span class="ok">✓</span> ' : ''}${link(e.label, e.path)}<span class="k"> · ${esc(TRAY_KIND[e.kind] || 'reading')}</span></div>`
       + `<div class="s">${e.how === 'ready' ? 'Ready — open the game to see it' : e.how === 'failed' ? `Not saved — ${esc(e.why)}` : `Stopped — ${esc(e.why)}`}</div>`
@@ -14692,17 +14700,19 @@ Answer with the JSON object described by the response format.`;
       const now = Date.now();
       for (const [k, e] of trayEnded) if (now - (+e.at || 0) > TRAY_KEEP || k === cur.key) trayEnded.delete(k);
       const live = trayLive(), ended = [...trayEnded.entries()].map(([k, e]) => ({ ...e, key: k }));
-      if (!live.length && !ended.length) { if (trayRoot && trayRoot.host) { try { trayRoot.host.remove(); } catch { /* gone */ } } trayRoot = null; clearInterval(trayTimer); trayTimer = 0; return; }
+      if (!live.length && !ended.length) { if (trayHost) { try { trayHost.remove(); } catch { /* gone */ } } trayRoot = null; trayHost = null; traySig = null; clearInterval(trayTimer); trayTimer = 0; return; }
       if (!document.body) return;
-      if (!trayRoot || !document.documentElement.contains(trayRoot.host)) {
+      if (!trayRoot || !trayHost || !document.documentElement.contains(trayHost)) {
         const h = document.createElement('div'); h.id = 'real-predictor-tray';
-        trayRoot = shadowOf(h); trayRoot.host = h;
+        trayRoot = shadowOf(h); trayHost = h; traySig = null; /* (never trayRoot.host = h: read-only, it throws in strict mode) */
         trayRoot.innerHTML = `<style>${TRAY_CSS}</style><div class="tw"></div>`;
         trayRoot.addEventListener('click', trayClick);
         (document.body || document.documentElement).appendChild(h);
       }
-      const wrap = trayRoot.querySelector('.tw'), html = trayHtml(live, ended);
-      if (wrap.innerHTML !== html) wrap.innerHTML = html;
+      // (1.30 review: a row is written again only when something in it changed — never for the running clock, which trayTick moves, so a
+      // button under a press is never replaced between its down and its up; compared with what was last written, not the DOM's own serialisation)
+      const wrap = trayRoot.querySelector('.tw'), html = trayHtml(live, ended), sig = html.replace(/(<span data-from="[^"]*" data-off="[^"]*" data-p="0">)[^<]*/g, '$1');
+      if (sig !== traySig) { wrap.innerHTML = html; traySig = sig; }
       if (live.length && !trayTimer) trayTimer = setInterval(trayTick, 1000);
       if (!live.length && trayTimer) { clearInterval(trayTimer); trayTimer = 0; }
     } catch { /* only the tray */ }
@@ -15079,6 +15089,13 @@ Answer with the JSON object described by the response format.`;
       gs('fgReading', Object.keys(m).length ? m : null);
     } catch { /* the background looks at the saved readings as before */ }
   }
+  // (1.30 review) a page going away (a reload, the tab closed) takes its marks with it: its readings stop with it, and the page that
+  // replaces it — a new TAB_ID — would take its own dead mark for another tab's and wait it out. Back from the back-forward cache, its
+  // readings still under way are marked again.
+  try {
+    window.addEventListener('pagehide', () => { try { const m = fgMarks(); let n = 0; for (const k of Object.keys(m)) if (m[k] && m[k].by === TAB_ID) { delete m[k]; n++; } if (n) gs('fgReading', Object.keys(m).length ? m : null); } catch { /* they age out (BG_LEASE) */ } });
+    window.addEventListener('pageshow', e => { try { if (e && e.persisted) for (const [k, x] of fgRuns) if (x.run && !x.run.ctl.signal.aborted) fgMark(k, x.run.my); } catch { /* the minute's renewal marks them */ } });
+  } catch { /* they age out (BG_LEASE) */ }
   /** This tab reads for the game on screen: a reading of it under way (its run in flight, the phase busy) or a live check. (1.28 review: the
    *  phase alone could outlive its run — one given up when its page was left returned with it still 'busy' — and the background then waited
    *  for good, renewing its lease: no other tab could read in the background, and every tab's reviews waited.) Not once that run is at
@@ -15743,7 +15760,7 @@ Answer with the JSON object described by the response format.`;
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
-    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.genAll.clear();
+    cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear();
     view.find = ''; view.findDrawn = ''; clearTimeout(findT); if (ui && ui.findIn) ui.findIn.value = ''; // (1.30: the find box is per game)
     view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
     gs('lastGame', { id: hit.id, sport: hit.sport });
@@ -15753,11 +15770,12 @@ Answer with the JSON object described by the response format.`;
   /** Unpinned and off a game page: the panel stops watching the game and goes. (1.30: a reading of it under way carries on — the tray lists
    *  it; the panel is never left 'busy' with no game, and the reading is no longer the one it follows.) */
   function leftGame() {
+    const was = !!cur.gameId || !!cur.key || !!host; // (1.30 review: the 400 ms path check calls this on every tick off a game page — the tray is drawn once, when a game or the panel is left)
     if (cur.gameId) { cur.gameId = null; cur.path = null; runToken++; }
     cur.watch = null; cur.key = null; // unpinned and off the game: stop watching it
     if (cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; }
     if (curRun && !runMine(curRun)) curRun = null;
-    unmount(); trayDraw();
+    unmount(); if (was) trayDraw();
   }
   /** Pinned and not on a game page: keep showing the last game's saved prediction (never starts a new one). */
   function showPinned() {
