@@ -10,7 +10,7 @@ const store = { settings: { minConf: 75, learn: true, apiKey: 'test' } };
 const reading = { summary: 's', winner: { team: 'ATA', win_probability: 58, projected_score: 'ATA 2 - LEC 1' }, projected_points: { away: 1.6, home: 1.1 }, player_projections: [], poll_picks: [], key_factors: [], risks: [],
   period_points: [{ period: 'H1', away: 0.7, home: 0.5 }, { period: 'H2', away: 0.9, home: 0.6 }], team_stats: [{ team: 'ATA', stat: 'corners', value: 5.8, low: 3, high: 9 }, { team: 'LEC', stat: 'corners', value: 4.1, low: 2, high: 7 }, { team: 'ATA', stat: 'cards', value: 2.1, low: 1, high: 4 }],
   market_reads: [{ market: 'both teams to score', probability: 54, basis: 'both scored in 3 of ATA\'s last 6' }] };
-const S = load(['cur', 'trackPick', 'goneFor', 'soccerAlts', 'ownHitRates', 'hitTxt', 'gameProjHtml', 'askClaude', 'READING_SCHEMA', 'READING_SYSTEM', 'PICKS_SYSTEM', 'BRIEF_MAX', 'MODELS', 'GOAL_CAP', 'moreReadings', 'TAG_NEW', 'PBP_MORE', 'TENNIS_MATCHES'], store,
+const S = load(['cur', 'trackPick', 'goneFor', 'soccerAlts', 'ownHitRates', 'hitTxt', 'gameProjHtml', 'askClaude', 'READING_SCHEMA', 'READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'BRIEF_MAX', 'MODELS', 'GOAL_CAP', 'moreReadings', 'TAG_NEW', 'PBP_MORE', 'TENNIS_MATCHES'], store,
   { claude: body => { bodies.push(body); return /^You are a sharp/.test(body.system) ? reading : { team_picks: [], player_props: [] }; } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 
@@ -124,6 +124,7 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   check('…and every one of them is a section the briefing really builds', !built.length, built);
   check('market_reads take the penalty, the power-play goal, the empty-net goal and overtime from their 1.25 sections', /- market_reads:[^\n]*a penalty from PENALTIES & SET-PIECE TAKERS[^\n]*power-play goal for each side from SPECIAL TEAMS MATCHUP, an empty-net goal and overtime from LATE GOALS & EMPTY NETS/.test(S.READING_SYSTEM));
   check('period_points are built from HALVES & LEAD SWINGS and SCORING BURSTS too (1.25)', /- period_points:[^\n]*Build them from[^\n]*HALVES & LEAD SWINGS, SCORING BURSTS[^\n]*not by splitting the final evenly/.test(S.READING_SYSTEM));
+  check('(1.32) no prompt speaks of combos: no parlay, same-game or SGP in the reading, picks or review prompts ("combo" only as the props\' P+R+A combos)', ['READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM'].every(k => !/parlay|same-game|\bsgp\b/i.test(S[k]) && !/combo/i.test(String(S[k]).replace(/and the combos \(P\+R\+A, P\+R, P\+A, R\+A, steals\+blocks\)/, ''))));
   check('the reading still never sees odds: the new prompt text asks for none', !/\bodds\b[^.\n]*use|price[sd]? from the book/i.test(S.READING_SYSTEM.slice(S.READING_SYSTEM.indexOf('IN-DEPTH SECTIONS'), S.READING_SYSTEM.indexOf('Also: INJURIES'))));
   check('the briefing has room for all of it (600k characters) — nothing is trimmed to save cost', S.BRIEF_MAX >= 600000);
   check('Haiku\'s higher rate past 100k tokens is known, so the spend shown stays right with bigger briefings', S.MODELS['claude-haiku-5-5'].bigAt === 100000 && S.MODELS['claude-haiku-5-5'].bigIn === 0.5 && S.MODELS['claude-haiku-5-5'].bigOut === 2.5);

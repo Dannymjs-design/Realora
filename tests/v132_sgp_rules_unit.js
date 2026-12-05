@@ -1,0 +1,86 @@
+// 1.32 — same-game combos, the rules (docs/SGP-SPEC.md §2, §5, §6.1): the legs come only from lines the panel shows at your bar (never a
+// coin flip, a folded row, a closing pick, one held back as chasing, a line the moment settled, a 95%+ line); the suggestions keep their
+// rules (the likeliest per size at the bar, else under it from 35%, "Moves together most", lift ≥ 1, no leg that adds little, one line a
+// bet, never two lines that can't both win); both pools saved with each leg's Yes-side flag; out.sgp beside gen — pred untouched; nothing
+// of it reaches the reading's or picks' request, the review, the learner's block, Edge, the board or Top picks; no request, no odds field
+// read; tennis, UFC, golf and ⚙ off get none; the prompts as they were.
+//   node tests/v132_sgp_rules_unit.js
+const fs = require('fs'), path = require('path'), cp = require('child_process');
+const { load, check, done } = require('./_script');
+
+const T = 60;
+const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'sgpSim', 'sgpSimFor', 'sgpJoint', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'genView', 'supportOf', 'trackPick', 'cur', 'fracLeftRaw', 'goalCurve', 'sorted',
+  'withRefs', 'edgeSummary', 'learnBlock', 'shownOf', 'topPicks', 'boardPool', 'betRelation', 'SGP_SURE', 'SGP_FLOOR', 'SGP_PAD', 'diag', 'READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA'];
+const S = load(NAMES, { settings: { minConf: T, learn: true } });
+const { FX, moment, build } = require('./_sgp_fx')(S, T);
+const deep = x => JSON.parse(JSON.stringify(x));
+
+(async () => {
+  const built = {}, net = [], NET = { fetch: u => { net.push(`fetch ${u}`); throw new Error('no read'); }, gm: o => { net.push(`${o.method} ${o.url}`); return { abort() {} }; } }; // (every request the page or Tampermonkey could make, recorded)
+  for (const sport of Object.keys(FX)) { const m = moment(FX[sport]()); const X = load(NAMES, { settings: { minConf: T, learn: true } }, NET); const b = build(X, m); built[sport] = { m, b, X, predBefore: b.pred0 }; }
+
+  // ── 1. what can be a leg ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+  for (const [sport, { m, b, X }] of Object.entries(built)) {
+    const rec = b.saved, shown = new Set();
+    for (const [list, isProp, pre] of [[rec.pred.team_picks, false, 'T'], [rec.pred.player_props, true, 'P']]) { const Q = X.sorted(list, T); for (const row of Q.show) { const t = Q.from.get(row) || row, i = list.indexOf(t); shown.add(`${pre}${i + 1}`); } }
+    for (const [list, isProp, pre] of [[rec.gen?.team || [], false, 'gT'], [rec.gen?.props || [], true, 'gP']]) { const { S: Q, items } = X.genView(list, isProp, () => true, T); for (const row of Q.show) { const t2 = Q.from.get(row) || row, it = items.find(x => x.t2 === t2), i = list.indexOf(it ? it.t : t2); shown.add(`${pre}${i + 1}`); } }
+    const bad = b.out.ok.filter(r => { const base = r.replace(/A$/, ''), x = X.sgpRow(rec, r); return !shown.has(base) || !x || (r.endsWith('A') ? +x[2].alt_confidence : +x[2].confidence) < T; });
+    check(`${sport}: every leg is a line of a row the panel shows (Claude's or its own), at your bar`, b.out.ok.length >= 2 && !bad.length, bad);
+    check(`${sport}: no leg at 95%+ among the suggestions, every suggestion at the bar with lift ≥ 1 (else "under" from 35%), one line a bet, never two that can't both win`, b.out.list.every(x => {
+      const cs = x.legs.map(r => b.out.leg[r].c), legs = x.legs.map(r => X.sgpLeg(...X.sgpRow(rec, r).slice(0, 2), rec)), qs = new Set(legs.map(l => l && l.q));
+      const pairsOk = legs.every((l, i) => legs.every((l2, j) => j <= i || !(l && l2) || (() => { try { const rr = X.betRelation(l.b, l2.b); return !rr || rr.rel !== 'against'; } catch { return true; } })()));
+      return cs.every(c => c < X.SGP_SURE) && qs.size === legs.length && pairsOk && (x.w === 'under' ? x.c >= X.SGP_FLOOR && x.c < T : x.c >= T && (x.w === 'together' ? x.lift >= 1.1 : x.lift >= 1 - 1e-9));
+    }), b.out.list.map(x => `${x.w} ${x.id} ${x.c} ${x.lift}`));
+    check(`${sport}: both pools saved — each leg's Yes-side flag, each combo's (y)`, b.out.ok.every(r => b.out.leg[r].y === 0 || b.out.leg[r].y === 1) && b.out.list.every(x => x.y === (x.legs.every(r => b.out.leg[r].y) ? 1 : 0)));
+  }
+  {
+    // the exclusions, on the NBA reading: a coin flip, a closing pick, one held back as chasing, a line the moment settled, a winner in the red
+    const { m } = built.nba, X = load(NAMES, { settings: { minConf: T, learn: true } }), pred = deep(m.pred);
+    pred.team_picks[2].read_settled = 'won'; pred.team_picks[3].closing = true; pred.team_picks[4].confidence = 55; pred.player_props[1].flip = { vs: 'x', conf: 70, clear: false };
+    const rec = { ...m.rec, pred, gen: null }, lines = X.sgpLines(rec, T).map(x => x.ref);
+    check('left out: a line the moment settled (read_settled), a closing pick, a coin flip (55% under a bar of 60), a pick held back as chasing', !lines.includes('T3') && !lines.includes('T4') && !lines.includes('T5') && !lines.includes('P2') && lines.includes('T1'), lines);
+  }
+
+  // ── 2. out.sgp beside gen, pred untouched; no request ─────────────────────────────────────────────────────────────────────────────
+  for (const [sport, { m, b, predBefore }] of Object.entries(built)) check(`${sport}: pred is the same before and after the combos are made (out.sgp sits beside gen)`, JSON.stringify(m.pred) === predBefore && !('sgp' in m.pred) && !!b.saved.sgp);
+  check('no request at all while the combos are made in five sports — no Real read, no Claude call (every fetch and GM request recorded)', !net.length && Object.values(built).every(x => x.b.out.ok.length >= 2), net);
+
+  // ── 3. nothing of it anywhere else ────────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const { b, X } = built.nba, w = deep(b.saved), wo = { ...deep(b.saved) }; delete wo.sgp;
+    check('withRefs (what the review is shown): the same with and without the combos', JSON.stringify(X.withRefs(w.pred)) === JSON.stringify(X.withRefs(wo.pred)) && !/sgp|combo/i.test(JSON.stringify(X.withRefs(w.pred)).replace(/the combos \(P\+R\+A/g, '')));
+    const e1 = X.edgeSummary({ ...w, start: new Date(Date.now() + 3600e3).toISOString() }, 'nba:7'), e0 = X.edgeSummary({ ...wo, start: new Date(Date.now() + 3600e3).toISOString() }, 'nba:7');
+    check('edgeSummary: the same with and without the combos (Edge never sees them)', JSON.stringify(e1) === JSON.stringify(e0) && !/sgp|combo/i.test(JSON.stringify(e1)));
+    check('learnBlock: no combo line', !/combo/i.test(String(X.learnBlock('nba'))));
+    check('shownOf, Top picks and the board: the same with and without the combos', JSON.stringify(X.shownOf(w.pred)) === JSON.stringify(X.shownOf(wo.pred)) && JSON.stringify(X.topPicks(w.pred, 5, w)) === JSON.stringify(X.topPicks(wo.pred, 5, wo)) && JSON.stringify(X.boardPool([w])) === JSON.stringify(X.boardPool([wo])));
+  }
+
+  // ── 4. no odds field read ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const ODDS = ['pointSpread', 'overUnder', 'homeMoneyline', 'awayMoneyline', 'drawMoneyline', 'spreadTeamId', 'odds', 'price', 'lines'], read = [];
+    const watch = o => new Proxy(o, { get(t, k, r) { if (ODDS.includes(k)) read.push(k); const v = Reflect.get(t, k, r); return v && typeof v === 'object' && !Array.isArray(v) ? watch(v) : v; }, getOwnPropertyDescriptor(t, k) { if (ODDS.includes(k)) read.push(k); return Reflect.getOwnPropertyDescriptor(t, k); } });
+    const m = moment(FX.nba()), X = load(NAMES, { settings: { minConf: T, learn: true } });
+    m.game = watch({ ...m.game, pointSpread: '4.5', overUnder: '224.5', homeMoneyline: 160, awayMoneyline: -190 });
+    const b = build(X, m, { data: { label: 'BOS @ DAL', game: m.game, pointSpread: '4.5', overUnder: '224.5' } });
+    check('no odds field is read while the combos are made (the game and what was gathered are watched)', !read.length && b.out.ok.length >= 2, read);
+  }
+
+  // ── 5. the prompts as they were ───────────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    for (const k of ['READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM']) check(`${k}: no word of the combos (no parlay, same-game or SGP; "combo" only as the props' P+R+A combos)`, !/parlay|same-game|\bsgp\b/i.test(S[k]) && !/combo/i.test(String(S[k]).replace(/and the combos \(P\+R\+A, P\+R, P\+A, R\+A, steals\+blocks\)/, '')));
+    let base = null; try { base = cp.execSync('git show origin/main:real-predictor.user.js', { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64e6, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { base = null; }
+    if (!base) check('(no git copy of main here — the prompts against it are checked where there is one)', true);
+    else {
+      const B = load(NAMES.filter(n => /SYSTEM|SCHEMA/.test(n)), { settings: {} }, { src: base }), same = k => JSON.stringify(S[k]) === JSON.stringify(B[k]);
+      const keys = ['PICKS_SYSTEM', 'GRADE_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'GRADE_SCHEMA', ...(/function askedReadings/.test(base) ? ['READING_SYSTEM'] : [])];
+      check(`the prompts and their schemas are byte for byte main's (${keys.join(', ')})`, keys.every(same), keys.filter(k => !same(k)));
+    }
+  }
+
+  // ── 6. none for tennis, UFC and golf, nor with ⚙ off ─────────────────────────────────────────────────────────────────────────────
+  {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), i = src.indexOf('// 7b) 1.32 — same-game combos'), seg = src.slice(i, i + 1200);
+    check('readingSteps makes them only with ⚙ "Same-game combos" on and never for one-on-one sports or golf (step 7b\'s gate), a failure noted and the reading saved without them', i > 0 && /if \(setNow\('sgp'\) !== false && !INDIVIDUAL\.has\(sport\)\)/.test(seg) && /catch \(e\) \{ sgp = null; noteOnce\('Same-game combos could not be made', errLine\(e\)\); \}/.test(seg) && /\.\.\.\(sgp \? \{ sgp \} : \{\}\)|if \(sgp\) out\.sgp = sgp/.test(src.slice(i, i + 6000)));
+  }
+  done();
+})();

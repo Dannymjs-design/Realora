@@ -238,9 +238,10 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   { const F = await tab(), G = await tab();
     onScreen(F, 502, null); await F.S.run(true);
     await G.S.bgReadOne(job(502));
-    const drop = (k, v) => (/^(at|auto|autoWith)$/.test(k) ? undefined : v), a = F.st['pred:nba:502'], b = G.st['pred:nba:502'];
+    const drop = (k, v) => (/^(at|auto|autoWith|sgp)$/.test(k) ? undefined : v), a = F.st['pred:nba:502'], b = G.st['pred:nba:502']; // (1.32: the combos' draws are seeded by the reading's own time — compared on their own below)
     const ja = JSON.stringify(a, drop), jb = JSON.stringify(b, drop);
     check('the same pre-game reading from the panel (run) and from the background (bgReadOne): one set of steps — the same saved reading but for when and "auto"', !!a && !!b && ja === jb && b.auto === 'together', ja === jb ? 'same' : [ja.slice(0, 400), jb.slice(0, 400)]);
+    check('…both made the same-game combos from the same lines (1.32; their draws are seeded by the reading\'s own time)', !!a?.sgp && !!b?.sgp && JSON.stringify(a.sgp.ok) === JSON.stringify(b.sgp.ok) && JSON.stringify(a.sgp.leg) === JSON.stringify(b.sgp.leg), [a?.sgp?.ok, b?.sgp?.ok]);
     check('…the background\'s carries no group start when read on its own', b.autoWith === undefined); }
 
   // ---- 9. one tab at a time: the lease across two tabs on one store
