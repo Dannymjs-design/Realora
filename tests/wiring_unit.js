@@ -114,7 +114,9 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
     'SHOTS, XG & XA BY PLAYER', // (1.26: soccer — new; SUBSTITUTIONS, TRAILING-SIDE PRESSURE and PENALTIES & SET-PIECE TAKERS, deepened, are listed above)
     'STRIKEOUT MATCHUP', 'WEEKEND VS MIDWEEK', 'PITCHING STAFF & PARK', // (1.26: baseball — new, then deepened; LEFT / RIGHT SPLITS, PITCH MIX & CONTACT is listed above)
     'SETS & TOTAL GAMES MODEL', // (1.26: tennis — new; MATCH SET-UP, SETS & TIEBREAKS and SERVE & RETURN, deepened, are listed above)
-    'STRIKES & TAKEDOWNS PER MINUTE', 'RECENT FORM']; // (1.26: UFC and golf — new; GAME FLOW's distance line and FIGHTERS' layoff deepen sections already there)
+    'STRIKES & TAKEDOWNS PER MINUTE', 'RECENT FORM', // (1.26: UFC and golf — new; GAME FLOW's distance line and FIGHTERS' layoff deepen sections already there)
+    'SECOND HALF AFTER THE FIRST', 'RUNS & BIG QUARTERS', 'FRONTCOURT, BOARDS & ROTATION', 'FOULS & FREE THROWS FOR AND AGAINST', 'WHO SCORES WHEN THE TEAM SHOOTS WELL', 'SCORING FLOOR', 'RETURN FROM TIME OFF', 'SHOT SHARE TONIGHT', // (1.31: basketball)
+    'SHOT SHARE, SHOT TOTALS & BIG LEADS', 'HITS: PACE & SCORE STATE', 'PERIOD ENDS', 'LEADS: HOW EACH SIDE HOLDS THEM', 'LATE IN A LEVEL MATCH', 'HALF-TIME CHANGES', 'CARDS BY PLAYER']; // (1.31: hockey, soccer)
   const missing = sections.filter(x => !S.READING_SYSTEM.includes(x));
   check(`the reading prompt names all ${sections.length} new sections and what each is for`, !missing.length, missing);
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

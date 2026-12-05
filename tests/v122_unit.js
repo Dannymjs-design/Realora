@@ -113,7 +113,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
   check('a reading keeps the readings it was made from, the game\'s own teams made generic (one reading, one name, in every game of the sport)', JSON.stringify(secs) === JSON.stringify(['GAME', 'LIVE NOW', 'FOUL TROUBLE RIGHT NOW', 'QUARTER SCORING', 'TEAM — LAST N', 'TEAM SEASON STATS', 'TEAM HOME SPLITS']), secs);
   const saved1 = { sport: 'nba', names, sections: ['LIVE NOW', 'QUARTER SCORING', 'TEAM SEASON STATS'], pred: {} };
   S.updateLearn('nba', 'pre', { picks: [], misses: [
-    { pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s bench run', reading: 'QUARTER SCORING', add: 'QUARTER RUNS: how often each side gives up an 8-0 run in a quarter, last 20 games' },
+    { pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s bench run', reading: 'QUARTER SCORING', add: 'BENCH RUNS: how often each bench gives up an 8-0 run, last 20 games' },
     { pick: 'Siakam Under 2.5 threes', flagged: 'partly', underestimated: 'his hot start', reading: 'Quarter scoring', add: '' },
     { pick: 'Allen Under 10.5 rebounds', flagged: 'no', underestimated: 'IND missed 30 shots', reading: 'N/A', add: 'NEW: LONG REBOUNDS — misses each side gives up, by quarter: last 20' },
     { pick: 'IND +3.5', flagged: 'no', underestimated: 'a buzzer three', reading: 'None', add: '—' },
@@ -121,7 +121,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     { pick: 'CLE -7.5', flagged: 'no', underestimated: 'y', reading: 'BENCH MINUTES', add: 'New reading: PACE BY QUARTER: possessions per quarter' }] }, saved1);
   const fx = S.fixTop(S.getLearn('nba'), 10), wn = fx && Object.fromEntries(fx.warned.map(([k, e]) => [k, e.n])), ad = fx && Object.fromEntries(fx.add.map(([k, e]) => [k, e.n]));
   check('…counted per sport: QUARTER SCORING would have warned twice; another team\'s "IND SEASON STATS" is the same reading as TEAM SEASON STATS', fx && wn['QUARTER SCORING'] === 2 && wn['TEAM SEASON STATS'] === 1 && !wn.IND && !wn['IND SEASON STATS'], wn);
-  check('…the readings to add are named by what comes before the first separator (QUARTER RUNS, LONG REBOUNDS, PACE BY QUARTER — 1.26 builds rebound chances, so another name)', fx && ad['QUARTER RUNS'] === 1 && ad['LONG REBOUNDS'] === 1 && ad['PACE BY QUARTER'] === 1, ad);
+  check('…the readings to add are named by what comes before the first separator (BENCH RUNS, LONG REBOUNDS, PACE BY QUARTER — 1.26 builds rebound chances, so another name)', fx && ad['BENCH RUNS'] === 1 && ad['LONG REBOUNDS'] === 1 && ad['PACE BY QUARTER'] === 1, ad);
   check('…"None" / "N/A" / "—" count for nothing, and a reading the briefing didn\'t have (BENCH MINUTES) counts as one to build', fx && !Object.keys({ ...wn, ...ad }).some(k => /^(NONE|N\/A|—)$/.test(k)) && ad['BENCH MINUTES'] === 1 && !wn['BENCH MINUTES'], { ...wn, ...ad });
   check('…a reading built on odds or line movement is never counted (a hard rule) — and the problem log says one was left out', fx && !Object.keys(ad).some(k => /LINE|ODDS/.test(k)) && Object.values(S.diag.items || {}).some(x => /built on odds/.test(x.kind)), Object.keys(ad));
   { const L = S.getLearn('nba'); const keepW = { ...L.fix.warned }; L.fix.warned = Object.fromEntries(Array.from({ length: 80 }, (_, i) => [`READING ${i}`, { n: 5, at: 1 }])); S.noteFix(L, { pick: 'x', reading: 'BRAND NEW READING' }, { sport: 'nba', names, sections: ['BRAND NEW READING'] });
@@ -132,11 +132,11 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     const f2 = S.fixTop(S.getLearn('wnba'), 10), w2 = f2 && Object.fromEntries(f2.warned.map(([k, e]) => [k, e.n]));
     check('…only misses of picks the panel showed count, once per bet: the quarter bet (main + safer line) once, the shown spread — not the hidden coin flip', w2 && w2['QUARTER SCORING'] === 1 && w2['REST & SCHEDULE'] === 1 && !w2.PACE, w2); }
   const lb = S.learnBlock('nba');
-  check('…the next readings are told to weigh the readings that would have warned more, and to think the missing ones through', /weigh these more: QUARTER SCORING ×2/.test(lb) && /Readings your misses asked for[^\n]*QUARTER RUNS — how often each side gives up an 8-0 run/.test(lb) && !/LINE MOVEMENT|NONE/.test(lb), (lb.match(/Readings[^\n]*/g) || []).join(' | '));
+  check('…the next readings are told to weigh the readings that would have warned more, and to think the missing ones through', /weigh these more: QUARTER SCORING ×2/.test(lb) && /Readings your misses asked for[^\n]*BENCH RUNS — how often each bench gives up an 8-0 run/.test(lb) && !/LINE MOVEMENT|NONE/.test(lb), (lb.match(/Readings[^\n]*/g) || []).join(' | '));
   const rh = txtOf(S.recordHtml());
-  check('…📈 shows what would have helped, per sport', /What would have helped \(from \d+ reviewed misses\)/.test(rh) && /QUARTER SCORING ×2/.test(rh) && /Readings to add or take deeper: [^)]*QUARTER RUNS ×1/.test(rh), (rh.match(/What would have helped.{0,160}/) || [''])[0]);
+  check('…📈 shows what would have helped, per sport', /What would have helped \(from \d+ reviewed misses\)/.test(rh) && /QUARTER SCORING ×2/.test(rh) && /Readings to add or take deeper: [^)]*BENCH RUNS ×1/.test(rh), (rh.match(/What would have helped.{0,160}/) || [''])[0]);
   const dr = S.diagReport(), drl = dr.split('\n'), at = drl.findIndex(l => /^READINGS THE MISSES ASKED FOR/.test(l));
-  check('…and the 🔧 report carries the readings the misses asked for, near the top (the report is cut at 60 000 characters), so they can be sent back and built', at > 0 && at <= 6 && /^Real's sign-in on this tab/.test(drl[3]) && /\[nba\] add \/ take deeper: QUARTER RUNS ×1 — how often each side gives up an 8-0 run/.test(dr) && dr.indexOf('READINGS THE MISSES') < dr.indexOf('[A review asked for a reading built on odds'), drl.slice(0, 6).map(l => l.slice(0, 60)));
+  check('…and the 🔧 report carries the readings the misses asked for, near the top (the report is cut at 60 000 characters), so they can be sent back and built', at > 0 && at <= 6 && /^Real's sign-in on this tab/.test(drl[3]) && /\[nba\] add \/ take deeper: BENCH RUNS ×1 — how often each bench gives up an 8-0 run/.test(dr) && dr.indexOf('READINGS THE MISSES') < dr.indexOf('[A review asked for a reading built on odds'), drl.slice(0, 6).map(l => l.slice(0, 60)));
 
   // ---- the review itself, end to end: told which readings were used; its answer reaches the learner and the Results tab
   {
@@ -145,14 +145,14 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     const fetch2 = async url => { const p = new URL(url).pathname; const body = /\/light$/.test(p) ? { game: fin } : /\/stats$/.test(p) ? { playerBoxScores: box(4, 12), gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 30, homeTeamScore: 28 }], teamBoxScores: [] } } : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
     let asked = '';
     const R = load(['gradeOne', 'wrappedFetch', 'getLearn', 'fixTop'], store2, { fetch: fetch2, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
-      claude: body => { asked = JSON.stringify(body.messages); return { picks: [{ ref: 'T1', type: 'team', market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, result: 'loss', actual: 'IND won the 1st 30-28' }], projections: [], misses: [{ ref: 'T1', pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s fast start', reading: 'QUARTER SCORING', add: 'QUARTER RUNS: 8-0 runs given up per quarter' }], reads: [], summary: 's', playbook: [] }; } });
+      claude: body => { asked = JSON.stringify(body.messages); return { picks: [{ ref: 'T1', type: 'team', market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, result: 'loss', actual: 'IND won the 1st 30-28' }], projections: [], misses: [{ ref: 'T1', pick: 'CLE 1st Quarter -2.5', flagged: 'no', underestimated: 'IND\'s fast start', reading: 'QUARTER SCORING', add: 'BENCH RUNS: 8-0 runs given up per quarter' }], reads: [], summary: 's', playbook: [] }; } });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     const key = 'pred:nba:78';
     store2[key] = { at: Date.now() - 4 * 3600e3, kind: 'pre', sport: 'nba', label: 'IND @ CLE', names, bar: 60, sections: ['GAME', 'QUARTER SCORING', 'FOUL TROUBLE RIGHT NOW'], pred: { team_picks: [{ market: '1st Quarter Spread', pick: 'CLE -2.5', confidence: 70, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
     const ok = await R.gradeOne(key, store2[key]);
     check('the review is told which readings the prediction was made from', ok && /THE READINGS IT WAS MADE FROM:\\nGAME · QUARTER SCORING · FOUL TROUBLE RIGHT NOW/.test(asked), (asked.match(/THE READINGS IT WAS MADE FROM:[^"]{0,90}/) || ['(not in the review)'])[0]);
     const f2 = R.fixTop(R.getLearn('nba')), g2 = store2[key].graded;
-    check('…and its answer reaches the learner (the shown pick\'s miss, counted for NBA) and stays on the graded reading for the Results tab', f2 && f2.warned[0][0] === 'QUARTER SCORING' && f2.add[0][0] === 'QUARTER RUNS' && g2?.misses?.[0]?.reading === 'QUARTER SCORING', { fix: f2 && f2.warned.map(x => x[0]), graded: g2?.misses?.[0] });
+    check('…and its answer reaches the learner (the shown pick\'s miss, counted for NBA) and stays on the graded reading for the Results tab', f2 && f2.warned[0][0] === 'QUARTER SCORING' && f2.add[0][0] === 'BENCH RUNS' && g2?.misses?.[0]?.reading === 'QUARTER SCORING', { fix: f2 && f2.warned.map(x => x[0]), graded: g2?.misses?.[0] });
     check('…the learner files a quarter pick under "quarter / period"', !!R.getLearn('nba').rec['quarter / period'], Object.keys(R.getLearn('nba').rec));
   }
 

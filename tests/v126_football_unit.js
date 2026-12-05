@@ -250,4 +250,20 @@ const sfGames = sport => {
 
 const crashed = Object.values(S.diag.items || {}).filter(it => /reading section crashed|play-by-play reading crashed|Play-by-play detail could not be read/i.test(it.kind)).map(it => `${it.kind}: ${it.detail}`);
 check('no reading section crashed in this file', !crashed.length, crashed);
+// ===================================================================== (1.31) TARGET & CARRY SHARE: the main target in lean games
+// ten games: in four ATA scored 14 (WR One 12 targets, 7 catches, 60 yards — the team 29), in six it scored 27 (WR One 8 of 25, 80 yards)
+{
+  const lean = k => k === 1 || k === 3 || k === 5 || k === 7;
+  const rowsFor = k => ataRows().map(r => (r.playerId === PL.wr1.id && lean(k) ? row(PL.wr1, A, { tgt: 12, rec: 7, reyds: 60 }, { rout: 30 }) : r));
+  const g10 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => mkGame(300 + k, A, { ago: 7 * (k + 1), us: lean(k) ? 14 : 27, rows: rowsFor(k) }));
+  const tc = sec(more(mkD('nfl', g10)), 'TARGET & CARRY SHARE');
+  check('(1.31) the main target in lean games: "WR One when ATA scored 17 or fewer (4 games): 41% of the targets, 12.0 targets and 60.0 yards a game, the team 29.0 targets · in its other 6: 32%, 8.0 and 80.0, the team 25.0"',
+    /\n {2}WR One when ATA scored 17 or fewer \(4 games\): 41% of the targets, 12\.0 targets and 60\.0 yards a game, the team 29\.0 targets · in its other 6: 32%, 8\.0 and 80\.0, the team 25\.0/.test(tc), line(tc, / {2}WR One when[^\n]*/));
+  check('…the heading says what the line is for', /the main target's share when his side scored 17 or fewer — whether a struggling offence still runs through him/.test(tc));
+  const one = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => mkGame(300 + k, A, { ago: 7 * (k + 1), us: k === 1 ? 14 : 27, rows: rowsFor(k) }));
+  check('…one lean game only (under 2 each side) → no line; nothing undefined', !/when ATA scored 17 or fewer/.test(sec(more(mkD('nfl', one)), 'TARGET & CARRY SHARE')) && clean(tc) && noLines(tc));
+  const crashed = Object.values(S.diag.items || {}).filter(it => /reading section crashed/i.test(it.kind) && /lean games/.test(it.detail || ''));
+  check('…no crash noted', !crashed.length, crashed);
+}
+
 done();

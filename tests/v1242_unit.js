@@ -61,8 +61,8 @@ const { load, check, done } = require('./_script');
   S.noteCrowd(L2, { picks: [{ ref: 'Q1', result: 'win' }, { ref: 'Q2', result: 'win' }, { ref: 'Q3', result: 'win' }] }, S.refMap(pred2), { ...game1, pred: pred2 });
   check('…wording it can\'t match is left out (not counted as the crowd losing); options that differ only in numbers aren\'t the same; the same team over / under is the other side', JSON.stringify(L2.crowd) === JSON.stringify({ '80–89': { w: 0, n: 1 } }), L2.crowd);
   check('the review never names REAL POLLS (or what people predicted) as the reading that would have warned, nor asks for the crowd\'s lean', /Never name REAL POLLS, or what people predicted, as the reading that would have warned/.test(S.GRADE_SYSTEM));
-  { const Lf = { fix: { misses: 0, warned: {}, add: {} } }; S.noteFix(Lf, { pick: 'x', reading: 'REAL POLLS', add: 'PUBLIC SIDE: the crowd poll\'s lean on Real' }, { sport: 'nba', names, sections: ['REAL POLLS'] }); S.noteFix(Lf, { pick: 'y', reading: '', add: 'QUARTER RUNS: 8-0 runs a quarter' }, { sport: 'nba', names });
-    check('…and if it does, the learner leaves it out (the crowd\'s record is kept apart)', !Lf.fix.warned['REAL POLLS'] && !Object.keys(Lf.fix.add).some(k => /PUBLIC SIDE/.test(k)) && !!Lf.fix.add['QUARTER RUNS'], Lf.fix); }
+  { const Lf = { fix: { misses: 0, warned: {}, add: {} } }; S.noteFix(Lf, { pick: 'x', reading: 'REAL POLLS', add: 'PUBLIC SIDE: the crowd poll\'s lean on Real' }, { sport: 'nba', names, sections: ['REAL POLLS'] }); S.noteFix(Lf, { pick: 'y', reading: '', add: 'BENCH RUNS: 8-0 runs a quarter' }, { sport: 'nba', names });
+    check('…and if it does, the learner leaves it out (the crowd\'s record is kept apart)', !Lf.fix.warned['REAL POLLS'] && !Object.keys(Lf.fix.add).some(k => /PUBLIC SIDE/.test(k)) && !!Lf.fix.add['BENCH RUNS'], Lf.fix); }
   const lb = String(S.learnBlock('nba'));
   check('the next readings are told how Real\'s crowd has done — and that a lopsided crowd is no lock', /Real's crowd on its polls \(graded games — the side the crowd backed\): 60–69% crowds won 0 of 1/.test(lb) && /A lopsided crowd is no lock/.test(lb), lb.slice(0, 300));
   done();
