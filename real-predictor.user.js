@@ -10362,7 +10362,7 @@ Answer with the JSON object described by the response format.`;
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
     .tabs.many button { padding: 5px 4px; font-size: 11.5px; } /* a sixth tab (Results) once the game is graded: still one row */
-    .tabs.more button { padding: 5px 3px; font-size: 11px; } /* seven (1.32: Combos) */
+    .tabs.more button { padding: 5px 2px; font-size: 10.5px; letter-spacing: -.02em; } /* seven (1.32: Combos) */
     .best.sgp { border-left: 3px solid #22344f; } .best.sgp.e-a { border-left-color: var(--ga); } .best.sgp.e-b { border-left-color: var(--gb); } .best.sgp.e-c { border-left-color: var(--gc); } .best.sgp.e-d { border-left-color: var(--gd); } .best.sgp.e-f { border-left-color: var(--gf); } .best.sgp.s-won { border-left-color: var(--ok); } .best.sgp.s-lost { border-left-color: var(--bad); } .best.sgp.s-mid { border-left-color: var(--mid); }
     .best.sgp .h { flex-wrap: wrap; text-transform: none; letter-spacing: 0; font-size: 12px; } .sgp .dimr { opacity: .55; } .sgpb { margin: 5px 0 6px; font-size: 12px; color: var(--mute); } .sgpteaser { margin: -4px 0 10px; font-size: 12px; color: var(--dim); } .sgpmsg { margin: -4px 0 8px; font-size: 12px; }
     .sgpadd { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; } .sgpadd:hover { color: var(--txt); border-color: var(--acc); } .sgpadd.on { color: var(--ok); border-color: rgba(52,209,122,.5); } .sgpx { flex: none; background: none; border: 0; color: var(--mute); cursor: pointer; font: inherit; padding: 0 2px 0 6px; } .sgpx:hover { color: var(--bad); }
@@ -15653,6 +15653,13 @@ Answer with the JSON object described by the response format.`;
     if (trk && !trk.over) return `<div class="sgpteaser">Best combo: ${trk.won} of ${b.legs.length} in · ${lnk}</div>${msg}`;
     return `<div class="sgpteaser">Best combo: ${b.legs.length} legs · together <span class="${confClass(b.c)}">${Math.round(b.c)}%</span> · ${lnk}</div>${msg}`;
   }
+  /** The Props tab's line: your combo while you build it, and the builder's last words — where the ＋ was tapped (a refused leg is said
+   *  there, not only on Team picks and Combos). Nothing otherwise: Props has no Top picks, so no suggestion is put there. */
+  function sgpPropsLine(r) {
+    if (!sgpUse(r) || !r?.sgp) return '';
+    const X = sgpCtx && sgpCtx.r === r ? sgpCtx : null, recent = !!view.sgpMsg && view.sgpMsg.key === cur.key && Date.now() - view.sgpMsg.at < 20000;
+    return (X?.open && X.open.legs.length) || recent ? sgpTeaser(r) : '';
+  }
   /** A combo's legs as an exchange's combo lists them, to paste (Copy legs). */
   function sgpCopyTxt(x, rec) {
     const refs = (x.legs || []).map(l => (typeof l === 'string' ? l : l.ref)), sp = rec?.sport;
@@ -15862,7 +15869,7 @@ Answer with the JSON object described by the response format.`;
     if (view.tab === 'team') {
       body = (FQ ? findLine(fT.length, TP.show.length, 'team pick', 'team picks', 'team') + asOf + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') : `<div class="lead">${esc(ky(p.summary, r))}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + sgpTeaser(r) + boardBlockHtml(r)) + (fT.length ? fT.map(t => teamRow(t, planT, sgpRefOf(t, r, TP.from))).join('') : FQ ? '' : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>') + readSettledHtml(fT, false, r) + carriedWonHtml(r, false) + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show) + genHtml(r, false);
     } else if (view.tab === 'props') {
-      body = (FQ ? findLine(fP.length, PP.show.length, 'prop', 'props', 'props') : '') + asOf + (fP.length ? fP.map(t => propRow(t, planP, sgpRefOf(t, r, PP.from))).join('') : FQ ? '' : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + readSettledHtml(fP, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
+      body = (FQ ? findLine(fP.length, PP.show.length, 'prop', 'props', 'props') : sgpPropsLine(r)) + asOf + (fP.length ? fP.map(t => propRow(t, planP, sgpRefOf(t, r, PP.from))).join('') : FQ ? '' : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`) + readSettledHtml(fP, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show) + genHtml(r, true);
     } else if (view.tab === 'sgp') {
       body = sgpHtml(r); // (1.32: same-game combos)
     } else if (view.tab === 'players') {
