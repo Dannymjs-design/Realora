@@ -36,7 +36,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
       T('Moneyline', 'CLE', 76, { team: 'CLE', counts: 'score' })],
     player_props: [{ player: 'Pascal Siakam', market: 'Made Threes', line: '2.5', pick: 'under', projection: 2.2, confidence: 66, range_low: 1, range_high: 4, reason: 'r', against: 'a', at0: 1, risk: 'HOT HANDS: Siakam 3 of 4 from three in the 1st', risk_clear: 68 }] } };
   S.tagBets(rec.pred, names, 'nba'); S.stampLive0(rec.pred, rec, S0, box0);
-  S.cur.data = rec; S.cur.preds = { pre: null, live: rec, half: null, live2: null }; S.cur.phase = 'done'; S.view.tab = 'team';
+  S.cur.data = rec; S.cur.preds = { pre: null, live: rec, half: null, live2: null }; S.cur.phase = 'done'; S.view.lmode = 'pre'; S.view.tab = 'team';
   S.cur.game = Gm(28, 33, 9, 42); S.cur.liveBox = box(2, 7);
   const html = String(S.predHtml()), txt = txtOf(html);
   check('no "% to hit now" anywhere on the picks — no live %, no meter, no "slipped into the red" box', !/now ~|~\d+% now|% now\b|slipped into the red|class="meter"/.test(html + txt), (txt.match(/.{30}(now ~|% now|slipped).{30}/) || ['(none)'])[0]);
@@ -63,7 +63,7 @@ Date.now = () => realNow() + skew; // (the script shares this clock: a test can 
     check('Top picks: the number in its colour, no live % (a chip only once a pick is settled); how it\'s going sits in its fold, not a tooltip', !/now ~|% now/.test(tt) && /<span class="conf g-[a-f]">\d+%<\/span>/.test(top) && /<div class="rk2">Live: (?:(?!<\/div>)[^%])+<\/div>/.test(top) && !/title="Live:/.test(top), (top.match(/<div class="rk2">Live:[^<]*/) || [''])[0]); } // (1.23: the card's own numbers line)
   { const st = { ...S.liveOf(spr, false, rec), by: { kind: 'half', atHalf: true, fracRaw: 0.5, sport: 'nba' } }, tr = txtOf(S.trackHtml(spr, false, rec, st));
     check('a card priced by a newer reading says whose numbers, in words — never a %', /Live: .* · by the halftime reading/.test(tr) && !/%/.test(tr), tr); }
-  { rec.pred.market_reads = [{ market: 'Overtime', probability: 6, basis: 'b' }, { market: 'A 10-0 run', probability: 41, basis: 'b' }]; S.view.tab = 'players'; const ph = String(S.predHtml()); S.view.tab = 'team'; delete rec.pred.market_reads;
+  { rec.pred.market_reads = [{ market: 'Overtime', probability: 6, basis: 'b' }, { market: 'A 10-0 run', probability: 41, basis: 'b' }]; S.view.lmode = 'pre'; S.view.tab = 'players'; const ph = String(S.predHtml()); S.view.lmode = 'pre'; S.view.tab = 'team'; delete rec.pred.market_reads;
     check('the reading\'s own yes/no chances (Projections tab): the side it leans and how sure, in the grade\'s colour (1.28 — P(yes) 6 is "No 94%"), every row intact', /<td[^>]*>Overtime<\/td><td><span class="g-a" title="the reading's chance of yes: 6%">No 94%<\/span><\/td>/.test(ph) && /<td[^>]*>A 10-0 run<\/td><td><span class="g-f" title="the reading's chance of yes: 41%">No 59%<\/span><\/td>/.test(ph) && !/class=">/.test(ph), (ph.match(/The reading's own chances.{0,260}/) || [''])[0]); }
   { S.cur.game = { ...Gm(104, 118, 0, 0), status: 'closed', isClosed: true, period: 4, periodName: 'Final' }; const fin = txtOf(String(S.predHtml()));
     check('at the final: each pick says how it finished (won / lost) — still no %', /Final: [^%]{0,120}→ (won|lost)/.test(fin) && !/now ~|% now/.test(fin), (fin.match(/Final: [^→]{0,80}→ \w+/) || [''])[0]);

@@ -44,7 +44,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       else if (/\/games\/77\/sport\/nba\/players$/.test(path)) body = { players: players.map(([f, l, tm], i) => ({ id: 10 + i, teamId: tm, firstName: f, lastName: l, position: 'F', team: T[tm] })) };
       return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
     return r.continue(); });
-  await p.evaluateOnNewDocument(`window.__store={"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60}};
+  await p.evaluateOnNewDocument(`window.__store={"settings":{"apiKey":"sk-ant-test","model":"claude-sonnet-5-5","auto":true,"dailyBudget":30,"open":true,"pinned":true,"minConf":60,"liveBoard":false}};
     window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.28.0'}}; window.__calls=0;
     window.GM_xmlhttpRequest=o=>{if(['api-web.nhle.com','site.api.espn.com','cdn.nba.com'].some(h=>String(o.url).startsWith('https://'+h+'/'))){setTimeout(()=>o.onerror&&o.onerror({status:0}),5);return {abort(){}};} /* 1.29: the outside scoreboards (the live clock) answer nothing here */ window.__calls++; setTimeout(()=>o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:20000,output_tokens:5000},content:[{type:'text',text:JSON.stringify(READ)}]})}),800)};`.replace('READ', JSON.stringify(read)));
@@ -52,7 +52,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const root = 'document.getElementById("real-predictor").shadowRoot';
   const html = () => p.evaluate(() => document.getElementById('real-predictor')?.shadowRoot?.innerHTML || '');
   const tab = k => p.evaluate(k => { const x = document.getElementById('real-predictor').shadowRoot.querySelector(`button[data-tab="${k}"]`); if (x) x.click(); return !!x; }, k);
-  const genRows = () => p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.row')].filter(r => [...r.querySelectorAll(':scope > .pick .badge2')].some(x => /panel's line/.test(x.textContent))).map(r => r.textContent.replace(/\s+/g, ' ')));
+  const genRows = () => p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.row[data-gen="1"]')].map(r => r.textContent.replace(/\s+/g, ' '))); // (1.34: merged with Claude's cards, no label — found by data-gen)
   await p.goto('https://www.realapp.com/IndCleGame1');
   { const t0 = Date.now(); while (Date.now() - t0 < 120000) { const saved = await p.evaluate(() => !!window.__store['pred:nba:77:live'] || !!window.__store['pred:nba:77']); if (saved) break; await sleep(500); } }
   await sleep(1500);
@@ -61,32 +61,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…in-game, every team line starts from what was there at the reading (at0 from Real\'s live team box) and lies above it', (saved?.gen?.team || []).filter(t => t.counts && t.counts !== 'score').every(t => Number.isFinite(+t.at0) && +String(t.pick).split(' ')[1] > +t.at0), (saved?.gen?.team || []).filter(t => t.counts !== 'score').map(t => `${t.market} ${t.pick} from ${t.at0}`).slice(0, 4));
   await tab('team'); await sleep(400);
   let h = await html(); const tr = await genRows();
-  check('Team picks: Claude\'s spread first, then "The panel\'s own lines" — each row with its "panel\'s line" badge, the number in its grade\'s colour', h.indexOf('CLE -5.5') > 0 && h.indexOf("The panel's own lines") > h.indexOf('CLE -5.5') && tr.length >= 6 && tr.length <= 12 && !/undefined|NaN|\[object Object\]|null%/.test(tr.join(' ')), tr.slice(0, 3));
+  check('Team picks: Claude\'s spread and the lines from the reading\'s numbers on one list, sorted by what they are (1.34: no "panel\'s line" label, no section of their own), the number in its grade\'s colour', h.indexOf('CLE -5.5') > 0 && !/panel's (own )?line/i.test(h) && tr.length >= 6 && tr.length <= 12 && !/undefined|NaN|\[object Object\]|null%/.test(tr.join(' ')), tr.slice(0, 3));
   check('…each live, in words and numbers (no "% to hit now")', tr.every(x => /Live: /.test(x)) && !tr.some(x => /\d+% (now|to hit)|~\d+% now/.test(x)), tr.map(x => (x.match(/Live: .{0,60}/) || [''])[0]).slice(0, 3));
   await tab('props'); await sleep(400);
   h = await html(); let pr = await genRows();
-  check('Props: the panel\'s own lines for the players (Claude gave no props) — 20 at most, then "and N more"', pr.length >= 12 && pr.length <= 20 && (pr.length < 20 || /data-act="genall" data-k="props" aria-expanded="false">and \d+ more<\/button>/.test(h)) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length, more: (h.match(/and \d+ more<\/button>/) || [''])[0] });
+  check('Props: the panel\'s own lines for the players (Claude gave no props) — 20 at most, then "and N more"', pr.length >= 12 && pr.length <= 20 && (pr.length < 20 || /data-act="genall" data-k="props" aria-expanded="false">and \d+ more lines from this reading's numbers<\/button>/.test(h)) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length, more: (h.match(/and \d+ more<\/button>/) || [''])[0] });
   if (/data-act="genall" data-k="props"/.test(h)) {
     await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('button[data-act="genall"][data-k="props"]').click()); await sleep(300);
     const pr2 = await genRows();
     check('…a click on "and N more" opens the rest in place', pr2.length > pr.length && /Show fewer/.test(await html()), { before: pr.length, after: pr2.length }); pr = pr2;
   }
   { // a fold opened with a click: where the line comes from, no chance in it
-    const fold = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const bt = row && row.querySelector('.rkh'); if (!bt) return 'no fold'; bt.click(); return null; });
+    const fold = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = r.querySelector('.row[data-gen="1"]'); const bt = row && row.querySelector('.rkh'); if (!bt) return 'no fold'; bt.click(); return null; });
     await sleep(300);
-    const txt = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = [...r.querySelectorAll('.row')].find(x => /panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const k = row && row.querySelector('.rkf > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent.replace(/\s+/g, ' ') : '(closed)') : '(none)'; });
-    check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /The panel's own line from the projection/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
+    const txt = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = r.querySelector('.row[data-gen="1"]'); const k = row && row.querySelector('.rkf > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent.replace(/\s+/g, ' ') : '(closed)') : '(none)'; });
+    check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /From the projection/.test(txt) && !/panel's/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
   }
   { // the live lines tick with Real's clock between reads
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
-    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, rows = [...r.querySelectorAll('.row')].filter(x => /panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const el = rows.map(x => x.querySelector('.lt[data-t="1"]')).filter(Boolean).sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s] : null; });
+    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, rows = [...r.querySelectorAll('.row[data-gen="1"]')]; const el = rows.map(x => x.querySelector('.lt[data-t="1"]')).filter(Boolean).sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s] : null; });
     let a = null, b2 = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
     check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1], { before: a, after: b2 });
     clock.running = false;
   }
   const tabs = await p.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('button[data-tab]')].map(x => x.textContent));
-  check('the Props tab counts Claude\'s props only (0 — the panel\'s lines aren\'t counted)', tabs.includes('Props (0)'), tabs);
+  { // (1.34 review: the tab counts every line it draws — Claude's none here, the reading's own lines, those behind "and N more" too)
+    const pc = +(((tabs.find(t => /^Props/.test(t)) || '').match(/\((\d+)\)/) || [])[1]);
+    const drawnP = await p.evaluate(async () => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-tab="props"]').click(); await new Promise(z => setTimeout(z, 400)); const b = r.querySelector('.body').innerHTML; const n = (b.match(/data-gen="1"/g) || []).length + +((b.match(/and (\d+) more lines from this reading's numbers/) || [])[1] || 0); r.querySelector('[data-tab="team"]').click(); return n; });
+    check('the Props tab counts every line it draws — here the lines from the reading\'s numbers (Claude gave no props)', pc > 0 && pc === drawnP, { tabs, drawnP });
+  }
   console.log(`Claude calls: ${await p.evaluate(() => window.__calls)} · Real methods: ${[...methods].join(',')} · non-GET: ${[...methods].filter(m => m !== 'GET').length}`);
   check('the reading\'s two calls to Claude only (the panel\'s lines cost none); only GETs went to Real', (await p.evaluate(() => window.__calls)) === 2 && [...methods].every(m => m === 'GET'), [...methods]);
   console.log('errors ' + JSON.stringify(errs));

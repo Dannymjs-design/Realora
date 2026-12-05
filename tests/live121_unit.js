@@ -367,14 +367,14 @@ const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([
     const keep = { data: S.cur.data, preds: S.cur.preds, game: S.cur.game, box: S.cur.liveBox, tbox: S.cur.liveTeamBox, per: S.cur.livePeriods, phase: S.cur.phase, gameAt: S.cur.gameAt, tab: S.view.tab };
     Object.assign(S.cur, { data: h2, preds: { pre: null, live: null, half: h2, live2: null }, game: live(33, 48, 12), phase: 'done', gameAt: Date.now(), livePeriods: [{ label: '1st', awayTeamScore: 22, homeTeamScore: 39 }, { label: '2nd', awayTeamScore: 11, homeTeamScore: 9 }],
       liveBox: [pl(1, 'F.', 'Sylla', { min: 25, pts: 7 }), pl(2, 'Jamal', 'Lewless', { min: 26, pts: 9 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 })], liveTeamBox: [{ teamId: 1, statValues: sv({ reb: 25, to: 7 }) }, { teamId: 2, statValues: sv({ reb: 33, to: 6 }) }] });
-    S.view.tab = 'props';
+    S.view.lmode = 'pre'; S.view.tab = 'props';
     const sylSt = S.liveOf(h2.pred.player_props[1], true, h2), ph = String(S.predHtml()), sylRow = '<div class="row' + (ph.split('<div class="row').find(x => /Sylla/.test(x)) || '');
     check('since 1.22 there is no slipped box: Sylla Under 8.5 has slipped by the rule (70% → under 50%), yet the panel has no "slipped" box, no count, no "and N more", no meter and no "% now"', S.slipOf(h2.pred.player_props[1], sylSt) && !/slipped|slipAll|and \d+ more|class="meter"|% now|now ~/i.test(ph), text(ph).match(/.{0,40}(slipped|and \d+ more|% now).{0,40}/i)?.[0] || 'none');
     check('…his row keeps the reading\'s 70% in its grade\'s colour (C — no letter anywhere on the panel) and its C edge (no live tone), and its line says how it\'s going in numbers (has 7, must stay under 8.5, 12:00.0 left, projected 9.100 — no %), ticking between reads',
       /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /<span class="conf g-c">70%<\/span>/.test(sylRow) && !/class="gr"|C- 70%/.test(ph) && text(sylRow).includes('Live: has 7, must stay under 8.5 · 12:00.0 left · projected 9.100')
       && text(sylRow).includes(`Live: ${numsTxt(sylSt.nums)}`) && ltOf(sylRow)?.t === '1' && !/%/.test((sylRow.match(/<div class="trk">.*?<\/div>/) || [''])[0]), text(sylRow).slice(0, 200));
     check('…and the panel says the picks and grades are as read then — the line under each pick says how it\'s going', /its picks and grades are as read then — the line under each pick says how it's going/.test(text(ph)), (text(ph).match(/Reasons on each card[^.]*\./) || [''])[0]);
-    Object.assign(S.cur, { data: keep.data, preds: keep.preds, game: keep.game, liveBox: keep.box, liveTeamBox: keep.tbox, livePeriods: keep.per, phase: keep.phase, gameAt: keep.gameAt }); S.view.tab = keep.tab;
+    Object.assign(S.cur, { data: keep.data, preds: keep.preds, game: keep.game, liveBox: keep.box, liveTeamBox: keep.tbox, livePeriods: keep.per, phase: keep.phase, gameAt: keep.gameAt }); S.view.lmode = 'pre'; S.view.tab = keep.tab;
   }
   // ---------------------------------------------------------------- 5. one row per bet
   const e1 = { what: 'after the score went to 12-24', at: 300, live: { away: 12, home: 24 }, sport: 'ncaam', names, frac: 0.75, fracRaw: 0.75, pred: { projected_points: { away: 50, home: 80 }, team_picks: [T('USI Rebounds (live line)', 'USI Under 38.5', 68, { team: 'USI', counts: 'rebounds', projection: 36, at0: 10 }), T('Spread', 'USI +11.5', 73, { team: 'USI', counts: 'score' }), T('Total Threes', 'Under 12.5', 60, { team: 'game', counts: 'threes', projection: 11 })], player_props: [] } };
@@ -510,7 +510,7 @@ const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([
   check('the briefing\'s lists and headers name bare periods too: "1st" → "1st half" (men\'s college), "End 2nd" → "end of the 2nd half", "H1" and baseball\'s "5" stay as Real writes them in a list',
     S.partName('1st', 'ncaam') === '1st half' && S.partName('End 2nd', 'ncaam') === 'end of the 2nd half' && S.partName('3rd', 'nhl') === '3rd period' && S.partName('H1', 'soccer') === 'H1' && S.partName('5', 'mlb') === '5' && S.partName('OT', 'ncaam') === 'OT' && S.partName('Half', 'ncaam') === 'Half');
   const flipRow = P('Chime Chime', 'Blocks (live line)', '1.5', 'over', 1.2, 44, { alt_line: 'Over 0.5', alt_confidence: 74, promoted: true }), flipRow2 = { ...flipRow, confidence: 46 };
-  S.cur.data = h2; S.cur.preds = { pre: null, live: null, half: h2, live2: null }; S.cur.sport = 'ncaam'; S.cur.phase = 'done'; S.view.tab = 'team'; S.cur.gameAt = Date.now();
+  S.cur.data = h2; S.cur.preds = { pre: null, live: null, half: h2, live2: null }; S.cur.sport = 'ncaam'; S.cur.phase = 'done'; S.view.lmode = 'pre'; S.view.tab = 'team'; S.cur.gameAt = Date.now();
   S.cur.game = G(55, 67, { timeRemainingMinutes: 5, timeRemainingSeconds: 40 }); S.cur.liveBox = []; S.cur.liveTeamBox = null; S.cur.livePeriods = [{ label: '1st', awayTeamScore: 22, homeTeamScore: 39 }];
   const liveLine = text((S.predHtml().match(/<div class="live"[^]*?<\/div>/) || [''])[0]);
   check('the LIVE line shows Real\'s own clock beside the period ("2nd half · 5:40"), so the panel can be held against Real\'s scoreboard', /USI 55-67 WGA · 2nd half · 5:40/.test(liveLine), liveLine);
@@ -519,7 +519,7 @@ const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([
     const preR = { at: 1, kind: 'pre', sport: 'ncaam', names, label: 'USI @ WGA', frac: 1, fracRaw: 1, live: null, pred: { ...h2.pred } };
     Object.assign(Q.cur, { watch: { id: 1, sport: 'ncaam' }, key: 'ncaam:1', sport: 'ncaam', data: preR, preds: { pre: preR, live: null, half: null, live2: null }, phase: 'done', gameAt: Date.now() - 7 * 60000,
       game: { id: 1, sport: 'ncaam', status: 'scheduled', dateTime: new Date(Date.now() - 6 * 60000).toISOString(), awayTeamId: 1, homeTeamId: 2 } });
-    Q.view.tab = 'team';
+    Q.view.lmode = 'pre'; Q.view.tab = 'team';
     await Q.liveCheck();
     const ptxt = text(Q.predHtml());
     check('a lapse that spans tip-off (the panel last read the game before it started): it shows as paused, with the line saying so', Q.pausedFor() > 0 && /Live lines paused since/.test(ptxt), ptxt.slice(0, 200));

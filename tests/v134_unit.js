@@ -1,0 +1,122 @@
+// 1.34 — the cards rebuilt (the user's list after 1.32: asks 3, 17, 10, 12, 18, 11, 14):
+//   3  a game that has started has two views: Pre-game (the pre-game reading's cards, as read) and Live — one board for the whole game,
+//      every reading's lines and the ones worked out from their numbers, one line a question, each with its chance NOW (re-priced as the
+//      game runs, coloured by its grade); under the bar a line leaves and the next line of that question at the bar takes its place; hits
+//      shrink to a strip; dropped lines fold away. Display only: nothing saved, graded or learned changes.
+//  17  the lines worked out from a reading's numbers are cards among Claude's, with no "panel's line" label anywhere
+//  10  the cards in groups: who wins, the score (goals / points / runs), parts of the game, team numbers; props by their stat
+//  12  each card's text colour-coded for a skim: the reading's name, the sides' keys, numbers; a sentence a line; Why / Against labels
+//  18  the main risk on top of the card when it's rising (the chance it doesn't happen fell 8+ points since the pick was made, or is under half)
+//  11  the buttons on top of the panel (footTop)
+//  14  no "working" line over the picks while an automatic update runs — a small chip instead (the browser test, cards.js)
+const { load, check, done } = require('./_script');
+
+const NAMES = ['predHtml', 'cur', 'view', 'liveOf', 'lbBuild', 'lbHtml', 'boardOn', 'cardCat', 'skim', 'confClass', 'riskUp', 'riskUpHtml', 'gameAtLeft', 'footTop', 'groupHtml', 'lbTick',
+  'mount', 'render', '~ui', '~lbLive', '~settings', 'GEN_BADGE', 'propGroup', 'cardsHtml', 'sorted'];
+const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
+  addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
+let root0 = null;
+const stubDoc = () => { root0 = mkEl(); return { createElement: () => ({ attachShadow: () => root0, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; };
+const S = load(NAMES, { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
+
+const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
+const WHY = 'PACE & EFFICIENCY: ATA score 1.6 a game. LEC concede 2.1 at home.';
+const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: WHY, against: 'GOALS: they come late.', ...more });
+const rec = { at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null,
+  pred: { summary: 'Tight game.', winner: { team: 'ATA', win_probability: 52, projected_score: 'ATA 1 - LEC 1' }, projected_points: { away: 1.5, home: 1.0 },
+    team_picks: [T('Total Goals', 'Under 3.5', 80, 'game', 'score', { alt_pick: 'Under 4.5', alt_confidence: 90 }), T('LEC Team Total', 'Under 1.5', 78, 'LEC', 'score', { risk: 'XG & COMEBACKS: LEC push late when behind', risk_clear: 70 }),
+      T('Total Goals (alt)', 'Over 1.5', 70), T('1st Half Total Goals', 'Under 1.5', 74), T('Asian Handicap', 'LEC +1.5', 72, 'LEC'), T('Total Corners', 'Over 8.5', 66, 'game', 'corners')],
+    player_props: [{ player: 'Charles De Ketelaere', market: 'Shots', line: '1.5', pick: 'over', projection: 2.2, confidence: 66, reason: 'r', against: 'a' }, { player: 'Ademola Lookman', market: 'Goals', line: '0.5', pick: 'over', projection: 0.6, confidence: 61, reason: 'r', against: 'a' }],
+    player_projections: [], poll_picks: [], key_factors: ['k'], risks: ['r'] },
+  gen: { team: [{ gen: 1, market: 'ATA Team Total', team: 'ATA', counts: 'score', pick: 'ATA Over 1.5', projection: 1.5, confidence: 64, alt_pick: 'ATA Over 0.5', alt_confidence: 88, reason: 'From the reading\'s projected score', against: "The panel's own line from the projection: 1.5" },
+    { gen: 1, market: 'Total Goals', team: 'game', counts: 'score', pick: 'Under 5.5', projection: 2.5, confidence: 96, reason: 'From the reading\'s projected score', against: 'From the projection: 2.5' },
+    { gen: 1, market: 'ATA Team Total', team: 'ATA', counts: 'score', pick: 'ATA Over 2.5', projection: 1.5, confidence: 61, reason: 'From the reading\'s projected score', against: 'From the projection: 1.5' }], props: [] } };
+const live = { id: 1, sport: 'soccer', status: 'inprogress', period: 1, timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 0, periodName: 'H1', awayTeamId: 1, homeTeamId: 2 };
+const show = (game, tab = 'team', lm = null, preds = { pre: rec, live: null, half: null, live2: null }, data = rec) => { S.cur.data = data; S.cur.preds = preds; S.cur.game = game; S.cur.sport = 'soccer'; S.cur.phase = 'done'; S.cur.key = 'soccer:1'; S.view.tab = tab; S.view.userTab = true; S.view.lmode = lm; S.view.lbDrop = false; S.view.lbAll.clear(); S.cur.liveBox = []; return S.predHtml(); };
+const text = h => h.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
+const saved0 = JSON.stringify(rec);
+
+// ---- 17 + 10: the Pre-game view — Claude's cards and the lines from the reading's numbers as one list, in groups, no label
+const pre = show(null), cards = pre.split('<div class="row').slice(1).filter(r => !/class="rk"/.test(r.split('<div class="pick">')[0]));
+check('17: no "panel\'s line" label, nor "the panel\'s own lines" heading, anywhere on the Team picks tab — and the label constant is empty', !/panel's line|panel's own line|panel&#39;s/i.test(pre) && S.GEN_BADGE === '', (pre.match(/.{40}panel.{40}/) || [''])[0]);
+const genCards = cards.filter(r => /data-gen="1"/.test(r));
+check('…the lines worked out from the reading\'s numbers are cards among Claude\'s (ATA Over 1.5 and 2.5 shown, Under 5.5 too) — a data hook only, no visible mark', genCards.length === 3 && genCards.some(r => /ATA Team Total/.test(r)) && genCards.some(r => /Under 5\.5/.test(r)), genCards.length);
+check('…and their fold says where they come from in plain words (a reading saved before 1.34 that called it "the panel\'s own line" reads "From the projection")', genCards.every(r => /Where it comes from/.test(r) && /From the projection:/.test(r)), (genCards[0] || '').slice(0, 200));
+const heads = [...pre.matchAll(/<div class="cat"><span>([^<]*)<\/span><span class="dim">(\d+)<\/span><\/div>/g)].map(m => `${m[1]} ${m[2]}`);
+check('10: the cards are grouped — Who wins, Goals, Halves, Team numbers, in that order, each with its count', heads.join(' | ') === 'Who wins 1 | Goals 6 | Halves 1 | Team numbers 1', heads.join(' | '));
+const goals = pre.split('<span>Goals</span>')[1].split('<div class="cat">')[0], confs = [...goals.matchAll(/<span class="conf [^"]*">(\d+)%<\/span>/g)].map(m => +m[1]);
+check('…the strongest first within a group, Claude\'s and the reading\'s numbers\' lines mixed by their chance (Under 5.5 96% first; Claude\'s Under 3.5 80% shown at its safer line\'s 90% next…)', confs.join() === [...confs].sort((a, b) => b - a).join() && confs[0] === 96 && confs.length === 6, confs.join());
+check('…cardCat sorts every sport\'s markets: a spread / handicap / moneyline / run line → who wins; totals → the sport\'s unit; halves, quarters, periods, innings → parts; corners, shots → team numbers', [
+  [{ market: 'Spread', pick: 'BOS -2.5' }, 'nba', 'win'], [{ market: 'Moneyline', pick: 'BOS' }, 'nba', 'win'], [{ market: 'Total Points', pick: 'Over 214.5' }, 'nba', 'total'], [{ market: '1st Quarter Spread', pick: 'BOS -1.5' }, 'nba', 'part'],
+  [{ market: 'Run Line', pick: 'NYY -1.5' }, 'mlb', 'win'], [{ market: 'First 5 Innings Total', pick: 'Under 4.5' }, 'mlb', 'part'], [{ market: 'Total Runs', pick: 'Over 8.5' }, 'mlb', 'total'],
+  [{ market: 'Puck Line', pick: 'TOR +1.5' }, 'nhl', 'win'], [{ market: '2nd Period Total Goals', pick: 'Over 1.5' }, 'nhl', 'part'], [{ market: 'Total Shots on Goal', pick: 'Over 58.5', counts: 'shots on goal' }, 'nhl', 'count'],
+  [{ market: 'Rest of the game — Total Goals', pick: 'Under 1.5' }, 'soccer', 'total'], [{ market: 'Double Chance', pick: 'ATA or Draw' }, 'soccer', 'win'], [{ market: 'Total Corners', pick: 'Over 8.5', counts: 'corners' }, 'soccer', 'count']]
+  .every(([t, sp, k]) => S.cardCat(t, false, sp).k === k), [['Total Points', 'nba'], ['Total Goals', 'nhl'], ['Total Runs', 'mlb']].map(([m, sp]) => S.cardCat({ market: m, pick: 'Over 1.5' }, false, sp).name).join(', '));
+check('…props by their stat, the stats listed most first ("Shots", "Goals")', S.cardCat({ market: 'Player Points (own line)' }, true, 'nba').name === 'Points' && S.propGroup('Total Shots') === 'Shots' && /<span>Shots<\/span>|<span>Goals<\/span>/.test(show(null, 'props')), S.cardCat({ market: 'Player Points (own line)' }, true, 'nba').name);
+check('…one group: no heading at all', !/class="cat"/.test(S.groupHtml([{ t: { market: 'Total Goals', pick: 'Over 1.5' } }], false, 'soccer', () => '<div class="row"></div>')));
+
+// ---- 12: the card's words, colour-coded for a skim
+const why = cards.find(r => /LEC Team Total/.test(r)) || '';
+check('12: "Why" is labelled; the reading\'s name in its own colour, the sides\' keys bold, numbers in the numbers\' colour; each sentence its own line', /<div class="why"><span class="wl">Why<\/span> /.test(why) && /<span class="sr">PACE &amp; EFFICIENCY<\/span>/.test(why) && /<b class="sk">ATA<\/b>/.test(why) && /<b class="sk">LEC<\/b>/.test(why) && /<b class="sn">1\.6<\/b>/.test(why) && (why.match(/class="ss"/g) || []).length === 2, (why.match(/<div class="why">.{0,400}/) || [''])[0]);
+check('…"Against" too, in its own label', /<div class="why against"><span class="al">Against<\/span> <span class="sr">GOALS<\/span>/.test(pre) || !/class="why against"/.test(pre), (pre.match(/<div class="why against">.{0,120}/) || ['(no Against line: these picks carry no risk)'])[0]);
+const bad = S.skim('FORM: <img src=x onerror=alert(1)> ATA "scores" & 2+ a game', rec);
+check('…everything escaped, piece by piece (a tag in Claude\'s words stays text)', !/<img/.test(bad) && /&lt;img/.test(bad) && /&amp;/.test(bad) && /&quot;scores&quot;|&#34;scores&#34;|"scores"/.test(bad), bad);
+check('…a plain sentence stays one line, a reading\'s name only before a colon, a word in capitals inside a sentence is no reading', !/class="ss"/.test(S.skim('Both teams press high', rec)) && !/class="sr"/.test(S.skim('They play NOT at home', rec)), S.skim('They play NOT at home', rec));
+
+// ---- 3: the Live board
+const now = show(live);
+check('3: a game that has started: Pre-game / Live, Live on by default while it is on', /<button data-which="pre" data-lm="pre" class="">Pre-game<\/button><button data-which="pre" data-lm="live" class="on"[^>]*>Live<\/button>/.test(now.replace(/ title="[^"]*"/g, '')), (now.match(/<span class="sw">.{0,300}/) || [''])[0]);
+const lb = [...now.matchAll(/<div class="row lbr e-(\w)" data-fl="([^"]*)" data-li="(\d+)">[\s\S]*?<span class="conf lpct (g-\w)( asr)?"[^>]*>(\d+)%<\/span>/g)].map(m => ({ edge: m[1], q: m[2], li: +m[3], cls: m[4], asr: !!m[5], pct: +m[6] }));
+check('…the board: one line a question, each with its chance NOW in its grade\'s colour (the edge too) — and every one at the bar (60%+)', lb.length >= 3 && lb.every(x => x.pct >= 60 && x.cls === S.confClass(x.pct) && `g-${x.edge}` === x.cls) && new Set(lb.map(x => x.q)).size === lb.length, lb.map(x => `${x.pct}${x.asr ? '(as read)' : ''}`).join(' '));
+const L = S.lbLive, lec = L.find(x => x && /LEC Team Total/.test(x.t.market));
+check('…the chance is the tracker\'s, anchored as 1.21\'s live % (LEC Team Total Under 1.5: read 78%, now what liveOf says)', lec && lec.pct === Math.round(S.liveOf(rec.pred.team_picks[1], false, rec).p * 100) && /read 78% · pre-game/.test(now), lec && lec.pct);
+check('…ordered by the chance now within its group', (() => { const g = now.split('<div class="cat">').slice(1).map(x => [...x.matchAll(/lpct g-\w+[^>]*>(\d+)%/g)].map(m => +m[1])); return g.every(a => a.join() === [...a].sort((x, y) => y - x).join()); })());
+check('…under the bar a line leaves and the next line of the question at the bar takes its place: Under 3.5 (80% read, ~45% at 2-0) → its safer line Under 4.5 (90% read)', !/>Under 3\.5<\/b>[\s\S]{0,80}lpct/.test(now) && /Total Goals · alt<\/span><b>Under 4\.5<\/b>/.test(now), (now.match(/Total Goals[^<]*<\/span><b>[^<]*/g) || []).join(' | '));
+check('…one line a question: Under 5.5 (from the reading\'s numbers, 96% read) is the same question as Under 3.5 / 4.5, so it waits behind them', !/<b>Under 5\.5<\/b>/.test(now));
+S.settings.minConf = 55; const now55 = show(live); S.settings.minConf = 60;
+check('…the next line after a hit: ATA\'s Over 1.5 has won at 2-0, so its question shows the next line at the bar — ATA Over 2.5 (~59% now, at a bar of 55), from the reading\'s numbers, no label; at 60 it waits', /ATA Team Total<\/span><b>Over 2\.5<\/b>/.test(now55) && !/ATA Team Total<\/span><b>Over 2\.5<\/b>/.test(now) && !/panel's/.test(now55), (now55.match(/ATA Team Total<\/span><b>[^<]*/g) || []).join(' | '));
+check('…a hit shrinks into the strip on top (Over 1.5 has won at 2-0) and is no card', /<div class="lbhit"><span class="h">Hit · \d+<\/span><span class="hc" data-fl="hit\|[^"]*">✓ Total Goals Over 1\.5<\/span>/.test(now) && !/lbr[^>]*>[\s\S]{0,200}<b>Over 1\.5<\/b>/.test(now), (now.match(/<div class="lbhit">.{0,300}/) || [''])[0]);
+check('…dropped lines fold away under "Dropped · N": a line that lost (1st-half Under 1.5 at 2-0) and a question with every line under the bar now (LEC +1.5)', /data-act="lbDrop" aria-expanded="false">Dropped · 2<\/button><\/div>/.test(now), (now.match(/<div class="lbdrop">.{0,200}/) || [''])[0]);
+S.view.lbDrop = true; S.view.lmode = null; const dOpen = S.predHtml();
+check('…opened: each with why — lost (✗), or under the bar now with its chance and what it was read at', /✗<\/span><b>1st Half Total Goals Under 1\.5<\/b> <span class="dim small">lost<\/span>/.test(dOpen) && /<b>Asian Handicap LEC \+1\.5<\/b> <span class="dim small">under your bar now · <span class="g-f">\d+%<\/span> · read 72%/.test(dOpen), text((dOpen.match(/<div class="lbdrop">[\s\S]*?<\/div><\/div>/) || [''])[0]));
+check('…a line the tracker can\'t price yet (corners, before Real\'s live team box) stays, as read, and says so — no live line under it', /Total Corners[\s\S]{0,200}lpct g-d asr[^>]*>66%[\s\S]{0,120}as read — not priced live yet/.test(now) && L.filter(x => x && /Corners/.test(x.t.market)).length === 0);
+check('…no Top picks, watch list or "earlier" rows on the board — the board is the game\'s one list', !/class="best"/.test(now) && !/Coin flips/.test(now));
+check('…display only: the saved reading is unchanged by drawing the board or the cards', JSON.stringify(rec) === saved0);
+
+// a newer in-game reading holding the same bet: one row, its numbers
+const half = { ...rec, at: Date.now() - 5 * 60000, kind: 'half', live: { away: 2, home: 0, period: 'H1', clock: '20:00' }, pred: { ...rec.pred, team_picks: [T('LEC Team Total', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Over 2.5', 77)] }, gen: null };
+const nowH = show(live, 'team', null, { pre: rec, live: null, half, live2: null }, half);
+check('…two readings, one board: the bet both hold is one row, by the newer reading (its read %, "2-0 reading")', (nowH.match(/<span class="dim">LEC Team Total<\/span>/g) || []).length === 1 && /read 83% · 2-0 reading/.test(nowH), (nowH.match(/read \d+% · [^<]*/g) || []).join(' | '));
+check('…one side a question — the side the newest reading took: its Total Goals Over 2.5 holds the question, the pre-game Under 4.5 (the other side) is neither shown, listed as "also" nor dropped', /Total Goals<\/span><b>Over 2\.5<\/b>/.test(nowH) && !/Under [345]\.5/.test(nowH.split('<div class="lbdrop">')[0].replace(/<div class="lbhit">[\s\S]*?<\/div>/, '')), (nowH.match(/Total Goals[^<]*<\/span><b>[^<]*/g) || []).join(' | '));
+check('…Pre-game shows the pre-game reading\'s cards as read (its own %, no live %, grouped)', (() => { const h = show(live, 'team', 'pre', { pre: rec, live: null, half, live2: null }, rec); return !/lpct/.test(h) && /class="cat"/.test(h) && /<button data-which="pre" data-lm="pre" class="on"/.test(h); })());
+check('…the board\'s Live button takes the newest reading (the Projections tab then shows its numbers)', /data-which="half" data-lm="live" class="on"/.test(nowH));
+const props = show(live, 'props');
+check('…Props has its board too (one line a question, a player\'s stat)', /class="row lbr/.test(props) && /De Ketelaere/.test(props));
+check('…not for one-on-one sports, nor before the game: the cards as before', !S.boardOn({ ...rec, sport: 'tennis' }) && (S.cur.game = null, !S.boardOn(rec)));
+S.cur.game = { ...live, status: 'final', period: 2, timeRemainingMinutes: 0 };
+check('…after the final every reading opens as its cards, with their Final lines (the review: an in-game one opened as an empty board) — the board as it ended a tap on Live away', !S.boardOn(rec) && !S.boardOn(half) && (S.view.lmode = 'live', S.boardOn(half)) && (S.view.lmode = null, true));
+S.cur.game = live;
+
+// ---- 18: the main risk on top when it's rising
+const lt = rec.pred.team_picks[1], stL = S.liveOf(lt, false, rec), up0 = S.riskUp(lt, stL);
+const lateDown = { ...live, timeRemainingMinutes: 52, period: 2, awayTeamScore: 2, homeTeamScore: 1, periodName: 'H2' };
+S.cur.game = lateDown; const stD = S.liveOf(lt, false, rec), upD = S.riskUp(lt, stD);
+check('18: the main risk shows on top of the card once it\'s rising — LEC scored, Under 1.5 on a knife\'s edge: "Risk rising", the reading\'s name, now N% it doesn\'t happen (70% when read)', !up0 && upD && upD.made === 70 && upD.now < 62 && /<div class="rku"><b>Risk rising<\/b> <span class="sr">XG &amp; COMEBACKS<\/span> LEC push late when behind <span class="rkn">· now \d+% it doesn't happen \(70% when read\)<\/span><\/div>/.test(S.riskUpHtml(lt, stD)), [up0, upD && `${upD.now}/${upD.made}`]);
+check('…not before the game, nor once settled, nor without a reading\'s risk', !S.riskUp(lt, null) && !S.riskUp(lt, { ...stD, done: 'won' }) && !S.riskUp({ ...lt, risk: '' }, stD));
+S.cur.game = live;
+
+// ---- the board re-priced every second with the running clock (lbTick), the game restored after
+S.mount(); show(live); S.render();
+const ui = S.ui, els = [...S.ui.body.innerHTML.matchAll(/data-li="(\d+)"/g)].filter(m => S.lbLive[+m[1]]).map(m => { const c = { textContent: '', className: '' }; return { dataset: { li: m[1] }, className: 'row lbr e-c', querySelector: () => c, c }; });
+ui.body.querySelectorAll = sel => (sel === '.lbr[data-li]' ? els : []);
+const g0 = live; S.cur.game = { ...live, timeRemainingMinutes: 2 }; S.lbTick();
+check('lbTick: every row\'s % rewritten from the tracker at the clock shown, its colour and edge with it — and cur.game is the one it was', els.length > 0 && els.every(e => /^\d+%$/.test(e.c.textContent) && /^conf lpct g-\w$/.test(e.c.className) && /\be-[a-f]\b/.test(e.className)) && S.cur.game.timeRemainingMinutes === 2, els.map(e => e.c.textContent).join(' '));
+S.cur.game = g0;
+check('gameAtLeft: a copy at that many seconds left (NBA m:ss and the last minute\'s tenths; soccer\'s minute counted up), the game itself untouched', (() => { const n = { period: 3, timeRemainingMinutes: 7, timeRemainingSeconds: 10 }, a = S.gameAtLeft(n, 'nba', 45.5), b = S.gameAtLeft({ period: 2, timeRemainingMinutes: 60 }, 'soccer', 600); return a.timeRemainingMinutes === 0 && a.timeRemainingSeconds === 45 && a.clockDecimal === '45.5' && n.timeRemainingMinutes === 7 && b.timeRemainingMinutes === 80; })());
+
+// ---- 11: the buttons on top
+const kid = (cls, isFoot) => ({ classList: { contains: c => isFoot && c === 'foot', add(c) { this.added = c; } }, cls });
+const a1 = kid('a'), f1 = kid('foot', true), box = { children: [a1, f1], get firstElementChild() { return this.children[0]; }, insertBefore(x) { this.children = [x, ...this.children.filter(y => y !== x)]; } };
+S.footTop(box);
+check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, marked ftop — the same buttons', box.children[0] === f1 && f1.classList.added === 'ftop');
+done();

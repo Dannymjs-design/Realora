@@ -25,7 +25,7 @@ const xg = [0, 0];
 const sched = (scores, home) => ({ schedule: { sections: [{ title: 'Regular Season', items: scores.map(([us, them], i) => ({ type: 'game', gameId: 7000 + i + (home ? 100 : 0), status: 'final', outcome: us > them ? 'W' : us < them ? 'L' : 'D', scoreLabel: `${Math.max(us, them)}-${Math.min(us, them)}`, opponent: { id: 500 + i }, venueLabel: (i % 2 === 1) === home ? 'vs' : '@', dateLabel: `Oct ${i + 1}` })) }] } });
 const ATA = [[2, 1], [1, 1], [3, 0], [1, 2], [2, 0], [1, 1], [2, 2], [0, 1], [3, 1], [2, 1], [1, 0], [1, 2]], LEC = [[0, 1], [1, 1], [1, 2], [0, 2], [2, 1], [1, 1], [0, 0], [1, 3], [1, 2], [2, 2], [0, 1], [1, 1]];
 // a track record that adds about nine points to anything rated 65–69% (and wants to lift the 90s too)
-const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, learn: true },
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, liveBoard: false, learn: true },
   'learn:soccer': { games: 40, calibV: 2, rec: {}, calib: { '65-69': { n: 60, hit: 49, sum: 60 * 66 }, '90+': { n: 40, hit: 40, sum: 40 * 93 } }, calibBy: {}, calibScript: {}, statErr: {}, playbook: [], risk: { misses: 0, yes: 0, partly: 0, no: 0 } } };
 const page = `<!doctype html><html><head><title>Atalanta vs Lecce | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 const appFetch=window.fetch; setTimeout(()=>appFetch('https://web.realapp.com/games/61698/sport/soccer/feed',{headers:{'real-request-token':'t'+Date.now()}}),300); setInterval(()=>appFetch('https://web.realapp.com/livefeed/all/feed',{headers:{'real-request-token':'t'+Date.now()}}),2000);</script></body></html>`;
@@ -127,7 +127,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('4. …and keeps the pre-game pick in view, tracked live, saying the latest reading takes the other side', s.earlier.some(e => /Your pre-game picks this reading disagrees with/.test(e) && /Under 3\.5 80% ?· the latest reading takes the other side: Over 3\.5 \(\d+%\) ?Live: 3 so far, room for 0 more/.test(e)), (s.earlier.find(e => /disagrees/.test(e)) || '').slice(0, 220));
   // 1.22: the grade is a colour, never a letter — the pre-game pick's 80% sits in the 80s' colour (g-b), with no letter beside it
   check('4. …its 80% is shown as a number in the 80s\' colour (g-b), no grade letter', s.earlierHtml.some(h => /disagrees with/.test(h) && /<b>Under 3\.5<\/b> <span class="dim"><span class="g-b">80%<\/span>/.test(h) && !/class="gr"/.test(h)), (s.earlierHtml.find(h => /disagrees with/.test(h)) || '').match(/<b>Under 3\.5<\/b>.{0,90}/)?.[0]);
-  check('both readings keep their own tab', s.tabs.join('|') === 'Pre-game|Live', s.tabs.join('|'));
+  check('both readings keep their own tab (and, with the Live board off in ⚙, a button to it — 1.34)', s.tabs.join('|') === 'Pre-game|Live|Live board', s.tabs.join('|'));
   // 1.23: the goals each live line expects still to come are its data-m (the projection minus what it has)
   const more = s.lines.filter(x => x.k === 'count' && Number.isFinite(x.m)).map(x => Math.round(x.m * 10) / 10);
   check('1. no live line expects more than about 2.4 more goals in total', more.length > 0 && Math.max(...more) <= 2.45, more.join(' '));

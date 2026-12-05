@@ -17,7 +17,7 @@ const reading = team_picks => ({ at: Date.now() - 20 * 60000, ver: 'test', kind:
   pred: { summary: 'Tight, low-scoring game expected.', winner: { team: 'ATA', win_probability: 52, projected_score: 'ATA 1 - LEC 1' }, projected_points: { away: 1.4, home: 1.1 }, team_picks, player_props: [], player_projections: [], poll_picks: [], key_factors: [], risks: [] } });
 const live = (a, h, min) => ({ id: 61698, sport: 'soccer', status: 'inprogress', period: 1, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, periodName: 'H1' });
 const final = (a, h) => ({ id: 61698, sport: 'soccer', status: 'final', period: 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, periodName: 'FT' });
-const show = (rec, game) => { S.cur.data = rec; S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.game = game; S.cur.sport = 'soccer'; S.cur.phase = 'done'; S.view.tab = 'team'; return S.predHtml(); };
+const show = (rec, game) => { S.cur.data = rec; S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.game = game; S.cur.sport = 'soccer'; S.cur.phase = 'done'; S.view.lmode = 'pre'; S.view.tab = 'team'; return S.predHtml(); };
 const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 // the pick cards (not the Top picks rows, whose rank comes before the pick), and what each says
 const cards = html => html.split('<div class="row').slice(1).filter(r => !/class="rk"/.test(r.split('<div class="pick">')[0]));
