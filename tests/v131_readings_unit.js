@@ -1,7 +1,7 @@
 // 1.31 — the readings the misses asked for (the 🔧 report's READINGS THE MISSES ASKED FOR after 1.30), each with its numbers worked out
 // by hand: basketball (SECOND HALF AFTER THE FIRST, RUNS & BIG QUARTERS, FRONTCOURT, BOARDS & ROTATION, FOULS & FREE THROWS FOR AND
 // AGAINST, WHO SCORES WHEN THE TEAM SHOOTS WELL, SCORING FLOOR, RETURN FROM TIME OFF, SHOT SHARE TONIGHT), hockey (SHOT SHARE, SHOT
-// TOTALS & BIG LEADS, HITS: PACE & SCORE STATE, PERIOD ENDS), soccer (LEADS: HOW EACH SIDE HOLDS THEM, LATE IN A LEVEL MATCH, HALF-TIME
+// TOTALS & BIG LEADS, HITS, PACE & SCORE STATE, PERIOD ENDS), soccer (LEADS & HOW EACH SIDE HOLDS THEM, LATE IN A LEVEL MATCH, HALF-TIME
 // CHANGES, CARDS BY PLAYER); the two new summary fields (bn — basketball's biggest swing in a few minutes; qo — soccer's shots on target
 // by quarter of an hour); every sport with nothing on file says nothing and crashes nothing; the season-feed rows' lines are never read;
 // the learner's asks are filed under the sections that now cover them; both prompts name every section.
@@ -190,7 +190,7 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
   // ATA's shots: 30, 31, 32, 33 for, 25 against → total 55, 56, 57, 58: over 55.5 in 3, over 50.5 in 4, over 60.5 in 0
   check('…ATA\'s shots: 31.5 for, 25.0 against, the game\'s total 56.5 — over 50.5 in 4/4, 55.5 in 3, 60.5 in 0', /ATA \(last 4 read in full\): shots on goal 31\.5 for, 25\.0 against · the game's total 56\.5 \(P25–P75 56–57\): over 50\.5 in 4\/4, over 55\.5 in 3, over 60\.5 in 0/.test(sh), sh);
   // HITS: 25, 20, 30, 22 → 24.3; the other side 18; total 42.3. After two: 501 level (1-1), 502 +0... ATA away 502: cum[2] [1,1] level; 503 home [1,1] level; 504 away [1,0] +1 → led 1, trailed 0 → wins / losses split instead (all 3-2 wins → no split)
-  const hi = sec(txt, 'HITS: PACE & SCORE STATE');
+  const hi = sec(txt, 'HITS, PACE & SCORE STATE');
   check('HITS: 24.3 a game, the other side\'s 18.0, the game\'s 42.3', /ATA \(last 4 read in full\): hits 24\.3 a game, the other side's 18\.0 · the game's total 42\.3/.test(hi), hi);
   // Hitter: 4, 3, 5, 0 → 3.0 a game; 12 in 80 min → 9.0 per 60; 1+ in 3/4
   check('…top hitters: Hitter 3.0 a game (9.0 per 60; 1+ in 3/4), then Light 1.0', /top hitters: ATA Hitter 3\.0 a game \(9\.0 per 60; 1\+ in 3\/4, newest first 4, 3, 5, 0\) · ATA Light 1\.0 a game/.test(hi), hi);
@@ -237,7 +237,7 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
     606: { a: A, h: 1506, st: { a: st5([0, 0, 90, 0, 0], [0, 0, 10, 0, 0], [0, 0, 4, 0, 0]), h: st5([0, 0, 90, 0, 0], [0, 0, 9, 0, 0], [0, 0, 3, 0, 0]) }, sn: [[75, 0, 0, 0.8, 0.7]], cf: [1.0, 0.9], rf: [0, 0], x: { a: { q: [2, 2, 2, 2, 1, 1], qo: [1, 1, 1, 0, 0, 0], cd: [[30, 'Y']] }, h: { q: [2, 2, 2, 2, 1, 1], qo: [1, 1, 0, 0, 0, 0] } } },
   };
   const d = mkD('soccer', { deep, metas, flow: { sched: {}, perTeam: { [A]: ids, [H]: [] }, sums }, extra: { pbp } });
-  const txt = asked(d, { pbp: Object.values(pbp) }), ld = sec(txt, 'LEADS: HOW EACH SIDE HOLDS THEM');
+  const txt = asked(d, { pbp: Object.values(pbp) }), ld = sec(txt, 'LEADS & HOW EACH SIDE HOLDS THEM');
   // 1 up at HT: 601 (2nd half 1-0, won), 602 (0-1, drew), 605 (0-0, won) → conceded none in 2, scored again in 1, 0.3-0.3; won 2, drew 1, lost 0
   check('LEADS: 1 up at half-time in 3 — conceded none in 2, scored again in 1, 0.3-0.3; won 2, drew 1, lost 0', /1 up at half-time in 3: the 2nd half — conceded none in 2, scored again in 1, 0\.3-0\.3 on average; won 2, drew 1, lost 0/.test(ld), ld);
   // 2+ up: 603 → 2nd half 1-0, 2+ goals in it 0/1, conceded 0
@@ -293,9 +293,9 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
 {
   // every "add / take deeper" ask of the v1.29.1 report, by sport, and the section that covers it now
   const ASKS = [
-    ['soccer', 'LEAD-PROTECTION RATE', 'LEADS: HOW EACH SIDE HOLDS THEM'], ['soccer', 'LEAD MANAGEMENT', 'LEADS: HOW EACH SIDE HOLDS THEM'],
-    ['soccer', 'LATE-GAME STALL RATE', 'LATE IN A LEVEL MATCH'], ['soccer', 'LEAD-PROTECTION TEMPO', 'LEADS: HOW EACH SIDE HOLDS THEM'],
-    ['soccer', 'LEAD-STATE CORNER RATE', 'LEADS: HOW EACH SIDE HOLDS THEM'], ['soccer', 'HALF-TIME SWAP RATE', 'HALF-TIME CHANGES'],
+    ['soccer', 'LEAD-PROTECTION RATE', 'LEADS & HOW EACH SIDE HOLDS THEM'], ['soccer', 'LEAD MANAGEMENT', 'LEADS & HOW EACH SIDE HOLDS THEM'],
+    ['soccer', 'LATE-GAME STALL RATE', 'LATE IN A LEVEL MATCH'], ['soccer', 'LEAD-PROTECTION TEMPO', 'LEADS & HOW EACH SIDE HOLDS THEM'],
+    ['soccer', 'LEAD-STATE CORNER RATE', 'LEADS & HOW EACH SIDE HOLDS THEM'], ['soccer', 'HALF-TIME SWAP RATE', 'HALF-TIME CHANGES'],
     ['soccer', 'RED-CARD RISK BY PLAYER', 'CARDS BY PLAYER'], ['soccer', 'HALF-TIME CHANGE RATE', 'HALF-TIME CHANGES'],
     ['ncaaw', 'OFFENSE FLOOR', 'SCORING FLOOR'], ['ncaaw', 'SECOND-HALF MARGIN AFTER BIG LEADS', 'SECOND HALF AFTER THE FIRST'],
     ['ncaaw', 'FREE-THROW RATE', 'FOULS & FREE THROWS FOR AND AGAINST'], ['ncaaw', 'FINAL-QUARTER SCORING', 'SECOND HALF AFTER THE FIRST'],
@@ -309,9 +309,9 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
     ['nba', 'ROTATION CHURN', 'FRONTCOURT, BOARDS & ROTATION'], ['nba', 'RETURN MINUTES', 'RETURN FROM TIME OFF'],
     ['nba', 'MINUTES PROJECTION', 'MINUTES BY GAME SCRIPT'], ['nba', 'INJURY-ADJUSTED MINUTES', 'FRONTCOURT, BOARDS & ROTATION'],
     ['nba', 'SMALL-SAMPLE MINUTES', 'THIN-SAMPLE PLAYERS'], ['nba', 'HALF-TO-HALF TOTAL SWING', 'SECOND HALF AFTER THE FIRST'],
-    ['nhl', 'SCORE-STATE HITS', 'HITS: PACE & SCORE STATE'], ['nhl', 'LIVE SHOT SHARE CARRYOVER', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'],
+    ['nhl', 'SCORE-STATE HITS', 'HITS, PACE & SCORE STATE'], ['nhl', 'LIVE SHOT SHARE CARRYOVER', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'],
     ['nhl', 'BLOWOUT TAIL', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'], ['nhl', 'TEAM GOAL TAIL', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'],
-    ['nhl', 'LIVE SHOT-SHARE EXTRAPOLATION', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'], ['nhl', 'GAME HIT PACE', 'HITS: PACE & SCORE STATE'],
+    ['nhl', 'LIVE SHOT-SHARE EXTRAPOLATION', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'], ['nhl', 'GAME HIT PACE', 'HITS, PACE & SCORE STATE'],
     ['nhl', 'TEAM SHOT PACE', 'SHOT SHARE, SHOT TOTALS & BIG LEADS'], ['nhl', 'PERIOD-END LEAD HOLD', 'PERIOD ENDS'],
     ['nfl', 'TARGET LEADER VS TOP DEFENSE', 'TARGET & CARRY SHARE'],
   ];
@@ -323,7 +323,7 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
   check('…an ask nothing built covers stays an ask (the names are whole: "MINUTES PROJECTION FOR RETURNING STARTERS" is not "MINUTES PROJECTION")', !old.length, old);
   check('…a record marked under 1.31 (3) still moves an alias (they are moved whenever they turn up) but never a section\'s own name again', S.fixCover('QUARTER RUNS', 'nba', 3) === 'RUNS & BIG QUARTERS' && S.fixCover('RUNS & BIG QUARTERS', 'nba', 3) === null && S.fixCover('RUNS & BIG QUARTERS', 'nba', 2) === 'RUNS & BIG QUARTERS' && S.FIX_BUILT_V === 3);
   // fixBuilt on the report's own records: ncaam's IS IT SUSTAINABLE (a part only live briefings have, filed as "not in that briefing" before
-  // 1.26.1) moves to "would have warned" under its own name; nhl's SCORE-STATE HITS to HITS: PACE & SCORE STATE
+  // 1.26.1) moves to "would have warned" under its own name; nhl's SCORE-STATE HITS to HITS, PACE & SCORE STATE
   const Lm = { fix: { misses: 9, v: 2, built: 2, warned: { 'MINUTES & ROLE TREND': { n: 13, last: 'J. Mustaf Over 3.5 reb', at: 5 } },
     add: { 'IS IT SUSTAINABLE': { n: 2, what: 'named as the reading that would have warned — not in that briefing', last: 'ARMY turnovers under 12.5', at: 7 },
       'REBOUND SPREAD': { n: 2, what: 'share of team boards that go to guards', last: 'M. Brown Under 3.5 reb', at: 8 }, 'TRANSITION DEFENSE': { n: 1, what: 'x', last: 'y', at: 9 } } } };
@@ -332,8 +332,8 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
     moved.length === 2 && Lm.fix.warned['IS IT SUSTAINABLE']?.n === 2 && Lm.fix.warned['FRONTCOURT, BOARDS & ROTATION']?.n === 2 && JSON.stringify(Object.keys(Lm.fix.add)) === '["TRANSITION DEFENSE"]' && Lm.fix.v === 3 && Lm.fix.built === 3, Lm.fix);
   const Ln = { fix: { misses: 3, v: 2, built: 2, warned: {}, add: { 'SCORE-STATE HITS': { n: 2, what: 'named as the reading that would have warned — not in that briefing', last: 'McDonagh under 0.5 hits', at: 3 }, 'IS IT SUSTAINABLE': { n: 1, what: 'how long a shooting streak lasts', last: 'z', at: 4 } } } };
   S.fixBuilt(Ln, 'nhl');
-  check('fixBuilt (nhl): SCORE-STATE HITS → HITS: PACE & SCORE STATE; an IS IT SUSTAINABLE asked as a take-deeper (its own words, not "not in that briefing") stays an ask',
-    Ln.fix.warned['HITS: PACE & SCORE STATE']?.n === 2 && !!Ln.fix.add['IS IT SUSTAINABLE'] && !Ln.fix.add['SCORE-STATE HITS'], Ln.fix);
+  check('fixBuilt (nhl): SCORE-STATE HITS → HITS, PACE & SCORE STATE; an IS IT SUSTAINABLE asked as a take-deeper (its own words, not "not in that briefing") stays an ask',
+    Ln.fix.warned['HITS, PACE & SCORE STATE']?.n === 2 && !!Ln.fix.add['IS IT SUSTAINABLE'] && !Ln.fix.add['SCORE-STATE HITS'], Ln.fix);
 }
 
 // ===================================================================== nothing on file: every sport, no section, no crash
