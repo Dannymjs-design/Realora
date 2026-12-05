@@ -1,17 +1,19 @@
-# Readings and where each one is used — Real Predictor 1.31
+# Readings and where each one is used — Real Predictor 1.37
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
 - **●** the reading feeds that projection (the reading prompt directs it there, and the picks step prices the market from the reading's projected score, score by part, team numbers, yes/no chances and player lines)
 - **◉** (live column) it also has its own "tonight so far" line in an in-game reading
 - **Script's own maths** — where the script itself computes with it (model, live tracker, safer lines, hit rates, calibration), not just Claude
-- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25; **NEW 1.26** marks those added in 1.26 (Grok's readings) — a row that names an existing section is what 1.26 added to it; **NEW 1.31** marks those added in 1.31 (the readings the misses asked for in the 🔧 report after 1.29.1 — a row that names an existing section is what 1.31 added to it)
+- **NEW** marks readings added in 1.19; **NEW 1.25** marks those added in 1.25; **NEW 1.26** marks those added in 1.26 (Grok's readings) — a row that names an existing section is what 1.26 added to it; **NEW 1.31** marks those added in 1.31 (the readings the misses asked for in the 🔧 report after 1.29.1 — a row that names an existing section is what 1.31 added to it); **NEW 1.37** marks those added in 1.37 (the asks of the 🔧 report after 1.30 that nothing built yet)
 
 How a reading reaches each projection: the reading step sees the whole briefing and returns the winner, the projected score, **the score by half / quarter / period**, **each side's team numbers** (corners, cards, shots, threes, sacks…), **its own chance for the yes/no markets**, and every player's full stat line (the Projections tab). The picks step never sees the briefing — only that reading and Real's lines — so those three tables (new in 1.19) are what carry the readings into halves / periods and the other markets. Safer lines are priced from the same projections; in soccer the script prices them itself, one whole goal at a time.
 
 **1.28** adds no section. A deep pre-game reading (90+ minutes before the start, ⚙ "deep") reads more games into the same sections (`DEEP`: more boxes, timelines, play by play, splits, key players, meetings) at 350 ms spacing; the reading's period_points and soccer / hockey yes/no chances are kept in line with the blended score (`blendCarry`) and checked against it (`tableCheck`, a check step in deep readings); every yes/no chance the score can price is priced by the script from the reading's own projected score and shown beside it (`stampReads` — "From its score"); and the panel makes its own lines from the projections (`genLines` — the score lines, team numbers and props, never Claude's picks).
 
 **1.31** builds the readings the reviews of missed picks asked for (the 🔧 report's READINGS THE MISSES ASKED FOR): eight for basketball, three for hockey, four for soccer and a lean-games line in NFL's TARGET & CARRY SHARE — all from the timelines, games read in full and play-by-play summaries already collected (no new request; `askedReadings`, each in its own try). Every ask in that report now maps to a section (`FIX_BUILT`, `FIX_BUILT_V` 3), so the next reviews' "would have warned" counts land on them.
+
+**1.37** builds the rest of the readings the misses asked for (the 🔧 report after 1.30): BLOWOUTS & DROUGHTS for basketball and four for soccer — POSSESSION & PASSES, EARLY GOALS, CORNERS & SHOTS, REFEREE & LATE CARDS — from the timelines, games read in full and play-by-play summaries already collected (no new request; `askedReadings`). The reading is also told that a penalty awarded and not yet taken is a goal about three times in four for the usual taker (PENALTIES & SET-PIECE TAKERS already reads who takes them).
 
 ## Soccer
 
@@ -75,6 +77,10 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.31** LATE IN A LEVEL MATCH (the last 15 minutes and added time of matches level and 0-0 at 75': shots, shots on target, xG, how often a goal comes — from the 75th minute; extra time left out) | ● |  | ● |  | ● | ● |  | ● |  | ◉ |  |
 | **NEW 1.31** HALF-TIME CHANGES (how often each side changes at the break by the score, its forwards taken off when not winning, the starters it has taken off then) |  |  |  |  |  |  | ● | ● |  | ● |  |
 | **NEW 1.31** CARDS BY PLAYER (each booked player's cards per 90, who of them starts tonight, the side's late cards) |  |  |  |  |  | ● | ● | ● |  |  |  |
+| **NEW 1.37** POSSESSION & PASSES (each side's share of the ball and its passes, its passes by the share it gets, tonight's share from both sides' usual and its passes; each regular passer's passes per 90 by the share and scaled to tonight's; live TONIGHT) |  |  |  |  |  | ● | ● | ● |  | ◉ |  |
+| **NEW 1.37** EARLY GOALS (how often each side scores and concedes in the first 15', what it did after conceding first and after conceding early, its shots, xG and goals per 15 minutes behind against level from the play by play; the league's line; TONIGHT behind early) | ● |  | ● | ● | ● | ● |  | ● |  | ◉ |  |
+| **NEW 1.37** CORNERS & SHOTS (corners and shots a match, corners a shot and the share of shots off target or blocked — in all, with 60%+ of the ball and with under half — and what it allows; live TONIGHT) |  |  |  |  |  | ● |  | ● |  | ◉ |  |
+| **NEW 1.37** REFEREE & LATE CARDS (tonight's referee as Real lists him and his cards a match in the two sides' matches on file against all of them; the cards a side collects from the 75th by the score then, in every match read play by play and in each side's own; TONIGHT behind late) |  |  |  |  |  | ● | ● | ● |  | ◉ |  |
 
 ## NBA
 
@@ -149,6 +155,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
 | **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
 | **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
+| **NEW 1.37** BLOWOUTS & DROUGHTS (the 2nd half after a 20+ margin at the half; how much the scoring slows once a lead passes 25; what a side down 30+ scores from there; how often a side goes dry right after a 10+ run of its own or the other side's; the league's line at 40+ games on file; live TONIGHT) |  | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
 
 ## WNBA
 
@@ -223,6 +230,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
 | **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
 | **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
+| **NEW 1.37** BLOWOUTS & DROUGHTS (the 2nd half after a 20+ margin at the half; how much the scoring slows once a lead passes 25; what a side down 30+ scores from there; how often a side goes dry right after a 10+ run of its own or the other side's; the league's line at 40+ games on file; live TONIGHT) |  | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
 
 ## Men's college basketball
 
@@ -297,6 +305,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
 | **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
 | **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
+| **NEW 1.37** BLOWOUTS & DROUGHTS (the 2nd half after a 20+ margin at the half; how much the scoring slows once a lead passes 25; what a side down 30+ scores from there; how often a side goes dry right after a 10+ run of its own or the other side's; the league's line at 40+ games on file; live TONIGHT) |  | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
 
 ## Women's college basketball
 
@@ -371,6 +380,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.31** SCORING FLOOR (each side's 10th / 25th percentile and lowest games, against the stingiest defences it faced and against ranked sides) |  |  | ● | ● |  |  |  | ● | ● |  |  |
 | **NEW 1.31** RETURN FROM TIME OFF (minutes in the first, second and third game back after missing 2+, together and for each key player; the minutes teammates give back) |  |  |  |  |  |  | ● | ● |  |  |  |
 | **NEW 1.31** SHOT SHARE TONIGHT (live: each player's makes and tries, his share of the shots and his shooting against his usual; cold shooters, and who takes more of the shots) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
+| **NEW 1.37** BLOWOUTS & DROUGHTS (the 2nd half after a 20+ margin at the half; how much the scoring slows once a lead passes 25; what a side down 30+ scores from there; how often a side goes dry right after a 10+ run of its own or the other side's; the league's line at 40+ games on file; live TONIGHT) |  | ● | ● | ● | ● |  |  | ● |  | ◉ |  |
 
 ## NFL
 

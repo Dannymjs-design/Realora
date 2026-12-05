@@ -321,15 +321,15 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
   check('…and never in another sport (a soccer ask in basketball, a hoops one in soccer, a football one in basketball)', !wrong.length, wrong);
   const old = ['TRANSITION DEFENSE', 'BENCH RUNS', 'ZONE COVERAGE TARGETS', 'MINUTES PROJECTION FOR RETURNING STARTERS'].filter(a => S.fixCover(a, 'nba', 2) || S.fixCover(a, 'nfl', 2));
   check('…an ask nothing built covers stays an ask (the names are whole: "MINUTES PROJECTION FOR RETURNING STARTERS" is not "MINUTES PROJECTION")', !old.length, old);
-  check('…a record marked under 1.31 (3) still moves an alias (they are moved whenever they turn up) but never a section\'s own name again', S.fixCover('QUARTER RUNS', 'nba', 3) === 'RUNS & BIG QUARTERS' && S.fixCover('RUNS & BIG QUARTERS', 'nba', 3) === null && S.fixCover('RUNS & BIG QUARTERS', 'nba', 2) === 'RUNS & BIG QUARTERS' && S.FIX_BUILT_V === 3);
+  check('…a record marked under 1.31 (3) still moves an alias (they are moved whenever they turn up) but never a section\'s own name again', S.fixCover('QUARTER RUNS', 'nba', 3) === 'RUNS & BIG QUARTERS' && S.fixCover('RUNS & BIG QUARTERS', 'nba', 3) === null && S.fixCover('RUNS & BIG QUARTERS', 'nba', 2) === 'RUNS & BIG QUARTERS' && S.FIX_BUILT_V >= 3);
   // fixBuilt on the report's own records: ncaam's IS IT SUSTAINABLE (a part only live briefings have, filed as "not in that briefing" before
   // 1.26.1) moves to "would have warned" under its own name; nhl's SCORE-STATE HITS to HITS, PACE & SCORE STATE
   const Lm = { fix: { misses: 9, v: 2, built: 2, warned: { 'MINUTES & ROLE TREND': { n: 13, last: 'J. Mustaf Over 3.5 reb', at: 5 } },
     add: { 'IS IT SUSTAINABLE': { n: 2, what: 'named as the reading that would have warned — not in that briefing', last: 'ARMY turnovers under 12.5', at: 7 },
       'REBOUND SPREAD': { n: 2, what: 'share of team boards that go to guards', last: 'M. Brown Under 3.5 reb', at: 8 }, 'TRANSITION DEFENSE': { n: 1, what: 'x', last: 'y', at: 9 } } } };
   const moved = S.fixBuilt(Lm, 'ncaam');
-  check('fixBuilt (ncaam): IS IT SUSTAINABLE ×2 → "would have warned" under its own name, REBOUND SPREAD ×2 → FRONTCOURT, BOARDS & ROTATION, TRANSITION DEFENSE stays an ask; the mark goes to 3',
-    moved.length === 2 && Lm.fix.warned['IS IT SUSTAINABLE']?.n === 2 && Lm.fix.warned['FRONTCOURT, BOARDS & ROTATION']?.n === 2 && JSON.stringify(Object.keys(Lm.fix.add)) === '["TRANSITION DEFENSE"]' && Lm.fix.v === 3 && Lm.fix.built === 3, Lm.fix);
+  check('fixBuilt (ncaam): IS IT SUSTAINABLE ×2 → "would have warned" under its own name, REBOUND SPREAD ×2 → FRONTCOURT, BOARDS & ROTATION, TRANSITION DEFENSE stays an ask; the mark goes to FIX_BUILT_V',
+    moved.length === 2 && Lm.fix.warned['IS IT SUSTAINABLE']?.n === 2 && Lm.fix.warned['FRONTCOURT, BOARDS & ROTATION']?.n === 2 && JSON.stringify(Object.keys(Lm.fix.add)) === '["TRANSITION DEFENSE"]' && Lm.fix.v === S.FIX_BUILT_V && Lm.fix.built === S.FIX_BUILT_V, Lm.fix);
   const Ln = { fix: { misses: 3, v: 2, built: 2, warned: {}, add: { 'SCORE-STATE HITS': { n: 2, what: 'named as the reading that would have warned — not in that briefing', last: 'McDonagh under 0.5 hits', at: 3 }, 'IS IT SUSTAINABLE': { n: 1, what: 'how long a shooting streak lasts', last: 'z', at: 4 } } } };
   S.fixBuilt(Ln, 'nhl');
   check('fixBuilt (nhl): SCORE-STATE HITS → HITS, PACE & SCORE STATE; an IS IT SUSTAINABLE asked as a take-deeper (its own words, not "not in that briefing") stays an ask',
