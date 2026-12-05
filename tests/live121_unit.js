@@ -10,6 +10,7 @@
 //     shown);  5. one row per bet across the sections;  6. the card text.
 // Fixtures are shaped like Real's responses (box columns by Real's labels, periods '1st' / '2nd', periodName 'End 2nd').
 const { load, check, done } = require('./_script');
+const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const seen = []; // what the stand-in Real was asked: path, method, whether it carried a sign-in — never a header value
 let realAnswer = () => ({});
 const fetchStandIn = async (url, init) => {
@@ -31,7 +32,7 @@ const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 // to end — built from the tracker's own numbers (st.nums; its words, st.txt, are unchanged). This is the text that line should read.
 // (1.29: then where it is likely to end — " · likely 7–12", the calm band — tests/v129_calm_unit.js checks its numbers)
 const numsTxt = n => !n ? '(no numbers)' : `${n.haveTxt}, ${n.needTxt} · ${Number.isFinite(n.secs) ? `${S.clockTxt(n.secs)} left` : n.leftTxt} · projected ${n.kind === 'margin' ? `${n.who ? `${n.who} ` : ''}${n.have + n.more >= 0 ? '+' : '−'}${Math.abs(n.have + n.more).toFixed(3)}` : (n.have + n.more).toFixed(3)}${S.bandOf(n) ? ` · likely ${S.bandTxt(n, S.bandOf(n))}` : ''}`;
-const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([^"]*)" data-h="([^"]*)" data-m="([^"]*)" data-k="([^"]*)" data-w="([^"]*)" data-t="([01])"><span class="lc">([^<]*)<\/span> left · projected <b class="lp">([^<]*)<\/b><\/span>/); return m && { s: +m[1], h: +m[2], m: +m[3], k: m[4], w: m[5], t: m[6], clock: m[7], proj: m[8] }; }; // the ticker's part of the line
+const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"]*)" data-h="([^"]*)" data-m="([^"]*)" data-k="([^"]*)" data-w="([^"]*)" data-t="([01])"><span class="lc">([^<]*)<\/span> left · projected <b class="lp">([^<]*)<\/b><\/span>/); return m && { s: +m[1], h: +m[2], m: +m[3], k: m[4], w: m[5], t: m[6], clock: m[7], proj: m[8] }; }; // the ticker's part of the line
 
 (async () => {
   // ---------------------------------------------------------------- 1. the sign-in, and the script's own record of its requests
@@ -348,7 +349,7 @@ const ltOf = html => { const m = String(html).match(/<span class="lt" data-s="([
     check('the reading that prices a pick is the newest one that holds the same bet: the halftime reading for the pre-game copy (the halftime row itself is its own), then a later update (41-59) for both once there is one — and that one prices itself',
       byHalf === halfR && !ownHalf && preNow?.by === drift && halfNow?.by === drift && driftNow && !driftNow.by && Math.round(preNow.p * 100) === Math.round(driftNow.p * 100) && Math.round(halfNow.p * 100) === Math.round(driftNow.p * 100),
       { preTab: preNow?.by?.live, halfTab: halfNow?.by?.live, driftTab: driftNow && !driftNow.by });
-    const lineOf = (t, r, st) => text(S.trackHtml(t, false, r, st)).trim(), preLines = [S.trackHtml(preR.pred.team_picks[0], false, preR, preNow), S.trackHtml(preR.pred.team_picks[0], false, preR, viaPre)];
+    const lineOf = (t, r, st) => text(S.trackHtml(t, false, r, st)).trim(), preLines = [n135(S.trackHtml(preR.pred.team_picks[0], false, preR, preNow)), n135(S.trackHtml(preR.pred.team_picks[0], false, preR, viaPre))];
     check('…and the line under each copy is the same numbers (so far, still needed, time left, projected — "100 so far, needs 36 more · 15:00.0 left · projected 130.750"), naming in words whose numbers price it ("· by the halftime reading", then "· by the 41-59 reading"), with no % and no meter; the 41-59 reading\'s own line names none',
       lineOf(hRow, drift, driftNow) === 'Live: 100 so far, needs 36 more · 15:00.0 left · projected 130.750 · likely 117–145' && lineOf(hRow, drift, driftNow) === `Live: ${numsTxt(driftNow.nums)}`
       && [preNow, halfNow].every(st => st && lineOf(hRow, halfR, st) === `Live: ${numsTxt(driftNow.nums)} · by the 41-59 reading`) && lineOf(preR.pred.team_picks[0], preR, viaPre) === `Live: ${numsTxt(viaPre.nums)} · by the halftime reading`

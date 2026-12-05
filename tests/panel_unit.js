@@ -10,6 +10,7 @@
 //    chance in its grade's colour;
 //  • while a fresh read is made, the reading on screen stays up (with a line saying what's happening) instead of going blank.
 const { load, check, done } = require('./_script');
+const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const S = load(['predHtml', 'andMore', 'cur', 'view', 'settings', 'trackPick', 'liveOf', 'slippedOf', 'gradeOf', 'confClass'], { settings: { minConf: 60, auto: true } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', ...more });
@@ -23,7 +24,7 @@ const text = html => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const cards = html => html.split('<div class="row').slice(1).filter(r => !/class="rk"/.test(r.split('<div class="pick">')[0]));
 const cardOf = (html, market, pick) => cards(html).find(r => r.includes(`<span class="dim">${market}</span><b>${pick}</b>`)) || '';
 const edge = r => (r.match(/^ ([es]-\w+)"/) || [])[1];
-const trkOf = r => (r.match(/<div class="trk">[\s\S]*?<\/div>/) || [''])[0];
+const trkOf = r => (n135(r).match(/<div class="trk">[\s\S]*?<\/div>/) || [''])[0];
 const graded = (r, c) => edge(r) === `e-${S.confClass(c).slice(2)}` && r.includes(`<span class="conf ${S.confClass(c)}">${c}%</span>`); // its number in its grade's colour, its edge in that colour
 const noLetters = html => !/class="gr"|\b[A-DF][+-]? \d+%/.test(html) && !/\b[A-DF][+-]? \d+%/.test(text(html)); // the colour only: no grade letter anywhere (1.22: "not literally the letters")
 const confOf = r => (r.match(/<span class="conf ([\w-]+)">(\d+)%<\/span>/) || []).slice(1).join(' ');

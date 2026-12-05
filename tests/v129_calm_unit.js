@@ -15,7 +15,8 @@ const Z = 1.2815516; // the 10th and the 90th of a normal
 /** The 10th / 90th of a Poisson count, worked out here on its own (the smallest k whose cumulative chance reaches p). */
 const poisK = (lam, p) => { if (!(lam > 0)) return 0; let k = 0, t = Math.exp(-lam), s = t; while (s < p - 1e-12) { k++; t *= lam / k; s += t; } return k; };
 const BAND_RE = /<span class="lb"> · likely <span class="lbv">[^<]*<\/span><\/span>/, GAUGE_RE = /<span class="lg" [^>]*><span class="lgr">(?:<span class="lg[btd]"[^>]*><\/span>)*<\/span><\/span>/;
-const strip = h => String(h).replace(BAND_RE, '').replace(GAUGE_RE, ''); // (the line as 1.28 drew it)
+const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
+const strip = h => n135(String(h).replace(BAND_RE, '').replace(GAUGE_RE, '')); // (the line as 1.28 drew it; 1.35's colours and their data left out)
 const bandOfHtml = h => (String(h).match(/<span class="lbv">([^<]*)<\/span>/) || [])[1];
 const styleOf = (h, cls) => { const m = String(h).match(new RegExp(`<span class="${cls}" style="([^"]*)"`)); if (!m) return null; const o = {}; for (const [, k, v] of m[1].matchAll(/--(\w+):([^;]+)/g)) o[k] = +v; return o; };
 // (1.29.1: the card the pointer opens on a gauge — popHtml — read from the gauge the line drew; cv: the value under the pointer)
@@ -241,7 +242,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
-        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
+        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
         const same = (!sa && !sb) || (!!sa && !!sb && Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB));
         const ha = strip(S.trackHtml(ta, isProp, a.rec)), hb = String(O.trackHtml(tb, isProp, b.rec));
         if (!same || ha !== hb) diff.push([sport, label, { p: [sa?.p, sb?.p], txt: [sa?.txt, sb?.txt], html: ha === hb ? 'same' : [ha.slice(0, 200), hb.slice(0, 200)] }]);

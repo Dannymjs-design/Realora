@@ -6,6 +6,7 @@
 // 1.23: an open pick's live line is in numbers — what it has, what it needs, the time left of its own stretch and where it's projected
 // to end, the clock and projection in a span a frame loop runs between reads (nothing ticks here: no requestAnimationFrame) — still no %.
 const { load, check, done } = require('./_script');
+const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const S = load(['predHtml', 'recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view', 'liveTone', 'confClass', 'gradeOf', 'slippedOf', 'liveOf', 'sorted'], { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a', ...more });
@@ -32,7 +33,7 @@ check('the colour is the American grade band, the letter never shown: 90+ g-a, 8
 const panels = [pre, now, ...['props', 'players', 'polls', 'why'].map(t => show(live, t))];
 check('…and no grade letter anywhere: no letter element, no "B- 80%" in the text, nothing for the letters in the stylesheet', panels.every(h => !/class="gr"/.test(h) && !/(^|[\s>(])[A-DF][+-]?\s+\d+%/.test(text(h))) && !/\.gr\b/.test(S.CSS), panels.map(h => (text(h).match(/(^|[\s>(])[A-DF][+-]?\s+\d+%/) || [''])[0]).filter(Boolean).join(' | '));
 check('live: every shown team pick is a card with an edge — open: its grade band\'s colour (80% → e-b, 78% / 72% → e-c); settled: won / lost', rows.length === 5 && rows.map(edge).join() === 'e-b,e-c,s-lost,e-c,s-won' && rows.filter(r => /^ e-/.test(r)).every(gradeEdge), rows.map(r => `${edge(r)} ${confOf(r)}`).join(' · '));
-const trks = rows.map(r => (r.match(/<div class="trk">[\s\S]*?<\/div>/) || [''])[0]);
+const trks = rows.map(r => (n135(r).match(/<div class="trk">[\s\S]*?<\/div>/) || [''])[0]);
 // (inside a line: its words, the live numbers' span (clock, projection) and the won / lost word — nothing else, so no bar or tick can hide there;
 //  1.29: and the calm band — where the number is likely to end, in words (lb, lbv) and on a small neutral gauge (lg: the bar, the band, the
 //  line's tick, the projection's dot) — no grade or tone colour on any of its parts, no %)

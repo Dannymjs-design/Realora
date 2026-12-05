@@ -4,6 +4,7 @@
 // Real's clock is seen running, never through a stoppage (a timeout, free throws, a review), in a break, or past what Real's updates cover.
 // Never a % to hit. Fixtures are shaped like Real's NBA responses (IND @ CLE).
 const { load, check, done } = require('./_script');
+const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -24,7 +25,7 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
   const [spr, tot] = rec.pred.team_picks, sia = rec.pred.player_props[0];
   const stP = S.trackPick(sia, true, rec, S.cur.game, S.cur.liveBox), n = stP && stP.nums;
   check('the tracker hands back its numbers: what the pick has, what\'s expected to come, the seconds left', !!n && n.kind === 'count' && n.have === 14 && n.more > 0 && n.secs === (9 * 60 + 42) + 24 * 60 && n.haveTxt === 'has 14' && n.needTxt === 'needs 9 more', n && { have: n.have, more: +n.more.toFixed(2), secs: n.secs, haveTxt: n.haveTxt, needTxt: n.needTxt });
-  const hP = String(S.trackHtml(sia, true, rec)), tP = txtOf(hP);
+  const hP = n135(String(S.trackHtml(sia, true, rec))), tP = txtOf(hP);
   check('a prop\'s live line: what he has, what he needs, the time left and where he\'s projected to end — then where he is likely to end (1.29) — no %', /^Live: has 14, needs 9 more · 33:42\.0 left · projected \d+\.\d{3} · likely \d+–\d+$/.test(tP) && !/%/.test(hP), tP);
   check('…the clock and projection are live parts of the line (data for the ticker: seconds, have, expected more)', /<span class="lt" data-s="2022" data-h="14" data-m="[\d.]+" data-k="count" data-w="" data-t="1"><span class="lc">33:42\.0<\/span> left · projected <b class="lp">\d+\.\d{3}<\/b><\/span>/.test(hP), (hP.match(/<span class="lt".{0,160}/) || [''])[0]);
   const tT = txtOf(S.trackHtml(tot, false, rec)), tS = txtOf(S.trackHtml(spr, false, rec));
