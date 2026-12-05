@@ -348,7 +348,8 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     await A.S.run(false); await sleep(20);
     const h = A.S.predHtml();
     check('…the game ends while you watch: the live reading stays on screen (no jump)', A.S.cur.data.kind === 'live' && !A.S.cur.data.graded);
-    check('…the Results tab shows as soon as any reading is reviewed — "Results" (this one isn\'t yet), the strip, and how this reading\'s review stands', /data-tab="results"[^>]*>Results</.test(h) && !/Results \d/.test(h) && /Pre-game <b>9-4<\/b>/.test(h) && /Live <span class="dim">[^<]+<\/span>/.test(h) && /This reading: .*The results of this game's other readings are above — tap one\./.test(txt(h)), txt((h.match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0]));
+    // (1.30: the live reading is settled from Real's final box the moment the game ends — its own record before the review)
+    check('…the Results tab shows as soon as any reading is reviewed or settled — this one "Results 1-0" from Real\'s final box, the strip, and its review still to come', /data-tab="results"[^>]*>Results 1-0</.test(h) && /Pre-game <b>9-4<\/b>/.test(h) && /Live <b>1-0<\/b> <span class="dim">by the box<\/span>/.test(h) && /Went 1-0 on picks 60%\+ \(settled from Real's final box\)/.test(txt(h)) && /review of the game follows/.test(txt(h)), txt((h.match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0]));
     check('…no "undefined", "NaN", "null%" or "[object Object]" on it', !/undefined|NaN|null%|\[object Object\]/.test(txt(h)));
   }
   {

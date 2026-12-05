@@ -21,7 +21,7 @@ const READ = { summary: 's', winner: { team: 'Cleveland Cavaliers', win_probabil
 const SAVED = id => ({ at: Date.now() - 3600e3, ver: '1.27.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, start: preGame(id).dateTime, pred: JSON.parse(JSON.stringify(READ)), autoUpdates: 0, driftUpdates: 0 });
 const NAMES = ['run', 'cur', 'view', 'wrappedFetch', 'cancelRead', '~staticMemo', '~curRun', '~runToken', '~collectToken', '~lastAutoRun', 'declinedHas', 'watchMode', 'liveCheck', 'spend', 'settings', 'saveSettings', 'setNow', 'keyNow',
   'inputCostEst', 'claudeJson', 'callClaude', 'collect', 'render', 'mount', 'onClick', 'edgeChange', 'CANCELLED_TXT', 'diag', 'settingsHtml', 'predHtml', 'gradeOne', 'realGetRaw',
-  'activate', 'declineAuto', 'settleOpen'];
+  'activate', 'declineAuto', 'settleOpen', 'trayLive', 'trayEnded', 'pauseRead', 'resumeRead'];
 /** Enough of a DOM for the panel (a shadow root with its head, body and card; the settings view inside the body, and its spots): `body`
  *  counts how often it was drawn whole (`sets`). */
 const mkEl = () => { const el = { _h: '', sets: 0, kids: new Map(), style: {}, scrollTop: 0, value: '',
@@ -268,19 +268,37 @@ const predKeys = st => Object.keys(st).filter(k => /^pred:/.test(k));
     await signIn(B); await pr; await sleep(30);
     check('…and when Real is back it finds the reading for this stage: nothing more', B.claude.length === 0 && B.S.cur.phase === 'done', B.claude.length); }
 
-  // ---- 12. (review) opening another game that has its reading stops the gathering of the game left (its read in flight too)
+  // ---- 12. (1.30, replacing 1.28's "stops the gathering of the game left") opening another game leaves the reading of the game left going:
+  //          off screen, listed in the tray, saved by itself; the tray's Pause holds it at its next read, Resume carries on, Cancel stops it
+  const bodyOf = (gA, gB) => p => (/\/games\/701\/sport\/nba\/light$/.test(p) ? { game: gA } : /\/games\/702\/sport\/nba\/light$/.test(p) ? { game: gB } : /\/teams\/1\/sport\/nba\/recentgames$/.test(p) ? { games: Array.from({ length: 6 }, (_, i) => ({ id: 9100 + i, sport: 'nba', status: 'closed', isClosed: true, awayTeamId: 1, homeTeamId: 3, dateTime: new Date(Date.now() - (i + 1) * 864e5).toISOString() })) } : {});
   { const { doc } = stubDom();
     const gA = preGame(701), gB = preGame(702);
-    const A = await tab({ game: gA, doc, store: { 'pred:nba:702': SAVED(702) }, hold: /\/games\/701\/sport\/nba\/players$/,
-      body: p => (/\/games\/701\/sport\/nba\/light$/.test(p) ? { game: gA } : /\/games\/702\/sport\/nba\/light$/.test(p) ? { game: gB } : /\/teams\/1\/sport\/nba\/recentgames$/.test(p) ? { games: Array.from({ length: 6 }, (_, i) => ({ id: 9100 + i, sport: 'nba', status: 'closed', isClosed: true, awayTeamId: 1, homeTeamId: 3, dateTime: new Date(Date.now() - (i + 1) * 864e5).toISOString() })) } : {}) });
+    let letGo; const gate = new Promise(r => { letGo = r; });
+    const base = bodyOf(gA, gB);
+    const A = await tab({ game: gA, doc, store: { 'pred:nba:702': SAVED(702) }, body: p => (/\/games\/701\/sport\/nba\/players$/.test(p) ? gate.then(() => ({})) : base(p)) });
     const prA = A.S.run(true); // (Predict on game A)
-    await A.held;
-    const n0 = A.fetched.length;
+    await until(() => A.fetched.some(p => /\/games\/701\/sport\/nba\/players$/.test(p)));
     A.S.activate({ id: 702, sport: 'nba' }, '/abcdefgh12'); // (game B opened: it has its reading — no gathering of its own)
-    await Promise.race([prA, sleep(2000)]); await sleep(60); // (a gathering nobody stopped would still be waiting on its read)
-    const aReads = A.fetched.slice(n0).filter(p => !/\/702\//.test(p));
-    check('(review) opening another game that needs no new reading stops the gathering of the game left: its read in flight aborted, nothing more asked of Real for it', A.aborted.includes('/games/701/sport/nba/players') && aReads.length === 0 && A.claude.length === 0 && A.S.staticMemo === null, { aborted: A.aborted, readsAfter: aReads.slice(0, 5), claude: A.claude.length });
-    check('…game B shows its reading', A.S.cur.key === 'nba:702' && A.S.cur.phase === 'done' && predKeys(A.st).length === 1, { key: A.S.cur.key, phase: A.S.cur.phase }); }
+    await sleep(40);
+    const tray = A.S.trayLive().map(r => r.key);
+    check('(1.30) opening another game that has its reading leaves the gathering of the game left going — nothing aborted, the tray lists it', A.aborted.length === 0 && tray.join() === 'nba:701', { aborted: A.aborted, tray });
+    check('…game B shows its reading', A.S.cur.key === 'nba:702' && A.S.cur.phase === 'done', { key: A.S.cur.key, phase: A.S.cur.phase });
+    const r = A.S.trayLive()[0]; A.S.pauseRead(r);
+    const n0 = A.fetched.length; letGo(); await sleep(60);
+    check('…Pause in the tray: its read on its way finishes, nothing more is asked of Real for it, Claude never asked', r.paused === true && A.fetched.slice(n0).filter(p => /\/701\/|\/teams\/|\/players\//.test(p)).length === 0 && A.claude.length === 0, { more: A.fetched.slice(n0).slice(0, 4), claude: A.claude.length });
+    A.S.resumeRead(r); await prA; await sleep(20);
+    check('…Resume: it carries on and is saved off screen (two Claude calls); game B stays on screen, untouched; the tray says it is ready', !!A.st['pred:nba:701'] && A.claude.length === 2 && A.S.cur.key === 'nba:702' && A.S.cur.phase === 'done' && !A.S.trayLive().length && (A.S.trayEnded.get('nba:701') || {}).how === 'ready', { saved: !!A.st['pred:nba:701'], claude: A.claude.length, key: A.S.cur.key, ended: A.S.trayEnded.get('nba:701') }); }
+  { const { doc } = stubDom();
+    const gA = preGame(701), gB = preGame(702);
+    const A = await tab({ game: gA, doc, store: { 'pred:nba:702': SAVED(702) }, hold: /\/games\/701\/sport\/nba\/players$/, body: bodyOf(gA, gB) });
+    const prA = A.S.run(true);
+    await A.held;
+    A.S.activate({ id: 702, sport: 'nba' }, '/abcdefgh12');
+    await sleep(20);
+    const r = A.S.trayLive()[0];
+    A.S.cancelRead(r); await Promise.race([prA, sleep(2000)]); await sleep(20);
+    check('(1.30) the tray\'s Cancel on a reading off screen: its read in flight aborted, nothing saved, Claude never asked, out of the tray, game B untouched', !!r && A.aborted.includes('/games/701/sport/nba/players') && !A.st['pred:nba:701'] && A.claude.length === 0 && !A.S.trayLive().length && !A.S.trayEnded.has('nba:701') && A.S.cur.key === 'nba:702' && A.S.cur.phase === 'done', { aborted: A.aborted, claude: A.claude.length, phase: A.S.cur.phase });
+    check('…an automatic reading of it isn\'t started again by itself (as Cancel on screen)', A.S.declinedHas('nba:701', 'pre')); }
   Date.now = realNow;
   done();
 })().catch(e => { Date.now = realNow; console.log('WRONG crashed: ' + (e && e.stack || e)); process.exitCode = 1; });
