@@ -310,7 +310,7 @@ function legsOf(X, m, b) {
   {
     const times = {};
     for (const sport of Object.keys(FX)) { const ms = []; for (let k = 0; k < 3; k++) ms.push(build(S, moment(FX[sport]()), { at: 1700000001000 + k }).ms); times[sport] = Math.round(Math.min(...ms)); }
-    check('speed: a build (both pools and the κ grid) under 200 ms in Node, every fixture (best of three)', Object.values(times).every(t => t < 200), times);
+    check('speed: a build (both pools, the κ grid and — 1.36 — the demon combo\'s search) under 250 ms in Node, every fixture (best of three)', Object.values(times).every(t => t < 250), times);
     const { b } = built.nba; S.sgpCombo(S.sgpSimFor(b.saved), b.out.list[0].legs); // (the first tap builds the reading's simulation and that combo's draws)
     const t0 = process.hrtime.bigint(); const sim = S.sgpSimFor(b.saved); const x = S.sgpCombo(sim, b.out.list[0].legs); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     check('speed: a rebuild that hits the memo (sgpSimFor + a combo on kept draws) under 2 ms', ms < 2 && !!x, ms.toFixed(3));

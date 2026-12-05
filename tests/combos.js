@@ -120,6 +120,13 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   const tabsPre = await inRoot(p, r => [...r.querySelectorAll('button[data-tab]')].map(x => x.textContent));
   await tab(p, 'sgp'); await sleep(400);
   let C = await cards(p);
+  // (1.36) the demon combo on top, its flame a CSS animation behind its words — still under "reduce motion"
+  const fire = await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); if (!d) return null; const cs = getComputedStyle(d, '::before'); return [cs.animationName, d.querySelector('.fire')?.textContent || '', /\p{Extended_Pictographic}/u.test(d.textContent), [...r.querySelectorAll('.best.sgp')].indexOf(d), cs.content]; });
+  check('1.36: the demon combo first on the Combos tab, its flame running ("flame" behind its words), "Demon combo · N legs", no emoji', !!fire && fire[0] === 'flame' && /^Demon combo · \d+ legs$/.test(fire[1]) && !fire[2] && fire[3] === 0, fire);
+  await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await sleep(100);
+  const still = await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); return d ? getComputedStyle(d, '::before').animationName : null; });
+  check('…with "reduce motion" the flame stands still', still === 'none', still);
+  await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   const best = C.filter(c => /^(Best \d|Moves together most)/.test(c.head));
   check('the Combos tab: 1–4 cards at your bar ("Best N" / "Moves together most"), its label counting them', best.length >= 1 && best.length <= 4 && tabsPre.includes(`Combos (${best.length})`), { heads: best.map(c => c.head.slice(0, 60)), tabs: tabsPre });
   check('…each card\'s together % in its grade\'s colour (60%+), "alone, multiplied" beside it uncoloured', best.every(c => /· together <b class="g-[a-f]">(\d+)%<\/b>/.test(c.html) && +c.html.match(/· together <b class="g-[a-f]">(\d+)%/)[1] >= 60 && /<span class="dim">· alone, multiplied: \d+% — they (move together|move about independently|pull apart)<\/span>/.test(c.html)), best.map(c => c.head));
@@ -143,6 +150,14 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   await tab(p, 'team'); await sleep(300);
   const teaser2 = await inRoot(p, r => r.querySelector('.sgpteaser')?.textContent.replace(/\s+/g, ' ').trim());
   check('…the teaser now follows your combo', /^Your combo: 2 legs · together \d+% · Combos ›$/.test(teaser2 || ''), teaser2);
+  // (1.36) my slip: the head's chip counts the open legs across games; it opens the slip and Done closes it
+  await sleep(3200); await tab(p, 'team'); await sleep(300); // (the slip reads the stores at most every 3 s)
+  const chip = await inRoot(p, r => { const b = r.querySelector('button[data-act="slipHead"]'); return b ? b.textContent : null; });
+  await inRoot(p, r => r.querySelector('button[data-act="slipHead"]')?.click()); await sleep(300);
+  const slipV = await inRoot(p, r => { const t = (r.textContent || '').replace(/\s+/g, ' '); return [/My slip · 2 legs across 1 game/.test(t), /The whole slip ?· together \d+%/.test(t), r.querySelectorAll('button[data-act="slipDel"]').length, !!r.querySelector('.foot.ftop button[data-act="slipClose"]')]; });
+  await inRoot(p, r => r.querySelector('button[data-act="slipClose"]')?.click()); await sleep(300);
+  const back = await inRoot(p, r => !r.textContent.includes('The whole slip') && !!r.querySelector('button[data-tab="sgp"]'));
+  check('1.36: the head\'s "Slip 2" chip opens my slip — "My slip · 2 legs across 1 game", the whole slip\'s chance, × on each leg, Done on top — and Done closes it', chip === 'Slip 2' && slipV && slipV.every(x => x === true || x === 2) && back, { chip, slipV, back });
   // automatic readings off from here, so Claude is asked only for the review (a held line passing its mark would ask for a fresh read)
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('gm:settings')); s.auto = false; localStorage.setItem('gm:settings', JSON.stringify(s)); });
   await p.reload(); await until(() => inRoot(p, r => !!r.querySelector('button[data-tab="sgp"]')), 30000);
