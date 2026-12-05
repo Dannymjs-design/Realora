@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.30.0
+// @version      1.30.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -22,6 +22,7 @@
 // @connect      api-web.nhle.com
 // @connect      site.api.espn.com
 // @connect      cdn.nba.com
+// @connect      api.elections.kalshi.com
 // ==/UserScript==
 
 (function () {
@@ -40,13 +41,13 @@
     'claude-haiku-5-5': { label: 'Haiku 5.5 (cheapest)', inUsd: 0.10, outUsd: 0.50, bigAt: 100000, bigIn: 0.50, bigOut: 2.50 }, // a prompt past 100k tokens is billed at the higher rate
     'claude-opus-5-5': { label: 'Opus 5.5 (smartest, priciest)', inUsd: 4, outUsd: 20 },
   };
-  const DEFAULTS = { apiKey: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan)
+  const DEFAULTS = { apiKey: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
-      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?)$/.test(k) ? 'problem log'
+      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk)$/.test(k) ? 'problem log'
       : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
@@ -67,7 +68,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep'];
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -108,17 +109,23 @@
    *  merged on write — diagMergeIn). */
   // (1.29 review: the outside scoreboards' GETs — the live clock's — are counted under a key of their own, 'netx', so a tab still on 1.28,
   // whose check knows only Real, Anthropic and the Edge, never sees them in 'net' and never flags them; this version reads both.)
-  const NET_KEY = 'net', NETX_KEY = 'netx', net = { session: {}, pending: {}, pendingX: {} };
-  const netTally = (method, host) => { const k = `${method} ${host}`, P = extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
+  // (1.29.2: Kalshi's public live game data — the live clock's, opt-in — under one more key, 'netk', so a tab still on 1.29.1, whose check
+  // knows the outside scoreboards but not Kalshi, never sees it in 'net' or 'netx' and never flags it.)
+  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', net = { session: {}, pending: {}, pendingX: {}, pendingK: {} };
+  const KALSHI_HOST = 'api.elections.kalshi.com', KALSHI_NET = `GET ${KALSHI_HOST}`;
+  const netTally = (method, host) => { const k = `${method} ${host}`, P = k === KALSHI_NET ? net.pendingK : extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
   const netStored = () => { const t = gv(NET_KEY, null); return t && t.by && t.since ? t : { since: Date.now(), by: {} }; };
   /** The outside scoreboards' counts — nothing from before the record's own start (a Clear made in a 1.28 tab resets 'net' only). */
   const netxStored = (base = netStored()) => { const t = gv(NETX_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
+  /** Kalshi's counts (1.29.2) — the same way: nothing from before the record's own start (a Clear made in a 1.29.1 tab resets 'net'). */
+  const netkStored = (base = netStored()) => { const t = gv(NETK_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   const netFlush = () => {
     const ks = Object.keys(net.pending); if (ks.length) { const t = netStored(); for (const k of ks) t.by[k] = (t.by[k] || 0) + net.pending[k]; net.pending = {}; gs(NET_KEY, t); }
     const kx = Object.keys(net.pendingX); if (kx.length) { const t = netxStored(); for (const k of kx) t.by[k] = (t.by[k] || 0) + net.pendingX[k]; net.pendingX = {}; gs(NETX_KEY, t); }
+    const kk = Object.keys(net.pendingK); if (kk.length) { const t = netkStored(); for (const k of kk) t.by[k] = (t.by[k] || 0) + net.pendingK[k]; net.pendingK = {}; gs(NETK_KEY, t); } // (counts only — 1.29.2)
   };
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
-  const netAll = () => { const t = netStored(), x = netxStored(t), by = { ...t.by }; for (const src of [x.by, net.pending, net.pendingX]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
+  const netAll = () => { const t = netStored(), x = netxStored(t), kx = netkStored(t), by = { ...t.by }; for (const src of [x.by, kx.by, net.pending, net.pendingX, net.pendingK]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netLine = tally => { const e = Object.entries(tally || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, n]) => `${k} ×${n}`).join(' · ') : 'none yet'; };
   // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too.)
   // (1.29: a GET to an outside scoreboard — the NHL's own feed, ESPN's, the NBA's — is the live clock's (extClock): the address only, no
@@ -128,9 +135,11 @@
   // (1.30: a read through Real's own reader on a page Real hasn't signed in goes to Real's signed-out server, mobileweb.realapp.com —
   // still a GET to Real, counted as such by realGetApp; it used to make the report and the 🔧 view shout "⚠ SOMETHING OTHER THAN GET".)
   const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
-  const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}` || extHostSet.has(k));
+  // (1.29.2: a GET to Kalshi's public live game data — the live clock's, only when ⚙'s "Kalshi's live game clock" is on: no sign-in, no
+  // key, no prices, the address only — is allowed too.)
+  const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}` || extHostSet.has(k) || k === KALSHI_NET);
   const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
-  const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}`;
+  const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
   const diagOnce = new Set();
   function note(kind, detail, ctx) {
     try {
@@ -179,7 +188,7 @@
     const fresh = Object.values(diag.items).filter(diagNew), items = (fresh.length ? fresh : Object.values(diag.items)).sort((a, b) => b.n - a.n || b.last - a.last);
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}`,
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return extReport(); } catch { return []; } })(), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -11486,6 +11495,7 @@ Answer with the JSON object described by the response format.`;
     const snapPts = Math.min(pxPer > 0 ? POP_SNAP / pxPer : Infinity, L != null && Number.isInteger(L * 2) && !Number.isInteger(L) ? 0.5 : 0.25); // (review: never wider than the half-point lines beside it — on a wide NBA total or NFL spread 6 px was 3 points, and the lines next to the pick could not be read)
     if (L != null && Math.abs(L - raw) <= snapPts) return { v: Lc, own: true, at: L }; // (the marker on the pick's own tick)
     let v = Math.round(raw - 0.5) + 0.5;
+    if (L != null && !Number.isInteger(L * 2) && (v - L) * (raw - L) < 0) v += raw < L ? -1 : 1; // (review 7: a quarter line's tick sits inside a half-point cell — the line read stays on the pointer's side of it, never "2.5" left of a 2.25 tick)
     if (d.k !== 'margin' && v < 0.5) v = 0.5; // (review: a count has no line under half a point — "Over -3.5" at 0)
     const own = Lc != null && Math.abs(v - Lc) < 1e-9; return own && L !== Lc ? { v, own, at: L } : { v, own }; // (the pick's own line: its marker on its tick)
   }
@@ -11689,7 +11699,7 @@ Answer with the JSON object described by the response format.`;
       const base = anchor || last, lft = anchor ? base.left : Math.max(0, base.left - 30); // (no turn seen yet: half a minute in)
       return { left: Math.max(0, lft - (now - base.at) / 1000), period: last.period, running: true, src: last.src };
     }
-    let prev = null; for (let i = obs.length - 2; i >= 0; i--) if (last.at - obs[i].at >= 1000) { prev = obs[i]; break; }
+    let prev = null, pi = -1; for (let i = obs.length - 2; i >= 0; i--) if (last.at - obs[i].at >= 1000) { prev = obs[i]; pi = i; break; }
     let state = 'unknown';
     if (prev) {
       const dt = (last.at - prev.at) / 1000, dc = prev.left - last.left;
@@ -11719,6 +11729,33 @@ Answer with the JSON object described by the response format.`;
       run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; }
     else if (prev) { run = Math.min(quiet, share * a); running = ago < 150 && run < quiet; } // (a move that isn't real time: the clock's expected run — never past Real's usual quiet)
     else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
+    // (1.29.2) a timeout Kalshi flagged: the clock held at the stop's value, known stopped, while nothing after it shows the clock moving
+    // down (more than half a second below it) — Kalshi keeps the flag on through the whole timeout, and a newer sighting moving down, from
+    // any stream, says play is on again (the hold ends at once). Not only while the stop is the newest sighting: in the mix a sighting of
+    // another stream at the same value, moved onto the reference's time, can land just after it, and the pair before it ran — the clock
+    // ran through the timeout. Held at the stop's own value: a lagging sighting after it may show more time left. Never by the pair before
+    // it either — a stop that came in the same answer as the clock's change shares that change's instant. Only Kalshi's sightings carry a
+    // stop: without them this is 1.29.1's clock. The newest stop decides. A correction during it (the officials putting time back) raises
+    // the held value: a later sighting more than half a second above it from the stream that flagged the stop (Kalshi's own — no lag
+    // between them; `from` in the mix, `src` alone), or from any stream more than 5 s after the stop on the reference's time (no lag
+    // error is that large) — another stream's sighting just after the stop showing more time is its lag (Real's push of the clock before
+    // the timeout), never taken. A sighting back at a value held before the raise takes the raise back (a value a second back that the
+    // next answer undoes, or a stream that hasn't the correction yet) within 8 s of the raise: held there again, not a restart (later, it is
+    // the clock running down through that value — play on again; 1.30.1 review). The hold ends at the first
+    // sighting below the held value at any other value: play is on again — until a pair of sightings 1 s+ apart after the break says how
+    // the clock moves (the break's own sighting and a later one), it runs from the newest sighting as Real's sparse updates do (at the
+    // real second for T1, then easing to the share), never read as dense (a quiet stream after a timeout is no stoppage).
+    let si = -1; for (let i = obs.length - 1; i >= 0; i--) if (obs[i].stop) { si = i; break; }
+    if (si >= 0) {
+      const sv = obs[si], who = x => x.from || x.src, hs = []; let hv = sv.left, bi = -1;
+      for (let i = si + 1; i < obs.length && bi < 0; i++) {
+        const x = obs[i];
+        if (x.left < hv - 0.5) { let k = hs.length - 1; while (k >= 0 && Math.abs(x.left - hs[k].v) > 0.5) k--; if (k >= 0 && x.at - hs[hs.length - 1].at <= 8000) { hv = hs[k].v; hs.length = k; } else bi = i; } // (1.30.1 review: a take-back only within 8 s of the latest raise — later, the clock running down through a value held before it is play on again)
+        else if (x.left > hv + 0.5 && (who(x) === who(sv) || x.at - sv.at > 5000)) { hs.push({ v: hv, at: x.at }); hv = x.left; }
+      }
+      if (bi < 0) return { left: Math.max(0, hv), period: sv.period, running: false, state: 'stopped', src: last.src, share, dense };
+      if (pi < bi) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); return { left: Math.max(0, last.left - run), period: last.period, running: ago < 150, state: 'running', src: last.src, share, dense: false }; }
+    }
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
   }
   /* 1.29 — a better live clock from outside scoreboards (the user: "a better server or site it can pull from for even more accurate time
@@ -11732,11 +11769,11 @@ Answer with the JSON object described by the response format.`;
    * its own timeline — a stopped clock isn't moved, the lag is in time, not in value) and the one whose latest news is the most recent gives
    * the clock (glideTo smooths a switch). A source whose lag isn't learnt yet is only a fallback: used when no other stream has seen the
    * period in the last 30 s. */
-  const EXT_LIST = ['nhl', 'espn', 'nba'];
-  const extObs = { nhl: [], espn: [], nba: [] }; // { key, period, left, at, run?, src } — the outside clocks' sightings of the game on screen
+  const EXT_LIST = ['nhl', 'espn', 'nba', 'kalshi']; // (1.29.2: Kalshi's live game data — opt-in, see the Kalshi module below)
+  const extObs = { nhl: [], espn: [], nba: [], kalshi: [] }; // { key, period, left, at, run?, stop?, src } — the outside clocks' sightings of the game on screen (in tab memory only — 1.29.2: never stored, never sent)
   const realHist = []; // Real's own sightings, kept longer than clockObs (for the lag pairs only)
   let extVer = 0, lagMemo = { v: -1, key: '', t: 0, out: null };
-  const EXT_WHO = { real: "Real's own clock", nhl: "the NHL's own feed", espn: "ESPN's scoreboard", nba: "the NBA's own feed" };
+  const EXT_WHO = { real: "Real's own clock", nhl: "the NHL's own feed", espn: "ESPN's scoreboard", nba: "the NBA's own feed", kalshi: "Kalshi's live game data" };
   /** A feed that says itself whether its clock runs (the NHL's flag) is worth a few seconds of freshness over a stream whose state is told
    *  from two sightings: in the experiments (the recorded NHL nights, the simulation) a 4 s credit gave the least error — 0 and 8 s more. */
   const FLAG_CREDIT = 4;
@@ -11764,7 +11801,7 @@ Answer with the JSON object described by the response format.`;
   function runAt(obs, t, flag) {
     for (let i = 1; i < obs.length; i++) {
       const p = obs[i - 1], q = obs[i]; if (q.at < t) continue; if (p.at > t) break;
-      if (p.period !== q.period || p.key !== q.key) return null;
+      if (p.period !== q.period || p.key !== q.key || p.stop || q.stop) return null; // (1.29.2: a stop Kalshi flagged is no run)
       const dt = (q.at - p.at) / 1000, dc = p.left - q.left;
       if (dt > (flag ? 45 : 30) || (flag && !(p.run && q.run)) || !atPace(dt, dc)) return null;
       return p.left - (dc / dt) * ((t - p.at) / 1000); // (along the line between them)
@@ -11779,7 +11816,7 @@ Answer with the JSON object described by the response format.`;
     const out = [];
     const sides = (A, aFlag, B, bFlag, sign) => { let lastAt = -Infinity;
       for (let i = 1; i < A.length; i++) {
-        const x = A[i], p = A[i - 1]; if (x.at < since || p.period !== x.period || x.at - lastAt < 5000) continue;
+        const x = A[i], p = A[i - 1]; if (x.at < since || p.period !== x.period || x.at - lastAt < 5000 || x.stop || p.stop) continue; // (1.29.2: nor here)
         const dt = (x.at - p.at) / 1000, dc = p.left - x.left;
         if (aFlag) { const n = A[i + 1]; if (!n || n.period !== x.period || !(p.run && x.run && n.run) || dt > 45 || !atPace(dt, dc) || !atPace((n.at - x.at) / 1000, x.left - n.left)) continue; }
         else if (!(dt <= 30 && atPace(dt, dc))) continue;
@@ -11804,7 +11841,7 @@ Answer with the JSON object described by the response format.`;
   function extLags(now = Date.now()) {
     const key = cur.key;
     if (lagMemo.v === extVer && lagMemo.key === key && Math.abs(now - lagMemo.t) < 5000) return lagMemo.out;
-    const R = realHist.filter(x => x.key === key), S = Object.fromEntries(EXT_LIST.map(n => [n, extObs[n].filter(x => x.key === key)]));
+    const R = realHist.filter(x => x.key === key), S = Object.fromEntries(EXT_LIST.map(n => [n, n === 'kalshi' && settings.kalshiClock !== true ? [] : extObs[n].filter(x => x.key === key)])); // (1.29.2: Kalshi's only while ⚙'s setting is on — off, the lags are 1.29.1's)
     const out = { base: null, n: {}, via: {} }; // n: the pairs each lag stands on (the last 3 minutes', else the last 5); via: a lag learnt through the NHL's feed
     if (R.length) {
       out.base = 'real'; out.real = 0;
@@ -11825,7 +11862,7 @@ Answer with the JSON object described by the response format.`;
     const g = cur.game; if (!g || periodLeft(g, cur.sport) == null) return null;
     const sport = cur.sport, per = +g.period, key = cur.key;
     const own = clockObs.filter(x => x.key === key && x.period === per);
-    const srcs = EXT_LIST.map(n => [n, extObs[n].filter(x => x.key === key && x.period === per)]).filter(([, o]) => o.length);
+    const srcs = EXT_LIST.map(n => [n, n === 'kalshi' && settings.kalshiClock !== true ? [] : extObs[n].filter(x => x.key === key && x.period === per)]).filter(([, o]) => o.length); // (1.29.2: Kalshi's only while ⚙'s setting is on)
     const done = (e, from, behind = null, more) => e && { ...e, from, stopped: !e.running && (!!e.dense || e.state === 'stopped'), behind, ...more };
     if (!srcs.length) return done(clockEst(own, now, sport), 'real');
     const lg = extLags(now); let cands = [];
@@ -11865,7 +11902,7 @@ Answer with the JSON object described by the response format.`;
       if (st) { const l = st.c.obs[st.c.obs.length - 1]; best = { c: st.c, e: { ...st.e, left: l.left, running: false, state: 'stopped' } }; }
     }
     const from = best.c.from === 'mix' ? best.c.obs[best.c.obs.length - 1].from : best.c.from, Lf = from === 'real' ? lg.real : lg[from]; // (the merged stream: whose sighting was the latest)
-    return done(best.e, from, lg.base === 'real' && EXT_LIST.some(n => lg[n] != null) ? Math.max(0, -ref) : null, { moved: Lf != null ? Lf - ref : 0, refFrom });
+    return done(best.e, from, lg.base === 'real' && EXT_LIST.some(n => lg[n] != null) ? Math.max(0, -ref) : null, { moved: Lf != null ? Lf - ref : 0, refFrom, ...(from === 'kalshi' || refFrom === 'kalshi' ? { kal: true } : null) }); // (1.29.2: kal — Kalshi's clock or time: clockWho gives no figures)
   }
   /* Real's own live game store (found once in Real's webpack modules: the module with 'class GameStore', 'AddGames', 'GetGame'): Real's
    * socket pushes each game update into it — the clock, the score, the period — so the panel reads the game as Real's scoreboard shows it,
@@ -11990,12 +12027,14 @@ Answer with the JSON object described by the response format.`;
   /*  with Real's (a score one of them shows first, within a minute, is allowed). Three failures in a row: that source rests 5 minutes   */
   /*  for the game; three rests: off for the session (the 🔧 log says so once).                                                         */
   /* ================================================================== */
-  const EXT_SPORTS = { nhl: ['nhl', 'espn'], nba: ['nba', 'espn'], wnba: ['espn'], ncaam: ['espn'], ncaaw: ['espn'], nfl: ['espn'], ncaaf: ['espn'], mlb: ['espn'], ncaabb: ['espn'] };
+  // (1.29.2: Kalshi's live game data — asked only when ⚙'s "Kalshi's live game clock" is on — for basketball. Football (nfl, ncaaf) is
+  // not asked — not yet checked in a live game.)
+  const EXT_SPORTS = { nhl: ['nhl', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['espn'], ncaaf: ['espn'], mlb: ['espn'], ncaabb: ['espn'] };
   const ESPN_PATH = { nhl: 'hockey/nhl', nba: 'basketball/nba', wnba: 'basketball/wnba', ncaam: 'basketball/mens-college-basketball', ncaaw: 'basketball/womens-college-basketball', nfl: 'football/nfl', ncaaf: 'football/college-football', mlb: 'baseball/mlb', ncaabb: 'baseball/college-baseball' };
   const ESPN_LIST = { ncaam: '&groups=50&limit=500', ncaaw: '&groups=50&limit=500', ncaaf: '&groups=80&limit=300', ncaabb: '&limit=300' }; // (college basketball's day lists only the top games without groups=50 — every D1 game with it; college football's FBS is 80)
   const NBA_TODAY = 'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json';
   const EXT_EVERY = 6000, EXT_TIMEOUT = 8000, EXT_FAILS = 3, EXT_REST = 300000, EXT_OFFS = 3;
-  const EXT_SHORT = { nhl: "the NHL's own feed", espn: 'ESPN', nba: "the NBA's own feed" };
+  const EXT_SHORT = { nhl: "the NHL's own feed", espn: 'ESPN', nba: "the NBA's own feed", kalshi: "Kalshi's live game data" };
   const EV_MAX = { nhl: 1, nba: 4, wnba: 4, ncaam: 4, ncaaw: 4, nfl: 8, ncaaf: 8, mlb: 4, ncaabb: 4 }; // (the most one scoring event adds)
   const extState = new Map(); // Real's game key → { key, sport, id, label, srcs: { name: … }, use: { stream: seconds }, useAt, lags }
   const extOffs = {}, extDead = {}; // per source: its rests this session; off for the session
@@ -12106,18 +12145,22 @@ Answer with the JSON object described by the response format.`;
     return G;
   }
   /** One GET of an outside scoreboard: anonymous (no cookies), no headers of the panel's, 8 s at most, never a redirect to another host.
-   *  done(ok, json, age, at): age — the Age header (how old a cached answer is, in seconds), at — when it came. */
+   *  done(ok, json, age, at, meta): age — the Age header (how old a cached answer is, in seconds), at — when it came; meta (1.29.2, for
+   *  Kalshi's — the others don't read it): { sent, status, date (the Date header, ms), empty (no body) }. Returns Tampermonkey's handle. */
   function extGet(url, done) {
-    let host = ''; try { host = new URL(url).host; } catch { return done(false, null, null, Date.now()); }
-    let over = false; const fin = (ok, j = null, age = null) => { if (over) return; over = true; try { done(ok, j, age, Date.now()); } catch (e) { noteOnce('Outside clock crashed', errLine(e)); } };
+    let host = ''; try { host = new URL(url).host; } catch { return done(false, null, null, Date.now(), {}); }
+    const sent = Date.now();
+    let over = false; const fin = (ok, j = null, age = null, meta = {}) => { if (over) return; over = true; try { done(ok, j, age, Date.now(), { sent, ...meta }); } catch (e) { noteOnce('Outside clock crashed', errLine(e)); } };
     netTally('GET', host);
+    let h = null;
     try {
-      GM_xmlhttpRequest({
+      h = GM_xmlhttpRequest({
         method: 'GET', url, anonymous: true, timeout: EXT_TIMEOUT, redirect: 'error',
-        onload: r => { try { if (r.finalUrl && new URL(r.finalUrl).host !== host) return fin(false); if (r.status !== 200) return fin(false); const m = /(?:^|\n)\s*age:\s*(\d+)/i.exec(String(r.responseHeaders || '')); fin(true, JSON.parse(r.responseText), m ? +m[1] : null); } catch { fin(false); } },
+        onload: r => { try { const hd = String(r.responseHeaders || ''), dm = /(?:^|\n)\s*date:\s*([^\r\n]+)/i.exec(hd), meta = { status: +r.status || 0, date: dm ? Date.parse(dm[1]) || null : null, empty: !String(r.responseText || '').trim() }; if (r.finalUrl && new URL(r.finalUrl).host !== host) return fin(false); if (r.status !== 200) return fin(false, null, null, meta); const m = /(?:^|\n)\s*age:\s*(\d+)/i.exec(hd); fin(true, JSON.parse(r.responseText), m ? +m[1] : null, meta); } catch { fin(false); } },
         onerror: () => fin(false), ontimeout: () => fin(false), onabort: () => fin(false),
       });
     } catch { fin(false); }
+    return h;
   }
   /** A source that didn't answer (or answered something else): three in a row → it rests 5 minutes for the game; three rests → off for
    *  the session. */
@@ -12129,7 +12172,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** Takes a sighting from a source into its stream — only when its period and score agree with Real's. Returns true when taken. */
   function extSee(name, sg, at, st) {
-    if (!sg || !cur.game || !isLive(cur.game)) return false;
+    if (!sg || !cur.game || !isLive(cur.game) || (name === 'kalshi' && settings.kalshiClock !== true)) return false; // (1.29.2: nothing of Kalshi's taken while ⚙'s setting is off — an answer still on its way when it was turned off)
     extRealScore(); // (when the panel sees Real's score — now; `at` is the outside snapshot's own instant, its Age earlier)
     const a = st.flip ? sg.h : sg.a, h = st.flip ? sg.a : sg.h, hl = st.hist[st.hist.length - 1];
     if (!hl || hl.a !== a || hl.h !== h) { st.hist.push({ at, a, h }); if (st.hist.length > 20) st.hist.shift(); }
@@ -12148,9 +12191,9 @@ Answer with the JSON object described by the response format.`;
     //  while the game went on, never this game's clock now: the NHL's origin frozen in a stoppage, its copy served fresh)
     const rl = periodLeft(cur.game, cur.sport); if (rl != null && !countsUp(cur.sport) && sg.left - rl > 60 + Math.max(0, (Date.now() - at) / 1000)) { st.ignored++; return false; }
     const arr = extObs[name]; let prev = null; for (let i = arr.length - 1; i >= 0 && !prev; i--) if (arr[i].key === cur.key) prev = arr[i];
-    if (prev && (name === 'nhl' ? Math.abs(prev.at - at) < 5000 || (!!sg.run && prev.run && prev.period === sg.period && Math.abs(prev.left - sg.left) < 0.05) : prev.period === sg.period && Math.abs(prev.left - sg.left) < 0.05)) return true; // (the same snapshot again / the clock where it was: nothing new — 1.29 final review: a 'running' NHL clock where the last running one was is a frozen feed, never news)
+    if (prev && (name === 'nhl' ? Math.abs(prev.at - at) < 5000 || (!!sg.run && prev.run && prev.period === sg.period && Math.abs(prev.left - sg.left) < 0.05) : prev.period === sg.period && Math.abs(prev.left - sg.left) < 0.05 && !(sg.stop && !prev.stop))) return true; // (1.29.2: a stop Kalshi flagged is news even at the same value; the same snapshot again / the clock where it was: nothing new — 1.29 final review: a 'running' NHL clock where the last running one was is a frozen feed, never news)
     st.used++;
-    arr.push({ key: cur.key, period: sg.period, left: sg.left, at, run: name === 'nhl' ? !!sg.run : undefined, src: name });
+    arr.push({ key: cur.key, period: sg.period, left: sg.left, at, run: name === 'nhl' ? !!sg.run : undefined, src: name, ...(sg.stop ? { stop: true } : null) });
     if (arr.length > 60) arr.splice(0, arr.length - 60);
     extVer++;
     return true;
@@ -12194,16 +12237,329 @@ Answer with the JSON object described by the response format.`;
       if (mine) extSee(st.name, sg, atOf(), st);
     });
   }
+  /* ================================================================== */
+  /*  1.29.2 — Kalshi's live game data, one more outside clock (the user: "a more low-latency time it can pull from? looks like whatever   */
+  /*  kalshi uses it updates faster visually … this will help with the live projection jumps and pauses"). OPT-IN: ⚙ "Kalshi's live game */
+  /*  clock", off by default. Kalshi's Developer Agreement allows its API only to help a member's own trading on Kalshi (§3), rules out   */
+  /*  caching, storing or sharing what it gives except for that (§3.1) and any monitoring or benchmarking of it (§3.5). So:             */
+  /*  - read only while a live line or the LIVE clock is on screen (extTick's gate), and only the game on screen;                        */
+  /*  - kept in tab memory only: its sightings (extObs.kalshi) and the league's milestone list (10 minutes). Never stored, never in the   */
+  /*    briefing or any Claude request, the review, the Edge, a saved reading, the learner or the problem log's values; storage holds    */
+  /*    only the setting, a flag after a 403 (off for this version, no data), the tab-wide 429 hold time and the request counts ('netk'); */
+  /*  - no lag or accuracy figure for Kalshi anywhere you can read (the 🔧 report says on / off, matched or not, counts, 429s, the 403);  */
+  /*  - two public paths, GET, anonymous (no cookies), no key, no sign-in, no websocket, no headers of the panel's, never a redirect:     */
+  /*    /milestones (the league's games from Real's start − 6 h) and /live_data/milestone/{id}; never markets, events, series, order     */
+  /*    books, trades, portfolio, game stats, batches or player stats — KALSHI_URL is checked before every request;                       */
+  /*  - only KALSHI_FIELDS are read (kGet): never last_play's text, never anything price-like;                                           */
+  /*  - every 2 s in play, 6 s in a break or a timeout Kalshi flagged, 15 s while Kalshi still has it scheduled (timed from the send);    */
+  /*    never two at once; a 429 backs off 5 → 10 → 20 → 40 → 60 s for every tab (a longer hold another tab stored is never shortened)    */
+  /*    and counts as a failure (three → a 5-minute rest, three rests → off for                                                           */
+  /*    the session); a 403 with no body (Kalshi's CDN refusing the request) → off for this version, never asked again, never worked     */
+  /*    around.                                                                                                                         */
+  /*  Basketball only (NBA, WNBA, men's and women's college — EXT_SPORTS); football (nfl, ncaaf) is not asked — not yet checked in a    */
+  /*  live game.                                                                                                                        */
+  /*  Kalshi's score is only the sighting check's (extScoreOk), as every outside scoreboard's: it never moves the panel's score.        */
+  /* ================================================================== */
+  const KALSHI_API = `https://${KALSHI_HOST}/trade-api/v2`;
+  /** ⚙'s words under the setting — Kalshi's terms, in plain words. */
+  const KALSHI_NOTE = "Kalshi's API terms allow its use only to help your own trading on Kalshi (as a Kalshi member). Turn it on only if you use these live lines for your own Kalshi trades. Read only while a live line is on screen; nothing of Kalshi's is kept, sent to Claude, Edge or anyone.";
+  const KALSHI_LEAGUE = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAMB', ncaaw: 'NCAAWB' };
+  const KALSHI_TYPE = 'basketball_game', KALSHI_WINDOW = 6 * 3600e3;
+  const KALSHI_EVERY = 2000, KALSHI_BREAK = 6000, KALSHI_PRE = 15000, KALSHI_BACK = [5, 10, 20, 40, 60], KALSHI_LIST_MS = 600000, KALSHI_MORE = 2, KALSHI_MISS = 20;
+  /** The cadence is timed from when a request was sent (not when its answer came: with the tick once a second, "every 2 s" became every
+   *  3 s — the tick after next), less this much for the tick's own timing (a tick a few ms early or late never costs a whole second). */
+  const KALSHI_GIVE = 200;
+  /** The feeds whose clock the panel can date (each change of Kalshi's clock stamped by Kalshi): "step" mode. Any other is set aside. */
+  const KALSHI_PROV = { txodds: 'step', statsperform: 'step' };
+  /** The period Kalshi counts in, per sport (a different one is set aside): quarters, halves for men's college. */
+  const KALSHI_PER = { nba: 'quarter', wnba: 'quarter', ncaaw: 'quarter', ncaam: 'half' };
+  /** The only addresses the panel may ask Kalshi for. */
+  const KALSHI_URL = /^https:\/\/api\.elections\.kalshi\.com\/trade-api\/v2\/(?:milestones\?competition=(?:NBA|WNBA|NCAAMB|NCAAWB)&minimum_start_date=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ&limit=200(?:&cursor=[A-Za-z0-9_.~%-]{1,512})?|live_data\/(?:basketball_game\/)?milestone\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+  /** Every field of Kalshi's answers the panel reads, by the kind of object it sits in — nothing else is ever touched. */
+  const KALSHI_FIELDS = {
+    answer: ['live_data'], live: ['type', 'milestone_id', 'details'],
+    details: ['status', 'widget_status', 'period', 'period_type', 'period_remaining_time', 'away_points', 'home_points', 'provider', 'live_data_delayed', 'last_updated_ts', 'last_event_created_ts', 'last_event_is_timeout'],
+    list: ['cursor', 'milestones'], milestone: ['id', 'type', 'title', 'start_date', 'details'], mdetails: ['league'],
+  };
+  /** The one way anything of Kalshi's is read: a field KALSHI_FIELDS lists for that kind of object, else nothing. */
+  const kGet = (o, kind, f) => (o && typeof o === 'object' && KALSHI_FIELDS[kind] && KALSHI_FIELDS[kind].includes(f) ? o[f] : undefined);
+  // the matcher — by the teams' names alone (the ticker codes aren't kept): both sides must fit, each the best fit for its side among the
+  // listed games, and none rather than a guess (checked in the tests on made-up schools and pairs)
+  // words that carry nothing, or are written several ways: St. / State / Saint are one word; "University", "the", "at", "of" go
+  const K_CANON = { state: 'st', saint: 'st', ste: 'st', mt: 'mount', ft: 'fort', the: '', of: '', at: '', and: '', university: '', univ: '', u: '' };
+  const kTok = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’‘`ʻ´.]/g, '')
+    .replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(Boolean).map(w => K_CANON[w] ?? w).filter(Boolean);
+  /** One word against another: the same; one with a leading "U" (UAlbany / Albany); a compass word written short ("SE" Louisiana); "Indy";
+   *  a contraction; and only inside names of 2+ words on both sides (loose), a short form of 3+ letters the other starts with ("App" St.). */
+  const K_DIR = { n: ['north', 'northern'], s: ['south', 'southern'], e: ['east', 'eastern'], w: ['west', 'western'], ne: ['northeast', 'northeastern'], nw: ['northwest', 'northwestern'], se: ['southeast', 'southeastern'], sw: ['southwest', 'southwestern'], indy: ['indianapolis'] };
+  const kWord = (x, y, loose) => x === y || (x.length > 4 && x[0] === 'u' && x.slice(1) === y) || (y.length > 4 && y[0] === 'u' && y.slice(1) === x)
+    || (K_DIR[x] || []).includes(y) || (K_DIR[y] || []).includes(x)
+    || (x.length >= 6 && y.length > x.length && x[0] === y[0] && y.endsWith(x.slice(1))) || (y.length >= 6 && x.length > y.length && y[0] === x[0] && x.endsWith(y.slice(1)))
+    || (!!loose && !/\d/.test(x + y) && ((x.length >= 3 && y.length >= 6 && y.startsWith(x)) || (y.length >= 3 && x.length >= 6 && x.startsWith(y))));
+  const kInit = ws => ws.map(w => w[0]).join('');
+  /** Two names word by word; inside names of 2+ words, one word may stand for 1–4 of the other's by their initials ("UT Martin"). */
+  function kSame(S, N, ab = S.length > 1 && N.length > 1) {
+    if (!S.length || !N.length) return !S.length && !N.length;
+    if (kWord(S[0], N[0], ab) && kSame(S.slice(1), N.slice(1), ab)) return true;
+    return ab && (kAbbr(S[0], N, k => kSame(S.slice(1), N.slice(k), ab)) || kAbbr(N[0], S, k => kSame(S.slice(k), N.slice(1), ab)));
+  }
+  function kAbbr(x, Y, rest) {
+    if (x.length < 2 || x.length > 5) return false;
+    for (let k = 1; k <= Math.min(4, Y.length); k++) { const i = kInit(Y.slice(0, k)); if ((x === 'u' + i || (k > 1 && (x === i || x === i + 'u'))) && rest(k)) return true; }
+    return false;
+  }
+  const kEnds = (S, N) => { for (let k = 1; k < N.length; k++) if (kSame(S, N.slice(N.length - k))) return true; return false; };
+  /** Real's side as word lists: every name it has, the school / place (its full name less the nickname) and the nickname. */
+  function kSide(t) {
+    t = t || {};
+    const nick = kTok(t.name), full = kTok(t.full), key = kTok(t.key).join('');
+    const names = [t.name, t.city, t.full, t.short, ...(t.alt || [])].map(kTok).filter(x => x.length);
+    if (nick.length && full.length > nick.length && kSame(full.slice(-nick.length), nick)) names.push(full.slice(0, full.length - nick.length));
+    if (t.city && t.name) names.push(kTok(`${t.city} ${t.name}`));
+    return { nick, key, names };
+  }
+  /** Near the same name: one more word "St." or a state at the end; a lone code for the other's initials ("FDU"); a start ("Penn"). */
+  function kNear(S, N) {
+    const last = S[S.length - 1];
+    if (S.length === N.length + 1 && (last === 'st' || last.length === 2) && kSame(S.slice(0, -1), N)) return true;
+    if (S.length !== 1 || N.length < 1) return false;
+    const x = S[0], i = kInit(N);
+    if (N.length > 1 && (x === i || x === 'u' + i || x === i + 'u')) return true;
+    return N.length === 1 && x.length >= 4 && N[0].length > x.length && (N[0].startsWith(x) || (x[0] === 'u' && x.length >= 5 && N[0].startsWith(x.slice(1))));
+  }
+  /** How well one side of a Kalshi title fits a side of Real's: 4 one of its names ("PHI 76ers" — key and nickname); 3 its nickname at
+   *  the end; 2 the end of one of its names in 2+ words, or a near name; else 0. */
+  function kFit(S, r) {
+    if (!S.length) return 0;
+    if (S.join('') === r.key || r.names.some(n => kSame(S, n))) return 4;
+    if (r.nick.length && S.length > r.nick.length && kSame(S.slice(-r.nick.length), r.nick)) { const head = S.slice(0, S.length - r.nick.length); return head.join('') === r.key || r.names.some(n => kSame(head, n)) ? 4 : 3; }
+    const last = S[S.length - 1], place = S.slice(0, -1);
+    if (last.length === 1 && place.length && r.nick[0] && r.nick[0][0] === last && r.names.some(n => kSame(place, n))) return 4;
+    if (S.length >= 2 && r.names.some(n => kEnds(S, n))) return 2;
+    if (r.names.some(n => kNear(S, n) || kNear(n, S))) return 2;
+    return 0;
+  }
+  /** The milestone that is Real's game: its league and type, the start within 6 hours, both sides 2+ and 6+ together, neither side fitting
+   *  another game better, the best — two equally good: none rather than a guess. list: kalshiSlim's; g: { sport, start, a, h }. → { id,
+   *  type, flip, score, dt } | null (flip: Kalshi's home side is Real's away side — a neutral site listed the other way round). */
+  function kalshiPick(list, g) {
+    const league = KALSHI_LEAGUE[g?.sport]; if (!league || !Array.isArray(list)) return null;
+    const A = kSide(g.a), H = kSide(g.h), start = +g.start || 0, byId = new Map();
+    let bestA = 0, bestH = 0;
+    for (const m of list) {
+      if (!m || m.type !== KALSHI_TYPE || m.league !== league) continue;
+      const t0 = Date.parse(m.start_date) || 0, dt = start && t0 ? Math.abs(t0 - start) : 0;
+      if (start && t0 && dt > KALSHI_WINDOW) continue;
+      const title = String(m.title || '');
+      for (const sp of title.matchAll(/\s+(at|@|vs\.?|v\.?)\s+/gi)) { // (every place the title could split — a school may hold "at")
+        const ka = kTok(title.slice(0, sp.index)), kh = kTok(title.slice(sp.index + sp[0].length));
+        for (const flip of [false, true]) {
+          const fa = kFit(flip ? kh : ka, A), fh = kFit(flip ? ka : kh, H);
+          bestA = Math.max(bestA, fa); bestH = Math.max(bestH, fh);
+          if (!fa || !fh) continue;
+          const c = { id: m.id, type: m.type, flip, score: fa + fh - (flip ? 0.5 : 0), dt: Math.round(dt / 60000), fits: [fa, fh] };
+          const o = byId.get(m.id); if (!o || c.score > o.score) byId.set(m.id, c);
+        }
+      }
+    }
+    const c = [...byId.values()].filter(x => Math.min(...x.fits) >= 2 && x.fits[0] + x.fits[1] >= 6 && x.fits[0] === bestA && x.fits[1] === bestH).sort((x, y) => y.score - x.score || x.dt - y.dt);
+    if (!c.length || (c[1] && c[1].score === c[0].score && c[1].dt === c[0].dt)) return null;
+    return c[0];
+  }
+  /** One milestone of Kalshi's list as the panel keeps it (in memory): { id, type, title, start_date, league } — nothing more. */
+  const kalshiSlim = m => { const d = kGet(m, 'milestone', 'details'), o = { id: kGet(m, 'milestone', 'id'), type: kGet(m, 'milestone', 'type'), title: kGet(m, 'milestone', 'title'), start_date: kGet(m, 'milestone', 'start_date'), league: kGet(d, 'mdetails', 'league') }; return typeof o.id === 'string' && typeof o.title === 'string' ? o : null; };
+  /** Real's two sides for the matcher: Real's own team objects (key, nickname) and every name the readings know them by — a name both
+   *  sides share left out. */
+  function kalshiSides() {
+    const g = cur.game || {}, nm = [];
+    for (const r of [cur.data, ...Object.values(cur.preds || {})]) { const x = r && (r.sport || cur.sport) === cur.sport ? namesOf(r) : null; if (x) nm.push(x); }
+    const out = {};
+    for (const [s, t] of [['a', g.awayTeam], ['h', g.homeTeam]]) {
+      const alt = [...new Set([t?.displayName, t?.fullName, ...nm.flatMap(x => x[s] || [])].filter(x => x && typeof x === 'string'))], nick = kTok(t?.name);
+      const full = alt.filter(x => { const w = kTok(x); return nick.length && w.length > nick.length && kSame(w.slice(-nick.length), nick); }).sort((p, q) => q.length - p.length)[0] || '';
+      out[s] = { key: t?.key || '', name: t?.name || '', city: t?.city || '', full, short: t?.shortName || '', alt };
+    }
+    const ta = new Set(out.a.alt.map(x => kTok(x).join(' '))), th = new Set(out.h.alt.map(x => kTok(x).join(' ')));
+    for (const s of ['a', 'h']) out[s].alt = out[s].alt.filter(x => { const k = kTok(x).join(' '); return !(ta.has(k) && th.has(k)); });
+    return out;
+  }
+  /** Kalshi's clock "9:30" / "09:59" / "00:20.00" / "0:00" → seconds left, else null. */
+  const kalshiSecs = x => { const m = /^\s*(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\s*$/.exec(String(x ?? '')); if (!m || +m[2] > 59) return null; return +m[1] * 60 + +m[2] + (m[3] ? +`0.${m[3]}` : 0); };
+  /** Kalshi's period → Real's (quarters 1–4, men's college halves 1–2; overtimes after them) — null: not the sport's way of counting. */
+  function kalshiPeriod(n, type, sport) {
+    if (!Number.isFinite(n) || n < 1) return null;
+    const t = String(type || '').toLowerCase(), reg = REG_PERIODS[sport] || 4;
+    if (t === KALSHI_PER[sport]) return n;
+    if (/^(overtime|ot|extra)/.test(t)) return n <= reg ? reg + n : n;
+    return null;
+  }
+  const KALSHI_POST = /^(closed|complete|completed|final|finished|ended|cancel+ed|postponed|abandoned|forfeit)/i, KALSHI_PRE_ST = /^(scheduled|pre|pregame|created|not_?started|upcoming)/i, KALSHI_IN = /^(inprogress|in_progress|live)$/i;
+  let kalshiTok = 0, kalshiBusy = 0, kalshiReq = null, kalshiHoldUntil = 0, kalshiOffVer = false, kalshiUsed = false;
+  const kalshiLists = new Map(); // `${league}|${US date}` → { at, from, to, list } — tab memory only, 10 minutes
+  /** 1.30.1 review: the lists and a half-read search kept for KALSHI_LIST_MS (10 minutes) at most, whatever is on screen — from extTick, every
+   *  second, before its gate (a list used to stay in tab memory until the next search of that league and day, or for the tab's life). */
+  function kalshiPrune(now) {
+    for (const [k, v] of kalshiLists) if (now - v.at >= KALSHI_LIST_MS) kalshiLists.delete(k);
+    for (const G of extState.values()) { const f = G.srcs.kalshi?.k?.find; if (f && (G.key !== cur.key || now - (f.at || 0) >= KALSHI_LIST_MS)) G.srcs.kalshi.k.find = null; }
+  }
+  /** On: ⚙'s setting (read fresh — another tab may have changed it), not off for this version after a 403, not off for the session. */
+  const kalshiOn = () => setNow('kalshiClock') === true && !extDead.kalshi && !kalshiOffVer && !(kalshiOffVer = gv('kalshiOff', null) === VER);
+  /** The tab-wide 429 hold (every tab: kept in storage as a time only). */
+  const kalshiHold = () => Math.max(kalshiHoldUntil, +gv('kalshiHold', 0) || 0);
+  /** Turned off (⚙, or another tab): the request in flight dropped, every sighting and list forgotten — and, for the setting (reset), each
+   *  game's match too, so turning it on again finds the game afresh. Off for this version or the session: the games keep why. */
+  function kalshiStop(reset = true) {
+    const h = kalshiReq; kalshiReq = null; kalshiBusy = 0; kalshiTok++;
+    try { if (h && typeof h.abort === 'function') h.abort(); } catch {}
+    if (extObs.kalshi.length) { extObs.kalshi.length = 0; extVer++; }
+    kalshiLists.clear();
+    for (const G of extState.values()) { const st = G.srcs.kalshi; if (!st) continue; delete G.use.kalshi; if (reset) { st.phase = 'find'; st.id = null; st.flip = false; st.label = ''; st.why = ''; st.next = 0; } st.k = null; }
+  }
+  /** One GET of Kalshi's — only an address KALSHI_URL allows, one at a time; done(ok, json, at, meta) — never after kalshiStop. */
+  function kalshiGet(url, done) {
+    if (!KALSHI_URL.test(url)) { noteOnce('A Kalshi request was not made', 'its address was not one of the two the panel may ask'); return false; }
+    const tok = ++kalshiTok; kalshiBusy = tok; kalshiUsed = true;
+    const h = extGet(url, (ok, j, age, at, meta) => { if (kalshiTok !== tok) return; kalshiBusy = 0; kalshiReq = null; done(ok, j, at, { ...meta, age }); });
+    if (kalshiBusy === tok) kalshiReq = h;
+    return true;
+  }
+  /** Once a second from extTick (its gate passed): asks Kalshi when due — and only when ⚙'s setting is on. */
+  function kalshiTick(G, st, now) {
+    if (!kalshiOn()) { if (extObs.kalshi.length || kalshiBusy || st.k) kalshiStop(settings.kalshiClock !== true); return; }
+    if (kalshiBusy || now < st.next || now < st.offUntil || now < kalshiHold() || (st.phase !== 'find' && st.phase !== 'poll')) return;
+    if (!st.k) st.k = { lastTs: 0, lastEv: 0, chgTs: 0, last: null, skews: [], miss: 0, back: 0, legacy: false, find: null, setAside: 0 };
+    if (st.phase === 'find') kalshiFind(G, st, now); else kalshiPoll(G, st, now);
+  }
+  /** An answer that wasn't one: a 429 (the tab-wide back-off), a 403 with no body (off for this version), anything else — extFail. */
+  function kalshiFail(st, at, meta) {
+    const k = st.k || {};
+    if (meta && meta.status === 403 && meta.empty) {
+      kalshiOffVer = true; gs('kalshiOff', VER); st.phase = 'none'; st.why = 'Kalshi refused the request (403) — off for this version';
+      noteOnce("Kalshi's live game clock was turned off for this version", 'Kalshi refused the request (a 403 with no answer) — the panel will not ask Kalshi again until the next version');
+      extObs.kalshi.length = 0; extVer++; return;
+    }
+    if (meta && meta.status === 429) {
+      const w = KALSHI_BACK[Math.min(k.back || 0, KALSHI_BACK.length - 1)]; k.back = (k.back || 0) + 1;
+      st.n429 = (st.n429 || 0) + 1; st.backMax = Math.max(st.backMax || 0, w); // (beside asked / failed on the game's own record: the report keeps them once Kalshi is turned off, when st.k goes)
+      kalshiHoldUntil = Math.max(kalshiHold(), at + w * 1000); gs('kalshiHold', kalshiHoldUntil); // (the stored hold read first: another tab's longer hold is never shortened)
+    }
+    extFail(st, at);
+  }
+  /** Finding the game: the league's milestones from Real's start − 6 h (kept 10 minutes, in memory), then kalshiPick. */
+  function kalshiFind(G, st, now) {
+    const league = KALSHI_LEAGUE[G.sport]; if (!league) { st.phase = 'none'; st.why = 'not a Kalshi sport'; return; }
+    const start = G.start || now, from = start - KALSHI_WINDOW, ck = `${league}|${usDate(start)}`;
+    const pick = list => {
+      const pk = kalshiPick(list, { sport: G.sport, start, ...kalshiSides() });
+      if (!pk) { st.phase = 'none'; st.why = 'no game found'; return; }
+      st.id = pk.id; st.flip = pk.flip; st.label = 'matched'; st.phase = 'poll'; st.next = 0; st.k.type = pk.type;
+    };
+    const have = kalshiLists.get(ck);
+    if (have && now - have.at < KALSHI_LIST_MS && have.from <= from && have.to >= start + KALSHI_WINDOW && cur.key === G.key) return pick(have.list);
+    const f = st.k.find && st.k.find.ck === ck ? st.k.find : (st.k.find = { ck, at: now, list: [], pages: 0, cursor: null });
+    const iso = new Date(from).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    st.asked++;
+    const asked = kalshiGet(`${KALSHI_API}/milestones?competition=${league}&minimum_start_date=${iso}&limit=200${f.cursor ? `&cursor=${encodeURIComponent(f.cursor)}` : ''}`, (ok, j, at, meta) => {
+      if (!kalshiOn()) return;
+      const ms = ok ? kGet(j, 'list', 'milestones') : null;
+      if (!ok || !Array.isArray(ms)) { f.cursor = null; f.list = []; f.pages = 0; return kalshiFail(st, at, meta); }
+      st.fails = 0; st.answered++; st.k.back = 0;
+      let last = 0; for (let i = 0; i < ms.length; i++) { const m = kalshiSlim(ms[i]); if (m) { f.list.push(m); last = Math.max(last, Date.parse(m.start_date) || 0); } }
+      const cursor = kGet(j, 'list', 'cursor'), more = ms.length >= 200 && typeof cursor === 'string' && cursor && last && last < start + KALSHI_WINDOW;
+      if (more && f.pages < KALSHI_MORE) { f.pages++; f.cursor = cursor; st.next = at + 1000; return; } // (the next page a second later)
+      st.k.find = null;
+      kalshiLists.set(ck, { at, from, to: more ? last : Infinity, list: f.list });
+      if (cur.key !== G.key) { st.next = at + EXT_EVERY; return; } // (a game left meanwhile: matched when it is on screen again)
+      pick(f.list);
+    });
+    if (!asked) { st.phase = 'none'; st.why = 'no address'; }
+  }
+  /** The game's live data: its clock taken when it changed, dated by Kalshi's own stamp. */
+  function kalshiPoll(G, st, now) {
+    const key = G.key, k = st.k, url = k.legacy ? `${KALSHI_API}/live_data/${KALSHI_TYPE}/milestone/${st.id}` : `${KALSHI_API}/live_data/milestone/${st.id}`;
+    st.asked++;
+    const asked = kalshiGet(url, (ok, j, at, meta) => {
+      if (!kalshiOn()) return;
+      if (!ok && meta && meta.status === 404 && !k.legacy) { k.legacy = true; st.next = at + 1000; return; } // (the documented path not there: the older one, once)
+      const ld = ok ? kGet(j, 'answer', 'live_data') : null, d = kGet(ld, 'live', 'details');
+      if (!ok || !d || typeof d !== 'object' || kGet(ld, 'live', 'milestone_id') !== st.id) return kalshiFail(st, at, meta);
+      st.fails = 0; st.answered++; k.back = 0;
+      const due = ms => ((meta && meta.sent) || at) + ms - KALSHI_GIVE; // (from when this request was sent — kalshiBusy still keeps it to one at a time)
+      st.next = due(KALSHI_EVERY);
+      const sport = G.sport, status = String(kGet(d, 'details', 'status') || ''), wst = String(kGet(d, 'details', 'widget_status') || '');
+      if (KALSHI_POST.test(status) || KALSHI_POST.test(wst)) { st.phase = 'done'; return; }
+      if (KALSHI_PRE_ST.test(status)) { st.next = due(KALSHI_PRE); return; } // (Real has it under way, Kalshi not yet)
+      const prov = kGet(d, 'details', 'provider');
+      if (KALSHI_PROV[prov] !== 'step') { // (a feed whose clock can't be dated: set aside for this game after one answer)
+        st.phase = 'none'; st.why = 'its feed for this game gives no clock the panel can date — set aside';
+        if (prov === 'genius') noteOnce("Kalshi's live game data came from a feed the panel doesn't read yet", 'one with its own running flag — set aside for that game; the panel goes on with its other clocks');
+        return;
+      }
+      if (kGet(d, 'details', 'live_data_delayed') === true) { k.setAside++; st.ignored++; return; } // (live_data_delayed: Kalshi's own flag on the answer — set aside)
+      const ts = +kGet(d, 'details', 'last_updated_ts'); if (!Number.isFinite(ts) || ts <= 0) { k.setAside++; st.ignored++; return; }
+      if (ts < k.lastTs) return; // (an older answer than one already taken — a cached copy)
+      k.lastTs = ts;
+      // Kalshi's clock against this computer's: the Date header (its own second, the middle of it) against the middle of the request
+      if (meta && meta.date && meta.sent) { const sk = (meta.sent + at) / 2 - (meta.date + 500 + (+meta.age || 0) * 1000); if (Math.abs(sk) <= 600000) { k.skews.push(sk); if (k.skews.length > 30) k.skews.shift(); } }
+      const skew = k.skews.length ? k.skews.slice().sort((p, q) => p - q)[Math.floor(k.skews.length / 2)] : 0;
+      const atOf = s => Math.max(at - 30000, Math.min(at, s * 1000 + 500 + skew));
+      const A = Number(kGet(d, 'details', 'away_points')), H = Number(kGet(d, 'details', 'home_points'));
+      const a = Number.isFinite(A) ? A : 0, h = Number.isFinite(H) ? H : 0;
+      if (cur.key !== key) return; // (a game left meanwhile: nothing taken)
+      { const ra = st.flip ? h : a, rh = st.flip ? a : h, hl = st.hist[st.hist.length - 1]; if (!hl || hl.a !== ra || hl.h !== rh) { st.hist.push({ at: atOf(ts), a: ra, h: rh }); if (st.hist.length > 20) st.hist.shift(); } } // (its score, for the sighting check — every answer, not only a change of its clock)
+      const left = kalshiSecs(kGet(d, 'details', 'period_remaining_time')), period = kalshiPeriod(+kGet(d, 'details', 'period'), kGet(d, 'details', 'period_type'), sport);
+      const brk = !KALSHI_IN.test(status) || left == null || left <= 0;
+      if (period == null && !brk) { k.setAside++; st.ignored++; return; } // (not the sport's periods)
+      if (brk) { st.brk++; st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run)
+      const same = k.last && k.last.period === period && Math.abs(k.last.left - left) < 0.05;
+      const seen = sg => { const ig = st.ignored, took = extSee('kalshi', sg, sg.at, st); if (took) { k.miss = 0; return true; } if (st.ignored > ig && sg.period === +cur.game?.period && !extScoreOk(st, st.flip ? sg.h : sg.a, st.flip ? sg.a : sg.h, sg.at)) k.miss++; return false; };
+      if (!same) { // (a repeated value is no stop — the clock can run on while Kalshi's value sits)
+        k.last = { period, left }; k.chgTs = ts;
+        const sg = { state: 'in', period, left, brk: false, a, h, at: atOf(ts) }, prev = extObs.kalshi.filter(x => x.key === key).pop();
+        if (!prev || sg.at >= prev.at) seen(sg);
+      }
+      const ev = +kGet(d, 'details', 'last_event_created_ts'), isTo = kGet(d, 'details', 'last_event_is_timeout') === true;
+      if (isTo && Number.isFinite(ev) && ev > k.lastEv && ev >= k.chgTs) { // (a timeout Kalshi flagged after its clock's last change: the clock stopped there)
+        const sg = { state: 'in', period, left, brk: false, a, h, at: atOf(ev), stop: true }, prev = extObs.kalshi.filter(x => x.key === key).pop();
+        if (!prev || sg.at >= prev.at) seen(sg);
+      }
+      if (Number.isFinite(ev) && ev > k.lastEv) k.lastEv = ev;
+      if (isTo) st.next = due(KALSHI_BREAK);
+      // a match whose score keeps disagreeing with Real's once the game is going: not this game
+      if (k.miss >= KALSHI_MISS && (+cur.game?.awayTeamScore || 0) + (+cur.game?.homeTeamScore || 0) >= 6) {
+        st.phase = 'none'; st.why = "dropped — its score kept disagreeing with Real's"; st.id = null; st.label = '';
+        for (let i = extObs.kalshi.length - 1; i >= 0; i--) if (extObs.kalshi[i].key === key) extObs.kalshi.splice(i, 1);
+        extVer++;
+      }
+    });
+    if (!asked) { st.phase = 'none'; st.why = 'no address'; }
+  }
+  /** 🔧 — Kalshi's part: on / off (and why), each game matched or why not, its requests, 429s and back-off, the 403 stop, sightings taken /
+   *  set aside. Never its title, ids, provider, clock or score, and never a lag or accuracy figure (Kalshi's terms rule out benchmarking). */
+  function kalshiReport() {
+    const on = settings.kalshiClock === true, off = kalshiOffVer || gv('kalshiOff', null) === VER;
+    if (!on && !off && !kalshiUsed) return [];
+    const lines = [`Kalshi's live game clock (⚙): ${off ? 'OFF for this version — Kalshi refused the request (403)' : extDead.kalshi ? 'OFF for this session — no answer three times in a row, three times over' : on ? 'on' : 'off'} · requests counted under their own key (netk)`];
+    for (const G of extState.values()) {
+      const st = G.srcs.kalshi; if (!st || !st.asked) continue;
+      lines.push(`Kalshi's live game data — ${G.label}: ${st.label === 'matched' ? 'matched' : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.n429 ? `, 429 ×${st.n429} (backed off up to ${st.backMax} s)` : ''}${st.rests ? `, rested ${st.rests}×` : ''}; sightings taken ${st.used}, set aside ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}`);
+    }
+    return lines;
+  }
   /** Whether the panel shows something an outside clock serves: a ticking line or the LIVE clock (baseball: a live line or the LIVE line). */
   const extOnScreen = sport => { const b = ui?.body; if (!b) return false; return /^(mlb|ncaabb)$/.test(sport) ? !!b.querySelector('.trk, .live') : !!b.querySelector('.lt[data-t="1"], .gclk'); };
   /** Once a second: asks each outside source of the game on screen that is due. */
   function extTick(now = Date.now(), seen = extOnScreen) {
     try {
+      if (kalshiLists.size || kalshiUsed) kalshiPrune(now);
       if (!cur.watch || !cur.key || !cur.game || !isLive(cur.game) || document.hidden || !view.open || pausedFor() > 0 || staleFor() > 0) return; // (1.29 final review: nothing while the live lines are paused or stale — tickLive takes no clock then, as Real's own clock read and boxSoonFire)
       const sport = cur.watch.sport; if (!EXT_SPORTS[sport] || sport !== cur.sport || !seen(sport)) return;
       extRealScore(now);
       const G = extGame();
-      for (const st of Object.values(G.srcs)) if (!extDead[st.name] && !st.busy && now >= st.next && now >= st.offUntil && (st.phase === 'find' || st.phase === 'poll')) extAsk(G, st, now);
+      for (const st of Object.values(G.srcs)) {
+        if (st.name === 'kalshi') { kalshiTick(G, st, now); continue; } // (1.29.2: its own module — only when ⚙'s "Kalshi's live game clock" is on)
+        if (!extDead[st.name] && !st.busy && now >= st.next && now >= st.offUntil && (st.phase === 'find' || st.phase === 'poll')) extAsk(G, st, now);
+      }
     } catch (e) { noteOnce('Outside clock crashed', errLine(e)); }
   }
   setInterval(() => extTick(), 1000);
@@ -12215,14 +12571,14 @@ Answer with the JSON object described by the response format.`;
   function extReport() {
     const lines = [];
     for (const G of extState.values()) {
-      const parts = Object.values(G.srcs).filter(st => st.asked || extDead[st.name]).map(st => {
+      const parts = Object.values(G.srcs).filter(st => st.name !== 'kalshi' && (st.asked || extDead[st.name])).map(st => { // (1.29.2: Kalshi's has a line of its own — kalshiReport — with no lag)
         const L = G.lags?.[st.name], n = G.lags?.n?.[st.name] || 0, base = G.lags?.base, via = G.lags?.via?.[st.name] === 'nhl' ? "through the NHL's feed: " : '', pairs = `${via}${via ? 'median of ' : ''}${n} pair${n === 1 ? '' : 's'}${via ? ' with it' : ''}`; // (review: a lag learnt through the NHL's feed says so, and counts its own pairs)
         const lag = base === st.name ? "the clock the others were measured against (Real's own clock not seen)" : L == null ? `its lag not learnt (${n} pair${n === 1 ? '' : 's'})` : base === 'real' ? (Math.abs(L) < 0.5 ? `Real's clock level with it (${pairs})` : `Real's clock ~${Math.abs(L).toFixed(1)} s ${L > 0 ? 'ahead of' : 'behind'} it (${via ? pairs : `median of ${pairs}`})`) : `~${Math.abs(L).toFixed(1)} s ${L > 0 ? 'behind' : 'ahead of'} the NHL's feed (Real's own clock not seen)`;
         return `${EXT_SHORT[st.name]}: ${st.label ? `matched ${st.label}` : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.rests ? `, rested ${st.rests}×` : ''}${extDead[st.name] ? ', OFF for this session' : ''}; sightings taken ${st.used}, set aside as a mismatch ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}; ${lag}`;
       });
       if (!parts.length) continue;
-      const tot = Object.values(G.use).reduce((a, b) => a + b, 0), share = tot > 0 ? Object.entries(G.use).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k === 'real' ? 'Real' : EXT_SHORT[k]} ${Math.round((100 * v) / tot)}%`).join(', ') : 'not shown yet';
-      lines.push(`Outside clocks — ${G.label}: ${parts.join(' · ')} · the panel's clock came from: ${share}`);
+      const use = Object.entries(G.use).filter(([k]) => k !== 'kalshi'), tot = use.reduce((a, [, b]) => a + b, 0), share = tot > 0 ? use.sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k === 'real' ? 'Real' : EXT_SHORT[k]} ${Math.round((100 * v) / tot)}%`).join(', ') : 'not shown yet';
+      lines.push(`Outside clocks — ${G.label}: ${parts.join(' · ')} · the panel's clock came from: ${share}${G.use.kalshi > 0 ? " (Kalshi's live game data not counted)" : ''}`); // (1.29.2: no comparison of Kalshi's feed with the others — its terms rule out benchmarking)
     }
     return lines;
   }
@@ -12304,7 +12660,9 @@ Answer with the JSON object described by the response format.`;
   /** 1.29 — whose clock the panel shows, for the LIVE clock's title: "the clock from the NHL's own feed — Real's scoreboard ~6 s behind
    *  it" / "Real's own clock". */
   const REF_TIME = { real: "Real's scoreboard's time", nhl: "the NHL's feed's time", espn: "ESPN's time", nba: "the NBA's feed's time" };
-  const clockWho = c => (!c ? '' : c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}${c.moved >= 0.5 ? `, moved on ~${Math.round(c.moved)} s to ${REF_TIME[c.refFrom] || "the leading clock's time"}${c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : ''}` : c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : c.behind != null ? " — level with Real's scoreboard" : ''}` : `Real's own clock${c.behind >= 0.5 ? `, moved on ~${Math.round(c.behind)} s to the outside clock's time (Real's scoreboard runs ~${Math.round(c.behind)} s behind it)` : ''}`); // (review: a source behind Real's scoreboard, moved on to its time, says so — never "level")
+  // (1.29.2: a clock from Kalshi's live game data, or one moved onto Kalshi's time, says whose it is and nothing more — no lag figures:
+  // Kalshi's terms rule out benchmarking its feed)
+  const clockWho = c => (!c ? '' : c.kal ? (c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}` : "Real's own clock") : c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}${c.moved >= 0.5 ? `, moved on ~${Math.round(c.moved)} s to ${REF_TIME[c.refFrom] || "the leading clock's time"}${c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : ''}` : c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : c.behind != null ? " — level with Real's scoreboard" : ''}` : `Real's own clock${c.behind >= 0.5 ? `, moved on ~${Math.round(c.behind)} s to the outside clock's time (Real's scoreboard runs ~${Math.round(c.behind)} s behind it)` : ''}`); // (review: a source behind Real's scoreboard, moved on to its time, says so — never "level")
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
   const headClock = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
   const startTick = () => { if (pop.g) setTimeout(popTick, 0); noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
@@ -12996,6 +13354,8 @@ Answer with the JSON object described by the response format.`;
     root.addEventListener('click', onClick);
     root.addEventListener('change', onChange);
     if (!popDocOn && typeof document.addEventListener === 'function') { popDocOn = true;
+      // (review 7: the window resized or a phone turned — the panel moves, and a card no frame redraws (baseball: no clock ticking) is placed again)
+      try { window.addEventListener('resize', () => { if (pop.g) popTick(); }, { passive: true }); } catch { /* no window */ }
       // (a click on the page outside the panel lets a pinned card go — the panel's own clicks reach the document as its host. Review 5: one
       //  in the card's area over Real's page — where it reaches past the panel, above or below it — only closes the card: Real's page
       //  never gets it, nor the press before it)
@@ -13834,6 +14194,8 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>
+      <label class="chk"><input type="checkbox" data-set="kalshiClock" ${settings.kalshiClock === true ? 'checked' : ''}> Kalshi's live game clock <span class="dim">(basketball: NBA, WNBA, college — for the live lines' clock only)</span></label>
+      <div class="small dim">${KALSHI_NOTE}${kalshiOffVer || gv('kalshiOff', null) === VER ? ' <b>Off for this version: Kalshi refused the panel\'s request (403) — it won\'t be asked again until the next version.</b>' : ''}</div>
       <div class="small dim">Confidence bar (%) — a pick under it is shown as its safer alt line, and the main line goes on the halftime watch list for a second look</div>
       <input type="number" min="0" max="95" step="1" data-set="minConf" value="${esc(settings.minConf)}">
       <div class="small dim">Daily budget for automatic predictions (USD) — when today's spend reaches it, games wait for you to press Predict</div>
@@ -13996,7 +14358,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); render(); }
+    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); render(); }
     else if (a === 'diagCopy') {
       const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
       const fallback = () => { try { GM_setClipboard(txt, 'text'); done(); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } finally { ta.remove(); } } };
@@ -14009,6 +14371,7 @@ Answer with the JSON object described by the response format.`;
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
+    if (k === 'kalshiClock' && settings.kalshiClock !== true) kalshiStop(); // (1.29.2: off — nothing more asked, nothing of Kalshi's kept, at once)
     if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
   }
 

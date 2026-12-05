@@ -6,6 +6,12 @@
 //   the NHL's own feed (a snapshot every 20 s, exact at its instant — known from its Age — up to 4 s stale in bursts, with its running
 //         flag; received a second after); ESPN (its value moves every 8–12 s, 9 s behind the truth; asked every 6 s, a sighting when it
 //         changed).
+//   (1.29.2) a made-up stand-in for Kalshi's live game data, only with o.kalshi (its own random sequence — the other streams stay as
+//         they were for every seed). Every parameter here is invented — none describes Kalshi's real feed: messages every few seconds
+//         while the clock runs and one or two at a stoppage, each with the clock in whole seconds and stamped with that second; now and
+//         then a value a second back; a timeout flagged at some stoppages; each message available after a short made-up delay, polled
+//         every 2 s (the panel's own cadence) — a sighting when the clock changed (dated by the stamp), or a stop when a newer timeout was
+//         flagged.
 const SPORTS = {
   nhl: { len: 1200, play: [20, 60], stop: [15, 45], period: 2, periodName: '2nd' },
   nba: { len: 720, play: [10, 60], stop: [5, 60], period: 2, periodName: '2nd' },
@@ -32,19 +38,40 @@ function streams(sport, seed, real, T) {
   { let v = null, nextUp = U(r, [0, 10]), last = null; for (let t = 0; t < T.end; t += 6) { while (nextUp <= t) { v = Math.round(T.C(nextUp - 9)); nextUp += U(r, [8, 12]); } if (v != null && v !== last) { out.push({ t, kind: 'espn', left: v }); last = v; } } }
   return out.sort((a, b) => a.t - b.t);
 }
+/** (1.29.2) A made-up Kalshi-shaped stream's sightings for one game (invented parameters): { t (known at), kind: 'kalshi', at (dated by
+ *  the stamp), left, stop? }. */
+function kalshiStream(seed, T) {
+  const r = rng(seed * 13 + 5), msgs = [], out = [];
+  for (const s of T.seg) { // the made-up messages: through a run every few seconds; in a stoppage one or two, now and then a timeout flagged
+    if (s.run) { for (let t = s.t0 + U(r, [0.3, 2]); t < s.t1; t += U(r, [2, 6])) msgs.push({ m: t, left: Math.max(0, Math.round(T.C(t))) }); }
+    else { const to = r() < 1 / 4, n = 1 + Math.floor(r() * 2); for (let i = 0; i < n; i++) { const t = s.t0 + U(r, [0.5, Math.max(0.6, Math.min(8, s.t1 - s.t0))]); if (t < s.t1) msgs.push({ m: t, left: Math.max(0, Math.round(T.C(t))), to: to && i === 0 }); } }
+  }
+  msgs.sort((a, b) => a.m - b.m);
+  for (const x of msgs) if (r() < 0.04 && !x.to) x.left += 1; // (now and then a value a second back)
+  let i = 0, last = null, lastEv = -1, cur = null; const DELAY = 1.5; // (a made-up delay before a message can be polled)
+  for (let p = U(r, [0, 2]); p < T.end; p += 2) {
+    while (i < msgs.length && msgs[i].m + DELAY <= p) { cur = msgs[i]; if (cur.to) lastEv = cur.m; i++; }
+    if (!cur) continue;
+    const ts = Math.floor(cur.m), recv = p + 0.1;
+    if (cur.left !== last) { out.push({ t: recv, kind: 'kalshi', at: Math.min(recv, ts + 0.5), left: cur.left }); last = cur.left; }
+    if (cur.to && lastEv === cur.m && !cur.seen) { cur.seen = true; out.push({ t: recv, kind: 'kalshi', at: Math.min(recv, ts + 0.5), left: cur.left, stop: true }); }
+  }
+  return out;
+}
 /** Scores the 1.24.2 estimator (Real's own stream alone) and the fused clockNow over one game: mean |error| against the truth, every
  *  second from 2 minutes in. S: a script loaded with ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs']. */
 function score(S, sport, real, seed, o = {}) {
-  const sp = SPORTS[sport], T = truth(sport, seed), ev = streams(sport, seed, real, T), base = 1.75e12;
+  const sp = SPORTS[sport], T = truth(sport, seed), ev = o.kalshi ? [...streams(sport, seed, real, T), ...kalshiStream(seed, T)].sort((a, b) => a.t - b.t) : streams(sport, seed, real, T), base = 1.75e12;
+  if (S.settings) S.settings.kalshiClock = !!o.kalshi; // (1.29.2: Kalshi's sightings count only while ⚙'s setting is on)
   Object.assign(S.cur, { key: `${sport}:9${seed}`, sport, watch: { id: +`9${seed}`, sport }, game: null });
-  const st = { nhl: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, espn: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 } };
+  const st = { nhl: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, espn: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, kalshi: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 } };
   const gm = left => ({ id: +`9${seed}`, sport, status: 'inprogress', period: sp.period, periodName: sp.periodName, timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: Math.round(left % 60), awayTeamScore: 0, homeTeamScore: 0 });
   let i = 0; const err = { old: [], fused: [] }, from = {};
   for (let t = 1; t < T.end; t += 1) {
     while (i < ev.length && ev[i].t <= t) {
       const e = ev[i++], at = base + e.t * 1000;
       if (e.kind === 'real') { S.cur.game = gm(e.left); S.cur.gameAt = at; S.noteObs(S.cur.game, at, e.src); }
-      else if (S.cur.game && !o.only) S.extSee(e.kind, { state: 'in', period: sp.period, left: e.left, run: e.run, brk: false, a: 0, h: 0 }, e.kind === 'nhl' ? base + e.at * 1000 : at, st[e.kind]);
+      else if (S.cur.game && !o.only && !(o.noEspn && e.kind === 'espn')) S.extSee(e.kind, { state: 'in', period: sp.period, left: e.left, run: e.run, brk: false, a: 0, h: 0, ...(e.stop ? { stop: true } : null) }, e.kind === 'nhl' || e.kind === 'kalshi' ? base + e.at * 1000 : at, st[e.kind]);
     }
     if (t < 120 || !S.cur.game || T.C(t) <= 0) continue;
     const now = base + t * 1000, truthV = T.C(t);
@@ -55,4 +82,4 @@ function score(S, sport, real, seed, o = {}) {
   const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   return { old: mean(err.old), fused: mean(err.fused), n: err.old.length, from };
 }
-module.exports = { SPORTS, truth, streams, score, rng };
+module.exports = { SPORTS, truth, streams, kalshiStream, score, rng };
