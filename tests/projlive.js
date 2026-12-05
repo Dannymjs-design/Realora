@@ -76,7 +76,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
     const legend = [...r.querySelectorAll('.msg')].find(x => /Live — now › projected/.test(x.textContent)), left = secs(txt(legend?.querySelector('.lc')));
     // each running number against the legend's clock: what it shows, and what its own numbers make of the time left (h + m × left / s)
-    const line = td => { const lt = td?.querySelector('.lt'); if (!lt) return null; const d = lt.dataset, shown = parseFloat(lt.querySelector('.lp').textContent); return { shown, want: +d.h + +d.m * Math.max(0, left) / +d.s }; };
+    const line = td => { const lt = td?.querySelector('.lt'); if (!lt) return null; const d = lt.dataset, shown = parseFloat(lt.querySelector('.lp').textContent); return { shown, hd: d.hd === '1', want: (d.hd === '1' ? +d.h + +d.m : +d.h + +d.m * Math.max(0, left) / +d.s) + +(d.go || 0) }; }; // (1.38: a count from Real's box holds between box reads — data-hd —, and a number gliding carries what is left of it — data-go)
     const teamTd = [...r.querySelectorAll('td')].find(td => /^the reading: 12\.4/.test(td.title || ''));
     const plTd = [...r.querySelectorAll('td')].find(td => /^has 14 now · the reading: 24/.test(td.title || ''));
     const row = [...r.querySelectorAll('tr')].find(tr => tr.textContent.includes('Pascal Siakam') && tr.querySelector('td'));
@@ -96,9 +96,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
   const ran = secs(r1.clock) - secs(r2.clock);
   check('while Real\'s clock runs, the legend\'s clock runs at the real second (2 s → about 2 s)', ran > 1.2 && ran < 2.8, { r1: r1.clock, r2: r2.clock, ran });
-  check('…and the team-number and player projections run with that clock, in place (each shows its own numbers at the time left)', [r1, r2].every(x => near(x.teamLine) && near(x.playerLine)), { r1: [r1.teamLine, r1.playerLine], r2: [r2.teamLine, r2.playerLine] });
+  check('…and the team-number and player projections sit where their own numbers say (1.38: held between Real\'s box reads)', [r1, r2].every(x => x.teamLine?.hd && x.playerLine?.hd) && [r1, r2].every(x => near(x.teamLine) && near(x.playerLine)), { r1: [r1.teamLine, r1.playerLine], r2: [r2.teamLine, r2.playerLine] });
   await sleep(20000); const r3 = await grab();
-  check('…after ~25 s of Real\'s clock both have come down (1 decimal: a tenth every so many seconds)', !!r3.teamLine && !!r3.playerLine && r3.teamLine.shown < r1.teamLine.shown && r3.playerLine.shown < r1.playerLine.shown && near(r3.teamLine) && near(r3.playerLine), { r1: [r1.team, r1.player], r3: [r3.team, r3.player, r3.clock] });
+  check('…after ~25 s of Real\'s clock neither has gone up with nothing scored — held, or brought down by a box read that found nothing more (1.38: no slide between box reads, no jump back up)', !!r3.teamLine && !!r3.playerLine && r3.teamLine.shown <= r1.teamLine.shown + 1e-9 && r3.playerLine.shown <= r1.playerLine.shown + 1e-9 && near(r3.teamLine) && near(r3.playerLine), { r1: [r1.team, r1.player], r3: [r3.team, r3.player, r3.clock] });
   // a timeout: Real's clock stops
   await pg.evaluate(() => { window.__sock.running = false; }); await sleep(5000);
   const s1 = await grab(); await sleep(2500); const s2 = await grab();

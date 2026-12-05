@@ -140,6 +140,10 @@ const bodyOf = c => JSON.parse(c.req.data);
         const old = await capture(OLD, oldCall);
         // (a blended reading's picks step gets the blend carried into its period_points — blendCarry on every reading, by design: those
         // numbers aside, the request is 610e154's)
+        // (1.38: the picks step is told which player numbers an own line may be on — "# OWN LINES" — the one addition to its request)
+        const own = t => t.replace(/\\n\\n# OWN LINES — .*?(?=\\n\\n# LAST GAMES)/, '');
+        if (what === 'a standard pre-game reading') check('…(1.38) its picks step names the player numbers an own line may be on, once', (now[1].norm.match(/# OWN LINES — .*?: Points, Rebounds, Assists/g) || []).length === 1 && !/# OWN LINES/.test(now[0].norm));
+        for (const c of [...old, ...now]) c.norm = own(c.norm);
         const blended = what.startsWith('a blended'), ingame = what === 'an in-game reading', cut = (t, i) => (blended && i === 1 ? t.replace(/\\"period_points\\":\[[^\]]*\]/g, '<PARTS>') : ingame && i === 1 ? t.replace(/# SECOND LOOK.*?(?=\\n- x)/, '<SECOND LOOK>') : t); // (1.30: the SECOND LOOK's wording — a pick at the bar is rechecked at its own line; the rest of the request is 610e154's)
         if (blended) check('…its reading step byte for byte; its picks step too but for the carried quarters (26 → 26.1, 28 → 28.1)', old[0].norm === now[0].norm && old[1].norm !== now[1].norm && /26\.1/.test(now[1].norm) && cut(old[1].norm, 1) === cut(now[1].norm, 1));
         check(`…byte for byte the request 610e154 sent (its own prompts and schemas standing in for theirs), the same headers, address and timeout`, old.length === now.length && old.every((c, i) => cut(c.norm, i) === cut(now[i].norm, i) && c.headers === now[i].headers && c.url === now[i].url && c.method === now[i].method && c.timeout === now[i].timeout),

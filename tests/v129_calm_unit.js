@@ -242,7 +242,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
-        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
+        const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null;
         const same = (!sa && !sb) || (!!sa && !!sb && Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB));
         const ha = strip(S.trackHtml(ta, isProp, a.rec)), hb = String(O.trackHtml(tb, isProp, b.rec));
         if (!same || ha !== hb) diff.push([sport, label, { p: [sa?.p, sb?.p], txt: [sa?.txt, sb?.txt], html: ha === hb ? 'same' : [ha.slice(0, 200), hb.slice(0, 200)] }]);

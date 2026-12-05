@@ -137,9 +137,10 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
 
   // ── 2. your combo: ＋ on two cards, kept through a reload and in a second tab ──────────────────────────────────────────────────
   await tab(p, 'props'); await sleep(300);
-  const plus = name => inRoot(p, (r, name) => { const row = [...r.querySelectorAll('.row')].find(x => (x.querySelector(':scope > .pick .lbl')?.textContent || '').includes(name) && !/panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const bt = row && row.querySelector('button.sgpadd'); if (!bt) return null; const was = bt.textContent; bt.click(); return was; }, name);
+  // (1.38: ＋ on Claude's own card — the reading's own lines, data-gen="1", are many more now)
+  const plus = name => inRoot(p, (r, name) => { const row = [...r.querySelectorAll('.row')].find(x => (x.querySelector(':scope > .pick .lbl')?.textContent || '').includes(name) && x.dataset.gen !== '1' && !/panel's line/.test(x.querySelector(':scope > .pick')?.textContent || '')); const bt = row && row.querySelector('button.sgpadd'); if (!bt) return null; const was = bt.textContent; bt.click(); return was; }, name);
   const was1 = await plus('Mitchell'); await sleep(400);
-  const on1 = await inRoot(p, r => { const row = [...r.querySelectorAll('.row')].find(x => (x.querySelector(':scope > .pick .lbl')?.textContent || '').includes('Mitchell')); const bt = row && row.querySelector('button.sgpadd'); return bt ? [bt.textContent, bt.getAttribute('aria-pressed')] : null; });
+  const on1 = await inRoot(p, r => { const row = [...r.querySelectorAll('.row')].find(x => (x.querySelector(':scope > .pick .lbl')?.textContent || '').includes('Mitchell') && x.dataset.gen !== '1'); const bt = row && row.querySelector('button.sgpadd'); return bt ? [bt.textContent, bt.getAttribute('aria-pressed')] : null; });
   check('Props: ＋ at the right of Mitchell\'s card adds it (✓, pressed)', was1 === '＋' && on1 && on1[0] === '✓' && on1[1] === 'true', { was1, on1 });
   const was2 = await plus('Turner'); await sleep(400);
   const msg2 = await inRoot(p, r => [...r.querySelectorAll('.sgpmsg')].map(x => x.textContent.replace(/\s+/g, ' ')).join(' | '));
@@ -187,10 +188,10 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   check('…Turner\'s leg is the leg to watch: its live line in numbers and its gauge', !!tu && tu.watch && tu.lg && tu.lt && !/\d+% now/.test(tu.txt), tu && tu.txt.slice(0, 160));
   { // the leg to watch ticks with Real's clock between reads
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
-    const grab = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')), el = c && c.querySelector('.lt[data-t="1"]'); return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s] : null; });
+    const grab = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')), el = c && c.querySelector('.lt[data-t="1"]'); return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd === '1'] : null; });
     let a = null, z = null;
-    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); z = await grab(); if (a && z && a[2] === z[2]) break; }
-    check('…its clock and projection move on their own while Real\'s clock runs', !!a && !!z && a[2] === z[2] && a[0] !== z[0] && a[1] !== z[1], { before: a, after: z });
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); z = await grab(); if (a && z && a[2] === z[2] && (!z[3] || a[1] === z[1])) break; } // (1.38: a held line's number can be finishing a glide from a box read for a second or so — then it holds)
+    check('…its clock moves on its own while Real\'s clock runs — and its projection with it, or (a prop from Real\'s box, 1.38) held between box reads', !!a && !!z && a[2] === z[2] && a[0] !== z[0] && (z[3] ? a[1] === z[1] : a[1] !== z[1]), { before: a, after: z });
     clock.running = false;
   }
   { // a combo's risk fold, opened with a click, stays open through the live check's re-draws

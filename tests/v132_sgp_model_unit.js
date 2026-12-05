@@ -23,6 +23,7 @@ function legsOf(X, m, b) {
   const sim = X.sgpSim({ ...m.rec, gen: b.gen, at: b.saved.at, label: b.saved.label }, b.out.prep), rows = [];
   const lists = [[m.pred.team_picks, false, 'T'], [m.pred.player_props, true, 'P'], [b.gen?.team || [], false, 'gT'], [b.gen?.props || [], true, 'gP']];
   for (const [L, isProp, pre] of lists) L.forEach((t, i) => {
+    if (pre === 'gP' && /\+/.test(String(t.market || ''))) return; // (1.38: the panel's own combined lines — Reb + Ast, H + R + RBI — are no combo legs: sgpLines leaves them out)
     for (const alt of [false, true]) {
       if (alt && !(isProp ? t.alt_line : t.alt_pick)) continue;
       const row = alt ? { ...t, promoted: true } : t, leg = X.sgpLeg(row, isProp, sim.rec, { P: sim.P, parts: b.out.prep.parts });
@@ -30,7 +31,10 @@ function legsOf(X, m, b) {
       const x = X.sgpVar(sim, leg.v); if (!x) continue;
       let st = null; try { st = X.trackPick(row, isProp, m.rec, m.game, m.box); } catch { st = null; }
       if (st?.done) continue;
-      const sup = b.support(t, isProp, alt); if (sup == null) continue;
+      let sup = b.support(t, isProp, alt); if (sup == null) continue;
+      // (1.38: a prop is held to the plain count — the build's guard does the same; propChance's generous +0.69 for a whole-number Over is
+      // the cards' own reading, never the simulation's)
+      if (isProp && X.supportOf) { const q = X.supportOf(t, true, alt, null, null, null, true); if (q != null) sup = q; }
       rows.push({ ref: `${pre}${i + 1}${alt ? 'A' : ''}`, row, isProp, leg, sim: X.sgpPrice(x, leg, m.sport) * 100, sup: +sup, txt: `${isProp ? `${t.player} ${t.market} ${alt ? t.alt_line : `${t.pick} ${t.line}`}` : `${t.market}: ${alt ? t.alt_pick : t.pick}`}` });
     }
   });
@@ -164,8 +168,9 @@ function legsOf(X, m, b) {
     // Tolerances (§13: 1.5 on the score, 3 on counts with non-integer projections), and the documented exceptions — each one a place where
     // the spec's structure and the tracker's one-line price differ by construction, not a drift of the simulation:
     //  - basketball team totals 5 (§4.8: the tracker's TOTAL_SD × 0.7 = 14.7 against the ≈ 12.1 its own total and margin imply);
-    //  - a count's whole-number projection: not checked (propChance adds 0.69 for an Over — §4.8); the guard below must drop exactly the
-    //    lines that this puts past SGP_AGREE;
+    //  - a count's whole-number projection: held to the plain count since 1.38 (propChance's +0.69 for an Over is the cards' generous
+    //    reading — the guard compared with it and set aside nearly every main line of a prop); the guard below must drop exactly the lines
+    //    past SGP_AGREE — none now;
     //  - the panel's own composite props ("Pts + Reb"): 4 — ownProj widens a composite's range × 1.2 (its own allowance for the parts moving
     //    together), while §4.4 makes the composite the sum of its parts, which move together through the latent loadings instead;
     //  - shots on goal / on target as a team number: 5 — §4.4 makes them goals + saves with the saves loading .35 on the shooting side's
@@ -175,9 +180,9 @@ function legsOf(X, m, b) {
     const tol = (sport, r) => {
       if (r.leg.kind === 'score') return /^sc:[ah]:/.test(r.leg.v) && sport === 'nba' ? 5 : 1.5;
       const proj = +(r.row.projection ?? NaN);
-      if (Number.isFinite(proj) && Number.isInteger(proj)) return null;
       if (r.ref.startsWith('gP') && /^pl:[^:]+:[^:]*\+/.test(r.leg.v)) return 4;
       if (/^ts:[^:]+:(sot|sog)$/.test(r.leg.v)) return 5;
+      if (/^ts:tot:/.test(r.leg.v)) return 4; // (1.38: a both-sides team number is the two sides' counts summed — as a composite — against the tracker's one count; held out before with every whole-number projection)
       if (/^pl:[^:]+:(r|rbi)$/.test(r.leg.v) && /^(mlb|ncaabb)$/.test(sport)) return 4.5;
       return 3;
     };
@@ -190,8 +195,8 @@ function legsOf(X, m, b) {
       // the guard (§4.8): it drops exactly the lines the build compiles whose gap passes SGP_AGREE — here only whole-number projections
       const shown = new Set(S.sgpLines({ ...m.rec, sport, pred: m.pred, gen: b.gen, names: m.rec.names, at: b.saved.at, label: b.saved.label }, T).map(x => x.ref));
       const over = rows.filter(r => shown.has(r.ref) && Math.abs(r.sim - r.sup) > S.SGP_AGREE[r.leg.kind === 'score' ? 'score' : 'count']);
-      check(`${sport} ${fl == null ? 'pre-game' : `${fl * 100}% left`}: the build's own guard dropped exactly the shown lines past SGP_AGREE (${over.length}), each a whole-number projection`,
-        b.out.drop.guard === over.length && over.every(r => tol(sport, r) == null) && over.every(r => !b.out.ok.includes(r.ref)), { drop: b.out.drop, over: over.map(r => `${r.ref} ${r.txt}: ${r.sim.toFixed(1)} vs ${r.sup.toFixed(1)}`) });
+      check(`${sport} ${fl == null ? 'pre-game' : `${fl * 100}% left`}: the build's own guard dropped exactly the shown lines past SGP_AGREE (${over.length}) — none since 1.38`,
+        b.out.drop.guard === over.length && over.length === 0 && over.every(r => !b.out.ok.includes(r.ref)), { drop: b.out.drop, over: over.map(r => `${r.ref} ${r.txt}: ${r.sim.toFixed(1)} vs ${r.sup.toFixed(1)}`) });
     }
     // NHL level at "End 3rd" and MLB level in the 9th
     const endStates = [
