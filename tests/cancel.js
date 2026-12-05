@@ -61,10 +61,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.goto('https://www.realapp.com/IndCleGame1');
   // 1) The first reading: the wait screen has Cancel, what was spent today and ⚙
   await until(() => q('.wait'));
-  const foot = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, w = r.querySelector('.wait'); const f = w && w.nextElementSibling; return f ? f.outerHTML : ''; });
-  check('the first reading: the wait screen has Cancel, what was spent today, and ⚙', /data-act="cancelRead"[^>]*>Cancel</.test(foot) && /Spent today \$0\.00 of \$30\.00/.test(foot) && /data-act="settings"/.test(foot), foot.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+  const foot = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, w = r.querySelector('.wait'), f = w && w.parentElement && w.parentElement.firstElementChild; return f && f.classList.contains('foot') && f.classList.contains('ftop') ? f.outerHTML : ''; }); // (1.34: the buttons on top of the panel)
+  check('the first reading: the wait screen has Cancel, what was spent today, and ⚙ — on top of the panel (1.34)', /data-act="cancelRead"[^>]*>Cancel</.test(foot) && /Spent today \$0\.00 of \$30\.00/.test(foot) && /data-act="settings"/.test(foot), foot.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
   // 2) ⚙ opened mid-read: the working line with Cancel; a half-typed number stays through the step renders and the live checks
-  await click('.wait ~ .foot [data-act="settings"]'); await sleep(300);
+  await click('.foot.ftop [data-act="settings"]'); await sleep(300);
   const busy = await q('[data-view="settings"] [data-busy]');
   check('⚙ opened mid-read: its working line says the reading carries on (a new key or model for the steps not started yet), with Cancel', /the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet/.test(busy || '') && /data-act="cancelRead"/.test(busy || ''), (busy || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
   await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('[data-view="settings"]').__mark = 'form'; r.querySelector('[data-set="minConf"]').__mark = 'field'; });
@@ -81,9 +81,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="closeSettings"]'); await sleep(300);
   check('…leaving the field saves it as usual (Done)', (await p.evaluate(() => window.__store.settings.minConf)) === 7, await p.evaluate(() => window.__store.settings.minConf));
   // 3) Cancel on the wait screen
-  check('back on the wait screen, Cancel is there', !!(await q('.wait ~ .foot [data-act="cancelRead"]')));
+  check('back on the wait screen, Cancel is there', !!(await q('.foot.ftop [data-act="cancelRead"]')));
   const callsA = await p.evaluate(() => window.__calls);
-  await click('.wait ~ .foot [data-act="cancelRead"]'); await sleep(500);
+  await click('.foot.ftop [data-act="cancelRead"]'); await sleep(500);
   const tA = await look();
   check('Cancel stops the reading: the Claude call in flight is aborted', (await p.evaluate(() => window.__aborts)) === 1, await p.evaluate(() => window.__aborts));
   check('…nothing is saved, and the panel says so (never "cancelled" as an error)', (await saved()).length === 0 && tA.includes(CANCELLED) && !(await q('.wait')) && !(await q('.err')), (await saved()).concat(tA.slice(0, 160)));

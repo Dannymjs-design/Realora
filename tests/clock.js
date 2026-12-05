@@ -19,7 +19,7 @@ const stats = { gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 20, hom
 const rec = { at: now - 60000, ver: '1.23.9', start: game0.dateTime, kind: 'live', label: 'IND @ CLE', sport: 'nba', names: { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, bar: 60, frac: 0.719, fracRaw: 0.7194, live: { away: 22, home: 33, period: '2nd', pnum: 2 }, // (made at 10:32 of the 2nd: 34:32 of 48:00 left)
   pred: { summary: 's', winner: { team: 'Cavaliers', win_probability: 72 }, projected_points: { away: 104, home: 118 }, team_picks: [{ market: 'Spread', pick: 'CLE -7.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }, { market: 'Total Points', pick: 'Over 220.5', confidence: 62, team: 'game', counts: 'score', reason: 'r', against: 'a' }],
     player_props: [{ player: 'Pascal Siakam', market: 'Points', line: '22.5', pick: 'over', projection: 24, confidence: 64, range_low: 16, range_high: 32, reason: 'r', at0: 11 }] } };
-const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77:live': rec };
+const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60, liveBoard: false }, 'pred:nba:77:live': rec };
 // Real's page: webpack (a GameStore module), the browser's fetch kept from its start, its feed read once; its "socket" pushes game updates
 const page = `<!doctype html><html><head><title>Pacers vs Cavaliers Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];

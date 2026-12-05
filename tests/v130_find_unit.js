@@ -12,7 +12,7 @@
 const { load, check, done } = require('./_script');
 const { execSync } = require('child_process');
 
-const NAMES = ['predHtml', 'cur', 'view', 'findWords', 'findQuery', 'findHit', 'findHay', 'findChipsHtml', 'findSetQ', 'findInput', 'render', 'mount', 'onClick', '~ui', '~findQ', 'FIND_TABS'];
+const NAMES = ['predHtml', 'cur', 'view', 'sorted', 'findWords', 'findQuery', 'findHit', 'findHay', 'findChipsHtml', 'findSetQ', 'findInput', 'render', 'mount', 'onClick', '~ui', '~findQ', 'FIND_TABS'];
 const st = () => ({ settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } });
 const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
   addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
@@ -37,9 +37,9 @@ const rec = { at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'nba
   earlier: [{ at: Date.now() - 6 * 3600e3, what: 'yesterday', names, pred: { team_picks: [T('1st Quarter Total', 'Over 55.5', 66, 'game')], player_props: [P('Jaylen Brown', 'Rebounds', 5.5, 'over', 67), P('Kyrie Irving', 'Points', 22.5, 'over', 64)] } }],
   gen: { team: [], props: gen } };
 const show = (S2, tab, q = '') => { S2.cur.data = rec; S2.cur.preds = { pre: rec, live: null, half: null, live2: null }; S2.cur.game = null; S2.cur.sport = 'nba'; S2.cur.phase = 'done'; S2.cur.key = 'nba:9';
-  S2.view.tab = tab; S2.view.userTab = true; S2.view.find = q; S2.view.plOpen.clear(); S2.view.genAll.clear(); return S2.predHtml(); };
+  S2.view.lmode = 'pre'; S2.view.tab = tab; S2.view.userTab = true; S2.view.find = q; S2.view.plOpen.clear(); S2.view.genAll.clear(); return S2.predHtml(); };
 const text = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-const cardsOf = h => [...h.matchAll(/<div class="row (?:e|s)-[^"]*"><div class="pick"><span class="lbl">([\s\S]*?)<\/span><span class="conf/g)].map(m => text(m[1]));
+const cardsOf = h => [...h.matchAll(/<div class="row (?:e|s)-[^"]*"(?: data-gen="1")?><div class="pick"><span class="lbl">([\s\S]*?)<\/span><span class="conf/g)].map(m => text(m[1]));
 
 // ---- the matching rules
 const W = s => [...S.findWords(s)];
@@ -63,9 +63,13 @@ check('"70%" / "70%+" is the least chance shown — with words, both must hold',
 let old = null; try { old = execSync('git show f007aa2:real-predictor.user.js', { cwd: __dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64e6 }); } catch { /* no git history here */ }
 if (old) {
   const O = load(['predHtml', 'cur', 'view'], st(), { src: old });
-  const same = ['team', 'props', 'players', 'polls', 'why'].filter(tab => show(O, tab) !== show(S, tab, ''));
-  check('with the box empty, Team picks, Props, Projections, Polls and Why are drawn byte for byte as the script before the find box drew them', !same.length, same.join(', ') || 'all five the same');
-  const same2 = ['polls', 'why'].filter(tab => show(O, tab) !== show(S, tab, 'brown'));
+  // (1.34 redrew the Team picks and Props cards on purpose — merged, grouped, colour-coded — so those two are held to "every card drawn" below)
+  const np = h => h.replace(/>Props \(\d+\)</, '>Props (N)<'); // (1.34 review: the Props tab counts every line it draws — Claude's and the reading's own; held to NP below)
+  const same = ['players', 'polls', 'why'].filter(tab => np(show(O, tab)) !== np(show(S, tab, '')));
+  check('with the box empty, Projections, Polls and Why are drawn byte for byte as the script before the find box drew them', !same.length, same.join(', ') || 'all three the same');
+  const allCards = ['team', 'props'].every(tab => { const h = show(S, tab, ''), isP = tab === 'props', L = S.sorted(isP ? rec.pred.player_props : rec.pred.team_picks).show; return (h.match(/<div class="row (?:e|s)-[^"]*"><div class="pick">/g) || []).length === L.length; });
+  check('…and Team picks and Props draw every card with the box empty', allCards);
+  const same2 = ['polls', 'why'].filter(tab => np(show(O, tab)) !== np(show(S, tab, 'brown')).replace(/>Props \(\d+ of (\d+)\)</, '>Props (N)<'));
   check('…and a query left in the box changes nothing on a tab it doesn\'t filter (Polls, Why)', !same2.length, same2.join(', ') || 'unchanged');
 } else check('(the script before the find box isn\'t in this checkout\'s history — the byte-for-byte comparison is skipped)', true);
 
@@ -89,17 +93,20 @@ check('earlier readings\' rows are searched too ("quarter": yesterday\'s 1st Qua
 
 // ---- Props
 const props0 = show(S, 'props'), pBrown = show(S, 'props', 'brown');
+// (1.34) the Props tab's count is every line it draws: Claude's 6 and the lines from the reading's numbers (the ones behind "and N more" too)
+const NP = +((props0.match(/data-tab="props"[^>]*>Props \((\d+)\)</) || [])[1]), genP = (props0.match(/data-gen="1"/g) || []).length + +((props0.match(/and (\d+) more lines from this reading's numbers/) || [])[1] || 0);
+check('the Props tab counts every line it draws — Claude\'s 6 and the lines from the reading\'s numbers', NP === 6 + genP && genP > 0, { NP, genP });
 check('Props with "brown": only Jaylen Brown\'s card, and his earlier Rebounds pick below — not his teammates', cardsOf(pBrown).join() === 'Jaylen Brown Points Over 24.5' && /class="earlier"[\s\S]*Jaylen Brown Rebounds[\s\S]*Over 5\.5/.test(pBrown) && !/Kyrie Irving/.test(pBrown), cardsOf(pBrown).join(' | '));
-check('…the tab says how many of its props match: "Props (1 of 6)" (and "Props (6)" with the box empty)', /data-tab="props"[^>]*>Props \(1 of 6\)</.test(pBrown) && /data-tab="props"[^>]*>Props \(6\)</.test(props0) && /data-tab="props"[^>]*>Props \(2 of 6\)</.test(teamBos), (pBrown.match(/Props \([^)]*\)/) || [''])[0]);
+check('…the tab says how many of its props match: "Props (1 of N)" (and "Props (N)" with the box empty)', new RegExp(`data-tab="props"[^>]*>Props \\(1 of ${NP}\\)<`).test(pBrown) && new RegExp(`data-tab="props"[^>]*>Props \\(${NP}\\)<`).test(props0) && new RegExp(`data-tab="props"[^>]*>Props \\(2 of ${NP}\\)<`).test(teamBos), (pBrown.match(/Props \([^)]*\)/) || [''])[0]);
 const q = (qq, tab = 'props') => cardsOf(show(S, tab, qq)).join(' | ');
 check('players by any form of their name: "p.j." / "pj washington" / "washington", "doncic" / "Dončić", "kyrie"', ['p.j.', 'pj washington', 'washington'].every(x => q(x) === 'P.J. Washington Rebounds Over 7.5') && ['doncic', 'Dončić', 'luka'].every(x => q(x) === 'Luka Dončić Pts + Reb + Ast Over 48.5') && q('kyrie') === 'Kyrie Irving Assists Over 5.5', [q('p.j.'), q('doncic'), q('kyrie')].join(' · '));
 check('a side\'s name finds its players\' props ("mavericks": Dončić, Irving, Washington — Brunson isn\'t one of the two sides\' players)', q('mavericks').split(' | ').length === 3 && /Dončić/.test(q('mavericks')) && !/Brunson|Brown/.test(q('mavericks')), q('mavericks'));
 check('market words, long or short: "points" and "pts" both → the Points props, "pra" → Dončić\'s Pts + Reb + Ast, "reb" → Washington\'s Rebounds', q('pts') === q('points') && /Jaylen Brown Points/.test(q('pts')) && q('pra') === 'Luka Dončić Pts + Reb + Ast Over 48.5' && /P\.J\. Washington Rebounds/.test(q('reb')), [q('pts'), q('pra'), q('reb')].join(' · '));
-check('…and a line: "24.5" → Brown\'s Over 24.5 (and the panel\'s own line on 24.5 below it)', q('24.5') === 'Jaylen Brown Points Over 24.5 | panel\'s line Bench Guy20 Points Over 24.5', q('24.5'));
+check('…and a line: "24.5" → Brown\'s Over 24.5 (and the line from the reading\'s numbers on 24.5 after it — 1.34: no label)', q('24.5') === 'Jaylen Brown Points Over 24.5 | Bench Guy20 Points Over 24.5', q('24.5'));
 const pTat = show(S, 'props', 'tatum');
 check('a coin flip is found where it sits ("tatum": "No prop matches", his 57% in the watch list)', /No prop matches “tatum”/.test(pTat) && /class="watch"[\s\S]*Jayson Tatum/.test(pTat), text(pTat).slice(0, 160));
-const pGen = show(S, 'props', 'bench'), genRows = (pGen.match(/class="badge2">panel's line/g) || []).length, genRows0 = (props0.match(/class="badge2">panel's line/g) || []).length;
-check('the panel\'s own lines: every one the box matches is drawn ("bench": all 24, no "and N more"; with the box empty 20 and "and 4 more")', genRows === 24 && !/data-act="genall"/.test(pGen) && genRows0 === 20 && /and 4 more/.test(props0), `${genRows} / ${genRows0}`);
+const pGen = show(S, 'props', 'bench'), genRows = (pGen.match(/data-gen="1"/g) || []).length, genRows0 = (props0.match(/data-gen="1"/g) || []).length;
+check('the lines from the reading\'s numbers: every one the box matches is drawn ("bench": all 24, no "and N more"; with the box empty 20 and "and 4 more")', genRows === 24 && !/data-act="genall"/.test(pGen) && genRows0 === 20 && /and 4 more lines from this reading's numbers/.test(props0), `${genRows} / ${genRows0}`);
 check('"panel line" finds the panel\'s own lines and nothing else', show(S, 'props', 'panel line').match(/class="row /g)?.length === 24 && cardsOf(show(S, 'props', 'panel line')).every(x => /Bench Guy/.test(x)));
 
 // ---- Projections
@@ -122,8 +129,8 @@ check('…its chips: each side\'s key, the prop markets listed most, 70%+ / 80%+
 check('…the lists are shortened by the box\'s height while it shows, and given back when it goes', ui.body.style.maxHeight === 'calc(100vh - 194px)' && (drawn('polls'), ui.body.style.maxHeight === ''), ui.body.style.maxHeight);
 const click = (act, q2) => S.onClick({ target: { closest: sel => (sel === '[data-tab],[data-act],[data-which]' ? { dataset: { act, q: q2 } } : null) } });
 drawn('props'); click('findSet', 'Points');
-check('a chip fills the box and the lists follow (no keyboard, nothing focused); tapped again it empties it', S.view.find === 'Points' && ui.findIn.value === 'Points' && /class="on" data-act="findSet" data-q="Points"/.test(ui.fc.innerHTML) && /Props \(3 of 6\)/.test(ui.body.innerHTML)
-  && (click('findSet', 'Points'), S.view.find === '' && ui.findIn.value === '' && /Props \(6\)/.test(ui.body.innerHTML)), S.view.find);
+check('a chip fills the box and the lists follow (no keyboard, nothing focused); tapped again it empties it', S.view.find === 'Points' && ui.findIn.value === 'Points' && /class="on" data-act="findSet" data-q="Points"/.test(ui.fc.innerHTML) && ((h, m) => !!m && +m[1] > 3 && +m[1] === (h.match(/<div class="row (?:e|s)-[^"]*"(?: data-gen="1")?><div class="pick">/g) || []).length)(ui.body.innerHTML, ui.body.innerHTML.match(new RegExp(`Props \\((\\d+) of ${NP}\\)`)))
+  && (click('findSet', 'Points'), S.view.find === '' && ui.findIn.value === '' && new RegExp(`Props \\(${NP}\\)`).test(ui.body.innerHTML)), `${S.view.find} · ${(ui.body.innerHTML.match(/Props \([^)]*\)/) || [''])[0]}`);
 click('findSet', 'BOS'); click('findClear');
 check('…Clear empties it', S.view.find === '' && ui.findIn.value === '' && !/match “/.test(ui.body.innerHTML));
 const lsn = type => (root0.ls || []).filter(([t]) => t === type).map(([, f]) => f);
@@ -134,13 +141,13 @@ check('Real\'s page hears none of the keys typed into the panel\'s own fields ("
   ui.body.scrollTop = 300; drawn('props');
   ui.body.scrollTop = 300; lsn('input').forEach(f => f({ target: { dataset: { find: '' }, value: 'kyrie' }, isComposing: false }));
   await new Promise(r => setTimeout(r, 40));
-  check('typing draws the lists a moment later, from the top of the panel', S.view.find === 'kyrie' && /1 of 6 props match “kyrie”/.test(ui.body.innerHTML) && ui.body.scrollTop === 0 && S.view.userTab === true, `${S.view.find} · scroll ${ui.body.scrollTop}`);
+  check('typing draws the lists a moment later, from the top of the panel', S.view.find === 'kyrie' && new RegExp(`1 of ${NP} props match “kyrie”`).test(ui.body.innerHTML) && ui.body.scrollTop === 0 && S.view.userTab === true, `${S.view.find} · scroll ${ui.body.scrollTop}`);
   lsn('input').forEach(f => f({ target: { dataset: { find: '' }, value: 'kyrie ir' }, isComposing: true }));
   await new Promise(r => setTimeout(r, 40));
   check('…a word still being composed (an IME) waits for the composition to end', S.view.find === 'kyrie' && (lsn('compositionend').forEach(f => f({ target: { dataset: { find: '' }, value: 'kyrie ir' } })), S.view.find === 'kyrie ir'));
   lsn('input').forEach(f => f({ target: { dataset: { find: '' }, value: '' }, isComposing: false }));
   await new Promise(r => setTimeout(r, 40));
-  check('…emptied, the panel goes back to where you were', S.view.find === '' && ui.body.scrollTop === 300 && /Props \(6\)/.test(ui.body.innerHTML), ui.body.scrollTop);
+  check('…emptied, the panel goes back to where you were', S.view.find === '' && ui.body.scrollTop === 300 && new RegExp(`Props \\(${NP}\\)`).test(ui.body.innerHTML), ui.body.scrollTop);
   check('a key typed into any other field does nothing here (only the find box is listened to)', (lsn('input').forEach(f => f({ target: { dataset: { set: 'model' }, value: 'x' } })), S.view.find === ''));
   done();
 })();

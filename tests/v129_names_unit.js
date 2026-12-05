@@ -145,7 +145,7 @@ const reading = full => {
   } };
 };
 const game = { id: 7, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'IND', name: 'Pacers' }, homeTeam: { key: 'CLE', name: 'Cavaliers' }, period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() };
-const show = (rec, tab) => { Object.assign(S.cur, { sport: 'nba', key: 'nba:7', gameId: 7, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.tab = tab; S.view.userTab = true; return String(S.predHtml()); };
+const show = (rec, tab) => { Object.assign(S.cur, { sport: 'nba', key: 'nba:7', gameId: 7, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'pre'; S.view.tab = tab; S.view.userTab = true; return String(S.predHtml()); };
 const tileOf = h => txtOf((h.split('<div class="headline">')[1] || '').split('<div class="tabs')[0]);
 const rowsOf = h => [...h.matchAll(/<div class="row (?:e-|s-)[^"]*">([\s\S]*?)<\/div><\/div><\/div>/g)].map(m => txtOf(m[1])).filter(t => !/^\d /.test(t));
 const F = reading(true), Kr = reading(false), F0 = JSON.stringify(F);
@@ -153,7 +153,7 @@ const F = reading(true), Kr = reading(false), F0 = JSON.stringify(F);
   check('the Winner, Spread tiles: the same for both readings ("CLE 66%", "CLE -4.5 64%")', tileOf(hF) === tileOf(hK) && /Winner CLE 66%/.test(tileOf(hF)) && /Spread CLE -4\.5 64%/.test(tileOf(hF)), [tileOf(hF), tileOf(hK)]);
   check('…the summary the same: "CLE should handle IND at home; CLE by 7."', txtOf((hF.split('<div class="lead">')[1] || '').split('</div>')[0]) === 'CLE should handle IND at home; CLE by 7.' && (hF.split('<div class="lead">')[1] || '').split('</div>')[0] === (hK.split('<div class="lead">')[1] || '').split('</div>')[0], txtOf((hF.split('<div class="lead">')[1] || '').split('</div>')[0]));
   const rF = S.sorted(F.pred.team_picks).show.map(t => txtOf(S.teamRow(t))), rK = (S.cur.data = Kr, S.sorted(Kr.pred.team_picks).show.map(t => txtOf(S.teamRow(t))));
-  check('…every pick row the same — market, pick, reason, against and its risk fold ("IND Team Total Under 110.5", "Moneyline · alt IND +9.5")', rF.length === 3 && rF.join('|') === rK.join('|') && rF.some(r => /^IND Team Total Under 110\.5/.test(r)) && rF.some(r => /^Moneyline · alt IND \+9\.5/.test(r) && /Main line IND is a coin flip/.test(r)) && rF.some(r => /CLE's defence holds IND to 108/.test(r) && /IND pushes the pace/.test(r)), rF);
+  check('…every pick row the same — market, pick, reason, against and its risk fold ("IND Team Total Under 110.5", "Moneyline · alt IND +9.5")', rF.length === 3 && rF.join('|') === rK.join('|') && rF.some(r => /^IND Team Total Under 110\.5/.test(r)) && rF.some(r => /^Moneyline · alt IND \+9\.5/.test(r) && /Main line IND is a coin flip/.test(r)) && rF.some(r => /CLE ?'s defence holds IND to 108/.test(r) && /IND pushes the pace/.test(r)), rF);
   S.cur.data = F;
   const hdF = txtOf(S.headHtml()); S.cur.data = Kr; const hdK = txtOf(S.headHtml());
   check('…the head\'s title the same: "CLE 66% · IND 108 - CLE 115"', hdF === hdK && /CLE 66% · IND 108 - CLE 115/.test(hdF), [hdF, hdK]);
@@ -187,7 +187,7 @@ check('nothing stored changes: the reading is as written after every tab was dra
     team_picks: [pick('Spread', n('Heat -6.5', 'MIA -6.5'), { team: 'MIA', c: 70 })], player_props: [],
     player_projections: [{ player: 'Bam Adebayo', team: n('Heat', 'MIA'), stats: [{ stat: 'PTS', value: 20 }] }, { player: 'Paolo Banchero', team: n('Magic', 'ORL'), stats: [{ stat: 'PTS', value: 24 }] }],
     poll_picks: [{ poll: 'Who wins?', pick: n('Heat', 'MIA'), confidence: 64, crowd: n('70% Heat', '70% MIA') }], period_points: [], team_stats: [], market_reads: [], key_factors: [], risks: [] } }; };
-  const showG = (rec, tab) => { Object.assign(S.cur, { sport: 'nba', key: 'nba:8', gameId: 8, game: g2, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.tab = tab; S.view.userTab = true; return String(S.predHtml()); };
+  const showG = (rec, tab) => { Object.assign(S.cur, { sport: 'nba', key: 'nba:8', gameId: 8, game: g2, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'pre'; S.view.tab = tab; S.view.userTab = true; return String(S.predHtml()); };
   const A = rd(true), B = rd(false), A0 = JSON.stringify(A);
   const tA = tileOf(showG(A, 'team')), tB = tileOf(showG(B, 'team'));
   check('ORL @ MIA, one reading with "Heat", one with "MIA": the Winner and Spread tiles the same ("Winner MIA 66% · Spread MIA -6.5 70%")', tA === tB && /Winner MIA 66%/.test(tA) && /Spread MIA -6\.5 70%/.test(tA), [tA, tB]);

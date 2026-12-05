@@ -84,7 +84,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const w1 = await txt('.wait');
   check('a game 3 h away is read deep: the wait screen says so and lists the stages, Real\'s data being read with its reads counted', /Deep pre-game reading — the game starts in (2 h 5\d min|3 h)( \d+ min)?, so the panel takes its time\./.test(w1) && /● Real's data · \d+:\d\d/.test(w1)
     && /○ Claude reads the game \(no odds\)/.test(w1) && /○ Checking the reading's numbers against each other/.test(w1) && /○ Picks against the lines/.test(w1) && /Usually 6–15 minutes/.test(w1), w1.slice(0, 300));
-  check('…Cancel and ⚙ are on the wait screen', !!(await q('.wait ~ .foot [data-act="cancelRead"]')) && !!(await q('.wait ~ .foot [data-act="settings"]')));
+  check('…Cancel and ⚙ are on the wait screen, on top of the panel (1.34)', !!(await q('.wait')) && !!(await q('.foot.ftop [data-act="cancelRead"]')) && !!(await q('.foot.ftop [data-act="settings"]')));
   // 2) Claude reading: Real's data done (time and reads), Claude's clock moving, the streamed KB beside it
   await until(async () => (await gm()).length >= 1);
   const firstClaude = (await gm())[0].t;
@@ -108,7 +108,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const w3 = await txt('.wait');
   check('the reading\'s numbers don\'t agree: "✓ Claude reads the game", then "● Checking the reading\'s numbers against each other" with its clock', /✓ Claude reads the game \(no odds\) · \d+:\d\d/.test(w3) && /● Checking the reading's numbers against each other · \d+:\d\d/.test(w3) && (await gm()).map(x => x.kind).join() === 'read,check', w3.slice(0, 300));
   check('…nothing in the panel\'s words is "undefined", "NaN", "[object Object]" or "null%"', !BAD.test(await look()));
-  await click('.wait ~ .foot [data-act="cancelRead"]'); await sleep(600);
+  await click('.foot.ftop [data-act="cancelRead"]'); await sleep(600);
   const tA = await look();
   check('Cancel during the check: its call aborted, nothing saved, the panel says so, the stages gone', (await p.evaluate(() => window.__aborts)) === 1 && (await saved()).length === 0 && tA.includes(CANCELLED) && !(await q('.wait')) && !(await q('.stages')), { aborts: await p.evaluate(() => window.__aborts), saved: await saved(), t: tA.slice(0, 120) });
   const callsA = (await gm()).length;

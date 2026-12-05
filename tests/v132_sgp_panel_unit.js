@@ -26,8 +26,8 @@ function screen(store = mkStore(), o = {}) {
   const rec = o.rec || PRE;
   Object.assign(X.cur, { sport: rec.sport, key: `${rec.sport}:7`, gameId: 7, game: o.game || GAME0, gameAt: Date.now(), data: rec, preds: o.preds || { pre: rec, live: null, half: null, live2: null }, phase: 'done',
     liveBox: o.box || null, liveTeamBox: o.tb || null, livePeriods: o.per || null, boxAt: Date.now() });
-  X.view.tab = 'team';
-  X.show = tab => { X.view.tab = tab; X.view.userTab = true; return String(X.predHtml()); };
+  X.view.lmode = 'pre'; X.view.tab = 'team';
+  X.show = tab => { X.view.lmode = 'pre'; X.view.tab = tab; X.view.userTab = true; return String(X.predHtml()); };
   return X;
 }
 
@@ -41,7 +41,7 @@ function screen(store = mkStore(), o = {}) {
     check('the intro, word for word', txt.includes('Same-game combos from this reading — every leg is a pick or a line the panel shows, at its own chance. Together counts how the legs move together in the reading\'s own numbers, not their chances multiplied. No odds, no prices.'));
     check('…the filter line while ⚙ "as Kalshi\'s combos list them" is on', txt.includes('Legs as Kalshi\'s combos list them — a side to win or to win by over N, an Over, a player\'s N+, both teams to score. Unders and + spreads: ⚙.'));
     check('…the sections: Best combos · the likeliest at your bar (60%+), Under your bar · the likeliest of each size from 35%', txt.includes('Best combos · the likeliest at your bar (60%+)') && (txt.includes('Under your bar · the likeliest of each size from 35%') || !X.sgpShown(PRE).under.length));
-    check('…Your combo with its hint before any tap', txt.includes('Your combo Tap ＋ on any pick, safer line or the panel\'s own line to build a combo — it\'s kept, followed live and graded.'));
+    check('…Your combo with its hint before any tap', txt.includes('Your combo Tap ＋ on any pick or safer line to build a combo — it\'s kept, followed live and graded.'));
     const card = (hs.split('<div class="best sgp')[2] || '');
     check('…a card: "together" in its grade\'s colour, "alone, multiplied: N% — …" plain, its legs, the ties, the leg most likely to break it, Copy legs · Build from this',
       /· together <b class="g-[a-f]">\d+%<\/b>/.test(card) && /<span class="dim">· alone, multiplied: \d+% — (they move together|they move about independently|they pull apart)<\/span>/.test(card) && /Ties: /.test(strip(card)) && /Most likely to break it: /.test(strip(card)) && /data-act="sgpCopy"/.test(card) && /data-act="sgpFrom"/.test(card), strip(card).slice(0, 400));

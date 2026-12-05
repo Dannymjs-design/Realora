@@ -6,7 +6,7 @@
 // 1.23: an open pick's live line is in numbers — what it has, what it needs, the time left of its own stretch and where it's projected
 // to end, the clock and projection in a span a frame loop runs between reads (nothing ticks here: no requestAnimationFrame) — still no %.
 const { load, check, done } = require('./_script');
-const S = load(['predHtml', 'recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view', 'liveTone', 'confClass', 'gradeOf', 'slippedOf', 'liveOf'], { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
+const S = load(['predHtml', 'recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view', 'liveTone', 'confClass', 'gradeOf', 'slippedOf', 'liveOf', 'sorted'], { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a', ...more });
 const rec = { at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null, model: 'claude-sonnet-5-5', cost: 0.1,
@@ -15,7 +15,7 @@ const rec = { at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'soc
     player_props: [{ player: 'Charles De Ketelaere', market: 'Goals', line: '0.5', pick: 'over', projection: 0.5, confidence: 61, hit_rate: '4/10', hit_src: 'logs', reason: 'r' }],
     player_projections: [], poll_picks: [], key_factors: ['k'], risks: ['r'] } };
 const live = { id: 1, sport: 'soccer', status: 'inprogress', period: 1, timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 0, periodName: 'H1', awayTeamId: 1, homeTeamId: 2 };
-const show = (game, tab = 'team') => { S.cur.data = rec; S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.game = game; S.cur.sport = 'soccer'; S.cur.phase = 'done'; S.view.tab = tab; S.cur.liveBox = [{ player: { firstName: 'Charles', lastName: 'De Ketelaere' }, statValues: [{ label: 'goal', value: 1 }] }, {}, {}, {}]; return S.predHtml(); };
+const show = (game, tab = 'team') => { S.cur.data = rec; S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.game = game; S.cur.sport = 'soccer'; S.cur.phase = 'done'; S.view.lmode = 'pre'; S.view.tab = tab; S.cur.liveBox = [{ player: { firstName: 'Charles', lastName: 'De Ketelaere' }, statValues: [{ label: 'goal', value: 1 }] }, {}, {}, {}]; return S.predHtml(); };
 const text = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const count = (h, re) => (h.match(re) || []).length;
 
@@ -23,7 +23,9 @@ const pre = show(null), now = show(live);
 // ---- every pick is a card with an edge: its grade while open, ✓ / ✗ once settled — and a line in words, never a live %
 const isTop = r => /class="rk"/.test(r.split('<div class="pick">')[0]); // (a top pick's row: its rank comes before the pick)
 const cards = h => h.split('<div class="row').slice(1).filter(r => !isTop(r));
-const rows = cards(now), edge = r => (r.match(/^ ([es]-\w+)"/) || [])[1], confOf = r => +((r.match(/<span class="conf [^"]*">(\d+)%<\/span>/) || [])[1]);
+// (1.34: the cards are grouped — who wins, goals, halves… — so they're read back in the order sorted() shows them, by market)
+const reEsc = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), inOrder = rs => S.sorted(rec.pred.team_picks).show.map(t => rs.find(r => new RegExp(`<span class="dim">${reEsc(t.market)}(?: · alt)?</span>`).test(r))).filter(Boolean);
+const rows = inOrder(cards(now)), edge = r => (r.match(/^ ([es]-\w+)"/) || [])[1], confOf = r => +((r.match(/<span class="conf [^"]*">(\d+)%<\/span>/) || [])[1]);
 // (open: the edge and the number both in the colour of the number's grade band — the number alone, no letter in front of it)
 const gradeEdge = r => edge(r) === 'e-' + S.confClass(confOf(r)).slice(2) && r.includes(`<span class="conf ${S.confClass(confOf(r))}">${confOf(r)}%</span>`);
 check('the colour is the American grade band, the letter never shown: 90+ g-a, 80s g-b, 70s g-c, 60s g-d, under 60 g-f (gradeOf still names the band: 80 → B-, 78 → C+, 72 → C-)', [97, 90, 89, 80, 79, 70, 69, 60, 59, 0].map(S.confClass).join() === 'g-a,g-a,g-b,g-b,g-c,g-c,g-d,g-d,g-f,g-f' && [80, 78, 72, 52].map(S.gradeOf).join() === 'B-,C+,C-,F', [97, 90, 89, 80, 79, 70, 69, 60, 59, 0].map(c => `${c} ${S.confClass(c)}`).join(' · '));
@@ -90,7 +92,7 @@ check('the header keeps its pin', /data-act="pin"/.test(S.headHtml()));
 // ---- light
 check('the stylesheet is plain CSS: nothing to download, nothing that runs', !/url\(|@import|@font-face|https?:|expression\(/i.test(S.CSS));
 const meterCss = (S.CSS.match(/[^{}]*\.meter\b[^{}]*\{[^}]*\}|\/\*[^*]*\bmeter\b[^*]*\*\//g) || []);
-check('…and small (1.24 added the risk fold and the players\' props, 1.29 the calm band\'s gauge, 1.29.1 the card that reads a point of the gauge, 1.30 the find box, 1.32 the combos: under 20 500)', S.CSS.length < 20500, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
+check('…and small (1.24 added the risk fold and the players\' props, 1.29 the calm band\'s gauge, 1.29.1 the card that reads a point of the gauge, 1.30 the find box, 1.32 the combos, 1.34 the Live board, the groups and the colour-coded words: under 23 500)', S.CSS.length < 23500, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
 check('…and nothing in it for the meter 1.22 took away', !meterCss.length, meterCss.map(x => x.trim().slice(0, 60)).join(' | '));
 check('animation is limited to three small pulses / a spinner, and respects "reduce motion"', count(S.CSS, /@keyframes/g) <= 2 && /prefers-reduced-motion/.test(S.CSS));
 done();

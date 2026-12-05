@@ -24,7 +24,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const NAMES = ['run', 'cur', 'view', 'settings', 'wrappedFetch', 'liveCheck', 'lateNoAuto', 'nearHalf', 'halfCovered', 'realHalf', 'pastHalfway', 'watchMode', 'headHtml', 'predHtml',
-  'movedSince', 'edgeSummary', 'readSettled', 'genView', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool', 'withRefs', 'genHtml', 'halfFracOf'];
+  'movedSince', 'edgeSummary', 'readSettled', 'genView', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool', 'withRefs', 'cardsHtml', 'halfFracOf'];
 const BASE = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true } };
 
 // ---- NHL: BOS @ TOR
@@ -249,7 +249,7 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
       T.map(t => [`${t.market} ${t.pick}`, t.read_settled || '-']));
     check('…and keep everything they were made with: still in the reading, their confidence and live0 as made, the moment unchanged (2-1)',
       T.length >= 4 && +by('Total Goals Over 4.5').confidence > 0 && Number.isFinite(+by('Total Goals Over 4.5').live0) && rec.live.away === 2 && rec.live.home === 1, T.map(t => [t.market, t.pick, t.confidence, t.live0]));
-    S.R.cur.data = rec; S.R.cur.preds = S.R.cur.preds || {}; S.R.cur.phase = 'done'; S.R.view.tab = 'team';
+    S.R.cur.data = rec; S.R.cur.preds = S.R.cur.preds || {}; S.R.cur.phase = 'done'; S.R.view.lmode = 'pre'; S.R.view.tab = 'team';
     const tp = S.R.topPicks(rec.pred).map(x => `${x.t.market} ${x.alt ? x.t.alt_pick : x.t.pick}`);
     check('…left out of Top picks', !tp.some(x => /Over 4\.5|BOS Team Total Over 2\.5/.test(x)) && tp.length >= 1, tp);
     const bp = S.R.boardPool([{ rec }]).map(x => `${x.t.market} ${x.alt ? x.t.alt_pick : x.t.pick}`);
@@ -295,7 +295,7 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
       gen2.team.length === 1 && gen2.team[0].alt_pick === 'Under 5.5' && gen2.team[0].read_settled === 'lost' && gen2.settledInRead === 1, { lines: gen2.team.map(t => [t.pick, t.alt_pick, t.read_settled || '-']), settledInRead: gen2.settledInRead });
     const rg = { at: 5, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, live: { away: 2, home: 1, period: '2nd', pnum: 2, clock: '12:00' }, fracRaw: 0.6, frac: 0.6, bar: 60, pred: p3, gen: gen2 };
     Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rg, preds: { pre: null, live: rg, half: null, live2: null }, phase: 'done', liveBox: [], livePeriods: [] });
-    const gh = txt(R.genHtml(rg, false));
+    const gh = txt(R.cardsHtml(rg, false, [], null, new Map()));
     check('…its card says the main line lost while the reading was being made — not "a coin flip"', /Main line Under 4\.5 lost while this reading was being made \(52%\)/.test(gh) && !/Main line Under 4\.5 is a coin flip/.test(gh), gh.slice(0, 300));
     const gen3 = { v: 1, team: [{ gen: 1, market: 'Total Goals', pick: 'Under 4.5', confidence: 66, team: 'game', counts: 'score', alt_pick: 'Under 5.5', alt_confidence: 78, reason: 'r' }], props: [] };
     R.readSettled(JSON.parse(JSON.stringify(p3)), gen3, { recNow: { ...recNow, pred: p3 }, gameNow: g0, now: g0, readAt: 1000, data: { stats: nhlBox(2, 1) }, lend: fn => fn() });
@@ -311,7 +311,7 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     const rec = mk();
     const wr = R.withRefs(rec.pred).team_picks[0];
     check('review: withRefs keeps read_settled / alt_read_settled out of what the review is given (the panel\'s own won / lost)', !('read_settled' in wr) && !('alt_read_settled' in wr) && wr.ref === 'T1', wr);
-    Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', game: nhl(4, 1, 2, 9, 20), liveBox: [], livePeriods: nhlBox(4, 1).gameBoxScore.periods }); R.view.tab = 'team';
+    Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', game: nhl(4, 1, 2, 9, 20), liveBox: [], livePeriods: nhlBox(4, 1).gameBoxScore.periods }); R.view.lmode = 'pre'; R.view.tab = 'team';
     const tp1 = R.topPicks(rec.pred, 5, rec).map(x => `${x.t.market} ${x.t.pick}`), l1 = (txt(R.predHtml()).match(/\d picks? w[^.]*settled while[^.]*\./) || [''])[0];
     R.cur.game = nhl(2, 1, 2, 8, 0); R.cur.livePeriods = nhlBox(2, 1).gameBoxScore.periods; // (Real took both goals back: 2-1 at 8:00)
     const tp2 = R.topPicks(rec.pred, 5, rec).map(x => `${x.t.market} ${x.t.pick}`), body2 = txt(R.predHtml()), l2 = (body2.match(/\d picks? w[^.]*settled while[^.]*\./) || [''])[0], tot2 = (body2.match(/Total (coin flip|[✓✗]? ?(Over|Under) [\d.]+ \d+%)/) || [''])[0];
@@ -330,7 +330,7 @@ const nhlTab = (lightAt, more = {}) => tab({ id: 501, sport: 'nhl', reading: NHL
     const S = tab({ id: 501, sport: 'nhl', lightAt: () => ({}) }), R = S.R;
     const rec = { at: 1, kind: 'live', sport: 'nhl', label: 'BOS @ TOR', names: NAMES_NHL, live: { away: 2, home: 1, period: '2nd', pnum: 2, clock: '12:00' }, fracRaw: 0.6, frac: 0.6, bar: 60,
       pred: { winner: { team: 'BOS', win_probability: 70, projected_score: 'BOS 4 - TOR 3' }, projected_points: { away: 3.6, home: 2.6 }, period_points: [], team_picks: [{ market: 'Total Goals', pick: 'Over 4.5', confidence: 66, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
-    Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', game: nhl(4, 1, 2, 9, 20), liveBox: [], livePeriods: nhlBox(4, 1).gameBoxScore.periods }); R.view.tab = 'team';
+    Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', game: nhl(4, 1, 2, 9, 20), liveBox: [], livePeriods: nhlBox(4, 1).gameBoxScore.periods }); R.view.lmode = 'pre'; R.view.tab = 'team';
     const t = (txt(R.predHtml()).match(/Total ✓ Over 4\.5 66%/) || [''])[0];
     check('the Total tile shows ✓ once its pick is settled while the game is still on (as the cards and Top picks do)', !!t, t || txt(R.predHtml()).slice(0, 200));
   }

@@ -75,7 +75,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   // winnerShown in every state, and the Winner tile and the head with it
   const nbaNames = { a: ['MIL', 'Milwaukee', 'Bucks'], h: ['CHI', 'Chicago', 'Bulls'] };
   const nbaGame = { id: 9, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'MIL', name: 'Bucks' }, homeTeam: { key: 'CHI', name: 'Bulls' }, period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() };
-  const showRec = (rec, game = nbaGame, tab = 'team') => { Object.assign(S.cur, { sport: rec.sport, key: `${rec.sport}:9`, gameId: 9, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.tab = tab; return String(S.predHtml()); };
+  const showRec = (rec, game = nbaGame, tab = 'team') => { Object.assign(S.cur, { sport: rec.sport, key: `${rec.sport}:9`, gameId: 9, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'pre'; S.view.tab = tab; return String(S.predHtml()); };
   const tileOf = h => (h.split('<div class="tile">')[1] || '').split('</div></div>')[0];
   const recOf = (pred, sport = 'nba', names = nbaNames, extra = {}) => ({ at: Date.now() - 60000, ver: 'test', kind: 'pre', sport, label: 'MIL @ CHI', names, bar: 60, frac: 1, fracRaw: 1, live: null, pred, ...extra });
   const red = win('nba', 'MIL', 'CHI', 113, 118, 'h', 55);
@@ -134,7 +134,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   const pred = mkPred(), G = genFor(pred);
   const all = [...G.team.map(t => [t, false]), ...G.props.map(t => [t, true])];
   check('genLines: { v, bar, rf, team, props } in Claude\'s pick shapes plus gen: 1 — team lines (the score\'s and the team numbers\') and props', G.v === 1 && G.bar === 60 && Number.isFinite(G.rf) && G.team.length >= 8 && G.props.length >= 5 && all.every(([t]) => t.gen === 1), { team: G.team.length, props: G.props.length });
-  check('…every line has its pick, a chance of at least 50 (1–99), a projection, its reason and where it comes from — and no risk / risk_clear (never a live % in the fold)', all.every(([t, p]) => (p ? t.player && t.market && Number.isFinite(+t.line) && /^(over|under)$/.test(t.pick) : t.market && t.pick && t.team && t.counts) && t.confidence >= 50 && t.confidence <= 99 && Number.isFinite(+t.projection) && t.reason && /^The panel's own line from the projection: /.test(t.against) && !('risk' in t) && !('risk_clear' in t)) && !/NaN|undefined|null%/.test(JSON.stringify(G)));
+  check('…every line has its pick, a chance of at least 50 (1–99), a projection, its reason and where it comes from — and no risk / risk_clear (never a live % in the fold)', all.every(([t, p]) => (p ? t.player && t.market && Number.isFinite(+t.line) && /^(over|under)$/.test(t.pick) : t.market && t.pick && t.team && t.counts) && t.confidence >= 50 && t.confidence <= 99 && Number.isFinite(+t.projection) && t.reason && /^From the projection: /.test(t.against) && !('risk' in t) && !('risk_clear' in t)) && !/NaN|undefined|null%/.test(JSON.stringify(G)));
   const byM = m => G.team.find(t => t.market === m);
   check('the score\'s lines: the game total, each side\'s total, the 1st half\'s total (period_points Q1 + Q2) — priced by the tracker\'s score maths at the reading\'s moment', ['Total Points', 'IND Team Total', 'CLE Team Total', '1st Half Total'].every(byM) && Math.abs(byM('Total Points').projection - 222.6) < 0.01 && byM('1st Half Total').projection === 112, G.team.map(t => `${t.market}: ${t.pick} ${t.confidence}`).join(' · '));
   check('…the spread is left out: Claude has it (Spread CHI… CLE -5.5) — the same question, any line or side', !G.team.some(t => /spread/i.test(t.market)), G.team.map(t => t.market));
@@ -233,26 +233,26 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     check('📈: one line for the panel\'s own lines — apart from Claude\'s, not fed to the readings', new RegExp(`The panel's own lines \\(from the readings' projections, graded by the script — kept apart from Claude's picks and not fed to the readings\\): before the game ${tal.w}-${tal.l}`).test(rh) && !/NaN|undefined/.test(rh), (rh.match(/The panel's own lines[^.]{0,200}/) || [''])[0]);
     // the Results tab
     const gRec = { ...rec, graded: { at: Date.now(), picks: [], projections: [], misses: [], summary: 's', tables: null, gen: tal, wins: 0, losses: 0, shown: { bar: 60, wins: 0, losses: 0 }, final: { away: 104, home: 118 } } };
-    Object.assign(S.cur, { data: gRec, preds: { pre: gRec, live: null, half: null, live2: null } }); S.view.tab = 'results'; S.view.userTab = false;
+    Object.assign(S.cur, { data: gRec, preds: { pre: gRec, live: null, half: null, live2: null } }); S.view.lmode = 'pre'; S.view.tab = 'results'; S.view.userTab = false;
     const res = String(S.predHtml());
-    check('Results: "The panel\'s own lines: W-L" — graded by the script on Real\'s final box; not Claude\'s picks', new RegExp(`The panel's own lines: ${tal.w}-${tal.l}`).test(txtOf(res)) && /not Claude's picks/.test(txtOf(res)), (txtOf(res).match(/The panel's own lines[^—]{0,60}/) || [''])[0]);
+    check('Results: "Lines from the reading\'s numbers: W-L" (1.34: never called the panel\'s) — graded by the script on Real\'s final box; not Claude\'s picks', new RegExp(`Lines from the reading's numbers: ${tal.w}-${tal.l}`).test(txtOf(res)) && /not Claude's picks/.test(txtOf(res)), (txtOf(res).match(/Lines from the reading's numbers[^—]{0,60}/) || [''])[0]);
     S.view.userTab = true; }
 
-  // the panel: after Claude's cards, the badge, the caps and "and N more", no NaN — and nowhere else
+  // the panel (1.34): among Claude's cards, no badge nor heading, the caps and "and N more", no NaN — and nowhere else
   { const big = mkPred(); big.player_projections = Array.from({ length: 14 }, (_, i) => ({ player: `Player${String.fromCharCode(65 + i)} Test${i}`, team: i % 2 ? 'CLE' : 'IND', stats: [{ stat: 'PTS', value: 12 + i, low: 6 + i, high: 20 + i }, { stat: 'REB', value: 4 + (i % 5), low: 1, high: 9 + (i % 5) }, { stat: 'AST', value: 2.5 + (i % 3), low: 0, high: 7 }] }));
     const gb = genFor(big), rec = recOf(big, 'nba', names, { gen: gb, label: 'IND @ CLE' });
-    const show = tab => { Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.tab = tab; return String(S.predHtml()); };
+    const show = tab => { Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'pre'; S.view.tab = tab; return String(S.predHtml()); };
     const ht = show('team'), hp = show('props'), shownP = S.sorted(gb.props).show.length, shownT = S.sorted(gb.team).show.length;
-    const sec = h => h.slice(h.indexOf("The panel's own lines"));
-    check('Team picks: after Claude\'s cards, "The panel\'s own lines · from this reading\'s projections — not Claude\'s picks; no odds", each row with a "panel\'s line" badge', /The panel's own lines <span class="dim"[^>]*>· from this reading's projections — not Claude's picks; no odds<\/span>/.test(ht) && ht.indexOf("The panel's own lines") > ht.indexOf('CLE -5.5') && (sec(ht).match(/<span class="badge2">panel's line<\/span>/g) || []).length === Math.min(12, shownT) && !odd(ht), { shownT });
-    check('Props: the same, capped at 20 with "and N more" (opening in place)', (sec(hp).match(/<span class="badge2">panel's line<\/span>/g) || []).length === Math.min(20, shownP) && (shownP <= 20 || new RegExp(`data-act="genall" data-k="props" aria-expanded="false">and ${shownP - 20} more</button>`).test(hp)) && !odd(hp), { shownP });
+    const genN = h => (h.match(/<div class="row[^"]*" data-gen="1">/g) || []).length;
+    check('Team picks (1.34): the lines from the reading\'s numbers are cards among Claude\'s — no "panel\'s line" badge, no heading of their own, 12 at most', !/panel's/.test(ht) && genN(ht) === Math.min(12, shownT) && /CLE -5\.5/.test(ht) && !odd(ht), { shownT, n: genN(ht) });
+    check('Props: the same, capped at 20 with "and N more lines from this reading\'s numbers" (opening in place)', genN(hp) === Math.min(20, shownP) && (shownP <= 20 || new RegExp(`data-act="genall" data-k="props" aria-expanded="false">and ${shownP - 20} more lines from this reading's numbers</button>`).test(hp)) && !odd(hp), { shownP, n: genN(hp) });
     S.onClick({ target: { closest: () => ({ dataset: { act: 'genall', k: 'props' }, closest: () => null }) } });
     const hp2 = show('props');
-    check('…a click opens the rest (every shown line, "Show fewer")', (sec(hp2).match(/<span class="badge2">panel's line<\/span>/g) || []).length === shownP && /data-act="genall" data-k="props" aria-expanded="true">Show fewer<\/button>/.test(hp2), shownP);
+    check('…a click opens the rest (every shown line, "Show fewer")', genN(hp2) === shownP && /data-act="genall" data-k="props" aria-expanded="true">Show fewer<\/button>/.test(hp2), shownP);
     S.view.genAll.clear();
-    check('…the Props tab\'s count is Claude\'s only, no generated row in Top picks', new RegExp(`Props \\(${S.sorted(big.player_props).show.length}\\)`).test(ht) && !/class="rk"[^]*?panel's line/.test(ht.split("The panel's own lines")[0]));
-    const card = sec(ht).split('<div class="row').find(r => /badge2">panel's line/.test(r)) || '';
-    check('…a generated card is Claude\'s card: its line, the number in its grade\'s colour, the safer line note — and its fold says where it comes from, no chance in it', /<span class="conf g-[a-f]">\d+%<\/span>/.test(card) && /<b>Where it comes from<\/b>/.test(card) && /The panel's own line from the projection: /.test(card) && !/that it doesn't happen/.test(card), txtOf(card).slice(0, 200)); }
+    check('…the Props tab\'s count is every card it draws — Claude\'s and the lines from the reading\'s numbers (1.34 review) — and no generated row in Top picks', new RegExp(`Props \\(${S.sorted(big.player_props).show.length + shownP}\\)`).test(ht) && !/class="rk"[^]*?data-gen/.test(ht.split('<div class="cat">')[0]), (ht.match(/Props \([^)]*\)/) || [''])[0]);
+    const card = ht.split('<div class="row').find(r => /^[^>]*data-gen="1"/.test(r)) || '';
+    check('…a generated card is Claude\'s card: its line, the number in its grade\'s colour, the safer line note — and its fold says where it comes from, no chance in it', /<span class="conf g-[a-f]">\d+%<\/span>/.test(card) && /<b>Where it comes from<\/b>/.test(card) && /From the projection: /.test(card) && !/that it doesn't happen/.test(card), txtOf(card).slice(0, 200)); }
 
   // one /stats a minute: the live check reads the box for the generated lines too (Claude gave no props), and only once
   { const urls = [], liveG = { ...game, status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 12, homeTeamScore: 14 };
@@ -265,7 +265,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
       const p0 = { ...mkPred(), team_picks: [{ market: 'Total Points', pick: 'Under 230.5', confidence: 66, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] };
       const rec = recOf(p0, 'nba', names, withGen ? { gen: G, label: 'IND @ CLE' } : { label: 'IND @ CLE' });
       Object.assign(Q.cur, { watch: { id: 77, sport: 'nba' }, key: 'nba:77', sport: 'nba', data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', game: liveG, gameAt: Date.now() - 70000, liveTeamBox: null, liveBox: [] });
-      Q.view.tab = 'team'; Q.view.open = true;
+      Q.view.lmode = 'pre'; Q.view.tab = 'team'; Q.view.open = true;
       await Q.liveCheck();
       const n = urls.filter(u => /\/games\/77\/sport\/nba\/stats$/.test(u)).length;
       check(`the live check with ${withGen ? 'only the panel\'s own lines to follow (Claude gave no props or team numbers): one /stats' : 'nothing that needs the box: no /stats'} — GET only`, n === (withGen ? 1 : 0) && urls.every(u => /^GET /.test(u)), urls);
@@ -348,7 +348,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
         team_picks: [ml('Moneyline', 'CHI', 55, { alt_pick: 'CHI +6.5', alt_confidence: 77 }), ml('Spread', 'CHI -2.5', 52, { alt_pick: 'CHI +3.5', alt_confidence: 72 }), ml('Total Points', 'Over 228.5', 62, { team: 'game' })] };
       R.tagBets(p, NB, 'nba');
       const rec = { at: Date.now() - 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'MIL @ CHI', names: NB, bar: 60, frac: 1, fracRaw: 1, live: null, pred: p };
-      Object.assign(R.cur, { sport: 'nba', key: 'nba:9', gameId: 9, game: { id: 9, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, period: 0, awayTeamScore: 0, homeTeamScore: 0 }, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); R.view.tab = 'team';
+      Object.assign(R.cur, { sport: 'nba', key: 'nba:9', gameId: 9, game: { id: 9, sport: 'nba', status: 'scheduled', awayTeamId: 1, homeTeamId: 2, period: 0, awayTeamScore: 0, homeTeamScore: 0 }, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); R.view.lmode = 'pre'; R.view.tab = 'team';
       const h = String(R.predHtml()), tiles = txtOf(h.slice(h.indexOf('<div class="tile">'), h.indexOf('<div class="tile">') + 1400)), S = R.sorted(p.team_picks);
       check('review: Claude\'s Moneyline CHI with its + handicap (CHI +6.5 77) folds the Spread\'s rung (CHI +3.5 72) — the row that holds its bet is the Winner tile\'s (1.28 final: no Spread tile repeats it — one row per bet)', S.folded.some(f => /Spread/.test(f.t.market) && f.why === 'rung') && /Winner CHI \+6\.5 77%/.test(tiles) && !/Spread CHI/.test(tiles) && /Total Over 228\.5 62%/.test(tiles), tiles.slice(0, 200));
       check('…PICKS_SYSTEM: a who-wins safer line is left "" when the spread pick already gives that side a + line (one row per bet)', /who-wins pick under the bar[^]{0,300}?else a \+ handicap [^]{0,40}? — but "" when your spread \/ handicap pick already gives that side a \+ line \(one row per bet/.test(R.PICKS_SYSTEM)); }

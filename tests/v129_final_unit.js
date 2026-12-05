@@ -148,7 +148,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
 
   // ── 3. the panel's own lines a goal settled while the reading was made: marked, hidden, back after a take-back, graded ───────────────────
   await sec("3. the panel's own lines a goal settled while the reading was made: marked, hidden, back after a take-back, graded", async () => {
-    const R = load(['readSettled', 'cur', 'genHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine'], { settings: { minConf: 60, learn: false } }, { ...FILE, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }) });
+    const R = load(['readSettled', 'cur', 'cardsHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine'], { settings: { minConf: 60, learn: false } }, { ...FILE, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }) });
     const BOS = { id: 1, key: 'BOS', name: 'Bruins' }, TOR = { id: 2, key: 'TOR', name: 'Maple Leafs' };
     const nhl = (a, h, period, min, sec = 0, status = 'inprogress') => ({ id: 501, sport: 'nhl', season: 2026, status, isClosed: status === 'final', awayTeamId: 1, homeTeamId: 2, awayTeam: BOS, homeTeam: TOR,
       dateTime: new Date(Date.now() - 90 * 60000).toISOString(), period, periodName: ['', '1st', '2nd', '3rd'][period], timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h });
@@ -160,17 +160,17 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     Object.assign(R.cur, { key: 'nhl:501', sport: 'nhl', watch: { id: 501, sport: 'nhl' }, game: nhl(4, 1, 3, 13, 30), gameAt: 2000, boxAt: 0, liveBox: [], livePeriods: [] }); // (a BOS goal heard while Claude read)
     R.readSettled(pred, gen, { recNow: rec, gameNow: g0, now: g0, readAt: 1000, data: { stats: box() }, lend: fn => fn() });
     Object.assign(R.cur, { data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done' });
-    const held = txt(R.genHtml(rec, false));
+    const held = txt(R.cardsHtml(rec, false, [], null, new Map()));
     check('3. a panel line the newer score settled (Over 4.5 at 4-1) is kept in the reading, marked — and not shown while the mark holds', gen.team.length === 1 && gen.team[0].alt_read_settled === 'won' && gen.team[0].alt_pick === 'Over 4.5' && !/Over 4\.5/.test(held), { kept: gen.team.map(t => [t.pick, t.alt_pick, t.alt_read_settled || '-']), held: held.slice(0, 120) });
     R.storeGame(nhl(4, 1, 3, 13, 0), 3000); R.storeGame(nhl(3, 1, 3, 13, 40), 4000); // (Real's store takes the goal back)
-    const back = txt(R.genHtml(rec, false));
+    const back = txt(R.cardsHtml(rec, false, [], null, new Map()));
     check('…Real\'s store takes the goal back (3-1): the line is shown again, open', R.cur.game.awayTeamScore === 3 && /Over 4\.5 75%/.test(back) && /Live: 4 so far, needs 1 more/.test(back), back.slice(0, 200));
     const gr = R.gradeGen(rec, 'nhl', nhl(3, 1, 3, 0, 0, 'final'), box(), true);
     check('…and graded at the final like any line shown (3-1: Over 4.5 lost)', gr && gr.rows && gr.rows.length === 1 && gr.rows[0].done === 'lost' && gr.rows[0].shown === 1, gr);
     // round 2: the line given back ends the other way (Over 4.5 lost at 3-1) — shown with its ✗ at the final, as the Results line counts it
     R.storeGame(nhl(3, 1, 3, 0, 0, 'final'), 5000); R.cur.game = nhl(3, 1, 3, 0, 0, 'final');
-    const fin = txt(R.genHtml(rec, false)), tally = R.genTally(gr);
-    check('…round 2: at the 3-1 final the line reopened by the take-back and lost is on the tab with its ✗ — the tab shows the lines the Results line counts', /✗ panel's line Total Goals · alt Over 4\.5/.test(fin) && /finished on 4 → lost/.test(fin) && tally.w + tally.l === (fin.match(/panel's line/g) || []).length, { tally, fin: fin.slice(0, 300) });
+    const fin = txt(R.cardsHtml(rec, false, [], null, new Map())), tally = R.genTally(gr);
+    check('…round 2: at the 3-1 final the line reopened by the take-back and lost is on the tab with its ✗ — the tab shows the lines the Results line counts', /✗ Total Goals · alt Over 4\.5/.test(fin) && /finished on 4 → lost/.test(fin) && tally.w + tally.l === (R.cardsHtml(rec, false, [], null, new Map()).match(/data-gen="1"/g) || []).length, { tally, fin: fin.slice(0, 300) });
     check('…and a mark the final went against no longer holds: no "won while this reading was being made" for a line that lost', R.rsLine(gen.team[0], false, true, rec) === false, R.rsLine(gen.team[0], false, true, rec));
     const gen2 = JSON.parse(JSON.stringify(gen)); delete gen2.settledInRead; gen2.team[0].alt_read_settled = 'won';
     const gr2 = R.gradeGen({ ...rec, gen: gen2 }, 'nhl', nhl(5, 1, 3, 0, 0, 'final'), box(), true);
@@ -188,7 +188,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
     // a reading made at 3-1 with 15:00 left; a BOS goal heard while Claude read (4-1 at 13:30) settles Claude's Over 4.5 and the panel's alt Over 4.5
     const tab = async (o = {}) => {
-      const store = {}, R = load(['readSettled', 'cur', 'view', 'genHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack', 'setUi(v) { ui = v; }'], store,
+      const store = {}, R = load(['readSettled', 'cur', 'view', 'cardsHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack', 'setUi(v) { ui = v; }'], store,
         { ...FILE, fetch, setTimeout: fn => setTimeout(fn, 0), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, ...o });
       Object.assign(store, { settings: { minConf: 60, learn: false, auto: false, apiKey: 'sk-ant-test' } });
       await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a read: the panel can read)
@@ -209,9 +209,9 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       R.storeGame(nhl(4, 1, 3, 13, 10)); R.storeGame(nhl(3, 1, 3, 13, 40)); // (Real's store: the goal taken back, its clock put back)
       check('…Real\'s store takes the goal back (3-1): both marks let go — on screen and in the saved reading (one write)', R.cur.game.awayTeamScore === 3 && marks(rec) === '-/-' && marks(store[KEY]) === '-/-' && R.rsBack.key === 'nhl:501', { mem: marks(rec), saved: marks(store[KEY]) });
       R.storeGame(nhl(4, 1, 3, 6, 0)); st.game = nhl(4, 1, 3, 6, 0); // (a real BOS goal later: 4-1 — the same way the lines were marked)
-      const tabTxt = txt(R.genHtml(rec, false));
+      const tabTxt = txt(R.cardsHtml(rec, false, [], null, new Map()));
       check('…a later real goal (4-1) wins the reopened lines the way they were marked: the panel\'s line stays on the tab with its ✓, Claude\'s pick stays in Top picks, and no "settled while this reading was being made"',
-        /✓ panel's line Total Goals · alt Over 4\.5/.test(tabTxt) && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec), { tab: tabTxt.slice(0, 220), top: R.topPicks(pred, 5, rec).map(x => x.t.pick) });
+        /✓ Total Goals · alt Over 4\.5/.test(tabTxt) && R.topPicks(pred, 5, rec).some(x => x.t.pick === 'Over 4.5') && !R.readSettledHtml(pred.team_picks, false, rec), { tab: tabTxt.slice(0, 220), top: R.topPicks(pred, 5, rec).map(x => x.t.pick) });
       const fin = nhl(4, 1, 3, 0, 0, 'final'), gr = R.gradeGen(store[KEY], 'nhl', fin, box(1), true), tal = gr ? R.genTally(gr) : null;
       check('…and at the 4-1 final the saved reading grades it (won) beside the never-marked TOR Under 2.5 — the Results line counts the line the tab showed', !!gr && gr.rows.length === 2 && gr.rows.every(r => r.done === 'won') && tal.w === 2, gr); }
     { // a read going down while Real's live store still has the goal is no take-back (a /light a moment behind the store)
