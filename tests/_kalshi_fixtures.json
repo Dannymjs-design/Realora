@@ -1,0 +1,1203 @@
+{
+ "note": "MADE-UP answers in the shape of Kalshi's public API for tests/v1292_kalshi_unit.js — no Kalshi answer is kept in the project: every id ('f1c7…'), title, team, start, clock, score, stamp, time and text here is invented, written by hand; the keys the panel never reads (tickers, a price, last_play's text…) carry fake values for the field firewall to catch. One made-up NCAA women's game (Harborview at Ridgeline, 3rd quarter) polled every ~2 s with two slow gaps — repeats, every change, two corrections a second back, a score Kalshi shows first — plus halftime, a feed that can't be dated, a feed with its own running flag, a delayed answer, a price-field answer, and 429 / 403 / 404.",
+ "lists": {
+  "NBA": [
+   {
+    "id": "f1c70000-0000-4000-8000-000000000101",
+    "type": "basketball_game",
+    "title": "CHI Bulls at MIA Heat",
+    "start_date": "2026-11-22T00:30:00Z",
+    "details": {
+     "league": "NBA",
+     "main_game_event_ticker": "FAKE-TICKER-101",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009101",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009601",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-101"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-101"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000102",
+    "type": "basketball_game",
+    "title": "NY Knicks at TOR Raptors",
+    "start_date": "2026-11-22T00:30:00Z",
+    "details": {
+     "league": "NBA",
+     "main_game_event_ticker": "FAKE-TICKER-102",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009102",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009602",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-102"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-102"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000103",
+    "type": "basketball_game",
+    "title": "SA Spurs at MEM Grizzlies",
+    "start_date": "2026-11-22T01:00:00Z",
+    "details": {
+     "league": "NBA",
+     "main_game_event_ticker": "FAKE-TICKER-103",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009103",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009603",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-103"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-103"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000104",
+    "type": "basketball_game",
+    "title": "LA Clippers at UTA Jazz",
+    "start_date": "2026-11-22T03:00:00Z",
+    "details": {
+     "league": "NBA",
+     "main_game_event_ticker": "FAKE-TICKER-104",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009104",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009604",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-104"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-104"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000105",
+    "type": "basketball_game",
+    "title": "LA Lakers at DEN Nuggets",
+    "start_date": "2026-11-22T03:00:00Z",
+    "details": {
+     "league": "NBA",
+     "main_game_event_ticker": "FAKE-TICKER-105",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009105",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009605",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-105"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-105"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   }
+  ],
+  "NCAAWB": [
+   {
+    "id": "f1c70000-0000-4000-8000-000000000201",
+    "type": "basketball_game",
+    "title": "Harborview at Ridgeline",
+    "start_date": "2026-11-21T19:00:00Z",
+    "details": {
+     "league": "NCAAWB",
+     "main_game_event_ticker": "FAKE-TICKER-201",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009201",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009701",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-201"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-201"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000202",
+    "type": "basketball_game",
+    "title": "Eastmoor St. at Kingsport",
+    "start_date": "2026-11-21T19:00:00Z",
+    "details": {
+     "league": "NCAAWB",
+     "main_game_event_ticker": "FAKE-TICKER-202",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009202",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009702",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-202"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-202"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000203",
+    "type": "basketball_game",
+    "title": "Pinecrest at Lakemont",
+    "start_date": "2026-11-21T21:00:00Z",
+    "details": {
+     "league": "NCAAWB",
+     "main_game_event_ticker": "FAKE-TICKER-203",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009203",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009703",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-203"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-203"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000204",
+    "type": "basketball_game",
+    "title": "Fairhaven at Northfield",
+    "start_date": "2026-11-21T23:30:00Z",
+    "details": {
+     "league": "NCAAWB",
+     "main_game_event_ticker": "FAKE-TICKER-204",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009204",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009704",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-204"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-204"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000205",
+    "type": "basketball_game",
+    "title": "Riverton at Saint Cedric",
+    "start_date": "2026-11-22T00:00:00Z",
+    "details": {
+     "league": "NCAAWB",
+     "main_game_event_ticker": "FAKE-TICKER-205",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009205",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009705",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-205"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-205"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000206",
+    "type": "basketball_game",
+    "title": "Westbrook at Oakdale",
+    "start_date": "2026-11-22T01:00:00Z",
+    "details": {
+     "league": "NCAAWB",
+     "main_game_event_ticker": "FAKE-TICKER-206",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009206",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009706",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-206"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-206"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   }
+  ],
+  "NCAAMB": [
+   {
+    "id": "f1c70000-0000-4000-8000-000000000301",
+    "type": "basketball_game",
+    "title": "Westbrook at Harborview",
+    "start_date": "2026-11-22T20:00:00Z",
+    "details": {
+     "league": "NCAAMB",
+     "main_game_event_ticker": "FAKE-TICKER-301",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009301",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009801",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-301"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-301"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000302",
+    "type": "basketball_game",
+    "title": "Ridgeline at Pinecrest",
+    "start_date": "2026-11-21T22:00:00Z",
+    "details": {
+     "league": "NCAAMB",
+     "main_game_event_ticker": "FAKE-TICKER-302",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009302",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009802",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-302"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-302"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000303",
+    "type": "basketball_game",
+    "title": "Kingsport at Eastmoor St.",
+    "start_date": "2026-11-21T23:00:00Z",
+    "details": {
+     "league": "NCAAMB",
+     "main_game_event_ticker": "FAKE-TICKER-303",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009303",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009803",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-303"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-303"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   },
+   {
+    "id": "f1c70000-0000-4000-8000-000000000304",
+    "type": "basketball_game",
+    "title": "Lakemont at Fairhaven",
+    "start_date": "2026-11-22T00:00:00Z",
+    "details": {
+     "league": "NCAAMB",
+     "main_game_event_ticker": "FAKE-TICKER-304",
+     "away_team_id": "f1c70000-0000-4000-8000-000000009304",
+     "home_team_id": "f1c70000-0000-4000-8000-000000009804",
+     "last_price": 0,
+     "status": "scheduled"
+    },
+    "primary_event_tickers": [
+     "FAKE-TICKER-304"
+    ],
+    "related_event_tickers": [
+     "FAKE-TICKER-304"
+    ],
+    "notification_message": "Made-up notification.",
+    "last_updated_ts": "2026-11-20T12:00:00Z",
+    "category": "Sports"
+   }
+  ]
+ },
+ "game": {
+  "id": "f1c70000-0000-4000-8000-000000000201",
+  "start": "2026-11-21T19:00:00Z"
+ },
+ "tx": [
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795291991,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292001,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:37",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:22 GMT",
+   "recv": 1795292002310,
+   "took": 132
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795291991,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292001,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:37",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:25 GMT",
+   "recv": 1795292004450,
+   "took": 97
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292003,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292006,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:37",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:27 GMT",
+   "recv": 1795292006410,
+   "took": 118
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292003,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292006,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:37",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:29 GMT",
+   "recv": 1795292008820,
+   "took": 305
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292025,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292026,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:18",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:50 GMT",
+   "recv": 1795292029680,
+   "took": 86
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292025,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292031,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:16",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:52 GMT",
+   "recv": 1795292031760,
+   "took": 141
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292030,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292033,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:16",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:54 GMT",
+   "recv": 1795292033810,
+   "took": 77
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292030,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292034,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:13",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:56 GMT",
+   "recv": 1795292035700,
+   "took": 263
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292030,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292037,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:14",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:13:58 GMT",
+   "recv": 1795292037930,
+   "took": 109
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292035,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292039,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:12",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:00 GMT",
+   "recv": 1795292039940,
+   "took": 92
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292035,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292041,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:12",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:02 GMT",
+   "recv": 1795292042110,
+   "took": 155
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292042,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292047,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:04",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:09 GMT",
+   "recv": 1795292048880,
+   "took": 101
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292042,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292050,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:02",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:11 GMT",
+   "recv": 1795292050940,
+   "took": 68
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292042,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292050,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:02",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:13 GMT",
+   "recv": 1795292052880,
+   "took": 187
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292054,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292054,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:59",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:15 GMT",
+   "recv": 1795292055200,
+   "took": 124
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292054,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292056,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:00",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:17 GMT",
+   "recv": 1795292057290,
+   "took": 93
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 51,
+      "last_event_created_ts": 1795292054,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292057,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:00",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:19 GMT",
+   "recv": 1795292059400,
+   "took": 211
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292057,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292058,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "4:00",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:21 GMT",
+   "recv": 1795292061380,
+   "took": 83
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292057,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292063,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:55",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:27 GMT",
+   "recv": 1795292066630,
+   "took": 146
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292057,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292063,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:55",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:29 GMT",
+   "recv": 1795292068670,
+   "took": 99
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292062,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292067,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:52",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:31 GMT",
+   "recv": 1795292070850,
+   "took": 172
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292062,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292071,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:50",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:33 GMT",
+   "recv": 1795292072780,
+   "took": 115
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292062,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292072,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:50",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:35 GMT",
+   "recv": 1795292075040,
+   "took": 88
+  },
+  {
+   "body": {
+    "live_data": {
+     "details": {
+      "away_points": 58,
+      "home_points": 54,
+      "last_event_created_ts": 1795292062,
+      "last_event_is_timeout": false,
+      "last_play": "Made-up play text.",
+      "last_updated_ts": 1795292072,
+      "live_data_delayed": false,
+      "period": 3,
+      "period_remaining_time": "3:50",
+      "period_type": "quarter",
+      "possession": "away",
+      "provider": "txodds",
+      "status": "inprogress",
+      "widget_status": "live",
+      "winner": ""
+     },
+     "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+     "type": "basketball_game"
+    }
+   },
+   "date": "Sat, 21 Nov 2026 20:14:37 GMT",
+   "recv": 1795292077050,
+   "took": 137
+  }
+ ],
+ "halftime": {
+  "body": {
+   "live_data": {
+    "details": {
+     "away_points": 31,
+     "home_points": 27,
+     "last_event_created_ts": 1795290503,
+     "last_event_is_timeout": false,
+     "last_play": "Made-up play text.",
+     "last_updated_ts": 1795290540,
+     "live_data_delayed": false,
+     "period": 2,
+     "period_remaining_time": "0:00",
+     "period_type": "quarter",
+     "possession": "",
+     "provider": "txodds",
+     "status": "halftime",
+     "widget_status": "live",
+     "winner": ""
+    },
+    "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+    "type": "basketball_game"
+   }
+  },
+  "date": "Sat, 21 Nov 2026 19:49:02 GMT",
+  "recv": 1795290541800,
+  "took": 143
+ },
+ "optic": {
+  "body": {
+   "live_data": {
+    "details": {
+     "away_points": 12,
+     "home_points": 15,
+     "last_event_created_ts": null,
+     "last_event_is_timeout": false,
+     "last_play": "Made-up play text.",
+     "last_updated_ts": 1795289100,
+     "live_data_delayed": false,
+     "period": 1,
+     "period_remaining_time": "7:14",
+     "period_type": "quarter",
+     "possession": "",
+     "provider": "opticodds",
+     "status": "inprogress",
+     "widget_status": "live",
+     "winner": ""
+    },
+    "milestone_id": "f1c70000-0000-4000-8000-000000000206",
+    "type": "basketball_game"
+   }
+  },
+  "date": "Sat, 21 Nov 2026 19:25:03 GMT",
+  "recv": 1795289102700,
+  "took": 91
+ },
+ "genius": {
+  "body": {
+   "live_data": {
+    "details": {
+     "away_points": 17,
+     "home_points": 20,
+     "last_play": "Made-up play text.",
+     "last_updated_ts": 1795289600,
+     "live_data_delayed": false,
+     "period": 1,
+     "period_remaining_time": "2:48",
+     "period_type": "quarter",
+     "possession": "away",
+     "provider": "genius",
+     "status": "inprogress",
+     "widget_status": "live",
+     "winner": "",
+     "clock_running": true,
+     "match_status": "MADE-UP"
+    },
+    "milestone_id": "f1c70000-0000-4000-8000-000000000205",
+    "type": "basketball_game"
+   }
+  },
+  "date": "Sat, 21 Nov 2026 19:33:21 GMT",
+  "recv": 1795289601400,
+  "took": 126
+ },
+ "delayed": {
+  "body": {
+   "live_data": {
+    "details": {
+     "away_points": 58,
+     "home_points": 51,
+     "last_event_created_ts": 1795292027,
+     "last_event_is_timeout": false,
+     "last_play": "Made-up play text.",
+     "last_updated_ts": 1795292028,
+     "live_data_delayed": true,
+     "period": 3,
+     "period_remaining_time": "4:15",
+     "period_type": "quarter",
+     "possession": "away",
+     "provider": "txodds",
+     "status": "inprogress",
+     "widget_status": "live",
+     "winner": ""
+    },
+    "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+    "type": "basketball_game"
+   }
+  },
+  "date": "Sat, 21 Nov 2026 20:13:51 GMT",
+  "recv": 1795292030500,
+  "took": 104
+ },
+ "priced": {
+  "body": {
+   "live_data": {
+    "details": {
+     "away_points": 58,
+     "home_points": 51,
+     "last_event_created_ts": 1795292001,
+     "last_event_is_timeout": false,
+     "last_play": "Made-up play text.",
+     "last_updated_ts": 1795292003,
+     "live_data_delayed": false,
+     "period": 3,
+     "period_remaining_time": "4:35",
+     "period_type": "quarter",
+     "possession": "away",
+     "provider": "txodds",
+     "status": "inprogress",
+     "widget_status": "live",
+     "winner": "",
+     "yes_price": 0.5,
+     "last_price": 50,
+     "market_ticker": "FAKE-TICKER-201"
+    },
+    "milestone_id": "f1c70000-0000-4000-8000-000000000201",
+    "type": "basketball_game",
+    "prices": {
+     "yes_bid": 0,
+     "no_bid": 0
+    }
+   }
+  },
+  "date": "Sat, 21 Nov 2026 20:13:24 GMT",
+  "recv": 1795292004200,
+  "took": 104
+ },
+ "made_up": {
+  "r429": {
+   "status": 429,
+   "headers": "content-type: application/json\r\n",
+   "body": "{\"error\":{\"code\":\"too_many_requests\",\"message\":\"too many requests\"}}"
+  },
+  "r403": {
+   "status": 403,
+   "headers": "content-length: 0\r\n",
+   "body": ""
+  },
+  "r403body": {
+   "status": 403,
+   "headers": "content-type: application/json\r\n",
+   "body": "{\"error\":{\"code\":\"forbidden\"}}"
+  },
+  "r404": {
+   "status": 404,
+   "headers": "content-type: application/json\r\n",
+   "body": "{\"error\":{\"code\":\"not_found\"}}"
+  }
+ }
+}
