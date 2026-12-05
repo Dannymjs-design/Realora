@@ -202,5 +202,13 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     R.st.spend = spent0;
     check('no problem noted', !Object.values(S.diag.items).some(x => /crash|failed/i.test(x.kind)), Object.values(S.diag.items).map(x => x.kind));
   }
+  { // (1.33's review) no function is declared twice at the script's top level — the picker's own pickState once replaced the tracker's (hoisting: the last one wins), and every ✓ / ✗ after the final went with it
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    const names = [...src.matchAll(/^  (?:async )?function ([A-Za-z0-9_$]+)/gm)].map(m => m[1]), dup = names.filter((n, i) => names.indexOf(n) !== i);
+    check('no top-level function declared twice', !dup.length, dup);
+    const X = load(['pickState', 'pickGameState']);
+    check("the tracker's pickState is the one the script calls (t, game, alt, sport)", /^function pickState\(t, game/.test(String(X.pickState)), String(X.pickState).slice(0, 60));
+    check("the picker's game state has its own name", /^function pickGameState\(x, sport\)/.test(String(X.pickGameState)));
+  }
   done();
 })();

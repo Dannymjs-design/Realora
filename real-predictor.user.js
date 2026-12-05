@@ -18467,7 +18467,7 @@ Answer with the JSON object described by the response format.`;
   /* --- the picker (view.pick: { day: 0 | 1, sport, sel: [{ key, sport, id, label, start }], set: the list being edited, busy: Set }) --- */
   const pickDay = d => easternDay(Date.now() + (d ? 864e5 : 0));
   /** What one game of a day list may be in a list: a game read already (any time before it ends), or one 5+ minutes from its start. */
-  function pickState(x, sport) {
+  function pickGameState(x, sport) {
     const key = `${sport}:${x.id}`, read = hasSlot(cacheKey(sport, x.id)), lead = (+x.start || 0) - Date.now();
     if (isEnded(x)) return { ok: false, txt: 'final' };
     if (read) return { ok: true, txt: isLive(x) ? 'live · read' : 'read', read: true };
@@ -18504,7 +18504,7 @@ Answer with the JSON object described by the response format.`;
     else if (!Array.isArray(c.games)) list = `<div class="dim msg">Real didn't send this day's games. <button class="lnk" data-act="pickAgain">Try again</button></div>`;
     else if (!c.games.length) list = '<div class="dim msg">No games that day.</div>';
     else list = c.games.slice().sort((a, b) => (+a.start || 0) - (+b.start || 0)).map(x => {
-      const key = `${P.sport}:${x.id}`, st = pickState(x, P.sport), on = sel.has(key), full = !on && P.sel.length >= MULTI_MAX;
+      const key = `${P.sport}:${x.id}`, st = pickGameState(x, P.sport), on = sel.has(key), full = !on && P.sel.length >= MULTI_MAX;
       const btn = st.ok || on ? `<button class="btn${on ? ' on' : ''}" data-act="pickTog" data-k="${esc(key)}"${full ? ' disabled title="16 games a list at most"' : ''}>${on ? '✓' : '＋'}</button>` : '';
       return `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${x.start ? esc(bgTime(+x.start)) : ''}</span><b>${esc(slateLabel(x, P.sport))}</b>${st.txt ? `<span class="dim">${esc(st.txt)}</span>` : ''}</span>${btn}</div></div>`;
     }).join('');
@@ -18554,7 +18554,7 @@ Answer with the JSON object described by the response format.`;
       if (i >= 0) P.sel.splice(i, 1);
       else if (P.sel.length < MULTI_MAX) {
         const [sport, id] = k.split(':'), c = gv(`slate:${sport}:${pickDay(P.day)}`, null), x = c && Array.isArray(c.games) ? c.games.find(z => String(z.id) === id) : null;
-        if (x && pickState(x, sport).ok) P.sel.push({ key: k, sport, id: +id, label: slateLabel(x, sport), start: +x.start || 0 });
+        if (x && pickGameState(x, sport).ok) P.sel.push({ key: k, sport, id: +id, label: slateLabel(x, sport), start: +x.start || 0 });
       }
       render(); return true;
     }
