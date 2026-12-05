@@ -401,6 +401,11 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
       const steps = S.clockEst([...kb, k(468, 8), k(470, 10), k(468, 12)], at60, 'nba'), backDown = S.clockEst([...kb, k(467, 8), k(466, 14, false, 'real'), k(465, 20, false, 'real')], at60, 'nba');
       check('…clockEst, a raise taken back: Kalshi\'s 7:47 2 s after its stop, then Real\'s 7:46 (or Kalshi\'s own) — held at 7:46 again, known stopped, not play on again; raised to 7:48 and 7:50, then 7:48 — held at 7:48; a sighting below 7:46 after the take-back still ends the hold',
         back.left === 466 && back.state === 'stopped' && !back.running && backOwn.left === 466 && backOwn.state === 'stopped' && steps.left === 468 && steps.state === 'stopped' && backDown.state !== 'stopped' && backDown.left <= 465, [back, backOwn, steps, backDown]);
+      // 1.30.1 review: the take-back only within 8 s of the raise — Kalshi's 7:47 (raised), then play on again from 7:47: its first answer
+      // after the restart, 7:46 about a minute later, is the clock running down through the stop's value, never the raise taken back
+      const later = S.clockEst([...kb, k(467, 8), k(466, 62)], 1e12 + 64000, 'nba'), soon = S.clockEst([...kb, k(467, 8), k(466, 15.5)], at60, 'nba');
+      check('…clockEst, the take-back only within 8 s of the raise: Kalshi\'s 7:47 2 s after its stop, its 7:46 54 s later — play on again (not held, running at 7:46 or below); its 7:46 7.5 s after the raise — still taken back (held at 7:46, stopped)',
+        later.state !== 'stopped' && later.left <= 466 && later.running !== false && soon.left === 466 && soon.state === 'stopped', [later, soon]);
       // two timeouts in one period, the first still among the sightings kept: the newest stop decides (taking the oldest, the first stop's
       // hold ends at 7:41 and the second timeout is run through)
       const two = [o(472, 0), o(470, 2), o(468, 4), o(466, 6), o(466, 6, true), o(461, 108), o(459, 110), o(455, 114), o(451, 118), o(449, 120), o(449, 120, true)];
@@ -701,6 +706,21 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     store.settings = { ...store.settings, kalshiClock: false }; // (another tab turned it off)
     const n = gm.kalshi.length; tick(S, 10);
     check('…turned off in another tab: at the next tick nothing more is asked and every Kalshi sighting is forgotten', gm.kalshi.length === n && S.extObs.kalshi.length === 0, [gm.kalshi.length - n, S.extObs.kalshi.length]);
+  }
+  { // 1.30.1 review: Kalshi's league lists and a half-read search kept 10 minutes at most, whatever is on screen (kalshiPrune, every second
+    // from extTick before its gate) — they used to stay in tab memory until the next search of that league and day
+    const S = load(['kalshiPrune', 'kalshiLists', 'extState', 'cur', 'KALSHI_LIST_MS'], {}), t0 = 1e12;
+    S.kalshiLists.set('NBA|2026-12-05', { at: t0, from: 0, to: Infinity, list: [{ id: 'x' }] }); S.kalshiLists.set('NBA|2026-12-06', { at: t0 + 300000, from: 0, to: Infinity, list: [] });
+    const G = (key, find) => ({ key, srcs: { kalshi: { k: { find } } } });
+    S.extState.set('nba:1', G('nba:1', { ck: 'a', at: t0, list: [], pages: 1, cursor: 'c' })); S.extState.set('nba:2', G('nba:2', { ck: 'b', at: t0 + 590000, list: [], pages: 1, cursor: 'c' })); S.extState.set('nba:3', G('nba:3', { ck: 'c', at: t0 + 590000, list: [], pages: 0, cursor: null }));
+    S.cur.key = 'nba:2';
+    S.kalshiPrune(t0 + 599000);
+    check('…kalshiPrune at 9:59: both lists kept; a half-read search of a game not on screen dropped, the one on screen kept', S.kalshiLists.size === 2 && S.extState.get('nba:1').srcs.kalshi.k.find === null && S.extState.get('nba:3').srcs.kalshi.k.find === null && !!S.extState.get('nba:2').srcs.kalshi.k.find, [S.kalshiLists.size]);
+    S.kalshiPrune(t0 + S.KALSHI_LIST_MS + 1000);
+    check('…at 10:01: the list read at 0:00 gone, the one read at 5:00 kept', !S.kalshiLists.has('NBA|2026-12-05') && S.kalshiLists.has('NBA|2026-12-06'), [...S.kalshiLists.keys()]);
+    S.kalshiPrune(t0 + 300000 + S.KALSHI_LIST_MS); S.kalshiPrune(t0 + 590000 + S.KALSHI_LIST_MS);
+    check('…and 10 minutes after each was read, nothing of Kalshi\'s is left in the tab: no list, no half-read search (the game on screen\'s too)', S.kalshiLists.size === 0 && S.extState.get('nba:2').srcs.kalshi.k.find === null, [S.kalshiLists.size]);
+    S.extState.clear(); S.kalshiLists.clear();
   }
   Date.now = realNow;
   done();

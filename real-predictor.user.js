@@ -11740,7 +11740,8 @@ Answer with the JSON object described by the response format.`;
     // between them; `from` in the mix, `src` alone), or from any stream more than 5 s after the stop on the reference's time (no lag
     // error is that large) — another stream's sighting just after the stop showing more time is its lag (Real's push of the clock before
     // the timeout), never taken. A sighting back at a value held before the raise takes the raise back (a value a second back that the
-    // next answer undoes, or a stream that hasn't the correction yet): held there again, not a restart. The hold ends at the first
+    // next answer undoes, or a stream that hasn't the correction yet) within 8 s of the raise: held there again, not a restart (later, it is
+    // the clock running down through that value — play on again; 1.30.1 review). The hold ends at the first
     // sighting below the held value at any other value: play is on again — until a pair of sightings 1 s+ apart after the break says how
     // the clock moves (the break's own sighting and a later one), it runs from the newest sighting as Real's sparse updates do (at the
     // real second for T1, then easing to the share), never read as dense (a quiet stream after a timeout is no stoppage).
@@ -11749,8 +11750,8 @@ Answer with the JSON object described by the response format.`;
       const sv = obs[si], who = x => x.from || x.src, hs = []; let hv = sv.left, bi = -1;
       for (let i = si + 1; i < obs.length && bi < 0; i++) {
         const x = obs[i];
-        if (x.left < hv - 0.5) { let k = hs.length - 1; while (k >= 0 && Math.abs(x.left - hs[k]) > 0.5) k--; if (k >= 0) { hv = hs[k]; hs.length = k; } else bi = i; }
-        else if (x.left > hv + 0.5 && (who(x) === who(sv) || x.at - sv.at > 5000)) { hs.push(hv); hv = x.left; }
+        if (x.left < hv - 0.5) { let k = hs.length - 1; while (k >= 0 && Math.abs(x.left - hs[k].v) > 0.5) k--; if (k >= 0 && x.at - hs[hs.length - 1].at <= 8000) { hv = hs[k].v; hs.length = k; } else bi = i; } // (1.30.1 review: a take-back only within 8 s of the latest raise — later, the clock running down through a value held before it is play on again)
+        else if (x.left > hv + 0.5 && (who(x) === who(sv) || x.at - sv.at > 5000)) { hs.push({ v: hv, at: x.at }); hv = x.left; }
       }
       if (bi < 0) return { left: Math.max(0, hv), period: sv.period, running: false, state: 'stopped', src: last.src, share, dense };
       if (pi < bi) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); return { left: Math.max(0, last.left - run), period: last.period, running: ago < 150, state: 'running', src: last.src, share, dense: false }; }
@@ -12395,6 +12396,12 @@ Answer with the JSON object described by the response format.`;
   const KALSHI_POST = /^(closed|complete|completed|final|finished|ended|cancel+ed|postponed|abandoned|forfeit)/i, KALSHI_PRE_ST = /^(scheduled|pre|pregame|created|not_?started|upcoming)/i, KALSHI_IN = /^(inprogress|in_progress|live)$/i;
   let kalshiTok = 0, kalshiBusy = 0, kalshiReq = null, kalshiHoldUntil = 0, kalshiOffVer = false, kalshiUsed = false;
   const kalshiLists = new Map(); // `${league}|${US date}` → { at, from, to, list } — tab memory only, 10 minutes
+  /** 1.30.1 review: the lists and a half-read search kept for KALSHI_LIST_MS (10 minutes) at most, whatever is on screen — from extTick, every
+   *  second, before its gate (a list used to stay in tab memory until the next search of that league and day, or for the tab's life). */
+  function kalshiPrune(now) {
+    for (const [k, v] of kalshiLists) if (now - v.at >= KALSHI_LIST_MS) kalshiLists.delete(k);
+    for (const G of extState.values()) { const f = G.srcs.kalshi?.k?.find; if (f && (G.key !== cur.key || now - (f.at || 0) >= KALSHI_LIST_MS)) G.srcs.kalshi.k.find = null; }
+  }
   /** On: ⚙'s setting (read fresh — another tab may have changed it), not off for this version after a 403, not off for the session. */
   const kalshiOn = () => setNow('kalshiClock') === true && !extDead.kalshi && !kalshiOffVer && !(kalshiOffVer = gv('kalshiOff', null) === VER);
   /** The tab-wide 429 hold (every tab: kept in storage as a time only). */
@@ -12449,7 +12456,7 @@ Answer with the JSON object described by the response format.`;
     };
     const have = kalshiLists.get(ck);
     if (have && now - have.at < KALSHI_LIST_MS && have.from <= from && have.to >= start + KALSHI_WINDOW && cur.key === G.key) return pick(have.list);
-    const f = st.k.find && st.k.find.ck === ck ? st.k.find : (st.k.find = { ck, list: [], pages: 0, cursor: null });
+    const f = st.k.find && st.k.find.ck === ck ? st.k.find : (st.k.find = { ck, at: now, list: [], pages: 0, cursor: null });
     const iso = new Date(from).toISOString().replace(/\.\d{3}Z$/, 'Z');
     st.asked++;
     const asked = kalshiGet(`${KALSHI_API}/milestones?competition=${league}&minimum_start_date=${iso}&limit=200${f.cursor ? `&cursor=${encodeURIComponent(f.cursor)}` : ''}`, (ok, j, at, meta) => {
@@ -12544,6 +12551,7 @@ Answer with the JSON object described by the response format.`;
   /** Once a second: asks each outside source of the game on screen that is due. */
   function extTick(now = Date.now(), seen = extOnScreen) {
     try {
+      if (kalshiLists.size || kalshiUsed) kalshiPrune(now);
       if (!cur.watch || !cur.key || !cur.game || !isLive(cur.game) || document.hidden || !view.open || pausedFor() > 0 || staleFor() > 0) return; // (1.29 final review: nothing while the live lines are paused or stale — tickLive takes no clock then, as Real's own clock read and boxSoonFire)
       const sport = cur.watch.sport; if (!EXT_SPORTS[sport] || sport !== cur.sport || !seen(sport)) return;
       extRealScore(now);
