@@ -4608,7 +4608,7 @@
     try {
       const SV = [];
       for (const tid of d.teamIds) {
-        const gs = deepOf(tid).filter(x => firstNum(x.sm.sog) != null && firstNum(x.so.sog) != null), parts = [];
+        const gs = deepOf(tid).filter(x => firstNum(x.sm.sog) != null && firstNum(x.so.sog) != null && boxReal(x.full?.gameBoxScore?.teamBoxScores)), parts = []; // (1.44 review: Real's all-zero box is no game of 0 shots)
         if (gs.length >= 3) {
           const sf = gs.map(x => firstNum(x.sm.sog)), sa = gs.map(x => firstNum(x.so.sog)), l3 = Math.min(3, gs.length);
           const os = gs.filter((x, i) => sa[i] - sf[i] >= 10), ow = gs.filter((x, i) => sf[i] - sa[i] >= 10), rec = l => `${l.filter(x => x.us > x.them).length}-${l.filter(x => x.us < x.them).length}`;
@@ -5473,7 +5473,7 @@
       sec('HITS, PACE & SCORE STATE', () => {
         const out = [];
         for (const tid of d.teamIds) {
-          const gs = G[tid].slice(0, 10).filter(g => firstNum(g.sm.hits) != null), n = gs.length; if (n < 4) continue;
+          const gs = G[tid].filter(g => firstNum(g.sm.hits) != null && boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 10), n = gs.length; if (n < 4) continue; // (1.44 review: an all-zero box is no game of 0 hits)
           const H = gs.map(g => firstNum(g.sm.hits)), HA = gs.map(g => firstNum(g.so.hits)).filter(Number.isFinite), tot = gs.map(g => (firstNum(g.sm.hits) || 0) + (firstNum(g.so.hits) || 0));
           const after2 = g => { const sm = d.flow?.sums?.[g.id]; if (!sm || !Array.isArray(sm.cum) || !sm.cum[2]) return null; const me = sm.h === tid ? 1 : 0; return sm.cum[2][me] - sm.cum[2][1 - me]; };
           const led = gs.filter(g => (after2(g) ?? 0) > 0), trail = gs.filter(g => (after2(g) ?? 0) < 0);
@@ -5531,7 +5531,7 @@
             lines.push(`${tk(tid)} (last ${rs.length} results): scored 5+ in ${f5.length}${f5.length ? ` (went ${wl(f5)})` : ''}, allowed 5+ in ${a5.length}${a5.length ? ` (went ${wl(a5)})` : ''}, 7+ goals in the game in ${t7.length} · goals ${f1(avg(rs.map(r => r.us)))} for, ${f1(avg(rs.map(r => r.them)))} against, newest first ${rs.slice(0, 10).map(r => `${r.us}-${r.them}`).join(', ')}`);
           }
           // the skaters' points in the games read in full: the top scorers' share, their 2+ point nights, their points on the side's big nights
-          const gs = G[tid].slice(0, 12).map(g => { const pl = new Map(); for (const b of (g.full?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b) && !isGoalie(b))) { const m = statMap(b.statValues), p = firstNum(m.pts) ?? ((firstNum(m.goal) ?? NaN) + (firstNum(m.ast) ?? NaN)); if (Number.isFinite(p)) pl.set(String(pidOf(b)), { name: pname(b.player), p }); } return { g, pl, tot: sum([...pl.values()].map(x => x.p)) }; }).filter(x => x.pl.size >= 6);
+          const gs = G[tid].filter(g => boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 12).map(g => { const pl = new Map(); for (const b of (g.full?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b) && !isGoalie(b))) { const m = statMap(b.statValues), p = firstNum(m.pts) ?? ((firstNum(m.goal) ?? NaN) + (firstNum(m.ast) ?? NaN)); if (Number.isFinite(p)) pl.set(String(pidOf(b)), { name: pname(b.player), p }); } return { g, pl, tot: sum([...pl.values()].map(x => x.p)) }; }).filter(x => x.pl.size >= 6);
           if (gs.length >= 5) {
             const by = new Map(); for (const x of gs) for (const [id, e] of x.pl) { const v = by.get(id) || { id, name: e.name, v: [] }; v.v.push({ x, p: e.p }); by.set(id, v); }
             const T = sum(gs.map(x => x.tot)), top = [...by.values()].filter(e => e.v.length >= 3).sort((a, b) => sum(b.v.map(y => y.p)) - sum(a.v.map(y => y.p))).slice(0, 3);
@@ -5554,30 +5554,30 @@
         const look = rows => {
           const d35 = rows.filter(r => dAt(r, 35) === -1), u35 = rows.filter(r => dAt(r, 35) === 1), d57 = rows.filter(r => dAt(r, 57) === -1), u57 = rows.filter(r => dAt(r, 57) === 1);
           const won = r => r.fin && r.fin[0] > r.fin[1];
-          return { d35, u35, d57, u57, dLev: d35.filter(r => dAt(r, 60) >= 0).length, dWon: d35.filter(won).length, uHeld: u35.filter(r => dAt(r, 60) > 0).length, uWon: u35.filter(won).length,
-            d57Lev: d57.filter(r => dAt(r, 60) >= 0).length, d57by2: d57.filter(r => dAt(r, 60) <= -2).length, u57Lev: u57.filter(r => dAt(r, 60) <= 0).length, u57by2: u57.filter(r => dAt(r, 60) >= 2).length };
+          return { d35, u35, d57, u57, dLev: d35.filter(r => dAt(r, 60) === 0).length, dReg: d35.filter(r => dAt(r, 60) > 0).length, dWon: d35.filter(won).length, uHeld: u35.filter(r => dAt(r, 60) > 0).length, uWon: u35.filter(won).length,
+            d57Lev: d57.filter(r => dAt(r, 60) === 0).length, d57Reg: d57.filter(r => dAt(r, 60) > 0).length, d57by2: d57.filter(r => dAt(r, 60) <= -2).length, u57Lev: u57.filter(r => dAt(r, 60) <= 0).length, u57by2: u57.filter(r => dAt(r, 60) >= 2).length };
         };
         for (const tid of d.teamIds) {
           const rows = goalRows(tid), n = rows.length; if (n < 6) continue;
           const x = look(rows), bits = [];
-          if (x.d35.length) bits.push(`down one with 25 minutes left in ${x.d35.length}: level by the end of regulation in ${x.dLev}, won ${x.dWon}`);
+          if (x.d35.length) bits.push(`down one with 25 minutes left in ${x.d35.length}: level at the end of regulation (overtime) in ${x.dLev}, ahead by then in ${x.dReg}, won ${x.dWon}`);
           if (x.u35.length) bits.push(`up one then in ${x.u35.length}: still ahead at the end of regulation in ${x.uHeld}, won ${x.uWon}`);
-          if (x.d57.length) bits.push(`down one with 3 minutes left in ${x.d57.length}: drew level in ${x.d57Lev}, lost by 2+ in regulation in ${x.d57by2} (the empty net)`);
+          if (x.d57.length) bits.push(`down one with 3 minutes left in ${x.d57.length}: level at the end of regulation (overtime) in ${x.d57Lev}${x.d57Reg ? `, won in regulation in ${x.d57Reg}` : ''}, lost by 2+ in regulation in ${x.d57by2} (the empty net)`);
           if (x.u57.length) bits.push(`up one with 3 minutes left in ${x.u57.length}: let it go in ${x.u57Lev}, won by 2+ in ${x.u57by2}`);
           if (bits.length) out.push(`${tk(tid)} (last ${n} minute by minute): ${bits.join(' · ')}`);
         }
         const lg = lgGoals();
         if (lg.length >= 40) {
           const x = look(lg.flat()), bits = [];
-          if (x.d35.length >= 15) bits.push(`a side down one with 25 minutes left (${x.d35.length}) drew level by the end of regulation in ${pc(x.dLev, x.d35.length)} and won ${pc(x.dWon, x.d35.length)}`);
-          if (x.d57.length >= 15) bits.push(`down one with 3 minutes left (${x.d57.length}): level in ${pc(x.d57Lev, x.d57.length)}, lost by 2+ in ${pc(x.d57by2, x.d57.length)}`);
+          if (x.d35.length >= 15) bits.push(`a side down one with 25 minutes left (${x.d35.length}) was level at the end of regulation (overtime) in ${pc(x.dLev, x.d35.length)}, ahead by then in ${pc(x.dReg, x.d35.length)}, and won ${pc(x.dWon, x.d35.length)}`);
+          if (x.d57.length >= 15) bits.push(`down one with 3 minutes left (${x.d57.length}): level at the end of regulation (overtime) in ${pc(x.d57Lev, x.d57.length)}, lost by 2+ in ${pc(x.d57by2, x.d57.length)}`);
           if (bits.length) out.push(`All NHL games on file (${lg.length}): ${bits.join(' · ')}`);
         }
         if (out.length && live && Number.isFinite(played) && played >= 30 && played < 60) {
           const sc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0];
-          if (Math.abs(sc[0] - sc[1]) === 1) { const lead = sc[0] > sc[1] ? game.awayTeamId : game.homeTeamId; out.push(`TONIGHT: ${tk(lead)} up one with ~${f1(60 - played)} minutes of regulation left — the rows ${60 - played <= 5 ? 'with 3 minutes left' : 'with 25 minutes left'} above are this spot`); }
+          if (Math.abs(sc[0] - sc[1]) === 1) { const lead = sc[0] > sc[1] ? game.awayTeamId : game.homeTeamId; out.push(`TONIGHT: ${tk(lead)} up one with ~${f1(60 - played)} minutes of regulation left — the rows ${60 - played <= 5 ? 'with 3 minutes left' : 'with 25 minutes left'} above are the nearest spot`); }
         }
-        return out.length ? `\n# ONE-GOAL GAMES LATE (hockey, each side's last 20 games minute by minute and the league's: a one-goal game with 25 minutes left and with 3 minutes left — how often the side behind drew level by the end of regulation and won, how often the side ahead held, and how often the last minutes ended 2 apart (the empty net) — for "Overtime: Yes / No", the puck line ±1.5 and live reads of a one-goal 3rd period: a side down one late loses by 2 about as often as it draws level)\n` + out.join('\n') : null;
+        return out.length ? `\n# ONE-GOAL GAMES LATE (hockey, each side's last 20 games minute by minute and the league's: a one-goal game with 25 minutes left and with 3 minutes left — how often the side behind was level at the end of regulation (overtime) and how often it won, how often the side ahead held, and how often the last minutes ended 2 apart (the empty net) — for "Overtime: Yes / No", the puck line ±1.5 and live reads of a one-goal 3rd period: weigh how often a side down one late loses by 2 against how often it is level at the end)\n` + out.join('\n') : null;
       });
 
       // (1.44) PENALTIES & POWER PLAYS — penalty minutes taken and drawn and the game's total, tonight's officials where Real names them,
@@ -5585,7 +5585,7 @@
       sec('PENALTIES & POWER PLAYS', () => {
         const out = [], all = new Map();
         for (const tid of d.teamIds) {
-          const gs = G[tid].slice(0, 10).filter(g => firstNum(g.sm.pim) != null && firstNum(g.so.pim) != null); if (gs.length < 4) continue;
+          const gs = G[tid].filter(g => firstNum(g.sm.pim) != null && firstNum(g.so.pim) != null && boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 10); if (gs.length < 4) continue;
           const tot = gs.map(g => firstNum(g.sm.pim) + firstNum(g.so.pim)), ppo = gs.map(g => firstNum(g.sm.ppo)).filter(Number.isFinite), sh = gs.map(g => firstNum(g.so.ppo)).filter(Number.isFinite);
           for (const g of gs) all.set(g.id, g);
           const lines = [`${tk(tid)} (last ${gs.length} read in full): penalty minutes ${f1(avg(gs.map(g => firstNum(g.sm.pim))))} taken, ${f1(avg(gs.map(g => firstNum(g.so.pim))))} drawn${ppo.length ? ` · ${f1(avg(ppo))} power plays a game, short-handed ${f1(avg(sh))}` : ''} · the game's total ${f1(avg(tot))} (P25–P75 ${r0(qf(tot, 0.25))}–${r0(qf(tot, 0.75))}), newest first ${tot.join(', ')}`];
@@ -5844,14 +5844,14 @@
         }
         // the league: behind at 75' — scored after it, by its shots in the last 15 minutes (5+ or fewer)
         const lg = lgSoc(), bh = [];
-        for (const sm of lg) { const c = (sm.sn || []).find(x => +x[0] === 75); if (!c) continue; for (const [s, j] of [['a', 0], ['h', 1]]) { const me = +c[1 + j], op = +c[2 - j]; if (me >= op) continue; const q = sm.x?.[s]?.q, sh = Array.isArray(q) ? +q[5] || 0 : null; bh.push({ sc: +sm.rf[j] - me > 0, sh, lv: +sm.rf[j] >= +sm.rf[1 - j] }); } }
+        for (const sm of lg) { const c = (sm.sn || []).find(x => +x[0] === 75); if (!c) continue; for (const [s, j] of [['a', 0], ['h', 1]]) { const me = +c[1 + j], op = +c[2 - j]; if (me >= op) continue; const q = sm.x?.[s]?.q, sh = Array.isArray(q) ? +q[5] || 0 : Array.isArray(sm.x?.[s === 'a' ? 'h' : 'a']?.q) ? 0 : null; /* (1.44 review: no shot at all is 0 shots, never left out) */ bh.push({ sc: +sm.rf[j] - me > 0, sh, lv: +sm.rf[j] >= +sm.rf[1 - j] }); } }
         if (bh.length >= 30) { const hi = bh.filter(x => x.sh != null && x.sh >= 5), lo = bh.filter(x => x.sh != null && x.sh < 5); out.push(`All soccer matches on file play by play (${lg.length}): a side behind at 75' (${bh.length}) scored after it in ${pc(bh.filter(x => x.sc).length, bh.length)}, took a point in ${pc(bh.filter(x => x.lv).length, bh.length)}${hi.length >= 10 && lo.length >= 10 ? ` · with 5+ shots in the last 15 minutes it scored in ${pc(hi.filter(x => x.sc).length, hi.length)} (${hi.length}), with fewer in ${pc(lo.filter(x => x.sc).length, lo.length)} (${lo.length})` : ''}`); }
-        if (out.length && live && Number.isFinite(played) && played >= 25 && played < 90) {
+        if (out.length && live && Number.isFinite(played) && played >= 25 && (played < 90 || (+game.period || 0) === 2)) { // (1.44 review: the 2nd half's added time reads 90+)
           const sc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0];
           if (sc[0] !== sc[1]) {
             const tr = sc[0] < sc[1] ? game.awayTeamId : game.homeTeamId, s = tr === game.awayTeamId ? 'a' : 'h', nowP = pbpNowOf(d, game, sport), qo = nowP?.x?.[s]?.qo, q = nowP?.x?.[s]?.q;
-            const tb = tbNow(tr), booked = (liveBox?.playerBoxScores || []).filter(b => b.teamId === tr && appeared(b) && (firstNum(statMap(b.statValues).yellow) || 0) >= 1 && !(tb?.subMinutes?.[pidOf(b)]?.subOffMinute)).map(b => pname(b.player));
-            out.push(`TONIGHT: ${tk(tr)} behind ${Math.min(...sc)}-${Math.max(...sc)} at ~${Math.round(played)}'${Array.isArray(qo) ? ` — on target by quarter of an hour so far ${qo.slice(0, Math.min(6, Math.ceil(played / 15))).join(', ')}${Array.isArray(q) ? ` (shots ${q.slice(0, Math.min(6, Math.ceil(played / 15))).join(', ')})` : ''}` : ''}${booked.length ? ` · booked and still on: ${booked.join(', ')} (a booked player chases with care)` : ' · nobody on it booked yet'}`);
+            const tb = tbNow(tr), side = (liveBox?.playerBoxScores || []).filter(b => b.teamId === tr && appeared(b)), booked = side.filter(b => (firstNum(statMap(b.statValues).yellow) || 0) >= 1 && !((firstNum(statMap(b.statValues).red) || 0) >= 1) && !(tb?.subMinutes?.[pidOf(b)]?.subOffMinute)).map(b => pname(b.player));
+            out.push(`TONIGHT: ${tk(tr)} behind ${Math.min(...sc)}-${Math.max(...sc)} at ~${Math.round(played)}'${Array.isArray(qo) ? ` — on target by quarter of an hour so far ${qo.slice(0, Math.min(6, Math.ceil(played / 15))).join(', ')}${Array.isArray(q) ? ` (shots ${q.slice(0, Math.min(6, Math.ceil(played / 15))).join(', ')})` : ''}` : ''}${booked.length ? ` · booked and still on: ${booked.join(', ')} (a booked player chases with care)` : side.length ? ' · nobody on it booked yet' : ''}`);
           }
         }
         return out.length ? `\n# LATE CHASE & COLLAPSE (soccer, each side's last 20 matches minute by minute and the league's play by play: a side behind at 70' — how often it scored once or twice after it and took a point, with a forward on from the bench by then or not; 3+ goals after 70' and comebacks from 3 down; a lead at 75' — how often it conceded and dropped points (one-goal leads apart); live, what the side behind has put on target and who on it is booked — for team totals and "to score" of a side behind, the draw and +1.5 lines, and late totals: a chasing side's late goals depend on its shots then, and on the forwards it sends on)\n` + out.join('\n') : null;
@@ -5861,10 +5861,11 @@
       // play), and its cards a match with little of the ball against much of it (the boxes)
       sec('CARDS BY SCORE & POSSESSION', () => {
         const out = [];
-        const byState = rows => { const o = { b: [0, 0], l: [0, 0], a: [0, 0] }; for (const { sm, me } of rows) { const X = sm.st?.[me]; if (!X || !Array.isArray(X.m) || +sm.P > 2) continue; o.b[1] += (+X.m[0] || 0) + (+X.m[1] || 0); o.l[1] += +X.m[2] || 0; o.a[1] += (+X.m[3] || 0) + (+X.m[4] || 0); for (const c of sm.x?.[me]?.cd || []) { const m = +c[0]; let df = 0; for (const g of sm.gl || []) { if (+g[0] >= m) break; df += g[1] === me ? 1 : -1; } o[df < 0 ? 'b' : df > 0 ? 'a' : 'l'][0]++; } } return o; };
+        const byState = rows => { const o = { b: [0, 0], l: [0, 0], a: [0, 0] }; for (const { sm, me } of rows) { const X = sm.st?.[me]; if (!X || !Array.isArray(X.m) || +sm.P > 2) continue; o.b[1] += (+X.m[0] || 0) + (+X.m[1] || 0); o.l[1] += +X.m[2] || 0; o.a[1] += (+X.m[3] || 0) + (+X.m[4] || 0); for (const c of sm.x?.[me]?.cd || []) { const m = +c[0]; let df = 0; for (const g of sm.gl || []) { if (Math.min(89, Math.floor(+g[0])) > m) break; df += g[1] === me ? 1 : -1; } o[df < 0 ? 'b' : df > 0 ? 'a' : 'l'][0]++; } } return o; };
+        // (1.44 review: a card's minute is a whole minute, added time at 89 — a goal is compared in the same minutes, and one in the card's own minute counts before it: an added-time goal's booking or time-wasting yellow is a lead's)
         const p90 = (x, min) => (x[1] >= min ? f2((90 * x[0]) / x[1]) : null), txt = (o, min) => [['a', 'ahead'], ['l', 'level'], ['b', 'behind']].map(([k, w]) => (p90(o[k], min) ? `${w} ${p90(o[k], min)} (${Math.round(o[k][1])}')` : null)).filter(Boolean).join(', ');
         for (const tid of d.teamIds) {
-          const lines = [], own = pbpOf(tid).filter(r => r.sm.x?.[r.me] && r.sm.gl);
+          const lines = [], own = pbpOf(tid).filter(r => r.sm.x?.[r.me] && r.sm.gl && !(+r.sm.P > 2));
           if (own.length >= 4) { const t = txt(byState(own), 90); if (t) lines.push(`${tk(tid)} (last ${own.length} play by play): cards per 90 by the score when they came — ${t}`); }
           const gs = G[tid].filter(g => posOf(g) != null && firstNum(g.sm.yellow) != null && boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 10), cards = g => (firstNum(g.sm.yellow) || 0) + (firstNum(g.sm.red) || 0);
           if (gs.length >= 4) {
@@ -5875,7 +5876,7 @@
         }
         const lg = lgSoc().filter(sm => sm.x && sm.gl && sm.st);
         if (lg.length >= 40) { const t = txt(byState(lg.flatMap(sm => [{ sm, me: 'a' }, { sm, me: 'h' }])), 900); if (t) out.push(`All soccer matches on file play by play (${lg.length}): cards per 90 a side by the score — ${t}`); }
-        if (out.length && live && Number.isFinite(played) && played >= 15 && played < 90) { const p = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).pos)); out.push(`TONIGHT: ${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0} at ~${Math.round(played)}'${p.every(Number.isFinite) ? ` · the ball ${tk(d.teamIds[0])} ${p[0]}%, ${tk(d.teamIds[1])} ${p[1]}%` : ''} — read the cards still to come from the rows of the score each side is in`); }
+        if (out.length && live && Number.isFinite(played) && played >= 15 && (played < 90 || (+game.period || 0) === 2)) { const p = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).pos)); out.push(`TONIGHT: ${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0} at ~${Math.round(played)}'${p.every(Number.isFinite) ? ` · the ball ${tk(d.teamIds[0])} ${p[0]}%, ${tk(d.teamIds[1])} ${p[1]}%` : ''} — read the cards still to come from the rows of the score each side is in`); }
         return out.length ? `\n# CARDS BY SCORE & POSSESSION (soccer, each side's matches read play by play and in full, and the league's: cards per 90 minutes while ahead, level and behind — a side defending a lead, pressed back, picks up its bookings then — and its cards a match with under 40% of the ball against 50%+; for cards lines and team cards: weigh the minutes each side will spend in each score, and live, the score it is in now)\n` + out.join('\n') : null;
       });
 
@@ -5888,7 +5889,7 @@
           const sf = gs.map(g => firstNum(g.sm.sot)), sa = gs.map(g => firstNum(g.so.sot)); sot[tid] = { f: avg(sf), a: avg(sa) };
           const lines = [`${tk(tid)} (last ${n} read in full): shots on target ${f1(avg(sf))} for, ${f1(avg(sa))} against, newest first ${sf.map((v, i) => `${v}-${sa[i]}`).join(', ')}`];
           // its keeper: saves by the other side's shots on target (≤3, 4–5, 6+)
-          const kp = gs.map(g => { const b = (g.full?.playerBoxScores || []).find(b => b.teamId === tid && appeared(b) && firstNum(statMap(b.statValues).save) != null); return b ? { name: pname(b.player), sv: firstNum(statMap(b.statValues).save), sa: firstNum(g.so.sot) } : null; }).filter(Boolean);
+          const kp = gs.map(g => { const ks = (g.full?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b) && firstNum(statMap(b.statValues).save) != null); if (!ks.length) return null; const b = ks.slice().sort((x, y) => (firstNum(statMap(y.statValues).min) || 0) - (firstNum(statMap(x.statValues).min) || 0))[0]; return { name: pname(b.player), sv: sum(ks.map(k => firstNum(statMap(k.statValues).save) || 0)), sa: firstNum(g.so.sot) }; }).filter(Boolean); // (1.44 review: a keeper replaced mid-match — the saves of both against every shot on target, named by the one who played most)
           if (kp.length >= 4) { const bk = [[0, 3], [4, 5], [6, 99]].map(([lo, hi]) => { const a = kp.filter(x => x.sa >= lo && x.sa <= hi); return a.length ? `${hi > 90 ? `${lo}+` : `${lo}–${hi}`} on target against (${a.length}) ${f1(avg(a.map(x => x.sv)))} saves` : null; }).filter(Boolean); lines.push(`  its keeper (${[...new Set(kp.map(x => x.name))].slice(0, 2).join(', ')}): ${bk.join(', ')} — saves run about ${f2(sum(kp.map(x => x.sv)) / (sum(kp.map(x => x.sa)) || 1))} a shot on target`); }
           // shooters: shots on target when the side had 5+ on target against fewer
           const hi = new Set(gs.filter(g => firstNum(g.sm.sot) >= 5).map(g => g.id)), sh = new Map();
@@ -5899,7 +5900,7 @@
         }
         const [A, H] = d.teamIds;
         if (sot[A] && sot[H]) out.push(`MATCHUP — shots on target: ${tk(A)} ≈ (its ${f1(sot[A].f)} + ${tk(H)} allows ${f1(sot[H].a)}) / 2 = ${f1((sot[A].f + sot[H].a) / 2)} → ${tk(H)}'s keeper's saves ≈ that less the goals he lets in; ${tk(H)} ≈ ${f1((sot[H].f + sot[A].a) / 2)} → ${tk(A)}'s keeper`);
-        if (out.length && live && Number.isFinite(played) && played >= 10 && played < 90) { const t = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).sot)); if (t.every(Number.isFinite)) out.push(`TONIGHT so far (~${Math.round(played)}'): shots on target ${tk(A)} ${t[0]}, ${tk(H)} ${t[1]} — at this pace ${f1((t[0] * 90) / played)} and ${f1((t[1] * 90) / played)} over 90`); }
+        if (out.length && live && Number.isFinite(played) && played >= 10 && (played < 90 || (+game.period || 0) === 2)) { const t = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).sot)); if (t.every(Number.isFinite)) out.push(`TONIGHT so far (~${Math.round(played)}'): shots on target ${tk(A)} ${t[0]}, ${tk(H)} ${t[1]} — at this pace ${f1((t[0] * 90) / played)} and ${f1((t[1] * 90) / played)} over 90`); }
         return out.length ? `\n# SHOTS ON TARGET & SAVES (soccer, each side's last matches read in full: shots on target for and against game by game, its keeper's saves by how many the other side put on target, tonight's MATCHUP estimate, and each shooter's shots on target when his side had 5+ on target against fewer — for saves props (a keeper's saves follow the other side's shots on target: against a side that puts few on target his ceiling is low), shots on target team lines, and shooters' shots on target: raise his range when his side projects 5+ on target, lower it when few)\n` + out.join('\n') : null;
       });
     }

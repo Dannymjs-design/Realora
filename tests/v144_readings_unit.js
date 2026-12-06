@@ -199,11 +199,11 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
     oddsRead.clear();
     const txt = asked(mkD('nhl', { flow: { sched: {}, perTeam: per, sums }, metas, deep })), og = sec(txt, 'ONE-GOAL GAMES LATE'), bn = sec(txt, 'BIG NIGHTS & TOP-LINE POINTS'), pp = sec(txt, 'PENALTIES & POWER PLAYS');
     // down one at 35': games 1–4 (0-1 at 30'), and 7–8? (1-0 up → no); level by 60' in 1 and 2; won 1 (game 1)
-    check('ONE-GOAL GAMES LATE (LEC): down one with 25 minutes left in 4: level by the end of regulation in 2, won 1', /LEC \(last 8 minute by minute\): down one with 25 minutes left in 4: level by the end of regulation in 2, won 1/.test(og), og);
+    check('ONE-GOAL GAMES LATE (LEC): down one with 25 minutes left in 4: level at the end of regulation (overtime) in 2, ahead by then in 0, won 1', /LEC \(last 8 minute by minute\): down one with 25 minutes left in 4: level at the end of regulation \(overtime\) in 2, ahead by then in 0, won 1/.test(og), og);
     // up one at 35': games 7 and 8 — held to the end in 7, not 8 (won 7); down one with 3 minutes left (57'): games 3 and 4 (0-1 since 30'),
     // 5 and 6 (1-2 after 50') — 2 down at the end in 4 and 5 (59'), level in 6; up one with 3 minutes left: game 7 (held 1-0)
-    check('…up one then in 2: still ahead at the end of regulation in 1, won 1 · down one with 3 minutes left in 4: drew level in 1, lost by 2+ in 2 · up one with 3 minutes left in 1: let it go in 0, won by 2+ in 0',
-      /up one then in 2: still ahead at the end of regulation in 1, won 1 · down one with 3 minutes left in 4: drew level in 1, lost by 2\+ in regulation in 2 \(the empty net\) · up one with 3 minutes left in 1: let it go in 0, won by 2\+ in 0/.test(og), og);
+    check('…up one then in 2: still ahead at the end of regulation in 1, won 1 · down one with 3 minutes left in 4: level at the end of regulation (overtime) in 1, lost by 2+ in 2 · up one with 3 minutes left in 1: let it go in 0, won by 2+ in 0',
+      /up one then in 2: still ahead at the end of regulation in 1, won 1 · down one with 3 minutes left in 4: level at the end of regulation \(overtime\) in 1, lost by 2\+ in regulation in 2 \(the empty net\) · up one with 3 minutes left in 1: let it go in 0, won by 2\+ in 0/.test(og), og);
     // big nights: the last 10 results — 6-2 three times (5+ in 3, all won), 2-3 seven (none allowed 5+); 7+ in the game in 3
     check('BIG NIGHTS & TOP-LINE POINTS (LEC): scored 5+ in 3 (went 3-0), allowed 5+ in 0, 7+ goals in the game in 3 · goals 3.2 for, 2.7 against',
       /LEC \(last 10 results\): scored 5\+ in 3 \(went 3-0\), allowed 5\+ in 0, 7\+ goals in the game in 3 · goals 3\.2 for, 2\.7 against/.test(bn), bn);
@@ -233,7 +233,7 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
       /Tonight's officials \(from Real\): Wes McCauley 16\.0 in 2 \(too few to lean on\) · Dan O'Rourke none on file — penalty minutes a game in the two sides' games on file each worked, against 12\.0 in all 10/.test(pp2), pp2);
     // live: penalty minutes so far, one-goal game late
     const live = sec(asked(mkD('nhl', { live: true, period: 3, periodName: '3rd', trm: 4, score: [2, 3], metas, deep, flow: { sched: {}, perTeam: per, sums }, stats: { gameBoxScore: { teamBoxScores: [{ teamId: A, statValues: sv({ pim: 8 }) }, { teamId: H, statValues: sv({ pim: 6 }) }] }, playerBoxScores: [] } })), 'ONE-GOAL GAMES LATE');
-    check('…live: "TONIGHT: LEC up one with ~4.0 minutes of regulation left — the rows with 3 minutes left above are this spot"', /TONIGHT: LEC up one with ~4\.0 minutes of regulation left — the rows with 3 minutes left above are this spot/.test(live), live.slice(-300));
+    check('…live: "TONIGHT: LEC up one with ~4.0 minutes of regulation left — the rows with 3 minutes left above are the nearest spot"', /TONIGHT: LEC up one with ~4\.0 minutes of regulation left — the rows with 3 minutes left above are the nearest spot/.test(live), live.slice(-300));
   }
 
   // ===================================================================== soccer
