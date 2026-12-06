@@ -15892,7 +15892,10 @@ Answer with the JSON object described by the response format.`;
       // (1.47) the same reading's own pick on the question's other side — a middle, both can win (Over 2.5 and Under 3.5) — at your bar
       //  now: a card of its own (1.42 took the other-side section away, and with it this card; a pick a NEWER reading went against stays
       //  off Live, as 1.42 has it — the earlier reading's cards are a tap away)
-      const mid = lead && side ? xs.find(x => !x.st.done && !x.gen && x.c >= T && x.d && x.d !== side && x.rec === lead.rec && x.pct != null && x.pct >= T && !x.asRead) : null;
+      // (review: only where both can win — an over and an under with room between them; a spread on the other team is the other side, as no
+      //  chasing has it, and lines that can't both win are never a middle)
+      const bo = x => betObj(x.t, x.isProp, x.alt, namesOf(x.rec), x.rec.sport, x.rec.at, x.rec.live), both = x => { const r = betRelation(bo(lead), bo(x)); return !!r && !!r.mid && !againstRel(r); };
+      const mid = lead && side ? xs.find(x => !x.st.done && !x.gen && x.c >= T && x.d && x.d !== side && x.rec === lead.rec && x.pct != null && x.pct >= T && !x.asRead && both(x)) : null;
       if (mid) show.push({ ...mid, fl: `${q}|${mid.d}`, also: xs.filter(x => x !== mid && x.d === mid.d && !x.gen && x.pct != null && x.pct >= T && x.c >= T) });
       if (pickNow) { show.push({ ...pickNow, also: xs.filter(x => x !== pickNow && same(x) && !x.gen && x.pct != null && x.pct >= T && x.c >= T) }); continue; }
       if (mid) continue; // (the question is on the cards: no "below" drop for it)
@@ -15965,7 +15968,7 @@ Answer with the JSON object described by the response format.`;
         const x = lbLive[+el.dataset.li]; if (!x || x.isProp) continue; // (1.42: props are re-priced with each box read, not as the clock runs)
         const st = liveOf(x.t, x.isProp, x.rec); if (!st || st.done) continue; // (1.34 review: settled or unpriced at the shown clock only — Real's next numbers decide, and re-draw)
         const pct = Math.round(st.p * 100), c = el.querySelector('.lpct');
-        if (c && c.textContent !== `${pct}%`) { c.textContent = `${pct}%`; c.className = `conf lpct ${confClass(pct)}`; el.className = el.className.replace(/\be-[a-f]\b/, `e-${confClass(pct).slice(2)}`); }
+        if (c && !counting.has(c) && c.textContent !== `${pct}%`) { c.textContent = `${pct}%`; c.className = `conf lpct ${confClass(pct)}`; el.className = el.className.replace(/\be-[a-f]\b/, `e-${confClass(pct).slice(2)}`); }
         if ((pct >= T) !== (x.pct >= T)) cross = true;
       }
     } finally { cur.game = g0; }
@@ -15975,10 +15978,14 @@ Answer with the JSON object described by the response format.`;
    *  fades in. Web Animations only. (1.45: also with the system's "reduce motion" on — the user: "animation doesnt show cause i have reduce
    *  animations on fix it where it works even with that enabled, when on live mode"; the panel's own motion is short and only on a change.) */
   let flipRects = null, flipKey = '';
+  // (1.47 review) a number counting to its new value (the board's tick leaves it alone); the slide under way — until when, for which draw —
+  // and the last click or typing in the panel (render never waits on those)
+  const counting = new WeakSet();
+  let flowUntil = 0, flowSig = '', flowTimer = 0, userAt = 0;
   const flipOk = () => { try { return !!(ui && ui.body && typeof Element !== 'undefined' && Element.prototype.animate); } catch { return false; } };
   // (1.39 review: a line folded shut under another has no box — it never slides in from the window's corner; it fades in like a new one. A
   // card inside an open fold moves with its head: only its own move within the fold is animated, never its head's move twice over.)
-  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } flipRects = m.size ? m : null; }
+  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } const tb = ui.body.querySelector('.tabs'); m.anchor = tb ? tb.getBoundingClientRect().top : null; flipRects = m.size ? m : null; } // (1.47 review: anchor — where the list starts; what changes above it — a note, the working line, a tile's line — moves the whole list, never one card at a time)
   function flipAfter() {
     const m = flipRects; flipRects = null; if (!m || !flipOk()) return;
     // (1.47 — the user: "make sure on live when cards are being moved around its slowly not in batches": one card after another from the
@@ -15986,20 +15993,22 @@ Answer with the JSON object described by the response format.`;
     //  fold moves with its head, at its head's turn)
     const STEP = 200, MAX = 3000, SLIDE = 850, FADE = 650;
     const moved = new Map(), turn = new Map(), els = [...ui.body.querySelectorAll('[data-fl]')], now = new Map(els.map(el => [el, el.getBoundingClientRect()])); // (every place read before any animation starts: a head's first frame moves the cards in its fold)
-    let step = 0;
+    const tb = ui.body.querySelector('.tabs'), sh = m.anchor != null && tb ? tb.getBoundingClientRect().top - m.anchor : 0; // (the list's own shift: never a card's move)
+    let step = 0, end = 0;
     for (const el of els) {
       const a = m.get(el.dataset.fl), b = now.get(el);
       if (!b.width && !b.height) continue; // (folded shut: nothing to see)
       const up = el.parentElement?.closest('[data-fl]'), pd = up ? moved.get(up) : null;
-      const dx = a ? a.left - b.left - (pd ? pd[0] : 0) : 0, dy = a ? a.top - b.top - (pd ? pd[1] : 0) : 0;
-      if (a) moved.set(el, [a.left - b.left, a.top - b.top]);
+      const dx = a ? a.left - b.left - (pd ? pd[0] : 0) : 0, dy = a ? a.top + sh - b.top - (pd ? pd[1] : 0) : 0;
+      if (a) moved.set(el, [a.left - b.left, a.top + sh - b.top]);
       const go = !a || Math.abs(dy) > 1 || Math.abs(dx) > 1;
       const delay = up && turn.has(up) ? turn.get(up) : go ? Math.min(MAX, step++ * STEP) : 0; turn.set(el, delay);
       try {
-        if (!a) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: FADE, delay, easing: 'ease-out', fill: 'backwards' });
-        else if (go) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: SLIDE, delay, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
+        if (!a) { el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: FADE, delay, easing: 'ease-out', fill: 'backwards' }); end = Math.max(end, delay + FADE); }
+        else if (go) { el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: SLIDE, delay, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' }); end = Math.max(end, delay + SLIDE); }
       } catch { /* no animation */ }
     }
+    return end; // (how long the slide runs — render waits for it: 1.47 review)
   }
   /* 1.47 — an update plays in (the user: "while updating is it able to actively move to that reading instead of doing it all at once if
    * it was changing anything from that read. this would espessially be neat for live section"). When a reading lands over the one on
@@ -16016,56 +16025,62 @@ Answer with the JSON object described by the response format.`;
   /** A card's (or tile's) number on screen: its chance's element and value. */
   const playNum = (el, tile) => { const e = tile ? el.querySelector('.v > span[class^="g-"]') : el.querySelector(':scope > .pick > .lpct, :scope > .pick > .conf'); const v = e ? parseInt(e.textContent, 10) : NaN; return { e, v: Number.isFinite(v) ? v : null }; };
   const playTop = el => !el.parentElement?.closest?.('[data-fl]'); // (a card folded under another rides with it)
+  /** A tile's words without its ticking live line (1.47 review: the clock in it always differs from a fresh draw — every tile glowed). */
+  const tileWords = t => { const v = t.querySelector('.v'), l = v && v.querySelector('.tpj'); return v ? String(v.textContent || '').replace(l ? l.textContent || '' : '', '') : ''; };
   function playBefore() {
     playWas = null; if (!flipOk()) return;
     const body = ui.body, m = new Map(), tiles = new Map();
     for (const el of body.querySelectorAll('[data-fl]')) { if (!playTop(el)) continue; const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, { r, n: playNum(el).v, el }); }
-    for (const t of body.querySelectorAll('.headline .tile')) { const k = t.querySelector('.k')?.textContent; if (k) tiles.set(k, { n: playNum(t, true).v, txt: t.querySelector('.v')?.textContent || '' }); }
-    playWas = { m, tiles, br: body.getBoundingClientRect(), scroll: body.scrollTop };
+    for (const t of body.querySelectorAll('.headline .tile')) { const k = t.querySelector('.k')?.textContent; if (k) tiles.set(k, { n: playNum(t, true).v, txt: tileWords(t) }); }
+    const tb = body.querySelector('.tabs');
+    playWas = { m, tiles, br: body.getBoundingClientRect(), scroll: body.scrollTop, anchor: tb ? tb.getBoundingClientRect().top : null };
   }
   /** A number counting from what it was to what it is now (eased) — let go the moment something else writes it (the board's own tick). */
   function playCount(e, a, b, delay) {
-    if (!e || a == null || b == null || a === b || typeof requestAnimationFrame !== 'function') return;
-    const suf = (String(e.textContent).match(/\D*$/) || [''])[0], t0 = performance.now() + delay, D = 900; let last = `${a}${suf}`; e.textContent = last;
-    const f = now => { if (!e.isConnected || e.textContent !== last) return; const x = Math.min(1, Math.max(0, (now - t0) / D)), v = Math.round(a + (b - a) * (1 - Math.pow(1 - x, 3))); last = `${v}${suf}`; e.textContent = last; if (x < 1) requestAnimationFrame(f); };
+    if (!e || a == null || b == null || a === b || typeof requestAnimationFrame !== 'function') return 0;
+    const suf = (String(e.textContent).match(/\D*$/) || [''])[0], t0 = performance.now() + delay, D = 900; let last = `${a}${suf}`; e.textContent = last; counting.add(e); // (the board's own tick leaves it alone while it counts — 1.47 review)
+    const f = now => { if (!e.isConnected || e.textContent !== last) { counting.delete(e); return; } const x = Math.min(1, Math.max(0, (now - t0) / D)), v = Math.round(a + (b - a) * (1 - Math.pow(1 - x, 3))); last = `${v}${suf}`; e.textContent = last; if (x < 1) requestAnimationFrame(f); else counting.delete(e); };
     requestAnimationFrame(f);
+    return delay + D;
   }
   const GLOW = [{ boxShadow: '0 0 0 2px rgba(79,155,255,.75)' }, { boxShadow: '0 0 0 2px rgba(79,155,255,0)' }];
   function playAfter() {
     const w = playWas; playWas = null; if (!w || !flipOk()) return;
-    const body = ui.body; let step = 0; const at = () => Math.min(PLAY_MAX, step++ * PLAY_STEP);
+    const body = ui.body; let step = 0, end = 0; const at = () => Math.min(PLAY_MAX, step++ * PLAY_STEP), upto = x => { end = Math.max(end, x); };
     try {
-      // what the update took away: fades out where it was, first
+      const tb = body.querySelector('.tabs'), sh = w.anchor != null && tb ? tb.getBoundingClientRect().top - w.anchor : 0; // (the list's own shift — what changed above it: never a card's move — 1.47 review)
+      // what the update took away: fades out where it was, first (cards only — a chip of the Won strip just goes)
       const els = [...body.querySelectorAll('[data-fl]')].filter(playTop), keys = new Set(els.map(el => el.dataset.fl));
-      const gone = [...w.m].filter(([k, a]) => !keys.has(k) && a.el);
+      const gone = [...w.m].filter(([k, a]) => !keys.has(k) && a.el && a.el.classList && a.el.classList.contains('row'));
       if (gone.length && getComputedStyle(body).position === 'static') body.style.position = 'relative';
       for (const [, a] of gone) {
         const g = a.el.cloneNode(true), delay = at();
-        for (const e of [g, ...g.querySelectorAll('[data-fl],[data-li],[data-t],[data-act],[data-g]')]) for (const n of ['data-fl', 'data-li', 'data-t', 'data-act', 'data-g']) e.removeAttribute(n);
-        Object.assign(g.style, { position: 'absolute', left: `${a.r.left - w.br.left}px`, top: `${a.r.top - w.br.top + w.scroll}px`, width: `${a.r.width}px`, margin: '0', pointerEvents: 'none', zIndex: '2' });
+        for (const e of [g, ...g.querySelectorAll('*')]) for (const n of [...e.attributes].map(x => x.name)) if (/^data-/.test(n)) e.removeAttribute(n); // (every key and act: nothing finds it — the ticker, the board's tick, the hover card — 1.47 review)
+        Object.assign(g.style, { position: 'absolute', left: `${a.r.left - w.br.left}px`, top: `${a.r.top + sh - w.br.top + w.scroll}px`, width: `${a.r.width}px`, boxSizing: 'border-box', margin: '0', pointerEvents: 'none', zIndex: '2' });
         g.classList.add('ghost'); body.appendChild(g);
         const an = g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: 650, delay, easing: 'ease-in', fill: 'forwards' });
-        an.onfinish = () => g.remove(); setTimeout(() => g.remove(), delay + 2000);
+        an.onfinish = () => g.remove(); setTimeout(() => g.remove(), delay + 2000); upto(delay + 650);
       }
       // the tiles, then the cards from the top
       for (const t of body.querySelectorAll('.headline .tile')) {
-        const k = t.querySelector('.k')?.textContent, a = k ? w.tiles.get(k) : null, n = playNum(t, true), txt = t.querySelector('.v')?.textContent || '';
-        if (!a || (a.txt === txt)) continue;
-        const delay = at(); if (a.n != null && n.v != null && a.n !== n.v) playCount(n.e, a.n, n.v, delay);
-        t.animate(GLOW, { duration: 1400, delay, easing: 'ease-out' });
+        const k = t.querySelector('.k')?.textContent, a = k ? w.tiles.get(k) : null, n = playNum(t, true);
+        if (!a || a.txt === tileWords(t)) continue;
+        const delay = at(); if (a.n != null && n.v != null && a.n !== n.v) upto(playCount(n.e, a.n, n.v, delay));
+        t.animate(GLOW, { duration: 1400, delay, easing: 'ease-out' }); upto(delay + 1400);
       }
       const now = new Map(els.map(el => [el, el.getBoundingClientRect()])); // (every place read before any animation starts)
       const order = els.filter(el => { const r = now.get(el); return r.width || r.height; }).sort((x, y) => now.get(x).top - now.get(y).top || now.get(x).left - now.get(y).left);
       for (const el of order) {
-        const a = w.m.get(el.dataset.fl), b = now.get(el), n = playNum(el), dx = a ? a.r.left - b.left : 0, dy = a ? a.r.top - b.top : 0;
+        const a = w.m.get(el.dataset.fl), b = now.get(el), n = playNum(el), dx = a ? a.r.left - b.left : 0, dy = a ? a.r.top + sh - b.top : 0;
         const moved = !!a && (Math.abs(dx) > 1 || Math.abs(dy) > 1), num = !!a && a.n != null && n.v != null && a.n !== n.v;
         if (a && !moved && !num) continue; // (unchanged: still)
         const delay = at();
-        if (!a) { el.animate([{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay, easing: 'ease-out', fill: 'backwards' }); continue; }
-        if (moved) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 850, delay, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
-        if (num) { playCount(n.e, a.n, n.v, delay); el.animate(GLOW, { duration: 1400, delay, easing: 'ease-out' }); }
+        if (!a) { el.animate([{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay, easing: 'ease-out', fill: 'backwards' }); upto(delay + 650); continue; }
+        if (moved) { el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 850, delay, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' }); upto(delay + 850); }
+        if (num) { upto(playCount(n.e, a.n, n.v, delay)); el.animate(GLOW, { duration: 1400, delay, easing: 'ease-out' }); upto(delay + 1400); }
       }
     } catch { /* the plain draw */ }
+    return end;
   }
   /** Picks from earlier in-game readings that a newer update replaced — you may already have gone with them — still tracked live.
    *  One row per bet: what the current reading also shows, or an even later reading already listed, isn't repeated. */
@@ -18820,7 +18835,7 @@ Answer with the JSON object described by the response format.`;
     // (1.34 review) Pre-game is lit only over the pre-game reading's own cards; a game with only in-game readings has "Cards" there (its newest
     // reading's); with ⚙'s board off — or once you've left the board for the cards — the readings' own buttons, one by one as in 1.33, and Live
     const slotBtns = () => have.map(sl => `<button data-which="${sl}" class="${!lmOn && sl === mine ? 'on' : ''}" title="${esc(cur.preds[sl].live ? `made at ${cur.preds[sl].live.away}-${cur.preds[sl].live.home}${cur.preds[sl].live.period ? ' ' + partName(cur.preds[sl].live.period, cur.preds[sl].sport || cur.sport) : ''}` : 'made before the game')}">${slotName(sl)}</button>`).join('');
-    const quiet = workQuiet(TP.show.length + PP.show.length), ledOn = quiet && boardable && LB; // (1.47: the update's blue LED — on Live where there is one, else on the tab on screen)
+    const quiet = workQuiet(TP.show.length + PP.show.length), ledOn = quiet && boardable; // (1.47: the update's blue LED — on the Live button wherever the switcher shows it (the Pre-game view too: the update lands on Live), else on the tab on screen)
     const liveBtn = w => `<button data-which="${have[have.length - 1]}" data-lm="live" class="${lmOn ? 'on' : ''}" title="Every reading's picks in one list, each with its chance now — won picks shrink to the top, a pick under your bar is replaced">${w}${ledOn ? workLed() : ''}</button>`;
     // (1.42 — the user: "a Pre game and a Live just those 2 … if i ever want to actually look through each reading throughout separately
     //  it will be a icon minimizing the separate readings next to the pre and live") — the readings one by one folded behind ≡
@@ -19237,6 +19252,7 @@ Answer with the JSON object described by the response format.`;
    *  top (your place is kept for when the box is emptied); a query takes the tab as yours (a review landing meanwhile never moves you). */
   let findT = 0, findChips = null, findDrew = false;
   function findInput(v) {
+    userAt = Date.now();
     view.find = String(v || '').slice(0, 80); view.userTab = true;
     clearTimeout(findT); findT = setTimeout(findDraw, 120);
   }
@@ -19291,7 +19307,18 @@ Answer with the JSON object described by the response format.`;
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); ui.body.scrollTop = scroll; return; }
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
-    const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`, flSame = flK === flipKey && !!cur.data && (view.tab === 'team' || view.tab === 'props'); flipKey = flK;
+    const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
+    // (1.47 review) a slide or play-in under way is never cut short or restarted by a re-draw that changes nothing you asked for (the live
+    // check 1.5 s after a reading lands, Real's store pushing a basket, the board's tick): that draw waits for the slide's end — the LIVE
+    // score patched in place meanwhile (the clocks and the cards' chances tick on their own). A click or typing in the panel, a new reading,
+    // another tab, view, bar, search or phase draws at once.
+    const flowS = `${flK}|${findQ || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
+    if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
+      try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
+      if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; render(); }, Math.max(30, flowUntil - Date.now() + 30));
+      return;
+    }
+    const flSame = flK === flipKey && !!cur.data && (view.tab === 'team' || view.tab === 'props'); flipKey = flK;
     // (1.47: a reading landing over the one on screen plays in a step at a time — playBefore / playAfter — in place of the plain slide)
     const pSig = playSigOf(), pShows = !!cur.data && (cur.phase === 'busy' ? view.open : true), playNow = pShows && !!playSig && pSig !== playSig && playHead(pSig) === playHead(playSig) && (view.tab === 'team' || view.tab === 'props') && !!ui.body.querySelector('.headline'); // (the picks were on screen — never after ⚙ or 📈)
     playSig = pShows ? pSig : null;
@@ -19307,7 +19334,7 @@ Answer with the JSON object described by the response format.`;
     footTop();
     ui.body.scrollTop = scroll;
     if (tblX.some(Boolean)) ui.body.querySelectorAll('.tbl').forEach((x, i) => { if (tblX[i]) x.scrollLeft = tblX[i]; });
-    if (playWas) playAfter(); else if (flipRects) flipAfter();
+    { const end = playWas ? playAfter() : flipRects ? flipAfter() : 0; if (end > 0) { flowUntil = Date.now() + end; flowSig = flowS; } else flowUntil = 0; }
     try { startTick(); } catch { /* the live lines just don't run between reads */ }
     if (deepNow()) deepTick(); // (1.28: a deep reading's stage clocks)
     if (cur.phase === 'busy') etaTick(); // (1.35: how long the reading has left)
@@ -19323,6 +19350,7 @@ Answer with the JSON object described by the response format.`;
     if (box.firstElementChild !== f) box.insertBefore(f, box.firstChild);
   }
   function onClick(e) {
+    userAt = Date.now();
     { const g = gaugeOf(e.target); // (1.29.1: the gauge's card — a click pins it at that point, a second click on it or a click elsewhere lets it go; a finger's tap or drag pinned it already — pointerdown)
       if (g) {
         if (pop.pin && pop.g === g && Date.now() - pop.touchAt < 700) return;
@@ -19398,6 +19426,7 @@ Answer with the JSON object described by the response format.`;
     }
   }
   function onChange(e) {
+    userAt = Date.now();
     if (e.target.dataset.edge) { edgeChange(e.target); return; }
     const k = e.target.dataset.set;
     if (!k) return;

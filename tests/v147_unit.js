@@ -264,6 +264,10 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       const s2 = scene(mk(), 1, 1, 30, o(80));
       check('…the Total tile on Over 2.5 (the stronger as read, under the bar now): Under 3.5 in its place', /^Total Under 3\.5 \d+% now in place of Over 2\.5 fell under your bar projected [\d.]+ [\d:.]+ left$/.test(s2.To), s2.To);
     }
+    { // (second review) the other team's handicap in the same reading is the other side, never a middle — even where both win (a draw, by 1)
+      const s = scene(mk(), 1, 1, 30, { f: f => { f.team_picks.push({ market: 'Handicap', pick: 'FUL +1.5', team: 'FUL', counts: 'score', confidence: 80, reason: 'r', against: 'a' }); } });
+      check('(second review) one reading backing TOT +1.5 and FUL +1.5: the other team\'s handicap is the other side (no chasing), never a card of its own on Live', cardPct(s.h, 'TOT +1.5') != null && cardPct(s.h, 'FUL +1.5') == null, s.h.match(/Handicap[^%]{0,200}%/g));
+    }
     { // (1.47 — "for the tiles what ever pick it has can we have a small live projection under it, same live projection we use for the cards, winner card doesnt need this")
       const s = scene(mk(), 1, 1, 30), tl = s.h.split('class="tile').slice(1).map(x => x.split('<div class="bar')[0]);
       const proj = h => { const m = /<div class="tpj"><span class="lt"([^>]*)>projected <b class="lp[^"]*">([^<]+)<\/b><br><span class="lc[^"]*">([^<]+)<\/span> left<\/span><\/div>/.exec(h); return m ? { attrs: m[1], p: m[2], left: m[3] } : null; };

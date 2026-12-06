@@ -140,9 +140,19 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     const g3 = { ...game0, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 52, homeTeamScore: 63 };
     const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': pre }, 'answer');
     let saved = false;
-    for (let i = 0; i < 60 && !saved; i++) { await sleep(500); saved = await pg.evaluate(() => !!window.__store['pred:nba:77:half']); }
+    for (let i = 0; i < 300 && !saved; i++) { await sleep(100); saved = await pg.evaluate(() => !!window.__store['pred:nba:77:half']); }
     const t0 = await pg.evaluate(() => Date.now());
+    // (review) a re-draw while it plays — a score Real's store pushes — never cuts it short: the cards stay the ones playing (the score's
+    //  digits written in place), the full draw once the play is over
+    let playing = false;
+    for (let i = 0; i < 60 && !playing; i++) { await sleep(50); playing = await pg.evaluate(t0 => window.__animL.some(x => x.at >= t0 - 1500 && x.d >= 200), t0); }
+    await pg.evaluate(() => { for (const el of document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body [data-fl]')) el.__mark = 1; window.__push({ awayTeamScore: 54, homeTeamScore: 63, timeRemainingMinutes: 7, timeRemainingSeconds: 40 }); });
+    await sleep(800); // (Real's store is read every 500 ms; the play runs ~2 s)
+    const mid = await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, els = [...r.querySelectorAll('.body [data-fl]')]; return { n: els.length, kept: els.filter(e => e.__mark).length, score: /\b54\b/.test((r.querySelector('.live') || {}).textContent || '') }; });
+    check('(review) a score Real\'s store pushes while the update plays: the cards playing are kept (no re-draw cuts the play short) and the score shows at once', playing && mid.n >= 1 && mid.kept === mid.n && mid.score, { playing, ...mid });
     await sleep(2500);
+    const fin = await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, els = [...r.querySelectorAll('.body [data-fl]')]; return { n: els.length, fresh: els.filter(e => !e.__mark).length }; });
+    check('…and the panel is drawn in full once the play is over', fin.n >= 1 && fin.fresh === fin.n, fin);
     const L = (await pg.evaluate(() => window.__animL)).filter(x => x.at >= t0 - 1500);
     const ds = [...new Set(L.map(x => x.d))].sort((a, b) => a - b);
     check('the halftime look saved by itself over the Live board', saved);
