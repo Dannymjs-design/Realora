@@ -87,8 +87,8 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     for (let i = 0; i < 600; i++) { S.extTick(NOW, () => true); NOW += 1000; }
     S.netFlush();
     check('…10 minutes of a live NBA game on screen with the setting at its default: not one request to Kalshi (the NBA\'s feed and ESPN asked as before)', gm.kalshi.length === 0 && gm.urls.length > 0 && !store.netk, [gm.kalshi.length, gm.urls.length]);
-    check('…the NBA\'s sources in order: the NBA\'s own feed, Kalshi\'s (only when on), ESPN; WNBA and college: Kalshi\'s and ESPN; football, the NHL, baseball unchanged',
-      JSON.stringify(S.EXT_SPORTS) === JSON.stringify({ nhl: ['nhl', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['espn'], ncaaf: ['espn'], mlb: ['espn'], ncaabb: ['espn'] }), S.EXT_SPORTS);
+    check('…the NBA\'s sources in order: the NBA\'s own feed, Kalshi\'s (only when on), ESPN; WNBA and college: Kalshi\'s and ESPN; 1.47: football Kalshi\'s and ESPN, the NHL its own feed, Kalshi\'s, ESPN; baseball unchanged',
+      JSON.stringify(S.EXT_SPORTS) === JSON.stringify({ nhl: ['nhl', 'kalshi', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['kalshi', 'espn'], ncaaf: ['kalshi', 'espn'], mlb: ['espn'], ncaabb: ['espn'] }), S.EXT_SPORTS);
     check('…no Kalshi line in the 🔧 report while it was never on', !/Kalshi/.test(S.diagReport()));
   }
   {
@@ -124,11 +124,14 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
   {
     const S = load(NAMES, {}), U = S.KALSHI_URL;
     const ok = [`https://${KHOST}/trade-api/v2/milestones?competition=NBA&minimum_start_date=2026-12-04T18:00:00Z&limit=200`, `https://${KHOST}/trade-api/v2/milestones?competition=NCAAWB&minimum_start_date=2026-12-04T10:00:00Z&limit=200&cursor=abc%3D%3D`,
-      `https://${KHOST}/trade-api/v2/live_data/milestone/${MID}`, `https://${KHOST}/trade-api/v2/live_data/basketball_game/milestone/${MID}`];
+      `https://${KHOST}/trade-api/v2/live_data/milestone/${MID}`, `https://${KHOST}/trade-api/v2/live_data/basketball_game/milestone/${MID}`,
+      // 1.47: football and the NHL
+      `https://${KHOST}/trade-api/v2/milestones?competition=NFL&minimum_start_date=2026-12-04T10:00:00Z&limit=200`, `https://${KHOST}/trade-api/v2/milestones?competition=NCAAF&minimum_start_date=2026-12-04T10:00:00Z&limit=200`, `https://${KHOST}/trade-api/v2/milestones?competition=NHL&minimum_start_date=2026-12-04T10:00:00Z&limit=200`,
+      `https://${KHOST}/trade-api/v2/live_data/football_game/milestone/${MID}`, `https://${KHOST}/trade-api/v2/live_data/hockey_match/milestone/${MID}`];
     const bad = [`https://${KHOST}/trade-api/v2/markets?event_ticker=X`, `https://${KHOST}/trade-api/v2/events/FAKE-EVENT-1`, `https://${KHOST}/trade-api/v2/series/FAKE-SERIES`, `https://${KHOST}/trade-api/v2/markets/X/orderbook`,
       `https://${KHOST}/trade-api/v2/portfolio/balance`, `https://${KHOST}/trade-api/v2/markets/trades`, `https://${KHOST}/trade-api/v2/live_data/batch?milestone_ids=${MID}`, `https://${KHOST}/trade-api/v2/live_data/milestone/${MID}?include_player_stats=true`,
       `https://${KHOST}/trade-api/v2/milestones/${MID}/game_stats`, `http://${KHOST}/trade-api/v2/live_data/milestone/${MID}`, `https://external-api.kalshi.com/trade-api/v2/live_data/milestone/${MID}`, `https://${KHOST}/trade-api/v2/live_data/milestone/${MID.toUpperCase()}`,
-      `https://${KHOST}/trade-api/v2/live_data/hockey_match/milestone/${MID}`, `https://${KHOST}/trade-api/v2/milestones?competition=NFL&minimum_start_date=2026-12-04T10:00:00Z&limit=200`, `https://${KHOST}/trade-api/v2/milestones?competition=NBA&minimum_start_date=2026-12-04T10:00:00Z&limit=200&with_nested_markets=true`,
+      `https://${KHOST}/trade-api/v2/live_data/baseball_game/milestone/${MID}`, `https://${KHOST}/trade-api/v2/milestones?competition=MLB&minimum_start_date=2026-12-04T10:00:00Z&limit=200`, `https://${KHOST}/trade-api/v2/milestones?competition=NBA&minimum_start_date=2026-12-04T10:00:00Z&limit=200&with_nested_markets=true`,
       `https://${KHOST}/trade-api/v2/live_data/milestone/${MID}/../../markets`, `wss://${KHOST}/trade-api/ws/v2`];
     check('KALSHI_URL: the two paths only — the league\'s milestones (a league, a time, 200, a cursor) and one game\'s live data (the documented path, and the older one for basketball)', ok.every(u => U.test(u)), ok.filter(u => !U.test(u)));
     check('…never markets, events, series, order books, portfolio, trades, batches, player stats, game stats, another host, http, another sport\'s path, more in the address, a websocket', bad.every(u => !U.test(u)), bad.filter(u => U.test(u)));

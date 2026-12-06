@@ -1,0 +1,231 @@
+// 1.47 — Kalshi's live game clock for football (NFL, college) and the NHL; the Live view's tiles switch when their pick falls under the bar.
+//   §1 Kalshi beyond basketball (the user: "Hows the kalshi clock for games holding up? if doing well , can we add it for more sports?" — his
+//      reports: both college games matched, every request answered, none set aside). Made-up answers in the shape of Kalshi's public API,
+//      written here by hand (invented teams, ids f1c7…, stamps, clocks, scores — no Kalshi answer is kept in the project):
+//      the sources per sport; the two addresses only (NFL / NCAAF / NHL lists; football_game / hockey_match on the older path); an NFL game
+//      and an NHL game found by name and their clocks taken; the periods (quarters, hockey's periods, overtime, the shoot-out); a game whose
+//      answers never give a clock the panel can read while Real's clock runs let go after KALSHI_UNREAD answers — never one read before,
+//      never while Real is at a break —, said in the 🔧 report with nothing of Kalshi's; a hockey match whose score keeps disagreeing
+//      dropped from 2 goals; off by default — no request.
+//   §2 the Live tiles (the user, a screenshot: "Winner RMA 45% now — read before the game: RMA or Draw 69%" — "they are also supposed to get
+//      switched live when it goes below threshold which winner rma been supposed to be gone"): under the winner's bar the Winner tile takes
+//      the Live card closest to a plain win (its number the card's), else "coin flip · leans …" with no number; a Spread / Total pick under
+//      the bar or lost leaves its tile for the Live card of that question, else "nothing at your bar now"; the Pre-game view's tiles and a
+//      reading's own cards as 1.46 drew them (git show 6f8f9fd).
+//   node tests/v147_unit.js
+const { load, check, done } = require('./_script');
+const { execFileSync } = require('child_process'), path = require('path'), fs = require('fs');
+
+let NOW = Date.UTC(2026, 11, 6, 19, 0, 0); const realNow = Date.now; Date.now = () => NOW;
+const KHOST = 'api.elections.kalshi.com', KAPI = `https://${KHOST}/trade-api/v2`;
+const ID_NFL = 'f1c70000-0000-4000-8000-000000000301', ID_NHL = 'f1c70000-0000-4000-8000-000000000401', ID_CFB = 'f1c70000-0000-4000-8000-000000000501';
+const NAMES = ['extTick', 'extState', 'extObs', 'extSee', 'extScoreOk', 'cur', 'view', 'settings', 'setNow', 'diag', 'diagReport', 'kalshiPick', 'kalshiPeriod', 'kalshiReport', 'kalshiOn', 'kalshiGet',
+  'KALSHI_URL', 'KALSHI_UNREAD', 'EXT_SPORTS', 'netFlush', 'netAll'];
+const START = new Date(NOW - 3600e3).toISOString().replace(/\.\d{3}Z$/, 'Z');
+// ---- made-up lists (each with a decoy of another kind or league)
+const LISTS = {
+  NFL: [
+    { id: ID_NFL, type: 'football_game', title: 'Harborview Gulls at Pinecrest Rams', start_date: START, details: { league: 'NFL' } },
+    { id: 'f1c70000-0000-4000-8000-000000000302', type: 'basketball_game', title: 'Harborview Gulls at Pinecrest Rams', start_date: START, details: { league: 'NFL' } },
+    { id: 'f1c70000-0000-4000-8000-000000000303', type: 'football_game', title: 'Lakeside Owls at Stonebridge Bears', start_date: START, details: { league: 'NFL' } },
+  ],
+  NCAAF: [{ id: ID_CFB, type: 'football_game', title: 'Harborview State at Pinecrest', start_date: START, details: { league: 'NCAAF' } }],
+  NHL: [
+    { id: ID_NHL, type: 'hockey_match', title: 'Northport Owls at Stonebridge Bears', start_date: START, details: { league: 'NHL' } },
+    { id: 'f1c70000-0000-4000-8000-000000000402', type: 'football_game', title: 'Northport Owls at Stonebridge Bears', start_date: START, details: { league: 'NHL' } },
+  ],
+};
+const live = (id, type, d) => ({ live_data: { type, milestone_id: id, details: { status: 'inprogress', widget_status: 'live', provider: 'txodds', live_data_delayed: false, last_event_is_timeout: false, last_event_created_ts: Math.floor(NOW / 1000) - 20, last_updated_ts: Math.floor(NOW / 1000) - 1, ...d } } });
+/** A stand-in Kalshi: the lists above, live data from `next()` (a details patch), every other host refused. */
+function gmOf(next) {
+  const fn = req => {
+    fn.urls.push(req.url);
+    const done = (status, body) => req.onload({ status, responseHeaders: '', responseText: JSON.stringify(body), finalUrl: req.url });
+    if (!req.url.includes(KHOST)) { req.onerror({ status: 0 }); return { abort() {} }; }
+    fn.kalshi.push(req.url);
+    if (/\/milestones\?/.test(req.url)) { done(200, { cursor: '', milestones: LISTS[/competition=(\w+)/.exec(req.url)[1]] || [] }); return { abort() {} }; }
+    const id = /milestone\/([0-9a-f-]+)$/.exec(req.url)[1], p = next(id);
+    if (!p) { req.onerror({ status: 0 }); return { abort() {} }; }
+    done(200, live(id, id === ID_NHL ? 'hockey_match' : 'football_game', p));
+    return { abort() {} };
+  };
+  fn.urls = []; fn.kalshi = [];
+  return fn;
+}
+const on = () => ({ settings: { kalshiClock: true } });
+function setGame(S, g, names) { Object.assign(S.cur, { key: `${g.sport}:${g.id}`, sport: g.sport, watch: { id: g.id, sport: g.sport }, gameId: g.id, game: g, gameAt: NOW, data: { sport: g.sport, label: 'game', names } }); S.view.open = true; }
+const tick = (S, n = 1, step = 1000) => { for (let i = 0; i < n; i++) { S.extTick(NOW, () => true); NOW += step; } };
+const nflGame = (o = {}) => ({ id: 901, sport: 'nfl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 12, awayTeamScore: 10, homeTeamScore: 7, dateTime: START, awayTeam: { key: 'HBR', name: 'Gulls' }, homeTeam: { key: 'PNC', name: 'Rams' }, ...o });
+const NFL_NAMES = { a: ['HBR', 'Gulls', 'Harborview', 'Harborview Gulls'], h: ['PNC', 'Rams', 'Pinecrest', 'Pinecrest Rams'] };
+const nhlGame = (o = {}) => ({ id: 902, sport: 'nhl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 12, timeRemainingSeconds: 30, awayTeamScore: 1, homeTeamScore: 1, dateTime: START, awayTeam: { key: 'NPT', name: 'Owls' }, homeTeam: { key: 'STB', name: 'Bears' }, ...o });
+const NHL_NAMES = { a: ['NPT', 'Owls', 'Northport', 'Northport Owls'], h: ['STB', 'Bears', 'Stonebridge', 'Stonebridge Bears'] };
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+(async () => {
+  // ============ 1. Kalshi's clock for football and the NHL ============
+  {
+    const S = load(NAMES, {});
+    check('the sources: football Kalshi\'s and ESPN; the NHL its own feed, Kalshi\'s, ESPN; basketball as 1.30.1; baseball unchanged (ESPN); soccer none',
+      JSON.stringify(S.EXT_SPORTS) === JSON.stringify({ nhl: ['nhl', 'kalshi', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['kalshi', 'espn'], ncaaf: ['kalshi', 'espn'], mlb: ['espn'], ncaabb: ['espn'] }), S.EXT_SPORTS);
+    const U = S.KALSHI_URL, D = '2026-12-06T13:00:00Z', M = 'f1c70000-0000-4000-8000-000000000301';
+    const ok = ['NFL', 'NCAAF', 'NHL', 'NBA'].map(c => `${KAPI}/milestones?competition=${c}&minimum_start_date=${D}&limit=200`).concat([`${KAPI}/live_data/milestone/${M}`, `${KAPI}/live_data/football_game/milestone/${M}`, `${KAPI}/live_data/hockey_match/milestone/${M}`, `${KAPI}/live_data/hockey_game/milestone/${M}`]);
+    const bad = ['MLB', 'EPL', 'NCAAB', 'Pro%20Football'].map(c => `${KAPI}/milestones?competition=${c}&minimum_start_date=${D}&limit=200`).concat([`${KAPI}/live_data/baseball_game/milestone/${M}`, `${KAPI}/live_data/soccer_game/milestone/${M}`, `${KAPI}/milestones?type=football_game&minimum_start_date=${D}&limit=200`, `${KAPI}/milestones/${M}/game_stats`, `${KAPI}/markets?event_ticker=X`]);
+    check('KALSHI_URL: the NFL, college football and the NHL lists; football\'s and hockey\'s older live-data path', ok.every(u => U.test(u)), ok.filter(u => !U.test(u)));
+    check('…never baseball, soccer, another league, a type list, game stats, markets', bad.every(u => !U.test(u)), bad.filter(u => U.test(u)));
+    const P = S.kalshiPeriod;
+    check('the periods: football\'s quarters (2 → 2), its overtime (1 → 5, a 2nd → 6); hockey\'s periods (3 → 3; a 4th as a period → 4), its overtime (1 → 4); a shoot-out, or another sport\'s word, none',
+      P(2, 'quarter', 'nfl') === 2 && P(1, 'overtime', 'nfl') === 5 && P(2, 'overtime', 'ncaaf') === 6 && P(3, 'period', 'nhl') === 3 && P(4, 'period', 'nhl') === 4 && P(1, 'overtime', 'nhl') === 4 && P(1, 'shootout', 'nhl') === null && P(2, 'half', 'nfl') === null && P(2, 'quarter', 'nhl') === null,
+      [P(2, 'quarter', 'nfl'), P(1, 'overtime', 'nfl'), P(3, 'period', 'nhl'), P(1, 'overtime', 'nhl'), P(1, 'shootout', 'nhl')]);
+  }
+  {
+    // off by default: an NFL game for ten minutes, not one request to Kalshi
+    const gm = gmOf(() => ({ period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7 })), S = load(NAMES, {}, { gm });
+    setGame(S, nflGame(), NFL_NAMES); tick(S, 600);
+    check('off by default (⚙ unticked): ten minutes of a live NFL game, not one request to Kalshi', S.kalshiOn() === false && gm.kalshi.length === 0, gm.kalshi.slice(0, 3));
+  }
+  {
+    // an NFL game found by name, its clock taken
+    let left = 490;
+    const gm = gmOf(() => ({ period: 2, period_type: 'quarter', period_remaining_time: mmss(left), away_points: 10, home_points: 7, last_updated_ts: Math.floor(NOW / 1000) - 1 })), S = load(NAMES, on(), { gm });
+    setGame(S, nflGame(), NFL_NAMES); tick(S, 1, 0);
+    const st = S.extState.get('nfl:901')?.srcs.kalshi;
+    check('NFL, ⚙ ticked: one GET of the NFL\'s list (competition=NFL), then Harborview @ Pinecrest matched — the football game, never the decoy of another kind or the other game', gm.kalshi.length === 1 && /competition=NFL&/.test(gm.kalshi[0]) && st && st.phase === 'poll' && st.id === ID_NFL && st.label === 'matched', [gm.kalshi, st && [st.phase, st.id]]);
+    for (let i = 0; i < 6; i++) { tick(S, 1, 2000); left -= 2; }
+    const ks = S.extObs.kalshi.filter(x => x.key === 'nfl:901');
+    check('…its live data from the documented path, every 2 s; each change of its clock a sighting in Real\'s quarter (2nd, 8:10 → down)', gm.kalshi.slice(1).every(u => u === `${KAPI}/live_data/milestone/${ID_NFL}`) && ks.length >= 4 && ks.every(x => x.period === 2) && ks[0].left === 490 && st.used >= 4 && st.ignored === 0, [gm.kalshi.length, ks.map(x => x.left)]);
+    // college football: NCAAF, its own list
+    const gm2 = gmOf(() => ({ period: 3, period_type: 'quarter', period_remaining_time: '11:00', away_points: 14, home_points: 21 })), S2 = load(NAMES, on(), { gm: gm2 });
+    setGame(S2, nflGame({ id: 903, sport: 'ncaaf', period: 3, periodName: '3rd', timeRemainingMinutes: 11, timeRemainingSeconds: 4, awayTeamScore: 14, homeTeamScore: 21, awayTeam: { key: 'HBS', name: 'Harborview State' }, homeTeam: { key: 'PNC', name: 'Pinecrest' } }), { a: ['HBS', 'Harborview State'], h: ['PNC', 'Pinecrest'] });
+    tick(S2, 3, 2000);
+    const st2 = S2.extState.get('ncaaf:903')?.srcs.kalshi;
+    check('college football: its own list (competition=NCAAF), matched, its 3rd quarter taken', /competition=NCAAF&/.test(gm2.kalshi[0] || '') && st2?.id === ID_CFB && S2.extObs.kalshi.some(x => x.key === 'ncaaf:903' && x.period === 3 && x.left === 660), [gm2.kalshi, st2 && st2.phase]);
+  }
+  {
+    // the NHL: hockey_match, its periods
+    let left = 748;
+    const gm = gmOf(() => ({ period: 2, period_type: 'period', period_remaining_time: mmss(left), away_points: 1, home_points: 1, last_updated_ts: Math.floor(NOW / 1000) - 1 })), S = load(NAMES, on(), { gm });
+    setGame(S, nhlGame(), NHL_NAMES); tick(S, 1, 0);
+    for (let i = 0; i < 5; i++) { tick(S, 1, 2000); left -= 2; }
+    const st = S.extState.get('nhl:902')?.srcs.kalshi, ks = S.extObs.kalshi.filter(x => x.key === 'nhl:902');
+    check('NHL: its list (competition=NHL), Northport @ Stonebridge matched as Kalshi\'s hockey_match (never the decoy listed as football), its 2nd period\'s clock taken', /competition=NHL&/.test(gm.kalshi[0] || '') && st?.id === ID_NHL && ks.length >= 3 && ks.every(x => x.period === 2) && ks[0].left === 748, [gm.kalshi[0], st && st.id, ks.map(x => x.left)]);
+    check('…the NHL\'s own feed and ESPN still asked beside it (refused here) — Kalshi one more stream', gm.urls.some(u => /api-web\.nhle\.com/.test(u)) && gm.urls.some(u => /site\.api\.espn\.com/.test(u)), gm.urls.filter(u => !u.includes(KHOST)).slice(0, 3));
+  }
+  {
+    // a hockey match whose score keeps disagreeing: dropped from 2 goals (a goal is a lot in hockey); at 1 goal never
+    for (const [ra, rh, want] of [[1, 1, true], [1, 0, false]]) {
+      let left = 700;
+      const gm = gmOf(() => ({ period: 2, period_type: 'period', period_remaining_time: mmss(left), away_points: 4, home_points: 0, last_updated_ts: Math.floor(NOW / 1000) - 1 })), S = load(NAMES, on(), { gm });
+      setGame(S, nhlGame({ awayTeamScore: ra, homeTeamScore: rh }), NHL_NAMES); tick(S, 1, 0);
+      for (let i = 0; i < 26; i++) { tick(S, 1, 2000); left -= 2; }
+      const st = S.extState.get('nhl:902').srcs.kalshi;
+      check(`NHL at ${ra}-${rh}, Kalshi saying 4-0 every answer: ${want ? 'dropped after 20 in a row (Real\'s total 2)' : 'kept — Real\'s total 1 is too early to tell'}`, want ? st.phase === 'none' && /score kept disagreeing/.test(st.why) : st.phase === 'poll', [st.phase, st.why]);
+    }
+  }
+  {
+    // a sport whose live data the panel can't read: let go after KALSHI_UNREAD answers while Real's clock runs
+    const gm = gmOf(() => ({ period: 2, period_type: 'Q', period_remaining_time: '8:10', away_points: 10, home_points: 7 })), store = on(), S = load(NAMES, store, { gm });
+    setGame(S, nflGame(), NFL_NAMES); tick(S, 1, 0);
+    const N = S.KALSHI_UNREAD;
+    tick(S, (N + 5) * 2, 1000);
+    const st = S.extState.get('nfl:901').srcs.kalshi, n1 = gm.kalshi.length;
+    check(`answers whose period the panel can't read (another word for a quarter), Real's clock running: let go after ${N} — "its clock couldn't be read — stopped asking for this game"`, N === 30 && st.phase === 'none' && /clock couldn't be read — stopped asking/.test(st.why) && n1 === 1 + N, [st.phase, st.why, n1]);
+    tick(S, 120, 1000);
+    check('…not one more request in the next two minutes', gm.kalshi.length === n1, gm.kalshi.length);
+    const rep = S.kalshiReport().join('\n'), log = JSON.stringify(S.diag.items);
+    check('…the 🔧 report says it, with nothing of Kalshi\'s (no title, id, provider, clock, score)', /nfl .*: its clock couldn't be read — stopped asking for this game — asked 31, answered 31/.test(rep) && !/f1c7|Harborview Gulls at|txodds|8:10|\bQ\b/.test(rep), rep);
+    check('…and the problem log once: "Kalshi\'s live game data had no clock the panel could read", the game as Real names it, nothing of Kalshi\'s', /Kalshi's live game data had no clock the panel could read/.test(log) && !/f1c7|txodds|8:10/.test(log), log.slice(0, 400));
+  }
+  {
+    // never let go once read; never counted while Real is at a break
+    let n = 0;
+    const gm = gmOf(() => (n++ === 0 ? { period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7 } : { period: 2, period_type: 'Q', period_remaining_time: '8:00', away_points: 10, home_points: 7 })), S = load(NAMES, on(), { gm });
+    setGame(S, nflGame(), NFL_NAMES); tick(S, 1, 0); tick(S, 90, 1000);
+    const st = S.extState.get('nfl:901').srcs.kalshi;
+    check('a game whose clock was read once is never let go (40+ unreadable answers after it — set aside, asked on)', st.phase === 'poll' && gm.kalshi.length > 40, [st.phase, gm.kalshi.length]);
+    const gm2 = gmOf(() => ({ period: 2, period_type: 'Q', period_remaining_time: '0:00', away_points: 10, home_points: 7 })), S2 = load(NAMES, on(), { gm: gm2 });
+    setGame(S2, nflGame({ periodName: 'End 2nd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 }), NFL_NAMES); tick(S2, 1, 0); tick(S2, 400, 1000);
+    const st2 = S2.extState.get('nfl:901').srcs.kalshi;
+    check('…while Real\'s clock is at a break (End 2nd — halftime) nothing is counted: still asked, at the break\'s 6 s', st2.phase === 'poll' && gm2.kalshi.length > 40, [st2.phase, st2.why, gm2.kalshi.length]);
+    let m = 0;
+    const gm3 = gmOf(() => (m++ < 40 ? { status: 'scheduled', period: 0, period_type: '', period_remaining_time: '' } : null)), S3 = load(NAMES, on(), { gm: gm3 });
+    setGame(S3, nflGame(), NFL_NAMES); tick(S3, 1, 0); tick(S3, 15 * 34, 1000);
+    const st3 = S3.extState.get('nfl:901').srcs.kalshi;
+    check('…Kalshi still has it scheduled while Real\'s clock runs: asked every 15 s, let go after 30 such answers', st3.phase === 'none' && /couldn't be read/.test(st3.why) && gm3.kalshi.length === 31, [st3.phase, gm3.kalshi.length]);
+  }
+  Date.now = realNow;
+
+  // ============ 2. the Live tiles switch under the bar ============
+  {
+    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'winBar'];
+    const OLD_REF = '6f8f9fd'; let OLD = null; try { OLD = execFileSync('git', ['show', `${OLD_REF}:real-predictor.user.js`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
+    const oldFile = OLD ? path.join(require('os').tmpdir(), `rp_${OLD_REF}_${process.pid}.user.js`) : null; if (OLD) fs.writeFileSync(oldFile, OLD);
+    const mk = (file = null) => load(WANT, { settings: { minConf: T, learn: true } }, file ? { file } : {});
+    const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
+    const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
+    const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
+    const cardPct = (h, line) => { const m = new RegExp(`<b>${line.replace(/[+.]/g, c => `\\${c}`)}</b></span><span class="conf lpct[^"]*"[^>]*>(\\d+)%`).exec(h); return m ? +m[1] : null; };
+    // FUL @ TOT, read at 1-1 at half time (the reading's Winner "FUL or Draw 66%", Spread "TOT +1.5 84%", Total "Under 3.5 75%")
+    const scene = (X, aw, hm, min, o = {}) => {
+      const f = FX.soccer(), m = moment(f, 0.5); m.game.awayTeamScore = 1; m.game.homeTeamScore = 1; m.rec.live.away = 1; m.rec.live.home = 1;
+      const b = build(X, m), rec = { ...b.saved, kind: 'live', at: Date.now() - 400000, bar: T };
+      const g = { ...m.game, id: 7, period: 2, periodName: '2nd Half', timeRemainingMinutes: 90 - min, timeRemainingSeconds: 0, awayTeamScore: aw, homeTeamScore: hm, dateTime: new Date(Date.now() - 4800e3).toISOString(), ...(o.g || {}) };
+      const per = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: aw - 1, homeTeamScore: hm - 1 }];
+      Object.assign(X.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: g, gameAt: Date.now(), data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', liveBox: m.box, liveTeamBox: m.tb, livePeriods: per, boxAt: Date.now() });
+      X.view.tab = 'team'; X.view.lmode = o.lmode ?? null; if (o.which) X.view.which = o.which;
+      const h = String(X.predHtml()), tl = tilesOf(h);
+      return { h, W: tl.find(x => /^Winner/.test(x)) || '', Sp: tl.find(x => /^Spread/.test(x)) || '', To: tl.find(x => /^Total/.test(x)) || '' };
+    };
+    { // the user's case: the likeliest outcome under the winner's bar
+      const X = mk(), s = scene(X, 1, 1, 45), m = /^Winner FUL or Draw (\d+)% now FUL to win: a coin flip now · read at 1-1: FUL or Draw 66%$/.exec(s.W);
+      check('1-1 in the 45th: FUL — the likeliest outcome — is under the winner\'s bar (60%): the tile is no "FUL 4x% now" but the Live card closest to a plain win for FUL — "FUL or Draw", its chance now, "FUL to win: a coin flip now", what the reading said', !!m && +m[1] >= 60, s.W);
+      check('…its number is the Live card\'s for that line', !!m && cardPct(s.h, 'FUL or Draw') === +m[1], [s.W, cardPct(s.h, 'FUL or Draw')]);
+      check('…never a red number for the winner — no "FUL 4x%" anywhere in the tile', !/FUL \d+%/.test(s.W.replace(/FUL or Draw \d+%/, '')), s.W);
+    }
+    { // the plain winner at the bar: as 1.45
+      const X = mk(), s = scene(X, 2, 1, 40);
+      check('2-1 in the 40th: FUL 60%+ now — the plain winner, as 1.45 drew it', /^Winner FUL (\d+)% now read at 1-1: FUL or Draw 66%$/.test(s.W) && +s.W.match(/FUL (\d+)%/)[1] >= 60, s.W);
+    }
+    { // a draw the likeliest, under the bar: a line that wins on a draw
+      const X = mk(), s = scene(X, 0, 0, 70);
+      check('0-0 in the 70th, a draw likeliest but under the bar: a line that wins on a draw — "FUL or Draw" — and "A draw: a coin flip now"', /^Winner FUL or Draw \d+% now A draw: a coin flip now · read at 1-1/.test(s.W), s.W);
+    }
+    { // no who-wins line at the bar: coin flip, no number
+      const X = mk(); X.settings.minConf = 96;
+      const s = scene(X, 1, 1, 45);
+      check('nothing of FUL\'s at your bar (96%): "coin flip — leans FUL now — no winner line at your bar", no number', /^Winner coin flip leans FUL now — no winner line at your bar · read at 1-1: /.test(s.W) && !/\d+% now/.test(s.W), s.W);
+    }
+    { // Total under the bar: leaves the tile
+      const X = mk(), s = scene(X, 2, 1, 40);
+      check('2-1 in the 40th: Under 3.5 (one more goal loses it) fell under your bar — no "Under 3.5 4x% now": the Live card of that question at your bar, else "nothing at your bar now"', !/Under 3\.5 \d+%/.test(s.To) && /Under 3\.5 fell under your bar/.test(s.To) && (/^Total nothing at your bar now/.test(s.To) || /\d+% now in place of/.test(s.To)), s.To);
+      const X2 = mk(), s2 = scene(X2, 2, 2, 85);
+      check('2-2 in the 85th: Under 3.5 lost — "✗ Under 3.5 lost", no number for it', /✗ Under 3\.5 lost/.test(s2.To) && !/Under 3\.5 \d+%/.test(s2.To), s2.To);
+      const X3 = mk(), s3 = scene(X3, 1, 1, 30);
+      check('1-1 in the 30th: Under 3.5 still at your bar — its chance now, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75%$/.test(s3.To) && +s3.To.match(/(\d+)%/)[1] >= 60, s3.To);
+    }
+    { // a Total replaced by the card of its question: the board's own line for it
+      const X = mk(), s = scene(X, 2, 1, 40), b = s.h;
+      const lines = [...b.matchAll(/<span class="dim">([^<]*)<\/span><b>([^<]*)<\/b><\/span><span class="conf lpct[^"]*"[^>]*>(\d+)%/g)].map(x => ({ mk: x[1], line: x[2], p: +x[3] }));
+      const m = /^Total (.+?) (\d+)% now in place of/.exec(s.To);
+      check('…and when it is replaced, the line in its place is a Live card at your bar with the same number', !m || lines.some(x => x.line === m[1] && x.p === +m[2] && x.p >= 60), [s.To, lines]);
+    }
+    { // the Spread: never the Winner tile's line
+      const X = mk(), s = scene(X, 1, 1, 45), wl = (/^Winner (.+?) \d+% now/.exec(s.W) || [])[1], sl = (/^Spread (.+?) \d+% now/.exec(s.Sp) || [])[1];
+      check('the Spread tile never shows the line the Winner tile shows', !wl || !sl || wl !== sl, [s.W, s.Sp]);
+    }
+    // the Pre-game view and a reading's own cards: as 1.46 drew them
+    if (OLD) {
+      for (const [what, o] of [['a reading\'s own cards (≡ → its button)', { lmode: 'slot', which: 'live' }]]) {
+        const a = scene(mk(), 1, 1, 45, o), z = scene(mk(oldFile), 1, 1, 45, o);
+        check(`${what}: the tiles exactly 1.46's (git show ${OLD_REF})`, JSON.stringify([a.W, a.Sp, a.To]) === JSON.stringify([z.W, z.Sp, z.To]), [[a.W, a.Sp, a.To], [z.W, z.Sp, z.To]]);
+      }
+      { const f = () => { const X = mk.apply(null, arguments); return X; };
+        const pre = file => { const Y = mk(file), mp = moment(FX.soccer()), bp = build(Y, mp), r = { ...bp.saved, kind: 'pre', at: Date.now() - 400000, bar: T };
+          Object.assign(Y.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: { id: 7, sport: 'soccer', status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamScore: 0, homeTeamScore: 0 }, gameAt: Date.now(), data: r, preds: { pre: r, live: null, half: null, live2: null }, phase: 'done' });
+          Y.view.tab = 'team'; Y.view.lmode = null; return tilesOf(String(Y.predHtml())); };
+        void f; const a = pre(null), z = pre(oldFile);
+        check('before the game: the tiles exactly 1.46\'s', JSON.stringify(a) === JSON.stringify(z) && a.length >= 2, [a, z]); }
+      try { fs.unlinkSync(oldFile); } catch {}
+    } else check(`(1.46's copy not in git here — the byte-for-byte checks skipped)`, true);
+  }
+  done();
+})();

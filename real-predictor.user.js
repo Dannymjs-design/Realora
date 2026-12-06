@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.46.0
+// @version      1.47.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -14483,9 +14483,9 @@ Answer with the JSON object described by the response format.`;
   /*  with Real's (a score one of them shows first, within a minute, is allowed). Three failures in a row: that source rests 5 minutes   */
   /*  for the game; three rests: off for the session (the 🔧 log says so once).                                                         */
   /* ================================================================== */
-  // (1.29.2: Kalshi's live game data — asked only when ⚙'s "Kalshi's live game clock" is on — for basketball. Football (nfl, ncaaf) is
-  // not asked — not yet checked in a live game.)
-  const EXT_SPORTS = { nhl: ['nhl', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['espn'], ncaaf: ['espn'], mlb: ['espn'], ncaabb: ['espn'] };
+  // (1.29.2: Kalshi's live game data — asked only when ⚙'s "Kalshi's live game clock" is on — for basketball; 1.47: football and the NHL
+  // too — a game whose answers the panel can't read is let go, see the Kalshi module.)
+  const EXT_SPORTS = { nhl: ['nhl', 'kalshi', 'espn'], nba: ['nba', 'kalshi', 'espn'], wnba: ['kalshi', 'espn'], ncaam: ['kalshi', 'espn'], ncaaw: ['kalshi', 'espn'], nfl: ['kalshi', 'espn'], ncaaf: ['kalshi', 'espn'], mlb: ['espn'], ncaabb: ['espn'] }; // (1.47: Kalshi's for football and the NHL too — only when ⚙'s setting is on)
   const ESPN_PATH = { nhl: 'hockey/nhl', nba: 'basketball/nba', wnba: 'basketball/wnba', ncaam: 'basketball/mens-college-basketball', ncaaw: 'basketball/womens-college-basketball', nfl: 'football/nfl', ncaaf: 'football/college-football', mlb: 'baseball/mlb', ncaabb: 'baseball/college-baseball' };
   const ESPN_LIST = { ncaam: '&groups=50&limit=500', ncaaw: '&groups=50&limit=500', ncaaf: '&groups=80&limit=300', ncaabb: '&limit=300' }; // (college basketball's day lists only the top games without groups=50 — every D1 game with it; college football's FBS is 80)
   const NBA_TODAY = 'https://cdn.nba.com/static/json/liveData/scoreboard/todaysScoreboard_00.json';
@@ -14712,25 +14712,34 @@ Answer with the JSON object described by the response format.`;
   /*    and counts as a failure (three → a 5-minute rest, three rests → off for                                                           */
   /*    the session); a 403 with no body (Kalshi's CDN refusing the request) → off for this version, never asked again, never worked     */
   /*    around.                                                                                                                         */
-  /*  Basketball only (NBA, WNBA, men's and women's college — EXT_SPORTS); football (nfl, ncaaf) is not asked — not yet checked in a    */
-  /*  live game.                                                                                                                        */
+  /*  Basketball (NBA, WNBA, men's and women's college) and, from 1.47, football (NFL, college) and the NHL — EXT_SPORTS. Kalshi's docs  */
+  /*  don't describe its live data for football or hockey, so a game whose answers never give a clock the panel can read while Real's    */
+  /*  clock is on is let go after KALSHI_UNREAD answers ("its clock couldn't be read — stopped asking for this game"): the first live     */
+  /*  games are the check. Baseball (no clock) and soccer (Real counts it in minutes; it runs on within a half) are not asked.           */
   /*  Kalshi's score is only the sighting check's (extScoreOk), as every outside scoreboard's: it never moves the panel's score.        */
   /* ================================================================== */
   const KALSHI_API = `https://${KALSHI_HOST}/trade-api/v2`;
   /** ⚙'s words under the setting — Kalshi's terms, in plain words. */
   const KALSHI_NOTE = "Kalshi's API terms allow its use only to help your own trading on Kalshi (as a Kalshi member). Turn it on only if you use these live lines for your own Kalshi trades. Read only while a live line is on screen; nothing of Kalshi's is kept, sent to Claude, Edge or anyone.";
-  const KALSHI_LEAGUE = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAMB', ncaaw: 'NCAAWB' };
-  const KALSHI_TYPE = 'basketball_game', KALSHI_WINDOW = 6 * 3600e3;
+  const KALSHI_LEAGUE = { nba: 'NBA', wnba: 'WNBA', ncaam: 'NCAAMB', ncaaw: 'NCAAWB', nfl: 'NFL', ncaaf: 'NCAAF', nhl: 'NHL' };
+  /** The kinds of game Kalshi lists per sport (football_game and hockey_match are Kalshi's documented examples; hockey_game in case). */
+  const KALSHI_TYPES = { nba: ['basketball_game'], wnba: ['basketball_game'], ncaam: ['basketball_game'], ncaaw: ['basketball_game'], nfl: ['football_game'], ncaaf: ['football_game'], nhl: ['hockey_match', 'hockey_game'] };
+  const KALSHI_WINDOW = 6 * 3600e3;
+  /** 1.47: answers in a row with no clock the panel can read, while Real's clock shows play on and none was ever read — then the game is
+   *  let go (a sport whose live data the panel can't read is asked no more than this); the score total from which a match whose score
+   *  keeps disagreeing is dropped (a goal is a lot in hockey). */
+  const KALSHI_UNREAD = 30, KALSHI_DROP = { nhl: 2 };
   const KALSHI_EVERY = 2000, KALSHI_BREAK = 6000, KALSHI_PRE = 15000, KALSHI_BACK = [5, 10, 20, 40, 60], KALSHI_LIST_MS = 600000, KALSHI_MORE = 2, KALSHI_MISS = 20;
   /** The cadence is timed from when a request was sent (not when its answer came: with the tick once a second, "every 2 s" became every
    *  3 s — the tick after next), less this much for the tick's own timing (a tick a few ms early or late never costs a whole second). */
   const KALSHI_GIVE = 200;
   /** The feeds whose clock the panel can date (each change of Kalshi's clock stamped by Kalshi): "step" mode. Any other is set aside. */
   const KALSHI_PROV = { txodds: 'step', statsperform: 'step' };
-  /** The period Kalshi counts in, per sport (a different one is set aside): quarters, halves for men's college. */
-  const KALSHI_PER = { nba: 'quarter', wnba: 'quarter', ncaaw: 'quarter', ncaam: 'half' };
+  /** The period Kalshi counts in, per sport (a different one is set aside): quarters, halves for men's college; football's quarters
+   *  and hockey's periods (1.47). */
+  const KALSHI_PER = { nba: 'quarter', wnba: 'quarter', ncaaw: 'quarter', ncaam: 'half', nfl: 'quarter', ncaaf: 'quarter', nhl: 'period' };
   /** The only addresses the panel may ask Kalshi for. */
-  const KALSHI_URL = /^https:\/\/api\.elections\.kalshi\.com\/trade-api\/v2\/(?:milestones\?competition=(?:NBA|WNBA|NCAAMB|NCAAWB)&minimum_start_date=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ&limit=200(?:&cursor=[A-Za-z0-9_.~%-]{1,512})?|live_data\/(?:basketball_game\/)?milestone\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+  const KALSHI_URL = /^https:\/\/api\.elections\.kalshi\.com\/trade-api\/v2\/(?:milestones\?competition=(?:NBA|WNBA|NCAAMB|NCAAWB|NFL|NCAAF|NHL)&minimum_start_date=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ&limit=200(?:&cursor=[A-Za-z0-9_.~%-]{1,512})?|live_data\/(?:(?:basketball_game|football_game|hockey_match|hockey_game)\/)?milestone\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
   /** Every field of Kalshi's answers the panel reads, by the kind of object it sits in — nothing else is ever touched. */
   const KALSHI_FIELDS = {
     answer: ['live_data'], live: ['type', 'milestone_id', 'details'],
@@ -14803,7 +14812,7 @@ Answer with the JSON object described by the response format.`;
     const A = kSide(g.a), H = kSide(g.h), start = +g.start || 0, byId = new Map();
     let bestA = 0, bestH = 0;
     for (const m of list) {
-      if (!m || m.type !== KALSHI_TYPE || m.league !== league) continue;
+      if (!m || !(KALSHI_TYPES[g.sport] || []).includes(m.type) || m.league !== league) continue;
       const t0 = Date.parse(m.start_date) || 0, dt = start && t0 ? Math.abs(t0 - start) : 0;
       if (start && t0 && dt > KALSHI_WINDOW) continue;
       const title = String(m.title || '');
@@ -14883,7 +14892,7 @@ Answer with the JSON object described by the response format.`;
   function kalshiTick(G, st, now) {
     if (!kalshiOn()) { if (extObs.kalshi.length || kalshiBusy || st.k) kalshiStop(settings.kalshiClock !== true); return; }
     if (kalshiBusy || now < st.next || now < st.offUntil || now < kalshiHold() || (st.phase !== 'find' && st.phase !== 'poll')) return;
-    if (!st.k) st.k = { lastTs: 0, lastEv: 0, chgTs: 0, last: null, skews: [], miss: 0, back: 0, legacy: false, find: null, setAside: 0 };
+    if (!st.k) st.k = { lastTs: 0, lastEv: 0, chgTs: 0, last: null, skews: [], miss: 0, back: 0, legacy: false, find: null, setAside: 0, unread: 0, readOk: false };
     if (st.phase === 'find') kalshiFind(G, st, now); else kalshiPoll(G, st, now);
   }
   /** An answer that wasn't one: a 429 (the tab-wide back-off), a 403 with no body (off for this version), anything else — extFail. */
@@ -14932,7 +14941,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** The game's live data: its clock taken when it changed, dated by Kalshi's own stamp. */
   function kalshiPoll(G, st, now) {
-    const key = G.key, k = st.k, url = k.legacy ? `${KALSHI_API}/live_data/${KALSHI_TYPE}/milestone/${st.id}` : `${KALSHI_API}/live_data/milestone/${st.id}`;
+    const key = G.key, k = st.k, url = k.legacy ? `${KALSHI_API}/live_data/${(KALSHI_TYPES[G.sport] || []).includes(k.type) ? k.type : (KALSHI_TYPES[G.sport] || [''])[0]}/milestone/${st.id}` : `${KALSHI_API}/live_data/milestone/${st.id}`;
     st.asked++;
     const asked = kalshiGet(url, (ok, j, at, meta) => {
       if (!kalshiOn()) return;
@@ -14943,16 +14952,27 @@ Answer with the JSON object described by the response format.`;
       const due = ms => ((meta && meta.sent) || at) + ms - KALSHI_GIVE; // (from when this request was sent — kalshiBusy still keeps it to one at a time)
       st.next = due(KALSHI_EVERY);
       const sport = G.sport, status = String(kGet(d, 'details', 'status') || ''), wst = String(kGet(d, 'details', 'widget_status') || '');
+      // 1.47: an answer with no clock the panel can read while Real's clock shows play on, and none ever read for this game — counted;
+      // KALSHI_UNREAD in a row and the game is let go (Kalshi's docs don't describe football's or hockey's live data: the first live games
+      // are the check — the 🔧 report says it, never anything of Kalshi's)
+      const unread = () => {
+        if (k.readOk || cur.key !== key) return false;
+        const rl = periodLeft(cur.game, sport); if (!(rl > 0) || !isLive(cur.game)) return false;
+        if (++k.unread < KALSHI_UNREAD) return false;
+        st.phase = 'none'; st.why = "its clock couldn't be read — stopped asking for this game"; st.id = null; st.label = '';
+        noteOnce("Kalshi's live game data had no clock the panel could read", `${G.label}: stopped asking Kalshi for that game — the panel goes on with its other clocks`);
+        return true;
+      };
       if (KALSHI_POST.test(status) || KALSHI_POST.test(wst)) { st.phase = 'done'; return; }
-      if (KALSHI_PRE_ST.test(status)) { st.next = due(KALSHI_PRE); return; } // (Real has it under way, Kalshi not yet)
+      if (KALSHI_PRE_ST.test(status)) { if (!unread()) st.next = due(KALSHI_PRE); return; } // (Real has it under way, Kalshi not yet)
       const prov = kGet(d, 'details', 'provider');
       if (KALSHI_PROV[prov] !== 'step') { // (a feed whose clock can't be dated: set aside for this game after one answer)
         st.phase = 'none'; st.why = 'its feed for this game gives no clock the panel can date — set aside';
         if (prov === 'genius') noteOnce("Kalshi's live game data came from a feed the panel doesn't read yet", 'one with its own running flag — set aside for that game; the panel goes on with its other clocks');
         return;
       }
-      if (kGet(d, 'details', 'live_data_delayed') === true) { k.setAside++; st.ignored++; return; } // (live_data_delayed: Kalshi's own flag on the answer — set aside)
-      const ts = +kGet(d, 'details', 'last_updated_ts'); if (!Number.isFinite(ts) || ts <= 0) { k.setAside++; st.ignored++; return; }
+      if (kGet(d, 'details', 'live_data_delayed') === true) { k.setAside++; st.ignored++; unread(); return; } // (live_data_delayed: Kalshi's own flag on the answer — set aside)
+      const ts = +kGet(d, 'details', 'last_updated_ts'); if (!Number.isFinite(ts) || ts <= 0) { k.setAside++; st.ignored++; unread(); return; }
       if (ts < k.lastTs) return; // (an older answer than one already taken — a cached copy)
       k.lastTs = ts;
       // Kalshi's clock against this computer's: the Date header (its own second, the middle of it) against the middle of the request
@@ -14965,8 +14985,9 @@ Answer with the JSON object described by the response format.`;
       { const ra = st.flip ? h : a, rh = st.flip ? a : h, hl = st.hist[st.hist.length - 1]; if (!hl || hl.a !== ra || hl.h !== rh) { st.hist.push({ at: atOf(ts), a: ra, h: rh }); if (st.hist.length > 20) st.hist.shift(); } } // (its score, for the sighting check — every answer, not only a change of its clock)
       const left = kalshiSecs(kGet(d, 'details', 'period_remaining_time')), period = kalshiPeriod(+kGet(d, 'details', 'period'), kGet(d, 'details', 'period_type'), sport);
       const brk = !KALSHI_IN.test(status) || left == null || left <= 0;
-      if (period == null && !brk) { k.setAside++; st.ignored++; return; } // (not the sport's periods)
-      if (brk) { st.brk++; st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run)
+      if (period == null && !brk) { k.setAside++; st.ignored++; unread(); return; } // (not the sport's periods)
+      if (brk) { st.brk++; if (!unread()) st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run — 1.47: while Real's clock shows play on, none read yet, counted)
+      k.readOk = true; k.unread = 0; // (1.47: this game's clock can be read — never let go for it)
       const same = k.last && k.last.period === period && Math.abs(k.last.left - left) < 0.05;
       const seen = sg => { const ig = st.ignored, took = extSee('kalshi', sg, sg.at, st); if (took) { k.miss = 0; return true; } if (st.ignored > ig && sg.period === +cur.game?.period && !extScoreOk(st, st.flip ? sg.h : sg.a, st.flip ? sg.a : sg.h, sg.at)) k.miss++; return false; };
       if (!same) { // (a repeated value is no stop — the clock can run on while Kalshi's value sits)
@@ -14982,7 +15003,7 @@ Answer with the JSON object described by the response format.`;
       if (Number.isFinite(ev) && ev > k.lastEv) k.lastEv = ev;
       if (isTo) st.next = due(KALSHI_BREAK);
       // a match whose score keeps disagreeing with Real's once the game is going: not this game
-      if (k.miss >= KALSHI_MISS && (+cur.game?.awayTeamScore || 0) + (+cur.game?.homeTeamScore || 0) >= 6) {
+      if (k.miss >= KALSHI_MISS && (+cur.game?.awayTeamScore || 0) + (+cur.game?.homeTeamScore || 0) >= (KALSHI_DROP[sport] ?? 6)) {
         st.phase = 'none'; st.why = "dropped — its score kept disagreeing with Real's"; st.id = null; st.label = '';
         for (let i = extObs.kalshi.length - 1; i >= 0; i--) if (extObs.kalshi[i].key === key) extObs.kalshi.splice(i, 1);
         extVer++;
@@ -16376,18 +16397,8 @@ Answer with the JSON object described by the response format.`;
     let best = null;
     for (const t of (TP || sorted(p.team_picks)).show) {
       if (t.player || rsRow(t, false, r)) continue; // (1.29: a row the score settled while the reading was made is passed over — the next one, as for a folded match)
-      let b = t.promoted ? t.alt_bet : t.bet;
-      if (b === undefined) { try { b = betOf(t, false, !!t.promoted, names, sport); } catch { b = null; } }
-      const ww = whoWins(b), shown = String((t.promoted ? t.alt_pick : t.pick) || '');
-      let need, d;
-      if (ww && ww.win === 'game') { need = String(b.k).startsWith('draw no bet|') ? 0.5 : b.d === 'h' ? ww.lo : -ww.hi; d = b.d; } // 1 = a plain win, 0.5 = draw no bet (a draw gives the stake back), 0 = a win or a draw, -6 = may lose by 6
-      else if (sport === 'tennis' || WIN_SPECIAL.test(`${t.market || ''} ${shown}`)) continue;
-      else {
-        const s2 = whoSide(t, !!t.promoted, names, sport);
-        if (!s2 || s2.key !== 'result|game') continue;
-        const hc = /(?:^|\s)([+-]\d+(?:\.\d+)?)\s*$/.exec(shown.replace(/\([^)]*\)/g, '').trim());
-        need = hc ? (+hc[1] > 0 ? -(Math.ceil(+hc[1]) - 1) : Math.floor(-hc[1]) + 1) : /double chance|or (the )?draw|draw or/i.test(`${t.market || ''} ${shown}`) ? 0 : /draw no bet|\bdnb\b/i.test(`${t.market || ''} ${shown}`) ? 0.5 : 1; d = s2.dir;
-      }
+      const wn = winNeed(t, names, sport); if (!wn) continue;
+      const { need, d } = wn;
       if (!Number.isFinite(need) || (side && d !== side) || (draw ? need > 0 : need >= 1)) continue; // (only a row weaker than the plain win: a plain win or a minus handicap under "CHI to win: a coin flip" would say two things at once)
       const cc = shownConf(t);
       if (!(cc >= WB)) continue;
@@ -16395,6 +16406,20 @@ Answer with the JSON object described by the response format.`;
       if (!best || dist < best.dist || (dist === best.dist && cc > best.c)) best = { t, dist, c: cc };
     }
     return best ? { kind: 'row', t: best.t, c: best.c, txt: teamPickTxt(best.t, !!best.t.promoted, names), lean: wt, leanC: c, draw } : flip;
+  }
+  /** What a who-wins row asks of its side, against a plain win: { need, d } — need 1 = a plain win, 0.5 = draw no bet (a draw gives the
+   *  stake back), 0 = a win or a draw, -6 = may lose by 6; d its side — or null for a row that isn't about who wins the game (winnerShown;
+   *  1.47: the Live view's Winner tile). */
+  function winNeed(t, names, sport) {
+    let b = t.promoted ? t.alt_bet : t.bet;
+    if (b === undefined) { try { b = betOf(t, false, !!t.promoted, names, sport); } catch { b = null; } }
+    const ww = whoWins(b), shown = String((t.promoted ? t.alt_pick : t.pick) || '');
+    if (ww && ww.win === 'game') return { need: String(b.k).startsWith('draw no bet|') ? 0.5 : b.d === 'h' ? ww.lo : -ww.hi, d: b.d };
+    if (sport === 'tennis' || WIN_SPECIAL.test(`${t.market || ''} ${shown}`)) return null;
+    const s2 = whoSide(t, !!t.promoted, names, sport);
+    if (!s2 || s2.key !== 'result|game') return null;
+    const hc = /(?:^|\s)([+-]\d+(?:\.\d+)?)\s*$/.exec(shown.replace(/\([^)]*\)/g, '').trim());
+    return { need: hc ? (+hc[1] > 0 ? -(Math.ceil(+hc[1]) - 1) : Math.floor(-hc[1]) + 1) : /double chance|or (the )?draw|draw or/i.test(`${t.market || ''} ${shown}`) ? 0 : /draw no bet|\bdnb\b/i.test(`${t.market || ''} ${shown}`) ? 0.5 : 1, d: s2.dir };
   }
   /** The words under a replaced winner: "CHI to win: a coin flip" — never its red number. */
   const winLeanTxt = (W, rec = cur.data) => `${W.draw ? 'A draw' : `${esc(ky(W.lean, rec))} to win`}: ${W.leanC < UNLIKELY ? 'unlikely' : 'a coin flip'}`;
@@ -18468,14 +18493,14 @@ Answer with the JSON object described by the response format.`;
     // reading's calls at 1-1, beside a board priced now.) In the Live view the tiles follow the game as the board does: the Winner tile the
     // outcome likeliest now and its chance from the reading's own numbers, the Spread and Total tiles their pick's chance now (✓ / ✗ once
     // settled) — what the reading said under each. The Pre-game view and a reading's own cards keep the tiles as read.
-    const LTL = boardOn(r) && !!cur.game && isLive(cur.game);
+    const LTL = boardOn(r) && !!cur.game && isLive(cur.game), LBT = LTL ? lbBuild(false) : null; // (1.47: the Live cards' own list — the tiles switch as the cards do)
     const W = winnerShown(r, TP), inWin = W && W.kind === 'row' && !LTL ? W.t : null; // (1.28 final: the row the Winner tile shows — a + spread, a set handicap — is never shown again in the Spread tile beside it)
     const nowOf = t => { let st = null; try { st = liveOf(t, false, r); } catch { st = null; } return st && (st.done || Number.isFinite(st.p)) ? st : null; };
     const liveTile = (k, words, t, c, flip = false) => { const st = nowOf(t); if (!st) return null; const pc = st.done ? null : Math.round(st.p * 100);
       return tileHtml(k, `${stateMark(st.done)}${words}${pc != null ? ` <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span>` : ''}<div class="ts">${flip ? 'read as a coin flip' : `read at ${Math.round(+c)}%`}</div>`, st.done === 'won' ? 100 : st.done ? 0 : pc); };
     const winLive = () => {
       const sp = r.sport || cur.sport; if (!LTL || INDIVIDUAL.has(sp) || sp === 'golf') return null;
-      const pr = (s2, g, box) => { const k = tkOf(nm, s2); let st = null; try { st = trackPick({ market: 'Moneyline', pick: k, team: k, counts: 'score' }, false, r, g, box); } catch { st = null; } return st && Number.isFinite(st.p) ? { k, p: st.done === 'won' ? 1 : st.done ? 0 : st.p, done: st.done, share: st.share } : null; };
+      const pr = (s2, g, box) => { const k = tkOf(nm, s2); let st = null; try { st = trackPick({ market: 'Moneyline', pick: k, team: k, counts: 'score' }, false, r, g, box); } catch { st = null; } return st && Number.isFinite(st.p) ? { k, s: s2, p: st.done === 'won' ? 1 : st.done ? 0 : st.p, done: st.done, share: st.share } : null; };
       const A = pr('a', cur.game, cur.liveBox), H = pr('h', cur.game, cur.liveBox); if (!A || !H) return null;
       const soc = sp === 'soccer', D = { k: null, p: soc ? Math.max(0, 1 - A.p - H.p) : 0 }, outs = soc ? [A, H, D] : [A, H];
       // anchored to the reading's own chance for its winner, as each card's chance now is (liveOf / anchorLive): the gap between that chance and
@@ -18496,7 +18521,40 @@ Answer with the JSON object described by the response format.`;
       const top = outs.slice().sort((x, y) => y.p - x.p)[0], pc = Math.round(top.p * 100);
       const was = W && W.kind === 'row' ? `${esc(ky(W.txt, r))} ${Math.round(W.c)}%` : W && W.kind === 'flip' ? `a coin flip, leaning ${W.draw ? 'to a draw' : esc(ky(W.lean, r))}` : `${esc(ky(p.winner?.team, r))} ${Math.round(+p.winner?.win_probability || 0)}%`;
       const at = r.live ? ` at ${+r.live.away || 0}-${+r.live.home || 0}` : ' before the game';
-      return tileHtml('Winner', `${top.k ? esc(ky(top.k, r)) : 'A draw'} <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span><div class="ts">read${at}: ${was}</div>`, pc);
+      // (1.47, the user: "these cards on live they are also supposed to get switched live when it goes below threshold which winner rma
+      //  been supposed to be gone" — RMA 45% now beside a Spread and a Total at the bar.) The likeliest outcome shows only at the winner's
+      //  bar (winBar, as Pre-game's tile); under it the Winner tile takes the Live cards' own line closest to a plain win for that side —
+      //  the double chance, draw no bet, a + handicap — at its chance now (the card's number), else "coin flip · leans …" with no number.
+      const read = `read${at}: ${was}`;
+      if (pc >= winBar()) return { html: tileHtml('Winner', `${top.k ? esc(ky(top.k, r)) : 'A draw'} <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span><div class="ts">${read}</div>`, pc) };
+      const draw = !top.k, lean = draw ? 'A draw' : `${esc(ky(top.k, r))} to win`, leanTxt = `${lean}: ${pc < UNLIKELY ? 'unlikely' : 'a coin flip'} now`;
+      let best = null;
+      for (const x of LBT ? LBT.show : []) {
+        if (x.isProp || x.asRead || !(x.pct >= winBar()) || x.st?.done) continue;
+        const wn = winNeed(x.t, namesOf(x.rec), x.rec?.sport || sp); if (!wn || !Number.isFinite(wn.need)) continue;
+        if (draw ? wn.need > 0 : wn.d !== top.s || wn.need >= 1) continue;
+        const dist = Math.abs(wn.need - (draw ? 0 : 1));
+        if (!best || dist < best.dist || (dist === best.dist && x.pct > best.x.pct)) best = { x, dist };
+      }
+      if (best) { const x = best.x; return { k: x.k, html: tileHtml('Winner', `${esc(ky(teamPickTxt(x.t, !!x.t.promoted, namesOf(x.rec)), x.rec))} <span class="${confClass(x.pct)}">${gradeHtml(x.pct)}</span> <span class="dim small">now</span><div class="ts">${leanTxt} · ${read}</div>`, x.pct) }; }
+      return { html: tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${draw ? 'a draw' : esc(ky(top.k, r))} now — no winner line at your bar · ${read}</div>`) };
+    };
+    // (1.47) In the Live view a Spread or Total tile whose pick fell under your bar (or lost) takes the Live cards' line for that question —
+    // the next line at your bar, as the cards replace it —, else the best card of that kind at your bar, else "nothing at your bar now";
+    // a pick at the bar, won, or one the tracker can't price yet stays as 1.45 drew it. Never the row the Winner tile shows.
+    const liveSwitch = (k, words, t, c, test, flip = false) => {
+      const st = nowOf(t); if (!st) return null;
+      if (st.done === 'won') return liveTile(k, words, t, c, flip); // (won: ✓ on the tile, as the cards keep a won pick on top)
+      const k0 = sameBetKey(t, false, !!t.promoted, nm, r.sport || cur.sport, r.at), q = lbQuestion(t, false, !!t.promoted, r), ok = y => !y.isProp && !y.asRead && !y.st?.done && y.k !== WLk, said = (mk, pk) => (k === 'Total' ? ynTile(mk, pk) : ynWords(mk, pk)) ?? pickShown(mk, pk);
+      const xTile = (x, note) => tileHtml(k, `${esc(ky(said(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick), x.rec))} <span class="${confClass(x.pct)}">${gradeHtml(x.pct)}</span> <span class="dim small">now</span>${note ? `<div class="ts">${note}</div>` : ''}`, x.pct);
+      if (WLk && k0 === WLk) { const x = LBT.show.find(y => ok(y) && test(y.t)); return x ? xTile(x, '') : ''; } // (that line is the Winner tile's now: another of this kind, else none)
+      const own = LBT.show.find(y => ok(y) && y.k === k0);
+      if (own) return xTile(own, flip ? 'read as a coin flip' : `read at ${Math.round(+c)}%`); // (its Live card shows it: the card's own number)
+      const x = LBT.show.find(y => ok(y) && y.q === q) || LBT.show.find(y => ok(y) && test(y.t));
+      const under = st.done || !(Math.round(st.p * 100) >= minConf());
+      const gone = `${st.done === 'lost' ? stateMark('lost') : ''}${words} ${st.done === 'lost' ? 'lost' : st.done ? 'ended' : under ? 'fell under your bar' : 'is not on the Live cards now'}`;
+      if (!x) return tileHtml(k, `<span class="dim">nothing at your bar now</span><div class="ts">${gone}</div>`);
+      return xTile(x, `in place of ${gone}`);
     };
     const tile = (k, test) => {
       const rs = x => rsRow(x, false, r);
@@ -18505,11 +18563,11 @@ Answer with the JSON object described by the response format.`;
         || TP.folded.find(f => f.why !== 'closing' && test(f.t) && !rs(f.t) && f.t !== inWin && rs(held(f)))?.t; // (1.29: the row it went into was settled while the reading was made — the next row of that bet, still open)
       // (1.28 review: its own row folded into another of the same bet — a moneyline's + handicap holding the spread's rung — the tile shows the row that holds it, never nothing; 1.29: never a row the score settled while the reading was made — rsRow)
       if (!t && inWin && (test(inWin) || TP.folded.some(f => f.why !== 'closing' && test(f.t) && held(f) === inWin))) return ''; // (that bet is the Winner tile's)
-      if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = finOf(t); return (LTL && liveTile(k, esc(ky(said(t.market, pk), r)), t, c)) || tileHtml(k, `${stateMark(fin)}${esc(ky(said(t.market, pk), r))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
+      if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = finOf(t); return (LTL ? liveSwitch(k, esc(ky(said(t.market, pk), r)), t, c, test) : null) ?? tileHtml(k, `${stateMark(fin)}${esc(ky(said(t.market, pk), r))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
       const hid = TP.hidden.find(test); // (1.45: in the Live view a coin flip as read says where it stands now)
-      return hid ? (LTL && liveTile(k, esc(ky(said(hid.market, hid.pick), r)), hid, hid.confidence, true)) || tileHtml(k, '<span class="dim">coin flip</span>') : '';
+      return hid ? (LTL ? liveSwitch(k, esc(ky(said(hid.market, hid.pick), r)), hid, hid.confidence, test, true) : null) ?? tileHtml(k, '<span class="dim">coin flip</span>') : '';
     };
-    const WL = LTL ? winLive() : null;
+    const WL0 = LTL ? winLive() : null, WL = WL0 ? WL0.html : null, WLk = WL0 ? WL0.k || null : null;
     const tiles = [
       WL ? WL : W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(finOf(W.t))}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
         : W && W.kind === 'flip' ? tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`)
@@ -19014,7 +19072,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>
       <div class="small dim" data-learnsp>${esc(learnSpendTxt())}</div>
-      <label class="chk"><input type="checkbox" data-set="kalshiClock" ${settings.kalshiClock === true ? 'checked' : ''}> Kalshi's live game clock <span class="dim">(basketball: NBA, WNBA, college — for the live lines' clock only)</span></label>
+      <label class="chk"><input type="checkbox" data-set="kalshiClock" ${settings.kalshiClock === true ? 'checked' : ''}> Kalshi's live game clock <span class="dim">(NBA, WNBA, college basketball, NFL, college football, NHL — for the live lines' clock only)</span></label>
       <div class="small dim">${KALSHI_NOTE}${kalshiOffVer || gv('kalshiOff', null) === VER ? ' <b>Off for this version: Kalshi refused the panel\'s request (403) — it won\'t be asked again until the next version.</b>' : ''}</div>
       <div class="small dim">Confidence bar (%) — a pick under it is shown as its safer alt line, and the main line goes on the halftime watch list for a second look</div>
       <input type="number" min="0" max="95" step="1" data-set="minConf" value="${esc(settings.minConf)}">
