@@ -6936,7 +6936,7 @@ The crowd: a pick's confidence is your chance from the reading, never the crowd'
 - hit_rate: in how many of the player's last games (LAST GAMES) THE PICK ITSELF would have won, written like "7/10" — for an over, the games above the line; for an under, the games that stayed under it (an Under 2.5 he went over once in ten games is "9/10", never "1/10"). A ladder rung like "60+ Yards" means 60 or more. alt_hit_rate: the same count for the alt line. (The panel recounts both from Real's game logs when it can.)
 - ALT LINES (safer picks): for every team pick and prop, alt_pick / alt_line = the same direction at a safer number where your probability is about 72–85% — e.g. "Over 82.5" → "Over 64.5" or the ladder rung "60+ Yards"; "LOU +10.5" → "LOU +17.5"; "Under 22.5" → "Under 27.5". Prefer an alternate line or ladder rung that Real lists; otherwise the nearest half-point. Give alt_confidence (and alt_hit_rate for props). Use "" and 0 only when no sensible alt exists — a who-wins pick (moneyline, to win, match result) has one: see CONFIDENT VERSIONS.
 - LIVE (when a current score is given): every pick and alt must still be undecided at this score — never a full-game Over the total has already passed, both teams to score when both have scored, a finished period, or a player Over he's already reached. Build live versions instead (the next line above the current total, rest-of-game, the period being played, each player's remaining number, "(live line)" in the market) and set still_open true only for picks that can still win or lose. Skip a half, quarter or period with less than a fifth of its time left — a possession or two decides it; pick the next part of the game or the rest of it instead. (Earlier picks listed under # KEEP THE EARLIER LINES keep their own lines — see EARLIER PICKS.)
-- EARLIER PICKS (in-game, # KEEP THE EARLIER LINES): the user may already hold these, and a pick still at their bar is never moved. One still open whose honest probability at ITS OWN line is at or above the bar: return it on the same market, side and line — never a nearer, re-centred or "(live line)" version of the same question — with rechecked=true and your honest confidence (never raised to keep it, never lowered to make room for a nearer line). One already WON: return the next safest line of the same market and side — the furthest line where your honest probability is about 80–90% (the next ladder rung, team total or game total) — its reason starting "Next line after <the earlier pick> won". One under the bar at its own line now: leave it out (a safer line of the same side only at 80%+; the other side only as NO CHASING allows). New picks only for questions these don't cover.
+- EARLIER PICKS (in-game, # KEEP THE EARLIER LINES): the user may already hold these, and a pick still at their bar is never moved. One still open whose honest probability at ITS OWN line is at or above the bar: return it on the same market, side and line — never a nearer, re-centred or "(live line)" version of the same question — with rechecked=true and your honest confidence (never raised to keep it, never lowered to make room for a nearer line). One already WON: at most one next line — the next safest line of the same market and side: a line past it where your honest probability is about 80–85% (the next ladder rung, team total or game total — never reaching further), priced only from what is still to come (the projected rest and the time left, never the pace so far or the earlier pick's confidence) — its reason starting "Next line after <the earlier pick> won"; none after a pick marked "itself a next line" (a market steps up once a game). The panel lowers every next line to its own price from the projection, less 5 points for each line of that market already won. One under the bar at its own line now: leave it out (a safer line of the same side only at 80%+; the other side only as NO CHASING allows). New picks only for questions these don't cover.
 - SOCCER: a pick that still needs a goal to be scored — an Over short of its line, both teams to score with a side still on 0, a side that isn't ahead to win or cover, a player to score or assist — is never above 88%, and "N more goals" is priced from the reading's expected goals from here (projected_points minus the score), never from how fast the goals have come so far.
 - Nothing above 95% unless the game is nearly over and the line is out of reach — a player not scoring, a low team total or an under is rarely that safe with plenty left.
 - CONFIDENT VERSIONS, NOT COIN FLIPS: every pick needs a version that's 60% or more. When the main line is close to a coin flip, keep it (honest confidence) but ALWAYS fill alt_pick / alt_line with the same pick at a safer number where your honest probability is 70–85% — that version is shown instead, and the main line waits for a second look at halftime. Props: prefer a listed ladder rung (e.g. "10+ Points"); otherwise a half-point line near the 25th percentile of the player's range for overs (75th for unders). Spreads: more points for your side; totals: a few more points of room. A who-wins pick under the bar (a moneyline, to win, match result) gets a winner-type safer line like any other: the same side with room — double chance or draw no bet where a draw is possible, else a + handicap ("CHI +6.5", "TOR +1.5") — but "" when your spread / handicap pick already gives that side a + line (one row per bet: the two would fold into one); the panel works one out from the projected score when you don't. Never raise a confidence to clear the bar — move the line instead. Give at least 10 team picks and 15–25 props, spread across the market menu below.
@@ -7753,6 +7753,13 @@ Answer with the JSON object described by the response format.`;
      'carry', the new reading's price — never the old one's, never above 95); one under the bar stays on its own reading's tab; one that
      has won gets the next line of the same market and side the reading prices at about 85% (own 'carry-next') unless Claude gave one. */
   const CARRY_AIM = T => Math.min(93, Math.max(80, T + 25));
+  /* 1.40 — the user, watching an NHL game: "one reading said over 3.5 which passed then over 4.5 which passed then it said over 5.5 which is
+     now slowly moving to a coinflip from original being 88% … lets tone that down for all sports". A line past one of its market that has
+     won (Over 5.5 after Over 3.5 and 4.5 won) is priced from what is still to come: never above the reading's own price for it (supportOf at
+     the reading's moment), less NEXT_CUT points for each line of that market already won — Claude's next lines and the panel's alike (the
+     panel's own next line is the line at CARRY_AIM after that cut: a step safer than 1.30's) — and a market steps up once a game: no panel
+     line after a won next line, and the picks step is told so. */
+  const NEXT_CUT = 5;
   /** An earlier reading's shown row as a pick of its own: a promoted safer line becomes the pick (a ladder rung read as its line); no safer
    *  line; nothing of the old reading's pricing (live0, bets, flips, calibration marks) kept. */
   function carryRow(t, isProp) {
@@ -7791,6 +7798,11 @@ Answer with the JSON object described by the response format.`;
     const keyOf = (t, isProp, alt) => { try { return sameBetKey(t, isProp, alt, names, sport, null); } catch { return null; } };
     const sameIn = (k, isProp) => { for (const t of lists[isProp ? 1 : 0]) { if (keyOf(t, isProp, false) === k) return { t, alt: false }; if ((isProp ? t.alt_line : t.alt_pick) && keyOf(t, isProp, true) === k) return { t, alt: true }; } return null; };
     const short = (t, isProp, nm) => (isProp ? (t.promoted ? String(t.alt_line || '') : `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}`) : teamPickTxt(t, !!t.promoted, nm));
+    const isNextBet = b => !!(b && b.d === 'over' && Number.isFinite(+b.l) && /^(total|prop)\|/.test(String(b.k || '')));
+    const wonL = new Map(); // (1.40) the lines of each count that have won by the reading's moment
+    for (const e of list) if (e && e.done === 'won') { try { const row = carryRow(e.t, e.isProp); if (!row) continue; tagBets(e.isProp ? { player_props: [...lists[1], row] } : { team_picks: [row] }, names, sport); const b = row.bet; if (isNextBet(b)) { if (!wonL.has(b.k)) wonL.set(b.k, new Set()); wonL.get(b.k).add(+b.l); } } catch { /* its words only: no step */ } }
+    const depthOf = (k, l) => { const w = wonL.get(k); return w ? [...w].filter(x => x < l - 1e-9).length : 0; }; // (how many lines of it have won below this one)
+    out.toned = 0;
     for (const e of list) {
       try {
         const { t, isProp, r } = e, nm = namesOf(r) || names, row = carryRow(t, isProp);
@@ -7801,10 +7813,11 @@ Answer with the JSON object described by the response format.`;
         if (e.done === 'won') {
           out.won.push({ txt, conf, from, isProp: !!isProp });
           const b = row.bet || null;
-          if (!b || b.d !== 'over' || !Number.isFinite(+b.l) || !/^(total|prop)\|/.test(String(b.k || ''))) continue; // (only a count still going up has a next line: totals, team totals and numbers, a player's over)
-          const after = { ...mark, next: true, after: short(t, isProp, nm) };
-          const has = lists[isProp ? 1 : 0].filter(c => [false, true].map(alt => { const cb = alt ? c.alt_bet : c.bet; if (!(cb && cb.k === b.k && cb.d === 'over' && +cb.l > +b.l)) return false; c[alt ? 'alt_carry' : 'carry'] = after; return true; }).some(Boolean)).length; // (each line of Claude's that is a next line is marked — the one the panel shows carries the badge)
+          if (!isNextBet(b)) continue; // (only a count still going up has a next line: totals, team totals and numbers, a player's over)
+          const d = depthOf(b.k, +b.l) + 1, after = { ...mark, next: true, after: short(t, isProp, nm), lw: +b.l, d }; // (1.40: d — the lines of it won by now, this one too)
+          const has = lists[isProp ? 1 : 0].filter(c => [false, true].map(alt => { const cb = alt ? c.alt_bet : c.bet; if (!(cb && cb.k === b.k && cb.d === 'over' && +cb.l > +b.l)) return false; const m0 = c[alt ? 'alt_carry' : 'carry']; if (!(m0 && m0.next && +m0.lw > +b.l)) c[alt ? 'alt_carry' : 'carry'] = after; return true; }).some(Boolean)).length; // (each line of Claude's that is a next line is marked — the one the panel shows carries the badge; 1.40: after the latest line of it that won)
           if (has) { out.next.push(b.k); continue; }
+          if (d > 1 || depthOf(b.k, Infinity) > d) continue; // (1.40: a market steps up once a game — no panel line after a won next line, nor from a lower won line when a higher one of it has won too)
           Object.assign(row, ctx.proj(row, isProp) || {});
           const aim = CARRY_AIM(T), seen = [];
           for (let i = 1; i <= 160; i++) {
@@ -7815,9 +7828,10 @@ Answer with the JSON object described by the response format.`;
             seen.push({ c, p });
             if (p < T) break;
           }
-          const ok = seen.filter(x => x.p >= aim && x.p < 96), pick = ok.length ? ok[ok.length - 1] : seen.find(x => x.p >= T && x.p < 96);
+          const cut = NEXT_CUT * d, toned = x => x.p - cut; // (1.40: priced NEXT_CUT under the projection's own number — the line at the aim after the cut, a step safer than 1.30's)
+          const ok = seen.filter(x => toned(x) >= aim && toned(x) <= 95), pick = ok.length ? ok[ok.length - 1] : seen.find(x => toned(x) >= T && toned(x) <= 95);
           if (!pick) continue;
-          lists[isProp ? 1 : 0].push({ ...pick.c, confidence: Math.min(cap, Math.round(pick.p)), rechecked: true, own: 'carry-next', carry: after, risk: '', risk_clear: null, hit_rate: '',
+          lists[isProp ? 1 : 0].push({ ...pick.c, confidence: Math.min(cap, Math.round(toned(pick))), cut: { from: Math.round(pick.p), why: 'next', sup: Math.round(pick.p), d }, rechecked: true, own: 'carry-next', carry: after, risk: '', risk_clear: null, hit_rate: '',
             reason: `Next line after ${after.after} won (${conf}% ${r.live ? `at ${from}` : from}) — from this reading's projection${Number.isFinite(+pick.c.projection) && pick.c.projection !== null ? ` (${+(+pick.c.projection).toFixed(1)})` : ''}`, against: 'The panel\'s next line: priced from this reading\'s projection, not one Claude wrote' });
           out.next.push(b.k);
           continue;
@@ -7835,6 +7849,21 @@ Answer with the JSON object described by the response format.`;
       } catch (err) { if (ctx.note) ctx.note(err); }
     }
     if (out.kept.length || out.next.length) tagBets(pred, names, sport);
+    // (1.40) every other line of this reading past a line of its market that has won: priced from what is still to come — never above the
+    // reading's own price for it, less NEXT_CUT for each line of it already won (Claude's 89% Over 5.5 at 5 goals after 3.5 and 4.5 won:
+    // the projection's ~67%, less 10)
+    if (wonL.size && ctx.priceOf) for (const [L, isProp] of [[lists[0], false], [lists[1], true]]) for (const c of L) {
+      if (!c || typeof c !== 'object' || c.own === 'carry' || c.own === 'carry-next') continue; // (a kept line is the earlier pick itself; the panel's own next line is toned already)
+      for (const alt of [false, true]) {
+        if (alt && !(isProp ? c.alt_line : c.alt_pick)) continue;
+        const cb = alt ? c.alt_bet : c.bet; if (!isNextBet(cb)) continue;
+        const d = depthOf(cb.k, +cb.l); if (!d) continue;
+        const key = alt ? 'alt_confidence' : 'confidence', c0 = +c[key]; if (!Number.isFinite(c0) || c0 <= 0) continue;
+        let p = null; try { p = ctx.priceOf(c, isProp, alt); } catch { p = null; }
+        const sup = p != null && Number.isFinite(+p) ? +p : null, to = Math.min(c0, (sup ?? c0) - NEXT_CUT * d);
+        if (Math.round(to) < Math.round(c0)) { c[alt ? 'alt_cut' : 'cut'] = { from: Math.round(c0), why: 'next', sup: sup == null ? null : Math.round(sup), d }; c[key] = Math.max(3, Math.round(to)); out.toned++; }
+      }
+    }
     return out;
   }
   function flipCheck(pred, earlier, support, names, sport, nowLive = null, decided = () => false) {
@@ -8616,7 +8645,7 @@ Answer with the JSON object described by the response format.`;
         `# LAST GAMES (each key player's recent values, newest first)\n${logs || '(none)'}`,
         held.length ? `# PICKS FROM EARLIER READINGS OF THIS GAME (the user may already hold these) — NO CHASING: don't take the other side of one of these just because the score has moved. Take the other side only when the reading's projection clears the new line by a clear margin; then say in the reason that it goes against the earlier pick, and why the projection (not the scoreline) supports it. (The "~N% now" figures are for you only — never quote them in a reason.)\n${held.map(x => '- ' + x).join('\n')}` : '',
         recheck.length ? `# SECOND LOOK — earlier picks to recheck with the live game (the user may already have gone with them). Recheck each: if it's now ${Math.max(50, minConf())}%+ at its own line, include it on that same line with rechecked=true (never swapped for a nearer line); if only a live alt of the same side clears it, include the pick with that alt and rechecked=true; if it's a coin flip or worse now, include it with its honest confidence and rechecked=true so the user knows where it stands; and only if the other side of it is now better by the reading's projection (not because the score moved) and clears it by a clear margin, add that as its own pick and say in its reason that it goes against the earlier pick — otherwise leave the other side out. (The "~N% now" figures are for you only — never quote them in a reason; give the rechecked pick its own honest confidence.)\n${recheck.map(x => '- ' + x).join('\n')}` : '',
-        plan && Array.isArray(plan.keep) && plan.keep.length ? `# KEEP THE EARLIER LINES (the user's bar is ${minConf()}%) — earlier picks of this game the user may hold. Each still open: if your honest probability at ITS OWN line is ${minConf()}%+, return it on that same market, side and line (never a nearer, re-centred or "(live line)" version of it), rechecked=true, your honest confidence. One marked WON: return the next safest line of the same market and side instead — the furthest line where your honest probability is about 80–90% — its reason starting "Next line after … won". One under ${minConf()}% at its own line now: leave it out (a safer line of the same side only at 80%+).\n${plan.keep.map(x => '- ' + x).join('\n')}` : '', // (1.30: "keep the same green picks"; plan.keep from readingSteps)
+        plan && Array.isArray(plan.keep) && plan.keep.length ? `# KEEP THE EARLIER LINES (the user's bar is ${minConf()}%) — earlier picks of this game the user may hold. Each still open: if your honest probability at ITS OWN line is ${minConf()}%+, return it on that same market, side and line (never a nearer, re-centred or "(live line)" version of it), rechecked=true, your honest confidence. One marked WON: at most the next safest line of the same market and side instead — a line past it where your honest probability, from what is still to come (the projected rest and the time left), is about 80–85%, never reaching further — its reason starting "Next line after … won"; none after one marked "itself a next line" (a market steps up once a game). One under ${minConf()}% at its own line now: leave it out (a safer line of the same side only at 80%+).\n${plan.keep.map(x => '- ' + x).join('\n')}` : '', // (1.30: "keep the same green picks"; plan.keep from readingSteps)
         record,
         minConf() > 65 ? `# YOUR BAR: the user only sees picks at ${minConf()}%+ — make alt_pick / alt_line land around ${Math.min(93, minConf() + 5)}–${Math.min(95, minConf() + 15)}% (further from the main number) so every pick has a version that clears it.` : '',
       ].filter(Boolean).join('\n\n');
@@ -9460,9 +9489,13 @@ Answer with the JSON object described by the response format.`;
       const rows = [];
       const sugRow = x => { const ds = (x.legs || []).map(r0 => legDone(r0)); rows.push({ id: x.id, w: x.w, n: ds.length, refs: x.legs.slice(), c: x.c, ind: x.ind, kg: Array.isArray(x.kg) ? x.kg : null, y: x.y ? 1 : 0, done: sgpDone(ds), legs: ds.map(d => d || 'open') }); }; // (1.36: the demon combos too — w 'demon', counted apart, after yours)
       for (const x of sg.list) sugRow(x);
-      for (const c of mine) { const refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0)); rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), ...(refs.some(isDemonRef) ? { dm: 1 } : {}) }); } // (1.40: a combo of yours with a demon line is a demon slip — dm, in no record)
+      // (1.40: a combo of yours with a demon line — or built from a demon, a 1.36–1.39 one too: c.dm — is a demon slip, dm, in no record;
+      //  the review: one with the very legs of the panel's demon is dm 2 — the panel's demon row already counts that hit, so it counts once)
+      const dSets = new Set((Array.isArray(sg.demon) ? sg.demon : []).map(x => (x.legs || []).slice().sort().join('|')));
+      const dmOf = (c, refs, own = true) => { const d = refs.some(isDemonRef) || !!c.dm; return !d ? {} : { dm: own && dSets.has(refs.slice().sort().join('|')) ? 2 : 1 }; };
+      for (const c of mine) { const refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0)); rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), ...dmOf(c, refs) }); }
       for (const c of moved) { const f = sgpFzRec(c, st), rc = { ...f, sport: f.sport || sport }, refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0, rc));
-        rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), txt: refs.map(r0 => sgpLegTxt(rc, r0)), ...(refs.some(isDemonRef) ? { dm: 1 } : {}) }); } // (its legs in words: the Results tab has this reading, not the one they were built on)
+        rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), txt: refs.map(r0 => sgpLegTxt(rc, r0)), ...dmOf(c, refs, false) }); } // (its legs in words: the Results tab has this reading, not the one they were built on)
       for (const x of Array.isArray(sg.demon) ? sg.demon : []) sugRow(x); // (1.36 review: after yours — the Results tab keeps 12 rows)
       // your combos keep how they ended in their own store (the Combos tab shows it; a tab that never opened the game still finds it)
       const res = new Map(rows.filter(x => x.w === 'mine').map(x => [x.id, x]));
@@ -9474,14 +9507,15 @@ Answer with the JSON object described by the response format.`;
   /** The record on the reading (graded.sgp): the panel's at your bar, under it, yours — won / lost / reduced / open — and the rows the
    *  Results tab and the Combos tab show (the suggestions, then yours, 12 at most). */
   function sgpTally(gs) {
-    const z = () => ({ w: 0, l: 0, r: 0, o: 0 }), o = { sug: z(), under: z(), mine: z(), demon: { hit: 0 }, rows: [] };
+    // (the review: demon keeps 1.36's shape { w, l, r, o } — zeros — beside hit, so a 1.36–1.39 tab reading this tally adds no NaN)
+    const z = () => ({ w: 0, l: 0, r: 0, o: 0 }), o = { sug: z(), under: z(), mine: z(), demon: { ...z(), hit: 0 }, rows: [] };
     for (const x of gs?.rows || []) {
-      if (x.w === 'demon' || x.dm) { if (x.done === 'won') o.demon.hit++; continue; } // (1.40: "demon slips missing shouldnt be counted towards any result numbers" — a demon slip, the panel's or yours, is in no record: its hits counted, never its misses)
+      if (x.w === 'demon' || x.dm) { if (x.done === 'won' && x.dm !== 2) o.demon.hit++; continue; } // (dm 2: the panel's demon itself, counted on its own row) // (1.40: "demon slips missing shouldnt be counted towards any result numbers" — a demon slip, the panel's or yours, is in no record: its hits counted, never its misses)
       const t = x.w === 'mine' ? o.mine : x.w === 'under' ? o.under : o.sug;
       t[x.done === 'won' ? 'w' : x.done === 'lost' ? 'l' : x.done === 'reduced' ? 'r' : 'o']++;
     }
     const all = gs?.rows || []; // (1.36 second review: the demons — two at most — are kept past the 12, never cut by your combos)
-    o.rows = all.filter(x => x.w !== 'demon').slice(0, 12).concat(all.filter(x => x.w === 'demon').slice(0, 2)).map(x => ({ id: x.id, w: x.w, c: x.c, refs: x.refs, done: x.done, legs: x.legs, ...(Array.isArray(x.txt) ? { txt: x.txt } : {}), ...(x.dm ? { dm: 1 } : {}) }));
+    o.rows = all.filter(x => x.w !== 'demon').slice(0, 12).concat(all.filter(x => x.w === 'demon').slice(0, 2)).map(x => ({ id: x.id, w: x.w, c: x.c, refs: x.refs, done: x.done, legs: x.legs, ...(Array.isArray(x.txt) ? { txt: x.txt } : {}), ...(x.dm ? { dm: x.dm } : {}) }));
     return o;
   }
   const sgpBand = c => (c < 40 ? '<40' : c < 50 ? '40-49' : c < 60 ? '50-59' : c < 70 ? '60-69' : c < 80 ? '70-79' : '80+');
@@ -9540,7 +9574,9 @@ Answer with the JSON object described by the response format.`;
     const fadeB = t => { for (const b of Object.values(t || {})) { b.n *= 0.99; b.won *= 0.99; b.sumC *= 0.99; b.sumInd *= 0.99; } };
     const touched = new Set();
     for (const x of SG?.rows || []) {
-      if (x.w === 'demon' || x.dm) { if (x.done === 'won') { const D = (S.demon ||= {}); D.hit = (+D.hit || 0) + 1; } continue; } // (1.40: a demon slip is in no record — a hit counted, never a miss; never κ)
+      // (1.40: a demon slip is in no record — a hit counted, never a miss; never κ. The review: S.demon keeps 1.36's whole shape, which a
+      //  1.36–1.39 tab's recOf('demon') adds to — {hit} alone made its sums NaN and its bands throw; dm 2 is the panel's demon's own hit)
+      if (x.w === 'demon' || x.dm) { const D = recOf('demon'); D.hit = +D.hit || 0; if (x.done === 'won' && x.dm !== 2) D.hit++; continue; }
       const k = x.w === 'mine' ? 'mine' : x.w === 'under' ? 'under' : kd, R = recOf(k);
       if (!touched.has(k)) { touched.add(k); fadeB(R.bands); }
       if (x.done === 'reduced') { R.r++; continue; }
@@ -10100,11 +10136,11 @@ Answer with the JSON object described by the response format.`;
   const learnInputs = (g, kind) => ({ kind, scoreErr: g.scoreErr || null, mixErr: g.mixErr || null, rangeHits: g.rangeHits || null, playbook: Array.isArray(g.playbook) ? g.playbook : [],
     pb: g.projBox && Array.isArray(g.projBox.rows) ? { live: !!g.projBox.live, rows: g.projBox.rows.map(x => [x.player, x.stat, x.projected, x.actual, x.low ?? null, x.high ?? null]) } : null,
     gn: g.gen && Array.isArray(g.gen.rows) ? { live: !!g.gen.live, rows: g.gen.rows.map(x => [x.k, x.kind, x.c, x.shown ? 1 : 0, x.done]) } : null, // (the panel's own lines too — L.gen)
-    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [1] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1 }); // (1.32: the combos and their links — L.sgp)
+    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [x.dm] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1 }); // (1.32: the combos and their links — L.sgp)
   const learnInputsBack = I => ({ chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
     projBox: I?.pb && Array.isArray(I.pb.rows) ? { live: !!I.pb.live, rows: I.pb.rows.map(([player, stat, projected, actual, low, high]) => ({ player, stat, projected, actual, low, high })) } : null,
     gen: I?.gn && Array.isArray(I.gn.rows) ? { live: !!I.gn.live, rows: I.gn.rows.map(([k, kind, c, shown, done]) => ({ k, kind, c, shown, done })) } : null,
-    sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg, dm]) => ({ w, n, c, ind, done, kg, ...(dm ? { dm: 1 } : {}) })) } : null, sgpLinks: I?.sr || null });
+    sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg, dm]) => ({ w, n, c, ind, done, kg, ...(dm ? { dm: +dm === 2 ? 2 : 1 } : {}) })) } : null, sgpLinks: I?.sr || null });
   /** One sport: the seed (once), then every review saved with its learner inputs that the record hasn't counted — oldest first. */
   function learnReconcile(sport, items) {
     let L = getLearn(sport);
@@ -14314,7 +14350,7 @@ Answer with the JSON object described by the response format.`;
   /** "your 6-12 pick" / "your pre-game pick" — a flip saved by 1.21 knows the reading it goes against; older ones only the slot. */
   const flipWho = f => (f?.made ? (/^\d/.test(f.made) ? `${f.made}` : f.made) : slotWord(f?.slot));
   /** "Lowered from 66% — the projection, the score and the clock support about 60%" / "Capped at 88% — it still needs a goal". */
-  const cutTxt = t => { const x = t.promoted ? t.alt_cut : t.cut; return !x ? '' : x.why === 'goal' ? `<b>Capped at ${Math.round(GOAL_CAP * 100)}%</b> (was ${x.from}%) — it still needs a goal, and a goal is never a sure thing · ` : `<b>Lowered from ${x.from}%</b> — the projection, the score and the clock support about ${x.sup}% · `; };
+  const cutTxt = t => { const x = t.promoted ? t.alt_cut : t.cut; return !x ? '' : x.why === 'next' ? `<b>Lowered from ${x.from}%</b> — a next line: ${x.d > 1 ? `${x.d} lines of it have` : 'a line of it has'} won, so it is priced from what is still to come${x.sup != null ? ` — ${NEXT_CUT * (+x.d || 1)} under the ${x.sup}% the projection supports` : ''} · ` : x.why === 'goal' ? `<b>Capped at ${Math.round(GOAL_CAP * 100)}%</b> (was ${x.from}%) — it still needs a goal, and a goal is never a sure thing · ` : `<b>Lowered from ${x.from}%</b> — the projection, the score and the clock support about ${x.sup}% · `; };
   /** A shown pick that takes the other side of one from an earlier reading says so. */
   const flipTxt = t => { const f = t.promoted ? t.alt_flip : t.flip; return f ? `<div class="why flip"><b>Goes against your ${flipWho(f)} pick ${esc(ky(f.vs))}</b> (${f.conf}% then). Shown because the numbers clear it by a margin (about ${f.sup}%, and a switch needs ${FLIP_MIN}%+) — the earlier pick stays tracked below.</div>` : ''; };
   /** Picks left out because they take the other side of an earlier pick without a clear margin — listed, so nothing is hidden. */
@@ -16365,7 +16401,10 @@ Answer with the JSON object described by the response format.`;
     const bases = [...byQ.values()].sort((x, y) => +y.leg.c - +x.leg.c || (x.ref < y.ref ? -1 : 1)).slice(0, DEMON_CAND);
     const cl = p => Math.min(0.995, Math.max(0.005, p));
     const priceOf = (row, isProp, alt) => {
-      let st = null; if (liveG && gameNow) { try { st = trackPick(alt ? { ...row, promoted: true } : row, isProp, rec, gameNow, box); } catch { st = null; } }
+      // (the review: priced from the numbers alone — a copy without the pick's own confidence, which the tracker would lean on for a prop
+      //  with no projection and the demon row never carries: both lines on one footing)
+      const bare = { ...row }; delete bare.confidence; delete bare.alt_confidence;
+      let st = null; if (liveG && gameNow) { try { st = trackPick(alt ? { ...bare, promoted: true } : bare, isProp, rec, gameNow, box); } catch { st = null; } }
       if (st?.done) return { done: st.done };
       if (st && Number.isFinite(+st.p)) return { p: +st.p * 100 };
       let q = null; try { q = isProp ? supportOf(row, true, alt, null, null, null, true) : support ? support(row, false, alt) : null; } catch { q = null; }
@@ -16850,7 +16889,8 @@ Answer with the JSON object described by the response format.`;
     const btns = n >= 1 ? `<div class="sgpb">${btn('sgpCopy', copied ? 'Copied ✓' : 'Copy legs', ` data-w="${o.mine ? 'mine' : 'sug'}"`)}${o.mine ? ` · ${btn('sgpNew', 'New combo')} · ${btn('sgpRm', 'Remove')}` : sg.prep && !(cur.game && playedOut(cur.game)) && !done && !over ? ` · ${btn('sgpFrom', 'Build from this')}` : ''}</div>` : '';
     const dLines = refs.some(isDemonRef); // (1.40: demon lines; a 1.36–1.39 demon was the most legs at your bar)
     const dIntro = o.demon && !done && !over ? `<div class="why dim small">${dLines ? `Demon lines — each a harder line than a pick at your bar (an Over set higher, an Under lower, a side by more), the most of them that still come in together ${DEMON_FLOOR}%+ of the time` : `The most legs of this reading that still come in together ${DEMON_FLOOR}%+ of the time`} — a long shot by design, from the reading's own numbers; never in the record.</div>`
-      : o.mine && dLines && !done && !over ? '<div class="why dim small">It holds a demon line — a demon slip: never in the record.</div>' : '';
+      : o.mine && dLines && !done && !over ? '<div class="why dim small">It holds a demon line — a demon slip: never in the record.</div>'
+      : o.mine && x.dm && !done && !over ? '<div class="why dim small">Built from a demon combo — a demon slip: never in the record.</div>' : '';
     return `<div class="best sgp${tone}${o.demon ? ' demon' : ''}">${head}${dIntro}${refs.map(legRow).join('')}${end ? `<div class="why sgpend">${end}</div>` : ''}${tie}${weak}${fold}${btns}</div>`;
   }
   /** The Combos tab. */
@@ -16991,7 +17031,7 @@ Answer with the JSON object described by the response format.`;
         if (!g || !(isLive(g) || playedOut(g))) return null; try { return trackPick(z[0], z[1], r, g, cur.liveBox)?.done || null; } catch { return null; } };
       const legs = x.legs.filter(ref => !doneNow(ref)), off = x.legs.filter(ref => !legs.includes(ref));
       if (!legs.length) { sgpSay([{ html: 'Every leg of that combo is settled already — nothing to build from.' }]); render(); return; }
-      sgpSave(o => { closeOpen(o, out); const c = fresh(o); c.legs = legs.map(ref => ({ ref, c: +sg.leg?.[ref]?.c })); if (legs.length > SGP_MINE_MAX) c.max = legs.length; freeze(c); });
+      sgpSave(o => { closeOpen(o, out); const c = fresh(o); c.legs = legs.map(ref => ({ ref, c: +sg.leg?.[ref]?.c })); if (legs.length > SGP_MINE_MAX) c.max = legs.length; if (x.w === 'demon') c.dm = 1; freeze(c); }); // (1.40 review: built from a demon — a 1.36–1.39 one holds no demon line — it is a demon slip: dm, never in the record)
       if (off.length) out.push({ html: `${off.map(lab).join(', ')} left out — settled already.` });
       sgpSay(out);
     } else if (a === 'sgpCopy') {
@@ -17935,8 +17975,11 @@ Answer with the JSON object described by the response format.`;
           if (st && st.done && st.done !== 'won') continue; // (lost, a push or void: it stays on its own reading's tab)
           let rb = null; try { rb = betObj(e.t, e.isProp, !!e.t.promoted, namesOf(e.r), target.sport, e.r.at, e.r.live); } catch { rb = null; }
           if (restBet(rb) || /\bnext\b/i.test(String(e.t.market || ''))) continue; // (a bet from its own moment)
-          carryIn.push({ ...e, done: st?.done || null });
-          keepTxt.push(`${st?.done === 'won' ? 'WON: ' : ''}${shownText(e.t, e.isProp, namesOf(e.r))} — ${shownConf(e.t)}% ${e.r.live ? `when it was ${e.r.live.away}-${e.r.live.home}` : 'pre-game'}${st?.done === 'won' ? ` (${st.txt})` : ''}`); }
+          carryIn.push({ ...e, done: st?.done || null, rb, txt: st?.txt || '' }); }
+        // (1.40: a won line with another won line of its market below it was itself a next line — the market has stepped up once: no further line)
+        const wonAt = (k, l) => carryIn.some(x => x.done === 'won' && x.rb && x.rb.k === k && x.rb.d === 'over' && +x.rb.l < l);
+        for (const e of carryIn) { const w = e.done === 'won', deep2 = w && e.rb && e.rb.d === 'over' && Number.isFinite(+e.rb.l) && wonAt(e.rb.k, +e.rb.l);
+          keepTxt.push(`${w ? (deep2 ? 'WON (itself a next line — no further line): ' : 'WON: ') : ''}${shownText(e.t, e.isProp, namesOf(e.r))} — ${shownConf(e.t)}% ${e.r.live ? `when it was ${e.r.live.away}-${e.r.live.home}` : 'pre-game'}${w ? ` (${e.txt})` : ''}`); }
       }
       const recheck = moved.length && !keepTxt.length ? moved.slice(0, 30) : prePred ? [...(prePred.team_picks || []).filter(t => +t.confidence < T).map(t => `${t.market}: ${t.pick} (${Math.round(t.confidence)}% ${preWhen})`),
         ...(prePred.player_props || []).filter(t => +t.confidence < T).map(t => `${t.player} ${t.market} ${t.pick === 'over' ? 'Over' : 'Under'} ${t.line} (${Math.round(t.confidence)}% ${preWhen})`)].slice(0, 30) : [];
@@ -18035,7 +18078,7 @@ Answer with the JSON object described by the response format.`;
           return teamCount(tb, box, sd ? (sd === 'a' ? now.awayTeamId : now.homeTeamId) : null, al) ?? null; } catch { return null; } };
         try {
           carried = carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
-            price: (row, isProp) => support(row, isProp, false), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
+            price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
             anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } },
             note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) });
         } catch (e) { carried = null; noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); }
@@ -18878,7 +18921,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (busy || cur.phase === 'busy') { if (cur.phase === 'busy') render(); return; } // a read is under way (or one started while this was checking)
       if (endState(game, watch.sport)) { render(); return; } // regulation's clock has run out (0:00, "End 2nd", level before overtime): no automatic reading — the picks settle, or overtime is priced
-      const auto = o => { if (gameHeld(cur.key) || declinedHas(cur.key, o.reason ? 'update' : o.kind) || setNow('liveAi') === false) { render(); return; } /* (1.40: ⚙'s in-game readings off — the first reading is the game's only one) */ /* (1.30: a game on hold is never read by itself) */ if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
+      const auto = o => { if (gameHeld(cur.key) || declinedHas(cur.key, o.reason ? 'update' : o.kind) || (setNow('liveAi') === false && latestRec(cur.preds))) { render(); return; } /* (1.40: ⚙'s in-game readings off — the first reading is the game's only one; the review: a live game with no reading still gets its first) */ /* (1.30: a game on hold is never read by itself) */ if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
       const late = lateNoAuto(game, watch.sport); // (1.29: the last minutes, overtime — no automatic reading; the "can't read" notes below still run)
       if (!late && pastHalfway(game) && !realHalf(half) && !halfCovered(cur.preds)) { auto({ kind: 'half', rerun: !!half }); return; } // (1.29: not when a reading already covers the look — halfCovered)
       const base = rec;
