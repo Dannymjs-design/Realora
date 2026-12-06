@@ -11574,6 +11574,10 @@ Answer with the JSON object described by the response format.`;
         if (h0 > 0 && +pp.home <= h0) rh = Math.max(rh, 0.5 * usual);
       }
     }
+    // (1.43, a gap 1.29 left) baseball's 9th once its top is over — Real's "Mid 9th" / "Bot 9th": the away side has no more runs to come in
+    // regulation and the home side its whole half-inning. The time left (Real's half-inning, or ESPN's outs) was shared evenly by both sides
+    // as a whole game's would be; the home side's own half is twice that share of its runs. A level end goes on to extra innings as before.
+    if (P0 === 9 && !otNow && !otNext && !settled && +game.period === 9 && /^(mid|bot)/i.test(String(game.periodName || '').trim())) { ra = 0; rh *= 2; }
     let size = null;
     if (sport === 'soccer' && !(late && moved)) { // game state, the shape of a match, red cards and (for a pre-game reading) the chances created so far
       const tb = cur.liveTeamBox, xg = id => teamStatValue(tb, id, [['xG']]), red = id => teamStatValue(tb, id, [['red']]) || 0, r0 = rec.reds || [0, 0], e0 = 1 - fNow;

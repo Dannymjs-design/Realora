@@ -181,10 +181,10 @@ const inn = n => Array.from({ length: n }, (_, i) => [String(i + 1), i === 0 ? 3
   const o75 = T('Over 7.5'), u75 = T('Under 7.5'), o65 = T('Over 6.5');
   check('MLB Bot 9th 3-3 (mlb4): the board\'s total — "6 so far — level in the 9th, at least one more to come"', o75 && o75.txt.startsWith('6 so far — level in the 9th, at least one more to come') && o75.nums.have === 6, o75 && o75.txt);
   check('… what is still to come: at least one run expected (more ≥ 1), its band from the very distribution its price reads', o75.nums.more >= 1 && o75.nums.spread?.d === 'b' && S.bandOf(o75.nums)[0] >= 7, [o75.nums.more, S.bandOf(o75.nums)]);
-  check('… Over 7.5 no longer 19.7% (a walk-off single ends it at 7, extra innings go on); Over + Under = 1', pct(o75) > 40 && near(o75.p + u75.p, 1, 1e-9), [pct(o75), pct(u75)]);
+  check('… Over 7.5 no longer 19.7% (a walk-off single ends it at 7, extra innings go on — 1.43: the away side bats no more in the 9th, so ~1 in 3); Over + Under = 1', pct(o75) > 30 && near(o75.p + u75.p, 1, 1e-9), [pct(o75), pct(u75)]);
   check('… Over 6.5 won at once ("at least one more run")', o65 && o65.done === 'won' && /at least one more run/.test(o65.txt), o65 && o65.txt);
   const ml = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []);
-  if (OLD) { set(OLD, g, inn(9)); const m0 = OLD.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []); check('… the moneyline as 1.28 priced it (the deciding inning is a coin flip either way)', near(ml.p, m0.p, 1e-9), [pct(m0), pct(ml)]); set(S, g, inn(9)); }
+  if (OLD) { set(OLD, g, inn(9)); const m0 = OLD.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []); check('… the moneyline (1.43, a gap 1.29 left): the away side has had its 9th, the home side bats — NYY ~1 in 3, as a tied road side in the bottom of the 9th is (1.28: a coin flip)', near(m0.p, 0.5, 0.03) && ml.p > 0.28 && ml.p < 0.42, [pct(m0), pct(ml)]); set(S, g, inn(9)); }
   const rl = S.trackPick(tp('Run Line', 'BOS +1.5', 'BOS'), false, mlbRec, g, []), rlm = S.trackPick(tp('Run Line', 'NYY -1.5', 'NYY'), false, mlbRec, g, []);
   check('… the run line plays on: BOS +1.5 and NYY −1.5 add to 1 (a level end no longer counts as BOS\'s)', rl && rlm && near(rl.p + rlm.p, 1, 1e-9) && rl.p < 0.97, [pct(rl), pct(rlm)]);
   const g10 = G('mlb', 3, 3, 10, 'Top 10th', null, null); set(S, g10, inn(9));
@@ -237,7 +237,7 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
   const g = G('mlb', 3, 3, 9, 'Bot 9th', null, null); set(S, g, inn(9));
   const T = (m, pick, team = 'game') => S.trackPick(tp(m, pick, team), false, mlbRec, g, []);
   const o75 = T('Total Runs', 'Over 7.5'), o85 = T('Total Runs', 'Over 8.5'), rlH = T('Run Line', 'BOS -1.5', 'BOS'), rlA = T('Run Line', 'NYY +1.5', 'NYY');
-  check('F2: MLB Bot 9th 3-3 — Over 7.5 40–55% (a walk-off single ends it at 7; was ~70%), Over 8.5 25–45%', pct(o75) > 40 && pct(o75) < 55 && pct(o85) > 25 && pct(o85) < 45, [pct(o75), pct(o85)]);
+  check('F2: MLB Bot 9th 3-3 — Over 7.5 30–55% (a walk-off single ends it at 7; was ~70% — 1.43: the away side bats no more in the 9th), Over 8.5 20–45%', pct(o75) > 30 && pct(o75) < 55 && pct(o85) > 20 && pct(o85) < 45, [pct(o75), pct(o85)]);
   check('F3: MLB Bot 9th 3-3 — the home side −1.5 under 12% (a walk-off wins by one unless it is a home run), the away +1.5 the rest', pct(rlH) < 12 && near(rlH.p + rlA.p, 1, 1e-9), [pct(rlH), pct(rlA)]);
   const g10 = G('mlb', 3, 3, 10, 'Top 10th', null, null); set(S, g10, inn(9));
   const T10 = (m, pick, team = 'game') => S.trackPick(tp(m, pick, team), false, mlbRec, g10, []);
@@ -369,7 +369,7 @@ else {
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
-    { const lbS = S.liveBase(rec, g); if (lbS && (lbS.otNext || (lbS.otNow && !/^(mlb|ncaabb)$/.test(sport)))) { nOt++; continue; } } // (1.43: an overtime's rate split by the reading's projected strength — checked on its own, the NHL states above and v143_unit)
+    { const lbS = S.liveBase(rec, g); if (lbS && (lbS.otNext || (lbS.otNow && !/^(mlb|ncaabb)$/.test(sport)) || (/^(mlb|ncaabb)$/.test(sport) && +g.period === 9 && /^(mid|bot)/i.test(String(g.periodName || ''))))) { nOt++; continue; } } // (1.43: an overtime's rate split by the reading's projected strength, and baseball's 9th once its top is over — checked on their own above) // (1.43: an overtime's rate split by the reading's projected strength — checked on its own, the NHL states above and v143_unit)
     const b1 = baseSig(S.liveBase(rec, g)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
