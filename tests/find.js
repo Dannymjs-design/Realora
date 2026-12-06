@@ -76,8 +76,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…and the lists keep only what matches: Jaylen Brown\'s card, "1 of 4 props match “brown”"', s.cards.length === 1 && /Jaylen Brown/.test(s.cards[0]) && /1 of 4 props match “brown”/.test(s.body) && /Props \(1 of 4\)/.test(s.body), { cards: s.cards, line: (s.body.match(/\d+ of \d+ props match[^·]*/) || [''])[0] });
   await pg.evaluate(() => { document.getElementById('real-predictor').shadowRoot.querySelector('[data-tab="team"]').click(); }); await sleep(300); s = await st();
   check('another tab keeps the query: Team picks with "brown" → none, his prop one tap away', s.val === 'brown' && s.cards.length === 0 && /No team pick matches “brown” · 1 prop/.test(s.body), (s.body.match(/No team pick matches[^C]*/) || [''])[0]);
+  // (1.48: a chip joins what was typed — "brown" + DAL is nobody here; emptied first, the chip alone fills it)
   await pg.evaluate(() => { [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.fc button')].find(x => x.textContent === 'DAL').click(); }); await sleep(400); s = await st();
-  check('a chip fills the box (DAL) and the lists follow: DAL\'s team total only', s.val === 'DAL' && s.cards.length === 1 && /DAL Team Total|Under 105\.5/.test(s.cards[0]), { val: s.val, cards: s.cards });
+  check('a chip joins what was typed (1.48): "brown DAL" — Brown plays for BOS, so nothing on Team picks', s.val === 'brown DAL' && s.cards.length === 0, { val: s.val, cards: s.cards });
+  await pg.evaluate(() => { [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body [data-act="findClear"]')][0].click(); }); await sleep(400);
+  await pg.evaluate(() => { [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.fc button')].find(x => x.textContent === 'DAL').click(); }); await sleep(400); s = await st();
+  check('a chip fills the empty box (DAL) and the lists follow: DAL\'s team total only', s.val === 'DAL' && s.cards.length === 1 && /DAL Team Total|Under 105\.5/.test(s.cards[0]), { val: s.val, cards: s.cards });
   await pg.evaluate(() => { [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.body [data-act="findClear"]')][0].click(); }); await sleep(400); s = await st();
   check('Clear empties it and every pick is back', s.val === '' && s.cards.length >= 3, { val: s.val, cards: s.cards });
   check('Real\'s page never heard a key typed into the panel', s.real.length === 0, s.real);
