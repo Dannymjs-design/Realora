@@ -11,7 +11,7 @@ const clean = txt => !/NaN|Infinity|undefined|\[object/.test(txt);
 const ODDS = /spread|overunder|moneyline|odds|line$|price/i, oddsRead = new Set();
 const watch = o => new Proxy(o, { get(t, k) { if (typeof k === 'string' && ODDS.test(k)) oddsRead.add(k); return t[k]; } });
 
-const S = load(['askedReadings', 'stateReadings', 'pbpSummary', 'READING_SYSTEM', 'FIX_BUILT_V', 'fixCover', 'readingKey', 'diag'], {});
+const S = load(['askedReadings', 'stateReadings', 'pbpSummary', 'READING_SYSTEM', 'FIX_BUILT_V', 'FIX_BUILT', 'fixCover', 'readingKey', 'diag'], {});
 const A = 11, H = 22, T = { [A]: { id: A, key: 'ATA', name: 'Atalanta' }, [H]: { id: H, key: 'LEC', name: 'Lecce' } }, tk = t => (t === A ? 'ATA' : t === H ? 'LEC' : 'T' + t);
 const NOW = new Date('2026-12-02T23:30:00Z'), days = n => new Date(+NOW - n * 864e5).toISOString();
 const metaRow = (id, t, home, us, them, ago, sport, opp = 900 + id) => watch({ id, sport, season: 2027, status: 'final', isClosed: true, dateTime: days(ago), homeTeamId: home ? t : opp, awayTeamId: home ? opp : t,
@@ -296,7 +296,7 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
       ['ncaam', 'FT PIPELINE', 'FOULS & FREE THROWS FOR AND AGAINST'], ['ncaam', 'FOUL RATE BY REFEREE CREW', 'FOULS & FREE THROWS FOR AND AGAINST'], ['ncaam', 'HOT HAND CARRY', 'HOT & COLD STARTS'],
       ['nba', 'PACE FROM HERE', 'SECOND HALF AFTER THE FIRST'], ['nba', 'REGRESSION SIZE', 'HOT & COLD STARTS'], ['nba', 'TURNOVER MARGIN', 'TURNOVER BATTLE & SLOW FOES'], ['nba', 'WITH / WITHOUT GUARDS', 'WITH / WITHOUT'],
       ['nba', 'CENTER MINUTES SHARE', 'FRONTCOURT, BOARDS & ROTATION'], ['nba', 'HOME/AWAY PLAYER SPLITS', 'PLAYERS HOME & AWAY'], ['nba', 'USAGE WITH ABSENCES', 'WITH / WITHOUT'], ['nba', 'PACE REGRESSION', 'FIRST QUARTERS'],
-      ['nhl', 'SHOT VOLUME & SCORE STATE', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SCORE EXPLOSION', 'BIG NIGHTS & TOP-LINE POINTS'], ['nhl', 'COMEBACK PROFILE', 'ONE-GOAL GAMES LATE'],
+      ['nhl', 'SCORE EXPLOSION', 'BIG NIGHTS & TOP-LINE POINTS'], ['nhl', 'COMEBACK PROFILE', 'ONE-GOAL GAMES LATE'],
       ['nhl', 'CREW PENALTY RATE', 'PENALTIES & POWER PLAYS'], ['nhl', 'HIT PACE FADE', 'HITS, PACE & SCORE STATE'], ['nhl', 'EMPTY-NET FLOW', 'ONE-GOAL GAMES LATE'], ['nhl', 'POWER-PLAY SHOT SHARE', 'PENALTIES & POWER PLAYS'],
       ['nhl', 'TOTAL HITS HISTORY', 'HITS, PACE & SCORE STATE'], ['ufc', 'TAKEDOWN ATTEMPT VOLUME', 'STRIKES & TAKEDOWNS PER MINUTE']];
     const bad = ASKS.filter(([sp, a, to]) => S.fixCover(S.readingKey(a, []), sp, 4) !== to).map(([sp, a, to]) => `${sp} ${a} → ${S.fixCover(S.readingKey(a, []), sp, 4)} (not ${to})`);
@@ -304,6 +304,24 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
     check('…never in another sport', !S.fixCover('FIRST-QUARTER STARTS', 'soccer', 4) && !S.fixCover('LATE-GAME BURST', 'nba', 4) && !S.fixCover('SCORE EXPLOSION', 'soccer', 4) && !S.fixCover('TAKEDOWN ATTEMPT VOLUME', 'nhl', 4));
     check('…a new section\'s own name is a take-deeper ask for a record marked 5, one to move for a record marked before', S.fixCover('ROTATION LATELY', 'nba', 5) === null && S.fixCover('ROTATION LATELY', 'nba', 4) === 'ROTATION LATELY'
       && S.fixCover('SHOT VOLUME & SCORE STATE', 'nhl', 5) === null);
+  }
+
+  // ===================================================================== the review's findings (each failing on the build before it, 6cd146a)
+  {
+    const RS = String(S.READING_SYSTEM), b44 = (RS.match(/Also in basketball \(1\.44\):[^\n]*/) || [''])[0];
+    // one source for in-game MIN (1.27: MINUTES FROM HERE) — ROTATION LATELY sets it pre-game only, as RETURN FROM TIME OFF does since 1.31
+    check('review: READING_SYSTEM — ROTATION LATELY sets MIN pre-game only (in-game MINUTES FROM HERE sets MIN)', /ROTATION LATELY \([^)]*\) — pre-game, MIN [^;]*\(in-game MINUTES FROM HERE sets MIN\);/.test(b44), b44.slice(b44.indexOf('ROTATION LATELY'), b44.indexOf('ROTATION LATELY') + 400));
+    // one base for team_stats' turnovers (PACE & EFFICIENCY's MATCHUP) and one start for a scorer's points (SHOOTING VS VOLUME)
+    check('review: …turnovers in team_stats stay on PACE & EFFICIENCY\'s MATCHUP, TURNOVER BATTLE\'s only moves them', /turnovers in team_stats: PACE & EFFICIENCY's MATCHUP stays the base/.test(b44) && !/turnovers in team_stats from its MATCHUP/.test(b44));
+    check('review: …a scorer\'s points start from SHOOTING VS VOLUME\'s volume line, POINT SOURCES only moves them toward his median', /points props: SHOOTING VS VOLUME's volume line stays the start/.test(b44) && !/start from his median/.test(b44));
+    check('review: …the reading sees no lines: PLAYERS HOME & AWAY nudges his projection, never "tonight\'s line"', !/tonight's line/.test(b44));
+    // a deepened section keeps its own `since`: a take-deeper ask under its own name in a record marked before 1.44 is never moved
+    check('review: SHOT VOLUME & SCORE STATE asked under its own name stays a take-deeper ask (marked 1–4), its new aliases are covered', [1, 2, 3, 4].every(m => S.fixCover('SHOT VOLUME & SCORE STATE', 'nhl', m) === null)
+      && S.fixCover('SHOTS ALLOWED', 'nhl', 4) === 'SHOT VOLUME & SCORE STATE' && S.fixCover('SHOT CONTROL', 'nhl', 1) === 'SHOT VOLUME & SCORE STATE');
+    // no dead alias: "SHOOTING REGRESSION" is SHOOTING VS VOLUME's (an earlier row), never written into HOT & COLD STARTS' row
+    const hc = (S.FIX_BUILT || []).find(b => b.to === 'HOT & COLD STARTS');
+    check('review: HOT & COLD STARTS\' row holds no alias an earlier row takes ("SHOOTING REGRESSION" → SHOOTING VS VOLUME)', !!hc && !hc.re.test('SHOOTING REGRESSION') && hc.re.test('3PT REGRESSION') && hc.re.test('COLD SHOOTING REGRESSION')
+      && S.fixCover('SHOOTING REGRESSION', 'nba', 4) === 'SHOOTING VS VOLUME');
   }
 
   // ===================================================================== nothing on file, pre-game and live, in every sport: no section, no crash
