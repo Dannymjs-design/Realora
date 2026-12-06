@@ -168,6 +168,8 @@ const pre = show(null);
   check('…its words never the rest of a market\'s name: regulation\'s and 90 minutes\' goals are "a low-scoring game" / "plenty of goals", a team number by its own name ("few corners", "few bookings") — never "few regulation", "few cor"',
     regs.length === 1 && S.callTxt(regs[0].call, rec) === 'a low-scoring game' && S.callTxt(C(T('Total Goals 90 Minutes', 'Over 2.5', 70), soc), soc) === 'plenty of goals' && S.callTxt(C(T('Total Corners', 'Under 9.5', 70, 'game', 'other'), soc), soc) === 'few corners' && S.callTxt(C(T('Total Bookings', 'Under 4.5', 70, 'game', 'other'), soc), soc) === 'few bookings',
     [S.callTxt(regs[0]?.call, rec), S.callTxt(C(T('Total Goals 90 Minutes', 'Over 2.5', 70), soc), soc), S.callTxt(C(T('Total Corners', 'Under 9.5', 70, 'game', 'other'), soc), soc), S.callTxt(C(T('Total Bookings', 'Under 4.5', 70, 'game', 'other'), soc), soc)]);
+  const nbaW = mkRec([], { sport: 'nba', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] } });
+  check('…(verify) a total named its own way by the market\'s words: "Total Field Goals Made" is "few field goals made", never "few field made"', S.callTxt(C(T('Total Field Goals Made', 'Under 80.5', 66), nbaW), nbaW) === 'few field goals made', S.callTxt(C(T('Total Field Goals Made', 'Under 80.5', 66), nbaW), nbaW));
   // (3) a rest-of-the-game bet is its own stretch — from its reading's moment
   const recH = mkRec([], { kind: 'half', live: { away: 3, home: 0, period: '2nd', pnum: 2, clock: '20:00' }, frac: 0.5, fracRaw: 0.5 });
   const rML = C(T('Rest of the Game Moneyline', 'NJD', 62, 'NJD'), recH), rPL = C(T('Rest of Game Puck Line', 'NJD -1.5', 58, 'NJD'), recH), ML = C(T('Moneyline', 'NJD', 66, 'NJD'));

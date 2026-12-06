@@ -14938,7 +14938,8 @@ Answer with the JSON object described by the response format.`;
       // (review) its words: regulation's / 90 minutes' score is the score; a team number by its own name ("corners", "bookings"), never a column label
       const tsm = /^stat /.test(unit) ? TEAM_STATS.find(([re]) => re.test(String(t.market || ''))) : null, cw = String(t.counts || '').toLowerCase().trim();
       const what = unit === 'score' || (/^of /.test(unit) && /^(?:(?:regulation|reg|time|full|90|60|minutes?|mins?|\d+)\s*)+$/.test(sc)) ? ''
-        : /^stat /.test(unit) ? (cw && cw !== 'other' && cw !== 'score' && COUNTS.includes(cw) ? cw : tsm ? tsm[0].exec(String(t.market))[0].toLowerCase() : 'that number') : sc;
+        : /^stat /.test(unit) ? (cw && cw !== 'other' && cw !== 'score' && COUNTS.includes(cw) ? cw : tsm ? tsm[0].exec(String(t.market))[0].toLowerCase() : 'that number')
+        : (() => { let m = ` ${betText(t.market)} `; for (const n of [...(names?.a || []), ...(names?.h || [])].map(betText).filter(x => x.length >= 2)) m = m.split(` ${n} `).join(' '); m = m.replace(BET_WINDOW, ' ').replace(/\b(totals?|team|over|under|ou|alt|alternate|live|own|line|game|match|incl|including|ot|overtime|the|of|in)\b/g, ' ').replace(/\s+/g, ' ').trim(); return m || sc; })(); // (verify: the market's own words — betScope drops "goals", so "Total Field Goals Made" read "field made")
       return { kind: 'tot', unit, dir, who, w: win, what };
     }
     if (fam === 'btts') return { kind: 'tot', unit: 'score', dir: b.d === 'no' ? 'low' : 'high', who: 'game', w: win, btts: true };
