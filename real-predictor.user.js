@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.48.0
+// @version      1.49.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -11000,7 +11000,7 @@ Answer with the JSON object described by the response format.`;
     } catch { /* gradePending finds it as before */ }
   }
   /** The one save of a reading (readingSteps): written, and queued for its review. → false when Tampermonkey refused it. */
-  function savePred(key, out) { if (!gsOk(key, out)) return false; gradeqSet(key, gradeDue(out)); return true; }
+  function savePred(key, out) { if (!gsOk(key, out)) return false; gradeqSet(key, gradeDue(out)); { const m = PRED_KEY_RE.exec(key); if (m) glUpdate(m[1], m[2]); } return true; } // (1.49: the games list follows)
   /** The queue for this round, newest-due first: readings this tab hasn't seen listed (saved by an older tab, a lost write) are read once
    *  and queued when not reviewed — GQ_SLICE a round; once per version every reading is looked at again, in such slices. → [keys], or
    *  null when the queue can't be read. */
@@ -11530,6 +11530,7 @@ Answer with the JSON object described by the response format.`;
   function gradeNews(sport, id, kind) {
     try {
       const P = loadPreds(cacheKey(sport, id)), slots = {};
+      glUpdate(sport, id, P); // (1.49: the games list's final and records)
       let wait = 0, label = '', final = null;
       for (const sl of Object.keys(SLOT_KEYS)) {
         const x = P[sl]; if (!x) continue;
@@ -11770,6 +11771,8 @@ Answer with the JSON object described by the response format.`;
     input, select { width: 100%; box-sizing: border-box; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font: inherit; margin: 4px 0 10px; outline: none; }
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
     .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
+    .gl { border-bottom: 1px solid var(--line2); background: var(--head); } .glh { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 12px; } .glt { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; background: none; border: 0; color: var(--txt); font: inherit; font-size: 12px; padding: 3px 0; cursor: pointer; text-align: left; } .gc { font-size: 11px; color: var(--dim); } .gc-live { color: var(--ok); } .gc-reading { color: var(--acc); } .gar { color: var(--mute); margin-left: auto; padding: 0 4px; } .gnv { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; padding: 2px 8px; border-radius: 6px; cursor: pointer; } .gpos { font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; min-width: 2.4em; text-align: center; }
+    .glb { padding: 0 10px 8px 12px; } .glb input { margin: 0 0 4px; padding: 5px 9px; } .gll { max-height: 34vh; overflow-y: auto; scrollbar-width: none; } .gll::-webkit-scrollbar { display: none; } .gsh { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 6px 0 2px; } .gle { padding: 6px 0; } .glr { display: flex; align-items: baseline; gap: 7px; width: 100%; background: none; border: 0; border-radius: 7px; color: var(--txt); font: inherit; font-size: 12px; padding: 4px 6px; cursor: pointer; text-align: left; } .glr:hover, .glr.on { background: var(--card2); } .glr.on { box-shadow: inset 2px 0 0 var(--acc); } .glr .gs { flex: none; font-size: 9.5px; font-weight: 700; color: var(--mute); min-width: 3.6em; } .glr .gn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .glr .gm { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; } .glr .gw { flex: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
     .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .find .fc::-webkit-scrollbar { display: none; } .find .fc button { flex: none; white-space: nowrap; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
 .btn.on { border-color: var(--acc2); color: var(--acc); }
@@ -16453,10 +16456,11 @@ Answer with the JSON object described by the response format.`;
     host = document.createElement('div');
     host.id = 'real-predictor';
     root = shadowOf(host);
-    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="body"></div></div></div>`;
-    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc') };
+    root.innerHTML = `<style>${CSS}</style><div class="wrap"><div class="card"><div class="head"></div><div class="gl" style="display:none"><div class="glh"></div><div class="glb" style="display:none"><input type="search" data-gl placeholder="Find a game — team key or name" aria-label="Find a game you read" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="gll"></div></div></div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player — name, team, market, line" aria-label="Find a pick or player" autocomplete="off" spellcheck="false" enterkeyhint="search"><div class="fc"></div></div><div class="body"></div></div></div>`;
+    ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc'), gl: root.querySelector('.gl'), glh: root.querySelector('.glh'), glb: root.querySelector('.glb'), glIn: root.querySelector('[data-gl]'), gll: root.querySelector('.gll') };
+    glSig = ''; glListSig = ''; if (ui.glIn) ui.glIn.value = view.glQ || ''; // (1.49: the games list's field — drawn once, as the find box)
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
-    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); });
+    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); });
     root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); });
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
@@ -19489,14 +19493,19 @@ Answer with the JSON object described by the response format.`;
   function findBar(on) {
     const f = ui && ui.find; if (!f || !f.style) return;
     const d = on ? '' : 'none'; if (f.style.display !== d) f.style.display = d;
-    if (!on) { if (ui.body.style.maxHeight) ui.body.style.maxHeight = ''; return; }
+    if (!on) return;
     const ch = findChipsHtml(); if (ui.fc && ch !== findChips) { findChips = ch; ui.fc.innerHTML = ch; }
     if (ui.findIn && ui.findIn.value !== (view.find || '') && root.activeElement !== ui.findIn) ui.findIn.value = view.find || '';
-    const mh = `calc(100vh - ${150 + (+f.offsetHeight || 40)}px)`; if (ui.body.style.maxHeight !== mh) ui.body.style.maxHeight = mh;
+  }
+  /** The body's height under what sits above it: the find box (1.30) and the games list (1.49). */
+  function fitBody() {
+    if (!ui || !ui.body) return;
+    const f = ui.find && ui.find.style && ui.find.style.display !== 'none' ? +ui.find.offsetHeight || 40 : 0, g = ui.gl && ui.gl.style && ui.gl.style.display !== 'none' ? +ui.gl.offsetHeight || 0 : 0;
+    const mh = f || g ? `calc(100vh - ${150 + f + g}px)` : ''; if (ui.body.style.maxHeight !== mh) ui.body.style.maxHeight = mh;
   }
   function renderInner() {
     findDrew = false;
-    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); }
+    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); glDraw(); fitBody(); }
   }
   function renderInner0() {
     if (!ui) return;
@@ -19578,6 +19587,7 @@ Answer with the JSON object described by the response format.`;
     if (t.dataset.tab) { view.tab = t.dataset.tab; view.userTab = true; render(); projWake(); return; }
     if (t.dataset.which) { if (t.dataset.lm) view.lmode = t.dataset.lm; view.which = t.dataset.which; if (cur.key && (view.overAtOpen || readingsOver(cur.preds) || (cur.game && isEnded(cur.game)))) { whichMem.set(cur.key, view.which); if (whichMem.size > 200) whichMem.delete(whichMem.keys().next().value); } showSaved(); render(); return; } // (1.28: a finished game's choice is kept in this tab)
     const a = t.dataset.act;
+    if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
     if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
@@ -19989,7 +19999,7 @@ Answer with the JSON object described by the response format.`;
     const target = cur.watch;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
-    if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src !== 'pick') bgAbort('opened'); // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's reading only once this run passed its checks — below, at fgMark)
+    if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src !== 'pick' && !(browse && browse.key === myKey && BGQ.run.claude)) bgAbort('opened'); // (1.49: one already with Claude, opened from the games list, is let finish — never paid for twice) // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's reading only once this run passed its checks — below, at fgMark)
     // (1.30) another game's reading still gathering is NOT stopped any more: it carries on off screen (the tray lists it, with Pause and
     // Cancel). Refresh / Predict of a game whose reading is under way here replaces that one — never two paid for.
     if (force) { const old = fgRuns.get(myKey); if (old && old.run) { old.run.replaced = true; try { old.run.ctl.abort(); } catch { /* it stops at its next read */ } } }
@@ -20098,8 +20108,8 @@ Answer with the JSON object described by the response format.`;
         if (had) { cur.phase = 'done'; render(); return; }
         cur.phase = 'ready'; cur.step = HOLD_TXT; render(); return;
       }
-      if (!force && (fgElse(myKey) || bgElse(myKey))) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too)
-        if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : BG_ELSE_TXT; }
+      if (!force && (fgElse(myKey) || bgElse(myKey) || bgHere(myKey))) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too. 1.49: this tab's, opened from the games list)
+        if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : bgHere(myKey) ? BG_HERE_TXT : BG_ELSE_TXT; }
         render(); fgWaitElse(myKey, ck); return;
       }
       if (!keyAny()) { cur.phase = 'nokey'; view.open = true; render(); return; }
@@ -20868,7 +20878,7 @@ Answer with the JSON object described by the response format.`;
         if (cur.key !== key) { clearInterval(fgWaitT); fgWaitT = 0; return; }
         const p = loadPreds(ck), at = Math.max(0, ...Object.values(p).map(v => +(v && v.at) || 0));
         if (at > at0) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') { cur.preds = p; if (showSaved()) { cur.phase = 'done'; cur.step = ''; } render(); } return; }
-        if ((!fgElse(key) && !bgElse(key)) || Date.now() - since > 30 * 60000) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') run(false); }
+        if ((!fgElse(key) && !bgElse(key) && !bgHere(key)) || Date.now() - since > 30 * 60000) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') run(false); }
       } catch { /* the next look */ }
     }, 5000);
   }
@@ -20877,6 +20887,9 @@ Answer with the JSON object described by the response format.`;
    *  every minute of a long Claude call — fresh under BG_LEASE): opening it here waits for that reading instead of paying for a second. */
   const bgElse = key => { const r = bgReadAll()[key]; if (!r || r.st !== 'reading' || r.by === TAB_ID) return false; if (Date.now() - (+r.at || 0) < BG_LEASE) return true; const l = bgLease(); return !!l && l.by === r.by && l.key === key && Date.now() - (+l.at || 0) < BG_LEASE; }; // (1.43 review: or that tab's lease on it, fresh)
   const BG_ELSE_TXT = 'This game is being read in the background in another tab of Real — the reading shows here once it is saved.';
+  /** 1.49: this tab's background reader has the game with Claude already (a game opened from the games list is never read twice). */
+  const bgHere = key => !!BGQ.run && BGQ.run.key === key && BGQ.run.src !== 'pick' && !!BGQ.run.claude && !BGQ.run.ctl.signal.aborted;
+  const BG_HERE_TXT = 'This game is being read in the background — the reading shows here once it is saved.';
   /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
   const listRun = key => (key && BGQ.run && BGQ.run.key === key && BGQ.run.src === 'pick' ? BGQ.run : null);
   const LIST_TXT = 'This game is being read for your games list — the reading shows here once it is saved.';
@@ -21663,6 +21676,185 @@ Answer with the JSON object described by the response format.`;
 
 
   /* ================================================================== */
+  /*  1.49 — the games you read, at the top of the panel (the user: "At  */
+  /*  the top show a list of games of ongoing games i read already , it  */
+  /*  would also have current reading games and result games , in there  */
+  /*  would have a search engine too by team abbr this is convient for   */
+  /*  seeing quickly moving through the readings without clicking on     */
+  /*  anything through real"). Storage only: no request of its own.      */
+  /* ================================================================== */
+  const GL_KEY = 'gamesIdx', GL_V = 1, GL_MAX = 400, GL_DAYS = 10, GL_RES_DAYS = 3;
+  /** The index ({ v, seeded, g: { 'sport:id': { s, id, l, a, h, st, at, w, wp, pp, f, vd, rec, sl } } }): what the list shows of each game
+   *  read, kept as a reading is saved (savePred) and as a game is settled or reviewed (gradeNews), seeded once from the saved readings — so
+   *  the list never reads every saved reading to draw itself. null: Tampermonkey couldn't read it (never written over then). */
+  const glRead = () => { const r = gvTry(GL_KEY); return r.ok ? (isRec(r.v) && isRec(r.v.g) ? r.v : { v: GL_V, g: {} }) : null; };
+  const glStr = v => (typeof v === 'string' ? v.slice(0, 60) : '');
+  /** A game's entry from its saved readings (every slot): its label, names, start, the newest reading's winner and projected score, the
+   *  final once a review or the settle round has it, each reading's record (the review's, else the box's for a pre-game reading). */
+  function glEntry(sport, id, P) {
+    let e = null;
+    for (const sl of Object.keys(SLOT_KEYS)) {
+      const x = P && P[sl]; if (!isRec(x)) continue;
+      e ||= { s: sport, id: String(id), rec: {}, sl: {} };
+      if (x.label && !e.l) e.l = glStr(x.label);
+      if (isRec(x.names)) for (const s of ['a', 'h']) if (Array.isArray(x.names[s]) && !(e[s] && e[s].length)) e[s] = x.names[s].map(glStr).filter(Boolean).slice(0, 6);
+      const st = Date.parse(x.start || '') || 0; if (st) e.st = st;
+      if ((+x.at || 0) >= (+e.at || 0)) {
+        e.at = +x.at || 0; const w = isRec(x.pred?.winner) ? x.pred.winner : {}, pp = x.pred?.projected_points;
+        e.w = glStr(String(w.team || '')); e.wp = Number.isFinite(+w.win_probability) && w.win_probability !== '' && w.win_probability != null ? Math.round(+w.win_probability) : null;
+        e.pp = isRec(pp) && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && pp.away !== '' && pp.home !== '' ? [+(+pp.away).toFixed(1), +(+pp.home).toFixed(1)] : null;
+      }
+      const gr = x.graded && !x.graded.void ? x.graded : null, se = !x.graded && x.settled ? x.settled : null, fin = gr?.final || se?.final;
+      if (isRec(fin) && Number.isFinite(+fin.away) && Number.isFinite(+fin.home) && fin.away !== '' && fin.home !== '') e.f = [+fin.away, +fin.home];
+      if (x.graded?.void) e.vd = 1;
+      if (gr) e.rec[sl] = [gr.shown ? +gr.shown.wins || 0 : +gr.wins || 0, gr.shown ? +gr.shown.losses || 0 : +gr.losses || 0, 'g'];
+      else if (se && !x.live && isRec(se.shown)) e.rec[sl] = [+se.shown.w || 0, +se.shown.l || 0, 's']; // (1.48: an in-game reading's record by the box waits for its review)
+      e.sl[sl] = 1;
+    }
+    return e;
+  }
+  /** The newest GL_MAX games of the last GL_DAYS days (by start, else the reading's time). */
+  const glPrune = g => { const now = Date.now(), t = e => +e.st || +e.at || 0, keep = Object.entries(g).filter(([, e]) => isRec(e) && t(e) >= now - GL_DAYS * 864e5).sort((p, q) => t(q[1]) - t(p[1])).slice(0, GL_MAX); return Object.fromEntries(keep); };
+  /** A game's entry made again from its saved readings and written. Never throws: the list only. */
+  function glUpdate(sport, id, P) {
+    try {
+      const ix = glRead(); if (!ix) return;
+      const e = glEntry(sport, id, P || loadPreds(cacheKey(sport, id))), k = `${sport}:${id}`;
+      if (e) ix.g[k] = e; else delete ix.g[k];
+      ix.g = glPrune(ix.g); ix.v = GL_V;
+      gsOk(GL_KEY, ix);
+    } catch { /* only the list */ }
+  }
+  /** Once (any tab, GL_V): every saved reading of the last GL_DAYS days in the index — a few games at a time, never in a reading's way. */
+  let glSeeding = false;
+  function glSeed() {
+    const ix = glRead(); if (!ix || ix.seeded === GL_V || glSeeding) return;
+    let games = [];
+    try { const s = new Set(); for (const k of GM_listValues() || []) { const m = PRED_KEY_RE.exec(k); if (m) s.add(`${m[1]}:${m[2]}`); } games = [...s].sort((p, q) => +q.split(':')[1] - +p.split(':')[1]); } catch { return; }
+    glSeeding = true;
+    const found = {}, step = () => {
+      try {
+        if (fgBusy && fgBusy()) { setTimeout(step, 2000); return; }
+        for (const k of games.splice(0, 20)) { const [sp, id] = k.split(':'), e = glEntry(sp, id, loadPreds(cacheKey(sp, id))); if (e && (+e.st || +e.at || 0) >= Date.now() - GL_DAYS * 864e5) found[k] = e; }
+        if (games.length) { setTimeout(step, 60); return; }
+        const now = glRead(); if (!now) { glSeeding = false; return; }
+        now.g = glPrune({ ...found, ...now.g }); now.seeded = GL_V; now.v = GL_V; gsOk(GL_KEY, now); glSeeding = false; glSig = ''; if (view.glOpen || ui) glDraw();
+      } catch { glSeeding = false; }
+    };
+    setTimeout(step, 0);
+  }
+  /** The games being read now — this tab's runs and its background reader, another tab's panel or background reader: key → its label. */
+  function glReadingNow() {
+    const m = new Map(), ix = glRead()?.g || {};
+    try { for (const x of fgRuns.values()) { const r = x.run; if (r && !r.ctl.signal.aborted && r.sport && r.id != null) m.set(`${r.sport}:${r.id}`, { lab: r.label || ix[`${r.sport}:${r.id}`]?.l || '', how: 'here' }); } } catch { /* none */ }
+    try { const r = BGQ.run; if (r && !r.ctl.signal.aborted && r.key) m.set(r.key, { lab: r.label || ix[r.key]?.l || '', how: 'bg' }); } catch { /* none */ }
+    try { for (const k of Object.keys(fgMarks())) if (fgElse(k) && !m.has(k)) m.set(k, { lab: ix[k]?.l || '', how: 'tab' }); } catch { /* none */ }
+    try { for (const k of Object.keys(bgReadAll())) if (bgElse(k) && !m.has(k)) m.set(k, { lab: ix[k]?.l || '', how: 'tab' }); } catch { /* none */ }
+    return m;
+  }
+  /** Words of a game for the search: its sport, both sides' keys (the label) and every name its readings know — accents and case off. */
+  const glNorm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’.]/g, '');
+  const glWords = x => glNorm(x).split(/[^a-z0-9]+/).filter(Boolean);
+  function glHay(k, e, lab) {
+    const sp = k.split(':')[0], w = new Set([sp, ...glWords(MULTI_TAG[sp] || ''), ...glWords(lab), ...glWords(e?.l)]);
+    for (const s of ['a', 'h']) for (const n of (e && e[s]) || []) { for (const x of glWords(n)) w.add(x); w.add(glNorm(n).replace(/[^a-z0-9]+/g, '')); }
+    return [...w];
+  }
+  /** Every word typed must start a word of the game (its keys, names, sport): "bos", "celt", "nba bos", "ny". */
+  const glHit = (k, e, lab, toks) => { const hay = glHay(k, e, lab); return toks.every(t => hay.some(h => h.startsWith(t))); };
+  const GL_SECS = [['reading', 'Reading now'], ['live', 'Live'], ['next', 'Up next'], ['done', 'Results']];
+  /** The list: the games read in the last days and the ones being read now, by section — being read, live (Real's own store tells, else
+   *  the start and the sport's usual length), up next (soonest first), results (newest first; the last GL_RES_DAYS days unless searched). */
+  function glRows(q = '') {
+    const ix = glRead(), g = ix ? ix.g : {}, now = Date.now(), toks = glWords(q), reading = glReadingNow();
+    let S = null; try { S = realGameStore(); } catch { S = null; }
+    const out = [];
+    for (const k of new Set([...Object.keys(g), ...reading.keys()])) {
+      const e = isRec(g[k]) ? g[k] : null, [sp, id] = k.split(':'), rd = reading.get(k), lab = e?.l || rd?.lab || '';
+      if (!sp || id == null) continue;
+      if (toks.length && !glHit(k, e, lab, toks)) continue;
+      let gm = null;
+      if (cur.key === k && cur.game) gm = cur.game; else if (S) { try { gm = S(sp, +id) || null; } catch { gm = null; } }
+      const st = +e?.st || (gm ? Date.parse(gm.dateTime || '') || 0 : 0);
+      let sec;
+      if (rd) sec = 'reading';
+      else if (gm && isLive(gm)) sec = 'live';
+      else if (e && (e.f || e.vd || (gm && isEnded(gm)))) sec = 'done';
+      else if (st && st > now) sec = 'next';
+      else if (st && now - st < (SETTLE_LEN[sp] || 150) * 60000 * 1.6) sec = 'live';
+      else sec = 'done';
+      if (sec === 'done' && !toks.length && (st || +e?.at || 0) < now - GL_RES_DAYS * 864e5) continue;
+      out.push({ k, e, sec, gm, rd, st, lab: lab || `${(MULTI_TAG[sp] || sp).toUpperCase()} game ${id}` });
+    }
+    const ord = Object.fromEntries(GL_SECS.map(([s], i) => [s, i]));
+    return out.sort((p, q) => ord[p.sec] - ord[q.sec] || (p.sec === 'done' ? (q.st || 0) - (p.st || 0) : (p.st || Infinity) - (q.st || Infinity)) || p.k.localeCompare(q.k));
+  }
+  const glDay = ms => { const d = new Date(ms), t = new Date(); return d.toDateString() === t.toDateString() ? '' : d.toDateString() === new Date(t.getTime() + 864e5).toDateString() ? 'tomorrow ' : `${d.toLocaleDateString([], { weekday: 'short' })} `; };
+  /** One row's words: where the game is (the score and Real's period live; its start; the final and each reading's record) and the
+   *  newest reading's call (who wins, its chance) — plain numbers, never a price. */
+  function glRowHtml(r) {
+    const { k, e, sec, gm } = r, on = cur.key === k, sp = k.split(':')[0], tag = MULTI_TAG[sp] || sp.toUpperCase();
+    let st = '';
+    if (sec === 'reading') st = r.rd.how === 'here' ? 'being read' : r.rd.how === 'bg' ? 'being read in the background' : 'being read in another tab';
+    else if (sec === 'live') st = gm && isLive(gm) ? `${+gm.awayTeamScore || 0}-${+gm.homeTeamScore || 0}${gm.periodName ? ` · ${gm.periodName}` : ''}` : 'on now';
+    else if (sec === 'next') st = r.st ? `${glDay(r.st)}${bgTime(r.st)}` : 'not started';
+    else {
+      const f = e?.f || (gm && isEnded(gm) ? [+gm.awayTeamScore || 0, +gm.homeTeamScore || 0] : null), recs = e?.rec ? Object.entries(e.rec).sort((a, b) => (a[0] === 'pre' ? -1 : b[0] === 'pre' ? 1 : 0)) : [];
+      st = e?.vd ? 'not played' : `${f ? `final ${f[0]}-${f[1]}` : 'awaiting the final'}${recs.length ? ` · ${recs[0][1][0]}-${recs[0][1][1]}${recs[0][1][2] === 's' ? ' by the box' : ''}` : f ? ' · review to come' : ''}`;
+    }
+    const lean = e && e.w && e.wp != null ? `<span class="gw ${confClass(e.wp)}" title="The newest reading's winner and its chance">${esc(clip(e.w, 14))} ${e.wp}%</span>` : '';
+    return `<button class="glr${on ? ' on' : ''}" data-act="glGo" data-k="${esc(k)}" title="${on ? 'On screen' : 'Show this game here — Real\'s page stays where it is'}"><span class="gs">${esc(tag)}</span><span class="gn">${esc(clip(r.lab, 40))}</span><span class="gm">${esc(st)}</span>${sec === 'done' ? '' : lean}</button>`;
+  }
+  /** The bar's line: Games · counts by section, ‹ / › through the list (the search's when one is typed), the place of the game on screen. */
+  function glHeadHtml(rows) {
+    const n = s => rows.filter(r => r.sec === s).length, at = rows.findIndex(r => r.k === cur.key);
+    const cnt = [['reading', 'reading'], ['live', 'live'], ['next', 'up next'], ['done', 'results']].map(([s, w]) => (n(s) ? `<span class="gc gc-${s}">${n(s)} ${w}</span>` : '')).filter(Boolean).join('');
+    const nav = rows.length > 1 || (rows.length === 1 && at < 0) ? `<button class="gnv" data-act="glPrev" title="The game before in the list" aria-label="The game before">‹</button><span class="gpos">${at >= 0 ? `${at + 1}/${rows.length}` : `${rows.length}`}</span><button class="gnv" data-act="glNext" title="The next game in the list" aria-label="The next game">›</button>` : '';
+    return `<button class="glt" data-act="glTog" aria-expanded="${view.glOpen ? 'true' : 'false'}" title="${view.glOpen ? 'Fold the list' : 'The games you read — tap one to show it here'}"><b>Games</b>${cnt}<span class="gar">${view.glOpen ? '▴' : '▾'}</span></button>${nav}`;
+  }
+  let glSig = '', glListSig = '', glT = 0;
+  /** Draws the bar (and the list when open) — only what changed; the search field is drawn once (mount) and never again. */
+  function glDraw() {
+    try {
+      const b = ui && ui.gl; if (!b) return;
+      const show = !!view.open && !view.settings && !view.record && !view.diag;
+      const rows = show ? glRows(view.glQ || '') : [], any = show && (rows.length || (view.glQ || '').trim() || (glRead() && Object.keys(glRead().g).length));
+      const d = any ? '' : 'none'; if (b.style.display !== d) b.style.display = d;
+      if (!any) return;
+      const h = glHeadHtml(rows); if (h !== glSig) { glSig = h; ui.glh.innerHTML = h; }
+      const bd = view.glOpen ? '' : 'none'; if (ui.glb.style.display !== bd) ui.glb.style.display = bd;
+      if (!view.glOpen) return;
+      let html = '';
+      for (const [s, w] of GL_SECS) { const rs = rows.filter(r => r.sec === s); if (rs.length) html += `<div class="gsh">${esc(w)}${s === 'done' && !(view.glQ || '').trim() ? ` <span class="dim">· the last ${GL_RES_DAYS} days</span>` : ''}</div>${rs.map(glRowHtml).join('')}`; }
+      if (!html) html = `<div class="dim small gle">${(view.glQ || '').trim() ? 'No game you read matches — try a team\'s key or name.' : 'The games you read show here.'}</div>`;
+      if (html !== glListSig) { glListSig = html; ui.gll.innerHTML = html; }
+      if (ui.glIn && ui.glIn.value !== (view.glQ || '') && root.activeElement !== ui.glIn) ui.glIn.value = view.glQ || '';
+    } catch (e) { noteOnce('The games list could not be drawn', errLine(e)); }
+  }
+  function glInput(v) { view.glQ = String(v || '').slice(0, 40); clearTimeout(glT); glT = setTimeout(() => { glT = 0; glDraw(); fitBody(); }, 100); }
+  /** 1.49: the game shown from the list while Real's page stays where it is — held while the page's address is the same; any move on Real's
+   *  page (another game, another page) ends it and the panel follows the page again. { key, path, from: the page's own game } */
+  let browse = null, pageHit = null;
+  function browseTo(key) {
+    const m = /^([a-z]+):(\d+)$/.exec(String(key || '')); if (!m) return;
+    const sport = m[1], id = +m[2], here = location.pathname, pg = pageHit && pageHit.path === here ? pageHit.hit : null;
+    if (pg && `${pg.sport}:${pg.id}` === key) { browse = null; if (cur.key !== key || !cur.gameId) activate(pg, here); else render(); return; } // (back to the page's own game: the panel follows the page again)
+    if (cur.key === key && cur.gameId) { render(); return; }
+    browse = { key, path: here, from: browse ? browse.from : (pg ? `${pg.sport}:${pg.id}` : null) };
+    activate({ id, sport }, bgPaths()[key] || null);
+  }
+  function glAct(a, t) {
+    if (a === 'glTog') { view.glOpen = !view.glOpen; if (view.glOpen) glSeed(); glSig = ''; glDraw(); fitBody(); if (view.glOpen && ui && ui.glIn && !(view.glQ || '')) { /* the field waits for a tap: no keyboard pops up by itself */ } return; }
+    if (a === 'glClr') { view.glQ = ''; if (ui && ui.glIn) ui.glIn.value = ''; glDraw(); fitBody(); return; }
+    if (a === 'glGo') { browseTo(t.dataset.k); return; }
+    if (a === 'glPrev' || a === 'glNext') {
+      const rows = glRows(view.glQ || ''); if (!rows.length) return;
+      const at = rows.findIndex(r => r.k === cur.key), j = at < 0 ? (a === 'glNext' ? 0 : rows.length - 1) : (at + (a === 'glNext' ? 1 : -1) + rows.length) % rows.length;
+      browseTo(rows[j].k);
+    }
+  }
+
+  /* ================================================================== */
   /*  1.33 — your games list (the user: "select multiple games to read  */
   /*  it can be multiple sports then it makes a sgp related list for    */
   /*  the best picks for those games … it reads everything for the      */
@@ -22155,8 +22347,11 @@ Answer with the JSON object described by the response format.`;
   }
   setInterval(() => {
     const path = location.pathname;
-    if (path !== lastPath) { lastPath = path; pathAt = Date.now(); leftKey = cur.key; if (cur.unseen && cur.unseen.path !== path) { cur.unseen = null; if (host && document.documentElement.contains(host)) render(); } } // (a notice belongs to its own page)
+    if (path !== lastPath) { lastPath = path; pathAt = Date.now(); leftKey = browse ? browse.from || cur.key : cur.key; if (cur.unseen && cur.unseen.path !== path) { cur.unseen = null; if (host && document.documentElement.contains(host)) render(); } } // (a notice belongs to its own page)
     const shortCode = /^\/[A-Za-z0-9]{8,16}$/.test(path);
+    // (1.49) a game shown from the games list: held while Real's page stays at this address — any move on Real's page ends it
+    if (browse && browse.path !== path) browse = null;
+    if (browse) { if (cur.key === browse.key) { if (!host || !document.documentElement.contains(host)) { mount(); render(); } return; } browse = null; }
     let hit = null;
     if (shortCode) {
       hit = gameForPath(path);
@@ -22167,6 +22362,7 @@ Answer with the JSON object described by the response format.`;
       }
     }
     if (hit) {
+      pageHit = { path, hit }; // (1.49: the page's own game — the games list goes back to it as the page's)
       if (cur.unseen) cur.unseen = null;
       if (cur.key === `${hit.sport}:${hit.id}` && cur.gameId && host && document.documentElement.contains(host)) return;
       activate(hit, path);
