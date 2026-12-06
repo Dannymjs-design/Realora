@@ -21225,9 +21225,10 @@ Answer with the JSON object described by the response format.`;
   /** Learning mode's count: bgLearn { day (local), n — read on its own that day, total, t — games it took to Claude that day, read or not }.
    *  learnPerDay caps t (1.28 review: a Claude that failed every time — no credit, overloaded — had every game gathered and sent, the cap
    *  counting only the ones saved). */
-  const bgLearnNow = () => { const b = gv('bgLearn', null) || {}; return b.day === today() ? { day: b.day, n: +b.n || 0, total: +b.total || 0, t: Math.max(+b.t || 0, +b.n || 0) } : { day: today(), n: 0, total: +b.total || 0, t: 0 }; };
+  const bgLearnNow = () => { const b = gv('bgLearn', null) || {}, sp = b.sp && typeof b.sp === 'object' ? { ...b.sp } : {}; return b.day === today() ? { day: b.day, n: +b.n || 0, total: +b.total || 0, t: Math.max(+b.t || 0, +b.n || 0), sp } : { day: today(), n: 0, total: +b.total || 0, t: 0, sp: {} }; };
   const bgLearnAdd = () => { const b = bgLearnNow(); b.n++; b.total++; b.t = Math.max(b.t, b.n); gs('bgLearn', b); };
-  const bgLearnTry = () => { const b = bgLearnNow(); b.t++; gs('bgLearn', b); };
+  /** A game taken to Claude today, read or not — 1.49: counted by its sport too (sp), for the day's plan by sport. */
+  const bgLearnTry = sport => { const b = bgLearnNow(); b.t++; if (sport) b.sp[sport] = (+b.sp[sport] || 0) + 1; gs('bgLearn', b); };
   /** Learning mode's sports: the user's own — the ones with saved readings or a learner record, most readings first, 5 at most (tennis only
    *  with tennis readings; golf and UFC never: they aren't on Real's day lists) — else the sport on screen. */
   function bgSports() {
@@ -21243,34 +21244,67 @@ Answer with the JSON object described by the response format.`;
   const LEARN_SLACK = 10 * 60000; // (a game a few minutes before the mark still counts)
   const localDay = ms => new Date(ms).toLocaleDateString('en-CA');
   const learnTarget = (starts, k, per) => { const s = (starts || []).filter(x => Number.isFinite(x) && x > 0).sort((a, b) => a - b); if (!s.length || !(per > 0) || !(k >= 0)) return null; return s[Math.min(s.length - 1, Math.max(0, Math.floor(((k + 0.5) / per) * s.length)))]; };
-  let bgLearnPlan = null; // { day, k, per, at, n } — 📈 says when the next one is due
-  /** Learning mode's next game: one starting in 20–75 minutes, not live or over, unread, at or after today's next mark (learnTarget), of the
-   *  sport with the fewest graded games, then the soonest start — while today's count is under learnPerDay. */
-  async function bgNextLearn() {
-    const per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0)), k = bgLearnNow().t;
-    if (k >= per) return null; // (what it took to Claude today, read or not)
-    const now = Date.now(), days = bgDays(now), day0 = localDay(now), seen = new Set(), starts = [], cands = [], later = [];
-    for (const sport of bgSports()) {
-      const graded = +getLearn(sport).games || 0;
-      for (const day of days) for (const x of (await bgSlate(sport, day)) || []) {
-        const st = +x.start || 0, gk = `${sport}:${x.id}`;
-        if (st && !seen.has(gk) && localDay(st) === day0) { seen.add(gk); starts.push(st); }
-        const lead = st - now;
-        if (st && localDay(st) === day0 && lead >= 20 * 60000 && !isLive(x) && !isEnded(x) && bgMay(sport, x.id)) later.push(st); // (1.37 review: what is still to come today, for 📈's "next one")
-        if (!(lead >= 20 * 60000 && lead <= 75 * 60000) || isLive(x) || isEnded(x) || !bgMay(sport, x.id)) continue;
-        cands.push({ sport, x, graded });
+  let bgLearnPlan = null; // { day, k, per, at, n, next, sp } — 📈 says when the next one is due and for which sports
+  /* 1.49 — learning mode favours the sports the learner knows least (the user: "panel is doing well with soccer, i really need to start
+   * trying other sports, its cause all other sports is later in the day maybe learner can prioritze low learning data sports"). 1.37's
+   * marks were spread over every game of the day in the user's sports, and the soccer matches of the morning took them all. Now the day's
+   * reads still to come are planned by sport: each goes to the sport in most need — the fewest graded games, each of today's reads in it
+   * counting as LEARN_READ_W more (a day's reads spread over the sports in need rather than all to one) — among the sports with a game
+   * still to come today (20+ minutes off, not under way: as many reads as it has such games at most); then each sport's reads are spread
+   * over its own games of the day by 1.37's rule (learnTarget on its starts). Every team sport Real lists is asked about (learnSports), not
+   * only the ones read so far — a sport with nothing graded comes first; tennis only where it has readings already (bgSports). A sport with
+   * no game left today gets none; the one most in need whose mark has come is read first. */
+  const LEARN_READ_W = 20;
+  const learnSports = () => { const own = bgSports(); return SLATE_SPORTS.filter(x => x !== 'tennis' || own.includes('tennis')); };
+  /** The plan (pure): sports [{ sport, graded, done, starts, rem }] (rem: the starts of its games still to come today), reads left R →
+   *  { [sport]: reads planned } — one at a time to the sport whose need (graded + LEARN_READ_W × (done + planned)) is least, a sport with
+   *  no game left for one more never; a tie to the sooner next game. */
+  function learnPlan(sports, R) {
+    const al = {};
+    for (let i = 0; i < R; i++) {
+      let best = null, bn = Infinity, bs = Infinity;
+      for (const x of sports) {
+        const a = al[x.sport] || 0; if (!(x.rem.length > a)) continue;
+        const need = x.graded + LEARN_READ_W * ((x.done || 0) + a), soon = Math.min(...x.rem);
+        if (need < bn || (need === bn && soon < bs)) { best = x; bn = need; bs = soon; }
       }
+      if (!best) break;
+      al[best.sport] = (al[best.sport] || 0) + 1;
     }
-    const tg = learnTarget(starts, k, per);
-    let best = null;
-    for (const c of cands) {
-      if (tg != null && +c.x.start < tg - LEARN_SLACK) continue; // (an earlier game: the day's reads wait for later ones)
-      if (!best || c.graded < best.graded || (c.graded === best.graded && c.x.start < best.x.start)) best = c;
+    return al;
+  }
+  /** Learning mode's next game: one starting in 20–75 minutes, not live or over, unread, of a sport the day's plan gives a read (learnPlan),
+   *  at or after that sport's next mark (learnTarget on its starts) — the sport most in need first, then the soonest start — while
+   *  today's count is under learnPerDay. */
+  async function bgNextLearn() {
+    const lb = bgLearnNow(), per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0)), k = lb.t;
+    if (k >= per) return null; // (what it took to Claude today, read or not)
+    const now = Date.now(), days = bgDays(now), day0 = localDay(now), sports = [];
+    for (const sport of learnSports()) {
+      const x = { sport, graded: +getLearn(sport).games || 0, done: +lb.sp[sport] || 0, starts: [], rem: [], cands: [] }, seen = new Set();
+      for (const day of days) for (const g of (await bgSlate(sport, day)) || []) {
+        const st = +g.start || 0, gk = `${sport}:${g.id}`;
+        if (st && !seen.has(gk) && localDay(st) === day0) { seen.add(gk); x.starts.push(st); }
+        const lead = st - now;
+        if (st && localDay(st) === day0 && lead >= 20 * 60000 && !isLive(g) && !isEnded(g) && bgMay(sport, g.id)) x.rem.push(st); // (what is still to come today)
+        if (!(lead >= 20 * 60000 && lead <= 75 * 60000) || isLive(g) || isEnded(g) || !bgMay(sport, g.id)) continue;
+        x.cands.push(g);
+      }
+      sports.push(x);
     }
-    // (1.37 review: once the mark has passed, 📈 names the first game today it can still take — never "due now" for hours, nor all evening
-    // with nothing left to read)
-    const from = tg != null ? tg - LEARN_SLACK : 0, next = later.filter(st => st >= from).sort((a, b) => a - b)[0] ?? null;
-    bgLearnPlan = { day: day0, k, per, at: tg, n: starts.length, now: !!best, next };
+    const al = learnPlan(sports, per - k), order = sports.filter(x => al[x.sport]).sort((p, q) => (p.graded + LEARN_READ_W * p.done) - (q.graded + LEARN_READ_W * q.done) || Math.min(...p.rem) - Math.min(...q.rem));
+    let best = null, at = null, next = null, n = 0;
+    for (const x of order) {
+      const tg = learnTarget(x.starts, x.done, x.done + al[x.sport]), from = tg != null ? tg - LEARN_SLACK : 0;
+      n += x.starts.length;
+      if (tg != null && (at == null || tg < at)) at = tg;
+      const nx = x.rem.filter(st => st >= from).sort((p, q) => p - q)[0];
+      if (nx != null && (next == null || nx < next)) next = nx;
+      if (best) continue;
+      const c = x.cands.filter(g => !(tg != null && +g.start < from)).sort((p, q) => +p.start - +q.start)[0]; // (an earlier game: the sport's reads wait for later ones)
+      if (c) best = { sport: x.sport, x: c };
+    }
+    bgLearnPlan = { day: day0, k, per, at, n, now: !!best, next, sp: order.map(x => x.sport), due: next != null ? next - 75 * 60000 : null };
     return best ? { key: `${best.sport}:${best.x.id}`, sport: best.sport, id: +best.x.id, label: slateLabel(best.x, best.sport), start: best.x.start, src: 'learn' } : null;
   }
 
@@ -21338,7 +21372,7 @@ Answer with the JSON object described by the response format.`;
       if (signal.aborted) throw cancelErr();
       for (const k of BG_SETS) setNow(k);
       r.claude = true;
-      if (src === 'learn') bgLearnTry();
+      if (src === 'learn') bgLearnTry(sport);
       // a deep Claude call can take 15 minutes with no step between: the lease and this game's 'reading' mark are renewed every minute meanwhile
       // (another tab would take the lease after BG_LEASE, and the game after 10 minutes)
       renew = setInterval(() => { try { if (signal.aborted) return; bgLeaseTake(key, r.step); bgMark(key, { st: 'reading', why: null, src, group: job.group || null }); } catch { /* the next step renews it */ } }, BG_LEASE_RENEW);
@@ -21620,7 +21654,10 @@ Answer with the JSON object described by the response format.`;
   function learnModeHtml() {
     const b = bgLearnNow(), per = Math.max(0, Math.floor(+settings.learnPerDay || 0)), on = !!(settings.learnAuto && settings.learn && settings.auto);
     if (!on && !b.total) return '';
-    const pl = bgLearnPlan, nx = on && pl && pl.day === localDay(Date.now()) && b.t < per && pl.k === b.t && pl.at ? (pl.at > Date.now() + LEARN_SLACK ? ` · spread over the day's ${pl.n} games: the next one starts from about ${bgTime(pl.at - LEARN_SLACK)}` : pl.now || !('next' in pl) ? ` · spread over the day's ${pl.n} games: the next one is due now` : pl.next ? ` · spread over the day's ${pl.n} games: the next one from about ${bgTime(Math.max(Date.now(), pl.next - 75 * 60000))}` : ` · spread over the day's ${pl.n} games: none left to read today`) : on && b.t >= per ? " · today's are done" : '';
+    // (1.49: the day's reads by sport — the sports it knows least first; when the next one can come: due now, from about when the first
+    // game of a planned sport at or after its mark comes within 75 minutes of its start, or none left today)
+    const pl = bgLearnPlan, sps = pl && pl.sp && pl.sp.length ? ` · today for ${pl.sp.map(x => MULTI_TAG[x] || x.toUpperCase()).join(', ')} (the sports it knows least first)` : '';
+    const nx = on && pl && pl.day === localDay(Date.now()) && b.t < per && pl.k === b.t ? (pl.now ? `${sps}: the next one is due now` : pl.due != null ? `${sps}: the next one from about ${bgTime(Math.max(Date.now(), pl.due))}` : ' · none left to read today') : on && b.t >= per ? " · today's are done" : '';
     return `<div class="small dim" style="margin:0 0 10px">Learning mode: ${b.n} game${b.n === 1 ? '' : 's'} read on its own today (${per} a day at most), ${b.total} in all${on ? '' : ' · off in ⚙'}${nx}<br>${esc(learnSpendTxt())}</div>`;
   }
 
