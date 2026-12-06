@@ -11770,7 +11770,7 @@ Answer with the JSON object described by the response format.`;
     input, select { width: 100%; box-sizing: border-box; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font: inherit; margin: 4px 0 10px; outline: none; }
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
     .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
-    .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; } .find .fc button { flex: none; white-space: nowrap; }
+    .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .find .fc::-webkit-scrollbar { display: none; } .find .fc button { flex: none; white-space: nowrap; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
 .btn.on { border-color: var(--acc2); color: var(--acc); }
 .btn:disabled { opacity: .45; cursor: default; }
@@ -14745,6 +14745,8 @@ Answer with the JSON object described by the response format.`;
    *  then the game is let go (a sport whose live data the panel can't read is asked no more than this); the score total from which a
    *  match whose score keeps disagreeing is dropped (a goal is a lot in hockey). */
   const KALSHI_UNREAD = 30, KALSHI_DROP = { nhl: 2 };
+  /** 1.49: what the panel couldn't read in such an answer, in its own words (never Kalshi's): the 🔧 report's Kalshi line lists them. */
+  const KALSHI_UR = { status: 'a status word it doesn\'t know', nostatus: 'no status', notime: 'in play with no time', time: 'in play with a time it can\'t read', period: 'a period it can\'t map', stamp: 'no time stamp' };
   const KALSHI_EVERY = 2000, KALSHI_BREAK = 6000, KALSHI_PRE = 15000, KALSHI_BACK = [5, 10, 20, 40, 60], KALSHI_LIST_MS = 600000, KALSHI_MORE = 2, KALSHI_MISS = 20;
   /** The cadence is timed from when a request was sent (not when its answer came: with the tick once a second, "every 2 s" became every
    *  3 s — the tick after next), less this much for the tick's own timing (a tick a few ms early or late never costs a whole second). */
@@ -14864,8 +14866,9 @@ Answer with the JSON object described by the response format.`;
     for (const s of ['a', 'h']) out[s].alt = out[s].alt.filter(x => { const k = kTok(x).join(' '); return !(ta.has(k) && th.has(k)); });
     return out;
   }
-  /** Kalshi's clock "9:30" / "09:59" / "00:20.00" / "0:00" → seconds left, else null. */
-  const kalshiSecs = x => { const m = /^\s*(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\s*$/.exec(String(x ?? '')); if (!m || +m[2] > 59) return null; return +m[1] * 60 + +m[2] + (m[3] ? +`0.${m[3]}` : 0); };
+  /** Kalshi's clock "9:30" / "09:59" / "00:20.00" / "0:00" → seconds left, else null. 1.49: also written inside other words ("Q2 12:34",
+   *  "12:34 - 2nd" — the first M:SS in it; never an hour's "1:12:34"): the NFL game of the v1.48.0 report was let go unread. */
+  const kalshiSecs = x => { const m = /(?:^|[^\d:.])(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?(?![\d:])/.exec(String(x ?? '')); if (!m || +m[2] > 59) return null; return +m[1] * 60 + +m[2] + (m[3] ? +`0.${m[3]}` : 0); };
   /** Kalshi's period → Real's (quarters 1–4, men's college halves 1–2; overtimes after them) — null: not the sport's way of counting. */
   function kalshiPeriod(n, type, sport) {
     if (!Number.isFinite(n) || n < 1) return null;
@@ -14874,10 +14877,13 @@ Answer with the JSON object described by the response format.`;
     if (/^(overtime|ot|extra)/.test(t)) return n <= reg ? reg + n : n;
     return null;
   }
-  const KALSHI_POST = /^(closed|complete|completed|final|finished|ended|cancel+ed|postponed|abandoned|forfeit)/i, KALSHI_PRE_ST = /^(scheduled|pre|pregame|created|not_?started|upcoming)/i, KALSHI_IN = /^(inprogress|in_progress|live)$/i;
+  /** 1.49: a status word read the same however it is written ("In Progress", "IN_PROGRESS", "STATUS_IN_PROGRESS" → "statusinprogress"),
+   *  and a period being played named as one ("Q2", "2nd_quarter", "overtime") is play on. */
+  const kSt = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const KALSHI_POST = /^(status)?(closed|complete|completed|final|finished|ended|cancel+ed|postponed|abandoned|forfeit)/, KALSHI_PRE_ST = /^(status)?(scheduled|pre|created|notstarted|upcoming)/, KALSHI_IN = /^(status)?(inprogress|live|inplay|playing|ongoing|q[1-4]|p[1-3]|h[12]|ot\d?|(1st|2nd|3rd|4th|first|second|third|fourth)(quarter|half|period)|overtime)$/;
   /** 1.47: a break's status words (an answer with one is no shape the panel can't read), and the sports whose live data the let-go
    *  watches — not yet seen in a live game (basketball's has been: never let go, as 1.46). */
-  const KALSHI_BRK_ST = /^(half|halftime|break|intermission|end|end_?of|timeout|between|paused?|stoppage|delayed?|suspended)/i, KALSHI_UNCHECKED = /^(nfl|ncaaf|nhl)$/;
+  const KALSHI_BRK_ST = /^(status)?(half|break|intermission|end|timeout|between|paused?|stoppage|delayed?|suspended)/, KALSHI_UNCHECKED = /^(nfl|ncaaf|nhl)$/;
   let kalshiTok = 0, kalshiBusy = 0, kalshiReq = null, kalshiHoldUntil = 0, kalshiOffVer = false, kalshiUsed = false;
   const kalshiLists = new Map(); // `${league}|${US date}` → { at, from, to, list } — tab memory only, 10 minutes
   /** 1.30.1 review: the lists and a half-read search kept for KALSHI_LIST_MS (10 minutes) at most, whatever is on screen — from extTick, every
@@ -14970,15 +14976,18 @@ Answer with the JSON object described by the response format.`;
       st.fails = 0; st.answered++; k.back = 0;
       const due = ms => ((meta && meta.sent) || at) + ms - KALSHI_GIVE; // (from when this request was sent — kalshiBusy still keeps it to one at a time)
       st.next = due(KALSHI_EVERY);
-      const sport = G.sport, status = String(kGet(d, 'details', 'status') || ''), wst = String(kGet(d, 'details', 'widget_status') || '');
+      const sport = G.sport, status = kSt(kGet(d, 'details', 'status')), wst = kSt(kGet(d, 'details', 'widget_status'));
       // 1.47: in football and the NHL (KALSHI_UNCHECKED — not yet seen in a live game), an answer whose SHAPE the panel can't read — in
       // play with no time, a period it can't map, no stamp, a status word it doesn't know — while Real's clock shows play on and none was
       // ever read for this game, is counted; KALSHI_UNREAD of them and the game is let go (Kalshi's docs don't describe football's or
       // hockey's live data: the first live games are the check — the 🔧 report says it, never anything of Kalshi's). Never counted:
       // Kalshi's delay flag, a game it still has scheduled, its clock at 0:00 (a lag behind Real's, not a shape it can't read).
-      const unread = () => {
+      // 1.49: each such answer's reason is counted as the panel's own word for it (st.ur — never Kalshi's words): the 🔧 line says what
+      // it couldn't read (the v1.48.0 report's NFL game: 30 answers, let go, and no way to tell why)
+      const unread = why => {
         if (k.readOk || cur.key !== key || !KALSHI_UNCHECKED.test(sport)) return false;
         const rl = periodLeft(cur.game, sport); if (!(rl > 0) || !isLive(cur.game)) return false;
+        st.ur = st.ur || {}; st.ur[why] = (st.ur[why] || 0) + 1;
         if (++k.unread < KALSHI_UNREAD) return false;
         st.phase = 'none'; st.why = "its clock couldn't be read — stopped asking for this game"; st.id = null; st.label = '';
         noteOnce("Kalshi's live game data had no clock the panel could read", `${G.label}: stopped asking Kalshi for that game — the panel goes on with its other clocks`);
@@ -14993,7 +15002,7 @@ Answer with the JSON object described by the response format.`;
         return;
       }
       if (kGet(d, 'details', 'live_data_delayed') === true) { k.setAside++; st.ignored++; return; } // (live_data_delayed: Kalshi's own flag on the answer — set aside, never counted)
-      const ts = +kGet(d, 'details', 'last_updated_ts'); if (!Number.isFinite(ts) || ts <= 0) { k.setAside++; st.ignored++; if (KALSHI_IN.test(status)) unread(); return; }
+      const ts = +kGet(d, 'details', 'last_updated_ts'); if (!Number.isFinite(ts) || ts <= 0) { k.setAside++; st.ignored++; if (KALSHI_IN.test(status)) unread('stamp'); return; }
       if (ts < k.lastTs) return; // (an older answer than one already taken — a cached copy)
       k.lastTs = ts;
       // Kalshi's clock against this computer's: the Date header (its own second, the middle of it) against the middle of the request
@@ -15005,9 +15014,11 @@ Answer with the JSON object described by the response format.`;
       if (cur.key !== key) return; // (a game left meanwhile: nothing taken)
       { const ra = st.flip ? h : a, rh = st.flip ? a : h, hl = st.hist[st.hist.length - 1]; if (!hl || hl.a !== ra || hl.h !== rh) { st.hist.push({ at: atOf(ts), a: ra, h: rh }); if (st.hist.length > 20) st.hist.shift(); } } // (its score, for the sighting check — every answer, not only a change of its clock)
       const left = kalshiSecs(kGet(d, 'details', 'period_remaining_time')), period = kalshiPeriod(+kGet(d, 'details', 'period'), kGet(d, 'details', 'period_type'), sport);
-      const brk = !KALSHI_IN.test(status) || left == null || left <= 0;
-      if (period == null && !brk) { k.setAside++; st.ignored++; unread(); return; } // (not the sport's periods)
-      if (brk) { st.brk++; if (((KALSHI_IN.test(status) && left == null) || !(KALSHI_IN.test(status) || KALSHI_BRK_ST.test(status))) && unread()) return; st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run — 1.47: in play with no time, or a status word it doesn't know, counted as above)
+      // 1.49: a status word it doesn't know (or none) on an answer Kalshi's widget calls live, with a clock and a period it reads, is play on
+      const inPlay = KALSHI_IN.test(status) || (!KALSHI_BRK_ST.test(status) && !KALSHI_PRE_ST.test(status) && wst === 'live' && left > 0 && period != null);
+      const brk = !inPlay || left == null || left <= 0;
+      if (period == null && !brk) { k.setAside++; st.ignored++; unread('period'); return; } // (not the sport's periods)
+      if (brk) { st.brk++; const tf = kGet(d, 'details', 'period_remaining_time'); if (((inPlay && left == null) || !(inPlay || KALSHI_BRK_ST.test(status))) && unread(inPlay ? (tf == null || tf === '' ? 'notime' : 'time') : status ? 'status' : 'nostatus')) return; st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run — 1.47: in play with no time, or a status word it doesn't know, counted as above)
       k.readOk = true; k.unread = 0; // (1.47: this game's clock can be read — never let go for it)
       const same = k.last && k.last.period === period && Math.abs(k.last.left - left) < 0.05;
       const seen = sg => { const ig = st.ignored, took = extSee('kalshi', sg, sg.at, st); if (took) { k.miss = 0; return true; } if (st.ignored > ig && sg.period === +cur.game?.period && !extScoreOk(st, st.flip ? sg.h : sg.a, st.flip ? sg.a : sg.h, sg.at)) k.miss++; return false; };
@@ -15040,7 +15051,7 @@ Answer with the JSON object described by the response format.`;
     const lines = [`Kalshi's live game clock (⚙): ${off ? 'OFF for this version — Kalshi refused the request (403)' : extDead.kalshi ? 'OFF for this session — no answer three times in a row, three times over' : on ? 'on' : 'off'} · requests counted under their own key (netk)`];
     for (const G of extState.values()) {
       const st = G.srcs.kalshi; if (!st || !st.asked) continue;
-      lines.push(`Kalshi's live game data — ${G.label}: ${st.label === 'matched' ? 'matched' : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.n429 ? `, 429 ×${st.n429} (backed off up to ${st.backMax} s)` : ''}${st.rests ? `, rested ${st.rests}×` : ''}; sightings taken ${st.used}, set aside ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}`);
+      lines.push(`Kalshi's live game data — ${G.label}: ${st.label === 'matched' ? 'matched' : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.n429 ? `, 429 ×${st.n429} (backed off up to ${st.backMax} s)` : ''}${st.rests ? `, rested ${st.rests}×` : ''}; sightings taken ${st.used}, set aside ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}${st.ur ? ` · couldn't read: ${Object.entries(st.ur).map(([w, n]) => `${KALSHI_UR[w] || w} ×${n}`).join(', ')}` : ''}`);
     }
     return lines;
   }
