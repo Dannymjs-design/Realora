@@ -10100,11 +10100,11 @@ Answer with the JSON object described by the response format.`;
   const learnInputs = (g, kind) => ({ kind, scoreErr: g.scoreErr || null, mixErr: g.mixErr || null, rangeHits: g.rangeHits || null, playbook: Array.isArray(g.playbook) ? g.playbook : [],
     pb: g.projBox && Array.isArray(g.projBox.rows) ? { live: !!g.projBox.live, rows: g.projBox.rows.map(x => [x.player, x.stat, x.projected, x.actual, x.low ?? null, x.high ?? null]) } : null,
     gn: g.gen && Array.isArray(g.gen.rows) ? { live: !!g.gen.live, rows: g.gen.rows.map(x => [x.k, x.kind, x.c, x.shown ? 1 : 0, x.done]) } : null, // (the panel's own lines too — L.gen)
-    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null]) : null, sr: g.sgpLinks || null, sv: 1 }); // (1.32: the combos and their links — L.sgp)
+    cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [1] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1 }); // (1.32: the combos and their links — L.sgp)
   const learnInputsBack = I => ({ chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
     projBox: I?.pb && Array.isArray(I.pb.rows) ? { live: !!I.pb.live, rows: I.pb.rows.map(([player, stat, projected, actual, low, high]) => ({ player, stat, projected, actual, low, high })) } : null,
     gen: I?.gn && Array.isArray(I.gn.rows) ? { live: !!I.gn.live, rows: I.gn.rows.map(([k, kind, c, shown, done]) => ({ k, kind, c, shown, done })) } : null,
-    sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg]) => ({ w, n, c, ind, done, kg })) } : null, sgpLinks: I?.sr || null });
+    sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg, dm]) => ({ w, n, c, ind, done, kg, ...(dm ? { dm: 1 } : {}) })) } : null, sgpLinks: I?.sr || null });
   /** One sport: the seed (once), then every review saved with its learner inputs that the record hasn't counted — oldest first. */
   function learnReconcile(sport, items) {
     let L = getLearn(sport);
@@ -16455,7 +16455,7 @@ Answer with the JSON object described by the response format.`;
     }
     return out;
   }
-  /** (1.36) The demon combos of a build (dem: { all, yes } — sgpSuggest's), as saved: [{ id: 'd:' + legs, w: 'demon', … }] — the all-legs one
+  /** (1.36; 1.40: sgpDemonSearch's demon lines) The demon combos of a build (dem: { all, yes }), as saved: [{ id: 'd:' + legs, w: 'demon', … }] — the all-legs one
    *  first, the Yes-side one after it when it differs. Never in list: the suggestions' rules and counts are 1.32's. */
   function sgpDemonOut(dem, sim) {
     const out = [], seen = new Set(), leg = r => sim.legs.get(r);

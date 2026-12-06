@@ -15,7 +15,7 @@ const { load, check, done } = require('./_script');
 
 const T = 60;
 const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'sgpLines', 'sgpDemonLines', 'sgpDemonSearch', 'sgpDemonRow', 'sgpSimFor', 'sgpCombo', 'sgpVar', 'sgpPrice', 'sgpTally', 'sgpLearn', 'sgpRecLine',
-  'sgpResHtml', 'sgpCardHtml', 'sgpDemon', 'sgpLegTxt', 'sgpLoad', 'sgpPriceMine', 'sgpFreezeRec', 'settleOf', 'multiLegDone', 'gradeSgp', 'lendFinal', 'tagBets', 'genLines', 'genPred', 'supportOf',
+  'sgpResHtml', 'sgpCardHtml', 'learnInputs', 'learnInputsBack', 'sgpDemon', 'sgpLegTxt', 'sgpLoad', 'sgpPriceMine', 'sgpFreezeRec', 'settleOf', 'multiLegDone', 'gradeSgp', 'lendFinal', 'tagBets', 'genLines', 'genPred', 'supportOf',
   'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'onClick', 'settings', 'betRelation', 'againstRel', 'zOf', 'phi', 'isDemonRef', 'SGP_PAD', 'SGP_N', 'SGP_SURE',
   'DEMON_MIN', 'DEMON_MAX', 'DEMON_FLOOR', 'DEMON_TOP', 'DEMON_AIM', 'DEMON_LEG_LO', 'DEMON_LEG_HI', 'DEMON_GAP', 'DEMON_TEAM', 'DEMON_CUT', 'CSS'];
 const nets = [];
@@ -124,6 +124,8 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
     const Ld = {}; S0.sgpLearn(Ld, { rows, live: false }, 'pre', null);
     check('the learner: a demon slip never in the panel\'s record, yours or κ — a hit counted (demon.hit 1), a miss nowhere', Ld.sgp.demon.hit === 1 && Ld.sgp.pre.w === 0 && Ld.sgp.pre.l === 1 && Ld.sgp.mine.w === 1 && Ld.sgp.mine.l === 0 && (Ld.sgp.kll?.pre?.n || 0) === 1, Ld.sgp);
     check('…📈: "demon slips: 1 hit (their misses aren\'t counted — long shots by design)", no demon W-L', /demon slips: 1 hit \(their misses aren't counted — long shots by design\)/.test(S0.sgpRecLine(Ld)) && !/demon combos \d/.test(S0.sgpRecLine(Ld)), S0.sgpRecLine(Ld));
+    const back = S0.learnInputsBack(JSON.parse(JSON.stringify(S0.learnInputs({ sgp: { live: false, rows } }, 'pre')))), Lw = {}; S0.sgpLearn(Lw, back.sgp, 'pre', null);
+    check('…the daily walk (a review put back from its learner inputs) keeps a combo of yours holding a demon line out of yours: the same record', JSON.stringify(Lw.sgp) === JSON.stringify(Ld.sgp) && back.sgp.rows[2].dm === 1, [Lw.sgp && Lw.sgp.mine, back.sgp && back.sgp.rows[2]]);
     const old = { sgp: { v: 1, demon: { w: 1, l: 4, r: 0, o: 0, sumC: 60 } } };
     check('…a 1.36–1.39 learner record: its wins as hits, its losses never shown', /demon slips: 1 hit/.test(S0.sgpRecLine(old)) && !/1-4|0-4/.test(S0.sgpRecLine(old)), S0.sgpRecLine(old));
   }
