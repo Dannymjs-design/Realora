@@ -11536,7 +11536,7 @@ Answer with the JSON object described by the response format.`;
         label ||= x.label || '';
         const gr = x.graded && !x.graded.void ? x.graded : null, se = !x.graded && x.settled ? x.settled : null;
         if (gr) { slots[sl] = { w: gr.shown ? +gr.shown.wins || 0 : +gr.wins || 0, l: gr.shown ? +gr.shown.losses || 0 : +gr.losses || 0, live: !!x.live, half: !!x.atHalf }; final ||= gr.final || null; }
-        else if (se) { slots[sl] = { w: +se.shown.w || 0, l: +se.shown.l || 0, live: !!x.live, half: !!x.atHalf, box: 1 }; final ||= se.final || null; wait++; }
+        else if (se && !x.live) { slots[sl] = { w: +se.shown.w || 0, l: +se.shown.l || 0, live: !!x.live, half: !!x.atHalf, box: 1 }; final ||= se.final || null; wait++; } // (1.48: an in-game reading's record by the box isn't shown — it waits for its review, as on the Results page)
         else if (!x.graded) wait++;
       }
       if (!Object.keys(slots).length) return;
@@ -11864,7 +11864,8 @@ Answer with the JSON object described by the response format.`;
     for (const x of String(q || '').trim().split(/\s+/)) { const m = /^(\d{1,2})%\+?$/.exec(x); if (m) min.push(+m[1]); else if (x) ws.push(x); }
     return { q: String(q || '').trim(), words: [...findWords(ws.join(' '))], min: min.length ? Math.max(...min) : null }; };
   const findHit = (Q, hay, conf = null) => (Q.min == null || (conf != null && +conf >= Q.min))
-    && Q.words.every(x => { const y = FIND_SYN[x]; for (const w of hay) if (w.startsWith(x) || (y && w.startsWith(y))) return true; return false; });
+    && Q.words.every(x => { const y = FIND_SYN[x], whole = FIND_WHOLE.has(x); for (const w of hay) if (whole ? w === x : w.startsWith(x) || (y && w.startsWith(y))) return true; return false; });
+  const FIND_WHOLE = new Set(['over', 'under']); // (1.48 review: "over" is the side of a line, never the start of "overtime" — typed or a chip)
   /** A pick's words: market, line, the player, the side and its names (a player's side from the reading's projections), "panel line". */
   const findHays = new WeakMap();
   function findHay(t, isProp, rec) {
@@ -15942,7 +15943,7 @@ Answer with the JSON object described by the response format.`;
     const more = show.length > list.length ? `<button class="lnk" data-act="lball" data-k="${k}">and ${show.slice(list.length).reduce((z, x) => z + 1 + (x.same?.length || 0), 0)} more at your bar</button>` : all && show.length > LB_SHOW[k] && !FQ ? `<button class="lnk" data-act="lball" data-k="${k}">Show fewer</button>` : '';
     // (1.42 — the user: "keep the won cards just minimizes them, replaces any lower threshold cards adds new picks": no Dropped or
     //  other-side sections — a pick under your bar leaves for the next line at your bar; each reading's own cards are behind ≡)
-    return `${FQ && head ? head(show.length, B.show.length) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (about once a minute)' : ''}.</div>`}${hits}${rows}${more}`;
+    return `${FQ && head ? head(show.length, B.show.length) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (every 20 s while the game is in play)' : ''}.</div>`}${hits}${rows}${more}`;
   }
   /** A copy of the game with its clock at `secs` left in the period being played (for re-pricing between Real's reads). */
   function gameAtLeft(g, sport, secs) {
@@ -19422,38 +19423,44 @@ Answer with the JSON object described by the response format.`;
     const r = cur.data, p = r?.pred || {}, names = namesOf(r) || {}, out = [], sp = r?.sport || cur.sport, isProp = view.tab === 'props';
     if (sp !== 'golf' && names.a && names.h) out.push([tkOf(names, 'a'), 'side'], [tkOf(names, 'h'), 'side']);
     if (view.tab !== 'players' && r) {
-      const rows = [...(sorted(isProp ? p.player_props : p.team_picks).show || []), ...genRows(r, isProp, true).map(x => x.t)];
+      // (the rows the tab draws, with the chance each shows: the Live board's lines at their chance now, else the cards as read — 1.48 review)
+      let rows = [];
+      try { rows = boardOn(r) ? lbBuild(isProp).show.map(x => [x.t, x.pct]) : [...(sorted(isProp ? p.player_props : p.team_picks).show || []), ...genRows(r, isProp, true).map(x => x.t)].map(t => [t, shownConf(t)]); } catch { rows = []; }
       const sideW = new Set(['a', 'h'].flatMap(k => (names[k] || []).flatMap(n => [...findWords(String(n))]))), mk = new Map(), pl = new Map();
       let ov = 0, un = 0;
-      for (const t of rows) {
-        const m = String(t.market || '').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(w => w && !sideW.has([...findWords(w)][0] || '') && !/^[-+]?\d/.test(w)).join(' ').trim();
+      for (const [t] of rows) {
+        // (a market without the sides' names and its line — "BOS Team Total" → "Team Total"; a part's own words kept: "1st Half Total", "1Q Spread", "3-Pointers Made")
+        const m = String(t.market || '').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(w => w && /[a-z0-9]/i.test(w) && !sideW.has([...findWords(w)][0] || '') && !/^[-+]?\d+(\.\d+)?\+?$/.test(w)).join(' ').replace(/^[-–—:·,]+\s*|\s*[-–—:·,]+$/g, '').trim();
         if (m && m.length <= 24 && findWords(m).size) mk.set(m, (mk.get(m) || 0) + 1);
         const pk = String(isProp ? (t.promoted ? t.alt_line : t.pick) || '' : (t.promoted ? t.alt_pick : t.pick) || '');
         if (/\bover\b/i.test(pk)) ov++; else if (/\bunder\b/i.test(pk)) un++;
-        if (isProp && t.player) { const last = String(t.player).trim().split(/\s+/).pop(); if (last && last.length >= 3) pl.set(last, (pl.get(last) || 0) + 1); }
+        if (isProp && t.player) { const nm = String(t.player).replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/gi, ' ').replace(/[,]/g, ' ').replace(/\s+/g, ' ').trim(); if (nm.split(' ').length >= 2 && nm.length <= 26) pl.set(nm, (pl.get(nm) || 0) + 1); } // (his whole name, Jr. / III left off: a last name alone would find another's — a "Jr." chip, or "Brown" every Browns player)
       }
       out.push(...[...mk].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, isProp ? 8 : 6).map(([m]) => [m, 'mk']));
       if (isProp) out.push(...[...pl].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m]) => [m, 'pl']));
       if (ov && un) out.push(['Over', 'dir'], ['Under', 'dir']);
-      out.push(...FIND_PCT.map(x => [x, 'pct']));
+      out.push(...FIND_PCT.filter(x => rows.some(([, c]) => Number.isFinite(+c) && +c >= parseInt(x, 10))).map(x => [x, 'pct'])); // (a least chance only where a row shows it)
     }
-    const on = findChipOn(view.find), seen = new Set();
-    return out.filter(([x]) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).map(([x, g]) => `<button class="${on(x) ? 'on' : ''}" data-act="findSet" data-q="${esc(x)}" data-g="${g}">${esc(x)}</button>`).join('');
+    const seen = new Set(), list = out.filter(([x]) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())), on = findChipOn(view.find, list.map(([x]) => x));
+    return list.map(([x, g]) => `<button class="${on(x) ? 'on' : ''}" data-act="findSet" data-q="${esc(x)}" data-g="${g}">${esc(x)}</button>`).join('');
   }
-  /** Whether a chip's words are all in the box (case and accents off). */
-  const findChipOn = q => { const have = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean); return x => { const w = String(x).toLowerCase().split(/\s+/); return w.length > 0 && w.every(z => have.includes(z)); }; };
-  /** A chip tapped: its words join the box, or leave it when they are there; a chip of the same group in the box makes way (one side, one
-   *  market, one player, Over or Under, one least chance). */
+  /** Whether a chip is lit: its words all in the box — and no longer lit chip holds them all (a lit "Team Total Points" never lights
+   *  "Total Points" too: tapping that would leave "Team" behind — 1.48 review). */
+  const chipWords = x => String(x || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const findChipOn = (q, all = []) => { const have = chipWords(q), inBox = x => { const w = chipWords(x); return w.length > 0 && w.every(z => have.includes(z)); };
+    return x => { if (!inBox(x)) return false; const w = chipWords(x); return !all.some(y => y !== x && inBox(y) && chipWords(y).length > w.length && w.every(z => chipWords(y).includes(z))); }; };
+  /** A chip tapped: its words join the box, or leave it when it is lit; a lit chip of the same group makes way (one side, one market, one
+   *  player, Over or Under, one least chance). */
   function findChipTap(q, g) {
-    const cur0 = String(view.find || '').trim(), on = findChipOn(cur0), has = cur0 ? cur0.split(/\s+/) : [];
-    const drop = (words, ws) => { const out = ws.slice(); for (const w of String(words).toLowerCase().split(/\s+/)) { const i = out.findIndex(z => z.toLowerCase() === w); if (i >= 0) out.splice(i, 1); } return out; };
+    const cur0 = String(view.find || '').trim(), all = ui && ui.fc ? [...ui.fc.querySelectorAll('button[data-g]')].map(b => b.dataset.q).filter(Boolean) : [], on = findChipOn(cur0, all), has = cur0 ? cur0.split(/\s+/) : [];
+    const drop = (words, ws) => { const out = ws.slice(); for (const w of chipWords(words)) { const i = out.findIndex(z => z.toLowerCase() === w); if (i >= 0) out.splice(i, 1); } return out; };
     let ws = has;
     if (on(q)) ws = drop(q, ws);
     else {
-      const same = g ? [...(ui && ui.fc ? ui.fc.querySelectorAll(`button[data-g="${g}"]`) : [])].map(b => b.dataset.q).filter(x => x && x !== q && on(x)) : [];
+      const same = g && ui && ui.fc ? [...ui.fc.querySelectorAll(`button[data-g="${g}"]`)].map(b => b.dataset.q).filter(x => x && x !== q && on(x)) : [];
       for (const x of same) ws = drop(x, ws);
       if (g === 'pct') ws = ws.filter(z => !/^\d{1,2}%\+?$/.test(z));
-      ws = [...ws, ...String(q).split(/\s+/)];
+      ws = [...drop(q, ws), ...String(q).split(/\s+/)]; // (its words once — a word of it already typed isn't doubled)
     }
     findSetQ(ws.join(' '));
   }
@@ -20638,10 +20645,12 @@ Answer with the JSON object described by the response format.`;
    * open, the tab in front and something on screen reads the box (boxReaders), the box is read every BOX_FAST_MS (20 s) from the last box
    * read — the live check's own read stays the minute's third. Never in a break (halftime, between periods or innings, "End …", 0:00),
    * never while a reading is being gathered, Real can't be read, the lines are paused or stale, or another box read or a live check is
-   * under way; Real refusing or not answering rests it a minute. One small GET in 20 s — gentle. (Kalshi's live data has no player or team
-   * numbers — the clock, the period and the score only — and its terms allow it only for the clock.) */
+   * under way; Real refusing or not answering rests it a minute. One small GET in 20 s — gentle. The live check takes a box this read under
+   * 20 s ago at the score it shows as its own (no read again at once), and 1.29's read after a score (boxSoon: the box 30 s+ old) rarely
+   * comes now — the box after a score is at most ~20 s behind it. (Kalshi's live data has no player or team numbers — the clock, the
+   * period and the score only — and its terms allow it only for the clock.) */
   const BOX_FAST_MS = 20000;
-  let boxFastAt = 0, boxFastRest = 0;
+  let boxFastAt = 0, boxFastRest = 0, boxFastGot = 0; // (boxFastGot: the time of the box it brought — the live check takes it as its own)
   function boxFastPlay(g, sport) {
     if (!g || !isLive(g) || endState(g, sport)) return false;
     const pn = String(g.periodName || '');
@@ -20657,7 +20666,7 @@ Answer with the JSON object described by the response format.`;
       if (liveChecking || boxReadP || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
       if (!latestRec(cur.preds) || !boxFastPlay(g, watch.sport) || !boxReaders(watch)) return;
       boxFastAt = now; const key = cur.key;
-      boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (!r || !r.at) boxFastRest = Date.now() + 60000; else if (host && document.documentElement.contains(host) && !view.settings) render(); })
+      boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r) { boxFastGot = r.at; if (host && document.documentElement.contains(host) && !view.settings) render(); } }) // (null: another game came on screen meanwhile — nothing written, no rest)
         .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
   }
@@ -20722,6 +20731,8 @@ Answer with the JSON object described by the response format.`;
         const brought = !!boxSoonGot && cur.boxAt === boxSoonGot && boxSeen.at === cur.boxAt && boxSeen.key === cur.key;
         const scoredSince = brought && (boxSeen.sc !== scoreSig(was) || boxSeen.sc !== scoreSig(game));
         let skip = fresh && (tabOnly || (brought && (!scoredSince || boxOwe >= BOX_OWE_MAX)));
+        // (1.48 review) a box boxFastTick read under 20 s ago, at the score the board shows now, is this round's — never read again at once
+        if (!skip && boxFastGot && cur.boxAt === boxFastGot && Date.now() - cur.boxAt < BOX_FAST_MS && boxSeen.at === cur.boxAt && boxSeen.key === cur.key && boxSeen.sc === scoreSig(game) && boxSeen.sc === scoreSig(was)) skip = true;
         const owe = !skip && fresh && brought && scoredSince;
         if (!skip && !owe && boxOwe > 0 && boxStill(watch.sport, was, game)) { skip = true; boxOwe--; } // (paid back: the clock hasn't moved since this box)
         if (!skip) {

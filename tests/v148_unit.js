@@ -206,8 +206,8 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     put('props'); F.view.find = '';
     const cP = chips('props'), cT = chips('team');
     const has = (L, q, g) => L.some(c => c.q === q && c.g === g);
-    check('Props: each side, the markets held most (Points, Assists, Rebounds), the players with the most lines (Brown, Doncic), Over and Under, 70%+ / 80%+ / 90%+ — each in its group',
-      has(cP, 'BOS', 'side') && has(cP, 'DAL', 'side') && ['Points', 'Assists', 'Rebounds'].every(q => has(cP, q, 'mk')) && has(cP, 'Brown', 'pl') && has(cP, 'Doncic', 'pl') && !has(cP, 'Irving', 'pl') && has(cP, 'Over', 'dir') && has(cP, 'Under', 'dir') && ['70%+', '80%+', '90%+'].every(q => has(cP, q, 'pct')), cP.map(c => `${c.q}/${c.g}`));
+    check('Props: each side, the markets held most (Points, Assists, Rebounds), the players with the most lines (by their whole names), Over and Under, 70%+ / 80%+ / 90%+ — each in its group',
+      has(cP, 'BOS', 'side') && has(cP, 'DAL', 'side') && ['Points', 'Assists', 'Rebounds'].every(q => has(cP, q, 'mk')) && has(cP, 'Jaylen Brown', 'pl') && has(cP, 'Luka Doncic', 'pl') && !cP.some(c => /Irving/.test(c.q)) && has(cP, 'Over', 'dir') && has(cP, 'Under', 'dir') && ['70%+', '80%+', '90%+'].every(q => has(cP, q, 'pct')), cP.map(c => `${c.q}/${c.g}`));
     check('Team picks: the markets with the sides\' names taken out ("BOS Team Total" and "DAL Team Total" → one "Team Total" chip), Over / Under, the chances — no player chips',
       has(cT, 'Team Total', 'mk') && !cT.some(c => /BOS Team|DAL Team/.test(c.q)) && has(cT, 'Over', 'dir') && has(cT, 'Under', 'dir') && !cT.some(c => c.g === 'pl'), cT.map(c => `${c.q}/${c.g}`));
     const empty = [...cP.map(c => ['props', c.q]), ...cT.map(c => ['team', c.q])].filter(([tab, q]) => !rows(tab, q));
@@ -221,6 +221,23 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     check('…the chips in the box are lit (DAL, 90%+, Assists), the rows the ones every chip asks for', JSON.stringify(lit.sort()) === JSON.stringify(['90%+', 'Assists', 'DAL']) && rows('props', F.view.find) === 1, { lit, n: rows('props', F.view.find) });
     F.view.find = 'irving'; chips('props'); const t2 = tap('BOS', 'side');
     check('…a chip joins what was typed (irving + BOS → "irving BOS")', t2 === 'irving BOS', t2);
+    { // (the review) a lit chip inside a longer lit one; "Jr."; Over vs Overtime; the parts' own words; a least chance only where a row shows it
+      const rec2 = { ...rec, pred: { ...rec.pred, team_picks: [Tp('BOS Team Total Points', 'Over 108.5', 82, 'BOS'), Tp('DAL Team Total Points', 'Under 105.5', 66, 'DAL'), Tp('Total Points', 'Over 214.5', 68, 'game'), Tp('Total Points', 'Under 230.5', 77, 'game'),
+        Tp('1st Half Total', 'Over 108.5', 70, 'game'), Tp('1st Half Total', 'Under 120.5', 71, 'game'), Tp('2nd Half Total', 'Over 101.5', 72, 'game'), Tp('2nd Half Total', 'Under 125.5', 73, 'game'), Tp('Overtime', 'No', 88, 'game')],
+        player_props: [Pp('Jaren Jackson Jr.', 'Points', 18.5, 'over', 70), Pp('Jaren Jackson Jr.', 'Blocks', 1.5, 'over', 66), Pp('Gary Trent Jr.', 'Points', 12.5, 'over', 64), Pp('Gary Trent Jr.', 'Threes', 2.5, 'over', 62)] } };
+      const put2 = (tab, q = '') => { Object.assign(F.cur, { data: rec2, preds: { pre: rec2, live: null, half: null, live2: null }, game: null, sport: 'nba', phase: 'done', key: 'nba:10' }); Object.assign(F.view, { lmode: 'pre', tab, userTab: true, find: q, settings: false, record: false, diag: false, board: false, open: true }); };
+      const ch2 = tab => { put2(tab, F.view.find); F.render(); return [...ui.fc.innerHTML.matchAll(/<button class="(on)?" data-act="findSet" data-q="([^"]*)" data-g="([^"]*)">/g)].map(m => ({ q: m[2], g: m[3], on: !!m[1] })); };
+      const tap2 = (q, g, tab = 'team') => { F.onClick({ target: { closest: sel => (sel === '[data-tab],[data-act],[data-which]' ? { dataset: { act: 'findSet', q, g } } : null) } }); ch2(tab); return F.view.find; };
+      put2('team'); F.view.find = ''; const t0 = ch2('team');
+      check('…the parts keep their own words — "1st Half Total" and "2nd Half Total" two chips, never one "Half Total"; "Team Total Points" with the sides\' names out', has(t0, '1st Half Total', 'mk') && has(t0, '2nd Half Total', 'mk') && !has(t0, 'Half Total', 'mk') && has(t0, 'Team Total Points', 'mk'), t0.map(c => c.q));
+      const a1 = tap2('Team Total Points', 'mk'), lit1 = ch2('team').filter(c => c.on).map(c => c.q), a2 = tap2('Total Points', 'mk'), a3 = tap2('Total Points', 'mk');
+      check('…a lit "Team Total Points" never lights "Total Points" too; tapping that one puts it in its place, again takes it out — no stray "Team" left', a1 === 'Team Total Points' && JSON.stringify(lit1) === JSON.stringify(['Team Total Points']) && a2 === 'Total Points' && a3 === '', { a1, lit1, a2, a3 });
+      put2('team', 'Over'); const ovRows = String(F.predHtml());
+      check('…"Over" finds the Overs — never "Overtime: No"', !/Overtime/.test(strip(ovRows).replace(/No team pick matches.*/, '')) && rows('team', 'Over') >= 1, strip(ovRows).slice(0, 300));
+      put2('props'); F.view.find = ''; const p0 = ch2('props');
+      check('…a player\'s chip is his name without "Jr." — never a "Jr." chip that finds two players', has(p0, 'Jaren Jackson', 'pl') && has(p0, 'Gary Trent', 'pl') && !p0.some(c => /^jr\.?$/i.test(c.q)), p0.map(c => c.q));
+      check('…a least chance only where a row shows it (no row at 90%+ here: no 90%+ chip)', !has(p0, '90%+', 'pct') && has(p0, '70%+', 'pct'), p0.filter(c => c.g === 'pct').map(c => c.q));
+    }
     check('the chips sit on one row that scrolls sideways (the wheel over it scrolls it along)', /\.find \.fc \{ flex-wrap: nowrap; overflow-x: auto;/.test(F.CSS) && (ui.fc.ls || []).some(([t]) => t === 'wheel'), (ui.fc.ls || []).map(x => x[0]));
   }
 
@@ -240,6 +257,14 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     check('a game whose only settled reading is in-game: no Results tab until its review is in', !/data-tab="results"/.test(h3), strip(h3).slice(0, 200));
     const gr = { ...live, settled: se(3, 1), graded: { at: Date.now(), wins: 3, losses: 1, summary: 'ok', picks: [] } }, h4 = draw(gr, { pre, live: gr });
     check('…once reviewed it shows as before ("Live 3-1")', /Live <b>3-1<\/b>/.test(h4), (h4.match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0]);
+    { // the results notice the same way: the pre-game record by the box, the in-game one waits for its review
+      const st = { settings: { minConf: 60, learn: true } }, N = load(['gradeNews', 'NEWS_KEY'], st);
+      st['pred:nba:9'] = pre; st['pred:nba:9:live'] = live; N.gradeNews('nba', 9, 'settled');
+      const it = (st[N.NEWS_KEY] || { items: [] }).items[0] || {};
+      check('…the results notice too: the pre-game record by the box, the in-game reading waiting for its review (never its record by the box)', it.slots && it.slots.pre && it.slots.pre.w === 5 && !it.slots.live && it.wait === 2, it);
+      const st2 = { settings: { minConf: 60, learn: true } }, N2 = load(['gradeNews', 'NEWS_KEY'], st2); st2['pred:nba:9:live'] = live; N2.gradeNews('nba', 9, 'settled');
+      check('…and no notice for a game whose only settled reading is in-game — it comes with the review', !(st2[N2.NEWS_KEY]?.items || []).length, st2[N2.NEWS_KEY]);
+    }
   }
 
   // ── 5. the box every 20 s while you watch (the user: "possible to have the data update more faster? … a card or tackle … updates very slow") ─
@@ -275,6 +300,27 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     await step(21000); await step(21000); const f2 = reads.length; await step(25000); const f3 = reads.length;
     check('…Real not answering rests it a minute', f1 > f0 && f2 === f1 && f3 === f2 + 1, [f0, f1, f2, f3]);
     check('…GET only, /stats only', methods.every(m => m === 'GET') && reads.every(x => /\/stats$/.test(x)), [...new Set(methods)]);
+    Date.now = realNow;
+  }
+  { // (the review) the live check takes a box the 20-s read just brought as its own; another game on screen mid-read is no failure
+    const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
+    const ID = 78, reads = []; let hold = null;
+    const G = id => ({ id, sport: 'nba', status: 'inprogress', isClosed: false, awayTeamScore: 40, homeTeamScore: 38, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 10, awayTeamId: 1, homeTeamId: 2, dateTime: new Date(Date.now() - 3600e3).toISOString() });
+    const fetch = async (url) => { const p = new URL(url).pathname; reads.push(p); if (hold === 'arm' && /\/78\/.*stats$/.test(p)) await new Promise(r => { hold = r; });
+      const body = /\/stats$/.test(p) ? { playerBoxScores: [], gameBoxScore: { periods: [], teamBoxScores: [] }, stats: { injuries: [] } } : /\/light$/.test(p) ? { game: G(ID) } : {};
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
+    const B = load(['boxFastTick', 'liveCheck', 'cur', 'view', 'wrappedFetch'], { settings: { minConf: 60, apiKey: 'sk-ant-x', auto: false, learn: false, open: true, liveAi: false } }, { fetch, setTimeout: (fn, ms) => (ms > 5000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+    await B.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
+    const prop = { player: 'A B', market: 'Points', line: '10.5', pick: 'over', projection: 12, range_low: 8, range_high: 16, confidence: 70, reason: 'r', against: 'a' };
+    const put = id => { const r = { at: Date.now() - 600000, kind: 'live', live: { away: 30, home: 30, period: 2 }, sport: 'nba', label: 'X @ Y', names: { a: ['X'], h: ['Y'] }, bar: 60, pred: { projected_points: { away: 100, home: 98 }, team_picks: [], player_props: [prop], player_projections: [], team_stats: [], period_points: [] } };
+      Object.assign(B.cur, { key: `nba:${id}`, gameId: id, sport: 'nba', watch: { id, sport: 'nba' }, game: G(id), gameAt: Date.now(), data: r, preds: { pre: null, live: r, half: null, live2: null }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now() - 30000, phase: 'done' }); B.view.open = true; };
+    put(ID); B.boxFastTick(); await new Promise(r => setTimeout(r, 30)); skew += 1500; await B.liveCheck(); await new Promise(r => setTimeout(r, 30));
+    const st1 = reads.filter(x => /stats$/.test(x)).length;
+    check('a box the 20-s read just brought is the live check\'s own — never read again at once (an in-game reading saved, then the live check 1.5 s later)', st1 === 1 && reads.some(x => /light$/.test(x)), reads);
+    reads.length = 0; skew += 60000; put(ID); hold = 'arm'; B.boxFastTick(); await new Promise(r => setTimeout(r, 30));
+    put(79); if (typeof hold === 'function') hold(); await new Promise(r => setTimeout(r, 30));
+    skew += 21000; B.boxFastTick(); await new Promise(r => setTimeout(r, 30));
+    check('…another game on screen while a read is under way: the new game\'s first read comes in 20 s — never a minute\'s rest', reads.filter(x => /\/79\/.*stats$/.test(x)).length === 1, reads);
     Date.now = realNow;
   }
   done();
