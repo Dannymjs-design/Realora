@@ -134,6 +134,8 @@ function screen(store = mkStore(), o = {}) {
       const st2 = mkStore(); st2['sgp:nba:7'] = { v: 1, open: null, combos: [{ id: 'mL1', at: LIVE.at, legs: LIVE.sgp.ok.slice(0, 2).map(ref => ({ ref, c: 80 })), c: 60, ind: 64, made: Date.now() }] };
       const W = screen(st2, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per }), hw = W.show('sgp');
       check('…your combo built on the in-game reading (before 1.42) is listed on the kept reading\'s tab, on its own reading\'s legs — its buttons name that reading', LIVE.sgp.ok.length < 2 || (/Your combos on the game's other readings/.test(strip(hw)) && /data-act="sgpCopy" data-id="mL1" data-at="\d+"/.test(hw)), strip(hw).slice(0, 300));
+      st2['sgp:nba:7'] = { ...st2['sgp:nba:7'], open: 'mL1' }; const W2 = screen(st2, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per }), hw2 = W2.show('sgp');
+      check('…still open there, its legs keep their × (acting on that reading — data-at), and it is named by its reading', LIVE.sgp.ok.length < 2 || (/data-act="sgpDel" data-r="[^"]*" data-id="mL1" data-at="\d+"/.test(hw2) && /Your combo · from the [^ ]+ reading/.test(strip(hw2)) && !/from the first look reading/.test(strip(hw2))), strip(hw2).slice(0, 300));
     }
     // (1.42) the ＋ chips stay on the reading whose combos the game keeps: none on the in-game reading's own cards
     Y.view.lmode = 'slot'; Y.view.which = 'live'; Y.view.tab = 'team'; Y.view.userTab = true; const yc = String(Y.predHtml());

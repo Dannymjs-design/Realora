@@ -11,7 +11,7 @@
 //  14  no "working" line over the picks while an automatic update runs — a small chip instead (the browser test, cards.js)
 const { load, check, done } = require('./_script');
 
-const NAMES = ['predHtml', 'cur', 'view', 'liveOf', 'lbBuild', 'lbHtml', 'boardOn', 'cardCat', 'skim', 'confClass', 'riskUp', 'riskUpHtml', 'gameAtLeft', 'footTop', 'groupHtml', 'lbTick',
+const NAMES = ['onClick', 'predHtml', 'cur', 'view', 'liveOf', 'lbBuild', 'lbHtml', 'boardOn', 'cardCat', 'skim', 'confClass', 'riskUp', 'riskUpHtml', 'gameAtLeft', 'footTop', 'groupHtml', 'lbTick',
   'mount', 'render', '~ui', '~lbLive', '~settings', 'GEN_BADGE', 'propGroup', 'cardsHtml', 'sorted'];
 const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
   addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
@@ -135,7 +135,13 @@ check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, ma
   //  line is Real's numbers now
   check('1.42 review: with a reading\'s own cards on screen ≡ is open and knows it (data-open 1, data-onslot 1, Live\'s reading to go back to)', /class="rdi on" data-act="slotsTog" data-open="1" data-onslot="1" data-live="half"/.test(one));
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-  check('…its tap folds what is shown: open → folded, and off a reading\'s own cards back to Live', /if \(el\.dataset\.open === '1'\) \{ view\.slotsOpen = false; if \(el\.dataset\.onslot === '1' && el\.dataset\.live\) \{ view\.lmode = 'live'; view\.which = el\.dataset\.live; \} \} else view\.slotsOpen = true;/.test(src));
+  // (second review: the handler run for real — a regex on its text let an undefined name through)
+  const press = ds => { const el = { dataset: { act: 'slotsTog', ...ds } }; let err = null; try { S.onClick({ target: { closest: sel => (/data-act/.test(sel) ? el : null), dataset: el.dataset }, clientX: 0 }); } catch (e) { err = e; } return err; };
+  S.view.slotsOpen = false; S.view.lmode = null; const e1 = press({ open: '0', onslot: '0', live: 'half' }), o1 = S.view.slotsOpen;
+  const e2 = press({ open: '1', onslot: '0', live: 'half' }), o2 = S.view.slotsOpen;
+  S.view.slotsOpen = false; S.view.lmode = 'slot'; S.view.which = 'pre'; const e3 = press({ open: '1', onslot: '1', live: 'half' });
+  check('…its tap folds what is shown: folded → open, open → folded, and off a reading\'s own cards back to Live (pressed for real, no error)', !e1 && !e2 && !e3 && o1 === true && o2 === false && S.view.slotsOpen === false && S.view.lmode === 'live' && S.view.which === 'half', String(e1 || e2 || e3 || ''));
+  S.view.lmode = null; S.view.which = null;
   const solo = show(live, 'team', null, { pre: null, live: null, half: half2, live2: null }, half2);
   check('…a game whose only reading is in-game: no Pre-game, but ≡ 1 reaches its own cards', !/data-lm="pre"/.test(solo) && /data-act="slotsTog"[^>]*>≡ 1</.test(solo));
   check('…the props\' kept list never while the find box searches, and a kept prop row\'s live line is priced from Real\'s numbers now', /if \(isProp && !findQ && lbPropKeep && lbPropKeep\.sig === psig\)/.test(src) && /st = x\.asRead \? null : isProp \? \(liveOf\(t, true, rec\) \|\| x\.st\) : x\.st/.test(src) && !/fell under it are below/.test(src));

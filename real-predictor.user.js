@@ -17170,7 +17170,7 @@ Answer with the JSON object described by the response format.`;
     // here, on their own reading's legs and chances — the tab is the only one that shows combos now
     const otherAt = new Set(Object.values(cur.preds || {}).filter(x => x && +x.at !== +r.at).map(x => +x.at));
     const elsewhere = sgpComboRec(r) === r ? st.combos.filter(c => !c.rm && c.fz == null && otherAt.has(+c.at) && c.legs.length >= (c.id === st.open ? 1 : 2)) : [];
-    const elsewhereH = elsewhere.length ? `<div class="sec">Your combos on the game's other readings <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· their legs and chances are that reading's</span></div>${elsewhere.map(c => { const rc = sgpRecAt(c.at); return rc ? sgpCardHtml(c, rc, { mine: true, otherAt: true, head: `Your combo · from the ${rc === cur.preds?.pre ? 'first look' : readingName(rc)} reading` }) : ''; }).join('')}` : '';
+    const elsewhereH = elsewhere.length ? `<div class="sec">Your combos on the game's other readings <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· their legs and chances are that reading's</span></div>${elsewhere.map(c => { const rc = sgpRecAt(c.at); return rc ? sgpCardHtml(c, rc, { mine: true, otherAt: true, open: c.id === st.open && !!rc.sgp?.prep && !(cur.game && playedOut(cur.game)), head: `Your combo · from the ${rc === cur.preds?.pre ? (rc.live ? 'first look' : 'pre-game') : readingName(rc)} reading` }) : ''; }).join('')}` : '';
     const sl = slipItems(), slOther = sl.filter(it => it.key !== cur.key), slipLine = slOther.length ? `<div class="sgpteaser">My slip: ${sl.reduce((n, it) => n + it.c.legs.length, 0)} legs across ${sl.length} game${sl.length === 1 ? '' : 's'} · <button class="lnk" data-act="slipHead">My slip ›</button></div>` : '';
     const name = x => (x.w === 'together' ? 'Moves together most' : `Best ${x.size}`);
     // (1.42) a kept combo failing badly gives way to the newest in-game reading's of its size (not failing itself) — said so above it
@@ -18092,7 +18092,7 @@ Answer with the JSON object described by the response format.`;
       render(); }
     else if (a === 'lball') { const k = t.dataset.k || ''; if (view.lbAll.has(k)) view.lbAll.delete(k); else view.lbAll.add(k); render(); } // (1.34: the rest of the Live board's lines at your bar)
     else if (a === 'slotsTog') { // (1.42: the readings one by one, folded behind ≡ — review: it folds what is shown; folding while a reading's own cards are on screen goes back to Live)
-      if (el.dataset.open === '1') { view.slotsOpen = false; if (el.dataset.onslot === '1' && el.dataset.live) { view.lmode = 'live'; view.which = el.dataset.live; } } else view.slotsOpen = true;
+      if (t.dataset.open === '1') { view.slotsOpen = false; if (t.dataset.onslot === '1' && t.dataset.live) { view.lmode = 'live'; view.which = t.dataset.live; } } else view.slotsOpen = true;
       render(); }
     else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'same') { // (1.39) the same call unfolded / folded — no re-render, as the risk fold
