@@ -73,10 +73,10 @@ const fstats = { playerBoxScores: fbox, gameBoxScore: { periods: fper, teamBoxSc
     // a one-leg open combo of a reading replaced: set aside
     const s2 = mkStore(), Z = screen(s2); Z.show('team'); tap(Z, 'sgpAdd', { r: 'T3' }); const one = openOf(s2).id;
     Z.sgpReplaced('nba:7', PRE, PRE2);
-    check('a one-leg combo of the reading replaced is set aside (removed), nothing kept of the reading for it', !!s2[K].combos.find(z => z.id === one).rm && s2[K].open == null && !Object.keys(s2[K].fz || {}).length);
+    check('a one-leg combo of the reading replaced is set aside (removed), nothing kept of the reading for it (1.45: only the pinned demon\'s copy)', !!s2[K].combos.find(z => z.id === one).rm && s2[K].open == null && Object.keys(s2[K].fz || {}).every(z => String(s2[K].dm?.fz) === z));
     // removing the moved combo drops its copy
     tap(Y, 'sgpRm', { id });
-    check('Remove on the moved combo: gone, and its copy of the old reading with it', !!store[K].combos.find(z => z.id === id).rm && !Object.keys(store[K].fz || {}).length);
+    check('Remove on the moved combo: gone, and its copy of the old reading with it (1.45: the pinned demon keeps its own)', !!store[K].combos.find(z => z.id === id).rm && Object.keys(store[K].fz || {}).every(z => String(store[K].dm?.fz) === z));
     // the builder's words when the open combo's reading is gone from the panel
     const s3 = mkStore(), W = screen(s3); W.show('team'); tap(W, 'sgpAdd', { r: 'T3' }); tap(W, 'sgpAdd', { r: 'T4' });
     const V = screen(s3, { rec: PRE2, preds: { pre: PRE2, live: null, half: null, live2: null } }); V.show('team'); tap(V, 'sgpAdd', { r: PRE2.sgp.ok[0] });
@@ -162,7 +162,7 @@ const fstats = { playerBoxScores: fbox, gameBoxScore: { periods: fper, teamBoxSc
     // every leg already settled: nothing built, said so; a card already won or lost: no "Build from this"
     const g2 = { ...g, awayTeamScore: 131, homeTeamScore: 108 }, s2 = mkStore(), X2 = screen(s2, { game: g2, box: fbox, tb: fstats.gameBoxScore.teamBoxScores, per });
     const all = PRE.sgp.list.find(z => z.legs.every(r => X2.trackPick(...X2.sgpRow(PRE, r).slice(0, 2), PRE, g2, fbox)?.done === 'won'));
-    if (all) { X2.show('team'); tap(X2, 'sgpFrom', { id: all.id }); check('…every leg won already: nothing built — "Every leg of that combo is settled already — nothing to build from."', !s2[K] && /Every leg of that combo is settled already — nothing to build from\./.test(strip(X2.show('sgp')))); }
+    if (all) { X2.show('team'); tap(X2, 'sgpFrom', { id: all.id }); check('…every leg won already: nothing built — "Every leg of that combo is settled already — nothing to build from."', !(s2[K]?.combos || []).length && /Every leg of that combo is settled already — nothing to build from\./.test(strip(X2.show('sgp')))); }
     const h2 = X2.show('sgp'), cards = h2.split('<div class="best sgp').slice(1).filter(c => /✗ Lost|✓ Won/.test(strip(c)));
     check('a card already lost or won in-game: no "Build from this"', cards.length >= 1 && cards.every(c => !/data-act="sgpFrom"/.test(c)), cards.length);
   }

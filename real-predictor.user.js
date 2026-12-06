@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.44.0
+// @version      1.45.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -10005,7 +10005,11 @@ Answer with the JSON object described by the response format.`;
     const rec = { ...saved, sport: saved.sport || sport }, label = saved.label || '', names = namesOf(rec), box = stats?.playerBoxScores || null;
     const st = gameKey ? sgpLoad(sgpStoreKey(gameKey)) : null, mine = (st?.combos || []).filter(c => !c.rm && +c.at === +saved.at && (c.legs || []).length >= 2), ones = (st?.combos || []).filter(c => !c.rm && c.fz == null && +c.at === +saved.at && (c.legs || []).length === 1);
     const moved = (st?.combos || []).filter(c => !c.rm && c.fz != null && +c.movedTo === +saved.at && (c.legs || []).length >= 2 && sgpFzRec(c, st)); // (1.32 review: built on a reading this one replaced)
-    if (!sg.list.length && !(sg.demon || []).length && !mine.length && !moved.length && !ones.length) return null;
+    // (1.45: only the game's pinned demon is graded — with its own reading, or with the reading it went on with after a Refresh; a game's
+    //  other readings' demons were never shown. No store (a test), no pin: the reading's own, as before)
+    const pinD = st?.dm || null, ownDem = !pinD || (+pinD.at === +saved.at && pinD.fz == null) ? (Array.isArray(sg.demon) ? sg.demon : []) : []; // (pinned and since replaced: its copy goes on with the newer reading — never graded twice)
+    const pinRec = pinD && pinD.fz != null && +pinD.movedTo === +saved.at ? sgpFzRec(pinD, st) : null, movedDem = pinRec ? pinD.list.filter(Boolean) : [];
+    if (!sg.list.length && !ownDem.length && !movedDem.length && !mine.length && !moved.length && !ones.length) return null;
     const review = new Map((picks || []).map(p => [String(p?.ref || '').toUpperCase().trim(), SGP_RES[p?.result] || null]).filter(([k, v]) => k && v));
     return lendFinal(stats, () => {
       const memo = new Map();
@@ -10023,12 +10027,13 @@ Answer with the JSON object described by the response format.`;
       for (const x of sg.list) sugRow(x);
       // (1.40: a combo of yours with a demon line — or built from a demon, a 1.36–1.39 one too: c.dm — is a demon slip, dm, in no record;
       //  the review: one with the very legs of the panel's demon is dm 2 — the panel's demon row already counts that hit, so it counts once)
-      const dSets = new Set((Array.isArray(sg.demon) ? sg.demon : []).map(x => (x.legs || []).slice().sort().join('|')));
-      const dmOf = (c, refs, own = true) => { const d = refs.some(isDemonRef) || !!c.dm; return !d ? {} : { dm: own && dSets.has(refs.slice().sort().join('|')) ? 2 : 1 }; };
+      const dSets = new Set(ownDem.map(x => (x.legs || []).slice().sort().join('|'))), mSets = new Set(movedDem.map(x => (x.legs || []).slice().sort().join('|')));
+      const dmOf = (c, refs, own = true) => { const d = refs.some(isDemonRef) || !!c.dm, k = refs.slice().sort().join('|'); return !d ? {} : { dm: (own ? dSets.has(k) : +c.fz === +pinD?.fz && mSets.has(k)) ? 2 : 1 }; }; // (1.45: a combo of yours moved with the pinned demon's very legs is counted once too)
       for (const c of mine) { const refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0)); rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), ...dmOf(c, refs) }); }
       for (const c of moved) { const f = sgpFzRec(c, st), rc = { ...f, sport: f.sport || sport }, refs = c.legs.map(l => l.ref), ds = refs.map(r0 => legDone(r0, rc));
         rows.push({ id: c.id, w: 'mine', n: ds.length, refs, c: c.c, ind: c.ind, kg: null, y: 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), txt: refs.map(r0 => sgpLegTxt(rc, r0)), ...dmOf(c, refs, false) }); } // (its legs in words: the Results tab has this reading, not the one they were built on)
-      for (const x of Array.isArray(sg.demon) ? sg.demon : []) sugRow(x); // (1.36 review: after yours — the Results tab keeps 12 rows)
+      for (const x of ownDem) sugRow(x); // (1.36 review: after yours — the Results tab keeps 12 rows)
+      if (pinRec) { const rc = { ...pinRec, sport: pinRec.sport || sport }; for (const x of movedDem) { const ds = x.legs.map(r0 => legDone(r0, rc)); rows.push({ id: x.id, w: 'demon', n: ds.length, refs: x.legs.slice(), c: x.c, ind: x.ind, kg: null, y: x.y ? 1 : 0, done: sgpDone(ds), legs: ds.map(d => d || 'open'), txt: x.legs.map(r0 => sgpLegTxt(rc, r0)) }); } } // (1.45: the pinned demon, on the copy of the reading it was made with)
       // your combos keep how they ended in their own store (the Combos tab shows it; a tab that never opened the game still finds it)
       const res = new Map(rows.filter(x => x.w === 'mine').map(x => [x.id, x]));
       for (const c of ones) { const d = legDone(c.legs[0].ref); res.set(c.id, { done: sgpDone([d]), legs: [d || 'open'] }); } // (1.36 review: a game's lone leg in my slip ends with the game — not counted, no row)
@@ -11206,13 +11211,13 @@ Answer with the JSON object described by the response format.`;
   /** 1.30 — the one closed shadow root a host of the script's gets (the panel's and the results notice's): one place, so the browser tests' one
    *  replacement opens both. */
   const shadowOf = el => el.attachShadow({ mode: 'closed' });
-  /** The results notice's own stylesheet (its own host, any Real page): it fades and slides in by transitions — no animation of its own —
-   *  and not at all where the system asks for less motion; it takes no focus and only its own clicks. */
+  /** The results notice's own stylesheet (its own host, any Real page): it fades and slides in by transitions — no animation of its own
+   *  (1.45: with the system's "reduce motion" on too — the user asked for the panel's motion with it on); it takes no focus and only its own
+   *  clicks. */
   const NOTE_CSS = `:host{all:initial}.nw{position:fixed;right:14px;bottom:16px;z-index:2147483002;pointer-events:none;font:13px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
     .t{pointer-events:auto;position:relative;width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:#10151c;color:#e8edf3;border:1px solid #2b3644;border-radius:12px;padding:10px 30px 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);transition:opacity .25s ease,transform .25s ease;overflow:hidden}
     .t.on{opacity:1;transform:none}.g{display:block;color:inherit;text-decoration:none;cursor:pointer;margin-top:4px}.g:first-of-type{margin-top:0}.ok{color:#3ecf8e;font-weight:700}.r{margin-top:2px;font-weight:600}.d{color:#93a1b3;font-size:12px;margin-top:2px}
-    .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#93a1b3;font-size:16px;cursor:pointer;padding:2px 4px}.bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#1b2430}.bar i{display:block;height:100%;width:100%;background:#3ecf8e;transition:width 8s linear}
-    @media (prefers-reduced-motion: reduce){.t,.bar i{transition:none}}`;
+    .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#93a1b3;font-size:16px;cursor:pointer;padding:2px 4px}.bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#1b2430}.bar i{display:block;height:100%;width:100%;background:#3ecf8e;transition:width 8s linear}`;
   const CSS = `
     :host { all: initial; }
     .wrap { --bg: #0c0d10; --head: #111318; --card: #15171c; --card2: #1b1e25; --line: #252932; --line2: #1c1f27; --txt: #eceef2; --dim: #9ba2ae; --mute: #6d7481;
@@ -11274,7 +11279,6 @@ Answer with the JSON object described by the response format.`;
     .best.sgp.demon:not(.s-won):not(.s-lost):not(.s-mid)::after { left: 4%; right: 4%; height: 44px; bottom: -14px; filter: blur(4px); background: radial-gradient(30% 75% at 35% 100%, rgba(255,210,80,.45), transparent 70%), radial-gradient(25% 70% at 70% 100%, rgba(255,180,60,.4), transparent 70%); animation-duration: 1.15s; animation-delay: -.5s; }
     @keyframes flame { 0% { transform: scaleY(.8) translateY(5px) skewX(-2deg); opacity: .55; } 45% { transform: scaleY(1.08) translateY(-2px) skewX(1deg); opacity: .95; } 100% { transform: scaleY(.92) translateY(2px) skewX(2.5deg); opacity: .7; } }
     .fire { font-weight: 800; background: linear-gradient(90deg, #ffd23f, #ff7a1a 45%, #ff3b3b); -webkit-background-clip: text; background-clip: text; color: transparent; }
-    @media (prefers-reduced-motion: reduce) { .best.sgp.demon::before, .best.sgp.demon::after { animation: none !important; } }
     .pin.slipc { font-size: 11px; font-weight: 700; padding: 2px 7px; }
     .best.sgp .h { flex-wrap: wrap; text-transform: none; letter-spacing: 0; font-size: 12px; } .sgp .dimr { opacity: .55; } .sgpb { margin: 5px 0 6px; font-size: 12px; color: var(--mute); } .sgpteaser { margin: -4px 0 10px; font-size: 12px; color: var(--dim); } .sgpmsg { margin: -4px 0 8px; font-size: 12px; }
     .sgpadd { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; } .sgpadd:hover { color: var(--txt); border-color: var(--acc); } .sgpadd.on { color: var(--ok); border-color: rgba(52,209,122,.5); } .sgpx { flex: none; background: none; border: 0; color: var(--mute); cursor: pointer; font: inherit; padding: 0 2px 0 6px; } .sgpx:hover { color: var(--bad); }
@@ -11385,7 +11389,6 @@ Answer with the JSON object described by the response format.`;
     .wait { display: flex; align-items: center; gap: 10px; padding: 6px 2px 4px; } .wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin .8s linear infinite; flex: none; }
     .stages { margin: 5px 0 3px; } .stg { font-size: 12px; line-height: 1.55; } .stg.on { font-weight: 600; } .stg.done { opacity: .75; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    @media (prefers-reduced-motion: reduce) { .dot.busy, .live i, .working i, .wait i { animation: none; } }
   `;
 
   let host = null, root = null, ui = null;
@@ -11915,6 +11918,33 @@ Answer with the JSON object described by the response format.`;
   }
   /** The chance a team-stat pick wins if its own projection is right (0–1), or null. */
   const teamStatChance = (t, pick) => { const x = teamStatModel(t, pick); return x ? poisChance(x.m, x.base, x.L, x.over, x.lump) : null; };
+  /** (1.45, the report after 1.44: TOR @ GEN "TOR Cards (live line): Over 2.5 — simulated 54.7%, the tracker 75.3%". The pick projected
+   *  TOR's cards at about 3.4 and the reading's own team numbers at about 2.8; the card was priced from the first, the combos from the
+   *  second — with two cards in already, 1.4 still to come against 0.8.) A team-number pick that counts what the reading's team_stats count
+   *  for its side (the game: both sides' rows added) takes the reading's number as its projection — the picks step reads the reading and
+   *  nothing else —, its own kept as proj_own; checkTeamStats then holds its confidence to what that number supports. Only an Over / Under
+   *  (or a rung). Left as written: a part of the game or the rest of it, a percentage or tries, a handicap, a margin, a race, "most", points
+   *  (booking points aren't cards), a yes / no, a row at or under what was already there (a rest-of-game number), no row. → the picks changed. */
+  function fitTeamPicks(pred, names, sport) {
+    const rows = (pred?.team_stats || []).filter(r => r && Number.isFinite(+r.value) && r.value !== '' && r.value != null), out = [];
+    if (!rows.length || !names) return out;
+    const of = (alts, side) => { const r = rows.find(x => teamStatAlts(String(x.stat || '').toLowerCase()) === alts && sideIn(String(x.team || ''), names) === side); return r ? +r.value : null; };
+    for (const t of pred?.team_picks || []) {
+      const alts = countsOf(t); if (!alts) continue;
+      const both = `${t.market || ''} ${t.pick || ''}`.toLowerCase();
+      if (/attempt|tried|%|percent|\bpct\b|handicap|spread|margin|most\b|race\b|points?\b/.test(both)) continue; // (a handicap's or a race's projection isn't a count; booking points aren't cards)
+      if (!/\bover\b|\bunder\b|^\s*[ou]\s?\d|(?:^|\s)\d+\s*\+(?=\s|$)/i.test(String(t.pick || ''))) continue; // (an over / under, or a rung — a yes / no keeps its own words)
+      let w; try { w = gameWindow(both, sport, {}, 1); } catch { w = false; } if (w !== null) continue;
+      const tm = teamOf(t, names), side = tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null;
+      const v = side ? of(alts, side) : (() => { const a = of(alts, 'a'), h = of(alts, 'h'); return a != null && h != null ? a + h : null; })();
+      if (v == null || !(v > 0)) continue;
+      const a0 = Number.isFinite(+t.at0) && t.at0 !== '' && t.at0 != null ? +t.at0 : null; if (a0 != null && v <= a0) continue;
+      const pj = t.projection === '' || t.projection == null ? NaN : +t.projection;
+      if (Number.isFinite(pj) && Math.abs(pj - v) < 0.05) continue;
+      t.proj_own = t.projection ?? null; t.projection = +v.toFixed(3); out.push(t);
+    }
+    return out;
+  }
   /** Team-stat picks (corners, cards, shots, hits, sacks…) priced from their own projection, counted one at a time: a confidence far above
    *  what the projection supports comes down to it, and a coin flip gets a safer line worked out from the projection (as totals do). */
   function checkTeamStats(pred, T) {
@@ -12001,9 +12031,21 @@ Answer with the JSON object described by the response format.`;
   function scoreAt(x, sport, rec) {
     if (x <= 1e-6) return [0, 0];
     if (Math.abs(x - 0.5) < 1e-6) { const hs = halfOf(rec) || gameHalfScore(); if (hs) return hs.map(Number); }
-    const P = REG_PERIODS[sport] || 0, n = Math.round(x * P), bb = P === 9, per = (cur.livePeriods || []).filter(q => !/^[a-z]$/i.test(String(q.label ?? '').trim()) && (bb ? q.awayTeamScore != null || q.homeTeamScore != null : q.awayTeamScore != null && q.homeTeamScore != null)).map(q => (bb ? { ...q, awayTeamScore: q.awayTeamScore ?? 0, homeTeamScore: q.homeTeamScore ?? 0 } : q)); // (baseball: "H" / "E" are hits and errors; a half not played is 0)
-    if (n >= 1 && Math.abs(n / P - x) < 1e-6 && per.length >= n) return [per.slice(0, n).reduce((t, q) => t + (+q.awayTeamScore || 0), 0), per.slice(0, n).reduce((t, q) => t + (+q.homeTeamScore || 0), 0)];
-    return null;
+    const P = REG_PERIODS[sport] || 0, n = Math.round(x * P);
+    return n >= 1 && Math.abs(n / P - x) < 1e-6 ? partsScore(cur.livePeriods, n, sport) : null;
+  }
+  /** (1.45) The score after the first n regulation parts from Real's period rows, read by their place: the rows in their order (Real's
+   *  sequence; baseball's "H" / "E" rows — hits and errors — out), the first n each with a score (baseball: a half not played is 0). A part
+   *  Real hasn't filled in (null) is unknown — never a later row taken for it: the report after 1.44, TOR @ GEN at 1-1 as the 2nd half began,
+   *  priced a 2nd-half Under as if both goals were scored in the 2nd half (the rows read after the empty ones were dropped). → [away, home]
+   *  or null. */
+  function partsScore(periods, n, sport) {
+    const bb = (REG_PERIODS[sport] || 0) === 9, rows = (periods || []).filter(q => q && !/^[a-z]$/i.test(String(q.label ?? '').trim()));
+    if (!(n >= 1) || rows.length < n) return null;
+    const ord = rows.every(q => Number.isFinite(+q.sequence) && q.sequence !== '' && q.sequence != null) ? rows.slice().sort((p, q) => +p.sequence - +q.sequence) : rows;
+    const first = ord.slice(0, n), has = q => (bb ? q.awayTeamScore != null || q.homeTeamScore != null : q.awayTeamScore != null && q.homeTeamScore != null);
+    if (!first.every(has)) return null;
+    return [first.reduce((t, q) => t + (+q.awayTeamScore || 0), 0), first.reduce((t, q) => t + (+q.homeTeamScore || 0), 0)];
   }
   /** Where one shown pick stands now: { p: chance it still wins (0–1), txt, done: 'won' | 'lost' | undefined }. rec = the saved prediction it came from. */
   function trackPick(t, isProp, rec, game, box, o) {
@@ -12306,7 +12348,12 @@ Answer with the JSON object described by the response format.`;
     const regOnly = /3-?way|1x2|regulation|60[- ]?min/.test(both) || (!!win && win.what !== 'rest of the game' && !/^(nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport)); // overtime isn't part of it
     const e = 1 - fNow, s0 = win ? win.s0 : 0, s1 = win ? win.s1 : 1, toEnd = s1 >= 1 - 1e-6, before = win?.what !== 'rest of the game' && e < s0 - 1e-6 && !settled;
     const ended = ((s1 < 1 || settled) && e >= s1 - 1e-6) || (toEnd && regOnly && (otNow || otNext));
-    const st0 = before ? [0, 0] : win?.start || scoreAt(s0, sport, rec);
+    // (1.45: a window starting right now — the 2nd half at its first minute — has nothing in it yet: the score now is its start, when Real's
+    // rows can't say; a start above the score now is no start at all)
+    const atStart = !before && !!win && win.what !== 'rest of the game' && Math.abs(e - s0) < 1e-6 && !ended;
+    let st0 = before ? [0, 0] : win?.start || scoreAt(s0, sport, rec);
+    if (st0 && !before && !win?.start && (+st0[0] > a || +st0[1] > h)) st0 = null;
+    if (!st0 && atStart) st0 = [a, h];
     if (!st0) return null;
     const fin = !ended ? null : toEnd && !(regOnly && inOT) ? [a, h] : scoreAt(s1, sport, rec) || (toEnd && regOnly && sport === 'nhl' && otNow && !win ? [a, h] : null); // (in sudden death the score IS regulation's until a goal ends it)
     if (ended && !fin) return null;
@@ -15486,9 +15533,10 @@ Answer with the JSON object described by the response format.`;
     if (cross && now - lbRedrawAt > 4000) { lbRedrawAt = now; render(); }
   }
   /** The cards slide to their new places (FLIP): where each [data-fl] was before a re-draw, then from there to where it is now; a new one
-   *  fades in. Web Animations only — nothing when you've asked your system for less motion. */
+   *  fades in. Web Animations only. (1.45: also with the system's "reduce motion" on — the user: "animation doesnt show cause i have reduce
+   *  animations on fix it where it works even with that enabled, when on live mode"; the panel's own motion is short and only on a change.) */
   let flipRects = null, flipKey = '';
-  const flipOk = () => { try { return !!(ui && ui.body && typeof Element !== 'undefined' && Element.prototype.animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)); } catch { return false; } };
+  const flipOk = () => { try { return !!(ui && ui.body && typeof Element !== 'undefined' && Element.prototype.animate); } catch { return false; } };
   // (1.39 review: a line folded shut under another has no box — it never slides in from the window's corner; it fades in like a new one. A
   // card inside an open fold moves with its head: only its own move within the fold is animated, never its head's move twice over.)
   function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } flipRects = m.size ? m : null; }
@@ -16423,7 +16471,7 @@ Answer with the JSON object described by the response format.`;
     if (mode === 'reg') {
       const Pp = hoops ? 4 : P0, e = 1 - B.fNow, curve = sport === 'soccer' ? goalCurve : x => x, jc = Math.min(Pp - 1, Math.floor(e * Pp + 1e-9)), inProg = e > jc / Pp + 1e-9;
       const s = Array.from({ length: Pp }, (_, j) => (j < jc ? 0 : r6(Math.max(0, curve((j + 1) / Pp) - curve(Math.max(j / Pp, e))) / Math.max(1e-9, 1 - curve(e)))));
-      const at = {}; for (let j = 1; j <= jc; j++) { let v = null; try { v = scoreAt(j / Pp, sport, R); } catch { v = null; } at[j] = v ? [+v[0] || 0, +v[1] || 0] : null; }
+      const at = {}; for (let j = 1; j <= jc; j++) { let v = null; try { v = scoreAt(j / Pp, sport, R); } catch { v = null; } at[j] = v && !(+v[0] > B.a || +v[1] > B.h) ? [+v[0] || 0, +v[1] || 0] : null; } // (1.45: never above the score now, as the tracker reads it)
       // the rest split over the parts still to come by period_points' rows (blendCarry made them agree), else by time
       const rows = (rec.pred?.period_points || []).map(x => ({ x, w: partWin(partOf(x?.period), sport) })).filter(r => r.w && Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home));
       const rowOf = (j, side) => {
@@ -16616,6 +16664,7 @@ Answer with the JSON object described by the response format.`;
       if (j1 <= jc || j0 >= j1 || j1 > parts.Pp) return null; // (a stretch already played: the tracker settles it)
       let s0 = [0, 0];
       if (j0 < jc || (j0 === jc && inProg)) { const st = j0 === 0 ? [0, 0] : at[j0]; if (!st) return null; s0 = [B.a - st[0], B.h - st[1]]; } // (what it has so far)
+      else if (j0 === jc && j0 > 0 && at[j0]) s0 = [B.a - at[j0][0], B.h - at[j0][1]]; // (1.45: a stretch starting right now — what Real's rows put in it already, as the tracker reads it; none without them)
       A = new Float32Array(N); H = new Float32Array(N);
       for (let s = 0; s < 2; s++) { const o = s ? H : A; o.fill(s0[s]); for (let j = Math.max(j0, jc); j < j1; j++) { const sg = L.seg[s][j]; if (sg) for (let i = 0; i < N; i++) o[i] += sg[i]; } }
       gA = A; gH = H;
@@ -17362,7 +17411,8 @@ Answer with the JSON object described by the response format.`;
   function sgpLoad(k = sgpStoreKey()) {
     const o = k ? gv(k, null) : null;
     const fz = o && o.fz && typeof o.fz === 'object' && !Array.isArray(o.fz) ? o.fz : {};
-    return o && typeof o === 'object' && Array.isArray(o.combos) ? { v: 1, open: o.open ?? null, out: +o.out || 0, combos: o.combos.filter(c => c && c.id && Array.isArray(c.legs)), fz } : { v: 1, open: null, out: 0, combos: [], fz: {} }; // (out, 1.36 review: when the game was taken out of my slip)
+    const dm = o && o.dm && typeof o.dm === 'object' && Array.isArray(o.dm.list) && o.dm.list.length && +o.dm.at ? o.dm : null; // (1.45: the game's demon combo, pinned once made — sgpPinDemon)
+    return o && typeof o === 'object' && (Array.isArray(o.combos) || dm) ? { v: 1, open: o.open ?? null, out: +o.out || 0, combos: (Array.isArray(o.combos) ? o.combos : []).filter(c => c && c.id && Array.isArray(c.legs)), fz, dm } : { v: 1, open: null, out: 0, combos: [], fz: {}, dm: null }; // (out, 1.36 review: when the game was taken out of my slip)
   }
   /** Read fresh, change, write: every change is made on what storage holds now, so another tab's combos and removals stay. At most
    *  SGP_LIVE_MAX combos kept a game (the oldest closed one goes first), tombstones trimmed oldest first. → the object written, or null. */
@@ -17373,7 +17423,7 @@ Answer with the JSON object described by the response format.`;
     for (const c of live.filter(c => c.id !== o.open).sort((a, b) => (+a.ed || 0) - (+b.ed || 0)).slice(0, Math.max(0, live.length - SGP_LIVE_MAX))) c.rm = Date.now();
     const dead = o.combos.filter(c => c.rm).sort((a, b) => b.rm - a.rm).slice(0, Math.max(0, SGP_KEEP - o.combos.filter(c => !c.rm).length));
     o.combos = o.combos.filter(c => !c.rm || dead.includes(c));
-    const used = new Set(o.combos.filter(c => !c.rm && c.fz != null).map(c => String(c.fz))); for (const z of Object.keys(o.fz || {})) if (!used.has(z)) delete o.fz[z]; // (a replaced reading's copy goes with the last combo that needs it)
+    const used = new Set(o.combos.filter(c => !c.rm && c.fz != null).map(c => String(c.fz))); if (o.dm && o.dm.fz != null) used.add(String(o.dm.fz)); for (const z of Object.keys(o.fz || {})) if (!used.has(z)) delete o.fz[z]; // (a replaced reading's copy goes with the last combo — or the pinned demon, 1.45 — that needs it)
     slipMemo = null; // (1.36: my slip reads the stores again)
     return gsOk(k, o) ? o : null;
   }
@@ -17403,8 +17453,34 @@ Answer with the JSON object described by the response format.`;
         else { if (!o.fz[pAt]) o.fz[pAt] = sgpFreezeRec(prev); c.fz = pAt; c.movedTo = out.at; }
         ch = true;
       }
+      const d = o.dm; // (1.45: the pinned demon goes on with the new reading, on a copy of the one it was made with)
+      if (d && d.fz != null && +d.movedTo === pAt) { d.movedTo = out.at; ch = true; }
+      else if (d && d.fz == null && +d.at === pAt) { if (!o.fz[pAt]) o.fz[pAt] = sgpFreezeRec(prev); d.fz = pAt; d.movedTo = out.at; ch = true; }
       return ch ? undefined : false;
     }, sgpStoreKey(gameKey));
+  }
+  /* 1.45 — the demon combo is kept once it is made (the user: "demon picks shouldnt change after it is first created"). The first one a
+   * game's readings make is pinned in the game's own store (dm: the reading's time and its demons — all legs and Yes-side; ⚙ chooses which
+   * shows) and the Combos tab and the teaser show it for the rest of the game: never swapped for an in-game reading's when it is failing,
+   * never replaced by a Refresh — a reading saved over its own gives it a copy of what its legs are read from (fz, as your combos get) and
+   * it goes on with the new reading (movedTo), graded with it. The game's other readings still make their own demons; only the pinned one is
+   * shown and graded. A 1.44 tab writing the store drops the pin: the game's kept reading's demon is pinned again when it is next shown. */
+  function sgpPinDemon(gameKey, rec) {
+    const L = Array.isArray(rec?.sgp?.demon) ? rec.sgp.demon.filter(Boolean) : []; if (!gameKey || !L.length || !(+rec.at)) return null;
+    return sgpSave(o => { if (o.dm) return false; o.dm = { at: +rec.at, list: L, made: Date.now() }; }, sgpStoreKey(gameKey));
+  }
+  /** The demon the game shows → { x, rec, frozen }: the pinned one, read from its reading (or the frozen copy of a reading replaced since —
+   *  its review rows from the reading it went on with); a game with none pinned yet: the kept reading's own, pinned now. */
+  function sgpDemonPinned(r, st = sgpLoad()) {
+    const d = st?.dm, pick = L => (settings.sgpYes !== false ? L.find(z => z && z.y) : L.find(Boolean)) || null;
+    if (d) {
+      const live = sgpRecAt(d.at), fz = !live && d.fz != null ? st.fz?.[d.fz] : null;
+      const rec = live || (fz ? { ...fz, sport: fz.sport || cur.sport, graded: sgpRecAt(d.movedTo)?.graded || null } : null);
+      if (rec) { const x = pick(d.list); return x ? { x, rec, frozen: !live } : null; }
+    }
+    const x = sgpDemon(r); if (!x) return null;
+    if (r && cur.key && Object.values(cur.preds || {}).includes(r)) { try { sgpPinDemon(cur.key, r); } catch { /* pinned the next time */ } }
+    return { x, rec: r, frozen: false };
   }
   const SGP_SLOT = { pre: 'pre-game', live: 'live', half: 'halftime', live2: 'late' };
   /* 1.36 — my slip (ask 4: "a plus next to picks so i can have my own slip list"): the combo you built last in each game — the open one,
@@ -17667,7 +17743,7 @@ Answer with the JSON object described by the response format.`;
     const weak = n >= 2 && x.weak && !done && !end && !over ? `<div class="why">Most likely to break it: ${legTxt(x.weak)} — it comes in ${Math.round(x.weakP)}% of the times the other${n > 2 ? 's do' : ' does'}.</div>` : '';
     let fold = '';
     if (x.weak && !done && !over && n >= 2) { const w = sgpRow(rec, x.weak), i = refs.indexOf(x.weak), st = trk?.legs[i]?.st; if (w) fold = riskHtml(w[0], st ? { done: st.done } : null, '', riskKey(`sgp-${x.id}`, rec.at, w[0], w[1]), names, rec); }
-    const btn = (act, txt, extra = '') => `<button class="lnk" data-act="${act}" data-id="${esc(x.id)}"${(o.noBuild || o.otherAt) && rec?.at ? ` data-at="${+rec.at}"` : ''}${extra}>${txt}</button>`; // (1.42: a stand-in from a newer reading names its reading)
+    const btn = (act, txt, extra = '') => `<button class="lnk" data-act="${act}" data-id="${esc(x.id)}"${(o.noBuild || o.otherAt) && rec?.at ? ` data-at="${+rec.at}"` : ''}${o.pin ? ' data-pin="1"' : ''}${extra}>${txt}</button>`; // (1.42: a stand-in from a newer reading names its reading; 1.45: the pinned demon says so — its reading may not be the kept one)
     const copied = view.sgpCopied && view.sgpCopied.id === x.id && Date.now() - view.sgpCopied.at < 4000;
     const btns = n >= 1 ? `<div class="sgpb">${btn('sgpCopy', copied ? 'Copied ✓' : 'Copy legs', ` data-w="${o.mine ? 'mine' : 'sug'}"`)}${o.mine ? ` · ${btn('sgpNew', 'New combo')} · ${btn('sgpRm', 'Remove')}` : sg.prep && !o.noBuild && !(cur.game && playedOut(cur.game)) && !done && !over ? ` · ${btn('sgpFrom', 'Build from this')}` : ''}</div>` : '';
     const dLines = refs.some(isDemonRef); // (1.40: demon lines; a 1.36–1.39 demon was the most legs at your bar)
@@ -17713,7 +17789,7 @@ Answer with the JSON object described by the response format.`;
     const yours = open && open.legs.length ? sgpCardHtml(open, r, { mine: true, open: can, head: `Your combo · ${open.legs.length} leg${open.legs.length > 1 ? 's' : ''}` }) + msgs
       : can ? `<div class="best sgp"><div class="h">Your combo</div><div class="why">Tap ＋ on any pick or safer line to build a combo — it's kept, followed live and graded.</div></div>${msgs}` : msgs;
     const S = sgpShown(r), okN = (sg.ok || []).filter(ref => settings.sgpYes === false || sg.leg?.[ref]?.y).length;
-    const dm = sgpDemon(r); // (1.36: the demon on top — drawn below with keptCard)
+    const DP = sgpDemonPinned(r, st); // (1.45: the demon pinned once made — on top, never replaced)
     // (1.42 review) your combos built on the game's other readings (an in-game one, before 1.42 kept the pre-game reading's combos): listed
     // here, on their own reading's legs and chances — the tab is the only one that shows combos now
     const otherAt = new Set(Object.values(cur.preds || {}).filter(x => x && +x.at !== +r.at).map(x => +x.at));
@@ -17725,14 +17801,14 @@ Answer with the JSON object described by the response format.`;
     const newer = now && now !== r && now.sgp && Array.isArray(now.sgp.list) ? now : null, NS = newer ? sgpShown(newer) : null, usedN = new Set();
     const keptCard = (x, head, o = {}) => {
       const why = newer ? sgpFailing(r, x) : null; if (!why) return sgpCardHtml(x, r, { head, ...o });
-      const pool = o.demon ? [sgpDemon(newer)].filter(Boolean) : [...NS.best, ...NS.under], y = pool.find(z => z && z.size === x.size && !usedN.has(z.id) && !sgpFailing(newer, z)) || pool.find(z => z && !usedN.has(z.id) && !sgpFailing(newer, z) && (o.demon || z.w === x.w));
+      const pool = [...NS.best, ...NS.under], y = pool.find(z => z && z.size === x.size && !usedN.has(z.id) && !sgpFailing(newer, z)) || pool.find(z => z && !usedN.has(z.id) && !sgpFailing(newer, z) && z.w === x.w);
       if (!y) return sgpCardHtml(x, r, { head, ...o });
       usedN.add(y.id);
       return `<div class="dim small msg sgprep">The ${esc(r === cur.preds?.pre && !r.live ? 'pre-game' : readingName(r))} ${esc(head)} — ${esc(why)} — replaced by the ${esc(readingName(newer))} reading's:</div>` + sgpCardHtml(y, newer, { head: `${o.demon ? head : name(y)} · from the ${readingName(newer)} reading`, ...o, noBuild: true });
     };
     const best = S.best.length ? S.best.map(x => keptCard(x, name(x))).join('')
       : `<div class="dim msg">${okN < 2 ? 'No combo can be made from this reading: it shows fewer than two lines that can go together.' : `No combo of this reading's legs reaches your bar of ${T}%${S.under.length ? ' — the closest are below' : ''}.`}</div>`;
-    const demonH = dm ? keptCard(dm, `Demon combo · ${dm.size} legs`, { demon: true }) : '';
+    const demonH = DP ? sgpCardHtml(DP.x, DP.rec, { head: `Demon combo · ${DP.x.size} legs`, demon: true, pin: true, noBuild: DP.frozen }) : '';
     return asOf + intro + filt + demonH + yours + slipLine
       + `<div class="sec">Best combos <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest at your bar (${T}%+)</span></div>${best}`
       + (S.under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size from ${SGP_FLOOR}%</span></div>${S.under.map(x => keptCard(x, `${x.size} legs`)).join('')}` : '')
@@ -17747,8 +17823,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.36) The demon combo's line under Top picks: its legs and its long-shot chance, how it's going, or how it ended. */
   function sgpDemonLine(r) {
-    const dm = sgpDemon(r); if (!dm) return '';
-    const trk = sgpTrack(r, dm.legs), gr = (r.graded?.sgp?.rows || []).find(z => z.id === dm.id), done = gr && gr.done !== 'open' ? gr.done : trk?.done;
+    const DP = sgpDemonPinned(r); if (!DP) return ''; // (1.45: the demon pinned once made)
+    const dm = DP.x, trk = sgpTrack(DP.rec, dm.legs), gr = (DP.rec.graded?.sgp?.rows || []).find(z => z.id === dm.id), done = gr && gr.done !== 'open' ? gr.done : trk?.done;
     const what = done === 'won' ? '✓ won' : done === 'lost' ? '✗ lost' : done === 'reduced' ? '= not a whole combo' : trk && !trk.over ? `${trk.won} of ${dm.size} in` : `${dm.size} legs${oneIn(dm.c) ? ` · ${oneIn(dm.c)}` : ''}`;
     return `<div class="sgpteaser"><span class="fire">Demon combo</span>: ${what} · <button class="lnk" data-tab="sgp">See it ›</button></div>`;
   }
@@ -17788,7 +17864,9 @@ Answer with the JSON object described by the response format.`;
   const SGP_STALE = 'Your combo changed in another tab — shown here as it is now; nothing was changed. Tap again to change it.';
   /** The builder's taps (clicks only; saved at once). */
   function sgpAct(a, el) {
-    const atR = el?.dataset?.at && (a === 'sgpCopy' || a === 'sgpDel') && cur.preds ? Object.values(cur.preds).find(x => x && +x.at === +el.dataset.at) : null; // (1.42: Copy legs of a stand-in from a newer reading)
+    const pin = el?.dataset?.pin === '1' ? sgpDemonPinned(sgpComboRec(cur.data)) : null; // (1.45: the pinned demon — Build from this on its own reading; Copy legs from its copy too)
+    if (pin && a === 'sgpCopy') { const id = el.dataset.id || ''; if (pin.x.id !== id) return; copyTxt(sgpCopyTxt(pin.x, pin.rec), () => { view.sgpCopied = { id, at: Date.now() }; render(); setTimeout(render, 4200); }); return; }
+    const atR = pin && !pin.frozen ? pin.rec : el?.dataset?.at && (a === 'sgpCopy' || a === 'sgpDel') && cur.preds ? Object.values(cur.preds).find(x => x && +x.at === +el.dataset.at) : null; // (1.42: Copy legs of a stand-in from a newer reading)
     const r = atR || sgpComboRec(cur.data), sg = r?.sgp; if (!sgpUse(r) || !sg) return; // (1.42: the reading whose combos the game keeps)
     const now = Date.now(), live = !!cur.game && isLive(cur.game) && (!r.live || `${cur.game.awayTeamScore}-${cur.game.homeTeamScore}` !== `${r.live.away}-${r.live.home}` || String(cur.game.period) !== String(r.live.pnum ?? cur.game.period));
     const mom = live ? `${cur.game.awayTeamScore ?? 0}-${cur.game.homeTeamScore ?? 0}` : null, can = !!sg.prep && !(cur.game && playedOut(cur.game));
@@ -17969,7 +18047,40 @@ Answer with the JSON object described by the response format.`;
     const isSpread = t => whole(t) && /spread|handicap|run ?line|puck ?line/i.test(t.market), isTotal = t => whole(t) && /total|\bover\b|\bunder\b/i.test(t.market) && !/team total/i.test(t.market) && !(teamOf(t, nm) || sideIn(t.market, nm));
     const held = f => { let x = f.into; for (let i = 0; i < 4 && x && !TP.show.includes(x); i++) x = TP.folded.find(g => g.t === x)?.into || null; return x && TP.show.includes(x) ? x : null; }; // (the shown row a folded one went into, through a fold of a fold)
     const finOf = t => (cur.game && (isLive(cur.game) || playedOut(cur.game)) ? liveOf(t, false)?.done : null); // (1.29: ✓ / ✗ on a tile whenever its pick is settled — live too, as the cards and Top picks show it)
-    const W = winnerShown(r, TP), inWin = W && W.kind === 'row' ? W.t : null; // (1.28 final: the row the Winner tile shows — a + spread, a set handicap — is never shown again in the Spread tile beside it)
+    // (1.45, TOR @ GEN at 1-2 in the 75th: the Live view's tiles still said "coin flip · leans TOR", "GEN +1.5 89%", "Total: coin flip" — the
+    // reading's calls at 1-1, beside a board priced now.) In the Live view the tiles follow the game as the board does: the Winner tile the
+    // outcome likeliest now and its chance from the reading's own numbers, the Spread and Total tiles their pick's chance now (✓ / ✗ once
+    // settled) — what the reading said under each. The Pre-game view and a reading's own cards keep the tiles as read.
+    const LTL = boardOn(r) && !!cur.game && isLive(cur.game);
+    const W = winnerShown(r, TP), inWin = W && W.kind === 'row' && !LTL ? W.t : null; // (1.28 final: the row the Winner tile shows — a + spread, a set handicap — is never shown again in the Spread tile beside it)
+    const nowOf = t => { let st = null; try { st = liveOf(t, false, r); } catch { st = null; } return st && (st.done || Number.isFinite(st.p)) ? st : null; };
+    const liveTile = (k, words, t, c, flip = false) => { const st = nowOf(t); if (!st) return null; const pc = st.done ? null : Math.round(st.p * 100);
+      return tileHtml(k, `${stateMark(st.done)}${words}${pc != null ? ` <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span>` : ''}<div class="ts">${flip ? 'read as a coin flip' : `read at ${Math.round(+c)}%`}</div>`, st.done === 'won' ? 100 : st.done ? 0 : pc); };
+    const winLive = () => {
+      const sp = r.sport || cur.sport; if (!LTL || INDIVIDUAL.has(sp) || sp === 'golf') return null;
+      const pr = (s2, g, box) => { const k = tkOf(nm, s2); let st = null; try { st = trackPick({ market: 'Moneyline', pick: k, team: k, counts: 'score' }, false, r, g, box); } catch { st = null; } return st && Number.isFinite(st.p) ? { k, p: st.done === 'won' ? 1 : st.done ? 0 : st.p, done: st.done, share: st.share } : null; };
+      const A = pr('a', cur.game, cur.liveBox), H = pr('h', cur.game, cur.liveBox); if (!A || !H) return null;
+      const soc = sp === 'soccer', D = { k: null, p: soc ? Math.max(0, 1 - A.p - H.p) : 0 }, outs = soc ? [A, H, D] : [A, H];
+      // anchored to the reading's own chance for its winner, as each card's chance now is (liveOf / anchorLive): the gap between that chance and
+      // the tracker's at the reading's moment, carried on a probit scale and faded as the game runs — at the reading's moment the tile is what
+      // the reading said; the other outcomes share the rest as the tracker shares it
+      const ws = sideIn(String(p.winner?.team || ''), nm), W0 = ws === 'a' ? A : ws === 'h' ? H : soc && /draw|tie/i.test(String(p.winner?.team || '')) ? D : null, c = +p.winner?.win_probability / 100;
+      if (W0 && !A.done && !H.done && Number.isFinite(c) && c > 0 && c < 1) {
+        const A0 = pr('a', momentGame(r, cur.game), null), H0 = pr('h', momentGame(r, cur.game), null);
+        if (A0 && H0 && !A0.done && !H0.done) {
+          const p0 = W0 === A ? A0.p : W0 === H ? H0.p : Math.max(0, 1 - A0.p - H0.p), pn = W0.p, e = x => Math.min(0.9995, Math.max(0.0005, x));
+          const w = Math.sqrt(Math.min(1, Math.max(0, (W0 === D ? A : W0).share ?? 1))), band = w * Math.abs(c - p0);
+          const q = Math.max(0, Math.min(1, Math.min(pn + band, Math.max(pn - band, phi(zOf(e(pn)) + w * (zOf(e(c)) - zOf(e(p0))))))));
+          const rest = outs.filter(x => x !== W0), rs = rest.reduce((t, x) => t + x.p, 0);
+          for (const x of rest) x.p = rs > 0 ? (x.p / rs) * (1 - q) : (1 - q) / rest.length;
+          W0.p = q;
+        }
+      }
+      const top = outs.slice().sort((x, y) => y.p - x.p)[0], pc = Math.round(top.p * 100);
+      const was = W && W.kind === 'row' ? `${esc(ky(W.txt, r))} ${Math.round(W.c)}%` : W && W.kind === 'flip' ? `a coin flip, leaning ${W.draw ? 'to a draw' : esc(ky(W.lean, r))}` : `${esc(ky(p.winner?.team, r))} ${Math.round(+p.winner?.win_probability || 0)}%`;
+      const at = r.live ? ` at ${+r.live.away || 0}-${+r.live.home || 0}` : ' before the game';
+      return tileHtml('Winner', `${top.k ? esc(ky(top.k, r)) : 'A draw'} <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span><div class="ts">read${at}: ${was}</div>`, pc);
+    };
     const tile = (k, test) => {
       const rs = x => rsRow(x, false, r);
       const said = (mk, pk) => (k === 'Total' ? ynTile(mk, pk) : ynWords(mk, pk)) ?? pickShown(mk, pk); // (1.38: a total asked as yes / no shows as the side it is — "Under 5.5", never a bare "No"; review: the Total tile only — a spread asked as yes / no keeps its side)
@@ -17977,11 +18088,13 @@ Answer with the JSON object described by the response format.`;
         || TP.folded.find(f => f.why !== 'closing' && test(f.t) && !rs(f.t) && f.t !== inWin && rs(held(f)))?.t; // (1.29: the row it went into was settled while the reading was made — the next row of that bet, still open)
       // (1.28 review: its own row folded into another of the same bet — a moneyline's + handicap holding the spread's rung — the tile shows the row that holds it, never nothing; 1.29: never a row the score settled while the reading was made — rsRow)
       if (!t && inWin && (test(inWin) || TP.folded.some(f => f.why !== 'closing' && test(f.t) && held(f) === inWin))) return ''; // (that bet is the Winner tile's)
-      if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = finOf(t); return tileHtml(k, `${stateMark(fin)}${esc(ky(said(t.market, pk), r))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
-      return TP.hidden.some(test) ? tileHtml(k, '<span class="dim">coin flip</span>') : '';
+      if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = finOf(t); return (LTL && liveTile(k, esc(ky(said(t.market, pk), r)), t, c)) || tileHtml(k, `${stateMark(fin)}${esc(ky(said(t.market, pk), r))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
+      const hid = TP.hidden.find(test); // (1.45: in the Live view a coin flip as read says where it stands now)
+      return hid ? (LTL && liveTile(k, esc(ky(said(hid.market, hid.pick), r)), hid, hid.confidence, true)) || tileHtml(k, '<span class="dim">coin flip</span>') : '';
     };
+    const WL = LTL ? winLive() : null;
     const tiles = [
-      W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(finOf(W.t))}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
+      WL ? WL : W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(finOf(W.t))}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
         : W && W.kind === 'flip' ? tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`)
         : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && d ? stateMark((sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
       tile('Spread', isSpread), tile('Total', isTotal),
@@ -18839,7 +18952,9 @@ Answer with the JSON object described by the response format.`;
         if (v != null) t.at0 = v;
       }
       if (liveNow) stampRowsAt0(res.pred, data.stats, now, names); // …and each team_stats row (1.28: the Projections tab's live numbers count from there)
-      // 1) a confidence far above what its own projection supports comes down (Claude's own number is kept as against_own)
+      // 1) a confidence far above what its own projection supports comes down (Claude's own number is kept as against_own) — a team
+      // number's projection first taken from the reading's own team numbers (1.45: fitTeamPicks — one number for one thing)
+      try { fitTeamPicks(res.pred, names, sport); } catch (e) { noteOnce('Could not fit the team picks to the reading\'s team numbers', errLine(e)); }
       checkProps(res.pred);
       checkTeamStats(res.pred, T);
       // 2) the track record corrects what's left — but never lifts a pick past what its own projection supports
@@ -18847,8 +18962,8 @@ Answer with the JSON object described by the response format.`;
       const lvl = isLive(now) && endState(now, sport) === 'level', regM = (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0); // level at "End …": this reading is made for the overtime next
       const liveG = isLive(now), fracRaw = liveG ? (lvl && regM ? +((OT_MIN[sport] || PERIOD_MIN[sport] || 0) / regM).toFixed(4) : Math.max(0.0005, +fracLeftRaw(now, sport).toFixed(4))) : 1; // (never 0: a reading made at 0:00 must not read as a pre-game one)
       const halfScore = (() => { // the score at halftime, for tracking second-half picks made later in the game
-        const per = (data.stats?.gameBoxScore?.periods || []).filter(q => q.awayTeamScore != null && q.homeTeamScore != null), hp = (REG_PERIODS[sport] || 0) / 2;
-        if (Number.isInteger(hp) && hp >= 1 && +now.period > hp && per.length >= hp) return [per.slice(0, hp).reduce((x, q) => x + (+q.awayTeamScore || 0), 0), per.slice(0, hp).reduce((x, q) => x + (+q.homeTeamScore || 0), 0)];
+        const hp = (REG_PERIODS[sport] || 0) / 2, hs = Number.isInteger(hp) && hp >= 1 && +now.period > hp ? partsScore(data.stats?.gameBoxScore?.periods, hp, sport) : null; // (1.45: the rows by their place — partsScore)
+        if (hs && hs[0] <= (+now.awayTeamScore || 0) && hs[1] <= (+now.homeTeamScore || 0)) return hs; // (never above the score now)
         if (atHalf && Math.abs(frac - 0.5) < 0.08 && liveG) return [+now.awayTeamScore || 0, +now.homeTeamScore || 0];
         return prevIn && sameGame ? gameHalfScore() : null;
       })();
@@ -18970,6 +19085,7 @@ Answer with the JSON object described by the response format.`;
       let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
       const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
       if (savedOk && slotWas && slotWas.sgp && +slotWas.at !== +out.at) { try { sgpReplaced(`${target.sport}:${target.id}`, slotWas, out); } catch (e) { noteOnce('Your combos could not go with the new reading', errLine(e)); } } // (1.32 review: your combos of the reading replaced go with this one)
+      if (savedOk && out.sgp) { try { sgpPinDemon(`${target.sport}:${target.id}`, out); } catch (e) { noteOnce('The demon combo could not be kept', errLine(e)); } } // (1.45: the game's first demon combo is pinned — never changed after)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
       try { setTimeout(() => { try { edgeSend(out, ck + SLOT_KEYS[kind]); } catch (e) { noteOnce('Edge summary failed', errLine(e)); } }, 0); } catch { /* the reading stands without it */ }
       auditPred(out, data, now);

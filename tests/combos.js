@@ -120,12 +120,12 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   const tabsPre = await inRoot(p, r => [...r.querySelectorAll('button[data-tab]')].map(x => x.textContent));
   await tab(p, 'sgp'); await sleep(400);
   let C = await cards(p);
-  // (1.36) the demon combo on top, its flame a CSS animation behind its words — still under "reduce motion"
+  // (1.36) the demon combo on top, its flame a CSS animation behind its words — running under "reduce motion" too (1.45)
   const fire = await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); if (!d) return null; const cs = getComputedStyle(d, '::before'); return [cs.animationName, d.querySelector('.fire')?.textContent || '', /\p{Extended_Pictographic}/u.test(d.textContent), [...r.querySelectorAll('.best.sgp')].indexOf(d), cs.content]; });
   check('1.36: the demon combo first on the Combos tab, its flame running ("flame" behind its words), "Demon combo · N legs", no emoji', !!fire && fire[0] === 'flame' && /^Demon combo · \d+ legs$/.test(fire[1]) && !fire[2] && fire[3] === 0, fire);
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await sleep(100);
   const still = await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); return d ? getComputedStyle(d, '::before').animationName : null; });
-  check('…with "reduce motion" the flame stands still', still === 'none', still);
+  check('…with "reduce motion" the flame still runs (1.45: the user has reduce motion on and wants it animated)', still === 'flame', still);
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
   const best = C.filter(c => /^(Best \d|Moves together most)/.test(c.head));
   check('the Combos tab: 1–4 cards at your bar ("Best N" / "Moves together most"), its label counting them', best.length >= 1 && best.length <= 4 && tabsPre.includes(`Combos (${best.length})`), { heads: best.map(c => c.head.slice(0, 60)), tabs: tabsPre });
