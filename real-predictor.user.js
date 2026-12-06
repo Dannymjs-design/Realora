@@ -11533,10 +11533,6 @@ Answer with the JSON object described by the response format.`;
    *  two never drift apart. null when there is nothing to follow: not live or final, a one-on-one sport, no projected score, a bare 0:00,
    *  the game showing an earlier moment than the reading. o.stop(et, reg90): the caller's own early exit in soccer's extra time;
    *  o.noMore: "if nothing more is scored". */
-  /** 1.43 — each side's share of an overtime's scoring: its projected points against both sides', within OT_SPLIT of even (0.5 without a
-   *  projection). */
-  const OT_SPLIT = 0.06; // (a close call: an overtime is short, and the projection is a whole game's — basketball's margin moves far on a small share)
-  const otShare = pp => { const a = +pp?.away, h = +pp?.home; return a > 0 && h > 0 ? Math.max(0.5 - OT_SPLIT, Math.min(0.5 + OT_SPLIT, a / (a + h))) : 0.5; };
   function liveBase(rec, game, o = {}) {
     const sport = rec?.sport, pp = rec?.pred?.projected_points, end = endState(game, sport);
     if (!rec || !pp || !game || !(isLive(game) || end === 'final') || !sport || INDIVIDUAL.has(sport)) return null;
@@ -11560,11 +11556,7 @@ Answer with the JSON object described by the response format.`;
     const late = f0 < 0.1, moved = a !== a0 || h !== h0;
     let ra, rh;
     if (P0 === 9 && otNow) { const xl = xiLeft(game, sport), r = xiRuns(sport, game); ra = r * xl.a; rh = r * xl.h; } // (1.29: an extra inning, side by side — the top: the away side's half still to come, the home side's whole; the bottom: the home side's alone — each half-inning at the extra-inning rate, MLB's with its runner on 2nd)
-    else if ((late && moved) || otNext || otNow) { // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate
-      // (1.43, a gap 1.29 left: an overtime's plain rate is shared by the reading's own projected strength — the side it projected to score
-      //  more gets more of it, within OT_SPLIT of even — never the even 50/50 that made every overtime a coin flip; the late script stays even)
-      const T = (TYPICAL_TOTAL[sport] || 0) * fNow, sa = otNext || otNow ? otShare(pp) : 0.5; ra = T * sa; rh = T * (1 - sa);
-    }
+    else if ((late && moved) || otNext || otNow) { ra = rh = ((TYPICAL_TOTAL[sport] || 0) * fNow) / 2; } // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate
     else {
       ra = Math.max(0, +pp.away - a0) * k; rh = Math.max(0, +pp.home - h0) * k;
       if (late) { ra = Math.min(ra, Math.max(0, +pp.away - a)); rh = Math.min(rh, Math.max(0, +pp.home - h)); } // late on, a score the reading expected doesn't come twice
@@ -11574,10 +11566,6 @@ Answer with the JSON object described by the response format.`;
         if (h0 > 0 && +pp.home <= h0) rh = Math.max(rh, 0.5 * usual);
       }
     }
-    // (1.43, a gap 1.29 left) baseball's 9th once its top is over — Real's "Mid 9th" / "Bot 9th": the away side has no more runs to come in
-    // regulation and the home side its whole half-inning. The time left (Real's half-inning, or ESPN's outs) was shared evenly by both sides
-    // as a whole game's would be; the home side's own half is twice that share of its runs. A level end goes on to extra innings as before.
-    if (P0 === 9 && !otNow && !otNext && !settled && +game.period === 9 && /^(mid|bot)/i.test(String(game.periodName || '').trim())) { ra = 0; rh *= 2; }
     let size = null;
     if (sport === 'soccer' && !(late && moved)) { // game state, the shape of a match, red cards and (for a pre-game reading) the chances created so far
       const tb = cur.liveTeamBox, xg = id => teamStatValue(tb, id, [['xG']]), red = id => teamStatValue(tb, id, [['red']]) || 0, r0 = rec.reds || [0, 0], e0 = 1 - fNow;
@@ -12078,6 +12066,10 @@ Answer with the JSON object described by the response format.`;
       // (1.29 final review, round 3: the moneyline level from the 9th on, before extra innings — X there means exactly that state: its price
       //  and projection stay 1.28's, but its plain band is the rest of the inning, which a level game never ends on — "likely BOS 0", "BOS −1
       //  to 0" — so no band there, the whole 9th alike (as lvlNoBand in the other sports; a test of its cover would blink half-inning by half-inning))
+      // (1.43, a gap 1.29 left: once the 9th's top is over — Real's "Mid 9th" / "Bot 9th" — the moneyline too is priced from the game's own
+      //  outcomes (xiGame: the away side bats no more, the home side's half to its walk-off, extra innings), never the plain price that still
+      //  gave the away side runs it can no longer score; its band and projection from the same outcomes)
+      else if (X && !otNow && +game.period === 9 && /^(mid|bot)/i.test(String(game.periodName || '').trim())) { xo = true; p = xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0); fromX(); }
       else if (X && !otNow) spreadM = null;
       else spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
@@ -19328,7 +19320,7 @@ Answer with the JSON object described by the response format.`;
   const ELSE_TXT = 'This game is being read in another tab of Real — the reading shows here once that tab saves it.';
   /** 1.43 (a gap 1.28 left): another tab's background reader has this game under way (its bgRead mark 'reading', renewed each step and
    *  every minute of a long Claude call — fresh under BG_LEASE): opening it here waits for that reading instead of paying for a second. */
-  const bgElse = key => { const r = bgReadAll()[key]; return !!r && r.st === 'reading' && r.by !== TAB_ID && Date.now() - (+r.at || 0) < BG_LEASE; };
+  const bgElse = key => { const r = bgReadAll()[key]; if (!r || r.st !== 'reading' || r.by === TAB_ID) return false; if (Date.now() - (+r.at || 0) < BG_LEASE) return true; const l = bgLease(); return !!l && l.by === r.by && l.key === key && Date.now() - (+l.at || 0) < BG_LEASE; }; // (1.43 review: or that tab's lease on it, fresh)
   const BG_ELSE_TXT = 'This game is being read in the background in another tab of Real — the reading shows here once it is saved.';
   /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
   const listRun = key => (key && BGQ.run && BGQ.run.key === key && BGQ.run.src === 'pick' ? BGQ.run : null);
@@ -19448,6 +19440,7 @@ Answer with the JSON object described by the response format.`;
     const moved = !!s && s !== r.step;
     if (s) r.step = s;
     if (!bgLeaseTake(r.key, r.step, !r.claude && !r.heldWait)) { bgAbort('lease'); return; } // (waiting for the holds it reads nothing from Real: another tab's reviews needn't wait)
+    { const mk = bgReadAll()[r.key]; if (mk && mk.st === 'reading' && mk.by === TAB_ID && Date.now() - (+mk.at || 0) > 30000) bgMark(r.key, { st: 'reading' }); } // (1.43 review: the mark renewed through a long gathering — another tab waits on it, bgElse)
     if (bgStoppedGroup(r.group)) { bgAbort('stopped'); return; }
     if (r.src === 'pick') { const s = multiGet(String(r.group || '').replace(/^multi:/, '')); if (!s || s.stop || !s.games.some(g => g && `${g.sport}:${g.id}` === r.key)) { bgAbort('stopped'); return; } } // (1.33 review: a list stopped, deleted or edited without this game — in any tab)
     if (!r.claude && fgMarked(r.key)) { bgAbort('taken'); return; } // (1.28 final: the panel started reading it — in another tab: its gathering is the one kept)
