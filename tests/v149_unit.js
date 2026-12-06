@@ -347,6 +347,31 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     }
   }
 
+  {
+    // (e) the report after 1.48: "nfl: Daniel Bellinger Receiving Yards Under 23.5 — said 86%, the score and clock say ~52% (has 23, must
+    //     stay under 23.5 with ~31 min left (expected ~23.0))" — an in-game yards / points prop is held to the tracker's own price at the
+    //     reading's moment; a counted prop (priced from Claude's confidence there), one close to it, an Over below it, or pre-game: as before
+    const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
+    const S = load(['liveProps', 'cutTxt', 'cur'], { settings: { minConf: 60 } });
+    const pl = (teamId, first, last, stats) => ({ teamId, playerId: first + last, player: { firstName: first, lastName: last }, statValues: sv(stats) });
+    const game = { id: 19641, sport: 'nfl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 1, timeRemainingSeconds: 8, awayTeamScore: 0, homeTeamScore: 13, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' };
+    const box = [pl(1, 'Daniel', 'Bellinger', { rec: 3, reyds: 23, tgt: 4 }), pl(1, 'Terry', 'Mclaurin', { rec: 2, reyds: 30, tgt: 5 }), pl(1, 'Jayden', 'Daniels', { pyds: 120, ptd: 0 }), pl(2, 'Tony', 'Pollard', { car: 10, ruyds: 50 })];
+    const rec = { sport: 'nfl', names: { a: ['WAS', 'Commanders'], h: ['TEN', 'Titans'] }, live: { away: 0, home: 13, period: '2nd', pnum: 2, clock: '1:08' }, frac: 0.519, fracRaw: 0.519, pred: { projected_points: { away: 17, home: 24 } } };
+    const lend = fn => { const k = { liveBox: S.cur.liveBox, liveTeamBox: S.cur.liveTeamBox, liveInjuries: S.cur.liveInjuries, livePeriods: S.cur.livePeriods }; Object.assign(S.cur, { liveBox: box, livePeriods: [], liveTeamBox: [], liveInjuries: [], preds: {} }); try { return fn(); } finally { Object.assign(S.cur, k); } };
+    const props = [
+      { player: 'Daniel Bellinger', team: 'WAS', market: 'Receiving Yards', line: '23.5', pick: 'under', confidence: 86, projection: 23, range_low: 12, range_high: 38, at0: 23 },
+      { player: 'Terry Mclaurin', team: 'WAS', market: 'Receiving Yards', line: '64.5', pick: 'under', confidence: 72, projection: 58, range_low: 35, range_high: 85, at0: 30 },
+      { player: 'Daniel Bellinger', team: 'WAS', market: 'Receptions', line: '3.5', pick: 'under', confidence: 80, projection: 3.4, range_low: 2, range_high: 5, at0: 3 },
+      { player: 'Tony Pollard', team: 'TEN', market: 'Rushing Yards', line: '55.5', pick: 'over', confidence: 40, projection: 80, range_low: 55, range_high: 105, at0: 50 },
+    ];
+    const n = S.liveProps({ player_props: props }, rec, game, box, lend);
+    check('the report: Bellinger Receiving Yards Under 23.5 (86% on 23 yards with ~31 min left) is held to the live math (~52%), Claude\'s kept', props[0].confidence >= 45 && props[0].confidence <= 60 && props[0].against_own === 86 && props[0].cut?.why === 'live' && n === 1, [props[0].confidence, props[0].against_own, props[0].cut]);
+    check('…its card says so ("Lowered from 86% — the projection, the score and the clock support about …")', /Lowered from 86%<\/b> — the projection, the score and the clock support about \d+%/.test(S.cutTxt(props[0])), S.cutTxt(props[0]));
+    check('…a prop close to the live math, a counted prop, an Over under it: as Claude said', props[1].confidence === 72 && props[2].confidence === 80 && props[3].confidence === 40 && props.slice(1).every(x => x.cut == null), props.map(x => x.confidence));
+    const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    check('…readingSteps holds an in-game reading\'s props right after outProps (in-game only)', /outProps\(res\.pred[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(liveG\) \{ try \{ liveProps\(res\.pred, recNow, gameNow, data\.stats\?\.playerBoxScores, lend\)/.test(src));
+  }
+
   // ============ 5. the version ============
   {
     const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

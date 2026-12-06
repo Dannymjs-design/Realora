@@ -7846,6 +7846,30 @@ Answer with the JSON object described by the response format.`;
       }
     }
   }
+  /** 1.49 (the report after 1.48: "nfl: Daniel Bellinger Receiving Yards Under 23.5 — said 86%, the score and clock say ~52% (has 23, must
+   *  stay under 23.5 with ~31 min left (expected ~23.0))" — the in-game reading's own projection for him came to no more than he already
+   *  had, so its Under stayed at 86% with half the game to play; checkProps reads a projection as a whole game's and never sees what he has).
+   *  In-game: a prop of a number not counted one at a time (yards, points, passes… — counted props are priced from Claude's own confidence
+   *  there, so the two agree) is held to the tracker's own price at the reading's moment where Claude's is LIVE_PROP_GAP points or more above
+   *  it — the gap the problem log's "Confidence far from the live math" calls out. Never raised; a player out of the game is outProps';
+   *  a settled line dropSettled's. `cut` { why: 'live' } says so on the card; Claude's number kept as against_own. → the lines held. */
+  const LIVE_PROP_GAP = 25;
+  function liveProps(pred, rec, game, box, lend = fn => fn()) {
+    let n = 0;
+    for (const t of pred?.player_props || []) {
+      if (COUNT_STAT.test(String(t.market || '')) || t.out_now) continue;
+      for (const alt of [false, true]) {
+        if (alt && !(t.alt_line && +t.alt_confidence > 0)) continue;
+        const k = alt ? 'alt_confidence' : 'confidence', c = +t[k]; if (!(c > 0)) continue;
+        let st = null; try { st = lend(() => trackPick(alt ? { ...t, promoted: true } : t, true, rec, game, box)); } catch { st = null; }
+        if (!st || st.done || !Number.isFinite(st.p)) continue;
+        const sup = Math.max(3, Math.round(st.p * 100)); if (c - sup < LIVE_PROP_GAP) continue;
+        const ko = alt ? 'alt_against_own' : 'against_own'; if (t[ko] == null) t[ko] = Math.round(c);
+        t[alt ? 'alt_cut' : 'cut'] = { from: Math.round(c), sup, why: 'live' }; t[k] = sup; n++;
+      }
+    }
+    return n;
+  }
   /** How often a prop pick itself would have won in the player's last games on Real, like "9/10": an Under counts the games that
    *  stayed under the line, an Over the games above it, a "60+" rung the games at 60 or more. null when the logs can't say. */
   function pickHitRate(logs, market, shown, over) {
@@ -19869,6 +19893,9 @@ Answer with the JSON object described by the response format.`;
       //     he ends with, so its chance is the tracker's from there (the report's A. Cisse Points Under 13.5: said 64%, ~92% with him out);
       //     Claude's own number kept as against_own
       if (liveG) { try { outProps(res.pred, sport, recNow, gameNow, data.stats, lend); } catch (e) { noteOnce('Props of players out of the game could not be priced', errLine(e)); } }
+      // 2a') 1.49 — a yards / points prop far more sure than the score, the clock and what he already has support at this moment is held to
+      //      that (the report's Bellinger Receiving Yards Under 23.5: 86% on 23 yards with 31 minutes left, ~52%)
+      if (liveG) { try { liveProps(res.pred, recNow, gameNow, data.stats?.playerBoxScores, lend); } catch (e) { noteOnce('Props could not be held to the live math', errLine(e)); } }
       // 2b) 1.30 — earlier picks still at the bar keep their own lines; one that has won gets its next line (carryEarlier) — priced by this
       //     reading at its moment, before the last word below caps them like every pick
       let carried = null;
