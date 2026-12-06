@@ -7,7 +7,7 @@ const { load, check, done } = require('./_script');
 
 const T = 60;
 const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'onClick', 'settings', 'sgpLoad',
-  'sgpShown', 'sgpLegTxt', 'SGP_MINE_MAX', 'gradeSgp', 'sgpTally', 'sgpSuggest', 'sgpSimFor', 'sgpCombo', 'sgpDemon', 'sgpDemonOut', 'DEMON_FLOOR', 'DEMON_MAX', 'DEMON_MIN', 'betRelation',
+  'sgpShown', 'sgpLegTxt', 'isDemonRef', 'DEMON_TOP', 'SGP_MINE_MAX', 'gradeSgp', 'sgpTally', 'sgpSuggest', 'sgpSimFor', 'sgpCombo', 'sgpDemon', 'sgpDemonOut', 'DEMON_FLOOR', 'DEMON_MAX', 'DEMON_MIN', 'betRelation',
   'againstRel', 'sgpCardHtml', 'sgpTeaser', 'sgpLearn', 'sgpRecLine', 'sgpResHtml', 'CSS', 'slipItems', 'slipTogether', 'slipCopyTxt', 'slipHtml', 'headHtml', 'sgpPriceMine', 'oneIn',
   'SGP_KGRID', 'SGP_PAD', 'SGP_SURE', 'sgpPropsLine', 'pctTxt', 'settleOf', 'DEMON_TOP', 'sgpStoreKey'];
 const nets = [];
@@ -37,37 +37,16 @@ function screen(store = mkStore(), o = {}) {
 (async () => {
   // ── 1. the demon combo: made with every reading, beside the suggestions, never in them ───────────────────────────────────────────
   {
+    // (1.40: demon LINES — harder lines of the picks at your bar, never the lines themselves; tests/v140_unit.js checks them in full)
     for (const [sp, b] of Object.entries(built)) {
       const D = b.out.demon || [], leg = r => b.out.leg[r];
-      check(`${sp}: the demon combo is made (w 'demon', id "d:…", ${S0.DEMON_MIN}–${S0.DEMON_MAX} legs, together ${S0.DEMON_FLOOR}%+, lift ≥ 1, every leg at the bar and under ${S0.SGP_SURE}%)`,
-        D.length >= 1 && D.every(x => x.w === 'demon' && /^d:/.test(x.id) && x.size === x.legs.length && x.size >= S0.DEMON_MIN && x.size <= S0.DEMON_MAX && x.c >= S0.DEMON_FLOOR && x.lift >= 1 && x.legs.every(r => leg(r) && leg(r).c >= T && leg(r).c < S0.SGP_SURE)),
+      check(`${sp}: the demon combo is made (w 'demon', id "d:…", ${S0.DEMON_MIN}–${S0.DEMON_MAX} demon lines, together ${S0.DEMON_FLOOR}%+ and under ${S0.DEMON_TOP}%, lift ≥ 1, every leg a demon line under the bar)`,
+        D.length >= 1 && D.every(x => x.w === 'demon' && /^d:/.test(x.id) && x.size === x.legs.length && x.size >= S0.DEMON_MIN && x.size <= S0.DEMON_MAX && x.c >= S0.DEMON_FLOOR && x.c < S0.DEMON_TOP && x.lift >= 1 && x.legs.every(r => S0.isDemonRef(r) && leg(r) && leg(r).c < T)),
         D.map(x => `${x.id} ${x.size} ${x.c}% ×${x.lift}`));
       check(`${sp}: …its chance is the reading's own simulation of those legs; the all-legs one first, the Yes-side one (y 1) after it when it differs; no κ grid (never fitted)`,
         D.every(x => { const sim = S0.sgpSimFor(b.saved), f = S0.sgpCombo(sim, x.legs); return f && f.c === x.c && x.kg === null; }) && (D.length < 2 || (D[1].y === 1 && D[0].id !== D[1].id)), D.map(x => [x.c, x.y]));
-      check(`${sp}: …never among the suggestions (≤ 8, at most 4 legs — 1.32's list as it was)`, !(b.out.list || []).some(x => x.w === 'demon' || /^d:/.test(x.id)) && b.out.list.length <= 8 && b.out.list.every(x => x.size <= 4));
+      check(`${sp}: …never among the suggestions (≤ 8, at most 4 legs — 1.32's list as it was)`, !(b.out.list || []).some(x => x.w === 'demon' || /^d:/.test(x.id) || x.legs.some(S0.isDemonRef)) && b.out.list.length <= 8 && b.out.list.every(x => x.size <= 4));
     }
-    const b = built.nba, sim = S0.sgpSimFor(b.saved), out = b.out;
-    const cands = out.ok.filter(r => out.leg[r].c < S0.SGP_SURE && out.leg[r].c >= T).sort((x, y) => out.leg[y].c - out.leg[x].c).slice(0, 40);
-    check('the suggestions with the demon searched are exactly the suggestions without it', JSON.stringify(S0.sgpSuggest(cands, sim, T)) === JSON.stringify(S0.sgpSuggest(cands, sim, T, {})));
-    // an exhaustive check on six legs (every 4 fits the beam): the most legs grown a leg at a time under the rules, 10%+, the likeliest of them
-    const six = cands.slice(0, 6), dem = {}; S0.sgpSuggest(six, sim, T, dem);
-    const L = r => sim.legs.get(r), compat = (x, y) => { const a = L(x), c = L(y); if (a.q === c.q || (a.v === c.v && a.dir === c.dir)) return false; let rr = null; try { rr = S0.betRelation(a.b, c.b); } catch { rr = null; } return !S0.againstRel(rr); };
-    const ok = refs => { const x = S0.sgpCombo(sim, refs); return x && x.p > 0 && x.lift >= 1 && x.cond < S0.SGP_PAD ? x : null; };
-    const subsets = (arr, k) => (k === 0 ? [[]] : arr.length < k ? [] : [...subsets(arr.slice(1), k - 1).map(s => [arr[0], ...s]), ...subsets(arr.slice(1), k)]);
-    const valid = new Map(); let best = null;
-    for (let n = 2; n <= 6; n++) for (const s of subsets(six, n)) {
-      if (!s.every((r, i) => s.slice(i + 1).every(q => compat(r, q)))) continue;
-      const x = ok(s); if (!x) continue;
-      if (n >= 3 && !s.some(r => valid.has(s.filter(q => q !== r).slice().sort().join('+')))) continue; // (grown from a combo that kept the rules)
-      if (n >= 5 && x.c < S0.DEMON_FLOOR) continue;
-      valid.set(s.slice().sort().join('+'), x);
-      if (n >= S0.DEMON_MIN && x.c >= S0.DEMON_FLOOR && (!best || n > best.n || (n === best.n && (x.c > best.x.c || (x.c === best.x.c && x.lift > best.x.lift))))) best = { n, s, x };
-    }
-    // (1.36 review: and a long shot — under DEMON_TOP% — the likeliest of the most legs that is; none when the most legs come in more often)
-    const atMost = best ? [...valid.entries()].filter(([k, x]) => k.split('+').length === best.n && x.c >= S0.DEMON_FLOOR).map(([, x]) => x).sort((a, b) => b.c - a.c || b.lift - a.lift) : [], exp = atMost.find(x => x.c < S0.DEMON_TOP) || null;
-    check('…on six legs, checked every way: the demon is the most legs grown under the rules and still 10%+, the likeliest of them under 50%', exp ? !!dem.all && dem.all.legs.length === best.n && dem.all.c === exp.c : !dem.all, [dem.all && dem.all.legs, best && best.s, exp && exp.c]);
-    const few = cands.slice(0, 4), d3 = {}; S0.sgpSuggest(few, sim, T, d3);
-    check('…four lines at the bar: no demon (it needs five — more legs than any suggestion)', !d3.all && !d3.yes);
   }
 
   // ── 2. on the panel: the Combos tab's fire card, the teaser's line, Build from this, Copy legs ─────────────────────────────────────
@@ -89,14 +68,15 @@ function screen(store = mkStore(), o = {}) {
 
   // ── 3. graded apart, never in κ; Results and 📈 ────────────────────────────────────────────────────────────────────────────────────
   {
+    // (1.40: a demon slip is in no record — its hits counted, never its misses; tests/v140_unit.js §2)
     const t = S0.sgpTally({ rows: [{ id: 'd:a+b+c+d', w: 'demon', n: 4, refs: ['T1', 'T2', 'T3', 'T4'], c: 14, ind: 6, kg: null, done: 'won', legs: ['won', 'won', 'won', 'won'] }, { id: 'a+b', w: 'best', n: 2, refs: ['T1', 'T2'], c: 64, ind: 60, kg: [64, 64, 64, 64, 64, 64, 64], done: 'lost', legs: ['won', 'lost'] }] });
-    check('the tally keeps the demon apart: demon 1-0, the panel\'s at your bar 0-1', t.demon.w === 1 && t.demon.l === 0 && t.sug.w === 0 && t.sug.l === 1, t);
+    check('the tally keeps the demon apart: a hit, the panel\'s at your bar 0-1', t.demon.hit === 1 && t.sug.w === 0 && t.sug.l === 1, t);
     const h = strip(S0.sgpResHtml(t, PRE));
-    check('…Results: "demon 1-0" beside the panel\'s record, its row headed Demon', /the panel's 0-1 at your bar .*· demon 1-0/.test(h) && /✓ Demon · 4 legs/.test(h), h);
+    check('…Results: "demon slips: 1 hit (misses not counted)" beside the panel\'s record, its row headed Demon', /the panel's 0-1 at your bar .*· demon slips: 1 hit \(misses not counted\)/.test(h) && /✓ Demon · 4 legs · not in the record/.test(h), h);
     check('…a tally made before 1.36 (no demon) still draws', (() => { try { const o = deep(t); delete o.demon; return typeof S0.sgpResHtml(o, PRE) === 'string'; } catch { return false; } })());
     const Ld = {}; S0.sgpLearn(Ld, { rows: [{ id: 'd:x', w: 'demon', n: 6, refs: [], c: 12, ind: 3, kg: [12, 12, 12, 12, 12, 12, 12], done: 'lost', legs: [] }], live: false }, 'pre', null);
-    check('the learner: the demon its own record (demon 0-1), never the panel\'s pre-game record and never the κ fit', Ld.sgp.demon && Ld.sgp.demon.l === 1 && !Ld.sgp.pre && !(Ld.sgp.kll && Ld.sgp.kll.pre), Ld.sgp);
-    check('…📈 says it: "demon combos 0-1 (said 12% on average — long shots by design)"', /demon combos 0-1 \(said 12% on average — long shots by design\)/.test(S0.sgpRecLine(Ld)), S0.sgpRecLine(Ld));
+    check('the learner: a demon miss counted nowhere — never the panel\'s pre-game record, never the κ fit', !(Ld.sgp && Ld.sgp.demon && Ld.sgp.demon.hit) && !(Ld.sgp && Ld.sgp.pre) && !(Ld.sgp && Ld.sgp.kll && Ld.sgp.kll.pre), Ld.sgp);
+    check('…📈 says nothing of it', !/demon/.test(S0.sgpRecLine(Ld) || ''), S0.sgpRecLine(Ld));
   }
 
   // ── 4. the fire: one keyframes, stopped under "reduce motion", only while the combo is open ─────────────────────────────────────────
@@ -159,14 +139,13 @@ function screen(store = mkStore(), o = {}) {
 
   // ── 6. the review's findings ───────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    // the demon: more legs than any suggestion and a long shot — never one of the 4-leg suggestions shown and graded twice (soccer at half
-    // time at the default bar, NBA / soccer at 83, MLB at 65 made one), never "about 1 in 2" for a 69% chance
+    // the demon: never a suggestion's legs and a long shot (1.40: demon lines, 2+ of them — tests/v140_unit.js §1)
     const bad = [], seen = { n: 0 };
     for (const sp of Object.keys(FX)) for (const fl of [null, 0.5]) for (const T2 of [55, 60, 65, 75, 83]) {
       const b = build(S0, fl == null ? moment(FX[sp]()) : moment(FX[sp](), fl), { T: T2 }), sugs = new Set((b.out.list || []).map(x => x.legs.slice().sort().join('+')));
-      for (const d of b.out.demon || []) { seen.n++; if (d.size <= 4 || d.legs.length <= 4 || d.c >= S0.DEMON_TOP || d.c < S0.DEMON_FLOOR || sugs.has(d.legs.slice().sort().join('+'))) bad.push(`${sp} ${fl ?? 'pre'} bar ${T2}: ${d.size} legs ${d.c}%`); }
+      for (const d of b.out.demon || []) { seen.n++; if (d.legs.length < S0.DEMON_MIN || d.c >= S0.DEMON_TOP || d.c < S0.DEMON_FLOOR || sugs.has(d.legs.slice().sort().join('+')) || !d.legs.every(S0.isDemonRef)) bad.push(`${sp} ${fl ?? 'pre'} bar ${T2}: ${d.size} legs ${d.c}%`); }
     }
-    check(`the demon is 5+ legs, under ${S0.DEMON_TOP}% and never a suggestion's legs — every fixture, pre-game and at half time, bars 55 to 83 (${seen.n} demons)`, !bad.length && seen.n > 0, bad);
+    check(`the demon is demon lines, under ${S0.DEMON_TOP}% and never a suggestion's legs — every fixture, pre-game and at half time, bars 55 to 83 (${seen.n} demons)`, !bad.length && seen.n > 0, bad);
     check('…"about 1 in N" only for a long shot (none at 50%+)', S0.oneIn(69) === '' && S0.oneIn(50) === '' && S0.oneIn(25) === 'about 1 in 4');
     // the demon's edge: orange only while open — settled, the won / lost edge every combo card shows
     const css = S0.CSS;

@@ -75,7 +75,9 @@ const deep = x => JSON.parse(JSON.stringify(x));
       // (1.37 changed GRADE_SYSTEM / GRADE_SCHEMA — the chat after a miss, Real's soccer columns — and READING_SYSTEM — its new sections — on
       // purpose: once main holds 1.37 they are compared again; the check above keeps every word of the combos out of all three)
       const v37 = /function reviewChat/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')), mainHas = /function reviewChat/.test(base);
-      const keys = ['PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : ['GRADE_SYSTEM', 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) ? ['READING_SYSTEM'] : [])];
+      // (1.40 changed PICKS_SYSTEM's EARLIER PICKS on purpose — a next line after a win toned down; once main holds 1.40 it is compared again)
+      const v40 = /const NEXT_CUT = /.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/const NEXT_CUT = /.test(base);
+      const keys = [...(v40 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : ['GRADE_SYSTEM', 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) ? ['READING_SYSTEM'] : [])];
       check(`the prompts and their schemas are byte for byte main's (${keys.join(', ')})`, keys.every(same), keys.filter(k => !same(k)));
     }
   }
