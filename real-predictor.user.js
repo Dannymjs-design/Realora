@@ -21090,7 +21090,7 @@ Answer with the JSON object described by the response format.`;
   const slateBusy = new Map();
   async function bgSlate(sport, day, ttl = SLATE_TTL) {
     const k = `slate:${sport}:${day}`, c = gv(k, null);
-    if (c && typeof c === 'object' && Date.now() - (+c.at || 0) < (typeof ttl === 'function' ? ttl(c.games) : ttl)) return Array.isArray(c.games) ? c.games : null; // (1.49 review: learning mode keeps another sport's list longer — ttl(games))
+    if (c && typeof c === 'object' && Date.now() - (+c.at || 0) < (typeof ttl === 'function' ? ttl(c.games, day, +c.at || 0) : ttl)) return Array.isArray(c.games) ? c.games : null; // (1.49 review: learning mode keeps another sport's list longer — ttl(games))
     if (slateBusy.has(k)) return slateBusy.get(k);
     const p = (async () => {
       let j = null;
@@ -21325,7 +21325,7 @@ Answer with the JSON object described by the response format.`;
     const now = Date.now(), days = bgDays(now), day0 = localDay(now), sports = [], own = new Set(bgSports());
     // (1.49 review: a sport you haven't read is asked less often — its list kept LEARN_SLATE_TTL, and one with no game still to come — an
     //  empty one, off-season — for the rest of its day: every sport's list every 20 minutes was ten times 1.48's requests)
-    const learnTtl = g => (!Array.isArray(g) ? SLATE_TTL : g.some(x => +x.start - Date.now() >= 20 * 60000 && !isEnded(x)) ? LEARN_SLATE_TTL : Infinity);
+    const learnTtl = (g, day, at) => (!Array.isArray(g) ? SLATE_TTL : g.some(x => +x.start - Date.now() >= 20 * 60000 && !isEnded(x)) || day > easternDay(at) ? LEARN_SLATE_TTL : Infinity); // (a list read before its own day — tomorrow's, after 9 PM ET — kept 2 hours, never all of that day: games added later are seen)
     for (const sport of learnSports()) {
       const x = { sport, graded: +getLearn(sport).games || 0, done: +lb.sp[sport] || 0, starts: [], rem: [], cands: [] }, seen = new Set();
       for (const day of days) for (const g of (await bgSlate(sport, day, own.has(sport) ? SLATE_TTL : learnTtl)) || []) {
