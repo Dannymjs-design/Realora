@@ -2379,7 +2379,7 @@
   function startGoalie(full, tid) {
     const all = (full?.playerBoxScores || []).filter(b => b.teamId === tid && isGoalie(b)).map(b => { const m = statMap(b.statValues), sv = parseStat(m['sv/s']); return { b, id: pidOf(b), toi: toMin(m.toi) || +b.minutes || 0, sv, ga: sv && sv[1] != null ? Math.max(0, sv[1] - sv[0]) : null }; }).sort((x, y) => y.toi - x.toi);
     const on = all.filter(x => x.toi > 0);
-    if (on.length < 2) return all[0] ? { ...all[0], pulled: false } : null;
+    if (on.length < 2) { const top = all.slice().sort((x, y) => y.toi - x.toi)[0]; return top ? { ...top, pulled: false } : null; } // (the one who played — a backup listed first with no ice time is never the starter)
     return { ...on.slice().sort((x, y) => (y.ga ?? -1) - (x.ga ?? -1) || x.toi - y.toi)[0], pulled: true };
   }
 
