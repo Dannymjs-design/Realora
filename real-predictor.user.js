@@ -10972,8 +10972,10 @@ Answer with the JSON object described by the response format.`;
     }
     // (1.39, from the report after 1.38 — "Hits (own line)" at 0-0 in the 1st, "no box column for the market" with hits among the player's
     // labels: Real's box shows a count with nothing in it yet as a dash or a blank. In a count the column is there for, beside other numbers
-    // of his it can read, that is none — 0; a column he has no row for, or a row with nothing readable at all, stays unread.)
-    const blank = x => x == null || /^-*$/.test(String(x).trim()), count = COUNT_STAT.test(mk), any = Object.values(m).some(x => !blank(x) && parseStat(x));
+    // of his it can read, that is none — 0; a column he has no row for, or a row with nothing readable at all, stays unread. Review: only once he
+    // has been on — minutes or ice time above 0, as gradePlayerProj reads it; a player listed who never played, a dash in every column, stays
+    // unread and is left to the review's void.)
+    const blank = x => x == null || /^-*$/.test(String(x).trim()), count = COUNT_STAT.test(mk), onFor = k => { const v = String(m[k] ?? '').trim(), q = /^(\d+):(\d{2})$/.exec(v); return (q ? +q[1] * 60 + +q[2] : parseFloat(v)) > 0; }, any = ['min', 'toi'].some(k => k in m && onFor(k)) && Object.values(m).some(x => !blank(x) && parseStat(x));
     for (const [re, alts] of PROP_STATS) {
       if (!re.test(mk)) continue;
       for (const labels of alts) {
@@ -11587,8 +11589,11 @@ Answer with the JSON object described by the response format.`;
     const s = String(shown || '');
     if (/^(yes|no)\b/i.test(s)) return s;
     const m = /^(.*?\S)\s*(?:[-–—:,]\s*|\(\s*)(yes|no)\s*\)?\s*$/i.exec(s);
-    return m && /\b(?:decided by|winning margin|margin of victory|margin)\b/i.test(m[1]) ? `${m[2]} ${m[1]}` : s;
+    return m && /\b(?:decided by|winning margin|margin of victory|margin)\b/i.test(m[1]) && !MARGIN_COMBO.test(m[1]) ? `${m[2]} ${m[1]}` : s;
   }
+  /** (1.39 review) A margin question joined to another ("Winning margin 6+ & Over 140.5", "Decided by 10 or more and BTTS"): the margin alone
+   *  never settles it — left to the review, the answer before it or after it. ("6 or over" is the margin's own words, not a total.) */
+  const MARGIN_COMBO = /&|\b(?:and|plus|btts|both teams)\b|(?<!\bor\s)\b(?:over|under)\s*[+-]?\d/i;
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;
@@ -11674,7 +11679,7 @@ Answer with the JSON object described by the response format.`;
       const mm0 = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)(?!\s*(?:scores?|tds?|touchdowns?|possessions?|field goals?|fgs?|baskets?|threes?|sets?|games?|innings?|rounds?|frames?|maps?|tries|corners?|cards?|shots?|hits?|strikeouts?|ks|laps?|wickets?)\b)/i.exec(both), shownM = ynLast(shown), ynm = /^(yes|no)\b/i.exec(shownM);
       const rest = ynm ? shownM.slice(ynm[0].length) : '', own = mm0 && NUM_RE.exec(rest), leOf = x => /fewer|less|under/i.test(x[2]), flip = !!own && leOf(own) !== leOf(mm0), mm = own || mm0; /* (a safer line carries its own number: it wins over the market's; one pointing the other way — "No (6+)" on "5 or fewer" — is the outcome the pick backs: a Yes to it) */
       const isKey = !!ynm && [...(names?.a || []), ...(names?.h || [])].includes(ynm[1]); /* ("NO 13+" is New Orleans' key, never the answer No) */
-      if (mm && ynm && !isKey && !side(mk) && !side(rest) && !(teamOf(t, names) && !/\bdecided by\b/.test(both)) && !countsOf(t) && (String(t.counts || '').toLowerCase().trim() !== 'other' || /\b(decided by|(?:win|winning|final|victory) margin|margin of victory)\b/.test(both)) && !teamStatAlts(mk) && !/\b(paint|fast[- ]?break|second[- ]chance|bench|points? off|three-points?|3-points?|free[- ]throws?|blocks?|shots?|hits?|face-?offs?|saves?|takeaways?|giveaways?|(?<!\b(?:one|two|three|single|\d+\+?)[\s-]?)possession|errors?|yards?|first downs?|turnovers?)\b/.test(both) && [...both.matchAll(/(?:^|[^\w-])(\w[\w-]*)\s+margin\b/g)].every(w => /^(the|a|game|full|full-game|match|final|live|win|winning|victory|points?|goals?|runs?|score|overall|total|absolute|team|either)$/.test(w[1])) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
+      if (mm && ynm && !isKey && !MARGIN_COMBO.test(both) && !side(mk) && !side(rest) && !(teamOf(t, names) && !/\bdecided by\b/.test(both)) && !countsOf(t) && (String(t.counts || '').toLowerCase().trim() !== 'other' || /\b(decided by|(?:win|winning|final|victory) margin|margin of victory)\b/.test(both)) && !teamStatAlts(mk) && !/\b(paint|fast[- ]?break|second[- ]chance|bench|points? off|three-points?|3-points?|free[- ]throws?|blocks?|shots?|hits?|face-?offs?|saves?|takeaways?|giveaways?|(?<!\b(?:one|two|three|single|\d+\+?)[\s-]?)possession|errors?|yards?|first downs?|turnovers?)\b/.test(both) && [...both.matchAll(/(?:^|[^\w-])(\w[\w-]*)\s+margin\b/g)].every(w => /^(the|a|game|full|full-game|match|final|live|win|winning|victory|points?|goals?|runs?|score|overall|total|absolute|team|either)$/.test(w[1])) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
         const le = /fewer|less|under/i.test(mm[2]), n = le ? Math.floor(+mm[1]) : Math.ceil(+mm[1]), yes = flip || /^yes/i.test(ynm[1]), m0 = a - h;
         const hit = d => (le ? Math.abs(d) <= n : Math.abs(d) >= n);
         const apart = `${m0 === 0 ? 'level' : `${Math.abs(m0)} apart`}`, needs = yes ? (le ? `${n} or fewer` : `${n}+`) : le ? `${n + 1}+` : n > 1 ? `${n - 1} or fewer` : 'level';
@@ -11875,7 +11880,7 @@ Answer with the JSON object described by the response format.`;
       return res(p, isOver ? `${tag}${sofar} ${lab1(sofar)} so far, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${sofar} ${lab1(sofar)} so far, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
         { kind: 'count', src: 'box', have: sofar, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${sofar} ${lab1(sofar)} so far`, needTxt: isOver ? `needs ${need} more` : `room for ${need - 1} more`, spread: spreadT, line: L, dir: isOver ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) });
     }
-    if (/both teams to score|\bbtts\b/.test(both) && !/\b(over|under)\b/i.test(shown)) { // both teams to score: yes / no
+    if (/both teams to score|\bbtts\b/.test(both) && !/\b(over|under)\b/i.test(shown) && !/&|\b(?:and|plus)\b|\bdecided by\b|\bmargin\b|\bto win\b|\bwinner\b/.test(both)) { // both teams to score: yes / no (1.39 review: never one joined to another question — "Decided by 10 or more and BTTS" — which it alone can't settle)
       const yes = !/\bno\b/i.test(shown);
       if (wa >= 1 && wh >= 1) return { p: yes ? 1 : 0, txt: `${tag}both have scored`, done: yes ? 'won' : 'lost' };
       if (ended) return { p: yes ? 0 : 1, txt: `${tag}not both scored`, done: yes ? 'lost' : 'won' };
@@ -14501,8 +14506,10 @@ Answer with the JSON object described by the response format.`;
     const sport = r?.sport || cur.sport, k = isProp ? 'props' : 'team', gv = genRows(r, isProp), max = GEN_SHOW[k], all = view.genAll.has(k) || !!findQ;
     const items = [...rows.map((t, i) => ({ t, ref: sgpRefOf(t, r, from), gen: false, i })), ...(all ? gv : gv.slice(0, max)).map((x, i) => ({ ...x, gen: true, i: 1000 + i }))];
     items.sort((a, b) => shownConf(b.t) - shownConf(a.t) || a.i - b.i);
-    const heads = !isProp && !findQ ? sameFold(items, x => x.t, () => r) : items; // (1.39: the same call under its strongest card — every row flat while the find box searches)
-    const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, `same|${r?.at ?? ''}|${callKey(x.call)}`, r, rowOf)));
+    const onG = !!cur.game && (isLive(cur.game) || playedOut(cur.game)), doneOf = onG ? x => liveOf(x.t, false)?.done || pickState(x.t, cur.game, !!x.t.promoted) : null; // (review: settled lines stand alone — teamRow's own ✓ / ✗)
+    const heads = !isProp && !findQ ? sameFold(items, x => x.t, () => r, doneOf) : items; // (1.39: the same call under its strongest card — every row flat while the find box searches)
+    const fid = y => `same|${r?.at ?? ''}|${y.gen ? 'g' : 'c'}|${y.t.market}|${y.t.promoted ? y.t.alt_pick : y.t.pick}`; // (review: each card's own key — the fold stays open whichever of its cards heads it)
+    const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, sameKeys(x, fid), r, rowOf)));
     return (heads.length ? groupHtml(heads, isProp, sport, rowOf) : '')
       + (gv.length > max && !findQ ? `<button class="lnk" data-act="genall" data-k="${k}" aria-expanded="${all}">${all ? 'Show fewer' : `and ${gv.length - max} more lines from this reading's numbers`}</button>` : '');
   }
@@ -14610,12 +14617,12 @@ Answer with the JSON object described by the response format.`;
   function lbHtml(isProp, head = null) {
     const B = lbBuild(isProp), sport = cur.data?.sport || cur.sport, k = isProp ? 'props' : 'team', names = namesOf(cur.data);
     const FQ = findQ, show0 = FQ ? B.show.filter(x => fk(x.t, isProp, x.rec, x.pct)) : B.show, all = view.lbAll?.has(k) || !!FQ;
-    const show = !isProp && !FQ ? sameFold(show0, x => x.t, x => x.rec) : show0, list = all ? show : show.slice(0, LB_SHOW[k]); // (1.39: the same call under the line with the best chance now — every line flat while the find box searches)
+    const show = !isProp && !FQ ? sameFold(show0, x => x.t, x => x.rec, x => !x.asRead && x.st?.done) : show0, list = all ? show : show.slice(0, LB_SHOW[k]); // (1.39: the same call under the line with the best chance now — every line flat while the find box searches)
     const seen = lbSeen.get(cur.key) || new Map(); for (const x of list) for (const y of [x, ...(x.same || [])]) seen.set(y.q, y.k); lbSeen.set(cur.key, seen); if (lbSeen.size > 30) lbSeen.delete(lbSeen.keys().next().value);
     lbLive = []; let n = 0;
     const hits = B.hit.length ? `<div class="lbhit"><span class="h">Hit · ${B.hit.length}</span>${B.hit.map(x => `<span class="hc" data-fl="${esc(`hit|${x.k}`)}">✓ ${esc(lbLineTxt(x))}</span>`).join('')}</div>` : '';
     const fin = !!cur.game && playedOut(cur.game);
-    const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, `samelb|${cur.key}|${callKey(x.call)}`, x.rec, lbRow));
+    const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, sameKeys(x, y => `samelb|${cur.key}|${y.q}`), x.rec, lbRow)); // (review: by its lines' questions — the head, the best chance now, can change)
     const rows = list.length ? groupHtml(list, isProp, sport, lbRow) : FQ || fin ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now${B.drop.length ? ' — the ones that fell under it are below' : ''}.</div>`;
     const heldL = FQ ? B.held.filter(x => fk(x.t, isProp, x.rec, x.pct)) : B.held;
     const held = heldL.length ? `<div class="lbdrop"><div class="dim small">The other side, picked earlier · ${heldL.length} <span class="dim">— a newer reading went the other way; still tracked</span></div>${heldL.map(x => `<div class="wrow" data-fl="${esc(`held|${x.k}`)}"><b>${esc(lbLineTxt(x))}</b> <span class="dim small">${x.asRead ? `as read ${x.c}%` : `now <span class="${confClass(x.pct)}">${x.pct}%</span> · read ${x.c}%`} · ${esc(x.rec === cur.preds?.pre ? (x.rec.live ? 'first look' : 'pre-game') : `${readingName(x.rec)} reading`)}</span></div>`).join('')}</div>` : '';
@@ -14832,17 +14839,18 @@ Answer with the JSON object described by the response format.`;
       if (!t.promoted && !rsLine(t, isProp, false, rec)) all.push({ k, t, isProp, alt: false, c: +t.confidence }); // (1.29: never a line the score settled while the reading was made — readSettled; rec: the reading, so a mark a score taken back has undone is let go)
       if ((isProp ? t.alt_line : t.alt_pick) && +t.alt_confidence > 0 && !weak(t.alt_flip) && !rsLine(t, isProp, true, rec)) all.push({ k, t, isProp, alt: true, c: +t.alt_confidence });
     }
-    const seen = new Set(), top = [], calls = [];
+    const seen = new Set(), top = [], calls = [], onG = byCall && !!cur.game && (isLive(cur.game) || playedOut(cur.game));
     for (const x of all.filter(x => Number.isFinite(x.c) && x.c < 97 && x.c >= minConf()).sort((a, b) => b.c - a.c)) {
       if (seen.has(x.k)) continue; seen.add(x.k);
       // (1.39) one pick a call — on the panel's Top picks only (byCall; the board across games ranks as before): a team pick that needs what
-      // a stronger one above needs (a low-scoring game, a side, plenty of a team number — callFits) is counted on that one ("2 more on Team
-      // picks need … too") and the next call takes its place
-      let c = null; if (byCall && !x.isProp) { try { c = callOf({ ...x.t, promoted: x.alt }, rec); } catch { c = null; } }
+      // a stronger one above needs (a low-scoring game, a side, plenty of a team number — callFits) is counted on that one ("2 more picks need
+      // … too": each needs what it needs — no claim that they win or lose together, which the cards' folds make and hold every pick in them to)
+      // and the next call takes its place; a settled pick is never counted on, nor counts others (review)
+      let c = null; if (byCall && !x.isProp) { try { c = onG && liveOf({ ...x.t, promoted: x.alt }, false, rec)?.done ? null : callOf({ ...x.t, promoted: x.alt }, rec); } catch { c = null; } }
       const h = c ? calls.find(y => callFits(y.call, c)) : null;
-      if (h) { h.same = (h.same || 0) + 1; if (c.close) h.call.cl = true; continue; }
+      if (h) { h.same = (h.same || 0) + 1; h.calls.push(c); h.call.cl = h.calls.every(z => z.close); continue; }
       if (top.length >= max) continue;
-      if (c) { x.call = { ...c }; calls.push(x); }
+      if (c) { x.call = { ...c, cl: !!c.close }; x.calls = [c]; calls.push(x); }
       top.push(x);
     }
     return top;
@@ -14909,13 +14917,30 @@ Answer with the JSON object described by the response format.`;
     const sport = rec?.sport || cur.sport;
     if (!t || t.player || INDIVIDUAL.has(sport)) return null;
     const names = namesOf(rec), alt = !!t.promoted;
-    let b = alt ? t.alt_bet : t.bet;
+    let pk = String((alt ? t.alt_pick : t.pick) || '').trim(), b = alt ? t.alt_bet : t.bet;
     if (b === undefined) { try { b = betOf(t, false, alt, names, sport); } catch { b = null; } }
+    // (1.39 review) a bare Yes / No answers its question — betOf reads "PIT Team Total Over 3.5?" · No as PIT's side: only both teams to score,
+    // or a plain total the Total tile reads as its Over / Under (ynTile: "Total Goals Over 5.5?" · No is Under 5.5), is a call; any other is none
+    const ynw = /^(yes|no)\b/i.exec(pk), ynKey = !!ynw && [...(names?.a || []), ...(names?.h || [])].includes(ynw[1]); // (verify: "No (PIT)" is the answer too — "NO -3.5" is New Orleans)
+    if (ynw && !ynKey && !(b && /^btts\|/.test(String(b.k || '')))) {
+      const o = ynTile(t.market, ynw[1]);
+      if (!/^(over|under) [+-]?\d/i.test(o || '')) return null;
+      const mk2 = String(t.market || '').replace(/\?+\s*$/, '').replace(/\b(?:at least|(?:more|fewer|less|greater) than)\s*\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:\+|(?:[a-z]+\s+)?or\s+(?:more|fewer|less|under)\b)|\b(?:over|under)\s*[+-]?\d+(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:over|under)\b/gi, ' ').replace(/\s+/g, ' ').trim(); // (the line out of the question: "Total Goals 6+?" counts the score, never "6")
+      pk = o; try { b = betOf({ ...t, market: mk2, pick: o, promoted: false }, false, false, names, sport); } catch { b = null; }
+    }
     if (!b || !b.k) return null;
     const [fam, unit = '', who0 = 'game'] = String(b.k).split('|');
-    let w = null; try { w = gameWindow(`${t.market || ''} ${(alt ? t.alt_pick : t.pick) || ''}`.toLowerCase(), sport, { live: null }, 1); } catch { w = null; }
+    // (1.39 review) a rest-of-the-game bet is its own stretch — from its reading's moment on (gameWindow's s0 = 1 − f0), never the whole game
+    let w = null; try { w = gameWindow(`${t.market || ''} ${pk}`.toLowerCase(), sport, rec || { live: null }, rec?.live ? Math.max(0.0005, Math.min(1, +(rec.fracRaw ?? rec.frac) || 1)) : 1); } catch { w = null; }
     const win = w && Number.isFinite(w.s0) && Number.isFinite(w.s1) ? [w.s0, w.s1] : [0, 1];
-    if (fam === 'total') { const dir = b.d === 'under' ? 'low' : 'high', who = who0 === 'a' || who0 === 'h' ? who0 : 'game'; return { kind: 'tot', unit, dir, who, w: win, what: unit === 'score' ? '' : unit.replace(/^(stat|of) /, '') }; }
+    if (fam === 'total') {
+      const dir = b.d === 'under' ? 'low' : 'high', who = who0 === 'a' || who0 === 'h' ? who0 : 'game', sc = unit.replace(/^of /, '');
+      // (review) its words: regulation's / 90 minutes' score is the score; a team number by its own name ("corners", "bookings"), never a column label
+      const tsm = /^stat /.test(unit) ? TEAM_STATS.find(([re]) => re.test(String(t.market || ''))) : null, cw = String(t.counts || '').toLowerCase().trim();
+      const what = unit === 'score' || (/^of /.test(unit) && /^(?:(?:regulation|reg|time|full|90|60|minutes?|mins?|\d+)\s*)+$/.test(sc)) ? ''
+        : /^stat /.test(unit) ? (cw && cw !== 'other' && cw !== 'score' && COUNTS.includes(cw) ? cw : tsm ? tsm[0].exec(String(t.market))[0].toLowerCase() : 'that number') : sc;
+      return { kind: 'tot', unit, dir, who, w: win, what };
+    }
     if (fam === 'btts') return { kind: 'tot', unit: 'score', dir: b.d === 'no' ? 'low' : 'high', who: 'game', w: win, btts: true };
     if (!/^(spread|moneyline|draw no bet|double chance)$/.test(fam) || (b.d !== 'a' && b.d !== 'h') || (fam === 'spread' && unit)) return null; // (a handicap on corners, games, sets: its own count, not a side)
     if (fam === 'spread' && CALL_GOALS.has(sport) && +b.l >= 1.5) { const wn = sideIn(String(rec?.pred?.winner?.team || ''), names); if (wn && wn !== b.d) return { kind: 'tot', unit: 'score', dir: 'low', who: 'game', w: win, close: b.d }; }
@@ -14939,35 +14964,41 @@ Answer with the JSON object described by the response format.`;
     if (h.who !== c.who && h.who !== 'game' && c.who !== 'game') return false;
     return h.who === c.who || sameW;
   }
-  /** A call as a key (the fold's open state, across re-draws): its kind, count, direction, side and stretch. */
-  const callKey = c => (c ? `${c.kind}:${c.unit || ''}:${c.dir}:${c.who || ''}:${c.w}:${c.close || ''}` : '');
-  /** What a call needs, in words: "a low-scoring game", "a low-scoring, close game", "plenty of goals", "NJD to come through", "few corners". */
+  /** What a call needs, in words: "a low-scoring game", "a low-scoring, close game", "plenty of goals", "NJD to come through", "few corners".
+   *  A fold's "close" only when every call in it is (c.cl, set by sameFold / topPicks): its other picks need a low game, not a close one. */
   function callTxt(c, rec) {
     const sport = rec?.sport || cur.sport, unit = sport === 'soccer' || sport === 'nhl' ? 'goals' : /mlb|ncaabb/.test(sport) ? 'runs' : 'points';
     if (!c) return '';
     if (c.kind === 'side') return `${tkOf(namesOf(rec), c.side)} to come through`;
-    if (c.unit === 'score') return c.dir === 'low' ? `a low-scoring${c.close || c.cl ? ', close' : ''} game` : `plenty of ${unit}`;
-    return `${c.dir === 'low' ? 'few' : 'plenty of'} ${c.what || 'of that number'}`;
+    if (c.unit === 'score' || !c.what) return c.dir === 'low' ? `a low-scoring${(c.cl !== undefined ? c.cl : c.close) ? ', close' : ''} game` : `plenty of ${unit}`;
+    return `${c.dir === 'low' ? 'few' : 'plenty of'} ${c.what}`;
   }
   /** Items (cards, board lines — the strongest first) folded by their call → the items kept, in their order, each the head of its call with
-   *  .same = the rest of it and .call; an item with no call is kept as it is. An item joins the first head above it that it fits (callFits). */
-  function sameFold(items, tOf, recOf) {
+   *  .same = the rest of it and .call; an item with no call is kept as it is. An item joins the first head above it that it fits — and every
+   *  item already under it (1.39 review: callFits is pairwise; PIT +2.5 and PIT's own Under both fit the game Under, never each other).
+   *  doneOf (review): a line already settled — won or lost — never heads a fold nor goes into one (an open game Under never hides under a
+   *  lost 1st-period Under, "it wins or loses with this one"). */
+  function sameFold(items, tOf, recOf, doneOf = null) {
     const heads = [];
     for (const it of items || []) {
-      let c = null; try { c = callOf(tOf(it), recOf(it)); } catch { c = null; }
-      const h = c ? heads.find(x => x.call && callFits(x.call, c)) : null;
-      if (h) { h.same.push(it); if (c.close) h.call.cl = true; continue; }
-      heads.push({ ...it, same: [], call: c ? { ...c } : null });
+      let c = null; try { c = doneOf && doneOf(it) ? null : callOf(tOf(it), recOf(it)); } catch { c = null; }
+      const h = c ? heads.find(x => x.call && x.calls.every(y => callFits(y, c))) : null;
+      if (h) { h.same.push(it); h.calls.push(c); continue; }
+      heads.push({ ...it, same: [], call: c ? { ...c } : null, calls: c ? [c] : [] });
     }
+    for (const h of heads) if (h.call) h.call.cl = !!h.calls.every(y => y.close);
     return heads;
   }
+  /** (1.39 review) The fold's open state across re-draws, kept by its lines (each line's own key): a fold is drawn open when any line in it was
+   *  in a fold opened — on the Live board the head is the best chance now, and a fold keyed by its head's call shut when the lines traded places. */
+  const sameKeys = (head, keyOf) => [head, ...(head?.same || [])].map(keyOf);
   /** The fold at the foot of a head card: "Same call · 2 more need a low-scoring game too", the other cards in it (full cards — their live
-   *  lines, gauges and risks — drawn by rowOf), opened with a click and kept open across re-draws (view.sameOpen, by key). */
-  function sameHtml(head, key, rec, rowOf) {
+   *  lines, gauges and risks — drawn by rowOf), opened with a click and kept open across re-draws (view.sameOpen, by its lines' keys). */
+  function sameHtml(head, keys, rec, rowOf) {
     const n = head?.same?.length || 0;
     if (!n || !head.call) return '';
-    const open = view.sameOpen.has(key);
-    return `<div class="sfd${open ? ' open' : ''}"><button class="rkh" data-act="same" data-k="${esc(key)}" aria-expanded="${open}"><b>Same call</b> · ${n} more ${n > 1 ? 'need' : 'needs'} ${esc(callTxt(head.call, rec))} too — ${n > 1 ? 'they win or lose' : 'it wins or loses'} with this one<span class="cv"></span></button><div class="sfb">${head.same.map(rowOf).join('')}</div></div>`;
+    const ks = [].concat(keys || []), open = ks.some(k => view.sameOpen.has(k));
+    return `<div class="sfd${open ? ' open' : ''}"><button class="rkh" data-act="same" data-k="${esc(JSON.stringify(ks))}" aria-expanded="${open}"><b>Same call</b> · ${n} more ${n > 1 ? 'need' : 'needs'} ${esc(callTxt(head.call, rec))} too — ${n > 1 ? 'they win or lose' : 'it wins or loses'} with this one<span class="cv"></span></button><div class="sfb">${head.same.map(rowOf).join('')}</div></div>`;
   }
   function topHtml(p, rec) {
     const top = topPicks(p, 5, rec, true);
@@ -16241,7 +16272,8 @@ Answer with the JSON object described by the response format.`;
   function sgpTsWhy(t, pred, names) {
     try {
       const alts = countsOf(t); if (!alts) return '';
-      const side = String(t.team || '').toLowerCase() === 'game' ? null : sideIn(String(t.team || ''), names);
+      const tf = teamOf(t, names), side = tf === null ? null : tf || sideIn(String(t.pick || ''), names) || sideIn(String(t.market || ''), names); // (review: its side as the tracker reads it — a team field it can't place reads the words)
+      if (tf === undefined && !side) return '';
       const rows = (pred?.team_stats || []).filter(r => teamStatAlts(String(r?.stat || '')) === alts && Number.isFinite(+r?.value));
       const of = s0 => rows.find(r => sideIn(String(r?.team || ''), names) === s0);
       const v = side ? of(side)?.value : of('a') && of('h') ? +of('a').value + +of('h').value : null, pj = +t.projection;
@@ -17609,8 +17641,10 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'lbDrop') { view.lbDrop = !view.lbDrop; render(); } // (1.34: the lines that left the Live board)
     else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'same') { // (1.39) the same call unfolded / folded — no re-render, as the risk fold
-      const k = t.dataset.k || '', box = t.closest('.sfd'), on = !view.sameOpen.has(k);
-      if (on) { view.sameOpen.add(k); if (view.sameOpen.size > 200) view.sameOpen.delete(view.sameOpen.values().next().value); } else view.sameOpen.delete(k);
+      let ks = []; try { ks = [].concat(JSON.parse(t.dataset.k || '[]')).map(String); } catch { ks = [String(t.dataset.k || '')]; } // (review: its lines' keys — opened, every one is kept; folded, every one goes)
+      const box = t.closest('.sfd'), on = !ks.some(k => view.sameOpen.has(k));
+      for (const k of ks) { if (on) view.sameOpen.add(k); else view.sameOpen.delete(k); }
+      while (view.sameOpen.size > 200) view.sameOpen.delete(view.sameOpen.values().next().value);
       if (box) box.classList.toggle('open', on); t.setAttribute('aria-expanded', String(on));
     }
     else if (a === 'risk') { // a pick's risk unfolded / folded — no re-render (the ticking lines and the scroll stay as they are)
