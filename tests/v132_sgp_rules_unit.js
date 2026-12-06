@@ -82,8 +82,9 @@ const deep = x => JSON.parse(JSON.stringify(x));
       // (1.44 named its new sections in READING_SYSTEM on purpose — the asks of the report after 1.42; once main holds 1.44 it is compared again)
       const v44 = /Also in basketball \(1\.44\)/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/Also in basketball \(1\.44\)/.test(base);
       // (1.46 added PICKS_SYSTEM's NEAR LINES rule on purpose — the user's TOR @ GEN note on close Under lines; once main holds 1.46 it is compared again)
+      const v50 = /Also in basketball \(1\.50\)/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/Also in basketball \(1\.50\)/.test(base); // (1.50 adds its readings to READING_SYSTEM's sport bullets)
       const v46 = /- NEAR LINES: /.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/- NEAR LINES: /.test(base);
-      const keys = [...(v40 || v46 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) && !v44 ? ['READING_SYSTEM'] : [])];
+      const keys = [...(v40 || v46 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) && !v44 && !v50 ? ['READING_SYSTEM'] : [])];
       check(`the prompts and their schemas are byte for byte main's (${keys.join(', ')})`, keys.every(same), keys.filter(k => !same(k)));
     }
   }
