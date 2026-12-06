@@ -12495,13 +12495,30 @@ Answer with the JSON object described by the response format.`;
     let p = Math.max(0, Math.min(1, acc));
     const c = +x.probability;
     let o0 = x.own != null && x.own !== '' ? +x.own : NaN;
-    // (1.41 review) own came from the reading's own row (a half, an inning, a period before kick-off) while this column prices the same
-    // question as a window of the whole game: the gap is carried from what this column's own basis gave at the reading's moment, so at
-    // that moment Now IS the read's own chance (anchorLive's rule for picks)
-    let R0 = null; try { R0 = readAsPicks(x, rec); } catch { R0 = null; }
-    if (R0?.parts?.some(q => q.rec)) { let v = null; try { v = readPrice(x, rec, game, null, false, true); } catch { v = null; } if (v != null) o0 = v * 100; }
+    // (1.41 review) a pre-game reading: the gap is carried from what this column's own basis — every part a window of the whole game —
+    // gives where the tracker first sees the game (readNowBase), so there Now IS the read's own chance (anchorLive's rule for picks): own
+    // can come from the reading's own row (a half, an inning, a period), and baseball's first pitch reads as half an inning played
+    if (!rec.live) { let v = null; try { v = readNowBase(R, rec, game); } catch { v = null; } if (v != null) o0 = v * 100; }
     if (Number.isFinite(c) && Number.isFinite(o0)) { const a = anchorLive({ p, share }, { confidence: c, live0: o0 }); if (a && Number.isFinite(a.p)) p = a.p; }
     return { p };
+  }
+  /** (1.41 review) readNow's basis for a pre-game reading: its parts (R, o.now) priced at the start stand-in where the tracker first
+   *  sees the game (momentGame with startFrac — as stampLive0 prices a pick: baseball's first pitch reads as half an inning played), with
+   *  no box lent — nothing counted yet; the live box would put a red card since into the basis and cancel it out of the column. → 0–1 | null. */
+  function readNowBase(R, rec, game) {
+    if (!R?.parts?.length || !rec || rec.live) return null;
+    const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries };
+    Object.assign(cur, { liveBox: null, livePeriods: null, liveTeamBox: null, liveInjuries: null });
+    try {
+      const g0 = { ...momentGame(rec, game), fracKnown: startFrac(rec.sport) }, or = R.how === 'or';
+      let acc = or ? 0 : 1;
+      for (const part of R.parts) {
+        const st = trackPick0(part.t, false, rec, g0, [], false);
+        if (!st || !Number.isFinite(st.p) || st.done) return null;
+        acc = or ? acc + st.p : acc * st.p;
+      }
+      return Math.max(0, Math.min(1, acc));
+    } finally { Object.assign(cur, keep); }
   }
   /** (1.41 review) Baseball: one inning's runs — and extra innings — settled from Real's own half-innings (Top / Mid / Bot / End and the
    *  inning's row) for the Now column. The tracker reads an inning as half played whatever Real says (no outs without ESPN's), so
@@ -14184,6 +14201,9 @@ Answer with the JSON object described by the response format.`;
     let B = final ? null : liveBase(rec, g, { stop: et => et }); // (a bare 0:00, the game behind the reading: as before)
     if (!final && !B && sport === 'soccer' && +g.period > 2) { try { B = soccerEtBase(rec, g); } catch { B = null; } } // (1.41: soccer's extra time — the 90 minutes done, extra time its own part)
     if (!final && !B) return null;
+    // (1.41 review) an NFL regular-season game level at "End OT" is over, a tie (tieOk): nothing more to come anywhere on the tab — the
+    // Final, the players, the team numbers and the legend as at a settled end, overtime's column what it came to
+    if (B && sport === 'nfl' && !/post/i.test(String(g.seasonType || '')) && B.otNext && +g.period > (REG_PERIODS.nfl || 4) && B.a === B.h) B = { ...B, settled: true, otNext: false, ra: 0, rh: 0, secs: null, tie: true };
     const num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = sport === 'soccer' ? goalCurve : x => x;
     // (1.28 review) Real's box is "now" only while it is fresh: the box an in-game reading was made from, or one read before the tab was
     // left, can be minutes old (the live check reads it once a minute only while something on screen needs it) — older than BOX_OLD,
@@ -14194,8 +14214,8 @@ Answer with the JSON object described by the response format.`;
     // the legend: the time left of the game, running with Real's clock — held at a break; baseball has innings, not a clock
     let legend = fbox ? '<div class="dim small msg">Final — actual (projected)</div>' : '<div class="dim small msg">Final — actual (projected), from Real\'s last live box · its final box is read in a moment</div>';
     if (!final) {
-      const sx = B.secs;
-      const otLen = (B.inOT || B.otNext) && otLenOf(sport, g) ? (B.et ? 2 : 1) * otLenOf(sport, g) * 60 : 0; // (1.41: in overtime — or with it next, level at "End …" (review) — by overtime's own length: soccer's extra time two halves, the play-offs' own)
+      const otLen = (B.inOT || B.otNext) && otLenOf(sport, g) ? (B.et ? 2 : 1) * otLenOf(sport, g) * 60 : 0;
+      const sx = B.otNext && otLen && Number.isFinite(B.secs) ? otLen : B.secs; // (1.41 review: overtime next — a whole one to come, the play-offs' own length) // (1.41: in overtime — or with it next, level at "End …" (review) — by overtime's own length: soccer's extra time two halves, the play-offs' own)
       const tot = otLen ? Math.max(otLen, Number.isFinite(sx) ? sx : 0) : B.regMin ? Math.max(B.regMin * 60, Number.isFinite(sx) ? sx : 0) : null, tc = tot && Number.isFinite(sx) ? tlCls(sx, tot) : ''; // (1.35: the time left coloured by the game's share still to play)
       const when = B.settled ? esc(String(g.periodName || 'regulation over')) : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${tc ? `<span class="${tc}">${clockTxt(sx)}</span>` : clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(sx)}</span> left</span>`;
       legend = `<div class="dim small msg">Live — now › projected · ${when}${fresh ? '' : ' · the box numbers wait for Real\'s next box'}</div>`;
@@ -14327,7 +14347,7 @@ Answer with the JSON object described by the response format.`;
     const P0 = REG_PERIODS[sport] || 0; if (!P0 || !g) return null;
     const per = +g.period || 0, pens = sport === 'soccer' && !!B?.etPens, post = /post/i.test(String(g.seasonType || ''));
     const soSeason = sport === 'nhl' && !post, soPlayed = soSeason && per >= 5; // (the NHL's regular season: one overtime, then a shoot-out)
-    const label = sport === 'soccer' ? (pens ? 'ET/pens' : 'ET') : P0 === 9 ? 'Extras' : B?.so || (final && soPlayed) ? 'OT/SO' : 'OT';
+    const label = sport === 'soccer' ? (pens ? 'ET/pens' : 'ET') : P0 === 9 ? 'Extras' : B?.so || soPlayed ? 'OT/SO' : 'OT';
     const doneWhat = P0 === 9 ? 'the extra innings' : sport === 'soccer' ? 'extra time' : soPlayed ? 'overtime and the shoot-out' : 'overtime';
     if (final) {
       if (!(per > P0) || !fin?.got) return null;
@@ -14336,7 +14356,7 @@ Answer with the JSON object described by the response format.`;
     }
     // (1.41 review) over before Real says final: "End OT" with a winner (Real keeps the game in progress for a minute), and an NFL
     // regular-season game level after its one overtime — a tie (tieOk) — show what overtime came to, never a column gone or "next"
-    const tie = sport === 'nfl' && !post && !!B && B.otNext && per > P0 && B.a === B.h;
+    const tie = !!B?.tie || (sport === 'nfl' && !post && !!B && B.otNext && per > P0 && B.a === B.h);
     if (B && per > P0 && (B.settled || tie)) {
       const reg = otRegScore(rec, g, sport, B, fresh); if (!reg) return null;
       return { label, state: 'done', got: [B.a - reg[0], B.h - reg[1]], title: `what ${doneWhat} came to${tie ? ' — level after it: a tie' : ''}` };
@@ -14358,10 +14378,10 @@ Answer with the JSON object described by the response format.`;
     const left = pens ? 0 : socEtLeft(g), fNow = Math.max(0.0005, left / 90), r = ((TYPICAL_TOTAL.soccer || 2.7) / 2) * (left / 90);
     // (1.41 review) what was still to come at the reading runs down by extra time's minutes from the reading's own: a reading made in
     // extra time (or level at the end of the 90, extra time next) by the extra time left then (rec.live.etl; 30 for one saved without
-    // it); one made in the last minutes of the 90 (its own rest a couple of minutes' worth, fracRaw's floor) over the whole of extra
-    // time; any other at its own rate a minute — its rest per minute of the 90 it had left, through the minutes extra time has left
+    // it); one made with 30 minutes or less of the 90 left spreads its rest over the whole of extra time (its own rest is a few minutes'
+    // worth, never stretched past what it projected); an earlier one at its own rate a minute. Continuous at every line, never above 1.
     const fr = Math.max(0.0005, Math.min(1, +(rec.fracRaw ?? rec.frac) || 1)), etl = +rec.live?.etl;
-    const f0 = +rec.live?.pnum > 2 ? Math.max(0.0005, (Number.isFinite(etl) ? etl : 30) / 90) : fr <= 3 / 90 + 1e-6 ? 30 / 90 : fr;
+    const f0 = +rec.live?.pnum > 2 ? Math.max(0.0005, (Number.isFinite(etl) ? etl : 30) / 90) : Math.max(fr, 30 / 90);
     return { sport: 'soccer', end: null, regMin: 90, P0: 2, inOT: true, et: true, settled: false, f0, otNext: false, otNow: true, fS: f0, viewOver: true, fNow, k: fNow / f0,
       a: +g.awayTeamScore || 0, h: +g.homeTeamScore || 0, a0: +rec.live?.away || 0, h0: +rec.live?.home || 0, ra: r, rh: r, szA: null, szH: null, secs: pens ? null : Math.round(left * 60),
       left: pens ? 'penalties' : `${Math.round(left)} min of extra time left`, so: false, en: false, enD: null, etPens: pens };
