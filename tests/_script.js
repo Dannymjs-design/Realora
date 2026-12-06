@@ -8,6 +8,18 @@ const fs = require('fs'), path = require('path');
 const FILE = path.join(__dirname, '..', 'real-predictor.user.js');
 
 const copy = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+// (1.46) the prompt cache: a request may send its system prompt as one text block with a cache marker, and its user message as text blocks
+// (the briefing's steady part marked). The stand-in Claude is handed the plain text of both, as before 1.46 — what it was sent marked is on
+// body.__cc (not enumerable: a body compared or stringified is the plain one); the request as sent is o.data.
+const ccFlat = b => {
+  if (!b || typeof b !== 'object') return b;
+  const cc = { system: false, content: false };
+  if (Array.isArray(b.system)) { cc.system = b.system.some(x => x && x.cache_control); b.system = b.system.map(x => (x && x.text) || '').join(''); }
+  const m = b.messages && b.messages[0];
+  if (m && Array.isArray(m.content) && m.content.every(x => x && x.type === 'text')) { cc.content = m.content.some(x => x.cache_control); m.content = m.content.map(x => x.text).join(''); }
+  Object.defineProperty(b, '__cc', { value: cc, enumerable: false });
+  return b;
+};
 function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON object a stand-in Claude answers with (for tests of the two-step ask)
   const src = opts.src || fs.readFileSync(opts.file || FILE, 'utf8'); // (opts.file: another copy of the script — e.g. an older version, to compare a reading's text before and after a change; 1.28 opts.src: its text, e.g. from git show)
   const start = src.indexOf('(function () {'), end = src.lastIndexOf('})();');
@@ -23,7 +35,7 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   const gmBy = gmFn => (opts.gm ? o => { const h = opts.gm(o); return h === undefined ? gmFn(o) : h; } : gmFn);
   const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
     k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
-    gmBy(opts.claude ? o => { const body = JSON.parse(o.data); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
+    gmBy(opts.claude ? o => { const body = ccFlat(JSON.parse(o.data)); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__hold) return; // (1.28) { __hold: true }: a call that never answers — until it is aborted (the handle below)
       if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });
       if (ans && ans.__status) return o.onload({ status: ans.__status, responseHeaders: ans.__headers || '', responseText: JSON.stringify({ error: { message: ans.__message || 'error' } }) }); // (1.28: __headers — e.g. a 429's retry-after)
@@ -49,4 +61,4 @@ function check(what, ok, got) {
 /** Prints the tally and makes the process fail when anything was wrong. */
 function done() { finished = true; console.log(`${checks} checks, ${wrong} wrong`); if (wrong) process.exitCode = 1; }
 
-module.exports = { load, check, done };
+module.exports = { ccFlat, load, check, done };
