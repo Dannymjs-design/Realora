@@ -56,8 +56,13 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const r1 = mkRec('nhl', nhlN, { away: 3.1, home: 3.4 }, p3, reads());
   const A = x => S.readAsPicks(x, r1);
   const col = A({ market: 'COL to score in the 3rd period', probability: 75, team: 'COL' }), any = A({ market: 'A goal in the 1st period', probability: 80, team: 'game' });
-  check('1. "COL to score in the 3rd period" is COL\'s 3rd-period total over 0.5 (1.40: not priced at all — readOdd turned every read about a part away)', col && col.how === 'and' && col.parts.length === 1 && col.parts[0].t.market === 'COL 3rd Period Team Total' && col.parts[0].t.pick === 'Over 0.5' && col.parts[0].t.team === 'COL' && col.parts[0].t.counts === 'score', JSON.stringify(col));
-  check('…"a goal in the 1st period" the game\'s 1st-period total over 0.5', any && any.parts[0].t.market === '1st Period Total' && any.parts[0].t.team === 'game', JSON.stringify(any));
+  // (1.41 review: before kick-off a part with a period_points row of its own is priced from that row — as 1.40's own reads of a half / an
+  //  inning are —, else as a window of the whole projected score)
+  check('1. "COL to score in the 3rd period" is COL\'s total over 0.5 in the reading\'s own P3 row (1.40: not priced at all — readOdd turned every read about a part away)', col && col.how === 'and' && col.parts.length === 1 && col.parts[0].t.market === 'COL Team Total' && col.parts[0].t.pick === 'Over 0.5' && col.parts[0].t.team === 'COL' && col.parts[0].t.counts === 'score' && col.parts[0].rec?.rowOf === 'P3' && col.parts[0].rec.pred.projected_points.away === 1, JSON.stringify(col));
+  check('…"a goal in the 1st period" the game\'s total over 0.5 in its P1 row', any && any.parts[0].t.market === 'Total Goals' && any.parts[0].t.team === 'game' && any.parts[0].rec?.rowOf === 'P1', JSON.stringify(any));
+  const noRow = mkRec('nhl', nhlN, { away: 3.1, home: 3.4 }, [], []), colW = S.readAsPicks({ market: 'COL to score in the 3rd period', probability: 75, team: 'COL' }, noRow), anyW = S.readAsPicks({ market: 'A goal in the 1st period', probability: 80, team: 'game' }, noRow);
+  const colL = S.readAsPicks({ market: 'COL to score in the 3rd period', probability: 75, team: 'COL' }, { ...r1, live: { away: 1, home: 1, pnum: 2 }, fracRaw: 0.5 });
+  check('…a reading with no score by part, or one made in-game: the window of the whole projected score — COL\'s 3rd-period total, the 1st period\'s total', colW?.parts[0].t.market === 'COL 3rd Period Team Total' && !colW.parts[0].rec && anyW?.parts[0].t.market === '1st Period Total' && colL?.parts[0].t.market === 'COL 3rd Period Team Total' && !colL.parts[0].rec, JSON.stringify([colW, anyW, colL]).slice(0, 400));
   const r1s = JSON.parse(JSON.stringify(r1)); S.stampReads(r1s.pred, r1s, preGame('nhl', nhlN), null);
   const [ot1, colR, nyrR] = r1s.pred.market_reads;
   check('…priced from the reading\'s own score: COL ~1.0 in the 3rd → 1 − e^−1.0 ≈ 63–65%, NYR ~1.1 → ≈ 67–68%', near(colR.own, 64.4, 1.5) && near(nyrR.own, 67.8, 1.5), `${colR.own} / ${nyrR.own}`);
@@ -83,7 +88,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   S.stampReads(far.pred, far, preGame('nhl', nhlN), null);
   S.auditPred(far, null, preGame('nhl', nhlN));
   const held = notes(/was held to its own projected score/), misfit = notes(/doesn't fit its own projected score/);
-  check('…the problem log: Claude\'s 92 against its own ~64 is "A chance of the reading was held to its own projected score" (92% → 69%), not "doesn\'t fit"', held.length === 1 && /92% → 69%/.test(JSON.stringify(held[0])) && misfit.length === 0, JSON.stringify(held.concat(misfit)).slice(0, 400));
+  check('…the problem log: Claude\'s 92 against its own ~64 is "A chance of the reading was held to its own projected score" (92% → 68%: its own P3 row gives 63%), not "doesn\'t fit"', held.length === 1 && /92% → 68%/.test(JSON.stringify(held[0])) && misfit.length === 0, JSON.stringify(held.concat(misfit)).slice(0, 400));
   const oldR = mkRec('nhl', nhlN, { away: 3.1, home: 3.4 }, p3, [{ market: 'Overtime', probability: 45, team: 'game' }], { at: Date.now() });
   S.auditPred(oldR, null, preGame('nhl', nhlN));
   check('…a reading saved before 1.41 (no hold): still "doesn\'t fit its own projected score"', notes(/doesn't fit its own projected score/).length === 1);
@@ -102,7 +107,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const oOT = cellsOf(rowOf(otH, 'Overtime')), oCOL = cellsOf(rowOf(otH, 'COL to score in the 3rd period')), oNYR = cellsOf(rowOf(otH, 'NYR to score in the 3rd period'));
   check('…in overtime at 3-3 (the user\'s screenshot): Overtime is settled — ✗ Yes (the reading leaned No), never "No 84%" as the game\'s state', oOT[3] === '✗ Yes' && /class="g-f">✗ Yes/.test(rowOf(otH, 'Overtime')), oOT.join(' | '));
   check('…COL didn\'t score in the 3rd: ✗ No; NYR did: ✓ Yes (green)', oCOL[3] === '✗ No' && oNYR[3] === '✓ Yes' && /class="g-a">✓ Yes/.test(rowOf(otH, 'NYR to score in the 3rd period')), `${oCOL.join(' | ')} · ${oNYR.join(' | ')}`);
-  check('…the held chance says what Claude said in its title ("Claude said Yes 75% — kept within 5 points …")', /title="Claude said Yes 75% — kept within 5 points of what the reading&#39;s own projected score gives"/.test(rowOf(otH, 'COL to score in the 3rd period')) || /title="Claude said Yes 75% — kept within 5 points of what the reading's own projected score gives"/.test(rowOf(otH, 'COL to score in the 3rd period')), rowOf(otH, 'COL to score in the 3rd period').slice(0, 400));
+  check('…the held chance says what Claude said in the number\'s own title (1.41 review: on the cell\'s padding it was never seen) — "Claude said Yes 75% — kept within 5 points …"', /<span class="g-[a-f]" title="the reading's chance of yes: 68% · Claude said Yes 75% — kept within 5 points of what the reading's own projected score gives">Yes 68%<\/span>/.test(rowOf(otH, 'COL to score in the 3rd period')), rowOf(otH, 'COL to score in the 3rd period').slice(0, 400));
   const finH = show(S, r1s, { status: 'final', period: 4, periodName: 'Final/OT', timeRemainingMinutes: 2, timeRemainingSeconds: 10, awayTeamScore: 4, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [1, 0]), { finalBox: 'nhl:9', finalBoxFor: 9 });
   check('…after the final: the column says "Final", each settled', /<th title="[^"]*">Final<\/th>/.test(readsOf(finH)) && cellsOf(rowOf(finH, 'Overtime'))[3] === '✗ Yes', readsOf(finH).slice(0, 500));
   check('…no NaN / undefined anywhere on the tab, in the 3rd, in overtime or after the final', !odd(lateH) && !odd(otH) && !odd(finH));
@@ -146,6 +151,92 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const sP = partsOf(show(S, socR, { period: 5, periodName: 'Penalties', timeRemainingMinutes: 120, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 }, L([['1st', 1, 0], ['2nd', 0, 1], ['ET1', 0, 0], ['ET2', 0, 0]])));
   check('…penalties: "● ET/pens", nothing more to come in the score', /● ET\/pens<\/th>/.test(sP) && /^0 › 0\.0$/.test(nums(sP, 0)), txtOf(sP));
   check('…no NaN / undefined in any of them', [nO, nE, nS, nF, nN, bO, b2, bE, mX, sOH, sP].every(h => !odd(h)));
+
+  // ── 6. the review's findings (each failing on the build before them)
+  const nfl = { a: ['KC', 'Kansas City', 'Chiefs'], h: ['BUF', 'Buffalo', 'Bills'] }, nflR = mkRec('nfl', nfl, { away: 24, home: 21 }, [{ period: 'Q1', away: 6, home: 6 }]);
+  const pr = (rec, m, t, p = 40) => { const r = JSON.parse(JSON.stringify(rec)); r.pred.market_reads = [{ market: m, probability: p, team: t }]; S.stampReads(r.pred, r, preGame(r.sport, r.names), null); return r.pred.market_reads[0]; };
+  const td = ['KC to score a touchdown in the 1st quarter', 'KC to score a TD in the 2nd quarter'].map(m => [S.readAsPicks({ market: m, probability: 40, team: 'KC' }, nflR), pr(nflR, m, 'KC')]);
+  check('6. a touchdown in a quarter is no score of any kind (a field goal would have won it): not priced, never held to a quarter\'s points', td.every(([r, x]) => r == null && x.own == null && x.held_from == null && x.probability === 40), JSON.stringify(td).slice(0, 300));
+  const ords = ['COL to score 1st in the 3rd period', 'COL to score the 1st goal in the 3rd period', 'COL to score a third goal in the 3rd period', 'COL to score the 2nd goal in the 3rd period'].map(m => [m, S.readAsPicks({ market: m, probability: 40, team: 'COL' }, r1), pr(r1, m, 'COL')]);
+  check('…an ordinal about the order of scoring ("score 1st in the 3rd", "the 1st goal", "a third goal", "the 2nd goal") is no part\'s plain score: not priced, not held', ords.every(([, r, x]) => r == null && x.own == null && x.held_from == null), JSON.stringify(ords.map(([m, r, x]) => [m, !!r, x.own, x.probability])));
+  const soc2 = mkRec('soccer', { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham', 'Spurs'] }, { away: 1.3, home: 1.5 }, [{ period: 'H1', away: 0.45, home: 0.55 }, { period: 'H2', away: 0.85, home: 0.95 }]);
+  const f2 = pr(soc2, 'FUL to score in the 2nd half', 'FUL', 58);
+  check('…before kick-off a part with a row of its own is priced from that row (as 1.40\'s own half reads): "FUL to score in the 2nd half" at 58 beside its H2 row\'s 1 − e^−0.85 ≈ 57% — never pulled away from it (the whole game\'s window gave 48.5 / 51)', near(f2.own_q, 57.3, 0.8) && f2.own > 52 && f2.held_from == null && f2.probability === 58, JSON.stringify(f2));
+  const b9 = [S.readAsPicks({ market: 'BOS to score in the 9th inning', probability: 14, team: 'BOS' }, mkRec('mlb', mlbN, { away: 4.5, home: 4.2 }, [])), pr(mkRec('mlb', mlbN, { away: 4.5, home: 4.2 }, []), 'BOS to score in the 9th inning', 'BOS', 14)];
+  const b5 = S.readAsPicks({ market: 'BOS to score in the 5th inning', probability: 30, team: 'BOS' }, mkRec('mlb', mlbN, { away: 4.5, home: 4.2 }, []));
+  check('…the 9th inning (its home half isn\'t played when the home side leads) is left alone — never held to a full inning; the 5th still priced', b9[0] == null && b9[1].own == null && b9[1].probability === 14 && b5?.parts[0].t.market === 'BOS 5th Inning Team Total', JSON.stringify(b9).slice(0, 200));
+  // the Now column at the reading's own moment: Now IS the read's own chance there
+  const socA = mkRec('soccer', { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham', 'Spurs'] }, { away: 1.3, home: 1.5 }, [{ period: 'H1', away: 0.5, home: 0.6 }, { period: 'H2', away: 0.8, home: 0.9 }], [{ market: 'A goal in the 1st half', probability: 60, team: 'game' }, { market: 'Draw at half-time', probability: 42, team: 'game' }]);
+  S.stampReads(socA.pred, socA, preGame('soccer', socA.names), null);
+  const kH = show(S, socA, { period: 1, periodName: '1st Half', timeRemainingMinutes: 0, timeRemainingSeconds: 10, awayTeamScore: 0, homeTeamScore: 0 }, L([['1st', 0, 0]]));
+  const kG = cellsOf(rowOf(kH, 'A goal in the 1st half')), kD = cellsOf(rowOf(kH, 'Draw at half-time'));
+  check('…a read priced from the reading\'s own half row: at kick-off (0:10, 0-0) Now is the read\'s own chance — Yes 60 / No 58 —, never the whole game\'s window with its gap laid over it (65 / 61)', /^Yes (59|60|61)%$/.test(kG[3]) && /^No (57|58|59)%$/.test(kD[3]), `${kG.join(' | ')} · ${kD.join(' | ')}`);
+  // a run in the 1st inning followed live and settled
+  const yr = mkRec('mlb', mlbN, { away: 4.5, home: 4.2 }, [{ period: 'I1', away: 0.55, home: 0.5 }], [{ market: 'A run in the 1st inning', probability: 45, team: 'game' }, { market: 'NYY to win', probability: 52, team: 'NYY' }]);
+  S.stampReads(yr.pred, yr, preGame('mlb', mlbN), null);
+  const i1 = cellsOf(rowOf(show(S, yr, { period: 3, periodName: 'Top 3rd', awayTeamScore: 2, homeTeamScore: 0 }, L([['1', 2, 0], ['2', 0, 0], ['3', null, null]])), 'A run in the 1st inning'));
+  const i0 = cellsOf(rowOf(show(S, yr, { period: 1, periodName: 'Top 1st', awayTeamScore: 0, homeTeamScore: 0 }, L([['1', null, null]])), 'A run in the 1st inning'));
+  const iF = cellsOf(rowOf(show(S, yr, { status: 'final', period: 9, periodName: 'Final', awayTeamScore: 5, homeTeamScore: 3 }, L([['1', 2, 0], ['2', 0, 0], ['3', 1, 1], ['4', 0, 0], ['5', 0, 1], ['6', 1, 0], ['7', 0, 1], ['8', 1, 0], ['9', 0, 0], ['H', 9, 7], ['E', 0, 0]]), { finalBox: 'mlb:9', finalBoxFor: 9 }), 'A run in the 1st inning'));
+  check('…"A run in the 1st inning" gets its Now cell: a chance in the top of the 1st, "✗ Yes" once NYY scored 2 in it (the reading leaned No), and under "Final"', /^No \d+%$/.test(i0[3]) && i1[3] === '✗ Yes' && iF[3] === '✗ Yes', `${i0.join(' | ')} · ${i1.join(' | ')} · ${iF.join(' | ')}`);
+  // a chance held to 50 leans no way
+  const r50 = mkRec('nba', nbaN, { away: 110, home: 112 }, [], [{ market: 'Overtime', probability: 50, team: 'game', own: 55, held_from: 44 }]);
+  const c50 = cellsOf(rowOf(show(S, r50, { status: 'final', period: 4, periodName: 'Final', awayTeamScore: 100, homeTeamScore: 112 }, L([['1st', 25, 28], ['2nd', 25, 28], ['3rd', 25, 28], ['4th', 25, 28]]), { finalBox: 'nba:9', finalBoxFor: 9 }), 'Overtime'));
+  check('…a chance held to exactly 50 leans no way: settled, plain "No" — no ✓ / ✗, no colour', c50[3] === 'No' && !/[✓✗]/.test(c50.join(' ')), c50.join(' | '));
+  // the tails: a chance held to its band's edge fits by readFit's own line
+  const tl = [{ probability: 12, own: 4.5 }, { probability: 98, own: 92.3 }, { probability: 18, own: 3.3 }, { probability: 1, own: 15 }].map(x => { S.readHold(x, 'nhl'); return [x, S.readFit(x, { sport: 'nhl' })]; });
+  check('…in the tails a held chance goes on toward its score until it fits — never drawn amber "doesn\'t fit" right after it was held (NHL clean sheet 12 → ≤ 9, both teams to score 98 → ≥ 96.8)', tl.every(([x, f]) => x.held_from != null && f && !f.off) && tl[0][0].probability < 9.5 && tl[1][0].probability >= 96.7, JSON.stringify(tl));
+  const tb = { probability: 80, own: 40 }; S.readHold(tb, 'nba'); const tm = { probability: 20, own: 50, own_q: 52 }; S.readHold(tm, 'nhl');
+  check('…mid-range and basketball as before: 5 points from the band (80 → 45, 20 → 45)', tb.probability === 45 && tm.probability === 45, JSON.stringify([tb, tm]));
+  // "Claude said" is Claude's own number — before the blend
+  const bl = mkRec('soccer', socN, { away: 1.3, home: 0.8 }, [], [{ market: 'Both teams to score', probability: 45.1, raw_probability: 75, held_from: 59, own: 35.8, own_q: 40.1, team: 'game' }]);
+  const blR = rowOf(show(S, bl, { status: 'scheduled', period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() }, []), 'Both teams to score');
+  check('…"Claude said" names what Claude said (75 — raw_probability, before the scoring model\'s blend), the 59 after the blend beside it', /Claude said Yes 75% \(Yes 59% after the scoring model's blend\)/.test(blR), blR.slice(0, 400));
+  // baseball: Real's half-innings
+  const bb = mkRec('mlb', mlbN, { away: 4.5, home: 4.2 }, [], [{ market: 'NYY to score in the 5th inning', probability: 30, team: 'NYY' }, { market: 'BOS to score in the 5th inning', probability: 30, team: 'BOS' }, { market: 'Extra innings', probability: 9, team: 'game' }]);
+  S.stampReads(bb.pred, bb, preGame('mlb', mlbN), null);
+  const inn4 = (pn, r5) => L([['1', 1, 0], ['2', 0, 1], ['3', 0, 0], ['4', 1, 1], ['5', ...r5]]);
+  const at = (pn, r5) => { const h = show(S, bb, { period: 5, periodName: pn, awayTeamScore: 2, homeTeamScore: 2 }, inn4(pn, r5)); return [cellsOf(rowOf(h, 'NYY to score in the 5th inning'))[3], cellsOf(rowOf(h, 'BOS to score in the 5th inning'))[3]]; };
+  const tp = at('Top 5th', [null, null]), md = at('Mid 5th', [0, null]), en = at('End 5th', [0, 0]);
+  check('…baseball, Real\'s half-innings: Top 5th both open; Mid 5th NYY\'s 5th is over — "✓ No"; End 5th both "✓ No"', /^No \d+%$/.test(tp[0]) && /^No \d+%$/.test(tp[1]) && md[0] === '✓ No' && /^No \d+%$/.test(md[1]) && en[0] === '✓ No' && en[1] === '✓ No', JSON.stringify([tp, md, en]));
+  const md1 = (() => { const h = show(S, bb, { period: 5, periodName: 'Mid 5th', awayTeamScore: 3, homeTeamScore: 2 }, inn4('Mid 5th', [0, null])); return cellsOf(rowOf(h, 'NYY to score in the 5th inning'))[3]; })();
+  check('…a run Real\'s row hasn\'t caught up with yet counts from the score (NYY 3 after 2 in the first four): "✗ Yes"', md1 === '✗ Yes', md1);
+  const x9 = cellsOf(rowOf(show(S, bb, { period: 9, periodName: 'End 9th', awayTeamScore: 4, homeTeamScore: 4 }, L(Array.from({ length: 9 }, (_, i) => [String(i + 1), i < 4 ? 1 : 0, i < 4 ? 1 : 0]))), 'Extra innings'));
+  check('…level at "End 9th": extra innings are certain — "✗ Yes" (the reading leaned No), never "No 75%"', x9[3] === '✗ Yes', x9.join(' | '));
+  // overtime's column at "End OT" with a winner, before Real says final
+  const eo = partsOf(show(S, nbaR, { period: 5, periodName: 'End OT', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 108 }, Q(['OT', 12, 8])));
+  check('…"End OT" with a winner (Real keeps it in progress a minute): the OT column stays — what overtime came to (12 / 8), so the parts add up to the Final', /<th class="otc" title="what overtime came to">OT<\/th>/.test(eo) && nums(eo, 0) === '12' && nums(eo, 1) === '8', txtOf(eo));
+  // Real's rows lagging the score
+  const lag = partsOf(show(S, nbaR, { period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 100 }, L([['1st', 25, 25], ['2nd', 25, 25], ['3rd', 25, 25], ['4th', 23, 25]])));
+  const lagH = partsOf(show(S, nhlR, { period: 4, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 30, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [1, 1], [0, 1])));
+  check('…Real\'s rows a box behind the score: level at "End 4th" overtime is 0 › … for both (never IND 2), and the NHL\'s sudden death level at 3-3 is 0 › … (never COL 1)', /^0 › /.test(nums(lag, 0)) && /^0 › /.test(nums(lag, 1)) && /^0 › /.test(nums(lagH, 0)) && /^0 › /.test(nums(lagH, 1)), `${txtOf(lag)} · ${txtOf(lagH)}`);
+  // regulation's score kept through a 2nd overtime, Real's rows old
+  const old2 = { boxAt: Date.now() - 10 * 60e3 };
+  show(S, nbaR, { period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 100 }, [], old2);
+  const e1 = partsOf(show(S, nbaR, { period: 5, periodName: 'End OT', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 110, homeTeamScore: 110 }, [], old2));
+  const o2 = partsOf(show(S, nbaR, { period: 6, periodName: '2OT', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 110 }, [], old2));
+  check('…with Real\'s rows old: regulation is the level 100-100 seen at "End 4th" — at a level "End OT" overtime has come to 10 › … (never 0), in the 2nd overtime 12 / 10', /^10 › /.test(nums(e1, 0)) && /^10 › /.test(nums(e1, 1)) && /^12 › /.test(nums(o2, 0)) && /^10 › /.test(nums(o2, 1)), `${txtOf(e1)} · ${txtOf(o2)}`);
+  // the NFL's regular season: level after its one overtime is a tie
+  const nT = partsOf(show(S, mkRec('nfl', nfl, { away: 24, home: 21 }, [{ period: 'Q1', away: 6, home: 6 }, { period: 'Q2', away: 6, home: 6 }, { period: 'Q3', away: 6, home: 4 }, { period: 'Q4', away: 6, home: 5 }]), { period: 5, periodName: 'End OT', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 27, homeTeamScore: 27 }, L([['1st', 7, 7], ['2nd', 7, 7], ['3rd', 3, 3], ['4th', 7, 7], ['OT', 3, 3]])));
+  check('…an NFL regular-season game level at "End OT": what overtime came to (3 / 3), "a tie" — never "OT · next", never a 2nd overtime projected', /<th class="otc" title="what overtime came to — level after it: a tie">OT<\/th>/.test(nT) && nums(nT, 0) === '3' && nums(nT, 1) === '3' && !/next|2nd/.test(nT), txtOf(nT) + ' ' + nT.slice(0, 300));
+  // the legend's colour: overtime's own length, next too; the play-offs' own
+  const lE = legendOf(show(S, nbaR, { period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 100 }, Q()));
+  const lP = legendOf(show(S, nhlR, { period: 4, periodName: 'OT', seasonType: 'post', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
+  check('…the legend: 5:00 at a level "End 4th" is a whole overtime — green, as one second into it (never orange); 4:00 of a 20-minute play-off overtime orange (never green)', /class="g-a">5:00\.0/.test(lE) && /g-d">4:00\.0/.test(lP), `${lE} · ${lP}`);
+  // the NHL's shoot-out
+  const sN = partsOf(show(S, nhlR, { period: 4, periodName: 'End OT', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
+  const sL = partsOf(show(S, nhlR, { period: 5, periodName: 'SO', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
+  const sF = partsOf(show(S, nhlR, { status: 'final', period: 5, periodName: 'Final/SO', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 4, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0], ...[]).concat(L([['SO', 1, 0]]).map(q => ({ ...q, sequence: 5 }))), { finalBox: 'nhl:9', finalBoxFor: 9 }));
+  check('…the NHL\'s shoot-out is named the shoot-out (never "every overtime (now the 2nd)"): next at a level "End OT", during it, and after it "OT/SO — what overtime and the shoot-out came to" (1 / 0)', /title="the shoot-out, next[^"]*">OT\/SO · next<\/th>/.test(sN) && /title="the shoot-out: now › projected[^"]*">● OT\/SO<\/th>/.test(sL) && /<th class="otc" title="what overtime and the shoot-out came to">OT\/SO<\/th>/.test(sF) && nums(sF, 0) === '1' && nums(sF, 1) === '0' && ![sN, sL, sF].some(h => /2nd/.test(h)), `${sN.slice(0, 260)} · ${sL.slice(0, 260)} · ${sF.slice(0, 260)}`);
+  // soccer's extra time runs down from the reading's own moment
+  const etR = mkRec('soccer', socN, { away: 1.4, home: 1.4 }, [{ period: 'H1', away: 0.6, home: 0.7 }, { period: 'H2', away: 0.7, home: 0.8 }], [], { kind: 'live', fracRaw: 0.03, live: { away: 1, home: 1, period: '1st ET', pnum: 3, etl: 25 } });
+  etR.pred.player_projections = [{ player: 'Vinicius Junior', team: 'RMA', stats: [{ stat: 'SHOTS', value: 7 }], at: { SHOTS: 4 } }]; etR.pred.statOrder = ['SHOTS']; etR.pred.statLines = [];
+  const vin = m => { const h = show(S, etR, { period: m > 105 ? 4 : 3, periodName: m > 105 ? '2nd ET' : '1st ET', timeRemainingMinutes: m, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 }, L([['1st', 1, 0], ['2nd', 0, 1]]), { liveBox: [{ playerId: 7, teamId: 1, player: { id: 7, firstName: 'Vinicius', lastName: 'Junior' }, statValues: sv({ shots: 4, min: m }) }] }); return S.projLive(etR); };
+  const v96 = vin(96), v117 = vin(117);
+  const plv = lv => { try { const r = lv.pl({ player: 'Vinicius Junior', team: 'RMA', at: { shots: 4 } }, 'SHOTS', { value: 7 }); return r ? r.have + r.more : null; } catch (e) { return String(e); } };
+  check('…soccer\'s extra time from a reading made in it (95\', 25 minutes left): a player\'s 3 shots still to come run down with extra time\'s own minutes — 96\' ~6.9, 117\' (3 left) ~4.4, never still 7', near(plv(v96), 6.88, 0.05) && near(plv(v117), 4.36, 0.05), `${plv(v96)} · ${plv(v117)}`);
+  const etP = { ...etR, kind: 'pre', live: null, fracRaw: 1 }, etL = { ...etR, live: { away: 1, home: 1, period: '2nd Half', pnum: 2 }, fracRaw: 0.0222 }, etM = { ...etR, live: { away: 1, home: 1, period: '2nd Half', pnum: 2 }, fracRaw: 1 / 3 };
+  const at117 = r => { show(S, r, { period: 4, periodName: '2nd ET', timeRemainingMinutes: 117, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 }, L([['1st', 1, 0], ['2nd', 0, 1]]), { liveBox: [{ playerId: 7, teamId: 1, player: { id: 7, firstName: 'Vinicius', lastName: 'Junior' }, statValues: sv({ shots: 4, min: 117 }) }] }); return plv(S.projLive(r)); };
+  check('…a reading made before the game runs at its own rate a minute (3 of its 90 minutes\' rest at 117\'); one made in the 90\'s last minutes spreads its rest over extra time (3 / 30 of it); one at the hour at its rate a minute', near(at117(etP), 4 + 3 * 3 / 90, 0.05) && near(at117(etL), 4 + 3 * 3 / 30, 0.05) && near(at117(etM), 4 + 3 * 3 / 30, 0.05), `${at117(etP)} · ${at117(etL)} · ${at117(etM)}`);
 
   // ── 5. byte for byte as 1.40 elsewhere
   if (O) {
