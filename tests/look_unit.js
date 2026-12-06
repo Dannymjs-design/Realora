@@ -93,7 +93,7 @@ check('the header keeps its pin', /data-act="pin"/.test(S.headHtml()));
 // ---- light
 check('the stylesheet is plain CSS: nothing to download, nothing that runs', !/url\(|@import|@font-face|https?:|expression\(/i.test(S.CSS));
 const meterCss = (S.CSS.match(/[^{}]*\.meter\b[^{}]*\{[^}]*\}|\/\*[^*]*\bmeter\b[^*]*\*\//g) || []);
-check('…and small (1.24 added the risk fold and the players\' props, 1.29 the calm band\'s gauge, 1.29.1 the card that reads a point of the gauge, 1.30 the find box, 1.32 the combos, 1.34 the Live board, the groups and the colour-coded words, 1.36 the demon combo\'s fire and my slip: under 25 500)', S.CSS.length < 25500, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
+check('…and small (1.24 added the risk fold and the players\' props, 1.29 the calm band\'s gauge, 1.29.1 the card that reads a point of the gauge, 1.30 the find box, 1.32 the combos, 1.34 the Live board, the groups and the colour-coded words, 1.36 the demon combo\'s fire and my slip, 1.42 the readings icon: under 25 900)', S.CSS.length < 25900, `${S.CSS.length} characters${meterCss.length ? ` (${meterCss.join('').length} of them style the meter 1.22 took away)` : ''}`);
 check('…and nothing in it for the meter 1.22 took away', !meterCss.length, meterCss.map(x => x.trim().slice(0, 60)).join(' | '));
 check('animation is limited to three small pulses / a spinner and — 1.36 — the demon combo\'s flame, and respects "reduce motion" (the flame stops too)', count(S.CSS, /@keyframes/g) <= 3 && /prefers-reduced-motion/.test(S.CSS) && /@media \(prefers-reduced-motion: reduce\) \{ \.best\.sgp\.demon::before, \.best\.sgp\.demon::after \{ animation: none !important; \} \}/.test(S.CSS));
 done();

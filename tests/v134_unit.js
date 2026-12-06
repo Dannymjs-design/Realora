@@ -11,7 +11,7 @@
 //  14  no "working" line over the picks while an automatic update runs — a small chip instead (the browser test, cards.js)
 const { load, check, done } = require('./_script');
 
-const NAMES = ['predHtml', 'cur', 'view', 'liveOf', 'lbBuild', 'lbHtml', 'boardOn', 'cardCat', 'skim', 'confClass', 'riskUp', 'riskUpHtml', 'gameAtLeft', 'footTop', 'groupHtml', 'lbTick',
+const NAMES = ['onClick', 'predHtml', 'cur', 'view', 'liveOf', 'lbBuild', 'lbHtml', 'boardOn', 'cardCat', 'skim', 'confClass', 'riskUp', 'riskUpHtml', 'gameAtLeft', 'footTop', 'groupHtml', 'lbTick',
   'mount', 'render', '~ui', '~lbLive', '~settings', 'GEN_BADGE', 'propGroup', 'cardsHtml', 'sorted'];
 const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
   addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
@@ -70,16 +70,16 @@ check('3: a game that has started: Pre-game / Live, Live on by default while it 
 const lb = [...now.matchAll(/<div class="row lbr e-(\w)" data-fl="([^"]*)" data-li="(\d+)">[\s\S]*?<span class="conf lpct (g-\w)( asr)?"[^>]*>(\d+)%<\/span>/g)].map(m => ({ edge: m[1], q: m[2], li: +m[3], cls: m[4], asr: !!m[5], pct: +m[6] }));
 check('…the board: one line a question, each with its chance NOW in its grade\'s colour (the edge too) — and every one at the bar (60%+)', lb.length >= 3 && lb.every(x => x.pct >= 60 && x.cls === S.confClass(x.pct) && `g-${x.edge}` === x.cls) && new Set(lb.map(x => x.q)).size === lb.length, lb.map(x => `${x.pct}${x.asr ? '(as read)' : ''}`).join(' '));
 const L = S.lbLive, lec = L.find(x => x && /LEC Team Total/.test(x.t.market));
-check('…the chance is the tracker\'s, anchored as 1.21\'s live % (LEC Team Total Under 1.5: read 78%, now what liveOf says)', lec && lec.pct === Math.round(S.liveOf(rec.pred.team_picks[1], false, rec).p * 100) && /read 78% · pre-game/.test(now), lec && lec.pct);
+check('…the chance is the tracker\'s, anchored as 1.21\'s live % (LEC Team Total Under 1.5: read 78%, now what liveOf says)', lec && lec.pct === Math.round(S.liveOf(rec.pred.team_picks[1], false, rec).p * 100) && /title="Its chance now \(read at 78%\)/.test(now), lec && lec.pct); // (1.42: what it was read at in the chance's title — the card as Pre-game's
 check('…ordered by the chance now within its group', (() => { const g = now.split('<div class="cat">').slice(1).map(x => [...x.matchAll(/lpct g-\w+[^>]*>(\d+)%/g)].map(m => +m[1])); return g.every(a => a.join() === [...a].sort((x, y) => y - x).join()); })());
 check('…under the bar a line leaves and the next line of the question at the bar takes its place: Under 3.5 (80% read, ~45% at 2-0) → its safer line Under 4.5 (90% read)', !/>Under 3\.5<\/b>[\s\S]{0,80}lpct/.test(now) && /Total Goals · alt<\/span><b>Under 4\.5<\/b>/.test(now), (now.match(/Total Goals[^<]*<\/span><b>[^<]*/g) || []).join(' | '));
 check('…one line a question: Under 5.5 (from the reading\'s numbers, 96% read) is the same question as Under 3.5 / 4.5, so it waits behind them', !/<b>Under 5\.5<\/b>/.test(now));
 S.settings.minConf = 55; const now55 = show(live); S.settings.minConf = 60;
 check('…the next line after a hit: ATA\'s Over 1.5 has won at 2-0, so its question shows the next line at the bar — ATA Over 2.5 (~59% now, at a bar of 55), from the reading\'s numbers, no label; at 60 it waits', /ATA Team Total<\/span><b>Over 2\.5<\/b>/.test(now55) && !/ATA Team Total<\/span><b>Over 2\.5<\/b>/.test(now) && !/panel's/.test(now55), (now55.match(/ATA Team Total<\/span><b>[^<]*/g) || []).join(' | '));
-check('…a hit shrinks into the strip on top (Over 1.5 has won at 2-0) and is no card', /<div class="lbhit"><span class="h">Hit · \d+<\/span><span class="hc" data-fl="hit\|[^"]*">✓ Total Goals Over 1\.5<\/span>/.test(now) && !/lbr[^>]*>[\s\S]{0,200}<b>Over 1\.5<\/b>/.test(now), (now.match(/<div class="lbhit">.{0,300}/) || [''])[0]);
-check('…dropped lines fold away under "Dropped · N": a line that lost (1st-half Under 1.5 at 2-0) and a question with every line under the bar now (LEC +1.5)', /data-act="lbDrop" aria-expanded="false">Dropped · 2<\/button><\/div>/.test(now), (now.match(/<div class="lbdrop">.{0,200}/) || [''])[0]);
-S.view.lbDrop = true; S.view.lmode = null; const dOpen = S.predHtml();
-check('…opened: each with why — lost (✗), or under the bar now with its chance and what it was read at', /✗<\/span><b>1st Half Total Goals Under 1\.5<\/b> <span class="dim small">lost<\/span>/.test(dOpen) && /<b>Asian Handicap LEC \+1\.5<\/b> <span class="dim small">under your bar now · <span class="g-f">\d+%<\/span> · read 72%/.test(dOpen), text((dOpen.match(/<div class="lbdrop">[\s\S]*?<\/div><\/div>/) || [''])[0]));
+check('…a won pick shrinks into the strip on top (Over 1.5 has won at 2-0) and is no card', /<div class="lbhit"><span class="h">Won · \d+<\/span><span class="hc" data-fl="hit\|[^"]*">✓ Total Goals Over 1\.5<\/span>/.test(now) && !/lbr[^>]*>[\s\S]{0,200}<b>Over 1\.5<\/b>/.test(now), (now.match(/<div class="lbhit">.{0,300}/) || [''])[0]);
+check('…(1.42) a line that lost (1st-half Under 1.5 at 2-0) and a question with every line under the bar now (LEC +1.5) are simply gone — no "Dropped" section', !/lbDrop|Dropped/.test(now) && !/1st Half Total Goals<\/span><b>Under 1\.5/.test(now) && !/Asian Handicap LEC \+1\.5<\/b>[\s\S]{0,120}lpct/.test(now), (now.match(/<div class="lbdrop">.{0,200}/) || [''])[0]);
+const dOpen = now;
+check('…(1.42) nothing of the old board\'s folded sections on the Live list', !/class="lbdrop"/.test(dOpen), text((dOpen.match(/<div class="lbdrop">[\s\S]*?<\/div><\/div>/) || [''])[0]));
 check('…a line the tracker can\'t price yet (corners, before Real\'s live team box) stays, as read, and says so — no live line under it', /Total Corners[\s\S]{0,200}lpct g-d asr[^>]*>66%[\s\S]{0,120}as read — not priced live yet/.test(now) && L.filter(x => x && /Corners/.test(x.t.market)).length === 0);
 check('…no Top picks, watch list or "earlier" rows on the board — the board is the game\'s one list', !/class="best"/.test(now) && !/Coin flips/.test(now));
 check('…display only: the saved reading is unchanged by drawing the board or the cards', JSON.stringify(rec) === saved0);
@@ -87,7 +87,7 @@ check('…display only: the saved reading is unchanged by drawing the board or t
 // a newer in-game reading holding the same bet: one row, its numbers
 const half = { ...rec, at: Date.now() - 5 * 60000, kind: 'half', live: { away: 2, home: 0, period: 'H1', clock: '20:00' }, pred: { ...rec.pred, team_picks: [T('LEC Team Total', 'Under 1.5', 83, 'LEC'), T('Total Goals', 'Over 2.5', 77)] }, gen: null };
 const nowH = show(live, 'team', null, { pre: rec, live: null, half, live2: null }, half);
-check('…two readings, one board: the bet both hold is one row, by the newer reading (its read %, "2-0 reading")', (nowH.match(/<span class="dim">LEC Team Total<\/span>/g) || []).length === 1 && /read 83% · 2-0 reading/.test(nowH), (nowH.match(/read \d+% · [^<]*/g) || []).join(' | '));
+check('…two readings, one board: the bet both hold is one row, by the newer reading (its read %, "2-0 reading")', (nowH.match(/<span class="dim">LEC Team Total<\/span>/g) || []).length === 1 && /class="badge2" title="from the 2-0 reading[^"]*">2-0<\/span>[\s\S]{0,200}title="Its chance now \(read at 83%\)/.test(nowH), (nowH.match(/badge2" title="[^"]*">[^<]*/g) || []).join(' | '));
 check('…one side a question — the side the newest reading took: its Total Goals Over 2.5 holds the question, the pre-game Under 4.5 (the other side) is neither shown, listed as "also" nor dropped', /Total Goals<\/span><b>Over 2\.5<\/b>/.test(nowH) && !/Under [345]\.5/.test(nowH.split('<div class="lbdrop">')[0].replace(/<div class="lbhit">[\s\S]*?<\/div>/, '')), (nowH.match(/Total Goals[^<]*<\/span><b>[^<]*/g) || []).join(' | '));
 check('…Pre-game shows the pre-game reading\'s cards as read (its own %, no live %, grouped)', (() => { const h = show(live, 'team', 'pre', { pre: rec, live: null, half, live2: null }, rec); return !/lpct/.test(h) && /class="cat"/.test(h) && /<button data-which="pre" data-lm="pre" class="on"/.test(h); })());
 check('…the board\'s Live button takes the newest reading (the Projections tab then shows its numbers)', /data-which="half" data-lm="live" class="on"/.test(nowH));
@@ -120,4 +120,34 @@ const kid = (cls, isFoot) => ({ classList: { contains: c => isFoot && c === 'foo
 const a1 = kid('a'), f1 = kid('foot', true), box = { children: [a1, f1], get firstElementChild() { return this.children[0]; }, insertBefore(x) { this.children = [x, ...this.children.filter(y => y !== x)]; } };
 S.footTop(box);
 check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, marked ftop — the same buttons', box.children[0] === f1 && f1.classList.added === 'ftop');
+// ---- 1.42: Pre-game and Live, the readings behind ≡; props refreshed with each box read
+{
+  const half2 = { ...rec, at: Date.now() - 5 * 60000, kind: 'half', live: { away: 2, home: 0, period: 'H1', clock: '20:00' } };
+  const P2 = { pre: rec, live: null, half: half2, live2: null };
+  S.view.slotsOpen = false; const lv = show(live, 'team', null, P2, half2), sw = (lv.match(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/) || [''])[0];
+  check('1.42: a started game shows Pre-game and Live, the readings folded behind "≡ 2" — no reading\'s own button until it is opened', /data-lm="pre"[^>]*>Pre-game</.test(sw) && /data-lm="live" class="on"[^>]*>Live</.test(sw) && /class="rdi" data-act="slotsTog"[^>]*aria-expanded="false"[^>]*>≡ 2</.test(sw) && !/data-lm="slot"/.test(sw), sw.replace(/ title="[^"]*"/g, ''));
+  S.view.slotsOpen = true; const op = show(live, 'team', null, P2, half2); S.view.slotsOpen = true;
+  check('…≡ opens them: each reading its own button (Pre-game, the halftime one), none lit over Live', (op.match(/data-lm="slot"/g) || []).length === 2 && !/data-lm="slot" class="on"/.test(op));
+  const one = show(live, 'team', 'slot', P2, half2);
+  check('…a reading chosen there shows its own cards, lit in the row (Live and Pre-game not)', /data-which="half" data-lm="slot" class="on"/.test(one) && !/lpct/.test(one) && /data-lm="live" class=""/.test(one));
+  // (the review) ≡ folds what is shown — with a reading's own cards on screen it says so, and folding goes back to Live; a game whose only
+  //  reading is in-game reaches its cards there; the props' kept list is never used while the find box searches, and a kept prop row's live
+  //  line is Real's numbers now
+  check('1.42 review: with a reading\'s own cards on screen ≡ is open and knows it (data-open 1, data-onslot 1, Live\'s reading to go back to)', /class="rdi on" data-act="slotsTog" data-open="1" data-onslot="1" data-live="half"/.test(one));
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+  // (second review: the handler run for real — a regex on its text let an undefined name through)
+  const press = ds => { const el = { dataset: { act: 'slotsTog', ...ds } }; let err = null; try { S.onClick({ target: { closest: sel => (/data-act/.test(sel) ? el : null), dataset: el.dataset }, clientX: 0 }); } catch (e) { err = e; } return err; };
+  S.view.slotsOpen = false; S.view.lmode = null; const e1 = press({ open: '0', onslot: '0', live: 'half' }), o1 = S.view.slotsOpen;
+  const e2 = press({ open: '1', onslot: '0', live: 'half' }), o2 = S.view.slotsOpen;
+  S.view.slotsOpen = false; S.view.lmode = 'slot'; S.view.which = 'pre'; const e3 = press({ open: '1', onslot: '1', live: 'half' });
+  check('…its tap folds what is shown: folded → open, open → folded, and off a reading\'s own cards back to Live (pressed for real, no error)', !e1 && !e2 && !e3 && o1 === true && o2 === false && S.view.slotsOpen === false && S.view.lmode === 'live' && S.view.which === 'half', String(e1 || e2 || e3 || ''));
+  S.view.lmode = null; S.view.which = null;
+  const solo = show(live, 'team', null, { pre: null, live: null, half: half2, live2: null }, half2);
+  check('…a game whose only reading is in-game: no Pre-game, but ≡ 1 reaches its own cards', !/data-lm="pre"/.test(solo) && /data-act="slotsTog"[^>]*>≡ 1</.test(solo));
+  check('…the props\' kept list never while the find box searches, and a kept prop row\'s live line is priced from Real\'s numbers now', /if \(isProp && !findQ && lbPropKeep && lbPropKeep\.sig === psig\)/.test(src) && /st = x\.asRead \? null : isProp \? \(liveOf\(t, true, rec\) \|\| x\.st\) : x\.st/.test(src) && !/fell under it are below/.test(src));
+  S.view.slotsOpen = false;
+  show(live, 'props'); const b1 = S.lbBuild(true), b2 = S.lbBuild(true); S.cur.game = { ...live, timeRemainingMinutes: (+live.timeRemainingMinutes || 30) + 5 }; const b3 = S.lbBuild(true); S.cur.boxAt = Date.now() + 1; const b4 = S.lbBuild(true); S.cur.game = live; S.cur.boxAt = undefined;
+  check('…props are "semi live": priced with each read of Real\'s box — the clock running alone leaves them as priced, a new box re-prices them', b1 === b2 && b1 === b3 && b4 !== b1);
+  check('…and the board\'s once-a-second re-pricing leaves the props\' rows alone', /if \(!x \|\| x\.isProp\) continue;/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
+}
 done();

@@ -109,10 +109,9 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     // IND runs off 28 straight: the spread falls under the bar — it leaves the board for the dropped list
     await pg.evaluate(() => window.__push({ awayTeamScore: 58, homeTeamScore: 55, timeRemainingMinutes: 3, timeRemainingSeconds: 0 })); await sleep(6000);
     B = await board(pg);
-    check('a line that falls under your bar leaves the board — "Dropped" counts it', !B.rows.some(x => /CLE -\d/.test(x.line || '')) && /^Dropped · \d+$/.test(B.drop), { rows: B.rows.map(x => `${x.line} ${x.pct}`), drop: B.drop });
-    await click(pg, '.lbdrop button'); await sleep(300);
+    check('a line that falls under your bar leaves the Live list — no "Dropped" section (1.42)', !B.rows.some(x => /CLE -\d/.test(x.line || '')) && !B.drop, { rows: B.rows.map(x => `${x.line} ${x.pct}`), drop: B.drop });
     const dropTxt = await pg.evaluate(() => (document.getElementById('real-predictor').shadowRoot.querySelector('.lbdrop') || {}).textContent || '');
-    check('…opened, the dropped list names it', /CLE -7\.5/.test(dropTxt), dropTxt.replace(/\s+/g, ' '));
+    check('…nor anywhere else on the list (1.42: the reading\'s own cards keep it — behind ≡)', !/CLE -7\.5/.test(dropTxt), dropTxt.replace(/\s+/g, ' '));
     check('no Claude call — the board is the readings\' own lines re-priced', (await pg.evaluate(() => window.__calls)) === calls0);
     await pg.close();
   }

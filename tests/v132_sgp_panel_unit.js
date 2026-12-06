@@ -7,7 +7,7 @@
 const { load, check, done } = require('./_script');
 
 const T = 60;
-const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'onClick', 'settings', 'sgpLoad',
+const NAMES = ['sgpComboRec', 'sgpFailing', 'sgpBuild', 'sgpRow', 'sgpLeg', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'onClick', 'settings', 'sgpLoad',
   'sgpShown', 'sgpLegTxt', 'sgpKalTxt', 'SGP_MINE_MAX', 'gradeSgp', 'sgpTally'];
 const clip = [];
 const mkStore = () => ({ settings: { minConf: T, learn: true } });
@@ -55,7 +55,8 @@ function screen(store = mkStore(), o = {}) {
     const old = { ...deep(PRE), sgp: undefined }, X4 = screen(mkStore(), { rec: old });
     check('a reading made before the combos: no tab', !/Combos/.test(strip((X4.show('team').match(/<div class="tabs[^"]*">[^]*?<\/div>/) || [''])[0])));
     const X5 = screen(mkStore(), { rec: old, preds: { pre: PRE, live: old, half: null, live2: null } });
-    check('…while another reading of the game has them: the tab says so', strip(X5.show('sgp')).includes('Combos start with the next reading — this one was made before the panel made them.'));
+    // (1.42 — the user: "once pre game makes the combo dont touch it": a later reading's tab shows the combos the pre-game reading made)
+    check('…while another reading of the game has them: the tab shows the combos that reading made (1.42: the game keeps the pre-game reading\'s)', !strip(X5.show('sgp')).includes('Combos start with the next reading') && /Best \d/.test(strip(X5.show('sgp'))));
   }
 
   // ── 2. the teaser and the chips ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -118,12 +119,27 @@ function screen(store = mkStore(), o = {}) {
     const first = store['sgp:nba:7'].open;
     const Y = screen(store, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per });
     const hl = Y.show('sgp');
-    check('an in-game reading\'s tab: "Chances as read at a-h, its part — they don\'t move with the game; each leg says how it\'s going."', /Chances as read at \d+-\d+, [^—]+ — they don't move with the game; each leg says how it's going\./.test(strip(hl)), strip(hl).slice(0, 160));
-    const ref = LIVE.sgp.ok[0];
-    if (ref) {
-      tap(Y, 'sgpAdd', { r: ref });
-      check('＋ on the in-game reading while a pre-game combo is open: "A combo holds one reading\'s legs — your combo from the pre-game reading is kept; this starts a new one."', /A combo holds one reading's legs — your combo from the pre-game reading is kept; this starts a new one\./.test(strip(Y.show('sgp'))) && !store['sgp:nba:7'].combos.find(z => z.id === first).rm && store['sgp:nba:7'].open !== first);
-    } else check('(no leg in the in-game fixture — another reading\'s message is checked in the browser test)', true);
+    check('an in-game reading\'s tab keeps the pre-game reading\'s combos (1.42 — no "as read at" an in-game moment, its own combos only in place of one failing)', !/Chances as read at \d+-\d+/.test(strip(hl)) && /Your combo · 2 legs/.test(strip(hl)), strip(hl).slice(0, 200));
+    // (1.42) the combos the game keeps: the pre-game reading's — an in-game reading's only in place of one failing
+    check('1.42: the reading whose combos the game keeps is the pre-game one (an in-game reading of it, or one alone: its own)', Y.sgpComboRec(LIVE) === PRE && Y.sgpComboRec(PRE) === PRE && (() => { const Z = screen(mkStore(), { rec: LIVE, preds: { pre: null, live: LIVE, half: null, live2: null } }); return Z.sgpComboRec(LIVE) === LIVE; })());
+    const fails = [...(PRE.sgp.list || []), ...(PRE.sgp.demon || [])].filter(x => Y.sgpFailing(PRE, x));
+    check('…a kept combo failing badly at the in-game moment (its legs now far under where they were read — here two Assists legs read ~88% now ~45%) gives way to the in-game reading\'s, said so; Copy legs only on it (building stays on the kept reading)', fails.length > 0 && /— its legs have fallen far below where they were read — replaced by the 58-55 reading's/.test(strip(hl)) && /data-act="sgpCopy" data-id="[^"]*" data-at="\d+"/.test(hl) && !/data-act="sgpFrom" data-id="[^"]*" data-at=/.test(hl), fails.length);
+    check('…and none at the reading\'s own moment before the game (sgpFailing reads nothing until the game is on)', (() => { const Z = screen(mkStore(), { rec: PRE }); return [...(PRE.sgp.list || [])].every(x => Z.sgpFailing(PRE, x) == null); })());
+    // (1.42 review) the tab's count is the kept reading's; a reading that made no combos is never the kept one; ind a whole percent;
+    // your combos on the game's other readings listed on the kept reading's tab
+    check('1.42 review: "Combos (N)" counts the combos the tab draws — the kept reading\'s', (() => { const tb = (Y.show('team').match(/data-tab="sgp"[^>]*>Combos \((\d+)\)/) || [])[1]; return +tb === Y.sgpShown(PRE).best.length; })());
+    check('…a reading that made no combos (no line at its bar) is never the one kept', (() => { const P0 = { ...deep(PRE), sgp: { ...PRE.sgp, list: [], demon: [], prep: null } }; const Z = screen(mkStore(), { rec: LIVE, preds: { pre: P0, live: LIVE, half: null, live2: null } }); return Z.sgpComboRec(LIVE) === LIVE; })());
+    check('…ind is a whole percent: a combo read at 1% multiplied isn\'t "failing" because its legs now multiply to ~20%', Y.sgpFailing(PRE, { ...PRE.sgp.list[0], ind: 1 }) == null);
+    {
+      const st2 = mkStore(); st2['sgp:nba:7'] = { v: 1, open: null, combos: [{ id: 'mL1', at: LIVE.at, legs: LIVE.sgp.ok.slice(0, 2).map(ref => ({ ref, c: 80 })), c: 60, ind: 64, made: Date.now() }] };
+      const W = screen(st2, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per }), hw = W.show('sgp');
+      check('…your combo built on the in-game reading (before 1.42) is listed on the kept reading\'s tab, on its own reading\'s legs — its buttons name that reading', LIVE.sgp.ok.length < 2 || (/Your combos on the game's other readings/.test(strip(hw)) && /data-act="sgpCopy" data-id="mL1" data-at="\d+"/.test(hw)), strip(hw).slice(0, 300));
+      st2['sgp:nba:7'] = { ...st2['sgp:nba:7'], open: 'mL1' }; const W2 = screen(st2, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per }), hw2 = W2.show('sgp');
+      check('…still open there, its legs keep their × (acting on that reading — data-at), and it is named by its reading', LIVE.sgp.ok.length < 2 || (/data-act="sgpDel" data-r="[^"]*" data-id="mL1" data-at="\d+"/.test(hw2) && /Your combo · from the [^ ]+ reading/.test(strip(hw2)) && !/from the first look reading/.test(strip(hw2))), strip(hw2).slice(0, 300));
+    }
+    // (1.42) the ＋ chips stay on the reading whose combos the game keeps: none on the in-game reading's own cards
+    Y.view.lmode = 'slot'; Y.view.which = 'live'; Y.view.tab = 'team'; Y.view.userTab = true; const yc = String(Y.predHtml());
+    check('＋ only on the pre-game reading\'s lines (1.42): the in-game reading\'s own cards offer none, and your pre-game combo stays open', !/data-act="sgpAdd"/.test(yc) && store['sgp:nba:7'].open === first);
   }
 
   // ── 5. live and settled ────────────────────────────────────────────────────────────────────────────────────────────────────────────
