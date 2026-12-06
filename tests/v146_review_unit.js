@@ -98,5 +98,32 @@ const mk = (store = { settings: {} }, o = {}) => load(NAMES, store, { ...(proces
     check('…and a day it saved: "saved $0.22 today"', /Prompt cache: saved \$0\.22 today/.test(S.cacheSavedTxt()), S.cacheSavedTxt());
   }
 
+  // ── 5. (from the full suite's v130_unit flake) Pause holds a read already waiting for its slot ───────────────────────────────────────
+  {
+    const fetched = [], held = [];
+    const fetch = async (url) => {
+      const pth = new URL(url).pathname; fetched.push(pth);
+      if (/\/hold\//.test(pth)) await new Promise(r => held.push(r));
+      const body = { ok: 1 };
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } };
+    };
+    const S = load(['realGetRaw', 'RUN_GATES', 'wrappedFetch'], { settings: {} }, { ...(process.env.V146_FILE ? { file: process.env.V146_FILE } : {}), fetch, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))) }); // (the harness's timers never fire unless handed in: Real's spacing at 3 ms, the 25 s read limit never)
+    await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+    const until = async (f, ms = 5000) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await new Promise(r => setTimeout(r, 5)); return f(); };
+    const ctl = new AbortController(), run = { paused: false, onScreen: () => true };
+    S.RUN_GATES.set(ctl.signal, run);
+    const a = S.realGetRaw('/hold/1'), b = S.realGetRaw('/hold/2'); // (two reads of something else hold both of Real's slots)
+    await until(() => held.length === 2);
+    const c = S.realGetRaw('/games/9/sport/nba/plays', { signal: ctl.signal }); // (the paused reading's next read: past the gate, waiting for a slot)
+    await new Promise(r => setTimeout(r, 30));
+    run.paused = true; run.pausedAt = Date.now(); // (Pause)
+    held.splice(0).forEach(f => f()); await a; await b;
+    await new Promise(r => setTimeout(r, 200));
+    check('5. a read that was waiting for its slot when its reading was paused is not sent while paused', !fetched.includes('/games/9/sport/nba/plays'), fetched);
+    run.paused = false; (run.waiters || []).splice(0).forEach(f => f()); // (Resume)
+    await c;
+    check('…and goes once it is resumed', fetched.includes('/games/9/sport/nba/plays'), fetched);
+  }
+
   done();
 })();

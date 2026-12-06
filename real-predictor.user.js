@@ -758,6 +758,19 @@
   }
   /** A read of a reading made off screen (its game isn't the one the panel shows): it waits for a slot behind everything else. */
   const lowRead = signal => { const r = gateOf(signal); return !!r && !r.onScreen(); };
+  /** (1.46) A read paused while it waited for its slot or its turn (it had passed gateWait before the Pause): the slot is given back until
+   *  Resume and taken again — a paused reading's read is never sent, only one already on its way finishes. → the slot's `free`. */
+  async function slotGate(free, signal, gap) {
+    for (let w; (w = gateWait(signal)); ) {
+      free();
+      await w;
+      free = await takeSlot(lowRead(signal));
+      if (signal && signal.aborted) { free(); throw cancelErr(); }
+      await throttle(gap);
+      if (signal && signal.aborted) { free(); throw cancelErr(); }
+    }
+    return free;
+  }
   /** GET from Real's data server with the app's headers. Read-only, never anything that changes your account. */
   /** How long one of the script's reads may take (the answer and its body) before it is given up — a connection that stalls after the
    *  computer sleeps or the network changes must never hold the live check (or a reading) up for good. */
@@ -811,12 +824,13 @@
   async function realGetApp(path, fn, tries = 0, signal = null, gap = 200) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     if (signal && signal.aborted) throw cancelErr();
-    const free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; 1.30: a reading made off screen waits behind the rest)
+    let free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; 1.30: a reading made off screen waits behind the rest)
     let unhook = () => {};
     try {
       if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
       await throttle(gap);
       if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
+      free = await slotGate(free, signal, gap); // (1.46: …or paused meanwhile)
       netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
       let timedOut = false;
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
@@ -864,12 +878,13 @@
     if (signal && signal.aborted) throw cancelErr();
     if (!appHeaders) throw new Error('no-headers');
     const used = appHeaders, usedAt = appHeadersAt, pat = path.split('?')[0].replace(/\d+/g, '#');
-    const free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; given back before any wait below. 1.30: a reading made off screen waits behind the rest)
+    let free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; given back before any wait below. 1.30: a reading made off screen waits behind the rest)
     let unhook = () => {};
     try {
       if (signal && signal.aborted) throw cancelErr(); // (cancelled while it waited for a slot: never sent)
       await throttle(gap);
       if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
+      free = await slotGate(free, signal, gap); // (1.46: …or paused meanwhile — never sent while paused)
       // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
       netTally('GET', new URL(API).host);
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
