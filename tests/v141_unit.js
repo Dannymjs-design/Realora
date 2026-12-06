@@ -259,6 +259,16 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const sE = partsOf(show(S, nhlR, { period: 5, periodName: 'End SO', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 4, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
   check('…the shoot-out over before Real says final ("End SO", 4-3): "OT/SO", what overtime and the shoot-out came to (1 / 0)', /<th class="otc" title="what overtime and the shoot-out came to">OT\/SO<\/th>/.test(sE) && nums(sE, 0) === '1' && nums(sE, 1) === '0', txtOf(sE) + ' ' + sE.slice(0, 300));
 
+  // ── 8. the third review (each failing on 746d659)
+  const tR = mkRec('nfl', nfl, { away: 24, home: 21 }, [{ period: 'Q1', away: 6, home: 6 }, { period: 'Q2', away: 6, home: 6 }, { period: 'Q3', away: 6, home: 4 }, { period: 'Q4', away: 6, home: 5 }]);
+  tR.pred.team_stats = [{ team: 'KC', stat: 'sacks', value: 3 }, { team: 'BUF', stat: 'sacks', value: 2.5 }];
+  const tBox = { liveTeamBox: [{ teamId: 1, statValues: sv({ sack: 2 }) }, { teamId: 2, statValues: sv({ sack: 2 }) }] };
+  const tTie = show(S, tR, { period: 5, periodName: 'End OT', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 27, homeTeamScore: 27 }, L([['1st', 7, 7], ['2nd', 7, 7], ['3rd', 3, 3], ['4th', 7, 7], ['OT', 3, 3]]), tBox);
+  const tTeam = (() => { const i = tTie.indexOf('<th>Team numbers</th>'); return i < 0 ? '' : txtOf(tTie.slice(i, tTie.indexOf('</table>', i))); })();
+  check('8. the NFL\'s regular-season tie: the team numbers have nothing more to come either (sacks 2 › 2.0, as at any settled end — never 2 › 2.5)', /sacks 2 › 2\.0 2 › 2\.0 4 › 4\.0/i.test(tTeam), tTeam);
+  const lNp = legendOf(show(S, tR, { period: 4, periodName: 'End 4th', seasonType: 'post', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 24, homeTeamScore: 24 }, L([['1st', 7, 7], ['2nd', 7, 7], ['3rd', 3, 3], ['4th', 7, 7]])));
+  check('…an NFL play-off game level at "End 4th": the legend\'s time left is the overtime its numbers are projected over (10:00), green', /<span class="g-a">10:00\.0<\/span> left/.test(lNp), lNp);
+
   // ── 5. byte for byte as 1.40 elsewhere
   if (O) {
     const nr = mkRec('nba', nbaN, { away: 110, home: 112 }, nq), cases = [

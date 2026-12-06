@@ -14203,7 +14203,7 @@ Answer with the JSON object described by the response format.`;
     if (!final && !B) return null;
     // (1.41 review) an NFL regular-season game level at "End OT" is over, a tie (tieOk): nothing more to come anywhere on the tab — the
     // Final, the players, the team numbers and the legend as at a settled end, overtime's column what it came to
-    if (B && sport === 'nfl' && !/post/i.test(String(g.seasonType || '')) && B.otNext && +g.period > (REG_PERIODS.nfl || 4) && B.a === B.h) B = { ...B, settled: true, otNext: false, ra: 0, rh: 0, secs: null, tie: true };
+    if (B && sport === 'nfl' && !/post/i.test(String(g.seasonType || '')) && B.otNext && +g.period > (REG_PERIODS.nfl || 4) && B.a === B.h) B = { ...B, settled: true, otNext: false, ra: 0, rh: 0, secs: null, fNow: 0, k: 0, tie: true }; // (fNow / k: liveBase's own at a settled end — the team numbers' rest reads them)
     const num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = sport === 'soccer' ? goalCurve : x => x;
     // (1.28 review) Real's box is "now" only while it is fresh: the box an in-game reading was made from, or one read before the tab was
     // left, can be minutes old (the live check reads it once a minute only while something on screen needs it) — older than BOX_OLD,
@@ -14215,7 +14215,7 @@ Answer with the JSON object described by the response format.`;
     let legend = fbox ? '<div class="dim small msg">Final — actual (projected)</div>' : '<div class="dim small msg">Final — actual (projected), from Real\'s last live box · its final box is read in a moment</div>';
     if (!final) {
       const otLen = (B.inOT || B.otNext) && otLenOf(sport, g) ? (B.et ? 2 : 1) * otLenOf(sport, g) * 60 : 0;
-      const sx = B.otNext && otLen && Number.isFinite(B.secs) ? otLen : B.secs; // (1.41 review: overtime next — a whole one to come, the play-offs' own length) // (1.41: in overtime — or with it next, level at "End …" (review) — by overtime's own length: soccer's extra time two halves, the play-offs' own)
+      const sx = B.otNext && otLen && Number.isFinite(B.secs) && sport === 'nhl' ? otLen : B.secs; // (1.41 review: the NHL with overtime next — a whole one to come, the play-offs' 20 minutes: level in overtime it projects one goal, no time in it; elsewhere the overtime the numbers are projected over) // (1.41: in overtime — or with it next, level at "End …" (review) — by overtime's own length: soccer's extra time two halves, the play-offs' own)
       const tot = otLen ? Math.max(otLen, Number.isFinite(sx) ? sx : 0) : B.regMin ? Math.max(B.regMin * 60, Number.isFinite(sx) ? sx : 0) : null, tc = tot && Number.isFinite(sx) ? tlCls(sx, tot) : ''; // (1.35: the time left coloured by the game's share still to play)
       const when = B.settled ? esc(String(g.periodName || 'regulation over')) : !Number.isFinite(sx) ? esc(B.left) : brk ? `${esc(String(g.periodName || 'a break'))} · ${tc ? `<span class="${tc}">${clockTxt(sx)}</span>` : clockTxt(sx)} left` : `<span class="lt" data-s="${sx}" data-h="0" data-m="0" data-t="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockTxt(sx)}</span> left</span>`;
       legend = `<div class="dim small msg">Live — now › projected · ${when}${fresh ? '' : ' · the box numbers wait for Real\'s next box'}</div>`;
