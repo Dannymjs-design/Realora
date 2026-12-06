@@ -8611,7 +8611,10 @@ Answer with the JSON object described by the response format.`;
     //  over what is left (in overtime, the overtime's own clock); noted, Claude's numbers kept as below_score
     if (live && plan && plan.game && reading.projected_points && sport && !INDIVIDUAL.has(sport)) {
       const g0 = plan.game, sc = [+g0.awayTeamScore, +g0.homeTeamScore], pa = +reading.projected_points.away, ph = +reading.projected_points.home;
-      if (sc.every(Number.isFinite) && Number.isFinite(pa) && Number.isFinite(ph) && (pa < sc[0] - 1e-9 || ph < sc[1] - 1e-9)) {
+      // (1.43 review: never soccer past its 90 minutes — its projection is the 90 minutes', its clock counts up, and the score then holds
+      //  extra time's goals)
+      const etSoc = sport === 'soccer' && +g0.period > (REG_PERIODS.soccer || 2);
+      if (!etSoc && sc.every(Number.isFinite) && Number.isFinite(pa) && Number.isFinite(ph) && (pa < sc[0] - 1e-9 || ph < sc[1] - 1e-9)) {
         const ml = model && model.live && Array.isArray(model.live.sc) && +model.live.sc[0] === sc[0] && +model.live.sc[1] === sc[1] ? model.live : null;
         const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], inOT = !!P && +g0.period > P;
         const share = inOT && pm && g0.timeRemainingMinutes != null ? Math.min(1, ((+g0.timeRemainingMinutes || 0) + (+g0.timeRemainingSeconds || 0) / 60) / (P * pm)) : fracLeft(g0, sport);
@@ -8622,7 +8625,15 @@ Answer with the JSON object described by the response format.`;
         reading.projected_points = { away: na, home: nh };
         note('An in-game projection was below the score', `${sport}: projected ${pa}-${ph} with ${sc[0]}-${sc[1]} on the board${inOT ? ' (in overtime)' : ''} — raised to ${na}-${nh}${ml ? ' (the scoring model\'s own)' : ''}`);
         const kA = plan.names?.a?.[0], kH = plan.names?.h?.[0];
-        if (reading.winner && kA && kH && sport !== 'soccer') reading.winner.projected_score = `${kA} ${Math.round(na)} - ${kH} ${Math.round(nh)}`;
+        // (1.43 review: the raise can put the other side ahead — NFL 21-17, Claude's DAL 17 – NYG 20 with NYG to win: DAL 29.3 – NYG 20 —
+        //  then the winner follows the projection, its chance from the projected score as tableCheck reads it (marginChance), Claude's kept)
+        const w = reading.winner, ws = w && kA && kH ? sideIn(String(w.team || ''), plan.names) : null, lead = na > nh ? 'a' : nh > na ? 'h' : null;
+        if (w && ws && lead && ws !== lead) {
+          const q = marginChance(lead, na, nh, sport, g0);
+          reading.below_score.winner = { team: w.team, win_probability: w.win_probability };
+          w.team = lead === 'a' ? kA : kH; if (Number.isFinite(q)) w.win_probability = Math.max(50, Math.min(99, Math.round(100 * q)));
+        }
+        if (w && kA && kH && sport !== 'soccer') w.projected_score = `${kA} ${Math.round(na)} - ${kH} ${Math.round(nh)}`;
       }
     }
     const cctx = { sport, names: (plan && plan.names) || null, game: (plan && plan.game) || null, live: !!live, sc: (model && model.live && model.live.sc) || null, cup: (plan && plan.cup) || null };
@@ -8998,6 +9009,11 @@ Answer with the JSON object described by the response format.`;
    *  regulation alone) the final game and box as regulation left them — the score after regulation's rows, the rows past it taken out —
    *  or null when nothing was played past regulation (or soccer, whose markets the tracker settles on the 90 minutes anyway). Used only
    *  to tell a review that left out the overtime: what the script settles on this copy is what such a review would say. */
+  /** (1.43 review) a market that names regulation in any words — the tracker reads only "regulation", "60 min", 3-way / 1X2 as such, so
+   *  Real's box (as the tracker settles it) can be the wrong one there: never taken over the review's */
+  const REG_WORDS = /\breg(?:ulation)?\b|regular[- ]?time|\b(?:60|90)[- ]?min|\b3[- ]?way\b|\b1x2\b|\bexcl(?:\.|uding|udes?)?\b|\b(?:no|without|w\/o|before|excluding)\s+(?:ot|overtime|extra)/i;
+  /** The words of a reading's pick by its review ref — T3 / P2 (an "A" after it is its safer line) — or ''. */
+  const pickTextOf = (pred, ref) => { const m = /^([TP])(\d+)(A?)$/.exec(String(ref || '').toUpperCase().trim()); if (!m) return ''; const t = (m[1] === 'T' ? pred?.team_picks : pred?.player_props)?.[+m[2] - 1]; return t && typeof t === 'object' ? `${t.market || ''} ${t.pick || ''} ${m[3] ? t.alt_pick || t.alt_line || '' : ''}` : ''; };
   function regOnlyOf(game, stats, sport) {
     const REG = REG_PERIODS[sport] || 0, gb = stats?.gameBoxScore;
     if (!REG || sport === 'soccer' || !game || !gb || !Array.isArray(gb.periods)) return null;
@@ -10369,7 +10385,7 @@ Answer with the JSON object described by the response format.`;
       rh.n++; if (act < lo) rh.below++; else if (act > hi) rh.above++; else rh.in++;
     }
     if (rh.n) g.rangeHits = rh;
-    if (g.scoreErr && TOTAL_SD[sport] && Math.abs(g.scoreErr.eTot) > 2.5 * TOTAL_SD[sport] * Math.sqrt(g.scoreErr.frac)) { let otx = ''; try { const R = regOnlyOf(game, stats, sport); if (R) otx = ` — after overtime (${+R.game.awayTeamScore + +R.game.homeTeamScore} at the end of regulation)`; } catch { otx = ''; } note('Big miss on the total', `${sport} ${saved.label || ''}: projected ${(fa + fh + g.scoreErr.eTot).toFixed(1)}, final ${fa + fh}${half ? ' (in-game reading)' : ''}${otx}`); } // (1.43: the v1.39.0 report's GONZ @ UCLA miss was two overtimes — said so)
+    if (g.scoreErr && TOTAL_SD[sport] && Math.abs(g.scoreErr.eTot) > 2.5 * TOTAL_SD[sport] * Math.sqrt(g.scoreErr.frac)) { let otx = ''; try { const R = regOnlyOf(game, stats, sport); if (R) { const rt = +R.game.awayTeamScore + +R.game.homeTeamScore, pt = fa + fh + g.scoreErr.eTot; otx = ` — after overtime (${rt} at the end of regulation: ${Math.abs(pt - rt).toFixed(1)} off on regulation${Math.abs(pt - rt) <= 2.5 * TOTAL_SD[sport] * Math.sqrt(g.scoreErr.frac) ? ' — the overtime was the miss' : ''})`; } } catch { otx = ''; } note('Big miss on the total', `${sport} ${saved.label || ''}: projected ${(fa + fh + g.scoreErr.eTot).toFixed(1)}, final ${fa + fh}${half ? ' (in-game reading)' : ''}${otx}`); } // (1.43: the v1.39.0 report's GONZ @ UCLA miss was two overtimes — said so)
     const cp = saved.pred?.claude_points, mp = saved.pred?.model_points;
     if (cp && mp && [+cp.away, +cp.home, +mp.total, fa, fh].every(Number.isFinite)) g.mixErr = { live: !!half, frac: Math.max(0.03, Math.min(1, +saved.frac || (half ? 0.5 : 1))), c: +cp.away + +cp.home - (fa + fh), m: +mp.total - (fa + fh) };
     // …and the reading's own tables: the score by part, team numbers and yes/no chances against the final box
@@ -10387,19 +10403,19 @@ Answer with the JSON object described by the response format.`;
     //  whose review result is that, and the box's another, was a review that left out the overtime: the box's result is counted)
     let regRef = null; try { const R = regOnlyOf(game, stats, sport), sr = R && settleOf(saved, sport, R.game, R.stats, true); regRef = sr ? new Map(sr.picks.map(x => [x.ref, settledRes(x.done)])) : null; } catch { regRef = null; }
     if (settledNow) {
-      const byRef = new Map(settledNow.picks.map(x => [x.ref, settledRes(x.done)])), dropped = new Set();
+      const byRef = new Map(settledNow.picks.map(x => [x.ref, settledRes(x.done)])), dropped = new Set(), unmiss = new Set();
       for (const p of g.picks) {
         const rf = String(p?.ref || '').toUpperCase().trim(), bx = byRef.get(rf);
         if (!bx || !['win', 'loss', 'push', 'void'].includes(p.result) || bx === p.result) continue;
         if (p.result === 'void' && bx !== 'void') { p.byBox = 'void'; p.result = bx; continue; } // (1.37: the review couldn't tell; Real's final box settles it — counted, not left out)
-        if (regRef && regRef.get(rf) === p.result && ['win', 'loss', 'push'].includes(bx)) { // (1.43: graded without its overtime — the box's result, counted)
+        if (regRef && regRef.get(rf) === p.result && ['win', 'loss', 'push'].includes(bx) && !REG_WORDS.test(`${p.market || ''} ${p.pick || ''} ${pickTextOf(saved.pred, rf)}`)) { // (1.43: graded without its overtime — the box's result, counted; never a market that names regulation in words the tracker doesn't read as such)
           note('The review graded a pick without its overtime', `${sport} ${saved.label || id} ${rf} "${clip(`${p.market || ''} ${p.pick || ''}`, 70)}": the review ${p.result} (regulation's score), Real's final box ${bx} — the box's counted`);
-          p.byBox = 'ot'; p.overtime = { review: p.result }; p.result = bx; continue;
+          p.byBox = 'ot'; p.overtime = { review: p.result }; p.result = bx; if (bx !== 'loss') unmiss.add(rf); continue; // (1.43 review: a loss the box makes a win or a push is no miss)
         }
         p.disputed = { box: bx, review: p.result }; dropped.add(rf);
         note('A pick was graded two ways', `${sport} ${saved.label || id} ${rf} "${clip(`${p.market || ''} ${p.pick || ''}`, 70)}": Real's final box says ${bx}, the review ${p.result} — left out of the record`);
       }
-      if (dropped.size) g.misses = (g.misses || []).filter(m => !dropped.has(String(m?.ref || '').toUpperCase().trim()));
+      if (dropped.size || unmiss.size) g.misses = (g.misses || []).filter(m => { const r0 = String(m?.ref || '').toUpperCase().trim(); return !dropped.has(r0) && !unmiss.has(r0); });
     }
     // 1.32 — the same-game combos, by the script on this box (a Claude leg the box can't settle takes the review's result), and — a
     // reading made before the game — how its players' and team numbers moved with their side's score (the combos' links)

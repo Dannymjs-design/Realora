@@ -44,13 +44,15 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
           { ref: 'T1', type: 'team', market: '2nd Half Total', pick: 'Under 83.5', confidence: 72, result: 'win', actual: '78 in the 2nd half' },
           { ref: 'T2', type: 'team', market: 'Spread', pick: 'UCLA +2.5', confidence: 68, result: 'win', actual: 'level after regulation' },
           { ref: 'T3', type: 'team', market: 'Total Points', pick: 'Under 170.5', confidence: 66, result: 'loss', actual: 'a misread' },
-          { ref: 'T4', type: 'team', market: 'Total Points', pick: 'Over 150.5', confidence: 64, result: 'win', actual: '159' }],
-          projections: [], misses: [], reads: [], summary: 's', playbook: [] }; } });
+          { ref: 'T4', type: 'team', market: 'Total Points', pick: 'Over 150.5', confidence: 64, result: 'win', actual: '159' },
+          { ref: 'T5', type: 'team', market: 'Total Points', pick: 'Over 145.5', confidence: 62, result: 'loss', actual: '140 in regulation' },
+          { ref: 'T6', type: 'team', market: 'Reg. Time Total Points', pick: 'Under 149.5', confidence: 61, result: 'win', actual: '140' }],
+          projections: [], misses: [{ ref: 'T5', pick: 'Over 145.5', flagged: 'no', underestimated: 'the slow 2nd half', reading: 'PACE & EFFICIENCY', add: 'FAST STARTS: how each side starts', chat: '' }], reads: [], summary: 's', playbook: [] }; } });
     await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     fetched.length = 0; methods.clear();
     const key = 'pred:ncaam:79', names = { a: ['GONZ', 'Bulldogs'], h: ['UCLA', 'Bruins'] };
     st[key] = { at: start - 3600e3, kind: 'pre', sport: 'ncaam', label: 'GONZ @ UCLA', names, bar: 60, start: new Date(start).toISOString(), sections: ['GAME'],
-      pred: { projected_points: { away: 60, home: 55 }, winner: { team: 'GONZ', win_probability: 55 }, team_picks: [T('2nd Half Total', 'Under 83.5', 'game', 72), T('Spread', 'UCLA +2.5', 'UCLA', 68), T('Total Points', 'Under 170.5', 'game', 66), T('Total Points', 'Over 150.5', 'game', 64)], player_props: [] } };
+      pred: { projected_points: { away: 60, home: 55 }, winner: { team: 'GONZ', win_probability: 55 }, team_picks: [T('2nd Half Total', 'Under 83.5', 'game', 72), T('Spread', 'UCLA +2.5', 'UCLA', 68), T('Total Points', 'Under 170.5', 'game', 66), T('Total Points', 'Over 150.5', 'game', 64), T('Total Points', 'Over 145.5', 'game', 62), T('Reg. Time Total Points', 'Under 149.5', 'game', 61)], player_props: [] } };
     const ok = await R.gradeOne(key, st[key]);
     const g2 = st[key].graded, P = ref => g2?.picks?.find(p => p.ref === ref);
     check('the review was told the overtime rule and saw the overtime row ("By period: … OT 11-8")', ok && /- Overtime \(the FINAL line/.test(asked) && /OT 11-8/.test(asked), asked.match(/By period:[^\n]*/)?.[0]);
@@ -59,22 +61,24 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('…"UCLA +2.5" — a win level after regulation, lost by 3 after overtime: the box\'s loss, counted', P('T2') && P('T2').result === 'loss' && P('T2').byBox === 'ot' && !P('T2').disputed, P('T2'));
     check('…a disagreement overtime doesn\'t explain (Under 170.5: 159 is under either way; the review said loss) is still left out of the record', P('T3') && P('T3').disputed && P('T3').disputed.box === 'win', P('T3'));
     check('…a pick both read the same way untouched (Over 150.5 won)', P('T4') && P('T4').result === 'win' && !P('T4').byBox && !P('T4').disputed, P('T4'));
+    check('1.43 review: a loss the box makes a win after overtime (Over 145.5: 140 in regulation, 159 with it) — counted as won, and its miss gone (never in the learner\'s misses, never under "Why the misses missed")', P('T5') && P('T5').result === 'win' && P('T5').byBox === 'ot' && !(g2.misses || []).some(m => m.ref === 'T5'), [P('T5'), g2.misses]);
+    check('1.43 review: a market that names regulation in words the tracker doesn\'t read as such ("Reg. Time Total Points Under 149.5") — never the box\'s result over the review\'s: left out as before', P('T6') && P('T6').result === 'win' && !P('T6').byBox && P('T6').disputed, P('T6'));
     const items = Object.values(R.diag.items || {});
-    check('the problem log says it ("The review graded a pick without its overtime" ×2), and "graded two ways" only for the one left out',
-      items.filter(x => x.kind === 'The review graded a pick without its overtime').reduce((n, x) => n + x.n, 0) === 2 && items.filter(x => x.kind === 'A pick was graded two ways').reduce((n, x) => n + x.n, 0) === 1, items.map(x => `${x.kind} ×${x.n}`));
+    check('the problem log says it ("The review graded a pick without its overtime" ×3), and "graded two ways" only for the two left out',
+      items.filter(x => x.kind === 'The review graded a pick without its overtime').reduce((n, x) => n + x.n, 0) === 3 && items.filter(x => x.kind === 'A pick was graded two ways').reduce((n, x) => n + x.n, 0) === 2, items.map(x => `${x.kind} ×${x.n}`));
     const bm = items.find(x => x.kind === 'Big miss on the total');
-    check('"Big miss on the total" says when the game went to overtime: "… final 159 — after overtime (140 at the end of regulation)"', bm && /projected 115\.0, final 159 — after overtime \(140 at the end of regulation\)/.test(bm.detail), bm && bm.detail);
+    check('"Big miss on the total" says when the game went to overtime, how far off regulation it was, and when that is inside the line the overtime was the miss (the user on GONZ @ UCLA: read with 6:11 left in the 2nd half, two overtimes after it)', bm && /projected 115\.0, final 159 — after overtime \(140 at the end of regulation: 25\.0 off on regulation — the overtime was the miss\)/.test(bm.detail), bm && bm.detail);
     const L = R.getLearn('ncaam');
-    check('the learner counts the two the box settled (two losses), the one left out never', (L.rec?.total?.w || 0) + (L.rec?.total?.l || 0) + (L.rec?.spread?.w || 0) + (L.rec?.spread?.l || 0) >= 3 && (L.rec?.spread?.l || 0) === 1, L.rec);
+    check('the learner counts what the box settled (the 2nd half\'s and the spread\'s losses, Over 145.5\'s win), the two left out never; no miss of a won pick in its asks', (L.rec?.spread?.l || 0) === 1 && (L.rec?.total?.w || 0) === 2 && !JSON.stringify(L.fix || {}).includes('FAST STARTS'), [L.rec, L.fix]);
     check('GET only to Real, no write', [...methods].every(m => m === 'GET'));
   }
 
   // ── 2. an in-game projection never below the score ──────────────────────────────────────────────────────────────────────────────
   {
-    const reading = pp => ({ summary: 's', winner: { team: 'GONZ', win_probability: 60, projected_score: 'GONZ 71 - UCLA 70' }, projected_points: pp, player_projections: [], poll_picks: [], key_factors: [], risks: [], period_points: [], team_stats: [], market_reads: [] });
-    const run = async (pp, game, model = null, sport = 'ncaam') => {
+    const reading = (pp, wt = 'GONZ') => ({ summary: 's', winner: { team: wt, win_probability: 60, projected_score: 'GONZ 71 - UCLA 70' }, projected_points: pp, player_projections: [], poll_picks: [], key_factors: [], risks: [], period_points: [], team_stats: [], market_reads: [] });
+    const run = async (pp, game, model = null, sport = 'ncaam', wt = 'GONZ') => {
       const S = load(['askClaude', 'diag'], { settings: { minConf: 60, apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5' } },
-        { claude: body => (/"team_picks"/.test(JSON.stringify(body.output_config || body.tools || body.response_format || '')) || /# THE READING/.test(JSON.stringify(body.messages)) ? { team_picks: [], player_props: [] } : reading(pp)) });
+        { claude: body => (/"team_picks"/.test(JSON.stringify(body.output_config || body.tools || body.response_format || '')) || /# THE READING/.test(JSON.stringify(body.messages)) ? { team_picks: [], player_props: [] } : reading(pp, wt)) });
       const res = await S.askClaude('brief', '', '', true, sport, () => {}, [], model, [], null, { game, names: { a: ['GONZ', 'Bulldogs'], h: ['UCLA', 'Bruins'] } });
       return { pred: res.pred, items: Object.values(S.diag.items || {}) };
     };
@@ -93,6 +97,15 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('…only the side under its score moves (UCLA 70 → over 73; GONZ 80 kept)', one.pred.projected_points.away === 80 && one.pred.projected_points.home > 73, one.pred.projected_points);
     const nfl = await run({ away: 17, home: 20 }, { id: 5, sport: 'nfl', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 7, timeRemainingSeconds: 30, awayTeamScore: 21, homeTeamScore: 17, awayTeamId: 1, homeTeamId: 2 }, null, 'nfl');
     check('…every team sport: an NFL reading projecting 17 for a side with 21 already — raised above 21', nfl.pred.projected_points.away > 21 && nfl.pred.projected_points.home === 20, nfl.pred.projected_points);
+    const flip = await run({ away: 17, home: 20 }, { id: 5, sport: 'nfl', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 7, timeRemainingSeconds: 30, awayTeamScore: 21, homeTeamScore: 17, awayTeamId: 1, homeTeamId: 2 }, null, 'nfl', 'UCLA');
+    check('1.43 review: …the raise put GONZ (away) ahead of UCLA, whom Claude had winning at 60% — the winner follows the projection (GONZ, its chance from the projected score, 50–99), Claude\'s kept in below_score; the projected score agrees with it',
+      flip.pred.winner.team === 'GONZ' && flip.pred.winner.win_probability >= 50 && flip.pred.winner.win_probability <= 99 && flip.pred.below_score?.winner?.team === 'UCLA' && flip.pred.below_score?.winner?.win_probability === 60 && /^GONZ \d+ - UCLA 20$/.test(flip.pred.winner.projected_score), [flip.pred.winner, flip.pred.below_score]);
+    const kept = await run({ away: 71, home: 80 }, ot);
+    check('…a raise that leaves the projected leader where Claude had it keeps Claude\'s winner and chance', kept.pred.winner.team === 'GONZ' && kept.pred.winner.win_probability === 60 && !kept.pred.below_score?.winner, [kept.pred.projected_points, kept.pred.winner]);
+    const et = await run({ away: 1.9, home: 1.2 }, { id: 3, sport: 'soccer', status: 'inprogress', period: 3, periodName: '1st ET', timeRemainingMinutes: 100, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2 }, null, 'soccer');
+    check('1.43 review: soccer in extra time — its projection is the 90 minutes\', its clock counts up: no floor there', et.pred.projected_points.away === 1.9 && !et.pred.below_score, et.pred.projected_points);
+    const s90 = await run({ away: 1.6, home: 1.2 }, { id: 3, sport: 'soccer', status: 'inprogress', period: 2, periodName: '2nd half', timeRemainingMinutes: 60, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2 }, null, 'soccer');
+    check('…soccer in its 90 minutes: raised over the score by the usual rate over the 30 minutes left (2 + 1.35 × 1/3 ≈ 2.45)', Math.abs(s90.pred.projected_points.away - 2.45) < 0.02 && s90.pred.projected_points.home === 1.2, s90.pred.projected_points);
   }
   done();
 })();
