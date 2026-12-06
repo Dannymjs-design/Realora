@@ -31,7 +31,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
   const S = load(['FIX_BUILT', 'FIX_BUILT_V', 'fixCover', 'fixBuilt', 'noteFix', 'getLearn', 'fixTop', 'learnBlock', 'recordHtml', 'diagReport', 'updateLearn', 'diag'], store);
 
   // ---- the map points at sections that exist
-  check('every section the map names is a "# " heading the briefing really writes', S.FIX_BUILT.length >= 13 && S.FIX_BUILT.every(b => src.includes(`\\n# ${b.to} (`)), S.FIX_BUILT.filter(b => !src.includes(`\\n# ${b.to} (`)).map(b => b.to));
+  check('every section the map names is a "# " heading the briefing really writes', S.FIX_BUILT.length >= 13 && S.FIX_BUILT.every(b => src.includes(`\\n# ${b.to} (`) || src.includes(`\\n# ${b.to}\\n`)), S.FIX_BUILT.filter(b => !src.includes(`\\n# ${b.to} (`) && !src.includes(`\\n# ${b.to}\\n`)).map(b => b.to)); // (DEFENSE VS POSITION's heading has no parenthesis)
   check('…each only in the sports that section runs in (basketball\'s threes not in football, hockey\'s shot volume not in soccer)',
     S.fixCover('THREE-POINT VARIANCE', 'nba') === 'THREE-POINT VARIANCE & FREE THROWS' && S.fixCover('THREE-POINT VARIANCE', 'nfl') === null && S.fixCover('SHOT SUPPRESSION', 'nhl') === 'SHOT VOLUME & SCORE STATE' && S.fixCover('SHOT SUPPRESSION', 'soccer') === null
     && S.fixCover('LEAD DECAY', 'nfl') === 'HALVES & LEAD SWINGS' && S.fixCover('LEAD DECAY', 'nhl') === null);
@@ -44,8 +44,10 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['soccer', 'SET-PIECE TAKERS', 'PENALTIES & SET-PIECE TAKERS'], ['soccer', 'KEEPER XGOTA', 'KEEPERS VS EXPECTED'], ['soccer', 'KEEPER LOAD REGRESSION', 'KEEPERS VS EXPECTED'],
     ['nhl', 'SHOT SHARE BY SCORE', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOT-VOLUME TREND', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'BLOCK VOLUME', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'PP CONVERSION VS PK', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'REMAINING-GOALS PACE', 'LATE GOALS & EMPTY NETS'], ['nhl', 'EMPTY-NET GOALS', 'LATE GOALS & EMPTY NETS'], ['soccer', 'COMEBACKS', 'XG & COMEBACKS'], ['nba', 'TEAM THREE-POINT VARIANCE', 'THREE-POINT VARIANCE & FREE THROWS']];
   check('…the names the reviews asked under (as the learner writes them: "2nd" as NND, "4th" as NTH, "3-point" as N-POINT) find their section', ASKED.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASKED.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
-  const NOT = [['nba', 'TRANSITION DEFENSE'], ['nba', 'BENCH MINUTES'], ['nba', 'BENCH RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'FOUL TROUBLE LOAD'], // ("REBOUND CHANCES" is built in 1.26: REBOUND & ASSIST CHANCES) ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
-    ['nfl', 'ZONE COVERAGE TARGETS'], ['nhl', 'LIVE PACE'], ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
+  const NOT = [['nba', 'TRANSITION DEFENSE'], ['nba', 'BENCH MINUTES'], ['nba', 'BENCH RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'CLUTCH FREE THROWS'], // (1.50 built FOUL TROUBLE LOAD: FOUL TROUBLE & MINUTES)
+    // ("REBOUND CHANCES" is built in 1.26: REBOUND & ASSIST CHANCES) ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
+    ['nfl', 'ZONE COVERAGE TARGETS'], ['nhl', 'FACEOFF PACE'], // (1.50 built LIVE PACE: FAST STARTS & GOALS STILL TO COME)
+    ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
     // (narrower asks that merely contain an alias: nothing builds them — minutes limits are MINUTES WATCH's subject, not game script)
     ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY'], ['nba', 'INJURY MINUTES PROJECTION'],
     ['nfl', 'ZONE COVERAGE TARGETS'], ['soccer', 'COMEBACKS AWAY FROM HOME'], ['nba', 'LEAD PROTECTION IN CLUTCH']];
