@@ -114,7 +114,8 @@ const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' 
     // a goal settles the Total: ✗ on its tile, no chance
     X.cur.game = { ...g, timeRemainingMinutes: 80, awayTeamScore: 2, homeTeamScore: 2 }; X.cur.livePeriods = [per[0], { ...per[1], awayTeamScore: 1, homeTeamScore: 1 }];
     const To2 = tilesOf(String(X.predHtml())).find(x => /^Total/.test(x)) || '';
-    check('…a goal that settles it (2-2: Under 3.5 lost): ✗ on the tile, no "now"', /^Total ✗ Under 3\.5 read at 75%/.test(To2) && !/now/.test(To2), To2);
+    // (1.47: a pick that lost leaves its tile in the Live view, as it leaves the cards — the next line at the bar, else "nothing at your bar now")
+    check('…a goal that settles it (2-2: Under 3.5 lost): its tile says it lost — ✗, no chance for it (1.47: the next line at your bar in its place, else none)', /✗ Under 3\.5 lost/.test(To2) && !/Under 3\.5 \d+%/.test(To2), To2);
     // the reading's own cards: as read
     X.cur.game = g; X.cur.livePeriods = per; X.view.lmode = 'slot'; X.view.which = 'live';
     const tl2 = tilesOf(String(X.predHtml()));
@@ -127,6 +128,7 @@ const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' 
     check('before the game: the tiles as read (no "now")', tl3.length >= 2 && tl3.every(x => !/ now /.test(` ${x} `)), tl3);
     // at the reading's own moment the Winner tile is what the reading said (anchored as the cards are — liveOf)
     { const Q = mk(), mq = moment(FX.nba(), 0.5), bq = build(Q, mq), rq = { ...bq.saved, kind: 'live', at: Date.now() - 300000, bar: T };
+      rq.pred = { ...rq.pred, winner: { ...rq.pred.winner, win_probability: 66 } }; // (1.47: the plain winner shows at the winner's bar, 60%+ — under it the tile switches)
       Object.assign(Q.cur, { sport: 'nba', key: 'nba:7', gameId: 7, game: mq.game, gameAt: Date.now(), data: rq, preds: { pre: null, live: rq, half: null, live2: null }, phase: 'done', liveBox: mq.box, liveTeamBox: mq.tb, livePeriods: mq.per, boxAt: Date.now() });
       Q.view.tab = 'team'; Q.view.lmode = null;
       const Wq = tilesOf(String(Q.predHtml())).find(x => /^Winner/.test(x)) || '';
