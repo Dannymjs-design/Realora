@@ -69,7 +69,8 @@ const P2 = { pre: rec, live: null, half, live2: null };
 // ---- the other side, picked earlier — never gone from sight
 {
   const h = show(live, 'team', null, P2, half);
-  check('a pick a newer reading went against (the pre-game Under 4.5 / Under 3.5, the 2-0 reading took Over 2.5) is listed apart — "The other side, picked earlier", its chance now', /The other side, picked earlier · 2/.test(h) && /<b>Total Goals Under 4\.5<\/b> <span class="dim small">now <span class="g-\w">\d+%<\/span> · read 90% · pre-game/.test(h), (text(h).match(/The other side.{0,160}/) || ['(none)'])[0]);
+  // (1.42 — the user: no "other side" section on Live; the pre-game reading's own cards stay a tap on Pre-game away)
+  check('a pick a newer reading went against (the pre-game Under 4.5 / Under 3.5, the 2-0 reading took Over 2.5) is not on the Live list (1.42: no "other side" section)', !/The other side, picked earlier/.test(h) && !/Total Goals[^<]*<\/span><b>Under [34]\.5<\/b>/.test(h), (text(h).match(/The other side.{0,160}/) || ['(none)'])[0]);
 }
 
 // ---- hits and losses: only lines someone was shown
@@ -104,13 +105,13 @@ const P2 = { pre: rec, live: null, half, live2: null };
 
 // ---- the switcher
 {
-  const swOf = h => (h.match(/<span class="sw">([\s\S]*?)<\/span>/) || ['', ''])[1].replace(/ title="[^"]*"/g, '');
+  const swOf = h => (h.match(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^"]*"[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/) || [''])[0].replace(/ title="[^"]*"/g, '');
   const pre = swOf(show(live, 'team', 'pre', P2, rec));
   check('Pre-game lit over the pre-game reading\'s cards only (Pre-game · Live)', /data-lm="pre" class="on">Pre-game/.test(pre) && /data-lm="live" class="">Live</.test(pre), pre);
   const inG = swOf(show(live, 'team', 'pre', P2, half));
-  check('…an in-game reading\'s cards on screen (from Results, after the final): each reading\'s own button, that one lit, and "Live board" — never "Pre-game" lit over them', /data-which="half" class="on">/.test(inG) && /data-which="pre" class="">Pre-game/.test(inG) && /data-lm="live" class="">Live board</.test(inG), inG);
+  check('…an in-game reading\'s cards on screen (from Results, after the final): Pre-game and Live, the readings behind ≡ opened with that one lit — never "Pre-game" lit over them (1.42)', /class="sw rds">[\s\S]*data-which="half" data-lm="slot" class="on">/.test(inG) && /data-which="pre" data-lm="pre" class="">Pre-game/.test(inG) && /data-lm="live" class="">Live</.test(inG) && /class="rdi on" data-act="slotsTog"/.test(inG), inG);
   S.settings.liveBoard = false; const off = swOf(show(live, 'team', null, P2, half)); S.settings.liveBoard = true;
-  check('…⚙\'s board off: the readings one by one, as in 1.33, and "Live board" (every in-game reading\'s cards reachable)', /data-which="pre" class="">Pre-game/.test(off) && /data-which="half" class="on">/.test(off) && /data-lm="live"[^>]*>Live board</.test(off), off);
+  check('…⚙\'s board off: the newest reading\'s cards, the readings behind ≡ opened with it lit, Live a tap away (1.42)', /data-which="pre" data-lm="pre" class="">Pre-game/.test(off) && /data-which="half" data-lm="slot" class="on">/.test(off) && /data-lm="live"[^>]*>Live</.test(off), off);
   check('…an update saved while you look at the Pre-game cards leaves them on screen (run() keeps view.which while you chose Pre-game)', /if \(view\.lmode !== 'pre'\) view\.which = kind;/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
 }
 
@@ -119,7 +120,7 @@ const P2 = { pre: rec, live: null, half, live2: null };
   const fin = { ...live, status: 'final', period: 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0, periodName: 'FT' };
   const cards = show(fin, 'team', null, P2, half), board = show(fin, 'team', 'live', P2, half);
   check('after the final an in-game reading opens as its cards with their Final lines (no empty "re-priced as the game runs" board)', !/lbhead/.test(cards) && /Final:/.test(cards) && !/re-priced as the game runs/.test(cards));
-  check('…the board a tap on Live away says it is the final, never "No line is at your bar right now"', /Final · every line of the game's readings, as they ended/.test(board) && !/right now/.test(board) && !/re-priced as the game runs/.test(board), (text(board).match(/Final · .{0,80}/) || [''])[0]);
+  check('…the board a tap on Live away says it is the final, never "No line is at your bar right now"', /Final · every reading's picks, as they ended/.test(board) && !/right now/.test(board) && !/re-priced as the game runs/.test(board), (text(board).match(/Final · .{0,80}/) || [''])[0]);
 }
 
 // ---- the counts: what each view draws
