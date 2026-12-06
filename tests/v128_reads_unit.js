@@ -129,8 +129,8 @@ const near = (v, w, e = 0.15) => Number.isFinite(v) && Math.abs(v - w) <= e;
   clearNotes();
   const pre = stamp('soccer', FT, { away: 1.3, home: 0.8 }, [{ market: 'Both teams to score', probability: 52 }, { market: 'The draw', probability: 28 }], null, { claude_points: { away: 1.6, home: 1.1 } });
   S.auditPred({ ...pre.rec, at: Date.now() }, null, game);
-  const n1 = notes(/doesn't fit its own projected score/);
-  check('the pre-game FUL @ TOT reading: exactly one note — both teams to score 52% against 36–40% from FUL 1.30 – TOT 0.80, and Claude\'s own score\'s price beside it', n1.length === 1 && /^soccer "Both teams to score" 52% — its projected score FUL 1\.30 – TOT 0\.80 \(before kick-off\) gives 36–40% · Claude's own FUL 1\.60 – TOT 1\.10 before the scoring model's blend: \d+%$/.test(n1[0]?.detail || ''), n1.map(x => x.detail));
+  const n1 = notes(/was held to its own projected score/); // (1.41: the 52 is held 5 points from its own score — readHold — and the note says so)
+  check('the pre-game FUL @ TOT reading: exactly one note — both teams to score 52% (held to 45%) against 36–40% from FUL 1.30 – TOT 0.80, and Claude\'s own score\'s price beside it', n1.length === 1 && notes(/doesn't fit its own projected score/).length === 0 && /^soccer "Both teams to score" 52% → 45% — its projected score FUL 1\.30 – TOT 0\.80 \(before kick-off\) gives 36–40% · Claude's own FUL 1\.60 – TOT 1\.10 before the scoring model's blend: \d+%$/.test(n1[0]?.detail || ''), n1.map(x => x.detail));
   clearNotes();
   const inG = stamp('soccer', FT, { away: 1.4, home: 0.8 }, [{ market: 'Both teams to score', probability: 52 }, { market: 'Draw', probability: 28 }], { a: 1, h: 0, frac: 0.5, period: '2nd Half', pnum: 2, half: [1, 0] });
   S.auditPred({ ...inG.rec, at: Date.now() }, null, { ...game, status: 'inprogress', period: 2, awayTeamScore: 1, homeTeamScore: 0 });
@@ -147,7 +147,12 @@ const near = (v, w, e = 0.15) => Number.isFinite(v) && Math.abs(v - w) <= e;
 // ---- 7. the panel: "From its score" beside the reading's own chances
 {
   const pre = stamp('soccer', FT, { away: 1.3, home: 0.8 }, [{ market: 'Both teams to score', probability: 52 }, { market: 'The draw', probability: 28 }, { market: 'A red card', probability: 22 }]);
-  const html = String(S.gameProjHtml(pre.pred, pre.rec, null)), row = m => (html.match(new RegExp(`<tr><td[^>]*>${m}</td>.*?</tr>`)) || [''])[0];
+  // (1.41: a chance 5+ points from its own score is held to it — readHold; the checks of the amber colour read a reading saved before 1.41,
+  //  Claude's own number kept — unheld — and the held one is checked beside them)
+  const unheld = p => ({ ...p, market_reads: p.market_reads.map(x => { const y = { ...x }; if (y.held_from != null) { y.probability = y.held_from; delete y.held_from; } return y; }) });
+  const html = String(S.gameProjHtml(unheld(pre.pred), pre.rec, null)), row = m => (html.match(new RegExp(`<tr><td[^>]*>${m}</td>.*?</tr>`)) || [''])[0];
+  const htmlH = String(S.gameProjHtml(pre.pred, pre.rec, null)), rowH = m => (htmlH.match(new RegExp(`<tr><td[^>]*>${m}</td>.*?</tr>`)) || [''])[0];
+  check('1.41: held — "No 55%" (Claude said Yes 52%, in its title) beside "No 60–64%" from its score, dim: it fits now', /<td title="Claude said Yes 52% — kept within 5 points of what the reading's own projected score gives"><span class="g-f" title="the reading's chance of yes: 45%">No 55%<\/span><\/td><td class="dim" title="[^"]*">No 60–64%<\/td><\/tr>$/.test(rowH('Both teams to score')), rowH('Both teams to score'));
   check('a third column "From its score" for a reading with own', /<th>The reading's own chances<\/th><th><\/th><th class="dim" title="[^"]*">From its score<\/th>/.test(html));
   check('…in the reading\'s own Yes / No orientation, amber past the audit\'s line: Yes 52% · Yes 36–40%', /<td class="off" title="[^"]*FUL 1\.30 – TOT 0\.80 \(before kick-off\)[^"]*doesn't fit the reading's own projected score">Yes 36–40%<\/td>/.test(row('Both teams to score')), row('Both teams to score'));
   check('…the draw (28%, a No lean) beside "No 71%" (28.7 by both), dim: it fits', /<td class="dim" title="[^"]*">No 71%<\/td>/.test(row('The draw')), row('The draw'));
@@ -157,8 +162,10 @@ const near = (v, w, e = 0.15) => Number.isFinite(v) && Math.abs(v - w) <= e;
   check('a reading saved before 1.28 keeps the two-column table', !/From its score/.test(String(S.gameProjHtml(old, { sport: 'soccer', names: FT }, null))));
   check('the amber colour is one short rule in the stylesheet', /\.tbl \.off \{ color: var\(--mid\); \}/.test(S.CSS));
   // the Results tab: the graded read keeps its own price, shown beside
-  const T = S.gradeTables(pre.rec, 'soccer', g(1, 0), { gameBoxScore: { periods: per([[1, 0], [0, 0]], ['H1', 'H2']), teamBoxScores: [] } }, null, [], false);
+  const T = S.gradeTables({ ...pre.rec, pred: unheld(pre.pred) }, 'soccer', g(1, 0), { gameBoxScore: { periods: per([[1, 0], [0, 0]], ['H1', 'H2']), teamBoxScores: [] } }, null, [], false);
   const rh = S.tablesHtml(T, { ...pre.rec });
+  const TH = S.gradeTables(pre.rec, 'soccer', g(1, 0), { gameBoxScore: { periods: per([[1, 0], [0, 0]], ['H1', 'H2']), teamBoxScores: [] } }, null, [], false), rhH = S.tablesHtml(TH, { ...pre.rec });
+  check('1.41: the Results tab grades the held chance — "No 55%" beside "No 60–64%", dim', /Both teams to score<\/td><td><span class="g-f"[^>]*>No 55%<\/span><\/td><td class="dim"[^>]*>No 60–64%<\/td><td class="under">no<\/td>/.test(rhH), (rhH.match(/<tr><td[^>]*>Both teams.*?<\/tr>/) || [''])[0]);
   check('the Results tab: "From its score" between Said and Happened', /<th>Question<\/th><th>Said<\/th><th class="dim"[^>]*>From its score<\/th><th>Happened<\/th>/.test(rh) && /Both teams to score<\/td><td>.*?<\/td><td class="off"[^>]*>Yes 36–40%<\/td><td class="under">no<\/td>/.test(rh), (rh.match(/<tr><td[^>]*>Both teams.*?<\/tr>/) || [''])[0]);
 }
 // ---- 8. the prompts
@@ -259,10 +266,10 @@ const near = (v, w, e = 0.15) => Number.isFinite(v) && Math.abs(v - w) <= e;
   clearNotes();
   const mlb2 = stamp('mlb', YN, { away: 4.4, home: 4.1 }, [{ market: 'a run in the 1st inning', probability: 30 }], null, { period_points: [{ period: 'I1', away: 0.55, home: 0.5 }], claude_points: { away: 5, home: 4.5 } });
   S.auditPred({ ...mlb2.rec, at: Date.now() }, null, { id: 9, sport: 'mlb', status: 'scheduled', awayTeamId: 10, homeTeamId: 20, awayTeamScore: 0, homeTeamScore: 0 });
-  const n6 = notes(/doesn't fit its own projected score/);
-  check('MLB "a run in the 1st inning" 30%: the note names the row it was priced from — "its projected I1 NYY 0.55 – BOS 0.50 (before kick-off) gives 46–65%", never the whole score', n6.length === 1 && /^mlb "a run in the 1st inning" 30% — its projected I1 NYY 0\.55 – BOS 0\.50 \(before kick-off\) gives 46–65%$/.test(n6[0].detail), n6.map(x => x.detail));
+  const n6 = notes(/was held to its own projected score/); // (1.41: held to 41 — readHold)
+  check('MLB "a run in the 1st inning" 30% (held to 41%): the note names the row it was priced from — "its projected I1 NYY 0.55 – BOS 0.50 (before kick-off) gives 46–65%", never the whole score', n6.length === 1 && /^mlb "a run in the 1st inning" 30% → 41% — its projected I1 NYY 0\.55 – BOS 0\.50 \(before kick-off\) gives 46–65%$/.test(n6[0].detail), n6.map(x => x.detail));
   check('…and Claude\'s own whole score has no say on a row\'s price (no own_c)', mlb2.at('a run in the 1st inning').own_c === undefined);
-  const html = String(S.gameProjHtml(mlb2.pred, mlb2.rec, null));
+  const html = String(S.gameProjHtml({ ...mlb2.pred, market_reads: mlb2.pred.market_reads.map(x => ({ ...x, probability: x.held_from ?? x.probability, held_from: undefined })) }, mlb2.rec, null)); // (as saved before 1.41: Claude's own 30)
   check('…the "From its score" cell\'s title names the row too', /<td class="off" title="what the reading's projected I1 NYY 0\.55 – BOS 0\.50 \(before kick-off\) gives[^"]*">No 35–55%<\/td>/.test(html), (html.match(/<td class="off"[^>]*>[^<]*<\/td>/) || [''])[0]);
   const soH = stamp('soccer', FT, { away: 1.3, home: 0.8 }, ['Goals in both halves'], null, { period_points: [{ period: 'H1', away: 0.55, home: 0.35 }] });
   check('…two parts, one from a row and one from the whole score, say both', S.readBasisTxt(soH.at('Goals in both halves'), soH.rec) === 'its projected H1 FUL 0.55 – TOT 0.35 and score FUL 1.30 – TOT 0.80 (before kick-off)' && S.readBasisTxt({ market: 'Both teams to score' }, soH.rec) === 'its projected score FUL 1.30 – TOT 0.80 (before kick-off)', S.readBasisTxt(soH.at('Goals in both halves'), soH.rec));
