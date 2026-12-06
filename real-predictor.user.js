@@ -14887,6 +14887,9 @@ Answer with the JSON object described by the response format.`;
   /** 1.47: a break's status words (an answer with one is no shape the panel can't read), and the sports whose live data the let-go
    *  watches — not yet seen in a live game (basketball's has been: never let go, as 1.46). */
   const KALSHI_BRK_ST = /^(status)?(half|break|intermission|end|timeout|between|paused?|stoppage|delayed?|suspended)/, KALSHI_UNCHECKED = /^(nfl|ncaaf|nhl)$/;
+  /** 1.49 review: a break's word anywhere in the status ("TV Timeout", "Official Review", "Two-Minute Warning", "2nd Intermission") — its
+   *  widget says live through a break, so a status it doesn't otherwise know is play only without one. */
+  const kalshiBrkAny = s => KALSHI_BRK_ST.test(s) || /(halftime|break|intermission|timeout|between|paus|stoppage|delay|suspend|review|warning|endof)/.test(s);
   let kalshiTok = 0, kalshiBusy = 0, kalshiReq = null, kalshiHoldUntil = 0, kalshiOffVer = false, kalshiUsed = false;
   const kalshiLists = new Map(); // `${league}|${US date}` → { at, from, to, list } — tab memory only, 10 minutes
   /** 1.30.1 review: the lists and a half-read search kept for KALSHI_LIST_MS (10 minutes) at most, whatever is on screen — from extTick, every
@@ -15018,10 +15021,10 @@ Answer with the JSON object described by the response format.`;
       { const ra = st.flip ? h : a, rh = st.flip ? a : h, hl = st.hist[st.hist.length - 1]; if (!hl || hl.a !== ra || hl.h !== rh) { st.hist.push({ at: atOf(ts), a: ra, h: rh }); if (st.hist.length > 20) st.hist.shift(); } } // (its score, for the sighting check — every answer, not only a change of its clock)
       const left = kalshiSecs(kGet(d, 'details', 'period_remaining_time')), period = kalshiPeriod(+kGet(d, 'details', 'period'), kGet(d, 'details', 'period_type'), sport);
       // 1.49: a status word it doesn't know (or none) on an answer Kalshi's widget calls live, with a clock and a period it reads, is play on
-      const inPlay = KALSHI_IN.test(status) || (!KALSHI_BRK_ST.test(status) && !KALSHI_PRE_ST.test(status) && wst === 'live' && left > 0 && period != null);
+      const inPlay = KALSHI_IN.test(status) || (!kalshiBrkAny(status) && !KALSHI_PRE_ST.test(status) && wst === 'live' && left > 0 && period != null);
       const brk = !inPlay || left == null || left <= 0;
       if (period == null && !brk) { k.setAside++; st.ignored++; unread('period'); return; } // (not the sport's periods)
-      if (brk) { st.brk++; const tf = kGet(d, 'details', 'period_remaining_time'); if (((inPlay && left == null) || !(inPlay || KALSHI_BRK_ST.test(status))) && unread(inPlay ? (tf == null || tf === '' ? 'notime' : 'time') : status ? 'status' : 'nostatus')) return; st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run — 1.47: in play with no time, or a status word it doesn't know, counted as above)
+      if (brk) { st.brk++; const tf = kGet(d, 'details', 'period_remaining_time'); if (((inPlay && left == null) || !(inPlay || kalshiBrkAny(status))) && unread(inPlay ? (tf == null || tf === '' ? 'notime' : 'time') : status ? 'status' : 'nostatus')) return; st.next = due(KALSHI_BREAK); return; } // (halftime, the end of a period, a break: no clock to run — 1.47: in play with no time, or a status word it doesn't know, counted as above)
       k.readOk = true; k.unread = 0; // (1.47: this game's clock can be read — never let go for it)
       const same = k.last && k.last.period === period && Math.abs(k.last.left - left) < 0.05;
       const seen = sg => { const ig = st.ignored, took = extSee('kalshi', sg, sg.at, st); if (took) { k.miss = 0; return true; } if (st.ignored > ig && sg.period === +cur.game?.period && !extScoreOk(st, st.flip ? sg.h : sg.a, st.flip ? sg.a : sg.h, sg.at)) k.miss++; return false; };
@@ -21058,9 +21061,9 @@ Answer with the JSON object described by the response format.`;
    *  minutes (slate:{sport}:{day}, shared by the tabs): one read per sport and day per 20 minutes at most — a failed read or an answer with
    *  no games list too (1.28 review: those were read again every 5 minutes, in every sport learning mode looks at). */
   const slateBusy = new Map();
-  async function bgSlate(sport, day) {
+  async function bgSlate(sport, day, ttl = SLATE_TTL) {
     const k = `slate:${sport}:${day}`, c = gv(k, null);
-    if (c && typeof c === 'object' && Date.now() - (+c.at || 0) < SLATE_TTL) return Array.isArray(c.games) ? c.games : null;
+    if (c && typeof c === 'object' && Date.now() - (+c.at || 0) < (typeof ttl === 'function' ? ttl(c.games) : ttl)) return Array.isArray(c.games) ? c.games : null; // (1.49 review: learning mode keeps another sport's list longer — ttl(games))
     if (slateBusy.has(k)) return slateBusy.get(k);
     const p = (async () => {
       let j = null;
@@ -21254,7 +21257,7 @@ Answer with the JSON object described by the response format.`;
    * wait for later games throughout the day"): read k of the day's learnPerDay (k = what it took to Claude today) waits for a game starting
    * at or after the (k + ½)/per point of the day's games — every game listed today in the user's sports (this computer's day), started or
    * not, by start: 3 a day over games from noon to 10 PM ≈ the first sixth, the middle and the last sixth. A day list it can't read: no wait. */
-  const LEARN_SLACK = 10 * 60000; // (a game a few minutes before the mark still counts)
+  const LEARN_SLACK = 10 * 60000, LEARN_SLATE_TTL = 2 * 3600e3; // (a game a few minutes before the mark still counts)
   const localDay = ms => new Date(ms).toLocaleDateString('en-CA');
   const learnTarget = (starts, k, per) => { const s = (starts || []).filter(x => Number.isFinite(x) && x > 0).sort((a, b) => a - b); if (!s.length || !(per > 0) || !(k >= 0)) return null; return s[Math.min(s.length - 1, Math.max(0, Math.floor(((k + 0.5) / per) * s.length)))]; };
   let bgLearnPlan = null; // { day, k, per, at, n, next, sp } — 📈 says when the next one is due and for which sports
@@ -21292,10 +21295,13 @@ Answer with the JSON object described by the response format.`;
   async function bgNextLearn() {
     const lb = bgLearnNow(), per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0)), k = lb.t;
     if (k >= per) return null; // (what it took to Claude today, read or not)
-    const now = Date.now(), days = bgDays(now), day0 = localDay(now), sports = [];
+    const now = Date.now(), days = bgDays(now), day0 = localDay(now), sports = [], own = new Set(bgSports());
+    // (1.49 review: a sport you haven't read is asked less often — its list kept LEARN_SLATE_TTL, and one with no game still to come — an
+    //  empty one, off-season — for the rest of its day: every sport's list every 20 minutes was ten times 1.48's requests)
+    const learnTtl = g => (!Array.isArray(g) ? SLATE_TTL : g.some(x => +x.start - Date.now() >= 20 * 60000 && !isEnded(x)) ? LEARN_SLATE_TTL : Infinity);
     for (const sport of learnSports()) {
       const x = { sport, graded: +getLearn(sport).games || 0, done: +lb.sp[sport] || 0, starts: [], rem: [], cands: [] }, seen = new Set();
-      for (const day of days) for (const g of (await bgSlate(sport, day)) || []) {
+      for (const day of days) for (const g of (await bgSlate(sport, day, own.has(sport) ? SLATE_TTL : learnTtl)) || []) {
         const st = +g.start || 0, gk = `${sport}:${g.id}`;
         if (st && !seen.has(gk) && localDay(st) === day0) { seen.add(gk); x.starts.push(st); }
         const lead = st - now;
@@ -21308,7 +21314,9 @@ Answer with the JSON object described by the response format.`;
     const al = learnPlan(sports, per - k), order = sports.filter(x => al[x.sport]).sort((p, q) => (p.graded + LEARN_READ_W * p.done) - (q.graded + LEARN_READ_W * q.done) || Math.min(...p.rem) - Math.min(...q.rem));
     let best = null, at = null, next = null, n = 0;
     for (const x of order) {
-      const tg = learnTarget(x.starts, x.done, x.done + al[x.sport]), from = tg != null ? tg - LEARN_SLACK : 0;
+      const tg = learnTarget(x.starts, x.done, x.done + al[x.sport]), rs = x.rem.slice().sort((p, q) => p - q);
+      // (1.49 review: the mark never past the games still to read for the reads the plan gave it — the day's later games may be read already)
+      const from = tg != null ? Math.min(tg - LEARN_SLACK, rs.length ? rs[Math.max(0, rs.length - al[x.sport])] : Infinity) : 0;
       n += x.starts.length;
       if (tg != null && (at == null || tg < at)) at = tg;
       const nx = x.rem.filter(st => st >= from).sort((p, q) => p - q)[0];

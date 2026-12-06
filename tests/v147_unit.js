@@ -157,7 +157,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       check(`…Kalshi ${what} for 45 answers while Real's clock runs: never counted — kept, and its clock taken once it comes`, st3.phase === 'poll' && gm3.kalshi.length > 46 && ks.length >= 2, [st3.phase, st3.why, gm3.kalshi.length, ks.length]);
     }
     // a status word the panel doesn't know, or in play with no time: the shape it can't read — counted
-    for (const [what, ans] of [['a status word it doesn\'t know', { status: 'review_pending', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7, last_updated_ts: 1 }], ['in play with no time', { status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7, last_updated_ts: 1 }]]) {
+    for (const [what, ans] of [['a status word it doesn\'t know', { status: 'zebra_phase', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7, last_updated_ts: 1 }], ['in play with no time', { status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7, last_updated_ts: 1 }]]) {
       const gm4 = gmOf(() => ans), S4 = load(NAMES, on(), { gm: gm4 });
       setGame(S4, nflGame(), NFL_NAMES); tick(S4, 1, 0); tick(S4, 6 * 34, 1000);
       const st4 = S4.extState.get('nfl:901').srcs.kalshi;

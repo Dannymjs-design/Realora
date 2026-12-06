@@ -1,5 +1,5 @@
 // 1.49 — the games you read at the top of the panel; learning mode for the sports it knows least; the v1.48.0 report.
-//   §1 (the report: "nfl WAS @ TEN: its clock couldn't be read — stopped asking for this game — asked 31, answered 31 … in a break 30")
+//   §1 (the report, an NFL game: "its clock couldn't be read — stopped asking for this game — asked 31, answered 31 … in a break 30")
 //      Kalshi's status word read however it is written ("In Progress", "IN_PROGRESS", "STATUS_IN_PROGRESS", "Q2", "2nd_quarter") and
 //      its clock inside other words ("Q2 12:34"); a status word it doesn't know on an answer its widget calls live, with a clock and a
 //      period it reads, is play on; what it couldn't read is said in the panel's own words (never Kalshi's) on the 🔧 line.
@@ -226,6 +226,63 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     const S = load(['glUpdate', 'glRead'], st);
     S.glUpdate('nba', 1, { pre: { at: 1, label: 'A @ B', start: new Date().toISOString(), pred: {} } });
     check('an index Tampermonkey couldn\'t read is never written over (glRead null, no write)', S.glRead() === null && !writes.includes('gamesIdx'), writes);
+  }
+
+  // ============ 6. the review ============
+  {
+    // (a) a break's word anywhere in Kalshi's status, its widget still saying live: a break (6 s), never a sighting, never counted unread
+    const realNow = Date.now; let NOW = Date.UTC(2026, 11, 6, 19, 0, 0); Date.now = () => NOW;
+    const KHOST = 'api.elections.kalshi.com', ID = 'f1c70000-0000-4000-8000-000000000301', START = new Date(NOW - 3600e3).toISOString().replace(/\.\d{3}Z$/, 'Z');
+    const run = (sport, ktype, ptype, status, clock, period) => {
+      const lg = { nfl: 'NFL', nhl: 'NHL', nba: 'NBA', ncaam: 'NCAAMB' }[sport], times = [];
+      const LIST = [{ id: ID, type: ktype, title: 'Harborview Gulls at Pinecrest Rams', start_date: START, details: { league: lg } }];
+      const live = () => ({ live_data: { type: ktype, milestone_id: ID, details: { status, widget_status: 'live', provider: 'txodds', live_data_delayed: false, last_event_is_timeout: false, last_event_created_ts: Math.floor(NOW / 1000) - 200, last_updated_ts: Math.floor(NOW / 1000) - 1, period, period_type: ptype, period_remaining_time: clock, away_points: 10, home_points: 7 } } });
+      const gm = req => { const ok = (st, b) => req.onload({ status: st, responseHeaders: '', responseText: JSON.stringify(b), finalUrl: req.url }); if (!req.url.includes(KHOST)) { req.onerror({ status: 0 }); return { abort() {} }; } if (/\/milestones\?/.test(req.url)) ok(200, { cursor: '', milestones: LIST }); else { times.push(NOW); ok(200, live()); } return { abort() {} }; };
+      const S = load(['extTick', 'extState', 'extObs', 'cur', 'view'], { settings: { kalshiClock: true } }, { gm });
+      const g = { id: 901, sport, status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 12, awayTeamScore: 10, homeTeamScore: 7, dateTime: START, awayTeam: { key: 'HBR', name: 'Gulls' }, homeTeam: { key: 'PNC', name: 'Rams' } };
+      Object.assign(S.cur, { key: `${sport}:901`, sport, watch: { id: 901, sport }, gameId: 901, game: g, gameAt: NOW, data: { sport, label: 'game', names: { a: ['HBR', 'Gulls', 'Harborview', 'Harborview Gulls'], h: ['PNC', 'Rams', 'Pinecrest', 'Pinecrest Rams'] } } }); S.view.open = true;
+      for (let i = 0; i < 120; i++) { S.extTick(NOW, () => true); NOW += 1000; }
+      const st = S.extState.get(`${sport}:901`).srcs.kalshi, gaps = times.slice(1).map((x, i) => (x - times[i]) / 1000);
+      return { gap: gaps[gaps.length - 1], brk: st.brk, ur: st.ur || null, taken: (S.extObs.kalshi || []).filter(x => x.key === `${sport}:901`).length };
+    };
+    for (const c of [['nfl', 'football_game', 'quarter', 'TV Timeout', '8:10', 2], ['nfl', 'football_game', 'quarter', 'Official Review', '8:10', 2], ['nfl', 'football_game', 'quarter', 'Two-Minute Warning', '2:00', 2],
+      ['nfl', 'football_game', 'quarter', 'review_pending', '8:10', 2], ['nhl', 'hockey_match', 'period', '2nd Intermission', '20:00', 3], ['nba', 'basketball_game', 'quarter', 'Team Timeout', '8:10', 2], ['ncaam', 'basketball_game', 'half', 'Media Timeout', '8:10', 2]]) {
+      const r = run(...c);
+      check(`review: ${c[0]} "${c[3]}" with the widget live — a break: asked 6 s apart, no sighting, nothing counted unread`, r.gap === 6 && r.brk > 0 && r.taken === 0 && !r.ur, r);
+    }
+    const ctl = run('nfl', 'football_game', 'quarter', 'In Progress', '8:10', 2);
+    check('review: …while "In Progress" is still play (2 s, a sighting)', ctl.gap === 2 && ctl.taken > 0, ctl);
+    Date.now = realNow;
+  }
+  {
+    // (b) learning mode: a sport's mark never past the games it can still read — NHL (no graded game) has one at 45 minutes, its evening
+    //     games read already; soccer (220 graded) a match at 60 minutes: the day's one read is the NHL's, and 📈 never "none left"
+    const nowMs = Date.now(), atm = m => Math.round((nowMs + m * 60000) / 60000) * 60000;
+    const mkG = (sport, id, start) => ({ id, sport, season: 2027, status: 'scheduled', day: new Date(start - 5 * 3600e3).toISOString().slice(0, 10), dateTime: new Date(start).toISOString(), awayTeamId: id * 2, homeTeamId: id * 2 + 1,
+      awayTeam: { id: id * 2, key: 'A' + id, name: 'Away' + id }, homeTeam: { id: id * 2 + 1, key: 'H' + id, name: 'Home' + id }, period: 0, periodName: null, awayTeamScore: 0, homeTeamScore: 0, isClosed: false });
+    const tab = async (lists, extra, per) => {
+      const st = { settings: { minConf: 60, learn: true, learnAuto: true, learnPerDay: per, auto: true, apiKey: 'sk-ant-test', dailyBudget: 50, model: 'claude-sonnet-5-5' }, ...extra }, fetched = [];
+      const f = async url => { const p = new URL(url).pathname; fetched.push(p); const m = /^\/home\/([a-z]+)\/day\/next$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ content: { games: m ? lists[m[1]] || [] : [] } }) }; };
+      const S = load(['bgNextLearn', '~bgLearnPlan', 'wrappedFetch', 'learnModeHtml'], st, { fetch: f, win: XHR, setTimeout: quick });
+      await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+      fetched.length = 0; return { S, fetched };
+    };
+    const B = await tab({ nhl: [mkG('nhl', 30, atm(45)), mkG('nhl', 31, atm(420)), mkG('nhl', 32, atm(420)), mkG('nhl', 33, atm(450))], soccer: [mkG('soccer', 11, atm(60))] },
+      { 'learn:soccer': { games: 220, calibV: 2 }, 'pred:nhl:31': { at: 1, sport: 'nhl' }, 'pred:nhl:32': { at: 1, sport: 'nhl' }, 'pred:nhl:33': { at: 1, sport: 'nhl' } }, 1);
+    const j = await B.S.bgNextLearn(), t = strip(B.S.learnModeHtml());
+    check('review: the NHL\'s only game left to read is read (its evening games read already) — never soccer, the sport it knows best', j && j.key === 'nhl:30', j && j.key);
+    check('review: …and 📈 never says "none left to read today" then', !/none left/.test(t) && /NHL/.test(t), t.slice(0, 200));
+    // (c) the day lists: a sport you never read is asked less often — kept 2 hours, one with no game still to come for the day
+    const realNow = Date.now; let NOW = nowMs; Date.now = () => NOW;
+    const C = await tab({ soccer: [mkG('soccer', 11, atm(300))], nba: [mkG('nba', 21, atm(420))] }, { 'learn:soccer': { games: 50, calibV: 2 }, 'pred:soccer:900': { at: 1, sport: 'soccer' } }, 2);
+    const asked = () => C.fetched.filter(p => /day\/next/.test(p)).map(p => p.split('/')[2]);
+    await C.S.bgNextLearn(); const first = asked(); C.fetched.length = 0;
+    NOW += 30 * 60000; await C.S.bgNextLearn(); const later = asked(); C.fetched.length = 0;
+    NOW += 100 * 60000; await C.S.bgNextLearn(); const after2h = asked();
+    Date.now = realNow;
+    check('review: a soccer-only user — every sport\'s day list once at first', first.length >= 9 && first.includes('soccer') && first.includes('nba'), first);
+    check('review: …30 minutes on only soccer\'s (your own sport, every 20 minutes as before) — the others kept', later.join() === 'soccer', later);
+    check('review: …2 hours on the NBA\'s again (a game still to come), never the empty off-season lists', after2h.includes('nba') && after2h.includes('soccer') && !after2h.includes('wnba') && !after2h.includes('mlb'), after2h);
   }
 
   // ============ 5. the version ============
