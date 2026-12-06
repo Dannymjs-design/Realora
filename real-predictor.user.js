@@ -10007,7 +10007,7 @@ Answer with the JSON object described by the response format.`;
     const moved = (st?.combos || []).filter(c => !c.rm && c.fz != null && +c.movedTo === +saved.at && (c.legs || []).length >= 2 && sgpFzRec(c, st)); // (1.32 review: built on a reading this one replaced)
     // (1.45: only the game's pinned demon is graded — with its own reading, or with the reading it went on with after a Refresh; a game's
     //  other readings' demons were never shown. No store (a test), no pin: the reading's own, as before)
-    const pinD = st?.dm || null, ownDem = !pinD || +pinD.at === +saved.at ? (Array.isArray(sg.demon) ? sg.demon : []) : [];
+    const pinD = st?.dm || null, ownDem = !pinD || (+pinD.at === +saved.at && pinD.fz == null) ? (Array.isArray(sg.demon) ? sg.demon : []) : []; // (pinned and since replaced: its copy goes on with the newer reading — never graded twice)
     const pinRec = pinD && pinD.fz != null && +pinD.movedTo === +saved.at ? sgpFzRec(pinD, st) : null, movedDem = pinRec ? pinD.list.filter(Boolean) : [];
     if (!sg.list.length && !ownDem.length && !movedDem.length && !mine.length && !moved.length && !ones.length) return null;
     const review = new Map((picks || []).map(p => [String(p?.ref || '').toUpperCase().trim(), SGP_RES[p?.result] || null]).filter(([k, v]) => k && v));
@@ -18058,9 +18058,25 @@ Answer with the JSON object described by the response format.`;
       return tileHtml(k, `${stateMark(st.done)}${words}${pc != null ? ` <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span>` : ''}<div class="ts">${flip ? 'read as a coin flip' : `read at ${Math.round(+c)}%`}</div>`, st.done === 'won' ? 100 : st.done ? 0 : pc); };
     const winLive = () => {
       const sp = r.sport || cur.sport; if (!LTL || INDIVIDUAL.has(sp) || sp === 'golf') return null;
-      const pr = s2 => { const k = tkOf(nm, s2); let st = null; try { st = trackPick({ market: 'Moneyline', pick: k, team: k, counts: 'score' }, false, r, cur.game, cur.liveBox); } catch { st = null; } return st && Number.isFinite(st.p) ? { k, p: st.done === 'won' ? 1 : st.done ? 0 : st.p } : null; };
-      const A = pr('a'), H = pr('h'); if (!A || !H) return null;
-      const D = sp === 'soccer' ? Math.max(0, 1 - A.p - H.p) : 0, top = [A, H, { k: null, p: D }].sort((x, y) => y.p - x.p)[0], pc = Math.round(top.p * 100);
+      const pr = (s2, g, box) => { const k = tkOf(nm, s2); let st = null; try { st = trackPick({ market: 'Moneyline', pick: k, team: k, counts: 'score' }, false, r, g, box); } catch { st = null; } return st && Number.isFinite(st.p) ? { k, p: st.done === 'won' ? 1 : st.done ? 0 : st.p, done: st.done, share: st.share } : null; };
+      const A = pr('a', cur.game, cur.liveBox), H = pr('h', cur.game, cur.liveBox); if (!A || !H) return null;
+      const soc = sp === 'soccer', D = { k: null, p: soc ? Math.max(0, 1 - A.p - H.p) : 0 }, outs = soc ? [A, H, D] : [A, H];
+      // anchored to the reading's own chance for its winner, as each card's chance now is (liveOf / anchorLive): the gap between that chance and
+      // the tracker's at the reading's moment, carried on a probit scale and faded as the game runs — at the reading's moment the tile is what
+      // the reading said; the other outcomes share the rest as the tracker shares it
+      const ws = sideIn(String(p.winner?.team || ''), nm), W0 = ws === 'a' ? A : ws === 'h' ? H : soc && /draw|tie/i.test(String(p.winner?.team || '')) ? D : null, c = +p.winner?.win_probability / 100;
+      if (W0 && !A.done && !H.done && Number.isFinite(c) && c > 0 && c < 1) {
+        const A0 = pr('a', momentGame(r, cur.game), null), H0 = pr('h', momentGame(r, cur.game), null);
+        if (A0 && H0 && !A0.done && !H0.done) {
+          const p0 = W0 === A ? A0.p : W0 === H ? H0.p : Math.max(0, 1 - A0.p - H0.p), pn = W0.p, e = x => Math.min(0.9995, Math.max(0.0005, x));
+          const w = Math.sqrt(Math.min(1, Math.max(0, (W0 === D ? A : W0).share ?? 1))), band = w * Math.abs(c - p0);
+          const q = Math.max(0, Math.min(1, Math.min(pn + band, Math.max(pn - band, phi(zOf(e(pn)) + w * (zOf(e(c)) - zOf(e(p0))))))));
+          const rest = outs.filter(x => x !== W0), rs = rest.reduce((t, x) => t + x.p, 0);
+          for (const x of rest) x.p = rs > 0 ? (x.p / rs) * (1 - q) : (1 - q) / rest.length;
+          W0.p = q;
+        }
+      }
+      const top = outs.slice().sort((x, y) => y.p - x.p)[0], pc = Math.round(top.p * 100);
       const was = W && W.kind === 'row' ? `${esc(ky(W.txt, r))} ${Math.round(W.c)}%` : W && W.kind === 'flip' ? `a coin flip, leaning ${W.draw ? 'to a draw' : esc(ky(W.lean, r))}` : `${esc(ky(p.winner?.team, r))} ${Math.round(+p.winner?.win_probability || 0)}%`;
       const at = r.live ? ` at ${+r.live.away || 0}-${+r.live.home || 0}` : ' before the game';
       return tileHtml('Winner', `${top.k ? esc(ky(top.k, r)) : 'A draw'} <span class="${confClass(pc)}">${gradeHtml(pc)}</span> <span class="dim small">now</span><div class="ts">read${at}: ${was}</div>`, pc);

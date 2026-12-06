@@ -125,6 +125,12 @@ const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' 
     Y.view.tab = 'team'; Y.view.lmode = null;
     const tl3 = tilesOf(String(Y.predHtml()));
     check('before the game: the tiles as read (no "now")', tl3.length >= 2 && tl3.every(x => !/ now /.test(` ${x} `)), tl3);
+    // at the reading's own moment the Winner tile is what the reading said (anchored as the cards are — liveOf)
+    { const Q = mk(), mq = moment(FX.nba(), 0.5), bq = build(Q, mq), rq = { ...bq.saved, kind: 'live', at: Date.now() - 300000, bar: T };
+      Object.assign(Q.cur, { sport: 'nba', key: 'nba:7', gameId: 7, game: mq.game, gameAt: Date.now(), data: rq, preds: { pre: null, live: rq, half: null, live2: null }, phase: 'done', liveBox: mq.box, liveTeamBox: mq.tb, livePeriods: mq.per, boxAt: Date.now() });
+      Q.view.tab = 'team'; Q.view.lmode = null;
+      const Wq = tilesOf(String(Q.predHtml())).find(x => /^Winner/.test(x)) || '';
+      check('at the reading\'s own moment the Winner tile is the reading\'s own chance (BOS 55%), never the tracker\'s raw price', new RegExp(`^Winner BOS ${Math.round(rq.pred.winner.win_probability)}% now`).test(Wq), Wq); }
     // basketball: no draw — the side likeliest now
     const Z = mk(), mn = moment(FX.nba(), 0.5), bn = build(Z, mn), rn = { ...bn.saved, kind: 'live', at: Date.now() - 300000, bar: T };
     const gn = { ...mn.game, awayTeamScore: mn.game.awayTeamScore + 20, homeTeamScore: mn.game.homeTeamScore, period: 4, periodName: '4th', timeRemainingMinutes: 2, timeRemainingSeconds: 0 };
