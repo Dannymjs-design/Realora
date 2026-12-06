@@ -125,11 +125,20 @@ check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, ma
   const half2 = { ...rec, at: Date.now() - 5 * 60000, kind: 'half', live: { away: 2, home: 0, period: 'H1', clock: '20:00' } };
   const P2 = { pre: rec, live: null, half: half2, live2: null };
   S.view.slotsOpen = false; const lv = show(live, 'team', null, P2, half2), sw = (lv.match(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/) || [''])[0];
-  check('1.42: a started game shows Pre-game and Live, the readings folded behind "≡ 2" — no reading\'s own button until it is opened', /data-lm="pre"[^>]*>Pre-game</.test(sw) && /data-lm="live" class="on"[^>]*>Live</.test(sw) && /class="rdi" data-act="slotsTog" aria-expanded="false"[^>]*>≡ 2</.test(sw) && !/data-lm="slot"/.test(sw), sw.replace(/ title="[^"]*"/g, ''));
+  check('1.42: a started game shows Pre-game and Live, the readings folded behind "≡ 2" — no reading\'s own button until it is opened', /data-lm="pre"[^>]*>Pre-game</.test(sw) && /data-lm="live" class="on"[^>]*>Live</.test(sw) && /class="rdi" data-act="slotsTog"[^>]*aria-expanded="false"[^>]*>≡ 2</.test(sw) && !/data-lm="slot"/.test(sw), sw.replace(/ title="[^"]*"/g, ''));
   S.view.slotsOpen = true; const op = show(live, 'team', null, P2, half2); S.view.slotsOpen = true;
   check('…≡ opens them: each reading its own button (Pre-game, the halftime one), none lit over Live', (op.match(/data-lm="slot"/g) || []).length === 2 && !/data-lm="slot" class="on"/.test(op));
   const one = show(live, 'team', 'slot', P2, half2);
   check('…a reading chosen there shows its own cards, lit in the row (Live and Pre-game not)', /data-which="half" data-lm="slot" class="on"/.test(one) && !/lpct/.test(one) && /data-lm="live" class=""/.test(one));
+  // (the review) ≡ folds what is shown — with a reading's own cards on screen it says so, and folding goes back to Live; a game whose only
+  //  reading is in-game reaches its cards there; the props' kept list is never used while the find box searches, and a kept prop row's live
+  //  line is Real's numbers now
+  check('1.42 review: with a reading\'s own cards on screen ≡ is open and knows it (data-open 1, data-onslot 1, Live\'s reading to go back to)', /class="rdi on" data-act="slotsTog" data-open="1" data-onslot="1" data-live="half"/.test(one));
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+  check('…its tap folds what is shown: open → folded, and off a reading\'s own cards back to Live', /if \(el\.dataset\.open === '1'\) \{ view\.slotsOpen = false; if \(el\.dataset\.onslot === '1' && el\.dataset\.live\) \{ view\.lmode = 'live'; view\.which = el\.dataset\.live; \} \} else view\.slotsOpen = true;/.test(src));
+  const solo = show(live, 'team', null, { pre: null, live: null, half: half2, live2: null }, half2);
+  check('…a game whose only reading is in-game: no Pre-game, but ≡ 1 reaches its own cards', !/data-lm="pre"/.test(solo) && /data-act="slotsTog"[^>]*>≡ 1</.test(solo));
+  check('…the props\' kept list never while the find box searches, and a kept prop row\'s live line is priced from Real\'s numbers now', /if \(isProp && !findQ && lbPropKeep && lbPropKeep\.sig === psig\)/.test(src) && /st = x\.asRead \? null : isProp \? \(liveOf\(t, true, rec\) \|\| x\.st\) : x\.st/.test(src) && !/fell under it are below/.test(src));
   S.view.slotsOpen = false;
   show(live, 'props'); const b1 = S.lbBuild(true), b2 = S.lbBuild(true); S.cur.game = { ...live, timeRemainingMinutes: (+live.timeRemainingMinutes || 30) + 5 }; const b3 = S.lbBuild(true); S.cur.boxAt = Date.now() + 1; const b4 = S.lbBuild(true); S.cur.game = live; S.cur.boxAt = undefined;
   check('…props are "semi live": priced with each read of Real\'s box — the clock running alone leaves them as priced, a new box re-prices them', b1 === b2 && b1 === b3 && b4 !== b1);

@@ -14845,7 +14845,7 @@ Answer with the JSON object described by the response format.`;
     if (lbMemo && lbMemo[isProp ? 'p' : 't']) return lbMemo[isProp ? 'p' : 't'];
     // (1.42 — "semi live": the props' chances refresh with each read of Real's box (about once a minute), never as the clock runs between)
     const psig = isProp ? [cur.key, cur.boxAt || 0, minConf(), Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(','), cur.game ? `${cur.game.status}|${playedOut(cur.game) ? 1 : 0}` : ''].join('|') : '';
-    if (isProp && lbPropKeep && lbPropKeep.sig === psig) { if (lbMemo) lbMemo.p = lbPropKeep.B; return lbPropKeep.B; }
+    if (isProp && !findQ && lbPropKeep && lbPropKeep.sig === psig) { if (lbMemo) lbMemo.p = lbPropKeep.B; return lbPropKeep.B; } // (review: the find box searches every line — lbPool reads findQ)
     const T = minConf(), pool = lbPool(isProp, lbAt()), byQ = new Map(), seen = lbSeen.get(cur.key) || new Map();
     for (const x of pool) { if (!byQ.has(x.q)) byQ.set(x.q, []); byQ.get(x.q).push(x); }
     const show = [], hit = [], drop = [], held = [];
@@ -14870,14 +14870,15 @@ Answer with the JSON object described by the response format.`;
     const uniq = list => { const s = new Set(); return list.filter(x => (s.has(x.k) ? false : (s.add(x.k), true))); };
     const B = { show, hit: uniq(hit), drop: uniq(drop), held: uniq(held), T };
     if (lbMemo) lbMemo[isProp ? 'p' : 't'] = B;
-    if (isProp) lbPropKeep = { sig: psig, B };
+    if (isProp && !findQ) lbPropKeep = { sig: psig, B };
     return B;
   }
   let lbLive = []; // the board's priced lines on screen, by index (data-li) — re-priced every second (lbTick)
   /** A row of the board: its line, its chance now (live % in its grade's colour), what it was read at and by which reading, the live line
    *  in words and numbers, the risk on top when it rises, the reason for a skim, the risk fold. */
   function lbRowHtml(x, i, names, tail = '') { // (1.39: tail — the same call folded under it)
-    const t = x.t, rec = x.rec, isProp = x.isProp, st = x.asRead ? null : x.st, pct = x.pct, line = isProp ? (t.promoted ? esc(t.alt_line) : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`) : esc(ky(pickShown(t.market, t.promoted ? t.alt_pick : t.pick), rec));
+    // (1.42 review: a prop's live line — its clock and numbers — from Real's numbers now; its chance waits for the box)
+    const t = x.t, rec = x.rec, isProp = x.isProp, st = x.asRead ? null : isProp ? (liveOf(t, true, rec) || x.st) : x.st, pct = x.pct, line = isProp ? (t.promoted ? esc(t.alt_line) : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`) : esc(ky(pickShown(t.market, t.promoted ? t.alt_pick : t.pick), rec));
     const from = rec === cur.preds?.pre ? (rec.live ? 'first look' : 'pre-game') : `${readingName(rec)} reading`;
     const also = (x.also || []).slice(0, 2).map(a => `${esc(isProp ? (a.t.promoted ? a.t.alt_line : `${a.t.pick === 'over' ? 'Over' : 'Under'} ${a.t.line}`) : ky(pickShown(a.t.market, a.t.promoted ? a.t.alt_pick : a.t.pick), a.rec))} <span class="${confClass(a.pct)}">${a.pct}%</span>`).join(' · ');
     const reason = x.gen ? '' : skim(t.reason, rec);
@@ -14899,11 +14900,11 @@ Answer with the JSON object described by the response format.`;
     const hits = B.hit.length ? `<div class="lbhit"><span class="h">Won · ${B.hit.length}</span>${B.hit.map(x => `<span class="hc" data-fl="${esc(`hit|${x.k}`)}">✓ ${esc(lbLineTxt(x))}</span>`).join('')}</div>` : '';
     const fin = !!cur.game && playedOut(cur.game);
     const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, sameKeys(x, y => `samelb|${cur.key}|${y.q}`), x.rec, lbRow)); // (review: by its lines' questions — the head, the best chance now, can change)
-    const rows = list.length ? groupHtml(list, isProp, sport, lbRow) : FQ || fin ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now${B.drop.length ? ' — the ones that fell under it are below' : ''}.</div>`;
+    const rows = list.length ? groupHtml(list, isProp, sport, lbRow) : FQ || fin ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now.</div>`;
     const more = show.length > list.length ? `<button class="lnk" data-act="lball" data-k="${k}">and ${show.slice(list.length).reduce((z, x) => z + 1 + (x.same?.length || 0), 0)} more at your bar</button>` : all && show.length > LB_SHOW[k] && !FQ ? `<button class="lnk" data-act="lball" data-k="${k}">Show fewer</button>` : '';
     // (1.42 — the user: "keep the won cards just minimizes them, replaces any lower threshold cards adds new picks": no Dropped or
     //  other-side sections — a pick under your bar leaves for the next line at your bar; each reading's own cards are behind ≡)
-    return `${FQ && head ? head(show.length, B.show.length) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ≡ beside Pre-game and Live.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (about once a minute)' : ''}.</div>`}${hits}${rows}${more}`;
+    return `${FQ && head ? head(show.length, B.show.length) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (about once a minute)' : ''}.</div>`}${hits}${rows}${more}`;
   }
   /** A copy of the game with its clock at `secs` left in the period being played (for re-pricing between Real's reads). */
   function gameAtLeft(g, sport, secs) {
@@ -17093,7 +17094,7 @@ Answer with the JSON object described by the response format.`;
       const [row, isProp] = r0, c = cOf(ref), d = doneOf(i), st = trk?.legs[i]?.st;
       const lbl = isProp ? `<b>${esc(row.player)}</b><span class="dim">${esc(row.market)}${row.promoted ? ' · alt' : ''}</span><b>${esc(row.promoted ? row.alt_line : `${row.pick === 'over' ? 'Over' : 'Under'} ${row.line}`)}</b>`
         : `<span class="dim">${esc(ky(row.market, rec))}${row.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(row.market, row.promoted ? row.alt_pick : row.pick, names), rec))}</b>`;
-      const del = o.open ? `<button class="sgpx" data-act="sgpDel" data-r="${esc(ref)}" data-id="${esc(x.id)}" title="Take this leg out">×</button>` : '';
+      const del = o.open ? `<button class="sgpx" data-act="sgpDel" data-r="${esc(ref)}" data-id="${esc(x.id)}"${o.otherAt && rec?.at ? ` data-at="${+rec.at}"` : ''} title="Take this leg out">×</button>` : '';
       const dmTxt = row.demon && row.demon.line ? `<div class="why dim small">Demon line · the regular line ${esc(ky(row.demon.line, rec))}${Number.isFinite(+row.demon.c) ? ` is ${Math.round(+row.demon.c)}%` : ''}</div>` : ''; // (1.40)
       let live = '';
       if (st && !fin) {
@@ -17118,7 +17119,7 @@ Answer with the JSON object described by the response format.`;
     const weak = n >= 2 && x.weak && !done && !end && !over ? `<div class="why">Most likely to break it: ${legTxt(x.weak)} — it comes in ${Math.round(x.weakP)}% of the times the other${n > 2 ? 's do' : ' does'}.</div>` : '';
     let fold = '';
     if (x.weak && !done && !over && n >= 2) { const w = sgpRow(rec, x.weak), i = refs.indexOf(x.weak), st = trk?.legs[i]?.st; if (w) fold = riskHtml(w[0], st ? { done: st.done } : null, '', riskKey(`sgp-${x.id}`, rec.at, w[0], w[1]), names, rec); }
-    const btn = (act, txt, extra = '') => `<button class="lnk" data-act="${act}" data-id="${esc(x.id)}"${o.noBuild && rec?.at ? ` data-at="${+rec.at}"` : ''}${extra}>${txt}</button>`; // (1.42: a stand-in from a newer reading names its reading)
+    const btn = (act, txt, extra = '') => `<button class="lnk" data-act="${act}" data-id="${esc(x.id)}"${(o.noBuild || o.otherAt) && rec?.at ? ` data-at="${+rec.at}"` : ''}${extra}>${txt}</button>`; // (1.42: a stand-in from a newer reading names its reading)
     const copied = view.sgpCopied && view.sgpCopied.id === x.id && Date.now() - view.sgpCopied.at < 4000;
     const btns = n >= 1 ? `<div class="sgpb">${btn('sgpCopy', copied ? 'Copied ✓' : 'Copy legs', ` data-w="${o.mine ? 'mine' : 'sug'}"`)}${o.mine ? ` · ${btn('sgpNew', 'New combo')} · ${btn('sgpRm', 'Remove')}` : sg.prep && !o.noBuild && !(cur.game && playedOut(cur.game)) && !done && !over ? ` · ${btn('sgpFrom', 'Build from this')}` : ''}</div>` : '';
     const dLines = refs.some(isDemonRef); // (1.40: demon lines; a 1.36–1.39 demon was the most legs at your bar)
@@ -17135,7 +17136,7 @@ Answer with the JSON object described by the response format.`;
    * still made, saved and graded as before. */
   function sgpComboRec(r = cur.data) {
     if (!r || !cur.preds || !Object.values(cur.preds).includes(r)) return r;
-    const recs = Object.keys(SLOT_KEYS).map(sl => cur.preds[sl]).filter(x => x && x.sgp && Array.isArray(x.sgp.list)).sort((a, b) => (a.at || 0) - (b.at || 0));
+    const recs = Object.keys(SLOT_KEYS).map(sl => cur.preds[sl]).filter(x => x && x.sgp && Array.isArray(x.sgp.list) && (x.sgp.list.length || x.sgp.prep || (x.sgp.demon || []).length)).sort((a, b) => (a.at || 0) - (b.at || 0)); // (review: a reading that made none — no line at its bar — is never the one kept)
     return recs[0] || r;
   }
   /** A kept combo failing badly: a leg lost, or its legs now come in — multiplied, each at its chance now — at under 40% of what they did
@@ -17148,7 +17149,7 @@ Answer with the JSON object described by the response format.`;
     if (lostL.length) return `${lostL.length === 1 ? 'a leg has' : `${lostL.length} legs have`} lost`;
     let prod = 1;
     for (const ref of refs) { const z = sgpRow(rec, ref); if (!z) return null; let st = null; try { st = liveOf(z[0], z[1], rec); } catch { st = null; } if (!st || !Number.isFinite(st.p)) return null; if (st.done === 'won') continue; if (st.done) return null; prod *= st.p; }
-    const ind = +x.ind > 1 ? +x.ind / 100 : +x.ind;
+    const ind = +x.ind / 100; // (sgpCombo keeps it as a whole percent)
     return ind > 0 && prod < SGP_FAIL * ind ? 'its legs have fallen far below where they were read' : null;
   }
   function sgpHtml(r, now = null) {
@@ -17165,6 +17166,11 @@ Answer with the JSON object described by the response format.`;
       : can ? `<div class="best sgp"><div class="h">Your combo</div><div class="why">Tap ＋ on any pick or safer line to build a combo — it's kept, followed live and graded.</div></div>${msgs}` : msgs;
     const S = sgpShown(r), okN = (sg.ok || []).filter(ref => settings.sgpYes === false || sg.leg?.[ref]?.y).length;
     const dm = sgpDemon(r); // (1.36: the demon on top — drawn below with keptCard)
+    // (1.42 review) your combos built on the game's other readings (an in-game one, before 1.42 kept the pre-game reading's combos): listed
+    // here, on their own reading's legs and chances — the tab is the only one that shows combos now
+    const otherAt = new Set(Object.values(cur.preds || {}).filter(x => x && +x.at !== +r.at).map(x => +x.at));
+    const elsewhere = sgpComboRec(r) === r ? st.combos.filter(c => !c.rm && c.fz == null && otherAt.has(+c.at) && c.legs.length >= (c.id === st.open ? 1 : 2)) : [];
+    const elsewhereH = elsewhere.length ? `<div class="sec">Your combos on the game's other readings <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· their legs and chances are that reading's</span></div>${elsewhere.map(c => { const rc = sgpRecAt(c.at); return rc ? sgpCardHtml(c, rc, { mine: true, otherAt: true, head: `Your combo · from the ${rc === cur.preds?.pre ? 'first look' : readingName(rc)} reading` }) : ''; }).join('')}` : '';
     const sl = slipItems(), slOther = sl.filter(it => it.key !== cur.key), slipLine = slOther.length ? `<div class="sgpteaser">My slip: ${sl.reduce((n, it) => n + it.c.legs.length, 0)} legs across ${sl.length} game${sl.length === 1 ? '' : 's'} · <button class="lnk" data-act="slipHead">My slip ›</button></div>` : '';
     const name = x => (x.w === 'together' ? 'Moves together most' : `Best ${x.size}`);
     // (1.42) a kept combo failing badly gives way to the newest in-game reading's of its size (not failing itself) — said so above it
@@ -17183,6 +17189,7 @@ Answer with the JSON object described by the response format.`;
       + `<div class="sec">Best combos <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest at your bar (${T}%+)</span></div>${best}`
       + (S.under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size from ${SGP_FLOOR}%</span></div>${S.under.map(x => keptCard(x, `${x.size} legs`)).join('')}` : '')
       + (closed.length ? `<div class="sec">Your combos</div>${closed.map(c => sgpCardHtml(c, r, { mine: true, head: `Your combo · ${c.legs.length} legs` })).join('')}` : '')
+      + elsewhereH
       + (moved.length ? `<div class="sec">Your combos from the reading this one replaced <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· their legs and chances are that reading's</span></div>${moved.map(c => { const f = sgpFzRec(c, st); return sgpCardHtml(c, { ...f, sport: f.sport || sp }, { mine: true, head: `Your combo · ${c.legs.length} legs`, was: f }); }).join('')}` : '');
   }
   /** One line under Top picks: the at-bar card with the most legs (or your combo while you build one), and a link to the tab. */
@@ -17233,7 +17240,7 @@ Answer with the JSON object described by the response format.`;
   const SGP_STALE = 'Your combo changed in another tab — shown here as it is now; nothing was changed. Tap again to change it.';
   /** The builder's taps (clicks only; saved at once). */
   function sgpAct(a, el) {
-    const atR = el?.dataset?.at && a === 'sgpCopy' && cur.preds ? Object.values(cur.preds).find(x => x && +x.at === +el.dataset.at) : null; // (1.42: Copy legs of a stand-in from a newer reading)
+    const atR = el?.dataset?.at && (a === 'sgpCopy' || a === 'sgpDel') && cur.preds ? Object.values(cur.preds).find(x => x && +x.at === +el.dataset.at) : null; // (1.42: Copy legs of a stand-in from a newer reading)
     const r = atR || sgpComboRec(cur.data), sg = r?.sgp; if (!sgpUse(r) || !sg) return; // (1.42: the reading whose combos the game keeps)
     const now = Date.now(), live = !!cur.game && isLive(cur.game) && (!r.live || `${cur.game.awayTeamScore}-${cur.game.homeTeamScore}` !== `${r.live.away}-${r.live.home}` || String(cur.game.period) !== String(r.live.pnum ?? cur.game.period));
     const mom = live ? `${cur.game.awayTeamScore ?? 0}-${cur.game.homeTeamScore ?? 0}` : null, can = !!sg.prep && !(cur.game && playedOut(cur.game));
@@ -17439,7 +17446,7 @@ Answer with the JSON object described by the response format.`;
     const recOf = g => (g.shown ? `${g.shown.wins}-${g.shown.losses}` : `${g.wins}-${g.losses}`);
     const se = !gr && !r.graded && r.settled ? r.settled : null;
     // (1.32) the Combos tab: team sports with ⚙ "Same-game combos" on, when this reading — or another of the game's, so the switcher keeps it — has combos
-    const sgpTab = sgpUse(r) && (!!r.sgp || Object.values(cur.preds || {}).some(x => x && x.sgp)), sgpN = sgpTab && r.sgp ? sgpShown(r).best.length : 0;
+    const sgpTab = sgpUse(r) && (!!r.sgp || Object.values(cur.preds || {}).some(x => x && x.sgp)), sgpN = sgpTab && sgpComboRec(r)?.sgp ? sgpShown(sgpComboRec(r)).best.length : 0; // (1.42 review: the combos the tab draws)
     if (view.tab === 'sgp' && !sgpTab) view.tab = 'team';
     // (1.34 review) the counts are what each view draws: the board's lines at your bar, or the cards with the reading's own lines among them
     const LB0 = boardOn(r), cnt = isProp => { if (LB0) { const S = lbBuild(isProp).show; return { all: S.length, hit: FQ ? S.filter(x => fk(x.t, isProp, x.rec, x.pct)).length : S.length }; } const own = isProp ? PP.show.length : TP.show.length, f = isProp ? fP.length : fT.length; return { all: own + genRows(r, isProp, true).length, hit: f + (FQ ? genRows(r, isProp).length : genRows(r, isProp, true).length) }; };
@@ -17567,9 +17574,10 @@ Answer with the JSON object described by the response format.`;
     const liveBtn = w => `<button data-which="${have[have.length - 1]}" data-lm="live" class="${lmOn ? 'on' : ''}" title="Every reading's picks in one list, each with its chance now — won picks shrink to the top, a pick under your bar is replaced">${w}</button>`;
     // (1.42 — the user: "a Pre game and a Live just those 2 … if i ever want to actually look through each reading throughout separately
     //  it will be a icon minimizing the separate readings next to the pre and live") — the readings one by one folded behind ≡
-    const onSlot = !lmOn && r !== preR, slotsOpen = have.length > 1 && (!!view.slotsOpen || onSlot);
+    const canRd = have.length > 1 || (!preR && have.length >= 1); // (review: a game whose only reading is in-game reaches its cards here)
+    const onSlot = !lmOn && r !== preR, slotsOpen = canRd && (!!view.slotsOpen || onSlot);
     const slotRow = () => `<span class="sw rds">${have.map(sl => `<button data-which="${sl}" data-lm="slot" class="${onSlot && sl === mine ? 'on' : ''}" title="${esc(cur.preds[sl].live ? `made at ${cur.preds[sl].live.away}-${cur.preds[sl].live.home}${cur.preds[sl].live.period ? ' ' + partName(cur.preds[sl].live.period, cur.preds[sl].sport || cur.sport) : ''}` : 'made before the game')} — this reading's own cards">${sl === 'live' ? 'In-game' : slotName(sl)}</button>`).join('')}</span>`;
-    const rdBtn = have.length > 1 ? `<button class="rdi${slotsOpen ? ' on' : ''}" data-act="slotsTog" aria-expanded="${slotsOpen}" title="Each reading on its own (${have.length})">≡ ${have.length}</button>` : '';
+    const rdBtn = canRd ? `<button class="rdi${slotsOpen ? ' on' : ''}" data-act="slotsTog" data-open="${slotsOpen ? 1 : 0}" data-onslot="${onSlot ? 1 : 0}" data-live="${have[have.length - 1]}" aria-expanded="${slotsOpen}" title="Each reading on its own (${have.length})">≡ ${have.length}</button>` : '';
     const lmSw = !boardable ? '' : `<span class="sw">${preR ? `<button data-which="pre" data-lm="pre" class="${!lmOn && r === preR ? 'on' : ''}" title="The pre-game reading's picks, as read before the game">Pre-game</button>` : ''}${liveBtn('Live')}</span>${rdBtn}${slotsOpen ? slotRow() : ''}`;
     const switcher = lmSw || (have.length > 1 ? `<span class="sw">${slotBtns()}</span>`
       : r.kind !== 'pre' && r.live ? `<span class="badge">${r.trigger === 'score' ? 'Updated after a score' : r.trigger === 'drift' ? 'Fresh read · picks moved' : r.atHalf && (+(r.fracRaw ?? r.frac) || 0.5) >= 0.38 ? (HALVES ? 'Halftime update' : 'Mid-game update') : 'Live reading'}</span>` : '');
@@ -18083,7 +18091,9 @@ Answer with the JSON object described by the response format.`;
       if (view.plOpen.has(k) || (auto && !shutNow)) { view.plOpen.delete(k); if (auto) view.plShut = { q: view.find, k }; } else { view.plOpen.add(k); if (shutNow) view.plShut = null; }
       render(); }
     else if (a === 'lball') { const k = t.dataset.k || ''; if (view.lbAll.has(k)) view.lbAll.delete(k); else view.lbAll.add(k); render(); } // (1.34: the rest of the Live board's lines at your bar)
-    else if (a === 'slotsTog') { view.slotsOpen = !view.slotsOpen; if (!view.slotsOpen && view.lmode === 'slot') view.lmode = null; render(); } // (1.42: the readings one by one, folded behind ≡)
+    else if (a === 'slotsTog') { // (1.42: the readings one by one, folded behind ≡ — review: it folds what is shown; folding while a reading's own cards are on screen goes back to Live)
+      if (el.dataset.open === '1') { view.slotsOpen = false; if (el.dataset.onslot === '1' && el.dataset.live) { view.lmode = 'live'; view.which = el.dataset.live; } } else view.slotsOpen = true;
+      render(); }
     else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'same') { // (1.39) the same call unfolded / folded — no re-render, as the risk fold
       let ks = []; try { ks = [].concat(JSON.parse(t.dataset.k || '[]')).map(String); } catch { ks = [String(t.dataset.k || '')]; } // (review: its lines' keys — opened, every one is kept; folded, every one goes)
