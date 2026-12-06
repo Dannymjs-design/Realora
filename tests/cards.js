@@ -7,8 +7,10 @@
 //    shows the pre-game reading's cards, Live comes back; the buttons sit on top of the panel;
 //  - Real's store pushes a score: the chances move and their colours with them, the cards slide to their new places (Web Animations), a line
 //    that falls under your bar leaves for the dropped list — no new reading, no Claude call;
-//  - an automatic reading of a game whose picks are on screen is a small "updating" chip, not a working line over the picks; a tap shows the
-//    working line with Pause and Cancel;
+//  - an automatic reading of a game whose picks are on screen is a blue LED on the Live tab (1.47 — no "updating" word), not a working line
+//    over the picks; a tap on the LED shows the working line with Pause and Cancel;
+//  - (1.47) an update plays in: the halftime look lands over the Live board — its changes a step at a time from the top (the tiles, then
+//    the cards: a changed chance counting to its new number with a blue glow, new cards fading in on their turn), not all at once;
 //  - GET only to Real.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
@@ -39,7 +41,7 @@ nodeFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-
 setInterval(function () { nodeFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 't' + Date.now() } }).then(function (v) { return v.json(); }); }, 20000);
 window.__push = function (o) { GameStore.AddGames({ games: [Object.assign({ id: 77, sport: 'nba' }, o)] }); window.__tell && window.__tell(o); };
 // the cards' animations, counted (Web Animations — what the panel's FLIP uses)
-window.__anim = 0; var a0 = Element.prototype.animate; Element.prototype.animate = function () { window.__anim++; return a0.apply(this, arguments); };
+window.__anim = 0; window.__animL = []; var a0 = Element.prototype.animate; Element.prototype.animate = function (k, o) { window.__anim++; try { window.__animL.push({ d: (o && o.delay) || 0, glow: JSON.stringify(k).indexOf('boxShadow') >= 0, fade: JSON.stringify(k).indexOf('opacity') >= 0, ghost: this.classList && this.classList.contains('ghost'), tile: this.classList && this.classList.contains('tile'), at: Date.now() }); } catch (e) {} return a0.apply(this, arguments); };
 </script></body></html>`;
 let checks = 0, wrong = 0;
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
@@ -121,13 +123,32 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     const g3 = { ...game0, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 52, homeTeamScore: 63 };
     const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': pre }, 'hold');
     let chip = null;
-    for (let i = 0; i < 40 && !chip; i++) { await sleep(500); chip = await pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r && r.querySelector('.wkm') ? { chip: true, working: !!r.querySelector('.body .working'), rows: r.querySelectorAll('.row').length, board: !!r.querySelector('.lbhead') } : null; }); }
-    check('the halftime look starts by itself over the pre-game reading\'s picks: a small "updating" chip, no working line over the picks, the picks still there (the board: the spread — Over 216.5 needs 102 in 20 minutes, dropped)', !!chip && !chip.working && chip.rows >= 1 && chip.board, chip);
-    await click(pg, '.wkm'); await sleep(400);
+    for (let i = 0; i < 40 && !chip; i++) { await sleep(500); chip = await pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; const led = r && r.querySelector('.led'); return led ? { led: true, onLive: !!led.closest('[data-lm="live"]'), word: /updating/i.test(r.querySelector('.gamerow')?.textContent || ''), working: !!r.querySelector('.body .working'), rows: r.querySelectorAll('.row').length, board: !!r.querySelector('.lbhead') } : null; }); }
+    check('the halftime look starts by itself over the pre-game reading\'s picks: a blue LED on the Live tab, no "updating" word, no working line over the picks, the picks still there (the board: the spread — Over 216.5 needs 102 in 20 minutes, dropped)', !!chip && chip.onLive && !chip.word && !chip.working && chip.rows >= 1 && chip.board, chip);
+    await click(pg, '.led'); await sleep(400);
     const w = await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, x = r.querySelector('.working'); return x ? { cancel: !!x.querySelector('[data-act="cancelRead"]'), pause: !!x.querySelector('[data-act="pauseRead"]') } : null; });
     check('…a tap on it shows the working line with Pause and Cancel', !!w && w.cancel && w.pause, w);
     await click(pg, '.working [data-act="cancelRead"]'); await sleep(800);
     check('…Cancel stops it: nothing saved, the picks stay', await pg.evaluate(() => !window.__store['pred:nba:77:half'] && !!document.getElementById('real-predictor').shadowRoot.querySelector('.row')));
+    await pg.close();
+  }
+
+  // ── 3. (1.47) the update plays in ─────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const g3 = { ...game0, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 52, homeTeamScore: 63 };
+    const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': pre }, 'answer');
+    let saved = false;
+    for (let i = 0; i < 60 && !saved; i++) { await sleep(500); saved = await pg.evaluate(() => !!window.__store['pred:nba:77:half']); }
+    const t0 = await pg.evaluate(() => Date.now());
+    await sleep(2500);
+    const L = (await pg.evaluate(() => window.__animL)).filter(x => x.at >= t0 - 1500);
+    const ds = [...new Set(L.map(x => x.d))].sort((a, b) => a - b);
+    check('the halftime look saved by itself over the Live board', saved);
+    check('…its changes play in a step at a time (animations started at staggered delays — 90 ms apart, never past 1.5 s), not all at once', L.length >= 2 && ds.length >= 2 && ds.every(d => d <= 1500) && ds.slice(1).every((d, i) => d - ds[i] >= 90), { n: L.length, ds });
+    check('…a changed chance counts to its new number with a blue glow (a tile or a card)', L.some(x => x.glow), L.map(x => `${x.d}${x.glow ? 'g' : ''}${x.fade ? 'f' : ''}${x.tile ? 't' : ''}${x.ghost ? 'x' : ''}`));
+    const B = await board(pg);
+    check('…and every number ends on what the board computes (whole percents, in their grade\'s colour)', !!B && B.rows.length >= 1 && B.rows.every(x => /^\d+%$/.test(x.pct) && x.cls.includes(`g-${grade(parseInt(x.pct, 10))}`)), B && B.rows);
+    check('…no ghost left behind', await pg.evaluate(() => !document.getElementById('real-predictor').shadowRoot.querySelector('.ghost')));
     await pg.close();
   }
 
