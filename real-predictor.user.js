@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.42.0
+// @version      1.43.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -18570,8 +18570,8 @@ Answer with the JSON object described by the response format.`;
         if (had) { cur.phase = 'done'; render(); return; }
         cur.phase = 'ready'; cur.step = HOLD_TXT; render(); return;
       }
-      if (!force && fgElse(myKey)) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved)
-        if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = ELSE_TXT; }
+      if (!force && (fgElse(myKey) || bgElse(myKey))) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too)
+        if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : BG_ELSE_TXT; }
         render(); fgWaitElse(myKey, ck); return;
       }
       if (!settings.apiKey) { cur.phase = 'nokey'; view.open = true; render(); return; }
@@ -19305,11 +19305,15 @@ Answer with the JSON object described by the response format.`;
         if (cur.key !== key) { clearInterval(fgWaitT); fgWaitT = 0; return; }
         const p = loadPreds(ck), at = Math.max(0, ...Object.values(p).map(v => +(v && v.at) || 0));
         if (at > at0) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') { cur.preds = p; if (showSaved()) { cur.phase = 'done'; cur.step = ''; } render(); } return; }
-        if (!fgElse(key) || Date.now() - since > 30 * 60000) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') run(false); }
+        if ((!fgElse(key) && !bgElse(key)) || Date.now() - since > 30 * 60000) { clearInterval(fgWaitT); fgWaitT = 0; if (cur.phase !== 'busy') run(false); }
       } catch { /* the next look */ }
     }, 5000);
   }
   const ELSE_TXT = 'This game is being read in another tab of Real — the reading shows here once that tab saves it.';
+  /** 1.43 (a gap 1.28 left): another tab's background reader has this game under way (its bgRead mark 'reading', renewed each step and
+   *  every minute of a long Claude call — fresh under BG_LEASE): opening it here waits for that reading instead of paying for a second. */
+  const bgElse = key => { const r = bgReadAll()[key]; return !!r && r.st === 'reading' && r.by !== TAB_ID && Date.now() - (+r.at || 0) < BG_LEASE; };
+  const BG_ELSE_TXT = 'This game is being read in the background in another tab of Real — the reading shows here once it is saved.';
   /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
   const listRun = key => (key && BGQ.run && BGQ.run.key === key && BGQ.run.src === 'pick' ? BGQ.run : null);
   const LIST_TXT = 'This game is being read for your games list — the reading shows here once it is saved.';

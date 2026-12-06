@@ -328,7 +328,7 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
   const PICKS = { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'GAME: x', risk_clear: 70 }], player_props: [] };
   const SAVED = id => ({ at: Date.now() - 3600e3, ver: '1.29.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, start: mkG(id).dateTime, pred: { ...JSON.parse(JSON.stringify(READ)), ...JSON.parse(JSON.stringify(PICKS)) } });
   const NAMES = ['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'activate', 'trayLive', 'trayEnded', 'trayHtml', 'trayClick', 'pauseRead', 'resumeRead', 'cancelRead', 'claudeAhead', 'fgRuns',
-    '~curRun', '~lastAutoRun', 'autoAt', 'readSlot', 'readFree', '~readsOut', 'leftGame', 'ELSE_TXT', 'fgElse', 'declinedHas'];
+    '~curRun', '~lastAutoRun', 'autoAt', 'readSlot', 'readFree', '~readsOut', 'leftGame', 'ELSE_TXT', 'fgElse', 'declinedHas', 'BG_ELSE_TXT', 'bgElse', 'TAB_ID'];
   /** A tab: games by id (mutable — a test moves them on), a read whose path matches `gate.re` waits for gate.open(); Claude's reading step
    *  calls o.onRead(S) first. Two tabs share one store when given the same `st`. */
   /** Enough of a DOM for the panel to mount (activate does): its head, body and card. */
@@ -434,6 +434,19 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
     await until(() => B.S.cur.phase === 'done', 2000);
     for (const t of ivs) clearInterval(t);
     check('…once that tab saves it, it shows here — still one reading paid for', B.S.cur.phase === 'done' && !!B.S.cur.data && A.R.claude.length === 2 && B.R.claude.length === 0, { phase: B.S.cur.phase, a: A.R.claude.length, b: B.R.claude.length });
+  }
+  { // 1.43 (a gap 1.28 left): a game another tab's BACKGROUND reader has under way — opening it here waits for that reading, never a second
+    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const ivs = [], B = mk({ st, games: { 809: mkG(809) }, setInterval: (fn, ms) => (ms === 5000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
+    await B.sign(); B.show(809);
+    st.bgRead = { 'nba:809': { st: 'reading', src: 'together', at: Date.now(), by: 'another-tab' } };
+    await B.S.run(false);
+    check('1.43: a game another tab\'s background reader is reading: opening it here starts nothing (no read past its look, no Claude call) and says so', B.R.claude.length === 0 && B.R.reads.filter(p => !/\/light$|livefeed/.test(p)).length === 0 && B.S.cur.step === B.S.BG_ELSE_TXT, { step: B.S.cur.step, reads: B.R.reads });
+    check('…its own tab\'s mark, a stale mark or a reading that ended is no wait', (() => { const k = 'nba:809', keep = st.bgRead; st.bgRead = { [k]: { st: 'reading', at: Date.now(), by: B.S.TAB_ID } }; const a = B.S.bgElse(k); st.bgRead = { [k]: { st: 'reading', at: Date.now() - 10 * 60000, by: 'x' } }; const b = B.S.bgElse(k); st.bgRead = { [k]: { st: 'saved', at: Date.now(), by: 'x' } }; const c = B.S.bgElse(k); st.bgRead = keep; return !a && !b && !c; })());
+    st.bgRead = { 'nba:809': { st: 'failed', why: 'claude', src: 'together', at: Date.now(), by: 'another-tab' } };
+    await until(() => B.R.claude.length >= 2, 3000);
+    for (const t of ivs) clearInterval(t);
+    check('…once that reading ends without a save (it failed there), this tab reads the game itself', B.R.claude.length >= 2, { claude: B.R.claude.length, step: B.S.cur.step });
   }
   { // the pieces: two readings with Claude at most, the slow lane for reads made off screen, the tray's rows
     const T = mk();
