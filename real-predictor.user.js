@@ -21817,8 +21817,9 @@ Answer with the JSON object described by the response format.`;
   function glDraw() {
     try {
       const b = ui && ui.gl; if (!b) return;
-      const show = !!view.open && !view.settings && !view.record && !view.diag;
-      const rows = show ? glRows(view.glQ || '') : [], any = show && (rows.length || (view.glQ || '').trim() || (glRead() && Object.keys(glRead().g).length));
+      const show = !!view.open && !view.settings && !view.record && !view.diag, ix = show ? glRead() : null;
+      if (ix && ix.seeded !== GL_V) glSeed(); // (the first time: the games read before 1.49 come in, a few at a time)
+      const rows = show ? glRows(view.glQ || '') : [], any = show && (rows.length || (view.glQ || '').trim() || (ix && Object.keys(ix.g).length));
       const d = any ? '' : 'none'; if (b.style.display !== d) b.style.display = d;
       if (!any) return;
       const h = glHeadHtml(rows); if (h !== glSig) { glSig = h; ui.glh.innerHTML = h; }
