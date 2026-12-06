@@ -17047,8 +17047,11 @@ Answer with the JSON object described by the response format.`;
       const Pp = hoops ? 4 : P0, e = 1 - B.fNow, curve = sport === 'soccer' ? goalCurve : x => x, jc = Math.min(Pp - 1, Math.floor(e * Pp + 1e-9)), inProg = e > jc / Pp + 1e-9;
       const s = Array.from({ length: Pp }, (_, j) => (j < jc ? 0 : r6(Math.max(0, curve((j + 1) / Pp) - curve(Math.max(j / Pp, e))) / Math.max(1e-9, 1 - curve(e)))));
       const at = {}; for (let j = 1; j <= jc; j++) { let v = null; try { v = scoreAt(j / Pp, sport, R); } catch { v = null; } at[j] = v && !(+v[0] > B.a || +v[1] > B.h) ? [+v[0] || 0, +v[1] || 0] : null; } // (1.45: never above the score now, as the tracker reads it)
-      // the rest split over the parts still to come by period_points' rows (blendCarry made them agree), else by time
-      const rows = (rec.pred?.period_points || []).map(x => ({ x, w: partWin(partOf(x?.period), sport) })).filter(r => r.w && Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home));
+      // the rest split over the parts still to come by period_points' rows (blendCarry made them agree), else by time. 1.49: in-game by
+      // time alone, as the tracker prices every part in-game (wShare) — the rows mixed bases there: a part in progress by its time, the next
+      // one by its row's share, the row's own points so far counted again (the v1.48.0 report: ncaam 1st Half Total Over 47.5 at 7-5,
+      // 12:48 — "simulated 56.6%, the tracker 65.6%", and set aside)
+      const rows = (R.live ? [] : rec.pred?.period_points || []).map(x => ({ x, w: partWin(partOf(x?.period), sport) })).filter(r => r.w && Number.isFinite(+r.x.away) && Number.isFinite(+r.x.home));
       const rowOf = (j, side) => {
         const a = j / Pp, b = (j + 1) / Pp; let best = null;
         for (const r of rows) if (r.w[0] <= a + 1e-9 && r.w[1] >= b - 1e-9 && (!best || r.w[1] - r.w[0] < best.w[1] - best.w[0])) best = r;
