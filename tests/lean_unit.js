@@ -21,10 +21,10 @@ check('…and the shots-on-target prop is not counted as part of it', !!f && f.h
 const html = S.topHtml(ata, rec(ata)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 // (1.39) Top picks keep one pick a call: the four low-scoring picks are one row — Under 3.5, the strongest — which says the other three
 // are on Team picks; the next calls take their places, and nothing is left to warn about
-const top = S.topPicks(ata, 5, rec(ata));
-check('1.39: Top picks keep one pick a call — Under 3.5 with "Same call · 3 more on Team picks need a low-scoring game too"; ATA\'s moneyline and the prop take the places; no "Same bet" warning left', top.length === 3 && top.some(x => /Under 3\.5/.test(x.t.pick) && x.same === 3) && /Same call · 3 more on Team picks need a low-scoring game too/.test(html) && !/Same bet/.test(html) && !/leandot/.test(S.topHtml(ata, rec(ata))), top.map(x => `${x.t.market} ${x.t.pick}${x.same ? ` (+${x.same})` : ''}`).join(' | '));
-const top2 = S.topPicks({ ...ata, team_picks: [...ata.team_picks, T('Total Corners', 'Over 8.5', 70, 'game', 'corners'), T('Total Cards', 'Under 5.5', 69, 'game', 'cards')] }, 5, rec(ata));
-check('…the places go to the next calls: corners and cards come in, a fifth low-scoring pick never does', top2.length === 5 && top2.filter(x => x.call && x.call.k === 'score:low').length === 1, top2.map(x => `${x.t.market} ${x.t.pick}`).join(' | '));
+const top = S.topPicks(ata, 5, rec(ata), true);
+check('1.39: Top picks keep one pick a call (the panel\'s Top picks — topPicks(…, true); the board across games ranks as before) — Under 3.5 with "Same call · 3 more picks need a low-scoring game too"; ATA\'s moneyline and the prop take the places; no "Same bet" warning left', top.length === 3 && top.some(x => /Under 3\.5/.test(x.t.pick) && x.same === 3) && /Same call · 3 more picks need a low-scoring game too/.test(html) && !/Same bet/.test(html) && !/leandot/.test(S.topHtml(ata, rec(ata))), top.map(x => `${x.t.market} ${x.t.pick}${x.same ? ` (+${x.same})` : ''}`).join(' | '));
+const top2 = S.topPicks({ ...ata, team_picks: [...ata.team_picks, T('Total Corners', 'Over 8.5', 70, 'game', 'corners'), T('Total Cards', 'Under 5.5', 69, 'game', 'cards')] }, 5, rec(ata), true);
+check('…the places go to the next calls: corners and cards come in, a fifth low-scoring pick never does', top2.length === 5 && top2.filter(x => x.call && x.call.unit === 'score' && x.call.dir === 'low').length === 1, top2.map(x => `${x.t.market} ${x.t.pick}`).join(' | '));
 
 // a spread-out list is left alone
 const mixed = { team_picks: [T('Total Goals', 'Under 3.5', 80), T('Moneyline (3-way)', 'ATA or Draw (double chance)', 78, 'ATA'), T('Total Corners', 'Over 8.5', 74, 'game', 'corners'), T('Total Cards', 'Under 5.5', 70, 'game', 'cards')], player_props: [P('Charles De Ketelaere', 'Shots on Target', '2.5', 'under', 95)] };
@@ -52,4 +52,9 @@ check('props: goals / points lean with the score, shots and passes don\'t', tags
 check('an alt line is read in its own direction', tags(P('X', 'Goals', '0.5', 'over', 50, { alt_line: 'Under 1.5', alt_confidence: 90 }), true, true) === 'low');
 check('fewer than three top picks: nothing to flag', S.leanFlag(rawTop({ team_picks: [T('Total Goals', 'Under 3.5', 80), T('Both Teams To Score', 'No', 76)], player_props: [] }), rec({})) === null);
 check('basketball wording has no "one early goal"', /need a low-scoring game — a fast, high-scoring game hurts them all at once/.test(S.leanFlag(rawTop({ team_picks: [T('Total', 'Under 228.5', 80), T('1st Half Total', 'Under 114.5', 76), T('BOS Team Total', 'Under 118.5', 72, 'BOS')], player_props: [] }), { sport: 'nba', names: { a: ['BOS'], h: ['NYK'] }, pred: {} })?.txt || ''));
+// (1.39 review) the board across games ranks as before: topPicks without the flag folds nothing
+{
+  const flat = S.topPicks(ata, 5, rec(ata));
+  check('1.39 review: topPicks without the panel\'s flag (the board across games) keeps every pick as before — no call, no count', flat.length === 5 && flat.every(x => !x.call && !x.same), flat.map(x => `${x.t.market} ${x.t.pick}`).join(' | '));
+}
 done();

@@ -10701,7 +10701,7 @@ Answer with the JSON object described by the response format.`;
     .row { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px 9px 14px; margin: 0 0 6px; }
     .row::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--line); }
     .row.s-won::before { background: var(--ok); } .row.s-mid::before { background: var(--mid); } .row.s-lost::before { background: var(--bad); }
-    .row.s-won { border-color: rgba(52,209,122,.35); } .row.s-lost { border-color: rgba(255,107,94,.3); } .row.s-lost .pick b { color: var(--dim); }
+    .row.s-won { border-color: rgba(52,209,122,.35); } .row.s-lost { border-color: rgba(255,107,94,.3); } .row.s-lost > .pick b { color: var(--dim); }
     .pick { display: flex; gap: 8px; align-items: baseline; }
     .lbl { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 2px 7px; align-items: baseline; }
     .pick b { font-weight: 650; letter-spacing: -.005em; } .pick .dim { font-size: 12px; }
@@ -14502,7 +14502,7 @@ Answer with the JSON object described by the response format.`;
     const items = [...rows.map((t, i) => ({ t, ref: sgpRefOf(t, r, from), gen: false, i })), ...(all ? gv : gv.slice(0, max)).map((x, i) => ({ ...x, gen: true, i: 1000 + i }))];
     items.sort((a, b) => shownConf(b.t) - shownConf(a.t) || a.i - b.i);
     const heads = !isProp && !findQ ? sameFold(items, x => x.t, () => r) : items; // (1.39: the same call under its strongest card — every row flat while the find box searches)
-    const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, `same|${r?.at ?? ''}|${x.call?.k}`, r, rowOf)));
+    const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, `same|${r?.at ?? ''}|${callKey(x.call)}`, r, rowOf)));
     return (heads.length ? groupHtml(heads, isProp, sport, rowOf) : '')
       + (gv.length > max && !findQ ? `<button class="lnk" data-act="genall" data-k="${k}" aria-expanded="${all}">${all ? 'Show fewer' : `and ${gv.length - max} more lines from this reading's numbers`}</button>` : '');
   }
@@ -14615,11 +14615,11 @@ Answer with the JSON object described by the response format.`;
     lbLive = []; let n = 0;
     const hits = B.hit.length ? `<div class="lbhit"><span class="h">Hit · ${B.hit.length}</span>${B.hit.map(x => `<span class="hc" data-fl="${esc(`hit|${x.k}`)}">✓ ${esc(lbLineTxt(x))}</span>`).join('')}</div>` : '';
     const fin = !!cur.game && playedOut(cur.game);
-    const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, `samelb|${cur.key}|${x.call?.k}`, x.rec, lbRow));
+    const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, `samelb|${cur.key}|${callKey(x.call)}`, x.rec, lbRow));
     const rows = list.length ? groupHtml(list, isProp, sport, lbRow) : FQ || fin ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now${B.drop.length ? ' — the ones that fell under it are below' : ''}.</div>`;
     const heldL = FQ ? B.held.filter(x => fk(x.t, isProp, x.rec, x.pct)) : B.held;
     const held = heldL.length ? `<div class="lbdrop"><div class="dim small">The other side, picked earlier · ${heldL.length} <span class="dim">— a newer reading went the other way; still tracked</span></div>${heldL.map(x => `<div class="wrow" data-fl="${esc(`held|${x.k}`)}"><b>${esc(lbLineTxt(x))}</b> <span class="dim small">${x.asRead ? `as read ${x.c}%` : `now <span class="${confClass(x.pct)}">${x.pct}%</span> · read ${x.c}%`} · ${esc(x.rec === cur.preds?.pre ? (x.rec.live ? 'first look' : 'pre-game') : `${readingName(x.rec)} reading`)}</span></div>`).join('')}</div>` : '';
-    const more = show.length > list.length ? `<button class="lnk" data-act="lball" data-k="${k}">and ${show.length - list.length} more at your bar</button>` : all && show.length > LB_SHOW[k] && !FQ ? `<button class="lnk" data-act="lball" data-k="${k}">Show fewer</button>` : '';
+    const more = show.length > list.length ? `<button class="lnk" data-act="lball" data-k="${k}">and ${show.slice(list.length).reduce((z, x) => z + 1 + (x.same?.length || 0), 0)} more at your bar</button>` : all && show.length > LB_SHOW[k] && !FQ ? `<button class="lnk" data-act="lball" data-k="${k}">Show fewer</button>` : '';
     const dOpen = !!view.lbDrop, drops = B.drop.length ? `<div class="lbdrop"><button class="lnk" data-act="lbDrop" aria-expanded="${dOpen}">Dropped · ${B.drop.length}</button>${dOpen ? B.drop.map(x => `<div class="wrow" data-fl="${esc(`drop|${x.k}`)}">${x.why === 'lost' ? '<span class="res loss">✗</span>' : ''}<b>${esc(lbLineTxt(x))}</b> <span class="dim small">${x.why === 'lost' ? 'lost' : `under your bar now · <span class="${confClass(x.pct)}">${x.pct}%</span> · read ${x.c}%`}</span></div>`).join('') : ''}</div>` : '';
     return `${FQ && head ? head(show.length, B.show.length) : fin ? `<div class="dim small msg lbhead">Final · every line of the game's readings, as they ended — what hit, and what fell under your bar or lost. Each reading's own cards: tap ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game' : 'Cards'}.</div>` : `<div class="dim small msg lbhead">Live · every line of the game's readings, one a question, at your bar now (${B.T}%+). The chance is <b>now</b>, re-priced as the game runs; a line that falls under your bar leaves for the next one at your bar.</div>`}${hits}${rows}${more}${held}${drops}`;
   }
@@ -14658,14 +14658,21 @@ Answer with the JSON object described by the response format.`;
    *  fades in. Web Animations only — nothing when you've asked your system for less motion. */
   let flipRects = null, flipKey = '';
   const flipOk = () => { try { return !!(ui && ui.body && typeof Element !== 'undefined' && Element.prototype.animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)); } catch { return false; } };
-  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) m.set(el.dataset.fl, el.getBoundingClientRect()); flipRects = m.size ? m : null; }
+  // (1.39 review: a line folded shut under another has no box — it never slides in from the window's corner; it fades in like a new one. A
+  // card inside an open fold moves with its head: only its own move within the fold is animated, never its head's move twice over.)
+  function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } flipRects = m.size ? m : null; }
   function flipAfter() {
     const m = flipRects; flipRects = null; if (!m || !flipOk()) return;
-    for (const el of ui.body.querySelectorAll('[data-fl]')) {
-      const a = m.get(el.dataset.fl), b = el.getBoundingClientRect();
+    const moved = new Map(), els = [...ui.body.querySelectorAll('[data-fl]')], now = new Map(els.map(el => [el, el.getBoundingClientRect()])); // (every place read before any animation starts: a head's first frame moves the cards in its fold)
+    for (const el of els) {
+      const a = m.get(el.dataset.fl), b = now.get(el);
+      if (!b.width && !b.height) continue; // (folded shut: nothing to see)
+      const up = el.parentElement?.closest('[data-fl]'), pd = up ? moved.get(up) : null;
+      const dx = a ? a.left - b.left - (pd ? pd[0] : 0) : 0, dy = a ? a.top - b.top - (pd ? pd[1] : 0) : 0;
+      if (a) moved.set(el, [a.left - b.left, a.top - b.top]);
       try {
         if (!a) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
-        else if (Math.abs(a.top - b.top) > 1 || Math.abs(a.left - b.left) > 1) el.animate([{ transform: `translate(${a.left - b.left}px, ${a.top - b.top}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        else if (Math.abs(dy) > 1 || Math.abs(dx) > 1) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
       } catch { /* no animation */ }
     }
   }
@@ -14818,23 +14825,24 @@ Answer with the JSON object described by the response format.`;
   };
   /** 1.29 — a hidden main line under a shown safer line that the score settled while the reading was made: said so, not "a coin flip". */
   const mainRsTxt = (t, isProp) => (t.promoted && rsLine(t, isProp, false) ? `${doneWord(t.read_settled)} while this reading was being made` : '');
-  function topPicks(p, max = 5, rec) {
+  function topPicks(p, max = 5, rec, byCall = false) {
     const all = [], weak = f => !!f && !f.clear;
     for (const [list, isProp] of [[p?.team_picks, false], [p?.player_props, true]]) for (const t of sorted(list).show) {
       const k = isProp ? 'p' + t.player + t.market : 'g' + t.market;
       if (!t.promoted && !rsLine(t, isProp, false, rec)) all.push({ k, t, isProp, alt: false, c: +t.confidence }); // (1.29: never a line the score settled while the reading was made — readSettled; rec: the reading, so a mark a score taken back has undone is let go)
       if ((isProp ? t.alt_line : t.alt_pick) && +t.alt_confidence > 0 && !weak(t.alt_flip) && !rsLine(t, isProp, true, rec)) all.push({ k, t, isProp, alt: true, c: +t.alt_confidence });
     }
-    const seen = new Set(), top = [], calls = new Map();
+    const seen = new Set(), top = [], calls = [];
     for (const x of all.filter(x => Number.isFinite(x.c) && x.c < 97 && x.c >= minConf()).sort((a, b) => b.c - a.c)) {
       if (seen.has(x.k)) continue; seen.add(x.k);
-      // (1.39) one pick a call: a team pick that needs what a stronger one above needs (a low-scoring game, a side, plenty of a team number) is
-      // counted on that one ("2 more on Team picks need … too") and the next call takes its place
-      let c = null; if (!x.isProp) { try { c = callOf({ ...x.t, promoted: x.alt }, rec); } catch { c = null; } }
-      const h = c ? calls.get(c.k) : null;
-      if (h) { h.same = (h.same || 0) + 1; if (c.close) h.call.close = true; continue; }
+      // (1.39) one pick a call — on the panel's Top picks only (byCall; the board across games ranks as before): a team pick that needs what
+      // a stronger one above needs (a low-scoring game, a side, plenty of a team number — callFits) is counted on that one ("2 more on Team
+      // picks need … too") and the next call takes its place
+      let c = null; if (byCall && !x.isProp) { try { c = callOf({ ...x.t, promoted: x.alt }, rec); } catch { c = null; } }
+      const h = c ? calls.find(y => callFits(y.call, c)) : null;
+      if (h) { h.same = (h.same || 0) + 1; if (c.close) h.call.cl = true; continue; }
       if (top.length >= max) continue;
-      if (c) { x.call = { ...c }; calls.set(c.k, x); }
+      if (c) { x.call = { ...c }; calls.push(x); }
       top.push(x);
     }
     return top;
@@ -14893,7 +14901,9 @@ Answer with the JSON object described by the response format.`;
    * the learner's shown tally, the grading, combos, the slips, Edge and the prompts are as before; with the find box in use every row is flat. */
   const CALL_GOALS = new Set(['soccer', 'nhl', 'mlb', 'ncaabb']);
   /** A team pick's call — the outcome of the game it needs, from its bet (betOf: the question, the side, the line) — or null (a margin, a draw,
-   *  overtime, first to score, a player…: never folded). → { k, dir?, side?, what?, close? } */
+   *  overtime, first to score, a player…: never folded). → { kind: 'tot' | 'side', unit, dir, who, w: [s0, s1], close?, btts?, what? }:
+   *  a total (or both teams to score) by what it counts, its direction, whose it is ('game', 'a', 'h') and the stretch of the game it covers
+   *  (gameWindow's s0–s1, the whole game 0–1); a side by its side and stretch. */
   function callOf(t, rec) {
     rec = rec || cur.data;
     const sport = rec?.sport || cur.sport;
@@ -14902,33 +14912,52 @@ Answer with the JSON object described by the response format.`;
     let b = alt ? t.alt_bet : t.bet;
     if (b === undefined) { try { b = betOf(t, false, alt, names, sport); } catch { b = null; } }
     if (!b || !b.k) return null;
-    const [fam, unit = ''] = String(b.k).split('|');
-    if (fam === 'total') { const dir = b.d === 'under' ? 'low' : 'high'; return unit === 'score' ? { k: `score:${dir}`, dir } : { k: `${unit}:${dir}`, dir, what: unit.replace(/^(stat|of) /, '') }; }
-    if (fam === 'btts') { const dir = b.d === 'no' ? 'low' : 'high'; return { k: `score:${dir}`, dir }; }
+    const [fam, unit = '', who0 = 'game'] = String(b.k).split('|');
+    let w = null; try { w = gameWindow(`${t.market || ''} ${(alt ? t.alt_pick : t.pick) || ''}`.toLowerCase(), sport, { live: null }, 1); } catch { w = null; }
+    const win = w && Number.isFinite(w.s0) && Number.isFinite(w.s1) ? [w.s0, w.s1] : [0, 1];
+    if (fam === 'total') { const dir = b.d === 'under' ? 'low' : 'high', who = who0 === 'a' || who0 === 'h' ? who0 : 'game'; return { kind: 'tot', unit, dir, who, w: win, what: unit === 'score' ? '' : unit.replace(/^(stat|of) /, '') }; }
+    if (fam === 'btts') return { kind: 'tot', unit: 'score', dir: b.d === 'no' ? 'low' : 'high', who: 'game', w: win, btts: true };
     if (!/^(spread|moneyline|draw no bet|double chance)$/.test(fam) || (b.d !== 'a' && b.d !== 'h') || (fam === 'spread' && unit)) return null; // (a handicap on corners, games, sets: its own count, not a side)
-    if (fam === 'spread' && CALL_GOALS.has(sport) && +b.l >= 1.5) { const w = sideIn(String(rec?.pred?.winner?.team || ''), names); if (w && w !== b.d) return { k: 'score:low', dir: 'low', close: true }; }
-    return { k: `side:${b.d}`, side: b.d };
+    if (fam === 'spread' && CALL_GOALS.has(sport) && +b.l >= 1.5) { const wn = sideIn(String(rec?.pred?.winner?.team || ''), names); if (wn && wn !== b.d) return { kind: 'tot', unit: 'score', dir: 'low', who: 'game', w: win, close: b.d }; }
+    return { kind: 'side', side: b.d, dir: b.d, w: win };
   }
+  /** (1.39 review) Whether call c folds under head h — they win or lose together: the same kind, count and direction; a side's own stretch only
+   *  (a 1st-quarter spread is no game moneyline); a total of one side or the game, of the same stretch or one inside the other, never both
+   *  apart at once (each side's team total, or a 1st-half and a 2nd-half Under, go their own ways); an underdog's + handicap (close: a low,
+   *  close game) only with the game's or the favourite's Under — its own side's Under and both teams to score No pull against it — or
+   *  another + handicap of its side. */
+  function callFits(h, c) {
+    if (!h || !c || h.kind !== c.kind || h.dir !== c.dir) return false;
+    const inW = (x, y) => x[0] <= y[0] + 1e-9 && x[1] >= y[1] - 1e-9, sameW = inW(h.w, c.w) && inW(c.w, h.w);
+    if (h.kind === 'side') return sameW;
+    if (h.unit !== c.unit || !(inW(h.w, c.w) || inW(c.w, h.w))) return false;
+    if (h.close || c.close) {
+      if (h.close && c.close) return h.close === c.close && sameW;
+      const cl = h.close || c.close, o = h.close ? c : h;
+      return !o.btts && (o.who === 'game' || o.who !== cl) && (o.who === 'game' || sameW);
+    }
+    if (h.who !== c.who && h.who !== 'game' && c.who !== 'game') return false;
+    return h.who === c.who || sameW;
+  }
+  /** A call as a key (the fold's open state, across re-draws): its kind, count, direction, side and stretch. */
+  const callKey = c => (c ? `${c.kind}:${c.unit || ''}:${c.dir}:${c.who || ''}:${c.w}:${c.close || ''}` : '');
   /** What a call needs, in words: "a low-scoring game", "a low-scoring, close game", "plenty of goals", "NJD to come through", "few corners". */
   function callTxt(c, rec) {
     const sport = rec?.sport || cur.sport, unit = sport === 'soccer' || sport === 'nhl' ? 'goals' : /mlb|ncaabb/.test(sport) ? 'runs' : 'points';
     if (!c) return '';
-    if (c.side) return `${tkOf(namesOf(rec), c.side)} to come through`;
-    if (c.k === 'score:low') return `a low-scoring${c.close ? ', close' : ''} game`;
-    if (c.k === 'score:high') return `plenty of ${unit}`;
+    if (c.kind === 'side') return `${tkOf(namesOf(rec), c.side)} to come through`;
+    if (c.unit === 'score') return c.dir === 'low' ? `a low-scoring${c.close || c.cl ? ', close' : ''} game` : `plenty of ${unit}`;
     return `${c.dir === 'low' ? 'few' : 'plenty of'} ${c.what || 'of that number'}`;
   }
   /** Items (cards, board lines — the strongest first) folded by their call → the items kept, in their order, each the head of its call with
-   *  .same = the rest of it and .call; an item with no call is kept as it is. */
+   *  .same = the rest of it and .call; an item with no call is kept as it is. An item joins the first head above it that it fits (callFits). */
   function sameFold(items, tOf, recOf) {
-    const heads = [], byK = new Map();
+    const heads = [];
     for (const it of items || []) {
       let c = null; try { c = callOf(tOf(it), recOf(it)); } catch { c = null; }
-      const h = c ? byK.get(c.k) : null;
-      if (h) { h.same.push(it); if (c.close) h.call.close = true; continue; }
-      const head = { ...it, same: [], call: c ? { ...c } : null };
-      if (c) byK.set(c.k, head);
-      heads.push(head);
+      const h = c ? heads.find(x => x.call && callFits(x.call, c)) : null;
+      if (h) { h.same.push(it); if (c.close) h.call.cl = true; continue; }
+      heads.push({ ...it, same: [], call: c ? { ...c } : null });
     }
     return heads;
   }
@@ -14941,7 +14970,7 @@ Answer with the JSON object described by the response format.`;
     return `<div class="sfd${open ? ' open' : ''}"><button class="rkh" data-act="same" data-k="${esc(key)}" aria-expanded="${open}"><b>Same call</b> · ${n} more ${n > 1 ? 'need' : 'needs'} ${esc(callTxt(head.call, rec))} too — ${n > 1 ? 'they win or lose' : 'it wins or loses'} with this one<span class="cv"></span></button><div class="sfb">${head.same.map(rowOf).join('')}</div></div>`;
   }
   function topHtml(p, rec) {
-    const top = topPicks(p, 5, rec);
+    const top = topPicks(p, 5, rec, true);
     if (!top.length) return '';
     let flag = null;
     try { flag = leanFlag(top, rec || cur.data); } catch (e) { noteOnce('Top-picks check crashed', errLine(e)); }
@@ -14954,7 +14983,7 @@ Answer with the JSON object described by the response format.`;
       const chip = done ? `<span class="chip ${tone}" title="${esc(st.txt)}">${doneWord(done)}</span>` : ''; // (settled: how it finished; open: its grade — never a live %)
       const liveLine = !st || done ? '' : st.nums && cur.game && isLive(cur.game) && !playedOut(cur.game) ? `Live: ${liveNumsHtml(st.nums)}${gaugeHtml(st.nums)}` : esc(`Live: ${st.txt}`); // (the card's own line, running with it — 1.29: and its gauge)
       const sref = sgpCtx ? (sgpRefOf(x.t, rec) || '').replace(/A$/, '') : ''; // (1.32: the ＋ chip — the row's line in the reading, + A for its safer line)
-      return `<div class="row"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${label(x)}${flag && flag.hit.includes(i) ? '<span class="leandot" title="Leans on the same outcome as the others marked like this">●</span>' : ''}</span>${chip}<span class="conf ${confClass(x.c)}">${gradeHtml(x.c)}</span>${sref ? sgpChip(sref + (x.alt ? 'A' : ''), done, rec) : ''}</div><div class="cbar ${tone}"><i style="width:${Math.max(2, Math.min(100, Math.round(done ? (done === 'won' ? 100 : done === 'push' || done === 'void' ? 50 : 2) : x.c)))}%"></i></div>${x.isProp && hitTxt(x.t, x.alt) ? `<div class="why">${hitTxt(x.t, x.alt)}</div>` : ''}${x.same && x.call ? `<div class="why dim">Same call · ${x.same} more on Team picks ${x.same > 1 ? 'need' : 'needs'} ${esc(callTxt(x.call, rec || cur.data))} too</div>` : ''}${riskHtml({ ...x.t, promoted: x.alt }, st, liveLine, riskKey('top', rec?.at, { ...x.t, promoted: x.alt }, x.isProp), undefined, rec || cur.data)}</div>`;
+      return `<div class="row"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${label(x)}${flag && flag.hit.includes(i) ? '<span class="leandot" title="Leans on the same outcome as the others marked like this">●</span>' : ''}</span>${chip}<span class="conf ${confClass(x.c)}">${gradeHtml(x.c)}</span>${sref ? sgpChip(sref + (x.alt ? 'A' : ''), done, rec) : ''}</div><div class="cbar ${tone}"><i style="width:${Math.max(2, Math.min(100, Math.round(done ? (done === 'won' ? 100 : done === 'push' || done === 'void' ? 50 : 2) : x.c)))}%"></i></div>${x.isProp && hitTxt(x.t, x.alt) ? `<div class="why">${hitTxt(x.t, x.alt)}</div>` : ''}${x.same && x.call ? `<div class="why dim">Same call · ${x.same} more ${x.same > 1 ? 'picks need' : 'pick needs'} ${esc(callTxt(x.call, rec || cur.data))} too</div>` : ''}${riskHtml({ ...x.t, promoted: x.alt }, st, liveLine, riskKey('top', rec?.at, { ...x.t, promoted: x.alt }, x.isProp), undefined, rec || cur.data)}</div>`;
     };
     return `<div class="best"><div class="h">Top picks <span>· highest probability (alt lines included)</span></div>${flag ? `<div class="warn lean"><b>⚠ Same bet, ${flag.n} times:</b> ${esc(flag.txt)}</div>` : ''}${top.map(row).join('')}</div>`;
   }

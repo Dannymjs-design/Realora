@@ -61,7 +61,7 @@ check('a pick from before 1.22 (no main risk from the reading) still has its ris
 check('live score: a LIVE mark, the score, the period — and the same text as before', /<div class="live"[^>]*><i><\/i><span class="lv">LIVE<\/span>/.test(now) && /LIVE · ATA 2-0 LEC · H1/.test(text(now).replace(/ +/g, ' ').replace(/LIVE  · /, 'LIVE · ')) , (text(now).match(/LIVE[^T]*?H1/) || [''])[0]);
 // ---- top picks
 const best = (now.match(/<div class="best">[\s\S]*?(?=<div class="row [es]-)/) || [''])[0], bestPre = (pre.match(/<div class="best">[\s\S]*?(?=<div class="row [es]-)/) || [''])[0];
-check('top picks are ranked 1…n with a bar each (1.39: one a call — the low-scoring picks counted on Under 3.5)', count(best, /class="rk">\d</g) >= 3 && count(best, /class="cbar /g) === count(best, /class="rk"/g) && /Same call · 3 more on Team picks need a low-scoring, close game too/.test(text(best)));
+check('top picks are ranked 1…n with a bar each (1.39: one a call — the low-scoring picks counted on Under 3.5)', count(best, /class="rk">\d</g) >= 3 && count(best, /class="cbar /g) === count(best, /class="rk"/g) && /Same call · 3 more picks need a low-scoring, close game too/.test(text(best)));
 const tops = best.split('<div class="row').slice(1), chipOf = r => (r.match(/<span class="chip (t-\w+)"[^>]*>([^<]*)<\/span>/) || []).slice(1);
 // (open: how it's going is a line of the row's hover box — the same words as its card's live line — and the row carries no title; settled: a chip, no box)
 // (1.23: the box's line IS its card's live line — the same numbers, the same running clock and projection — never a %)

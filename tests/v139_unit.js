@@ -12,7 +12,7 @@
 //  6. display only: sorted(), the saved reading and what the learner counts are as before
 const { load, check, done } = require('./_script');
 
-const S = load(['callOf', 'callTxt', 'sameFold', 'predHtml', 'onClick', 'view', 'cur', 'sorted', 'shownOf', 'topPicks', 'topHtml', 'lbBuild', 'lbHtml', '~lbLive', 'lbSeen', 'propValue', 'trackPick', 'whyNoTrack', 'ynLast', 'sgpTsWhy'],
+const S = load(['callOf', 'callFits', 'callTxt', 'sameFold', 'predHtml', 'onClick', 'view', 'cur', 'sorted', 'shownOf', 'topPicks', 'topHtml', 'lbBuild', 'lbHtml', '~lbLive', 'lbSeen', 'propValue', 'trackPick', 'whyNoTrack', 'ynLast', 'sgpTsWhy', 'LB_SHOW', 'CSS'],
   { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, liveBoard: true } });
 const text = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 /** The whole of the first element that starts with `open` (its divs balanced) — a fold's body, with nothing after it. */
@@ -30,20 +30,33 @@ const show = (game, tab = 'team', lm = 'pre', data = rec, preds = { pre: data, l
 
 // ── 1. callOf ──
 {
-  const k = (t, r = rec) => { const c = S.callOf(t, r); return c ? c.k + (c.close ? ' close' : '') : null; };
-  const got = [k(T('Total Goals', 'Under 5.5', 84)), k(T('1st Period Total Goals', 'Under 1.5', 75)), k(T('PIT Team Total Goals', 'Under 2.5', 72, 'PIT')), k(T('Puck Line', 'PIT +2.5', 80, 'PIT')), k(T('Puck Line', 'PIT +1.5', 70, 'PIT')),
-    k(T('Moneyline', 'NJD', 65, 'NJD')), k(T('Puck Line', 'NJD -1.5', 61, 'NJD')), k(T('Puck Line', 'NJD +1.5', 88, 'NJD')), k(T('NJD Team Total Goals', 'Over 2.5', 66, 'NJD')), k(T('Total Shots on Goal', 'Over 58.5', 70, 'game', 'shots on goal')), k(T('NJD Shots on Goal', 'Over 30.5', 70, 'NJD', 'shots on goal'))];
-  const want = ['score:low', 'score:low', 'score:low', 'score:low close', 'score:low close', 'side:a', 'side:a', 'side:a', 'score:high', 'stat shots on goal:high', 'stat shots on goal:high'];
-  check('callOf: the unders, the 1st period and PIT\'s total need a low-scoring game; PIT +2.5 / +1.5 (the side the reading doesn\'t pick) a low, close one; NJD\'s moneyline, −1.5 and +1.5 (the side it picks) are NJD\'s; NJD\'s total over is plenty of goals; both sides\' shots overs are plenty of shots', JSON.stringify(got) === JSON.stringify(want), got);
-  const soc = mkRec([], { sport: 'soccer', names: { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] } }); soc.pred.winner.team = 'ATA';
-  const got2 = [k(T('Both Teams To Score', 'No', 70), soc), k(T('Both Teams To Score', 'Yes', 70), soc), k(T('Double Chance', 'LEC or Draw', 70, 'LEC'), soc), k(T('Draw No Bet', 'ATA', 70, 'ATA'), soc), k(T('Total Corners', 'Under 9.5', 70, 'game', 'corners'), soc), k(T('Asian Handicap', 'LEC +1.5', 72, 'LEC'), soc)];
-  check('…soccer: both teams to score No / Yes, a double chance and draw no bet are their side\'s, corners few, LEC +1.5 a low, close game', JSON.stringify(got2) === JSON.stringify(['score:low', 'score:high', 'side:h', 'side:a', 'stat corners:low', 'score:low close']), got2);
+  const C = (t, r = rec) => S.callOf(t, r), fits = (a, b, r = rec, r2 = r) => S.callFits(C(a, r), C(b, r2));
+  const U55 = T('Total Goals', 'Under 5.5', 84), P1 = T('1st Period Total Goals', 'Under 1.5', 75), PITu = T('PIT Team Total Goals', 'Under 2.5', 72, 'PIT'), NJDu = T('NJD Team Total Goals', 'Under 3.5', 70, 'NJD');
+  const P25 = T('Puck Line', 'PIT +2.5', 80, 'PIT'), P15 = T('Puck Line', 'PIT +1.5', 70, 'PIT'), ML = T('Moneyline', 'NJD', 65, 'NJD'), N15m = T('Puck Line', 'NJD -1.5', 61, 'NJD'), N15p = T('Puck Line', 'NJD +1.5', 88, 'NJD');
+  const NJDo = T('NJD Team Total Goals', 'Over 2.5', 66, 'NJD'), PITo = T('PIT Team Total Goals', 'Over 2.5', 66, 'PIT'), O55 = T('Total Goals', 'Over 5.5', 66), SOG = T('Total Shots on Goal', 'Over 58.5', 70, 'game', 'shots on goal'), NSOG = T('NJD Shots on Goal', 'Over 30.5', 70, 'NJD', 'shots on goal');
+  check('callOf / callFits: the game Under folds the 1st period\'s Under, PIT\'s and NJD\'s team-total Unders, PIT +2.5 and +1.5 (the side the reading doesn\'t pick: a low, close game); NJD\'s moneyline, −1.5 and +1.5 go together; the game total Over with each side\'s; the game\'s shots with NJD\'s',
+    [P1, PITu, NJDu, P25, P15].every(x => fits(U55, x)) && fits(ML, N15m) && fits(ML, N15p) && fits(O55, NJDo) && fits(O55, PITo) && fits(SOG, NSOG) && C(P25).close === 'h' && !C(U55).close,
+    [P1, PITu, NJDu, P25, P15].map(x => fits(U55, x)));
+  check('…(1.39 review) never: each side\'s team total together (NJD\'s Under with PIT\'s, NJD\'s Over with PIT\'s), the underdog\'s + handicap with its own Under, a side with the low-scoring call, the Under with an Over, a 1st-period Under with a side\'s total',
+    !fits(NJDu, PITu) && !fits(NJDo, PITo) && !fits(P25, PITu) && !fits(PITu, P25) && fits(P25, NJDu) && fits(P25, P15) && !fits(ML, U55) && !fits(U55, O55) && !fits(P1, PITu),
+    [fits(NJDu, PITu), fits(NJDo, PITo), fits(P25, PITu), fits(PITu, P25), fits(P25, NJDu), fits(P25, P15), fits(ML, U55), fits(U55, O55), fits(P1, PITu)]);
+  const soc = mkRec([], { sport: 'soccer', names: { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham'] } }); soc.pred.winner.team = 'TOT';
+  const FU = T('FUL Total Goals', 'Under 1.5', 76, 'FUL'), FP = T('Asian Handicap', 'FUL +1.5', 71, 'FUL'), BN = T('Both Teams To Score', 'No', 64), TU = T('TOT Total Goals', 'Under 2.5', 66, 'TOT'), GU = T('Total Goals', 'Under 2.5', 70);
+  check('…soccer (the review\'s FUL @ TOT, TOT picked): FUL +1.5 never with FUL\'s own Under 1.5 nor both teams to score No (they pull against it), but with the game\'s Under and TOT\'s; BTTS No with the game Under and with FUL\'s Under',
+    !fits(FU, FP, soc) && !fits(FP, FU, soc) && !fits(BN, FP, soc) && !fits(FP, BN, soc) && fits(GU, FP, soc) && fits(FP, TU, soc) && fits(GU, BN, soc) && fits(FU, BN, soc),
+    [fits(FU, FP, soc), fits(BN, FP, soc), fits(GU, FP, soc), fits(FP, TU, soc), fits(GU, BN, soc), fits(FU, BN, soc)]);
+  check('…soccer: a double chance and draw no bet are their side\'s, corners their own count', fits(T('Double Chance', 'TOT or Draw', 70, 'TOT'), T('Draw No Bet', 'TOT', 70, 'TOT'), soc) && C(T('Total Corners', 'Under 9.5', 70, 'game', 'corners'), soc).unit === 'stat corners' && !fits(T('Total Corners', 'Under 9.5', 70, 'game', 'corners'), GU, soc));
   const nba = mkRec([], { sport: 'nba', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] } }); nba.pred.winner.team = 'CLE';
-  check('…basketball: IND +8.5 (the side the reading doesn\'t pick) is IND\'s, never the low-scoring call; Under 228.5 is', k(T('Spread', 'IND +8.5', 72, 'IND'), nba) === 'side:a' && k(T('Total Points', 'Under 228.5', 72), nba) === 'score:low', [k(T('Spread', 'IND +8.5', 72, 'IND'), nba), k(T('Total Points', 'Under 228.5', 72), nba)]);
+  const H1 = T('1st Half Total', 'Under 116.5', 66), H2 = T('2nd Half Total', 'Under 112.5', 61), GT = T('Total Points', 'Under 228.5', 72), Q1 = T('1st Quarter Spread', 'CLE -1.5', 62, 'CLE'), CML = T('Moneyline', 'CLE', 69, 'CLE'), CSP = T('Spread', 'CLE -6.5', 64, 'CLE');
+  check('…basketball (the review\'s IND @ CLE): the 1st half\'s Under never with the 2nd half\'s (each its own stretch), both with the game\'s; a 1st-quarter spread never with the game\'s moneyline, the game\'s spread with it; IND +8.5 is IND\'s, never the low-scoring call',
+    !fits(H1, H2, nba) && fits(GT, H1, nba) && fits(H2, GT, nba) && !fits(CML, Q1, nba) && fits(CML, CSP, nba) && C(T('Spread', 'IND +8.5', 72, 'IND'), nba).kind === 'side' && !C(T('Spread', 'IND +8.5', 72, 'IND'), nba).close,
+    [fits(H1, H2, nba), fits(GT, H1, nba), fits(CML, Q1, nba), fits(CML, CSP, nba)]);
+  const mlb = mkRec([], { sport: 'mlb', names: { a: ['NYY', 'Yankees'], h: ['BOS', 'Red Sox'] } }); mlb.pred.winner.team = 'NYY';
+  check('…baseball: NYY\'s strikeouts never with BOS\'s (two pitching staffs); the first five innings\' moneyline never with the game\'s', !fits(T('NYY Strikeouts', 'Over 7.5', 66, 'NYY', 'strikeouts'), T('BOS Strikeouts', 'Over 7.5', 63, 'BOS', 'strikeouts'), mlb) && !fits(T('Moneyline', 'NYY', 64, 'NYY'), T('F5 Moneyline', 'NYY', 62, 'NYY'), mlb) && fits(T('Moneyline', 'NYY', 64, 'NYY'), T('Run Line', 'NYY -1.5', 55, 'NYY'), mlb));
   const never = [T('Game decided by 1 goal or less (incl. OT)', 'Yes', 70), T('Overtime', 'No', 70), T('Corner Handicap', 'LEC +2.5', 70, 'LEC'), T('Moneyline (3-way)', 'Draw', 60), { player: 'Sidney Crosby', market: 'Goals', line: '0.5', pick: 'under', confidence: 80 }];
   const ten = mkRec([], { sport: 'tennis', names: { a: ['C. Alcaraz'], h: ['J. Sinner'] } });
-  check('…never folded: a margin, overtime, a handicap on corners, a draw, a player\'s prop, any pick in a one-on-one sport', never.every(t => S.callOf(t, soc) === null && S.callOf(t, rec) === null) && S.callOf(T('Total Games', 'Under 22.5', 70), ten) === null, never.map(t => k(t, soc)));
-  check('…in words: "a low-scoring, close game", "plenty of goals", "NJD to come through", "plenty of shots on goal", "few corners"', S.callTxt({ k: 'score:low', close: true }, rec) === 'a low-scoring, close game' && S.callTxt({ k: 'score:high' }, rec) === 'plenty of goals' && S.callTxt({ k: 'side:a', side: 'a' }, rec) === 'NJD to come through' && S.callTxt(S.callOf(T('Total Shots on Goal', 'Over 58.5', 70, 'game', 'shots on goal'), rec), rec) === 'plenty of shots on goal' && S.callTxt(S.callOf(T('Total Corners', 'Under 9.5', 70, 'game', 'corners'), soc), soc) === 'few corners');
+  check('…never folded: a margin, overtime, a handicap on corners, a draw, a player\'s prop, any pick in a one-on-one sport', never.every(t => S.callOf(t, soc) === null && S.callOf(t, rec) === null) && S.callOf(T('Total Games', 'Under 22.5', 70), ten) === null, never.map(t => JSON.stringify(C(t, soc))));
+  check('…in words: "a low-scoring, close game", "plenty of goals", "NJD to come through", "plenty of shots on goal", "few corners"', S.callTxt(C(P25), rec) === 'a low-scoring, close game' && S.callTxt(C(O55), rec) === 'plenty of goals' && S.callTxt(C(ML), rec) === 'NJD to come through' && S.callTxt(C(SOG), rec) === 'plenty of shots on goal' && S.callTxt(C(T('Total Corners', 'Under 9.5', 70, 'game', 'corners'), soc), soc) === 'few corners', [S.callTxt(C(P25), rec), S.callTxt(C(O55), rec), S.callTxt(C(ML), rec), S.callTxt(C(SOG), rec)]);
 }
 
 // ── 2. the Team picks cards ──
@@ -73,23 +86,36 @@ const pre = show(null);
 
 // ── 4. Top picks ──
 {
-  const top = S.topPicks(rec.pred, 5, rec), h = text(S.topHtml(rec.pred, rec));
-  check('Top picks: one a call — Under 5.5 (+3 on Team picks), the shots over, the moneyline and the two props; never PIT +2.5 / the 1st period / PIT\'s total beside Under 5.5', top.length === 5 && top.filter(x => x.call?.k === 'score:low').length === 1 && top.find(x => x.call?.k === 'score:low').same === 3 && /Same call · 3 more on Team picks need a low-scoring, close game too/.test(h) && !/PIT \+2\.5|1st Period|PIT Team Total/.test(h), top.map(x => `${x.t.market} ${x.alt ? x.t.alt_pick : x.t.pick}`).join(' | '));
+  const top = S.topPicks(rec.pred, 5, rec, true), h = text(S.topHtml(rec.pred, rec));
+  check('Top picks: one a call — Under 5.5 (+3), the shots over, the moneyline and the two props; never PIT +2.5 / the 1st period / PIT\'s total beside Under 5.5', top.length === 5 && top.filter(x => x.call?.unit === 'score' && x.call.dir === 'low').length === 1 && top.find(x => x.call?.unit === 'score' && x.call.dir === 'low').same === 3 && /Same call · 3 more picks need a low-scoring, close game too/.test(h) && !/PIT \+2\.5|1st Period|PIT Team Total/.test(h), top.map(x => `${x.t.market} ${x.alt ? x.t.alt_pick : x.t.pick}`).join(' | '));
 }
 
 // ── 5. the Live board ──
 {
   const live = { id: 1, sport: 'nhl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 54, awayTeamScore: 3, homeTeamScore: 2, awayTeamId: 1, homeTeamId: 2 };
-  const recL = mkRec([T('Moneyline', 'NJD', 70, 'NJD'), T('NJD Team Total Goals', 'Over 3.5', 66, 'NJD'), T('Total Goals', 'Over 6.5', 64), T('PIT Team Total Goals', 'Over 2.5', 62, 'PIT'), T('Total Shots on Goal', 'Over 58.5', 75, 'game', 'shots on goal')],
+  const recL = mkRec([T('Moneyline', 'NJD', 70, 'NJD'), T('NJD Team Total Goals', 'Over 3.5', 66, 'NJD'), T('Total Goals', 'Over 5.5', 64), T('PIT Team Total Goals', 'Over 2.5', 62, 'PIT'), T('Total Shots on Goal', 'Over 58.5', 75, 'game', 'shots on goal')],
     { kind: 'half', at: Date.now() - 5 * 60000, live: { away: 3, home: 2, period: '2nd', pnum: 2, clock: '8:54' }, frac: 0.4817, fracRaw: 0.4817 });
   recL.pred.projected_points = { away: 4.6, home: 3.4 }; recL.pred.winner.projected_score = 'NJD 5 - PIT 3';
   const h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null });
   const rows = [...h.matchAll(/<div class="row lbr e-\w" data-fl="([^"]*)" data-li="(\d+)">/g)].map(m => +m[2]), fold = (h.match(/data-act="same" data-k="samelb\|[^"]*"[^>]*><b>Same call<\/b> · (\d+) more need ([^<]*?) too/) || []);
   const inFold = block(h, '<div class="sfb">').match(/data-li="(\d+)"/g) || [];
-  check('the Live board: the goals overs (NJD\'s total, the game total, PIT\'s total) under the one with the best chance now — "Same call · 2 more need plenty of goals too"; the moneyline and the shots on their own', fold[1] === '2' && fold[2] === 'plenty of goals' && (h.match(/data-act="same"/g) || []).length === 1, fold.slice(1));
+  check('the Live board: the goals overs (NJD\'s total and PIT\'s) under the game total Over 5.5, the one with the best chance now (each side\'s total fits the game\'s, never the other side\'s) — "Same call · 2 more need plenty of goals too"; the moneyline and the shots on their own', fold[1] === '2' && fold[2] === 'plenty of goals' && (h.match(/data-act="same"/g) || []).length === 1, fold.slice(1));
   check('…the folded lines are board rows like the others (data-li): re-priced every second, their % and colour moving with the clock', inFold.length === 2 && rows.length === 5 && S.lbLive.length === 5 && new Set(rows).size === 5 && inFold.every(m => S.lbLive[+m.match(/\d+/)[0]]?.pct > 0), { rows, inFold, L: S.lbLive.map(x => x ? `${x.t.market} ${x.pct}` : null) });
   const seen = S.lbSeen.get('nhl:1');
   check('…and counted as shown on the board (a folded line that later wins is a hit, one that falls under your bar a drop)', !!seen && seen.size === 5, seen && seen.size);
+}
+
+// ── 5b. (1.39 review) the board's "and N more" counts the lines left off, folds included; a folded card that won keeps its own colours ──
+{
+  const live = { id: 1, sport: 'nhl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 54, awayTeamScore: 3, homeTeamScore: 2, awayTeamId: 1, homeTeamId: 2 };
+  const recL = mkRec([T('Moneyline', 'NJD', 70, 'NJD'), T('NJD Team Total Goals', 'Over 3.5', 66, 'NJD'), T('Total Goals', 'Over 5.5', 64), T('PIT Team Total Goals', 'Over 2.5', 62, 'PIT')],
+    { kind: 'half', at: Date.now() - 5 * 60000, live: { away: 3, home: 2, period: '2nd', pnum: 2, clock: '8:54' }, frac: 0.4817, fracRaw: 0.4817 });
+  recL.pred.projected_points = { away: 4.6, home: 3.4 };
+  const keep = S.LB_SHOW.team; S.LB_SHOW.team = 1;
+  let h = ''; try { h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null }); } finally { S.LB_SHOW.team = keep; }
+  const drawn = (h.match(/data-li="\d+"/g) || []).length, more = +(/and (\d+) more at your bar/.exec(h) || [])[1];
+  check('the board cut to one card: "and N more at your bar" counts every line left off — a hidden head\'s folded lines too — so drawn + N is every line', drawn >= 1 && more === 4 - drawn, { drawn, more });
+  check('a folded card that won keeps its own colours under a head that lost: the lost card\'s dim pick reaches only its own pick (.row.s-lost > .pick b), never the cards in its fold', /\.row\.s-lost > \.pick b \{ color: var\(--dim\); \}/.test(S.CSS) && !/\.row\.s-lost \.pick b/.test(S.CSS));
 }
 
 // ── 6. display only ──
