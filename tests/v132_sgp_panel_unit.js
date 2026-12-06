@@ -55,7 +55,8 @@ function screen(store = mkStore(), o = {}) {
     const old = { ...deep(PRE), sgp: undefined }, X4 = screen(mkStore(), { rec: old });
     check('a reading made before the combos: no tab', !/Combos/.test(strip((X4.show('team').match(/<div class="tabs[^"]*">[^]*?<\/div>/) || [''])[0])));
     const X5 = screen(mkStore(), { rec: old, preds: { pre: PRE, live: old, half: null, live2: null } });
-    check('…while another reading of the game has them: the tab says so', strip(X5.show('sgp')).includes('Combos start with the next reading — this one was made before the panel made them.'));
+    // (1.42 — the user: "once pre game makes the combo dont touch it": a later reading's tab shows the combos the pre-game reading made)
+    check('…while another reading of the game has them: the tab shows the combos that reading made (1.42: the game keeps the pre-game reading\'s)', !strip(X5.show('sgp')).includes('Combos start with the next reading') && /Best \d/.test(strip(X5.show('sgp'))));
   }
 
   // ── 2. the teaser and the chips ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -118,12 +119,10 @@ function screen(store = mkStore(), o = {}) {
     const first = store['sgp:nba:7'].open;
     const Y = screen(store, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per });
     const hl = Y.show('sgp');
-    check('an in-game reading\'s tab: "Chances as read at a-h, its part — they don\'t move with the game; each leg says how it\'s going."', /Chances as read at \d+-\d+, [^—]+ — they don't move with the game; each leg says how it's going\./.test(strip(hl)), strip(hl).slice(0, 160));
-    const ref = LIVE.sgp.ok[0];
-    if (ref) {
-      tap(Y, 'sgpAdd', { r: ref });
-      check('＋ on the in-game reading while a pre-game combo is open: "A combo holds one reading\'s legs — your combo from the pre-game reading is kept; this starts a new one."', /A combo holds one reading's legs — your combo from the pre-game reading is kept; this starts a new one\./.test(strip(Y.show('sgp'))) && !store['sgp:nba:7'].combos.find(z => z.id === first).rm && store['sgp:nba:7'].open !== first);
-    } else check('(no leg in the in-game fixture — another reading\'s message is checked in the browser test)', true);
+    check('an in-game reading\'s tab keeps the pre-game reading\'s combos (1.42 — no "as read at" an in-game moment, its own combos only in place of one failing)', !/Chances as read at \d+-\d+/.test(strip(hl)) && /Your combo · 2 legs/.test(strip(hl)), strip(hl).slice(0, 200));
+    // (1.42) the ＋ chips stay on the reading whose combos the game keeps: none on the in-game reading's own cards
+    Y.view.lmode = 'slot'; Y.view.which = 'live'; Y.view.tab = 'team'; Y.view.userTab = true; const yc = String(Y.predHtml());
+    check('＋ only on the pre-game reading\'s lines (1.42): the in-game reading\'s own cards offer none, and your pre-game combo stays open', !/data-act="sgpAdd"/.test(yc) && store['sgp:nba:7'].open === first);
   }
 
   // ── 5. live and settled ────────────────────────────────────────────────────────────────────────────────────────────────────────────
