@@ -323,5 +323,75 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     check('…another game on screen while a read is under way: the new game\'s first read comes in 20 s — never a minute\'s rest', reads.filter(x => /\/79\/.*stats$/.test(x)).length === 1, reads);
     Date.now = realNow;
   }
+  // ── 6. the combos' review (each failing on the build before it — V148_FILE=<an older copy> runs this section on one) ──────────────────
+  {
+    const FILE6 = process.env.V148_FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC6 = fs.readFileSync(FILE6, 'utf8');
+    const hook = src => {
+      const a = 'let lbShown = null, lbTickAt = 0, lbRedrawAt = 0;', b = 'let sgpLive = [];';
+      if (!src.includes(a) || !src.includes(b)) throw new Error('hook markers not found');
+      return src.replace(a, `${a} const __setShown = v => { lbShown = v; };`).replace(b, `${b} const __tickWith = u => { const u0 = ui; ui = u; try { sgpTick(); } finally { ui = u0; } };`);
+    };
+    // (a) the shown cards spread over the players across both pools: no card repeats a player of a card above it when a card of its size
+    // at your bar has none (the reviewer's case: all legs shown, the Best 3 sharing two players with the Best 2)
+    {
+      const X = load(['sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'sgpSimFor', 'settings', 'sgpShown'], { settings: { minConf: 55, learn: true } }, { src: SRC6 });
+      const F = require('./_sgp_fx')(X, 55); let n = 0; const bad = [];
+      for (const sport of SPORTS) for (const fl of [null, 0.75, 0.5]) {
+        let b; try { b = F.build(X, F.moment(F.FX[sport](), fl), { T: 55 }); } catch { continue; }
+        const rec = b.saved, pl = r => { const z = X.sgpRow(rec, typeof r === 'string' ? r : r.ref); return z && z[1] ? z[0].player : null; };
+        for (const yes of [true, false]) {
+          X.settings.sgpYes = yes; n++;
+          const used = new Set();
+          for (const x of X.sgpShown(rec).best.filter(z => z.w === 'best').sort((p, q) => p.size - q.size)) {
+            const ps = x.legs.map(pl).filter(Boolean);
+            if (ps.some(p => used.has(p)) && rec.sgp.list.some(z => z.size === x.size && z.w === 'best' && (!yes || z.y) && z.c >= 55 && !z.legs.map(pl).filter(Boolean).some(p => used.has(p)))) bad.push(`${sport} ${fl} ${yes ? 'Yes-side' : 'all legs'}: ${x.id}`);
+            ps.forEach(p => used.add(p));
+          }
+        }
+      }
+      check('(review) the cards shown take fresh players across both pools — no card repeats a player of a card above it while one of its size at your bar has none', n >= 25 && !bad.length, { n, bad });
+    }
+    const X = load([...NAMES, 'sgpSims', '__setShown', '__tickWith', '~sgpLive', 'lbAt'], mkStore(), { src: hook(SRC6) });
+    const F = require('./_sgp_fx')(X, T);
+    const pre = sport => { const m = F.moment(F.FX[sport]()), g0 = { ...m.game, fracKnown: X.startFrac(sport) }, b = F.build(X, m, { g0 }), rec = { ...deep(b.saved), kind: 'pre', bar: T, sport, at: Date.now() - 600000 };
+      X.stampLive0(rec.pred, rec, g0, null); if (rec.gen) X.stampLive0(X.genPred(rec.gen), rec, g0, null); return rec; };
+    const nba = pre('nba');
+    // (b) the cards are drawn at the clock the panel shows, as sgpTick prices them two seconds later — never a jump at the first tick
+    {
+      screen(X, 'nba', nba, 0.5); const g = X.cur.game, l0 = (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0);
+      X.__setShown({ secs: Math.max(1, l0 - 240), period: +g.period }); const at = X.lbAt();
+      const h = String(X.predHtml()), shown = cards(h).filter(c => !/\bdemon\b/.test(c.slice(0, 80)) && !/Demon/.test(headOf(c)) && /together/.test(headOf(c)));
+      const S = X.sgpShown(nba), xs = [...S.best, ...S.under];
+      const want = xs.map(x => X.sgpNow(nba, x, at)).filter(z => z && z.c != null).map(z => (z.c < 0.5 ? 'under 1%' : `${Math.round(z.c)}%`));
+      const real = xs.map(x => X.sgpNow(nba, x, null)).filter(z => z && z.c != null).map(z => (z.c < 0.5 ? 'under 1%' : `${Math.round(z.c)}%`));
+      const got = shown.map(c => (/together (under 1%|\d+%) now/.exec(headOf(c)) || [])[1]).filter(Boolean);
+      check('(review) the combo cards are drawn at the clock the panel shows (the board\'s lbAt) — the very numbers sgpTick writes after them', !!at && got.length >= 2 && got.every(v => want.includes(v)) && want.join() !== real.join(), { got, want, real });
+      X.__setShown(null);
+    }
+    // (c) a player's line: a newer reading of the game holding the same bet prices it at once (its card on Live does), the box unchanged
+    {
+      screen(X, 'nba', nba, 0.5);
+      const ref = Object.keys(nba.sgp.leg || {}).find(r => /^P\d+$/.test(r) && X.sgpRow(nba, r)?.[2]?.live0 != null);
+      const a = X.sgpLegNow(nba, ref);
+      const nw = deep(nba); nw.at = nba.at + 300000; nw.kind = 'live'; nw.live = { away: X.cur.game.awayTeamScore, home: X.cur.game.homeTeamScore, period: X.cur.game.period };
+      const row = X.sgpRow(nw, ref)[2]; row.confidence = Math.max(1, (+row.confidence || 60) - 25); if (row.alt_line) delete row.alt_line;
+      X.cur.preds = { pre: nba, live: nw, half: null, live2: null };
+      const b2 = X.sgpLegNow(nba, ref), card = X.liveOf(X.sgpRow(nba, ref)[0], true, nba);
+      check('(review) a player\'s leg: a newer reading holding the same bet prices it at once, as its card on Live — the box unchanged', !!ref && a && b2 && Math.abs(b2.p - a.p) > 0.02 && card && Math.abs(b2.p - card.p) < 1e-9, { ref, a: a?.p, b: b2?.p, card: card?.p });
+      X.cur.preds = { pre: nba, live: null, half: null, live2: null };
+    }
+    // (d) another view on screen (📈, my slip, 🎯): the last game view's combos are no longer priced
+    {
+      screen(X, 'nba', nba, 0.5); String(X.predHtml()); const n0 = X.sgpLive.length;
+      const body = { querySelector: () => null, querySelectorAll: () => [] }; X.__tickWith({ body });
+      check('(review) sgpTick lets go of the combos once none of them is on screen — another view priced nothing every 2 s', n0 > 0 && X.sgpLive.length === 0, { n0, after: X.sgpLive.length });
+    }
+    // (e) another game on screen lets the last game's simulations go (~6 MB each)
+    {
+      screen(X, 'nba', nba, 0.5); X.sgpSims.clear(); X.sgpSimFor({ ...nba, at: nba.at + 1 }); X.sgpSimFor({ ...nba, at: nba.at + 2 }); const s1 = X.sgpSims.size;
+      const nhl = pre('nhl'); screen(X, 'nhl', nhl, 0.5); X.cur.key = 'nhl:8'; X.sgpSimFor(nhl); const s2 = X.sgpSims.size;
+      check('(review) the simulations kept are this game\'s: another game on screen lets the last one\'s go', s1 === 2 && s2 === 1, { s1, s2 });
+    }
+  }
   done();
 })();
