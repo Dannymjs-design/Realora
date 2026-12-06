@@ -10970,12 +10970,17 @@ Answer with the JSON object described by the response format.`;
       const v = want ? got[want] : Object.values(got).pop();
       return v == null ? null : v;
     }
+    // (1.39, from the report after 1.38 — "Hits (own line)" at 0-0 in the 1st, "no box column for the market" with hits among the player's
+    // labels: Real's box shows a count with nothing in it yet as a dash or a blank. In a count the column is there for, beside other numbers
+    // of his it can read, that is none — 0; a column he has no row for, or a row with nothing readable at all, stays unread.)
+    const blank = x => x == null || /^-*$/.test(String(x).trim()), count = COUNT_STAT.test(mk), any = Object.values(m).some(x => !blank(x) && parseStat(x));
     for (const [re, alts] of PROP_STATS) {
       if (!re.test(mk)) continue;
       for (const labels of alts) {
         let sum = 0, ok = true;
         for (const l of labels) {
           const [lab, idx] = l.split('#');
+          if (lab in m && blank(m[lab]) && count && any && idx !== 'outs') continue;
           if (!(lab in m) || m[lab] === '' || m[lab] == null) { ok = false; break; }
           if (idx === 'outs') { const ip = String(m[lab]).split('.'); sum += (+ip[0] || 0) * 3 + (+ip[1] || 0); continue; }
           const v = parseStat(m[lab]);
@@ -11575,6 +11580,15 @@ Answer with the JSON object described by the response format.`;
     if (typ) rest = Math.min(rest, typ * (team ? 0.5 : 1) * wNow * 2.5 + 1); // a projection can't make 40 rushing yards happen in a minute
     return rest;
   }
+  /** (1.39, from the report after 1.38: "Game Margin" / "Decided by 5 or fewer - No" — the answer written after the question, which the
+   *  margin question only read before it.) A pick that ends in its Yes / No — after a dash, a colon, a comma or in brackets — with a
+   *  margin's words before it is read as the answer first; anything else is left as written. */
+  function ynLast(shown) {
+    const s = String(shown || '');
+    if (/^(yes|no)\b/i.test(s)) return s;
+    const m = /^(.*?\S)\s*(?:[-–—:,]\s*|\(\s*)(yes|no)\s*\)?\s*$/i.exec(s);
+    return m && /\b(?:decided by|winning margin|margin of victory|margin)\b/i.test(m[1]) ? `${m[2]} ${m[1]}` : s;
+  }
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;
@@ -11657,8 +11671,8 @@ Answer with the JSON object described by the response format.`;
     const names = namesOf(rec), side = txt => sideIn(txt, names);
     { // 1.27.1 — "Game decided by 5 or fewer" / "Winning margin 6 or more" answered Yes / No: the final margin either way (overtime included)
       const NUM_RE = /(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)(?!\s*(?:scores?|tds?|touchdowns?|possessions?|field goals?|fgs?|baskets?|threes?|sets?|games?|innings?|rounds?|frames?|maps?|tries|corners?|cards?|shots?|hits?|strikeouts?|ks|laps?|wickets?)\b)/i; /* (a number in another unit — "2+ scores", "2+ TDs" — is no margin) */
-      const mm0 = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)(?!\s*(?:scores?|tds?|touchdowns?|possessions?|field goals?|fgs?|baskets?|threes?|sets?|games?|innings?|rounds?|frames?|maps?|tries|corners?|cards?|shots?|hits?|strikeouts?|ks|laps?|wickets?)\b)/i.exec(both), ynm = /^(yes|no)\b/i.exec(shown);
-      const rest = ynm ? shown.slice(ynm[0].length) : '', own = mm0 && NUM_RE.exec(rest), leOf = x => /fewer|less|under/i.test(x[2]), flip = !!own && leOf(own) !== leOf(mm0), mm = own || mm0; /* (a safer line carries its own number: it wins over the market's; one pointing the other way — "No (6+)" on "5 or fewer" — is the outcome the pick backs: a Yes to it) */
+      const mm0 = /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?(\d+(?:\.\d+)?)\s*(?:points?|goals?|runs?)?\s*(or (?:fewer|less|under)|or (?:more|greater|over)|\+)(?!\s*(?:scores?|tds?|touchdowns?|possessions?|field goals?|fgs?|baskets?|threes?|sets?|games?|innings?|rounds?|frames?|maps?|tries|corners?|cards?|shots?|hits?|strikeouts?|ks|laps?|wickets?)\b)/i.exec(both), shownM = ynLast(shown), ynm = /^(yes|no)\b/i.exec(shownM);
+      const rest = ynm ? shownM.slice(ynm[0].length) : '', own = mm0 && NUM_RE.exec(rest), leOf = x => /fewer|less|under/i.test(x[2]), flip = !!own && leOf(own) !== leOf(mm0), mm = own || mm0; /* (a safer line carries its own number: it wins over the market's; one pointing the other way — "No (6+)" on "5 or fewer" — is the outcome the pick backs: a Yes to it) */
       const isKey = !!ynm && [...(names?.a || []), ...(names?.h || [])].includes(ynm[1]); /* ("NO 13+" is New Orleans' key, never the answer No) */
       if (mm && ynm && !isKey && !side(mk) && !side(rest) && !(teamOf(t, names) && !/\bdecided by\b/.test(both)) && !countsOf(t) && (String(t.counts || '').toLowerCase().trim() !== 'other' || /\b(decided by|(?:win|winning|final|victory) margin|margin of victory)\b/.test(both)) && !teamStatAlts(mk) && !/\b(paint|fast[- ]?break|second[- ]chance|bench|points? off|three-points?|3-points?|free[- ]throws?|blocks?|shots?|hits?|face-?offs?|saves?|takeaways?|giveaways?|(?<!\b(?:one|two|three|single|\d+\+?)[\s-]?)possession|errors?|yards?|first downs?|turnovers?)\b/.test(both) && [...both.matchAll(/(?:^|[^\w-])(\w[\w-]*)\s+margin\b/g)].every(w => /^(the|a|game|full|full-game|match|final|live|win|winning|victory|points?|goals?|runs?|score|overall|total|absolute|team|either)$/.test(w[1])) && !/\b(home|away|road|visit(ing|ors?)|hosts?|favou?rites?|underdogs?)\b/.test(both) && !/\b(half\w*|halves|quarters?|qtrs?|periods?|innings?|regulation|1st|2nd|3rd|4th|first|second|third|fourth|[12]h|h[12]|q[1-4]|[1-4]q|p[1-3]|f[357]|largest|biggest|lead|rest[\s-]+of|remaining)\b|60[- ]?min/.test(both)) {
         const le = /fewer|less|under/i.test(mm[2]), n = le ? Math.floor(+mm[1]) : Math.ceil(+mm[1]), yes = flip || /^yes/i.test(ynm[1]), m0 = a - h;
@@ -16192,6 +16206,21 @@ Answer with the JSON object described by the response format.`;
   //  points — every one a "disagreed" note and a leg left out. Claude's own combined props stay legs, as in 1.32.)
   const GEN_COMBINED = /\+/;
   let sgpMemo = null; // { key, sim } — one reading's simulation, for the taps on its legs (sgpSimFor)
+  /** (1.39, from the report after 1.38 — "Total Hits (own line): Over 33.5 — simulated 88.1%, the tracker 71.1%": the tracker prices a team
+   *  pick from its own projection, the simulation from the reading's team numbers, and the two weren't the same number.) Says so in the
+   *  guard's note when they differ by a whole count: " — the pick projects 36, the reading's team numbers 42.5"; '' otherwise. */
+  function sgpTsWhy(t, pred, names) {
+    try {
+      const alts = countsOf(t); if (!alts) return '';
+      const side = String(t.team || '').toLowerCase() === 'game' ? null : sideIn(String(t.team || ''), names);
+      const rows = (pred?.team_stats || []).filter(r => teamStatAlts(String(r?.stat || '')) === alts && Number.isFinite(+r?.value));
+      const of = s0 => rows.find(r => sideIn(String(r?.team || ''), names) === s0);
+      const v = side ? of(side)?.value : of('a') && of('h') ? +of('a').value + +of('h').value : null, pj = +t.projection;
+      if (v == null || !Number.isFinite(+v)) return t.projection == null || t.projection === '' ? ' — the pick has no projection of its own' : '';
+      if (!Number.isFinite(pj) || t.projection === '' || t.projection == null) return ` — the pick has no projection of its own; the reading's team numbers say ${Math.round(+v * 10) / 10}`;
+      return Math.abs(pj - +v) >= 1 ? ` — the pick projects ${Math.round(pj * 10) / 10}, the reading's team numbers ${Math.round(+v * 10) / 10}` : '';
+    } catch { return ''; }
+  }
   /** readingSteps' step 7b: the combos of a reading, at its moment. ctx: { sport, names, T, recNow, gameNow, data, support, kind, liveG,
    *  label, at, box? } → out.sgp (§3.1). No request, no Claude call; inside lendMoment (the box at the moment). */
   function sgpBuild(pred, gen, ctx = {}) {
@@ -16223,7 +16252,7 @@ Answer with the JSON object described by the response format.`;
       // simulation, built from the reading's moment, does: a leg is set aside only when it is far from the tracker's price at that moment too)
       const stp = st && !st.done && Number.isFinite(+st.p) ? +st.p * 100 : null;
       if (Math.abs(price - +sup) > tolA && !(stp != null && Math.abs(price - stp) <= tolA)) {
-        note('A combo leg\'s numbers disagreed with the tracker', `${sport} ${label}: ${shownText(row, isProp, names)} — simulated ${price.toFixed(1)}%, the tracker ${(+sup).toFixed(1)}%${stp != null && Math.abs(stp - +sup) >= 0.5 ? ` (${stp.toFixed(1)}% at the reading's moment)` : ''}`);
+        note('A combo leg\'s numbers disagreed with the tracker', `${sport} ${label}: ${shownText(row, isProp, names)} — simulated ${price.toFixed(1)}%, the tracker ${(+sup).toFixed(1)}%${stp != null && Math.abs(stp - +sup) >= 0.5 ? ` (${stp.toFixed(1)}% at the reading's moment)` : ''}${isProp ? '' : sgpTsWhy(t, pred, names)}`);
         out.drop.guard++; continue;
       }
       const c = Math.round(alt ? +t.alt_confidence : +t.confidence);

@@ -96,7 +96,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('1. ATA Under 2.5 (projection supports ~81%) may rise, to 81 at most', saved?.team_picks[2].confidence > 76 && saved.team_picks[2].confidence <= 81, conf['Under 2.5']);
   check('1. the old "70+" band was rebuilt into 5-point bands from the saved graded games', await p.evaluate(() => { const L = window.__store['learn:soccer']; return L.calibV === 2 && !L.calib['70+'] && !!L.calib['75-79'] && !!L.calibBy.total; }));
   let s = await ui();
-  check('5. top picks: the shared lean on a low-scoring game is flagged', /Same bet, \d times: \d of these 5 need a low-scoring game — one early goal hurts them all at once\./.test(s.best), s.best.slice(0, 200));
+  check('5. top picks: the shared lean on a low-scoring game is one row (1.39: the total, both team totals and BTTS No are one call — the strongest shown, "Same call · 3 more on Team picks need a low-scoring game too" on it, no flag over five rows)', /Same call · 3 more on Team picks need a low-scoring game too/.test(s.best) && !/Same bet, \d times/.test(s.best), s.best.slice(0, 400));
   await tab('props'); s = await ui();
   check('2. De Ketelaere SOT Under 2.5 says "won 9 of last 10" (Claude wrote 1/10)', /De Ketelaere.*Under 2\.5.*won 9 of last 10/.test(s.body) && !/hit 1\/10/.test(s.body), (s.body.match(/Charles De Ketelaere.{0,90}/) || [''])[0]);
   check('2. Krstovic Shots Over 1.5 says "won 7 of last 10"', /Krstovic.*Over 1\.5.*won 7 of last 10/.test(s.body));

@@ -12,7 +12,7 @@
 //  6. display only: sorted(), the saved reading and what the learner counts are as before
 const { load, check, done } = require('./_script');
 
-const S = load(['callOf', 'callTxt', 'sameFold', 'predHtml', 'onClick', 'view', 'cur', 'sorted', 'shownOf', 'topPicks', 'topHtml', 'lbBuild', 'lbHtml', '~lbLive', 'lbSeen'],
+const S = load(['callOf', 'callTxt', 'sameFold', 'predHtml', 'onClick', 'view', 'cur', 'sorted', 'shownOf', 'topPicks', 'topHtml', 'lbBuild', 'lbHtml', '~lbLive', 'lbSeen', 'propValue', 'trackPick', 'whyNoTrack', 'ynLast', 'sgpTsWhy'],
   { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, liveBoard: true } });
 const text = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 /** The whole of the first element that starts with `open` (its divs balanced) — a fold's body, with nothing after it. */
@@ -95,5 +95,29 @@ const pre = show(null);
 // ── 6. display only ──
 {
   check('display only: sorted() shows every pick as before (6 team picks), shownOf — what the learner counts as shown — too, and the saved reading is unchanged by drawing it', S.sorted(rec.pred.team_picks).show.length === 6 && S.shownOf(rec.pred).length === 8 && JSON.stringify(rec) === saved0);
+}
+// ── 7. the report after 1.38 ──
+{
+  // "Hits (own line)" / "Over 1.5" at 0-0, 18:51 of the 1st — "box labels …,hits,… · why: no box column for the market": Real shows a count
+  // with nothing in it yet as a dash or a blank
+  const row = v => ({ statValues: [['pts', '0'], ['goal', '0'], ['sog', '1'], ['hits', v], ['blks', '0'], ['toi', '1:09']].map(([label, value]) => ({ label, value })) });
+  const vals = ['-', '', null, '0', '2'].map(v => S.propValue(row(v), 'Hits (own line)'));
+  check('report: a blank or a dash in a count column the player has is none (0), beside his other numbers; a number as before', vals.join(',') === '0,0,0,0,2', vals);
+  const dnp = { statValues: [['sog', '-'], ['hits', '-'], ['toi', '']].map(([label, value]) => ({ label, value })) }, gk = { statValues: [['sv/s', '3/3'], ['ga', '0'], ['toi', '1:09']].map(([label, value]) => ({ label, value })) };
+  check('…a row with nothing readable at all (a player who hasn\'t been on), or a row without the column (a goalie\'s), stays unread', S.propValue(dnp, 'Hits') === null && S.propValue(gk, 'Hits') === null);
+  // "Game Margin" / "Decided by 5 or fewer - No" — "why: none of the usual checks"
+  const names2 = { a: ['MILW', 'Milwaukee Panthers', 'Milwaukee'], h: ['NIU', 'Northern Illinois Huskies', 'Northern Illinois'] };
+  const g = { id: 270, sport: 'ncaam', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 58, awayTeamScore: 52, homeTeamScore: 56, awayTeamId: 2459, homeTeamId: 270 };
+  const r2 = { at: Date.now() - 60000, kind: 'live', sport: 'ncaam', label: 'MILW @ NIU', names: names2, live: { away: 52, home: 56, period: '2nd', pnum: 2, clock: '10:58' }, frac: 10.97 / 40, fracRaw: 10.97 / 40, pred: { projected_points: { away: 70, home: 76 }, winner: { team: 'NIU' } } };
+  Object.assign(S.cur, { game: g, sport: 'ncaam', liveBox: [], livePeriods: [], liveTeamBox: [] });
+  const tk = pick => { try { return S.trackPick({ market: 'Game Margin', pick, confidence: 64, team: 'game', counts: 'score' }, false, r2, g, []); } catch (e) { return null; } };
+  const lead = tk('No - Decided by 5 or fewer'), tails = ['Decided by 5 or fewer - No', 'Decided by 5 or fewer: No', 'Decided by 5 or fewer (No)', 'Decided by 5 or fewer — No'].map(tk), yes = tk('Decided by 5 or fewer - Yes');
+  check('report: "Decided by 5 or fewer - No" is tracked as the No it is — the answer after the question, after a dash, a colon or in brackets — as "No - Decided by 5 or fewer" was', !!lead && tails.every(x => x && x.p === lead.p && x.txt === lead.txt) && /needs 6\+ at the end/.test(lead.txt), tails.map(x => x && x.txt));
+  check('…"- Yes" the other way round', !!yes && Math.abs(yes.p + lead.p - 1) < 1e-9 && /needs 5 or fewer at the end/.test(yes.txt), yes && yes.txt);
+  check('…and only a margin\'s question is read that way ("Both teams to score - No", "Over 5.5 - No" left as written)', S.ynLast('Both teams to score - No') === 'Both teams to score - No' && S.ynLast('Over 5.5 - No') === 'Over 5.5 - No' && S.ynLast('Winning margin 6 or more: Yes') === 'Yes Winning margin 6 or more');
+  // "Total Hits (own line): Over 33.5 — simulated 88.1%, the tracker 71.1%"
+  const pred = { team_stats: [{ stat: 'Hits', team: 'COL', value: 21 }, { stat: 'Hits', team: 'NYR', value: 21.5 }] }, n3 = { a: ['COL', 'Avalanche'], h: ['NYR', 'Rangers'] };
+  const w1 = S.sgpTsWhy({ market: 'Total Hits (own line)', pick: 'Over 33.5', team: 'game', counts: 'hits', projection: 36 }, pred, n3), w2 = S.sgpTsWhy({ market: 'NYR Hits', pick: 'Over 18.5', team: 'NYR', counts: 'hits', projection: 21.5 }, pred, n3), w3 = S.sgpTsWhy({ market: 'Total Hits', pick: 'Over 33.5', team: 'game', counts: 'hits' }, pred, n3);
+  check('report: a team leg set aside says why — the pick\'s own projection against the reading\'s team numbers (36 against 42.5), nothing when they agree, and when the pick has none', w1 === ' — the pick projects 36, the reading\'s team numbers 42.5' && w2 === '' && /has no projection of its own; the reading's team numbers say 42\.5/.test(w3), [w1, w2, w3]);
 }
 done();
