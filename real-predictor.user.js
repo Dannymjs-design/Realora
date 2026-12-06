@@ -1376,7 +1376,7 @@
           X.qo ||= [0, 0, 0, 0, 0, 0]; if (t === 'Goal' || (t !== 'ShotOffTarget' && !/blocked/i.test(lab))) X.qo[q]++; // (1.31) on target by quarter of an hour — LATE IN A LEVEL MATCH (summaries before 1.31 have none; a side that shot is there, at 0 when none was on target)
           if (Number.isFinite(np)) { const b = (X.bu ||= [0, 0, 0, 0, 0, 0]), k2 = np <= 2 ? 0 : np <= 7 ? 2 : 4; b[k2]++; if (t === 'Goal') b[k2 + 1]++; } // shots and goals after 0–2 passes (direct: counters, set pieces, turnovers high up), after 3–7, after 8+ (patient build-up)
         }
-        if (t === 'Card') (X.cd ||= []).push([mi, /red|second/i.test(lab) ? 'R' : 'Y']);
+        if (t === 'Card') (X.cd ||= []).push(p.primaryPlayerId ? [mi, /red|second/i.test(lab) ? 'R' : 'Y', p.primaryPlayerId] : [mi, /red|second/i.test(lab) ? 'R' : 'Y']); // (1.50: the carded player beside the minute, where the play names him — BOOKED STARTERS & EARLY EXITS' booking minute; summaries saved before 1.50 have [minute, kind] only: no re-read for it)
         if (t === 'Substitution') (X.sb ||= []).push(mi);
         if (t === 'Possession') X.lp = (X.lp || 0) + 1;
         if (t === 'VAR') X.var = (X.var || 0) + 1;
@@ -1465,20 +1465,26 @@
     };
     const z5 = () => [0, 0, 0, 0, 0], one = () => ({ m: z5(), s: z5(), o: z5(), x: z5(), g: z5() });
     const st = { a: one(), h: one() }, sc = [0, 0], cum = [0, 0], sn = [], gl = [], pk = [];
+    // (1.50) soccer's man state, from each side's view [11 against 11 (or 10 against 10), a man down, a man up]: the minutes in it, shots,
+    // on target, xG, goals and cards (yellow and red — a sending-off counted in the state before it), as `st` counts the score states;
+    // rc — every sending-off of regulation [minute, side, away score, home score at it]. RED CARDS & TEN MEN, CARDS BY SCORE & POSSESSION
+    const z3 = () => [0, 0, 0], mz = () => ({ m: z3(), s: z3(), o: z3(), x: z3(), g: z3(), c: z3() });
+    const mx = soc ? { a: mz(), h: mz() } : null, rd = [0, 0], rc = [];
+    const mIdx = s => { const me = rd[s === 'a' ? 0 : 1], op = rd[s === 'a' ? 1 : 0]; return me === op ? 0 : me > op ? 1 : 2; };
     let t0 = 0, k = 0;
     const addSeen = [0, 0, 0]; // soccer: the added minute reached in each half so far
     const idx = s => { const df = s === 'a' ? sc[0] - sc[1] : sc[1] - sc[0]; return df <= -2 ? 0 : df === -1 ? 1 : df === 0 ? 2 : df === 1 ? 3 : 4; };
     const pass = t => { // the clock runs on to minute t at the current score
       t = Math.max(t0, Math.min(REG, t));
       while (k < CK.length && CK[k] <= t) { sn.push([CK[k], sc[0], sc[1], r3(cum[0]), r3(cum[1])]); k++; }
-      if (t > t0) { for (const s of ['a', 'h']) st[s].m[idx(s)] += t - t0; t0 = t; }
+      if (t > t0) { for (const s of ['a', 'h']) { st[s].m[idx(s)] += t - t0; if (mx) mx[s].m[mIdx(s)] += t - t0; } t0 = t; }
     };
     for (const p of plays) {
       const t = clk(p); if (t == null) continue;
       pass(t);
       if (soc) { // added time: 45:4 is the 4th added minute of the 1st half — the minutes since the last one seen go to the score state they were played in
         const per = +p.period || 1, mm = +p.timeRemainingMinutes || 0, add = mm >= (per === 1 ? 45 : 90) ? Math.min(30, +p.timeRemainingSeconds || 0) : 0;
-        if (add > addSeen[per]) { for (const s of ['a', 'h']) st[s].m[idx(s)] += add - addSeen[per]; addSeen[per] = add; }
+        if (add > addSeen[per]) { for (const s of ['a', 'h']) { st[s].m[idx(s)] += add - addSeen[per]; mx[s].m[mIdx(s)] += add - addSeen[per]; } addSeen[per] = add; }
       }
       if (String(p.type || '') === 'Period') continue; // (the end of a half: its clock only)
       const s = sideOf(p.teamId), type = String(p.type || ''), lab = String(p.label || ''), pts = +p.points || 0;
@@ -1486,6 +1492,8 @@
         const shot = soc ? (type === 'ShotOnGoal' || type === 'ShotOffTarget' || type === 'Goal') && !/own goal/i.test(lab) : type === 'ShotOnGoal' || type === 'Goal';
         const X = st[s], i = idx(s), xg = soc ? xgOf(p) : null;
         if (shot) { X.s[i]++; if (soc) { if (type === 'Goal' || (type !== 'ShotOffTarget' && !/blocked/i.test(lab))) X.o[i]++; /* (blocked: typed ShotOnGoal, not on target in Real's sot) */ if (xg != null) { X.x[i] = r3(X.x[i] + xg); cum[s === 'a' ? 0 : 1] += xg; } } else cum[s === 'a' ? 0 : 1]++; }
+        if (mx && shot) { const M = mx[s], j = mIdx(s); M.s[j]++; if (type === 'Goal' || (type !== 'ShotOffTarget' && !/blocked/i.test(lab))) M.o[j]++; if (xg != null) M.x[j] = r3(M.x[j] + xg); }
+        if (mx && type === 'Card') { mx[s].c[mIdx(s)]++; if (/red|second/i.test(lab)) { rd[s === 'a' ? 0 : 1]++; rc.push([r1(t), s, sc[0], sc[1]]); } } // (as pbpExtras' cd reads a sending-off)
         const dist = +p.distance;
         if (soc && (shot || /penalt/i.test(type)) && !/shoot-?out/i.test(lab) && (/penalt/i.test(lab) || /penalt/i.test(type) || (xg != null && xg >= 0.7 && xg <= 0.82 && dist >= 11 && dist <= 13)))
           pk.push([s, p.primaryPlayerId || null, type === 'Goal' ? 1 : 0, Math.round(t)]);
@@ -1494,12 +1502,15 @@
       const ah = [+p.awayTeamScore, +p.homeTeamScore], has = p.awayTeamScore != null && p.homeTeamScore != null && ah.every(Number.isFinite);
       let nx = has && ah[0] >= sc[0] && ah[1] >= sc[1] && ah[0] + ah[1] - sc[0] - sc[1] <= 2 ? ah : sc.slice();
       if (pts > 0 && s && nx[0] + nx[1] === sc[0] + sc[1]) nx = s === 'a' ? [sc[0] + pts, sc[1]] : [sc[0], sc[1] + pts]; // (a scoring play whose carried score hasn't moved yet)
-      for (const [j, w] of [[0, 'a'], [1, 'h']]) while (sc[j] < nx[j]) { st[w].g[idx(w)]++; gl.push([r1(t), w, w === s && !/own goal/i.test(lab) ? p.primaryPlayerId || null : null, (p.tags || []).slice(0, 10)]); sc[j]++; }
+      for (const [j, w] of [[0, 'a'], [1, 'h']]) while (sc[j] < nx[j]) { st[w].g[idx(w)]++; if (mx) mx[w].g[mIdx(w)]++; gl.push([r1(t), w, w === s && !/own goal/i.test(lab) ? p.primaryPlayerId || null : null, (p.tags || []).slice(0, 10)]); sc[j]++; }
     }
     pass(isEnded(g) ? REG : t0);
     for (const s of ['a', 'h']) st[s].m = st[s].m.map(r1);
     const out = { st, sn, rf: sc.slice(), cf: cum.map(r3), tn: r1(t0), gl };
     if (soc) out.pk = pk;
+    // (1.50) rc on every soccer summary from 1.50 on (empty: no sending-off — the whole match 11 against 11, `st`'s sums); mx only with one.
+    // A summary saved before 1.50 has neither: RED CARDS & TEN MEN rebuilds it from cd, gl and the quarter-hours (no re-read for it)
+    if (soc) { out.rc = rc; if (rc.length) for (const s of ['a', 'h']) { const M = mx[s]; M.m = M.m.map(r1); M.x = M.x.map(r3); (out.mx ||= {})[s] = M; } }
     return out;
   }
   /** Tennis on Real: the two "teams" of a match are the players' flags — USA, Spain — and a flag's team id is not the player (two
@@ -4560,10 +4571,33 @@
             }
           } catch (e) { crashed('TRAILING-SIDE PRESSURE (corners)', e); }
         }
+        // (1.50) corners by the score, from the boxes: each match's corners under the score its side spent most of the match in (the scorers'
+        // minutes, which must add up to the score; added time at its minute, extra time cut at 90), its last 15 read in full — and every side
+        // of both sides' matches (each match once: its mirror is the other side's)
+        try {
+          const mins = list => (list || []).flatMap(y => (y.minutes || []).map(minOrd)).filter(v => v != null), W = ['mostly ahead', 'mostly level', 'mostly behind'];
+          const most = x => {
+            const sc = x.full?.metadata?.scorers?.goals, mine = mins(sc?.[x.home ? 'home' : 'away']), theirs = mins(sc?.[x.home ? 'away' : 'home']);
+            if (mine.length + theirs.length !== x.us + x.them) return null;
+            const ev = [...mine.map(m => ({ m, us: 1 })), ...theirs.map(m => ({ m, us: 0 }))].sort((a, b) => a.m - b.m), m = [0, 0, 0]; let t0 = 0, df = 0;
+            for (const e of ev) { const t = Math.min(90, Math.max(t0, e.m)); m[df > 0 ? 0 : df === 0 ? 1 : 2] += t - t0; t0 = t; df += e.us ? 1 : -1; }
+            m[df > 0 ? 0 : df === 0 ? 1 : 2] += Math.max(0, 90 - t0);
+            return m.indexOf(Math.max(...m));
+          };
+          const txt = (rs, min) => { const b = [0, 1, 2].map(k => { const a = rs.filter(r => r.k === k); return a.length >= min ? `${W[k]} (${a.length}) ${f1(avg(a.map(r => r.c)))}, allowed ${f1(avg(a.map(r => r.ca)))}` : null; }).filter(Boolean); return b.length >= 2 ? b.join(' · ') : null; };
+          const seenC = new Map();
+          for (const tid of d.teamIds) {
+            const rs = deepOf(tid).filter(x => boxReal(x.full?.gameBoxScore?.teamBoxScores) && firstNum(x.sm.cor) != null && firstNum(x.so.cor) != null).slice(0, 15).map(x => ({ id: x.id, k: most(x), c: firstNum(x.sm.cor), ca: firstNum(x.so.cor) })).filter(r => r.k != null);
+            for (const r of rs) if (!seenC.has(r.id)) seenC.set(r.id, r);
+            const t = txt(rs, 2); if (t) TP.push(`${tk(tid)} corners a match by the score it spent most of the match in (last ${rs.length} read in full, the scorers' minutes): ${t}`);
+          }
+          const tb = txt([...seenC.values()].flatMap(r => [r, { k: 2 - r.k, c: r.ca, ca: r.c }]), 4);
+          if (seenC.size >= 8 && tb) TP.push(`Both sides' matches read in full (${seenC.size}, every side in them): corners a match — ${tb}`);
+        } catch (e) { crashed('TRAILING-SIDE PRESSURE (corners by the score)', e); }
         const pool2 = (pools.pbp || []).filter(sm => sm?.st);
         if (pool2.length >= 10) { const o = stSum(pool2.flatMap(sm => [{ sm, me: 'a' }, { sm, me: 'h' }]), 'me'), t = [0, 1, 2, 3, 4].map(i => fmt(o, i)).filter(Boolean); if (t.length) TP.push(`All soccer matches on file play by play (${pool2.length}) — per 15 minutes: ${t.join(' · ')}`); }
         if (nowP) for (const s of ['a', 'h']) { const X = nowP.st[s], sc = nowP.rf || [0, 0], i = stateOf(s === 'a' ? sc[0] - sc[1] : sc[1] - sc[0]); if (X) TP.push(`TONIGHT — ${tk(nowP[s])} is ${STATES[i]} (${sc[s === 'a' ? 0 : 1]}-${sc[s === 'a' ? 1 : 0]}); in that state tonight: ${X.s[i]} shots, ${X.o[i]} on target, xG ${f2(X.x[i])} in ${Math.round(X.m[i])}'${X.m[i] >= 10 ? ` (${f1((X.s[i] * 15) / X.m[i])} shots per 15')` : ''}`); }
-        if (TP.length) L.push(`\n# TRAILING-SIDE PRESSURE (soccer, from every shot: shots, shots on target and xG per 15 minutes by the score (real minutes: added time counted in the score state it was played in) — behind by 2+, behind by 1, level, ahead by 1, ahead by 2+ — for each side and what it allows; a side behind pushes, a side ahead sits deeper. For shots and shots-on-target lines and the trailing side's goals; live, project the rest of the match from the rate in tonight's score state, not the whole-match average)\n` + TP.join('\n'));
+        if (TP.length) L.push(`\n# TRAILING-SIDE PRESSURE (soccer, from every shot: shots, shots on target and xG per 15 minutes by the score (real minutes: added time counted in the score state it was played in) — behind by 2+, behind by 1, level, ahead by 1, ahead by 2+ — for each side and what it allows; a side behind pushes, a side ahead sits deeper. For shots and shots-on-target lines and the trailing side's goals; live, project the rest of the match from the rate in tonight's score state, not the whole-match average. And each side's corners a match by the score it spent most of the match in (the boxes, the scorers' minutes) — team corners by the score it projects to spend the match in)\n` + TP.join('\n'));
       } catch (e) { crashed('TRAILING-SIDE PRESSURE', e); }
 
       // ---------------- PENALTIES & SET-PIECE TAKERS
@@ -5694,13 +5728,57 @@
     if (sport === 'soccer') {
       const flowRows = tid => (d.flow?.perTeam?.[tid] || []).map(id => [id, d.flow?.sums?.[id]]).filter(([, sm]) => sm && !sm.none && (sm.a === tid || sm.h === tid)).sort(([, x], [, y]) => new Date(y.t || 0) - new Date(x.t || 0)).map(([id, sm]) => { // newest first (perTeam is oldest first)
         const gg = goalsOf(sm, sport); if (!gg) return null; const me = sm.h === tid ? 'h' : 'a', j = me === 'h' ? 1 : 0;
-        return { id: +id, goals: gg.goals.map(x => ({ m: x.m, us: x.s === me })), us: gg.reg[j], them: gg.reg[1 - j], coarse: !!gg.coarse }; // (coarse: built from the halves' scores — exact at the half, never inside one)
+        return { id: +id, goals: gg.goals.map(x => ({ m: x.m, p: x.p, us: x.s === me })), us: gg.reg[j], them: gg.reg[1 - j], coarse: !!gg.coarse }; // (coarse: built from the halves' scores — exact at the half, never inside one; p: the half — 1.50, a 1st-half goal in added time sits at 45 with p 1)
       }).filter(Boolean).slice(0, 20);
       const socAt = (r, m) => { let u = 0, t = 0; for (const x of r.goals) { if (x.m > m) break; if (x.us) u++; else t++; } return [u, t]; };
       const minsAhead = (r, by) => { let t0 = 0, df = 0, out = 0; for (const x of r.goals) { if (df >= by) out += x.m - t0; t0 = x.m; df += x.us ? 1 : -1; } if (df >= by) out += 90 - t0; return out; };
       const per15 = (n, m) => (m >= 30 ? (15 * n) / m : NaN);
       const pbpOf = tid => Object.values(d.extra?.pbp || {}).filter(sm => sm && sm.st && (sm.a === tid || sm.h === tid)).map(sm => ({ sm, me: sm.a === tid ? 'a' : 'h', op: sm.a === tid ? 'h' : 'a' }));
       const stAdd = (rows, side) => { const o = { m: [0, 0, 0, 0, 0], s: [0, 0, 0, 0, 0], o: [0, 0, 0, 0, 0] }; for (const r of rows) { const X = r.sm.st[r[side]]; if (X) for (const k of ['m', 's', 'o']) (X[k] || []).forEach((v, i) => { o[k][i] += +v || 0; }); } return o; };
+      /* (1.50) A match read play by play by its man state, each side's view [0: 11 against 11 (or 10 against 10), 1: a man down, 2: a man
+       * up] — { reds: [[minute, side]…], at: [[away, home] at each red], by: { a, h: { m, s, o, mo, x, g, c } } }: minutes, shots, on target
+       * (with `mo` the minutes where on target is known), xG, goals scored, cards received. Regulation only: a match past 90 (sm.P > 2) is
+       * none. Exact from a summary saved from 1.50 on (rc, mx — no red: `st`'s sums); an older one is rebuilt from its cards' minutes (cd —
+       * 0–89, 1st-half added time at 45), its goals (gl) and its shots by quarter of an hour (q, qo, qx), each quarter shared out by the
+       * minutes on either side of a red (`est`: an estimate inside the quarter the red came in), its minutes scaled to `st`'s (added time
+       * in) where it has them. A goal or a card in the minute of a red goes before it (the red itself too). */
+      const MAN = ['11 v 11', 'a man down', 'a man up'];
+      const manOf = sm => {
+        if (!sm || +sm.P > 2 || !sm.x) return null;
+        const z = () => ({ m: [0, 0, 0], s: [0, 0, 0], o: [0, 0, 0], mo: [0, 0, 0], x: [0, 0, 0], g: [0, 0, 0], c: [0, 0, 0] });
+        const stT = s => (sm.st?.[s] ? ['m', 's', 'o', 'x', 'g'].map(k => sum(sm.st[s][k] || [])) : null);
+        if (Array.isArray(sm.rc) && sm.rc.length && sm.mx?.a && sm.mx?.h) {
+          const by = {}; for (const s of ['a', 'h']) { const M = sm.mx[s], o = z(); for (const k of ['m', 's', 'o', 'x', 'g', 'c']) o[k] = [0, 1, 2].map(i => +(M[k] || [])[i] || 0); o.mo = o.m.slice(); by[s] = o; }
+          return { reds: sm.rc.map(r => [+r[0], r[1]]), at: sm.rc.map(r => [+r[2] || 0, +r[3] || 0]), by, est: false };
+        }
+        const reds = Array.isArray(sm.rc) ? [] : ['a', 'h'].flatMap(s => (sm.x[s]?.cd || []).filter(c => c[1] === 'R').map(c => [Math.max(0, Math.min(89, +c[0] || 0)), s])).sort((x, y) => x[0] - y[0]);
+        const T = sm.st?.a?.m ? sum(sm.st.a.m) : 0, k = T >= 85 && T <= 130 ? T / 90 : 1; // (the minutes played, added time in, where `st` has them)
+        const by = { a: z(), h: z() };
+        if (!reds.length) { // the whole match at 11 v 11
+          for (const s of ['a', 'h']) {
+            const t = stT(s), X = sm.x[s] || {}, o = by[s];
+            if (t) { o.m[0] = t[0]; o.s[0] = t[1]; o.o[0] = t[2]; o.mo[0] = t[0]; o.x[0] = t[3]; o.g[0] = t[4]; }
+            else { const q = X.q; if (!Array.isArray(q) && !Array.isArray(sm.x[s === 'a' ? 'h' : 'a']?.q)) return null; o.m[0] = 90; o.s[0] = sum(q || []); if (Array.isArray(X.qo) || Array.isArray(sm.x[s === 'a' ? 'h' : 'a']?.qo)) { o.o[0] = sum(X.qo || []); o.mo[0] = 90; } o.x[0] = sum(X.qx || []); o.g[0] = (sm.gl || []).filter(g => g[1] === s).length; }
+            o.c[0] = (X.cd || []).length;
+          }
+          return { reds: [], at: [], by, est: false };
+        }
+        const cuts = [0, ...reds.map(r => r[0]), 90], segOf = m => { for (let i = 0; i < cuts.length - 1; i++) if (m <= cuts[i + 1]) return i; return cuts.length - 2; };
+        const stOf = (i, s) => { let me = 0, op = 0; for (let j = 0; j < i; j++) { if (reds[j][1] === s) me++; else op++; } return me === op ? 0 : me > op ? 1 : 2; };
+        const share = (bins, t0, t1) => { let v = 0; (bins || []).forEach((n, q) => { const lo = 15 * q, hi = lo + 15, ov = Math.max(0, Math.min(t1, hi) - Math.max(t0, lo)); v += ((+n || 0) * ov) / 15; }); return v; };
+        const at = reds.map(r => { const u = [0, 0]; for (const g of sm.gl || []) if (+g[0] <= r[0]) u[g[1] === 'a' ? 0 : 1]++; return u; });
+        for (const s of ['a', 'h']) {
+          const X = sm.x[s] || {}, o = by[s], hasO = Array.isArray(X.qo) || Array.isArray(sm.x[s === 'a' ? 'h' : 'a']?.qo);
+          for (let i = 0; i < cuts.length - 1; i++) { const j = stOf(i, s), t0 = cuts[i], t1 = cuts[i + 1]; o.m[j] += (t1 - t0) * k; o.s[j] += share(X.q, t0, t1); if (hasO) { o.o[j] += share(X.qo, t0, t1); o.mo[j] += (t1 - t0) * k; } o.x[j] += share(X.qx, t0, t1); }
+          for (const g of sm.gl || []) if (g[1] === s) o.g[stOf(segOf(+g[0]), s)]++;
+          for (const c of X.cd || []) o.c[stOf(segOf(Math.max(0, Math.min(89, +c[0] || 0))), s)]++;
+        }
+        return { reds, at, by, est: true };
+      };
+      // the man-state numbers of a side over its rows ({ sm, me }) — a side's view, summed
+      const manAdd = rows => { const o = { m: [0, 0, 0], s: [0, 0, 0], o: [0, 0, 0], mo: [0, 0, 0], x: [0, 0, 0], g: [0, 0, 0], c: [0, 0, 0], ga: [0, 0, 0], n: 0, est: 0 }; for (const { mo, me } of rows) { const X = mo.by[me], Y = mo.by[me === 'a' ? 'h' : 'a']; for (const k of ['m', 's', 'o', 'mo', 'x', 'g', 'c']) for (let i = 0; i < 3; i++) o[k][i] += +X[k][i] || 0; for (let i = 0; i < 3; i++) o.ga[i] += +Y.g[[0, 2, 1][i]] || 0; o.n++; if (mo.est && mo.reds.length) o.est++; } return o; }; // (ga: goals conceded in its own state — the other side's goals in the mirror state)
+      // tonight's sendings-off from Real's live box (its red column, else the scorers' list) — [away, home], with the minutes Real gives
+      const redsNow = () => { if (!live) return null; const rc = d.stats?.metadata?.scorers?.redCards || {}, o = {}; for (const id of d.teamIds) { const w = id === game.homeTeamId ? 'home' : 'away', v = firstNum(statMap(tbNow(id)?.statValues).red), list = rc[w] || []; o[id] = { n: v != null ? v : list.length, mins: list.flatMap(x => (x.minutes || []).map(minOrd)).filter(m => m != null) }; } return o; };
 
       // LEADS & HOW EACH SIDE HOLDS THEM
       sec('LEADS & HOW EACH SIDE HOLDS THEM', () => {
@@ -5889,6 +5967,13 @@
           const mine = ok.filter(g => norm(refOf(g.full?.metadata?.details)) === norm(ref));
           out.push(`Tonight's referee (from Real): ${ref} — ${mine.length ? `${mine.length} of the two sides' last ${ok.length} matches on file: ${f1(avg(mine.map(cards)))} cards a match (${mine.map(cards).join(', ')}), against ${f1(avg(ok.map(cards)))} in all ${ok.length}${mine.length < 3 ? ' — too few to lean on' : ''}` : `none of the two sides' last ${ok.length} matches on file (they average ${f1(avg(ok.map(cards)))} cards a match)`}`);
         }
+        // (1.50) the two sides' card totals a match (each side's last 10 read in full) and, with 3+ of tonight's referee's matches among
+        // them, the shift his make (his against all, pulled toward 0 by 4 matches) — set against the projected card total, never a second base
+        { const [A, B] = d.teamIds, tot = tid => G[tid].filter(g => (firstNum(g.sm.yellow) != null || firstNum(g.so.yellow) != null) && boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 10).map(cards), tA = tot(A), tB = tot(B);
+          if (tA.length >= 4 && tB.length >= 4) {
+            const base = (avg(tA) + avg(tB)) / 2, mine = ref ? ok.filter(g => norm(refOf(g.full?.metadata?.details)) === norm(ref)) : [], sh = mine.length >= 3 ? ((avg(mine.map(cards)) - avg(ok.map(cards))) * mine.length) / (mine.length + 4) : null;
+            out.push(`The two sides' card totals: ${tk(A)}'s matches ${f1(avg(tA))} a match (last ${tA.length}), ${tk(B)}'s ${f1(avg(tB))} (last ${tB.length}) → ~${f1(base)} from the two${sh != null ? ` · ${ref}'s shift ${sg(sh)} (his ${mine.length} against all ${ok.length}, pulled toward 0) → ~${f1(base + sh)}` : ''} — a check on DISCIPLINE's card total${sh != null ? ", the referee's shift the one thing to add to it" : ''}`);
+          } }
         // the cards from the 75th minute, by the score at 75' (every card of the matches read play by play; a match past 90 minutes left out)
         const late = sm => { const c = (sm.sn || []).find(x => +x[0] === 75); if (!c || +sm.P > 2 || !sm.x?.a || !sm.x?.h) return null; const at = s => (sm.x[s].cd || []).filter(k => +k[0] >= 75).length, df = +c[2] - +c[1]; return [{ st: df > 0 ? 'b' : df < 0 ? 'f' : 'l', n: at('a') }, { st: df < 0 ? 'b' : df > 0 ? 'f' : 'l', n: at('h') }]; };
         const tally = rows => { const o = { b: [0, 0], l: [0, 0], f: [0, 0] }; for (const x of rows) { o[x.st][0] += x.n; o[x.st][1]++; } return o; };
@@ -5899,8 +5984,9 @@
           const own = Object.values(d.extra?.pbp || {}).filter(sm => sm && (sm.a === tid || sm.h === tid)).map(sm => { const r = late(sm); return r ? r[sm.a === tid ? 0 : 1] : null; }).filter(Boolean);
           if (own.length >= 4) { const o = tally(own), t = lt(o); out.push(`${tk(tid)} (last ${own.length} play by play): its cards from the 75th ${f2(avg(own.map(x => x.n)))} a match${t ? ` — ${t}` : ''}`); }
         }
+        if (out.length && live && Number.isFinite(played) && played >= 5 && (played < 90 || (+game.period || 0) === 2)) { const c = d.teamIds.map(id => { const m = statMap(tbNow(id)?.statValues); return firstNum(m.yellow) != null || firstNum(m.red) != null ? (firstNum(m.yellow) || 0) + (firstNum(m.red) || 0) : null; }); if (c.every(v => v != null)) out.push(`TONIGHT so far (~${Math.round(played)}'): ${c[0] + c[1]} cards (${tk(d.teamIds[0])} ${c[0]}, ${tk(d.teamIds[1])} ${c[1]}) — what is still to come is the rows above over the minutes left`); } // (1.50)
         if (live && Number.isFinite(played) && played >= 65 && played < 95) { const s = [+game.awayTeamScore || 0, +game.homeTeamScore || 0]; if (s[0] !== s[1]) out.push(`TONIGHT: ${tk(s[0] < s[1] ? game.awayTeamId : game.homeTeamId)} behind ${Math.min(...s)}-${Math.max(...s)} at ${r0(played)}' — the "behind at 75'" rows above`); }
-        return out.length ? `\n# REFEREE & LATE CARDS (soccer: tonight's referee as Real lists him and his cards a match in the two sides' matches on file against all of them, and the cards a side collects from the 75th minute by the score then — behind, level or ahead — in every match read play by play and in each side's own; for cards lines and a player to be carded: lean on the referee only with 3+ of his matches, and a side chasing late collects more)\n` + out.join('\n') : null;
+        return out.length ? `\n# REFEREE & LATE CARDS (soccer: tonight's referee as Real lists him and his cards a match in the two sides' matches on file against all of them, and the cards a side collects from the 75th minute by the score then — behind, level or ahead — in every match read play by play and in each side's own, and the two sides' card totals with the referee's shift on them; for cards lines and a player to be carded: lean on the referee only with 3+ of his matches (his shift is set against the projected card total, never a second base), and a side chasing late collects more)\n` + out.join('\n') : null;
       });
 
       /* ------------------------------------------------ (1.44) the asks of the report after 1.42 (v1.39.0) that nothing built yet */
@@ -5959,12 +6045,24 @@
             const lo = gs.filter(g => posOf(g) < 40), hi = gs.filter(g => posOf(g) >= 50);
             lines.push(`  ${lines.length ? '' : `${tk(tid)}: `}its cards a match (last ${gs.length} read in full) ${f1(avg(gs.map(cards)))} at ${r0(avg(gs.map(posOf)))}% of the ball${lo.length >= 2 ? ` · with under 40% (${lo.length}) ${f1(avg(lo.map(cards)))}` : ''}${hi.length >= 2 ? ` · with 50%+ (${hi.length}) ${f1(avg(hi.map(cards)))}` : ''}`);
           }
+          // (1.50) by the men on the pitch — its cards per 90 at 11 v 11, a man down (the ten left after a red: the red itself is counted
+          // before it) and a man up, from its matches read play by play (manOf)
+          const mo = manAdd(pbpOf(tid).map(r => ({ mo: manOf(r.sm), me: r.me })).filter(r => r.mo)), mt = [1, 2].filter(i => mo.m[i] >= 30).map(i => `${MAN[i]} ${f2((90 * mo.c[i]) / mo.m[i])} (${Math.round(mo.m[i])}')`);
+          if (mt.length && mo.m[0] >= 90) lines.push(`  ${lines.length ? '' : `${tk(tid)}: `}its cards per 90 by the men on the pitch (last ${mo.n} play by play${mo.est ? `; ${mo.est} rebuilt from the cards' minutes — an estimate` : ''}) — 11 v 11 ${f2((90 * mo.c[0]) / mo.m[0])} (${Math.round(mo.m[0])}'), ${mt.join(', ')}`);
           if (lines.length) out.push(lines.join('\n'));
         }
+        // (1.50) both sides' matches read in full, every side in them (its own view and its opponent's): a side's cards by its share of the ball
+        const seenP = new Map(), cardsOf = m => (firstNum(m.yellow) || 0) + (firstNum(m.red) || 0);
+        for (const tid of d.teamIds) for (const g of G[tid]) if (!seenP.has(g.id) && posOf(g) != null && firstNum(g.sm.yellow) != null && firstNum(g.so.yellow) != null && boxReal(g.full?.gameBoxScore?.teamBoxScores)) seenP.set(g.id, g);
+        const views = [...seenP.values()].flatMap(g => [{ p: posOf(g), c: cardsOf(g.sm) }, { p: 100 - posOf(g), c: cardsOf(g.so) }]);
+        const bands = [['under 40%', v => v.p < 40], ['40–49%', v => v.p >= 40 && v.p < 50], ['50%+', v => v.p >= 50]].map(([w, f]) => { const a = views.filter(f); return a.length >= 3 ? `${w} ${f2(avg(a.map(v => v.c)))} (${a.length})` : null; }).filter(Boolean);
+        if (seenP.size >= 6 && bands.length >= 2) out.push(`Both sides' matches read in full (${seenP.size}, each side in them): a side's cards a match by its share of the ball — ${bands.join(', ')} · the match's cards ${f1((2 * avg(views.map(v => v.c))))} a match`);
         const lg = lgSoc().filter(sm => sm.x && sm.gl && sm.st);
         if (lg.length >= 40) { const t = txt(byState(lg.flatMap(sm => [{ sm, me: 'a' }, { sm, me: 'h' }])), 900); if (t) out.push(`All soccer matches on file play by play (${lg.length}): cards per 90 a side by the score — ${t}`); }
-        if (out.length && live && Number.isFinite(played) && played >= 15 && (played < 90 || (+game.period || 0) === 2)) { const p = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).pos)); out.push(`TONIGHT: ${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0} at ~${Math.round(played)}'${p.every(Number.isFinite) ? ` · the ball ${tk(d.teamIds[0])} ${p[0]}%, ${tk(d.teamIds[1])} ${p[1]}%` : ''} — read the cards still to come from the rows of the score each side is in`); }
-        return out.length ? `\n# CARDS BY SCORE & POSSESSION (soccer, each side's matches read play by play and in full, and the league's: cards per 90 minutes while ahead, level and behind — a side defending a lead, pressed back, picks up its bookings then — and its cards a match with under 40% of the ball against 50%+; for cards lines and team cards: weigh the minutes each side will spend in each score, and live, the score it is in now)\n` + out.join('\n') : null;
+        { const lm = (pools.pbp || []).filter(sm => sm && +sm.P <= 2 && sm.x).map(manOf).filter(Boolean), o = manAdd(lm.flatMap(mo => [{ mo, me: 'a' }, { mo, me: 'h' }]));
+          if (lm.length >= 40 && o.m[1] >= 300 && o.m[0] >= 900) out.push(`All soccer matches on file play by play (${lm.length}): cards per 90 a side by the men on the pitch — 11 v 11 ${f2((90 * o.c[0]) / o.m[0])}, a man down ${f2((90 * o.c[1]) / o.m[1])} (${Math.round(o.m[1])}'), a man up ${f2((90 * o.c[2]) / o.m[2])} (${Math.round(o.m[2])}')`); }
+        if (out.length && live && Number.isFinite(played) && played >= 15 && (played < 90 || (+game.period || 0) === 2)) { const p = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).pos)), rn = redsNow() || {}, dn = d.teamIds.filter(id => (rn[id]?.n || 0) > (rn[d.teamIds.find(x => x !== id)]?.n || 0)); out.push(`TONIGHT: ${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0} at ~${Math.round(played)}'${p.every(Number.isFinite) ? ` · the ball ${tk(d.teamIds[0])} ${p[0]}%, ${tk(d.teamIds[1])} ${p[1]}%` : ''}${dn.length ? ` · ${tk(dn[0])} a man down${rn[dn[0]].mins.length ? ` since ${Math.floor(Math.max(...rn[dn[0]].mins))}'` : ''} — its "a man down" rows` : ''} — read the cards still to come from the rows of the score each side is in`); }
+        return out.length ? `\n# CARDS BY SCORE & POSSESSION (soccer, each side's matches read play by play and in full, and the league's: cards per 90 minutes while ahead, level and behind — a side defending a lead, pressed back, picks up its bookings then — its cards a match with under 40% of the ball against 50%+ (and every side of both sides' matches read in full by its share of the ball), and its cards per 90 at 11 v 11, a man down and a man up; for cards lines and team cards: weigh the minutes each side will spend in each score, and live, the score and the men each side has now)\n` + out.join('\n') : null;
       });
 
       // (1.44) SHOTS ON TARGET & SAVES — shots on target for and against, each keeper's saves by how many the other side put on target,
@@ -5975,6 +6073,19 @@
           const gs = G[tid].filter(g => firstNum(g.sm.sot) != null && firstNum(g.so.sot) != null && boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 12), n = gs.length; if (n < 4) continue;
           const sf = gs.map(g => firstNum(g.sm.sot)), sa = gs.map(g => firstNum(g.so.sot)); sot[tid] = { f: avg(sf), a: avg(sa) };
           const lines = [`${tk(tid)} (last ${n} read in full): shots on target ${f1(avg(sf))} for, ${f1(avg(sa))} against, newest first ${sf.map((v, i) => `${v}-${sa[i]}`).join(', ')}`];
+          // (1.50) the share of the shots on target (Real's sot of its shot attempts, CHANCE), for and allowed, the last 10 with shots; the
+          // play by play splits the rest into blocked and off target (Real's box has no blocked column); against tonight's opponent
+          try {
+            const ac = gs.filter(g => (firstNum(g.sm.chance) || 0) > 0 && (firstNum(g.so.chance) || 0) > 0).slice(0, 10), SF = sum(ac.map(g => firstNum(g.sm.chance))), OF = sum(ac.map(g => firstNum(g.sm.sot))), SA = sum(ac.map(g => firstNum(g.so.chance))), OA = sum(ac.map(g => firstNum(g.so.sot)));
+            if (ac.length >= 4 && SF >= 20 && SA >= 20) {
+              Object.assign(sot[tid], { sh: SF / ac.length, sha: SA / ac.length, acc: OF / SF, acca: OA / SA });
+              const pb = pbpOf(tid).filter(r => Array.isArray(r.sm.x?.[r.me]?.sh) && Array.isArray(r.sm.x?.[r.op]?.sh) && r.sm.S?.[r.me]?.c && r.sm.S?.[r.op]?.c), sp = side => { let s = 0, o = 0, f = 0; for (const r of pb) { const X = r.sm.x[r[side]].sh; s += +X[0] || 0; o += +X[1] || 0; f += sum(r.sm.S[r[side]].c.ShotOffTarget || []); } return { s, o, f, b: Math.max(0, s - o - f) }; };
+              const pf = pb.length >= 3 ? sp('me') : null, pa = pb.length >= 3 ? sp('op') : null, split = x => `${pc(x.o, x.s)} on target, ${pc(x.b, x.s)} blocked, ${pc(x.f, x.s)} off target`;
+              lines.push(`  on target: ${pc(OF, SF)} of its shots (${OF} of ${SF}, last ${ac.length}), the other side ${pc(OA, SA)} (${OA} of ${SA})${pf && pf.s >= 30 && pa.s >= 30 ? ` · play by play (last ${pb.length}): its shots ${split(pf)}; against it ${split(pa)}` : ''}`);
+            }
+            const other = d.teamIds.find(x => x !== tid), hh = G[tid].filter(g => g.oppId === other && firstNum(g.sm.sot) != null && firstNum(g.so.sot) != null && boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 5);
+            if (hh.length) lines.push(`  against ${tk(other)} (${hh.length} read in full, newest first): shots on target ${hh.map(g => `${firstNum(g.sm.sot)}-${firstNum(g.so.sot)}${(firstNum(g.sm.chance) || 0) > 0 ? ` (of ${firstNum(g.sm.chance)} shots)` : ''}`).join(', ')}`);
+          } catch (e) { note('A reading section crashed', `SHOTS ON TARGET & SAVES (on-target share): ${errLine(e)}`); }
           // its keeper: saves by the other side's shots on target (≤3, 4–5, 6+)
           const kp = gs.map(g => { const ks = (g.full?.playerBoxScores || []).filter(b => b.teamId === tid && appeared(b) && firstNum(statMap(b.statValues).save) != null); if (!ks.length) return null; const b = ks.slice().sort((x, y) => (firstNum(statMap(y.statValues).min) || 0) - (firstNum(statMap(x.statValues).min) || 0))[0]; return { name: pname(b.player), sv: sum(ks.map(k => firstNum(statMap(k.statValues).save) || 0)), sa: firstNum(g.so.sot) }; }).filter(Boolean); // (1.44 review: a keeper replaced mid-match — the saves of both against every shot on target, named by the one who played most)
           if (kp.length >= 4) { const bk = [[0, 3], [4, 5], [6, 99]].map(([lo, hi]) => { const a = kp.filter(x => x.sa >= lo && x.sa <= hi); return a.length ? `${hi > 90 ? `${lo}+` : `${lo}–${hi}`} on target against (${a.length}) ${f1(avg(a.map(x => x.sv)))} saves` : null; }).filter(Boolean); lines.push(`  its keeper (${[...new Set(kp.map(x => x.name))].slice(0, 2).join(', ')}): ${bk.join(', ')} — saves run about ${f2(sum(kp.map(x => x.sv)) / (sum(kp.map(x => x.sa)) || 1))} a shot on target`); }
@@ -5987,8 +6098,143 @@
         }
         const [A, H] = d.teamIds;
         if (sot[A] && sot[H]) out.push(`MATCHUP — shots on target: ${tk(A)} ≈ (its ${f1(sot[A].f)} + ${tk(H)} allows ${f1(sot[H].a)}) / 2 = ${f1((sot[A].f + sot[H].a) / 2)} → ${tk(H)}'s keeper's saves ≈ that less the goals he lets in; ${tk(H)} ≈ ${f1((sot[H].f + sot[A].a) / 2)} → ${tk(A)}'s keeper`);
+        // (1.50) a cross-check from the shots and the share on target (each side's own and what the other allows, averaged) — the MATCHUP stays the base
+        if (sot[A]?.acc != null && sot[H]?.acc != null) { const xc = (s, o) => ((s.sh + o.sha) / 2) * ((s.acc + o.acca) / 2); out.push(`  cross-check from the shots × the share on target: ${tk(A)} ${f1((sot[A].sh + sot[H].sha) / 2)} shots × ${Math.round(50 * (sot[A].acc + sot[H].acca))}% ≈ ${f1(xc(sot[A], sot[H]))} on target, ${tk(H)} ${f1((sot[H].sh + sot[A].sha) / 2)} × ${Math.round(50 * (sot[H].acc + sot[A].acca))}% ≈ ${f1(xc(sot[H], sot[A]))} — the MATCHUP above stays the base; a gap says one side's shots are poorer (or better) than its volume`); }
         if (out.length && live && Number.isFinite(played) && played >= 10 && (played < 90 || (+game.period || 0) === 2)) { const t = d.teamIds.map(id => firstNum(statMap(tbNow(id)?.statValues).sot)); if (t.every(Number.isFinite)) out.push(`TONIGHT so far (~${Math.round(played)}'): shots on target ${tk(A)} ${t[0]}, ${tk(H)} ${t[1]} — at this pace ${f1((t[0] * 90) / played)} and ${f1((t[1] * 90) / played)} over 90`); }
-        return out.length ? `\n# SHOTS ON TARGET & SAVES (soccer, each side's last matches read in full: shots on target for and against game by game, its keeper's saves by how many the other side put on target, tonight's MATCHUP estimate, and each shooter's shots on target when his side had 5+ on target against fewer — for saves props (a keeper's saves follow the other side's shots on target: against a side that puts few on target his ceiling is low), shots on target team lines, and shooters' shots on target: raise his range when his side projects 5+ on target, lower it when few)\n` + out.join('\n') : null;
+        return out.length ? `\n# SHOTS ON TARGET & SAVES (soccer, each side's last matches read in full: shots on target for and against game by game, the share of its shots on target and of the other side's (and, play by play, blocked and off target), against tonight's opponent, its keeper's saves by how many the other side put on target, tonight's MATCHUP estimate, and each shooter's shots on target when his side had 5+ on target against fewer — for saves props (a keeper's saves follow the other side's shots on target: against a side that puts few on target his ceiling is low), shots on target team lines, and shooters' shots on target: raise his range when his side projects 5+ on target, lower it when few)\n` + out.join('\n') : null;
+      });
+
+      /* ------------------------------------------------ (1.50) the asks of the report after 1.49 that nothing built yet */
+      // (1.50) RED CARDS & TEN MEN — each side's sendings-off and its opponents' in its matches read in full (when, how those ended), its
+      // shots, on target, xG and goals a man down and a man up against 11 v 11 in its matches read play by play (manOf), how often a starter
+      // booked 3+ times is sent off, the league's red-card rate and what a red does to the goals (against the goals model's own RED_CARD)
+      // and to the side sent off by the score at the red; live, tonight's red and what has come since
+      sec('RED CARDS & TEN MEN', () => {
+        const out = [], res = a => `won ${a.filter(g => g.us > g.them).length}, drew ${a.filter(g => g.us === g.them).length}, lost ${a.filter(g => g.us < g.them).length}`;
+        const redsIn = (g, mine) => { const list = g.full?.metadata?.scorers?.redCards?.[g.home === mine ? 'home' : 'away'] || [], v = firstNum((mine ? g.sm : g.so).red); return { n: Math.max(v || 0, list.length), mins: list.flatMap(x => (x?.minutes || []).map(minOrd)).filter(m => m != null).sort((a, b) => a - b) }; };
+        const per90 = (n, m) => (m >= 30 ? (90 * n) / m : NaN), mn = m => `${Math.floor(m)}'`;
+        const mrow = (o, i) => (o.m[i] >= 30 ? `${MAN[i]} (${Math.round(o.m[i])}'): ${f2(per15(o.s[i], o.m[i]))} shots${o.mo[i] >= 30 ? `, ${f2(per15(o.o[i], o.mo[i]))} on target` : ''}${o.x[i] > 0 ? `, ${f2(per15(o.x[i], o.m[i]))} xG` : ''} per 15 — ${f1(per90(o.g[i], o.m[i]))} scored, ${f1(per90(o.ga[i], o.m[i]))} conceded per 90` : null);
+        for (const tid of d.teamIds) {
+          const gs = G[tid].filter(g => boxReal(g.full?.gameBoxScore?.teamBoxScores)).slice(0, 20), n = gs.length, lines = [];
+          if (n >= 6) {
+            const own = gs.map(g => ({ g, r: redsIn(g, true) })).filter(x => x.r.n > 0), opp = gs.map(g => ({ g, r: redsIn(g, false) })).filter(x => x.r.n > 0);
+            const one = (a, w) => (a.length ? `${w} in ${a.length}${a.some(x => x.r.mins.length) ? ` (${a.map(x => x.r.mins.map(mn).join('/') || '?').join(', ')})` : ''} — ${res(a.map(x => x.g))}` : `${w} in none`);
+            lines.push(`${tk(tid)} (last ${n} read in full): ${one(own, 'sent off')} · ${one(opp, 'the other side sent off')}`);
+          }
+          const o = manAdd(pbpOf(tid).map(r => ({ mo: manOf(r.sm), me: r.me })).filter(r => r.mo));
+          if (o.m[1] >= 30 || o.m[2] >= 30) lines.push(`  ${lines.length ? '' : `${tk(tid)}: `}by the men on the pitch (last ${o.n} play by play${o.est ? `; ${o.est} with a red rebuilt from the cards' minutes and the quarter-hours — an estimate` : ''}): ${[0, 1, 2].map(i => mrow(o, i)).filter(Boolean).join(' · ')}`);
+          if (lines.length) out.push(lines.join('\n'));
+        }
+        // both sides' starters (their last 12 read in full with a posted eleven): how often one booked 3+ times in them is sent off
+        { const pool = { p: [0, 0], o: [0, 0] };
+          for (const tid of d.teamIds) {
+            const by = new Map();
+            for (const g of G[tid].filter(g => boxReal(g.full?.gameBoxScore?.teamBoxScores) && Object.values(g.me.lineup || {}).filter(p => p && p.id != null).length >= 10).slice(0, 12)) {
+              const rcl = g.full?.metadata?.scorers?.redCards?.[g.home ? 'home' : 'away'] || [];
+              for (const [slot, p] of Object.entries(g.me.lineup || {})) {
+                if (!p || p.id == null || slot === '1') continue;
+                const m = statMap((g.full?.playerBoxScores || []).find(x => String(pidOf(x)) === String(p.id))?.statValues), e = by.get(String(p.id)) || { s: 0, y: 0, r: 0 };
+                e.s++; e.y += firstNum(m.yellow) || 0; if ((firstNum(m.red) || 0) >= 1 || rcl.some(x => String(x?.playerId) === String(p.id))) e.r++; by.set(String(p.id), e);
+              }
+            }
+            for (const e of by.values()) { const k = e.y >= 3 ? 'p' : 'o'; pool[k][0] += e.s; pool[k][1] += e.r; }
+          }
+          if (out.length && pool.p[0] >= 15 && pool.o[0] >= 60) out.push(`Both sides' outfield starters (their last matches read in full): those booked 3+ times in them were sent off in ${pool.p[1]} of ${pool.p[0]} starts${pool.p[1] ? ` (1 in ${Math.round(pool.p[0] / pool.p[1])})` : ''}, every other starter in ${pool.o[1]} of ${pool.o[0]}${pool.o[1] ? ` (1 in ${Math.round(pool.o[0] / pool.o[1])})` : ''}`); }
+        // the league: every match read play by play, regulation only
+        const lm = (pools.pbp || []).filter(sm => sm && +sm.P <= 2 && sm.x).map(sm => ({ sm, mo: manOf(sm) })).filter(x => x.mo), wr = lm.filter(x => x.mo.reds.length);
+        if (lm.length >= 40 && wr.length >= 10) {
+          const o = manAdd(lm.flatMap(x => [{ mo: x.mo, me: 'a' }, { mo: x.mo, me: 'h' }])), g90 = i => per90(o.g[i], o.m[i]);
+          const bits = [`a red in ${wr.length} of ${lm.length} (${pc(wr.length, lm.length)}), the first at a median ${Math.round(qf(wr.map(x => x.mo.reds[0][0]), 0.5))}'`];
+          if (o.m[1] >= 300 && o.m[2] >= 300 && g90(0) > 0) bits.push(`${[0, 1, 2].map(i => mrow(o, i)).filter(Boolean).join(' · ')} → a man down ${f2(g90(1) / g90(0))}x the 11 v 11 goals, a man up ${f2(g90(2) / g90(0))}x (the goals model takes ${RED_CARD[0]}x and ${RED_CARD[1]}x)`);
+          const byS = { ahead: [], level: [], behind: [] };
+          for (const { sm, mo } of wr) { if (!Array.isArray(sm.rf)) continue; const s = mo.reds[0][1], at = mo.at[0], j = s === 'a' ? 0 : 1, df = at[j] - at[1 - j]; byS[df > 0 ? 'ahead' : df < 0 ? 'behind' : 'level'].push(+sm.rf[j] - +sm.rf[1 - j]); }
+          const rb = [['ahead', 'won', v => v > 0], ['level', 'avoided defeat', v => v >= 0], ['behind', 'avoided defeat', v => v >= 0]].filter(([k]) => byS[k].length >= 3).map(([k, w, f]) => `${k} at the red (${byS[k].length}) ${w} in ${byS[k].filter(f).length}`);
+          if (rb.length) bits.push(`the side sent off first: ${rb.join(', ')}`);
+          out.push(`All soccer matches on file play by play (${lm.length}${lm.some(x => x.mo.est && x.mo.reds.length) ? "; reds in older summaries placed from the cards' minutes" : ''}): ${bits.join(' · ')}`);
+        }
+        const rn = redsNow();
+        if (out.length && rn && Number.isFinite(played) && (played < 90 || (+game.period || 0) === 2)) {
+          const [A, H] = d.teamIds, sent = d.teamIds.filter(id => rn[id].n > 0);
+          if (sent.length) {
+            const nowP = pbpNowOf(d, game, sport), mx = nowP?.rc?.length && nowP.mx ? nowP.mx : null;
+            const since = mx ? ['a', 'h'].map(s => { const M = mx[s], m = (+M.m[1] || 0) + (+M.m[2] || 0); return m >= 1 ? `${tk(nowP[s])} ${M.s[1] + M.s[2]} shots, ${M.o[1] + M.o[2]} on target${M.x[1] + M.x[2] > 0 ? `, xG ${f2(M.x[1] + M.x[2])}` : ''}, ${M.g[1] + M.g[2]} goals in ${Math.round(m)}'` : null; }).filter(Boolean) : [];
+            out.push(`TONIGHT: ${sent.map(id => `${tk(id)} sent off${rn[id].n > 1 ? ` ×${rn[id].n}` : ''}${rn[id].mins.length ? ` (${rn[id].mins.map(mn).join(', ')})` : ''}`).join(', ')} — ${tk(A)} ${Math.max(7, 11 - rn[A].n)} v ${Math.max(7, 11 - rn[H].n)} ${tk(H)} at ~${Math.round(played)}'${since.length ? ` · with a man more or less so far: ${since.join(', ')}` : ''} — the rest of the match from the man-down and man-up rows above, never the 11 v 11 rate`);
+          }
+        }
+        return out.length ? `\n# RED CARDS & TEN MEN (soccer, each side's last matches read in full and play by play, and the league's: how often each side and its opponents were sent off, when, and how those matches ended; its shots, shots on target and xG per 15 and goals scored and conceded per 90 at 11 v 11, a man down and a man up; how often a starter booked 3+ times is sent off; the league's red-card rate and the first red's minute, the goals a man down and a man up against the goals model's ${RED_CARD[0]}x / ${RED_CARD[1]}x, and what the side sent off took from the score at the red — for the red-card read (a sending-off is rare: the base rate first, a player's record second), a side's shots and shots-on-target lines and the result once a red has come; live, the rest of the match from the man-down and man-up rows)\n` + out.join('\n') : null;
+      });
+
+      // (1.50) BOOKED STARTERS & EARLY EXITS — each side's outfield starters carded (booked or sent off) against those not: how often each came
+      // off before the hour, at the break, or was sent off; a starter booked before the break where the play by play names the carded player
+      // (summaries from 1.50 on); its card-prone starters; live, the booked starters still on
+      sec('BOOKED STARTERS & EARLY EXITS', () => {
+        const out = [], pool = { b: [0, 0], u: [0, 0] }, xiL = lu => Object.entries(lu || {}).filter(([, p]) => p && p.id != null);
+        const isGK = (slot, b) => slot === '1' || (!!b && (/^(G|GK|GKP|goalkeeper)$/i.test(String(b.position || b.player?.position || '')) || statMap(b.statValues).save != null));
+        for (const tid of d.teamIds) {
+          const gs = G[tid].filter(g => xiL(g.me.lineup).length >= 10 && boxReal(g.full?.gameBoxScore?.teamBoxScores) && (Object.keys(g.me.subMinutes || {}).length || (g.me.bench || []).some(p => p.subOnMinute))).slice(0, 12);
+          if (gs.length < 4) continue;
+          const T = { b: [0, 0, 0, 0], u: [0, 0, 0] }, bm = [0, 0], pl = new Map(); // carded: starts, off before 60', off at the break, sent off · not carded: starts, off before 60', at the break · booked before the break: starts, off before 60'
+          for (const g of gs) {
+            const pb = d.extra?.pbp?.[g.id], cd = pb && (pb.a === tid || pb.h === tid) ? pb.x?.[pb.a === tid ? 'a' : 'h']?.cd || [] : [], rcl = g.full?.metadata?.scorers?.redCards?.[g.home ? 'home' : 'away'] || [];
+            for (const [slot, p] of xiL(g.me.lineup)) {
+              const b = (g.full?.playerBoxScores || []).find(x => String(pidOf(x)) === String(p.id)); if (isGK(slot, b)) continue;
+              const m = statMap(b?.statValues), rr = rcl.find(x => String(x?.playerId) === String(p.id)), red = (firstNum(m.red) || 0) >= 1 || !!rr, card = red || (firstNum(m.yellow) || 0) >= 1;
+              const rm = red ? (rr?.minutes || []).map(minOrd).find(v => v != null) : null, off = minOf(g.me.subMinutes?.[p.id]?.subOffMinute);
+              const ex = red ? rm != null && rm < 60 : off != null && off < 60, brk = !red && off != null && off >= 45 && off <= 46;
+              const e = pl.get(String(p.id)) || { name: nameOf(p), s: 0, b: 0, bx: 0, ux: 0, r: 0 }; e.s++;
+              if (card) { T.b[0]++; if (ex) T.b[1]++; if (brk) T.b[2]++; if (red) T.b[3]++; e.b++; if (ex) e.bx++; if (red) e.r++; } else { T.u[0]++; if (ex) T.u[1]++; if (brk) T.u[2]++; if (ex) e.ux++; }
+              const bk = cd.find(c => c[1] === 'Y' && c[2] != null && String(c[2]) === String(p.id)); if (bk && +bk[0] < 45) { bm[0]++; if (ex) bm[1]++; }
+              pl.set(String(p.id), e);
+            }
+          }
+          if (T.b[0] + T.u[0] < 30) continue;
+          const lines = [`${tk(tid)} (last ${gs.length} read in full, ${T.b[0] + T.u[0]} outfield starts): ${T.b[0] ? `carded in ${T.b[0]} — off before 60' in ${T.b[1]} (${pc(T.b[1], T.b[0])}${T.b[2] ? `; ${T.b[2]} at the break` : ''}${T.b[3] ? `; ${T.b[3]} sent off` : ''})` : 'carded in none'} · not carded: off before 60' in ${T.u[1]} of ${T.u[0]} (${pc(T.u[1], T.u[0])}${T.u[2] ? `; ${T.u[2]} at the break` : ''})${bm[0] >= 3 ? ` · booked before the break (the play by play's minute, ${bm[0]}): off before 60' in ${bm[1]}` : ''}`];
+          const top = [...pl.values()].filter(e => e.s >= 3 && e.b >= 2).sort((a, b) => b.b / b.s - a.b / a.s || b.b - a.b).slice(0, 4);
+          if (top.length) lines.push(`  card-prone starters: ${top.map(e => `${e.name} carded in ${e.b} of ${e.s} starts — off before 60' in ${e.bx} of those${e.r ? ` (${e.r} sent off)` : ''}, in ${e.ux} of the other ${e.s - e.b}`).join(' · ')}`);
+          pool.b[0] += T.b[0]; pool.b[1] += T.b[1]; pool.u[0] += T.u[0]; pool.u[1] += T.u[1];
+          out.push(lines.join('\n'));
+        }
+        if (out.length && pool.b[0] >= 20 && pool.u[0] >= 60) out.push(`Both sides: a carded outfield starter came off before 60' in ${pc(pool.b[1], pool.b[0])} (${pool.b[0]}), one not carded in ${pc(pool.u[1], pool.u[0])} (${pool.u[0]})`);
+        if (out.length && live && Number.isFinite(played) && played < 75 && (+game.period || 0) <= 2) {
+          const nowP = pbpNowOf(d, game, sport), bits = [];
+          for (const tid of d.teamIds) {
+            const tb = tbNow(tid), xi = xiL(tb?.lineup); if (xi.length < 10) continue;
+            const s = nowP ? (nowP.a === tid ? 'a' : nowP.h === tid ? 'h' : null) : null, cd = s ? nowP.x?.[s]?.cd || [] : [];
+            for (const [slot, p] of xi) {
+              const b = (liveBox?.playerBoxScores || []).find(x => String(pidOf(x)) === String(p.id)); if (!b || isGK(slot, b)) continue;
+              const m = statMap(b.statValues); if ((firstNum(m.yellow) || 0) < 1 || (firstNum(m.red) || 0) >= 1 || minOf(tb?.subMinutes?.[p.id]?.subOffMinute) != null) continue;
+              const bk = cd.find(c => c[1] === 'Y' && c[2] != null && String(c[2]) === String(p.id)); bits.push(`${nameOf(p)} (${tk(tid)}${bk ? `, booked ~${+bk[0] + 1}'` : ''})`);
+            }
+          }
+          if (bits.length) out.push(`TONIGHT booked and still on at ~${Math.round(played)}': ${bits.join(', ')} — the carded rows above: his minutes, and every prop that follows them, come down`);
+        }
+        return out.length ? `\n# BOOKED STARTERS & EARLY EXITS (soccer, each side's last matches read in full: its outfield starters carded (booked or sent off) against those not — how often each came off before the hour, at the break, or was sent off — a starter booked before the break where the play by play gives the minute, its card-prone starters, and live the booked starters still on — for a starter's minutes and the props that follow them (tackles, passes, shots, fouls): a booked defender or midfielder is taken off early more often, a second yellow ends his match)\n` + out.join('\n') : null;
+      });
+
+      // (1.50) END-OF-HALF GOALS — goals in the last 10 minutes of the 1st half (36' to the break, added time in) for and against, by the score
+      // at 35', how often the half-time result changed after it, and goals after 80'; the league's line; live from 30' of the 1st half
+      sec('END-OF-HALF GOALS', () => {
+        const out = [], L1 = x => x.p === 1 && x.m > 35, L2 = x => x.p === 2 && x.m > 80, sgn = v => Math.sign(v);
+        const ht = gs => { let u = 0, t = 0; for (const x of gs) if (x.p === 1) { if (x.us) u++; else t++; } return [u, t]; };
+        for (const tid of d.teamIds) {
+          const rows = flowRows(tid).filter(r => !r.coarse && r.goals.every(x => x.p === 1 || x.p === 2)), n = rows.length; if (n < 8) continue; // (a timeline built from the halves' scores has no goal minutes)
+          const has = (r, f, us) => r.goals.some(x => x.us === us && f(x)), cnt = (f, us) => sum(rows.map(r => r.goals.filter(x => x.us === us && f(x)).length));
+          const by = [['level', 0], ['ahead', 1], ['behind', -1]].map(([w, k]) => { const a = rows.filter(r => { const s = socAt(r, 35); return sgn(s[0] - s[1]) === k; }); return a.length >= 3 ? `${w} at 35' (${a.length}): conceded before the break in ${a.filter(r => has(r, L1, false)).length}, scored in ${a.filter(r => has(r, L1, true)).length}` : null; }).filter(Boolean);
+          const chg = rows.filter(r => { const s = socAt(r, 35), h = ht(r.goals); return sgn(s[0] - s[1]) !== sgn(h[0] - h[1]); }).length;
+          out.push(`${tk(tid)} (last ${n} minute by minute): from 36' to the break — scored in ${rows.filter(r => has(r, L1, true)).length}/${n} (${cnt(L1, true)} goals), conceded in ${rows.filter(r => has(r, L1, false)).length}/${n} (${cnt(L1, false)})${by.length ? ` · ${by.join(' · ')}` : ''} · the half-time result changed after 35' in ${chg}/${n} · after 80': scored in ${rows.filter(r => has(r, L2, true)).length}/${n}, conceded in ${rows.filter(r => has(r, L2, false)).length}/${n}`);
+        }
+        const pool = flowPool(sport, d.flow?.sums).map(sm => goalsOf(sm, sport)).filter(g => g && !g.coarse);
+        if (pool.length >= 40) {
+          const l1 = pool.filter(g => g.goals.some(x => x.p === 1 && x.m > 35)).length, l2 = pool.filter(g => g.goals.some(x => x.p === 2 && x.m > 80)).length;
+          const ch = pool.filter(g => { const a = [0, 0], b = [0, 0]; for (const x of g.goals) { const j = x.s === 'a' ? 0 : 1; if (x.p === 1 && x.m <= 35) a[j]++; if (x.p === 1) b[j]++; } return sgn(a[0] - a[1]) !== sgn(b[0] - b[1]); }).length;
+          out.push(`All soccer matches on file (${pool.length}): a goal from 36' to the break in ${pc(l1, pool.length)}, the half-time result changed after 35' in ${pc(ch, pool.length)}, a goal after 80' in ${pc(l2, pool.length)}`);
+        }
+        if (out.length && live && Number.isFinite(played)) {
+          const per = +game.period || 0, sc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0];
+          if (per === 1 && played >= 30) out.push(`TONIGHT: ${sc[0]}-${sc[1]} at ~${Math.round(played)}' of the 1st half (${sc[0] === sc[1] ? 'level' : `${tk(sc[0] > sc[1] ? game.awayTeamId : game.homeTeamId)} ahead`}) — the rows from 36' to the break above, for the 1st-half lines`);
+          else if (per === 2 && played >= 75) out.push(`TONIGHT: ${sc[0]}-${sc[1]} at ~${Math.round(played)}' — the after-80' rows above`);
+        }
+        return out.length ? `\n# END-OF-HALF GOALS (soccer, each side's last 20 matches minute by minute and the league's: goals in the last 10 minutes of the 1st half (36' to the break, added time in) scored and conceded, by the score at 35' (level, ahead, behind), how often the half-time result changed after 35', and goals after 80' — for the 1st-half result, total and team lines and half-time / full-time: a side that concedes before the break moves the 1st-half lines; live, from 30' of the 1st half)\n` + out.join('\n') : null;
       });
     }
   }
