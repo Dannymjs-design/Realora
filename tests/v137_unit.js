@@ -32,7 +32,7 @@ const watch = o => new Proxy(o, { get(t, k) { if (typeof k === 'string' && ODDS.
     const mk = (id, start) => watch(mk0(id, start)), over = (id, start) => watch(mk0(id, start, { status: 'closed', isClosed: true, period: 4, periodName: 'Final' }));
     const tab = async (games, bgLearn) => {
       const st = { settings: { minConf: 60, learn: true, learnAuto: true, learnPerDay: 3, auto: true, apiKey: 'sk-ant-test', dailyBudget: 50, model: 'claude-sonnet-5-5' }, 'learn:nba': { games: 5, calibV: 2 } };
-      if (bgLearn != null) st.bgLearn = { day: new Date().toLocaleDateString('en-CA'), n: bgLearn, t: bgLearn, total: bgLearn };
+      if (bgLearn != null) st.bgLearn = { day: new Date().toLocaleDateString('en-CA'), n: bgLearn, t: bgLearn, total: bgLearn, sp: { nba: bgLearn } }; // (1.49: counted by sport too)
       const fetched = [], methods = new Set();
       const f = async (url, init = {}) => { const p = new URL(url).pathname; fetched.push(p); methods.add(init.method || 'GET'); const body = /^\/home\/nba\/day\/next$/.test(p) ? { content: { games } } : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
       const S = load(['bgNextLearn', '~bgLearnPlan', 'wrappedFetch', 'learnModeHtml', 'settings'], st, { fetch: f, win: XHR, setTimeout: quick });
@@ -50,7 +50,7 @@ const watch = o => new Proxy(o, { get(t, k) { if (typeof k === 'string' && ODDS.
     const j1 = await T1.S.bgNextLearn();
     check('…the second read waits for the 5th start (3 hours off): neither game starting within the hour is taken — the later games get it', j1 === null && T1.S.bgLearnPlan?.at === at(180), { j1, plan: T1.S.bgLearnPlan });
     const lm = T1.S.learnModeHtml().replace(/<[^>]+>/g, ' ');
-    check('…and 📈 says so: spread over the day\'s 8 games, the next from about that time', /spread over the day's 8 games: the next one starts from about/.test(lm), lm.slice(0, 400));
+    check('…and 📈 says so: the day\'s reads for NBA, the next from about that time (1.49: its words name the sports)', /today for NBA \(the sports it knows least first\): the next one from about/.test(lm), lm.slice(0, 400));
     // the 2nd read's mark on a game in the window: that one, never the sooner one before it
     const day2 = [over(11, at(-120)), mk(12, at(30)), mk(13, at(60)), mk(14, at(200))];
     const T2 = await tab(day2, 1);

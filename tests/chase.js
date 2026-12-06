@@ -67,7 +67,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const projOf = l => { const v = String(l.lp || '').replace(/^\S+ (?=[+−-])/, '').replace('−', '-'); return v ? +v : NaN; }, clockSecs = c => { const m = String(c || '').match(/^(\d+):(\d\d\.\d)$/); return m ? +m[1] * 60 + +m[2] : NaN; };
   // the clock and projection of the first live line matching `src`, frame by frame (the panel redraws at each read, so it's found again each frame)
   const frames = (src, n = 45) => p.evaluate(async (src, n) => { const sr = document.getElementById('real-predictor')?.shadowRoot, re = new RegExp(src), out = [];
-    for (let i = 0; i < n; i++) { const el = sr && [...sr.querySelectorAll('.trk')].find(x => re.test(x.textContent)); const d = el?.querySelector('.lt')?.dataset || {}; out.push(el ? { lc: el.querySelector('.lc')?.textContent || '', lp: el.querySelector('.lp')?.textContent || '', s: +d.s, h: +d.h, m: +d.m } : null); await new Promise(r => requestAnimationFrame(r)); }
+    for (let i = 0; i < n; i++) { const el = sr && [...sr.querySelectorAll('.trk')].find(x => re.test(x.textContent)); const d = el?.querySelector('.lt')?.dataset || {}; out.push(el ? { lc: el.querySelector('.lc')?.textContent || '', lp: el.querySelector('.lp')?.textContent || '', s: +d.s, h: +d.h, m: +d.m, go: +(d.go || 0) } : null); await new Promise(r => requestAnimationFrame(r)); }
     return out; }, src, n);
   const asked = () => p.evaluate(() => window.__asked);
   const waitAsked = async n => { const t0 = Date.now(); while ((await asked()).length < n && Date.now() - t0 < 60000) await sleep(300); await sleep(2500); };
@@ -94,9 +94,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('2-0 after 6\': the projection is what it has plus what\'s expected still to come', Math.abs(projOf(u35) - (u35.h + u35.m)) < 0.02 && projOf(u35) <= u35.h + u35.m + 0.0005, `${u35.lp} vs ${u35.h} + ${u35.m}`);
   { // between Real's reads the clock runs down frame by frame and the projection slides down with it (never below what it has)
     const f = (await frames('2 so far, room for 1 more')).filter(Boolean), pairs = f.slice(1).map((b, i) => [f[i], b]).filter(([a, b]) => a.s === b.s); // (same read)
-    const ran = pairs.filter(([a, b]) => clockSecs(b.lc) < clockSecs(a.lc)), slid = ran.filter(([a, b]) => +b.lp <= +a.lp), seen = new Set(f.map(x => x.lc));
+    const ran = pairs.filter(([a, b]) => clockSecs(b.lc) < clockSecs(a.lc)), slid = ran.filter(([a, b]) => +b.lp - b.go <= +a.lp - a.go + 1e-6), seen = new Set(f.map(x => x.lc)); // (1.49: a re-draw in the window glides its number to the ticker's — data-go, what is left of the glide, as goal.js reads it since 1.38)
     // (at three decimals an 84-minute stretch moves the projection only every couple of seconds: each frame it must be what it has + what's to come × the share of the time still left)
-    const follows = f.every(x => Math.abs(+x.lp - (x.h + x.m * clockSecs(x.lc) / x.s)) <= 0.0015);
+    const follows = f.every(x => Math.abs(+x.lp - x.go - (x.h + x.m * clockSecs(x.lc) / x.s)) <= 0.0015);
     check('2-0 after 6\': the clock and the projection keep moving between reads', f.length >= 30 && seen.size >= 3 && ran.length >= 2 && slid.length === ran.length && follows && f.every(x => +x.lp >= x.h && clockSecs(x.lc) <= x.s), `${f.length} frames · ${seen.size} clock readings (${f[0]?.lc} → ${f[f.length - 1]?.lc}) · projected ${f[0]?.lp} → ${f[f.length - 1]?.lp}${follows ? '' : ' · projection off the clock'}`); }
   Object.assign(game, { homeTeamScore: 1, timeRemainingMinutes: 9 }); xg[1] = 0.12; await sleep(3500);
   check('2-1 after 9\': no fresh read yet (under ten minutes since the reading)', (await asked()).length === 2);

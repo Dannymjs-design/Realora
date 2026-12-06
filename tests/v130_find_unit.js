@@ -120,7 +120,7 @@ check('…nothing matches: "No player matches" and nothing else; a bare "70%" fi
 
 // ---- the box itself
 S.mount(); const ui = S.ui;
-check('the box sits between the head and the lists, drawn once: a search field (no autofocus) and its chips', /<div class="head"><\/div><div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player[^"]*"[^>]*><div class="fc"><\/div><\/div><div class="body">/.test(root0.innerHTML) && !/autofocus/.test(root0.innerHTML));
+check('the box sits between the head and the lists, drawn once: a search field (no autofocus) and its chips (1.49: the games list between the head and it)', /<div class="head"><\/div>(?:<div class="gl"[^]*?<div class="gll"><\/div><\/div><\/div>)?<div class="find" style="display:none"><input type="search" data-find placeholder="Find a pick or player[^"]*"[^>]*><div class="fc"><\/div><\/div><div class="body">/.test(root0.innerHTML) && !/autofocus/.test(root0.innerHTML));
 const drawn = (tab, o = {}) => { show(S, tab, o.q || ''); Object.assign(S.view, { settings: false, record: false, diag: false, board: false, open: true }, o.view || {}); S.cur.phase = o.phase || 'done'; S.render(); return ui.find.style.display; };
 check('shown on Team picks, Props and Projections; hidden on Polls and Why, ⚙, 📈, 🔧, the board, and with the panel folded', drawn('team') === '' && drawn('props') === '' && drawn('players') === '' && drawn('polls') === 'none' && drawn('why') === 'none'
   && drawn('team', { view: { settings: true } }) === 'none' && drawn('team', { view: { record: true } }) === 'none' && drawn('team', { view: { diag: true } }) === 'none' && drawn('team', { view: { open: false } }) === 'none');

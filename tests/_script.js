@@ -33,7 +33,8 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   // (1.29) opts.gm(o): a stand-in for any GM_xmlhttpRequest — e.g. the outside scoreboards' GETs; it answers through o.onload / o.onerror
   // itself and returns a handle (undefined: the request goes on to the stand-in Claude, or fails as before)
   const gmBy = gmFn => (opts.gm ? o => { const h = opts.gm(o); return h === undefined ? gmFn(o) : h; } : gmFn);
-  const out = fn(win, win, doc, { pathname: '/' }, { userAgent: 'node', clipboard: {} },
+  const out = fn(win, win, doc, opts.location || { pathname: '/' }, // (1.49: opts.location — a page address a test can move)
+    { userAgent: 'node', clipboard: {} },
     k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
     gmBy(opts.claude ? o => { const body = ccFlat(JSON.parse(o.data)); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__hold) return; // (1.28) { __hold: true }: a call that never answers — until it is aborted (the handle below)
