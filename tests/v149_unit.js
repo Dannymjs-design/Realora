@@ -285,6 +285,68 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('review: …2 hours on the NBA\'s again (a game still to come), never the empty off-season lists', after2h.includes('nba') && after2h.includes('soccer') && !after2h.includes('wnba') && !after2h.includes('mlb'), after2h);
   }
 
+  {
+    // (d) the games list, after the review: a game this tab's background reader has — gathering or with Claude — waited for from the
+    //     list, never stopped; Predict only while it gathers; the moment to Hold a game just opened starts no automatic reading;
+    //     the search composed on a phone's keyboard; each store read once a draw
+    const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, offsetHeight: 40, value: '', get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
+      addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
+    let root0 = null; const doc = { title: '', createElement: () => ({ attachShadow: () => (root0 = mkEl()), remove() {} }), documentElement: { contains: () => true, appendChild() {} } };
+    const now = Date.now(), H = 3600e3, tick = ms => new Promise(r => setTimeout(r, ms));
+    const rec = (a, h, start, o = {}) => ({ at: start - 2 * H, kind: 'pre', sport: 'nba', label: `${a} @ ${h}`, names: { a: [a], h: [h] }, start: new Date(start).toISOString(), bar: 60, pred: { winner: { team: a, win_probability: 60 }, projected_points: { away: 110, home: 105 }, team_picks: [], player_props: [] }, ...o });
+    const setup = (extra = {}, game = id => ({ id, sport: 'nba', status: 'scheduled', dateTime: new Date(now + 40 * 60000).toISOString(), awayTeam: { key: 'PHX' }, homeTeam: { key: 'SAC' }, awayTeamScore: 0, homeTeamScore: 0 }), T = null) => {
+      const st = { settings: { minConf: 60, auto: true, learn: true, open: true, pinned: true, apiKey: 'sk-ant-test', dailyBudget: 50 }, paths: { '/AbCdEfGh12': { id: 501, sport: 'nba' } }, 'pred:nba:501': rec('BOS', 'DAL', now + H), ...extra };
+      let loop = null; const gets = [], pending = [];
+      const fetch = async url => { const p = new URL(url).pathname; gets.push(p); const m = /^\/games\/(\d+)\/sport\/([a-z]+)\/light$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => (m ? { game: game(+m[1]) } : {}) }; };
+      const S = load(['browseTo', 'BGQ', 'cur', 'view', 'fgRuns', 'onClick', 'liveCheck', 'wrappedFetch', '~ui'], st, { doc, location: { pathname: '/AbCdEfGh12' }, fetch, win: XHR,
+        setTimeout: T || ((fn, ms) => { if (ms === 2500) { pending.push(fn); return 1; } return ms >= 2000 ? 0 : setTimeout(fn, Math.min(ms, 3)); }), setInterval: (fn, ms) => { if (ms === 400) loop = fn; return 0; } });
+      return { S, gets, pending, start: async () => { await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); loop(); await tick(30); } };
+    };
+    { // gathering: tapped from the list, then moved on within the 2.5 s — never stopped, still the background's
+      const A = setup(); await A.start();
+      const ctl = new AbortController(); A.S.BGQ.run = { key: 'nba:777', sport: 'nba', id: 777, label: 'PHX @ SAC', src: 'learn', claude: false, step: 'Reading the game', ctl };
+      A.S.browseTo('nba:777'); await tick(30);
+      const body = A.S.ui.body.innerHTML;
+      check('review: a game the background reader is gathering, tapped in the list — not stopped; the panel waits for it ("Predict reads it here instead")', !ctl.signal.aborted && A.S.cur.phase === 'ready' && /being read in the background/.test(body) && /Predict reads it here instead/.test(body) && /data-act="refresh"/.test(body), { aborted: ctl.signal.aborted, step: A.S.cur.step });
+      A.S.browseTo('nba:501'); A.pending.splice(0).forEach(f => f()); await tick(30);
+      check('review: …moved on — its background reading goes on, nothing read here', !ctl.signal.aborted && A.S.BGQ.run.key === 'nba:777' && !A.S.fgRuns.has('nba:777'), { aborted: ctl.signal.aborted });
+    }
+    { // with Claude: no Predict, and a Predict / Refresh pressed anyway waits for it — never a second reading
+      const B = setup(); await B.start();
+      const ctl = new AbortController(); B.S.BGQ.run = { key: 'nba:777', sport: 'nba', id: 777, label: 'PHX @ SAC', src: 'learn', claude: true, step: 'Claude is reading the game (no odds)', ctl };
+      B.S.browseTo('nba:777'); await tick(30);
+      check('review: …with Claude already: no Predict on that screen', !/data-act="refresh"/.test(B.S.ui.body.innerHTML), B.S.ui.body.innerHTML.slice(0, 200));
+      const n0 = B.gets.length; B.S.onClick({ target: { closest: () => ({ dataset: { act: 'refresh' } }) } }); await tick(30);
+      check('review: …a Refresh pressed anyway waits for it (not stopped, no gathering here)', !ctl.signal.aborted && !B.S.fgRuns.has('nba:777') && B.gets.slice(n0).every(p => /\/light$/.test(p)), B.gets.slice(n0));
+    }
+    { // the grace: a live game past halfway with only its pre-game reading, opened from the list — the live check never starts its halftime look then
+      const held = [], live = id => (id === 502 ? { id, sport: 'nba', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 80, homeTeamScore: 77, dateTime: new Date(now - 1.6 * H).toISOString(), awayTeam: { key: 'LAL' }, homeTeam: { key: 'DEN' }, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' } : { id, sport: 'nba', status: 'scheduled', dateTime: new Date(now + 2 * H).toISOString(), awayTeam: { key: 'X' }, homeTeam: { key: 'Y' }, awayTeamScore: 0, homeTeamScore: 0 });
+      const C = setup({ 'pred:nba:502': rec('LAL', 'DEN', now - 1.6 * H), 'pred:nba:503': rec('NYK', 'MIA', now + 3 * H) }, live, (fn, ms) => { if (ms >= 2000) { held.push([ms, fn]); return 1; } return setTimeout(fn, Math.min(ms, 3)); });
+      await C.start(); C.S.browseTo('nba:502'); await tick(30);
+      const g = !!C.S.cur.grace; C.S.liveCheck(); await tick(60);
+      check('review: a live game opened from the list, its moment to Hold on screen — the live check starts no reading of it', g && !C.S.fgRuns.has('nba:502'), { grace: g, run: C.S.fgRuns.has('nba:502') });
+      C.S.browseTo('nba:503'); await tick(60);
+      check('review: …and paging on leaves nothing reading it', !C.S.fgRuns.has('nba:502'));
+    }
+    { // a phone's keyboard composes each word: the games list's search follows compositionend, as the find box does
+      const st = { settings: { minConf: 60, open: true, pinned: true }, 'pred:nba:501': rec('BOS', 'DAL', now + H), 'pred:nhl:503': { ...rec('TOR', 'MTL', now + H), sport: 'nhl' } };
+      const S = load(['mount', 'render', 'view', '~ui', 'glSeed'], st, { doc, setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 3)) });
+      S.mount(); S.view.open = true; S.view.glOpen = true; S.glSeed(); await tick(50); S.render();
+      const fire = (type, ev) => root0.ls.filter(([x]) => x === type).forEach(([, f]) => f(ev));
+      S.ui.glIn.dataset.gl = ''; for (const v of ['b', 'bo', 'bos']) { S.ui.glIn.value = v; fire('input', { target: S.ui.glIn, isComposing: true }); } fire('compositionend', { target: S.ui.glIn }); await tick(300);
+      check('review: the games list\'s search typed on a composing keyboard ("bos") narrows the list', S.view.glQ === 'bos' && /nba:501/.test(S.ui.gll.innerHTML) && !/nhl:503/.test(S.ui.gll.innerHTML), S.view.glQ);
+    }
+    { // each store read once a draw, however many background marks there are
+      const reads = {}, bg = {}; for (let i = 0; i < 300; i++) bg[`nba:${9000 + i}`] = { st: 'done', at: now - 1000, by: 'other' };
+      const raw = { settings: { minConf: 60, open: true }, bgRead: bg, 'pred:nba:501': rec('BOS', 'DAL', now + H) };
+      const st = new Proxy(raw, { get(x, k) { reads[k] = (reads[k] || 0) + 1; return x[k]; } });
+      const S = load(['glRows', 'glSeed'], st, { setTimeout: (f, ms) => setTimeout(f, Math.min(ms, 3)) });
+      S.glSeed(); await tick(50); for (const k of Object.keys(reads)) delete reads[k];
+      S.glRows('');
+      check('review: a draw of the list reads each store once (300 background marks)', (reads.bgRead || 0) <= 1 && (reads.fgReading || 0) <= 1 && (reads.gamesIdx || 0) <= 1, reads);
+    }
+  }
+
   // ============ 5. the version ============
   {
     const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');

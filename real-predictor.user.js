@@ -16464,7 +16464,7 @@ Answer with the JSON object described by the response format.`;
     glSig = ''; glListSig = ''; if (ui.glIn) ui.glIn.value = view.glQ || ''; // (1.49: the games list's field — drawn once, as the find box)
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
     root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); });
-    root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); });
+    root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); }); // (1.49 review: the games list's search too)
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
@@ -19554,7 +19554,7 @@ Answer with the JSON object described by the response format.`;
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
-    else if (cur.phase === 'ready') { const lr = listRun(cur.key); ui.body.innerHTML = `<div class="msg dim">${esc(lr ? `${LIST_TXT}${lr.claude ? '' : ' Predict reads it here instead.'}` : cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}${lr && lr.claude ? '' : '<button class="btn primary" data-act="refresh">Predict</button>'}<button class="btn" data-act="settings">⚙</button></div>`; }
+    else if (cur.phase === 'ready') { const lr = listRun(cur.key); const bh = !lr && cur.step === BG_HERE_TXT && bgHere(cur.key); ui.body.innerHTML = `<div class="msg dim">${esc(lr ? `${LIST_TXT}${lr.claude ? '' : ' Predict reads it here instead.'}` : bh && !BGQ.run.claude ? `${BG_HERE_TXT} Predict reads it here instead.` : cur.step || 'Ready.')}</div><div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cur.key && cur.step === HOLD_TXT ? '<button class="btn" data-act="hold">Resume</button>' : ''}${(lr && lr.claude) || (bh && BGQ.run.claude) ? '' : '<button class="btn primary" data-act="refresh">Predict</button>'}<button class="btn" data-act="settings">⚙</button></div>`; }
     else if (cur.data) { ui.body.innerHTML = predHtml(); findDrew = true; }
     else ui.body.innerHTML = cur.unseen && cur.unseen.path === location.pathname ? `<div class="msg dim">${unseenTxt()}</div>` : '<div class="msg dim">Waiting for the game…</div>';
     footTop();
@@ -20002,7 +20002,7 @@ Answer with the JSON object described by the response format.`;
     const target = cur.watch;
     if (!target) return;
     const my = ++runToken, myKey = cur.key;
-    if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src !== 'pick' && !(browse && browse.key === myKey && BGQ.run.claude)) bgAbort('opened'); // (1.49: one already with Claude, opened from the games list, is let finish — never paid for twice) // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's reading only once this run passed its checks — below, at fgMark)
+    if (BGQ.run && BGQ.run.key === myKey && BGQ.run.src !== 'pick' && !(browse && browse.key === myKey && (!force || BGQ.run.claude))) bgAbort('opened'); // (1.49: opened from the games list, the background's reading of it is let finish — waited for, never paid for twice; 1.49 review: also while it gathers (its row tapped stopped it — a learning or together reading lost); Predict / Refresh read it here only while it hasn't reached Claude) // (1.28: the game on screen wins — the background reading of it stops, and this run reads it; 1.33: a list's reading only once this run passed its checks — below, at fgMark)
     // (1.30) another game's reading still gathering is NOT stopped any more: it carries on off screen (the tray lists it, with Pause and
     // Cancel). Refresh / Predict of a game whose reading is under way here replaces that one — never two paid for.
     if (force) { const old = fgRuns.get(myKey); if (old && old.run) { old.run.replaced = true; try { old.run.ctl.abort(); } catch { /* it stops at its next read */ } } }
@@ -20111,7 +20111,7 @@ Answer with the JSON object described by the response format.`;
         if (had) { cur.phase = 'done'; render(); return; }
         cur.phase = 'ready'; cur.step = HOLD_TXT; render(); return;
       }
-      if (!force && (fgElse(myKey) || bgElse(myKey) || bgHere(myKey))) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too. 1.49: this tab's, opened from the games list)
+      if ((!force && (fgElse(myKey) || bgElse(myKey) || bgHere(myKey))) || (force && bgHere(myKey) && BGQ.run.claude)) { // (1.30: another tab is reading it — never a second reading paid for; this one shows it once saved. 1.43: its background reader too. 1.49: this tab's, opened from the games list)
         if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : bgHere(myKey) ? BG_HERE_TXT : BG_ELSE_TXT; }
         render(); fgWaitElse(myKey, ck); return;
       }
@@ -20779,7 +20779,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (busy || cur.phase === 'busy') { if (cur.phase === 'busy') render(); return; } // a read is under way (or one started while this was checking)
       if (endState(game, watch.sport)) { render(); return; } // regulation's clock has run out (0:00, "End 2nd", level before overtime): no automatic reading — the picks settle, or overtime is priced
-      const auto = o => { if (gameHeld(cur.key) || declinedHas(cur.key, o.reason ? 'update' : o.kind) || (setNow('liveAi') === false && latestRec(cur.preds))) { render(); return; } /* (1.40: ⚙'s in-game readings off — the first reading is the game's only one; the review: a live game with no reading still gets its first) */ /* (1.30: a game on hold is never read by itself) */ if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
+      const auto = o => { if (gameHeld(cur.key) || (cur.grace && cur.grace.key === cur.key && Date.now() < cur.grace.until) /* (1.49 review: the moment to Hold a game just opened — its own reading follows it; paging through live games never starts one) */ || declinedHas(cur.key, o.reason ? 'update' : o.kind) || (setNow('liveAi') === false && latestRec(cur.preds))) { render(); return; } /* (1.40: ⚙'s in-game readings off — the first reading is the game's only one; the review: a live game with no reading still gets its first) */ /* (1.30: a game on hold is never read by itself) */ if (Date.now() - lastAutoRun < 180000) { render(); return; } lastAutoRun = Date.now(); run(false, o); }; // never more than one automatic update every 3 minutes (1.28: and never one the user cancelled)
       const late = lateNoAuto(game, watch.sport); // (1.29: the last minutes, overtime — no automatic reading; the "can't read" notes below still run)
       if (!late && pastHalfway(game) && !realHalf(half) && !halfCovered(cur.preds)) { auto({ kind: 'half', rerun: !!half }); return; } // (1.29: not when a reading already covers the look — halfCovered)
       const base = rec;
@@ -20891,7 +20891,7 @@ Answer with the JSON object described by the response format.`;
   const bgElse = key => { const r = bgReadAll()[key]; if (!r || r.st !== 'reading' || r.by === TAB_ID) return false; if (Date.now() - (+r.at || 0) < BG_LEASE) return true; const l = bgLease(); return !!l && l.by === r.by && l.key === key && Date.now() - (+l.at || 0) < BG_LEASE; }; // (1.43 review: or that tab's lease on it, fresh)
   const BG_ELSE_TXT = 'This game is being read in the background in another tab of Real — the reading shows here once it is saved.';
   /** 1.49: this tab's background reader has the game with Claude already (a game opened from the games list is never read twice). */
-  const bgHere = key => !!BGQ.run && BGQ.run.key === key && BGQ.run.src !== 'pick' && !!BGQ.run.claude && !BGQ.run.ctl.signal.aborted;
+  const bgHere = key => !!BGQ.run && BGQ.run.key === key && BGQ.run.src !== 'pick' && !BGQ.run.ctl.signal.aborted && (!!BGQ.run.claude || (!!browse && browse.key === key)); // (1.49 review: shown from the list, waited for while it gathers too)
   const BG_HERE_TXT = 'This game is being read in the background — the reading shows here once it is saved.';
   /** (1.33 review) This tab's background reading of a game for a list (src 'pick'), or null; LIST_TXT says so on the game's 'ready' panel. */
   const listRun = key => (key && BGQ.run && BGQ.run.key === key && BGQ.run.src === 'pick' ? BGQ.run : null);
@@ -21752,12 +21752,13 @@ Answer with the JSON object described by the response format.`;
     setTimeout(step, 0);
   }
   /** The games being read now — this tab's runs and its background reader, another tab's panel or background reader: key → its label. */
-  function glReadingNow() {
-    const m = new Map(), ix = glRead()?.g || {};
+  function glReadingNow(ix = glRead()?.g || {}) {
+    const m = new Map();
     try { for (const x of fgRuns.values()) { const r = x.run; if (r && !r.ctl.signal.aborted && r.sport && r.id != null) m.set(`${r.sport}:${r.id}`, { lab: r.label || ix[`${r.sport}:${r.id}`]?.l || '', how: 'here' }); } } catch { /* none */ }
     try { const r = BGQ.run; if (r && !r.ctl.signal.aborted && r.key) m.set(r.key, { lab: r.label || ix[r.key]?.l || '', how: 'bg' }); } catch { /* none */ }
-    try { for (const k of Object.keys(fgMarks())) if (fgElse(k) && !m.has(k)) m.set(k, { lab: ix[k]?.l || '', how: 'tab' }); } catch { /* none */ }
-    try { for (const k of Object.keys(bgReadAll())) if (bgElse(k) && !m.has(k)) m.set(k, { lab: ix[k]?.l || '', how: 'tab' }); } catch { /* none */ }
+    const now = Date.now(); // (1.49 review: each store read once a draw — fgElse / bgElse read it again for every key)
+    try { for (const [k, e] of Object.entries(fgMarks())) if (e && e.by !== TAB_ID && now - (+e.at || 0) < BG_LEASE && !m.has(k)) m.set(k, { lab: ix[k]?.l || '', how: 'tab' }); } catch { /* none */ }
+    try { const all = bgReadAll(); let l; for (const [k, r] of Object.entries(all)) { if (!r || r.st !== 'reading' || r.by === TAB_ID || m.has(k)) continue; if (now - (+r.at || 0) >= BG_LEASE) { if (l === undefined) l = bgLease(); if (!(l && l.by === r.by && l.key === k && now - (+l.at || 0) < BG_LEASE)) continue; } m.set(k, { lab: ix[k]?.l || '', how: 'tab' }); } } catch { /* none */ }
     return m;
   }
   /** Words of a game for the search: its sport, both sides' keys (the label) and every name its readings know — accents and case off. */
@@ -21773,8 +21774,8 @@ Answer with the JSON object described by the response format.`;
   const GL_SECS = [['reading', 'Reading now'], ['live', 'Live'], ['next', 'Up next'], ['done', 'Results']];
   /** The list: the games read in the last days and the ones being read now, by section — being read, live (Real's own store tells, else
    *  the start and the sport's usual length), up next (soonest first), results (newest first; the last GL_RES_DAYS days unless searched). */
-  function glRows(q = '') {
-    const ix = glRead(), g = ix ? ix.g : {}, now = Date.now(), toks = glWords(q), reading = glReadingNow();
+  function glRows(q = '', ix = glRead()) {
+    const g = ix ? ix.g : {}, now = Date.now(), toks = glWords(q), reading = glReadingNow(g);
     let S = null; try { S = realGameStore(); } catch { S = null; }
     const out = [];
     for (const k of new Set([...Object.keys(g), ...reading.keys()])) {
@@ -21827,7 +21828,7 @@ Answer with the JSON object described by the response format.`;
       const b = ui && ui.gl; if (!b) return;
       const show = !!view.open && !view.settings && !view.record && !view.diag, ix = show ? glRead() : null;
       if (ix && ix.seeded !== GL_V) glSeed(); // (the first time: the games read before 1.49 come in, a few at a time)
-      const rows = show ? glRows(view.glQ || '') : [], any = show && (rows.length || (view.glQ || '').trim() || (ix && Object.keys(ix.g).length));
+      const rows = show ? glRows(view.glQ || '', ix) : [], any = show && (rows.length || (view.glQ || '').trim() || (ix && Object.keys(ix.g).length));
       const d = any ? '' : 'none'; if (b.style.display !== d) b.style.display = d;
       if (!any) return;
       const h = glHeadHtml(rows); if (h !== glSig) { glSig = h; ui.glh.innerHTML = h; }
