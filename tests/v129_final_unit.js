@@ -112,7 +112,8 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       check('…the moneyline level in the bottom 10th: its price as before (73.5%), its projection the Projections tab\'s Final (BOS +0.32, never +1.100)', Math.abs(st.p - 0.735) < 0.002 && Math.abs(st.nums.more - fin) < 0.01, { p: st.p, more: st.nums.more, fin }); }
     { const g = G(3, 3, 9, 'Bot 9th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, null]]) });
       const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, rec, g, []);
-      check('…in the 9th, where the game\'s outcomes would give another price than the moneyline\'s own, its projection stays its own (as before) — and, round 3, no band (its plain band is the inning\'s rest, which a level game never ends on)', !st.nums.spread && Math.abs(st.nums.more - 0.0667) < 0.001, { d: st.nums.spread && st.nums.spread.d, more: st.nums.more }); }
+      const cov = st.nums.spread && st.nums.spread.d === 'b' ? st.nums.spread.v.reduce((u, [d, q]) => u + (d > 0 ? q : 0), 0) : null;
+      check('…in the bottom of the 9th (1.43 — 1.29 kept the plain price there, which still gave the away side runs it can no longer score): the moneyline priced from the game\'s own outcomes, its band and projection from the very same (its cover chance is the price), never a margin of 0 in the band, xo', st.xo === true && cov != null && Math.abs(cov - st.p) < 0.002 && !st.nums.spread.v.some(([d]) => d === 0), { p: st.p, cov, more: st.nums.more, xo: st.xo }); }
     // round 2: by the state, never by two prices meeting — close projections make the game's outcomes give the plain price by chance at the
     // top of the 9th and at "End 9th" (the walk-off doesn't change who wins over a whole inning): the band and projection jumped half a run
     for (const pp of [{ away: 4.5, home: 4.4 }, { away: 4.2, home: 4.2 }]) {
@@ -121,7 +122,9 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
         const g = G(3, 3, 9, pn); Object.assign(S.cur, { game: g, livePeriods: rows(per) });
         const st = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, r2, g, []); return { pn, d: st.nums.spread && st.nums.spread.d, more: +st.nums.more.toFixed(4), p: +st.p.toFixed(4) };
       });
-      check(`…round 2: a level 9th, projected ${pp.away}-${pp.home}: the moneyline's band and projection the same every half-inning ("End 9th" too) — its own, never the game's outcomes in one half and its own in the next`, seen.every(x => x.d !== 'b' && x.more === seen[0].more && x.p === seen[0].p), seen);
+      // (1.43: by the state still — the top of the 9th and "End 9th" the moneyline's own price, the middle and bottom of the 9th the game's outcomes)
+      const [tp9, md9, bt9, en9] = seen;
+      check(`…round 2 (1.43): a level 9th, projected ${pp.away}-${pp.home}: by the state, never by two prices meeting — the top of the 9th and "End 9th" the moneyline's own (no band, one price and projection), the middle and the bottom of the 9th the game's outcomes (one price, band and projection)`, [tp9, en9].every(x => x.d !== 'b' && x.more === tp9.more && x.p === tp9.p) && [md9, bt9].every(x => x.d === 'b' && x.more === md9.more && x.p === md9.p), seen);
     }
     // round 3: the moneyline level in the 9th showed its plain band — the rest of the inning, which a level game is never decided by:
     // "likely BOS 0" (a second look projecting 3.6-3.6), "likely BOS −1 to 0" (4.6-4.4). No band there, every half-inning; its price and
@@ -133,8 +136,10 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
         const ml = tp('Moneyline', 'BOS', 'BOS'), st = S.trackPick(ml, false, r9, g, []), rl = tp('Run Line', 'BOS -1.5', 'BOS'), sr = S.trackPick(rl, false, r9, g, []);
         return { pn, card: txt(S.trackHtml(ml, false, r9, { ...st, done: null })).replace(/^.*Live:/, 'Live:'), band: !!st.nums.spread, p: +st.p.toFixed(4), more: +st.nums.more.toFixed(4), rl: !!(sr.nums && sr.nums.spread) };
       });
-      check(`…round 3: a level 9th (3-3), read at ${live.period} projecting ${pp.away}-${pp.home}: the moneyline shows no band any half-inning — never "likely BOS 0" — its price and projection the same every half-inning; the run line keeps its band`,
-        seen.every(x => !x.band && !/likely/.test(x.card) && x.p === seen[0].p && x.more === seen[0].more && x.rl), seen.map(x => `${x.pn}: ${x.card}${x.rl ? ' | run line banded' : ''}`));
+      const [tp9, md9, bt9, en9] = seen;
+      check(`…round 3 (1.43): a level 9th (3-3), read at ${live.period} projecting ${pp.away}-${pp.home}: never "likely BOS 0" — the top of the 9th and "End 9th" no band (their price and projection one), the middle and the bottom of the 9th the game's outcomes' band (one price and projection); the run line keeps its band`,
+        seen.every(x => !/likely BOS 0\b|likely BOS [−-]?\d+ to 0\b/.test(x.card) && x.rl) && [tp9, en9].every(x => !x.band && !/likely/.test(x.card) && x.p === tp9.p && x.more === tp9.more) && [md9, bt9].every(x => x.band && /likely BOS/.test(x.card) && x.p === md9.p && x.more === md9.more),
+        seen.map(x => `${x.pn}: ${x.card}${x.rl ? ' | run line banded' : ''}`));
     }
     { // a reading made in the top of the 10th, level, nothing scored since: its own view of the extra innings (xiView), which the plain price doesn't read
       const r3 = { ...rec, live: { away: 3, home: 3, period: 'Top 10th', pnum: 10 }, frac: 0.1111, fracRaw: 0.1111, pred: { ...rec.pred, projected_points: { away: 3.9, home: 4.3 }, period_points: [] } };
