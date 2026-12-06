@@ -1,5 +1,6 @@
 // 1.44 — the review's findings on the readings of the report after 1.42, each failing on the build before them (6cd146a): soccer's CARDS
-// BY SCORE & POSSESSION, LATE CHASE & COLLAPSE and SHOTS ON TARGET & SAVES, hockey's ONE-GOAL GAMES LATE and Real's all-zero box. Plain Node.
+// BY SCORE & POSSESSION, LATE CHASE & COLLAPSE and SHOTS ON TARGET & SAVES, hockey's ONE-GOAL GAMES LATE and Real's all-zero box, basketball's
+// ROTATION LATELY, HOT & COLD STARTS, FOULS & FREE THROWS, TURNOVER BATTLE & SLOW FOES and FIRST QUARTERS. Plain Node.
 const { load, check, done } = require('./_script');
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sec = (txt, name) => { const i = txt.indexOf('\n# ' + name); if (i < 0) return ''; const j = txt.indexOf('\n# ', i + 3); return txt.slice(i, j < 0 ? undefined : j); };
@@ -19,6 +20,12 @@ const mkD = (sport, o = {}) => { const metas = o.metas || [], of = t => metas.fi
     teamData: [{ team: T[A] }, { games: of(A) }, T[A], { team: T[H] }, { games: of(H) }, T[H]], teamFeeds: [{ games: of(A) }, { games: of(H) }], flow: o.flow || { sched: {}, perTeam: {}, sums: {} }, posts: { posts: [] }, postComments: [] }; };
 const asked = (d, pools = {}) => { const L = []; S.askedReadings(d, L, { tk, sport: d.game.sport, solo: false, game: d.game, pools }); return L.join('\n'); };
 const crashed = () => Object.values(S.diag.items || {}).filter(it => /crashed/i.test(it.kind)).map(it => it.detail);
+
+// a basketball timeline in flowSummary's shape from each side's points in the 16 steps of regulation (`mine` / `theirs` for side `tid`)
+const tlOf = (id, tid, home, mine, theirs, ago, o = {}) => { const cm = [[0, 0]]; for (let k = 0; k < 16; k++) cm.push([cm[k][0] + mine[k], cm[k][1] + theirs[k]]);
+  const tl = cm.map(x => (home ? [x[1], x[0]] : [x[0], x[1]])), fin = o.ot ? [tl[16][0] + o.ot[0], tl[16][1] + o.ot[1]] : tl[16];
+  return { a: home ? o.opp ?? 900 + id : tid, h: home ? tid : o.opp ?? 900 + id, t: days(ago), lab: o.ot ? ['1st', '2nd', '3rd', '4th', 'OT'] : ['1st', '2nd', '3rd', '4th'], cum: [0, 4, 8, 12, 16].map(k => tl[k]).concat(o.ot ? [fin] : []), fin, tl, ...(o.ot ? { fv: 1 } : {}) }; }; // (fv: a summary made since 1.25's regulation fix — an older one with an overtime stays out of the league pool)
+const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() => [f / 4, a / 4])); return [s.map(x => x[0]), s.map(x => x[1])]; }; // quarters → 16 steps
 const state = (d, pools = {}) => { const L = []; S.stateReadings(d, L, { tk, sport: d.game.sport, solo: false, game: d.game, pools }); return L.join('\n'); };
 
 (async () => {
@@ -111,6 +118,72 @@ const state = (d, pools = {}) => { const L = []; S.stateReadings(d, L, { tk, spo
     check('review: PENALTIES & POWER PLAYS — …no game of 0 penalty minutes (the game\'s total 18.0, newest first 18 ×5)', /LEC \(last 5 read in full\)/.test(pp) && /the game's total 18\.0/.test(pp) && !/newest first 0/.test(pp), pp.split('\n').filter(l => /LEC/.test(l)).join(' | '));
     check('review: HITS — …no game of 0 hits ("0 under 30")', /the game's total hits newest first 44, 44, 44, 44, 44 \(5 of 5 at 40\+, 0 under 30\)/.test(hi), hi.split('\n').filter(l => /newest first/.test(l)).join(' | '));
     check('review: BIG NIGHTS — …no game of 0 points (the last 5 read in full)', /its skaters' points in the last 5 read in full/.test(bn), bn.split('\n').filter(l => /points in the last/.test(l)).join(' | '));
+  }
+
+  // ===================================================================== basketball (the third part of the review)
+  {
+    // ROTATION LATELY: a game Real has no stats for is still a game played — no false break, no false "days since"
+    const rot = (ago, zeroAt) => { const deep = {}, metas = [];
+      const pl = (id, nm, o) => ({ teamId: A, playerId: id, player: { id, firstName: 'P', lastName: nm }, position: 'G', started: o.st ? 1 : 0, statValues: sv({ min: o.min, fg: o.fg, '3fg': '0/0', fts: '0/0', pts: o.pts, reb: 4 }) });
+      ago.forEach((a, i) => { const id = 200 + i, zero = a === zeroAt;
+        const rows = [1, 2, 3, 4, 5].map(k => pl(500 + k, String(k), zero ? { st: 1, min: 0, fg: '0/0', pts: 0 } : { st: 1, min: 32, fg: '5/10', pts: 12 }));
+        rows.push(pl(506, '6', zero ? { min: 0, fg: '0/0', pts: 0 } : { min: 15, fg: '2/5', pts: 4 }));
+        deep[id] = { gameBoxScore: { teamBoxScores: [{ teamId: A, statValues: sv({ fg: zero ? '0/0' : '27/55', to: zero ? 0 : 12, reb: zero ? 0 : 40 }) }, { teamId: 900 + id, statValues: sv({ fg: zero ? '0/0' : '30/60', to: zero ? 0 : 12, reb: zero ? 0 : 40 }) }] }, playerBoxScores: rows, metadata: {} };
+        metas.push(metaRow(id, A, false, 100, 95, a, 'nba')); });
+      return sec(asked(mkD('nba', { deep, metas })), 'ROTATION LATELY'); };
+    const r1 = rot([1, 8, 9, 10, 11, 12, 13, 14], 1);
+    check('review: ROTATION LATELY — its newest game an all-zero box (played a day ago): no "8 days since its last game", no false break', /# ROTATION LATELY/.test(r1) && !/TONIGHT: \d+ days since/.test(r1), r1.split('\n').slice(2).join(' | '));
+    const r2 = rot([1, 3, 5, 9, 13, 15, 17, 19], 9);
+    check('review: …an all-zero box mid-season: its 4-day gaps never read as "a break of 7+ days"', /# ROTATION LATELY/.test(r2) && !/after a break of 7\+ days/.test(r2), r2.split('\n').slice(2).join(' | '));
+    const r3 = rot([1, 2, 3, 12, 13, 14, 15, 16], -1);
+    check('review: …a real 9-day break is still found', /after a break of 7\+ days \(1\): 9 days off/.test(r3), r3.split('\n').slice(2).join(' | '));
+
+    // HOT & COLD STARTS: the share of the gap kept is measured against the 2nd halves after an ordinary 1st half — no carry is 0%, at 6 and 12 games
+    const arr = (h1, h2) => [h1 / 2, h1 / 2, h2 / 2, h2 / 2];
+    const summ = (id, hot) => ({ a: A, h: 900 + id, P: 4, ended: true, S: { a: { pts: arr(50, 50), fgm: arr(hot ? 22 : 18, 18), fga: arr(40, 40), tpm: arr(hot ? 9 : 5, 5), tpa: arr(14, 14) }, h: { pts: arr(50, 50), fgm: arr(18, 18), fga: arr(40, 40), tpm: arr(5, 5), tpa: arr(14, 14) } } });
+    for (const n of [6, 12]) { const pbp = {}; for (let i = 0; i < n; i++) pbp[300 + i] = summ(300 + i, i < 2);
+      const hc = sec(asked(mkD('nba', { extra: { pbp } })), 'HOT & COLD STARTS');
+      check(`review: HOT & COLD STARTS (${n} games) — a side whose 2nd halves never move keeps 0% of a hot 1st half's gap, from three and from the field`, /64% → 36% after the break \(0% of the gap kept/.test(hc) && /55% → 45% after the break \(0% of the gap kept/.test(hc), hc.split('\n').slice(2, 4).join(' | ')); }
+
+    // HOT & COLD and TURNOVER BATTLE live, nothing on file: no TONIGHT line on its own
+    const now = { a: A, h: H, P: 4, ended: false, S: { a: { pts: arr(60, 10), fgm: arr(24, 4), fga: arr(40, 8), tpm: arr(8, 1), tpa: arr(14, 3) }, h: { pts: arr(40, 10), fgm: arr(16, 4), fga: arr(40, 8), tpm: arr(3, 1), tpa: arr(14, 3) } } };
+    const st7 = { gameBoxScore: { periods: [], teamBoxScores: [{ teamId: A, statValues: sv({ to: 7 }) }, { teamId: H, statValues: sv({ to: 9 }) }] }, playerBoxScores: [{ teamId: A, playerId: 1, player: { id: 1, firstName: 'Ray', lastName: 'Allen' }, statValues: sv({ min: '20:00', pts: 18, fg: '7/9' }) }] };
+    const lt = asked(mkD('nba', { live: true, period: 3, periodName: '3rd', trm: 8, score: [80, 60], stats: st7, extra: { pbpNow: now } }));
+    check('review: HOT & COLD STARTS and TURNOVER BATTLE live with nothing on file — no section (never a TONIGHT line pointing at rows that aren\'t there)', !/# HOT & COLD STARTS/.test(lt) && !/# TURNOVER BATTLE/.test(lt));
+
+    // FOULS & FREE THROWS: its 10+ wins (26 of 32 from the line) and 10+ losses (12 of 16) each named — never filed under "otherwise"
+    { const deep = {}, metas = [];
+      for (let i = 0; i < 6; i++) { const id = 250 + i, won = i < 3, pr = (t, pid) => ({ teamId: t, playerId: pid, player: { id: pid, firstName: 'Q', lastName: String(pid) }, position: 'G', statValues: sv({ min: 30, fg: '5/10', pts: 12, pf: 4 }) });
+        deep[id] = { gameBoxScore: { teamBoxScores: [{ teamId: H, statValues: sv({ fg: '33/70', fts: won ? '26/32' : '12/16' }) }, { teamId: 900 + id, statValues: sv({ fg: '35/72', fts: '12/16' }) }] }, playerBoxScores: [pr(H, 650), pr(900 + id, 660)], metadata: {} };
+        metas.push(metaRow(id, H, true, won ? 110 : 90, won ? 98 : 102, i + 1, 'nba')); }
+      const fo = sec(asked(mkD('nba', { deep, metas })), 'FOULS & FREE THROWS FOR AND AGAINST');
+      check('review: FOULS & FREE THROWS — its wins by 10+ and its losses by 10+ each with their own free throws (26.0 of 32.0, 12.0 of 16.0)', /in its losses by 10\+ \(3\) 12\.0 made of 16\.0 tried, in its wins by 10\+ \(3\) 26\.0 made of 32\.0 tried/.test(fo), fo.split('\n').slice(2).join(' | '));
+      const R = String(load(['READING_SYSTEM'], {}).READING_SYSTEM);
+      check('review: …READING_SYSTEM never says the other side fouls late in this side\'s losses', !/losses by 10\+ \(the other side fouling late\)/.test(R) && /one-sided losses and wins \(10\+\)/.test(R)); }
+
+    // TURNOVER BATTLE: a box with no steals column says nothing of live-ball turnovers (never "0% were the other side's steals")
+    { const deep = {}, metas = [];
+      for (let i = 0; i < 8; i++) { const id = 200 + i, pr = (t, pid) => ({ teamId: t, playerId: pid, player: { id: pid, firstName: 'P', lastName: String(pid) }, position: 'G', statValues: sv({ min: 30, fg: '5/10', pts: 12 }) });
+        deep[id] = { gameBoxScore: { teamBoxScores: [{ teamId: A, statValues: sv({ fg: '33/70', to: 14 }) }, { teamId: 900 + id, statValues: sv({ fg: '35/72', to: 12 }) }] }, playerBoxScores: [pr(A, 501), pr(900 + id, 601)], metadata: {} };
+        metas.push(metaRow(id, A, false, 100, 95, i + 1, 'nba')); }
+      const t = sec(asked(mkD('nba', { deep, metas })), 'TURNOVER BATTLE & SLOW FOES');
+      check('review: TURNOVER BATTLE — no steals column: the turnover line, but no "% were the other side\'s steals" and no MATCHUP', /ATA \(last 8 read in full\): turnovers 14\.0 a game/.test(t) && !/were the other side's steals/.test(t) && !/^MATCHUP/m.test(t), t.split('\n').slice(2).join(' | ')); }
+
+    // TURNOVER BATTLE's slow foes: tonight's opponent measured as the rows measure each opponent (its games without this side)
+    { const metas = [], sums = {}; let sid = 7000;
+      for (let i = 0; i < 6; i++) { const opp = 901 + i; metas.push(metaRow(100 + i, A, false, 100, 95, i + 1, 'nba', opp));
+        for (let k = 0; k < 3; k++) { sums[sid] = { a: opp, h: 5000 + sid, t: days(20 + k), fin: [i < 3 ? 90 : 110, i < 3 ? 90 : 110], tl: [[0, 0]] }; sid++; } }
+      for (let k = 0; k < 4; k++) { sums[sid] = { a: H, h: 6000 + k, t: days(30 + k), fin: [90, 90], tl: [[0, 0]] }; sid++; }
+      for (let k = 0; k < 3; k++) { sums[sid] = { a: H, h: A, t: days(40 + k), fin: [125, 125], tl: [[0, 0]] }; sid++; }
+      const t = sec(asked(mkD('nba', { metas, flow: { sched: {}, perTeam: {}, sums } })), 'TURNOVER BATTLE & SLOW FOES');
+      check('review: …TONIGHT\'s opponent LEC\'s games without ATA total 180.0 — as slow as that third', /TONIGHT's opponent LEC's games total 180\.0 — as slow as that third/.test(t), t.split('\n').slice(2).join(' | ')); }
+
+    // FIRST QUARTERS: never behind after the 1st quarter — the wins when ahead still say "won"
+    { const sums = {}, per = { [A]: [], [H]: [] }, add = (id, parts, ago) => { const [m, t] = q4(parts); sums[id] = tlOf(id, A, false, m, t, ago); per[A].push(String(id)); };
+      for (let i = 1; i <= 4; i++) add(i + 40, [[30, 22], [25, 25], [25, 25], [25, 25]], i);
+      for (let i = 5; i <= 7; i++) add(i + 40, [[25, 25], [25, 30], [25, 25], [25, 25]], i);
+      const fq = sec(asked(mkD('nba', { flow: { sched: {}, perTeam: per, sums }, metas: Object.keys(sums).map((id, i) => metaRow(+id, A, false, 100, 100, i + 1, 'nba')) })), 'FIRST QUARTERS');
+      check('review: FIRST QUARTERS — never behind: "ahead after the 1st quarter it won 4 of 4", never a bare "ahead 4 of 4"', /on average · ahead after the 1st quarter it won 4 of 4/.test(fq) && !/, ahead 4 of 4/.test(fq), (fq.split('\n')[2] || '')); }
   }
 
   check('no reading section crashed anywhere in this test', !crashed().length, crashed());

@@ -43,8 +43,8 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
     oddsRead.clear();
     const fq = sec(asked(mkD('nba', { flow: { sched: {}, perTeam: per, sums }, metas: Object.keys(sums).map((id, i) => metaRow(+id, A, false, 100, 100, i + 1, 'nba')) })), 'FIRST QUARTERS');
     // ahead after the 1st: 1–4; behind: 5, 6, 7 (won only 5); level 8–10 · the 1st quarter (36·2 + 28·2 + 20 + 18·2 + 25·3)/10 = 25.9 against 24.1
-    check('FIRST QUARTERS (ATA): ahead in 4, level in 3, behind in 3 (6/10) · 25.9-24.1 · behind it still won 1 of 3, ahead 4 of 4',
-      /ATA \(last 10 minute by minute\): after the 1st quarter — ahead in 4, level in 3, behind in 3 \(behind or level in 6\/10\) · the 1st quarter 25\.9-24\.1 on average · behind after the 1st quarter it still won 1 of 3, ahead 4 of 4/.test(fq), fq.slice(0, 400));
+    check('FIRST QUARTERS (ATA): ahead in 4, level in 3, behind in 3 (6/10) · 25.9-24.1 · behind it still won 1 of 3, ahead it won 4 of 4',
+      /ATA \(last 10 minute by minute\): after the 1st quarter — ahead in 4, level in 3, behind in 3 \(behind or level in 6\/10\) · the 1st quarter 25\.9-24\.1 on average · behind after the 1st quarter it still won 1 of 3, ahead after the 1st quarter it won 4 of 4/.test(fq), fq.slice(0, 400));
     // its 1st quarter usually totals 50: fast (60) twice — regulation 210 against 240; slow (40) twice — 190 against 160; all ten 198.5
     check('…after a fast start (2) regulation 210.0 against 240.0 at four times the pace (-30.0) · after a slow one (2) 190.0 against 160.0 (+30.0) · its regulation total 198.5',
       /after a fast start \(2; the 1st quarter 12%\+ over its usual 50\.0\) regulation came to 210\.0, against 240\.0 at four times that pace \(-30\.0\) · after a slow one \(2; 12%\+ under\) regulation came to 190\.0, against 160\.0 at four times that pace \(\+30\.0\) · its regulation total 198\.5 \(last 10\)/.test(fq), fq);
@@ -121,7 +121,7 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
     check('…slow foes: against the slowest 2 (180.0) scored 120.0, the game 220.0 · against the rest (220.0): 100.0, 198.0',
       /ATA against the slowest 2 opponents it faced \(their games on file total 180\.0\): scored 120\.0, the game 220\.0 · against the rest \(220\.0\): 100\.0, 198\.0/.test(tb), tb);
     check('…clean, no odds field of the listed games read', clean(ro + ps + tb) && oddsRead.size === 0, [...oddsRead]);
-    check('…FOULS & FREE THROWS: ATA made 15+ free throws in 0/8 (no loss by 10+: no split)', /made 15\+ free throws in 0\/8$/m.test(sec(txt, 'FOULS & FREE THROWS FOR AND AGAINST')), sec(txt, 'FOULS & FREE THROWS FOR AND AGAINST'));
+    check('…FOULS & FREE THROWS: ATA made 15+ free throws in 0/8 · in its wins by 10+ (2) 6.0 made of 8.0 tried, within 9 (6) the same (no loss by 10+)', /made 15\+ free throws in 0\/8 · in its wins by 10\+ \(2\) 6\.0 made of 8\.0 tried, within 9 \(6\) 6\.0 made of 8\.0 tried$/m.test(sec(txt, 'FOULS & FREE THROWS FOR AND AGAINST')), sec(txt, 'FOULS & FREE THROWS FOR AND AGAINST'));
 
     // LEC (home), six games read in full: three losses by 12 with 18 of 24 from the line, three wins with 10 of 14; four players with 5 fouls
     // each, the other side's four with 4 (36 a game); rebounds 40 and 35; turnovers 13 (the other side's steals 9), its own steals 7
@@ -132,8 +132,8 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
       metasH.push(metaRow(id, H, true, lost ? 90 : 105, lost ? 102 : 95, i + 1, 'nba')); }
     const both = asked(mkD('nba', { deep: { ...deep, ...deepH }, metas: metas.concat(metasH), stats: { metadata: { details: [{ label: 'Referees: Scott Foster, Marc Davis' }] }, gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [] } }));
     const fo = sec(both, 'FOULS & FREE THROWS FOR AND AGAINST');
-    check('FOULS & FREE THROWS (deepened): LEC made 15+ free throws in 3/6 · in its losses by 10+ (3) 18.0 made of 24.0 tried, otherwise 10.0 of 14.0',
-      /made 15\+ free throws in 3\/6 · in its losses by 10\+ \(3\) 18\.0 made of 24\.0 tried, otherwise 10\.0 of 14\.0/.test(fo), fo);
+    check('FOULS & FREE THROWS (deepened): LEC made 15+ free throws in 3/6 · in its losses by 10+ (3) 18.0 made of 24.0 tried, in its wins by 10+ (3) 10.0 of 14.0 (no game within 9)',
+      /made 15\+ free throws in 3\/6 · in its losses by 10\+ \(3\) 18\.0 made of 24\.0 tried, in its wins by 10\+ \(3\) 10\.0 made of 14\.0 tried$/m.test(fo), fo);
     // the fouls of the games the named officials worked: Scott Foster the two with details — 36 each; all 14 games: ATA's eight 13.3 a game
     // (its own line above) and LEC's six 36 → (8·13.33 + 6·36)/14 = 23.0
     check('…"Tonight\'s officials (from Real): Scott Foster 36.0 in 2 (too few to lean on) · Marc Davis none on file — fouls a game … against 23.0 in all 14"',
@@ -159,8 +159,8 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
     const pbp = {}; for (let i = 0; i < 6; i++) pbp[300 + i] = summ(300 + i, i < 2);
     const players = [{ id: 501, teamId: A, firstName: 'Ray', lastName: 'Allen' }];
     const hc = sec(asked(mkD('nba', { extra: { pbp }, players })), 'HOT & COLD STARTS');
-    check('HOT & COLD STARTS (ATA): 1st halves 48% / 45%, 2nd halves 45% / 36% · from three 10+ above (2): 64% → 36% (-20% of the gap kept) · from the field 7+ above (2): 55% → 45% (-20%)',
-      /ATA \(last 6 play by play\): 1st halves 48% from the field, 45% from three · 2nd halves 45%, 36%/.test(hc) && /a 1st half from three 10\+ points above \(2\): 64% → 36% after the break \(-20% of the gap kept\)/.test(hc) && /from the field 7\+ points above \(2\): 55% → 45% after the break \(-20% of the gap kept\)/.test(hc), hc);
+    check('HOT & COLD STARTS (ATA): 1st halves 48% / 45%, 2nd halves 45% / 36% · from three 10+ above (2): 64% → 36% (0% of the gap kept — its 2nd halves are 36% / 45% after an ordinary 1st half too) · from the field 7+ above (2): 55% → 45% (0%)',
+      /ATA \(last 6 play by play\): 1st halves 48% from the field, 45% from three · 2nd halves 45%, 36%/.test(hc) && /a 1st half from three 10\+ points above \(2\): 64% → 36% after the break \(0% of the gap kept — against 36% after an ordinary 1st half\)/.test(hc) && /from the field 7\+ points above \(2\): 55% → 45% after the break \(0% of the gap kept — against 45% after an ordinary 1st half\)/.test(hc), hc);
     check('…hot 1st halves: Ray Allen 2× — his 2nd half then 3.0, in his other games 6.0', /hot 1st halves \(8\+ points on 60%\+\): Ray Allen 2× — his 2nd half then 3\.0, in his other games 6\.0/.test(hc), hc);
     // pbpSummary keeps each player's regulation halves: 2 + 3 in the 1st quarter, a miss in the 2nd, a free throw in the 3rd
     const play = (period, t, pts, pid, team) => ({ period, type: t, points: pts, primaryPlayerId: pid, teamId: team, timeRemainingMinutes: 5, timeRemainingSeconds: 0 });
