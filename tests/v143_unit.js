@@ -12,7 +12,15 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
 (async () => {
   // ── 1. the review and the overtime ───────────────────────────────────────────────────────────────────────────────────────────────
   {
-    const G0 = load(['GRADE_SYSTEM', 'regOnlyOf'], {});
+    const G0 = load(['GRADE_SYSTEM', 'regOnlyOf', 'REG_WORDS', 'pickTextOf'], {});
+    const regOnly = ['Total Points (Regulation)', 'Reg. Time Total Points', 'Total Goals (60 min)', 'Sixty-Minute Line', '3-Way Moneyline', 'Three-Way Result Draw', '1X2', 'Match Result: Draw', 'Moneyline: Draw', 'Result: Tie', 'Double Chance: COL or Draw',
+      'Total Points (not including OT)', 'Total Points (not incl. OT)', 'Total Points (ex. OT)', 'Total Points (OT excluded)', 'Total Goals (OT not included)', 'Total Points (excl. OT)', 'Total Goals without OT'];
+    const withOt = ['Total Points', 'Total Points (incl. OT)', 'Total Points including OT', 'Total (OT included)', 'Spread UCLA +2.5', 'Moneyline GONZ', '2nd Half Total Under 83.5', 'Margin UCLA by 0.5+ or GONZ by 2 or less', 'Team Total Over 3.5'];
+    check('1.43 re-review: REG_WORDS — every way a market names regulation, a draw, a tie, a double chance or no overtime is never taken over the review\'s result',
+      regOnly.every(t => G0.REG_WORDS.test(t)), regOnly.filter(t => !G0.REG_WORDS.test(t)));
+    check('…and the markets that count the overtime are (totals, incl. OT, spreads, moneylines, 2nd half, margins)', withOt.every(t => !G0.REG_WORDS.test(t)), withOt.filter(t => G0.REG_WORDS.test(t)));
+    const pr = { team_picks: [{ market: 'M1', pick: 'P1' }, { market: 'M2', pick: 'P2', alt_pick: 'A2' }], player_props: [{ market: 'Points', pick: 'over', alt_line: 'Over 19.5' }] };
+    check('pickTextOf: T2 / t2a / P1A by their ref, nothing for W, T0, T9', /M2 P2/.test(G0.pickTextOf(pr, 'T2')) && /A2/.test(G0.pickTextOf(pr, 't2a')) && /Over 19\.5/.test(G0.pickTextOf(pr, 'P1A')) && ['W', 'T0', 'T9', null].every(r => G0.pickTextOf(pr, r) === ''));
     check('GRADE_SYSTEM: overtime counts for every whole-game market, and for a 2nd-half, 4th-quarter or rest-of-the-game market in basketball and football; regulation-only markets and hockey / baseball parts without it; soccer the 90 minutes',
       /- Overtime \(the FINAL line/.test(G0.GRADE_SYSTEM) && /In basketball and football a 2nd-half, 4th-quarter or rest-of-the-game market counts it too/.test(G0.GRADE_SYSTEM) && /regulation, 60 minutes, 3-way or 1X2/.test(G0.GRADE_SYSTEM) && /Soccer: 90 minutes and added time/.test(G0.GRADE_SYSTEM));
     const per = (rows) => rows.map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
@@ -100,6 +108,8 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     const flip = await run({ away: 17, home: 20 }, { id: 5, sport: 'nfl', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 7, timeRemainingSeconds: 30, awayTeamScore: 21, homeTeamScore: 17, awayTeamId: 1, homeTeamId: 2 }, null, 'nfl', 'UCLA');
     check('1.43 review: …the raise put GONZ (away) ahead of UCLA, whom Claude had winning at 60% — the winner follows the projection (GONZ, its chance from the projected score, 50–99), Claude\'s kept in below_score; the projected score agrees with it',
       flip.pred.winner.team === 'GONZ' && flip.pred.winner.win_probability >= 50 && flip.pred.winner.win_probability <= 99 && flip.pred.below_score?.winner?.team === 'UCLA' && flip.pred.below_score?.winner?.win_probability === 60 && /^GONZ \d+ - UCLA 20$/.test(flip.pred.winner.projected_score), [flip.pred.winner, flip.pred.below_score]);
+    const soc = await run({ away: 0.9, home: 1.1 }, { id: 3, sport: 'soccer', status: 'inprogress', period: 2, periodName: '2nd half', timeRemainingMinutes: 80, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2 }, null, 'soccer', 'UCLA');
+    check('1.43 re-review: soccer — a raise that puts the other side a fraction of a goal ahead (1-1 at 80\') never makes it the winner (the 3-way result: a draw ~78%): Claude\'s winner kept', soc.pred.winner.team === 'UCLA' && soc.pred.winner.win_probability === 60 && !soc.pred.below_score?.winner, [soc.pred.projected_points, soc.pred.winner]);
     const kept = await run({ away: 71, home: 80 }, ot);
     check('…a raise that leaves the projected leader where Claude had it keeps Claude\'s winner and chance', kept.pred.winner.team === 'GONZ' && kept.pred.winner.win_probability === 60 && !kept.pred.below_score?.winner, [kept.pred.projected_points, kept.pred.winner]);
     const et = await run({ away: 1.9, home: 1.2 }, { id: 3, sport: 'soccer', status: 'inprogress', period: 3, periodName: '1st ET', timeRemainingMinutes: 100, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2 }, null, 'soccer');

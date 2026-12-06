@@ -8628,10 +8628,12 @@ Answer with the JSON object described by the response format.`;
         // (1.43 review: the raise can put the other side ahead — NFL 21-17, Claude's DAL 17 – NYG 20 with NYG to win: DAL 29.3 – NYG 20 —
         //  then the winner follows the projection, its chance from the projected score as tableCheck reads it (marginChance), Claude's kept)
         const w = reading.winner, ws = w && kA && kH ? sideIn(String(w.team || ''), plan.names) : null, lead = na > nh ? 'a' : nh > na ? 'h' : null;
-        if (w && ws && lead && ws !== lead) {
-          const q = marginChance(lead, na, nh, sport, g0);
+        //  (1.43 re-review: only when the new leader is likelier than not to win — never soccer, whose winner is the 3-way result: a 0.05-goal
+        //  lead at 1-1 is a draw ~78% of the time)
+        const q = w && ws && lead && ws !== lead && sport !== 'soccer' ? marginChance(lead, na, nh, sport, g0) : null;
+        if (Number.isFinite(q) && q >= 0.5) {
           reading.below_score.winner = { team: w.team, win_probability: w.win_probability };
-          w.team = lead === 'a' ? kA : kH; if (Number.isFinite(q)) w.win_probability = Math.max(50, Math.min(99, Math.round(100 * q)));
+          w.team = lead === 'a' ? kA : kH; w.win_probability = Math.max(50, Math.min(99, Math.round(100 * q)));
         }
         if (w && kA && kH && sport !== 'soccer') w.projected_score = `${kA} ${Math.round(na)} - ${kH} ${Math.round(nh)}`;
       }
@@ -9011,7 +9013,9 @@ Answer with the JSON object described by the response format.`;
    *  to tell a review that left out the overtime: what the script settles on this copy is what such a review would say. */
   /** (1.43 review) a market that names regulation in any words — the tracker reads only "regulation", "60 min", 3-way / 1X2 as such, so
    *  Real's box (as the tracker settles it) can be the wrong one there: never taken over the review's */
-  const REG_WORDS = /\breg(?:ulation)?\b|regular[- ]?time|\b(?:60|90)[- ]?min|\b3[- ]?way\b|\b1x2\b|\bexcl(?:\.|uding|udes?)?\b|\b(?:no|without|w\/o|before|excluding)\s+(?:ot|overtime|extra)/i;
+  //  (1.43 re-review: a draw, a tie or a double chance exists only in regulation — "Match Result: Draw", "Moneyline: Draw", "Three-way:
+  //  COL or Draw", "Double Chance" were read by the tracker as whole-game bets; and "not including OT", "ex. OT", "OT excluded", sixty minutes)
+  const REG_WORDS = /\breg(?:ulation)?\b|regular[- ]?time|\b(?:60|90|sixty|ninety)[- ]?min|\b(?:3|three)[- ]?way\b|\b1x2\b|\bdraws?\b|\bties?\b|\btied\b|double[- ]?chance|\bexcl(?:\.|uding|udes?)?\b|\bexc?\.?\s*(?:ot|overtime)\b|\bnot\s+(?:incl(?:\.|uding|udes?)?|counting|count)\b|\b(?:ot|overtime)\s+(?:excluded|not\s+(?:included|counted))\b|\b(?:no|without|w\/o|before|excluding)\s+(?:ot|overtime|extra)/i;
   /** The words of a reading's pick by its review ref — T3 / P2 (an "A" after it is its safer line) — or ''. */
   const pickTextOf = (pred, ref) => { const m = /^([TP])(\d+)(A?)$/.exec(String(ref || '').toUpperCase().trim()); if (!m) return ''; const t = (m[1] === 'T' ? pred?.team_picks : pred?.player_props)?.[+m[2] - 1]; return t && typeof t === 'object' ? `${t.market || ''} ${t.pick || ''} ${m[3] ? t.alt_pick || t.alt_line || '' : ''}` : ''; };
   function regOnlyOf(game, stats, sport) {
