@@ -7467,7 +7467,7 @@ The crowd: a pick's confidence is your chance from the reading, never the crowd'
 - against: for every pick, the strongest specific argument against it (one sentence, with numbers). Keep the pick only if it survives; its confidence must already account for it.
 - risk and risk_clear: for every pick, the ONE thing most likely to beat it, taken from the reading — its risks and key factors, its score by part, team numbers and player lines — starting with the name of the reading it comes from ("FOUL TROUBLE RIGHT NOW: Allen sits with his 4th foul"); risk_clear = your chance (0–100) that it does NOT happen. It is about the main line (the safer line faces the same risk with more room). The panel shows it folded on the pick's card (opened with a click), and follows it live.
 - SHORT STRETCHES: a single quarter, period or inning is short — one run decides it. Its confidence must allow for that: it needs a clearer edge than the half or the game to earn the same number, and where the reading supports both, prefer the half or the game. Graded results for these are kept apart ("quarter / period") and the track record says how they do.
-- NEAR LINES: a line within one of its own projection, on something counted one at a time — a side's goals or runs (Under 1.5 on a projected 1.3), a player's goals, shots or hits, a team's cards — is decided by a single goal, run or count either way. Its confidence is never above what its projection supports: if the reading has more behind it, that belongs in the projection itself. Such a pick needs the projection well clear of the line to be confident; the panel holds near lines to their projection's own price, with how that number has run against Real's final box.
+- NEAR LINES: a line less than one from its own projection, on something counted one at a time — a side's goals or runs (Under 1.5 on a projected 1.3), a player's goals, shots or hits, a team's cards — is decided by a single goal, run or count either way. Its confidence is never above what its projection supports: if the reading has more behind it, that belongs in the projection itself. Such a pick needs the projection well clear of the line to be confident; the panel holds near lines to their projection's own price, with how that number has run against Real's final box.
 - If a track record is given, fix the calibration and biases it lists — including where it says the reading's score by part, team numbers or yes/no chances have run high or low: shade the picks priced from that table the same way.
 - Reasons: short and data-based (projection and range, hit rate, matchup, role). Never mention odds or prices. Never put a live or "now" percentage in a reason, against or risk — the live chances listed below are for you only; the panel shows your confidence. Describe a player by the position Real lists for him (LAST GAMES shows it, e.g. 'USI G'); never infer a position from his numbers or size.
 Answer with the JSON object described by the response format.`;
@@ -8060,14 +8060,14 @@ Answer with the JSON object described by the response format.`;
     return pred;
   }
   /* 1.46 — near lines (the user, after TOR @ GEN 2-2: "the close under team total lines shouldnt be high percentages unless it is backed by
-   * heavy info cause it can always be just 1 net goal and it loses it"). A line within NEAR_GAP of its own projection, on a number counted
+   * heavy info cause it can always be just 1 net goal and it loses it"). A line less than NEAR_GAP from its own projection, on a number counted
    * one at a time and no higher than NEAR_MAX — a side's goals or runs, the game's, a player's goals, shots, hits, a team's cards — is
    * decided by a single event either way. Its confidence is held to what its projection supports (supportOf, at the reading's moment —
    * priceCheck leaves a score pick 15 points of room), and that price first takes the projection's own measured bias where the learner has
    * one: how far that number has run above or below Real's final box on the graded games (L.projErr for a player's count, a side's score
    * from L.score; NEAR_N graded games at least, shrunk by NEAR_K) — only ever lowering. The reading's projection already holds whatever
    * the briefing knew: a confidence above it is Claude disagreeing with its own number. */
-  const NEAR_GAP = 1, NEAR_MAX = 6.5, NEAR_N = 30, NEAR_K = 30;
+  const NEAR_GAP = 1, NEAR_MAX = 6.5, NEAR_N = 30, NEAR_K = 30; // (strictly under a whole one: Under 3.5 on a projected 2.5 has a goal and a half of room — not near)
   const NEAR_SCORE = new Set(['soccer', 'nhl', 'mlb', 'ncaabb']); // (one goal or run decides a side's total there; a basket doesn't)
   /** the chance a count that has `have` and is projected to add `m` more ends over (or under) line L — independent events (Poisson) */
   function poisLine(m, have, L, over) {
@@ -8088,7 +8088,7 @@ Answer with the JSON object described by the response format.`;
     if (isProp) {
       if (!COUNT_STAT.test(mk0) || /\+|&|\band\b/i.test(mk0.replace(/\(.*?\)/g, ''))) return null; // (a combined count is several numbers)
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt), pr = num(t.projection);
-      if (!Number.isFinite(L) || !Number.isFinite(pr) || L < 0 || pr < 0 || L > NEAR_MAX || Math.abs(L - pr) > NEAR_GAP) return null;
+      if (!Number.isFinite(L) || !Number.isFinite(pr) || L < 0 || pr < 0 || L > NEAR_MAX || Math.abs(L - pr) >= NEAR_GAP) return null;
       return { kind: 'prop', L, over, proj: pr, have: Number.isFinite(num(t.at0)) ? num(t.at0) : 0, whole: true, game: false, keys: nearKeys(mk0) };
     }
     const pick = String((alt ? t.alt_pick : t.pick) || ''), ov = /\bover\b|^o\s?\d/i.test(pick) || rungLine(pick) != null, un = /\bunder\b|^u\s?\d/i.test(pick);
@@ -8102,7 +8102,7 @@ Answer with the JSON object described by the response format.`;
     const tm = teamOf(t, names), side = tm !== undefined ? tm : sideIn(mk0, names) || null, whole = !PART_TOKENS.test(mk) && !/regulation|60 ?min|90 ?min|extra/.test(mk);
     let pr = num(t.projection);
     if (!Number.isFinite(pr) && !cnt && whole) { const pp = pred?.projected_points; pr = side === 'a' ? num(pp?.away) : side === 'h' ? num(pp?.home) : num(pp?.away) + num(pp?.home); }
-    if (!Number.isFinite(pr) || pr < 0 || Math.abs(L - pr) > NEAR_GAP) return null;
+    if (!Number.isFinite(pr) || pr < 0 || Math.abs(L - pr) >= NEAR_GAP) return null;
     const have = cnt ? (Number.isFinite(num(t.at0)) ? num(t.at0) : 0) : live && whole ? (side === 'a' ? +live.away || 0 : side === 'h' ? +live.home || 0 : (+live.away || 0) + (+live.home || 0)) : 0;
     return { kind: cnt ? 'team' : 'score', L, over: ov, proj: pr, have, whole, game: !side, keys: [] };
   }
@@ -15526,7 +15526,7 @@ Answer with the JSON object described by the response format.`;
   /** "your 6-12 pick" / "your pre-game pick" — a flip saved by 1.21 knows the reading it goes against; older ones only the slot. */
   const flipWho = f => (f?.made ? (/^\d/.test(f.made) ? `${f.made}` : f.made) : slotWord(f?.slot));
   /** "Lowered from 66% — the projection, the score and the clock support about 60%" / "Capped at 88% — it still needs a goal". */
-  const cutTxt = t => { const x = t.promoted ? t.alt_cut : t.cut; return !x ? '' : x.why === 'next' ? `<b>Lowered from ${x.from}%</b> — a next line: ${x.d > 1 ? `${x.d} lines of it have` : 'a line of it has'} won, so it is priced from what is still to come${x.sup != null ? ` — ${NEXT_CUT * (+x.d || 1)} under the ${x.sup}% the projection supports` : ''} · ` : x.why === 'near' ? `<b>Lowered from ${x.from}%</b> — a line within one of its own projection: a single goal, run or count more (or less) decides it, so it is held to the ${x.sup}% the projection supports${x.b != null ? ` (taking in how that number has run ${x.b > 0 ? 'above' : 'below'} Real's final box — ${Math.abs(+x.b).toFixed(2)} on average over ${x.bn} graded games)` : ''} · ` : x.why === 'goal' ? `<b>Capped at ${Math.round(GOAL_CAP * 100)}%</b> (was ${x.from}%) — it still needs a goal, and a goal is never a sure thing · ` : `<b>Lowered from ${x.from}%</b> — the projection, the score and the clock support about ${x.sup}% · `; };
+  const cutTxt = t => { const x = t.promoted ? t.alt_cut : t.cut; return !x ? '' : x.why === 'next' ? `<b>Lowered from ${x.from}%</b> — a next line: ${x.d > 1 ? `${x.d} lines of it have` : 'a line of it has'} won, so it is priced from what is still to come${x.sup != null ? ` — ${NEXT_CUT * (+x.d || 1)} under the ${x.sup}% the projection supports` : ''} · ` : x.why === 'near' ? `<b>Lowered from ${x.from}%</b> — a line less than one from its own projection: a single goal, run or count more (or less) decides it, so it is held to the ${x.sup}% the projection supports${x.b != null ? ` (taking in how that number has run ${x.b > 0 ? 'above' : 'below'} Real's final box — ${Math.abs(+x.b).toFixed(2)} on average over ${x.bn} graded games)` : ''} · ` : x.why === 'goal' ? `<b>Capped at ${Math.round(GOAL_CAP * 100)}%</b> (was ${x.from}%) — it still needs a goal, and a goal is never a sure thing · ` : `<b>Lowered from ${x.from}%</b> — the projection, the score and the clock support about ${x.sup}% · `; };
   /** A shown pick that takes the other side of one from an earlier reading says so. */
   const flipTxt = t => { const f = t.promoted ? t.alt_flip : t.flip; return f ? `<div class="why flip"><b>Goes against your ${flipWho(f)} pick ${esc(ky(f.vs))}</b> (${f.conf}% then). Shown because the numbers clear it by a margin (about ${f.sup}%, and a switch needs ${FLIP_MIN}%+) — the earlier pick stays tracked below.</div>` : ''; };
   /** Picks left out because they take the other side of an earlier pick without a clear margin — listed, so nothing is hidden. */

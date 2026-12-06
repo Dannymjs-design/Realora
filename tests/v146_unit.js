@@ -170,7 +170,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     const support = (t, p, a) => S.supportOf(t, p, a, rec, game, null);
     const gen = { market: 'GEN Team Total', pick: 'Under 1.5', team: 'GEN', counts: 'score', projection: 1.3, confidence: 72, reason: 'r', against: 'a' };
     const far = { market: 'Total Goals', pick: 'Under 4.5', team: 'game', counts: 'score', projection: 2.8, confidence: 86, reason: 'r', against: 'a' };
-    const near2 = { market: 'TOR Team Total', pick: 'Over 0.5', team: 'TOR', counts: 'score', projection: 1.5, confidence: 70, reason: 'r', against: 'a' };
+    const near2 = { market: 'TOR Team Total', pick: 'Over 0.5', team: 'TOR', counts: 'score', projection: 1.2, confidence: 69, reason: 'r', against: 'a' };
     const msg = { player: 'Messias', team: 'GEN', market: 'Goals', line: '0.5', pick: 'under', projection: 0.25, confidence: 90 };
     const pts = { player: 'X', team: 'TOR', market: 'Points', line: '0.5', pick: 'under', projection: 0.3, confidence: 99 };
     pred.team_picks = [gen, far, near2]; pred.player_props = [msg];
@@ -178,9 +178,10 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     check('GEN Team Total Under 1.5 on a projected 1.3 is a near line (one goal decides it)', !!S.nearLine(gen, false, false, 'soccer', pred, names, null) && !S.nearLine(far, false, false, 'soccer', pred, names, null), S.nearLine(gen, false, false, 'soccer', pred, names, null));
     S.nearCheck(pred, 'soccer', support, S.getLearn('soccer'), { names });
     check('…Claude\'s 72% comes down to what the projection supports (priceCheck leaves a score pick 15 points of room)', gen.confidence === Math.round(s0) && gen.cut?.why === 'near' && gen.cut.from === 72, { conf: gen.confidence, sup: s0, cut: gen.cut });
-    check('…the card says why, in words (no odds)', /within one of its own projection/.test(S.cutTxt(gen)) && /held to the \d+% the projection supports/.test(S.cutTxt(gen)), S.cutTxt(gen));
+    check('…the card says why, in words (no odds)', /less than one from its own projection/.test(S.cutTxt(gen)) && /held to the \d+% the projection supports/.test(S.cutTxt(gen)), S.cutTxt(gen));
     check('a far line (Under 4.5 on 2.8) is left to the price check', far.confidence === 86 && !far.cut);
-    check('a near line at or under its projection\'s price is left as it is (never raised)', near2.confidence === 70 && !near2.cut, { conf: near2.confidence, sup: support(near2, false, false) });
+    check('a line exactly one from its projection (Under 3.5 on 2.5: a goal and a half of room) is not near', !S.nearLine({ ...far, pick: 'Under 3.5', projection: 2.5 }, false, false, 'soccer', pred, names, null));
+    check('a near line at or under its projection\'s price is left as it is (never raised)', near2.confidence === 69 && !near2.cut && support(near2, false, false) > 69 && !!S.nearLine(near2, false, false, 'soccer', pred, names, null), { conf: near2.confidence, sup: support(near2, false, false) });
     check('a player\'s Under 0.5 goals on a projected 0.25 is a near line too (one goal beats it), held to its Poisson price', msg.cut?.why === 'near' && msg.confidence === Math.round(100 * Math.exp(-0.25)), { conf: msg.confidence });
     check('a combined count or a part-of-game score line: never a near line by mistake', !S.nearLine({ ...msg, market: 'Shots + Shots on Target' }, true, false, 'soccer', pred, names, null) && !S.nearLine({ market: 'TOR Handicap', pick: 'TOR +0.5', counts: 'score', projection: 0.2 }, false, false, 'soccer', pred, names, null));
     check('basketball\'s points are not counted one at a time for a side\'s total: no near line there', !S.nearLine({ market: 'BOS Team Total', pick: 'Under 110.5', team: 'BOS', counts: 'score', projection: 110 }, false, false, 'nba', pred, { a: ['BOS'], h: ['NYK'] }, null) && S.nearLine(pts, true, false, 'nba', pred, names, null) === null);
@@ -198,7 +199,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     const few = S.getLearn('soccer'); few.projErr.pre.GOAL.n = 20; S.learnSave('soccer', few);
     check('under 30 graded, no measured bias (the projection\'s own price only)', S.nearBias(S.getLearn('soccer'), nl) === null);
     check('poisLine: Under 1.5 on 1.3 = e^−1.3 × 2.3; Over 0.5 = 1 − e^−m; with 1 in, Under 1.5 needs no more', Math.abs(S.poisLine(1.3, 0, 1.5, false) - Math.exp(-1.3) * 2.3) < 1e-12 && Math.abs(S.poisLine(0.4, 0, 0.5, true) - (1 - Math.exp(-0.4))) < 1e-12 && Math.abs(S.poisLine(0.5, 1, 1.5, false) - Math.exp(-0.5)) < 1e-12);
-    check('PICKS_SYSTEM tells the picks step the same rule', /- NEAR LINES: a line within one of its own projection/.test(S.PICKS_SYSTEM) && /never above what its projection supports/.test(S.PICKS_SYSTEM));
+    check('PICKS_SYSTEM tells the picks step the same rule', /- NEAR LINES: a line less than one from its own projection/.test(S.PICKS_SYSTEM) && /never above what its projection supports/.test(S.PICKS_SYSTEM));
   }
 
   // ── 7. the panel's own lines corrected by their own record ───────────────────────────────────────────────────────────────────────
