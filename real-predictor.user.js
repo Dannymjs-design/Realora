@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.47.0
+// @version      1.48.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. Pin the panel to keep it on screen. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -11770,7 +11770,7 @@ Answer with the JSON object described by the response format.`;
     input, select { width: 100%; box-sizing: border-box; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; font: inherit; margin: 4px 0 10px; outline: none; }
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
     .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
-    .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; }
+    .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; } .find .fc button { flex: none; white-space: nowrap; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
 .btn.on { border-color: var(--acc2); color: var(--acc); }
 .btn:disabled { opacity: .45; cursor: default; }
@@ -14465,6 +14465,7 @@ Answer with the JSON object described by the response format.`;
       const wk = `${cur.watch.sport}:${cur.watch.id}`;
       if (bridge.on) { if (bridge.watching !== wk) { toPage({ t: 'watch', sport: cur.watch.sport, id: cur.watch.id }); bridge.watching = wk; storeSeen.last = ''; } }
       else { const fn = realGameStore(); if (fn) storeGame(fn(cur.watch.sport, cur.watch.id)); }
+      boxFastTick(); // (1.48: Real's box every 20 s while you watch the game in play — a card, a tackle, a rebound sooner)
       if (storeAlive() || periodLeft(cur.game, cur.sport) == null || !ui?.body?.querySelector('.lt[data-t="1"]')) return;
       if (clockReading || Date.now() - lastClockRead < CLOCK_READ_MS || Date.now() - lastLiveCheck < 10000 || !canRead() || Date.now() - clientOff < 60000 || cur.phase === 'busy' || staleFor() > 0 || pausedFor() > 0) return;
       lastClockRead = Date.now(); clockReading = true;
@@ -15132,7 +15133,7 @@ Answer with the JSON object described by the response format.`;
     tickRaf = 0;
     if (!ui || !ui.body || !view.open || document.hidden || !cur.game || !isLive(cur.game)) return;
     const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = ui.body.querySelectorAll('.gclk');
-    if (!els.length && !hc.length) { lbShown = null; lbTick(); return; }
+    if (!els.length && !hc.length) { lbShown = null; lbTick(); sgpTick(); return; }
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
     if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
     if (c) extUseNote(c); popClock = c; const stp = !!(c && c.stopped), whose = c ? clockWho(c) : ''; // (1.29: a stopped clock is dimmed; the LIVE clock's title says whose it is)
@@ -15154,7 +15155,7 @@ Answer with the JSON object described by the response format.`;
       if (kid.lp) { const t = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(pv)}` : pv.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 3); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } } // (data-d: the decimals — the picks' lines 3, the Projections tab's 1)
     }
     tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
-    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); // (1.34: the Live board's chances, re-priced at the clock shown — once a second)
+    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); // (1.34: the Live board's chances, re-priced at the clock shown — once a second; 1.48: the combos' every 2 s)
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
     for (const el of hc) { const own = stp ? `clock stopped — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
     if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); // (1.34 review: a re-draw lbTick started this frame has scheduled one already — startTick — never two loops)
@@ -16109,6 +16110,11 @@ Answer with the JSON object described by the response format.`;
   const RES_WORD = { win: 'won', loss: 'lost', push: 'a push', void: 'void' };
   /** 1.30 — the Results tab of a reading settled from Real's final box, its review still to come: its record at the bar, the final, and
    *  every pick the panel showed with how it finished (a line the box can't tell waits for the review). */
+  /** (1.48 — the user: "on results page dont show live by the box section, it makes confusion") The Results page shows a record from
+   *  Real's final box ahead of Claude's review only for a reading made before the game: an in-game reading's (Live, Halftime, 2nd half,
+   *  a First look made in-game) waits for its review — its button in the strip says so, nothing "by the box". The settle round, the results
+   *  notice, the board, my slip and the games list read `settled` as before. */
+  const boxShown = x => !!(x && !x.graded && x.settled && !x.live);
   function settledHtml(r, se, TP, PP) {
     const icon = { won: '<span class="res win">✓</span>', lost: '<span class="res loss">✗</span>', push: '<span class="res push">=</span>', void: '<span class="res void">–</span>' }, names = namesOf(r);
     const by = new Map((se.picks || []).map(x => [x.ref, x.done])), rows = [];
@@ -16150,7 +16156,7 @@ Answer with the JSON object described by the response format.`;
     if (!sls.length) return '';
     return `<div class="sw rstrip">${sls.map(sl => { const x = P[sl], g = x.graded && !x.graded.void ? x.graded : null;
       const tip = x.live ? `made at ${x.live.away}-${x.live.home}${x.live.period ? ' ' + partName(x.live.period, x.sport || cur.sport) : ''}` : 'made before the game';
-      const se = !g && !x.graded && x.settled ? x.settled : null; // (1.30: settled from Real's final box, the review to come)
+      const se = !g && boxShown(x) ? x.settled : null; // (1.30: settled from Real's final box, the review to come — 1.48: a reading made before the game only)
       return `<button data-which="${sl}" class="${x === r ? 'on' : ''}" title="${esc(tip)}">${esc(slotName(sl))} ${g ? `<b>${esc(recOf(g))}</b>` : se ? `<b>${se.shown.w}-${se.shown.l}</b> <span class="dim">by the box</span>` : `<span class="dim">${esc(reviewShort(x))}</span>`}</button>`; }).join('')}</div>`;
   }
   /** Which watch-list heading a reading gets: its coin flips are rechecked by the halftime look only when it is the reading that look
@@ -16440,6 +16446,8 @@ Answer with the JSON object described by the response format.`;
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
     root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); });
     root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); });
+    // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
+    if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
     { const fieldKeys = e => { const f = e.target; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName || '')) e.stopPropagation(); }; root.addEventListener('keydown', fieldKeys); root.addEventListener('keyup', fieldKeys); } /* field keys: stopPropagation only */
     ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
@@ -17623,11 +17631,15 @@ Answer with the JSON object described by the response format.`;
    *  other, none at SGP_SURE+, none adding little (P(leg | others) ≥ SGP_PAD), together > 0 and no less than multiplied — for all legs and
    *  for Yes-side legs: per size the likeliest at your bar ('best'), else from SGP_FLOOR ('under'); the strongest lift ≥ SGP_TOGETHER at the
    *  bar ('together'). Merged by id: ≤ 8, with their tie, weak leg and κ grid. */
+  /** (1.48) The player a leg's variable is about ("pl:<player>:<stat>" → "<player>"), else null — one leg a player in a combo. */
+  const sgpPlayerOf = v => { const m = /^pl:([^:]+):/.exec(String(v || '')); return m ? m[1] : null; };
   function sgpSuggest(cands, sim, T) { // (1.40: the demon combo is its own search now — sgpDemonSearch, on the demon lines)
     const kap = sim.kappa, leg = r => sim.legs.get(r), C0 = (cands || []).filter(r => leg(r) && sgpBits(sim, r, kap)), pos = new Map(C0.map((r, i) => [r, i]));
     const rel = new Map(), compat = (x, y) => {
       const k = x < y ? `${x}|${y}` : `${y}|${x}`; if (rel.has(k)) return rel.get(k);
-      const a = leg(x), b = leg(y); let ok = a.q !== b.q && !(a.v === b.v && a.dir === b.dir);
+      // (1.48 — the user: "For combos try not to use the same players for all cause if one misses all of them misses": one leg a player, as
+      //  the demon takes him — his points and his rebounds rise and fall on one night)
+      const a = leg(x), b = leg(y), pa = sgpPlayerOf(a.v), pb = sgpPlayerOf(b.v); let ok = a.q !== b.q && !(a.v === b.v && a.dir === b.dir) && !(pa && pb && pa === pb);
       if (ok) { let rr = null; try { rr = betRelation(a.b, b.b); } catch { rr = null; } if (againstRel(rr)) ok = false; }
       rel.set(k, ok); return ok;
     };
@@ -17642,8 +17654,7 @@ Answer with the JSON object described by the response format.`;
     const order = (x, y) => y.c - x.c || y.lift - x.lift || x.nm - y.nm || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
     const pick = [], seen = new Set();
     const add = (x, w, y) => { if (!x || seen.has(x.id)) return; seen.add(x.id); pick.push({ x, w, y }); };
-    for (const yesOnly of [false, true]) {
-      const C = yesOnly ? C0.filter(r => leg(r).y) : C0;
+    const search = C => {
       const bySize = { 2: [], 3: [], 4: [] };
       for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (compat(C[i], C[j])) { const x = evalC([C[i], C[j]]); if (x) bySize[2].push(x); }
       for (const n of [3, 4]) {
@@ -17655,13 +17666,31 @@ Answer with the JSON object described by the response format.`;
           const y = evalC([...x.legs, r]); if (y) bySize[n].push(y);
         }
       }
+      for (const n of [2, 3, 4]) bySize[n].sort(order);
+      return bySize;
+    };
+    // (1.48 — the user: "try not to use the same players for all cause if one misses all of them misses": the suggestions spread over the
+    //  players — each size's card is the likeliest at your bar that holds no player a card before it holds (looked for again without those
+    //  players' legs too, so the search's beam never hides one); only when none reaches the bar does a card share a player)
+    const plOf = r => sgpPlayerOf(leg(r).v), plSet = x => x.legs.map(plOf).filter(Boolean);
+    for (const yesOnly of [false, true]) {
+      const C = yesOnly ? C0.filter(r => leg(r).y) : C0, S = search(C), usedP = new Set(), alt = new Map();
+      const fresh = x => !plSet(x).some(q => usedP.has(q));
+      const without = () => { const k = [...usedP].sort().join('|'); if (!alt.has(k)) alt.set(k, search(C.filter(r => !usedP.has(plOf(r))))); return alt.get(k); };
+      const choose = (n, ok) => {
+        const pool = S[n].filter(z => ok(z) && fresh(z)); if (usedP.size) pool.push(...without()[n].filter(ok));
+        return pool.sort(order)[0] || S[n].find(ok) || null;
+      };
       const all = [];
       for (const n of [2, 3, 4]) {
-        const L = bySize[n].sort(order); all.push(...L);
-        const best = L.find(x => x.c >= T);
-        if (best) add(best, 'best', yesOnly); else add(L.find(x => x.c >= SGP_FLOOR), 'under', yesOnly);
+        all.push(...S[n]);
+        let x = choose(n, z => z.c >= T), w = 'best';
+        if (!x) { x = choose(n, z => z.c >= SGP_FLOOR); w = 'under'; }
+        if (x) { add(x, w, yesOnly); for (const q of plSet(x)) usedP.add(q); }
       }
-      const tg = all.filter(x => x.c >= T && x.lift >= SGP_TOGETHER).sort((x, y) => y.lift - x.lift || order(x, y))[0];
+      const tgOk = z => z.c >= T && z.lift >= SGP_TOGETHER, tgOrd = (x, y) => y.lift - x.lift || order(x, y);
+      const tgPool = all.filter(z => tgOk(z) && fresh(z)); if (usedP.size) { const W = without(); tgPool.push(...[2, 3, 4].flatMap(n => W[n]).filter(tgOk)); }
+      const tg = tgPool.sort(tgOrd)[0] || all.filter(tgOk).sort(tgOrd)[0];
       if (tg) add(tg, 'together', yesOnly);
     }
     return pick.slice(0, 8).map(({ x, w }) => {
@@ -17696,6 +17725,7 @@ Answer with the JSON object described by the response format.`;
   //  points — every one a "disagreed" note and a leg left out. Claude's own combined props stay legs, as in 1.32.)
   const GEN_COMBINED = /\+/;
   let sgpMemo = null; // { key, sim } — one reading's simulation, for the taps on its legs (sgpSimFor)
+  const sgpSims = new Map(); // (1.48) the last few readings' simulations (sgpSimFor), so live chances on two readings' cards don't run one again each draw
   /** (1.39, from the report after 1.38 — "Total Hits (own line): Over 33.5 — simulated 88.1%, the tracker 71.1%": the tracker prices a team
    *  pick from its own projection, the simulation from the reading's team numbers, and the two weren't the same number.) Says so in the
    *  guard's note when they differ by a whole count: " — the pick projects 36, the reading's team numbers 42.5"; '' otherwise. */
@@ -17755,7 +17785,7 @@ Answer with the JSON object described by the response format.`;
     // Only the demon lines a demon combo holds are kept (out.dl: their rows, sgpRow reads them; out.leg: their chances).
     out.demon = [];
     try {
-      const dls = sgpDemonLines(lines, out, sim, rec, { sport, gameNow, support, liveG, box, parts: prep.parts });
+      const dls = sgpDemonLines(lines, out, sim, rec, { sport, gameNow, support, liveG, box, parts: prep.parts, g0: ctx.g0 || null });
       if (dls.length >= DEMON_MIN) {
         out.demon = sgpDemonOut(sgpDemonSearch(dls.map(d => d.ref), sim), sim);
         const used = new Set(out.demon.flatMap(x => x.legs));
@@ -17832,6 +17862,10 @@ Answer with the JSON object described by the response format.`;
       if (Math.abs(sgpPrice(x, dl, sport) * 100 - best.p) > SGP_AGREE[dl.kind === 'score' ? 'score' : 'count']) continue; // (the simulation and the reading's own price of the harder line agree, as every leg's)
       best.row.against = `A demon line: harder than the line at your bar, ${isProp ? String(alt ? t.alt_line : `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}`) : pickShown(t.market, alt ? t.alt_pick : t.pick, names)} (${Math.round(+leg.c)}%) — it needs more of the game to go its way.`;
       best.row.demon = { of: ref, line: isProp ? String(alt ? t.alt_line : `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}`) : pickShown(t.market, alt ? t.alt_pick : t.pick, names), c: Math.round(+leg.c) };
+      // (1.48 — its live chance: the tracker's own price of it at the reading's moment, as stampLive0 keeps a pick's live0 — in-game the
+      //  moment itself; before the game where the tracker first sees it live, the kick-off)
+      { let p0 = null; try { const g0 = liveG ? gameNow : ctx.g0 || null, st0 = g0 ? trackPick(best.row, isProp, rec, g0, box) : null; if (st0 && !st0.done && Number.isFinite(+st0.p)) p0 = +(st0.p * 100).toFixed(4); } catch { p0 = null; }
+        if (p0 != null) best.row.demon.p0 = p0; }
       const dref = `d${ref}`;
       sim.legs.set(dref, { ...dl, c: best.c });
       res.push({ ref: dref, row: best.row, isProp, c: best.c, y: dl.y });
@@ -17847,7 +17881,7 @@ Answer with the JSON object described by the response format.`;
     const kap = sim.kappa, leg = r => sim.legs.get(r), C0 = (drefs || []).filter(r => leg(r) && sgpBits(sim, r, kap)), pos = new Map(C0.map((r, i) => [r, i]));
     const rel = new Map(), compat = (x, y) => {
       const k = x < y ? `${x}|${y}` : `${y}|${x}`; if (rel.has(k)) return rel.get(k);
-      const a = leg(x), b = leg(y), pa = /^pl:([^:]+):/.exec(a.v), pb = /^pl:([^:]+):/.exec(b.v); let ok = a.q !== b.q && !(a.v === b.v && a.dir === b.dir) && !(pa && pb && pa[1] === pb[1]); // (one line a player, as a demon slip takes him)
+      const a = leg(x), b = leg(y), pa = sgpPlayerOf(a.v), pb = sgpPlayerOf(b.v); let ok = a.q !== b.q && !(a.v === b.v && a.dir === b.dir) && !(pa && pb && pa === pb); // (one line a player, as a demon slip takes him)
       if (ok) { let rr = null; try { rr = betRelation(a.b, b.b); } catch { rr = null; } if (againstRel(rr)) ok = false; }
       rel.set(k, ok); return ok;
     };
@@ -17909,9 +17943,10 @@ Answer with the JSON object described by the response format.`;
     const sg = rec?.sgp; if (!sg?.prep || !rec?.sport) return null;
     const key = `${rec.sport}|${rec.at}|${rec.label || ''}`;
     if (sgpMemo && sgpMemo.key === key) return sgpMemo.sim;
+    if (sgpSims.has(key)) { const s0 = sgpSims.get(key); sgpMemo = { key, sim: s0 }; return s0; } // (1.48: the Combos tab's live chances read the kept reading's and a newer one's side by side)
     const sim = sgpSim(rec, sg.prep);
     for (const ref of [...(sg.ok || []), ...Object.keys(sg.dl || {})]) { const r = sgpRow(rec, ref); if (!r) continue; const leg = sgpLeg(r[0], r[1], rec, { P: sim.P, parts: sg.prep.parts }); if (leg && Number.isFinite(+sg.leg?.[ref]?.c)) sim.legs.set(ref, { ...leg, c: +sg.leg[ref].c }); } // (1.40: the demon lines too)
-    sgpMemo = { key, sim };
+    sgpMemo = { key, sim }; sgpSims.set(key, sim); if (sgpSims.size > 3) sgpSims.delete(sgpSims.keys().next().value);
     return sim;
   }
   /** A ref back to its row: T / P (Claude's team pick / prop, 1-based), g (the panel's own), A (its safer line) → [row, isProp, t, alt] or null. */
@@ -18252,6 +18287,107 @@ Answer with the JSON object described by the response format.`;
     let watch = null; if (!done && !playedOut(g)) for (const l of legs) if (!l.done && l.st && (!watch || (+l.st.p || 0) < (+watch.st.p || 0))) watch = l;
     return { legs, won, done, watch, over: playedOut(g) };
   }
+  /* 1.48 — the combos' chances live (the user: "have the percentages live for the combos same thing with demon"; 1.32 showed them as read,
+   * the legs' progress in words). During the game each leg shows its chance now — the very number its card shows on Live (liveOf: the
+   * tracker's price now, carried from where the line was read; a player's line priced with each read of Real's box, as the Live props are)
+   * — and the combo's together chance is counted again from them: the share of the reading's own simulated games in which every leg still
+   * open ends in its top (chance now) — the same counting as when it was read, so at the reading's moment it IS the chance read, a leg won
+   * counts as in, a leg lost makes it 0. A demon line is carried the same way from its own price at the reading's moment (demon.p0, kept
+   * since 1.48; before it, worked out from its regular line's). Display only: the combos' record, grading, the learner and Edge are
+   * unchanged; never a price or odds. */
+  /** A demon line's own price at its reading's moment (as a pick's live0): kept since 1.48 (demon.p0); before it, from its regular line —
+   *  the demon's chance was made as the regular line's moved by the probit step between the two prices, so that step undone from the
+   *  regular line's own live0 gives it. null when neither is there. */
+  function sgpDemonP0(rec, dm, c) {
+    if (Number.isFinite(+dm?.p0)) return +dm.p0;
+    const reg = dm?.of ? sgpRow(rec, dm.of) : null; if (!reg || !Number.isFinite(+c) || !Number.isFinite(+dm.c)) return null;
+    const t = reg[2], l0 = reg[3] ? t.alt_live0 : t.live0; if (l0 == null || !Number.isFinite(+l0)) return null;
+    const e = x => Math.min(0.9995, Math.max(0.0005, x));
+    return 100 * phi(zOf(e(+c / 100)) - zOf(e(+dm.c / 100)) + zOf(e(+l0 / 100)));
+  }
+  const sgpPropNow = new Map(); // (a player's line: priced once per read of Real's box — the Live props' rule, 1.42)
+  /** A combo leg now: { p (0–1), done } as its card on Live has it, or null. at: the game at the shown clock (the board's lbAt) — never for
+   *  a player's line. */
+  function sgpLegNow(rec, ref, at = null) {
+    const r0 = sgpRow(rec, ref); if (!r0) return null;
+    const [row, isProp] = r0;
+    const pk = isProp ? `${rec?.at}|${rec?.label || ''}|${ref}|${cur.boxAt || 0}|${cur.game?.status || ''}|${cur.key}` : null;
+    if (pk && sgpPropNow.has(pk)) return sgpPropNow.get(pk);
+    let st = null;
+    if (!row.demon) {
+      st = liveOf(row, isProp, rec);
+      if (st && !st.done && at && !isProp) { const s2 = lbAtPrice(row, isProp, rec, at); if (s2) st = s2; }
+    } else {
+      const tr = g => { try { return trackPick(row, isProp, rec, g, cur.liveBox); } catch { return null; } };
+      st = tr(cur.game);
+      if (st && !st.done && at && !isProp) { const s2 = tr(at); if (s2 && !s2.done) st = s2; }
+      const c = +rec?.sgp?.leg?.[ref]?.c, p0 = st && !st.done ? sgpDemonP0(rec, row.demon, c) : null;
+      if (p0 != null && Number.isFinite(c)) st = anchorLive(st, { confidence: c, live0: p0 });
+    }
+    if (pk) { sgpPropNow.set(pk, st); if (sgpPropNow.size > 300) sgpPropNow.delete(sgpPropNow.keys().next().value); }
+    return st;
+  }
+  /** The share of the reading's simulated games in which every leg ends in its top (p): the read counting at other chances. → 0–1 or null. */
+  function sgpCountNow(sim, legs) {
+    const keys = [];
+    try {
+      let A = null;
+      for (const l of legs) {
+        const base = sim.legs.get(l.ref); if (!base) return null;
+        const k = `~${l.ref}|${(l.p * 100).toFixed(2)}`; keys.push(k); sim.legs.set(k, { ...base, c: l.p * 100 });
+        const b = sgpBits(sim, k); if (!b) return null;
+        if (!A) A = Uint32Array.from(b); else for (let w = 0; w < SGP_W; w++) A[w] &= b[w];
+      }
+      if (!A) return null;
+      let n = 0; for (let w = 0; w < SGP_W; w++) { const q = A[w]; n += SGP_PC[q & 65535] + SGP_PC[q >>> 16]; }
+      return n / SGP_N;
+    } finally { for (const k of keys) { sim.legs.delete(k); sim.bits.delete(`${k}|*`); sim.bits.delete(`${k}|${sim.kappa}`); } }
+  }
+  /** A combo now, while its game is on: { c (0–100, null when a leg can't be priced now), legs: [{ ref, p, done }], done }. Without the
+   *  reading's simulation (a reading already reviewed, a frozen copy): the legs' chances now multiplied, moved as they moved together when
+   *  read (its lift, while every leg is open), never above the least likely leg. null before the game and after it. */
+  function sgpNow(rec, x, at = null) {
+    const g = cur.game; if (!g || !rec || !isLive(g) || playedOut(g)) return null;
+    const refs = (x?.legs || []).map(l => (typeof l === 'string' ? l : l?.ref)).filter(Boolean); if (!refs.length) return null;
+    // (an open leg is never 0: a long shot still alive is "under 1%" — only a leg lost makes the combo 0)
+    const legs = refs.map(ref => { const st = sgpLegNow(rec, ref, at); return { ref, done: st?.done || null, p: st && !st.done && Number.isFinite(+st.p) ? Math.max(1e-4, Math.min(1, +st.p)) : null }; });
+    if (legs.some(l => l.done === 'lost')) return { c: 0, legs, done: 'lost' };
+    const open = legs.filter(l => !l.done);
+    if (!open.length || open.some(l => l.p == null)) return { c: null, legs };
+    let p = open.length === 1 ? open[0].p : null;
+    if (p == null) {
+      const sim = rec.sgp?.prep ? sgpSimFor(rec) : null;
+      if (sim && open.every(l => sim.legs.get(l.ref))) p = sgpCountNow(sim, open);
+      if (p == null) { const lift = open.length === refs.length && +x.lift > 0 ? +x.lift : 1; p = Math.min(Math.min(...open.map(l => l.p)), open.reduce((m, l) => m * l.p, 1) * lift); }
+    }
+    return { c: Math.max(0.01, Math.min(100, p * 100)), legs };
+  }
+  /** A chance now in whole percents — "under 1%" for a long shot still alive, never "0%" while it is. */
+  const sgpPctNow = c => (c == null ? '' : c > 0 && c < 0.5 ? 'under 1%' : `${Math.round(c)}%`);
+  const oneInNow = c => (+c >= 1 ? oneIn(c) : ''); // (under 1% says it — never "about 1 in 10000")
+  let sgpLive = []; // (1.48) the combos on screen whose chances run live, by index (data-sgn / data-sgl / data-sgo) — re-priced every 2 s (sgpTick)
+  let sgpTickAt = 0, sgpRedrawAt = 0;
+  /** (1.48) The combos' chances on screen, re-priced every 2 s at the clock the panel shows (as the Live cards' are — a player's line with
+   *  each read of Real's box); a leg settling draws the panel again (at most every 4 s): its ✓ / ✗ and the card's end are the draw's. */
+  function sgpTick() {
+    if (!ui || !ui.body || !sgpLive.length || document.hidden || !cur.game || !isLive(cur.game)) return;
+    const now = Date.now(); if (now - sgpTickAt < 2000) return; sgpTickAt = now;
+    const at = lbAt(), cls = (el, c) => { const g = confClass(c); if (el.classList && !el.classList.contains(g)) { el.className = /\bg-[a-f]\b/.test(el.className) ? el.className.replace(/\bg-[a-f]\b/, g) : `${el.className} ${g}`.trim(); } };
+    let redraw = false;
+    sgpLive.forEach((e, i) => {
+      let nw = null; try { nw = sgpNow(e.rec, e.x, at); } catch { nw = null; }
+      if (!nw) return;
+      if (nw.legs.map(l => l.done || '').join(',') !== e.d) { redraw = true; return; }
+      if (nw.c != null) {
+        const t = sgpPctNow(nw.c);
+        for (const el of ui.body.querySelectorAll(`[data-sgn="${i}"]`)) { if (counting.has(el)) continue; if (el.textContent !== t) el.textContent = t; cls(el, nw.c); }
+        for (const el of ui.body.querySelectorAll(`[data-sgo="${i}"]`)) { const o = oneInNow(nw.c) ? ` — ${oneInNow(nw.c)}` : ''; if (el.textContent !== o) el.textContent = o; }
+        for (const el of ui.body.querySelectorAll(`[data-sgc="${i}"]`)) { const ed = `e-${confClass(nw.c).slice(2)}`; if (!el.classList.contains(ed)) el.className = el.className.replace(/\be-[a-f]\b/, ed); }
+      }
+      nw.legs.forEach((l, j) => { if (l.p == null) return; const el = ui.body.querySelector(`[data-sgl="${i}|${j}"]`); if (!el || counting.has(el)) return; const t = sgpPctNow(l.p * 100); if (el.textContent !== t) el.textContent = t; cls(el, l.p * 100); });
+    });
+    if (redraw && now - sgpRedrawAt > 4000) { sgpRedrawAt = now; render(); }
+  }
   const SGP_MARK = { won: '<span class="res win">✓</span>', lost: '<span class="res loss">✗</span>', push: '<span class="res push">=</span>', void: '<span class="res void">–</span>', reduced: '<span class="res push">=</span>' };
   /** The tie line: what the legs lean on together, in words (the chances are the simulation's, as made). */
   function sgpTieTxt(tie, n, rec, legTxt) {
@@ -18275,7 +18411,13 @@ Answer with the JSON object described by the response format.`;
     const tone = done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done === 'reduced' ? ' s-mid' : x.c != null ? ` e-${confClass(x.c).slice(2)}` : '';
     const legTxt = ref => `<b>${esc(sgpLegTxt(rec, ref))}</b>`;
     const wasTxt = o.was ? `<span class="dim">· built on the ${esc(SGP_SLOT[o.was.kind] || 'earlier')} reading${o.was.live ? ` at ${esc(o.was.live.away)}-${esc(o.was.live.home)}` : ''}</span>` : '';
-    const head = `<div class="h">${o.demon ? `<span class="fire">${esc(o.head || 'Demon combo')}</span>` : esc(o.head || 'Combo')}${wasTxt}${x.mom ? `<span>· built at ${esc(x.mom)}</span>` : ''}${x.c != null ? `<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b>${o.demon && oneIn(x.c) ? ` — ${oneIn(x.c)}` : ''}</span><span class="dim">· alone, multiplied: ${Math.round(x.ind)}% — ${sgpLiftTxt(+x.lift)}</span>` : ''}${trk && !done && !trk.over && n ? `<span>· Live: ${trk.won} of ${n} in, ${n - trk.won} to go</span>` : ''}</div>`;
+    // (1.48) during the game: each chance now — the combo's together counted again from its legs' chances now (sgpNow), what it was read at beside it
+    const now = !fin && trk && !done && !trk.over && n ? sgpNow(rec, x) : null, li = now ? sgpLive.push({ rec, x, d: now.legs.map(l => l.done || '').join(',') }) - 1 : -1;
+    const liveC = now && now.c != null, readT = x.c != null ? `read at ${Math.round(x.c)}%${x.ind != null ? ` — alone, multiplied: ${Math.round(x.ind)}%, ${sgpLiftTxt(+x.lift)}` : ''}` : '';
+    const togNow = liveC ? `<span>· together <b class="${confClass(now.c)}" data-sgn="${li}" title="Its chance now — counted again from its legs' chances now">${sgpPctNow(now.c)}</b> now${o.demon ? `<span data-sgo="${li}">${oneInNow(now.c) ? ` — ${oneInNow(now.c)}` : ''}</span>` : ''}</span>${readT ? `<span class="dim">· ${esc(readT)}</span>` : ''}` : '';
+    const head = `<div class="h">${o.demon ? `<span class="fire">${esc(o.head || 'Demon combo')}</span>` : esc(o.head || 'Combo')}${wasTxt}${x.mom ? `<span>· built at ${esc(x.mom)}</span>` : ''}${liveC ? togNow : x.c != null ? `<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b>${o.demon && oneIn(x.c) ? ` — ${oneIn(x.c)}` : ''}</span><span class="dim">· alone, multiplied: ${Math.round(x.ind)}% — ${sgpLiftTxt(+x.lift)}</span>` : ''}${trk && !done && !trk.over && n ? `<span>· Live: ${trk.won} of ${n} in, ${n - trk.won} to go</span>` : ''}</div>`;
+    // (1.48) a leg's chance: now while the game is on and the leg open — the number its card shows on Live —, else as read
+    const lc = (i, c) => { const l = now && now.legs[i]; return l && !l.done && l.p != null ? `<span class="conf ${confClass(l.p * 100)}" data-sgl="${li}|${i}" title="Its chance now — read at ${c}%">${sgpPctNow(l.p * 100)}</span>` : `<span class="conf ${confClass(c)}">${gradeHtml(c)}</span>`; };
     const legRow = (ref, i) => {
       const r0 = sgpRow(rec, ref); if (!r0) return '';
       const [row, isProp] = r0, c = cOf(ref), d = doneOf(i), st = trk?.legs[i]?.st;
@@ -18289,7 +18431,7 @@ Answer with the JSON object described by the response format.`;
         else if (trk.watch && trk.watch.ref === ref) live = `<div class="trk"><span class="tl">Leg to watch — ${esc(st.txt)}</span></div>`;
         else live = `<div class="why dim small">${esc(st.txt)}</div>`;
       }
-      return `<div class="row${d === 'won' ? ' s-won' : d === 'lost' ? ' s-lost' : ''}${done === 'lost' && d !== 'lost' ? ' dimr' : ''}"${live && /class="lg/.test(live) ? ` data-pk="${esc(riskKey(`sgp-${x.id}-${ref}`, rec?.at, row, isProp, names))}"` : ''}><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[d] || ''}${row.gen ? GEN_BADGE : ''}${lbl}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${del}</div>${dmTxt}${live}</div>`;
+      return `<div class="row${d === 'won' ? ' s-won' : d === 'lost' ? ' s-lost' : ''}${done === 'lost' && d !== 'lost' ? ' dimr' : ''}"${live && /class="lg/.test(live) ? ` data-pk="${esc(riskKey(`sgp-${x.id}-${ref}`, rec?.at, row, isProp, names))}"` : ''}><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[d] || ''}${row.gen ? GEN_BADGE : ''}${lbl}</span>${lc(i, c)}${del}</div>${dmTxt}${live}</div>`;
     };
     let end = '';
     if (n >= 2) {
@@ -18313,7 +18455,7 @@ Answer with the JSON object described by the response format.`;
     const dIntro = o.demon && !done && !over ? `<div class="why dim small">${dLines ? `Demon lines — each a harder line than a pick at your bar (an Over set higher, an Under lower, a side by more), the most of them that still come in together ${DEMON_FLOOR}%+ of the time` : `The most legs of this reading that still come in together ${DEMON_FLOOR}%+ of the time`} — a long shot by design, from the reading's own numbers; never in the record.</div>`
       : o.mine && dLines && !done && !over ? '<div class="why dim small">It holds a demon line — a demon slip: never in the record.</div>'
       : o.mine && x.dm && !done && !over ? '<div class="why dim small">Built from a demon combo — a demon slip: never in the record.</div>' : '';
-    return `<div class="best sgp${tone}${o.demon ? ' demon' : ''}">${head}${dIntro}${refs.map(legRow).join('')}${end ? `<div class="why sgpend">${end}</div>` : ''}${tie}${weak}${fold}${btns}</div>`;
+    return `<div class="best sgp${liveC && !/s-(won|lost|mid)/.test(tone) ? ` e-${confClass(now.c).slice(2)}` : tone}${o.demon ? ' demon' : ''}"${li >= 0 ? ` data-sgc="${li}"` : ''}>${head}${dIntro}${refs.map(legRow).join('')}${end ? `<div class="why sgpend">${end}</div>` : ''}${tie}${weak}${fold}${btns}</div>`;
   }
   /** The Combos tab. */
   /* 1.42 — the combos a game keeps (the user: "for the live part of the readings dont change combos, once pre game makes the combo dont
@@ -18342,8 +18484,9 @@ Answer with the JSON object described by the response format.`;
   function sgpHtml(r, now = null) {
     const sg = r?.sgp, T = Math.round(+sg?.bar || minConf()), sp = r?.sport || cur.sport;
     if (!sg) return '<div class="dim msg">Combos start with the next reading — this one was made before the panel made them.</div>';
-    const asOf = r.live ? `<div class="dim small msg">Chances as read at ${esc(r.live.away)}-${esc(r.live.home)}${r.live.period ? `, ${esc(partName(r.live.period, sp))}` : ''} — they don't move with the game; each leg says how it's going.</div>` : '';
-    const intro = '<div class="dim small msg">Same-game combos from this reading — every leg is a pick or a line the panel shows, at its own chance. Together counts how the legs move together in the reading\'s own numbers, not their chances multiplied. No odds, no prices.</div>';
+    const onNow = !!cur.game && isLive(cur.game) && !playedOut(cur.game); // (1.48: the chances run live while the game is on)
+    const asOf = r.live ? `<div class="dim small msg">${onNow ? 'Read' : 'Chances as read'} at ${esc(r.live.away)}-${esc(r.live.home)}${r.live.period ? `, ${esc(partName(r.live.period, sp))}` : ''} — ${onNow ? 'each chance below is its chance now, with what it was read at beside it.' : 'they don\'t move with the game; each leg says how it\'s going.'}</div>` : '';
+    const intro = `<div class="dim small msg">Same-game combos from this reading — every leg is a pick or a line the panel shows, at its own chance. Together counts how the legs move together in the reading's own numbers, not their chances multiplied.${onNow ? ' During the game each leg shows its chance now — the number its card shows on Live — and together is counted again from them.' : ''} No odds, no prices.</div>`;
     const filt = settings.sgpYes !== false ? '<div class="dim small msg">Legs as Kalshi\'s combos list them — a side to win or to win by over N, an Over, a player\'s N+, both teams to score. Unders and + spreads: ⚙.</div>' : '';
     const st = sgpLoad(), mine = st.combos.filter(c => !c.rm && +c.at === +r.at), open = mine.find(c => c.id === st.open) || null, closed = mine.filter(c => c !== open && c.legs.length >= 2);
     const moved = st.combos.filter(c => !c.rm && c.fz != null && +c.movedTo === +r.at && c.legs.length >= 2 && sgpFzRec(c, st)); // (1.32 review: built on a reading this one replaced)
@@ -18388,20 +18531,22 @@ Answer with the JSON object described by the response format.`;
   function sgpDemonLine(r) {
     const DP = sgpDemonPinned(r); if (!DP) return ''; // (1.45: the demon pinned once made)
     const dm = DP.x, trk = sgpTrack(DP.rec, dm.legs), gr = (DP.rec.graded?.sgp?.rows || []).find(z => z.id === dm.id), done = gr && gr.done !== 'open' ? gr.done : trk?.done;
-    const what = done === 'won' ? '✓ won' : done === 'lost' ? '✗ lost' : done === 'reduced' ? '= not a whole combo' : trk && !trk.over ? `${trk.won} of ${dm.size} in` : `${dm.size} legs${oneIn(dm.c) ? ` · ${oneIn(dm.c)}` : ''}`;
+    const nw = !done && trk && !trk.over ? sgpNow(DP.rec, dm) : null, li = nw && nw.c != null ? sgpLive.push({ rec: DP.rec, x: dm, d: nw.legs.map(l => l.done || '').join(',') }) - 1 : -1; // (1.48: its chance now)
+    const what = done === 'won' ? '✓ won' : done === 'lost' ? '✗ lost' : done === 'reduced' ? '= not a whole combo' : trk && !trk.over ? `${trk.won} of ${dm.size} in${li >= 0 ? ` · together <b class="${confClass(nw.c)}" data-sgn="${li}">${sgpPctNow(nw.c)}</b> now<span data-sgo="${li}">${oneInNow(nw.c) ? ` — ${oneInNow(nw.c)}` : ''}</span>` : ''}` : `${dm.size} legs${oneIn(dm.c) ? ` · ${oneIn(dm.c)}` : ''}`;
     return `<div class="sgpteaser"><span class="fire">Demon combo</span>: ${what} · <button class="lnk" data-tab="sgp">See it ›</button></div>`;
   }
   function sgpTeaser0(r) {
     const lnk = '<button class="lnk" data-tab="sgp">Combos ›</button>', X = sgpCtx && sgpCtx.r === r ? sgpCtx : null;
     const msg = view.sgpMsg && view.sgpMsg.key === cur.key && Date.now() - view.sgpMsg.at < 20000 && view.tab !== 'sgp' ? view.sgpMsg.list.map(m => `<div class="${m.warn ? 'warn' : 'why'} sgpmsg">${m.html}</div>`).join('') : '';
     if (X?.open && X.open.legs.length) {
-      const o = X.open; return `<div class="sgpteaser">Your combo: ${o.legs.length} leg${o.legs.length > 1 ? 's' : ''}${o.c != null ? ` · together <span class="${confClass(o.c)}">${Math.round(o.c)}%</span>` : ''} · ${lnk}</div>${msg}`;
+      const o = X.open, nw = o.c != null ? sgpNow(r, o) : null, li = nw && nw.c != null ? sgpLive.push({ rec: r, x: o, d: nw.legs.map(l => l.done || '').join(',') }) - 1 : -1; // (1.48: its chance now while the game is on)
+      return `<div class="sgpteaser">Your combo: ${o.legs.length} leg${o.legs.length > 1 ? 's' : ''}${li >= 0 ? ` · together <span class="${confClass(nw.c)}" data-sgn="${li}">${sgpPctNow(nw.c)}</span> now` : o.c != null ? ` · together <span class="${confClass(o.c)}">${Math.round(o.c)}%</span>` : ''} · ${lnk}</div>${msg}`;
     }
     const b = sgpShown(r).best.slice().sort((x, y) => y.size - x.size || y.c - x.c)[0];
     if (!b) return msg;
     const trk = sgpTrack(r, b.legs), gr = (r.graded?.sgp?.rows || []).find(z => z.id === b.id), done = gr && gr.done !== 'open' ? gr.done : trk?.done;
     if (done === 'won' || done === 'lost') return `<div class="sgpteaser">Best combo: ${done === 'won' ? '✓ won' : '✗ lost'} · ${lnk}</div>${msg}`;
-    if (trk && !trk.over) return `<div class="sgpteaser">Best combo: ${trk.won} of ${b.legs.length} in · ${lnk}</div>${msg}`;
+    if (trk && !trk.over) { const nw = sgpNow(r, b), li = nw && nw.c != null ? sgpLive.push({ rec: r, x: b, d: nw.legs.map(l => l.done || '').join(',') }) - 1 : -1; return `<div class="sgpteaser">Best combo: ${trk.won} of ${b.legs.length} in${li >= 0 ? ` · together <span class="${confClass(nw.c)}" data-sgn="${li}">${sgpPctNow(nw.c)}</span> now` : ''} · ${lnk}</div>${msg}`; } // (1.48: its chance now)
     return `<div class="sgpteaser">Best combo: ${b.legs.length} legs · together <span class="${confClass(b.c)}">${Math.round(b.c)}%</span> · ${lnk}</div>${msg}`;
   }
   /** The Props tab's line: your combo while you build it, and the builder's last words — where the ＋ was tapped (a refused leg is said
@@ -18471,6 +18616,8 @@ Answer with the JSON object described by the response format.`;
           else if (pad && pad.pc >= SGP_PAD) out.push({ html: `${lab(pad.ref)} adds little: it comes in ${Math.round(pad.pc * 100)}% of the times the other${refs.length > 2 ? 's do' : ' does'}.` });
           if (+px.lift < SGP_APART) { const w = sgpApart(sim, refs, r); if (w) out.push({ warn: 1, html: `⚠ ${lab(w.a)} and ${lab(w.b)} pull apart${esc(w.why || '')}: together ${px.c}% — multiplied out they'd be ${px.ind}%.` }); }
         }
+        { const who = sgpPlayerOf(L.v), mate = who ? legs.find(x => x.ref !== ref && sgpPlayerOf(sim.legs.get(x.ref)?.v) === who) : null, pr = mate ? sgpRow(r, ref) : null; // (1.48: the panel's own combos take one leg a player — yours may take more, said so)
+          if (mate) out.push({ warn: 1, html: `⚠ ${lab(mate.ref)} and ${lab(ref)} are both ${esc(pr && pr[0].player ? pr[0].player : 'one player')}'s — an off night for him and both miss. The panel's own combos take one leg a player.` }); }
         if (+sg.leg[ref].c < T) out.push({ html: `${lab(ref)} is a coin flip alone (${Math.round(+sg.leg[ref].c)}%) — under your bar.` });
         if (settings.sgpYes !== false && !L.y) out.push({ html: `${lab(ref)}: ${sgpNotYes(L)} — Kalshi's combos may not list it.` });
       });
@@ -18570,6 +18717,7 @@ Answer with the JSON object described by the response format.`;
     const q = FIND_TABS.test(view.tab) ? String(view.find || '').trim() : '';
     findQ = q ? findQuery(q) : null; if (findQ && !findQ.words.length && findQ.min == null) findQ = null;
     try { sgpCtx = sgpCtxOf(sgpComboRec(cur.data)); } catch (e) { sgpCtx = null; noteOnce('Same-game combos could not be shown', errLine(e)); } // (1.32: the open combo, once a render — the ＋ chips read it)
+    sgpLive = []; // (1.48: the combos whose chances run live, as this draw lists them)
     lbMemo = {}; // (1.34 review: the board built once a render — the tab labels, the find box's counts and the tabs share it)
     try { const h = predHtml0(); view.findDrawn = findQ ? findQ.q : ''; return h; } finally { findQ = null; sgpCtx = null; lbMemo = null; }
   }
@@ -18706,9 +18854,9 @@ Answer with the JSON object described by the response format.`;
     const HALVES = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r.sport || cur.sport || '');
     const slotName = sl => { const x = cur.preds[sl]; return sl === 'pre' ? (x.live ? 'First look' : 'Pre-game') : sl === 'live' ? 'Live' : sl === 'live2' ? (HALVES ? '2nd half' : 'Late game') : (x.trigger || x.atHalf === false || (+(x.fracRaw ?? x.frac) || 0.5) < 0.38 ? 'Live' : HALVES ? 'Halftime' : 'Midgame'); };
     // (1.28) the Results tab is the game's: it shows once any reading of the game is reviewed, with a strip of every reading
-    const anyGr = Object.values(cur.preds || {}).some(x => x && ((x.graded && !x.graded.void) || (x.settled && !x.graded))); // (1.30: or settled from Real's final box, the review still to come)
+    const anyGr = Object.values(cur.preds || {}).some(x => x && ((x.graded && !x.graded.void) || boxShown(x))); // (1.30: or settled from Real's final box, the review still to come — 1.48: a reading made before the game only)
     const recOf = g => (g.shown ? `${g.shown.wins}-${g.shown.losses}` : `${g.wins}-${g.losses}`);
-    const se = !gr && !r.graded && r.settled ? r.settled : null;
+    const se = !gr && boxShown(r) ? r.settled : null;
     // (1.32) the Combos tab: team sports with ⚙ "Same-game combos" on, when this reading — or another of the game's, so the switcher keeps it — has combos
     const sgpTab = sgpUse(r) && (!!r.sgp || Object.values(cur.preds || {}).some(x => x && x.sgp)), sgpN = sgpTab && sgpComboRec(r)?.sgp ? sgpShown(sgpComboRec(r)).best.length : 0; // (1.42 review: the combos the tab draws)
     if (view.tab === 'sgp' && !sgpTab) view.tab = 'team';
@@ -19264,14 +19412,50 @@ Answer with the JSON object described by the response format.`;
   }
   function findSetQ(q) { clearTimeout(findT); view.find = q; view.userTab = true; if (ui && ui.findIn) ui.findIn.value = q; findDraw(); }
   /** The chips under the box: a tap fills the query (no keyboard, nothing focused) — each side's key, the prop markets listed most, 70%+ / 80%+. */
+  /** The find box's chips (1.30; 1.48 — the user: "can we get more filter list for the bottom of the search bar?"): each side, the
+   *  markets the tab's rows hold most (the sides' names taken out of them — "Team Total", "1st Half Total", "Corners"), on Props the players
+   *  with the most lines, Over / Under where the rows hold both, and a least chance (70%+ … 90%+). Built from the very rows the tab draws, so
+   *  every chip finds something. They sit on one row that scrolls sideways (the wheel scrolls it too). Each chip is in a group (data-g):
+   *  a chip joins the box's words; tapped again it leaves; another of its own group takes its place — "BOS" + "Over" + "80%+" at once. */
+  const FIND_PCT = ['70%+', '80%+', '90%+'];
   function findChipsHtml() {
-    const r = cur.data, p = r?.pred || {}, names = namesOf(r) || {}, out = [];
-    if ((r?.sport || cur.sport) !== 'golf' && names.a && names.h) out.push(tkOf(names, 'a'), tkOf(names, 'h'));
-    if (view.tab === 'props') { const n = new Map(); for (const t of sorted(p.player_props).show) { const m = String(t.market || '').trim(); if (m && m.length <= 28) n.set(m, (n.get(m) || 0) + 1); }
-      out.push(...[...n].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([m]) => m)); }
-    if (view.tab !== 'players') out.push('70%+', '80%+');
-    const q = String(view.find || '').trim().toLowerCase();
-    return [...new Set(out.filter(Boolean))].map(x => `<button class="${q === x.toLowerCase() ? 'on' : ''}" data-act="findSet" data-q="${esc(x)}">${esc(x)}</button>`).join('');
+    const r = cur.data, p = r?.pred || {}, names = namesOf(r) || {}, out = [], sp = r?.sport || cur.sport, isProp = view.tab === 'props';
+    if (sp !== 'golf' && names.a && names.h) out.push([tkOf(names, 'a'), 'side'], [tkOf(names, 'h'), 'side']);
+    if (view.tab !== 'players' && r) {
+      const rows = [...(sorted(isProp ? p.player_props : p.team_picks).show || []), ...genRows(r, isProp, true).map(x => x.t)];
+      const sideW = new Set(['a', 'h'].flatMap(k => (names[k] || []).flatMap(n => [...findWords(String(n))]))), mk = new Map(), pl = new Map();
+      let ov = 0, un = 0;
+      for (const t of rows) {
+        const m = String(t.market || '').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(w => w && !sideW.has([...findWords(w)][0] || '') && !/^[-+]?\d/.test(w)).join(' ').trim();
+        if (m && m.length <= 24 && findWords(m).size) mk.set(m, (mk.get(m) || 0) + 1);
+        const pk = String(isProp ? (t.promoted ? t.alt_line : t.pick) || '' : (t.promoted ? t.alt_pick : t.pick) || '');
+        if (/\bover\b/i.test(pk)) ov++; else if (/\bunder\b/i.test(pk)) un++;
+        if (isProp && t.player) { const last = String(t.player).trim().split(/\s+/).pop(); if (last && last.length >= 3) pl.set(last, (pl.get(last) || 0) + 1); }
+      }
+      out.push(...[...mk].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, isProp ? 8 : 6).map(([m]) => [m, 'mk']));
+      if (isProp) out.push(...[...pl].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m]) => [m, 'pl']));
+      if (ov && un) out.push(['Over', 'dir'], ['Under', 'dir']);
+      out.push(...FIND_PCT.map(x => [x, 'pct']));
+    }
+    const on = findChipOn(view.find), seen = new Set();
+    return out.filter(([x]) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())).map(([x, g]) => `<button class="${on(x) ? 'on' : ''}" data-act="findSet" data-q="${esc(x)}" data-g="${g}">${esc(x)}</button>`).join('');
+  }
+  /** Whether a chip's words are all in the box (case and accents off). */
+  const findChipOn = q => { const have = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean); return x => { const w = String(x).toLowerCase().split(/\s+/); return w.length > 0 && w.every(z => have.includes(z)); }; };
+  /** A chip tapped: its words join the box, or leave it when they are there; a chip of the same group in the box makes way (one side, one
+   *  market, one player, Over or Under, one least chance). */
+  function findChipTap(q, g) {
+    const cur0 = String(view.find || '').trim(), on = findChipOn(cur0), has = cur0 ? cur0.split(/\s+/) : [];
+    const drop = (words, ws) => { const out = ws.slice(); for (const w of String(words).toLowerCase().split(/\s+/)) { const i = out.findIndex(z => z.toLowerCase() === w); if (i >= 0) out.splice(i, 1); } return out; };
+    let ws = has;
+    if (on(q)) ws = drop(q, ws);
+    else {
+      const same = g ? [...(ui && ui.fc ? ui.fc.querySelectorAll(`button[data-g="${g}"]`) : [])].map(b => b.dataset.q).filter(x => x && x !== q && on(x)) : [];
+      for (const x of same) ws = drop(x, ws);
+      if (g === 'pct') ws = ws.filter(z => !/^\d{1,2}%\+?$/.test(z));
+      ws = [...ws, ...String(q).split(/\s+/)];
+    }
+    findSetQ(ws.join(' '));
   }
   function findBar(on) {
     const f = ui && ui.find; if (!f || !f.style) return;
@@ -19387,7 +19571,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'learnCopy') copyTxt(learnerCopyTxt(), () => { view.learnCopied = Date.now(); render(); setTimeout(render, 4200); }); // (1.28) the learner's records only, to the clipboard — the same way as the 🔧 report
     else if (/^sgp(Add|Del|New|Rm|From|Copy)$/.test(a)) sgpAct(a, t); // (1.32: the combo builder — clicks only, saved at once)
     else if (a === 'flips') { view.showFlips = !view.showFlips; render(); }
-    else if (a === 'findSet') { const q = String(t.dataset.q || ''); findSetQ(String(view.find || '').trim().toLowerCase() === q.toLowerCase() ? '' : q); } // (1.30: a chip fills the find box; tapped again, empties it)
+    else if (a === 'findSet') findChipTap(String(t.dataset.q || ''), String(t.dataset.g || '')); // (1.30: a chip fills the find box; tapped again, empties it — 1.48: chips of different groups go together)
     else if (a === 'findClear') findSetQ('');
     else if (a === 'pl') { // (a player's props opened / closed on the Projections tab — as he is drawn: one the find box opened by itself folds with a tap, for that query, and isn't left open for later — 1.30 review)
       const k = t.dataset.k || '', shutNow = !!view.plShut && view.plShut.q === view.find && view.plShut.k === k, auto = !!k && k === view.plAuto && !!view.find;
@@ -19715,7 +19899,7 @@ Answer with the JSON object described by the response format.`;
       const savedAt = Date.now();
       let sgp = null;
       if (setNow('sgp') !== false && !INDIVIDUAL.has(sport)) {
-        try { sgp = lendMoment(() => sgpBuild(res.pred, gen, { sport, names, T, recNow, gameNow, data, support, kind, liveG, label: data.label, at: savedAt, box: data.stats?.playerBoxScores || null })); }
+        try { sgp = lendMoment(() => sgpBuild(res.pred, gen, { sport, names, T, recNow, gameNow, data, support, kind, liveG, label: data.label, at: savedAt, box: data.stats?.playerBoxScores || null, g0: liveG ? null : { ...gameNow, fracKnown: startFrac(sport) } })); }
         catch (e) { sgp = null; noteOnce('Same-game combos could not be made', errLine(e)); }
       }
       // Paid for, so always keep it — even if you've moved on to another page in the meantime. (1.28: its cost was added to today's
@@ -20444,6 +20628,37 @@ Answer with the JSON object described by the response format.`;
       if (Date.now() - lastLiveCheck < BOX_SOON_AFTER) { boxSoonSet(key, lastLiveCheck + BOX_SOON_AFTER); return; } // (a live check that left the box as it was a moment ago: the read waits until the next one will find it fresh)
       boxSoonAt = Date.now();
       boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (r?.at) boxSoonGot = r.at; if (r && host && document.documentElement.contains(host) && !view.settings) render(); }).catch(() => {}).finally(() => { boxReadP = null; });
+    } catch { /* the live check reads the box */ }
+  }
+  /* 1.48 — the box while you watch (the user: "possible to have the data update more faster? im seeing them get something like a card or
+   * tackle or with any sport and it updates very slow … not sure its the website real or our panel"). Real's page gets the score and the
+   * clock pushed to it the moment they change (its live store — the panel reads it every half second), but the players' and the teams'
+   * numbers — a card, a tackle, a rebound, a shot — come only from the game's box (/stats), which the panel asked for once a minute (the
+   * live check; after a score in hockey, soccer, football and baseball, ~8 s after it). Now, while the game on screen is in play, the panel
+   * open, the tab in front and something on screen reads the box (boxReaders), the box is read every BOX_FAST_MS (20 s) from the last box
+   * read — the live check's own read stays the minute's third. Never in a break (halftime, between periods or innings, "End …", 0:00),
+   * never while a reading is being gathered, Real can't be read, the lines are paused or stale, or another box read or a live check is
+   * under way; Real refusing or not answering rests it a minute. One small GET in 20 s — gentle. (Kalshi's live data has no player or team
+   * numbers — the clock, the period and the score only — and its terms allow it only for the clock.) */
+  const BOX_FAST_MS = 20000;
+  let boxFastAt = 0, boxFastRest = 0;
+  function boxFastPlay(g, sport) {
+    if (!g || !isLive(g) || endState(g, sport)) return false;
+    const pn = String(g.periodName || '');
+    if (/half ?time|^half$|^ht$|^end\b|intermission|break|^mid\b|shoot/i.test(pn)) return false;
+    if (sport === 'soccer' || /^(mlb|ncaabb)$/.test(sport)) return true;
+    const left = periodLeft(g, sport); return left == null ? !PERIOD_MIN[sport] : left > 0;
+  }
+  function boxFastTick() {
+    try {
+      const watch = cur.watch, g = cur.game, now = Date.now();
+      if (!watch || !g || INDIVIDUAL.has(watch.sport) || document.hidden || !view.open || cur.phase === 'busy') return;
+      if (now - (+cur.boxAt || 0) < BOX_FAST_MS || now - boxFastAt < BOX_FAST_MS || now < boxFastRest || now - lastLiveCheck < 5000) return;
+      if (liveChecking || boxReadP || !canRead() || now - clientOff < 60000 || pausedFor() > 0 || staleFor() > 0) return;
+      if (!latestRec(cur.preds) || !boxFastPlay(g, watch.sport) || !boxReaders(watch)) return;
+      boxFastAt = now; const key = cur.key;
+      boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (!r || !r.at) boxFastRest = Date.now() + 60000; else if (host && document.documentElement.contains(host) && !view.settings) render(); })
+        .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
   }
   async function liveCheck() {

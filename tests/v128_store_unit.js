@@ -348,8 +348,9 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     await A.S.run(false); await sleep(20);
     const h = A.S.predHtml();
     check('…the game ends while you watch: the live reading stays on screen (no jump)', A.S.cur.data.kind === 'live' && !A.S.cur.data.graded);
-    // (1.30: the live reading is settled from Real's final box the moment the game ends — its own record before the review)
-    check('…the Results tab shows as soon as any reading is reviewed or settled — this one "Results 1-0" from Real\'s final box, the strip, and its review still to come', /data-tab="results"[^>]*>Results 1-0</.test(h) && /Pre-game <b>9-4<\/b>/.test(h) && /Live <b>1-0<\/b> <span class="dim">by the box<\/span>/.test(h) && /Went 1-0 on picks 60%\+ \(settled from Real's final box\)/.test(txt(h)) && /review of the game follows/.test(txt(h)), txt((h.match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0]));
+    // (1.30: the live reading is settled from Real's final box the moment the game ends — 1.48, the user: "on results page dont show live by
+    //  the box section, it makes confusion": an in-game reading's record shows once its review is in; its strip button says the review is to come)
+    check('…the Results tab shows as soon as any reading is reviewed — the strip, the pre-game reading\'s record, the live one\'s review still to come and nothing of it "by the box" (1.48)', A.S.cur.data.settled && /data-tab="results"[^>]*>Results</.test(h) && !/data-tab="results"[^>]*>Results \d/.test(h) && /Pre-game <b>9-4<\/b>/.test(h) && /Live <span class="dim">not reviewed[^<]*<\/span>/.test(h) && !/by the box|settled from Real's final box/.test(h) && /review of the game follows/.test(txt(h)) && /other readings are above/.test(txt(h)), txt((h.match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0]));
     check('…no "undefined", "NaN", "null%" or "[object Object]" on it', !/undefined|NaN|null%|\[object Object\]/.test(txt(h)));
   }
   {

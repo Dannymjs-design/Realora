@@ -194,6 +194,17 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
     check('…its clock moves on its own while Real\'s clock runs — and its projection with it, or (a prop from Real\'s box, 1.38) held between box reads', !!a && !!z && a[2] === z[2] && a[0] !== z[0] && (z[3] ? a[1] === z[1] : a[1] !== z[1]), { before: a, after: z });
     clock.running = false;
   }
+  { // (1.48 — "have the percentages live for the combos same thing with demon") the combo's chance now: one leg left, it is that leg's
+    //   chance now; Turner closer to his line (Under 17.5) → the leg's and the combo's chances drop with Real's next box, no new reading
+    const pct = () => inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => /^Your combo/.test(x.querySelector('.h')?.textContent.trim() || '')); if (!c) return null; const n = c.querySelector('[data-sgn]'); return { n: n && n.textContent, cls: n && n.className, legs: [...c.querySelectorAll('[data-sgl]')].map(e => e.textContent), head: c.querySelector('.h').textContent.replace(/\s+/g, ' ').trim() }; });
+    const a = await until(async () => { const z = await pct(); return z && z.n ? z : null; }, 15000);
+    check('…live, your combo\'s chance now — "together N% now · read at M%", in its grade\'s colour; with one leg left, that leg\'s chance now', !!a && /^\d+%$/.test(a.n) && /\bg-[a-f]\b/.test(a.cls) && a.legs.length === 1 && a.legs[0] === a.n && /together \d+% now ?· read at \d+%/.test(a.head), a);
+    const calls0 = claude().length;
+    box = { 'Donovan Mitchell': 21, 'Myles Turner': 15 };
+    const b2 = await until(async () => { const z = await pct(); return z && z.n && a && parseInt(z.n, 10) < parseInt(a.n, 10) ? z : null; }, 20000);
+    check('…Turner closer to his line (9 → 15 points): the leg\'s and the combo\'s chances drop with Real\'s next box — no new reading', !!b2 && b2.legs[0] === b2.n && claude().length === calls0, { a, b2, calls: [calls0, claude().length] });
+    box = { 'Donovan Mitchell': 21, 'Myles Turner': 9 };
+  }
   { // a combo's risk fold, opened with a click, stays open through the live check's re-draws
     const opened = await inRoot(p, r => { const c = [...r.querySelectorAll('.best.sgp')].find(x => x.querySelector('.rkh')); if (!c) return null; const h = c.querySelector('.h').textContent.trim(); c.querySelector('.rkh').click(); return h; });
     await sleep(300);
