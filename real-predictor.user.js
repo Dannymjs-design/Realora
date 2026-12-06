@@ -19257,7 +19257,7 @@ Answer with the JSON object described by the response format.`;
     clearTimeout(findT); findT = setTimeout(findDraw, 120);
   }
   function findDraw() {
-    findT = 0; const now = !!String(view.find || '').trim(), before = !!String(view.findDrawn || '').trim();
+    findT = 0; userAt = Date.now(); const now = !!String(view.find || '').trim(), before = !!String(view.findDrawn || '').trim();
     if (now && !before && ui) view.findScroll = ui.body.scrollTop;
     render();
     if (ui && (now || before)) ui.body.scrollTop = now ? 0 : view.findScroll || 0;
@@ -19312,7 +19312,7 @@ Answer with the JSON object described by the response format.`;
     // check 1.5 s after a reading lands, Real's store pushing a basket, the board's tick): that draw waits for the slide's end — the LIVE
     // score patched in place meanwhile (the clocks and the cards' chances tick on their own). A click or typing in the panel, a new reading,
     // another tab, view, bar, search or phase draws at once.
-    const flowS = `${flK}|${findQ || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
+    const flowS = `${flK}|${view.find || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
     if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
       try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
       if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; render(); }, Math.max(30, flowUntil - Date.now() + 30));
