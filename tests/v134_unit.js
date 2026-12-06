@@ -120,4 +120,19 @@ const kid = (cls, isFoot) => ({ classList: { contains: c => isFoot && c === 'foo
 const a1 = kid('a'), f1 = kid('foot', true), box = { children: [a1, f1], get firstElementChild() { return this.children[0]; }, insertBefore(x) { this.children = [x, ...this.children.filter(y => y !== x)]; } };
 S.footTop(box);
 check('11: a view\'s row of buttons (its .foot) goes to the top of the panel, marked ftop — the same buttons', box.children[0] === f1 && f1.classList.added === 'ftop');
+// ---- 1.42: Pre-game and Live, the readings behind ≡; props refreshed with each box read
+{
+  const half2 = { ...rec, at: Date.now() - 5 * 60000, kind: 'half', live: { away: 2, home: 0, period: 'H1', clock: '20:00' } };
+  const P2 = { pre: rec, live: null, half: half2, live2: null };
+  S.view.slotsOpen = false; const lv = show(live, 'team', null, P2, half2), sw = (lv.match(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/) || [''])[0];
+  check('1.42: a started game shows Pre-game and Live, the readings folded behind "≡ 2" — no reading\'s own button until it is opened', /data-lm="pre"[^>]*>Pre-game</.test(sw) && /data-lm="live" class="on"[^>]*>Live</.test(sw) && /class="rdi" data-act="slotsTog" aria-expanded="false"[^>]*>≡ 2</.test(sw) && !/data-lm="slot"/.test(sw), sw.replace(/ title="[^"]*"/g, ''));
+  S.view.slotsOpen = true; const op = show(live, 'team', null, P2, half2); S.view.slotsOpen = true;
+  check('…≡ opens them: each reading its own button (Pre-game, the halftime one), none lit over Live', (op.match(/data-lm="slot"/g) || []).length === 2 && !/data-lm="slot" class="on"/.test(op));
+  const one = show(live, 'team', 'slot', P2, half2);
+  check('…a reading chosen there shows its own cards, lit in the row (Live and Pre-game not)', /data-which="half" data-lm="slot" class="on"/.test(one) && !/lpct/.test(one) && /data-lm="live" class=""/.test(one));
+  S.view.slotsOpen = false;
+  show(live, 'props'); const b1 = S.lbBuild(true), b2 = S.lbBuild(true); S.cur.game = { ...live, timeRemainingMinutes: (+live.timeRemainingMinutes || 30) + 5 }; const b3 = S.lbBuild(true); S.cur.boxAt = Date.now() + 1; const b4 = S.lbBuild(true); S.cur.game = live; S.cur.boxAt = undefined;
+  check('…props are "semi live": priced with each read of Real\'s box — the clock running alone leaves them as priced, a new box re-prices them', b1 === b2 && b1 === b3 && b4 !== b1);
+  check('…and the board\'s once-a-second re-pricing leaves the props\' rows alone', /if \(!x \|\| x\.isProp\) continue;/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')));
+}
 done();
