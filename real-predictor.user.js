@@ -12423,7 +12423,18 @@ Answer with the JSON object described by the response format.`;
   /** The score after a share x of regulation (0, the half, or a quarter/period break): the halftime score, or Real's period scores. */
   function scoreAt(x, sport, rec) {
     if (x <= 1e-6) return [0, 0];
-    if (Math.abs(x - 0.5) < 1e-6) { const hs = halfOf(rec) || gameHalfScore(); if (hs) return hs.map(Number); }
+    if (Math.abs(x - 0.5) < 1e-6) {
+      // (1.47, the report after 1.46 — TOR @ GEN, final 2-2 with 1-1 at the half: "2nd Half Total Goals Under 2.5: Real's final box says loss,
+      //  the review win". A reading made by 1.43 / 1.44 saved its half score from Real's rows by their place, and Real sent them newest
+      //  first: 0-0. Once the half is over Real's own rows, read in their order (partsScore), are the half score — never above the score
+      //  now —; a reading's saved one only where they can't say.)
+      const hp = (REG_PERIODS[sport] || 0) / 2, g = cur.game;
+      if (Number.isInteger(hp) && hp >= 1 && g && (+g.period > hp || playedOut(g))) {
+        const rw = partsScore(cur.livePeriods, hp, sport);
+        if (rw && rw[0] <= (+g.awayTeamScore || 0) && rw[1] <= (+g.homeTeamScore || 0)) return rw;
+      }
+      const hs = halfOf(rec) || gameHalfScore(); if (hs) return hs.map(Number);
+    }
     const P = REG_PERIODS[sport] || 0, n = Math.round(x * P);
     return n >= 1 && Math.abs(n / P - x) < 1e-6 ? partsScore(cur.livePeriods, n, sport) : null;
   }
@@ -17268,13 +17279,21 @@ Answer with the JSON object described by the response format.`;
     if (!alts || at0 == null || !Number.isFinite(+at0)) return null;
     const sport = sim.sport, L = sim.L, B = sim.prep.base, rec = sim.rec, names = sim.names;
     if (alts === TD_ALTS && L.td) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + L.td[si][i]; tb[i] = L.near[si][i]; } return { v, tb, int: true, kd: false, at0 }; }
+    let mu = null;
+    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s) continue; const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : v; break; }
     const og = sim.goalie?.[s === 'a' ? 'h' : 'a'];
     if (key === 'sot' && og && (sport === 'nhl' || sport === 'soccer')) {
       const sv = sgpVar(sim, `pl:${og.canon}:${og.lab}`, kap);
-      if (sv) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); tb[i] = sv.tb ? sv.tb[i] : 0.5; } return { v, tb, int: true, kd: !!sv.kd, at0 }; }
+      if (sv) {
+        const v = new Float32Array(N), tb = new Float32Array(N); let m = 0;
+        for (let i = 0; i < N; i++) { const more = (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); v[i] = at0 + more; tb[i] = sv.tb ? sv.tb[i] : 0.5; m += more; }
+        // (1.47, the report after 1.46 — RMA @ ATH: "RMA Shots on Target (own line): Over 3.5 — simulated 51.4%, the tracker 73.5%": the
+        //  side's goals and the other keeper's saves came to well under the reading's own shots on target for it, which the tracker and
+        //  the line price from. The structure only where the two agree — within a shot, or a quarter of it —; else the side's own number)
+        m /= N;
+        if (mu == null || Math.abs(m - mu) <= Math.max(1, 0.25 * mu)) return { v, tb, int: true, kd: !!sv.kd, at0 };
+      }
     }
-    let mu = null;
-    for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s) continue; const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : v; break; }
     const sideOf = t => { const tm = teamOf(t, names); return tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null; };
     const picks = [...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].filter(t => countsOf(t) === alts && sgpNum(t.projection) > 0);
     if (mu == null) for (const t of picks) if (sideOf(t) === s) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? at0; mu = pj > a0 ? pj - a0 : pj; break; }

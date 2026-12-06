@@ -227,5 +227,46 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       try { fs.unlinkSync(oldFile); } catch {}
     } else check(`(1.46's copy not in git here — the byte-for-byte checks skipped)`, true);
   }
+  // ============ 3. the report after 1.46: TOR @ GEN's half score ============
+  {
+    const X = load(['trackPick', 'scoreAt', 'cur', 'partsScore'], {}), sp = 'soccer';
+    const rec = { sport: sp, names: { a: ['TOR', 'Torino'], h: ['GEN', 'Genoa'] }, live: { away: 1, home: 1, period: '2nd Half', pnum: 2 }, frac: 0.5, fracRaw: 0.5, halfScore: [0, 0], atHalf: true, pred: { projected_points: { away: 1.5, home: 1.6 }, team_picks: [] } };
+    const t = { market: '2nd Half Total Goals', pick: 'Under 2.5', team: 'game', counts: 'score', confidence: 70 };
+    const rows = [{ label: '2nd', sequence: 2, awayTeamScore: 1, homeTeamScore: 1 }, { label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }];
+    const fin = { id: 7, sport: sp, status: 'final', isClosed: true, period: 2, periodName: 'FT', awayTeamScore: 2, homeTeamScore: 2, awayTeam: { key: 'TOR' }, homeTeam: { key: 'GEN' } };
+    Object.assign(X.cur, { sport: sp, game: fin, livePeriods: rows, preds: { pre: null, live: rec, half: null, live2: null } });
+    let st = null; try { st = X.trackPick(t, false, rec, fin, null); } catch (e) { st = { txt: String(e) }; }
+    check('TOR @ GEN, final 2-2 (1-1 at the half), a reading made by 1.43 that saved its half score as 0-0 (Real\'s rows newest first, read by their place): "2nd Half Total Goals Under 2.5" WON — the half score from Real\'s rows in their order (1-1), as the review said', JSON.stringify(X.scoreAt(0.5, sp, rec)) === '[1,1]' && st && st.done === 'won', [X.scoreAt(0.5, sp, rec), st && [st.done, st.txt]]);
+    X.cur.game = { ...fin, status: 'inprogress', isClosed: false, periodName: '2nd Half', timeRemainingMinutes: 40, awayTeamScore: 1, homeTeamScore: 1 }; X.cur.livePeriods = [{ label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 0 }, rows[1]];
+    check('…in-game too: at 1-1 in the 2nd half, Real\'s rows (1st 1-1, 2nd 0-0, newest first) beat the saved 0-0', JSON.stringify(X.scoreAt(0.5, sp, rec)) === '[1,1]', X.scoreAt(0.5, sp, rec));
+    X.cur.livePeriods = [];
+    check('…with no rows from Real, the reading\'s saved half score as before', JSON.stringify(X.scoreAt(0.5, sp, rec)) === '[0,0]', X.scoreAt(0.5, sp, rec));
+    X.cur.livePeriods = [rows[1]]; X.cur.game = { ...X.cur.game, period: 1, periodName: '1st Half' };
+    check('…in the 1st half (the half not over), never the 1st half\'s row in progress over the reading\'s', JSON.stringify(X.scoreAt(0.5, sp, rec)) === '[0,0]', X.scoreAt(0.5, sp, rec));
+    X.cur.livePeriods = [{ label: '1st', sequence: 1, awayTeamScore: 3, homeTeamScore: 1 }]; X.cur.game = { ...X.cur.game, period: 2, awayTeamScore: 1, homeTeamScore: 1 };
+    check('…a row above the score now is no half score (the saved one stands)', JSON.stringify(X.scoreAt(0.5, sp, rec)) === '[0,0]', X.scoreAt(0.5, sp, rec));
+  }
+
+  // ============ 4. the report after 1.46: RMA @ ATH's shots on target in the combos ============
+  {
+    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'diag', 'sgpSim', 'sgpVar'];
+    const mk = () => load(WANT, { settings: { minConf: T, learn: true } });
+    const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
+    const corr = (a, b) => { const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n; let c = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { c += (a[i] - ma) * (b[i] - mb); va += (a[i] - ma) ** 2; vb += (b[i] - mb) ** 2; } return c / Math.sqrt(va * vb); };
+    const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+    const run = (saves, sot) => {
+      const X = mk(), f = FX.soccer();
+      f.props = f.props.map(p => (p.player === 'Bernd Leno' ? { ...p, projection: saves, line: saves > 2 ? 2.5 : 0.5 } : p));
+      f.team_stats = f.team_stats.map(r => (r.stat === 'Shots on Target' && r.team === 'TOT' ? { ...r, value: sot } : r));
+      f.team_picks.push({ market: 'TOT Shots on Target', pick: 'Over 4.5', team: 'TOT', counts: 'shots on target', confidence: 70, projection: sot });
+      const m = moment(f), b = build(X, m), sim = X.sgpSim(b.saved, b.out.prep), og = sim.goalie?.a, tv = X.sgpVar(sim, 'ts:h:sot'), sv = og ? X.sgpVar(sim, `pl:${og.canon}:${og.lab}`) : null;
+      return { b, tv, sv, notes: Object.values(X.diag.items).filter(x => /disagreed/.test(x.kind)).map(x => x.detail) };
+    };
+    const bad = run(1.2, 6.5);
+    check('the report\'s case: TOT\'s goals and FUL\'s keeper\'s saves come to well under the reading\'s own TOT shots on target (6.5) — the leg is no longer set aside ("A combo leg\'s numbers disagreed with the tracker")', bad.b.out.drop.guard === 0 && !bad.notes.length, [bad.b.out.drop, bad.notes]);
+    check('…TOT\'s shots on target drawn around its own number (about 6.5)', !!bad.tv && Math.abs(mean(bad.tv.v) - 6.5) < 0.6, bad.tv && mean(bad.tv.v));
+    const good = run(3.1, 4.2);
+    check('where they agree (3.1 saves + TOT\'s goals ≈ 4.2): the structure stands — TOT\'s shots on target move with FUL\'s keeper\'s saves', !!good.tv && !!good.sv && corr(good.tv.v, good.sv.v) > 0.6 && good.b.out.drop.guard === 0, good.tv && good.sv && corr(good.tv.v, good.sv.v));
+  }
   done();
 })();
