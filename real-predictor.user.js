@@ -8080,6 +8080,17 @@ Answer with the JSON object described by the response format.`;
   }
   /** a prop market's own box column(s), as the learner keys its player projections (L.projErr: Real's label in capitals) */
   const nearKeys = market => { const row = PROP_STATS.find(([re]) => re.test(String(market || ''))); return row ? row[1].filter(g => g.length === 1).map(g => String(g[0]).replace(/#\d+$/, '').toUpperCase()) : []; };
+  /** (1.46 review) a prop's player's role as the learner keys it (projRole — " (pitchers)", " (goalies)", " (passers)" for INT / SACK): '' for
+   *  none, null when it can't be told (no projection of him in a sport whose record keeps a role apart — then no measured bias: a pitcher's
+   *  strikeouts are never given the batters' record, nor a passer's interceptions the defenders') */
+  const NEAR_ROLE = new Set(['mlb', 'ncaabb', 'nhl', 'nfl', 'ncaaf']);
+  function nearRole(t, pred, sport, market) {
+    if (!NEAR_ROLE.has(sport)) return '';
+    const pl = (pred?.player_projections || []).find(x => x?.player && samePl(x.player, t.player)), list = Array.isArray(pl?.stats) ? pl.stats : Object.entries(pl?.stats || {}).map(([stat, value]) => ({ stat, value }));
+    if (!pl || !list.length) return null;
+    const m = Object.fromEntries(list.filter(x => x && x.stat).map(x => [String(x.stat).toLowerCase(), x.value])), k = (nearKeys(market)[0] || '').toLowerCase();
+    return projRole({ position: t.position || pl.position || '' }, m, sport, k);
+  }
   /** A near line (main or safer): { kind: 'prop' | 'team' | 'score', L, over, proj, have, whole, game, keys } or null. */
   function nearLine(t, isProp, alt, sport, pred, names, live) {
     const num = v => (v == null || v === '' ? NaN : +v);
@@ -8089,7 +8100,8 @@ Answer with the JSON object described by the response format.`;
       if (!COUNT_STAT.test(mk0) || /\+|&|\band\b/i.test(mk0.replace(/\(.*?\)/g, ''))) return null; // (a combined count is several numbers)
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt), pr = num(t.projection);
       if (!Number.isFinite(L) || !Number.isFinite(pr) || L < 0 || pr < 0 || L > NEAR_MAX || Math.abs(L - pr) >= NEAR_GAP) return null;
-      return { kind: 'prop', L, over, proj: pr, have: Number.isFinite(num(t.at0)) ? num(t.at0) : 0, whole: true, game: false, keys: nearKeys(mk0) };
+      const role = nearRole(t, pred, sport, mk0); // (1.46 review: the record keeps a pitcher's, a goalie's and a passer's numbers apart)
+      return { kind: 'prop', L, over, proj: pr, have: Number.isFinite(num(t.at0)) ? num(t.at0) : 0, whole: true, game: false, keys: role == null ? [] : nearKeys(mk0).map(k => (role ? `${k} (${role})` : k)) };
     }
     const pick = String((alt ? t.alt_pick : t.pick) || ''), ov = /\bover\b|^o\s?\d/i.test(pick) || rungLine(pick) != null, un = /\bunder\b|^u\s?\d/i.test(pick);
     if (ov === un) return null;
@@ -10262,7 +10274,7 @@ Answer with the JSON object described by the response format.`;
     const G = L?.gen, band = Number.isFinite(+c) && +c >= 50 ? calibBucket(+c) : null;
     if (!G || !band) return { d: 0 };
     const C = G.cal?.[lv] || {};
-    for (const T of [C[`${kind}|${dir}`], C[kind], G[lv]?.bands]) {
+    for (const T of [C[`${kind}|${dir}`], C[kind], C['*'] || G[lv]?.bands]) { // ('*': every own line of that kind of reading, by its chance before the correction — 1.46 review)
       const x = T?.[band];
       if (!x || !(+x.n >= GEN_CAL_N)) continue;
       const hit = (100 * +x.won) / +x.n, said = +x.sum / +x.n, gap = (hit - said) * (+x.n / (+x.n + GEN_CAL_K));
@@ -10270,12 +10282,18 @@ Answer with the JSON object described by the response format.`;
     }
     return { d: 0 };
   }
-  /** (1.46) one graded line of the panel's own into its record by kind and way (and by kind alone); 120 tables at most, the most graded kept */
-  function genCalAdd(R, lv, x) {
-    if (!x || (x.done !== 'won' && x.done !== 'lost') || !Number.isFinite(+x.c) || +x.c < 50) return;
-    const C = ((R.cal ||= {})[lv] ||= {}), kind = String(x.kind || '?').slice(0, 50), band = calibBucket(+x.c);
-    for (const key of [kind, x.d ? `${kind}|${x.d}` : null]) { if (!key) continue; const b = ((C[key] ||= {})[band] ||= { n: 0, won: 0, sum: 0 }); b.n++; b.sum += +x.c; if (x.done === 'won') b.won++; }
-    const ks = Object.keys(C);
+  /** (1.46) one graded line of the panel's own into its record by kind and way (and by kind alone); 120 tables at most, the most graded kept.
+   *  (1.46 review) Filed by its chance BEFORE the record's correction (`c0`, the line's own_cal.from) — the correction is looked up by that
+   *  chance, so a record of the corrected chance would fit itself and the correction fade. '*' pools every line of that kind of reading the
+   *  same way: started, the first time, from 1.28's bands (lines graded before 1.46 — never corrected), called before this line joins them;
+   *  the one-time seed of reviews made before 1.46 (o.seed) leaves '*' alone — those lines are in 1.28's bands already. */
+  function genCalAdd(R, lv, x, o = {}) {
+    const c = Number.isFinite(+x?.c0) ? +x.c0 : +x?.c;
+    if (!x || (x.done !== 'won' && x.done !== 'lost') || !Number.isFinite(c) || c < 50) return;
+    const C = ((R.cal ||= {})[lv] ||= {}), kind = String(x.kind || '?').slice(0, 50), band = calibBucket(c);
+    if (!o.seed && !C['*']) C['*'] = JSON.parse(JSON.stringify(R[lv]?.bands || {}));
+    for (const key of [kind, x.d ? `${kind}|${x.d}` : null, o.seed ? null : '*']) { if (!key) continue; const b = ((C[key] ||= {})[band] ||= { n: 0, won: 0, sum: 0 }); b.n++; b.sum += c; if (x.done === 'won') b.won++; }
+    const ks = Object.keys(C).filter(k => k !== '*');
     if (ks.length > 120) { const tot = k => Object.values(C[k] || {}).reduce((z, b) => z + (+b.n || 0), 0); for (const k of ks.sort((p, q) => tot(q) - tot(p)).slice(120)) delete C[k]; }
   }
   const genKind = (t, isProp) => (isProp ? `prop:${String(t.market || '').toLowerCase()}` : countsOf(t) ? `team:${String(t.counts || '').toLowerCase()}` : `score:${/team total/i.test(t.market) ? 'team total' : /1st half/i.test(t.market) ? '1st half total' : /^total/i.test(t.market) ? 'total' : 'spread'}`);
@@ -10294,7 +10312,8 @@ Answer with the JSON object described by the response format.`;
           const row = shown.get(t) || { ...t, promoted: false };
           let st = null; try { st = trackPick(row, isProp, rec, game, stats?.playerBoxScores); } catch { st = null; }
           if (!st?.done) continue;
-          rows.push({ k: isProp ? 'p' : countsOf(t) ? 't' : 's', kind: genKind(t, isProp), c: shownConf(row), shown: shown.has(t) ? 1 : 0, done: st.done, d: genDir(row, isProp, !!row.promoted) }); // (1.46: d — which way the line shown goes)
+          const c0 = +row.own_cal?.[row.promoted ? 'a' : 'm']?.from; // (1.46 review: the chance before the record's correction — what the correction is looked up by)
+          rows.push({ k: isProp ? 'p' : countsOf(t) ? 't' : 's', kind: genKind(t, isProp), c: shownConf(row), shown: shown.has(t) ? 1 : 0, done: st.done, d: genDir(row, isProp, !!row.promoted), ...(c0 > 0 ? { c0 } : {}) }); // (1.46: d — which way the line shown goes)
         }
       }
       return rows.length ? { live: !!inGame, rows } : null;
@@ -10619,9 +10638,9 @@ Answer with the JSON object described by the response format.`;
       for (const x of GG.rows) {
         if (x.shown) { if (x.done === 'won') e.w++; else if (x.done === 'lost') e.l++; else if (x.done === 'push') e.p = (+e.p || 0) + 1; }
         if (x.done !== 'won' && x.done !== 'lost') continue;
+        genCalAdd(R, lv, x); // (1.46: by kind and way — genCalShift; before the line joins 1.28's bands, which '*' starts from)
         const b = ((e.bands ||= {})[calibBucket(+x.c)] ||= { n: 0, won: 0, sum: 0 }); b.n++; b.sum += +x.c || 0; if (x.done === 'won') b.won++;
         const k = (by[String(x.kind || '?').slice(0, 40)] ||= { w: 0, l: 0 }); if (x.done === 'won') k.w++; else k.l++;
-        genCalAdd(R, lv, x); // (1.46: by kind and way — genCalShift)
       }
       (R.games ||= {})[lv] = (+R.games[lv] || 0) + 1;
       const ks = Object.entries(by); if (ks.length > 60) R.byKind = Object.fromEntries(ks.sort((a, b) => b[1].w + b[1].l - (a[1].w + a[1].l)).slice(0, 60)); // (the kinds most graded)
@@ -11021,11 +11040,11 @@ Answer with the JSON object described by the response format.`;
    *  playbook, and every player projection against the box — compact (rows as arrays), read back by learnInputsBack. */
   const learnInputs = (g, kind) => ({ kind, scoreErr: g.scoreErr || null, mixErr: g.mixErr || null, rangeHits: g.rangeHits || null, playbook: Array.isArray(g.playbook) ? g.playbook : [],
     pb: g.projBox && Array.isArray(g.projBox.rows) ? { live: !!g.projBox.live, rows: g.projBox.rows.map(x => [x.player, x.stat, x.projected, x.actual, x.low ?? null, x.high ?? null]) } : null,
-    gn: g.gen && Array.isArray(g.gen.rows) ? { live: !!g.gen.live, rows: g.gen.rows.map(x => [x.k, x.kind, x.c, x.shown ? 1 : 0, x.done, ...(x.d ? [x.d] : [])]) } : null, // (the panel's own lines too — L.gen; 1.46: which way each went)
+    gn: g.gen && Array.isArray(g.gen.rows) ? { live: !!g.gen.live, rows: g.gen.rows.map(x => [x.k, x.kind, x.c, x.shown ? 1 : 0, x.done, ...(x.d ? [x.d, ...(x.c0 > 0 ? [x.c0] : [])] : [])]) } : null, // (the panel's own lines too — L.gen; 1.46: which way each went)
     cn: +g.chatN || 0, sg: g.sgp && Array.isArray(g.sgp.rows) ? g.sgp.rows.map(x => [x.w, g.sgp.live ? 1 : 0, x.n, x.c ?? null, x.ind ?? null, x.done, x.kg || null, ...(x.dm ? [x.dm] : [])]) /* (1.40: a combo of yours holding a demon line keeps its mark — the walk never counts its miss) */ : null, sr: g.sgpLinks || null, sv: 1 }); // (1.32: the combos and their links — L.sgp)
   const learnInputsBack = I => ({ chatN: +I?.cn || 0, scoreErr: I?.scoreErr || null, mixErr: I?.mixErr || null, rangeHits: I?.rangeHits || null, playbook: Array.isArray(I?.playbook) ? I.playbook : [],
     projBox: I?.pb && Array.isArray(I.pb.rows) ? { live: !!I.pb.live, rows: I.pb.rows.map(([player, stat, projected, actual, low, high]) => ({ player, stat, projected, actual, low, high })) } : null,
-    gen: I?.gn && Array.isArray(I.gn.rows) ? { live: !!I.gn.live, rows: I.gn.rows.map(([k, kind, c, shown, done, d]) => ({ k, kind, c, shown, done, ...(d ? { d } : {}) })) } : null,
+    gen: I?.gn && Array.isArray(I.gn.rows) ? { live: !!I.gn.live, rows: I.gn.rows.map(([k, kind, c, shown, done, d, c0]) => ({ k, kind, c, shown, done, ...(d ? { d } : {}), ...(c0 > 0 ? { c0 } : {}) })) } : null,
     sgp: Array.isArray(I?.sg) && I.sg.length ? { live: !!I.sg[0][1], rows: I.sg.map(([w, , n, c, ind, done, kg, dm]) => ({ w, n, c, ind, done, kg, ...(dm ? { dm: +dm === 2 ? 2 : 1 } : {}) })) } : null, sgpLinks: I?.sr || null });
   /** One sport: the seed (once), then every review saved with its learner inputs that the record hasn't counted — oldest first. */
   function learnReconcile(sport, items) {
@@ -11046,8 +11065,10 @@ Answer with the JSON object described by the response format.`;
       L.kindSeeded = 1;
       if (!learnSave(sport, L)) return;
     }
-    if (!L.gen?.calSeeded) { // (1.46, once: the panel's own lines graded before their record was kept by kind — rows with no way: by kind alone)
-      const R = (L.gen ||= {}); for (const x of items) if (x.gn0) for (const [, kind, c, , done] of x.gn0.rows) genCalAdd(R, x.gn0.lv, { kind, c, done });
+    const putBack = x => x.learn && !(L.counted && L.counted[x.ck] != null) && x.at > (+L.countedBefore || 0); // (a review the learner missed — put back below, its own lines with it)
+    if (!L.gen?.calSeeded) { // (1.46, once: the panel's own lines graded before their record was kept by kind — rows with no way: by kind alone;
+      // 1.46 review: never a review put back below — updateLearn files its lines then, and seeding them too counted them twice)
+      const R = (L.gen ||= {}); for (const x of items) if (x.gn0 && !putBack(x)) for (const [, kind, c, , done] of x.gn0.rows) genCalAdd(R, x.gn0.lv, { kind, c, done }, { seed: true });
       R.calSeeded = 1;
       if (!learnSave(sport, L)) return;
     }
@@ -11056,7 +11077,7 @@ Answer with the JSON object described by the response format.`;
       S.seeded = 1;
       if (!learnSave(sport, L)) return;
     }
-    const todo = items.filter(x => x.learn && !(L.counted && L.counted[x.ck] != null) && x.at > (+L.countedBefore || 0)).sort((a, b) => a.at - b.at);
+    const todo = items.filter(putBack).sort((a, b) => a.at - b.at);
     let put = 0;
     for (const x of todo) {
       const r = gv(x.k, null), G = r?.graded;
@@ -18947,7 +18968,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.46) learning mode's own spend: the readings it made on its own and their reviews */
   const learnSpendTxt = () => `Learning mode spent ${usd(spendToday('learn'))} today · ${usd(spendWeek('learn'))} this week (its own readings and their reviews; counted from 1.46)`;
   /** (1.46) what the prompt cache saved — the parts of a request Anthropic had kept from an earlier one, read at a fraction of the price */
-  const cacheSavedTxt = () => { const t = spendToday('cache'), w = spendWeek('cache'), f = v => (v < 0 ? `${usd(-v)} more` : usd(v)); return `Prompt cache: saved ${f(t)} today · ${f(w)} this week (the parts of a request Anthropic saw in the last hour are read again at a small fraction of the price — the readings are the same)`; };
+  const cacheSavedTxt = () => { const t = spendToday('cache'), w = spendWeek('cache'), f = v => (v < 0 ? `cost ${usd(-v)} more` : `saved ${usd(v)}`); return `Prompt cache: ${f(t)} today · ${f(w)} this week (the parts of a request Anthropic saw in the last hour are read again at a small fraction of the price — the readings are the same)`; };
   /** (1.46) which key the calls go with now, and why — never a key */
   function keyStatusTxt() {
     const L = keyList(); if (L.length < 2) return '';

@@ -125,7 +125,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     for (let i = 0; i < 8; i++) S.ccAfter(kd, { input_tokens: 0, cache_creation_input_tokens: 5000, cache_creation: { ephemeral_1h_input_tokens: 5000 } }, 'claude-sonnet-5-5', true);
     S.ccStart(kd);
     check('a kind that hasn\'t paid over its last 8 marked calls is left plain for 6 hours (said once)', S.ccMark(kd) === false && notes(S).some(x => /didn't pay/.test(x)), notes(S).filter(x => /cache/i.test(x)));
-    check('…what those writes cost beyond reading is in the "cache" tally as money spent ("$0.08 more")', /Prompt cache: saved \$0\.08 more today/.test(S.cacheSavedTxt()), S.cacheSavedTxt());
+    check('…what those writes cost beyond reading is in the "cache" tally as money spent ("cost $0.08 more")', /Prompt cache: cost \$0\.08 more today/.test(S.cacheSavedTxt()), S.cacheSavedTxt());
     usage = { input_tokens: 100, cache_read_input_tokens: 14000, output_tokens: 10 };
     const c0 = S.spendToday('cache');
     await S.claudeJson('SYSTEM PROMPT', 'the user', schema, 'hint', 100, null, { what: 'read' });
@@ -239,7 +239,7 @@ const notes = S => Object.values(S.diag.items || {}).map(x => `${x.kind}: ${x.de
     check('the review keeps the way with each row for the daily walk; a row from before 1.46 has none', back[0].d === 'under' && back[1].d === undefined && I.gn.rows[0].length === 6 && I.gn.rows[1].length === 5, I.gn.rows);
     // the seed, once: reviews made before 1.46 (rows of five) into the record by kind
     const st3 = { settings: {} }, S3 = load(NAMES, st3);
-    const L3 = S3.getLearn('mlb'); L3.games = 3; S3.learnSave('mlb', L3);
+    const L3 = S3.getLearn('mlb'); L3.games = 3; L3.counted = { x: Date.now() }; S3.learnSave('mlb', L3); // (a review the learner counted — one it never did is filed when the walk puts it back, never seeded: v146_review_unit)
     S3.learnReconcile('mlb', [{ k: 'pred:mlb:1', at: 1, kd: 'pre', ck: 'x', learn: true, gn0: { lv: 'pre', rows: [['p', 'prop:hits', 62, 1, 'won'], ['p', 'prop:hits', 63, 1, 'lost'], ['p', 'prop:hits', 64, 0, 'push']] } }]);
     const L4 = S3.getLearn('mlb');
     check('the seed: graded own lines from reviews before 1.46 go in by kind (no way kept), once', L4.gen.calSeeded === 1 && L4.gen.cal.pre['prop:hits']['60-64'].n === 2 && !L4.gen.cal.pre['prop:hits|under'], L4.gen.cal);
