@@ -77,7 +77,9 @@ const deep = x => JSON.parse(JSON.stringify(x));
       const v37 = /function reviewChat/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')), mainHas = /function reviewChat/.test(base);
       // (1.40 changed PICKS_SYSTEM's EARLIER PICKS on purpose — a next line after a win toned down; once main holds 1.40 it is compared again)
       const v40 = /const NEXT_CUT = /.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/const NEXT_CUT = /.test(base);
-      const keys = [...(v40 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : ['GRADE_SYSTEM', 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) ? ['READING_SYSTEM'] : [])];
+      // (1.43 added the overtime rule to GRADE_SYSTEM on purpose — the v1.39.0 report's picks graded two ways; once main holds 1.43 it is compared again)
+      const v43 = /- Overtime \(the FINAL line/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/- Overtime \(the FINAL line/.test(base);
+      const keys = [...(v40 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) ? ['READING_SYSTEM'] : [])];
       check(`the prompts and their schemas are byte for byte main's (${keys.join(', ')})`, keys.every(same), keys.filter(k => !same(k)));
     }
   }

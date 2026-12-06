@@ -182,7 +182,7 @@ const inn = n => Array.from({ length: n }, (_, i) => [String(i + 1), i === 0 ? 3
   check('… Over 7.5 no longer 19.7% (a walk-off single ends it at 7, extra innings go on); Over + Under = 1', pct(o75) > 40 && near(o75.p + u75.p, 1, 1e-9), [pct(o75), pct(u75)]);
   check('… Over 6.5 won at once ("at least one more run")', o65 && o65.done === 'won' && /at least one more run/.test(o65.txt), o65 && o65.txt);
   const ml = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []);
-  if (OLD) { set(OLD, g, inn(9)); const m0 = OLD.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []); check('… the moneyline as 1.28 priced it (the deciding inning is a coin flip either way)', near(ml.p, m0.p, 1e-9), [pct(m0), pct(ml)]); set(S, g, inn(9)); }
+  if (OLD) { set(OLD, g, inn(9)); const m0 = OLD.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []); check('… the moneyline (1.43, a gap 1.29 left): from the game\'s own outcomes once the 9th\'s top is over — the away side bats no more, the home side\'s half to its walk-off, extra innings: NYY ~1 in 3, as a tied road side in the bottom of the 9th is (1.28: a coin flip)', near(m0.p, 0.5, 0.03) && ml.p > 0.28 && ml.p < 0.42 && ml.xo === true, [pct(m0), pct(ml)]); set(S, g, inn(9)); }
   const rl = S.trackPick(tp('Run Line', 'BOS +1.5', 'BOS'), false, mlbRec, g, []), rlm = S.trackPick(tp('Run Line', 'NYY -1.5', 'NYY'), false, mlbRec, g, []);
   check('… the run line plays on: BOS +1.5 and NYY −1.5 add to 1 (a level end no longer counts as BOS\'s)', rl && rlm && near(rl.p + rlm.p, 1, 1e-9) && rl.p < 0.97, [pct(rl), pct(rlm)]);
   const g10 = G('mlb', 3, 3, 10, 'Top 10th', null, null); set(S, g10, inn(9));
@@ -244,7 +244,7 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
   check('F3: … NYY (away) −1.5 20–40%, BOS +1.5 the rest; the moneyline still near even', pct(am) > 20 && pct(am) < 40 && near(am.p + hp.p, 1, 1e-9) && pct(ml) > 40 && pct(ml) < 60, [pct(am), pct(hp), pct(ml)]);
   check('F12: these lines carry xo (priced by the extras maths — the drift trigger leaves them alone)', hm.xo && ap.xo && o75.xo && o85.xo && rlH.xo, [hm.xo, o75.xo, rlH.xo]);
   set(S, g, inn(9)); const ml9 = T('Moneyline', 'NYY', 'NYY');
-  check('F12: … the 9th\'s moneyline (priced as 1.28) carries no xo', ml9 && !ml9.xo);
+  check('F12: … the 9th\'s moneyline (1.43: once the 9th\'s top is over, priced from the game\'s outcomes) carries xo where it is — never the drift trigger on that maths alone', ml9 && (ml9.xo === true) === /^(mid|bot)/i.test(String(g?.periodName || '')));
   const g5 = G('mlb', 3, 2, 5, 'Bot 5th', null, null); set(S, g5, [['1', 1, 0], ['2', 0, 1], ['3', 2, 0], ['4', 0, 1], ['5', 0, 0]]);
   const preRec = REC('mlb', { away: 4.6, home: 4.2 }, []), r5 = S.trackPick(tp('Total Runs', 'Over 8.5', 'game'), false, preRec, g5, []), rl5 = S.trackPick(tp('Run Line', 'BOS +1.5', 'BOS'), false, preRec, g5, []);
   check('F12: … nor a regulation line in the 5th', r5 && !r5.xo && rl5 && !rl5.xo, [r5 && r5.xo, rl5 && rl5.xo]);
@@ -269,6 +269,22 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
     const B = S.liveBase(rec, gm);
     check(`F1: … once the score moves (4-3), the reading's view is dropped (xiView null)`, S.xiView(rec, sport, gm, B, false) == null);
   }
+}
+{ // 1.43 re-review: the 9th's moneyline — a reading made level in the 9th keeps its own view (as the moneyline in extra innings does), and the bottom half is read as xiGame reads it
+  const g = G('mlb', 3, 3, 9, 'Bot 9th', null, null); set(S, g, inn(9));
+  const recV = REC('mlb', { away: 3.9, home: 4.6 }, [], { away: 3, home: 3, period: 'Bot 9th', pnum: 9, clock: '' }, +S.fracLeftRaw(g, 'mlb').toFixed(4));
+  const B = S.liveBase(recV, g), X = S.xiGame(recV, g, B, false);
+  const mv = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, recV, g, []);
+  check('1.43 re-review: a reading made level at "Bot 9th" (its view set) — the moneyline keeps the plain price that follows the reading (never xiGame\'s view floor, ~55% whatever it projects), no xo', X && X.view && mv && mv.xo !== true && pct(mv) > 56, [X && !!X.view, mv && mv.xo, pct(mv)]);
+  const recV2 = REC('mlb', { away: 3.2, home: 3.9 }, [], { away: 3, home: 3, period: 'Bot 9th', pnum: 9, clock: '' }, +S.fracLeftRaw(g, 'mlb').toFixed(4));
+  const mv2 = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, recV2, g, []);
+  check('… and moves with what the reading projects (two projections, two prices)', mv2 && Math.abs(mv2.p - mv.p) > 0.01, [pct(mv), pct(mv2)]);
+  const bot = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []);
+  const g9 = G('mlb', 3, 3, 9, '9th', null, null); set(S, g9, inn(9)); // (Real says only "9th"; the 9th's row already holds the home side's half)
+  const row = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g9, []);
+  check('1.43 re-review: "9th" with the 9th\'s row holding a home score — the bottom half, as xiGame reads it: the moneyline priced as at "Bot 9th" (as the run lines are), xo', row && bot && near(row.p, bot.p, 1e-9) && row.xo === true, [pct(row), pct(bot)]);
+  set(S, g9, inn(8).concat([['9', 0, null]])); const top = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g9, []);
+  check('… with only the away side\'s 9th in the row (the top) — not the bottom\'s price, no xo', top && top.xo !== true && Math.abs(top.p - bot.p) > 0.05, [pct(top), pct(bot)]);
 }
 { // F5 / F7: the NHL level in overtime (or at "End 3rd" / the shoot-out) — a whole puck line ±1 can push: never settled at once
   for (const [nm, [g, per]] of Object.entries(nhlStates)) {

@@ -140,6 +140,13 @@ function screen(store = mkStore(), o = {}) {
     // (1.42) the ＋ chips stay on the reading whose combos the game keeps: none on the in-game reading's own cards
     Y.view.lmode = 'slot'; Y.view.which = 'live'; Y.view.tab = 'team'; Y.view.userTab = true; const yc = String(Y.predHtml());
     check('＋ only on the pre-game reading\'s lines (1.42): the in-game reading\'s own cards offer none, and your pre-game combo stays open', !/data-act="sgpAdd"/.test(yc) && store['sgp:nba:7'].open === first);
+    {
+      const L2 = { ...LIVE, pred: { ...LIVE.pred, team_picks: [], player_props: [] }, gen: null, earlier: [{ at: PRE.at, what: 'pre-game', live: null, names: PRE.names, sport: 'nba', pred: { team_picks: PRE.pred.team_picks, player_props: PRE.pred.player_props } }] }; // (the pre-game picks this reading kept as earlier ones)
+      const Z = screen(store, { rec: L2, preds: { pre: PRE, live: L2, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per });
+      Z.view.lmode = 'slot'; Z.view.which = 'live'; Z.view.tab = 'team'; Z.view.userTab = true; const zh = String(Z.predHtml());
+      const chips = [...zh.matchAll(/<div class="wrow">(?:(?!<div class="wrow">)[^])*?data-act="sgpAdd" data-r="([^"]+)"/g)].map(m => m[1]);
+      check('1.43: ＋ on the earlier rows of the kept reading — the pre-game picks listed under an in-game reading\'s own cards — on that reading\'s own legs', chips.length > 0 && chips.every(ref => PRE.sgp.ok.includes(ref)), chips);
+    }
   }
 
   // ── 5. live and settled ────────────────────────────────────────────────────────────────────────────────────────────────────────────

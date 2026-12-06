@@ -180,6 +180,8 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('the Team picks tab, under Top picks: the best across the games read so far (4 of 6) and "All 6 games"', /Best across 4 games at/.test(block) && /data-act="board">All 6 games</.test(block) && (block.match(/class="rk"/g) || []).length === 3, block.slice(0, 160));
     check('…with the background\'s progress while games wait, and its Stop', /Reading the others: 3 of 5 done — the next one shortly/.test(block) && /data-act="bgStop"/.test(block), (block.match(/Reading the others[^<]*/) || [''])[0]);
     check('…and in the Team picks tab itself', /Best across 4 games at/.test(S.predHtml()));
+    { const off0 = S.cur.offPage; S.cur.offPage = true; const ph = S.predHtml(); S.cur.offPage = off0;
+      check('(1.43) …and in the pinned view, off the game page — the board of the last game you opened', /last game you opened/.test(ph) && /Best across 4 games at/.test(ph), (ph.match(/Best across[^<]*/) || [''])[0]); }
     click(S, 'board');
     const full = S.boardHtml();
     check('"All 6 games" opens the board: the best picks across the games, then each game — the ones read with who wins, the rest "waiting"', S.view.board === GK && /Games starting at/.test(full) && /Best picks across the games/.test(full) && /Each game/.test(full) && (full.match(/>waiting</g) || []).length === 2 && /BOS @ DAL/.test(full), S.view.board);
