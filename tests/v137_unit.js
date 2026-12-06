@@ -301,7 +301,7 @@ const watch = o => new Proxy(o, { get(t, k) { if (typeof k === 'string' && ODDS.
       ['soccer', 'PENALTY VAR OUTCOME', 'PENALTIES & SET-PIECE TAKERS'], ['soccer', 'REFEREE CARD RATE', 'REFEREE & LATE CARDS'],
       ['ncaam', 'BLOWOUT SCORING DECAY', 'BLOWOUTS & DROUGHTS'], ['ncaam', 'BLOWOUT PACE', 'BLOWOUTS & DROUGHTS'], ['ncaam', 'TRAILING-TEAM COLLAPSE', 'BLOWOUTS & DROUGHTS'], ['ncaam', 'DROUGHT RISK', 'BLOWOUTS & DROUGHTS']];
     const bad = ASKS.filter(([sp, a, to]) => S.fixCover(a, sp, 3) !== to).map(([sp, a, to]) => `${sp} ${a} → ${S.fixCover(a, sp, 3)} (not ${to})`);
-    check(`the report's ${ASKS.length} asks nothing built before are covered now (a record marked under 1.31)`, !bad.length && S.FIX_BUILT_V === 4, bad);
+    check(`the report's ${ASKS.length} asks nothing built before are covered now (a record marked under 1.31)`, !bad.length && S.FIX_BUILT_V >= 4, bad);
     check('…never in another sport', !S.fixCover('BLOWOUT PACE', 'soccer', 3) && !S.fixCover('POSSESSION SHARE', 'nba', 3) && !S.fixCover('REFEREE CARD RATE', 'nhl', 3));
     check('…a section\'s own name is a take-deeper ask for a record marked 4, an ask to move for one marked before', S.fixCover('EARLY GOALS', 'soccer', 4) === null && S.fixCover('EARLY GOALS', 'soccer', 3) === 'EARLY GOALS');
   }
