@@ -92,7 +92,7 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     const PER = [['1st', 30, 26], ['2nd', 29, 27], ['3rd', 30, 25], ['4th', 29, 26]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
     const STATS = { playerBoxScores: [{ teamId: 1, player: { firstName: 'Jayson', lastName: 'Tatum', displayName: 'Jayson Tatum' }, statValues: sv({ min: 37, pts: 30 }) }], gameBoxScore: { periods: PER, teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '16/40', reb: 46 }) }, { teamId: 2, statValues: sv({ '3fg': '11/35', reb: 41 }) }] } };
     const se = X.settleOf(rec, 'nba', FIN, STATS, true), gT = (rec.gen?.team || []).map((t, i) => `gT${i + 1}`);
-    check('the settle round keeps the panel\'s own team lines by ref (settled.lines: gT1, gT1A…) — what the list\'s legs read', !!se && se.lines && Object.keys(se.lines).length >= 2 && Object.keys(se.lines).every(r => /^gT\d+A?$/.test(r)) && Object.values(se.lines).every(d => /^(won|lost|push|void)$/.test(d)), se && se.lines);
+    check('the settle round keeps the panel\'s own team lines by ref (settled.lines: gT1, gT1A…) — what the list\'s legs read', !!se && se.lines && Object.keys(se.lines).length >= 2 && Object.keys(se.lines).every(r => /^(?:gT\d+A?|d(?:g)?T\d+A?)$/.test(r)) /* (1.40: and the demon lines the reading's demon holds — dT3, dgT1A) */ && Object.values(se.lines).every(d => /^(won|lost|push|void)$/.test(d)), se && se.lines);
     rec.settled = se;
     const legs = X.sgpLines(rec, T).filter(x => !x.isProp);
     const d1 = legs.map(l => X.multiLegDone(rec, l.ref));
