@@ -185,7 +185,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
 
   // ============ 2. the Live tiles switch under the bar ============
   {
-    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'winBar'];
+    const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'winBar', 'lbSeen'];
     const OLD_REF = '6f8f9fd'; let OLD = null; try { OLD = execFileSync('git', ['show', `${OLD_REF}:real-predictor.user.js`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
     const oldFile = OLD ? path.join(require('os').tmpdir(), `rp_${OLD_REF}_${process.pid}.user.js`) : null; if (OLD) fs.writeFileSync(oldFile, OLD);
     const mk = (file = null) => load(WANT, { settings: { minConf: T, learn: true } }, file ? { file } : {});
@@ -257,8 +257,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     }
     { // the same reading's other side — a middle, both can win — on the Live cards and on its tile
       const o = (conf) => ({ f: f => { const t = f.team_picks.find(x => x.market === 'Total Goals' && x.pick === 'Over 1.5'); t.pick = 'Over 2.5'; t.confidence = conf; } });
-      const s = scene(mk(), 1, 1, 30, o(70));
+      const X0 = mk(), s = scene(X0, 1, 1, 30, o(70)), seen = X0.lbSeen.get('soccer:7');
       check('(review) one reading backing Over 2.5 (now under the bar) and Under 3.5 (79% now) — a middle: Under 3.5 is on the Live cards (1.42 had dropped it with its section)', cardPct(s.h, 'Under 3.5') >= 60, s.h.match(/Total Goals[^%]{0,200}%/g));
+      check('…and the board counts it as shown, under its own key beside its question\'s (a later win a hit; the line the board showed last per question kept)', !!seen && [...seen.keys()].some(k => /\|under$/.test(k)) && [...seen.values()].some(v => /under\|3\.5$/.test(v)), seen && [...seen]);
       check('…and its tile stays on it at its card\'s number, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75% projected [\d.]+ [\d:.]+ left$/.test(s.To) && +s.To.match(/(\d+)%/)[1] === cardPct(s.h, 'Under 3.5'), s.To);
       const s2 = scene(mk(), 1, 1, 30, o(80));
       check('…the Total tile on Over 2.5 (the stronger as read, under the bar now): Under 3.5 in its place', /^Total Under 3\.5 \d+% now in place of Over 2\.5 fell under your bar projected [\d.]+ [\d:.]+ left$/.test(s2.To), s2.To);

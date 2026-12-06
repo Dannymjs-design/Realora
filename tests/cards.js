@@ -9,7 +9,7 @@
 //    that falls under your bar leaves for the dropped list — no new reading, no Claude call;
 //  - an automatic reading of a game whose picks are on screen is a blue LED on the Live tab (1.47 — no "updating" word), not a working line
 //    over the picks; a tap on the LED shows the working line with Pause and Cancel;
-//  - (1.47) an update plays in: the halftime look lands over the Live board — its changes a step at a time from the top (the tiles, then
+//  - (1.47) on Live the cards move slowly, one after another (200 ms apart), never in a batch; an update plays in: the halftime look lands over the Live board — its changes a step at a time from the top (the tiles, then
 //    the cards: a changed chance counting to its new number with a blue glow, new cards fading in on their turn), not all at once;
 //  - GET only to Real.
 const puppeteer = require('puppeteer');
@@ -108,6 +108,8 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     const after = B.rows.find(x => /CLE -\d/.test(x.line || ''));
     check('a score pushed into Real\'s store: the spread\'s chance moves up at once (no new reading), in its new grade\'s colour', !!before && !!after && parseInt(after.pct, 10) > parseInt(before.pct, 10) && after.cls.includes(`g-${grade(parseInt(after.pct, 10))}`), { before, after });
     check('…the cards slide to their places (Web Animations)', (await pg.evaluate(() => window.__anim)) > anim0, await pg.evaluate(() => window.__anim) - anim0);
+    { const L1 = (await pg.evaluate(() => window.__animL)).slice(anim0).filter(x => !x.glow), ds = L1.map(x => x.d), byD = new Set(ds);
+      check('…slowly, one after another — never a batch: each card its own turn, 200 ms apart (1.47)', L1.length >= 1 && byD.size === ds.length && [...byD].sort((x, y) => x - y).every((d, i, z) => i === 0 || d - z[i - 1] >= 200), ds); }
     // IND runs off 28 straight: the spread falls under the bar — it leaves the board for the dropped list
     await pg.evaluate(() => window.__push({ awayTeamScore: 58, homeTeamScore: 55, timeRemainingMinutes: 3, timeRemainingSeconds: 0 })); await sleep(6000);
     B = await board(pg);
@@ -144,7 +146,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
     const L = (await pg.evaluate(() => window.__animL)).filter(x => x.at >= t0 - 1500);
     const ds = [...new Set(L.map(x => x.d))].sort((a, b) => a - b);
     check('the halftime look saved by itself over the Live board', saved);
-    check('…its changes play in a step at a time (animations started at staggered delays — 90 ms apart, never past 1.5 s), not all at once', L.length >= 2 && ds.length >= 2 && ds.every(d => d <= 1500) && ds.slice(1).every((d, i) => d - ds[i] >= 90), { n: L.length, ds });
+    check('…its changes play in slowly, one after another (animations started at staggered delays — 200 ms apart, never past 3 s), not all at once', L.length >= 2 && ds.length >= 2 && ds.every(d => d <= 3000) && ds.slice(1).every((d, i) => d - ds[i] >= 200), { n: L.length, ds });
     check('…a changed chance counts to its new number with a blue glow (a tile or a card)', L.some(x => x.glow), L.map(x => `${x.d}${x.glow ? 'g' : ''}${x.fade ? 'f' : ''}${x.tile ? 't' : ''}${x.ghost ? 'x' : ''}`));
     const B = await board(pg);
     check('…and every number ends on what the board computes (whole percents, in their grade\'s colour)', !!B && B.rows.length >= 1 && B.rows.every(x => /^\d+%$/.test(x.pct) && x.cls.includes(`g-${grade(parseInt(x.pct, 10))}`)), B && B.rows);

@@ -15929,7 +15929,7 @@ Answer with the JSON object described by the response format.`;
     const B = lbBuild(isProp), sport = cur.data?.sport || cur.sport, k = isProp ? 'props' : 'team', names = namesOf(cur.data);
     const FQ = findQ, show0 = FQ ? B.show.filter(x => fk(x.t, isProp, x.rec, x.pct)) : B.show, all = view.lbAll?.has(k) || !!FQ;
     const show = !isProp && !FQ ? sameFold(show0, x => x.t, x => x.rec, x => !x.asRead && x.st?.done) : show0, list = all ? show : show.slice(0, LB_SHOW[k]); // (1.39: the same call under the line with the best chance now — every line flat while the find box searches)
-    const seen = lbSeen.get(cur.key) || new Map(); for (const x of list) for (const y of [x, ...(x.same || [])]) seen.set(y.fl || y.q, y.k); // (1.47: a middle's other side by its own key — the question's own stays the lead side's) lbSeen.set(cur.key, seen); if (lbSeen.size > 30) lbSeen.delete(lbSeen.keys().next().value);
+    const seen = lbSeen.get(cur.key) || new Map(); for (const x of list) for (const y of [x, ...(x.same || [])]) seen.set(y.fl || y.q, y.k); lbSeen.set(cur.key, seen); if (lbSeen.size > 30) lbSeen.delete(lbSeen.keys().next().value); // (1.47: a middle's other side by its own key — the question's own stays the lead side's)
     lbLive = []; let n = 0;
     const hits = B.hit.length ? `<div class="lbhit"><span class="h">Won · ${B.hit.length}</span>${B.hit.map(x => `<span class="hc" data-fl="${esc(`hit|${x.k}`)}">✓ ${esc(lbLineTxt(x))}</span>`).join('')}</div>` : '';
     const fin = !!cur.game && playedOut(cur.game);
@@ -15981,27 +15981,34 @@ Answer with the JSON object described by the response format.`;
   function flipBefore() { flipRects = null; if (!flipOk()) return; const m = new Map(); for (const el of ui.body.querySelectorAll('[data-fl]')) { const r = el.getBoundingClientRect(); if (r.width || r.height) m.set(el.dataset.fl, r); } flipRects = m.size ? m : null; }
   function flipAfter() {
     const m = flipRects; flipRects = null; if (!m || !flipOk()) return;
-    const moved = new Map(), els = [...ui.body.querySelectorAll('[data-fl]')], now = new Map(els.map(el => [el, el.getBoundingClientRect()])); // (every place read before any animation starts: a head's first frame moves the cards in its fold)
+    // (1.47 — the user: "make sure on live when cards are being moved around its slowly not in batches": one card after another from the
+    //  top, STEP apart (never past MAX), each slide slow; a card waits in its old place for its turn — fill 'backwards' —, a card in an open
+    //  fold moves with its head, at its head's turn)
+    const STEP = 200, MAX = 3000, SLIDE = 850, FADE = 650;
+    const moved = new Map(), turn = new Map(), els = [...ui.body.querySelectorAll('[data-fl]')], now = new Map(els.map(el => [el, el.getBoundingClientRect()])); // (every place read before any animation starts: a head's first frame moves the cards in its fold)
+    let step = 0;
     for (const el of els) {
       const a = m.get(el.dataset.fl), b = now.get(el);
       if (!b.width && !b.height) continue; // (folded shut: nothing to see)
       const up = el.parentElement?.closest('[data-fl]'), pd = up ? moved.get(up) : null;
       const dx = a ? a.left - b.left - (pd ? pd[0] : 0) : 0, dy = a ? a.top - b.top - (pd ? pd[1] : 0) : 0;
       if (a) moved.set(el, [a.left - b.left, a.top - b.top]);
+      const go = !a || Math.abs(dy) > 1 || Math.abs(dx) > 1;
+      const delay = up && turn.has(up) ? turn.get(up) : go ? Math.min(MAX, step++ * STEP) : 0; turn.set(el, delay);
       try {
-        if (!a) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 320, easing: 'ease-out' });
-        else if (Math.abs(dy) > 1 || Math.abs(dx) > 1) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.2,.8,.2,1)' });
+        if (!a) el.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: FADE, delay, easing: 'ease-out', fill: 'backwards' });
+        else if (go) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: SLIDE, delay, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
       } catch { /* no animation */ }
     }
   }
   /* 1.47 — an update plays in (the user: "while updating is it able to actively move to that reading instead of doing it all at once if
    * it was changing anything from that read. this would espessially be neat for live section"). When a reading lands over the one on
-   * screen — the game's readings changed, the same game and tab drawn again — the change plays in from the top, a step at a time
-   * (PLAY_STEP apart): the tiles first, then each card of the Live list in its place on the page — a card whose chance changed counts from
+   * screen — the game's readings changed, the same game and tab drawn again — the change plays in from the top, slowly, one card after
+   * another (PLAY_STEP apart — the same rhythm as flipAfter's slide on every Live re-draw): the tiles first, then each card of the Live list in its place on the page — a card whose chance changed counts from
    * the old number to the new one with a short blue glow, a card that moved slides there, a new one fades in on its turn —; a card the
    * update took away fades out where it was first. Cards that didn't change stay still. Display only: the same HTML is drawn, the same
    * numbers end on screen; with nothing to animate (no Web Animations) it is the plain draw. */
-  const PLAY_STEP = 90, PLAY_MAX = 1500;
+  const PLAY_STEP = 200, PLAY_MAX = 3000; // (one card after another, slowly — as flipAfter's own STEP / MAX)
   let playSig = null, playWas = null;
   /** What makes a draw "the same game and tab, new readings": the game, the tab, every slot's reading. */
   const playSigOf = () => (cur.data && cur.key ? `${cur.key}|${view.tab}|${view.lmode || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}` : null);
@@ -16019,7 +16026,7 @@ Answer with the JSON object described by the response format.`;
   /** A number counting from what it was to what it is now (eased) — let go the moment something else writes it (the board's own tick). */
   function playCount(e, a, b, delay) {
     if (!e || a == null || b == null || a === b || typeof requestAnimationFrame !== 'function') return;
-    const suf = (String(e.textContent).match(/\D*$/) || [''])[0], t0 = performance.now() + delay, D = 700; let last = `${a}${suf}`; e.textContent = last;
+    const suf = (String(e.textContent).match(/\D*$/) || [''])[0], t0 = performance.now() + delay, D = 900; let last = `${a}${suf}`; e.textContent = last;
     const f = now => { if (!e.isConnected || e.textContent !== last) return; const x = Math.min(1, Math.max(0, (now - t0) / D)), v = Math.round(a + (b - a) * (1 - Math.pow(1 - x, 3))); last = `${v}${suf}`; e.textContent = last; if (x < 1) requestAnimationFrame(f); };
     requestAnimationFrame(f);
   }
@@ -16037,15 +16044,15 @@ Answer with the JSON object described by the response format.`;
         for (const e of [g, ...g.querySelectorAll('[data-fl],[data-li],[data-t],[data-act],[data-g]')]) for (const n of ['data-fl', 'data-li', 'data-t', 'data-act', 'data-g']) e.removeAttribute(n);
         Object.assign(g.style, { position: 'absolute', left: `${a.r.left - w.br.left}px`, top: `${a.r.top - w.br.top + w.scroll}px`, width: `${a.r.width}px`, margin: '0', pointerEvents: 'none', zIndex: '2' });
         g.classList.add('ghost'); body.appendChild(g);
-        const an = g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: 420, delay, easing: 'ease-in', fill: 'forwards' });
-        an.onfinish = () => g.remove(); setTimeout(() => g.remove(), delay + 1500);
+        const an = g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-14px)' }], { duration: 650, delay, easing: 'ease-in', fill: 'forwards' });
+        an.onfinish = () => g.remove(); setTimeout(() => g.remove(), delay + 2000);
       }
       // the tiles, then the cards from the top
       for (const t of body.querySelectorAll('.headline .tile')) {
         const k = t.querySelector('.k')?.textContent, a = k ? w.tiles.get(k) : null, n = playNum(t, true), txt = t.querySelector('.v')?.textContent || '';
         if (!a || (a.txt === txt)) continue;
         const delay = at(); if (a.n != null && n.v != null && a.n !== n.v) playCount(n.e, a.n, n.v, delay);
-        t.animate(GLOW, { duration: 1200, delay, easing: 'ease-out' });
+        t.animate(GLOW, { duration: 1400, delay, easing: 'ease-out' });
       }
       const now = new Map(els.map(el => [el, el.getBoundingClientRect()])); // (every place read before any animation starts)
       const order = els.filter(el => { const r = now.get(el); return r.width || r.height; }).sort((x, y) => now.get(x).top - now.get(y).top || now.get(x).left - now.get(y).left);
@@ -16054,9 +16061,9 @@ Answer with the JSON object described by the response format.`;
         const moved = !!a && (Math.abs(dx) > 1 || Math.abs(dy) > 1), num = !!a && a.n != null && n.v != null && a.n !== n.v;
         if (a && !moved && !num) continue; // (unchanged: still)
         const delay = at();
-        if (!a) { el.animate([{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay, easing: 'ease-out', fill: 'backwards' }); continue; }
-        if (moved) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 540, delay, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
-        if (num) { playCount(n.e, a.n, n.v, delay); el.animate(GLOW, { duration: 1200, delay, easing: 'ease-out' }); }
+        if (!a) { el.animate([{ opacity: 0, transform: 'translateY(8px) scale(.98)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay, easing: 'ease-out', fill: 'backwards' }); continue; }
+        if (moved) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 850, delay, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'backwards' });
+        if (num) { playCount(n.e, a.n, n.v, delay); el.animate(GLOW, { duration: 1400, delay, easing: 'ease-out' }); }
       }
     } catch { /* the plain draw */ }
   }
