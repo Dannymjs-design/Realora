@@ -244,7 +244,7 @@ const carryTest = (async () => {
   const sh = S.sorted(half.pred.team_picks).show.map(t => (t.promoted ? t.alt_pick : t.pick));
   check('the Team tab shows the kept lines, not Claude\'s re-centred ones of the same question (folded into them)', sh.includes('Over 210.5') && sh.includes('CLE Over 105.5') && !sh.includes('Over 224.5') && !sh.includes('Over 216.5') && !sh.includes('CLE Over 114.5'), sh);
   const html = S.predHtml(), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  check('…each with its badge ("kept · pre-game 88%") — the when-made % only, never a live "% now"', /kept · pre-game 88%/.test(text) && /kept · pre-game 91%/.test(text) && !/% now|~\d+%/.test(text), text.slice(0, 400));
+  check('…each with its badge ("kept · pre-game 88%") — the when-made % only, never a live "% now"', /kept · pre-game 88%/.test(text) && /kept · pre-game 91%/.test(text) && !/% now|~\d+%/.test(text.replace(/together (\d+%|under 1%) now/g, '')), text.slice(0, 400)); // (1.48: the combos' line under Top picks has its chance now — the user's ask; the picks' badges don't)
   S.view.lmode = 'pre'; S.view.tab = 'props';
   const tp2 = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('the Props tab: "next line · Over 15.5 won" on Siakam\'s line, "Won already … ✓ Pascal Siakam Points Over 15.5 (90% pre-game)"', /next line · Over 15\.5 won/.test(tp2) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tp2), tp2.slice(0, 500));
