@@ -11533,6 +11533,10 @@ Answer with the JSON object described by the response format.`;
    *  two never drift apart. null when there is nothing to follow: not live or final, a one-on-one sport, no projected score, a bare 0:00,
    *  the game showing an earlier moment than the reading. o.stop(et, reg90): the caller's own early exit in soccer's extra time;
    *  o.noMore: "if nothing more is scored". */
+  /** 1.43 — each side's share of an overtime's scoring: its projected points against both sides', within OT_SPLIT of even (0.5 without a
+   *  projection). */
+  const OT_SPLIT = 0.06; // (a close call: an overtime is short, and the projection is a whole game's — basketball's margin moves far on a small share)
+  const otShare = pp => { const a = +pp?.away, h = +pp?.home; return a > 0 && h > 0 ? Math.max(0.5 - OT_SPLIT, Math.min(0.5 + OT_SPLIT, a / (a + h))) : 0.5; };
   function liveBase(rec, game, o = {}) {
     const sport = rec?.sport, pp = rec?.pred?.projected_points, end = endState(game, sport);
     if (!rec || !pp || !game || !(isLive(game) || end === 'final') || !sport || INDIVIDUAL.has(sport)) return null;
@@ -11556,7 +11560,11 @@ Answer with the JSON object described by the response format.`;
     const late = f0 < 0.1, moved = a !== a0 || h !== h0;
     let ra, rh;
     if (P0 === 9 && otNow) { const xl = xiLeft(game, sport), r = xiRuns(sport, game); ra = r * xl.a; rh = r * xl.h; } // (1.29: an extra inning, side by side — the top: the away side's half still to come, the home side's whole; the bottom: the home side's alone — each half-inning at the extra-inning rate, MLB's with its runner on 2nd)
-    else if ((late && moved) || otNext || otNow) { ra = rh = ((TYPICAL_TOTAL[sport] || 0) * fNow) / 2; } // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate
+    else if ((late && moved) || otNext || otNow) { // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate
+      // (1.43, a gap 1.29 left: an overtime's plain rate is shared by the reading's own projected strength — the side it projected to score
+      //  more gets more of it, within OT_SPLIT of even — never the even 50/50 that made every overtime a coin flip; the late script stays even)
+      const T = (TYPICAL_TOTAL[sport] || 0) * fNow, sa = otNext || otNow ? otShare(pp) : 0.5; ra = T * sa; rh = T * (1 - sa);
+    }
     else {
       ra = Math.max(0, +pp.away - a0) * k; rh = Math.max(0, +pp.home - h0) * k;
       if (late) { ra = Math.min(ra, Math.max(0, +pp.away - a)); rh = Math.min(rh, Math.max(0, +pp.home - h)); } // late on, a score the reading expected doesn't come twice

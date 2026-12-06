@@ -52,7 +52,9 @@ for (const [nm, [g, per, lvl]] of Object.entries(nhlStates)) {
   const T = (t, isProp = false) => S.trackPick(t, isProp, nhlRec, g, []);
   const ml = T(tp('Moneyline', 'TOR', 'TOR')), mlB = T(tp('Moneyline', 'BOS', 'BOS'));
   check(`NHL ${nm}: the moneyline is the plain win price, the two sides adding to 1`, ml && !ml.done && near(ml.p + mlB.p, 1, 1e-6), [pct(ml), pct(mlB)]);
-  if (OLD) { set(OLD, g, per); const o = OLD.trackPick(tp('Moneyline', 'TOR', 'TOR'), false, nhlRec, g, []); check(`NHL ${nm}: … and exactly the price 1.28 gave it`, o && near(o.p, ml.p, 1e-12), [pct(o), pct(ml)]); }
+  // (1.43: an overtime's rate is split by the reading's own projected strength — TOR projected 3.4 against BOS 2.6 is the likelier, a little;
+  //  1.28 — and 1.29–1.42 — gave every overtime an even 50/50)
+  if (OLD) { set(OLD, g, per); const o = OLD.trackPick(tp('Moneyline', 'TOR', 'TOR'), false, nhlRec, g, []); check(`NHL ${nm}: … TOR, projected the stronger, a little the likelier (1.43) — 1.28 gave it an even price`, o && near(o.p, 0.5, 0.02) && ml.p > 0.505 && ml.p < 0.6, [pct(o), pct(ml)]); }
   for (const [pick, team, want] of [['TOR -1.5', 'TOR', 'lost'], ['TOR +1.5', 'TOR', 'won'], ['BOS +1.5', 'BOS', 'won'], ['BOS -2.5', 'BOS', 'lost'], ['TOR +2.5', 'TOR', 'won']]) {
     const r = T(tp('Puck Line', pick, team)), sd = S.scoreDecided(tp('Puck Line', pick, team), pick, g, nhlRec.names, 'nhl');
     check(`NHL ${nm}: Puck Line ${pick} → ${want} at once ("one goal decides it, by 1"), scoreDecided the same`, r && r.done === want && /one goal decides it, by 1/.test(r.txt) && r.txt.startsWith(lvl) && sd === want, [r && r.done, r && r.txt, sd]);
@@ -363,10 +365,11 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0; const bbMoved = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nOt = 0; const bbMoved = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
+    { const lbS = S.liveBase(rec, g); if (lbS && (lbS.otNext || (lbS.otNow && !/^(mlb|ncaabb)$/.test(sport)))) { nOt++; continue; } } // (1.43: an overtime's rate split by the reading's projected strength — checked on its own, the NHL states above and v143_unit)
     const b1 = baseSig(S.liveBase(rec, g)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {

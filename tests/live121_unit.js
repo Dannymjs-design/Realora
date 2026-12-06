@@ -137,7 +137,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   const xi = S.trackPick(T('Extra Innings', 'Yes', 30, { team: 'game', counts: 'score' }), false, mlbR, { ...x10, status: 'closed', isClosed: true, awayTeamScore: 5, homeTeamScore: 4 }, []);
   check('the sport\'s own word for extra play: baseball says extra innings', /in extra innings/.test(xi?.txt || ''), xi?.txt);
   const lvl = G(76, 76, { periodName: 'End 2nd' }), ml = S.trackPick(pred.team_picks[0], false, half, lvl, S.cur.liveBox), ot = S.trackPick(pred.team_picks[6], false, half, lvl, S.cur.liveBox);
-  check('level at "End 2nd": the moneyline is open (an overtime is next, priced at the plain rate) and "Overtime: Yes" has won', ml && !ml.done && ml.p > 0.3 && ml.p < 0.7 && ot?.done === 'won', [ml && Math.round(ml.p * 100), ot && ot.done]);
+  check('level at "End 2nd": the moneyline is open (an overtime is next, priced at the plain rate — shared by the reading\'s projected strength, 1.43) and "Overtime: Yes" has won', ml && !ml.done && ml.p > 0.3 && ml.p < 0.8 && ot?.done === 'won', [ml && Math.round(ml.p * 100), ot && ot.done]);
   const lateRec = { ...half, frac: 0.05, fracRaw: 0.05, atHalf: false, live: { away: 70, home: 72 } }, inOt = S.trackPick(pred.team_picks[0], false, lateRec, G(78, 80, { period: 3, periodName: 'OT', timeRemainingMinutes: 4 }), S.cur.liveBox);
   check('in overtime, a pick from a reading made late in regulation is still tracked (it used to vanish)', !!inOt && !inOt.done, inOt && inOt.txt);
   // hockey: a 3-way result is regulation's; the moneyline counts overtime
