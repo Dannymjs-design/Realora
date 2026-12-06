@@ -14661,7 +14661,11 @@ Answer with the JSON object described by the response format.`;
     }
     return '';
   }
-  const earlierRow = (t, isProp, e, shownRows, r, plan) => { const l = plan?.also?.get(t), er = e?.names ? e : r; const st = liveOf(t, isProp, e); return `<div class="wrow"><span class="dim">${esc(isProp ? `${t.player} ${t.market}` : ky(t.market, er))}</span> <b>${esc(isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : ky(teamPickTxt(t, !!t.promoted), er))}</b> <span class="dim"><span class="${confClass(shownConf(t))}">${gradeHtml(shownConf(t))}</span>${l && l.length ? ` · also picked ${esc(l.join(', '))}` : ''}</span>${nowTxt(t, isProp, e, shownRows, r)}${trackHtml(t, isProp, e, st)}${riskHtml(t, st, '', riskKey('e', e?.at, t, isProp), undefined, er)}</div>`; };
+  const earlierRow = (t, isProp, e, shownRows, r, plan) => { const l = plan?.also?.get(t), er = e?.names ? e : r; const st = liveOf(t, isProp, e);
+    // (1.43, a gap 1.32 left) ＋ on an earlier row of the reading whose combos the game keeps (1.42's sgpComboRec — the pre-game one): its
+    // legs are that reading's, as on its own cards
+    const kr = sgpComboRec(cur.data), chip = kr && e && +e.at === +kr.at ? sgpChip(sgpRefOf(t, kr), st?.done, kr) : '';
+    return `<div class="wrow"><span class="dim">${esc(isProp ? `${t.player} ${t.market}` : ky(t.market, er))}</span> <b>${esc(isProp ? (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`) : ky(teamPickTxt(t, !!t.promoted), er))}</b> <span class="dim"><span class="${confClass(shownConf(t))}">${gradeHtml(shownConf(t))}</span>${l && l.length ? ` · also picked ${esc(l.join(', '))}` : ''}</span>${chip}${nowTxt(t, isProp, e, shownRows, r)}${trackHtml(t, isProp, e, st)}${riskHtml(t, st, '', riskKey('e', e?.at, t, isProp), undefined, er)}</div>`; };
   /** The earlier picks this reading takes the other side of — kept in view, still tracked live. */
   function againstHtml(r, isProp, plan = earlierPlan(r, isProp, []), shownRows = []) {
     const fin = !!cur.game && playedOut(cur.game);
