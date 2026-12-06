@@ -4,8 +4,9 @@
 //      written here by hand (invented teams, ids f1c7…, stamps, clocks, scores — no Kalshi answer is kept in the project):
 //      the sources per sport; the two addresses only (NFL / NCAAF / NHL lists; football_game / hockey_match on the older path); an NFL game
 //      and an NHL game found by name and their clocks taken; the periods (quarters, hockey's periods, overtime, the shoot-out); a game whose
-//      answers never give a clock the panel can read while Real's clock runs let go after KALSHI_UNREAD answers — never one read before,
-//      never while Real is at a break —, said in the 🔧 report with nothing of Kalshi's; a hockey match whose score keeps disagreeing
+//      answers come in a shape the panel can't read (a period word, a status, in play with no time) while Real's clock runs let go after
+//      KALSHI_UNREAD of them — never one read before, never while Real is at a break, never for Kalshi's delay flag or a game it still has
+//      scheduled, never in basketball —, said in the 🔧 report with nothing of Kalshi's; a hockey match whose score keeps disagreeing
 //      dropped from 2 goals; off by default — no request.
 //   §2 the Live tiles (the user, a screenshot: "Winner RMA 45% now — read before the game: RMA or Draw 69%" — "they are also supposed to get
 //      switched live when it goes below threshold which winner rma been supposed to be gone"): under the winner's bar the Winner tile takes
@@ -30,6 +31,7 @@ const LISTS = {
     { id: 'f1c70000-0000-4000-8000-000000000303', type: 'football_game', title: 'Lakeside Owls at Stonebridge Bears', start_date: START, details: { league: 'NFL' } },
   ],
   NCAAF: [{ id: ID_CFB, type: 'football_game', title: 'Harborview State at Pinecrest', start_date: START, details: { league: 'NCAAF' } }],
+  NBA: [{ id: 'f1c70000-0000-4000-8000-000000000601', type: 'basketball_game', title: 'Harborview Gulls at Pinecrest Rams', start_date: START, details: { league: 'NBA' } }],
   NHL: [
     { id: ID_NHL, type: 'hockey_match', title: 'Northport Owls at Stonebridge Bears', start_date: START, details: { league: 'NHL' } },
     { id: 'f1c70000-0000-4000-8000-000000000402', type: 'football_game', title: 'Northport Owls at Stonebridge Bears', start_date: START, details: { league: 'NHL' } },
@@ -146,11 +148,38 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     setGame(S2, nflGame({ periodName: 'End 2nd', timeRemainingMinutes: 0, timeRemainingSeconds: 0 }), NFL_NAMES); tick(S2, 1, 0); tick(S2, 400, 1000);
     const st2 = S2.extState.get('nfl:901').srcs.kalshi;
     check('…while Real\'s clock is at a break (End 2nd — halftime) nothing is counted: still asked, at the break\'s 6 s', st2.phase === 'poll' && gm2.kalshi.length > 40, [st2.phase, st2.why, gm2.kalshi.length]);
-    let m = 0;
-    const gm3 = gmOf(() => (m++ < 40 ? { status: 'scheduled', period: 0, period_type: '', period_remaining_time: '' } : null)), S3 = load(NAMES, on(), { gm: gm3 });
-    setGame(S3, nflGame(), NFL_NAMES); tick(S3, 1, 0); tick(S3, 15 * 34, 1000);
-    const st3 = S3.extState.get('nfl:901').srcs.kalshi;
-    check('…Kalshi still has it scheduled while Real\'s clock runs: asked every 15 s, let go after 30 such answers', st3.phase === 'none' && /couldn't be read/.test(st3.why) && gm3.kalshi.length === 31, [st3.phase, gm3.kalshi.length]);
+    // (review) a lag is never counted: Kalshi still has it scheduled, or flags its answers delayed, while Real's clock runs — then its clock
+    for (const [what, early] of [['still scheduled', { status: 'scheduled', period: 0, period_type: '', period_remaining_time: '' }], ['flagged delayed', { live_data_delayed: true, period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7 }]]) {
+      let m = 0, left = 490;
+      const gm3 = gmOf(() => (m++ < 45 ? early : { period: 2, period_type: 'quarter', period_remaining_time: mmss(left -= 2), away_points: 10, home_points: 7, last_updated_ts: Math.floor(Date.now() / 1000) - 1 })), S3 = load(NAMES, on(), { gm: gm3 });
+      setGame(S3, nflGame(), NFL_NAMES); tick(S3, 1, 0); tick(S3, what === 'still scheduled' ? 15 * 47 : 2 * 47, 1000); tick(S3, 20, 1000);
+      const st3 = S3.extState.get('nfl:901').srcs.kalshi, ks = S3.extObs.kalshi.filter(x => x.key === 'nfl:901');
+      check(`…Kalshi ${what} for 45 answers while Real's clock runs: never counted — kept, and its clock taken once it comes`, st3.phase === 'poll' && gm3.kalshi.length > 46 && ks.length >= 2, [st3.phase, st3.why, gm3.kalshi.length, ks.length]);
+    }
+    // a status word the panel doesn't know, or in play with no time: the shape it can't read — counted
+    for (const [what, ans] of [['a status word it doesn\'t know', { status: 'in_play', period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7, last_updated_ts: 1 }], ['in play with no time', { status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7, last_updated_ts: 1 }]]) {
+      const gm4 = gmOf(() => ans), S4 = load(NAMES, on(), { gm: gm4 });
+      setGame(S4, nflGame(), NFL_NAMES); tick(S4, 1, 0); tick(S4, 6 * 34, 1000);
+      const st4 = S4.extState.get('nfl:901').srcs.kalshi;
+      check(`…${what}: let go after 30 such answers`, st4.phase === 'none' && /couldn't be read/.test(st4.why) && gm4.kalshi.length === 31, [st4.phase, gm4.kalshi.length]);
+    }
+    // basketball's live data has been read in live games: never let go, as 1.46
+    {
+      const gm5 = gmOf(() => ({ status: 'in_play', period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 50, home_points: 47, last_updated_ts: 1 })), S5 = load(NAMES, on(), { gm: gm5 });
+      setGame(S5, nflGame({ id: 904, sport: 'nba', awayTeamScore: 50, homeTeamScore: 47 }), NFL_NAMES); tick(S5, 1, 0); tick(S5, 6 * 40, 1000);
+      const st5 = S5.extState.get('nba:904').srcs.kalshi;
+      check('…basketball (read in live games already): the same answers never let it go — asked on, as 1.46', st5.id === 'f1c70000-0000-4000-8000-000000000601' && st5.phase === 'poll' && gm5.kalshi.length > 35, [st5.id, st5.phase, gm5.kalshi.length]);
+    }
+  }
+  {
+    // (review) the NHL's own feed as the base (Real's clock not seen): Kalshi's lag learnt behind it, as ESPN's — and with Real's seen, through
+    // the NHL's feed when it can't be learnt against Real's own. Made-up streams: the NHL's feed on the clock, Kalshi's 2 s behind.
+    const S = load(['extObs', 'extLags', 'cur', 'settings'], on()), key = 'nhl:902', t0 = NOW;
+    Object.assign(S.cur, { key, sport: 'nhl' });
+    for (let i = 0; i <= 60; i++) { const at = t0 + i * 3000; S.extObs.nhl.push({ key, period: 2, left: 900 - i * 3, at, run: true, state: 'in' }); }
+    for (let i = 1; i <= 30; i++) { const at = t0 + i * 6000; S.extObs.kalshi.push({ key, period: 2, left: 900 - i * 6 + 2, at, state: 'in' }); }
+    const L = S.extLags(t0 + 181000);
+    check('NHL, Real\'s clock not seen: the NHL\'s feed is the base and Kalshi\'s lag is learnt behind it (2 s), as ESPN\'s', L.base === 'nhl' && L.kalshi != null && Math.abs(L.kalshi - 2) < 0.6, L);
   }
   Date.now = realNow;
 
@@ -166,8 +195,8 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     const cardPct = (h, line) => { const m = new RegExp(`<b>${line.replace(/[+.]/g, c => `\\${c}`)}</b></span><span class="conf lpct[^"]*"[^>]*>(\\d+)%`).exec(h); return m ? +m[1] : null; };
     // FUL @ TOT, read at 1-1 at half time (the reading's Winner "FUL or Draw 66%", Spread "TOT +1.5 84%", Total "Under 3.5 75%")
     const scene = (X, aw, hm, min, o = {}) => {
-      const f = FX.soccer(), m = moment(f, 0.5); m.game.awayTeamScore = 1; m.game.homeTeamScore = 1; m.rec.live.away = 1; m.rec.live.home = 1;
-      const b = build(X, m), rec = { ...b.saved, kind: 'live', at: Date.now() - 400000, bar: T };
+      const f = FX.soccer(); if (o.f) o.f(f); const m = moment(f, 0.5); m.game.awayTeamScore = 1; m.game.homeTeamScore = 1; m.rec.live.away = 1; m.rec.live.home = 1;
+      const b = build(X, m), rec = { ...b.saved, kind: 'live', at: Date.now() - 400000, bar: T }; if (o.mod) o.mod(rec);
       const g = { ...m.game, id: 7, period: 2, periodName: '2nd Half', timeRemainingMinutes: 90 - min, timeRemainingSeconds: 0, awayTeamScore: aw, homeTeamScore: hm, dateTime: new Date(Date.now() - 4800e3).toISOString(), ...(o.g || {}) };
       const per = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: aw - 1, homeTeamScore: hm - 1 }];
       Object.assign(X.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: g, gameAt: Date.now(), data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', liveBox: m.box, liveTeamBox: m.tb, livePeriods: per, boxAt: Date.now() });
@@ -211,6 +240,28 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     { // the Spread: never the Winner tile's line
       const X = mk(), s = scene(X, 1, 1, 45), wl = (/^Winner (.+?) \d+% now/.exec(s.W) || [])[1], sl = (/^Spread (.+?) \d+% now/.exec(s.Sp) || [])[1];
       check('the Spread tile never shows the line the Winner tile shows', !wl || !sl || wl !== sl, [s.W, s.Sp]);
+    }
+    // ---- the review's findings (each failing on the build before them)
+    { // the likeliest side's own moneyline among the Live cards at the winner's bar: the tile and the card say one number
+      const s = scene(mk(), 1, 1, 45, { mod: r => r.pred.team_picks.unshift({ market: 'Moneyline', pick: 'FUL', team: 'FUL', counts: 'score', confidence: 78, live0: 45, reason: 'r', against: 'a' }) }); // (a Moneyline the reading kept at 78% — its card above the winner's bar while the tile's own number for FUL is under it)
+      const m = /^Winner FUL (\d+)% now read at 1-1: /.exec(s.W), card = cardPct(s.h, 'FUL');
+      check('(review) FUL\'s own Moneyline card at the winner\'s bar now: the Winner tile is that card, at its number — never "a coin flip" beside it', !!m && card != null && +m[1] === card && card >= 60 && !/coin flip/.test(s.W), [s.W, card]);
+    }
+    { // a coin flip as read, still under the bar: never "fell under your bar"
+      const s = scene(mk(), 2, 1, 40, { f: f => { f.team_picks = f.team_picks.filter(t => !/^Total Goals$|FUL Total Goals/.test(t.market)); f.team_picks.push({ market: 'Total Goals', pick: 'Under 3.5', team: 'game', counts: 'score', confidence: 55, reason: 'r', against: 'a' }); } });
+      check('(review) a Total read as a coin flip, under the bar now: "Under 3.5 is under your bar now" — it never was at the bar', /Under 3\.5 is under your bar now/.test(s.To) && !/fell under/.test(s.To), s.To);
+    }
+    { // a push keeps its mark
+      const s = scene(mk(), 2, 2, 100, { g: { period: 3, periodName: '1st ET', timeRemainingMinutes: 0 }, f: f => { f.team_picks.find(t => t.market === 'Total Goals' && t.pick === 'Under 3.5').pick = 'Under 4'; } });
+      check('(review) a Total that pushed (Under 4 on 2-2 after the 90 minutes, in extra time): "= Under 4" as 1.45 — never replaced', /^Total = Under 4 read at 75%$/.test(s.To), s.To);
+    }
+    { // the same reading's other side — a middle, both can win — on the Live cards and on its tile
+      const o = (conf) => ({ f: f => { const t = f.team_picks.find(x => x.market === 'Total Goals' && x.pick === 'Over 1.5'); t.pick = 'Over 2.5'; t.confidence = conf; } });
+      const s = scene(mk(), 1, 1, 30, o(70));
+      check('(review) one reading backing Over 2.5 (now under the bar) and Under 3.5 (79% now) — a middle: Under 3.5 is on the Live cards (1.42 had dropped it with its section)', cardPct(s.h, 'Under 3.5') >= 60, s.h.match(/Total Goals[^%]{0,200}%/g));
+      check('…and its tile stays on it at its card\'s number, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75%$/.test(s.To) && +s.To.match(/(\d+)%/)[1] === cardPct(s.h, 'Under 3.5'), s.To);
+      const s2 = scene(mk(), 1, 1, 30, o(80));
+      check('…the Total tile on Over 2.5 (the stronger as read, under the bar now): Under 3.5 in its place', /^Total Under 3\.5 \d+% now in place of Over 2\.5 fell under your bar$/.test(s2.To), s2.To);
     }
     // the Pre-game view and a reading's own cards: as 1.46 drew them
     if (OLD) {
