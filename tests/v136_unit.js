@@ -1,6 +1,6 @@
 // 1.36 — the slips (asks 4 and 9): the demon combo (the most legs of a reading, 4 to 10, still DEMON_FLOOR%+ together — the suggestions'
 // own rules, found a leg at a time from the likeliest 4s; saved beside the suggestions, never in them; graded apart; never in κ; a fire
-// card, no emoji, still under "reduce motion") and my slip (the combo you built last in each game, gathered across games from their own
+// card, no emoji, running under "reduce motion" too — 1.45) and my slip (the combo you built last in each game, gathered across games from their own
 // stores, each game counted together, the games multiplied; × and Remove saved in that game's store; nothing asked of Real).
 //   node tests/v136_unit.js
 const { load, check, done } = require('./_script');
@@ -79,11 +79,11 @@ function screen(store = mkStore(), o = {}) {
     check('…📈 says nothing of it', !/demon/.test(S0.sgpRecLine(Ld) || ''), S0.sgpRecLine(Ld));
   }
 
-  // ── 4. the fire: one keyframes, stopped under "reduce motion", only while the combo is open ─────────────────────────────────────────
+  // ── 4. the fire: one keyframes, running under "reduce motion" too (1.45), only while the combo is open ─────────────────────────────────────────
   {
     const css = S0.CSS;
     check('the flame is CSS only: @keyframes flame, layered gradients behind the card\'s words, only while the combo is open', /@keyframes flame \{/.test(css) && /\.best\.sgp\.demon:not\(\.s-won\):not\(\.s-lost\):not\(\.s-mid\)::before/.test(css) && /\.best\.sgp\.demon > \* \{ position: relative; z-index: 1; \}/.test(css));
-    check('…stopped with "reduce motion"', /@media \(prefers-reduced-motion: reduce\) \{ \.best\.sgp\.demon::before, \.best\.sgp\.demon::after \{ animation: none !important; \} \}/.test(css));
+    check('…running with "reduce motion" too (1.45)', !/prefers-reduced-motion/.test(css));
     check('"1 in N" from the reading\'s own chance', S0.oneIn(12) === 'about 1 in 8' && S0.oneIn(49) === 'about 1 in 2' && S0.oneIn(0) === '');
   }
 

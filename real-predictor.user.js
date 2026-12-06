@@ -11922,9 +11922,9 @@ Answer with the JSON object described by the response format.`;
    *  TOR's cards at about 3.4 and the reading's own team numbers at about 2.8; the card was priced from the first, the combos from the
    *  second — with two cards in already, 1.4 still to come against 0.8.) A team-number pick that counts what the reading's team_stats count
    *  for its side (the game: both sides' rows added) takes the reading's number as its projection — the picks step reads the reading and
-   *  nothing else —, its own kept as proj_own; checkTeamStats then holds its confidence to what that number supports. Left as written: a part
-   *  of the game or the rest of it, a percentage or tries, a row at or under what was already there (a rest-of-game number), no row. → the
-   *  picks changed. */
+   *  nothing else —, its own kept as proj_own; checkTeamStats then holds its confidence to what that number supports. Only an Over / Under
+   *  (or a rung). Left as written: a part of the game or the rest of it, a percentage or tries, a handicap, a margin, a race, "most", points
+   *  (booking points aren't cards), a yes / no, a row at or under what was already there (a rest-of-game number), no row. → the picks changed. */
   function fitTeamPicks(pred, names, sport) {
     const rows = (pred?.team_stats || []).filter(r => r && Number.isFinite(+r.value) && r.value !== '' && r.value != null), out = [];
     if (!rows.length || !names) return out;
@@ -11932,7 +11932,8 @@ Answer with the JSON object described by the response format.`;
     for (const t of pred?.team_picks || []) {
       const alts = countsOf(t); if (!alts) continue;
       const both = `${t.market || ''} ${t.pick || ''}`.toLowerCase();
-      if (/attempt|tried|%|percent|\bpct\b/.test(both)) continue;
+      if (/attempt|tried|%|percent|\bpct\b|handicap|spread|margin|most\b|race\b|points?\b/.test(both)) continue; // (a handicap's or a race's projection isn't a count; booking points aren't cards)
+      if (!/\bover\b|\bunder\b|^\s*[ou]\s?\d|(?:^|\s)\d+\s*\+(?=\s|$)/i.test(String(t.pick || ''))) continue; // (an over / under, or a rung — a yes / no keeps its own words)
       let w; try { w = gameWindow(both, sport, {}, 1); } catch { w = false; } if (w !== null) continue;
       const tm = teamOf(t, names), side = tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null;
       const v = side ? of(alts, side) : (() => { const a = of(alts, 'a'), h = of(alts, 'h'); return a != null && h != null ? a + h : null; })();
