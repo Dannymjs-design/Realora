@@ -270,6 +270,22 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
     check(`F1: … once the score moves (4-3), the reading's view is dropped (xiView null)`, S.xiView(rec, sport, gm, B, false) == null);
   }
 }
+{ // 1.43 re-review: the 9th's moneyline — a reading made level in the 9th keeps its own view (as the moneyline in extra innings does), and the bottom half is read as xiGame reads it
+  const g = G('mlb', 3, 3, 9, 'Bot 9th', null, null); set(S, g, inn(9));
+  const recV = REC('mlb', { away: 3.9, home: 4.6 }, [], { away: 3, home: 3, period: 'Bot 9th', pnum: 9, clock: '' }, +S.fracLeftRaw(g, 'mlb').toFixed(4));
+  const B = S.liveBase(recV, g), X = S.xiGame(recV, g, B, false);
+  const mv = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, recV, g, []);
+  check('1.43 re-review: a reading made level at "Bot 9th" (its view set) — the moneyline keeps the plain price that follows the reading (never xiGame\'s view floor, ~55% whatever it projects), no xo', X && X.view && mv && mv.xo !== true && pct(mv) > 56, [X && !!X.view, mv && mv.xo, pct(mv)]);
+  const recV2 = REC('mlb', { away: 3.2, home: 3.9 }, [], { away: 3, home: 3, period: 'Bot 9th', pnum: 9, clock: '' }, +S.fracLeftRaw(g, 'mlb').toFixed(4));
+  const mv2 = S.trackPick(tp('Moneyline', 'BOS', 'BOS'), false, recV2, g, []);
+  check('… and moves with what the reading projects (two projections, two prices)', mv2 && Math.abs(mv2.p - mv.p) > 0.01, [pct(mv), pct(mv2)]);
+  const bot = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g, []);
+  const g9 = G('mlb', 3, 3, 9, '9th', null, null); set(S, g9, inn(9)); // (Real says only "9th"; the 9th's row already holds the home side's half)
+  const row = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g9, []);
+  check('1.43 re-review: "9th" with the 9th\'s row holding a home score — the bottom half, as xiGame reads it: the moneyline priced as at "Bot 9th" (as the run lines are), xo', row && bot && near(row.p, bot.p, 1e-9) && row.xo === true, [pct(row), pct(bot)]);
+  set(S, g9, inn(8).concat([['9', 0, null]])); const top = S.trackPick(tp('Moneyline', 'NYY', 'NYY'), false, mlbRec, g9, []);
+  check('… with only the away side\'s 9th in the row (the top) — not the bottom\'s price, no xo', top && top.xo !== true && Math.abs(top.p - bot.p) > 0.05, [pct(top), pct(bot)]);
+}
 { // F5 / F7: the NHL level in overtime (or at "End 3rd" / the shoot-out) — a whole puck line ±1 can push: never settled at once
   for (const [nm, [g, per]] of Object.entries(nhlStates)) {
     set(S, g, per);

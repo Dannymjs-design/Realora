@@ -12069,7 +12069,7 @@ Answer with the JSON object described by the response format.`;
       // (1.43, a gap 1.29 left: once the 9th's top is over — Real's "Mid 9th" / "Bot 9th" — the moneyline too is priced from the game's own
       //  outcomes (xiGame: the away side bats no more, the home side's half to its walk-off, extra innings), never the plain price that still
       //  gave the away side runs it can no longer score; its band and projection from the same outcomes)
-      else if (X && !otNow && +game.period === 9 && /^(mid|bot)/i.test(String(game.periodName || '').trim())) { xo = true; p = xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0); fromX(); }
+      else if (X && !otNow && !X.view && +game.period === 9 && ['mid', 'bot'].includes(xiLeft(game, sport)?.half)) { xo = true; p = xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0); fromX(); }
       else if (X && !otNow) spreadM = null;
       else spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
