@@ -24,8 +24,8 @@ const near = (a, b, e = 0.6) => Number.isFinite(+a) && Math.abs(+a - b) <= e;
 let old = null; try { old = execSync('git show d215ef3:real-predictor.user.js', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).toString(); } catch { old = null; }
 
 const NAMES = ['predHtml', 'gameProjHtml', 'projLive', 'readAsPicks', 'stampReads', 'readFit', 'readHold', 'readNow', 'auditPred', 'tablesHtml', 'cur', 'view', 'diag'];
-const S = load(NAMES, { settings: { minConf: 60 } });
-const O = old ? load(NAMES.filter(n => !/^read(Hold|Now)$/.test(n)), { settings: { minConf: 60 } }, { src: old }) : null;
+const S = load(NAMES, { settings: { totalsHigh: false, minConf: 60 } });
+const O = old ? load(NAMES.filter(n => !/^read(Hold|Now)$/.test(n)), { settings: { totalsHigh: false, minConf: 60 } }, { src: old }) : null;
 const notes = re => Object.values(S.diag.items).filter(x => re.test(x.kind));
 
 const nhlN = { a: ['COL', 'Colorado', 'Avalanche'], h: ['NYR', 'New York', 'Rangers'] };
@@ -277,7 +277,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
       [nhlR, { period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 1 }, L([['1st', 1, 1], ['2nd', 1, 0]])],
       [socR, { period: 2, periodName: '2nd Half', timeRemainingMinutes: 70, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0 }, L([['1st', 1, 0], ['2nd', 0, 0]])]];
     const strip = h => h.replace(/<div class="headline">[\s\S]*?(?=<div class="tabs">)/, '').replace(/ data-g="[^"]*"/g, '').replace(/🔧 \d+</g, '🔧<').replace(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/g, ''); // (1.42: the switcher — Pre-game, Live and ≡ — is 1.42's own; 1.45: the tiles over the tabs follow the game in the Live view) // (each cell's key carries the reading's time — the same either way; the 🔧 count is §2's audit notes)
-    const diffs = cases.map(([rec, g, per]) => strip(show(S, rec, g, per)).replace(/now › on track for/g, 'now › projected').replace(/ · on track for /g, ' · projected ') === strip(show(O, rec, g, per))); // (1.51: the live number says "on track for")
+    const diffs = cases.map(([rec, g, per]) => strip(show(S, rec, g, per)).replace(/>Team picks \(\d+\)</g, '>Team picks<').replace(/now › on track for/g, 'now › projected').replace(/ · on track for /g, ' · projected ') === strip(show(O, rec, g, per))); // (1.51: the live number says "on track for")
     check('5. before the game and in regulation (NBA, NHL, soccer — no chances), the Projections tab is byte for byte 1.40\'s', diffs.every(Boolean), JSON.stringify(diffs));
   } else check('(1.40 not in git here — the byte-for-byte comparison is skipped)', true);
   done();

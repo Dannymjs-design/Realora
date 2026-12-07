@@ -25,7 +25,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const NAMES = ['run', 'cur', 'view', 'settings', 'wrappedFetch', 'liveCheck', 'lateNoAuto', 'nearHalf', 'halfCovered', 'realHalf', 'pastHalfway', 'watchMode', 'headHtml', 'predHtml',
   'movedSince', 'edgeSummary', 'readSettled', 'genView', 'topPicks', 'rsRow', 'readSettledHtml', 'declineAuto', '~lastAutoRun', 'trackPick', 'NEAR_HALF', 'diag', 'boardPool', 'withRefs', 'cardsHtml', 'halfFracOf'];
-const BASE = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true } };
+const BASE = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true } };
 
 // ---- NHL: BOS @ TOR
 const BOS = { id: 1, key: 'BOS', name: 'Bruins' }, TOR = { id: 2, key: 'TOR', name: 'Maple Leafs' };

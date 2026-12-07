@@ -10,7 +10,7 @@ const { load, check, done } = require('./_script');
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
 const S = load(['keyed', 'kNames', 'ky', 'brief', 'READING_SYSTEM', 'PICKS_SYSTEM', 'GRADE_SYSTEM', 'cur', 'view', 'predHtml', 'headHtml', 'teamRow', 'shownText', 'teamPickTxt',
-  'riskKey', 'sideIn', 'sorted', 'boardRowHtml', 'tablesHtml', 'gameProjHtml', 'topHtml', 'watchHtml', 'foldedHtml'], { settings: { minConf: 60, learn: true } });
+  'riskKey', 'sideIn', 'sorted', 'boardRowHtml', 'tablesHtml', 'gameProjHtml', 'topHtml', 'watchHtml', 'foldedHtml'], { settings: { totalsHigh: false, minConf: 60, learn: true } });
 
 // ── A. the prompts ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 { const RS = S.READING_SYSTEM, PS = S.PICKS_SYSTEM, GS = S.GRADE_SYSTEM;

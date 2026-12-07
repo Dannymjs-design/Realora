@@ -44,8 +44,8 @@ const game = (id, a, h, st, o = {}) => ({ id, dateTime: new Date(st).toISOString
     const doc = { title: '', createElement: () => ({ attachShadow: () => (root0 = mkEl()), remove() {} }), documentElement: { contains: () => true, appendChild() {} }, addEventListener(t, f) { dls.push([t, f]); } };
     const st = { settings: { minConf: 60, open: true, pinned: true } };
     const S = load(['panelClamp', 'panelPlace', 'panelBack', 'dragTap', 'mount', 'render', 'settings', 'view', 'cur', '~ui', 'onClick', 'headHtml', 'SET_NEW'], st, { doc, setTimeout: quick });
-    check('1. panelClamp keeps the panel on screen: 80 px of it sideways, its head downward (a 1280 × 800 window); null — its usual place',
-      JSON.stringify(S.panelClamp({ x: 5000, y: -40 })) === '{"x":1200,"y":0}' && JSON.stringify(S.panelClamp({ x: 300.4, y: 900 })) === '{"x":300,"y":756}' && S.panelClamp(null) === null && S.panelClamp({ x: 'a', y: 2 }) === null);
+    check('1. panelClamp keeps the panel on screen: 80 px of it sideways, its head downward (a 1280 × 800 window; 1.57: its whole width — a 420 px panel at 860 at most); null — its usual place',
+      JSON.stringify(S.panelClamp({ x: 5000, y: -40 })) === (has('panelFit') ? '{"x":860,"y":0}' : '{"x":1200,"y":0}') && JSON.stringify(S.panelClamp({ x: 300.4, y: 900 })) === '{"x":300,"y":756}' && S.panelClamp(null) === null && S.panelClamp({ x: 'a', y: 2 }) === null);
     S.mount(); const wrap = root0.querySelector('.wrap'), head = S.ui.head;
     check('…with no place kept the panel is where it always was (top right — no left / top written)', !wrap.style.left && !wrap.style.top && !wrap.style.right, wrap.style);
     const docFire = (type, e) => { for (const [t, f] of dls) if (t === type) f(e); };
@@ -109,7 +109,7 @@ const game = (id, a, h, st, o = {}) => ({ id, dateTime: new Date(st).toISOString
       const body = /\/games\/501\/sport\/nba\/light$/.test(p) ? { game: g501 } : /\/games\/501\/sport\/nba\/stats$/.test(p) ? box : /\/games\/502\/sport\/nba\/light$/.test(p) ? { game: game(502, 'LAL', 'DEN', now + 5 * H, { status: 'Scheduled', awayTeamScore: 0, homeTeamScore: 0, period: 0, periodName: '' }) } : {};
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
     const doc = { hidden: false, title: '' };
-    const st = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:nba:501': rec('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec('nba', 502, 'LAL', 'DEN', now + 5 * H) };
+    const st = { settings: { totalsHigh: false, minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:nba:501': rec('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec('nba', 502, 'LAL', 'DEN', now + 5 * H) };
     const S = load(['bglTick', 'bglRead', 'bglLeave', 'bglWanted', 'bglDue', 'bglSeed', 'bglNote', 'bglSnap', 'bgLiveAll', 'glRowHtml', 'glRows', 'glSeed', 'cur', 'settings', 'wrappedFetch', 'activate', 'TAB_ID'], st,
       { fetch: f, doc, setTimeout: quick, claude: () => { claude++; return {}; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
@@ -151,7 +151,7 @@ const game = (id, a, h, st, o = {}) => ({ id, dateTime: new Date(st).toISOString
     const hosts = []; let roots = [];
     const doc = { hidden: false, title: '', createElement: () => { const h = { id: '', attachShadow: () => { const r = mkEl(); roots.push(r); return r; }, remove() { this.removed = true; } }; hosts.push(h); return h; }, documentElement: { contains: () => true, appendChild() {} }, body: { appendChild() {} }, addEventListener() {} };
     const g501 = game(501, 'BOS', 'DAL', now - H, { awayTeamScore: 80, homeTeamScore: 70 });
-    const st = { settings: { minConf: 60, open: true }, 'pred:nba:501': rec('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec('nba', 502, 'LAL', 'DEN', now + 5 * H) };
+    const st = { settings: { totalsHigh: false, minConf: 60, open: true }, 'pred:nba:501': rec('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec('nba', 502, 'LAL', 'DEN', now + 5 * H) };
     const ss = new Map(), sessionStorage = { getItem: k => (ss.has(k) ? ss.get(k) : null), setItem: (k, v) => ss.set(k, String(v)), removeItem: k => ss.delete(k) };
     const S = load(['d2Open', 'd2Close', 'd2Draw', 'd2On', 'd2Html', 'bglSnap', 'settings', 'cur', 'glSeed', 'onClick', 'render', '~d2S'], st, { doc, setTimeout: quick, setInterval: () => 0, win: { sessionStorage } });
     S.glSeed(); await sleep(40);

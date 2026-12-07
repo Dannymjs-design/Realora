@@ -11,7 +11,7 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
   addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
 let root0 = null;
 const stubDoc = () => { root0 = mkEl(); return { createElement: () => ({ attachShadow: () => root0, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; };
-const S = load(NAMES, { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
+const S = load(NAMES, { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
 
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const WHY = 'PACE & EFFICIENCY: ATA score 1.6 a game. LEC concede 2.1 at home.';

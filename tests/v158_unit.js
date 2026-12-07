@@ -240,7 +240,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('the scorecard is numbers only — no pick, no player, no game', !/[A-Za-z]{4,}/.test(JSON.stringify(store.scard).replace(/"pred:[a-z]+:\d+"/g, '').replace(/"(nba|nhl|add)"/g, '')), JSON.stringify(store.scard).slice(0, 200));
   }
   // ── §5 the evidence meter ─────────────────────────────────────────────────────────────────────────────────────────────────
-  { const store = { settings: { minConf: 60 } };
+  { const store = { settings: { minConf: 60, totalsHigh: false } }; // (the fixture's shown picks are totals at 60–84%: 1.57's totals bar off)
     const S = L0(['evOf', 'evLearn', 'evLevel', 'evFoot', 'evNote', 'evLine', 'updateLearn', 'getLearn', 'cur', 'EV_NEED', 'EV_THIN'], store);
     const base = Array.from({ length: 20 }, (_, i) => `SECTION ${String.fromCharCode(65 + i)}`), sometimes = ['WEATHER', 'RARE ONE'];
     check('no profile yet: a reading gets no evidence figure (nothing to measure against)', S.evOf('nba', 'pre', base, 300000) === null);
@@ -439,7 +439,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
         team_picks: [T('Total Points', 'Over 215.5', 70), T('Spread', 'BOS -3.5', 64, 'BOS'), T('DAL Team Total', 'Under 112.5', 66, 'DAL')],
         player_props: [Pp('Jayson Tatum', 'Points', 'over', 27.5, 30, 24, 36, 68), Pp('Jayson Tatum', 'Rebounds', 'over', 7.5, 8.6, 6, 11, 66), Pp('Luka Doncic', 'Points', 'under', 33.5, 30, 24, 36, 67)],
         player_projections: [{ player: 'Jayson Tatum', team: 'BOS', stats: [{ stat: 'PTS', value: '30' }, { stat: 'MIN', value: '36' }] }, { player: 'Luka Doncic', team: 'DAL', stats: [{ stat: 'PTS', value: '30' }] }] }, gen: { team: [], props: [] } };
-    const S = L0(['wiRows', 'wiRec', 'wiCan', 'wiHtml', 'wiAct', 'wiSide', 'cur', 'view'], { settings: { minConf: 60 } });
+    const S = L0(['wiRows', 'wiRec', 'wiCan', 'wiHtml', 'wiAct', 'wiSide', 'cur', 'view'], { settings: { minConf: 60, totalsHigh: false } }); // (1.57's totals bar off: the totals are picks; with it on — below)
     Object.assign(S.cur, { key: 'nba:9', sport: 'nba', phase: 'done', preds: { pre: rec, live: null, half: null, live2: null }, data: rec, game: { id: 9, sport: 'nba', status: 'Scheduled', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 0, homeTeamScore: 0, period: 0, dateTime: rec.start }, liveBox: [] });
     const rowsOf = W => { const { X, rows } = S.wiRows(rec, { tot: 0, mar: 0, out: [], ...W }); return { X, by: Object.fromEntries(rows.map(x => [x.txt, x])), rows }; };
     const k = { over: 'Total Points: Over 215.5', spr: 'Spread: BOS -3.5', dal: 'DAL Team Total: Under 112.5', pts: 'Jayson Tatum Points Over 27.5', reb: 'Jayson Tatum Rebounds Over 7.5', luka: 'Luka Doncic Points Under 33.5' };
@@ -482,7 +482,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
         player_props: [Pp('Jayson Tatum', 'Points', 'over', 27.5, 30, 24, 36, 68), Pp('Luka Doncic', 'Points', 'under', 33.5, 30, 24, 36, 67)], player_projections: [] }, gen: { team: [], props: [] }, ...more });
     const game = { id: 9, sport: 'nba', status: 'Scheduled', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
     const second = (team, p, a, h, tatum = 30, luka = 30) => ({ winner: { team, win_probability: p }, projected_points: { away: a, home: h }, player_projections: [{ player: 'Jayson Tatum', team: 'BOS', stats: [{ stat: 'PTS', value: String(tatum) }] }, { player: 'Luka Doncic', team: 'DAL', stats: [{ stat: 'PTS', value: String(luka) }] }] });
-    const S0 = L0(['op2Compare', 'op2Note', 'op2Mark', 'op2Line', 'updateLearn', 'getLearn', 'OP2_GAP'], { settings: { minConf: 60 } });
+    const S0 = L0(['op2Compare', 'op2Note', 'op2Mark', 'op2Line', 'updateLearn', 'getLearn', 'OP2_GAP'], { settings: { minConf: 60, totalsHigh: false } }); // (the fixture's totals are at 60–84%: 1.57's totals bar off)
     const same = S0.op2Compare(mk(), second('Celtics', 58, 113.5, 108.5), game);
     check('a second reading that says the same: agrees (a side named by its key or its name), the totals level, no line 10+ points less likely', same.agree === true && same.w.p === 58 && same.dTot === 0 && same.dMar === -1 && same.weak === 0 && same.n >= 5 && Object.values(same.rows).every(d => d > -10), same);
     const diff = S0.op2Compare(mk(), second('DAL', 55, 104, 110, 24, 30), game);
@@ -501,7 +501,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       const res = await S.op2Run({ key: 'pred:nba:9', out, briefing: '# GAME\nBOS @ DAL\n# SECTION B\nfacts', sport: 'nba', game, tag: o.tag || null }); await sleep(5);
       return { calls, store, res, S }; };
     const off = await run({}, mk());
-    check('off by default: no second call, nothing on the reading', off.calls.length === 0 && off.res === false && !off.store['pred:nba:9'].op2 && /second: false \}/.test(SRC));
+    check('off by default: no second call, nothing on the reading', off.calls.length === 0 && off.res === false && !off.store['pred:nba:9'].op2 && /second: false[,} ]/.test(SRC));
     const on = await run({ second: true }, mk());
     check('⚙ on, a deep pre-game reading saved: one more call — the reading\'s own system prompt and the same briefing, nothing of the first answer in it', on.calls.length === 1 && on.calls[0].system === on.S.READING_SYSTEM && /Briefing:\n\n# GAME\nBOS @ DAL\n# SECTION B\nfacts$/.test(on.calls[0].messages[0].content) && !/114|win_probability|Over 215\.5|Tatum/.test(on.calls[0].messages[0].content) && on.calls[0].stream === true, on.calls[0] && String(on.calls[0].messages[0].content).slice(-120));
     check('…its answer held against the first and kept on the saved reading, with what it cost', on.res === true && (op => op && op.agree === false && op.dTot === -8 && op.rows.T2 <= -15 && op.cost > 0)(on.store['pred:nba:9'].op2), on.store['pred:nba:9'].op2);
@@ -523,6 +523,29 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('the learner keeps how shown picks did when the second opinion left them standing and when it priced them lower, and the winner when the two agreed or not', O && O.n === 5 && O.weak.l === 6 && O.weak.w === 0 && O.hold.w === 10 && O.hold.l === 4 && O.wa.w === 2 && O.wd.l === 3, O);
     check('…📈 says it', /Second opinions \(5 readings\): picks it left standing 10-4 \(71%\) · picks it priced 10\+ lower 0-6 \(0%\) · winner when both agreed 2-0 \(100%\) · winner when they differed 0-3 \(0%\)/.test(S0.op2Line(S0.getLearn('nba'))), S0.op2Line(S0.getLearn('nba')));
     check('the second opinion is asked after the reading is saved, never waited on; ⚙ has its switch', /if \(savedOk && kind === 'pre' && !liveG && out\.deep\) \{ try \{ setTimeout\(\(\) => \{ op2Run\(/.test(SRC) && /data-set="second"/.test(SRC));
+  }
+
+  // ── 12. with 1.57 (merged under it): the totals bar ───────────────────────────────────────────────────────────────────────────────────
+  console.log('\n§12 beside 1.57\'s totals bar');
+  { const now = Date.now(), names = { a: ['BOS', 'Celtics', 'Boston Celtics'], h: ['DAL', 'Mavericks', 'Dallas Mavericks'] };
+    const T = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
+    // what if: a total that waits for the drop is priced too
+    const rec = { at: now - 30 * 60000, ver: '1.58.0', kind: 'pre', sport: 'nba', label: 'BOS @ DAL', names, frac: 1, fracRaw: 1, bar: 60, live: null, start: new Date(now + 3600000).toISOString(),
+      pred: { winner: { team: 'BOS', win_probability: 60 }, projected_points: { away: 114, home: 108 }, team_picks: [T('Total Points', 'Over 215.5', 70), T('Spread', 'BOS -3.5', 64, 'BOS'), T('Total Points (1st Half)', 'Under 118.5', 88)], player_props: [], player_projections: [] }, gen: { team: [], props: [] } };
+    const S = L0(['wiRows', 'cur', 'sorted'], { settings: { minConf: 60 } });
+    Object.assign(S.cur, { key: 'nba:9', sport: 'nba', phase: 'done', preds: { pre: rec, live: null, half: null, live2: null }, data: rec, game: { id: 9, sport: 'nba', status: 'Scheduled', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 0, homeTeamScore: 0, period: 0, dateTime: rec.start }, liveBox: [] });
+    const shown = S.sorted(rec.pred.team_picks, 60).show.map(r => r.pick);
+    const lo = S.wiRows(rec, { tot: -10, mar: 0, out: [] }), by = Object.fromEntries(lo.rows.map(x => [x.txt, x]));
+    check('the totals bar on (1.57\'s default): a total at 70% is no pick — and What if still prices it, marked as waiting, once', !shown.includes('Over 215.5') && by['Total Points: Over 215.5 (waits for the drop)'] && by['Total Points: Over 215.5 (waits for the drop)'].d < -10 && lo.rows.filter(x => /Over 215\.5/.test(x.txt)).length === 1 && !!by['Spread: BOS -3.5'], lo.rows.map(x => [x.txt, Math.round(x.d)]));
+    check('…a total at the totals bar is a pick as ever (no mark)', lo.rows.some(x => /Under 118\.5$/.test(x.txt)) && !lo.rows.some(x => /Under 118\.5 \(waits/.test(x.txt)), lo.rows.map(x => x.txt));
+    // the backtest pack: what was shown THEN
+    const mk = (id, ver) => [`pred:nba:${id}`, { at: now - 5 * 864e5, ver, kind: 'pre', sport: 'nba', label: 'BOS @ DAL', names, bar: 60, frac: 1, fracRaw: 1, live: null, start: new Date(now - 5 * 864e5 + 3600000).toISOString(),
+      pred: { winner: { team: 'BOS', win_probability: 61 }, projected_points: { away: 112, home: 108 }, team_picks: [T('Total Points', 'Over 215.5', 78), T('Spread', 'BOS -3.5', 64, 'BOS')], player_props: [], player_projections: [] },
+      graded: { at: now - 4 * 864e5, picks: [{ ref: 'T1', type: 'team', result: 'win', confidence: 78 }, { ref: 'T2', type: 'team', result: 'loss', confidence: 64 }] } }];
+    const store = { settings: { minConf: 60 } }; for (const [k, v] of [mk(1, '1.56.0'), mk(2, '1.57.0'), mk(3, '1.58.0')]) store[k] = v;
+    const B = L0(['btPack', 'sorted'], store), rows = Object.fromEntries(JSON.parse(B.btPack().txt).rows.map(r => [r.ver, Object.fromEntries(r.p.map(p => [p[0], p[6]]))]));
+    check('the pack marks a 78% total of a 1.56 reading as shown (it was), of a 1.57 / 1.58 reading as not (the totals bar held it back); the spread either way', rows['1.56.0'].T1 === 1 && rows['1.57.0'].T1 === 0 && rows['1.58.0'].T1 === 0 && rows['1.56.0'].T2 === 1 && rows['1.58.0'].T2 === 1, rows);
+    check('…and the panel\'s own bar is as it was afterwards', !B.sorted(store['pred:nba:1'].pred.team_picks, 60).show.some(r => r.pick === 'Over 215.5'));
   }
   done();
 })();

@@ -11,7 +11,7 @@ const NAMES = ['sgpComboRec', 'sgpFailing', 'sgpBuild', 'sgpRow', 'sgpLeg', 'tag
   'sgpShown', 'sgpLegTxt', 'sgpKalTxt', 'SGP_MINE_MAX', 'gradeSgp', 'sgpTally'];
 const clip = [];
 const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.53: the combos' main and alt lines apart — these checks were written on legs of both kinds, the alt lines' pool is theirs)
-const mkStore = () => ({ settings: { minConf: T, learn: true, ...(V153 ? { lines: 'alt' } : {}) } });
+const mkStore = () => ({ settings: { totalsHigh: false, minConf: T, learn: true, ...(V153 ? { lines: 'alt' } : {}) } });
 const S0 = load(NAMES, mkStore());
 const { FX, moment, build } = require('./_sgp_fx')(S0, T);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();

@@ -11,7 +11,7 @@
 //  • while a fresh read is made, the reading on screen stays up (with a line saying what's happening) instead of going blank.
 const { load, check, done } = require('./_script');
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
-const S = load(['predHtml', 'andMore', 'cur', 'view', 'settings', 'trackPick', 'liveOf', 'slippedOf', 'gradeOf', 'confClass'], { settings: { minConf: 60, auto: true } });
+const S = load(['predHtml', 'andMore', 'cur', 'view', 'settings', 'trackPick', 'liveOf', 'slippedOf', 'gradeOf', 'confClass'], { settings: { totalsHigh: false, minConf: 60, auto: true } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', ...more });
 const reading = team_picks => ({ at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null, model: 'claude-sonnet-5-5', cost: 0.1,

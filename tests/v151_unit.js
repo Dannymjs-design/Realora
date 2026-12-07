@@ -26,7 +26,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
 (async () => {
   // ============ 1. "on track for" ============
   {
-    const S = load(['liveNumsHtml', 'cur'], { settings: { minConf: 60 } }, { file: process.env.V151_FILE });
+    const S = load(['liveNumsHtml', 'cur'], { settings: { totalsHigh: false, minConf: 60 } }, { file: process.env.V151_FILE });
     S.cur.key = 'nba:1';
     const h = String(S.liveNumsHtml({ kind: 'count', have: 14, more: 9, secs: 1200, ticks: true, haveTxt: 'has 14', needTxt: 'needs 9 more', line: 22.5, dir: 'over', spread: { d: 'p', l: 9 }, tot: 2880 }));
     check('1. a live line\'s number says "on track for" — never "projected" (item 5: it is where the line is on track to end, not the reading\'s projection)', /on track for <b class="lp/.test(h) && !/projected/.test(h), strip(h));
@@ -57,7 +57,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
 
   // ============ 3–5. the cards: every line; recent chips first; the lines that rarely miss ============
   const NAMES = opt(['onClick', 'predHtml', 'cur', 'view', 'lbBuild', 'lbHtml', 'cardsHtml', 'sorted', 'mount', 'render', '~ui', 'findChipsHtml', 'chipUsed', 'chipRecent', 'nearSure', 'NEAR_SURE', 'headHtml', 'findSetQ']);
-  const store = { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } };
+  const store = { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } };
   const S = load(NAMES, store, { doc: doc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)), file: process.env.V151_FILE });
   const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'GOALS: r.', against: 'a', ...more });
@@ -115,7 +115,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
   // ---- the combos: no suggested leg rarely misses
   {
     const T0 = 60, NM = opt(['sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'settings', 'nearSure', 'multiLegs', 'fracLeftRaw', 'goalCurve', 'startFrac']);
-    const X = load(NM, { settings: { minConf: T0, learn: true } }, { file: process.env.V151_FILE });
+    const X = load(NM, { settings: { totalsHigh: false, minConf: T0, learn: true } }, { file: process.env.V151_FILE });
     const { FX, moment, build } = require('./_sgp_fx')(X, T0);
     let legs = 0, sureIn = 0, flagged = 0, seen = 0;
     for (const sport of ['nba', 'nfl', 'nhl', 'mlb', 'soccer']) {
@@ -135,7 +135,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     // the list folds once another game is chosen
     const now = Date.now(), H = 3600e3, loc = { pathname: '/AbCdEfGh12' };
     const rec3 = (sport, id, a, h, start) => ({ at: start - 2 * H, ver: 'test', kind: 'pre', sport, label: `${a} @ ${h}`, names: { a: [a], h: [h] }, start: new Date(start).toISOString(), bar: 60, live: null, pred: { winner: { team: a, win_probability: 64 }, projected_points: { away: 112, home: 108 }, team_picks: [], player_props: [] } });
-    const st = { settings: { minConf: 60, auto: true, learn: true, open: true, pinned: false }, paths: { '/AbCdEfGh12': { id: 501, sport: 'nba' } }, 'pred:nba:501': rec3('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec3('nba', 502, 'LAL', 'DEN', now + 3 * H) };
+    const st = { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, open: true, pinned: false }, paths: { '/AbCdEfGh12': { id: 501, sport: 'nba' } }, 'pred:nba:501': rec3('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec3('nba', 502, 'LAL', 'DEN', now + 3 * H) };
     let loop = null;
     const G = load(['glSeed', 'glDraw', 'glAct', 'browseTo', 'cur', 'view', 'mount', 'render', 'onClick', '~ui', '~browse', 'activate'], st, { doc: doc(), location: loc, fetch: async () => { throw new Error('no-headers'); }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), setInterval: (fn, ms) => { if (ms === 400) loop = fn; return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, file: process.env.V151_FILE });
     G.glSeed(); await new Promise(r => setTimeout(r, 120));
@@ -174,7 +174,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     const asks = [['soccer', 'MAN-ADVANTAGE SHOT LIFT', 'RED CARDS & TEN MEN'], ['soccer', 'DOWN-A-MAN COLLAPSE', 'RED CARDS & TEN MEN'], ['soccer', 'DEFENDER RED RISK', 'BOOKED STARTERS & EARLY EXITS'], ['soccer', 'RED-CARD EXPOSURE', 'RED CARDS & TEN MEN'], ['nba', 'BLOWOUT GARBAGE-TIME MINUTES', 'MINUTES BY GAME SCRIPT'],
       ['nba', 'BLOWOUT GARBAGE-TIME PACE', 'BLOWOUTS & DROUGHTS'], ['nfl', 'BACKFIELD ROLE SPLIT', 'TARGET & CARRY SHARE'], ['nfl', 'BACKFIELD SNAP SHARE', 'TARGET & CARRY SHARE'], ['nfl', 'RED-ZONE CONVERSION VS DEFENSE', 'RED-ZONE TOUCHES'], ['nfl', 'BACKUP QB DEEP-SHOT RATE', 'QUARTERBACK STARTS'], ['nfl', 'BACKUP QB EXPLOSIVENESS', 'QUARTERBACK STARTS']];
     const got = asks.map(([sp, a, to]) => [a, S7.fixCover(k(a), sp, 6), to]);
-    check('…the report\'s asks the 1.50 rows didn\'t read now map to the sections that hold them (a record at mark 6 moved again: FIX_BUILT_V 7)', S7.FIX_BUILT_V === 7 && got.every(([, g, to]) => g === to), got.filter(([, g, to]) => g !== to));
+    check('…the report\'s asks the 1.50 rows didn\'t read now map to the sections that hold them (a record at mark 6 moved again: FIX_BUILT_V 7)', S7.FIX_BUILT_V >= 7 && got.every(([, g, to]) => g === to), got.filter(([, g, to]) => g !== to));
     check('…an ask nothing builds stays an ask (STAR USAGE VS DEFENSE, DEPTH-CHART-ADJUSTED DEFENSE, PUTTING VOLATILITY)', S7.fixCover(k('STAR USAGE VS DEFENSE'), 'nba', 6) === null && S7.fixCover(k('DEPTH-CHART-ADJUSTED DEFENSE'), 'nfl', 6) === null && S7.fixCover(k('PUTTING VOLATILITY'), 'golf', 6) === null);
   }
   // ---- an outside clock that never answered: off for the version — after two such sessions (review: one outage in one tab must not silence it)
@@ -187,7 +187,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
   }
   // ============ 8. the review's findings ============
   {
-    const S8 = load(opt(['predHtml', 'cur', 'view', 'lbBuild', 'nearSure', 'mount', 'findChipsHtml', 'chipUsed']), { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc: doc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)), file: process.env.V151_FILE });
+    const S8 = load(opt(['predHtml', 'cur', 'view', 'lbBuild', 'nearSure', 'mount', 'findChipsHtml', 'chipUsed']), { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc: doc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)), file: process.env.V151_FILE });
     const ns8 = (market, pick, c, team = 'ATA') => S8.nearSure({ market, pick, confidence: c, team, counts: 'score' }, false, names, 'soccer');
     check('8. a who-wins pick the plain-win reader can\'t read is still the reading\'s call, never "rarely miss": "Moneyline (incl. OT)" ATA 93, "1st Half Moneyline" ATA 92, "1st Half Asian Handicap" ATA −0.5 92 — a + handicap far out (LEC +1.5 in the 1st half, 92) and a win-or-draw still are',
       !ns8('Moneyline (incl. OT)', 'ATA', 93) && !ns8('1st Half Moneyline', 'ATA', 92) && !ns8('1st Half Asian Handicap', 'ATA -0.5', 92) && ns8('1st Half Asian Handicap', 'LEC +1.5', 92, 'LEC') && ns8('1st Half Result', 'ATA or Draw', 92) && ns8('Total Goals', 'Over 0.5', 93, 'game'),

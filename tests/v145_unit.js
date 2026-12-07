@@ -18,7 +18,7 @@ const has = n => new RegExp(`(?:function|const|let)\\s+${n}\\b`).test(SRC);
 const WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'sgpLoad', 'sgpDemon', 'sgpReplaced',
   'gradeSgp', 'onClick', 'sgpPinDemon', 'sgpDemonPinned', 'partsScore', 'scoreAt', 'fitTeamPicks', 'checkTeamStats', 'diagReport', 'CSS', 'NOTE_CSS', 'flipOk', 'sgpLegTxt', 'sgpTeaser', 'sgpComboRec', 'sgpCopyTxt', 'sgpSave'];
 const NAMES = WANT.filter(has);
-const mk = (store = { settings: { minConf: T, learn: true } }, o = {}) => load(NAMES, store, { ...(process.env.V145_FILE ? { file: process.env.V145_FILE } : {}), ...o });
+const mk = (store = { settings: { totalsHigh: false, minConf: T, learn: true } }, o = {}) => load(NAMES, store, { ...(process.env.V145_FILE ? { file: process.env.V145_FILE } : {}), ...o });
 const S0 = mk();
 const { FX, moment, build, lend, tp, ts } = require('./_sgp_fx')(S0, T);
 const deep = x => JSON.parse(JSON.stringify(x));
@@ -144,7 +144,7 @@ const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' 
 
   // ── 4. the demon combo pinned once made ─────────────────────────────────────────────────────────────────────────────────────────
   {
-    const store = { settings: { minConf: T, learn: true } }, clip = [], X = mk(store, { clipboard: t => clip.push(t) });
+    const store = { settings: { totalsHigh: false, minConf: T, learn: true } }, clip = [], X = mk(store, { clipboard: t => clip.push(t) });
     const b1 = build(X, moment(FX.nba()), { at: 1700000000000 }), b2 = build(X, moment(FX.nba()), { at: 1700000600000, T: 70 });
     const P1 = { ...deep(b1.saved), kind: 'pre', bar: T, sport: 'nba' }, P2 = { ...deep(b2.saved), kind: 'pre', bar: T, sport: 'nba' };
     const D1 = P1.sgp.demon.find(x => x.y) || P1.sgp.demon[0], D2 = P2.sgp.demon.find(x => x.y) || P2.sgp.demon[0];
@@ -186,7 +186,7 @@ const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' 
     { const Xs = mk(store); Xs.cur.key = 'nba:7'; if (fn(Xs, 'sgpSave')) Xs.sgpSave(o => { o.open = null; }, K); }
     check('the copy the pin reads (fz) is kept through another save of the store', !!store[K]?.fz?.[P1.at]);
     // a game with no pin yet (readings made before 1.45): the kept reading's demon is pinned the first time it is shown
-    const st2 = { settings: { minConf: T, learn: true } }, Y = mk(st2);
+    const st2 = { settings: { totalsHigh: false, minConf: T, learn: true } }, Y = mk(st2);
     Object.assign(Y.cur, { sport: 'nba', key: 'nba:8', gameId: 8, game: { ...GAME, id: 8 }, gameAt: Date.now(), data: P1, preds: { pre: P1, live: null, half: null, live2: null }, phase: 'done' });
     Y.view.tab = 'sgp'; Y.view.lmode = 'pre'; Y.view.userTab = true; String(Y.predHtml());
     check('a game with no pin yet: the kept reading\'s demon is pinned the first time it is shown', st2['sgp:nba:8']?.dm?.at === P1.at, st2['sgp:nba:8']);

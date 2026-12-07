@@ -16,7 +16,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
       el.attachShadow = () => { const root = mkEl(); Object.defineProperty(root, 'host', { get: () => el, enumerable: true }); return root; }; // (as a real ShadowRoot: host has a getter only)
       return el; };
     const doc = { hidden: false, addEventListener() {}, hasFocus: () => true, body: { appendChild(h) { onPage.push(h); } }, createElement: mkHost, documentElement: { contains: h => onPage.includes(h), appendChild() {} } };
-    const S = load(['noteShow', 'trayDraw', 'trayEnded'], { settings: { minConf: 60 } }, { doc, win: { XMLHttpRequest: XHR } });
+    const S = load(['noteShow', 'trayDraw', 'trayEnded'], { settings: { totalsHigh: false, minConf: 60 } }, { doc, win: { XMLHttpRequest: XHR } });
     const item = { k: 'nba:5', sport: 'nba', id: '5', label: 'BOS @ DAL', kind: 'settled', final: { away: 112, home: 104 }, slots: { pre: { w: 3, l: 1, box: 1 } }, wait: 1, upd: Date.now() };
     S.noteShow([item]);
     check('the results notice is put on the page — the script runs in strict mode, where assigning a ShadowRoot\'s read-only host threw and no notice ever showed', onPage.some(h => h.id === 'real-predictor-note'), onPage.map(h => h.id));
@@ -37,7 +37,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
     const root = { set innerHTML(v) {}, querySelector: () => wrap, querySelectorAll: () => [], addEventListener() {} };
     const made = [];
     const doc = { hidden: false, addEventListener() {}, body: { appendChild(h) { made.push(h); } }, createElement: () => ({ id: '', remove() {}, attachShadow: () => root }), documentElement: { contains: h => made.includes(h), appendChild() {} } };
-    const S = load(['trayDraw', 'fgRuns', 'leftGame', 'pauseRead', 'resumeRead', 'cur', 'trayHtml', 'trayLive'], { settings: { pinned: false } }, { doc, win: { XMLHttpRequest: XHR } });
+    const S = load(['trayDraw', 'fgRuns', 'leftGame', 'pauseRead', 'resumeRead', 'cur', 'trayHtml', 'trayLive'], { settings: { totalsHigh: false, pinned: false } }, { doc, win: { XMLHttpRequest: XHR } });
     const r = { key: 'nba:1', label: 'IND @ CLE', path: '/g1abcdefgh', kind: 'pre', step: 'Reading the game', at: Date.now() - 5000, ctl: new AbortController(), onScreen: () => false };
     S.fgRuns.set(r.key, { run: r }); S.pauseRead(r);
     writes = 0;
@@ -63,7 +63,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
     const READ = { summary: 's', winner: { team: 'CLE', win_probability: 66, projected_score: 'IND 104 - CLE 112' }, projected_points: { away: 104, home: 112 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['GAME: x'], risks: ['GAME: y'], poll_picks: [] };
     const PICKS = { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'GAME: x', risk_clear: 70 }], player_props: [] };
     const saved902 = { at: Date.now() - 3600e3, ver: '1.29.1', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: { a: ['IND', 'Pacers'], h: ['CLE', 'Cavaliers'] }, bar: 60, start: games[902].dateTime, pred: { ...READ, ...PICKS } };
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, deep: false }, 'pred:nba:902': saved902 };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, deep: false }, 'pred:nba:902': saved902 };
     const R = { reads: [], methods: [], claude: 0, gate: null, refuse: null };
     const f = async (url, init) => { const p = new URL(url).pathname; R.reads.push(p); R.methods.push(String((init && init.method) || 'GET').toUpperCase());
       if (R.gate && R.gate.re.test(p)) { R.gate.hit = p; await R.gate.p; }
@@ -98,7 +98,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
 
   // ── 4. a page going away takes its "reading this game" marks with it (a reload said another tab was reading it, for up to 3 min) ──
   {
-    const L = {}, st = { settings: { minConf: 60 } };
+    const L = {}, st = { settings: { totalsHigh: false, minConf: 60 } };
     const win = { XMLHttpRequest: XHR, addEventListener: (t, fn) => { (L[t] ||= []).push(fn); } };
     const A = load(['fgMark', 'fgElse', 'TAB_ID'], st, { win });
     A.fgMark('nba:930', 4);
@@ -115,7 +115,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
     const START = Date.now() - 3 * 3600e3, R = { fetched: [] };
     const fin = { id: 701, sport: 'tennis', status: 'final', isClosed: true, isPostProcessed: true, gameEndDateTime: new Date(Date.now() - 40 * 60000).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'USA', name: 'USA' }, homeTeam: { key: 'ESP', name: 'Spain' }, awayPlayerId: 11, homePlayerId: 22, awayTeamScore: 2, homeTeamScore: 1, dateTime: new Date(START).toISOString() };
     const f = (url, init = {}) => { const p = new URL(url).pathname; if (!/livefeed/.test(p)) R.fetched.push(`${init.method || 'GET'} ${p}`); const body = /\/light$/.test(p) ? { game: fin } : /\/stats$/.test(p) ? { playerBoxScores: [], gameBoxScore: { teamBoxScores: [], periods: [] } } : {}; return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => body }); };
-    const st = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: true } };
+    const st = { settings: { totalsHigh: false, minConf: 60, apiKey: 'sk-ant-test', auto: true } };
     const S = load(['settlePending', 'wrappedFetch'], st, { fetch: f, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: XHR } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     st['pred:tennis:701'] = { at: START - 600e3, ver: '1.29.1', kind: 'pre', sport: 'tennis', label: 'T. Fritz vs C. Alcaraz', names: { a: ['T. Fritz', 'Taylor Fritz'], h: ['C. Alcaraz', 'Carlos Alcaraz'] }, bar: 60, start: new Date(START).toISOString(),
@@ -135,7 +135,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
       team_picks: [{ market: 'Total Points', pick: 'Over 200.5', confidence: 72, team: 'game', counts: 'score', own: 'carry', carry: { from: 'pre' } }, { market: 'Spread', pick: 'DAL +6.5', confidence: 66, team: 'DAL', counts: 'score' }, { market: 'BOS Team Total', pick: 'Under 105.5', confidence: 64, team: 'BOS', counts: 'score' }],
       player_props: [{ player: 'Jayson Tatum', market: 'Points', pick: 'over', line: 27.5, confidence: 70, projection: 30, own: 'carry' }] };
     const saved = { at: START + 3600e3, ver: '1.30.0', kind: 'live', sport: 'nba', label: 'BOS @ DAL', live: { away: 58, home: 52, pnum: 3, period: '3rd' }, frac: 0.5, fracRaw: 0.5, names: { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] }, bar: 60, start: new Date(START).toISOString(), pred };
-    const S = load(['settleOf', 'updateLearn'], { settings: { minConf: 60 } });
+    const S = load(['settleOf', 'updateLearn'], { settings: { totalsHigh: false, minConf: 60 } });
     const se = S.settleOf(saved, 'nba', fin, stats, true);
     const g = { picks: se.picks.filter(p => p.ref !== 'W').map(p => ({ ref: p.ref, result: p.done === 'won' ? 'win' : p.done === 'lost' ? 'loss' : p.done })), misses: [], projections: [] };
     const rv = S.updateLearn('nba', 'live', g, saved, 'pred:nba:501:live', Date.now());
@@ -145,7 +145,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
   {
     const START = Date.now() - 5 * 3600e3, R = { fetched: [] };
     const f = url => { const p = new URL(url).pathname; if (/livefeed/.test(p)) return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }); R.fetched.push(p); return Promise.resolve({ status: 404, ok: false, headers: { get: () => null }, json: async () => ({}) }); };
-    const st = { settings: { minConf: 60, apiKey: '', learn: false } };
+    const st = { settings: { totalsHigh: false, minConf: 60, apiKey: '', learn: false } };
     const S = load(['settlePending', 'wrappedFetch'], st, { fetch: f, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: XHR } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     st['pred:nba:901'] = { at: START - 600e3, kind: 'pre', sport: 'nba', label: 'AAA @ BBB', bar: 60, start: new Date(START).toISOString(), pred: { team_picks: [] } };
@@ -156,7 +156,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
   }
   {
     let w = 0;
-    const raw = { settings: { minConf: 60, apiKey: 'k', learn: true } };
+    const raw = { settings: { totalsHigh: false, minConf: 60, apiKey: 'k', learn: true } };
     for (let i = 0; i < 50; i++) raw[`pred:nba:${1000 + i}`] = { at: Date.now() - 864e5, kind: 'pre', sport: 'nba', start: new Date(Date.now() - 864e5).toISOString(), pred: { team_picks: [] }, graded: { at: 1, picks: [], wins: 0, losses: 0 } };
     const st = new Proxy(raw, { set(t, k, v) { if (k === 'settleq') w++; t[k] = v; return true; } });
     const S = load(['settlePending', 'wrappedFetch'], st, { fetch: () => Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }), win: { XMLHttpRequest: XHR } });
@@ -187,7 +187,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
       period_points: [{ period: 'Q1', away: 26, home: 30 }, { period: 'Q2', away: 26, home: 30 }, { period: 'Q3', away: 26, home: 29 }, { period: 'Q4', away: 26, home: 29 }], team_stats: [], market_reads: [],
       player_projections: [{ player: 'Pascal Siakam', team: 'IND', stats: [{ stat: 'PTS', value: 30, low: 25, high: 35 }] }], key_factors: ['LIVE NOW: CLE ahead'], risks: ['LIVE NOW: IND run'], poll_picks: [] };
     const PICKS = { team_picks: [{ market: 'Moneyline', pick: 'CLE', confidence: 80, team: 'CLE', counts: 'score', reason: 'r', against: 'a', still_open: true }], player_props: [] };
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:701': JSON.parse(JSON.stringify(pre)) };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:701': JSON.parse(JSON.stringify(pre)) };
     let n = 0;
     const f = async url => { const p = new URL(url).pathname; let body = {};
       if (p === '/games/701/sport/nba/light') body = { game: { ...game } }; else if (p === '/games/701/sport/nba/stats') body = JSON.parse(JSON.stringify(box));
@@ -208,7 +208,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
       pred: { projected_points: { away: 108, home: 116 }, winner: { team: 'CLE', win_probability: 70 }, player_projections: [], team_picks: [{ market: 'Total Points', pick: 'Over 210.5', confidence: 88, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
     const READ = { summary: 's', winner: { team: 'CLE', win_probability: 80 }, projected_points: { away: 104, home: 118 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['GAME: x'], risks: ['GAME: y'], poll_picks: [] };
     const PICKS = { team_picks: [{ market: 'Moneyline', pick: 'CLE', confidence: 80, team: 'CLE', counts: 'score', reason: 'r', against: 'a' }], player_props: [] };
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, deep: false }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)) };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, deep: false }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)) };
     let calls = 0, held = null, S;
     const f = async url => { const p = new URL(url).pathname; let body = {};
       if (p === '/games/702/sport/nba/light') body = { game: { ...game, pointSpread: -8.5, overUnder: 230.5 } }; else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
@@ -225,7 +225,7 @@ const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', na
 
   // ── 8. the find box: a player it opened folds with a tap; a % query reads the chance a row shows; "Pts+Reb+Ast" is three words ──
   {
-    const S = load(['predHtml', 'cur', 'view', 'onClick', 'findWords'], { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, {});
+    const S = load(['predHtml', 'cur', 'view', 'onClick', 'findWords'], { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, {});
     const names = { a: ['BOS', 'Celtics', 'Boston Celtics', 'Boston'], h: ['DAL', 'Mavericks', 'Dallas Mavericks', 'Dallas'] };
     const T = (market, pick, confidence, team, more = {}) => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a', risk: 'GAME: x', risk_clear: 70, ...more });
     const P = (player, market, line, pick, confidence, more = {}) => ({ player, market, line: String(line), pick, projection: +line + (pick === 'over' ? 2 : -2), confidence, reason: 'r', against: 'a', risk: 'FORM: y', risk_clear: 70, ...more });

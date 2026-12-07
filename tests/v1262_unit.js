@@ -6,7 +6,7 @@ const { load, check, done } = require('./_script');
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 
 (async () => {
-  const S = load(['trackPick', 'cur', 'auditPred', 'diag'], { settings: { minConf: 60 } });
+  const S = load(['trackPick', 'cur', 'auditPred', 'diag'], { settings: { totalsHigh: false, minConf: 60 } });
   const names = { a: ['ATM', 'Atlético de Madrid', 'Madrid', 'Atlético'], h: ['BAR', 'Barcelona'] };
   const tb = [{ teamId: 10, statValues: sv({ pos: 38, goal: 0, xG: 0.4, sot: 1, chance: 5, cor: 2, yellow: 2, red: 0, tkl: 14 }) }, { teamId: 20, statValues: sv({ pos: 62, goal: 1, xG: 1.2, sot: 3, chance: 9, cor: 4, yellow: 1, red: 0, tkl: 9 }) }];
   const game = { id: 1, sport: 'soccer', status: 'inprogress', awayTeamId: 10, homeTeamId: 20, awayTeam: { key: 'ATM', name: 'Atlético de Madrid' }, homeTeam: { key: 'BAR', name: 'Barcelona' }, awayTeamScore: 0, homeTeamScore: 1, period: 2, periodName: '2nd', timeRemainingMinutes: 45, timeRemainingSeconds: 0 };
@@ -39,7 +39,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   const b6 = S.trackPick({ market: 'ATM Blocked Shots', pick: 'Over 9.5', confidence: 55 }, false, srec, sg, []), b3 = S.trackPick({ market: 'BAR Blocked Shots', pick: 'Over 4.5', confidence: 55 }, false, srec, sg, []);
   check('…no typical count at all: this game\'s pace once the count is a real rate (ATM 6 blocked shots at the half: ~6 more); a count of 3 is no rate — not priced, never "nothing more to come" (review of 1.26.2)', !!b6 && /expected ~6\.0 more/.test(b6.txt) && b3 === null, [b6 && b6.txt, b3 && b3.txt]);
   // a team pick that still can't be read: the log says what the live box held
-  const S2 = load(['auditPred', 'diag', 'cur'], { settings: { minConf: 60 } });
+  const S2 = load(['auditPred', 'diag', 'cur'], { settings: { totalsHigh: false, minConf: 60 } });
   const T = (market, pick, confidence) => ({ market, pick, confidence, reason: 'r', against: 'a' });
   const rec2 = { at: Date.now(), sport: 'soccer', kind: 'live', names, bar: 60, frac: 0.5, fracRaw: 0.5, live: { away: 0, home: 1, period: '2nd' },
     pred: { projected_points: { away: 0.8, home: 1.9 }, winner: { team: 'Barcelona', win_probability: 70 }, period_points: [{ period: 'H2', away: 0.4, home: 0.6 }], team_stats: [], market_reads: [], player_props: [], team_picks: [T('ATM Corners', 'Over 6.5', 62)] } };

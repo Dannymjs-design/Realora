@@ -5,7 +5,7 @@
 // Now: one row per bet. The same pick under another name, another rung of the same ladder and the other side of the same market are
 // folded into the strongest row; a part of the game that was nearly over when the reading was made isn't shown as a pick.
 const { load, check, done } = require('./_script');
-const store = { settings: { minConf: 60, learn: true } };
+const store = { settings: { totalsHigh: false, minConf: 60, learn: true } };
 const S = load(['cur', 'sorted', 'shownOf', 'topPicks', 'slippedOf', 'tagBets', 'betOf', 'markClosing', 'foldedHtml', 'shownText', 'updateLearn', 'getLearn', 'loadPreds', 'withRefs', 'PICKS_SYSTEM', 'CLOSING', 'pickSide', 'opposite'], store);
 const names = { a: ['BOS', 'Celtics', 'Boston', 'Boston Celtics'], h: ['DAL', 'Mavericks', 'Dallas', 'Dallas Mavericks'] };
 const T = (market, pick, confidence, team, more = {}) => ({ market, pick, confidence, team, counts: 'score', ...more });

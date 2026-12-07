@@ -16,7 +16,7 @@ const { load, check, done } = require('./_script');
 // under fell into the score branch and was lost on a goal, and a red card Yes / No came back unreadable.
 {
   const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-  const S = load(['trackPick', 'cur', 'scoreDecided', 'countsOf', 'teamStatAlts', 'gradeTeamNums', 'propValue', 'untrackedLive', 'finalBrief', 'tableCheck', 'notScore', 'realStatNames'], { settings: { minConf: 60 } });
+  const S = load(['trackPick', 'cur', 'scoreDecided', 'countsOf', 'teamStatAlts', 'gradeTeamNums', 'propValue', 'untrackedLive', 'finalBrief', 'tableCheck', 'notScore', 'realStatNames'], { settings: { totalsHigh: false, minConf: 60 } });
   const names = { a: ['MKD', 'MK Dons', 'Milton Keynes Dons'], h: ['WYC', 'Wycombe', 'Wycombe Wanderers'] };
   const tb = (ra, rh) => [{ teamId: 10, statValues: sv({ pos: 48, goal: 1, xG: 1.1, sot: 4, chance: 11, yellow: 3, red: ra, tkl: 18, cor: 5 }) },
     { teamId: 20, statValues: sv({ pos: 52, goal: 2, xG: 1.6, sot: 6, chance: 14, yellow: 2, red: rh, tkl: 15, cor: 6 }) }];
@@ -60,7 +60,7 @@ const { load, check, done } = require('./_script');
 
 // ── 11. the report's other lines ──
 {
-  const S = load(['tableCheck'], { settings: { minConf: 60 } });
+  const S = load(['tableCheck'], { settings: { totalsHigh: false, minConf: 60 } });
   // "The reading doesn't add up — TFC's 7 listed players add up to 0.86 goals, more than the 0.7 projected for the team" (PSG @ TFC, 2-0
   // at halftime): the scoring model's blend moved the team, never its players — Claude's own numbers were consistent
   const names = { a: ['MTL', 'Montreal'], h: ['TFC', 'Toronto FC'] };
@@ -74,7 +74,7 @@ const { load, check, done } = require('./_script');
 {
   // a reading with no box of its own is never priced against the game on screen's box (auditPred used to lend only "if (data?.stats)")
   const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
-  const S = load(['auditPred', 'cur'], { settings: { minConf: 60 } });
+  const S = load(['auditPred', 'cur'], { settings: { totalsHigh: false, minConf: 60 } });
   S.cur.liveTeamBox = [{ teamId: 91, statValues: sv({ pts: 13, reb: 9 }) }, { teamId: 92, statValues: sv({ pts: 39, reb: 20 }) }]; S.cur.liveBox = [{ player: { id: 1, firstName: 'A', lastName: 'B' }, teamId: 91, statValues: sv({ pts: 4 }) }];
   const game = { id: 7, sport: 'soccer', status: 'inprogress', awayTeamId: 10, homeTeamId: 20, awayTeamScore: 1, homeTeamScore: 0, period: 1, periodName: '1st', timeRemainingMinutes: 36, timeRemainingSeconds: 0 };
   const rec = { sport: 'soccer', names: { a: ['MKD'], h: ['WYC'] }, label: 'MKD @ WYC', frac: 0.6, fracRaw: 0.6, live: { away: 1, home: 0, pnum: 1 }, pred: { projected_points: { away: 1.6, home: 1.1 }, team_picks: [{ market: 'Total Corners', pick: 'Over 8.5', confidence: 70, counts: 'corners', team: 'game' }] } };
@@ -109,10 +109,10 @@ const { load, check, done } = require('./_script');
     const f = (url, init = {}) => { const u = new URL(url), p = u.pathname; R.fetched.push(p); R.methods.add(init.method || 'GET');
       const g = o.game ? o.game(p) : fin, body = /\/light$/.test(p) ? { game: g } : /\/stats$/.test(p) ? (o.stats || stats) : {};
       return Promise.resolve({ status: 200, ok: true, headers: { get: () => null }, json: async () => body }); };
-    R.S = load(NAMES, st, { fetch: f, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, settings: { minConf: 60 } });
+    R.S = load(NAMES, st, { fetch: f, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, settings: { totalsHigh: false, minConf: 60 } });
     return R;
   };
-  const st0 = () => ({ settings: { minConf: 60, apiKey: 'sk-ant-test', auto: true } });
+  const st0 = () => ({ settings: { totalsHigh: false, minConf: 60, apiKey: 'sk-ant-test', auto: true } });
 
   { const R = mk(st0()), S = R.S;
     const se = S.settleOf(saved(), 'nba', fin, stats, true), by = Object.fromEntries(se.picks.map(p => [p.ref, p.done]));
@@ -211,7 +211,7 @@ const carryTest = (async () => {
     player_props: [...(withSiakam ? [{ player: 'Pascal Siakam', market: 'Points', line: '26.5', pick: 'over', projection: 30, range_low: 25, range_high: 35, confidence: 58, alt_line: 'Over 22.5', alt_confidence: 74, reason: 'r', against: 'a', still_open: true }] : []),
       { player: 'Donovan Mitchell', market: 'Points', line: '19.5', pick: 'over', projection: 25, range_low: 20, range_high: 30, confidence: 75, reason: 'r', against: 'a', still_open: true }] });
   const runHalf = async withSiakam => {
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:701': JSON.parse(JSON.stringify(pre)) };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:701': JSON.parse(JSON.stringify(pre)) };
     const C = { bodies: [], methods: [] };
     const f = async (url, init) => { const p = new URL(url).pathname; C.methods.push(String((init && init.method) || 'GET').toUpperCase()); let body = {};
       if (p === '/games/701/sport/nba/light') body = { game: { ...game } }; else if (p === '/games/701/sport/nba/stats') body = JSON.parse(JSON.stringify(box));
@@ -258,7 +258,7 @@ const carryTest = (async () => {
   const R2 = await runHalf(false), sia2 = (R2.half?.pred?.player_props || []).find(t => /Siakam/.test(t.player));
   check('Claude gave no next line for the won Over 15.5: the panel makes one — Over N.5 above his 18, about 80–93% from this reading\'s projection (30), marked "next line"', sia2 && sia2.own === 'carry-next' && sia2.pick === 'over' && +sia2.line > 18 && +sia2.line < 30 && sia2.confidence >= 80 && sia2.confidence <= 93 && sia2.carry.next && /^Next line after Over 15\.5 won/.test(sia2.reason), sia2 && { line: sia2.line, c: sia2.confidence, reason: sia2.reason });
   // the learner: a carried pick is counted where it was picked, never twice; a next line goes to the script's own table
-  { const S3 = load(['updateLearn', 'getLearn'], { settings: { minConf: 60 } });
+  { const S3 = load(['updateLearn', 'getLearn'], { settings: { totalsHigh: false, minConf: 60 } });
     const g = { picks: [{ ref: 'T' + (tp.indexOf(o210) + 1), result: 'win', confidence: o210.confidence }, { ref: 'T' + (tp.indexOf(tp.find(t => t.market === 'Moneyline')) + 1), result: 'win', confidence: 80 }], misses: [], projections: [] };
     S3.updateLearn('nba', 'half', g, half, 'pred:nba:701:half', Date.now());
     const L = S3.getLearn('nba'), n = Object.values(L.rec || {}).reduce((a, r) => a + r.w + r.l, 0);
@@ -275,7 +275,7 @@ const holdTest = (async () => {
   const READ = { summary: 's', winner: { team: 'CLE', win_probability: 80 }, projected_points: { away: 104, home: 118 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['LIVE NOW: x'], risks: ['LIVE NOW: y'], poll_picks: [] };
   const PICKS = { team_picks: [{ market: 'Moneyline', pick: 'CLE', confidence: 80, team: 'CLE', counts: 'score', reason: 'r', against: 'a', still_open: true }], player_props: [] };
   const mk = (store = {}, onGrace = null) => {
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)), ...store };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)), ...store };
     const C = { claude: 0, reads: [], methods: [] };
     const f = async (url, init) => { const p = new URL(url).pathname; C.reads.push(p); C.methods.push(String((init && init.method) || 'GET').toUpperCase()); let body = {};
       if (p === '/games/702/sport/nba/light') body = { game: { ...game } }; else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
@@ -342,7 +342,7 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
     addEventListener() {}, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
   const stubDoc = () => { const root = mkEl(); return { createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; };
   const mk = (o = {}) => {
-    const st = o.st || { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const st = o.st || { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
     Object.assign(st, o.store || {});
     const R = { reads: [], methods: [], claude: [], games: o.games || {}, gate: null };
     const f = async (url, init) => { const p = new URL(url).pathname; R.reads.push(p); R.methods.push(String((init && init.method) || 'GET').toUpperCase());
@@ -429,7 +429,7 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
     check('…the tray\'s Cancel button: stopped, nothing saved, no Claude call, gone from the tray (no row left behind)', !T.st['pred:nba:805'] && T.R.claude.length === 0 && !T.S.trayLive().length && !T.S.trayEnded.has('nba:805'));
   }
   { // two tabs: a game being read in one tab, opened in the other, is never read twice — the second shows it once it is saved
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
     const ivs = [], A = mk({ st, games: { 807: mkG(807) } }), B = mk({ st, games: { 807: mkG(807) }, setInterval: (fn, ms) => (ms === 5000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
     await A.sign(); await B.sign(); A.show(807); B.show(807);
     const g = A.R.hold(/\/games\/807\/sport\/nba\/players$/);
@@ -442,7 +442,7 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
     check('…once that tab saves it, it shows here — still one reading paid for', B.S.cur.phase === 'done' && !!B.S.cur.data && A.R.claude.length === 2 && B.R.claude.length === 0, { phase: B.S.cur.phase, a: A.R.claude.length, b: B.R.claude.length });
   }
   { // 1.43 (a gap 1.28 left): a game another tab's BACKGROUND reader has under way — opening it here waits for that reading, never a second
-    const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
     const ivs = [], B = mk({ st, games: { 809: mkG(809) }, setInterval: (fn, ms) => (ms === 5000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
     await B.sign(); B.show(809);
     st.bgRead = { 'nba:809': { st: 'reading', src: 'together', at: Date.now(), by: 'another-tab' } };
