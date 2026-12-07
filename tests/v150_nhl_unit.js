@@ -90,7 +90,15 @@ const base = { metas, deep, flow };
     check('…Real\'s `started` mark is not read (reliable in basketball only): Starter marked, 2 in 15 minutes; Backup 3 in 45 → Backup started and came off', s8 && s8.id === 702 && s8.pulled && s8.ga === 3, s8 && { id: s8.id, ga: s8.ga });
     check('…one goalie on the ice: him, not pulled; a box with none on the ice: the one listed (as before)', s0 && s0.id === 701 && !s0.pulled && s0.ga === 3 && sz && sz.id === 701 && !sz.pulled && sz.toi === 0);
     const tie = { playerBoxScores: [gRow(G1, H, '9/10', '12:00'), gRow(G2, H, '40/41', '48:00')] }, sp = { playerBoxScores: [gRow(G1, H, '28/30', '60:00'), gRow(G2, H, '0/0', '00:00')] };
-    check('…a tie on goals against: the one with less ice time (he went first); a dressed backup with no ice time is no relief', S2.startGoalie(tie, H).id === 701 && S2.startGoalie(sp, H).id === 701 && !S2.startGoalie(sp, H).pulled);
+    check('…1 against each, 12 minutes and 48 (review: a late change — the 48-minute goalie started, not pulled); a dressed backup with no ice time is no relief', S2.startGoalie(tie, H).id === 702 && !S2.startGoalie(tie, H).pulled && S2.startGoalie(sp, H).id === 701 && !S2.startGoalie(sp, H).pulled);
+    // (1.50 review) a late change: a 50-minute shutout and the backup's last 10 minutes — the starter, not pulled (the first build gave the
+    // start to the backup, "pulled"); a mid-game tie on goals against still goes to the one with less ice time; a short stint with 3+
+    // against is the starter pulled early whatever the other played
+    const late = { playerBoxScores: [gRow(G1, H, '25/25', '50:00'), gRow(G2, H, '5/5', '10:00')] }, late1 = { playerBoxScores: [gRow(G1, H, '24/25', '50:00'), gRow(G2, H, '4/5', '10:00')] };
+    const mid = { playerBoxScores: [gRow(G1, H, '10/12', '25:00'), gRow(G2, H, '13/15', '35:00')] }, early3 = { playerBoxScores: [gRow(G1, H, '4/7', '12:00'), gRow(G2, H, '30/30', '48:00')] }, lateBad = { playerBoxScores: [gRow(G1, H, '30/34', '50:00'), gRow(G2, H, '4/4', '10:00')] };
+    const sg = x => { const r = S2.startGoalie(x, H); return r && `${r.id}${r.pulled ? 'p' : ''}`; };
+    check('startGoalie (review): a late change — 50 minutes 0 against / 10 → the starter, not pulled; 1 against each → the same; 25\'/2 against and 35\'/2 → the 25\' one pulled; 12\'/3 against → pulled early; 50\'/4 against then the backup → pulled',
+      sg(late) === '701' && sg(late1) === '701' && sg(mid) === '701p' && sg(early3) === '701p' && sg(lateBad) === '701p', [late, late1, mid, early3, lateBad].map(sg));
   }
 
   // ===================================================================== GOALIE BLOW-UPS & PULLS
@@ -202,6 +210,34 @@ const base = { metas, deep, flow };
       S.lgShots(d, 1).n === 40 && Math.abs(LGS - (sum => sum / 40)(SOG.reduce((a, b) => a + b, 0) + SA.reduce((a, b) => a + b, 0) + 600)) < 1e-9 && has(sv2, `(takes 29.0, ATA allows 30.0)`) && /LEC Starter \(8 of the last 10 starts\)[^\n]*· LEC Backup \(2\):/.test(sv2), [S.lgShots(d, 1), (sv2.match(/Tonight[^\n]*/) || [''])[0], (sv2.match(/LEC in net[^\n]*/) || [''])[0]]);
     check('…the heading names both; clean; no odds field read', /what it held its opponents to against the shots they usually take/.test(sv2) && /each regular shooter's shots on goal in his side's low-volume games against its high-volume ones/.test(sv2) && clean(sv2) && oddsRead.size === 0, [...oddsRead]);
     check('…under 6 real games a side: no shooters line', !/shooters by its own shot volume/.test(sec(state(mkD('nhl', { metas, deep: Object.fromEntries(Object.entries(deep).filter(([id]) => !/^40[5-9]$/.test(id))) }), { pbp: pool }), 'SHOT VOLUME & SCORE STATE')));
+  }
+
+  // ===================================================================== (1.50 review) the hockey findings
+  {
+    const line = txt => (sec(txt, 'SHOT VOLUME & SCORE STATE').match(/ {2}against its opponents' usual[^\n]*/) || [''])[0];
+    // timelines built from period scores (periodSummary: the regulation periods only — no overtime mark) or none at all: an overtime game is
+    // told from the final box's period rows (OT / SO with a score); with neither, a game is left out (nothing can say)
+    const per = id => { const r = [{ label: '1st', awayTeamScore: 0, homeTeamScore: 1 }, { label: '2nd', awayTeamScore: 1, homeTeamScore: 0 }, { label: '3rd', awayTeamScore: 0, homeTeamScore: 0 }]; if (+id === 401 || +id === 409) r.push({ label: 'OT', awayTeamScore: 0, homeTeamScore: 1 }); if (+id === 407) r.push({ label: 'OT', awayTeamScore: 0, homeTeamScore: 0 }, { label: 'SO', awayTeamScore: 0, homeTeamScore: 1 }); return r; };
+    const deepP = Object.fromEntries(Object.entries(deep).map(([id, g]) => [id, { ...g, gameBoxScore: { ...g.gameBoxScore, periods: per(id) } }]));
+    const coarse = {}; for (const [id, sm] of Object.entries(flow.sums)) coarse[id] = { a: sm.a, h: sm.h, t: sm.t, lab: ['1st', '2nd', '3rd'], cum: [[0, 0], [0, 0], [0, 0], sm.fin], fin: sm.fin, ev: [], tl: Array.from({ length: 17 }, () => [0, 0]), coarse: true };
+    const want = "  against its opponents' usual (7 of the last 10";
+    const bC = line(state(mkD('nhl', { metas, deep: deepP, flow: { ...flow, sums: coarse } }), { pbp: pool })), bN = line(state(mkD('nhl', { metas, deep: deepP }), { pbp: pool })), bX = line(state(mkD('nhl', { metas, deep }), { pbp: pool }));
+    check('SHOT VOLUME (review): timelines from period scores, or none, and the box\'s period rows — the three overtime games left out ("7 of the last 10", as with momentum timelines); no period rows and no timeline — nothing can say: no line (the first build counted all 10)',
+      bC.startsWith(want) && bN.startsWith(want) && bX === '', [bC.slice(0, 80), bN.slice(0, 80), bX.slice(0, 80)]);
+    // GOALIE REST's back-to-back hint names who played the most minutes last night; Real's all-zero box is no start
+    const SM = load(['moreReadings'], {});
+    const rest = rows => { const { 399: z, ...noZero } = deep; const deep2 = { ...noZero, 400: { ...deep[400], playerBoxScores: [...rows, ...deep[400].playerBoxScores.filter(b => !(b.teamId === H && b.position === 'G'))] } };
+      const d = mkD('nhl', { metas: metas.filter(m => m.id !== 399), deep: deep2, flow }); const L = []; SM.moreReadings(d, L, { tk, when: +NOW, sport: 'nhl', solo: false, game: d.game }); return (L.join('\n').match(/LEC in net lately[^\n]*/) || [''])[0]; };
+    const r1 = rest([gRow(G1, H, '11/14', '15:00'), gRow(G2, H, '29/30', '45:00')]), r2 = rest([gRow(G1, H, '25/25', '50:00'), gRow(G2, H, '5/5', '10:00')]);
+    check('GOALIE REST (review): the starter pulled after 15 minutes yesterday, the backup 45 — "with LEC Backup in net the most (LEC Starter started)"; a late change — "with LEC Starter in net"',
+      /played yesterday with LEC Backup in net the most \(LEC Starter started\): on the second night/.test(r1) && /played yesterday with LEC Starter in net: on the second night/.test(r2), [r1.slice(-220), r2.slice(-220)]);
+    { const L = []; const d = mkD('nhl', base); SM.moreReadings(d, L, { tk, when: +NOW, sport: 'nhl', solo: false, game: d.game }); const g = (L.join('\n').match(/LEC in net lately[^\n]*/) || [''])[0];
+      check('…Real\'s all-zero box (12 hours ago, "0/0") is no start: the list starts with yesterday\'s 27/30', !!g && !/\(0\/0\)/.test(g) && /^LEC in net lately: LEC Starter 1d ago \(27\/30\)/.test(g), g.slice(0, 200)); }
+    // GOALIE BLOW-UPS: a 4-0 win, the Starter 25/25 in 50 minutes and the Backup the last 10 — no blow-up, no pull, the Starter's start
+    const late = { ...deep, 400: { ...deep[400], playerBoxScores: [gRow(G1, H, '25/25', '50:00'), gRow(G2, H, '5/5', '10:00'), ...deep[400].playerBoxScores.filter(b => !(b.teamId === H && b.position === 'G'))] } };
+    const gb = sec(asked(mkD('nhl', { metas: metas.map(m => (m.id === 400 ? metaRow(400, H, true, 4, 0, 1) : m)), deep: late, flow })), 'GOALIE BLOW-UPS & PULLS');
+    check('GOALIE BLOW-UPS (review): a late change after a 50-minute shutout — "goals on the starter newest first 0," (no "(pulled)"), and the Backup no start of it',
+      /goals on the starter newest first 0, /.test(gb) && !/newest first 0 \(pulled\)/.test(gb) && /LEC Backup: [^\n]* of his 2 starts here/.test(gb), gb.slice(0, 700));
   }
 
   // ===================================================================== the FIX_BUILT rows the report's asks need (written as data)

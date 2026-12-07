@@ -95,7 +95,7 @@ const OUT_NOW = [{ id: 103, teamId: A, firstName: 'P', lastName: 'Big', injurySt
     const ms = sec(pre, 'MINUTES SWINGS');
     // Two: 30 in 7 games, 12 in g5 (a 20-point loss) → 27.75 a game, sd √35.4375 = 5.95, under 60% (16.65 → 17) in 1/8, the last 6: 1/6
     check('MINUTES SWINGS (ATA): Two 27.8 min a game (sd 6.0, low 12) — under 60% of it (17) in 1/8, the last 6: 1/6 (12\' — lost by 15+)',
-      /ATA \(last 8 read in full; regulars — 6\+ games at 15\+ minutes\):\n {2}P Two 27\.8 min a game \(sd 6\.0, low 12\) — under 60% of it \(17\) in 1\/8, the last 6: 1\/6 \(12' — lost by 15\+\)/.test(ms), ms);
+      /ATA \(last 8 read in full; regulars — 6\+ games played, 15\+ minutes a game\):\n {2}P Two 27\.8 min a game \(sd 6\.0, low 12\) — under 60% of it \(17\) in 1\/8, the last 6: 1\/6 \(12' — lost by 15\+\)/.test(ms), ms);
     check('…a regular whose minutes hold (Star 36/32, sd 1.7) is no row', !/P Star/.test(ms) && clean(ms), ms);
 
     const ft = sec(pre, 'FOUL TROUBLE & MINUTES');
@@ -104,7 +104,7 @@ const OUT_NOW = [{ id: 103, teamId: A, firstName: 'P', lastName: 'Big', injurySt
     check('FOUL TROUBLE & MINUTES (ATA): a starter with 5+ fouls in 2 (P Big 5, P Big 5) — 22.0 against his usual 30.0',
       /ATA \(last 8 read in full\): a starter with 5\+ fouls in 2 of them \(2 times: P Big 5, P Big 5\) — his minutes then 22\.0 against his usual 30\.0/.test(ft), ft.slice(0, 300));
     check('…the minutes went to Backup 18.0 (0.0), Two 30.0 (25.5) — against the 4 games with every regular on',
-      /the minutes went to \(those 2 games against the 4 with every regular on and no starter in foul trouble; a game he missed counts 0\): P Backup 18\.0 \(0\.0\), P Two 30\.0 \(25\.5\)$/m.test(ft), ft);
+      /the minutes went to \(the 2 of them with every regular on, against the 4 with every regular on and no starter in foul trouble; a game he missed counts 0\): P Backup 18\.0 \(0\.0\), P Two 30\.0 \(25\.5\)$/m.test(ft), ft);
     check('…gave up 30+ free-throw tries in 2/8 (won 1), 22.5 a game · drew 30+ itself in 0', /\n {2}gave up 30\+ free-throw tries in 2\/8 \(won 1\), 22\.5 a game · drew 30\+ itself in 0/.test(ft) && clean(ft), ft.slice(-200));
 
     const st = sec(pre, 'SCORING TREND');
