@@ -248,9 +248,10 @@ const base = { metas, deep, flow };
       // late change reads pulled whether the backup let in 1 or 0; the quick hook (2 on 6 in 12) and a 50-minute shutout as before
       const S5 = load(['startGoalie'], {}), two = (a, at, b, bt) => S5.startGoalie({ playerBoxScores: [gRow(G1, H, a, at), gRow(G2, H, b, bt)] }, H), w = r => r && `${r.id}${r.pulled ? 'p' : ''}`;
       const got = { c2c: w(two('16/20', '40:00', '8/10', '20:00')), c2d: w(two('16/20', '40:00', '7/10', '20:00')), c4a: w(two('20/25', '52:00', '3/4', '08:00')), c4c: w(two('20/25', '52:00', '2/4', '08:00')),
-        c4d: w(two('20/25', '45:00', '6/8', '15:00')), c4e: w(two('22/25', '52:00', '3/4', '08:00')), c4f: w(two('22/25', '52:00', '4/4', '08:00')), hook: w(two('4/6', '12:00', '27/28', '48:00')), shut: w(two('25/25', '50:00', '3/4', '10:00')) };
-      check('startGoalie (third round): the starter\'s 4 in 40 against the reliever\'s 2 or 3 in 20, 5 in 52 or 45 against 1 or 2 — his start, pulled; 3 in 52 with the backup\'s 1 or 0 — pulled both times; the quick hook his, pulled; a 50-minute shutout his, not pulled',
-        JSON.stringify(got) === JSON.stringify({ c2c: '701p', c2d: '701p', c4a: '701p', c4c: '701p', c4d: '701p', c4e: '701p', c4f: '701p', hook: '701p', shut: '701' }), got);
+        c4d: w(two('20/25', '45:00', '6/8', '15:00')), c4e: w(two('22/25', '52:00', '3/4', '08:00')), c4f: w(two('22/25', '52:00', '4/4', '08:00')), hook: w(two('4/6', '12:00', '27/28', '48:00')), shut: w(two('25/25', '50:00', '3/4', '10:00')),
+        qh3: w(two('4/7', '12:00', '26/30', '48:00')), qh4: w(two('6/10', '15:00', '25/30', '45:00')) };
+      check('startGoalie (third round): the starter\'s 4 in 40 against the reliever\'s 2 or 3 in 20, 5 in 52 or 45 against 1 or 2 — his start, pulled; 3 in 52 with the backup\'s 1 or 0 — pulled both times; the quick hooks (2 on 6 in 12; 3 on 7 in 12 then the reliever\'s 4 on 30 in 48; 4 on 10 in 15 then 5 on 30 in 45) his, pulled; a 50-minute shutout his, not pulled',
+        JSON.stringify(got) === JSON.stringify({ c2c: '701p', c2d: '701p', c4a: '701p', c4c: '701p', c4d: '701p', c4e: '701p', c4f: '701p', hook: '701p', shut: '701', qh3: '701p', qh4: '701p' }), got);
     }
     { // (third round) goalieNow's memory: per game and with no clock of its own — an injury exit after 1 against, the backup in net through an
       // 18-minute intermission (a 15-minute window forgot him and the box alone names the injured starter's partner wrong); last night's

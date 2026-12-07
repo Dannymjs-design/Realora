@@ -2388,7 +2388,8 @@
   /** A side's goalie in one game read in full: goalieRows' row + { pulled, two }. One goalie on the ice: him (1.26: the one with the most ice
    *  time). (1.50) Two on the ice (`two`) — one came off, and Real's box doesn't say who started (its `started` mark is reliable in basketball
    *  only). A performance pull shows in the goals against: one with 4+ against and more than the other started and was pulled (a starter's
-   *  4 in 40 with the reliever's 2 in 20, a late change after 5); else the one letting them in fastest (goals against a minute, a tie to less
+   *  4 in 40 with the reliever's 2 in 20, a late change after 5) — unless the other let in 3+ more than half as fast again (a quick hook:
+   *  3 in 12, then the reliever's 4 in 48); else the one letting them in fastest (goals against a minute, a tie to less
    *  ice time) with 3+ against, or 2+ in under 30 minutes; else (an injury, or the backup finishing a game) the most ice time started,
    *  `pulled` (came off) when he left before the 40th minute or after 3+ against. (1.26's most ice time gave a pulled starter's start to his
    *  reliever; the first build of 1.50's most goals against gave a 50-minute shutout's start to the backup's last 10 minutes, the review's
@@ -2397,9 +2398,9 @@
   function startGoalie(full, tid) {
     const all = goalieRows(full, tid), on = all.filter(x => x.toi > 0);
     if (on.length < 2) return all[0] ? { ...all[0], pulled: false, two: false } : null; // (the one who played — a backup listed first with no ice time is never the starter)
-    const ga = x => x.ga ?? 0, big = on.slice().sort((x, y) => ga(y) - ga(x) || x.toi - y.toi)[0];
-    if (ga(big) >= 4 && on.every(x => x === big || ga(x) < ga(big))) return { ...big, pulled: true, two: true };
-    const rate = x => ga(x) / Math.max(1, x.toi), c = on.slice().sort((x, y) => rate(y) - rate(x) || x.toi - y.toi)[0];
+    const ga = x => x.ga ?? 0, rate = x => ga(x) / Math.max(1, x.toi), big = on.slice().sort((x, y) => ga(y) - ga(x) || x.toi - y.toi)[0];
+    if (ga(big) >= 4 && on.every(x => x === big || (ga(x) < ga(big) && !(ga(x) >= 3 && rate(x) > 1.5 * rate(big))))) return { ...big, pulled: true, two: true }; // (a quick hook — 3+ let in more than half as fast again — is the next rule's)
+    const c = on.slice().sort((x, y) => rate(y) - rate(x) || x.toi - y.toi)[0];
     if (ga(c) >= 3 || (ga(c) >= 2 && c.toi < 30)) return { ...c, pulled: true, two: true };
     return { ...on[0], pulled: on[0].toi < 40 || ga(on[0]) >= 3, two: true }; // (on: the most ice time first)
   }
@@ -6061,7 +6062,7 @@
         const out = [], all = [], seen = new Set();
         const gStat = id => String((d.players?.players || []).find(p => String(p.id) === String(id))?.injuryStatus || ''), gOut = id => /^out\b|doubtful|injured reserve|suspend/i.test(gStat(id));
         const f3 = v => (Number.isFinite(v) ? v.toFixed(3).replace(/^0\./, '.') : '-');
-        // one side's starter in one game read in full (startGoalie: with two goalies on the ice, the one with more goals against — he came
+        // one side's starter in one game read in full (startGoalie: with two goalies on the ice, the one the goals against point to — he came
         // off, pulled or hurt) and the goals against on him (shots − saves: an empty-net goal is none)
         const startOf = (full, tid) => { const s = startGoalie(full, tid); return s && s.toi > 0 && s.ga != null && Number.isFinite(s.sv[0]) ? { ...s, id: String(s.id), sv: s.sv[0], sh: s.sv[1] } : null; };
         const bad = s => s.ga >= 4 || s.pulled, wl = a => `${a.filter(x => x.g.us > x.g.them).length}-${a.filter(x => x.g.us < x.g.them).length}`;
@@ -6095,7 +6096,7 @@
           }
           if (bits.length) out.push(`TONIGHT: ${bits.join(' · ')}`);
         }
-        return out.length ? `\n# GOALIE BLOW-UPS & PULLS (hockey, each side's last games read in full: how often its starter gave up 4+ goals or was pulled (came off for another goalie — pulled or hurt), how those games went (lost by 2+ — the puck line), the shots it allowed on those nights against the others, the goals on the starter game by game, each likely goalie's own blow-ups and save rate, his game log where it holds more, and how often it happens over every start on file. Real's box doesn't say who started: with two goalies on the ice, one with 4+ against and more than the other is taken as the starter, pulled; else the one letting them in fastest with 3+ against (or 2+ in under 30 minutes); else (an injury, a late change) the one with the most ice time — pulled when he left before the 40th minute or after 3+ against. Who started an injury exit is a guess. SHOT VOLUME & SCORE STATE's in-net line stays the goals-against projection — this is how often a night goes wrong around it, for puck lines ±1.5, team totals and the goalie's saves and goals against)\n` + out.join('\n') : null;
+        return out.length ? `\n# GOALIE BLOW-UPS & PULLS (hockey, each side's last games read in full: how often its starter gave up 4+ goals or was pulled (came off for another goalie — pulled or hurt), how those games went (lost by 2+ — the puck line), the shots it allowed on those nights against the others, the goals on the starter game by game, each likely goalie's own blow-ups and save rate, his game log where it holds more, and how often it happens over every start on file. Real's box doesn't say who started: with two goalies on the ice, one with 4+ against and more than the other is taken as the starter, pulled (unless the other let in 3+ more than half as fast again — a quick hook); else the one letting them in fastest with 3+ against (or 2+ in under 30 minutes); else (an injury, a late change) the one with the most ice time — pulled when he left before the 40th minute or after 3+ against. Who started an injury exit is a guess. SHOT VOLUME & SCORE STATE's in-net line stays the goals-against projection — this is how often a night goes wrong around it, for puck lines ±1.5, team totals and the goalie's saves and goals against)\n` + out.join('\n') : null;
       });
 
       // (1.50) FAST STARTS & GOALS STILL TO COME — the goals by the 30th minute and how many came after them, to the final as Real lists it
