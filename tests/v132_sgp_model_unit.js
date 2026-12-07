@@ -284,7 +284,7 @@ function legsOf(X, m, b) {
     const { m, b } = built.nba, out = b.out, x = out.list[0];
     check('a suggestion carries its legs, together, multiplied, lift, weak leg, tie and the κ grid (one value a κ)', x && Array.isArray(x.legs) && x.legs.length === x.size && Number.isFinite(x.c) && Number.isFinite(x.ind) && Number.isFinite(x.lift) && x.legs.includes(x.weak) && Array.isArray(x.kg) && x.kg.length === S.SGP_KGRID.length, x);
     check('κ = 1 in the grid is the combo\'s own chance', out.list.every(z => Math.abs(z.kg[S.SGP_KGRID.indexOf(1)] - z.c) <= 0.6), out.list.map(z => [z.c, z.kg[4]]));
-    check('every suggestion: together > 0, lift ≥ 1, at most 4 legs, ≤ 8 of them', out.list.length <= 8 && out.list.every(z => z.c > 0 && z.lift >= 1 && z.size >= 2 && z.size <= 4));
+    check('every suggestion: together > 0, lift ≥ 1, at most 4 legs, ≤ 8 of them (1.53: 8 of the main lines, 8 of the alt lines)', out.list.length <= (/const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? 16 : 8) && out.list.every(z => z.c > 0 && z.lift >= 1 && z.size >= 2 && z.size <= 4));
     const r = S.sgpRow(b.saved, 'T2A');
     check('sgpRow: T2A is Claude\'s 2nd team pick at its safer line (promoted)', r && r[0].promoted && r[0].alt_pick === 'BOS +2.5' && !r[1] && r[3] === true, r && r[0].alt_pick);
     check('sgpRow: g refs are the panel\'s own; an index past the list or a safer line that isn\'t there is null', !!S.sgpRow(b.saved, 'gT1') && S.sgpRow(b.saved, 'T99') === null && S.sgpRow(b.saved, 'T1A') === null && S.sgpRow(b.saved, 'x') === null);
@@ -315,7 +315,8 @@ function legsOf(X, m, b) {
   {
     const times = {};
     for (const sport of Object.keys(FX)) { const ms = []; for (let k = 0; k < 3; k++) ms.push(build(S, moment(FX[sport]()), { at: 1700000001000 + k }).ms); times[sport] = Math.round(Math.min(...ms)); }
-    check('speed: a build (both pools, the κ grid and — 1.36 — the demon combo\'s search) under 250 ms in Node, every fixture (best of three)', Object.values(times).every(t => t < 250), times);
+    const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')), LIM = V153 ? 400 : 250; // (1.53: four pools — the main lines' and the alt lines', each with its Yes-side one — once a reading is saved)
+    check(`speed: a build (both pools, the κ grid and — 1.36 — the demon combo's search) under ${LIM} ms in Node, every fixture (best of three)`, Object.values(times).every(t => t < LIM), times);
     const { b } = built.nba; S.sgpCombo(S.sgpSimFor(b.saved), b.out.list[0].legs); // (the first tap builds the reading's simulation and that combo's draws)
     const t0 = process.hrtime.bigint(); const sim = S.sgpSimFor(b.saved); const x = S.sgpCombo(sim, b.out.list[0].legs); const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     check('speed: a rebuild that hits the memo (sgpSimFor + a combo on kept draws) under 2 ms', ms < 2 && !!x, ms.toFixed(3));

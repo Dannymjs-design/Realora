@@ -217,7 +217,7 @@ const carryTest = (async () => {
       if (p === '/games/701/sport/nba/light') body = { game: { ...game } }; else if (p === '/games/701/sport/nba/stats') body = JSON.parse(JSON.stringify(box));
       else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
-    const S = load(['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'sorted', 'diag'], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
+    const S = load(['run', 'cur', 'view', 'wrappedFetch', 'predHtml', 'sorted', 'diag', ...(/const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? ['settings'] : [])], st, { fetch: f, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
       claude: body => { C.bodies.push(body); return C.bodies.length % 2 ? READ : PICKS(withSiakam); } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     Object.assign(S.cur, { key: 'nba:701', gameId: 701, sport: 'nba', watch: { id: 701, sport: 'nba' }, preds: { pre: st['pred:nba:701'], live: null, half: null, live2: null } });
@@ -246,7 +246,13 @@ const carryTest = (async () => {
   const html = S.predHtml(), text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   check('…each with its badge ("kept · pre-game 88%") — the when-made % only, never a live "% now"', /kept · pre-game 88%/.test(text) && /kept · pre-game 91%/.test(text) && !/% now|~\d+%/.test(text.replace(/together (\d+%|under 1%) now/g, '')), text.slice(0, 400)); // (1.48: the combos' line under Top picks has its chance now — the user's ask; the picks' badges don't)
   S.view.lmode = 'pre'; S.view.tab = 'props';
+  if (S.settings) { // (1.53: main lines by default — Siakam's main line Over 26.5 is a coin flip, its next line Over 22.5 is under Alt lines only)
+    const tpM = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    check('1.53, main lines: Siakam\'s next line is on the watch list, pointing to Alt lines only; "Won already … ✓ Pascal Siakam Points Over 15.5" still said', /Pascal Siakam Points Over 26\.5 58% → safer Over 22\.5 \(74%\) under Alt lines only/.test(tpM) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tpM), tpM.slice(0, 300));
+    S.settings.lines = 'alt';
+  }
   const tp2 = S.predHtml().replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  if (S.settings) S.settings.lines = 'main';
   check('the Props tab: "next line · Over 15.5 won" on Siakam\'s line, "Won already … ✓ Pascal Siakam Points Over 15.5 (90% pre-game)"', /next line · Over 15\.5 won/.test(tp2) && /Won already, from earlier readings: ✓ Pascal Siakam Points Over 15\.5 \(90% pre-game\)/.test(tp2), tp2.slice(0, 500));
   // the same halftime look with Claude giving no Siakam line: the panel's own next line, about 85% from this reading's projection
   const R2 = await runHalf(false), sia2 = (R2.half?.pred?.player_props || []).find(t => /Siakam/.test(t.player));

@@ -10,7 +10,8 @@ const T = 60;
 const NAMES = ['sgpComboRec', 'sgpFailing', 'sgpBuild', 'sgpRow', 'sgpLeg', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'onClick', 'settings', 'sgpLoad',
   'sgpShown', 'sgpLegTxt', 'sgpKalTxt', 'SGP_MINE_MAX', 'gradeSgp', 'sgpTally'];
 const clip = [];
-const mkStore = () => ({ settings: { minConf: T, learn: true } });
+const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.53: the combos' main and alt lines apart — these checks were written on legs of both kinds, the alt lines' pool is theirs)
+const mkStore = () => ({ settings: { minConf: T, learn: true, ...(V153 ? { lines: 'alt' } : {}) } });
 const S0 = load(NAMES, mkStore());
 const { FX, moment, build } = require('./_sgp_fx')(S0, T);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
@@ -114,7 +115,8 @@ function screen(store = mkStore(), o = {}) {
   // ── 4. another reading's combo ────────────────────────────────────────────────────────────────────────────────────────────────────
   {
     const mL = moment(FX.nba(), 0.5), bL = build(S0, mL, { at: PRE.at + 3600e3 }), LIVE = { ...deep(bL.saved), kind: 'live', bar: T, sport: 'nba', at: PRE.at + 3600e3 };
-    const store = mkStore(), X = screen(store, { rec: PRE });
+    const store = mkStore(); if (V153) store.settings.sgpYes = false; // (1.53: the in-game reading's alt-line combos here hold an Under — shown with every leg, as the kept one's replacement)
+    const X = screen(store, { rec: PRE });
     X.show('team'); tap(X, 'sgpAdd', { r: 'T3' }); tap(X, 'sgpAdd', { r: 'T4' });
     const first = store['sgp:nba:7'].open;
     const Y = screen(store, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per });

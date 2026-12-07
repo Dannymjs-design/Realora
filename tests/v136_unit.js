@@ -45,7 +45,7 @@ function screen(store = mkStore(), o = {}) {
         D.map(x => `${x.id} ${x.size} ${x.c}% ×${x.lift}`));
       check(`${sp}: …its chance is the reading's own simulation of those legs; the all-legs one first, the Yes-side one (y 1) after it when it differs; no κ grid (never fitted)`,
         D.every(x => { const sim = S0.sgpSimFor(b.saved), f = S0.sgpCombo(sim, x.legs); return f && f.c === x.c && x.kg === null; }) && (D.length < 2 || (D[1].y === 1 && D[0].id !== D[1].id)), D.map(x => [x.c, x.y]));
-      check(`${sp}: …never among the suggestions (≤ 8, at most 4 legs — 1.32's list as it was)`, !(b.out.list || []).some(x => x.w === 'demon' || /^d:/.test(x.id) || x.legs.some(S0.isDemonRef)) && b.out.list.length <= 8 && b.out.list.every(x => x.size <= 4));
+      check(`${sp}: …never among the suggestions (≤ 8, at most 4 legs — 1.32's list as it was)`, !(b.out.list || []).some(x => x.w === 'demon' || /^d:/.test(x.id) || x.legs.some(S0.isDemonRef)) && b.out.list.length <= (/const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? 16 : 8) && b.out.list.every(x => x.size <= 4));
     }
   }
 

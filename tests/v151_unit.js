@@ -124,7 +124,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
       for (const x of out.list || []) for (const l of x.legs || []) { const ref = typeof l === 'string' ? l : l.ref; legs++; const row = X.sgpRow(rec2, ref); if (!row) continue; const [t, isProp] = row; if (out.leg[ref].c >= 90 && typeof X.nearSure === 'function' && X.nearSure(t, isProp, rec2.names, sport, out.leg[ref].c)) sureIn++; else if (out.leg[ref].c >= 90 && typeof X.nearSure !== 'function' && !(t.market === 'Moneyline')) sureIn++; }
     }
     check('5. the combos the panel suggests hold no line that rarely misses (every fixture, bar 55) — such a line is priced, flagged (ns), never a suggested leg', legs > 0 && sureIn === 0 && (seen === 0 || flagged > 0), { legs, sureIn, seen, flagged });
-    check('…and the games list\'s team legs leave them out too (multiLegs)', /l\.c < SGP_SURE && !sgpDnb\([^)]*\) && !nearSure\(/.test(SRC));
+    check('…and the games list\'s team legs leave them out too (multiLegs)', /l\.c < SGP_SURE && (?:\(l\.isProp \|\| )?!sgpDnb\([^)]*\)\)? && !nearSure\(/.test(SRC));
   }
 
   // ============ 6. the games list folds; no pin ============

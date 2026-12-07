@@ -110,10 +110,11 @@ const fstats = { playerBoxScores: fbox, gameBoxScore: { periods: fper, teamBoxSc
 
   // ── 3. a leg the review left open, on a finished game ─────────────────────────────────────────────────────────────────────────────
   {
-    const best = PRE.sgp.list.find(z => z.w === 'best' && z.legs.length >= 2), legs = best.legs.map((r, i) => (i ? 'open' : 'won'));
+    const best = PRE.sgp.list.find(z => z.w === 'best' && z.legs.length >= 2 && z.lm !== 'main'), legs = best.legs.map((r, i) => (i ? 'open' : 'won')); // (1.53: the props' Best 2 is in the alt lines' pool — shown with Alt lines only)
     const rec = { ...deep(PRE), ended: true, graded: { at: Date.now(), picks: [], projections: [], misses: [], summary: '', wins: 0, losses: 0, shown: { wins: 0, losses: 0, bar: T }, final: { away: 118, home: 104 },
       sgp: { sug: { w: 0, l: 0, r: 0, o: 1 }, under: { w: 0, l: 0, r: 0, o: 0 }, mine: { w: 0, l: 0, r: 0, o: 0 }, rows: [{ id: best.id, w: 'best', c: best.c, refs: best.legs, done: 'open', legs }] } } };
-    const X = screen(mkStore(), { rec, game: fin, box: null }), hs = X.show('sgp'), card = (hs.split('<div class="best sgp').find(c => c.includes(`data-id="${best.id}"`)) || ''), t = strip(card);
+    const st3 = mkStore(); if (best.lm === 'alt') st3.settings = { ...(st3.settings || {}), lines: 'alt' };
+    const X = screen(st3, { rec, game: fin, box: null }), hs = X.show('sgp'), card = (hs.split('<div class="best sgp').find(c => c.includes(`data-id="${best.id}"`)) || ''), t = strip(card);
     check('a card the review graded with a leg left open: "Not settled — … can\'t be read from Real\'s numbers."; no "Most likely to break it", no fold', /Not settled — .+ can't be read from Real's numbers\./.test(t) && !/Most likely to break it/.test(t) && !/class="rkh/.test(card), t.slice(0, 500));
     check('…no "Build from this" on a final game', !/data-act="sgpFrom"/.test(card));
   }
