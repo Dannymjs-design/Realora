@@ -28,7 +28,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
   S.view.tab = 'team';
   let h = String(S.predHtml());
   const key = (h.match(/data-act="risk" data-k="(c\|[^"]*CLE -5\.5)"/) || [])[1];
-  check('a card\'s risk is a folded button at its foot (closed to start with)', !!key && /<div class="rkf"><button class="rkh" data-act="risk"[^>]*aria-expanded="false"><b>Main risk<\/b> <span class="dim">· QUARTER SCORING<\/span>/.test(h), key);
+  check('a card\'s risk is a folded button at its foot (closed to start with)', !!key && /<div class="rkf"><button class="rkh" data-act="risk"[^>]*aria-expanded="false"><b>Main risk<\/b> <span class="(?:dim|g-[a-f])"(?: data-rkp)?>· QUARTER SCORING<\/span>/.test(h), key);
   const opened = click('risk', key.replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
   check('…a click opens it (no re-draw needed), and the panel remembers it', opened === true && S.view.riskOpen.size === 1, [...S.view.riskOpen]);
   h = String(S.predHtml());

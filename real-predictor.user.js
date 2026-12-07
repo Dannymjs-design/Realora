@@ -15985,7 +15985,7 @@ Answer with the JSON object described by the response format.`;
    * fold said "Where it comes from"), a next line, a prop of a reading before 1.22 — gets one from its own numbers (dataRisk): what beats
    * the line, from its projection and range; the chance it doesn't happen is the line's own. Each line on the card — the main line and
    * its safer line — has its own chance: the risk moved by the probit step between the two lines' confidences (riskLines: at the main
-   * line it is risk_clear, at the safer line more is needed to beat it). Live, each line's chance follows its own live price, at the clock
+   * line it is risk_clear, at the safer line more is needed to beat it, at the main line under a safer one less). Live, each line's chance follows its own live price, at the clock
    * the panel shows, every second (rkTick); the risk's words take the colour of the shown line's chance (green: it likely doesn't happen). */
   const RISK_WHY = {
     hoops: ['fewer minutes (a blowout, foul trouble) or a cold shooting night', 'a hot shooting night, or extra minutes in a close game or overtime'],
@@ -16000,14 +16000,15 @@ Answer with the JSON object described by the response format.`;
   function dataRisk(t, rec) {
     const sport = rec?.sport || cur.sport, fam = OWN_FAMILY[sport] || '', proj = r1r(t?.projection);
     const lo = t?.range_low !== '' && t?.range_low != null ? r1r(t.range_low) : null, hi = t?.range_high !== '' && t?.range_high != null ? r1r(t.range_high) : null;
+    const alt = !!t?.promoted && !!(t?.player ? t.alt_line : t.alt_pick); // (a card showing its safer line: the risk to the line it shows)
     if (t?.player) {
-      const L = lineIn(`${t.pick} ${t.line}`), over = t.pick !== 'under', why = (RISK_WHY[fam] || [])[over ? 0 : 1];
+      const at = alt ? String(t.alt_line) : `${t.pick} ${t.line}`, L = lineIn(at), over = alt ? !/\bunder\b|^u\s?\d/i.test(at) : t.pick !== 'under', why = (RISK_WHY[fam] || [])[over ? 0 : 1];
       if (!Number.isFinite(L)) return '';
       const rg = lo != null && hi != null ? ` (range ${lo}–${hi})` : '';
       return over ? `PLAYER PROJECTION: he finishes ${L} or under — the reading has him at ${proj ?? '?'}${rg}${lo != null && lo < L ? `; its low end, ${lo}, is under the line` : ''}${why ? `; ${why}` : ''}`
         : `PLAYER PROJECTION: he goes past ${L} — the reading has him at ${proj ?? '?'}${rg}${hi != null && hi > L ? `; its high end, ${hi}, is past the line` : ''}${why ? `; ${why}` : ''}`;
     }
-    const pk = String(t?.pick || ''), L = lineIn(pk), dir = /\bover\b|^o\s?\d/i.test(pk) || rungLine(pk) != null ? 'over' : /\bunder\b|^u\s?\d/i.test(pk) ? 'under' : 'side';
+    const pk = String((alt ? t.alt_pick : t?.pick) || ''), L = lineIn(pk), dir = /\bover\b|^o\s?\d/i.test(pk) || rungLine(pk) != null ? 'over' : /\bunder\b|^u\s?\d/i.test(pk) ? 'under' : 'side';
     const what = countsOf(t) || (isTeamStatMarket(t?.market || '') ? 'count' : 'score'), name = what === 'score' ? 'SCORING PROJECTION' : 'TEAM NUMBERS';
     if (dir === 'side') return `${name}: ${RISK_TEAM_WHY.side}${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;
     if (!Number.isFinite(L)) return `${name}: the line misses — the reading gives it ${shownConf({ ...t, promoted: false })}%`;
@@ -16060,7 +16061,7 @@ Answer with the JSON object described by the response format.`;
     return `<div class="rkf${open ? ' open' : ''}"><button class="rkh" data-act="risk" data-k="${esc(key)}" aria-expanded="${open}">${head}<span class="cv"></span></button><div class="risk">${body}${rows}${extra ? `<div class="rk2">${extra}</div>` : ''}</div></div>`; // (the body, then the fold)
   }
   /** One line's row in the risk fold: its chance when read, "· now N%" once it has moved (1.52: for the card's other line, its own). */
-  const rkRowIn = (l, n, lab, end, first) => `${lab ? `<span class="rkx">${esc(lab)}:</span> ` : ''}<span class="${confClass(l.made)}">${l.made}%</span> ${first ? 'that it doesn\'t happen' : '— more is needed to beat it'}${n != null && n !== l.made ? ` · <b>now <span class="${confClass(n)}">${n}%</span></b>` : ''}${end ? ` · ${end}` : ''}`;
+  const rkRowIn = (l, n, lab, end, first) => `${lab ? `<span class="rkx">${esc(lab)}:</span> ` : ''}<span class="${confClass(l.made)}">${l.made}%</span> ${first ? 'that it doesn\'t happen' : l.w === 'm' ? '— less is needed to beat it' : '— more is needed to beat it'}${n != null && n !== l.made ? ` · <b>now <span class="${confClass(n)}">${n}%</span></b>` : ''}${end ? ` · ${end}` : ''}`;
   /** (1.52) Every second while the game is on: the risk folds in view re-priced at the clock the panel shows — the head's % and the risk's
    *  colour by the shown line, an open fold's every line. Folds out of view wait for the next draw. */
   let rkTickAt = 0;
