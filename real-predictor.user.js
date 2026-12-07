@@ -397,6 +397,8 @@
         watchT = setInterval(() => { try { const st = findGames(); if (!st) return; const g = st.GetGame({ sport: m.sport, gameId: m.id }); if (!g) return; const o = {};
           for (const k of FIELDS) { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; }
           const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds };
+          for (const k of ['awayTimeoutsLeft', 'homeTimeoutsLeft']) { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } // (1.58.1: Real's live notice and the timeouts left — stopSee, as pickGame)
+          if (ai && typeof ai === 'object') { const e = ai.ephemeralInfo, t = e == null ? '' : typeof e === 'string' ? e : e.display || e.text || e.label || e.title || e.message || ''; o.liveNote = typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 140) : ''; }
           const sig = JSON.stringify(o); if (sig !== lastG) { lastG = sig; send({ t: 'game', g: o, at: Date.now() }); } } catch (e) { /* only watching */ } }, 500); return; }
       if (m.t === 'unwatch') { clearInterval(watchT); watchT = 0; return; }
       if (m.t === 'abort') { const c = ctls.get(m.id); if (c) { ctls.delete(m.id); try { c.abort(); } catch (x) { /* */ } } return; }
@@ -15598,7 +15600,15 @@ Answer with the JSON object described by the response format.`;
   let scoreMark = { key: '', sc: '', at: 0 };
   function markScore(g, at = Date.now()) { if (!g) return; const sc = `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`; if (scoreMark.key !== cur.key || scoreMark.sc !== sc) scoreMark = { key: cur.key, sc, at }; }
   const STORE_FIELDS = ['period', 'periodName', 'timeRemainingMinutes', 'timeRemainingSeconds', 'clockDecimal', 'status', 'awayTeamScore', 'homeTeamScore', 'isClosed', 'gameEndDateTime'];
-  const pickGame = g => { if (!g) return null; const o = {}; for (const k of STORE_FIELDS) { try { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } catch { /* a getter */ } } try { const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds }; } catch { /* */ } return o; };
+  const pickGame = g => { if (!g) return null; const o = {}; for (const k of STORE_FIELDS) { try { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } catch { /* a getter */ } } try { const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds }; } catch { /* */ }
+    // 1.58.1 — Real's live notice (its words only, as liveNote: '' when the game has none now) and the two timeout counts go with every
+    // sighting, so stopSee hears a stoppage with the store's push (and the 15-second clock read), not a minute later with the live check
+    for (const k of STOP_FIELDS) { try { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } catch { /* a getter */ } }
+    try { const ai = g.additionalInfo; if (ai && typeof ai === 'object') o.liveNote = stopNotice(g); } catch { /* */ }
+    return o; };
+  const STOP_FIELDS = ['awayTimeoutsLeft', 'homeTimeoutsLeft'];
+  /** A sighting's clock, score and state without the notice and the timeout counts (1.58.1): what makes it a sighting of Real's CLOCK. */
+  const clockSig = o => { const c = { ...o }; delete c.liveNote; for (const k of STOP_FIELDS) delete c[k]; return JSON.stringify(c); };
   function realGameStore() {
     if (gameStoreFn) return gameStoreFn;
     if (bridge.on || Date.now() - gameStoreTried < 30000) return null;
@@ -15621,12 +15631,19 @@ Answer with the JSON object described by the response format.`;
    *  score / period / status taken into the panel's game at once (shown without waiting for the next read). */
   function storeGame(o, at = Date.now()) {
     if (!o || !cur.game || !cur.watch || !isLive(cur.game)) return;
-    if (storeSeen.key !== cur.key) storeSeen = { at: 0, n: 0, last: '', key: cur.key }; // (another game: its first look starts afresh)
+    if (storeSeen.key !== cur.key) storeSeen = { at: 0, n: 0, last: '', clk: '', key: cur.key }; // (another game: its first look starts afresh)
     const sig = JSON.stringify(o); if (sig === storeSeen.last) return;
     const first = !storeSeen.last; let prevS = null; if (!first) { try { prevS = JSON.parse(storeSeen.last); } catch { prevS = null; } } // (1.29: the store's own previous sighting — tookBack)
-    storeSeen.last = sig;
-    if (first) return; // (what the store held when first looked at may be old: only a change counts as Real's clock)
-    const was = cur.game, g = { ...cur.game, ...o, additionalInfo: { ...(cur.game.additionalInfo || {}), ...(o.additionalInfo || {}) } };
+    const csig = clockSig(o), same = !first && csig === storeSeen.clk;
+    storeSeen.last = sig; storeSeen.clk = csig;
+    if (first) { stopSee(null, cur.game, at, 'store', o); return; } // (what the store held when first looked at may be old: only a change counts as Real's clock — 1.58.1: nor as a notice, kept as the store's first look)
+    if (same) { // (1.58.1: only the notice or a timeout count changed — Real's clock said nothing new: never a sighting of it at this moment (a dense stream's repeat reads as a stoppage), never an older update; the counts taken, the notice heard)
+      const was0 = cur.game, g0 = { ...cur.game }; for (const k of STOP_FIELDS) if (o[k] !== undefined) g0[k] = o[k];
+      cur.game = g0;
+      if (stopSee(was0, g0, at, 'store', o) && host && document.documentElement.contains(host) && !view.settings) render();
+      return;
+    }
+    const was = cur.game, g = { ...cur.game, ...o, additionalInfo: { ...(cur.game.additionalInfo || {}), ...(o.additionalInfo || {}) } }; delete g.liveNote; // (liveNote: the sighting's own — stopSee reads it there)
     // never backwards in time: an earlier period, or Real's clock behind the panel's in the same period, is an old update — a score Real
     // takes back (a review, an overturned goal) is new, and taken
     const lw = periodLeft(was, cur.sport), lg = periodLeft(g, cur.sport);
@@ -15639,7 +15656,7 @@ Answer with the JSON object described by the response format.`;
     storeSeen.at = at; storeSeen.n++;
     if (old) clockRestart(cur.key, +g.period, g, was); // (the clock went back with the score: its estimate starts again from Real's number)
     cur.game = g; cur.gameAt = at; noteObs(g, at, 'store'); markScore(g, at);
-    const signed = stopSee(was, g, at, 'store'); // (1.57: Real's notice — a timeout, a foul, a review — said beside the clock, and the clock held)
+    const signed = stopSee(was, g, at, 'store', o); // (1.57: Real's notice — a timeout, a foul, a review — said beside the clock, and the clock held)
     if (back || rsBack.key === cur.key) rsReopen(back); // (a mark the take-back undid stays undone)
     const scored = ['awayTeamScore', 'homeTeamScore'].some(k => String(g[k]) !== String(was[k]));
     const moved = scored || ['period', 'periodName', 'status'].some(k => String(g[k]) !== String(was[k]));
@@ -15680,7 +15697,11 @@ Answer with the JSON object described by the response format.`;
    * down) — the same hold a timeout Kalshi flags gets (1.29.2). Only a change counts: what Real held when the game was first looked at may
    * be old. The LIVE line shows the words beside the clock (.stpw) until play is seen on again, the notice changes, or 3 minutes (a minute
    * for words that stop nothing). Display and the clock only: nothing to Claude, the review, the learners or Edge; never Kalshi's text
-   * (its terms — last_play is never read) and never an outside scoreboard's text (their numbers only move the clock). */
+   * (its terms — last_play is never read) and never an outside scoreboard's text (their numbers only move the clock).
+   * 1.58.1 — the words and the two counts go with EVERY sighting (pickGame: the store's pushes and the 15-second clock read; the listener
+   * in the page sends them too) — 1.57 kept neither, so a stoppage was heard only with the live check's /light, up to a minute late. A
+   * push that changes only the notice or a count is no sighting of Real's clock (storeGame, clockSig). Real's two channels — the pushes,
+   * the /light reads — each have their own last look (stopLast.by), and the same notice told by both is one stoppage (stopSaid). */
   const STOP_FAM = s => (/^(nba|wnba|ncaam|ncaaw)$/.test(s) ? 'b' : /^(nfl|ncaaf)$/.test(s) ? 'f' : s === 'nhl' ? 'h' : s === 'soccer' ? 's' : /^(mlb|ncaabb)$/.test(s) ? 'y' : '');
   const stopCap = s => { const t = String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
   const STOP_FOUL_ON = /\b[Ff]oul(?:ed)?(?:\s+(?:on|by|against)|\s*:)\s+([A-Z][\w.'’-]*(?:\s+[A-Z][\w.'’-]*){0,2})/;
@@ -15739,24 +15760,32 @@ Answer with the JSON object described by the response format.`;
     return a && !h ? 'a' : h && !a ? 'h' : '';
   }
   const STOP_SHOW_MS = 180000, STOP_LABEL_MS = 60000;
-  let stopSign = null, stopLast = { key: null, txt: '', to: null };
+  let stopSign = null, stopLast = { key: null, by: {} }, stopSaid = null;
   const stopTally = new Map(); // (this tab's count of the notices seen, by game — the 🔧 report's line; kinds only)
   /** 1.57 — Real's game seen again (the store's push, a read): a new notice, or a team's timeouts gone down, is a stop sign — shown, counted,
    *  and, when it stops the clock here while a period is being played, a stop sighting of Real's clock. True when there is a new sign. */
-  function stopSee(was, g, at, src) {
+  function stopSee(was, g, at, src, own = g) {
     const key = cur.key, sport = cur.sport; if (!key || !g || !isLive(g) || !at) return false;
     const num = v => (v == null || v === '' || !Number.isFinite(+v) ? null : +v);
-    const txt = stopNotice(g), to = [num(g.awayTimeoutsLeft), num(g.homeTimeoutsLeft)];
-    const first = stopLast.key !== key, prev = stopLast; stopLast = { key, txt, to };
-    if (first) return false; // (the first look: what Real held then may be old)
-    let sign = null;
-    if (txt && txt !== prev.txt) { const k = stopOf(txt, sport); if (k) sign = { ...k, side: stopSide(txt, g, namesOf(cur.data)) }; }
-    if (!sign && prev.to && was && +g.period === +was.period) {
+    // 1.58.1 — the notice and the counts as THIS sighting has them (own: the store's push, the /light answer), each channel against its own
+    // last look: the store may run behind /light or ahead of it, and one's "no notice" is not the other's notice ending
+    const ch = src === 'store' ? 'store' : 'read';
+    const txt = typeof own?.liveNote === 'string' ? own.liveNote : stopNotice(own), to = [num(own?.awayTimeoutsLeft), num(own?.homeTimeoutsLeft)];
+    if (stopLast.key !== key) { stopLast = { key, by: {} }; stopSaid = null; }
+    const prev = stopLast.by[ch]; stopLast.by[ch] = { txt, to, period: +g.period };
+    if (!prev) return false; // (the channel's first look: what Real held then may be old)
+    let sign = null, sig = '';
+    if (txt && txt !== prev.txt) { const k = stopOf(txt, sport); if (k) { sign = { ...k, side: stopSide(txt, g, namesOf(cur.data)) }; sig = `t|${+g.period}|${txt}`; } }
+    if (!sign && prev.to && +g.period === prev.period && (!was || +g.period === +was.period)) {
       const i = [0, 1].find(j => to[j] != null && prev.to[j] != null && to[j] < prev.to[j] && !(to[1 - j] != null && prev.to[1 - j] != null && to[1 - j] < prev.to[1 - j]));
       const f = STOP_FAM(sport);
-      if (i != null && /[bfh]/.test(f)) sign = { kind: 'timeout', clk: true, label: 'Timeout', side: i ? 'h' : 'a', by: 'count' };
+      if (i != null && /[bfh]/.test(f)) { sign = { kind: 'timeout', clk: true, label: 'Timeout', side: i ? 'h' : 'a', by: 'count' }; sig = `c|${+g.period}|${i}|${to[i]}`; }
     }
     if (!sign) return false;
+    // (1.58.1) the same notice told by Real's other channel — the push first, the read up to a minute later, or the other way round — is
+    // one stoppage: the first telling's sign and clock stay; the channel that told it tells a new one when its own words change again
+    if (stopSaid && stopSaid.sig === sig && !stopSaid.by[ch] && Math.abs(at - stopSaid.at) < STOP_SHOW_MS) { stopSaid.by[ch] = 1; return false; }
+    stopSaid = { sig, at, by: { [ch]: 1 } };
     const left = periodLeft(g, sport), per = +g.period;
     const t = stopTally.get(key) || { n: 0, held: 0, k: {} }; t.n++; t.k[sign.kind] = (t.k[sign.kind] || 0) + 1;
     let held = false;
@@ -15821,9 +15850,10 @@ Answer with the JSON object described by the response format.`;
         if (!cur.watch || cur.watch.id !== watch.id || +g.id !== +watch.id || !cur.game) return;
         const was = cur.game, at = Date.now();
         if (+g.period < +was.period || +cur.gameAt > askC) return; // (1.29 final review, round 5: an answer older than the score on screen — a live check or run() read the game after this was asked — is left: never the score or clock put back, never a take-back)
-        cur.game = { ...was, ...pickGame(g) }; cur.gameAt = askC; noteObs(cur.game, askC, 'read'); markScore(cur.game, askC); // (dated when it was asked, as the live check's — run()'s newer0 compares with it; round 6: the sighting too, so a render's noteClock — noteObs(cur.game, cur.gameAt) — never notes it again with another date)
+        { const pk = pickGame(g); delete pk.liveNote; cur.game = { ...was, ...pk, ...(pk.additionalInfo ? { additionalInfo: { ...(was.additionalInfo || {}), ...pk.additionalInfo } } : null) }; } // (1.58.1: additionalInfo merged — the possession, the down and distance stay; liveNote is the answer's own)
+        cur.gameAt = askC; noteObs(cur.game, askC, 'read'); markScore(cur.game, askC); // (dated when it was asked, as the live check's — run()'s newer0 compares with it; round 6: the sighting too, so a render's noteClock — noteObs(cur.game, cur.gameAt) — never notes it again with another date)
         rsRead(was, cur.game); // (1.29 final review, round 4: the read that usually sees a take-back first when no live store is alive)
-        const signed = stopSee(was, cur.game, askC, 'read'); // (1.57)
+        const signed = stopSee(was, cur.game, askC, 'read', g); // (1.57; 1.58.1: the notice read from the answer itself — pickGame used to drop it, so this read never heard one)
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) render();
       }).catch(() => { lastClockRead = Date.now() + 45000; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
