@@ -21527,6 +21527,53 @@ Answer with the JSON object described by the response format.`;
     for (const sp of Object.keys(learn)) { const r = gvTry(`learn2:${sp}`); if (r.ok && isRec(r.v)) learn2[sp] = r.v; }
     return JSON.stringify({ realPredictorLearner: 1, ver: VER, at: new Date().toISOString(), learn, ...(Object.keys(learn2).length ? { learn2 } : {}) });
   }
+  /* 1.58 — the backtest pack. A change to what happens after Claude answers (the confidence check, the bands, a cap) was judged on
+   * mocked games and a handful of live ones; the user's own graded readings — the only real evidence — stayed in Tampermonkey's
+   * storage, out of reach. 🔧 "Save the backtest pack" writes them as a file of NUMBERS: for each reviewed reading its sport, slot,
+   * times, version, bar and evidence figure, and for each graded pick its ref, its kind of market, what Claude said, what the pick's
+   * own projection left of it, what the panel showed, whether it was shown, and how it ended — no team, no player, no pick's words,
+   * no line, no setting, no key, nothing of Real's sign-in (btRow). `node tools/backtest.js <file>` then reads it: how each step after
+   * Claude changed the numbers and whether that helped (Brier), said-against-hit by band and by market, what each bar would have
+   * shown, by version / slot / evidence — and it replays the learner's own confidence check over the readings in order, with the
+   * script's real functions, so a rule can be tried (--set CAL_READS=4) on what actually happened before it ships. The newest BT_MAX
+   * reviewed readings; made only when its button is pressed; a file in the downloads folder, sent nowhere. */
+  const BT_MAX = 1500;
+  /** One reviewed reading as the pack keeps it (null: not reviewed, set aside, or its picks let go). */
+  function btRow(k, r) {
+    const m = PRED_KEY_RE.exec(k), G = r && r.graded; if (!m || !G || G.void || !Array.isArray(G.picks) || !r.pred) return null;
+    const items = refMap(r.pred), bar = +r.bar || minConf(), on = new Set();
+    for (const list of [r.pred.team_picks, r.pred.player_props]) { let S = null; try { S = sorted(list, bar); } catch { S = null; } if (!S) continue;
+      for (const row of S.show) { const src = S.from.get(row); if (src) on.add(`${row.promoted ? 'alt' : 'main'}:${(list || []).indexOf(src)}:${list === r.pred.team_picks ? 'T' : 'P'}`); } }
+    const num = v => (Number.isFinite(+v) && v != null && v !== '' ? Math.round(+v) : null), picks = [];
+    for (const p of G.picks) {
+      if (!p || (p.result !== 'win' && p.result !== 'loss')) continue;
+      const x = gradedPick(items, p), it = x.it, kindR = x.ref && x.ref.kind;
+      const fin = !it ? num(p.confidence) : x.isAlt ? num(it.alt_confidence) : kindR === 'winner' ? num(it.win_probability) : num(it.confidence);
+      const list = kindR === 'team' ? r.pred.team_picks : kindR === 'prop' ? r.pred.player_props : null;
+      const shown = it ? (list ? on.has(`${x.isAlt ? 'alt' : 'main'}:${list.indexOf(it)}:${kindR === 'team' ? 'T' : 'P'}`) : false) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
+      const flag = x.script ? 's' : it && it.own === 'carry' ? 'c' : it && it.own === 'winner' && !x.isAlt ? 'w' : it && it.gen ? 'g' : '';
+      picks.push([String(p.ref || '').slice(0, 8), String(x.base || x.type || '').slice(0, 40), fin, num(x.conf), !x.isAlt && it ? num(it.against_own) : null, p.result === 'win' ? 1 : 0, shown ? 1 : 0, flag]);
+    }
+    if (!picks.length) return null;
+    return { k: `${m[1]}:${m[2]}${m[3] || ''}`, sp: m[1], kd: m[3] ? m[3].slice(1) : 'pre', lv: r.live ? 1 : 0, at: +r.at || 0, ga: +G.at || 0, st: Date.parse(r.start || '') || 0, ver: String(r.ver || '').slice(0, 12), bar,
+      ...(r.deep ? { deep: 1 } : {}), ...(r.ev && Number.isFinite(+r.ev.p) ? { ev: +r.ev.p } : {}), ...(Number.isFinite(+(r.fracRaw ?? r.frac)) ? { fr: +(+(r.fracRaw ?? r.frac)).toFixed(3) } : {}), md: String(r.model || '').slice(0, 40), p: picks };
+  }
+  /** The pack as text (newest BT_MAX reviewed readings; → { txt, n }). */
+  function btPack() {
+    let ks = []; try { ks = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { ks = []; }
+    const rows = [];
+    for (const k of ks) { let r = null; try { r = gv(k, null); } catch { r = null; } if (!r || !r.graded) continue; try { const row = btRow(k, r); if (row) rows.push(row); } catch { /* one reading the pack goes without */ } }
+    rows.sort((a, b) => a.ga - b.ga); const out = rows.slice(-BT_MAX);
+    return { n: out.length, txt: JSON.stringify({ realPredictorBacktest: 1, ver: VER, at: new Date().toISOString(), n: out.length, of: rows.length, rows: out }) };
+  }
+  /** 🔧 "Save the backtest pack": the file (→ how many readings; 0: none, -1: the browser wouldn't download — the text is copied instead). */
+  function btFile() {
+    const P = btPack(); if (!P.n) return 0;
+    try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([P.txt], { type: 'application/json' }));
+      a.href = url; a.download = `real-predictor-backtest-${today()}.json`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000); return P.n;
+    } catch { try { copyTxt(P.txt, () => {}); } catch { /* nothing more to try */ } return -1; }
+  }
   /* 1.58 — the learner put back, and kept as a file. "Copy the learner" (1.28) made a copy and nothing could read one: after a new
    * browser, a new profile or Tampermonkey's storage lost, months of graded games were gone with the copy sitting in a note. 📈 now
    * takes one back (the copied text pasted, or the saved file chosen — learnerRestore): a sport's record is put back only where the
@@ -21686,7 +21733,7 @@ Answer with the JSON object described by the response format.`;
       <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key.</div>
       <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
-      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓ — paste it to Claude' : fresh.length ? `Copy ${fresh.length} new for Claude` : 'Copy everything again'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
+      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓ — paste it to Claude' : fresh.length ? `Copy ${fresh.length} new for Claude` : 'Copy everything again'}</button><button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Save the backtest pack'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
   /** (1.28) The Cancel button of the reading being made (none when there's nothing to cancel). */
   /* (1.28) A deep pre-game reading's stages on the panel — cur.stages { key, lead, start, cur, at: { real | read | check | picks: [from, to] },
@@ -22145,6 +22192,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
     else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); render(); }
+    else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ — ${n} readings` : n < 0 ? 'Copied instead ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {
       const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
       const fallback = () => { try { GM_setClipboard(txt, 'text'); done(); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } finally { ta.remove(); } } };

@@ -313,5 +313,44 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('the panel wires it: Save as a file, Put back…, the file field\'s own listener, a pasted copy taken when whole', /data-act="learnFile"/.test(SRC) && /data-act="learnBack"/.test(SRC) && /fi\.addEventListener\('change', e => \{ e\.stopPropagation\(\); lrFile\(fi\); \}\)/.test(SRC) && /el\.dataset\.lr === 'txt' && !e\.isComposing/.test(SRC));
     check('the file is read in the browser and goes nowhere: no request in the restore', (() => { const a = SRC.indexOf('function learnerRestore'), b = SRC.indexOf('function lrTake'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend/.test(body); })());
   }
+  // ── §7 the backtest pack ──────────────────────────────────────────────────────────────────────────────────────────────────
+  { const names = { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] };
+    const mk = (id, i, slot = '') => { const hi = i % 4 !== 0; // three in four of the 78s win; the 64s win half the time
+      const pred = { winner: { team: 'BOS', win_probability: 61, raw_win_probability: 58 }, projected_points: { away: 112, home: 108 },
+        team_picks: [{ market: 'Total Points', pick: 'Over 215.5', confidence: 78, raw_confidence: 82, team: 'game', counts: 'score', reason: 'SECRET WORDS', against: 'a', alt_pick: 'Over 210.5', alt_confidence: 88, alt_auto: true },
+          { market: 'Spread', pick: 'BOS -3.5', confidence: 64, team: 'BOS', counts: 'score', reason: 'r', against: 'a' }, { market: 'DAL Team Total', pick: 'Under 109.5', confidence: 55, team: 'DAL', counts: 'score', reason: 'r', against: 'a' }],
+        player_props: [{ player: 'Jayson Tatum', market: 'Points', pick: 'over', line: 27.5, confidence: 70, against_own: 84, raw_confidence: 74, reason: 'r', against: 'a' }], player_projections: [] };
+      return [`pred:nba:${id}${slot}`, { at: now - (60 - i) * DAY, ver: i < 20 ? '1.56.0' : '1.57.2', kind: slot ? 'live' : 'pre', sport: 'nba', label: 'BOS @ DAL', names, bar: 60, frac: 1, fracRaw: 1, live: slot ? { period: 3 } : null, start: new Date(now - (60 - i) * DAY + 3600000).toISOString(), model: 'claude-sonnet-5-5', ...(i % 5 === 0 ? { deep: true } : {}), ...(i >= 20 ? { ev: { p: i % 2 ? 100 : 70, u: 20, m: [] } } : {}), pred,
+        graded: { at: now - (60 - i) * DAY + 5 * 3600000, picks: [{ ref: 'W', type: 'winner', result: i % 3 ? 'win' : 'loss', confidence: 61 }, { ref: 'T1', type: 'team', result: hi ? 'win' : 'loss', confidence: 78 }, { ref: 'T1A', type: 'alt', result: 'win', confidence: 88 }, { ref: 'T2', type: 'team', result: i % 2 ? 'win' : 'loss', confidence: 64 }, { ref: 'T3', type: 'team', result: 'push', confidence: 55 }, { ref: 'P1', type: 'prop', result: i % 3 === 0 ? 'win' : 'loss', confidence: 70 }], shown: { bar: 60, wins: 2, losses: 1 }, learn: { kind: 'pre' }, learned: 1 } }]; };
+    const store = { settings: { minConf: 60, apiKey: 'sk-ant-SECRET', edgeKey: 'EDGE-SECRET' }, 'pred:nba:999': { at: now, ver: '1.57.2', kind: 'pre', sport: 'nba', pred: { team_picks: [], player_props: [] } } };
+    for (let i = 0; i < 40; i++) { const [k, v] = mk(100 + i, i, i % 10 === 9 ? ':live' : ''); store[k] = v; }
+    store['pred:nba:777'] = { ...mk(777, 3)[1], graded: { ...mk(777, 3)[1].graded, void: 1 } };
+    const S = L0(['btPack', 'btRow', 'BT_MAX'], store), P = S.btPack(), j = JSON.parse(P.txt);
+    check('the pack: every reviewed reading (none unreviewed, none set aside), oldest review first', j.realPredictorBacktest === 1 && j.n === 40 && j.rows.length === 40 && j.rows[0].k === 'nba:100' && j.rows[39].k === 'nba:139:live' && j.rows.every((r, i) => !i || r.ga >= j.rows[i - 1].ga), [j.n, j.rows[0].k]);
+    const r0 = j.rows[0], by = Object.fromEntries(r0.p.map(p => [p[0], p]));
+    check('a reading in it: its sport, slot, version, bar — and each graded pick as numbers: kind of market, shown / before the track record / Claude\'s own, won, shown', r0.sp === 'nba' && r0.kd === 'pre' && r0.ver === '1.56.0' && r0.bar === 60 && r0.deep === 1 && by.T1 && by.T1[2] === 78 && by.T1[3] === 82 && by.T1[5] === 0 && by.T1[6] === 1 && by.P1[2] === 70 && by.P1[3] === 74 && by.P1[4] === 84 && by.W[2] === 61 && by.W[3] === 58 && by.T1A[7] === 's' && by.T1A[2] === 88, r0);
+    check('…a push is no pick; an in-game reading is marked; the evidence figure rides along', !by.T3 && j.rows[9].kd === 'live' && j.rows[9].lv === 1 && j.rows[21].ev === 100 && j.rows[20].ev === 70 && r0.ev === undefined);
+    check('numbers only: no team, no player, no pick\'s words, no line, no setting, no key', !/Tatum|Celtics|BOS|DAL|Over|Under|215\.5|27\.5|SECRET|apiKey|edgeKey|label|reason/.test(P.txt), (P.txt.match(/Tatum|Celtics|BOS|DAL|Over|Under|215\.5|27\.5|SECRET|apiKey|edgeKey|label|reason/) || [])[0]);
+    check('🔧 has the button, and saving the pack makes no request', /data-act="btFile"/.test(SRC) && (() => { const a = SRC.indexOf('function btRow'), b = SRC.indexOf('/* 1.58 — the learner put back'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend/.test(body); })());
+    // the tool reads it
+    const tmp = path.join(require('os').tmpdir(), `rp-backtest-${process.pid}.json`); fs.writeFileSync(tmp, P.txt);
+    try {
+      const run = (...a) => execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'backtest.js'), tmp, ...a], { encoding: 'utf8' });
+      const out = run();
+      check('tools/backtest.js reads the pack: the steps after Claude with their Brier scores', /BACKTEST · 40 reviewed readings · \d+ graded picks/.test(out) && /Claude's own number\s+\d+ picks · said [\d.]+% · hit [\d.]+% · [+-]?[\d.]+ · Brier 0\.\d{4}/.test(out) && /after its projection's check/.test(out) && /what the panel showed/.test(out) && !/NaN|undefined/.test(out), out.slice(0, 900));
+      check('…the picks the projection check moved (the prop: said 84, shown from 74) and the ones the later steps moved, each before → after', /the 40 picks the projection check moved: Brier 0\.\d{4} → 0\.\d{4} \(said 84\.0% → 74\.0%/.test(out) && /picks the later steps moved/.test(out), (out.match(/· the .*moved.*/g) || []).join(' | '));
+      check('…said against hit by band and by kind of market, each bar\'s record, and the picks shown by version, slot, evidence and deep / standard', /75-79\s+40 picks · said 78\.0% · hit 75\.0%/.test(out) && /by kind of market/.test(out) && /60%\+\s+\d+ picks/.test(out) && /80%\+/.test(out) && /BY VERSION[\s\S]*1\.56\s+\d+ picks[\s\S]*1\.57\s+\d+ picks/.test(out) && /BY SLOT[\s\S]*pre-game[\s\S]*in-game/.test(out) && /BY EVIDENCE[\s\S]*all its usual material[\s\S]*under 80%/.test(out) && /DEEP AGAINST STANDARD[\s\S]*deep readings[\s\S]*standard readings/.test(out), out.slice(900, 2600));
+      const rp = /no correction at all\s+Brier (0\.\d{4})[\s\S]*the script's rules as they are \((\d+) moved\)\s+Brier (0\.\d{4})/.exec(out);
+      check('…and the learner\'s confidence check replayed in review order with the script\'s own functions: it moves picks once the bands have enough readings, and is truer than no correction here (the props said 74 and hit a third)', !!rp && +rp[2] > 0 && +rp[3] < +rp[1], rp && rp.slice(1));
+      const alt = run('--set', 'CAL_READS=40');
+      const rpa = /with CAL_READS=40 \((\d+) moved\)\s+Brier (0\.\d{4})/.exec(alt);
+      check('--set tries another rule beside it: with bands needing 40 readings the check never starts on 40 readings', !!rpa && +rpa[1] < +rp[2], rpa && rpa.slice(1));
+      const js = JSON.parse(run('--json', '--sport', 'nba'));
+      check('--json gives the same as data; --sport and --since choose the readings', js.readings === 40 && js.steps.claude.n > 0 && js.replay.base.raw.n > 0 && /No reviewed readings/.test(run('--sport', 'nhl')) && JSON.parse(run('--json', '--since', new Date(now - 30 * DAY).toISOString())).readings < 40);
+    } finally { try { fs.unlinkSync(tmp); } catch { /* gone */ } }
+    { const tmp2 = path.join(require('os').tmpdir(), `rp-notpack-${process.pid}.json`); fs.writeFileSync(tmp2, '{"learn":{}}'); let bad2 = '';
+      try { execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'backtest.js'), tmp2], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { bad2 = String(e.stderr || ''); } finally { try { fs.unlinkSync(tmp2); } catch { /* gone */ } }
+      check('a file that isn\'t a pack is refused by name', /not a backtest pack/.test(bad2), bad2); }
+  }
   done();
 })();
