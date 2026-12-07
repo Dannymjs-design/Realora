@@ -190,7 +190,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       check('once the game is on, Real isn\'t asked any more', reads.length === 0, reads);
     } finally { Date.now = realNow; }
     check('the check has its own half-minute interval (the chat\'s and the results notice\'s are as they were), and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 15000\);/.test(SRC) && /setInterval\(newsTick, 4000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
-    check('⚙ has both switches, on by default and kept by an older tab', /data-set="lateNews"/.test(SRC) && /data-set="newsAuto"/.test(SRC) && /lateNews: true, newsAuto: true/.test(SRC) && /'lateNews', 'newsAuto'\]/.test(SRC));
+    check('⚙ has both switches, on by default and kept by an older tab', /data-set="lateNews"/.test(SRC) && /data-set="newsAuto"/.test(SRC) && /lateNews: true, newsAuto: true/.test(SRC) && /'lateNews', 'newsAuto'[,\]]/.test(SRC));
   }
   // ── §4 the scorecard over time ─────────────────────────────────────────────────────────────────────────────────────────────
   { const mon = new Date(2026, 10, 30, 12), sun = new Date(2026, 11, 6, 23, 30), nextMon = new Date(2026, 11, 7, 0, 30);
@@ -404,6 +404,31 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('📈: your own record beside everything the panel showed, what they said, the last ones', /YOUR BETS the lines you marked ★ 1-1-1 \(50%\)/.test(rh) && /They said 75% on average when you took them\. Everything the panel showed: 60-40 \(60%\)\./.test(rh) && /SOCCER 1-1/.test(rh) && /✗ Total Goals: Over 2\.5 · 74%/.test(rh) && !odd(rh), rh);
     check('a mark is a note in this browser: no stake, no price — and the module makes no request', (() => { const a = SRC.indexOf('const MB_DAYS'), b = SRC.indexOf('// ---- the second panel'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend|odds|price\b|stake\b/i.test(body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/as the Live board prices it/g, '')); })());
     check('results coming in settle your bets too, and the half-minute turn marks the game on screen', /mbResolve\(sport, id, P\)/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC));
+  }
+  // ── §9 desktop alerts ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  { const sent = []; global.GM_notification = o => { sent.push(o); };
+    try {
+      const doc = { hidden: true, title: '' }, store = { settings: { minConf: 60, alerts: true } };
+      const S = L0(['alertSend', 'mbResolve', 'settings'], store, { doc });
+      check('with ⚙ Desktop alerts on and Real\'s tab behind another: a browser notification, the panel\'s own words', S.alertSend('a|1', 'your bet won', '✓ Total Goals: Under 3.5 · ATA @ LEC') === true && sent.length === 1 && sent[0].title === 'Real Predictor — your bet won' && /Under 3\.5/.test(sent[0].text) && typeof sent[0].onclick === 'function', sent[0]);
+      check('…each alert once (whichever tab sees it first: the id is kept a day)', S.alertSend('a|1', 'your bet won', 'again') === false && sent.length === 1 && Object.keys(store.alerted).join() === 'a|1');
+      doc.hidden = false;
+      check('…in front the panel says it: no notification — and none later for the same thing', S.alertSend('a|2', 'late news', 'x') === false && sent.length === 1 && !!store.alerted['a|2'] && (doc.hidden = true) && S.alertSend('a|2', 'late news', 'x') === false && sent.length === 1);
+      store.alerted['old'] = Date.now() - 2 * DAY; S.alertSend('a|3', 't', 'x');
+      check('…ids older than a day are let go', !store.alerted.old && sent.length === 2);
+      // one of your bets settles while the tab is behind
+      const rec2 = { at: now - 3 * 3600000, sport: 'soccer', kind: 'pre', label: 'ATA @ LEC', pred: { team_picks: [], player_props: [] }, settled: { firm: true, picks: [{ ref: 'T1', done: 'lost' }, { ref: 'T2', done: 'push' }], lines: {} } };
+      store['pred:soccer:2'] = rec2; store['mine:soccer:2'] = { at: Date.now(), sp: 'soccer', lab: 'ATA @ LEC', l: [{ r: rec2.at, ref: 'T1', p: 0, a: 0, t: {}, x: 'Total Goals: Over 2.5', c: 74, at: 1 }, { r: rec2.at, ref: 'T2', p: 0, a: 0, t: {}, x: 'Asian Handicap: LEC +1.5', c: 71, at: 1 }], rs: {} };
+      S.mbResolve('soccer', 2); S.mbResolve('soccer', 2);
+      check('one of your bets settling is told once (a push is not news)', sent.length === 3 && sent[2].title === 'Real Predictor — your bet lost' && /✗ Total Goals: Over 2\.5 · ATA @ LEC/.test(sent[2].text), sent.slice(2));
+      // off (the default): nothing
+      const st2 = { settings: { minConf: 60 } }, S2 = L0(['alertSend'], st2, { doc: { hidden: true, title: '' } });
+      check('off by default: nothing is sent and nothing kept', S2.alertSend('b|1', 't', 'x') === false && sent.length === 3 && !st2.alerted && /alerts: false \}/.test(SRC));
+    } finally { delete global.GM_notification; }
+    const S3 = L0(['alertSend'], { settings: { minConf: 60, alerts: true } }, { doc: { hidden: true, title: '' } });
+    check('a Tampermonkey without notifications: no alert, no error', S3.alertSend('c|1', 't', 'x') === false);
+    check('the script asks Tampermonkey for it (@grant GM_notification), ⚙ has the switch, and the four kinds are wired', /^\/\/ @grant\s+GM_notification$/m.test(SRC) && /data-set="alerts"/.test(SRC) && /alertSend\(`mb\|/.test(SRC) && /alertSend\(`sl\|/.test(SRC) && /alertSend\(`ln\|/.test(SRC) && /alertSend\(`rd\|/.test(SRC));
+    check('@name and @namespace are as they were', /^\/\/ @name\s+Real Predictor/m.test(SRC) && (SRC.match(/^\/\/ @namespace\s+(\S+)/m) || [])[1] === (fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8').match(/^\/\/ @namespace\s+(\S+)/m) || [])[1]);
   }
   done();
 })();

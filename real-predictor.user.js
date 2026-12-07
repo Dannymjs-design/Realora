@@ -17,6 +17,7 @@
 // @grant        GM_listValues
 // @grant        GM_deleteValue
 // @grant        GM_setClipboard
+// @grant        GM_notification
 // @connect      api.anthropic.com
 // @connect      edgehq.up.railway.app
 // @connect      api-web.nhle.com
@@ -45,7 +46,7 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -72,7 +73,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim', 'lateNews', 'newsAuto', 'alerts']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -21895,6 +21896,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="sgp" ${settings.sgp !== false ? 'checked' : ''}> Same-game combos — made from each reading's own picks and lines (no extra Claude call, no request to Real)</label>
       <label class="chk"><input type="checkbox" data-set="liveBoard" ${settings.liveBoard !== false ? 'checked' : ''}> The Live board during games: every reading's lines on one board, each with its chance now (off: the cards, as read, until you tap Live)</label>
       <label class="chk"><input type="checkbox" data-set="sgpYes" ${settings.sgpYes !== false ? 'checked' : ''}> Combo legs as Kalshi's combos list them: a side to win or win by over N, an Over, a player's N+ (Unders and + spreads left out)</label>
+      <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while Real's tab is behind another, a browser notification when one of your bets (★) settles or falls under an even chance, when late news rules out a player a reading counted on, and when a reading is ready. Each once; nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(LN_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(LN_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
       <label class="chk"><input type="checkbox" data-set="newsAuto" ${settings.newsAuto !== false ? 'checked' : ''}> …and read the game again by itself, once, when a player the reading projected or picked is ruled out or left out of the eleven</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
@@ -22818,6 +22820,7 @@ Answer with the JSON object described by the response format.`;
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
+      try { const top = sorted(out.pred?.team_picks, +out.bar || minConf()).show.length + sorted(out.pred?.player_props, +out.bar || minConf()).show.length; alertSend(`rd|${myKey}|${out.at}`, 'a reading is ready', `${out.label || ''}: ${out.pred?.winner?.team ? `${out.pred.winner.team} ${Math.round(+out.pred.winner.win_probability || 0)}%` : 'read'} · ${top} pick${top === 1 ? '' : 's'} at your bar`); } catch { /* no alert */ } // (1.58: only with ⚙ Desktop alerts on and Real's tab behind another)
       if (meRun.tm && !meRun.pauses) rtSave(meRun.tm, rtModeOf(plan, kind)); // (1.35: its stages' times — the next reading's estimate)
       // (1.29: any in-game reading saved — opened, Refresh, the halftime look — starts the 3-minute spacing of automatic updates from its save;
       //  1.30: the spacing of its own game — one saved off screen holds the game on screen's back no more, and opening its game takes it up)
@@ -24714,6 +24717,7 @@ Answer with the JSON object described by the response format.`;
       try { patchSaved(cacheKey(sport, g.id) + SLOT_KEYS.pre, { news }); } catch { /* the tab keeps it */ }
       const mine = cur.preds && cur.preds.pre; if (mine && +mine.at === +r.at) mine.news = news; if (cur.data && +cur.data.at === +r.at) cur.data.news = news;
       render();
+      if (lnHard(items)) alertSend(`ln|${key}|${items.filter(x => x.kind === 'out' || x.kind === 'bench').map(x => x.name).join(',')}`, 'late news', `${r.label || ''}: ${items.filter(x => x.kind === 'out' || x.kind === 'bench').map(x => `${x.name} ${x.kind === 'bench' ? 'is not starting' : `is now ${x.now}`}`).join('; ')}`);
       if (lnHard(items) && setNow('newsAuto') !== false && setNow('auto') !== false && !gameHeld(key) && !lnRan.has(key) && !r.lnRead && left > LN_STOP && keyAny() && spendToday() < (+setNow('dailyBudget') || 0)) {
         lnRan.add(key); note('Read again after late news', `${sport} ${r.label || ''}: ${items.filter(x => x.kind === 'out' || x.kind === 'bench').length} player(s) the reading counted on ruled out or left out`);
         run(true, { news: true });
@@ -24733,6 +24737,26 @@ Answer with the JSON object described by the response format.`;
   function lnMark(t, rec) {
     try { const nw = rec && rec.kind === 'pre' && !rec.live && !rec.graded && rec.news; if (!nw || !t || !t.player) return ''; const x = (nw.items || []).find(y => samePl(y.name, t.player)); if (!x || x.kind === 'q') return '';
       return ` <span class="badge2 newsb${x.kind === 'back' ? '' : ' hard'}" title="Late news since this reading — it was read before this">${x.kind === 'out' ? `late news: ${esc(x.now)}` : x.kind === 'bench' ? 'late news: not starting' : 'late news: back'}</span>`; } catch { return ''; }
+  }
+
+  /* 1.58 — desktop alerts. Everything the panel knows it said only in its own tab; with Real in a background tab a bet settling, a
+   * line of yours slipping, late news an hour before the start or a ten-minute deep reading finishing went unseen. ⚙ "Desktop alerts"
+   * (off by default) sends each as a browser notification through Tampermonkey (GM_notification — no permission asked of Real's
+   * page, nothing sent anywhere: it is the browser's own notice), and ONLY while Real's tab is not in front — in front, the panel
+   * says it. Four kinds: one of your bets (★) settled; one of your bets fallen under an even chance (once a line); late news that
+   * rules out a player a reading counted on; a reading ready. Each alert once, whichever tab sees it first (`alerted`: ids and times,
+   * a day). The words are the panel's own (the pick, the game) — never a price. A click brings Real's tab forward. */
+  const AL_KEY = 'alerted', AL_LIFE = 864e5, AL_SLIP = 50;
+  function alertSend(id, title, text) {
+    try {
+      if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !id) return false;
+      const A = gv(AL_KEY, null) || {}, now = Date.now(); if (A[id]) return false;
+      for (const k of Object.keys(A)) if (!(now - +A[k] < AL_LIFE)) delete A[k];
+      A[id] = now; gs(AL_KEY, A); // (marked whether shown or not: what the panel said on screen is never repeated as an alert later)
+      if (!document.hidden) return false;
+      GM_notification({ title: `Real Predictor — ${title}`, text: String(text || '').replace(/\s+/g, ' ').slice(0, 220), timeout: 20000, onclick: () => { try { window.focus(); } catch { /* the browser decides */ } } });
+      return true;
+    } catch { return false; }
   }
 
   /* 1.58 — my bets. The panel knew what it showed, never what you took: its record was of every pick at the bar, a line you had money
@@ -24835,13 +24859,19 @@ Answer with the JSON object described by the response format.`;
       R.last.push([Date.now(), sport, String(e.x || '').slice(0, 140), e.c ?? null, e.res]); }
     R.last = R.last.slice(-MB_LAST);
     if (!gsOk(MB_REC, R)) return false;
-    for (const e of todo) e.f = 1; mbSave(key, M); return true;
+    for (const e of todo) { e.f = 1; if (e.res !== 'push') alertSend(`mb|${key}|${e.r}|${e.ref}`, e.res === 'won' ? 'your bet won' : 'your bet lost', `${e.res === 'won' ? '✓' : '✗'} ${e.x}${M.lab ? ` · ${M.lab}` : ''}`); }
+    mbSave(key, M); return true;
   }
   /** Every half minute: the game on screen is over → its held lines the tracker has settled are marked (and filed); old marks are let go once a tab. */
   function mbTick() {
     try {
       if (!mbPruned) { mbPruned = true; const now = Date.now(); for (const k of (GM_listValues() || []).filter(x => /^mine:/.test(x))) { const v = gv(k, null); if (!v || !(now - (+v.at || 0) < MB_DAYS * 864e5)) GM_deleteValue(k); } }
-      const key = cur.key, g = cur.game; if (!key || !g || !playedOut(g) || !cur.sport) return;
+      const key = cur.key, g = cur.game; if (!key || !g || !cur.sport) return;
+      if (isLive(g) && setNow('alerts') === true) { const Ml = mbLoad(key); let ch = false; // (1.58: one of your bets under an even chance — one alert a line)
+        for (const e of Ml.l) { if (e.res || e.sl || !(+e.c >= 60)) continue; const x = mbRow(Ml, e); if (!x) continue; let st = null; try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; }
+          if (st && !st.done && Number.isFinite(st.p) && Math.round(st.p * 100) < AL_SLIP) { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is slipping', `${e.x} — ${Math.round(st.p * 100)}% now (${e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); } }
+        if (ch) mbSave(key, Ml); }
+      if (!playedOut(g)) return;
       const M = mbLoad(key); if (!M.l.some(e => !e.res)) { if (M.l.some(e => e.res && !e.f)) mbFile(key, M, cur.sport); return; }
       let moved = false;
       for (const e of M.l) { if (e.res) continue; const x = mbRow(M, e); if (!x) continue; let st = null; try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; } const d = mbDone(st && st.done); if (d) { e.res = d; moved = true; } }
