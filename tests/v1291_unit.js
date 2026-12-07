@@ -22,7 +22,7 @@ const over = gaugeFor({ kind: 'count', have: 5, more: 8.1, secs: 2070, leftTxt: 
 check('an Over count draws a gauge whose data the card reads (its line, direction and scale)', !!over && over.d.l === '10.5' && over.d.dr === 'over' && +over.d.z > +over.d.a, over && over.d);
 const k0 = { x: { proj: 13.1, left: 2070 }, band: [10, 17] }; over.d.t = '1';
 { const { alt, t } = at(over, 6.6, k0);
-  check('a point left of the line reads the half-point alt line nearest it ("Alt line Over 6.5"): needs 2 more with the time left, a pace beside the pace on track (two decimals — review: 0.33 and 0.27 printed alike), the projection past it, the whole range clearing it, 4 lower than the pick — safer', alt.v === 6.5 && !alt.own && /Alt line Over 6\.5/.test(t) && /From now needs 2 more · 34:30\.0 left/.test(t) && /Pace needs 0\.58 per 10 min · on track for 2\.35/.test(t) && /On track for 13\.1 — 6\.6 past it/.test(t) && /Likely 10–17 — the whole range clears this line \(8 times in 10\)/.test(t) && /Your pick Over 10\.5 — this line is 4 lower: safer/.test(t) && clean(t), t); }
+  check('a point left of the line reads the half-point alt line nearest it ("Alt line Over 6.5"): needs 2 more with the time left, a pace beside the pace on track (two decimals — review: 0.33 and 0.27 printed alike), the projection past it, the whole range clearing it, 4 lower than the pick — safer', alt.v === 6.5 && !alt.own && /Alt line Over 6\.5/.test(t) && /From now needs 2 more · 34:30\.0 left/.test(t) && /Pace needs 0\.58 per 10 min · going at 2\.35/.test(t) && /On track for 13\.1 — 6\.6 past it/.test(t) && /Likely 10–17 — the whole range clears this line \(8 times in 10\)/.test(t) && /Your pick Over 10\.5 — this line is 4 lower: safer/.test(t) && clean(t), t); }
 { const { t } = at(over, 16.9, k0);
   check('a point right of it: a harder line — needs 12 more, the projection short of it, inside the range, 6 higher', /Alt line Over 16\.5/.test(t) && /needs 12 more/.test(t) && /On track for 13\.1 — 3\.4 short of it/.test(t) && /this line is inside it/.test(t) && /this line is 6 higher: harder/.test(t) && clean(t), t); }
 { const { t } = at(over, 19.2, k0);
@@ -95,7 +95,7 @@ check('a part-of-game moneyline carries data-tp (a level end pushes)', !!f5 && f
 // ── the line as a whole for an Under: its pace is room, never "needs" (review) ──
 { const uu = gaugeFor({ kind: 'count', have: 14, more: 6, secs: 600, leftTxt: '10:00.0 left', ticks: true, haveTxt: 'has 14', spread: { d: 'p', l: 6 }, line: 22.5, dir: 'under' });
   uu.d.t = '1'; const t = text(S.popHtml(uu.g, { x: { proj: 20, left: 600 }, band: [17, 24] }, null));
-  check('an Under\'s whole-line card: To come room for 8 more, Pace "room for 0.80 a minute · on track for 0.60" — never "needs"', /To come room for 8 more · on track for 6 more/.test(t) && /Pace room for 0\.80 a minute · on track for 0\.60/.test(t) && !/Pace needs/.test(t) && clean(t), t); }
+  check('an Under\'s whole-line card: To come room for 8 more, Pace "room for 0.80 a minute · going at 0.60" — never "needs"', /To come room for 8 more · on track for 6 more/.test(t) && /Pace room for 0\.80 a minute · going at 0\.60/.test(t) && !/Pace needs/.test(t) && clean(t), t); }
 // ── a gauge in an earlier reading's row (.wrow): named by that row's fold key and its own words (review: no name, lost at every re-draw) ──
 { const G = gaugeFor({ kind: 'count', have: 14, more: 9, secs: 1500, leftTxt: '25:00.0 left', ticks: true, haveTxt: 'has 14', spread: { d: 'p', l: 9 }, line: 22.5, dir: 'over' });
   const wrow = { querySelector: q => (q === '.rkh' ? { dataset: { k: 'e|1733350000000|P|pascal siakam|points|over|22.5' } } : q === ':scope > .dim' ? { textContent: 'Pascal Siakam Points' } : q === ':scope > b' ? { textContent: 'Over 22.5' } : null) };
@@ -138,7 +138,7 @@ const mlb = gaugeFor({ kind: 'count', have: 4, more: 3.4, secs: null, leftTxt: '
 
 // ── the line as a whole (the "likely …" words): as before, and it invites moving along the bar ──
 { const t = text(S.popHtml(over.g, k0, null));
-  check('the line as a whole: now, the projection against the line, the range, the line inside it, what it needs, the pace — and "move along the bar"', /Now has 5 · 34:30\.0 left/.test(t) && /On track for 13\.1 — 2\.6 past the line/.test(t) && /Likely 10–17 \(8 times in 10\)/.test(t) && /Line 10\.5 — inside the likely range/.test(t) && /To come needs 6 more · on track for 8\.1 more/.test(t) && /Pace needs 1\.74 per 10 min · on track for 2\.35/.test(t) && /move along the bar to read any point/.test(t) && clean(t), t); }
+  check('the line as a whole: now, the projection against the line, the range, the line inside it, what it needs, the pace — and "move along the bar"', /Now has 5 · 34:30\.0 left/.test(t) && /On track for 13\.1 — 2\.6 past the line/.test(t) && /Likely 10–17 \(8 times in 10\)/.test(t) && /Line 10\.5 — inside the likely range/.test(t) && /To come needs 6 more · on track for 8\.1 more/.test(t) && /Pace needs 1\.74 per 10 min · going at 2\.35/.test(t) && /move along the bar to read any point/.test(t) && clean(t), t); }
 
 // ── gaugeOf: only the panel's own gauges (data-act="gz") and the band's words (class lb) ──
 { const fake = { closest: () => ({ dataset: { act: 'risk' }, classList: null }) }, real = { dataset: { act: 'gz' } }, inGauge = { closest: s => (s === '.lg' ? real : null) };

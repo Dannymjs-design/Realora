@@ -124,7 +124,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
       for (const x of out.list || []) for (const l of x.legs || []) { const ref = typeof l === 'string' ? l : l.ref; legs++; const row = X.sgpRow(rec2, ref); if (!row) continue; const [t, isProp] = row; if (out.leg[ref].c >= 90 && typeof X.nearSure === 'function' && X.nearSure(t, isProp, rec2.names, sport, out.leg[ref].c)) sureIn++; else if (out.leg[ref].c >= 90 && typeof X.nearSure !== 'function' && !(t.market === 'Moneyline')) sureIn++; }
     }
     check('5. the combos the panel suggests hold no line that rarely misses (every fixture, bar 55) — such a line is priced, flagged (ns), never a suggested leg', legs > 0 && sureIn === 0 && (seen === 0 || flagged > 0), { legs, sureIn, seen, flagged });
-    check('…and the games list\'s team legs leave them out too (multiLegs)', /l\.c < SGP_SURE && !nearSure\(/.test(SRC));
+    check('…and the games list\'s team legs leave them out too (multiLegs)', /l\.c < SGP_SURE && !sgpDnb\([^)]*\) && !nearSure\(/.test(SRC));
   }
 
   // ============ 6. the games list folds; no pin ============
@@ -150,36 +150,72 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
 
   // ============ 7. the v1.49.0 report ============
   {
-    const S7 = load(opt(['finalBrief', 'sgpLeg', 'fixCover', 'readingKey', 'FIX_BUILT_V']), {}, { file: process.env.V151_FILE });
+    const S7 = load(opt(['finalBrief', 'sgpLeg', 'sgpDnb', 'fixCover', 'readingKey', 'FIX_BUILT_V']), {}, { file: process.env.V151_FILE });
     const game = { id: 9, sport: 'soccer', status: 'closed', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 1, homeTeamScore: 0 };
     const stats = { gameBoxScore: { teamBoxScores: [{ teamId: 1, team: { id: 1, key: 'STL' }, statValues: [{ label: 'red', value: 0 }] }, { teamId: 2, team: { id: 2, key: 'DAL' }, statValues: [{ label: 'red', value: 0 }] }], periods: [] }, playerBoxScores: [] };
     const fb = String(S7.finalBrief(game, stats, 'soccer', { a: ['STL'], h: ['DAL'] }));
-    check('7. the review is told each side\'s clean sheet outright (the report\'s "STL clean sheet": the box said yes, the review no): STL YES (conceded 0) · DAL no (conceded 1)', /Clean sheets \(from the final score[^)]*\): STL YES \(conceded 0\) · DAL no \(conceded 1\)/.test(fb), fb.split('\n').find(l => /Clean/.test(l)) || fb.slice(0, 200));
+    check('7. the review is told each side\'s clean sheet outright (the report\'s "STL clean sheet": the box said yes, the review no): STL YES (conceded 0) · DAL no (conceded 1)', /Clean sheets in the 90 minutes \(from the 90 minutes' score[^)]*\): STL YES \(conceded 0\) · DAL no \(conceded 1\)/.test(fb), fb.split('\n').find(l => /Clean/.test(l)) || fb.slice(0, 200));
     const fbN = String(S7.finalBrief({ ...game, sport: 'nhl', awayTeamScore: 3, homeTeamScore: 0 }, stats, 'nhl', null));
     check('…the NHL\'s shutouts the same', /Shutouts \(from the final score[^)]*\): STL YES \(conceded 0\) · DAL no \(conceded 3\)/.test(fbN), fbN.split('\n').find(l => /Shutouts/.test(l)));
+    // (review) soccer's are the 90 minutes': a final 1-0 after extra time, 0-0 at 90 — both kept a clean sheet in the 90 minutes, as the box grades it
+    const etRows = [{ sequence: 1, name: '1st', label: '1st', awayTeamScore: 0, homeTeamScore: 0 }, { sequence: 2, name: '2nd', label: '2nd', awayTeamScore: 0, homeTeamScore: 0 }, { sequence: 3, name: 'ET1', label: 'ET1', awayTeamScore: 1, homeTeamScore: 0 }];
+    const fbE = String(S7.finalBrief({ ...game, period: 3, periodName: 'AET' }, { ...stats, gameBoxScore: { ...stats.gameBoxScore, periods: etRows } }, 'soccer', { a: ['STL'], h: ['DAL'] }));
+    const fbX = String(S7.finalBrief({ ...game, period: 3, periodName: 'AET' }, stats, 'soccer', { a: ['STL'], h: ['DAL'] }));
+    check('…soccer\'s from the 90 minutes (review: Real\'s final holds extra time): 0-0 at 90, 1-0 after extra time → both YES; past 90 with no rows to read the 90 minutes from, no line', /Clean sheets in the 90 minutes[^:]*: STL YES \(conceded 0\) · DAL YES \(conceded 0\)/.test(fbE) && !/Clean sheets/.test(fbX), [fbE.split('\n').find(l => /Clean/.test(l)), fbX.split('\n').find(l => /Clean/.test(l))]);
     // draw no bet: never a combo leg
     const row = { market: 'Moneyline (draw no bet)', pick: 'DAL or draw', team: 'DAL', counts: 'score', confidence: 72, bet: { k: 'double chance|game', d: 'h', l: null } };
     const rec7 = { sport: 'soccer', names: { a: ['STL'], h: ['DAL'] }, pred: {} };
-    let leg = 'x'; try { leg = S7.sgpLeg(row, false, rec7, { P: new Map(), parts: null }); } catch (e) { leg = String(e); }
-    check('…a market that says "draw no bet" is never a combo leg (the report\'s "Moneyline (draw no bet): DAL or draw" — read as a double chance by the simulation, as draw no bet by the tracker)', leg === null, leg);
+    check('…a market that says "draw no bet" is never a combo leg of a new reading (the report\'s "Moneyline (draw no bet): DAL or draw" — read as a double chance by the simulation, as draw no bet by the tracker): set aside in sgpBuild and the games list\'s legs, not in sgpLeg — a reading made before keeps its ＋ and prices (review)', S7.sgpDnb(row) === true && S7.sgpDnb({ market: 'Moneyline', pick: 'DAL (DNB)' }) === true && S7.sgpDnb({ ...row, market: 'Double Chance' }) === false && /if \(!isProp && sgpDnb\(row\)\) \{ out\.drop\.unread\+\+; continue; \}/.test(SRC) && /!sgpDnb\(l\.alt \?/.test(SRC));
     const dc = { market: 'Double Chance', pick: 'DAL or draw', team: 'DAL', counts: 'score', confidence: 72, bet: { k: 'double chance|game', d: 'h', l: null } };
     let leg2 = null; try { leg2 = S7.sgpLeg(dc, false, rec7, { P: new Map(), parts: null }); } catch { leg2 = null; }
     check('…a double chance still is', !!leg2 && leg2.mar === 1, leg2);
     // the asks the 1.50 rows didn't read
     const k = n => S7.readingKey(`# ${n}: from the report`, []);
-    const asks = [['soccer', 'MAN-ADVANTAGE SHOT LIFT', 'RED CARDS & TEN MEN'], ['soccer', 'DOWN-A-MAN COLLAPSE', 'RED CARDS & TEN MEN'], ['soccer', 'DEFENDER RED RISK', 'BOOKED STARTERS & EARLY EXITS'], ['soccer', 'RED-CARD EXPOSURE', 'BOOKED STARTERS & EARLY EXITS'],
+    const asks = [['soccer', 'MAN-ADVANTAGE SHOT LIFT', 'RED CARDS & TEN MEN'], ['soccer', 'DOWN-A-MAN COLLAPSE', 'RED CARDS & TEN MEN'], ['soccer', 'DEFENDER RED RISK', 'BOOKED STARTERS & EARLY EXITS'], ['soccer', 'RED-CARD EXPOSURE', 'RED CARDS & TEN MEN'], ['nba', 'BLOWOUT GARBAGE-TIME MINUTES', 'MINUTES BY GAME SCRIPT'],
       ['nba', 'BLOWOUT GARBAGE-TIME PACE', 'BLOWOUTS & DROUGHTS'], ['nfl', 'BACKFIELD ROLE SPLIT', 'TARGET & CARRY SHARE'], ['nfl', 'BACKFIELD SNAP SHARE', 'TARGET & CARRY SHARE'], ['nfl', 'RED-ZONE CONVERSION VS DEFENSE', 'RED-ZONE TOUCHES'], ['nfl', 'BACKUP QB DEEP-SHOT RATE', 'QUARTERBACK STARTS'], ['nfl', 'BACKUP QB EXPLOSIVENESS', 'QUARTERBACK STARTS']];
     const got = asks.map(([sp, a, to]) => [a, S7.fixCover(k(a), sp, 6), to]);
     check('…the report\'s asks the 1.50 rows didn\'t read now map to the sections that hold them (a record at mark 6 moved again: FIX_BUILT_V 7)', S7.FIX_BUILT_V === 7 && got.every(([, g, to]) => g === to), got.filter(([, g, to]) => g !== to));
     check('…an ask nothing builds stays an ask (STAR USAGE VS DEFENSE, DEPTH-CHART-ADJUSTED DEFENSE, PUTTING VOLATILITY)', S7.fixCover(k('STAR USAGE VS DEFENSE'), 'nba', 6) === null && S7.fixCover(k('DEPTH-CHART-ADJUSTED DEFENSE'), 'nfl', 6) === null && S7.fixCover(k('PUTTING VOLATILITY'), 'golf', 6) === null);
   }
-  // ---- an outside clock that never answered: off for the version
+  // ---- an outside clock that never answered: off for the version — after two such sessions (review: one outage in one tab must not silence it)
   {
-    const st = { extNever: { nba: 'test' } }; // (the stand-in GM_info's version is 'test')
-    const A = load(opt(['extDead']), st, { file: process.env.V151_FILE });
-    const B = load(opt(['extDead']), { extNever: { nba: '1.50.0' } }, { file: process.env.V151_FILE });
-    check('7. an outside clock that never answered in a whole session stays off for that version (storage extNever: the source and the version only) — a new version asks it again', A.extDead && A.extDead.nba === 'version' && B.extDead && !B.extDead.nba, [A.extDead, B.extDead]);
-    check('…only a source that never answered: one that answered and then stopped is off for the session only (extHeard)', /const never = !extHeard\[st\.name\] && st\.name !== 'kalshi'/.test(SRC) && /extHeard\[st\.name\] = true/.test(SRC));
+    const A = load(opt(['extDead']), { extNever: { nba: { v: 'test', n: 2 } } }, { file: process.env.V151_FILE }); // (the stand-in GM_info's version is 'test')
+    const B = load(opt(['extDead']), { extNever: { nba: { v: '1.50.0', n: 5 } } }, { file: process.env.V151_FILE });
+    const C = load(opt(['extDead']), { extNever: { nba: { v: 'test', n: 1 }, espn: 'test' } }, { file: process.env.V151_FILE });
+    check('7. an outside clock that never answered in two whole sessions of this version stays off for it (storage extNever: the source, the version and a count only) — a new version asks it again; one session (or a 1.51 build\'s plain version string) is not enough', A.extDead && A.extDead.nba === 'version' && B.extDead && !B.extDead.nba && C.extDead && !C.extDead.nba && !C.extDead.espn, [A.extDead, B.extDead, C.extDead]);
+    check('…only a source that never answered: one that answered is off for the session only, and its answer clears its count (extHeard, extNeverClear); never Kalshi', /if \(!extHeard\[st\.name\] && st\.name !== 'kalshi'\)/.test(SRC) && /extHeard\[st\.name\] = true; extNeverClear\(st\.name\)/.test(SRC));
+  }
+  // ============ 8. the review's findings ============
+  {
+    const S8 = load(opt(['predHtml', 'cur', 'view', 'lbBuild', 'nearSure', 'mount', 'findChipsHtml', 'chipUsed']), { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc: doc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)), file: process.env.V151_FILE });
+    const ns8 = (market, pick, c, team = 'ATA') => S8.nearSure({ market, pick, confidence: c, team, counts: 'score' }, false, names, 'soccer');
+    check('8. a who-wins pick the plain-win reader can\'t read is still the reading\'s call, never "rarely miss": "Moneyline (incl. OT)" ATA 93, "1st Half Moneyline" ATA 92, "1st Half Asian Handicap" ATA −0.5 92 — a + handicap far out (LEC +1.5 in the 1st half, 92) and a win-or-draw still are',
+      !ns8('Moneyline (incl. OT)', 'ATA', 93) && !ns8('1st Half Moneyline', 'ATA', 92) && !ns8('1st Half Asian Handicap', 'ATA -0.5', 92) && ns8('1st Half Asian Handicap', 'LEC +1.5', 92, 'LEC') && ns8('1st Half Result', 'ATA or Draw', 92) && ns8('Total Goals', 'Over 0.5', 93, 'game'),
+      [ns8('Moneyline (incl. OT)', 'ATA', 93), ns8('1st Half Moneyline', 'ATA', 92), ns8('1st Half Asian Handicap', 'ATA -0.5', 92), ns8('1st Half Asian Handicap', 'LEC +1.5', 92, 'LEC'), ns8('1st Half Result', 'ATA or Draw', 92)]);
+    // the Live board: the find box counts the lines drawn in "Rarely miss"; a question whose line rarely misses keeps its next line at the bar on the list
+    const T8 = (market, pick, confidence, team = 'game', counts = 'score') => ({ market, pick, confidence, team, counts, reason: 'GOALS: r.', against: 'a' });
+    const rec8 = { at: Date.now() - 200 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null,
+      pred: { summary: 'Tight game.', winner: { team: 'ATA', win_probability: 64, projected_score: 'ATA 2 - LEC 1' }, projected_points: { away: 1.6, home: 1.0 }, period_points: [],
+        team_picks: [T8('Total Goals', 'Under 6.5', 95), T8('Total Goals (alt)', 'Under 3.5', 80), T8('Moneyline', 'ATA', 72, 'ATA'), T8('Asian Handicap', 'LEC +2.5', 93, 'LEC'), T8('LEC Team Total', 'Under 1.5', 74, 'LEC'), T8('ATA Team Total', 'Under 3.5', 92, 'ATA')],
+        player_props: [], player_projections: [], poll_picks: [], key_factors: ['k'], risks: ['r'] }, gen: null };
+    const game8 = { id: 1, sport: 'soccer', status: 'inprogress', period: 1, timeRemainingMinutes: 20, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, awayTeamId: 11, homeTeamId: 22, awayTeam: { key: 'ATA' }, homeTeam: { key: 'LEC' } };
+    S8.mount(); S8.view.open = true;
+    const live = q => { S8.cur.data = rec8; S8.cur.preds = { pre: rec8, live: null, half: null, live2: null }; S8.cur.game = game8; S8.cur.sport = 'soccer'; S8.cur.phase = 'done'; S8.cur.key = 'soccer:1'; S8.view.tab = 'team'; S8.view.userTab = true; S8.view.lmode = 'live'; S8.view.find = q || ''; S8.cur.liveBox = []; return String(S8.predHtml()); };
+    const h0 = live(''), main = (h0.split('Rarely miss · ')[0] || '');
+    check('…the Live board: the total question\'s line rarely misses (Under 6.5), and its next line at your bar (Under 3.5, 80) stays on the list above "Rarely miss" — as the Pre-game cards show both', /Rarely miss · /.test(h0) && /Under 3\.5/.test(main.split('Total Goals')[1] || ''), strip(main).slice(0, 300));
+    const counts = ['under', 'ATA under'].map(q => { const h = live(q); return [(h.match(/data-li=/g) || []).length, (/(\d+) of (\d+) lines? match/.exec(strip(h)) || [])[1]]; });
+    check('…with the find box in use, "N of M lines match" counts the rows drawn — "Rarely miss" ones too (review: "1 of 4" over 3 rows, "No line matches" over one)', counts.every(([drawn, said]) => +said === drawn && drawn > 0), counts);
+    // chips: the row keeps its order while the box is in use
+    S8.view.find = ''; S8.view.tab = 'team'; S8.view.lmode = 'pre'; S8.cur.game = null;
+    const order = () => [...String(S8.findChipsHtml()).matchAll(/data-q="([^"]*)"/g)].map(m => m[1]);
+    const o0 = order(); S8.view.find = 'ATA'; const o1 = order(); const last = o1[o1.length - 1]; S8.chipUsed(last); const o2 = order(); S8.view.find = ''; const o3 = order();
+    check('…the chips keep their order while the box is in use (review: a tapped chip jumped to the front from under the finger); emptied, the one used last comes first', o0.length > 2 && JSON.stringify(o1) === JSON.stringify(o2) && o3[0] === last, { o1, o2, o3 });
+    // a tile whose only lines rarely miss is empty — never "coin flip" beside a 93% line below
+    const rec9 = { ...rec8, pred: { ...rec8.pred, team_picks: [T8('Total Goals', 'Under 6.5', 95), T8('Total Goals (alt)', 'Over 4.5', 55), T8('Moneyline', 'ATA', 72, 'ATA')] } };
+    S8.cur.data = rec9; S8.cur.preds = { pre: rec9, live: null, half: null, live2: null }; S8.view.lmode = 'pre'; S8.view.find = '';
+    const ht9 = String(S8.predHtml()), tiles9 = [...ht9.matchAll(/<div class="k">([^<]*)<\/div><div class="v">([\s\S]*?)<\/div><\/div>/g)].map(m => [m[1], strip(m[2])]);
+    const tot9 = tiles9.find(x => x[0] === 'Total');
+    check('…a tile whose only line at the bar rarely misses is empty — never "coin flip" beside the 95% Under below (review)', !tot9 || !/coin flip/.test(tot9[1]), tiles9);
   }
   done();
 })();

@@ -126,7 +126,7 @@ const D = iso => Date.parse(iso);
   { const urls = []; let mode = 'error';
     const gm = o => { urls.push(o.url); if (mode === 'redirect') return answer(o, FX.nhl_score, { finalUrl: 'https://evil.example.com/x' }); if (mode === '500') { o.onload({ status: 500, responseText: '' }); return { abort() {} }; } if (mode === 'timeout') { o.ontimeout(); return { abort() {} }; } o.onerror({ status: 0 }); return { abort() {} }; };
     const gm2 = o => (/espn\.com/.test(o.url) ? (urls.push(o.url), answer(o, /dates=/.test(o.url) ? FX.espn_nba : FX.espn_nba_event)) : gm(o)); // (ESPN answers: only the NBA's own feed fails)
-    const S = load(NAMES, {}, { gm: gm2 }); setGame(S, liveUtah()); S.cur.sport = 'nba'; S.cur.watch.sport = 'nba'; S.cur.key = 'nba:77'; S.cur.game = { ...liveUtah(), sport: 'nba', period: 2, periodName: '2nd' };
+    const xStore = {}, S = load(NAMES, xStore, { gm: gm2 }); setGame(S, liveUtah()); S.cur.sport = 'nba'; S.cur.watch.sport = 'nba'; S.cur.key = 'nba:77'; S.cur.game = { ...liveUtah(), sport: 'nba', period: 2, periodName: '2nd' };
     S.cur.data = { sport: 'nba', label: 'UTA @ POR', names: { a: ['UTA', 'Utah', 'Jazz'], h: ['POR', 'Portland', 'Trail Blazers'] } };
     let t = Date.now();
     for (let i = 0; i < 3; i++) { mode = ['error', 'redirect', '500'][i]; t += 7000; S.extTick(t, () => true); }
@@ -136,10 +136,10 @@ const D = iso => Date.parse(iso);
     check('…nothing is asked of it while it rests', urls.filter(u => u.includes('nba.com')).length === n);
     mode = 'timeout';
     for (let r = 0; r < 2; r++) { t = st.offUntil; for (let i = 0; i < 3; i++) { t += 7000; S.extTick(t, () => true); } }
-    check('…three rests → off (1.51: for this version — it never answered in the session), noted once in 🔧 ("An outside clock was turned off for this version")', S.extDead.nba === 'version' && !S.extDead.espn && Object.values(S.diag.items).filter(x => x.kind === 'An outside clock was turned off for this version').length === 1 && /the NBA's own feed: no answer three times in a row, three times over/.test(Object.values(S.diag.items).find(x => x.kind === 'An outside clock was turned off for this version')?.detail || ''), S.extDead);
+    check('…three rests → off for the session (1.51: it never answered in it — counted once in extNever; a second such session is off for the version), noted once in 🔧 ("An outside clock was turned off for this session")', S.extDead.nba === true && !S.extDead.espn && JSON.stringify(xStore.extNever) === JSON.stringify({ nba: { v: 'test', n: 1 } }) && Object.values(S.diag.items).filter(x => x.kind === 'An outside clock was turned off for this session').length === 1, [S.extDead, xStore.extNever]);
     const m = urls.length; S.extTick(st.offUntil + 999999, () => true);
     check('…and never asked again — the other source (ESPN) goes on', !urls.slice(m).some(u => u.includes('nba.com')) && urls.slice(m).some(u => u.includes('espn.com')), urls.slice(m));
-    check('…the report says so', /the NBA's own feed: not found yet — asked \d+, answered 0, failed \d+, rested 3×, OFF for this version \(no answer in a whole session\)/.test(S.extReport().join('\n')) && /ESPN: matched UTAH @ POR[^·]*\(ESPN event 401910089\)[^·]*in a break \d+/.test(S.extReport().join('\n')), S.extReport().join('\n').slice(0, 600));
+    check('…the report says so', /the NBA's own feed: not found yet — asked \d+, answered 0, failed \d+, rested 3×, OFF for this session/.test(S.extReport().join('\n')) && /ESPN: matched UTAH @ POR[^·]*\(ESPN event 401910089\)[^·]*in a break \d+/.test(S.extReport().join('\n')), S.extReport().join('\n').slice(0, 600));
   }
 
   // ---- the sightings: Real's period, Real's score (or one scoring event apart, shown in the last minute)

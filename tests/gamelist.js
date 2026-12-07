@@ -75,7 +75,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.glr[data-k="nba:88"]').click());
   for (let i = 0; i < 20 && !/NYK/.test((await st()).title); i++) await sleep(200);
   await sleep(2500); s = await st();
-  check('a row tapped: the panel shows NYK @ MIA while Real\'s page stays at BOS @ DAL — and still shows it seconds later', /NYK/.test(s.title) && s.path === '/BosDalGame77' && s.rows.find(r => r.k === 'nba:88')?.on, { title: s.title, path: s.path });
+  check('a row tapped: the panel shows NYK @ MIA while Real\'s page stays at BOS @ DAL — and still shows it seconds later; the list folds by itself (1.51 — item 13)', /NYK/.test(s.title) && s.path === '/BosDalGame77' && s.open === 'none', { title: s.title, path: s.path, open: s.open, head: s.head });
   await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('[data-gl]'); f.value = ''; f.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(300);
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glPrev"]').click());
   for (let i = 0; i < 20 && !/LAL/.test((await st()).title); i++) await sleep(200);

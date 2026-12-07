@@ -61,11 +61,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…in-game, every team line starts from what was there at the reading (at0 from Real\'s live team box) and lies above it', (saved?.gen?.team || []).filter(t => t.counts && t.counts !== 'score').every(t => Number.isFinite(+t.at0) && +String(t.pick).split(' ')[1] > +t.at0), (saved?.gen?.team || []).filter(t => t.counts !== 'score').map(t => `${t.market} ${t.pick} from ${t.at0}`).slice(0, 4));
   await tab('team'); await sleep(400);
   let h = await html(); const tr = await genRows();
-  check('Team picks: Claude\'s spread and the lines from the reading\'s numbers on one list, sorted by what they are (1.34: no "panel\'s line" label, no section of their own), the number in its grade\'s colour', h.indexOf('CLE -5.5') > 0 && !/panel's (own )?line/i.test(h) && tr.length >= 6 && tr.length <= 12 && !/undefined|NaN|\[object Object\]|null%/.test(tr.join(' ')), tr.slice(0, 3));
+  check('Team picks: Claude\'s spread and the lines from the reading\'s numbers on one list, sorted by what they are (1.34: no "panel\'s line" label, no section of their own), the number in its grade\'s colour', h.indexOf('CLE -5.5') > 0 && !/panel's (own )?line/i.test(h) && tr.length >= 6 && !/data-act="genall"/.test(h) && !/undefined|NaN|\[object Object\]|null%/.test(tr.join(' ')), tr.slice(0, 3)); // (1.51: every line — no cut at 12)
   check('…each live, in words and numbers (no "% to hit now")', tr.every(x => /Live: /.test(x)) && !tr.some(x => /\d+% (now|to hit)|~\d+% now/.test(x)), tr.map(x => (x.match(/Live: .{0,60}/) || [''])[0]).slice(0, 3));
   await tab('props'); await sleep(400);
   h = await html(); let pr = await genRows();
-  check('Props: the panel\'s own lines for the players (Claude gave no props) — 20 at most, then "and N more"', pr.length >= 12 && pr.length <= 20 && (pr.length < 20 || /data-act="genall" data-k="props" aria-expanded="false">and \d+ more lines from this reading's numbers<\/button>/.test(h)) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length, more: (h.match(/and \d+ more<\/button>/) || [''])[0] });
+  check('Props: the panel\'s own lines for the players (Claude gave no props) — every one of them (1.51: no "and N more")', pr.length >= 12 && !/data-act="genall"/.test(h) && !/undefined|NaN|\[object Object\]|null%/.test(pr.join(' ')), { rows: pr.length });
   if (/data-act="genall" data-k="props"/.test(h)) {
     await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('button[data-act="genall"][data-k="props"]').click()); await sleep(300);
     const pr2 = await genRows();
