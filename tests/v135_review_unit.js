@@ -116,7 +116,7 @@ const withHooks = src => {
     const el = { dataset: ds, parentElement: { querySelector: () => null }, querySelector: () => null, style: { setProperty() {}, getPropertyValue: () => '' } };
     S.tickCalm(60, { querySelectorAll: () => [el] });
     const m1 = S.bandMem.get('tk');
-    check('the ticker keeps the band\'s own time left (1500 × its share left), never NaN', !!m1 && Number.isFinite(m1.s) && m1.s > 1300 && m1.s < 1500, m1);
+    check('the ticker keeps a time left for the band, never NaN (since 1.58.1 its READ\'s — 1500 —, not the ticked one: a re-draw at soccer\'s same whole minute must not look like the clock put back)', !!m1 && Number.isFinite(m1.s) && m1.s > 1300 && m1.s <= 1500, m1);
     const wide = nb(6), back = S.bandHold('tk', wide, S.bandOf(wide, 1), 23.5, m1.s + S.BAND_BACK + 60), natural = S.bandOf(wide, 1);
     check('…so a clock put back (more time left than when it was held, past BAND_BACK) lets the band go — a redraw after the ticker ran', back[0] === natural[0] && back[1] === natural[1], { back, natural });
     // the hover card of a gauge that doesn't tick (baseball, no clock): the held band, as the gauge drew it
