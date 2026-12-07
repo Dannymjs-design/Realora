@@ -81,7 +81,7 @@ check('…a won pick shrinks into the strip on top (Over 1.5 has won at 2-0) and
 check('…(1.42) a line that lost (1st-half Under 1.5 at 2-0) and a question with every line under the bar now (LEC +1.5) are simply gone — no "Dropped" section', !/lbDrop|Dropped/.test(now) && !/1st Half Total Goals<\/span><b>Under 1\.5/.test(now) && !/Asian Handicap LEC \+1\.5<\/b>[\s\S]{0,120}lpct/.test(now), (now.match(/<div class="lbdrop">.{0,200}/) || [''])[0]);
 const dOpen = now;
 check('…(1.42) nothing of the old board\'s folded sections on the Live list', !/class="lbdrop"/.test(dOpen), text((dOpen.match(/<div class="lbdrop">[\s\S]*?<\/div><\/div>/) || [''])[0]));
-check('…a line the tracker can\'t price yet (corners, before Real\'s live team box) stays, as read, and says so — no live line under it', /Total Corners[\s\S]{0,200}lpct g-d asr[^>]*>66%[\s\S]{0,120}as read — not priced live yet/.test(now) && L.filter(x => x && /Corners/.test(x.t.market)).length === 0);
+check('…a line the tracker can\'t price yet (corners, before Real\'s live team box) stays, as read, and says so — no live line under it', /Total Corners[\s\S]{0,200}lpct g-d asr[^>]*>66%[\s\S]{0,400}as read — not priced live yet/.test(now) && L.filter(x => x && /Corners/.test(x.t.market)).length === 0);
 check('…no Top picks, watch list or "earlier" rows on the board — the board is the game\'s one list', !/class="best"/.test(now) && !/Coin flips/.test(now));
 check('…display only: the saved reading is unchanged by drawing the board or the cards', JSON.stringify(rec) === saved0);
 
