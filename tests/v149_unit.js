@@ -273,8 +273,9 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('review: the NHL\'s only game left to read is read (its evening games read already) — never soccer, the sport it knows best', j && j.key === 'nhl:30', j && j.key);
     check('review: …and 📈 never says "none left to read today" then', !/none left/.test(t) && /NHL/.test(t), t.slice(0, 200));
     // (c) the day lists: a sport you never read is asked less often — kept 2 hours, one with no game still to come for the day
-    const realNow = Date.now; let NOW = nowMs; Date.now = () => NOW;
-    const C = await tab({ soccer: [mkG('soccer', 11, atm(300))], nba: [mkG('nba', 21, atm(420))] }, { 'learn:soccer': { games: 50, calibV: 2 }, 'pred:soccer:900': { at: 1, sport: 'soccer' } }, 2);
+    const realNow = Date.now, noon = new Date(nowMs); noon.setHours(10, 0, 0, 0); let NOW = +noon; Date.now = () => NOW; // (pinned to the morning: 2 h 10 of it never crosses midnight — run near midnight, a new day asked every list again)
+    const atN = m => Math.round((+noon + m * 60000) / 60000) * 60000;
+    const C = await tab({ soccer: [mkG('soccer', 11, atN(300))], nba: [mkG('nba', 21, atN(420))] }, { 'learn:soccer': { games: 50, calibV: 2 }, 'pred:soccer:900': { at: 1, sport: 'soccer' } }, 2);
     const asked = () => C.fetched.filter(p => /day\/next/.test(p)).map(p => p.split('/')[2]);
     await C.S.bgNextLearn(); const first = asked(); C.fetched.length = 0;
     NOW += 30 * 60000; await C.S.bgNextLearn(); const later = asked(); C.fetched.length = 0;
