@@ -12623,6 +12623,7 @@ Answer with the JSON object described by the response format.`;
     /* notes above the picks */
     .warn { font-size: 11.5px; color: #f2d58a; background: rgba(244,192,68,.08); border: 1px solid rgba(244,192,68,.24); border-radius: 10px; padding: 7px 9px; margin: 0 0 8px; }
     .warn.note { color: var(--dim); background: var(--card); border-color: var(--line); }
+    .wibox { border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; margin: 0 0 8px; background: var(--card); } .wibox.shut { border: 0; padding: 0; background: none; } .wih { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; } .wih .btn { padding: 2px 8px; font-size: 11px; } .wir { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 3px 0; } .wil { width: 46px; flex: none; font-size: 11px; color: var(--dim); } .wib { background: var(--card2); color: var(--dim); border: 1px solid var(--line); border-radius: 7px; padding: 2px 7px; font: inherit; font-size: 11px; cursor: pointer; } .wib.on { color: var(--txt); border-color: var(--acc); background: rgba(91,157,255,.14); } .wit { margin: 5px 0; } .wit td { padding: 2px 6px 2px 0; font-size: 12px; }
     .mbc { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--mute); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; } .mbc:hover { color: var(--txt); border-color: var(--mid); } .mbc.on { color: var(--mid); border-color: rgba(244,192,68,.55); }
     .mbbox { border: 1px solid rgba(244,192,68,.3); border-radius: 10px; padding: 6px 8px; margin: 0 0 8px; background: rgba(244,192,68,.05); } .mbh { font-size: 11.5px; margin-bottom: 3px; } .mbr { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0; } .mbr .mbs { color: var(--mid); flex: none; } .mbr .mbt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mbr .sp { flex: 1; } .mbr.lost .mbt { color: var(--dim); } .mbx { flex: none; background: none; border: 0; color: var(--mute); font: inherit; font-size: 13px; cursor: pointer; padding: 0 3px; } .badge2.mbo { background: rgba(255,107,94,.16); color: #ffb0a8; border: 1px solid rgba(255,107,94,.4); }
     .lrbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px 2px; margin: 6px 0; background: var(--card); } .lrf { display: block; font-size: 11.5px; color: var(--dim); } .lrf input { margin: 3px 0 8px; font-size: 11.5px; }
@@ -21360,7 +21361,7 @@ Answer with the JSON object described by the response format.`;
       const sideQ = !FW || ['a', 'h'].some(s2 => findHit(FW, findWords(((nm || {})[s2] || []).join(' ')))); // (1.30: the game's own tables only when the find box names a side)
       const gp = sideQ ? gameProjHtml(p, r, lv) : '', legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
       body = FW ? findLine(list.length, plList.length, 'player', 'players', 'players') : '';
-      body += !FW || list.length || gp ? (list.length || gp ? legend + gp + groups.map(tableFor).join('') + '<div class="dim small">Tap a player for his props (or the lines a market would list) · hover a number for its likely range.</div>' : '<div class="dim msg">No projections returned.</div>') : '';
+      body += !FW || list.length || gp ? (list.length || gp ? (FW ? '' : wiHtml(r)) + legend + gp + groups.map(tableFor).join('') + '<div class="dim small">Tap a player for his props (or the lines a market would list) · hover a number for its likely range.</div>' : '<div class="dim msg">No projections returned.</div>') : '';
     } else if (view.tab === 'polls') {
       // 1.24.1 — each poll pick says whether it won once that's known: the review's grade (its ref Q1, Q2 …); before the review, Real's
       // final score only where it settles the question beyond doubt — a plain "who wins" answered with a team, "Will <team> win?" answered
@@ -22199,6 +22200,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
     else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); render(); }
+    else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ — ${n} readings` : n < 0 ? 'Copied instead ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {
@@ -24737,6 +24739,93 @@ Answer with the JSON object described by the response format.`;
   function lnMark(t, rec) {
     try { const nw = rec && rec.kind === 'pre' && !rec.live && !rec.graded && rec.news; if (!nw || !t || !t.player) return ''; const x = (nw.items || []).find(y => samePl(y.name, t.player)); if (!x || x.kind === 'q') return '';
       return ` <span class="badge2 newsb${x.kind === 'back' ? '' : ' hard'}" title="Late news since this reading — it was read before this">${x.kind === 'out' ? `late news: ${esc(x.now)}` : x.kind === 'bench' ? 'late news: not starting' : 'late news: back'}</span>`; } catch { return ''; }
+  }
+
+  /* 1.58 — what if. A reading is one scenario: its projected score, its players as projected. "What if it runs lower than that",
+   * "what if the favourite wins big", "what if he doesn't play" had one answer — pay for another reading. The Projections tab of a
+   * pre-game reading (before the start) now has a What-if box: shift the total (±5 / 10 / 15%), lean the margin towards a side, tap a
+   * player out — and every line the panel shows at your bar is priced again by the script's own maths (supportOf: the tracker's price
+   * of a score line from the projected score, propChance from a player's projection), as read against the scenario; a line's
+   * confidence moves by the change in that price. No Claude call, no request, nothing saved (the scenario lives in the tab). What it
+   * does NOT do is said in the box: a player marked out takes his own lines off and half his projected points / goals off his side's
+   * score — who picks up his share is a reading's call (Read again); a side's scoring props (points, assists, threes, shots, yards,
+   * goals…) move with its score, the rest (rebounds, blocks, steals, saves, tackles) are left as read; team counts (corners, cards)
+   * and combos are left as read. */
+  const WI_TOT = [-15, -10, -5, 0, 5, 10, 15], WI_MAR = [-2, -1, 0, 1, 2], WI_OUT_SHARE = 0.5, WI_SHOW = 2;
+  const WI_UNIT = { nba: 3, wnba: 3, ncaam: 3, ncaaw: 3, nfl: 3, ncaaf: 3, soccer: 0.5, nhl: 0.5, mlb: 1, ncaabb: 1 };
+  const WI_SCALE = /\b(points?|pts|goals?|assists?|ast|threes?|3pm|3-?pointers?|3pt|shots?|sog|yards?|yds|hits?|runs?|rbis?|total bases|touchdowns?|receptions?|completions?|attempts?|pra|fantasy)\b/i, WI_KEEP = /\b(rebounds?|reb|blocks?|blk|steals?|stl|saves?|tackles?|turnovers?|fouls?|minutes?)\b/i;
+  const WI_PTS = { nba: /^(pts|points)$/i, wnba: /^(pts|points)$/i, ncaam: /^(pts|points)$/i, ncaaw: /^(pts|points)$/i, soccer: /^(g|goals?)$/i, nhl: /^(g|goals?)$/i };
+  const wiState = () => (view.wi && view.wi.key === cur.key ? view.wi : (view.wi = { key: cur.key, tot: 0, mar: 0, out: [] }));
+  const wiOn = W => !!W && (W.tot !== 0 || W.mar !== 0 || W.out.length > 0);
+  const wiCan = r => !!r && r.kind === 'pre' && !r.live && !r.graded && !INDIVIDUAL.has(r.sport) && !(cur.game && (isLive(cur.game) || playedOut(cur.game))) && Number.isFinite(+r.pred?.projected_points?.away) && Number.isFinite(+r.pred?.projected_points?.home);
+  /** Which side a player is on, by the reading's projections → 'a' | 'h' | null. */
+  function wiSide(rec, player, team = '') {
+    const nm = namesOf(rec) || {}, is = (s2, v) => { const x = String(v || '').trim().toLowerCase(); return !!x && (nm[s2] || []).some(w => String(w || '').toLowerCase() === x); };
+    const tm = team || (rec.pred?.player_projections || []).find(x => x && samePl(x.player, player))?.team || '';
+    return is('a', tm) ? 'a' : is('h', tm) ? 'h' : null;
+  }
+  /** The reading under a scenario → { rec, a, h, a0, h0, fa, fh } (the projected score as read and what-if, each side's factor). */
+  function wiRec(rec, W) {
+    const a0 = +rec.pred.projected_points.away, h0 = +rec.pred.projected_points.home, f = 1 + (+W.tot || 0) / 100, u = WI_UNIT[rec.sport] || 1;
+    let a = a0 * f + (+W.mar || 0) * u / 2, h = h0 * f - (+W.mar || 0) * u / 2; // (the margin leans to the away side for +, the home side for −; the total stays)
+    const re = WI_PTS[rec.sport];
+    if (re) for (const name of W.out) { const pj = (rec.pred.player_projections || []).find(x => x && samePl(x.player, name)); if (!pj) continue; const st = (pj.stats || []).find(y => re.test(String(y?.stat || '').trim())), v = st ? parseFloat(st.value) : NaN, sd = wiSide(rec, name, pj.team); if (!(v > 0) || !sd) continue; if (sd === 'a') a -= WI_OUT_SHARE * v * f; else h -= WI_OUT_SHARE * v * f; }
+    a = Math.max(0, a); h = Math.max(0, h);
+    return { rec: { ...rec, pred: { ...rec.pred, projected_points: { ...rec.pred.projected_points, away: +a.toFixed(2), home: +h.toFixed(2) } } }, a, h, a0, h0, fa: a0 > 0 ? a / a0 : 1, fh: h0 > 0 ? h / h0 : 1 };
+  }
+  /** Every line shown at the bar, priced as read and under the scenario → [{ txt, c, base, now, d, off, isProp }]. */
+  function wiRows(rec, W) {
+    const X = wiRec(rec, W), names = namesOf(rec), g0 = { ...momentGame(rec, cur.game), fracKnown: startFrac(rec.sport) }, bar = +rec.bar || minConf(), rows = [];
+    for (const [list, isProp] of [[rec.pred.team_picks, false], [rec.pred.player_props, true]]) {
+      let S = null; try { S = sorted(list, bar); } catch { S = null; } if (!S) continue;
+      for (const row of S.show) {
+        const alt = !!row.promoted, c = shownConf(row), txt = shownText(row, isProp, names); let base = null, now = null, off = false, why = '';
+        try {
+          if (isProp) {
+            if (W.out.some(nm => samePl(nm, row.player))) { off = true; why = 'he is out in this scenario'; }
+            else { const sd = wiSide(rec, row.player), mk = String(row.market || ''), f = sd && WI_SCALE.test(mk) && !WI_KEEP.test(mk) ? (sd === 'a' ? X.fa : X.fh) : 1;
+              base = supportOf(row, true, alt, rec, g0, null);
+              const t2 = f === 1 ? row : { ...row, projection: +row.projection * f, ...(Number.isFinite(+row.range_low) ? { range_low: +row.range_low * f } : {}), ...(Number.isFinite(+row.range_high) ? { range_high: +row.range_high * f } : {}) };
+              now = f === 1 ? base : supportOf(t2, true, alt, X.rec, g0, null); if (f === 1) why = sd ? 'left as read (not a scoring number)' : 'left as read (his side isn\'t known)'; }
+          } else if (countsOf(row)) { base = now = supportOf(row, false, alt, rec, g0, null); why = 'left as read (a team count, not the score)'; }
+          else { base = supportOf(row, false, alt, rec, g0, null); now = supportOf(row, false, alt, X.rec, g0, null); }
+        } catch { base = now = null; }
+        const ok = Number.isFinite(base) && Number.isFinite(now), d = ok ? now - base : 0;
+        rows.push({ txt, isProp, c, base: ok ? base : null, now: ok ? now : null, d, off, why: !ok && !off ? 'the script has no price for it' : why, wi: off ? null : ok ? Math.round(Math.max(1, Math.min(99, c + d))) : c });
+      }
+    }
+    return { X, rows };
+  }
+  /** The box on the Projections tab. */
+  function wiHtml(r) {
+    try {
+      if (!wiCan(r)) return '';
+      const W = wiState(), nm = namesOf(r) || {}, an = (nm.a || [])[0] || 'Away', hn = (nm.h || [])[0] || 'Home', u = WI_UNIT[r.sport] || 1;
+      if (!view.wiOpen) return `<div class="wibox shut"><button class="btn" data-act="wiOpen" title="Shift the total, lean the margin, take a player out — and see what the script's own maths makes of every line. No Claude call.">What if… ▸</button>${wiOn(W) ? ' <span class="dim small">a scenario is set</span>' : ''}</div>`;
+      const btn = (act, v, lab, on, title = '') => `<button class="wib${on ? ' on' : ''}" data-act="${act}" data-v="${esc(v)}"${title ? ` title="${esc(title)}"` : ''} aria-pressed="${on}">${esc(lab)}</button>`;
+      const pls = [...new Set([...(r.pred.player_props || []).map(t => t && t.player), ...(r.pred.player_projections || []).map(x => x && x.player)].filter(Boolean))].filter((p, i, a) => a.findIndex(q => samePl(q, p)) === i).slice(0, 14);
+      const { X, rows } = wiRows(r, W), moved = rows.filter(x => x.off || Math.abs(x.d) >= WI_SHOW).sort((a, b) => (b.off ? 99 : Math.abs(b.d)) - (a.off ? 99 : Math.abs(a.d))), same = rows.length - moved.length;
+      const r1 = v => (Math.round(v * 10) / 10).toString();
+      const table = !wiOn(W) ? '<div class="dim small">Pick a scenario above — every line at your bar is priced again by the script\'s own maths.</div>'
+        : `<div class="why"><b>${esc(an)} ${r1(X.a)} – ${r1(X.h)} ${esc(hn)}</b> <span class="dim">(as read ${r1(X.a0)} – ${r1(X.h0)})</span></div>`
+          + (moved.length ? `<table class="wit"><tbody>${moved.map(x => `<tr><td>${esc(x.txt)}</td><td class="dim">${esc(x.c)}%</td><td>→</td><td class="${x.off ? 'dim' : x.d < 0 ? 'under' : 'over'}">${x.off ? 'off' : `${x.wi}%`}</td><td class="dim small">${x.off ? esc(x.why) : `${x.d > 0 ? '+' : ''}${Math.round(x.d)}`}</td></tr>`).join('')}</tbody></table>` : '<div class="dim small">No line at your bar moves by 2 points or more in this scenario.</div>')
+          + (same > 0 ? `<div class="dim small">${same} other line${same === 1 ? '' : 's'} at your bar ${same === 1 ? 'moves' : 'move'} under 2 points or ${same === 1 ? 'is' : 'are'} left as read (team counts such as corners and cards; rebounds, blocks, steals, saves).</div>` : '');
+      return `<div class="wibox"><div class="wih"><b>What if…</b> <span class="dim small">the script's own maths on this reading — no Claude call, nothing saved</span><span class="sp"></span>${wiOn(W) ? '<button class="btn" data-act="wiReset">As read</button>' : ''}<button class="btn" data-act="wiOpen">Close</button></div>
+        <div class="wir"><span class="wil">Total</span>${WI_TOT.map(v => btn('wiTot', v, v === 0 ? 'as read' : `${v > 0 ? '+' : ''}${v}%`, W.tot === v)).join('')}</div>
+        <div class="wir"><span class="wil">Margin</span>${WI_MAR.map(v => btn('wiMar', v, v === 0 ? 'as read' : `${v > 0 ? an : hn} +${Math.abs(v) * u}`, W.mar === v, v === 0 ? '' : `${v > 0 ? an : hn} ${Math.abs(v) * u} better than read, the total kept`)).join('')}</div>
+        ${pls.length ? `<div class="wir"><span class="wil">Out</span>${pls.map(p => btn('wiOut', p, p, W.out.some(q => samePl(q, p)), 'Tap to take him out of the scenario (tap again: back in)')).join('')}</div>` : ''}
+        ${table}
+        <div class="dim small">A rough guide, not a reading: a player out takes his own lines off and half his projected ${WI_PTS[r.sport] ? (r.sport === 'soccer' || r.sport === 'nhl' ? 'goals' : 'points') : 'scoring (not for this sport)'} off his side — who picks up the rest is a reading's call (Refresh reads the game again). Combos are left as read.</div></div>`;
+    } catch (e) { noteOnce('What-if could not be drawn', errLine(e)); return ''; }
+  }
+  function wiAct(a, el) {
+    const W = wiState(), v = el?.dataset?.v;
+    if (a === 'wiOpen') view.wiOpen = !view.wiOpen;
+    else if (a === 'wiReset') view.wi = { key: cur.key, tot: 0, mar: 0, out: [] };
+    else if (a === 'wiTot' && WI_TOT.includes(+v)) W.tot = +v;
+    else if (a === 'wiMar' && WI_MAR.includes(+v)) W.mar = +v;
+    else if (a === 'wiOut' && v) { const i = W.out.findIndex(q => samePl(q, v)); if (i >= 0) W.out.splice(i, 1); else if (W.out.length < 6) W.out.push(String(v).slice(0, 60)); }
+    render();
   }
 
   /* 1.58 — desktop alerts. Everything the panel knows it said only in its own tab; with Real in a background tab a bet settling, a

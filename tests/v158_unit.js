@@ -430,5 +430,42 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('the script asks Tampermonkey for it (@grant GM_notification), ⚙ has the switch, and the four kinds are wired', /^\/\/ @grant\s+GM_notification$/m.test(SRC) && /data-set="alerts"/.test(SRC) && /alertSend\(`mb\|/.test(SRC) && /alertSend\(`sl\|/.test(SRC) && /alertSend\(`ln\|/.test(SRC) && /alertSend\(`rd\|/.test(SRC));
     check('@name and @namespace are as they were', /^\/\/ @name\s+Real Predictor/m.test(SRC) && (SRC.match(/^\/\/ @namespace\s+(\S+)/m) || [])[1] === (fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8').match(/^\/\/ @namespace\s+(\S+)/m) || [])[1]);
   }
+  // ── §10 what if ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  { const names = { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] };
+    const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a', ...more });
+    const Pp = (player, market, pick, line, projection, lo, hi, confidence = 70) => ({ player, market, pick, line, projection, range_low: lo, range_high: hi, confidence, reason: 'r', against: 'a' });
+    const rec = { at: now - 30 * 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'BOS @ DAL', names, frac: 1, fracRaw: 1, bar: 60, live: null, start: new Date(now + 3600000).toISOString(),
+      pred: { winner: { team: 'BOS', win_probability: 60 }, projected_points: { away: 114, home: 108 },
+        team_picks: [T('Total Points', 'Over 215.5', 70), T('Spread', 'BOS -3.5', 64, 'BOS'), T('DAL Team Total', 'Under 112.5', 66, 'DAL')],
+        player_props: [Pp('Jayson Tatum', 'Points', 'over', 27.5, 30, 24, 36, 68), Pp('Jayson Tatum', 'Rebounds', 'over', 7.5, 8.6, 6, 11, 66), Pp('Luka Doncic', 'Points', 'under', 33.5, 30, 24, 36, 67)],
+        player_projections: [{ player: 'Jayson Tatum', team: 'BOS', stats: [{ stat: 'PTS', value: '30' }, { stat: 'MIN', value: '36' }] }, { player: 'Luka Doncic', team: 'DAL', stats: [{ stat: 'PTS', value: '30' }] }] }, gen: { team: [], props: [] } };
+    const S = L0(['wiRows', 'wiRec', 'wiCan', 'wiHtml', 'wiAct', 'wiSide', 'cur', 'view'], { settings: { minConf: 60 } });
+    Object.assign(S.cur, { key: 'nba:9', sport: 'nba', phase: 'done', preds: { pre: rec, live: null, half: null, live2: null }, data: rec, game: { id: 9, sport: 'nba', status: 'Scheduled', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 0, homeTeamScore: 0, period: 0, dateTime: rec.start }, liveBox: [] });
+    const rowsOf = W => { const { X, rows } = S.wiRows(rec, { tot: 0, mar: 0, out: [], ...W }); return { X, by: Object.fromEntries(rows.map(x => [x.txt, x])), rows }; };
+    const k = { over: 'Total Points: Over 215.5', spr: 'Spread: BOS -3.5', dal: 'DAL Team Total: Under 112.5', pts: 'Jayson Tatum Points Over 27.5', reb: 'Jayson Tatum Rebounds Over 7.5', luka: 'Luka Doncic Points Under 33.5' };
+    const z = rowsOf({});
+    check('as read: every line at the bar has the script\'s own price, and nothing moves', z.rows.length === 6 && z.rows.every(x => x.d === 0 && Number.isFinite(x.base) && x.wi === x.c) && Math.abs(z.X.a - 114) < 1e-9, z.rows.map(x => [x.txt, x.base && Math.round(x.base)]));
+    const lo = rowsOf({ tot: -10 });
+    check('the total 10% lower: the projected score follows (102.6 – 97.2), the Over falls, the Under on DAL\'s total rises, the spread barely moves', Math.abs(lo.X.a - 102.6) < 0.01 && Math.abs(lo.X.h - 97.2) < 0.01 && lo.by[k.over].d < -10 && lo.by[k.over].wi < 70 && lo.by[k.dal].d > 5 && Math.abs(lo.by[k.spr].d) < 6, [lo.by[k.over].d, lo.by[k.dal].d, lo.by[k.spr].d].map(Math.round));
+    check('…a side\'s scoring props move with its score (his points Over falls, the other side\'s points Under rises); his rebounds are left as read', lo.by[k.pts].d < -5 && lo.by[k.luka].d > 5 && lo.by[k.reb].d === 0 && /left as read/.test(lo.by[k.reb].why), [lo.by[k.pts].d, lo.by[k.luka].d, lo.by[k.reb].why]);
+    const mg = rowsOf({ mar: 2 });
+    check('the margin leaning 6 to the away side, the total kept: BOS -3.5 rises, the game total doesn\'t move, DAL\'s Under rises', Math.abs(mg.X.a + mg.X.h - 222) < 1e-6 && Math.abs(mg.X.a - 117) < 1e-6 && mg.by[k.spr].d > 5 && Math.abs(mg.by[k.over].d) < 1 && mg.by[k.dal].d > 2, [mg.by[k.spr].d, mg.by[k.over].d, mg.by[k.dal].d].map(Math.round));
+    const out = rowsOf({ out: ['Jayson Tatum'] });
+    check('a player out: his own lines are off, half his projected points come off his side (114 → 99), so BOS -3.5 and the Over fall', out.by[k.pts].off && out.by[k.reb].off && out.by[k.pts].wi === null && Math.abs(out.X.a - 99) < 1e-6 && Math.abs(out.X.h - 108) < 1e-6 && out.by[k.spr].d < -15 && out.by[k.over].d < -10 && !out.by[k.luka].off, [out.X.a, out.by[k.spr].d, out.by[k.over].d]);
+    check('a what-if confidence is the line\'s own, moved by the change in the script\'s price — never under 1 or over 99', out.rows.every(x => x.off || (x.wi >= 1 && x.wi <= 99 && x.wi === Math.round(Math.max(1, Math.min(99, x.c + x.d))))));
+    check('the reading itself is never changed', rec.pred.projected_points.away === 114 && rec.pred.player_props[0].projection === 30);
+    check('only for a pre-game reading before the start: not in play, not reviewed, not a one-on-one sport', S.wiCan(rec) && !S.wiCan({ ...rec, live: { period: 2 } }) && !S.wiCan({ ...rec, graded: { at: 1 } }) && !S.wiCan({ ...rec, sport: 'tennis' }) && (() => { const g = S.cur.game; S.cur.game = { ...g, status: 'inprogress', period: 1, timeRemainingMinutes: 5 }; const v = S.wiCan(rec); S.cur.game = g; return !v; })());
+    // the box
+    S.view.wiOpen = false;
+    check('the Projections tab has "What if… ▸" — closed until tapped', /data-act="wiOpen"[^>]*>What if… ▸/.test(S.wiHtml(rec)) && !/wiTot/.test(S.wiHtml(rec)));
+    S.wiAct('wiOpen', {}); const open0 = S.wiHtml(rec);
+    check('open: the total, the margin and the players to take out — buttons only', (open0.match(/data-act="wiTot"/g) || []).length === 7 && (open0.match(/data-act="wiMar"/g) || []).length === 5 && /data-act="wiOut" data-v="Jayson Tatum"/.test(open0) && /BOS \+6/.test(strip(open0)) && /DAL \+3/.test(strip(open0)) && /Pick a scenario above/.test(strip(open0)) && !/<input|<select/.test(open0));
+    S.wiAct('wiTot', { dataset: { v: '-10' } }); S.wiAct('wiOut', { dataset: { v: 'Jayson Tatum' } });
+    const open1 = strip(S.wiHtml(rec));
+    check('a scenario set: the score as read and what-if, each line that moves with its confidence before → after, the lines that are off', /BOS 89\.1 – 97\.2 DAL \(as read 114 – 108\)/.test(open1) && /Total Points: Over 215\.5 70% → \d+% -\d+/.test(open1) && /Jayson Tatum Points Over 27\.5 68% → off he is out in this scenario/.test(open1) && /A rough guide, not a reading/.test(open1) && !odd(open1), open1);
+    S.wiAct('wiOut', { dataset: { v: 'Jayson Tatum' } }); S.wiAct('wiReset', {});
+    check('"As read" clears it; a value that isn\'t one of the steps is ignored', S.view.wi.tot === 0 && S.view.wi.out.length === 0 && (S.wiAct('wiTot', { dataset: { v: '37' } }), S.view.wi.tot === 0));
+    check('what-if makes no request and saves nothing', (() => { const a = SRC.indexOf('const WI_TOT'), b = SRC.indexOf('/* 1.58 — desktop alerts.'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend|\bgs\(|gsOk\(|GM_setValue/.test(body); })());
+  }
   done();
 })();
