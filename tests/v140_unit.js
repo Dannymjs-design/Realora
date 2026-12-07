@@ -25,7 +25,7 @@ const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'sgpLines', 'sgpDemonLines', 'sgp
   'carryEarlier', 'cutTxt', 'PICKS_SYSTEM', 'NEXT_CUT', 'DEMON_MIN', 'DEMON_MAX', 'DEMON_FLOOR', 'DEMON_TOP', 'DEMON_AIM', 'DEMON_LEG_LO', 'DEMON_LEG_HI', 'DEMON_GAP', 'DEMON_TEAM', 'DEMON_CUT', 'CSS'];
 const nets = [];
 const fetch = (u, o) => { nets.push([(o && o.method) || 'GET', String(u)]); return new Promise(() => {}); };
-const S0 = load(NAMES, { settings: { minConf: T, learn: true } }, { fetch });
+const S0 = load(NAMES, { settings: { totalsHigh: false, minConf: T, learn: true } }, { fetch });
 const { FX, moment, build, lend } = require('./_sgp_fx')(S0, T);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const odd = h => /NaN|undefined|\[object|Infinity/.test(String(h));
@@ -158,7 +158,7 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
   // ── 4. on the panel ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
     const b = build(S0, moment(FX.nba())), PRE = { ...deep(b.saved), kind: 'pre', bar: T, sport: 'nba', at: Date.now() - 600000 };
-    const X = load(NAMES, { settings: { minConf: T, learn: true } }, { fetch });
+    const X = load(NAMES, { settings: { totalsHigh: false, minConf: T, learn: true } }, { fetch });
     Object.assign(X.cur, { sport: 'nba', key: 'nba:7', gameId: 7, game: { id: 7, sport: 'nba', status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'BOS', name: 'BOS' }, homeTeam: { id: 2, key: 'DAL', name: 'DAL' }, dateTime: new Date(Date.now() + 3 * 3600e3).toISOString() }, gameAt: Date.now(), data: PRE, preds: { pre: PRE, live: null, half: null, live2: null }, phase: 'done' });
     X.view.lmode = 'pre'; X.view.tab = 'sgp'; X.view.userTab = true;
     const dm = X.sgpDemon(PRE), hs = String(X.predHtml()), card = hs.split('<div class="best sgp').slice(1).find(x => x.includes('class="fire"')) || '', txt = strip(card);
@@ -181,7 +181,7 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
     const READ = { summary: 's', winner: { team: 'CLE', win_probability: 80 }, projected_points: { away: 104, home: 118 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['LIVE NOW: x'], risks: ['LIVE NOW: y'], poll_picks: [] };
     const PICKS = { team_picks: [{ market: 'Moneyline', pick: 'CLE', confidence: 80, team: 'CLE', counts: 'score', reason: 'r', against: 'a', still_open: true }], player_props: [] };
     const mk = (liveAi) => {
-      const st = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, ...(liveAi === undefined ? {} : { liveAi }) }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)) };
+      const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, ...(liveAi === undefined ? {} : { liveAi }) }, 'pred:nba:702': JSON.parse(JSON.stringify(pre)) };
       const C = { claude: 0, methods: [], grace: 0 };
       const f = async (url, init) => { const p = new URL(url).pathname; C.methods.push(String((init && init.method) || 'GET').toUpperCase()); let body = {};
         if (p === '/games/702/sport/nba/light') body = { game: { ...game } }; else if (/^\/teams\/\d+\/sport\/nba$/.test(p)) body = { team: +p.split('/')[2] === 1 ? IND : CLE };
@@ -325,7 +325,7 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
     const FIN = { id: 7, sport: 'nba', status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 131, homeTeamScore: 104, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'BOS', name: 'Celtics' }, homeTeam: { id: 2, key: 'DAL', name: 'Mavericks' } };
     const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
     const STATS = { playerBoxScores: [], gameBoxScore: { periods: [['1st', 33, 26], ['2nd', 33, 27], ['3rd', 33, 25], ['4th', 32, 26]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h })), teamBoxScores: [{ teamId: 1, statValues: sv({ '3fg': '18/40' }) }, { teamId: 2, statValues: sv({ '3fg': '11/35' }) }] } };
-    const mkX = rec => { const X = load(NAMES, { settings: { minConf: T, learn: true } }, { fetch });
+    const mkX = rec => { const X = load(NAMES, { settings: { totalsHigh: false, minConf: T, learn: true } }, { fetch });
       Object.assign(X.cur, { sport: 'nba', key: 'nba:7', gameId: 7, game: { id: 7, sport: 'nba', status: 'scheduled', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'BOS', name: 'BOS' }, homeTeam: { id: 2, key: 'DAL', name: 'DAL' }, dateTime: new Date(Date.now() + 3 * 3600e3).toISOString() }, gameAt: Date.now(), data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done' });
       X.view.lmode = 'pre'; X.view.tab = 'sgp'; X.view.userTab = true; return X; };
     const X = mkX(PRE), dm = X.sgpDemon(PRE); tap(X, 'sgpFrom', { id: dm.id });

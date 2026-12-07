@@ -15,7 +15,7 @@ const { execFileSync } = require('child_process'), path = require('path'), fs = 
 const T = 60;
 const NAMES = ['sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'predHtml', 'settings', 'sgpShown', 'sgpNow', 'sgpLegNow', 'sgpSimFor', 'sgpDemonP0',
   'stampLive0', 'startFrac', 'liveOf', 'onClick', 'sgpLoad', 'fracLeftRaw', 'goalCurve', 'sgpPlayerOf', 'sgpDemonPinned'];
-const mkStore = () => ({ settings: { minConf: T, learn: true } });
+const mkStore = () => ({ settings: { totalsHigh: false, minConf: T, learn: true } });
 const S0 = load(NAMES, mkStore());
 const { FX, moment, build } = require('./_sgp_fx')(S0, T);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
@@ -188,7 +188,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
       addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
     let root0 = null; const doc = { createElement: () => ({ attachShadow: () => root0, remove() {} }), documentElement: { contains: () => false, appendChild() {} } }; root0 = mkEl();
-    const F = load(['predHtml', 'cur', 'view', 'render', 'mount', 'onClick', '~ui', 'findChipsHtml', 'CSS'], { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
+    const F = load(['predHtml', 'cur', 'view', 'render', 'mount', 'onClick', '~ui', 'findChipsHtml', 'CSS'], { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } }, { doc, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
     const names = { a: ['BOS', 'Celtics', 'Boston Celtics', 'Boston'], h: ['DAL', 'Mavericks', 'Dallas Mavericks', 'Dallas'] };
     const Tp = (market, pick, confidence, team) => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a', risk: 'GAME: x', risk_clear: 70 });
     const Pp = (player, market, line, pick, confidence) => ({ player, market, line: String(line), pick, projection: +line + (pick === 'over' ? 2 : -2), confidence, reason: 'r', against: 'a', risk: 'FORM: y', risk_clear: 70 });
@@ -243,7 +243,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
 
   // ── 4. the Results page: nothing "by the box" for an in-game reading (the user: "on results page dont show live by the box section") ────────
   {
-    const R = load(['predHtml', 'cur', 'view'], { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-x', dailyBudget: 3 } });
+    const R = load(['predHtml', 'cur', 'view'], { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'sk-ant-x', dailyBudget: 3 } });
     const names = { a: ['BOS'], h: ['DAL'] }, base = { ver: 'test', sport: 'nba', label: 'BOS @ DAL', names, bar: 60, ended: true,
       pred: { summary: 's', winner: { team: 'BOS', win_probability: 64 }, projected_points: { away: 112, home: 108 }, team_picks: [{ market: 'Spread', pick: 'BOS -2.5', confidence: 72, team: 'BOS', reason: 'r', against: 'a' }], player_props: [], player_projections: [], period_points: [], team_stats: [], market_reads: [], key_factors: [], risks: [], poll_picks: [] } };
     const se = (w, l) => ({ at: Date.now(), firm: true, shown: { w, l, p: 0, bar: 60 }, final: { away: 110, home: 104 }, picks: [{ ref: 'T1', done: 'won' }] });
@@ -258,11 +258,11 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     const gr = { ...live, settled: se(3, 1), graded: { at: Date.now(), wins: 3, losses: 1, summary: 'ok', picks: [] } }, h4 = draw(gr, { pre, live: gr });
     check('…once reviewed it shows as before ("Live 3-1")', /Live <b>3-1<\/b>/.test(h4), (h4.match(/<div class="sw rstrip">.*?<\/div>/) || [''])[0]);
     { // the results notice the same way: the pre-game record by the box, the in-game one waits for its review
-      const st = { settings: { minConf: 60, learn: true } }, N = load(['gradeNews', 'NEWS_KEY'], st);
+      const st = { settings: { totalsHigh: false, minConf: 60, learn: true } }, N = load(['gradeNews', 'NEWS_KEY'], st);
       st['pred:nba:9'] = pre; st['pred:nba:9:live'] = live; N.gradeNews('nba', 9, 'settled');
       const it = (st[N.NEWS_KEY] || { items: [] }).items[0] || {};
       check('…the results notice too: the pre-game record by the box, the in-game reading waiting for its review (never its record by the box)', it.slots && it.slots.pre && it.slots.pre.w === 5 && !it.slots.live && it.wait === 2, it);
-      const st2 = { settings: { minConf: 60, learn: true } }, N2 = load(['gradeNews', 'NEWS_KEY'], st2); st2['pred:nba:9:live'] = live; N2.gradeNews('nba', 9, 'settled');
+      const st2 = { settings: { totalsHigh: false, minConf: 60, learn: true } }, N2 = load(['gradeNews', 'NEWS_KEY'], st2); st2['pred:nba:9:live'] = live; N2.gradeNews('nba', 9, 'settled');
       check('…and no notice for a game whose only settled reading is in-game — it comes with the review', !(st2[N2.NEWS_KEY]?.items || []).length, st2[N2.NEWS_KEY]);
     }
   }
@@ -276,7 +276,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
       if (fail) return { status: 500, ok: false, headers: { get: () => null }, json: async () => ({}), text: async () => '{}', clone() { return this; } };
       const body = /\/stats$/.test(p) ? { playerBoxScores: [{ teamId: 1, player: { firstName: 'A', lastName: 'B' }, statValues: [{ label: 'pts', value: '4' }] }], gameBoxScore: { periods: [], teamBoxScores: [] }, stats: { injuries: [] } } : {};
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
-    const B = load(['boxFastTick', 'cur', 'view', 'wrappedFetch', '~boxReadP', 'BOX_FAST_MS'], { settings: { minConf: 60, apiKey: 'sk-ant-x', auto: false, learn: false, open: true } }, { fetch, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+    const B = load(['boxFastTick', 'cur', 'view', 'wrappedFetch', '~boxReadP', 'BOX_FAST_MS'], { settings: { totalsHigh: false, minConf: 60, apiKey: 'sk-ant-x', auto: false, learn: false, open: true } }, { fetch, setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await B.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
     reads.length = 0; methods.length = 0;
     const prop = { player: 'A B', market: 'Points', line: '10.5', pick: 'over', projection: 12, range_low: 8, range_high: 16, confidence: 70, reason: 'r', against: 'a' };
@@ -309,7 +309,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     const fetch = async (url) => { const p = new URL(url).pathname; reads.push(p); if (hold === 'arm' && /\/78\/.*stats$/.test(p)) await new Promise(r => { hold = r; });
       const body = /\/stats$/.test(p) ? { playerBoxScores: [], gameBoxScore: { periods: [], teamBoxScores: [] }, stats: { injuries: [] } } : /\/light$/.test(p) ? { game: G(ID) } : {};
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
-    const B = load(['boxFastTick', 'liveCheck', 'cur', 'view', 'wrappedFetch'], { settings: { minConf: 60, apiKey: 'sk-ant-x', auto: false, learn: false, open: true, liveAi: false } }, { fetch, setTimeout: (fn, ms) => (ms > 5000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+    const B = load(['boxFastTick', 'liveCheck', 'cur', 'view', 'wrappedFetch'], { settings: { totalsHigh: false, minConf: 60, apiKey: 'sk-ant-x', auto: false, learn: false, open: true, liveAi: false } }, { fetch, setTimeout: (fn, ms) => (ms > 5000 ? 0 : setTimeout(fn, Math.min(ms, 3))), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await B.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
     const prop = { player: 'A B', market: 'Points', line: '10.5', pick: 'over', projection: 12, range_low: 8, range_high: 16, confidence: 70, reason: 'r', against: 'a' };
     const put = id => { const r = { at: Date.now() - 600000, kind: 'live', live: { away: 30, home: 30, period: 2 }, sport: 'nba', label: 'X @ Y', names: { a: ['X'], h: ['Y'] }, bar: 60, pred: { projected_points: { away: 100, home: 98 }, team_picks: [], player_props: [prop], player_projections: [], team_stats: [], period_points: [] } };
@@ -334,7 +334,7 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     // (a) the shown cards spread over the players across both pools: no card repeats a player of a card above it when a card of its size
     // at your bar has none (the reviewer's case: all legs shown, the Best 3 sharing two players with the Best 2)
     {
-      const X = load(['sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'sgpSimFor', 'settings', 'sgpShown'], { settings: { minConf: 55, learn: true } }, { src: SRC6 });
+      const X = load(['sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'sgpSimFor', 'settings', 'sgpShown'], { settings: { totalsHigh: false, minConf: 55, learn: true } }, { src: SRC6 });
       const F = require('./_sgp_fx')(X, 55); let n = 0; const bad = [];
       for (const sport of SPORTS) for (const fl of [null, 0.75, 0.5]) {
         let b; try { b = F.build(X, F.moment(F.FX[sport](), fl), { T: 55 }); } catch { continue; }

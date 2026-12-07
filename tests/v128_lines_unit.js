@@ -14,7 +14,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
 (async () => {
   const NAMES = ['lmSorted', 'winAlts', 'supportOf', 'needsGoal', 'trackPick', 'cur', 'view', 'predHtml', 'headHtml', 'winnerShown', 'calibNote', 'genLines', 'genPred', 'evenLine', 'ownLines', 'ownProj', 'sorted',
     'tagBets', 'teamRow', 'propRow', 'liveOf', 'gradeGen', 'genTally', 'updateLearn', 'getLearn', 'recordHtml', 'onClick', 'teamStatChance', 'propChance', 'PICKS_SYSTEM', 'markClosing', 'stampLive0', 'minConf', 'settings', 'boardRowHtml'];
-  const S = load(NAMES.filter(n => n !== 'boardRowHtml'), { settings: { minConf: 60, learn: true } });
+  const S = load(NAMES.filter(n => n !== 'boardRowHtml'), { settings: { totalsHigh: false, minConf: 60, learn: true } });
 
   // ── A. the winner in the red ───────────────────────────────────────────────────────────────────────────────────────────────────────
   const kick = (sport, pred, names, label) => { // the reading's moment for a pre-game reading: the kick-off stand-in, as readingSteps prices it
@@ -259,7 +259,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     const body = u => (/\/light$/.test(u) ? { game: liveG } : /\/stats$/.test(u) ? { playerBoxScores: [], gameBoxScore: { teamBoxScores: [], periods: [] }, stats: { injuries: [] } } : {});
     const fetch = async (url, init = {}) => { urls.push(`${(init.method || 'GET').toUpperCase()} ${url}`); const b = body(String(url)); return { status: 200, ok: true, headers: { get: k => (/content-type/i.test(k) ? 'application/json' : null) }, json: async () => b, text: async () => JSON.stringify(b) }; };
     for (const withGen of [true, false]) {
-      const Q = load(['liveCheck', 'wrappedFetch', 'cur', 'view'], { settings: { minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
+      const Q = load(['liveCheck', 'wrappedFetch', 'cur', 'view'], { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
       await Q.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
       urls.length = 0;
       const p0 = { ...mkPred(), team_picks: [{ market: 'Total Points', pick: 'Under 230.5', confidence: 66, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] };
@@ -276,7 +276,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     const fbox = [{ teamId: 1, player: { firstName: 'Pascal', lastName: 'Siakam' }, statValues: sv({ min: 36, pts: 25, reb: 8, ast: 3, '3fg': '2/6' }) }, { teamId: 2, player: { firstName: 'Jarrett', lastName: 'Allen' }, statValues: sv({ min: 31, pts: 14, reb: 11, ast: 2, blk: 2, stl: 1 }) }, { teamId: 1, player: { firstName: 'A', lastName: 'B' }, statValues: sv({ min: 20, pts: 9 }) }, { teamId: 2, player: { firstName: 'C', lastName: 'D' }, statValues: sv({ min: 20, pts: 11 }) }];
     const ftb = [{ teamId: 1, statValues: sv({ '3fg': '11/33', reb: 41, fts: '15/20', to: 12 }) }, { teamId: 2, statValues: sv({ '3fg': '14/36', reb: 47, fts: '14/18', to: 11 }) }];
     const fper = [{ label: '1st', awayTeamScore: 28, homeTeamScore: 25 }, { label: '2nd', awayTeamScore: 26, homeTeamScore: 30 }, { label: '3rd', awayTeamScore: 25, homeTeamScore: 31 }, { label: '4th', awayTeamScore: 25, homeTeamScore: 32 }];
-    const store2 = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, gets = [], bodies = [];
+    const store2 = { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, gets = [], bodies = [];
     const fetch2 = async (url, init) => { const p = new URL(url).pathname; gets.push((init && init.method) || 'GET'); const body = /\/light$/.test(p) ? { game: fin } : /\/stats$/.test(p) ? { playerBoxScores: fbox, gameBoxScore: { periods: fper, teamBoxScores: ftb } } : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
     const R = load(['gradeOne', 'wrappedFetch', 'getLearn'], store2, { fetch: fetch2, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))),
       claude: body => { bodies.push(JSON.stringify(body)); return { picks: [{ ref: 'T1', type: 'team', market: 'Spread', pick: 'CLE -5.5', confidence: 71, result: 'win', actual: 'CLE by 14' }], projections: [], misses: [], reads: [], summary: 's', playbook: [] }; } });
@@ -288,7 +288,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     check('…the review\'s request never contains them (no "panel\'s line", no generated market, no gen field)', !/panel's own line|"gen"|Threes \(made\)|Free Throws Made|Turnovers \(given away\)/.test(bodies[0] || '') && !genTexts.some(x => (bodies[0] || '').includes(x)), genTexts.filter(x => (bodies[0] || '').includes(x))); }
 
   // ── the review of the unit (wave 3): each finding reproduced, then held ───────────────────────────────────────────────────────────────
-  { const R = load(['winAlts', 'supportOf', 'needsGoal', 'sorted', 'tagBets', 'winnerShown', 'calibrate', 'calibrateScriptAlts', 'fillAlts', 'soccerAlts', 'gradedPick', 'refMap', 'calibBucket', 'teamRow', 'cur', 'view', 'predHtml', 'PICKS_SYSTEM', 'updateLearn', 'getLearn', 'genLines', 'trackPick', 'riskHtml'], { settings: { minConf: 60, learn: true } });
+  { const R = load(['winAlts', 'supportOf', 'needsGoal', 'sorted', 'tagBets', 'winnerShown', 'calibrate', 'calibrateScriptAlts', 'fillAlts', 'soccerAlts', 'gradedPick', 'refMap', 'calibBucket', 'teamRow', 'cur', 'view', 'predHtml', 'PICKS_SYSTEM', 'updateLearn', 'getLearn', 'genLines', 'trackPick', 'riskHtml'], { settings: { totalsHigh: false, minConf: 60, learn: true } });
     const kk = (sport, pred, nm) => { const game = { id: 1, sport, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }, rec = { sport, pred, frac: 1, fracRaw: 1, names: nm, live: null };
       return { game, rec, support: (t, p, a) => R.supportOf(t, p, a, rec, game, null), needs: (t, p, a) => R.needsGoal({ ...t, promoted: !!a }, p, rec, game, null) }; };
     const reading = (sport, A, H, pa, ph, wKey, wConf, picks) => ({ projected_points: { away: pa, home: ph }, winner: { team: wKey, win_probability: wConf, projected_score: `${A} ${pa} - ${H} ${ph}` }, team_picks: picks, player_props: [] });

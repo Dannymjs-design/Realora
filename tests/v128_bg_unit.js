@@ -71,7 +71,7 @@ const ALL = []; // every tab, for the GET-only and two-in-flight checks at the e
  *  path matching R.hold waits for R.release() or its abort) and a stand-in Claude (Edge's POST told apart by its address). */
 async function tab(o = {}) {
   const st = o.st || {};
-  if (!st.settings) st.settings = { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, ...(o.settings || {}) };
+  if (!st.settings) st.settings = { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true, ...(o.settings || {}) };
   Object.assign(st, o.store || {});
   const R = { st, fetched: [], methods: new Set(), claude: [], edge: [], posts: [], aborted: [], flight: 0, maxFlight: 0, maxOut: 0, day: o.day || { nba: DAY }, games: o.games || {}, lightN: {}, hold: o.hold || null, holding: null, release: () => {} };
   const answer = p => {
@@ -313,7 +313,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('Cancel stops the panel\'s reading, never the background\'s (still reading BOS @ DAL)', S.cur.phase === 'ready' && S.cur.step === S.CANCELLED_TXT && S.BGQ.run && S.BGQ.run.key === 'nba:502' && !S.BGQ.run.ctl.signal.aborted, S.cur.step);
     S.BGQ.run.why = 'stopped'; S.BGQ.run.ctl.abort(); await bp;
     check('…which ends only when it is stopped itself', S.BGQ.run === null && !FC.st['pred:nba:502']);
-    const GR = await tab({ settings: { learn: true }, store: { 'pred:nba:700': SAVED(700, { start: Date.now() - 5 * 3600e3, extra: { at: Date.now() - 6 * 3600e3 } }) } });
+    const GR = await tab({ settings: { totalsHigh: false, learn: true }, store: { 'pred:nba:700': SAVED(700, { start: Date.now() - 5 * 3600e3, extra: { at: Date.now() - 6 * 3600e3 } }) } });
     GR.S.BGQ.run = { key: 'nba:9', collecting: true, ctl: new AbortController(), step: '' };
     await GR.S.gradePending();
     check('the reviews wait while a background reading gathers (Real\'s reads go to it)', GR.fetched.length === 0 && GR.claude.length === 0, GR.fetched);
@@ -325,7 +325,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   { const now = Date.now(), at = m => now + m * 60000;
     const day = { nba: [mkGame(601, at(10)), mkGame(602, at(50)), mkGame(603, at(90))], nhl: [mkGame(701, at(60), {}, 'nhl'), liveOf(mkGame(702, at(30), {}, 'nhl'))] };
     const base = { 'pred:nba:9002': SAVED(9002), 'pred:nba:9003': SAVED(9003), 'pred:nhl:9001': SAVED(9001), 'learn:nba': { games: 40, calibV: 2 }, 'learn:soccer': { games: 2, calibV: 2 } };
-    const L = await tab({ settings: { learn: true }, store: { ...base }, day });
+    const L = await tab({ settings: { totalsHigh: false, learn: true }, store: { ...base }, day });
     const S = L.S;
     check('learning mode\'s sports are the user\'s own (saved readings, then a learner record), most read first', S.bgSports().join() === 'nba,nhl,soccer', S.bgSports());
     const j1 = await S.bgNextLearn();
@@ -425,7 +425,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const p1 = B.S.bgReadOne(job(503, { start: st1 }));
     await until(() => B.holding); skew += 3 * 60000; B.release(); await p1;
     check('…one within 3 minutes of its start once gathered: no Claude call either ("soon")', B.claude.length === 0 && B.st.bgRead['nba:503'].why === 'soon', B.st.bgRead['nba:503']); }
-  { const store = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-opus-5-5', open: true, pinned: true } };
+  { const store = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-opus-5-5', open: true, pinned: true } };
     const A = await tab({ st: store });
     store.settings = { ...store.settings, model: 'claude-haiku-5-5', minConf: 75 }; // (the user, in another tab's ⚙, later)
     await A.S.bgReadOne(job(502));
@@ -448,7 +448,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   // ---- 16. (1.28 review) a Claude that keeps failing: the reader backs off in every tab, learning mode's day counts what it sent
   { const now = Date.now(), at = m => now + m * 60000, games = Array.from({ length: 8 }, (_, i) => mkGame(801 + i, at(30 + i * 4)));
     SIDES[801] = SIDES[802] = SIDES[803] = SIDES[804] = SIDES[805] = SIDES[806] = SIDES[807] = SIDES[808] = ['AAA', 'Aaa', 'BBB', 'Bbb'];
-    const L = await tab({ settings: { learn: true, learnPerDay: 2 }, store: { 'pred:nba:9002': SAVED(9002) }, day: { nba: games }, claude: () => ({ __status: 529, __message: 'Overloaded' }) });
+    const L = await tab({ settings: { totalsHigh: false, learn: true, learnPerDay: 2 }, store: { 'pred:nba:9002': SAVED(9002) }, day: { nba: games }, claude: () => ({ __status: 529, __message: 'Overloaded' }) });
     for (let i = 0; i < 4; i++) { skew += 20000; L.S.BGQ.restUntil = 0; await L.S.bgTick(); } // (four ticks over 80 s)
     const g1 = gamesRead(L);
     check('Claude failing (529): one game gathered and sent (asked three times: again after 5 s and 20 s, as every pre-game reading is), then the reader backs off (3 minutes) — not the next game a tick later', g1.length === 1 && L.claude.length === 3 && L.st.bgBackoff && L.st.bgBackoff.n === 1 && L.st.bgRead?.[`nba:${g1[0]}`]?.why === 'claude', { games: g1, calls: L.claude.length, backoff: L.st.bgBackoff });
@@ -478,7 +478,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('a background game done in one tab: the pause before the next holds in the others (no read there)', !!store['pred:nba:502'] && (await B.S.bgTick()) === null && B.fetched.length === 0 && store.bgRest && store.bgRest.by === A.S.TAB_ID, { rest: store.bgRest, reads: B.fetched });
     skew += 16000; await B.S.bgTick();
     check('…then the next', !!store['pred:nba:503'], gamesRead(B)); }
-  { const store = {}, A = await tab({ st: store, settings: { learn: true }, hold: /^\/games\/502\/sport\/nba\/players$/ }), B = await tab({ st: store, settings: { learn: true } });
+  { const store = {}, A = await tab({ st: store, settings: { totalsHigh: false, learn: true }, hold: /^\/games\/502\/sport\/nba\/players$/ }), B = await tab({ st: store, settings: { totalsHigh: false, learn: true } });
     store['pred:nba:700'] = SAVED(700, { start: Date.now() - 5 * 3600e3, extra: { at: Date.now() - 6 * 3600e3 } });
     const p = A.S.bgReadOne(job(502));
     await until(() => A.holding);
@@ -550,7 +550,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     store['pred:nba:502'] = SAVED(502); store.bgLease = null;
     const w3 = B.S.bgWatch();
     check('the board in a tab that isn\'t reading is drawn again when another tab\'s reading moves on or is saved (looked at every 5 s), never when nothing changed', !w0 && w1 && s1 > s0 && !w2 && w3 && /BOS @ DAL/.test(body.innerHTML), { w0, w1, w2, w3, draws: [s0, s1, body.sets] }); }
-  { const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } }, N = await tab({ st: store });
+  { const store = { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } }, N = await tab({ st: store });
     N.S.onChange({ target: { dataset: { set: 'learnAuto' }, type: 'checkbox', checked: false } });
     N.S.onChange({ target: { dataset: { set: 'together' }, type: 'checkbox', checked: false } });
     const { together, learnAuto, learnPerDay, ...old } = store.settings; store.settings = old; // (a tab still on 1.27 writes its whole copy, which never had them, when its panel is collapsed)

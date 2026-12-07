@@ -1,7 +1,7 @@
 // Top picks that all lean on the same outcome (issue 5 from ATA @ LEC): the top picks all needed a low-scoring game,
 // so one early goal sank several at once. The panel now says so when 3+ of the top picks (and 60% of them) share a lean.
 const { load, check, done } = require('./_script');
-const S = load(['topPicks', 'leanOf', 'leanFlag', 'topHtml', 'cur'], { settings: { minConf: 60 } });
+const S = load(['topPicks', 'leanOf', 'leanFlag', 'topHtml', 'cur'], { settings: { totalsHigh: false, minConf: 60 } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, ...more });
 const P = (player, market, line, pick, confidence, more = {}) => ({ player, market, line, pick, confidence, projection: 1, ...more });

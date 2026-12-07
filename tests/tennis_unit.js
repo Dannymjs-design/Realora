@@ -4,7 +4,7 @@
 // players from the same country could not be told apart at all. Now a tennis game is re-pointed so each side IS its player.
 // Shapes below are Real's own (from real responses): game.awayTeam = { key: 'USA', name: 'USA' }, awayPlayer = { displayName: 'B. Shelton' }.
 const { load, check, done } = require('./_script');
-const S = load(['playerSides', 'playerStats', 'playerLog', 'tennisSummary', 'moreReadings', 'playReadings', 'tagBets', 'sorted']);
+const S = load(['playerSides', 'playerStats', 'playerLog', 'tennisSummary', 'moreReadings', 'playReadings', 'tagBets', 'sorted'], { settings: { totalsHigh: false } });
 const USA = 312911, ESP = 152926, SHELTON = 4329433, ALCARAZ = 4329426, FRITZ = 4329440;
 const pl = (id, first, last, teamId, rank) => ({ id, sport: 'tennis', teamId, firstName: first, lastName: last, displayName: `${first[0]}. ${last}`, isMatchPlayer: true, overallRank: rank });
 const flag = (id, key, name) => ({ id, sport: 'tennis', key, name, displayName: name });

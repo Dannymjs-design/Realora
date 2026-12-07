@@ -54,7 +54,7 @@ function gmOf(next) {
   fn.urls = []; fn.kalshi = [];
   return fn;
 }
-const on = () => ({ settings: { kalshiClock: true } });
+const on = () => ({ settings: { totalsHigh: false, kalshiClock: true } });
 function setGame(S, g, names) { Object.assign(S.cur, { key: `${g.sport}:${g.id}`, sport: g.sport, watch: { id: g.id, sport: g.sport }, gameId: g.id, game: g, gameAt: NOW, data: { sport: g.sport, label: 'game', names } }); S.view.open = true; }
 const tick = (S, n = 1, step = 1000) => { for (let i = 0; i < n; i++) { S.extTick(NOW, () => true); NOW += step; } };
 const nflGame = (o = {}) => ({ id: 901, sport: 'nfl', status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 12, awayTeamScore: 10, homeTeamScore: 7, dateTime: START, awayTeam: { key: 'HBR', name: 'Gulls' }, homeTeam: { key: 'PNC', name: 'Rams' }, ...o });
@@ -188,7 +188,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'winBar', 'lbSeen'];
     const OLD_REF = '6f8f9fd'; let OLD = null; try { OLD = execFileSync('git', ['show', `${OLD_REF}:real-predictor.user.js`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
     const oldFile = OLD ? path.join(require('os').tmpdir(), `rp_${OLD_REF}_${process.pid}.user.js`) : null; if (OLD) fs.writeFileSync(oldFile, OLD);
-    const mk = (file = null) => load(WANT, { settings: { minConf: T, learn: true } }, file ? { file } : {});
+    const mk = (file = null) => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } }, file ? { file } : {});
     const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
     const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
     const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
@@ -317,7 +317,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
   // ============ 4. the report after 1.46: RMA @ ATH's shots on target in the combos ============
   {
     const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'diag', 'sgpSim', 'sgpVar'];
-    const mk = () => load(WANT, { settings: { minConf: T, learn: true } });
+    const mk = () => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } });
     const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
     const corr = (a, b) => { const n = a.length; let ma = 0, mb = 0; for (let i = 0; i < n; i++) { ma += a[i]; mb += b[i]; } ma /= n; mb /= n; let c = 0, va = 0, vb = 0; for (let i = 0; i < n; i++) { c += (a[i] - ma) * (b[i] - mb); va += (a[i] - ma) ** 2; vb += (b[i] - mb) ** 2; } return c / Math.sqrt(va * vb); };
     const mean = a => a.reduce((x, y) => x + y, 0) / a.length;

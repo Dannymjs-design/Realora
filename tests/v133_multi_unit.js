@@ -29,7 +29,7 @@ const watchOdds = g => new Proxy(g, {
 // ── the readings: the 1.32 fixtures, built the way readingSteps builds them (bets, the panel's own lines, the combos' simulation) ──────
 const NAMES0 = ['sgpPlayerOf', 'sgpBuild', 'sgpRow', 'sgpLeg', 'sgpSim', 'sgpCombo', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'fracLeftRaw', 'goalCurve', 'betRelation', 'againstRel',
   'multiBuild', 'multiLegs', 'multiLegDone', 'multiDone', 'multiSim', 'multiCopyTxt', 'settleOf', 'SGP_SURE', 'SGP_FLOOR', 'SGP_PAD', 'MULTI_LEGS', 'diag'];
-const S0 = load(NAMES0, { settings: { minConf: T, learn: true } });
+const S0 = load(NAMES0, { settings: { totalsHigh: false, minConf: T, learn: true } });
 const { FX, moment, build } = require('./_sgp_fx')(S0, T);
 const START = Math.round((realNow() + 3 * 3600e3) / 60000) * 60000;
 const readings = {};
@@ -39,7 +39,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
 (async () => {
   // ── 1. the combos across the games ────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    const X = load(NAMES0, { settings: { minConf: T, learn: true } });
+    const X = load(NAMES0, { settings: { totalsHigh: false, minConf: T, learn: true } });
     const games = ['nba', 'nhl', 'soccer', 'nfl'].map((sp, i) => ({ key: `${sp}:${100 + i}`, sport: sp, id: 100 + i, label: readings[sp].label, start: START, rec: readings[sp] }));
     const { singles, combos } = X.multiBuild(games, T);
     const all = combos.flatMap(x => x.legs);
@@ -87,7 +87,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
 
   // ── 2. how each leg finished: settled from Real's box, or reviewed ────────────────────────────────────────────────────────────────
   {
-    const X = load(NAMES0, { settings: { minConf: T, learn: true } });
+    const X = load(NAMES0, { settings: { totalsHigh: false, minConf: T, learn: true } });
     const rec = deep(readings.nba);
     const FIN = { id: 7, sport: 'nba', status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 118, homeTeamScore: 104, awayTeamId: 1, homeTeamId: 2,
       awayTeam: { id: 1, key: 'BOS', name: 'Celtics' }, homeTeam: { id: 2, key: 'DAL', name: 'Mavericks' } };
@@ -268,7 +268,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     // a list's reading is a pre-game one only
     check('a list\'s reading is the game\'s pre-game one only — never an in-game reading, nor a "First look" made in-game', S.multiRec({ pre: { at: 1 }, live: { at: 2 } })?.at === 1 && S.multiRec({ live: { at: 2 } }) === null && S.multiRec({ pre: { at: 1, live: { away: 1 } } }) === null);
     // Copy legs copies the combo tapped — or nothing once the list was rebuilt without it
-    let clip = null; const C = load(NAMES0, { settings: { minConf: T, learn: true } }, { clipboard: t => { clip = t; } });
+    let clip = null; const C = load(NAMES0, { settings: { totalsHigh: false, minConf: T, learn: true } }, { clipboard: t => { clip = t; } });
     const games = ['nba', 'nhl', 'soccer'].map((sp, i) => ({ key: `${sp}:${100 + i}`, sport: sp, id: 100 + i, label: readings[sp].label, start: START, rec: readings[sp] }));
     const cb = C.multiBuild(games, T).combos;
     check('a combo card names its combo by its legs (Copy legs), never by its place in the list', cb.length >= 2 && cb.every(x => S.multiSig(x, games) === x.legs.map(l => `${games[l.gi].key}/${l.ref}`).join(',')) && new Set(cb.map(x => S.multiSig(x, games))).size === cb.length);
@@ -289,7 +289,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
   }
   { // a failed read of the lists is never "no lists": nothing is written over them
     let fail = false;
-    const base = { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: false, together: false, model: 'claude-sonnet-5-5', open: true, pinned: true } };
+    const base = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: false, together: false, model: 'claude-sonnet-5-5', open: true, pinned: true } };
     const st = new Proxy(base, { get(t, k) { if (k === 'multi' && fail) throw new Error('storage'); return t[k]; } });
     const R = await tab({ st }), S = R.S;
     S.multiPut({ id: 'a', made: Date.now(), games: [{ key: 'nba:501', sport: 'nba', id: 501, label: 'IND @ CLE', start: START }] });
@@ -302,7 +302,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
   }
   { // a list's game keeps its combos' simulation through its review — its same-game pairs stay; without a list it is dropped as in 1.32
     for (const listed of [true, false]) {
-      const store = { settings: { minConf: T, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } };
+      const store = { settings: { totalsHigh: false, minConf: T, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } };
       const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
       const PER = [['1st', 30, 26], ['2nd', 29, 27], ['3rd', 30, 25], ['4th', 29, 26]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
       const fin = { id: 78, sport: 'nba', status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 118, homeTeamScore: 104, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'BOS', name: 'Celtics' }, homeTeam: { id: 2, key: 'DAL', name: 'Mavericks' } };

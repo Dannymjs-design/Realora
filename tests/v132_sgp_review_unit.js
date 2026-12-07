@@ -19,7 +19,7 @@ const { load, check, done } = require('./_script');
 const T = 60;
 const NAMES = ['sgpBuild', 'sgpRow', 'sgpLeg', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'onClick', 'settings', 'sgpLoad',
   'sgpShown', 'sgpLegTxt', 'gradeSgp', 'sgpTally', 'sgpReplaced', 'sgpSave', 'sgpResHtml', 'diag', 'sgpLinks', 'sgpSimFor', 'sgpVar'];
-const mkStore = () => ({ settings: { minConf: T, learn: true } });
+const mkStore = () => ({ settings: { totalsHigh: false, minConf: T, learn: true } });
 const S0 = load(NAMES, mkStore());
 const { FX, moment, build } = require('./_sgp_fx')(S0, T);
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();

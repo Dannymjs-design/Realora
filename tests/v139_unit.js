@@ -14,7 +14,7 @@
 const { load, check, done } = require('./_script');
 
 const S = load(['callOf', 'callFits', 'callTxt', 'sameFold', 'sameHtml', 'predHtml', 'onClick', 'view', 'cur', 'sorted', 'shownOf', 'topPicks', 'topHtml', 'lbBuild', 'lbHtml', '~lbLive', 'lbSeen', 'propValue', 'trackPick', 'whyNoTrack', 'ynLast', 'sgpTsWhy', 'LB_SHOW', 'CSS'],
-  { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, liveBoard: true } });
+  { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, liveBoard: true } });
 const text = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 /** The whole of the first element that starts with `open` (its divs balanced) — a fold's body, with nothing after it. */
 const block = (h, open) => { const i = h.indexOf(open); if (i < 0) return ''; const re = /<div\b|<\/div>/g; re.lastIndex = i; let d = 0, m; while ((m = re.exec(h))) { d += m[0] === '</div>' ? -1 : 1; if (!d) return h.slice(i, m.index + 6); } return h.slice(i); };

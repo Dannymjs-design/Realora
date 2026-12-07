@@ -7,7 +7,7 @@
 const { load, check, done } = require('./_script');
 
 const S = load(['numIn', 'pickLine', 'lineIn', 'propChance', 'checkProps', 'fillAlts', 'tidyProps', 'auditPred', 'diag', 'cur', 'shownOf',
-  'scoreDecided', 'dropSettled', 'pickState', 'trackPick', 'notScore', 'supportOf'], { settings: { minConf: 60 } });
+  'scoreDecided', 'dropSettled', 'pickState', 'trackPick', 'notScore', 'supportOf'], { settings: { totalsHigh: false, minConf: 60 } });
 const kinds = () => Object.values(S.diag.items || {});
 const noted = re => kinds().filter(x => re.test(x.kind));
 const clearDiag = () => { for (const k of Object.keys(S.diag.items || {})) delete S.diag.items[k]; };

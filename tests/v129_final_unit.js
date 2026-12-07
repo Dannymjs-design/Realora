@@ -153,7 +153,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
 
   // ── 3. the panel's own lines a goal settled while the reading was made: marked, hidden, back after a take-back, graded ───────────────────
   await sec("3. the panel's own lines a goal settled while the reading was made: marked, hidden, back after a take-back, graded", async () => {
-    const R = load(['readSettled', 'cur', 'cardsHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine'], { settings: { minConf: 60, learn: false } }, { ...FILE, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }) });
+    const R = load(['readSettled', 'cur', 'cardsHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine'], { settings: { totalsHigh: false, minConf: 60, learn: false } }, { ...FILE, fetch: async () => ({ status: 200, ok: true, headers: { get: () => null }, json: async () => ({}) }) });
     const BOS = { id: 1, key: 'BOS', name: 'Bruins' }, TOR = { id: 2, key: 'TOR', name: 'Maple Leafs' };
     const nhl = (a, h, period, min, sec = 0, status = 'inprogress') => ({ id: 501, sport: 'nhl', season: 2026, status, isClosed: status === 'final', awayTeamId: 1, homeTeamId: 2, awayTeam: BOS, homeTeam: TOR,
       dateTime: new Date(Date.now() - 90 * 60000).toISOString(), period, periodName: ['', '1st', '2nd', '3rd'][period], timeRemainingMinutes: min, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h });
@@ -193,9 +193,9 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } }; };
     // a reading made at 3-1 with 15:00 left; a BOS goal heard while Claude read (4-1 at 13:30) settles Claude's Over 4.5 and the panel's alt Over 4.5
     const tab = async (o = {}) => {
-      const store = {}, R = load(['readSettled', 'cur', 'view', 'cardsHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack', 'setUi(v) { ui = v; }'], store,
+      const store = { settings: { totalsHigh: false } }, R = load(['readSettled', 'cur', 'view', 'cardsHtml', 'storeGame', 'gradeGen', 'genTally', 'rsLine', 'readSettledHtml', 'topPicks', 'liveCheck', 'wrappedFetch', '~rsBack', 'setUi(v) { ui = v; }'], store,
         { ...FILE, fetch, setTimeout: fn => setTimeout(fn, 0), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, ...o });
-      Object.assign(store, { settings: { minConf: 60, learn: false, auto: false, apiKey: 'sk-ant-test' } });
+      Object.assign(store, { settings: { totalsHigh: false, minConf: 60, learn: false, auto: false, apiKey: 'sk-ant-test' } });
       await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a read: the panel can read)
       const g0 = nhl(3, 1, 3, 15, 0);
       const pred = { projected_points: { away: 3.9, home: 1.8 }, period_points: [], team_picks: [{ market: 'Total Goals', pick: 'Over 4.5', confidence: 72, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] };
@@ -258,7 +258,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
 
   // ── 4. level late in regulation: no band that states a range the game can't end in ────────────────────────────────────────────────────
   await sec("4. level late in regulation: no band that states a range the game can't end in", async () => {
-    const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } }, FILE);
+    const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { totalsHigh: false, minConf: 60 } }, FILE);
     const T = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
     const lines = (sport, names, S0, proj, picks, g, per) => {
       const fr = +S.fracLeftRaw(S0, sport).toFixed(4);
@@ -309,7 +309,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     // round 3: between redraws tickCalm narrows the band with the clock — the band a redraw let through went on to "likely BOS 0" (2-2),
     // "likely 4" (2-2, a 5th goal certain), NBA "likely CLE 0" until the next live check. Run the script's own tickCalm on the card
     // trackHtml draws (stand-in nodes from its data): wherever a band shows, a redraw at that clock shows one too; past that it is hidden
-    const C = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'cur', 'tickCalm'], { settings: { minConf: 60 } }, FILE);
+    const C = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'cur', 'tickCalm'], { settings: { totalsHigh: false, minConf: 60 } }, FILE);
     const sty = () => { const m = new Map(); return { display: '', setProperty: (k, v) => m.set(k, v), getPropertyValue: k => m.get(k) || '' }; };
     const card = html => { const g = /<span class="lg"([^>]*)>/.exec(html); if (!g) return null;
       const ds = {}; for (const [, k, v] of g[1].matchAll(/data-([a-z]+)="([^"]*)"/g)) ds[k] = v.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
@@ -348,7 +348,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const G = (sport, a, h, per, pn, m, s) => ({ id: 5, sport, status: 'inprogress', period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' });
     const NF2 = { a: ['KC', 'Kansas City', 'Chiefs'], h: ['BUF', 'Buffalo', 'Bills'] }, perF4 = [{ label: '1st', awayTeamScore: 7, homeTeamScore: 3 }, { label: '2nd', awayTeamScore: 3, homeTeamScore: 7 }, { label: '3rd', awayTeamScore: 7, homeTeamScore: 7 }, { label: '4th', awayTeamScore: 3, homeTeamScore: 3 }];
     const picks = () => [T('Total Points', 'Over 47.5', 62), T('Spread', 'BUF -2.5', 61, 'BUF'), T('BUF Team Total', 'Over 24.5', 60, 'BUF'), T('Moneyline', 'BUF', 63, 'BUF'), T('Spread', 'KC +3.5', 61, 'KC')];
-    const tabOf = () => load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'cur', 'lvlMemo', 'lvlTickMemo'], { settings: { minConf: 60 } }, FILE);
+    const tabOf = () => load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'cur', 'lvlMemo', 'lvlTickMemo'], { settings: { totalsHigh: false, minConf: 60 } }, FILE);
     const setUp = C => { const rec = { at: Date.now() - 3 * 3600e3, kind: 'pre', sport: 'nfl', label: 'x', names: NF2, pred: { projected_points: { away: 24, home: 25 }, team_picks: picks(), player_props: [] } }, k0 = G('nfl', 0, 0, 1, '1st', 15, 0);
       Object.assign(C.cur, { sport: 'nfl', key: 'nfl:5', game: k0, gameAt: Date.now(), liveBox: null, livePeriods: [], liveTeamBox: null, data: rec, preds: { pre: rec, live: null, half: null, live2: null } });
       C.tagBets(rec.pred, NF2, 'nfl'); C.stampLive0(rec.pred, rec, { ...k0, fracKnown: 1 }, null); return rec; };
@@ -401,7 +401,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
 
   // ── 6–7. keyed(): club codes, Real's nickname ─────────────────────────────────────────────────────────────────────────────────────────
   await sec("6–7. keyed(): club codes, Real's nickname", async () => {
-    const S = load(['keyed', 'ky', 'brief'], { settings: { minConf: 60 } }, FILE);
+    const S = load(['keyed', 'ky', 'brief'], { settings: { totalsHigh: false, minConf: 60 } }, FILE);
     const namesFrom = (sport, A, H) => {
       const game = { id: 5, sport, status: 'scheduled', awayTeamId: 10, homeTeamId: 20, awayTeam: { key: A.key, name: A.short || A.name }, homeTeam: { key: H.key, name: H.short || H.name }, dateTime: new Date(Date.now() + 3600e3).toISOString(), awayTeamScore: 0, homeTeamScore: 0 };
       const d = { game, teamIds: [10, 20], teamData: [null, null, { team: { id: 10, key: A.key, name: A.name, city: A.city } }, null, null, { team: { id: 20, key: H.key, name: H.name, city: H.city } }], extra: { pastTalk: {} }, players: { players: [] }, posts: { posts: [] }, postComments: [], deep: {}, feeds: [], key: [], polls: [] };
@@ -441,7 +441,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
 
   // ── 8. the folded list: one line once ───────────────────────────────────────────────────────────────────────────────────────────────
   await sec('8. the folded list: one line once', async () => {
-    const S = load(['sorted', 'foldedHtml', 'tagBets', 'cur'], { settings: { minConf: 60 } }, FILE);
+    const S = load(['sorted', 'foldedHtml', 'tagBets', 'cur'], { settings: { totalsHigh: false, minConf: 60 } }, FILE);
     const names = { a: ['BOS', 'Boston Celtics', 'Boston', 'Celtics'], h: ['DAL', 'Dallas Mavericks', 'Dallas', 'Mavericks'] }; // (the BOS @ DAL screenshot — fold_unit.js's fixture)
     const T = (market, pick, confidence, team, more = {}) => ({ market, pick, confidence, team, counts: 'score', ...more });
     const pred = S.tagBets({ projected_points: { away: 108.5, home: 104.4 }, team_picks: [T('Spread', 'Boston Celtics +6.5', 84, 'BOS', { alt_pick: 'BOS +9.5', alt_confidence: 90 }), T('Spread', 'DAL +8.5', 74, 'DAL'),
@@ -466,7 +466,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       const ordered = R.clockObs.every((x, i, a) => !i || x.at > a[i - 1].at); skew += 25000; const e = R.clockNow(); skew += 15000; const e2 = R.clockNow(); skew = s0;
       check('9. round 6: the clock read\'s sighting is noted once, in order, when the panel is drawn after it; Real\'s clock shown stopped at 3:00 three reads running holds 25 s and 40 s later (stopped, never creeping)',
         R.clockObs.length === 3 && ordered && e && e.left === 180 && e.stopped && e2 && e2.left === 180 && e2.stopped, { n: R.clockObs.length, ordered, at25: e && { left: e.left, stopped: e.stopped }, at40: e2 && { left: e2.left, stopped: e2.stopped } }); }
-    const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } }, FILE);
+    const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { totalsHigh: false, minConf: 60 } }, FILE);
     const T = (market, pick, confidence, team = 'game') => ({ market, pick, confidence, team, counts: 'score', reason: 'r', against: 'a' });
     const G = (sport, a, h, per, pn, m, s) => ({ id: 5, sport, status: 'inprogress', period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, seasonType: 'regular' });
     const run = (sport, names, S0, proj, picks, g, per) => {
@@ -497,7 +497,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const NB = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, perB = [{ label: '1st', awayTeamScore: 26, homeTeamScore: 27 }, { label: '2nd', awayTeamScore: 27, homeTeamScore: 26 }, { label: '3rd', awayTeamScore: 27, homeTeamScore: 27 }, { label: '4th', awayTeamScore: 20, homeTeamScore: 20 }];
     const PK = { whole: T('Moneyline', 'CLE', 63, 'CLE'), rest: T('Rest of the Game Moneyline', 'CLE', 63, 'CLE'), wholeT: T('Total Points', 'Over 207.5', 62), restT: T('Rest of the Game Total Points', 'Over 5.5', 62) };
     const draw = (kinds, S0, g) => { // (a fresh script each time: lvlTickMemo starts empty)
-      const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { minConf: 60 } }, FILE), fr = +S.fracLeftRaw(S0, 'nba').toFixed(4);
+      const S = load(['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'], { settings: { totalsHigh: false, minConf: 60 } }, FILE), fr = +S.fracLeftRaw(S0, 'nba').toFixed(4);
       const rec = { at: Date.now() - 600e3, kind: 'live', sport: 'nba', label: 'x', names: NB, frac: fr, fracRaw: fr, live: { away: S0.awayTeamScore, home: S0.homeTeamScore, period: S0.periodName, pnum: S0.period }, pred: { projected_points: { away: 106, home: 108 }, period_points: [], team_picks: kinds.map(k => ({ ...PK[k] })), player_props: [] } };
       Object.assign(S.cur, { sport: 'nba', key: 'nba:7', game: S0, gameAt: Date.now(), liveBox: null, livePeriods: perB, liveTeamBox: null, data: rec, preds: { pre: null, live: rec, half: null, live2: null } });
       S.tagBets(rec.pred, NB, 'nba'); S.stampLive0(rec.pred, rec, S0, null);

@@ -24,7 +24,8 @@ const deep = x => JSON.parse(JSON.stringify(x));
     const rec = b.saved, shown = new Set();
     for (const [list, isProp, pre] of [[rec.pred.team_picks, false, 'T'], [rec.pred.player_props, true, 'P']]) { const Q = X.sorted(list, T); for (const row of Q.show) { const t = Q.from.get(row) || row, i = list.indexOf(t); shown.add(`${pre}${i + 1}`); } }
     for (const [list, isProp, pre] of [[rec.gen?.team || [], false, 'gT'], [rec.gen?.props || [], true, 'gP']]) { const { S: Q, items } = X.genView(list, isProp, () => true, T); for (const row of Q.show) { const t2 = Q.from.get(row) || row, it = items.find(x => x.t2 === t2), i = list.indexOf(it ? it.t : t2); shown.add(`${pre}${i + 1}`); } }
-    const bad = b.out.ok.filter(r => { const base = r.replace(/A$/, ''), x = X.sgpRow(rec, r); return !shown.has(base) || !x || (r.endsWith('A') ? +x[2].alt_confidence : +x[2].confidence) < T; });
+    const nearOk = r => /const SGP_NEAR = /.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && b.out.leg[r] && +b.out.leg[r].c < T && +b.out.leg[r].c >= T - 6; // (1.57: a line just under your bar is a leg for a combo the bar's lines can't make — v157_unit holds where it may go)
+    const bad = b.out.ok.filter(r => { if (nearOk(r)) return false; const base = r.replace(/A$/, ''), x = X.sgpRow(rec, r); return !shown.has(base) || !x || (r.endsWith('A') ? +x[2].alt_confidence : +x[2].confidence) < T; });
     check(`${sport}: every leg is a line of a row the panel shows (Claude's or its own), at your bar`, b.out.ok.length >= 2 && !bad.length, bad);
     check(`${sport}: no leg at 95%+ among the suggestions, every suggestion at the bar with lift ≥ 1 (else "under" from 35%), one line a bet, never two that can't both win`, b.out.list.every(x => {
       const cs = x.legs.map(r => b.out.leg[r].c), legs = x.legs.map(r => X.sgpLeg(...X.sgpRow(rec, r).slice(0, 2), rec)), qs = new Set(legs.map(l => l && l.q));
@@ -85,7 +86,8 @@ const deep = x => JSON.parse(JSON.stringify(x));
       const v50 = /Also in basketball \(1\.50\)/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/Also in basketball \(1\.50\)/.test(base); // (1.50 adds its readings to READING_SYSTEM's sport bullets)
       const v46 = /- NEAR LINES: /.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/- NEAR LINES: /.test(base);
       const v52 = /goes in a clause of its own starting "but"/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/goes in a clause of its own starting "but"/.test(base); // (1.52 asks the picks step to put a point against its pick in a clause of its own — the panel colours it)
-      const keys = [...(v40 || v46 || v52 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) && !v44 && !v50 ? ['READING_SYSTEM'] : [])];
+      const v57 = /- TOTALS: an over \/ under on a total/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/- TOTALS: an over \/ under on a total/.test(base); // (1.57 tells the picks step a total shows only at 85%+)
+      const keys = [...(v40 || v46 || v52 || v57 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) && !v44 && !v50 ? ['READING_SYSTEM'] : [])];
       check(`the prompts and their schemas are byte for byte main's (${keys.join(', ')})`, keys.every(same), keys.filter(k => !same(k)));
     }
   }

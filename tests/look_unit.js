@@ -8,7 +8,7 @@ const V152 = /function dataRisk\(/.test(require('fs').readFileSync(require('path
 // to end, the clock and projection in a span a frame loop runs between reads (nothing ticks here: no requestAnimationFrame) — still no %.
 const { load, check, done } = require('./_script');
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
-const S = load(['predHtml', 'recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view', 'liveTone', 'confClass', 'gradeOf', 'slippedOf', 'liveOf', 'sorted'], { settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
+const S = load(['predHtml', 'recordHtml', 'diagHtml', 'settingsHtml', 'headHtml', 'CSS', 'cur', 'view', 'liveTone', 'confClass', 'gradeOf', 'slippedOf', 'liveOf', 'sorted'], { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3 } });
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
 const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a', ...more });
 const rec = { at: Date.now() - 20 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null, model: 'claude-sonnet-5-5', cost: 0.1,
@@ -86,7 +86,7 @@ check('every tab draws cleanly', true);
 const acts = h => [...new Set([...h.matchAll(/data-act="(\w+)"/g)].map(m => m[1]))].sort().join(',');
 check('reading view: Refresh, track record, problem log and settings are all still there (and each pick\'s risk fold)', acts(pre) === 'diag,record,refresh,risk,same,settings', acts(pre)); // (1.39: and the same call's fold)
 check('track record, problem log and settings keep their buttons', acts(S.recordHtml()) === 'closeRecord' && acts(S.diagHtml()) === 'closeDiag,diagClear,diagCopy' && acts(S.settingsHtml()) === 'closeSettings' && ['apiKey', 'model', 'auto', 'learn', 'minConf', 'dailyBudget'].every(k => S.settingsHtml().includes(`data-set="${k}"`)));
-check('…and once there is a learner record, 📈 adds "Copy the learner" (1.28)', acts(load(['recordHtml'], { settings: { minConf: 60, learn: true }, 'learn:nba': { games: 3, rec: { spread: { w: 2, l: 1 } }, calib: {}, shown: { w: 2, l: 1 } } }).recordHtml()) === 'closeRecord,learnCopy');
+check('…and once there is a learner record, 📈 adds "Copy the learner" (1.28)', acts(load(['recordHtml'], { settings: { totalsHigh: false, minConf: 60, learn: true }, 'learn:nba': { games: 3, rec: { spread: { w: 2, l: 1 } }, calib: {}, shown: { w: 2, l: 1 } } }).recordHtml()) === 'closeRecord,learnCopy');
 check('the header has no pin (1.51: the panel always stays on screen)', !/data-act="pin"/.test(S.headHtml()) && !/📌/.test(S.headHtml()));
 { const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').split('\n'), kept = src.filter(l => l.includes('/* field keys'));
   check('no keyboard shortcuts anywhere — 1.30: one marked line keeps the panel\'s own fields\' keys from Real\'s page, and only stops them going further (no key read, nothing prevented)',
