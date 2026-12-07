@@ -53,7 +53,7 @@
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk)$/.test(k) ? 'problem log'
-      : /^sgp:/.test(k) ? 'combos' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^scard$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
+      : /^sgp:/.test(k) ? 'combos' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -11347,13 +11347,13 @@ Answer with the JSON object described by the response format.`;
   }
   /** The Results tab's lines for a reading's combos. */
   function sgpResHtml(x, r) {
-    if (!r?.sgp) return '';
+    if (!r?.sgp && !(r?.slim && x)) return ''; // (review: a slimmed reading has let go of its combos, not of their record)
     if (!x) return r.graded ? '<div class="why dim" style="margin-top:8px">Combos: not graded — reviewed by an older version of the panel.</div>' : '';
     const wl = t => `${t.w}-${t.l}${t.r ? ` (${t.r} reduced)` : ''}`, made = (x.rows || []).filter(z => (z.w === 'best' || z.w === 'together') && (z.done === 'won' || z.done === 'lost') && Number.isFinite(+z.c)).map(z => `${Math.round(z.c)}%`);
     const dh = demonHits(x.demon), dmDone = (x.rows || []).some(z => (z.w === 'demon' || z.dm) && z.done && z.done !== 'open'); // (1.40: a demon slip's hits only — never its misses; a tally before 1.36 has none)
     if (!(x.sug.w + x.sug.l + x.sug.r + x.under.w + x.under.l + x.mine.w + x.mine.l + x.mine.r + dh) && !dmDone) return '';
     const mk = { won: '✓', lost: '✗', push: '=', void: '–', reduced: '=', open: '·' }, head = { best: 'Best', together: 'Moves together most', under: 'Under your bar', mine: 'Yours', demon: 'Demon' };
-    const rows = (x.rows || []).map(z => `<div class="row${z.done === 'won' ? ' s-won' : z.done === 'lost' ? ' s-lost' : z.done === 'reduced' ? ' s-mid' : ''}"><div class="pick"><span class="lbl">${SGP_MARK[z.done] || ''}<span class="dim">${esc(head[z.w] || z.w)}${z.dm ? ' · demon' : ''}${(z.refs || []).length ? ` · ${z.refs.length} legs` : ''}${z.w === 'demon' || z.dm ? ' · not in the record' : ''}</span><span>${(z.refs || []).map((ref, i) => `${esc(z.txt?.[i] ?? sgpLegTxt(r, ref))} ${mk[z.legs?.[i]] || '·'}`).join(' · ')}</span></span>${Number.isFinite(+z.c) ? `<span class="conf ${confClass(+z.c)}">${Math.round(z.c)}%</span>` : ''}</div></div>`).join('');
+    const rows = (x.rows || []).map(z => `<div class="row${z.done === 'won' ? ' s-won' : z.done === 'lost' ? ' s-lost' : z.done === 'reduced' ? ' s-mid' : ''}"><div class="pick"><span class="lbl">${SGP_MARK[z.done] || ''}<span class="dim">${esc(head[z.w] || z.w)}${z.dm ? ' · demon' : ''}${(z.refs || []).length ? ` · ${z.refs.length} legs` : ''}${z.w === 'demon' || z.dm ? ' · not in the record' : ''}</span><span>${(z.refs || []).map((ref, i) => `${esc(z.txt?.[i] ?? (r.slim && /^g[TP]\d/.test(String(ref)) ? 'one of the panel\'s own lines' : sgpLegTxt(r, ref)))} ${mk[z.legs?.[i]] || '·'}`).join(' · ')}</span></span>${Number.isFinite(+z.c) ? `<span class="conf ${confClass(+z.c)}">${Math.round(z.c)}%</span>` : ''}</div></div>`).join('');
     return `<div class="why" style="margin-top:8px"><b>Same-game combos: the panel's ${wl(x.sug)}</b> at your bar${made.length ? ` (made at ${made.join(', ')})` : ''}${x.under.w + x.under.l ? ` · under the bar ${wl(x.under)}` : ''}${x.mine.w + x.mine.l + x.mine.r ? ` · yours ${wl(x.mine)}` : ''}${dh ? ` · demon slips: ${dh} hit (misses not counted)` : ''} <span class="dim">— combos of this reading's legs, graded by the script on Real's final box; never a price</span></div>${rows}`;
   }
   /** The script's range checks of one kind of reading (pre / live), all stats together → { n, in, below, above }. */
@@ -11416,7 +11416,7 @@ Answer with the JSON object described by the response format.`;
       r[p.result === 'win' ? 'w' : p.result === 'loss' ? 'l' : 'p']++;
       if (p.result === 'push') continue;
       const won = p.result === 'win';
-      if (Number.isFinite(x.conf) && x.conf >= 50) { r.s = (+r.s || 0) + x.conf; r.sn = (+r.sn || 0) + 1; } // (1.58: what this market's picks said, for 📈)
+      if (Number.isFinite(x.conf) && x.conf >= 50) { r.s = (+r.s || 0) + x.conf; r.sn = (+r.sn || 0) + 1; if (won) r.sw = (+r.sw || 0) + 1; } // (1.58: what this market's picks said, for 📈 — and how many of THOSE won: a long record's lifetime rate is not held against a handful of new picks)
       calibNote(L, x, won, kd, calSeen);
       // what the panel actually showed: main lines at the bar or above, and safer lines that stood in for a coin flip
       const wasShown = it ? (ref.kind === 'team' || ref.kind === 'prop') && onPanel.has(rowKey(it, isAlt, ref.kind)) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
@@ -11984,7 +11984,8 @@ Answer with the JSON object described by the response format.`;
     const out = []; if (!S) return out;
     const vs = Object.entries(S.v || {}).filter(([, t]) => t[sp]).sort((a, b) => scVerNum(a[0]) - scVerNum(b[0])), ws = Object.entries(S.w || {}).filter(([, t]) => t[sp]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     if (vs.length >= 2) { const last = vs[vs.length - 1], x = scWorse(last[1][sp], scSum(vs.slice(0, -1).map(e => e[1][sp]))); if (x) out.push(`Since version ${last[0]} the picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% before it (${x.n0}) — more than chance would explain`); }
-    if (ws.length >= 4) { const x = scWorse(scSum(ws.slice(-2).map(e => e[1][sp])), scSum(ws.slice(0, -2).slice(-8).map(e => e[1][sp]))); if (x) out.push(`The last two weeks' picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% in the weeks before (${x.n0}) — more than chance would explain`); }
+    const recent = ws.length ? Date.now() - Date.parse(`${ws[ws.length - 1][0]}T12:00:00`) < 21 * 864e5 : false; // (review: a sport out of season kept its last two weeks' warning for months)
+    if (ws.length >= 4 && recent) { const x = scWorse(scSum(ws.slice(-2).map(e => e[1][sp])), scSum(ws.slice(0, -2).slice(-8).map(e => e[1][sp]))); if (x) out.push(`The last two weeks' picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% in the weeks before (${x.n0}) — more than chance would explain`); }
     return out;
   }
   /** 📈's "over time" block for a sport (HTML; '' until two weeks or two versions have picks). */
@@ -12664,7 +12665,7 @@ Answer with the JSON object described by the response format.`;
     .badge2.op2b { background: rgba(255,145,66,.16); color: #ffc79e; border: 1px solid rgba(255,145,66,.4); }
     .mbc { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--mute); font: inherit; font-size: 12px; line-height: 1; cursor: pointer; } .mbc:hover { color: var(--txt); border-color: var(--mid); } .mbc.on { color: var(--mid); border-color: rgba(244,192,68,.55); }
     .mbbox { border: 1px solid rgba(244,192,68,.3); border-radius: 10px; padding: 6px 8px; margin: 0 0 8px; background: rgba(244,192,68,.05); } .mbh { font-size: 11.5px; margin-bottom: 3px; } .mbr { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0; } .mbr .mbs { color: var(--mid); flex: none; } .mbr .mbt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mbr .sp { flex: 1; } .mbr.lost .mbt { color: var(--dim); } .mbx { flex: none; background: none; border: 0; color: var(--mute); font: inherit; font-size: 13px; cursor: pointer; padding: 0 3px; } .badge2.mbo { background: rgba(255,107,94,.16); color: #ffb0a8; border: 1px solid rgba(255,107,94,.4); }
-    .lrbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px 2px; margin: 6px 0; background: var(--card); } .lrf { display: block; font-size: 11.5px; color: var(--dim); } .lrf input { margin: 3px 0 8px; font-size: 11.5px; }
+    .lrbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px 2px; margin: 6px 0; background: var(--card); } .lrf { display: block; font-size: 11.5px; color: var(--dim); } .lrf input, .lrf textarea { margin: 3px 0 8px; font-size: 11.5px; } .lrf textarea { display: block; width: 100%; height: 24px; resize: none; }
     .warn.news .btn { margin-left: 6px; padding: 2px 8px; font-size: 11px; } .badge2.newsb { background: var(--card2); color: var(--dim); border: 1px solid var(--line); } .badge2.newsb.hard { background: rgba(244,192,68,.18); color: #f2d58a; border-color: rgba(244,192,68,.4); }
     .warn b { color: var(--mid); font-weight: 650; } .warn ul { margin: 4px 0 4px; padding: 0; list-style: none; } .warn li { display: flex; gap: 8px; margin: 2px 0; color: var(--txt); } .warn li span { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--bad); font-weight: 650; } .warn li.more { color: var(--dim); }
     .lnk { background: none; border: 0; padding: 0; font: inherit; color: var(--acc); cursor: pointer; } .lnk:hover { text-decoration: underline; }
@@ -17976,6 +17977,7 @@ Answer with the JSON object described by the response format.`;
       const F = (L.f[f] ||= { n: 0, s: 0, w: 0, b: {} }), b = (F.b[L2_BAND(c)] ||= { n: 0, s: 0, w: 0 });
       F.n++; F.s += +c; F.w += won ? 1 : 0; b.n++; b.s += +c; b.w += won ? 1 : 0; F.at = Date.now(); any = true;
       if (ck && !gSeen.has(f)) { gSeen.add(f); F.g = (+F.g || 0) + 1; } // (1.58: the games it was checked in — a live chance corrects only from LC_GAMES of them)
+      if (ck && !gSeen.has(`${f}|${L2_BAND(c)}`)) { gSeen.add(`${f}|${L2_BAND(c)}`); b.g = (+b.g || 0) + 1; } // (review: …and the band that corrects it must itself come from that many games — twelve lines of one game lose together)
     }
     return any ? l2Put(sport, L) : false;
   }
@@ -17986,6 +17988,7 @@ Answer with the JSON object described by the response format.`;
     const F = l2Get(sport).f[f]; if (!F) return 0;
     if (/^live:/.test(f) && (+F.g || 0) < LC_GAMES) return 0; // (1.58: one game's lines win or lose together — a live chance is corrected from several games)
     const b = F.b?.[L2_BAND(c)], use = b && b.n >= L2_MIN ? b : !own && F.n >= 30 ? F : null; if (!use) return 0;
+    if (/^live:/.test(f) && (+use.g || 0) < LC_GAMES) return 0;
     const gap = (use.w / use.n) * 100 - use.s / use.n;
     return Math.max(-L2_MAX, Math.min(L2_MAX, (gap * use.n) / (use.n + L2_K)));
   }
@@ -18029,7 +18032,9 @@ Answer with the JSON object described by the response format.`;
   let lcTickAt = 0, lcPruned = false;
   function lcTick() {
     const now = Date.now(); if (now - lcTickAt < 20000) return; lcTickAt = now;
-    if (!lcPruned) { lcPruned = true; try { for (const k of (GM_listValues() || []).filter(x => /^livec:/.test(x))) { const v = gv(k, null); if (!v || !(now - (+v.at || 0) < LC_DAYS * 864e5)) GM_deleteValue(k); } } catch { /* next tab */ } }
+    if (!lcPruned) { lcPruned = true; try { for (const k of (GM_listValues() || []).filter(x => /^livec:/.test(x))) { const r = gvTry(k); if (!r.ok) continue; const v = r.v; if (v && now - (+v.at || 0) < LC_DAYS * 864e5) continue;
+        const m = /^livec:([a-z0-9]+):(.+)$/.exec(k); if (v && m) { try { lcResolve(m[1], m[2], null, true); } catch { /* let go below */ } } // (what is known by now is filed before it is let go)
+        try { GM_deleteValue(k); } catch { /* next tab */ } } } catch { /* next tab */ } }
     const g = cur.game, sport = cur.sport; if (!g || !sport || !cur.preds || pausedFor() > 0 || staleFor() > 0) return;
     const e = lcElapsed(g, sport); if (e == null) return;
     const due = LC_CPS.filter(([at]) => e >= at && e < at + LC_WIN); if (!due.length) return;
@@ -18054,9 +18059,9 @@ Answer with the JSON object described by the response format.`;
     return out;
   }
   /** A game's readings are settled for good or reviewed: file every chance kept for it against how its line ended — once a game. */
-  function lcResolve(sport, id, P = null) {
+  function lcResolve(sport, id, P = null, force = false) {
     try {
-      const key = lcKey(sport, id), r0 = gvTry(key); if (!r0.ok || !r0.v || !r0.v.c) return false;
+      const key = lcKey(sport, id), r0 = gvTry(key), ck = `lc|${sport}|${id}`; if (!r0.ok || !r0.v || !r0.v.c) return false;
       P ||= loadPreds(cacheKey(sport, id));
       const res = new Map(); let pending = false; // "at|ref" → won?
       const need = new Set(Object.values(r0.v.c).flat().map(x => +x[0]));
@@ -18069,11 +18074,15 @@ Answer with the JSON object described by the response format.`;
         if (S) { for (const p of S.picks || []) if (p.done === 'won' || p.done === 'lost') put(p.ref, p.done === 'won'); for (const [ref, d] of Object.entries(S.lines || {})) if (d === 'won' || d === 'lost') put(ref, d === 'won'); }
         if (G) for (const p of G.picks || []) if (!p.disputed && (p.result === 'win' || p.result === 'loss')) put(p.ref, p.result === 'win'); // (the box's own settlement first; the review's for what the box can't tell)
       }
-      if (pending) return false; // (a reading of the game still waits for Real's numbers to settle)
-      const notes = [];
-      for (const [f, rows] of Object.entries(r0.v.c)) for (const [at, ref, pct] of rows || []) { const w = res.get(`${+at}|${ref}`); if (typeof w === 'boolean') notes.push([f, +pct, w]); }
-      const ok = notes.length ? l2Batch(sport, notes, `lc|${sport}|${id}`) : true;
-      try { GM_deleteValue(key); } catch { /* pruned later */ }
+      if (pending && !force) return false; // (a reading of the game still waits for Real's numbers to settle)
+      const notes = []; let open = 0;
+      for (const [f, rows] of Object.entries(r0.v.c)) for (const [at, ref, pct] of rows || []) { const w = res.get(`${+at}|${ref}`); if (typeof w === 'boolean') notes.push([f, +pct, w]); else open++; }
+      // (review: the box settles first and the review comes later — filing at the box's settlement dropped every line only the review can
+      // grade. While a line is open and a reading of the game is still to be reviewed, wait for it; the clean-up files what is known)
+      if (open && !force && Object.values(P || {}).some(x => x && need.has(+x.at) && !x.graded)) return false;
+      const ok = notes.length ? l2Batch(sport, notes, ck) : true;
+      let counted = ok; if (!ok) { const r2 = gvTry(`learn2:${sport}`); counted = r2.ok && isRec(r2.v) && isRec(r2.v.counted) && r2.v.counted[ck] != null; } // (review: kept when the second learner couldn't be read or written — filed on the next round)
+      if (counted) { try { GM_deleteValue(key); } catch { /* pruned later */ } }
       return ok;
     } catch { return false; }
   }
@@ -21848,7 +21857,7 @@ Answer with the JSON object described by the response format.`;
       const list = kindR === 'team' ? r.pred.team_picks : kindR === 'prop' ? r.pred.player_props : null;
       const shown = it ? (list ? on.has(`${x.isAlt ? 'alt' : 'main'}:${list.indexOf(it)}:${kindR === 'team' ? 'T' : 'P'}`) : false) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
       const flag = x.script ? 's' : it && it.own === 'carry' ? 'c' : it && it.own === 'winner' && !x.isAlt ? 'w' : it && it.gen ? 'g' : '';
-      picks.push([String(p.ref || '').slice(0, 8), String(x.base || x.type || '').slice(0, 40), fin, num(x.conf), !x.isAlt && it ? num(it.against_own) : null, p.result === 'win' ? 1 : 0, shown ? 1 : 0, flag]);
+      picks.push([/^[A-Za-z]{1,3}\d{0,3}A?$/.test(String(p.ref || '')) ? String(p.ref) : '', String(x.base || x.type || '').slice(0, 40), fin, num(x.conf), !x.isAlt && it ? num(it.against_own) : null, p.result === 'win' ? 1 : 0, shown ? 1 : 0, flag]);
     }
     if (!picks.length) return null;
     return { k: `${m[1]}:${m[2]}${m[3] || ''}`, sp: m[1], kd: m[3] ? m[3].slice(1) : 'pre', lv: r.live ? 1 : 0, at: +r.at || 0, ga: +G.at || 0, st: Date.parse(r.start || '') || 0, ver: String(r.ver || '').slice(0, 12), bar,
@@ -21878,7 +21887,8 @@ Answer with the JSON object described by the response format.`;
    * saved reviews (the daily walk, brought forward). "Save as a file" downloads the same text (learnerFile); 📈 says when the last
    * file was saved and how much has been graded since. The copy holds the learner only — never a setting, a key, or anything of
    * Real's; what is put back is checked as data (plain values, a size limit, no key that could reach an object's prototype). */
-  const LR_MAX = 12e6, LR_FILE = 'learnFile', LR_NUDGE_DAYS = 14, LR_NUDGE_GAMES = 25;
+  const LR_MAX = 12e6, LR_REC_MAX = 2e6, LR_FILE = 'learnFile', LR_NUDGE_DAYS = 14, LR_NUDGE_GAMES = 25;
+  const LR_SPORTS = new Set(['nba', 'wnba', 'ncaam', 'ncaaw', 'nfl', 'ncaaf', 'nhl', 'mlb', 'ncaabb', 'soccer', 'tennis', 'ufc', 'golf']);
   const lrClean = (v, depth = 0) => { if (depth > 12) return null; if (Array.isArray(v)) return v.map(x => lrClean(x, depth + 1)); if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) { if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue; o[k] = lrClean(x, depth + 1); } return o; } return typeof v === 'string' || typeof v === 'boolean' || v === null || (typeof v === 'number' && Number.isFinite(v)) ? v : null; };
   const lrGames = () => { let n = 0; try { for (const k of (GM_listValues() || []).filter(x => /^learn:[a-z0-9]+$/.test(x))) { const r = gvTry(k); if (r.ok && isRec(r.v)) n += +r.v.games || 0; } } catch { /* 0 */ } return n; };
   /** Puts a copy of the learner back → { ok, msg, rows: [[sport, 'back' | 'kept' | 'unread' | 'bad', inCopy, stored]] }. */
@@ -21889,9 +21899,11 @@ Answer with the JSON object described by the response format.`;
     if (!isRec(j) || j.realPredictorLearner !== 1 || !isRec(j.learn)) return { ok: false, msg: 'That isn\'t a copy of the learner (the text "Copy the learner" makes, or the file "Save as a file" saves) — nothing was changed.', rows: [] };
     const rows = [];
     for (const [sport, raw] of Object.entries(j.learn)) {
-      if (!/^[a-z0-9]{2,12}$/.test(sport)) continue;
-      const L = lrClean(raw), nIn = isRec(L) ? Math.floor(+L.games || 0) : 0;
-      if (!isRec(L) || !(nIn > 0) || (L.rec != null && !isRec(L.rec)) || (L.calib != null && !isRec(L.calib))) { rows.push([sport, 'bad', nIn, 0]); continue; }
+      if (!/^[a-z0-9]{2,12}$/.test(sport) || !LR_SPORTS.has(sport)) continue; // (review: only a sport the panel reads — never a record under another name)
+      const L = lrClean(raw), nIn = isRec(L) && typeof L.games === 'number' ? Math.floor(L.games) : 0; let size = 0; try { size = JSON.stringify(L).length; } catch { size = Infinity; }
+      // (review: a record, not a number — its tally by market must be there and account for its games; and no one record larger than any real one)
+      const tally = isRec(L) && isRec(L.rec) ? Object.values(L.rec).reduce((a, r) => a + (isRec(r) ? (+r.w || 0) + (+r.l || 0) + (+r.p || 0) : 0), 0) : 0;
+      if (!isRec(L) || !(nIn > 0) || nIn > 1e5 || !isRec(L.rec) || tally < 1 || nIn > tally * 4 + 20 || (L.calib != null && !isRec(L.calib)) || size > LR_REC_MAX) { rows.push([sport, 'bad', nIn, 0]); continue; }
       const st = learnStored(sport), mine = st.ok ? +st.L.games || 0 : 0;
       if (!st.ok) { rows.push([sport, 'unread', nIn, 0]); continue; }
       if (mine >= nIn) { rows.push([sport, 'kept', nIn, mine]); continue; }
@@ -21927,7 +21939,7 @@ Answer with the JSON object described by the response format.`;
   /** 📈's "put back" row: the file chosen or the copied text pasted — read the moment it is there (no button to press after). */
   function lrHtml() {
     const m = view.lrMsg && Date.now() - view.lrMsg.at < 120000 ? view.lrMsg : null;
-    return `${lrLine()}${view.lrOpen ? `<div class="lrbox"><div class="why"><b>Put the learner back from a copy</b> <span class="dim">— a sport's record is put back only where the copy holds more graded readings than this browser does; nothing else is touched.</span></div><label class="lrf">Choose the saved file <input type="file" accept=".json,.txt,application/json,text/plain" data-lr="file"></label><label class="lrf">…or paste the copied text here <input type="text" data-lr="txt" placeholder='{"realPredictorLearner":1,…' autocomplete="off" spellcheck="false"></label></div>` : ''}${m ? `<div class="${m.ok ? 'why' : 'warn'}">${esc(m.msg)}</div>` : ''}`;
+    return `${lrLine()}${view.lrOpen ? `<div class="lrbox"><div class="why"><b>Put the learner back from a copy</b> <span class="dim">— a sport's record is put back only where the copy holds more graded readings than this browser does; nothing else is touched.</span></div><label class="lrf">Choose the saved file <input type="file" accept=".json,.txt,application/json,text/plain" data-lr="file"></label><label class="lrf">…or paste the copied text here <textarea rows="1" data-lr="txt" placeholder='{"realPredictorLearner":1,…' autocomplete="off" spellcheck="false"></textarea></label></div>` : ''}${m ? `<div class="${m.ok ? 'why' : 'warn'}">${esc(m.msg)}</div>` : ''}`;
   }
   /** The learner's saved file chosen: read here in the browser, sent nowhere. */
   function lrFile(el) {
@@ -21941,7 +21953,7 @@ Answer with the JSON object described by the response format.`;
    *  from 5 picks with one on record), else — a record from before 1.58 — when it won more than it lost. It used to be a sportsbook's −110
    *  break-even point: a price in a panel that reads none. */
   const recSaid = r => (+r?.sn >= 5 ? +r.s / +r.sn : null);
-  const recTone = r => { const hit = pct(r.w, r.w + r.l), said = recSaid(r); return hit >= (said != null ? said - 3 : 50) ? 'over' : 'under'; };
+  const recTone = r => { const said = recSaid(r); return (said != null ? pct(+r.sw || 0, +r.sn) >= said - 3 : pct(r.w, r.w + r.l) >= 50) ? 'over' : 'under'; };
   function recordHtml() {
     let sports = [];
     try { sports = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => k.slice(6)); } catch { /* ignore */ }
@@ -21983,7 +21995,7 @@ Answer with the JSON object described by the response format.`;
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
       ].join('');
       return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
-        <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${recTone(r)}"${recSaid(r) != null ? ` title="its picks said ${Math.round(recSaid(r))}% on average (${Math.round(r.sn)} of them)"` : ''}><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
+        <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${recTone(r)}"${recSaid(r) != null ? ` title="${Math.round(r.sn)} of its picks have what they said on record: ${Math.round(recSaid(r))}% on average, ${pct(+r.sw || 0, +r.sn)}% of them came in"` : ''}><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
         ${learnedBits}
         ${scHtml(sp)}
         ${cal.length ? `<div class="why" style="margin-top:6px">Confidence check: ${cal.map(b => `said ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (${Math.round(L.calib[b].n)})`).join(' · ')}</div>` : ''}
@@ -25212,10 +25224,10 @@ Answer with the JSON object described by the response format.`;
         try {
           if (isProp) {
             if (W.out.some(nm => samePl(nm, row.player))) { off = true; why = 'he is out in this scenario'; }
-            else { const sd = wiSide(rec, row.player), mk = String(row.market || ''), f = !sd || !WI_SCALE.test(mk) || WI_KEEP.test(mk) ? 1 : WI_ALLOW.test(mk) ? (sd === 'a' ? X.fh : X.fa) : (sd === 'a' ? X.pa : X.ph);
+            else { const sd = wiSide(rec, row.player), mk = String(row.market || ''), scales = !!sd && WI_SCALE.test(mk) && !WI_KEEP.test(mk), f = !scales ? 1 : WI_ALLOW.test(mk) ? (sd === 'a' ? X.fh : X.fa) : (sd === 'a' ? X.pa : X.ph);
               base = supportOf(row, true, alt, rec, g0, null);
               const t2 = f === 1 ? row : { ...row, projection: +row.projection * f, ...(Number.isFinite(+row.range_low) ? { range_low: +row.range_low * f } : {}), ...(Number.isFinite(+row.range_high) ? { range_high: +row.range_high * f } : {}) };
-              now = f === 1 ? base : supportOf(t2, true, alt, X.rec, g0, null); if (f === 1) why = sd ? 'left as read (not a scoring number)' : 'left as read (his side isn\'t known)'; }
+              now = f === 1 ? base : supportOf(t2, true, alt, X.rec, g0, null); if (!scales) why = sd ? 'left as read (not a scoring number)' : 'left as read (his side isn\'t known)'; }
           } else if (countsOf(row)) { base = now = supportOf(row, false, alt, rec, g0, null); why = 'left as read (a team count, not the score)'; }
           else { base = supportOf(row, false, alt, rec, g0, null); now = supportOf(row, false, alt, X.rec, g0, null); }
         } catch { base = now = null; }
@@ -25370,7 +25382,7 @@ Answer with the JSON object described by the response format.`;
     try {
       const key = `${sport}:${id}`, r0 = gvTry(mbKeyOf(key)); if (!r0.ok || !r0.v || !Array.isArray(r0.v.l) || !r0.v.l.length) return false;
       const M = r0.v; M.rs ||= {}; P ||= loadPreds(cacheKey(sport, id)); let moved = false;
-      const heads = Object.values(P || {}).filter(Boolean), by = (x, ref) => { // a reading's own verdict on one of its refs
+      const heads = Object.values(P || {}).filter(Boolean).flatMap(r => [r, ...(Array.isArray(r.earlier) ? r.earlier.filter(Boolean) : [])]), by = (x, ref) => { // (a slot's reading and the ones it replaced) // a reading's own verdict on one of its refs
         const S = x.settled && x.settled.firm ? x.settled : null, G = x.graded && !x.graded.void ? x.graded : null; let d = null;
         if (S) { const sp = (S.picks || []).find(q => q.ref === ref); d = mbDone(sp && sp.done) || mbDone((S.lines || {})[ref]); }
         if (!d && G) { const gp = (G.picks || []).find(q => q.ref === ref && !q.disputed); d = gp ? (gp.result === 'win' ? 'won' : gp.result === 'loss' ? 'lost' : gp.result === 'push' ? 'push' : null) : null; }

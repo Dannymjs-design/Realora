@@ -53,9 +53,10 @@ const verOf = v => (/^(\d+\.\d+)/.exec(String(v || '')) || [])[1] || '?';
 /** A pick's three numbers: Claude's own → after its own projection's check → what the panel showed. null: not a pick the check covers. */
 function stages(p) {
   const [, , fin, raw, own, , , flag] = p;
-  if (!(fin >= 50) || flag === 'c' || flag === 'w') return null; // (carried picks are counted where they were picked; a who-wins row made from the winner is the winner)
-  const checked = raw >= 50 ? raw : fin;
-  return { claude: own >= 50 ? own : checked, checked, fin };
+  if (flag === 'c' || flag === 'w' || !Number.isFinite(fin)) return null; // (carried picks are counted where they were picked; a who-wins row made from the winner is the winner)
+  const checked = raw >= 50 ? raw : fin, claude = own >= 50 ? own : checked;
+  if (!(claude >= 50)) return null; // (a pick is one Claude put at 50%+ — a pick a later step took under 50 is still in section 1: its biggest moves)
+  return { claude, checked, fin, low: !(fin >= 50) };
 }
 
 function analyse(rows) {
@@ -73,6 +74,7 @@ function analyse(rows) {
         if (s.claude !== s.checked) { add(R.moved.checkWas, s.claude, won); add(R.moved.check, s.checked, won); }
         if (s.checked !== s.fin) { add(R.moved.calWas, s.checked, won); add(R.moved.cal, s.fin, won); }
       }
+      if (s.low) continue; // (shown under 50%: no band, no bar)
       add((R.bands[bandOf(s.fin)] ||= tally()), s.fin, won); add((R.cats[cat || '?'] ||= tally()), s.fin, won);
       for (const b of [60, 65, 70, 75, 80, 85]) if (s.fin >= b) add((R.bars[b] ||= tally()), s.fin, won);
       if (shown) { add(R.shown, s.fin, won); add((R.ver[verOf(r.ver)] ||= tally()), s.fin, won); add((R.slot[slot] ||= tally()), s.fin, won); if (evL) add((R.ev[evL] ||= tally()), s.fin, won); if (slot === 'pre-game') add(R.deep[r.deep ? 'deep' : 'std'], s.fin, won); }
@@ -83,6 +85,13 @@ function analyse(rows) {
 
 /** The learner's confidence check replayed over the readings in review order, with the script's own functions.
  *  → { raw, replay, shipped } tallies over the picks the check covers (each pick is corrected from the record as it stood BEFORE its reading). */
+const REPLAYED = ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket'];
+/** The numbers of the script the replayed check reads (so --set can say when a name is not one of them). */
+function replayReads() {
+  const src = fs.readFileSync(SCRIPT, 'utf8'), S = load(REPLAYED, { settings: { minConf: 60, learn: true } }, { src });
+  const text = REPLAYED.map(n => { try { return String(S[n]); } catch { return ''; } }).join('\n');
+  return [...new Set(text.match(/\b[A-Z][A-Z0-9_]{2,}\b/g) || [])].filter(n => new RegExp(`\\b${n} = -?\\d+(?:\\.\\d+)?\\b`).test(src)).sort();
+}
 function replay(rows, setList) {
   let src = fs.readFileSync(SCRIPT, 'utf8'); const done = [];
   for (const [name, val] of setList) { const re = new RegExp(`\\b${name} = -?\\d+(?:\\.\\d+)?\\b`); if (!re.test(src)) { console.error(`--set ${name}: the script has no "${name} = <number>"`); process.exit(2); } src = src.replace(re, `${name} = ${val}`); done.push(`${name}=${val}`); }
@@ -106,7 +115,10 @@ function replay(rows, setList) {
 
 const rows = readPacks(files);
 if (!rows.length) { console.log('No reviewed readings in the pack for that choice.'); process.exit(0); }
-const R = analyse(rows), base = replay(rows, []), alt = sets.length ? replay(rows, sets) : null;
+// (--set tries a rule of the confidence check replayed below — a number that check never reads would print "no change" as if it had been tried)
+const reads = sets.length ? replayReads() : [], unread = sets.filter(([n]) => !reads.includes(n)), tried = sets.filter(([n]) => reads.includes(n));
+for (const [n] of unread) console.error(`--set ${n}: the confidence check replayed here never reads ${n} — not tried. It reads: ${reads.join(', ')}.`);
+const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null;
 if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt } }, null, 1)); process.exit(0); }
 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '?');
