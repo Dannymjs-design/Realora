@@ -423,7 +423,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       check('one of your bets settling is told once (a push is not news)', sent.length === 3 && sent[2].title === 'Real Predictor — your bet lost' && /✗ Total Goals: Over 2\.5 · ATA @ LEC/.test(sent[2].text), sent.slice(2));
       // off (the default): nothing
       const st2 = { settings: { minConf: 60 } }, S2 = L0(['alertSend'], st2, { doc: { hidden: true, title: '' } });
-      check('off by default: nothing is sent and nothing kept', S2.alertSend('b|1', 't', 'x') === false && sent.length === 3 && !st2.alerted && /alerts: false \}/.test(SRC));
+      check('off by default: nothing is sent and nothing kept', S2.alertSend('b|1', 't', 'x') === false && sent.length === 3 && !st2.alerted && /alerts: false[,} ]/.test(SRC));
     } finally { delete global.GM_notification; }
     const S3 = L0(['alertSend'], { settings: { minConf: 60, alerts: true } }, { doc: { hidden: true, title: '' } });
     check('a Tampermonkey without notifications: no alert, no error', S3.alertSend('c|1', 't', 'x') === false);
@@ -466,6 +466,63 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     S.wiAct('wiOut', { dataset: { v: 'Jayson Tatum' } }); S.wiAct('wiReset', {});
     check('"As read" clears it; a value that isn\'t one of the steps is ignored', S.view.wi.tot === 0 && S.view.wi.out.length === 0 && (S.wiAct('wiTot', { dataset: { v: '37' } }), S.view.wi.tot === 0));
     check('what-if makes no request and saves nothing', (() => { const a = SRC.indexOf('const WI_TOT'), b = SRC.indexOf('/* 1.58 — desktop alerts.'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend|\bgs\(|gsOk\(|GM_setValue/.test(body); })());
+  }
+  // ── §11 a second opinion ──────────────────────────────────────────────────────────────────────────────────────────────────
+  { const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const sse = obj => { const text = JSON.stringify(obj), ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+      return ev('message_start', { message: { id: 'msg_01', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 20000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 } } })
+        + ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) + ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text } }) + ev('content_block_stop', { index: 0 })
+        + ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 900 } }) + ev('message_stop', {}); };
+    const names = { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] };
+    const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a', ...more });
+    const Pp = (player, market, pick, line, projection, lo, hi, confidence = 70) => ({ player, market, pick, line, projection, range_low: lo, range_high: hi, confidence, reason: 'r', against: 'a' });
+    const mk = (more = {}) => ({ at: now - 10 * 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'BOS @ DAL', names, frac: 1, fracRaw: 1, bar: 60, live: null, deep: true, start: new Date(now + 2 * 3600000).toISOString(),
+      pred: { winner: { team: 'BOS', win_probability: 60 }, projected_points: { away: 114, home: 108 },
+        team_picks: [T('Total Points', 'Over 215.5', 70), T('Spread', 'BOS -3.5', 64, 'BOS'), T('DAL Team Total', 'Under 112.5', 66, 'DAL'), T('Corners', 'Over 9.5', 61, 'game', 'corners')],
+        player_props: [Pp('Jayson Tatum', 'Points', 'over', 27.5, 30, 24, 36, 68), Pp('Luka Doncic', 'Points', 'under', 33.5, 30, 24, 36, 67)], player_projections: [] }, gen: { team: [], props: [] }, ...more });
+    const game = { id: 9, sport: 'nba', status: 'Scheduled', awayTeamId: 1, homeTeamId: 2, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
+    const second = (team, p, a, h, tatum = 30, luka = 30) => ({ winner: { team, win_probability: p }, projected_points: { away: a, home: h }, player_projections: [{ player: 'Jayson Tatum', team: 'BOS', stats: [{ stat: 'PTS', value: String(tatum) }] }, { player: 'Luka Doncic', team: 'DAL', stats: [{ stat: 'PTS', value: String(luka) }] }] });
+    const S0 = L0(['op2Compare', 'op2Note', 'op2Mark', 'op2Line', 'updateLearn', 'getLearn', 'OP2_GAP'], { settings: { minConf: 60 } });
+    const same = S0.op2Compare(mk(), second('Celtics', 58, 113.5, 108.5), game);
+    check('a second reading that says the same: agrees (a side named by its key or its name), the totals level, no line 10+ points less likely', same.agree === true && same.w.p === 58 && same.dTot === 0 && same.dMar === -1 && same.weak === 0 && same.n >= 5 && Object.values(same.rows).every(d => d > -10), same);
+    const diff = S0.op2Compare(mk(), second('DAL', 55, 104, 110, 24, 30), game);
+    check('one that has the other side winning in a lower game: differs, total −8, margin −12', diff.agree === false && diff.w.team === 'DAL' && diff.dTot === -8 && diff.dMar === -12, diff);
+    check('…each line priced by the script on both readings\' numbers: BOS -3.5 and the Over clearly less likely, his points Over too (30 → 24); a team count is left out', diff.rows.T2 <= -15 && diff.rows.T1 <= -10 && diff.rows.P1 <= -10 && diff.rows.T4 === undefined && diff.weak >= 3 && !(diff.rows.P2 <= -10), diff.rows);
+    const blended = S0.op2Compare(mk({ pred: { ...mk().pred, claude_points: { away: 116, home: 110 } } }), second('BOS', 60, 116, 110), game);
+    check('the first reading\'s score moved by the scoring model after Claude: the second is compared with Claude\'s own, and priced with the same move', blended.dTot === 0 && blended.dMar === 0 && Object.keys(blended.rows).length === 0, blended);
+    // the notice and the marks
+    const rA = mk({ op2: same }), rD = mk({ op2: diff });
+    check('the panel says they agree…', /Second opinion agrees — asked again from the same briefing: Celtics 58% \(first: BOS 60%\) · its total 222 \(0 against the first\) · none of \d+ lines is 10\+ points less likely/.test(strip(S0.op2Note(rA))) && !odd(S0.op2Note(rA)), strip(S0.op2Note(rA)));
+    check('…or that they differ on who wins, with what that means', /The second opinion differs on who wins — asked again from the same briefing it has DAL 55% \(first: BOS 60%\) · its total 214 \(-8 against the first\) · \d+ of \d+ lines are 10\+ points less likely on its numbers \(marked\)\. The same material read twice gave two answers/.test(strip(S0.op2Note(rD))), strip(S0.op2Note(rD)));
+    check('…and a card whose line the second reading\'s numbers make 10+ points less likely is marked; the others are not', /2nd opinion -\d+/.test(strip(S0.op2Mark('T2', rD))) && S0.op2Mark('T4', rD) === '' && S0.op2Mark('T2', rA) === '' && S0.op2Mark('T2', mk()) === '');
+    // the call itself
+    const run = async (settings, out, o = {}) => { const calls = [], store = { settings: { minConf: 60, apiKey: 'sk-ant-test', dailyBudget: 20, ...settings }, 'pred:nba:9': JSON.parse(JSON.stringify(out)), ...(o.store || {}) };
+      const S = L0(['op2Run', 'READING_SYSTEM', 'cur'], store, { claude: body => { calls.push(body); return body.stream ? { __sse: sse(o.answer || second('DAL', 55, 104, 110, 24, 30)) } : (o.answer || second('DAL', 55, 104, 110, 24, 30)); } });
+      const res = await S.op2Run({ key: 'pred:nba:9', out, briefing: '# GAME\nBOS @ DAL\n# SECTION B\nfacts', sport: 'nba', game, tag: o.tag || null }); await sleep(5);
+      return { calls, store, res, S }; };
+    const off = await run({}, mk());
+    check('off by default: no second call, nothing on the reading', off.calls.length === 0 && off.res === false && !off.store['pred:nba:9'].op2 && /second: false \}/.test(SRC));
+    const on = await run({ second: true }, mk());
+    check('⚙ on, a deep pre-game reading saved: one more call — the reading\'s own system prompt and the same briefing, nothing of the first answer in it', on.calls.length === 1 && on.calls[0].system === on.S.READING_SYSTEM && /Briefing:\n\n# GAME\nBOS @ DAL\n# SECTION B\nfacts$/.test(on.calls[0].messages[0].content) && !/114|win_probability|Over 215\.5|Tatum/.test(on.calls[0].messages[0].content) && on.calls[0].stream === true, on.calls[0] && String(on.calls[0].messages[0].content).slice(-120));
+    check('…its answer held against the first and kept on the saved reading, with what it cost', on.res === true && (op => op && op.agree === false && op.dTot === -8 && op.rows.T2 <= -15 && op.cost > 0)(on.store['pred:nba:9'].op2), on.store['pred:nba:9'].op2);
+    check('…counted in today\'s spend under its own tag', (on.store.spendBy && Object.values(on.store.spendBy)[0] && Object.values(on.store.spendBy)[0].second > 0) || /tag: 'second'/.test(SRC), on.store.spendBy);
+    for (const [what, st, out, o] of [['a standard reading', { second: true }, mk({ deep: false }), {}], ['an in-game reading', { second: true }, mk({ live: { period: 2 }, kind: 'live' }), {}], ['learning mode\'s own reading', { second: true }, mk(), { tag: 'learn' }]]) {
+      const x = await run(st, out, o); check(`never for ${what}`, x.calls.length === 0 && !x.store['pred:nba:9'].op2, x.calls.length); }
+    const poor = await run({ second: true, dailyBudget: 0.5 }, mk());
+    check('past today\'s budget: not asked — the reading says nothing of a second opinion', poor.calls.length === 0 && poor.store['pred:nba:9'].op2 && poor.store['pred:nba:9'].op2.skip === 'budget' && S0.op2Note(poor.store['pred:nba:9']) === '', poor.store['pred:nba:9'].op2);
+    const newer = await run({ second: true }, mk(), { store: {} }); const st3 = { settings: { minConf: 60, apiKey: 'sk-ant-test', dailyBudget: 20, second: true }, 'pred:nba:9': { ...mk(), at: now } };
+    { const S = L0(['op2Run'], st3, { claude: body => ({ __sse: sse(second('DAL', 55, 104, 110)) }) }); const res = await S.op2Run({ key: 'pred:nba:9', out: mk(), briefing: 'b', sport: 'nba', game }); await sleep(5);
+      check('a reading replaced while the second was being asked is left alone', res === false && !st3['pred:nba:9'].op2 && newer.res === true); }
+    const bad = await run({ second: true }, mk(), { answer: { projected_points: { away: 1, home: 2 } } });
+    check('an answer without a reading: no second opinion, a line in the problem log', bad.res === false && !bad.store['pred:nba:9'].op2);
+    // the learner's record
+    const g = won => ({ picks: [{ ref: 'W', type: 'winner', result: won ? 'win' : 'loss', confidence: 60 }, { ref: 'T1', type: 'team', result: 'loss', confidence: 70 }, { ref: 'T2', type: 'team', result: 'loss', confidence: 64 }, { ref: 'T3', type: 'team', result: 'win', confidence: 66 }, { ref: 'P2', type: 'prop', result: 'win', confidence: 67 }], projections: [], misses: [] });
+    for (let i = 0; i < 3; i++) S0.updateLearn('nba', 'pre', g(false), mk({ op2: diff, at: now - i * 1000 }), `pred:nba:${700 + i}`, now - i);
+    for (let i = 0; i < 2; i++) S0.updateLearn('nba', 'pre', g(true), mk({ op2: same, at: now - 50000 - i * 1000 }), `pred:nba:${710 + i}`, now - 100 - i);
+    const O = S0.getLearn('nba').op2;
+    check('the learner keeps how shown picks did when the second opinion left them standing and when it priced them lower, and the winner when the two agreed or not', O && O.n === 5 && O.weak.l === 6 && O.weak.w === 0 && O.hold.w === 10 && O.hold.l === 4 && O.wa.w === 2 && O.wd.l === 3, O);
+    check('…📈 says it', /Second opinions \(5 readings\): picks it left standing 10-4 \(71%\) · picks it priced 10\+ lower 0-6 \(0%\) · winner when both agreed 2-0 \(100%\) · winner when they differed 0-3 \(0%\)/.test(S0.op2Line(S0.getLearn('nba'))), S0.op2Line(S0.getLearn('nba')));
+    check('the second opinion is asked after the reading is saved, never waited on; ⚙ has its switch', /if \(savedOk && kind === 'pre' && !liveG && out\.deep\) \{ try \{ setTimeout\(\(\) => \{ op2Run\(/.test(SRC) && /data-set="second"/.test(SRC));
   }
   done();
 })();
