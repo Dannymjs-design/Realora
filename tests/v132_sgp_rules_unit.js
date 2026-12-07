@@ -84,7 +84,8 @@ const deep = x => JSON.parse(JSON.stringify(x));
       // (1.46 added PICKS_SYSTEM's NEAR LINES rule on purpose — the user's TOR @ GEN note on close Under lines; once main holds 1.46 it is compared again)
       const v50 = /Also in basketball \(1\.50\)/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/Also in basketball \(1\.50\)/.test(base); // (1.50 adds its readings to READING_SYSTEM's sport bullets)
       const v46 = /- NEAR LINES: /.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/- NEAR LINES: /.test(base);
-      const keys = [...(v40 || v46 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) && !v44 && !v50 ? ['READING_SYSTEM'] : [])];
+      const v52 = /goes in a clause of its own starting "but"/.test(require('fs').readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) && !/goes in a clause of its own starting "but"/.test(base); // (1.52 asks the picks step to put a point against its pick in a clause of its own — the panel colours it)
+      const keys = [...(v40 || v46 || v52 ? [] : ['PICKS_SYSTEM']), 'READING_SCHEMA', 'PICKS_SCHEMA', ...(v37 && !mainHas ? [] : [...(v43 ? [] : ['GRADE_SYSTEM']), 'GRADE_SCHEMA']), ...(/function askedReadings/.test(base) && !(v37 && !mainHas) && !v44 && !v50 ? ['READING_SYSTEM'] : [])];
       check(`the prompts and their schemas are byte for byte main's (${keys.join(', ')})`, keys.every(same), keys.filter(k => !same(k)));
     }
   }
