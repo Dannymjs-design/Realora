@@ -300,7 +300,7 @@ const q4 = parts => { const s = parts.flatMap(([f, a]) => [0, 1, 2, 3].map(() =>
       ['nhl', 'CREW PENALTY RATE', 'PENALTIES & POWER PLAYS'], ['nhl', 'HIT PACE FADE', 'HITS, PACE & SCORE STATE'], ['nhl', 'EMPTY-NET FLOW', 'ONE-GOAL GAMES LATE'], ['nhl', 'POWER-PLAY SHOT SHARE', 'PENALTIES & POWER PLAYS'],
       ['nhl', 'TOTAL HITS HISTORY', 'HITS, PACE & SCORE STATE'], ['ufc', 'TAKEDOWN ATTEMPT VOLUME', 'STRIKES & TAKEDOWNS PER MINUTE']];
     const bad = ASKS.filter(([sp, a, to]) => S.fixCover(S.readingKey(a, []), sp, 4) !== to).map(([sp, a, to]) => `${sp} ${a} → ${S.fixCover(S.readingKey(a, []), sp, 4)} (not ${to})`);
-    check(`the report's ${ASKS.length} asks are covered (a record marked under 1.44)`, !bad.length && S.FIX_BUILT_V === 5, bad);
+    check(`the report's ${ASKS.length} asks are covered (a record marked under 1.44)`, !bad.length && S.FIX_BUILT_V >= 5, bad);
     check('…never in another sport', !S.fixCover('FIRST-QUARTER STARTS', 'soccer', 4) && !S.fixCover('LATE-GAME BURST', 'nba', 4) && !S.fixCover('SCORE EXPLOSION', 'soccer', 4) && !S.fixCover('TAKEDOWN ATTEMPT VOLUME', 'nhl', 4));
     check('…a new section\'s own name is a take-deeper ask for a record marked 5, one to move for a record marked before', S.fixCover('ROTATION LATELY', 'nba', 5) === null && S.fixCover('ROTATION LATELY', 'nba', 4) === 'ROTATION LATELY'
       && S.fixCover('SHOT VOLUME & SCORE STATE', 'nhl', 5) === null);

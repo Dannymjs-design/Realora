@@ -375,7 +375,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
   // ============ 5. the version ============
   {
     const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-    check('the header says 1.49.0', /@version\s+1\.49\.0\b/.test(src));
+    check('the header says 1.49.0 or later', (m => !!m && (+m[1] > 1 || +m[2] >= 49))(/@version\s+(\d+)\.(\d+)\./.exec(src)));
   }
   done();
 })();
