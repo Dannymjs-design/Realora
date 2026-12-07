@@ -121,6 +121,14 @@ const base = { metas, deep, flow };
     const lv = sec(asked(mkD('nhl', { ...base, live: true, period: 2, periodName: '2nd', trm: 5, score: [2, 3], stats })), 'GOALIE BLOW-UPS & PULLS');
     check('…live, beneath the rows: "TONIGHT: ATA: ATA Goalie 2 against on 22 shots in 35.0 min · LEC: LEC Backup 0 against on 5 shots in 10.0 min (LEC Starter was pulled after 3 against on 15)"',
       /\nTONIGHT: ATA: ATA Goalie 2 against on 22 shots in 35\.0 min · LEC: LEC Backup 0 against on 5 shots in 10\.0 min \(LEC Starter was pulled after 3 against on 15\)$/.test(lv.trimEnd()) && lv.indexOf('TONIGHT') > lv.indexOf('Every start'), lv.slice(-300));
+    // (1.50 review) a starter pulled in the 1st period: LEC Starter 4 against on 9 in 12 minutes, Backup in net since — 1 on 14 in 33 minutes.
+    // The least ice time (1.26's rule, and this section's first build) named the Starter as the one in net
+    const stats2 = { gameBoxScore: { teamBoxScores: [] }, playerBoxScores: [gRow(G3, A, '20/22', '45:00'), gRow(G1, H, '5/9', '12:00'), gRow(G2, H, '13/14', '33:00')] };
+    const lv2 = sec(asked(mkD('nhl', { ...base, live: true, period: 3, periodName: '3rd', trm: 15, score: [5, 1], stats: stats2 })), 'GOALIE BLOW-UPS & PULLS');
+    check('…a starter pulled early, the reliever on longer: "LEC: LEC Backup 1 against on 14 shots in 33.0 min (LEC Starter was pulled after 4 against on 9)"',
+      /LEC: LEC Backup 1 against on 14 shots in 33\.0 min \(LEC Starter was pulled after 4 against on 9\)/.test(lv2), lv2.slice(-300));
+    { const S3 = load(['goalieNow'], {}), g = S3.goalieNow(stats2, H), g1 = S3.goalieNow(stats2, A);
+      check('goalieNow: the reliever in net, the pulled starter off; one goalie on the ice — him, nobody off', g && g.now.id === 702 && g.off.length === 1 && g.off[0].id === 701 && g1 && g1.now.id === 703 && !g1.off.length, g && { now: g.now.id, off: g.off.map(x => x.id) }); }
     // too little: 4 games a side — nothing
     const few = {}; for (const id of [400, 401, 402, 403, 300, 301, 302, 303]) few[id] = deep[id];
     check('…4 games read in full a side: no section', !/# GOALIE BLOW-UPS/.test(asked(mkD('nhl', { metas, deep: few }))));

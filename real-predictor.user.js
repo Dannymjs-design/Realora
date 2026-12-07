@@ -2393,6 +2393,15 @@
     if (on.length < 2) { const top = all.slice().sort((x, y) => y.toi - x.toi)[0]; return top ? { ...top, pulled: false } : null; } // (the one who played — a backup listed first with no ice time is never the starter)
     return { ...on.slice().sort((x, y) => (y.ga ?? -1) - (x.ga ?? -1) || x.toi - y.toi)[0], pulled: true };
   }
+  /** (1.50 review) The goalie in net now in a live box: one goalie on the ice, him; two, the one startGoalie doesn't take for the starter
+   *  (the starter came off) — { now, off: [the starter he replaced] }, each as startGoalie's rows; null with none. 1.26 took the one with
+   *  the least ice time, wrong once the reliever has played longer than the starter did (a starter pulled in the 1st period). */
+  function goalieNow(full, tid) {
+    const st = startGoalie(full, tid); if (!st) return null;
+    if (!st.pulled) return { now: st, off: [] };
+    const rel = (full?.playerBoxScores || []).filter(b => b.teamId === tid && isGoalie(b) && String(pidOf(b)) !== String(st.id)).map(b => { const m = statMap(b.statValues), sv = parseStat(m['sv/s']); return { b, id: pidOf(b), toi: toMin(m.toi) || +b.minutes || 0, sv, ga: sv && sv[1] != null ? Math.max(0, sv[1] - sv[0]) : null }; }).filter(x => x.toi > 0).sort((x, y) => y.toi - x.toi)[0];
+    return rel ? { now: rel, off: [st] } : { now: st, off: [] };
+  }
 
   /* ---------- (1.26) basketball helpers shared by the readings (Grok's readings). Everything here reads what collect() already has —
      the games read in full (d.deep), the key players' logs (d.feeds), the timelines (d.flow) — no request of its own. */
@@ -4811,10 +4820,10 @@
               let lift = 1, lw = 'no state numbers: its usual';
               if (mine && mine.m[i] >= 40 && sum(mine.m) > 0 && sum(mine.s) > 0) { lift = (mine.s[i] / mine.m[i]) / (sum(mine.s) / sum(mine.m)); lw = 'its own games'; }
               else if (lgPool && Number.isFinite(lgPool.r[i]) && lgPool.all > 0) { lift = lgPool.r[i] / lgPool.all; lw = 'the league\'s'; }
-              // (1.26 review) the goalie in net now: when two of the side's goalies have ice time tonight, the one who came on (the least ice
-              // time above 0) — a starter pulled after half the game still has the most, and his saves are final
-              const gl = (d.stats?.playerBoxScores || []).filter(b => b.teamId === def && isGoalie(b)).map(b => ({ b, toi: toMin(statMap(b.statValues).toi) || 0, sv: parseStat(statMap(b.statValues)['sv/s']) })).filter(x => x.sv && x.sv[1] != null).sort((x, y) => y.toi - x.toi);
-              const on = gl.filter(x => x.toi > 0), now = on.length >= 2 ? on[on.length - 1] : gl[0], off = on.length >= 2 ? on.filter(x => x !== now) : [];
+              // (1.26 review) the goalie in net now: when two of the side's goalies have ice time tonight, the one who came on — his saves go
+              // on, the pulled one's are final. (1.50 review) Which one came on is goalieNow's (startGoalie's rule: the one with more goals
+              // against came off) — 1.26's least ice time was wrong once the reliever had played longer than the starter
+              const gn = goalieNow(d.stats, def), now = gn && gn.now.sv && gn.now.sv[1] != null ? gn.now : null, off = now ? gn.off.filter(x => x.sv && x.sv[1] != null) : [];
               if (!now) continue;
               const known = (gk[def] || []).find(e => String(e.id) === String(pidOf(now.b))), svS = known ? known.svS : 0.9, rate = (xs[att] / 60) * lift, more = mL * rate;
               SV.push(`RIGHT NOW: ${nameOf(now.b.player) || 'the goalie'} (${tk(def)}) ${now.sv[0]} saves on ${now.sv[1]}; ${tk(att)} ${STATES[i]} shoots ${f1(rate * 60)} per 60 (${f2(lift)}x — ${lw} in that state) → ~${f1(more)} more shots on goal in ${Math.round(mL)}' left → ~${f1(now.sv[0] + more * svS)} saves at ${f3(svS)}${known ? '' : ' (not one of the goalies above: the league\'s .900)'}${off.length ? ` · ${off.map(x => `${nameOf(x.b.player) || 'the goalie he replaced'} was pulled: ${x.sv[0]} saves on ${x.sv[1]} (final)`).join(', ')}` : ''}`);
@@ -6036,9 +6045,9 @@
         if (out.length && live) {
           const bits = [];
           for (const tid of d.teamIds) {
-            const gl = (liveBox?.playerBoxScores || []).filter(b => b.teamId === tid && isGoalie(b)).map(b => { const m = statMap(b.statValues), v = parseStat(m['sv/s']); return { b, toi: toMin(m.toi) || 0, v }; }).filter(x => x.toi > 0 && x.v && x.v[1] != null).sort((x, y) => y.toi - x.toi);
-            if (!gl.length) continue;
-            const now = gl.length >= 2 ? gl[gl.length - 1] : gl[0], off = gl.filter(x => x !== now), ga = x => Math.max(0, x.v[1] - x.v[0]);
+            const gn = goalieNow(liveBox, tid), ok1 = x => x && x.toi > 0 && x.sv && x.sv[1] != null; // (1.50 review: who is in net now by goalieNow)
+            if (!gn || !ok1(gn.now)) continue;
+            const now = { ...gn.now, v: gn.now.sv }, off = gn.off.filter(ok1).map(x => ({ ...x, v: x.sv })), ga = x => Math.max(0, x.v[1] - x.v[0]);
             bits.push(`${tk(tid)}: ${pname(now.b.player) || 'the goalie'} ${ga(now)} against on ${now.v[1]} shots in ${f1(now.toi)} min${off.length ? ` (${off.map(x => `${pname(x.b.player) || 'the starter'} was pulled after ${ga(x)} against on ${x.v[1]}`).join(', ')})` : ''}`);
           }
           if (bits.length) out.push(`TONIGHT: ${bits.join(' · ')}`);
