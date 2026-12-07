@@ -44,7 +44,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       else if (/\/games\/777\/sport\/ncaam\/stats$/.test(path)) { statsReads.push({ at: Date.now(), status: game.status }); body = { playerBoxScores: box, gameBoxScore: { periods, teamBoxScores: teamBox }, stats: { injuries: [] } }; }
       return r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) }); }
     return r.continue(); });
-  const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, liveBoard: false, learn: true }, 'pred:ncaam:777:half': half };
+  const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false, liveBoard: false, learn: true }, 'pred:ncaam:777:half': half };
   await p.evaluateOnNewDocument(`window.__store=${JSON.stringify(store)};
     window.GM_getValue=k=>window.__store[k]===undefined?undefined:JSON.parse(JSON.stringify(window.__store[k])); window.GM_setValue=(k,v)=>{window.__store[k]=JSON.parse(JSON.stringify(v))}; window.GM_deleteValue=k=>{delete window.__store[k]};
     window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_info={script:{version:'1.21.0'}}; window.__calls=[];

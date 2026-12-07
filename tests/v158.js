@@ -24,7 +24,7 @@ const rec = { at: now - 30 * 60000, ver: '1.58.0', start, kind: 'pre', label: 'B
     player_props: [P('Jaylen Brown', 'Points', 24.5, 'over', 70), P('Kyrie Irving', 'Assists', 5.5, 'over', 65), P('Luka Dončić', 'Points', 29.5, 'over', 67)],
     player_projections: [{ player: 'Jaylen Brown', team: 'BOS', stats: [{ stat: 'PTS', value: 26 }] }, { player: 'Kyrie Irving', team: 'DAL', stats: [{ stat: 'PTS', value: 24 }] }, { player: 'Luka Dončić', team: 'DAL', stats: [{ stat: 'PTS', value: 31 }] }],
     key_factors: ['k'], risks: ['r'], poll_picks: [] } };
-const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, minConf: 60, liveBoard: false }, 'pred:nba:77': rec, holdGames: { 'nba:77': now } };
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, minConf: 60, totalsHigh: false, liveBoard: false }, 'pred:nba:77': rec, holdGames: { 'nba:77': now } };
 const players = [{ id: 11, teamId: 5, firstName: 'Jaylen', lastName: 'Brown', name: 'Jaylen Brown', injuryStatus: 'Out', position: 'G' }, { id: 12, teamId: 5, firstName: 'Derrick', lastName: 'White', name: 'Derrick White', injuryStatus: '', position: 'G' },
   { id: 21, teamId: 6, firstName: 'Kyrie', lastName: 'Irving', name: 'Kyrie Irving', injuryStatus: '', position: 'G' }, { id: 22, teamId: 6, firstName: 'Luka', lastName: 'Dončić', name: 'Luka Dončić', injuryStatus: '', position: 'G' }];
 const copy = JSON.stringify({ realPredictorLearner: 1, ver: '1.57.0', at: new Date(now - 864e5).toISOString(), learn: { nhl: { games: 30, gamesBy: { pre: 30, live: 0 }, rec: { total: { w: 20, l: 10, p: 0 } }, calib: {}, shown: { w: 20, l: 10 } } } });

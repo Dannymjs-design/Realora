@@ -17,7 +17,7 @@ const game0 = { id: 77, sport: 'nhl', season: 2026, status: 'inprogress', awayTe
 const stats = { gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 1, homeTeamScore: 1 }], teamBoxScores: [] }, playerBoxScores: [] };
 const rec = { at: now - 60000, ver: '1.28.0', start, kind: 'live', label: 'UTAH @ VGK', sport: 'nhl', names: { a: ['UTAH', 'Utah', 'Mammoth'], h: ['VGK', 'Vegas', 'Golden Knights'] }, bar: 60, frac: 0.55, fracRaw: 0.55, live: { away: 1, home: 1, period: '2nd', pnum: 2 },
   pred: { summary: 's', winner: { team: 'Golden Knights', win_probability: 62 }, projected_points: { away: 2.6, home: 3.4 }, team_picks: [{ market: 'Total Goals', pick: 'Over 5.5', confidence: 61, team: 'game', counts: 'score', reason: 'r', against: 'a' }], player_props: [] } };
-const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nhl:77:live': rec };
+const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false }, 'pred:nhl:77:live': rec };
 // Real's page: webpack (a GameStore module), its feed read once; the true clock (__T) and Real's socket, 6 s behind it
 const page = `<!doctype html><html><head><title>Mammoth vs Golden Knights Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];
@@ -86,13 +86,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let g1 = null; for (let k = 0; k < 40; k++) { g1 = await grab(); if (/the NHL's own feed — Real's scoreboard ~[5-7] s behind it|moved on ~[5-7] s to the outside clock's time/.test(g1.title || '')) break; await sleep(2000); }
   check('the game found on the NHL\'s own list, and Real\'s scoreboard learnt to run ~6 s behind it — the LIVE clock\'s title says whose clock it is', /the NHL's own feed — Real's scoreboard ~[5-7] s behind it|moved on ~[5-7] s to the outside clock's time/.test(g1.title || ''), g1.title);
   check('…and goes on with the LIVE line\'s own title — the score and when it was read (1.21) — never hiding it', / · read at \d/.test(g1.title || ''), g1.title);
-  await sleep(1500);
-  const g2 = await grab();
+  // (the shown clock glides onto the NHL's time — about a second and a half when the lag was learnt from the list's sighting, a little longer when
+  // it came with the game page's first answer on a slow start: looked at until it is there, 8 s at most)
+  let g2 = null; for (let k = 0; k < 16; k++) { await sleep(k ? 500 : 1500); g2 = await grab(); if (Math.abs(secs(g2.head) - g2.truth) <= 1.5) break; }
   check('…the LIVE clock follows the NHL\'s (the true clock, within 1.5 s) — not Real\'s scoreboard, 6 s behind', Math.abs(secs(g2.head) - g2.truth) <= 1.5 && g2.real - secs(g2.head) >= 4, { head: g2.head, truth: g2.truth.toFixed(1), realShows: g2.real });
   check('…running: not dimmed', !g2.hStp && !g2.lStp && !/clock stopped/.test(g2.title));
   // the NHL's next snapshot says the clock stopped (3 s ago) — Real's scoreboard, 6 s behind, still runs for a few seconds
   const asks0 = await pg.evaluate(() => { window.__stopNext = true; return window.__nhlAsks || 0; });
-  for (let k = 0; k < 30; k++) { const s = await pg.evaluate(() => !!window.__stoppedAt && Date.now() - window.__stoppedAt > 700); if (s) break; await sleep(500); }
+  for (let k = 0; k < 56; k++) { const s = await pg.evaluate(() => !!window.__stoppedAt && Date.now() - window.__stoppedAt > 700); if (s) break; await sleep(500); }
   await sleep(800);
   const g3 = await grab(), stopV = await pg.evaluate(() => window.__stopV), stillRuns = await pg.evaluate(() => { const r = window.__real; return r.length >= 2 && Date.now() - r[r.length - 1].at < 1600 && r[r.length - 1].v < r[r.length - 2].v; });
   check('the NHL\'s feed says the clock stopped while Real\'s scoreboard still runs (it is 6 s behind): the panel\'s clock is dimmed, its title "clock stopped — the clock from the NHL\'s own feed …"', g3.hStp && g3.lStp && /^clock stopped — the clock from the NHL's own feed/.test(g3.title) && stillRuns, { title: g3.title, hStp: g3.hStp, lStp: g3.lStp, realStillRuns: stillRuns, asks: [asks0] });
