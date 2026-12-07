@@ -77,5 +77,53 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
   check('the dead declarations are gone', !['fmtOdds', 'Z75', 'esc0', 'bgCanFinish', 'GEN_SHOW'].some(x => new RegExp(`\\b${x}\\b`).test(SRC)), ['fmtOdds', 'Z75', 'esc0', 'bgCanFinish', 'GEN_SHOW'].filter(x => new RegExp(`\\b${x}\\b`).test(SRC)));
   if (!process.env.V158_FILE) { let out = ''; try { out = execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'readings_html.js'), '--check'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { out = String(e.stderr || e.message); }
     check('READINGS.html is what tools/readings_html.js builds from READINGS.md', /up to date/.test(out), out.trim()); }
+  // ── §2 the live-chance check ──────────────────────────────────────────────────────────────────────────────────────────────
+  { const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
+    const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a', ...more });
+    const rec = { at: now - 40 * 60000, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null,
+      pred: { winner: { team: 'ATA', win_probability: 52 }, projected_points: { away: 1.5, home: 1.0 },
+        team_picks: [T('Total Goals', 'Under 3.5', 80, 'game', 'score', { alt_pick: 'Under 4.5', alt_confidence: 90 }), T('LEC Team Total', 'Under 1.5', 78, 'LEC'), T('Asian Handicap', 'LEC +1.5', 72, 'LEC')], player_props: [], player_projections: [] },
+      gen: { team: [{ gen: 1, market: 'ATA Team Total', team: 'ATA', counts: 'score', pick: 'ATA Over 1.5', projection: 1.5, confidence: 64, reason: 'r', against: 'a' }], props: [] } };
+    const store = { settings: { minConf: 60 }, 'pred:soccer:1': rec };
+    const realNow = Date.now; let off = 0; Date.now = () => realNow() + off;
+    try {
+      const S = L0(['lcTick', 'lcResolve', 'lcAdj', 'lcElapsed', 'lcFeat', 'l2Html', 'l2Shift', 'getLearn', 'cur', 'view', 'LC_GAMES'], store);
+      const g = (period, min, a = 1, h = 0) => ({ id: 1, sport: 'soccer', status: 'inprogress', period, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, periodName: period === 1 ? 'H1' : 'H2', awayTeamId: 1, homeTeamId: 2 });
+      const mine = S.cur.preds = { pre: store['pred:soccer:1'], live: null, half: null, live2: null };
+      Object.assign(S.cur, { data: mine.pre, sport: 'soccer', phase: 'done', key: 'soccer:1', liveBox: [] });
+      const at = game => { S.cur.game = game; off += 21000; S.lcTick(); };
+      check('the share of the game played: 25\' of a soccer match is a quarter in, 46\' the half; none after the final or for tennis', Math.abs(S.lcElapsed(g(1, 25), 'soccer') - 25 / 90) < 0.02 && S.lcFeat(S.lcElapsed(g(2, 46), 'soccer')) === 'live:half' && S.lcElapsed({ ...g(2, 90), status: 'final' }, 'soccer') === null && S.lcElapsed(g(1, 25), 'tennis') === null, S.lcElapsed(g(1, 25), 'soccer'));
+      at(g(1, 10));
+      check('10\' in: nothing kept yet', !store['livec:soccer:1']);
+      at(g(1, 25));
+      const q1 = store['livec:soccer:1'] && store['livec:soccer:1'].c['live:q1'];
+      check('25\' in: each open line\'s chance now is kept with its reading and ref — one a question, Claude\'s and the panel\'s own', Array.isArray(q1) && q1.length >= 3 && q1.every(x => x.length === 3 && +x[0] === +rec.at && /^(g?T)\d+A?$/.test(x[1]) && x[2] >= 1 && x[2] <= 99) && q1.some(x => /^gT/.test(x[1])) && new Set(q1.map(x => x[1].replace(/A$/, ''))).size === q1.length, q1);
+      const copy = JSON.stringify(q1); at(g(1, 28, 2, 0));
+      check('…once a checkpoint: a later look in the same stretch changes nothing', JSON.stringify(store['livec:soccer:1'].c['live:q1']) === copy);
+      at(g(2, 47, 2, 0));
+      check('47\' in: the half\'s chances kept too, priced at the score then', Array.isArray(store['livec:soccer:1'].c['live:half']) && JSON.stringify(store['livec:soccer:1'].c['live:half']) !== copy, store['livec:soccer:1'].c);
+      at(g(2, 82, 2, 1));
+      check('a checkpoint the panel wasn\'t there for (82\': past the three-quarter stretch) is skipped', !store['livec:soccer:1'].c['live:q3']);
+      check('only numbers and refs are kept — nothing of the picks\' words', !/Under|Total|ATA|LEC/.test(JSON.stringify(store['livec:soccer:1'])), JSON.stringify(store['livec:soccer:1']).slice(0, 200));
+      // the game ends: a provisional settlement waits, a firm one files
+      const refs = [...new Set(q1.map(x => x[1]))];
+      store['pred:soccer:1'] = { ...store['pred:soccer:1'], settled: { firm: false, picks: refs.filter(r => !/^g/.test(r)).map(r => ({ ref: r, done: 'won' })), lines: Object.fromEntries(refs.filter(r => /^g/.test(r)).map(r => [r, 'lost'])) } };
+      check('settled only provisionally: nothing filed yet', S.lcResolve('soccer', 1) === false && !!store['livec:soccer:1'] && !store['learn2:soccer']);
+      store['pred:soccer:1'].settled.firm = true;
+      const nKept = store['livec:soccer:1'].c['live:q1'].length + store['livec:soccer:1'].c['live:half'].filter(x => refs.includes(x[1])).length;
+      S.lcResolve('soccer', 1);
+      const F = (store['learn2:soccer'] || {}).f || {};
+      check('settled for good: each kept chance is filed against how its line ended, the checkpoint\'s game counted once, the store let go', F['live:q1'] && F['live:q1'].n === q1.length && F['live:q1'].g === 1 && F['live:q1'].w === q1.filter(x => !/^g/.test(x[1])).length && F['live:half'] && F['live:half'].g === 1 && !store['livec:soccer:1'], { F, nKept });
+      const n1 = F['live:q1'].n; store['livec:soccer:1'] = { at: Date.now(), c: { 'live:q1': q1 } }; S.lcResolve('soccer', 1);
+      check('…never twice for a game', store['learn2:soccer'].f['live:q1'].n === n1, store['learn2:soccer'].f['live:q1']);
+      check('📈 lists it and says it corrects from 5 games', /Live chances — a quarter of the game in: \d+ settled/.test(strip(S.l2Html('soccer', S.getLearn('soccer')))) && /from 1 game — corrects from 5/.test(strip(S.l2Html('soccer', S.getLearn('soccer')))), strip(S.l2Html('soccer', S.getLearn('soccer'))));
+      // the correction: a band that ran 20 points high over 5 games comes down (at most 12); over 4 games it doesn't yet
+      const mk = gms => ({ v: 1, f: { 'live:half': { n: 40, s: 3200, w: 24, g: gms, b: { 8: { n: 40, s: 3200, w: 24 } } } }, chat: { n: 0, bp: 0, bn: 0 } });
+      const A = L0(['lcAdj'], { 'learn2:soccer': mk(5) }), B = L0(['lcAdj'], { 'learn2:soccer': mk(4) });
+      check('a live 80% at the half that has come in 60% over 5 games shows 68%; over 4 games still 80%; no record: as the tracker says', A.lcAdj(80, 'soccer', g(2, 47)) === 68 && B.lcAdj(80, 'soccer', g(2, 47)) === 80 && S.lcAdj(55, 'nba', { status: 'inprogress', period: 2, timeRemainingMinutes: 6, timeRemainingSeconds: 0 }) === 55, [A.lcAdj(80, 'soccer', g(2, 47)), B.lcAdj(80, 'soccer', g(2, 47))]);
+      check('…and only where that point of the game has a record of its own (the first quarter\'s chances are left alone)', A.lcAdj(80, 'soccer', g(1, 25)) === 80);
+    } finally { Date.now = realNow; }
+    check('results coming in file the game\'s live chances (gradeNews → lcResolve)', /function gradeNews[\s\S]{0,400}lcResolve\(sport, id, P\)/.test(SRC));
+  }
   done();
 })();

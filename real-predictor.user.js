@@ -12374,6 +12374,7 @@ Answer with the JSON object described by the response format.`;
   function gradeNews(sport, id, kind) {
     try {
       const P = loadPreds(cacheKey(sport, id)), slots = {};
+      try { lcResolve(sport, id, P); } catch { /* the second learner's own */ } // (1.58: the live chances kept for this game, against how its lines ended)
       glUpdate(sport, id, P); // (1.49: the games list's final and records)
       let wait = 0, label = '', final = null;
       for (const sl of Object.keys(SLOT_KEYS)) {
@@ -16183,7 +16184,7 @@ Answer with the JSON object described by the response format.`;
     tickRaf = 0;
     if (!ui || !ui.body || !view.open || document.hidden || !cur.game || !isLive(cur.game)) return;
     const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = ui.body.querySelectorAll('.gclk');
-    if (!els.length && !hc.length) { lbShown = null; lbTick(); sgpTick(); return; }
+    if (!els.length && !hc.length) { lbShown = null; lbTick(); sgpTick(); lcTick(); return; }
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
     if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
     if (c) extUseNote(c); popClock = c; const stp = !!(c && c.stopped), whose = c ? clockWho(c) : ''; // (1.29: a stopped clock is dimmed; the LIVE clock's title says whose it is)
@@ -16205,7 +16206,7 @@ Answer with the JSON object described by the response format.`;
       if (kid.lp) { const t = d.k === 'margin' ? `${d.w ? `${d.w} ` : ''}${fmtSigned(pv)}` : pv.toFixed(d.d != null && Number.isFinite(+d.d) ? +d.d : 3); if (t !== kid.p) { kid.lp.textContent = t; kid.p = t; } } // (data-d: the decimals — the picks' lines 3, the Projections tab's 1)
     }
     tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
-    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); // (1.52: the risk folds' chances, every second; 1.34: the Live board's chances, re-priced at the clock shown — once a second; 1.48: the combos' every 2 s)
+    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); // (1.52: the risk folds' chances, every second; 1.34: the Live board's chances, re-priced at the clock shown — once a second; 1.48: the combos' every 2 s)
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
     for (const el of hc) { const own = stp ? `clock stopped — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
     if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); // (1.34 review: a re-draw lbTick started this frame has scheduled one already — startTick — never two loops)
@@ -17620,7 +17621,8 @@ Answer with the JSON object described by the response format.`;
    * (l2ChatW). 📈's "The second learner" lists every feature it checks — these, and the first learner's records of the panel's own lines,
    * the combos, the demon slips and the props' misses — with what is being corrected. Never sent anywhere; nothing of the user's. */
   const L2_MIN = 10, L2_K = 20, L2_MAX = 12, L2_BAND = c => Math.max(0, Math.min(9, Math.floor(+c / 10)));
-  const L2_NAMES = { 'win:score': 'Time windows — a goal / a score', 'win:cards': 'Time windows — a card', 'win:pts': 'Time windows — the points', watch: 'Your watched lines', near: 'Lines that rarely miss' };
+  const L2_NAMES = { 'win:score': 'Time windows — a goal / a score', 'win:cards': 'Time windows — a card', 'win:pts': 'Time windows — the points', watch: 'Your watched lines', near: 'Lines that rarely miss',
+    'live:q1': 'Live chances — a quarter of the game in', 'live:half': 'Live chances — at the half', 'live:q3': 'Live chances — three quarters in' };
   let l2Memo = { at: 0, by: {} };
   function l2Get(sport) {
     const now = Date.now(); if (now - l2Memo.at < 5000 && l2Memo.by[sport]) return l2Memo.by[sport];
@@ -17642,11 +17644,12 @@ Answer with the JSON object described by the response format.`;
     if (!sport || !Array.isArray(notes)) return false;
     l2Memo.at = 0; const L = l2Get(sport); if (L.unread) return false;
     if (ck) { const C = (L.counted ||= {}); if (C[ck] != null) return false; C[ck] = Date.now(); const ks = Object.keys(C); if (ks.length > L2_COUNTED_MAX) for (const k of ks.sort((a, b) => C[a] - C[b]).slice(0, ks.length - L2_COUNTED_MAX)) delete C[k]; }
-    let any = !!ck;
+    let any = !!ck; const gSeen = new Set();
     for (const [f, c, won] of notes) {
       if (!f || !Number.isFinite(+c) || typeof won !== 'boolean') continue;
       const F = (L.f[f] ||= { n: 0, s: 0, w: 0, b: {} }), b = (F.b[L2_BAND(c)] ||= { n: 0, s: 0, w: 0 });
       F.n++; F.s += +c; F.w += won ? 1 : 0; b.n++; b.s += +c; b.w += won ? 1 : 0; F.at = Date.now(); any = true;
+      if (ck && !gSeen.has(f)) { gSeen.add(f); F.g = (+F.g || 0) + 1; } // (1.58: the games it was checked in — a live chance corrects only from LC_GAMES of them)
     }
     return any ? l2Put(sport, L) : false;
   }
@@ -17655,6 +17658,7 @@ Answer with the JSON object described by the response format.`;
   function l2Shift(sport, f, c, own = false) {
     if (!sport) return 0;
     const F = l2Get(sport).f[f]; if (!F) return 0;
+    if (/^live:/.test(f) && (+F.g || 0) < LC_GAMES) return 0; // (1.58: one game's lines win or lose together — a live chance is corrected from several games)
     const b = F.b?.[L2_BAND(c)], use = b && b.n >= L2_MIN ? b : !own && F.n >= 30 ? F : null; if (!use) return 0;
     const gap = (use.w / use.n) * 100 - use.s / use.n;
     return Math.max(-L2_MAX, Math.min(L2_MAX, (gap * use.n) / (use.n + L2_K)));
@@ -17670,13 +17674,90 @@ Answer with the JSON object described by the response format.`;
   /** The chat's weight on a watched line: 1 until 10 lines it moved have settled; then less when the moves made it worse, more (to 1.5) when
    *  they helped. */
   function l2ChatW(sport) { const C = l2Get(sport).chat; if (!C || C.n < 10) return 1; const d = (C.bp - C.bn) / C.n; return Math.max(0, Math.min(1.5, 1 + d * 25)); }
+  /* 1.58 — the live-chance check. Since 1.34 the Live cards show each line's chance "now", and since 1.48 the combos do — numbers the
+   * panel never held against how the games ended (the second learner checked the time windows, watched lines, rarely-miss lines and the
+   * chat only). Now, as the game on screen passes a quarter, a half and three quarters of regulation (LC_CPS), the chance each open line
+   * shows then — one line a question, the newest reading's, Claude's and the panel's own — is kept with its reading and ref
+   * (`livec:{sport}:{id}`: numbers and refs only, LC_MAX a checkpoint, gone LC_DAYS after). When the game's readings are settled for good
+   * or reviewed (gradeNews), each kept chance is filed against how its line ended ('live:q1' / 'live:half' / 'live:q3', once a game —
+   * `lc|sport|id`). 📈's second learner lists them (said, came in), and from LC_GAMES games a band that runs high or low corrects the
+   * chance the Live cards show (lcAdj — l2Shift's bands, ±L2_MAX). No request, no Claude call; nothing leaves the browser. A checkpoint
+   * is sampled only while the panel has the game on screen in play, in the stretch right after it (LC_WIN) — a game opened late skips
+   * the ones it missed. */
+  const LC_CPS = [[0.25, 'live:q1'], [0.5, 'live:half'], [0.75, 'live:q3']], LC_WIN = 0.12, LC_MAX = 60, LC_DAYS = 3, LC_GAMES = 5;
+  const lcKey = (sport, id) => `livec:${sport}:${id}`;
+  /** The share of regulation played (0–1), or null where the game has none to tell (one-on-one sports, overtime, a game not on). */
+  function lcElapsed(game, sport) {
+    try {
+      if (!game || !isLive(game) || INDIVIDUAL.has(sport) || !REG_PERIODS[sport] || (+game.period || 1) > REG_PERIODS[sport]) return null;
+      const f = fracLeftRaw(game, sport); return Number.isFinite(f) ? Math.max(0, Math.min(1, 1 - f)) : null;
+    } catch { return null; }
+  }
+  /** Which checkpoint's record a chance shown now is read against. */
+  const lcFeat = e => (e == null ? null : e < 0.375 ? 'live:q1' : e < 0.625 ? 'live:half' : 'live:q3');
+  /** A live chance as the Live cards show it: the tracker's, moved by what its own record at this point of a game asks for. */
+  function lcAdj(pct, sport = cur.sport, game = cur.game) {
+    if (!Number.isFinite(+pct) || pct < 1 || pct > 99) return pct;
+    try { const f = lcFeat(lcElapsed(game, sport)); if (!f) return pct; const d = l2Shift(sport, f, pct, true); return d ? Math.max(1, Math.min(99, Math.round(+pct + d))) : pct; } catch { return pct; }
+  }
+  let lcTickAt = 0, lcPruned = false;
+  function lcTick() {
+    const now = Date.now(); if (now - lcTickAt < 20000) return; lcTickAt = now;
+    if (!lcPruned) { lcPruned = true; try { for (const k of (GM_listValues() || []).filter(x => /^livec:/.test(x))) { const v = gv(k, null); if (!v || !(now - (+v.at || 0) < LC_DAYS * 864e5)) GM_deleteValue(k); } } catch { /* next tab */ } }
+    const g = cur.game, sport = cur.sport; if (!g || !sport || !cur.preds || pausedFor() > 0 || staleFor() > 0) return;
+    const e = lcElapsed(g, sport); if (e == null) return;
+    const due = LC_CPS.filter(([at]) => e >= at && e < at + LC_WIN); if (!due.length) return;
+    const key = lcKey(sport, g.id), r0 = gvTry(key); if (!r0.ok) return;
+    const st = r0.v && typeof r0.v === 'object' && r0.v.c ? r0.v : { at: now, c: {} };
+    const todo = due.filter(([, f]) => !st.c[f]); if (!todo.length) return;
+    let rows = []; try { rows = lcRows(); } catch { rows = []; }
+    if (!rows.length) return;
+    for (const [, f] of todo) st.c[f] = rows;
+    st.at = now; gsOk(key, st);
+  }
+  /** The chances to keep at a checkpoint: [reading's at, ref, %] — one line a question, open and priced now, of a reading saved in a slot. */
+  function lcRows() {
+    const saved = new Set(Object.values(cur.preds || {}).filter(Boolean)), out = [], seenQ = new Set();
+    for (const isProp of [false, true]) for (const x of lbPool(isProp)) {
+      if (out.length >= LC_MAX) break;
+      if (!x || x.asRead || !x.st || x.st.done || !saved.has(x.rec) || seenQ.has(x.q)) continue;
+      const pct = Math.round(x.st.p * 100); if (!(pct >= 1 && pct <= 99)) continue; // (the tracker's own number — what is checked, before any correction)
+      const ref = sgpRefOf(x.t, x.rec); if (!ref) continue;
+      seenQ.add(x.q); out.push([+x.rec.at, ref, pct]);
+    }
+    return out;
+  }
+  /** A game's readings are settled for good or reviewed: file every chance kept for it against how its line ended — once a game. */
+  function lcResolve(sport, id, P = null) {
+    try {
+      const key = lcKey(sport, id), r0 = gvTry(key); if (!r0.ok || !r0.v || !r0.v.c) return false;
+      P ||= loadPreds(cacheKey(sport, id));
+      const res = new Map(); let pending = false; // "at|ref" → won?
+      const need = new Set(Object.values(r0.v.c).flat().map(x => +x[0]));
+      for (const x of Object.values(P || {})) {
+        if (!x || !need.has(+x.at)) continue;
+        const G = x.graded, S = x.settled && x.settled.firm ? x.settled : null;
+        if (G && G.void) continue; // (not played: nothing to check)
+        if (!G && !S) { pending = true; continue; }
+        const put = (ref, won) => { if (ref && typeof won === 'boolean' && !res.has(`${+x.at}|${ref}`)) res.set(`${+x.at}|${ref}`, won); };
+        if (S) { for (const p of S.picks || []) if (p.done === 'won' || p.done === 'lost') put(p.ref, p.done === 'won'); for (const [ref, d] of Object.entries(S.lines || {})) if (d === 'won' || d === 'lost') put(ref, d === 'won'); }
+        if (G) for (const p of G.picks || []) if (!p.disputed && (p.result === 'win' || p.result === 'loss')) put(p.ref, p.result === 'win'); // (the box's own settlement first; the review's for what the box can't tell)
+      }
+      if (pending) return false; // (a reading of the game still waits for Real's numbers to settle)
+      const notes = [];
+      for (const [f, rows] of Object.entries(r0.v.c)) for (const [at, ref, pct] of rows || []) { const w = res.get(`${+at}|${ref}`); if (typeof w === 'boolean') notes.push([f, +pct, w]); }
+      const ok = notes.length ? l2Batch(sport, notes, `lc|${sport}|${id}`) : true;
+      try { GM_deleteValue(key); } catch { /* pruned later */ }
+      return ok;
+    } catch { return false; }
+  }
   /** 📈 — "The second learner": each feature it checks, said against came in, and what it corrects. */
   function l2Html(sport, L1) {
     const L = l2Get(sport), rows = [];
     for (const [f, F] of Object.entries(L.f || {})) {
       if (!F?.n) continue;
       const said = Math.round(F.s / F.n), came = Math.round((F.w / F.n) * 100), sh = Math.round(l2Shift(sport, f, said));
-      rows.push(`${esc(L2_NAMES[f] || f)}: ${F.n} settled · said ${said}% · came in ${came}%${sh ? ` · <b>correcting ${sh > 0 ? '+' : ''}${sh}</b>` : F.n < 30 ? ' · not enough yet to correct' : ' · on the mark'}`);
+      rows.push(`${esc(L2_NAMES[f] || f)}: ${F.n} settled · said ${said}% · came in ${came}%${sh ? ` · <b>correcting ${sh > 0 ? '+' : ''}${sh}</b>` : /^live:/.test(f) && (+F.g || 0) < LC_GAMES ? ` · from ${Math.round(+F.g || 0)} game${+F.g === 1 ? '' : 's'} — corrects from ${LC_GAMES}` : F.n < 30 ? ' · not enough yet to correct' : ' · on the mark'}`);
     }
     if (L.chat?.n) { const w = l2ChatW(sport); rows.push(`The chat's moves on watched lines: ${L.chat.n} settled · ${L.chat.bn <= L.chat.bp ? 'they helped' : 'they hurt'}${L.chat.n >= 10 ? ` · weight ×${w.toFixed(2)}` : ' · not enough yet to weigh'}`); }
     const more = [];
@@ -17884,7 +17965,7 @@ Answer with the JSON object described by the response format.`;
         if (st) last.set(k, st); else if (last.has(k)) st = last.get(k);
         const c = shownConf(row), sS = at && st && !st.done ? lbAtPrice(row, isProp, rec, at) : null;
         let b = alt ? t.alt_bet : t.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec.sport); } catch { b = null; } }
-        out.push({ t: row, isProp, rec, gen, alt, q: lbQuestion(t, isProp, alt, rec), k, d: b && b.d != null ? String(b.d) : null, st: st || { done: null, p: c / 100, asRead: true }, pct: st && st.done ? null : sS ? Math.round(sS.p * 100) : st ? Math.round(st.p * 100) : c, asRead: !st, c, pri: ri * 4 + (gen ? 2 : 0) + (alt ? 1 : 0) });
+        out.push({ t: row, isProp, rec, gen, alt, q: lbQuestion(t, isProp, alt, rec), k, d: b && b.d != null ? String(b.d) : null, st: st || { done: null, p: c / 100, asRead: true }, pct: st && st.done ? null : sS ? lcAdj(Math.round(sS.p * 100)) : st ? lcAdj(Math.round(st.p * 100)) : c, asRead: !st, c, pri: ri * 4 + (gen ? 2 : 0) + (alt ? 1 : 0) });
       }
     });
     lbLast.set(cur.key, last); if (lbLast.size > 30) lbLast.delete(lbLast.keys().next().value);
@@ -18003,7 +18084,7 @@ Answer with the JSON object described by the response format.`;
       for (const el of els) {
         const x = lbLive[+el.dataset.li]; if (!x || x.isProp) continue; // (1.42: props are re-priced with each box read, not as the clock runs)
         const st = liveOf(x.t, x.isProp, x.rec); if (!st || st.done) continue; // (1.34 review: settled or unpriced at the shown clock only — Real's next numbers decide, and re-draw)
-        const pct = Math.round(st.p * 100), c = el.querySelector('.lpct');
+        const pct = lcAdj(Math.round(st.p * 100), cur.sport, at), c = el.querySelector('.lpct');
         if (c && !counting.has(c) && c.textContent !== `${pct}%`) { c.textContent = `${pct}%`; c.className = `conf lpct ${confClass(pct)}`; el.className = el.className.replace(/\be-[a-f]\b/, `e-${confClass(pct).slice(2)}`); }
         if ((pct >= T) !== (x.pct >= T)) cross = true;
       }
