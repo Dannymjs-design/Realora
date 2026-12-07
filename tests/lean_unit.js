@@ -13,7 +13,7 @@ const flagOf = pred => S.leanFlag(rawTop(pred), rec(pred));
 
 // the reading from the report: the four main picks and the best prop
 const ata = { team_picks: [T('Total Goals', 'Under 3.5', 80), T('LEC Team Total', 'Under 1.5', 78, 'LEC'), T('Both Teams To Score', 'No', 76), T('1st Half Total Goals', 'Under 1.5', 74), T('Moneyline (3-way)', 'ATA', 61, 'ATA')],
-  player_props: [P('Charles De Ketelaere', 'Shots on Target', '2.5', 'under', 95)] };
+  player_props: [P('Charles De Ketelaere', 'Shots on Target', '2.5', 'under', 85)] }; // (1.51: 85, not the report's 95 — a line read at 90%+ is in "Rarely miss", never a top pick)
 const f = flagOf(ata);
 check('ATA @ LEC: four of the top five need a low-scoring game → flagged', !!f && f.tag === 'low' && f.n === 4 && f.of === 5, f && f.txt);
 check('…in plain words, naming what would sink them', !!f && /4 of these 5 need a low-scoring game — one early goal hurts them all at once\./.test(f.txt));

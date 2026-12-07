@@ -85,12 +85,10 @@ const page=(code,title,gid,sport)=>`<!doctype html><html><head><title>${title}</
   log.push('3b pinned on home: '+await panelText()+' claudeCalls='+await p.evaluate(()=>__claude)); await shot('3b-pinned-home');
   await p.goto('https://www.realapp.com/ReportPost1'); await new Promise(r=>setTimeout(r,1500));
   log.push('3c pinned on post page: '+await panelText());
-  // 3d) unpin (click the pin) -> panel goes away off the game page
-  await press('[data-act="pin"]'); await new Promise(r=>setTimeout(r,800));
-  log.push('3d after unpin: '+await panelText()+' pinnedSetting='+await p.evaluate(()=>GM_getValue('settings').pinned));
+  // 3d) 1.51: no pin — the panel always stays on screen, on the last game, off a game page too
+  log.push('3d no pin: '+await press('[data-act="pin"]')+' (false: the button is gone)');
   await p.goto('https://www.realapp.com/nba'); await new Promise(r=>setTimeout(r,1200));
-  log.push('3e unpinned on home: '+await panelText());
-  await p.evaluate(()=>{const st=GM_getValue('settings');st.pinned=true;GM_setValue('settings',st);});
+  log.push('3e still on home: '+await panelText());
   // 3f) cached revisit: game page loads without asking for its feed -> still recognised from memory
   await p.evaluate(()=>sessionStorage.setItem('nofeed','1'));
   await p.goto('https://www.realapp.com/nDpTwHRFEgJ'); await new Promise(r=>setTimeout(r,2500));

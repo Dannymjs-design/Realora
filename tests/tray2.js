@@ -6,11 +6,13 @@ const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
   .replace('}, 60000);', '}, 2500);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), BOS = { id: 5, key: 'BOS', name: 'Celtics' }, DAL = { id: 6, key: 'DAL', name: 'Mavericks' };
+const LAL = { id: 9, key: 'LAL', name: 'Lakers' }, DEN = { id: 10, key: 'DEN', name: 'Nuggets' }; // (1.51: the panel always stays on screen — a reading is off screen once another game is, so the tests leave for LAL @ DEN, held: it reads nothing)
+const game79 = () => ({ id: 79, sport: 'nba', season: 2026, status: 'scheduled', isClosed: false, awayTeamId: 9, homeTeamId: 10, awayTeam: LAL, homeTeam: DEN, dateTime: new Date(now + 3 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 });
 const NYK = { id: 7, key: 'NYK', name: 'Knicks' }, MIA = { id: 8, key: 'MIA', name: 'Heat' };
 const game78 = () => ({ id: 78, sport: 'nba', season: 2026, status: 'scheduled', isClosed: false, awayTeamId: 7, homeTeamId: 8, awayTeam: NYK, homeTeam: MIA, dateTime: new Date(now + 3 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 });
 const game = () => ({ id: 77, sport: 'nba', season: 2026, status: 'scheduled', isClosed: false, awayTeamId: 5, homeTeamId: 6, awayTeam: BOS, homeTeam: DAL, dateTime: new Date(now + 3 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 });
 const news = { v: 1, items: [{ k: 'nba:88', sport: 'nba', id: '88', label: 'NYK @ MIA', upd: now - 20000, at: now - 20000, kind: 'settled', final: { away: 100, home: 98 }, slots: { pre: { w: 3, l: 1, live: false, half: false, box: 1 } }, wait: 1 }] };
-const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, deep: false, dailyBudget: 30, open: true, pinned: false, minConf: 60 }, gradedNews: news };
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, deep: false, dailyBudget: 30, open: true, pinned: false, minConf: 60 }, gradedNews: news, holdGames: { 'nba:79': now } };
 const page = `<!doctype html><html><head><title>Celtics vs Mavericks | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 const appFetch = window.fetch; window.__appFetch = appFetch; setTimeout(() => appFetch('https://web.realapp.com/games/' + (/78/.test(location.pathname) ? 78 : 77) + '/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }), 300);
 setInterval(() => appFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 't' + Date.now() } }), 2000);</script></body></html>`;
@@ -28,7 +30,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
       const path = u.split('?')[0]; let body = {};
-      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: game() }; else if (/\/games\/78\/sport\/nba\/light$/.test(path)) body = { game: game78() }; else if (/\/teams\/7\/sport\/nba$/.test(path)) body = { team: NYK }; else if (/\/teams\/8\/sport\/nba$/.test(path)) body = { team: MIA };
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: game() }; else if (/\/games\/79\/sport\/nba\/light$/.test(path)) body = { game: game79() }; else if (/\/teams\/9\/sport\/nba$/.test(path)) body = { team: LAL }; else if (/\/teams\/10\/sport\/nba$/.test(path)) body = { team: DEN }; else if (/\/games\/78\/sport\/nba\/light$/.test(path)) body = { game: game78() }; else if (/\/teams\/7\/sport\/nba$/.test(path)) body = { team: NYK }; else if (/\/teams\/8\/sport\/nba$/.test(path)) body = { team: MIA };
       else if (/\/teams\/5\/sport\/nba$/.test(path)) body = { team: BOS }; else if (/\/teams\/6\/sport\/nba$/.test(path)) body = { team: DAL };
       const answer = () => r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
       if (/\/games\/77\/sport\/nba\/players$/.test(path)) { held.push(answer); return; } if (/\/games\/78\/sport\/nba\/players$/.test(path)) { held78.push(answer); return; } // (the reading's gathering waits here until the end)
@@ -46,7 +48,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     return { fold: !!r.querySelector('.tr.fold'), rows: r.querySelectorAll('.rw').length, txt: r.querySelector('.tw').textContent.replace(/\s+/g, ' ').trim() }; });
   for (let i = 0; i < 60 && !held78.length; i++) await sleep(250);
   check('NYK @ MIA\'s pre-game reading starts gathering', held78.length > 0, held78.length);
-  await pg.evaluate(() => { history.pushState({}, '', '/home'); });
+  await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); });
   await sleep(1500);
   for (const a of held78.splice(0)) a();
   let t = null; for (let i = 0; i < 240 && !(t && /finished/.test(t.txt)); i++) { await sleep(250); t = await tray(); }
@@ -54,7 +56,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.evaluate(() => { history.pushState({}, '', '/BosDalGame77'); window.__appFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); });
   for (let i = 0; i < 80 && !held.length; i++) await sleep(250);
   check('BOS @ DAL\'s reading starts gathering', held.length > 0, held.length);
-  await pg.evaluate(() => { history.pushState({}, '', '/home'); });
+  await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); });
   t = null; for (let i = 0; i < 40 && !(t && t.rows === 2); i++) { await sleep(250); t = await tray(); }
   check('two rows in the tray: NYK @ MIA\'s reading ended off screen, BOS @ DAL\'s under way', !!t && t.rows === 2, t);
   await pg.evaluate(() => { document.addEventListener('click', e => { if (e.composedPath().some(x => x && x.classList && x.classList.contains('g'))) { e.preventDefault(); window.__opened = (window.__opened || 0) + 1; } }, true); });

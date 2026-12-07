@@ -136,10 +136,10 @@ const D = iso => Date.parse(iso);
     check('…nothing is asked of it while it rests', urls.filter(u => u.includes('nba.com')).length === n);
     mode = 'timeout';
     for (let r = 0; r < 2; r++) { t = st.offUntil; for (let i = 0; i < 3; i++) { t += 7000; S.extTick(t, () => true); } }
-    check('…three rests → off for the session, noted once in 🔧 ("An outside clock was turned off for this session")', S.extDead.nba === true && !S.extDead.espn && Object.values(S.diag.items).filter(x => x.kind === 'An outside clock was turned off for this session').length === 1 && /the NBA's own feed: no answer three times in a row, three times over/.test(Object.values(S.diag.items).find(x => x.kind === 'An outside clock was turned off for this session')?.detail || ''), S.extDead);
+    check('…three rests → off (1.51: for this version — it never answered in the session), noted once in 🔧 ("An outside clock was turned off for this version")', S.extDead.nba === 'version' && !S.extDead.espn && Object.values(S.diag.items).filter(x => x.kind === 'An outside clock was turned off for this version').length === 1 && /the NBA's own feed: no answer three times in a row, three times over/.test(Object.values(S.diag.items).find(x => x.kind === 'An outside clock was turned off for this version')?.detail || ''), S.extDead);
     const m = urls.length; S.extTick(st.offUntil + 999999, () => true);
     check('…and never asked again — the other source (ESPN) goes on', !urls.slice(m).some(u => u.includes('nba.com')) && urls.slice(m).some(u => u.includes('espn.com')), urls.slice(m));
-    check('…the report says so', /the NBA's own feed: not found yet — asked \d+, answered 0, failed \d+, rested 3×, OFF for this session/.test(S.extReport().join('\n')) && /ESPN: matched UTAH @ POR[^·]*\(ESPN event 401910089\)[^·]*in a break \d+/.test(S.extReport().join('\n')), S.extReport().join('\n').slice(0, 600));
+    check('…the report says so', /the NBA's own feed: not found yet — asked \d+, answered 0, failed \d+, rested 3×, OFF for this version \(no answer in a whole session\)/.test(S.extReport().join('\n')) && /ESPN: matched UTAH @ POR[^·]*\(ESPN event 401910089\)[^·]*in a break \d+/.test(S.extReport().join('\n')), S.extReport().join('\n').slice(0, 600));
   }
 
   // ---- the sightings: Real's period, Real's score (or one scoring event apart, shown in the last minute)

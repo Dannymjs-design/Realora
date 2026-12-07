@@ -4,7 +4,7 @@
 // What must come out: Over 4.5 at about 60% and not shown as a pick (it's the other side of the pre-game pick, without a clear
 // margin), Over 3.5 at 88% or less, the pre-game pick still in view, and the panel saying the two readings disagree.
 // 1.23: the live lines are numbers now — what a pick has, what it needs, the time left and a projection that runs between reads
-// ("2 so far, room for 1 more · 83:59.1 left · projected 4.074"); what's expected still to come is the line's data-m (projection − have).
+// ("2 so far, room for 1 more · 83:59.1 left · on track for 4.074"); what's expected still to come is the line's data-m (projection − have).
 // Run: npm i puppeteer, then node tests/chase.js   (ends with "N checks, 0 wrong" and "errors []")
 const puppeteer = require('puppeteer');
 const fs = require('fs');
@@ -90,14 +90,14 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let s = await ui(); const u35 = s.lines.find(x => /2 so far, room for 1 more/.test(x.txt)) || {};
   // 1.23: what's expected still to come is the line's data-m (= the projection minus what it has), no longer "(expected ~2.1 more)" in words
   check('2-0 after 6\': the tracker expects fewer goals from a side two up (under 2.3 more, where the pre-match rate alone says 2.4)', Number.isFinite(u35.m) && Math.round(u35.m * 10) / 10 < 2.3, `${u35.txt} · expected more ${u35.m}`);
-  check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d\.\d left · projected \d+\.\d{3} · likely 2–\d+$/.test(u35.txt || '') && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
+  check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d\.\d left · on track for \d+\.\d{3} · likely 2–\d+$/.test(u35.txt || '') && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
   check('2-0 after 6\': the projection is what it has plus what\'s expected still to come', Math.abs(projOf(u35) - (u35.h + u35.m)) < 0.02 && projOf(u35) <= u35.h + u35.m + 0.0005, `${u35.lp} vs ${u35.h} + ${u35.m}`);
   { // between Real's reads the clock runs down frame by frame and the projection slides down with it (never below what it has)
     const f = (await frames('2 so far, room for 1 more')).filter(Boolean), pairs = f.slice(1).map((b, i) => [f[i], b]).filter(([a, b]) => a.s === b.s); // (same read)
     const ran = pairs.filter(([a, b]) => clockSecs(b.lc) < clockSecs(a.lc)), slid = ran.filter(([a, b]) => +b.lp - b.go <= +a.lp - a.go + 1e-6), seen = new Set(f.map(x => x.lc)); // (1.49: a re-draw in the window glides its number to the ticker's — data-go, what is left of the glide, as goal.js reads it since 1.38)
     // (at three decimals an 84-minute stretch moves the projection only every couple of seconds: each frame it must be what it has + what's to come × the share of the time still left)
     const follows = f.every(x => Math.abs(+x.lp - x.go - (x.h + x.m * clockSecs(x.lc) / x.s)) <= 0.0015);
-    check('2-0 after 6\': the clock and the projection keep moving between reads', f.length >= 30 && seen.size >= 3 && ran.length >= 2 && slid.length === ran.length && follows && f.every(x => +x.lp >= x.h && clockSecs(x.lc) <= x.s), `${f.length} frames · ${seen.size} clock readings (${f[0]?.lc} → ${f[f.length - 1]?.lc}) · projected ${f[0]?.lp} → ${f[f.length - 1]?.lp}${follows ? '' : ' · projection off the clock'}`); }
+    check('2-0 after 6\': the clock and the projection keep moving between reads', f.length >= 30 && seen.size >= 3 && ran.length >= 2 && slid.length === ran.length && follows && f.every(x => +x.lp >= x.h && clockSecs(x.lc) <= x.s), `${f.length} frames · ${seen.size} clock readings (${f[0]?.lc} → ${f[f.length - 1]?.lc}) · on track for ${f[0]?.lp} → ${f[f.length - 1]?.lp}${follows ? '' : ' · projection off the clock'}`); }
   Object.assign(game, { homeTeamScore: 1, timeRemainingMinutes: 9 }); xg[1] = 0.12; await sleep(3500);
   check('2-1 after 9\': no fresh read yet (under ten minutes since the reading)', (await asked()).length === 2);
 
@@ -132,7 +132,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const more = s.lines.filter(x => x.k === 'count' && Number.isFinite(x.m)).map(x => Math.round(x.m * 10) / 10);
   check('1. no live line expects more than about 2.4 more goals in total', more.length > 0 && Math.max(...more) <= 2.45, more.join(' '));
   const open = s.lines.filter(x => !/→ (won|lost|push|void)/.test(x.txt));
-  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d\.\d left · projected (ATA |LEC )?[+−]?\d+\.\d{3} · likely ((ATA |LEC )?(0|[+−]\d+)( to (0|[+−]\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.02),
+  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d\.\d left · on track for (ATA |LEC )?[+−]?\d+\.\d{3} · likely ((ATA |LEC )?(0|[+−]\d+)( to (0|[+−]\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.02),
     open.map(x => `${x.txt} [h ${x.h} m ${x.m.toFixed(3)} s ${x.s}]`).join(' | ').slice(0, 900));
   check('nothing odd on the panel, no problem logged about the tracker', !/undefined|NaN|\[object Object\]/.test(s.body) && !Object.values((await p.evaluate(() => window.__store.diag))?.items || {}).some(it => /crashed/i.test(it.kind)));
   console.log(`${checks} checks, ${wrong} wrong`);

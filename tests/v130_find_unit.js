@@ -106,7 +106,7 @@ check('…and a line: "24.5" → Brown\'s Over 24.5 (and the line from the readi
 const pTat = show(S, 'props', 'tatum');
 check('a coin flip is found where it sits ("tatum": "No prop matches", his 57% in the watch list)', /No prop matches “tatum”/.test(pTat) && /class="watch"[\s\S]*Jayson Tatum/.test(pTat), text(pTat).slice(0, 160));
 const pGen = show(S, 'props', 'bench'), genRows = (pGen.match(/data-gen="1"/g) || []).length, genRows0 = (props0.match(/data-gen="1"/g) || []).length;
-check('the lines from the reading\'s numbers: every one the box matches is drawn ("bench": all 24, no "and N more"; with the box empty 20 and "and 4 more")', genRows === 24 && !/data-act="genall"/.test(pGen) && genRows0 === 20 && /and 4 more lines from this reading's numbers/.test(props0), `${genRows} / ${genRows0}`);
+check('the lines from the reading\'s numbers: every one the box matches is drawn ("bench": all 24, no "and N more"; 1.51: with the box empty all 24 too, no "and N more")', genRows === 24 && !/data-act="genall"/.test(pGen) && genRows0 === 24 && !/more lines from this reading's numbers/.test(props0), `${genRows} / ${genRows0}`);
 check('"panel line" finds the panel\'s own lines and nothing else', show(S, 'props', 'panel line').match(/class="row /g)?.length === 24 && cardsOf(show(S, 'props', 'panel line')).every(x => /Bench Guy/.test(x)));
 
 // ---- Projections

@@ -16,7 +16,7 @@ const Z = 1.2815516; // the 10th and the 90th of a normal
 const poisK = (lam, p) => { if (!(lam > 0)) return 0; let k = 0, t = Math.exp(-lam), s = t; while (s < p - 1e-12) { k++; t *= lam / k; s += t; } return k; };
 const BAND_RE = /<span class="lb"> · likely <span class="lbv">[^<]*<\/span><\/span>/, GAUGE_RE = /<span class="lg" [^>]*><span class="lgr">(?:<span class="lg[btd]"[^>]*><\/span>)*<\/span><\/span>/;
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
-const strip = h => n135(String(h).replace(BAND_RE, '').replace(GAUGE_RE, '')); // (the line as 1.28 drew it; 1.35's colours and their data left out)
+const strip = h => n135(String(h).replace(BAND_RE, '').replace(GAUGE_RE, '')).replace(/on track for /g, 'projected '); // (1.51: the live number says "on track for") // (the line as 1.28 drew it; 1.35's colours and their data left out)
 const bandOfHtml = h => (String(h).match(/<span class="lbv">([^<]*)<\/span>/) || [])[1];
 const styleOf = (h, cls) => { const m = String(h).match(new RegExp(`<span class="${cls}" style="([^"]*)"`)); if (!m) return null; const o = {}; for (const [, k, v] of m[1].matchAll(/--(\w+):([^;]+)/g)) o[k] = +v; return o; };
 // (1.29.1: the card the pointer opens on a gauge — popHtml — read from the gauge the line drew; cv: the value under the pointer)
@@ -112,13 +112,13 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
 
   // ── 2. the band: the 10th to the 90th of the final number ──
   { const x = L('nba team rebounds over (a count, Poisson)'), n = x.n, b = S.bandOf(n), want = [n.have + poisK(n.spread.l, 0.1), n.have + poisK(n.spread.l, 0.9)];
-    check('a count\'s band: what it has + the 10th and 90th of Poisson(what is still expected) — " · likely 46–60"', !!b && b[0] === want[0] && b[1] === want[1] && bandOfHtml(x.h) === `${want[0]}–${want[1]}` && /· projected \d+\.\d{3} · likely \d+–\d+$/.test(txtOf(x.h)), { band: b, want, line: txtOf(x.h) }); }
+    check('a count\'s band: what it has + the 10th and 90th of Poisson(what is still expected) — " · likely 46–60"', !!b && b[0] === want[0] && b[1] === want[1] && bandOfHtml(x.h) === `${want[0]}–${want[1]}` && /· on track for \d+\.\d{3} · likely \d+–\d+$/.test(txtOf(x.h)), { band: b, want, line: txtOf(x.h) }); }
   { const x = L('nhl penalty minutes (minors of 2)'), n = x.n, b = S.bandOf(n);
     check('penalty minutes: the band moves in minors — both ends are what it has + an even number of minutes', !!b && (b[0] - n.have) % 2 === 0 && (b[1] - n.have) % 2 === 0 && b[0] === n.have + 2 * poisK(n.spread.l, 0.1) && b[1] === n.have + 2 * poisK(n.spread.l, 0.9), { have: n.have, band: b, line: txtOf(x.h) }); }
   { const x = L('nba total (basketball points, the normal)'), n = x.n, b = S.bandOf(n), mean = n.have + n.more;
     check('basketball points: the projection ± 1.28 sd, whole points', !!b && b[0] === Math.round(mean - Z * n.spread.s) && b[1] === Math.round(mean + Z * n.spread.s) && b[0] < mean && b[1] > mean, { band: b, mean: +mean.toFixed(2), sd: +n.spread.s.toFixed(2) }); }
   { const x = L('nba spread (a margin, the normal)'), n = x.n, b = S.bandOf(n), mean = n.have + n.more;
-    check('a margin\'s band is the picked side\'s margin, signed — "likely CLE −5 to +21" (never clipped at what it has: a lead can shrink)', !!b && b[0] === Math.round(mean - Z * n.spread.s) && b[1] === Math.round(mean + Z * n.spread.s) && b[0] < n.have && /^CLE [+−]\d+ to \+\d+$/.test(bandOfHtml(x.h)) && /· projected CLE \+\d+\.\d{3} · likely CLE [+−]\d+ to \+\d+$/.test(txtOf(x.h)), { band: b, text: bandOfHtml(x.h) }); }
+    check('a margin\'s band is the picked side\'s margin, signed — "likely CLE −5 to +21" (never clipped at what it has: a lead can shrink)', !!b && b[0] === Math.round(mean - Z * n.spread.s) && b[1] === Math.round(mean + Z * n.spread.s) && b[0] < n.have && /^CLE [+−]\d+ to \+\d+$/.test(bandOfHtml(x.h)) && /· on track for CLE \+\d+\.\d{3} · likely CLE [+−]\d+ to \+\d+$/.test(txtOf(x.h)), { band: b, text: bandOfHtml(x.h) }); }
   { const g = L('nhl total goals (goals, Poisson)'), pk = L('nhl puck line (a margin of goals)'), sc = L('soccer handicap (a margin of goals)');
     const bg = S.bandOf(g.n), bp = S.bandOf(pk.n), bs = S.bandOf(sc.n);
     check('goals: whole goals, never below what is on the board; a margin of goals either way of level ("COL −3 to +3")', !!bg && Number.isInteger(bg[0]) && bg[0] >= g.n.have && bg[1] > bg[0] && !!bp && bp[0] < 0 && bp[1] > 0 && /^COL −\d to \+\d$/.test(bandOfHtml(pk.h)) && !!bs && /^LEC [+−0]/.test(bandOfHtml(sc.h)), [bandOfHtml(g.h), bandOfHtml(pk.h), bandOfHtml(sc.h)]); }
@@ -142,7 +142,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     }
     S.cur.liveInjuries = null;
     const gone = out.filter(o => o.status !== 'Questionable'), q = out.filter(o => o.status === 'Questionable');
-    check('a player out hurt (Real\'s in-game injuries: "Out", "Day-To-Day" — he can add nothing more, as his projection says): no band, no gauge — as for a player who is gone; one questionable keeps his (half the rest still to come)', gone.every(o => o.spread === null && !o.band && /projected (14|2)\.000 /.test(o.txt) && !/likely/.test(o.txt)) && q.every(o => o.spread && o.band && /likely/.test(o.txt)), out.map(o => `${o.status} · ${o.k}: ${o.txt}`)); }
+    check('a player out hurt (Real\'s in-game injuries: "Out", "Day-To-Day" — he can add nothing more, as his projection says): no band, no gauge — as for a player who is gone; one questionable keeps his (half the rest still to come)', gone.every(o => o.spread === null && !o.band && /on track for (14|2)\.000 /.test(o.txt) && !/likely/.test(o.txt)) && q.every(o => o.spread && o.band && /likely/.test(o.txt)), out.map(o => `${o.status} · ${o.k}: ${o.txt}`)); }
   const mlbTied = X => { // (review: a baseball game level in the 9th or later — the projection counts the run that must come, the price adds it on top: "projected 9.000 · likely 9–11")
     const rec = { at: Date.now(), kind: 'pre', sport: 'mlb', label: 'NYY @ BOS', names: { a: ['NYY', 'New York', 'Yankees'], h: ['BOS', 'Boston', 'Red Sox'] }, frac: 1, fracRaw: 1, live: null, pred: { projected_points: { away: 4.2, home: 4.8 }, team_picks: [T('Total Runs', 'Under 9.5', 60), T('Total Runs', 'Over 9.5', 60), T('NYY Team Total', 'Over 4.5', 60, 'NYY')], player_props: [] } };
     return [9, 10, 7].map(per => { const game = { id: 9, sport: 'mlb', status: 'inprogress', period: per, periodName: `Top ${per}th`, awayTeamScore: 4, homeTeamScore: 4, awayTeamId: 1, homeTeamId: 2 };
@@ -224,7 +224,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
   { const x = L('nba spread (a margin, the normal)'), g = fakeGauge(x.h), root = rootOf(g), secs = x.n.secs; S.tickCalm(secs * 0.9, root);
     check('a margin\'s band narrows by its side too ("CLE … to …")', /^CLE [+−]?\d+( to [+−]\d+)?$/.test(g.lbv.t) && g.lbv.t !== bandOfHtml(x.h), [bandOfHtml(x.h), g.lbv.t]); }
   { const x = L('mlb total runs (no clock)'), g = fakeGauge(x.h);
-    check('baseball (no clock): the band at the read ("~3.5 innings left · projected 8.500 · likely 5–12"), and its gauge never ticks (data-t 0)', /innings left · projected \d+\.\d{3} · likely \d+–\d+$/.test(txtOf(x.h)) && !/class="lt"/.test(x.h) && g.el.dataset.t === '0', txtOf(x.h));
+    check('baseball (no clock): the band at the read ("~3.5 innings left · on track for 8.500 · likely 5–12"), and its gauge never ticks (data-t 0)', /innings left · on track for \d+\.\d{3} · likely \d+–\d+$/.test(txtOf(x.h)) && !/class="lt"/.test(x.h) && g.el.dataset.t === '0', txtOf(x.h));
     asked.length = 0; const w0 = g.writes(); S.tickCalm(900, rootOf(g));
     check('…tickCalm moves only gauges that tick (it asks for .lg[data-t="1"]), so baseball\'s stays where it was read', asked.every(s => s === '.lg[data-t="1"]') && g.writes() === w0 && g.lbv.t === bandOfHtml(x.h), { asked, band: g.lbv.t }); }
 

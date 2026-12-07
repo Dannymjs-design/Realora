@@ -73,7 +73,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const otCells = t ? [...t.querySelectorAll('td.otc')] : [];
     const line = td => { const lt = td?.querySelector('.lt'); if (!lt) return null; const d = lt.dataset; return { s: +d.s, h: +d.h, m: +d.m, shown: parseFloat(lt.querySelector('.lp').textContent) }; };
     const reads = [...r.querySelectorAll('table')].find(x => /The reading's own chances/.test(x.querySelector('th')?.textContent || ''));
-    const legend = [...r.querySelectorAll('.msg')].find(x => /Live — now › projected/.test(x.textContent));
+    const legend = [...r.querySelectorAll('.msg')].find(x => /Live — now › on track for/.test(x.textContent));
     return { heads, rows, ot: otCells.map(line), otTitle: otCells[0]?.title || '', reads: reads ? [...reads.querySelectorAll('tr')].map(tr => [...tr.children].map(c => txt(c))) : [], legend: txt(legend), clock: txt(legend?.querySelector('.lc')),
       bad: /\bNaN\b|\bundefined\b|\bnull%/.test(r.textContent) };
   });
@@ -91,7 +91,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const want = (x, left) => x.h + x.m * Math.max(0, left) / x.s;
   const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
   check('…it runs with Real\'s clock: down as the clock runs, where its own numbers say', o2.ot[0] && o2.ot[0].shown < o1.ot[0].shown && Math.abs(o2.ot[0].shown - want(o2.ot[0], secs(o2.clock))) <= 0.11, { o1: o1.ot[0], o2: o2.ot[0], clock: [o1.clock, o2.clock] });
-  check('…its title says what it is', /^overtime: now › projected/.test(o1.otTitle), o1.otTitle);
+  check('…its title says what it is', /^overtime: now › on track for/.test(o1.otTitle), o1.otTitle);
   // a basket in overtime
   stats.gameBoxScore.periods = Q.concat([{ label: 'OT', awayTeamScore: 3, homeTeamScore: 0 }]);
   await pg.evaluate(() => window.__push({ awayTeamScore: 103 })); await sleep(2500);

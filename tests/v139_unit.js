@@ -115,7 +115,7 @@ const pre = show(null);
   const keep = S.LB_SHOW.team; S.LB_SHOW.team = 1;
   let h = ''; try { h = show(live, 'team', 'live', recL, { pre: null, live: null, half: recL, live2: null }); } finally { S.LB_SHOW.team = keep; }
   const drawn = (h.match(/data-li="\d+"/g) || []).length, more = +(/and (\d+) more at your bar/.exec(h) || [])[1];
-  check('the board cut to one card: "and N more at your bar" counts every line left off — a hidden head\'s folded lines too — so drawn + N is every line', drawn >= 1 && more === 4 - drawn, { drawn, more });
+  check('1.51 ("show everything"): the board is never cut — every line drawn, a head\'s folded lines too, no "and N more at your bar"', drawn === 4 && !Number.isFinite(more) && !/more at your bar/.test(h), { drawn, more });
   check('a folded card that won keeps its own colours under a head that lost: the lost card\'s dim pick reaches only its own pick (.row.s-lost > .pick b), never the cards in its fold', /\.row\.s-lost > \.pick b \{ color: var\(--dim\); \}/.test(S.CSS) && !/\.row\.s-lost \.pick b/.test(S.CSS));
 }
 
