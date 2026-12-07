@@ -12477,7 +12477,8 @@ Answer with the JSON object described by the response format.`;
   }
   setTimeout(settlePending, 30000);
   setInterval(settlePending, 60000);
-  setInterval(() => { chatPoll(); newsTick(); }, 15000); // (1.54: the game's chat for a watched line — one GET a minute at most, only while one is on screen)
+  setInterval(() => { chatPoll(); }, 15000); // (1.54: the game's chat for a watched line — one GET a minute at most, only while one is on screen)
+  setInterval(() => { lnTick(); }, 30000 + 11); // (1.58: the late-news check — asks Real at most once in 10 minutes, only in the last 75 before a game on screen starts)
   setInterval(() => { bglTick(); }, 30000 + 7); // (1.56: the games you left kept up to date — one game a turn at most, no Claude call)
   setTimeout(() => { try { if (d2On()) d2Draw(true); } catch { /* drawn at the next tick */ } }, 2500); // (1.56: the second panel, as you left it)
 
@@ -17078,7 +17079,7 @@ Answer with the JSON object described by the response format.`;
   function propRow(t, plan = null, ref = null) {
     const c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, true);
     const line = t.promoted ? `<b>${esc(t.alt_line)}</b>` : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`;
-    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b><span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}${newsMark(t, cur.data)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}Projects ${esc(t.projection)}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
+    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b><span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}${lnMark(t, cur.data)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}Projects ${esc(t.projection)}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
   }
   /* ================================================================== */
   /*  1.34 — the cards rebuilt (the user's list after 1.32: "I don't    */
@@ -21437,7 +21438,7 @@ Answer with the JSON object described by the response format.`;
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
     const working = quiet ? '' : cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
-    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${newsNote(r)}${evNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
+    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${lnNote(r)}${evNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>
       ${body}
       <div class="foot"><span class="dim small">${madeLine}</span><span class="sp"></span>${holdBtn(r)}${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -21890,7 +21891,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="sgp" ${settings.sgp !== false ? 'checked' : ''}> Same-game combos — made from each reading's own picks and lines (no extra Claude call, no request to Real)</label>
       <label class="chk"><input type="checkbox" data-set="liveBoard" ${settings.liveBoard !== false ? 'checked' : ''}> The Live board during games: every reading's lines on one board, each with its chance now (off: the cards, as read, until you tap Live)</label>
       <label class="chk"><input type="checkbox" data-set="sgpYes" ${settings.sgpYes !== false ? 'checked' : ''}> Combo legs as Kalshi's combos list them: a side to win or win by over N, an Over, a player's N+ (Unders and + spreads left out)</label>
-      <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(NEWS_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(NEWS_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
+      <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(LN_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(LN_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
       <label class="chk"><input type="checkbox" data-set="newsAuto" ${settings.newsAuto !== false ? 'checked' : ''}> …and read the game again by itself, once, when a player the reading projected or picked is ruled out or left out of the eleven</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
       <label class="chk"><input type="checkbox" data-set="cheap" ${settings.cheap !== false ? 'checked' : ''}> Keep the games I left up to date — the score and Real's box every 2 minutes for the last 3 games I left with a reading, or only the ones I mark ⟳ in the games list (no Claude call; ⏸ pauses one). Coming back shows them at once; Refresh reads one in full.</label>
@@ -22507,8 +22508,8 @@ Answer with the JSON object described by the response format.`;
         briefChars: briefing.length, label: data.label, sport, live: liveAt, facts0: liveG ? (() => { try { const F0 = finalFacts(sport, now, data.stats, names, null); return { ppg: F0.ppg || null, hr: F0.hr || null, reds: F0.reds || null }; } catch { return null; } })() : null, sections: briefSections(briefing, sideWords(names, [data.game?.awayTeam?.key, data.game?.homeTeam?.key, data.game?.awayTeam?.name, data.game?.homeTeam?.name]), INDIVIDUAL.has(sport) ? 'PLAYER' : 'TEAM') };
       if (carried && (carried.kept.length || carried.next.length || carried.won.length || carried.slipping.length)) out.carried = carried; // (1.30: carryEarlier's tally — outside the picks)
       if (o.plan && o.plan.deep) out.deep = true; // (1.28: a deep pre-game reading — readPlan; the learner keeps them apart, L.byMode)
-      if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = newsSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
-      if (opts.news) out.newsRead = 1; // (1.58: read again after late news)
+      if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = lnSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
+      if (opts.news) out.lnRead = 1; // (1.58: read again after late news)
       try { const ev = evOf(sport, liveG ? 'live' : 'pre', out.sections, briefing.length); if (ev) out.ev = ev; evLearn(sport, liveG ? 'live' : 'pre', out.sections, briefing.length); } catch { /* no evidence figure for this reading */ } // (1.58: measured against the sport's usual, then added to it)
       if (res.checks) out.checks = res.checks; // (1.28: what tableCheck found, what the check step fixed, what is left)
       if (o.extra) Object.assign(out, o.extra); // (1.28: the background's auto / autoWith)
@@ -24646,40 +24647,40 @@ Answer with the JSON object described by the response format.`;
 
   /* 1.58 — the late-news check. A pre-game reading is made well before the start — a deep one 90+ minutes out by design — and the news
    * that moves a game most comes after it: the final injury report, a scratch in the warm-up, soccer's elevens an hour before kick-off.
-   * Each pre-game reading keeps what it saw (`news0`, newsSnap: every listed status of the two sides' players and the elevens posted —
-   * names, side keys and Real's status words only). In the last NEWS_LEAD (75 min) before the start, while that reading's game is on
+   * Each pre-game reading keeps what it saw (`news0`, lnSnap: every listed status of the two sides' players and the elevens posted —
+   * names, side keys and Real's status words only). In the last LN_LEAD (75 min) before the start, while that reading's game is on
    * screen with the panel open and the tab in front, the panel reads Real's players list again (and, in soccer, the box for the elevens)
-   * — at most once every NEWS_GAP (10 min), GET only, through the read pool, never while a reading is made or Real can't be read — and
-   * says what changed for players the reading counted on (newsDiff: now out / doubtful, back from out, newly questionable, not in the
+   * — at most once every LN_GAP (10 min), GET only, through the read pool, never while a reading is made or Real can't be read — and
+   * says what changed for players the reading counted on (lnDiff: now out / doubtful, back from out, newly questionable, not in the
    * posted eleven), how many of its lines are his, and offers Read again. No Claude call for the check itself. ⚙ "Late news" turns it
    * off; ⚙ "…and read again by itself" (newsAuto, on): ONE new reading a game when a player the reading projected or picked is ruled
-   * out or left out of the eleven — never on hold, with automatic readings off, past today's budget, or in the last NEWS_STOP (6 min). */
-  const NEWS_LEAD = 75 * 60000, NEWS_GAP = 10 * 60000, NEWS_STOP = 6 * 60000;
-  const NEWS_OUT = /\bout\b|doubtful|injured reserve|\bIR\b|suspen|inactive|not (?:playing|available|with the team)|ruled out|scratch/i, NEWS_Q = /questionable|game[- ]time|day[- ]to[- ]day|probable/i;
-  const newsKind = st => { const x = String(st || '').trim(); return !x || /^(active|available|healthy)$/i.test(x) ? '' : NEWS_OUT.test(x) ? 'out' : NEWS_Q.test(x) ? 'q' : 'other'; };
-  function newsSnap(d, sport) {
+   * out or left out of the eleven — never on hold, with automatic readings off, past today's budget, or in the last LN_STOP (6 min). */
+  const LN_LEAD = 75 * 60000, LN_GAP = 10 * 60000, LN_STOP = 6 * 60000;
+  const LN_OUT = /\bout\b|doubtful|injured reserve|\bIR\b|suspen|inactive|not (?:playing|available|with the team)|ruled out|scratch/i, LN_Q = /questionable|game[- ]time|day[- ]to[- ]day|probable/i;
+  const lnKind = st => { const x = String(st || '').trim(); return !x || /^(active|available|healthy)$/i.test(x) ? '' : LN_OUT.test(x) ? 'out' : LN_Q.test(x) ? 'q' : 'other'; };
+  function lnSnap(d, sport) {
     const g = d && d.game; if (!g || INDIVIDUAL.has(sport)) return null;
     const tids = [g.awayTeamId, g.homeTeamId].map(String), keyOf = tid => (String(tid) === tids[0] ? g.awayTeam?.key : String(tid) === tids[1] ? g.homeTeam?.key : '') || '';
     const list = d.players?.players || [], st = {}, xi = {}, tn = {}; for (const [k, t] of [[g.awayTeam?.key, g.awayTeam], [g.homeTeam?.key, g.homeTeam]]) if (k) tn[k] = String(t.name || '');
-    for (const pl of list) { if (!pl || pl.id == null || !tids.includes(String(pl.teamId))) continue; const x = String(pl.injuryStatus || '').trim(); if (!newsKind(x)) continue; st[pl.id] = [pname(pl), keyOf(pl.teamId), x.slice(0, 40)]; }
+    for (const pl of list) { if (!pl || pl.id == null || !tids.includes(String(pl.teamId))) continue; const x = String(pl.injuryStatus || '').trim(); if (!lnKind(x)) continue; st[pl.id] = [pname(pl), keyOf(pl.teamId), x.slice(0, 40)]; }
     for (const tb of d.stats?.gameBoxScore?.teamBoxScores || []) { const names = Object.values(tb?.lineup || {}).filter(q => q && q.id != null).map(q => pname(q)).filter(Boolean); if (names.length >= 10 && keyOf(tb.teamId)) xi[keyOf(tb.teamId)] = names; }
     return { at: Date.now(), n: list.length, st, xi, tn };
   }
   /** What changed between what the reading saw (n0) and now (n1), for players the reading counted on → [{ kind, name, team, was, now, lines }]. */
-  function newsDiff(n0, n1, rec) {
+  function lnDiff(n0, n1, rec) {
     if (!n0 || !n1) return [];
     const P = rec?.pred || {}, projs = (P.player_projections || []).filter(x => x && x.player), props = [...(P.player_props || []), ...((rec?.gen && rec.gen.props) || [])].filter(t => t && t.player);
     const linesOf = name => props.filter(t => samePl(t.player, name)).length, inRead = name => linesOf(name) > 0 || projs.some(x => samePl(x.player, name));
     const minOf = x => { const q = Array.isArray(x.stats) ? x.stats.find(y => /^min/i.test(String(y?.stat || y?.label || ''))) : null; const v = q ? parseFloat(q.value) : NaN; return Number.isFinite(v) ? v : null; };
     const items = [], add = (kind, name, team, was, now) => { if (!items.some(x => samePl(x.name, name))) items.push({ kind, name, team, was: String(was || ''), now: String(now || ''), lines: linesOf(name) }); };
     for (const [id, v] of Object.entries(n1.st || {})) {
-      const [name, team, s1] = v, s0 = (n0.st && n0.st[id] && n0.st[id][2]) || '', k0 = newsKind(s0), k1 = newsKind(s1);
+      const [name, team, s1] = v, s0 = (n0.st && n0.st[id] && n0.st[id][2]) || '', k0 = lnKind(s0), k1 = lnKind(s1);
       if (!inRead(name)) continue; // (a player the reading neither projected nor picked: no news for it)
       if (k1 === 'out' && k0 !== 'out') add('out', name, team, s0, s1); else if (k1 === 'q' && !k0) add('q', name, team, s0, s1);
     }
     if (+n1.n > 0) for (const [id, v] of Object.entries(n0.st || {})) { // (an empty list now is Real not answering in full, never "everyone is back")
-      const [name, team, s0] = v; if (newsKind(s0) !== 'out') continue;
-      const s1 = (n1.st && n1.st[id] && n1.st[id][2]) || ''; if (newsKind(s1) !== 'out') add('back', name, team, s0, s1 || 'no longer listed');
+      const [name, team, s0] = v; if (lnKind(s0) !== 'out') continue;
+      const s1 = (n1.st && n1.st[id] && n1.st[id][2]) || ''; if (lnKind(s1) !== 'out') add('back', name, team, s0, s1 || 'no longer listed');
     }
     for (const [team, names] of Object.entries(n1.xi || {})) { // an eleven posted since the reading: the players it counted on who aren't in it
       if (n0.xi && n0.xi[team]) continue;
@@ -24688,44 +24689,43 @@ Answer with the JSON object described by the response format.`;
     const rank = { out: 0, bench: 1, back: 2, q: 3 };
     return items.sort((a, b) => rank[a.kind] - rank[b.kind] || b.lines - a.lines).slice(0, 8);
   }
-  const newsHard = items => (items || []).some(x => x.kind === 'out' || x.kind === 'bench');
-  let newsBusy = false; const newsRan = new Set();
-  async function newsTick() {
-    if (newsBusy) return;
+  const lnHard = items => (items || []).some(x => x.kind === 'out' || x.kind === 'bench');
+  let lnBusy = false; const lnRan = new Set();
+  async function lnTick() {
+    if (lnBusy) return;
     try {
       const key = cur.key, r = cur.preds && cur.preds.pre, g = cur.game, sport = cur.sport;
       if (!key || !r || !r.news0 || r.live || r.graded || !g || INDIVIDUAL.has(sport) || cur.offPage) return;
       if (setNow('lateNews') === false || settings.open === false || document.hidden || !canRead() || fgBusy() || cur.phase === 'busy' || isLive(g) || playedOut(g)) return;
       const start = Date.parse(g.dateTime || r.start || ''), now = Date.now(); if (!Number.isFinite(start)) return;
-      const left = start - now; if (left > NEWS_LEAD || left < 0) return;
-      const last = Math.max(+r.news0.at || 0, +(r.news && r.news.at) || 0, cur.newsAsk && cur.newsAsk.key === key ? cur.newsAsk.at : 0);
-      if (now - last < NEWS_GAP) return;
-      newsBusy = true; cur.newsAsk = { key, at: now };
+      const left = start - now; if (left > LN_LEAD || left < 0) return;
+      const last = Math.max(+r.news0.at || 0, +(r.news && r.news.at) || 0, cur.lnAsk && cur.lnAsk.key === key ? cur.lnAsk.at : 0);
+      if (now - last < LN_GAP) return;
+      lnBusy = true; cur.lnAsk = { key, at: now };
       const gp = `/games/${g.id}/sport/${sport}`;
       const [players, stats] = await Promise.all([realGetRaw(`${gp}/players`).catch(() => null), sport === 'soccer' ? realGetRaw(`${gp}/stats`).catch(() => null) : Promise.resolve(null)]);
       if (cur.key !== key || !players || !Array.isArray(players.players)) return; // (Real didn't answer: asked again in 10 minutes)
-      const n1 = newsSnap({ game: g, players, stats }, sport), items = newsDiff(r.news0, n1, r), news = { at: now, items };
+      const n1 = lnSnap({ game: g, players, stats }, sport), items = lnDiff(r.news0, n1, r), news = { at: now, items };
       try { patchSaved(cacheKey(sport, g.id) + SLOT_KEYS.pre, { news }); } catch { /* the tab keeps it */ }
       const mine = cur.preds && cur.preds.pre; if (mine && +mine.at === +r.at) mine.news = news; if (cur.data && +cur.data.at === +r.at) cur.data.news = news;
       render();
-      if (newsHard(items) && setNow('newsAuto') !== false && setNow('auto') !== false && !gameHeld(key) && !newsRan.has(key) && !r.newsRead && left > NEWS_STOP && keyAny() && spendToday() < (+setNow('dailyBudget') || 0)) {
-        newsRan.add(key); note('Read again after late news', `${sport} ${r.label || ''}: ${items.filter(x => x.kind === 'out' || x.kind === 'bench').length} player(s) the reading counted on ruled out or left out`);
+      if (lnHard(items) && setNow('newsAuto') !== false && setNow('auto') !== false && !gameHeld(key) && !lnRan.has(key) && !r.lnRead && left > LN_STOP && keyAny() && spendToday() < (+setNow('dailyBudget') || 0)) {
+        lnRan.add(key); note('Read again after late news', `${sport} ${r.label || ''}: ${items.filter(x => x.kind === 'out' || x.kind === 'bench').length} player(s) the reading counted on ruled out or left out`);
         run(true, { news: true });
       }
-    } catch { /* asked again in 10 minutes */ } finally { newsBusy = false; }
+    } catch { /* asked again in 10 minutes */ } finally { lnBusy = false; }
   }
-  const NEWS_TXT = { out: 'now', bench: '', back: 'back —', q: 'now' };
   /** The notice above the tiles of a pre-game reading whose game has late news it didn't see. */
-  function newsNote(r) {
+  function lnNote(r) {
     try {
       const nw = r && !r.live && r.kind === 'pre' && r.news; if (!nw || !Array.isArray(nw.items) || !nw.items.length || r.graded || (cur.game && playedOut(cur.game))) return '';
       const one = x => `<b>${esc(x.name)}</b>${x.team ? ` (${esc(x.team)})` : ''} ${x.kind === 'bench' ? 'is not in the starting eleven' : x.kind === 'back' ? `is back (was ${esc(x.was || 'out')})` : `is now ${esc(x.now)}${x.was ? ` (was ${esc(x.was)})` : ''}`}${x.lines ? ` · ${x.lines} of this reading's lines ${x.lines === 1 ? 'is' : 'are'} his` : ''}`;
-      const when = new Date(+nw.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), hard = newsHard(nw.items);
+      const when = new Date(+nw.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), hard = lnHard(nw.items);
       return `<div class="warn${hard ? '' : ' note'} news"><b>Late news since this reading</b> <span class="dim">(checked ${esc(when)})</span>: ${nw.items.map(one).join('; ')}. <span class="dim">The winner, the score and every line here were read before it.</span> <button class="btn" data-act="refresh" title="Claude reads the game again in full, with this news">Read again</button></div>`;
     } catch { return ''; }
   }
   /** A prop card's late-news mark: its player ruled out, left out of the eleven, or back since the reading. */
-  function newsMark(t, rec) {
+  function lnMark(t, rec) {
     try { const nw = rec && rec.kind === 'pre' && !rec.live && !rec.graded && rec.news; if (!nw || !t || !t.player) return ''; const x = (nw.items || []).find(y => samePl(y.name, t.player)); if (!x || x.kind === 'q') return '';
       return ` <span class="badge2 newsb${x.kind === 'back' ? '' : ' hard'}" title="Late news since this reading — it was read before this">${x.kind === 'out' ? `late news: ${esc(x.now)}` : x.kind === 'bench' ? 'late news: not starting' : 'late news: back'}</span>`; } catch { return ''; }
   }

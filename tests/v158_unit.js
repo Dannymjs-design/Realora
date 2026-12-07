@@ -131,33 +131,33 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     const game = { id: 7, sport: 'nba', status: 'Scheduled', dateTime: new Date(start).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'BOS', name: 'Celtics' }, homeTeam: { key: 'DAL', name: 'Mavericks' }, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
     const P = (id, teamId, first, last, injuryStatus = '') => ({ id, teamId, firstName: first, lastName: last, name: `${first} ${last}`, injuryStatus, position: 'G' });
     const list0 = [P(11, 1, 'Jay', 'Ess', ''), P(12, 1, 'Dee', 'White', 'Questionable'), P(13, 1, 'Al', 'Bench', 'Out'), P(21, 2, 'Luke', 'Dee', ''), P(22, 2, 'Kai', 'Eye', 'Out'), P(23, 2, 'Deep', 'Sub', ''), P(99, 5, 'Other', 'Team', 'Out')];
-    const S0 = L0(['newsSnap', 'newsDiff', 'newsKind', 'newsHard']);
-    const n0 = S0.newsSnap({ game, players: { players: list0 } }, 'nba');
+    const S0 = L0(['lnSnap', 'lnDiff', 'lnKind', 'lnHard']);
+    const n0 = S0.lnSnap({ game, players: { players: list0 } }, 'nba');
     check('what a pre-game reading keeps: the listed statuses of the two sides\' players — names, side keys and Real\'s words; nobody healthy, nobody of another team', n0 && n0.n === 7 && Object.keys(n0.st).sort().join() === '12,13,22' && JSON.stringify(n0.st[12]) === '["Dee White","BOS","Questionable"]', n0);
-    check('…none for a one-on-one sport', S0.newsSnap({ game, players: { players: list0 } }, 'tennis') === null);
-    check('Real\'s status words: out / doubtful / suspended are out, questionable and game-time are in doubt, nothing is nothing', ['Out', 'Doubtful', 'Out for season', 'Suspended', 'Injured Reserve'].every(x => S0.newsKind(x) === 'out') && ['Questionable', 'Game Time Decision', 'Day-To-Day', 'Probable'].every(x => S0.newsKind(x) === 'q') && S0.newsKind('') === '' && S0.newsKind('Active') === '' && S0.newsKind('Without') === 'other', ['Out', 'Doubtful', 'Questionable', 'Without'].map(S0.newsKind));
+    check('…none for a one-on-one sport', S0.lnSnap({ game, players: { players: list0 } }, 'tennis') === null);
+    check('Real\'s status words: out / doubtful / suspended are out, questionable and game-time are in doubt, nothing is nothing', ['Out', 'Doubtful', 'Out for season', 'Suspended', 'Injured Reserve'].every(x => S0.lnKind(x) === 'out') && ['Questionable', 'Game Time Decision', 'Day-To-Day', 'Probable'].every(x => S0.lnKind(x) === 'q') && S0.lnKind('') === '' && S0.lnKind('Active') === '' && S0.lnKind('Without') === 'other', ['Out', 'Doubtful', 'Questionable', 'Without'].map(S0.lnKind));
     const prop = (player, market, pick = 'over', line = 20.5, confidence = 70) => ({ player, market, pick, line, confidence, reason: 'r', against: 'a' });
     const rec = { at: now - 30 * 60000, ver: 'test', kind: 'pre', sport: 'nba', label: 'BOS @ DAL', names: { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] }, frac: 1, fracRaw: 1, bar: 60, live: null, start: game.dateTime, news0: { ...n0, at: now - 30 * 60000 },
       pred: { winner: { team: 'BOS', win_probability: 58 }, projected_points: { away: 112, home: 108 }, team_picks: [],
         player_props: [prop('Jay Ess', 'Points'), prop('Jay Ess', 'Assists', 'over', 5.5), prop('Luke Dee', 'Points', 'under', 30.5), prop('Kai Eye', 'Rebounds', 'over', 4.5)],
         player_projections: [{ player: 'Jay Ess', team: 'BOS', stats: [{ stat: 'MIN', value: '34' }] }, { player: 'Dee White', team: 'BOS', stats: [{ stat: 'MIN', value: '30' }] }, { player: 'Luke Dee', team: 'DAL', stats: [{ stat: 'MIN', value: '36' }] }] } };
     const list1 = [P(11, 1, 'Jay', 'Ess', 'Out'), P(12, 1, 'Dee', 'White', 'Doubtful'), P(13, 1, 'Al', 'Bench', ''), P(21, 2, 'Luke', 'Dee', 'Questionable'), P(22, 2, 'Kai', 'Eye', ''), P(23, 2, 'Deep', 'Sub', 'Out'), P(99, 5, 'Other', 'Team', '')];
-    const n1 = S0.newsSnap({ game, players: { players: list1 } }, 'nba'), d1 = S0.newsDiff(rec.news0, n1, rec);
+    const n1 = S0.lnSnap({ game, players: { players: list1 } }, 'nba'), d1 = S0.lnDiff(rec.news0, n1, rec);
     const by = Object.fromEntries(d1.map(x => [x.name, x]));
     check('what changed, for the players the reading counted on: ruled out (with how many of its lines are his), questionable → doubtful, newly questionable, back from out', by['Jay Ess'] && by['Jay Ess'].kind === 'out' && by['Jay Ess'].lines === 2 && by['Dee White'] && by['Dee White'].kind === 'out' && by['Dee White'].was === 'Questionable' && by['Luke Dee'] && by['Luke Dee'].kind === 'q' && by['Kai Eye'] && by['Kai Eye'].kind === 'back' && by['Al Bench'] && by['Al Bench'].kind === 'back', d1);
-    check('…never a player the reading neither projected nor picked (a deep reserve ruled out is no news for it), and the ones ruled out come first', !by['Deep Sub'] && !by['Other Team'] && d1[0].kind === 'out' && d1[0].name === 'Jay Ess' && S0.newsHard(d1), d1.map(x => x.name));
-    check('nothing changed: nothing said', S0.newsDiff(rec.news0, S0.newsSnap({ game, players: { players: list0 } }, 'nba'), rec).length === 0);
-    check('an empty list from Real is no answer — never "everyone is back"', S0.newsDiff(rec.news0, S0.newsSnap({ game, players: { players: [] } }, 'nba'), rec).length === 0);
+    check('…never a player the reading neither projected nor picked (a deep reserve ruled out is no news for it), and the ones ruled out come first', !by['Deep Sub'] && !by['Other Team'] && d1[0].kind === 'out' && d1[0].name === 'Jay Ess' && S0.lnHard(d1), d1.map(x => x.name));
+    check('nothing changed: nothing said', S0.lnDiff(rec.news0, S0.lnSnap({ game, players: { players: list0 } }, 'nba'), rec).length === 0);
+    check('an empty list from Real is no answer — never "everyone is back"', S0.lnDiff(rec.news0, S0.lnSnap({ game, players: { players: [] } }, 'nba'), rec).length === 0);
     // soccer: an eleven posted since the reading
     { const sg = { ...game, sport: 'soccer', awayTeam: { key: 'ATA', name: 'Atalanta' }, homeTeam: { key: 'LEC', name: 'Lecce' } };
       const xi = (tid, names) => ({ teamId: tid, lineup: Object.fromEntries(names.map((nm, i) => [i + 1, { id: 100 * tid + i, firstName: nm.split(' ')[0], lastName: nm.split(' ').slice(1).join(' '), name: nm }])) });
       const eleven = ['Marco Uno', 'Luca Due', 'Paolo Tre', 'Gio Quattro', 'Ale Cinque', 'Teo Sei', 'Nico Sette', 'Rico Otto', 'Dino Nove', 'Elio Dieci', 'Ugo Undici'];
-      const s0 = S0.newsSnap({ game: sg, players: { players: [P(1, 1, 'Ademola', 'Star')] }, stats: { gameBoxScore: { teamBoxScores: [] } } }, 'soccer');
-      const s1 = S0.newsSnap({ game: sg, players: { players: [P(1, 1, 'Ademola', 'Star')] }, stats: { gameBoxScore: { teamBoxScores: [xi(1, eleven), xi(2, eleven.slice(0, 6))] } } }, 'soccer');
+      const s0 = S0.lnSnap({ game: sg, players: { players: [P(1, 1, 'Ademola', 'Star')] }, stats: { gameBoxScore: { teamBoxScores: [] } } }, 'soccer');
+      const s1 = S0.lnSnap({ game: sg, players: { players: [P(1, 1, 'Ademola', 'Star')] }, stats: { gameBoxScore: { teamBoxScores: [xi(1, eleven), xi(2, eleven.slice(0, 6))] } } }, 'soccer');
       const srec = { kind: 'pre', pred: { player_props: [{ player: 'Ademola Star', market: 'Shots', pick: 'over', line: 2.5, confidence: 70 }], player_projections: [{ player: 'Ademola Star', team: 'ATA', stats: [{ stat: 'MIN', value: '85' }] }, { player: 'Marco Uno', team: 'Atalanta', stats: [{ stat: 'MIN', value: '90' }] }, { player: 'Late Sub', team: 'ATA', stats: [{ stat: 'MIN', value: '20' }] }, { player: 'Home Man', team: 'LEC', stats: [{ stat: 'MIN', value: '90' }] }] } };
-      const sd = S0.newsDiff(s0, s1, srec);
+      const sd = S0.lnDiff(s0, s1, srec);
       check('soccer: an eleven posted since the reading — the player it counted on who isn\'t in it; never a projected substitute, never a side whose eleven isn\'t posted in full', Object.keys(s1.xi).join() === 'ATA' && sd.length === 1 && sd[0].kind === 'bench' && sd[0].name === 'Ademola Star' && sd[0].lines === 1, { xi: Object.keys(s1.xi), sd });
-      check('…an eleven the reading already saw is no news', S0.newsDiff(s1, s1, srec).length === 0);
+      check('…an eleven the reading already saw is no news', S0.lnDiff(s1, s1, srec).length === 0);
     }
     // the check itself: when, how often, what it asks Real for, what it shows — and the one automatic reading
     const realNow = Date.now; let off = 0; Date.now = () => realNow() + off;
@@ -165,31 +165,31 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       const reads = [], methods = new Set(); let claude = 0, serve = list0;
       const f = async (url, init = {}) => { const p = new URL(url).pathname; reads.push(p); methods.add(init.method || 'GET'); await sleep(1); return { status: 200, ok: true, headers: { get: () => null }, json: async () => (/\/games\/7\/sport\/nba\/players$/.test(p) ? { players: serve } : {}) }; };
       const doc = { hidden: false, title: '' }, store = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test', newsAuto: false }, 'pred:nba:7': rec };
-      const S = L0(['newsTick', 'newsNote', 'newsMark', 'cur', 'view', 'settings', 'wrappedFetch', 'NEWS_GAP', 'NEWS_LEAD'], store, { fetch: f, doc, setTimeout: quick, claude: () => { claude++; return {}; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+      const S = L0(['lnTick', 'lnNote', 'lnMark', 'cur', 'view', 'settings', 'wrappedFetch', 'LN_GAP', 'LN_LEAD'], store, { fetch: f, doc, setTimeout: quick, claude: () => { claude++; return {}; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
       await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
       Object.assign(S.cur, { key: 'nba:7', sport: 'nba', game, phase: 'done', preds: { pre: JSON.parse(JSON.stringify(rec)), live: null, half: null, live2: null } }); S.cur.data = S.cur.preds.pre;
       const far = { ...game, dateTime: new Date(now + 3 * 3600000).toISOString() };
-      S.cur.game = far; await S.newsTick();
+      S.cur.game = far; await S.lnTick();
       check('three hours before the start: Real isn\'t asked', reads.length === 0, reads);
-      S.cur.game = game; doc.hidden = true; await S.newsTick(); doc.hidden = false; S.settings.lateNews = false; store.settings = { ...store.settings, lateNews: false }; await S.newsTick(); S.settings.lateNews = true; store.settings = { ...store.settings, lateNews: true };
+      S.cur.game = game; doc.hidden = true; await S.lnTick(); doc.hidden = false; S.settings.lateNews = false; store.settings = { ...store.settings, lateNews: false }; await S.lnTick(); S.settings.lateNews = true; store.settings = { ...store.settings, lateNews: true };
       check('50 minutes before it, but the tab behind another or ⚙ "Late news" off: not asked either', reads.length === 0, reads);
-      await S.newsTick();
+      await S.lnTick();
       check('in front, 50 minutes before the start, the reading 30 minutes old: one GET — Real\'s players list of that game', reads.join() === '/games/7/sport/nba/players' && [...methods].join() === 'GET' && claude === 0, reads);
-      check('…nothing changed: looked at, nothing to say', store['pred:nba:7'].news && store['pred:nba:7'].news.items.length === 0 && S.newsNote(S.cur.preds.pre) === '', store['pred:nba:7'].news);
-      reads.length = 0; await S.newsTick(); off += 5 * 60000; await S.newsTick();
+      check('…nothing changed: looked at, nothing to say', store['pred:nba:7'].news && store['pred:nba:7'].news.items.length === 0 && S.lnNote(S.cur.preds.pre) === '', store['pred:nba:7'].news);
+      reads.length = 0; await S.lnTick(); off += 5 * 60000; await S.lnTick();
       check('…not again inside 10 minutes', reads.length === 0, reads);
-      serve = list1; off += 6 * 60000; await S.newsTick();
-      const nw = store['pred:nba:7'].news, note = strip(S.newsNote(S.cur.preds.pre));
+      serve = list1; off += 6 * 60000; await S.lnTick();
+      const nw = store['pred:nba:7'].news, note = strip(S.lnNote(S.cur.preds.pre));
       check('10 minutes on, a starter ruled out: asked once more, and the reading says what it was read before', reads.length === 1 && nw.items.length >= 4 && /Late news since this reading/.test(note) && /Jay Ess \(BOS\) is now Out · 2 of this reading's lines are his/.test(note) && /Dee White \(BOS\) is now Doubtful \(was Questionable\)/.test(note) && /Kai Eye \(DAL\) is back \(was Out\)/.test(note) && /Read again/.test(note) && !odd(note), note);
-      check('…with Read again (the panel\'s own full reading), and each of his cards marked', /data-act="refresh"/.test(S.newsNote(S.cur.preds.pre)) && /late news: Out/.test(strip(S.newsMark({ player: 'Jay Ess' }, S.cur.preds.pre))) && /late news: back/.test(strip(S.newsMark({ player: 'Kai Eye' }, S.cur.preds.pre))) && S.newsMark({ player: 'Luke Dee' }, S.cur.preds.pre) === '' && S.newsMark({ player: 'Nobody Else' }, S.cur.preds.pre) === '');
+      check('…with Read again (the panel\'s own full reading), and each of his cards marked', /data-act="refresh"/.test(S.lnNote(S.cur.preds.pre)) && /late news: Out/.test(strip(S.lnMark({ player: 'Jay Ess' }, S.cur.preds.pre))) && /late news: back/.test(strip(S.lnMark({ player: 'Kai Eye' }, S.cur.preds.pre))) && S.lnMark({ player: 'Luke Dee' }, S.cur.preds.pre) === '' && S.lnMark({ player: 'Nobody Else' }, S.cur.preds.pre) === '');
       check('…no Claude call for the check, and with "read again by itself" off none after it', claude === 0);
       check('only names, side keys and Real\'s status words are kept — nothing of Real\'s sign-in', !/token|dummy|real-/.test(JSON.stringify(store['pred:nba:7'].news)) && !/token|dummy/.test(JSON.stringify(store['pred:nba:7'].news0)));
       // once started or graded the notice goes
-      check('a reading already reviewed, or an in-game one, shows no late-news notice', S.newsNote({ ...S.cur.preds.pre, graded: { at: 1 } }) === '' && S.newsNote({ ...S.cur.preds.pre, kind: 'live', live: { period: 2 } }) === '');
-      reads.length = 0; off += 11 * 60000; S.cur.game = { ...game, status: 'inprogress', period: 1, timeRemainingMinutes: 10, timeRemainingSeconds: 0 }; await S.newsTick();
+      check('a reading already reviewed, or an in-game one, shows no late-news notice', S.lnNote({ ...S.cur.preds.pre, graded: { at: 1 } }) === '' && S.lnNote({ ...S.cur.preds.pre, kind: 'live', live: { period: 2 } }) === '');
+      reads.length = 0; off += 11 * 60000; S.cur.game = { ...game, status: 'inprogress', period: 1, timeRemainingMinutes: 10, timeRemainingSeconds: 0 }; await S.lnTick();
       check('once the game is on, Real isn\'t asked any more', reads.length === 0, reads);
     } finally { Date.now = realNow; }
-    check('the check rides the 15-second interval the chat check already has, and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ chatPoll\(\); newsTick\(\); \}, 15000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
+    check('the check has its own half-minute interval (the chat\'s and the results notice\'s are as they were), and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ lnTick\(\); \}, 30000 \+ 11\);/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 15000\);/.test(SRC) && /setInterval\(newsTick, 4000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
     check('⚙ has both switches, on by default and kept by an older tab', /data-set="lateNews"/.test(SRC) && /data-set="newsAuto"/.test(SRC) && /lateNews: true, newsAuto: true/.test(SRC) && /'lateNews', 'newsAuto'\]/.test(SRC));
   }
   // ── §4 the scorecard over time ─────────────────────────────────────────────────────────────────────────────────────────────
