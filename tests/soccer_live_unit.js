@@ -6,7 +6,7 @@
 //  4. no chasing: the other side of an earlier pick needs a clear margin, the earlier pick stays in view, and the panel says so.
 const { load, check, done } = require('./_script');
 const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
-const store = { settings: { minConf: 60, learn: true, apiKey: 'test' },
+const store = { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'test' },
   // a track record that wants to add about nine points to anything rated 65–69% (as it did on the night)
   'learn:soccer': { games: 40, calibV: 2, rec: {}, calib: { '65-69': { n: 60, hit: 49, sum: 60 * 66 }, '90+': { n: 40, hit: 40, sum: 40 * 93 } }, calibBy: {}, calibScript: {}, statErr: {}, playbook: [], risk: { misses: 0, yes: 0, partly: 0, no: 0 } } };
 const S = load(['settings', 'watchHtml', 'soccerRest', 'stateMult', 'xgTempo', 'goalCurve', 'sideDist', 'trackPick', 'needsGoal', 'supportOf', 'calibrate', 'calibrateScriptAlts', 'priceCheck', 'flipCheck', 'pickSide', 'opposite', 'sorted', 'shownOf',

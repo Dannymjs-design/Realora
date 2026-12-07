@@ -13,7 +13,7 @@ const { load, check, done } = require('./_script');
 const { execSync } = require('child_process');
 
 const NAMES = ['predHtml', 'cur', 'view', 'sorted', 'findWords', 'findQuery', 'findHit', 'findHay', 'findChipsHtml', 'findSetQ', 'findInput', 'render', 'mount', 'onClick', '~ui', '~findQ', 'FIND_TABS'];
-const st = () => ({ settings: { minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } });
+const st = () => ({ settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, dailyBudget: 3, open: true } });
 const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {}, scrollTop: 0, offsetHeight: 44, get innerHTML() { return this._h; }, set innerHTML(v) { this._h = String(v); this.kids = new Map(); },
   addEventListener(t, f) { (this.ls = this.ls || []).push([t, f]); }, appendChild() {}, remove() {}, contains: () => true, querySelectorAll: () => [], querySelector(sel) { if (!this.kids.has(sel)) this.kids.set(sel, mkEl()); return this.kids.get(sel); } }; return el; };
 let root0 = null;
@@ -64,7 +64,7 @@ let old = null; try { old = execSync('git show f007aa2:real-predictor.user.js', 
 if (old) {
   const O = load(['predHtml', 'cur', 'view'], st(), { src: old });
   // (1.34 redrew the Team picks and Props cards on purpose — merged, grouped, colour-coded — so those two are held to "every card drawn" below)
-  const np = h => h.replace(/>Props \(\d+\)</, '>Props (N)<'); // (1.34 review: the Props tab counts every line it draws — Claude's and the reading's own; held to NP below)
+  const np = h => h.replace(/>Props \(\d+\)</, '>Props (N)<').replace(/>Team picks \((?:\d+ of )?\d+\)</, '>Team picks<'); // (1.57: the Team picks tab counts its picks as Props does) // (1.34 review: the Props tab counts every line it draws — Claude's and the reading's own; held to NP below)
   const same = ['players', 'polls', 'why'].filter(tab => np(show(O, tab)) !== np(show(S, tab, '')));
   check('with the box empty, Projections, Polls and Why are drawn byte for byte as the script before the find box drew them', !same.length, same.join(', ') || 'all three the same');
   const allCards = ['team', 'props'].every(tab => { const h = show(S, tab, ''), isP = tab === 'props', L = S.sorted(isP ? rec.pred.player_props : rec.pred.team_picks).show; return (h.match(/<div class="row (?:e|s)-[^"]*"><div class="pick">/g) || []).length === L.length; });

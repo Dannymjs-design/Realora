@@ -114,7 +114,7 @@ const XHR = class { open() {} setRequestHeader() {} send() {} };
     S.mount();
     const body = S.ui.body; for (const k of ['find', 'gl', 'wbar']) S.ui[k].style.display = 'none';
     S.fitBody();
-    check('12. a panel moved down (its top at 300 px) keeps the foot of its list on screen: the body is 236 px shorter', body.style.maxHeight === 'calc(100vh - 386px)', body.style.maxHeight);
+    check('12. a panel moved down (its top at 300 px) keeps the foot of its list on screen: the body is 236 px shorter', body.style.maxHeight === (/function panelFit\(/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? '448px' : 'calc(100vh - 386px)'), body.style.maxHeight); // (1.57: cut to what fits under its top — 800 − 300 − its 44 px head − 8)
     S.settings.panelPos = null; S.fitBody();
     check('…where it starts: as the stylesheet has it', body.style.maxHeight === '', body.style.maxHeight);
   }

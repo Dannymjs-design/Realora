@@ -21,7 +21,7 @@ const fetchStandIn = async (url, init) => {
 };
 class FakeXHR { open() {} setRequestHeader() {} send() {} }
 let claudeCalls = 0, claudeAnswer = () => ({});
-const store = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
+const store = { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
 const S = load(['headersObj', 'wrappedFetch', 'realGetRaw', 'diag', 'diagReport', 'netLine', 'netOk', 'callClaude', 'endState', 'trackPick', 'liveOf', 'stampLive0', 'newerBet', 'pickState',
   'predHtml', 'cur', 'view', 'settings', 'tagBets', 'sorted', 'earlierPlan', 'earlierHtml', 'againstHtml', 'watchHtml', 'teamRow', 'propRow', 'pickShown', 'snapEarlier', 'partWord', 'slipOf',
   'gradeOne', 'gradePending', 'getLearn', 'READING_SYSTEM', 'riskHtml', 'gradeOf', 'teamStatChance', 'shownConf', 'trackHtml', 'bandOf', 'bandTxt', 'betObj', 'betRelation', 'heldReadings', 'flipCheck', 'startFrac', 'pickLine', 'partName', 'watchMode', 'PICKS_SYSTEM', 'fillAlts', 'clockTxt', 'netAll', 'netFlush', 'sameBetKey', 'foldedHtml', 'betOf', 'restBet', 'periodSummary', 'partWord', 'propRow', 'loadPreds', 'scoreAt'], store,
@@ -57,7 +57,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   check('the report never holds a header value or the API key', !/dummy-token|dummy-2|sk-ant-test/.test(rep));
   check('…and it explains the browser\'s own OPTIONS pre-checks, so they aren\'t taken for writes', /OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write/.test(rep));
   { // the problem log is shared by every Real tab: a Clear in one holds in all, and a tab's own notes join the others'
-    const st = { settings: { minConf: 60 } }, A = load(['note', 'diag', 'diagReport', 'diagMergeIn'], st), B = load(['note', 'diag', 'diagReport', 'diagMergeIn'], st);
+    const st = { settings: { totalsHigh: false, minConf: 60 } }, A = load(['note', 'diag', 'diagReport', 'diagMergeIn'], st), B = load(['note', 'diag', 'diagReport', 'diagMergeIn'], st);
     A.note('Old', 'noted before the Clear'); st.diag = JSON.parse(JSON.stringify(A.diag)); B.diagMergeIn(); // B has it too
     const t0 = Date.now(); while (Date.now() === t0) { /* a millisecond on */ }
     st.diag = { since: Date.now(), clearedAt: Date.now(), items: {} }; // A's Clear, stored
@@ -75,7 +75,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   { // a read Real never answers is given up (25 s; here at once), so a live check can't stay stuck on it; a refusal is noted — never the sign-in
     class XH { open() {} setRequestHeader() {} send() {} }
     let mode = 'hang';
-    const H = load(['realGetRaw', 'diag'], { settings: { minConf: 60 } }, { fetch: () => (mode === 'hang' ? new Promise(() => {}) : Promise.resolve({ status: 401, ok: false, headers: { get: k => (/content-type/i.test(k) ? 'application/json; charset=utf-8' : null) }, json: async () => ({}) })), win: { XMLHttpRequest: XH }, setTimeout: (fn, ms) => (ms === 25000 ? setTimeout(fn, 5) : ms <= 1000 ? setTimeout(fn, ms) : 0) });
+    const H = load(['realGetRaw', 'diag'], { settings: { totalsHigh: false, minConf: 60 } }, { fetch: () => (mode === 'hang' ? new Promise(() => {}) : Promise.resolve({ status: 401, ok: false, headers: { get: k => (/content-type/i.test(k) ? 'application/json; charset=utf-8' : null) }, json: async () => ({}) })), win: { XMLHttpRequest: XH }, setTimeout: (fn, ms) => (ms === 25000 ? setTimeout(fn, 5) : ms <= 1000 ? setTimeout(fn, ms) : 0) });
     const x = new XH(); x.open('GET', 'https://web.realapp.com/livefeed/all/feed'); x.setRequestHeader('real-request-token', 'dummy-3'); x.send();
     const got = await H.realGetRaw('/games/9/sport/ncaam/light');
     check('a read Real never answers is given up after 25 seconds and noted, and the caller carries on (the live check can\'t stay stuck on it)', got === null && Object.values(H.diag.items).some(it => it.kind === "Real didn't answer in time" && /games\/#\/sport\/ncaam\/light/.test(it.detail)));
@@ -183,7 +183,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   check('…a second failure waits 10 minutes and is noted, naming the game', store[k2].gradeErrs === 2 && Math.abs(store[k2].retryAt - (Date.now() + 10 * 60000)) < 5000 && !!noteNow && /ncaam USI @ WGA \(:half\)/.test(noteNow.samples.join(' ')), noteNow && noteNow.samples);
 
   // ---- two tabs on one storage (found in review): two copies of the script, one store, values copied both ways as Tampermonkey does
-  const tabStore = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
+  const tabStore = { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
   let tabCalls = 0, tabFail = () => false, tabLight = () => ({ game: { ...fin, isPostProcessed: true, gameEndDateTime: new Date(Date.now() - 3 * 3600e3).toISOString() } });
   let tabFetchStats = null;
   const tabFetch = async url => { const path = new URL(typeof url === 'string' ? url : url.url).pathname; const body = /\/light$/.test(path) ? tabLight() : /\/stats$/.test(path) ? (tabFetchStats ? tabFetchStats() : stats) : {}; return { status: (body && body.__status) || 200, ok: !(body && body.__status), headers: { get: () => null }, json: async () => body }; };
@@ -516,7 +516,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   const liveLine = text((S.predHtml().match(/<div class="live"[^]*?<\/div>/) || [''])[0]);
   check('the LIVE line shows Real\'s own clock beside the period ("2nd half · 5:40"), so the panel can be held against Real\'s scoreboard', /USI 55-67 WGA · 2nd half · 5:40/.test(liveLine), liveLine);
   { // a lapse that spans tip-off: the panel last read the game as scheduled, and Real's page hasn't signed anything since — it says it's paused
-    const Q = load(['liveCheck', 'predHtml', 'cur', 'view', 'pausedFor'], { settings: { minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { fetch: () => { throw new Error('no read without a sign-in'); } });
+    const Q = load(['liveCheck', 'predHtml', 'cur', 'view', 'pausedFor'], { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { fetch: () => { throw new Error('no read without a sign-in'); } });
     const preR = { at: 1, kind: 'pre', sport: 'ncaam', names, label: 'USI @ WGA', frac: 1, fracRaw: 1, live: null, pred: { ...h2.pred } };
     Object.assign(Q.cur, { watch: { id: 1, sport: 'ncaam' }, key: 'ncaam:1', sport: 'ncaam', data: preR, preds: { pre: preR, live: null, half: null, live2: null }, phase: 'done', gameAt: Date.now() - 7 * 60000,
       game: { id: 1, sport: 'ncaam', status: 'scheduled', dateTime: new Date(Date.now() - 6 * 60000).toISOString(), awayTeamId: 1, homeTeamId: 2 } });

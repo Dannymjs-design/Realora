@@ -6,7 +6,7 @@
 //  5. both prompts name every new section; nothing is cut from the briefing to save cost.
 const { load, check, done } = require('./_script');
 const bodies = [];
-const store = { settings: { minConf: 75, learn: true, apiKey: 'test' } };
+const store = { settings: { totalsHigh: false, minConf: 75, learn: true, apiKey: 'test' } };
 const reading = { summary: 's', winner: { team: 'ATA', win_probability: 58, projected_score: 'ATA 2 - LEC 1' }, projected_points: { away: 1.6, home: 1.1 }, player_projections: [], poll_picks: [], key_factors: [], risks: [],
   period_points: [{ period: 'H1', away: 0.7, home: 0.5 }, { period: 'H2', away: 0.9, home: 0.6 }], team_stats: [{ team: 'ATA', stat: 'corners', value: 5.8, low: 3, high: 9 }, { team: 'LEC', stat: 'corners', value: 4.1, low: 2, high: 7 }, { team: 'ATA', stat: 'cards', value: 2.1, low: 1, high: 4 }],
   market_reads: [{ market: 'both teams to score', probability: 54, basis: 'both scored in 3 of ATA\'s last 6' }] };

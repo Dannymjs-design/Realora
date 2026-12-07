@@ -29,7 +29,7 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
   const NM = ['watchKind', 'watchDefault', 'watchRow', 'watchNow', 'watchRisk', 'watchTxt', 'sparkHtml', 'chatNudge', 'chatPlayerHits', 'chatLive', 'chatWanted', 'chatPoll', 'watchLoad', 'watchSave', 'watchAdd', 'watchDrop',
     'watchBarOpen', 'watchesHtml', 'watchChip', 'l2Note', 'l2Shift', 'l2Fix', 'l2Chat', 'l2ChatW', 'l2Html', 'l2Get', 'nearSure', 'winHtml', 'updateLearn', 'getLearn', 'supportOf', 'trackPick', 'momentGame', 'cur', 'view', 'settings',
     'sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'fracLeftRaw', 'goalCurve', 'predHtml', 'mount', 'render', 'onClick', '~ui', 'NEAR_SURE', 'WATCH_HIST'];
-  const store = { settings: { minConf: T, learn: true, open: true } };
+  const store = { settings: { totalsHigh: false, minConf: T, learn: true, open: true } };
   let fetched = [];
   const X = load([...has(NM), '~ui'], store, { file: process.env.V154_FILE, doc: { title: '', createElement: () => ({ attachShadow: () => mkEl(), remove() {} }), documentElement: { contains: () => true, appendChild() {} } }, fetch: async (u, o) => { fetched.push([String(u), (o && o.method) || 'GET']); throw new Error('no-headers'); } });
   const { FX, moment, build } = require('./_sgp_fx')(X, T);
@@ -153,7 +153,7 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
   }
   // ============ 6b. the time windows feed it ============
   {
-    const store2 = { settings: { minConf: T } }, W = load(has(['winHtml', 'cur', 'l2Get', 'l2Shift']), store2, { file: process.env.V154_FILE });
+    const store2 = { settings: { totalsHigh: false, minConf: T } }, W = load(has(['winHtml', 'cur', 'l2Get', 'l2Shift']), store2, { file: process.env.V154_FILE });
     const recS = { sport: 'soccer', at: 6, pred: { projected_points: { away: 1.4, home: 1.6 }, team_stats: [{ stat: 'Cards', away: 2, home: 2 }], team_picks: [], player_props: [], player_projections: [] }, names: { a: ['AAA'], h: ['HHH'] }, frac: 1, fracRaw: 1, live: null, label: 'AAA @ HHH' };
     const gS = { id: 79, sport: 'soccer', status: 'inprogress', awayTeamId: 1, homeTeamId: 2, period: 2, periodName: '2nd', awayTeamScore: 0, homeTeamScore: 0 };
     const at = (min, a, h) => { Object.assign(W.cur, { sport: 'soccer', key: 'soccer:79', game: { ...gS, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h }, data: recS, liveBox: [], liveTeamBox: [], livePeriods: [], boxAt: Date.now() }); return W.winHtml(recS); };
