@@ -8745,9 +8745,8 @@ Answer with the JSON object described by the response format.`;
    * total — the game's, a side's, a part's, a team number's — is a pick only at TOT_BAR (85: high in the lime band) or above, its own line or
    * its safer one; under it, it waits in "Wait for the drop" (scalpHtml): the line it would be 85%+ at, from the reading's own numbers. */
   const TOT_BAR = 85;
-  let totPast = false; // (1.58: set only while the backtest pack looks at a reading made before 1.57 — what it showed then had no totals bar)
   let totAs = null; // (1.58.2: set only while a saved reading is recounted — asShown: the totals bar it was shown with; 0 = none)
-  const totBar = (T = minConf()) => (totAs != null ? Math.max(+T || 0, totAs) : settings.totalsHigh === false || totPast ? +T || 0 : Math.max(+T || 0, TOT_BAR)); // (⚙ "Totals need 85%" off: a total at your bar, as before 1.57)
+  const totBar = (T = minConf()) => (totAs != null ? Math.max(+T || 0, totAs) : settings.totalsHigh === false ? +T || 0 : Math.max(+T || 0, TOT_BAR)); // (⚙ "Totals need 85%" off: a total at your bar, as before 1.57)
   /** 1.58.2 (the review of 1.57) — what a saved reading "showed" is counted with the totals bar it was shown with, not today's: the bar kept
    *  on it (`tb`, since 1.58.2: the totals bar at its making — its own bar when ⚙ "Totals need 85%" was off), none for a reading from before
    *  1.57; a reading of 1.57.0–1.58.1 kept none and is counted with today's switch, as it was. */
@@ -8756,15 +8755,22 @@ Answer with the JSON object described by the response format.`;
   /** A team pick that is an over / under on a total (its main line, or its safer one with alt) — by the bet it is, else by its words. */
   function totRow(t, alt = false) {
     if (!t || t.player) return false;
-    const b = alt ? t.alt_bet : t.bet;
+    const b = alt ? t.alt_bet : t.bet, pk = String((alt ? t.alt_pick : t.pick) || ''), both = `${t.market || ''} ${pk}`;
+    if (!alt && ynAsksTotal(t.market, pk)) return true; // (review of 1.57: "Over 5.5 goals?" · No is Under 5.5 — the tile reads it so; held to the totals bar as the same total in words is — before the bet: a side's ("PIT over 2.5 goals?") is no who-wins line)
     if (b !== undefined) return !!(b && /^total\|/.test(String(b.k || '')));
-    const pk = String((alt ? t.alt_pick : t.pick) || ''), both = `${t.market || ''} ${pk}`;
-    if (!alt && ynTotal(t.market, pk)) return true; // (review of 1.57: "Over 5.5 goals?" · No is Under 5.5 — the tile and the tracker read it so; held to the totals bar as the same total in words is)
     if (!pk || /both teams|btts|\b(yes|no)\b/i.test(both)) return false;
     return /\bover\b|\bunder\b|^[ou]\s?\d/i.test(pk) || rungLine(pk) != null;
   }
   /** A yes / no pick that is a plain single total: the side it takes ("Under 5.5"), else null (ynTile reads it; any other question → null). */
   function ynTotal(market, pk) { if (!/^\s*(yes|no)\b/i.test(String(pk || ''))) return null; let w = null; try { w = ynTile(market, pk); } catch { w = null; } return w && /^(Over|Under) -?\d+(?:\.\d+)?$/.test(w) ? w : null; }
+  /** A yes / no pick whose question is an over / under on one number — the game's, a side's or a part's ("PIT over 2.5 goals?", "Over 1.5
+   *  goals in the 1st period?" — ynTile declines a second number) — and nothing else (YN_NOT_TOTAL: a combination, a win, a margin). */
+  function ynAsksTotal(market, pk) {
+    if (!/^\s*(yes|no)\b/i.test(String(pk || ''))) return false;
+    if (ynTotal(market, pk)) return true;
+    const mk = String(market || '');
+    return /\b(over|under)\s+\d+(?:\.\d+)?|\b\d+(?:\.\d+)?\s+(over|under)\b|(?:^|[\s(])\d+\+|\bor\s+more\b|\bat\s+least\s+\d|\b(more|greater|fewer|less)\s+than\s+\d/i.test(mk) && !YN_NOT_TOTAL.test(/\bcombin/i.test(mk) ? mk.replace(/\bboth\s+teams?\b/gi, 'teams') : mk);
+  }
   /** The bar a team pick's line must reach: the totals bar for a total, the winner's bar for a who-wins line in the red (as sorted()), else yours. */
   /* 1.58.1 — the totals bar is the bar a total needs to be RECOMMENDED, never the bar a pick you hold needs to stay (the user, a soccer game on
    * 1.58: "it give me a under 3.5 total for 88% then they scored a goal 14' in and removed it and a new reading came in for under 5.5 with
@@ -9005,6 +9011,7 @@ Answer with the JSON object described by the response format.`;
     }
     if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
+    if (!alt && ynAsksTotal(mk, pick)) return null; // (1.58.2 review: a total asked as a yes / no has no bet — the game's had none; a side's, "PIT over 2.5 goals?" · No, was read as a who-wins line: never folded, as every question betOf can't be sure of)
     if (!pick) return null;
     const w = gameWindow(both, sport, { live: null }, 1);
     if (w === false) return null;
@@ -11151,7 +11158,7 @@ Answer with the JSON object described by the response format.`;
         // (1.29 final review: a line the score settled while the reading was being made (readSettled's mark) isn't graded when the final
         //  agrees with the mark — it was never a line the panel offered; one a score Real took back gave back is graded as shown)
         const fin = (t, alt) => { try { return trackPick({ ...t, promoted: alt }, isProp, rec, game, stats?.playerBoxScores)?.done || null; } catch { return null; } };
-        const { S, items } = genView(list, isProp, (t, alt) => (alt ? t.alt_read_settled : t.read_settled) === fin(t, alt), bar), shown = new Map();
+        const { S, items } = asShown(saved, () => genView(list, isProp, (t, alt) => (alt ? t.alt_read_settled : t.read_settled) === fin(t, alt), bar)), shown = new Map(); // (1.58.2 review: the totals bar it was shown with)
         for (const row of S.show) shown.set(S.from.get(row) || row, row);
         for (const { t2: t } of items) {
           const row = shown.get(t) || { ...t, promoted: false };
@@ -18714,7 +18721,7 @@ Answer with the JSON object described by the response format.`;
    *  before it has; 'half' — the halftime look itself (its coin flips were rechecked); '' — any other reading. */
   function watchHtml(list, isProp, mode = '') {
     const altHid = isProp && lineMode() === 'main'; // (1.53 review: with Main lines on, a prop's safer line is no row above — the coin flip is listed, and says where its safer line is)
-    const shownAlt = t => !altHid && (t.alt_pick || t.alt_line) && +t.alt_confidence >= lineBar(t, true) && !(t.alt_flip && !t.alt_flip.clear); // its safer line is a row above (1.57: a total's at the totals bar)
+    const shownAlt = t => !altHid && (t.alt_pick || t.alt_line) && +t.alt_confidence >= (t.closing ? minConf() : lineBar(t, true)) && !(t.alt_flip && !t.alt_flip.clear); // its safer line is a row above (1.57: a total's at the totals bar)
     const heldB = heldReadings(cur.preds, 'live').filter(x => x.rec !== cur.data && (+x.rec.at || 0) < (+cur.data?.at || 0)).flatMap(({ rec }) => shownOf(rec.pred).filter(([, ip]) => ip === isProp).map(([t]) => ({ b: betObj(t, isProp, !!t.promoted, namesOf(rec), rec.sport, rec.at, rec.live), ps: isProp ? null : whoSide(t, !!t.promoted, namesOf(rec), rec.sport) }))).filter(x => x.b || x.ps);
     const againstHeld = t => { const b = betObj(t, isProp, false, namesOf(cur.data), cur.data?.sport || cur.sport, cur.data?.at, cur.data?.live), ps = isProp ? null : whoSide(t, false, namesOf(cur.data), cur.data?.sport || cur.sport); return heldB.some(x => (x.b && b ? againstRel(betRelation(x.b, b)) : !!x.ps && !!ps && x.ps.key === ps.key && x.ps.dir !== ps.dir)); };
     const keep = (list || []).filter(t => !t.flip && !shownAlt(t) && !againstHeld(t) && fk(t, isProp) && !scalpOf(t, isProp)); // (1.57: a total at your bar under the totals bar waits in "Wait for the drop")
@@ -18750,11 +18757,12 @@ Answer with the JSON object described by the response format.`;
   /** The line on a total's own side that the reading's numbers give TOT_BAR%+: → { L, over, c } (c its chance there), { none, K } when no
    *  line within K of it gets there, or null when it can't be priced. pctNow: the chance it shows now (live) or as read. */
   function scalpTarget(t, rec, pctNow, live) {
-    const alt = !!t.promoted, pk = String((alt ? t.alt_pick : t.pick) || '').trim(), rung = rungLine(pk);
+    const alt = !!t.promoted, yn = alt ? null : ynTotal(t.market, t.pick), pk = String(yn || (alt ? t.alt_pick : t.pick) || '').trim(), rung = rungLine(pk); // (1.58.2 review: "Over 5.5 goals?" · No is priced as "Under 5.5")
     const re = /(\b(?:over|under)\b\s*|^[ou]\s?)(-?\d+(?:\.\d+)?)/i, L0 = rung != null ? rung : re.test(pk) ? +re.exec(pk)[2] : NaN;
     const over = rung != null || /\bover\b|^o\s?\d/i.test(pk), under = /\bunder\b|^u\s?\d/i.test(pk);
     if (!Number.isFinite(L0) || over === under) return null;
     const base = { ...t, promoted: false, alt_pick: '', alt_line: '', alt_confidence: 0 };
+    if (yn) { const noun = String(t.market || '').replace(/\?+\s*$/, '').replace(/\([^)]*\)/g, ' ').replace(/\b(will|there|be|the|game|match|have|has|total|combined?|score[ds]?|a|of|in|is|are|to|go|finish|end|with|incl\w*|ot|overtime|shoot-?outs?|extra|time|innings)\b/gi, ' ').replace(/\b(over|under|or more|at least|more than|greater than|fewer than|less than)\b/gi, ' ').replace(/\d+(?:\.\d+)?\+?/g, ' ').replace(/[^a-z ]/gi, ' ').replace(/\s+/g, ' ').trim(); base.market = `Total ${noun ? noun[0].toUpperCase() + noun.slice(1) : 'Points'}`; }
     for (const k of ['bet', 'alt_bet', 'live0', 'alt_live0', 'cut', 'alt_cut']) delete base[k];
     const at = L => ({ ...base, pick: rung != null ? `Over ${L}` : pk.replace(re, (m0, w) => `${w}${L}`) });
     const wonAt = new Set(); // (1.58.2: lines the score has already won — no market lists them: never the line to wait for)
@@ -18780,7 +18788,8 @@ Answer with the JSON object described by the response format.`;
   function scalpHtml(r, B = null) {
     if (!r?.pred) return '';
     const T = minConf(), TB = totBar(T), g = cur.game, live = !!g && isLive(g) && !playedOut(g), names = namesOf(r);
-    if (r.graded || r.settled || (g && playedOut(g))) return ''; // (1.58.2, the review of 1.57: the game is over — there is no line left to wait for)
+    const over = !!(r.graded || r.settled || (g && playedOut(g))); // (1.58.2, the review of 1.57: the game is over — there is no line left to wait for; the totals that waited are listed as read, with how they ended)
+    if (over) B = null;
     let items = [];
     if (B) items = (B.wait || []).map(x => ({ t: x.t, rec: x.rec, pct: x.pct != null ? x.pct : x.c, st: x.st, asRead: !!x.asRead }));
     else { const shownQ = new Set(); try { for (const row of sorted(r.pred.team_picks || [], T).show) { const b = row.promoted ? row.alt_bet : row.bet; if (b && b.k) shownQ.add(`${b.k}|${b.d}`); } } catch { /* every waiting total listed */ }
@@ -18795,6 +18804,8 @@ Answer with the JSON object described by the response format.`;
       items = items.filter(x => !(x.st && x.st.done)); for (const x of items) { const k = qk(x), o = top.get(k); if (!o || x.pct > o.pct) top.set(k, x); }
       items = items.filter(x => top.get(qk(x)) === x && fk(x.t, false, x.rec, x.pct)); }
     if (!items.length) return '';
+    if (over) { const fin = x => { try { return g ? trackPick(x.t, false, x.rec, g, cur.liveBox)?.done || null : null; } catch { return null; } };
+      return `<div class="watch scalp"><div class="h">Totals under ${TB}% · not picks</div><div class="dim small msg">At your bar when read, but under the ${TB}% a total needs — these were not picks.</div>${items.map(x => { const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, d = fin(x); return `<div class="wrow">${d ? stateMark(d) : ''}<span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span></div>`; }).join('')}</div>`; }
     const rows = items.map(x => {
       const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB, tg = atBar ? null : scalpTarget(t, x.rec, x.pct, inPlay), n = inPlay && x.st && x.st.nums && x.st.nums.kind === 'count' ? x.st.nums : null;
       let path = '';
@@ -21615,7 +21626,7 @@ Answer with the JSON object described by the response format.`;
     try { sgpCtx = sgpCtxOf(sgpComboRec(cur.data)); } catch (e) { sgpCtx = null; noteOnce('Same-game combos could not be shown', errLine(e)); } // (1.32: the open combo, once a render — the ＋ chips read it)
     sgpLive = []; // (1.48: the combos whose chances run live, as this draw lists them)
     lbMemo = {}; // (1.34 review: the board built once a render — the tab labels, the find box's counts and the tabs share it)
-    try { const h = predHtml0(); view.findDrawn = findQ ? findQ.q : ''; return h; } finally { findQ = null; sgpCtx = null; lbMemo = null; }
+    try { const r0 = cur.data, h = r0 && (r0.graded || r0.settled) ? asShown(r0, predHtml0) : predHtml0(); view.findDrawn = findQ ? findQ.q : ''; return h; } finally { findQ = null; sgpCtx = null; lbMemo = null; } // (1.58.2: a finished reading is drawn whole — cards, Top picks, tiles, lists — with the totals bar it was shown with: asShown)
   }
   /** 1.38 — a tile shows the pick without its market, so a question answered Yes / No ("Over 5.5 goals?" · No — NJD @ PIT's Total tile read
    *  "No 84%") is shown as the side it takes: its over / under line ("6+ goals" is Over 5.5) turned round for a No, else the question and
@@ -21648,7 +21659,7 @@ Answer with the JSON object described by the response format.`;
   }
   function predHtml0() {
     const r = cur.data, p = r.pred || {};
-    const TP = r.graded || r.settled ? asShown(r, () => sorted(p.team_picks)) : sorted(p.team_picks), PP0 = sorted(p.player_props), PP = lmSorted(PP0); // (1.58.2: a finished reading's totals as it showed them — asShown; the totals bar is the team picks' alone) (1.53: the Props tab's main lines, or alt lines only — PP0, every shown line, for the record's list)
+    const TP = sorted(p.team_picks), PP0 = sorted(p.player_props), PP = lmSorted(PP0); // (1.53: the Props tab's main lines, or alt lines only — PP0, every shown line, for the record's list)
     const FQ = findQ, fT = FQ ? TP.show.filter(t => fk(t, false, r)) : TP.show, fP = FQ ? PP.show.filter(t => fk(t, true, r)) : PP.show; // (1.30: the cards the find box keeps)
     const nm = namesOf(r), whole = t => !PART_MARKET.test(String(t.market || '').toLowerCase()) && !countsOf(t); // the whole game, in points / goals
     const isSpread = t => whole(t) && /spread|handicap|run ?line|puck ?line/i.test(t.market), isTotal = t => whole(t) && /total|\bover\b|\bunder\b/i.test(t.market) && !/team total/i.test(t.market) && !(teamOf(t, nm) || sideIn(t.market, nm));
@@ -21741,7 +21752,7 @@ Answer with the JSON object described by the response format.`;
       if (TP.show.some(x => x !== inWin && !rs(x) && ns(x) && test(x))) return ''; // (review: its lines are in "Rarely miss" — the tile is empty, never "coin flip" beside a 93% line below)
       const hid = TP.hidden.find(test); // (1.45: in the Live view a coin flip as read says where it stands now)
       const hw = hid && totRow(hid) && totBar() > minConf() && Math.max(+hid.confidence || 0, (hid.alt_pick ? +hid.alt_confidence : 0) || 0) >= minConf() ? (+hid.alt_confidence > +hid.confidence && hid.alt_pick ? { ...hid, promoted: true } : hid) : null; // (1.57: a total at your bar but under the totals bar)
-      if (hw && !LTL) { const c = Math.round(hw.promoted ? +hw.alt_confidence : +hw.confidence); return tileHtml(k, `<span class="dim">wait for the drop</span><div class="ts">${esc(ky(said(hw.market, hw.promoted ? hw.alt_pick : hw.pick), r))} <span class="${confClass(c)}">${c}%</span> — a total needs ${TOT_BAR}%</div>`); }
+      if (hw && !LTL) { const c = Math.round(hw.promoted ? +hw.alt_confidence : +hw.confidence), ended = !!(r.graded || r.settled || (cur.game && playedOut(cur.game))); return tileHtml(k, `<span class="dim">${ended ? 'not a pick' /* (1.58.2 review: nothing waits after the final) */ : 'wait for the drop'}</span><div class="ts">${esc(ky(said(hw.market, hw.promoted ? hw.alt_pick : hw.pick), r))} <span class="${confClass(c)}">${c}%</span> — a total needs ${TOT_BAR}%</div>`); }
       return hid ? (LTL ? liveSwitch(k, esc(ky(said(hid.market, hid.pick), r)), hid, hid.confidence, test, !hw) : null) ?? tileHtml(k, '<span class="dim">coin flip</span>') : '';
     };
     const WL0 = LTL ? winLive() : null, WL = WL0 ? WL0.html : null, WLk = WL0 ? WL0.k || null : null;

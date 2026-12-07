@@ -3,6 +3,9 @@
 // learning mode reads a few games about to start (20–75 minutes) on its own so the learner gets more finished games. Both go through the
 // same reading steps as run() (readingSteps). The board shows the best picks across a group. Real here is a stand-in (GET only); the day
 // list's games are wrapped so that any read of an odds field is caught; the first section uses a slimmed copy of Real's own NBA day list.
+// (learning mode's day is this computer's: games 50–90 minutes off are 'today' only if midnight is not in between — late in the evening this
+// test failed on every build. As tests/v137_unit.js: run at local noon, a time zone picked from the clock, before the script is loaded.)
+{ const h = new Date().getUTCHours(), off = 12 - h; process.env.TZ = off === 0 ? 'Etc/GMT' : `Etc/GMT${off > 0 ? '-' : '+'}${Math.abs(off)}`; }
 const { load, check, done } = require('./_script');
 const realNow = Date.now;
 let skew = 0;
