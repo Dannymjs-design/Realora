@@ -45,7 +45,7 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -72,7 +72,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos', 'slim']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -11820,6 +11820,31 @@ Answer with the JSON object described by the response format.`;
    * was refused or written over (another tab's older copy) is put back from what the review saved — no Claude call; and once, the counts
    * of pre-game and in-game readings and their own confidence tables are filled from the reviews made before 1.28 (`kindSeeded`). */
   const LW = { keys: null, i: 0, day: '', items: null };
+  /* (1.58) Old readings slimmed. A saved reading holds, besides Claude's picks and projections, the panel's own lines (hundreds of rows since
+   * 1.38) and its combos (every leg's price, the lists) — most of its size, four readings a game. SLIM_DAYS after its review a reading
+   * lets go of those two (`gen`, `sgp`): by then no list, slip or board reads them, and what the learner took from them is in the review
+   * (`graded.gen`, `graded.sgp`, `graded.learn` — the daily walk needs nothing else). Everything else stays: the picks, every player's
+   * projection, the tables, the review, the earlier readings' copies. Only a reading the learner has counted (or a game not played), never
+   * one still waiting for its review; ⚙ "slim" off: nothing is touched. At most SLIM_STEP a walk step; the tally (`slimStat`: how many,
+   * how much — numbers only) is on 📈's storage line. */
+  const SLIM_DAYS = 30, SLIM_STEP = 12, SLIM_STAT = 'slimStat';
+  let slimLeft = SLIM_STEP;
+  function slimOld(k, r, now = Date.now()) {
+    const G = r && r.graded;
+    if (!G || r.slim || (!r.gen && !r.sgp) || slimLeft <= 0) return false;
+    if (setNow('slim') === false) return false;
+    if (!G.void && !(G.learn && (G.learned || G.learn.sv))) return false; // (the learner's inputs are with the review — nothing it reads is lost)
+    if (!(+G.at > 0) || now - +G.at < SLIM_DAYS * 864e5) return false;
+    const fresh = gvTry(k); if (!fresh.ok || !fresh.v || +fresh.v.at !== +r.at || !fresh.v.graded) return false; // (another tab's newer copy: left)
+    const v = fresh.v, was = JSON.stringify(v).length;
+    const genN = v.gen ? ['team', 'props'].reduce((a, key) => a + (Array.isArray(v.gen[key]) ? v.gen[key].length : 0), 0) : 0;
+    delete v.gen; delete v.sgp;
+    v.slim = { at: now, gen: genN };
+    if (!gsOk(k, v)) return false;
+    slimLeft--;
+    try { const st = gv(SLIM_STAT, null) || { n: 0, bytes: 0 }; gs(SLIM_STAT, { n: (+st.n || 0) + 1, bytes: (+st.bytes || 0) + Math.max(0, was - JSON.stringify(v).length), at: now }); } catch { /* only a tally */ }
+    return true;
+  }
   const learnWalkSoon = () => { if (!LW.keys) LW.day = ''; };
   const LW_SLICE = 120;
   function learnWalkStep(max = LW_SLICE) {
@@ -11828,8 +11853,10 @@ Answer with the JSON object described by the response format.`;
       try { LW.keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)).sort(); } catch { return false; }
       LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {};
     }
+    slimLeft = SLIM_STEP;
     for (const k of LW.keys.slice(LW.i, LW.i + max)) {
       const r = gv(k, null), G = r?.graded, m = PRED_KEY_RE.exec(k);
+      if (m && G) { try { slimOld(k, r); } catch { /* the reading stays whole */ } } // (1.58: a long-reviewed reading lets go of its own lines and combos)
       if (!m || !G || G.void || !Array.isArray(G.picks)) continue;
       const kd = m[3] ? 'live' : 'pre', it = { k, at: +G.at || 0, kd, ck: countedKey(k, r), learn: !!G.learn };
       if (kd === 'pre' && G.learn && !G.learn.sv) { // (1.32, the combos' seed: a pre-game review made before them — its players' and team numbers against its side's score, once a sport)
@@ -20667,7 +20694,7 @@ Answer with the JSON object described by the response format.`;
   }
   function sgpHtml(r, now = null) {
     const sg = r?.sgp, T = Math.round(+sg?.bar || minConf()), sp = r?.sport || cur.sport;
-    if (!sg) return '<div class="dim msg">Combos start with the next reading — this one was made before the panel made them.</div>';
+    if (!sg) return r && r.slim ? '<div class="dim msg">This reading\'s combos were let go a month after its review to save space — their record is on the Results tab and in 📈.</div>' : '<div class="dim msg">Combos start with the next reading — this one was made before the panel made them.</div>';
     const onNow = !!cur.game && isLive(cur.game) && !playedOut(cur.game); // (1.48: the chances run live while the game is on)
     const asOf = r.live ? `<div class="dim small msg">${onNow ? 'Read' : 'Chances as read'} at ${esc(r.live.away)}-${esc(r.live.home)}${r.live.period ? `, ${esc(partName(r.live.period, sp))}` : ''} — ${onNow ? 'each chance below is its chance now, with what it was read at beside it.' : 'they don\'t move with the game; each leg says how it\'s going.'}</div>` : '';
     const intro = `<div class="dim small msg">Same-game combos from this reading — every leg is a pick or a line the panel shows, at its own chance. Together counts how the legs move together in the reading's own numbers, not their chances multiplied.${onNow ? ' During the game each leg shows its chance now — the number its card shows on Live — and together is counted again from them.' : ''} No odds, no prices.</div>`;
@@ -21283,10 +21310,11 @@ Answer with the JSON object described by the response format.`;
       `saved readings ${mb(P.bytes)} (${num(R.n)} reading${R.n === 1 ? '' : 's'} of ${num(R.games)} game${R.games === 1 ? '' : 's'}${since}; ${num(R.graded)} reviewed, ${num(R.waiting)} waiting${R.void ? `, ${num(R.void)} not played` : ''})`,
       `Real summaries cache ${mb(C.bytes)} (${num(st.cacheN)} of ${num(st.cacheMax || CACHE_MAX)})`,
       `other ${mb(other)}`, `total ${mb(st.total)}`];
-    return `<div class="why"><b>Stored:</b> ${esc(parts.join(' · '))} <span class="dim">— measured ${esc(new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${storeRun ? ', measuring again…' : ''}. Nothing the learner learned from is deleted for space; only the cache of Real summaries is trimmed (read from Real again when needed).</span>${st.total > STORE_HEAVY ? ` <span class="dim">Every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower.</span>` : ''}</div>`;
+    return `<div class="why"><b>Stored:</b> ${esc(parts.join(' · '))} <span class="dim">— measured ${esc(new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}${storeRun ? ', measuring again…' : ''}. Nothing the learner learned from is deleted for space; only the cache of Real summaries is trimmed (read from Real again when needed)${slimTxt()}.</span>${st.total > STORE_HEAVY ? ` <span class="dim">Every Real tab loads Tampermonkey's copy of all this — it keeps working, tabs just open slower.</span>` : ''}</div>`;
   }
   /** (1.28) "Copy the learner": every sport's record as JSON — the learner only (never the settings, the API key, the Edge key or
    *  anything of Real's sign-in), for safe keeping. */
+  const slimTxt = () => { try { const st = gv(SLIM_STAT, null); return st && +st.n > 0 ? ` — and ${Math.round(+st.n)} reading${+st.n === 1 ? '' : 's'} reviewed over ${SLIM_DAYS} days ago let go of the panel's own lines and combos (${((+st.bytes || 0) / 1e6).toFixed(1)} MB; their picks, projections and reviews are kept — ⚙ turns this off)` : ''; } catch { return ''; } };
   function learnerCopyTxt() {
     let ks = []; try { ks = (GM_listValues() || []).filter(k => /^learn:[a-z0-9]+$/.test(k)); } catch { ks = []; }
     const learn = {};
@@ -21294,8 +21322,8 @@ Answer with the JSON object described by the response format.`;
     return JSON.stringify({ realPredictorLearner: 1, ver: VER, at: new Date().toISOString(), learn });
   }
   /** (1.58) A market's row in 📈 is green when its picks came in about as often as they said (within 3 points of their average confidence,
-   *  from 5 picks with one on record), else — a record from before 1.58 — when it won more than it lost. It used to be 52.4%: a sportsbook's
-   *  −110 break-even, a price in a panel that reads none. */
+   *  from 5 picks with one on record), else — a record from before 1.58 — when it won more than it lost. It used to be a sportsbook's −110
+   *  break-even point: a price in a panel that reads none. */
   const recSaid = r => (+r?.sn >= 5 ? +r.s / +r.sn : null);
   const recTone = r => { const hit = pct(r.w, r.w + r.l), said = recSaid(r); return hit >= (said != null ? said - 3 : 50) ? 'over' : 'under'; };
   function recordHtml() {
@@ -21541,6 +21569,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="sgpYes" ${settings.sgpYes !== false ? 'checked' : ''}> Combo legs as Kalshi's combos list them: a side to win or win by over N, an Over, a player's N+ (Unders and + spreads left out)</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
       <label class="chk"><input type="checkbox" data-set="cheap" ${settings.cheap !== false ? 'checked' : ''}> Keep the games I left up to date — the score and Real's box every 2 minutes for the last 3 games I left with a reading, or only the ones I mark ⟳ in the games list (no Claude call; ⏸ pauses one). Coming back shows them at once; Refresh reads one in full.</label>
+      <label class="chk"><input type="checkbox" data-set="slim" ${settings.slim !== false ? 'checked' : ''}> Slim old readings — ${SLIM_DAYS} days after its review a saved reading lets go of the panel's own lines and its combos (most of its size); the picks, every projection, the review and everything the learner took from it stay</label>
       <div class="small dim">The panel moves by its head — drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}. ⧉ in the head opens a second panel for another game; ✕ closes it.</div>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>

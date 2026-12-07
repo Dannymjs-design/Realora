@@ -1,0 +1,81 @@
+// 1.58 — the review of the repository: its fixes, and the ten features built after it.
+//   §1 the fixes: a confidence band corrects only once its picks come from enough readings (bandOk — fifteen picks from one game used to
+//      be enough), 📈 colours a market against what its picks said (never 52.4%, a sportsbook's break-even), old reviewed readings slimmed
+//      (slimOld: the panel's own lines and combos let go 30 days after the review, everything the learner reads kept), Fable 5.2 in the
+//      model list, the dead declarations gone, READINGS.html built from READINGS.md.
+// Run: node tests/v158_unit.js   (V158_FILE=<an older copy> runs it on one)
+'use strict';
+const { load } = require('./_script');
+const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const FILE = process.env.V158_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
+const SRC = fs.readFileSync(FILE, 'utf8');
+let n = 0, bad = 0;
+const check = (what, ok, info) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok ? '' : ` → ${typeof info === 'string' ? info : JSON.stringify(info)}`}`); };
+const done = () => { console.log(`${n} checks, ${bad} wrong`); process.exit(bad ? 1 : 0); };
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const odd = h => /NaN|undefined|\[object|Infinity/.test(String(h));
+const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
+const L0 = (names, store = {}, opts = {}) => load(names, store, { file: FILE, ...opts });
+const DAY = 864e5, now = Date.now();
+if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)', false, 'none'); done(); }
+
+(async () => {
+  // ── §1 the fixes ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+  { const S = L0(['calShift', 'calibNote', 'bandOk', 'bandReads', 'fadeTable', 'CAL_MIN', 'CAL_READS']);
+    const x = c => ({ conf: c, it: null, isAlt: false, script: false, base: 'total' });
+    // fifteen picks of one reading in a band: no correction (one game taken many ways)
+    const L1 = { calib: {}, calibBy: {}, calibKind: {} }, seen = new Set();
+    for (let i = 0; i < 20; i++) S.calibNote(L1, x(72), i < 6, 'pre', seen);
+    check('20 picks of ONE reading in the 70-74 band: counted, but the band does not correct yet', L1.calib['70-74'].n === 20 && L1.calib['70-74'].g === 1 && !S.bandOk(L1.calib['70-74']) && S.calShift(L1.calib, 72) === 0, L1.calib['70-74']);
+    // the same picks from eight readings: it corrects
+    const L2 = { calib: {}, calibBy: {}, calibKind: {} };
+    for (let r = 0; r < 8; r++) { const sn = new Set(); for (let i = 0; i < 3; i++) S.calibNote(L2, x(72), (r * 3 + i) % 3 === 0, 'pre', sn); }
+    const d2 = S.calShift(L2.calib, 72);
+    check('24 picks from 8 readings: the band corrects (downward: they said 72 and hit a third)', L2.calib['70-74'].g === 8 && S.bandOk(L2.calib['70-74']) && d2 < -5, { g: L2.calib['70-74'].g, d2 });
+    check('…and the market\'s own table and the kind\'s count the readings too', L2.calibBy.total['70-74'].g === 8 && L2.calibKind.pre['70-74'].g === 8, L2.calibBy);
+    // a band from before 1.58 (no g): read as a reading per 2.5 picks — every band that corrected before still does
+    const old = { '70-74': { n: 15, hit: 6, sum: 15 * 72 } };
+    check('a band saved before 1.58 with 15 picks still corrects', S.bandOk(old['70-74']) && S.bandReads(old['70-74']) === 6 && S.calShift(old, 72) < 0, S.calShift(old, 72));
+    const Lo = { calib: JSON.parse(JSON.stringify(old)), calibBy: {}, calibKind: {} }; S.calibNote(Lo, x(72), true, 'pre', new Set());
+    check('…and its first new reading starts from that estimate', Math.abs(Lo.calib['70-74'].g - 7) < 1e-9 && Lo.calib['70-74'].n === 16, Lo.calib['70-74']);
+    const f = { a: { n: 10, hit: 5, sum: 700, g: 4 } }; S.fadeTable(f, 0.5);
+    check('the readings fade with the picks', f.a.g === 2 && f.a.n === 5, f);
+  }
+  { const S = L0(['recTone', 'recSaid']);
+    check('📈: a market that said 70% and came in 69% is green; one that said 70% and came in 60% is not', S.recTone({ w: 69, l: 31, s: 7000, sn: 100 }) === 'over' && S.recTone({ w: 60, l: 40, s: 7000, sn: 100 }) === 'under');
+    check('…a record from before 1.58 (no confidences kept): green when it won more than it lost', S.recTone({ w: 11, l: 10 }) === 'over' && S.recTone({ w: 10, l: 11 }) === 'under' && S.recSaid({ w: 1, l: 1 }) === null);
+    check('no 52.4 left in the script', !/52\.4/.test(SRC));
+  }
+  { // old reviewed readings slimmed
+    const gen = { team: Array.from({ length: 30 }, (_, i) => ({ market: 'Total', pick: 'Over ' + i, confidence: 60 })), props: Array.from({ length: 200 }, (_, i) => ({ player: 'P' + i, market: 'Points', line: '10.5', pick: 'over', confidence: 61, reason: 'From the projection' })) };
+    const rd = (o = {}) => ({ at: now - 50 * DAY, ver: '1.50.0', kind: 'pre', sport: 'nba', pred: { team_picks: [{ market: 'Total', pick: 'Over 210.5', confidence: 70 }], player_props: [], player_projections: [{ player: 'A', stats: [] }] },
+      gen: JSON.parse(JSON.stringify(gen)), sgp: { v: 1, list: [{ id: 'x' }], leg: { T1: { c: 70 } } }, graded: { at: now - 40 * DAY, picks: [{ ref: 'T1', result: 'win' }], learned: 1, learn: { sv: 1, gn: { rows: [] } }, gen: { w: 3, l: 1 } }, ...o });
+    const store = { 'pred:nba:1': rd(), 'pred:nba:2': rd({ graded: { at: now - 5 * DAY, picks: [], learned: 1, learn: { sv: 1 } } }), 'pred:nba:3': rd({ graded: undefined }), 'pred:nba:4': rd({ graded: { at: now - 40 * DAY, picks: [] } }),
+      'pred:nba:5': rd({ graded: { at: now - 40 * DAY, void: true } }) };
+    const S = L0(['slimOld', 'learnWalkStep', 'storeHtml', 'sgpHtml', 'settings'], store);
+    const before = JSON.stringify(store['pred:nba:1']).length;
+    while (S.learnWalkStep()) { /* the day's walk */ }
+    const a = store['pred:nba:1'];
+    check('a reading reviewed 40 days ago lets go of its own lines and combos', !a.gen && !a.sgp && a.slim && a.slim.gen === 230 && JSON.stringify(a).length < before / 5, { slim: a.slim, len: JSON.stringify(a).length, before });
+    check('…and keeps its picks, projections and the review with the learner\'s inputs', a.pred.team_picks.length === 1 && a.pred.player_projections.length === 1 && a.graded.learn.sv === 1 && a.graded.gen.w === 3 && a.graded.picks.length === 1);
+    check('a reading reviewed 5 days ago is left whole', !!store['pred:nba:2'].gen && !store['pred:nba:2'].slim);
+    check('a reading not reviewed yet is left whole', !!store['pred:nba:3'].gen && !!store['pred:nba:3'].sgp);
+    check('a review the learner has no inputs for is left whole', !!store['pred:nba:4'].gen);
+    check('a game not played is slimmed too', !store['pred:nba:5'].gen && !!store['pred:nba:5'].slim);
+    check('the tally (numbers only)', store.slimStat && store.slimStat.n === 2 && store.slimStat.bytes > 1000 && Object.keys(store.slimStat).sort().join() === 'at,bytes,n', store.slimStat);
+    check('the Combos tab of a slimmed reading says so', /let go a month after its review/.test(strip(S.sgpHtml(a))), strip(S.sgpHtml(a)));
+    // ⚙ off: nothing touched
+    const st2 = { settings: { slim: false }, 'pred:nba:1': rd() };
+    const S2 = L0(['learnWalkStep'], st2); while (S2.learnWalkStep()) { /* */ }
+    check('⚙ "Slim old readings" off: nothing is touched', !!st2['pred:nba:1'].gen && !st2['pred:nba:1'].slim && !st2.slimStat);
+  }
+  { const S = L0(['MODELS', 'DEEP_COST', 'effortFor']);
+    const f = S.MODELS['claude-fable-5-2'];
+    check('Fable 5.2 is in the model list at its own prices, its deep readings counted at twice Opus 5.5\'s', !!f && f.inUsd === 8 && f.outUsd === 40 && f.crUsd === 0.2 && S.DEEP_COST['claude-fable-5-2'] === 2 * S.DEEP_COST['claude-opus-5-5'], f);
+    check('…a deep reading asks it for high effort (never xhigh), Sonnet as before', S.effortFor('claude-fable-5-2', 'xhigh') === 'high' && S.effortFor('claude-sonnet-5-5', 'xhigh') === 'xhigh');
+  }
+  check('the dead declarations are gone', !['fmtOdds', 'Z75', 'esc0', 'bgCanFinish', 'GEN_SHOW'].some(x => new RegExp(`\\b${x}\\b`).test(SRC)), ['fmtOdds', 'Z75', 'esc0', 'bgCanFinish', 'GEN_SHOW'].filter(x => new RegExp(`\\b${x}\\b`).test(SRC)));
+  if (!process.env.V158_FILE) { let out = ''; try { out = execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'readings_html.js'), '--check'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }); } catch (e) { out = String(e.stderr || e.message); }
+    check('READINGS.html is what tools/readings_html.js builds from READINGS.md', /up to date/.test(out), out.trim()); }
+  done();
+})();
