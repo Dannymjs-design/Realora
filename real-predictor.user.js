@@ -8829,7 +8829,12 @@ Answer with the JSON object described by the response format.`;
   }
   const clearsBand = (sd, b) => !!sd && Array.isArray(b) && (sd.over ? sd.L < +b[0] : sd.L > +b[1]);
   /** A line's likely range from the tracker's numbers for it ([lo, hi] — none for a margin or a line it can't price). */
-  const numsBand = st => { const n = st && !st.done ? st.nums : null; return n && n.spread && n.kind !== 'margin' ? bandOf(n, 1) : null; };
+  const numsBand = st => { // (review of 1.58.3: the range the card draws — held where it was shown (bandHold, a look only: no memory written) — so the reading's list, the Live list, the tiles and the scalp judge one range)
+    const n0 = st && !st.done ? st.nums : null; if (!n0 || !n0.spread || n0.kind === 'margin') return null;
+    const n = calmN(n0), b0 = bandOf(n, 1); if (!b0) return null;
+    let b = null; try { b = bandHold(n0.wk || n0.bk, n, b0, +n.have + (+n.more || 0), +n.secs, false, 1, n0.ek || n0.bk); } catch { b = null; }
+    return Array.isArray(b) && b.length === 2 ? b : b0;
+  };
   /** 1.58.3 — a reading's total lines against their likely range at its moment: a line inside it is marked (in_range / alt_in_range: no
    *  pick); a total with no line past the range at the totals bar gets one as its safer line — the first line past it on the pick's side,
    *  then a whole unit at a time (up to 3 more), priced by the script (support; a soccer line that still needs a goal ≤ GOAL_CAP). band(t,
@@ -8861,12 +8866,12 @@ Answer with the JSON object described by the response format.`;
     }
     return out;
   }
-  /** 1.58.3 — a total line clears the likely range drawn now (its card's band — calmOf, from the tracker's numbers st), else as read. */
+  /** 1.58.3 — a total line clears the likely range drawn now (its card's band — numsBand, from the tracker's numbers st), else as read. */
   function clearNow(t, alt, st) {
     if (!rangeRule() || !totRow(t, alt)) return true;
     const sd = totSide(t, alt); if (!sd) return true;
-    const n = st && !st.done && !st.asRead ? st.nums : null;
-    if (n && n.spread && n.kind !== 'margin') { const m = calmOf(n); if (m && m.b) return clearsBand(sd, m.b); }
+    const b = st && !st.done && !st.asRead ? numsBand(st) : null;
+    if (b) return clearsBand(sd, b);
     return !(alt ? t.alt_in_range : t.in_range);
   }
   /** A safer line the script puts in place of another drops what belonged to the old one — its number before the track record
@@ -18582,25 +18587,26 @@ Answer with the JSON object described by the response format.`;
       const Tq = !isProp && xs.some(x => totRow(x.t, !!x.t.promoted)) ? totBar(T) : T; // (1.57: a total's question at the totals bar — 1.58.3: for a line you were shown too: under it, the question moves to its line at 85%+, as 1.58.0 had it)
       // (one side a question: the side the newest reading took at the bar — never the other side of a pick you may hold, as 1.21's no chasing;
       //  1.34 review: among open lines only — a settled line never picks the side)
+      const rdOk = x => x.c >= Tq && !(Tq > T && inRange(x.t, !!x.t.promoted)); // (review of 1.58.3: a line read inside its likely range was never shown)
       const okNow = x => x.pct != null && x.pct >= Tq && (Tq <= T || clearNow(x.t, !!x.t.promoted, x.st)); // (1.58.3: a total on the cards is past the likely range drawn now — clearNow)
-      const lead = xs.find(x => !x.st.done && !x.gen && x.c >= Tq) || xs.find(x => !x.st.done && x.c >= Tq), side = lead && lead.d, same = x => !side || !x.d || x.d === side;
-      const shownLine = x => seen.get(q) === x.k || (!x.gen && x.c >= Tq); // (1.34 review: a hit or a loss only for a line someone was shown — the board's, or a reading's own pick at the bar)
-      const was = seen.has(q) || xs.some(x => !x.gen && x.c >= Tq && x.rec?.pred); // (shown on the board before, or a reading's own pick at your bar)
+      const lead = xs.find(x => !x.st.done && !x.gen && rdOk(x)) || xs.find(x => !x.st.done && rdOk(x)), side = lead && lead.d, same = x => !side || !x.d || x.d === side;
+      const shownLine = x => seen.get(q) === x.k || (!x.gen && rdOk(x)); // (1.34 review: a hit or a loss only for a line someone was shown — the board's, or a reading's own pick at the bar)
+      const was = seen.has(q) || xs.some(x => !x.gen && rdOk(x) && x.rec?.pred); // (shown on the board before, or a reading's own pick at your bar)
       const pickNow = xs.find(x => same(x) && okNow(x) && !x.asRead) || xs.find(x => same(x) && okNow(x)); // (a priced line first; one the tracker can't price yet only when none is)
       for (const x of xs) if (x.st.done === 'won' && shownLine(x)) hit.push(x);
       const lost = xs.filter(x => x.st.done === 'lost' && shownLine(x));
       if (lost.length) drop.push(...lost.map(x => ({ ...x, why: 'lost' })));
-      held.push(...xs.filter(x => !x.st.done && !x.gen && x.c >= Tq && side && x.d && x.d !== side)); // (1.34 review: an earlier pick on the other side, open — you may hold it: listed apart, never dropped from sight)
+      held.push(...xs.filter(x => !x.st.done && !x.gen && rdOk(x) && side && x.d && x.d !== side)); // (1.34 review: an earlier pick on the other side, open — you may hold it: listed apart, never dropped from sight)
       // (1.47) the same reading's own pick on the question's other side — a middle, both can win (Over 2.5 and Under 3.5) — at your bar
       //  now: a card of its own (1.42 took the other-side section away, and with it this card; a pick a NEWER reading went against stays
       //  off Live, as 1.42 has it — the earlier reading's cards are a tap away)
       // (review: only where both can win — an over and an under with room between them; a spread on the other team is the other side, as no
       //  chasing has it, and lines that can't both win are never a middle)
       const bo = x => betObj(x.t, x.isProp, x.alt, namesOf(x.rec), x.rec.sport, x.rec.at, x.rec.live), both = x => { const r = betRelation(bo(lead), bo(x)); return !!r && !!r.mid && !againstRel(r); };
-      const mid = lead && side ? xs.find(x => !x.st.done && !x.gen && x.c >= Tq && x.d && x.d !== side && x.rec === lead.rec && okNow(x) && !x.asRead && both(x)) : null;
-      if (mid) show.push({ ...mid, fl: `${q}|${mid.d}`, also: xs.filter(x => x !== mid && x.d === mid.d && !x.gen && okNow(x) && x.c >= Tq) });
+      const mid = lead && side ? xs.find(x => !x.st.done && !x.gen && rdOk(x) && x.d && x.d !== side && x.rec === lead.rec && okNow(x) && !x.asRead && both(x)) : null;
+      if (mid) show.push({ ...mid, fl: `${q}|${mid.d}`, also: xs.filter(x => x !== mid && x.d === mid.d && !x.gen && okNow(x) && rdOk(x)) });
       if (pickNow && Tq > T && !isProp) { const wl = xs.find(x => !x.st.done && !x.gen && !x.alt && x !== pickNow && x.c >= T && planOk(x.t, x.rec) && !okNow(x)); if (wl) wait.push(wl); } // (1.58.3: an under with a plan — the scalp beside the card of its safer line)
-      if (pickNow) { show.push({ ...pickNow, also: xs.filter(x => x !== pickNow && same(x) && !x.gen && okNow(x) && x.c >= Tq) }); continue; }
+      if (pickNow) { show.push({ ...pickNow, also: xs.filter(x => x !== pickNow && same(x) && !x.gen && okNow(x) && rdOk(x)) }); continue; }
       if (Tq > T && !mid) { const wl = xs.find(x => !x.st.done && !x.gen && x.c >= T) || xs.find(x => !x.st.done && x.c >= T); if (wl) wait.push(wl); } // (1.57: a total read at your bar, under the totals bar now — "Wait for the drop")
       if (mid) continue; // (the question is on the cards: no "below" drop for it)
       if (!was || lost.length) continue;
@@ -18901,10 +18907,10 @@ Answer with the JSON object described by the response format.`;
         for (let k = 0; k <= 4 && !pick; k++) {
           const row = lineAt(sd.L + k); if (!row) break; const s2 = stAt(row, fG, da, dh); if (!s2 || !Number.isFinite(s2.p)) continue;
           const b = numsBand(s2), ok = s2.p >= TB && (!rangeRule() || !b || clearsBand({ L: sd.L + k, over: false }, b));
-          if (ok) pick = { L: sd.L + k, c: Math.round(s2.p * 100), pk: row.pick };
+          if (ok) pick = { L: sd.L + k, c: Math.round(s2.p * 100), pk: row.pick, same: k === 0 };
         }
         const P = Math.min(REG_PERIODS[sp] || 2, 1 + Math.floor((min - 1e-9) / (regMin / (REG_PERIODS[sp] || 2))));
-        out = { min, P, L: pick ? pick.L : null, c: pick ? pick.c : null, pk: pick ? pick.pk : null };
+        out = { min, P, L: pick ? pick.L : null, c: pick ? pick.c : null, pk: pick ? pick.pk : null, same: !!(pick && pick.same) };
       }
     } catch { out = null; }
     if (planMemo.size > 200) planMemo.delete(planMemo.keys().next().value);
@@ -18915,7 +18921,7 @@ Answer with the JSON object described by the response format.`;
     if (!pl) return '';
     if (pl.none) return `no more goals are expected by the reading's rate (${(Math.round(pl.more * 10) / 10).toFixed(1)} to come) — nothing to wait for`;
     const when = sp === 'nhl' ? `about ${pl.min} minutes in (the ${['1st', '2nd', '3rd'][pl.P - 1] || 'last'} period)` : `around ${pl.min}'`;
-    return `<b>the next goal is due ${when}</b> at the reading's rate${pl.pk ? ` — right after it, <b>${esc(pl.pk)} is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range' : ''}: the higher under to take when it comes` : ` — even right after it no under within 4 of this one reaches ${totBar()}%`}${live ? '' : ' (before kick-off: compare the line the market shows then)'}`;
+    return `<b>the next goal is due ${when}</b> at the reading's rate${pl.pk ? pl.same ? ` — right after it, <b>this line itself (${esc(pl.pk)}) is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range then' : ''}: take it when it comes` : ` — right after it, <b>${esc(pl.pk)} is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range' : ''}: the higher under to take when it comes` : ` — even right after it no under within 4 of this one reaches ${totBar()}%`}${live ? '' : ' (before kick-off: compare the line the market shows then)'}`;
   };
   const scalpNum = v => (Math.abs(v) >= 20 ? (Math.round(v * 2) / 2).toFixed(1) : (Math.round(v * 10) / 10).toFixed(1));
   /** The list: B — the Live cards' build (its `wait`: each total question with no line at the totals bar now), else this reading's totals. */
@@ -18933,14 +18939,16 @@ Answer with the JSON object described by the response format.`;
       if (!pl && t.bet && t.bet.k && shownQ.has(`${t.bet.k}|${t.bet.d}`)) continue; // (1.58.1: its question is on the cards — the panel's own next line of it, an earlier pick kept: nothing of it waits)
       const row = !pl && t.alt_pick && totRow(t, true) && +t.alt_confidence > +t.confidence ? { ...t, promoted: true } : t, c = Math.round(row.promoted ? +row.alt_confidence : +row.confidence);
       let st = null; if (live) { st = liveOf(row, false, r); if (st && st.done) continue; }
-      items.push({ t: row, rec: r, pct: st && Number.isFinite(st.p) ? Math.round(st.p * 100) : c, st, asRead: !st });
+      items.push({ t: row, rec: r, pct: st && Number.isFinite(st.p) ? Math.round(st.p * 100) : c, st, asRead: !st, plan: pl });
     } }
     { const qk = x => { const b = betOf(x.t, false, !!x.t.promoted, namesOf(x.rec), x.rec?.sport || cur.sport); return b ? `${b.k}|${b.d}` : `${x.t.market}|${x.t.pick}`; }, top = new Map(); // (1.58.2: one row a question — its strongest, not the first listed)
       items = items.filter(x => !(x.st && x.st.done)); for (const x of items) { const k = qk(x), o = top.get(k); if (!o || x.pct > o.pct) top.set(k, x); }
       items = items.filter(x => top.get(qk(x)) === x && fk(x.t, false, x.rec, x.pct)); }
     if (!items.length) return '';
+    if (over) items = items.filter(x => !x.plan); // (review of 1.58.3: a scalp beside a card is no total that waited)
+    if (!items.length) return '';
     if (over) { const fin = x => { try { return g ? trackPick(x.t, false, x.rec, g, cur.liveBox)?.done || null : null; } catch { return null; } };
-      return `<div class="watch scalp"><div class="h">Totals under ${TB}% · not picks</div><div class="dim small msg">At your bar when read, but under the ${TB}% a total needs — these were not picks.</div>${items.map(x => { const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, d = fin(x); return `<div class="wrow">${d ? stateMark(d) : ''}<span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span></div>`; }).join('')}</div>`; }
+      return `<div class="watch scalp"><div class="h">Totals that were not picks</div><div class="dim small msg">At your bar when read, but under the ${TB}% a total needs or inside its likely range — these were not picks.</div>${items.map(x => { const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, d = fin(x); return `<div class="wrow">${d ? stateMark(d) : ''}<span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inRange(t, !!t.promoted) ? ' <span class="dim small">inside its range</span>' : ''}</div>`; }).join('')}</div>`; }
     const rows = items.map(x => {
       const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB && clearNow(t, !!t.promoted, x.st), inB = inPlay && x.pct >= TB && !atBar, tg = atBar ? null : scalpTarget(t, x.rec, x.pct, inPlay), plan = planTxt(scalpPlan(t, x.rec, inPlay), x.rec?.sport || cur.sport, inPlay), n = inPlay && x.st && x.st.nums && x.st.nums.kind === 'count' ? x.st.nums : null;
       let path = '';
@@ -19628,7 +19636,7 @@ Answer with the JSON object described by the response format.`;
         const over = ev.q >= 0.5, side = over ? 'Over' : 'Under', main = price({ ...base, pick: `${side} ${ev.L}` });
         if (main == null) return;
         const t = { gen: 1, ...base, pick: `${side} ${ev.L}`, projection: r1(proj), confidence: cl(main), alt_pick: '', alt_confidence: 0, reason: `From ${score}`, against: `From the projection: ${projTxt}`, still_open: true };
-        for (let j = 1; j <= 60; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && floor != null && Lj <= floor)) break; const c = price({ ...base, pick: `${side} ${Lj}` }); if (c == null) break; if (c >= totTarget && (price !== sup || clr(base, Lj, over))) { if (c < 0.97) Object.assign(t, { alt_pick: `${side} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+        for (let j = 1; j <= 60; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && floor != null && Lj <= floor)) break; const c = price({ ...base, pick: `${side} ${Lj}` }); if (c == null) break; if (c >= totTarget && (price !== sup || clr(t, Lj, over))) { if (c < 0.97) Object.assign(t, { alt_pick: `${side} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
         if (keep(t, false)) team.push(t);
       };
       /* (1.28 final) The first half priced from the reading's own first half (its H1 row, or Q1 + Q2), never the whole game's even split —
@@ -19763,7 +19771,7 @@ Answer with the JSON object described by the response format.`;
       if (!over && ev.L === 0.5) return; // ("Under 0.5" — none at all — is no line a market leads with)
       const t = { gen: 1, ...base, pick: `${side2} ${ev.L}`, projection: r1(x.v), low: x.lo, high: x.hi, confidence: cl(at(ev.L)), alt_pick: '', alt_confidence: 0, ...(live ? { at0: x.a0 } : {}),
         reason: `From the reading's team numbers${rng(x.lo, x.hi, live ? x.a0 : 0)}${live ? ` · ${x.a0} when read` : ''}`, against: `From the projection: ${r1(x.v)}${rng(x.lo, x.hi, live ? x.a0 : 0)}`, still_open: true };
-      for (let j = 1; j <= 80; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && live && Lj <= x.a0)) break; const c = at(Lj); if (c == null) break; if (c >= totTarget && clr(base, Lj, over)) { if (c < 0.97) Object.assign(t, { alt_pick: `${side2} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
+      for (let j = 1; j <= 80; j++) { const Lj = over ? ev.L - j : ev.L + j; if (Lj < 0.5 || (over && live && Lj <= x.a0)) break; const c = at(Lj); if (c == null) break; if (c >= totTarget && clr(t, Lj, over)) { if (c < 0.97) Object.assign(t, { alt_pick: `${side2} ${Lj}`, alt_confidence: cl(c), alt_auto: true }); break; } }
       if (keep(t, false)) team.push(t);
     };
     const gameWords = new Set((GEN_GAME[sport] || []).map(w => teamStatAlts(w)));

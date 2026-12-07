@@ -13,7 +13,7 @@ let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`); };
 const part = (what, fn) => { try { fn(); } catch (e) { check(`${what} (this part could not run)`, false, String((e && e.stack) || e).slice(0, 300)); } };
 const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'supportOf', 'needsGoal', 'lbBuild', 'liveOf', 'isLive', 'totBar', 'sorted', 'calmOf', 'bandTxt', 'bandOf',
-  'scalpOf', 'scalpHtml', 'carryEarlier', 'lineBar', 'genLines', 'genPred', 'sgpBuild', 'lbHtml', 'momentGame', 'rangeCheck', 'clearNow', 'totSide', 'numsBand', 'scalpPlan', 'planTxt', 'rangeRule', 'asShown',
+  'scalpOf', 'scalpHtml', 'carryEarlier', 'lineBar', 'genLines', 'genPred', 'sgpBuild', 'lbHtml', 'momentGame', 'rangeCheck', 'clearNow', 'totSide', 'numsBand', 'clearsBand', 'totRow', 'scalpPlan', 'planTxt', 'rangeRule', 'asShown',
   'todayLines', 'picksSys', 'PICKS_SYSTEM', 'READING_SYSTEM',
   'clearSeen: () => { lbSeen.clear(); lbLast.clear(); }', 'clearMemo: () => { lbMemo = null; }'];
 const start = (T, settings = {}) => { const X = load0(NAMES, { settings: { minConf: T, learn: true, ...settings } }, { file: process.env.V1583_FILE || undefined }); X.F = require('./_sgp_fx')(X, T); X.T = T; return X; };
@@ -21,6 +21,8 @@ const preOf = (X, sport, ppts, picks) => { const f = X.F.FX[sport](); if (ppts) 
 /** What run() does after the picks step for a pre-game reading: rangeCheck at the kick-off moment, priced by the script. */
 const ranged = (X, rec, kick) => { const g0 = X.momentGame(rec, kick); const band = (t, alt) => X.numsBand(X.trackPick({ ...t, promoted: !!alt }, false, rec, g0, null)); return X.rangeCheck(rec.pred, X.T, band, (t, ip, alt) => X.supportOf(t, ip, alt, rec, g0, null), (t, ip, alt) => X.needsGoal({ ...t, promoted: !!alt }, ip, rec, g0, null)); };
 const look = (X, sport, game, preds, key = `${sport}:7`) => { Object.assign(X.cur, { data: preds.live || preds.pre, preds: { pre: null, live: null, half: null, live2: null, ...preds }, game, sport, phase: 'done', key, liveBox: null }); X.view.lmode = ''; X.clearMemo(); return X.lbBuild(false); };
+/** What the panel's cards draw (their likely range — calmOf, which remembers it), as the Live list does after it is built. */
+const drawn = (X, B) => { for (const x of [...B.show, ...B.wait]) if (x.st && x.st.nums) X.calmOf(x.st.nums); return B; };
 const txt = x => `${x.t.market} ${x.t.promoted ? x.t.alt_pick : x.t.pick}`;
 const cards = B => B.show.map(x => `${txt(x)} ${x.pct}%`), waits = B => B.wait.map(x => `${txt(x)} ${x.pct}%`);
 const plain = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -36,7 +38,7 @@ part('soccer: Under 3.5 at 88% beside a likely range of 0–4', () => {
   check('…and gets the first line past it at 85%+ as its safer line: Under 4.5 (the panel\'s own, priced by the script)', t.alt_pick === 'Under 4.5' && t.alt_confidence >= 85 && t.alt_auto && !t.alt_in_range, { alt: t.alt_pick, c: t.alt_confidence });
   check('the reading shows Under 4.5, never the Under 3.5 inside the range', shownTxt(X.sorted(rec.pred.team_picks, 60)).some(s => /^Under 4\.5/.test(s)) && !shownTxt(X.sorted(rec.pred.team_picks, 60)).some(s => /^Under 3\.5/.test(s)), shownTxt(X.sorted(rec.pred.team_picks, 60)));
   check('the inside line\'s bar is never reached (lineBar), the safer line\'s is the totals bar', X.lineBar(t, false, 60) === Infinity && X.lineBar(t, true, 60) === 85);
-  const B0 = look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec });
+  const B0 = drawn(X, look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec }));
   check('the Live list at 5\': Under 4.5 is the card', cards(B0).some(s => /Under 4\.5/.test(s)) && !cards(B0).some(s => /Under 3\.5/.test(s)), cards(B0));
   check('…and the Under 3.5 waits beside it — the scalp', waits(B0).some(s => /Under 3\.5/.test(s)), waits(B0));
   const h0 = plain(X.scalpHtml(rec, B0));
@@ -144,6 +146,34 @@ part('TODAY IN THIS COMPETITION', () => {
   check('the reading is told what it is for: a light cross-check on the total', /TODAY IN THIS COMPETITION \(the games of the same competition already finished today and their totals\): a light cross-check on the total only/.test(X.READING_SYSTEM));
   const src = fs.readFileSync(FILE, 'utf8');
   check('one GET of the day list a reading (the endpoint the league pool reads), no odds field kept', /const j = await realGet\(`\/games\/\$\{sport\}\/day\/\$\{day\}`\)/.test(src) && !/today = [^\n]*(overUnder|pointSpread|moneyline)/i.test(src));
+});
+
+// ── the review of 1.58.3 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+part('the review of 1.58.3', () => {
+  const X = start(60), tp = X.F.tp;
+  const rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]);
+  ranged(X, rec, soccerAt(0, 0, 0));
+  drawn(X, look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec }));
+  const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec }), u = B1.show.find(x => /Under 4\.5/.test(txt(x)));
+  check('[1] one range everywhere: the reading\'s check (numsBand) judges the range the card draws (held where it was shown — calmOf)', !!u && JSON.stringify(X.numsBand(u.st)) === JSON.stringify(X.calmOf(u.st.nums).b), u && { nums: X.numsBand(u.st), card: X.calmOf(u.st.nums).b });
+  // [3] a line read inside its likely range was never shown: no hit, no loss, never the question's lead
+  for (const [a, h, list] of [[2, 1, 'hit'], [3, 1, 'drop']]) {
+    const Bf = look(X, 'soccer', { ...soccerAt(90, a, h), status: 'final', isClosed: true }, { pre: rec });
+    check(`[3] the final at ${a}-${h}: the Under 3.5 (inside its range, never shown) is in no ${list} list`, !Bf[list].some(x => /Under 3\.5/.test(txt(x))), Bf[list].map(txt));
+  }
+  // [4] after the final: a scalp beside a card is no total that waited, and the words say both reasons
+  { const fin = { ...soccerAt(90, 3, 1), status: 'final', isClosed: true }, Bf = look(X, 'soccer', fin, { pre: rec }), h = plain(X.scalpHtml(rec, Bf));
+    check('[4] after the final the list never says only "under the 85%" — inside its likely range is the other reason', !h || (/under the 85% a total needs or inside its likely range/.test(h) && !/Scalp:/.test(h)), h.slice(0, 400)); }
+  // [5] the plan naming the line itself
+  { const Y = start(60), r5 = preOf(Y, 'soccer', { away: 1.05, home: 0.9 }, [Y.F.tp('Total Goals', 'Under 3.5', 'game', 88)]); ranged(Y, r5, soccerAt(0, 0, 0));
+    const h = plain(Y.scalpHtml(r5, look(Y, 'soccer', soccerAt(14, 0, 0), { pre: r5 })));
+    check('[5] at 14\' 0-0 the plan\'s line after the goal is the Under 3.5 itself: it says so — never "the higher under" for the same line', /this line itself \(Under 3\.5\) is \d+%/.test(h) && !/right after it, Under 3\.5 is/.test(h), h.slice(-300)); }
+  // [2] the panel's own lines: a total's line clears the range of its own row (its projection), not of a bare line
+  { const f = X.F.FX.nhl(), m = X.F.moment(f, null), b = X.F.build(X, m, {}), team = (b.gen && b.gen.team) || [];
+    const bad = team.filter(t => t.alt_pick && +t.alt_confidence >= 85 && X.totRow(t, true)).filter(t => { const sd = X.totSide(t, true), bd = X.numsBand(X.trackPick({ ...t, promoted: true }, false, m.rec, m.game, m.box)); return !sd || !bd || !X.clearsBand(sd, bd); });
+    check('[2] nhl pre-game: every safer total line the panel makes at 85%+ clears its own row\'s likely range (BOS shots: Under 38.5, not 37.5 inside 24–38)', team.length > 0 && !bad.length, bad.map(t => [t.market, t.alt_pick, X.numsBand(X.trackPick({ ...t, promoted: true }, false, m.rec, m.game, m.box))]));
+    const tor = team.find(t => /TOR Shots On Goal/.test(t.market));
+    check('[2] …and a total whose first line past the range is at 85%+ gets it (TOR shots: Over 24.5)', !!tor && !!tor.alt_pick && +tor.alt_confidence >= 85, tor && [tor.pick, tor.alt_pick, tor.alt_confidence]); }
 });
 
 console.log(`\n${n} checks, ${bad} wrong`);
