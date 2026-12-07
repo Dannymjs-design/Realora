@@ -102,13 +102,17 @@ part('a store that runs behind /light', () => {
 
 part('a timeout by the count', () => {
   const S = start();
-  for (let k = 1; k <= 4; k++) S.push(RG(400 - k), k);
+  for (let k = 1; k <= 24; k++) S.push(RG(400 - k), k); // (the store has been looked at for 20 s and more — STOP_COUNT_WAIT: a count that differs in a channel's first looks is no timeout)
   const plainBefore = plain(S);
-  S.push(RG(396, { homeTimeoutsLeft: 4 }), 4.5); // (the count alone)
-  check('a team\'s timeouts going down with a store push is a timeout, heard at once — no sighting of the clock', S.stopSign && S.stopSign.kind === 'timeout' && S.stopSign.side === 'h' && S.stopSign.by === 'count' && S.stopSign.left === 396 && plain(S) === plainBefore, S.stopSign);
+  S.push(RG(376, { homeTimeoutsLeft: 4 }), 24.5); // (the count alone)
+  check('a team\'s timeouts going down with a store push is a timeout, heard at once — no sighting of the clock', S.stopSign && S.stopSign.kind === 'timeout' && S.stopSign.side === 'h' && S.stopSign.by === 'count' && S.stopSign.left === 376 && plain(S) === plainBefore, S.stopSign);
   check('…the panel\'s game has the new count', S.cur.game.homeTimeoutsLeft === 4 && S.cur.game.awayTimeoutsLeft === 4, [S.cur.game.awayTimeoutsLeft, S.cur.game.homeTimeoutsLeft]);
-  const r = S.stopSee(S.cur.game, RG(396, { homeTimeoutsLeft: 4 }), at(30), 'read');
+  const r = S.stopSee(S.cur.game, RG(376, { homeTimeoutsLeft: 4 }), at(50), 'read');
   check('…/light\'s first sight of the lower count is that channel\'s first look: nothing', r === false && tally(S) === 1, { r, tally: tally(S) });
+  const S2 = start();
+  for (let k = 1; k <= 4; k++) S2.push(RG(400 - k), k);
+  S2.push(RG(396, { homeTimeoutsLeft: 4 }), 4.5);
+  check('a count that differs in the store\'s first seconds (a store still filling) is no timeout', !S2.stopSign && tally(S2) === 0, S2.stopSign);
 });
 
 part('the 15-second clock read', () => {
