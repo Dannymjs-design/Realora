@@ -28,6 +28,12 @@ script, not in the file.
   own Edge app, which shows it beside a matching Kalshi position on its Auto exits card. Nothing else goes there: not Real's sign-in, not
   your API key. Without a key nothing is sent.
 - The reading is made without odds or prices; Real's lines (numbers only) are used afterwards, as targets for the picks.
+- Your bets (★ on a card) are a note in your browser — no stake, no price; nothing of them goes to Real or anywhere else. Desktop
+  alerts and the second opinion are off until you turn them on in ⚙; an alert is your browser's own notice, and the second opinion
+  goes where the reading goes: to Anthropic.
+- The files it can save (📈 "Save as a file": the learner; 🔧 "Save the backtest pack": your graded picks as numbers) are made when
+  you press the button and stay in your downloads folder. Neither holds a key or your sign-in. `node tools/backtest.js <pack>`
+  reads a pack: how the picks did by confidence, market, bar and version.
 
 ## Edge
 
