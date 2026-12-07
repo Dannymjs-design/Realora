@@ -189,7 +189,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       reads.length = 0; off += 11 * 60000; S.cur.game = { ...game, status: 'inprogress', period: 1, timeRemainingMinutes: 10, timeRemainingSeconds: 0 }; await S.lnTick();
       check('once the game is on, Real isn\'t asked any more', reads.length === 0, reads);
     } finally { Date.now = realNow; }
-    check('the check has its own half-minute interval (the chat\'s and the results notice\'s are as they were), and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ lnTick\(\); \}, 30000 \+ 11\);/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 15000\);/.test(SRC) && /setInterval\(newsTick, 4000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
+    check('the check has its own half-minute interval (the chat\'s and the results notice\'s are as they were), and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 15000\);/.test(SRC) && /setInterval\(newsTick, 4000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
     check('⚙ has both switches, on by default and kept by an older tab', /data-set="lateNews"/.test(SRC) && /data-set="newsAuto"/.test(SRC) && /lateNews: true, newsAuto: true/.test(SRC) && /'lateNews', 'newsAuto'\]/.test(SRC));
   }
   // ── §4 the scorecard over time ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -351,6 +351,59 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     { const tmp2 = path.join(require('os').tmpdir(), `rp-notpack-${process.pid}.json`); fs.writeFileSync(tmp2, '{"learn":{}}'); let bad2 = '';
       try { execFileSync(process.execPath, [path.join(__dirname, '..', 'tools', 'backtest.js'), tmp2], { encoding: 'utf8', stdio: 'pipe' }); } catch (e) { bad2 = String(e.stderr || ''); } finally { try { fs.unlinkSync(tmp2); } catch { /* gone */ } }
       check('a file that isn\'t a pack is refused by name', /not a backtest pack/.test(bad2), bad2); }
+  }
+  // ── §8 my bets ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  { const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
+    const T = (market, pick, confidence, team = 'game', counts = 'score', more = {}) => ({ market, pick, confidence, team, counts, reason: 'r'.repeat(400), against: 'a', ...more });
+    const mkRec = (at, picks, more = {}) => ({ at, ver: 'test', kind: 'pre', sport: 'soccer', label: 'ATA @ LEC', names, frac: 1, fracRaw: 1, bar: 60, live: null, start: new Date(now + 3600000).toISOString(),
+      pred: { winner: { team: 'ATA', win_probability: 52 }, projected_points: { away: 1.5, home: 1.0 }, analysis: 'x'.repeat(5000), team_picks: picks, player_props: [], player_projections: [] }, gen: { team: [], props: [] }, ...more });
+    const rec = mkRec(now - 40 * 60000, [T('Total Goals', 'Under 3.5', 80, 'game', 'score', { alt_pick: 'Under 4.5', alt_confidence: 90 }), T('LEC Team Total', 'Under 1.5', 78, 'LEC'), T('Asian Handicap', 'LEC +1.5', 72, 'LEC')]);
+    const store = { settings: { minConf: 60 }, 'pred:soccer:1': rec, 'learn:soccer': { games: 30, shown: { w: 60, l: 40 }, rec: {}, calib: {} } };
+    const S = L0(['mbToggle', 'mbChip', 'mbHtml', 'mbSide', 'mbResolve', 'mbTick', 'mbRecHtml', 'mbLoad', 'tagBets', 'teamRow', 'cur', 'view', 'loadPreds', 'cacheKey'], store);
+    S.tagBets(rec.pred, names, 'soccer'); store['pred:soccer:1'] = JSON.parse(JSON.stringify(rec));
+    const pre = JSON.parse(JSON.stringify(rec));
+    const g = (period, min, a = 0, h = 0, status = 'inprogress') => ({ id: 1, sport: 'soccer', status, period, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, periodName: period === 1 ? 'H1' : 'H2', awayTeamId: 1, homeTeamId: 2, dateTime: rec.start });
+    Object.assign(S.cur, { key: 'soccer:1', sport: 'soccer', phase: 'done', preds: { pre, live: null, half: null, live2: null }, data: pre, game: { ...g(0, 0), status: 'Scheduled' }, liveBox: [] });
+    check('every open card has ☆ — "I took this"', /class="mbc" data-act="mbTog" data-r="T1" data-at="\d+"[^>]*aria-pressed="false">☆/.test(S.mbChip('T1', pre)) && /class="mbc"/.test(S.teamRow(pre.pred.team_picks[0], null, 'T1')), S.mbChip('T1', pre));
+    check('a tap marks it: kept with what it said, its row and what the tracker needs of its reading — not its long texts', S.mbToggle(pre.at, 'T1') === true && (M => M && M.l.length === 1 && M.l[0].ref === 'T1' && M.l[0].c === 80 && /Total Goals: Under 3\.5/.test(M.l[0].x) && M.l[0].b && M.l[0].b[1] === 'under' && M.l[0].t.market === 'Total Goals' && !M.l[0].t.reason && M.rs[pre.at] && M.rs[pre.at].pred.projected_points.away === 1.5 && !M.rs[pre.at].pred.analysis && M.rs[pre.at].pred.team_picks.length === 0 && !M.rs[pre.at].gen)(store['mine:soccer:1']), store['mine:soccer:1'] && store['mine:soccer:1'].l[0]);
+    S.mbToggle(pre.at, 'T2A') ; S.mbToggle(pre.at, 'T1A');
+    check('…its safer line can be taken too (T1A); a ref the reading doesn\'t have is not', store['mine:soccer:1'].l.length === 2 && store['mine:soccer:1'].l[1].ref === 'T1A' && store['mine:soccer:1'].l[1].c === 90 && /Under 4\.5/.test(store['mine:soccer:1'].l[1].x), store['mine:soccer:1'].l.map(e => e.ref));
+    check('the card now shows ★, and the game has "Your bets" on top with what each said when taken', /class="mbc on"[^>]*aria-pressed="true">★/.test(S.mbChip('T1', pre)) && /Your bets on this game \(2\)/.test(strip(S.mbHtml())) && /★ Total Goals: Under 3\.5 80% when you took it/.test(strip(S.mbHtml())) && !odd(S.mbHtml()), strip(S.mbHtml()));
+    S.mbToggle(pre.at, 'T1A');
+    check('another tap takes the mark off', store['mine:soccer:1'].l.length === 1 && !/T1A/.test(JSON.stringify(store['mine:soccer:1'].l.map(e => e.ref))));
+    // in play: its chance now
+    S.cur.game = g(1, 30, 0, 0);
+    const live1 = strip(S.mbHtml());
+    check('in play: the strip shows its chance now', /Total Goals: Under 3\.5 80% when you took it \d+%/.test(live1), live1);
+    // the other side, in a newer reading
+    const liveRec = mkRec(now - 5 * 60000, [T('Total Goals', 'Over 3.5', 66), T('LEC Team Total', 'Under 1.5', 70, 'LEC')], { kind: 'live', live: { away: 2, home: 1, period: 'H2' } });
+    S.tagBets(liveRec.pred, names, 'soccer');
+    check('a card on the other side of a bet you hold says so; the same side and other markets don\'t', /against your bet/.test(S.mbSide(liveRec.pred.team_picks[0], false)) && S.mbSide(liveRec.pred.team_picks[1], false) === '' && S.mbSide(pre.pred.team_picks[0], false) === '');
+    // the pre-game reading is replaced (a refresh): the held line is still followed
+    const pre2 = mkRec(now - 60000, [T('Both Teams To Score', 'No', 70)]); S.cur.preds.pre = pre2; S.cur.data = pre2; store['pred:soccer:1'] = JSON.parse(JSON.stringify(pre2));
+    S.cur.game = g(2, 60, 1, 0);
+    const live2 = strip(S.mbHtml());
+    check('its reading replaced by a newer one: the line stays on top and is still priced (from what was kept with the mark)', /Total Goals: Under 3\.5 80% when you took it \d+%/.test(live2), live2);
+    // the game ends 2-0: the tracker settles it, the record takes it once
+    S.cur.game = g(2, 90, 2, 0, 'final'); S.mbTick(); S.mbTick();
+    const R = store.mybets;
+    check('the game over 2-0: Under 3.5 is won, marked ✓, and in your record once', store['mine:soccer:1'].l[0].res === 'won' && store['mine:soccer:1'].l[0].f === 1 && R && R.w === 1 && R.l === 0 && R.by.soccer.w === 1 && R.last.length === 1 && R.sn === 1 && R.s === 80 && /✓ won/.test(strip(S.mbHtml())), R);
+    check('…a counted line keeps its mark (no × on it), and nothing new is taken once the game is over', !/data-act="mbTog"/.test(S.mbHtml()) && S.mbToggle(pre.at, 'T1') === false && S.mbChip('T1', pre2) === '');
+    // results by ref from the saved readings (a game not on screen)
+    const rec2 = mkRec(now - 3 * 3600000, [T('Total Goals', 'Over 2.5', 74), T('Asian Handicap', 'LEC +1.5', 71, 'LEC'), T('Corners', 'Over 9.5', 68, 'game', 'corners')]);
+    store['pred:soccer:2'] = { ...rec2, settled: { firm: false, picks: [{ ref: 'T1', done: 'lost' }], lines: {} } };
+    store['mine:soccer:2'] = { at: Date.now(), sp: 'soccer', l: [{ r: rec2.at, ref: 'T1', p: 0, a: 0, t: {}, x: 'Total Goals: Over 2.5', c: 74, at: 1 }, { r: rec2.at, ref: 'T2', p: 0, a: 0, t: {}, x: 'Asian Handicap: LEC +1.5', c: 71, at: 1 }, { r: rec2.at, ref: 'T3', p: 0, a: 0, t: {}, x: 'Corners: Over 9.5', c: 68, at: 1 }], rs: {} };
+    S.mbResolve('soccer', 2);
+    check('a provisional settlement files nothing', store.mybets.w === 1 && store.mybets.l === 0 && !store['mine:soccer:2'].l[0].res);
+    store['pred:soccer:2'].settled.firm = true; store['pred:soccer:2'].graded = { at: Date.now(), picks: [{ ref: 'T2', type: 'team', result: 'push', confidence: 71 }, { ref: 'T3', type: 'team', result: 'win', confidence: 68, disputed: true }] };
+    S.mbResolve('soccer', 2); S.mbResolve('soccer', 2);
+    check('settled for good: lost by the box, a push by the review; a disputed result waits — each counted once', store.mybets.w === 1 && store.mybets.l === 1 && store.mybets.p === 1 && store.mybets.sn === 2 && store['mine:soccer:2'].l[2].res === undefined && store.mybets.last.length === 3, store.mybets);
+    check('📈 leaves "they said" out until three of your bets are counted', !/They said/.test(strip(S.mbRecHtml())));
+    store.mybets = { ...store.mybets, s: store.mybets.s + 70, sn: 3 };
+    const rh = strip(S.mbRecHtml());
+    check('📈: your own record beside everything the panel showed, what they said, the last ones', /YOUR BETS the lines you marked ★ 1-1-1 \(50%\)/.test(rh) && /They said 75% on average when you took them\. Everything the panel showed: 60-40 \(60%\)\./.test(rh) && /SOCCER 1-1/.test(rh) && /✗ Total Goals: Over 2\.5 · 74%/.test(rh) && !odd(rh), rh);
+    check('a mark is a note in this browser: no stake, no price — and the module makes no request', (() => { const a = SRC.indexOf('const MB_DAYS'), b = SRC.indexOf('// ---- the second panel'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend|odds|price\b|stake\b/i.test(body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/as the Live board prices it/g, '')); })());
+    check('results coming in settle your bets too, and the half-minute turn marks the game on screen', /mbResolve\(sport, id, P\)/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC));
   }
   done();
 })();
