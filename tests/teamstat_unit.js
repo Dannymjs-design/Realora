@@ -1,7 +1,7 @@
 const s=require('fs').readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8');
 const block=(a,b)=>{const i=s.indexOf(a), j=s.indexOf(b,i); if(i<0||j<0) throw new Error('block '+a); return s.slice(i,j);};
 const code=[block('  const numIn = x => {','  /** How much of the game is still to play'), block('  const TEAM_STATS = [','  /** A team stat from the live team box'), 'return {checkTeamStats};'].join('\n');
-const {checkTeamStats}=new Function('statMap','parseStat',code)(()=>({}),()=>null);
+const {checkTeamStats}=new Function('statMap','parseStat','totRow','totBar',code)(()=>({}),()=>null,()=>false,T=>T); // (1.58.2: checkTeamStats asks whether a line is a total and for the totals bar — tests/v1582_unit.js; here: the rules before that bar)
 const picks=[{market:'MIN Shots on Goal, rest of game (live line)',pick:'Over 14.5',confidence:84,projection:15.6,at0:13},
  {market:'CHI Shots on Goal, rest of game (live line)',pick:'Under 12.5',confidence:65,projection:11.2,at0:10},
  {market:'Total Corners',pick:'Over 9.5',confidence:58,projection:10.4},
