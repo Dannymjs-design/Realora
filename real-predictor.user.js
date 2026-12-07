@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.55.0
+// @version      1.56.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -42,7 +42,7 @@
     'claude-opus-5-5': { label: 'Opus 5.5 (smartest, priciest)', inUsd: 4, outUsd: 20, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main' }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -69,7 +69,7 @@
    * writes its whole copy, without them, when its panel is collapsed or pinned — they'd read as their defaults again (learning mode and
    * "games starting together" back on; "take longer on pre-game readings" (deep) back on). A setting missing from the stored settings is
    * taken from there before its default. */
-  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
+  const SET_NEW = ['together', 'learnAuto', 'learnPerDay', 'deep', 'kalshiClock', 'sgp', 'sgpYes', 'liveBoard', 'liveAi', 'lines', 'cheap', 'panelPos', 'd2Pos']; // (1.29.2: kalshiClock too — a 1.29.1 tab's write never turns it on or off; 1.32: sgp / sgpYes — a 1.31 tab's write never turns combos off)
   const setsNew = () => { const m = gv('settingsNew', null); return m && typeof m === 'object' ? m : {}; };
   const settings = Object.assign({}, DEFAULTS, (m => Object.fromEntries(SET_NEW.filter(k => m[k] != null).map(k => [k, m[k]])))(setsNew()), gv('settings', {}));
   /* (1.28: every setting, not only the key) — each one as stored when this tab last read or wrote it. A tab opened before another tab's ⚙
@@ -12317,6 +12317,8 @@ Answer with the JSON object described by the response format.`;
   setTimeout(settlePending, 30000);
   setInterval(settlePending, 60000);
   setInterval(() => { chatPoll(); }, 15000); // (1.54: the game's chat for a watched line — one GET a minute at most, only while one is on screen)
+  setInterval(() => { bglTick(); }, 30000 + 7); // (1.56: the games you left kept up to date — one game a turn at most, no Claude call)
+  setTimeout(() => { try { if (d2On()) d2Draw(true); } catch { /* drawn at the next tick */ } }, 2500); // (1.56: the second panel, as you left it)
 
   /* ================================================================== */
   /*  1.30 — "an animated notification when a game has been graded": a   */
@@ -12419,8 +12421,10 @@ Answer with the JSON object described by the response format.`;
     .wrap { --bg: #0c0d10; --head: #111318; --card: #15171c; --card2: #1b1e25; --line: #252932; --line2: #1c1f27; --txt: #eceef2; --dim: #9ba2ae; --mute: #6d7481;
       --acc: #5b9dff; --acc2: #2f6fe0; --ok: #34d17a; --mid: #f4c044; --bad: #ff6b5e; --red: #ff4d4f; --cal: #64d2ff; --ga: #2fe07f; --gb: #a8e23a; --gc: #f4c044; --gd: #ff9142; --gf: #ff5e57;
       position: fixed; z-index: 2147483000; right: 14px; top: 64px; width: min(420px, calc(100vw - 28px)); font: 13px/1.42 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--txt); -webkit-font-smoothing: antialiased; }
+    .wrap.d2w { right: auto; left: 14px; } .d2g select { width: 100%; } .d2s { margin: 6px 0 2px; } .d2r { display: flex; align-items: baseline; gap: 6px; padding: 5px 2px 2px; border-top: 1px solid var(--line2); } .d2t { flex: 1; min-width: 0; } .d2l { padding: 0 2px 4px; } .d2m.s-won { color: var(--ok); } .d2m.s-lost { color: var(--bad); } .d2f { margin-top: 8px; }
+    .glw { display: flex; align-items: center; gap: 2px; } .glw .glr { flex: 1; min-width: 0; width: auto; } .gpri { flex: none; background: none; border: 0; color: var(--mute); font: inherit; font-size: 11px; padding: 2px 5px; border-radius: 6px; cursor: pointer; } .gpri.keep { color: var(--ok); } .gpri.pause { color: var(--mid); } .glr .gt { flex: none; color: var(--dim); font-size: 10.5px; white-space: nowrap; } .bgln .btn { margin-left: 6px; }
     .card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.6); overflow: hidden; }
-    .head { display: flex; align-items: center; gap: 9px; padding: 10px 12px 10px 14px; cursor: pointer; user-select: none; background: var(--head); border-bottom: 1px solid var(--line2); }
+    .head { display: flex; align-items: center; gap: 9px; padding: 10px 12px 10px 14px; cursor: pointer; user-select: none; touch-action: none; background: var(--head); border-bottom: 1px solid var(--line2); }
     .head b { font-weight: 650; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: -.01em; }
     .pin { background: none; border: 0; cursor: pointer; font-size: 13px; opacity: .35; filter: grayscale(1); padding: 0 2px; }
     .pin.on { opacity: 1; filter: none; } .pin:hover { opacity: .8; }
@@ -18430,6 +18434,7 @@ Answer with the JSON object described by the response format.`;
     .rw{border-top:1px solid #1f2935;margin-top:7px;padding-top:7px}.l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.g{color:#7fb2ff;text-decoration:none;font-weight:650}.g:hover{text-decoration:underline}
     .k,.s{color:#93a1b3}.s{font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}.ok{color:#3ecf8e;font-weight:700}.failed .s{color:#ff8a80}
     .b{display:flex;gap:6px;margin-top:5px}.b button{background:#1b2430;color:#e8edf3;border:1px solid #2b3644;border-radius:8px;font:inherit;font-size:12px;padding:3px 10px;cursor:pointer}.b button:hover{border-color:#5b9dff}`;
+  function fieldKeysOn(el) { const fieldKeys = e => { const f = e.target; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName || '')) e.stopPropagation(); }; el.addEventListener('keydown', fieldKeys); el.addEventListener('keyup', fieldKeys); } /* field keys: stopPropagation only */
   function mount() {
     if (host && document.documentElement.contains(host)) return;
     host = document.createElement('div');
@@ -18444,8 +18449,9 @@ Answer with the JSON object described by the response format.`;
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
     // (1.30: the panel's own fields keep their typing to themselves — Real's page hears none of it: "/" would jump to Real's search, Escape close Real's pane. Nothing acts on a key.)
-    { const fieldKeys = e => { const f = e.target; if (f && /^(INPUT|SELECT|TEXTAREA)$/.test(f.tagName || '')) e.stopPropagation(); }; root.addEventListener('keydown', fieldKeys); root.addEventListener('keyup', fieldKeys); } /* field keys: stopPropagation only */
-    ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]')) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
+    fieldKeysOn(root); // (1.30: the panel's own fields keep their keys from Real's page — 1.56: the second panel's too)
+    { const w = root.querySelector('.wrap'); panelPlace(w, settings.panelPos); panelDrag(ui.head, w, p => { settings.panelPos = p; saveSettings(); fitBody(); }); } // (1.56: the panel moves by its head, and stays where you put it)
+    ui.head.addEventListener('click', e => { if (e.target.closest('[data-act]') || dragTap()) return; view.open = !view.open; settings.open = view.open; saveSettings(); render(); projWake(); });
     root.addEventListener('click', e => { // (1.29.1 review: the card never takes pointer events — the wheel and a swipe scroll the panel under it — so a click in a pinned card's area is caught here, before anything beneath it: it closes the card and nothing else acts)
       if (!popInCard(e.clientX, e.clientY) || popOwnTap(e)) return; // (review 5: only the pinning tap's own click is let through — a quick tap on the card after it closes it like any other)
       e.preventDefault(); e.stopPropagation(); popHide();
@@ -18602,7 +18608,7 @@ Answer with the JSON object described by the response format.`;
     else if (cur.phase === 'ready') title = 'Prediction ready to run';
     let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.36: my slip — its open legs across games)
     const slip = slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead" title="My slip — the legs you added with ＋, across games">Slip${slN ? ` ${slN}` : ''}</button>` : '';
-    return `<span class="dot ${dotCls}"></span><b>${title}</b><span class="sp"></span>${slip}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read — the best team picks and combos across them">🎯</button><span class="dim small">${view.open ? '▾' : '▸'}</span>`;
+    return `<span class="dot ${dotCls}"></span><b>${title}</b><span class="sp"></span>${slip}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read — the best team picks and combos across them">🎯</button><button class="pin${d2On() ? ' on' : ''}" data-act="dup" title="${d2On() ? 'Close the second panel' : 'A second panel for another game — move it by its head'}">⧉</button><span class="dim small">${view.open ? '▾' : '▸'}</span>`;
   }
 
   function tileHtml(k, v, c) { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div>${Number.isFinite(+c) && +c > 0 ? `<div class="bar ${confClass(+c)}"><i style="width:${Math.min(100, Math.round(+c))}%"></i></div>` : ''}</div>`; }
@@ -21188,7 +21194,7 @@ Answer with the JSON object described by the response format.`;
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
     const working = quiet ? '' : cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
-    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
+    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>
       ${body}
       <div class="foot"><span class="dim small">${madeLine}</span><span class="sp"></span>${holdBtn(r)}${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -21520,6 +21526,8 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="liveBoard" ${settings.liveBoard !== false ? 'checked' : ''}> The Live board during games: every reading's lines on one board, each with its chance now (off: the cards, as read, until you tap Live)</label>
       <label class="chk"><input type="checkbox" data-set="sgpYes" ${settings.sgpYes !== false ? 'checked' : ''}> Combo legs as Kalshi's combos list them: a side to win or win by over N, an Over, a player's N+ (Unders and + spreads left out)</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
+      <label class="chk"><input type="checkbox" data-set="cheap" ${settings.cheap !== false ? 'checked' : ''}> Keep the games I left up to date — the score and Real's box every 2 minutes for the last 3 games I left with a reading, or only the ones I mark ⟳ in the games list (no Claude call; ⏸ pauses one). Coming back shows them at once; Refresh reads one in full.</label>
+      <div class="small dim">The panel moves by its head — drag it anywhere${settings.panelPos ? ' <button class="btn" data-act="panelBack">Put it back</button>' : ''}. ⧉ in the head opens a second panel for another game; ✕ closes it.</div>
       <label class="chk"><input type="checkbox" data-set="learn" ${settings.learn ? 'checked' : ''}> Learn from finished games (grades them, feeds the lessons back in, and corrects confidences and safer lines once there's enough data)</label>
       <label class="chk"><input type="checkbox" data-set="learnAuto" ${settings.learnAuto ? 'checked' : ''}> <span>Learning mode — on its own, read a few games that are about to start (before they start only, never in-game; spread over the day's games, not the first ones) so the learner gets more finished games to grade · <input type="number" min="0" max="24" step="1" data-set="learnPerDay" value="${esc(settings.learnPerDay)}" style="width:4.2em;display:inline-block;margin:0 3px;padding:2px 5px"> a day at most <span class="dim">(needs Learn on)</span></span></label>
       <div class="small dim" data-learnsp>${esc(learnSpendTxt())}</div>
@@ -21662,7 +21670,8 @@ Answer with the JSON object described by the response format.`;
   function fitBody() {
     if (!ui || !ui.body) return;
     const f = ui.find && ui.find.style && ui.find.style.display !== 'none' ? +ui.find.offsetHeight || 40 : 0, g = ui.gl && ui.gl.style && ui.gl.style.display !== 'none' ? +ui.gl.offsetHeight || 0 : 0, wb = ui.wbar && ui.wbar.style && ui.wbar.style.display !== 'none' ? +ui.wbar.offsetHeight || 40 : 0;
-    const mh = f || g || wb ? `calc(100vh - ${150 + f + g + wb}px)` : ''; if (ui.body.style.maxHeight !== mh) ui.body.style.maxHeight = mh;
+    const dy = panelDy(settings.panelPos); // (1.56 review: a panel moved down keeps the foot of its list on screen)
+    const mh = f || g || wb || dy ? `calc(100vh - ${Math.max(96, 150 + f + g + wb + dy)}px)` : ''; if (ui.body.style.maxHeight !== mh) ui.body.style.maxHeight = mh;
   }
   function renderInner() {
     findDrew = false;
@@ -21783,6 +21792,8 @@ Answer with the JSON object described by the response format.`;
       if (t.dataset.open === '1') { view.slotsOpen = false; if (t.dataset.onslot === '1' && t.dataset.live) { view.lmode = 'live'; view.which = t.dataset.live; } } else view.slotsOpen = true;
       render(); }
     else if (a === 'watchOpen') watchBarOpen(t.dataset.wk || ''); // (1.54: the line watcher)
+    else if (a === 'dup') { if (d2On()) d2Close(); else d2Open(); render(); } // (1.56: a second panel)
+    else if (a === 'panelBack') { panelBack(); render(); } // (1.56: the panel back where it was)
     else if (a === 'wdir') { if (view.wPend) { view.wPend.dir = t.dataset.v === 'under' ? 'under' : 'over'; if (ui.wdir) for (const b of ui.wdir.querySelectorAll('button')) b.className = b.dataset.v === view.wPend.dir ? 'on' : ''; } }
     else if (a === 'watchAdd') watchAdd();
     else if (a === 'watchX') watchBarClose();
@@ -21824,6 +21835,7 @@ Answer with the JSON object described by the response format.`;
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
+    if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
     if (k === 'kalshiClock' && settings.kalshiClock !== true) kalshiStop(); // (1.29.2: off — nothing more asked, nothing of Kalshi's kept, at once)
     if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
   }
@@ -23194,17 +23206,18 @@ Answer with the JSON object described by the response format.`;
    *  than BG_WAIT stops it too ('wait': no attempt — the lease goes back, the game is tried again later). */
   async function bgGet(path, o = {}) {
     const signal = o.signal || null, r = BGQ.run && BGQ.run.ctl.signal === signal ? BGQ.run : null, dead = () => !!(signal && signal.aborted), from = Date.now();
+    const stop = why => { if (r) bgAbort(why); }; // (1.56 review: only the run whose read this is — the list's read-ahead never stops the reading with Claude)
     while (fgBusy() || otherTabBusy()) {
       if (dead()) throw cancelErr();
-      if (!canRead()) { bgAbort('nosign'); throw cancelErr(); }
-      if (Date.now() - from > BG_WAIT) { bgAbort('wait'); throw cancelErr(); }
+      if (!canRead()) { stop('nosign'); throw cancelErr(); }
+      if (Date.now() - from > BG_WAIT) { stop('wait'); throw cancelErr(); }
       if (r) bgStep(r);
       await Promise.race([sleep(1000), r ? r.dead : new Promise(() => {})]);
     }
     if (dead()) throw cancelErr();
-    if (!canRead()) { bgAbort('nosign'); throw cancelErr(); }
+    if (!canRead()) { stop('nosign'); throw cancelErr(); }
     if (r) { bgStep(r); if (dead()) throw cancelErr(); }
-    try { return await realGetRaw(path, { signal, ...(o.gap ? { gap: o.gap } : {}) }); } catch (e) { if (!isCancel(e) && String(e && e.message || e) === 'no-headers') { bgAbort('nosign'); throw cancelErr(); } throw e; }
+    try { return await realGetRaw(path, { signal, ...(o.gap ? { gap: o.gap } : {}) }); } catch (e) { if (!isCancel(e) && String(e && e.message || e) === 'no-headers') { stop('nosign'); throw cancelErr(); } throw e; }
   }
 
   const bgSide = (t, pl) => (pl && typeof pl === 'object' ? String(pl.displayName || `${pl.firstName || ''} ${pl.lastName || ''}`).trim() : '') || (t && (t.key || t.name)) || '?';
@@ -23286,6 +23299,8 @@ Answer with the JSON object described by the response format.`;
     const G = gv(gk, null), keys = new Set((G && G.keys) || []);
     BGQ.queue = BGQ.queue.filter(j => j.group !== gk && !keys.has(j.key));
     if (BGQ.run && (BGQ.run.group === gk || (BGQ.run.src !== 'pick' && keys.has(BGQ.run.key)))) bgAbort('stopped'); // (1.33 review: a list's reading of a game the board shares stops only with the list)
+    if (BGQ.pfRun && BGQ.pfRun.group === gk) try { BGQ.pfRun.ctl.abort(); } catch { /* it stops at its next read */ } // (1.56 review: the list's read-ahead too)
+    if (BGQ.pf) for (const [k, p] of BGQ.pf) if (p.group === gk) BGQ.pf.delete(k);
     bgQueueSync();
   }
   /* (1.28 review) Which games the tabs' queues hold — bgQueued { tab: { at, keys } }: written when this tab's queue changes and refreshed at
@@ -23517,8 +23532,8 @@ Answer with the JSON object described by the response format.`;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
     let st = null, why = null, out = null, renew = 0, again = false, held = false;
-    const prev = bgReadAll()[key] || null; // (put back when this try turns out not to be an attempt)
-    bgMark(key, { st: 'reading', why: null, src, group: job.group || null });
+    const prev0 = bgReadAll()[key] || null, prev = prev0 && prev0.pf && prev0.by === TAB_ID ? prev0.pfPrev || null : prev0; // (put back when this try turns out not to be an attempt — 1.56 review: the record before the list's read-ahead marked it)
+    bgMark(key, { st: 'reading', why: null, src, group: job.group || null, pf: null, pfPrev: null });
     bgDraw(true);
     try {
       const light = await bgGet(`/games/${id}/sport/${sport}/light`, { signal });
@@ -23533,8 +23548,13 @@ Answer with the JSON object described by the response format.`;
       const plan = src === 'together' || src === 'left' || src === 'pick' ? readPlan(game, { kind: 'pre', share: bgShare(src), hold: BG_HOLD() }) : null;
       r.deep = !!(plan && plan.deep);
       if (r.deep) { plan.hold = BG_HOLD(); spendHold(plan.hold, plan.usd); held = true; } // (1.28 final: held until its calls are counted — spendHeld)
+      // (1.56: a games-list game gathered while the one before it was with Claude starts from that — gathered again if its plan changed)
+      // (1.56 review: its lease and mark renewed while it waits — 20 s at a time)
+      while (src === 'pick' && BGQ.pfRun && BGQ.pfRun.key === key && !signal.aborted) { bgStep(r, 'Gathering — begun while the game before it was read'); await Promise.race([BGQ.pfRun.p, r.dead, sleep(20000)]); }
+      if (signal.aborted) throw cancelErr();
+      const ahead = src === 'pick' ? bgPfTake(key, r.deep) : null;
       r.collecting = true;
-      const data = await collect(id, sport, s => bgStep(r, s), { signal, get: bgGet, bg: true, ...(r.deep ? { plan } : {}) });
+      const data = ahead || await collect(id, sport, s => bgStep(r, s), { signal, get: bgGet, bg: true, ...(r.deep ? { plan } : {}) });
       r.collecting = false;
       if (signal.aborted) throw cancelErr();
       const g2 = (data && data.game) || game, start2 = Date.parse((g2 && g2.dateTime) || '') || start;
@@ -23563,6 +23583,7 @@ Answer with the JSON object described by the response format.`;
       for (const k of BG_SETS) setNow(k);
       r.claude = true;
       if (src === 'learn') bgLearnTry(sport);
+      if (src === 'pick') bgPrefetch(job, signal); // (1.56: the list's next game is gathered while Claude reads this one)
       // a deep Claude call can take 15 minutes with no step between: the lease and this game's 'reading' mark are renewed every minute meanwhile
       // (another tab would take the lease after BG_LEASE, and the game after 10 minutes)
       renew = setInterval(() => { try { if (signal.aborted) return; bgLeaseTake(key, r.step); bgMark(key, { st: 'reading', why: null, src, group: job.group || null }); } catch { /* the next step renews it */ } }, BG_LEASE_RENEW);
@@ -23605,9 +23626,10 @@ Answer with the JSON object described by the response format.`;
       if (BGQ.run === r) BGQ.run = null;
       if (src === 'pick' && cur.key === key && cur.phase === 'ready' && ui && view.open && !view.settings && !view.record && !view.diag) render(); // (1.33 review: the panel of the game no longer says the list reads it)
       bgLeaseFree();
-      BGQ.restUntil = Date.now() + BG_REST;
+      const rest = src === 'pick' ? BG_REST_PICK : BG_REST; // (1.56: a games list's games follow each other closely — they were asked for)
+      BGQ.restUntil = Date.now() + rest;
       gs('bgRest', { by: TAB_ID, until: BGQ.restUntil });
-      setTimeout(() => { bgTick(); }, BG_REST + 500); // (a pause between two background games, then the next)
+      setTimeout(() => { bgTick(); }, rest + 500); // (a pause between two background games, then the next)
       bgDraw(true);
     }
   }
@@ -23981,7 +24003,9 @@ Answer with the JSON object described by the response format.`;
       st = e?.vd ? 'not played' : `${f ? `final ${f[0]}-${f[1]}` : 'awaiting the final'}${recs.length ? ` · ${recs[0][1][0]}-${recs[0][1][1]}${recs[0][1][2] === 's' ? ' by the box' : ''}` : f ? ' · review to come' : ''}`;
     }
     const lean = e && e.w && e.wp != null ? `<span class="gw ${confClass(e.wp)}" title="The newest reading's winner and its chance">${esc(clip(e.w, 14))} ${e.wp}%</span>` : '';
-    return `<button class="glr${on ? ' on' : ''}" data-act="glGo" data-k="${esc(k)}" title="${on ? 'On screen' : 'Show this game here — Real\'s page stays where it is'}"><span class="gs">${esc(tag)}</span><span class="gn">${esc(clip(r.lab, 40))}</span><span class="gm">${esc(st)}</span>${sec === 'done' ? '' : lean}</button>`;
+    const pr = sec === 'done' ? null : bgPriOf(k), bl = sec === 'live' && !on ? bgLiveAll()[k] : null, sum = bl && bl.of && Date.now() - +bl.at < 15 * 60000 ? `<span class="gt" title="Kept up to date in the background ${Math.max(0, Math.round((Date.now() - +bl.at) / 60000))} min ago — the newest reading's lines at your bar">${bl.on}/${bl.of} on track</span>` : ''; // (1.56)
+    const priB = pr == null ? '' : `<button class="gpri${pr ? ` ${pr}` : ''}" data-act="glPri" data-k="${esc(k)}" title="${esc(BGL_PRI_TXT[pr])} — tap to change" aria-label="Background updates: ${pr || 'auto'}">${pr === 'keep' ? '⟳' : pr === 'pause' ? '⏸' : '·'}</button>`;
+    return `<div class="glw"><button class="glr${on ? ' on' : ''}" data-act="glGo" data-k="${esc(k)}" title="${on ? 'On screen' : 'Show this game here — Real\'s page stays where it is'}"><span class="gs">${esc(tag)}</span><span class="gn">${esc(clip(r.lab, 40))}</span><span class="gm">${esc(st)}</span>${sum}${sec === 'done' ? '' : lean}</button>${priB}</div>`;
   }
   /** The bar's line: Games · counts by section, ‹ / › through the list (the search's when one is typed), the place of the game on screen. */
   function glHeadHtml(rows) {
@@ -24026,11 +24050,368 @@ Answer with the JSON object described by the response format.`;
     if (a === 'glTog') { view.glOpen = !view.glOpen; if (view.glOpen) glSeed(); glSig = ''; glDraw(); fitBody(); if (view.glOpen && ui && ui.glIn && !(view.glQ || '')) { /* the field waits for a tap: no keyboard pops up by itself */ } return; }
     if (a === 'glClr') { view.glQ = ''; if (ui && ui.glIn) ui.glIn.value = ''; glDraw(); fitBody(); return; }
     if (a === 'glGo') { browseTo(t.dataset.k); return; }
+    if (a === 'glPri') { bgPriNext(t.dataset.k); glSig = ''; glListSig = ''; glDraw(); bglKick(); d2Draw(true); return; } // (1.56: keep live cheap / pause / auto)
     if (a === 'glPrev' || a === 'glNext') {
       const rows = glRows(view.glQ || ''); if (!rows.length) return;
       const at = rows.findIndex(r => r.k === cur.key), j = at < 0 ? (a === 'glNext' ? 0 : rows.length - 1) : (at + (a === 'glNext' ? 1 : -1) + rows.length) % rows.length;
       browseTo(rows[j].k);
     }
+  }
+
+  /* ================================================================== */
+  /*  1.56 — the panel where you want it, a second panel, the games you  */
+  /*  left kept up to date without Claude, and your say on which (items  */
+  /*  16, 18, 21 of the user's batch: "move the panel around the screen, */
+  /*  duplicate it so I can have two of them, and close the duplicate";  */
+  /*  "previous games I opened, read, and then left … keep updating them */
+  /*  in the background … at a much cheaper cost … if I do come back, I  */
+  /*  can promote it to a regular full read"; "mark specific previous    */
+  /*  games as keep live cheap vs pause updates").                       */
+  /*                                                                     */
+  /*  The cheap update is a data refresh and the panel's own maths: two  */
+  /*  of Real's reads (the game, its box), never a Claude call. One tab  */
+  /*  does it (a lease), in front, one game every 30 s at most, each     */
+  /*  game every 2 minutes (the second panel's every minute), through    */
+  /*  the same pool as every read of Real's (2 in flight, spaced). What  */
+  /*  it brings stays in the tab (the box) and a small summary in        */
+  /*  storage (bgLive: the score, Real's period, how many of the newest  */
+  /*  reading's lines at your bar are on track) for the games list.      */
+  /* ================================================================== */
+
+  // ---- moving a panel by its head
+  /** A panel's place kept on screen: { x, y } its left / top in px (80 px of it in view sideways, its head downward), or null — its usual place. */
+  function panelClamp(p) {
+    if (!p || !isFinite(+p.x) || !isFinite(+p.y)) return null;
+    const W = (typeof window !== 'undefined' && +window.innerWidth) || 1280, H = (typeof window !== 'undefined' && +window.innerHeight) || 800;
+    return { x: Math.round(Math.max(0, Math.min(W - 80, +p.x))), y: Math.round(Math.max(0, Math.min(H - 44, +p.y))) };
+  }
+  /** How far a moved panel's top sits below where it starts (64 px; above it: negative) — its body is that much shorter (1.56 review). */
+  const panelDy = pos => { const p = panelClamp(pos); return p ? p.y - 64 : 0; };
+  function panelPlace(wrap, pos) {
+    if (!wrap || !wrap.style) return;
+    const p = panelClamp(pos);
+    if (p) { wrap.style.left = `${p.x}px`; wrap.style.top = `${p.y}px`; wrap.style.right = 'auto'; } else { wrap.style.left = ''; wrap.style.top = ''; wrap.style.right = ''; }
+  }
+  /** One drag at a time, for both panels: a press on a head (not on one of its buttons or fields) that moves 5 px+ moves its panel with the
+   *  pointer — a mouse or a finger —; let go, its place is kept (save). A press that doesn't move is the head's own tap. dragEnd: when the
+   *  last drag ended (the head's click right after it is no tap). */
+  let pDrag = null, pDragOn = false, dragEnd = 0;
+  function panelDrag(head, wrap, save) {
+    if (!head || typeof head.addEventListener !== 'function') return;
+    head.addEventListener('pointerdown', e => {
+      if (e.button != null && e.button !== 0) return;
+      if (e.isPrimary === false) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('[data-act],[data-d2],button,select,input,a')) return;
+      const r = wrap.getBoundingClientRect ? wrap.getBoundingClientRect() : { left: 0, top: 0 };
+      pDrag = { wrap, save, id: e.pointerId ?? null, x0: e.clientX, y0: e.clientY, l0: r.left, t0: r.top, moved: false };
+    });
+    if (pDragOn || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+    pDragOn = true;
+    const mine = e => pDrag && (pDrag.id == null || e.pointerId == null || e.pointerId === pDrag.id);
+    document.addEventListener('pointermove', e => {
+      if (!mine(e)) return;
+      const d = pDrag, dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+      if (!d.moved && Math.hypot(dx, dy) < 5) return;
+      d.moved = true;
+      const p = panelClamp({ x: d.l0 + dx, y: d.t0 + dy });
+      if (p) { d.wrap.style.left = `${p.x}px`; d.wrap.style.top = `${p.y}px`; d.wrap.style.right = 'auto'; }
+      if (e.cancelable) e.preventDefault();
+    }, true);
+    const up = e => {
+      if (!mine(e)) return;
+      const d = pDrag; pDrag = null;
+      if (!d.moved) return;
+      dragEnd = Date.now();
+      const r = d.wrap.getBoundingClientRect ? d.wrap.getBoundingClientRect() : null;
+      try { d.save(r ? panelClamp({ x: r.left, y: r.top }) : null); } catch { /* the place stays as it is on screen */ }
+    };
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    try { window.addEventListener('resize', () => { try { if (host && root) { panelPlace(root.querySelector('.wrap'), settings.panelPos); fitBody(); } if (d2Root) { panelPlace(d2Root.querySelector('.wrap'), settings.d2Pos); d2Fit(); } } catch { /* none */ } }, { passive: true }); } catch { /* no window */ }
+  }
+  const dragTap = () => Date.now() - dragEnd < 450; // (the click a drag ends with is no tap)
+  function panelBack() { settings.panelPos = null; saveSettings(); if (root) panelPlace(root.querySelector('.wrap'), null); fitBody(); }
+
+  // ---- your say on which games are kept up to date
+  const BGL_EVERY = 120000, BGL_D2_EVERY = 60000, BGL_PRE_EVERY = 10 * 60000, BGL_AUTO = 3, BGL_KEEP_MAX = 6, BGL_LEFT_MS = 8 * 3600e3, BGL_TICK = 30000, BGL_LEASE = 90000, BGL_SEED_MS = 5 * 60000;
+  /** Your marks, each kept 3 days from its last tap (1.56 review: read so — a mark left past them never turned the automatic list off). */
+  const bgPriAll = () => { const m = gv('bgPri', {}); if (!isRec(m)) return {}; const now = Date.now(), o = {}; for (const k of Object.keys(m)) if (k[0] !== '@' && now - +m['@' + k] < 3 * 864e5) { o[k] = m[k]; o['@' + k] = +m['@' + k]; } return o; };
+  const bgPriOf = k => { const v = bgPriAll()[k]; return v === 'keep' || v === 'pause' ? v : ''; };
+  /** auto → keep → pause → auto. Kept 3 days. */
+  function bgPriNext(k) {
+    const m = bgPriAll(), v = m[k] === 'keep' ? 'pause' : m[k] === 'pause' ? '' : 'keep';
+    if (v) m[k] = v; else delete m[k];
+    if (v) m['@' + k] = Date.now(); else delete m['@' + k];
+    gs('bgPri', m); return v;
+  }
+  const BGL_PRI_TXT = { '': 'Auto — kept up to date while it is one of the last 3 games you left', keep: 'Keep live cheap — kept up to date (no Claude call); while any game is marked so, only those are', pause: 'Paused — no background updates for it' };
+  const bglLeftAll = () => { const m = gv('bgLeft', {}); return isRec(m) ? m : {}; };
+  /** The panel leaves a game it has a reading of: one of the games kept up to date (the last BGL_AUTO left). */
+  function bglLeave(key) {
+    try {
+      if (!key || !/^[a-z]+:\d+$/.test(key)) return;
+      const [sp, id] = key.split(':'); if (!hasSlot(cacheKey(sp, id))) return;
+      const m = bglLeftAll(), now = Date.now(); m[key] = now;
+      for (const k of Object.keys(m)) if (!(now - +m[k] < BGL_LEFT_MS)) delete m[k];
+      gs('bgLeft', m); bglKick();
+    } catch { /* not kept up to date */ }
+  }
+  const bgLiveAll = () => { const m = gv('bgLive', {}); return isRec(m) ? m : {}; };
+  function bglSumPut(key, s) {
+    const m = bgLiveAll(), now = Date.now(); m[key] = s;
+    for (const k of Object.keys(m)) if (!(now - Math.max(+(m[k] && m[k].at) || 0, +(m[k] && m[k].failAt) || 0) < 2 * 864e5)) delete m[k];
+    gs('bgLive', m);
+  }
+  /** The games kept up to date now: the ones marked "keep" (only those, while any is), else the last BGL_AUTO left; the second panel's game
+   *  first; never one paused, the game on screen, or a game of a sport with no tracker (one-on-one sports — Real's score only). */
+  /** A game over for the background updates: its final read (bgLive / this tab's snapshot) or in the games list (a final score, void). */
+  function bglOver(k, ix = glRead()) { const s = bgLiveAll()[k], a = bglSnap.get(k), e = ix && ix.g && ix.g[k]; return !!((s && s.fin) || (a && a.fin) || (e && (e.f || e.vd))); }
+  function bglWanted(now = Date.now()) {
+    const pri = bgPriAll(), ix = glRead(), keep = Object.keys(pri).filter(k => k[0] !== '@' && pri[k] === 'keep' && !bglOver(k, ix)); // (1.56 review: a kept game that is over keeps nothing off)
+    let keys = keep.length ? keep.slice(0, BGL_KEEP_MAX) : Object.entries(bglLeftAll()).filter(([, at]) => now - +at < BGL_LEFT_MS).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, BGL_AUTO);
+    if (d2On()) keys = [d2S.key, ...keys.filter(k => k !== d2S.key)];
+    return [...new Set(keys)].filter(k => /^[a-z]+:\d+$/.test(k) && pri[k] !== 'pause' && k !== cur.key);
+  }
+  const bglSnap = new Map(); // key → { at, game, stats, statsAt } — this tab's memory (a box is big)
+  /** Due again? Before the start every 10 minutes (the game only), live every 2 minutes (the second panel's every minute), a final once. */
+  function bglDue(key, now = Date.now()) {
+    // (1.56 review) the stored update — every tab's, the newest — before this tab's snapshot (its game only: the stored one has none)
+    const a = bglSnap.get(key) || null, b = bgLiveAll()[key] || null; if (!a && !b) return true;
+    if ((a && a.fin) || (b && b.fin)) return false;
+    const s = b || a, g = a && a.game, st = g ? Date.parse(g.dateTime || '') || 0 : +s.start || 0, pre = s.st ? s.st === 'pre' : !!(g && !isLive(g) && !isEnded(g));
+    const last = Math.max(+a?.at || 0, +b?.at || 0, +a?.failAt || 0, +b?.failAt || 0), fail = b ? +b.fail || 0 : +a.fail || 0;
+    const every = pre && st - now > BGL_PRE_EVERY ? BGL_PRE_EVERY : d2On() && d2S.key === key ? BGL_D2_EVERY : BGL_EVERY;
+    return !(now - last < every * (fail ? Math.min(8, 2 ** fail) : 1));
+  }
+  /** The panel's own sums on another game's numbers: cur lent to that game for fn (synchronous — nothing else runs meanwhile). */
+  function bglLend(key, game, stats, preds, rec, fn) {
+    const keep = { key: cur.key, sport: cur.sport, game: cur.game, data: cur.data, preds: cur.preds, liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, boxAt: cur.boxAt };
+    Object.assign(cur, { key, sport: key.split(':')[0], game, data: rec, preds, liveBox: stats?.playerBoxScores || null, livePeriods: stats?.gameBoxScore?.periods || null, liveTeamBox: stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: stats?.stats ? stats.stats.injuries || [] : null, boxAt: stats ? Date.now() : 0 });
+    try { return fn(); } finally { Object.assign(cur, keep); }
+  }
+  /** The newest reading's lines at your bar (team picks, props by the main / alt switch) with the tracker's chance now on the game's numbers:
+   *  [{ t, isProp, st }]. */
+  function bglRows(key, game, stats, preds) {
+    const rec = latestRec(preds); if (!rec || !rec.pred) return [];
+    const solo = INDIVIDUAL.has(key.split(':')[0]); // (one-on-one sports: the lines as read — the tracker doesn't follow them)
+    return bglLend(key, game, stats, preds, rec, () => {
+      const out = [];
+      for (const [list, isProp] of [[sorted(rec.pred.team_picks || []).show, false], [lmSorted(sorted(rec.pred.player_props || [])).show, true]])
+        for (const t of list) {
+          let st = null;
+          if (!solo && game && (isLive(game) || (isEnded(game) && stats))) try { st = anchorLive(trackPick(t, isProp, rec, game, stats?.playerBoxScores || null), t); } catch { st = null; }
+          out.push({ t, isProp, st, rec });
+        }
+      return out;
+    });
+  }
+  /** How many of them are on track: won, or still open at an even chance or better. */
+  function bglOnTrack(rows) { let on = 0, of = 0; for (const x of rows) { if (!x.st) continue; of++; if (x.st.done ? x.st.done === 'won' : x.st.p >= 0.5) on++; } return of ? { on, of } : null; }
+  let bglBusy = false, bglKickT = 0;
+  /** A turn brought forward — never sooner than BGL_TICK after the last read of any tab (1.56 review: a kick read a game every 3 s). */
+  function bglKick() { if (bglKickT) return; const L = gv('bglLease', null), wait = Math.max(3000, (+(L && L.at) || 0) + BGL_TICK - Date.now() + 50); bglKickT = setTimeout(() => { bglKickT = 0; bglTick(); }, wait) || 0; }
+  /** One game a turn: the first due of the games kept up to date. Never in a reading's way (the game on screen gathering, a live check, the
+   *  background reader gathering), never without Real's sign-in, never in a hidden tab, one tab at a time (bglLease). */
+  async function bglTick() {
+    if (bglBusy || setNow('cheap') === false) return null; // (1.56 review: as ⚙ says now — another tab may have turned it off)
+    try {
+      if (typeof document !== 'undefined' && document.hidden) return null;
+      if (!canRead() || fgBusy() || liveChecking || (BGQ.run && BGQ.run.collecting) || pausedFor() > 0) return null;
+      const now = Date.now(), L = gv('bglLease', null);
+      if (L && L.by !== TAB_ID && +L.until > now) return null;
+      if (L && now - (+L.at || 0) < BGL_TICK) return null; // (1.56 review: one game a turn, BGL_TICK apart — in every tab, a kick too)
+      const k = bglWanted(now).find(x => bglDue(x, now)); if (!k) return null;
+      gs('bglLease', { by: TAB_ID, until: now + BGL_LEASE, at: now });
+      bglBusy = true;
+      return await bglRead(k);
+    } catch (e) { noteOnce('A background update failed', errLine(e)); return null; } finally { bglBusy = false; }
+  }
+  /** Real's game, and while it is on (or just over) its box. → the snapshot, or null. */
+  async function bglRead(key) {
+    const [sport, id] = key.split(':'), ck = cacheKey(sport, id), old = bglSnap.get(key) || null, sum0 = bgLiveAll()[key] || null;
+    // (1.56 review) a read that got no answer keeps the last update's time (shown as its age) — its own time is failAt, the back-off's
+    const failed = () => { const f = (+(sum0?.fail ?? old?.fail) || 0) + 1, now = Date.now(), s = { ...(sum0 || {}), at: +sum0?.at || 0, failAt: now, fail: f }; if (old) bglSnap.set(key, { ...old, failAt: now, fail: f }); bglSumPut(key, s); return null; };
+    const light = await realGetRaw(`/games/${id}/sport/${sport}/light`).catch(() => null);
+    const game = light && light.game;
+    if (!game || String(game.id) !== String(id)) return failed();
+    if (cur.key === key) return null; // (shown meanwhile: the panel's own reads have it)
+    const live = isLive(game), ended = isEnded(game);
+    let stats = null;
+    if (live || ended) { stats = await realGetRaw(`/games/${id}/sport/${sport}/stats`).catch(() => null); if (cur.key === key) return null; }
+    const keepOld = live && !stats && old?.stats; // (in play, a box that didn't come: the last one a minute old; at the final never — the lines wait for Real's final box)
+    const now = Date.now(), snap = { at: now, game, stats: stats || (keepOld ? old.stats : null), statsAt: stats ? now : keepOld ? +old.statsAt || 0 : 0, fail: 0 };
+    bglSnap.set(key, snap);
+    if (stats?.playerBoxScores && live) try { partSnapNote(game, stats.playerBoxScores, sport); } catch { /* the part props wait for the review */ }
+    let ot = null; try { ot = bglOnTrack(bglRows(key, game, snap.stats, loadPreds(ck))); } catch { ot = null; }
+    const endN = ended ? (+sum0?.endN || 0) + 1 : 0, fin = ended && (!!stats || endN >= 3); // (a final whose box Real doesn't give: asked three times, then left — the settle round and the review read it)
+    bglSumPut(key, { at: now, failAt: 0, fail: 0, st: live ? 'live' : ended ? 'final' : 'pre', sc: [+game.awayTeamScore || 0, +game.homeTeamScore || 0], pn: String(game.periodName || '').slice(0, 24), start: Date.parse(game.dateTime || '') || 0, ...(ot || {}), fin, endN });
+    if (fin) snap.fin = true;
+    try { glSig = ''; glListSig = ''; glDraw(); } catch { /* the list draws at its next render */ }
+    d2Draw(true);
+    return snap;
+  }
+  /** Back on a game the background kept up to date: its box is on screen at once (the panel's own maths, no Claude call) while run() reads
+   *  Real again; the panel says so, with a full reading one tap away (cur.bgSeed). */
+  function bglSeed(key) {
+    cur.bgSeed = null;
+    const s = bglSnap.get(key); if (!s || !(Date.now() - s.at < BGL_SEED_MS) || !s.game || !isLive(s.game)) return;
+    if (s.stats && Date.now() - +s.statsAt < BGL_SEED_MS) { cur.liveBox = s.stats.playerBoxScores || null; cur.livePeriods = s.stats.gameBoxScore?.periods || null; cur.liveTeamBox = s.stats.gameBoxScore?.teamBoxScores || null; cur.liveInjuries = s.stats.stats ? s.stats.stats.injuries || [] : null; cur.boxAt = +s.statsAt; }
+    cur.bgSeed = { at: s.at, key };
+  }
+  /** The line above the tiles while it shows: kept up to date in the background, how long ago, and the full reading (Refresh) one tap away. */
+  function bglNote(r) {
+    const s = cur.bgSeed; if (!s || s.key !== cur.key || !r) return '';
+    const newer = Math.max(...Object.values(cur.preds || {}).filter(Boolean).map(x => +x.at || 0), 0);
+    if (newer > s.at || cur.phase === 'busy' || r.ended || !(Date.now() - s.at < 20 * 60000)) return '';
+    const ago = Math.max(0, Math.round((Date.now() - s.at) / 60000));
+    return `<div class="note bgln dim small">Kept up to date in the background while you were away (${ago ? `${ago} min ago` : 'just now'}) — the panel's own numbers on Real's latest, no Claude call. <button class="btn" data-act="refresh" title="Claude reads the game again in full, as any reading">Full reading</button></div>`;
+  }
+
+  // ---- the second panel
+  /** 1.56 — a second panel for another game (item 16): its score and Real's clock, and the newest reading's lines at your bar — team picks
+   *  or props — each with its chance now in its grade's colour (✓ / ✗ once settled), from the background update's numbers (every minute
+   *  for its game) or the panel's own when it is the game on screen. Its own place (d2Pos), its own game (d2: { key, tab }), ✕ closes it.
+   *  Display only: it reads saved readings and what Real's reads brought — no reading, no request of its own. */
+  let d2Host = null, d2Root = null, d2Sig = '', d2Int = 0, d2OptSig = '';
+  /** (1.56 review) The second panel is this tab's own — its game and tab kept for the tab (sessionStorage: a reload keeps it), never in the
+   *  settings every tab shares: another tab's save opened, closed or switched it. Its place (d2Pos) is shared, as the main panel's is. */
+  let d2S = (() => { try { const v = JSON.parse(window.sessionStorage.getItem('rpD2') || 'null'); return v && /^[a-z]+:\d+$/.test(String(v.key || '')) ? { key: v.key, tab: v.tab === 'props' ? 'props' : 'team' } : null; } catch { return null; } })();
+  function d2Set(v) { d2S = v && /^[a-z]+:\d+$/.test(String(v.key || '')) ? { key: v.key, tab: v.tab === 'props' ? 'props' : 'team' } : null; try { if (d2S) window.sessionStorage.setItem('rpD2', JSON.stringify(d2S)); else window.sessionStorage.removeItem('rpD2'); } catch { /* this page's memory only */ } }
+  const d2On = () => !!(d2S && d2S.key);
+  function d2Open(key) {
+    const k = key || (glRows('').find(r => r.k !== cur.key && (r.sec === 'live' || r.sec === 'reading' || r.sec === 'next')) || glRows('').find(r => r.k !== cur.key) || {}).k || cur.key;
+    if (!k) return;
+    d2Set({ key: k, tab: (d2S && d2S.tab) || 'team' });
+    d2Mount(); d2Draw(true); bglKick();
+  }
+  function d2Close() { d2Set(null); d2Unmount(); try { if (host && document.documentElement.contains(host)) render(); } catch { /* the head's ⧉ is drawn at the next render */ } } // (1.56 review: the main head's ⧉ no longer lit)
+  function d2Unmount() { if (d2Int) { clearInterval(d2Int); d2Int = 0; } d2Host?.remove(); d2Host = null; d2Root = null; d2Sig = ''; d2OptSig = ''; }
+  function d2Mount() {
+    if (d2Host && document.documentElement.contains(d2Host)) return;
+    d2Host = document.createElement('div'); d2Host.id = 'real-predictor-2';
+    d2Root = shadowOf(d2Host);
+    d2Root.innerHTML = `<style>${CSS}</style><div class="wrap d2w"><div class="card"><div class="head"></div><div class="body"><div class="d2g"><select data-d2="game" aria-label="The game in this panel"></select></div><div class="d2x"></div></div></div></div>`; // (1.56 review: its game list drawn once — never re-created under your finger)
+    const wrap = d2Root.querySelector('.wrap');
+    panelPlace(wrap, settings.d2Pos);
+    panelDrag(d2Root.querySelector('.head'), wrap, p => { settings.d2Pos = p; saveSettings(); d2Fit(); });
+    d2Root.addEventListener('click', e => {
+      const b = e.target && e.target.closest ? e.target.closest('[data-d2]') : null; if (!b || dragTap()) return;
+      const a = b.dataset.d2;
+      if (a === 'close') d2Close();
+      else if (a === 'tab') { d2Set({ ...d2S, tab: b.dataset.v === 'props' ? 'props' : 'team' }); d2Draw(true); }
+      else if (a === 'main') browseTo(d2S && d2S.key);
+    });
+    d2Root.addEventListener('change', e => { const el = e.target; if (el && el.dataset && el.dataset.d2 === 'game' && /^[a-z]+:\d+$/.test(el.value)) { d2Set({ ...d2S, key: el.value }); try { el.blur(); } catch { /* drawn once it is shut */ } d2Draw(true); bglKick(); } });
+    fieldKeysOn(d2Root);
+    (document.body || document.documentElement).appendChild(d2Host);
+    d2Int = setInterval(() => d2Draw(), 5000);
+  }
+  /** Its game's numbers: the panel's own when it is the game on screen, else the background update's snapshot, else none (as read). */
+  function d2Data(key) {
+    const [sp, id] = key.split(':'), ck = cacheKey(sp, id);
+    if (key === cur.key && (cur.gameId || cur.watch)) return { game: cur.game, stats: { playerBoxScores: cur.liveBox, gameBoxScore: { periods: cur.livePeriods, teamBoxScores: cur.liveTeamBox }, stats: cur.liveInjuries ? { injuries: cur.liveInjuries } : null }, preds: cur.preds, at: Math.max(+cur.gameAt || 0, +cur.boxAt || 0), here: true };
+    const s = bglSnap.get(key);
+    const sum = bgLiveAll()[key] || null;
+    return { game: s ? s.game : null, stats: s ? s.stats : null, preds: loadPreds(ck), at: s ? s.at : 0, failAt: Math.max(+s?.failAt || 0, +sum?.failAt || 0), here: false };
+  }
+  function d2Html() {
+    const key = d2S.key, tab = d2S.tab === 'props' ? 'props' : 'team', D = d2Data(key), rec = latestRec(D.preds), g = D.game, sp = key.split(':')[0];
+    const lab = rec?.label || (glRead()?.g?.[key]?.l) || key;
+    const opts = glRows('').filter(r => r.sec !== 'done' || r.k === key).slice(0, 40);
+    if (!opts.some(r => r.k === key)) opts.unshift({ k: key, lab, sec: '' });
+    const sel = opts.map(r => `<option value="${esc(r.k)}"${r.k === key ? ' selected' : ''}>${esc(`${(MULTI_TAG[r.k.split(':')[0]] || r.k.split(':')[0]).toUpperCase()} ${clip(r.lab || r.k, 34)}${r.sec === 'live' ? ' · live' : r.sec === 'next' ? ' · up next' : r.sec === 'reading' ? ' · reading' : ''}`)}</option>`).join('');
+    const pr = bgPriOf(key);
+    const state = g ? (isLive(g) ? `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}${g.periodName ? ` · ${g.periodName}` : ''}` : isEnded(g) ? `final ${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}` : (Date.parse(g.dateTime || '') ? `starts ${bgTime(Date.parse(g.dateTime))}` : 'not started')) : '';
+    const off = setNow('cheap') === false, failed = !D.here && D.failAt > (+D.at || 0) ? ' · the last update got no answer from Real' : '';
+    const age = (D.here ? 'the game on screen' : D.at ? `updated ${Math.max(0, Math.round((Date.now() - D.at) / 60000))} min ago` : pr === 'pause' ? 'background updates paused for it' : off ? 'background updates are off in ⚙' : 'waiting for its first update') + failed;
+    let body = '';
+    if (!rec || !rec.pred) body = `<div class="msg dim">No reading of this game yet — open it in the main panel to read it.</div>`;
+    else {
+      let rows = []; try { rows = bglRows(key, g, D.stats, D.preds).filter(x => x.isProp === (tab === 'props')); } catch { rows = []; }
+      const val = x => (x.st ? (x.st.done ? (x.st.done === 'won' ? 200 : x.st.done === 'lost' ? -1 : 100) : Math.round(x.st.p * 100)) : shownConf(x.t));
+      rows.sort((a, b) => val(b) - val(a));
+      body = rows.length ? rows.map(x => {
+        const txt = ky(shownText(x.t, x.isProp, namesOf(x.rec)), x.rec), c = shownConf(x.t), st = x.st;
+        const now = st && !st.done ? Math.max(1, Math.min(99, Math.round(st.p * 100))) : null;
+        const mark = st && st.done ? `<span class="d2m ${st.done === 'won' ? 's-won' : st.done === 'lost' ? 's-lost' : ''}">${st.done === 'won' ? '✓' : st.done === 'lost' ? '✗' : '='}</span>` : '';
+        const pct = now != null ? `<span class="conf ${confClass(now)}" title="Its chance now (read at ${c}%)">${now}%</span>` : `<span class="conf ${confClass(c)}" title="As read">${c}%</span>`;
+        return `<div class="d2r">${mark}<span class="d2t">${esc(txt)}</span>${pct}</div>${st && st.txt ? `<div class="d2l dim small">${esc(clip(st.txt, 120))}</div>` : ''}`;
+      }).join('') : `<div class="msg dim">No ${tab === 'props' ? 'prop' : 'team pick'} at your bar in its newest reading.</div>`;
+    }
+    const head = `<span class="dot"></span><b>${esc(clip(lab, 34))}</b><span class="sp"></span><button class="pin" data-d2="main" title="Show this game in the main panel">↗</button><button class="pin" data-d2="close" title="Close this panel" aria-label="Close">✕</button>`;
+    return { head, key, sel, body: `<div class="d2s dim small">${esc(sp.toUpperCase())}${state ? ` · ${esc(state)}` : ''} · ${esc(age)}</div><div class="tabs"><button data-d2="tab" data-v="team" class="${tab === 'team' ? 'on' : ''}">Team picks</button><button data-d2="tab" data-v="props" class="${tab === 'props' ? 'on' : ''}">Props</button></div><div class="d2list">${body}</div><div class="dim small d2f">A second panel — moves by its head; the chances are the tracker's on Real's latest numbers (no Claude call).</div>` };
+  }
+  /** Its body's height under where it sits (1.56 review, as fitBody). */
+  function d2Fit() { try { const bd = d2Root && d2Root.querySelector('.body'), dy = panelDy(settings.d2Pos), mh = dy ? `calc(100vh - ${Math.max(96, 150 + dy)}px)` : ''; if (bd && bd.style.maxHeight !== mh) bd.style.maxHeight = mh; } catch { /* as the stylesheet has it */ } }
+  function d2Draw(force) {
+    try {
+      if (!d2On()) { if (d2Host) d2Unmount(); return; }
+      if (!d2Host || !document.documentElement.contains(d2Host)) d2Mount();
+      if (!d2Root) return;
+      const h = d2Html(), sig = h.head + h.body, el = d2Root.querySelector('select[data-d2="game"]');
+      // (1.56 review) the game list is never re-created: its options change only while it isn't in use (a list open or focused keeps
+      // what you are choosing from), the rest of the panel is drawn as before — a forced draw included
+      if (el && d2Root.activeElement !== el) { if (h.sel !== d2OptSig) { el.innerHTML = h.sel; d2OptSig = h.sel; } if (el.value !== h.key) el.value = h.key; }
+      d2Fit();
+      if (!force && sig === d2Sig) return;
+      d2Sig = sig;
+      const hd = d2Root.querySelector('.head'), bd = d2Root.querySelector('.body'), x = d2Root.querySelector('.d2x');
+      if (hd.innerHTML !== h.head) hd.innerHTML = h.head;
+      const sc = bd.scrollTop; if (x.innerHTML !== h.body) x.innerHTML = h.body; bd.scrollTop = sc;
+    } catch (e) { noteOnce('The second panel could not be drawn', errLine(e)); }
+  }
+
+  // ---- the games list's own lines read ahead (item 14: "have the reads multitask instead of processing one-by-one")
+  /** While Claude reads one game of your games list, the next one's gathering runs beside it (Real's reads only — Claude reads one game at a
+   *  time); when its turn comes its reading starts from what was gathered, so the list's games follow each other with no gathering between
+   *  them. Kept BG_PF_MS; a gathering whose plan (deep or standard) no longer fits is done again. */
+  const BG_PF_MS = 15 * 60000, BG_REST_PICK = 4000;
+  function bgPfTake(key, deep) { bgPfPrune(); const p = BGQ.pf && BGQ.pf.get(key); if (!p) return null; BGQ.pf.delete(key); return p.data && Date.now() - p.at < BG_PF_MS && p.deep === deep ? p.data : null; }
+  /** (1.56 review) What was read ahead and not taken goes after BG_PF_MS, or once its game has a reading. */
+  function bgPfPrune() { if (!BGQ.pf) return; const now = Date.now(); for (const [k, p] of BGQ.pf) { const [sp, id] = k.split(':'); if (!(now - p.at < BG_PF_MS) || hasSlot(cacheKey(sp, id))) BGQ.pf.delete(k); } }
+  /** Still the list's to read ahead? Its list not stopped, deleted or saved without it; the panel not reading it (here or in another tab);
+   *  no reading of it saved. */
+  function bgPfOk(group, key) {
+    const s = multiGet(String(group || '').replace(/^multi:/, '')), [sp, id] = key.split(':');
+    return !!s && !s.stop && !bgStoppedGroup(group) && s.games.some(g => g && `${g.sport}:${g.id}` === key) && !fgMarked(key) && !hasSlot(cacheKey(sp, id));
+  }
+  function bgPrefetch(job, outer) {
+    if (BGQ.pfRun) return null;
+    bgPfPrune();
+    const next = multiNext(new Set([job.key])); if (!next || (BGQ.pf && BGQ.pf.has(next.key)) || !bgPfOk(job.group, next.key)) return null;
+    const ctl = new AbortController(), signal = ctl.signal, stop = () => ctl.abort(), group = job.group || null;
+    if (outer) outer.addEventListener('abort', stop, { once: true });
+    RUN_GATES.set(signal, { onScreen: () => false });
+    const run = BGQ.pfRun = { key: next.key, group, ctl, p: null };
+    // (1.56 review) marked as being read — another tab never gathers it too — with what was there before kept, put back when nothing took it
+    const pfPrev = bgReadAll()[next.key] || null; bgMark(next.key, { st: 'reading', why: null, src: 'pick', group, pf: 1, pfPrev });
+    let markAt = Date.now();
+    // each read checks the list is still the list (Stop, an edit, the panel reading it — in any tab) and renews the mark every 30 s
+    const get = async (path, o2) => {
+      if (signal.aborted || !bgPfOk(group, next.key)) { stop(); throw cancelErr(); }
+      if (Date.now() - markAt > 30000) { const mk = bgReadAll()[next.key]; if (mk && mk.pf && mk.by === TAB_ID) bgMark(next.key, { st: 'reading' }); markAt = Date.now(); }
+      return bgGet(path, o2);
+    };
+    run.p = (async () => {
+      try {
+        const light = await get(`/games/${next.id}/sport/${next.sport}/light`, { signal });
+        const game = light && light.game;
+        if (!game || String(game.id) !== String(next.id) || isLive(game) || isEnded(game) || hasSlot(cacheKey(next.sport, next.id))) return;
+        const start = Date.parse(game.dateTime || '') || 0; if (!start || start - Date.now() < 10 * 60000) return;
+        // (1.56 review: its own hold id — the deep reading still with Claude is counted against this one's plan)
+        const plan = readPlan(game, { kind: 'pre', share: bgShare('pick'), hold: `${TAB_ID}:pf` }), deep = !!(plan && plan.deep);
+        const data = await collect(next.id, next.sport, () => {}, { signal, get, bg: true, ...(deep ? { plan } : {}) });
+        if (signal.aborted || !data || data.live || data.ended || !bgPfOk(group, next.key)) return;
+        (BGQ.pf ||= new Map()).set(next.key, { at: Date.now(), data, deep, group });
+      } catch { /* gathered when its turn comes */ } finally {
+        if (outer) outer.removeEventListener('abort', stop);
+        if (BGQ.pfRun === run) BGQ.pfRun = null;
+        RUN_GATES.delete(signal);
+        try { const mk = bgReadAll()[next.key]; if (mk && mk.pf && mk.by === TAB_ID) bgPut(next.key, mk.pfPrev || null); } catch { /* the mark goes stale in 10 minutes */ }
+      }
+    })();
+    return run;
   }
 
   /* ================================================================== */
@@ -24084,7 +24465,8 @@ Answer with the JSON object described by the response format.`;
   function multiMay(sport, id) {
     const key = `${sport}:${id}`;
     if ((BGQ.run && BGQ.run.key === key) || hasSlot(cacheKey(sport, id)) || fgMarked(key) || (cur.key === key && (cur.phase === 'busy' || (!cur.offPage && !view.multi && !view.pick)))) return false; // (1.33 review: the game the panel shows is the panel's — Predict reads it, never paid twice)
-    const r = bgReadAll()[key];
+    let r = bgReadAll()[key];
+    if (r && r.pf && r.by === TAB_ID) r = r.pfPrev || null; // (1.56 review: this tab's own read-ahead of it — still the list's next game)
     if (!r) return true;
     if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2;
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > 10 * 60000;
@@ -24094,8 +24476,8 @@ Answer with the JSON object described by the response format.`;
   const multiStopped = s => !!s.stop; // (1.33 review: the stored list — every Stop writes s.stop, every Resume deletes it, in any tab)
   /** The next game a list holds to read: across the lists not stopped, the one starting soonest (1.33 review: never in tap order — a far
    *  game's deep reading kept tonight's waiting past their start) — not read yet, MULTI_LEAD+ from its start. */
-  function multiNext() {
-    const now = Date.now(), seen = new Set();
+  function multiNext(skip = null) {
+    const now = Date.now(), seen = new Set(skip || []); // (1.56: skip — the game being read, when the next one is gathered ahead)
     let best = null;
     for (const s of multiAll().sort((a, b) => (+a.made || 0) - (+b.made || 0))) {
       if (multiStopped(s)) continue;
@@ -24426,6 +24808,7 @@ Answer with the JSON object described by the response format.`;
     gs('paths', pathMap);
   };
   function activate(hit, path) {
+    { const was = cur.key, now = `${hit.sport}:${hit.id}`; if (was && was !== now) bglLeave(was); } // (1.56: a game left with a reading is kept up to date in the background)
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
@@ -24435,6 +24818,7 @@ Answer with the JSON object described by the response format.`;
     try { watchBarClose(); } catch { /* none */ } // (1.54: the watcher's bar is per game)
     view.overAtOpen = null; // (1.28: told by the saved readings at once — every one over — or by the first look at the game in run())
     gs('lastGame', { id: hit.id, sport: hit.sport });
+    try { bglSeed(cur.key); } catch { cur.bgSeed = null; } // (1.56: back on a game kept up to date — its box at once)
     lastAutoRun = Math.max(lastAutoRun, autoAt.get(cur.key) || 0); // (1.30: a reading of it saved off screen spaces its automatic updates as one saved here)
     mount(); render(); run(false); trayDraw();
   }
