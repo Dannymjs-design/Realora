@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.54.0
+// @version      1.55.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -12438,7 +12438,8 @@ Answer with the JSON object described by the response format.`;
     .wch { flex: none; margin-left: 6px; width: 22px; height: 22px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: var(--card2); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; cursor: pointer; } .wch:hover { color: var(--txt); border-color: var(--acc); }
     .wbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line2); background: var(--card2); } .wbar .wbl { font-weight: 600; } .wbar input { width: 78px; margin: 0; padding: 5px 8px; } .wbar .wmsg { flex-basis: 100%; }
     .wat { margin: 0 0 10px; } .wcard { border: 1px solid var(--line); border-left: 3px solid var(--acc2); border-radius: 10px; padding: 8px 10px; margin: 6px 0; background: var(--card); } .wh { display: flex; align-items: center; gap: 6px; } .wh .lbl { flex: 1; } .wx { flex: none; background: none; border: 0; color: var(--mute); cursor: pointer; font: inherit; padding: 0 2px; } .wx:hover { color: var(--bad); }
-    .wrk, .wcht { font-size: 12px; margin-top: 4px; line-height: 1.45; } .spk { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--dim); } .spk svg { color: var(--acc); }
+    .wrk, .wcht { font-size: 12px; margin-top: 4px; line-height: 1.45; }
+    .heat { flex: none; margin-left: 6px; color: var(--warn, #e0a030); font-size: 10px; line-height: 22px; cursor: help; } .heat.h-for { color: var(--ok); } .heat.h-against { color: var(--bad); } .chatv .wrow { margin: 3px 0; } .find .fc button.fch-for.on { border-color: var(--ok); } .find .fc button.fch-against.on { border-color: var(--bad); } .spk { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; color: var(--dim); } .spk svg { color: var(--acc); }
     .rdi { background: none; border: 1px solid var(--line2); color: var(--dim); font: inherit; font-size: 11px; padding: 1px 7px; border-radius: 999px; cursor: pointer; margin-left: 4px; } .rdi.on, .rdi:hover { color: var(--txt); } .sw.rds { margin-left: 4px; }
     .rstrip { display: flex; flex-wrap: wrap; border-radius: 12px; margin: 0 0 8px; } .sw button.on .dim { color: #fff; opacity: .8; }
     .badge { font-size: 11px; color: #fff; background: var(--acc2); border-radius: 999px; padding: 2px 8px; }
@@ -12670,9 +12671,9 @@ Answer with the JSON object described by the response format.`;
     return out;
   }
   /** The query: its words, and the least chance asked for ("70%", "80%+"). */
-  const findQuery = q => { const min = [], ws = [];
-    for (const x of String(q || '').trim().split(/\s+/)) { const m = /^(\d{1,2})%\+?$/.exec(x); if (m) min.push(+m[1]); else if (x) ws.push(x); }
-    return { q: String(q || '').trim(), words: [...findWords(ws.join(' '))], min: min.length ? Math.max(...min) : null }; };
+  const findQuery = q => { const min = [], ws = []; let chat = null;
+    for (const x of String(q || '').trim().split(/\s+/)) { const m = /^(\d{1,2})%\+?$/.exec(x), c = /^chat([+~-])$/i.exec(x); if (m) min.push(+m[1]); else if (c) chat = { '+': 'for', '-': 'against', '~': 'mixed' }[c[1]]; else if (x) ws.push(x); }
+    return { q: String(q || '').trim(), words: [...findWords(ws.join(' '))], min: min.length ? Math.max(...min) : null, chat }; }; // (1.55: "chat+" / "chat-" / "chat~" — the chat's lean on a prop's line)
   const findHit = (Q, hay, conf = null) => (Q.min == null || (conf != null && +conf >= Q.min))
     && Q.words.every(x => { const y = FIND_SYN[x], whole = FIND_WHOLE.has(x); for (const w of hay) if (whole ? w === x : w.startsWith(x) || (y && w.startsWith(y))) return true; return false; });
   const FIND_WHOLE = new Set(['over', 'under']); // (1.48 review: "over" is the side of a line, never the start of "overtime" — typed or a chip)
@@ -12698,7 +12699,7 @@ Answer with the JSON object described by the response format.`;
   }
   let findQ = null; // the query predHtml is drawing with (null: none)
   /** Whether a row is drawn — every row without a query. */
-  const fk = (t, isProp, rec, conf) => !findQ || findHit(findQ, findHay(t, isProp, rec), conf ?? shownConf(t)); // (conf: the chance the row itself shows, where it isn't shownConf's — 1.30 review)
+  const fk = (t, isProp, rec, conf) => !findQ || (findHit(findQ, findHay(t, isProp, rec), conf ?? shownConf(t)) && (!findQ.chat || (!!t?.player && chatLean(t, rec || cur.data) === findQ.chat))); // (conf: the chance the row itself shows, where it isn't shownConf's — 1.30 review)
   const lettersOnly = x => normName(x).replace(/ /g, '');
   function findBox(box, name) {
     const n = normName(name).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
@@ -16905,12 +16906,12 @@ Answer with the JSON object described by the response format.`;
   }
   function teamRow(t, plan = null, ref = null, tail = '') { // (1.32: ref — the line's ref in the reading, for the ＋ chip of same-game combos; 1.39: tail — the same call folded under it)
     const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, false);
-    return `<div class="row${rowTone(t, st?.done || pickState(t, cur.game, !!t.promoted))}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done || pickState(t, cur.game, !!t.promoted))}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<span class="dim">${esc(ky(t.market))}${t.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(t.market, pk)))}</b></span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done || pickState(t, cur.game, !!t.promoted))}${watchChip(t, false, cur.data, st?.done || pickState(t, cur.game, !!t.promoted))}</div>${riskUpHtml(t, st)}${trackHtml(t, false, null, st)}${flipTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection (${esc(t.projection)}), so it now matches the projection · ` : ''}${calTxt(t)}${t.promoted ? `Main line ${esc(ky(pickShown(t.market, t.pick)))} ${mainRsTxt(t, false) || (+t.confidence >= minConf() && !(t.alt_win && +t.confidence < winBar()) ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ' · safer line worked out from the reading' : ''} · ` : altTxt(t) ? altTxt(t) + ' · ' : ''}${Number.isFinite(+t.projection) && !(t.promoted ? t.alt_against_own : t.against_own) && isTeamStatMarket(t.market || '') ? `Projects ${esc(t.projection)} · ` : ''}${skim(t.reason)}</div>${t.risk ? againstTxt(t, false) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, false))}${tail}</div>`;
+    return `<div class="row${rowTone(t, st?.done || pickState(t, cur.game, !!t.promoted))}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done || pickState(t, cur.game, !!t.promoted))}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<span class="dim">${esc(ky(t.market))}${t.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(t.market, pk)))}</b></span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done || pickState(t, cur.game, !!t.promoted))}${watchChip(t, false, cur.data, st?.done || pickState(t, cur.game, !!t.promoted))}${heatHtml(t, false, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, false, null, st)}${flipTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection (${esc(t.projection)}), so it now matches the projection · ` : ''}${calTxt(t)}${t.promoted ? `Main line ${esc(ky(pickShown(t.market, t.pick)))} ${mainRsTxt(t, false) || (+t.confidence >= minConf() && !(t.alt_win && +t.confidence < winBar()) ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ' · safer line worked out from the reading' : ''} · ` : altTxt(t) ? altTxt(t) + ' · ' : ''}${Number.isFinite(+t.projection) && !(t.promoted ? t.alt_against_own : t.against_own) && isTeamStatMarket(t.market || '') ? `Projects ${esc(t.projection)} · ` : ''}${skim(t.reason)}</div>${t.risk ? againstTxt(t, false) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, false))}${tail}</div>`;
   }
   function propRow(t, plan = null, ref = null) {
     const c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, true);
     const line = t.promoted ? `<b>${esc(t.alt_line)}</b>` : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`;
-    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b><span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${watchChip(t, true, cur.data, st?.done)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}Projects ${esc(t.projection)}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
+    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b><span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}Projects ${esc(t.projection)}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
   }
   /* ================================================================== */
   /*  1.34 — the cards rebuilt (the user's list after 1.32: "I don't    */
@@ -17354,9 +17355,9 @@ Answer with the JSON object described by the response format.`;
   const CHAT_PLAIN_LAST = new Set('love young green brown white black smart king price rice wood hill will may case page long strong little house bridges holiday banks early cash sharp hope wise ball free hart rose rivers fox hunter knight mann gay bell cole battle porter carter walker baker cook wells hayes payne lowry hall day cross bird crowder bryant min son kim lee park jung james jordan mark grant miles chance lance rich jack mason chase dash dean nick drew blake rob bill pat sam max ray guy art bud jay dale jean jose juan john mike chris david sky clay wade field fields bass beard coach jones head start stop cook moss lamb wolf ware'.split(' '));
   /** The game's players by name — the reading's projections and props (Claude's and its own lines) and Real's box: how many share each
    *  first and last name. Memoised per reading and box. */
-  let chatRosterMemo = { k: '', v: null };
+  let chatRosterMemo = new Map(); // (1.55 review: one entry a reading — the Live board's rows come from several readings at once)
   function chatRoster(rec, box = cur.liveBox) {
-    const k = `${rec?.at ?? ''}|${(box || []).length}|${(rec?.gen?.props || []).length}`; if (chatRosterMemo.k === k && chatRosterMemo.v) return chatRosterMemo.v;
+    const k = `${rec?.at ?? ''}|${(box || []).length}|${(rec?.gen?.props || []).length}`, hit = chatRosterMemo.get(k); if (hit) return hit;
     const names = new Set();
     for (const pl of rec?.pred?.player_projections || []) if (pl?.player) names.add(normName(pl.player));
     for (const t of rec?.pred?.player_props || []) if (t?.player) names.add(normName(t.player));
@@ -17365,7 +17366,7 @@ Answer with the JSON object described by the response format.`;
     const first = new Map(), last = new Map();
     for (const n of names) { const ws = n.split(' '); if (ws.length < 2) continue; first.set(ws[0], (first.get(ws[0]) || 0) + 1); last.set(ws[ws.length - 1], (last.get(ws[ws.length - 1]) || 0) + 1); }
     const v = { names: [...names], first, last, re: new Map() };
-    chatRosterMemo = { k, v }; return v;
+    if (chatRosterMemo.size >= 8) chatRosterMemo.clear(); chatRosterMemo.set(k, v); return v;
   }
   /** A player's name as a comment may write it: his whole name; his last name where it is 4+ letters, his alone in the game and not a plain
    *  word; his first name the same way ("Luka"). → RegExp over normName's text. */
@@ -17642,6 +17643,162 @@ Answer with the JSON object described by the response format.`;
     if (!rows.length && !more.length) return '';
     return `<div class="why" style="margin-top:6px"><b>The second learner</b> — checks the extra features and corrects what drifts${rows.length ? `<br>${rows.join('<br>')}` : ''}${more.length ? `<br><span class="dim">From the first learner's records: ${more.map(esc).join(' · ')}</span>` : ''}</div>`;
   }
+  /* 1.55 — what the chat is talking about, on the Polls tab; the chat's heat on players and lines; a filter by where it leans (the user's
+   * batch, items 17, 20, 23: "list what chat is talking about for the game: players who are doing well, players who aren't being discussed
+   * relative to what they need for their lines"; "a small icon or subtle highlight on any player or line that chat is actively discussing,
+   * with a tooltip of the key points being mentioned"; "a quick filter that only shows props / players where chat is currently positive,
+   * negative, or mixed relative to the line").
+   *  · The chat is 1.54's (chatLive: the game's comments, one GET a minute, this tab only, never stored) — read now also while the Polls tab,
+   *    or Team picks / Props of a game in play, is on screen (chatHooks).
+   *  · What it says is read as eyewitness reports and talk about a player's play (CHAT_UP / CHAT_DOWN, CHAT_SIGNS) — never a bet, a line, a
+   *    prediction or the crowd's lean (CHAT_BET: 1.24.2's rule); it moves no number here (1.54's watched lines are the only place it does).
+   *  · Display only: nothing to Claude, the review, the learners or Edge. */
+  const CHAT_HEAT_MS = 15 * 60000, CHAT_HEAT_MIN = 2;
+  const CHAT_UP = /\b(on fire|cooking|can'?t miss|hot hand|heating up|torching|unguardable|in a zone|going off|dominat\w*|playing (great|well|out of his mind)|killing (it|them)|balling|took over|taking over|carrying|locked in|unstoppable|so good|monster game|big game)\b/i; // (1.55 review: "is back" / "back in" are availability, not play — "back in the locker room", "not back in" — CHAT_SIGNS' "back" has it)
+  /** A prediction, not something seen: "gonna have a monster game", "will have a big night", "about to go off" — never talked up or down (1.24.2's crowd rule). */
+  const CHAT_FUTURE = /\b(will|gonna|going to|about to|bout to|should|would|could|might|i think|i bet|bet he|watch him|wait for it|tonight he|due for)\b|\w'll\b/i;
+  // talked down: an eyewitness sign against him (1.54's CHAT_SIGNS, as its review tightened them — never "went down the lane") or a cold night
+  const CHAT_COLD = /\b(ice cold|can'?t (hit|buy) a|bricking|bricks|0 for \d|0-for-\d|struggl\w*|invisible|quiet tonight|missing everything|(terrible|awful|bad) (game|night|start)|no show|disappeared|washed)\b/i;
+  const CHAT_DOWN = { test: t => CHAT_SIGNS.some(([, re, wt]) => wt < 0 && re.test(t)) || CHAT_COLD.test(t) };
+  /** The comments in the last window about a player (1.54's matcher — chatNameRe: his whole name, his last or first name where it is his alone
+   *  in the game and no plain word), each with the part of it that is his (chatOwnText: the clauses he owns). → [{ …, own }] */
+  function chatAbout(list, player, since, roster = null) {
+    return chatPlayerHits(list, player, since, roster).filter(x => !CHAT_BET.test(x.t)).map(x => ({ ...x, own: chatOwnText(x.t, player, roster) })).filter(x => x.own);
+  }
+  /** What the chat says about each player now → Map(player → { n, people, up, down, signs: [k…], q: [quote…] }) — the players the reading
+   *  projects and its props'. Up / down count people, not comments. */
+  function chatTalk(rec, sport, game, now = Date.now()) {
+    const out = new Map(), e = game && chatLive.get(`${sport}:${game.id}`); if (!e || !rec?.pred) return out;
+    const since = now - CHAT_HEAT_MS, pm = new Map(); // (1.55 review: one player once — "Jaren Jackson Jr." and "Jaren Jackson Jr" are one man)
+    const addP = n => { const k = normName(n); if (k && !pm.has(k)) pm.set(k, n); };
+    for (const pl of rec.pred.player_projections || []) if (pl?.player) addP(pl.player);
+    for (const t of rec.pred.player_props || []) if (t?.player) addP(t.player);
+    for (const t of rec.gen?.props || []) if (t?.player) addP(t.player);
+    const players = [...pm.values()];
+    let roster = null; try { roster = chatRoster(rec, cur.key === `${sport}:${game.id}` ? cur.liveBox : null); } catch { roster = null; }
+    for (const p of players) {
+      const hits = chatAbout(e.list, p, since, roster); if (!hits.length) continue;
+      // (1.54 review's rules: people, not comments — a comment with no author Real names is one unknown person; up / down and the signs read
+      //  only in the part of it that is his)
+      const who = x => x.who || '?', up = new Set(), down = new Set(), people = new Set(), signs = new Set();
+      for (const x of hits) {
+        people.add(who(x));
+        if (CHAT_FUTURE.test(x.own)) continue; // (1.55 review: a prediction is counted as talk about him, never as talked up / down or a sign)
+        if (CHAT_UP.test(x.own)) up.add(who(x));
+        if (CHAT_DOWN.test(x.own)) down.add(who(x));
+        for (const [k, re] of CHAT_SIGNS) if (re.test(x.own)) signs.add(k);
+      }
+      out.set(p, { n: hits.length, people: people.size, up: up.size, down: down.size, signs: [...signs], q: hits.slice(0, 3).map(x => clip(x.t, 90)), at: hits[0].at });
+    }
+    return out;
+  }
+  let chatTalkMemo = { base: '', m: new Map() }; // (1.55 review: one result a reading, kept while the game, the chat's read and the minute stay)
+  /** A read of the chat told apart from another: its time, how many comments, the newest one's. */
+  const chatSig = e => e ? `${e.at}/${(e.list || []).length}/${(e.list || [])[0]?.at ?? ''}/${(e.list || [])[0]?.t?.length ?? ''}` : '0';
+  /** chatTalk for the game on screen, once a draw (its key: the game, the reading, the chat's last read, the minute). */
+  function chatTalkNow(rec) {
+    const g = cur.game, sp = rec?.sport || cur.sport; if (!g || !rec || INDIVIDUAL.has(sp)) return new Map();
+    const e = chatLive.get(`${sp}:${g.id}`), base = `${sp}:${g.id}|${chatSig(e)}|${Math.floor(Date.now() / 60000)}`;
+    if (chatTalkMemo.base !== base) chatTalkMemo = { base, m: new Map() };
+    let v = chatTalkMemo.m.get(rec.at); if (!v) { v = chatTalk(rec, sp, g); chatTalkMemo.m.set(rec.at, v); }
+    return v;
+  }
+  /** Where the chat leans on a prop's line: 'for' (its talk favours the side picked — an Over and he's playing well), 'against', 'mixed',
+   *  or null (nothing said, or not by 2+ people). */
+  function chatLean(t, rec, talk = chatTalkNow(rec)) {
+    if (!t?.player) return null;
+    let x = null; for (const [p, v] of talk) if (samePl(p, t.player)) { x = v; break; }
+    if (!x || x.people < CHAT_HEAT_MIN || !(x.up || x.down)) return null;
+    const over = (t.promoted ? !/under/i.test(String(t.alt_line || '')) : t.pick !== 'under');
+    const good = over ? x.up : x.down, bad = over ? x.down : x.up;
+    return good && bad ? 'mixed' : good ? 'for' : 'against';
+  }
+  const CHAT_LEAN_TXT = { for: 'its talk favours this side of the line', against: 'its talk goes against this side of the line', mixed: 'its talk goes both ways' };
+  /** The heat mark: a small dot on a card whose player — or side — the chat is discussing (2+ people in the last 15 minutes), its title the
+   *  key points (what was said most, the newest quotes). Never a number moved. */
+  function heatHtml(t, isProp, rec) {
+    try {
+      if (!t || !rec || !cur.game || INDIVIDUAL.has(rec.sport || cur.sport)) return '';
+      const talk = isProp || t.player ? chatTalkNow(rec) : null; // (1.55 review: a team line needs only the side's talk)
+      let x = null, who = '';
+      if (isProp || t.player) { for (const [p, v] of talk) if (samePl(p, t.player)) { x = v; who = p; break; } }
+      else { const sd = chatSideTalk(rec), s2 = teamOf(t, namesOf(rec) || {}); if (s2 && sd[s2]) { x = sd[s2]; who = tkOf(namesOf(rec) || {}, s2); } }
+      if (!x || x.people < CHAT_HEAT_MIN) return '';
+      const lean = isProp || t.player ? chatLean(t, rec, talk) : null;
+      const pts = x.signs.map(k => CHAT_SIGN_TXT[k] || k).filter(Boolean);
+      const tip = `The chat: ${x.people} people on ${who} in the last 15 minutes${pts.length ? ` — ${pts.join(', ')}` : ''}${lean ? ` · ${CHAT_LEAN_TXT[lean]}` : ''}${x.q.length ? `\n“${x.q.join('”\n“')}”` : ''}\n(what people say — it moves no number)`;
+      return `<span class="heat${lean ? ` h-${lean}` : ''}" title="${esc(tip)}" aria-label="${esc(tip)}">●</span>`;
+    } catch { return ''; }
+  }
+  /** Each side's talk (its names said by 2+ people in the last 15 minutes) → { a, h } of chatTalk's shape. Its key only when 3+ letters and
+   *  not a plain word ("NO"). */
+  let chatSideMemo = { k: '', v: {} }, KEYED_STOP_L0 = null;
+  const KEYED_STOP_L = { has: n => (KEYED_STOP_L0 ||= new Set([...KEYED_STOP].map(x => String(x).toLowerCase()))).has(n) };
+  /** (1.55 review) Plain words a side's name can be — matched only as the side's key written in capitals, never in the comment's own words. */
+  const CHAT_SIDE_PLAIN = new Set(['miss', 'ball', 'wake', 'fire', 'wild', 'sky', 'sun', 'storm', 'dream', 'force', 'spark', 'sparks', 'fever', 'heat', 'magic', 'jazz', 'thunder', 'kings', 'lightning', 'blues', 'stars', 'rays', 'reds', 'twins']);
+  function chatSideTalk(rec) {
+    const g = cur.game, sp = rec?.sport || cur.sport, e = g && chatLive.get(`${sp}:${g.id}`); if (!e) return {};
+    const k = `${sp}:${g.id}|${chatSig(e)}|${Math.floor(Date.now() / 60000)}`; if (chatSideMemo.k === k) return chatSideMemo.v; // (the sides' names are the game's: one result for every reading of it)
+    const names = namesOf(rec) || {}, since = Date.now() - CHAT_HEAT_MS, out = {};
+    const SIDE_STOP = new Set(['the', 'and', 'city', 'united', 'real', 'state', 'college', 'university', 'club', 'sporting', 'athletic', 'saint', 'north', 'south', 'east', 'west', 'new', 'york', 'los', 'san', 'las']);
+    // (1.55 review: a key — WAS, MIN, TEN, MISS — is matched only as written in capitals in a comment that isn't shouted; names and their words
+    //  of 4+ letters, never a plain word, in any case)
+    const plain = w => KEYED_STOP_L.has(w) || SIDE_STOP.has(w) || CHAT_PLAIN_LAST.has(w) || CHAT_SIDE_PLAIN.has(w);
+    const wordsOf = s2 => { const out = new Set(); for (const n0 of names[s2] || []) { const n = normName(n0); if (n.length >= 4 && !plain(n)) out.add(n); for (const w of n.split(' ')) if (w.length >= 4 && w !== n && !plain(w)) out.add(w); } return out; };
+    const keysOf = s2 => new Set((names[s2] || []).map(x => String(x || '').trim()).filter(x => /^[A-Z][A-Z0-9&]{2,4}$/.test(x)));
+    const shout = t => { const L = String(t).replace(/[^A-Za-z]/g, ''); return L.length >= 6 && L.replace(/[^A-Z]/g, '').length > L.length / 2; };
+    const W = { a: wordsOf('a'), h: wordsOf('h') }, K = { a: keysOf('a'), h: keysOf('h') };
+    for (const s2 of ['a', 'h']) {
+      const o2 = s2 === 'a' ? 'h' : 'a', other = W[o2], ws = [...W[s2]].filter(w => !other.has(w)), ks = [...K[s2]].filter(x => !K[o2].has(x));
+      if (!ws.length && !ks.length) continue;
+      const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = ws.length ? new RegExp(`(^|[^a-z])(${ws.map(w => esc2(w).replace(/\s+/g, '\\s+')).join('|')})(?=$|[^a-z])`) : null;
+      const reK = ks.length ? new RegExp(`(^|[^A-Za-z])(${ks.map(esc2).join('|')})(?![A-Za-z])`) : null;
+      const hits = e.list.filter(x => x.at >= since && !CHAT_BET.test(x.t) && ((re && re.test(normName(x.t))) || (reK && !shout(x.t) && reK.test(String(x.t))))); if (!hits.length) continue;
+      const people = new Set(hits.map(x => x.who || '?'));
+      // (1.55 review: no signs for a side — "Celtics up big, Luka limping" is Luka's, never BOS's)
+      out[s2] = { n: hits.length, people: people.size, up: 0, down: 0, signs: [], q: hits.slice(0, 3).map(x => clip(x.t, 90)), at: hits[0].at };
+    }
+    chatSideMemo = { k, v: out };
+    return out;
+  }
+  /** The Polls tab: "What the chat is talking about" — the players it is on, how each of their lines is going; who is doing well for his
+   *  line; who needs more and isn't being talked about. Before the game, only what is said. */
+  function chatTalkHtml(r) {
+    const g = cur.game, sp = r?.sport || cur.sport; if (!g || !r?.pred || INDIVIDUAL.has(sp)) return '';
+    const e = chatLive.get(`${sp}:${g.id}`), live = isLive(g);
+    if (!e && (isEnded(g) || playedOut(g))) return ''; // (1.55 review: a game that is over — its chat is never read)
+    if (!e) return `<div class="watch chatv"><div class="h">What the chat is talking about</div><div class="why dim">${live || (!isEnded(g) && Date.parse(g.dateTime || '') - Date.now() < 3600e3) ? 'Reading the game\'s chat — it shows here in a minute.' : 'The game\'s chat is read from an hour before the start.'}</div></div>`;
+    const talk = chatTalkNow(r), sides = chatSideTalk(r), names = namesOf(r) || {}, rows = [];
+    const props = (() => { try { const S = lmSorted(sorted(r.pred.player_props || [])); return [...S.show, ...genRows(r, true, true).map(x => x.t)]; } catch { return r.pred.player_props || []; } })();
+    const byPl = new Map(); for (const t of props) if (t?.player && !byPl.has(normName(t.player))) byPl.set(normName(t.player), t);
+    const lineOf = p => { for (const [k, t] of byPl) if (samePl(k, p)) return t; return null; };
+    const stOf = t => { if (!t || !live) return null; try { const s = liveOf(t, true, r); return s && !s.done ? s : s && s.done ? s : null; } catch { return null; } };
+    const lineTxt = t => `${t.promoted ? esc(t.alt_line) : `${t.pick === 'under' ? 'Under' : 'Over'} ${esc(t.line)}`}`;
+    const talked = [...talk].filter(([, v]) => v.people >= 1).sort((a, b) => b[1].people - a[1].people || b[1].at - a[1].at).slice(0, 8);
+    for (const [p, v] of talked) {
+      const t = lineOf(p), st = stOf(t), lean = t ? chatLean(t, r, talk) : null, pts = v.signs.map(k => CHAT_SIGN_TXT[k] || k);
+      rows.push(`<div class="wrow"><b>${esc(p)}</b> <span class="dim">· ${v.people} ${v.people === 1 ? 'person' : 'people'}${pts.length ? ` · ${esc(pts.join(', '))}` : ''}${v.up && !v.down ? ' · talked up' : v.down && !v.up ? ' · talked down' : v.up && v.down ? ' · both ways' : ''}</span>${t ? ` — ${esc(t.market)} ${lineTxt(t)}${st && st.done ? ` ${stateMark(st.done)}` : st && st.nums && st.nums.needTxt ? ` <span class="dim">(${esc(st.nums.needTxt)}${st.nums.leftTxt ? ` · ${esc(st.nums.leftTxt)}` : ''})</span>` : ''}${lean ? ` · <span class="tn ${lean === 'for' ? 'tg' : lean === 'against' ? 'tr' : 'ta'}">${esc(CHAT_LEAN_TXT[lean])}</span>` : ''}` : ''}<div class="why dim cq">“${esc(v.q[0] || '')}”</div></div>`);
+    }
+    for (const s2 of ['a', 'h']) if (sides[s2] && sides[s2].people >= CHAT_HEAT_MIN) rows.push(`<div class="wrow"><b>${esc(tkOf(names, s2))}</b> <span class="dim">· ${sides[s2].people} people${sides[s2].signs.length ? ` · ${esc(sides[s2].signs.map(k => CHAT_SIGN_TXT[k] || k).join(', '))}` : ''}</span><div class="why dim cq">“${esc(sides[s2].q[0] || '')}”</div></div>`);
+    let well = '', quiet = '';
+    if (live) {
+      const items = [];
+      // every line of each player (not only his first): one row a player — his best line among those doing well, his worst among those that
+      // need more
+      for (const t of props) { if (!t?.player) continue; const st = stOf(t); if (!st || st.done || !st.nums || !Number.isFinite(+st.p)) continue; let v = null; for (const [p, x] of talk) if (samePl(p, t.player)) { v = x; break; } items.push({ t, st, v }); }
+      const onePer = (list, by) => { const seen = new Set(), out = []; for (const x of list.sort(by)) { const k = normName(x.t.player); if (seen.has(k)) continue; seen.add(k); out.push(x); } return out; };
+      const good = onePer(items.filter(x => x.st.p >= 0.7), (a, b) => b.st.p - a.st.p).slice(0, 5);
+      const needsMore = t => (t.promoted ? !/under/i.test(String(t.alt_line || '')) : t.pick !== 'under'); // (1.55 review: an Under behind needs fewer — never "need more")
+      const need = onePer(items.filter(x => x.st.p < 0.5 && !(x.v && x.v.people) && needsMore(x.t)), (a, b) => a.st.p - b.st.p).slice(0, 5);
+      if (good.length) well = `<div class="h">Doing well for their lines</div>${good.map(x => `<div class="wrow"><b>${esc(x.t.player)}</b> ${esc(x.t.market)} ${lineTxt(x.t)} <span class="dim">— ${esc(x.st.nums.haveTxt || '')}${x.st.nums.leftTxt ? ` · ${esc(x.st.nums.leftTxt)}` : ''}</span> · ${x.v && x.v.people ? `<span class="dim">the chat: ${x.v.people} ${x.v.people === 1 ? 'person' : 'people'}</span>` : '<span class="dim">nobody in the chat on him</span>'}</div>`).join('')}`;
+      if (need.length) quiet = `<div class="h">Need more — and nobody's talking about them</div>${need.map(x => `<div class="wrow"><b>${esc(x.t.player)}</b> ${esc(x.t.market)} ${lineTxt(x.t)} <span class="dim">— ${esc(x.st.nums.needTxt || x.st.txt || '')}${x.st.nums.leftTxt ? ` · ${esc(x.st.nums.leftTxt)}` : ''}</span></div>`).join('')}`;
+    }
+    const mins = Math.max(0, Math.round((Date.now() - e.at) / 60000));
+    return `<div class="watch chatv"><div class="h">What the chat is talking about <span class="dim">· the last 15 minutes, read ${mins ? `${mins} min ago` : 'just now'} — what people say, never a reason for a pick</span></div>${rows.join('') || '<div class="why dim">Nobody in the chat has named a player or a side in the last 15 minutes.</div>'}${well}${quiet}</div>`;
+  }
+  // (1.55 review: only while one of those views is what the panel draws — a reading on screen, no ⚙ / 📈 / 🔧 / slip / 🎯 / board over it)
+  chatHooks.push(() => !!view.open && !!cur.data && (cur.phase === 'done' || cur.phase === 'busy') && !view.settings && !view.record && !view.diag && !view.board && !view.pick && !view.multi && !view.slip && (view.tab === 'polls' || ((view.tab === 'team' || view.tab === 'props') && !!cur.game && isLive(cur.game))));
   /* --- the Live board --- */
   const LB_SHOW = { team: 12, props: 20 };
   const lbSeen = new Map(); // game key → Map of the board's question keys it has shown (this tab) → the line it showed last — what "dropped" and the hits strip list
@@ -17755,7 +17912,7 @@ Answer with the JSON object described by the response format.`;
     // (1.42: the same card as Pre-game's — what it was read at and which reading in the chance's title, an in-game reading's name a badge)
     const src = rec === cur.preds?.pre && !rec.live ? '' : `<span class="badge2" title="${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
     return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b></span>`
-      + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — Real's live numbers don't price it yet` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${watchChip(t, isProp, rec, st?.done)}</div>`
+      + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — Real's live numbers don't price it yet` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
       + `${x.asRead ? '<div class="lbm dim small">as read — not priced live yet</div>' : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${reason ? `<div class="why"><span class="wl">Why</span> ${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
   }
   const lbLineTxt = x => (x.isProp ? `${x.t.player} ${x.t.market} ${x.t.promoted ? x.t.alt_line : `${x.t.pick === 'over' ? 'Over' : 'Under'} ${x.t.line}`}` : ky(`${String(x.t.market || '').replace(/\s*\(alt\)\s*$/i, '')} ${pickShown(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick)}`, x.rec));
@@ -20724,7 +20881,7 @@ Answer with the JSON object described by the response format.`;
    *  the panel is drawn, and only then. With the box empty the panel is drawn exactly as before. */
   function predHtml() {
     const q = FIND_TABS.test(view.tab) ? String(view.find || '').trim() : '';
-    findQ = q ? findQuery(q) : null; if (findQ && !findQ.words.length && findQ.min == null) findQ = null;
+    findQ = q ? findQuery(q) : null; if (findQ && !findQ.words.length && findQ.min == null && !findQ.chat) findQ = null;
     try { sgpCtx = sgpCtxOf(sgpComboRec(cur.data)); } catch (e) { sgpCtx = null; noteOnce('Same-game combos could not be shown', errLine(e)); } // (1.32: the open combo, once a render — the ＋ chips read it)
     sgpLive = []; // (1.48: the combos whose chances run live, as this draw lists them)
     lbMemo = {}; // (1.34 review: the board built once a render — the tab labels, the find box's counts and the tabs share it)
@@ -20981,8 +21138,10 @@ Answer with the JSON object described by the response format.`;
           const line = ou[2] != null ? +ou[2] : nums.length === 1 ? nums[0] : NaN; if (!Number.isFinite(line) || (nums.length && !nums.includes(line))) return null;
           const tot = a + h; return tot === line ? { done: 'push', by: 'score' } : { done: (tot > line) === /^over/i.test(ou[1]) ? 'won' : 'lost', by: 'score' }; }
         return null; };
+      let chatV = ''; try { chatV = chatTalkHtml(r); } catch (e) { noteOnce('What the chat is talking about could not be drawn', String(e && e.message || e)); } // (1.55)
       body = (p.poll_picks || []).map((t, i) => { const pr = pollRes(t, i);
         return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : ''}</div>`; }).join('') || '<div class="dim msg">No polls on this game yet.</div>';
+      body = chatV + body;
     } else {
       body = `<div class="sec">Key factors</div><div class="panel"><ul>${(p.key_factors || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div><div class="sec">Risks</div><div class="panel"><ul>${(p.risks || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div>`;
     }
@@ -21405,7 +21564,9 @@ Answer with the JSON object described by the response format.`;
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
     try {
-      const txt = ui && ui.body ? ui.body.textContent || '' : '', m = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/.exec(txt);
+      let txt = ui && ui.body ? ui.body.textContent || '' : '';
+      try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll('.cq')) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } } catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
+      const m = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/.exec(txt);
       if (m) noteOnce('Odd text on the panel', txt.slice(Math.max(0, m.index - 70), m.index + 30));
     } catch { /* ignore */ }
   }
@@ -21452,6 +21613,7 @@ Answer with the JSON object described by the response format.`;
       out.push(...[...mk].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, isProp ? 8 : 6).map(([m]) => [m, 'mk']));
       if (isProp) out.push(...[...pl].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m]) => [m, 'pl']));
       if (ov && un) out.push(['Over', 'dir'], ['Under', 'dir']);
+      if (isProp) { const lean = new Set(); for (const [t] of rows) { let l = null; try { l = chatLean(t, r); } catch { l = null; } if (l) lean.add(l); } for (const [q, l] of [['chat+', 'for'], ['chat-', 'against'], ['chat~', 'mixed']]) if (lean.has(l)) out.push([q, 'chat']); } // (1.55: where the chat leans on a line)
       out.push(...FIND_PCT.filter(x => rows.some(([, c]) => Number.isFinite(+c) && +c >= parseInt(x, 10))).map(x => [x, 'pct'])); // (a least chance only where a row shows it)
     }
     const seen = new Set(), list0 = out.filter(([x]) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase()));
@@ -21460,8 +21622,9 @@ Answer with the JSON object described by the response format.`;
     const po = x => { const i = prev ? prev.indexOf(String(x).toLowerCase()) : -1; return i < 0 ? Infinity : i; };
     const list = list0.map((x, i) => [x, i]).sort((a, b) => (prev ? po(a[0][0]) - po(b[0][0]) : rk(a[0][0]) - rk(b[0][0])) || a[1] - b[1]).map(([x]) => x), on = findChipOn(view.find, list.map(([x]) => x));
     view.chipOrd = { k: ok, w: list.map(([x]) => String(x).toLowerCase()) };
-    return list.map(([x, g]) => `<button class="${on(x) ? 'on' : ''}" data-act="findSet" data-q="${esc(x)}" data-g="${g}">${esc(x)}</button>`).join('');
+    return list.map(([x, g]) => `<button class="${on(x) ? 'on' : ''}${g === 'chat' ? ` fch fch-${CHAT_CHIP[x]?.[1] || ''}` : ''}" data-act="findSet" data-q="${esc(x)}" data-g="${g}"${g === 'chat' ? ` title="${esc(CHAT_CHIP[x]?.[2] || '')}"` : ''}>${esc(g === 'chat' ? CHAT_CHIP[x]?.[0] || x : x)}</button>`).join('');
   }
+  const CHAT_CHIP = { 'chat+': ['Chat for', 'for', 'Props whose player the chat talks up on an Over (or down on an Under) — what people say, not a reason'], 'chat-': ['Chat against', 'against', 'Props the chat\'s talk goes against'], 'chat~': ['Chat mixed', 'mixed', 'Props the chat talks about both ways'] }; // (1.55)
   /** Whether a chip is lit: its words all in the box — and no longer lit chip holds them all (a lit "Team Total Points" never lights
    *  "Total Points" too: tapping that would leave "Team" behind — 1.48 review). */
   const chipWords = x => String(x || '').toLowerCase().split(/\s+/).filter(Boolean);
