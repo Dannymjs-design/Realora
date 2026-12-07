@@ -87,7 +87,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
 
   // ── 1. the Live board ─────────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    const pg = await open(game0, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': pre, 'pred:nba:77:live': live }, 'hold');
+    const pg = await open(game0, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false }, 'pred:nba:77': pre, 'pred:nba:77:live': live }, 'hold');
     await sleep(5000);
     let B = await board(pg);
     const spread = B && B.rows.find(x => /CLE -\d/.test(x.line || ''));
@@ -123,7 +123,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
   // ── 2. an automatic reading over picks on screen: a chip, not a working line ─────────────────────────────────────────────────
   {
     const g3 = { ...game0, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 52, homeTeamScore: 63 };
-    const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': pre }, 'hold');
+    const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false }, 'pred:nba:77': pre }, 'hold');
     let chip = null;
     for (let i = 0; i < 40 && !chip; i++) { await sleep(500); chip = await pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; const led = r && r.querySelector('.led'); return led ? { led: true, onLive: !!led.closest('[data-lm="live"]'), word: /updating/i.test(r.querySelector('.gamerow')?.textContent || ''), working: !!r.querySelector('.body .working'), rows: r.querySelectorAll('.row').length, board: !!r.querySelector('.lbhead') } : null; }); }
     check('the halftime look starts by itself over the pre-game reading\'s picks: a blue LED on the Live tab, no "updating" word, no working line over the picks, the picks still there (the board: the spread — Over 216.5 needs 102 in 20 minutes, dropped)', !!chip && chip.onLive && !chip.word && !chip.working && chip.rows >= 1 && chip.board, chip);
@@ -138,7 +138,7 @@ const stand = (store, mode) => `window.__store = ${JSON.stringify(store)};
   // ── 3. (1.47) the update plays in ─────────────────────────────────────────────────────────────────────────────────────────────
   {
     const g3 = { ...game0, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 52, homeTeamScore: 63 };
-    const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': pre }, 'answer');
+    const pg = await open(g3, { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false }, 'pred:nba:77': pre }, 'answer');
     let saved = false;
     for (let i = 0; i < 300 && !saved; i++) { await sleep(100); saved = await pg.evaluate(() => !!window.__store['pred:nba:77:half']); }
     const t0 = await pg.evaluate(() => Date.now());
