@@ -12620,6 +12620,7 @@ Answer with the JSON object described by the response format.`;
     /* notes above the picks */
     .warn { font-size: 11.5px; color: #f2d58a; background: rgba(244,192,68,.08); border: 1px solid rgba(244,192,68,.24); border-radius: 10px; padding: 7px 9px; margin: 0 0 8px; }
     .warn.note { color: var(--dim); background: var(--card); border-color: var(--line); }
+    .lrbox { border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px 2px; margin: 6px 0; background: var(--card); } .lrf { display: block; font-size: 11.5px; color: var(--dim); } .lrf input { margin: 3px 0 8px; font-size: 11.5px; }
     .warn.news .btn { margin-left: 6px; padding: 2px 8px; font-size: 11px; } .badge2.newsb { background: var(--card2); color: var(--dim); border: 1px solid var(--line); } .badge2.newsb.hard { background: rgba(244,192,68,.18); color: #f2d58a; border-color: rgba(244,192,68,.4); }
     .warn b { color: var(--mid); font-weight: 650; } .warn ul { margin: 4px 0 4px; padding: 0; list-style: none; } .warn li { display: flex; gap: 8px; margin: 2px 0; color: var(--txt); } .warn li span { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--bad); font-weight: 650; } .warn li.more { color: var(--dim); }
     .lnk { background: none; border: 0; padding: 0; font: inherit; color: var(--acc); cursor: pointer; } .lnk:hover { text-decoration: underline; }
@@ -18686,7 +18687,7 @@ Answer with the JSON object described by the response format.`;
     ui = { head: root.querySelector('.head'), body: root.querySelector('.body'), card: root.querySelector('.card'), find: root.querySelector('.find'), findIn: root.querySelector('[data-find]'), fc: root.querySelector('.fc'), gl: root.querySelector('.gl'), glh: root.querySelector('.glh'), glb: root.querySelector('.glb'), glIn: root.querySelector('[data-gl]'), gll: root.querySelector('.gll'), wbar: root.querySelector('.wbar'), wl: root.querySelector('[data-wl]'), wbl: root.querySelector('.wbl'), wdir: root.querySelector('.wdir'), wmsg: root.querySelector('.wmsg') }; view.wPend = null; // (1.54: the line watcher's bar — drawn once, never re-drawn)
     glSig = ''; glListSig = ''; if (ui.glIn) ui.glIn.value = view.glQ || ''; // (1.49: the games list's field — drawn once, as the find box)
     findChips = null; if (ui.findIn) ui.findIn.value = view.find || ''; // (1.30: the find box — drawn once, never re-drawn: a re-draw of the panel leaves what you type, the caret and the phone's keyboard alone)
-    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); });
+    root.addEventListener('input', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null && !e.isComposing) findInput(el.value); if (el && el.dataset && el.dataset.gl != null && !e.isComposing) glInput(el.value); if (el && el.dataset && el.dataset.lr === 'txt' && !e.isComposing) { const v = String(el.value || '').trim(); if (v.length > 30 && v.startsWith('{') && v.endsWith('}')) lrTake(v); } }); // (1.58: a pasted copy of the learner is read the moment it is whole)
     root.addEventListener('compositionend', e => { const el = e.target; if (el && el.dataset && el.dataset.find != null) findInput(el.value); if (el && el.dataset && el.dataset.gl != null) glInput(el.value); }); // (1.49 review: the games list's search too)
     // (1.48: the chips sit on one row that scrolls sideways — the mouse wheel over it scrolls it along, only while there is more to see)
     if (ui.fc && ui.fc.addEventListener) ui.fc.addEventListener('wheel', e => { const f = ui.fc, d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? 0 : e.deltaY; if (!d || f.scrollWidth <= f.clientWidth + 1) return; const was = f.scrollLeft; f.scrollLeft += d; if (f.scrollLeft !== was) e.preventDefault(); }, { passive: false });
@@ -21522,8 +21523,77 @@ Answer with the JSON object described by the response format.`;
     let ks = []; try { ks = (GM_listValues() || []).filter(k => /^learn:[a-z0-9]+$/.test(k)); } catch { ks = []; }
     const learn = {};
     for (const k of ks.sort()) { const r = gvTry(k); if (r.ok && isRec(r.v)) learn[k.slice(6)] = r.v; }
-    return JSON.stringify({ realPredictorLearner: 1, ver: VER, at: new Date().toISOString(), learn });
+    const learn2 = {}; // (1.58: the second learner's notes with it — put back only together with their sport's record)
+    for (const sp of Object.keys(learn)) { const r = gvTry(`learn2:${sp}`); if (r.ok && isRec(r.v)) learn2[sp] = r.v; }
+    return JSON.stringify({ realPredictorLearner: 1, ver: VER, at: new Date().toISOString(), learn, ...(Object.keys(learn2).length ? { learn2 } : {}) });
   }
+  /* 1.58 — the learner put back, and kept as a file. "Copy the learner" (1.28) made a copy and nothing could read one: after a new
+   * browser, a new profile or Tampermonkey's storage lost, months of graded games were gone with the copy sitting in a note. 📈 now
+   * takes one back (the copied text pasted, or the saved file chosen — learnerRestore): a sport's record is put back only where the
+   * copy holds MORE graded readings than what is stored (a record only grows — the rule learnSave already keeps; what was there goes
+   * to the day's backup first), never one that couldn't be read, and the readings reviewed since the copy are counted again from their
+   * saved reviews (the daily walk, brought forward). "Save as a file" downloads the same text (learnerFile); 📈 says when the last
+   * file was saved and how much has been graded since. The copy holds the learner only — never a setting, a key, or anything of
+   * Real's; what is put back is checked as data (plain values, a size limit, no key that could reach an object's prototype). */
+  const LR_MAX = 12e6, LR_FILE = 'learnFile', LR_NUDGE_DAYS = 14, LR_NUDGE_GAMES = 25;
+  const lrClean = (v, depth = 0) => { if (depth > 12) return null; if (Array.isArray(v)) return v.map(x => lrClean(x, depth + 1)); if (v && typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v)) { if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue; o[k] = lrClean(x, depth + 1); } return o; } return typeof v === 'string' || typeof v === 'boolean' || v === null || (typeof v === 'number' && Number.isFinite(v)) ? v : null; };
+  const lrGames = () => { let n = 0; try { for (const k of (GM_listValues() || []).filter(x => /^learn:[a-z0-9]+$/.test(x))) { const r = gvTry(k); if (r.ok && isRec(r.v)) n += +r.v.games || 0; } } catch { /* 0 */ } return n; };
+  /** Puts a copy of the learner back → { ok, msg, rows: [[sport, 'back' | 'kept' | 'unread' | 'bad', inCopy, stored]] }. */
+  function learnerRestore(txt) {
+    const t = String(txt || '').trim();
+    if (t.length > LR_MAX) return { ok: false, msg: 'That is far larger than a copy of the learner — nothing was changed.', rows: [] };
+    let j = null; try { j = JSON.parse(t); } catch { j = null; }
+    if (!isRec(j) || j.realPredictorLearner !== 1 || !isRec(j.learn)) return { ok: false, msg: 'That isn\'t a copy of the learner (the text "Copy the learner" makes, or the file "Save as a file" saves) — nothing was changed.', rows: [] };
+    const rows = [];
+    for (const [sport, raw] of Object.entries(j.learn)) {
+      if (!/^[a-z0-9]{2,12}$/.test(sport)) continue;
+      const L = lrClean(raw), nIn = isRec(L) ? Math.floor(+L.games || 0) : 0;
+      if (!isRec(L) || !(nIn > 0) || (L.rec != null && !isRec(L.rec)) || (L.calib != null && !isRec(L.calib))) { rows.push([sport, 'bad', nIn, 0]); continue; }
+      const st = learnStored(sport), mine = st.ok ? +st.L.games || 0 : 0;
+      if (!st.ok) { rows.push([sport, 'unread', nIn, 0]); continue; }
+      if (mine >= nIn) { rows.push([sport, 'kept', nIn, mine]); continue; }
+      delete L.unread;
+      if (!learnSave(sport, L)) { rows.push([sport, 'unread', nIn, mine]); continue; }
+      rows.push([sport, 'back', nIn, mine]);
+      const L2 = isRec(j.learn2) ? lrClean(j.learn2[sport]) : null; // its second learner's notes: only with the record, and only over fewer
+      if (isRec(L2) && isRec(L2.f)) { const cnt = x => Object.values((x && x.f) || {}).reduce((a, f) => a + (+(f && f.n) || 0), 0), r2 = gvTry(`learn2:${sport}`); if (r2.ok && cnt(L2) > cnt(isRec(r2.v) ? r2.v : null)) { gsOk(`learn2:${sport}`, L2); l2Memo = { at: 0, by: {} }; } }
+    }
+    const back = rows.filter(r => r[1] === 'back'), kept = rows.filter(r => r[1] === 'kept'), bad = rows.filter(r => r[1] === 'bad' || r[1] === 'unread');
+    if (back.length) { try { learnWalkSoon(); } catch { /* the day's walk does it */ } note('The learner was put back from a copy', `${back.map(r => `${r[0].toUpperCase()} ${r[2]} graded readings (${r[3]} were stored)`).join(', ')}${j.ver ? ` · copy made by v${String(j.ver).slice(0, 12)}` : ''}${j.at ? ` on ${String(j.at).slice(0, 10)}` : ''}`); }
+    const msg = [back.length ? `Put back: ${back.map(r => `${r[0].toUpperCase()} (${r[2]} graded readings${r[3] ? `, over ${r[3]}` : ''})`).join(', ')} — the games reviewed since that copy are counted again from their saved reviews.` : '',
+      kept.length ? `Kept as it is: ${kept.map(r => `${r[0].toUpperCase()} (${r[3]} here, ${r[2]} in the copy)`).join(', ')} — what is stored has as many graded readings or more.` : '',
+      bad.length ? `Left alone: ${bad.map(r => `${r[0].toUpperCase()}${r[1] === 'unread' ? ' (its stored record couldn\'t be read or written just now)' : ' (not a record)'}`).join(', ')}.` : ''].filter(Boolean).join(' ');
+    return { ok: back.length > 0 || kept.length > 0, msg: msg || 'The copy holds no sport\'s record — nothing was changed.', rows };
+  }
+  /** "Save as a file": the same text as Copy, downloaded (→ false when the browser wouldn't — the caller copies it instead). */
+  function learnerFile() {
+    try {
+      const txt = learnerCopyTxt(), a = document.createElement('a'), url = URL.createObjectURL(new Blob([txt], { type: 'application/json' }));
+      a.href = url; a.download = `real-predictor-learner-${today()}.json`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000);
+      gs(LR_FILE, { at: Date.now(), games: lrGames() }); return true;
+    } catch { return false; }
+  }
+  /** 📈's line about the file: when it was last saved, and a nudge once much has been graded since. */
+  function lrLine() {
+    try { const f = gv(LR_FILE, null), n = lrGames(); if (!n) return '';
+      if (!f || !f.at) return n >= LR_NUDGE_GAMES ? `<div class="why dim">The learner (${n} graded readings) lives only in this browser's Tampermonkey storage — <b>Save as a file</b> below keeps a copy you can put back after a new browser or a lost profile.</div>` : '';
+      const days = Math.floor((Date.now() - +f.at) / 864e5), grew = n - (+f.games || 0);
+      return `<div class="why dim">Learner file last saved ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}${grew > 0 ? ` · ${grew} graded reading${grew === 1 ? '' : 's'} since` : ''}${days >= LR_NUDGE_DAYS && grew >= LR_NUDGE_GAMES ? ' — <b>worth saving again</b>' : ''}.</div>`; } catch { return ''; }
+  }
+  /** 📈's "put back" row: the file chosen or the copied text pasted — read the moment it is there (no button to press after). */
+  function lrHtml() {
+    const m = view.lrMsg && Date.now() - view.lrMsg.at < 120000 ? view.lrMsg : null;
+    return `${lrLine()}${view.lrOpen ? `<div class="lrbox"><div class="why"><b>Put the learner back from a copy</b> <span class="dim">— a sport's record is put back only where the copy holds more graded readings than this browser does; nothing else is touched.</span></div><label class="lrf">Choose the saved file <input type="file" accept=".json,.txt,application/json,text/plain" data-lr="file"></label><label class="lrf">…or paste the copied text here <input type="text" data-lr="txt" placeholder='{"realPredictorLearner":1,…' autocomplete="off" spellcheck="false"></label></div>` : ''}${m ? `<div class="${m.ok ? 'why' : 'warn'}">${esc(m.msg)}</div>` : ''}`;
+  }
+  /** The learner's saved file chosen: read here in the browser, sent nowhere. */
+  function lrFile(el) {
+    const say = msg => { view.lrMsg = { at: Date.now(), ok: false, msg }; render(); };
+    const f = el && el.files && el.files[0]; if (!f) return;
+    if (f.size > LR_MAX) return say('That file is far larger than a copy of the learner — nothing was changed.');
+    try { const fr = new FileReader(); fr.onload = () => lrTake(String(fr.result || '')); fr.onerror = () => say('The browser could not read that file — nothing was changed.'); fr.readAsText(f); } catch { say('The browser could not read that file — nothing was changed.'); }
+  }
+  function lrTake(txt) { const res = learnerRestore(txt); view.lrMsg = { at: Date.now(), ok: res.ok, msg: res.msg }; if (res.rows.some(r => r[1] === 'back')) view.lrOpen = false; render(); }
   /** (1.58) A market's row in 📈 is green when its picks came in about as often as they said (within 3 points of their average confidence,
    *  from 5 picks with one on record), else — a record from before 1.58 — when it won more than it lost. It used to be a sportsbook's −110
    *  break-even point: a price in a panel that reads none. */
@@ -21588,7 +21658,8 @@ Answer with the JSON object described by the response format.`;
       ${learnModeHtml()}
       ${awakeHtml()}
       ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'}
-      <div class="foot">${blocks.length ? `<button class="btn" data-act="learnCopy" title="Every sport's record as text, for safe keeping — the learner only: no settings, no API key">${view.learnCopied && Date.now() - view.learnCopied < 4000 ? 'Copied ✓ — keep it somewhere safe' : 'Copy the learner'}</button>` : ''}<span class="sp"></span><button class="btn primary" data-act="closeRecord">Done</button></div>`;
+      ${lrHtml()}
+      <div class="foot">${blocks.length ? `<button class="btn" data-act="learnCopy" title="Every sport's record as text, for safe keeping — the learner only: no settings, no API key">${view.learnCopied && Date.now() - view.learnCopied < 4000 ? 'Copied ✓ — keep it somewhere safe' : 'Copy the learner'}</button><button class="btn" data-act="learnFile" title="The same copy as a file in your downloads — the learner only: no settings, no API key">${view.learnFiled && Date.now() - view.learnFiled < 4000 ? 'Saved ✓' : 'Save as a file'}</button>` : ''}<button class="btn" data-act="learnBack" title="Put the learner back from a copy or a saved file — after a new browser, a new profile, or lost storage">${view.lrOpen ? 'Close' : 'Put back…'}</button><span class="sp"></span><button class="btn primary" data-act="closeRecord">Done</button></div>`;
   }
   /** (1.28) "412 graded readings (150 pre-game · 262 in-game)" — readings counted before they were told apart said so. */
   function gradedCountTxt(L) {
@@ -21944,7 +22015,7 @@ Answer with the JSON object described by the response format.`;
       const nv = ui.body.querySelector(':scope > [data-view="settings"]'); if (nv) patchSettings(nv, true);
       return;
     }
-    if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.28: 📈 opened during a reading — measured now it's done)
+    if (view.record) { if (storeWant && cur.phase !== 'busy') { storeWant = false; storeMeasureMaybe(); } ui.body.innerHTML = recordHtml(); footTop(); ui.body.scrollTop = scroll; try { const fi = view.lrOpen ? ui.body.querySelector('[data-lr="file"]') : null; if (fi) fi.addEventListener('change', e => { e.stopPropagation(); lrFile(fi); }); } catch { /* the panel's own change listener takes it */ } return; } // (1.58: the file field hears its own change — a redraw while the browser's file window is open would leave it off the panel) // (1.28: 📈 opened during a reading — measured now it's done)
     if (view.slip) { ui.body.innerHTML = slipHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.36: my slip, across games)
     if (view.pick) { ui.body.innerHTML = pickHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.33: picking games for a list)
     if (view.multi) { ui.body.innerHTML = multiHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos)
@@ -22065,7 +22136,9 @@ Answer with the JSON object described by the response format.`;
     }
     else if (a === 'edgeRecent') { view.edgeRecent = edgeSendRecent(); view.settingsRedraw = true; render(); }
     else if (a === 'edgeForget') { const e = gv(EDGE_STORE, null) || {}; gs(EDGE_STORE, { url: e.url || '' }); gs(EDGE_STATUS, null); view.edgeBad = ''; view.settingsRedraw = true; render(); }
-    else if (a === 'closeRecord') { view.record = false; render(); }
+    else if (a === 'closeRecord') { view.record = false; view.lrOpen = false; render(); }
+    else if (a === 'learnFile') { if (learnerFile()) { view.learnFiled = Date.now(); render(); setTimeout(render, 4200); } else copyTxt(learnerCopyTxt(), () => { view.learnCopied = Date.now(); render(); setTimeout(render, 4200); }); } // (1.58: the learner as a file; a browser that won't download gets the copy)
+    else if (a === 'learnBack') { view.lrOpen = !view.lrOpen; view.lrMsg = null; render(); } // (1.58: put the learner back from a copy)
     else if (a === 'board') { const G = bgGroupOf(cur.key); view.board = G ? G.k : false; render(); } // (1.28: the games starting together, in full)
     else if (a === 'closeBoard') { view.board = false; render(); }
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
@@ -22081,6 +22154,8 @@ Answer with the JSON object described by the response format.`;
   function onChange(e) {
     userAt = Date.now();
     if (e.target.dataset.edge) { edgeChange(e.target); return; }
+    if (e.target.dataset.lr === 'file') { lrFile(e.target); return; } // (1.58: the learner's saved file chosen)
+    if (e.target.dataset.lr === 'txt') { const v = String(e.target.value || '').trim(); if (v) lrTake(v); return; }
     const k = e.target.dataset.set;
     if (!k) return;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();

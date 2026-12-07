@@ -277,5 +277,41 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('…and 📈 says it once two levels have five readings each', /Readings with all their usual material \(6\): picks shown 5-1 \(83%\), winner right 5 of 6 · with under 80% \(6\): picks shown 2-4 \(33%\), winner right 2 of 6/.test(S.evLine(S.getLearn('nba'))), S.evLine(S.getLearn('nba')));
     check('a reading is measured before it joins the profile, and both ride the reading\'s own save', /const ev = evOf\(sport, liveG \? 'live' : 'pre', out\.sections, briefing\.length\); if \(ev\) out\.ev = ev; evLearn\(/.test(SRC));
   }
+  // ── §6 the learner put back, and kept as a file ───────────────────────────────────────────────────────────────────────────
+  { const Lrec = (games, more = {}) => ({ games, gamesBy: { pre: games, live: 0 }, rec: { total: { w: games, l: 1, p: 0 } }, calib: { '70-74': { n: 20, hit: 14, sum: 1440, g: 8 } }, shown: { w: games, l: 2 }, ...more });
+    const F2 = n => ({ v: 1, f: { 'live:half': { n, s: n * 70, w: n / 2, g: 3, b: {} } }, chat: { n: 0, bp: 0, bn: 0 } });
+    const old = { settings: { minConf: 60, apiKey: 'sk-ant-SECRET', edgeKey: 'EDGE-SECRET' }, 'learn:nba': Lrec(412), 'learn:nhl': Lrec(30), 'learn2:nba': F2(40), 'pred:nba:1': { at: 1 } };
+    const A = L0(['learnerCopyTxt'], old), copy = A.learnerCopyTxt(), j = JSON.parse(copy);
+    check('the copy: every sport\'s record and its second learner\'s notes — the learner only: no setting, no key, no reading', j.realPredictorLearner === 1 && Object.keys(j.learn).sort().join() === 'nba,nhl' && j.learn.nba.games === 412 && j.learn2 && j.learn2.nba.f['live:half'].n === 40 && !/SECRET|apiKey|edgeKey|pred:/.test(copy), Object.keys(j));
+    // a new browser: nothing stored
+    const fresh = { settings: { minConf: 60 } };
+    const B = L0(['learnerRestore', 'getLearn', 'lrLine', 'lrHtml', 'lrTake', 'view', 'diagReport', 'learnerFile'], fresh);
+    const r1 = B.learnerRestore(copy);
+    check('put back into an empty browser: both sports, their records whole, the second learner\'s notes with them', r1.ok && r1.rows.map(r => r.slice(0, 2).join(':')).sort().join() === 'nba:back,nhl:back' && fresh['learn:nba'].games === 412 && fresh['learn:nba'].calib['70-74'].g === 8 && fresh['learn:nhl'].games === 30 && fresh['learn2:nba'].f['live:half'].n === 40 && B.getLearn('nba').games === 412, r1);
+    check('…it says what it did, and the 🔧 report notes it', /Put back: NBA \(412 graded readings\), NHL \(30 graded readings\)/.test(r1.msg) && /The learner was put back from a copy/.test(B.diagReport()), r1.msg);
+    // a browser that has moved on: its fuller record is kept
+    const mixed = { settings: { minConf: 60 }, 'learn:nba': Lrec(500, { mark: 'mine' }), 'learn:nhl': Lrec(12, { mark: 'mine' }), 'learn2:nba': F2(90) };
+    const C = L0(['learnerRestore'], mixed), r2 = C.learnerRestore(copy);
+    check('a sport where this browser holds as many graded readings or more is kept as it is; one with fewer is put back', r2.ok && mixed['learn:nba'].games === 500 && mixed['learn:nba'].mark === 'mine' && mixed['learn:nhl'].games === 30 && !mixed['learn:nhl'].mark && mixed['learn2:nba'].f['live:half'].n === 90 && /Put back: NHL \(30 graded readings, over 12\)/.test(r2.msg) && /Kept as it is: NBA \(500 here, 412 in the copy\)/.test(r2.msg), r2.msg);
+    check('…what was there goes to the day\'s backup first', mixed['learnbak:nhl'] && mixed['learnbak:nhl'].L.games === 12 && mixed['learnbak:nhl'].L.mark === 'mine', mixed['learnbak:nhl'] && mixed['learnbak:nhl'].L.games);
+    const again = JSON.stringify(mixed); C.learnerRestore(copy);
+    check('putting the same copy back twice changes nothing more', (() => { const a = JSON.parse(again), b = JSON.parse(JSON.stringify(mixed)); delete a.diag; delete b.diag; return JSON.stringify(a) === JSON.stringify(b); })());
+    // what isn't a copy
+    const D = L0(['learnerRestore'], { settings: {}, 'learn:nba': Lrec(5, { mark: 'mine' }) }), st = D.store;
+    const no = [D.learnerRestore('hello'), D.learnerRestore('{"learn":{"nba":{"games":999}}}'), D.learnerRestore(JSON.stringify({ realPredictorLearner: 1, learn: [] })), D.learnerRestore(''), D.learnerRestore('x'.repeat(13e6))];
+    check('text that isn\'t a copy of the learner changes nothing and says so', no.every(r => !r.ok && /nothing was changed/.test(r.msg)) && st['learn:nba'].games === 5 && st['learn:nba'].mark === 'mine', no.map(r => r.msg));
+    const evil = D.learnerRestore('{"realPredictorLearner":1,"learn":{"nba":{"games":50,"__proto__":{"polluted":1},"constructor":{"prototype":{"polluted":1}},"rec":{"total":{"w":1,"l":0,"p":0}},"fn":"x","nan":1e999},"NBA":{"games":9},"../x":{"games":9},"mlb":{"games":"many"},"nfl":{"games":7,"rec":[1,2]}}}');
+    check('what is put back is plain data: no key that reaches a prototype, only lower-case sport names, a record that isn\'t one left alone', evil.ok && st['learn:nba'].games === 50 && ({}).polluted === undefined && !Object.prototype.hasOwnProperty.call(st['learn:nba'], '__proto__') && !Object.keys(st['learn:nba']).includes('constructor') && st['learn:nba'].nan === null && !st['learn:NBA'] && !st['learn:../x'] && !st['learn:mlb'] && !st['learn:nfl'] && /Left alone: MLB \(not a record\), NFL \(not a record\)/.test(evil.msg), evil.msg);
+    // 📈
+    check('📈 says the learner lives only in this browser until a file is saved', /lives only in this browser's Tampermonkey storage/.test(strip(B.lrLine())), strip(B.lrLine()));
+    fresh.learnFile = { at: Date.now() - 20 * DAY, games: 400 };
+    check('…and when the file is old and much has been graded since: worth saving again', /Learner file last saved 20 days ago · 42 graded readings since — worth saving again ?\./.test(strip(B.lrLine())), strip(B.lrLine()));
+    fresh.learnFile = { at: Date.now() - 2 * DAY, games: 440 };
+    check('…a recent one just says when', /Learner file last saved 2 days ago · 2 graded readings since\.$/.test(strip(B.lrLine())), strip(B.lrLine()));
+    B.view.lrOpen = true; const box = B.lrHtml();
+    check('"Put back…" opens a file field and a paste field — read the moment a copy is there, no key to press', /type="file"[^>]*data-lr="file"/.test(box) && /type="text" data-lr="txt"/.test(box) && /only where the copy holds more graded readings/.test(strip(box)) && !/<button/.test(box));
+    check('the panel wires it: Save as a file, Put back…, the file field\'s own listener, a pasted copy taken when whole', /data-act="learnFile"/.test(SRC) && /data-act="learnBack"/.test(SRC) && /fi\.addEventListener\('change', e => \{ e\.stopPropagation\(\); lrFile\(fi\); \}\)/.test(SRC) && /el\.dataset\.lr === 'txt' && !e\.isComposing/.test(SRC));
+    check('the file is read in the browser and goes nowhere: no request in the restore', (() => { const a = SRC.indexOf('function learnerRestore'), b = SRC.indexOf('function lrTake'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend/.test(body); })());
+  }
   done();
 })();
