@@ -148,6 +148,14 @@ part('TODAY IN THIS COMPETITION', () => {
   check('one GET of the day list a reading (the endpoint the league pool reads), no odds field kept', /const j = await realGet\(`\/games\/\$\{sport\}\/day\/\$\{day\}`\)/.test(src) && !/today = [^\n]*(overUnder|pointSpread|moneyline)/i.test(src));
 });
 
+// ── the scorecard: one game is not 26 chances (the user's report: nfl "since 1.49 … 46% (26) against 77% (78)", the 26 one reading) ──
+part('the scorecard counts games, not only picks', () => {
+  const X = load0(['scWorse', 'scEmpty'], { settings: { minConf: 60 } }, { file: process.env.V1583_FILE || undefined });
+  const b = (sw, sl, n) => ({ ...X.scEmpty(), sw, sl, n });
+  check('his NFL case — 12-14 in ONE reading after 60-18 in five: no warning', X.scWorse(b(12, 14, 1), b(60, 18, 5)) === null, X.scWorse(b(12, 14, 1), b(60, 18, 5)));
+  check('…the same record over five readings after eight: a warning, which names the readings', (x => !!x && x.r1 === 5 && x.r0 === 8)(X.scWorse(b(12, 14, 5), b(60, 18, 8))), X.scWorse(b(12, 14, 5), b(60, 18, 8)));
+});
+
 // ── the review of 1.58.3 ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 part('the review of 1.58.3', () => {
   const X = start(60), tp = X.F.tp;

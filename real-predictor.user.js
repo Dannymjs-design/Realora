@@ -12062,8 +12062,12 @@ Answer with the JSON object described by the response format.`;
    * shown picks won / lost and what they said, pre-game winner calls — by the week the game started and by version, a sport apart), and
    * a review made since is added on the spot (scNote; `add` remembers which, so the next rebuild neither loses nor doubles it). 📈 lists
    * the last weeks and versions and says so (scWarn) when the newest version, or the last two weeks, hit clearly less than before:
-   * SC_GAP points lower on SC_MIN+ picks, and more than chance would do (one-sided, about 1 in 20). Nothing is corrected by it. */
-  const SC_KEY = 'scard', SC_WEEKS = 26, SC_VERS = 16, SC_MIN = 20, SC_GAP = 8, SC_Z = 1.64;
+   * SC_GAP points lower on SC_MIN+ picks, and more than chance would do (one-sided, about 1 in 20). Nothing is corrected by it.
+   * 1.58.3 — the user's report: "nfl: Since version 1.49 the picks shown have hit 46% (26) against 77% before it (78) — more than chance
+   * would explain", and the 26 were ONE reading of one game. Picks of one game win and lose together (one blowout sinks every under and
+   * every underdog), so they are not 26 chances: a side needs SC_READS readings (the earlier side twice that), and the test's spread is
+   * widened by the picks a reading holds (a design effect, 1 + (m − 1) × SC_RHO, m the picks a reading on both sides together). */
+  const SC_KEY = 'scard', SC_WEEKS = 26, SC_VERS = 16, SC_MIN = 20, SC_GAP = 8, SC_Z = 1.64, SC_READS = 4, SC_RHO = 0.1;
   const scWeek = t => { const d = new Date(+t); if (!Number.isFinite(d.getTime())) return ''; d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const scVer = v => { const m = /^(\d+)\.(\d+)/.exec(String(v || '')); return m ? `${m[1]}.${m[2]}` : ''; };
   const scVerNum = v => { const m = /^(\d+)\.(\d+)/.exec(String(v || '')); return m ? +m[1] * 1000 + +m[2] : -1; };
@@ -12097,16 +12101,18 @@ Answer with the JSON object described by the response format.`;
   /** Is `now` clearly worse than `then`? → { now, then, gap } (hit rates in %, picks counted) or null. */
   function scWorse(now, then) {
     const n1 = now.sw + now.sl, n0 = then.sw + then.sl; if (n1 < SC_MIN || n0 < 2 * SC_MIN) return null;
-    const p1 = now.sw / n1, p0 = then.sw / n0, pp = (now.sw + then.sw) / (n1 + n0), se = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n0));
-    return (p0 - p1) * 100 >= SC_GAP && se > 0 && (p0 - p1) / se >= SC_Z ? { now: Math.round(p1 * 100), then: Math.round(p0 * 100), n1, n0 } : null;
+    const r1 = +now.n || 0, r0 = +then.n || 0; if (r1 < SC_READS || r0 < 2 * SC_READS) return null; // (1.58.3: one game's picks are not that many chances)
+    const m = (n1 + n0) / (r1 + r0), deff = 1 + Math.max(0, m - 1) * SC_RHO;
+    const p1 = now.sw / n1, p0 = then.sw / n0, pp = (now.sw + then.sw) / (n1 + n0), se = Math.sqrt(deff * pp * (1 - pp) * (1 / n1 + 1 / n0));
+    return (p0 - p1) * 100 >= SC_GAP && se > 0 && (p0 - p1) / se >= SC_Z ? { now: Math.round(p1 * 100), then: Math.round(p0 * 100), n1, n0, r1, r0 } : null;
   }
   /** What the scorecard warns about for a sport → [text]. */
   function scWarn(sp, S = scGet()) {
     const out = []; if (!S) return out;
     const vs = Object.entries(S.v || {}).filter(([, t]) => t[sp]).sort((a, b) => scVerNum(a[0]) - scVerNum(b[0])), ws = Object.entries(S.w || {}).filter(([, t]) => t[sp]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-    if (vs.length >= 2) { const last = vs[vs.length - 1], x = scWorse(last[1][sp], scSum(vs.slice(0, -1).map(e => e[1][sp]))); if (x) out.push(`Since version ${last[0]} the picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% before it (${x.n0}) — more than chance would explain`); }
+    if (vs.length >= 2) { const last = vs[vs.length - 1], x = scWorse(last[1][sp], scSum(vs.slice(0, -1).map(e => e[1][sp]))); if (x) out.push(`Since version ${last[0]} the picks shown have hit ${x.now}% (${x.n1} in ${x.r1} readings) against ${x.then}% before it (${x.n0} in ${x.r0}) — more than chance would explain`); }
     const recent = ws.length ? Date.now() - Date.parse(`${ws[ws.length - 1][0]}T12:00:00`) < 21 * 864e5 : false; // (review: a sport out of season kept its last two weeks' warning for months)
-    if (ws.length >= 4 && recent) { const x = scWorse(scSum(ws.slice(-2).map(e => e[1][sp])), scSum(ws.slice(0, -2).slice(-8).map(e => e[1][sp]))); if (x) out.push(`The last two weeks' picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% in the weeks before (${x.n0}) — more than chance would explain`); }
+    if (ws.length >= 4 && recent) { const x = scWorse(scSum(ws.slice(-2).map(e => e[1][sp])), scSum(ws.slice(0, -2).slice(-8).map(e => e[1][sp]))); if (x) out.push(`The last two weeks' picks shown have hit ${x.now}% (${x.n1} in ${x.r1} readings) against ${x.then}% in the weeks before (${x.n0} in ${x.r0}) — more than chance would explain`); }
     return out;
   }
   /** 📈's "over time" block for a sport (HTML; '' until two weeks or two versions have picks). */
@@ -12922,7 +12928,7 @@ Answer with the JSON object described by the response format.`;
     label.chk { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; cursor: pointer; } label.chk input { width: auto; margin: 2px 0 0; accent-color: var(--acc); }
     .msg { padding: 2px 0 8px; } .err { color: var(--bad); }
     .lead { font-size: 13px; color: var(--txt); margin: 0 0 10px; }
-    .foot { display: flex; gap: 6px; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line2); }
+    .foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line2); }
     .foot .dim { font-size: 11px; color: var(--mute); line-height: 1.35; }
     .wait { display: flex; align-items: center; gap: 10px; padding: 6px 2px 4px; } .wait i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--acc); animation: spin .8s linear infinite; flex: none; }
     .stages { margin: 5px 0 3px; } .stg { font-size: 12px; line-height: 1.55; } .stg.on { font-weight: 600; } .stg.done { opacity: .75; }
@@ -22378,10 +22384,10 @@ Answer with the JSON object described by the response format.`;
     const items = Object.values(diag.items).sort((a, b) => diagNew(b) - diagNew(a) || b.n - a.n || b.last - a.last), fresh = items.filter(diagNew);
     const copied = view.diagCopied && Date.now() - view.diagCopied < 4000;
     return `<div class="row"><div class="pick"><b>Problem report</b><span class="dim">${fresh.length} new · ${items.length - fresh.length} sent · since ${esc(new Date(diag.since).toLocaleDateString())}</span></div>
-      <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key.</div>
+      <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key. (Backtest file: your reviewed readings as numbers only, for testing a change before it ships.)</div>
       <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
-      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓ — paste it to Claude' : fresh.length ? `Copy ${fresh.length} new for Claude` : 'Copy everything again'}</button><button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Save the backtest pack'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
+      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button><button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
   /** (1.28) The Cancel button of the reading being made (none when there's nothing to cancel). */
   /* (1.28) A deep pre-game reading's stages on the panel — cur.stages { key, lead, start, cur, at: { real | read | check | picks: [from, to] },
@@ -22854,7 +22860,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); render(); }
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
-    else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ — ${n} readings` : n < 0 ? 'Copied instead ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
+    else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n}` : n < 0 ? 'Copied ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {
       const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
       const fallback = () => { try { GM_setClipboard(txt, 'text'); done(); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); done(); } finally { ta.remove(); } } };

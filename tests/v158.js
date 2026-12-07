@@ -98,7 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="closeRecord"]'); await sleep(300);
   // 🔧
   await click('[data-act="diag"]'); await sleep(300);
-  check('🔧 has "Save the backtest pack" (nothing reviewed yet: it says so)', await click('[data-act="btFile"]')); await sleep(300); t = await txt();
+  check('🔧 has "Backtest file" (nothing reviewed yet: it says so)', await click('[data-act="btFile"]')); await sleep(300); t = await txt();
   check('…', /Nothing reviewed yet/.test(t), (t.match(/Nothing reviewed[^C]{0,30}/) || [''])[0]);
   await click('[data-act="closeDiag"]'); await sleep(300); t = await txt();
   check('back on the game: your bet is still on top; nothing odd in the panel', /Your bets on this game \(1\)/.test(t) && !/undefined|NaN|\[object/.test(t));
