@@ -74,7 +74,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ui = () => p.evaluate(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; if (!sr) return null; const q = s => sr.querySelector(s), all = s => [...sr.querySelectorAll(s)].map(x => x.textContent.replace(/\s+/g, ' ').trim());
     // 1.23: each live line's numbers too — data-h (what it has), data-m (what's expected still to come), data-s (seconds left of its own stretch)
     const lines = [...sr.querySelectorAll('.trk')].map(x => { const lt = x.querySelector('.lt'), d = lt ? lt.dataset : {}; return { txt: x.textContent.replace(/\s+/g, ' ').trim(), lt: !!lt, s: lt ? +d.s : NaN, h: lt ? +d.h : NaN, m: lt ? +d.m : NaN, k: d.k || '', w: d.w || '', t: d.t || '', lc: x.querySelector('.lc')?.textContent || '', lp: x.querySelector('.lp')?.textContent || '' }; });
-    return { live: q('.live')?.textContent.replace(/\s+/g, ' ').trim() || '', trk: all('.trk'), lines, warn: all('.warn'), rows: all('.body > .row'), watch: all('.watch'), earlier: all('.earlier'), earlierHtml: [...sr.querySelectorAll('.earlier')].map(x => x.innerHTML), tabs: all('.sw button'), body: q('.body')?.textContent.replace(/\s+/g, ' ').trim() || '' }; });
+    return { live: q('.live')?.textContent.replace(/\s+/g, ' ').trim() || '', trk: all('.trk'), lines, warn: all('.warn'), rows: all('.body > .row'), watch: all('.watch'), earlier: all('.earlier'), earlierHtml: [...sr.querySelectorAll('.earlier')].map(x => x.innerHTML), tabs: all('.body .sw button'), body: q('.body')?.textContent.replace(/\s+/g, ' ').trim() || '' }; });
 
   // ---- before kick-off
   await p.goto('https://www.realapp.com/Z6oTbFvFWKl'); await waitAsked(2);
