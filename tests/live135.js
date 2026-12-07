@@ -28,7 +28,7 @@ const rec = { at: now - 70 * 60000, ver: '1.34.0', start: game0.dateTime, kind: 
     team_stats: [{ team: 'IND', stat: 'rebounds', value: 42 }, { team: 'CLE', stat: 'rebounds', value: 46 }], market_reads: [],
     player_projections: [{ player: 'Pascal Siakam', team: 'IND', stats: [{ stat: 'PTS', value: 24, low: 16, high: 32 }, { stat: 'REB', value: 7 }] }, { player: 'Jarrett Allen', team: 'CLE', stats: [{ stat: 'PTS', value: 13.6 }, { stat: 'REB', value: 10.2 }] }],
     statOrder: ['PTS', 'REB'], statLines: [] } };
-const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60 }, 'pred:nba:77': rec };
+const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: false, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false }, 'pred:nba:77': rec };
 const page = `<!doctype html><html><head><title>Pacers vs Cavaliers Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];
 var nodeFetch = (function () { var r = self; var t = r.fetch; return t; })();

@@ -26,7 +26,7 @@ const game = { id: 61698, sport: 'soccer', season: 2026, status: 'scheduled', aw
 const box = { dk: { sot: 0 }, kr: { chance: 0 }, cor: [1, 0] };
 const logs = (label, vals) => ({ playerBoxScores: vals.map((v, i) => ({ played: true, day: `Nov ${20 - i}`, teamId: 13, homeTeamId: 13, awayTeamId: 99, statValues: [{ label: 'min', value: 80 }, { label, value: v }] })) });
 // the record an older version left: everything from 70 up in one band that hit 98% — the old code added +12 to every confident pick
-const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, liveBoard: false, learn: true },
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false, liveBoard: false, learn: true },
   'learn:soccer': { games: 20, rec: { total: { w: 78, l: 2, p: 0 } }, calib: { '70+': { n: 80, hit: 78, sum: 80 * 77 } }, calibScript: {}, statErr: {}, playbook: [], risk: { misses: 0, yes: 0, partly: 0, no: 0 } } };
 for (let i = 0; i < 20; i++) store[`pred:soccer:${1000 + i}`] = { at: 1e12 + i * 864e5, sport: 'soccer', kind: 'pre', bar: 60, start: new Date(1e12 + i * 864e5).toISOString(), ended: true,
   pred: { winner: { team: 'X', win_probability: 55 }, team_picks: [74, 76, 78, 80].map(c => ({ market: 'Total Goals', pick: 'Under 4.5', confidence: c })), player_props: [] },

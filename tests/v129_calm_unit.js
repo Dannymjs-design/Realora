@@ -234,7 +234,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     check('Top picks: each live line\'s band and its gauge under it, the same as the card\'s — no %', rk2.length > 0 && rk2.every(l => !/%/.test(l) && (!/class="lt"/.test(l) || (BAND_RE.test(l) && GAUGE_RE.test(l)))), rk2.map(l => txtOf(l))); }
 
   // ── 7. display only: every pick is priced as 1.28 priced it, and its line reads as before but for the band ──
-  if (!O) check('1.28 (efdf6b7) could be read from git to compare with', false, 'git show efdf6b7 failed');
+  if (!O) check("1.28 (efdf6b7) isn't in this checkout (a shallow clone has no history that far back) — the before / after comparison is skipped", true);
   else {
     const diff = [];
     for (const [sport, set] of SETS) {

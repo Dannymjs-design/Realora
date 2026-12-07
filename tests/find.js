@@ -19,7 +19,7 @@ const rec = { at: now - 3 * 3600e3, ver: '1.29.1', start: new Date(now - 50 * 60
     player_props: [P('Jaylen Brown', 'Points', 24.5, 'over', 70), P('Kyrie Irving', 'Assists', 5.5, 'over', 65), P('P.J. Washington', 'Rebounds', 7.5, 'over', 62), P('Luka Dončić', 'Points', 29.5, 'over', 67)],
     player_projections: [{ player: 'Jaylen Brown', team: 'BOS', stats: [{ stat: 'PTS', value: 26 }] }, { player: 'Kyrie Irving', team: 'DAL', stats: [{ stat: 'PTS', value: 24 }] }, { player: 'P.J. Washington', team: 'DAL', stats: [{ stat: 'PTS', value: 12 }] }, { player: 'Luka Dončić', team: 'DAL', stats: [{ stat: 'PTS', value: 31 }] }],
     key_factors: ['k'], risks: ['r'], poll_picks: [] } };
-const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, liveBoard: false }, 'pred:nba:77': rec, holdGames: { 'nba:77': now } };
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, pinned: true, minConf: 60, totalsHigh: false, liveBoard: false }, 'pred:nba:77': rec, holdGames: { 'nba:77': now } };
 // Real's page: its own search field and Real's rule for keys (its omnibar) — a "/" typed anywhere but a text field jumps to Real's search
 const page = `<!doctype html><html><head><title>Celtics vs Mavericks | Real Sports App</title></head><body style="background:#000;color:#ddd"><input id="rs" placeholder="Real's search"><h1>Game</h1><script>
 window.__realKeys = []; const typing = t => t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
