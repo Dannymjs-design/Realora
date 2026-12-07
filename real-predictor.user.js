@@ -11379,7 +11379,7 @@ Answer with the JSON object described by the response format.`;
     const fixSeen = new Set(); // (what would have helped: the misses of picks the panel showed — the main line or its safer line — once per bet)
     for (const m of g.misses || []) {
       const rf = String(m.ref || '').toUpperCase().trim();
-      if (/^[TP]\d+$/.test(rf) && items[rf]?.it?.own === 'carry') continue; // (1.30: a carried earlier pick's miss belongs to the reading it was picked in)
+      if (/^[TP]\d+A?$/.test(rf) && items[rf.replace(/A$/, '')]?.it?.own === 'carry') continue; // (1.30: a carried earlier pick's miss belongs to the reading it was picked in — 1.52 review: its safer line's too, "P1A")
       if (/^T\d+$/.test(rf) && items[rf]?.it?.own === 'winner') continue; // (1.28: the made winner pick's main line — the winner's own miss, counted under W, never twice)
       L.risk.misses++; if (L.risk[m.flagged] !== undefined) L.risk[m.flagged]++;
       if (rf) {
@@ -11898,7 +11898,8 @@ Answer with the JSON object described by the response format.`;
     const A = L?.autopsy;
     if (!A || A.n < 5) return null;
     const top = Object.entries(A.tags || {}).filter(([k]) => k !== 'OFF').sort((a, b) => b[1].n - a[1].n).slice(0, 5);
-    return top.length ? `of ${A.n} props that missed (Real's final box), ${top.map(([k, e]) => `${AUTOPSY_TXT[k]} ${e.n}`).join(', ')}${A.tags.OFF ? `; ${A.tags.OFF.n} with none of these — the projection itself was off` : ''}` : null;
+    if (!top.length) return A.tags?.OFF ? `of ${A.n} props that missed (Real's final box), ${A.tags.OFF.n} with none of the usual reasons — the projection itself was off` : null; // (review: all of them "the projection was off" is the message)
+    return `of ${A.n} props that missed (Real's final box), ${top.map(([k, e]) => `${AUTOPSY_TXT[k]} ${e.n}`).join(', ')}${A.tags.OFF ? `; ${A.tags.OFF.n} with none of these — the projection itself was off` : ''}`;
   }
   function chatLine(L) {
     const C = L?.chat;
@@ -15995,7 +15996,7 @@ Answer with the JSON object described by the response format.`;
     baseball: ['a short outing or fewer trips to the plate', 'a long outing or a big inning'],
   };
   const RISK_TEAM_WHY = { over: 'a slow, low-scoring game', under: 'a fast game, a late run or overtime', side: 'a closer game than projected — a late run, a cold spell' };
-  const r1r = v => (Number.isFinite(+v) ? +(+v).toFixed(1) : null);
+  const r1r = v => (v === '' || v == null || !Number.isFinite(+v) ? null : +(+v).toFixed(1)); // (review: no projection is none, never 0)
   /** A risk from a pick's own numbers, for a card that has none of Claude's → the risk's text, "NAME: what beats it". */
   function dataRisk(t, rec) {
     const sport = rec?.sport || cur.sport, fam = OWN_FAMILY[sport] || '', proj = r1r(t?.projection);
@@ -16010,7 +16011,11 @@ Answer with the JSON object described by the response format.`;
     }
     const pk = String((alt ? t.alt_pick : t?.pick) || ''), L = lineIn(pk), dir = /\bover\b|^o\s?\d/i.test(pk) || rungLine(pk) != null ? 'over' : /\bunder\b|^u\s?\d/i.test(pk) ? 'under' : 'side';
     const what = countsOf(t) || (isTeamStatMarket(t?.market || '') ? 'count' : 'score'), name = what === 'score' ? 'SCORING PROJECTION' : 'TEAM NUMBERS';
-    if (dir === 'side') return `${name}: ${RISK_TEAM_WHY.side}${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;
+    if (dir === 'side') { // (review: an underdog's + handicap is beaten by a one-sided game, the favourite's line by a close one)
+      const hcp = (/([+-]\d+(?:\.\d+)?)\s*$/.exec(pk.replace(/\([^)]*\)/g, '').trim()) || [])[1], hv = hcp != null ? +hcp : null;
+      if (hv != null && hv > 0) return `${name}: the other side wins by ${Math.floor(hv) + 1} or more — a more one-sided game than projected${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;
+      return `${name}: ${RISK_TEAM_WHY.side}${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;
+    }
     if (!Number.isFinite(L)) return `${name}: the line misses — the reading gives it ${shownConf({ ...t, promoted: false })}%`;
     return `${name}: it ends ${dir === 'over' ? `${L} or under` : `past ${L}`}${what === 'score' ? ` — ${RISK_TEAM_WHY[dir]}` : ''}${proj != null ? ` (the reading has ${proj}${lo != null && hi != null ? `, range ${lo}–${hi}` : ''})` : ''}`;
   }
@@ -16052,7 +16057,7 @@ Answer with the JSON object described by the response format.`;
     const mainTxt = !own && t?.promoted && !t?.gen ? (t.player ? `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}` : ky(teamPickTxt(t, false, names), rec)) : ''; // (a safer line's case against was written about its main line)
     const pc = now ?? made;
     const labOf = l => (l === shown ? '' : l.w === 'a' ? `At the safer ${ky(l.txt, rec)}` : `At the main line ${ky(l.txt, rec)}`);
-    if (live && shown && key) rkLive.set(key, { t, isProp, rec, lines: lines.map(l => ({ w: l.w, row: l.row, c: l.c, made: l.made, lab: labOf(l) })) }); // (by its fold's key — rkTick finds it by its button's data-k)
+    if (live && shown && key && !isProp) rkLive.set(key, { t, isProp, rec, lines: lines.map(l => ({ w: l.w, row: l.row, c: l.c, made: l.made, lab: labOf(l) })) }); // (by its fold's key — rkTick finds it by its button's data-k)
     // the shown line as 1.22 wrote it ("70% that it doesn't happen · now 56%"); the card's other line under it with its own chance (1.52)
     const otherNow = other && live && open ? rkNow(other.made, (() => { try { return liveOf(other.row, isProp, rec); } catch { return null; } })(), other.c) : null;
     const rows = shown ? `<div class="rk2" data-rkw="${shown.w}">${rkRowIn(shown, now, '', end, true)}</div>${other ? `<div class="rk2 rkl" data-rkw="${other.w}">${rkRowIn(other, otherNow, labOf(other), '', false)}</div>` : ''}` : end ? `<div class="rk2">${end}</div>` : '';
@@ -16100,10 +16105,12 @@ Answer with the JSON object described by the response format.`;
   const AUTOPSY_TXT = { MINUTES: 'minutes drop', EXTRA: 'extra minutes', FOULS: 'foul trouble', BLOWOUT: 'a blowout', CLOSE: 'a close game kept him on', OVERTIME: 'overtime', PACE: 'a slow game', FAST: 'a fast, high-scoring game', COLD: 'cold shooting', HOT: 'a hot night', SUB: 'an early substitution', RED: 'sent off', INJURY: 'hurt in the game', HOOK: 'an early hook', ONE: 'missed by one', RANGE: 'outside his range', OFF: 'the projection was off' };
   const BLOW_AT = { nba: 20, wnba: 18, ncaam: 20, ncaaw: 20, nfl: 21, ncaaf: 24, soccer: 3, nhl: 4, mlb: 7, ncaabb: 8 };
   /** → { have, line, over, proj, tags: [{ k, txt }] } for a prop line that missed on this box, else null. */
+  const LOW_SCORE = /^(soccer|nhl|mlb|ncaabb)$/; // (review: one goal or run is a fifth of a game's — "a slow game" there needs 2 under)
   function autopsyOf(t, rec, stats, game, sport = rec?.sport) {
     if (!t?.player || !stats) return null;
-    const box = stats.playerBoxScores || [], b = findBox(box, t.player), have = b ? propValue(b, t.market) : null;
-    if (have == null) return null;
+    const box = stats.playerBoxScores || [], b = findBox(box, t.player), have0 = b ? propValue(b, t.market) : null;
+    if (have0 == null) return null;
+    const have = /rest[\s-]+of|remaining|from[\s-]+now/i.test(String(t.market || '')) ? Math.max(0, have0 - (Number.isFinite(+t.at0) ? +t.at0 : 0)) : have0; // (review: a rest-of-the-game prop counts from its reading's moment, as the tracker does)
     const alt = !!t.promoted, lt = alt ? String(t.alt_line || '') : `${t.pick} ${t.line}`, L = lineIn(lt), over = alt ? (/under/i.test(lt) ? false : /over|\+/i.test(lt) ? true : t.pick !== 'under') : t.pick !== 'under';
     if (!Number.isFinite(L) || (over ? have > L : have < L)) return null; // (it didn't miss)
     const m = statMap(b.statValues || []), num = v => { const x = parseStat(v); return x ? x[0] : null; }, tags = [], add = (k, txt) => { if (!tags.some(x => x.k === k)) tags.push({ k, txt: txt || AUTOPSY_TXT[k] }); };
@@ -16111,12 +16118,12 @@ Answer with the JSON object described by the response format.`;
     const pl = (rec?.pred?.player_projections || []).find(x => x?.player && (normName(x.player) === normName(t.player) || samePl(x.player, t.player)));
     const plStats = pl ? (Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) : [];
     const pStat = re => { const x = plStats.find(q => re.test(String(q?.stat || ''))); return x && Number.isFinite(+x.value) ? +x.value : null; };
-    const minNow = 'min' in m ? toMin(m.min) : 'toi' in m ? toMin(m.toi) : null, minProj = pStat(/^(min|minutes|toi)$/i);
+    const minNow = 'min' in m ? toMin(m.min) : 'toi' in m ? toMin(m.toi) : Number.isFinite(+b.minutes) && b.minutes !== '' && b.minutes != null ? +b.minutes : null, minProj = pStat(/^(min|minutes|toi)$/i);
     const fa = +game?.awayTeamScore, fh = +game?.homeTeamScore, margin = Number.isFinite(fa) && Number.isFinite(fh) ? Math.abs(fa - fh) : null;
     const pp = rec?.pred?.projected_points, pTot = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) ? +pp.away + +pp.home : null, aTot = Number.isFinite(fa) && Number.isFinite(fh) ? fa + fh : null;
     const regs = REG_PERIODS[sport], periods = (stats.gameBoxScore?.periods || []).filter(q => q && q.awayTeamScore != null && /^(ot|\d?ot\d?|so|\d+)$/i.test(String(q.label || '').trim()) && !/^[HE]$/.test(String(q.label || '')));
     const wentOT = !!regs && (+game?.period > regs || periods.some(q => /ot|so/i.test(String(q.label || ''))));
-    const pid = b.playerId || b.player?.id, inj = (stats.stats?.injuries || []).some(x => (x?.player?.id ?? x?.playerId) === pid);
+    const inj = !!findBox(stats.stats?.injuries || [], t.player); // (review: by name, as the tracker reads Real's in-game injuries — an entry without an id matched everyone)
     const gone = goneFor(b, sport, stats.gameBoxScore?.teamBoxScores);
     const blow = margin != null && BLOW_AT[sport] != null && margin >= BLOW_AT[sport];
     if (over) {
@@ -16128,17 +16135,18 @@ Answer with the JSON object described by the response format.`;
       if (inj) add('INJURY');
       if (blow && (minNow == null || minProj == null || minNow < 0.92 * minProj)) add('BLOWOUT', `a blowout (decided by ${margin})`);
       if (fam === 'baseball' && 'ip' in m) { const o = ipOuts(m.ip), po = pStat(/^ip$/i); if (o != null && po != null && po > 1 && o / 3 < 0.7 * po) add('HOOK', `an early hook (${m.ip} innings, projected ${po})`); }
-      if (pTot != null && aTot != null && aTot < 0.88 * pTot) add('PACE', `a slow game (${aTot} in all, projected ${Math.round(pTot)})`);
+      if (pTot != null && aTot != null && aTot < 0.88 * pTot && (!LOW_SCORE.test(sport) || pTot - aTot >= 2)) add('PACE', `a slow game (${aTot} in all, projected ${Math.round(pTot)})`);
       if (fam === 'hoops' && /points|pts|threes|3/i.test(String(t.market || ''))) { const fg = parseStat(m.fg); if (fg && fg[1] >= 8 && fg[0] / fg[1] <= 0.36) add('COLD', `cold shooting (${fg[0]}/${fg[1]})`); }
     } else {
       if (wentOT) add('OVERTIME');
       if (minNow != null && minProj != null && minProj > 5 && minNow > 1.15 * minProj) add('EXTRA', `${Math.round(minNow)} minutes (projected ${Math.round(minProj)})`);
       if (!blow && margin != null && BLOW_AT[sport] != null && margin <= Math.max(1, BLOW_AT[sport] / 4) && minNow != null && minProj != null && minNow > minProj) add('CLOSE', `a close game kept him on (decided by ${margin})`);
-      if (pTot != null && aTot != null && aTot > 1.12 * pTot) add('FAST', `a high-scoring game (${aTot} in all, projected ${Math.round(pTot)})`);
+      if (pTot != null && aTot != null && aTot > 1.12 * pTot && (!LOW_SCORE.test(sport) || aTot - pTot >= 2)) add('FAST', `a high-scoring game (${aTot} in all, projected ${Math.round(pTot)})`);
       if (fam === 'hoops' && /points|pts|threes|3/i.test(String(t.market || ''))) { const fg = parseStat(m.fg); if (fg && fg[1] >= 6 && fg[0] / fg[1] >= 0.6) add('HOT', `hot shooting (${fg[0]}/${fg[1]})`); }
     }
     const lo = t.range_low !== '' && t.range_low != null && Number.isFinite(+t.range_low) ? +t.range_low : null, hi = t.range_high !== '' && t.range_high != null && Number.isFinite(+t.range_high) ? +t.range_high : null;
-    if (COUNT_STAT.test(String(t.market || '')) && Math.abs(have - L) <= 1) add('ONE', `missed by one (${have} against ${L})`);
+    const need = over ? Math.floor(L) + 1 : Math.ceil(L) - 1; // (review: the number that would have won — on a whole line too: Over 7 needs 8)
+    if (COUNT_STAT.test(String(t.market || '')) && Math.abs(have - need) === 1) add('ONE', `missed by one (${have} against ${L})`);
     if (over ? lo != null && have < lo : hi != null && have > hi) add('RANGE', `outside his range (${lo ?? '?'}–${hi ?? '?'})`);
     if (!tags.length) add('OFF', proj != null ? `the projection was off (${have} against ${r1r(proj)})` : 'the projection was off');
     return { have, line: L, over, proj, tags };
@@ -16159,7 +16167,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** On a lost prop card: "Missed · Projected 4.5 · Under 6.5 at 83% · finished 9 — minutes drop, …", then the review's word. */
   function missHtml(t, isProp, rec, st) {
-    if (!isProp || st?.done !== 'lost' || !cur.game) return '';
+    if (!isProp || st?.done !== 'lost' || !cur.game || !playedOut(cur.game)) return ''; // (review: the why once the game is over — an Under passed mid-game has no margin, pace or minutes to read yet)
     const stats = { playerBoxScores: cur.liveBox, gameBoxScore: { teamBoxScores: cur.liveTeamBox, periods: cur.livePeriods }, stats: { injuries: cur.liveInjuries || [] } };
     let a = null; try { a = autopsyOf(t, rec || cur.data, stats, cur.game, (rec || cur.data)?.sport || cur.sport); } catch { a = null; }
     const ref = (() => { try { return String(sgpRefOf(t, rec || cur.data) || '').toUpperCase().replace(/A$/, ''); } catch { return ''; } })();
@@ -16749,20 +16757,20 @@ Answer with the JSON object described by the response format.`;
    * same way. Display only. */
   const TONE_AGAINST = /^(?:[,;:—–-]\s*)?(?:but|however|though|although|even though|despite|in spite of|yet|unless|except|the (?:main |only |one )?(?:risk|worry|concern|danger|catch|downside)|a (?:risk|worry|concern)|risk:|on the other hand|still,|that said)\b/i;
   const TONE_LEAD = /^(although|though|even though|despite|in spite of|while|whilst|even if)\b/i;
-  const TONE_HEDGE = /\b(might|could|may|if|unless|only if|uncertain|unclear|questionable|doubtful|thin sample|small sample|volatile|risky|coin[- ]flip)\b/i;
+  const TONE_HEDGE = /\b(might|could|if|unless|only if|uncertain|unclear|questionable|doubtful|thin sample|small sample|volatile|risky|coin[- ]flip)\b/i;
   /** A text's clauses with their tones → [{ x, t: 'g' | 'a' | 'r' }]. */
   function toneParts(s) {
     const out = [];
-    for (const sent of String(s || '').split(/(?<=[.;!?])\s+/).filter(Boolean)) {
-      const lead = TONE_LEAD.exec(sent.trim()), cut = lead ? sent.indexOf(',') : -1;
+    for (const sent of String(s || '').split(/(?<=[.;!?]\s+)(?=\S)/).filter(Boolean)) { // (review: the space after each sentence kept with it)
+      const lead = TONE_LEAD.exec(sent.trim()), cut = lead ? sent.search(/,(?!\d)/) : -1; // (review: never a thousands comma — "Although he has 1,200 yards, …")
       if (lead && cut > 0 && cut < sent.length - 1) { out.push({ x: sent.slice(0, cut + 1), t: 'r' }); out.push(...toneParts0(sent.slice(cut + 1))); continue; }
       out.push(...toneParts0(sent));
     }
     return out;
   }
   function toneParts0(sent) {
-    const bits = String(sent).split(/(?=\s+(?:but|however|though|although|even though|despite|yet|unless|except)\b)/i).filter(x => x.trim());
-    return bits.map(x => ({ x, t: TONE_AGAINST.test(x.trim()) ? 'r' : TONE_HEDGE.test(x) ? 'a' : 'g' }));
+    const bits = String(sent).split(/(?<!\beven)(?=\s+(?:but|however|though|although|even though|despite|unless|except)\b)/i).filter(x => x.trim()); // (review: "even though" one word; "yet" splits nothing — "missed a game yet this season")
+    return bits.map(x => ({ x, t: TONE_AGAINST.test(x.trim()) ? 'r' : TONE_HEDGE.test(x) || /\bmay\b/.test(x) ? 'a' : 'g' }));
   }
   function skim(text, rec = cur.data, tone = 'auto') { // (1.52: tone — 'auto' a reason's clauses each by what they do for the pick, 'r' all against it, null none)
     const s = String(ky(text, rec) ?? '').trim(); if (!s) return '';
@@ -16783,7 +16791,8 @@ Answer with the JSON object described by the response format.`;
     if (!own || !st || st.done || !Number.isFinite(st.p) || !(Number.isFinite(r0) && r0 > 0 && r0 < 100) || !cur.game || !isLive(cur.game)) return null;
     const e = x => Math.min(0.99, Math.max(0.01, x)), c0 = (Number.isFinite(+st.c0) ? +st.c0 : shownConf(t)) / 100;
     if (!(c0 > 0)) return null;
-    const z = zOf(e(r0 / 100)), made = Math.round(e(phi(z)) * 100), now = Math.round(e(phi(z + zOf(e(st.p)) - zOf(e(c0)))) * 100);
+    // (1.52 review: the line the card shows — its safer line's own chance when it shows that, as the fold puts it — never the main line's)
+    const sh = riskLines(t, !!t.player, r0)[0], made = sh ? sh.made : Math.round(e(r0 / 100) * 100), now = Math.round(e(phi(zOf(e(made / 100)) + zOf(e(st.p)) - zOf(e(c0)))) * 100);
     if (!(made - now >= 8 || (now < 50 && made >= 50 && now < made))) return null; // (1.34 review: rising only when it has — 8+ points since read, or under half from half or more; never a risk read under half and unmoved)
     const name = (/^([A-Z0-9][^a-z:]{1,46}?):\s/.exec(own) || [])[1] || '';
     return { name, txt: name ? own.slice(name.length + 1).trim() : own, made, now };

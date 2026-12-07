@@ -75,7 +75,7 @@ const opt = (names, extra) => names.filter(n => has(n.replace(/^~/, ''))).concat
     S.cur.game = { status: 'inprogress', period: 2, awayTeamScore: 40, homeTeamScore: 44 };
     const hl = String(S.riskHtml(cl, st, '', 'k7')), now = Math.round(phi(zOf(0.7) + zOf(0.45) - zOf(0.6)) * 100);
     check('3. live: the risk\'s chance now — its chance read moved by the step the pick\'s own live price took (60% → 45%) — "70% that it doesn\'t happen · now N%", the head\'s colour by it', new RegExp(`70% that it doesn't happen · now ${now}%`).test(strip(hl)) && new RegExp(`<span class="${S.confClass(now)}" data-rkp>`).test(hl) && now < 70, { now, h: strip(hl) });
-    check('…registered for the tick (data-rk) — rkTick re-prices it every second at the clock the panel shows, an open fold\'s every line; the click that opens one prices it at once', S.rkLive.has('k7') && /lbTick\(\); sgpTick\(\); rkTick\(\);/.test(SRC) && /if \(on\) try \{ rkTick\(true\); \}/.test(SRC) && /const at = lbAt\(\) \|\| cur\.game, g0 = cur\.game;\s*cur\.game = at;/.test(SRC.slice(SRC.indexOf('function rkTick'))), hl.slice(0, 200));
+    check('…a team pick registered for the tick, a prop not (review: props move with Real\'s box, as the Live props) — rkTick re-prices it every second at the clock the panel shows, an open fold\'s every line; the click that opens one prices it at once', !S.rkLive.has('k7') && (() => { const tp = { market: 'Spread', pick: 'CLE -5.5', confidence: 70, risk: 'PACE & EFFICIENCY: CLE wins by less', risk_clear: 70 }; S.riskHtml(tp, { done: null, p: 0.6 }, '', 'k7t'); return S.rkLive.has('k7t'); })() && /lbTick\(\); sgpTick\(\); rkTick\(\);/.test(SRC) && /if \(on\) try \{ rkTick\(true\); \}/.test(SRC) && /const at = lbAt\(\) \|\| cur\.game, g0 = cur\.game;\s*cur\.game = at;/.test(SRC.slice(SRC.indexOf('function rkTick'))), hl.slice(0, 200));
     check('…settled: how it ended, no chance', !/that it doesn't beat it/.test(String(S.riskHtml(cl, { done: 'won', p: 1 }, '', 'k8'))) && /The pick won/.test(String(S.riskHtml(cl, { done: 'won', p: 1 }, '', 'k8'))));
     // rkTick on a small stand-in of the panel's body
     if (has('rkTick')) {
@@ -133,6 +133,50 @@ const opt = (names, extra) => names.filter(n => has(n.replace(/^~/, ''))).concat
       const gi = S.learnInputs({ autopsy: { refs: { P2: ['MINUTES'] }, gen: [['ONE']] }, picks: [] }, 'pre');
       check('…kept with the review\'s learner inputs, so the daily walk puts it back (learnInputs → learnInputsBack)', JSON.stringify(S.learnInputsBack(gi).autopsy) === JSON.stringify({ refs: { P2: ['MINUTES'] }, gen: [['ONE']] }));
       check('…the review counts a shown prop miss once (its ref, main or safer line) and the panel\'s own shown props that missed; the graded reading keeps the tags (Results shows them)', /noteAutopsy\(L, g\.autopsy\?\.refs\?\.\[rf\]/.test(SRC) && /for \(const au of g\.autopsy\?\.gen \|\| \[\]\)/.test(SRC) && /autopsy: g\.autopsy\.refs/.test(SRC) && /Real's box: \$\{au\.map/.test(SRC));
+    }
+  }
+  // ============ 6. the review's findings ============
+  {
+    const S = load(opt(['toneParts', 'riskUp', 'riskLines', 'dataRisk', 'autopsyOf', 'autopsyKeys', 'autopsyLine', 'missHtml', 'cur', 'view', 'liveOf']), { settings: { minConf: 60 } }, { file: process.env.V152_FILE });
+    if (typeof S.toneParts !== 'function' || typeof S.autopsyOf !== 'function') check('6. the review\'s functions exist', false, 'none');
+    else {
+      const tn = x => S.toneParts(x).map(c => c.t).join(''), back = x => S.toneParts(x).map(c => c.x).join('');
+      check('6. review: the clauses put back together are the reason word for word (the space after each sentence kept)', back('He scores 22. But CLE holds guards to 18. He is hot.') === 'He scores 22. But CLE holds guards to 18. He is hot.', S.toneParts('He scores 22. But CLE holds guards to 18. He is hot.'));
+      check('…"Although …, …" cut at its comma, never a thousands comma (1,200)', (() => { const p = S.toneParts('Although he has 1,200 yards, he is fast.'); return p.length === 2 && p[0].t === 'r' && p[0].x === 'Although he has 1,200 yards,' && p[1].t === 'g'; })(), S.toneParts('Although he has 1,200 yards, he is fast.'));
+      check('…"yet" cuts nothing ("hasn\'t missed a game yet this season" is for the pick); "even though" is one word', tn('He has not missed a game yet this season.') === 'g' && tn('He scores even though he is tired.') === 'gr', [tn('He has not missed a game yet this season.'), tn('He scores even though he is tired.')]);
+      check('…"may" hedges, "May" (the month) doesn\'t', tn('He may sit the 4th.') === 'a' && tn('He has scored 20+ since May.') === 'g');
+      // the rising risk measures the line the card shows
+      S.cur.game = { status: 'inprogress', period: 2, awayTeamScore: 40, homeTeamScore: 44 };
+      const pr = { player: 'Pascal Siakam', team: 'IND', market: 'Points', line: '19.5', pick: 'over', confidence: 50, alt_line: 'Over 15.5', alt_confidence: 80, promoted: true, risk: 'FOUL TROUBLE RIGHT NOW: he sits with his 4th foul', risk_clear: 70 };
+      const sh = S.riskLines(pr, true, 70)[0], u = S.riskUp(pr, { done: null, p: 0.6, c0: 80 });
+      check('…"Risk rising" on a card showing its safer line measures that line (91% when read there, not the main line\'s 70%)', !!u && sh && u.made === sh.made && u.made > 85, { u, sh: sh && sh.made });
+      // the underdog's + handicap
+      const dg = S.dataRisk({ gen: 1, market: 'Spread', team: 'IND', counts: 'score', pick: 'IND +6.5', projection: -3.2, confidence: 72 }, { sport: 'nba' });
+      check('…the panel\'s own + handicap: beaten by the other side winning by 7 or more — a more one-sided game; a null projection is no "0"', /the other side wins by 7 or more — a more one-sided game than projected \(the reading has the margin at -3\.2\)/.test(dg) && !/\(the reading has 0\)/.test(S.dataRisk({ gen: 1, market: 'Total Points', team: 'game', counts: 'score', pick: 'Over 222.5', projection: null, confidence: 55 }, { sport: 'nba' })), dg);
+      // the autopsy
+      const row = (first, last, vals, id = 7, extra = {}) => ({ playerId: id, player: { id, firstName: first, lastName: last }, statValues: Object.entries(vals).map(([label, value]) => ({ label, value })), ...extra });
+      const recN = { sport: 'nba', names: { a: ['IND'], h: ['CLE'] }, pred: { projected_points: { away: 115, home: 117 }, player_projections: [{ player: 'Pascal Siakam', team: 'IND', stats: [{ stat: 'MIN', value: 34 }, { stat: 'PTS', value: 22.4 }] }] } };
+      const g = { awayTeamScore: 115, homeTeamScore: 117, period: 4 };
+      const rest = S.autopsyOf({ player: 'Pascal Siakam', team: 'IND', market: 'Points (rest of game)', line: '9.5', pick: 'over', at0: 10, projection: 12, range_low: 8, range_high: 16, confidence: 64 }, recN, { playerBoxScores: [row('Pascal', 'Siakam', { min: '34:00', pts: '18' })], gameBoxScore: {}, stats: {} }, g, 'nba');
+      check('…a rest-of-the-game prop counts from its reading\'s moment (18 at the end, 10 then: 8 against 9.5)', !!rest && rest.have === 8, rest);
+      const one = (line, pick, pts) => S.autopsyKeys(S.autopsyOf({ player: 'Pascal Siakam', team: 'IND', market: 'Rebounds', line, pick, projection: 8, range_low: 4, range_high: 12, confidence: 60 }, recN, { playerBoxScores: [row('Pascal', 'Siakam', { min: '34:00', reb: String(pts) })], gameBoxScore: {}, stats: {} }, g, 'nba') || []);
+      check('…"missed by one" by the number that would have won: Over 7 with 7 (needed 8) yes, Over 7 with 6 no, Over 7.5 with 7 yes, Under 7 with 8 no', one('7', 'over', 7).includes('ONE') && !one('7', 'over', 6).includes('ONE') && one('7.5', 'over', 7).includes('ONE') && !one('7', 'under', 8).includes('ONE'), [one('7', 'over', 7), one('7', 'over', 6), one('7.5', 'over', 7), one('7', 'under', 8)]);
+      const recS = { sport: 'soccer', names: { a: ['ATA'], h: ['LEC'] }, pred: { projected_points: { away: 1.6, home: 1 }, player_projections: [{ player: 'Ademola Lookman', team: 'ATA', stats: [{ stat: 'MIN', value: 80 }] }] } };
+      const soc = (a, h) => S.autopsyKeys(S.autopsyOf({ player: 'Ademola Lookman', team: 'ATA', market: 'Shots', line: '2.5', pick: 'over', projection: 3, range_low: 1, range_high: 5, confidence: 60 }, recS, { playerBoxScores: [row('Ademola', 'Lookman', { min: '90', chance: '1' }, 9)], gameBoxScore: {}, stats: {} }, { awayTeamScore: a, homeTeamScore: h }, 'soccer') || []);
+      check('…a slow game in soccer needs two goals under (1 against 2.6 projected is no "slow game"; 0 against 2.6 is)', !soc(1, 0).includes('PACE') && soc(0, 0).includes('PACE'), [soc(1, 0), soc(0, 0)]);
+      const inj = S.autopsyKeys(S.autopsyOf({ player: 'Pascal Siakam', team: 'IND', market: 'Points', line: '19.5', pick: 'over', projection: 22, range_low: 15, range_high: 30, confidence: 64 }, recN, { playerBoxScores: [row('Pascal', 'Siakam', { min: '30:00', pts: '15' }), row('Tyrese', 'Haliburton', { min: '30:00', pts: '20' }, 8)], gameBoxScore: {}, stats: { injuries: [{ player: { firstName: 'Tyrese', lastName: 'Haliburton' }, status: 'Out' }] } }, g, 'nba') || []);
+      const inj2 = S.autopsyKeys(S.autopsyOf({ player: 'Pascal Siakam', team: 'IND', market: 'Points', line: '19.5', pick: 'over', projection: 22, range_low: 15, range_high: 30, confidence: 64 }, recN, { playerBoxScores: [row('Pascal', 'Siakam', { min: '30:00', pts: '15' })], gameBoxScore: {}, stats: { injuries: [{ player: { firstName: 'Pascal', lastName: 'Siakam' }, status: 'Out' }] } }, g, 'nba') || []);
+      check('…an injury Real listed is his by name (an entry without an id is no injury of everyone\'s)', !inj.includes('INJURY') && inj2.includes('INJURY'), [inj, inj2]);
+      const mf = S.autopsyKeys(S.autopsyOf({ player: 'Pascal Siakam', team: 'IND', market: 'Points', line: '19.5', pick: 'over', projection: 22, range_low: 15, range_high: 30, confidence: 64 }, recN, { playerBoxScores: [row('Pascal', 'Siakam', { pts: '9' }, 7, { minutes: 19 })], gameBoxScore: {}, stats: {} }, g, 'nba') || []);
+      check('…minutes from the row\'s own minutes when its line has no MIN column (19 against 34: a minutes drop)', mf.includes('MINUTES'), mf);
+      const L = {}; L.autopsy = { n: 6, tags: { OFF: { n: 6, at: 1 } } };
+      check('…the learner\'s line when every miss was "the projection was off" says so (it was nothing)', /6 with none of the usual reasons — the projection itself was off/.test(S.autopsyLine(L) || ''), S.autopsyLine(L));
+      S.cur.data = { at: 5, sport: 'nba', names: recN.names, pred: { ...recN.pred, player_props: [], team_picks: [] } }; S.cur.sport = 'nba';
+      S.cur.liveBox = [row('Pascal', 'Siakam', { min: '21:10', pts: '11' })]; S.cur.liveTeamBox = []; S.cur.livePeriods = [];
+      S.cur.game = { status: 'inprogress', period: 3, awayTeamScore: 70, homeTeamScore: 72 };
+      const midH = String(S.missHtml({ player: 'Pascal Siakam', team: 'IND', market: 'Points', line: '9.5', pick: 'under', projection: 8, range_low: 4, range_high: 12, confidence: 66 }, true, S.cur.data, { done: 'lost' }));
+      check('…no "Missed" while the game is on (an Under passed mid-game has no margin, pace or minutes to read yet)', midH === '', midH.slice(0, 120));
+      check('…a carried earlier pick\'s safer line ("P1A") belongs to the reading it was picked in, as its main line', SRC.includes("if (/^[TP]\\d+A?$/.test(rf) && items[rf.replace(/A$/, '')]?.it?.own === 'carry') continue;"));
     }
   }
   done();

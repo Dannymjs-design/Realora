@@ -75,7 +75,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const fold = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = r.querySelector('.row[data-gen="1"]'); const bt = row && row.querySelector('.rkh'); if (!bt) return 'no fold'; bt.click(); return null; });
     await sleep(300);
     const txt = await p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, row = r.querySelector('.row[data-gen="1"]'); const k = row && row.querySelector('.rkf > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent.replace(/\s+/g, ' ') : '(closed)') : '(none)'; });
-    check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /From the projection/.test(txt) && !/panel's/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
+    const V152 = /function dataRisk\(/.test(require('fs').readFileSync(__dirname + '/../real-predictor.user.js', 'utf8')); // (1.52: a main risk from the line's own numbers, and the chance it doesn't happen — "where it comes from" is gone from the fold)
+    if (V152) check('…its fold opens with a click: the main risk from the line\'s own numbers (its range never under 0) and the chance it doesn\'t happen', fold === null && /(PLAYER|SCORING) PROJECTION/.test(txt) && !/panel's/.test(txt) && !/range -/.test(txt) && /that it doesn't happen/.test(txt), txt.slice(0, 140));
+    else check('…its fold opens with a click: where the line comes from (the projection, its range never under 0), no "that it doesn\'t happen" chance', fold === null && /From the projection/.test(txt) && !/panel's/.test(txt) && !/range -/.test(txt) && !/that it doesn't happen/.test(txt), txt.slice(0, 140));
   }
   { // the live lines tick with Real's clock between reads
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
