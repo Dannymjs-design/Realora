@@ -39,10 +39,13 @@
   const MODELS = {
     'claude-sonnet-5-5': { label: 'Sonnet 5.5 (recommended)', inUsd: 2, outUsd: 10, crUsd: 0.10 },
     'claude-haiku-5-5': { label: 'Haiku 5.5 (cheapest)', inUsd: 0.10, outUsd: 0.50, crUsd: 0.01, bigAt: 100000, bigIn: 0.50, bigOut: 2.50 }, // a prompt past 100k tokens is billed at the higher rate
-    'claude-opus-5-5': { label: 'Opus 5.5 (smartest, priciest)', inUsd: 4, outUsd: 20, crUsd: 0.20 },
+    'claude-opus-5-5': { label: 'Opus 5.5 (stronger, pricier)', inUsd: 4, outUsd: 20, crUsd: 0.20 },
+    // (1.58) Anthropic's most capable model: twice Opus 5.5's price, slower (a hard reading can take many minutes), and it needs an account
+    // with Anthropic's standard 30-day retention (a zero-retention account is refused — the error says so)
+    'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, pinned: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -951,7 +954,6 @@
   const isLive = g => !!g && !isEnded(g) && /progress|live|half|period|inning|quarter/i.test(g.status || '');
 
   const num = v => (v === null || v === undefined || v === '' ? null : +v);
-  const fmtOdds = o => (o === null || o === undefined ? '' : (+o > 0 ? '+' + +o : String(+o)));
   const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const textOfNodes = nodes => (nodes || []).map(n => (n.text ? n.text : n.children ? textOfNodes(n.children) : '')).join(' ');
   const pname = p => (p ? (p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.label || '') : '');
@@ -971,7 +973,7 @@
   const DEEP_LEAD = 90 * 60e3;
   const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 350 };
   const DEEP_TIMEOUT = 30 * 60000; // a deep reading's Claude calls: 30 minutes each (a standard one's: 8)
-  const DEEP_COST = { 'claude-sonnet-5-5': 1.2, 'claude-opus-5-5': 2.4, 'claude-haiku-5-5': 0.1 }; // what the budget gate counts a deep reading at ($)
+  const DEEP_COST = { 'claude-sonnet-5-5': 1.2, 'claude-opus-5-5': 2.4, 'claude-haiku-5-5': 0.1, 'claude-fable-5-2': 4.8 }; // what the budget gate counts a deep reading at ($)
   /* (1.28 final) Spend held: a deep reading admitted whose Claude calls are still out — spendHeld { id: { usd, at } }, shared by the tabs
    * (id: the tab and the run — TAB_ID:fg:N for the panel's, TAB_ID:bg for the background's). Today's spend grows only as each call comes
    * back, so the budget gates (readPlan, bgGate, a deep reading's extra calls) count the other readings' holds beside it: a deep reading
@@ -8359,7 +8361,6 @@ Answer with the JSON object described by the response format.`;
   }
   /** The set bits of a 32-bit word. */
   const popcount32 = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return Math.imul((x + (x >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24; };
-  const Z75 = 0.674;
   // Expected value implied by "c% to clear `line`" on the over side, given spread sd
   const center = (line, c, sd, overSide) => line + (overSide ? 1 : -1) * zOf(Math.min(0.75, Math.max(0.5, c / 100))) * sd;
   function safer(main, mu, sd, overSide, T) { // a half-point line ~75% that's strictly safer than the main line
@@ -8624,10 +8625,17 @@ Answer with the JSON object described by the response format.`;
   const CAL_BANDS = ['50-54', '55-59', '60-64', '65-69', '70-74', '75-79', '80-84', '85-89', '90+'];
   const BAND_MID = { '50-54': 52, '55-59': 57, '60-64': 62, '65-69': 67, '70-74': 72, '75-79': 77, '80-84': 82, '85-89': 87, '90+': 93 };
   const CAL_MIN = 15;
+  /** (1.58) …and those picks must come from at least CAL_READS readings: fifteen picks can be three games' worth of evidence (one
+   *  low-scoring game taken five ways is five picks that win or lose together — 1.39's same call). A band keeps `g`, the readings that
+   *  put a pick in it (faded like its picks); a band from before 1.58 has none and is read as one reading per CAL_PER_READ picks, so every
+   *  band that corrected before still does. */
+  const CAL_READS = 6, CAL_PER_READ = 2.5;
+  const bandReads = b => (b && Number.isFinite(+b.g) ? +b.g : b ? (+b.n || 0) / CAL_PER_READ : 0);
+  const bandOk = b => !!b && b.n >= CAL_MIN && bandReads(b) >= CAL_READS - 1e-9;
   /** One band's correction: { by: points to add, at: the average confidence of the picks behind it } — or null under 15 picks. */
   function bandShift(table, own, k) {
-    const b = own && own[k] && own[k].n >= CAL_MIN ? own[k] : table && table[k];
-    if (!b || b.n < CAL_MIN) return null;
+    const b = own && bandOk(own[k]) ? own[k] : table && table[k];
+    if (!bandOk(b)) return null;
     const said = b.sum ? b.sum / b.n : BAND_MID[k], hit = (100 * b.hit) / b.n;
     return { at: said, by: Math.max(-12, Math.min(12, ((hit - said) * b.n) / (b.n + 30))) };
   }
@@ -9601,7 +9609,7 @@ Answer with the JSON object described by the response format.`;
   const inputCostEst = (body, model) => { const m = MODELS[model] || MODELS['claude-sonnet-5-5'], tok = JSON.stringify(body || {}).length / 3.5; return (tok * (m.bigAt && tok > m.bigAt ? m.bigIn : m.inUsd)) / 1e6; };
   /** (1.28) The highest effort a deep reading asks of a model: its reading step's xhigh is high on Haiku (the docs list xhigh for Haiku 5.5
    *  too; high is the choice made for it). Sonnet 5.5 and Opus 5.5 take xhigh. */
-  const EFFORT_TOP = { 'claude-haiku-5-5': 'high' };
+  const EFFORT_TOP = { 'claude-haiku-5-5': 'high', 'claude-fable-5-2': 'high' }; // (1.58: Fable 5.2 — Anthropic's guidance is to start at high: above it the gains are uneven and the turns much longer)
   const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'max'];
   const effortFor = (model, lvl) => { const top = EFFORT_TOP[model]; return top && EFFORT_ORDER.indexOf(lvl) > EFFORT_ORDER.indexOf(top) ? top : lvl; };
   const CLAUDE_RETRY = new Set([429, 500, 502, 503, 504, 529]); // (overloaded, rate-limited, Anthropic's own errors — never a 400 / 401 / 403 / 404 / 413)
@@ -10523,17 +10531,19 @@ Answer with the JSON object described by the response format.`;
   }
   /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market — and (1.28, `kd` 'pre' /
    *  'live') the band for its kind of reading, `L.calibKind`, which calibrate uses for a band with 15+ picks of that kind. */
-  function calibNote(L, x, won, kd = null) {
+  function calibNote(L, x, won, kd = null, seen = null) {
     if (!Number.isFinite(x.conf) || x.conf < 50) return;
     if (x.it?.own === 'carry') return; // (1.30: a carried earlier pick — counted where it was picked)
     if (x.it?.own === 'winner' && !x.isAlt) return; // (1.28: a who-wins pick the panel made from the reading's winner — the winner is counted as itself already; only its safer line counts here)
-    const k = calibBucket(x.conf), add = table => { const b = (table[k] ||= { n: 0, hit: 0, sum: 0 }); b.n++; b.sum = (b.sum || 0) + x.conf; if (won) b.hit++; };
+    const k = calibBucket(x.conf), add = table => { const b = (table[k] ||= { n: 0, hit: 0, sum: 0, g: 0 });
+      if (seen && !seen.has(b)) { seen.add(b); b.g = bandReads(b) + 1; } // (1.58: `seen` — the bands this reading already counted in; a band from before 1.58 starts from its estimate)
+      b.n++; b.sum = (b.sum || 0) + x.conf; if (won) b.hit++; };
     if (x.script) { add((L.calibScript ||= {})); return; }
     add((L.calib ||= {})); add(((L.calibBy ||= {})[x.base] ||= {}));
     if (kd === 'pre' || kd === 'live') add(((L.calibKind ||= {})[kd] ||= {}));
   }
   /** Older results fade a little with each newly graded game, so the check follows how the picks are doing lately. */
-  const fadeTable = (table, f = 0.99) => { for (const b of Object.values(table || {})) { b.n *= f; b.hit *= f; if (b.sum) b.sum *= f; } };
+  const fadeTable = (table, f = 0.99) => { for (const b of Object.values(table || {})) { b.n *= f; b.hit *= f; if (b.sum) b.sum *= f; if (b.g) b.g *= f; } };
   const calibFade = L => { for (const table of [L.calib || {}, L.calibScript || {}, ...Object.values(L.calibBy || {})]) fadeTable(table); };
   /** (1.28) A kind's own table fades with each graded reading of that kind only — pre-game evidence no longer fades three times as fast
    *  as in-game evidence because a game gives up to three in-game readings. */
@@ -10541,7 +10551,7 @@ Answer with the JSON object described by the response format.`;
   /** (1.28) The table calibrate reads for a kind of reading: each band from that kind's own picks once it has 15+ of them, else the pooled
    *  band as before (so a band switches over by itself as its picks come in). */
   const kindTable = (L, kd) => { const own = (kd && L.calibKind?.[kd]) || {}, pooled = L.calib || {}; if (!Object.keys(own).length) return pooled;
-    return Object.fromEntries([...new Set([...Object.keys(pooled), ...Object.keys(own)])].map(b => [b, own[b]?.n >= CAL_MIN ? own[b] : pooled[b]]).filter(([, v]) => v)); };
+    return Object.fromEntries([...new Set([...Object.keys(pooled), ...Object.keys(own)])].map(b => [b, bandOk(own[b]) ? own[b] : pooled[b]]).filter(([, v]) => v)); };
   /** Rebuilds a sport's confidence check from every graded reading still saved (oldest first), in the current bands. */
   function rebuildCalib(sport, L) {
     let keys = [];
@@ -10552,7 +10562,8 @@ Answer with the JSON object described by the response format.`;
     for (const r of recs) {
       calibFade(L);
       const items = refMap(r.pred);
-      for (const p of r.graded.picks) if (p.result === 'win' || p.result === 'loss') calibNote(L, gradedPick(items, p), p.result === 'win');
+      const seen = new Set(); // (1.58: one reading, one count a band)
+      for (const p of r.graded.picks) if (p.result === 'win' || p.result === 'loss') calibNote(L, gradedPick(items, p), p.result === 'win', null, seen);
     }
     return true;
   }
@@ -11358,6 +11369,7 @@ Answer with the JSON object described by the response format.`;
     const nearNotes = []; // (1.54 review: the second learner's 'near' notes — written once, with the review's key)
     const rowKey = (it, isAlt, kind) => { const list = kind === 'team' ? saved?.pred?.team_picks : saved?.pred?.player_props; return `${isAlt ? 'alt' : 'main'}:${(list || []).indexOf(it)}:${kind === 'team' ? 'T' : 'P'}`; };
     calibFade(L);
+    const calSeen = new Set(); // (1.58: each band counts this reading once — bandOk)
     for (const p of g.picks || []) {
       if (!['win', 'loss', 'push'].includes(p.result)) continue;
       if (p.disputed) continue; // (1.30: Real's final box and the review disagree — shown on the Results tab, left out of the record)
@@ -11374,7 +11386,8 @@ Answer with the JSON object described by the response format.`;
       r[p.result === 'win' ? 'w' : p.result === 'loss' ? 'l' : 'p']++;
       if (p.result === 'push') continue;
       const won = p.result === 'win';
-      calibNote(L, x, won, kd);
+      if (Number.isFinite(x.conf) && x.conf >= 50) { r.s = (+r.s || 0) + x.conf; r.sn = (+r.sn || 0) + 1; } // (1.58: what this market's picks said, for 📈)
+      calibNote(L, x, won, kd, calSeen);
       // what the panel actually showed: main lines at the bar or above, and safer lines that stood in for a coin flip
       const wasShown = it ? (ref.kind === 'team' || ref.kind === 'prop') && onPanel.has(rowKey(it, isAlt, ref.kind)) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
       if (wasShown) { won ? shown.wins++ : shown.losses++; L.shown.w += won ? 1 : 0; L.shown.l += won ? 0 : 1; }
@@ -11636,7 +11649,7 @@ Answer with the JSON object described by the response format.`;
     { const ch = chatLine(L); if (ch) out.push(`What the game's chat saw: ${ch}. In-game, read LIVE CHAT for these — eyewitness reports only (who is hurt, benched, in foul trouble, sent off), never its predictions.`); }
     { const cl = crowdLine(L); if (cl) out.push(`Real's crowd on its polls (graded games — the side the crowd backed): ${cl}. A lopsided crowd is no lock: answer polls from your own numbers, never the crowd's.`); }
     const bands = CAL_BANDS.filter(b => L.calib[b]?.n >= 1);
-    const auto = settings.learn ? bands.filter(b => L.calib[b].n >= CAL_MIN) : [];
+    const auto = settings.learn ? bands.filter(b => bandOk(L.calib[b])) : [];
     const cal = bands.filter(b => !auto.includes(b)).map(b => `rated ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (n=${Math.round(L.calib[b].n)})`);
     if (cal.length) out.push('Calibration: ' + cal.join('; '));
     if (auto.length) out.push(`Confidence bands ${auto.join(', ')}%: the panel corrects these automatically from your graded results — give your honest, uncorrected probability and don't shade it yourself.`);
@@ -16229,7 +16242,6 @@ Answer with the JSON object described by the response format.`;
     if (!Number.isFinite(L)) return `${name}: the line misses — the reading gives it ${shownConf({ ...t, promoted: false })}%`;
     return `${name}: it ends ${dir === 'over' ? `${L} or under` : `past ${L}`}${what === 'score' ? ` — ${RISK_TEAM_WHY[dir]}` : ''}${proj != null ? ` (the reading has ${proj}${lo != null && hi != null ? `, range ${lo}–${hi}` : ''})` : ''}`;
   }
-  const esc0 = x => String(x ?? '');
   /** The risk a card shows: Claude's, else its own numbers' (a team pick of a reading before 1.22 keeps its own case against). → { own,
    *  txt, r0 (the chance it doesn't happen at the main line, 1–99), data } */
   function riskOf(t, rec) {
@@ -16893,7 +16905,7 @@ Answer with the JSON object described by the response format.`;
   const alsoTxt = (t, plan) => { const l = plan?.also?.get(t); return l && l.length ? `<div class="why dim">Also picked earlier: ${esc(l.join(', '))}</div>` : ''; };
   /** 1.28 — the panel's own lines on the Team picks and Props tabs (genLines): drawn by teamRow / propRow themselves, marked as the panel's,
    *  after Claude's cards — the strongest first, 12 team lines / 20 props, then "and N more" opening in place (view.genAll). */
-  const GEN_BADGE = '', GEN_SHOW = { team: 12, props: 20 };
+  const GEN_BADGE = '';
   /** 1.29 final review — the panel's own lines as they are offered, given held(t, alt): whether the score settled that line (its main line,
    *  or alt: its safer line) while the reading was being made, and the mark still holds (readSettled's marks — rsLine on screen, the final
    *  box in gradeGen): such a safer line is taken off, and a row whose shown line is such a line is left out (a hidden main line under an
@@ -17065,7 +17077,7 @@ Answer with the JSON object described by the response format.`;
     return rows.map(t => ({ t, ref: refOf(t) }));
   }
   /** The Pre-game view's cards (ask 17 and 10): Claude's picks and the panel's own lines as one list, no label between them, in groups,
-   *  the strongest first in each; every line (1.51 — GEN_SHOW no longer cuts them), the lines that rarely miss in their own section under them. */
+   *  the strongest first in each; every line (1.51 — nothing cuts them), the lines that rarely miss in their own section under them. */
   function cardsHtml(r, isProp, rows, plan, from) {
     const sport = r?.sport || cur.sport, gv = genRows(r, isProp); // (1.51 — the user: "remove the show fewer / more at the bottom, show everything": every line, no "and N more")
     const items = [...rows.map((t, i) => ({ t, ref: sgpRefOf(t, r, from), gen: false, i })), ...gv.map((x, i) => ({ ...x, gen: true, i: 1000 + i }))];
@@ -21281,6 +21293,11 @@ Answer with the JSON object described by the response format.`;
     for (const k of ks.sort()) { const r = gvTry(k); if (r.ok && isRec(r.v)) learn[k.slice(6)] = r.v; }
     return JSON.stringify({ realPredictorLearner: 1, ver: VER, at: new Date().toISOString(), learn });
   }
+  /** (1.58) A market's row in 📈 is green when its picks came in about as often as they said (within 3 points of their average confidence,
+   *  from 5 picks with one on record), else — a record from before 1.58 — when it won more than it lost. It used to be 52.4%: a sportsbook's
+   *  −110 break-even, a price in a panel that reads none. */
+  const recSaid = r => (+r?.sn >= 5 ? +r.s / +r.sn : null);
+  const recTone = r => { const hit = pct(r.w, r.w + r.l), said = recSaid(r); return hit >= (said != null ? said - 3 : 50) ? 'over' : 'under'; };
   function recordHtml() {
     let sports = [];
     try { sports = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => k.slice(6)); } catch { /* ignore */ }
@@ -21301,7 +21318,7 @@ Answer with the JSON object described by the response format.`;
       const sShifts = CAL_BANDS.map(b => [b, calShift(L.calibScript, BAND_MID[b])]).filter(([, d]) => Math.round(d));
       const scal = CAL_BANDS.filter(b => L.calibScript?.[b]?.n);
       // a kind of market with 15+ graded picks in a band of its own gets its own correction there
-      const ownShifts = Object.entries(L.calibBy || {}).flatMap(([c, tb]) => CAL_BANDS.filter(b => tb[b]?.n >= CAL_MIN).map(b => [c, b, byKind(BAND_MID[b], tb)])).filter(([, , d]) => d);
+      const ownShifts = Object.entries(L.calibBy || {}).flatMap(([c, tb]) => CAL_BANDS.filter(b => bandOk(tb[b])).map(b => [c, b, byKind(BAND_MID[b], tb)])).filter(([, , d]) => d);
       const old70 = L.calibOld?.['70+'];
       const sdNow = learnedSd(sp, 'tot', 1, L), sdPrior = TOTAL_SD[sp];
       const learnedBits = [
@@ -21320,7 +21337,7 @@ Answer with the JSON object described by the response format.`;
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
       ].join('');
       return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
-        <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${pct(r.w, r.w + r.l) >= 52.4 ? 'over' : 'under'}"><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
+        <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${recTone(r)}"${recSaid(r) != null ? ` title="its picks said ${Math.round(recSaid(r))}% on average (${Math.round(r.sn)} of them)"` : ''}><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
         ${learnedBits}
         ${cal.length ? `<div class="why" style="margin-top:6px">Confidence check: ${cal.map(b => `said ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (${Math.round(L.calib[b].n)})`).join(' · ')}</div>` : ''}
         ${(t => (t ? `<div class="why">${esc(t)}</div>` : ''))(kindCalTxt(L))}
@@ -21350,7 +21367,7 @@ Answer with the JSON object described by the response format.`;
   function kindCalTxt(L) {
     const K = L.calibKind || {}, P = L.calib || {}, one = (kd, name) => {
       const T = K[kd] || {}, n = Math.round(Object.values(T).reduce((a, b) => a + (+b.n || 0), 0)); if (!n) return '';
-      const own = CAL_BANDS.filter(b => T[b]?.n >= CAL_MIN);
+      const own = CAL_BANDS.filter(b => bandOk(T[b]));
       return `${name} picks ${n}: ${own.length ? own.map(b => `${b}% hit ${pct(T[b].hit, T[b].n)}%${P[b]?.n ? ` (all picks ${pct(P[b].hit, P[b].n)}%)` : ''}`).join(', ') : `no band has ${CAL_MIN} of them yet`}`;
     };
     const parts = [one('pre', 'Pre-game'), one('live', 'In-game')].filter(Boolean);
@@ -21455,9 +21472,6 @@ Answer with the JSON object described by the response format.`;
       return `<div class="stg${done ? ' done' : on ? ' on' : ''}">${done ? '✓' : on ? '●' : '○'} ${esc(STAGE_TXT[k] + more)}${t}${n}${busy}${got}</div>`;
     }).join('') + '</div>';
   }
-  /** The background may finish a deep reading you leave while it gathers: bgLeave's own gate (games starting together or learning mode
-   *  on, automatic readings on, the key, and the budget the background may spend — bgShare's share), read fresh at each draw. */
-  const bgCanFinish = () => { try { return bgGate('left', { sign: false, held: false }) === ''; } catch { return false; } }; // (1.28 final, round 2: as bgLeave — the reading's own hold never counts against it)
   /** How long until the game starts, from its start (st.tip — never frozen at the plan's lead), patched in place by deepTick ([data-until]). */
   const untilHtml = st => (st.tip ? `<span data-until="${+st.tip}">${esc(leadTxt(st.tip - Date.now()))}</span>` : esc(leadTxt(st.lead)));
   /** The wait body of a deep pre-game reading made with nothing on screen yet. */

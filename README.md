@@ -23,7 +23,8 @@ script, not in the file.
 - Real is read-only: GET requests only, spaced out. It never posts, votes, comments, checks in or touches predictions.
 - Your API key is only ever sent to Anthropic.
 - Edge (optional): with an Edge key set in ⚙, each football, basketball, hockey, baseball and soccer reading's summary (the teams, the
-  projected score, who wins and how likely, when it was read, and the panel's own record for winners, totals and spreads) goes to your
+  projected score, who wins and how likely, when it was read, the panel's own record for its winner calls and its typical miss on the
+  score) goes to your
   own Edge app, which shows it beside a matching Kalshi position on its Auto exits card. Nothing else goes there: not Real's sign-in, not
   your API key. Without a key nothing is sent.
 - The reading is made without odds or prices; Real's lines (numbers only) are used afterwards, as targets for the picks.
@@ -46,6 +47,7 @@ runs the plain-Node tests (nothing to install). `node tests/run_all.js` also run
 ## More
 
 - `CLAUDE.md`: how the script is laid out, the rules it keeps, what was learned about Real's data, how to test.
-- `READINGS.md` / `READINGS.html`: every reading and which projections it feeds, per sport.
+- `READINGS.md` / `READINGS.html`: every reading and which projections it feeds, per sport (the page is built from the `.md`:
+  `node tools/readings_html.js`).
 - `REAL-DATA.md`: every Real endpoint and field found, and which ones the script reads.
 - `tools/`: capture real responses from Real's web app (`crawl.js`) and replay any sport end to end against them (`replay.js`).
