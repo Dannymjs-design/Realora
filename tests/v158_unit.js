@@ -239,5 +239,43 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('a drop is only called on enough picks and beyond chance: 12-8 after 140-60 is not one, 9-11 after 140-60 is; 7 points lower on thousands is not (under 8 points)', S0.scWorse(mk(12, 8), mk(140, 60)) === null && !!S0.scWorse(mk(9, 11), mk(140, 60)) && S0.scWorse(mk(630, 370), mk(700, 300)) === null && S0.scWorse(mk(5, 10), mk(140, 60)) === null, [S0.scWorse(mk(12, 8), mk(140, 60)), S0.scWorse(mk(9, 11), mk(140, 60))]);
     check('the scorecard is numbers only — no pick, no player, no game', !/[A-Za-z]{4,}/.test(JSON.stringify(store.scard).replace(/"pred:[a-z]+:\d+"/g, '').replace(/"(nba|nhl|add)"/g, '')), JSON.stringify(store.scard).slice(0, 200));
   }
+  // ── §5 the evidence meter ─────────────────────────────────────────────────────────────────────────────────────────────────
+  { const store = { settings: { minConf: 60 } };
+    const S = L0(['evOf', 'evLearn', 'evLevel', 'evFoot', 'evNote', 'evLine', 'updateLearn', 'getLearn', 'cur', 'EV_NEED', 'EV_THIN'], store);
+    const base = Array.from({ length: 20 }, (_, i) => `SECTION ${String.fromCharCode(65 + i)}`), sometimes = ['WEATHER', 'RARE ONE'];
+    check('no profile yet: a reading gets no evidence figure (nothing to measure against)', S.evOf('nba', 'pre', base, 300000) === null);
+    for (let i = 0; i < 5; i++) S.evLearn('nba', 'pre', [...base, ...(i % 2 ? sometimes : [])], 300000);
+    check(`…nor from fewer than ${S.EV_NEED} readings`, S.evOf('nba', 'pre', base, 300000) === null, store['ev:nba']);
+    for (let i = 0; i < 6; i++) S.evLearn('nba', 'pre', [...base, ...(i === 0 ? sometimes : [])], 300000);
+    const full = S.evOf('nba', 'pre', base, 310000);
+    check('a reading with every usual section: 100% — a section that is only sometimes there is not "usual"', full && full.p === 100 && full.u === 20 && full.m.length === 0 && full.c === 103, full);
+    const thin = S.evOf('nba', 'pre', base.slice(0, 13), 180000);
+    check('one that came without seven of its twenty: 65%, the missing ones named, its briefing 60% of the usual size', thin && thin.p === 65 && thin.m.length === 7 && thin.m.includes('SECTION T') && thin.c === 60, thin);
+    check('pre-game and in-game readings are measured apart (no in-game profile yet)', S.evOf('nba', 'live', base, 300000) === null);
+    check('the levels: 95+ all, 80–94 most, under 80 thin', S.evLevel(100) === 'full' && S.evLevel(95) === 'full' && S.evLevel(94) === 'most' && S.evLevel(80) === 'most' && S.evLevel(79) === 'thin');
+    // a section added in a new version becomes usual within a few readings; a retired one stops being missed
+    for (let i = 0; i < 8; i++) S.evLearn('nba', 'pre', [...base.slice(1), 'NEW SECTION'], 300000);
+    const later = S.evOf('nba', 'pre', [...base.slice(1), 'NEW SECTION'], 300000);
+    check('a section a version retired stops being missed within a few readings (and a new one is not yet "usual": no reading is marked down for lacking it)', later && later.p === 100 && later.u === 19 && !later.m.includes('SECTION A') && S.evOf('nba', 'pre', base.slice(1), 300000).p === 100, later);
+    for (let i = 0; i < 20; i++) S.evLearn('nba', 'pre', [...base.slice(1), 'NEW SECTION'], 300000);
+    check('…the new one is usual once it has been there a few weeks of readings: a reading without it is then one short', (x => x && x.u === 20 && x.p === 95 && x.m.join() === 'NEW SECTION')(S.evOf('nba', 'pre', base.slice(1), 300000)), S.evOf('nba', 'pre', base.slice(1), 300000));
+    check('the profile is section names and counts only — and stays small', Object.keys(store['ev:nba'].pre.s).length <= 30 && JSON.stringify(store['ev:nba']).length < 2000, JSON.stringify(store['ev:nba']).length);
+    // what the panel says
+    const rThin = { sport: 'nba', kind: 'pre', live: null, ev: thin, at: now }, rFull = { sport: 'nba', kind: 'pre', live: null, ev: full, at: now };
+    S.cur.phase = 'done';
+    const note = strip(S.evNote(rThin));
+    check('a thin reading says so on top, names what Real didn\'t give it, and offers Read again', /This reading had less to go on than usual — 65% of the 20 sections a pre-game reading of this sport usually has\. Real didn't give it: section [a-z], .* and 1 more\./.test(note) && /data-act="refresh"/.test(S.evNote(rThin)) && !odd(note), note);
+    check('…a full one says nothing on top; both carry the figure at the foot (with what was missing in its title)', S.evNote(rFull) === '' && /evidence 100%/.test(strip(S.evFoot(rFull))) && /class="under">evidence 65%/.test(S.evFoot(rThin)) && /missing: section/.test(S.evFoot(rThin)) && S.evFoot({ sport: 'nba' }) === '');
+    check('…no Read again on an in-game reading or one whose game is over; nothing once reviewed', !/data-act/.test(S.evNote({ ...rThin, live: { period: 2 } })) && !/data-act/.test(S.evNote({ ...rThin, ended: true })) && S.evNote({ ...rThin, graded: { at: 1 } }) === '');
+    // the learner's record by level
+    const sv = (ev, id) => ({ at: now - 5 * 3600000, ver: 'test', kind: 'pre', sport: 'nba', bar: 60, live: null, ev, names: { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] }, pred: { team_picks: [{ market: 'Total', pick: 'Over 210.5', confidence: 70, team: 'game', counts: 'score' }], player_props: [] } });
+    const g = won => ({ picks: [{ ref: 'W', type: 'winner', result: won ? 'win' : 'loss', confidence: 60 }, { ref: 'T1', type: 'team', result: won ? 'win' : 'loss', confidence: 70 }], projections: [], misses: [] });
+    for (let i = 0; i < 6; i++) S.updateLearn('nba', 'pre', g(i < 5), sv(full), `pred:nba:${500 + i}`, now - i);
+    for (let i = 0; i < 6; i++) S.updateLearn('nba', 'pre', g(i < 2), sv(thin), `pred:nba:${600 + i}`, now - 10 - i);
+    const B = S.getLearn('nba').byEv;
+    check('the learner keeps how readings did by level: winner calls and the picks shown', B && B.full.n === 6 && B.full.ww === 5 && B.full.wl === 1 && B.full.sw === 5 && B.full.sl === 1 && B.thin.n === 6 && B.thin.ww === 2 && B.thin.sw === 2 && B.thin.sl === 4, B);
+    check('…and 📈 says it once two levels have five readings each', /Readings with all their usual material \(6\): picks shown 5-1 \(83%\), winner right 5 of 6 · with under 80% \(6\): picks shown 2-4 \(33%\), winner right 2 of 6/.test(S.evLine(S.getLearn('nba'))), S.evLine(S.getLearn('nba')));
+    check('a reading is measured before it joins the profile, and both ride the reading\'s own save', /const ev = evOf\(sport, liveG \? 'live' : 'pre', out\.sections, briefing\.length\); if \(ev\) out\.ev = ev; evLearn\(/.test(SRC));
+  }
   done();
 })();

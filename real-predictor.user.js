@@ -11411,6 +11411,10 @@ Answer with the JSON object described by the response format.`;
       if (sc && !sc.live && Number.isFinite(+sc.eTot)) { m.tn++; m.tot += Math.abs(+sc.eTot); }
       m.sw += shown.wins; m.sl += shown.losses;
     }
+    if (saved && saved.ev && Number.isFinite(+saved.ev.p)) { // (1.58: how readings did by how much of their usual material they had — a record only)
+      const m = ((L.byEv ||= {})[evLevel(+saved.ev.p)] ||= { n: 0, sw: 0, sl: 0, ww: 0, wl: 0 }); m.n++; m.sw += shown.wins; m.sl += shown.losses;
+      const wp = kind === 'pre' && !saved.live ? (g.picks || []).find(p => p && p.type === 'winner' && (p.result === 'win' || p.result === 'loss')) : null; if (wp) { if (wp.result === 'win') m.ww++; else m.wl++; }
+    }
     if (g.rangeHits) for (const k of ['n', 'in', 'below', 'above']) L.range[k] = (L.range[k] || 0) + (g.rangeHits[k] || 0);
     if (g.mixErr) { const mx = ((L.mix ||= {})[g.mixErr.live ? 'live' : 'pre'] ||= { n: 0, c: 0, m: 0 }), w = 1 / Math.max(0.03, g.mixErr.frac || 1); mx.n++; mx.c += g.mixErr.c * g.mixErr.c * w; mx.m += g.mixErr.m * g.mixErr.m * w; }
     for (const x of g.projections || []) {
@@ -11848,6 +11852,52 @@ Answer with the JSON object described by the response format.`;
   }
   const learnWalkSoon = () => { if (!LW.keys) LW.day = ''; };
   const LW_SLICE = 120;
+  /* 1.58 — the evidence meter. Every reading keeps the names of the sections its briefing had (`sections`, since 1.22). Real doesn't
+   * always answer in full — a team page that failed, a league with no play-by-play, a signed-in endpoint refused — and a reading made
+   * from two thirds of its usual material looked exactly like any other. Each sport keeps what its briefings usually hold
+   * (`ev:{sport}`: for pre-game and in-game readings apart, how often each section has been there lately — names of sections and
+   * counts, fading so a section added last week is "usual" soon and one retired stops being missed). A new reading is measured against
+   * it BEFORE it is added (evOf → `ev` on the reading: the share of its usual sections it had, which were missing, its briefing's
+   * size against the usual): shown at the foot of every reading, and as a notice on top when it had clearly less than usual
+   * (EV_THIN). The learner keeps how readings did by that level (L.byEv, a record only — nothing is corrected by it), so 📈 can say
+   * whether thin readings are in fact worse. No request, no Claude call. */
+  const EV_FADE = 0.94, EV_USUAL = 0.75, EV_NEED = 6, EV_THIN = 80, EV_FULL = 95, EV_KEYS = 220;
+  const evKey = sport => `ev:${sport}`;
+  const evLevel = pctNow => (pctNow >= EV_FULL ? 'full' : pctNow >= EV_THIN ? 'most' : 'thin');
+  /** What this reading had of the sport's usual material → { p, u, m: [missing], c } or null (no profile yet). */
+  function evOf(sport, kind, sections, chars) {
+    const P = (gv(evKey(sport), null) || {})[kind === 'pre' ? 'pre' : 'live']; if (!P || !(P.n >= EV_NEED) || !Array.isArray(sections) || !sections.length) return null;
+    const have = new Set(sections), usual = Object.entries(P.s || {}).filter(([, w]) => w / P.n >= EV_USUAL).sort((a, b) => b[1] - a[1]); if (usual.length < 5) return null;
+    const missing = usual.filter(([k]) => !have.has(k)).map(([k]) => k);
+    return { p: Math.round(100 * (usual.length - missing.length) / usual.length), u: usual.length, m: missing.slice(0, 12), ...(missing.length > 12 ? { mm: missing.length } : {}), ...(P.c > 0 && chars > 0 ? { c: Math.round(100 * chars / P.c) } : {}) };
+  }
+  /** The reading joins the sport's profile (after it was measured). */
+  function evLearn(sport, kind, sections, chars) {
+    if (!Array.isArray(sections) || sections.length < 5) return; // (a briefing with next to nothing is not what "usual" is made of)
+    const all = gv(evKey(sport), null) || {}, kd = kind === 'pre' ? 'pre' : 'live', P = (all[kd] ||= { n: 0, s: {}, c: 0 });
+    for (const k of Object.keys(P.s)) P.s[k] *= EV_FADE;
+    P.n = P.n * EV_FADE + 1; for (const k of new Set(sections)) P.s[k] = (+P.s[k] || 0) + 1;
+    if (chars > 0) P.c = P.c > 0 ? P.c + (chars - P.c) / Math.min(20, Math.max(1, Math.round(P.n))) : chars;
+    const ent = Object.entries(P.s).filter(([, w]) => w >= 0.05); P.s = Object.fromEntries((ent.length > EV_KEYS ? ent.sort((a, b) => b[1] - a[1]).slice(0, EV_KEYS) : ent).map(([k, w]) => [k, +w.toFixed(3)]));
+    P.n = +P.n.toFixed(3); P.c = Math.round(P.c); gs(evKey(sport), all);
+  }
+  const evName = k => String(k || '').toLowerCase().replace(/\bteam\b/g, 'the side').replace(/\bplayer\b/g, 'the player');
+  const evList = ev => `${(ev.m || []).slice(0, 6).map(evName).join(', ')}${(ev.mm || (ev.m || []).length) > 6 ? ` and ${(ev.mm || ev.m.length) - 6} more` : ''}`;
+  /** The foot line's words: "evidence 96%". */
+  function evFoot(r) { const ev = r && r.ev; return ev && Number.isFinite(+ev.p) ? ` · <span title="${esc(`This reading's briefing had ${ev.p}% of the ${ev.u} sections a ${r.live ? 'in-game' : 'pre-game'} ${String(r.sport || '').toUpperCase()} reading usually has${(ev.m || []).length ? ` — missing: ${evList(ev)}` : ''}${ev.c ? ` · its size: ${ev.c}% of the usual` : ''}`)}"${+ev.p < EV_THIN ? ' class="under"' : ''}>evidence ${esc(ev.p)}%</span>` : ''; }
+  /** The notice on top of a reading that had clearly less to go on than usual. */
+  function evNote(r) {
+    try { const ev = r && r.ev; if (!ev || !(+ev.p < EV_THIN) || r.graded) return '';
+      return `<div class="warn note evn"><b>This reading had less to go on than usual</b> — ${esc(ev.p)}% of the ${esc(ev.u)} sections a ${r.live ? 'in-game' : 'pre-game'} reading of this sport usually has. <span class="dim">Real didn't give it: ${esc(evList(ev))}.</span>${r.live || r.ended || cur.phase === 'busy' ? '' : ' <button class="btn" data-act="refresh" title="Claude reads the game again in full — Real may answer in full this time">Read again</button>'}</div>`; } catch { return ''; }
+  }
+  /** 📈's line: how readings did by how much they had to go on. */
+  function evLine(L) {
+    const B = L && L.byEv; if (!B) return '';
+    const one = (m, name) => (m && m.n >= 5 ? `${name} (${m.n}): ` + ([m.sw + m.sl ? `picks shown ${m.sw}-${m.sl} (${pct(m.sw, m.sw + m.sl)}%)` : '', m.ww + m.wl ? `winner right ${m.ww} of ${m.ww + m.wl}` : ''].filter(Boolean).join(', ') || 'nothing graded yet') : '');
+    const parts = [one(B.full, 'Readings with all their usual material'), one(B.most, 'with most of it'), one(B.thin, `with under ${EV_THIN}%`)].filter(Boolean);
+    return parts.length >= 2 ? parts.join(' · ') : '';
+  }
+
   /* 1.58 — the scorecard over time. 📈 showed one lifetime record a sport; nothing said whether last week, or the version installed
    * yesterday, did better or worse than before — and this script has shipped several versions a day. Every reviewed reading already
    * keeps its version (`ver`), its start and what the panel showed of it (`graded.shown`), so the scorecard is DERIVED from the saved
@@ -21344,7 +21394,7 @@ Answer with the JSON object described by the response format.`;
       body = `<div class="sec">Key factors</div><div class="panel"><ul>${(p.key_factors || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div><div class="sec">Risks</div><div class="panel"><ul>${(p.risks || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div>`;
     }
     try { if ((view.tab === 'team' || view.tab === 'props') && !findQ) body = watchesHtml(view.tab === 'props') + body; } catch (e) { noteOnce('The line watcher could not be drawn', String(e && e.message || e)); } // (1.54)
-    const madeLine = `${r.deep ? `Deep pre-game reading${r.checks && r.checks.step === 'ran' ? ' · checked' : ''} · ` : ''}${r.auto === 'together' ? `Read with the ${esc(bgTime(+r.autoWith || Date.parse(r.start || '') || r.at))} games · ` : r.auto === 'learn' ? 'Read on its own (learning mode) · ' : r.auto === 'left' ? 'Finished in the background after you moved on · ' : r.auto === 'pick' ? 'Read for your games list · ' : ''}${r.live ? `Made ${twoSides ? `at ${esc(r.live.away)}-${esc(r.live.home)}` : 'in play'}${r.live.period ? ' ' + esc(partName(r.live.period, spR)) : ''}${r.live.clock && !/^(half|halftime|ht|end\b)/i.test(String(r.live.period || '')) ? ' ' + esc(r.live.clock) : ''} · ` : r.ended ? 'Made before the game · ' : ''}${ago(r.at)} · ${esc(MODELS[r.model]?.label.split(' (')[0] || r.model)} · ${r.cost != null ? '$' + r.cost.toFixed(3) : ''}${r.truncated ? ' · cut short' : ''} · ${r.ver ? 'made by v' + esc(r.ver) : 'made by an older version — press Refresh'}`;
+    const madeLine = `${r.deep ? `Deep pre-game reading${r.checks && r.checks.step === 'ran' ? ' · checked' : ''} · ` : ''}${r.auto === 'together' ? `Read with the ${esc(bgTime(+r.autoWith || Date.parse(r.start || '') || r.at))} games · ` : r.auto === 'learn' ? 'Read on its own (learning mode) · ' : r.auto === 'left' ? 'Finished in the background after you moved on · ' : r.auto === 'pick' ? 'Read for your games list · ' : ''}${r.live ? `Made ${twoSides ? `at ${esc(r.live.away)}-${esc(r.live.home)}` : 'in play'}${r.live.period ? ' ' + esc(partName(r.live.period, spR)) : ''}${r.live.clock && !/^(half|halftime|ht|end\b)/i.test(String(r.live.period || '')) ? ' ' + esc(r.live.clock) : ''} · ` : r.ended ? 'Made before the game · ' : ''}${ago(r.at)} · ${esc(MODELS[r.model]?.label.split(' (')[0] || r.model)} · ${r.cost != null ? '$' + r.cost.toFixed(3) : ''}${r.truncated ? ' · cut short' : ''} · ${r.ver ? 'made by v' + esc(r.ver) : 'made by an older version — press Refresh'}${evFoot(r)}`;
     const have = Object.keys(SLOT_KEYS).filter(sl => cur.preds[sl]).sort((x, y) => (cur.preds[x].at || 0) - (cur.preds[y].at || 0)), mine = Object.keys(SLOT_KEYS).find(sl => cur.preds[sl] === r);
     // (1.34) two views of a game that has started, in a tracked sport: Pre-game (that reading's cards, as read) and Live (one board for the
     // whole game — every reading's lines priced now); a game with only in-game readings has the board alone. Otherwise the readings one by one.
@@ -21386,7 +21436,7 @@ Answer with the JSON object described by the response format.`;
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
     const working = quiet ? '' : cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
-    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${newsNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
+    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${newsNote(r)}${evNote(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>
       ${body}
       <div class="foot"><span class="dim small">${madeLine}</span><span class="sp"></span>${holdBtn(r)}${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -21505,6 +21555,7 @@ Answer with the JSON object described by the response format.`;
       const learnedBits = [
         sh.w + sh.l ? `<div class="why" style="margin-top:6px"><b>Picks the panel showed: ${sh.w}-${sh.l} (${pct(sh.w, sh.w + sh.l)}%)</b></div>` : '',
         (bm => (bm ? `<div class="why">${esc(bm)}</div>` : ''))(byModeLine(L)),
+        (el => (el ? `<div class="why">${esc(el)}</div>` : ''))(evLine(L)),
         pre?.n ? `<div class="why">Score misses before the game (${pre.n}): total ${pre.totB / pre.n >= 0 ? '+' : ''}${(pre.totB / pre.n).toFixed(1)} avg, typical ±${Math.sqrt(pre.tot / pre.n).toFixed(1)} · margin typical ±${Math.sqrt(pre.mar / pre.n).toFixed(1)}${sdNow && sdPrior ? ` → safer total lines use ±${sdNow.toFixed(1)} (started at ±${sdPrior})` : ''}</div>` : '',
         ...['pre', 'live'].map(k => { const mx = L.mix?.[k]; return mx?.n ? `<div class="why">Totals ${k === 'pre' ? 'before tip' : 'in-game'} (${mx.n}): Claude's reading typical miss ±${Math.sqrt(mx.c / mx.n).toFixed(1)} · scoring model ±${Math.sqrt(mx.m / mx.n).toFixed(1)} → the shown total leans ${Math.round(100 * modelWeight(sp, k === 'live'))}% on the model</div>` : ''; }),
         liv?.n ? `<div class="why">In-game score misses: ${liv.n} graded (scaled to the time left when each was made)</div>` : '',
@@ -22335,6 +22386,7 @@ Answer with the JSON object described by the response format.`;
       if (o.plan && o.plan.deep) out.deep = true; // (1.28: a deep pre-game reading — readPlan; the learner keeps them apart, L.byMode)
       if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = newsSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
       if (opts.news) out.newsRead = 1; // (1.58: read again after late news)
+      try { const ev = evOf(sport, liveG ? 'live' : 'pre', out.sections, briefing.length); if (ev) out.ev = ev; evLearn(sport, liveG ? 'live' : 'pre', out.sections, briefing.length); } catch { /* no evidence figure for this reading */ } // (1.58: measured against the sport's usual, then added to it)
       if (res.checks) out.checks = res.checks; // (1.28: what tableCheck found, what the check step fixed, what is left)
       if (o.extra) Object.assign(out, o.extra); // (1.28: the background's auto / autoWith)
       if (gen) out.gen = gen; // (1.28: the panel's own lines — outside pred)
