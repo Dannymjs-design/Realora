@@ -71,8 +71,8 @@ const socFive = (box, o = {}) => { const deep = {}, metas = [];
       metas.push(metaRow(id, A, g % 2 === 0, 100, 95, g, 'nba')); }
     const players = [{ id: 103, teamId: A, firstName: 'P', lastName: 'Big', injuryStatus: 'Out' }, { id: 104, teamId: A, firstName: 'P', lastName: 'Fwd', injuryStatus: 'Out' }];
     const su = sec(asked(mkD('nba', { deep, metas, players })), 'SHORT-HANDED USAGE');
-    check('SHORT-HANDED USAGE (review): "— no game read in full with none of them out, too few…" (the first build said "only 4 game … with 2+ of its regulars out")',
-      /TONIGHT listed out: P Big \(Out\), P Fwd \(Out\) — no game read in full with none of them out, too few to show where their shots went/.test(su), su.slice(-300));
+    check('SHORT-HANDED USAGE (review): "— no game read in full with every regular on, too few…" (the first build said "only 4 game … with 2+ of its regulars out")',
+      /TONIGHT listed out: P Big \(Out\), P Fwd \(Out\) — no game read in full with every regular on, too few to show where their shots went/.test(su), su.slice(-300));
   }
   {
     // SECOND QUARTERS & BENCH UNITS live in overtime: "in overtime", never "51.0 of 48 min"
@@ -130,6 +130,38 @@ const socFive = (box, o = {}) => { const deep = {}, metas = [];
     const bR = ln.call(null, { subMinutes: { 509: { subOffMinute: "75'" } }, bench: [] }); // (booked 502 in all five, no red: the base)
     const red = (sec(asked(mkD('soccer', socFive({ subMinutes: { 509: { subOffMinute: "75'" } }, bench: [] }, { noBook: true, red: "80'" }))), 'BOOKED STARTERS & EARLY EXITS').match(/ATA \(last 5[^\n]*/) || [''])[0];
     check('…a red at 80\': "carded in 1 — off before 60\' in 0 (0%)" (no "1 sent off" inside the before-60\' bracket)', red === "ATA (last 5 read in full, 50 outfield starts): carded in 1 — off before 60' in 0 (0%) · not carded: off before 60' in 0 of 49 (0%)" && !!bR, red);
+  }
+  // ===================================================================== the second round
+  {
+    // SECOND QUARTERS & BENCH UNITS at "End 4th", 0:00 — still regulation: "48.0 of 48 min", never "in overtime"
+    const tlOf = (id, tid, home, mine, theirs, ago) => { const cm = [[0, 0]]; for (let k = 0; k < 16; k++) cm.push([cm[k][0] + mine[k], cm[k][1] + theirs[k]]);
+      const tl = cm.map(x => (home ? [x[1], x[0]] : [x[0], x[1]])); return { a: home ? 900 + id : tid, h: home ? tid : 900 + id, t: days(ago), lab: ['1st', '2nd', '3rd', '4th'], cum: [0, 4, 8, 12, 16].map(k => tl[k]), fin: tl[16], tl, fv: 1 }; };
+    const sums = {}, per = { [A]: [], [H]: [] };
+    for (let i = 1; i <= 8; i++) { sums[400 + i] = tlOf(400 + i, H, true, Array(16).fill(i % 2 ? 7 : 6), Array(16).fill(6), i); per[H].push(String(400 + i)); }
+    const rows = t => [0, 1, 2, 3, 4, 5, 6].map(k => ({ teamId: t, playerId: t * 100 + k, player: { id: t * 100 + k, firstName: 'L', lastName: String(k) }, started: k < 5 ? 1 : 0, statValues: sv({ min: 14, pts: k < 5 ? 6 : 4 }) }));
+    const d = mkD('nba', { live: true, period: 4, periodName: 'End 4th', trm: 0, trs: 0, score: [100, 100], flow: { sched: {}, perTeam: per, sums },
+      stats: { gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 28, homeTeamScore: 30 }, { label: '2nd', awayTeamScore: 32, homeTeamScore: 22 }, { label: '3rd', awayTeamScore: 20, homeTeamScore: 26 }, { label: '4th', awayTeamScore: 20, homeTeamScore: 22 }], teamBoxScores: [] }, playerBoxScores: rows(A).concat(rows(H)) } });
+    const tn = (sec(asked(d), 'SECOND QUARTERS & BENCH UNITS').match(/\nTONIGHT[^\n]*/) || [''])[0];
+    check('SECOND QUARTERS & BENCH UNITS (second round): at "End 4th" — "TONIGHT (48.0 of 48 min): …", never "in overtime"', /^\nTONIGHT \(48\.0 of 48 min\): the 2nd quarter ATA 32-22 LEC/.test(tn), tn);
+  }
+  {
+    // BOOKED STARTERS' card-prone line: 502 booked in all five, sent off at 80' in one — no "(1 sent off)" in its before-60' bracket either
+    const b = socFive({ subMinutes: { 509: { subOffMinute: "75'" } }, bench: [] }, { red: "80'" });
+    const cp = ((sec(asked(mkD('soccer', b)), 'BOOKED STARTERS & EARLY EXITS').match(/\n {2}card-prone starters:[^\n]*/) || [''])[0]).trim();
+    check('BOOKED STARTERS (second round): the card-prone line — "carded in 5 of 5 starts — off before 60\' in 0 of those, in 0 of the other 0" (a red at 80\' no early exit)',
+      cp === "card-prone starters: X P502 carded in 5 of 5 starts — off before 60' in 0 of those, in 0 of the other 0", cp);
+  }
+  {
+    // GOALIES, SPECIAL TEAMS & LUCK: the starter as every hockey section has him (startGoalie), never the most ice time — on v126_nhl_unit.js'
+    // fixture, LEC's three newest games: GoalieOne off after 4 on 8 in 15 minutes, GoalieTwo the last 45
+    const fs = require('fs'), src = fs.readFileSync(require('path').join(__dirname, 'v126_nhl_unit.js'), 'utf8');
+    const pre = src.slice(0, src.indexOf('// ===================================================================== the shared helpers')).replace("require('./_script')", `require(${JSON.stringify(require.resolve('./_script'))})`).replace(/\bload\((\[[^\]]*\])\)/, FILE ? `load($1, {}, { file: ${JSON.stringify(FILE)} })` : 'load($1, {})');
+    const X = new Function('require', pre + '\nreturn { S, mkD, games, row, G1, G2, H, sec };')(require);
+    for (const k of [10, 11, 12]) X.games[k].full.playerBoxScores = [X.row(X.G1, X.H, { 'sv/s': '4/8', 'sv%': 50, toi: '15:00' }), X.row(X.G2, X.H, { 'sv/s': '28/29', 'sv%': 96.6, toi: '45:00' })];
+    for (const g of X.games) for (const b of g.full.playerBoxScores) if (b.position === 'G' && !b.statValues.some(q => q.label === 'sv%')) b.statValues.push({ label: 'sv%', value: 90 });
+    const txt = X.S.brief(X.mkD()), gl = (X.sec(txt, 'GOALIES, SPECIAL TEAMS & LUCK').match(/LEC goalies[^\n]*/) || [''])[0], gr = (X.sec(txt, 'GOALIE REST').match(/LEC in net lately[^\n]*/) || [''])[0];
+    const n1 = +((gl.match(/LEC GoalieOne (\d+) starts/) || [])[1] || 0), r1 = +((gr.match(/LEC GoalieOne started (\d+)\//) || [])[1] || -1);
+    check('GOALIES, SPECIAL TEAMS & LUCK (second round): GoalieOne\'s starts as GOALIE REST counts them (the pulled starter\'s, not his reliever\'s)', !!gl && n1 > 0 && n1 === r1, [gl.slice(0, 200), gr.slice(0, 200)]);
   }
   check('no reading section crashed anywhere in this test', !crashed().length, crashed());
   done();

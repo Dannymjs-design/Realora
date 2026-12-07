@@ -2386,26 +2386,50 @@
    *  goal is none; null without sv/s) }]. */
   const goalieRows = (full, tid) => (full?.playerBoxScores || []).filter(b => b.teamId === tid && isGoalie(b)).map(b => { const m = statMap(b.statValues), sv = parseStat(m['sv/s']); return { b, id: pidOf(b), toi: toMin(m.toi) || +b.minutes || 0, sv, ga: sv && sv[1] != null ? Math.max(0, sv[1] - sv[0]) : null }; }).sort((x, y) => y.toi - x.toi);
   /** A side's goalie in one game read in full: goalieRows' row + { pulled, two }. One goalie on the ice: him (1.26: the one with the most ice
-   *  time). (1.50) Two on the ice (`two`) — the starter came off: Real's box doesn't say who started (its `started` mark is reliable in basketball
-   *  only), so — a late change (one played 40+ minutes, the other came on for under 20 and let in under 3: the backup finishing a game, or the
-   *  starter hurt late): the 40+ goalie started, `pulled` only with 3+ against him; else (the change came early or mid-game, or the short
-   *  stint let in 3+) the one with more goals against started and was pulled, a tie to the one with less ice time (he went first). The most
-   *  ice time (1.26) gave a pulled starter's start to the goalie who relieved him (GOALIE REST's "started", the saves projection's starts,
-   *  GOALIE BLOW-UPS & PULLS); the first build of 1.50's more goals against gave a 50-minute shutout's start to a backup's last 10 minutes. */
+   *  time). (1.50) Two on the ice (`two`) — one came off, and Real's box doesn't say who started (its `started` mark is reliable in basketball
+   *  only). A performance pull shows in the goals against: the one letting them in fastest (goals against a minute, a tie to less ice time)
+   *  with 3+ against, or 2+ in under 30 minutes, started and was pulled; else (an injury, or the backup finishing a game) the most ice time
+   *  started, `pulled` (came off) only when he left before the 40th minute. (1.26's most ice time gave a pulled starter's start to his
+   *  reliever; the first build of 1.50's most goals against gave a 50-minute shutout's start to the backup's last 10 minutes, and the review's
+   *  ice-time split an early pull after 2 against to the reliever.) */
   function startGoalie(full, tid) {
     const all = goalieRows(full, tid), on = all.filter(x => x.toi > 0);
     if (on.length < 2) return all[0] ? { ...all[0], pulled: false, two: false } : null; // (the one who played — a backup listed first with no ice time is never the starter)
-    const [t, o] = on; // (the most ice time first)
-    if (t.toi >= 40 && o.toi < 20 && !((o.ga ?? 0) >= 3)) return { ...t, pulled: (t.ga ?? 0) >= 3, two: true };
-    return { ...on.slice().sort((x, y) => (y.ga ?? -1) - (x.ga ?? -1) || x.toi - y.toi)[0], pulled: true, two: true };
+    const rate = x => (x.ga ?? 0) / Math.max(1, x.toi), c = on.slice().sort((x, y) => rate(y) - rate(x) || x.toi - y.toi)[0];
+    if ((c.ga ?? 0) >= 3 || ((c.ga ?? 0) >= 2 && c.toi < 30)) return { ...c, pulled: true, two: true };
+    return { ...on[0], pulled: on[0].toi < 40, two: true }; // (on: the most ice time first)
   }
-  /** (1.50 review) The goalie in net now in a live box: one goalie on the ice, him; two, the one startGoalie doesn't take for the starter
-   *  (the starter came off) — { now, off: [the starter he replaced] }, each as startGoalie's rows; null with none. 1.26 took the one with
-   *  the least ice time, wrong once the reliever has played longer than the starter did (a starter pulled in the 1st period). */
+  /** (1.50 review) Tab memory of each goalie's ice time in the live boxes seen (the live check's, a reading's) — ids and minutes only, 60
+   *  goalies at most: `g` when his ice time last grew, `came` when he came on while the panel watched (from no ice time, or new to a box
+   *  that already listed his side's goalies). */
+  const goalieMem = new Map();
+  function goalieSee(rows) {
+    try {
+      const now = Date.now(), byT = new Map();
+      for (const b of rows || []) if (isGoalie(b)) { const k = String(b.teamId); if (!byT.has(k)) byT.set(k, []); byT.get(k).push(b); }
+      for (const list of byT.values()) {
+        const known = list.some(b => goalieMem.has(String(pidOf(b))));
+        for (const b of list) {
+          const id = String(pidOf(b)), toi = toMin(statMap(b.statValues).toi) || +b.minutes || 0, p = goalieMem.get(id), e = p ? { ...p } : { toi: 0, g: 0, came: 0 };
+          if (p && toi > p.toi + 0.05) { e.g = now; if (!(p.toi > 0)) e.came = now; } else if (!p && toi > 0 && known) { e.g = now; e.came = now; }
+          e.toi = toi; goalieMem.delete(id); goalieMem.set(id, e);
+        }
+      }
+      while (goalieMem.size > 60) goalieMem.delete(goalieMem.keys().next().value);
+    } catch (e) { /* memory only */ }
+  }
+  /** (1.50 review) The goalie in net now in a live box: one goalie on the ice, him; two — the one whose ice time grew last while the panel
+   *  watched (the one who came on, when both grew between two looks), else the one startGoalie doesn't take for the starter. { now, off:
+   *  [the other] }, each a goalieRows row; null with none. 1.26 took the one with the least ice time, wrong once the reliever had played longer;
+   *  startGoalie's rule alone can't tell an injury exit with few goals against from a late change. */
   function goalieNow(full, tid) {
+    goalieSee(full?.playerBoxScores);
     const st = startGoalie(full, tid); if (!st) return null;
     if (!st.two) return { now: st, off: [] };
-    const rel = goalieRows(full, tid).filter(x => x.toi > 0 && String(x.id) !== String(st.id))[0];
+    const on = goalieRows(full, tid).filter(x => x.toi > 0), t = Date.now();
+    const m = on.map(x => ({ x, e: goalieMem.get(String(x.id)) })).filter(y => y.e && y.e.g && t - y.e.g < 15 * 60000).sort((a, b) => b.e.g - a.e.g || b.e.came - a.e.came);
+    if (m.length && (m.length === 1 || m[0].e.g > m[1].e.g || m[0].e.came > m[1].e.came)) { const now = m[0].x; return { now, off: on.filter(x => x !== now) }; }
+    const rel = on.filter(x => String(x.id) !== String(st.id))[0];
     return rel ? { now: rel, off: [st] } : { now: st, off: [] };
   }
 
@@ -4762,10 +4786,11 @@
           // (1.50 review) an overtime game: the final box's period rows past the 3rd or named OT / SO with a score, the play by play's periods,
           // the momentum timeline's marks; none of them able to say — left out too (the box's shots may hold an overtime)
           const wentOT = x => { const pr = (x.full?.gameBoxScore?.periods || []).filter(p => p && p.awayTeamScore != null && p.homeTeamScore != null && !/^(h|e)$/i.test(String(p.label ?? '').trim())); if (pr.length >= 3) return pr.length > 3 || pr.some(p => /ot|overtime|so|shoot/i.test(String(p.label ?? ''))); const pb = d.extra?.pbp?.[x.id]; if (pb && Number.isFinite(+pb.P)) return +pb.P > 3; const sm = d.flow?.sums?.[x.id]; if (sm && !sm.none && Array.isArray(sm.lab) && !sm.coarse) return sm.lab.length > 3; return null; };
-          const adj = t10.map((x, i) => { if (wentOT(x) !== false) return null; const o = oppUsual(x.home ? x.m.awayTeamId : x.m.homeTeamId, tid); return o ? { a: a10[i], f: f10[i], o } : null; }).filter(Boolean);
+          const otN = t10.map(wentOT), nOT = otN.filter(v => v === true).length, nUnk = otN.filter(v => v == null).length; // (1.50 review: the two kinds left out counted apart)
+          const adj = t10.map((x, i) => { if (otN[i] !== false) return null; const o = oppUsual(x.home ? x.m.awayTeamId : x.m.homeTeamId, tid); return o ? { a: a10[i], f: f10[i], o } : null; }).filter(Boolean);
           if (adj.length >= 4) {
             const ha = avg(adj.map(y => y.a)), oF = avg(adj.map(y => y.o.f)), tf = avg(adj.map(y => y.f)), oA = avg(adj.map(y => y.o.a));
-            parts.push(`  against its opponents' usual (${adj.length} of the last ${t10.length}: those whose opponent has 3+ other games on file play by play — regulation; overtime games left out): held them to ${f1(ha)} shots on goal against the ${f1(oF)} they usually take (${sg(ha - oF)}), fewer than their usual in ${adj.filter(y => y.a < y.o.f).length} of ${adj.length} · took ${f1(tf)} against the ${f1(oA)} they usually allow (${sg(tf - oA)})`);
+            parts.push(`  against its opponents' usual (${adj.length} of the last ${t10.length}: those whose opponent has 3+ other games on file play by play — regulation; ${nOT ? `${nOT} that went to overtime` : 'overtime games'}${nUnk ? `${nOT ? ' and' : ','} ${nUnk} the box can't say went to overtime or not` : ''} left out): held them to ${f1(ha)} shots on goal against the ${f1(oF)} they usually take (${sg(ha - oF)}), fewer than their usual in ${adj.filter(y => y.a < y.o.f).length} of ${adj.length} · took ${f1(tf)} against the ${f1(oA)} they usually allow (${sg(tf - oA)})`);
           }
         }
         const rows = pbpOf(tid);
@@ -5641,7 +5666,7 @@
           const bNow = tid => { const rows = (liveBox?.playerBoxScores || []).filter(b => b.teamId === tid), st = new Set(startersOf(rows).map(b => String(pidOf(b)))); return rows.length >= 7 && st.size >= 5 ? sum(rows.filter(b => appeared(b) && !st.has(String(pidOf(b)))).map(b => firstNum(statMap(b.statValues).pts) || 0)) : null; };
           const bA = bNow(aT), bH = bNow(hT);
           if (bA != null && bH != null) bits.push(`bench points so far ${tk(aT)} ${bA}, ${tk(hT)} ${bH}`);
-          if (bits.length) out.push(`TONIGHT (${played < REG ? `${f1(played)} of ${REG} min` : 'in overtime'}): ${bits.join(' · ')}`); // (1.50 review: never "51.0 of 48 min")
+          if (bits.length) out.push(`TONIGHT (${(+game.period || 0) > P ? 'in overtime' : `${f1(Math.min(played, REG))} of ${REG} min`}): ${bits.join(' · ')}`); // (1.50 review: never "51.0 of 48 min")
         }
         return out.length ? `\n# SECOND QUARTERS & BENCH UNITS (basketball, each side's last ~20 games minute by minute and its games read in full: how often it won or lost ${Q2} — when the benches play most — by 8+, against the other parts of the game, and whether it led at the half after; its bench's points against the other side's, ${Q2} by the bench battle, tonight's bench matchup and the league's line — for 1st-half and 2nd-quarter spreads and totals, the halftime lead, and bench players' points: a side whose bench is outscored by 10+ tends to give the lead back while its starters sit)\n` + out.join('\n') : null;
       });
@@ -5656,7 +5681,7 @@
           const on = (g, e) => (g.ps.get(e.id)?.min || 0) >= 5, outN = g => reg.filter(e => !on(g, e)).length;
           const short = TS.filter(g => outN(g) >= 2), full = TS.filter(g => outN(g) === 0), outNow = reg.filter(e => askedOut(statusOf(e.id)));
           const nowTxt = outNow.length ? `TONIGHT listed out: ${outNow.map(e => `${e.name} (${statusOf(e.id)})`).join(', ')}` : '';
-          if (short.length < 2 || full.length < 2) { if (outNow.length >= 2) out.push(`${tk(tid)}: ${nowTxt} — ${short.length < 2 ? `${short.length ? `only ${short.length} game` : 'no game'} read in full with 2+ of its regulars out` : `${full.length ? `only ${full.length} game` : 'no game'} read in full with none of them out`}, too few to show where their shots went`); continue; }
+          if (short.length < 2 || full.length < 2) { if (outNow.length >= 2) out.push(`${tk(tid)}: ${nowTxt} — ${short.length < 2 ? `${short.length ? `only ${short.length} game` : 'no game'} read in full with 2+ of its regulars out` : `${full.length ? `only ${full.length} game` : 'no game'} read in full with every regular on`}, too few to show where their shots went`); continue; }
           const of = (e, gs, k) => { const v = e.v.filter(y => gs.includes(y.g) && y.x.min >= 5), m = sum(v.map(y => y.x.min)); return v.length >= 2 && m > 0 ? { pg: sum(v.map(y => y.x[k])) / v.length, r: (36 * sum(v.map(y => y.x[k]))) / m, min: m / v.length } : null; };
           const rows = reg.filter(e => !askedOut(statusOf(e.id))).map(e => ({ e, a: of(e, short, 'pts'), b: of(e, full, 'pts'), fa: of(e, short, 'fga'), fb: of(e, full, 'fga') })).filter(x => x.a && x.b && x.fa && x.fb).sort((x, y) => (y.a.pg - y.b.pg) - (x.a.pg - x.b.pg)).slice(0, 5);
           if (!rows.length) continue;
@@ -6562,7 +6587,7 @@
               const rm = red ? (rr?.minutes || []).map(minOrd).find(v => v != null) : null, ov = g.me.subMinutes?.[p.id]?.subOffMinute, off = offAt(ov);
               const ex = red ? rm != null && rm < 60 : off != null && off < 60, brk = !red && htOff(ov);
               const e = pl.get(String(p.id)) || { name: nameOf(p), s: 0, b: 0, bx: 0, ux: 0, r: 0 }; e.s++;
-              if (card) { T.b[0]++; if (ex) T.b[1]++; if (brk) T.b[2]++; if (red && ex) T.b[3]++; /* (1.50 review: sent off before 60' — inside the bracket) */ e.b++; if (ex) e.bx++; if (red) e.r++; } else { T.u[0]++; if (ex) T.u[1]++; if (brk) T.u[2]++; if (ex) e.ux++; }
+              if (card) { T.b[0]++; if (ex) T.b[1]++; if (brk) T.b[2]++; if (red && ex) T.b[3]++; /* (1.50 review: sent off before 60' — inside the bracket) */ e.b++; if (ex) e.bx++; if (red && ex) e.r++; } else { T.u[0]++; if (ex) T.u[1]++; if (brk) T.u[2]++; if (ex) e.ux++; }
               const bk = cd.find(c => c[1] === 'Y' && c[2] != null && String(c[2]) === String(p.id)); if (bk && +bk[0] < 45) { bm[0]++; if (ex) bm[1]++; }
               pl.set(String(p.id), e);
             }
@@ -7310,8 +7335,7 @@
           const s = { ppg: 0, ppo: 0, oppg: 0, oppo: 0, gf: 0, ga: 0, sog: 0, osog: 0 };
           for (const id of ids) {
             const full = d.deep[id], x = gmeta[id], day = new Date(x.dateTime), b2b = prev && (day - prev) / 864e5 < 1.6; prev = day;
-            const goalies = (full.playerBoxScores || []).filter(b => b.teamId === tid && statMap(b.statValues)['sv%'] != null);
-            const st = goalies.slice().sort((a, b) => (toMin(statMap(b.statValues).toi) || 0) - (toMin(statMap(a.statValues).toi) || 0))[0];
+            const st = startGoalie(full, tid)?.b || null; // (1.50 review: the starter as every other hockey section has him — startGoalie, never the most ice time)
             if (st) {
               const ss = parseStat(statMap(st.statValues)['sv/s']) || [0, 0], r = (gz[pidOf(st)] ||= { name: pname(st.player), starts: 0, sv: 0, sh: 0, b2b: 0, last: null });
               r.starts++; r.sv += ss[0]; r.sh += ss[1]; if (b2b) r.b2b++; r.last = x.day || String(x.dateTime || '').slice(0, 10);
@@ -20489,7 +20513,7 @@ Answer with the JSON object described by the response format.`;
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
         if (!(cur.gameAt > readAt)) { const w3 = cur.game; cur.game = now; cur.gameAt = readAt; rsRead(w3, now); }
-        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) cur.boxAt = readAt; } // (1.28 review: the box keeps its age — the Projections tab shows an old one as old)
+        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; if (sport === 'nhl') goalieSee(cur.liveBox); cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) cur.boxAt = readAt; } // (1.28 review: the box keeps its age — the Projections tab shows an old one as old)
       }
       tidyProps(res.pred);
       realStatNames(res.pred, data, sport);
@@ -20729,7 +20753,7 @@ Answer with the JSON object described by the response format.`;
             if (st) try { settleGame(target.sport, target.id, game, st, !!game.isPostProcessed); } catch { /* the settle round tries again */ } // (1.30: every reading of it settled on this box — no other request)
             if (!st) finalMiss(myKey, target.id);
             if (!st || !cur.watch || cur.watch.id !== target.id) return;
-            if (st.playerBoxScores) cur.liveBox = st.playerBoxScores; if (st.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores;
+            if (st.playerBoxScores) { cur.liveBox = st.playerBoxScores; goalieSee(cur.liveBox); } if (st.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores;
             cur.boxAt = Date.now(); cur.finalBox = `${target.sport}:${target.id}`; render(); // (1.28: the Projections tab shows the actual numbers once this box is in — projLive)
           }).catch(() => { finalMiss(myKey, target.id); /* the cards keep the last live numbers */ }).finally(() => { if (cur.finalBoxWait === myKey) { cur.finalBoxWait = null; if (cur.key === myKey && cur.finalBox !== myKey && host && !view.settings) render(); } });
         }
@@ -21251,7 +21275,7 @@ Answer with the JSON object described by the response format.`;
     const st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
     if (st) { cur.boxAt = boxAt; boxSeen = { at: boxAt, key, sc, where, settled }; }
-    if (st?.playerBoxScores) cur.liveBox = st.playerBoxScores; if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || [];
+    if (st?.playerBoxScores) { cur.liveBox = st.playerBoxScores; goalieSee(cur.liveBox); } if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || [];
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     return { at: st ? boxAt : 0 };
   }

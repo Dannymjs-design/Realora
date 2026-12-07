@@ -87,7 +87,7 @@ const base = { metas, deep, flow };
     const S2 = load(['startGoalie'], {});
     const s2 = S2.startGoalie(deep[402], H), s8 = S2.startGoalie(deep[408], H), s0 = S2.startGoalie(deep[400], H), sz = S2.startGoalie(deep[399], H);
     check('startGoalie (1.50): two goalies on the ice — the one with more goals against started and was pulled (Starter 4 in 25 minutes, Backup 1 in 35: the most ice time said Backup)', s2 && s2.id === 701 && s2.pulled && s2.ga === 4 && s2.sv.join() === '10,14', s2 && { id: s2.id, ga: s2.ga, pulled: s2.pulled });
-    check('…Real\'s `started` mark is not read (reliable in basketball only): Starter marked, 2 in 15 minutes; Backup 3 in 45 → Backup started and came off', s8 && s8.id === 702 && s8.pulled && s8.ga === 3, s8 && { id: s8.id, ga: s8.ga });
+    check('…Starter 2 in 15 minutes, Backup 3 in 45 (review): 2 against in under 30 minutes is a performance pull — the Starter started and was pulled (Real\'s own `started` mark says so too; it is not read — reliable in basketball only)', s8 && s8.id === 701 && s8.pulled && s8.ga === 2, s8 && { id: s8.id, ga: s8.ga });
     check('…one goalie on the ice: him, not pulled; a box with none on the ice: the one listed (as before)', s0 && s0.id === 701 && !s0.pulled && s0.ga === 3 && sz && sz.id === 701 && !sz.pulled && sz.toi === 0);
     const tie = { playerBoxScores: [gRow(G1, H, '9/10', '12:00'), gRow(G2, H, '40/41', '48:00')] }, sp = { playerBoxScores: [gRow(G1, H, '28/30', '60:00'), gRow(G2, H, '0/0', '00:00')] };
     check('…1 against each, 12 minutes and 48 (review: a late change — the 48-minute goalie started, not pulled); a dressed backup with no ice time is no relief', S2.startGoalie(tie, H).id === 702 && !S2.startGoalie(tie, H).pulled && S2.startGoalie(sp, H).id === 701 && !S2.startGoalie(sp, H).pulled);
@@ -107,11 +107,11 @@ const base = { metas, deep, flow };
     const txt = asked(mkD('nhl', base), { pbp: pool }), gb = sec(txt, 'GOALIE BLOW-UPS & PULLS');
     // LEC: 4+ on the starter or pulled in 4 — 5 (lost 2-5), 4 pulled (3-5), Backup's 4 (3-4), Starter pulled after 2 (3-5) → went 0-4, lost
     // by 2+ in 3; the other 6 went 5-1, none by 2+; shots on goal against 30, 27, 28, 38 → 30.8 · 30, 30, 30, 29, 32, 31 → 30.3
-    check('GOALIE BLOW-UPS & PULLS (LEC): its starter gave up 4+ or was pulled in 4 (pulled in 2) — went 0-4, lost by 2+ in 3 · the other 6: went 5-1, lost by 2+ in 0 · shots on goal against 30.8 on those nights, 30.3 on the others · goals on the starter newest first 3, 5, 4 (pulled), 2, 4, 1, 3, 2, 3 (pulled), 1',
-      has(gb, 'LEC (last 10 read in full): its starter gave up 4+ or was pulled in 4 (pulled in 2) — went 0-4, lost by 2+ in 3 · the other 6: went 5-1, lost by 2+ in 0 · shots on goal against 30.8 on those nights, 30.3 on the others · goals on the starter newest first 3, 5, 4 (pulled), 2, 4, 1, 3, 2, 3 (pulled), 1'), gb);
+    check('GOALIE BLOW-UPS & PULLS (LEC): its starter gave up 4+ or was pulled in 4 (pulled in 2) — went 0-4, lost by 2+ in 3 · the other 6: went 5-1, lost by 2+ in 0 · shots on goal against 30.8 on those nights, 30.3 on the others · goals on the starter newest first 3, 5, 4 (pulled), 2, 4, 1, 3, 2, 2 (pulled), 1',
+      has(gb, 'LEC (last 10 read in full): its starter gave up 4+ or was pulled in 4 (pulled in 2) — went 0-4, lost by 2+ in 3 · the other 6: went 5-1, lost by 2+ in 0 · shots on goal against 30.8 on those nights, 30.3 on the others · goals on the starter newest first 3, 5, 4 (pulled), 2, 4, 1, 3, 2, 2 (pulled), 1'), gb);
     // Starter: 8 starts — 2 of them 4+ or pulled; 205 saves on 226 shots; Backup: 2 starts (his own, 24 of 28, and the 2nd-oldest, 25 of 28)
-    check('…LEC Starter: 4+ against or pulled in 2 of his 8 starts here, .907 on 226 shots · LEC Backup: 2 of 2, .875 on 56',
-      has(gb, '  LEC Starter: 4+ against or pulled in 2 of his 8 starts here, .907 on 226 shots') && has(gb, '  LEC Backup: 4+ against or pulled in 2 of his 2 starts here, .875 on 56 shots'), gb);
+    check('…LEC Starter: 4+ against or pulled in 3 of his 9 starts here, .903 on 236 shots · LEC Backup: 1 of 1, .857 on 28',
+      has(gb, '  LEC Starter: 4+ against or pulled in 3 of his 9 starts here, .903 on 236 shots') && has(gb, '  LEC Backup: 4+ against or pulled in 1 of his 1 starts here, .857 on 28 shots'), gb);
     check('…ATA: never (its goalie 2 on him each time): "in 0 (pulled in 0) · the other 10: went 10-0" and its goalie .933 on 300', has(gb, 'ATA (last 10 read in full): its starter gave up 4+ or was pulled in 0 (pulled in 0) · all 10: went 10-0, lost by 2+ in 0 · goals on the starter newest first 2, 2, 2, 2, 2, 2, 2, 2, 2, 2') && has(gb, '  ATA Goalie: 4+ against or pulled in 0 of his 10 starts here, .933 on 300 shots'), gb);
     // every start in the games read in full: LEC 10 (4), its opponents 10 (4, 4 and 5 on them: 3), ATA 10 (0), its opponents 10 (3 each: 0) → 7 of 40
     check('…the base line: "Every start in the games read in full (40, both sides\' and their opponents\'): 4+ against or pulled in 18% (pulled in 5%)" — the all-zero box never one', has(gb, 'Every start in the games read in full (40, both sides\' and their opponents\'): 4+ against or pulled in 18% (pulled in 5%)'), gb);
@@ -120,10 +120,10 @@ const base = { metas, deep, flow };
     // a goalie who can't play is left out; a key goalie's game log with more starts: 20 starts (15 at 2, 3 at 5, 2 pulled at 4 in 20 minutes;
     // a 10-minute relief outing with none against is no start) → 5 of 20
     const out1 = sec(asked(mkD('nhl', { ...base, players: [{ id: 702, teamId: H, position: 'G', injuryStatus: 'Out' }] })), 'GOALIE BLOW-UPS & PULLS');
-    check('…LEC Backup listed Out: no line of his (the side\'s count unchanged)', !/LEC Backup:/.test(out1) && /LEC Starter: 4\+ against or pulled in 2 of his 8/.test(out1) && /pulled in 4 \(pulled in 2\)/.test(out1), out1);
+    check('…LEC Backup listed Out: no line of his (the side\'s count unchanged)', !/LEC Backup:/.test(out1) && /LEC Starter: 4\+ against or pulled in 3 of his 9/.test(out1) && /pulled in 4 \(pulled in 2\)/.test(out1), out1);
     const log = [...Array(15).fill(['28/30', '60:00']), ...Array(3).fill(['25/30', '60:00']), ...Array(2).fill(['6/10', '20:00']), ['4/4', '10:00']].map(([s, t]) => ({ played: true, statValues: sv({ 'sv/s': s, toi: t }) }));
     const kl = sec(asked(mkD('nhl', { ...base, key: [{ id: 701, teamId: H, displayName: 'LEC Starter' }], feeds: [{ playerBoxScores: log }] })), 'GOALIE BLOW-UPS & PULLS');
-    check('…LEC Starter a key player: "· his game log (20 starts): 4+ against or pulled in 5 (25%)"', has(kl, '  LEC Starter: 4+ against or pulled in 2 of his 8 starts here, .907 on 226 shots · his game log (20 starts): 4+ against or pulled in 5 (25%)'), kl);
+    check('…LEC Starter a key player: "· his game log (20 starts): 4+ against or pulled in 5 (25%)"', has(kl, '  LEC Starter: 4+ against or pulled in 3 of his 9 starts here, .903 on 236 shots · his game log (20 starts): 4+ against or pulled in 5 (25%)'), kl);
     // live: ATA's goalie 2 on 22; LEC's Starter pulled after 3 on 15, Backup in net since
     const stats = { gameBoxScore: { teamBoxScores: [] }, playerBoxScores: [gRow(G3, A, '20/22', '35:00'), gRow(G1, H, '12/15', '25:00'), gRow(G2, H, '5/5', '10:00')] };
     const lv = sec(asked(mkD('nhl', { ...base, live: true, period: 2, periodName: '2nd', trm: 5, score: [2, 3], stats })), 'GOALIE BLOW-UPS & PULLS');
@@ -198,7 +198,7 @@ const base = { metas, deep, flow };
     // overtime shots) → 7: held to 30, 27, 30, 28, 30, 29, 38 = 30.3 against their usual 32.0 (−1.7), fewer in 6; took 20, 24, 26, 28, 30, 32,
     // 36 = 28.0 against the 30.0 they allow (−2.0). The game against LEC and the unfinished one are never in an opponent's usual.
     check('SHOT VOLUME (LEC): "against its opponents\' usual (7 of the last 10 …): held them to 30.3 shots on goal against the 32.0 they usually take (-1.7), fewer than their usual in 6 of 7 · took 28.0 against the 30.0 they usually allow (-2.0)"',
-      has(sv2, "  against its opponents' usual (7 of the last 10: those whose opponent has 3+ other games on file play by play — regulation; overtime games left out): held them to 30.3 shots on goal against the 32.0 they usually take (-1.7), fewer than their usual in 6 of 7 · took 28.0 against the 30.0 they usually allow (-2.0)"), sv2);
+      has(sv2, "  against its opponents' usual (7 of the last 10: those whose opponent has 3+ other games on file play by play — regulation; 3 that went to overtime left out): held them to 30.3 shots on goal against the 32.0 they usually take (-1.7), fewer than their usual in 6 of 7 · took 28.0 against the 30.0 they usually allow (-2.0)"), sv2);
     check('…ATA (its opponents have no other games on file): no such line', !/ATA[^\n]*\n {2}against its opponents' usual/.test(sv2) && (sv2.match(/against its opponents' usual/g) || []).length === 1);
     // shooters by LEC's own shots on goal: the 5 with the fewest (20–28) against the 5 with the most (30–38); Sniper 1 / 4, Steady 2 / 2; Depth
     // (1 a game) and Seldom (4 games) out; tonight's projected shots from the saves projection (the all-zero box left out of it)
@@ -206,8 +206,8 @@ const base = { metas, deep, flow };
     check(`…"LEC's shooters by its own shot volume (last 10 read in full: its 5 with the fewest shots on goal, 28 or under, against its 5 with the most, 30+; tonight ~${f1(xH)}): LEC Sniper 1.0 / 4.0 a game (2+ in 0/5 and 5/5) · LEC Steady 2.0 / 2.0 a game (2+ in 5/5 and 5/5) — a check on ICE TIME & ROLE TREND's shots projection, never one of its own"`,
       has(sv2, `  LEC's shooters by its own shot volume (last 10 read in full: its 5 with the fewest shots on goal, 28 or under, against its 5 with the most, 30+; tonight ~${f1(xH)}): LEC Sniper 1.0 / 4.0 a game (2+ in 0/5 and 5/5) · LEC Steady 2.0 / 2.0 a game (2+ in 5/5 and 5/5) — a check on ICE TIME & ROLE TREND's shots projection, never one of its own`) && !/LEC Depth|LEC Seldom/.test(sv2), sv2);
     // Real's all-zero box: no league shots of 0, no game of 0 shots in the projection, no start of 0 shots in net
-    check('…the all-zero box is no game: the league\'s shots 30.0 over 40 team-games, LEC\'s projection from 29.0 taken / 30.5 allowed, the Starter 8 of the last 10 starts and the Backup 2 (a pulled starter\'s start is his — startGoalie)',
-      S.lgShots(d, 1).n === 40 && Math.abs(LGS - (sum => sum / 40)(SOG.reduce((a, b) => a + b, 0) + SA.reduce((a, b) => a + b, 0) + 600)) < 1e-9 && has(sv2, `(takes 29.0, ATA allows 30.0)`) && /LEC Starter \(8 of the last 10 starts\)[^\n]*· LEC Backup \(2\):/.test(sv2), [S.lgShots(d, 1), (sv2.match(/Tonight[^\n]*/) || [''])[0], (sv2.match(/LEC in net[^\n]*/) || [''])[0]]);
+    check('…the all-zero box is no game: the league\'s shots 30.0 over 40 team-games, LEC\'s projection from 29.0 taken / 30.5 allowed, the Starter 9 of the last 10 starts and the Backup 1 (a pulled starter\'s start is his — startGoalie)',
+      S.lgShots(d, 1).n === 40 && Math.abs(LGS - (sum => sum / 40)(SOG.reduce((a, b) => a + b, 0) + SA.reduce((a, b) => a + b, 0) + 600)) < 1e-9 && has(sv2, `(takes 29.0, ATA allows 30.0)`) && /LEC Starter \(9 of the last 10 starts\)[^\n]*· LEC Backup \(1\):/.test(sv2), [S.lgShots(d, 1), (sv2.match(/Tonight[^\n]*/) || [''])[0], (sv2.match(/LEC in net[^\n]*/) || [''])[0]]);
     check('…the heading names both; clean; no odds field read', /what it held its opponents to against the shots they usually take/.test(sv2) && /each regular shooter's shots on goal in his side's low-volume games against its high-volume ones/.test(sv2) && clean(sv2) && oddsRead.size === 0, [...oddsRead]);
     check('…under 6 real games a side: no shooters line', !/shooters by its own shot volume/.test(sec(state(mkD('nhl', { metas, deep: Object.fromEntries(Object.entries(deep).filter(([id]) => !/^40[5-9]$/.test(id))) }), { pbp: pool }), 'SHOT VOLUME & SCORE STATE')));
   }
@@ -224,6 +224,24 @@ const base = { metas, deep, flow };
     const bC = line(state(mkD('nhl', { metas, deep: deepP, flow: { ...flow, sums: coarse } }), { pbp: pool })), bN = line(state(mkD('nhl', { metas, deep: deepP }), { pbp: pool })), bX = line(state(mkD('nhl', { metas, deep }), { pbp: pool }));
     check('SHOT VOLUME (review): timelines from period scores, or none, and the box\'s period rows — the three overtime games left out ("7 of the last 10", as with momentum timelines); no period rows and no timeline — nothing can say: no line (the first build counted all 10)',
       bC.startsWith(want) && bN.startsWith(want) && bX === '', [bC.slice(0, 80), bN.slice(0, 80), bX.slice(0, 80)]);
+    // (second round) games whose box has no period rows and no timeline are left out and counted apart from the overtime games
+    const deepU = { ...deepP }; for (const id of [400, 402]) deepU[id] = deep[id];
+    const sumsU = { ...flow.sums }; delete sumsU[400]; delete sumsU[402];
+    const bU = line(state(mkD('nhl', { metas, deep: deepU, flow: { ...flow, sums: sumsU } }), { pbp: pool }));
+    check('SHOT VOLUME (second round): "(5 of the last 10: … — regulation; 3 that went to overtime and 2 the box can\'t say went to overtime or not left out)"',
+      bU.startsWith("  against its opponents' usual (5 of the last 10: those whose opponent has 3+ other games on file play by play — regulation; 3 that went to overtime and 2 the box can't say went to overtime or not left out)"), bU.slice(0, 260));
+    { // (second round) goalieNow with the panel's memory of the live boxes: a starter off after 2 against in 15 minutes stays off as his reliever
+      // passes 40 minutes (the review's first rule read the 40-minute goalie as the starter); an injury exit with 1 against — the one whose ice
+      // time grows is in net; a final with an early pull after 2 on 6 shots in 12 minutes: the starter's
+      const S4 = load(['goalieNow', 'startGoalie'], {}), GA = { id: 761, displayName: 'NJ Start', position: 'G' }, GB = { id: 762, displayName: 'NJ Relief', position: 'G' };
+      const bx = (a, at, b, bt) => ({ playerBoxScores: [gRow(GA, H, a, at), gRow(GB, H, b, bt)] }), nowOf = x => { const g = S4.goalieNow(x, H); return g && g.now.id; };
+      const seq = [nowOf(bx('8/10', '15:00', '5/5', '10:00')), nowOf(bx('8/10', '15:00', '18/19', '39:00')), nowOf(bx('8/10', '15:00', '20/21', '41:00'))];
+      const GC = { id: 771, displayName: 'NJ C', position: 'G' }, GD = { id: 772, displayName: 'NJ D', position: 'G' }, by = (a, at, b, bt) => ({ playerBoxScores: [gRow(GC, A, a, at), gRow(GD, A, b, bt)] });
+      const inj = [(() => { const g = S4.goalieNow(by('11/12', '15:00', '0/0', '00:00'), A); return g && g.now.id; })(), (() => { const g = S4.goalieNow(by('11/12', '15:00', '6/6', '10:00'), A); return g && g.now.id; })(), (() => { const g = S4.goalieNow(by('11/12', '15:00', '12/12', '20:00'), A); return g && g.now.id; })()];
+      const fin = S4.startGoalie({ playerBoxScores: [gRow(G1, H, '4/6', '12:00'), gRow(G2, H, '27/28', '48:00')] }, H);
+      check('goalieNow (second round): the reliever in net at 10, 39 and 41 minutes; an injury exit after 1 against — the dressed backup who came on is in net; a final\'s early pull (2 on 6 in 12 minutes) is the starter\'s, pulled',
+        seq.join() === '762,762,762' && inj.slice(1).join() === '772,772' && fin && fin.id === 701 && fin.pulled, { seq, inj, fin: fin && { id: fin.id, pulled: fin.pulled } });
+    }
     // GOALIE REST's back-to-back hint names who played the most minutes last night; Real's all-zero box is no start
     const SM = load(['moreReadings'], {});
     const rest = rows => { const { 399: z, ...noZero } = deep; const deep2 = { ...noZero, 400: { ...deep[400], playerBoxScores: [...rows, ...deep[400].playerBoxScores.filter(b => !(b.teamId === H && b.position === 'G'))] } };
@@ -237,7 +255,7 @@ const base = { metas, deep, flow };
     const late = { ...deep, 400: { ...deep[400], playerBoxScores: [gRow(G1, H, '25/25', '50:00'), gRow(G2, H, '5/5', '10:00'), ...deep[400].playerBoxScores.filter(b => !(b.teamId === H && b.position === 'G'))] } };
     const gb = sec(asked(mkD('nhl', { metas: metas.map(m => (m.id === 400 ? metaRow(400, H, true, 4, 0, 1) : m)), deep: late, flow })), 'GOALIE BLOW-UPS & PULLS');
     check('GOALIE BLOW-UPS (review): a late change after a 50-minute shutout — "goals on the starter newest first 0," (no "(pulled)"), and the Backup no start of it',
-      /goals on the starter newest first 0, /.test(gb) && !/newest first 0 \(pulled\)/.test(gb) && /LEC Backup: [^\n]* of his 2 starts here/.test(gb), gb.slice(0, 700));
+      /goals on the starter newest first 0, /.test(gb) && !/newest first 0 \(pulled\)/.test(gb) && /LEC Backup: [^\n]* of his 1 starts here/.test(gb), gb.slice(0, 700));
   }
 
   // ===================================================================== the FIX_BUILT rows the report's asks need (written as data)
