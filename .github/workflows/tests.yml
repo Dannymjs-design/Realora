@@ -1,0 +1,39 @@
+# A merge to main is a release: Tampermonkey installs whatever is on main once its @version is higher.
+# So every pull request (and main itself) runs the suite here — nothing in it talks to Real or to Anthropic.
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unit:
+    name: unit tests (plain Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # some tests compare with an older version of the script (git show <commit>)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check real-predictor.user.js
+      - run: node tests/run_all.js unit
+  browser:
+    name: browser tests (headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm i --no-save --no-package-lock puppeteer
+      - run: node tests/run_all.js browser
