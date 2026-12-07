@@ -6,6 +6,7 @@
 // any read). The FIX_BUILT rows the report's asks need are written here as data: built the way the script builds its own, they cover the
 // report's names in hockey and no other sport, and no earlier row takes them. Plain Node, the real script through tests/_script.js.
 const { load, check, done } = require('./_script');
+const SRC = require('fs').readFileSync(process.env.V150_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const sec = (txt, name) => { const i = txt.indexOf('\n# ' + name); if (i < 0) return ''; const j = txt.indexOf('\n# ', i + 3); return txt.slice(i, j < 0 ? undefined : j); };
 const clean = txt => !/NaN|Infinity|undefined|\[object/.test(txt);
@@ -234,14 +235,41 @@ const base = { metas, deep, flow };
       // passes 40 minutes (the review's first rule read the 40-minute goalie as the starter); an injury exit with 1 against — the one whose ice
       // time grows is in net; a final with an early pull after 2 on 6 shots in 12 minutes: the starter's
       const S4 = load(['goalieNow', 'startGoalie'], {}), GA = { id: 761, displayName: 'NJ Start', position: 'G' }, GB = { id: 762, displayName: 'NJ Relief', position: 'G' };
-      const bx = (a, at, b, bt) => ({ playerBoxScores: [gRow(GA, H, a, at), gRow(GB, H, b, bt)] }), nowOf = x => { const g = S4.goalieNow(x, H); return g && g.now.id; };
+      const bx = (a, at, b, bt) => ({ playerBoxScores: [gRow(GA, H, a, at), gRow(GB, H, b, bt)] }), nowOf = x => { const g = S4.goalieNow(x, H, 'g9'); return g && g.now.id; };
       const seq = [nowOf(bx('8/10', '15:00', '5/5', '10:00')), nowOf(bx('8/10', '15:00', '18/19', '39:00')), nowOf(bx('8/10', '15:00', '20/21', '41:00'))];
       const GC = { id: 771, displayName: 'NJ C', position: 'G' }, GD = { id: 772, displayName: 'NJ D', position: 'G' }, by = (a, at, b, bt) => ({ playerBoxScores: [gRow(GC, A, a, at), gRow(GD, A, b, bt)] });
-      const inj = [(() => { const g = S4.goalieNow(by('11/12', '15:00', '0/0', '00:00'), A); return g && g.now.id; })(), (() => { const g = S4.goalieNow(by('11/12', '15:00', '6/6', '10:00'), A); return g && g.now.id; })(), (() => { const g = S4.goalieNow(by('11/12', '15:00', '12/12', '20:00'), A); return g && g.now.id; })()];
+      const inj = [(() => { const g = S4.goalieNow(by('11/12', '15:00', '0/0', '00:00'), A, 'g10'); return g && g.now.id; })(), (() => { const g = S4.goalieNow(by('11/12', '15:00', '6/6', '10:00'), A, 'g10'); return g && g.now.id; })(), (() => { const g = S4.goalieNow(by('11/12', '15:00', '12/12', '20:00'), A, 'g10'); return g && g.now.id; })()];
       const fin = S4.startGoalie({ playerBoxScores: [gRow(G1, H, '4/6', '12:00'), gRow(G2, H, '27/28', '48:00')] }, H);
       check('goalieNow (second round): the reliever in net at 10, 39 and 41 minutes; an injury exit after 1 against — the dressed backup who came on is in net; a final\'s early pull (2 on 6 in 12 minutes) is the starter\'s, pulled',
         seq.join() === '762,762,762' && inj.slice(1).join() === '772,772' && fin && fin.id === 701 && fin.pulled, { seq, inj, fin: fin && { id: fin.id, pulled: fin.pulled } });
     }
+    { // (third round) startGoalie — a starter's 4+ against with fewer on his reliever is the start, pulled (the fastest-only rule gave a
+      // starter's 4 in 40 to a reliever's 2 in 20, and a 5-goal starter's 52 minutes to the backup's 2 in the last 8); a 3-goal starter's
+      // late change reads pulled whether the backup let in 1 or 0; the quick hook (2 on 6 in 12) and a 50-minute shutout as before
+      const S5 = load(['startGoalie'], {}), two = (a, at, b, bt) => S5.startGoalie({ playerBoxScores: [gRow(G1, H, a, at), gRow(G2, H, b, bt)] }, H), w = r => r && `${r.id}${r.pulled ? 'p' : ''}`;
+      const got = { c2c: w(two('16/20', '40:00', '8/10', '20:00')), c2d: w(two('16/20', '40:00', '7/10', '20:00')), c4a: w(two('20/25', '52:00', '3/4', '08:00')), c4c: w(two('20/25', '52:00', '2/4', '08:00')),
+        c4d: w(two('20/25', '45:00', '6/8', '15:00')), c4e: w(two('22/25', '52:00', '3/4', '08:00')), c4f: w(two('22/25', '52:00', '4/4', '08:00')), hook: w(two('4/6', '12:00', '27/28', '48:00')), shut: w(two('25/25', '50:00', '3/4', '10:00')) };
+      check('startGoalie (third round): the starter\'s 4 in 40 against the reliever\'s 2 or 3 in 20, 5 in 52 or 45 against 1 or 2 — his start, pulled; 3 in 52 with the backup\'s 1 or 0 — pulled both times; the quick hook his, pulled; a 50-minute shutout his, not pulled',
+        JSON.stringify(got) === JSON.stringify({ c2c: '701p', c2d: '701p', c4a: '701p', c4c: '701p', c4d: '701p', c4e: '701p', c4f: '701p', hook: '701p', shut: '701' }), got);
+    }
+    { // (third round) goalieNow's memory: per game and with no clock of its own — an injury exit after 1 against, the backup in net through an
+      // 18-minute intermission (a 15-minute window forgot him and the box alone names the injured starter's partner wrong); last night's
+      // back-to-back in the same tab (the backup's 60 minutes, the starter dressed) never makes tonight's pulled starter the one in net
+      const S6 = load(['goalieNow'], {}), real = Date.now; let T = 1e12; Date.now = () => T;
+      try {
+        const GC = { id: 781, displayName: 'NJ Hurt', position: 'G' }, GD = { id: 782, displayName: 'NJ Backup', position: 'G' }, by = (a, at, b, bt) => ({ playerBoxScores: [gRow(GC, A, a, at), gRow(GD, A, b, bt)] });
+        const at = (x, gid = 'g11') => { const g = S6.goalieNow(x, A, gid); return g && g.now.id; }, seen = [];
+        seen.push(at(by('11/12', '15:00', '0/0', '00:00'))); T += 60000; seen.push(at(by('11/12', '15:00', '3/3', '05:00'))); T += 15 * 60000; seen.push(at(by('11/12', '15:00', '9/9', '25:00')));
+        for (const m of [5, 10, 14, 18]) { T = 1e12 + 16 * 60000 + m * 60000; seen.push(at(by('11/12', '15:00', '9/9', '25:00'))); }
+        const GS = { id: 791, displayName: 'NJ Start', position: 'G' }, GR = { id: 792, displayName: 'NJ Relief', position: 'G' }, nj = (a, at, b, bt) => ({ playerBoxScores: [gRow(GS, H, a, at), gRow(GR, H, b, bt)] });
+        T = 2e12; S6.goalieNow(nj('0/0', '00:00', '25/27', '60:00'), H, 'g20');
+        T += 24 * 3600000; const b2b = [0, 5, 14].map(m => { T = 2e12 + 24 * 3600000 + m * 60000; const g = S6.goalieNow(nj('7/10', '17:00', '1/1', '03:00'), H, 'g21'); return g && g.now.id; });
+        check('goalieNow (third round): the hurt starter in net before his backup came on, then the backup who came on stays in net through the intermission (5–18 minutes on); last night\'s game in the same tab never makes tonight\'s pulled starter the one in net',
+          seen.join() === [781, 782, 782, 782, 782, 782, 782].join() && b2b.join() === '792,792,792', { seen, b2b });
+      } finally { Date.now = real; }
+    }
+    check('goalieSee (third round): the final box and the live check note goalies only in hockey, under the game\'s id',
+      /if \(target\.sport === 'nhl'\) goalieSee\(cur\.liveBox, target\.id\)/.test(SRC) && /if \(watch\.sport === 'nhl'\) goalieSee\(cur\.liveBox, watch\.id\)/.test(SRC) && /if \(sport === 'nhl'\) goalieSee\(cur\.liveBox, target\.id\)/.test(SRC), '');
     // GOALIE REST's back-to-back hint names who played the most minutes last night; Real's all-zero box is no start
     const SM = load(['moreReadings'], {});
     const rest = rows => { const { 399: z, ...noZero } = deep; const deep2 = { ...noZero, 400: { ...deep[400], playerBoxScores: [...rows, ...deep[400].playerBoxScores.filter(b => !(b.teamId === H && b.position === 'G'))] } };
