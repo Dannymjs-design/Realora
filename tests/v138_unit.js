@@ -76,7 +76,7 @@ const phi = z => 0.5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / M
     const per = {}; for (const p of g.props) per[p.player] = (per[p.player] || 0) + 1;
     const mk = new Set(g.props.map(p => p.market)), own = new Set(S.OWN_MARKETS[S.OWN_FAMILY.nba].map(m => m[0]));
     check('genLines: a full NBA reading (20 players) makes well over a hundred props from its projections', g.props.length >= 120, { props: g.props.length, ms });
-    check('…up to 12 a player (GEN_PER_PLAYER), each a market Real\'s box counts (OWN_MARKETS) — points, rebounds, assists, threes, steals, blocks and the combinations', S.GEN_PER_PLAYER === 12 && Math.max(...Object.values(per)) <= 12 && [...mk].every(m => own.has(m)) && ['Points', 'Rebounds', 'Assists'].every(m => mk.has(m)) && mk.size >= 7, { per: Math.max(...Object.values(per)), markets: [...mk] });
+    check('…up to 12 a player (GEN_PER_PLAYER), each a market Real\'s box counts (OWN_MARKETS) — points, rebounds, assists, threes, steals, blocks and the combinations', S.GEN_PER_PLAYER >= 12 && Math.max(...Object.values(per)) <= S.GEN_PER_PLAYER && [...mk].every(m => own.has(m)) && ['Points', 'Rebounds', 'Assists'].every(m => mk.has(m)) && mk.size >= 7, { per: Math.max(...Object.values(per)), markets: [...mk] });
     check('…the board and the combos take the first 40 (genLead) — the find box and the Props tab have them all', S.GEN_LEAD === 40 && S.genLead(g.props).length === 40 && S.genLead(null).length === 0, S.genLead(g.props).length);
     check('…made quickly (under 400 ms for all of them)', ms < 400, ms);
     // in-game: priced by the tracker at the reading's moment

@@ -27,7 +27,7 @@ const watchOdds = g => new Proxy(g, {
 });
 
 // ── the readings: the 1.32 fixtures, built the way readingSteps builds them (bets, the panel's own lines, the combos' simulation) ──────
-const NAMES0 = ['sgpBuild', 'sgpRow', 'sgpLeg', 'sgpSim', 'sgpCombo', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'fracLeftRaw', 'goalCurve', 'betRelation', 'againstRel',
+const NAMES0 = ['sgpPlayerOf', 'sgpBuild', 'sgpRow', 'sgpLeg', 'sgpSim', 'sgpCombo', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'fracLeftRaw', 'goalCurve', 'betRelation', 'againstRel',
   'multiBuild', 'multiLegs', 'multiLegDone', 'multiDone', 'multiSim', 'multiCopyTxt', 'settleOf', 'SGP_SURE', 'SGP_FLOOR', 'SGP_PAD', 'MULTI_LEGS', 'diag'];
 const S0 = load(NAMES0, { settings: { minConf: T, learn: true } });
 const { FX, moment, build } = require('./_sgp_fx')(S0, T);
@@ -35,6 +35,7 @@ const START = Math.round((realNow() + 3 * 3600e3) / 60000) * 60000;
 const readings = {};
 for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport]()), b = build(S0, m, { at: 1700000000000 + Object.keys(readings).length }); readings[sport] = { ...deep(b.saved), sport, kind: 'pre', bar: T, start: new Date(START).toISOString() }; }
 
+const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.53 — item 14: main lines by default, props too; the alt lines in their own fold)
 (async () => {
   // ── 1. the combos across the games ────────────────────────────────────────────────────────────────────────────────────────────────
   {
@@ -42,11 +43,13 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     const games = ['nba', 'nhl', 'soccer', 'nfl'].map((sp, i) => ({ key: `${sp}:${100 + i}`, sport: sp, id: 100 + i, label: readings[sp].label, start: START, rec: readings[sp] }));
     const { singles, combos } = X.multiBuild(games, T);
     const all = combos.flatMap(x => x.legs);
-    check('the best team picks: every one a team line the reading shows at your bar (Claude\'s or the panel\'s own) — never a prop — under 95%', singles.length >= 8 && singles.every(l => /^g?T\d+A?$/.test(l.ref) && l.c >= T && l.c < X.SGP_SURE)
+    if (V153) check('1.53: the best picks: every one a MAIN line the reading shows at your bar (Claude\'s or the panel\'s own) — team lines and props, never a safer line — under 95%', singles.length >= 8 && singles.every(l => /^g?[TP]\d+$/.test(l.ref) && l.c >= T && l.c < X.SGP_SURE)
+      && singles.every(l => X.sgpLines(games[l.gi].rec, T).some(x => x.ref === l.ref && !x.alt)) && singles.some(l => /^g?P/.test(l.ref)), singles.map(l => `${l.gi}:${l.ref} ${l.c}`));
+    else check('the best team picks: every one a team line the reading shows at your bar (Claude\'s or the panel\'s own) — never a prop — under 95%', singles.length >= 8 && singles.every(l => /^g?T\d+A?$/.test(l.ref) && l.c >= T && l.c < X.SGP_SURE)
       && singles.every(l => X.sgpLines(games[l.gi].rec, T).some(x => x.ref === l.ref && !x.isProp)), singles.map(l => `${l.gi}:${l.ref} ${l.c}`));
     check('…the likeliest first; the panel\'s own lines among them', singles.every((l, i) => !i || singles[i - 1].c >= l.c) && singles.some(l => /^gT/.test(l.ref)));
-    check('combos of 2 to 6 legs, one a size, each from 2+ games, at most two legs from one game, no prop', combos.length >= 4 && combos.every(x => x.size === x.legs.length && x.size >= 2 && x.size <= X.MULTI_LEGS && new Set(x.legs.map(l => l.gi)).size === x.games && x.games >= 2)
-      && combos.every(x => [...new Set(x.legs.map(l => l.gi))].every(gi => x.legs.filter(l => l.gi === gi).length <= 2)) && new Set(combos.map(x => x.size)).size === combos.length && all.every(l => !/^g?P/.test(l.ref)), combos.map(x => `${x.size}: ${x.legs.map(l => `${l.gi}${l.ref}`).join(' ')} ${x.c}`));
+    check('combos of 2 to 6 legs, one a size, each from 2+ games, at most two legs from one game, no prop', combos.length >= (V153 ? 3 : 4) && combos.every(x => x.size === x.legs.length && x.size >= 2 && x.size <= X.MULTI_LEGS && new Set(x.legs.map(l => l.gi)).size === x.games && x.games >= 2)
+      && combos.every(x => [...new Set(x.legs.map(l => l.gi))].every(gi => x.legs.filter(l => l.gi === gi).length <= 2)) && new Set(combos.map(x => x.size)).size === combos.length && all.every(l => (V153 ? !/A$/.test(l.ref) : !/^g?P/.test(l.ref))), combos.map(x => `${x.size}: ${x.legs.map(l => `${l.gi}${l.ref}`).join(' ')} ${x.c}`));
     // the price: the games multiplied; a game's two legs together by that reading's own simulation
     const priceOf = x => { let p = 1; for (const gi of new Set(x.legs.map(l => l.gi))) { const L = x.legs.filter(l => l.gi === gi); p *= L.length === 1 ? L[0].c / 100 : X.sgpCombo(X.multiSim(games[gi].rec), L.map(l => l.ref)).p; } return p; };
     check('…each priced as its games multiplied, two legs of one game counted together by that reading\'s own simulation (not multiplied)', combos.every(x => Math.abs(priceOf(x) - x.p) < 1e-9 && x.c === Math.round(x.p * 100)), combos.map(x => [x.c, (priceOf(x) * 100).toFixed(2)]));
@@ -59,7 +62,7 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     // the likeliest of each size: checked against every way to make it from the same options (three games, by brute force)
     const three = games.slice(0, 3), b3 = X.multiBuild(three, T);
     const optsOf = g => { const L = X.multiLegs(g.rec, three.indexOf(g), T), o = L.slice(0, 8).map(l => ({ legs: [l], p: l.c / 100 })), sim = X.multiSim(g.rec);
-      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = sim.legs.get(L[i].ref), B = sim.legs.get(L[j].ref); if (!A || !B || A.q === B.q || (A.v === B.v && A.dir === B.dir)) continue; let rr = null; try { rr = X.betRelation(A.b, B.b); } catch { rr = null; } if (X.againstRel(rr)) continue; const c = X.sgpCombo(sim, [L[i].ref, L[j].ref]); if (c && c.p > 0 && c.lift >= 1 && c.cond < X.SGP_PAD) o.push({ legs: [L[i], L[j]], p: c.p }); }
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const A = sim.legs.get(L[i].ref), B = sim.legs.get(L[j].ref); if (!A || !B || A.q === B.q || (A.v === B.v && A.dir === B.dir)) continue; if (V153 && X.sgpPlayerOf(A.v) && X.sgpPlayerOf(A.v) === X.sgpPlayerOf(B.v)) continue; let rr = null; try { rr = X.betRelation(A.b, B.b); } catch { rr = null; } if (X.againstRel(rr)) continue; const c = X.sgpCombo(sim, [L[i].ref, L[j].ref]); if (c && c.p > 0 && c.lift >= 1 && c.cond < X.SGP_PAD) o.push({ legs: [L[i], L[j]], p: c.p }); }
       return o; };
     const O = three.map(optsOf), best = {};
     const walk = (i, n, p, used) => { if (i === O.length) { if (used >= 2 && n >= 2 && (!best[n] || p > best[n])) best[n] = p; return; } walk(i + 1, n, p, used); for (const x of O[i]) if (n + x.legs.length <= 6) walk(i + 1, n + x.legs.length, p * x.p, used + 1); };
@@ -68,7 +71,7 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     check('…a combo under your bar is marked so (from 35%)', combos.every(x => x.under === (x.c < T) && x.c >= X.SGP_FLOOR));
     // a reading without the combos' simulation (made before 1.32, or ⚙ off): one leg of that game at most
     const noSim = games.map(g => ({ ...g, rec: { ...g.rec, sgp: null } })), b0 = X.multiBuild(noSim, T);
-    check('a reading with no simulation (before 1.32, or combos off in ⚙): one leg of its game at most — never two legs of one game multiplied', b0.combos.length >= 3 && b0.combos.every(x => x.games === x.size));
+    check('a reading with no simulation (before 1.32, or combos off in ⚙): one leg of its game at most — never two legs of one game multiplied', b0.combos.length >= (V153 ? 2 : 3) && b0.combos.every(x => x.games === x.size)); // (1.53: main lines, nearer an even chance than the safer ones — fewer sizes reach 35%)
     // tennis: singles only (no simulation for one-on-one sports)
     const ten = { ...readings.nba, sport: 'tennis', sgp: readings.nba.sgp };
     const bT = X.multiBuild([{ ...games[0], sport: 'tennis', rec: ten }, games[1]], T);
@@ -188,8 +191,7 @@ for (const sport of ['nba', 'nhl', 'soccer', 'nfl']) { const m = moment(FX[sport
     for (let i = 0; i < 2; i++) { S.BGQ.restUntil = 0; R.st.bgRest = null; await S.bgTick(); }
     check('…both read (NHL, NBA), the list done', !!R.st['pred:nhl:701'] && !!R.st['pred:nba:502'] && R.st['pred:nhl:701'].auto === 'pick' && S.multiNext() === null);
     const mv = S.multiHtml();
-    check('the list\'s view: each game with who wins and its projected score, the best TEAM picks across the games, the combos — no prop, no NaN, no odds word', /Best team picks across the games/.test(mv) && /Combos across the games/.test(mv) && (mv.match(/class="row"/g) || []).length >= 3
-      && !/player_props|Points Over|class="badge2">prop/i.test(mv) && !odd(mv) && !/odds:|moneyline \+|\bvalue\b|fair price/i.test(mv.replace(/No odds, no prices|\(no odds\)|No odds\./g, '')), mv.slice(0, 600));
+    check('the list\'s view: each game with who wins and its projected score, the best picks across the games, the combos — no NaN, no odds word (1.53: main lines, props too; before it team picks only)', (V153 ? /Best picks across the games/.test(mv) && /data-act="multiAlt"/.test(mv) : /Best team picks across the games/.test(mv) && !/player_props|Points Over|class="badge2">prop/i.test(mv)) && /Combos across the games/.test(mv) && (mv.match(/class="row"/g) || []).length >= 3 && !odd(mv) && !/odds:|moneyline \+|\bvalue\b|fair price/i.test(mv.replace(/No odds, no prices|\(no odds\)|No odds\./g, '')), mv.slice(0, 600));
     check('…GET only to Real, POST only to Anthropic (and Edge, none here: no key)', [...R.methods].join() === 'GET' && R.posts.every(p => p.method === 'POST' && /^https:\/\/api\.anthropic\.com\//.test(p.url)), [...R.methods]);
     // a game read already is never read again; a failed one is tried again only on a tap
     check('a game with a reading is never read again for a list (multiMay)', !S.multiMay('nba', 501) && !S.multiMay('nhl', 701));

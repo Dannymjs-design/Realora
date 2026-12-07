@@ -12,7 +12,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
 
 (async () => {
-  const NAMES = ['winAlts', 'supportOf', 'needsGoal', 'trackPick', 'cur', 'view', 'predHtml', 'headHtml', 'winnerShown', 'calibNote', 'genLines', 'genPred', 'evenLine', 'ownLines', 'ownProj', 'sorted',
+  const NAMES = ['lmSorted', 'winAlts', 'supportOf', 'needsGoal', 'trackPick', 'cur', 'view', 'predHtml', 'headHtml', 'winnerShown', 'calibNote', 'genLines', 'genPred', 'evenLine', 'ownLines', 'ownProj', 'sorted',
     'tagBets', 'teamRow', 'propRow', 'liveOf', 'gradeGen', 'genTally', 'updateLearn', 'getLearn', 'recordHtml', 'onClick', 'teamStatChance', 'propChance', 'PICKS_SYSTEM', 'markClosing', 'stampLive0', 'minConf', 'settings', 'boardRowHtml'];
   const S = load(NAMES.filter(n => n !== 'boardRowHtml'), { settings: { minConf: 60, learn: true } });
 
@@ -132,7 +132,8 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     poll_picks: [], key_factors: ['k'], risks: ['r'], statOrder: ['MIN', 'PTS', 'REB', 'AST', '3FG', 'BLK', 'STL'], statLines: [] });
   const genFor = (pred, sport = 'nba', nm = names, opts = {}) => { S.tagBets(pred, nm, sport); const k = opts.k || kick(sport, pred, nm, 'IND @ CLE'); Object.assign(S.cur, { sport, liveBox: opts.box || null, liveTeamBox: opts.teamBox || null, preds: {} }); return S.genLines(pred, { sport, names: nm, live: opts.live || null, T: opts.T || 60, fracRaw: opts.fracRaw ?? 1, support: k.support, track: k.track }); };
   const pred = mkPred(), G = genFor(pred);
-  const all = [...G.team.map(t => [t, false]), ...G.props.map(t => [t, true])];
+  const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'));
+  const all = [...G.team.map(t => [t, false]), ...G.props.filter(t => !t.part).map(t => [t, true])]; // (1.53: a player's 1st-half / 1st-quarter line is followed from Real's box at the break — tests/v153_unit.js)
   check('genLines: { v, bar, rf, team, props } in Claude\'s pick shapes plus gen: 1 — team lines (the score\'s and the team numbers\') and props', G.v === 1 && G.bar === 60 && Number.isFinite(G.rf) && G.team.length >= 8 && G.props.length >= 5 && all.every(([t]) => t.gen === 1), { team: G.team.length, props: G.props.length });
   check('…every line has its pick, a chance of at least 50 (1–99), a projection, its reason and where it comes from — and no risk / risk_clear (never a live % in the fold)', all.every(([t, p]) => (p ? t.player && t.market && Number.isFinite(+t.line) && /^(over|under)$/.test(t.pick) : t.market && t.pick && t.team && t.counts) && t.confidence >= 50 && t.confidence <= 99 && Number.isFinite(+t.projection) && t.reason && /^From the projection: /.test(t.against) && !('risk' in t) && !('risk_clear' in t)) && !/NaN|undefined|null%/.test(JSON.stringify(G)));
   const byM = m => G.team.find(t => t.market === m);
@@ -164,7 +165,7 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
     const g = genFor(mp, 'mlb', mlbN), m = x => g.team.find(t => t.market === x);
     check('MLB: "NYY Strikeouts (by its pitchers)", "NYY Walks (drawn by its batters)", game totals of hits and strikeouts', !!m('NYY Strikeouts (by its pitchers)') && !!m('NYY Walks (drawn by its batters)') && !!m('Total Hits (both sides)') && !!m('Total Strikeouts (both pitching staffs)'), g.team.map(t => t.market));
     const outs = g.props.find(t => t.player === 'Gerrit Cole' && t.market === 'Outs Recorded'), own = S.ownLines(mp.player_projections[0], 'mlb', recOf(mp, 'mlb', mlbN)).find(x => x.market === 'Outs Recorded');
-    check('…a pitcher\'s Outs Recorded from his innings (6 IP = 18 → 18.5, as the Projections tab), his strikeouts; a batter gets no strikeouts line', !!outs && outs.line === '18.5' && own.lines[0].txt.endsWith('18.5') && g.props.some(t => t.player === 'Gerrit Cole' && t.market === 'Strikeouts') && !g.props.some(t => t.player === 'Aaron Judge' && t.market === 'Strikeouts') && g.props.some(t => t.player === 'Aaron Judge' && t.market === 'Total Bases'), g.props.map(t => `${t.player} ${t.market} ${t.pick} ${t.line}`).join(' · ')); }
+    check('…a pitcher\'s Outs Recorded from his innings (6 IP = 18 → 18.5, as the Projections tab), his strikeouts; a batter gets no strikeouts line (1.53: he does — his own floor)', !!outs && outs.line === '18.5' && own.lines[0].txt.endsWith('18.5') && g.props.some(t => t.player === 'Gerrit Cole' && t.market === 'Strikeouts') && (V153 || !g.props.some(t => t.player === 'Aaron Judge' && t.market === 'Strikeouts')) && g.props.some(t => t.player === 'Aaron Judge' && t.market === 'Total Bases'), g.props.map(t => `${t.player} ${t.market} ${t.pick} ${t.line}`).join(' · ')); }
   { // football: the defence's sacks, touchdowns scored, yards priced as the tracker does
     const fN = { a: ['MIA', 'Miami', 'Dolphins'], h: ['BUF', 'Buffalo', 'Bills'] };
     const fp = { projected_points: { away: 21, home: 26 }, team_picks: [], player_props: [], period_points: [{ period: 'Q1', away: 5, home: 6 }, { period: 'Q2', away: 6, home: 7 }],
@@ -242,13 +243,14 @@ const odd = h => /undefined|NaN|\[object Object\]|null%/.test(txtOf(h));
   { const big = mkPred(); big.player_projections = Array.from({ length: 14 }, (_, i) => ({ player: `Player${String.fromCharCode(65 + i)} Test${i}`, team: i % 2 ? 'CLE' : 'IND', stats: [{ stat: 'PTS', value: 12 + i, low: 6 + i, high: 20 + i }, { stat: 'REB', value: 4 + (i % 5), low: 1, high: 9 + (i % 5) }, { stat: 'AST', value: 2.5 + (i % 3), low: 0, high: 7 }] }));
     const gb = genFor(big), rec = recOf(big, 'nba', names, { gen: gb, label: 'IND @ CLE' });
     const show = tab => { Object.assign(S.cur, { sport: 'nba', key: 'nba:77', gameId: 77, game, data: rec, preds: { pre: rec, live: null, half: null, live2: null }, phase: 'done', liveBox: null, liveTeamBox: null }); S.view.lmode = 'pre'; S.view.tab = tab; return String(S.predHtml()); };
-    const ht = show('team'), hp = show('props'), shownP = S.sorted(gb.props).show.length, shownT = S.sorted(gb.team).show.length;
+    const LM = x => (V153 && S.lmSorted ? S.lmSorted(x) : x); // (1.53: the Props tab's main lines — the default)
+    const ht = show('team'), hp = show('props'), shownP = LM(S.sorted(gb.props)).show.length, shownT = S.sorted(gb.team).show.length;
     const genN = h => (h.match(/<div class="row[^"]*" data-gen="1">/g) || []).length;
     check('Team picks (1.34): the lines from the reading\'s numbers are cards among Claude\'s — no "panel\'s line" badge, no heading of their own, all of them (1.51)', !/panel's/.test(ht) && genN(ht) === shownT && /CLE -5\.5/.test(ht) && !odd(ht), { shownT, n: genN(ht) });
     check('Props (1.51 — "show everything"): every shown line from the reading\'s numbers, no "and N more", no "Show fewer"', genN(hp) === shownP && !/data-act="genall"|Show fewer|more lines from this reading/.test(hp) && !odd(hp), { shownP, n: genN(hp) });
     S.view.genAll.clear();
-    check('…the Props tab\'s count is every card it draws — Claude\'s and the lines from the reading\'s numbers (1.34 review) — and no generated row in Top picks', new RegExp(`Props \\(${S.sorted(big.player_props).show.length + shownP}\\)`).test(ht) && !/class="rk"[^]*?data-gen/.test(ht.split('<div class="cat">')[0]), (ht.match(/Props \([^)]*\)/) || [''])[0]);
-    const card = ht.split('<div class="row').find(r => /^[^>]*data-gen="1"/.test(r)) || '';
+    check('…the Props tab\'s count is every card it draws — Claude\'s and the lines from the reading\'s numbers (1.34 review) — and no generated row in Top picks', new RegExp(`Props \\(${LM(S.sorted(big.player_props)).show.length + shownP}\\)`).test(ht) && !/class="rk"[^]*?data-gen/.test(ht.split('<div class="cat">')[0]), (ht.match(/Props \([^)]*\)/) || [''])[0]);
+    const card = ht.split('<div class="row').find(r => /^[^>]*data-gen="1"/.test(r) && (!V153 || /Total/.test(r))) || ''; // (1.53: the panel's own moneyline comes first — the check is about a total's card)
     const v152 = /function dataRisk\(/.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')); // (1.52: its fold is a main risk from its own numbers — item 9)
     check('…a generated card is Claude\'s card: its line, the number in its grade\'s colour, the safer line note — and its fold ' + (v152 ? 'a main risk from its own numbers, with its chance (1.52)' : 'says where it comes from, no chance in it'), /<span class="conf g-[a-f]">\d+%<\/span>/.test(card) && (v152 ? /<b>Main risk<\/b>/.test(card) && /SCORING PROJECTION|TEAM NUMBERS|PLAYER PROJECTION/.test(card) && /that it doesn't happen/.test(card) && /it ends 207\.5 or under|it ends \d+\.5 or under|it ends past/.test(card) && !/Where it comes from/.test(card) : /<b>Where it comes from<\/b>/.test(card) && /From the projection: /.test(card) && !/that it doesn't happen/.test(card)), txtOf(card).slice(0, 300)); }
 
