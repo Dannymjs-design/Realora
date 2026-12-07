@@ -192,5 +192,52 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('the check rides the 15-second interval the chat check already has, and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ chatPoll\(\); newsTick\(\); \}, 15000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
     check('⚙ has both switches, on by default and kept by an older tab', /data-set="lateNews"/.test(SRC) && /data-set="newsAuto"/.test(SRC) && /lateNews: true, newsAuto: true/.test(SRC) && /'lateNews', 'newsAuto'\]/.test(SRC));
   }
+  // ── §4 the scorecard over time ─────────────────────────────────────────────────────────────────────────────────────────────
+  { const mon = new Date(2026, 10, 30, 12), sun = new Date(2026, 11, 6, 23, 30), nextMon = new Date(2026, 11, 7, 0, 30);
+    const S0 = L0(['scWeek', 'scVer', 'scRow', 'scWorse', 'scEmpty']);
+    check('a week is Monday to Sunday by the game\'s start: Sunday night still last week, half past midnight the next', S0.scWeek(mon) === '2026-11-30' && S0.scWeek(sun) === '2026-11-30' && S0.scWeek(nextMon) === '2026-12-07', [S0.scWeek(mon), S0.scWeek(sun), S0.scWeek(nextMon)]);
+    check('a version is its first two numbers (1.57.2 and 1.57.0 are one version)', S0.scVer('1.57.2') === '1.57' && S0.scVer('1.57.0') === '1.57' && S0.scVer('test') === '' && S0.scVer(undefined) === '');
+    // a saved, reviewed reading
+    const R = (sport, id, slot, ver, start, wins, losses, more = {}) => [`pred:${sport}:${id}${slot}`, { at: +start - 3600000, ver, kind: slot ? 'live' : 'pre', sport, start: new Date(+start).toISOString(), live: slot ? { period: 2 } : null, pred: { team_picks: [], player_props: [] },
+      graded: { at: +start + 4 * 3600000, picks: [{ ref: 'W', type: 'winner', result: more.winner || 'win', confidence: 60 }], shown: { bar: 60, wins, losses, ...(more.said ? { said: more.said * (wins + losses), sn: wins + losses } : {}) }, learn: { kind: 'pre' }, learned: 1, ...(more.void ? { void: 1 } : {}) } }];
+    const row = S0.scRow(...R('nba', 1, '', '1.57.3', mon, 4, 1, { said: 72 }));
+    check('a reviewed reading\'s line: its sport, week, version, what the panel showed of it and what those picks said, its winner call', row.sp === 'nba' && row.w === '2026-11-30' && row.v === '1.57' && row.sw === 4 && row.sl === 1 && row.sn === 5 && Math.abs(row.ss - 360) < 1e-6 && row.ww === 1 && row.wl === 0, row);
+    check('…an in-game reading counts its picks but never a winner call; a review set aside counts nothing', (r => r.ww + r.wl === 0 && r.sw === 2)(S0.scRow(...R('nba', 1, ':live', '1.57.3', mon, 2, 0))) && S0.scRow(...R('nba', 2, '', '1.57', mon, 2, 0, { void: 1 })) === null && S0.scRow('pred:nba:3', { at: 1, ver: '1.57' }) === null);
+    // the daily walk rebuilds it whole
+    const W = d => new Date(2026, 9, 5 + 7 * d, 19); // eight Mondays from Oct 5
+    const store = { settings: { minConf: 60, learn: true, slim: false } };
+    let id = 100;
+    for (let w = 0; w < 8; w++) for (let i = 0; i < 6; i++) { const late = w >= 6, [k, v] = R('nba', ++id, '', late ? '1.58.0' : w >= 3 ? '1.57.1' : '1.56.0', +W(w) + i * 3600000, late ? 2 : 4, late ? 3 : 1, { said: 74, winner: i % 3 ? 'win' : 'loss' }); store[k] = v; }
+    { const [k, v] = R('nhl', 900, '', '1.57.0', W(4), 3, 1); store[k] = v; }
+    const S = L0(['learnWalkStep', 'scGet', 'scHtml', 'scWarn', 'scNote', 'scDiag', 'diagReport', 'SC_MIN'], store);
+    let guard = 0; while (S.learnWalkStep(20) && guard++ < 50);
+    const C = store.scard;
+    check('after the walk the scorecard is there: eight weeks and three versions of basketball, hockey apart', C && Object.keys(C.w).length === 8 && Object.keys(C.v).sort().join() === '1.56,1.57,1.58' && C.w['2026-10-05'].nba.n === 6 && C.w['2026-10-05'].nba.sw === 24 && C.w['2026-10-05'].nba.sl === 6 && C.v['1.57'].nhl.n === 1 && C.v['1.57'].nba.n === 18 && C.v['1.58'].nba.sw === 24 && C.v['1.58'].nba.sl === 36, C && C.v);
+    check('…winner calls counted (4 right of 6 each week)', C.w['2026-10-05'].nba.ww === 4 && C.w['2026-10-05'].nba.wl === 2, C.w['2026-10-05'].nba);
+    const copy = JSON.stringify({ w: C.w, v: C.v });
+    S.scNote('pred:nba:101', store['pred:nba:101']);
+    check('a review landing is on it at once', store.scard.w['2026-10-05'].nba.n === 7 && store.scard.add['pred:nba:101'] === 1);
+    S.scNote('pred:nba:101', store['pred:nba:101']);
+    check('…once', store.scard.w['2026-10-05'].nba.n === 7);
+    // a new day's walk: rebuilt from the readings — the added one neither lost nor doubled
+    const S2 = L0(['learnWalkStep'], store); guard = 0; while (S2.learnWalkStep(20) && guard++ < 50);
+    check('the next walk rebuilds it from the saved readings: the same numbers, nothing doubled', JSON.stringify({ w: store.scard.w, v: store.scard.v }) === copy && Object.keys(store.scard.add).length === 0, store.scard.w['2026-10-05']);
+    // a review saved after the walk passed its key is carried over
+    { const [k, v] = R('nba', 990, '', '1.58.0', W(7), 1, 4, { said: 70 }); store[k] = v; S.scNote(k, v);
+      const S3 = L0(['scDone', 'scGet'], store); const before = store.scard.v['1.58'].nba.n; S3.scDone({ w: {}, v: {} }, new Set());
+      check('a review saved while the walk was under way is not lost when the walk writes', store.scard.v['1.58'].nba.n === 1 && before === 13 && store.scard.v['1.58'].nba.sl === 4, store.scard.v);
+      delete store[k]; const S4 = L0(['learnWalkStep'], store); guard = 0; while (S4.learnWalkStep(20) && guard++ < 50); }
+    // what 📈 says
+    const html = S.scHtml('nba'), txt = strip(html);
+    check('📈 lists the weeks (newest first) and the versions, each with its reads, its record, its hit rate against what the picks said', /Over time/.test(txt) && /week of Nov 23 6 reads 12-18 40% said 74 winner 4-2/.test(txt) && /week of Oct 5 6 reads 24-6 80% said 74/.test(txt) && txt.indexOf('week of Nov 23') < txt.indexOf('week of Nov 16') && /version 1\.58 12 reads 24-36 40% said 74/.test(txt) && /version 1\.56 18 reads 72-18 80%/.test(txt) && !odd(txt), txt);
+    check('…a week that hit well under what its picks said is marked, one that held is not', /<td class="under"[^>]*><span class="rate"><i style="width:40%">/.test(html) && /<td class="over"[^>]*><span class="rate"><i style="width:80%">/.test(html));
+    const warn = S.scWarn('nba');
+    check('it says so when the newest version reads clearly worse than the ones before, and the last two weeks than the weeks before', warn.length === 2 && /Since version 1\.58 the picks shown have hit 40% \(60\) against 80% before it \(180\)/.test(warn[0]) && /The last two weeks' picks shown have hit 40% \(60\) against 80% in the weeks before \(180\)/.test(warn[1]) && /class="warn"/.test(html), warn);
+    check('…in the 🔧 report too', /SCORECARD — a version or the last two weeks reading worse than before: nba: Since version 1\.58/.test(S.diagReport()), S.scDiag());
+    check('a sport with one week and one version: nothing listed, nothing warned', S.scHtml('nhl') === '' && S.scWarn('nhl').length === 0);
+    const e = () => S0.scEmpty(), mk = (sw, sl) => ({ ...e(), sw, sl });
+    check('a drop is only called on enough picks and beyond chance: 12-8 after 140-60 is not one, 9-11 after 140-60 is; 7 points lower on thousands is not (under 8 points)', S0.scWorse(mk(12, 8), mk(140, 60)) === null && !!S0.scWorse(mk(9, 11), mk(140, 60)) && S0.scWorse(mk(630, 370), mk(700, 300)) === null && S0.scWorse(mk(5, 10), mk(140, 60)) === null, [S0.scWorse(mk(12, 8), mk(140, 60)), S0.scWorse(mk(9, 11), mk(140, 60))]);
+    check('the scorecard is numbers only — no pick, no player, no game', !/[A-Za-z]{4,}/.test(JSON.stringify(store.scard).replace(/"pred:[a-z]+:\d+"/g, '').replace(/"(nba|nhl|add)"/g, '')), JSON.stringify(store.scard).slice(0, 200));
+  }
   done();
 })();

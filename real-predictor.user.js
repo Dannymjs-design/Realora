@@ -216,6 +216,7 @@
         ...fx.add.map(([k, e]) => `[${sp}] add / take deeper: ${k} ×${e.n} — ${e.what}${e.last ? ` (e.g. ${e.last})` : ''}`),
         ...fx.warned.map(([k, e]) => `[${sp}] would have warned: ${k} ×${e.n}${e.last ? ` (e.g. ${e.last})` : ''}`)]), '');
     } catch { /* the report goes out without it */ }
+    try { const sc = scDiag(); if (sc) out.push(`SCORECARD — a version or the last two weeks reading worse than before: ${sc}`, ''); } catch { /* the report goes out without it */ } // (1.58)
     for (const it of items) out.push(`[${it.kind}] ×${it.n}${it.sent ? ` (sent before, happened again)` : ''} (v${it.ver || '?'}) — ${it.detail}${it.samples.length ? '\n   ' + it.samples.join('\n   ') : ''}`);
     return out.join('\n').slice(0, 60000);
   }
@@ -11390,7 +11391,7 @@ Answer with the JSON object described by the response format.`;
       calibNote(L, x, won, kd, calSeen);
       // what the panel actually showed: main lines at the bar or above, and safer lines that stood in for a coin flip
       const wasShown = it ? (ref.kind === 'team' || ref.kind === 'prop') && onPanel.has(rowKey(it, isAlt, ref.kind)) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
-      if (wasShown) { won ? shown.wins++ : shown.losses++; L.shown.w += won ? 1 : 0; L.shown.l += won ? 0 : 1; }
+      if (wasShown) { won ? shown.wins++ : shown.losses++; L.shown.w += won ? 1 : 0; L.shown.l += won ? 0 : 1; if (Number.isFinite(+p.confidence) && +p.confidence >= 50) { shown.said = (+shown.said || 0) + +p.confidence; shown.sn = (+shown.sn || 0) + 1; } } // (1.58: what the shown picks said — the scorecard's "said")
       if (wasShown && it && +p.confidence >= NEAR_SURE - L2_MAX) { let ok = false; try { ok = nearSure(isAlt ? { ...it, promoted: true } : it, ref.kind === 'prop', namesOf(saved), sport, +p.confidence, null, true); } catch { ok = false; } if (ok) nearNotes.push(['near', +p.confidence, won]); } // (1.54: the lines that rarely miss — review: the lines the section may take, before its correction, once a review)
     }
     // how far off the projected final score was (in-game ones scaled up to a full game so they can be pooled)
@@ -11847,17 +11848,86 @@ Answer with the JSON object described by the response format.`;
   }
   const learnWalkSoon = () => { if (!LW.keys) LW.day = ''; };
   const LW_SLICE = 120;
+  /* 1.58 — the scorecard over time. 📈 showed one lifetime record a sport; nothing said whether last week, or the version installed
+   * yesterday, did better or worse than before — and this script has shipped several versions a day. Every reviewed reading already
+   * keeps its version (`ver`), its start and what the panel showed of it (`graded.shown`), so the scorecard is DERIVED from the saved
+   * readings, never a second learner: the daily walk (learnWalkStep) rebuilds it whole from every reviewed reading (`scard`: readings,
+   * shown picks won / lost and what they said, pre-game winner calls — by the week the game started and by version, a sport apart), and
+   * a review made since is added on the spot (scNote; `add` remembers which, so the next rebuild neither loses nor doubles it). 📈 lists
+   * the last weeks and versions and says so (scWarn) when the newest version, or the last two weeks, hit clearly less than before:
+   * SC_GAP points lower on SC_MIN+ picks, and more than chance would do (one-sided, about 1 in 20). Nothing is corrected by it. */
+  const SC_KEY = 'scard', SC_WEEKS = 26, SC_VERS = 16, SC_MIN = 20, SC_GAP = 8, SC_Z = 1.64;
+  const scWeek = t => { const d = new Date(+t); if (!Number.isFinite(d.getTime())) return ''; d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const scVer = v => { const m = /^(\d+)\.(\d+)/.exec(String(v || '')); return m ? `${m[1]}.${m[2]}` : ''; };
+  const scVerNum = v => { const m = /^(\d+)\.(\d+)/.exec(String(v || '')); return m ? +m[1] * 1000 + +m[2] : -1; };
+  const scEmpty = () => ({ n: 0, sw: 0, sl: 0, ss: 0, sn: 0, ww: 0, wl: 0 });
+  /** One reviewed reading's line for the scorecard (null: not reviewed, or set aside). */
+  function scRow(k, r) {
+    const m = PRED_KEY_RE.exec(k), G = r && r.graded; if (!m || !G || G.void || !Array.isArray(G.picks)) return null;
+    const t = Date.parse(r.start || '') || +r.at || +G.at || 0, sh = G.shown || {}, pre = !m[3] && !r.live;
+    const wp = pre ? G.picks.find(p => p && p.type === 'winner' && (p.result === 'win' || p.result === 'loss')) : null;
+    return { sp: m[1], w: scWeek(t), v: scVer(r.ver), n: 1, sw: +sh.wins || 0, sl: +sh.losses || 0, ss: +sh.said || 0, sn: +sh.sn || 0, ww: wp && wp.result === 'win' ? 1 : 0, wl: wp && wp.result === 'loss' ? 1 : 0 };
+  }
+  function scPut(S, row) {
+    if (!row) return;
+    for (const [tb, key] of [[(S.w ||= {}), row.w], [(S.v ||= {}), row.v]]) { if (!key) continue; const b = ((tb[key] ||= {})[row.sp] ||= scEmpty()); for (const f of ['n', 'sw', 'sl', 'ss', 'sn', 'ww', 'wl']) b[f] = (+b[f] || 0) + (+row[f] || 0); }
+  }
+  const scTrim = S => { const cut = (tb, max, num) => Object.fromEntries(Object.entries(tb || {}).sort((a, b) => (num ? scVerNum(a[0]) - scVerNum(b[0]) : a[0] < b[0] ? -1 : 1)).slice(-max)); S.w = cut(S.w, SC_WEEKS, false); S.v = cut(S.v, SC_VERS, true); return S; };
+  const scGet = () => { const S = gv(SC_KEY, null); return S && typeof S === 'object' ? S : null; };
+  /** A review just saved: on the scorecard now, not at tomorrow's walk. */
+  function scNote(key, rec) {
+    try { const S = scGet() || { at: 0, w: {}, v: {}, add: {} }; if ((S.add ||= {})[key]) return; const row = scRow(key, rec); if (!row) return; scPut(S, row); S.add[key] = 1; gs(SC_KEY, scTrim(S)); } catch { /* tomorrow's walk has it */ }
+  }
+  /** The walk's end: the scorecard as rebuilt from every reviewed reading, plus the reviews saved while it walked. */
+  function scDone(B, seen) {
+    try {
+      const old = scGet(), S = { at: Date.now(), w: B.w || {}, v: B.v || {}, add: {} };
+      for (const k of Object.keys((old && old.add) || {})) { if (seen.has(k)) continue; const r = gv(k, null); if (r && r.graded) scPut(S, scRow(k, r)); }
+      gs(SC_KEY, scTrim(S));
+    } catch { /* the one before stays */ }
+  }
+  const scHit = b => (b.sw + b.sl ? 100 * b.sw / (b.sw + b.sl) : null), scSum = list => list.reduce((a, b) => { for (const f of Object.keys(a)) a[f] += +b[f] || 0; return a; }, scEmpty());
+  /** Is `now` clearly worse than `then`? → { now, then, gap } (hit rates in %, picks counted) or null. */
+  function scWorse(now, then) {
+    const n1 = now.sw + now.sl, n0 = then.sw + then.sl; if (n1 < SC_MIN || n0 < 2 * SC_MIN) return null;
+    const p1 = now.sw / n1, p0 = then.sw / n0, pp = (now.sw + then.sw) / (n1 + n0), se = Math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n0));
+    return (p0 - p1) * 100 >= SC_GAP && se > 0 && (p0 - p1) / se >= SC_Z ? { now: Math.round(p1 * 100), then: Math.round(p0 * 100), n1, n0 } : null;
+  }
+  /** What the scorecard warns about for a sport → [text]. */
+  function scWarn(sp, S = scGet()) {
+    const out = []; if (!S) return out;
+    const vs = Object.entries(S.v || {}).filter(([, t]) => t[sp]).sort((a, b) => scVerNum(a[0]) - scVerNum(b[0])), ws = Object.entries(S.w || {}).filter(([, t]) => t[sp]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    if (vs.length >= 2) { const last = vs[vs.length - 1], x = scWorse(last[1][sp], scSum(vs.slice(0, -1).map(e => e[1][sp]))); if (x) out.push(`Since version ${last[0]} the picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% before it (${x.n0}) — more than chance would explain`); }
+    if (ws.length >= 4) { const x = scWorse(scSum(ws.slice(-2).map(e => e[1][sp])), scSum(ws.slice(0, -2).slice(-8).map(e => e[1][sp]))); if (x) out.push(`The last two weeks' picks shown have hit ${x.now}% (${x.n1}) against ${x.then}% in the weeks before (${x.n0}) — more than chance would explain`); }
+    return out;
+  }
+  /** 📈's "over time" block for a sport (HTML; '' until two weeks or two versions have picks). */
+  function scHtml(sp, S = scGet()) {
+    try {
+      if (!S) return '';
+      const rowsOf = (tb, num, max) => Object.entries(tb || {}).filter(([, t]) => t[sp] && t[sp].n).sort((a, b) => (num ? scVerNum(b[0]) - scVerNum(a[0]) : a[0] < b[0] ? 1 : -1)).slice(0, max).map(([k, t]) => [k, t[sp]]);
+      const wk = rowsOf(S.w, false, 8), vr = rowsOf(S.v, true, 6); if (wk.length < 2 && vr.length < 2) return '';
+      const wName = k => { const d = new Date(`${k}T12:00:00`); return Number.isFinite(d.getTime()) ? `week of ${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}` : k; };
+      const tr = (name, b) => { const hit = scHit(b), said = b.sn >= 5 ? b.ss / b.sn : null, tone = hit == null ? '' : hit >= (said != null ? said - 3 : 50) ? 'over' : 'under';
+        return `<tr><td>${esc(name)}</td><td>${b.n} read${b.n === 1 ? '' : 's'}</td><td>${b.sw + b.sl ? `${b.sw}-${b.sl}` : '—'}</td><td class="${tone}"${said != null ? ` title="those picks said ${Math.round(said)}% on average"` : ''}>${hit == null ? '' : `<span class="rate"><i style="width:${Math.round(hit)}%"></i></span>${Math.round(hit)}%${said != null ? ` <span class="dim">said ${Math.round(said)}</span>` : ''}`}</td><td class="dim">${b.ww + b.wl ? `winner ${b.ww}-${b.wl}` : ''}</td></tr>`; };
+      const warn = scWarn(sp, S).map(x => `<div class="warn">${esc(x)}. <span class="dim">Nothing is changed by this — it is here so a version that reads worse is seen early; the 🔧 report carries the same line.</span></div>`).join('');
+      return `<div class="why" style="margin-top:6px"><b>Over time</b> <span class="dim">— picks the panel showed, by the week the game started and by version (from the saved readings; in-game readings count with their game)</span></div>${warn}<table class="sct"><tbody>${wk.length >= 2 ? wk.map(([k, b]) => tr(wName(k), b)).join('') : ''}${vr.length >= 2 ? vr.map(([k, b]) => tr(`version ${k}`, b)).join('') : ''}</tbody></table>`;
+    } catch { return ''; }
+  }
+  /** The 🔧 report's line: each sport's warning, in full. */
+  function scDiag() { try { const S = scGet(); if (!S) return ''; const sports = new Set(Object.values(S.v || {}).flatMap(t => Object.keys(t))); return [...sports].flatMap(sp => scWarn(sp, S).map(x => `${sp}: ${x}`)).join(' · '); } catch { return ''; } }
   function learnWalkStep(max = LW_SLICE) {
     if (!LW.keys) {
       if (LW.day === today()) return false;
       try { LW.keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)).sort(); } catch { return false; }
-      LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {};
+      LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {}; LW.sc = { w: {}, v: {} }; LW.scSeen = new Set();
     }
     slimLeft = SLIM_STEP;
     for (const k of LW.keys.slice(LW.i, LW.i + max)) {
       const r = gv(k, null), G = r?.graded, m = PRED_KEY_RE.exec(k);
       if (m && G) { try { slimOld(k, r); } catch { /* the reading stays whole */ } } // (1.58: a long-reviewed reading lets go of its own lines and combos)
       if (!m || !G || G.void || !Array.isArray(G.picks)) continue;
+      try { scPut((LW.sc ||= { w: {}, v: {} }), scRow(k, r)); (LW.scSeen ||= new Set()).add(k); } catch { /* the scorecard misses one reading */ } // (1.58)
       const kd = m[3] ? 'live' : 'pre', it = { k, at: +G.at || 0, kd, ck: countedKey(k, r), learn: !!G.learn };
       if (kd === 'pre' && G.learn && !G.learn.sv) { // (1.32, the combos' seed: a pre-game review made before them — its players' and team numbers against its side's score, once a sport)
         const sp = m[1]; if (LW.sd[sp] === undefined) { try { LW.sd[sp] = !!getLearn(sp)?.sgp?.seeded; } catch { LW.sd[sp] = true; } }
@@ -11873,6 +11943,7 @@ Answer with the JSON object described by the response format.`;
     LW.i += max;
     if (LW.i < LW.keys.length) return true;
     const found = LW.items; LW.keys = null; LW.items = null;
+    scDone(LW.sc || { w: {}, v: {} }, LW.scSeen || new Set()); LW.sc = null; LW.scSeen = null; // (1.58: the scorecard, rebuilt whole)
     for (const [sport, items] of Object.entries(found)) { try { learnReconcile(sport, items); } catch (e) { note('Putting reviews back into the learner failed', errLine(e), sport); } }
     return false;
   }
@@ -12157,7 +12228,7 @@ Answer with the JSON object described by the response format.`;
     if (fin.sgp?.prep && !(!half && multiHolds(`${sport}:${id}`))) { const { prep, ...sg } = fin.sgp; add.sgp = sg; } // (1.32: what a later tap would have needed — the game is over; 1.33 review: kept on a pre-game reading a games list holds — its same-game pairs are priced from it)
     Object.assign(fin, add);
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
-    if (gsOk(key, fin)) { gradeqSet(key, null); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
+    if (gsOk(key, fin)) { gradeqSet(key, null); scNote(key, fin); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
     // (1.28) Tampermonkey refused the reviewed reading: the review is kept in this tab and only its write tried again each round (holdSave) —
     // never paid for again here; other tabs are told to wait (a smaller write — the reading as it was — usually still goes through), longer
     // each time: if one reviews it after all, the learner counts it once (L.counted)
@@ -21449,6 +21520,7 @@ Answer with the JSON object described by the response format.`;
       return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
         <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${recTone(r)}"${recSaid(r) != null ? ` title="its picks said ${Math.round(recSaid(r))}% on average (${Math.round(r.sn)} of them)"` : ''}><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
         ${learnedBits}
+        ${scHtml(sp)}
         ${cal.length ? `<div class="why" style="margin-top:6px">Confidence check: ${cal.map(b => `said ${b}% → hit ${pct(L.calib[b].hit, L.calib[b].n)}% (${Math.round(L.calib[b].n)})`).join(' · ')}</div>` : ''}
         ${(t => (t ? `<div class="why">${esc(t)}</div>` : ''))(kindCalTxt(L))}
         ${bias.length ? `<div class="why">Projection bias${pj.pre ? ', other stats (the reviews\' samples)' : ' (the reviews\' samples)'}: ${bias.map(([k, e]) => `${esc(k)} ${e.sum / e.n >= 0 ? '+' : ''}${(e.sum / e.n).toFixed(1)}`).join(', ')}</div>` : ''}
