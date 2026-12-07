@@ -2,7 +2,7 @@
 // similar to a live projection we have for the picks"). A Real-like page whose stand-in socket pushes game updates into Real's own live game
 // store (as tests/clock.js); a saved reading of the game with the score by quarter, team numbers and players' projections, and no picks.
 // With the panel open on the Projections tab:
-//  - the legend, the score by part, the team numbers and the players' numbers show "now › projected", and their projections run with
+//  - the legend, the score by part, the team numbers and the players' numbers show "now › on track for", and their projections run with
 //    Real's clock while it runs and stop when it stops (a timeout);
 //  - the live check reads Real's box for the tab (no pick needs it here), the Team tab with nothing to follow doesn't; GET only;
 //  - a wide table keeps its sideways scroll when the panel is drawn again (a score pushed by Real).
@@ -74,7 +74,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null;
     const txt = el => (el ? el.textContent.trim() : null);
     const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
-    const legend = [...r.querySelectorAll('.msg')].find(x => /Live — now › projected/.test(x.textContent)), left = secs(txt(legend?.querySelector('.lc')));
+    const legend = [...r.querySelectorAll('.msg')].find(x => /Live — now › on track for/.test(x.textContent)), left = secs(txt(legend?.querySelector('.lc')));
     // each running number against the legend's clock: what it shows, and what its own numbers make of the time left (h + m × left / s)
     const line = td => { const lt = td?.querySelector('.lt'); if (!lt) return null; const d = lt.dataset, shown = parseFloat(lt.querySelector('.lp').textContent); return { shown, hd: d.hd === '1', want: (d.hd === '1' ? +d.h + +d.m : +d.h + +d.m * Math.max(0, left) / +d.s) + +(d.go || 0) }; }; // (1.38: a count from Real's box holds between box reads — data-hd —, and a number gliding carries what is left of it — data-go)
     const teamTd = [...r.querySelectorAll('td')].find(td => /^the reading: 12\.4/.test(td.title || ''));
@@ -86,7 +86,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   const near = x => !!x && Math.abs(x.shown - x.want) <= 0.06; // (one decimal, and a frame between the two looks)
   const first = await grab();
-  check('the Projections tab, live: a legend "Live — now › projected" with the time left, the team numbers and the players\' numbers as now › projected', !!first && /Live — now › projected · \d+:\d\d\.\d left/.test(first.legend || '') && /^4 › \d+\.\d$/.test(first.team || '') && /^\d+\.\d$/.test(first.player || '') && first.lines >= 10 && !first.bad, first);
+  check('the Projections tab, live: a legend "Live — now › on track for" with the time left, the team numbers and the players\' numbers as now › on track for', !!first && /Live — now › on track for · \d+:\d\d\.\d left/.test(first.legend || '') && /^4 › \d+\.\d$/.test(first.team || '') && /^\d+\.\d$/.test(first.player || '') && first.lines >= 10 && !first.bad, first);
   check('…a percentage stays as the reading had it (FG% 52)', first.pctStatic);
   const statsReads = reads.filter(x => /\/stats$/.test(x.path)).length;
   check('the live check reads Real\'s box for the tab (no pick needs it here)', statsReads >= 1, reads.map(x => x.path).slice(-8));

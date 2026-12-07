@@ -161,7 +161,7 @@ function screen(store = mkStore(), o = {}) {
     const X = screen(mkStore(), { game: g, box, tb, per }), hs = X.show('sgp'), t = strip(hs);
     check('live: each card says how many legs are in — "Live: w of n in, n−w to go"', /Live: \d of \d in, \d to go/.test(t), t.slice(0, 900));
     // (1.48 — the user: "have the percentages live for the combos same thing with demon": the combos' chances run live, as the Live cards')
-    check('…the leg to watch with its live line in words and its gauge — the line itself without a live % (its chance is the leg\'s number on the card)', /Leg to watch — has \d+, needs \d+ more · [\d:.]+ left · projected [\d.]+ · likely \d+–\d+/.test(t) && /class="lg[ "]/.test(hs) && !/Leg to watch[^·]*\d+% now/.test(t) && !odd(hs), t.slice(0, 1500));
+    check('…the leg to watch with its live line in words and its gauge — the line itself without a live % (its chance is the leg\'s number on the card)', /Leg to watch — has \d+, needs \d+ more · [\d:.]+ left · on track for [\d.]+ · likely \d+–\d+/.test(t) && /class="lg[ "]/.test(hs) && !/Leg to watch[^·]*\d+% now/.test(t) && !odd(hs), t.slice(0, 1500));
     check('…and each card\'s chance now: "together N% now · read at M%" (1.48)', /together (\d+%|under 1%) now(?: — about 1 in \d+)? · read at \d+%/.test(t), t.slice(0, 900));
     const ht = X.show('team');
     check('…the teaser: "Best combo: w of n in · together N% now"', /<div class="sgpteaser">Best combo: \d of \d in · together <(b|span)[^>]*>(\d+%|under 1%)<\/(b|span)> now · /.test(ht), (ht.match(/<div class="sgpteaser">.*?<\/div>/) || [''])[0]);

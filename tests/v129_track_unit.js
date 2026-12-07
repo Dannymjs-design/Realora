@@ -339,7 +339,7 @@ if (!OLD) check(`grid: the 1.28 script isn't in this checkout (git show a932a06 
 else {
   const sig = r => (r == null ? 'null' : JSON.stringify({ p: r.p, txt: r.txt, done: r.done || null, share: r.share, nums: r.nums ? (({ tp, tot, bk, ...o }) => o)(r.nums) : null, capped: r.capped || null })); // (1.29.1's tp — a part-of-game moneyline whose level end pushes — is the gauge card's display flag, no price; 1.35's tot and bk are the time left's colour and the band's memory, no price)
   const baseSig = B => { if (!B) return 'null'; const o = { ...B }; delete o.so; delete o.en; delete o.enD; return JSON.stringify(o); };
-  const partSig = P => (P ? JSON.stringify({ fin: P.fin, legend: n135(P.legend), parts: P.__parts }) : 'null');
+  const partSig = P => (P ? JSON.stringify({ fin: P.fin, legend: n135(P.legend).replace(/now › on track for/g, 'now › projected'), parts: P.__parts }) : 'null');
   const PICKS = {
     nhl: [tp('Moneyline', 'TOR', 'TOR'), tp('Moneyline', 'BOS', 'BOS'), tp('Puck Line', 'TOR -1.5', 'TOR'), tp('Puck Line', 'BOS +1.5', 'BOS'), tp('Puck Line', 'TOR +1.5', 'TOR'), tp('Puck Line', 'BOS -0.5', 'BOS'),
       tp('Total Goals', 'Over 5.5', 'game'), tp('Total Goals', 'Under 5.5', 'game'), tp('Total Goals', 'Over 6.5', 'game'), tp('TOR Team Total', 'Over 2.5', 'TOR'), tp('BOS Team Total', 'Under 2.5', 'BOS'), tp('TOR Team Total', 'Over 3.5', 'TOR'),

@@ -229,7 +229,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       const X2 = mk(), s2 = scene(X2, 2, 2, 85);
       check('2-2 in the 85th: Under 3.5 lost — "✗ Under 3.5 lost", no number for it', /✗ Under 3\.5 lost/.test(s2.To) && !/Under 3\.5 \d+%/.test(s2.To), s2.To);
       const X3 = mk(), s3 = scene(X3, 1, 1, 30);
-      check('1-1 in the 30th: Under 3.5 still at your bar — its chance now, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75% projected [\d.]+ [\d:.]+ left$/.test(s3.To) && +s3.To.match(/(\d+)%/)[1] >= 60, s3.To);
+      check('1-1 in the 30th: Under 3.5 still at your bar — its chance now, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75% on track for [\d.]+ [\d:.]+ left$/.test(s3.To) && +s3.To.match(/(\d+)%/)[1] >= 60, s3.To);
     }
     { // a Total replaced by the card of its question: the board's own line for it
       const X = mk(), s = scene(X, 2, 1, 40), b = s.h;
@@ -260,9 +260,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       const X0 = mk(), s = scene(X0, 1, 1, 30, o(70)), seen = X0.lbSeen.get('soccer:7');
       check('(review) one reading backing Over 2.5 (now under the bar) and Under 3.5 (79% now) — a middle: Under 3.5 is on the Live cards (1.42 had dropped it with its section)', cardPct(s.h, 'Under 3.5') >= 60, s.h.match(/Total Goals[^%]{0,200}%/g));
       check('…and the board counts it as shown, under its own key beside its question\'s (a later win a hit; the line the board showed last per question kept)', !!seen && [...seen.keys()].some(k => /\|under$/.test(k)) && [...seen.values()].some(v => /under\|3\.5$/.test(v)), seen && [...seen]);
-      check('…and its tile stays on it at its card\'s number, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75% projected [\d.]+ [\d:.]+ left$/.test(s.To) && +s.To.match(/(\d+)%/)[1] === cardPct(s.h, 'Under 3.5'), s.To);
+      check('…and its tile stays on it at its card\'s number, as 1.45', /^Total Under 3\.5 (\d+)% now read at 75% on track for [\d.]+ [\d:.]+ left$/.test(s.To) && +s.To.match(/(\d+)%/)[1] === cardPct(s.h, 'Under 3.5'), s.To);
       const s2 = scene(mk(), 1, 1, 30, o(80));
-      check('…the Total tile on Over 2.5 (the stronger as read, under the bar now): Under 3.5 in its place', /^Total Under 3\.5 \d+% now in place of Over 2\.5 fell under your bar projected [\d.]+ [\d:.]+ left$/.test(s2.To), s2.To);
+      check('…the Total tile on Over 2.5 (the stronger as read, under the bar now): Under 3.5 in its place', /^Total Under 3\.5 \d+% now in place of Over 2\.5 fell under your bar on track for [\d.]+ [\d:.]+ left$/.test(s2.To), s2.To);
     }
     { // (second review) the other team's handicap in the same reading is the other side, never a middle — even where both win (a draw, by 1)
       const s = scene(mk(), 1, 1, 30, { f: f => { f.team_picks.push({ market: 'Handicap', pick: 'FUL +1.5', team: 'FUL', counts: 'score', confidence: 80, reason: 'r', against: 'a' }); } });
@@ -270,8 +270,8 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     }
     { // (1.47 — "for the tiles what ever pick it has can we have a small live projection under it, same live projection we use for the cards, winner card doesnt need this")
       const s = scene(mk(), 1, 1, 30), tl = s.h.split('class="tile').slice(1).map(x => x.split('<div class="bar')[0]);
-      const proj = h => { const m = /<div class="tpj"><span class="lt"([^>]*)>projected <b class="lp[^"]*">([^<]+)<\/b><br><span class="lc[^"]*">([^<]+)<\/span> left<\/span><\/div>/.exec(h); return m ? { attrs: m[1], p: m[2], left: m[3] } : null; };
-      const card = line => { const i = s.h.indexOf(`<b>${line}</b></span><span class="conf lpct`); if (i < 0) return null; const m = /<span class="lt"[^>]*><span class="lc[^"]*">([^<]+)<\/span> left · projected <b class="lp[^"]*">([^<]+)<\/b>/.exec(s.h.slice(i)); return m ? { left: m[1], p: m[2] } : null; };
+      const proj = h => { const m = /<div class="tpj"><span class="lt"([^>]*)>on track for <b class="lp[^"]*">([^<]+)<\/b><br><span class="lc[^"]*">([^<]+)<\/span> left<\/span><\/div>/.exec(h); return m ? { attrs: m[1], p: m[2], left: m[3] } : null; };
+      const card = line => { const i = s.h.indexOf(`<b>${line}</b></span><span class="conf lpct`); if (i < 0) return null; const m = /<span class="lt"[^>]*><span class="lc[^"]*">([^<]+)<\/span> left · on track for <b class="lp[^"]*">([^<]+)<\/b>/.exec(s.h.slice(i)); return m ? { left: m[1], p: m[2] } : null; };
       const sp = proj(tl.find(x => /"k">Spread/.test(x)) || ''), to = proj(tl.find(x => /"k">Total/.test(x)) || ''), w = tl.find(x => /"k">Winner/.test(x)) || '';
       check('Live, 1-1 in the 30th: the Spread and Total tiles each carry a small live line — "projected …" and the time left —, ticking with the clock (data-t="1"), its own glide key', !!sp && !!to && /data-t="1"/.test(sp.attrs) && /data-t="1"/.test(to.attrs) && /\|tile"/.test(to.attrs), [sp, to]);
       check('…the same projection and time left as the card of that line (TOT +1.5, Under 3.5)', !!sp && !!to && JSON.stringify(card('TOT +1.5')) === JSON.stringify({ left: sp.left, p: sp.p }) && JSON.stringify(card('Under 3.5')) === JSON.stringify({ left: to.left, p: to.p }), [sp, card('TOT +1.5'), to, card('Under 3.5')]);

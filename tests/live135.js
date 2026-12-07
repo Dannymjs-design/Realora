@@ -90,7 +90,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // ── the Projections tab: the legend's time left coloured ──
   await q(r => r.querySelector('[data-tab="players"]').click());
   await sleep(3000);
-  const leg = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Live — now › projected/.test(x.textContent)); const lc = m && m.querySelector('.lc'); return m ? { txt: m.textContent, cls: lc ? [...lc.classList].join(' ') : null, o: m.querySelector('.lt')?.dataset.o } : null; });
+  const leg = await q(r => { const m = [...r.querySelectorAll('.msg')].find(x => /Live — now › on track for/.test(x.textContent)); const lc = m && m.querySelector('.lc'); return m ? { txt: m.textContent, cls: lc ? [...lc.classList].join(' ') : null, o: m.querySelector('.lt')?.dataset.o } : null; });
   check('the Projections tab: the legend\'s time left coloured by the game\'s share still to play (~27 of 48 minutes — green)', !!leg && /\bg-a\b/.test(leg.cls || '') && leg.o === '2880', leg);
 
   await q(r => r.querySelector('[data-tab="team"]').click());

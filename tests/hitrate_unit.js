@@ -47,7 +47,7 @@ check('nonsense is left alone', S.hitOf({ pick: 'under', hit_rate: '12/10' }) ==
 const row = S.propRow(dk).replace(/<[^>]+>/g, '');
 check('the prop row says "won 9 of last 10", never "hit 1/10"', /won 9 of last 10/.test(row) && !/hit 1\/10/.test(row) && /Under 3\.5 97% \(won 10 of last 10\)/.test(row), row.slice(0, 150));
 S.cur.data = { sport: 'soccer', names: { a: ['ATA'], h: ['LEC'] }, pred };
-const top = S.topHtml({ team_picks: [], player_props: [dk] }).replace(/<[^>]+>/g, ' ');
+const top = S.topHtml({ team_picks: [], player_props: [{ ...dk, confidence: 86, alt_confidence: 89 }] }).replace(/<[^>]+>/g, ' '); // (1.51: a line read at 90%+ is in "Rarely miss", never a top pick — the same prop at 86 / 89 here)
 check('top picks say it the same way', /won 10 of last 10|won 9 of last 10/.test(top) && !/hit \d/.test(top), top.replace(/\s+/g, ' ').slice(0, 160));
 check('Claude is asked for how often the pick itself won', /THE PICK ITSELF would have won/.test(S.PICKS_SYSTEM) && /"hit_rate":"6\/10"/.test(S.PICKS_HINT));
 done();

@@ -375,7 +375,8 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     const P = (...team_picks) => ({ ...READ, team_picks });
     const store = {
       'pred:nba:501': SAVED(501, { pred: P(pk('Total Points', 'Over 214.5', 72, { team: 'game', counts: 'score' }), pk('Spread', 'CLE -4.5', 64, { team: 'CLE', counts: 'score' }), pk('1st Half Total', 'Over 110.5', 61, { team: 'game', counts: 'score' })) }),
-      'pred:nba:502': SAVED(502, { pred: P(pk('Total Points', 'Under 230.5', 90, { team: 'game', counts: 'score' }), pk('DAL Rebounds', 'DAL Over 41.5', 81, { team: 'DAL', counts: 'rebounds' }), pk('Spread', 'DAL -3.5', 77, { team: 'DAL', counts: 'score' })),
+      'pred:nba:502': SAVED(502, { pred: P(pk('Total Points', 'Under 230.5', 89, // (1.51: 89 — a line read at 90%+ is in "Rarely miss", never a top pick nor on the board)
+ { team: 'game', counts: 'score' }), pk('DAL Rebounds', 'DAL Over 41.5', 81, { team: 'DAL', counts: 'rebounds' }), pk('Spread', 'DAL -3.5', 77, { team: 'DAL', counts: 'score' })),
         extra: { auto: 'together', autoWith: START } }),
       'pred:nba:503': SAVED(503, { pred: P(pk('Total Points', 'Over 221.5', 76, { team: 'game', counts: 'score' }), pk('Spread', 'NOP +6.5', 70, { team: 'NOP', counts: 'score' })),
         extra: { graded: { picks: [{ ref: 'T1', result: 'win' }, { ref: 'T2', result: 'loss' }] } } }),
@@ -390,12 +391,12 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     S.BGQ.run = { key: 'nba:504', step: 'Reading players\' game logs', ctl: new AbortController(), group: GK };
     const G = { ...K.st[GK], k: GK }, games = S.boardGames(G), pool = S.boardPool(games, 10);
     const per = {}; for (const x of pool) per[x.g.key] = (per[x.g.key] || 0) + 1;
-    check('the board\'s pool: each reading\'s top picks, at most 2 a game, sorted by the panel\'s chance, the top 10', pool.length === 10 && Object.values(per).every(n => n <= 2) && pool.every((x, i) => !i || pool[i - 1].c >= x.c) && pool[0].c === 90 && !pool.some(x => x.c === 77), pool.map(x => `${x.g.key}:${x.c}`));
+    check('the board\'s pool: each reading\'s top picks, at most 2 a game, sorted by the panel\'s chance, the top 10', pool.length === 10 && Object.values(per).every(n => n <= 2) && pool.every((x, i) => !i || pool[i - 1].c >= x.c) && pool[0].c === 89 && !pool.some(x => x.c === 77), pool.map(x => `${x.g.key}:${x.c}`));
     check('…each game\'s state: being read (here), started before it was read, not read (stopped), waiting', ['reading…', 'not read — it started first', 'not read — stopped', 'waiting'].join() === ['nba:504', 'nba:505', 'nba:506', 'nba:507'].map(k => games.find(g => g.key === k).state).join(), games.map(g => g.state));
     S.view.board = GK;
     const full = S.boardHtml();
     check('…a pick in its own reading\'s words: "DAL Rebounds · Over 41.5" (DAL @ BOS\'s names drop the team the market names — the game on screen\'s wouldn\'t)', /DAL Rebounds<\/span><b>Over 41\.5<\/b>/.test(full) && S.pickShown('DAL Rebounds', 'DAL Over 41.5') === 'DAL Over 41.5', (full.match(/DAL Rebounds<\/span><b>[^<]*/) || [''])[0]);
-    check('…coloured by its grade, the number only', /<span class="conf g-a">90%?<\/span>/.test(full) || /class="conf g-a"/.test(full), (full.match(/class="conf g-[a-f]"[^<]*/) || [''])[0]);
+    check('…coloured by its grade, the number only', /<span class="conf g-b">89%?<\/span>/.test(full) || /class="conf g-b"/.test(full), (full.match(/class="conf g-[a-f]"[^<]*/) || [''])[0]);
     check('…each pick\'s risk fold keyed by its game (two games\' picks never share a fold)', /data-act="risk" data-k="b:nba:502\|/.test(full) && /data-act="risk" data-k="b:nba:503\|/.test(full));
     const r503 = full.split('<div class="row">').filter(x => /LAL @ NOP ·/.test(x));
     check('…once a game is reviewed: won ✓ and lost ✗ from its review', r503.length === 2 && r503.some(x => /res win/.test(x)) && r503.some(x => /res loss/.test(x)), r503.length);

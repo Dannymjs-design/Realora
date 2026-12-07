@@ -87,7 +87,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
     const ds = { h: '10', m: '7.8', k: 'count', w: '', q: JSON.stringify({ d: 'p', l: 8 }), t: '1', s: '1200', bk: 'kk', l: '17.5', dr: 'over', ln: '17.5', tw: '', ht: 'has 10', lf: '', hd: '1', hs: '1200' };
     const x = S.heldAt({ hd: 1, h: 10, m: 7.8, hs: 1200, s: 1200 }, S.tickAt(1200, 10, 7.8, 300));
     const txt = String(S.popHtml({ dataset: ds }, { x, band: S.bandOf({ have: 10, more: 7.8, kind: 'count', spread: { d: 'p', l: 8 } }, 1) }, null)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    check('the hover card on a held Over 17.5 (has 10, projected 17.8, 5 minutes of clock since the box): To come is "7.8 more projected" — Now + To come = Projected, never 10 + 5.9 short of a line it says it is past', /7\.8 more projected/.test(txt) && /17\.8/.test(txt) && !/5\.9 more projected/.test(txt), txt.slice(0, 400));
+    check('the hover card on a held Over 17.5 (has 10, projected 17.8, 5 minutes of clock since the box): To come is "7.8 more projected" — Now + To come = Projected, never 10 + 5.9 short of a line it says it is past', /on track for 7\.8 more/.test(txt) && /17\.8/.test(txt) && !/on track for 5\.9 more/.test(txt), txt.slice(0, 400));
   }
 
   // ── 7. ynTile: the other ways a total is written ──
@@ -107,7 +107,7 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
     const ds = { h: '10', m: '7.8', k: 'count', w: '', q: JSON.stringify({ d: 'p', l: 8 }), t: '1', s: '1200', bk: 'kk', l: '17.5', dr: 'over', ln: '17.5', tw: '', ht: 'has 10', lf: '', hd: '1', hs: '1200' };
     const x = S.heldAt({ hd: 1, h: 10, m: 7.8, hs: 1200, s: 1200 }, S.tickAt(1200, 10, 7.8, 300));
     const txt = String(S.popHtml({ dataset: ds }, { x, band: S.bandOf({ have: 10, more: 7.8, kind: 'count', spread: { d: 'p', l: 8 } }, 1) }, null)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-    const m = /Pace needs ([\d.]+) (per 10 min|a minute) · projected ([\d.]+)/.exec(txt), need = m && (m[2] === 'a minute' ? +m[1] * 10 : +m[1]), proj = m && +m[3];
+    const m = /Pace needs ([\d.]+) (per 10 min|a minute) · going at ([\d.]+)/.exec(txt), need = m && (m[2] === 'a minute' ? +m[1] * 10 : +m[1]), proj = m && +m[3];
     check('the Pace row on the held Over 17.5 (projected 17.8, 5 minutes since the box): needs about the projected pace (4.0x per 10 min against 3.90) — never 5.33, as if the line had fallen 1.7 short', !!m && Math.abs(need - proj) < 0.3 && need < 4.5, m && m[0]);
   }
   done();

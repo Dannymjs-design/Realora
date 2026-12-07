@@ -10,11 +10,13 @@ const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
   .replace('}, 60000);', '}, 2500);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), BOS = { id: 5, key: 'BOS', name: 'Celtics' }, DAL = { id: 6, key: 'DAL', name: 'Mavericks' };
+const LAL = { id: 9, key: 'LAL', name: 'Lakers' }, DEN = { id: 10, key: 'DEN', name: 'Nuggets' }; // (1.51: the panel always stays on screen — a reading is off screen once another game is, so the tests leave for LAL @ DEN, held: it reads nothing)
+const game79 = () => ({ id: 79, sport: 'nba', season: 2026, status: 'scheduled', isClosed: false, awayTeamId: 9, homeTeamId: 10, awayTeam: LAL, homeTeam: DEN, dateTime: new Date(now + 3 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 });
 const game = () => ({ id: 77, sport: 'nba', season: 2026, status: 'scheduled', isClosed: false, awayTeamId: 5, homeTeamId: 6, awayTeam: BOS, homeTeam: DAL, dateTime: new Date(now + 3 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 });
 const news = { v: 1, items: [{ k: 'nba:88', sport: 'nba', id: '88', label: 'NYK @ MIA', upd: now - 20000, at: now - 20000, kind: 'settled', final: { away: 100, home: 98 }, slots: { pre: { w: 3, l: 1, live: false, half: false, box: 1 } }, wait: 1 }] };
-const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, deep: false, dailyBudget: 30, open: true, pinned: false, minConf: 60 }, gradedNews: news };
+const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, deep: false, dailyBudget: 30, open: true, pinned: false, minConf: 60 }, gradedNews: news, holdGames: { 'nba:79': now } };
 const page = `<!doctype html><html><head><title>Celtics vs Mavericks | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
-const appFetch = window.fetch; setTimeout(() => appFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }), 300);
+const appFetch = window.fetch; window.__appFetch = appFetch; setTimeout(() => appFetch('https://web.realapp.com/games/77/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }), 300);
 setInterval(() => appFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 't' + Date.now() } }), 2000);</script></body></html>`;
 let checks = 0, wrong = 0;
 const check = (what, ok, got) => { checks++; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${got !== undefined ? ` → ${typeof got === 'string' ? got : JSON.stringify(got)}` : ''}`); };
@@ -30,7 +32,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     if (u.startsWith('https://web.realapp.com/')) { const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
       if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' }); methods.add(r.method());
       const path = u.split('?')[0]; let body = {};
-      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: game() };
+      if (/\/games\/77\/sport\/nba\/light$/.test(path)) body = { game: game() }; else if (/\/games\/79\/sport\/nba\/light$/.test(path)) body = { game: game79() }; else if (/\/teams\/9\/sport\/nba$/.test(path)) body = { team: LAL }; else if (/\/teams\/10\/sport\/nba$/.test(path)) body = { team: DEN };
       else if (/\/teams\/5\/sport\/nba$/.test(path)) body = { team: BOS }; else if (/\/teams\/6\/sport\/nba$/.test(path)) body = { team: DAL };
       const answer = () => r.respond({ contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
       if (/\/games\/77\/sport\/nba\/players$/.test(path)) { held.push(answer); return; } // (the reading's gathering waits here until the end)
@@ -56,11 +58,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // the tray
   for (let i = 0; i < 60 && !held.length; i++) await sleep(250);
   check('the pre-game reading of the game on screen starts gathering', held.length > 0, held.length);
-  await pg.evaluate(() => { history.pushState({}, '', '/home'); });
+  await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); });
   const tray = () => pg.evaluate(() => { const h = document.getElementById('real-predictor-tray'), r = h && h.shadowRoot; if (!r) return null;
     return { txt: r.querySelector('.tw').textContent.replace(/\s+/g, ' ').trim(), btns: [...r.querySelectorAll('[data-tact]')].map(x => x.dataset.tact) }; });
   let t = null; for (let i = 0; i < 20 && !(t && t.btns.includes('pause')); i++) { await sleep(250); t = await tray(); }
-  check('its game left for a page of Real that is no game: the tray is on the page, the reading listed with Pause and Cancel', !!t && /1 reading under way/.test(t.txt) && /BOS @ DAL · pre-game/.test(t.txt) && t.btns.includes('pause') && t.btns.includes('cancel'), t);
+  check('its game left for another game: the tray is on the page, the reading listed with Pause and Cancel', !!t && /1 reading under way/.test(t.txt) && /BOS @ DAL · pre-game/.test(t.txt) && t.btns.includes('pause') && t.btns.includes('cancel'), t);
   const btn = act => pg.evaluateHandle(a => document.getElementById('real-predictor-tray').shadowRoot.querySelector(`[data-tact="${a}"]`), act);
   await (await btn('pause')).click(); await sleep(300); t = await tray();
   check('a real click on Pause: the row says Paused, with Resume', !!t && /Paused/.test(t.txt) && t.btns.includes('resume'), t);
@@ -96,7 +98,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…the reading carried on in this tab: back on its game, the panel shows it under way (Cancel)', !!cx, !!cx);
   // (1.38 review: left again, it is in the tray again; the tray last left the page under the pointer — it still folds by itself, and a
   //  middle-click on its game's name takes its row away too)
-  await pg.evaluate(() => { history.pushState({}, '', '/home'); });
+  await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); });
   t = null; for (let i = 0; i < 20 && !(t && t.btns.includes('pause')); i++) { await sleep(250); t = await tray(); }
   check('1.38 review: its game seen again and left again — the reading is listed in the tray again', !!t && /1 reading under way/.test(t.txt), t);
   await pg.mouse.move(900, 300);
@@ -108,7 +110,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…a middle-click on its game\'s name (a new tab): its card goes away too', mid === 1 && !t, { mid, t });
   await pg.evaluate(() => { history.pushState({}, '', '/BosDalGame77'); });
   cx = null; for (let i = 0; i < 24 && !cx; i++) { await sleep(250); cx = await pg.evaluateHandle(() => document.getElementById('real-predictor')?.shadowRoot?.querySelector('[data-act="cancelRead"]') || null); if (!(await cx.evaluate(x => !!x))) cx = null; }
-  if (cx) await cx.click(); await sleep(400); await pg.evaluate(() => { history.pushState({}, '', '/home'); }); await sleep(600); t = await tray();
+  if (cx) await cx.click(); await sleep(400); await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); }); await sleep(600); t = await tray();
   check('a real click on Cancel: the reading stops and leaves the tray', !t || !/under way/.test(t.txt), t);
   for (const a of held.splice(0)) a();
   await sleep(500);
