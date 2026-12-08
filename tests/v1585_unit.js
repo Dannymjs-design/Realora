@@ -69,7 +69,25 @@ part('Wait for the drop on top', () => {
   check('after the final: no strip (the totals that waited are listed as before, nothing to wait for)', X.scalpCallHtml() === '');
   check('nothing waiting: no strip', (X.scalpHtml(null), X.scalpCallHtml() === ''));
   const tb = SRC.slice(SRC.indexOf("if (view.tab === 'team' && LB)"), SRC.indexOf("} else if (view.tab === 'sgp')"));
-  check('the strip leads both Team picks views (the Live list and a reading\'s own cards), never while finding', /scC = FQ \? '' : scalpCallHtml\(\)/.test(tb) && /\+ scC \+ lbHtml\(false/.test(tb) && /scalpSum = null;[^]*if \(!FQ\) body = scalpCallHtml\(\) \+ body;/.test(tb));
+  check('the strip leads both Team picks views (the Live list and a reading\'s own cards), never while finding', /scC = FQ \? '' : scalpCallHtml\(\)/.test(tb) && /\+ scC \+ (?:\(FQ \? '' : '<div class="flipa"><\/div>'\) \+ )?lbHtml\(false/.test(tb) && /scalpSum = null;[^]*if \(!FQ\) body = scalpCallHtml\(\) \+ (?:'<div class="flipa"><\/div>' \+ )?body;/.test(tb));
+});
+// ── the review of this change ───────────────────────────────────────────────────────────────────────────────────────────────────────
+part('the review', () => {
+  const store = { settings: { minConf: 60 }, catShut: ['t|count'] };
+  const X = load0(['groupHtml', 'findQuery', 'setFind: q => { findQ = q ? findQuery(q) : null; }'], store, { file: FILE });
+  const T = (market, pick, extra = {}) => ({ t: { market, pick, confidence: 70, team: 'game', ...extra } });
+  const items = [T('Total Points', 'Over 215.5', { counts: 'score' }), T('Total Rebounds', 'Over 88.5', { counts: 'rebounds' })], row = x => `<div class="row">${x.t.pick}</div>`;
+  check('(review) "Team numbers" shut: drawn shut', /catg shut/.test(X.groupHtml(items, false, 'nba', row)));
+  X.setFind('rebounds');
+  check('(review) …while the find box searches, every group is open — a match is never hidden in a shut group', !/catg shut/.test(X.groupHtml(items, false, 'nba', row)));
+  X.setFind(null);
+  check('(review) the slide reads where the list starts under the strip (.flipa, drawn in both Team picks views), so the strip growing or going never slides each card', /m\.anchorA = fa \? fa\.getBoundingClientRect\(\)\.top : null/.test(SRC) && /const sh = m\.anchorA != null && fa \? fa\.getBoundingClientRect\(\)\.top - m\.anchorA/.test(SRC) && /\+ scC \+ \(FQ \? '' : '<div class="flipa"><\/div>'\) \+ lbHtml/.test(SRC) && /scalpCallHtml\(\) \+ '<div class="flipa"><\/div>' \+ body/.test(SRC));
+  check('(review) the first row under the list\'s heading has no line above it (a rule that matches)', /\.watch\.scalp > \.h \+ \.wrow \{ border-top: 0; \}/.test(SRC) && !/\.wrow:first-of-type/.test(SRC));
+  const Y = load0(['sureHtml'], { settings: { minConf: 60 }, catShut: ['p|sure'] }, { file: FILE }), hr = Y.sureHtml('<div class="row">x</div>', 3, true);
+  check('(review) "Rarely miss" shut: "tap to show" with no dangling "·" (its count is in its words)', /class="ch ch0"/.test(hr) && /\.catg\.shut > \.cat \.ch0::after \{ content: 'tap to show'; \}/.test(SRC), hr.slice(0, 300));
+  check('(review) after the final, "Totals that were not picks" is no amber box — nothing waits', /<div class="watch scalp done"><div class="h">Totals that were not picks/.test(SRC) && /\.watch\.scalp:not\(\.done\) \{ border:/.test(SRC));
+  const ch = fs.readFileSync(path.join(__dirname, 'chase.js'), 'utf8');
+  check('(review) tests/chase.js counts the cards inside their groups too (its "not shown as a pick" check read none)', /all\('\.body > \.row, \.body \.catb > \.row'\)/.test(ch));
 });
 console.log(`${n} checks, ${bad} wrong`);
 process.exit(bad ? 1 : 0);
