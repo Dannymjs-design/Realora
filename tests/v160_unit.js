@@ -59,15 +59,17 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
   { const S = L0(SIM, { settings: { minConf: T, learn: true } }), { pred, ctx } = game(S, 'nba');
     const O = S.osFinish(pred, { ...ctx, T, st: S.osStart(pred, ctx) }), tp = pred.team_picks, pp = pred.player_props;
     check('a reading\'s lines are marked with their worst script, their chance there and the script\'s cut — the moneyline BOS loses whenever DAL win by 3+', Array.isArray(tp[0].os) && tp[0].os[0] === 'h' && tp[0].os[1] === 0 && tp[0].os[2] === O.q.h, tp[0].os);
-    check('…the total\'s Over dies in the low-scoring games, its safer line read on its own', tp[2].os[0] === 'lo' && tp[2].os[1] === 0 && tp[1].alt_os && tp[1].alt_os[0] === 'h' && tp[1].alt_os[1] > tp[1].os[1], [tp[2].os, tp[1].os, tp[1].alt_os]);
-    check('…a prop leans less than the score lines do: every prop of this reading keeps 35%+ in its worst script', pp.every(t => Array.isArray(t.os) && t.os[1] >= 35 && t.os[1] <= 60), pp.map(t => t.os));
+    check('…the total\'s Over dies in the low-scoring games, its safer line read on its own (BOS +2.5 dies too when DAL win by 3+)', tp[2].os[0] === 'lo' && tp[2].os[1] === 0 && tp[2].os[3] === 1 && Array.isArray(tp[1].alt_os) && tp[1].alt_os[0] === 'h' && tp[1].alt_os[1] === 0, [tp[2].os, tp[1].os, tp[1].alt_os]);
+    check('…a prop leans less than the score lines do: every prop of this reading keeps 35%+ in its worst script', pp.every(t => Array.isArray(t.os) && t.os[1] >= 35 && t.os[1] <= 75 && t.os[3] === 0), pp.map(t => t.os));
     check('…and a line under OS_FRAG% there leans on it (osLean), one above it on none', S.osLean(tp[0]) === 'h' && S.osLean(tp[2]) === 'lo' && S.osLean({ os: ['a', S.OS_FRAG, 3.5] }) === '' && S.osLean({ promoted: true, os: ['a', 80, 1.5], alt_os: ['h', 12, -2.5] }) === 'h' && S.osLean({}) === '');
     check('the reading keeps the scripts and how many shown rows lean on each — nothing switched on with no record: no shift, no cap, no row left out', O && O.v === 1 && Object.keys(O.q).length === 4 && O.m === S.sorted(tp, T).show.length + S.sorted(pp, T).show.length && O.by == null && O.cap == null && ![...tp, ...pp].some(t => t.os_out || t.os0 != null), O);
     const marks = JSON.stringify([...tp, ...pp].map(t => [t.os, t.alt_os]));
     S.osFinish(pred, { ...ctx, T });
     check('…read twice it is the same (the game\'s own draws)', JSON.stringify([...tp, ...pp].map(t => [t.os, t.alt_os])) === marks);
     const X = S.osSim(pred, ctx), hi = S.osLine(X, { ...tp[5], confidence: 80 }, false, false), lo = S.osLine(X, { ...tp[5], confidence: 60 }, false, false);
-    check('a line said lower never reads sturdier (its draws are fewer of the same)', hi[0] === lo[0] && lo[1] <= hi[1], [hi, lo]);
+    check('the mark is the line\'s own, whatever it was said at (its draws are the ones it wins in)', JSON.stringify(hi) === JSON.stringify(lo), [hi, lo]);
+    const safe = S.osLine(X, { market: 'Total Points', pick: 'Over 205.5', team: 'game', counts: 'score', confidence: 70 }, false, false);
+    check('…a lower line of the same total reads sturdier: Over 205.5 still wins in some of the games of 212 points or fewer', safe && safe[0] === 'lo' && safe[1] > 10 && safe[1] < 100, safe);
     check('a line the simulation doesn\'t read (a whole-number line) gets no mark', S.osLine(X, { market: 'Total Points', pick: 'Over 219', team: 'game', counts: 'score', confidence: 70 }, false, false) === null); }
 
   // ── the record and what it switches on ──────────────────────────────────────────────────────────────────────────────────────────
@@ -137,7 +139,8 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
     const g3 = game(S, 'nba'), t3 = g3.pred.team_picks; t3[2].confidence = 62; t3.push(tpk('Total Points', 'Over 220.5', 'game', 60), tpk('DAL Team Total', 'Over 104.5', 'DAL', 75), tpk('1st Half BOS Team Total', 'Over 55.5', 'BOS', 68)); // (the total's two lines are one row — Over 218.5, the stronger; three other rows lean harder than it)
     S.tagBets(g3.pred, g3.ctx.names, 'nba'); S.osFinish(g3.pred, { ...g3.ctx, T, st: { rule } });
     const sh3 = [...S.sorted(t3, T).show, ...S.sorted(g3.pred.player_props, T).show].filter(t => S.osLean(t) === 'lo');
-    check('a rung folded into a row the cap left out does not come up in its place (looked at again until nothing more goes)', sh3.length === 3 && t3.filter(t => /^Total Points$/.test(t.market)).every(t => t.os_out === 'lo'), [sh3.map(t => t.pick), t3.filter(t => t.os_out).map(t => t.pick)]); }
+    const S3 = S.sorted(t3, T);
+    check('a rung folded into a row the cap left out does not come up in its place: it stays folded into it', sh3.length === 3 && t3.find(t => t.pick === 'Over 218.5').os_out === 'lo' && !S3.show.some(t => t.market === 'Total Points') && S3.folded.some(f => f.t.pick === 'Over 220.5' && f.why === 'rung') && S3.folded.some(f => f.t.pick === 'Over 218.5' && f.why === 'script'), [sh3.map(t => t.pick), t3.filter(t => t.os_out).map(t => t.pick), S3.folded.map(f => [f.t.pick, f.why])]); }
 
   // ── the learner never reads the correction ─────────────────────────────────────────────────────────────────────────────────────
   { const S = L0(['gradedPick', 'refMap', 'psRows', 'withRefs', 'freshAlt', 'calTxt']);
@@ -216,8 +219,9 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
     check('with rows that all need the points to come: the strip names the script, how likely the reading makes it, and how many of the shown rows lean on it', new RegExp(`^⚠ One game script · ${r.os.n.lo} of the reading's ${r.os.m} picks If 212 points or fewer \\(about 25% by this reading\\) , those ${r.os.n.lo} are each under ${S.OS_FRAG}% to win\\.$`).test(strip1), strip1);
     check('…after the final it says whether that script came', /It came\.$/.test(strip(S.osStripHtml({ ...r, graded: { at: 1, final: { away: 100, home: 104 }, picks: [] } }))) && /It did not come\.$/.test(strip(S.osStripHtml({ ...r, graded: { at: 1, final: { away: 120, home: 111 }, picks: [] } }))));
     check('…a reading with no marks (an in-game one, one from before 1.60): nothing', S.osStripHtml({ sport: 'nba', names: ctx.names, pred }) === '' && S.osStripHtml(null) === '');
-    const card = strip(S.osTxt(pred.team_picks[3], r)), card0 = strip(S.osTxt(pred.team_picks[2], r));
+    const card = strip(S.osTxt(pred.team_picks[3], r)), card0 = strip(S.osTxt({ ...pred.team_picks[3], os: ['lo', 0, 212.5, 0] }, r)), cardT = S.osTxt(pred.team_picks[2], r);
     check('a leaning card says what it leans on and its chance there; one that loses outright says so', /^Leans on the game · if 212 points or fewer, this is about \d+%$/.test(card) && /^Leans on the game · if 212 points or fewer, this loses$/.test(card0), [card, card0]);
+    check('…a line on the script\'s own number says nothing of it (an Over loses in the low-scoring games by its own wording) — it still counts in the strip', cardT === '' && S.osLean(pred.team_picks[2]) === 'lo', cardT);
     check('…a card that leans on nothing, and one of the panel\'s own lines: no line', S.osTxt(pred.player_props[0], r) === '' && S.osTxt({ ...pred.team_picks[2], gen: 1 }, r) === ''); }
 
   // ── the reading's steps, the review, the pack, the tool ─────────────────────────────────────────────────────────────────────────

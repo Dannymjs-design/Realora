@@ -113,7 +113,7 @@ const game = (id, a, h, st, o = {}) => ({ id, dateTime: new Date(st).toISOString
     const S = load(['bglTick', 'bglRead', 'bglLeave', 'bglWanted', 'bglDue', 'bglSeed', 'bglNote', 'bglSnap', 'bgLiveAll', 'glRowHtml', 'glRows', 'glSeed', 'cur', 'settings', 'wrappedFetch', 'activate', 'TAB_ID'], st,
       { fetch: f, doc, setTimeout: quick, claude: () => { claude++; return {}; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
-    S.bglLeave('nba:501'); await sleep(2); S.bglLeave('nba:502');
+    S.bglLeave('nba:501'); { const t0 = Date.now(); while (Date.now() === t0) { /* a later millisecond, without letting the kick's timer in between (a sleep here raced it: under load the kicked turn read 501 first) */ } } S.bglLeave('nba:502');
     const snap = await S.bglTick();
     check('3. one game a turn: the first due (LAL @ DEN, left last) — its game only: it hasn\'t started (no box)', !!snap && reads.join() === '/games/502/sport/nba/light' && S.bgLiveAll()['nba:502'].st === 'pre', reads);
     st.bglLease = null; reads.length = 0; const s2 = await S.bglTick();

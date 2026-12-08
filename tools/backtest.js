@@ -89,12 +89,15 @@ function analyse(rows) {
 
 /** The learner's confidence check replayed over the readings in review order, with the script's own functions.
  *  → { raw, replay, shipped } tallies over the picks the check covers (each pick is corrected from the record as it stood BEFORE its reading). */
-const REPLAYED = ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket', 'psK', 'psPut', 'osRule', 'osPut', 'osLeanOf'];
-/** The numbers of the script the replayed check reads (so --set can say when a name is not one of them). */
-function replayReads() {
-  const src = fs.readFileSync(SCRIPT, 'utf8'), S = load(REPLAYED, { settings: { minConf: 60, learn: true } }, { src });
-  const text = REPLAYED.map(n => { try { return String(S[n]); } catch { return ''; } }).join('\n');
-  return [...new Set(text.match(/\b[A-Z][A-Z0-9_]{2,}\b/g) || [])].filter(n => new RegExp(`\\b${n} = -?\\d+(?:\\.\\d+)?\\b`).test(src)).sort();
+// What each replayed section runs of the script — and so which of its numbers a --set can move there (1.60 review: one list for all three
+// printed "with OS_MIN=60" over the learner's check and the shrink, which never read it, and refused OS_CAP, which section 8 reads itself).
+const REPLAYED = { 5: ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket'], 6: ['psK', 'psPut'], 8: ['osRule', 'osPut', 'osLeanOf'] };
+const REPLAY_OWN = { 8: ['OS_CAP', 'OS_SHARE'] }; // (read by the replay itself)
+/** The numbers of the script a replayed section reads (so --set can say when a name is not one of them). */
+function replayReads(sec) {
+  const src = fs.readFileSync(SCRIPT, 'utf8'); let S = null; try { S = load(REPLAYED[sec], { settings: { minConf: 60, learn: true } }, { src }); } catch { return []; } // (a script from before the section's rule)
+  const text = REPLAYED[sec].map(n => { try { return String(S[n]); } catch { return ''; } }).join('\n');
+  return [...new Set([...(text.match(/\b[A-Z][A-Z0-9_]{2,}\b/g) || []), ...(REPLAY_OWN[sec] || [])])].filter(n => new RegExp(`\\b${n} = -?\\d+(?:\\.\\d+)?\\b`).test(src)).sort();
 }
 function replay(rows, setList) {
   let src = fs.readFileSync(SCRIPT, 'utf8'); const done = [];
@@ -157,7 +160,7 @@ function osReplay(rows, setList) {
   let src = fs.readFileSync(SCRIPT, 'utf8'); const done = [];
   for (const [name, val] of setList) { const re = new RegExp(`\\b${name} = -?\\d+(?:\\.\\d+)?\\b`); if (re.test(src)) { src = src.replace(re, `${name} = ${val}`); done.push(`${name}=${val}`); } }
   let S = null; try { S = load(['osRule', 'osPut', 'osEmpty', 'osCame', 'osLeanOf', 'OS_SCR', 'OS_CAP', 'OS_SHARE'], { settings: { minConf: 60, learn: true } }, { src }); } catch { return null; } // (a script from before 1.60)
-  const rec = S.osEmpty(), T = { n: 0, lean: tally(), leanShift: tally(), rest: tally(), came: { n: 0, w: 0 }, not: { n: 0, w: 0 }, shown: { w: 0, l: 0 }, capped: { w: 0, l: 0 } };
+  const rec = S.osEmpty(), T = { n: 0, lean: tally(), leanShift: tally(), rest: tally(), came: { n: 0, w: 0 }, not: { n: 0, w: 0 }, shown: { w: 0, l: 0 }, open: { w: 0, l: 0 }, capped: { w: 0, l: 0 } };
   const marked = p => p.length >= 13 && Number.isFinite(p[10]) && Number.isFinite(p[11]) && S.OS_SCR[p[10]];
   for (const r of rows) {
     if (!(r.kd === 'pre' && !r.lv) || !r.p.some(marked)) continue;
@@ -170,8 +173,10 @@ function osReplay(rows, setList) {
       if (lean) { add(T.lean, c, p[5]); add(T.leanShift, rule && rule.shift < 0 ? Math.max(50, Math.round(c + rule.shift)) : c, p[5]); if (came != null) { const z = came ? T.came : T.not; z.n++; z.w += p[5]; } } else add(T.rest, c, p[5]);
       put.push([c, p[5], lean ? 1 : 0, came]);
     }
-    const shown = r.p.filter(p => p[6] && p[7] !== 'c' && p[7] !== 'w'), K = Math.max(S.OS_CAP, Math.floor(S.OS_SHARE * shown.length)), by = {};
-    for (const p of shown) { T.shown[p[5] ? 'w' : 'l']++; const lean = marked(p) && S.osLeanOf([S.OS_SCR[p[10]], p[11]]); if (!lean || !(rule && rule.cap)) T.capped[p[5] ? 'w' : 'l']++; else (by[lean] ||= []).push(p); }
+    // (1.60 review: a row the panel's own cap left out is marked not shown, with its 14th field 1 — the replay starts from the rows as
+    //  they would stand with no cap at all, and counts its K from them)
+    const shown = r.p.filter(p => (p[6] || p[13]) && p[7] !== 'c' && p[7] !== 'w'), K = Math.max(S.OS_CAP, Math.floor(S.OS_SHARE * shown.length)), by = {};
+    for (const p of shown) { if (p[6]) T.shown[p[5] ? 'w' : 'l']++; T.open[p[5] ? 'w' : 'l']++; const lean = marked(p) && S.osLeanOf([S.OS_SCR[p[10]], p[11]]); if (!lean || !(rule && rule.cap)) T.capped[p[5] ? 'w' : 'l']++; else (by[lean] ||= []).push(p); }
     for (const xs of Object.values(by)) for (const p of xs.sort((a, b) => b[2] - a[2]).slice(0, K)) T.capped[p[5] ? 'w' : 'l']++;
     if (put.length) S.osPut(rec, { sp: r.sp, rows: put });
   }
@@ -182,9 +187,10 @@ function osReplay(rows, setList) {
 const rows = readPacks(files);
 if (!rows.length) { console.log('No reviewed readings in the pack for that choice.'); process.exit(0); }
 // (--set tries a rule of the confidence check replayed below — a number that check never reads would print "no change" as if it had been tried)
-const reads = sets.length ? replayReads() : [], unread = sets.filter(([n]) => !reads.includes(n)), tried = sets.filter(([n]) => reads.includes(n));
-for (const [n] of unread) console.error(`--set ${n}: the confidence check replayed here never reads ${n} — not tried. It reads: ${reads.join(', ')}.`);
-const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried.length ? psReplay(rows, tried) : null, bu = bunch(rows), os = osReplay(rows, []), osAlt = tried.length ? osReplay(rows, tried) : null;
+const reads = sets.length ? { 5: replayReads(5), 6: replayReads(6), 8: replayReads(8) } : { 5: [], 6: [], 8: [] }, triedIn = sec => sets.filter(([n]) => reads[sec].includes(n));
+const unread = sets.filter(([n]) => ![5, 6, 8].some(sec => reads[sec].includes(n))), tried = triedIn(5), tried6 = triedIn(6), tried8 = triedIn(8);
+for (const [n] of unread) console.error(`--set ${n}: what is replayed here never reads ${n} — not tried. Section 5 reads: ${reads[5].join(', ')}. Section 6: ${reads[6].join(', ')}. Section 8: ${reads[8].join(', ')}.`);
+const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried6.length ? psReplay(rows, tried6) : null, bu = bunch(rows), os = osReplay(rows, []), osAlt = tried8.length ? osReplay(rows, tried8) : null;
 if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt }, bunching: bu, offScript: { base: os, alt: osAlt } }, null, 1)); process.exit(0); }
 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '?');
@@ -219,8 +225,9 @@ if (os && os.n) { const wl = t => `${t.w}-${t.l}${t.w + t.l ? ` (${pc(t.w, t.w +
   out.push(`8. THE OFF-SCRIPT CHECK, REPLAYED IN REVIEW ORDER (1.60: ${os.n} pre-game readings made since it; each read with the rule the ones reviewed before it give)`,
     rp('lines leaning on one game script', os.lean), rp('the other lines', os.rest), `   leaning lines whose script came: ${of(os.came)} · whose script did not: ${of(os.not)}`,
     ...sh(os, 'the leaning lines, with the shift'), `   ${pad('the rows shown, as they were', 34)} ${wl(os.shown)}`,
+    ...(os.open.w + os.open.l !== os.shown.w + os.shown.l ? [`   ${pad('…with no cap at all', 34)} ${wl(os.open)}`] : []),
     ...(osAlt && osAlt.sets.length ? sh(osAlt, `with ${osAlt.sets.join(', ')}: the shift`) : []),
     `   what each sport's record switches on at the end: ${os.end.map(([sp, x]) => `${sp} ${!x ? '—' : !x.ready ? 'recording' : x.shift < 0 || x.cap ? [x.shift < 0 ? `shift ${x.shift}` : '', x.cap ? 'cap' : ''].filter(Boolean).join(' + ') : 'nothing'}`).join(' · ')}`,
-    '   (the cap here keeps the strongest rows of a script among the rows the pack marks as shown — the panel folds rows first, which numbers alone cannot redo)'); }
+    '   (the cap here keeps the strongest rows of a script among the rows shown or left out by the panel\'s own cap — the panel folds rows first, which numbers alone cannot redo)'); }
 else if (bu) out.push('8. THE OFF-SCRIPT CHECK: no reading in the pack carries its marks yet (pre-game readings made on 1.60 or later, once reviewed).');
 console.log(out.join('\n'));
