@@ -6,7 +6,7 @@
 // SHOT=<file.png> also saves a picture of the panel.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), BOS = { id: 5, key: 'BOS', name: 'Celtics' }, DAL = { id: 6, key: 'DAL', name: 'Mavericks' };
 const start = new Date(now + 50 * 60000).toISOString();
 const game = () => ({ id: 77, sport: 'nba', season: 2026, status: 'Scheduled', awayTeamId: 5, homeTeamId: 6, awayTeam: BOS, homeTeam: DAL, dateTime: start, period: 0, periodName: '', awayTeamScore: 0, homeTeamScore: 0 });
