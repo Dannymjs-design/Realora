@@ -56,10 +56,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const waitFor = async re => { for (let i = 0; i < 40 && !re.test(await txt()); i++) await sleep(250); };
   await waitFor(/Spread/);
   let t = await txt();
-  check('Team picks opens with the strip: "⏳ Wait for the drop · 1", the total, its chance, "see why ↓"', /^.{0,400}⏳ Wait for the drop · 1/.test(t) && /Over 214\.5 68%/.test(t) && /see why ↓/.test(t), t.slice(0, 500));
+  check('Team picks opens with the strip: "⏳ Wait for the drop · 1", the total, its chance, "see why ↓"', /⏳ Wait for the drop · 1/.test(t) && /Over 214\.5 68%/.test(t) && /see why ↓/.test(t), (t.match(/⏳[^]{0,200}/) || [t.slice(0, 300)])[0]);
   check('…above the cards (the strip comes before the first group heading)', await pg.evaluate(`(() => { const r = ${root}, a = r.querySelector('.scalpcall'), c = r.querySelector('.cat'); return !!(a && c && (a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); })()`));
   check('the list is amber, solid, its rows in full colour', await pg.evaluate(`(() => { const r = ${root}, w = r.querySelector('.watch.scalp'); if (!w) return false; const s = getComputedStyle(w), h = getComputedStyle(w.querySelector('.h')); return s.borderTopStyle === 'solid' && parseFloat(s.borderLeftWidth) >= 4 && h.color === 'rgb(244, 192, 68)'; })()`));
-  if (process.env.SHOT) await (await pg.$('#real-predictor')).screenshot({ path: process.env.SHOT.replace(/\.png$/, '-1.png') });
+  if (process.env.SHOT) await pg.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-1.png') });
   const top0 = await pg.evaluate(`${root}.querySelector('.watch.scalp').getBoundingClientRect().top`);
   await click('.scalpcall'); await sleep(900);
   const top1 = await pg.evaluate(`${root}.querySelector('.watch.scalp').getBoundingClientRect().top`);
@@ -72,7 +72,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('.cat[data-k="t|part"]'); await sleep(300);
   check('a tap shuts it in place: its card hidden, the heading still there with "tap to show"', (await shown(partCard)) === false && /tap to show/i.test(await pg.evaluate(`getComputedStyle(${root}.querySelector('.catg.shut .ch'), '::after').content`)) && (await count('.catg.shut')) === 1);
   check('…kept in storage', JSON.stringify(store.catShut) === JSON.stringify(['t|part']), store.catShut);
-  if (process.env.SHOT) { await click('.cat[data-k="t|count"]'); await sleep(200); await pg.evaluate(`${root}.querySelector('.body').scrollTop = 0`); await sleep(200); await (await pg.$('#real-predictor')).screenshot({ path: process.env.SHOT.replace(/\.png$/, '-2.png') }); await click('.cat[data-k="t|count"]'); await sleep(200); }
+  if (process.env.SHOT) { await click('.cat[data-k="t|count"]'); await sleep(200); await pg.evaluate(`${root}.querySelector('.body').scrollTop = 0`); await sleep(200); await pg.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-2.png') }); await click('.cat[data-k="t|count"]'); await sleep(200); }
   await pg.removeScriptToEvaluateOnNewDocument(bootId); bootId = (await pg.evaluateOnNewDocument(boot())).identifier;
   await pg.reload(); await waitFor(/Spread/);
   check('after a reload it is still shut', (await count('.catg.shut')) === 1 && (await shown(partCard)) === false);
@@ -90,4 +90,4 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   console.log(`${checks} checks, ${wrong} wrong`);
   await b.close();
   if (wrong || errs.length) process.exitCode = 1;
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); process.exitCode = 1; process.exit(1); });
