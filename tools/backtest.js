@@ -12,6 +12,9 @@
 //   5. a replay of the learner's confidence check over the readings in the order they were reviewed, with the script's REAL functions
 //      (calShift, calibNote, bandOk …) — and, with --set NAME=VALUE, the same replay under another rule beside it, so a change to the
 //      check is tried on what actually happened before it ships.
+//   7. (1.60) the losses by reading: do the misses of a reading's shown picks come in bunches?
+//   8. (1.60) the off-script check replayed in review order (osRule / osPut — --set OS_MIN=… tries another rule): the lines leaning on
+//      one game script against the rest, with and without the shift, and the rows shown with and without the cap.
 // Nothing is sent anywhere; the script is loaded the way the unit tests load it (tests/_script.js: timers never fire, any request throws).
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -86,7 +89,7 @@ function analyse(rows) {
 
 /** The learner's confidence check replayed over the readings in review order, with the script's own functions.
  *  → { raw, replay, shipped } tallies over the picks the check covers (each pick is corrected from the record as it stood BEFORE its reading). */
-const REPLAYED = ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket', 'psK', 'psPut'];
+const REPLAYED = ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket', 'psK', 'psPut', 'osRule', 'osPut', 'osLeanOf'];
 /** The numbers of the script the replayed check reads (so --set can say when a name is not one of them). */
 function replayReads() {
   const src = fs.readFileSync(SCRIPT, 'utf8'), S = load(REPLAYED, { settings: { minConf: 60, learn: true } }, { src });
@@ -123,7 +126,7 @@ function psReplay(rows, setList) {
   for (const r of rows) {
     if (!(r.kd === 'pre' && !r.lv)) continue;
     const who = new Set(r.p.filter(p => p[1] === 'moneyline').map(p => String(p[0]).toUpperCase())); // (a who-wins row is never shrunk — nor its safer line)
-    const list = r.p.filter(p => !p[7] && !/^[WQ]/i.test(String(p[0])) && p[1] !== 'winner' && p[1] !== 'polls' && !who.has(String(p[0]).toUpperCase().replace(/A$/, ''))) /* (a team pick or a prop, its line or its safer line — a ref the pack could not keep is one too) */.map(p => ({ c: Number.isFinite(p[8]) ? p[8] : p[2], won: p[5], shown: p[6] })).filter(x => x.c >= 50 && x.c <= 100);
+    const list = r.p.filter(p => !p[7] && !/^[WQ]/i.test(String(p[0])) && p[1] !== 'winner' && p[1] !== 'polls' && !who.has(String(p[0]).toUpperCase().replace(/A$/, ''))) /* (a team pick or a prop, its line or its safer line — a ref the pack could not keep is one too) */.map(p => ({ c: Number.isFinite(p[8]) ? p[8] : Number.isFinite(p[9]) ? p[9] : p[2], won: p[5], shown: p[6] })).filter(x => x.c >= 50 && x.c <= 100); // (1.60: where the shrink moved nothing but the off-script shift did, the number before that — a pick's 10th field)
     const k = S.psK(pool);
     for (const x of list) { const c2 = Math.round(50 + k * (x.c - 50)); add(T.raw, x.c, x.won); add(T.shrunk, c2, x.won); if (x.shown) { add(T.shownRaw, x.c, x.won); add(T.shown, c2, x.won); } }
     S.psPut(pool, list.map(x => [x.c, x.won]));
@@ -131,13 +134,58 @@ function psReplay(rows, setList) {
   T.end = S.psK(pool); return { sets: done, ...T };
 }
 
+/** 1.60 — the pre-game readings' shown picks, reading by reading: how their losses are spread. → { games, picks, losses, top (the worst
+ *  15% of the readings), held (the losses they hold), disp (the spread of losses from reading to reading over what picks missing each on
+ *  its own — at the chance it showed — would give: 1 is no bunching) }, or null under 5 readings of 5+ shown picks. */
+function bunch(rows) {
+  const G = [];
+  for (const r of rows) {
+    if (!(r.kd === 'pre' && !r.lv)) continue;
+    let n = 0, l = 0, e = 0, v = 0;
+    for (const p of r.p) { const [, , fin, , , won, shown, flag] = p; if (!shown || flag === 'c' || flag === 'w' || !(fin >= 50)) continue; const q = 1 - fin / 100; n++; l += won ? 0 : 1; e += q; v += q * (1 - q); }
+    if (n >= 5) G.push({ n, l, e, v });
+  }
+  if (G.length < 5) return null;
+  const sum = f => G.reduce((a, g) => a + f(g), 0), top = Math.max(1, Math.round(G.length * 0.15)), exp = sum(g => g.v);
+  return { games: G.length, picks: sum(g => g.n), losses: sum(g => g.l), top, held: G.slice().sort((a, b) => b.l - a.l).slice(0, top).reduce((a, g) => a + g.l, 0), disp: exp > 0 ? sum(g => (g.l - g.e) ** 2) / exp : null };
+}
+/** 1.60 — the off-script check replayed in review order with the script's own osRule / osPut: each pre-game reading made since 1.60 (its
+ *  picks carry their worst script, their chance there and its cut — fields 11–13; the reading its final score) is read with the rule the
+ *  readings reviewed before it give. The shift on the leaning lines; the cap on the rows shown, roughly (the strongest of a script kept —
+ *  the panel folds rows first, which a pack cannot redo). */
+function osReplay(rows, setList) {
+  let src = fs.readFileSync(SCRIPT, 'utf8'); const done = [];
+  for (const [name, val] of setList) { const re = new RegExp(`\\b${name} = -?\\d+(?:\\.\\d+)?\\b`); if (re.test(src)) { src = src.replace(re, `${name} = ${val}`); done.push(`${name}=${val}`); } }
+  let S = null; try { S = load(['osRule', 'osPut', 'osEmpty', 'osCame', 'osLeanOf', 'OS_SCR', 'OS_CAP', 'OS_SHARE'], { settings: { minConf: 60, learn: true } }, { src }); } catch { return null; } // (a script from before 1.60)
+  const rec = S.osEmpty(), T = { n: 0, lean: tally(), leanShift: tally(), rest: tally(), came: { n: 0, w: 0 }, not: { n: 0, w: 0 }, shown: { w: 0, l: 0 }, capped: { w: 0, l: 0 } };
+  const marked = p => p.length >= 13 && Number.isFinite(p[10]) && Number.isFinite(p[11]) && S.OS_SCR[p[10]];
+  for (const r of rows) {
+    if (!(r.kd === 'pre' && !r.lv) || !r.p.some(marked)) continue;
+    const who = new Set(r.p.filter(p => p[1] === 'moneyline').map(p => String(p[0]).toUpperCase())), fsc = Array.isArray(r.fs) && r.fs.length === 2 ? r.fs : null;
+    const rule = S.osRule(r.sp, rec), put = []; T.n++;
+    for (const p of r.p) {
+      if (!marked(p) || p[7] || /^[WQ]/i.test(String(p[0])) || who.has(String(p[0]).toUpperCase().replace(/A$/, ''))) continue; // (the lines the shift may move — as the shrink's)
+      const c = Number.isFinite(p[9]) ? p[9] : p[2]; if (!(c >= 50 && c <= 100)) continue;
+      const s = S.OS_SCR[p[10]], lean = !!S.osLeanOf([s, p[11]]), came = lean && fsc && Number.isFinite(p[12]) ? (S.osCame(s, p[12], fsc[0], fsc[1]) ? 1 : 0) : null;
+      if (lean) { add(T.lean, c, p[5]); add(T.leanShift, rule && rule.shift < 0 ? Math.max(50, Math.round(c + rule.shift)) : c, p[5]); if (came != null) { const z = came ? T.came : T.not; z.n++; z.w += p[5]; } } else add(T.rest, c, p[5]);
+      put.push([c, p[5], lean ? 1 : 0, came]);
+    }
+    const shown = r.p.filter(p => p[6] && p[7] !== 'c' && p[7] !== 'w'), K = Math.max(S.OS_CAP, Math.floor(S.OS_SHARE * shown.length)), by = {};
+    for (const p of shown) { T.shown[p[5] ? 'w' : 'l']++; const lean = marked(p) && S.osLeanOf([S.OS_SCR[p[10]], p[11]]); if (!lean || !(rule && rule.cap)) T.capped[p[5] ? 'w' : 'l']++; else (by[lean] ||= []).push(p); }
+    for (const xs of Object.values(by)) for (const p of xs.sort((a, b) => b[2] - a[2]).slice(0, K)) T.capped[p[5] ? 'w' : 'l']++;
+    if (put.length) S.osPut(rec, { sp: r.sp, rows: put });
+  }
+  T.end = Object.keys(rec.s).sort().map(sp => { const R = S.osRule(sp, rec); return [sp, R ? { ready: R.ready, shift: R.shift, cap: R.cap } : null]; });
+  return { sets: done, ...T };
+}
+
 const rows = readPacks(files);
 if (!rows.length) { console.log('No reviewed readings in the pack for that choice.'); process.exit(0); }
 // (--set tries a rule of the confidence check replayed below — a number that check never reads would print "no change" as if it had been tried)
 const reads = sets.length ? replayReads() : [], unread = sets.filter(([n]) => !reads.includes(n)), tried = sets.filter(([n]) => reads.includes(n));
 for (const [n] of unread) console.error(`--set ${n}: the confidence check replayed here never reads ${n} — not tried. It reads: ${reads.join(', ')}.`);
-const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried.length ? psReplay(rows, tried) : null;
-if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt } }, null, 1)); process.exit(0); }
+const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried.length ? psReplay(rows, tried) : null, bu = bunch(rows), os = osReplay(rows, []), osAlt = tried.length ? osReplay(rows, tried) : null;
+if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt }, bunching: bu, offScript: { base: os, alt: osAlt } }, null, 1)); process.exit(0); }
 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '?');
 const out = [];
@@ -162,5 +210,17 @@ out.push(`5. THE LEARNER'S CONFIDENCE CHECK, REPLAYED IN REVIEW ORDER (${base.ra
   '    Compare its lines with each other — a rule that lowers the replay\'s Brier on your own readings is worth shipping; one that raises it is not.)', '');
 if (ps.raw.n) out.push(`6. THE PRE-GAME SHRINK, REPLAYED IN REVIEW ORDER (1.58.4: ${ps.raw.n} pre-game picks of Claude's; each reading's factor from the ones reviewed before it — ${ps.end < 1 ? `${ps.end} now` : 'none yet'})`,
   rp('as they were', ps.raw), rp('shrunk', ps.shrunk), ...(psAlt && psAlt.sets.length ? [rp(`shrunk with ${psAlt.sets.join(', ')}`, psAlt.shrunk)] : []),
-  rp('the ones shown, as they were', ps.shownRaw), rp('the ones shown, shrunk', ps.shown));
+  rp('the ones shown, as they were', ps.shownRaw), rp('the ones shown, shrunk', ps.shown), '');
+if (bu) out.push(`7. LOSSES BY READING (1.60: ${bu.games} pre-game readings with 5+ picks shown — do the misses come in bunches?)`,
+  `   ${bu.picks} picks shown · ${bu.losses} lost — the worst ${bu.top} reading${bu.top > 1 ? 's' : ''} (15%) hold${bu.top > 1 ? '' : 's'} ${bu.held} of them (${pc(bu.held, bu.losses)})`,
+  bu.disp != null ? `   the losses are spread ${bu.disp.toFixed(1)}× as wide from reading to reading as picks missing each on its own would be (1.0×: no bunching)` : '   (no spread to measure)', '');
+if (os && os.n) { const wl = t => `${t.w}-${t.l}${t.w + t.l ? ` (${pc(t.w, t.w + t.l)})` : ''}`, of = t => (t.n ? `won ${t.w} of ${t.n} (${pc(t.w, t.n)})` : 'none yet');
+  const sh = (o, name) => [rp(name, o.leanShift), `   ${pad('the rows shown, with the cap', 34)} ${wl(o.capped)}`];
+  out.push(`8. THE OFF-SCRIPT CHECK, REPLAYED IN REVIEW ORDER (1.60: ${os.n} pre-game readings made since it; each read with the rule the ones reviewed before it give)`,
+    rp('lines leaning on one game script', os.lean), rp('the other lines', os.rest), `   leaning lines whose script came: ${of(os.came)} · whose script did not: ${of(os.not)}`,
+    ...sh(os, 'the leaning lines, with the shift'), `   ${pad('the rows shown, as they were', 34)} ${wl(os.shown)}`,
+    ...(osAlt && osAlt.sets.length ? sh(osAlt, `with ${osAlt.sets.join(', ')}: the shift`) : []),
+    `   what each sport's record switches on at the end: ${os.end.map(([sp, x]) => `${sp} ${!x ? '—' : !x.ready ? 'recording' : x.shift < 0 || x.cap ? [x.shift < 0 ? `shift ${x.shift}` : '', x.cap ? 'cap' : ''].filter(Boolean).join(' + ') : 'nothing'}`).join(' · ')}`,
+    '   (the cap here keeps the strongest rows of a script among the rows the pack marks as shown — the panel folds rows first, which numbers alone cannot redo)'); }
+else if (bu) out.push('8. THE OFF-SCRIPT CHECK: no reading in the pack carries its marks yet (pre-game readings made on 1.60 or later, once reviewed).');
 console.log(out.join('\n'));

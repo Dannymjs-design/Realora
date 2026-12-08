@@ -1,4 +1,4 @@
-# Readings and where each one is used — Real Predictor 1.59.1
+# Readings and where each one is used — Real Predictor 1.60.0
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
@@ -22,6 +22,8 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 **1.59** builds the asks of the 🔧 report after 1.58.6 (v1.58.4) that nothing read yet: four for basketball — BLOWOUT BENCH, THREES & WHISTLES, OFFENSIVE REBOUND RATE, SHORT-HANDED FATIGUE, STAR USAGE VS DEFENSE —, two for hockey — PERIOD GOAL DISTRIBUTION, SHOTS ALLOWED & SHOOTERS —, three for soccer — PASS SHARE BY ROLE & SHAPE, CORNER SHARE, SHORT REST & ROTATION —, three for football — TURNOVER-DRIVEN SHORT FIELDS, RB SHARE WHEN TRAILING, DEFENDERS & LINEMEN OUT — and two for golf — SCORING SWINGS, FIELD SCORE SPREAD —, and takes BLOWOUTS & DROUGHTS, XG & COMEBACKS and HALF-TIME CHANGES deeper; all from what is already collected (no new request; `askedReadings` and `stateReadings`, each in its own try; golf's in its own try in the briefing). Real's football boxes list no offensive linemen, so OFFENSIVE LINE ATTRITION can only list tonight's linemen out; Real keeps no player's shots by minute for past games, so SHOT SHARE TONIGHT stays live only. Every add ask of that report maps to a section (`FIX_BUILT`, `FIX_BUILT_V` 9); a take-deeper ask under a section's own name stays one.
 
 **1.59.1** takes the 1.59 report's men's college ask further ("how often a guard with 0 points … at this point of the game ends over his line"): HOT & COLD STARTS adds a player's cold 1st half (each side, the league, live at the break and before it), and the same question gets a section of its own where the play by play keeps each player's numbers by part of the game — QUIET STARTS BY PLAYER for football (yards by quarter), soccer (shots by half) and hockey (shots on goal by period; soccer's and hockey's are recorded from 1.59.1 on, so they fill in as games are read). Baseball, tennis, UFC and golf get none: no per-player part-of-game counts in baseball's summaries (and its season is out), and tennis, UFC and golf have no player line that a quiet start would mislead.
+
+**1.60** adds no section. The off-script check reads no briefing: a pre-game reading's own picks are set against four ways the game can go (each side's best quarter of results, the high- and the low-scoring games — the combos' simulation of the reading's numbers), and a sport's record of its reviewed readings switches a correction on and off by itself.
 
 ## Soccer
 
