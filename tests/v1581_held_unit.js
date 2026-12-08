@@ -33,12 +33,14 @@ part('soccer: Under 3.5 at 88%, a goal at 14\'', () => {
   const X = start(60), tp = X.F.tp;
   const rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88), tp('Double Chance', 'FUL or Draw', 'FUL', 70)]);
   const B0 = look(X, 'soccer', soccerAt(13, 0, 0), { pre: rec });
-  check('before the goal the total is a card of the Live list', cards(B0).some(s => /Under 3\.5/.test(s)), cards(B0));
+  check('before the goal (1.58.3): the Under 3.5 at 88% sits inside its likely range (0–4) — no card; it waits', !cards(B0).some(s => /Under 3\.5/.test(s)) && waits(B0).some(s => /Under 3\.5/.test(s)), { cards: cards(B0), waits: waits(B0) });
   const r0 = rangeOf(X, rec.pred.team_picks[0], rec);
   const B1 = look(X, 'soccer', soccerAt(14, 1, 0), { pre: rec });
   const c1 = B1.show.find(x => /Under 3\.5/.test(txt(x)));
-  check('a goal at 14\': the Under 3.5 you were shown at 88% is still a card — now in the 70s, at your bar of 60 (1.58.0 took it off: under the 85% a total needs)', !!c1 && c1.pct >= 60 && c1.pct < 85, { cards: cards(B1), waits: waits(B1) });
-  check('…and it is not in "Wait for the drop": the totals bar is for a new line, never for a pick you hold', !waits(B1).some(s => /Under 3\.5/.test(s)), waits(B1));
+  // (1.58.3 — the user, on 1.58.1's hold: "back to switching to the safer line … it did the switching part right": a total you were shown is
+  //  held to the totals bar again — under 85% after the goal it leaves the cards and waits, as 1.58.0 had it)
+  check('a goal at 14\' (1.58.3): the Under 3.5, in the 70s now, is no card — under the 85% a total needs, as 1.58.0 had it', !c1, { cards: cards(B1), waits: waits(B1) });
+  check('…it is in "Wait for the drop"', waits(B1).some(s => /Under 3\.5/.test(s)), waits(B1));
   const r1 = rangeOf(X, rec.pred.team_picks[0], rec);
   check('its likely range after the goal is no wider, and its top has not gone up (0–4 → 1–4; 1.58.0: 1–5)', !!r0 && !!r1 && r1.w <= r0.w + 1e-9 && r1.hi <= r0.hi && r1.lo >= r1.have, { before: r0 && r0.txt, after: r1 && r1.txt });
 
@@ -51,13 +53,13 @@ part('soccer: Under 3.5 at 88%, a goal at 14\'', () => {
   X.carryEarlier(pred2, earlier, { T: 60, sport: 'soccer', names: rec.names, cap: 95, price: () => 76, state: () => null, proj: () => ({}), at0: () => null, anchored: () => null });
   X.tagBets(pred2, rec.names, 'soccer');
   const S2 = X.sorted(pred2.team_picks, 60), row = S2.show.find(t => /Total Goals/.test(t.market));
-  check('the in-game reading keeps Under 3.5 on its own line as the card (76%) — its safer Under 5.5 is never shown in its place (1.58.0 showed Under 5.5)', !!row && !row.promoted && row.pick === 'Under 3.5', row ? `${row.promoted ? row.alt_pick + ' (alt)' : row.pick} ${row.promoted ? row.alt_confidence : row.confidence}%` : 'not shown');
+  check('the in-game reading shows the safer Under 5.5 (91%) in place of Under 3.5 at 76% (1.58.3: back to switching, as 1.58.0)', !!row && !!row.promoted && row.alt_pick === 'Under 5.5', row ? `${row.promoted ? row.alt_pick + ' (alt)' : row.pick} ${row.promoted ? row.alt_confidence : row.confidence}%` : 'not shown');
   check('…a kept line waits for nothing', !pred2.team_picks.some(t => X.scalpOf(t, false)));
-  check('…and only a line it KEPT is held to your bar: the same 76% total without the mark still needs the totals bar', X.lineBar({ market: 'Total Goals', pick: 'Under 3.5', team: 'game', counts: 'score', confidence: 76 }, false, 60) === 85 && X.lineBar(pred2.team_picks[0], false, 60) === 60);
+  check('…a line it kept is held to the totals bar like any total (1.58.3: carryEarlier stamps no kb)', X.lineBar({ market: 'Total Goals', pick: 'Under 3.5', team: 'game', counts: 'score', confidence: 76 }, false, 60) === 85 && X.lineBar(pred2.team_picks[0], false, 60) === 85 && !pred2.team_picks[0].carry?.kb);
   check('…a next line after a won one (carry.next) is a new line: the totals bar', X.lineBar({ market: 'Total Goals', pick: 'Over 2.5', team: 'game', counts: 'score', confidence: 80, carry: { from: 'pre-game', conf: 88, next: true } }, false, 60) === 85);
   const B2 = look(X, 'soccer', soccerAt(16, 1, 0), { pre: rec, live: rec2 });
-  check('the Live list with both readings: Under 3.5 is the card, Under 5.5 is not put in its place', cards(B2).some(s => /Under 3\.5/.test(s)) && !cards(B2).some(s => /Under 5\.5/.test(s)), cards(B2));
-  const c2 = B2.show.find(x => /Under 3\.5/.test(txt(x))), r2 = c2 ? rangeOf(X, c2.t, c2.rec) : null;
+  check('the Live list with both readings: Under 5.5 is the card in place of Under 3.5 (1.58.3)', !cards(B2).some(s => /Under 3\.5/.test(s)) && cards(B2).some(s => /Under 5\.5/.test(s)), cards(B2));
+  const c2 = B2.show.find(x => /Total Goals/.test(txt(x))), r2 = c2 ? rangeOf(X, c2.t, c2.rec) : null;
   check('the newer reading\'s card of the same total starts no range of its own: no wider than the one shown before it, its top no higher', !!r2 && !!r1 && r2.w <= r1.w + 1e-9 && r2.hi <= r1.hi, { before: r1 && r1.txt, after: r2 && r2.txt });
 });
 
@@ -112,7 +114,7 @@ part('the same in the other sports', () => {
     const B0 = look(X, 'nhl', g(15, 0, 0), { pre: rec }), r0 = rangeOf(X, rec.pred.team_picks[0], rec);
     let B1 = null, c1 = null, sc = null;
     for (const [a, h] of [[1, 0], [1, 1], [2, 1], [2, 2]]) { B1 = look(X, 'nhl', g(12, a, h), { pre: rec }); c1 = B1.show.find(x => /Under 6\.5/.test(txt(x))); sc = `${a}-${h}`; const w = B1.wait.find(x => /Under 6\.5/.test(txt(x))); if ((c1 && c1.pct < 85) || w || !c1) break; }
-    check(`hockey: an Under 6.5 shown at 88% that early goals take under 85% (${sc}) stays a card while it is at your bar`, cards(B0).some(s => /Under 6\.5/.test(s)) && !!c1 && c1.pct >= 60 && c1.pct < 85 && !waits(B1).length, { cards: cards(B1), waits: waits(B1) });
+    check(`hockey (1.58.3): an Under 6.5 at 88% inside its likely range is no card, and after early goals (${sc}) it waits`, !cards(B0).some(s => /Under 6\.5/.test(s)) && !c1 && waits(B1).some(s => /Under 6\.5/.test(s)), { before: cards(B0), cards: cards(B1), waits: waits(B1) });
     const r1 = rangeOf(X, rec.pred.team_picks[0], rec);
     check('…its range no wider than before the goals', !!r0 && !!r1 && r1.w <= r0.w + 1e-9, { before: r0 && r0.txt, after: r1 && r1.txt });
   }
@@ -121,7 +123,7 @@ part('the same in the other sports', () => {
     const g = (a, h) => ({ id: 7, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'BOS' }, homeTeam: { key: 'DAL' }, seasonType: 'regular', awayTeamScore: a, homeTeamScore: h });
     let hit = null;
     for (let s = 60; s >= 20 && !hit; s--) { const B = look(X, 'nba', g(s, s - 3), { pre: rec }), c = B.show.find(x => /Over 213\.5/.test(txt(x))), w = B.wait.find(x => /Over 213\.5/.test(txt(x))), p = (c || w || {}).pct; if (p != null && p < 85 && p >= 62) hit = { B, c, w, p, s }; }
-    check('basketball: an Over shown at 88% that a cold stretch takes into the 60s–70s stays a card (1.58.0: "Wait for the drop")', !!hit && !!hit.c && !hit.w, hit ? { cards: cards(hit.B), waits: waits(hit.B) } : 'no such moment in the fixture');
+    check('basketball (1.58.3): an Over shown at 88% that a cold stretch takes into the 60s–70s waits in "Wait for the drop", as 1.58.0 had it', !!hit && !hit.c && !!hit.w, hit ? { cards: cards(hit.B), waits: waits(hit.B) } : 'no such moment in the fixture');
   }
   { // …and under YOUR bar it leaves, as 1.42 has it
     const X = start(80), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]);
@@ -202,7 +204,7 @@ part('review 2 — the Live list keeps the held total when Claude leaves it out 
   check('the panel brings Under 3.5 back on its own line (carryEarlier\'s net)', out.kept.length === 1 && pred2.team_picks.some(t => t.own === 'carry' && t.pick === 'Under 3.5'), pred2.team_picks.map(t => `${t.pick} ${t.confidence}%${t.own ? ' ' + t.own : ''}`));
   const seen = [];
   for (const fl of [0.8, 0.7, 0.6]) { const B = look(X, sport, gAt(fl, 1, 0), { pre: rec, live: rec2 }); seen.push(cards(B).filter(c => /Total Goals/.test(c)).join(' + ') || '(none)'); }
-  check('as the game runs on at 1-0 the card stays Under 3.5 — Claude\'s new Under 4.5 (read at 80%, over 85% now) never takes its place', seen.every(c => /Under 3\.5/.test(c) && !/Under 4\.5/.test(c)), seen);
+  check('as the game runs on at 1-0 the card is a line past the range at 85%+ — never the Under 3.5 under 85% (1.58.3: the switch)', seen.every(c => !/Under 3\.5/.test(c) && /Under [45]\.5/.test(c)), seen);
 });
 
 part('review 3 — a total of the panel\'s own lines is held too, in a tab that never drew it', () => {
@@ -219,7 +221,7 @@ part('review 3 — a total of the panel\'s own lines is held too, in a tab that 
     res[drawnBefore ? 'open since the start' : 'opened now'] = { cards: B.show.filter(own).map(x => `${txt(x)} ${x.pct}%`), waits: B.wait.filter(own).map(x => `${txt(x)} ${x.pct}%`) };
   }
   const a = res['opened now'], z = res['open since the start'];
-  check('the panel\'s own totals read at 85%+ and between your bar and 85% now are cards — the same whether the tab drew them before or was opened (or reloaded) just now', a.cards.length > 0 && a.waits.length === 0 && JSON.stringify(a) === JSON.stringify(z), res);
+  check('the panel\'s own totals read at 85%+ and under 85% now are no cards (1.58.3) — the same whether the tab drew them before or was opened (or reloaded) just now', a.cards.length === 0 && JSON.stringify(a) === JSON.stringify(z), res);
 });
 
 part('review 4 — a reading saved by 1.57.0–1.58.0 is recounted as it was shown', () => {

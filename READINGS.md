@@ -36,6 +36,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -114,6 +115,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -209,6 +211,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -304,6 +307,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -399,6 +403,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -493,6 +498,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -550,6 +556,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -606,6 +613,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -672,6 +680,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |
@@ -723,6 +732,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | {TEAM} SEASON STATS (every column Real shows) | ● | ● | ● | ● |  | ● | ● | ● |  | ● |  |
 | TEAM BOX AVERAGES (for and allowed) |  |  | ● | ● |  | ● | ● | ● | ● | ● | what a team-stat pick's own projection supports (corners, cards, shots, sacks…) |
 | SCORING BASELINE & DATA COVERAGE | ● | ● | ● | ● |  |  |  |  | ● | ● |  |
+| **NEW 1.58.3** TODAY IN THIS COMPETITION (the games of the same competition — soccer: the same competition name; other sports: the league — finished today before this one, each total and the average beside the sport's typical total; a light cross-check on the total only) |  |  | ● | ● |  |  |  |  | ● |  |  |
 | DEFENSE VS POSITION |  |  |  |  |  |  | ● | ● | ● | ● |  |
 | REAL POWER RATINGS (7-day, 30-day, season) | ● | ● |  |  |  |  | ● | ● |  | ● |  |
 | WITH / WITHOUT (games a key player missed) | ● | ● | ● | ● |  |  | ● | ● | ● | ● |  |

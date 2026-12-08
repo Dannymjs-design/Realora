@@ -4,6 +4,8 @@
 // table, spaced 350 ms, still 2 in flight, GET only), Claude at more effort with more room, streamed (sseMessage), retried, checked once when
 // its numbers disagree (tableCheck → checkStep); every reading, in-game too, carries the blend into its tables (blendCarry). Standard and
 // in-game requests are byte for byte what 610e154 sent. Real and Claude here are stand-ins (made-up answers shaped like theirs).
+process.env.TZ = 'UTC'; // (1.58.3: a reading also reads its own day's list — TODAY IN THIS COMPETITION; the league pool's seed reads past days)
+const seedDay = s => { const m = /\/games\/nba\/day\/(\d{4}-\d{2}-\d{2})/.exec(String(s)); return !!m && m[1] < new Date(Date.now()).toISOString().slice(0, 10); }; // (a day list the seed reads: before today)
 const { load, check, done } = require('./_script');
 const { execFileSync } = require('child_process'), path = require('path');
 const realNow = Date.now;
@@ -324,7 +326,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     const st = R.S.cur.stages;
     check('Predict on a game 3 h away: a deep reading — the panel lists its stages, Real\'s data done with its reads counted, Claude reading with a clock, and (1.35) an estimated finish time in place of "Usually 6–15 minutes"', R.S.curRun.plan.deep && st && st.reads > 20 && /Deep pre-game reading — the game starts in [23] h/.test(body.innerHTML.replace(/<[^>]+>/g, '')) && /✓ Real's data · \d+:\d\d · \d+ reads/.test(body.innerHTML)
       && /● Claude reads the game \(no odds\) · <span data-elapsed="\d+">0:0\d<\/span>/.test(body.innerHTML) && /○ Checking the reading's numbers against each other/.test(body.innerHTML) && /○ Picks against the lines/.test(body.innerHTML) && /about \d+:\d\d left · ready ~\d+:\d\d [AP]M/.test(body.innerHTML.replace(/<[^>]+>/g, '')) && !/Usually 6–15 minutes/.test(body.innerHTML), body.innerHTML.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400));
-    check('…Real read deeper before Claude: the league\'s recent games (seedPool\'s day lists) read before the first Claude call', R.events.findIndex(e => /^claude/.test(e)) > R.events.findIndex(e => /^real \/games\/nba\/day\//.test(e)) && R.events.some(e => /^real \/games\/nba\/day\//.test(e)), R.events.filter(e => /day|claude/.test(e)).slice(0, 4));
+    check('…Real read deeper before Claude: the league\'s recent games (seedPool\'s day lists) read before the first Claude call', R.events.findIndex(e => /^claude/.test(e)) > R.events.findIndex(e => seedDay(e)) && R.events.some(e => seedDay(e)), R.events.filter(e => /day|claude/.test(e)).slice(0, 4));
     check('…nothing in the panel\'s words is "undefined", "NaN", "[object Object]" or "null%"', !BAD_WORDS.test(body.innerHTML.replace(/<[^>]+>/g, ' ')));
     // the clock is patched in place once a second — nothing drawn again
     const el = { t: Date.now() - 125000, textContent: '0:00', getAttribute() { return String(this.t); } }, sets0 = body.sets;
@@ -350,7 +352,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     const out = R.st['pred:nba:502'];
     R.S.cur.preds = { pre: out, live: null, half: null, live2: null }; R.S.cur.data = out; R.S.cur.phase = 'done'; R.S.view.tab = 'team'; R.S.view.which = 'pre';
     check('⚙ off: a standard reading — no deep mark, no check call, no "Deep" in its made line — its numbers that don\'t add up go to the 🔧 log', out && !('deep' in out) && R.claude.length === 2 && !/Deep pre-game/.test(R.S.predHtml()) && detailsOf(R, 'The reading doesn\'t add up').some(x => /^nba (IND|team 1) @ (CLE|team 2): period_points \(Q1 \+ Q2 \+ Q3 \+ Q4\) add up to (IND|team 1) 94 - (CLE|team 2) 102, projected_points say .* 104 - .* 112$/.test(x)), detailsOf(R, 'The reading doesn\'t add up')); // (this stand-in Real has no team pages: the label falls back to "team 1")
-    check('…and seedPool comes after it, as before (no day list read before Claude)', !R.events.slice(0, R.events.findIndex(e => /^claude/.test(e))).some(e => /\/games\/nba\/day\//.test(e))); }
+    check('…and seedPool comes after it, as before (no day list read before Claude)', !R.events.slice(0, R.events.findIndex(e => /^claude/.test(e))).some(e => seedDay(e))); }
   { const R = await tab({ game: preGame(503), claude: kind => (kind === 'read' ? { __hold: true } : READ) });
     const pr = R.S.run(true);
     await until(() => R.claude.length === 1);
@@ -421,7 +423,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     const o1 = await T.S.bgReadOne(job(701, 120));
     const c1 = T.claude.filter(c => c.kind === 'read').map(bodyOf);
     check('a "together" game 2 h away read in the background: deep (streamed, effort xhigh, 64000), saved with deep, seedPool before its Claude call', o1 && T.st['pred:nba:701'] && T.st['pred:nba:701'].deep === true && c1[0].stream === true && c1[0].output_config.effort === 'xhigh'
-      && T.events.findIndex(e => /^real \/games\/nba\/day\//.test(e)) < T.events.findIndex(e => /^claude/.test(e)), { deep: T.st['pred:nba:701'] && T.st['pred:nba:701'].deep, effort: c1[0] && c1[0].output_config });
+      && T.events.findIndex(e => seedDay(e)) < T.events.findIndex(e => /^claude/.test(e)), { deep: T.st['pred:nba:701'] && T.st['pred:nba:701'].deep, effort: c1[0] && c1[0].output_config });
     T.S.BGQ.restUntil = 0; T.claude.length = 0; T.events.length = 0;
     await T.S.bgReadOne(job(702, 80));
     check('…one 80 minutes away: standard (no stream, no effort)', T.st['pred:nba:702'] && !T.st['pred:nba:702'].deep && !bodyOf(T.claude[0]).stream && !('effort' in (bodyOf(T.claude[0]).output_config || {})));
@@ -556,7 +558,7 @@ const bodyOf = c => JSON.parse(c.req.data);
     await until(() => aR.some(p => /momentum$/.test(p)));
     await S.seedPool('nba', { force: true, get: p => { bR.push(p); return Promise.resolve(/\/day\//.test(p) ? clone(day) : /momentum$/.test(p) ? { game: { id: 6002, status: 'final' }, momentum: [] } : {}); } });
     await S.seedPool('nba', { get: p => { cR.push(p); return Promise.resolve(clone(day)); } });
-    check('seedPool: a deep reading\'s forced seed reads the league even while another seed runs (it never returns at once) — skipping the game that one is reading; an unforced seed still gives way', bR.filter(p => /\/games\/nba\/day\//.test(p)).length === 10 && bR.includes('/games/6002/sport/nba/momentum') && !bR.includes('/games/6001/sport/nba/momentum') && cR.length === 0, { b: bR.slice(0, 4), c: cR.length }); }
+    check('seedPool: a deep reading\'s forced seed reads the league even while another seed runs (it never returns at once) — skipping the game that one is reading; an unforced seed still gives way', bR.filter(p => seedDay(p)).length === 10 && bR.includes('/games/6002/sport/nba/momentum') && !bR.includes('/games/6001/sport/nba/momentum') && cR.length === 0, { b: bR.slice(0, 4), c: cR.length }); }
   // run(): a game only passed by (left within the 2.5-s settle wait) is never read — not handed to the background, nor noted as left
   for (const together of [true, false]) {
     const T = await tab({ game: preGame(911), settings: { together, learn: false, learnAuto: false }, real: p => { const m = /^\/games\/(\d+)\/sport\/nba\/light$/.exec(p); return m ? { game: preGame(+m[1], 200) } : null; }, claude: () => READ });
@@ -595,8 +597,8 @@ const bodyOf = c => JSON.parse(c.req.data);
       return null; };
     const T = await tab({ game: preGame(931), settings: { deep, together: false, learn: false, learnAuto: false }, real, claude: () => READ });
     await T.S.run(true); await sleep(300);
-    const mom = T.fetched.filter(p => /\/momentum$/.test(p) && !/\/games\/931\//.test(p)).length, days = T.fetched.filter(p => /\/games\/nba\/day\//.test(p)).length, c0 = T.events.findIndex(e => /^claude/.test(e));
-    const before = T.events.slice(0, c0).filter(e => /\/games\/nba\/day\//.test(e)).length;
+    const mom = T.fetched.filter(p => /\/momentum$/.test(p) && !/\/games\/931\//.test(p)).length, days = T.fetched.filter(p => seedDay(p)).length, c0 = T.events.findIndex(e => /^claude/.test(e));
+    const before = T.events.slice(0, c0).filter(e => seedDay(e)).length;
     check(deep ? 'a deep reading seeds the league pool once, before Claude (40 games, 2 day lists) — not again 5 s after it is saved' : '…a standard one once, after it is saved (as before)', mom === 40 && days === 2 && before === (deep ? 2 : 0), { mom, days, before });
   }
 
