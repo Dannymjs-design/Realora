@@ -79,8 +79,8 @@ const hp = (tid, pid, nm, pos, st, o) => ({ teamId: tid, playerId: pid, player: 
     const orr = sec(preB, 'OFFENSIVE REBOUND RATE');
     // ATA: 10 / (10 + 32) = 24% of its 44 misses, the other side 8 / (8 + 30) = 21% of 45 · LEC: 12 / (12 + 31) = 28% of 50, the other side 9 / (9 + 28) = 24% of 46
     check('OFFENSIVE REBOUND RATE (ATA): takes back 24% of its own missed shots (10.0 a game on 44.0), the other side 21% (8.0 on 45.0) · rebounds 40.0 (P25–P75 40–40)',
-      has(orr, "ATA (last 8 read in full): takes back 24% of its own missed shots (offensive rebounds 10.0 a game on 44.0 missed shots), the other side 21% of its misses against it (8.0 on 45.0) · its rebounds 40.0 a game (P25–P75 40–40; Real's team box, team rebounds in)"), orr);
-    check('…LEC: 28% of its own (12.0 on 50.0), the other side 24% (9.0 on 46.0)', has(orr, 'LEC (last 6 read in full): takes back 28% of its own missed shots (offensive rebounds 12.0 a game on 50.0 missed shots), the other side 24% of its misses against it (9.0 on 46.0)'), orr);
+      has(orr, "ATA (last 8 read in full): takes 24% of the rebounds of its own misses (offensive rebounds 10.0 a game on 44.0 missed shots), the other side 21% of the rebounds of its misses (8.0 on 45.0) · its rebounds 40.0 a game (P25–P75 40–40; Real's team box, team rebounds in)"), orr);
+    check('…LEC: 28% of its own (12.0 on 50.0), the other side 24% (9.0 on 46.0)', has(orr, 'LEC (last 6 read in full): takes 28% of the rebounds of its own misses (offensive rebounds 12.0 a game on 50.0 missed shots), the other side 24% of the rebounds of its misses (9.0 on 46.0)'), orr);
     const oA = 10 / 42, aA = 8 / 38, oH = 12 / 43, aH = 9 / 37, mA = (oA + aH) / 2, mH = (oH + aA) / 2, pcR = v => Math.round(Math.round(1000 * v) / 10); // (the script's pc of a share to the 1000th: 24.48% → 245 → 25%)
     const rA = mA * (44 + 46) / 2 + (1 - mH) * (50 + 45) / 2, rH = mH * (50 + 45) / 2 + (1 - mA) * (44 + 46) / 2;
     check(`…MATCHUP: ATA ≈ (24% + 24%) / 2 = ${pcR(mA)}%, LEC ≈ ${pcR(mH)}% — rebounds ATA ≈ ${rA.toFixed(1)}, LEC ≈ ${rH.toFixed(1)}`,
@@ -220,8 +220,8 @@ const hp = (tid, pid, nm, pos, st, o) => ({ teamId: tid, playerId: pid, player: 
     const xc = sec(states(mkD('soccer'), { pbp: pool }), 'XG & COMEBACKS');
     check('XG & COMEBACKS (deepened): the pool (15) — behind with 2x+ (10): scored again 10 (100%), 2+ in 5, level or better 10, won 5 (3x+ and 0.8+: 5 of 5 scored again, 5 level or better, 5 won)',
       has(xc, "All soccer matches on file played by play (15, every league): behind with 2x+ the leader's xG (0.5+) — scored again in 10 of 10 (100%), 2+ more in 5, level or better at the end in 10, won in 5 (3x+ and 0.8+: 5 of 5 (100%) scored again, 5 level or better, 5 won)"), xc);
-    check('…behind and out-created (5): scored again 0, level or better 0, won 0; the heading says the rows split 3x+, 2x and less',
-      has(xc, '· behind and out-created — scored again in 0 of 5 (0%), 2+ more in 0, level or better at the end in 0, won in 0') && /the rows split 3x\+, 2x and less, each with how often the side behind levelled or better and won/.test(xc) && clean(xc), xc);
+    check('…behind and out-created (5): scored again 0, level or better 0, won 0; the heading says the 3x+ part is inside the 2x+ rows',
+      has(xc, '· behind and out-created — scored again in 0 of 5 (0%), 2+ more in 0, level or better at the end in 0, won in 0') && /the 2x\+ rows with the 3x\+ part of them, each with how often the side behind levelled or better and won/.test(xc) && clean(xc), xc);
     const no3 = sec(states(mkD('soccer'), { pbp: pool.map((sm, k) => (k % 3 ? sm : { ...sm, sn: [[30, 0, 1, 0.6, 0.25]] })) }), 'XG & COMEBACKS');
     check('…no match at 3x+ (the five 5x matches at 2.4x instead): no 3x+ part, the same 10 behind with 2x+', has(no3, "All soccer matches on file played by play (15, every league): behind with 2x+ the leader's xG (0.5+) — scored again in 10 of 10 (100%), 2+ more in 5, level or better at the end in 10, won in 5 · ") && !/3x\+ and 0\.8\+/.test(no3), no3);
     check('…under 15 matches: no league line', !/All soccer matches on file/.test(states(mkD('soccer'), { pbp: pool.slice(0, 14) })));
@@ -297,8 +297,8 @@ const hp = (tid, pid, nm, pos, st, o) => ({ teamId: tid, playerId: pid, player: 
     const rr = sec(asked(mkD('soccer', { deep, metas })), 'SHORT REST & ROTATION');
     // m1 (R) against m2 (B): 4 changed · m3 (B) against m4 (R): 4 · m5 (R) against m6 (B): 4 · m2 (B) against m3 (B), m4 (R) against m5 (R),
     // m6 (B) against m7 (B): 0
-    check('SHORT REST & ROTATION (ATA): after 3 days\' rest or less (3) 1.0 goals, 3.0 on target, 9.0 shots, 4.0 changes · after 5+ days (3) 2.0, 6.0, 14.0, 0.0 changes · TONIGHT 1.0 days — a quick turnaround',
-      has(rr, "ATA (last 6 read in full): after 3 days' rest or less (3) 1.0 goals, 3.0 on target, 9.0 shots, 4.0 changes to the eleven · after 5+ days (3) 2.0 goals, 6.0 on target, 14.0 shots, 0.0 changes to the eleven · TONIGHT 1.0 days since its last listed match — a quick turnaround") && clean(rr), rr);
+    check('SHORT REST & ROTATION (ATA): after under 5 days\' rest (3) 1.0 goals, 3.0 on target, 9.0 shots, 4.0 changes · after 5½+ days (3) 2.0, 6.0, 14.0, 0.0 changes · TONIGHT 1.0 days — a quick turnaround',
+      has(rr, "ATA (last 6 read in full): after under 5 days' rest (3) 1.0 goals, 3.0 on target, 9.0 shots, 4.0 changes to the eleven · after 5½+ days (3) 2.0 goals, 6.0 on target, 14.0 shots, 0.0 changes to the eleven · TONIGHT 1.0 days since its last listed match — a quick turnaround") && clean(rr), rr);
     const metas2 = AGO.map((ago, i) => metaRow(560 + i, A, true, 1, 0, 7 * i + 1, 'soccer')); // (a week apart every time)
     check('…no match after a short rest: no section', !sec(asked(mkD('soccer', { deep, metas: metas2 })), 'SHORT REST & ROTATION'));
   }
