@@ -5099,26 +5099,45 @@
     const qTxt = (cs, late, unit) => `the ${late} then ${f1(avg(cs.map(c => c.z.l)))} ${unit} against ${f1(avg(cs.map(c => c.r.Lo)))} in the other games, the whole game ${f1(avg(cs.map(c => c.z.e + c.z.l)))} against ${f1(avg(cs.map(c => c.r.Go)))} — still reached his usual game in ${cs.filter(c => c.z.e + c.z.l >= c.r.Go).length} of ${cs.length}`;
     const qSplit = (cs, late, unit, vol) => { const k = cs.filter(c => c.z.x != null && Number.isFinite(c.r.X) && c.z.x >= 0.8 * c.r.X), f = cs.filter(c => c.z.x != null && Number.isFinite(c.r.X) && c.z.x < 0.8 * c.r.X); return k.length && f.length ? ` · ${vol} as usual (${k.length}): ${qTxt(k, late, unit)} · fewer (${f.length}): ${qTxt(f, late, unit)}` : ''; };
     const qWho = pid => { const p = (d.players?.players || []).find(q => String(q.id) === String(pid)); return p ? pname(p) : null; };
+    // (1.59.1 review) each player's rows of `key` ('ph', 'pq', 'ps') in the summaries `sms`, one a game he played: a summary has a row only
+    // when he shot, scored or touched the ball, so a game where he is on the play log (`pl`, every play's primary player) for his usual side
+    // but has no row is a zero row (`zero(side)`) — without it his quiet games went missing and his usual ran high. `tid`: his side's rows only.
+    const qHist = (sms, key, zero, tid) => {
+      const team = new Map(), out = new Map();
+      for (const sm of sms) for (const [pid, e] of Object.entries(sm[key] || {})) { const t = e[0] === 'a' ? sm.a : sm.h, m = team.get(pid) || new Map(); m.set(t, (m.get(t) || 0) + 1); team.set(pid, m); }
+      for (const sm of sms) for (const [pid, m] of team) {
+        const own = [...m.entries()].sort((x, y) => y[1] - x[1])[0][0];
+        let e = sm[key]?.[pid];
+        if (!e && sm.pl?.[pid] && (own === sm.a || own === sm.h)) e = zero(own === sm.a ? 'a' : 'h');
+        if (!e || (tid != null && (e[0] === 'a' ? sm.a : sm.h) !== tid)) continue;
+        const v = out.get(pid) || []; v.push(e); out.set(pid, v);
+      }
+      return out;
+    };
     // (1.59.1) soccer and hockey: QUIET STARTS BY PLAYER from `ps` — o: { smp(e) → { e, l, o: on target / a shot late (1/0) }, isQ, early,
     // late, unit, lateHit (words for o), from / to (tonight's minutes for the TONIGHT line), nowE(e) (tonight's early from tonight's ps) }
     const qShots = o => {
       const out = [], usual = new Map(), dated = id => +new Date(meta[id]?.dateTime || 0) || 0;
       const one = (cs, late) => `${qTxt(cs, late, o.unit)}, ${o.lateHit} in ${cs.filter(c => c.z.o).length}`;
       for (const tid of d.teamIds) {
-        const gs = Object.entries(d.extra?.pbp || {}).filter(([id, sm]) => +id !== +game.id && sm?.ps && (sm.a === tid || sm.h === tid)).map(([id, sm]) => ({ sm, s: sm.a === tid ? 'a' : 'h', at: dated(id) })).sort((x, y) => y.at - x.at).slice(0, 20);
+        const gs = Object.entries(d.extra?.pbp || {}).filter(([id, sm]) => +id !== +game.id && sm?.ps && (sm.a === tid || sm.h === tid) && sm.ended !== false).map(([id, sm]) => ({ sm, s: sm.a === tid ? 'a' : 'h', at: dated(id) })).sort((x, y) => y.at - x.at).slice(0, 20);
         if (gs.length < 4) continue;
-        const byP = new Map(); for (const x of gs) for (const [pid, e] of Object.entries(x.sm.ps)) if (e[0] === x.s) { const v = byP.get(pid) || []; v.push(o.smp(e)); byP.set(pid, v); }
+        const byP = new Map([...qHist(gs.map(x => x.sm), 'ps', o.zero, tid)].map(([pid, v]) => [pid, v.map(o.smp)]));
         for (const [pid, v] of byP) if (v.length >= 4) usual.set(pid, avg(v.map(z => z.e)));
         const rs = qRows(byP, o.isQ).filter(r => qWho(r.pid)).sort((a, b) => b.E - a.E).slice(0, 6);
         if (rs.length) out.push(`${tk(tid)} (last ${gs.length} play by play with each player's shots; ${o.rule}): ${rs.map(r => `${qWho(r.pid)} ${r.q.length} of ${r.v.length} (usual ${o.early} ${f2(r.E)}) — ${one(qCase([r]), o.late)}`).join('\n  ')}`);
       }
-      const cs = qCase(qRows(new Map(Object.entries(pbpAll(sport, d.extra?.pbp, v => v && v.ps).reduce((m, sm) => { for (const [pid, e] of Object.entries(sm.ps)) (m[pid] ||= []).push(o.smp(e)); return m; }, {}))), o.isQ));
+      const cs = qCase(qRows(new Map([...qHist(pbpAll(sport, d.extra?.pbp, v => v && v.ps && v.ended !== false), 'ps', o.zero)].map(([pid, v]) => [pid, v.map(o.smp)])), o.isQ));
       if (out.length && cs.length >= 20) out.push(`All ${sport === 'nhl' ? 'NHL games' : 'matches'} on file play by play (${cs.length} quiet starts, ${o.rule}): ${one(cs, o.late)}`);
       const nowP = pbpNowOf(d, game, sport);
-      if (out.length && live && Number.isFinite(played) && played >= o.from && played < o.to && nowP?.ps) {
-        const q = Object.entries(nowP.ps).filter(([pid, e]) => o.isQ({ e: o.nowE(e) }, usual.get(pid)) && qWho(pid)).map(([pid]) => `${qWho(pid)} (usual ${o.early} ${f2(usual.get(pid))})`);
+      // (1.59.1 review: soccer's minute runs past 45 in the 1st half's stoppage time — the line waits for the 2nd half; a player must have
+      // been on for the early part: in soccer his minutes tonight within 10 of the game's, so a substitute who came on later is left out)
+      const boxOf = pid => (d.stats?.playerBoxScores || []).find(b => String(pidOf(b)) === pid);
+      const onEarly = pid => { const b = boxOf(pid); if (!b) return !d.stats?.playerBoxScores?.length; if (!appeared(b)) return false; if (sport !== 'soccer') return true; const m = toMin(statMap(b.statValues).min ?? b.minutes); return !Number.isFinite(m) || m >= played - 10; };
+      if (out.length && live && Number.isFinite(played) && played >= o.from && played < o.to && (sport !== 'soccer' || +game.period >= 2) && nowP?.ps) {
+        const q = Object.entries(nowP.ps).filter(([pid, e]) => o.isQ({ e: o.nowE(e) }, usual.get(pid)) && qWho(pid) && onEarly(pid)).map(([pid]) => `${qWho(pid)} (usual ${o.early} ${f2(usual.get(pid))})`);
         // a player with no shot tonight has no row in tonight's summary: every player with a usual on file and none tonight counts as 0
-        for (const [pid, E] of usual) if (!nowP.ps[pid] && o.isQ({ e: 0 }, E) && qWho(pid) && (d.stats?.playerBoxScores || []).some(b => String(pidOf(b)) === pid && appeared(b))) q.push(`${qWho(pid)} (usual ${o.early} ${f2(E)})`);
+        for (const [pid, E] of usual) if (!nowP.ps[pid] && o.isQ({ e: 0 }, E) && qWho(pid) && boxOf(pid) && onEarly(pid)) q.push(`${qWho(pid)} (usual ${o.early} ${f2(E)})`);
         if (q.length) out.push(`TONIGHT quiet so far (${o.rule}): ${q.slice(0, 8).join(' · ')} — the rows above say what came after`);
       }
       return out.length ? `\n# QUIET STARTS BY PLAYER (${sport === 'nhl' ? 'hockey' : 'soccer'}, each player's shots by ${sport === 'nhl' ? 'period' : 'half'} in his side's games read play by play and the league's: a regular shooter with no shot ${o.early === 'first two periods' ? 'on goal in the first two periods' : 'in the 1st half'} — what his ${o.late} brought then against his other games, his whole game, and how often he still reached his usual game; live, tonight's quiet shooters — for shots and shots-on-${sport === 'nhl' ? 'goal' : 'target'} props after a quiet start: a regular shooter's chances come back after it, so an Under on him is less safe than the quiet start makes it look)\n${out.join('\n')}` : null;
@@ -5584,7 +5603,7 @@
           if (hot.length) out.push(`  hot 1st halves (8+ points on 60%+): ${hot.map(x => `${x.nm} ${x.h.length}× — his 2nd half then ${f1(avg(x.h.map(e => e[4])))}, in his other games ${f1(avg(x.rest.map(e => e[4])))}`).join(' · ')}`);
           // (1.59.1) its players' cold 1st halves — 2 points or fewer, or under 30% of his usual 1st half, for a player whose usual is 4+ —
           // against his other games: his 2nd half, his game, and whether he kept shooting (his usual 1st-half shots or more)
-          const qp = new Map(); for (const [pid, v] of byP) { qp.set(pid, v.map(e => ({ e: e[1], l: e[4], x: e[3] }))); }
+          const qp = new Map([...qHist(gs.map(x => x.sm), 'ph', s => [s, 0, 0, 0, 0, 0, 0], tid)].map(([pid, v]) => [pid, v.map(e => ({ e: e[1], l: e[4], x: e[3] }))]));
           const cold = qRows(qp, (z, E) => E >= 4 && z.e <= Math.max(2, 0.3 * E)).filter(r => qWho(r.pid)).sort((a, b) => b.q.length - a.q.length || b.E - a.E).slice(0, 5);
           for (const [pid, v] of qp) if (v.length >= 4) usual1.set(pid, avg(v.map(z => z.e)));
           if (cold.length) out.push(`  cold 1st halves (2 points or fewer, or under 30% of his usual 1st half; players whose usual is 4+): ${cold.map(r => { const k = r.q.filter(z => z.x >= 0.8 * r.X).length; return `${qWho(r.pid)} ${r.q.length} of ${r.v.length} (usual 1st half ${f1(r.E)} on ${f1(r.X)} shots; ${k} of them on his usual shots or more — ${r.q.map(z => `${z.e} on ${z.x}`).join(', ')}) — ${qTxt(qCase([r]), '2nd half', 'points')}`; }).join('\n  ')}`);
@@ -5602,7 +5621,7 @@
           for (const v of pp.values()) { if (v.length < 4) continue; for (const x of v) { const e = x.e; if (e[1] >= 8 && e[3] >= 5 && e[2] / e[3] >= 0.6) { const o = v.filter(y => y !== x).map(y => y.e[4]), r = { h2: e[4], u: avg(o) }; hh.push(r); if (x.ld > 0) ld.push(r); } } }
           if (hh.length >= 15) parts.push(`a player's hot 1st half (8+ points on 60%+, ${hh.length}): his 2nd half ${f1(avg(hh.map(r => r.h2)))} against his usual ${f1(avg(hh.map(r => r.u)))}${ld.length >= 10 ? ` (his side ahead at the break, ${ld.length}: ${f1(avg(ld.map(r => r.h2)))} against ${f1(avg(ld.map(r => r.u)))})` : ''}`);
           // (1.59.1) a player's cold 1st half (as above), every player with 4+ games in the pool
-          const qp = new Map(); for (const [pid, v] of pp) qp.set(pid, v.map(y => ({ e: y.e[1], l: y.e[4], x: y.e[3] })));
+          const qp = new Map([...qHist(pool, 'ph', s => [s, 0, 0, 0, 0, 0, 0])].map(([pid, v]) => [pid, v.map(e => ({ e: e[1], l: e[4], x: e[3] }))]));
           const cs = qCase(qRows(qp, (z, E) => E >= 4 && z.e <= Math.max(2, 0.3 * E)));
           if (cs.length >= 15) parts.push(`a player's cold 1st half (2 or fewer, or under 30% of his usual 1st half of 4+; ${cs.length}): ${qTxt(cs, '2nd half', 'points')}${qSplit(cs, '2nd half', 'points', 'shooting')}`);
           out.push(`All ${LG} games on file play by play (${pool.length}): ${parts.join(' · ')}`);
@@ -5617,10 +5636,15 @@
           // against his usual 1st half scaled to the minutes played) — a player whose usual 1st half on file is 4+
           if (played <= (REG * 3) / 4) {
             const coldNow = [];
-            if (played >= REG / 2 && nowS?.ph) { for (const [pid, e] of Object.entries(nowS.ph)) { const E = usual1.get(pid); if (E >= 4 && e[1] <= Math.max(2, 0.3 * E) && qWho(pid)) coldNow.push(`${qWho(pid)} ${e[1]} on ${e[2]}/${e[3]} in the 1st half (usual ${f1(E)})`); }
+            // (1.59.1 review) a player counts only if he played the 1st half: at the break his minutes (still the 1st half's, so only right at
+            // it) or a 1st-half try; before it, half the minutes played or more (a bench player with 2 minutes is not "cold")
+            const minOf = b => toMin(statMap(b.statValues).min ?? b.minutes), boxOf = pid => rows.find(b => String(pidOf(b)) === pid);
+            const in1 = (pid, e) => (e && e[3] > 0) || (played <= REG / 2 + 1 && (() => { const b = boxOf(pid), m = b && appeared(b) ? minOf(b) : NaN; return m >= 5; })());
+            if (played >= REG / 2 && nowS?.ph) {
+              for (const [pid, e] of Object.entries(nowS.ph)) { const E = usual1.get(pid); if (E >= 4 && e[1] <= Math.max(2, 0.3 * E) && qWho(pid) && in1(pid, e)) coldNow.push(`${qWho(pid)} ${e[1]} on ${e[2]}/${e[3]} in the 1st half (usual ${f1(E)})`); }
               // (a player who played and took no shot has no row tonight: 0 on 0/0)
-              for (const [pid, E] of usual1) if (E >= 4 && !nowS.ph[pid] && qWho(pid) && rows.some(b => String(pidOf(b)) === pid && appeared(b))) coldNow.push(`${qWho(pid)} 0 on 0/0 in the 1st half (usual ${f1(E)})`); }
-            else if (played >= 8 && played < REG / 2) for (const b of rows.filter(b => appeared(b))) { const E = usual1.get(String(pidOf(b))); if (!(E >= 4)) continue; const m = statMap(b.statValues), pts = firstNum(m.pts) || 0, fg = parseStat(m.fg) || [0, 0], due = (E * played) / (REG / 2); if (pts <= Math.max(1, 0.3 * due)) coldNow.push(`${pname(b.player)} (${tk(b.teamId)}) ${pts} on ${fg[0] || 0}/${fg[1] || 0} after ${f1(played)}' (his usual 1st half ${f1(E)}, about ${f1(due)} by now)`); }
+              for (const [pid, E] of usual1) if (E >= 4 && !nowS.ph[pid] && qWho(pid) && in1(pid, null)) coldNow.push(`${qWho(pid)} 0 on 0/0 in the 1st half (usual ${f1(E)})`);
+            } else if (played >= 8 && played < REG / 2) for (const b of rows.filter(b => appeared(b))) { const E = usual1.get(String(pidOf(b))); if (!(E >= 4) || !(minOf(b) >= played / 2)) continue; const m = statMap(b.statValues), pts = firstNum(m.pts) || 0, fg = parseStat(m.fg) || [0, 0], due = (E * played) / (REG / 2); if (pts <= Math.max(1, 0.3 * due)) coldNow.push(`${pname(b.player)} (${tk(b.teamId)}) ${pts} on ${fg[0] || 0}/${fg[1] || 0} after ${f1(played)}' (his usual 1st half ${f1(E)}, about ${f1(due)} by now)`); }
             if (coldNow.length) out.push(`TONIGHT cold ${played >= REG / 2 ? 'at the break' : 'so far'}: ${coldNow.slice(0, 6).join(' · ')} — the cold 1st-half rows above say what his 2nd half did then`);
           }
         }
@@ -6437,7 +6461,7 @@
       });
 
       // (1.59.1) QUIET STARTS BY PLAYER — a regular shooter (1.5+ shots on goal in the first two periods) with none by then: his 3rd period
-      sec('QUIET STARTS BY PLAYER', () => qShots({ smp: e => ({ e: (e[1] || 0) + (e[2] || 0), l: e[3] || 0, o: (e[3] || 0) > 0 ? 1 : 0, x: null }), isQ: (z, E) => E >= 1.5 && z.e === 0, rule: 'no shot on goal in the first two periods, for a player whose usual there is 1.5+', early: 'first two periods', late: '3rd period', unit: 'shots on goal', lateHit: 'a shot on goal in the 3rd', from: 40, to: 55, nowE: e => (e[1] || 0) + (e[2] || 0) }));
+      sec('QUIET STARTS BY PLAYER', () => qShots({ zero: s => [s, 0, 0, 0], smp: e => ({ e: (e[1] || 0) + (e[2] || 0), l: e[3] || 0, o: (e[3] || 0) > 0 ? 1 : 0, x: null }), isQ: (z, E) => E >= 1.5 && z.e === 0, rule: 'no shot on goal in the first two periods, for a player whose usual there is 1.5+', early: 'first two periods', late: '3rd period', unit: 'shots on goal', lateHit: 'a shot on goal in the 3rd', from: 40, to: 55, nowE: e => (e[1] || 0) + (e[2] || 0) }));
     }
 
     /* ================================================================ soccer */
@@ -7034,7 +7058,7 @@
       });
 
       // (1.59.1) QUIET STARTS BY PLAYER — a regular shooter (0.8+ shots in a 1st half) with none in the 1st half: his 2nd half (ps, since 1.59.1)
-      sec('QUIET STARTS BY PLAYER', () => qShots({ smp: e => ({ e: e[1], l: e[3], o: e[4] > 0 ? 1 : 0, x: null }), isQ: (z, E) => E >= 0.8 && z.e === 0, rule: 'no shot in the 1st half, for a player whose usual 1st half is 0.8+ shots', early: '1st half', late: '2nd half', unit: 'shots', lateHit: 'a shot on target after the break', from: 45, to: 70, nowE: e => e[1] }));
+      sec('QUIET STARTS BY PLAYER', () => qShots({ zero: s => [s, 0, 0, 0, 0], smp: e => ({ e: e[1], l: e[3], o: e[4] > 0 ? 1 : 0, x: null }), isQ: (z, E) => E >= 0.8 && z.e === 0, rule: 'no shot in the 1st half, for a player whose usual 1st half is 0.8+ shots', early: '1st half', late: '2nd half', unit: 'shots', lateHit: 'a shot on target after the break', from: 45, to: 70, nowE: e => e[1] }));
     }
     /* ================================================================ football (1.59 — the asks of the report after 1.58.6, v1.58.4) */
     if (sport === 'nfl' || sport === 'ncaaf') {
@@ -7109,15 +7133,14 @@
         for (const tid of d.teamIds) {
           const gs = Object.entries(d.extra?.pbp || {}).filter(([id, sm]) => +id !== +game.id && sm?.pq && (sm.a === tid || sm.h === tid) && sm.ended !== false).map(([id, sm]) => ({ sm, s: sm.a === tid ? 'a' : 'h', at: dated(id) })).sort((x, y) => y.at - x.at);
           if (gs.length < 4) continue;
-          const byP = new Map(); for (const x of gs) for (const [pid, e] of Object.entries(x.sm.pq)) if (e[0] === x.s) { const v = byP.get(pid) || []; v.push(e); byP.set(pid, v); }
+          const byP = qHist(gs.map(x => x.sm), 'pq', s => [s, []], tid);
           const rows = [];
           for (const [pid, v] of byP) { if (v.length < 4) continue; const k = main(v); if (!k) continue; const smp = smpOf(v, k); usual.set(pid, { k, E: avg(smp.map(z => z.e)) }); const r = qRows(new Map([[pid, smp]]), isQ)[0]; if (r && qWho(pid)) rows.push({ r, k }); }
           rows.sort((a, b) => b.r.q.length - a.r.q.length || b.r.E - a.r.E);
           if (rows.length) out.push(`${tk(tid)} (last ${gs.length} play by play; a quiet 1st half — under 35% of his usual 1st half in his main number): ${rows.slice(0, 5).map(({ r, k }) => `${qWho(r.pid)} — ${k[1]} ${r.q.length} of ${r.v.length} (usual 1st half ${f1(r.E)}; then ${r.q.map(z => `${z.e} on ${z.x} ${k[3]}`).join(', ')}) — ${qTxt(qCase([r]), '2nd half', k[1])}`).join('\n  ')}`);
         }
         if (!out.length) return null;
-        const pool = pbpAll(sport, d.extra?.pbp, v => v && v.pq && v.ended !== false), byP = new Map();
-        for (const sm of pool) for (const [pid, e] of Object.entries(sm.pq)) { const v = byP.get(pid) || []; v.push(e); byP.set(pid, v); }
+        const byP = qHist(pbpAll(sport, d.extra?.pbp, v => v && v.pq && v.ended !== false), 'pq', s => [s, []]);
         const lines = [];
         for (const k of K) { const qp = new Map(); for (const [pid, v] of byP) if (v.length >= 4 && main(v) === k) qp.set(pid, smpOf(v, k)); const cs = qCase(qRows(qp, isQ)); if (cs.length >= 12) lines.push(`${k[1]} (${cs.length}): ${qTxt(cs, '2nd half', 'yards')}${qSplit(cs, '2nd half', 'yards', `${k[3]}`)}`); }
         if (lines.length) out.push(`All ${LGF} games on file play by play — a quiet 1st half in his main number: ${lines.join(' · ')}`);
