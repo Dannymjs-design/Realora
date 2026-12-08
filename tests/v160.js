@@ -130,7 +130,7 @@ const flat = s => String(s || '').replace(/\s+/g, ' ').trim();
   await tab(p, 'team'); await sleep(500);
   const body = flat(await inRoot(p, r => r.querySelector('.body').textContent));
   const strip = flat(await inRoot(p, r => r.querySelector('.oscall')?.textContent));
-  check('Team picks opens with the strip: the script in words, how likely the reading makes it, how many shown rows lean on it, how many were left out', new RegExp(`^⚠ One game script · 3 of \\d+If \\d+ points or fewer \\(about ${O.p.lo}% by this reading\\), 3 of these \\d+ picks are each under 40% to win\\.${out.length} more left out — under the picks$`).test(strip), strip);
+  check('Team picks opens with the strip: the script in words, how likely the reading makes it, how many shown rows lean on it, how many were left out', new RegExp(`^⚠ One game script · 3 of the reading's \\d+ picksIf \\d+ points or fewer \\(about ${O.p.lo}% by this reading\\), those 3 are each under 40% to win\\.${out.length} more left out — under the picks$`).test(strip), strip);
   check('…above the cards', await inRoot(p, r => { const a = r.querySelector('.oscall'), c = r.querySelector('.row'); return !!(a && c && (a.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }));
   const cardsNow = await inRoot(p, r => [...r.querySelectorAll('.row')].map(x => x.textContent.replace(/\s+/g, ' ')));
   check('a leaning card says what it leans on, and names the shift as its own step', cardsNow.some(c => /Leans on the game · if \d+ points or fewer, this (is about \d+%|loses)/.test(c) && /Claude said \d+% · leans on one game script → \d+%/.test(c)), cardsNow.find(c => /Leans on/.test(c)) || cardsNow[0]);
