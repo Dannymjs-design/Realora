@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.58.4
+// @version      1.58.5
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -12926,7 +12926,10 @@ Answer with the JSON object described by the response format.`;
     .why { color: var(--dim); font-size: 12px; margin-top: 4px; } .why b { color: var(--txt); font-weight: 600; }
     .against { font-style: italic; color: var(--mute); }
     .why.flip { color: #f2d58a; } .why.flip b { color: var(--mid); }
-    .cat { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 5px; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line2); padding-bottom: 3px; } .cat:first-child { margin-top: 4px; }
+    .cat { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 5px; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line2); padding-bottom: 3px; } .catg:first-child > .cat { margin-top: 4px; }
+    .cat { cursor: pointer; user-select: none; } .cat:hover { color: var(--txt); } .cat .cv::before { content: '▾'; display: inline-block; width: 1em; margin-right: 2px; transition: transform .15s; } .catg.shut > .cat .cv::before { transform: rotate(-90deg); } .catg.shut > .catb { display: none; } .catg.shut > .cat .ch::after { content: 'tap to show · '; text-transform: none; letter-spacing: 0; font-weight: 450; } .catg.shut > .cat { margin-bottom: 2px; }
+    .watch.scalp { border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 8%, var(--card)); } .watch.scalp > .h { color: var(--mid); font-size: 12px; letter-spacing: .05em; } .watch.scalp .wrow { color: var(--txt); padding: 6px 0; border-top: 1px solid var(--line2); } .watch.scalp .wrow:first-of-type { border-top: 0; } .watch.scalp .wto { color: var(--mid); font-weight: 650; }
+    .scalpcall { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 4px 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 10%, var(--card)); font-size: 12px; color: var(--txt); cursor: pointer; } .scalpcall > b { color: var(--mid); white-space: nowrap; } .scalpcall .go { margin-left: auto; color: var(--mid); white-space: nowrap; font-weight: 600; }
     .why .wl, .why .al { display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 0 5px; border-radius: 4px; margin-right: 3px; vertical-align: 1px; } .why .wl { color: #9cc4ff; background: rgba(91,157,255,.12); } .why .al { color: #ffb3a8; background: rgba(255,107,94,.12); }
     .why.miss { border-left: 2px solid var(--gf); padding-left: 7px; } .atg { display: inline-block; padding: 0 5px; border-radius: 5px; background: rgba(255,107,107,.12); color: #ffc2bd; font-size: 11px; } /* 1.52: why a prop missed */ .rkh .rkp { font-weight: 700; } .risk .rkt { display: block; } .risk .rkl .rkx { color: var(--mid); } .why .tn.tg { color: #bdf0cc; } .why .tn.ta { color: #ffe0a6; } .why .tn.tr { color: #ffb4ad; } .why .tn b.sk, .why .tn b.sn { color: inherit; } /* 1.52: each clause by what it does for the pick */ .why .sr { color: var(--cal); font-weight: 600; } .why b.sk { color: var(--txt); font-weight: 700; } .why b.sn { color: #ffe08a; font-weight: 600; font-variant-numeric: tabular-nums; } .why .ss { display: block; margin-top: 2px; }
     .rku { margin-top: 5px; padding: 4px 7px; border-radius: 7px; background: rgba(255,145,66,.1); border: 1px solid rgba(255,145,66,.28); color: #ffcfa8; font-size: 11.5px; } .rku b { color: var(--gd); font-weight: 700; } .rku .sr { color: var(--cal); font-weight: 600; } .rku .rkn { color: var(--dim); }
@@ -17665,12 +17668,22 @@ Answer with the JSON object described by the response format.`;
   }
   /** Items grouped (ask 10): the groups in their order (team: who wins, the score, parts, team numbers, other; props: the stats listed
    *  most first), each with a heading when there are two or more groups. item → its category via `cat`. */
+  /* 1.58.5 — a group's heading folds it (the user: "for the sections in the team picks and props be able to minimize the headers like team
+   * numbers halves etc for all sports"): a tap on "Team numbers", "Halves", "Points"… shuts its cards and opens them again; what is shut is
+   * kept in storage by its group (`catShut`: "t|part", "p|p:rebounds", "t|sure"…), so a group shut stays shut on every game of every sport
+   * and after a reload, until it is opened. Display only: the cards, their numbers and the learner are untouched. */
+  const CAT_SHUT = 'catShut';
+  const catShut = () => { try { return new Set([].concat(gv(CAT_SHUT, []) || []).map(String)); } catch { return new Set(); } };
+  function catToggle(k) { const S = catShut(); k = String(k || ''); if (!k) return false; if (S.has(k)) S.delete(k); else S.add(k); while (S.size > 200) S.delete(S.values().next().value); gs(CAT_SHUT, [...S]); return S.has(k); }
+  /** A group with a heading that folds it: `sk` its key, `head` the heading's words, `n` its count. */
+  const catGroup = (sk, head, n, body, S = catShut()) => { const shut = S.has(sk); return `<div class="catg${shut ? ' shut' : ''}"><div class="cat" data-act="cat" data-k="${esc(sk)}" role="button" aria-expanded="${!shut}" title="${shut ? 'Show' : 'Hide'} these cards"><span><span class="cv"></span>${head}</span><span class="dim"><span class="ch"></span>${n}</span></div><div class="catb">${body}</div></div>`; };
   function groupHtml(items, isProp, sport, rowOf, cat = x => cardCat(x.t, isProp, sport)) {
     const groups = new Map();
     for (const it of items) { const c = cat(it); if (!groups.has(c.k)) groups.set(c.k, { ...c, items: [] }); groups.get(c.k).items.push(it); }
     const gs = [...groups.values()].sort((a, b) => (isProp ? b.items.length - a.items.length || a.name.localeCompare(b.name) : CAT_ORDER.indexOf(a.k) - CAT_ORDER.indexOf(b.k)));
     if (gs.length < 2) return items.map(rowOf).join('');
-    return gs.map(g => `<div class="cat"><span>${esc(g.name)}</span><span class="dim">${g.items.length}</span></div>${g.items.map(rowOf).join('')}`).join('');
+    const S = catShut();
+    return gs.map(g => catGroup(`${isProp ? 'p' : 't'}|${g.k}`, esc(g.name), g.items.length, g.items.map(rowOf).join(''), S)).join('');
   }
   /** The text on a card, colour-coded for a quick skim (ask 12): a reading's name ("PACE & EFFICIENCY:") in its own colour, the sides'
    *  keys bold, numbers in the numbers' colour; each sentence its own line when there are two or more. Escaped piece by piece. */
@@ -17779,7 +17792,7 @@ Answer with the JSON object described by the response format.`;
     const fid = y => `same|${r?.at ?? ''}|${y.gen ? 'g' : 'c'}|${y.t.market}|${y.t.promoted ? y.t.alt_pick : y.t.pick}`; // (review: each card's own key — the fold stays open whichever of its cards heads it)
     const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, sameKeys(x, fid), r, rowOf)));
     const rowS = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref));
-    return (heads.length ? groupHtml(heads, isProp, sport, rowOf) : '') + sureHtml(sure.map(rowS).join(''), sure.length);
+    return (heads.length ? groupHtml(heads, isProp, sport, rowOf) : '') + sureHtml(sure.map(rowS).join(''), sure.length, isProp);
   }
 
   /* 1.53 — time windows (item 7: "more picks not bettable now — soccer goal / cards in the next 10 minutes, time of first goal, more for
@@ -18731,7 +18744,7 @@ Answer with the JSON object described by the response format.`;
     const hits = B.hit.length ? `<div class="lbhit"><span class="h">Won · ${B.hit.length}</span>${B.hit.map(x => `<span class="hc" data-fl="${esc(`hit|${x.k}`)}">✓ ${esc(lbLineTxt(x))}</span>`).join('')}</div>` : '';
     const fin = !!cur.game && playedOut(cur.game);
     const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, sameKeys(x, y => `samelb|${cur.key}|${y.fl || y.q}`), x.rec, lbRow)); // (review: by its lines' questions — the head, the best chance now, can change)
-    const rows = (show.length ? groupHtml(show, isProp, sport, lbRow) : FQ || fin || sure.length ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now.</div>`) + sureHtml(sure.map(x => lbRowHtml(x, n++, names)).join(''), sure.length);
+    const rows = (show.length ? groupHtml(show, isProp, sport, lbRow) : FQ || fin || sure.length ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now.</div>`) + sureHtml(sure.map(x => lbRowHtml(x, n++, names)).join(''), sure.length, isProp);
     // (1.42 — the user: "keep the won cards just minimizes them, replaces any lower threshold cards adds new picks": no Dropped or
     //  other-side sections — a pick under your bar leaves for the next line at your bar; each reading's own cards are behind ≡)
     return `${FQ && head ? head(show0.length + lift.length, B.show.length + liftN) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (every 20 s while the game is in play)' : ''}.</div>`}${hits}${rows}`;
@@ -19004,7 +19017,18 @@ Answer with the JSON object described by the response format.`;
   };
   const scalpNum = v => (Math.abs(v) >= 20 ? (Math.round(v * 2) / 2).toFixed(1) : (Math.round(v * 10) / 10).toFixed(1));
   /** The list: B — the Live cards' build (its `wait`: each total question with no line at the totals bar now), else this reading's totals. */
+  /* 1.58.5 — the user: "the wait for the drop info is too hidden it needs to be shown better". It sat under every card in a dashed grey box.
+   * Now the Team picks tab opens with a strip naming what waits (`scalpCallHtml`: each total, its chance, the line it waits for or the next
+   * goal's time — a tap goes to the list), and the list itself is amber, its lines in full colour, the line to wait for picked out, the
+   * explanation under the rows. The same numbers as before: display only. */
+  let scalpSum = null;
+  function scalpCallHtml(S = scalpSum) {
+    if (!S || !S.length) return '';
+    const bits = S.slice(0, 3).map(x => `<span><b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? ` → <b>${esc(x.to)}</b>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
+    return `<div class="scalpcall" data-act="toScalp" role="button" title="To the list"><b>⏳ Wait for the drop · ${S.length}</b>${bits.join('<span class="dim">·</span>')}${S.length > 3 ? `<span class="dim">+${S.length - 3} more</span>` : ''}<span class="go">see why ↓</span></div>`;
+  }
   function scalpHtml(r, B = null) {
+    scalpSum = null;
     if (!r?.pred) return '';
     const T = minConf(), TB = totBar(T), g = cur.game, live = !!g && isLive(g) && !playedOut(g), names = namesOf(r);
     const over = !!(r.graded || r.settled || (g && playedOut(g))); // (1.58.2, the review of 1.57: the game is over — there is no line left to wait for; the totals that waited are listed as read, with how they ended)
@@ -19028,17 +19052,21 @@ Answer with the JSON object described by the response format.`;
     if (!items.length) return '';
     if (over) { const fin = x => { try { return g ? trackPick(x.t, false, x.rec, g, cur.liveBox)?.done || null : null; } catch { return null; } };
       return `<div class="watch scalp"><div class="h">Totals that were not picks</div><div class="dim small msg">At your bar when read, but under the ${TB}% a total needs or inside its likely range — these were not picks.</div>${items.map(x => { const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, d = fin(x); return `<div class="wrow">${d ? stateMark(d) : ''}<span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inRange(t, !!t.promoted) ? ' <span class="dim small">inside its range</span>' : ''}</div>`; }).join('')}</div>`; }
+    const sum = [];
     const rows = items.map(x => {
-      const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB && clearNow(t, !!t.promoted, x.st), inB = inPlay && x.pct >= TB && !atBar, tg = atBar ? null : scalpTarget(t, x.rec, x.pct, inPlay), plan = planTxt(scalpPlan(t, x.rec, inPlay), x.rec?.sport || cur.sport, inPlay), n = inPlay && x.st && x.st.nums && x.st.nums.kind === 'count' ? x.st.nums : null;
+      const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB && clearNow(t, !!t.promoted, x.st), inB = inPlay && x.pct >= TB && !atBar, tg = atBar ? null : scalpTarget(t, x.rec, x.pct, inPlay), pl0 = scalpPlan(t, x.rec, inPlay), plan = planTxt(pl0, x.rec?.sport || cur.sport, inPlay), n = inPlay && x.st && x.st.nums && x.st.nums.kind === 'count' ? x.st.nums : null;
       let path = '';
       if (n && Number.isFinite(+n.have) && Number.isFinite(+n.more)) {
         const tot = +n.tot, el = tot - (+n.secs || 0), pace = tot > 0 && el > 0 && el / tot >= 0.1 ? (+n.have * tot) / el : null;
         path = `On track for ${scalpNum(+n.have + +n.more)} at the reading's rate from here${pace != null ? ` — the pace so far points to ${scalpNum(pace)}` : ''} · `;
       }
-      const side = tg ? (tg.over ? 'Over' : 'Under') : '', aim = atBar ? `<b>${TB}%+ now on its own line</b> — nothing to wait for` /* (1.58.2: it has reached the bar where it stands) */ : !tg ? 'the reading\'s numbers can\'t price another line of it' : tg.won ? `no line still open reaches ${TB}% by the reading's numbers now — the nearest that does (${side} ${tg.L}) is already won` : tg.none && !tg.K ? `it has no ${tg.over ? 'lower' : 'higher'} line to wait for` : tg.none ? `no line within ${tg.K} of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''}` : `<b>${TB}%+ at ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}</b>${tg.c != null ? ` (${tg.c}%)` : ''} — wait for the ${inPlay ? 'live ' : ''}line to ${tg.over ? 'drop' : 'rise'} there`;
+      const side = tg ? (tg.over ? 'Over' : 'Under') : '', aim = atBar ? `<b>${TB}%+ now on its own line</b> — nothing to wait for` /* (1.58.2: it has reached the bar where it stands) */ : !tg ? 'the reading\'s numbers can\'t price another line of it' : tg.won ? `no line still open reaches ${TB}% by the reading's numbers now — the nearest that does (${side} ${tg.L}) is already won` : tg.none && !tg.K ? `it has no ${tg.over ? 'lower' : 'higher'} line to wait for` : tg.none ? `no line within ${tg.K} of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''}` : `<b class="wto">${TB}%+ at ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}</b>${tg.c != null ? ` (${tg.c}%)` : ''} — wait for the ${inPlay ? 'live ' : ''}line to ${tg.over ? 'drop' : 'rise'} there`;
+      try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
+        sum.push({ pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
       return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
     }).join('');
-    return `<div class="watch scalp"><div class="h">Wait for the drop · totals under ${TB}% or inside their range</div><div class="dim small msg">A total is a pick only at ${TB}%+ (high in the lime) and past its likely range: one in the yellow tends to keep falling. Each of these says the line it reaches ${TB}% at by this reading's numbers${live ? ' — the game as it stands, what is still to come at the reading\'s rate' : ''}. An Over gets there when the line drops (a cold stretch, a strikeout run — most games don't stay on that path); an Under when it rises. No price, no odds.</div>${rows}</div>`;
+    scalpSum = sum;
+    return `<div class="watch scalp"><div class="h">⏳ Wait for the drop · ${items.length} · totals under ${TB}% or inside their range</div>${rows}<div class="dim small msg">A total is a pick only at ${TB}%+ (high in the lime) and past its likely range: one in the yellow tends to keep falling. Each of these says the line it reaches ${TB}% at by this reading's numbers${live ? ' — the game as it stands, what is still to come at the reading\'s rate' : ''}. An Over gets there when the line drops (a cold stretch, a strikeout run — most games don't stay on that path); an Under when it rises. No price, no odds.</div></div>`;
   }
   const RES_WORD = { win: 'won', loss: 'lost', push: 'a push', void: 'void' };
   /** 1.30 — the Results tab of a reading settled from Real's final box, its review still to come: its record at the bar, the final, and
@@ -19506,7 +19534,7 @@ Answer with the JSON object described by the response format.`;
   }
   const NS_WIN = /moneyline|\bml\b|to win\b|winner|match result|\b1x2\b|3[- ]?way|spread|handicap|run ?line|puck ?line|\bresult\b|draw no bet|\bdnb\b/i;
   /** The section under the cards (cardsHtml, lbHtml): its heading and rows. */
-  const sureHtml = (rows, n) => (n ? `<div class="sec sure">Rarely miss · ${n}</div><div class="dim small msg">Lines read at ${NEAR_SURE}%+ that seldom lose (no overtime, a high Under, a + handicap far out…) — kept here, out of the tiles and the combos.</div>${rows}` : '');
+  const sureHtml = (rows, n, isProp = false) => (n ? `<div class="sure">${catGroup(`${isProp ? 'p' : 't'}|sure`, `Rarely miss · ${n}`, '', `<div class="dim small msg">Lines read at ${NEAR_SURE}%+ that seldom lose (no overtime, a high Under, a + handicap far out…) — kept here, out of the tiles and the combos.</div>${rows}`)}</div>` : ''); // (1.58.5: it folds like the groups)
   /** What a who-wins row asks of its side, against a plain win: { need, d } — need 1 = a plain win, 0.5 = draw no bet (a draw gives the
    *  stake back), 0 = a win or a draw, -6 = may lose by 6; d its side — or null for a row that isn't about who wins the game (winnerShown;
    *  1.47: the Live view's Winner tile). */
@@ -22026,12 +22054,15 @@ Answer with the JSON object described by the response format.`;
         + tablesHtml(gr.tables, r) + genResHtml(gr.gen) + sgpResHtml(gr.sgp, r);
     } else
     if (view.tab === 'team' && LB) {
-      body = (p.picksError && !FQ ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + lbHtml(false, (n, of) => findLine(n, of, 'line', 'lines', 'team')) + scalpHtml(r, lbBuild(false)) + (FQ ? '' : sgpTeaser(sgpComboRec(r)) + winHtml(r)); // (1.53: the time windows; 1.57: the totals waiting for their line)
+      const scH = scalpHtml(r, lbBuild(false)), scC = FQ ? '' : scalpCallHtml(); // (1.58.5: the strip on top names what waits)
+      body = (p.picksError && !FQ ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + scC + lbHtml(false, (n, of) => findLine(n, of, 'line', 'lines', 'team')) + scH + (FQ ? '' : sgpTeaser(sgpComboRec(r)) + winHtml(r)); // (1.53: the time windows; 1.57: the totals waiting for their line)
     } else if (view.tab === 'props' && LB) {
       body = lmSwHtml('props', r) + sgpPropsLine(sgpComboRec(r)) + lbHtml(true, (n, of) => findLine(n, of, 'line', 'lines', 'props'));
     } else
     if (view.tab === 'team') {
+      scalpSum = null;
       body = (FQ ? findLine(nT.hit, nT.all, 'team pick', 'team picks', 'team') + sgpPropsLine(sgpComboRec(r)) + asOf + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') : `<div class="lead">${esc(ky(p.summary, r))}</div>` + asOf + (p.model_points && p.claude_points ? `<div class="dim small msg">Projected total ${(+p.projected_points.away + +p.projected_points.home).toFixed(1)} — scoring model ${p.model_points.total} (${Math.round(p.model_points.weight * 100)}%), Claude's reading ${(+p.claude_points.away + +p.claude_points.home).toFixed(1)}</div>` : '') + (p.removed ? `<div class="dim msg">${p.removed} pick${p.removed > 1 ? 's' : ''} the score had already decided ${p.removed > 1 ? 'were' : 'was'} left out.</div>` : '') + (p.picksError ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + topHtml(p, r) + sgpTeaser(sgpComboRec(r)) + boardBlockHtml(r)) + (cardsHtml(r, false, fT, planT, TP.from) || (FQ ? '' : '<div class="dim msg">No confident team pick yet — see the watch list below.</div>')) + readSettledHtml(fT, false, r) + carriedWonHtml(r, false) + (FQ ? '' : winHtml(r)) + leftOutHtml(p.team_picks, false) + foldedHtml(TP, false) + againstHtml(r, false, planT, TP.show) + scalpHtml(r) + watchHtml(p.team_picks, false, watchMode(r)) + earlierHtml(r, false, planT, TP.show);
+      if (!FQ) body = scalpCallHtml() + body; // (1.58.5: the strip on top names what waits)
     } else if (view.tab === 'props') {
       body = lmSwHtml('props', r) + (FQ ? findLine(nP.hit, nP.all, 'prop', 'props', 'props') + sgpPropsLine(sgpComboRec(r)) : sgpPropsLine(sgpComboRec(r))) + asOf + (cardsHtml(r, true, fP, planP, PP.from) || (FQ ? '' : `<div class="dim msg">${(p.player_props || []).length ? 'No confident prop yet — see the watch list below.' : 'No player props for this game.'}</div>`)) + readSettledHtml(fP, true, r) + carriedWonHtml(r, true) + leftOutHtml(p.player_props, true) + foldedHtml(PP, true) + againstHtml(r, true, planP, PP.show) + watchHtml(p.player_props, true, watchMode(r)) + earlierHtml(r, true, planP, PP.show);
     } else if (view.tab === 'sgp') {
@@ -22916,6 +22947,11 @@ Answer with the JSON object described by the response format.`;
       while (view.sameOpen.size > 200) view.sameOpen.delete(view.sameOpen.values().next().value);
       if (box) box.classList.toggle('open', on); t.setAttribute('aria-expanded', String(on));
     }
+    else if (a === 'cat') { // (1.58.5) a group of cards folded / unfolded — no re-render, as the risk fold; kept in storage for every game
+      const shut = catToggle(t.dataset.k || ''), box = t.closest('.catg');
+      if (box) box.classList.toggle('shut', shut); t.setAttribute('aria-expanded', String(!shut)); t.title = `${shut ? 'Show' : 'Hide'} these cards`;
+    }
+    else if (a === 'toScalp') { try { ui.body.querySelector('.watch.scalp')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch { /* the list is below */ } } // (1.58.5: the strip on top → the list)
     else if (a === 'risk') { // a pick's risk unfolded / folded — no re-render (the ticking lines and the scroll stay as they are)
       const k = t.dataset.k || '', box = t.closest('.rkf'), on = !view.riskOpen.has(k);
       if (on) { view.riskOpen.add(k); if (view.riskOpen.size > 300) view.riskOpen.delete(view.riskOpen.values().next().value); } else view.riskOpen.delete(k);
