@@ -260,6 +260,6 @@ const record = (S, sp, { reads = 12, lean = 4, said = 70, hitPct = 60, camePct =
   { const a = SRC.indexOf('/* 1.60 — THE OFF-SCRIPT CHECK'), b = SRC.indexOf('  function learnWalkStep', a), mod = SRC.slice(a, b);
     check('the module makes no request and no Claude call of its own, and reads no price', a > 0 && b > a && !/realGet|GM_xmlhttpRequest|askClaude|claudeJson|fetch\(|edgeSend|kalshi|pointSpread|overUnder|odds/i.test(mod.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
     check('no setting of its own: it follows ⚙ "Learn" alone', !/offScript|offscript:/.test(SRC.slice(SRC.indexOf('const DEFAULTS'), SRC.indexOf('const DEFAULTS') + 1500)) && /const rule = settings\.learn \? osRule\(ctx\.sport\) : null/.test(mod));
-    check('the header says 1.60.0, the name and namespace as they were', /\/\/ @version\s+1\.60\.0\b/.test(SRC) && /\/\/ @name\s+Real Predictor/.test(SRC)); }
+    check('the header says 1.60.0 or later, the name and namespace as they were', (m => !!m && (+m[1] > 1 || +m[2] >= 60))(/\/\/ @version\s+(\d+)\.(\d+)\./.exec(SRC)) && /\/\/ @name\s+Real Predictor/.test(SRC)); }
   done();
 })();
