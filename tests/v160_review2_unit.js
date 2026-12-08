@@ -8,6 +8,11 @@
 //  5. alt-lines mode leaves out the line that leans, as the cards and the Live list: a capped prop's sturdy safer line is a row there, and
 //     a safer line that leans is left out there;
 //  6. the list of rows left out names no pre-game script while the game is in play, and a row folded into a row left out says so.
+// A third read (of bbb1f97) found two more, checked here too (each failing on both builds):
+//  7. the Live board kept a capped question off only while the line left out was open: once it was decided, its weaker other side came
+//     up — a card, a drop, a loss;
+//  8. the list under the Props board ignored "Alt lines only": it named the main line the cards no longer show, and not the safer line
+//     they leave out.
 // The fixtures are made up.   Run: node tests/v160_review2_unit.js   (V160_FILE / V160_TOOL = an older copy runs it on one)
 'use strict';
 const { load } = require('./_script');
@@ -20,7 +25,7 @@ const done = () => { console.log(`${n} checks, ${bad} wrong`); process.exit(bad 
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
 const DAY = 864e5, now = Date.now();
-const NAMES = ['osSim', 'osFinish', 'osLean', 'osLeanOf', 'osRows', 'sorted', 'lmSorted', 'foldedHtml', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'lbBuild', 'cur', 'settings', ...['osSaid', 'saidBefore', 'osCutLater'].filter(has)];
+const NAMES = ['osSim', 'osFinish', 'osLean', 'osLeanOf', 'osRows', 'sorted', 'lmSorted', 'foldedHtml', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'lbBuild', 'liveOf', 'cur', 'settings', ...['osOutHtml'].filter(has), ...['osSaid', 'saidBefore', 'osCutLater'].filter(has)];
 const L0 = (settings = {}, store = {}) => load(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: false, ...settings }, ...store }, { file: FILE }); // (totals at your bar, so a total is a row)
 const game = (S, T = 60) => { const { FX, moment, lend } = require('./_sgp_fx')(S, T), m = moment(FX.nba()); lend(S, m); S.tagBets(m.pred, m.rec.names, m.sport);
   return { m, pred: m.pred, ctx: { sport: m.sport, names: m.rec.names, recNow: m.rec, gameNow: m.game, data: { label: m.rec.label }, label: m.rec.label, start: '2026-12-08T00:30:00Z' } }; };
@@ -97,5 +102,28 @@ const board = (S, r, key) => { Object.assign(S.cur, { data: r, sport: 'nba', key
     check('6. before the start the row left out says which script it leans on', /Over 218\.5 64% — leans on the game not going one way \(212 points or fewer\), like stronger rows above/.test(pre), pre);
     check('6. …in play it names no pre-game script (the scripts are the game\'s before it started)', /Over 218\.5 64% — leans on the game not going one way, like stronger rows above/.test(live) && !/points or fewer/.test(live), live);
     check('6. the row folded into it says its row is itself left out — not "folded into a pick above" and no more', /Under 229\.5 61% — the other side of Over 218\.5 \(64%\) — one side per market — itself left out, below/.test(pre), pre); }
+  // ── 7. the Live board once the line left out is decided ──────────────────────────────────────────────────────────────────────────
+  { const S = L0(), g = game(S);
+    g.pred.team_picks = [tpk('Total Points', 'Over 218.5', 'game', 64), tpk('Total Points', 'Under 229.5', 'game', 61), tpk('BOS Team Total', 'Over 110.5', 'BOS', 75), tpk('DAL Team Total', 'Over 104.5', 'DAL', 74), tpk('1st Half Total', 'Over 108.5', 'game', 72)];
+    S.tagBets(g.pred, g.ctx.names, 'nba');
+    const O = S.osFinish(g.pred, { ...g.ctx, T: 60, st: { rule: RULE } }), r = { at: 9, sport: 'nba', names: g.ctx.names, pred: g.pred, os: O };
+    Object.assign(S.cur, { data: r, sport: 'nba', key: 'nba:9a', preds: { pre: r }, game: null });
+    const g0 = { id: 7, sport: 'nba', status: 'inprogress', isClosed: false, period: 4, periodName: '4th', timeRemainingMinutes: 0, timeRemainingSeconds: 50, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'DAL' }, homeTeam: { key: 'BOS' }, seasonType: 'regular', awayTeamScore: 110, homeTeamScore: 110 };
+    const totQ = B => [...B.show, ...B.drop, ...B.hit].filter(x => x.t.market === 'Total Points').map(x => [x.t.pick, x.why || 'card']);
+    const at = (a, h, mn, sc, key) => { S.cur.game = { ...g0, awayTeamScore: a, homeTeamScore: h, timeRemainingMinutes: mn, timeRemainingSeconds: sc }; S.cur.key = key; return { done: S.liveOf(g.pred.team_picks[0], false, r)?.done, q: totQ(S.lbBuild(false)) }; };
+    const a = at(110, 110, 0, 50, 'nba:9b'), b = at(117, 118, 2, 0, 'nba:9c');
+    check('7. the Over left out has won (220 with 0:50 left): its other side, Under 229.5, does not come up as a card', a.done === 'won' && a.q.length === 0, a);
+    check('7. …nor as a loss once the game runs past it (235)', b.done === 'won' && b.q.length === 0, b); }
+
+  // ── 8. the list under the Props board in "Alt lines only" ───────────────────────────────────────────────────────────────────────
+  if (has('osOutHtml')) { const S = L0({ lines: 'alt' }), g = game(S), pp = g.pred.player_props, tatum = pp[0], luka = pp[1];
+    Object.assign(tatum, { alt_line: '20+', alt_confidence: 85, os: ['lo', 20, 212.5, 0], alt_os: ['lo', 70, 212.5, 0], os_out: 'lo' });
+    Object.assign(luka, { alt_line: '5+', alt_confidence: 84, os: ['lo', 60, 212.5, 0], alt_os: ['lo', 20, 212.5, 0], os_out: 'lo' });
+    S.tagBets(g.pred, g.ctx.names, 'nba');
+    const r = { at: 10, sport: 'nba', names: g.ctx.names, pred: g.pred }; Object.assign(S.cur, { data: r, sport: 'nba', key: 'nba:10', preds: { pre: r }, game: null });
+    const L = strip(S.osOutHtml(true)), C = strip(S.foldedHtml(S.lmSorted(S.sorted(pp, 60), 60, 'alt'), true));
+    check('8. alt lines only: the list under the board names the safer line the cards leave out (Doncic 5+), not the main line they no longer show (Tatum Over 24.5)', /Luka Doncic Assists 5\+ 84% — leans on the game/.test(L) && !/Jayson Tatum/.test(L), L);
+    check('8. …the same list as under the cards', L === C, [L, C]); }
+  else check('8. the list under the Props board (osOutHtml) exists', false);
   done();
 })();

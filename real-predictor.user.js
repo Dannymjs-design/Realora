@@ -12935,7 +12935,7 @@ Answer with the JSON object described by the response format.`;
   function osOutHtml(isProp) {
     try {
       const all = [], seen = new Set();
-      for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) { if (!rec?.pred || seen.has(rec.at)) continue; seen.add(rec.at); all.push(...sorted((isProp ? rec.pred.player_props : rec.pred.team_picks) || []).folded.filter(f => f.why === 'script')); }
+      for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) { if (!rec?.pred || seen.has(rec.at)) continue; seen.add(rec.at); const S = isProp ? lmSorted(sorted(rec.pred.player_props || [])) : sorted(rec.pred.team_picks || []); all.push(...S.folded.filter(f => f.why === 'script')); } // (third review: the props as the cards show them — main lines or alt lines only, lmSorted)
       return all.length ? foldedHtml({ folded: all }, isProp) : '';
     } catch { return ''; }
   }
@@ -18252,7 +18252,7 @@ Answer with the JSON object described by the response format.`;
   const slippedOf = (p, rec) => shownOf(p).map(([t, isProp]) => ({ t, isProp, st: liveOf(t, isProp, rec) })).filter(x => slipOf(x.t, x.st));
   /** Under the picks: what was folded into another row, and why — nothing disappears without a word. */
   function foldedHtml(S, isProp) {
-    const all = (S?.folded || []).filter(f => fk(f.t, isProp)), outSet = new Set((S?.folded || []).filter(f => f.why === 'script').map(f => f.t)), line = ({ t, why, into }) => {
+    const all = (S?.folded || []).filter(f => fk(f.t, isProp)), outSet = new Set((S?.folded || []).filter(f => f.why === 'script').flatMap(f => (f.was ? [f.t, f.was] : [f.t]))), line = ({ t, why, into }) => {
       const cf = shownConf(t), what = isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${esc(t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, t.promoted)))}</b>`;
       const to = into ? esc(isProp ? `${into.player} ${into.promoted ? into.alt_line : `${into.pick === 'over' ? 'Over' : 'Under'} ${into.line}`}` : ky(teamPickTxt(into, into.promoted))) : '';
       const safer = into && !into.promoted && (isProp ? into.alt_line : into.alt_pick) && +into.alt_confidence > shownConf(into) ? `, safer ${esc(isProp ? into.alt_line : ky(teamPickTxt(into, true)))} ${Math.round(into.alt_confidence)}%` : '';
@@ -18520,7 +18520,7 @@ Answer with the JSON object described by the response format.`;
   function lmSorted(S, T = minConf(), mode = lineMode()) {
     const show = [], dropped = new Set(), osFold = [], freed = new Set();
     const osOut = (nr, src) => !!src.os_out && osLean(nr) === src.os_out; // (1.60, second review: the cap leaves out the line that leans — in this mode too, as sorted() and the Live list)
-    for (const row of S.show) { const src = S.from.get(row) || row, nr = lmRow(row, src, T, mode); if (!nr) { dropped.add(row); continue; } if (nr !== row) S.from.set(nr, src); if (nr !== row && osOut(nr, src)) { osFold.push({ t: nr, why: 'script', into: null }); continue; } show.push(nr); }
+    for (const row of S.show) { const src = S.from.get(row) || row, nr = lmRow(row, src, T, mode); if (!nr) { dropped.add(row); continue; } if (nr !== row) S.from.set(nr, src); if (nr !== row && osOut(nr, src)) { osFold.push({ t: nr, why: 'script', into: null, was: row }); continue; } show.push(nr); }
     for (const f of S.folded || []) { if (f.why !== 'script') continue; const src = S.from.get(f.t) || f.t, nr = lmRow(f.t, src, T, mode); if (nr && nr !== f.t && !osOut(nr, src)) { S.from.set(nr, src); show.push(nr); freed.add(f); } } // (the other line of a pick left out, where this mode shows it and it leans on nothing)
     // (review) a line sorted() folded into a row the mode leaves out takes its place — the strongest of the group the mode keeps (one row a bet)
     const back = new Map();
@@ -19448,12 +19448,12 @@ Answer with the JSON object described by the response format.`;
       xs0.sort((a, b) => a.pri - b.pri);
       // (1.60, second review) a line the off-script cap left out: where it is the question's own pick — the first open line of a reading's at
       //  your bar — the question stays off the board, as off the cards: never its other side or another rung in its place, no hit, no drop.
-      //  Behind a newer reading's line of the question it is simply no line.
+      //  Behind a newer reading's line of the question — at the bar or not: the cap is the pre-game scripts' — it is simply no line.
       const Tq = !isProp && xs0.some(x => totRow(x.t, !!x.t.promoted)) ? totBar(T) : T; // (1.57: a total's question at the totals bar — 1.58.3: for a line you were shown too: under it, the question moves to its line at 85%+, as 1.58.0 had it)
       // (one side a question: the side the newest reading took at the bar — never the other side of a pick you may hold, as 1.21's no chasing;
       //  1.34 review: among open lines only — a settled line never picks the side)
       const rdOk = x => x.c >= Tq && !(Tq > T && inRange(x.t, !!x.t.promoted)); // (review of 1.58.3: a line read inside its likely range was never shown)
-      const o1 = xs0.find(x => !x.st.done && !x.gen && rdOk(x)); if (o1 && o1.osOut) continue; // (the line the cards would show — a total's at the totals bar)
+      const o1 = xs0.find(x => !x.gen && rdOk(x)); if (o1 && o1.osOut && o1.rec === xs0[0].rec) continue; // (the line the cards would show — a total's at the totals bar; third review: settled or not, so the weaker side never comes up once it is decided)
       const xs = xs0.filter(x => !x.osOut);
       const okNow = x => x.pct != null && x.pct >= Tq && (Tq <= T || clearNow(x.t, !!x.t.promoted, x.st)); // (1.58.3: a total on the cards is past the likely range drawn now — clearNow)
       const lead = xs.find(x => !x.st.done && !x.gen && rdOk(x)) || xs.find(x => !x.st.done && rdOk(x)), side = lead && lead.d, same = x => !side || !x.d || x.d === side;
