@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.60.0
+// @version      1.60.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -21693,10 +21693,16 @@ Answer with the JSON object described by the response format.`;
       if (isProp && sup != null) { let q = null; try { q = supportOf(t, true, alt, null, null, null, true); } catch { q = null; } if (q != null && Number.isFinite(+q)) sup = q; }
       const x = leg ? sgpVar(sim, leg.v) : null;
       if (!leg || !x || sup == null || !Number.isFinite(+sup)) { out.drop.unread++; continue; }
+      // (1.60.1, the user's report — FEY @ VIK, projected 4.4 goals: "Total Goals: Over 0.5 — simulated 97.4%, the tracker 88.0%": the
+      //  tracker holds a soccer line that still needs a goal at GOAL_CAP — never surer than that, which is a cap, not its price. The guard
+      //  compares the simulation with the tracker's own number under the cap; the leg's confidence stays as the reading said it)
+      const unCap = () => { let r = null; try { r = trackPick0(row, isProp, rec, gameNow, box, false, false, {}); } catch { r = null; } return r && !r.done && Number.isFinite(+r.p) ? +r.p * 100 : null; };
+      if (sport === 'soccer' && !isProp && +sup >= GOAL_CAP * 100 - 1e-6) { const u = unCap(); if (u != null && u > +sup) sup = u; }
       const price = sgpPrice(x, leg, sport) * 100, tolA = SGP_AGREE[leg.kind === 'score' ? 'score' : 'count'];
       // (1.38: and in-game the whole-game number knows nothing of what is on the board — a player taken off, a side's shots so far — which the
       // simulation, built from the reading's moment, does: a leg is set aside only when it is far from the tracker's price at that moment too)
-      const stp = st && !st.done && Number.isFinite(+st.p) ? +st.p * 100 : null;
+      let stp = st && !st.done && Number.isFinite(+st.p) ? +st.p * 100 : null;
+      if (stp != null && st.capped) { const u = unCap(); if (u != null && u > stp) stp = u; }
       if (Math.abs(price - +sup) > tolA && !(stp != null && Math.abs(price - stp) <= tolA)) {
         note('A combo leg\'s numbers disagreed with the tracker', `${sport} ${label}: ${shownText(row, isProp, names)} — simulated ${price.toFixed(1)}%, the tracker ${(+sup).toFixed(1)}%${stp != null && Math.abs(stp - +sup) >= 0.5 ? ` (${stp.toFixed(1)}% at the reading's moment)` : ''}${isProp ? '' : sgpTsWhy(t, pred, names)}`);
         out.drop.guard++; continue;
