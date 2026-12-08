@@ -9560,22 +9560,31 @@ Answer with the JSON object described by the response format.`;
    *  no word of the backup. Now: the other key resting for its credit or a rate limit is tried once more all the same (credit may have
    *  been added meanwhile); and the error carries which keys were tried and why (`keys`: [who, why, tried] — never a key), so the panel and the
    *  problem log can say both keys are out of credit, and that two keys of one Anthropic account share one balance. */
-  const keyWho = k => { const L = keyList(); return L.length < 2 ? 'the key' : k === L[0] ? 'the first key' : 'the backup key'; };
+  const keyWho = (k, L = keyList()) => (L.length < 2 ? 'the key' : k === L[0] ? 'the first key' : 'the backup key');
+  /** (1.58.6 review) which error a call that failed with both keys throws: a 429 still (claudeJson waits and tries again — a passing rate
+   *  limit on the key that has credit must never end in the other's credit 400); the first key's refusal (401 / 403: the panel says the key
+   *  was rejected, the reviews pause) over the other's credit; else the second answer, as 1.46 had it. */
+  const keyErr = (e, why, e2, w2) => (w2 === 'limit' ? e2 : why === 'limit' || why === 'refused' || why === 'denied' ? e : e2);
   async function callClaudeKey(body, signal, o) {
+    const L0 = keyList(), who = k => keyWho(k, L0.includes(k) ? L0 : keyList()); // (1.58.6 review: named by the keys as they were when the call went — one changed in ⚙ meanwhile isn't renamed)
     const k1 = keyUse();
     try { const j = await callClaude0(body, signal, { ...o, key: k1 }); keyOk(k1); return j; }
     catch (e) {
       const why = keyWhy(e);
       if (!why || isCancel(e) || (signal && signal.aborted)) throw e;
       if (why !== 'limit') keyMark(k1, why);
-      const w1 = keyWho(k1), other = keyList().find(k => k !== k1) || null, off = other ? keyOffOf(other) : null;
+      const w1 = who(k1), other = keyList().find(k => k !== k1) || null, off = other ? keyOffOf(other) : null;
       let k2 = keyUse(k1);
-      if (!k2 && off && (off.why === 'credit' || off.why === 'limit')) k2 = other; // (1.58.6) resting for its credit: worth one more try
-      if (!k2) { e.keys = other ? [[w1, why, true], [keyWho(other), off ? off.why : null, false]] : [[w1, why, true]]; throw e; }
-      const w2 = keyWho(k2);
+      if (!k2 && why !== 'limit' && off && off.why === 'credit') k2 = other; // (1.58.6) resting for its credit: worth one more try (never for a 429 — claudeJson waits and tries the same key again)
+      if (!k2) { e.keys = other ? [[w1, why, true], [who(other), off ? off.why : null, false]] : [[w1, why, true]]; throw e; }
+      const w2 = who(k2);
       noteOnce('Switched API keys', `${w1}: ${KEY_WHY[why]} — the call went with ${w2}`);
       try { const j = await callClaude0(body, signal, { ...o, key: k2 }); keyOk(k2); return j; }
-      catch (e2) { const w = keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w); if (w) e2.keys = [[w1, why, true], [w2, w, true]]; throw e2; }
+      catch (e2) {
+        const w = keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w);
+        if (!w || isCancel(e2)) throw e2;
+        const x = keyErr(e, why, e2, w); x.keys = [[w1, why, true], [w2, w, true]]; throw x;
+      }
     }
   }
   /** (1.58.6) the keys a failed call tried, in words — never a key: "(both keys tried — the first key: its credit ran out; …)" */
@@ -23629,7 +23638,7 @@ Answer with the JSON object described by the response format.`;
       if (liveG) setTimeout(liveCheck, 1500); // the read took a minute: bring the score and the live lines up to date right away
     } catch (err) {
       if (!scr()) { // (1.30: a reading made off screen ends in the tray — cancelled: gone; failed: said there, and noted under its own game)
-        if (!isCancel(err)) { const m = String(err && err.message || err); meRun.failWhy = m === 'no-headers' ? 'Real\'s sign-in lapsed on this page — open the game to read it again' : m === 'no-key' ? 'no Claude API key — add it in ⚙' : clip(m, 140);
+        if (!isCancel(err)) { const m = String(err && err.message || err); meRun.failWhy = m === 'no-headers' ? 'Real\'s sign-in lapsed on this page — open the game to read it again' : m === 'no-key' ? 'no Claude API key — add it in ⚙' : /credit|billing|balance/i.test(m) && +(err && err.status) === 400 ? creditTxt(err) : clip(m, 140);
           if (m !== 'no-headers' && m !== 'no-key') withDiag(`${target.sport} ${meRun.label || target.id} (read off screen)`, () => note('Prediction failed', errLine(err) + keysTried(err))); }
         else render();
         return;
@@ -24790,7 +24799,7 @@ Answer with the JSON object described by the response format.`;
           st = 'failed';
           why = r.claude ? 'claude' : 'real'; // (before the Claude steps it is Real's reads — its first look, a section's — tried once more later)
           if (e && (e.status === 401 || /x-api-key|authentication/i.test(m))) { gradingOff = keysPrint(); gs('gradingOffKey', keysPrint()); } // (a refused key: no tab tries it again until it changes or works — as the reviews)
-          note('A background reading failed', errLine(e), `${sport} ${r.label} (${src})`);
+          note('A background reading failed', errLine(e) + keysTried(e), `${sport} ${r.label} (${src})`);
         }
       }
       return null;

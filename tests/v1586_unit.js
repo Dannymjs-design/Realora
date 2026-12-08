@@ -65,5 +65,42 @@ const short = L => L.map(k => k.slice(-6));
     const e = await fail(S);
     check('a 500: thrown as before with one request and no keys list', e && e.status === 500 && sent.length === 1 && !e.keys, sent.length);
   }
+  // ── the review of this change ──
+  const LIMIT = { __status: 429, __message: 'rate_limit_error' };
+  {
+    // the user's set-up: the first resting for its credit, the backup in use — a passing 429 on the backup must stay a 429
+    const { S, st, sent } = mk([A, B], [LIMIT, CREDIT]);
+    rest(S, st, A, 'credit');
+    const e = await fail(S);
+    check('review 1: the first resting for credit and a 429 on the backup: the 429 is thrown (claudeJson waits and tries the backup again), the first isn\'t asked', e && e.status === 429 && sent.join() === B, { st: e && e.status, sent: short(sent) });
+  }
+  {
+    const { S, st, sent } = mk([A, B], [LIMIT, CREDIT]);
+    rest(S, st, B, 'credit');
+    const e = await fail(S);
+    check('review 1: …the mirror — the backup resting for credit, a 429 on the first: the 429 is thrown', e && e.status === 429 && sent.join() === A, { st: e && e.status, sent: short(sent) });
+  }
+  {
+    const { S, sent } = mk([A, B], [LIMIT, CREDIT]);
+    const e = await fail(S);
+    check('review 1: …a 429 on the first, the backup (fresh) out of credit: the 429 is thrown, not the 400', e && e.status === 429 && sent.join() === [A, B].join(), { st: e && e.status, sent: short(sent) });
+  }
+  {
+    const { S, st, sent } = mk([A, B], [{ __status: 401, __message: 'invalid x-api-key' }, CREDIT]);
+    rest(S, st, B, 'credit');
+    const e = await fail(S);
+    check('review 2: the first refused (401), the backup resting for credit and still out: the 401 is thrown (the panel says the key was rejected, the reviews pause)', e && e.status === 401 && sent.join() === [A, B].join() && /the first key: Anthropic refused it \(401\); the backup key: its credit ran out/.test(S.keysTried(e)), { st: e && e.status, k: S.keysTried(e) });
+  }
+  {
+    // the backup cleared in ⚙ while the call was out: the keys keep the names they had when it went
+    const st = { settings: { apiKey: A, apiKey2: B } }, sent = [], plan = [CREDIT, CREDIT];
+    const S = load(NAMES, st, { claude: (b, o) => { sent.push(o.headers['x-api-key']); if (sent.length === 1) st.settings = { ...st.settings, apiKey2: '' }; return plan.shift(); } });
+    const e = await fail(S);
+    check('review 3: a key changed in ⚙ mid-call: the one that went is still "the first key", never "the key"', e && Array.isArray(e.keys) && e.keys[0][0] === 'the first key' && e.keys[0][1] === 'credit' && sent.length === 1, { keys: e && e.keys, sent: short(sent) });
+  }
+  {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    check('review 4: a reading made off screen says the credit words in the tray; a background reading\'s 🔧 line names the keys tried', /m === 'no-key' \? [^\n]*creditTxt\(err\)/.test(src) && /note\('A background reading failed', errLine\(e\) \+ keysTried\(e\)/.test(src));
+  }
   done();
 })();
