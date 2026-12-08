@@ -14,7 +14,7 @@ const T = (market, pick, confidence, team, counts = 'score') => ({ market, pick,
 const P = (player, market, line, pick, confidence) => ({ player, market, line: String(line), pick, projection: +line + 2, range_low: +line - 4, range_high: +line + 8, confidence, reason: 'r', against: 'a' });
 const rec = { at: now - 30 * 60000, ver: '1.58.4', start, kind: 'pre', label: 'BOS @ DAL', sport: 'nba', bar: 60, tb: 85, frac: 1, fracRaw: 1, live: null, names: { a: ['BOS', 'Celtics', 'Boston Celtics'], h: ['DAL', 'Mavericks', 'Dallas Mavericks'] },
   pred: { summary: 'Boston by a few.', winner: { team: 'BOS', win_probability: 64 }, projected_points: { away: 112, home: 108 },
-    team_picks: [T('Spread', 'BOS -2.5', 72, 'BOS'), T('Total Points', 'Over 214.5', 68, 'game'), T('1st Half Spread', 'BOS -1.5', 70, 'BOS'), T('Total Rebounds', 'Over 88.5', 71, 'game', 'rebounds')],
+    team_picks: [T('Spread', 'BOS -2.5', 72, 'BOS'), T('Total Points', 'Over 214.5', 68, 'game'), T('1st Half Spread', 'BOS -1.5', 70, 'BOS'), T('Total Rebounds', 'Over 88.5', 87, 'game', 'rebounds')],
     player_props: [P('Jaylen Brown', 'Points', 24.5, 'over', 70), P('Kyrie Irving', 'Assists', 5.5, 'over', 65), P('Luka Dončić', 'Points', 29.5, 'over', 67)],
     player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [] } };
 const store = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 30, open: true, minConf: 60, totalsHigh: true, liveBoard: false }, 'pred:nba:77': rec, holdGames: { 'nba:77': now } };
@@ -72,7 +72,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('.cat[data-k="t|part"]'); await sleep(300);
   check('a tap shuts it in place: its card hidden, the heading still there with "tap to show"', (await shown(partCard)) === false && /tap to show/i.test(await pg.evaluate(`getComputedStyle(${root}.querySelector('.catg.shut .ch'), '::after').content`)) && (await count('.catg.shut')) === 1);
   check('…kept in storage', JSON.stringify(store.catShut) === JSON.stringify(['t|part']), store.catShut);
-  if (process.env.SHOT) { await click('.cat[data-k="t|count"]'); await sleep(200); await pg.evaluate(`${root}.querySelector('.body').scrollTop = 0`); await sleep(200); await pg.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-2.png') }); await click('.cat[data-k="t|count"]'); await sleep(200); }
+  if (process.env.SHOT) { await click('.cat[data-k="t|count"]'); await sleep(200); await pg.evaluate(`${root}.querySelector('.cat').scrollIntoView({ block: 'start' })`); await sleep(200); await pg.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-2.png') }); await click('.cat[data-k="t|count"]'); await sleep(200); }
   await pg.removeScriptToEvaluateOnNewDocument(bootId); bootId = (await pg.evaluateOnNewDocument(boot())).identifier;
   await pg.reload(); await waitFor(/Spread/);
   check('after a reload it is still shut', (await count('.catg.shut')) === 1 && (await shown(partCard)) === false);
