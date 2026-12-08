@@ -413,7 +413,7 @@ const hp = (tid, pid, nm, pos, st, o) => ({ teamId: tid, playerId: pid, player: 
       ['nfl', 'DEPTH-CHART-ADJUSTED DEFENSE', 'DEFENDERS & LINEMEN OUT'], ['nfl', 'OFFENSIVE LINE ATTRITION', 'DEFENDERS & LINEMEN OUT'], ['ncaaf', 'O-LINE INJURIES', 'DEFENDERS & LINEMEN OUT'],
       ['golf', 'PUTTING VOLATILITY', 'SCORING SWINGS'], ['golf', 'ROUND-SCORE SWINGS', 'SCORING SWINGS'], ['golf', 'FIELD SCORE SPREAD', 'FIELD SCORE SPREAD'], ['golf', 'WINNING SCORE GAP', 'FIELD SCORE SPREAD']];
     const bad = ASKS.filter(([sp, a, to]) => S.fixCover(k(a), sp, 8) !== to).map(([sp, a, to]) => `${sp} ${a} → ${S.fixCover(k(a), sp, 8)} (not ${to})`);
-    check(`the report's ${ASKS.length} asks are filed under the sections that hold them (a record marked 8; FIX_BUILT_V 9)`, S.FIX_BUILT_V === 9 && !bad.length, bad);
+    check(`the report's ${ASKS.length} asks are filed under the sections that hold them (a record marked 8; FIX_BUILT_V 9, 10 since 1.59.1)`, S.FIX_BUILT_V >= 9 && !bad.length, bad);
     // an alias row is the first row to take its names: no earlier row (another section's or the same section's older one) shadows it
     const firstOf = (sp, a) => (S.FIX_BUILT.find(b => b.sports.has(sp) && b.re.test(k(a))) || {}).to || null;
     const shadow = ASKS.filter(([sp, a, to]) => a !== to && firstOf(sp, a) !== to).map(([sp, a]) => `${sp} ${a} → ${firstOf(sp, a)}`);
