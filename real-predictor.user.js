@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.58.3
+// @version      1.58.4
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -8877,7 +8877,7 @@ Answer with the JSON object described by the response format.`;
   /** A safer line the script puts in place of another drops what belonged to the old one — its number before the track record
    *  (raw_alt_confidence: calibrateScriptAlts would skip the new line, the card would say "Safer line was 58%", and the review would
    *  file the new line's result under the old line's number), its held-back mark, its lowered-from, its hit rate. */
-  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
+  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_ps0', 'alt_ps1', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
   const halfSteps = (a, b) => Array.from({ length: Math.round(b - a) + 1 }, (_, i) => a + i);
   const WIN_LADDER = { nba: halfSteps(1.5, 15.5), wnba: halfSteps(1.5, 13.5), ncaam: halfSteps(1.5, 17.5), ncaaw: halfSteps(1.5, 17.5), nfl: halfSteps(1.5, 14.5), ncaaf: halfSteps(1.5, 17.5),
     nhl: [1.5, 2.5], mlb: [1.5, 2.5, 3.5], ncaabb: [1.5, 2.5, 3.5, 4.5], soccer: ['dc', 1.5, 2.5] };
@@ -10665,7 +10665,7 @@ Answer with the JSON object described by the response format.`;
     const c = JSON.parse(JSON.stringify(pred || {}));
     for (const [ref, { it }] of Object.entries(refMap(c))) {
       it.ref = ref;
-      for (const k of ['raw_confidence', 'raw_alt_confidence', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled']) delete it[k]; // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
+      for (const k of ['raw_confidence', 'raw_alt_confidence', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled']) delete it[k]; // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
     }
     if (Array.isArray(c.market_reads)) c.market_reads.forEach((x, i) => { if (x && typeof x === 'object') { x.ref = 'M' + (i + 1); delete x.own; delete x.own_q; delete x.own_c; delete x.raw_probability; } }); // the yes/no chances: M1, M2… (1.28: without the panel's own price of each — stampReads — and Claude's own number before blendCarry, the panel's bookkeeping)
     delete c.carried;
@@ -10677,7 +10677,7 @@ Answer with the JSON object described by the response format.`;
     const rm = /^([WTPQ]\d*)(A?)$/.exec(String(p.ref || '').toUpperCase().trim()), ref = rm && items[rm[1]], isAlt = !!(rm && rm[2]);
     const it = ref?.it, type = ref ? (isAlt ? 'alt' : ref.kind) : p.type;
     // Claude's own number (before any correction) is what gets checked; the script's safer lines have their own table
-    const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? it.alt_confidence) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? it.confidence);
+    const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? it.alt_ps0 ?? it.alt_confidence) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? it.ps0 ?? it.confidence); // (1.58.4 review: never the pre-game shrink's number)
     return { ref, it, isAlt, type, conf, script: !!(isAlt && it?.alt_auto) || (!isAlt && it?.own === 'carry-next'), base: marketCat(type, it?.market || p.market, it?.pick || p.pick) };
   }
   /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market — and (1.28, `kd` 'pre' /
@@ -12130,11 +12130,79 @@ Answer with the JSON object described by the response format.`;
   }
   /** The 🔧 report's line: each sport's warning, in full. */
   function scDiag() { try { const S = scGet(); if (!S) return ''; const sports = new Set(Object.values(S.v || {}).flatMap(t => Object.keys(t))); return [...sports].flatMap(sp => scWarn(sp, S).map(x => `${sp}: ${x}`)).join(' · '); } catch { return ''; } }
+  /* 1.58.4 — PRE-GAME PICKS RUN HIGH (the user, on his first backtest pack: "lets fix the pre-game picks running high"). His pack: 178
+   * reviewed readings; the pre-game picks the panel showed said 73.4% and hit 69.6% (every big sport 2.5–3.6 points high), the in-game ones
+   * true (78.0 / 78.8). The learner's own check could not see it: a sport's pre-game table takes over a band only with CAL_READS readings
+   * in it, no sport had that many, so a pre-game pick was corrected by the sport's pooled table — mostly in-game picks, which hit a little
+   * ABOVE what they said — and was lifted, not lowered (replayed on his pack: no correction scores better than the check as it is). Band by
+   * band the pre-game evidence is thin and noisy (−7.6 at 65–69, −0.8 at 70–74); what holds is one factor: a pre-game pick is surer than
+   * it should be at every level, by the same share in every sport. So the pre-game shrink: every sport's reviewed pre-game picks pooled
+   * (Claude's own lines and their safer lines, as the panel had them before this step — `ps0`), one factor k fitted to them (least squares
+   * of hit against said, both measured from 50), bounded to PS_MIN–PS_MAX (it only ever lowers), weighed by readings (r / (r + PS_R0)),
+   * none under PS_READS readings; then a pre-game reading's picks are said at 50 + k × (c − 50). Fitted on his pack's older half, it made
+   * the newer half truer; fitted without a sport, it made that sport truer (all but UFC and golf, ~40 picks each). Derived from the saved
+   * readings like the scorecard (`preshrink`: rebuilt whole by the daily walk, a review added on the spot) — the panel's own lines, the
+   * script-priced safer lines (their own table — calibScript), the winner's chance and every in-game reading are left as they were. */
+  const PS_KEY = 'preshrink', PS_READS = 12, PS_R0 = 10, PS_MIN = 0.8, PS_MAX = 1;
+  /** A reviewed pre-game reading's picks for the fit → [[c, won]] (c: the pick's number before the shrink), or null. */
+  function psRows(k, r) {
+    const m = PRED_KEY_RE.exec(k), G = r && r.graded; if (!m || m[3] || r.live || !G || G.void || !Array.isArray(G.picks) || !r.pred) return null;
+    const items = refMap(r.pred), out = [];
+    for (const p of G.picks) {
+      if (!p || (p.result !== 'win' && p.result !== 'loss')) continue;
+      const x = gradedPick(items, p), it = x.it, kd = x.ref && x.ref.kind; if (!it || (kd !== 'team' && kd !== 'prop') || x.script || it.own || (kd === 'team' && psWho(it))) continue;
+      const c = x.isAlt ? +(it.alt_ps0 ?? it.alt_confidence) : +(it.ps0 ?? it.confidence);
+      if (Number.isFinite(c) && c >= 50 && c <= 100) out.push([c, p.result === 'win' ? 1 : 0]);
+    }
+    return out.length ? out : null;
+  }
+  const psEmpty = () => ({ b: {}, r: 0 });
+  /** (review) Claude's own who-wins pick is the winner's chance in another row — never shrunk, so the two never show two numbers for one outcome. */
+  const psWho = t => { try { return marketCat('team', t.market, t.pick) === 'moneyline'; } catch { return false; } };
+  function psPut(S, list) { if (!list || !list.length) return; S.r = (+S.r || 0) + 1; for (const [c, w] of list) { const b = ((S.b ||= {})[calibBucket(c)] ||= { n: 0, hit: 0, sum: 0 }); b.n++; b.sum += +c; if (w) b.hit++; } }
+  /** The factor from a pooled record (1: none yet). */
+  function psK(S) {
+    if (!S || !(+S.r >= PS_READS)) return 1;
+    let num = 0, den = 0; for (const b of Object.values(S.b || {})) { if (!(b && b.n > 0)) continue; const sd = b.sum / b.n - 50, h = (100 * b.hit) / b.n - 50; num += b.n * sd * h; den += b.n * sd * sd; }
+    if (!(den > 0)) return 1;
+    const k = Math.max(PS_MIN, Math.min(PS_MAX, num / den)), w = +S.r / (+S.r + PS_R0);
+    return Math.round((1 + (k - 1) * w) * 1000) / 1000;
+  }
+  const psGet = () => { const S = gv(PS_KEY, null); return S && typeof S === 'object' ? S : null; };
+  /** A review just saved: in the pool now, not at tomorrow's walk (once). */
+  function psNote(key, rec) {
+    try { const S = psGet() || { at: 0, ...psEmpty(), add: {} }; if ((S.add ||= {})[key]) return; const rows = psRows(key, rec); if (!rows) return; psPut(S, rows); S.add[key] = 1; gs(PS_KEY, S); } catch { /* tomorrow's walk has it */ }
+  }
+  /** The walk's end: the pool as rebuilt from every reviewed reading, plus the reviews saved while it walked. */
+  function psDone(B, seen) {
+    try { const old = psGet(), S = { at: Date.now(), b: (B && B.b) || {}, r: +(B && B.r) || 0, add: {} };
+      for (const k of Object.keys((old && old.add) || {})) { if (seen.has(k)) continue; const r = gv(k, null); if (r && r.graded) psPut(S, psRows(k, r)); }
+      gs(PS_KEY, S); } catch { /* the one before stays */ }
+  }
+  /** A pre-game reading's picks said at 50 + k × (c − 50); each keeps what it was (ps0 / alt_ps0) → k, or null when nothing moved. */
+  function psApply(pred, k = psK(psGet())) {
+    if (!pred || !(k < 1)) return null;
+    for (const [list, isProp] of [[pred.team_picks, false], [pred.player_props, true]]) for (const t of list || []) {
+      if (!t || t.own || (!isProp && psWho(t))) continue;
+      for (const [f, f0, f1, alt] of [['confidence', 'ps0', 'ps1', false], ['alt_confidence', 'alt_ps0', 'alt_ps1', true]]) {
+        const c = +t[f]; if (!Number.isFinite(c) || c <= 50 || (alt && (!(t.alt_pick || t.alt_line) || t.alt_auto))) continue; // (review: a prop's safer line is its alt_line)
+        if (t[f0] == null) t[f0] = c; t[f] = t[f1] = Math.round(50 + k * (+t[f0] - 50));
+      }
+    }
+    return k;
+  }
+  /** 📈's line: what the pool says and what the factor is (HTML; '' before there is one). */
+  function psLine() {
+    const S = psGet(); if (!S || !(+S.r > 0)) return '';
+    let n = 0, sum = 0, hit = 0; for (const b of Object.values(S.b || {})) { n += +b.n || 0; sum += +b.sum || 0; hit += +b.hit || 0; }
+    if (!n) return ''; const k = psK(S), said = sum / n, h = (100 * hit) / n;
+    return `<div class="why small"><b>Pre-game picks</b>, every sport together: ${Math.round(+S.r)} reviewed readings, ${n} picks said ${said.toFixed(1)}% and hit ${h.toFixed(1)}% — ${k < 1 ? `so a pre-game reading's picks are said ${Math.round((1 - k) * 100)}% nearer 50% (a 75% reads ${Math.round(50 + k * 25)}%)` : +S.r < PS_READS ? `nothing changed until ${PS_READS} readings` : 'nothing changed (they hit what they said)'}.</div>`;
+  }
   function learnWalkStep(max = LW_SLICE) {
     if (!LW.keys) {
       if (LW.day === today()) return false;
       try { LW.keys = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)).sort(); } catch { return false; }
-      LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {}; LW.sc = { w: {}, v: {} }; LW.scSeen = new Set();
+      LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {}; LW.sc = { w: {}, v: {} }; LW.scSeen = new Set(); LW.ps = psEmpty();
     }
     slimLeft = SLIM_STEP;
     for (const k of LW.keys.slice(LW.i, LW.i + max)) {
@@ -12142,6 +12210,7 @@ Answer with the JSON object described by the response format.`;
       if (m && G) { try { slimOld(k, r); } catch { /* the reading stays whole */ } } // (1.58: a long-reviewed reading lets go of its own lines and combos)
       if (!m || !G || G.void || !Array.isArray(G.picks)) continue;
       try { scPut((LW.sc ||= { w: {}, v: {} }), scRow(k, r)); (LW.scSeen ||= new Set()).add(k); } catch { /* the scorecard misses one reading */ } // (1.58)
+      try { psPut((LW.ps ||= psEmpty()), psRows(k, r)); } catch { /* the pre-game pool misses one reading */ } // (1.58.4)
       const kd = m[3] ? 'live' : 'pre', it = { k, at: +G.at || 0, kd, ck: countedKey(k, r), learn: !!G.learn };
       if (kd === 'pre' && G.learn && !G.learn.sv) { // (1.32, the combos' seed: a pre-game review made before them — its players' and team numbers against its side's score, once a sport)
         const sp = m[1]; if (LW.sd[sp] === undefined) { try { LW.sd[sp] = !!getLearn(sp)?.sgp?.seeded; } catch { LW.sd[sp] = true; } }
@@ -12157,7 +12226,7 @@ Answer with the JSON object described by the response format.`;
     LW.i += max;
     if (LW.i < LW.keys.length) return true;
     const found = LW.items; LW.keys = null; LW.items = null;
-    scDone(LW.sc || { w: {}, v: {} }, LW.scSeen || new Set()); LW.sc = null; LW.scSeen = null; // (1.58: the scorecard, rebuilt whole)
+    scDone(LW.sc || { w: {}, v: {} }, LW.scSeen || new Set()); psDone(LW.ps || psEmpty(), LW.scSeen || new Set()); LW.sc = null; LW.scSeen = null; LW.ps = null; // (1.58: the scorecard, rebuilt whole)
     for (const [sport, items] of Object.entries(found)) { try { learnReconcile(sport, items); } catch (e) { note('Putting reviews back into the learner failed', errLine(e), sport); } }
     return false;
   }
@@ -12442,7 +12511,7 @@ Answer with the JSON object described by the response format.`;
     if (fin.sgp?.prep && !(!half && multiHolds(`${sport}:${id}`))) { const { prep, ...sg } = fin.sgp; add.sgp = sg; } // (1.32: what a later tap would have needed — the game is over; 1.33 review: kept on a pre-game reading a games list holds — its same-game pairs are priced from it)
     Object.assign(fin, add);
     Object.assign(saved, { graded, ended: true, gradingAt: 0 });
-    if (gsOk(key, fin)) { gradeqSet(key, null); scNote(key, fin); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
+    if (gsOk(key, fin)) { gradeqSet(key, null); scNote(key, fin); psNote(key, fin); try { gradeNews(sport, id, 'graded'); } catch { /* only the notice */ } return true; } // (off the review queue)
     // (1.28) Tampermonkey refused the reviewed reading: the review is kept in this tab and only its write tried again each round (holdSave) —
     // never paid for again here; other tabs are told to wait (a smaller write — the reading as it was — usually still goes through), longer
     // each time: if one reviews it after all, the learner counts it once (L.counted)
@@ -17431,7 +17500,11 @@ Answer with the JSON object described by the response format.`;
   const calTxt = t => {
     const raw = t.promoted ? t.raw_alt_confidence : t.raw_confidence, c = t.promoted ? t.alt_confidence : t.confidence, held = t.promoted ? t.alt_cal_held : t.cal_held;
     const who = t.promoted && t.alt_auto ? 'Safer line was' : (t.promoted ? t.alt_against_own : t.against_own) ? 'Its projection gave' : 'Claude said';
-    if (raw != null && Math.round(raw) !== Math.round(c)) return `<span class="caltag">${who} ${Math.round(raw)}% · track record → ${Math.round(c)}%${held != null && c > raw ? ' (no further: that\'s what its own projection supports)' : ''}</span> · `;
+    // (1.58.4 review: the pre-game shrink is its own step — ps0 what the track record left, ps1 what the shrink made of it)
+    const p0 = t.promoted ? t.alt_ps0 : t.ps0, p1 = t.promoted ? t.alt_ps1 : t.ps1, mid = p0 != null ? +p0 : c;
+    const shr = p0 != null && p1 != null && Math.round(p0) !== Math.round(p1) ? ` · pre-game picks run high → ${Math.round(p1)}%` : '';
+    const tr = raw != null && Math.round(raw) !== Math.round(mid) ? ` · track record → ${Math.round(mid)}%${held != null && mid > raw ? ' (no further: that\'s what its own projection supports)' : ''}` : '';
+    if (tr || shr) return `<span class="caltag"${shr ? ' title="Pre-game picks, every sport together, have hit less often than they said — a pre-game reading\'s picks are said nearer 50% by that record (📈)."' : ''}>${who} ${Math.round(raw != null ? raw : mid)}%${tr}${shr}</span> · `;
     return held != null ? `<span class="caltag" title="Picks rated like this have won more often than rated, so the track record would raise it — but a correction never lifts a pick past what its own projection supports.">Kept at ${Math.round(c)}% · the track record would raise it, its own projection supports ~${Math.round(held)}%</span> · ` : '';
   };
   const slotWord = sl => (sl === 'pre' ? 'pre-game' : sl === 'half' ? 'halftime' : 'earlier');
@@ -22201,7 +22274,8 @@ Answer with the JSON object described by the response format.`;
       const list = kindR === 'team' ? r.pred.team_picks : kindR === 'prop' ? r.pred.player_props : null;
       const shown = it ? (list ? on.has(`${x.isAlt ? 'alt' : 'main'}:${list.indexOf(it)}:${kindR === 'team' ? 'T' : 'P'}`) : false) : +p.confidence >= bar && p.type !== 'winner' && p.type !== 'poll';
       const flag = x.script ? 's' : it && it.own === 'carry' ? 'c' : it && it.own === 'winner' && !x.isAlt ? 'w' : it && it.gen ? 'g' : '';
-      picks.push([/^[A-Za-z]{1,3}\d{0,3}A?$/.test(String(p.ref || '')) ? String(p.ref) : '', String(x.base || x.type || '').slice(0, 40), fin, num(x.conf), !x.isAlt && it ? num(it.against_own) : null, p.result === 'win' ? 1 : 0, shown ? 1 : 0, flag]);
+      const p0 = it ? num(x.isAlt ? it.alt_ps0 : it.ps0) : null; // (1.58.4: the number before the pre-game shrink, where it moved)
+      picks.push([/^[A-Za-z]{1,3}\d{0,3}A?$/.test(String(p.ref || '')) ? String(p.ref) : '', String(x.base || x.type || '').slice(0, 40), fin, num(x.conf), !x.isAlt && it ? num(it.against_own) : null, p.result === 'win' ? 1 : 0, shown ? 1 : 0, flag, ...(p0 != null && p0 !== fin ? [p0] : [])]);
     }
     if (!picks.length) return null;
     return { k: `${m[1]}:${m[2]}${m[3] || ''}`, sp: m[1], kd: m[3] ? m[3].slice(1) : 'pre', lv: r.live ? 1 : 0, at: +r.at || 0, ga: +G.at || 0, st: Date.parse(r.start || '') || 0, ver: String(r.ver || '').slice(0, 12), bar,
@@ -22357,6 +22431,7 @@ Answer with the JSON object described by the response format.`;
       ${storeHtml()}
       ${learnModeHtml()}
       ${awakeHtml()}
+      ${(() => { try { return psLine(); } catch { return ''; } })()}
       ${mbRecHtml()}
       ${blocks.join('') || '<div class="msg dim">Nothing graded yet — it starts once games you got predictions for are over.</div>'}
       ${lrHtml()}
@@ -23079,6 +23154,9 @@ Answer with the JSON object described by the response format.`;
       const needs = (t, isProp, alt) => lend(() => needsGoal({ ...t, promoted: !!alt }, isProp, recNow, gameNow, data.stats?.playerBoxScores));
       calibrate(res.pred, sport, undefined, support, kind); // (1.28: a band with 15+ graded picks of this kind of reading — pre-game / in-game — uses its own table)
       if (!liveG || fracRaw > 0.1) for (const t of [...(res.pred.team_picks || []), ...(res.pred.player_props || [])]) for (const [k, rk] of [['confidence', 'raw_confidence'], ['alt_confidence', 'raw_alt_confidence']]) if (+t[k] > 95) { if (t[rk] == null) t[rk] = +t[k]; t[k] = 95; }
+      // 1b) 1.58.4 — a pre-game reading's own picks are said nearer 50% by the factor every sport's reviewed pre-game picks give (psApply) —
+      //     right after the track record, before the safer lines are made (review: a 61 brought under the bar after them had none)
+      if (kind === 'pre' && !liveG && settings.learn) { try { psApply(res.pred); } catch (e) { noteOnce('Pre-game picks could not be brought to their record', errLine(e)); } }
       fillAlts(res.pred, sport, data.label, T, frac, undefined, names);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
       try { winAlts(res.pred, sport, T, support, needs, names); } catch (e) { noteOnce('The winner\'s safer line could not be made', errLine(e)); } // (1.28: the reading's winner in the red gets a winner-type line at your bar or above)
