@@ -217,7 +217,8 @@ const L = (names, store = {}, o = {}) => load(names, store, { file: FILE, ...o }
       ['soccer', 'MAN-DOWN EFFECT', 'RED CARDS & TEN MEN'], ['soccer', 'RED-CARD SWING', 'RED CARDS & TEN MEN'], ['soccer', 'CORNER TREND', 'CORNERS & SHOTS'], ['soccer', 'KEEPER FORM LAST N', 'KEEPERS VS EXPECTED']];
     const miss = covered.filter(([sp, a, to]) => S.fixCover(a, sp, 7) !== to).map(([sp, a]) => `${sp} ${a} → ${S.fixCover(a, sp, 7)}`);
     check('the report\'s asks filed under the sections that hold them (FIX_BUILT_V 8)', S.FIX_BUILT_V >= 8 && !miss.length, miss);
-    const still = [['nba', 'STAR USAGE VS DEFENSE'], ['nfl', 'DEPTH-CHART-ADJUSTED DEFENSE'], ['golf', 'PUTTING VOLATILITY'], ['golf', 'FIELD SCORE SPREAD'], ['soccer', 'ROTATED ATTACK OUTPUT'], ['soccer', 'ROLE CHANGE'], ['nfl', 'RB SHARE WHEN TRAILING']].filter(([sp, a]) => S.fixCover(a, sp, 7));
+    // (the seven asks this report left were built in 1.59 — v159_unit.js; names nothing reads stand in)
+    const still = [['nba', 'CROWD NOISE'], ['nfl', 'KICKER WIND'], ['golf', 'TEE TIME WAVE'], ['soccer', 'PITCH SIZE'], ['nfl', 'SNAP COUNT TREND'], ['nba', 'ALTITUDE EFFECT'], ['golf', 'GREEN SPEED']].filter(([sp, a]) => S.fixCover(a, sp, 7));
     check('…and the ones nothing reads yet stay asks', !still.length, still);
   }
   done();

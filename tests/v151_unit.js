@@ -175,7 +175,8 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
       ['nba', 'BLOWOUT GARBAGE-TIME PACE', 'BLOWOUTS & DROUGHTS'], ['nfl', 'BACKFIELD ROLE SPLIT', 'TARGET & CARRY SHARE'], ['nfl', 'BACKFIELD SNAP SHARE', 'TARGET & CARRY SHARE'], ['nfl', 'RED-ZONE CONVERSION VS DEFENSE', 'RED-ZONE TOUCHES'], ['nfl', 'BACKUP QB DEEP-SHOT RATE', 'QUARTERBACK STARTS'], ['nfl', 'BACKUP QB EXPLOSIVENESS', 'QUARTERBACK STARTS']];
     const got = asks.map(([sp, a, to]) => [a, S7.fixCover(k(a), sp, 6), to]);
     check('…the report\'s asks the 1.50 rows didn\'t read now map to the sections that hold them (a record at mark 6 moved again: FIX_BUILT_V 7)', S7.FIX_BUILT_V >= 7 && got.every(([, g, to]) => g === to), got.filter(([, g, to]) => g !== to));
-    check('…an ask nothing builds stays an ask (STAR USAGE VS DEFENSE, DEPTH-CHART-ADJUSTED DEFENSE, PUTTING VOLATILITY)', S7.fixCover(k('STAR USAGE VS DEFENSE'), 'nba', 6) === null && S7.fixCover(k('DEPTH-CHART-ADJUSTED DEFENSE'), 'nfl', 6) === null && S7.fixCover(k('PUTTING VOLATILITY'), 'golf', 6) === null);
+    // (STAR USAGE VS DEFENSE, DEPTH-CHART-ADJUSTED DEFENSE and PUTTING VOLATILITY were built in 1.59 — v159_unit.js; names nothing reads stand in)
+    check('…an ask nothing builds stays an ask (CROWD NOISE, KICKER WIND, TEE TIME WAVE)', S7.fixCover(k('CROWD NOISE'), 'nba', 6) === null && S7.fixCover(k('KICKER WIND'), 'nfl', 6) === null && S7.fixCover(k('TEE TIME WAVE'), 'golf', 6) === null);
   }
   // ---- an outside clock that never answered: off for the version — after two such sessions (review: one outage in one tab must not silence it)
   {
