@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.58.5
+// @version      1.58.6
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -9554,7 +9554,13 @@ Answer with the JSON object described by the response format.`;
   const keyWhy = e => { const st = +(e && e.status), m = String((e && e.message) || ''); return st === 401 ? 'refused' : st === 403 ? 'denied' : st === 400 && /credit|billing|balance/i.test(m) ? 'credit' : st === 429 ? 'limit' : null; };
   const KEY_WHY = { refused: 'Anthropic refused it (401)', denied: "Anthropic didn't allow it (403)", credit: 'its credit ran out', limit: 'it was rate-limited (429)' };
   /** (1.46) a call with the key in use; turned down for the key's sake, the same call goes once more with the other key (a 429: without
-   *  resting the first). Never the key in a note — which one, and why. */
+   *  resting the first). Never the key in a note — which one, and why.
+   *  (1.58.6) the user, on a reading that failed "Your credit balance is too low" with a backup key in ⚙: the key in use was the backup
+   *  (the first resting for its own credit) and the backup's credit had run out too — keyUse found no other key and the call failed with
+   *  no word of the backup. Now: the other key resting for its credit or a rate limit is tried once more all the same (credit may have
+   *  been added meanwhile); and the error carries which keys were tried and why (`keys`: [who, why, tried] — never a key), so the panel and the
+   *  problem log can say both keys are out of credit, and that two keys of one Anthropic account share one balance. */
+  const keyWho = k => { const L = keyList(); return L.length < 2 ? 'the key' : k === L[0] ? 'the first key' : 'the backup key'; };
   async function callClaudeKey(body, signal, o) {
     const k1 = keyUse();
     try { const j = await callClaude0(body, signal, { ...o, key: k1 }); keyOk(k1); return j; }
@@ -9562,14 +9568,23 @@ Answer with the JSON object described by the response format.`;
       const why = keyWhy(e);
       if (!why || isCancel(e) || (signal && signal.aborted)) throw e;
       if (why !== 'limit') keyMark(k1, why);
-      const k2 = keyUse(k1);
-      if (!k2) throw e;
-      const L = keyList(), w1 = k1 === L[0] && L.length > 1 ? 'the first key' : 'the backup key', w2 = k2 === L[0] ? 'the first key' : 'the backup key';
+      const w1 = keyWho(k1), other = keyList().find(k => k !== k1) || null, off = other ? keyOffOf(other) : null;
+      let k2 = keyUse(k1);
+      if (!k2 && off && (off.why === 'credit' || off.why === 'limit')) k2 = other; // (1.58.6) resting for its credit: worth one more try
+      if (!k2) { e.keys = other ? [[w1, why, true], [keyWho(other), off ? off.why : null, false]] : [[w1, why, true]]; throw e; }
+      const w2 = keyWho(k2);
       noteOnce('Switched API keys', `${w1}: ${KEY_WHY[why]} — the call went with ${w2}`);
       try { const j = await callClaude0(body, signal, { ...o, key: k2 }); keyOk(k2); return j; }
-      catch (e2) { const w = keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w); throw e2; }
+      catch (e2) { const w = keyWhy(e2); if (w && w !== 'limit' && !isCancel(e2)) keyMark(k2, w); if (w) e2.keys = [[w1, why, true], [w2, w, true]]; throw e2; }
     }
   }
+  /** (1.58.6) the keys a failed call tried, in words — never a key: "(both keys tried — the first key: its credit ran out; …)" */
+  const keysTried = e => { const t = e && Array.isArray(e.keys) ? e.keys : null; if (!t || t.length < 2) return ''; const all = t.every(x => x[2]);
+    return ` (${all ? 'both keys tried' : 'the keys'} — ${t.map(([w, y, tr]) => `${w}${tr ? '' : ', not tried'}: ${KEY_WHY[y] || y || 'not turned down'}`).join('; ')})`; };
+  const bothCredit = e => !!(e && Array.isArray(e.keys) && e.keys.length > 1 && e.keys.every(x => x[1] === 'credit'));
+  /** (1.58.6) the panel's words for a reading that failed for its credit */
+  const creditTxt = e => (bothCredit(e) ? BOTH_CREDIT_TXT : keyList().length > 1 ? 'The key in use is out of credit and the other one could not take the call — see ⚙.' : 'Your Anthropic account is out of credit.');
+  const BOTH_CREDIT_TXT = 'Both of your API keys are out of credit. Two keys from the same Anthropic account share one credit balance — add credit in Anthropic\'s console (Plans & Billing), or use a backup key from another account.';
   function callClaude0(body, signal = null, o = {}) {
     return new Promise((resolve, reject) => {
       if (signal && signal.aborted) { reject(cancelErr()); return; }
@@ -22642,7 +22657,7 @@ Answer with the JSON object described by the response format.`;
     return `<div data-view="settings"><div data-busy>${settingsBusyHtml()}</div><div class="sec">Settings</div>
       <div class="small dim">Claude API key (from console.anthropic.com). It's kept in Tampermonkey's storage and only sent to Anthropic — realapp.com can't see it.</div>
       <input type="password" data-set="apiKey" placeholder="sk-ant-…" value="${esc(settings.apiKey)}">
-      <div class="small dim">Backup API key (optional) — used only when Anthropic turns the first one down (refused, its credit run out) or rate-limits it. Kept the same way and sent to Anthropic only.</div>
+      <div class="small dim">Backup API key (optional) — used only when Anthropic turns the first one down (refused, its credit run out) or rate-limits it. Kept the same way and sent to Anthropic only. Keys from the same Anthropic account share one credit balance: against running out, the backup must come from another account.</div>
       <input type="password" data-set="apiKey2" placeholder="sk-ant-… (optional)" value="${esc(settings.apiKey2 || '')}">
       <div class="small dim" data-keyst>${esc(keyStatusTxt())}</div>
       <div class="small dim">Model</div>
@@ -23615,7 +23630,7 @@ Answer with the JSON object described by the response format.`;
     } catch (err) {
       if (!scr()) { // (1.30: a reading made off screen ends in the tray — cancelled: gone; failed: said there, and noted under its own game)
         if (!isCancel(err)) { const m = String(err && err.message || err); meRun.failWhy = m === 'no-headers' ? 'Real\'s sign-in lapsed on this page — open the game to read it again' : m === 'no-key' ? 'no Claude API key — add it in ⚙' : clip(m, 140);
-          if (m !== 'no-headers' && m !== 'no-key') withDiag(`${target.sport} ${meRun.label || target.id} (read off screen)`, () => note('Prediction failed', errLine(err))); }
+          if (m !== 'no-headers' && m !== 'no-key') withDiag(`${target.sport} ${meRun.label || target.id} (read off screen)`, () => note('Prediction failed', errLine(err) + keysTried(err))); }
         else render();
         return;
       }
@@ -23634,12 +23649,12 @@ Answer with the JSON object described by the response format.`;
         cur.waitSign = false;
         if (back) { run(force, { ...opts, waitedHeaders: true }); return; }
         if (!hiddenSince(waitFrom) && !lateSeen) note('Real didn\'t sign this page in', `${target.sport}: waited 4 minutes for Real's app to renew its sign-in with the tab in front`); // (a tab in the background sleeps: expected there)
-      } else if (m !== 'cancelled' && m !== 'no-headers') note('Prediction failed', errLine(err));
+      } else if (m !== 'cancelled' && m !== 'no-headers') note('Prediction failed', errLine(err) + keysTried(err));
       if (showSaved()) { cur.phase = 'done'; render(); return; }
       cur.phase = 'error';
       cur.error = m === 'no-headers' ? (readerRefused() ? READER_NO_TXT : lateSeen ? lateTxt() : "Real hasn't signed this page in for a while — reload the page, or press Try again.")
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
-        : /credit|billing|balance/i.test(m) ? 'Your Anthropic account is out of credit.' : m;
+        : /credit|billing|balance/i.test(m) ? creditTxt(err) : m;
       render();
     } finally {
       if (curRun && curRun.my === my) curRun = null;
