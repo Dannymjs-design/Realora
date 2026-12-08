@@ -23,7 +23,7 @@ const done = () => { console.log(`${n} checks, ${bad} wrong`); process.exit(bad 
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
 const T = 60, DAY = 864e5, now = Date.now();
-const NAMES = ['osSim', 'osCuts', 'osLine', 'osStart', 'osFinish', 'osRule', 'osLean', 'osLeanOf', 'osRows', 'osPut', 'osEmpty', 'osState', 'osDiag', 'osTxt', 'osStripHtml', 'sorted', 'foldedHtml', 'shownOf', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf', 'trackPick', 'genLines', 'genPred', 'sgpBuild', 'sgpLines', 'SGP_N', 'OS_FRAG', 'OS_SCR', 'OS_CAP', ...(has('osOutHtml') ? ['osOutHtml'] : []), ...(has('osSaid') ? ['osSaid'] : [])];
+const NAMES = ['osSim', 'osCuts', 'osLine', 'osStart', 'osFinish', 'osRule', 'osLean', 'osLeanOf', 'osRows', 'osPut', 'osEmpty', 'osState', 'osDiag', 'osTxt', 'osStripHtml', 'sorted', 'foldedHtml', 'shownOf', 'tagBets', 'priceCheck', 'gradedPick', 'refMap', 'psRows', 'btRow', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf', 'trackPick', 'genLines', 'genPred', 'sgpBuild', 'sgpLines', 'SGP_N', 'OS_FRAG', 'OS_SCR', 'OS_CAP', 'lbBuild', ...(has('osOutHtml') ? ['osOutHtml'] : []), ...(has('osSaid') ? ['osSaid'] : [])];
 const L0 = (store = {}, settings = {}) => load(NAMES, { settings: { minConf: T, learn: true, totalsHigh: false, ...settings }, ...store }, { file: FILE }); // (totals at your bar, so a total is a row)
 const game = (S, sp) => { const { FX, moment, lend } = require('./_sgp_fx')(S, T), m = moment(FX[sp]()); lend(S, m); S.tagBets(m.pred, m.rec.names, m.sport);
   return { m, pred: m.pred, ctx: { sport: m.sport, names: m.rec.names, recNow: m.rec, gameNow: m.game, data: { label: m.rec.label }, label: m.rec.label, start: '2026-12-08T00:30:00Z' } }; };
@@ -71,7 +71,10 @@ const RULE = { shift: 0, cap: true, ready: true };
     const at60 = S.sorted(pred.team_picks, 60), at70 = S.sorted(pred.team_picks, 70);
     check('3. at the bar it was read at the leaning line is left out, listed with its reason', at60.show.length === 0 && at60.folded.length === 1 && at60.folded[0].why === 'script');
     check('3. …at a higher bar the pick shows its safer line, which leans on nothing: a card, not a row "left out"', at70.show.length === 1 && at70.show[0].promoted === true && !at70.folded.some(f => f.why === 'script'), { show: at70.show.map(x => [x.pick, !!x.promoted]), folded: at70.folded.map(f => f.why) });
-    check('3. the Live list reads the line too, not the pick\'s mark alone', /if \(t\?\.os_out && osLeanOf\(alt \? t\.alt_os : t\.os\) === t\.os_out\) continue;/.test(SRC) && !/if \(t\?\.os_out\) continue;/.test(SRC)); }
+    const S7 = L0({}, { minConf: 70 }), t7 = { ...t, bet: undefined, alt_bet: undefined }, p7 = { team_picks: [t7], player_props: [] }; S7.tagBets(p7, names, 'nba');
+    const r7 = { at: 7, sport: 'nba', names, pred: p7 }; Object.assign(S7.cur, { data: r7, sport: 'nba', key: 'nba:7', preds: { pre: r7 }, game: null });
+    const on7 = S7.lbBuild(false).show.map(x => [x.t.promoted ? x.t.alt_pick : x.t.pick, !!x.t.promoted]);
+    check('3. the Live list reads the line too, not the pick\'s mark alone: at that bar its safer line is a row there', JSON.stringify(on7) === '[["Over 40.5",true]]', on7); }
 
   // ── 4. the other side of a market left out stays folded ─────────────────────────────────────────────────────────────────────────
   { const S = L0(), g = game(S, 'nba');
@@ -116,7 +119,7 @@ const RULE = { shift: 0, cap: true, ready: true };
     const out = run(), s8 = out.slice(out.indexOf('8. THE OFF-SCRIPT CHECK')), wl = name => (new RegExp(`${name}\\s+(\\d+)-(\\d+)`).exec(s8) || []).slice(1).map(Number);
     const as = wl('the rows shown, as they were'), open = wl('…with no cap at all'), capd = wl('the rows shown, with the cap');
     check('7. the rows as they were (the panel\'s cap in them: 13 a reading), and as they stand with no cap at all (20 a reading)', as[0] + as[1] === 40 * 13 && open[0] + open[1] === 40 * 20, { as, open, s8: s8.slice(0, 900) });
-    check('7. …the replayed cap starts from those: never more rows than with no cap, and K from the 20 (4 a script), not from the 13', capd.length === 2 && capd[0] + capd[1] <= 40 * 20 && capd[0] + capd[1] >= 40 * 13, capd);
+    check('7. …the replayed cap starts from those — K from the 20 (4 a script), not from the 13: the first 10 readings with no rule yet (20 rows each), then 30 with the cap (4 + the 10 props): 620 rows', capd.length === 2 && capd[0] + capd[1] === 10 * 20 + 30 * 14, capd);
     const [o1, e1] = runErr('--set', 'OS_CAP=5');
     check('7. --set OS_CAP=5 is tried (section 8 reads it itself), and not refused', /with OS_CAP=5: the shift/.test(o1) && !/OS_CAP/.test(e1), e1.slice(0, 300));
     const [o2] = runErr('--set', 'OS_MIN=60'), s5 = o2.slice(o2.indexOf('5. THE LEARNER'), o2.indexOf('7. LOSSES BY READING'));

@@ -9401,7 +9401,7 @@ Answer with the JSON object described by the response format.`;
       const sup = support(t, isProp, alt), need = sport === 'soccer' && !!needs(t, isProp, alt), score = !isProp && !countsOf(t);
       const b0 = +(alt ? t.alt_ps0 ?? t.alt_os0 : t.ps0 ?? t.os0), c0 = Number.isFinite(b0) && b0 > c ? b0 : c; // (1.60 review: what it was before the pre-game shrink and the off-script shift — a line they brought inside the 15 points of room escaped the cut, and ended ABOVE where it would have without them)
       let to = c, why = null;
-      if (score && sup != null && c0 > sup + (need ? 0.5 : 15)) { to = Math.min(c, sup); why = 'price'; }
+      if (score && sup != null && c0 > sup + (need ? 0.5 : 15) && sup < c) { to = sup; why = 'price'; } // (second review: only where the price is under it — a goal cap after it is a cap, in its own words)
       if (need && to > GOAL_CAP * 100) { to = GOAL_CAP * 100; why = why || 'goal'; }
       if (why && Math.round(to) < Math.round(c)) { t[alt ? 'alt_cut' : 'cut'] = { from: Math.round(c), why, sup: sup == null ? null : Math.round(sup) }; t[key] = Math.max(3, Math.round(to)); }
     };
@@ -11186,7 +11186,7 @@ Answer with the JSON object described by the response format.`;
     const rm = /^([WTPQ]\d*)(A?)$/.exec(String(p.ref || '').toUpperCase().trim()), ref = rm && items[rm[1]], isAlt = !!(rm && rm[2]);
     const it = ref?.it, type = ref ? (isAlt ? 'alt' : ref.kind) : p.type;
     // Claude's own number (before any correction) is what gets checked; the script's safer lines have their own table
-    const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? it.alt_ps0 ?? osSaid(it, true)) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? it.ps0 ?? osSaid(it, false)); // (1.58.4 review: never the pre-game shrink's number; 1.60: nor the off-script shift's)
+    const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? saidBefore(it, true)) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? saidBefore(it, false)); // (1.58.4 review: never the pre-game shrink's number; 1.60: nor the off-script shift's)
     return { ref, it, isAlt, type, conf, script: !!(isAlt && it?.alt_auto) || (!isAlt && it?.own === 'carry-next'), base: marketCat(type, it?.market || p.market, it?.pick || p.pick) };
   }
   /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market — and (1.28, `kd` 'pre' /
@@ -12660,7 +12660,7 @@ Answer with the JSON object described by the response format.`;
     for (const p of G.picks) {
       if (!p || (p.result !== 'win' && p.result !== 'loss')) continue;
       const x = gradedPick(items, p), it = x.it, kd = x.ref && x.ref.kind; if (!it || (kd !== 'team' && kd !== 'prop') || x.script || it.own || (kd === 'team' && psWho(it))) continue;
-      const c = x.isAlt ? +(it.alt_ps0 ?? osSaid(it, true)) : +(it.ps0 ?? osSaid(it, false)); // (1.60: nor after the off-script shift — the step after this one)
+      const c = saidBefore(it, x.isAlt); // (1.60: nor after the off-script shift — the step after this one)
       if (Number.isFinite(c) && c >= 50 && c <= 100) out.push([c, p.result === 'win' ? 1 : 0]);
     }
     return out.length ? out : null;
@@ -12801,10 +12801,15 @@ Answer with the JSON object described by the response format.`;
   /** The script a line leans on ('' when it leans on none, or was never read). */
   const osLeanOf = o => (Array.isArray(o) && OS_SCR.includes(o[0]) && Number.isFinite(+o[1]) && +o[1] < OS_FRAG ? o[0] : '');
   const osLean = row => osLeanOf(row && (row.promoted ? row.alt_os : row.os));
-  /** What a line said before the shift — for the learner, the shrink, the pack and this record. A line a later step then cut under what
-   *  the shift had made of it (priceCheck, nearCheck: to its own price, which it would have been cut to without the shift too) said THAT
-   *  (1.60 review: counted at os0, every capped line read as said far above what it showed — and the shift grew from its own doing). */
-  const osSaid = (it, alt) => { const c = +(alt ? it.alt_confidence : it.confidence), o0 = alt ? it.alt_os0 : it.os0, o1 = alt ? it.alt_os1 : it.os1; return o0 == null ? c : Number.isFinite(c) && o1 != null && c < +o1 ? c : +o0; };
+  /** A line a later step cut under what the pre-game shrink and the off-script shift had made of it (priceCheck, nearCheck: to its own
+   *  price — which it would have been cut to without them too). */
+  const osCutLater = (it, alt) => { const c = +(alt ? it.alt_confidence : it.confidence), last = alt ? it.alt_os1 ?? it.alt_ps1 : it.os1 ?? it.ps1; return last != null && Number.isFinite(c) && c < +last; };
+  /** What a line said before the shift — for this record and the pack; a line cut afterwards said THAT (1.60 review: counted at os0,
+   *  every capped line read as said far above what it showed — and the shift grew from its own doing). */
+  const osSaid = (it, alt) => { const c = +(alt ? it.alt_confidence : it.confidence), o0 = alt ? it.alt_os0 : it.os0; return o0 == null || osCutLater(it, alt) ? c : +o0; };
+  /** What a line said before the shrink AND the shift — for the learner and the shrink's own pool (1.60, second review: the same rule
+   *  for the shrink — since priceCheck tests the number before both, a shrunk line can be cut too, and counted at ps0 it fed the shrink). */
+  const saidBefore = (it, alt) => { const c = +(alt ? it.alt_confidence : it.confidence), b = alt ? it.alt_ps0 ?? it.alt_os0 : it.ps0 ?? it.os0; return b == null || osCutLater(it, alt) ? c : +b; };
   /** The lines the shift may move: the reading's own picks and their own safer lines (as the pre-game shrink: never the panel's lines,
    *  a who-wins pick — the winner's chance is another row's — or a safer line the script priced). */
   const osOwn = (t, isProp, alt) => !!t && !t.own && !(!isProp && psWho(t)) && !(alt && (!(t.alt_pick || t.alt_line) || t.alt_auto));
@@ -18247,12 +18252,12 @@ Answer with the JSON object described by the response format.`;
   const slippedOf = (p, rec) => shownOf(p).map(([t, isProp]) => ({ t, isProp, st: liveOf(t, isProp, rec) })).filter(x => slipOf(x.t, x.st));
   /** Under the picks: what was folded into another row, and why — nothing disappears without a word. */
   function foldedHtml(S, isProp) {
-    const all = (S?.folded || []).filter(f => fk(f.t, isProp)), line = ({ t, why, into }) => {
+    const all = (S?.folded || []).filter(f => fk(f.t, isProp)), outSet = new Set((S?.folded || []).filter(f => f.why === 'script').map(f => f.t)), line = ({ t, why, into }) => {
       const cf = shownConf(t), what = isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${esc(t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, t.promoted)))}</b>`;
       const to = into ? esc(isProp ? `${into.player} ${into.promoted ? into.alt_line : `${into.pick === 'over' ? 'Over' : 'Under'} ${into.line}`}` : ky(teamPickTxt(into, into.promoted))) : '';
       const safer = into && !into.promoted && (isProp ? into.alt_line : into.alt_pick) && +into.alt_confidence > shownConf(into) ? `, safer ${esc(isProp ? into.alt_line : ky(teamPickTxt(into, true)))} ${Math.round(into.alt_confidence)}%` : '';
-      const osW = why === 'script' ? (() => { try { const o = t.promoted ? t.alt_os : t.os; return Array.isArray(o) && Number.isFinite(+o[2]) ? esc(ky(osWords(o[0], +o[2], namesOf(cur.data), cur.data?.sport || cur.sport))) : ''; } catch { return ''; } })() : '';
-      const txt = why === 'script' ? `leans on the game not going one way${osW ? ` (${osW})` : ''}, like stronger rows above` : why === 'closing' ? `the ${esc(t.closing?.what || 'part of the game it is about')} was nearly over when this was read` : why === 'side' ? `the other side of ${to} (${shownConf(into)}%${safer}) — one side per market` : why === 'rung' ? `another line of the same bet as ${to} (${shownConf(into)}%)` : `the same bet as ${to}`;
+      const osW = why === 'script' && !osStale() ? (() => { try { const o = t.promoted ? t.alt_os : t.os; return Array.isArray(o) && Number.isFinite(+o[2]) ? esc(ky(osWords(o[0], +o[2], namesOf(cur.data), cur.data?.sport || cur.sport))) : ''; } catch { return ''; } })() : '';
+      const txt = why === 'script' ? `leans on the game not going one way${osW ? ` (${osW})` : ''}, like stronger rows above` : why === 'closing' ? `the ${esc(t.closing?.what || 'part of the game it is about')} was nearly over when this was read` : (why === 'side' ? `the other side of ${to} (${shownConf(into)}%${safer}) — one side per market` : why === 'rung' ? `another line of the same bet as ${to} (${shownConf(into)}%)` : `the same bet as ${to}`) + (into && outSet.has(into) ? ' — itself left out, below' : '');
       return `<div class="wrow">${what} <span class="dim">${cf}% — ${txt}</span></div>`; }, once = list => list.filter((r, i, a) => a.indexOf(r) === i); // (1.29, final review: two copies of one pick — one by name, one by key — read the same once keyed: listed once)
     const rows = once(all.filter(f => f.why !== 'script').map(line)), os = once(all.filter(f => f.why === 'script').map(line)); // (1.60: the rows past the off-script cap, under their own heading)
     return (rows.length ? `<div class="watch"><div class="h">One row per bet · folded into a pick above, still saved and graded</div>${rows.join('')}</div>` : '')
@@ -18513,8 +18518,10 @@ Answer with the JSON object described by the response format.`;
   }
   /** sorted()'s props as the mode shows them: { show, hidden, folded, from } with `from` kept for the copies. */
   function lmSorted(S, T = minConf(), mode = lineMode()) {
-    const show = [], dropped = new Set();
-    for (const row of S.show) { const src = S.from.get(row) || row, nr = lmRow(row, src, T, mode); if (!nr) { dropped.add(row); continue; } if (nr !== row) S.from.set(nr, src); show.push(nr); }
+    const show = [], dropped = new Set(), osFold = [], freed = new Set();
+    const osOut = (nr, src) => !!src.os_out && osLean(nr) === src.os_out; // (1.60, second review: the cap leaves out the line that leans — in this mode too, as sorted() and the Live list)
+    for (const row of S.show) { const src = S.from.get(row) || row, nr = lmRow(row, src, T, mode); if (!nr) { dropped.add(row); continue; } if (nr !== row) S.from.set(nr, src); if (nr !== row && osOut(nr, src)) { osFold.push({ t: nr, why: 'script', into: null }); continue; } show.push(nr); }
+    for (const f of S.folded || []) { if (f.why !== 'script') continue; const src = S.from.get(f.t) || f.t, nr = lmRow(f.t, src, T, mode); if (nr && nr !== f.t && !osOut(nr, src)) { S.from.set(nr, src); show.push(nr); freed.add(f); } } // (the other line of a pick left out, where this mode shows it and it leans on nothing)
     // (review) a line sorted() folded into a row the mode leaves out takes its place — the strongest of the group the mode keeps (one row a bet)
     const back = new Map();
     for (const f of S.folded || []) {
@@ -18524,7 +18531,7 @@ Answer with the JSON object described by the response format.`;
     }
     for (const { nr, src } of back.values()) { if (nr !== src) S.from.set(nr, src); show.push(nr); }
     const took = new Set([...back.values()].map(x => x.f));
-    const folded = (S.folded || []).filter(f => !took.has(f)).map(f => (f.into && back.has(f.into) ? { ...f, into: back.get(f.into).nr } : f));
+    const folded = [...(S.folded || []).filter(f => !took.has(f) && !freed.has(f)).map(f => (f.into && back.has(f.into) ? { ...f, into: back.get(f.into).nr } : f)), ...osFold];
     show.sort((a, b) => shownConf(b) - shownConf(a));
     return { ...S, show, folded, lm: mode, all: S.show.length };
   }
@@ -19399,10 +19406,10 @@ Answer with the JSON object described by the response format.`;
         if (alt && !(isProp ? t.alt_line : t.alt_pick)) continue;
         if (isProp && (lineMode() === 'alt') !== alt) continue; // (1.53: the props' main lines, or alt lines only)
         if (t?.closing) continue; // (1.34 review: a part of the game nearly over when read — sorted() leaves it out of every list)
-        if (t?.os_out && osLeanOf(alt ? t.alt_os : t.os) === t.os_out) continue; // (1.60: a row past the off-script cap — sorted() leaves it out of every list; its sturdy other line is no such row)
         if ((alt ? t.alt_flip : t.flip) && !(alt ? t.alt_flip : t.flip).clear) continue; // (no chasing: the other side of an earlier pick without a clear margin — as sorted() leaves it out)
         if (rsLine(t, isProp, alt, rec)) continue; // (1.34 review: settled by the score while its reading was made — kept off every list, as sorted() and Top picks do)
         const row = alt ? (t.promoted ? t : { ...t, promoted: true }) : t, k = sameBetKey(t, isProp, alt, namesOf(rec), rec.sport, rec.at);
+        const osOut = !!t?.os_out && osLeanOf(alt ? t.alt_os : t.os) === t.os_out; // (1.60: the line the off-script cap left out — kept in the pool, marked: lbBuild keeps its question off the board)
         if (!k || seenBet.has(k)) continue; // (one row a bet: the newest reading's)
         seenBet.add(k);
         // (1.34 review) priced at Real's numbers (the row's live line, its settling) and, between Real's reads, at the clock the panel shows (its %
@@ -19412,7 +19419,7 @@ Answer with the JSON object described by the response format.`;
         if (st) last.set(k, st); else if (last.has(k)) st = last.get(k);
         const c = shownConf(row), sS = at && st && !st.done ? lbAtPrice(row, isProp, rec, at) : null;
         let b = alt ? t.alt_bet : t.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec.sport); } catch { b = null; } }
-        out.push({ t: row, isProp, rec, gen, alt, q: lbQuestion(t, isProp, alt, rec), k, d: b && b.d != null ? String(b.d) : null, st: st || { done: null, p: c / 100, asRead: true }, pct: st && st.done ? null : sS ? lcAdj(Math.round(sS.p * 100)) : st ? lcAdj(Math.round(st.p * 100)) : c, asRead: !st, c, pri: ri * 4 + (gen ? 2 : 0) + (alt ? 1 : 0) });
+        out.push({ t: row, isProp, rec, gen, alt, q: lbQuestion(t, isProp, alt, rec), k, d: b && b.d != null ? String(b.d) : null, st: st || { done: null, p: c / 100, asRead: true }, pct: st && st.done ? null : sS ? lcAdj(Math.round(sS.p * 100)) : st ? lcAdj(Math.round(st.p * 100)) : c, asRead: !st, c, pri: ri * 4 + (gen ? 2 : 0) + (alt ? 1 : 0), ...(osOut ? { osOut: true } : {}) });
       }
     });
     lbLast.set(cur.key, last); if (lbLast.size > 30) lbLast.delete(lbLast.keys().next().value);
@@ -19437,12 +19444,17 @@ Answer with the JSON object described by the response format.`;
     const T = minConf(), pool = lbPool(isProp, lbAt()), byQ = new Map(), seen = lbSeen.get(cur.key) || new Map();
     for (const x of pool) { if (!byQ.has(x.q)) byQ.set(x.q, []); byQ.get(x.q).push(x); }
     const show = [], hit = [], drop = [], held = [], wait = [];
-    for (const [q, xs] of byQ) {
-      xs.sort((a, b) => a.pri - b.pri);
-      const Tq = !isProp && xs.some(x => totRow(x.t, !!x.t.promoted)) ? totBar(T) : T; // (1.57: a total's question at the totals bar — 1.58.3: for a line you were shown too: under it, the question moves to its line at 85%+, as 1.58.0 had it)
+    for (const [q, xs0] of byQ) {
+      xs0.sort((a, b) => a.pri - b.pri);
+      // (1.60, second review) a line the off-script cap left out: where it is the question's own pick — the first open line of a reading's at
+      //  your bar — the question stays off the board, as off the cards: never its other side or another rung in its place, no hit, no drop.
+      //  Behind a newer reading's line of the question it is simply no line.
+      const Tq = !isProp && xs0.some(x => totRow(x.t, !!x.t.promoted)) ? totBar(T) : T; // (1.57: a total's question at the totals bar — 1.58.3: for a line you were shown too: under it, the question moves to its line at 85%+, as 1.58.0 had it)
       // (one side a question: the side the newest reading took at the bar — never the other side of a pick you may hold, as 1.21's no chasing;
       //  1.34 review: among open lines only — a settled line never picks the side)
       const rdOk = x => x.c >= Tq && !(Tq > T && inRange(x.t, !!x.t.promoted)); // (review of 1.58.3: a line read inside its likely range was never shown)
+      const o1 = xs0.find(x => !x.st.done && !x.gen && rdOk(x)); if (o1 && o1.osOut) continue; // (the line the cards would show — a total's at the totals bar)
+      const xs = xs0.filter(x => !x.osOut);
       const okNow = x => x.pct != null && x.pct >= Tq && (Tq <= T || clearNow(x.t, !!x.t.promoted, x.st)); // (1.58.3: a total on the cards is past the likely range drawn now — clearNow)
       const lead = xs.find(x => !x.st.done && !x.gen && rdOk(x)) || xs.find(x => !x.st.done && rdOk(x)), side = lead && lead.d, same = x => !side || !x.d || x.d === side;
       const shownLine = x => seen.get(q) === x.k || (!x.gen && rdOk(x)); // (1.34 review: a hit or a loss only for a line someone was shown — the board's, or a reading's own pick at the bar)
@@ -23057,11 +23069,12 @@ Answer with the JSON object described by the response format.`;
   /** One reviewed reading as the pack keeps it (null: not reviewed, set aside, or its picks let go). */
   function btRow(k, r) {
     const m = PRED_KEY_RE.exec(k), G = r && r.graded; if (!m || !G || G.void || !Array.isArray(G.picks) || !r.pred) return null;
-    const items = refMap(r.pred), bar = +r.bar || minConf(), on = new Set();
+    const items = refMap(r.pred), bar = +r.bar || minConf(), on = new Set(), osCut = new Set();
     const as0 = totAs; totAs = shownTot(r); // (what the panel showed of it then: a reading from before 1.57 had no totals bar; since 1.58.2 a reading keeps its own — asShown)
     try {
       for (const list of [r.pred.team_picks, r.pred.player_props]) { let S = null; try { S = sorted(list, bar); } catch { S = null; } if (!S) continue;
-        for (const row of S.show) { const src = S.from.get(row); if (src) on.add(`${row.promoted ? 'alt' : 'main'}:${(list || []).indexOf(src)}:${list === r.pred.team_picks ? 'T' : 'P'}`); } }
+        for (const row of S.show) { const src = S.from.get(row); if (src) on.add(`${row.promoted ? 'alt' : 'main'}:${(list || []).indexOf(src)}:${list === r.pred.team_picks ? 'T' : 'P'}`); }
+        for (const f of S.folded) { const src = f.why === 'script' ? S.from.get(f.t) : null; if (src) osCut.add(`${f.t.promoted ? 'alt' : 'main'}:${(list || []).indexOf(src)}:${list === r.pred.team_picks ? 'T' : 'P'}`); } } // (1.60, second review: the LINE the cap left out — the pick's mark stood on both of its lines)
     } finally { totAs = as0; }
     const num = v => (Number.isFinite(+v) && v != null && v !== '' ? Math.round(+v) : null), picks = [];
     for (const p of G.picks) {
@@ -23073,8 +23086,8 @@ Answer with the JSON object described by the response format.`;
       const flag = x.script ? 's' : it && it.own === 'carry' ? 'c' : it && it.own === 'winner' && !x.isAlt ? 'w' : it && it.gen ? 'g' : '';
       const p0 = it ? num(x.isAlt ? it.alt_ps0 : it.ps0) : null; // (1.58.4: the number before the pre-game shrink, where it moved)
       // (1.60: the off-script check's marks, numbers only — after p0 (null where the shrink moved nothing): the number before the shift where it moved, the worst script (0–3: away's, home's, high, low), the chance there, its cut, 1 when the cap left the row out)
-      const o = it && (kindR === 'team' || kindR === 'prop') ? (x.isAlt ? it.alt_os : it.os) : null, o0 = it ? num(x.isAlt ? it.alt_os0 : it.os0) : null, /* (review: a line a later step cut under the shifted number said the cut one — osSaid) */ pv = p0 != null && p0 !== fin ? p0 : null;
-      const osT = Array.isArray(o) && OS_SCR.includes(o[0]) && Number.isFinite(+o[1]) ? [o0 != null && num(osSaid(it, x.isAlt)) !== fin ? num(osSaid(it, x.isAlt)) : null, OS_SCR.indexOf(o[0]), num(o[1]), Number.isFinite(+o[2]) ? +o[2] : null, it.os_out ? 1 : 0] : null;
+      const o = it && (kindR === 'team' || kindR === 'prop') ? (x.isAlt ? it.alt_os : it.os) : null, o0 = it ? num(x.isAlt ? it.alt_os0 : it.os0) : null, /* (review: a line a later step cut under the shrunk or shifted number said the cut one — osCutLater) */ pv = p0 != null && p0 !== fin && !osCutLater(it, x.isAlt) ? p0 : null;
+      const osT = Array.isArray(o) && OS_SCR.includes(o[0]) && Number.isFinite(+o[1]) ? [o0 != null && num(osSaid(it, x.isAlt)) !== fin ? num(osSaid(it, x.isAlt)) : null, OS_SCR.indexOf(o[0]), num(o[1]), Number.isFinite(+o[2]) ? +o[2] : null, list && osCut.has(`${x.isAlt ? 'alt' : 'main'}:${list.indexOf(it)}:${kindR === 'team' ? 'T' : 'P'}`) ? 1 : 0] : null;
       picks.push([/^[A-Za-z]{1,3}\d{0,3}A?$/.test(String(p.ref || '')) ? String(p.ref) : '', String(x.base || x.type || '').slice(0, 40), fin, num(x.conf), !x.isAlt && it ? num(it.against_own) : null, p.result === 'win' ? 1 : 0, shown ? 1 : 0, flag, ...(osT ? [pv, ...osT] : pv != null ? [pv] : [])]);
     }
     if (!picks.length) return null;
