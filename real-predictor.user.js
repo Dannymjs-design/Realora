@@ -8877,7 +8877,7 @@ Answer with the JSON object described by the response format.`;
   /** A safer line the script puts in place of another drops what belonged to the old one — its number before the track record
    *  (raw_alt_confidence: calibrateScriptAlts would skip the new line, the card would say "Safer line was 58%", and the review would
    *  file the new line's result under the old line's number), its held-back mark, its lowered-from, its hit rate. */
-  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
+  function freshAlt(t) { for (const k of ['raw_alt_confidence', 'alt_ps0', 'alt_ps1', 'alt_cal_held', 'alt_against_own', 'alt_hit_rate', 'alt_hit_src', 'alt_cut', 'alt_flip', 'alt_bet', 'alt_live0', 'alt_line']) delete t[k]; return t; } // (fillAlts and soccerAlts too — 1.28 review)
   const halfSteps = (a, b) => Array.from({ length: Math.round(b - a) + 1 }, (_, i) => a + i);
   const WIN_LADDER = { nba: halfSteps(1.5, 15.5), wnba: halfSteps(1.5, 13.5), ncaam: halfSteps(1.5, 17.5), ncaaw: halfSteps(1.5, 17.5), nfl: halfSteps(1.5, 14.5), ncaaf: halfSteps(1.5, 17.5),
     nhl: [1.5, 2.5], mlb: [1.5, 2.5, 3.5], ncaabb: [1.5, 2.5, 3.5, 4.5], soccer: ['dc', 1.5, 2.5] };
@@ -10665,7 +10665,7 @@ Answer with the JSON object described by the response format.`;
     const c = JSON.parse(JSON.stringify(pred || {}));
     for (const [ref, { it }] of Object.entries(refMap(c))) {
       it.ref = ref;
-      for (const k of ['raw_confidence', 'raw_alt_confidence', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled']) delete it[k]; // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
+      for (const k of ['raw_confidence', 'raw_alt_confidence', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled']) delete it[k]; // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
     }
     if (Array.isArray(c.market_reads)) c.market_reads.forEach((x, i) => { if (x && typeof x === 'object') { x.ref = 'M' + (i + 1); delete x.own; delete x.own_q; delete x.own_c; delete x.raw_probability; } }); // the yes/no chances: M1, M2… (1.28: without the panel's own price of each — stampReads — and Claude's own number before blendCarry, the panel's bookkeeping)
     delete c.carried;
@@ -10677,7 +10677,7 @@ Answer with the JSON object described by the response format.`;
     const rm = /^([WTPQ]\d*)(A?)$/.exec(String(p.ref || '').toUpperCase().trim()), ref = rm && items[rm[1]], isAlt = !!(rm && rm[2]);
     const it = ref?.it, type = ref ? (isAlt ? 'alt' : ref.kind) : p.type;
     // Claude's own number (before any correction) is what gets checked; the script's safer lines have their own table
-    const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? it.alt_confidence) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? it.confidence);
+    const conf = !it ? +p.confidence : isAlt ? +(it.raw_alt_confidence ?? it.alt_ps0 ?? it.alt_confidence) : ref.kind === 'winner' ? +(it.raw_win_probability ?? it.win_probability) : +(it.raw_confidence ?? it.ps0 ?? it.confidence); // (1.58.4 review: never the pre-game shrink's number)
     return { ref, it, isAlt, type, conf, script: !!(isAlt && it?.alt_auto) || (!isAlt && it?.own === 'carry-next'), base: marketCat(type, it?.market || p.market, it?.pick || p.pick) };
   }
   /** Adds one graded pick to the confidence check: the band for all picks, and the band for its kind of market — and (1.28, `kd` 'pre' /
@@ -12150,13 +12150,15 @@ Answer with the JSON object described by the response format.`;
     const items = refMap(r.pred), out = [];
     for (const p of G.picks) {
       if (!p || (p.result !== 'win' && p.result !== 'loss')) continue;
-      const x = gradedPick(items, p), it = x.it, kd = x.ref && x.ref.kind; if (!it || (kd !== 'team' && kd !== 'prop') || x.script || it.own) continue;
+      const x = gradedPick(items, p), it = x.it, kd = x.ref && x.ref.kind; if (!it || (kd !== 'team' && kd !== 'prop') || x.script || it.own || (kd === 'team' && psWho(it))) continue;
       const c = x.isAlt ? +(it.alt_ps0 ?? it.alt_confidence) : +(it.ps0 ?? it.confidence);
       if (Number.isFinite(c) && c >= 50 && c <= 100) out.push([c, p.result === 'win' ? 1 : 0]);
     }
     return out.length ? out : null;
   }
   const psEmpty = () => ({ b: {}, r: 0 });
+  /** (review) Claude's own who-wins pick is the winner's chance in another row — never shrunk, so the two never show two numbers for one outcome. */
+  const psWho = t => { try { return marketCat('team', t.market, t.pick) === 'moneyline'; } catch { return false; } };
   function psPut(S, list) { if (!list || !list.length) return; S.r = (+S.r || 0) + 1; for (const [c, w] of list) { const b = ((S.b ||= {})[calibBucket(c)] ||= { n: 0, hit: 0, sum: 0 }); b.n++; b.sum += +c; if (w) b.hit++; } }
   /** The factor from a pooled record (1: none yet). */
   function psK(S) {
@@ -12180,11 +12182,11 @@ Answer with the JSON object described by the response format.`;
   /** A pre-game reading's picks said at 50 + k × (c − 50); each keeps what it was (ps0 / alt_ps0) → k, or null when nothing moved. */
   function psApply(pred, k = psK(psGet())) {
     if (!pred || !(k < 1)) return null;
-    for (const t of [...(pred.team_picks || []), ...(pred.player_props || [])]) {
-      if (!t || t.own) continue;
-      for (const [f, f0, alt] of [['confidence', 'ps0', false], ['alt_confidence', 'alt_ps0', true]]) {
-        const c = +t[f]; if (!Number.isFinite(c) || c <= 50 || (alt && (!t.alt_pick || t.alt_auto))) continue;
-        if (t[f0] == null) t[f0] = c; t[f] = Math.round(50 + k * (+t[f0] - 50));
+    for (const [list, isProp] of [[pred.team_picks, false], [pred.player_props, true]]) for (const t of list || []) {
+      if (!t || t.own || (!isProp && psWho(t))) continue;
+      for (const [f, f0, f1, alt] of [['confidence', 'ps0', 'ps1', false], ['alt_confidence', 'alt_ps0', 'alt_ps1', true]]) {
+        const c = +t[f]; if (!Number.isFinite(c) || c <= 50 || (alt && (!(t.alt_pick || t.alt_line) || t.alt_auto))) continue; // (review: a prop's safer line is its alt_line)
+        if (t[f0] == null) t[f0] = c; t[f] = t[f1] = Math.round(50 + k * (+t[f0] - 50));
       }
     }
     return k;
@@ -17498,7 +17500,11 @@ Answer with the JSON object described by the response format.`;
   const calTxt = t => {
     const raw = t.promoted ? t.raw_alt_confidence : t.raw_confidence, c = t.promoted ? t.alt_confidence : t.confidence, held = t.promoted ? t.alt_cal_held : t.cal_held;
     const who = t.promoted && t.alt_auto ? 'Safer line was' : (t.promoted ? t.alt_against_own : t.against_own) ? 'Its projection gave' : 'Claude said';
-    if (raw != null && Math.round(raw) !== Math.round(c)) return `<span class="caltag">${who} ${Math.round(raw)}% · track record → ${Math.round(c)}%${held != null && c > raw ? ' (no further: that\'s what its own projection supports)' : ''}</span> · `;
+    // (1.58.4 review: the pre-game shrink is its own step — ps0 what the track record left, ps1 what the shrink made of it)
+    const p0 = t.promoted ? t.alt_ps0 : t.ps0, p1 = t.promoted ? t.alt_ps1 : t.ps1, mid = p0 != null ? +p0 : c;
+    const shr = p0 != null && p1 != null && Math.round(p0) !== Math.round(p1) ? ` · pre-game picks run high → ${Math.round(p1)}%` : '';
+    const tr = raw != null && Math.round(raw) !== Math.round(mid) ? ` · track record → ${Math.round(mid)}%${held != null && mid > raw ? ' (no further: that\'s what its own projection supports)' : ''}` : '';
+    if (tr || shr) return `<span class="caltag"${shr ? ' title="Pre-game picks, every sport together, have hit less often than they said — a pre-game reading\'s picks are said nearer 50% by that record (📈)."' : ''}>${who} ${Math.round(raw != null ? raw : mid)}%${tr}${shr}</span> · `;
     return held != null ? `<span class="caltag" title="Picks rated like this have won more often than rated, so the track record would raise it — but a correction never lifts a pick past what its own projection supports.">Kept at ${Math.round(c)}% · the track record would raise it, its own projection supports ~${Math.round(held)}%</span> · ` : '';
   };
   const slotWord = sl => (sl === 'pre' ? 'pre-game' : sl === 'half' ? 'halftime' : 'earlier');
@@ -23148,6 +23154,9 @@ Answer with the JSON object described by the response format.`;
       const needs = (t, isProp, alt) => lend(() => needsGoal({ ...t, promoted: !!alt }, isProp, recNow, gameNow, data.stats?.playerBoxScores));
       calibrate(res.pred, sport, undefined, support, kind); // (1.28: a band with 15+ graded picks of this kind of reading — pre-game / in-game — uses its own table)
       if (!liveG || fracRaw > 0.1) for (const t of [...(res.pred.team_picks || []), ...(res.pred.player_props || [])]) for (const [k, rk] of [['confidence', 'raw_confidence'], ['alt_confidence', 'raw_alt_confidence']]) if (+t[k] > 95) { if (t[rk] == null) t[rk] = +t[k]; t[k] = 95; }
+      // 1b) 1.58.4 — a pre-game reading's own picks are said nearer 50% by the factor every sport's reviewed pre-game picks give (psApply) —
+      //     right after the track record, before the safer lines are made (review: a 61 brought under the bar after them had none)
+      if (kind === 'pre' && !liveG && settings.learn) { try { psApply(res.pred); } catch (e) { noteOnce('Pre-game picks could not be brought to their record', errLine(e)); } }
       fillAlts(res.pred, sport, data.label, T, frac, undefined, names);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
       try { winAlts(res.pred, sport, T, support, needs, names); } catch (e) { noteOnce('The winner\'s safer line could not be made', errLine(e)); } // (1.28: the reading's winner in the red gets a winner-type line at your bar or above)
@@ -23196,8 +23205,6 @@ Answer with the JSON object described by the response format.`;
       // 3b) 1.46 — a line within one goal, run or count of its own projection is held to what that projection supports, with the
       //     projection's own measured bias taken in where the learner has one (nearCheck)
       try { nearCheck(res.pred, sport, support, undefined, { names, live: liveG ? liveAt : null, share: liveG ? fracRaw : 1 }); } catch (e) { noteOnce('Near lines could not be checked against their projection', errLine(e)); }
-      // 3b') 1.58.4 — a pre-game reading's own picks are said nearer 50% by the factor every sport's reviewed pre-game picks give (psApply)
-      if (kind === 'pre' && !liveG) { try { psApply(res.pred); } catch (e) { noteOnce('Pre-game picks could not be brought to their record', errLine(e)); } }
       // 3c) 1.58.3 — a total's line clears its likely range at this moment (rangeCheck): one inside is no pick, and a total with no line past
       //     it at the totals bar gets the first one that is as its safer line
       const rangeBand = (t, alt) => lend(() => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, data.stats?.playerBoxScores)));

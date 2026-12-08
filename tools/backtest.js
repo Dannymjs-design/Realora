@@ -122,7 +122,8 @@ function psReplay(rows, setList) {
   const S = load(['psK', 'psPut', 'psEmpty'], { settings: { minConf: 60, learn: true } }, { src }), pool = S.psEmpty(), T = { raw: tally(), shrunk: tally(), shownRaw: tally(), shown: tally() };
   for (const r of rows) {
     if (!(r.kd === 'pre' && !r.lv)) continue;
-    const list = r.p.filter(p => !p[7] && !/^[WQ]/i.test(String(p[0])) && p[1] !== 'winner' && p[1] !== 'polls') /* (a team pick or a prop, its line or its safer line — a ref the pack could not keep is one too) */.map(p => ({ c: Number.isFinite(p[8]) ? p[8] : p[2], won: p[5], shown: p[6] })).filter(x => x.c >= 50 && x.c <= 100);
+    const who = new Set(r.p.filter(p => p[1] === 'moneyline').map(p => String(p[0]).toUpperCase())); // (a who-wins row is never shrunk — nor its safer line)
+    const list = r.p.filter(p => !p[7] && !/^[WQ]/i.test(String(p[0])) && p[1] !== 'winner' && p[1] !== 'polls' && !who.has(String(p[0]).toUpperCase().replace(/A$/, ''))) /* (a team pick or a prop, its line or its safer line — a ref the pack could not keep is one too) */.map(p => ({ c: Number.isFinite(p[8]) ? p[8] : p[2], won: p[5], shown: p[6] })).filter(x => x.c >= 50 && x.c <= 100);
     const k = S.psK(pool);
     for (const x of list) { const c2 = Math.round(50 + k * (x.c - 50)); add(T.raw, x.c, x.won); add(T.shrunk, c2, x.won); if (x.shown) { add(T.shownRaw, x.c, x.won); add(T.shown, c2, x.won); } }
     S.psPut(pool, list.map(x => [x.c, x.won]));

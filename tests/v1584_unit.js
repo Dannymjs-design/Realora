@@ -60,6 +60,30 @@ const mk = (i, { slot = '', live = null, won = () => true, conf = [76, 66, 72], 
     check('…applied twice it is the same (from what it was, never shrunk twice)', t[0].confidence === 73 && t[0].alt_confidence === 82);
     const p2 = mk(2)[1].pred; check('k 1 (no pool yet): nothing moves, nothing marked', S.psApply(p2, 1) === null && p2.team_picks[0].confidence === 76 && p2.team_picks[0].ps0 == null); }
 
+  // ── the review of this change ──────────────────────────────────────────────────────────────────────────────────────────
+  { const S = L0(['psApply']), pred = mk(1)[1].pred;
+    pred.player_props[0].alt_line = 'over 24.5'; pred.player_props[0].alt_confidence = 84;
+    pred.team_picks.push({ market: 'Moneyline', pick: 'BOS', confidence: 64, team: 'BOS', counts: 'score', reason: 'r', against: 'a' });
+    S.psApply(pred, 0.9);
+    check('(review) a prop\'s safer line (alt_line, not alt_pick) is shrunk like the pool counts it: 84 → 81', pred.player_props[0].alt_confidence === 81 && pred.player_props[0].alt_ps0 === 84, pred.player_props[0]);
+    check('(review) Claude\'s own who-wins pick is left beside the winner\'s chance (never two numbers for one outcome)', pred.team_picks[3].confidence === 64 && pred.team_picks[3].ps0 == null, pred.team_picks[3]);
+    check('…and what the shrink made is kept (ps1), so the panel can name it', pred.team_picks[0].ps1 === 73 && pred.team_picks[0].alt_ps1 === 82); }
+  { const S = L0(['gradedPick', 'refMap']);
+    const pred = { team_picks: [{ market: 'Total Points', pick: 'Over 215.5', confidence: 73, ps0: 76, alt_pick: 'Over 210.5', alt_confidence: 82, alt_ps0: 86 }] }, items = S.refMap(pred);
+    const a = S.gradedPick(items, { ref: 'T1' }), b = S.gradedPick(items, { ref: 'T1A' });
+    check('(review) the learner records Claude\'s number before the shrink, never the shrunk one (the track record would else learn from the correction)', a.conf === 76 && b.conf === 86, [a.conf, b.conf]);
+    pred.team_picks[0].raw_confidence = 70;
+    check('…and the track record\'s own raw number first, as before', S.gradedPick(items, { ref: 'T1' }).conf === 70); }
+  { const S = L0(['freshAlt', 'withRefs']);
+    const t = S.freshAlt({ pick: 'x', alt_ps0: 86, alt_ps1: 82, alt_confidence: 82 });
+    check('(review) a new safer line drops the old one\'s shrink marks', t.alt_ps0 == null && t.alt_ps1 == null);
+    const c = S.withRefs({ team_picks: [{ pick: 'Over 215.5', confidence: 73, ps0: 76, ps1: 73, alt_ps0: 86, alt_ps1: 82 }] });
+    check('(review) the review is shown the pick as it was given — the shrink\'s marks taken out', !['ps0', 'ps1', 'alt_ps0', 'alt_ps1'].some(k => k in c.team_picks[0]), c.team_picks[0]); }
+  { const S = L0(['calTxt']);
+    const a = strip(S.calTxt({ confidence: 73, ps0: 76, ps1: 73 })), b = strip(S.calTxt({ confidence: 73, raw_confidence: 71, ps0: 76, ps1: 73 }));
+    check('(review) the panel names the shrink as its own step, never as the track record', /Claude said 76% · pre-game picks run high → 73%/.test(a) && !/track record/.test(a), a);
+    check('…and both when both moved it: Claude 71 · track record → 76 · pre-game → 73', /Claude said 71% · track record → 76% · pre-game picks run high → 73%/.test(b), b); }
+
   // ── the pool: a review adds itself once; the daily walk rebuilds it whole ───────────────────────────────────────────────────
   { const store = { settings: { minConf: 60, learn: true, slim: false } };
     for (let i = 0; i < 30; i++) { const [k, v] = mk(i, { won: (ref, j) => !(ref === 'P1' || (ref === 'T1' && j % 3 === 0) || (ref === 'T1A' && j % 7 === 0)) }); store[k] = v; }
@@ -80,8 +104,9 @@ const mk = (i, { slot = '', live = null, won = () => true, conf = [76, 66, 72], 
 
   // ── the reading step, the review, the pack ──────────────────────────────────────────────────────────────────────────────
   { const a = SRC.indexOf('async function readingSteps'), body = SRC.slice(a, SRC.indexOf('\n  }\n', SRC.indexOf('// 7) 1.29', a)));
-    const iPs = body.indexOf('psApply(res.pred)'), iRange = body.indexOf('rangeCheck(res.pred'), iNear = body.indexOf('nearCheck(res.pred'), iCal = body.indexOf('calibrate(res.pred');
-    check('a pre-game reading only (kind pre, the game not live): after the track record, the price and near-line checks, before the range check — so a total\'s 85% is judged on the honest number', iPs > 0 && iPs > iCal && iPs > iNear && iPs < iRange && /if \(kind === 'pre' && !liveG\) \{ try \{ psApply\(res\.pred\); \}/.test(body), { iPs, iCal, iNear, iRange });
+    const iPs = body.indexOf('psApply(res.pred)'), iRange = body.indexOf('rangeCheck(res.pred'), iFill = body.indexOf('fillAlts(res.pred'), iCal = body.indexOf('calibrate(res.pred');
+    check('a pre-game reading only (kind pre, the game not live): right after the track record, before the safer lines are made (review: a 61 brought under the bar after fillAlts had none) and the range check', iPs > 0 && iPs > iCal && iPs < iFill && iPs < iRange && /if \(kind === 'pre' && !liveG && settings\.learn\) \{ try \{ psApply\(res\.pred\); \}/.test(body), { iPs, iCal, iFill, iRange });
+    check('(review) with ⚙ "Learn" off, no shrink — like the track record', /kind === 'pre' && !liveG && settings\.learn\) \{ try \{ psApply/.test(body));
     check('a review adds itself (psNote beside the scorecard\'s scNote)', /scNote\(key, fin\); psNote\(key, fin\);/.test(SRC));
     const S = L0(['btRow', 'tagBets', 'settings'], { settings: { minConf: 60, learn: true } });
     const [k, r] = mk(7, { ps0: [80, 90], conf: [73, 66, 72] }); r.pred.team_picks[0].alt_confidence = 82;
