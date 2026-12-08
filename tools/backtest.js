@@ -8,6 +8,7 @@
 //   2. said against hit by confidence band, and by kind of market (where the panel runs high or low)
 //   3. what each bar would have shown (60 … 85): how many picks and how often they won
 //   4. the same record by version, by slot (pre-game / in-game), by evidence level and for deep readings
+//   6. (1.58.4) the pre-game shrink replayed the same way (psK / psPut — --set PS_R0=… tries another rule)
 //   5. a replay of the learner's confidence check over the readings in the order they were reviewed, with the script's REAL functions
 //      (calShift, calibNote, bandOk …) — and, with --set NAME=VALUE, the same replay under another rule beside it, so a change to the
 //      check is tried on what actually happened before it ships.
@@ -85,7 +86,7 @@ function analyse(rows) {
 
 /** The learner's confidence check replayed over the readings in review order, with the script's own functions.
  *  → { raw, replay, shipped } tallies over the picks the check covers (each pick is corrected from the record as it stood BEFORE its reading). */
-const REPLAYED = ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket'];
+const REPLAYED = ['calShift', 'calibNote', 'calibFade', 'kindFade', 'kindTable', 'bandOk', 'bandReads', 'fadeTable', 'calibBucket', 'psK', 'psPut'];
 /** The numbers of the script the replayed check reads (so --set can say when a name is not one of them). */
 function replayReads() {
   const src = fs.readFileSync(SCRIPT, 'utf8'), S = load(REPLAYED, { settings: { minConf: 60, learn: true } }, { src });
@@ -112,14 +113,30 @@ function replay(rows, setList) {
   }
   return { sets: done, ...T };
 }
+/** 1.58.4 — the pre-game shrink replayed in review order with the script's own psK / psPut: each pre-game reading's own picks (Claude's lines
+ *  and their safer lines — not the script's, the panel's, a carried one or the winner) said at 50 + k × (c − 50), k from every pre-game
+ *  reading reviewed before it; c is the number before the shrink (a pick's 9th field where the shrink moved it). */
+function psReplay(rows, setList) {
+  let src = fs.readFileSync(SCRIPT, 'utf8'); const done = [];
+  for (const [name, val] of setList) { const re = new RegExp(`\\b${name} = -?\\d+(?:\\.\\d+)?\\b`); if (re.test(src)) { src = src.replace(re, `${name} = ${val}`); done.push(`${name}=${val}`); } }
+  const S = load(['psK', 'psPut', 'psEmpty'], { settings: { minConf: 60, learn: true } }, { src }), pool = S.psEmpty(), T = { raw: tally(), shrunk: tally(), shownRaw: tally(), shown: tally() };
+  for (const r of rows) {
+    if (!(r.kd === 'pre' && !r.lv)) continue;
+    const list = r.p.filter(p => !p[7] && !/^[WQ]/i.test(String(p[0])) && p[1] !== 'winner' && p[1] !== 'polls') /* (a team pick or a prop, its line or its safer line — a ref the pack could not keep is one too) */.map(p => ({ c: Number.isFinite(p[8]) ? p[8] : p[2], won: p[5], shown: p[6] })).filter(x => x.c >= 50 && x.c <= 100);
+    const k = S.psK(pool);
+    for (const x of list) { const c2 = Math.round(50 + k * (x.c - 50)); add(T.raw, x.c, x.won); add(T.shrunk, c2, x.won); if (x.shown) { add(T.shownRaw, x.c, x.won); add(T.shown, c2, x.won); } }
+    S.psPut(pool, list.map(x => [x.c, x.won]));
+  }
+  T.end = S.psK(pool); return { sets: done, ...T };
+}
 
 const rows = readPacks(files);
 if (!rows.length) { console.log('No reviewed readings in the pack for that choice.'); process.exit(0); }
 // (--set tries a rule of the confidence check replayed below — a number that check never reads would print "no change" as if it had been tried)
 const reads = sets.length ? replayReads() : [], unread = sets.filter(([n]) => !reads.includes(n)), tried = sets.filter(([n]) => reads.includes(n));
 for (const [n] of unread) console.error(`--set ${n}: the confidence check replayed here never reads ${n} — not tried. It reads: ${reads.join(', ')}.`);
-const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null;
-if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt } }, null, 1)); process.exit(0); }
+const R = analyse(rows), base = replay(rows, []), alt = tried.length ? replay(rows, tried) : null, ps = psReplay(rows, []), psAlt = tried.length ? psReplay(rows, tried) : null;
+if (opt.json) { console.log(JSON.stringify({ ...R, replay: { base, alt }, preShrink: { base: ps, alt: psAlt } }, null, 1)); process.exit(0); }
 
 const day = t => (t ? new Date(t).toISOString().slice(0, 10) : '?');
 const out = [];
@@ -141,5 +158,8 @@ const rp = (name, t) => `   ${pad(name, 34)} Brier ${(t.brier / Math.max(1, t.n)
 out.push(`5. THE LEARNER'S CONFIDENCE CHECK, REPLAYED IN REVIEW ORDER (${base.raw.n} picks; each corrected from the record as it stood before its reading)`,
   rp('no correction at all', base.raw), rp(`the script's rules as they are (${base.moved} moved)`, base.replay), ...(alt ? [rp(`with ${alt.sets.join(', ')} (${alt.moved} moved)`, alt.replay)] : []), rp('what was shown at the time', base.shipped),
   '   (the replay starts from an empty record and leaves out what it cannot redo from numbers: the cap at a pick\'s own projection, the price check, the fade by days.',
-  '    Compare its lines with each other — a rule that lowers the replay\'s Brier on your own readings is worth shipping; one that raises it is not.)');
+  '    Compare its lines with each other — a rule that lowers the replay\'s Brier on your own readings is worth shipping; one that raises it is not.)', '');
+if (ps.raw.n) out.push(`6. THE PRE-GAME SHRINK, REPLAYED IN REVIEW ORDER (1.58.4: ${ps.raw.n} pre-game picks of Claude's; each reading's factor from the ones reviewed before it — ${ps.end < 1 ? `${ps.end} now` : 'none yet'})`,
+  rp('as they were', ps.raw), rp('shrunk', ps.shrunk), ...(psAlt && psAlt.sets.length ? [rp(`shrunk with ${psAlt.sets.join(', ')}`, psAlt.shrunk)] : []),
+  rp('the ones shown, as they were', ps.shownRaw), rp('the ones shown, shrunk', ps.shown));
 console.log(out.join('\n'));
