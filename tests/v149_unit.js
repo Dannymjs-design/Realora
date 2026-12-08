@@ -101,7 +101,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     const tab = async (lists, extra = {}, per = 1) => {
       const st = { settings: { minConf: 60, learn: true, learnAuto: true, learnPerDay: per, auto: true, apiKey: 'sk-ant-test', dailyBudget: 50, model: 'claude-sonnet-5-5' }, 'learn:soccer': { games: 220, calibV: 2 }, 'learn:nba': { games: 3, calibV: 2 }, ...extra };
       const fetched = [], methods = new Set();
-      const f = async (url, init = {}) => { const p = new URL(url).pathname; fetched.push(p); methods.add(init.method || 'GET'); const m = /^\/home\/([a-z]+)\/day\/next$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ content: { games: m ? lists[m[1]] || [] : [] } }) }; };
+      const f = async (url, init = {}) => { const p = new URL(url).pathname; fetched.push(p); methods.add(init.method || 'GET'); const m = /^\/home\/([a-z]+)\/day\/next$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ content: { games: m ? (lists[m[1]] || []).filter(g => !new URL(url).searchParams.get('day') || !g.day || g.day === new URL(url).searchParams.get('day')) : [] } }) /* (each game on its own day's list, as Real lists it: after 9 PM ET the panel asks tomorrow's too) */ }; };
       const S2 = load(['bgNextLearn', '~bgLearnPlan', 'wrappedFetch', 'learnModeHtml', 'settings', 'bgLearnNow'], st, { fetch: f, win: XHR, setTimeout: quick });
       await S2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
       fetched.length = 0; methods.clear();
@@ -262,7 +262,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
       awayTeam: { id: id * 2, key: 'A' + id, name: 'Away' + id }, homeTeam: { id: id * 2 + 1, key: 'H' + id, name: 'Home' + id }, period: 0, periodName: null, awayTeamScore: 0, homeTeamScore: 0, isClosed: false });
     const tab = async (lists, extra, per) => {
       const st = { settings: { minConf: 60, learn: true, learnAuto: true, learnPerDay: per, auto: true, apiKey: 'sk-ant-test', dailyBudget: 50, model: 'claude-sonnet-5-5' }, ...extra }, fetched = [];
-      const f = async url => { const p = new URL(url).pathname; fetched.push(p); const m = /^\/home\/([a-z]+)\/day\/next$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ content: { games: m ? lists[m[1]] || [] : [] } }) }; };
+      const f = async url => { const p = new URL(url).pathname; fetched.push(p); const m = /^\/home\/([a-z]+)\/day\/next$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ content: { games: m ? (lists[m[1]] || []).filter(g => !new URL(url).searchParams.get('day') || !g.day || g.day === new URL(url).searchParams.get('day')) : [] } }) /* (each game on its own day's list, as Real lists it: after 9 PM ET the panel asks tomorrow's too) */ }; };
       const S = load(['bgNextLearn', '~bgLearnPlan', 'wrappedFetch', 'learnModeHtml'], st, { fetch: f, win: XHR, setTimeout: quick });
       await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
       fetched.length = 0; return { S, fetched };
@@ -273,6 +273,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('review: the NHL\'s only game left to read is read (its evening games read already) — never soccer, the sport it knows best', j && j.key === 'nhl:30', j && j.key);
     check('review: …and 📈 never says "none left to read today" then', !/none left/.test(t) && /NHL/.test(t), t.slice(0, 200));
     // (c) the day lists: a sport you never read is asked less often — kept 2 hours, one with no game still to come for the day
+    const tz0 = process.env.TZ; process.env.TZ = 'America/New_York'; // (this block in Eastern time: Real's day lists turn at 9 PM ET — a 10 AM local that is evening in New York asked tomorrow's lists inside its 2 h 10)
     const realNow = Date.now, noon = new Date(nowMs); noon.setHours(10, 0, 0, 0); let NOW = +noon; Date.now = () => NOW; // (pinned to the morning: 2 h 10 of it never crosses midnight — run near midnight, a new day asked every list again)
     const atN = m => Math.round((+noon + m * 60000) / 60000) * 60000;
     const C = await tab({ soccer: [mkG('soccer', 11, atN(300))], nba: [mkG('nba', 21, atN(420))] }, { 'learn:soccer': { games: 50, calibV: 2 }, 'pred:soccer:900': { at: 1, sport: 'soccer' } }, 2);
@@ -280,7 +281,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     await C.S.bgNextLearn(); const first = asked(); C.fetched.length = 0;
     NOW += 30 * 60000; await C.S.bgNextLearn(); const later = asked(); C.fetched.length = 0;
     NOW += 100 * 60000; await C.S.bgNextLearn(); const after2h = asked();
-    Date.now = realNow;
+    Date.now = realNow; process.env.TZ = tz0;
     check('review: a soccer-only user — every sport\'s day list once at first', first.length >= 9 && first.includes('soccer') && first.includes('nba'), first);
     check('review: …30 minutes on only soccer\'s (your own sport, every 20 minutes as before) — the others kept', later.join() === 'soccer', later);
     check('review: …2 hours on the NBA\'s again (a game still to come), never the empty off-season lists', after2h.includes('nba') && after2h.includes('soccer') && !after2h.includes('wnba') && !after2h.includes('mlb'), after2h);
