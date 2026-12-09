@@ -24175,7 +24175,8 @@ Answer with the JSON object described by the response format.`;
       // the tracker reads the live box, periods and injuries from `cur`: this game's own, as read for this reading's moment, are lent to it
       // (1.29: for the game on screen too — a box the live check read while Claude was reading is after the moment: a red card shown then
       //  was counted twice, once by Claude and once by the price checks; its readings are the tab's own then, as stampLive0's block has them)
-      const lend = fn => { if (!liveG && !bg) return fn(); const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
+      const lend = fn => { if (!liveG && !bg && stillHere()) return fn(); // (1.61 review: moved on to a game in play between two slices — this game's own moment lent, never that game's box)
+        const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
         Object.assign(cur, { liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: stillHere() ? cur.preds : predsThen });
         try { return fn(); } finally { Object.assign(cur, keep); } };
       // (1.32) the reading's moment lent whatever the reading is (5b, 6 and the combos' 7b): this game's own box, periods, team box and
@@ -24300,6 +24301,9 @@ Answer with the JSON object described by the response format.`;
           for (;;) { const r = lendMoment(() => sg.next()); if (r.done) { sgp = r.value; break; } yield; } } // (1.61: in slices — the moment lent to each)
         catch (e) { sgp = null; noteOnce('Same-game combos could not be made', errLine(e)); }
       }
+      // (1.61 review: Cancel pressed between two slices — a cancelled reading is never saved, as Cancel says, and adds nothing to any record:
+      //  thrown as a cancel before the reading is put together; any other stop — Refresh replacing it, the game opened — keeps what Claude answered, as before the slices)
+      if (o.cancelled && o.cancelled()) throw cancelErr();
       // Paid for, so always keep it — even if you've moved on to another page in the meantime. (1.28: its cost was added to today's
       // spend as each Claude call returned — claudeJson — and is kept with it.)
       const out = { at: savedAt, ver: VER, start: game.dateTime, kind, pred: res.pred, atHalf, ...(() => { try { return { l2near: nearStamp(sport) }; } catch { return {}; } })(), // (1.54 review: the rarely-miss correction this reading keeps for its life)
@@ -24318,7 +24322,6 @@ Answer with the JSON object described by the response format.`;
       if (osOut) out.os = osOut; // (1.60: the game's four scripts and how many shown rows lean on each — never to Claude, the review or Edge)
       if (sgp) out.sgp = sgp; // (1.32: the same-game combos — outside pred, never to the review, the learner's calibration or Edge)
       if (liveG) out.readAt = readAt; // (1.29: the time of its moment — the game was read then; `at` is when it was saved, a minute or two later. Edge sends it)
-      if (signal && signal.aborted) return null; // (1.61: Cancel pressed between two slices — a cancelled reading is never saved, as Cancel says)
       if (o.beforeSave && o.beforeSave(out)) return null; // (1.28: the background's last look — a pre-game reading saved meanwhile stands)
       let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
       const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
@@ -24613,7 +24616,7 @@ Answer with the JSON object described by the response format.`;
       fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
-      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; render(); } } });
+      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; render(); } } });
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;

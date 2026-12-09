@@ -67,6 +67,12 @@ const src = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.u
   check('[3] the lent readings and readSettled ask whether you are still on this game (you may move on between two slices)', (body.match(/preds: stillHere\(\) \? cur\.preds : predsThen/g) || []).length === 2 && /if \(stillHere\(\) && liveG\) try \{ readSettled\(/.test(body) && !/preds: sameGame \?/.test(body));
   check('[3] a turn is offered only while the tab is in front, after a slice of SLICE_MS or more', /if \(!document\.hidden && Date\.now\(\) - t0 >= SLICE_MS\) \{ await pageTurn\(\); t0 = Date\.now\(\); \}/.test(src));
 
+  // (review) what the slices made possible: Cancel between two slices, a stop that is not Cancel, a game left between two slices
+  { const iC = body.indexOf('if (o.cancelled && o.cancelled()) throw cancelErr();'), iOut = body.indexOf('const out = { at: savedAt'), iEv = body.indexOf('evLearn(sport'), iSave = body.indexOf('savePred(ck + SLOT_KEYS[kind], out)');
+    check('(review) Cancel between two slices: thrown as a cancel before the reading is put together — no evidence record written, nothing saved (the tray then says cancelled, not "saved meanwhile")', iC > 0 && iC < iOut && iC < iEv && iC < iSave, { iC, iOut, iEv, iSave });
+    check('(review) only Cancel: the foreground run says when it was cancelled (meRun.cancelled); any other stop — Refresh replacing it, the game opened — keeps what Claude answered', /cancelled: \(\) => !!meRun\.cancelled/.test(src) && !/if \(signal && signal\.aborted\) return null;/.test(body));
+    check('(review) a pre-game reading of the game on screen lends its own moment once you have moved on between two slices — never the other game\'s box', /const lend = fn => \{ if \(!liveG && !bg && stillHere\(\)\) return fn\(\);/.test(body)); }
+
   console.log(`\n${n} checks, ${bad} wrong`);
   process.exit(bad ? 1 : 0);
 })();
