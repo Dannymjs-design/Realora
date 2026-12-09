@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.60.1
+// @version      1.60.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -8760,7 +8760,7 @@ Answer with the JSON object described by the response format.`;
     const before = (p.team_picks || []).length + (p.player_props || []).length;
     p.team_picks = (p.team_picks || []).filter(t => t.still_open !== false && !scoreDecided(t, t.pick, game, names, sport));
     for (const t of p.team_picks) if (t.alt_pick && scoreDecided(t, t.alt_pick, game, names, sport)) { t.alt_pick = ''; t.alt_confidence = 0; }
-    p.player_props = (p.player_props || []).filter(t => t.still_open !== false && !propDecided(t, t.line));
+    p.player_props = (p.player_props || []).filter(t => t.still_open !== false && !propDecided(t, t.line) && !t.out_now); // (1.60.2: a player out of the game — outProps — has what he ends with: his Over lost, his Under won in all but name; no pick either way)
     for (const t of p.player_props) if (t.alt_line && propDecided(t, t.alt_line)) { t.alt_line = ''; t.alt_confidence = 0; t.alt_hit_rate = ''; }
     p.removed = before - p.team_picks.length - p.player_props.length;
     return p;
@@ -8991,13 +8991,20 @@ Answer with the JSON object described by the response format.`;
   /** (1.37) In-game: each prop whose player is out of the game at the reading's moment — goneFor (fouled out, off, sent off) or an injury
    *  Real lists that isn't questionable or a return — gets the tracker's own chance from there, main line and safer line (`out_now` says
    *  why; Claude's number kept as against_own / alt_against_own). A settled line is left to dropSettled. */
-  function outProps(pred, sport, rec, game, stats, lend = fn => fn()) {
+  /** (1.60.2) Why a player is out of the game at this moment — goneFor (fouled out, subbed off, sent off) or an injury Real lists that isn't
+   *  questionable, doubtful, probable or a return — or null while he plays. outProps' rule, shared with carryEarlier. */
+  function playerOut(name, sport, stats) {
     const box = stats?.playerBoxScores, tb = stats?.gameBoxScore?.teamBoxScores, inj = stats?.stats?.injuries;
+    const bx = findBox(box, name), gone = bx ? goneFor(bx, sport, tb) : null, h = gone ? null : findBox(inj, name);
+    const hurt = h && !/returned|back/i.test(h.status || '') && !/question|doubt|probable/i.test(h.status || '') ? (h.boxScoreLabel || h.status || 'out') : null;
+    return gone || hurt ? clip(String(gone || hurt), 60) : null;
+  }
+  function outProps(pred, sport, rec, game, stats, lend = fn => fn()) {
+    const box = stats?.playerBoxScores;
     for (const t of pred?.player_props || []) {
-      const bx = findBox(box, t.player), gone = bx ? goneFor(bx, sport, tb) : null, h = findBox(inj, t.player);
-      const hurt = !gone && h && !/returned|back/i.test(h.status || '') && !/question|doubt|probable/i.test(h.status || '') ? (h.boxScoreLabel || h.status || 'out') : null;
-      if (!gone && !hurt) continue;
-      t.out_now = clip(String(gone || hurt), 60);
+      const why = playerOut(t.player, sport, stats);
+      if (!why) continue;
+      t.out_now = why;
       for (const alt of [false, true]) {
         if (alt && !(t.alt_line && +t.alt_confidence > 0)) continue;
         let st = null; try { st = lend(() => trackPick(alt ? { ...t, promoted: true } : t, true, rec, game, box)); } catch { st = null; }
@@ -9782,10 +9789,14 @@ Answer with the JSON object described by the response format.`;
         try { tagBets(isProp ? { player_props: [...lists[1], row] } : { team_picks: [row] }, names, sport); } catch { /* keyed by its words */ } // (its bet as this reading's own are tagged: a player's first name from the same props)
         const k = keyOf(row, isProp, false), from = readingName(r), conf = shownConf(t), txt = shownText(t, isProp, nm), mark = { from, conf, at: r.at || null }; // (1.58.3: no kb — a kept total is held to the totals bar again: under 85% it moves to its safer line, as 1.58.0 had it)
         if (!k) continue;
+        // (1.60.2 — the report after 1.60.1: "E. Anderson Passes Over 32.5 — said 73%, ~2% (has 15 … subbed off 50')": an earlier prop was
+        // carried at its projection's price with him already off. A player out of the game — playerOut, outProps' rule — has what he ends
+        // with: his Over is slipping, his Under is as good as won (nothing to carry), and a won Over has no next line)
+        const outW = isProp && typeof ctx.out === 'function' ? (() => { try { return ctx.out(row); } catch { return null; } })() : null;
         if (e.done === 'won') {
           out.won.push({ txt, conf, from, isProp: !!isProp });
           const b = row.bet || null;
-          if (!isNextBet(b)) continue; // (only a count still going up has a next line: totals, team totals and numbers, a player's over)
+          if (!isNextBet(b) || outW) continue; // (only a count still going up has a next line: totals, team totals and numbers, a player's over)
           const d = depthOf(b.k, +b.l) + 1, after = { ...mark, next: true, after: short(t, isProp, nm), lw: +b.l, d }; // (1.40: d — the lines of it won by now, this one too)
           const TT = !isProp && totRow(row, false) ? totBar(T) : T; // (1.58.1: a total's next line is a new line — it needs the totals bar; one of Claude's under it is no next line the panel shows, so the panel makes its own)
           const has = lists[isProp ? 1 : 0].filter(c => [false, true].map(alt => { const cb = alt ? c.alt_bet : c.bet; if (!(cb && cb.k === b.k && cb.d === 'over' && +cb.l > +b.l)) return false; const m0 = c[alt ? 'alt_carry' : 'carry']; if (!(m0 && m0.next && +m0.lw > +b.l)) c[alt ? 'alt_carry' : 'carry'] = after; return +(alt ? c.alt_confidence : c.confidence) >= TT; }).some(Boolean)).length; // (each line of Claude's that is a next line is marked — the one the panel shows carries the badge; 1.40: after the latest line of it that won)
@@ -9812,6 +9823,7 @@ Answer with the JSON object described by the response format.`;
         if (e.done) continue;
         const hit = sameIn(k, isProp);
         if (hit) { hit.t[hit.alt ? 'alt_carry' : 'carry'] = mark; out.kept.push(k); continue; }
+        if (outW) { if (row.pick !== 'under') out.slipping.push({ txt, conf, from, out: outW }); continue; }
         Object.assign(row, ctx.proj(row, isProp) || {});
         const a0 = ctx.at0(row, isProp); if (a0 != null) row.at0 = a0; else delete row.at0;
         let p = ctx.price(row, isProp); if (p == null) p = ctx.anchored(e);
@@ -20671,6 +20683,7 @@ Answer with the JSON object described by the response format.`;
     const mins = GEN_MIN[fam] || {}, recLike = { live, sport };
     for (const pl of pred.player_projections || []) {
       if (!pl?.player) continue;
+      if (live && typeof ctx.out === 'function' && (() => { try { return ctx.out(pl.player); } catch { return null; } })()) continue; // (1.60.2: a player out of the game — playerOut — has no line to price: the tracker reads one Real lists out at an even chance on what he has)
       let n = 0; const list = ownProj(pl, sport, recLike), pts = list.find(x => x.market === 'Points');
       for (const { market, counted, v, t: base, count, pitcher } of list) {
         if (n >= GEN_PER_PLAYER) break;
@@ -24026,7 +24039,7 @@ Answer with the JSON object described by the response format.`;
           return teamCount(tb, box, sd ? (sd === 'a' ? now.awayTeamId : now.homeTeamId) : null, al) ?? null; } catch { return null; } };
         try {
           carried = carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
-            price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
+            out: row => playerOut(row.player, sport, data.stats), price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
             anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } },
             note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) });
         } catch (e) { carried = null; noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); }
@@ -24055,7 +24068,7 @@ Answer with the JSON object described by the response format.`;
       let gen = null;
       { const box = data.stats?.playerBoxScores;
         try { lendMoment(() => {
-          gen = genLines(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
+          gen = genLines(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), out: name => playerOut(name, sport, data.stats), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
             at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
           if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         }); } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } }
