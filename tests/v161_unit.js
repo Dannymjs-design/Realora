@@ -153,5 +153,14 @@ part('[3] bookTick asks Real only while a total waits in play on screen, the pan
   check('[3] the timer: every 20 s it looks, never more than once in 3 minutes a game', /setInterval\(\(\) => \{ bookTick\(\); \}, 20000\)/.test(src));
 });
 
+part('(second look) a first line named, and no line at 85% now', () => {
+  const X = L(['dropLines']);
+  const fm = { L: 4.5, over: false, c: 86, at: Date.now() - 600000, sc: '0-0' };
+  for (const [tg, re, what] of [[{ none: true, over: false, K: 2 }, /No line reaches 85% by the reading's numbers now/, 'none reaches the bar'], [{ won: true, over: false, L: 3.5 }, /The nearest line at 85% is already won/, 'the nearest is won'], [null, /The reading's numbers can't price another line of it now/, 'cannot be priced']]) {
+    let h = ''; try { h = strip(X.dropLines({ market: 'Total Goals', pick: 'Under 3.5' }, null, tg, fm, null, 85).html); } catch (e) { h = 'threw: ' + e.message; }
+    check(`(second look) ${what}: the row still says the line first named and why no line is at 85% (it threw before its reason was declared)`, /First named here: Under 4\.5/.test(h) && re.test(h), h);
+  }
+});
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exit(bad ? 1 : 0);
