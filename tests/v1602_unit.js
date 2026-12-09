@@ -12,7 +12,7 @@ const check = (what, ok, info) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
 
 const NAMES = ['outProps', 'dropSettled', 'carryEarlier', 'genLines', 'goneFor', 'findBox', 'cur', 'settings'], ST = () => ({ settings: { minConf: 60, learn: true, totalsHigh: true } });
-let S; try { S = load(['playerOut', ...NAMES], ST(), { file: FILE }); } catch { S = load(NAMES, ST(), { file: FILE }); } // (1.60.1 has no playerOut)
+let S; try { S = load(['playerOut', 'lbOut', ...NAMES], ST(), { file: FILE }); } catch { S = load(NAMES, ST(), { file: FILE }); } // (1.60.1 has no playerOut)
 const names = { a: ['MCI', 'Man City', 'Manchester City'], h: ['BAR', 'Barcelona'] };
 const pl = (teamId, playerId, first, last, stats) => ({ teamId, playerId, player: { firstName: first, lastName: last }, statValues: sv(stats) });
 const game = { id: 7, sport: 'soccer', status: 'inprogress', period: 2, periodName: '2nd Half', timeRemainingMinutes: 53, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2 };
@@ -36,6 +36,13 @@ const outOf = name => { try { const f = S.playerOut; return typeof f === 'functi
   // a player still on is carried as before
   const P2 = { team_picks: [], player_props: [] };
   S.carryEarlier(P2, [{ t: { ...prop('over', '32.5', 78), player: 'P. Foden' }, isProp: true, r: pre, done: null }], ctx);
+  // (review) a won Over of his gets no next line; the same line in this reading of a player out is slipping, not "kept"
+  const P3 = { team_picks: [], player_props: [] };
+  const o3 = S.carryEarlier(P3, [{ t: prop('over', '12.5', 80), isProp: true, r: pre, done: 'won' }], ctx);
+  check('(review) a won Over of a player now off gets no next line', !P3.player_props.length && !o3.next.length, { props: P3.player_props, next: o3.next });
+  const P4 = { team_picks: [], player_props: [{ ...prop('over', '32.5', 2), out_now: "subbed off 50'", against_own: 70 }] };
+  const o4 = S.carryEarlier(P4, [{ t: prop('over', '32.5', 78), isProp: true, r: pre, done: null }], ctx);
+  check('(review) the same line in this reading (outProps\' 2%): the earlier Over is slipping, not counted as kept', o4.slipping.length === 1 && !o4.kept.length && !P4.player_props[0].carry, { slip: o4.slipping, kept: o4.kept });
   check('a player still on is carried as before (73%)', P2.player_props.length === 1 && P2.player_props[0].confidence === 73 && P2.player_props[0].own === 'carry', P2.player_props);
 }
 
@@ -52,6 +59,7 @@ const outOf = name => { try { const f = S.playerOut; return typeof f === 'functi
   S.dropSettled(pred, game, names, 'soccer');
   check('dropSettled leaves the prop of a player out of the game out of the picks — no 98% Under on the board', !pred.player_props.some(t => t.player === 'E. Anderson'), pred.player_props.map(t => t.player));
   check('…a player still on stays', pred.player_props.some(t => t.player === 'P. Foden'), pred.player_props.map(t => t.player));
+  check('(review) counted apart: not "the score had already decided" (removed 0, removed_out 1)', pred.removed === 0 && pred.removed_out === 1, [pred.removed, pred.removed_out]);
 }
 
 // ── 3. genLines: no panel line for a player out of the game ──
@@ -65,7 +73,17 @@ const outOf = name => { try { const f = S.playerOut; return typeof f === 'functi
   check('pre-game, the panel\'s own lines never ask whether a player is out', !seen.length, seen);
   const src = require('fs').readFileSync(FILE, 'utf8');
   check('in play, genLines skips a player the rule finds out (and the reading passes it the rule)', /if \(live && typeof ctx\.out === 'function'[^\n]*ctx\.out\(pl\.player\)[^\n]*\) continue;/.test(src) && /genLines\(res\.pred, \{[^\n]*out: name => playerOut\(name, sport, data\.stats\)/.test(src));
+  check('(review) the reading\'s card says why they were left out', /p\.removed_out \? `<div class="dim msg">\$\{p\.removed_out\} prop[^\n]*players out of the game/.test(src));
+  check('(review) flipCheck: a prop of a player out goes against no earlier pick', /delete t\.flip; delete t\.alt_flip;\n\s*if \(isProp && t\.out_now\) continue;/.test(src));
   check('…and carryEarlier is passed the same rule', /out: row => playerOut\(row\.player, sport, data\.stats\)/.test(src));
+}
+
+// ── 4. (review) the Live board: an earlier reading's open line on a player now out is no row ──
+{
+  let r = null; try { Object.assign(S.cur, { liveBox: stats.playerBoxScores, liveTeamBox: stats.gameBoxScore.teamBoxScores, liveInjuries: [] }); r = [S.lbOut('E. Anderson', 'soccer'), S.lbOut('P. Foden', 'soccer')]; } catch (e) { r = String(e); }
+  check('(review) the Live board\'s rule reads the box it holds: Anderson out, Foden on', Array.isArray(r) && /subbed off/.test(r[0] || '') && r[1] == null, r);
+  const src = require('fs').readFileSync(FILE, 'utf8');
+  check('(review) lbPool leaves out an open prop line of a player out', /if \(isProp && !\(st && st\.done\) && lbOut\(row\.player, rec\.sport\)\) continue;/.test(src));
 }
 
 console.log(`\n${n} checks, ${bad} wrong`);
