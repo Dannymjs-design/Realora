@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.60.2
+// @version      1.61.0
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -13480,6 +13480,7 @@ Answer with the JSON object described by the response format.`;
   }
   setTimeout(settlePending, 30000);
   setInterval(settlePending, 60000);
+  setInterval(() => { bookTick(); }, 20000); // (1.61: Real's line for a total waiting in play — one GET every 3 minutes at most, only while one is on screen)
   setInterval(() => { chatPoll(); }, 15000); // (1.54: the game's chat for a watched line — one GET a minute at most, only while one is on screen)
   setInterval(() => { lnTick(); mbTick(); }, 30000 + 11); // (1.58: the late-news check — asks Real at most once in 10 minutes, only in the last 75 before a game on screen starts)
   setInterval(() => { bglTick(); }, 30000 + 7); // (1.56: the games you left kept up to date — one game a turn at most, no Claude call)
@@ -13697,7 +13698,7 @@ Answer with the JSON object described by the response format.`;
     .why.flip { color: #f2d58a; } .why.flip b { color: var(--mid); }
     .cat { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 5px; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line2); padding-bottom: 3px; } .catg:first-child > .cat { margin-top: 4px; }
     .cat { cursor: pointer; user-select: none; } .cat:hover { color: var(--txt); } .cat .cv::before { content: '▾'; display: inline-block; width: 1em; margin-right: 2px; transition: transform .15s; } .catg.shut > .cat .cv::before { transform: rotate(-90deg); } .catg.shut > .catb { display: none; } .catg.shut > .cat .ch::after { content: 'tap to show · '; text-transform: none; letter-spacing: 0; font-weight: 450; } .catg.shut > .cat { margin-bottom: 2px; }
-    .watch.scalp.done { border: 1px dashed var(--line); background: var(--card); } .watch.scalp.done > .h { color: var(--mute); } .watch.scalp:not(.done) { border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 8%, var(--card)); } .watch.scalp > .h { color: var(--mid); font-size: 12px; letter-spacing: .05em; } .watch.scalp .wrow { color: var(--txt); padding: 6px 0; border-top: 1px solid var(--line2); } .watch.scalp > .h + .wrow { border-top: 0; } .flipa { padding-top: 1px; margin-top: -1px; } .catg.shut > .cat .ch0::after { content: 'tap to show'; } .watch.scalp .wto { color: var(--mid); font-weight: 650; }
+    .watch.scalp.done { border: 1px dashed var(--line); background: var(--card); } .watch.scalp.done > .h { color: var(--mute); } .watch.scalp:not(.done) { border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 8%, var(--card)); } .watch.scalp > .h { color: var(--mid); font-size: 12px; letter-spacing: .05em; } .watch.scalp .wrow { color: var(--txt); padding: 6px 0; border-top: 1px solid var(--line2); } .watch.scalp > .h + .wrow { border-top: 0; } .flipa { padding-top: 1px; margin-top: -1px; } .catg.shut > .cat .ch0::after { content: 'tap to show'; } .watch.scalp .wto { color: var(--mid); font-weight: 650; } .wdrop { color: var(--ok); font-weight: 700; }
     .scalpcall, .oscall { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 4px 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 10%, var(--card)); font-size: 12px; color: var(--txt); cursor: pointer; } .scalpcall > b, .oscall > b { color: var(--mid); white-space: nowrap; } .oscall { border-color: var(--gd); background: color-mix(in srgb, var(--gd) 9%, var(--card)); cursor: default; } .oscall > b { color: var(--gd); } .scalpcall .go { margin-left: auto; color: var(--mid); white-space: nowrap; font-weight: 600; }
     .why .wl, .why .al { display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 0 5px; border-radius: 4px; margin-right: 3px; vertical-align: 1px; } .why .wl { color: #9cc4ff; background: rgba(91,157,255,.12); } .why .al { color: #ffb3a8; background: rgba(255,107,94,.12); }
     .why.miss { border-left: 2px solid var(--gf); padding-left: 7px; } .atg { display: inline-block; padding: 0 5px; border-radius: 5px; background: rgba(255,107,107,.12); color: #ffc2bd; font-size: 11px; } /* 1.52: why a prop missed */ .rkh .rkp { font-weight: 700; } .risk .rkt { display: block; } .risk .rkl .rkx { color: var(--mid); } .why .tn.tg { color: #bdf0cc; } .why .tn.ta { color: #ffe0a6; } .why .tn.tr { color: #ffb4ad; } .why .tn b.sk, .why .tn b.sn { color: inherit; } /* 1.52: each clause by what it does for the pick */ .why .sr { color: var(--cal); font-weight: 600; } .why b.sk { color: var(--txt); font-weight: 700; } .why b.sn { color: #ffe08a; font-weight: 600; font-variant-numeric: tabular-nums; } .why .ss { display: block; margin-top: 2px; }
@@ -19733,7 +19734,7 @@ Answer with the JSON object described by the response format.`;
   const clampP = p => Math.min(0.999, Math.max(0.001, +p || 0));
   /** The line on a total's own side that the reading's numbers give TOT_BAR%+: → { L, over, c } (c its chance there), { none, K } when no
    *  line within K of it gets there, or null when it can't be priced. pctNow: the chance it shows now (live) or as read. */
-  function scalpTarget(t, rec, pctNow, live) {
+  function scalpTarget(t, rec, pctNow, live, also = null) {
     const alt = !!t.promoted, yn = alt ? null : ynTotal(t.market, t.pick), pk = String(yn || (alt ? t.alt_pick : t.pick) || '').trim(), rung = rungLine(pk); // (1.58.2 review: "Over 5.5 goals?" · No is priced as "Under 5.5")
     const re = /(\b(?:over|under)\b\s*|^[ou]\s?)(-?\d+(?:\.\d+)?)/i, L0 = rung != null ? rung : re.test(pk) ? +re.exec(pk)[2] : NaN;
     const over = rung != null || /\bover\b|^o\s?\d/i.test(pk), under = /\bunder\b|^u\s?\d/i.test(pk);
@@ -19753,14 +19754,16 @@ Answer with the JSON object described by the response format.`;
     let kMin = 1; if (rangeRule()) { try { const b = numsBand(trackPick(at(L0), false, rec, live ? cur.game : momentGame(rec, cur.game), live ? cur.liveBox : null)); if (b) kMin = Math.max(1, Math.floor((over ? L0 - b[0] : b[1] - L0) + 1e-9) + 1); } catch { /* the bar alone */ } } // (1.58.3: past its likely range too)
     const z = Math.max(-1.5, Math.min(1.5, zOf(clampP(pctNow / 100)) - zOf(clampP(p0)))), goal = totBar() / 100;
     const cOf = k => { const p = price(over ? L0 - k : L0 + k); return p == null ? null : phi(zOf(clampP(p)) + z); };
+    // (1.61) other lines of it priced the same way — the line first named, Real's line now: `px` { line: % }
+    const done = o => { if (Array.isArray(also)) { o.px = {}; for (const L of also) if (L != null && Number.isFinite(+L)) { const c2 = cOf(over ? L0 - +L : +L - L0); o.px[+L] = c2 == null ? null : Math.round(c2 * 100); } } return o; };
     const K0 = Math.max(4, Math.ceil(Math.abs(L0) * 0.25), kMin), K = over ? Math.min(K0, Math.floor(L0 - 0.5 + 1e-9)) : K0;
-    if (K < 1) return { none: true, K: 0, over };
-    const cK = cOf(K); if (cK == null || cK < goal) return { none: true, K, over };
-    if (kMin > K) return { none: true, K, over };
+    if (K < 1) return done({ none: true, K: 0, over });
+    const cK = cOf(K); if (cK == null || cK < goal) return done({ none: true, K, over });
+    if (kMin > K) return done({ none: true, K, over });
     let lo = kMin, hi = K; while (lo < hi) { const m = (lo + hi) >> 1, c = cOf(m); if (c != null && c >= goal) hi = m; else lo = m + 1; }
     const c = cOf(lo), Lt = over ? L0 - lo : L0 + lo;
-    if (wonAt.has(Lt)) return { none: true, won: true, L: +Lt.toFixed(2), over }; // (the nearest line that reaches the bar is already won)
-    return { L: +Lt.toFixed(2), over, c: c == null ? null : Math.round(c * 100) };
+    if (wonAt.has(Lt)) return done({ none: true, won: true, L: +Lt.toFixed(2), over }); // (the nearest line that reaches the bar is already won)
+    return done({ L: +Lt.toFixed(2), over, c: c == null ? null : Math.round(c * 100) });
   }
   /* 1.58.3 — "Wait for the drop" for an under (the user: "it could've used the scalping feature we added to have me wait for a projected
    * goal in the first to take a high line under"): for a whole-game total of goals (soccer, hockey), when the next goal is due at the
@@ -19821,7 +19824,7 @@ Answer with the JSON object described by the response format.`;
   let scalpSum = null;
   function scalpCallHtml(S = scalpSum) {
     if (!S || !S.length) return '';
-    const bits = S.slice(0, 3).map(x => `<span><b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? ` → <b>${esc(x.to)}</b>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
+    const bits = S.slice(0, 3).map(x => `<span><b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? ` → <b>${esc(x.to)}</b>` : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'}">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
     return `<div class="scalpcall" data-act="toScalp" role="button" title="To the list"><b>⏳ Wait for the drop · ${S.length}</b>${bits.join('<span class="dim">·</span>')}${S.length > 3 ? `<span class="dim">+${S.length - 3} more</span>` : ''}<span class="go">see why ↓</span></div>`;
   }
   function scalpHtml(r, B = null) {
@@ -19851,19 +19854,123 @@ Answer with the JSON object described by the response format.`;
       return `<div class="watch scalp done"><div class="h">Totals that were not picks</div><div class="dim small msg">At your bar when read, but under the ${TB}% a total needs or inside its likely range — these were not picks.</div>${items.map(x => { const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, d = fin(x); return `<div class="wrow">${d ? stateMark(d) : ''}<span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inRange(t, !!t.promoted) ? ' <span class="dim small">inside its range</span>' : ''}</div>`; }).join('')}</div>`; }
     const sum = [];
     const rows = items.map(x => {
-      const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB && clearNow(t, !!t.promoted, x.st), inB = inPlay && x.pct >= TB && !atBar, tg = atBar ? null : scalpTarget(t, x.rec, x.pct, inPlay), pl0 = scalpPlan(t, x.rec, inPlay), plan = planTxt(pl0, x.rec?.sport || cur.sport, inPlay), n = inPlay && x.st && x.st.nums && x.st.nums.kind === 'count' ? x.st.nums : null;
+      const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB && clearNow(t, !!t.promoted, x.st), inB = inPlay && x.pct >= TB && !atBar;
+      const bq = inPlay && !atBar ? bookKeyOf(t, x.rec) : null, qk = bq ? `${bq.q}|${bq.d}` : null, fm = qk ? dropFirst(cur.key, qk, null) : null, bk = bq ? bookFor(t, x.rec) : null; // (1.61: the line first named, Real's line now)
+      const tg = atBar ? null : scalpTarget(t, x.rec, x.pct, inPlay, qk ? [fm && fm.L, bk && bk.L] : null), pl0 = scalpPlan(t, x.rec, inPlay), plan = planTxt(pl0, x.rec?.sport || cur.sport, inPlay), n = inPlay && x.st && x.st.nums && x.st.nums.kind === 'count' ? x.st.nums : null;
       let path = '';
       if (n && Number.isFinite(+n.have) && Number.isFinite(+n.more)) {
         const tot = +n.tot, el = tot - (+n.secs || 0), pace = tot > 0 && el > 0 && el / tot >= 0.1 ? (+n.have * tot) / el : null;
         path = `On track for ${scalpNum(+n.have + +n.more)} at the reading's rate from here${pace != null ? ` — the pace so far points to ${scalpNum(pace)}` : ''} · `;
       }
       const side = tg ? (tg.over ? 'Over' : 'Under') : '', aim = atBar ? `<b>${TB}%+ now on its own line</b> — nothing to wait for` /* (1.58.2: it has reached the bar where it stands) */ : !tg ? 'the reading\'s numbers can\'t price another line of it' : tg.won ? `no line still open reaches ${TB}% by the reading's numbers now — the nearest that does (${side} ${tg.L}) is already won` : tg.none && !tg.K ? `it has no ${tg.over ? 'lower' : 'higher'} line to wait for` : tg.none ? `no line within ${tg.K} of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''}` : `<b class="wto">${TB}%+ at ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}</b>${tg.c != null ? ` (${tg.c}%)` : ''} — wait for the ${inPlay ? 'live ' : ''}line to ${tg.over ? 'drop' : 'rise'} there`;
+      let dl = { html: '', book: null, drop: false };
+      if (qk) { if (!fm && tg && !tg.none && !tg.won) dropFirst(cur.key, qk, { L: tg.L, over: tg.over, c: tg.c, at: Date.now(), sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}` });
+        try { dl = dropLines(t, x.rec, tg, fm, bk, TB); } catch { dl = { html: '', book: null, drop: false }; }
+        if (dl.drop) alertSend(`drop:${cur.key}:${qk}:${bk.L}`, 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
       try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
-        sum.push({ pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
-      return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
+        sum.push({ book: dl.book, drop: dl.drop, pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
+      return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
     }).join('');
     scalpSum = sum;
-    return `<div class="watch scalp"><div class="h">⏳ Wait for the drop · ${items.length} · totals under ${TB}% or inside their range</div>${rows}<div class="dim small msg">A total is a pick only at ${TB}%+ (high in the lime) and past its likely range: one in the yellow tends to keep falling. Each of these says the line it reaches ${TB}% at by this reading's numbers${live ? ' — the game as it stands, what is still to come at the reading\'s rate' : ''}. An Over gets there when the line drops (a cold stretch, a strikeout run — most games don't stay on that path); an Under when it rises. No price, no odds.</div></div>`;
+    if (live && items.some(x => !x.asRead)) scalpSeen = { key: cur.key, at: Date.now() }; // (1.61: a total waits in play on screen — bookTick reads Real's line)
+    return `<div class="watch scalp"><div class="h">⏳ Wait for the drop · ${items.length} · totals under ${TB}% or inside their range</div>${rows}<div class="dim small msg">A total is a pick only at ${TB}%+ (high in the lime) and past its likely range: one in the yellow tends to keep falling. Each of these says the line it reaches ${TB}% at by this reading's numbers${live ? ' — the game as it stands, what is still to come at the reading\'s rate' : ''}. An Over gets there when the line drops (a cold stretch, a strikeout run — most games don't stay on that path); an Under when it rises.${live ? ` In play the line to wait for follows the game, so each also keeps the line it first named and its chance now; and Real's own line is read again every ${BOOK_EVERY / 60000} minutes (the line only) — when it is at or past the ${TB}% line, the drop is here.` : ''} No price, no odds.</div></div>`;
+  }
+  /* 1.61 — "Wait for the drop", made plain (the user, on 1.60.1: "I'm seeing numbers lower and lower … whatever it told me to wait for has
+   * an even better line because of the game path, which makes me confused what's actually a good edge"; asked which of two fixes, "both").
+   * In play the line to wait for is worked out again on every tick from the game as it stands (scalpTarget: the nearest line at the totals
+   * bar), so when the game runs under the reading's rate an under's line slides lower — and the panel never saw the line Real lists now.
+   *  • The line first named (`dropmem`, by game and question): the first line to wait for it named in play, its chance then, the score then
+   *    — kept, and shown beside today's with its chance now and which way the game has run since (display only: a number of the panel's).
+   *  • Real's line now (`bookTick`): the game on screen's `/odds/markets` read again — at most every BOOK_EVERY (3 minutes), only while a
+   *    total waits in play on screen, the panel open, the tab in front, no reading under way, through the same read pool, GET only. The
+   *    LINES only (numbers: `bookLinesOf` reads a market's name and each outcome's side and line — never a price, odds field or anything
+   *    price-like); the main line of a question only (a market with one line; a ladder or an "alternate" list names no line). Kept in tab
+   *    memory alone (`bookLive`): never stored, never sent to Claude, the review, the learners or Edge, never put in the problem log. Each
+   *    waiting total says Real's line, its chance by the reading's numbers, and — when that line is at or past the line at the totals bar —
+   *    "the drop is here" (a desktop alert once, ⚙ "Desktop alerts" on and Real's tab not in front). */
+  const BOOK_EVERY = 180000, BOOK_SEEN = 120000, DM_KEY = 'dropmem', DM_GAMES = 30, DM_LIFE = 2 * 864e5;
+  const bookLive = new Map(); // game key → { at, lines: Map(question → { L, title }), n } (tab memory only)
+  let bookBusy = false, scalpSeen = { key: '', at: 0 };
+  const bookQ = k => String(k || '').replace(/\bstat (\w{3})\w*/g, 'stat $1'); // ("Total Corners" and a pick counting "corners": one question)
+  /** The main lines Real lists for this game's totals: question → { L, title }. Lines only — never a price. */
+  function bookLinesOf(j, names, sport) {
+    const out = new Map(), seen = new Map();
+    const groups = Array.isArray(j?.groups) ? j.groups : [];
+    for (const m of (Array.isArray(j?.markets) ? j.markets : []).slice(0, 500)) {
+      if (!m || /removed|closed|suspend/i.test(String(m.status || ''))) continue;
+      const grp = groups.find(x => x && x.id === m.oddsGroupId), title = String(grp?.title || m.displayName || m.marketType || '').trim();
+      if (!title || /\balt(ernate)?\b|ladder|\d+\+/i.test(`${title} ${m.displayName || ''}`)) continue; // (a ladder names no one line)
+      const lines = new Set(), q = new Set();
+      for (const o of (Array.isArray(m.outcomes) ? m.outcomes : []).slice(0, 20)) {
+        if (!o || o.status === 'removed') continue;
+        const w = `${o.label || ''} ${o.prefix || ''} ${o.formattedLine || ''}`, over = /\bover\b|^\s*o\s?\d/i.test(w), under = /\bunder\b|^\s*u\s?\d/i.test(w);
+        if (over === under) continue;
+        let L = o.line != null && Number.isFinite(+o.line) ? Math.abs(+o.line) : NaN;
+        if (!Number.isFinite(L)) { const mm = /(\d+(?:\.\d+)?)/.exec(String(o.formattedLine || o.label || '')); L = mm ? +mm[1] : NaN; }
+        if (!Number.isFinite(L)) continue;
+        let b = null; try { const cw = countsOf({ market: title }); b = betOf({ market: title, pick: `${over ? 'Over' : 'Under'} ${L}`, ...(cw && cw[1] && cw[1][0] ? { counts: cw[1][0] } : {}) }, false, false, names, sport); } catch { b = null; }
+        if (!b || !/^total\|/.test(b.k)) continue;
+        lines.add(L); q.add(bookQ(b.k));
+      }
+      if (lines.size !== 1 || q.size !== 1) continue;
+      const k = [...q][0], L = [...lines][0];
+      seen.set(k, (seen.get(k) || 0) + 1);
+      if (!out.has(k)) out.set(k, { L, title });
+      else if (out.get(k).L !== L) out.set(k, { L: null, title }); // (two markets, two lines: no one line to name)
+    }
+    for (const [k, v] of [...out]) if (v.L == null) out.delete(k);
+    return out;
+  }
+  const bookKeyOf = (t, rec) => { try { const b = betOf(t, false, !!t.promoted, namesOf(rec), rec?.sport || cur.sport); return b && /^total\|/.test(b.k) ? { q: bookQ(b.k), d: b.d } : null; } catch { return null; } };
+  /** Real's line now for a waiting total: { L, at } | { none, at } (read, not listed as one line) | null (not read). */
+  const bookFor = (t, rec) => { const e = bookLive.get(cur.key), bk = bookKeyOf(t, rec); if (!e || !bk) return null; const v = e.lines.get(bk.q); return v ? { L: v.L, at: e.at } : { none: true, at: e.at }; };
+  function bookWanted() {
+    const g = cur.game, sp = cur.sport;
+    if (!g || !sp || !cur.key || INDIVIDUAL.has(sp) || !view.open || document.hidden || !isLive(g) || playedOut(g) || cur.offPage) return false;
+    return scalpSeen.key === cur.key && Date.now() - scalpSeen.at < BOOK_SEEN;
+  }
+  async function bookTick() {
+    if (bookBusy || !bookWanted() || !canRead() || pausedFor() > 0 || staleFor() > 0 || fgBusy() || cur.phase === 'busy') return;
+    const g = cur.game, sp = cur.sport, key = cur.key, e = bookLive.get(key); if (e && Date.now() - e.at < BOOK_EVERY - 1000) return;
+    bookBusy = true;
+    try {
+      let j = null; try { j = await realGetRaw(`/odds/markets?sport=${sp}&gameId=${g.id}`); } catch { j = null; }
+      const names = namesOf(cur.data) || cur.data?.names || null;
+      if (j && typeof j === 'object') { let lines = new Map(); try { lines = bookLinesOf(j, names, sp); } catch { lines = new Map(); } bookLive.set(key, { at: Date.now(), lines }); }
+      else if (e) e.at = Date.now() - BOOK_EVERY / 2; // (a failed read: tried again in half the time, never sooner)
+      else bookLive.set(key, { at: Date.now() - BOOK_EVERY / 2, lines: new Map(), failed: true });
+      while (bookLive.size > 6) bookLive.delete(bookLive.keys().next().value);
+      if (cur.key === key) render();
+    } finally { bookBusy = false; }
+  }
+  /** The line first named for a question in play (`dropmem`): read, or kept the first time (by game key and question). */
+  function dropFirst(key, q, now) {
+    if (!key || !q) return null;
+    const A = gv(DM_KEY, null) || {}, g = A[key];
+    if (g && g.q && g.q[q]) return g.q[q];
+    if (!now) return null;
+    const t0 = Date.now(); for (const k of Object.keys(A)) if (!(t0 - +(A[k] && A[k].at) < DM_LIFE)) delete A[k];
+    const e = A[key] || { at: t0, q: {} }; e.at = t0; e.q[q] = now; A[key] = e;
+    const ks = Object.keys(A); if (ks.length > DM_GAMES) for (const k of ks.sort((x, y) => (+A[x].at || 0) - (+A[y].at || 0)).slice(0, ks.length - DM_GAMES)) delete A[k];
+    gs(DM_KEY, A);
+    return null; // (named just now: nothing earlier to show)
+  }
+  const agoTxt = at => { const m = Math.max(0, Math.floor((Date.now() - +at) / 60000)); return m < 1 ? 'just now' : m === 1 ? '1 min ago' : m < 90 ? `${m} min ago` : `${Math.round(m / 60)} h ago`; };
+  /** A waiting total's two lines (1.61): the line first named and Real's line now — HTML for its row, and what the strip shows. */
+  function dropLines(t, rec, tg, fm, bk, TB) {
+    const out = { html: '', book: null, drop: false };
+    const side = tg ? (tg.over ? 'Over' : 'Under') : (fm ? (fm.over ? 'Over' : 'Under') : ''), px = (tg && tg.px) || {}, ok = tg && !tg.none && !tg.won;
+    if (fm && Number.isFinite(+fm.L) && !(ok && +fm.L === tg.L)) {
+      const pc = px[+fm.L], fs = fm.over ? 'Over' : 'Under', toward = ok ? (fm.over ? tg.L > +fm.L : tg.L < +fm.L) : null;
+      out.html += `<div class="why small">First named here: <b>${fs} ${esc(fm.L)}</b> (${esc(fm.c)}% then, at ${esc(fm.sc)}, ${agoTxt(fm.at)})${pc != null ? ` — <b>${pc}% now</b>` : ''}. ${ok ? `The ${TB}% line is now <b>${side} ${tg.L}</b>: the game has run ${toward ? 'this bet\'s way since' : 'against it since'} — ${fs} ${esc(fm.L)} ${pc == null ? (toward ? 'is safer than it was' : 'is less safe than it was') : pc >= TB ? ((fm.over ? +fm.L <= tg.L : +fm.L >= tg.L) ? `is still at ${TB}%+${rangeRule() ? ' and past its likely range' : ''}` : `is ${pc}% but inside its likely range now`) : `is under ${TB}% now`}.` : `No line reaches ${TB}% by the reading's numbers now.`}</div>`;
+    }
+    if (bk && bk.none) out.html += `<div class="why dim small">Real lists no one line of this total now (read ${agoTxt(bk.at)}).</div>`;
+    else if (bk && Number.isFinite(+bk.L)) {
+      const pc = px[+bk.L], drop = ok && (tg.over ? +bk.L <= tg.L : +bk.L >= tg.L);
+      out.book = `${side} ${bk.L}`; out.drop = drop; out.pc = pc;
+      out.html += `<div class="why small">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : `no line reaches ${TB}% by the reading's numbers now`}.</div>`;
+    }
+    return out;
   }
   const RES_WORD = { win: 'won', loss: 'lost', push: 'a push', void: 'void' };
   /** 1.30 — the Results tab of a reading settled from Real's final box, its review still to come: its record at the bar, the final, and
