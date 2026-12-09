@@ -41,7 +41,7 @@ Rules the script keeps: **GET only**, two requests at a time with gaps, back-off
 | `/players/{id}/sport/{s}/seasonfeed` | each key player's game log (every column, started, played, minutes, **game scores, season type, numbers by competition** — new use), season averages with ranks | per reading |
 | `/players/{id}/sport/mlb/hitchart?season` | every batted ball: exit velocity, launch angle, xBA | per reading |
 | `/playerstretch/{id}/stats?…` | each prop player's split at this venue and against this opponent (this season and last) | per reading |
-| `/odds/markets?sport&gameId` | **the lines only (numbers), for the picks step.** Never prices, and never shown to the reading | per reading |
+| `/odds/markets?sport&gameId` | **the lines only (numbers), for the picks step.** Never prices, and never shown to the reading. **1.61: in play, the main line of each total waiting in "Wait for the drop"** — the market's name and each outcome's side and line only (`bookLinesOf`), tab memory only, never sent to Claude | per reading; in play every 3 minutes at most while a total waits on screen |
 | `/games/{s}/day/{day}` | the day's games (to find and grade them; the league pool's seed reads past days) — **1.58.3: the reading's own day, once a reading: each finished game's scores and competition name (`conference`) for TODAY IN THIS COMPETITION** | per reading |
 
 ## 2. Endpoints the app uses that the script does not read — and why
