@@ -73,23 +73,60 @@ part('[2] Real\'s lines: read as numbers only, matched to the waiting total, "th
   check('[2] …and not one price-like field is read (odds, americanOdds, decimalOdds, price)', ![...read].some(k => /odd(?!sGroupId)|price/i.test(k)), [...read].filter(k => /odd(?!sGroupId)|price/i.test(k)));
   // the waiting Under 3.5 at 1-1 later (its 85% line Under 5.5): Real at Under 4.5 — not yet; at Under 5.5 — the drop
   show(0.7); // (the first line named)
-  X.bookLive.set('soccer:7', { at: Date.now() - 60000, lines: new Map([['total|score|game|game', { L: 4.5 }]]) });
+  X.bookLive.set('soccer:7', { at: Date.now() - 60000, linesAt: Date.now() - 60000, lines: new Map([['total|score|game|game', { L: 4.5 }]]) });
   const a = show(0.4), ua = row(a.rows, /Total Goals Under 3\.5/);
   check('[2] Real at Under 4.5 with the 85% line at Under 5.5: "Real\'s line now: Under 4.5 (read 1 min ago) — N% by the reading\'s numbers: not yet — the drop is Under 5.5 or higher"', /Real's line now: Under 4\.5 \(read 1 min ago\) — \d+% by the reading's numbers: not yet — the drop is Under 5\.5 or higher/.test(ua), ua);
-  X.bookLive.set('soccer:7', { at: Date.now() - 30000, lines: new Map([['total|score|game|game', { L: 5.5 }]]) });
+  X.bookLive.set('soccer:7', { at: Date.now() - 30000, linesAt: Date.now() - 30000, lines: new Map([['total|score|game|game', { L: 5.5 }]]) });
   const b = show(0.4), ub = row(b.rows, /Total Goals Under 3\.5/);
   check('[2] Real moves to Under 5.5: "the drop is here — at or past the 85% line (Under 5.5)"', /Real's line now: Under 5\.5 \(read just now\) — \d+% by the reading's numbers: the drop is here — at or past the 85% line \(Under 5\.5\)/.test(ub), ub);
   const pc = +((/Real's line now: Under 5\.5 \(read just now\) — (\d+)%/.exec(ub) || [])[1]);
   check('[2] …its chance is the reading\'s own number for that line (85%+)', pc >= 85, ub);
   const strip1 = strip(X.scalpCallHtml());
   check('[2] the strip on top of Team picks says it too: "Real Under 5.5 — the drop is here"', /Real Under 5\.5 — the drop is here/.test(strip1), strip1);
-  X.bookLive.set('soccer:7', { at: Date.now(), lines: new Map() });
+  X.bookLive.set('soccer:7', { at: Date.now(), linesAt: Date.now(), lines: new Map() });
   const c = show(0.4), uc = row(c.rows, /Total Goals Under 3\.5/);
-  check('[2] Real read but listing no one line of it: said plainly', /Real lists no one line of this total now/.test(uc), uc);
+  check('[2] Real read but none of its lines is this total: said plainly', /None of Real's lines is this total as one line now \(read just now\)/.test(uc), uc);
+  X.bookLive.set('soccer:7', { at: Date.now(), linesAt: null, lines: new Map(), failed: 1 });
+  const cf = show(0.4), ucf = row(cf.rows, /Total Goals Under 3\.5/);
+  check('(review) [2] the first read failed: "Real\'s line couldn\'t be read just now" — never "none of its lines"', /Real's line couldn't be read just now/.test(ucf) && !/None of Real's lines/.test(ucf), ucf);
   X.bookLive.clear();
   const d = show(0.4), ud = row(d.rows, /Total Goals Under 3\.5/);
   check('[2] not read yet: no line about Real at all', !/Real/.test(ud), ud);
   check('[2] the list\'s note says how it works (in play)', /each also keeps the line it first named and its chance now; and Real's own line is read again every 3 minutes \(the line only\)/.test(strip(d.html)), strip(d.html).slice(-500));
+});
+
+// ── (review) [4] matching a market of Real's to the right question ───────────────────────────────────────────────────────────────────
+part('(review) [4] only a market that asks the same total, as one line, of no player, names Real\'s line', () => {
+  let X; try { X = L(['bookLinesOf', 'bookKeyOf', 'bookGap', 'BOOK_EVERY', 'tagBets'], { settings: { minConf: 60 } }); } catch { X = L(['bookLinesOf', 'bookKeyOf', 'BOOK_EVERY', 'tagBets'], { settings: { minConf: 60 } }); X.bookGap = () => NaN; } // (the build before the review has no bookGap)
+  const o = (label, line, x = {}) => ({ label, line, ...x });
+  const nfl = { a: ['PIT', 'Steelers', 'Pittsburgh Steelers'], h: ['BAL', 'Ravens', 'Baltimore Ravens'] };
+  const keys = (J, names, sp) => Object.fromEntries([...X.bookLinesOf(J, names, sp)].map(([k, v]) => [k, v.L]));
+  // NFL: player sack props only — no game line
+  const J1 = { groups: [{ id: 1, title: 'T.J. Watt Sacks', playerId: 9 }, { id: 2, title: 'Roquan Smith Sacks', playerId: 8 }],
+    markets: [{ id: 1, oddsGroupId: 1, category: 'player', displayName: 'Sacks', outcomes: [o('Over', 0.5), o('Under', 0.5)] }, { id: 2, oddsGroupId: 2, displayName: 'Sacks', outcomes: [o('Over', 0.5), o('Under', 0.5)] }] };
+  check('(review) [4] players\' sack props (a player\'s group, a player market) are never the game\'s sacks', !Object.keys(keys(J1, nfl, 'nfl')).length, keys(J1, nfl, 'nfl'));
+  // a "Totals" group holding a half's total and a team's total
+  const J2 = { groups: [{ id: 1, title: 'Totals' }], markets: [{ id: 1, oddsGroupId: 1, displayName: '1st Half Total', outcomes: [o('Over', 20.5), o('Under', 20.5)] }] };
+  const J2b = { groups: [{ id: 1, title: 'Totals' }], markets: [{ id: 2, oddsGroupId: 1, displayName: 'Steelers Team Total', outcomes: [o('Over', 21.5), o('Under', 21.5)] }] };
+  check('(review) [4] a "Totals" group holding only "1st Half Total", or only "Steelers Team Total": never the game\'s total', !('total|score|game|game' in keys(J2, nfl, 'nfl')) && !('total|score|game|game' in keys(J2b, nfl, 'nfl')), [keys(J2, nfl, 'nfl'), keys(J2b, nfl, 'nfl')]);
+  // team-labelled outcomes
+  const soc = { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham'] };
+  const J3 = { groups: [{ id: 1, title: 'Team Totals' }], markets: [{ id: 1, oddsGroupId: 1, displayName: 'Team Totals', outcomes: [o('Fulham Over', 1.5), o('Tottenham Under', 1.5)] }] };
+  check('(review) [4] outcomes that name a team ("Fulham Over 1.5"): no game total', !Object.keys(keys(J3, soc, 'soccer')).length, keys(J3, soc, 'soccer'));
+  const J4 = { groups: [{ id: 1, title: 'Total Goals (Regulation)' }], markets: [{ id: 1, oddsGroupId: 1, displayName: 'Total Goals (Regulation)', outcomes: [o('Over', 5.5), o('Under', 5.5)] }] };
+  check('(review) [4] a regulation-time total is no full-game total', !Object.keys(keys(J4, { a: ['NJD', 'Devils'], h: ['PIT', 'Penguins'] }, 'nhl')).length);
+  const J5 = { groups: [{ id: 1, title: 'Total Goals' }], markets: [{ id: 1, oddsGroupId: 1, displayName: 'Total Goals', outcomes: [o('Over', null, { formattedLine: '-110' }), o('Under', null, { formattedLine: '-110' })] }] };
+  check('(review) [4] no line given and a stray number ("-110") in its text: no line read', !Object.keys(keys(J5, soc, 'soccer')).length, keys(J5, soc, 'soccer'));
+  // counted numbers: the waiting row and Real's market keyed alike, whatever Claude's counts word
+  const cases = [['Total Cards', 'cards'], ['Total Shots on Target', 'shots on target'], ['Total Shots', 'shots'], ['Total Corners', 'corners']];
+  const got = cases.map(([mk, cw]) => { const J = { groups: [{ id: 1, title: mk }], markets: [{ id: 1, oddsGroupId: 1, displayName: mk, outcomes: [o('Over', 4.5), o('Under', 4.5)] }] };
+    const bk = X.bookKeyOf({ market: mk, pick: 'Over 6.5', team: 'game', counts: cw }, { sport: 'soccer', names: soc }), M = X.bookLinesOf(J, soc, 'soccer');
+    return { mk, q: bk && bk.q, L: bk && M.get(bk.q) ? M.get(bk.q).L : null }; });
+  check('(review) [4] a waiting "Total Cards" / "Shots on Target" / "Shots" / "Corners" (Claude\'s own counts word) meets Real\'s market of it', got.every(x => x.L === 4.5), got);
+  const nflTd = X.bookKeyOf({ market: 'Total Touchdowns', pick: 'Over 4.5', team: 'game', counts: 'touchdowns' }, { sport: 'nfl', names: nfl }), Jtd = { groups: [{ id: 1, title: 'Total Touchdowns' }], markets: [{ id: 1, oddsGroupId: 1, displayName: 'Total Touchdowns', outcomes: [o('Over', 5.5), o('Under', 5.5)] }] };
+  check('(review) [4] …and football\'s touchdowns', nflTd && X.bookLinesOf(Jtd, nfl, 'nfl').get(nflTd.q)?.L === 5.5, nflTd);
+  // failed reads back off
+  check('(review) [4] a failed read waits the gap, doubled for each failure in a row (×4 at most) — never sooner', X.bookGap({ failed: 0 }) === X.BOOK_EVERY && X.bookGap({ failed: 1 }) === X.BOOK_EVERY && X.bookGap({ failed: 2 }) === 2 * X.BOOK_EVERY && X.bookGap({ failed: 3 }) === 4 * X.BOOK_EVERY && X.bookGap({ failed: 9 }) === 4 * X.BOOK_EVERY);
 });
 
 // ── [3] the gate ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -19852,7 +19852,7 @@ Answer with the JSON object described by the response format.`;
     if (!items.length) return '';
     if (over) { const fin = x => { try { return g ? trackPick(x.t, false, x.rec, g, cur.liveBox)?.done || null : null; } catch { return null; } };
       return `<div class="watch scalp done"><div class="h">Totals that were not picks</div><div class="dim small msg">At your bar when read, but under the ${TB}% a total needs or inside its likely range — these were not picks.</div>${items.map(x => { const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, d = fin(x); return `<div class="wrow">${d ? stateMark(d) : ''}<span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inRange(t, !!t.promoted) ? ' <span class="dim small">inside its range</span>' : ''}</div>`; }).join('')}</div>`; }
-    const sum = [];
+    const sum = []; let anyQ = false;
     const rows = items.map(x => {
       const t = x.t, pk = t.promoted ? t.alt_pick : t.pick, inPlay = live && !x.asRead, atBar = inPlay && x.pct >= TB && clearNow(t, !!t.promoted, x.st), inB = inPlay && x.pct >= TB && !atBar;
       const bq = inPlay && !atBar ? bookKeyOf(t, x.rec) : null, qk = bq ? `${bq.q}|${bq.d}` : null, fm = qk ? dropFirst(cur.key, qk, null) : null, bk = bq ? bookFor(t, x.rec) : null; // (1.61: the line first named, Real's line now)
@@ -19864,7 +19864,7 @@ Answer with the JSON object described by the response format.`;
       }
       const side = tg ? (tg.over ? 'Over' : 'Under') : '', aim = atBar ? `<b>${TB}%+ now on its own line</b> — nothing to wait for` /* (1.58.2: it has reached the bar where it stands) */ : !tg ? 'the reading\'s numbers can\'t price another line of it' : tg.won ? `no line still open reaches ${TB}% by the reading's numbers now — the nearest that does (${side} ${tg.L}) is already won` : tg.none && !tg.K ? `it has no ${tg.over ? 'lower' : 'higher'} line to wait for` : tg.none ? `no line within ${tg.K} of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''}` : `<b class="wto">${TB}%+ at ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}</b>${tg.c != null ? ` (${tg.c}%)` : ''} — wait for the ${inPlay ? 'live ' : ''}line to ${tg.over ? 'drop' : 'rise'} there`;
       let dl = { html: '', book: null, drop: false };
-      if (qk) { if (!fm && tg && !tg.none && !tg.won) dropFirst(cur.key, qk, { L: tg.L, over: tg.over, c: tg.c, at: Date.now(), sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}` });
+      if (qk) { anyQ = true; if (!fm && tg && !tg.none && !tg.won) dropFirst(cur.key, qk, { L: tg.L, over: tg.over, c: tg.c, at: Date.now(), sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}` });
         try { dl = dropLines(t, x.rec, tg, fm, bk, TB); } catch { dl = { html: '', book: null, drop: false }; }
         if (dl.drop) alertSend(`drop:${cur.key}:${qk}:${bk.L}`, 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
       try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
@@ -19872,7 +19872,7 @@ Answer with the JSON object described by the response format.`;
       return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
     }).join('');
     scalpSum = sum;
-    if (live && items.some(x => !x.asRead)) scalpSeen = { key: cur.key, at: Date.now() }; // (1.61: a total waits in play on screen — bookTick reads Real's line)
+    if (live && anyQ) scalpSeen = { key: cur.key, at: Date.now() }; // (1.61: a total waits in play on screen with a question Real can list — bookTick reads Real's line)
     return `<div class="watch scalp"><div class="h">⏳ Wait for the drop · ${items.length} · totals under ${TB}% or inside their range</div>${rows}<div class="dim small msg">A total is a pick only at ${TB}%+ (high in the lime) and past its likely range: one in the yellow tends to keep falling. Each of these says the line it reaches ${TB}% at by this reading's numbers${live ? ' — the game as it stands, what is still to come at the reading\'s rate' : ''}. An Over gets there when the line drops (a cold stretch, a strikeout run — most games don't stay on that path); an Under when it rises.${live ? ` In play the line to wait for follows the game, so each also keeps the line it first named and its chance now; and Real's own line is read again every ${BOOK_EVERY / 60000} minutes (the line only) — when it is at or past the ${TB}% line, the drop is here.` : ''} No price, no odds.</div></div>`;
   }
   /* 1.61 — "Wait for the drop", made plain (the user, on 1.60.1: "I'm seeing numbers lower and lower … whatever it told me to wait for has
@@ -19893,52 +19893,73 @@ Answer with the JSON object described by the response format.`;
   let bookBusy = false, scalpSeen = { key: '', at: 0 };
   const bookQ = k => String(k || '').replace(/\bstat (\w{3})\w*/g, 'stat $1'); // ("Total Corners" and a pick counting "corners": one question)
   /** The main lines Real lists for this game's totals: question → { L, title }. Lines only — never a price. */
+  /** (1.61 review) The question a total asks, keyed the same way for a waiting row and for a market of Real's: what it counts from the
+   *  market's own words (countsOf — never Claude's `counts` word, which names a number its own way: "cards" against the box's "yel+red"),
+   *  whose it is, which part of the game. → { q, d, l } | null (not a total). */
+  const bookBet = (market, pick, team, names, sport) => {
+    const cw = countsOf({ market }), b = betOf({ market, pick, ...(team ? { team } : {}), ...(cw && cw[1] && cw[1][0] ? { counts: cw[1][0] } : {}) }, false, false, names, sport);
+    return b && /^total\|/.test(b.k) ? { q: bookQ(b.k), d: b.d, l: b.l } : null;
+  };
+  const BOOK_SKIP = /\balt(ernate)?\b|ladder|\d+\+|regulation|3[\s-]?way|60[\s-]?min|\brace\b|\bexact\b|\bodd\b|\beven\b|\bband\b|\brange\b/i;
+  /** The main lines Real lists for this game's totals: question → { L, title }. Lines only — never a price. A market counts only when
+   *  its group's title and its own name say the same total (a "Totals" group holding "1st Half Total" or "Pacers Team Total" is no
+   *  game total), it is no player's market, each outcome is a bare Over / Under (no team or player named in it) and it lists one line. */
   function bookLinesOf(j, names, sport) {
-    const out = new Map(), seen = new Map();
+    const out = new Map();
     const groups = Array.isArray(j?.groups) ? j.groups : [];
     for (const m of (Array.isArray(j?.markets) ? j.markets : []).slice(0, 500)) {
       if (!m || /removed|closed|suspend/i.test(String(m.status || ''))) continue;
-      const grp = groups.find(x => x && x.id === m.oddsGroupId), title = String(grp?.title || m.displayName || m.marketType || '').trim();
-      if (!title || /\balt(ernate)?\b|ladder|\d+\+/i.test(`${title} ${m.displayName || ''}`)) continue; // (a ladder names no one line)
+      const grp = groups.find(x => x && x.id === m.oddsGroupId) || null;
+      if (/player/i.test(String(m.category || '')) || (grp && grp.playerId != null) || m.playerId != null) continue; // (a player's market: never a side's or the game's)
+      const texts = [...new Set([grp?.title, m.displayName].map(x => String(x || '').trim()).filter(Boolean))];
+      if (!texts.length) texts.push(String(m.marketType || '').trim());
+      if (!texts[0] || texts.some(x => BOOK_SKIP.test(x))) continue; // (a ladder, a list of alternates, a regulation-time or 3-way total, a band: no one line of the question)
       const lines = new Set(), q = new Set();
+      let bad = false;
       for (const o of (Array.isArray(m.outcomes) ? m.outcomes : []).slice(0, 20)) {
         if (!o || o.status === 'removed') continue;
-        const w = `${o.label || ''} ${o.prefix || ''} ${o.formattedLine || ''}`, over = /\bover\b|^\s*o\s?\d/i.test(w), under = /\bunder\b|^\s*u\s?\d/i.test(w);
-        if (over === under) continue;
-        let L = o.line != null && Number.isFinite(+o.line) ? Math.abs(+o.line) : NaN;
-        if (!Number.isFinite(L)) { const mm = /(\d+(?:\.\d+)?)/.exec(String(o.formattedLine || o.label || '')); L = mm ? +mm[1] : NaN; }
-        if (!Number.isFinite(L)) continue;
-        let b = null; try { const cw = countsOf({ market: title }); b = betOf({ market: title, pick: `${over ? 'Over' : 'Under'} ${L}`, ...(cw && cw[1] && cw[1][0] ? { counts: cw[1][0] } : {}) }, false, false, names, sport); } catch { b = null; }
-        if (!b || !/^total\|/.test(b.k)) continue;
-        lines.add(L); q.add(bookQ(b.k));
+        const lab = `${o.label || ''} ${o.prefix || ''}`, w = `${lab} ${o.formattedLine || ''}`, over = /\bover\b|(?:^|\s)o\s?\d/i.test(w), under = /\bunder\b|(?:^|\s)u\s?\d/i.test(w);
+        if (over === under) { bad = true; break; }
+        if (lab.replace(/\b(over|under)\b|(?:^|\s)[ou](?=\s|\d|$)|[\d.,+\-–()\s]/gi, '').trim()) { bad = true; break; } // (a team or player named in the outcome: a side's line, not the market's)
+        let L = o.line != null && o.line !== '' && Number.isFinite(+o.line) ? Math.abs(+o.line) : NaN;
+        if (!Number.isFinite(L)) { const mm = /(?:\b(?:over|under)\b|(?:^|\s)[ou])\s*(\d+(?:\.\d+)?)/i.exec(`${o.formattedLine || ''} ${o.label || ''}`); L = mm ? +mm[1] : NaN; } // (only a number written after Over / Under — never a stray one)
+        if (!Number.isFinite(L)) { bad = true; break; }
+        const keys = texts.map(x => { try { return bookBet(x, `${over ? 'Over' : 'Under'} ${L}`, null, names, sport); } catch { return null; } });
+        if (keys.some(x => !x) || new Set(keys.map(x => x.q)).size !== 1) { bad = true; break; } // (the title and the name must ask the same total)
+        lines.add(L); q.add(keys[0].q);
       }
-      if (lines.size !== 1 || q.size !== 1) continue;
+      if (bad || lines.size !== 1 || q.size !== 1) continue;
       const k = [...q][0], L = [...lines][0];
-      seen.set(k, (seen.get(k) || 0) + 1);
-      if (!out.has(k)) out.set(k, { L, title });
-      else if (out.get(k).L !== L) out.set(k, { L: null, title }); // (two markets, two lines: no one line to name)
+      if (!out.has(k)) out.set(k, { L, title: texts[0] });
+      else if (out.get(k).L !== L) out.set(k, { L: null, title: texts[0] }); // (two markets, two lines: no one line to name)
     }
     for (const [k, v] of [...out]) if (v.L == null) out.delete(k);
     return out;
   }
-  const bookKeyOf = (t, rec) => { try { const b = betOf(t, false, !!t.promoted, namesOf(rec), rec?.sport || cur.sport); return b && /^total\|/.test(b.k) ? { q: bookQ(b.k), d: b.d } : null; } catch { return null; } };
-  /** Real's line now for a waiting total: { L, at } | { none, at } (read, not listed as one line) | null (not read). */
-  const bookFor = (t, rec) => { const e = bookLive.get(cur.key), bk = bookKeyOf(t, rec); if (!e || !bk) return null; const v = e.lines.get(bk.q); return v ? { L: v.L, at: e.at } : { none: true, at: e.at }; };
+  const bookKeyOf = (t, rec) => { try { const pk = t.promoted ? t.alt_pick : t.pick; if (!t.promoted && ynTotal(t.market, t.pick)) return null; const b = bookBet(t.market, pk, t.team && t.team !== 'game' ? t.team : null, namesOf(rec), rec?.sport || cur.sport); return b ? { q: b.q, d: b.d } : null; } catch { return null; } };
+  /** Real's line now for a waiting total: { L, at } · { none, at } (read: none of its lines is this one) · { failed } (never read yet:
+   *  Real didn't answer) · null (not read). */
+  const bookFor = (t, rec) => {
+    const e = bookLive.get(cur.key), bk = bookKeyOf(t, rec); if (!e || !bk) return null;
+    if (e.linesAt == null) return e.failed ? { failed: true } : null;
+    const v = e.lines.get(bk.q); return v ? { L: v.L, at: e.linesAt } : { none: true, at: e.linesAt };
+  };
   function bookWanted() {
     const g = cur.game, sp = cur.sport;
     if (!g || !sp || !cur.key || INDIVIDUAL.has(sp) || !view.open || document.hidden || !isLive(g) || playedOut(g) || cur.offPage) return false;
     return scalpSeen.key === cur.key && Date.now() - scalpSeen.at < BOOK_SEEN;
   }
+  /** The gap before the next read: BOOK_EVERY, doubled for each read in a row that failed (×4 at most) — never sooner. */
+  const bookGap = e => BOOK_EVERY * Math.min(4, 2 ** Math.max(0, (+(e && e.failed) || 0) - 1));
   async function bookTick() {
     if (bookBusy || !bookWanted() || !canRead() || pausedFor() > 0 || staleFor() > 0 || fgBusy() || cur.phase === 'busy') return;
-    const g = cur.game, sp = cur.sport, key = cur.key, e = bookLive.get(key); if (e && Date.now() - e.at < BOOK_EVERY - 1000) return;
+    const g = cur.game, sp = cur.sport, key = cur.key, e = bookLive.get(key); if (e && Date.now() - e.at < bookGap(e) - 1000) return;
     bookBusy = true;
     try {
       let j = null; try { j = await realGetRaw(`/odds/markets?sport=${sp}&gameId=${g.id}`); } catch { j = null; }
-      const names = namesOf(cur.data) || cur.data?.names || null;
-      if (j && typeof j === 'object') { let lines = new Map(); try { lines = bookLinesOf(j, names, sp); } catch { lines = new Map(); } bookLive.set(key, { at: Date.now(), lines }); }
-      else if (e) e.at = Date.now() - BOOK_EVERY / 2; // (a failed read: tried again in half the time, never sooner)
-      else bookLive.set(key, { at: Date.now() - BOOK_EVERY / 2, lines: new Map(), failed: true });
+      const names = namesOf(cur.data) || cur.data?.names || null, now = Date.now();
+      if (j && typeof j === 'object' && (Array.isArray(j.markets) || Array.isArray(j.groups))) { let lines = new Map(); try { lines = bookLinesOf(j, names, sp); } catch { lines = new Map(); } bookLive.set(key, { at: now, linesAt: now, lines, failed: 0 }); }
+      else bookLive.set(key, { at: now, linesAt: e ? e.linesAt : null, lines: e ? e.lines : new Map(), failed: (+(e && e.failed) || 0) + 1 }); // (a failed read: the lines read before keep their own time; the next try waits the gap, doubled)
       while (bookLive.size > 6) bookLive.delete(bookLive.keys().next().value);
       if (cur.key === key) render();
     } finally { bookBusy = false; }
@@ -19962,13 +19983,15 @@ Answer with the JSON object described by the response format.`;
     const side = tg ? (tg.over ? 'Over' : 'Under') : (fm ? (fm.over ? 'Over' : 'Under') : ''), px = (tg && tg.px) || {}, ok = tg && !tg.none && !tg.won;
     if (fm && Number.isFinite(+fm.L) && !(ok && +fm.L === tg.L)) {
       const pc = px[+fm.L], fs = fm.over ? 'Over' : 'Under', toward = ok ? (fm.over ? tg.L > +fm.L : tg.L < +fm.L) : null;
-      out.html += `<div class="why small">First named here: <b>${fs} ${esc(fm.L)}</b> (${esc(fm.c)}% then, at ${esc(fm.sc)}, ${agoTxt(fm.at)})${pc != null ? ` — <b>${pc}% now</b>` : ''}. ${ok ? `The ${TB}% line is now <b>${side} ${tg.L}</b>: the game has run ${toward ? 'this bet\'s way since' : 'against it since'} — ${fs} ${esc(fm.L)} ${pc == null ? (toward ? 'is safer than it was' : 'is less safe than it was') : pc >= TB ? ((fm.over ? +fm.L <= tg.L : +fm.L >= tg.L) ? `is still at ${TB}%+${rangeRule() ? ' and past its likely range' : ''}` : `is ${pc}% but inside its likely range now`) : `is under ${TB}% now`}.` : `No line reaches ${TB}% by the reading's numbers now.`}</div>`;
+      out.html += `<div class="why small">First named here: <b>${fs} ${esc(fm.L)}</b> (${esc(fm.c)}% then, at ${esc(fm.sc)}, ${agoTxt(fm.at)})${pc != null ? ` — <b>${pc}% now</b>` : ''}. ${ok ? `The ${TB}% line is now <b>${side} ${tg.L}</b>: the game has run ${toward ? 'this bet\'s way since' : 'against it since'} — ${fs} ${esc(fm.L)} ${pc == null ? (toward ? 'is safer than it was' : 'is less safe than it was') : pc >= TB ? ((fm.over ? +fm.L <= tg.L : +fm.L >= tg.L) ? `is still at ${TB}%+${rangeRule() ? ' and past its likely range' : ''}` : `is ${pc}% but inside its likely range now`) : `is under ${TB}% now`}.` : `${noTg[0].toUpperCase()}${noTg.slice(1)}.`}</div>`;
     }
-    if (bk && bk.none) out.html += `<div class="why dim small">Real lists no one line of this total now (read ${agoTxt(bk.at)}).</div>`;
+    const noTg = !tg ? 'the reading\'s numbers can\'t price another line of it now' : tg.won ? `the nearest line at ${TB}% is already won` : `no line reaches ${TB}% by the reading's numbers now`;
+    if (bk && bk.failed) out.html += `<div class="why dim small">Real's line couldn't be read just now — tried again in a few minutes.</div>`;
+    else if (bk && bk.none) out.html += `<div class="why dim small">None of Real's lines is this total as one line now (read ${agoTxt(bk.at)}).</div>`;
     else if (bk && Number.isFinite(+bk.L)) {
       const pc = px[+bk.L], drop = ok && (tg.over ? +bk.L <= tg.L : +bk.L >= tg.L);
       out.book = `${side} ${bk.L}`; out.drop = drop; out.pc = pc;
-      out.html += `<div class="why small">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : `no line reaches ${TB}% by the reading's numbers now`}.</div>`;
+      out.html += `<div class="why small">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : noTg}.</div>`;
     }
     return out;
   }
