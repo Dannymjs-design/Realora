@@ -65,13 +65,13 @@ try {
   const apply = src.slice(src.indexOf('  function phoneApply() {'), src.indexOf('  function phoneWatch() {'));
   check('[3] the second panel is hidden on a phone, back on a wide screen', /d2Host\.style\.display = phoneIs \? 'none' : ''/.test(apply) && /function d2Mount\(\)[^]*?phoneApply\(\); \/\/ \(1\.62/.test(src));
   check('[3] the tray sits above the folded button and is hidden while the phone layout is open', /tw\.classList\.toggle\('ph', phoneIs\); tw\.classList\.toggle\('phh', phoneIs && !!view\.open/.test(apply) && /\.tw\.ph\{left:10px;bottom:calc\(68px/.test(src) && /\.tw\.phh\{display:none\}/.test(src) && /phoneTray\(\); \/\/ \(1\.62\)/.test(src));
-  check('[3] a game you go to opens the panel on a phone', /if \(was !== now && phoneNow\(\)\) \{ view\.open = true;/.test(src));
+  check('[3] a game you go to opens the panel on a phone', /if \((?:was !== now|\(was !== now \|\| phoneHomeOn\)) && phoneNow\(\)\) \{ view\.open = true;/.test(src));
   check('[3] a turned phone or a resized window: the layout follows (drawn again only when it changes)', /window\.addEventListener\('resize', look/.test(src) && /window\.addEventListener\('orientationchange', look/.test(src) && /if \(phoneNow\(\) === phoneIs\) return;/.test(src));
 } catch (e) { check('[3] ran', false, String(e && e.stack || e)); }
 
 // [4] the review's findings
 try {
-  check('[4] a game opened by the phone layout is open in the settings too (the late-news check reads them)', /if \(was !== now && phoneNow\(\)\) \{ view\.open = true; if \(settings\.open === false\) \{ settings\.open = true; saveSettings\(\); \} \}/.test(src));
+  check('[4] a game opened by the phone layout is open in the settings too (the late-news check reads them)', /if \((?:was !== now|\(was !== now \|\| phoneHomeOn\)) && phoneNow\(\)\) \{ view\.open = true; if \(settings\.open === false\) \{ settings\.open = true; saveSettings\(\); \} \}/.test(src));
   const wanted = src.slice(src.indexOf('  function bglWanted('), src.indexOf('  function bglDue(') + 900);
   check('[4] a second panel hidden by the phone layout is no second panel for the background reads (no read every minute)', /if \(d2Live\(\)\) keys = \[d2S\.key/.test(wanted) && /d2Live\(\) && d2S\.key === key \? BGL_D2_EVERY/.test(wanted) && !/d2On\(\)/.test(wanted) && /const d2Live = \(\) => d2On\(\) && !phoneIs;/.test(src));
   check('[4] …nor drawn while hidden, and drawn at once when the screen is wide again', /if \(!d2On\(\)\) \{ if \(d2Host\) d2Unmount\(\); return; \}\n      if \(phoneIs\) return;/.test(src) && /if \(was && !phoneIs\) try \{ if \(d2On\(\) && d2Host\) d2Draw\(true\);/.test(src));
