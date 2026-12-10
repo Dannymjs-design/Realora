@@ -101,7 +101,7 @@ r1g.pred.winner = { ...r1g.pred.winner, win_probability: 65 };
 const h1g = show(r1g, null), t1g = tiles(h1g), b1g = bars(h1g), o1g = tones(h1g);
 check('Spread tile is the whole game\'s — not the 1st-half spread (81% in the B colour, a B bar)', /^ATA \+1\.5 81%$/.test(t1g.Spread) && o1g.Spread === 'g-b' && b1g.Spread === 'g-b' && /^ATA 65%/.test(t1g.Winner), `${t1g.Spread} · ${o1g.Spread} · ${b1g.Spread} · ${t1g.Winner}`);
 const t2 = tiles(show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 })]), null));
-check('no game total among the picks: no Total tile at all (rather than a corners line)', t2.Total === undefined, JSON.stringify(t2));
+check('no game total among the picks: the Total tile holds only the game\'s own total (1.63 — always there), never a corners line', /^Game goals: /.test(t2.Total || ''), JSON.stringify(t2));
 const h3 = show(reading([{ market: 'Total', pick: 'Over 2.5', confidence: 71, reason: 'r' }, { market: 'Spread', pick: 'ATA -0.5', confidence: 64, reason: 'r' }]), null), t3 = tiles(h3), b3 = bars(h3), o3 = tones(h3); // an older reading: no team / counts fields
 check('older readings without team / counts still fill both tiles (Over 2.5 71% in the C colour, ATA -0.5 64% in the D colour)', /^Over 2\.5 71%$/.test(t3.Total) && /^ATA -0\.5 64%$/.test(t3.Spread) && o3.Total === 'g-c' && o3.Spread === 'g-d' && b3.Total === 'g-c' && b3.Spread === 'g-d' && noLetters(h3), `${JSON.stringify(t3)} · ${JSON.stringify(o3)} · ${JSON.stringify(b3)}`);
 

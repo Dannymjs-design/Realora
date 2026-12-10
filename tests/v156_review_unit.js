@@ -122,7 +122,7 @@ const XHR = class { open() {} setRequestHeader() {} send() {} };
   {
     const reads = [], st = { settings: { minConf: 60 } };
     st.multi = { v: 1, sets: [{ id: 'm1', made: now, games: [{ key: 'nba:11', sport: 'nba', id: 11, label: 'A @ B', start: now + 3 * H }, { key: 'nba:12', sport: 'nba', id: 12, label: 'C @ D', start: now + 4 * H }] }] };
-    st.bgRead = { 'nba:12': { st: 'failed', why: 'real', n: 1, at: now - 60000, by: 'x' } };
+    st.bgRead = { 'nba:12': { st: 'failed', why: 'real', n: 1, at: now - 4 * 60000, by: 'x' } }; // (1.63: a list game Real failed is due again after MULTI_REAL_WAIT)
     let release;
     const gate = new Promise(r => { release = r; });
     const f = async (url, init = {}) => { const p = new URL(url).pathname; reads.push(p); if (/\/games\//.test(p)) await gate; return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ game: game(12, 'C', 'D', now + 4 * H, { status: 'Scheduled', period: 0, periodName: '' }) }) }; };

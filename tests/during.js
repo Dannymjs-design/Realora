@@ -82,19 +82,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // (the fold of that pick itself: its button carries the pick in its key)
     const fold = () => p.evaluate(() => { const b = [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkh')].find(x => /1st Half Spread/.test(x.dataset.k || '')); const k = b && b.parentElement.querySelector(':scope > .risk'); return k ? (getComputedStyle(k).display !== 'none' ? k.textContent : '') : 'no fold'; });
     const head = async () => (await p.evaluateHandle(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.rkh')].find(x => /1st Half Spread/.test(x.dataset.k || '')) || null)).asElement();
-    let h1 = await head(); if (h1) await h1.hover(); await sleep(200);
+    // (a live re-draw can replace the head between finding it and the mouse reaching it — then it is found again)
+    const act = async how => { for (let i = 0; i < 4; i++) { const h = await head(); if (!h) return; try { await h[how](); return; } catch (e) { if (!/detached/i.test(String(e && e.message))) throw e; await sleep(100); } } };
+    await act('hover'); await sleep(200);
     check('1.24: hovering a pick no longer opens its risk', (await fold()) === '', await fold());
-    h1 = await head(); if (h1) await h1.click(); await sleep(250);
+    await act('click'); await sleep(250);
     const shown = await fold();
     check('…clicking its fold opens it: the main risk and the chance it doesn\'t happen', /^QUARTER SCORING: IND has won the 2nd quarter[^]*70% that it doesn't happen/.test(shown), shown.slice(0, 120));
     await sleep(9000); // (a couple of live checks re-draw the panel)
     check('…and it stays open across the live re-draws', /70% that it doesn't happen/.test(await fold()), (await fold()).slice(0, 60));
-    h1 = await head(); if (h1) await h1.click(); await sleep(250);
+    await act('click'); await sleep(250);
     check('…a second click folds it again', (await fold()) === '', await fold()); }
   { // 1.23 — the line's clock and projection run on their own between reads, every frame — 1.24: only while Real's clock is seen running
     // (two looks within one read — the same seconds-at-the-read — so the change is the ticking, not a new read)
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500); // (two of Real's clock reads, 1.5 s apart, show it running)
-    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0], wrap = el && el.closest('.trk, .rk2'), g = wrap && wrap.querySelector('.lg');
+    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.trk .lt[data-t="1"], .rk2 .lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0], wrap = el && el.closest('.trk, .rk2'), g = wrap && wrap.querySelector('.lg');
       return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s, wrap.querySelector('.lbv')?.textContent || '', g ? g.querySelector('.lgd').style.getPropertyValue('--x') : '', g ? g.querySelector('.lgb').style.getPropertyValue('--w') : ''] : null; }); // (1.29: [3] the band's words, [4] the dot, [5] the band's width)
     let a = null, b2 = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
