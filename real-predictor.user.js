@@ -13560,6 +13560,7 @@ Answer with the JSON object described by the response format.`;
       if (!noteRoot || !noteHost || !document.documentElement.contains(noteHost)) { const h = document.createElement('div'); h.id = 'real-predictor-note'; noteRoot = shadowOf(h); noteHost = h; /* (a ShadowRoot's host is read-only: assigning it throws in strict mode) */ noteRoot.innerHTML = `<style>${NOTE_CSS}</style><div class="nw"></div>`; (document.body || document.documentElement).appendChild(h);
         noteRoot.addEventListener('click', e => { const b = e.target.closest('[data-nact]'); if (!b) return; if (b.dataset.nact === 'x') { e.preventDefault(); noteHide(); return; } if (b.dataset.nact === 'open') { const k = b.dataset.k; if (cur.watch && `${cur.watch.sport}:${cur.watch.id}` === k) { e.preventDefault(); view.open = true; settings.open = true; saveSettings(); view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.slip = false; view.tab = 'results'; view.userTab = true; cur.preds = loadPreds(cacheKey(cur.watch.sport, cur.watch.id)); showSaved(); render(); noteHide(); } } }); }
       const T = newsText(list), wrap = noteRoot.querySelector('.nw'), paths = bgPaths();
+      try { wrap.classList.toggle('ph', !!phoneIs); } catch { /* where it was */ } // (1.62 review: on a phone at the top — the folded panel's button is in its corner)
       wrap.innerHTML = `<div class="t" role="status" aria-live="polite"><button class="x" data-nact="x" aria-label="Close">×</button>${T.map((x, i) => { const p = paths[list[i].k], href = p ? siteOrigin() + p : ''; return `<a class="g" data-nact="open" data-k="${esc(list[i].k)}"${href ? ` href="${esc(href)}"` : ''}><span class="ok">✓</span> <b>Results in</b> · ${esc(x.head)}<div class="r">${esc(x.recs)}</div><div class="d">${esc(x.by)}</div></a>`; }).join('')}${list.length > 3 ? `<div class="d">and ${list.length - 3} more games</div>` : ''}<div class="bar"><i></i></div></div>`;
       noteEl = wrap.querySelector('.t');
       const el = noteEl, start = () => { noteFrom = Date.now(); const bar = el.querySelector('.bar i'); if (bar) { bar.style.transition = 'none'; bar.style.width = `${(noteLeft / NEWS_LIFE) * 100}%`; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = '0%'; bar.style.transitionDuration = `${noteLeft}ms`; } clearTimeout(noteTimer); noteTimer = setTimeout(noteHide, noteLeft); };
@@ -13604,7 +13605,7 @@ Answer with the JSON object described by the response format.`;
    *  clicks. */
   const NOTE_CSS = `:host{all:initial}.nw{position:fixed;right:14px;bottom:16px;z-index:2147483002;pointer-events:none;font:13px/1.35 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
     .t{pointer-events:auto;position:relative;width:min(340px,calc(100vw - 28px));box-sizing:border-box;background:#10151c;color:#e8edf3;border:1px solid #2b3644;border-radius:12px;padding:10px 30px 12px 12px;box-shadow:0 10px 30px rgba(0,0,0,.35);opacity:0;transform:translateY(10px);transition:opacity .25s ease,transform .25s ease;overflow:hidden}
-    .t.on{opacity:1;transform:none}.g{display:block;color:inherit;text-decoration:none;cursor:pointer;margin-top:4px}.g:first-of-type{margin-top:0}.ok{color:#3ecf8e;font-weight:700}.r{margin-top:2px;font-weight:600}.d{color:#93a1b3;font-size:12px;margin-top:2px}
+    .nw.ph{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px));right:10px}.t.on{opacity:1;transform:none}.g{display:block;color:inherit;text-decoration:none;cursor:pointer;margin-top:4px}.g:first-of-type{margin-top:0}.ok{color:#3ecf8e;font-weight:700}.r{margin-top:2px;font-weight:600}.d{color:#93a1b3;font-size:12px;margin-top:2px}
     .x{position:absolute;top:6px;right:8px;background:none;border:0;color:#93a1b3;font-size:16px;cursor:pointer;padding:2px 4px}.bar{position:absolute;left:0;right:0;bottom:0;height:2px;background:#1b2430}.bar i{display:block;height:100%;width:100%;background:#3ecf8e;transition:width 8s linear}`;
   const CSS = `
     :host { all: initial; }
@@ -20433,7 +20434,7 @@ Answer with the JSON object described by the response format.`;
     // a risk box opens below its pick, or above it when the pick sits near the bottom of the panel (the box would be cut off there)
     (document.body || document.documentElement).appendChild(host);
   }
-  function unmount() { popHide(); if (pop.el) { pop.el.remove(); pop.el = null; } host?.remove(); host = null; }
+  function unmount() { popHide(); if (pop.el) { pop.el.remove(); pop.el = null; } host?.remove(); host = null; try { phoneTray(); } catch { /* the tray as it was */ } } // (1.62 review: a tray hidden under the phone layout's panel comes back when the panel goes)
 
   // state of the game on screen
   const cur = { key: null, gameId: null, sport: null, watch: null, phase: 'idle', step: '', error: '', data: null, game: null, preds: emptyPreds() };
@@ -26298,8 +26299,8 @@ Answer with the JSON object described by the response format.`;
    * PANEL_MIN_BODY — when it is open); its list is then cut to what fits under it (panelFit), so its foot never goes past the bottom. */
   const PANEL_MIN_BODY = 140, PANEL_EDGE = 8;
   /* ---- 1.62: the phone layout (the user: "Real website wise isnt built for mobile and its screensize" — option 1: the panel as the
-   * phone's screen, Real's page behind it only for its sign-in). ⚙ "Phone layout" (`phone`): auto — a screen under PHONE_W wide, or a
-   * phone turned on its side (a touch screen under PHONE_H tall) —, on, off. The layout only: no request, no reading and no setting of
+   * phone's screen, Real's page behind it only for its sign-in). ⚙ "Phone layout" (`phone`): auto — a touch screen under PHONE_W wide, or
+   * under PHONE_H tall (a phone turned on its side) —, on, off. The layout only: no request, no reading and no setting of
    * its own beyond that one; the second panel (⧉) is hidden while it is on, the tray of readings under way moved above its folded head and
    * hidden while it is open. */
   const PHONE_W = 700, PHONE_H = 500;
@@ -26309,13 +26310,15 @@ Answer with the JSON object described by the response format.`;
     try {
       if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
       const mm = q => { try { return !!window.matchMedia(q).matches; } catch { return false; } };
-      return mm(`(max-width: ${PHONE_W}px)`) || (mm('(pointer: coarse)') && mm(`(max-height: ${PHONE_H}px)`));
+      return mm('(pointer: coarse)') && (mm(`(max-width: ${PHONE_W}px)`) || mm(`(max-height: ${PHONE_H}px)`)); // (1.62 review: a touch screen — a narrow or zoomed desktop window keeps the desktop panel)
     } catch { return false; }
   }
   function phoneNow() { const m = phoneMode(); return m === 'on' ? true : m === 'off' ? false : phoneAuto(); }
   /** The layout as it is now, on the panel, the second panel and the tray. */
   function phoneApply() {
+    const was = phoneIs;
     phoneIs = phoneNow();
+    if (was && !phoneIs) try { if (d2On() && d2Host) d2Draw(true); } catch { /* at its next tick */ } // (1.62 review: the second panel, back on a wide screen, drawn at once)
     try { const w = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w && w.classList) { w.classList.toggle('ph', phoneIs); w.classList.toggle('shut', phoneIs && !view.open); } } catch { /* the layout as it was */ }
     try { if (d2Host && d2Host.style) d2Host.style.display = phoneIs ? 'none' : ''; } catch { /* the second panel as it was */ }
     phoneTray();
@@ -26443,7 +26446,7 @@ Answer with the JSON object described by the response format.`;
   function bglWanted(now = Date.now()) {
     const pri = bgPriAll(), ix = glRead(), keep = Object.keys(pri).filter(k => k[0] !== '@' && pri[k] === 'keep' && !bglOver(k, ix)); // (1.56 review: a kept game that is over keeps nothing off)
     let keys = keep.length ? keep.slice(0, BGL_KEEP_MAX) : Object.entries(bglLeftAll()).filter(([, at]) => now - +at < BGL_LEFT_MS).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, BGL_AUTO);
-    if (d2On()) keys = [d2S.key, ...keys.filter(k => k !== d2S.key)];
+    if (d2Live()) keys = [d2S.key, ...keys.filter(k => k !== d2S.key)]; // (1.62 review: not while the phone layout hides it)
     return [...new Set(keys)].filter(k => /^[a-z]+:\d+$/.test(k) && pri[k] !== 'pause' && k !== cur.key);
   }
   const bglSnap = new Map(); // key → { at, game, stats, statsAt } — this tab's memory (a box is big)
@@ -26454,7 +26457,7 @@ Answer with the JSON object described by the response format.`;
     if ((a && a.fin) || (b && b.fin)) return false;
     const s = b || a, g = a && a.game, st = g ? Date.parse(g.dateTime || '') || 0 : +s.start || 0, pre = s.st ? s.st === 'pre' : !!(g && !isLive(g) && !isEnded(g));
     const last = Math.max(+a?.at || 0, +b?.at || 0, +a?.failAt || 0, +b?.failAt || 0), fail = b ? +b.fail || 0 : +a.fail || 0;
-    const every = pre && st - now > BGL_PRE_EVERY ? BGL_PRE_EVERY : d2On() && d2S.key === key ? BGL_D2_EVERY : BGL_EVERY;
+    const every = pre && st - now > BGL_PRE_EVERY ? BGL_PRE_EVERY : d2Live() && d2S.key === key ? BGL_D2_EVERY : BGL_EVERY;
     return !(now - last < every * (fail ? Math.min(8, 2 ** fail) : 1));
   }
   /** The panel's own sums on another game's numbers: cur lent to that game for fn (synchronous — nothing else runs meanwhile). */
@@ -27039,6 +27042,9 @@ Answer with the JSON object described by the response format.`;
   let d2S = (() => { try { const v = JSON.parse(window.sessionStorage.getItem('rpD2') || 'null'); return v && /^[a-z]+:\d+$/.test(String(v.key || '')) ? { key: v.key, tab: v.tab === 'props' ? 'props' : 'team' } : null; } catch { return null; } })();
   function d2Set(v) { d2S = v && /^[a-z]+:\d+$/.test(String(v.key || '')) ? { key: v.key, tab: v.tab === 'props' ? 'props' : 'team' } : null; try { if (d2S) window.sessionStorage.setItem('rpD2', JSON.stringify(d2S)); else window.sessionStorage.removeItem('rpD2'); } catch { /* this page's memory only */ } }
   const d2On = () => !!(d2S && d2S.key);
+  /** (1.62 review) The second panel as the background reads see it: none while the phone layout hides it (its ⧉, the one way to close it, is
+   *  hidden too) — its game is read as any game left, every 2 minutes, not every minute. */
+  const d2Live = () => d2On() && !phoneIs;
   function d2Open(key) {
     const k = key || (glRows('').find(r => r.k !== cur.key && (r.sec === 'live' || r.sec === 'reading' || r.sec === 'next')) || glRows('').find(r => r.k !== cur.key) || {}).k || cur.key;
     if (!k) return;
@@ -27117,6 +27123,7 @@ Answer with the JSON object described by the response format.`;
   function d2Draw(force) {
     try {
       if (!d2On()) { if (d2Host) d2Unmount(); return; }
+      if (phoneIs) return; // (1.62 review: hidden by the phone layout — nothing drawn under it)
       if (!d2Host || !document.documentElement.contains(d2Host)) d2Mount();
       if (!d2Root) return;
       const h = d2Html(), sig = h.head + h.body, el = d2Root.querySelector('select[data-d2="game"]');
@@ -27578,7 +27585,7 @@ Answer with the JSON object described by the response format.`;
     gs('paths', pathMap);
   };
   function activate(hit, path) {
-    { const was = cur.key, now = `${hit.sport}:${hit.id}`; if (was && was !== now) bglLeave(was); if (was !== now && phoneNow()) view.open = true; } // (1.56: a game left with a reading is kept up to date in the background; 1.62: the phone layout opens on a game you go to — folded, it stays folded on the same one)
+    { const was = cur.key, now = `${hit.sport}:${hit.id}`; if (was && was !== now) bglLeave(was); if (was !== now && phoneNow()) { view.open = true; if (settings.open === false) { settings.open = true; saveSettings(); } } } // (1.56: a game left with a reading is kept up to date in the background; 1.62: the phone layout opens on a game you go to — folded, it stays folded on the same one; 1.62 review: opened in the settings too, which the late-news check reads)
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;

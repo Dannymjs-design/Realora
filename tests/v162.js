@@ -102,14 +102,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   g = await geo();
   check('"Always": the phone layout again', /\bph\b/.test(g.cls) && g.wrap.t === 0 && g.wrap.w === g.W, g);
   await setPhone('auto'); await sleep(300);
-  await pg.setViewport({ width: 1300, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  await pg.setViewport({ width: 1300, height: 900, isMobile: false, hasTouch: false, deviceScaleFactor: 1 }); // (a mouse: the page reloads)
+  { const t1 = Date.now(); while (!/Team picks|Wait for the drop/.test(await txt().catch(() => '')) && Date.now() - t1 < 30000) await sleep(500); }
   await sleep(900);
   g = await geo();
   check('"Automatic" on a wide window: the desktop panel', !/\bph\b/.test(g.cls) && g.wrap.w <= 420 && g.wrap.w > 300, g);
-  await pg.setViewport({ width: 420, height: 800, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  await pg.setViewport({ width: 600, height: 800, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
   await sleep(900);
   g = await geo();
-  check('…and narrowing the window takes the phone layout', /\bph\b/.test(g.cls) && g.wrap.w === g.W && g.wrap.t === 0, g);
+  check('…a narrow window with a mouse keeps the desktop panel (1.62 review)', !/\bph\b/.test(g.cls) && g.wrap.w < g.W, g);
+  await pg.setViewport({ width: 1300, height: 900, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }); // (a touch screen: the page reloads)
+  { const t1 = Date.now(); while (!/Team picks|Wait for the drop/.test(await txt().catch(() => '')) && Date.now() - t1 < 30000) await sleep(500); }
+  await sleep(900);
+  g = await geo();
+  check('…a wide touch screen (a tablet on its side): the desktop panel', !/\bph\b/.test(g.cls) && g.wrap.w <= 420, g);
+  await pg.setViewport({ width: 420, height: 800, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  await sleep(900);
+  g = await geo();
+  check('…and narrowing the touch screen takes the phone layout', /\bph\b/.test(g.cls) && g.wrap.w === g.W && g.wrap.t === 0, g);
   // folded, then reloaded on the game: it opens
   await pg.emulate(puppeteer.KnownDevices['iPhone 13']); // (a change to a touch screen reloads the page)
   { const t1 = Date.now(); while (!/Team picks|Wait for the drop/.test(await txt().catch(() => '')) && Date.now() - t1 < 30000) await sleep(500); }
