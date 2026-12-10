@@ -4,9 +4,11 @@
 //       both teams to score in both halves (which the plain both-teams-to-score check used to take for itself)
 //   [2] nhl "Hits (own line)" / "Over 0.5" at 20:00 of the 1st: his row there, its counts blank — nothing played yet, so 0
 //   [3] nhl "Anytime Goal Scorer" / "Under Anytime Goal Scorer": a to-score prop with no number is 0.5 (tracker, tidyProps, the log's why)
+//   [4] the review's findings: a side from the pick's team or "Home / Away Team"; the 1st half's stoppage time; "(90 mins)"; only the plain
+//       scorer's question is 0.5; no safer line for it
 // V1622_FILE: another copy of the script (e.g. 1.62.1's) — these checks fail there.
 const { load, check, done } = require('./_script');
-const S = load(['trackPick', 'tidyProps', 'whyNoTrack', 'cur'], { settings: { minConf: 60, apiKey: 'test' } }, { file: process.env.V1622_FILE || undefined });
+const S = load(['trackPick', 'tidyProps', 'whyNoTrack', 'fillAlts', 'cur'], { settings: { minConf: 60, apiKey: 'test' } }, { file: process.env.V1622_FILE || undefined });
 const T = (market, pick, team = 'game', more = {}) => ({ market, pick, confidence: 70, team, counts: 'score', reason: 'r', against: 'a', ...more });
 const tp = (...a) => { try { return S.trackPick(...a); } catch (e) { return { err: String(e && e.message || e) }; } };
 
@@ -70,4 +72,26 @@ S.tidyProps(pred);
 check('[3] tidyProps: an anytime scorer with no number gets 0.5 — never the first scorer, a number of its own, or 2+', pred.player_props[0].line === '0.5' && pred.player_props[1].line === 'First Goal Scorer' && pred.player_props[2].line === '1.5' && pred.player_props[3].line === 'To score 2+ goals', pred.player_props.map(p => p.line));
 const why = S.whyNoTrack(any0, true, hrec, hg(14), box2);
 check('[3] the problem log\'s why never says "no line" for it', !/no line/.test(why), why);
+// ---- [4] the review's findings
+const teamBH = gbh('Yes', 60, 2, 0, srec({ halfScore: [1, 0] }), 'Team To Score In Both Halves', 'BET');
+check('[4] a side given only by the pick\'s team ("Team To Score In Both Halves", team BET) counts BET\'s goals, never the game\'s', !!teamBH && teamBH.done !== 'won' && /^BET /.test(teamBH.txt), teamBH);
+const homeBH = gbh('Yes', 60, 2, 0, srec({ halfScore: [1, 0] }), 'Home Team To Score In Both Halves');
+check('[4] "Home Team To Score In Both Halves" is the home side\'s', !!homeBH && homeBH.done !== 'won' && /^BET /.test(homeBH.txt), homeBH);
+const anyTeam = gbh('Yes', 60, 2, 0, srec({ halfScore: [1, 0] }), 'Team To Score In Both Halves');
+check('[4] …and a "team" with no side to read is left alone', !anyTeam || !/both halves/.test(anyTeam.txt || ''), anyTeam);
+const stop = tp(T('Goals In Both Halves', 'Yes'), false, srec({ halfScore: [0, 0], atHalf: true }), sg(47, 1, 0, { period: 1 }), null);
+check('[4] a goal in the 1st half\'s stoppage time (47\', period 1) after a half score of 0-0 was saved at 45\': "Yes" not lost', !!stop && stop.done !== 'lost' && /scored/.test(stop.txt), stop);
+const stop0 = tp(T('Goals In Both Halves', 'Yes'), false, srec(), sg(46, 0, 0, { period: 1 }), null);
+check('[4] at 46\' of the 1st half, 0-0: still open (a goal can still come before the break)', !!stop0 && !stop0.done && stop0.p > 0, stop0);
+const min90 = gbh('No', 38, 0, 0, srec(), 'Goals in both halves (90 mins)');
+check('[4] "(90 mins)" is the same question', !!min90 && Math.abs(min90.p - no38.p) < 1e-9, min90);
+const pz = { player_props: [
+  { market: 'Anytime Goal Scorer', line: 'Anytime Goal Scorer', pick: 'under' }, { market: 'Anytime Touchdown Scorer', line: '', pick: 'over' }, { market: 'Anytime Goalscorer (own line)', line: 'Yes', pick: 'over' },
+  { market: 'To score 20 or more points', line: '' }, { market: 'To Score Over 20.5 Points', line: '' }, { market: 'To score twice', line: '' }, { market: 'To score a header', line: '' },
+  { market: 'Player to score or assist', line: '' }, { market: 'To score and team to win', line: '' }, { market: 'To score in both halves', line: '' }, { market: 'Anytime Power Play Goal', line: '' }, { market: 'Not to score', line: '' }] };
+S.tidyProps(pz);
+check('[4] only the plain question is an anytime scorer: 0.5 for the first three, none for "20 or more points", "twice", "a header", "or assist", "and team to win", "both halves", "power play", "not to score"', pz.player_props.slice(0, 3).every(x => x.line === '0.5' && x.any_scorer) && pz.player_props.slice(3).every(x => x.line !== '0.5' && !x.any_scorer), pz.player_props.map(x => x.line));
+const fa = { player_props: [{ player: 'Mark Stone', market: 'Anytime Goal Scorer', line: 'Anytime Goal Scorer', pick: 'under', projection: 0.4, range_low: 0, range_high: 1.5, confidence: 55, reason: 'r' }], team_picks: [] };
+S.tidyProps(fa); S.fillAlts(fa, 'nhl', 'VGK @ MTL', 60);
+check('[4] an anytime scorer gets no safer line ("Under 1.5" is two goals — another bet)', !fa.player_props[0].alt_line, fa.player_props[0]);
 done();
