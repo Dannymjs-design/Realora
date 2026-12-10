@@ -27,7 +27,7 @@ const odd = h => /NaN|undefined|\[object|Infinity/.test(String(h));
 const tap = (X, act, data = {}) => X.onClick({ target: { closest: () => ({ dataset: { act, ...data }, closest: () => null, getAttribute: k => data[k] ?? null }) } });
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
 const fn = (X, n) => (typeof X[n] === 'function' ? X[n] : null);
-const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
+const tilesOf = h => String(h).replace(/<div class="gtot">[\s\S]*?<\/div>/g, '').split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
 
 (async () => {
   // ── 1. the score at the end of a part, by the rows' place ──────────────────────────────────────────────────────────────────────

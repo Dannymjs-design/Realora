@@ -1,0 +1,125 @@
+// 1.63 — the user's list after 1.62.2:
+//   [1] "there should always be a total points, goals whatever sport there is in a tile with the regular on track for and time left":
+//       the Total tile carries the game's whole total always — projected before the game, on track for and the time left in play, the final
+//   [2] "it was telling me to wait for drop then if the game got worse than expected the supposed edge line drops further which is good if i
+//       didn't take it but bad if i did take the first wait for it drop line": ☆ I took … on a waiting total in play; while you hold a line
+//       of that total its row names no other line to wait for and says how yours stands
+//   [4] "can we get a high low avg on the live projection?": every live number keeps the highest, the lowest and the average it has been
+//       on track for (pjhist), shown beside its "on track for"
+// The fixtures are made up.   Run: node tests/v163_unit.js   (V163_FILE = an older copy runs it on one)
+'use strict';
+const { load: load0 } = require('./_script');
+const FILE = process.env.V163_FILE || undefined;
+const L = (names, store = {}, o = {}) => load0(names, store, { file: FILE, ...o });
+const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const rowsOf = h => String(h).split('<div class="wrow">').slice(1).map(x => strip(x.replace(/<\/div>\s*<\/div>.*$/, '')));
+let n = 0, bad = 0;
+const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`.slice(0, 1200)); };
+const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn(); } catch (e) { check(`${name}: ran`, false, String(e && e.stack || e).slice(0, 600)); return null; } };
+const opt = name => { try { return L([name], {})[name]; } catch { return undefined; } };
+
+const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'scalpHtml', 'liveOf', 'isLive', 'playedOut', 'mbLoad', 'mbHtml', 'dropTake', 'dropHeld', 'gameTotHtml', 'pjSee', 'pjOf', 'pjTxt', 'liveNumsHtml'];
+const mk = (store = { settings: { minConf: 60, learn: true } }) => {
+  let X; try { X = L(NAMES, store); } catch (e) { X = null; }
+  if (!X) return null;
+  const F = require('./_sgp_fx')(X, 60);
+  const show = (fl, opts = {}) => { const pre = F.moment(F.FX.soccer(), null), m = F.moment(F.FX.soccer(), fl); X.tagBets(pre.pred, pre.rec.names, pre.sport);
+    const rec = { ...pre.rec, at: 1700000000000, kind: 'pre' }; F.lend(X, m);
+    if (opts.score) Object.assign(m.game, opts.score);
+    Object.assign(X.cur, { data: rec, preds: { pre: rec }, game: m.game, sport: m.sport, key: `${m.sport}:7` });
+    const h = X.scalpHtml(rec); return { rows: rowsOf(h), html: h, rec, game: m.game, m }; };
+  return { X, F, show, store };
+};
+const row = (rows, re) => rows.find(r => re.test(r)) || '';
+const btns = h => [...String(h).matchAll(/data-act="dropTake" data-id="([^"]*)" data-l="([^"]*)"/g)].map(m => ({ id: m[1].replace(/&#39;/g, "'").replace(/&amp;/g, '&'), l: m[2] }));
+
+part('[2] ☆ I took … on a waiting total: held, no other line named while you hold it, taken off again', () => {
+  const T = mk(); check('[2] the script has dropTake / dropHeld', !!(T && T.X.dropTake && T.X.dropHeld)); if (!T || !T.X.dropTake) return;
+  const { X, show, store } = T;
+  const a = show(0.7), ua = row(a.rows, /Total Goals Under 3\.5/), bs = btns(a.html).filter(b => /^Under 4\.5$/.test(b.l));
+  check('[2] at 0-0 with 63 minutes left the row names Under 4.5 — and offers "☆ I took Under 4.5"', /85%\+ at Under 4\.5 or higher/.test(ua) && /I took Under 4\.5/.test(ua) && bs.length === 1, ua);
+  check('[2] the tap keeps it as one of your bets', X.dropTake(bs[0].id, 'Under 4.5', '') === true);
+  const M = store['mine:soccer:7'], e = M && M.l && M.l[0];
+  check('[2] …stored with the game\'s bets: the line, its chance then, the score then — no stake, no price', !!e && /^W:/.test(e.ref) && /Under 4\.5/.test(e.x) && Number.isFinite(e.c) && e.sc === '0-0' && !/odds|price|stake/i.test(JSON.stringify(M)), M);
+  const b = show(0.4), ub = row(b.rows, /Total Goals Under 3\.5/);
+  check('[2] later at 1-1 the 85% line has moved to Under 5.5 — but the row names no other line: it says yours, its chance then and now', /Yours: [^—]*Under 4\.5/.test(ub) && /% when you took it at 0-0/.test(ub) && /% now/.test(ub) && !/85%\+ at Under 5\.5/.test(ub) && !/First named here/.test(ub) && !/I took/.test(ub), ub);
+  check('[2] …and "Your bets on this game" lists it with how it stands', /Under 4\.5/.test(strip(X.mbHtml())), strip(X.mbHtml()));
+  const wref = (String(b.html).match(/data-act="dropTake" data-w="([^"]*)"/) || [])[1];
+  check('[2] "take it off" undoes it — the row names the line to wait for again', !!wref && X.dropTake('', '', wref.replace(/&amp;/g, '&')) === true && /85%\+ at Under 5\.5 or higher/.test(row(show(0.4).rows, /Total Goals Under 3\.5/)), wref);
+  check('[2] …and nothing is left in your bets', !store['mine:soccer:7'] || !(store['mine:soccer:7'].l || []).length, store['mine:soccer:7']);
+  const c = show(0.4), bc = btns(c.html).filter(x => /^Under 5\.5$/.test(x.l));
+  X.dropTake(bc[0] && bc[0].id, 'Under 5.5', ''); X.dropTake(bc[0] && bc[0].id, 'Under 5.5', '');
+  check('[2] one line held a total: a second tap keeps one', (store['mine:soccer:7'].l || []).length === 1, store['mine:soccer:7']);
+  check('[2] a line not offered is never kept', X.dropTake('nope', 'Under 9.5', '') === false && X.dropTake(bc[0].id, 'Over lots', '') === false);
+  const pre = mk(); const p0 = pre.F.moment(pre.F.FX.soccer(), null); pre.X.tagBets(p0.pred, p0.rec.names, 'soccer'); const r0 = { ...p0.rec, at: 1700000000000, kind: 'pre' };
+  Object.assign(pre.X.cur, { data: r0, preds: { pre: r0 }, game: null, sport: 'soccer', key: 'soccer:7' });
+  check('[2] before the game there is nothing to take (the drop is an in-play thing)', !btns(pre.X.scalpHtml(r0)).length);
+});
+
+part('[4] the live projection\'s high, low and average', () => {
+  const store = {}, X = (() => { try { return L(['pjSee', 'pjOf', 'pjTxt', 'cur', 'liveNumsHtml'], store); } catch { return null; } })();
+  check('[4] the script has pjSee / pjOf', !!(X && X.pjSee)); if (!X || !X.pjSee) return;
+  Object.assign(X.cur, { key: 'nba:9', game: { status: 'inprogress', period: 2, timeRemainingMinutes: 5, awayTeamScore: 50, homeTeamScore: 48 } });
+  const N = (have, more, extra = {}) => ({ wk: 'nba:9|w|T|total|score|game', have, more, kind: 'count', secs: 1500, tot: 2880, ticks: true, haveTxt: 'h', needTxt: 'n', ...extra });
+  const t0 = 1.8e12;
+  X.pjSee(N(98, 122), t0); X.pjSee(N(98, 140), t0 + 5000); X.pjSee(N(100, 130), t0 + 25000);
+  check('[4] two looks (the one 5 s after the first is skipped — every 20 s at most): nothing shown yet', X.pjOf(N(0, 0)) === null && X.pjTxt(N(0, 0)) === '', X.pjOf(N(0, 0)));
+  X.pjSee(N(104, 106), t0 + 50000);
+  const h = X.pjOf(N(0, 0));
+  check('[4] three looks: high 230, low 210, average 220', !!h && h.hi === 230 && h.lo === 210 && Math.abs(h.avg - 220) < 1e-9 && h.n === 3, h);
+  check('[4] …said as "high 230.0 · low 210.0 · avg 220.0"', X.pjTxt(N(0, 0)) === 'high 230.0 · low 210.0 · avg 220.0', X.pjTxt(N(0, 0)));
+  const html = strip(X.liveNumsHtml(N(104, 106, { line: 215.5, dir: 'over' })));
+  check('[4] beside the card\'s "on track for"', /on track for 210\.000 · high 230\.0 · low 210\.0 · avg 220\.0/.test(html), html);
+  check('[4] …and on a tile', /left high 230\.0 · low 210\.0 · avg 220\.0/.test(strip(X.liveNumsHtml(N(104, 106), true))), strip(X.liveNumsHtml(N(104, 106), true)));
+  check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
+  const M = (have, more, who) => ({ wk: 'nba:9|w|T|spread|score|game', have, more, kind: 'margin', who, secs: 1500 });
+  X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS'), t0 + 21000); X.pjSee(M(5, 3, 'BOS'), t0 + 42000); X.pjSee(M(-2, -4, 'NYK'), t0 + 63000);
+  check('[4] a margin by whose it is: "BOS high +8.0 · low +2.0 · avg +5.3"', X.pjTxt(M(0, 0, 'BOS')) === 'BOS high +8.0 · low +2.0 · avg +5.3' && X.pjOf(M(0, 0, 'NYK')) === null, X.pjTxt(M(0, 0, 'BOS')));
+  Object.assign(X.cur, { game: { status: 'closed', period: 4, awayTeamScore: 110, homeTeamScore: 100 } });
+  const before = JSON.stringify(X.pjOf(N(0, 0))); X.pjSee(N(110, 300), t0 + 90000);
+  check('[4] nothing is added once the game is over', JSON.stringify(X.pjOf(N(0, 0))) === before);
+});
+
+part('[1] the game\'s whole total on the Total tile, always', () => {
+  const T = mk(); check('[1] the script has gameTotHtml', !!(T && T.X.gameTotHtml)); if (!T || !T.X.gameTotHtml) return;
+  const { X, F } = T;
+  const pre = F.moment(F.FX.soccer(), null); const rec = { ...pre.rec, at: 1700000000000, kind: 'pre' };
+  Object.assign(X.cur, { data: rec, preds: { pre: rec }, game: null, sport: 'soccer', key: 'soccer:7' });
+  const P = +rec.pred.projected_points.away + +rec.pred.projected_points.home, a = strip(X.gameTotHtml(rec));
+  check('[1] before the game: "Game goals: projected …" (the reading\'s total)', /^Game goals: projected \d+\.\d$/.test(a) && Math.abs(parseFloat(a.split('projected ')[1]) - P) < 0.051, a);
+  const m = F.moment(F.FX.soccer(), 0.4); F.lend(X, m); Object.assign(X.cur, { game: m.game });
+  const b = strip(X.gameTotHtml(rec));
+  check('[1] in play: on track for, and the time left (ticking as the cards\')', /^Game goals: on track for \d+\.\d{3} \d+:\d{2}(\.\d)? left$/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)), b);
+  const g = { ...m.game, status: 'closed', period: 2, awayTeamScore: 2, homeTeamScore: 1 }; Object.assign(X.cur, { game: g });
+  const c = strip(X.gameTotHtml(rec));
+  check('[1] after the final: the final and what was projected', /^Game goals: 3 final · projected \d+\.\d$/.test(c), c);
+  const nba = { ...rec, sport: 'nba', pred: { ...rec.pred, projected_points: { away: 112.4, home: 108.1 } } };
+  Object.assign(X.cur, { game: null, sport: 'nba' });
+  check('[1] the word is the sport\'s: points', /^Game points: projected 220\.5$/.test(strip(X.gameTotHtml(nba))), strip(X.gameTotHtml(nba)));
+  Object.assign(X.cur, { sport: 'tennis' });
+  check('[1] not for one-on-one sports or golf', X.gameTotHtml({ ...rec, sport: 'tennis' }) === '' && X.gameTotHtml({ ...rec, sport: 'golf' }) === '');
+});
+
+part('[3] the games list: what its test found', () => {
+  const now = Date.now(), H = 3600e3, g = (sport, id, st) => ({ key: `${sport}:${id}`, sport, id, label: `${sport} ${id}`, start: now + st });
+  const mkL = (auto, more = {}) => L(['multiNext', 'multiGames', 'multiAll', 'cur', 'view'], { settings: { minConf: 60, apiKey: 'sk-ant-x', dailyBudget: 50, auto }, ...more,
+    multi: { v: 1, sets: [{ id: 'm1', made: now, games: [g('nba', 1, 2 * H), g('nba', 2, 3 * H)] }, { id: 'old', made: now - 9 * 864e5, games: [g('nhl', 5, -4 * 864e5)] }] }, 'pred:nba:2': { pred: { team_picks: [] }, at: now, kind: 'pre' } });
+  const X = mkL(false); Object.assign(X.cur, { key: 'nba:1', offPage: false, phase: 'ready', data: null }); Object.assign(X.view, { multi: null, pick: null, open: false });
+  const nx = X.multiNext();
+  check('[3] on a listed game\'s own page with automatic readings off (nothing read for it): the list reads it — it used to wait until the game had started', !!nx && `${nx.sport}:${nx.id}` === 'nba:1', nx);
+  const Y = mkL(true); Object.assign(Y.cur, { key: 'nba:1', offPage: false, phase: 'ready', data: null }); Object.assign(Y.view, { multi: null, pick: null, open: true });
+  check('[3] …with automatic readings on, the game on screen is still the panel\'s to read (never paid twice)', !Y.multiNext(), Y.multiNext());
+  check('[3] a list whose games started more than 3 days ago is gone when read, not only when another is written', X.multiAll().map(s => s.id).join() === 'm1', X.multiAll().map(s => s.id));
+  try {
+    const NM = ['sgpPlayerOf','sgpBuild','sgpRow','sgpLeg','sgpSim','sgpCombo','sgpLines','tagBets','genLines','genPred','supportOf','trackPick','cur','fracLeftRaw','goalCurve','betRelation','againstRel','multiBuild','multiLegs','multiSim','settleOf','sorted','lineBar','totRow','settings','betOf','multiBuilt'];
+    const Z = L(NM, { settings: { minConf: 60, learn: true, totalsHigh: true } }), fx = require('./_sgp_fx')(Z, 60), deep = x => JSON.parse(JSON.stringify(x));
+    const rd = (sp, at) => { const f = fx.FX[sp](), m = fx.moment(f), b = fx.build(Z, m, { at, T: 60 }); return { ...deep(b.saved), sport: sp, kind: 'pre', bar: 60 }; };
+    const games = ['nba', 'soccer'].map((sp, i) => ({ key: `${sp}:${i}`, sport: sp, id: i, label: sp, rec: rd(sp, 1700000000000 + i) }));
+    const a = Z.multiBuilt({ id: 'm1' }, games, 60); Z.settings.totalsHigh = false;
+    const b = Z.multiBuilt({ id: 'm1' }, games, 60), fresh = Z.multiBuild(games, 60);
+    check('[3] ⚙ "Totals need 85%" switched: the list\'s lines follow at once (it kept the old ones until a reading changed)', a !== b && b.singles.length === fresh.singles.length, [a.singles.length, b.singles.length, fresh.singles.length]);
+  } catch (e) { check('[3] the combos memo: ran', false, String(e && e.stack || e).slice(0, 400)); }
+});
+
+console.log(`\n${n} checks, ${bad} wrong`);
+process.exit(bad ? 1 : 0);

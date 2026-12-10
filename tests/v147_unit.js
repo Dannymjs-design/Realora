@@ -191,7 +191,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     const mk = (file = null) => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } }, file ? { file } : {});
     const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
     const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
-    const tilesOf = h => String(h).split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
+    const tilesOf = h => String(h).replace(/<div class="gtot">[\s\S]*?<\/div>/g, '').split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
     const cardPct = (h, line) => { const m = new RegExp(`<b>${line.replace(/[+.]/g, c => `\\${c}`)}</b></span><span class="conf lpct[^"]*"[^>]*>(\\d+)%`).exec(h); return m ? +m[1] : null; };
     // FUL @ TOT, read at 1-1 at half time (the reading's Winner "FUL or Draw 66%", Spread "TOT +1.5 84%", Total "Under 3.5 75%")
     const scene = (X, aw, hm, min, o = {}) => {
