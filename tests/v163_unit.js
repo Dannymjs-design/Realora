@@ -151,5 +151,19 @@ part('[5] the review\'s findings', () => {
   check('[5] two tabs on two games: saving keeps the other tab\'s game', !!(st4.pjhist && st4.pjhist['nba:2'] && st4.pjhist['nba:1']), Object.keys(st4.pjhist || {}));
 });
 
+part('[6] the games list in the browser: a reload, one game failing, Try again', () => {
+  const now = Date.now(), mkM = bg => { const X = L(['multiMay', 'cur', 'view', 'TAB_ID'], { settings: { auto: true }, bgRead: bg }); Object.assign(X.cur, { key: null, phase: 'idle' }); return X; };
+  const A = mkM({ 'nba:1': { st: 'reading', by: 'gone1234', at: now - 4 * 60000, src: 'pick' } });
+  check('[6] a page reloaded mid-reading: its mark, no longer renewed, is over after the lease (3 minutes) — it held the list 10', A.multiMay('nba', 1) === true);
+  const A2 = mkM({ 'nba:1': { st: 'reading', by: 'other123', at: now - 60000, src: 'pick' } });
+  check('[6] …a mark renewed a minute ago is another tab still reading it — left alone', A2.multiMay('nba', 1) === false);
+  const B = mkM({ 'nba:2': { st: 'failed', why: 'real', n: 1, by: 'x', at: now - 30000 } }), B2 = mkM({ 'nba:2': { st: 'failed', why: 'real', n: 1, by: 'x', at: now - 4 * 60000 } });
+  check('[6] a list game Real failed waits 3 minutes on its own (it was taken first again, the soonest, behind a pause that held every game)', B.multiMay('nba', 2) === false && B2.multiMay('nba', 2) === true);
+  const src = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+  check('[6] one list game Real failed sets no pause for the whole list', /if \(st === 'failed' && !\(src === 'pick' && why === 'real'\)\) bgBackOff\(why\)/.test(src));
+  check('[6] Try again clears the pause a failure set (it did nothing while it ran)', /a === 'multiRetry'[^\n]*gs\('bgBackoff', null\)/.test(src));
+  check('[6] a page going away takes its reading marks and its lease with it', /addEventListener\('pagehide', \(\) => \{ try \{ const B = bgReadAll\(\)[^\n]*bgLeaseFree\(\)/.test(src));
+});
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exit(bad ? 1 : 0);

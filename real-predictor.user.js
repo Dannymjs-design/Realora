@@ -25464,7 +25464,8 @@ Answer with the JSON object described by the response format.`;
   // replaces it — a new TAB_ID — would take its own dead mark for another tab's and wait it out. Back from the back-forward cache, its
   // readings still under way are marked again.
   try {
-    window.addEventListener('pagehide', () => { try { const m = fgMarks(); let n = 0; for (const k of Object.keys(m)) if (m[k] && m[k].by === TAB_ID) { delete m[k]; n++; } if (n) gs('fgReading', Object.keys(m).length ? m : null); } catch { /* they age out (BG_LEASE) */ } });
+    window.addEventListener('pagehide', () => { try { const B = bgReadAll(); let nb = 0; for (const k of Object.keys(B)) { const x = B[k]; if (x && x.by === TAB_ID && x.st === 'reading') { if (x.pf && x.pfPrev) B[k] = x.pfPrev; else delete B[k]; nb++; } } if (nb) gs('bgRead', B); bgLeaseFree(); } catch { /* they age out (BG_LEASE) */ } // (1.63: a reload mid-list — the new page waited out the dead one's marks 10 minutes)
+      try { const m = fgMarks(); let n = 0; for (const k of Object.keys(m)) if (m[k] && m[k].by === TAB_ID) { delete m[k]; n++; } if (n) gs('fgReading', Object.keys(m).length ? m : null); } catch { /* they age out (BG_LEASE) */ } });
     window.addEventListener('pageshow', e => { try { if (e && e.persisted) for (const [k, x] of fgRuns) if (x.run && !x.run.ctl.signal.aborted) fgMark(k, x.run.my); } catch { /* the minute's renewal marks them */ } });
   } catch { /* they age out (BG_LEASE) */ }
   /** This tab reads for the game on screen: a reading of it under way (its run in flight, the phase busy) or a live check. (1.28 review: the
@@ -25996,7 +25997,7 @@ Answer with the JSON object described by the response format.`;
         if (again) { const q = src === 'left' ? BGQ.left : src === 'together' ? BGQ.queue : null; if (q && !q.some(j => j.key === key)) q.unshift(job); }
       } else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0 });
       if (held) spendHold(BG_HOLD(), 0);
-      if (st === 'failed') bgBackOff(why);
+      if (st === 'failed' && !(src === 'pick' && why === 'real')) bgBackOff(why); // (1.63: one list game Real failed waits on its own — multiMay — the list's other games go on; it held them all 5–15 minutes)
       if (BGQ.run === r) BGQ.run = null;
       if (src === 'pick' && cur.key === key && cur.phase === 'ready' && ui && view.open && !view.settings && !view.record && !view.diag) render(); // (1.33 review: the panel of the game no longer says the list reads it)
       bgLeaseFree();
@@ -27427,14 +27428,15 @@ Answer with the JSON object described by the response format.`;
    *  had started) The game on screen is the list's to read when the panel will not read it by itself: automatic readings off, no reading
    *  of it shown, nothing under way. */
   const multiHereFree = key => cur.key === key && settings.auto === false && !cur.data && cur.phase !== 'busy';
+  const MULTI_REAL_WAIT = 3 * 60000; // (1.63: a list game Real failed is tried again after this — alone: the others are not held)
   function multiMay(sport, id) {
     const key = `${sport}:${id}`;
     if ((BGQ.run && BGQ.run.key === key) || hasSlot(cacheKey(sport, id)) || fgMarked(key) || (cur.key === key && (cur.phase === 'busy' || (!cur.offPage && !view.multi && !view.pick && !multiHereFree(key))))) return false; // (1.33 review: the game the panel shows is the panel's — Predict reads it, never paid twice; 1.63: unless the panel won't — automatic readings off and nothing read for it)
     let r = bgReadAll()[key];
     if (r && r.pf && r.by === TAB_ID) r = r.pfPrev || null; // (1.56 review: this tab's own read-ahead of it — still the list's next game)
     if (!r) return true;
-    if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2;
-    if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > 10 * 60000;
+    if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= MULTI_REAL_WAIT;
+    if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > BG_LEASE; // (1.63: renewed every minute while it runs — a page gone stops renewing it; the 10 minutes held a reloaded list that long)
     if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
     return false;
   }
@@ -27728,7 +27730,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'multiStop') { multiStop(view.multi); render(); return true; }
     if (a === 'multiResume') { multiResume(view.multi); render(); return true; }
     if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; } multiStop(id); multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = null; render(); return true; }
-    if (a === 'multiRetry') { const k = el.dataset.k, b = bgReadAll()[k]; if (b && b.st === 'failed') bgPut(k, null); bgKick(); render(); return true; }
+    if (a === 'multiRetry') { const k = el.dataset.k, b = bgReadAll()[k]; if (b && b.st === 'failed') bgPut(k, null); gs('bgBackoff', null); bgKick(); render(); return true; } // (1.63: Try again is now — the pause a failure set waited it out)
     if (a === 'multiAlt') { view.multiAlt = !view.multiAlt; render(); return true; } // (1.53: the alt lines' fold)
     if (a === 'multiCopy') {
       const s = multiGet(view.multi); if (!s) return true;
