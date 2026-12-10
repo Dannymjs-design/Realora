@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.62.0
+// @version      1.62.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -20527,6 +20527,8 @@ Answer with the JSON object described by the response format.`;
    *  the body's "The score has moved since this reading was made" and the head title's "read at 1-1: …" use this one test. */
   const movedSince = (r, g0 = cur.game) => { const was = r?.live || (g0 && isLive(g0) ? { away: 0, home: 0 } : null); return g0 && isLive(g0) && was && (+was.away !== +(g0.awayTeamScore || 0) || +was.home !== +(g0.homeTeamScore || 0)) ? was : null; };
   function headHtml() {
+    if (phoneHomeNow()) { let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.62.1: the button on a page with no game)
+      return `<span class="dot ${canRead() ? 'done' : 'off'}"></span><b>Real Predictor</b><span class="sp"></span>${slN || view.slip ? `<button class="pin slipc${view.slip ? ' on' : ''}" data-act="slipHead">Slip${slN ? ` ${slN}` : ''}</button>` : ''}<button class="pin${view.pick || view.multi ? ' on' : ''}" data-act="pickHead" title="Pick games to read">🎯</button><span class="dim">${view.open ? '▾' : '▸'}</span>`; }
     const dotCls = cur.phase === 'busy' ? 'busy' : cur.phase === 'error' ? 'err' : cur.phase === 'done' ? (pausedFor() > 0 || staleFor() > 0 ? 'paused' : 'done') : 'off';
     let title = 'Real Predictor';
     const p = cur.data?.pred;
@@ -23842,6 +23844,7 @@ Answer with the JSON object described by the response format.`;
     if (view.multi) { ui.body.innerHTML = multiHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos)
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); ui.body.scrollTop = scroll; return; }
+    if (phoneHomeNow()) { ui.body.innerHTML = phoneHomeHtml(); footTop(); return; } // (1.62.1: the phone's button opened on a page with no game)
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
     // (1.47 review) a slide or play-in under way is never cut short or restarted by a re-draw that changes nothing you asked for (the live
@@ -23906,7 +23909,7 @@ Answer with the JSON object described by the response format.`;
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
     if (a && /^(pick|multi)/.test(a) && pickAct(a, t)) return;
     else if (a === 'settings') { view.settings = true; render(); }
-    else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && keyAny()) { cur.phase = 'ready'; run(true); } render(); }
+    else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && keyAny() && !cur.offPage) { cur.phase = 'ready'; run(true); } render(); } // (1.62.1 review: never from a page with no game)
     else if (a === 'refresh') run(true);
     else if (a === 'cancelRead') cancelRead();
     else if (a === 'workOpen') { if (curRun) view.workOpen = curRun.my; render(); } // (1.34: the quiet update's chip — its whole line, for this run)
@@ -23990,7 +23993,7 @@ Answer with the JSON object described by the response format.`;
     settings[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'number' ? +e.target.value : e.target.value.trim();
     saveSettings();
     if (k === 'cheap') { bglKick(); d2Draw(true); } // (1.56)
-    if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once)
+    if (k === 'phone') { phoneApply(); fitBody(); } // (1.62: the phone layout, at once — 1.62.1: the button alone goes with it at the page's next look, once ⚙ is shut)
     if (k === 'kalshiClock' && settings.kalshiClock !== true) kalshiStop(); // (1.29.2: off — nothing more asked, nothing of Kalshi's kept, at once)
     if (/^(auto|together|learn|learnAuto|learnPerDay|dailyBudget|deep)$/.test(k)) bgKick(); // (1.28: the background reader looks again — on, or stops what it no longer may do)
   }
@@ -26327,12 +26330,36 @@ Answer with the JSON object described by the response format.`;
     try { const tw = trayRoot && typeof trayRoot.querySelector === 'function' ? trayRoot.querySelector('.tw') : null; if (!tw || !tw.classList) return;
       tw.classList.toggle('ph', phoneIs); tw.classList.toggle('phh', phoneIs && !!view.open && !!(host && document.documentElement.contains(host))); } catch { /* the tray as it was */ }
   }
+  /* (1.62.1) The button on every Real page (the user, on 1.62, sent a recording: Real's home page with no panel — "yes add the button"):
+   * on a phone, a page with no game to show (no game open, none read before, or one left with no reading) keeps the panel folded to its
+   * head in the corner — "Real Predictor", its dot green once Real's sign-in is heard — instead of nothing; tapped, it says how to get a
+   * reading and holds ⚙ (the API key), 📈, 🔧, 🎯 and the games you read. Folded each time it comes on; a game you open takes over. On a
+   * wide screen nothing changes: no game, no panel. No request, no reading. */
+  let phoneHomeOn = false;
+  /** (1.62.1 review) The button's own head and body only while there is still nothing to show: a reading of the game left that lands
+   *  meanwhile (another tab's, the background reader's, the grading's, the results notice's "open"), a reading under way or the "can't tell
+   *  which game" notice is drawn as before 1.62.1. */
+  const phoneHomeNow = () => phoneHomeOn && !cur.data && cur.phase !== 'busy' && !(cur.unseen && cur.unseen.path === location.pathname);
+  function phoneHome() {
+    if (!phoneNow() || typeof document === 'undefined' || !document.body) { if (phoneHomeOn && view.settings) return true; if (phoneHomeOn) { phoneHomeOn = false; unmount(); } return false; } // (⚙ set to Never here: kept until ⚙ is shut)
+    const was = phoneHomeOn, on = !!(host && document.documentElement.contains(host));
+    if (cur.phase === 'nokey' && cur.offPage) cur.phase = 'idle'; // (1.62.1 review: a key typed in from the button never reads the game left — it reads when a game is opened)
+    if (!was) { phoneHomeOn = true; view.open = false; view.settings = view.record = view.diag = false; view.board = null; view.pick = view.multi = null; view.slip = false; }
+    if (!on) mount();
+    if (!was || !on) render();
+    return true;
+  }
+  function phoneHomeHtml() {
+    const sign = canRead() ? '' : `<div class="msg dim small">Real hasn't signed this page in yet — sign in to Real in this browser (the panel reads Real only through its sign-in).</div>`;
+    return `<div class="msg">Open a game on Real — tap one of its games — and its reading shows here, on the whole screen.</div>${keyAny() ? '' : `<div class="msg dim small">First, your Claude API key: ⚙.</div>`}${sign}`
+      + `<div class="foot"><span class="sp"></span><button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
+  }
   /** A phone turned, or a window made narrow or wide: the layout follows (drawn again only when it changes). */
   function phoneWatch() {
     if (phoneWatchOn || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     phoneWatchOn = true;
     let t = 0;
-    const look = () => { clearTimeout(t); t = setTimeout(() => { try { if (phoneNow() === phoneIs) return; phoneApply(); if (host && document.documentElement.contains(host)) render(); } catch { /* at the next draw */ } }, 150); };
+    const look = () => { clearTimeout(t); t = setTimeout(() => { try { if (phoneNow() === phoneIs) return; phoneApply(); if (phoneHomeOn && !phoneIs && !view.settings) { phoneHomeOn = false; unmount(); return; } if (host && document.documentElement.contains(host)) render(); } catch { /* at the next draw */ } }, 150); };
     try { window.addEventListener('resize', look, { passive: true }); window.addEventListener('orientationchange', look, { passive: true }); } catch { /* the next draw */ }
   }
   const winWH = () => [(typeof window !== 'undefined' && +window.innerWidth) || 1280, (typeof window !== 'undefined' && +window.innerHeight) || 800];
@@ -27585,8 +27612,9 @@ Answer with the JSON object described by the response format.`;
     gs('paths', pathMap);
   };
   function activate(hit, path) {
-    { const was = cur.key, now = `${hit.sport}:${hit.id}`; if (was && was !== now) bglLeave(was); if (was !== now && phoneNow()) { view.open = true; if (settings.open === false) { settings.open = true; saveSettings(); } } } // (1.56: a game left with a reading is kept up to date in the background; 1.62: the phone layout opens on a game you go to — folded, it stays folded on the same one; 1.62 review: opened in the settings too, which the late-news check reads)
+    { const was = cur.key, now = `${hit.sport}:${hit.id}`; if (was && was !== now) bglLeave(was); if ((was !== now || phoneHomeOn) && phoneNow()) { view.open = true; if (settings.open === false) { settings.open = true; saveSettings(); } } } // (1.56: a game left with a reading is kept up to date in the background; 1.62: the phone layout opens on a game you go to — folded, it stays folded on the same one; 1.62 review: opened in the settings too, which the late-news check reads)
     signedOutAt = 0; cur.waitSign = false; // a pause belongs to the game it happened on
+    phoneHomeOn = false; // (1.62.1: a game, no longer the button alone)
     cur.gameAt = 0; cur.key = `${hit.sport}:${hit.id}`; cur.gameId = hit.id; cur.sport = hit.sport; cur.path = path; cur.offPage = false;
     cur.watch = { id: hit.id, sport: hit.sport }; cur.game = null; cur.preds = emptyPreds(); cur.liveBox = cur.livePeriods = cur.liveTeamBox = cur.liveInjuries = null; cur.finalBoxFor = null; cur.boxAt = 0;
     cur.data = null; cur.phase = 'idle'; view.settings = false; view.record = false; view.diag = false; view.board = false; view.pick = null; view.multi = null; view.slip = false; view.which = whichMem.get(cur.key) || null; view.userTab = false; view.tab = 'team'; view.riskOpen.clear(); view.plOpen.clear(); view.plShut = null; view.plAuto = null; view.genAll.clear(); view.lmode = null; view.lbAll.clear(); view.slotsOpen = false; view.workOpen = null; view.sameOpen.clear(); if (view.glOpen) { view.glOpen = false; glSig = ''; } // (1.51 — the user: the games list folds by itself once another game is chosen)
@@ -27611,20 +27639,23 @@ Answer with the JSON object described by the response format.`;
   }
   /** Pinned and not on a game page: keep showing the last game's saved prediction (never starts a new one). */
   function showPinned() {
+    if (phoneHomeOn && !phoneNow()) return void phoneHome(); // (1.62.1: the button alone, on a screen no longer a phone's: gone)
     if (!cur.key) {
       const last = gv('lastGame', null);
-      if (!last) return;
+      if (!last) return void phoneHome(); // (1.62.1: on a phone, the button — no game read yet)
       const ck = cacheKey(last.sport, last.id);
       cur.preds = loadPreds(ck);
       view.overAtOpen = readingsOver(cur.preds); view.which = whichMem.get(`${last.sport}:${last.id}`) || null; // (1.28: a finished game: its pre-game reading first)
-      if (!showSaved()) return;
+      if (!showSaved()) return void phoneHome();
+      phoneHomeOn = false;
       cur.key = `${last.sport}:${last.id}`; cur.gameId = null; cur.sport = last.sport; cur.watch = { id: last.id, sport: last.sport }; cur.phase = 'done';
     }
     const unseenHere = !!cur.unseen && cur.unseen.path === location.pathname;
+    if (phoneHomeOn && (cur.data || cur.phase === 'busy' || unseenHere)) { phoneHomeOn = false; if (host && document.documentElement.contains(host)) render(); } // (1.62.1 review: something to show after all)
     if (cur.offPage && host && document.documentElement.contains(host)) return; // already showing — nothing changed
     cur.gameId = null; // a prediction already running carries on and shows up here when it's done
     cur.offPage = true; cur.path = null;
-    if (!cur.data && cur.phase !== 'busy' && !unseenHere) return unmount();
+    if (!cur.data && cur.phase !== 'busy' && !unseenHere) return void (phoneHome() || unmount()); // (1.62.1: on a phone the button stays)
     if (!host || !document.documentElement.contains(host)) mount();
     render();
   }
