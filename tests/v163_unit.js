@@ -18,7 +18,7 @@ const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok 
 const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn(); } catch (e) { check(`${name}: ran`, false, String(e && e.stack || e).slice(0, 600)); return null; } };
 const opt = name => { try { return L([name], {})[name]; } catch { return undefined; } };
 
-const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'scalpHtml', 'liveOf', 'isLive', 'playedOut', 'mbLoad', 'mbHtml', 'dropTake', 'dropHeld', 'gameTotHtml', 'pjSee', 'pjOf', 'pjTxt', 'liveNumsHtml'];
+const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'scalpHtml', 'liveOf', 'isLive', 'playedOut', 'mbLoad', 'mbHtml', 'dropTake', 'dropHeld', 'gameTotHtml', 'pjSee', 'pjOf', 'pjTxt', 'liveNumsHtml', 'mbBox', 'pjPersist', 'pjLoad'];
 const mk = (store = { settings: { minConf: 60, learn: true } }) => {
   let X; try { X = L(NAMES, store); } catch (e) { X = null; }
   if (!X) return null;
@@ -119,6 +119,36 @@ part('[3] the games list: what its test found', () => {
     const b = Z.multiBuilt({ id: 'm1' }, games, 60), fresh = Z.multiBuild(games, 60);
     check('[3] ⚙ "Totals need 85%" switched: the list\'s lines follow at once (it kept the old ones until a reading changed)', a !== b && b.singles.length === fresh.singles.length, [a.singles.length, b.singles.length, fresh.singles.length]);
   } catch (e) { check('[3] the combos memo: ran', false, String(e && e.stack || e).slice(0, 400)); }
+});
+
+part('[5] the review\'s findings', () => {
+  const T = mk(); if (!T || !T.X.dropTake) { check('[5] the script has dropTake', false); return; }
+  const { X, show, store } = T;
+  // a line taken off "Wait for the drop" settles once the game is over, though its reading is still saved
+  const a = show(0.7), bs = btns(a.html).filter(b => /^Under 4\.5$/.test(b.l)); X.dropTake(bs[0] && bs[0].id, 'Under 4.5', '');
+  store['pred:soccer:7'] = a.rec; X.cur.preds = { pre: a.rec };
+  const fin = { ...a.game, status: 'closed', isClosed: true, period: 2, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 };
+  let moved = null; try { moved = X.mbBox('soccer', 7, fin, null); } catch (e) { moved = String(e); }
+  const e0 = (store['mine:soccer:7'] || {}).l?.[0];
+  check('[5] a line you took settles from the final box though its reading is still saved (it waited 5 days and was let go uncounted)', moved === true && e0 && e0.res === 'won', { moved, e0 });
+  // Real's line is never offered to keep (it is never stored)
+  const T2 = mk(); const c = T2.show(0.7);
+  check('[5] "I took" offers the panel\'s own lines only — never Real\'s line, which is never stored', !/dl\.book|book/.test(String(T2.X.dropTake)) && btns(c.html).every(b => /^(Over|Under) \d/.test(b.l)), btns(c.html));
+  // high / low / avg: the newest reading's projections only
+  const T3 = mk(); const d = T3.show(0.5), X3 = T3.X, old = { ...d.rec, at: 1690000000000 }, t = (d.rec.pred.team_picks || []).find(q => /total/i.test(q.market) && !/half|team/i.test(q.market));
+  const t7 = t && { ...t, pick: 'Under 7.5', bet: null, live0: null }, ks = () => Object.keys((X3.pjLoad()['soccer:7'] || {}).k || {}).length;
+  const k0 = ks(); if (t7) X3.liveOf(t7, false, old); const k1 = ks(); if (t7) X3.liveOf(t7, false, d.rec); const k2 = ks();
+  check('[5] an earlier reading\'s projection is not put in the high / low (it is another number); the newest reading\'s is', !!t7 && k1 === k0 && k2 === k0 + 1, [k0, k1, k2]);
+  // the tile: the game total's high / low is not shown twice when the tile has its own total pick
+  const gt = X3.gameTotHtml(d.rec, true), gt2 = X3.gameTotHtml(d.rec, false);
+  check('[5] the game-total line leaves the high / low to the tile\'s own total pick when there is one', !/class="pjr"/.test(gt) && /Game goals/.test(gt) && /Game goals/.test(gt2), [strip(gt), strip(gt2)]);
+  // two tabs: another tab's game is kept when this one saves
+  const st4 = {}, X4 = L(['pjSee', 'pjOf', 'pjPersist', 'cur', 'isLive'], st4);
+  Object.assign(X4.cur, { key: 'nba:1', game: { id: 1, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 0 } });
+  X4.pjSee({ wk: 'nba:1|w|T|x', have: 100, more: 120 }, 1e12);
+  st4.pjhist = { ...(st4.pjhist || {}), 'nba:2': { at: 1e12, k: { 'nba:2|w|T|x': [1, 1, 1, 1, 1e12] } } };
+  X4.pjPersist(1e12 + 1);
+  check('[5] two tabs on two games: saving keeps the other tab\'s game', !!(st4.pjhist && st4.pjhist['nba:2'] && st4.pjhist['nba:1']), Object.keys(st4.pjhist || {}));
 });
 
 console.log(`\n${n} checks, ${bad} wrong`);

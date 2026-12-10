@@ -220,8 +220,13 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     check('…nor offered in the picker', !pg(6).ok && pg(9).ok, [pg(6), pg(9)]);
     // the game on screen is the panel's (Predict reads it) — the list reads it only while you look at the list or the picker
     Object.assign(S.cur, { key: 'nba:502', offPage: false, phase: 'ready' }); S.view.multi = null; S.view.pick = null;
+    // 1.63: with automatic readings off and nothing read for it, nothing else will read the game on screen — the list does (it used to wait for the start)
+    const auto0 = S.settings.auto; S.settings.auto = true;
     const onScr = S.multiMay('nba', 502); S.view.multi = 'mNear'; const onList = S.multiMay('nba', 502); S.cur.phase = 'busy'; const busy = S.multiMay('nba', 502);
-    check('the game the panel shows is never read for a list behind its Predict — only while you look at the list or the picker, never while the panel reads it', !onScr && onList && !busy, { onScr, onList, busy });
+    check('the game the panel shows is never read for a list behind its (automatic) reading — only while you look at the list or the picker, never while the panel reads it', !onScr && onList && !busy, { onScr, onList, busy });
+    S.settings.auto = false; S.view.multi = null; S.cur.phase = 'ready'; const offFree = S.multiMay('nba', 502); S.cur.phase = 'busy'; const offBusy = S.multiMay('nba', 502);
+    check('…with automatic readings off and nothing read for it (1.63), the list reads it — never while the panel reads it', offFree && !offBusy, { offFree, offBusy });
+    S.settings.auto = auto0; S.cur.phase = 'ready';
     Object.assign(S.cur, { key: null, phase: 'idle' }); S.view.multi = null;
     // Stop in one tab, Resume in another
     const B = (await tab({ st })).S;

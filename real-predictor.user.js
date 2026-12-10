@@ -15916,9 +15916,9 @@ Answer with the JSON object described by the response format.`;
    * the game and the number counted, whatever the line, the side or the reading — a margin by whose it is), so every line of one total
    * shares one record. The same tracker's numbers, display only: never a price; kept in storage (`pjhist`, the last PJ_GAMES games, two
    * days) so a reload keeps it, and nothing of it goes to Claude, the review, the learners or Edge. Only while the panel prices the game
-   * (open, or the second panel): the record is of what it watched. */
+   * on screen in play, by its newest reading: the record is of what it watched. */
   const PJ_KEY = 'pjhist', PJ_EVERY = 20000, PJ_GAMES = 12, PJ_LIFE = 2 * 864e5, PJ_SAVE = 60000, PJ_MIN = 3;
-  let pjMem = null, pjSaved = 0;
+  let pjMem = null, pjSaved = 0; const pjMine = new Set(); // (the games this tab has looked at — another tab's are taken from storage as they stand)
   const pjLoad = () => { if (!pjMem) { let v = null; try { v = gv(PJ_KEY, null); } catch { v = null; } pjMem = isRec(v) ? v : {}; } return pjMem; };
   const pjKey = n => (n && n.wk ? (n.kind === 'margin' ? `${n.wk}|${n.who || ''}` : n.wk) : '');
   function pjSee(n, now = Date.now()) {
@@ -15926,12 +15926,14 @@ Answer with the JSON object described by the response format.`;
       const k = pjKey(n); if (!k || !Number.isFinite(+n.have) || !Number.isFinite(+n.more) || !cur.game || !isLive(cur.game) || playedOut(cur.game)) return;
       const v = +n.have + +n.more, g = k.split('|')[0], M = pjLoad(), G = isRec(M[g]) && isRec(M[g].k) ? M[g] : (M[g] = { at: now, k: {} }), e = Array.isArray(G.k[k]) ? G.k[k] : null;
       if (!Number.isFinite(v) || (e && now - (+e[4] || 0) < PJ_EVERY)) return;
-      G.at = now; G.k[k] = e ? [Math.max(+e[0], v), Math.min(+e[1], v), +e[2] + v, +e[3] + 1, now] : [v, v, v, 1, now];
+      pjMine.add(g); G.at = now; G.k[k] = e ? [Math.max(+e[0], v), Math.min(+e[1], v), +e[2] + v, +e[3] + 1, now] : [v, v, v, 1, now];
       if (now - pjSaved >= PJ_SAVE) pjPersist(now);
     } catch { /* display only */ }
   }
   function pjPersist(now = Date.now()) {
     pjSaved = now; const M = pjLoad();
+    let S = null; try { S = gv(PJ_KEY, null); } catch { S = null; } // (review: two tabs on two games wrote over each other's)
+    if (isRec(S)) for (const g of Object.keys(S)) if (!pjMine.has(g) && isRec(S[g])) M[g] = S[g];
     for (const g of Object.keys(M)) if (!(isRec(M[g]) && now - (+M[g].at || 0) < PJ_LIFE)) delete M[g];
     for (const g of Object.keys(M).sort((a, b) => (+M[b].at || 0) - (+M[a].at || 0)).slice(PJ_GAMES)) delete M[g];
     try { gs(PJ_KEY, M); } catch { /* kept in this tab */ }
@@ -15953,7 +15955,7 @@ Answer with the JSON object described by the response format.`;
       let st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt);
       if (!st && nb) { nb = null; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
       if (st && st.nums && !st.nums.bk) try { st.nums.bk = bandKey(t, isProp, r0); st.nums.wk = bandWide(t, isProp, r0) || st.nums.bk; st.nums.ek = bandEnds(t, isProp, r0) || st.nums.bk; } catch { /* no memory of its band */ } // (1.35: the line's likely range is held to what it showed — bandHold)
-      if (st && st.nums && !st.done) pjSee(st.nums); // (1.63: where it has been on track for — its high, low and average)
+      if (st && st.nums && !st.done) { const lr = cur.preds ? latestRec(cur.preds) : null; if (!lr || !rr || (+rr.at || 0) >= (+lr.at || 0)) pjSee(st.nums); } // (1.63: where it has been on track for — its high, low and average; review: by the newest reading only — an earlier reading's projection of the same number is another number)
       if (st && !st.done && rr?.sport === 'soccer' && st.p > GOAL_CAP && needsGoal(tt, isProp, rr, cur.game, cur.liveBox)) st = { ...st, p: GOAL_CAP, capped: true };
       return st && nb ? { ...st, by: rr, c0: shownConf(tt) } : st; // (c0: the confidence of the row that priced it — the risk box measures from it)
     } catch (e) { noteOnce('Live tracker crashed', errLine(e)); return null; }
@@ -19998,7 +20000,7 @@ Answer with the JSON object described by the response format.`;
         if (dl.drop) alertSend(`drop:${cur.key}:${qk}:${bk.L}`, 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
       try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
         sum.push({ book: dl.book, drop: dl.drop, pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
-      return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${inPlay && qk ? dropTakeHtml(t, x.rec, qk, tg, dl) : ''}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
+      return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${inPlay && qk ? dropTakeHtml(t, x.rec, qk, tg, fm) : ''}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
     }).join('');
     scalpSum = sum;
     if (live && anyQ) scalpSeen = { key: cur.key, at: Date.now() }; // (1.61: a total waits in play on screen with a question Real can list — bookTick reads Real's line)
@@ -20128,7 +20130,7 @@ Answer with the JSON object described by the response format.`;
    * the supposed edge line drops further which is good if i didn't take it but bad if i did take the first wait for it drop line"). In
    * play the line to wait for follows the game (1.61 keeps the first one named and reads Real's line), and the panel never knew whether
    * you had taken one — so it went on naming a further line as if you hadn't. Each waiting total in play now has "☆ I took …" for the line
-   * it names (the totals-bar line, and Real's line when read): a tap keeps that line as one of your bets (1.58's `mine:` — no stake, no
+   * it names (the totals-bar line now, and the line first named — the panel's own lines, never Real's, which is never stored): a tap keeps that line as one of your bets (1.58's `mine:` — no stake, no
    * price, nothing sent anywhere), and while you hold a line of that total its row stops naming another line to wait for: it says the line
    * you took, its chance then and the score, and its chance now by the same tracker — so a game running further says how YOUR line
    * stands, not that a better one is out there. Another tap takes it off; a ★ on a card of the same total and side counts as holding it. */
@@ -20147,12 +20149,13 @@ Answer with the JSON object described by the response format.`;
     const e = h.e, st = h.st, pc = st && !st.done && Number.isFinite(st.p) ? lcAdj(Math.round(st.p * 100)) : null, d = st && mbDone(st.done);
     return `<div class="why small wheld">★ <b>Yours: ${esc(e.x)}</b> — ${e.c != null ? `${esc(e.c)}% when you took it` : 'taken'}${e.sc ? ` at ${esc(e.sc)}` : ''}, ${agoTxt(e.at)}${d ? ` · <b class="${d === 'won' ? 'over' : d === 'lost' ? 'under' : ''}">${d}</b>` : pc != null ? ` · <span class="${confClass(pc)}">${pc}%</span> now` : ''}. While you hold it no other line of this total is named to wait for — its chance now is how your line stands.${h.own ? ` <button class="lnk" data-act="dropTake" data-w="${esc(dropRef(e.dq))}">take it off</button>` : ''}</div>`;
   }
-  /** "☆ I took Under 5.5" for the line the row names now — the totals-bar line, and Real's line when it is read and another. */
-  function dropTakeHtml(t, rec, qk, tg, dl) {
+  /** "☆ I took Under 5.5" for the panel's own lines on the row — the totals-bar line now, and the line first named here. Never Real's
+   *  line: it is read in play for this row only and never stored (CLAUDE.md), and a mark is stored. */
+  function dropTakeHtml(t, rec, qk, tg, fm) {
     try {
       const id = `${rec?.at}|${qk}`, lines = [];
       if (tg && !tg.none && !tg.won && Number.isFinite(+tg.L)) lines.push(`${tg.over ? 'Over' : 'Under'} ${tg.L}`);
-      if (dl && dl.book && !lines.includes(dl.book)) lines.push(dl.book);
+      if (fm && Number.isFinite(+fm.L) && !lines.includes(`${fm.over ? 'Over' : 'Under'} ${fm.L}`)) lines.push(`${fm.over ? 'Over' : 'Under'} ${fm.L}`);
       if (!lines.length) return '';
       dropWait.set(id, { t, rec, qk }); if (dropWait.size > 40) dropWait.delete(dropWait.keys().next().value);
       return `<div class="why small">${lines.map(L => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}" title="Keep this line as one of your bets: the row then says how it stands and names no other line to wait for">☆ I took ${esc(L)}</button>`).join(' ')}</div>`;
@@ -20165,7 +20168,7 @@ Answer with the JSON object described by the response format.`;
     if (wref) { const i = M.l.findIndex(e => e.ref === wref && !e.f); if (i < 0) return false; const r0 = M.l[i].r; M.l.splice(i, 1); if (!M.l.some(e => +e.r === +r0)) delete M.rs[r0]; mbSave(key, M); return true; }
     const w = dropWait.get(id), m = /^(Over|Under) (-?\d+(?:\.\d+)?)$/.exec(String(L || '')); if (!w || !m) return false;
     const { t, rec, qk } = w, ref = dropRef(qk), names = namesOf(rec), sp = rec?.sport || cur.sport;
-    const row = { ...t, promoted: false, pick: `${m[1]} ${m[2]}`, alt_pick: '', alt_confidence: 0, alt_bet: null, in_range: false, alt_in_range: false, flip: null, took: 1 };
+    const row = { ...t, promoted: false, pick: `${m[1]} ${m[2]}`, alt_pick: '', alt_confidence: 0, alt_bet: null, in_range: false, alt_in_range: false, flip: null, took: 1, live0: null, alt_live0: null };
     delete row.bet; let b = null; try { b = betOf(row, false, false, names, sp); } catch { b = null; } row.bet = b || null;
     let c = null; try { const st = liveOf(row, false, rec); if (st && !st.done && Number.isFinite(st.p)) c = lcAdj(Math.round(st.p * 100)); } catch { c = null; }
     for (let i = M.l.length - 1; i >= 0; i--) if (M.l[i].ref === ref && !M.l[i].f) M.l.splice(i, 1); // (one line held a total: a new tap replaces it)
@@ -20687,18 +20690,19 @@ Answer with the JSON object described by the response format.`;
   /** 1.63 — the game's whole total on the Total tile, always (the user: "i think there should always be a total points, goals whatever sport
    *  there is in a tile with the regular on track for and time left"): before the game the reading's projected total; in play where the
    *  tracker has it on track for and the time left, ticking as the cards' (liveNumsHtml), with the high, low and average it has been on
-   *  track for (pjTxt); after the final the final. Priced as a whole-game total by the newest reading that holds one (liveOf) — the line it
-   *  is asked as is far past any score, so it is never settled before the end; display only. Not for one-on-one sports or golf. */
-  function gameTotHtml(r) {
+   *  track for (pjTxt — once only: not when the tile's own total pick shows it); after the final the final. In play priced by the game's
+   *  newest reading (review: the tab on screen's reading made it change with the tab) — the line it is asked as is far past any score, so
+   *  it is never settled before the end; display only. Not for one-on-one sports or golf. */
+  function gameTotHtml(r, ownTot = false) {
     try {
       const sp = r?.sport || cur.sport, pp = r?.pred?.projected_points; if (!pp || INDIVIDUAL.has(sp) || sp === 'golf') return '';
       const T0 = +pp.away + +pp.home, g = cur.game; if (!Number.isFinite(T0)) return '';
       const unit = /^(mlb|ncaabb)$/.test(sp) ? 'runs' : /^(soccer|nhl)$/.test(sp) ? 'goals' : 'points', now = g ? (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0) : 0, head = `<span class="dim">Game ${unit}:</span> `;
       if (g && playedOut(g)) return `<div class="gtot">${head}<b>${now}</b> <span class="dim">final · projected ${scalpNum(T0)}</span></div>`;
       if (!g || !isLive(g)) return `<div class="gtot">${head}projected <b>${scalpNum(T0)}</b></div>`;
-      const st = liveOf({ market: 'Total', pick: `Under ${Math.floor(2 * Math.max(T0, now) + 20) + 0.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, false, r);
+      const rl = (cur.preds && latestRec(cur.preds)) || r, st = liveOf({ market: 'Total', pick: `Under ${Math.floor(2 * Math.max(T0, now) + 20) + 0.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rl);
       if (!st || !st.nums || st.done) return `<div class="gtot">${head}<b>${now}</b> so far · projected ${scalpNum(T0)}</div>`;
-      return `<div class="gtot">${head}${liveNumsHtml({ ...st.nums, line: null, dir: null }, true)}</div>`;
+      return `<div class="gtot">${head}${liveNumsHtml({ ...st.nums, line: null, dir: null, ...(ownTot ? { wk: null } : {}) }, true)}</div>`;
     } catch { return ''; }
   }
   function tileHtml(k, v, c) { return `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${v}</div>${Number.isFinite(+c) && +c > 0 ? `<div class="bar ${confClass(+c)}"><i style="width:${Math.min(100, Math.round(+c))}%"></i></div>` : ''}</div>`; }
@@ -23159,7 +23163,7 @@ Answer with the JSON object described by the response format.`;
       WL ? WL : W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(finOf(W.t))}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
         : W && W.kind === 'flip' ? tileHtml('Winner', `<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`)
         : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && d ? stateMark((sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
-      tile('Spread', isSpread), ((x, gT) => (!gT ? x : x ? x.replace(/<\/div>$/, `${gT}</div>`) : tileHtml('Total', gT)))(tile('Total', isTotal), gameTotHtml(r)), // (1.63: the game's whole total, always)
+      tile('Spread', isSpread), (x => { const gT = gameTotHtml(r, !!x); return !gT ? x : x ? x.replace(/<\/div>$/, `${gT}</div>`) : tileHtml('Total', gT); })(tile('Total', isTotal)), // (1.63: the game's whole total, always)
     ].join('');
     const gr = r.graded && !r.graded.void ? r.graded : null;
     const HALVES = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r.sport || cur.sport || '');
@@ -24057,7 +24061,7 @@ Answer with the JSON object described by the response format.`;
     const a = t.dataset.act;
     if (a && /^gl[A-Z]/.test(a)) { glAct(a, t); return; } // (1.49: the games list)
     if (a === 'pickHead') view.slip = false; // (1.36: 🎯 over my slip)
-    if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
+    if (a === 'pickHead') { if ((view.pick || view.multi) && view.open && !view.settings && !view.record && !view.diag) { view.pick = null; view.multi = null; multiSims.clear(); } else if (view.pick || view.multi) { view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } else { pickOpen(); settings.open = true; saveSettings(); } render(); return; } // (1.33: 🎯 — the picker, or back; review: a picker or list under ⚙ / 📈 / 🔧, or with the panel folded, is shown, not closed)
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
     if (a && /^(pick|multi)/.test(a) && pickAct(a, t)) return;
     else if (a === 'settings') { view.settings = true; render(); }
@@ -27146,7 +27150,7 @@ Answer with the JSON object described by the response format.`;
     const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
     Object.assign(cur, { liveBox: pb, livePeriods: playedParts(per, game, sport) ? per : null, liveTeamBox: boxReal(tb) ? tb : null, liveInjuries: null, preds: loadPreds(cacheKey(sport, id)) });
     try {
-      for (const e of M.l) { if (e.res || heads.some(q => +q.at === +e.r)) continue; const rec = M.rs[e.r]; if (!rec || !e.t) continue;
+      for (const e of M.l) { if (e.res || (heads.some(q => +q.at === +e.r) && !/^W:/.test(e.ref || ""))) continue; const rec = M.rs[e.r]; if (!rec || !e.t) continue;
         let d = null; try { d = mbDone(trackPick({ ...e.t, promoted: !!e.a }, !!e.p, { ...rec, sport: rec.sport || sport }, game, pb)?.done); } catch { d = null; }
         if (d) { e.res = d; moved = true; } }
     } finally { Object.assign(cur, keep); }
@@ -27718,7 +27722,7 @@ Answer with the JSON object described by the response format.`;
   function pickAct(a, el) {
     const P = view.pick;
     if (a === 'pick') { pickOpen(); render(); return true; }
-    if (a === 'multiOpen') { view.multi = el.dataset.id; view.pick = null; render(); return true; }
+    if (a === 'multiOpen') { if (view.multi !== el.dataset.id) multiSims.clear(); view.multi = el.dataset.id; view.pick = null; render(); return true; }
     if (a === 'multiClose') { view.multi = null; multiSims.clear(); render(); return true; } // (1.63: the list's simulations — ~5 MB a game — are let go with it)
     if (a === 'multiEdit') { pickOpen(view.multi); render(); return true; }
     if (a === 'multiStop') { multiStop(view.multi); render(); return true; }

@@ -94,7 +94,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   { // 1.23 — the line's clock and projection run on their own between reads, every frame — 1.24: only while Real's clock is seen running
     // (two looks within one read — the same seconds-at-the-read — so the change is the ticking, not a new read)
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500); // (two of Real's clock reads, 1.5 s apart, show it running)
-    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0], wrap = el && el.closest('.trk, .rk2'), g = wrap && wrap.querySelector('.lg');
+    const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.trk .lt[data-t="1"], .rk2 .lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0], wrap = el && el.closest('.trk, .rk2'), g = wrap && wrap.querySelector('.lg');
       return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s, wrap.querySelector('.lbv')?.textContent || '', g ? g.querySelector('.lgd').style.getPropertyValue('--x') : '', g ? g.querySelector('.lgb').style.getPropertyValue('--w') : ''] : null; }); // (1.29: [3] the band's words, [4] the dot, [5] the band's width)
     let a = null, b2 = null;
     for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
