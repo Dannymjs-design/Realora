@@ -208,11 +208,11 @@ const T = 60;
       check('§8 stopped after Claude\'s reading came back: the reading is kept', steps.join() === 'read,picks' && !!C.r1Kept('nba:7|pre', false), steps);
       steps = []; mode = 'ok'; const r2 = await ask();
       check('§8 …Read the rest asks Claude only for the picks', steps.join() === 'picks' && r2 && r2.pred && r2.pred.winner && r2.pred.winner.team === 'Cavaliers', steps);
-      check('§8 …and it is let go once a reading is made from it', !C.r1Kept('nba:7|pre', false) && !(st[C.R1_KEY] && st[C.R1_KEY]['nba:7|pre']));
-      steps = []; mode = 'ok'; await C.askClaude('BRIEFING', 'LINES', 'LOGS', 'BOS 50-48 2nd', 'nba', () => {}, [], null, [], null, { r1key: null, where: () => 'x' });
+      check('§8 …and it is let go once the reading is saved (run()\'s and the background\'s save — review 3)', /meRun\.saved = true;\n\s*if \(kind === 'pre' && !\(out\.pred && out\.pred\.picksError\)\) r1Drop/.test(SRC));
+      st[C.R1_KEY] = {}; steps = []; mode = 'ok'; await C.askClaude('BRIEFING', 'LINES', 'LOGS', 'BOS 50-48 2nd', 'nba', () => {}, [], null, [], null, { r1key: null, where: () => 'x' });
       check('§8 never for an in-game reading (no key passed: nothing kept)', !Object.keys(st[C.R1_KEY] || {}).length);
       check('§8 a standard reading never stands in for a deep one; another model none', (() => { st[C.R1_KEY] = { k: { at: Date.now(), j: JSON.stringify(reading), deep: false, m: 'claude-sonnet-5-5' } }; const a = !C.r1Kept('k', true) && !!C.r1Kept('k', false); st[C.R1_KEY].k.m = 'claude-opus-5-5'; return a && !C.r1Kept('k', false); })());
-      check('§8 readingSteps hands it the game\'s key for a pre-game reading only', /r1key: kind === 'pre' && !liveNow && myKey \? `\$\{myKey\}\|pre` : null/.test(SRC));
+      check('§8 readingSteps hands it the game\'s key for a pre-game reading only', /r1key: kind === 'pre' && !liveNow && myKey && !opts\.news \? `\$\{myKey\}\|pre` : null/.test(SRC));
     }
   }
 
@@ -230,6 +230,54 @@ const T = 60;
       check('§10 a tap keeps it as your mark, the line and side only — marked as Real\'s, no price', /x: `\$\{String\(shownText\(row, false, names\)\)\.slice\(0, 130\)\}\$\{src === 'real' \? " \(Real's line\)" : ''\}`/.test(SRC) && /\.\.\.\(src === 'real' \? \{ rl: 1 \} : \{\}\)/.test(SRC));
     }
   }
+  // ── the review's findings ────────────────────────────────────────────────────────────────────────────────────────────────
+  {
+    const reading = { summary: 's', winner: { team: 'Cavaliers', win_probability: 64 }, projected_points: { away: 104, home: 112 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['k'], risks: ['r'] };
+    const st = { settings: { minConf: 60, apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5' } };
+    let steps = [], mode = 'hold';
+    const C = L0(['askClaude', 'r1Kept'], st, { claude: body => { const isRead = /^You are a sharp/.test(body.system); steps.push(isRead ? 'read' : 'picks'); if (isRead) return reading; if (mode === 'hold') return { __hold: true }; if (mode === 'bad') return { __raw: { stop_reason: 'refusal', content: [], usage: { input_tokens: 1, output_tokens: 1 } } }; return { team_picks: [], player_props: [] }; } });
+    if (C.err) check('review: loads', false, C.err);
+    else {
+      const ask = (news, signal = null) => C.askClaude('BRIEFING', 'LINES', 'LOGS', false, 'nba', () => {}, [], null, [], signal, { r1key: 'nba:8|pre', r1news: news, where: () => 'x' });
+      const ctl = new AbortController(), p0 = ask('n1', ctl.signal).catch(e => e); await sleep(30); ctl.abort(); await p0;
+      steps = []; mode = 'ok'; await ask('n2');
+      check('review 1: late news since the kept reading (a player now listed out) — Claude reads the game again in full, never the reading from before it', steps.join() === 'read,picks', steps);
+      check('review 1: …and a reading made for late news ("Read again", the automatic one) never takes a kept one', /r1key: kind === 'pre' && !liveNow && myKey && !opts\.news \?/.test(SRC) && /r1news: kind === 'pre' && !liveNow \? r1News\(data, target\.sport\)/.test(SRC));
+      st.r1keep = {}; steps = []; mode = 'bad'; const r = await ask('n3');
+      check('review 3: the picks step failing leaves the reading kept — Refresh asks only for the picks (it was let go, and paid again)', !!(r && r.pred && r.pred.picksError) && !!C.r1Kept('nba:8|pre', false, Date.now(), 'n3'), steps);
+      check('review 3: …let go only once a reading without a picks failure is saved (the panel\'s and the background\'s)', /if \(kind === 'pre' && !\(out\.pred && out\.pred\.picksError\)\) r1Drop\(`\$\{myKey\}\|pre`\)/.test(SRC) && /if \(!\(out && out\.pred && out\.pred\.picksError\)\) r1Drop\(`\$\{key\}\|pre`\)/.test(SRC));
+      check('review 7: a kept reading\'s check step is weighed against the budget at its reading\'s size, not at nothing', /!room\(r1\.kept \? \(\+plan\.usd \|\| 0\) : r1\.cost\)/.test(SRC));
+    }
+  }
+  {
+    const now = Date.now();
+    const R = L0(['retryOk', 'multiMay', 'cur', 'claudeFailedElse'], { settings: { minConf: 60 }, bgRead: { 'nba:5': { st: 'failed', why: 'claude', n: 1, perm: 1, at: now - 61000, by: 'x' }, 'nba:6': { st: 'failed', why: 'claude', n: 1, at: now - 120000, by: 'x' } } });
+    if (R.err) check('review: loads', false, R.err);
+    else {
+      R.cur.key = 'x:1';
+      check('review 4: a refusal, or a request Claude can\'t take (a 4xx), is never asked again a minute later; an overload or a 429 is', !R.retryOk('Claude declined to read this game.', {}, { refusal: true }) && !R.retryOk('prompt is too long', {}, { status: 400 }) && R.retryOk('rate limited', {}, { status: 429 }) && R.retryOk('overloaded', {}, { status: 529 }));
+      check('review 2: a list game whose failure can\'t pass in a minute (perm) is not read again a minute later', R.multiMay('nba', 5) === false && R.multiMay('nba', 6) === true);
+      check('review 2: another game failed with Claude in the last 10 minutes — Claude itself is failing: the reader pauses as before', R.claudeFailedElse('nba:7') === true && R.claudeFailedElse('nba:5') === true && /!perm && !claudeFailedElse\(key\)/.test(SRC));
+    }
+  }
+  {
+    const st0 = { settings: { minConf: 60 }, bgPri: { 'nhl:9': 'keep', '@nhl:9': Date.now() }, multi: { v: 1, sets: [{ id: 'm9', made: Date.now(), games: [{ key: 'nba:7', sport: 'nba', id: 7, label: 'A @ B', start: Date.now() - 3600e3 }] }] }, 'pred:nba:7': { at: 1, kind: 'pre', sport: 'nba', live: null, pred: { team_picks: [] } } };
+    const W = L0(['bglWanted', 'view', 'cur'], st0);
+    if (!W.err) Object.assign(W.view, { open: true, multi: 'm9' });
+    const w = W.err ? null : W.bglWanted();
+    check('review 5: while a game is marked ⟳ only the marked ones are kept up to date — the list\'s games none', !!w && w.includes('nhl:9') && !w.includes('nba:7'), w || W.err);
+    check('review 5: …and the list\'s games in play are read longest-unread first (the first ones no longer take every turn)', /multiLiveKeys\(now, ix\)\.sort\(\(x, y\) => last\(x\) - last\(y\)\)/.test(SRC));
+  }
+  {
+    const realNow = Date.now, t0 = Date.parse('2026-12-12T04:30:00Z'); Date.now = () => t0;
+    try {
+      const D = L0(['pickSlate'], { 'slate:nba:2026-12-11': { at: t0, games: null }, 'slate:nba:2026-12-12': { at: t0, games: [{ id: 3, start: Date.parse('2026-12-12T06:00:00Z') }] } });
+      const sl = D.err ? null : D.pickSlate('nba', 0);
+      check('review 10: one of the two day lists failed — the other\'s games still show (it said Real sent none)', !!sl && sl.st === 'ok' && sl.games.map(x => x.id).join() === '3', sl || D.err);
+    } finally { Date.now = realNow; }
+  }
+  check('review 6: the list\'s late-news check reads Real only with the panel open, as the late-news check', /setNow\('lateNews'\) === false \|\| settings\.open === false \|\| !canRead\(\) \|\| fgBusy\(\) \|\| cur\.phase === 'busy' \|\| \(BGQ\.run && BGQ\.run\.collecting\)/.test(SRC));
+  check('review 8: a leg pushed or void counts as in for the combo\'s chance now (it was multiplied in at its chance as read)', /if \(v && v\.done && v\.p == null\) \{ any = true; continue; \}/.test(SRC));
   console.log(`${n} checks, ${bad} wrong`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('WRONG crashed', e && e.stack); process.exit(1); });

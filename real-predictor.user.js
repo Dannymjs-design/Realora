@@ -10790,17 +10790,19 @@ Answer with the JSON object described by the response format.`;
    * for a deep one; gone once a reading of the game is made from it. */
   const R1_KEY = 'r1keep', R1_MS = 3 * 3600e3, R1_MAX = 4;
   const r1All = () => { const m = gv(R1_KEY, null); return isRec(m) ? m : {}; };
-  function r1Kept(k, deep, now = Date.now()) {
-    try { const e = r1All()[k]; if (!e || !(now - (+e.at || 0) < R1_MS) || e.m !== (MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5') || (deep && !e.deep) || typeof e.j !== 'string') return null;
+  function r1Kept(k, deep, now = Date.now(), nsig = '') {
+    try { const e = r1All()[k]; if (!e || !(now - (+e.at || 0) < R1_MS) || e.m !== (MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5') || (deep && !e.deep) || typeof e.j !== 'string' || String(e.ns || '') !== String(nsig || '')) return null; // (review: never across late news — who is listed out / doubtful and the elevens posted must be as they were)
       const json = JSON.parse(e.j); return json && json.winner ? { json, model: e.model || null, deep: !!e.deep, at: +e.at } : null; } catch { return null; }
   }
-  function r1Keep(k, raw, model, deep) {
+  function r1Keep(k, raw, model, deep, nsig = '') {
     try { if (!k || typeof raw !== 'string') return false; const m = r1All(), now = Date.now();
-      m[k] = { at: now, j: raw, model: model || null, deep: !!deep, m: MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5' };
+      m[k] = { at: now, j: raw, model: model || null, deep: !!deep, m: MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5', ns: String(nsig || '').slice(0, 64) };
       for (const x of Object.keys(m)) if (!(now - (+m[x]?.at || 0) < R1_MS)) delete m[x];
       const ks = Object.keys(m).sort((a, b) => (+m[b].at || 0) - (+m[a].at || 0)); for (const x of ks.slice(R1_MAX)) delete m[x];
       return gsOk(R1_KEY, m); } catch { return false; }
   }
+  /** (review) The news a reading was read with, as a short signature: every listed status and every eleven posted (lnSnap's). */
+  const r1News = (data, sport) => { try { const n = lnSnap(data, sport); return n ? keyPrint(JSON.stringify([Object.entries(n.st || {}).sort(), Object.entries(n.xi || {}).sort()])) : ''; } catch { return ''; } };
   function r1Drop(k) { try { const m = r1All(); if (k && m[k]) { delete m[k]; gs(R1_KEY, m); } } catch { /* it ages out */ } }
   async function askClaude(briefing, lines, logs, live = false, sport = null, onStep = () => {}, recheck = [], model = null, held = [], signal = null, plan = null) {
     if (!keyAny()) throw new Error('no-key');
@@ -10818,7 +10820,7 @@ Answer with the JSON object described by the response format.`;
     const readUser = cc ? [{ text: `Briefing, part 1 of 2 — the sections that stay the same through this game:\n\n${cc.steady}`, cache: true }, { text: `\n\n${head} Briefing, part 2 of 2 — the game itself and everything that has moved during it:\n\n${cc.rest}` }]
       : `${head} Briefing:\n\n${briefing}`;
     stage('read');
-    const r1k = !live && plan && plan.r1key ? plan.r1key : null, kept = r1k ? r1Kept(r1k, deep) : null; // (1.63.2: the reading Claude already sent for this game)
+    const r1k = !live && plan && plan.r1key ? plan.r1key : null, kept = r1k ? r1Kept(r1k, deep, Date.now(), plan.r1news || '') : null; // (1.63.2: the reading Claude already sent for this game — read with the same news)
     if (kept) onStep('Claude\'s reading of this game came back before — asking only for what is left');
     let r1 = kept ? { json: kept.json, cost: 0, model: kept.model, truncated: false, kept: true } : await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, deep ? { ...xo('read'), effort: 'xhigh' } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) });
     let cost = r1.cost, overBudget = false;
@@ -10838,7 +10840,7 @@ Answer with the JSON object described by the response format.`;
     }
     let r1raw = null; if (r1k && !kept && r1.json && !r1.truncated) { try { r1raw = JSON.stringify(r1.json); } catch { r1raw = null; } } // (before anything below changes it)
     let reading = fixPercents(r1.json);
-    if (reading && reading.winner && r1raw) r1Keep(r1k, r1raw, r1.model, deep);
+    if (reading && reading.winner && r1raw) r1Keep(r1k, r1raw, r1.model, deep, plan.r1news || '');
     if (!reading || !reading.winner) throw new Error(r1.truncated ? (overBudget ? "Claude ran out of room before finishing, and asking again with more room would go past today's budget — press Refresh." : 'Claude ran out of room before finishing — press Refresh.') : 'Claude did not return a prediction');
     // Basketball: the projected total leans on the script's backtested scoring model as well as Claude's reading (the weights are
     // learned from both one's misses on your graded games). Claude's margin is kept, so who wins doesn't change — only the points.
@@ -10909,7 +10911,7 @@ Answer with the JSON object described by the response format.`;
     // (1.37) players listed that still add up to more than their team (no check step, or one that left it): what each is still projected to
     // add is scaled to the team's projection — the picks step and the panel see numbers that agree (fitPlayers)
     const fitNow = () => { try { const fx = fitPlayers(reading, { ...cctx, box: (plan && plan.box) || null }); if (fx.length) { checks.fit = fx; checks.left = (checks.left || []).filter(x => x.k !== 'players'); } } catch (e) { nw(() => noteOnce('Could not fit the players to their team', errLine(e))); } };
-    if (deep && issues.length && !room(r1.cost)) { checks.step = 'budget'; stage('check', { skip: 'budget' }); } // (1.28 final: no room left today — the reading keeps what it found; its stage says the check was skipped, never that the numbers agree)
+    if (deep && issues.length && !room(r1.kept ? (+plan.usd || 0) : r1.cost)) { checks.step = 'budget'; stage('check', { skip: 'budget' }); } // (1.28 final: no room left today — the reading keeps what it found; its stage says the check was skipped, never that the numbers agree)
     else if (deep && issues.length) {
       if (signal && signal.aborted) throw cancelErr();
       if (!keyAny()) throw new Error('no-key');
@@ -10955,7 +10957,6 @@ Answer with the JSON object described by the response format.`;
     const picks = fixPercents(r2?.json || {}) || {};
     const pred = { ...reading, team_picks: picks.team_picks || [], player_props: picks.player_props || [] };
     if (picksError || !r2?.json) pred.picksError = picksError || 'Claude did not return picks';
-    if (r1k) r1Drop(r1k); // (a reading is made from it now)
     return { pred, cost: cost + (r2?.cost || 0), model: r1.model, truncated: r1.truncated || !!r2?.truncated, checks: { found: checks.found, fixed: checks.fixed, left: checks.left.map(x => x.txt), kinds: checks.left.map(x => x.k), ...(checks.step ? { step: checks.step } : {}), ...(checks.fit ? { fit: checks.fit } : {}), ...(reading.carried ? { carried: reading.carried } : {}) } };
   }
 
@@ -24552,7 +24553,7 @@ Answer with the JSON object described by the response format.`;
       let pre0; // (1.61: the briefing as before the game, built in slices — its notes muted slice by slice, never anyone else's between them)
       if (briefing && myKey && REAL_MIN[target.sport] && !INDIVIDUAL.has(target.sport)) { try { pre0 = await stepSlices(fn => asBg(() => { diagMute++; try { return fn(); } finally { diagMute--; } }), function* () { return yield* briefGen(staticView(data)); }); } catch { pre0 = null; } }
       ccPlan = asBg(() => ccBriefPlan(data, briefing, target.sport, myKey, now, Date.now(), pre0)); } catch (e) { asBg(() => noteOnce('Could not split the briefing for the prompt cache', errLine(e))); ccPlan = null; } }
-    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), cc: ccPlan, r1key: kind === 'pre' && !liveNow && myKey ? `${myKey}|pre` : null, ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
+    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), cc: ccPlan, r1key: kind === 'pre' && !liveNow && myKey && !opts.news ? `${myKey}|pre` : null, r1news: kind === 'pre' && !liveNow ? r1News(data, target.sport) : '', ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
     if (signal.aborted) return null; // (1.28: a cancelled reading is never saved — what it spent is counted as each call returned)
     // (1.61 — "also fix the occasional lags": the steps after Claude ran in one go — the combos' simulation and search, the off-script check, the
     //  safer lines — a second or more with the page frozen, at every in-game update and every reading of a game you left. They run in
@@ -25043,6 +25044,7 @@ Answer with the JSON object described by the response format.`;
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
+      if (kind === 'pre' && !(out.pred && out.pred.picksError)) r1Drop(`${myKey}|pre`); // (1.63.2 review: let go once the reading is saved — kept while its picks failed, so Refresh asks only for them)
       try { const top = sorted(out.pred?.team_picks, +out.bar || minConf()).show.length + sorted(out.pred?.player_props, +out.bar || minConf()).show.length; alertSend(`rd|${myKey}|${out.at}`, 'a reading is ready', `${out.label || ''}: ${out.pred?.winner?.team ? `${out.pred.winner.team} ${Math.round(+out.pred.winner.win_probability || 0)}%` : 'read'} · ${top} pick${top === 1 ? '' : 's'} at your bar`); } catch { /* no alert */ } // (1.58: only with ⚙ Desktop alerts on and Real's tab behind another)
       if (meRun.tm && !meRun.pauses) rtSave(meRun.tm, rtModeOf(plan, kind)); // (1.35: its stages' times — the next reading's estimate)
       // (1.29: any in-game reading saved — opened, Refresh, the halftime look — starts the 3-minute spacing of automatic updates from its save;
@@ -25082,7 +25084,7 @@ Answer with the JSON object described by the response format.`;
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
         : /credit|billing|balance/i.test(m) ? creditTxt(err) : m;
       // (1.63.2 — "a failed Claude call isn't retried": once, a minute later, by itself — only what Claude hadn't sent yet: r1keep)
-      if (retryOk(m, opts) && cur.key === myKey) {
+      if (retryOk(m, opts, err) && cur.key === myKey) {
         const at = Date.now() + RETRY_MS; cur.retry = { key: myKey, at };
         cur.error += ` — trying again by itself at ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
         setTimeout(() => { const q = cur.retry; if (!q || q.key !== myKey || q.at !== at) return; cur.retry = null; if (cur.key === myKey && cur.phase === 'error' && !curRun) run(force, { ...opts, retried: true }); }, RETRY_MS);
@@ -25104,7 +25106,10 @@ Answer with the JSON object described by the response format.`;
   /** (1.63.2) A reading that failed is made again by itself once, RETRY_MS later — never one already retried, never for Real's sign-in
    *  (it carries on by itself when Real is back), a refused key, no credit or the day's budget (those need you). */
   const RETRY_MS = 60000;
-  const retryOk = (m, opts) => !(opts && opts.retried) && m !== 'no-headers' && m !== 'no-key' && m !== 'cancelled' && !/invalid x-api-key|authentication|credit|billing|balance|budget/i.test(String(m || ''));
+  const retryOk = (m, opts, err = null) => !(opts && opts.retried) && m !== 'no-headers' && m !== 'no-key' && m !== 'cancelled' && !/invalid x-api-key|authentication|credit|billing|balance|budget|declined/i.test(String(m || ''))
+    && !(err && (err.refusal || (+err.status >= 400 && +err.status < 500 && ![408, 409, 429].includes(+err.status)))); // (review: a refusal or a request Claude can't take is the same a minute later — never asked again)
+  /** (1.63.2 review) Another game the background read failed with Claude in the last 10 minutes — Claude itself is failing, not this game. */
+  const claudeFailedElse = key => { try { const m = bgReadAll(), now = Date.now(); return Object.entries(m).some(([k, r]) => k !== key && r && r.st === 'failed' && r.why === 'claude' && now - (+r.at || 0) < 10 * 60000); } catch { return true; } };
   /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
    *  had finished stays counted in today's spend), the reading on screen before it stays (else "Reading cancelled"), and an automatic
    *  reading cancelled is not started again by itself in this tab for that game and stage until Refresh / Predict. */
@@ -26152,7 +26157,7 @@ Answer with the JSON object described by the response format.`;
     if (!bgLeaseTake(key, 'Checking the game', true)) return null;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
-    let st = null, why = null, out = null, renew = 0, again = false, held = false;
+    let st = null, why = null, out = null, renew = 0, again = false, held = false, perm = false;
     const prev0 = bgReadAll()[key] || null, prev = prev0 && prev0.pf && prev0.by === TAB_ID ? prev0.pfPrev || null : prev0; // (put back when this try turns out not to be an attempt — 1.56 review: the record before the list's read-ahead marked it)
     bgMark(key, { st: 'reading', why: null, src, group: job.group || null, pf: null, pfPrev: null });
     bgDraw(true);
@@ -26212,6 +26217,7 @@ Answer with the JSON object described by the response format.`;
         onStep: s => bgStep(r, s), extra: { auto: src, ...(job.groupStart ? { autoWith: +job.groupStart } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
       if (!res) { if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'read'; return null; } // (a reading of it was saved meanwhile — by the game on screen or another tab: it stands)
       st = 'saved'; out = res.out;
+      if (!(out && out.pred && out.pred.picksError)) r1Drop(`${key}|pre`); // (1.63.2 review: let go once saved)
       gs('bgBackoff', null);
       if (src === 'learn') bgLearnAdd();
       if (cur.key === key) { cur.preds = loadPreds(ck); showSaved(); if (cur.phase !== 'busy') cur.phase = 'done'; render(); } // (the game on screen: shown as a finished reading is)
@@ -26227,6 +26233,7 @@ Answer with the JSON object described by the response format.`;
         else {
           st = 'failed';
           why = r.claude ? 'claude' : 'real'; // (before the Claude steps it is Real's reads — its first look, a section's — tried once more later)
+          perm = why === 'claude' && !retryOk(m, {}, e); // (1.63.2 review: a refusal, a refused key, no credit, a request Claude can't take — never the minute's retry)
           if (e && (e.status === 401 || /x-api-key|authentication/i.test(m))) { gradingOff = keysPrint(); gs('gradingOffKey', keysPrint()); } // (a refused key: no tab tries it again until it changes or works — as the reviews)
           note('A background reading failed', errLine(e) + keysTried(e), `${sport} ${r.label} (${src})`);
         }
@@ -26241,9 +26248,9 @@ Answer with the JSON object described by the response format.`;
         // (1.28 final) …and the job goes back where it came from (bgNextLeft / bgNextTogether took it off): Real's sign-in back, the lease
         // free, the panel's reads done — it is read then (a deep reading you left included), or dropped there if it can't be any more
         if (again) { const q = src === 'left' ? BGQ.left : src === 'together' ? BGQ.queue : null; if (q && !q.some(j => j.key === key)) q.unshift(job); }
-      } else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0 });
+      } else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0, perm: st === 'failed' && perm ? 1 : 0 });
       if (held) spendHold(BG_HOLD(), 0);
-      if (st === 'failed' && !(src === 'pick' && (why === 'real' || (why === 'claude' && !(+(was && was.n) > 0))))) bgBackOff(why); // (1.63.2: a list game Claude failed once waits alone too — a minute, then once more) // (1.63: one list game Real failed waits on its own — multiMay — the list's other games go on; it held them all 5–15 minutes)
+      if (st === 'failed' && !(src === 'pick' && (why === 'real' || (why === 'claude' && !(+(was && was.n) > 0) && !perm && !claudeFailedElse(key))))) bgBackOff(why); // (1.63.2: a list game Claude failed once waits alone too — a minute, then once more; review: not when the failure can't pass in a minute, nor when another game failed with Claude lately — an outage pauses the whole reader as before) // (1.63: one list game Real failed waits on its own — multiMay — the list's other games go on; it held them all 5–15 minutes)
       if (BGQ.run === r) BGQ.run = null;
       if (src === 'pick' && cur.key === key && cur.phase === 'ready' && ui && view.open && !view.settings && !view.record && !view.diag) render(); // (1.33 review: the panel of the game no longer says the list reads it)
       bgLeaseFree();
@@ -26878,7 +26885,7 @@ Answer with the JSON object described by the response format.`;
     const pri = bgPriAll(), ix = glRead(), keep = Object.keys(pri).filter(k => k[0] !== '@' && pri[k] === 'keep' && !bglOver(k, ix)); // (1.56 review: a kept game that is over keeps nothing off)
     let keys = keep.length ? keep.slice(0, BGL_KEEP_MAX) : Object.entries(bglLeftAll()).filter(([, at]) => now - +at < BGL_LEFT_MS).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, BGL_AUTO);
     if (d2Live()) keys = [d2S.key, ...keys.filter(k => k !== d2S.key)]; // (1.62 review: not while the phone layout hides it)
-    keys = [...keys, ...multiLiveKeys(now, ix)]; // (1.63.2: a games list open on screen — its games in play, for their legs' chances now)
+    if (!keep.length) { const last = k => { const a = bglSnap.get(k), b = bgLiveAll()[k]; return Math.max(+a?.at || 0, +b?.at || 0); }; keys = [...keys, ...multiLiveKeys(now, ix).sort((x, y) => last(x) - last(y))]; } // (1.63.2: a games list open on screen — its games in play, for their legs' chances now, the longest unread first; review: never while games are marked ⟳ — then only those are)
     return [...new Set(keys)].filter(k => /^[a-z]+:\d+$/.test(k) && pri[k] !== 'pause' && k !== cur.key);
   }
   /** (1.63.2) The games of the list open on screen (view.multi, the panel open) that have started and aren't over, each with its list
@@ -27692,7 +27699,7 @@ Answer with the JSON object described by the response format.`;
     let r = bgReadAll()[key];
     if (r && r.pf && r.by === TAB_ID) r = r.pfPrev || null; // (1.56 review: this tab's own read-ahead of it — still the list's next game)
     if (!r) return true;
-    if (r.st === 'failed') return (r.why === 'real' || r.why === 'claude') && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= (r.why === 'claude' ? RETRY_MS : MULTI_REAL_WAIT); // (1.63.2: Claude failing it — once more, a minute later, from what Claude already sent)
+    if (r.st === 'failed') return (r.why === 'real' || (r.why === 'claude' && !r.perm)) && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= (r.why === 'claude' ? RETRY_MS : MULTI_REAL_WAIT); // (1.63.2: Claude failing it — once more, a minute later, from what Claude already sent)
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > BG_LEASE; // (1.63: renewed every minute while it runs — a page gone stops renewing it; the 10 minutes held a reloaded list that long)
     if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
     return false;
@@ -27744,7 +27751,7 @@ Answer with the JSON object described by the response format.`;
     if (mlBusy) return null;
     try {
       if (typeof document !== 'undefined' && document.hidden) return null;
-      if (setNow('lateNews') === false || !canRead() || fgBusy() || cur.phase === 'busy' || (BGQ.run && BGQ.run.collecting) || liveChecking || pausedFor() > 0) return null;
+      if (setNow('lateNews') === false || settings.open === false || !canRead() || fgBusy() || cur.phase === 'busy' || (BGQ.run && BGQ.run.collecting) || liveChecking || pausedFor() > 0) return null; // (review: the panel open, as the late-news check)
       const now = Date.now(), st = lnSt();
       for (const s of multiAll()) {
         if (multiStopped(s)) continue;
@@ -27782,7 +27789,7 @@ Answer with the JSON object described by the response format.`;
     return (s.games || []).map(g => {
       const key = `${g.sport}:${g.id}`, P = loadPreds(cacheKey(g.sport, g.id)), rec0 = multiRec(P), rec = rec0 ? { ...rec0, sport: rec0.sport || g.sport } : null, br = reads[key];
       const here = !!(BGQ.run && BGQ.run.key === key), there = !here && !!lease && lease.key === key && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE;
-      const again = !!br && br.st === 'failed' && (br.why === 'real' || br.why === 'claude') && (+br.n || 0) < 2, failed = !!br && br.st === 'failed' && !again; // (1.63.2: Claude's failure is tried once more too)
+      const again = !!br && br.st === 'failed' && (br.why === 'real' || (br.why === 'claude' && !br.perm)) && (+br.n || 0) < 2, failed = !!br && br.st === 'failed' && !again; // (1.63.2: Claude's failure is tried once more too)
       const state = rec ? '' : here || there ? 'reading…' : fgMarked(key) || (cur.key === key && cur.phase === 'busy') ? PANEL_READING
         : failed ? 'not read — the reading failed'
         : (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) || !(+g.start - now >= MULTI_LEAD) ? 'not read — it started first'
@@ -27931,6 +27938,7 @@ Answer with the JSON object described by the response format.`;
     let any = false, p = 1;
     for (const l of x.legs) { const d = multiLegDone(games[l.gi] && games[l.gi].rec, l.ref), v = d ? null : multiLegLive(l, games);
       if (d === 'won' || d === 'push' || d === 'void') { any = true; continue; } if (d === 'lost') return { p: 0, pct: 0 };
+      if (v && v.done && v.p == null) { any = true; continue; } // (review: a push or void now counts as in, as a settled one does)
       if (v && v.p != null) { any = true; p *= v.p; } else p *= l.c / 100; }
     return any ? { p, pct: Math.round(p * 100) } : null;
   }
@@ -28012,14 +28020,14 @@ Answer with the JSON object described by the response format.`;
   const pickSrc = (d, now = Date.now()) => { const t = new Date(now), a = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (d ? 1 : 0)).getTime(), b = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (d ? 2 : 1)).getTime() - 1; return [...new Set([easternDay(a), easternDay(b)])]; };
   /** A sport's games on your day, from Real's Eastern day lists it overlaps → { st: 'ok' | 'loading' | 'failed', games }. */
   function pickSlate(sport, d, busy = null, now = Date.now()) {
-    const day = pickDay(d, now), seen = new Set(), games = [], src = pickSrc(d, now), one = src.length === 1; let st = 'ok';
+    const day = pickDay(d, now), seen = new Set(), games = [], src = pickSrc(d, now), one = src.length === 1; let st = 'ok', failed = false;
     for (const ed of src) {
       const c = gv(`slate:${sport}:${ed}`, null);
       if ((busy && busy.has(`${sport}|${ed}`)) || !c || !(now - (+c.at || 0) < SLATE_TTL)) { st = 'loading'; continue; }
-      if (!Array.isArray(c.games)) { if (st === 'ok') st = 'failed'; continue; }
-      for (const x of c.games) { if (!x || seen.has(String(x.id))) continue; if (!one && (+x.start ? localDay(+x.start) !== day : ed !== src[0])) continue; /* (on Eastern time Real's list is your day — as it is, a late game Real files under the day before included) */ seen.add(String(x.id)); games.push(x); }
+      if (!Array.isArray(c.games)) { failed = true; continue; } // (review: one list failed — the other's games still show)
+      for (const x of c.games) { if (!x || seen.has(String(x.id))) continue; if (!one && +x.start && localDay(+x.start) !== day) continue; /* (on Eastern time Real's list is your day — as it is, a late game Real files under the day before included) */ seen.add(String(x.id)); games.push(x); }
     }
-    return { st, games };
+    return { st: st === 'ok' && failed && !games.length ? 'failed' : st, games };
   }
   /** What one game of a day list may be in a list: a game with its pre-game reading (any time before it ends), or one MULTI_LEAD+ (8
    *  minutes, as the background's own: a gathering can take minutes) from its start. */
