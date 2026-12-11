@@ -1620,7 +1620,7 @@
       // (1.63.3) a Game play's points leave out the game's last one: it is added from the game itself — its winner (winnerQualifier), its
       // server (the game's; in a tiebreak by the serving order), an ace or a double fault when the game's counts pass those listed. Which
       // serve it came on isn't told (su: first-serve shares leave it out), but for a double fault
-      const cp = tnLastPoint(ai, sv, wq, tb, pts);
+      const cp = tnLastPoint(ai, sv, wq, tb, pts, !!F.noAd);
       if (cp) {
         const S = out.S[cp.server], won = cp.winner === cp.server;
         if (!tb) { const mine = ix(cp.server === 'home' ? h : a), his = ix(cp.server === 'home' ? a : h); if (bpAt(his, mine)) { S.bpf++; if (won) S.bps++; } }
@@ -1670,7 +1670,7 @@
       const Q = { away: z2(), home: z2() };
       for (const [ai, sv, wq, tb] of gp) {
         if (!tb && wq) { Q[sv].sg++; if (wq === sv) Q[sv].held++; }
-        const list = [...(ai.points || [])], cp = tnLastPoint(ai, sv, wq, tb, list);
+        const list = [...(ai.points || [])], cp = tnLastPoint(ai, sv, wq, tb, list, !!F.noAd);
         if (cp) list.push(cp);
         let a = 0, h = 0;
         for (const pt of list) {
@@ -1695,8 +1695,9 @@
   /** (1.63.3) The last point of a Game play, which Real's `points` leave out: won by the game's winner (winnerQualifier); served by the game's
    *  server — in a tiebreak by the serving order (one point, then two each) from its first listed point; an ace or a double fault when the
    *  game's aceCount / doubleFaultCount pass those listed. null when the winner isn't told, or the listed points already end the tiebreak. */
-  function tnLastPoint(ai, sv, wq, tb, pts) {
+  function tnLastPoint(ai, sv, wq, tb, pts, noAd = false) {
     if (!wq || !pts.length) return null;
+    if (!tb) { const l = pts[pts.length - 1], q = v => (v === 15 ? 1 : v === 30 ? 2 : v === 40 ? 3 : v >= 50 ? 4 : +v || 0), x = q(+l.awayScore || 0), y = q(+l.homeScore || 0); if ((Math.max(x, y) >= 4 && Math.min(x, y) <= 2) || (noAd && Math.max(x, y) >= 4)) return null; } // (1.63.3 review: the listed points already end the game — nothing left out)
     let server = sv;
     if (tb) {
       const l = pts[pts.length - 1], la = +l.awayScore || 0, lh = +l.homeScore || 0;
@@ -1775,12 +1776,12 @@
         const r = rows[k], shortA = SA > cnt('A'), shortB = SB > cnt('B');
         if (r.fin || (!shortA && !shortB) || !(k < rows.length - 1 || per > k + 1)) continue;
         r.w = shortA && (!shortB || r.a >= r.h) ? 'A' : 'B'; r.fin = true;
-        if (!tnSetOver(r.a, r.h, F)) { if (r.w === 'A') r.a++; else r.h++; }
+        if (!tnSetOver(r.a, r.h, F)) { if (r.w === 'A') r.a++; else r.h++; r.guess = true; } // (review: its games made up — its winner only is known)
       }
     }
     for (const r of rows) {
       const tb = r.tb || (r.fin && tnTbScore(r.a, r.h, F));
-      st.rows.push([r.a, r.h, r.fin ? r.w : null, tb ? 1 : 0]);
+      st.rows.push([r.a, r.h, r.fin ? r.w : null, tb ? 1 : 0, r.guess ? 1 : 0]); if (r.guess) st.guess = true;
       if (r.fin) { if (r.w === 'A') st.sa++; else st.sb++; st.done += r.a + r.h; if (tb) st.tb = true; }
       else { st.ga = r.a; st.gb = r.h; }
     }
@@ -8879,6 +8880,8 @@ Answer with the JSON object described by the response format.`;
     const F = st.fmt, mk = String(t.market || '').toLowerCase(), pk = String(pick || '').toLowerCase(), both = `${mk} ${pk}`;
     const bo = +game.additionalInfo?.bestOf === 5 ? 5 : 3, need = Math.ceil(bo / 2), over = /\bover\b|^o\s?\d/.test(pk), under = /\bunder\b|^u\s?\d/.test(pk);
     const yes = /^yes\b/.test(pk) ? true : /^no\b/.test(pk) ? false : null, w = tnWhat(mk), done = st.sa >= need || st.sb >= need || isEnded(game);
+    if (countsOf(t) || /\baces?\b|double faults?|(?<!tie[- ]?)\bbreaks?\b|break points?|\bpoints?\b|\bholds?\b/.test(mk)) return null; // (1.63.3 review: aces, double faults, breaks, points are the tracker's — never the games)
+    if (isEnded(game) && endedEarly(game)) return null; // (review: a retirement — its totals are void on Real, never lost)
     const tm = teamOf(t, names), sideOf = () => sideIn(pick, names) || (tm !== undefined && tm !== null ? tm : sideIn(t.market, names));
     const ou = (cur, lo, hi, line) => { if (!Number.isFinite(line)) return null; if (lo > line) return over ? 'won' : 'lost'; if (hi < line) return over ? 'lost' : 'won'; return null; }; // (lo, hi: the least and most it can end on)
     if (/tie[- ]?break/.test(mk) && !/\bset\s*\d|\d(?:st|nd|rd|th)\s*set|\b(?:first|second|third|fourth|fifth)\s+set/.test(mk) && yes != null && !over && !under) { // a tiebreak in the match
@@ -8887,8 +8890,10 @@ Answer with the JSON object described by the response format.`;
     }
     if (w.set) { // a set's own market: settled when that set is over
       const r = st.rows[w.set - 1]; if (!r || !r[2]) return null;
-      if ((over || under) && /\bgames?\b|total/.test(mk)) { const L = pickLine(pick); return Number.isFinite(L) ? ((r[0] + r[1] > L) === over ? 'won' : 'lost') : null; }
-      if (/winner|\bwin\b|to win|moneyline/.test(mk) && !/handicap|spread|correct|exact|betting/.test(both)) { const sd = sideOf(); return sd ? ((r[2] === 'A') === (sd === 'a') ? 'won' : 'lost') : null; }
+      if (over || under) { if (!/\bgames?\b/.test(mk) || r[4] || teamOf(t, names) || sideIn(t.market, names)) return null; const L = pickLine(pick); return Number.isFinite(L) ? ((r[0] + r[1] > L) === over ? 'won' : 'lost') : null; } // (review: the set's games only — never a player's, never a set's made-up games)
+      if (/winner|\bwin\b|to win|moneyline/.test(mk) && !/handicap|spread|correct|exact|betting/.test(both)) {
+        if (yes != null) { const sd = sideIn(t.market, names) || (tm !== undefined && tm !== null ? tm : null); if (!sd) return null; return ((r[2] === 'A') === (sd === 'a')) === yes ? 'won' : 'lost'; } // (review: "to win Set 1 · No")
+        const sd = sideOf(); return sd ? ((r[2] === 'A') === (sd === 'a') ? 'won' : 'lost') : null; }
       return null;
     }
     if (/\b(?:win|wins|winning|take|takes)\s+(?:a|at least one|one)\s+set\b/.test(mk)) { // a player to win a set
@@ -8899,7 +8904,7 @@ Answer with the JSON object described by the response format.`;
     if (over || under) {
       const L = pickLine(pick); if (!Number.isFinite(L) || teamOf(t, names) || sideIn(t.market, names)) return null; // (a player's own games: not counted here)
       if (w.what === 'sets') { const n = st.sa + st.sb, lo = done ? n : n + need - Math.max(st.sa, st.sb), hi = done ? n : bo; return ou(n, lo, hi, L); }
-      if (/total|games/.test(mk)) { const n = st.done + st.ga + st.gb; return done ? ou(n, n, n, L) : ou(n, n, Infinity, L); }
+      if (/\bgames?\b/.test(mk) && !st.guess) { const n = st.done + st.ga + st.gb; return done ? ou(n, n, n, L) : ou(n, n, Infinity, L); } // (review: a games line only when it says games — a bare "Total" is left alone; never on made-up games)
     }
     return null;
   }
@@ -26797,7 +26802,7 @@ Answer with the JSON object described by the response format.`;
   const GL_SECS = [['reading', 'Reading now'], ['live', 'Live'], ['next', 'Up next'], ['done', 'Results']];
   /** The list: the games read in the last days and the ones being read now, by section — being read, live (Real's own store tells, else
    *  the start and the sport's usual length), up next (soonest first), results (newest first; the last GL_RES_DAYS days unless searched). */
-  const GL_NOT_YET = /^(scheduled|created|not ?started|pre[- ]?game|pre|delayed)$/i;
+  const GL_NOT_YET = /^(scheduled|created|not ?started|pre[- ]?game|pre)$/i; // (review: never "delayed" — a rain delay after the start stays where it was)
   function glRows(q = '', ix = glRead()) {
     const g = ix ? ix.g : {}, now = Date.now(), toks = glWords(q), reading = glReadingNow(g);
     let S = null; try { S = realGameStore(); } catch { S = null; }

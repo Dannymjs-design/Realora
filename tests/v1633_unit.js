@@ -238,5 +238,29 @@ const NG_FEED = { game: ngGame([[1], [4], [3, 5], [2]], [[4], [2], [4, 7], [4]],
   check('…the plan reads them', /days = learnDays\(now\), day0 = localDay\(now\)/.test(SRC));
 }
 
+// the review of 1.63.3's tennis settling (each failed on its first build)
+{
+  const S = L0(['scoreDecided', 'tnState', 'tnLastPoint']);
+  const nm = { a: ['C. Alcaraz', 'Carlos Alcaraz'], h: ['J. Sinner', 'Jannik Sinner'] };
+  const g = (A, H, x = {}) => ({ id: 1, sport: 'tennis', status: x.status || 'inprogress', period: x.period || A.length, periodName: `Set ${x.period || A.length}`, awayTeamId: 11, homeTeamId: 22, awayTeamScore: x.sa ?? null, homeTeamScore: x.sh ?? null, isClosed: !!x.closed,
+    additionalInfo: { bestOf: x.bo || 3, ...(x.ai || {}), awayScoreInfo: { setScores: A.map((v, k) => ({ games: v, isWinner: !!(x.wa || [])[k] })) }, homeScoreInfo: { setScores: H.map((v, k) => ({ games: v, isWinner: !!(x.wh || [])[k] })) } } });
+  const D = (m, p, G) => { try { return S.scoreDecided({ market: m, pick: p }, p, G, nm, 'tennis'); } catch (e) { return String(e); } };
+  const L1 = g([4], [3], { sa: 0, sh: 0, period: 1 });
+  const odd = S.err ? [S.err] : [['Total Aces', 'Over 5.5'], ['Total Aces', 'Under 5.5'], ['Total Double Faults', 'Under 3.5'], ['Total Breaks of Serve', 'Under 2.5'], ['Total Tiebreaks', 'Over 0.5'], ['Total', 'Over 2.5'], ['Total Points', 'Over 10.5']].map(([m, p]) => [m, p, D(m, p, L1)]).filter(x => x[2] != null);
+  check('review 1: aces, double faults, breaks, tiebreaks, points and a bare "Total" are never settled by the games (at 4-3 "Total Aces Over 5.5" read won)', !odd.length, odd);
+  check('…while "Total Games Over 6.5" at 4-3 is won (7 games played)', D('Total Games', 'Over 6.5', L1) === 'won', D('Total Games', 'Over 6.5', L1));
+  const s1 = g([6, 0], [2, 0], { sa: 1, sh: 0, period: 2, wa: [true] });
+  check('…nor a player\'s games in a set ("Set 1 Jannik Sinner Total Games Over 2.5" with 2 read won), nor a set\'s aces', D('Set 1 Jannik Sinner Total Games', 'Over 2.5', s1) == null && D('Set 1 Total Aces', 'Under 3.5', s1) == null && D('Set 1 Total Games', 'Over 7.5', s1) === 'won', [D('Set 1 Jannik Sinner Total Games', 'Over 2.5', s1), D('Set 1 Total Aces', 'Under 3.5', s1), D('Set 1 Total Games', 'Over 7.5', s1)]);
+  const S1 = g([6, 1], [4, 0], { sa: 1, sh: 0, period: 2, wa: [true] });
+  check('review 2: "Carlos Alcaraz to win Set 1" · No after he won it is lost (it read won); · Yes won', D('Carlos Alcaraz to win Set 1', 'No', S1) === 'lost' && D('Carlos Alcaraz to win Set 1', 'Yes', S1) === 'won', [D('Carlos Alcaraz to win Set 1', 'No', S1), D('Carlos Alcaraz to win Set 1', 'Yes', S1)]);
+  const LG = g([6, 5, 0], [4, 5, 0], { sa: 2, sh: 0, period: 3, bo: 5, wa: [true] });
+  check('review 3: a set the sets-won count finished (its games made up, 5-5 → 6-5) settles its winner, never its games ("Set 2 Total Games Over 11.5" read lost; it ended 7-5)', D('Set 2 Total Games', 'Over 11.5', LG) == null && D('Set 2 Winner', 'Carlos Alcaraz', LG) === 'won' && D('Total Games', 'Over 20.5', LG) == null, [D('Set 2 Total Games', 'Over 11.5', LG), D('Set 2 Winner', 'Carlos Alcaraz', LG), D('Total Games', 'Over 20.5', LG)]);
+  const cp = S.err ? null : S.tnLastPoint({}, 'away', 'away', false, [{ server: 'away', winner: 'away', awayScore: 15, homeScore: 0 }, { server: 'away', winner: 'away', awayScore: 30, homeScore: 0 }, { server: 'away', winner: 'home', awayScore: 30, homeScore: 15 }, { server: 'away', winner: 'away', awayScore: 40, homeScore: 15 }, { server: 'away', winner: 'away', awayScore: 50, homeScore: 15 }]);
+  check('review 4: a game whose listed points already end it (through 50-15) gets no point added', S.err ? false : cp === null, cp);
+  const ret = g([6, 2], [4, 1], { sa: 1, sh: 0, status: 'final', period: 2, wa: [true], closed: true, ai: { winnerQualifier: 'away' } });
+  check('review 5: a retirement\'s totals are left alone (void on Real) — "Total Games Over 20.5" at 6-4 2-1 read lost', D('Total Games', 'Over 20.5', ret) == null && D('Total Sets', 'Over 2.5', ret) == null, [D('Total Games', 'Over 20.5', ret), D('Total Sets', 'Over 2.5', ret)]);
+  check('…and a game Real marks "delayed" after it started stays where it was in the games list (never "Up next")', /const GL_NOT_YET = \/\^\(scheduled\|created\|not \?started\|pre\[- \]\?game\|pre\)\$\/i;/.test(SRC));
+}
+
 console.log(`${n} checks, ${bad} wrong`);
 process.exit(bad ? 1 : 0);
