@@ -74,7 +74,8 @@ part('[4] the live projection\'s high, low and average', () => {
   check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
   const M = (have, more, who) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, secs: 1500 });
   X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS'), t0 + 21000); X.pjSee(M(5, 3, 'BOS'), t0 + 42000); X.pjSee(M(-2, -4, 'NYK'), t0 + 63000);
-  check('[4] a margin by whose it is: "BOS high +8.0 · low +2.0 · avg +5.3"', X.pjTxt(M(5, 0, 'BOS')) === 'BOS high +8.0 · low +2.0 · avg +5.3' && X.pjOf(M(0, 0, 'NYK')) === null, X.pjTxt(M(5, 0, 'BOS')));
+  // (1.63.1, the real game watched: a margin is one number seen from either side — NYK's −6 is BOS's +6, and NYK's record is BOS's the other way round)
+  check('[4] a margin by whose it is: "BOS high +8.0 · low +2.0 · avg +5.5", NYK\'s the same the other way round', X.pjTxt(M(5, 0, 'BOS')) === 'BOS high +8.0 · low +2.0 · avg +5.5' && X.pjTxt(M(-5, 0, 'NYK')) === 'NYK high -2.0 · low -8.0 · avg -5.5', [X.pjTxt(M(5, 0, 'BOS')), X.pjTxt(M(-5, 0, 'NYK'))]);
   Object.assign(X.cur, { game: { status: 'closed', period: 4, awayTeamScore: 110, homeTeamScore: 100 } });
   const before = JSON.stringify(X.pjOf(N(0, 0))); X.pjSee(N(110, 300), t0 + 90000);
   check('[4] nothing is added once the game is over', JSON.stringify(X.pjOf(N(0, 0))) === before);

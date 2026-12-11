@@ -165,5 +165,57 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
   check('review: the Winner tile marks a level final lost only in soccer (UFC and the rest: no score, no mark)', /sd && \(d \|\| \(cur\.sport \|\| r\.sport\) === 'soccer'\) \? stateMark/.test(src));
 }
 
+// The real game watched (Nuggets @ Warriors, GSW 142–117): each defect the agent found, with the panel's 🔧 entries behind it
+{
+  let Z = null; try { Z = load(['hoopsModel', 'trackPick', 'betOf', 'playerOut', 'pjSee', 'pjTxt', 'againstProj', 'gameWindow', 'cur', 'settings'], { settings: { minConf: 60 } }, { file: FILE }); } catch (e) { check('loads (the real game)', false, String(e)); }
+  if (Z) {
+    const names = { a: ['DEN', 'Nuggets'], h: ['GSW', 'Warriors'] };
+    const gm = (st, a, h, per, m, s = 0, pn) => ({ id: 25115, sport: 'nba', season: 2027, status: st, isClosed: st === 'final', period: per, periodName: pn || String(per), timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: a, homeTeamScore: h, awayTeamId: 20, homeTeamId: 26, awayTeam: { key: 'DEN', name: 'Nuggets' }, homeTeam: { key: 'GSW', name: 'Warriors' } });
+    const rec = { sport: 'nba', label: 'DEN @ GSW', kind: 'pre', at: Date.now() - 2 * 3600e3, frac: 1, fracRaw: 1, names, pred: { projected_points: { away: 114, home: 120 }, team_picks: [], player_props: [] } };
+    const tp = (t, g, box = null, prop = false, r = rec) => { Object.assign(Z.cur, { game: g, sport: 'nba', key: 'nba:25115', livePeriods: null, liveBox: box, liveTeamBox: [], liveInjuries: [] }); try { return Z.trackPick({ confidence: 70, reason: '', ...t }, prop, r, g, box); } catch (e) { return { err: String(e) }; } };
+    // 1 — an earlier read's minute-by-minute position kept beside a newer clock: the model projected a 302-point game ("Claude far from the scoring model")
+    const sched = () => Array.from({ length: 8 }, () => ({ s: 2027, sc: '115-113', o: 'W' }));
+    const md = x => { try { return Z.hoopsModel({ game: gm('inprogress', 69, 84, 3, 6, 1), live: true, teamIds: [20, 26], flow: { sched: { 20: sched(), 26: sched() }, sums: {}, now: x == null ? null : { xNow: x } } }, 'nba')?.live?.T; } catch (e) { return String(e); } };
+    check('real game: an old minute-by-minute position (30% played) beside a clock at 62% is left out — the model\'s total as the clock\'s (it read 330)', Math.abs(md(0.375) - md(null)) < 1, [md(0.375), md(null)]);
+    // 2 — "DEN to Win" · No
+    const no = { market: 'DEN to Win', pick: 'No', team: 'DEN', counts: 'score' };
+    const fin = tp(no, gm('final', 117, 142, 4, 0)), liv = tp(no, gm('inprogress', 16, 23, 1, 4, 6)), b = Z.betOf(no, false, false, names, 'nba');
+    check('real game: "DEN to Win" · No won when GSW won by 25 (it said "lost"), and is GSW\'s side live and in its bet', fin && fin.done === 'won' && liv && liv.p > 0.5 && b && b.d === 'h', [fin && fin.done, liv && liv.p, b]);
+    const nk = Z.betOf({ market: 'NO to Win', pick: 'NO', team: 'NO' }, false, false, { a: ['NO', 'Pelicans'], h: names.h }, 'nba');
+    check('…a pick that is a team\'s own key ("NO", New Orleans) is still that team', nk && nk.d === 'a', nk);
+    // 3 — a margin, both halves, the first three quarters
+    const q1 = gm('inprogress', 7, 2, 1, 10, 35), mg = tp({ market: 'DEN Win Margin 1-5', pick: 'Yes', team: 'DEN', counts: 'score' }, q1), bh = tp({ market: 'DEN to Win Both Halves', pick: 'No', team: 'DEN', counts: 'score' }, q1);
+    check('real game: "DEN Win Margin 1-5" and "DEN to Win Both Halves" are never priced as DEN to win (both read 71% "up 5")', !(mg && /^up 5 with/.test(String(mg.txt))) && !(bh && /^up 5 with/.test(String(bh.txt))), [mg && mg.txt, bh && bh.txt]);
+    const w3 = tp({ market: 'Winner After 3 Quarters', pick: 'DEN', team: 'DEN', counts: 'score' }, q1), l3 = tp({ market: 'DEN to Lead After 3rd Quarter', pick: 'Yes', team: 'DEN', counts: 'score' }, q1);
+    check('real game: "Winner After 3 Quarters" and "to Lead After 3rd Quarter" are the first three quarters (one was the game\'s moneyline, the other never followed)', w3 && /first 3 quarters/.test(String(w3.txt)) && l3 && /first 3 quarters/.test(String(l3.txt)), [w3 && w3.txt, l3 && l3.txt]);
+    const q3 = Z.gameWindow('3rd quarter total over 55.5', 'nba', rec, 1);
+    check('…the 3rd quarter alone is still the 3rd quarter', q3 && q3.s0 === 0.5 && q3.s1 === 0.75, q3);
+    // 4 — "Winning" holds the word "inning"
+    const wn = Z.gameWindow('den winning margin 1-5 no', 'nba', rec, 1), src = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+    check('real game: "Winning Margin" is no inning market (gameWindow said it can\'t be followed; the 🔧 log: "Live tracker skips part-game markets")', wn !== false && /const PART_GAME = \/quarter\|period\|\\binnings\?\\b\|/.test(src), wn);
+    // 5 — a player Real marks out
+    const row = (f, l, tid, extra = {}) => ({ playerId: l.length, teamId: tid, player: { firstName: f, lastName: l, injuryStatus: extra.inj || null }, didNotPlay: !!extra.dnp, statValues: extra.dnp ? [] : [{ label: 'min', value: '20' }, { label: 'ast', value: '4' }, { label: 'pts', value: String(extra.pts ?? 8) }] });
+    const box = [row('Draymond', 'Green', 26, { dnp: 1, inj: 'Out' }), row('Stephen', 'Curry', 26), row('Nikola', 'Jokic', 20, { pts: 4 }), row('Jamal', 'Murray', 20), row('Aaron', 'Gordon', 20)];
+    const out = Z.playerOut('Draymond Green', 'nba', { playerBoxScores: box, stats: { injuries: [] } }), dg = tp({ player: 'Draymond Green', market: 'Assists', line: '1.5', pick: 'over', projection: 3, range_low: 0, range_high: 7 }, gm('inprogress', 55, 61, 2, 0, 0, 'Half'), box, true);
+    check('real game: Draymond Green, "Out" and not playing, is out — his props void (they were priced "has 0, needs 2 more"; 🔧 "Confidence far from the live math")', !!out && dg && dg.done === 'void', [out, dg && (dg.done || dg.txt)]);
+    // 6 — a 1st-quarter prop after the quarter, its break box never read
+    const jq = tp({ gen: 1, part: '1st Quarter', player: 'Nikola Jokic', team: 'DEN', market: '1st Quarter Points', line: '6.5', pick: 'under', projection: 6.1, range_low: 2.8, range_high: 9.4 }, gm('inprogress', 41, 38, 2, 7, 27), box, true);
+    check('real game: a 1st-quarter Under 6.5 with 4 in his whole game so far is won in the 2nd (it was not followed, and the board held "0:10 left · 99%")', jq && jq.done === 'won', jq && (jq.done || jq.txt));
+    check('…and the board keeps a last price for a moment only', /LB_LAST_MS = 90000/.test(src) && /Date\.now\(\) - last\.get\(k\)\.at < LB_LAST_MS/.test(src));
+    // 7 — a margin's high / low from either side
+    Z.cur.game = gm('inprogress', 41, 38, 2, 7); let t0 = Date.now() - 3600e3; const see = (who, v) => { Z.pjSee({ wk: 'nba:25115|margin|game', kind: 'margin', who, have: 0, more: v, pj: 1 }, t0); t0 += 30000; };
+    [6.5, 3.0, 1.4].forEach(v => see('DEN', v)); [13.6, 11.5, 9.0, 6.2].forEach(v => see('GSW', v));
+    const dt = Z.pjTxt({ wk: 'nba:25115|margin|game', kind: 'margin', who: 'DEN', have: 0, more: 5.3, pj: 1 });
+    check('real game: a DEN margin row\'s low counts the looks taken from GSW\'s side (it read "low +1.4" ten minutes after DEN was on track to lose by 13.6)', /low -13\.6/.test(dt), dt);
+    // 8 — a kept prop with no projection of its newer reading
+    check('real game: a prop with no projection is never "against its own projection" (🔧 "Pick against its own reading … but projects null" ×11)', Z.againstProj({ projection: null }, 'Over 18.5', true) === false && Z.againstProj({ projection: 12 }, 'Over 18.5', true) === true);
+    check('…its card says "No projection", never "Projects  ·", and a kept row keeps its own number where the newer reading has none', /'No projection'/.test(src) && /Object\.assign\(row, projKept\(ctx\.proj\(row, isProp\)\)\)/.test(src));
+    // the minor two
+    const tf = tp({ market: 'Total', pick: 'Over 201.5', team: 'game', counts: 'score' }, gm('final', 117, 142, 4, 0));
+    check('real game: a final total says "finished with 259, past 201.5" (it said "259 so far")', tf && /^finished with 259, past 201\.5/.test(String(tf.txt)), tf && tf.txt);
+    check('…a main line under the totals bar reads "is under the 85% totals bar" (it read "under the totals bar (85%) (67%)")', /`is under the \$\{totBar\(\)\}% totals bar`/.test(src));
+  }
+}
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exitCode = bad ? 1 : 0;

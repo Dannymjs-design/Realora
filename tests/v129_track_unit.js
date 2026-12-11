@@ -380,7 +380,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0; const bbMoved = [], socBad = [], otBad = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0; const bbMoved = [], socBad = [], otBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -407,6 +407,8 @@ else {
       // (1.63.1: a whole-game total, team total or written line in the last quarter of regulation prices the overtime a level end brings — otMix:
       //  its price only, the words plus "overtime if it ends level" where it moved it, flagged xo; checked on its own)
       if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (R1 && R1.xo && !(R0 && R0.xo)) { nOt++; const t1 = String(a1.txt).replace(/ · overtime if it ends level$/, ''); const p1 = a1.p; a1.p = a0.p; a1.txt = t1; if (JSON.stringify(a1) !== JSON.stringify(a0) || !(p1 >= 0 && p1 <= 1)) otBad.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}`); continue; } }
+      // (1.63.1, the real game watched: a line the score has passed when the game or its part is over says "finished with N, past L", never "N so far")
+      if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (/^(?:[^:]+: )?finished with /.test(String(a1.txt)) && / so far, past /.test(String(a0.txt))) { a1.txt = String(a1.txt).replace(/finished with (\d+(?: [^,]+)?), past/, '$1 so far, past'); r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); nFin++; } }
       n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
     if (sport !== 'soccer') { // (the soccer tab's part being played follows the Final's rest by design — checked above)
