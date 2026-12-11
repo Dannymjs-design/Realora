@@ -261,6 +261,11 @@ const T = 60;
     }
   }
   {
+    const now = Date.now();
+    const R = L0(['claudeFailedElse'], { settings: { minConf: 60 }, bgRead: { 'nba:5': { st: 'failed', why: 'claude', n: 1, perm: 1, refusal: 1, at: now - 61000, by: 'x' } } });
+    check('second review 3: Claude declining one list game is not "Claude is failing" — the reader goes on to the next game', !R.err && R.claudeFailedElse('nba:7') === false && /if \(st === 'failed' && !refused && !\(src === 'pick'/.test(SRC) && /refusal: st === 'failed' && refused \? 1 : 0/.test(SRC), R.err);
+  }
+  {
     const st0 = { settings: { minConf: 60 }, bgPri: { 'nhl:9': 'keep', '@nhl:9': Date.now() }, multi: { v: 1, sets: [{ id: 'm9', made: Date.now(), games: [{ key: 'nba:7', sport: 'nba', id: 7, label: 'A @ B', start: Date.now() - 3600e3 }] }] }, 'pred:nba:7': { at: 1, kind: 'pre', sport: 'nba', live: null, pred: { team_picks: [] } } };
     const W = L0(['bglWanted', 'view', 'cur'], st0);
     if (!W.err) Object.assign(W.view, { open: true, multi: 'm9' });
@@ -274,6 +279,10 @@ const T = 60;
       const D = L0(['pickSlate'], { 'slate:nba:2026-12-11': { at: t0, games: null }, 'slate:nba:2026-12-12': { at: t0, games: [{ id: 3, start: Date.parse('2026-12-12T06:00:00Z') }] } });
       const sl = D.err ? null : D.pickSlate('nba', 0);
       check('review 10: one of the two day lists failed — the other\'s games still show (it said Real sent none)', !!sl && sl.st === 'ok' && sl.games.map(x => x.id).join() === '3', sl || D.err);
+      check('second review 1: …and the panel says some of the day\'s games didn\'t come, with Try again (it stayed silent for 20 minutes)', !!sl && sl.part === true && /sl\.part && sl\.st === 'ok'\) list = `<div class="dim msg">Some of the day's games didn't come from Real\. <button class="lnk" data-act="pickAgain">Try again<\/button><\/div>` \+ list/.test(SRC), sl);
+      const E = L0(['pickSlate'], { 'slate:nba:2026-12-11': { at: t0, games: [{ id: 8 }] }, 'slate:nba:2026-12-12': { at: t0, games: [{ id: 4 }, { id: 3, start: Date.parse('2026-12-12T06:00:00Z') }] } });
+      const se = E.err ? null : E.pickSlate('nba', 0);
+      check('second review 2: a game with no start time comes only from the list of your own date (tomorrow\'s showed as today\'s)', !!se && se.part === false && se.games.map(x => x.id).sort().join() === '3,8', se || E.err);
     } finally { Date.now = realNow; }
   }
   check('review 6: the list\'s late-news check reads Real only with the panel open, as the late-news check', /setNow\('lateNews'\) === false \|\| settings\.open === false \|\| !canRead\(\) \|\| fgBusy\(\) \|\| cur\.phase === 'busy' \|\| \(BGQ\.run && BGQ\.run\.collecting\)/.test(SRC));
