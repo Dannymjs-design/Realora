@@ -161,7 +161,7 @@ part('[6] the games list in the browser: a reload, one game failing, Try again',
   const B = mkM({ 'nba:2': { st: 'failed', why: 'real', n: 1, by: 'x', at: now - 30000 } }), B2 = mkM({ 'nba:2': { st: 'failed', why: 'real', n: 1, by: 'x', at: now - 4 * 60000 } });
   check('[6] a list game Real failed waits 3 minutes on its own (it was taken first again, the soonest, behind a pause that held every game)', B.multiMay('nba', 2) === false && B2.multiMay('nba', 2) === true);
   const src = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-  check('[6] one list game Real failed sets no pause for the whole list', /if \(st === 'failed' && !\(src === 'pick' && why === 'real'\)\) bgBackOff\(why\)/.test(src));
+  check('[6] one list game Real failed sets no pause for the whole list', /if \(st === 'failed' && !\(src === 'pick' && why === 'real'\)\) bgBackOff\(why\)|if \(st === 'failed' (?:&& !refused )?&& !\(src === 'pick' && \(why === 'real' \|\| /.test(src) /* (1.63.2: a Claude failure of one list game too, once) */);
   check('[6] Try again clears the pause a failure set (it did nothing while it ran)', /a === 'multiRetry'[^\n]*gs\('bgBackoff', null\)/.test(src));
   check('[6] a page going away takes its reading marks and its lease with it', /addEventListener\('pagehide', \(\) => \{ try \{ const B = bgReadAll\(\)[^\n]*bgLeaseFree\(\)/.test(src));
 });

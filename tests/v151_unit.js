@@ -124,7 +124,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
       for (const x of out.list || []) for (const l of x.legs || []) { const ref = typeof l === 'string' ? l : l.ref; legs++; const row = X.sgpRow(rec2, ref); if (!row) continue; const [t, isProp] = row; if (out.leg[ref].c >= 90 && typeof X.nearSure === 'function' && X.nearSure(t, isProp, rec2.names, sport, out.leg[ref].c)) sureIn++; else if (out.leg[ref].c >= 90 && typeof X.nearSure !== 'function' && !(t.market === 'Moneyline')) sureIn++; }
     }
     check('5. the combos the panel suggests hold no line that rarely misses (every fixture, bar 55) — such a line is priced, flagged (ns), never a suggested leg', legs > 0 && sureIn === 0 && (seen === 0 || flagged > 0), { legs, sureIn, seen, flagged });
-    check('…and the games list\'s team legs leave them out too (multiLegs)', /l\.c < SGP_SURE && (?:\(l\.isProp \|\| )?!sgpDnb\([^)]*\)\)? && !nearSure\(/.test(SRC));
+    check('…and the games list\'s team legs leave them out too (multiLegs)', /l\.c < SGP_SURE && (?:\(l\.isProp \|\| )?!sgpDnb\([^)]*\)\)? && !nearSure\(|return l\.c < SGP_SURE && !nearSure\(row/.test(SRC) /* (1.63.2: totals are legs at 90%+ — every other line as before) */);
   }
 
   // ============ 6. the games list folds; no pin ============
@@ -165,7 +165,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     // draw no bet: never a combo leg
     const row = { market: 'Moneyline (draw no bet)', pick: 'DAL or draw', team: 'DAL', counts: 'score', confidence: 72, bet: { k: 'double chance|game', d: 'h', l: null } };
     const rec7 = { sport: 'soccer', names: { a: ['STL'], h: ['DAL'] }, pred: {} };
-    check('…a market that says "draw no bet" is never a combo leg of a new reading (the report\'s "Moneyline (draw no bet): DAL or draw" — read as a double chance by the simulation, as draw no bet by the tracker): set aside in sgpBuild and the games list\'s legs, not in sgpLeg — a reading made before keeps its ＋ and prices (review)', S7.sgpDnb(row) === true && S7.sgpDnb({ market: 'Moneyline', pick: 'DAL (DNB)' }) === true && S7.sgpDnb({ ...row, market: 'Double Chance' }) === false && /if \(!isProp && sgpDnb\(row\)\) \{ out\.drop\.unread\+\+; continue; \}/.test(SRC) && /!sgpDnb\(l\.alt \?/.test(SRC));
+    check('…a market that says "draw no bet" is never a combo leg of a new reading (the report\'s "Moneyline (draw no bet): DAL or draw" — read as a double chance by the simulation, as draw no bet by the tracker): set aside in sgpBuild and the games list\'s legs, not in sgpLeg — a reading made before keeps its ＋ and prices (review)', S7.sgpDnb(row) === true && S7.sgpDnb({ market: 'Moneyline', pick: 'DAL (DNB)' }) === true && S7.sgpDnb({ ...row, market: 'Double Chance' }) === false && /if \(!isProp && sgpDnb\(row\)\) \{ out\.drop\.unread\+\+; continue; \}/.test(SRC) && /!sgpDnb\(l\.alt \?|\(!l\.isProp && sgpDnb\(row\)\)\) return false/.test(SRC));
     const dc = { market: 'Double Chance', pick: 'DAL or draw', team: 'DAL', counts: 'score', confidence: 72, bet: { k: 'double chance|game', d: 'h', l: null } };
     let leg2 = null; try { leg2 = S7.sgpLeg(dc, false, rec7, { P: new Map(), parts: null }); } catch { leg2 = null; }
     check('…a double chance still is', !!leg2 && leg2.mar === 1, leg2);

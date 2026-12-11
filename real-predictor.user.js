@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.1
+// @version      1.63.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -10781,6 +10781,29 @@ Answer with the JSON object described by the response format.`;
    *  never (a retried in-game reading is stale — Refresh is there). A deep one: the reading at effort xhigh with 64k (128k once more when it
    *  runs out of room), the picks at high with 48k, streamed, 30 minutes a call, and the check step when tableCheck finds something. Every
    *  reading: blendCarry and tableCheck after the blend (→ pred.checks: what was found, fixed and left). */
+  /* 1.63.2 — what Claude already sent is kept (the user, on the games list: "Stop throws away work already paid for — Read the rest then
+   * pays for the whole reading again"; and "a failed Claude call isn't retried"). A pre-game reading's first step — the reading itself,
+   * most of what a reading costs — is kept once it came back whole (`r1keep`: by game, R1_MS (3 hours), the R1_MAX newest; Claude's own
+   * answer as it came, nothing of Real's sign-in, no key), so a reading stopped or failed after it (Stop, Cancel, the picks step or the
+   * check failing, a page closed) asks Claude only for what is left when it is made again: Read the rest, Try again, the retry a minute
+   * later, another tab. Never for an in-game reading (the game moves), never across a model change, a standard reading never stands in
+   * for a deep one; gone once a reading of the game is made from it. */
+  const R1_KEY = 'r1keep', R1_MS = 3 * 3600e3, R1_MAX = 4;
+  const r1All = () => { const m = gv(R1_KEY, null); return isRec(m) ? m : {}; };
+  function r1Kept(k, deep, now = Date.now(), nsig = '') {
+    try { const e = r1All()[k]; if (!e || !(now - (+e.at || 0) < R1_MS) || e.m !== (MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5') || (deep && !e.deep) || typeof e.j !== 'string' || String(e.ns || '') !== String(nsig || '')) return null; // (review: never across late news — who is listed out / doubtful and the elevens posted must be as they were)
+      const json = JSON.parse(e.j); return json && json.winner ? { json, model: e.model || null, deep: !!e.deep, at: +e.at } : null; } catch { return null; }
+  }
+  function r1Keep(k, raw, model, deep, nsig = '') {
+    try { if (!k || typeof raw !== 'string') return false; const m = r1All(), now = Date.now();
+      m[k] = { at: now, j: raw, model: model || null, deep: !!deep, m: MODELS[settings.model] ? settings.model : 'claude-sonnet-5-5', ns: String(nsig || '').slice(0, 64) };
+      for (const x of Object.keys(m)) if (!(now - (+m[x]?.at || 0) < R1_MS)) delete m[x];
+      const ks = Object.keys(m).sort((a, b) => (+m[b].at || 0) - (+m[a].at || 0)); for (const x of ks.slice(R1_MAX)) delete m[x];
+      return gsOk(R1_KEY, m); } catch { return false; }
+  }
+  /** (review) The news a reading was read with, as a short signature: every listed status and every eleven posted (lnSnap's). */
+  const r1News = (data, sport) => { try { const n = lnSnap(data, sport); return n ? keyPrint(JSON.stringify([Object.entries(n.st || {}).sort(), Object.entries(n.xi || {}).sort()])) : ''; } catch { return ''; } };
+  function r1Drop(k) { try { const m = r1All(); if (k && m[k]) { delete m[k]; gs(R1_KEY, m); } } catch { /* it ages out */ } }
   async function askClaude(briefing, lines, logs, live = false, sport = null, onStep = () => {}, recheck = [], model = null, held = [], signal = null, plan = null) {
     if (!keyAny()) throw new Error('no-key');
     const nw = fn => withDiag(plan && plan.where ? plan.where() : null, fn); // (1.30: its notes name the game being read, not the one on screen)
@@ -10797,7 +10820,9 @@ Answer with the JSON object described by the response format.`;
     const readUser = cc ? [{ text: `Briefing, part 1 of 2 — the sections that stay the same through this game:\n\n${cc.steady}`, cache: true }, { text: `\n\n${head} Briefing, part 2 of 2 — the game itself and everything that has moved during it:\n\n${cc.rest}` }]
       : `${head} Briefing:\n\n${briefing}`;
     stage('read');
-    let r1 = await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, deep ? { ...xo('read'), effort: 'xhigh' } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) });
+    const r1k = !live && plan && plan.r1key ? plan.r1key : null, kept = r1k ? r1Kept(r1k, deep, Date.now(), plan.r1news || '') : null; // (1.63.2: the reading Claude already sent for this game — read with the same news)
+    if (kept) onStep('Claude\'s reading of this game came back before — asking only for what is left');
+    let r1 = kept ? { json: kept.json, cost: 0, model: kept.model, truncated: false, kept: true } : await claudeJson(READING_SYSTEM, readUser, READING_SCHEMA, READING_HINT, deep ? 64000 : 30000, signal, deep ? { ...xo('read'), effort: 'xhigh' } : { ...xo('read'), ...(cc ? { ccKind: cc.kind } : {}) });
     let cost = r1.cost, overBudget = false;
     // (1.28 final) an automatic deep reading's extra calls — the ask with more room, the check step — are made only while the day's budget
     // (its share of it: the background's 85% / 50%) has room for one more call about the size of its reading step, counting today's spend
@@ -10813,7 +10838,9 @@ Answer with the JSON object described by the response format.`;
         cost += r1b.cost; r1 = r1b; holdLeft();
       }
     }
+    let r1raw = null; if (r1k && !kept && r1.json && !r1.truncated) { try { r1raw = JSON.stringify(r1.json); } catch { r1raw = null; } } // (before anything below changes it)
     let reading = fixPercents(r1.json);
+    if (reading && reading.winner && r1raw) r1Keep(r1k, r1raw, r1.model, deep, plan.r1news || '');
     if (!reading || !reading.winner) throw new Error(r1.truncated ? (overBudget ? "Claude ran out of room before finishing, and asking again with more room would go past today's budget — press Refresh." : 'Claude ran out of room before finishing — press Refresh.') : 'Claude did not return a prediction');
     // Basketball: the projected total leans on the script's backtested scoring model as well as Claude's reading (the weights are
     // learned from both one's misses on your graded games). Claude's margin is kept, so who wins doesn't change — only the points.
@@ -10884,7 +10911,7 @@ Answer with the JSON object described by the response format.`;
     // (1.37) players listed that still add up to more than their team (no check step, or one that left it): what each is still projected to
     // add is scaled to the team's projection — the picks step and the panel see numbers that agree (fitPlayers)
     const fitNow = () => { try { const fx = fitPlayers(reading, { ...cctx, box: (plan && plan.box) || null }); if (fx.length) { checks.fit = fx; checks.left = (checks.left || []).filter(x => x.k !== 'players'); } } catch (e) { nw(() => noteOnce('Could not fit the players to their team', errLine(e))); } };
-    if (deep && issues.length && !room(r1.cost)) { checks.step = 'budget'; stage('check', { skip: 'budget' }); } // (1.28 final: no room left today — the reading keeps what it found; its stage says the check was skipped, never that the numbers agree)
+    if (deep && issues.length && !room(r1.kept ? (+plan.usd || 0) : r1.cost)) { checks.step = 'budget'; stage('check', { skip: 'budget' }); } // (1.28 final: no room left today — the reading keeps what it found; its stage says the check was skipped, never that the numbers agree)
     else if (deep && issues.length) {
       if (signal && signal.aborted) throw cancelErr();
       if (!keyAny()) throw new Error('no-key');
@@ -13861,6 +13888,7 @@ Answer with the JSON object described by the response format.`;
     .wrap.ph input, .wrap.ph select, .wrap.ph textarea { font-size: 16px; } /* (under 16 px a phone zooms the page in on a field) */
     .wrap.ph label.chk { margin: 11px 0; } .wrap.ph label.chk input { width: 18px; height: 18px; }
     .wrap.ph .gll { max-height: 42vh; }
+    .wrap.ph .gnv, .wrap.ph .lnk[data-act^=multi], .wrap.ph [data-act=multiKind] { min-width: 44px; min-height: 44px; padding: 10px 14px; display: inline-flex; align-items: center; }
     .wrap.ph.shut { left: auto !important; top: auto !important; right: 12px !important; bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important; width: auto !important; max-width: calc(100vw - 24px); height: auto; }
     .wrap.ph.shut > .card { border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 26px rgba(0,0,0,.55); }
     .wrap.ph.shut .card > :not(.head) { display: none !important; }
@@ -20195,7 +20223,7 @@ Answer with the JSON object described by the response format.`;
         if (dl.drop) alertSend(`drop:${cur.key}:${qk}:${bk.L}`, 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
       try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
         sum.push({ book: dl.book, drop: dl.drop, mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
-      return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${inPlay && qk ? dropTakeHtml(t, x.rec, qk, tg, fm) : ''}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
+      return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${inPlay && qk ? dropTakeHtml(t, x.rec, qk, tg, fm, bk) : ''}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
     }).join('');
     scalpSum = sum;
     if (live && anyQ) scalpSeen = { key: cur.key, at: Date.now() }; // (1.61: a total waits in play on screen with a question Real can list — bookTick reads Real's line)
@@ -20328,7 +20356,7 @@ Answer with the JSON object described by the response format.`;
    * the supposed edge line drops further which is good if i didn't take it but bad if i did take the first wait for it drop line"). In
    * play the line to wait for follows the game (1.61 keeps the first one named and reads Real's line), and the panel never knew whether
    * you had taken one — so it went on naming a further line as if you hadn't. Each waiting total in play now has "☆ I took …" for the line
-   * it names (the totals-bar line now, and the line first named — the panel's own lines, never Real's, which is never stored): a tap keeps that line as one of your bets (1.58's `mine:` — no stake, no
+   * it names (the totals-bar line now, and the line first named — the panel's own lines; since 1.63.2 Real's line now too, kept only as your note — the user's "Yes", Dec 11 2026): a tap keeps that line as one of your bets (1.58's `mine:` — no stake, no
    * price, nothing sent anywhere), and while you hold a line of that total its row stops naming another line to wait for: it says the line
    * you took, its chance then and the score, and its chance now by the same tracker — so a game running further says how YOUR line
    * stands, not that a better one is out there. Another tap takes it off; a ★ on a card of the same total and side counts as holding it. */
@@ -20347,20 +20375,23 @@ Answer with the JSON object described by the response format.`;
     const e = h.e, st = h.st, pc = st && !st.done && Number.isFinite(st.p) ? lcAdj(Math.round(st.p * 100)) : null, d = st && mbDone(st.done);
     return `<div class="why small wheld">★ <b>Yours: ${esc(e.x)}</b> — ${e.c != null ? `${esc(e.c)}% when you took it` : 'taken'}${e.sc ? ` at ${esc(e.sc)}` : ''}, ${agoTxt(e.at)}${d ? ` · <b class="${d === 'won' ? 'over' : d === 'lost' ? 'under' : ''}">${d}</b>` : pc != null ? ` · <span class="${confClass(pc)}">${pc}%</span> now` : ''}. While you hold it no other line of this total is named to wait for — its chance now is how your line stands.${h.own ? ` <button class="lnk" data-act="dropTake" data-w="${esc(dropRef(e.dq))}">take it off</button>` : ''}</div>`;
   }
-  /** "☆ I took Under 5.5" for the panel's own lines on the row — the totals-bar line now, and the line first named here. Never Real's
-   *  line: it is read in play for this row only and never stored (CLAUDE.md), and a mark is stored. */
-  function dropTakeHtml(t, rec, qk, tg, fm) {
+  /** "☆ I took Under 5.5" for the row's lines — the totals-bar line now, the line first named here, and (1.63.2) Real's line now. Real's
+   *  line in play is never stored but as this: the user, Dec 11 2026, asked whether "I took" should let him note Real's own line, kept only
+   *  as his note in this browser — "Yes". So the mark (1.58's `mine:`) keeps the line HE took, Real's or the panel's: the line and side
+   *  only, never a price; like every mark, never sent to Claude, the review, the learners, Edge or the problem log. */
+  function dropTakeHtml(t, rec, qk, tg, fm, bk = null) {
     try {
-      const id = `${rec?.at}|${qk}`, lines = [];
-      if (tg && !tg.none && !tg.won && Number.isFinite(+tg.L)) lines.push(`${tg.over ? 'Over' : 'Under'} ${tg.L}`);
-      if (fm && Number.isFinite(+fm.L) && !tg?.pd?.[+fm.L] && !lines.includes(`${fm.over ? 'Over' : 'Under'} ${fm.L}`)) lines.push(`${fm.over ? 'Over' : 'Under'} ${fm.L}`);
+      const id = `${rec?.at}|${qk}`, lines = [], side = tg ? (tg.over ? 'Over' : 'Under') : fm ? (fm.over ? 'Over' : 'Under') : '';
+      if (tg && !tg.none && !tg.won && Number.isFinite(+tg.L)) lines.push([`${tg.over ? 'Over' : 'Under'} ${tg.L}`, '']);
+      if (fm && Number.isFinite(+fm.L) && !tg?.pd?.[+fm.L] && !lines.some(x => x[0] === `${fm.over ? 'Over' : 'Under'} ${fm.L}`)) lines.push([`${fm.over ? 'Over' : 'Under'} ${fm.L}`, '']);
+      if (side && bk && !bk.failed && !bk.none && Number.isFinite(+bk.L) && !tg?.pd?.[+bk.L]) { const L = `${side} ${+bk.L}`, i = lines.findIndex(x => x[0] === L); if (i >= 0) lines[i][1] = 'real'; else lines.push([L, 'real']); } // (1.63.2: Real's line now — the user's "Yes")
       if (!lines.length) return '';
       dropWait.set(id, { t, rec, qk }); if (dropWait.size > 40) dropWait.delete(dropWait.keys().next().value);
-      return `<div class="why small">${lines.map(L => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}" title="Keep this line as one of your bets: the row then says how it stands and names no other line to wait for">☆ I took ${esc(L)}</button>`).join(' ')}</div>`;
+      return `<div class="why small">${lines.map(([L, src]) => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}"${src ? ' data-src="real"' : ''} title="${src ? "Keep Real's line now as one of your bets — a note in this browser only" : 'Keep this line as one of your bets'}: the row then says how it stands and names no other line to wait for">☆ I took ${src ? "Real's " : ''}${esc(L)}</button>`).join(' ')}</div>`;
     } catch { return ''; }
   }
   /** The tap: keep the line (one of your bets, `W:` ref) or, given the held one's ref, take it off. → whether anything changed. */
-  function dropTake(id, L, wref) {
+  function dropTake(id, L, wref, src = '') {
     const key = cur.key; if (!key) return false;
     const M = mbLoad(key);
     if (wref) { const i = M.l.findIndex(e => e.ref === wref && !e.f); if (i < 0) return false; const r0 = M.l[i].r; M.l.splice(i, 1); if (!M.l.some(e => +e.r === +r0)) delete M.rs[r0]; mbSave(key, M); return true; }
@@ -20370,7 +20401,7 @@ Answer with the JSON object described by the response format.`;
     delete row.bet; let b = null; try { b = betOf(row, false, false, names, sp); } catch { b = null; } row.bet = b || null;
     let c = null; try { const st = liveOf(row, false, rec); if (st && !st.done && Number.isFinite(st.p)) c = lcAdj(Math.round(st.p * 100)); } catch { c = null; }
     for (let i = M.l.length - 1; i >= 0; i--) if (M.l[i].ref === ref && !M.l[i].f) M.l.splice(i, 1); // (one line held a total: a new tap replaces it)
-    M.l.push({ r: +rec.at, ref, p: 0, a: 0, t: mbRowLite(row), x: String(shownText(row, false, names)).slice(0, 140), c, at: Date.now(), lv: 1, dq: qk, sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}`, ...(b ? { b: [b.k, b.d, b.l ?? null] } : {}) });
+    M.l.push({ r: +rec.at, ref, p: 0, a: 0, t: mbRowLite(row), x: `${String(shownText(row, false, names)).slice(0, 130)}${src === 'real' ? " (Real's line)" : ''}`, c, at: Date.now(), lv: 1, dq: qk, ...(src === 'real' ? { rl: 1 } : {}), sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}`, ...(b ? { b: [b.k, b.d, b.l ?? null] } : {}) });
     M.rs[+rec.at] ||= mbLite(rec); M.sp = sp; M.lab = String(rec.label || '').slice(0, 60);
     mbSave(key, M); return true;
   }
@@ -24337,7 +24368,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); render(); }
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
-    else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '')) render(); } // (1.63: a line taken off "Wait for the drop")
+    else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")
     else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n}` : n < 0 ? 'Copied ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {
       const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
@@ -24522,7 +24553,7 @@ Answer with the JSON object described by the response format.`;
       let pre0; // (1.61: the briefing as before the game, built in slices — its notes muted slice by slice, never anyone else's between them)
       if (briefing && myKey && REAL_MIN[target.sport] && !INDIVIDUAL.has(target.sport)) { try { pre0 = await stepSlices(fn => asBg(() => { diagMute++; try { return fn(); } finally { diagMute--; } }), function* () { return yield* briefGen(staticView(data)); }); } catch { pre0 = null; } }
       ccPlan = asBg(() => ccBriefPlan(data, briefing, target.sport, myKey, now, Date.now(), pre0)); } catch (e) { asBg(() => noteOnce('Could not split the briefing for the prompt cache', errLine(e))); ccPlan = null; } }
-    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), cc: ccPlan, ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
+    const res = await askClaude(briefing, lines, logs, liveNow, target.sport, onStep, recheck, data.model || null, held, signal, { ...(o.plan || {}), cc: ccPlan, r1key: kind === 'pre' && !liveNow && myKey && !opts.news ? `${myKey}|pre` : null, r1news: kind === 'pre' && !liveNow ? r1News(data, target.sport) : '', ...(o.extra && o.extra.auto === 'learn' ? { tag: 'learn' } : {}), where: whereNow, keep: keepTxt, game: now, names: data.names || null, cup: cupOf(data, now, target.sport), box: liveNow ? data.stats?.playerBoxScores || null : null, onStage: o.onStage, onProgress: o.onProgress });
     if (signal.aborted) return null; // (1.28: a cancelled reading is never saved — what it spent is counted as each call returned)
     // (1.61 — "also fix the occasional lags": the steps after Claude ran in one go — the combos' simulation and search, the off-script check, the
     //  safer lines — a second or more with the page frozen, at every in-game update and every reading of a game you left. They run in
@@ -25013,6 +25044,7 @@ Answer with the JSON object described by the response format.`;
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
+      if (kind === 'pre' && !(out.pred && out.pred.picksError)) r1Drop(`${myKey}|pre`); // (1.63.2 review: let go once the reading is saved — kept while its picks failed, so Refresh asks only for them)
       try { const top = sorted(out.pred?.team_picks, +out.bar || minConf()).show.length + sorted(out.pred?.player_props, +out.bar || minConf()).show.length; alertSend(`rd|${myKey}|${out.at}`, 'a reading is ready', `${out.label || ''}: ${out.pred?.winner?.team ? `${out.pred.winner.team} ${Math.round(+out.pred.winner.win_probability || 0)}%` : 'read'} · ${top} pick${top === 1 ? '' : 's'} at your bar`); } catch { /* no alert */ } // (1.58: only with ⚙ Desktop alerts on and Real's tab behind another)
       if (meRun.tm && !meRun.pauses) rtSave(meRun.tm, rtModeOf(plan, kind)); // (1.35: its stages' times — the next reading's estimate)
       // (1.29: any in-game reading saved — opened, Refresh, the halftime look — starts the 3-minute spacing of automatic updates from its save;
@@ -25051,6 +25083,12 @@ Answer with the JSON object described by the response format.`;
       cur.error = m === 'no-headers' ? (readerRefused() ? READER_NO_TXT : lateSeen ? lateTxt() : "Real hasn't signed this page in for a while — reload the page, or press Try again.")
         : /invalid x-api-key|authentication/i.test(m) ? 'Your Claude API key was rejected. Check it in ⚙.'
         : /credit|billing|balance/i.test(m) ? creditTxt(err) : m;
+      // (1.63.2 — "a failed Claude call isn't retried": once, a minute later, by itself — only what Claude hadn't sent yet: r1keep)
+      if (retryOk(m, opts, err) && cur.key === myKey) {
+        const at = Date.now() + RETRY_MS; cur.retry = { key: myKey, at };
+        cur.error += ` — trying again by itself at ${new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.`;
+        setTimeout(() => { const q = cur.retry; if (!q || q.key !== myKey || q.at !== at) return; cur.retry = null; if (cur.key === myKey && cur.phase === 'error' && !curRun) run(force, { ...opts, retried: true }); }, RETRY_MS);
+      }
       render();
     } finally {
       if (curRun && curRun.my === my) curRun = null;
@@ -25065,6 +25103,13 @@ Answer with the JSON object described by the response format.`;
       if (!curRun && !cur.key && cur.phase === 'busy') { cur.phase = 'idle'; cur.step = ''; cur.waitSign = false; } // (1.28 review: a run given up when its page was left — no game on screen — never leaves the panel 'busy')
     }
   }
+  /** (1.63.2) A reading that failed is made again by itself once, RETRY_MS later — never one already retried, never for Real's sign-in
+   *  (it carries on by itself when Real is back), a refused key, no credit or the day's budget (those need you). */
+  const RETRY_MS = 60000;
+  const retryOk = (m, opts, err = null) => !(opts && opts.retried) && m !== 'no-headers' && m !== 'no-key' && m !== 'cancelled' && !/invalid x-api-key|authentication|credit|billing|balance|budget|declined/i.test(String(m || ''))
+    && !(err && (err.refusal || (+err.status >= 400 && +err.status < 500 && ![408, 409, 429].includes(+err.status)))); // (review: a refusal or a request Claude can't take is the same a minute later — never asked again)
+  /** (1.63.2 review) Another game the background read failed with Claude in the last 10 minutes — Claude itself is failing, not this game. */
+  const claudeFailedElse = key => { try { const m = bgReadAll(), now = Date.now(); return Object.entries(m).some(([k, r]) => k !== key && r && r.st === 'failed' && r.why === 'claude' && !r.refusal && now - (+r.at || 0) < 10 * 60000); } catch { return true; } };
   /** (1.28) Cancel: the reading being made stops — Real's reads and Claude's calls are aborted, nothing of it is saved (a Claude step that
    *  had finished stays counted in today's spend), the reading on screen before it stays (else "Reading cancelled"), and an automatic
    *  reading cancelled is not started again by itself in this tab for that game and stage until Refresh / Predict. */
@@ -26112,7 +26157,7 @@ Answer with the JSON object described by the response format.`;
     if (!bgLeaseTake(key, 'Checking the game', true)) return null;
     const r = BGQ.run = { key, sport, id, label: job.label || key, step: 'Checking the game', src, ctl, startedAt: Date.now(), group: job.group || null, why: null, collecting: false, claude: false };
     r.dead = new Promise(res => signal.addEventListener('abort', res, { once: true }));
-    let st = null, why = null, out = null, renew = 0, again = false, held = false;
+    let st = null, why = null, out = null, renew = 0, again = false, held = false, perm = false, refused = false;
     const prev0 = bgReadAll()[key] || null, prev = prev0 && prev0.pf && prev0.by === TAB_ID ? prev0.pfPrev || null : prev0; // (put back when this try turns out not to be an attempt — 1.56 review: the record before the list's read-ahead marked it)
     bgMark(key, { st: 'reading', why: null, src, group: job.group || null, pf: null, pfPrev: null });
     bgDraw(true);
@@ -26172,6 +26217,7 @@ Answer with the JSON object described by the response format.`;
         onStep: s => bgStep(r, s), extra: { auto: src, ...(job.groupStart ? { autoWith: +job.groupStart } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
       if (!res) { if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'read'; return null; } // (a reading of it was saved meanwhile — by the game on screen or another tab: it stands)
       st = 'saved'; out = res.out;
+      if (!(out && out.pred && out.pred.picksError)) r1Drop(`${key}|pre`); // (1.63.2 review: let go once saved)
       gs('bgBackoff', null);
       if (src === 'learn') bgLearnAdd();
       if (cur.key === key) { cur.preds = loadPreds(ck); showSaved(); if (cur.phase !== 'busy') cur.phase = 'done'; render(); } // (the game on screen: shown as a finished reading is)
@@ -26187,6 +26233,7 @@ Answer with the JSON object described by the response format.`;
         else {
           st = 'failed';
           why = r.claude ? 'claude' : 'real'; // (before the Claude steps it is Real's reads — its first look, a section's — tried once more later)
+          perm = why === 'claude' && !retryOk(m, {}, e); refused = !!(e && e.refusal); // (1.63.2 review: a refusal, a refused key, no credit, a request Claude can't take — never the minute's retry)
           if (e && (e.status === 401 || /x-api-key|authentication/i.test(m))) { gradingOff = keysPrint(); gs('gradingOffKey', keysPrint()); } // (a refused key: no tab tries it again until it changes or works — as the reviews)
           note('A background reading failed', errLine(e) + keysTried(e), `${sport} ${r.label} (${src})`);
         }
@@ -26201,9 +26248,9 @@ Answer with the JSON object described by the response format.`;
         // (1.28 final) …and the job goes back where it came from (bgNextLeft / bgNextTogether took it off): Real's sign-in back, the lease
         // free, the panel's reads done — it is read then (a deep reading you left included), or dropped there if it can't be any more
         if (again) { const q = src === 'left' ? BGQ.left : src === 'together' ? BGQ.queue : null; if (q && !q.some(j => j.key === key)) q.unshift(job); }
-      } else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0 });
+      } else bgMark(key, { st, why, src, n: st === 'failed' ? (+(was && was.n) || 0) + 1 : +(was && was.n) || 0, perm: st === 'failed' && perm ? 1 : 0, refusal: st === 'failed' && refused ? 1 : 0 });
       if (held) spendHold(BG_HOLD(), 0);
-      if (st === 'failed' && !(src === 'pick' && why === 'real')) bgBackOff(why); // (1.63: one list game Real failed waits on its own — multiMay — the list's other games go on; it held them all 5–15 minutes)
+      if (st === 'failed' && !refused && !(src === 'pick' && (why === 'real' || (why === 'claude' && !(+(was && was.n) > 0) && !perm && !claudeFailedElse(key))))) bgBackOff(why); // (1.63.2 second review: Claude declining one game says nothing of Claude — the reader goes on to the next) // (1.63.2: a list game Claude failed once waits alone too — a minute, then once more; review: not when the failure can't pass in a minute, nor when another game failed with Claude lately — an outage pauses the whole reader as before) // (1.63: one list game Real failed waits on its own — multiMay — the list's other games go on; it held them all 5–15 minutes)
       if (BGQ.run === r) BGQ.run = null;
       if (src === 'pick' && cur.key === key && cur.phase === 'ready' && ui && view.open && !view.settings && !view.record && !view.diag) render(); // (1.33 review: the panel of the game no longer says the list reads it)
       bgLeaseFree();
@@ -26260,7 +26307,7 @@ Answer with the JSON object described by the response format.`;
       if (!ui || !view.open || view.settings || view.record || view.diag || document.hidden) return false;
       if (view.pick) { pickWake(); return false; } // (1.33: the picker — its day list once Real answers)
       if (view.multi) { // (1.33: a list — its games read, being read or settled, here or in another tab)
-        const s = multiGet(view.multi), sig = JSON.stringify([view.multi, s ? multiGames(s).map(g => [g.state, g.step, g.rec?.at || 0, g.rec?.settled?.at || 0, g.rec?.graded?.at || 0]) : null]);
+        const s = multiGet(view.multi), sig = JSON.stringify([view.multi, s ? multiGames(s).map(g => [g.state, g.step, g.rec?.at || 0, g.rec?.settled?.at || 0, g.rec?.graded?.at || 0, g.rec?.news?.at || 0, bglSnap.get(g.key)?.at || 0, cur.key === g.key ? cur.boxAt || 0 : 0]) : null]); // (1.63.2: its late news, and its games' live reads)
         if (sig === bgSeen) return false;
         const first = !bgSeen; bgSeen = sig; if (first) return false;
         bgDraw(true); return true;
@@ -26838,7 +26885,18 @@ Answer with the JSON object described by the response format.`;
     const pri = bgPriAll(), ix = glRead(), keep = Object.keys(pri).filter(k => k[0] !== '@' && pri[k] === 'keep' && !bglOver(k, ix)); // (1.56 review: a kept game that is over keeps nothing off)
     let keys = keep.length ? keep.slice(0, BGL_KEEP_MAX) : Object.entries(bglLeftAll()).filter(([, at]) => now - +at < BGL_LEFT_MS).sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, BGL_AUTO);
     if (d2Live()) keys = [d2S.key, ...keys.filter(k => k !== d2S.key)]; // (1.62 review: not while the phone layout hides it)
+    if (!keep.length) { const last = k => { const a = bglSnap.get(k), b = bgLiveAll()[k]; return Math.max(+a?.at || 0, +b?.at || 0); }; keys = [...keys, ...multiLiveKeys(now, ix).sort((x, y) => last(x) - last(y))]; } // (1.63.2: a games list open on screen — its games in play, for their legs' chances now, the longest unread first; review: never while games are marked ⟳ — then only those are)
     return [...new Set(keys)].filter(k => /^[a-z]+:\d+$/.test(k) && pri[k] !== 'pause' && k !== cur.key);
+  }
+  /** (1.63.2) The games of the list open on screen (view.multi, the panel open) that have started and aren't over, each with its list
+   *  reading — kept up to date as the games you left are, one game a turn, each every 2 minutes, only while the list shows. */
+  function multiLiveKeys(now = Date.now(), ix = glRead()) {
+    try {
+      if (!view.open || !view.multi || view.settings || view.record || view.diag) return [];
+      const s = multiGet(view.multi); if (!s) return [];
+      return s.games.filter(g => g && g.sport && g.id != null && !INDIVIDUAL.has(g.sport) && +g.start && +g.start <= now && now - +g.start < 8 * 3600e3)
+        .map(g => `${g.sport}:${g.id}`).filter(k => !bglOver(k, ix) && (() => { const [sp, id] = k.split(':'); return !!multiRec(loadPreds(cacheKey(sp, id))); })());
+    } catch { return []; }
   }
   const bglSnap = new Map(); // key → { at, game, stats, statsAt } — this tab's memory (a box is big)
   /** Due again? Before the start every 10 minutes (the game only), live every 2 minutes (the second panel's every minute), a final once. */
@@ -27641,7 +27699,7 @@ Answer with the JSON object described by the response format.`;
     let r = bgReadAll()[key];
     if (r && r.pf && r.by === TAB_ID) r = r.pfPrev || null; // (1.56 review: this tab's own read-ahead of it — still the list's next game)
     if (!r) return true;
-    if (r.st === 'failed') return r.why === 'real' && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= MULTI_REAL_WAIT;
+    if (r.st === 'failed') return (r.why === 'real' || (r.why === 'claude' && !r.perm)) && (+r.n || 0) < 2 && Date.now() - (+r.at || 0) >= (r.why === 'claude' ? RETRY_MS : MULTI_REAL_WAIT); // (1.63.2: Claude failing it — once more, a minute later, from what Claude already sent)
     if (r.st === 'reading') return r.by !== TAB_ID && Date.now() - (+r.at || 0) > BG_LEASE; // (1.63: renewed every minute while it runs — a page gone stops renewing it; the 10 minutes held a reloaded list that long)
     if (r.st === 'skipped') return /^(opened|stopped|held)$/.test(r.why || '');
     return false;
@@ -27677,6 +27735,51 @@ Answer with the JSON object described by the response format.`;
     if (gk in m) { delete m[gk]; gs('bgStopped', m); }
     bgKick();
   }
+  /* 1.63.2 — a list's late news (the user, on the games list: "games are read once — maybe a day early — and never again: a player ruled
+   * out later stays a leg"). A list game read before the last ML_LEAD (90 minutes) before its start is checked once in them, as the
+   * late-news check checks the game on screen (lnSnap / lnDiff on the reading's own `news0`): Real's game (`/light`), its players list
+   * (`/players`) and, in soccer, its box (`/stats`, for the elevens) — GET only, through the read pool, one game a turn (30 s), at most
+   * once a game (the ask held across tabs and a reload in `lnSt` — `ask`, then `ml` once it answered; Real not answering: asked again
+   * after LN_GAP), only with the tab in front, Real's sign-in heard, no reading being gathered, ⚙ "Late news" on, the list not stopped, and
+   * never for the game on screen (lnTick has it) or one past ML_LATE before its start. What it finds is the reading's `news` (as lnTick's):
+   * a player the reading counted on now out or not in the eleven has his props taken out of the list's legs (multiLegs: the next best
+   * take their place) and the game's row says so. No Claude call; the reading itself stands — its game's page offers Read again. */
+  const ML_LEAD = 90 * 60000, ML_LATE = 10 * 60000;
+  let mlBusy = false;
+  setInterval(() => { mlTick(); }, 30000 + 17); // (its own half-minute turn, beside the late-news check's)
+  async function mlTick() {
+    if (mlBusy) return null;
+    try {
+      if (typeof document !== 'undefined' && document.hidden) return null;
+      if (setNow('lateNews') === false || settings.open === false || !canRead() || fgBusy() || cur.phase === 'busy' || (BGQ.run && BGQ.run.collecting) || liveChecking || pausedFor() > 0) return null; // (review: the panel open, as the late-news check)
+      const now = Date.now(), st = lnSt();
+      for (const s of multiAll()) {
+        if (multiStopped(s)) continue;
+        for (const g of s.games || []) {
+          if (!g || !g.sport || g.id == null || INDIVIDUAL.has(g.sport)) continue;
+          const key = `${g.sport}:${g.id}`, start = +g.start || 0, left = start - now;
+          if (key === cur.key || !(left <= ML_LEAD && left >= ML_LATE)) continue;
+          const pk = cacheKey(g.sport, g.id) + SLOT_KEYS.pre, sv = gvTry(pk), r = sv.ok ? multiRec({ pre: sv.v }) : null;
+          if (!r || !r.news0 || r.graded || !(+r.at < start - ML_LEAD)) continue; // (read inside the 90 minutes: it saw the news itself)
+          if (r.news && +r.news.at >= start - ML_LEAD) continue; // (checked in them — here or by the game's own page)
+          const x = st[key] || {}; if (+x.ml >= start - ML_LEAD || now - (+x.ask || 0) < LN_GAP) continue;
+          mlBusy = true; lnStSet(key, { ask: now });
+          const gp = `/games/${g.id}/sport/${g.sport}`, light = await realGetRaw(`${gp}/light`).catch(() => null), game = light && light.game;
+          if (!game || String(game.id) !== String(g.id) || isLive(game) || isEnded(game)) return null;
+          const [players, stats] = await Promise.all([realGetRaw(`${gp}/players`).catch(() => null), g.sport === 'soccer' ? realGetRaw(`${gp}/stats`).catch(() => null) : Promise.resolve(null)]);
+          if (!players || !Array.isArray(players.players)) return null; // (Real didn't answer: asked again in 10 minutes)
+          const n1 = lnSnap({ game, players, stats }, g.sport), items = lnDiff(r.news0, n1, r), news = { at: Date.now(), items, by: 'list' };
+          const sv1 = gvTry(pk); if (!sv1.ok || !sv1.v || +sv1.v.at !== +r.at) return null; // (read again meanwhile: that reading saw it)
+          patchSaved(pk, { news }); lnStSet(key, { ml: Date.now() });
+          if (cur.key === key && cur.preds && cur.preds.pre && +cur.preds.pre.at === +r.at) cur.preds.pre.news = news;
+          if (lnHard(items)) alertSend(`ln|${key}|${items.filter(y => y.kind === 'out' || y.kind === 'bench').map(y => y.name).join(',')}`, 'late news', `${g.label || r.label || ''}: ${items.filter(y => y.kind === 'out' || y.kind === 'bench').map(y => `${y.name} ${y.kind === 'bench' ? 'is not starting' : `is now ${y.now}`}`).join('; ')} — taken out of your games list's legs`);
+          bgDraw(true);
+          return news;
+        }
+      }
+      return null;
+    } catch { return null; } finally { mlBusy = false; }
+  }
   /** Why a list's games wait (bgGate's reasons). */
   const MULTI_OFF_TXT = { 'no key': 'no API key in ⚙', 'key refused': 'the API key was refused', budget: "today's budget is spent — raise it in ⚙ and the list carries on" };
   /** A list's games, each with its reading (multiRec) or its state: being read (here, in another tab, in the panel), waiting, not read —
@@ -27686,11 +27789,12 @@ Answer with the JSON object described by the response format.`;
     return (s.games || []).map(g => {
       const key = `${g.sport}:${g.id}`, P = loadPreds(cacheKey(g.sport, g.id)), rec0 = multiRec(P), rec = rec0 ? { ...rec0, sport: rec0.sport || g.sport } : null, br = reads[key];
       const here = !!(BGQ.run && BGQ.run.key === key), there = !here && !!lease && lease.key === key && lease.by !== TAB_ID && now - (+lease.at || 0) < BG_LEASE;
-      const failed = !!br && br.st === 'failed' && !(br.why === 'real' && (+br.n || 0) < 2);
+      const again = !!br && br.st === 'failed' && (br.why === 'real' || (br.why === 'claude' && !br.perm)) && (+br.n || 0) < 2, failed = !!br && br.st === 'failed' && !again; // (1.63.2: Claude's failure is tried once more too)
       const state = rec ? '' : here || there ? 'reading…' : fgMarked(key) || (cur.key === key && cur.phase === 'busy') ? PANEL_READING
         : failed ? 'not read — the reading failed'
         : (br && br.st === 'skipped' && /^(live|ended|started|soon)$/.test(br.why || '')) || !(+g.start - now >= MULTI_LEAD) ? 'not read — it started first'
         : stopped ? 'not read — stopped' : gate ? `not read yet — ${MULTI_OFF_TXT[gate] || gate}`
+        : again ? 'waiting — the reading failed; trying again shortly'
         : heldOnly ? 'waiting — another reading is with Claude now' : 'waiting';
       return { ...g, key, rec, state, failed, step: here ? BGQ.run.step : there ? String(lease.step || '') : '' };
     });
@@ -27719,23 +27823,33 @@ Answer with the JSON object described by the response format.`;
   }
   /** A game's team legs: the team lines its reading shows at your bar (sgpLines: Claude's and the panel's own, a safer line where it is
    *  shown) under SGP_SURE — never a prop. → [{ gi, ref, t, alt, c }], the likeliest first. */
-  function multiLegs(rec, gi, T, mode = 'main') {
+  function multiLegs(rec, gi, T, mode = 'main', kind = 'team') {
     // (1.53 — item 14: "no alt lines by default — an alt section — and player props": the main lines, or the alt lines apart; props too)
     let lines = []; try { lines = sgpLines(rec, T).filter(x => !!x.alt === (mode === 'alt')); } catch { lines = []; }
-    return lines.map(x => ({ gi, ref: x.ref, t: x.t, alt: !!x.alt, isProp: !!x.isProp, c: Math.round(x.alt ? +x.t.alt_confidence : +x.t.confidence) }))
-      .filter(l => Number.isFinite(l.c) && l.c >= T && l.c < SGP_SURE && (l.isProp || !sgpDnb(l.alt ? { ...l.t, promoted: true } : l.t)) && !nearSure(l.alt ? { ...l.t, promoted: true } : l.t, l.isProp, namesOf(rec), rec?.sport, l.c, rec)).sort((a, b) => b.c - a.c); // (1.51: never a line that rarely misses)
+    const out = multiOut(rec); // (1.63.2: a player the list's late-news check found ruled out or left out — his props are no legs)
+    return lines.filter(x => (kind === 'both' || (kind === 'props') === !!x.isProp) && !(x.isProp && out.some(n => samePl(n, x.t.player)))) // (1.63.2: team picks, props or both — the list's choice; team picks as the picker says)
+      .map(x => ({ gi, ref: x.ref, t: x.t, alt: !!x.alt, isProp: !!x.isProp, c: Math.round(x.alt ? +x.t.alt_confidence : +x.t.confidence) }))
+      .filter(l => { const row = l.alt ? { ...l.t, promoted: true } : l.t;
+        if (!Number.isFinite(l.c) || l.c < T || (!l.isProp && sgpDnb(row))) return false;
+        if (!l.isProp && totRow(l.t, l.alt)) return true; // (1.63.2: a total is a leg at any chance from the totals bar up — 90%+ was "rarely miss" and never a leg, so a total was one only at 85–89%)
+        return l.c < SGP_SURE && !nearSure(row, l.isProp, namesOf(rec), rec?.sport, l.c, rec); }).sort((a, b) => b.c - a.c); // (1.51: never a line that rarely misses)
   }
+  /** (1.63.2) The players a list game's late news has out of it: ruled out, or not in the eleven (the reading's `news`, mlTick's or the
+   *  panel's own late-news check). */
+  const multiOut = rec => ((rec && rec.news && Array.isArray(rec.news.items)) ? rec.news.items : []).filter(x => x && (x.kind === 'out' || x.kind === 'bench') && x.name).map(x => String(x.name));
+  /** (1.63.2) What a list shows: 'team' (the default — the picker says team picks), 'props' or 'both'. */
+  const multiKind = s => (s && (s.kind === 'props' || s.kind === 'both') ? s.kind : 'team');
   /** The best team picks and the combos across a list's read games. games: multiGames' (rec on the read ones). Within one game the
    *  options are each leg alone and — where its reading has a simulation — each pair of its legs that can go together by 1.32's rules
    *  (another question, not the same variable the same way, never against each other, lift ≥ 1, neither adds little), priced together;
    *  across games the options multiply. A beam over the games keeps the likeliest MULTI_BEAM per (legs, one game / two or more). → {
    *  singles, combos: [{ size, c, p, legs, games, pairs, under }] — per size from 2 to MULTI_LEGS the likeliest, with 2+ games, from
    *  SGP_FLOOR }. Pure but for the simulations' cache. */
-  function multiBuild(games, T, mode = 'main') {
+  function multiBuild(games, T, mode = 'main', kind = 'team') {
     const opts = [], singles = [];
     games.forEach((g, gi) => {
       const rec = g && g.rec; if (!rec || !rec.pred) return;
-      const legs = multiLegs(rec, gi, T, mode); if (!legs.length) return;
+      const legs = multiLegs(rec, gi, T, mode, kind); if (!legs.length) return;
       singles.push(...legs);
       const o = legs.slice(0, 8).map(l => ({ legs: [l], p: l.c / 100 }));
       let sim = null; if (legs.length >= 2 && !INDIVIDUAL.has(rec.sport) && rec.sgp && rec.sgp.prep) { try { sim = multiSim(rec); } catch { sim = null; } }
@@ -27774,10 +27888,11 @@ Answer with the JSON object described by the response format.`;
   let multiMemo = null;
   /** multiBuild, again only when a reading of the list or the bar changed. */
   function multiBuilt(s, games, T, mode = 'main') {
-    const sig = `${s.id}|${T}|${mode}|${totBar(T)}|${settings.totalsHigh !== false ? 1 : 0}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}${g.rec.sgp?.prep ? 'p' : ''}` : '')).join(',')}`;
+    const kind = multiKind(s);
+    const sig = `${s.id}|${T}|${mode}|${kind}|${totBar(T)}|${settings.totalsHigh !== false ? 1 : 0}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}${g.rec.sgp?.prep ? 'p' : ''}:${+(g.rec.news && g.rec.news.at) || 0}` : '')).join(',')}`; // (1.63.2: the list's kind and its late news too)
     if (!(multiMemo instanceof Map)) multiMemo = new Map(); // (1.53: the main lines' and the alt lines' side by side)
     if (multiMemo.has(sig)) return multiMemo.get(sig);
-    const out = multiBuild(games, T, mode); multiMemo.set(sig, out); if (multiMemo.size > 6) multiMemo.delete(multiMemo.keys().next().value);
+    const out = multiBuild(games, T, mode, kind); multiMemo.set(sig, out); if (multiMemo.size > 6) multiMemo.delete(multiMemo.keys().next().value);
     return out;
   }
   /** How a leg finished: its game settled from Real's box (settled: picks by ref, the panel's own lines by ref in `lines`) or reviewed
@@ -27797,12 +27912,43 @@ Answer with the JSON object described by the response format.`;
     const d = x.legs.map(l => multiLegDone(games[l.gi] && games[l.gi].rec, l.ref));
     return d.includes('lost') ? 'lost' : d.every(v => v === 'won') ? 'won' : d.every(v => v === 'won' || v === 'push' || v === 'void') ? (d.some(v => v === 'won') ? 'reduced' : 'void') : null;
   }
+  /** (1.63.2 — "nothing live once games start") A leg's chance now while its game is in play: the cards' own number (liveOf, lcAdj) on the
+   *  game on screen's box, else on the background's last read of it (bglSnap — the list's games in play are read while the list is open:
+   *  bglWanted). → { p (0–1), pct, done } | null (not started, no read yet, a one-on-one sport). Display only. */
+  function multiLegLive(l, games) {
+    const g = games[l.gi], rec = g && g.rec; if (!rec || !rec.pred || INDIVIDUAL.has(g.sport)) return null;
+    const row = l.alt ? { ...l.t, promoted: true } : l.t;
+    let st = null, game = null;
+    try {
+      if (cur.key === g.key) { game = cur.game; if (!game || !(isLive(game) || isEnded(game))) return null; st = liveOf(row, l.isProp, rec); }
+      else {
+        const a = bglSnap.get(g.key); game = a && a.game; if (!game || !(isLive(game) || (isEnded(game) && a.stats))) return null;
+        st = bglLend(g.key, game, a.stats, loadPreds(cacheKey(g.sport, g.id)), rec, () => liveOf(row, l.isProp, rec));
+      }
+    } catch { st = null; }
+    if (!st) return null;
+    if (st.done) return { done: st.done, p: st.done === 'won' ? 1 : st.done === 'lost' ? 0 : null };
+    if (!Number.isFinite(st.p)) return null;
+    let pct = Math.round(st.p * 100); try { pct = lcAdj(pct, g.sport, game); } catch { /* the tracker's own */ }
+    return { p: pct / 100, pct };
+  }
+  /** (1.63.2) A combo's chance now: its legs' chances now multiplied (a leg settled: 1 or 0; one with no number yet: its chance as read) —
+   *  null until one of its games has started. */
+  function multiComboLive(x, games) {
+    let any = false, p = 1;
+    for (const l of x.legs) { const d = multiLegDone(games[l.gi] && games[l.gi].rec, l.ref), v = d ? null : multiLegLive(l, games);
+      if (d === 'won' || d === 'push' || d === 'void') { any = true; continue; } if (d === 'lost') return { p: 0, pct: 0 };
+      if (v && v.done && v.p == null) { any = true; continue; } // (review: a push or void now counts as in, as a settled one does)
+      if (v && v.p != null) { any = true; p *= v.p; } else p *= l.c / 100; }
+    return any ? { p, pct: Math.round(p * 100) } : null;
+  }
   /** One leg as a row: its game, its line in its own reading's words, its chance in its grade's colour, how it finished. */
   function multiLegHtml(l, games, i) {
-    const g = games[l.gi], rec = g.rec, names = namesOf(rec), done = multiLegDone(rec, l.ref);
+    const g = games[l.gi], rec = g.rec, names = namesOf(rec), done = multiLegDone(rec, l.ref), lv = done ? null : multiLegLive(l, games); // (1.63.2: its chance now while its game is on)
+    const now = lv && lv.done ? ` <span class="dim small">${lv.done === 'won' ? '✓ in' : lv.done === 'lost' ? '✗ out' : esc(lv.done)} now</span>` : lv && lv.pct != null ? ` <span class="small ${confClass(lv.pct)}">${lv.pct}%</span><span class="dim small"> now</span>` : '';
     const what = l.isProp ? `<span class="dim">${esc(l.t.player)} · ${esc(l.t.market)}${l.alt ? ' · alt' : ''}</span><b>${esc(l.alt ? String(l.t.alt_line) : `${l.t.pick === 'over' ? 'Over' : 'Under'} ${l.t.line}`)}</b>`
       : `<span class="dim">${esc(ky(l.t.market, rec))}${l.alt ? ' · alt' : ''}</span><b>${esc(ky(teamPickTxt(l.t, l.alt, names), rec))}</b>`;
-    return `<div class="row${done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : ''}"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[done] || ''}<span class="dim">${esc(g.label)} ·</span>${/^g/.test(l.ref) ? GEN_BADGE : ''}${what}</span><span class="conf ${confClass(l.c)}">${gradeHtml(l.c)}</span></div></div>`;
+    return `<div class="row${done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : ''}"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[done] || ''}<span class="dim">${esc(g.label)} ·</span>${/^g/.test(l.ref) ? GEN_BADGE : ''}${what}</span><span class="conf ${confClass(l.c)}">${gradeHtml(l.c)}${now}</span></div></div>`;
   }
   /** One combo as a card. */
   function multiCardHtml(x, games, k, sid) {
@@ -27810,7 +27956,8 @@ Answer with the JSON object described by the response format.`;
     const two = [...new Set(x.legs.map(l => l.gi).filter((gi, i, a) => a.indexOf(gi) !== i))].map(gi => esc(games[gi].label));
     const copied = view.multiCopied && view.multiCopied.k === `${sid}|${multiSig(x, games)}` && Date.now() - view.multiCopied.at < 4000;
     const end = done === 'won' ? '✓ Won — every leg in.' : done === 'lost' ? '✗ Lost.' : done === 'reduced' ? '= Not a whole combo — a leg pushed or was void, the others won.' : done === 'void' ? '= No leg decided — every leg pushed or was void.' : '';
-    return `<div class="best sgp${tone}"><div class="h">${x.size} legs<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span><span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}`
+    const lv = done ? null : multiComboLive(x, games); // (1.63.2: the combo's chance now — its legs' now, multiplied)
+    return `<div class="best sgp${tone}"><div class="h">${x.size} legs<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span>${lv ? `<span>· now <b class="${confClass(lv.pct)}">${lv.pct}%</b></span>` : ''}<span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}`
       + `${end ? `<div class="why sgpend">${end}</div>` : ''}${two.length ? `<div class="why dim">${two.join(', ')}: two legs of one game — counted together as its reading's own numbers move them, not multiplied.</div>` : ''}`
       + `<div class="sgpb"><button class="lnk" data-act="multiCopy" data-lm="${x.legs.some(l => l.alt) ? 'alt' : 'main'}" data-k="${esc(multiSig(x, games))}">${copied ? 'Copied ✓' : 'Copy legs'}</button></div></div>`;
   }
@@ -27821,7 +27968,7 @@ Answer with the JSON object described by the response format.`;
     return [`Your games — ${x.size} legs across ${x.games} games, together ${Math.round(x.c)}% as read before each game (no odds)`,
       ...x.legs.map((l, i) => { const g = games[l.gi], r0 = sgpRow(g.rec, l.ref); return `${i + 1}. ${g.label} — ${r0 ? sgpKalTxt(r0[0], r0[1], g.rec) : l.ref}`; })].join('\n');
   }
-  const multiWhen = ms => { const d = new Date(ms), t = bgTime(ms), day = easternDay(ms), now = easternDay(Date.now()); return day === now ? t : `${d.toLocaleDateString([], { weekday: 'short' })} ${t}`; };
+  const multiWhen = ms => { const d = new Date(ms), t = bgTime(ms), day = localDay(ms), now = localDay(Date.now()); /* (1.63.2: your own day, as the time is your own) */ return day === now ? t : `${d.toLocaleDateString([], { weekday: 'short' })} ${t}`; };
   const multiLbl = (g, paths) => (paths[g.key] ? `<a class="lnk" href="${esc(siteOrigin() + paths[g.key])}">${esc(g.label)}</a>` : esc(g.label));
   /** The list's view (view.multi — its id). */
   function multiHtml() {
@@ -27837,8 +27984,11 @@ Answer with the JSON object described by the response format.`;
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
       const what = g.rec ? `${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}</span>` : w ? `${esc(ky(w.team, g.rec))} <span class="${confClass(+w.win_probability)}">${gradeHtml(+w.win_probability)}</span>` : ''}${score}`
         : `<span class="dim">${esc(g.state)}${g.step ? ` · ${esc(g.step)}` : ''}</span>${g.failed ? ` <button class="lnk" data-act="multiRetry" data-k="${esc(g.key)}">Try again</button>` : ''}`;
-      return `<div class="row"><div class="pick"><span class="lbl"><b>${multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${g.start ? esc(multiWhen(+g.start)) : ''}</span></span><span>${what}</span></div></div>`;
+      const out = g.rec ? multiOut(g.rec) : [], nws = out.length ? `<div class="why small"><b>Late news</b> <span class="dim">(checked ${esc(new Date(+g.rec.news.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))})</span>: ${out.map(esc).join(', ')} out of it since the reading — ${out.length === 1 ? 'his' : 'their'} props are no legs here; the rest was read before it.</div>` : ''; // (1.63.2: the list's late-news check)
+      return `<div class="row"><div class="pick"><span class="lbl"><b>${multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${g.start ? esc(multiWhen(+g.start)) : ''}</span></span><span>${what}</span></div>${nws}</div>`;
     }).join('');
+    const kind = multiKind(s), KW = { team: 'team picks', props: 'player props', both: 'team picks and player props' }[kind];
+    const kinds = `<div class="fc" style="margin:2px 0 8px">${[['team', 'Team picks'], ['props', 'Props'], ['both', 'Both']].map(([k, w]) => `<button class="${kind === k ? 'on' : ''}" data-act="multiKind" data-k="${k}" aria-pressed="${kind === k}">${w}</button>`).join('')}</div>`; // (1.63.2: "props dominate Best picks" — the list shows what you choose, team picks first)
     const topOf = list => { const top = [], per = new Map(); for (const l of list) { if (top.length >= 12) break; const n = per.get(l.gi) || 0; if (n >= 3) continue; per.set(l.gi, n + 1); top.push(l); } return top; };
     const top = topOf(singles);
     const at = combos.filter(x => !x.under), under = combos.filter(x => x.under);
@@ -27852,16 +28002,33 @@ Answer with the JSON object described by the response format.`;
     const none = read.length < 2 ? `<div class="dim msg">${read.length ? 'One game is read so far' : 'No game is read yet'} — the combos start once two are.</div>`
       : !combos.length ? `<div class="dim msg">No combo across these games reaches ${SGP_FLOOR}% from main lines at your bar of ${T}%.</div>` : '';
     return `<div class="sec">Your games · ${s.games.length} game${s.games.length === 1 ? '' : 's'} · ${esc(sports)}</div>${prog}
-      <div class="dim small msg">Each game is read in full; this list shows its main lines — team picks (who wins, spreads, totals, halves, team numbers) and player props; the safer (alt) lines are in their own fold below. The chances are the readings' own, as read before each game. No odds, no prices.</div>
+      <div class="dim small msg">Each game is read in full; this list shows its main lines — ${kind === 'props' ? 'player props' : kind === 'both' ? 'team picks (who wins, spreads, totals, halves, team numbers) and player props' : 'team picks (who wins, spreads, totals, halves, team numbers)'}; the safer (alt) lines are in their own fold below. The chances are the readings' own, as read before each game; once a game is on, each leg also shows its chance now. No odds, no prices.</div>
+      ${kinds}
       ${each}
-      <div class="best"><div class="h">Best picks across the games <span>· at your bar (${T}%+), at most 3 a game</span></div>${top.length ? top.map((l, i) => multiLegHtml(l, games, i)).join('') : '<div class="dim msg">No main line over your bar yet.</div>'}</div>
+      <div class="best"><div class="h">Best ${esc(KW)} across the games <span>· at your bar (${T}%+), at most 3 a game</span></div>${top.length ? top.map((l, i) => multiLegHtml(l, games, i)).join('') : `<div class="dim msg">No ${kind === 'props' ? 'prop' : kind === 'both' ? 'main line' : 'team pick'} over your bar yet.</div>`}</div>
       <div class="sec">Combos across the games <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size, 2+ games</span></div>${rec}${none}${at.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id)).join('')}
       ${under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}%</span></div>${under.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id)).join('')}` : ''}
       ${altH}
       <div class="foot"><button class="btn" data-act="multiDel" title="Forget this list — the readings stay">Delete list</button><span class="sp"></span><button class="btn" data-act="multiEdit">Edit games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
   }
   /* --- the picker (view.pick: { day: 0 | 1, sport, sel: [{ key, sport, id, label, start }], set: the list being edited, busy: Set }) --- */
-  const pickDay = d => { const t = easternDay(Date.now()); if (!d) return t; const [y, m, dd] = t.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10); }; // (1.33 review: the next calendar day — +24 h was wrong for an hour on a clock change)
+  // (1.63.2 — "the list's day is Eastern while its times are local": the picker's day and the list's times are your own calendar's — localDay)
+  /** The picker's day: today or tomorrow on your own calendar (1.33 review: the next calendar day — never +24 h, wrong for an hour on a clock
+   *  change). */
+  const pickDay = (d, now = Date.now()) => { const t = new Date(now); return localDay(new Date(t.getFullYear(), t.getMonth(), t.getDate() + (d ? 1 : 0), 12).getTime()); };
+  /** Real's day lists are by Eastern days: the ones your day overlaps (one where you are on Eastern time, two elsewhere) → ['YYYY-MM-DD']. */
+  const pickSrc = (d, now = Date.now()) => { const t = new Date(now), a = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (d ? 1 : 0)).getTime(), b = new Date(t.getFullYear(), t.getMonth(), t.getDate() + (d ? 2 : 1)).getTime() - 1; return [...new Set([easternDay(a), easternDay(b)])]; };
+  /** A sport's games on your day, from Real's Eastern day lists it overlaps → { st: 'ok' | 'loading' | 'failed', games }. */
+  function pickSlate(sport, d, busy = null, now = Date.now()) {
+    const day = pickDay(d, now), seen = new Set(), games = [], src = pickSrc(d, now), one = src.length === 1; let st = 'ok', failed = false;
+    for (const ed of src) {
+      const c = gv(`slate:${sport}:${ed}`, null);
+      if ((busy && busy.has(`${sport}|${ed}`)) || !c || !(now - (+c.at || 0) < SLATE_TTL)) { st = 'loading'; continue; }
+      if (!Array.isArray(c.games)) { failed = true; continue; } // (review: one list failed — the other's games still show)
+      for (const x of c.games) { if (!x || seen.has(String(x.id))) continue; if (!one && (+x.start ? localDay(+x.start) !== day : ed !== day)) continue; /* (second review: a game with no start only from the list of your own date) */ /* (on Eastern time Real's list is your day — as it is, a late game Real files under the day before included) */ seen.add(String(x.id)); games.push(x); }
+    }
+    return { st: st === 'ok' && failed && !games.length ? 'failed' : st, games, part: failed && games.length > 0 }; // (second review: one list failed — said, with Try again)
+  }
   /** What one game of a day list may be in a list: a game with its pre-game reading (any time before it ends), or one MULTI_LEAD+ (8
    *  minutes, as the background's own: a gathering can take minutes) from its start. */
   function pickGameState(x, sport) {
@@ -27883,33 +28050,35 @@ Answer with the JSON object described by the response format.`;
   /** Loads a sport's day list for the picker (bgSlate: one GET a sport and day per 20 minutes). */
   function pickLoad(sport, d) {
     const P = view.pick; if (!P || !sport) return;
-    const day = pickDay(d), k = `${sport}|${day}`;
-    if (P.busy.has(k) || !canRead()) return;
-    P.busy.add(k); pickAsked.set(k, Date.now());
-    bgSlate(sport, day).catch(() => null).finally(() => { P.busy.delete(k); if (view.pick === P) render(); });
+    for (const day of pickSrc(d)) { // (1.63.2: each Eastern day list your day overlaps)
+      const k = `${sport}|${day}`, c = gv(`slate:${sport}:${day}`, null);
+      if (P.busy.has(k) || !canRead() || (c && Date.now() - (+c.at || 0) < SLATE_TTL)) continue;
+      P.busy.add(k); pickAsked.set(k, Date.now());
+      bgSlate(sport, day).catch(() => null).finally(() => { P.busy.delete(k); if (view.pick === P) render(); });
+    }
   }
   /** (bgWatch, every 5 s while the picker shows) the sport's day list read once Real can be read and it isn't kept fresh — at most once a
    *  minute by itself (1.33 review: a cache write Tampermonkey refused asked Real every 5 s). */
   const pickAsked = new Map();
-  function pickWake() { const P = view.pick; if (!P || !P.sport) return; const day = pickDay(P.day), k = `${P.sport}|${day}`, c = gv(`slate:${P.sport}:${day}`, null); if ((!c || Date.now() - (+c.at || 0) >= SLATE_TTL) && canRead() && !P.busy.has(k) && !(Date.now() - (pickAsked.get(k) || 0) < 60000)) pickLoad(P.sport, P.day); }
+  function pickWake() { const P = view.pick; if (!P || !P.sport) return; if (pickSrc(P.day).some(day => { const k = `${P.sport}|${day}`, c = gv(`slate:${P.sport}:${day}`, null); return (!c || Date.now() - (+c.at || 0) >= SLATE_TTL) && canRead() && !P.busy.has(k) && !(Date.now() - (pickAsked.get(k) || 0) < 60000); })) pickLoad(P.sport, P.day); }
   function pickHtml() {
-    const P = view.pick, day = pickDay(P.day), k = `slate:${P.sport}:${day}`, c = gv(k, null), lists = multiAll().filter(s => s.id !== P.set).sort((a, b) => (+b.made || 0) - (+a.made || 0));
+    const P = view.pick, sl = P.sport ? pickSlate(P.sport, P.day, P.busy) : null, lists = multiAll().filter(s => s.id !== P.set).sort((a, b) => (+b.made || 0) - (+a.made || 0));
     const chip = (act, on, txt, extra = '') => `<button class="${on ? 'on' : ''}" data-act="${act}"${extra}>${esc(txt)}</button>`;
     const sel = new Set(P.sel.map(g => g.key));
     let list = '';
     if (!P.sport) list = '<div class="dim msg">Pick a sport.</div>';
-    else if (P.busy.has(`${P.sport}|${day}`)) list = '<div class="dim msg">Loading Real\'s games…</div>';
-    else if (!c || !(Date.now() - (+c.at || 0) < SLATE_TTL)) list = canRead() ? '<div class="dim msg">Loading Real\'s games…</div>' : '<div class="dim msg">Waiting for Real\'s sign-in — the games show once Real answers.</div>';
-    else if (!Array.isArray(c.games)) list = `<div class="dim msg">Real didn't send this day's games. <button class="lnk" data-act="pickAgain">Try again</button></div>`;
-    else if (!c.games.length) list = '<div class="dim msg">No games that day.</div>';
-    else list = c.games.slice().sort((a, b) => (+a.start || 0) - (+b.start || 0)).map(x => {
+    else if (sl.st === 'loading') list = canRead() ? '<div class="dim msg">Loading Real\'s games…</div>' : '<div class="dim msg">Waiting for Real\'s sign-in — the games show once Real answers.</div>';
+    else if (sl.st === 'failed') list = `<div class="dim msg">Real didn't send this day's games. <button class="lnk" data-act="pickAgain">Try again</button></div>`;
+    else if (!sl.games.length) list = '<div class="dim msg">No games that day.</div>';
+    else list = sl.games.slice().sort((a, b) => (+a.start || 0) - (+b.start || 0)).map(x => {
       const key = `${P.sport}:${x.id}`, st = pickGameState(x, P.sport), on = sel.has(key), full = !on && P.sel.length >= MULTI_MAX;
       const btn = st.ok || on ? `<button class="btn${on ? ' on' : ''}" data-act="pickTog" data-k="${esc(key)}"${full ? ' disabled title="16 games a list at most"' : ''}>${on ? '✓' : '＋'}</button>` : '';
       return `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${x.start ? esc(bgTime(+x.start)) : ''}</span><b>${esc(slateLabel(x, P.sport))}</b>${st.txt ? `<span class="dim">${esc(st.txt)}</span>` : ''}</span>${btn}</div></div>`;
     }).join('');
-    const cost = pickCost(P.sel), bud = +settings.dailyBudget || 0;
+    if (sl && sl.part && sl.st === 'ok') list = `<div class="dim msg">Some of the day's games didn't come from Real. <button class="lnk" data-act="pickAgain">Try again</button></div>` + list; // (1.63.2 second review: one of the day's two lists failed — said, with Try again)
+    const cost = pickCost(P.sel), bud = +settings.dailyBudget || 0, left = Math.max(0, bud - spend()), over = cost.n > 0 && cost.usd > left; // (1.63.2: weighed against what is left of today's budget)
     const picked = P.sel.length ? `<div class="best"><div class="h">Picked · ${P.sel.length}<span>· ${cost.n} to read</span></div>${P.sel.map(g => `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${esc(multiWhen(+g.start))}</span><b>${esc(g.label)}</b></span><button class="lnk" data-act="pickTog" data-k="${esc(g.key)}">Remove</button></div></div>`).join('')}`
-      + `<div class="why dim">${cost.n ? `About $${cost.usd.toFixed(2)} to read the ${cost.n} not read yet (deep readings 90+ minutes before the start, as the budget allows) · spent today $${spend().toFixed(2)} of $${bud.toFixed(2)}.` : 'Every game picked is read already — nothing to pay for.'} One game at a time, in the background — a few minutes each, a deep one up to 15.</div></div>` : '';
+      + `<div class="why dim">${cost.n ? `About $${cost.usd.toFixed(2)} to read the ${cost.n} not read yet (deep readings 90+ minutes before the start, as the budget allows) · spent today $${spend().toFixed(2)} of $${bud.toFixed(2)}, $${left.toFixed(2)} left.` : 'Every game picked is read already — nothing to pay for.'} One game at a time, in the background — a few minutes each, a deep one up to 15.</div>${over ? `<div class="warn small mover">This would go past today's budget: about $${cost.usd.toFixed(2)} to read, $${left.toFixed(2)} left of $${bud.toFixed(2)}. The games read first are the soonest; the rest wait until the budget is raised in ⚙ (they carry on then) or until tomorrow's — if their start hasn't passed. Pick fewer, or raise the budget first.</div>` : ''}</div>` : '';
     return `<div class="sec">Pick games to read</div>
       <div class="dim small msg">Pick games — any sports, up to ${MULTI_MAX}. Each is read in full before it starts, one after another in the background; then the list shows the best team picks across them and combos of those picks. No odds.</div>
       ${lists.length ? `<div class="fc" style="margin:0 0 8px">${lists.map(s => `<button data-act="multiOpen" data-id="${esc(s.id)}">${s.games.length} games · ${esc([...new Set(s.games.map(g => MULTI_TAG[g.sport] || g.sport))].join(', '))} · ${esc(multiWhen(+s.made))}</button>`).join('')}</div>` : ''}
@@ -27938,6 +28107,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; } multiStop(id); multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = null; render(); return true; }
     if (a === 'multiRetry') { const k = el.dataset.k, b = bgReadAll()[k]; if (b && b.st === 'failed') bgPut(k, null); gs('bgBackoff', null); bgKick(); render(); return true; } // (1.63: Try again is now — the pause a failure set waited it out)
     if (a === 'multiAlt') { view.multiAlt = !view.multiAlt; render(); return true; } // (1.53: the alt lines' fold)
+    if (a === 'multiKind') { const s = multiGet(view.multi), k = el.dataset.k; if (s && /^(team|props|both)$/.test(k || '') && multiKind(s) !== k) { s.kind = k; multiPut(s); } render(); return true; } // (1.63.2: team picks / props / both — kept on the list)
     if (a === 'multiCopy') {
       const s = multiGet(view.multi); if (!s) return true;
       const games = multiGames(s), x = multiBuilt(s, games, minConf(), el.dataset.lm === 'alt' ? 'alt' : 'main').combos.find(c => multiSig(c, games) === el.dataset.k); if (!x) { render(); return true; } // (1.33 review: the combo tapped, or nothing — the list is drawn again)
@@ -27948,13 +28118,13 @@ Answer with the JSON object described by the response format.`;
     if (a === 'pickClose') { view.pick = null; if (P.set) view.multi = P.set; render(); return true; }
     if (a === 'pickDay') { P.day = +el.dataset.d ? 1 : 0; pickLoad(P.sport, P.day); render(); return true; }
     if (a === 'pickSport') { P.sport = el.dataset.s; pickLoad(P.sport, P.day); render(); return true; }
-    if (a === 'pickAgain') { const k = `slate:${P.sport}:${pickDay(P.day)}`, c = gv(k, null); if (!c || Date.now() - (+c.at || 0) > 30000) GM_deleteValue(k); pickLoad(P.sport, P.day); render(); return true; }
+    if (a === 'pickAgain') { for (const day of pickSrc(P.day)) { const k = `slate:${P.sport}:${day}`, c = gv(k, null); if (!c || (Date.now() - (+c.at || 0) > 30000 && !Array.isArray(c.games))) GM_deleteValue(k); } pickLoad(P.sport, P.day); render(); return true; }
     if (a === 'pickClear') { P.sel = []; render(); return true; }
     if (a === 'pickTog') {
       const k = el.dataset.k, i = P.sel.findIndex(g => g.key === k);
       if (i >= 0) P.sel.splice(i, 1);
       else if (P.sel.length < MULTI_MAX) {
-        const [sport, id] = k.split(':'), c = gv(`slate:${sport}:${pickDay(P.day)}`, null), x = c && Array.isArray(c.games) ? c.games.find(z => String(z.id) === id) : null;
+        const [sport, id] = k.split(':'), x = pickSlate(sport, P.day).games.find(z => String(z.id) === id) || null;
         if (x && pickGameState(x, sport).ok) P.sel.push({ key: k, sport, id: +id, label: slateLabel(x, sport), start: +x.start || 0 });
       }
       render(); return true;

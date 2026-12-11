@@ -40,7 +40,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 (async () => {
   check('the test\'s own replacements are in the script (the background\'s pause and kick)', /BG_REST = 1500,/.test(script) && /BG_KICK = 1000,/.test(script) && /\}, 4000\);/.test(script));
   const b = await puppeteer.launch({ args: ['--no-sandbox'] });
-  const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1300 });
+  const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1300 }); await p.emulateTimezone('America/New_York'); // (1.63.2: the picker's day is the browser's own — this test was written for a browser on Eastern time: one day list)
   const errs = [], methods = new Set(), reads = []; const dayReads = { nba: 0, nhl: 0 };
   p.on('pageerror', e => errs.push(String(e)));
   await p.setRequestInterception(true);

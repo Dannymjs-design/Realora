@@ -135,7 +135,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     check('…not one more request in the next two minutes', gm.kalshi.length === n1, gm.kalshi.length);
     const rep = S.kalshiReport().join('\n'), log = JSON.stringify(S.diag.items);
     check('…the 🔧 report says it, with nothing of Kalshi\'s (no title, id, provider, clock, score)', /nfl .*: its clock couldn't be read — stopped asking for this game — asked 31, answered 31/.test(rep) && !/f1c7|Harborview Gulls at|txodds|8:10|\bQ\b/.test(rep), rep);
-    check('…and the problem log once: "Kalshi\'s live game data had no clock the panel could read", the game as Real names it, nothing of Kalshi\'s', /Kalshi's live game data had no clock the panel could read/.test(log) && !/f1c7|txodds|8:10/.test(log), log.slice(0, 400));
+    check('…and the problem log once: "Kalshi\'s live game data had no clock the panel could read", the game as Real names it, nothing of Kalshi\'s', /Kalshi's live game data had no clock the panel could read/.test(log) && !/f1c7|txodds|(?<!\d)8:10(?!:\d\d| ?[AP]M)/.test(log) /* (1.63.2: the log's own time — 08:10:24 — is not Kalshi's clock; the check failed on a run at 8:10) */, log.slice(0, 400));
   }
   {
     // never let go once read; never counted while Real is at a break
