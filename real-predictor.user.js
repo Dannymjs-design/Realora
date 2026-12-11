@@ -9623,7 +9623,7 @@ Answer with the JSON object described by the response format.`;
       if (!Number.isFinite(L) || !mk || !nm[0]) return null;
       return { k: `prop|${nm[nm.length - 1]}|${mk}${rest ? ' (rest of the game)' : ''}`, d: over ? 'over' : 'under', l: L, who: nm.length > 1 ? nm[0] : '' }; // (tagBets adds the first name to k)
     }
-    if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); const wn = winNo(t, names, sport); if (wn) return betOf(wn, false, false, names, sport); } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
+    if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); const wn = winNo(t, names, sport); if (wn) return betOf(wn, false, false, names, sport); if (!t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && WIN_Q.test(String(t.market || '')) && ![...(names.a || []), ...(names.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim())) return null; } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
     if (!alt && ynAsksTotal(mk, pick)) return null; // (1.58.2 review: a total asked as a yes / no has no bet — the game's had none; a side's, "PIT over 2.5 goals?" · No, was read as a who-wins line: never folded, as every question betOf can't be sure of)
     if (!pick) return null;
@@ -14874,7 +14874,11 @@ Answer with the JSON object described by the response format.`;
    * DEN to win — the card said "lost" when GSW won by 20 — and had no bet). No is the other side: in a sport with no level end that side to
    * win; in soccer the other side or the draw (its double chance). Whole games only — a part, a margin, a set, regulation or overtime is
    * another question; a pick that is a team's own key ("NO") is that team. Yes is the market's own side, as before. */
-  const WIN_Q = /\bto win\b|\bwinner\b|\bmoney ?line\b|\bwins?\b/i, WIN_NOT = /margin|\bby\b|\d|both halves|each half|either half|half|quarter|period|inning|\bset\b|\bmap\b|race|highest|lead|draw|tie|score|series|over|under|total|nil|behind|overtime|\bot\b|regulation|double|bet\b|\bor\b|&/i;
+  const WIN_Q = /\bto win\b|\bwinner\b|\bmoney ?line\b|\bwins?\b/i;
+  // (1.63.1 review: a list of words to leave out let "to Win Inside the Distance", "to Win the Coin Toss", "to Win Opening Faceoff" · No
+  // become the other side's moneyline) — the market without the teams' names must be a who-wins question and nothing else
+  const WIN_ONLY = /^\s*(?:will\s+)?(?:to\s+)?(?:wins?|winner|money ?line|ml)(?:\s+(?:the\s+)?(?:game|match|fight|bout))?(?:\s+(?:the\s+)?(1st|first)\s+(half|quarter|period))?\s*\??\s*$/i;
+  const WIN_OT = /\(?\s*\b(?:incl\.?|including|inc\.?|with|w\/)\s*(?:ot|overtime)\s*\)?/gi, WIN_90 = /\(?\s*\b(?:90\s*(?:mins?|minutes)|regular time|full[- ]time)\s*\)?/gi;
   /** (1.63.1, Nuggets @ Warriors watched live: "DEN Win Margin 1-5" · Yes and "DEN to Win Both Halves" · No were priced and settled as DEN to
    *  win the game) — who-wins words with a margin, both halves or a race in them are another question: the tracker leaves them alone. */
   const ML_NOT = /margin|\bby\s+\d|\d+\s*\+(?!\s*\d*\.)|\d+\s*(?:-|–|to)\s*\d+|both halves|each half|either half|race to|first to \d|highest scoring/i;
@@ -14885,10 +14889,12 @@ Answer with the JSON object described by the response format.`;
     const mine = [...(names.a || []), ...(names.h || [])].map(x => String(x || '').trim());
     if (mine.some(n => n === pk)) return null; // ("NO" is New Orleans)
     const bare = mine.filter(x => x.length >= 2).sort((p, q) => q.length - p.length).reduce((x, n) => x.replace(new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'gi'), '$1 '), mk);
-    if (WIN_NOT.test(bare)) return null;
+    const q = WIN_ONLY.exec((sport === 'soccer' ? bare.replace(WIN_90, ' ') : bare.replace(WIN_OT, ' ')).replace(/\s+/g, ' '));
+    if (!q) return null;
     const sd = sideIn(mk, names); if (!sd) return null;
     const opp = sd === 'a' ? 'h' : 'a', key = (names[opp] || [])[0]; if (!key) return null;
-    const row = sport === 'soccer' ? { ...t, market: 'Double Chance', pick: `${key} or Draw`, team: key, counts: 'score', promoted: false, winNo: mk } : { ...t, market: 'Moneyline', pick: key, team: key, counts: 'score', promoted: false, winNo: mk };
+    const part = q[2] ? `1st ${q[2][0].toUpperCase()}${q[2].slice(1).toLowerCase()}` : null; // (a 1st half / quarter / period's No: the other side at +0.5 there — level or behind, as leadAt's)
+    const row = part ? { ...t, market: `${part} Spread`, pick: `${key} +0.5`, team: key, counts: 'score', promoted: false, winNo: mk } : sport === 'soccer' ? { ...t, market: 'Double Chance', pick: `${key} or Draw`, team: key, counts: 'score', promoted: false, winNo: mk } : { ...t, market: 'Moneyline', pick: key, team: key, counts: 'score', promoted: false, winNo: mk };
     for (const k of ['bet', 'alt_bet', 'alt_pick', 'alt_line', 'alt_confidence']) delete row[k];
     return row;
   }
@@ -14913,6 +14919,7 @@ Answer with the JSON object described by the response format.`;
         return { ...z, p: 1 - z.p, done: z.done === 'won' ? 'lost' : z.done === 'lost' ? 'won' : z.done, txt: `${z.txt}${z.done ? '' : ' · no draw'}` }; } }
     if (!isProp) { const la = leadAt(t, namesOf(rec)); if (la) t = la; } // (1.57: a side to lead after a part — that part's −0.5)
     if (!isProp) { const wn = winNo(t, namesOf(rec), rec?.sport); if (wn) t = wn; } // (1.63.1: "DEN to Win" · No — the other side)
+    const noAns = !isProp && !t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && ![...(namesOf(rec)?.a || []), ...(namesOf(rec)?.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim()); // (1.63.1 review: a No winNo didn't take — "to Win in Regulation" · No — was followed as its Yes)
     const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;
     const { sport, end, regMin, P0, inOT, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, ra, rh, szA, szH, secs, left, so } = B;
@@ -15335,7 +15342,7 @@ Answer with the JSON object described by the response format.`;
     }
     const over = /\bover\b|^o\s?\d/i.test(shown) || rungLine(shown) != null, under = /\bunder\b|^u\s?\d/i.test(shown);
     if (over || under) {
-      if (/margin|decided by/i.test(`${mk} ${shown}`)) return null; // (1.63.1: a total joined to a margin — "Winning margin 6+ & Over 140.5" — is never the total alone; "Winning" no longer reads as an inning, which had left it alone)
+      if (/margin|decided by/i.test(`${mk} ${shown}`) || (/&|\band\b|\bplus\b/i.test(namesOut(`${mk} ${shown}`, names)) && /\bwin|winner|result|money ?line|\bml\b|double chance/i.test(`${mk} ${shown}`))) return null; // (1.63.1: a total joined to a margin — "Winning margin 6+ & Over 140.5" — is never the total alone; "Winning" no longer reads as an inning, which had left it alone)
       { const ns = notScore(`${mk} ${shown}`.replace(/\b(over|under)\b/gi, ' '), names, sport); if (ns && (/\btotals?\b/i.test(mk) || NEVER_GOALS.test(ns))) return null; } // (1.28: a "Total …" of something Real's live box doesn't count — "Total Field Goals Made" — is not the score: never "41 so far"; 1.30: nor a penalty, a sending-off or a booking, whatever the market starts with — "Player sent off Under 0.5" was lost on a goal)
       let L = rungLine(shown) ?? pickLine(shown); if (!Number.isFinite(L)) L = numIn(mk.replace(/\b(1st|2nd|3rd|4th)\b|\bh[12]\b|\b[12]h\b|\bq[1-4]\b/gi, ''));
       if (!Number.isFinite(L)) return null;
@@ -15415,9 +15422,9 @@ Answer with the JSON object described by the response format.`;
       const dist = convDist(mineD(), oppD(), -1), pw = probOf(dist, z => m0 + z > 0), pl = probOf(dist, z => m0 + z < 0);
       return res(pw + pl > 0 ? pw / (pw + pl) : 0.5, `${tag}${m0 > 0 ? `up ${m0}` : m0 < 0 ? `down ${-m0}` : 'level'} with ${wLeft} · a draw gives the stake back`);
     }
-    const hc = /([+-]\d+(?:\.\d+)?)\s*$/.exec(shown.replace(/\([^)]*\)/g, '').trim()), dbl = !hc && /double chance|or (the )?draw|draw or/i.test(both); // "Freiburg +0.5 (1st half)" → +0.5; "RBL +1.5" in a double-chance market is a +1.5
+    const hc = /(?<![\d.])([+-]\d+(?:\.\d+)?)\s*$/.exec(shown.replace(/\([^)]*\)/g, '').trim()), dbl = !hc && /double chance|or (the )?draw|draw or/i.test(both); // "Freiburg +0.5 (1st half)" → +0.5; "RBL +1.5" in a double-chance market is a +1.5
     const ml = !hc && (dbl || /money|winner|to win|\bwins?\b|result|\bml\b|3-?way|1x2/i.test(both)) && !ML_NOT.test(both); // (1.63.1: a margin, both halves, a race — never the moneyline)
-    if (!ml && !hc) return null;
+    if ((!ml && !hc) || (ml && noAns)) return null;
     const x = hc ? +hc[1] : 0, mNow = s2 === 'a' ? wa - wh : wh - wa, mRest = s2 === 'a' ? wra - wrh : wrh - wra;
     const noTies = sport === 'soccer' || !!win || /3-?way|1x2|regulation|60[- ]?min/i.test(both); // a draw is its own result here — no overtime to settle it
     const threeWay = /3-?way|1x2|regulation|60[- ]?min/i.test(both) || (!hc && (sport === 'soccer' || (sport === 'nhl' && !!win))); // a draw is a result of its own: a side loses on it
@@ -19734,7 +19741,7 @@ Answer with the JSON object described by the response format.`;
         // and the bar — what lbTick re-prices with, so a re-draw it starts agrees with what it saw); a line priced before that the tracker can't
         // price for a moment (a bare 0:00, the game showing an earlier moment) keeps its last price — "as read" only for one never priced yet
         let st = liveOf(row, isProp, rec);
-        if (st) last.set(k, { st, at: Date.now() }); else if (last.has(k) && Date.now() - last.get(k).at < LB_LAST_MS) st = last.get(k).st; // (1.63.1: for a moment only — a 1st-quarter prop sat at "0:10 left · 99%" 7 minutes into the 2nd)
+        if (st) last.set(k, { st, at: Date.now() }); else if (last.has(k) && (last.get(k).st.done || Date.now() - last.get(k).at < LB_LAST_MS)) st = last.get(k).st; // (1.63.1: for a moment only — a 1st-quarter prop sat at "0:10 left · 99%" 7 minutes into the 2nd)
         // (1.60.2 review: an earlier reading's line on a player now out of the game — its own reading's copy of it left out by dropSettled —
         // came forward as the newest row of its bet, an Under at the tracker's 98%: an open line of a player out is no row of the board)
         if (isProp && !(st && st.done) && lbOut(row.player, rec.sport)) continue;

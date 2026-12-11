@@ -210,6 +210,23 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
     // 8 — a kept prop with no projection of its newer reading
     check('real game: a prop with no projection is never "against its own projection" (🔧 "Pick against its own reading … but projects null" ×11)', Z.againstProj({ projection: null }, 'Over 18.5', true) === false && Z.againstProj({ projection: 12 }, 'Over 18.5', true) === true);
     check('…its card says "No projection", never "Projects  ·", and a kept row keeps its own number where the newer reading has none', /'No projection'/.test(src) && /Object\.assign\(row, projKept\(ctx\.proj\(row, isProp\)\)\)/.test(src));
+    // the review of the real game's fixes: three new wrong settles and the No's older gaps, each checked here
+    const F2 = (a, h) => gm('final', a, h, 4, 0), tx = r => (r && !r.err ? `${r.done || Math.round(r.p * 100) + '%'} ${r.txt}` : r && r.err);
+    const mr = [tp({ market: 'Winning Margin', pick: 'DEN 21-25', team: 'game', counts: 'score' }, F2(128, 105)), tp({ market: 'Winning Margin', pick: 'DEN 21-25', team: 'game', counts: 'score' }, F2(140, 100))];
+    check('review: "Winning Margin" · DEN 21-25 is never read as DEN −25 (lost at 23 apart, won at 40)', mr.every(r => !r || !r.done), mr.map(tx));
+    const sp = tp({ market: 'Spread', pick: 'DEN+1.5', team: 'DEN', counts: 'score' }, F2(100, 101));
+    check('…a handicap written against its team ("DEN+1.5") is still one', sp && sp.done === 'won', tx(sp));
+    const wt = [['Winning Team and Total', 'DEN and Under 250.5'], ['Winning Team & Total', 'DEN & Over 220.5'], ['Moneyline & Total', 'DEN & Over 220.5']].map(([m, k]) => tp({ market: m, pick: k, team: 'game', counts: 'score' }, F2(110, 130)));
+    check('review: a winner joined to a total is never the total alone ("DEN and Under 250.5" won with DEN beaten)', wt.every(r => !r || !r.done), wt.map(tx));
+    const odd = ['Jon Jones to Win Inside the Distance', 'DEN to Win the Coin Toss', 'DEN to Win Opening Kickoff', 'DEN to Win Tip-Off', 'DEN to Win in Regulation'];
+    const ob = odd.map(m => [Z.betOf({ market: m, pick: 'No' }, false, false, names, 'nba'), tp({ market: m, pick: 'No', team: 'DEN', counts: 'score' }, F2(117, 142))]);
+    check('review: a No to a side question ("to Win the Coin Toss", "Inside the Distance", "in Regulation") is never the other side\'s moneyline, nor followed as its Yes', ob.every(([b, r]) => b === null && (!r || !r.done)), ob.map(([b, r]) => [b, tx(r)]));
+    const ot = tp({ market: 'DEN to Win (incl. OT)', pick: 'No', team: 'DEN', counts: 'score' }, F2(142, 117)), h1 = tp({ market: 'DEN to Win 1st Half', pick: 'No', team: 'DEN', counts: 'score' }, gm('inprogress', 50, 40, 2, 3));
+    check('review: "DEN to Win (incl. OT)" · No lost when DEN won (it read "won, no overtime"); "DEN to Win 1st Half" · No is GSW\'s side of the half (it was 99% with DEN up 10)', ot && ot.done === 'lost' && h1 && h1.p < 0.05, [tx(ot), tx(h1)]);
+    { // the Live board keeps a line the score settled after its price can no longer be read
+      const L = load(['lbPool', 'cur', 'settings'], { settings: { minConf: 60 } }, { file: FILE });
+      check('review: the board forgets only open prices — a won line stays won past 90 s', /\(last\.get\(k\)\.st\.done \|\| Date\.now\(\) - last\.get\(k\)\.at < LB_LAST_MS\)/.test(src) && typeof L.lbPool === 'function');
+    }
     // the minor two
     const tf = tp({ market: 'Total', pick: 'Over 201.5', team: 'game', counts: 'score' }, gm('final', 117, 142, 4, 0));
     check('real game: a final total says "finished with 259, past 201.5" (it said "259 so far")', tf && /^finished with 259, past 201\.5/.test(String(tf.txt)), tf && tf.txt);
