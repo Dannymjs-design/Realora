@@ -125,7 +125,8 @@ check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it emp
         check(`pulled goalie ${tag}: the Under on the board's total is less sure than 1.28 had it`, un.p < u0.p - (lifted === 'ramp' ? 0.02 : 0.05), [pct(u0), pct(un)]);
         const un0 = S.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, [], { noEn: true });
         check(`pulled goalie ${tag}: without the empty net (the drift trigger's price) exactly 1.28's`, un0 && un0.p === u0.p && un0.txt === u0.txt && !un0.en, [pct(u0), pct(un0)]);
-      } else check(`pulled goalie ${tag}: priced exactly as 1.28`, un && u0 && un.p === u0.p && un.txt === u0.txt, [pct(u0), pct(un)]);
+      } else if (a === h) check(`pulled goalie ${tag}: level — no pull; a level end goes to overtime and one more goal (1.63.1, otMix): the Under on the board's total can't win`, un && u0 && un.p < 0.05 && un.txt === `${u0.txt} · overtime if it ends level` && !un.en, [pct(u0), pct(un)]);
+      else check(`pulled goalie ${tag}: priced exactly as 1.28`, un && u0 && un.p === u0.p && un.txt === u0.txt, [pct(u0), pct(un)]);
     }
   }
   const g = G('nhl', 2, 3, 3, '3rd', 1, 30); set(S, g, per);
@@ -379,14 +380,16 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0; const bbMoved = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0; const bbMoved = [], socBad = [], otBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
+    // (1.63.1: soccer's last minutes count the added time still to come — socLeft —: more time left there, by design; checked on its own)
+    if (sport === 'soccer' && +g.period === 2 && (+g.timeRemainingMinutes || 0) > 80) { const f1 = S.liveBase(rec, g)?.fNow, f0 = OLD.liveBase(rec, g)?.fNow; nSoc++; if (!(f1 > f0)) socBad.push(`${g.timeRemainingMinutes}': ${f0} → ${f1}`); continue; }
     const b1 = baseSig(S.liveBase(rec, g)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
-      const r1 = sig(S.trackPick(t, false, rec, g, [])), r0 = sig(OLD.trackPick(t, false, rec, g, []));
+      const R1 = S.trackPick(t, false, rec, g, []), R0 = OLD.trackPick(t, false, rec, g, []), r1 = sig(R1), r0 = sig(R0);
       const d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport);
       if (/^(mlb|ncaabb)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) { // (a level end is now played on by the walk-off's rule: "or fewer" only ever likelier)
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0); nBb++;
@@ -401,6 +404,11 @@ else {
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0);
         if (a1.nums && a1.nums.spread === null && a0.nums && a0.nums.spread) { nLvl++; a1.nums.spread = a0.nums.spread = 'lvl'; r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); }
       }
+      // (1.63.1: a whole-game total, team total or written line in the last quarter of regulation prices the overtime a level end brings — otMix:
+      //  its price only, the words plus "overtime if it ends level" where it moved it, flagged xo; checked on its own)
+      if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (R1 && R1.xo && !(R0 && R0.xo)) { nOt++; const t1 = String(a1.txt).replace(/ · overtime if it ends level$/, ''); const p1 = a1.p; a1.p = a0.p; a1.txt = t1; if (JSON.stringify(a1) !== JSON.stringify(a0) || !(p1 >= 0 && p1 <= 1)) otBad.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}`); continue; } }
+      // (1.63.1, the real game watched: a line the score has passed when the game or its part is over says "finished with N, past L", never "N so far")
+      if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (/^(?:[^:]+: )?finished with /.test(String(a1.txt)) && / so far, past /.test(String(a0.txt))) { a1.txt = String(a1.txt).replace(/finished with (\d+(?: [^,]+)?), past/, '$1 so far, past'); r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); nFin++; } }
       n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
     if (sport !== 'soccer') { // (the soccer tab's part being played follows the Final's rest by design — checked above)
@@ -409,6 +417,8 @@ else {
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);
     }
   }
+  check(`grid: soccer's last minutes (1.63.1) have more time left than 1.28 gave them — the added time still to come (${nSoc} compared)`, nSoc > 0 && !socBad.length, socBad.join(' | '));
+  check(`grid: the lines a level end now sends to overtime late in regulation (${nOt}, 1.63.1) moved in their price and its note alone`, nOt > 0 && !otBad.length, otBad.slice(0, 6).join(' | '));
   check(`grid: baseball "decided by N or fewer" not yet level from the 9th (${nBb} moved): the same words, only its level-end share redone by the walk-off — likelier, by under 10 points`, bbMoved.length === 0 && nBb > 0, bbMoved.join(' | '));
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   check(`grid: ${nLvl} lines level late in regulation (NHL 3-3 with 1:00 left, NFL 21-21 with 0:40) lost only their calm band — the rest as 1.28's`, nLvl >= 10, nLvl);

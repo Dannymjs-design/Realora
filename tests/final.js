@@ -75,7 +75,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   o = await look();
   check('final: a FINAL line replaces the LIVE line', /^FINAL · USI 68-84 WGA/.test(o.live), o.live);
   check('…every card says how its pick finished — "Final:" lines, ✓ and ✗ (safer lines too) — before any review', o.finalLines >= 6 && o.wins >= 3 && o.losses >= 4, { final: o.finalLines, wins: o.wins, losses: o.losses });
-  check('…Moneyline WGA won, Total Under 139.5 lost (152), USI Rebounds Under 38.5 won (31), USI Turnovers Over 13.5 lost (10)', /Moneyline ?WGA[^]*?won/.test(o.txt) && /Under 139\.5[^]*?finished on 152|Under 139\.5[^]*?152 so far, past 139\.5/.test(o.txt) && /finished with 31 rebounds/.test(o.txt) && /finished with 10 turnovers/.test(o.txt), (o.txt.match(/Final: [^→]*→ \w+/g) || []).slice(0, 6));
+  check('…Moneyline WGA won, Total Under 139.5 lost (152), USI Rebounds Under 38.5 won (31), USI Turnovers Over 13.5 lost (10)', /Moneyline ?WGA[^]*?won/.test(o.txt) && /Under 139\.5[^]*?finished on 152|Under 139\.5[^]*?152 so far, past 139\.5|Under 139\.5[^]*?finished with 152, past 139\.5/.test(o.txt) && /finished with 31 rebounds/.test(o.txt) && /finished with 10 turnovers/.test(o.txt), (o.txt.match(/Final: [^→]*→ \w+/g) || []).slice(0, 6));
   check('…the top picks show their results (USI Turnovers alt Over 11.5: lost on 10)', o.top.some(x => /USI Turnovers.*Over 11\.5 \[lost\]/.test(x)), o.top);
   await p.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-tab=props]').click()); await sleep(500);
   const pr = await look();

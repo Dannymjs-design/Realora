@@ -109,8 +109,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const mid = await pg.evaluate(() => window.__mid || 0);
   check('…a middle-click on its game\'s name (a new tab): its card goes away too', mid === 1 && !t, { mid, t });
   await pg.evaluate(() => { history.pushState({}, '', '/BosDalGame77'); });
-  cx = null; for (let i = 0; i < 24 && !cx; i++) { await sleep(250); cx = await pg.evaluateHandle(() => document.getElementById('real-predictor')?.shadowRoot?.querySelector('[data-act="cancelRead"]') || null); if (!(await cx.evaluate(x => !!x))) cx = null; }
-  if (cx) await cx.click(); await sleep(400); await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); }); await sleep(600); t = await tray();
+  // (the panel redraws the reading's line as its timer runs: a button found one moment can be gone the next — on a slow machine the click
+  //  landed on a detached one. Found again and clicked, a few times, until a click lands)
+  let clicked = false; for (let i = 0; i < 24 && !clicked; i++) { await sleep(250); const cx = await pg.evaluateHandle(() => document.getElementById('real-predictor')?.shadowRoot?.querySelector('[data-act="cancelRead"]') || null); if (!(await cx.evaluate(x => !!x))) continue; try { await cx.click(); clicked = true; } catch { /* redrawn under the pointer: found again */ } }
+  await sleep(400); await pg.evaluate(() => { history.pushState({}, '', '/LalDenGame79'); window.__appFetch('https://web.realapp.com/games/79/sport/nba/feed', { headers: { 'real-request-token': 't' + Date.now() } }); }); await sleep(600); t = await tray();
   check('a real click on Cancel: the reading stops and leaves the tray', !t || !/under way/.test(t.txt), t);
   for (const a of held.splice(0)) a();
   await sleep(500);
