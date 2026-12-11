@@ -8903,7 +8903,7 @@ Answer with the JSON object described by the response format.`;
     if (flowNow && flowNow.xNow > 0 && flowNow.xNow <= 1) return Math.max(0.03, 1 - flowNow.xNow);
     if (sport === 'soccer' && game.timeRemainingMinutes != null) { // soccer's clock is the minute of the match, counting up
       let m = (+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60; if (+game.period === 2 && m < 45) m += 45;
-      const early = (+game.period || 1) >= 2 ? m <= 90 - SOC_FADE[1] : m <= 45 - SOC_FADE[0] && !BREAK_NAME.test(String(game.periodName || '').trim());
+      const early = (+game.period || 1) >= 2 ? m <= 90 - SOC_FADE[1] : m <= 45 - SOC_FADE[0] && !socBreak(game);
       return early ? Math.max(0.03, 1 - Math.min(90, m) / 90) : socLeft(game) / 90; // (1.63.1: the last minutes of each half and its added time — socLeft; before them exactly as before)
     }
     const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], p = +game.period || 1;
@@ -8923,10 +8923,13 @@ Answer with the JSON object described by the response format.`;
    * Real's break (its periodName) or the 2nd half: its markets settle then, with the score then. Minutes of a 90-minute game: the share
    * of the game left is this over 90, as before. */
   const OT_LATE = 0.25; // (1.63.1: otMix — the last quarter of regulation)
-  const SOC_ADD = [2, 4], SOC_FADE = [5, 10], SOC_LAST = 0.25, BREAK_NAME = /half ?time|^half$|^ht$|^end\b|intermission|break/i;
+  const SOC_ADD = [2, 4], SOC_FADE = [5, 10], SOC_LAST = 0.25, BREAK_NAME = /half ?time|^half$|^ht$|^end\b|intermission|break/i, BREAK_NOT = /hydration|cooling|drinks?|water|injury|var\b|review/i;
+  /** Real's half-time break (1.63.1): the 1st half's period named as a break — a half-time name, or "End …" / a break by another name from the
+   *  45th minute on; never a pause inside the half (the review: "Hydration Break" at 22' ended the 1st half — drinks and cooling breaks). */
+  const socBreak = game => { const nm = String(game?.periodName || '').trim(); if ((+game?.period || 1) !== 1 || !BREAK_NAME.test(nm) || BREAK_NOT.test(nm)) return false; return /half ?time|^half$|^ht$/i.test(nm) || (+game.timeRemainingMinutes || 0) >= 44; };
   function socLeft(game) {
     const per = +game.period || 1, mm = +game.timeRemainingMinutes || 0, ss = +game.timeRemainingSeconds || 0, i = per >= 2 ? 1 : 0, endM = i ? 90 : 45;
-    if (i === 0 && BREAK_NAME.test(String(game.periodName || '').trim())) return 45; // (the break: the 1st half is over)
+    if (i === 0 && socBreak(game)) return 45; // (the break: the 1st half is over)
     let m = mm + ss / 60; if (i === 1 && m < 45) m += 45;
     const add = mm >= endM ? Math.min(30, ss) : null; // (added time: the minute stands at 45 / 90, 'seconds' is the added minute)
     const half = add != null ? Math.max(SOC_LAST, SOC_ADD[i] - add) : Math.max(0, endM - m) + SOC_ADD[i] * Math.max(0, Math.min(1, (m - (endM - SOC_FADE[i])) / SOC_FADE[i]));
@@ -14508,7 +14511,7 @@ Answer with the JSON object described by the response format.`;
       //  first: 0-0. Once the half is over Real's own rows, read in their order (partsScore), are the half score — never above the score
       //  now —; a reading's saved one only where they can't say.)
       const hp = (REG_PERIODS[sport] || 0) / 2, g = cur.game;
-      if (sport === 'soccer' && g && isLive(g) && (+g.period || 1) === 1 && BREAK_NAME.test(String(g.periodName || '').trim())) return [+g.awayTeamScore || 0, +g.homeTeamScore || 0]; // (1.63.1: at the break the score now is the half's)
+      if (sport === 'soccer' && g && isLive(g) && (+g.period || 1) === 1 && socBreak(g)) return [+g.awayTeamScore || 0, +g.homeTeamScore || 0]; // (1.63.1: at the break the score now is the half's)
       if (Number.isInteger(hp) && hp >= 1 && g && (+g.period > hp || playedOut(g))) {
         const rw = partsScore(cur.livePeriods, hp, sport);
         if (rw && rw[0] <= (+g.awayTeamScore || 0) && rw[1] <= (+g.homeTeamScore || 0)) return rw;
@@ -14836,11 +14839,11 @@ Answer with the JSON object described by the response format.`;
    * tie"): "Game to Draw" / "Draw" — Yes or No — and "FUL or TOT" (either side wins) were never followed live: the card held the reading's
    * number and nothing settled it. They are the draw's own maths (the 3-way result's "Draw", the match's or a half's), No and either-side
    * the other way round. Soccer only (a sport where a game ends level); never a margin, a score, a handicap or draw no bet. */
-  const DRAW_Q = /\b(?:draw|tie)\b/i, DRAW_NOT = /draw no bet|\bdnb\b|handicap|spread|margin|correct score|exact|half ?time ?\/|ht\s*\/\s*ft|both halves|either half|\d/i;
+  const DRAW_Q = /\b(?:draw|tie)\b/i, DRAW_NOT = /draw no bet|\bdnb\b|handicap|spread|margin|correct score|exact|half ?time ?\/|ht\s*\/\s*ft|both halves|either half|\d|&|\+|\band\b|both teams|btts|score draw|scor(?:e|es|ing)\b|goals?\b|\bover\b|\bunder\b|corners?|cards?|highest|lowest|period|quarter/i; // (1.63.1 review: never a combination — "Draw & Both Teams To Score", "Draw and Under", "Score Draw", "Highest Scoring Half - Tie")
   function drawRoute(t, names) {
     const mk = String(t.market || ''), pk = String((t.promoted ? t.alt_pick : t.pick) || '').trim(), both = `${mk} ${pk}`;
     if (DRAW_NOT.test(both.replace(/\b(?:1st|2nd)\b/gi, ''))) return null;
-    const part = /\b(?:1st|first) half\b/i.test(both) ? '1st Half Result' : /\b(?:2nd|second) half\b/i.test(both) ? null : 'Match Result';
+    const part = /\b(?:1st|first) half\b|half[- ]?time|\bht\b|at the half\b/i.test(both) ? '1st Half Result' : /\b(?:2nd|second) half\b/i.test(both) ? null : 'Match Result';
     if (!part) return null; // (a 2nd half's own result is not the game's score — left alone)
     const base = { ...t, market: part, pick: 'Draw', promoted: false, alt_pick: '', alt_line: undefined, bet: null, alt_bet: null, team: 'game', counts: 'score' };
     if (DRAW_Q.test(mk) && /^(yes|no)\b/i.test(pk)) return { t: base, flip: /^no/i.test(pk) };
@@ -15040,7 +15043,7 @@ Answer with the JSON object described by the response format.`;
       const inPart = (x0, x1) => Math.max(0, goalCurve(x1) - goalCurve(Math.max(e, x0))) / Math.max(1e-6, 1 - goalCurve(e)); // of what is still to come, the share inside [x0, x1]
       const none = r => (w === 'h' ? 1 : sideDist(sport, ra * r, szA).get(0) || 0) * (w === 'a' ? 1 : sideDist(sport, rh * r, szH).get(0) || 0); // no goal (the side's, or either side's)
       const out = (won, txt) => ({ p: won === yes ? 1 : 0, txt, done: won === yes ? 'won' : 'lost' });
-      if ((+game.period || 1) <= 1 && !settled && !BREAK_NAME.test(String(game.periodName || '').trim())) { // (review: the 1st half by Real's period, its stoppage time included — never a half score read before the half was over; 1.63.1: at Real's break it is over — a "No" at 0-0 waited out the break)
+      if ((+game.period || 1) <= 1 && !settled && !socBreak(game)) { // (review: the 1st half by Real's period, its stoppage time included — never a half score read before the half was over; 1.63.1: at Real's break it is over — a "No" at 0-0 waited out the break)
         const h1 = Math.max(0.5, Math.min(0.56, e + 0.03)), g1 = cnt([a, h]), p1 = g1 > 0 ? 1 : 1 - none(inPart(0, h1)), p2 = 1 - none(inPart(h1, 1)); // (in the 1st half's stoppage time a few minutes of it are still to play)
         return res(yes ? p1 * p2 : 1 - p1 * p2, `1st half: ${g1 > 0 ? `${who}${who ? 'have' : 'a goal'} scored` : `${who}no goal yet`} — the 2nd half still to come, with ${left}`);
       }
@@ -15099,8 +15102,7 @@ Answer with the JSON object described by the response format.`;
         d += w * (z.p - hitAt(v, v)); n++;
       }
       if (!n || Math.abs(d) < 1e-6) return p;
-      xo = true; // (the live check's drift trigger never starts a reading on a price only this maths moved)
-      if (Math.abs(d) >= 0.005) otNote = ' · overtime if it ends level';
+      if (Math.abs(d) >= 0.005) { xo = true; otNote = ' · overtime if it ends level'; } // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
       return Math.max(0, Math.min(1, p + d));
     };
     share = before ? 1 : win?.what === 'rest of the game' ? kS : Math.min(1, Math.max(0, s1 - Math.max(e, s0)) / Math.max(1e-6, s1 - Math.max(1 - fS, s0))); // a window not started yet keeps all of it
@@ -15312,7 +15314,7 @@ Answer with the JSON object described by the response format.`;
       }
       else if (disc) { const dist = team === 'a' ? wda() : team === 'h' ? wdh() : convDist(wda(), wdh(), 1); p = over ? probOf(dist, x => cur2 + x > L) : probOf(dist, x => cur2 + x < L); spreadS = evSpread(sport, pev, team === 'h' ? [wrh, szH] : [wra, szA], team ? null : [wrh, szH], 1); }
       else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
-      if (!playOn) p = otMix(p, (u, v) => { const x0 = u - +st0[0], y0 = v - +st0[1], val = team === 'a' ? x0 : team === 'h' ? y0 : x0 + y0; return val === L ? 0.5 : (over ? val > L : val < L) ? 1 : 0; }); // (a part of the game running to the end — a 2nd half, a 4th quarter — counts from its start)
+      if (!playOn) p = otMix(p, (u, v) => { const x0 = u - +st0[0], y0 = v - +st0[1], val = team === 'a' ? x0 : team === 'h' ? y0 : x0 + y0; return val === L ? (disc ? 0 : 0.5) : (over ? val > L : val < L) ? 1 : 0; }); // (a line on a level end: as the price it corrects counts it — a push is none of the discrete sports' price, half the normal's; a part of the game running to the end — a 2nd half, a 4th quarter — counts from its start)
       const need = Math.floor(L - cur2) + 1, lvl9 = runMore ? ` — level in the ${ordN(+game.period)}, at least one more to come` : '';
       return res(p, over ? `${tag}${cur2} so far${lvl9}, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far${lvl9}, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
         { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
@@ -23282,8 +23284,8 @@ Answer with the JSON object described by the response format.`;
     const WL0 = LTL ? winLive() : null, WL = WL0 ? WL0.html : null, WLk = WL0 ? WL0.k || null : null;
     const tiles = [
       WL ? WL : W && W.kind === 'row' ? tileHtml('Winner', `${stateMark(finOf(W.t))}${esc(ky(W.txt, r))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span><div class="ts">${winLeanTxt(W, r)}</div>`, W.c) // (1.28: a winner in the red shows the row closest to a plain win for it, at the red line or above — winnerShown)
-        : W && W.kind === 'flip' ? tileHtml('Winner', `${(() => { const g = cur.game; if (!g || !playedOut(g)) return ''; const d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0), sd = W.draw ? null : sideIn(String(W.lean || ''), nm); return W.draw ? stateMark(d === 0 ? 'won' : 'lost') : sd ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`) // (1.63.1: at the final, how its lean ended — never "coin flip leans TOR" with no mark)
-        : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
+        : W && W.kind === 'flip' ? tileHtml('Winner', `${(() => { const g = cur.game; if (!g || !playedOut(g)) return ''; const d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0), sd = W.draw ? null : sideIn(String(W.lean || ''), nm); return W.draw ? stateMark(d === 0 ? 'won' : 'lost') : sd && (d || (cur.sport || r.sport) === 'soccer') ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`) // (1.63.1: at the final, how its lean ended — never "coin flip leans TOR" with no mark)
+        : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && (d || (cur.sport || r.sport) === 'soccer') ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
       tile('Spread', isSpread), (x => { const gT = gameTotHtml(r, !!x); return !gT ? x : x ? x.replace(/<\/div>$/, `${gT}</div>`) : tileHtml('Total', gT); })(tile('Total', isTotal)), // (1.63: the game's whole total, always)
     ].join('');
     const gr = r.graded && !r.graded.void ? r.graded : null;

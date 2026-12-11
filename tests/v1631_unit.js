@@ -72,7 +72,7 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
   check('a total under 85% says so — not "held back — the other side of an earlier pick" with no earlier pick', /totals bar/.test(hw), hw);
   check('high / low only beside the newest reading\'s number, and always around the number shown', /if \(!n \|\| !n\.pj\) return ''/.test(src) && /hi: Math\.max\(h0\.hi, v\), lo: Math\.min\(h0\.lo, v\)/.test(src));
   check('"1 shot on target" (it said "1 shots on target"); a row kept twice says "Kept from" once', /"1 shot on target"/.test(src) && /replace\(\/\^\(\?:Kept from the/.test(src));
-  check('the Winner tile after a drawn final: the named winner is marked lost (no mark before)', /return sd \? stateMark\(d && \(sd === 'a'\) === \(d > 0\) \? 'won' : 'lost'\) : ''/.test(src));
+  check('the Winner tile after a drawn final: the named winner is marked lost (no mark before)', /\? stateMark\(d && \(sd === 'a'\) === \(d > 0\) \? 'won' : 'lost'\) : ''/.test(src));
 }
 
 // ── the NBA / NHL / NFL games watched by an agent (all made up) ──
@@ -134,6 +134,35 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
   let S = null; try { S = load(['scalpCallHtml'], {}, { file: FILE }); } catch { S = null; }
   let h = ''; try { h = S.scalpCallHtml([{ mk: 'BOS Rebounds', pk: 'Over 18.5', pct: 70, to: 'Over 17.5' }, { mk: 'DAL Rebounds', pk: 'Over 18.5', pct: 72, to: 'Over 17.5' }]).replace(/<[^>]+>/g, ''); } catch (e) { h = String(e); }
   check('the "Wait for the drop" strip names each line\'s market — two "Over 18.5" were two markets', /BOS Rebounds Over 18\.5/.test(h) && /DAL Rebounds Over 18\.5/.test(h), h.slice(0, 160));
+}
+
+// ── the review's findings ──
+{
+  let Y = null; try { Y = load(['trackPick', 'cur', 'fracLeftRaw'], {}, { file: FILE }); } catch (e) { check('loads (review)', false, String(e)); }
+  const us = (sport, keys, pp, rows, a, h, per, pn, m, s2) => (t) => {
+    const T = [{ id: 1, key: keys[0], name: keys[0] }, { id: 2, key: keys[1], name: keys[1] }];
+    const g = { id: 77, sport, status: 'inprogress', isClosed: false, period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s2, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1], season: 2026, seasonType: 'regular' };
+    const rec = { sport, at: Date.now() - 3600e3, names: { a: [keys[0]], h: [keys[1]] }, frac: 1, fracRaw: 1, pred: { projected_points: pp, period_points: [], winner: { team: keys[1], win_probability: 55 }, team_picks: [], player_props: [] } };
+    Object.assign(Y.cur, { game: g, livePeriods: rows.map(([label, x, y], i) => ({ label, sequence: i + 1, awayTeamScore: x, homeTeamScore: y })), liveBox: [], liveTeamBox: [], boxAt: Date.now(), key: 'k', finalBox: null, sport });
+    try { return Y.trackPick({ ...t, counts: 'score', confidence: 70, reason: 'r' }, false, rec, g, []); } catch (e) { return { err: String(e) }; }
+  };
+  const nhl = us('nhl', ['BOS', 'TOR'], { away: 2.9, home: 3.2 }, [['1st', 1, 0], ['2nd', 0, 1], ['3rd', 1, 1]], 2, 2, 3, '3rd', 0, 5);
+  const o4 = nhl({ market: 'Total Goals', pick: 'Over 4', team: 'game' }), t2 = nhl({ market: 'TOR Team Total', pick: 'Over 2', team: 'TOR' });
+  check('review: a whole-number line at a level end — NHL 2-2, 0:05: "Over 4" is all but certain (it read 50%), "TOR Team Total Over 2" about three in four (25%)', o4 && o4.p > 0.95 && t2 && t2.p > 0.6 && t2.p < 0.9, [o4 && o4.p, t2 && t2.p]);
+  const nba = us('nba', ['BOS', 'DAL'], { away: 112, home: 110 }, [['1st', 28, 27], ['2nd', 26, 26], ['3rd', 26, 27], ['4th', 20, 10]], 100, 90, 4, '4th', 10, 0);
+  const u = nba({ market: 'Total Points', pick: 'Under 225.5', team: 'game' }), sp = nba({ market: 'Spread', pick: 'BOS -4.5', team: 'BOS' });
+  check('review: NBA 100-90 with 10:00 left — the overtime moves these lines by a hair: no xo, so the drift trigger still watches them', u && !u.xo && sp && !sp.xo && !/overtime if/.test(String(u.txt)), [u && u.xo, sp && sp.xo]);
+  const sg = (per, m, a, h, pn, fin) => ({ id: 7, sport: 'soccer', status: fin ? 'closed' : 'inprogress', isClosed: !!fin, period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: 0, awayTeamId: 13, homeTeamId: 11, awayTeamScore: a, homeTeamScore: h });
+  const pre = { sport: 'soccer', label: 'FUL @ TOT', names: { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham'] }, kind: 'pre', frac: 1, fracRaw: 1, at: 1, live: null, pred: { projected_points: { away: 1.25, home: 1.55 }, team_picks: [], player_props: [] } };
+  const st = (g, mk, pk) => { Object.assign(Y.cur, { data: pre, preds: { pre }, sport: 'soccer', key: 'soccer:7', game: g, livePeriods: null }); try { return Y.trackPick({ market: mk, pick: pk, confidence: 80, reason: '' }, false, pre, g, []); } catch (e) { return { err: String(e) }; } };
+  const g30 = sg(1, 30, 1, 0, '1st Half'), ht = st(g30, 'Half Time Draw', 'No');
+  check('review: "Half Time Draw — No" is the 1st half\'s (it was priced and settled as the match\'s)', ht && /^1st half/.test(String(ht.txt)), ht && ht.txt);
+  const f00 = sg(2, 90, 0, 0, 'Final', true), combos = ['Score Draw', 'Draw & Both Teams To Score', 'Draw and Under', 'Highest Scoring Half - Tie'].map(mk => [mk, st(mk === 'Highest Scoring Half - Tie' || mk === 'Draw and Under' ? g30 : f00, mk, 'Yes')]);
+  check('review: a combination or a score draw is never the plain draw ("Score Draw — Yes" won at 0-0)', combos.every(([, r]) => !r || !/^finished|apart with|level with/.test(String(r.txt || ''))), combos.map(([m, r]) => [m, r && (r.done || r.txt)]));
+  const hb = sg(1, 22, 0, 0, 'Hydration Break'), flb = +(Y.fracLeftRaw(hb, 'soccer') * 90).toFixed(1), h1 = st(hb, '1st Half Result', 'Draw');
+  check('review: a drinks break at 22\' is no half-time — 68 minutes left, the 1st half open (it settled "won 0-0")', flb === 68 && h1 && !h1.done, [flb, h1 && (h1.done || h1.txt)]);
+  const src = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+  check('review: the Winner tile marks a level final lost only in soccer (UFC and the rest: no score, no mark)', /sd && \(d \|\| \(cur\.sport \|\| r\.sport\) === 'soccer'\) \? stateMark/.test(src));
 }
 
 console.log(`\n${n} checks, ${bad} wrong`);
