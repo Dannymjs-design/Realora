@@ -87,6 +87,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   Object.assign(game, { status: 'inprogress', period: 1, timeRemainingMinutes: 2, periodName: 'H1' }); await sleep(5000);
   Object.assign(game, { awayTeamScore: 1, timeRemainingMinutes: 5 }); xg[0] = 0.31; await sleep(3500);
   Object.assign(game, { awayTeamScore: 2, timeRemainingMinutes: 6 }); xg[0] = 0.55; await sleep(3500);
+  // (a fresh read's number glides to its new value — 1.38, data-go while it lasts: on a slow machine the read can land just before the
+  //  sample, so wait for the glide to end, up to 6 s, before reading the line — CI's runner read 3.947 mid-glide to 4.07)
+  await p.waitForFunction(() => { const sr = document.getElementById('real-predictor')?.shadowRoot; const el = sr && [...sr.querySelectorAll('.trk')].find(x => /2 so far, room for 1 more/.test(x.textContent)); const d = el?.querySelector('.lt')?.dataset; return !!d && !d.go; }, { timeout: 6000, polling: 100 }).catch(() => {});
   let s = await ui(); const u35 = s.lines.find(x => /2 so far, room for 1 more/.test(x.txt)) || {};
   // 1.23: what's expected still to come is the line's data-m (= the projection minus what it has), no longer "(expected ~2.1 more)" in words
   check('2-0 after 6\': the tracker expects fewer goals from a side two up (under 2.3 more, where the pre-match rate alone says 2.4)', Number.isFinite(u35.m) && Math.round(u35.m * 10) / 10 < 2.3, `${u35.txt} · expected more ${u35.m}`);
