@@ -14802,7 +14802,25 @@ Answer with the JSON object described by the response format.`;
     for (const k of ['bet', 'alt_bet', 'alt_pick', 'alt_line', 'alt_confidence']) delete row[k];
     return row;
   }
+  /* 1.63.1 — a draw asked as yes / no (the user: "one of the yes / no questions (game to draw) giv a 80% on no at 2-1 65' the game end in a
+   * tie"): "Game to Draw" / "Draw" — Yes or No — and "FUL or TOT" (either side wins) were never followed live: the card held the reading's
+   * number and nothing settled it. They are the draw's own maths (the 3-way result's "Draw", the match's or a half's), No and either-side
+   * the other way round. Soccer only (a sport where a game ends level); never a margin, a score, a handicap or draw no bet. */
+  const DRAW_Q = /\b(?:draw|tie)\b/i, DRAW_NOT = /draw no bet|\bdnb\b|handicap|spread|margin|correct score|exact|half ?time ?\/|ht\s*\/\s*ft|both halves|either half|\d/i;
+  function drawRoute(t, names) {
+    const mk = String(t.market || ''), pk = String((t.promoted ? t.alt_pick : t.pick) || '').trim(), both = `${mk} ${pk}`;
+    if (DRAW_NOT.test(both.replace(/\b(?:1st|2nd)\b/gi, ''))) return null;
+    const part = /\b(?:1st|first) half\b/i.test(both) ? '1st Half Result' : /\b(?:2nd|second) half\b/i.test(both) ? null : 'Match Result';
+    if (!part) return null; // (a 2nd half's own result is not the game's score — left alone)
+    const base = { ...t, market: part, pick: 'Draw', promoted: false, alt_pick: '', alt_line: undefined, bet: null, alt_bet: null, team: 'game', counts: 'score' };
+    if (DRAW_Q.test(mk) && /^(yes|no)\b/i.test(pk)) return { t: base, flip: /^no/i.test(pk) };
+    if (/double chance/i.test(mk) && !/draw/i.test(pk)) { let a = false, h = false; try { a = sideIn(pk, { a: names?.a || [], h: [] }) === 'a'; h = sideIn(pk, { a: [], h: names?.h || [] }) === 'h'; } catch { a = h = false; } if (a && h) return { t: base, flip: true }; } // ("FUL or TOT": a draw loses it)
+    return null;
+  }
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
+    if (!isProp && rec?.sport === 'soccer') { let dr = null; try { dr = drawRoute(t, namesOf(rec)); } catch { dr = null; }
+      if (dr) { const z = trackPick0(dr.t, false, rec, game, box, noMore, plain, o); if (!z || !dr.flip) return z;
+        return { ...z, p: 1 - z.p, done: z.done === 'won' ? 'lost' : z.done === 'lost' ? 'won' : z.done, txt: `${z.txt}${z.done ? '' : ' · no draw'}` }; } }
     if (!isProp) { const la = leadAt(t, namesOf(rec)); if (la) t = la; } // (1.57: a side to lead after a part — that part's −0.5)
     const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;
