@@ -8897,6 +8897,23 @@ Answer with the JSON object described by the response format.`;
   const tickTxt = (L, rung) => (rung ? `${rung}+` : String(Math.round(Math.abs(+L) * 100) / 100));
   /** The number a prop has to beat. A ladder rung — "25+ Points", "60+ Yards" — means 25 (60) or more, so its line is 24.5 (59.5). */
   const lineIn = x => { const m = /(?:^|[^\d.+\-])(\d+(?:\.\d+)?)\s?\+(?!\s*\d)/.exec(String(x || '')); return m ? +m[1] - 0.5 : numIn(x); };
+  /** How much of the game is still to play (1 before it starts). Uses Real's minute-by-minute position when there is one, else the clock. */
+  function fracLeft(game, sport, flowNow) {
+    if (!isLive(game)) return 1;
+    if (flowNow && flowNow.xNow > 0 && flowNow.xNow <= 1) return Math.max(0.03, 1 - flowNow.xNow);
+    if (sport === 'soccer' && game.timeRemainingMinutes != null) { // soccer's clock is the minute of the match, counting up
+      let m = (+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60; if (+game.period === 2 && m < 45) m += 45;
+      const early = (+game.period || 1) >= 2 ? m <= 90 - SOC_FADE[1] : m <= 45 - SOC_FADE[0] && !BREAK_NAME.test(String(game.periodName || '').trim());
+      return early ? Math.max(0.03, 1 - Math.min(90, m) / 90) : socLeft(game) / 90; // (1.63.1: the last minutes of each half and its added time — socLeft; before them exactly as before)
+    }
+    const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], p = +game.period || 1;
+    if (!P) return 0.5;
+    if (p > P) return 0.03;
+    let part = 0.5;
+    if (pm && game.timeRemainingMinutes != null) { const c = ((+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60) / pm; part = Math.max(0, Math.min(1, countsUp(sport) ? c : 1 - c)); }
+    else if (!pm) { const bs = baseSit(game, sport); if (bs) part = bs.part; } // (1.29: baseball — the half-inning played, from ESPN's outs, when they agree with Real's inning; else half an inning, as before)
+    return Math.max(0.03, 1 - (p - 1 + part) / P);
+  }
   /* 1.63.1 — soccer's minutes left, added time in (a whole game simulated minute by minute: the 1st half's markets settled at 45:00 with
    * its added time still to play — a goal at 45'+2 left a "won" 1st Half Draw behind —, and from 87' to the whistle the time left sat at
    * the old 3% floor, 2.7 minutes, so the late chances froze: Draw 92% at 88' and still 92% at 90'+3'). Real's clock stops at 45' / 90' and
@@ -8913,19 +8930,6 @@ Answer with the JSON object described by the response format.`;
     const add = mm >= endM ? Math.min(30, ss) : null; // (added time: the minute stands at 45 / 90, 'seconds' is the added minute)
     const half = add != null ? Math.max(SOC_LAST, SOC_ADD[i] - add) : Math.max(0, endM - m) + SOC_ADD[i] * Math.max(0, Math.min(1, (m - (endM - SOC_FADE[i])) / SOC_FADE[i]));
     return (i === 0 ? 45 : 0) + Math.max(add != null ? SOC_LAST : 0, half);
-  }
-  /** How much of the game is still to play (1 before it starts). Uses Real's minute-by-minute position when there is one, else the clock. */
-  function fracLeft(game, sport, flowNow) {
-    if (!isLive(game)) return 1;
-    if (flowNow && flowNow.xNow > 0 && flowNow.xNow <= 1) return Math.max(0.03, 1 - flowNow.xNow);
-    if (sport === 'soccer' && game.timeRemainingMinutes != null) return socLeft(game) / 90; // soccer's clock is the minute of the match, counting up
-    const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], p = +game.period || 1;
-    if (!P) return 0.5;
-    if (p > P) return 0.03;
-    let part = 0.5;
-    if (pm && game.timeRemainingMinutes != null) { const c = ((+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60) / pm; part = Math.max(0, Math.min(1, countsUp(sport) ? c : 1 - c)); }
-    else if (!pm) { const bs = baseSit(game, sport); if (bs) part = bs.part; } // (1.29: baseball — the half-inning played, from ESPN's outs, when they agree with Real's inning; else half an inning, as before)
-    return Math.max(0.03, 1 - (p - 1 + part) / P);
   }
   /** The spread of final scores, learned from your graded games (blended with the sport's usual spread until there are plenty).
    *  In-game errors are stored scaled to a full game, then scaled back down by how much of the game is left. */
@@ -24229,6 +24233,7 @@ Answer with the JSON object described by the response format.`;
     const sport = g.sport, P = REG_PERIODS[sport];
     if (P && (PERIOD_MIN[sport] || sport === 'soccer')) { // timed sports: half the game played by the clock (a missing clock early on never counts)
       const known = g.timeRemainingMinutes != null || +g.period > Math.ceil(P / 2);
+      if (sport === 'soccer') return known && ((+g.period || 1) >= 2 || (+g.timeRemainingMinutes || 0) >= 45); // (1.63.1: the 1st half's added time is time left — socLeft —, but the halftime look stays at 45', as before: Real's break isn't always named, and waiting for it could put the look in the 2nd half)
       return known && fracLeftRaw(g, sport) <= 0.5 + 1e-9;
     }
     const r = HALF_RULES[sport] || { p: 2 };

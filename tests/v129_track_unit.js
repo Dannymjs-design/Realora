@@ -379,10 +379,12 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0; const bbMoved = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0; const bbMoved = [], socBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
+    // (1.63.1: soccer's last minutes count the added time still to come — socLeft —: more time left there, by design; checked on its own)
+    if (sport === 'soccer' && +g.period === 2 && (+g.timeRemainingMinutes || 0) > 80) { const f1 = S.liveBase(rec, g)?.fNow, f0 = OLD.liveBase(rec, g)?.fNow; nSoc++; if (!(f1 > f0)) socBad.push(`${g.timeRemainingMinutes}': ${f0} → ${f1}`); continue; }
     const b1 = baseSig(S.liveBase(rec, g)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
@@ -409,6 +411,7 @@ else {
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);
     }
   }
+  check(`grid: soccer's last minutes (1.63.1) have more time left than 1.28 gave them — the added time still to come (${nSoc} compared)`, nSoc > 0 && !socBad.length, socBad.join(' | '));
   check(`grid: baseball "decided by N or fewer" not yet level from the 9th (${nBb} moved): the same words, only its level-end share redone by the walk-off — likelier, by under 10 points`, bbMoved.length === 0 && nBb > 0, bbMoved.join(' | '));
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   check(`grid: ${nLvl} lines level late in regulation (NHL 3-3 with 1:00 left, NFL 21-21 with 0:40) lost only their calm band — the rest as 1.28's`, nLvl >= 10, nLvl);
