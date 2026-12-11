@@ -1,6 +1,7 @@
 // 1.63.3 — the Friday game watch (Sevilla v Elche on Real, 0-0, followed through the panel by an agent): each defect it found, with a check
 // that fails on 1.63.2. Plain Node: node tests/v1633_unit.js (V1633_FILE=<an older script> to run the checks against it).
 'use strict';
+process.env.TZ = 'America/Los_Angeles'; // (the learning-mode check below: a computer west of the US East)
 const { load } = require('./_script');
 const fs = require('fs'), path = require('path');
 const FILE = process.env.V1633_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
@@ -225,6 +226,16 @@ const NG_FEED = { game: ngGame([[1], [4], [3, 5], [2]], [[4], [2], [4, 7], [4]],
 {
   check('D8 tennis KEY PLAYERS: only the match\'s two players (Real\'s list holds every player of both flags — 18 more game logs read)', /const allPlayers = whoIs \? \[game\.awayTeamId, game\.homeTeamId\]\.map\(/.test(SRC));
   check('D15 the games list: a game Real still says is scheduled is under "next", whatever its start said', /else if \(gm && GL_NOT_YET\.test\(String\(gm\.status \|\| ''\)\)\) sec = 'next';/.test(SRC) && /const GL_NOT_YET = \/\^\(scheduled\|/.test(SRC));
+}
+
+// learning mode west of the US East (found by GitHub's run of v149_unit after 6 PM Eastern): the evening's games Real files under tomorrow
+{
+  const S = L0(['learnDays']), t = Date.UTC(2026, 11, 12, 1, 30); // 5:30 PM in California, 8:30 PM in the US East
+  const d = S.err ? S.err : S.learnDays(t);
+  check('learning mode reads every Eastern day list your own day overlaps — at 5:30 PM in California, tomorrow\'s too (a 9 PM game there is filed under it)', Array.isArray(d) && d.join() === '2026-12-11,2026-12-12', d);
+  const e = S.err ? null : S.learnDays(Date.UTC(2026, 11, 11, 17, 0));
+  check('…and never a past day\'s list (9 AM in California: today\'s and tomorrow\'s Eastern lists, the day before none)', Array.isArray(e) && !e.includes('2026-12-10'), e);
+  check('…the plan reads them', /days = learnDays\(now\), day0 = localDay\(now\)/.test(SRC));
 }
 
 console.log(`${n} checks, ${bad} wrong`);

@@ -25860,6 +25860,9 @@ Answer with the JSON object described by the response format.`;
   const easternHour = ms => { try { const h = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(new Date(ms)); if (Number.isFinite(h)) return h % 24; } catch { /* below */ } return new Date(ms - 5 * 3600e3).getUTCHours(); };
   /** The day lists that can hold a game about to start: today's in the US East, and after 9 pm there tomorrow's too. */
   const bgDays = (now = Date.now()) => (easternHour(now) >= 21 ? [easternDay(now), easternDay(now + 864e5)] : [easternDay(now)]);
+  /** 1.63.3 — learning mode's lists: bgDays, and every Eastern day list your own day overlaps (a game at 9 PM in California is filed under
+   *  tomorrow in the US East: west of it, learning mode never saw the evening's games once it was past 6 PM there). */
+  const learnDays = (now = Date.now()) => { const t = new Date(now), a = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime(), b = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).getTime() - 1; return [...new Set([...bgDays(now), easternDay(a), easternDay(b)])].filter(d => d >= easternDay(now)).sort(); };
   const bgTime = ms => new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   // run()'s beacon while it reads Real for the game on screen (written at most every 10 s, cleared when it's done): another tab's
@@ -26306,7 +26309,7 @@ Answer with the JSON object described by the response format.`;
   async function bgNextLearn() {
     const lb = bgLearnNow(), per = Math.max(0, Math.floor(+setNow('learnPerDay') || 0)), k = lb.t;
     if (k >= per) return null; // (what it took to Claude today, read or not)
-    const now = Date.now(), days = bgDays(now), day0 = localDay(now), sports = [], own = new Set(bgSports());
+    const now = Date.now(), days = learnDays(now), day0 = localDay(now), sports = [], own = new Set(bgSports()); // (1.63.3: your own day's lists — learnDays)
     // (1.49 review: a sport you haven't read is asked less often — its list kept LEARN_SLATE_TTL, and one with no game still to come — an
     //  empty one, off-season — for the rest of its day: every sport's list every 20 minutes was ten times 1.48's requests)
     const learnTtl = (g, day, at) => (!Array.isArray(g) ? SLATE_TTL : g.some(x => +x.start - Date.now() >= 20 * 60000 && !isEnded(x)) || day > easternDay(at) ? LEARN_SLATE_TTL : Infinity); // (a list read before its own day — tomorrow's, after 9 PM ET — kept 2 hours, never all of that day: games added later are seen)
