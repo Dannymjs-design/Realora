@@ -13704,7 +13704,7 @@ Answer with the JSON object described by the response format.`;
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
     .tabs.many button { padding: 5px 4px; font-size: 11.5px; } /* a sixth tab (Results) once the game is graded: still one row */
     .tabs.more button { padding: 5px 2px; font-size: 10.5px; letter-spacing: -.02em; } /* seven (1.32: Combos) */
-    .tabs.many, .tabs.more { flex-wrap: nowrap; } .tabs.many button, .tabs.more button { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* (1.63.1: a wider system font — DejaVu Sans on Linux — wrapped seven tabs onto two rows; one row, a long label shortened) */
+    .tabs.many,.tabs.more{flex-wrap:nowrap}.tabs.many button,.tabs.more button{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
     .best.sgp { border-left: 3px solid #22344f; } .best.sgp.e-a { border-left-color: var(--ga); } .best.sgp.e-b { border-left-color: var(--gb); } .best.sgp.e-c { border-left-color: var(--gc); } .best.sgp.e-d { border-left-color: var(--gd); } .best.sgp.e-f { border-left-color: var(--gf); } .best.sgp.s-won { border-left-color: var(--ok); } .best.sgp.s-lost { border-left-color: var(--bad); } .best.sgp.s-mid { border-left-color: var(--mid); }
     .best.sgp.demon:not(.s-won):not(.s-lost):not(.s-mid) { border-color: rgba(255,112,40,.55); border-left-color: #ff6a1a; }
     .best.sgp.demon { position: relative; overflow: hidden; background: linear-gradient(180deg, #1d1410, #12100f 70%); box-shadow: 0 0 0 1px rgba(255,96,24,.18), 0 0 16px rgba(255,80,0,.18); }
