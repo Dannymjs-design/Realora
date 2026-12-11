@@ -75,5 +75,66 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
   check('the Winner tile after a drawn final: the named winner is marked lost (no mark before)', /return sd \? stateMark\(d && \(sd === 'a'\) === \(d > 0\) \? 'won' : 'lost'\) : ''/.test(src));
 }
 
+// ── the NBA / NHL / NFL games watched by an agent (all made up) ──
+{ // a level game late in regulation: a whole-game line that counts overtime prices the overtime a level end brings
+  let Y = null; try { Y = load(['trackPick', 'cur'], {}, { file: FILE }); } catch (e) { check('loads (US sports)', false, String(e)); }
+  const run = (sport, keys, pp, rows, sc, P0n, t, per, pn, m, s) => {
+    const T = [{ id: 1, key: keys[0], name: keys[0] }, { id: 2, key: keys[1], name: keys[1] }];
+    const g = { id: 77, sport, status: 'inprogress', isClosed: false, period: per, periodName: pn, timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: sc, homeTeamScore: sc, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1], season: 2026, seasonType: 'regular' };
+    const rec = { sport, at: Date.now() - 3600e3, names: { a: [keys[0]], h: [keys[1]] }, frac: 1, fracRaw: 1, pred: { projected_points: pp, period_points: [], winner: { team: keys[1], win_probability: 55 }, team_picks: [], player_props: [] } };
+    Object.assign(Y.cur, { game: g, livePeriods: rows, liveBox: [], liveTeamBox: [], boxAt: Date.now(), key: 'k', finalBox: null, sport });
+    try { return Y.trackPick({ ...t, confidence: 70, reason: 'r' }, false, rec, g, []); } catch (e) { return { err: String(e) }; }
+  };
+  const nhlRows = [['1st', 1, 0], ['2nd', 0, 1], ['3rd', 1, 1]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
+  const nhl = (t, m, s) => run('nhl', ['BOS', 'TOR'], { away: 2.9, home: 3.2 }, nhlRows, 2, 3, t, 3, '3rd', m, s);
+  const u45 = nhl({ market: 'Total Goals', pick: 'Under 4.5', team: 'game', counts: 'score' }, 0, 5);
+  check('NHL 2-2, 0:05 of the 3rd: "Total Goals Under 4.5" can\'t win — a level end goes to overtime, 5 in all (it read 99.2%, then lost)', u45 && Number.isFinite(u45.p) && u45.p < 0.05, u45 && (u45.p ?? u45.err));
+  const tt = nhl({ market: 'TOR Team Total', pick: 'Under 2.5', team: 'TOR', counts: 'score' }, 0, 30);
+  check('…"TOR Team Total Under 2.5" at 0:30 is near the overtime\'s coin flip (it read 99.6%)', tt && Number.isFinite(tt.p) && tt.p > 0.4 && tt.p < 0.6, tt && (tt.p ?? tt.err));
+  const nbaRows = [['1st', 28, 27], ['2nd', 26, 26], ['3rd', 26, 27], ['4th', 26, 26]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
+  const nba = (t, m, s) => run('nba', ['BOS', 'DAL'], { away: 112, home: 110 }, nbaRows, 106, 4, t, 4, '4th', m, s);
+  const tot = nba({ market: 'Total Points', pick: 'Under 225.5', team: 'game', counts: 'score' }, 0, 5), sp = nba({ market: 'Spread', pick: 'BOS +3.5', team: 'BOS', counts: 'score' }, 0, 5), ml = nba({ market: 'Moneyline', pick: 'BOS', team: 'BOS', counts: 'score' }, 0, 5);
+  check('NBA 106-106, 0:05 left: "Under 225.5" is no longer 100% (it fell to 6.5% at "End 4th")', tot && Number.isFinite(tot.p) && tot.p < 0.6, tot && (tot.p ?? tot.err));
+  check('…"BOS +3.5" is the overtime\'s price, not 100% (82% at "End 4th")', sp && Number.isFinite(sp.p) && sp.p > 0.78 && sp.p < 0.95, sp && (sp.p ?? sp.err));
+  check('…the moneyline stays the coin flip it was', ml && Number.isFinite(ml.p) && Math.abs(ml.p - 0.5) < 0.03, ml && (ml.p ?? ml.err));
+  check('…and the line says why', tot && /overtime if it ends level/.test(String(tot.txt)), tot && tot.txt);
+}
+{ // "Wait for the drop": a line the score has already settled is never named as open, nor offered as "I took"
+  let D = null; try { D = load(['trackPick', 'cur', 'scalpTarget', 'settings', 'dropLines', 'dropTakeHtml'], { settings: { minConf: 60 } }, { file: FILE }); } catch (e) { check('loads (drop)', false, String(e)); }
+  const T = [{ id: 1, key: 'BOS', name: 'Celtics' }, { id: 2, key: 'DAL', name: 'Mavericks' }];
+  const g = { id: 77, sport: 'nba', status: 'inprogress', isClosed: false, period: 4, periodName: '4th', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 95, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1], season: 2026, seasonType: 'regular' };
+  const rec = { sport: 'nba', at: Date.now() - 3600e3, names: { a: ['BOS', 'Celtics'], h: ['DAL', 'Mavericks'] }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 112, home: 110 }, period_points: [], winner: { team: 'BOS', win_probability: 60 }, team_picks: [], player_props: [] } };
+  const rows = [['1st', 28, 27], ['2nd', 26, 26], ['3rd', 26, 27], ['4th', 20, 15]].map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
+  Object.assign(D.cur, { game: g, livePeriods: rows, liveBox: [], liveTeamBox: [], boxAt: Date.now(), key: 'k', finalBox: null, sport: 'nba' });
+  const t = { market: 'Total Points', pick: 'Over 222.5', team: 'game', counts: 'score', confidence: 70, reason: 'r' }, fm = { L: 190.5, over: true, c: 95, sc: '50-40', at: Date.now() - 240000 };
+  let tg = null, dl = '', tk = ''; try { tg = D.scalpTarget(t, rec, 70, true, [190.5, 224.5]); dl = D.dropLines(t, rec, tg, fm, null, 85).html.replace(/<[^>]+>/g, ''); tk = D.dropTakeHtml(t, rec, 'q1', tg, fm).replace(/<[^>]+>/g, ''); } catch (e) { dl = String(e); }
+  check('"First named here: Over 190.5" at 195 points says won — not "100% now … still at 85%+"', /Over 190\.5.*won/.test(dl) && !/100% now/.test(dl), dl.slice(0, 160));
+  check('…and there is no "☆ I took Over 190.5"', !!tk && !/Over 190\.5/.test(tk), tk);
+}
+{ // the NHL's power-play goals, from Real's pp% × power plays
+  let Q = null; try { Q = load(['trackPick', 'cur'], {}, { file: FILE }); } catch (e) { check('loads (ppg)', false, String(e)); }
+  const T = [{ id: 1, key: 'BOS', name: 'Bruins' }, { id: 2, key: 'TOR', name: 'Maple Leafs' }];
+  const g = { id: 77, sport: 'nhl', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 2, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1], season: 2026, seasonType: 'regular' };
+  const rec = { sport: 'nhl', at: Date.now() - 3600e3, names: { a: ['BOS', 'Bruins'], h: ['TOR', 'Maple Leafs'] }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 2.9, home: 3.2 }, period_points: [], winner: { team: 'TOR', win_probability: 55 }, team_picks: [], player_props: [] } };
+  const tb = [{ teamId: 1, statValues: [{ label: 'sog', value: '14' }, { label: 'pp%', value: '0' }, { label: 'ppo', value: '2' }] }, { teamId: 2, statValues: [{ label: 'sog', value: '17' }, { label: 'pp%', value: '50' }, { label: 'ppo', value: '2' }] }];
+  Object.assign(Q.cur, { game: g, livePeriods: [], liveBox: [], liveTeamBox: tb, boxAt: Date.now(), key: 'k', finalBox: null, sport: 'nhl' });
+  const tr = x => { try { return Q.trackPick({ ...x, confidence: 70, reason: 'r' }, false, rec, g, []); } catch (e) { return { err: String(e) }; } };
+  const a = tr({ market: 'TOR Power Play Goals', pick: 'Over 0.5', team: 'TOR', counts: 'other' }), b = tr({ market: 'BOS Power Play Goals', pick: 'Over 0.5', team: 'BOS', counts: 'score' }), c = tr({ market: 'Total Power Play Goals', pick: 'Under 2.5', team: 'game', counts: 'other' });
+  check('"TOR Power Play Goals Over 0.5" — one of two power plays scored: won by the power-play count, not the score', a && a.done === 'won' && /power play goal/.test(String(a.txt)), a && a.txt);
+  check('…BOS with none (said to count the score) is still open — it read "won, 1 so far" off BOS\'s goal', b && !b.done && Number.isFinite(b.p), b && (b.txt || b.err));
+  check('…"Total Power Play Goals Under 2.5" is followed (it was never)', c && Number.isFinite(c.p) && !c.done, c && (c.txt || c.err));
+}
+{ // the rest, read from the source
+  const src = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+  check('the Live board keeps the range\'s memory by Real\'s last read (its moment ahead of it) — the cards never "put the clock back" and widen it', /nums: \{ \.\.\.x\.nums, ahead: run \}/.test(src) && /\+n\.secs \+ \(\+n0\.ahead \|\| 0\)/.test(src));
+  check('the high / low beside a ticking number is redrawn with it (tickLive → pjFmt)', /kid\.pj\.dataset, t = pjFmt\(/.test(src));
+  check('an open line is never shown at 100% / 0%', /LIVE_P_MAX = 0\.994/.test(src) && /st\.p > LIVE_P_MAX/.test(src));
+  check('the Winner tile\'s coin flip is marked at the final', /W && W\.kind === 'flip' \? tileHtml\('Winner', `\$\{\(\(\) => \{ const g = cur\.game; if \(!g \|\| !playedOut\(g\)\)/.test(src));
+  check('the Total tile, level in the NHL\'s overtime: what the tracker says, never a bare "4 so far · projected 4.1"', /if \(st && st\.done && st\.txt\) return `<div class="gtot">/.test(src));
+  let S = null; try { S = load(['scalpCallHtml'], {}, { file: FILE }); } catch { S = null; }
+  let h = ''; try { h = S.scalpCallHtml([{ mk: 'BOS Rebounds', pk: 'Over 18.5', pct: 70, to: 'Over 17.5' }, { mk: 'DAL Rebounds', pk: 'Over 18.5', pct: 72, to: 'Over 17.5' }]).replace(/<[^>]+>/g, ''); } catch (e) { h = String(e); }
+  check('the "Wait for the drop" strip names each line\'s market — two "Over 18.5" were two markets', /BOS Rebounds Over 18\.5/.test(h) && /DAL Rebounds Over 18\.5/.test(h), h.slice(0, 160));
+}
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exitCode = bad ? 1 : 0;
