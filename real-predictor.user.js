@@ -24396,6 +24396,7 @@ Answer with the JSON object described by the response format.`;
     if (ui.findIn && ui.findIn.value !== (view.find || '') && root.activeElement !== ui.findIn) ui.findIn.value = view.find || '';
   }
   /** The body's height under what sits above it: the find box (1.30) and the games list (1.49). */
+  let glInRender = false; // (1.63.3: glDraw inside a render — the render fits the body itself at its end)
   function fitBody() {
     if (!ui || !ui.body) return;
     if (phoneIs) { if (ui.body.style.maxHeight) ui.body.style.maxHeight = ''; return; } // (1.62: the phone layout's list fills the screen under its head — the stylesheet's own)
@@ -24414,7 +24415,7 @@ Answer with the JSON object described by the response format.`;
   }
   function renderInner() {
     findDrew = false;
-    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); glDraw(); try { watchBarShow(); } catch { /* the bar stays as it is */ } phoneApply(); fitBody(); }
+    try { renderInner0(); } finally { findBar(findDrew && !!cur.data && !!view.open && FIND_TABS.test(view.tab)); glInRender = true; try { glDraw(); } finally { glInRender = false; } try { watchBarShow(); } catch { /* the bar stays as it is */ } phoneApply(); fitBody(); }
   }
   function renderInner0() {
     if (!ui) return;
@@ -26861,7 +26862,7 @@ Answer with the JSON object described by the response format.`;
       const show = !!view.open && !view.settings && !view.record && !view.diag, ix = show ? glRead() : null;
       if (ix && ix.seeded !== GL_V) glSeed(); // (the first time: the games read before 1.49 come in, a few at a time)
       const rows = show ? glRows(view.glQ || '', ix) : [], any = show && (rows.length || (view.glQ || '').trim() || (ix && Object.keys(ix.g).length));
-      const d = any ? '' : 'none'; if (b.style.display !== d) b.style.display = d;
+      const d = any ? '' : 'none'; if (b.style.display !== d) { b.style.display = d; if (!glInRender) fitBody(); } // (1.63.3 — GitHub's run of gamelist.js: the bar shown between renders left the body its old height until the next one)
       if (!any) return;
       const h = glHeadHtml(rows); if (h !== glSig) { glSig = h; ui.glh.innerHTML = h; }
       const bd = view.glOpen ? '' : 'none'; if (ui.glb.style.display !== bd) ui.glb.style.display = bd;
