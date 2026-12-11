@@ -120,7 +120,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('Predict: a deep reading again (its stages listed)', await until(() => q('.wait .stages'), 20000));
   await until(async () => (await saved()).length > 0 && !(await q('.wait')), 120000);
   const rec = await p.evaluate(k => window.__store[k], (await saved())[0]);
-  check('…saved as a deep reading, its numbers checked (parts found, the check step ran) — read, check, picks', rec && rec.deep === true && rec.checks && rec.checks.step === 'ran' && (rec.checks.found || []).join() === 'parts' && (await gm()).slice(callsA).map(x => x.kind).join() === 'read,check,picks', rec && { deep: rec.deep, checks: rec.checks, kinds: (await gm()).slice(callsA).map(x => x.kind) });
+  check('…saved as a deep reading, its numbers checked (parts found, the check step ran) — check, picks: the first step cancelled after it was read is kept (1.63.2), not paid for again', rec && rec.deep === true && rec.checks && rec.checks.step === 'ran' && (rec.checks.found || []).join() === 'parts' && (await gm()).slice(callsA).map(x => x.kind).join() === 'check,picks', rec && { deep: rec.deep, checks: rec.checks, kinds: (await gm()).slice(callsA).map(x => x.kind) });
   const shown = await look();
   check('…shown, its made line "Deep pre-game reading · checked"', /Deep pre-game reading · checked · /.test(shown) && shown.includes('CLE -4.5') && !BAD.test(shown), (/Deep pre-game reading[^·]*·[^·]*·[^·]*/.exec(shown) || [''])[0]);
   const calls = await gm();
