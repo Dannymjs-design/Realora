@@ -227,6 +227,19 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
       const L = load(['lbPool', 'cur', 'settings'], { settings: { minConf: 60 } }, { file: FILE });
       check('review: the board forgets only open prices — a won line stays won past 90 s', /\(last\.get\(k\)\.st\.done \|\| Date\.now\(\) - last\.get\(k\)\.at < LB_LAST_MS\)/.test(src) && typeof L.lbPool === 'function');
     }
+    { // the second review: team names with "Win…", more joins of a total, "ML", "(incl. OT)"
+      const W = { a: ['DAL', 'Wings', 'Dallas'], h: ['LV', 'Aces', 'Las Vegas'] }, gw = { ...gm('final', 90, 80, 4, 0), sport: 'wnba', awayTeam: { key: 'DAL', name: 'Wings' }, homeTeam: { key: 'LV', name: 'Aces' } };
+      const rw = { ...rec, sport: 'wnba', names: W, pred: { ...rec.pred, projected_points: { away: 82, home: 84 } } };
+      Object.assign(Z.cur, { game: gw, sport: 'wnba' }); const wa = Z.trackPick({ market: 'Total Points - Wings & Aces', pick: 'Over 160.5', team: 'game', counts: 'score', confidence: 70, reason: '' }, false, rw, gw, []);
+      check('review 2: a plain total of two teams with "Wings" in a name is still followed ("Wings & Aces" · Over 160.5 won at 170)', wa && wa.done === 'won', tx(wa));
+      const S = { a: ['BHA', 'Brighton'], h: ['WOL', 'Wolves'] }, gs = { ...gm('final', 2, 1, 2, 0), sport: 'soccer', awayTeam: { key: 'BHA', name: 'Brighton' }, homeTeam: { key: 'WOL', name: 'Wolves' } }, rs = { ...rec, sport: 'soccer', names: S, pred: { ...rec.pred, projected_points: { away: 1.3, home: 1.2 } } };
+      const cs = [['Match Result/Total Goals', 'WOL/Over 2.5'], ['1X2 & Total', 'WOL & Over 2.5'], ['Draw & Under', 'Draw & Under 3.5'], ['BTTS & Total Goals', 'No & Under 3.5']].map(([m, k]) => { Object.assign(Z.cur, { game: gs, sport: 'soccer' }); try { return [Z.trackPick({ market: m, pick: k, team: 'game', counts: 'score', confidence: 70, reason: '' }, false, rs, gs, []), Z.betOf({ market: m, pick: k, team: 'game', counts: 'score' }, false, false, S, 'soccer')]; } catch (e) { return [{ err: String(e) }, null]; } });
+      check('review 2: a result, a draw or BTTS joined to a total by a slash, "1X2 &", "Draw &" is never the total alone — not settled, no total bet (each "won" at 2-1)', cs.every(([r, b]) => (!r || !r.done) && b === null), cs.map(([r, b]) => [tx(r), b]));
+      const ml = Z.betOf({ market: 'DEN ML', pick: 'No' }, false, false, names, 'nba');
+      check('review 2: "DEN ML" · No is GSW\'s moneyline (it was DEN\'s own)', ml && ml.d === 'h', ml);
+      const oy = tp({ market: 'DEN to Win (incl. OT)', pick: 'Yes', team: 'DEN', counts: 'score' }, F2(142, 117));
+      check('review 2: "DEN to Win (incl. OT)" · Yes won when DEN won (it read "lost, no overtime")', oy && oy.done === 'won', tx(oy));
+    }
     // the minor two
     const tf = tp({ market: 'Total', pick: 'Over 201.5', team: 'game', counts: 'score' }, gm('final', 117, 142, 4, 0));
     check('real game: a final total says "finished with 259, past 201.5" (it said "259 so far")', tf && /^finished with 259, past 201\.5/.test(String(tf.txt)), tf && tf.txt);

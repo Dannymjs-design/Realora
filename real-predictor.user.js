@@ -9625,6 +9625,7 @@ Answer with the JSON object described by the response format.`;
     }
     if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); const wn = winNo(t, names, sport); if (wn) return betOf(wn, false, false, names, sport); if (!t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && WIN_Q.test(String(t.market || '')) && ![...(names.a || []), ...(names.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim())) return null; } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
+    { const bareJ = namesOut(`${mk} ${pick}`, names); if (/\b(?:over|under)\b/i.test(pick) && (/&|\band\b|\bplus\b/i.test(bareJ) || /\/\s*(?:over|under)\b/i.test(namesOut(pick, names))) && /\bwin|winner|result|money ?line|\bml\b|double chance|1x2|3-?way|\bdraw\b|btts|both teams|margin/i.test(bareJ)) return null; } // (1.63.1 review: a winner, result, draw or BTTS joined to a total is no total — never folded with one, never counted against one)
     if (!alt && ynAsksTotal(mk, pick)) return null; // (1.58.2 review: a total asked as a yes / no has no bet — the game's had none; a side's, "PIT over 2.5 goals?" · No, was read as a who-wins line: never folded, as every question betOf can't be sure of)
     if (!pick) return null;
     const w = gameWindow(both, sport, { live: null }, 1);
@@ -14874,11 +14875,11 @@ Answer with the JSON object described by the response format.`;
    * DEN to win — the card said "lost" when GSW won by 20 — and had no bet). No is the other side: in a sport with no level end that side to
    * win; in soccer the other side or the draw (its double chance). Whole games only — a part, a margin, a set, regulation or overtime is
    * another question; a pick that is a team's own key ("NO") is that team. Yes is the market's own side, as before. */
-  const WIN_Q = /\bto win\b|\bwinner\b|\bmoney ?line\b|\bwins?\b/i;
+  const WIN_Q = /\bto win\b|\bwinner\b|\bmoney ?line\b|\bwins?\b|\bml\b/i;
   // (1.63.1 review: a list of words to leave out let "to Win Inside the Distance", "to Win the Coin Toss", "to Win Opening Faceoff" · No
   // become the other side's moneyline) — the market without the teams' names must be a who-wins question and nothing else
   const WIN_ONLY = /^\s*(?:will\s+)?(?:to\s+)?(?:wins?|winner|money ?line|ml)(?:\s+(?:the\s+)?(?:game|match|fight|bout))?(?:\s+(?:the\s+)?(1st|first)\s+(half|quarter|period))?\s*\??\s*$/i;
-  const WIN_OT = /\(?\s*\b(?:incl\.?|including|inc\.?|with|w\/)\s*(?:ot|overtime)\s*\)?/gi, WIN_90 = /\(?\s*\b(?:90\s*(?:mins?|minutes)|regular time|full[- ]time)\s*\)?/gi;
+  const WIN_OT = /\(?\s*\b(?:incl\.?|including|inc\.?|with|w\/)\s*(?:ot|overtime)(?:\s*(?:and|&|\/)\s*(?:so|shoot-?outs?))?\s*\)?/gi, WIN_OT1 = new RegExp(WIN_OT.source, 'i'), WIN_90 = /\(?\s*\b(?:90\s*(?:mins?|minutes)|regular time|full[- ]time)\s*\)?/gi;
   /** (1.63.1, Nuggets @ Warriors watched live: "DEN Win Margin 1-5" · Yes and "DEN to Win Both Halves" · No were priced and settled as DEN to
    *  win the game) — who-wins words with a margin, both halves or a race in them are another question: the tracker leaves them alone. */
   const ML_NOT = /margin|\bby\s+\d|\d+\s*\+(?!\s*\d*\.)|\d+\s*(?:-|–|to)\s*\d+|both halves|each half|either half|race to|first to \d|highest scoring/i;
@@ -15090,7 +15091,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (!mm0 && ynm && !isKey && /\b(?:decided by|winning margin|margin of victory|margin)\b\D{0,12}?\d+(?:\.\d+)?\s*(?:points?|goals?|runs?)?\s*(?:or (?:fewer|less|under)|or (?:more|greater|over)|\+)/i.test(both)) return null; // (a margin only in another unit — "2+ scores (incl. OT)" — is left alone, never the overtime yes / no)
     }
-    if (/overtime|\bot\b|extra (time|innings)/.test(both) && /^(yes|no)\b/i.test(shown) && !/\b(?:decided by|margin)\b\D{0,12}?\d/.test(both) && !/(1st|2nd|3rd|first|second|third)\s*(half|period|quarter)/.test(both)) { // "Game goes to OT": regulation ends level
+    if (/overtime|\bot\b|extra (time|innings)/.test(both) && !WIN_OT1.test(both) && /^(yes|no)\b/i.test(shown) && !/\b(?:decided by|margin)\b\D{0,12}?\d/.test(both) && !/(1st|2nd|3rd|first|second|third)\s*(half|period|quarter)/.test(both)) { // "Game goes to OT": regulation ends level
       const yes = /^yes/i.test(shown), P = REG_PERIODS[sport] || 0;
       if (P && +game.period > P) return { p: yes ? 1 : 0, txt: `in ${extraWord(sport, game)}`, done: yes ? 'won' : 'lost' };
       if (settled) return { p: yes ? 0 : 1, txt: `no ${extraWord(sport, game)}`, done: yes ? 'lost' : 'won' };
@@ -15342,7 +15343,8 @@ Answer with the JSON object described by the response format.`;
     }
     const over = /\bover\b|^o\s?\d/i.test(shown) || rungLine(shown) != null, under = /\bunder\b|^u\s?\d/i.test(shown);
     if (over || under) {
-      if (/margin|decided by/i.test(`${mk} ${shown}`) || (/&|\band\b|\bplus\b/i.test(namesOut(`${mk} ${shown}`, names)) && /\bwin|winner|result|money ?line|\bml\b|double chance/i.test(`${mk} ${shown}`))) return null; // (1.63.1: a total joined to a margin — "Winning margin 6+ & Over 140.5" — is never the total alone; "Winning" no longer reads as an inning, which had left it alone)
+      { const bareJ = namesOut(`${mk} ${shown}`, names); // (1.63.1 review: a winner, a result, a draw or BTTS joined to the line — by &, and, plus or a slash before it — is never the total alone; read without the teams' names: "Wings & Aces Total" is a total)
+        if (/margin|decided by/i.test(`${mk} ${shown}`) || ((/&|\band\b|\bplus\b/i.test(bareJ) || /\/\s*(?:over|under)\b/i.test(namesOut(shown, names))) && /\bwin|winner|result|money ?line|\bml\b|double chance|1x2|3-?way|\bdraw\b|btts|both teams/i.test(bareJ))) return null; } // (1.63.1: a total joined to a margin — "Winning margin 6+ & Over 140.5" — is never the total alone; "Winning" no longer reads as an inning, which had left it alone)
       { const ns = notScore(`${mk} ${shown}`.replace(/\b(over|under)\b/gi, ' '), names, sport); if (ns && (/\btotals?\b/i.test(mk) || NEVER_GOALS.test(ns))) return null; } // (1.28: a "Total …" of something Real's live box doesn't count — "Total Field Goals Made" — is not the score: never "41 so far"; 1.30: nor a penalty, a sending-off or a booking, whatever the market starts with — "Player sent off Under 0.5" was lost on a goal)
       let L = rungLine(shown) ?? pickLine(shown); if (!Number.isFinite(L)) L = numIn(mk.replace(/\b(1st|2nd|3rd|4th)\b|\bh[12]\b|\b[12]h\b|\bq[1-4]\b/gi, ''));
       if (!Number.isFinite(L)) return null;
