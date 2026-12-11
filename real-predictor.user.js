@@ -1109,7 +1109,7 @@
     if (!ended) {
       const pm = PERIOD_MIN[sport], rem = (+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60;
       const part = pm ? Math.max(0.02, Math.min(1, 1 - rem / pm)) : 1;
-      xNow = Math.min(1, (p - 1 + part) / P);
+      xNow = countsUp(sport) ? Math.max(0.01, Math.min(1, 1 - fracLeft(game, sport))) : Math.min(1, (p - 1 + part) / P); // (1.63.3: a clock that counts up — soccer's minute — is the time played, never the time left: 40' read 6% played, every 2nd-half minute 51%)
       if (lens.length) lens[lens.length - 1] = Math.max(0.02, xNow * P - (lens.length - 1));
     }
     const cum = [[0, 0]];
@@ -8165,7 +8165,7 @@
       const interp = (sm, f) => { const k = Math.max(0, Math.min(16, f * 16)), lo = Math.floor(k), hi = Math.min(16, lo + 1), w = k - lo; return [0, 1].map(j => sm.tl[lo][j] + (sm.tl[hi][j] - sm.tl[lo][j]) * w); };
       const seg = k => `${Math.round((k * REG) / 8)}-${Math.round(((k + 1) * REG) / 8)}'`;
       const M = [];
-      const now = d.flow.now, live = !!(d.live && now && now.tl && now.xNow > 0.02);
+      const now = flowFresh(d.flow.now, game, sport), live = !!(d.live && now && now.tl && now.xNow > 0.02); // (1.63.3: only while it agrees with the clock)
       // 1) when each team scores and fades, stretch by stretch
       if (!baseball) {
         const rows = [];
@@ -16069,6 +16069,7 @@ Answer with the JSON object described by the response format.`;
    *  Readings saved before 1.21 have no live0: they show the tracker's price as before. */
   function anchorLive(st, t) {
     if (!st || st.done || !t) return st;
+    if (t.own === 'carry') return st; // (1.63.3 — Sevilla v Elche: a kept line's number IS the tracker's price when it was kept, capped at 95 — the gap to live0 was the cap, never the reading's view: four unders at 99% went to 96% after each in-game reading, 0-0, nothing happening)
     const p0 = +(t.promoted ? t.alt_live0 : t.live0) / 100, c = shownConf(t) / 100;
     if (!Number.isFinite(p0) || !Number.isFinite(c) || (t.promoted ? t.alt_live0 : t.live0) == null) return st;
     const e = x => Math.min(0.9995, Math.max(0.0005, x)), w = Math.sqrt(Math.min(1, Math.max(0, st.share ?? 1))), band = w * Math.abs(c - p0);
@@ -20834,7 +20835,7 @@ Answer with the JSON object described by the response format.`;
       const dist = Math.abs(need - (draw ? 0 : 1));
       if (!best || dist < best.dist || (dist === best.dist && cc > best.c)) best = { t, dist, c: cc };
     }
-    return best ? { kind: 'row', t: best.t, c: best.c, txt: teamPickTxt(best.t, !!best.t.promoted, names), lean: wt, leanC: c, draw } : flip;
+    return best ? { kind: 'row', t: best.t, c: best.c, txt: winRowTxt(best.t, names, sport), lean: wt, leanC: c, draw } : flip;
   }
   /* 1.51 — the lines that rarely miss (the user: "high hit rate / very rare to miss lines (no overtime, under goals, under home runs …)
    * get their own section — don't remove them; exclude them from combos and the tiles"). A line read at NEAR_SURE+ is listed in its own
@@ -20891,6 +20892,17 @@ Answer with the JSON object described by the response format.`;
     if (!s2 || s2.key !== 'result|game') return null;
     const hc = /(?:^|\s)([+-]\d+(?:\.\d+)?)\s*$/.exec(shown.replace(/\([^)]*\)/g, '').trim());
     return { need: hc ? (+hc[1] > 0 ? -(Math.ceil(+hc[1]) - 1) : Math.floor(-hc[1]) + 1) : /double chance|or (the )?draw|draw or/i.test(`${t.market || ''} ${shown}`) ? 0 : /draw no bet|\bdnb\b/i.test(`${t.market || ''} ${shown}`) ? 0.5 : 1, d: s2.dir };
+  }
+  /** 1.63.3 — a who-wins row's words on the Winner tile, the head and the games list (Sevilla v Elche: "WINNER SEV 65% / SEV to win: a
+   *  coin flip" — the 65% was SEV draw no bet, written "SEV" on Real, folded under the double chance): a row easier than a plain win whose
+   *  words are only its side says what it is — "SEV draw no bet", "SEV or draw", "SEV (Asian Handicap)". */
+  function winRowTxt(t, names, sport) {
+    const txt = teamPickTxt(t, !!t.promoted, names), wn = winNeed(t, names, sport);
+    if (!wn || !Number.isFinite(wn.need) || wn.need >= 1 || /\d/.test(txt)) return txt; // (a line's number says it already — "ELC +1.5")
+    const all = [...(names?.a || []), ...(names?.h || [])].filter(Boolean).sort((x, y) => String(y).length - String(x).length);
+    let rest = ` ${normName(txt)} `; for (const n of all) { const nn = normName(n); if (nn) rest = rest.split(` ${nn} `).join(' '); }
+    if (/[a-z0-9]/i.test(rest.replace(/(to win|win|wins)/gi, ''))) return txt; // (its words already say more than the side)
+    return wn.need === 0.5 ? `${txt} draw no bet` : wn.need === 0 ? `${txt} or draw` : `${txt} (${String(t.market || 'handicap').trim()})`;
   }
   /** The words under a replaced winner: "CHI to win: a coin flip" — never its red number. */
   const winLeanTxt = (W, rec = cur.data) => `${W.draw ? 'A draw' : `${esc(ky(W.lean, rec))} to win`}: ${W.leanC < UNLIKELY ? 'unlikely' : 'a coin flip'}`;
@@ -23345,7 +23357,7 @@ Answer with the JSON object described by the response format.`;
       //  the double chance, draw no bet, a + handicap — at its chance now (the card's number), else "coin flip · leans …" with no number.
       //  (review) Under the bar, the likeliest side's own plain win among the Live cards at that bar comes first — never "a coin flip" beside
       //  a moneyline card at 7x% (at the bar the tile is the reading's own chance, as 1.45).
-      const read = `read${at}: ${was}`, cardTile = (x, note) => ({ k: x.k, html: tileHtml('Winner', `${esc(ky(teamPickTxt(x.t, !!x.t.promoted, namesOf(x.rec)), x.rec))} <span class="${confClass(x.pct)}">${gradeHtml(x.pct)}</span> <span class="dim small">now</span><div class="ts">${note}</div>`, x.pct) });
+      const read = `read${at}: ${was}`, cardTile = (x, note) => ({ k: x.k, html: tileHtml('Winner', `${esc(ky(winRowTxt(x.t, namesOf(x.rec), x.rec?.sport || sp), x.rec))} <span class="${confClass(x.pct)}">${gradeHtml(x.pct)}</span> <span class="dim small">now</span><div class="ts">${note}</div>`, x.pct) });
       const winCards = (LBT ? LBT.show : []).filter(x => !x.isProp && !x.asRead && x.pct >= winBar() && !x.st?.done).map(x => ({ x, wn: winNeed(x.t, namesOf(x.rec), x.rec?.sport || sp) })).filter(y => y.wn && Number.isFinite(y.wn.need));
       const plain = top.k ? winCards.filter(y => y.wn.d === top.s && y.wn.need === 1).sort((u, v) => v.x.pct - u.x.pct)[0] : null;
       if (plain && pc < winBar()) return cardTile(plain.x, read);
@@ -24559,7 +24571,7 @@ Answer with the JSON object described by the response format.`;
     //  safer lines — a second or more with the page frozen, at every in-game update and every reading of a game you left. They run in
     //  slices now (stepSlices): the page answers between them; each slice still runs whole under its own label and its own lent moment.)
     return stepSlices(asBg, function* () {
-      const frac = fracLeft(now, target.sport, liveNow ? data.flow?.now : null), sport = target.sport, sameGame = !bg && cur.key === myKey, names = data.names || null;
+      const frac = fracLeft(now, target.sport, liveNow ? flowFresh(data.flow?.now, now, target.sport) : null), sport = target.sport, /* (1.63.3: Real's position only while it agrees with the clock — a 67' reading was saved at half the game) */ sameGame = !bg && cur.key === myKey, names = data.names || null;
       const stillHere = () => sameGame && cur.key === myKey; // (1.61: the steps run in slices — you may have moved on between them)
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
