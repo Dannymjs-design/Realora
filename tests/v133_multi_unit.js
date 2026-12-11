@@ -5,6 +5,7 @@
 // the settle round or the review (the panel's own lines by ref too). Real here is a stand-in (GET only); its day lists' games are
 // wrapped so that any read of an odds field is caught.
 //   node tests/v133_multi_unit.js
+process.env.TZ = 'America/New_York'; // (1.63.2: the picker's day is the browser's own — these checks were written for a browser on Eastern time; tests/v1632_unit.js has one elsewhere)
 const { load, check, done } = require('./_script');
 const realNow = Date.now;
 let skew = 0;
@@ -41,7 +42,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
   {
     const X = load(NAMES0, { settings: { totalsHigh: false, minConf: T, learn: true } });
     const games = ['nba', 'nhl', 'soccer', 'nfl'].map((sp, i) => ({ key: `${sp}:${100 + i}`, sport: sp, id: 100 + i, label: readings[sp].label, start: START, rec: readings[sp] }));
-    const { singles, combos } = X.multiBuild(games, T);
+    const { singles, combos } = X.multiBuild(games, T, 'main', 'both'); // (1.63.2: a list shows team picks by default — props on its own choice; both here)
     const all = combos.flatMap(x => x.legs);
     if (V153) check('1.53: the best picks: every one a MAIN line the reading shows at your bar (Claude\'s or the panel\'s own) — team lines and props, never a safer line — under 95%', singles.length >= 8 && singles.every(l => /^g?[TP]\d+$/.test(l.ref) && l.c >= T && l.c < X.SGP_SURE)
       && singles.every(l => X.sgpLines(games[l.gi].rec, T).some(x => x.ref === l.ref && !x.alt)) && singles.some(l => /^g?P/.test(l.ref)), singles.map(l => `${l.gi}:${l.ref} ${l.c}`));
@@ -191,7 +192,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     for (let i = 0; i < 2; i++) { S.BGQ.restUntil = 0; R.st.bgRest = null; await S.bgTick(); }
     check('…both read (NHL, NBA), the list done', !!R.st['pred:nhl:701'] && !!R.st['pred:nba:502'] && R.st['pred:nhl:701'].auto === 'pick' && S.multiNext() === null);
     const mv = S.multiHtml();
-    check('the list\'s view: each game with who wins and its projected score, the best picks across the games, the combos — no NaN, no odds word (1.53: main lines, props too; before it team picks only)', (V153 ? /Best picks across the games/.test(mv) && /data-act="multiAlt"/.test(mv) : /Best team picks across the games/.test(mv) && !/player_props|Points Over|class="badge2">prop/i.test(mv)) && /Combos across the games/.test(mv) && (mv.match(/class="row"/g) || []).length >= 3 && !odd(mv) && !/odds:|moneyline \+|\bvalue\b|fair price/i.test(mv.replace(/No odds, no prices|\(no odds\)|No odds\./g, '')), mv.slice(0, 600));
+    check('the list\'s view: each game with who wins and its projected score, the best picks across the games, the combos — no NaN, no odds word (1.53: main lines, props too; before it team picks only)', (V153 ? /Best (?:team )?picks across the games/.test(mv) && /data-act="multiAlt"/.test(mv) : /Best team picks across the games/.test(mv) && !/player_props|Points Over|class="badge2">prop/i.test(mv)) && /Combos across the games/.test(mv) && (mv.match(/class="row"/g) || []).length >= 3 && !odd(mv) && !/odds:|moneyline \+|\bvalue\b|fair price/i.test(mv.replace(/No odds, no prices|\(no odds\)|No odds\./g, '')), mv.slice(0, 600));
     check('…GET only to Real, POST only to Anthropic (and Edge, none here: no key)', [...R.methods].join() === 'GET' && R.posts.every(p => p.method === 'POST' && /^https:\/\/api\.anthropic\.com\//.test(p.url)), [...R.methods]);
     // a game read already is never read again; a failed one is tried again only on a tap
     check('a game with a reading is never read again for a list (multiMay)', !S.multiMay('nba', 501) && !S.multiMay('nhl', 701));

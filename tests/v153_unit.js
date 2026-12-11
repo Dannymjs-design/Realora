@@ -101,7 +101,7 @@ const T = 60;
     const X = load(has(['sgpPlayerOf', 'sgpBuild', 'sgpRow', 'sgpLeg', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'fracLeftRaw', 'goalCurve', 'multiLegs', 'multiBuild', 'settings', 'SGP_SURE']), { settings: { minConf: T } }, { file: process.env.V153_FILE });
     const { FX, moment, build } = require('./_sgp_fx')(X, T);
     const games = ['nba', 'nhl', 'soccer'].map((sp, i) => { const b = build(X, moment(FX[sp]())); return { key: `${sp}:${100 + i}`, sport: sp, id: 100 + i, label: sp, start: Date.now() + 3 * 3600e3, rec: { ...b.saved, at: 1700000000000 + i } }; });
-    const lm = games.flatMap((g, i) => X.multiLegs(g.rec, i, T)), la = games.flatMap((g, i) => X.multiLegs(g.rec, i, T, 'alt'));
+    const lm = games.flatMap((g, i) => X.multiLegs(g.rec, i, T, 'main', 'both')), /* (1.63.2: team picks by default — both here) */ la = games.flatMap((g, i) => X.multiLegs(g.rec, i, T, 'alt'));
     check('3. the games list\'s legs: main lines by default — team lines and props, never a safer line', lm.length > 0 && lm.every(l => !l.alt && !/A$/.test(l.ref)) && lm.some(l => l.isProp), lm.map(l => l.ref));
     check('…the alt fold\'s legs: safer lines only', la.every(l => l.alt && /A$/.test(l.ref)), la.map(l => l.ref));
     const B = X.multiBuild(games, T), BA = X.multiBuild(games, T, 'alt');
