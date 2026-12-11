@@ -15076,16 +15076,20 @@ Answer with the JSON object described by the response format.`;
     // priced on regulation's rest alone — a level end was taken as the final score. Now the chance regulation ends level goes on to overtime,
     // priced as the tracker prices "End …, level" itself (one more goal in the NHL, overtime's own rate elsewhere, the NFL's tie): the price
     // of each level end replaced by its overtime price. Low-scoring sports by each level score the rest can end on; basketball's points by the
-    // likeliest one. The last OT_LATE of regulation only (earlier the reading's own view of the game holds). Never a part of the game, a
-    // regulation-only line, soccer or baseball (extra innings have their own maths).
+    // likeliest one. The last OT_LATE of regulation only (earlier the reading's own view of the game holds). A part of the game that runs to
+    // the end and counts overtime (basketball's and football's 2nd half, 4th quarter) the same, from its start; never another part, a
+    // regulation-only line, soccer or baseball (extra innings have their own maths). The combos' simulation reads the same (sgpScoreVar's g).
     const otMix = (p, hitAt) => {
-      if (o.noOtMix || win || regOnly || settled || otNow || otNext || end || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && fNow <= OT_LATE) || !Number.isFinite(p)) return p;
+      if (o.noOtMix || (win && (!toEnd || before)) || regOnly || settled || otNow || otNext || end || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && fNow <= OT_LATE) || !Number.isFinite(p)) return p;
       const lv = []; // [level score, chance]
       if (disc) { const A = da(), H = dh(); for (const [x, px] of A) { const y = a + x - h, py = H.get(y) || 0; if (y >= 0 && px * py > 1e-5) lv.push([a + x, px * py]); } }
       else {
         const sd = sdAt('mar'); if (!sd) return p;
         const mu = a - h + ra - rh, pL = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd);
-        if (pL > 1e-5) lv.push([Math.max(a, h) + Math.max(0, Math.round((ra + rh - Math.abs(a - h)) / 2)), pL]);
+        if (pL > 1e-5) { // (the level score: each side's rest given the two meeting — its mean (a + h + the rest) / 2, its spread half the total's; five points of it)
+          const m = (a + h + ra + rh) / 2, sT = sdAt('tot'), sL = sT ? sT / 2 : 0, top = Math.max(a, h);
+          for (const [z, w] of [[0, 0.5333], [1.3556, 0.2221], [-1.3556, 0.2221], [2.857, 0.0113], [-2.857, 0.0113]]) { if (!sL && z) continue; lv.push([Math.max(top, Math.round(m + z * sL)), pL * (sL ? w : 1)]); }
+        }
       }
       let d = 0, n = 0;
       for (const [v, w] of lv.sort((u, q) => q[1] - u[1]).slice(0, 8)) {
@@ -15308,7 +15312,7 @@ Answer with the JSON object described by the response format.`;
       }
       else if (disc) { const dist = team === 'a' ? wda() : team === 'h' ? wdh() : convDist(wda(), wdh(), 1); p = over ? probOf(dist, x => cur2 + x > L) : probOf(dist, x => cur2 + x < L); spreadS = evSpread(sport, pev, team === 'h' ? [wrh, szH] : [wra, szA], team ? null : [wrh, szH], 1); }
       else { const sd = wsd(team ? 'team' : 'tot'); if (!sd) return null; p = over ? phi((cur2 + rest - L) / sd) : phi((L - cur2 - rest) / sd); spreadS = { d: 'n', s: sd }; }
-      if (!playOn) p = otMix(p, (u, v) => { const val = team === 'a' ? u : team === 'h' ? v : u + v; return val === L ? 0.5 : (over ? val > L : val < L) ? 1 : 0; });
+      if (!playOn) p = otMix(p, (u, v) => { const x0 = u - +st0[0], y0 = v - +st0[1], val = team === 'a' ? x0 : team === 'h' ? y0 : x0 + y0; return val === L ? 0.5 : (over ? val > L : val < L) ? 1 : 0; }); // (a part of the game running to the end — a 2nd half, a 4th quarter — counts from its start)
       const need = Math.floor(L - cur2) + 1, lvl9 = runMore ? ` — level in the ${ordN(+game.period)}, at least one more to come` : '';
       return res(p, over ? `${tag}${cur2} so far${lvl9}, needs ${need} more with ${wLeft} (expected ~${rest.toFixed(1)} more)` : `${tag}${cur2} so far${lvl9}, room for ${need - 1} more with ${wLeft} (expected ~${rest.toFixed(1)} more)`,
         { kind: 'count', have: cur2, more: Math.max(0, rest), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${cur2} so far${lvl9}`, needTxt: over ? `needs ${need} more` : `room for ${need - 1} more`, spread: !playOn && lvlNoBand({ team: team || null }) ? null : spreadS, ...(!playOn && spreadS && lvlCand() && !lvlNoBand({ team: team || null }) ? { lvlCut: () => lvlTick({ team: team || null }) } : null), line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, rungLine(shown) != null ? String(rungLine(shown) + 0.5) : null) }); // (1.29: a baseball game played on — its band from the very distribution its price reads, xiPlayOn's)
@@ -15399,7 +15403,7 @@ Answer with the JSON object described by the response format.`;
       else if (X && !otNow) spreadM = null;
       else spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
     } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
-    if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, () => cov1(0)); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
+    if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0]))); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
       { kind: 'margin', who: tkOf(names, s2), have: mNow, more: moreM, secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
@@ -21592,7 +21596,8 @@ Answer with the JSON object described by the response format.`;
   function sgpScoreVar(sim, who, win) {
     const L = sim.L, B = sim.prep.base, parts = sim.prep.parts, N = SGP_N, sport = sim.sport;
     let A, H, gA, gH;
-    if (win === 'game') { A = L.fin[0]; H = L.fin[1]; const gFin = B.mode === 'xi' || (B.mode === 'ot' && sport === 'nhl'); gA = gFin ? A : L.reg[0]; gH = gFin ? H : L.reg[1]; }
+    const lateOt = B.mode === 'reg' && B.P0 !== 9 && sport !== 'soccer' && +B.fNow > 0 && +B.fNow <= OT_LATE; // (1.63.1: the tracker prices the overtime a level end brings in the last OT_LATE of regulation — otMix)
+    if (win === 'game') { A = L.fin[0]; H = L.fin[1]; const gFin = B.mode === 'xi' || (B.mode === 'ot' && sport === 'nhl') || lateOt; gA = gFin ? A : L.reg[0]; gH = gFin ? H : L.reg[1]; }
     else if (win === 'reg') { A = gA = L.reg[0]; H = gH = L.reg[1]; }
     else {
       const m = /^(\d+)-(\d+)$/.exec(String(win)); if (!m || B.mode !== 'reg' || !parts) return null;
@@ -21606,6 +21611,7 @@ Answer with the JSON object described by the response format.`;
       gA = A; gH = H;
       if (j1 === parts.Pp && /^(nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(sport)) { // (a stretch to the end: its overtime counts here, as the tracker settles it)
         const vA = new Float32Array(A), vH = new Float32Array(H); for (let i = 0; i < N; i++) { vA[i] += L.fin[0][i] - L.reg[0][i]; vH[i] += L.fin[1][i] - L.reg[1][i]; } A = vA; H = vH;
+        if (lateOt) { gA = A; gH = H; }
       }
     }
     const nA = L.near[0], nH = L.near[1], v = new Float32Array(N), g = gA === A && gH === H ? v : new Float32Array(N), tb = new Float32Array(N);
