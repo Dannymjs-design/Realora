@@ -83,7 +83,10 @@ part('other sports and the over side', () => {
     check('a line already past its range is left alone (no mark, no new line)', !t.in_range && !t.alt_pick && X.sorted(rec.pred.team_picks, 60).show.length === 1, { r: t.in_range, alt: t.alt_pick }); }
   { const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Double Chance', 'FUL or Draw', 'FUL', 70), tp('Will there be over 3.5 goals?', 'No', 'game', 88)]);
     const out = ranged(X, rec, soccerAt(0, 0, 0));
-    check('a yes / no total and a who-wins line are never marked or given a line', out.inside === 0 && out.made === 0 && rec.pred.team_picks.every(t => !t.in_range && !t.alt_range), out); }
+    // (1.63.5, Leeds v Liverpool watched: a yes / no total escaped the range rule — "Over 2.5 Total Goals · No" a pick inside its range) it is
+    //  marked like the over / under it is, and given no line of its own (its question has none); a who-wins line never
+    const [dc, yn] = rec.pred.team_picks;
+    check('a yes / no total inside its range is marked (1.63.5) but never given a line; a who-wins line is never marked or given one', out.inside === 1 && out.made === 0 && !dc.in_range && !dc.alt_range && Array.isArray(yn.in_range) && !yn.alt_pick && !yn.alt_range, { out, yn: [yn.in_range, yn.alt_pick] }); }
   { const X = start(60), tp = X.F.tp, rec = preOf(X, 'soccer', { away: 1.05, home: 0.9 }, [tp('Total Goals', 'Under 3.5', 'game', 88)]);
     const B0 = look(X, 'soccer', soccerAt(5, 0, 0), { pre: rec }), cn = B0.wait.find(x => /Under 3\.5/.test(txt(x)));
     check('a reading made before 1.58.3 (no marks) is checked against the range drawn now on the Live list (clearNow)', !cards(B0).some(s => /Under 3\.5/.test(s)) && !!cn && !X.clearNow(cn.t, false, cn.st), cards(B0)); }

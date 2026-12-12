@@ -124,6 +124,11 @@ const claude = () => net.filter(x => x.u.startsWith('https://api.anthropic.com/'
   const fire = await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); if (!d) return null; const cs = getComputedStyle(d, '::before'); return [cs.animationName, d.querySelector('.fire')?.textContent || '', /\p{Extended_Pictographic}/u.test(d.textContent), [...r.querySelectorAll('.best.sgp')].indexOf(d), cs.content]; });
   check('1.36: the demon combo first on the Combos tab, its flame running ("flame" behind its words), "Demon combo · N legs", no emoji', !!fire && fire[0] === 'flame' && /^Demon combo · \d+ legs$/.test(fire[1]) && !fire[2] && fire[3] === 0, fire);
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]); await sleep(100);
+  { // (1.63.5, Leeds v Liverpool watched: the layout check read "clipped DIV.best sgp e-f demon" — the flame drawn past the card's sides made it scroll sideways)
+    const wide = [];
+    for (let i = 0; i < 6; i++) { wide.push(await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); return d ? d.scrollWidth - d.clientWidth : null; })); await sleep(260); }
+    check('1.63.5: the demon combo never overflows its card sideways while its flame moves (the panel\'s layout check: no "clipped DIV.best sgp demon")', wide.every(x => x != null && x <= 2), wide);
+  }
   const still = await inRoot(p, r => { const d = r.querySelector('.best.sgp.demon'); return d ? getComputedStyle(d, '::before').animationName : null; });
   check('…with "reduce motion" the flame still runs (1.45: the user has reduce motion on and wants it animated)', still === 'flame', still);
   await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }]);
