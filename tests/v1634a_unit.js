@@ -269,6 +269,35 @@ const nhl11 = (async () => {
   check('review (lower): "Race to 3 Goals" · ARS at 2-1 is priced exactly on the goals still needed (Poisson) — it was 17.9% on a normal', a9 && !a9.done && exact != null && Math.abs(a9.p - exact) < 0.03, [tx(a9), exact]);
 }
 
+// ===================================================================== the second review of 1.63.4 — each finding a check that fails on 600357a
+{
+  const sdc = (t, g, names) => { if (T.err) return T.err; try { return T.scoreDecided(t, t.pick, g, names, g.sport); } catch (e) { return String(e); } };
+  // #1 WIN_COMBO: a whole number joined to the win is another question ("2-Way" only is not)
+  const a1 = ['DET to Win & 6 Goals or More', 'DET to Win and 6 or More Goals', 'DET to Win & Exactly 5 Goals'].map(m => [tp({ market: m, pick: 'Yes', team: 'DET', counts: 'score' }, rH, gH('final', 1, 3, 3, 0)), tp({ market: m, pick: 'Yes', team: 'DET', counts: 'score' }, rH, gH('inprogress', 1, 3, 3, 8))]);
+  check('review 2 #1: "DET to Win & 6 Goals or More" · Yes is no moneyline (it was won at DET 3-1, 4 goals, and priced 97.7% live as DET\'s win)', a1.every(([f, l]) => !(f && f.done) && !(l && !l.err && l.p > 0.9)), a1.map(x => x.map(tx)));
+  const b1 = T.err ? T.err : ['DET to Win 1st Half & Match', '1st Period Winner and Match Winner', '1st Half Winner & 2nd Half Winner'].map(m => T.betOf({ market: m, pick: /Winner$/.test(m) ? 'DET' : 'Yes', team: 'DET', counts: 'score' }, false, false, NH, 'nhl'));
+  const c1 = T.err ? null : T.betOf({ market: '1st Half Moneyline', pick: 'DET', team: 'DET', counts: 'score' }, false, false, NH, 'nhl'), d1 = tp({ market: 'Moneyline 2-Way (incl. OT and Shootout)', pick: 'DET', team: 'DET', counts: 'score' }, rH, gH('inprogress', 1, 2, 3, 5));
+  check('…a part\'s win joined to the match\'s has no bet (it was the 1st half\'s / 1st period\'s moneyline); the 1st half\'s own and "Moneyline 2-Way" stay (guards)', Array.isArray(b1) && b1.every(b => b === null) && !!c1 && d1 && !d1.done && d1.p > 0.7, [b1, c1, tx(d1)]);
+  // #3 a race the score answers: points, goals, runs, or no unit
+  const NF = { a: ['KC', 'Kansas City Chiefs', 'Chiefs'], h: ['BUF', 'Buffalo Bills', 'Bills'] }, gF = gmOf('nfl', NF, 99), rF = recOf('nfl', NF, { away: 24, home: 21 });
+  const NM = { a: ['NYY', 'New York Yankees', 'Yankees'], h: ['BOS', 'Boston Red Sox', 'Red Sox'] }, gM = gmOf('mlb', NM, 98);
+  const a3 = sdc({ market: 'Race to 2 Touchdowns', pick: 'KC', team: 'KC', counts: 'score' }, gF('inprogress', 7, 0, 1, 5), NF), b3 = tp({ market: 'Race to 2 Touchdowns', pick: 'KC', team: 'KC', counts: 'score' }, rF, gF('inprogress', 7, 0, 1, 5)), c3 = sdc({ market: 'Race to 5 Hits', pick: 'NYY', team: 'NYY', counts: 'score' }, gM('inprogress', 5, 1, 6, 0), NM);
+  const d3 = sdc({ market: 'Race to 20 Points', pick: 'MICH', team: 'MICH', counts: 'score' }, gW('inprogress', 23, 10, 2, 9), NW), e3 = sdc({ market: 'Race to 10', pick: 'KC', team: 'KC', counts: 'score' }, gF('inprogress', 10, 3, 1, 5), NF);
+  check('review 2 #3: a race to N touchdowns / hits is not the score\'s ("Race to 2 Touchdowns" · KC was won at 7-0 on one touchdown, "Race to 5 Hits" at 5-1 in runs); points and no unit still are', !a3 && !(b3 && b3.done) && !c3 && d3 === 'won' && e3 === 'won', [a3, tx(b3), c3, d3, e3]);
+  // #4 regulation in other words
+  const a4 = ['Winning Margin Exactly 1 Goal (Regular Time)', 'Winning Margin Exactly 1 Goal (Reg. Time)', 'Winning Margin Exactly 1 Goal - 3 Way'].map(m => [sdc({ market: m, pick: 'Yes' }, gH('inprogress', 3, 3, 4, 3, 0, 'OT'), NH), tp({ market: m, pick: 'Yes', team: 'game', counts: 'score' }, rH, gH('inprogress', 3, 3, 4, 3, 0, 'OT'))]);
+  check('review 2 #4: "(Regular Time)", "(Reg. Time)", "- 3 Way" are regulation\'s — never settled by the NHL\'s overtime (it was won at 3-3 in OT: regulation ended level)', a4.every(([s1, t1]) => !s1 && !(t1 && t1.done === 'won')), a4.map(([s1, t1]) => [s1, tx(t1)]));
+  // #5 a player's yes / no "N+" is no total anywhere: the tile, the totals bar, the bet; and the wordings the subject check lost
+  const S5 = L0(['totRow', 'ynTile', 'tagBets', 'kNames']); let r5 = S5.err;
+  if (!r5) {
+    const pred = { team_picks: [{ market: 'Wembanyama to Score 30+ Points', pick: 'Yes', team: 'game', counts: 'score', confidence: 70 }, { market: 'Will a player score 40+ points', pick: 'Yes', team: 'game', counts: 'score', confidence: 70 }, { market: 'SAS to Score 120+ Points', pick: 'Yes', team: 'SAS', counts: 'score', confidence: 70 }], player_props: [{ player: 'Victor Wembanyama', market: 'Points', line: '29.5', pick: 'over', confidence: 70 }] };
+    try { S5.tagBets(pred, NB, 'nba'); const kn = S5.kNames({ sport: 'nba', names: NB, pred }); r5 = pred.team_picks.map(t => [S5.totRow(t), S5.ynTile(t.market, t.pick, kn)]); } catch (e) { r5 = String(e); }
+  }
+  check('review 2 #5: "Wembanyama to Score 30+ Points" · Yes and "Will a player score 40+ points" · Yes are no total (the Total tile read Over 29.5 / 39.5, held to the totals bar, in "Wait for the drop"); "SAS to Score 120+ Points" still is', Array.isArray(r5) && r5[0][0] === false && !/^Over/.test(r5[0][1]) && r5[1][0] === false && !/^Over/.test(r5[1][1]) && r5[2][0] === true && r5[2][1] === 'Over 119.5', r5);
+  const a5 = tp({ market: 'Will there be 6+ goals', pick: 'Yes', team: 'game', counts: 'score' }, rH, gH('inprogress', 3, 4, 3, 5)), b5 = tp({ market: 'Home Team 120+ Points', pick: 'Yes', team: 'BOS', counts: 'score' }, rB, gB('inprogress', 90, 121, 4, 5));
+  check('…"Will there be 6+ goals" and "Home Team 120+ Points" are the score\'s again (both untracked on 600357a)', a5 && a5.done === 'won' && b5 && b5.done === 'won', [tx(a5), tx(b5)]);
+}
+
 nhl11.then(() => {
   console.log(`${n} checks, ${bad} wrong`);
   if (bad) process.exitCode = 1;

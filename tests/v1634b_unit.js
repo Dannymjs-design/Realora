@@ -116,6 +116,11 @@ check('NHL 6: the scalp, its plan and a reading\'s own range check take the rang
     const C = L0(['bandHold'], store); out = C.err || C.bandHold(k, n0, [120, 158], 139, 1200, true); // (a reload)
   }
   check('review: two tabs on one game — the later tab\'s write keeps the other\'s narrower range (24 wide), never widening it after a reload', Array.isArray(out) && out[1] - out[0] <= 24 + 1e-9, out);
+  // (second review of 1.63.4) the merge took the other tab's narrower width from a LATER read into this tab: its next draw at its own read
+  // dropped it as "the clock put back" and drew the raw width — 30 wide → 36 wide, nothing having happened in this tab
+  { const st3 = {}, A2 = L0(['bandHold', 'bmPersist'], st3, {}), B2 = L0(['bandHold', 'bmPersist'], st3, {}); let w = A2.err || B2.err, kept = null;
+    if (!w) { A2.bandHold(k, n0, [124, 154], 139, 1300, true); A2.bandHold(k, n0, [121, 157], 139, 1200, true); B2.bandHold(k, n0, [128, 150], 139, 1140, true); B2.bmPersist(); A2.bmPersist(); w = A2.bandHold(k, n0, [121, 157], 139, 1200, true); A2.bmPersist(); kept = st3.bandmem?.['ncaam:8']?.k?.[k]; }
+    check('…a tab whose read is older never takes the other tab\'s width from a later read (its range went 30 → 36 wide at the same read); storage keeps the narrower one', Array.isArray(w) && w[1] - w[0] <= 30 + 1e-9 && kept && kept.w === 22, [w, kept]); }
   const st2 = { lbseen: {} }, P = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st2), Q = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st2); let u = P.err || Q.err;
   if (!u) {
     const mq = Q.lbSeenOf('nhl:6'); // (tab Q loads first: nothing stored)
