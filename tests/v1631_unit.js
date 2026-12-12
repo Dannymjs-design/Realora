@@ -206,7 +206,7 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
     Z.cur.game = gm('inprogress', 41, 38, 2, 7); let t0 = Date.now() - 3600e3; const see = (who, v) => { Z.pjSee({ wk: 'nba:25115|margin|game', kind: 'margin', who, have: 0, more: v, pj: 1 }, t0); t0 += 30000; };
     [6.5, 3.0, 1.4].forEach(v => see('DEN', v)); [13.6, 11.5, 9.0, 6.2].forEach(v => see('GSW', v));
     const dt = Z.pjTxt({ wk: 'nba:25115|margin|game', kind: 'margin', who: 'DEN', have: 0, more: 5.3, pj: 1 });
-    check('real game: a DEN margin row\'s low counts the looks taken from GSW\'s side (it read "low +1.4" ten minutes after DEN was on track to lose by 13.6)', /low -13\.6/.test(dt), dt);
+    check('real game: a DEN margin row\'s low counts the looks taken from GSW\'s side (it read "low +1.4" ten minutes after DEN was on track to lose by 13.6)', /low −13\.6/.test(dt), dt); // (1.63.4: a minus written "−", as the panel writes it elsewhere)
     // 8 — a kept prop with no projection of its newer reading
     check('real game: a prop with no projection is never "against its own projection" (🔧 "Pick against its own reading … but projects null" ×11)', Z.againstProj({ projection: null }, 'Over 18.5', true) === false && Z.againstProj({ projection: 12 }, 'Over 18.5', true) === true);
     check('…its card says "No projection", never "Projects  ·", and a kept row keeps its own number where the newer reading has none', /'No projection'/.test(src) && /Object\.assign\(row, projKept\(ctx\.proj\(row, isProp\)\)\)/.test(src));
@@ -217,7 +217,7 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
     const sp = tp({ market: 'Spread', pick: 'DEN+1.5', team: 'DEN', counts: 'score' }, F2(100, 101));
     check('…a handicap written against its team ("DEN+1.5") is still one', sp && sp.done === 'won', tx(sp));
     const wt = [['Winning Team and Total', 'DEN and Under 250.5'], ['Winning Team & Total', 'DEN & Over 220.5'], ['Moneyline & Total', 'DEN & Over 220.5']].map(([m, k]) => tp({ market: m, pick: k, team: 'game', counts: 'score' }, F2(110, 130)));
-    check('review: a winner joined to a total is never the total alone ("DEN and Under 250.5" won with DEN beaten)', wt.every(r => !r || !r.done), wt.map(tx));
+    check('review: a winner joined to a total is never the total alone ("DEN and Under 250.5" won with DEN beaten) — since 1.63.4 both legs: lost with DEN beaten', wt.every(r => r && r.done === 'lost'), wt.map(tx));
     const odd = ['Jon Jones to Win Inside the Distance', 'DEN to Win the Coin Toss', 'DEN to Win Opening Kickoff', 'DEN to Win Tip-Off', 'DEN to Win in Regulation'];
     const ob = odd.map(m => [Z.betOf({ market: m, pick: 'No' }, false, false, names, 'nba'), tp({ market: m, pick: 'No', team: 'DEN', counts: 'score' }, F2(117, 142))]);
     check('review: a No to a side question ("to Win the Coin Toss", "Inside the Distance", "in Regulation") is never the other side\'s moneyline, nor followed as its Yes', ob.every(([b, r]) => b === null && (!r || !r.done)), ob.map(([b, r]) => [b, tx(r)]));
@@ -234,7 +234,7 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
       check('review 2: a plain total of two teams with "Wings" in a name is still followed ("Wings & Aces" · Over 160.5 won at 170)', wa && wa.done === 'won', tx(wa));
       const S = { a: ['BHA', 'Brighton'], h: ['WOL', 'Wolves'] }, gs = { ...gm('final', 2, 1, 2, 0), sport: 'soccer', awayTeam: { key: 'BHA', name: 'Brighton' }, homeTeam: { key: 'WOL', name: 'Wolves' } }, rs = { ...rec, sport: 'soccer', names: S, pred: { ...rec.pred, projected_points: { away: 1.3, home: 1.2 } } };
       const cs = [['Match Result/Total Goals', 'WOL/Over 2.5'], ['1X2 & Total', 'WOL & Over 2.5'], ['Draw & Under', 'Draw & Under 3.5'], ['BTTS & Total Goals', 'No & Under 3.5']].map(([m, k]) => { Object.assign(Z.cur, { game: gs, sport: 'soccer' }); try { return [Z.trackPick({ market: m, pick: k, team: 'game', counts: 'score', confidence: 70, reason: '' }, false, rs, gs, []), Z.betOf({ market: m, pick: k, team: 'game', counts: 'score' }, false, false, S, 'soccer')]; } catch (e) { return [{ err: String(e) }, null]; } });
-      check('review 2: a result, a draw or BTTS joined to a total by a slash, "1X2 &", "Draw &" is never the total alone — not settled, no total bet (each "won" at 2-1)', cs.every(([r, b]) => (!r || !r.done) && b === null), cs.map(([r, b]) => [tx(r), b]));
+      check('review 2: a result, a draw or BTTS joined to a total by a slash, "1X2 &", "Draw &" is never the total alone — not settled, no total bet (each "won" at 2-1)', cs.every(([r, b]) => (!r || r.done !== 'won') && b === null) && cs.slice(0, 2).every(([r]) => r && r.done === 'lost'), cs.map(([r, b]) => [tx(r), b])); // (1.63.4: "WOL/Over 2.5" and "WOL & Over 2.5" priced as both legs — lost at 2-1 away)
       const ml = Z.betOf({ market: 'DEN ML', pick: 'No' }, false, false, names, 'nba');
       check('review 2: "DEN ML" · No is GSW\'s moneyline (it was DEN\'s own)', ml && ml.d === 'h', ml);
       const oy = tp({ market: 'DEN to Win (incl. OT)', pick: 'Yes', team: 'DEN', counts: 'score' }, F2(142, 117));

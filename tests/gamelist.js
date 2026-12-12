@@ -64,6 +64,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let s = await st();
   check('the bar under the panel\'s head: "Games", the counts by section (1 live, 1 up next, 1 results), ‹ 1/3 ›', s && s.bar === '' && /^Games 1 live 1 up next 1 results ▾ ‹ 1\/3 ›$/.test(s.head), s && s.head);
   check('…folded at first; the body shortened by its height', s.open === 'none' && s.glH > 0 && s.mh.replace(/\s/g, '') === `calc(-${150 + s.glH + s.fH}px+100vh)`, { open: s.open, glH: s.glH, fH: s.fH, mh: s.mh });
+  { // (1.63.4: on GitHub's runner the find bar wrapped onto a second line after the body was fitted — a bar that grows fits the body again)
+    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('.find'); const x = document.createElement('div'); x.className = 'rp-grow'; x.style.height = '37px'; f.appendChild(x); });
+    await sleep(400); const s2 = await st();
+    check('…and fitted again when a bar above the list grows (the find bar wrapping onto a second line)', s2.mh.replace(/\s/g, '') === `calc(-${150 + s2.glH + s2.fH}px+100vh)` && s2.mh !== s.mh, { glH: s2.glH, fH: s2.fH, mh: s2.mh });
+    await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; r.querySelector('.rp-grow')?.remove(); }); await sleep(400);
+  }
   await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-act="glTog"]').click()); await sleep(300); s = await st();
   check('a tap opens it: Live BOS @ DAL (on screen), Up next LAL @ DEN, Results NYK @ MIA "final 104-99 · 2-0"', s.open === '' && s.rows.map(r => r.k).join() === 'nba:77,nba:99,nba:88' && s.rows[0].on && /NYK @ MIA final 104-99 · 2-0/.test(s.rows[2].t), s.rows);
   const box = await pg.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('[data-gl]'));

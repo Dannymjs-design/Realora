@@ -62,6 +62,6 @@ const match = (id, awayP, homeP, more = {}) => ({ id, sport: 'tennis', status: '
   const T = (market, pick, confidence, team) => ({ market, pick, confidence, team, counts: 'score' });
   const p = S.tagBets({ team_picks: [T('Match Winner', 'Alcaraz', 72, 'Carlos Alcaraz'), T('Moneyline', 'Ben Shelton', 61, 'Ben Shelton'), T('Game Handicap', 'Shelton +4.5', 74, 'Ben Shelton'), T('Game Handicap', 'C. Alcaraz -2.5', 70, 'Carlos Alcaraz'), T('Total Games', 'Over 21.5', 66, 'game'), T('Shelton Total Games', 'Over 9.5', 64, 'Ben Shelton')], player_props: [] }, names, 'tennis');
   const r = S.sorted(p.team_picks);
-  check('with the players as the sides: one row for the match winner, one for the game handicap; the match total and one player\'s total stay apart', r.show.map(t => t.pick).sort().join(' | ') === 'Alcaraz | Over 21.5 | Over 9.5 | Shelton +4.5' && r.folded.length === 2 && r.folded.every(f => f.why === 'side'), { show: r.show.map(t => t.pick), folded: r.folded.map(f => `${f.t.pick}: ${f.why}`) });
+  check('with the players as the sides: one row for the match winner, one for the game handicap; the match total and one player\'s total stay apart', r.show.map(t => t.pick).sort().join(' | ') === 'Alcaraz | Over 21.5 | Over 9.5 | Shelton +4.5' && r.folded.length === 2 && r.folded.some(f => f.t.pick === 'Ben Shelton' && f.why === 'side') && r.folded.some(f => f.t.pick === 'C. Alcaraz -2.5' && f.why === 'mid'), { show: r.show.map(t => t.pick), folded: r.folded.map(f => `${f.t.pick}: ${f.why}`) });
 }
 done();

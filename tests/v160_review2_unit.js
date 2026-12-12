@@ -101,7 +101,7 @@ const board = (S, r, key) => { Object.assign(S.cur, { data: r, sport: 'nba', key
     const live = strip(S.foldedHtml(X, false));
     check('6. before the start the row left out says which script it leans on', /Over 218\.5 64% — leans on the game not going one way \(212 points or fewer\), like stronger rows above/.test(pre), pre);
     check('6. …in play it names no pre-game script (the scripts are the game\'s before it started)', /Over 218\.5 64% — leans on the game not going one way, like stronger rows above/.test(live) && !/points or fewer/.test(live), live);
-    check('6. the row folded into it says its row is itself left out — not "folded into a pick above" and no more', /Under 229\.5 61% — the other side of Over 218\.5 \(64%\) — one side per market — itself left out, below/.test(pre), pre); }
+    check('6. the row folded into it says its row is itself left out — not "folded into a pick above" and no more', /Under 229\.5 61% — another line of the same market as Over 218\.5 \(64%\) — the two can both win; one row per market — itself left out, below/.test(pre), pre); }
   // ── 7. the Live board once the line left out is decided ──────────────────────────────────────────────────────────────────────────
   { const S = L0(), g = game(S);
     g.pred.team_picks = [tpk('Total Points', 'Over 218.5', 'game', 64), tpk('Total Points', 'Under 229.5', 'game', 61), tpk('BOS Team Total', 'Over 110.5', 'BOS', 75), tpk('DAL Team Total', 'Over 104.5', 'DAL', 74), tpk('1st Half Total', 'Over 108.5', 'game', 72)];
