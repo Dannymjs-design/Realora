@@ -14941,8 +14941,14 @@ Answer with the JSON object described by the response format.`;
   }
   /** Which part of the game a market covers: null = the whole game; false = a part the tracker can't follow (innings, races…);
    *  else { s0, s1 } as shares of regulation, plus the score it started from when that's known up front. */
+  // (1.63.6, the user's report: "FCA to score again" · No, read at FCA 1-1, was "lost — FCA have scored" from the moment it was made and
+  //  graded a loss by the box against the review's win) — a question about what comes after the reading: scoring again, another goal,
+  //  one more, the next goal. Counted from the reading's own score, as "rest of the game" is — never with a part of the game in its words
+  //  (that part's window is the question's own).
+  const AFTER_READ = /\b(?:again|another|any ?more|one more)\b|\bnext (?:goal|score|scorer|to score)\b|\bscores? next\b|\bto score next\b/;
+  const AFTER_PART = /\bhalf\b|\bhalves\b|quarter|period|inning|\b[hqp][1-4]\b|\b[1-4][hq]\b|\bminutes?\b|\bmins?\b|\d'/;
   function gameWindow(both, sport, rec, f0) {
-    if (/rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/.test(both)) return { s0: 1 - f0, s1: 1, start: [+rec.live?.away || 0, +rec.live?.home || 0], what: 'rest of the game' };
+    if (/rest[\s-]+of[\s-]+(the[\s-]+)?(game|match)|remaining|from[\s-]+now/.test(both) || (AFTER_READ.test(both) && !AFTER_PART.test(both))) return { s0: 1 - f0, s1: 1, start: [+rec.live?.away || 0, +rec.live?.home || 0], what: 'rest of the game' };
     const ord = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4 };
     let m = /\b(1st|first|2nd|second)[\s-]+half\b|\b([12])h\b|\bh([12])\b/.exec(both);
     if (m) { const n = m[1] ? ord[m[1]] : +(m[2] || m[3]); return { s0: (n - 1) / 2, s1: n / 2, what: n === 1 ? '1st half' : '2nd half' }; }
@@ -16107,8 +16113,18 @@ Answer with the JSON object described by the response format.`;
       const pOpp0 = oppD().get(0) || 0, pMine = toNil ? (mineCur > 0 ? 1 : 1 - (mineD().get(0) || 0)) : 1, pYes = pOpp0 * pMine;
       return res(no ? 1 - pYes : pYes, `${tag}${tkOf(names, opp)} still on 0${toNil ? `, ${tkOf(names, s2)} on ${mineCur}` : ''} with ${wLeft}`);
     }
-    if (disc && /\bto score\b|team to score|score a goal/i.test(both) && !/both teams/i.test(both)) { // this side scores at all
+    if (disc && /\bto score\b|team to score|score a goal|\bnext goal\b|\bscores? next\b/i.test(both) && !/both teams/i.test(both)) { // this side scores at all
       const no = /\bno\b/i.test(shown);
+      // (1.63.6) the next goal: this side's goal first of those after the reading (win: from the reading's score) — known once only one
+      // side has scored since, or none at the end; both sides on the board since: the order is the review's (Real's box doesn't hold it)
+      if (/\bnext\b/i.test(both)) {
+        if (wa > 0 && wh > 0) return null;
+        const mine = s2 === 'a' ? wa : wh, theirs = s2 === 'a' ? wh : wa;
+        if (mine > 0 || theirs > 0) { const y = mine > 0; return { p: y !== no ? 1 : 0, txt: `${tag}${tkOf(names, y ? s2 : opp)} scored next`, done: y !== no ? 'won' : 'lost' }; }
+        if (ended) return { p: no ? 1 : 0, txt: `${tag}no goal after the reading`, done: no ? 'won' : 'lost' };
+        const rM = s2 === 'a' ? wra : wrh, rT = rM + (s2 === 'a' ? wrh : wra), pNext = rT > 0 ? (rM / rT) * (1 - Math.exp(-rT)) : 0;
+        return res(no ? 1 - pNext : pNext, `${tag}no goal yet, with ${wLeft}`);
+      }
       if (mineCur > 0) return { p: no ? 0 : 1, txt: `${tag}${tkOf(names, s2)} have scored`, done: no ? 'lost' : 'won' };
       if (ended) return { p: no ? 1 : 0, txt: `${tag}${tkOf(names, s2)} didn't score`, done: no ? 'won' : 'lost' };
       const pScore = 1 - (mineD().get(0) || 0);
@@ -16545,7 +16561,10 @@ Answer with the JSON object described by the response format.`;
         // 1st-half window of a game projected at twice that row (its spread is a half's); else the whole projected score's 1st half
         const h1 = pre ? half1() : null, r1 = h1 ? own(h1, disc ? 1 : 2) : null, mk = h1 && disc ? '3-way result' : '1st Half 3-way result';
         if (/\b(draw|tied?|level)\b/.test(t)) return disc ? one(P(mk, 'Draw'), r1) : null;
-        return side && /\b(leads?|leading|ahead|up|winning|in front)\b/.test(t) ? one(P(disc ? mk : '1st Half Moneyline', key, key), r1) : null; // (a level half is no lead)
+        // (a level half is no lead — 1.63.6, the user's report: "IU to lead at half-time" held to 84% and "UCF to lead" to 16% at 36-38 with
+        //  0:44 left: priced as the 1st half's moneyline, whose level half is a push — the two added to 100, the level half in neither. Now its
+        //  −0.5, as the tracker follows a lead after a part — leadAt)
+        return side && /\b(leads?|leading|ahead|up|winning|in front)\b/.test(t) ? one(disc ? P(mk, key, key) : P('1st Half Spread', `${key} -0.5`, key), r1) : null;
       }
       case 'overtime': return soc ? null : one(P(REG_PERIODS[sport] === 9 ? 'Extra innings' : 'Overtime', 'Yes'));
       case 'close game': { // (not football: its margin is counted in touchdowns and field goals, wider than real margins — an even game
@@ -21673,7 +21692,10 @@ Answer with the JSON object described by the response format.`;
 
   // state of the game on screen
   const cur = { key: null, gameId: null, sport: null, watch: null, phase: 'idle', step: '', error: '', data: null, game: null, preds: emptyPreds() };
-  diagWhere = () => `${cur.sport || ''} ${cur.data?.label || latestRec(cur.preds)?.label || ''}${cur.game && isLive(cur.game) ? ` (live ${cur.game.awayTeamScore ?? 0}-${cur.game.homeTeamScore ?? 0}, P${cur.game.period ?? '?'} ${cur.game.timeRemainingMinutes ?? ''}:${String(cur.game.timeRemainingSeconds ?? '').padStart(2, '0')})` : ''}`.trim();
+  // (1.63.6, the user's report: "soccer  (live 0-1, P1 37:00)" — a note made while a game's first reading was under way named no game: no
+  //  reading of it saved yet. The game on screen's own sides then — diagGame)
+  const diagGame = g => { if (!g) return ''; const nm = x => String(x?.key || x?.name || '').trim(); const a = nm(g.awayPlayer) || nm(g.awayTeam), h = nm(g.homePlayer) || nm(g.homeTeam); return a && h ? `${a} ${g.sport === 'tennis' || g.awayPlayer ? 'vs' : '@'} ${h}` : ''; };
+  diagWhere = () => `${cur.sport || ''} ${cur.data?.label || latestRec(cur.preds)?.label || diagGame(cur.game)}${cur.game && isLive(cur.game) ? ` (live ${cur.game.awayTeamScore ?? 0}-${cur.game.homeTeamScore ?? 0}, P${cur.game.period ?? '?'} ${cur.game.timeRemainingMinutes ?? ''}:${String(cur.game.timeRemainingSeconds ?? '').padStart(2, '0')})` : ''}`.trim();
 
   /** 1.28 — what the Winner tile, the head and the board show for a reading's winner: the winner itself when its chance is at the red
    *  line or above (winBar: 60%, or your bar when higher — golf's field winner always, uncoloured, as before); else the row the panel shows
@@ -22921,23 +22943,34 @@ Answer with the JSON object described by the response format.`;
     if (alts === TD_ALTS && L.td) { const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = at0 + L.td[si][i]; tb[i] = L.near[si][i]; } return { v, tb, int: true, kd: false, at0 }; }
     let mu = null;
     for (const row of rec.pred?.team_stats || []) { if (teamStatAlts(String(row?.stat || '').toLowerCase()) !== alts || sideIn(String(row?.team || ''), names) !== s) continue; const v = sgpNum(row.value); if (v == null) continue; mu = v > at0 ? v - at0 : sgpTeamPast(alts, sport, at0, +B.fNow || 0); break; } // (1.63.4: a whole-game number at or under the count so far is no rest-of-game number — "Total Rebounds Under 93.5 simulated 0.0%, the tracker 91.4%")
-    const og = sim.goalie?.[s === 'a' ? 'h' : 'a'];
-    if (key === 'sot' && og && (sport === 'nhl' || sport === 'soccer')) {
-      const sv = sgpVar(sim, `pl:${og.canon}:${og.lab}`, kap);
-      if (sv) {
-        const v = new Float32Array(N), tb = new Float32Array(N); let m = 0;
-        for (let i = 0; i < N; i++) { const more = (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); v[i] = at0 + more; tb[i] = sv.tb ? sv.tb[i] : 0.5; m += more; }
-        // (1.47, the report after 1.46 — RMA @ ATH: "RMA Shots on Target (own line): Over 3.5 — simulated 51.4%, the tracker 73.5%": the
-        //  side's goals and the other keeper's saves came to well under the reading's own shots on target for it, which the tracker and
-        //  the line price from. The structure only where the two agree — within a shot, or a quarter of it —; else the side's own number)
-        m /= N;
-        if (mu == null || Math.abs(m - mu) <= Math.max(1, 0.25 * mu)) return { v, tb, int: true, kd: !!sv.kd, at0 };
-      }
-    }
     const sideOf = t => { const tm = teamOf(t, names); return tm !== undefined ? tm : sideIn(String(t.market || ''), names) || null; };
     const picks = [...(rec.pred?.team_picks || []), ...(rec.gen?.team || [])].filter(t => countsOf(t) === alts && sgpNum(t.projection) > 0);
     if (mu == null) for (const t of picks) if (sideOf(t) === s) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? at0; mu = pj > a0 ? pj - a0 : pj; break; }
     if (mu == null) for (const t of picks) if (sideOf(t) == null) { const pj = +t.projection, a0 = sgpNum(t.at0) ?? (at0 + (+sim.prep.tat?.[`${s === 'a' ? 'h' : 'a'}|${key}`] || 0)); mu = (pj > a0 ? pj - a0 : pj) * 0.5; break; }
+    const og = sim.goalie?.[s === 'a' ? 'h' : 'a'];
+    if (key === 'sot' && og && (sport === 'nhl' || sport === 'soccer')) {
+      const sv = sgpVar(sim, `pl:${og.canon}:${og.lab}`, kap);
+      if (sv) {
+        const more = new Float64Array(N); let m = 0;
+        for (let i = 0; i < N; i++) { more[i] = Math.max(0, (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0))); m += more[i]; }
+        // (1.47, the report after 1.46 — RMA @ ATH: "RMA Shots on Target (own line): Over 3.5 — simulated 51.4%, the tracker 73.5%": the
+        //  side's goals and the other keeper's saves came to well under the reading's own shots on target for it, which the tracker and
+        //  the line price from. The structure only where the two agree — within a shot, or a quarter of it —; else the side's own number)
+        m /= N;
+        if (mu == null || Math.abs(m - mu) <= Math.max(1, 0.25 * mu)) {
+          // (1.63.6, the user's report — PAR @ PSG at 0-1, 36': "Total Shots On Target (both sides): Over 6.5 — simulated 74.3%, the tracker
+          //  91.8%": each side's goals and saves within a shot of its own number, both short the same way — two shots off the total the
+          //  tracker prices. The structure gives the draws their link to the goals and the saves; the side's own number (its team_stats
+          //  row, else the pick's projection — read before the structure now) gives the mean: thinned down to it, or topped up by a count
+          //  of its own)
+          if (mu != null && m > 0 && mu < m - 1e-6) { const r = sgpRng(sim, `ts:${s}:${key}:fit`), q = Math.max(0, mu) / m; for (let i = 0; i < N; i++) { let k = 0; for (let j = 0; j < more[i]; j++) if (r() < q) k++; more[i] = k; } }
+          else if (mu != null && mu > m + 1e-6) { const F = sgpPoisT(mu - m), z = sgpNormals(sim, `ts:${s}:${key}:fit`); for (let i = 0; i < N; i++) more[i] += sgpPoisAt(F, z[i]); }
+          const v = new Float32Array(N), tb = new Float32Array(N);
+          for (let i = 0; i < N; i++) { v[i] = at0 + more[i]; tb[i] = sv.tb ? sv.tb[i] : 0.5; }
+          return { v, tb, int: true, kd: !!sv.kd, at0 };
+        }
+      }
+    }
     if (mu == null) { const typ = alts.map(a => TEAM_TYPICAL[sport]?.[a.join('+')]).find(x => x != null); if (typ != null) mu = typ * 0.5 * (+B.fNow || 0); }
     if (mu == null || !Number.isFinite(mu)) return null;
     const word = COUNTS.find(w => teamStatAlts(w) === alts) || '', pri = SGP_PRIOR[OWN_FAMILY[sport]]?.t?.[word] || [0, 0];
@@ -27511,7 +27544,7 @@ Answer with the JSON object described by the response format.`;
    * minute (storage `awake`: { at — the latest beat of any tab, since, gaps: the last 30 stretches of 5+ minutes when no tab beat, [from, to],
    * disc: times this page was reloaded after the browser discarded it } — times only); 📈 and the 🔧 report say how long the panel was awake
    * in the last day and when it slept, with what keeps it awake. */
-  const AWAKE_KEY = 'awake', AWAKE_GAP = 5 * 60000, AWAKE_DAY = 864e5;
+  const AWAKE_KEY = 'awake', AWAKE_GAP = 5 * 60000, AWAKE_DAY = 864e5, AWAKE_JOIN = 60000;
   function awakeBeat(now = Date.now()) {
     try {
       const a = gv(AWAKE_KEY, null) || {}, last = +a.at || 0, gaps = (Array.isArray(a.gaps) ? a.gaps : []).filter(g => Array.isArray(g) && now - +g[1] < 7 * AWAKE_DAY);
@@ -27527,6 +27560,10 @@ Answer with the JSON object described by the response format.`;
     if (!a || !+a.at) return null;
     const from = Math.max(now - AWAKE_DAY, +a.since || now), gaps = (Array.isArray(a.gaps) ? a.gaps : []).map(g => [Math.max(from, +g[0]), Math.min(now, +g[1])]).filter(g => g[1] > g[0]);
     if (now - +a.at > AWAKE_GAP) gaps.push([Math.max(from, +a.at), now]); // (no tab beating now — this one only just started)
+    // (1.63.6, the user's report: "asleep … (12:37 PM–12:54 PM, 12:54 PM–1:34 PM)" — one beat between two sleeps is no time awake: stretches
+    //  that touch, or are a minute (a beat) apart, are one; in time order)
+    gaps.sort((x, y) => x[0] - y[0]);
+    for (let i = 1; i < gaps.length; i++) if (gaps[i][0] - gaps[i - 1][1] <= AWAKE_JOIN) { gaps[i - 1] = [gaps[i - 1][0], Math.max(gaps[i - 1][1], gaps[i][1])]; gaps.splice(i--, 1); }
     return { span: Math.max(0, now - from), asleep: gaps.reduce((t, g) => t + g[1] - g[0], 0), gaps, disc: (Array.isArray(a.disc) ? a.disc : []).filter(t => now - +t < AWAKE_DAY).length };
   }
   const awakeDur = ms => { const m = Math.round(ms / 60000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
@@ -27535,7 +27572,7 @@ Answer with the JSON object described by the response format.`;
     const w = awakeOf(now);
     if (!w || w.span < 10 * 60000) return '';
     const sl = w.gaps.slice(-3).map(g => `${bgTime(g[0])}–${bgTime(g[1])}`).join(', ');
-    return `Awake ${awakeDur(w.span - w.asleep)} of the last ${awakeDur(w.span)}${w.asleep >= 60000 ? ` · asleep ${awakeDur(w.asleep)}${sl ? ` (${sl}${w.gaps.length > 3 ? ', …' : ''})` : ''} — no Real tab was running then` : ''}${w.disc ? ` · Chrome discarded a Real tab ${w.disc}× in the last day` : ''}`;
+    return `Awake ${awakeDur(w.span - w.asleep)} of the last ${awakeDur(w.span)}${w.asleep >= 60000 ? ` · asleep ${awakeDur(w.asleep)}${sl ? ` (${w.gaps.length > 3 ? '…, ' : ''}${sl})` : ''} — no Real tab was running then` : ''}${w.disc ? ` · Chrome discarded a Real tab ${w.disc}× in the last day` : ''}`;
   }
   function awakeHtml() {
     const t = awakeTxt();
