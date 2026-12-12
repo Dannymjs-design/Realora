@@ -54,7 +54,7 @@ const tx = r => (r && !r.err ? `${r.done || Math.round(r.p * 1000) / 10 + '%'} $
   };
   const ts = (market, pk, team, proj, conf) => ({ market, pick: pk, team, counts: 'shots on target', projection: proj, confidence: conf, reason: 'r', against: 'a' });
   const r = run([ts('Total Shots On Target (both sides)', 'Over 6.5', 'game', 9.6, 80)], 2.2);
-  check('2: "Total Shots On Target (both sides): Over 6.5" — the simulation holds each side\'s mean to its own number, so it agrees with the tracker (it was set aside: "simulated 62%, the tracker 83%")', !!r && !r.err && r.ok.includes('T1') && r.guard === 0, r);
+  check('2: "Total Shots On Target (both sides): Over 6.5" — the simulation holds the total to the sides\' own numbers, so it agrees with the tracker (it was set aside: "simulated 62%, the tracker 83%")', !!r && !r.err && r.ok.includes('T1') && r.guard === 0, r);
   const r2 = run([ts('FUL Shots on Target', 'Over 2.5', 'FUL', 5.6, 70)], 2.2);
   check('…a side\'s own line a leg too (a guard)', !!r2 && !r2.err && r2.ok.includes('T1') && r2.guard === 0, r2);
   const r3 = run([ts('Total Shots On Target (both sides)', 'Over 6.5', 'game', 9.6, 80)], 3.6);

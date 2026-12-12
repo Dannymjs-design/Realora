@@ -22934,6 +22934,16 @@ Answer with the JSON object described by the response format.`;
     if (who === 'tot') {
       const a = sgpVar(sim, `ts:a:${key}`, kap), h = sgpVar(sim, `ts:h:${key}`, kap); if (!a || !h) return null;
       const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = a.v[i] + h.v[i]; tb[i] = (a.tb[i] + h.tb[i]) / 2; }
+      // (1.63.6, the user's report — PAR @ PSG at 0-1, 36': "Total Shots On Target (both sides): Over 6.5 — simulated 74.3%, the tracker
+      //  91.8%": each side's goals and the other keeper's saves within a shot of its own number (the 1.47 rule), both short the same way —
+      //  well off the total the tracker prices. A side built from that structure (sm) keeps it, draw by draw (a keeper's saves are the other
+      //  side's shots less its goals); the total of the two is held to the sides' own numbers (mu): what is still to come thinned down to
+      //  it, or topped up by a count of its own)
+      if ((a.sm != null || h.sm != null) && a.mu != null && h.mu != null && a.int && h.int) {
+        const at = (a.at0 || 0) + (h.at0 || 0), mu = Math.max(0, a.mu + h.mu); let sm = 0; for (let i = 0; i < N; i++) sm += v[i] - at; sm /= N;
+        if (sm > 0 && mu < sm - 0.05) { const r = sgpRng(sim, `ts:tot:${key}:fit`), q = mu / sm; for (let i = 0; i < N; i++) { const more = Math.max(0, Math.round(v[i] - at)); let k = 0; for (let j = 0; j < more; j++) if (r() < q) k++; v[i] = at + k; } }
+        else if (mu > sm + 0.05) { const F = sgpPoisT(mu - sm), z = sgpNormals(sim, `ts:tot:${key}:fit`); for (let i = 0; i < N; i++) v[i] += sgpPoisAt(F, z[i]); }
+      }
       return { v, tb, int: a.int && h.int, kd: a.kd || h.kd, at0: (a.at0 || 0) + (h.at0 || 0) };
     }
     if (who !== 'a' && who !== 'h') return null;
@@ -22952,22 +22962,17 @@ Answer with the JSON object described by the response format.`;
       const sv = sgpVar(sim, `pl:${og.canon}:${og.lab}`, kap);
       if (sv) {
         const more = new Float64Array(N); let m = 0;
-        for (let i = 0; i < N; i++) { more[i] = Math.max(0, (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0))); m += more[i]; }
+        for (let i = 0; i < N; i++) { more[i] = (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); m += more[i]; }
         // (1.47, the report after 1.46 — RMA @ ATH: "RMA Shots on Target (own line): Over 3.5 — simulated 51.4%, the tracker 73.5%": the
         //  side's goals and the other keeper's saves came to well under the reading's own shots on target for it, which the tracker and
-        //  the line price from. The structure only where the two agree — within a shot, or a quarter of it —; else the side's own number)
+        //  the line price from. The structure only where the two agree — within a shot, or a quarter of it —; else the side's own number.
+        //  1.63.6: the side's own number is its team_stats row, else a team pick's projection — read before this now, so a reading with no
+        //  row is held to the rule too; sm / mu: the two, for the total, held to the sides' own numbers above)
         m /= N;
         if (mu == null || Math.abs(m - mu) <= Math.max(1, 0.25 * mu)) {
-          // (1.63.6, the user's report — PAR @ PSG at 0-1, 36': "Total Shots On Target (both sides): Over 6.5 — simulated 74.3%, the tracker
-          //  91.8%": each side's goals and saves within a shot of its own number, both short the same way — two shots off the total the
-          //  tracker prices. The structure gives the draws their link to the goals and the saves; the side's own number (its team_stats
-          //  row, else the pick's projection — read before the structure now) gives the mean: thinned down to it, or topped up by a count
-          //  of its own)
-          if (mu != null && m > 0 && mu < m - 1e-6) { const r = sgpRng(sim, `ts:${s}:${key}:fit`), q = Math.max(0, mu) / m; for (let i = 0; i < N; i++) { let k = 0; for (let j = 0; j < more[i]; j++) if (r() < q) k++; more[i] = k; } }
-          else if (mu != null && mu > m + 1e-6) { const F = sgpPoisT(mu - m), z = sgpNormals(sim, `ts:${s}:${key}:fit`); for (let i = 0; i < N; i++) more[i] += sgpPoisAt(F, z[i]); }
           const v = new Float32Array(N), tb = new Float32Array(N);
           for (let i = 0; i < N; i++) { v[i] = at0 + more[i]; tb[i] = sv.tb ? sv.tb[i] : 0.5; }
-          return { v, tb, int: true, kd: !!sv.kd, at0 };
+          return { v, tb, int: true, kd: !!sv.kd, at0, sm: m, mu };
         }
       }
     }
@@ -22980,7 +22985,7 @@ Answer with the JSON object described by the response format.`;
     if (yardsStat(alts)) { const m = Math.max(0, mu), sd = Math.max(1.2 * Math.sqrt(m), 0.3 * m); for (let i = 0; i < N; i++) { v[i] = at0 + m + sd * u[i]; tb[i] = sgpTb(u[i]); } return { v, tb, int: false, kd: true, at0 }; }
     const lump = lumpOf(alts), F = sgpPoisT(Math.max(0.05, mu) / lump);
     for (let i = 0; i < N; i++) { v[i] = at0 + lump * sgpPoisAt(F, u[i]); tb[i] = sgpTb(u[i]); }
-    return { v, tb, int: true, kd: true, at0 };
+    return { v, tb, int: true, kd: true, at0, mu };
   }
   /** A variable by its key (sc: / pl: / ts:) at κ, built once — κ-free variables once for every κ. */
   function sgpVar(sim, key, kap = sim.kappa) {
