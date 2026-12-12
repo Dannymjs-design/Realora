@@ -41,3 +41,26 @@ is watched changes nothing under it (without it they read the repository's scrip
 - `fetchpast.js` — `node fetchpast.js <out dir> <game ids,…> [player ids,…]`: the past games' stats and feeds and the players' season feeds
   for the briefing, read in a signed-out page with the app's own headers (GET only).
 For a sport with none yet (football), adapt the nearest: its minutes, its parts, its scoring rate and the markets Real offers for it.
+
+## How a weekend-watch run is done (Dec 2026)
+
+1. **Find the games**: `node tools/watch/find.js <sport>` from a scratch folder (it writes `find-<sport>.json` there; kick-off times are the
+   container's clock, UTC).
+2. **One agent per game**, in the background, each in its own work folder with its own copy of `real-predictor.user.js` (the repository is
+   edited while it watches): the game id and team ids from the feed; `loop.sh` in the background (a snapshot every 4 minutes until final
+   twice); both team pages and the past games (`stand-ins/fetchpast.js`); its sport's stand-in with `SCRIPT=<its copy>`. A pre-game reading,
+   the automatic ones, `read2` touched once or twice in play, the reviews after the final. At every snapshot it reads every view (Team picks,
+   Props, Projections, Live board, Wait for the drop, the tiles, combos, Results, 📈, 🔧 via `diagtxt.js`) and reports each defect with what
+   the user sees (quoting the panel), its cause (function, line) and its fix, reproduced in plain Node where it can; it sorts each 🔧 entry
+   into a real defect or a harness artefact, lists what was right, and stops every process it started.
+3. **Fix all of them in a new version**: with many, two agents in separate worktrees by area — (a) tracking / settling / market reading,
+   (b) display / saved state / combos / briefing — each with its own `tests/vNNNa_unit.js` / `vNNNb_unit.js` checked to fail on the old
+   build. An old test changes only when its old expectation was the defect, and says so.
+4. **Version, docs, review rounds, the full local suite, the pull request, the merge** (CLAUDE.md), then a plain-words report: what was
+   watched, the count against the earlier runs, the worst defects in the user's terms, what held up, the version Tampermonkey picks up.
+
+Harness artefacts, not defects: "The review left out picks the box settles" (the stand-in review returns no picks); outside clocks off (by
+design); "The reading doesn't add up" (the stand-in's period_points); goal windows "unseen" (the snapshots move the clock ~4 minutes at a
+time); "No polls on this game yet" in play. Learned: `git worktree` folders land in `.claude/worktrees/` (add it to `.git/info/exclude`,
+remove them after merging); a `//` comment inside a one-line arrow function comments out the rest of the line (use `/* */`); tests that
+pull code by text markers break if a helper moves out of their block; a `BETS_V` bump needs `tests/fold_unit.js` / `live121_unit.js`.
