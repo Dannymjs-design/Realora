@@ -27,7 +27,7 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
 (async () => {
   if (!/function watchNow\b/.test(SRC)) { check('1.54 present (watchNow)', false, 'none'); return done(); }
   const NM = ['watchKind', 'watchDefault', 'watchRow', 'watchNow', 'watchRisk', 'watchTxt', 'sparkHtml', 'chatNudge', 'chatPlayerHits', 'chatLive', 'chatWanted', 'chatPoll', 'watchLoad', 'watchSave', 'watchAdd', 'watchDrop',
-    'watchBarOpen', 'watchesHtml', 'watchChip', 'l2Note', 'l2Shift', 'l2Fix', 'l2Chat', 'l2ChatW', 'l2Html', 'l2Get', 'nearSure', 'winHtml', 'updateLearn', 'getLearn', 'supportOf', 'trackPick', 'momentGame', 'cur', 'view', 'settings',
+    'watchBarOpen', 'watchesHtml', 'watchChip', 'l2Note', 'l2Batch', 'l2Shift', 'l2Fix', 'l2Chat', 'l2ChatW', 'l2Html', 'l2Get', 'nearSure', 'winHtml', 'updateLearn', 'getLearn', 'supportOf', 'trackPick', 'momentGame', 'cur', 'view', 'settings',
     'sgpBuild', 'sgpRow', 'tagBets', 'genLines', 'genPred', 'fracLeftRaw', 'goalCurve', 'predHtml', 'mount', 'render', 'onClick', '~ui', 'NEAR_SURE', 'WATCH_HIST'];
   const store = { settings: { totalsHigh: false, minConf: T, learn: true, open: true } };
   let fetched = [];
@@ -145,7 +145,8 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
     // the rarely-miss cut takes its correction
     const pp = { player: 'Jayson Tatum', team: 'BOS', market: 'Points', line: '15.5', pick: 'over', confidence: 91 };
     const before = X.nearSure(pp, true, null, 'nhl');
-    for (let i = 0; i < 40; i++) X.l2Note('nhl', 'near', 91, i % 10 < 7);
+    // (1.63.4: the rarely-miss section is corrected from several games' record — LC_GAMES — never one game's lines; these come from five)
+    if (X.l2Batch) for (let gi = 0; gi < 5; gi++) X.l2Batch('nhl', Array.from({ length: 8 }, (_, i) => ['near', 91, (gi * 8 + i) % 10 < 7]), `pred:nhl:${900 + gi}|${gi}`); else for (let i = 0; i < 40; i++) X.l2Note('nhl', 'near', 91, i % 10 < 7);
     const after = X.nearSure(pp, true, null, 'nhl');
     check('…the lines that rarely miss: read at 91 and come in 70% → the cut takes the correction (no longer "rarely miss")', before === true && after === false, [before, after]);
     const html = X.l2Html('nba', X.getLearn('nba'));

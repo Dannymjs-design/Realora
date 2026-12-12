@@ -206,7 +206,7 @@ const P = st => (st && Number.isFinite(st.p) ? Math.round(st.p * 100) : null);
     Z.cur.game = gm('inprogress', 41, 38, 2, 7); let t0 = Date.now() - 3600e3; const see = (who, v) => { Z.pjSee({ wk: 'nba:25115|margin|game', kind: 'margin', who, have: 0, more: v, pj: 1 }, t0); t0 += 30000; };
     [6.5, 3.0, 1.4].forEach(v => see('DEN', v)); [13.6, 11.5, 9.0, 6.2].forEach(v => see('GSW', v));
     const dt = Z.pjTxt({ wk: 'nba:25115|margin|game', kind: 'margin', who: 'DEN', have: 0, more: 5.3, pj: 1 });
-    check('real game: a DEN margin row\'s low counts the looks taken from GSW\'s side (it read "low +1.4" ten minutes after DEN was on track to lose by 13.6)', /low -13\.6/.test(dt), dt);
+    check('real game: a DEN margin row\'s low counts the looks taken from GSW\'s side (it read "low +1.4" ten minutes after DEN was on track to lose by 13.6)', /low −13\.6/.test(dt), dt); // (1.63.4: a minus written "−", as the panel writes it elsewhere)
     // 8 — a kept prop with no projection of its newer reading
     check('real game: a prop with no projection is never "against its own projection" (🔧 "Pick against its own reading … but projects null" ×11)', Z.againstProj({ projection: null }, 'Over 18.5', true) === false && Z.againstProj({ projection: 12 }, 'Over 18.5', true) === true);
     check('…its card says "No projection", never "Projects  ·", and a kept row keeps its own number where the newer reading has none', /'No projection'/.test(src) && /Object\.assign\(row, projKept\(ctx\.proj\(row, isProp\)\)\)/.test(src));

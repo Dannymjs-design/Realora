@@ -62,9 +62,10 @@ part('[4] the live projection\'s high, low and average', () => {
   Object.assign(X.cur, { key: 'nba:9', game: { status: 'inprogress', period: 2, timeRemainingMinutes: 5, awayTeamScore: 50, homeTeamScore: 48 } });
   const N = (have, more, extra = {}) => ({ wk: 'nba:9|w|T|total|score|game', pj: 1, have, more, kind: 'count', secs: 1500, tot: 2880, ticks: true, haveTxt: 'h', needTxt: 'n', ...extra });
   const t0 = 1.8e12;
-  X.pjSee(N(98, 122), t0); X.pjSee(N(98, 140), t0 + 5000); X.pjSee(N(100, 130), t0 + 25000);
+  // (1.63.4: a look only once Real's clock has moved — each look here a moment later on the clock)
+  X.pjSee(N(98, 122, { secs: 1500 }), t0); X.pjSee(N(98, 140, { secs: 1495 }), t0 + 5000); X.pjSee(N(100, 130, { secs: 1475 }), t0 + 25000);
   check('[4] two looks (the one 5 s after the first is skipped — every 20 s at most): nothing shown yet', X.pjOf(N(0, 0)) === null && X.pjTxt(N(0, 0)) === '', X.pjOf(N(0, 0)));
-  X.pjSee(N(104, 106), t0 + 50000);
+  X.pjSee(N(104, 106, { secs: 1450 }), t0 + 50000);
   const h = X.pjOf(N(0, 0));
   check('[4] three looks: high 230, low 210, average 220', !!h && h.hi === 230 && h.lo === 210 && Math.abs(h.avg - 220) < 1e-9 && h.n === 3, h);
   check('[4] …said as "high 230.0 · low 210.0 · avg 220.0"', X.pjTxt(N(100, 120)) === 'high 230.0 · low 210.0 · avg 220.0', X.pjTxt(N(100, 120)));
@@ -72,10 +73,10 @@ part('[4] the live projection\'s high, low and average', () => {
   check('[4] beside the card\'s "on track for"', /on track for 210\.000 · high 230\.0 · low 210\.0 · avg 220\.0/.test(html), html);
   check('[4] …and on a tile', /left high 230\.0 · low 210\.0 · avg 220\.0/.test(strip(X.liveNumsHtml(N(104, 106), true))), strip(X.liveNumsHtml(N(104, 106), true)));
   check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
-  const M = (have, more, who) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, secs: 1500 });
-  X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS'), t0 + 21000); X.pjSee(M(5, 3, 'BOS'), t0 + 42000); X.pjSee(M(-2, -4, 'NYK'), t0 + 63000);
+  const M = (have, more, who, secs = 1500) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, secs });
+  X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS', 1479), t0 + 21000); X.pjSee(M(5, 3, 'BOS', 1458), t0 + 42000); X.pjSee(M(-2, -4, 'NYK', 1437), t0 + 63000);
   // (1.63.1, the real game watched: a margin is one number seen from either side — NYK's −6 is BOS's +6, and NYK's record is BOS's the other way round)
-  check('[4] a margin by whose it is: "BOS high +8.0 · low +2.0 · avg +5.5", NYK\'s the same the other way round', X.pjTxt(M(5, 0, 'BOS')) === 'BOS high +8.0 · low +2.0 · avg +5.5' && X.pjTxt(M(-5, 0, 'NYK')) === 'NYK high -2.0 · low -8.0 · avg -5.5', [X.pjTxt(M(5, 0, 'BOS')), X.pjTxt(M(-5, 0, 'NYK'))]);
+  check('[4] a margin by whose it is: "BOS high +8.0 · low +2.0 · avg +5.5", NYK\'s the same the other way round', X.pjTxt(M(5, 0, 'BOS')) === 'BOS high +8.0 · low +2.0 · avg +5.5' && X.pjTxt(M(-5, 0, 'NYK')) === 'NYK high −2.0 · low −8.0 · avg −5.5', [X.pjTxt(M(5, 0, 'BOS')), X.pjTxt(M(-5, 0, 'NYK'))]);
   Object.assign(X.cur, { game: { status: 'closed', period: 4, awayTeamScore: 110, homeTeamScore: 100 } });
   const before = JSON.stringify(X.pjOf(N(0, 0))); X.pjSee(N(110, 300), t0 + 90000);
   check('[4] nothing is added once the game is over', JSON.stringify(X.pjOf(N(0, 0))) === before);
