@@ -241,9 +241,42 @@ const tp = (t, rec, g, box = [], prop = false, tb = []) => { if (T.err) return {
 {
   // R8 / R10 — your bets: a yes / no total by its over / under; an older ★ on a rung prop still meets today's card
   const M = L0(['mbSide', 'mbAgainst', 'cur'], { 'mine:soccer:60609': { l: [{ r: 1, ref: 'T1', b: ['total|score|game|game', 'over', 2.5] }, { r: 1, ref: 'P1', b: ['prop|wirtz|2 shots on target', 'under', 1.5] }], rs: {} } });
-  const r = M.err ? M.err : tryV(() => { M.cur.key = 'soccer:60609'; return [M.mbSide({ market: 'Over 2.5 Total Goals', pick: 'No', yn_bet: { k: 'total|score|game|game', d: 'under', l: 2.5 } }, false), M.mbAgainst({ k: 'prop|wirtz|2 shots on target', d: 'under', l: 1.5 }, { k: 'prop|wirtz|shots on target', d: 'over', l: 1.5 })]; });
+  const r = M.err ? M.err : tryV(() => { M.cur.key = 'soccer:60609'; return [M.mbSide({ market: 'Over 2.5 Total Goals', pick: 'No', yn_bet: { k: 'total|score|game|game', d: 'under', l: 2.5 } }, false), M.mbSide({ market: 'Shots on Target', pick: 'over', bet: { k: 'prop|wirtz|shots on target', d: 'over', l: 1.5 } }, true)]; });
   check('R8: a ★ on Over 2.5 goals — the "Over 2.5 Total Goals · No" card says "against your bet"', Array.isArray(r) && /against your bet/.test(r[0]), r);
-  check('R10: a ★ saved before 1.63.5 on "2+ Shots on Target" Under 1.5 still meets today\'s "Shots on Target" Over 1.5 as its other side', Array.isArray(r) && r[1] === true, r);
+  check('R10: a ★ saved before 1.63.5 on "2+ Shots on Target" Under 1.5 still meets today\'s "Shots on Target" Over 1.5 as its other side', Array.isArray(r) && /against your bet/.test(r[1]), r);
+}
+{
+  // second review — "3 Pointers Made" is a name, not a rung: a ★ on it meets its own other side, never another number's
+  const M = L0(['mbSide', 'cur'], { 'mine:nba:5': { l: [{ r: 1, ref: 'P1', b: ['prop|jokic|3 pointers made', 'over', 2.5] }], rs: {} } });
+  const r = M.err ? M.err : tryV(() => { M.cur.key = 'nba:5'; return [M.mbSide({ bet: { k: 'prop|jokic|3 pointers made', d: 'under', l: 1.5 } }, true), M.mbSide({ bet: { k: 'prop|jokic|2 pointers made', d: 'under', l: 1.5 } }, true), M.mbSide({ bet: { k: 'prop|jokic|pointers made', d: 'under', l: 1.5 } }, true)]; });
+  check('R10b (second review): a ★ on "3 Pointers Made" Over 2.5 — its Under 1.5 says "against your bet"; "2 Pointers Made" Under 1.5 does not', Array.isArray(r) && /against your bet/.test(r[0]) && !/against/.test(r[1]), r);
+}
+{
+  // second review — mbToggle keeps a yes / no total's over / under on the ★
+  const rec = { ...recS(), at: 5000, pred: { team_picks: [{ market: 'Over 2.5 Total Goals', pick: 'No', team: 'game', counts: 'score', confidence: 80, yn_bet: { k: 'total|score|game|game', d: 'under', l: 2.5 } }], player_props: [] } };
+  const store = {}, M = L0(['mbToggle', 'mbLoad', 'cur'], store);
+  const r = M.err ? M.err : tryV(() => { Object.assign(M.cur, { key: 'soccer:60609', sport: 'soccer', preds: { pre: rec }, data: rec, game: gS('scheduled', 0, 0, 0, 0) }); M.mbToggle(5000, 'T1'); const l = M.mbLoad('soccer:60609').l; return l.map(e => e.b || null); });
+  check('R8b (second review): a ★ tapped on "Over 2.5 Total Goals · No" is kept as Under 2.5 (the tile\'s "you took", "against your bet")', Array.isArray(r) && r.length === 1 && Array.isArray(r[0]) && r[0][0] === 'total|score|game|game' && r[0][1] === 'under' && r[0][2] === 2.5, r);
+}
+{
+  // second review — the double chance on both sides beside a line whose range starts at 0
+  const N = L0(['nowTxt', 'cur', 'settings'], { settings: { minConf: 60 } });
+  const rec = recS(), e = { ...rec, at: rec.at - 3600e3 }, c = { market: 'Double Chance', pick: 'LEE or LIV', team: 'game', counts: 'score', confidence: 75 };
+  const w = N.err ? N.err : tryV(() => [{ market: 'Double Chance', pick: 'LIV or Draw', team: 'LIV', counts: 'score', confidence: 70 }, { market: 'Asian Handicap', pick: 'LIV +0.5', team: 'LIV', counts: 'score', confidence: 70 }, { market: 'Asian Handicap', pick: 'LIV +1.5', team: 'LIV', counts: 'score', confidence: 70 }].map(t => String(N.nowTxt(t, false, e, [c], rec)).replace(/<[^>]+>/g, '')));
+  check('R4b (second review): "LIV or Draw" / LIV +0.5 beside "LEE or LIV" — "both win if LIV wins" (never "loses by 1–0"); LIV +1.5 "LIV wins, or loses by 1"', Array.isArray(w) && /both win if LIV wins$/.test(w[0].trim()) && /both win if LIV wins$/.test(w[1].trim()) && /LIV wins, or loses by 1\b/.test(w[2]) && !w.some(x => /1–0|Infinity/.test(x)), w);
+}
+{
+  // second review — each team / either half: never a goal in each half, never the whole match's both to score
+  const R = L0(['readTruth', 'readKind']), F = { names: NM, ft: [1, 1], final: [1, 1], halves: [[1, 0], [0, 1]], REG: 2, played: [[1, 0], [0, 1]], first: null, reds: [0, 0] };
+  const r = R.err ? R.err : tryV(() => ['Each team to score in each half', 'Each team to score in both halves', 'Both Teams to Score in Either Half'].map(m => [R.readKind(m, 'soccer'), R.readTruth(m, 'soccer', F, 'game')]));
+  check('R2b (second review): "Each team to score in each half" / "… in both halves" / "Both Teams to Score in Either Half" (LEE 1-0, then LIV 0-1) are left to the review — never graded won', Array.isArray(r) && r.every(x => x[0] === 'other' && x[1] !== true), r);
+}
+{
+  // second review — a pinned game's feed cards are kept too (cur.watch, off its page)
+  const C = L0(['cardsHeard', 'feedCards', 'cur']);
+  const card = (gid, id) => ({ id, type: 'Card', gameId: gid, sport: 'soccer', period: 2, timeRemainingMinutes: 60, timeRemainingSeconds: 0, teamId: 8 });
+  const r = C.err ? C.err : tryV(() => { C.cur.gameId = null; C.cur.watch = { id: 60609, sport: 'soccer' }; C.cardsHeard(60609, { plays: [card(60609, 1)] }); for (let g = 1; g <= 9; g++) C.cardsHeard(70000 + g, { plays: [card(70000 + g, 1)] }); return [...C.feedCards.keys()]; });
+  check('R7b (second review): a game pinned while you are on another page keeps its feed cards', Array.isArray(r) && r.includes('60609'), r);
 }
 
 console.log(`${n} checks, ${bad} wrong`);

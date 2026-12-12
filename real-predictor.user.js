@@ -614,7 +614,7 @@
     }
     e.at = Date.now(); feedCards.delete(k); feedCards.set(k, e);
     // (1.63.5 review: the live feed's answer names every soccer game with a card — on a busy Saturday the game on screen's were pushed out; it never is)
-    const here = () => { try { return String(cur.gameId ?? ''); } catch { return ''; } };
+    const here = () => { try { return String(cur.watch?.id ?? cur.gameId ?? ''); } catch { return ''; } }; // (a pinned game is cur.watch's — second review)
     while (feedCards.size > FEED_CARD_GAMES) { const old = [...feedCards.keys()].find(x => x !== here()); if (old == null) break; feedCards.delete(old); }
   }
   // (firstVisibleAt: when the tab was first in front — the page's own start when it was in front from the start, so the 20 s are the page's)
@@ -10061,7 +10061,8 @@ Answer with the JSON object described by the response format.`;
       const o = dcBoth(x) ? y : x, wo = whoWins(o), win = String((dcBoth(x) ? x : y).k).split('|')[1];
       if (!wo || wo.win !== win) return null;
       // (1.63.5 review: { mid } alone was worded as a total — "both win if it ends on 1–Infinity" — and a spread's range was cut at 1: LIV +1.5
-      //  and "LEE or LIV" both win when LIV loses by 1 too. dc: the side whose win both need; the range is that side's, less the draw)
+      //  and "LEE or LIV" both win when LIV loses by 1 too. dc: the side whose win both need; the range is that side's, less the draw — a range
+      //  starting at 0 (LIV or Draw, LIV +0.5) is "LIV wins": the double chance loses on the draw — 1.63.5's second review)
       return { mid: [wo.lo, wo.hi], dc: o.d };
     }
     const wx = whoWins(x), wy = whoWins(y);
@@ -11821,7 +11822,8 @@ Answer with the JSON object described by the response format.`;
   };
   // (1.63.5 review: "Both Teams to Score in Each Half" read as a goal in each half — LIV 1-0 in both halves, LEE none, graded won by the box.
   //  Both teams in both halves is its own question: left to the review, never the game's own goals in both halves)
-  const READ_BOTH_EACH = /\b(?:both (?:teams?|sides?)|btts)\b.*\b(?:both halves|each half)\b|\b(?:both halves|each half)\b.*\b(?:both (?:teams?|sides?)|btts)\b/;
+  //  (second review: "each team" too, and "either half" / "same half" — never the whole match's both to score)
+  const READ_BOTH_EACH = /\b(?:both (?:teams?|sides?)|each (?:team|side)|btts)\b.*\b(?:both halves|each half|either half|same half)\b|\b(?:both halves|each half|either half|same half)\b.*\b(?:both (?:teams?|sides?)|each (?:team|side)|btts)\b/;
   const READ_KINDS = [
     ['score n or more', READ_SCORE_N], ['tiebreak', /tie[- ]?break/], ['straight sets', /straight[- ]sets/], ['deciding set', /deciding set|final set|goes? the distance|\b(third|3rd|fifth|5th) set/], ['first set', /\b(1st|first) set/],
     ['goals in both halves', /(goals?|scor\w*) in (?:both halves|each half)|(?:both halves|each half).{0,12}(goals?|scor)/], ['both teams to score', /both (teams?|sides?) (to )?scor|\bbtts\b/], ['clean sheet / shutout', /clean sheet|shut ?out|to nil/],
@@ -19437,7 +19439,7 @@ Answer with the JSON object described by the response format.`;
       const what = isProp ? (c.promoted ? c.alt_line : `${c.pick === 'over' ? 'Over' : 'Under'} ${c.line}`) : ky(teamPickTxt(c, !!c.promoted), r);
       if (rel === 'against') return ` <span class="dim">· the latest reading takes the other side: <b>${esc(what)}</b> (${shownConf(c)}%)</span>`;
       const [lo, hi] = rel.mid, span = (x, y) => (x === y ? `${x}` : `${x}–${y}`);
-      const dcW = (k, a, z) => (a >= 1 ? `${k} wins${a > 1 ? ` by ${a}+` : ''}` : `${k} wins, or loses by ${span(1, -a)}`); // (1.63.5 review: the double chance on both sides — the draw its only loss)
+      const dcW = (k, a) => (a >= 0 ? `${k} wins${a > 1 ? ` by ${a}+` : ''}` : `${k} wins, or loses by ${span(1, -a)}`); // (1.63.5 review: the double chance on both sides — the draw its only loss)
       const both = rel.dc ? (rel.dc === 'h' ? dcW(tkOf(names, 'h'), lo) : dcW(tkOf(names, 'a'), -hi)) : rel.margin ? (lo >= 1 && Number.isFinite(hi) ? `${tkOf(names, 'h')} wins by ${span(lo, hi)}` : hi <= -1 && Number.isFinite(lo) ? `${tkOf(names, 'a')} wins by ${span(-hi, -lo)}` : lo === 0 && hi === 0 ? 'it ends level' : `the margin ends between ${lo} and ${hi} (home)`) : `it ends on ${span(lo, hi)}`;
       if (rel.side) return ` <span class="dim">· the latest reading takes the other side: <b>${esc(what)}</b> (${shownConf(c)}%) — both win only if ${esc(both)}</span>`;
       return ` <span class="dim">· the latest reading has ${esc(what)} (${shownConf(c)}%) — not the other side: both win if ${esc(both)}</span>`;
@@ -28424,9 +28426,10 @@ Answer with the JSON object described by the response format.`;
    *  BOS -3.5 and DAL +9.5 — wins together with yours across a range: not "against your bet"). */
   /** (1.63.5 review) a ★ saved before 1.63.5 on a rung prop ("2+ Shots on Target" · Under 1.5) keeps the rung in its key ("prop|wirtz|2 shots on
    *  target"); betOf no longer does when the rung IS the line (N+ at N − 0.5) — the old key read as today's, so the two still meet. */
-  const mbRungOff = x => { const p = String(x?.k || '').split('|'); if (p[0] !== 'prop' || !p[2] || !Number.isFinite(+x.l)) return x; const n = +x.l + 0.5, q = ` ${p[2]} `.replace(new RegExp(` ${n} `), ' ').trim(); return q && q !== p[2] && Number.isInteger(n) ? { ...x, k: [p[0], p[1], q, ...p.slice(3)].join('|') } : x; };
+  //  (second review: only the ★'s own key, only a leading rung, and only when the key as saved meets nothing — "3 Pointers Made" is a name, not a rung)
+  const mbRungOff = x => { const p = String(x?.k || '').split('|'), m = p[0] === 'prop' && p[2] && Number.isFinite(+x.l) ? /^(\d+) (.+)$/.exec(p[2]) : null; return m && +m[1] === +x.l + 0.5 ? { ...x, k: [p[0], p[1], m[2], ...p.slice(3)].join('|') } : x; };
+  const mbAgainstMark = (x, b) => mbAgainst(x, b) || (() => { const y = mbRungOff(x); return y !== x && mbAgainst(y, b); })();
   function mbAgainst(x, y) {
-    x = mbRungOff(x); y = mbRungOff(y);
     if (!x || !y || x.k !== y.k || x.d === y.d) return false;
     if (dcBoth(x) || dcBoth(y)) return false; // (1.63.5: the double chance on both sides wins with either side's win)
     const wx = whoWins(x), wy = whoWins(y);
@@ -28438,7 +28441,7 @@ Answer with the JSON object described by the response format.`;
   /** "against your bet" on a card that is the other side of a line you hold. */
   function mbSide(t, isProp, rec = cur.data) {
     try { const M = mbLoad(); if (!M.l.length || !t) return ''; const b = (t.promoted ? t.alt_bet : t.bet) || (!isProp && !t.promoted && t.yn_bet) || null; if (!b || !b.k) return ''; // (1.63.5 review: a yes / no total by its over / under)
-      return M.l.some(e => e.b && !e.res && mbAgainst({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
+      return M.l.some(e => e.b && !e.res && mbAgainstMark({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
   }
   /** Results for a game's held lines → your record. P: the game's saved readings (settled / reviewed), else the tracker once it is over. */
   function mbResolve(sport, id, P = null) {
