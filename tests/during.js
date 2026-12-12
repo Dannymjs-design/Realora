@@ -99,7 +99,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, el = [...r.querySelectorAll('.trk .lt[data-t="1"], .rk2 .lt[data-t="1"]')].sort((x, y) => +y.dataset.m - +x.dataset.m)[0], wrap = el && el.closest('.trk, .rk2'), g = wrap && wrap.querySelector('.lg');
       return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s, wrap.querySelector('.lbv')?.textContent || '', g ? g.querySelector('.lgd').style.getPropertyValue('--x') : '', g ? g.querySelector('.lgb').style.getPropertyValue('--w') : ''] : null; }); // (1.29: [3] the band's words, [4] the dot, [5] the band's width)
     let a = null, b2 = null;
-    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
+    // (1.63.5: the projection is shown to one decimal — three before —, so it moves a tenth every second or two: look for up to 3 s within one read)
+    for (let i = 0; i < 8; i++) { a = await grab(); for (let j = 0; j < 6; j++) { await sleep(500); b2 = await grab(); if (!a || !b2 || a[2] !== b2[2] || a[1] !== b2[1]) break; } if (a && b2 && a[2] === b2[2]) break; }
     check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own while Real\'s clock runs', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d\.\d$/.test(b2[0]), { before: a, after: b2 });
     { const [lo, hi] = String(b2[3]).split('–').map(Number), pr = +b2[1];
       check('1.29: …and its gauge\'s dot moves with the projection, the band never wider than at the read, its words still holding the projection', !!a && !!b2 && a[4] !== b2[4] && +b2[5] <= +a[5] + 1e-9 && lo <= pr + 0.5 && pr <= hi + 0.5, { before: a && a.slice(3), after: b2 && b2.slice(3) }); }

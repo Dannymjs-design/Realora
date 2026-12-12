@@ -76,10 +76,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const lt = r.querySelector('.trk .lt'), d = lt ? lt.dataset : {}, lc = lt?.querySelector('.lc')?.textContent || '', m = /^(\d+):(\d\d\.\d)$/.exec(lc);
     return { market: r.querySelector('.pick .lbl .dim')?.textContent.trim() || '', pick: r.querySelector('.pick .lbl b')?.textContent.trim() || '', txt: r.querySelector('.trk').textContent.replace(/\s+/g, ' ').trim(),
       lt: !!lt, s: +d.s, h: +d.h, m: +d.m, k: d.k, t: d.t, hd: d.hd === '1', go: +(d.go || 0), lc, left: m ? +m[1] * 60 + +m[2] : NaN, lp: lt?.querySelector('.lp')?.textContent || '' }; }));
-  const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · on track for \d+\.\d{3} · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · on track for 4.130 · likely 2–6" (1.29: then where it is likely to end)
+  const NUM_LINE = /^Live: .+ · \d+:\d\d\.\d left · on track for \d+\.\d · likely \d+(–\d+)?$/; // "Live: 2 so far, room for 1 more · 83:58.7 left · on track for 4.1 · likely 2–6" (1.29: then where it is likely to end)
   /** The projection the panel shows agrees with its clock: what it has + what was expected to come, shrunk with the time left (to the
    *  projection's three decimals, and the clock's tenth of a second — the clock shows the tenths it has run down to). */
-  const projFits = x => x.s > 0 && Math.abs(+x.lp - ((x.hd ? x.h + x.m : x.h + (x.m * x.left) / x.s) + (x.go || 0))) <= 0.0006 + (x.hd ? 0 : (x.m * 0.1) / x.s) + 1e-6; // (1.38: a count from Real's box holds between box reads — data-hd: what it has + what was to come —; a number gliding to a new one carries what is left of the glide — data-go)
+  const projFits = x => x.s > 0 && Math.abs(+x.lp - ((x.hd ? x.h + x.m : x.h + (x.m * x.left) / x.s) + (x.go || 0))) <= 0.0506 + (x.hd ? 0 : (x.m * 0.1) / x.s) + 1e-6; // (1.38: a count from Real's box holds between box reads — data-hd: what it has + what was to come —; a number gliding to a new one carries what is left of the glide — data-go)
   /** Changes the game, then counts how many live checks it took for the panel to show the new score (and returns what it showed). */
   const afterGoal = async (change, want) => { const t0 = Date.now(); change(); let s;
     for (;;) { s = await ui(); if (s && s.live.includes(want)) break; if (Date.now() - t0 > 20000) return { polls: 99, s }; await sleep(100); }
@@ -120,7 +120,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   n = await nums(); u35 = n.find(x => x.market === 'Total Goals' && x.pick === 'Under 3.5');
   // (what used to be "with ~84 min left (expected ~2.1 more)": the time left is now the clock, what's expected to come is projected − has)
   check('6. (1.23) 2-0 at 6\': Under 3.5 shows it has 2, 84 minutes left and a projection — what it still expects is the projection minus the 2', !!u35 && NUM_LINE.test(u35.txt) && /^Live: 2 so far, room for 1 more · /.test(u35.txt)
-    && u35.h === 2 && u35.s === 84 * 60 && u35.m > 0.8 && u35.m < 2.6 && +u35.lp - u35.h > 0.8 && +u35.lp - u35.h <= u35.m + 0.0005 && projFits(u35), u35 && { txt: u35.txt, more: u35.m, projMinusHas: +(+u35.lp - u35.h).toFixed(3) });
+    && u35.h === 2 && u35.s === 84 * 60 && u35.m > 0.8 && u35.m < 2.6 && +u35.lp - u35.h > 0.8 && +u35.lp - u35.h <= u35.m + 0.0505 && projFits(u35), u35 && { txt: u35.txt, more: u35.m, projMinusHas: +(+u35.lp - u35.h).toFixed(3) });
   check('6. …and the projection rose with the two goals (by less than 2: four minutes gone, and a side two up slows down)', !!u35 && +u35.lp - proj00 > 1 && +u35.lp - proj00 < 2, u35 && `${proj00} at 0-0 → ${u35.lp} at 2-0`);
   { // between Real's reads the clock runs down at the game's pace (soccer: a second a second) and the projection slides with it
     // (Under 3.5 expects ~2.1 more goals in 84 minutes — its third decimal moves about every 2½ seconds; the corners, ~10 more, move

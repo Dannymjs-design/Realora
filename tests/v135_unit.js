@@ -39,7 +39,7 @@ const bandOfHtml = h => (String(h).match(/<span class="lbv">([^<]*)<\/span>/) ||
   const h1 = String(S.liveNumsHtml(nCount));
   check('a live line carries its colours: the time left (1200 of 2880 s — yellow) and the projection (23.5 against 22.5 over)', clsOf(h1, 'lc') === 'g-c' && /^g-[abc]$/.test(clsOf(h1, 'lp')), { lc: clsOf(h1, 'lc'), lp: clsOf(h1, 'lp') });
   check('…and what the ticker colours from as the clock runs: the stretch\'s length, the line, its direction, its scale', attr(h1, 'o') === '2880' && attr(h1, 'l') === '22.5' && attr(h1, 'dr') === 'over' && +attr(h1, 'u') > 0, { o: attr(h1, 'o'), l: attr(h1, 'l'), dr: attr(h1, 'dr'), u: attr(h1, 'u') });
-  check('…its words are 1.34\'s: no %, the colour is the only thing added', !/%/.test(txtOf(h1)) && /has 14, needs 9 more · 20:00\.0 left · on track for 23\.500 · likely/.test(txtOf(h1)), txtOf(h1));
+  check('…its words are 1.34\'s: no %, the colour is the only thing added', !/%/.test(txtOf(h1)) && /has 14, needs 9 more · 20:00\.0 left · on track for 23\.5 · likely/.test(txtOf(h1)), txtOf(h1));
   const hNoLine = String(S.liveNumsHtml({ ...nCount, line: null, dir: null }));
   check('a line with nothing to hold the projection against: the time left coloured, the projection not', clsOf(hNoLine, 'lc') === 'g-c' && clsOf(hNoLine, 'lp') === '' && attr(hNoLine, 'l') === undefined);
   const hBase = String(S.liveNumsHtml({ ...nCount, secs: NaN, leftTxt: '~3.5 innings left' }));

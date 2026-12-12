@@ -101,7 +101,7 @@ const phi = z => 0.5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / M
     check('…the score (no src) and a line with no key are never held', !e.hold && !f.hold, { e: e.hold, f: f.hold });
     S.cur.boxAt = 3000; S.holdMem.clear(); S.glideMem.clear();
     const h1 = String(S.liveNumsHtml(N({ bk: 'k3' })));
-    check('liveNumsHtml: the held line carries its key and its hold (data-g, data-hd, data-hs) for the ticker', /data-g="k3"/.test(h1) && /data-hd="1" data-hs="1200"/.test(h1) && /on track for <b class="lp[^"]*">18\.000<\/b>/.test(h1), h1.slice(0, 400));
+    check('liveNumsHtml: the held line carries its key and its hold (data-g, data-hd, data-hs) for the ticker', /data-g="k3"/.test(h1) && /data-hd="1" data-hs="1200"/.test(h1) && /on track for <b class="lp[^"]*">18\.0<\/b>/.test(h1), h1.slice(0, 400));
     const x = S.heldAt({ hd: '1', h: '10', m: '8', hs: '1200', s: '1200' }, S.tickAt(1200, 10, 8, 300));
     check('heldAt: 300 s of clock later the held projection is still 18, what is still to come at its pace 6 (the hover card\'s pace)', Math.abs(x.proj - 18) < 1e-9 && Math.abs(x.rest - 6) < 1e-9 && x.left === 900, x);
     // the glide
@@ -125,7 +125,7 @@ const phi = z => 0.5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / M
     const shown4 = +(/on track for <b class="lp[^"]*">([\d.]+)<\/b>/.exec(h4) || [])[1], go4 = +(/data-go="([-\d.]+)"/.exec(h4) || [])[1];
     check('liveNumsHtml: a count gliding up from 11.2 to 17 after he made three at once never shows under the 13 he has — and the element says what is left of the glide (data-go, shown − projected)', shown4 >= 13 && shown4 < 17 && Math.abs(go4 - (shown4 - 17)) < 1e-3, { shown4, go4 });
     const m5 = String(S.liveNumsHtml({ kind: 'margin', bk: 'k5', have: -2, more: 1, secs: 600, ticks: true, who: 'CLE', haveTxt: 'CLE down 2', needTxt: 'must win', spread: { d: 'n', s: 4, f: 1 } }));
-    check('…a margin is never held to what it has (it can go either way): no floor, no hold', !/data-hd/.test(m5) && /on track for <b class="lp[^"]*">CLE −1\.000<\/b>/.test(m5), m5.slice(0, 300));
+    check('…a margin is never held to what it has (it can go either way): no floor, no hold', !/data-hd/.test(m5) && /on track for <b class="lp[^"]*">CLE −1\.0<\/b>/.test(m5), m5.slice(0, 300));
   }
   done();
 })();

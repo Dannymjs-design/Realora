@@ -11,6 +11,7 @@
 const { load: load0 } = require('./_script');
 const FILE = process.env.V163_FILE || undefined;
 const L = (names, store = {}, o = {}) => load0(names, store, { file: FILE, ...o });
+const SRC = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 const rowsOf = h => String(h).split('<div class="wrow">').slice(1).map(x => strip(x.replace(/<\/div>\s*<\/div>.*$/, '')));
 let n = 0, bad = 0;
@@ -70,8 +71,8 @@ part('[4] the live projection\'s high, low and average', () => {
   check('[4] three looks: high 230, low 210, average 220', !!h && h.hi === 230 && h.lo === 210 && Math.abs(h.avg - 220) < 1e-9 && h.n === 3, h);
   check('[4] …said as "high 230.0 · low 210.0 · avg 220.0"', X.pjTxt(N(100, 120)) === 'high 230.0 · low 210.0 · avg 220.0', X.pjTxt(N(100, 120)));
   const html = strip(X.liveNumsHtml(N(104, 106, { line: 215.5, dir: 'over' })));
-  check('[4] beside the card\'s "on track for"', /on track for 210\.000 · high 230\.0 · low 210\.0 · avg 220\.0/.test(html), html);
-  check('[4] …and on a tile', /left high 230\.0 · low 210\.0 · avg 220\.0/.test(strip(X.liveNumsHtml(N(104, 106), true))), strip(X.liveNumsHtml(N(104, 106), true)));
+  check('[4] beside the card\'s "on track for"', /on track for 210\.0 · high 230\.0 · low 210\.0 · avg 220\.0/.test(html), html);
+  check('[4] …and never on a tile (1.63.5: the Spread / Total tiles list their lines and chances now — the high / low / avg stay on the cards)', /function liveNumsHtml\(n0\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
   check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
   const M = (have, more, who, secs = 1500) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, secs });
   X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS', 1479), t0 + 21000); X.pjSee(M(5, 3, 'BOS', 1458), t0 + 42000); X.pjSee(M(-2, -4, 'NYK', 1437), t0 + 63000);
@@ -91,7 +92,11 @@ part('[1] the game\'s whole total on the Total tile, always', () => {
   check('[1] before the game: "Game goals: projected …" (the reading\'s total)', /^Game goals: projected \d+\.\d$/.test(a) && Math.abs(parseFloat(a.split('projected ')[1]) - P) < 0.051, a);
   const m = F.moment(F.FX.soccer(), 0.4); F.lend(X, m); Object.assign(X.cur, { game: m.game });
   const b = strip(X.gameTotHtml(rec));
-  check('[1] in play: on track for, and the time left (ticking as the cards\')', /^Game goals: on track for \d+\.\d{3} \d+:\d{2}(\.\d)? left$/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)), b);
+  // (1.63.5: in play the Total tile lists the total's open lines with their chance now — the user: "i could've picked a over 0.5 early on and
+  //  now its slowly going down" —; "on track for" and the high / low / avg stay on the cards. Without the lines (a reading's own cards
+  //  view): what it has and the time left.)
+  const b0 = strip(X.gameTotHtml(rec, false, false));
+  check('[1] in play: the total so far and the time left (ticking as the cards\', whole seconds), then its lines with their chance now — no "on track for"', /^\d+ so far · \d+:\d{2} left (Over|Under) \d+\.5 \d+%/.test(b) && !/on track for|high|avg/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)) && /^Game goals: \d+ so far · \d+:\d{2} left$/.test(b0), [b, b0]);
   const g = { ...m.game, status: 'closed', period: 2, awayTeamScore: 2, homeTeamScore: 1 }; Object.assign(X.cur, { game: g });
   const c = strip(X.gameTotHtml(rec));
   check('[1] after the final: the final and what was projected', /^Game goals: 3 final · projected \d+\.\d$/.test(c), c);
@@ -143,7 +148,7 @@ part('[5] the review\'s findings', () => {
   check('[5] an earlier reading\'s projection is not put in the high / low (it is another number); the newest reading\'s is', !!t7 && k1 === k0 && k2 === k0 + 1, [k0, k1, k2]);
   // the tile: the game total's high / low is not shown twice when the tile has its own total pick
   const gt = X3.gameTotHtml(d.rec, true), gt2 = X3.gameTotHtml(d.rec, false);
-  check('[5] the game-total line leaves the high / low to the tile\'s own total pick when there is one', !/class="pjr"/.test(gt) && /Game goals/.test(gt) && /Game goals/.test(gt2), [strip(gt), strip(gt2)]);
+  check('[5] the tile shows no high / low at all in play (1.63.5: its lines and their chances instead), with or without its own total pick', !/class="pjr"|on track for/.test(gt + gt2) && /\d+% /.test(strip(gt)) && /\d+% /.test(strip(gt2)), [strip(gt), strip(gt2)]);
   // two tabs: another tab's game is kept when this one saves
   const st4 = {}, X4 = L(['pjSee', 'pjOf', 'pjPersist', 'cur', 'isLive'], st4);
   Object.assign(X4.cur, { key: 'nba:1', game: { id: 1, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 0 } });
