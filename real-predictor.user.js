@@ -9539,8 +9539,10 @@ Answer with the JSON object described by the response format.`;
    *  picks a reading makes are stamped with it (yn_np, tagBets: totRow has no names); without kn only the words are read. */
   const YN_WHO = /\b(?:player|players|anyone|anybody|someone)\b/i; // ("either", "each": YN_NOT_TOTAL's already)
   const ynOther = (market, kn) => {
+    const pl = Array.isArray(kn?.players) ? kn.players : [];
+    { const w0 = ` ${normName(String(market || ''))} `; if (pl.some(p => { const f = normName(p); return f.split(' ').filter(Boolean).length >= 2 && w0.includes(` ${f} `); })) return true; } // (1.63.4 review: P.J. Washington's "15+ Points" lost his name with the city's — a player's full name first)
     const x = namesOut(String(market || ''), kn); if (YN_WHO.test(x)) return true;
-    const pl = Array.isArray(kn?.players) ? kn.players : []; if (!pl.length) return false;
+    if (!pl.length) return false;
     const w = ` ${normName(x)} `; return pl.some(p => { const n = normName(p).split(' ').filter(y => y.length >= 3), last = n[n.length - 1]; return !!last && w.includes(` ${last} `); });
   };
   /** A yes / no pick that is a plain single total: the side it takes ("Under 5.5"), else null (ynTile reads it; any other question → null). */
@@ -9910,7 +9912,7 @@ Answer with the JSON object described by the response format.`;
   /** Tags every pick (and its safer line) with the bet it is, so the panel can show one row per bet (see sorted). Two props are the
    *  same player only when the first names agree — "Jalen Williams" and "Jaylin Williams" are two men; "C. De Ketelaere" is "Charles
    *  De Ketelaere" when he is the only De Ketelaere with that initial in the list. */
-  const BETS_V = 3; // 3 (1.21): a player's rest-of-the-game number has its own key
+  const BETS_V = 4; // 4 (1.63.4): a player's yes / no "N+" stamped yn_np, so a saved reading is tagged again; 3 (1.21): a player's rest-of-the-game number has its own key
   function tagBets(pred, names, sport) {
     if (!pred) return pred;
     const kn = { a: names?.a || [], h: names?.h || [], players: INDIVIDUAL.has(sport) ? [] : [...new Set([...(pred.player_projections || []), ...(pred.player_props || [])].map(x => String(x?.player || '').trim()).filter(Boolean))] }; // (tennis, UFC, golf: the sides are the players)
@@ -15180,7 +15182,7 @@ Answer with the JSON object described by the response format.`;
   /** (review of 1.63.4: "Race to 2 Touchdowns" · KC was won at 7-0, "Race to 5 Hits" at 5-1 in runs) A race the score answers: its number
    *  counts points, goals or runs, or names nothing (the word after it, the sides' names out — "Race to 20" · MICH) — and no other count. */
   const RACE_SCORE = x => { const b = String(x || '').toLowerCase(); if (/corner|card|shot|threes?|rebound|assist|sack|foul|penalt|\bsets?\b|\bgames\b/.test(b)) return null;
-    const m = /\b(?:race|first)\s+to\s+(\d+)\b\s*(?:\(\s*)?([a-z][a-z-]*)?/.exec(b); if (!m) return null;
+    const m = /\b(?:race|first)\s+to\s+(\d+)\b\s*[-\u2013\u2014:(]*\s*([a-z][a-z-]*)?/.exec(b); /* (1.63.4 review: "Race to 2 - Touchdowns" read past the dash) */ if (!m) return null;
     return !m[2] || /^(?:points?|pts|goals?|runs?|in|of|the|and|or|incl|including|yes|no|wins?|winner|first|1st|race|match|game|full|ft|reg|regulation|ot|overtime|\d.*)$/.test(m[2]) ? m : null; };
   /** (1.39 review) A margin question joined to another ("Winning margin 6+ & Over 140.5", "Decided by 10 or more and BTTS"): the margin alone
    *  never settles it — left to the review, the answer before it or after it. ("6 or over" is the margin's own words, not a total.) */
@@ -15295,7 +15297,7 @@ Answer with the JSON object described by the response format.`;
         return { ...z, p: 1 - z.p, done: z.done === 'won' ? 'lost' : z.done === 'lost' ? 'won' : z.done, txt: `${z.txt}${z.done ? '' : ' · no draw'}` }; } }
     if (!isProp) { const la = leadAt(t, namesOf(rec)); if (la) t = la; } // (1.57: a side to lead after a part — that part's −0.5)
     if (!isProp) { const wn = winNo(t, namesOf(rec), rec?.sport); if (wn) t = wn; } // (1.63.1: "DEN to Win" · No — the other side)
-    if (!isProp && !t.promoted) { let yt = null; try { yt = ynSubjOk(t.market, namesOf(rec)) ? ynTotalPart(t.market, t.pick, kNames(rec)) : null; } catch { yt = null; } if (yt) t = { ...t, pick: yt, ynWas: t.pick }; } // (1.63.4, the NCAAW / NCAAM watch: "MICH to Score 80+ Points" · Yes is MICH's Over 79.5 — the tiles read it so, the tracker never did: "95% as read" at 93 points)
+    if (!isProp && !t.promoted) { let yt = null; try { const ha = /\bhome\b/i.test(t.market || '') ? 'h' : /\baway\b/i.test(t.market || '') ? 'a' : null; /* (1.63.4 review: "Home Team 120+ Points" with team 'game' was the game's 195 — home / away count as filler only when the pick's team is that side) */ yt = (!ha || teamOf(t, namesOf(rec)) === ha) && ynSubjOk(t.market, namesOf(rec)) ? ynTotalPart(t.market, t.pick, kNames(rec)) : null; } catch { yt = null; } if (yt) t = { ...t, pick: yt, ynWas: t.pick }; } // (1.63.4, the NCAAW / NCAAM watch: "MICH to Score 80+ Points" · Yes is MICH's Over 79.5 — the tiles read it so, the tracker never did: "95% as read" at 93 points)
     const noAns = !isProp && !t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && ![...(namesOf(rec)?.a || []), ...(namesOf(rec)?.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim()); // (1.63.1 review: a No winNo didn't take — "to Win in Regulation" · No — was followed as its Yes)
     const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;

@@ -296,6 +296,23 @@ const nhl11 = (async () => {
   check('review 2 #5: "Wembanyama to Score 30+ Points" · Yes and "Will a player score 40+ points" · Yes are no total (the Total tile read Over 29.5 / 39.5, held to the totals bar, in "Wait for the drop"); "SAS to Score 120+ Points" still is', Array.isArray(r5) && r5[0][0] === false && !/^Over/.test(r5[0][1]) && r5[1][0] === false && !/^Over/.test(r5[1][1]) && r5[2][0] === true && r5[2][1] === 'Over 119.5', r5);
   const a5 = tp({ market: 'Will there be 6+ goals', pick: 'Yes', team: 'game', counts: 'score' }, rH, gH('inprogress', 3, 4, 3, 5)), b5 = tp({ market: 'Home Team 120+ Points', pick: 'Yes', team: 'BOS', counts: 'score' }, rB, gB('inprogress', 90, 121, 4, 5));
   check('…"Will there be 6+ goals" and "Home Team 120+ Points" are the score\'s again (both untracked on 600357a)', a5 && a5.done === 'won' && b5 && b5.done === 'won', [tx(a5), tx(b5)]);
+  // review 3 #1: "home" / "away" are filler only when the pick's team is that side
+  const c5 = tp({ market: 'Home Team 120+ Points', pick: 'Yes', team: 'game', counts: 'score' }, rB, gB('final', 95, 100, 4, 0)), d5 = tp({ market: 'Away Team to Score 2+ Goals', pick: 'Yes', team: 'game', counts: 'score' }, rH, gH('final', 0, 3, 3, 0));
+  check('review 3 #1: "Home Team 120+ Points" · Yes with team \'game\' is not the game\'s total (it was won on 195 when BOS had 100), nor "Away Team to Score 2+ Goals" on DET\'s 3', !(c5 && c5.done === 'won') && !(d5 && d5.done === 'won'), [tx(c5), tx(d5)]);
+  // review 3 #2: a player whose surname is a side's city
+  const NDW = { a: ['DAL', 'Dallas Mavericks', 'Mavericks', 'Dallas'], h: ['WAS', 'Washington Wizards', 'Wizards', 'Washington'] };
+  const S6 = L0(['totRow', 'ynTile', 'tagBets', 'kNames']); let r6 = S6.err;
+  if (!r6) {
+    const pred = { team_picks: [{ market: 'P.J. Washington 15+ Points', pick: 'Yes', team: 'game', counts: 'score', confidence: 70 }, { market: 'Washington to Score 110+ Points', pick: 'Yes', team: 'WAS', counts: 'score', confidence: 70 }], player_props: [{ player: 'P.J. Washington', market: 'Points', line: '14.5', pick: 'over', confidence: 70 }] };
+    try { S6.tagBets(pred, NDW, 'nba'); const kn = S6.kNames({ sport: 'nba', names: NDW, pred }); r6 = pred.team_picks.map(t => [S6.totRow(t), S6.ynTile(t.market, t.pick, kn)]); } catch (e) { r6 = String(e); }
+  }
+  check('review 3 #2: "P.J. Washington 15+ Points" · Yes at DAL @ WAS is his, no total (his surname went out with the city: the Total tile read Over 14.5); "Washington to Score 110+ Points" still is the side\'s', Array.isArray(r6) && r6[0][0] === false && !/^Over/.test(r6[0][1] || '') && r6[1][0] === true && r6[1][1] === 'Over 109.5', r6);
+  // review 3 #3: readings saved before yn_np are tagged again
+  { const m = /const BETS_V = (\d+)/.exec(SRC); check('review 3 #3: BETS_V is raised, so a reading saved before this build is tagged again and its player "N+" gets yn_np', !!m && +m[1] >= 4, m && m[1]); }
+  // review 3 #4: punctuation before the unit
+  const a7 = ['Race to 2 - Touchdowns', 'Race To 2: Touchdowns', 'Race to 5 \u2013 Hits'].map(mk => sdc({ market: mk, pick: 'KC', team: 'KC', counts: 'score' }, gF('inprogress', 7, 0, 1, 5), NF));
+  const b7 = sdc({ market: 'Race to 20 - Points', pick: 'MICH', team: 'MICH', counts: 'score' }, gW('inprogress', 23, 10, 2, 9), NW);
+  check('review 3 #4: "Race to 2 - Touchdowns", "Race To 2: Touchdowns", "Race to 5 – Hits" are not the score\'s (won at 7-0); "Race to 20 - Points" still is', a7.every(x => !x) && b7 === 'won', [a7, b7]);
 }
 
 nhl11.then(() => {
