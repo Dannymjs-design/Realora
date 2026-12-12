@@ -4,12 +4,12 @@
 // picks — adapt it (minutes, scoring rate, markets) for another sport. See tools/watch/README.md.
 // Env: GID, SPORT, A / H (team ids), KA / KH (team keys), PAGE (the game's www.realapp.com address), WORK (the folder of snapshots s00, s01…,
 // team_<away>, team_<home>, past/), PRE ("away,home" pre-game points).
-const puppeteer = require('/home/user/Realora/node_modules/puppeteer');
+const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path');
 const HERE = process.env.WORK || process.cwd();
 const E = process.env, GID = +E.GID, SPORT = E.SPORT || 'nba', A = +E.A, H = +E.H, KA = E.KA, KH = E.KH, PAGE = E.PAGE;
 if (!GID || !A || !H || !KA || !KH || !PAGE) { console.error('set GID SPORT A H KA KH PAGE (and WORK) — see README.md'); process.exit(2); }
-const script = fs.readFileSync(path.join(HERE, 'rp.user.js'), 'utf8')
+const script = fs.readFileSync(process.env.SCRIPT, 'utf8')
   .replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 function build(SNAP) {
   const idx = JSON.parse(fs.readFileSync(path.join(SNAP, 'index.json'), 'utf8'));
@@ -21,94 +21,78 @@ function build(SNAP) {
   if (!(feed.players || []).length) { const i0 = JSON.parse(fs.readFileSync(path.join(HERE, 's00', 'index.json'), 'utf8')); const e0 = i0.idx.filter(x => new RegExp(`/games/${GID}/sport/${SPORT}/feed`).test(x.u) && x.f).pop(); feed.players = JSON.parse(fs.readFileSync(path.join(HERE, 's00', e0.f), 'utf8')).players; }
   // team pages, captured once
   const teamDir = { [A]: path.join(HERE, `team_${KA}`), [H]: path.join(HERE, `team_${KH}`) };
-  const teamGet = (t, re) => { const d = teamDir[t]; if (!d) return null; const i = JSON.parse(fs.readFileSync(path.join(d, 'index.json'), 'utf8')); const e = i.idx.filter(x => re.test(x.u.split('?')[0]) && x.f && !/before=/.test(x.u)).pop(); return e ? rd(d, e.f) : null; };
+  const teamGet = (t, re) => { const d = teamDir[t]; if (!d) return null; const i = JSON.parse(fs.readFileSync(path.join(d, 'index.json'), 'utf8')); const e = i.idx.filter(x => re.test(x.u) && x.f).pop(); return e ? rd(d, e.f) : null; };
   const pastDir = path.join(HERE, 'past');
   const pastBox = id => { const f = path.join(pastDir, `${id}_stats.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
   const pastFeed = id => { const f = path.join(pastDir, `${id}_feed.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
   const playerLog = id => { const f = path.join(pastDir, `pl_${id}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; };
   
-  // ---- the game now
-  const live = G.status === 'inprogress' || (G.status !== 'scheduled' && !G.isClosed && G.awayTeamScore != null);
+  // ---- the game now (men's college: two 20-minute halves, overtime 5 minutes)
+  const live = G.status === 'inprogress' || G.status === 'halftime' || (G.status !== 'scheduled' && !G.isClosed && G.awayTeamScore != null);
   const fin = !!G.isClosed || /final|closed|complete/i.test(G.status || '');
   const per = +G.period || 1, mins = +G.timeRemainingMinutes || 0, secs = +G.timeRemainingSeconds || 0;
-  const elapsed = !live && !fin ? 0 : fin ? 48 : Math.min(48, (per <= 4 ? (per - 1) * 12 + (12 - mins - secs / 60) : 48));
-  const f = elapsed / 48, a0 = +G.awayTeamScore || 0, h0 = +G.homeTeamScore || 0;
-  const PRE = String(E.PRE || '115,115').split(',').map(Number); // away, home pre-game
-  const rate = [PRE[0] / 48, PRE[1] / 48];
-  // the projection: what's on the board plus the rest at a blend of pre-game rate and tonight's pace
+  const GL = 40 + 5 * Math.max(0, per - 2);
+  const elapsed = !live && !fin ? 0 : fin ? GL : (per <= 2 ? (per - 1) * 20 + (20 - mins - secs / 60) : 40 + (per - 3) * 5 + (5 - mins - secs / 60));
+  const f = elapsed / GL, a0 = +G.awayTeamScore || 0, h0 = +G.homeTeamScore || 0;
+  const PRE = String(E.PRE || '70,67').split(',').map(Number);
+  const rate = [PRE[0] / 40, PRE[1] / 40];
   const pace = t => (elapsed > 3 ? t / elapsed : null);
-  const restRate = (s, i) => { const p = pace(s); const w = Math.min(0.35, elapsed / 60); return p == null ? rate[i] : (1 - w) * rate[i] + w * p; };
-  const left = 48 - elapsed;
+  const restRate = (s, i) => { const p = pace(s); const w = Math.min(0.35, elapsed / 50); return p == null ? rate[i] : (1 - w) * rate[i] + w * p; };
+  const left = GL - elapsed;
   const pa = Math.round((a0 + restRate(a0, 0) * left) * 10) / 10, ph = Math.round((h0 + restRate(h0, 1) * left) * 10) / 10;
   const tot = Math.round((pa + ph) * 10) / 10, mar = pa - ph;
-  const sdT = Math.max(3, 17 * Math.sqrt(Math.max(0.02, 1 - f))), sdM = Math.max(2.5, 13 * Math.sqrt(Math.max(0.02, 1 - f)));
+  const sdT = Math.max(3, 14 * Math.sqrt(Math.max(0.02, 1 - f))), sdM = Math.max(2.5, 11 * Math.sqrt(Math.max(0.02, 1 - f)));
   const Phi = z => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2); const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
   const pct = p => Math.max(3, Math.min(97, Math.round(p * 100)));
   const half5 = v => Math.round(v - 0.5) + 0.5;
   const winA = Phi(mar / sdM);
-  // period rows so far
   const periods = (stats?.gameBoxScore?.periods || []);
   const perPts = periods.map((p, i) => ({ label: p.label, a: p.awayTeamScore, h: p.homeTeamScore }));
   const q = i => perPts[i] && perPts[i].a != null ? perPts[i] : null;
-  // part projections
-  const partProj = (i) => { const done = q(i); const pre = [PRE[0] / 4, PRE[1] / 4]; if (done && (per > i + 1 || fin)) return [done.a, done.h];
-    if (per === i + 1 && live) { const el = 12 - mins - secs / 60; const fr = el / 12; return [(done?.a || 0) + pre[0] * (1 - fr), (done?.h || 0) + pre[1] * (1 - fr)]; } return pre; };
-  const qp = [0, 1, 2, 3].map(partProj);
-  const h1 = [qp[0][0] + qp[1][0], qp[0][1] + qp[1][1]];
-  const sdPart = (i, n = 1) => 6 * Math.sqrt(n);
-  // box now
+  const partProj = (i) => { const done = q(i); const pre = [PRE[0] / 2, PRE[1] / 2]; if (done && (per > i + 1 || fin)) return [done.a, done.h];
+    if (per === i + 1 && live) { const el = 20 - mins - secs / 60; const fr = Math.min(1, el / 20); return [(done?.a || 0) + pre[0] * (1 - fr), (done?.h || 0) + pre[1] * (1 - fr)]; } return pre; };
+  const hp = [0, 1].map(partProj);
   const box = stats?.playerBoxScores || [];
   const statOf = (pid, lab) => { const b = box.find(x => x.playerId === pid); if (!b) return 0; const v = (b.statValues || []).find(s => String(s.label).toLowerCase() === lab); if (!v) return 0; const m = /^(\d+)/.exec(String(v.value)); return m ? +m[1] : (+v.value || 0); };
   const teamStat = (tid, lab) => { const t = (stats?.gameBoxScore?.teamBoxScores || []).find(x => x.teamId === tid); const v = t && (t.statValues || []).find(s => String(s.label).toLowerCase() === lab); if (!v) return 0; const m = /^(\d+)/.exec(String(v.value)); return m ? +m[1] : (+v.value || 0); };
-  // ---- props: real players, lines from Real's own season details
   const PL = (feed.players || []).filter(p => p.injuryStatus !== 'Out' && p.details && p.details[0]);
   const avg = (p, k) => { const m = new RegExp(`([\\d.]+) ${k}`).exec(p.details[0].text); return m ? +m[1] : null; };
-  const want = ['Wembanyama', 'Tatum', 'Castle', 'George', 'White', 'Harper', 'Pritchard', 'Fox'];
+  const want = ['Jacobsen', 'Brown II', 'Hill Jr.', 'West Jr', 'Ertel', 'Haralson', 'Ames', 'Cox'];
   const stars = want.map(n => PL.find(p => p.lastName === n)).filter(Boolean);
   const props = [], projRows = [];
   const mk = { pts: 'Points', reb: 'Rebounds', ast: 'Assists' };
   let ix = 0;
   for (const p of stars) {
-    const nm = `${p.firstName} ${p.lastName}`, row = { player: nm, team: p.teamId === A ? KA : KH, stats: [{ stat: 'MIN', value: 33 }] };
+    const nm = `${p.firstName} ${p.lastName}`, row = { player: nm, team: p.teamId === A ? KA : KH, stats: [{ stat: 'MIN', value: 30 }] };
+    const pra = { now: 0, av: 0 };
     for (const k of ['pts', 'reb', 'ast']) {
       const av = avg(p, k); if (av == null) continue;
-      const now = statOf(p.id, k), proj = Math.round((now + av * (1 - f)) * 10) / 10;
-      row.stats.push({ stat: k.toUpperCase(), value: proj, low: Math.max(now, Math.round(proj - 6 * Math.sqrt(1 - f + 0.02))), high: Math.round(proj + 6 * Math.sqrt(1 - f + 0.02)) });
-      if (k === 'pts' || (k === 'reb' && av > 5) || (k === 'ast' && av > 5)) {
-        ix++; const line = half5(av * (fin ? 1 : 1) * (live ? 1 : 1) + (ix % 3 === 0 ? 1.5 : -0.5) * (k === 'pts' ? 2 : 1)); // a pre-game line, kept as Real's line
+      const now = statOf(p.id, k), proj = Math.round((now + av * (1 - f)) * 10) / 10; pra.now += now; pra.av += av;
+      row.stats.push({ stat: k.toUpperCase(), value: proj, low: Math.max(now, Math.round(proj - 5 * Math.sqrt(1 - f + 0.02))), high: Math.round(proj + 5 * Math.sqrt(1 - f + 0.02)) });
+      if (k === 'pts' || (k === 'reb' && av > 4) || (k === 'ast' && av > 3)) {
+        ix++; const line = half5(av + (ix % 3 === 0 ? 1.5 : -0.5) * (k === 'pts' ? 2 : 1));
         const L = live ? Math.max(now + 0.5, half5(now + av * (1 - f))) : line;
-        const sd = (k === 'pts' ? 6.5 : 3) * Math.sqrt(Math.max(0.03, 1 - f)), over = proj >= L;
+        const sd = (k === 'pts' ? 5 : 2.5) * Math.sqrt(Math.max(0.03, 1 - f)), over = proj >= L;
         const pOver = Phi((proj - L) / sd), conf = pct(over ? pOver : 1 - pOver);
-        const altL = over ? Math.max(0.5, L - (k === 'pts' ? 5 : 2)) : L + (k === 'pts' ? 5 : 2), pAlt = Phi(((over ? proj - altL : altL - proj)) / sd);
+        const altL = over ? Math.max(0.5, L - (k === 'pts' ? 4 : 2)) : L + (k === 'pts' ? 4 : 2), pAlt = Phi(((over ? proj - altL : altL - proj)) / sd);
         props.push({ player: nm, market: mk[k], line: String(L), pick: over ? 'over' : 'under', projection: proj, confidence: Math.max(52, conf), hit_rate: '6/10', alt_line: `${over ? 'Over' : 'Under'} ${altL}`, alt_confidence: pct(pAlt), alt_hit_rate: '8/10', range_low: Math.max(now, Math.floor(proj - 1.6 * sd)), range_high: Math.ceil(proj + 1.6 * sd), reason: 'r', against: 'a', still_open: true, rechecked: false });
       }
     }
-    // threes for the guards
-    if (/Tatum|George|White|Pritchard/.test(nm)) { const av3 = /Tatum/.test(nm) ? 3.2 : 2.5, now = statOf(p.id, '3fg') || statOf(p.id, '3pm'); const proj = Math.round((now + av3 * (1 - f)) * 10) / 10; const L = live ? Math.max(now + 0.5, half5(proj)) : half5(av3);
-      const sd = 1.6 * Math.sqrt(Math.max(0.03, 1 - f)), over = proj >= L, pOver = Phi((proj - L) / sd);
-      props.push({ player: nm, market: 'Threes', line: String(L), pick: over ? 'over' : 'under', projection: proj, confidence: Math.max(52, pct(over ? pOver : 1 - pOver)), hit_rate: '5/10', alt_line: over ? `Over ${Math.max(0.5, L - 2)}` : `Under ${L + 2}`, alt_confidence: pct(Phi(((over ? proj - Math.max(0.5, L - 2) : L + 2 - proj)) / sd)), alt_hit_rate: '8/10', range_low: now, range_high: Math.ceil(proj + 3), reason: 'r', against: 'a', still_open: true, rechecked: false });
-      row.stats.push({ stat: '3FG', value: proj, att: proj * 2.6 }); }
-    { const ap = avg(p, 'pts'), ar = avg(p, 'reb'), aa = avg(p, 'ast');
-      if (ap != null && ar != null && aa != null && /Tatum|Castle|Wembanyama/.test(nm)) {
-        const now = statOf(p.id, 'pts') + statOf(p.id, 'reb') + statOf(p.id, 'ast'), proj = Math.round((now + (ap + ar + aa) * (1 - f)) * 10) / 10;
-        const L = live ? Math.max(now + 0.5, half5(proj)) : half5(ap + ar + aa - 1), sd = 8 * Math.sqrt(Math.max(0.03, 1 - f)), over = proj >= L, pO = Phi((proj - L) / sd);
-        props.push({ player: nm, market: 'Pts + Reb + Ast', line: String(L), pick: over ? 'over' : 'under', projection: proj, confidence: Math.max(52, pct(over ? pO : 1 - pO)), hit_rate: '6/10', alt_line: over ? `Over ${L - 7}` : `Under ${L + 7}`, alt_confidence: pct(Phi(((over ? proj - (L - 7) : L + 7 - proj)) / sd)), alt_hit_rate: '8/10', range_low: Math.max(now, Math.floor(proj - 1.6 * sd)), range_high: Math.ceil(proj + 1.6 * sd), reason: 'r', against: 'a', still_open: true, rechecked: false });
-      }
-      if (/Wembanyama|Tatum/.test(nm)) { const dd = /Wembanyama/.test(nm) ? 0.78 : 0.4; const has = (statOf(p.id, 'pts') >= 10) + (statOf(p.id, 'reb') >= 10) + (statOf(p.id, 'ast') >= 10) >= 2;
-        props.push({ player: nm, market: 'Double-Double', line: '0.5', pick: dd >= 0.5 ? 'over' : 'under', projection: has ? 1 : dd, confidence: pct(has ? 0.99 : dd >= 0.5 ? dd : 1 - dd), hit_rate: '7/10', alt_line: '', alt_confidence: 0, alt_hit_rate: '', range_low: 0, range_high: 1, reason: 'r', against: 'a', still_open: true, rechecked: false }); }
-      if (/George/.test(nm)) { const now = statOf(p.id, '3fg'), proj = Math.round((now + 2.6 * (1 - f)) * 10) / 10, sd = 1.6 * Math.sqrt(Math.max(0.03, 1 - f)), pO = Phi((proj - 2.5) / sd);
-        props.push({ player: nm, market: '3+ Threes', line: '3+', pick: 'over', projection: proj, confidence: Math.max(52, pct(pO)), hit_rate: '5/10', alt_line: '', alt_confidence: 0, alt_hit_rate: '', range_low: now, range_high: Math.ceil(proj + 3), reason: 'r', against: 'a', still_open: true, rechecked: false }); }
-    }
+    if (/Jacobsen|Brown/.test(nm)) { const proj = Math.round((pra.now + pra.av * (1 - f)) * 10) / 10, L = live ? Math.max(pra.now + 0.5, half5(proj - 1)) : half5(pra.av - 1); const sd = 6 * Math.sqrt(Math.max(0.03, 1 - f)), over = proj >= L, pO = Phi((proj - L) / sd);
+      props.push({ player: nm, market: 'Pts + Reb + Ast', line: String(L), pick: over ? 'over' : 'under', projection: proj, confidence: Math.max(52, pct(over ? pO : 1 - pO)), hit_rate: '6/10', alt_line: over ? `Over ${L - 5}` : `Under ${L + 5}`, alt_confidence: pct(Phi(((over ? proj - (L - 5) : L + 5 - proj)) / sd)), alt_hit_rate: '8/10', range_low: pra.now, range_high: Math.ceil(proj + 10), reason: 'r', against: 'a', still_open: true, rechecked: false }); }
+    if (/Hill|West|Ames/.test(nm)) { const av3 = /Ames/.test(nm) ? 2.2 : 1.6, now = statOf(p.id, '3fg') || statOf(p.id, '3pm'); const proj = Math.round((now + av3 * (1 - f)) * 10) / 10; const L = live ? Math.max(now + 0.5, half5(proj)) : half5(av3);
+      const sd = 1.3 * Math.sqrt(Math.max(0.03, 1 - f)), over = proj >= L, pOver = Phi((proj - L) / sd);
+      props.push({ player: nm, market: 'Threes', line: String(L), pick: over ? 'over' : 'under', projection: proj, confidence: Math.max(52, pct(over ? pOver : 1 - pOver)), hit_rate: '5/10', alt_line: over ? `Over ${Math.max(0.5, L - 1)}` : `Under ${L + 1}`, alt_confidence: pct(Phi(((over ? proj - Math.max(0.5, L - 1) : L + 1 - proj)) / sd)), alt_hit_rate: '8/10', range_low: now, range_high: Math.ceil(proj + 3), reason: 'r', against: 'a', still_open: true, rechecked: false });
+      row.stats.push({ stat: '3FG', value: proj, att: proj * 2.8 }); }
     projRows.push(row);
   }
-  // ---- team picks: a wide spread
   const fav = mar >= 0 ? KA : KH, dog = fav === KA ? KH : KA, absM = Math.abs(mar);
-  const spLine = live ? half5(Math.max(0.5, absM - 1)) : 1.5;
+  const spLine = live ? half5(Math.max(0.5, absM - 1)) : 2.5;
   const pSp = Phi((absM - spLine) / sdM);
-  const totLine = live ? half5(tot) + (Math.round(tot) % 2 ? 1 : -1) : 231.5;
+  const totLine = live ? half5(tot) + (Math.round(tot) % 2 ? 1 : -1) : 135.5;
   const pOv = Phi((tot - totLine) / sdT), ovT = pOv >= 0.5;
   const TP = (market, pick, confidence, team, counts = 'score', more = {}) => ({ market, pick, team, counts, confidence, projection: tot, alt_pick: '', alt_confidence: 0, reason: 'r', against: 'a', still_open: true, rechecked: false, ...more });
-  const altTot = ovT ? totLine - 10 : totLine + 10, pAltT = Phi(((ovT ? tot - altTot : altTot - tot)) / sdT);
+  const altTot = ovT ? totLine - 9 : totLine + 9, pAltT = Phi(((ovT ? tot - altTot : altTot - tot)) / sdT);
   const team_picks = [
     TP('Moneyline', fav, pct(Math.max(winA, 1 - winA)), fav, 'score', { projection: absM }),
     TP('Spread', `${fav} -${spLine}`, pct(pSp), fav, 'score', { projection: absM, alt_pick: `${fav} +${spLine + 5}`, alt_confidence: pct(Phi((absM + spLine + 5) / sdM)) }),
@@ -116,41 +100,33 @@ function build(SNAP) {
     TP(`${KA} Team Total`, `Over ${half5(pa - 5)}`, pct(Phi(5 / (sdT * 0.7))), KA, 'score', { projection: pa }),
     TP(`${KH} Team Total`, `Under ${half5(ph + 4)}`, pct(Phi(4 / (sdT * 0.7))), KH, 'score', { projection: ph }),
   ];
-  // halves / quarters (only those not finished)
-  if (!(per >= 3 || fin)) { const t1 = h1[0] + h1[1], L = half5(t1 + 3); team_picks.push(TP('1st Half Total', `Under ${L}`, pct(Phi((L - t1) / (8 * Math.sqrt(Math.max(0.05, 1 - elapsed / 24))))), 'game', 'score', { projection: t1 }));
-    const m1 = h1[0] - h1[1]; team_picks.push(TP('1st Half Spread', `${m1 >= 0 ? KA : KH} +2.5`, pct(Phi((Math.abs(m1) + 2.5) / (7 * Math.sqrt(Math.max(0.05, 1 - elapsed / 24))))), m1 >= 0 ? KA : KH, 'score', { projection: Math.abs(m1) })); }
-  for (const i of [1, 2, 3]) { if (per > i + 1 || fin) continue; const t = qp[i][0] + qp[i][1], L = half5(t - 3); const frLeft = per === i + 1 ? Math.max(0.05, (mins + secs / 60) / 12) : 1;
-    team_picks.push(TP(`${['1st', '2nd', '3rd', '4th'][i]} Quarter Total`, `Over ${L}`, pct(Phi((t - L) / (6 * Math.sqrt(frLeft)))), 'game', 'score', { projection: t })); }
-  // part lead yes/no
-  if (!(per >= 4 || fin)) { const m3 = (qp[0][0] + qp[1][0] + qp[2][0]) - (qp[0][1] + qp[1][1] + qp[2][1]); const side = m3 >= 0 ? KA : KH; team_picks.push(TP(`${side} to Lead After 3rd Quarter`, 'Yes', pct(Phi(Math.abs(m3) / 9)), side, 'score', { projection: Math.abs(m3) })); }
-  if (live && !fin) { const dog0 = fav === KA ? KH : KA; team_picks.push(TP(`${dog0} to Win`, 'No', pct(Math.max(winA, 1 - winA)), dog0, 'score', { projection: absM }));
-    if (per < 4) { const m3 = (qp[0][0] + qp[1][0] + qp[2][0]) - (qp[0][1] + qp[1][1] + qp[2][1]); team_picks.push(TP('Winner After 3 Quarters', m3 >= 0 ? KA : KH, Math.max(60, pct(Phi(Math.abs(m3) / 8))), m3 >= 0 ? KA : KH, 'score', { projection: Math.abs(m3) })); }
+  const sdH = (i) => { const fl = per === i + 1 && live ? Math.max(0.05, (mins + secs / 60) / 20) : 1; return Math.sqrt(fl); };
+  if (!(per >= 2 || fin)) { const t1 = hp[0][0] + hp[0][1], L = half5(t1 + 3); team_picks.push(TP('1st Half Total', `Under ${L}`, pct(Phi((L - t1) / (9 * sdH(0)))), 'game', 'score', { projection: t1 }));
+    const m1 = hp[0][0] - hp[0][1]; const s1 = m1 >= 0 ? KA : KH; team_picks.push(TP('1st Half Spread', `${s1} +2.5`, pct(Phi((Math.abs(m1) + 2.5) / (7 * sdH(0)))), s1, 'score', { projection: Math.abs(m1) }));
+    team_picks.push(TP('1st Half Winner', s1, pct(Phi(Math.abs(m1) / (7 * sdH(0)))), s1, 'score', { projection: Math.abs(m1) }));
+    team_picks.push(TP(`${s1} to Lead at Halftime`, 'Yes', pct(Phi(Math.abs(m1) / (7 * sdH(0)))), s1, 'score', { projection: Math.abs(m1) })); }
+  if (!(per >= 3 || fin)) { const t2 = hp[1][0] + hp[1][1], L = half5(t2 - 3); team_picks.push(TP('2nd Half Total', `Over ${L}`, pct(Phi((t2 - L) / (9 * sdH(1)))), 'game', 'score', { projection: t2 }));
+    const m2 = hp[1][0] - hp[1][1]; const s2 = m2 >= 0 ? KA : KH; team_picks.push(TP('2nd Half Winner', s2, Math.max(55, pct(Phi(Math.abs(m2) / (7 * sdH(1))))), s2, 'score', { projection: Math.abs(m2) })); }
+  if (!live && !fin) team_picks.push(TP(`Race to 20 Points`, fav, 58, fav, 'score', { projection: absM }));
+  team_picks.push(TP(`${KA} to Score 80+ Points`, pa >= 80 ? 'Yes' : 'No', pct(pa >= 80 ? Phi((pa - 79.5) / (sdT * 0.7)) : Phi((79.5 - pa) / (sdT * 0.7))), KA, 'score', { projection: pa }));
+  team_picks.push(TP('Moneyline & Total', `${fav} & ${ovT ? 'Over' : 'Under'} ${totLine}`, Math.max(30, pct(Math.max(winA, 1 - winA) * (ovT ? pOv : 1 - pOv))), fav, 'score', { projection: tot }));
+  if (live && !fin) { team_picks.push(TP(`${dog} to Win`, 'No', pct(Math.max(winA, 1 - winA)), dog, 'score', { projection: absM }));
     team_picks.push(TP(`${KA} Winning Margin 1-5`, 'No', 78, KA, 'score', { projection: mar })); }
-  if (Math.max(a0, h0) < 20) { const sd20 = Math.max(0.3, 1); const sideR = qp[0][0] >= qp[0][1] ? KA : KH; team_picks.push(TP('Race to 20 Points', sideR, pct(Phi(Math.abs(qp[0][0] - qp[0][1]) / 3 + (a0 - h0) * (sideR === KA ? 1 : -1) / 6)), sideR, 'score', { projection: 20 })); }
-  if (per <= 2 && !fin) { const m1 = h1[0] - h1[1]; team_picks.push(TP('1st Half Moneyline', m1 >= 0 ? KA : KH, pct(Phi(Math.abs(m1) / (7 * Math.sqrt(Math.max(0.05, 1 - elapsed / 24))))), m1 >= 0 ? KA : KH, 'score', { projection: Math.abs(m1) })); }
-  if (per <= 1 && !fin) { const m1 = qp[0][0] - qp[0][1]; team_picks.push(TP('1st Quarter Spread', `${m1 >= 0 ? KA : KH} +3.5`, pct(Phi((Math.abs(m1) + 3.5) / (5 * Math.sqrt(Math.max(0.05, 1 - elapsed / 12))))), m1 >= 0 ? KA : KH, 'score', { projection: Math.abs(m1) })); }
-  team_picks.push(TP('Winning Team and Total', `${fav} and ${ovT ? 'Over' : 'Under'} ${totLine}`, pct(Math.max(winA, 1 - winA) * (ovT ? pOv : 1 - pOv)), fav, 'score', { projection: absM }));
-  team_picks.push(TP(`${dog} Winning Margin 11+`, 'No', pct(1 - (1 - Math.max(winA, 1 - winA)) * 0.35), dog, 'score', { projection: absM }));
-  team_picks.push(TP('Both Teams 100+ Points', 'Yes', pct(Phi((Math.min(pa, ph) - 99.5) / (10 * Math.sqrt(Math.max(0.03, 1 - f))))), 'game', 'score', { projection: Math.min(pa, ph) }));
-  team_picks.push(TP('Highest Scoring Half', '2nd Half', 62, 'game', 'score', { projection: tot / 2 }));
   team_picks.push(TP('Game Goes to Overtime', 'No', pct(1 - Math.max(0.02, 0.06 * (1 - f) + (absM < 3 && f > 0.9 ? 0.15 : 0))), 'game', 'score'));
-  // team-stat markets
   const threesNow = teamStat(A, '3pm') + teamStat(H, '3pm') || teamStat(A, '3fg') + teamStat(H, '3fg');
-  const thrProj = Math.round((threesNow + 26 * (1 - f)) * 10) / 10, thrL = half5(thrProj - 2);
-  team_picks.push(TP('Total Threes', `Over ${thrL}`, pct(Phi((thrProj - thrL) / (4 * Math.sqrt(Math.max(0.05, 1 - f))))), 'game', 'threes', { projection: thrProj }));
-  const rebNow = teamStat(A, 'reb') + teamStat(H, 'reb'), rebProj = Math.round((rebNow + 88 * (1 - f)) * 10) / 10, rebL = half5(rebProj + 3);
-  team_picks.push(TP('Total Rebounds', `Under ${rebL}`, pct(Phi((rebL - rebProj) / (6 * Math.sqrt(Math.max(0.05, 1 - f))))), 'game', 'rebounds', { projection: rebProj }));
-  const astNow = teamStat(A, 'ast'), astProj = Math.round((astNow + 29 * (1 - f)) * 10) / 10, astL = half5(astProj - 2);
-  team_picks.push(TP(`${KA} Assists`, `Over ${astL}`, pct(Phi((astProj - astL) / (3.5 * Math.sqrt(Math.max(0.05, 1 - f))))), KA, 'assists', { projection: astProj }));
-  
-  const period_points = [0, 1, 2, 3].map(i => ({ period: 'Q' + (i + 1), away: Math.round(qp[i][0] * 10) / 10, home: Math.round(qp[i][1] * 10) / 10 }));
+  const thrProj = Math.round((threesNow + 15 * (1 - f)) * 10) / 10, thrL = half5(thrProj - 2);
+  team_picks.push(TP('Total Threes', `Over ${thrL}`, pct(Phi((thrProj - thrL) / (3.5 * Math.sqrt(Math.max(0.05, 1 - f))))), 'game', 'threes', { projection: thrProj }));
+  const rebNow = teamStat(A, 'reb') + teamStat(H, 'reb'), rebProj = Math.round((rebNow + 70 * (1 - f)) * 10) / 10, rebL = half5(rebProj + 3);
+  team_picks.push(TP('Total Rebounds', `Under ${rebL}`, pct(Phi((rebL - rebProj) / (5.5 * Math.sqrt(Math.max(0.05, 1 - f))))), 'game', 'rebounds', { projection: rebProj }));
+  const astNow = teamStat(A, 'ast'), astProj = Math.round((astNow + 14 * (1 - f)) * 10) / 10, astL = half5(astProj - 2);
+  team_picks.push(TP(`${KA} Assists`, `Over ${astL}`, pct(Phi((astProj - astL) / (3 * Math.sqrt(Math.max(0.05, 1 - f))))), KA, 'assists', { projection: astProj }));
+  const period_points = [0, 1].map(i => ({ period: 'H' + (i + 1), away: Math.round(hp[i][0] * 10) / 10, home: Math.round(hp[i][1] * 10) / 10 }));
   const reading = { summary: `${fav} ${live ? 'should hold on' : 'are the pick'} (${KA} ${pa} - ${KH} ${ph}).`, winner: { team: winA >= 0.5 ? KA : KH, win_probability: pct(Math.max(winA, 1 - winA)), projected_score: `${KA} ${Math.round(pa)} - ${KH} ${Math.round(ph)}` }, projected_points: { away: pa, home: ph }, player_projections: projRows,
-    poll_picks: [], period_points, team_stats: [{ team: KA, stat: 'threes', value: Math.round(thrProj / 2 * 10) / 10, low: 8, high: 18 }, { team: KH, stat: 'threes', value: Math.round(thrProj / 2 * 10) / 10, low: 8, high: 19 }, { team: KA, stat: 'rebounds', value: rebProj / 2, low: 36, high: 52 }, { team: KH, stat: 'rebounds', value: rebProj / 2, low: 36, high: 52 }],
-    market_reads: [{ market: 'overtime', team: 'game', probability: Math.round(100 * Math.max(0.02, 0.06 * (1 - f))), basis: 'b' }, { market: `${KA} to lead after the 3rd quarter`, team: KA, probability: Math.round(100 * winA), basis: 'b' }], key_factors: ['k'], risks: ['r'] };
+    poll_picks: [], period_points, team_stats: [{ team: KA, stat: 'threes', value: Math.round(thrProj / 2 * 10) / 10, low: 4, high: 12 }, { team: KH, stat: 'threes', value: Math.round(thrProj / 2 * 10) / 10, low: 4, high: 12 }, { team: KA, stat: 'rebounds', value: rebProj / 2, low: 28, high: 42 }, { team: KH, stat: 'rebounds', value: rebProj / 2, low: 28, high: 42 }],
+    market_reads: [{ market: 'overtime', team: 'game', probability: Math.round(100 * Math.max(0.02, 0.06 * (1 - f))), basis: 'b' }, { market: `${KA} to lead at halftime`, team: KA, probability: Math.round(100 * Phi((hp[0][0] - hp[0][1]) / 7)), basis: 'b' }, { market: `${KA} to score 80+ points`, team: KA, probability: Math.round(100 * Phi((pa - 79.5) / (sdT * 0.7))), basis: 'b' }], key_factors: ['k'], risks: ['r'] };
   const picks = { team_picks, player_props: props };
-  // Real's lines (numbers only) — the lines the stand-in picks use
   const markets = { groups: [], markets: [
-    { id: 1, displayName: 'Spread', marketType: 'SPREAD', outcomes: [{ label: 'San Antonio Spurs', formattedLine: (fav === KA ? '-' : '+') + spLine }, { label: 'Boston Celtics', formattedLine: (fav === KH ? '-' : '+') + spLine }] },
+    { id: 1, displayName: 'Spread', marketType: 'SPREAD', outcomes: [{ label: 'Tennessee', formattedLine: (fav === KA ? '-' : '+') + spLine }, { label: 'Purdue', formattedLine: (fav === KH ? '-' : '+') + spLine }] },
     { id: 2, displayName: 'Total Points', marketType: 'TOTAL', outcomes: [{ label: 'Over', formattedLine: String(totLine) }, { label: 'Under', formattedLine: String(totLine) }] },
     ...props.map((p, i) => ({ id: 100 + i, displayName: `${p.player} ${p.market}`, marketType: 'PLAYER', outcomes: [{ label: 'Over', formattedLine: p.line }, { label: 'Under', formattedLine: p.line }] })),
   ] };
@@ -169,7 +145,6 @@ const log = s => fs.appendFileSync(path.join(HERE, 'h2.log'), `${new Date().toIS
   const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1000 });
   let errs = [], real = [], unknown = {}, aborted = [], claude = [];
   p.on('pageerror', e => errs.push(String(e.stack || e).split('\n').slice(0, 3).join(' | ')));
-  await p.exposeFunction('__claudeBrief', (sys, msg) => { try { fs.writeFileSync(path.join(HERE, 'brief_' + String(claude.length).padStart(3, '0') + '_' + sys.slice(0, 12).replace(/\W/g, '') + '.txt'), sys + '\n\n=====USER=====\n' + msg); } catch {} });
   await p.exposeFunction('__claudeAns', sys => { claude.push(sys.slice(0, 30)); const o = /^You are a sharp/.test(sys) ? S.reading : /^You turn a finished/.test(sys) ? S.picks : /^You review your own/.test(sys) ? S.grade : { picks: [] }; return JSON.stringify(o); });
   await p.setRequestInterception(true);
   p.on('request', r => {
@@ -202,7 +177,7 @@ const log = s => fs.appendFileSync(path.join(HERE, 'h2.log'), `${new Date().toIS
     window.GM_xmlhttpRequest=(o)=>{ if(!/^https:\\/\\/api\\.anthropic\\.com\\//.test(o.url||'')){ setTimeout(()=>o.onerror&&o.onerror({status:0,error:'offline in harness'}),50); return {abort(){}}; }
       let body={}; try{ body=JSON.parse(o.data);}catch(e){}
       const sys=String(Array.isArray(body.system)?body.system.map(x=>x.text||'').join(' '):body.system||'');
-      try{ window.__claudeBrief(sys, JSON.stringify(body.messages||[]).slice(0,900000)); }catch(e){} let ab=false; window.__claudeAns(sys).then(txt=>setTimeout(()=>{ if(!ab) o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:90000,output_tokens:6000},content:[{type:'text',text:txt}]})}); },400)); return {abort(){ab=true; o.onabort&&o.onabort();}}; };`);
+      let ab=false; window.__claudeAns(sys).then(txt=>setTimeout(()=>{ if(!ab) o.onload({status:200,responseText:JSON.stringify({stop_reason:'end_turn',usage:{input_tokens:90000,output_tokens:6000},content:[{type:'text',text:txt}]})}); },400)); return {abort(){ab=true; o.onabort&&o.onabort();}}; };`);
   await p.evaluateOnNewDocument(script);
   const panel = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return ''; return [...r.children].filter(e => e.tagName !== 'STYLE').map(e => e.innerText || '').join('\n'); });
   const busy = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return !!(r && (r.querySelector('.working') || /Working|Reading the game|Asking Claude|Reading both|Reading odds|left · ready|Reading \d+ games|Waiting for/.test(r.textContent || ''))); });

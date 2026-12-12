@@ -23,3 +23,21 @@ answers every request itself — nothing goes to Anthropic, Kalshi, Edge or an o
    tools/watch/diagtxt.js <store.json>` prints the 🔧 report as the panel would copy it; sort each entry into a real defect or the harness.
 5. **Fix what it finds**: reproduce each defect in plain Node first (`tests/_script.js`'s `load`), fix it, and add a check to the version's
    `tests/vNNN_unit.js` that fails on the build before — none only listed.
+
+## Stand-ins by sport (`stand-ins/`)
+
+Each is `harness.js` with its stand-in Claude adapted to one sport, as the weekend watch of Dec 11–12 2026 used them. Run them like
+`harness.js` (the same environment variables), with `SCRIPT=<your own copy of real-predictor.user.js>` so editing the repository while a game
+is watched changes nothing under it (without it they read the repository's script; `nba.js` reads `rp.user.js` in `WORK`).
+- `soccer.js` — 90 minutes and halves; results, double chance, draw no bet, handicap, totals of goals / corners / cards / shots on
+  target, yes / no markets, players' shots and scorers (Leeds v Liverpool).
+- `nhl.js` — three periods and overtime; moneyline, puck line, the 3-way result, totals of goals / shots / hits, both teams to score, a goal in
+  the first 10 minutes, saves.
+- `nba.js` — 48 minutes, quarters and halves; spreads, totals, races, both teams 100+, winner and total, threes, rebounds, double-doubles;
+  `nba_after_final.js` is the same with the loop replaced by five dumps five minutes apart after the final, to see the reviews land.
+- `ncaaw.js` — women's college: four 10-minute quarters.
+- `ncaam.js` — men's college: two 20-minute halves; `ncaam_model.js` is its stand-in's game model on its own, to adapt for another sport.
+- `tennis.js` — a tennis match (sets and games).
+- `fetchpast.js` — `node fetchpast.js <out dir> <game ids,…> [player ids,…]`: the past games' stats and feeds and the players' season feeds
+  for the briefing, read in a signed-out page with the app's own headers (GET only).
+For a sport with none yet (football), adapt the nearest: its minutes, its parts, its scoring rate and the markets Real offers for it.

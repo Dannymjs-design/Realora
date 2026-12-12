@@ -4,12 +4,12 @@
 // picks — adapt it (minutes, scoring rate, markets) for another sport. See tools/watch/README.md.
 // Env: GID, SPORT, A / H (team ids), KA / KH (team keys), PAGE (the game's www.realapp.com address), WORK (the folder of snapshots s00, s01…,
 // team_<away>, team_<home>, past/), PRE ("away,home" pre-game points).
-const puppeteer = require('/home/user/Realora/node_modules/puppeteer');
+const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path');
 const HERE = process.env.WORK || process.cwd();
 const E = process.env, GID = +E.GID, SPORT = E.SPORT || 'nba', A = +E.A, H = +E.H, KA = E.KA, KH = E.KH, PAGE = E.PAGE;
 if (!GID || !A || !H || !KA || !KH || !PAGE) { console.error('set GID SPORT A H KA KH PAGE (and WORK) — see README.md'); process.exit(2); }
-const script = fs.readFileSync(process.env.SCRIPT || '/home/user/Realora/real-predictor.user.js', 'utf8')
+const script = fs.readFileSync(process.env.SCRIPT || path.join(__dirname, '..', '..', '..', 'real-predictor.user.js'), 'utf8')
   .replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 function build(SNAP) {
   const idx = JSON.parse(fs.readFileSync(path.join(SNAP, 'index.json'), 'utf8'));

@@ -1,5 +1,5 @@
 // GET only, signed out: borrow the app's own (signed-out) request headers in the page, GET past games' stats/feed and players' seasonfeeds.
-const puppeteer = require('/home/user/Realora/node_modules/puppeteer'); const fs = require('fs'), path = require('path');
+const puppeteer = require('puppeteer'); const fs = require('fs'), path = require('path');
 const OUT = process.argv[2], IDS = process.argv[3].split(','), PIDS = (process.argv[4] || '').split(',').filter(Boolean);
 fs.mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(r => setTimeout(r, ms));

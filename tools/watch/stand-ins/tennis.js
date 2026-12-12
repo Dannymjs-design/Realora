@@ -9,7 +9,7 @@ const fs = require('fs'), path = require('path');
 const HERE = process.env.WORK || process.cwd();
 const E = process.env, GID = +E.GID, SPORT = E.SPORT || 'nba', A = +E.A, H = +E.H, KA = E.KA, KH = E.KH, PAGE = E.PAGE;
 if (!GID || !A || !H || !KA || !KH || !PAGE) { console.error('set GID SPORT A H KA KH PAGE (and WORK) — see README.md'); process.exit(2); }
-const script = fs.readFileSync((process.env.SCRIPT || '/home/user/Realora/real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync((process.env.SCRIPT || path.join(__dirname, '..', '..', '..', 'real-predictor.user.js')), 'utf8')
   .replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const build = require(path.join(HERE,'build_tennis.js'))({ fs, path, HERE, GID, SPORT, A, H, KA, KH, E });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
