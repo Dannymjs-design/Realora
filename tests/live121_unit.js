@@ -471,7 +471,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   check('"Rest-of-Game" with hyphens is the rest of the game too', S.restBet(S.betOf(P('Jamal Lewless', 'Rest-of-Game Points', '5.5', 'over', 7, 60, { at0: 10 }), true, false, names, 'ncaam')));
   { const ck = 'pred:ncaam:88', old = { ...first, at: 50, pred: { ...first.pred, betsV: 2 } }; store[ck] = { ...h2, earlier: [JSON.parse(JSON.stringify(old))], pred: { ...h2.pred, betsV: 2 } };
     const lp = S.loadPreds(ck).pre;
-    check('copies kept inside a reading saved by 1.20 get today\'s bet tags too', lp.pred.betsV === 3 && lp.earlier[0].pred.betsV === 3); }
+    check('copies kept inside a reading saved by 1.20 get today\'s bet tags too', lp.pred.betsV === 4 && lp.earlier[0].pred.betsV === 4); }
   // overtime: a reading's view covers the overtime it was made for
   const gEnd1 = G(80, 80, { period: 3, periodName: 'End OT', timeRemainingMinutes: 0 }), gOT2 = G(80, 80, { period: 4, periodName: '2OT', timeRemainingMinutes: 5 });
   const ot1R = { at: 5000, kind: 'live2', sport: 'ncaam', names, label: 'USI @ WGA', frac: 0.1, fracRaw: 0.1, live: { away: 75, home: 75, period: 'OT', pnum: 3 }, pred: { projected_points: { away: 82, home: 85 }, team_picks: [T('Moneyline', 'WGA', 68, { team: 'WGA', counts: 'score' })], player_props: [] } };
