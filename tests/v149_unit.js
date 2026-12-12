@@ -173,7 +173,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     // the bar
     S.cur.key = 'nba:501';
     const head = strip(S.glHeadHtml(rows));
-    check('the bar: "Games", the counts by section, ‹ 1/3 › for the game on screen', /^Games 1 live 1 up next 1 results ▾ ‹ 1\/3 ›$/.test(head), head);
+    check('the bar: "Games", the counts by section, ‹ 1/3 › for the game on screen', /^Games 1 live 1 up next 1 result ▾ ‹ 1\/3 ›$/.test(head), head);
     // the list drawn in the panel: hidden with no game read, shown with them; its field drawn once
     S.mount(); S.view.open = true; S.render();
     check('drawn under the panel\'s head: shown (the index has games), folded at first', S.ui.gl.style.display === '' && S.ui.glb.style.display === 'none' && /Games/.test(S.ui.glh.innerHTML), [S.ui.gl.style.display, S.ui.glb.style.display]);
