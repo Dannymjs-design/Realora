@@ -13659,10 +13659,12 @@ Answer with the JSON object described by the response format.`;
     if (saved.realFails || saved.gradeGaveUp) { saved.realFails = 0; saved.gradeGaveUp = null; patchSaved(key, { realFails: 0, gradeGaveUp: null }); } // Real answers again, game and box: the count starts over
     let tn = null;
     if (sport === 'tennis') { // the sides are the players, not their flags; the match point by point (read once, kept) gives aces, double faults, breaks and tiebreaks
-      game = playerSides(game); playerStats(stats, game);
+      withDiag(revAs, () => { game = playerSides(game); playerStats(stats, game); });
       if ((saved.pred?.team_stats || []).length || (saved.pred?.market_reads || []).length) {
         tn = cacheGet(`tn2:${id}`);
-        if (!tn || tnOld(tn)) { const v = tennisSummary(await realGetRaw(`/games/${id}/sport/${sport}/${FEED('all')}`).catch(() => null)); if (v) tn = v; if (v?.ended) cachePut(`tn2:${id}`, v); } // (1.26: one saved before every point was kept is read once more — breaks of serve from the set histories)
+        // (1.63.6, a games list watched: "[A tennis feed had no Set plays] … nhl VAN @ LAK" — the review's own reading of the feed filed under
+        //  the game on screen: read after the request, under the review's name — synchronous, so nothing else is filed under it)
+        if (!tn || tnOld(tn)) { const fd = await realGetRaw(`/games/${id}/sport/${sport}/${FEED('all')}`).catch(() => null), v = withDiag(revAs, () => tennisSummary(fd)); if (v) tn = v; if (v?.ended) cachePut(`tn2:${id}`, v); } // (1.26: one saved before every point was kept is read once more — breaks of serve from the set histories)
       }
     }
     let chat = { n: 0, txt: '' }; try { chat = await reviewChat(id, sport, game, saved); } catch { chat = { n: 0, txt: '' }; } // (1.37: the game's chat — what it saw happen)
@@ -20405,7 +20407,7 @@ Answer with the JSON object described by the response format.`;
       // (1.63.6, a games list watched: "Lines that rarely miss: 41 settled · said 85% · came in 73% · on the mark" — 41 lines of 2 games,
       //  held back as l2Shift holds them (the lines that rarely miss count games too, since 1.63.4), and 12 points off called on the mark.
       //  The same games test as l2Shift; "on the mark" only within L2_MARK points, else what holds the correction back)
-      const byG = /^live:/.test(f) || f === 'near', ng = n => `${Math.round(+n || 0)} game${+n === 1 ? '' : 's'}`, bd = F.b?.[L2_BAND(said)], bl = `${L2_BAND(said) * 10}–${L2_BAND(said) * 10 + 9}%`;
+      const byG = /^live:/.test(f) || f === 'near', ng = n => { const k = Math.round(+n || 0); return `${k} game${k === 1 ? '' : 's'}`; }, bd = F.b?.[L2_BAND(said)], bl = `${L2_BAND(said) * 10}–${L2_BAND(said) * 10 + 9}%`;
       const held = sh ? ` · <b>correcting ${sh > 0 ? '+' : ''}${sh}</b>` : byG && (+F.g || 0) < LC_GAMES ? ` · from ${ng(F.g)} — corrects from ${LC_GAMES}` : F.n < 30 && !(bd && bd.n >= L2_MIN) ? ' · not enough yet to correct'
         : Math.abs(came - said) < L2_MARK ? ' · on the mark' : bd && bd.n >= L2_MIN && byG && (+bd.g || 0) < LC_GAMES ? ` · not corrected yet — its ${bl} lines are from ${ng(bd.g)}, it corrects from ${LC_GAMES}`
         : bd && bd.n >= L2_MIN ? ` · not corrected — its ${bl} lines, the ones it corrects by, came in ${Math.round((bd.w / bd.n) * 100)}% on ${Math.round(bd.s / bd.n)}%` : ' · not corrected yet';
@@ -24957,7 +24959,7 @@ Answer with the JSON object described by the response format.`;
         shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, per kind of market once it has ${CAL_MIN} graded picks of its own, pre-game and in-game picks apart once a band has ${CAL_MIN} of that kind, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">Confidence correction starts once a 5-point confidence band has ${CAL_MIN} graded picks.</div>`,
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
       ].join('');
-      return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span><span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span></div>
+      return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span>${tw + tl ? `<span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span>` : '<span class="conf dim">no pick graded yet</span>' /* (1.63.6, a games list watched: "TENNIS · 1 graded reading · 0-0 (0%)" — a review that settled no pick) */}</div>
         <table><tbody>${rec.map(([c, r]) => `<tr><td>${esc(catName(c))}</td><td>${r.w}-${r.l}${r.p ? '-' + r.p : ''}</td><td class="${recTone(r)}"${recSaid(r) != null ? ` title="${Math.round(r.sn)} of its picks have what they said on record: ${Math.round(recSaid(r))}% on average, ${pct(+r.sw || 0, +r.sn)}% of them came in"` : ''}><span class="rate"><i style="width:${pct(r.w, r.w + r.l)}%"></i></span>${pct(r.w, r.w + r.l)}%</td></tr>`).join('')}</tbody></table>
         ${learnedBits}
         ${scHtml(sp)}
@@ -29068,7 +29070,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.63.2 — "nothing live once games start") A leg's chance now while its game is in play: the cards' own number (liveOf, lcAdj) on the
    *  game on screen's box, else on the background's last read of it (bglSnap — the list's games in play are read while the list is open:
-   *  bglWanted). → { p (0–1), pct, done } | null (not started, no read yet, a one-on-one sport). Display only. */
+   *  bglWanted). → { p (0–1), pct, done } | { nf } (a one-on-one match in play the score hasn't settled: not followed live) | null (not
+   *  started, no read yet). Display only. */
   function multiLegLive(l, games) {
     const g = games[l.gi], rec = g && g.rec; if (!rec || !rec.pred) return null;
     const row = l.alt ? { ...l.t, promoted: true } : l.t;
@@ -29079,7 +29082,8 @@ Answer with the JSON object described by the response format.`;
     if (INDIVIDUAL.has(g.sport)) {
       let gm = null;
       if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) gm = cur.game;
-      else { try { const S = realGameStore(); gm = S ? S(g.sport, +g.id) || null : null; } catch { gm = null; } }
+      else { const a = bglSnap.get(g.key); gm = (a && a.game) || null; // (the background's last read of it, when it has one — a game you left)
+        if (!gm) { try { const S = realGameStore(); gm = S ? S(g.sport, +g.id) || null : null; } catch { gm = null; } } }
       if (gm && !(isLive(gm) || isEnded(gm))) return null;
       if (!gm && !(+g.start && +g.start <= Date.now())) return null;
       const d = gm ? scoreOnly(row, rec, gm) : null;

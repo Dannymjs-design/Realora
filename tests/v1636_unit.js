@@ -278,6 +278,38 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   P3.push(done.then(r => check('L1-07: "Big miss on the total" of the TNTC @ ARIZ review names it — "ncaam TNTC @ ARIZ (its review)" — never the tennis match on screen', Array.isArray(r) && r.length > 0 && r.every(x => /ncaam TNTC @ ARIZ \(its review\)/.test(x)) && !r.some(x => /tennis|Sakamoto/.test(x)), r)));
 }
 
+// L3-09 — 🔧: the tennis review's reading of its feed names the match reviewed, never the game on screen
+{
+  const st = { settings: { totalsHigh: false, minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true } };
+  const side = g => ({ setScores: g.map(x => ({ games: x })) });
+  const fin = { id: 135113, sport: 'tennis', status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', awayTeamScore: 3, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2, awayPlayerId: 11, homePlayerId: 12,
+    awayTeam: { key: 'ESP', name: 'Spain' }, homeTeam: { key: 'CZE', name: 'Czechia' }, awayPlayer: { id: 11, firstName: 'Darwin', lastName: 'Blanch' }, homePlayer: { id: 12, firstName: 'Dominik', lastName: 'Kumstat' },
+    gameEndDateTime: new Date(NOW - 3 * HR).toISOString(), additionalInfo: { bestOf: 5, tournamentLevel: 'atp_next_generation', awayScoreInfo: side([4, 2, 4, 4]), homeScoreInfo: side([2, 4, 1, 2]) } };
+  const feed = { game: fin, plays: [{ id: 1, type: 'Game', additionalInfo: { server: 'away', winnerQualifier: 'away', points: [] } }] };
+  const fetch = async url => { const pth = new URL(typeof url === 'string' ? url : url.url).pathname; const body = /\/light$/.test(pth) ? { game: fin } : /\/stats$/.test(pth) ? { playerBoxScores: [], gameBoxScore: { periods: [], teamBoxScores: [] } } : /\/feed$/.test(pth) ? feed : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
+  class X { open() {} setRequestHeader() {} send() {} }
+  const key = 'pred:tennis:135113';
+  st[key] = { sport: 'tennis', label: 'D. Blanch vs D. Kumstat', kind: 'pre', at: NOW - 6 * HR, start: new Date(NOW - 5 * HR).toISOString(), ver: '1.63.5', bar: 60, frac: 1, fracRaw: 1, names: { a: ['D. Blanch', 'Darwin Blanch'], h: ['D. Kumstat', 'Dominik Kumstat'] },
+    pred: { summary: 's', winner: { team: 'D. Blanch', win_probability: 80 }, projected_points: { away: 3, home: 1 }, team_picks: [], player_props: [], team_stats: [{ team: 'D. Blanch', stat: 'aces', projection: 5 }], key_factors: [], risks: [] } };
+  const S = L0(['gradeOne', 'diag', 'cur'], st, { fetch, win: { XMLHttpRequest: X }, claude: () => ({ picks: [], projections: [], misses: [], reads: [], summary: 's', playbook: [] }), setTimeout: (fn, ms) => (ms <= 1000 ? setTimeout(fn, ms) : 0) });
+  const done = S.err ? Promise.resolve(S.err) : (async () => {
+    const x = new X(); x.open('GET', 'https://web.realapp.com/livefeed/all/feed'); x.setRequestHeader('real-request-token', 'dummy'); x.send();
+    Object.assign(S.cur, { sport: 'nhl', key: 'nhl:9', game: { id: 9, sport: 'nhl', status: 'scheduled', awayTeam: { key: 'VAN' }, homeTeam: { key: 'LAK' } }, data: { sport: 'nhl', label: 'VAN @ LAK' } });
+    try { await S.gradeOne(key, st[key]); } catch (e) { return String(e); }
+    const it = Object.values(S.diag.items).find(v => v.kind === 'A tennis feed had no Set plays');
+    return it ? it.samples : 'no "A tennis feed had no Set plays" note';
+  })();
+  P3.push(done.then(r => check('L3-09: the review\'s "A tennis feed had no Set plays" names "tennis D. Blanch vs D. Kumstat (its review)" — never the NHL game on screen', Array.isArray(r) && r.length > 0 && r.every(x => /tennis D\. Blanch vs D\. Kumstat \(its review\)/.test(x)) && !r.some(x => /VAN @ LAK|nhl/.test(x)), r)));
+}
+
+// L3-10 — 📈: a sport whose graded reading graded no pick says so — never "0-0 (0%)"
+{
+  const S = L0(['recordHtml', 'settings'], { settings: { minConf: 60, learn: true }, 'learn:tennis': { games: 1, gamesBy: { pre: 1, live: 0 } }, 'learn:nhl': { games: 2, gamesBy: { pre: 2, live: 0 }, rec: { 'Who wins': { w: 1, l: 1, p: 0 } } } });
+  const h = S.err ? S.err : tryV(() => plain(S.recordHtml()));
+  check('L3-10: "TENNIS 1 graded reading (1 pre-game · 0 in-game)" and no pick graded — "no pick graded yet", never "0-0 (0%)"', typeof h === 'string' && /TENNIS 1 graded reading \(1 pre-game · 0 in-game\) no pick graded yet/.test(h) && !/0-0 \(0%\)/.test(h), typeof h === 'string' ? (h.match(/TENNIS.{0,80}/) || [h.slice(0, 200)])[0] : h);
+  check('…a sport with graded picks keeps its record: "NHL … 1-1 (50%)" (a guard)', typeof h === 'string' && /NHL 2 graded readings \(2 pre-game · 0 in-game\) 1-1 \(50%\)/.test(h), typeof h === 'string' ? (h.match(/NHL.{0,80}/) || [h.slice(0, 200)])[0] : h);
+}
+
 // L3-06 / L3-07 — a list's tennis legs in play: settled by the score where it can, else "not followed live"; a combo all in says so
 {
   const set = g => ({ games: g, tiebreak: null, isWinner: false });
@@ -296,12 +328,14 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     Object.assign(S.cur, { key: 'tennis:5', sport: 'tennis', game: ten, data: recT, preds: { pre: recT, live: null, half: null, live2: null } });
     const lt = S.multiLegLive(tot, games), lw = S.multiLegLive(win, games);
     const c1 = { size: 2, c: 77, p: 0.77, legs: [tot, fla], parts: [{ n: 1, p: 0.88 }, { n: 1, p: 0.92 }], games: 2, pairs: 0 }, c2 = { size: 2, c: 81, p: 0.81, legs: [win, fla], parts: [{ n: 1, p: 0.84 }, { n: 1, p: 0.92 }], games: 2, pairs: 0 };
-    return { lt, lw, legW: plain(S.multiLegHtml(win, games, 0)), legT: plain(S.multiLegHtml(tot, games, 0)), card1: plain(S.multiCardHtml(c1, games, 0, 'm1')), card2: plain(S.multiCardHtml(c2, games, 1, 'm1')) };
+    return { lt, lw, legW: plain(S.multiLegHtml(win, games, 0)), legT: plain(S.multiLegHtml(tot, games, 0)), card1: plain(S.multiCardHtml(c1, games, 0, 'm1')), card2: plain(S.multiCardHtml(c2, games, 1, 'm1')),
+      card3: (() => { const g3 = [games[0], { ...games[1], rec: { ...recN, settled: { at: NOW, picks: [{ ref: 'T1', done: 'push' }] } } }]; return plain(S.multiCardHtml(c1, g3, 2, 'm1')); })() };
   });
   check('L3-06: a tennis leg the score has settled (Over 15.5 games at 6-4, 5-3 — 18 played) is marked in now (it had no word at all)', !!r && r.lt && r.lt.done === 'won' && /✓ in now/.test(r.legT || ''), r && (r.err || { lt: r.lt, legT: r.legT }));
   check('L3-06: a tennis leg the score has not settled (Match Winner A. Blanch, 1 set up) says it is not followed live — never silent', !!r && r.lw && r.lw.nf === true && /not followed live — marked once the score settles it/.test(r.legW || ''), r && (r.err || { lw: r.lw, legW: r.legW }));
   check('…and a combo holding it says the match is not followed live — its leg counts at its chance as read in the now', !!r && /A\. Blanch vs D\. Kumstat: not followed live \(one-on-one\) — its legs count at the chance as read in the now/.test(r.card2 || '') && /now 84%/.test(r.card2 || ''), r && (r.err || r.card2));
   check('L3-07: a combo whose legs are all in (one settled, one the score settled) says "✓ every leg in now" — never "now 100%"', !!r && /✓ every leg in now/.test(r.card1 || '') && !/now 100%/.test(r.card1 || ''), r && (r.err || r.card1));
+  check('…every leg decided with a push among them: said so — never "now 100%" nor "every leg in"', !!r && /every leg decided now — a push or void among them/.test(r.card3 || '') && !/now 100%|✓ every leg in/.test(r.card3 || ''), r && (r.err || r.card3));
 }
 
 // L3-08, the picker: games at one start keep their places; a game's state from the panel's own fresher word
