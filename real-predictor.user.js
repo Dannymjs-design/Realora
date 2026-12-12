@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.4
+// @version      1.63.5
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -613,7 +613,9 @@
       e.c.set(String(p.id ?? `${per}|${mm}|${ss}|${p.teamId}`), { h: per, m: mm >= endM ? endM + Math.min(30, ss) : mm + ss / 60 });
     }
     e.at = Date.now(); feedCards.delete(k); feedCards.set(k, e);
-    while (feedCards.size > FEED_CARD_GAMES) feedCards.delete(feedCards.keys().next().value);
+    // (1.63.5 review: the live feed's answer names every soccer game with a card — on a busy Saturday the game on screen's were pushed out; it never is)
+    const here = () => { try { return String(cur.gameId ?? ''); } catch { return ''; } };
+    while (feedCards.size > FEED_CARD_GAMES) { const old = [...feedCards.keys()].find(x => x !== here()); if (old == null) break; feedCards.delete(old); }
   }
   // (firstVisibleAt: when the tab was first in front — the page's own start when it was in front from the start, so the 20 s are the page's)
   let lateSeen = 0, lateAct = '', lateTimer = 0, typedAt = 0, firstVisibleAt = (typeof document !== 'undefined' && document.hidden) ? 0 : ((typeof performance !== 'undefined' && +performance.timeOrigin) || Date.now());
@@ -9220,11 +9222,14 @@ Answer with the JSON object described by the response format.`;
    *  past the main one whose Poisson chance reaches fillAlts' aim, at the mean the projection gives or the one the main line's confidence
    *  backs out — whichever is less sure for the pick. → { L, c } | null (none) | undefined (not a count: the range's normal, as before). */
   function countAlt(t, main, over, pr, T) {
-    if (!COUNT_STAT.test(String(t.market || '')) || !(pr >= 0) || pr > 25 || !(main >= 0) || Number.isFinite(+t.at0)) return undefined;
+    // (1.63.5 review: an in-game reading stamps at0 — what he had when it was read — before fillAlts; the count still to come is priced as
+    //  propChance prices it: the projection less at0, each line less at0 — it used to fall back to the range's normal in play, 79% against 88%)
+    const v = Number.isFinite(+t.at0) ? Math.max(0, +t.at0) : 0;
+    if (!COUNT_STAT.test(String(t.market || '')) || !(pr >= 0) || pr - v > 25 || !(main >= 0)) return undefined;
     const cdf = (m, x) => { if (x < 0) return 0; let term = Math.exp(-m), sum = term; for (let i = 1; i <= x; i++) { term *= m / i; sum += term; } return Math.min(1, sum); };
-    const pAt = (m, L) => (over ? 1 - cdf(m, Math.floor(L)) : cdf(m, Math.ceil(L) - 1)); // (the line's chance at mean m)
+    const pAt = (m, L) => (over ? 1 - cdf(m, Math.floor(L - v)) : cdf(m, Math.ceil(L - v) - 1)); // (the line's chance at mean m of what is still to come)
     const c0 = +t.confidence / 100;
-    let m = Math.max(0.03, pr);
+    let m = Math.max(0.03, pr - v);
     if (c0 > 0.02 && c0 < 0.98 && Math.abs(main - Math.round(main)) > 0.1) { // (the mean the main line's own confidence says)
       let lo = 0.001, hi = 30; for (let i = 0; i < 50; i++) { const md = (lo + hi) / 2; if ((pAt(md, main) < c0) === over) lo = md; else hi = md; }
       const mc = (lo + hi) / 2; m = over ? Math.min(m, mc) : Math.max(m, mc);
@@ -10055,7 +10060,9 @@ Answer with the JSON object described by the response format.`;
       if (dcBoth(x) && dcBoth(y)) return x.k === y.k ? 'same' : null;
       const o = dcBoth(x) ? y : x, wo = whoWins(o), win = String((dcBoth(x) ? x : y).k).split('|')[1];
       if (!wo || wo.win !== win) return null;
-      return o.d === 'h' ? { mid: [Math.max(1, wo.lo), Infinity] } : { mid: [-Infinity, Math.min(-1, wo.hi)] };
+      // (1.63.5 review: { mid } alone was worded as a total — "both win if it ends on 1–Infinity" — and a spread's range was cut at 1: LIV +1.5
+      //  and "LEE or LIV" both win when LIV loses by 1 too. dc: the side whose win both need; the range is that side's, less the draw)
+      return { mid: [wo.lo, wo.hi], dc: o.d };
     }
     const wx = whoWins(x), wy = whoWins(y);
     if (wx && wy) {
@@ -11626,7 +11633,7 @@ Answer with the JSON object described by the response format.`;
     const c = JSON.parse(JSON.stringify(pred || {}));
     for (const [ref, { it }] of Object.entries(refMap(c))) {
       it.ref = ref;
-      for (const k of ['raw_confidence', 'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'os', 'alt_os', 'os0', 'os1', 'alt_os0', 'alt_os1', 'os_out', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled', 'yn_np']) delete it[k]; // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
+      for (const k of ['yn_bet', 'raw_confidence', 'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0', 'ps1', 'alt_ps0', 'alt_ps1', 'os', 'alt_os', 'os0', 'os1', 'alt_os0', 'alt_os1', 'os_out', 'raw_win_probability', 'claude_win_probability', 'alt_auto', 'cal_held', 'alt_cal_held', 'hit_src', 'alt_hit_src', 'cut', 'alt_cut', 'flip', 'alt_flip', 'bet', 'alt_bet', 'closing', 'live0', 'alt_live0', 'own', 'alt_own', 'alt_win', 'read_settled', 'alt_read_settled', 'yn_np']) delete it[k]; // the panel's own bookkeeping: not part of what's graded (1.29 review: nor the panel's own won / lost for a line the score settled while the reading was made — the review grades it from the box)
     }
     if (Array.isArray(c.market_reads)) c.market_reads.forEach((x, i) => { if (x && typeof x === 'object') { x.ref = 'M' + (i + 1); delete x.own; delete x.own_q; delete x.own_c; delete x.raw_probability; } }); // the yes/no chances: M1, M2… (1.28: without the panel's own price of each — stampReads — and Claude's own number before blendCarry, the panel's bookkeeping)
     delete c.carried;
@@ -11812,6 +11819,9 @@ Answer with the JSON object described by the response format.`;
     if (/\b(?:quarters?|halves|half|periods?|innings?|minutes?|mins?|sets?|every|first|1st|race|player|players|anyone|anybody|someone|either|any|a|an|lead|leads|win|wins|margin)\b/.test(x)) return true;
     return !!x.replace(READ_N_FILL, ' ').trim();
   };
+  // (1.63.5 review: "Both Teams to Score in Each Half" read as a goal in each half — LIV 1-0 in both halves, LEE none, graded won by the box.
+  //  Both teams in both halves is its own question: left to the review, never the game's own goals in both halves)
+  const READ_BOTH_EACH = /\b(?:both (?:teams?|sides?)|btts)\b.*\b(?:both halves|each half)\b|\b(?:both halves|each half)\b.*\b(?:both (?:teams?|sides?)|btts)\b/;
   const READ_KINDS = [
     ['score n or more', READ_SCORE_N], ['tiebreak', /tie[- ]?break/], ['straight sets', /straight[- ]sets/], ['deciding set', /deciding set|final set|goes? the distance|\b(third|3rd|fifth|5th) set/], ['first set', /\b(1st|first) set/],
     ['goals in both halves', /(goals?|scor\w*) in (?:both halves|each half)|(?:both halves|each half).{0,12}(goals?|scor)/], ['both teams to score', /both (teams?|sides?) (to )?scor|\bbtts\b/], ['clean sheet / shutout', /clean sheet|shut ?out|to nil/],
@@ -11827,7 +11837,7 @@ Answer with the JSON object described by the response format.`;
   // (1.38: "(incl. OT)" / "including overtime" says what counts in another question — "Game decided by 1 goal or less (incl. OT)" is a close
   // game, "TOR to win (incl. OT)" a win — never the overtime yes / no: DET @ BOS's 42% was priced as "will it go to overtime", 20%)
   const READ_INCL_OT = /\(?\b(?:incl|inc|including|includes)\.?\s+(?:ot|overtime|extra[- ]time|extra innings|shoot[- ]?outs?|so)\b\)?/g;
-  const readKind = (market, sport) => { const t = readText(market).replace(READ_INCL_OT, ' ').replace(/\s+/g, ' ').trim(); if (sport === 'ufc' && UFC_DISTANCE.test(t)) return 'goes the distance'; for (const [k, re] of READ_KINDS) if (re.test(t)) return k; return 'other'; };
+  const readKind = (market, sport) => { const t = readText(market).replace(READ_INCL_OT, ' ').replace(/\s+/g, ' ').trim(); if (sport === 'ufc' && UFC_DISTANCE.test(t)) return 'goes the distance'; if (READ_BOTH_EACH.test(t)) return 'other'; for (const [k, re] of READ_KINDS) if (re.test(t)) return k; return 'other'; };
   // 1.23.10 — wordings the final box can't settle as asked (readTruth leaves them to the review): a part of the game that isn't the question's
   // own ("in the 3rd period", "2nd half", "after 75'"), a count above one ("2+", "over 1.5"), two questions in one ("BTTS & over 2.5"), a kind
   // of score the box doesn't name ("a penalty goal", "first touchdown")
@@ -19427,7 +19437,8 @@ Answer with the JSON object described by the response format.`;
       const what = isProp ? (c.promoted ? c.alt_line : `${c.pick === 'over' ? 'Over' : 'Under'} ${c.line}`) : ky(teamPickTxt(c, !!c.promoted), r);
       if (rel === 'against') return ` <span class="dim">· the latest reading takes the other side: <b>${esc(what)}</b> (${shownConf(c)}%)</span>`;
       const [lo, hi] = rel.mid, span = (x, y) => (x === y ? `${x}` : `${x}–${y}`);
-      const both = rel.margin ? (lo >= 1 && Number.isFinite(hi) ? `${tkOf(names, 'h')} wins by ${span(lo, hi)}` : hi <= -1 && Number.isFinite(lo) ? `${tkOf(names, 'a')} wins by ${span(-hi, -lo)}` : lo === 0 && hi === 0 ? 'it ends level' : `the margin ends between ${lo} and ${hi} (home)`) : `it ends on ${span(lo, hi)}`;
+      const dcW = (k, a, z) => (a >= 1 ? `${k} wins${a > 1 ? ` by ${a}+` : ''}` : `${k} wins, or loses by ${span(1, -a)}`); // (1.63.5 review: the double chance on both sides — the draw its only loss)
+      const both = rel.dc ? (rel.dc === 'h' ? dcW(tkOf(names, 'h'), lo) : dcW(tkOf(names, 'a'), -hi)) : rel.margin ? (lo >= 1 && Number.isFinite(hi) ? `${tkOf(names, 'h')} wins by ${span(lo, hi)}` : hi <= -1 && Number.isFinite(lo) ? `${tkOf(names, 'a')} wins by ${span(-hi, -lo)}` : lo === 0 && hi === 0 ? 'it ends level' : `the margin ends between ${lo} and ${hi} (home)`) : `it ends on ${span(lo, hi)}`;
       if (rel.side) return ` <span class="dim">· the latest reading takes the other side: <b>${esc(what)}</b> (${shownConf(c)}%) — both win only if ${esc(both)}</span>`;
       return ` <span class="dim">· the latest reading has ${esc(what)} (${shownConf(c)}%) — not the other side: both win if ${esc(both)}</span>`;
     }
@@ -28382,7 +28393,7 @@ Answer with the JSON object described by the response format.`;
     const M = mbLoad(key), i = mbIdx(M, recAt, ref);
     if (i >= 0) { if (M.l[i].f) return false; M.l.splice(i, 1); if (!M.l.some(e => +e.r === +recAt)) delete M.rs[recAt]; mbSave(key, M); return true; } // (a line already counted in your record stays in it)
     const rec = mbRecOf(recAt), row = rec ? sgpRow(rec, ref) : null; if (!row) return false; // (review: a row of a reading since replaced is on the Live board with its ☆ — the tap did nothing)
-    const [t, isProp] = row; let b = null; try { b = (t.promoted ? row[2].alt_bet : row[2].bet) || betOf(row[2], isProp, !!t.promoted, namesOf(rec), rec.sport) || null; } catch { b = null; }
+    const [t, isProp] = row; let b = null; try { b = (t.promoted ? row[2].alt_bet : row[2].bet) || betOf(row[2], isProp, !!t.promoted, namesOf(rec), rec.sport) || (!isProp && !t.promoted && row[2].yn_bet) || null; } catch { b = null; } // (1.63.5 review: a yes / no total's ★ by its over / under — the Total tile's "you took", and "against your bet" on its Over)
     // (1.63.5: taken in play, its chance at that moment as the Live cards priced it — the panel's own %, no price — and where the game was:
     //  the tiles say "you took Over 0.5 at 74% (10:00 3rd period) → 29% now")
     let cn = null; const inPlay = !!cur.game && isLive(cur.game) && !playedOut(cur.game); if (inPlay) { try { cn = ladPct(liveOf(t, isProp, rec)); } catch { cn = null; } }
@@ -28411,7 +28422,11 @@ Answer with the JSON object described by the response format.`;
   }
   /** Two bets on one question that cannot both win (review: the other side on a line apart — your Over 215.5 and an Under 239.5, your
    *  BOS -3.5 and DAL +9.5 — wins together with yours across a range: not "against your bet"). */
+  /** (1.63.5 review) a ★ saved before 1.63.5 on a rung prop ("2+ Shots on Target" · Under 1.5) keeps the rung in its key ("prop|wirtz|2 shots on
+   *  target"); betOf no longer does when the rung IS the line (N+ at N − 0.5) — the old key read as today's, so the two still meet. */
+  const mbRungOff = x => { const p = String(x?.k || '').split('|'); if (p[0] !== 'prop' || !p[2] || !Number.isFinite(+x.l)) return x; const n = +x.l + 0.5, q = ` ${p[2]} `.replace(new RegExp(` ${n} `), ' ').trim(); return q && q !== p[2] && Number.isInteger(n) ? { ...x, k: [p[0], p[1], q, ...p.slice(3)].join('|') } : x; };
   function mbAgainst(x, y) {
+    x = mbRungOff(x); y = mbRungOff(y);
     if (!x || !y || x.k !== y.k || x.d === y.d) return false;
     if (dcBoth(x) || dcBoth(y)) return false; // (1.63.5: the double chance on both sides wins with either side's win)
     const wx = whoWins(x), wy = whoWins(y);
@@ -28422,7 +28437,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** "against your bet" on a card that is the other side of a line you hold. */
   function mbSide(t, isProp, rec = cur.data) {
-    try { const M = mbLoad(); if (!M.l.length || !t) return ''; const b = (t.promoted ? t.alt_bet : t.bet) || null; if (!b || !b.k) return '';
+    try { const M = mbLoad(); if (!M.l.length || !t) return ''; const b = (t.promoted ? t.alt_bet : t.bet) || (!isProp && !t.promoted && t.yn_bet) || null; if (!b || !b.k) return ''; // (1.63.5 review: a yes / no total by its over / under)
       return M.l.some(e => e.b && !e.res && mbAgainst({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
   }
   /** Results for a game's held lines → your record. P: the game's saved readings (settled / reviewed), else the tracker once it is over. */

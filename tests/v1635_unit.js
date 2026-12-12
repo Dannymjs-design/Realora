@@ -144,6 +144,11 @@ const tp = (t, rec, g, box = [], prop = false, tb = []) => { if (T.err) return {
   const a = X3.err ? X3.err : tryV(() => at3(78, 20, 0, [card(1, 78)])), b = X3.err ? X3.err : tryV(() => at3(83, 0, 1, null)), c = X3.err ? X3.err : tryV(() => at3(86, 0, 1, [card(1, 78), card(2, 85)]));
   check('9: a card window opened at 78\' with the feed\'s 78\' yellow already in, Real\'s box catching up at 83\': no "a card came" (that card was before it)', typeof b === 'string' && /Next 10 minutes · 78'–88' · A card/.test(b) && !/✓ 78'–88': a card came/.test(b), [a, b]);
   check('…the feed\'s 85\' yellow settles it: "✓ 78\'–88\': a card came"', typeof c === 'string' && /✓ 78'–88': a card came/.test(c), c);
+  { // (review: the check above passes on 1.63.4 too — Real's box has caught up by then. Here Real's box never moves: only the feed's card can settle it)
+    const X4 = S.err ? L0(W) : L0([...W, 'cardsHeard']), at4 = (m, feed) => { if (feed && X4.cardsHeard) X4.cardsHeard(60609, { plays: feed }); Object.assign(X4.cur, { game: gS('inprogress', 0, 0, 2, m, 0), sport: 'soccer', key: 'soccer:60609', livePeriods: null, liveBox: [], liveTeamBox: tbC(0), boxAt: Date.now() }); return String(X4.winHtml(rec)).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '); };
+    const d0 = X4.err ? X4.err : tryV(() => at4(78, [card(1, 78)])), d1 = X4.err ? X4.err : tryV(() => at4(86, [card(1, 78), card(2, 85)]));
+    check('9 (review): Real\'s box still at 0, the feed\'s 85\' card settles the 78\' window: "✓ 78\'–88\': a card came"', typeof d1 === 'string' && /✓ 78'–88': a card came/.test(d1), [d0, d1]);
+  }
   check('…the feed\'s cards come from what Real\'s page reads itself (the game\'s feed and the live feed, heard in the json wrapper) and from the reading\'s own fresh read — no request of their own', /\/livefeed\\\/all\\\/feed\\b\/\.exec\(u\)/.test(SRC) && /cardsHeard\(target\.id, p2\); cardsHeard\(target\.id, f2\)/.test(SRC));
 }
 
@@ -189,6 +194,56 @@ const tp = (t, rec, g, box = [], prop = false, tb = []) => { if (T.err) return {
   check('11: on the Live board "Double Chance FUL or TOT" is no card beside "FUL or Draw" at the bar (two cards that both win when FUL wins)', Array.isArray(d1) && d1.includes('Double Chance · FUL or Draw') && !d1.includes('Double Chance · FUL or TOT'), d1);
   const d2 = board(1, 1, 44, f => { const o = f.team_picks.find(t => t.market === 'Total Goals' && t.pick === 'Over 1.5'); o.pick = 'Over 2.5'; o.confidence = 72; f.team_picks.find(t => t.market === 'Total Goals' && t.pick === 'Under 3.5').pick = 'Under 4.5'; });
   check('…nor Total Goals Under 4.5 beside Over 2.5 when both are at the bar (the Shots Over 0.5 / Under 1.5 pair the same way)', Array.isArray(d2) && d2.filter(x => /^Total Goals · /.test(x)).length === 1, d2);
+}
+
+// ===================================================================== the review's findings (each fails on the build before its fix)
+{
+  // R1 — the copy sent for grading carries no yes / no total's bookkeeping
+  const S = L0(['tagBets', 'withRefs']);
+  const p = { team_picks: [{ market: 'Over 2.5 Total Goals', pick: 'No', team: 'game', counts: 'score', confidence: 80 }], player_props: [] };
+  const w = S.err ? S.err : tryV(() => { S.tagBets(p, NM, 'soccer'); return [!!p.team_picks[0].yn_bet, S.withRefs(p).team_picks[0]]; });
+  check('R1: a yes / no total\'s yn_bet (tagged) never goes to the review (withRefs takes it off, as yn_np)', Array.isArray(w) && w[0] === true && !('yn_bet' in w[1]), w);
+}
+{
+  // R2 — both teams in each half is no goal in each half
+  const R = L0(['readTruth', 'readKind']), F = { names: NM, ft: [0, 2], final: [0, 2], halves: [[0, 1], [0, 1]], REG: 2, played: [[0, 1], [0, 1]], first: null, reds: [0, 0] };
+  const r = R.err ? R.err : tryV(() => ['Both Teams to Score in Each Half', 'Both Teams to Score in Both Halves', 'BTTS in each half'].map(m => [R.readKind(m, 'soccer'), R.readTruth(m, 'soccer', F, 'game')]));
+  check('R2: "Both Teams to Score in Each Half" (LIV 1-0 in each half, LEE none) is never graded won as a goal in each half — left to the review', Array.isArray(r) && r.every(x => x[0] === 'other' && x[1] !== true), r);
+  const g = R.err ? null : tryV(() => R.readTruth('A goal in each half', 'soccer', F, 'game'));
+  check('…"A goal in each half" on the same halves is still yes (a guard)', g === true, g);
+}
+{
+  // R3 — a count's safer line in play (at0 stamped) priced as the tracker prices it
+  const F = L0(['fillAlts', 'propChance'], { settings: { minConf: 60 } });
+  const p = { player_props: [{ player: 'Florian Wirtz', market: 'Shots on Target', line: '1.5', pick: 'under', confidence: 55, projection: 1.6, range_low: 1, range_high: 3, at0: 1 }], team_picks: [] };
+  const r = F.err ? F.err : tryV(() => { F.fillAlts(p, 'soccer', 'x', 60); const t = p.player_props[0]; return [t.alt_line, t.alt_confidence, t.alt_line ? Math.round(100 * F.propChance(t, t.alt_line, false)) : null]; });
+  check('R3: in play (has 1, 0.6 more to come) the safer Under is priced on the Poisson of what is still to come, as propChance prices it', Array.isArray(r) && r[0] === 'Under 2.5' && Math.abs(r[1] - r[2]) <= 2, r);
+}
+{
+  // R4 — the double chance on both sides beside a who-wins pick: worded as a result, never "1–Infinity"
+  const B = L0(['betRelation', 'betOf']);
+  const dc = { k: 'double chance|game', d: 'ah', l: null }, ml = { k: 'moneyline|game', d: 'h', l: null }, sp = { k: 'spread||game', d: 'h', l: 1.5 }; // (betOf's own keys)
+  const r = B.err ? B.err : tryV(() => [B.betRelation(ml, dc), B.betRelation(dc, sp)]);
+  check('R4: "LEE or LIV" beside the LIV moneyline — both win when LIV wins (dc: the home side, from 1); beside LIV +1.5 from −1 (LIV losing by 1 wins both too)', Array.isArray(r) && r[0]?.dc === 'h' && r[0].mid[0] === 1 && r[1]?.dc === 'h' && r[1].mid[0] === -1, r);
+  const N = L0(['nowTxt', 'cur', 'settings'], { settings: { minConf: 60 } });
+  const rec = recS(), e = { ...rec, at: rec.at - 3600e3 };
+  const t = { market: 'Moneyline', pick: 'LIV', team: 'LIV', counts: 'score', confidence: 70 }, c = { market: 'Double Chance', pick: 'LEE or LIV', team: 'game', counts: 'score', confidence: 75 };
+  const w = N.err ? N.err : tryV(() => String(N.nowTxt(t, false, e, [c], rec)).replace(/<[^>]+>/g, ''));
+  check('…and the earlier row says so: "both win if LIV wins", never "it ends on 1–Infinity"', typeof w === 'string' && /both win if LIV wins/.test(w) && !/Infinity/.test(w), w);
+}
+{
+  // R7 — the game on screen's feed cards never pushed out by other games'
+  const C = L0(['cardsHeard', 'feedCards', 'cur']);
+  const card = (gid, id) => ({ id, type: 'Card', gameId: gid, sport: 'soccer', period: 2, timeRemainingMinutes: 60, timeRemainingSeconds: 0, teamId: 8 });
+  const r = C.err ? C.err : tryV(() => { C.cur.gameId = 60609; C.cardsHeard(60609, { plays: [card(60609, 1)] }); C.cardsHeard('*', { plays: [] }); for (let g = 1; g <= 9; g++) C.cardsHeard(70000 + g, { plays: [card(70000 + g, 1)] }); return [...C.feedCards.keys()]; });
+  check('R7: nine other games\' cards heard after the game on screen\'s — its cards are still kept (the cap drops the others first)', Array.isArray(r) && r.includes('60609') && r.length <= 6, r);
+}
+{
+  // R8 / R10 — your bets: a yes / no total by its over / under; an older ★ on a rung prop still meets today's card
+  const M = L0(['mbSide', 'mbAgainst', 'cur'], { 'mine:soccer:60609': { l: [{ r: 1, ref: 'T1', b: ['total|score|game|game', 'over', 2.5] }, { r: 1, ref: 'P1', b: ['prop|wirtz|2 shots on target', 'under', 1.5] }], rs: {} } });
+  const r = M.err ? M.err : tryV(() => { M.cur.key = 'soccer:60609'; return [M.mbSide({ market: 'Over 2.5 Total Goals', pick: 'No', yn_bet: { k: 'total|score|game|game', d: 'under', l: 2.5 } }, false), M.mbAgainst({ k: 'prop|wirtz|2 shots on target', d: 'under', l: 1.5 }, { k: 'prop|wirtz|shots on target', d: 'over', l: 1.5 })]; });
+  check('R8: a ★ on Over 2.5 goals — the "Over 2.5 Total Goals · No" card says "against your bet"', Array.isArray(r) && /against your bet/.test(r[0]), r);
+  check('R10: a ★ saved before 1.63.5 on "2+ Shots on Target" Under 1.5 still meets today\'s "Shots on Target" Over 1.5 as its other side', Array.isArray(r) && r[1] === true, r);
 }
 
 console.log(`${n} checks, ${bad} wrong`);
