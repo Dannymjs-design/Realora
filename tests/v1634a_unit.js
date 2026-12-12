@@ -226,6 +226,49 @@ const nhl11 = (async () => {
   } catch (e) { check('NHL 11: the box’s results kept for picks the review leaves out', false, String(e)); }
 })();
 
+// ===================================================================== the review of 1.63.4 — each finding a check that fails on de8eff4
+{
+  const NS = { a: ['ARS', 'Arsenal', 'Arsenal'], h: ['CHE', 'Chelsea', 'Chelsea'] }, gS = gmOf('soccer', NS, 777), rS = recOf('soccer', NS, { away: 1.3, home: 1.5 });
+  const sdc = (t, g, names) => { if (T.err) return T.err; try { return T.scoreDecided(t, t.pick, g, names, g.sport); } catch (e) { return String(e); } };
+  // #1 a player's yes / no "N+" read as the score's total
+  const a1 = tp({ market: 'Wembanyama to Score 30+ Points', pick: 'Yes', team: 'game', counts: 'score' }, rB, gB('inprogress', 40, 30, 2, 5)), b1 = tp({ market: 'Will a player score 40+ points', pick: 'Yes', team: 'game', counts: 'score' }, rB, gB('inprogress', 100, 90, 4, 5)), c1 = tp({ market: 'Haaland 2+ Goals', pick: 'No', team: 'game', counts: 'score' }, rS, gS('inprogress', 1, 1, 2, 60));
+  check('review #1: a player\'s yes / no is never the score\'s total ("Wembanyama to Score 30+ Points" · Yes won at 40-30, "Will a player score 40+ points" won at 190, "Haaland 2+ Goals" · No lost at 1-1)', !(a1 && a1.done) && !(b1 && b1.done) && !(c1 && c1.done), [tx(a1), tx(b1), tx(c1)]);
+  const d1 = tp({ market: 'MICH to Score 80+ Points', pick: 'Yes', team: 'MICH', counts: 'score' }, rW, gW('inprogress', 85, 48, 4, 6));
+  check('…a side\'s still is (a guard: "MICH to Score 80+ Points" · Yes won at 85)', d1 && d1.done === 'won', tx(d1));
+  // #2 a team total in an "Over/Under" market read as a winner joined to a total
+  const a2 = tp({ market: 'MICH Team Points Over/Under', pick: 'MICH Under 80.5', team: 'MICH', counts: 'score' }, rW, gW('inprogress', 60, 40, 3, 5)), b2 = tp({ market: 'Team Total Over/Under', pick: 'DET Over 3.5', team: 'DET', counts: 'score' }, rH, gH('inprogress', 5, 4, 3, 5));
+  check('review #2: "Team Total Over/Under" · "MICH Under 80.5" is MICH\'s total (it was lost at 60-40 as MICH to win and the game Under 80.5); "DET Over 3.5" won on DET\'s 4', a2 && !a2.done && a2.p < 0.5 && !/to win/.test(a2.txt) && b2 && b2.done === 'won', [tx(a2), tx(b2)]);
+  const c2 = tp({ market: 'Moneyline & Total', pick: 'MICH & Over 147.5', team: 'MICH', counts: 'score' }, rW, gW('inprogress', 60, 40, 3, 5));
+  check('…"Moneyline & Total" · "MICH & Over 147.5" still prices the two legs (a guard)', c2 && /to win/.test(c2.txt || ''), tx(c2));
+  // #3 first N minutes with a line of its own
+  const a3 = tp({ market: 'Under 0.5 Goals in the First 10 Minutes', pick: 'Yes', team: 'game', counts: 'score' }, rH, gH('inprogress', 0, 0, 1, 8)), b3 = tp({ market: 'Over 1.5 Goals in the First 10 Minutes', pick: 'Yes', team: 'game', counts: 'score' }, rS, gS('inprogress', 1, 0, 1, 5)), c3 = tp({ market: 'MICH 10+ Points in the First 5 Minutes', pick: 'Yes', team: 'MICH', counts: 'score' }, rW, gW('inprogress', 2, 0, 1, 8));
+  const d3 = sdc({ market: 'Under 0.5 Goals in the First 10 Minutes', pick: 'Yes' }, gH('inprogress', 0, 0, 1, 8), NH), e3 = sdc({ market: 'Over 1.5 Goals in the First 10 Minutes', pick: 'Yes' }, gH('inprogress', 1, 0, 1, 15), NH);
+  check('review #3: a first-N-minutes question with a line of its own is not "a goal in them" ("Under 0.5 …" · Yes was lost at 0-0, "Over 1.5 …" won on one goal, "MICH 10+ Points in the First 5 Minutes" won on a basket) — the tracker and scoreDecided', !(a3 && a3.done) && !(b3 && b3.done) && !(c3 && c3.done) && !d3 && !e3, [tx(a3), tx(b3), tx(c3), d3, e3]);
+  const f3 = tp({ market: 'Goal in the First 10 Minutes', pick: 'Yes', team: 'game', counts: 'score' }, rH, gH('inprogress', 1, 0, 1, 15));
+  check('…a plain "Goal in the First 10 Minutes" still settles (a guard)', f3 && f3.done === 'won', tx(f3));
+  // #4 scoreDecided's race read a stat's race from the score
+  const a4 = sdc({ market: 'Race to 10 Rebounds', pick: 'MICH' }, gW('inprogress', 12, 4, 1, 4), NW), b4 = sdc({ market: 'Race to 3 Corners', pick: 'ARS', counts: 'corners' }, gS('inprogress', 3, 0, 2, 60), NS), c4 = sdc({ market: 'Race to 20 Points', pick: 'MICH' }, gW('inprogress', 23, 10, 2, 9), NW);
+  check('review #4: scoreDecided never settles a race to N rebounds / corners from the score ("Race to 10 Rebounds" was won at 12-4 in points); the score\'s race still is', !a4 && !b4 && c4 === 'won', [a4, b4, c4]);
+  // #5 readTruth's 'score n or more' on a part, a race, a player
+  const R = L0(['readTruth']), F = { names: NW, REG: 4, final: [93, 51], played: [[26, 16], [20, 12], [21, 11], [26, 12]] };
+  const rt = R.err ? R.err : ['MD to score 20+ points in every quarter', 'MICH to score 30+ points in a quarter', 'MD first to score 20 points', 'Haaland to score 2+ goals in the match'].map(m => R.readTruth(m, 'ncaaw', F, ''));
+  check('review #5: the final box never answers a "score N or more" about a part, a race or a player (every quarter: true at 16/12/11/12; a quarter: true at 26 best; first to 20: true) — the review\'s', Array.isArray(rt) && rt.every(v => v == null), rt);
+  const rt2 = R.err ? null : R.readTruth('TENN to score 80+ points', 'ncaam', { names: { a: ['TENN', 'Tennessee'], h: ['PUR', 'Purdue'] }, REG: 2, final: [63, 90], played: [[30, 40], [33, 50]] }, '');
+  check('…a side\'s still is (a guard)', rt2 === false, rt2);
+  // #6 the NHL's level overtime settled a 60-minute margin
+  const a6 = sdc({ market: 'Winning Margin Exactly 1 Goal (60 Minutes)', pick: 'Yes' }, gH('inprogress', 3, 3, 4, 3), NH), b6 = sdc({ market: 'Winning Margin Exactly 1 Goal', pick: 'Yes' }, gH('inprogress', 3, 3, 4, 3), NH);
+  check('review #6: level in overtime, a 60-minute margin is not settled by the overtime (it was won; regulation ended level); the whole game\'s still is', !a6 && b6 === 'won', [a6, b6]);
+  // #8 WIN_COMBO took any digit for another question
+  const a8 = tp({ market: 'Moneyline 2-Way (incl. OT and Shootout)', pick: 'DET', team: 'DET', counts: 'score' }, rH, gH('inprogress', 1, 2, 3, 5));
+  check('review #8: "Moneyline 2-Way (incl. OT and Shootout)" · DET is the moneyline (it was null: the "2" taken for a joined question)', a8 && !a8.done && a8.p > 0.7, tx(a8));
+  // lower: a race in goals priced on a normal
+  const a9 = tp({ market: 'Race to 3 Goals', pick: 'ARS', team: 'ARS', counts: 'score' }, rS, gS('inprogress', 2, 1, 2, 60));
+  const lam = (() => { const z = tp({ market: 'ARS Team Total', pick: 'Over 2.5', team: 'ARS', counts: 'score' }, rS, gS('inprogress', 2, 1, 2, 60)); return z && !z.done ? -Math.log(1 - z.p) : null; })();
+  const lamO = (() => { const z = tp({ market: 'CHE Team Total', pick: 'Over 1.5', team: 'CHE', counts: 'score' }, rS, gS('inprogress', 2, 1, 2, 60)); return z && !z.done ? -Math.log(1 - z.p) : null; })();
+  const exact = lam && lamO ? (() => { const L = lam + lamO, q = lam / L; return q * (1 - Math.exp(-L)) + q * (1 - q) * (1 - Math.exp(-L) * (1 + L)); })() : null;
+  check('review (lower): "Race to 3 Goals" · ARS at 2-1 is priced exactly on the goals still needed (Poisson) — it was 17.9% on a normal', a9 && !a9.done && exact != null && Math.abs(a9.p - exact) < 0.03, [tx(a9), exact]);
+}
+
 nhl11.then(() => {
   console.log(`${n} checks, ${bad} wrong`);
   if (bad) process.exitCode = 1;

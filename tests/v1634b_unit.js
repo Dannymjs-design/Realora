@@ -91,10 +91,39 @@ check('NHL 6: the scalp, its plan and a reading\'s own range check take the rang
 // 9) a goal for the pick lowered its card: anchorLive anchored to the read-time cap of 95
 {
   const S = L0(['anchorLive']), st = { p: 0.997, share: 0.3 };
-  const a = S.err ? null : S.anchorLive(st, { market: 'Moneyline', pick: 'DET', confidence: 95, raw_confidence: 99, live0: 99.73 });
+  const a = S.err ? null : S.anchorLive(st, { market: 'Moneyline', pick: 'DET', confidence: 95, raw_confidence: 99, cap0: 99, live0: 99.73 });
   const b = S.err ? null : S.anchorLive(st, { market: 'Moneyline', pick: 'DET', confidence: 95, live0: 99.73 });
   check('NHL 9: where the read-time cap cut a pick to 95, its card carries the number it cut (99), not the cap — 99.7% stays near 99.7, never pulled to 97', !!a && a.p > 0.99, a || S.err);
   check('…a pick with no number cut keeps 1.63.3\'s rule (95 said where the arithmetic had 99.7: pulled down)', !!b && b.p < a.p, b);
+}
+// (review of 1.63.4) #7 — raw_confidence is the number before the learner, not the cap's: a pick the learner brought from 97 to 95 (no cap)
+// was anchored at 97, its correction undone; the cap's own number is kept as cap0 at the cap step and anchored on
+{
+  const S = L0(['anchorLive']), st = { p: 0.9, share: 0.3 };
+  const a = S.err ? null : S.anchorLive(st, { market: 'Moneyline', pick: 'DET', confidence: 95, raw_confidence: 97, live0: 90 });
+  const b = S.err ? null : S.anchorLive(st, { market: 'Moneyline', pick: 'DET', confidence: 95, live0: 90 });
+  check('review #7: a pick the learner brought to 95 (raw_confidence 97, nothing cut by the cap) is anchored at its 95, never at the 97 before the learner', !!a && !!b && Math.abs(a.p - b.p) < 1e-9, [a, b]);
+  check('…the cap step keeps the number it cut as cap0 / alt_cap0 (and the review\'s briefing never sees it)', /\['confidence', 'raw_confidence', 'cap0'\], \['alt_confidence', 'raw_alt_confidence', 'alt_cap0'\]\]\) if \(\+t\[k\] > 95\) \{ if \(t\[rk\] == null\) t\[rk\] = \+t\[k\]; t\[ck\] = \+t\[k\]; t\[k\] = 95; \}/.test(SRC) && /'raw_alt_confidence', 'cap0', 'alt_cap0', 'ps0'/.test(SRC));
+}
+// (review of 1.63.4) two tabs on one game: each wrote its own range memory and shown lines over the other's — merged on write
+{
+  const store = {}, n0 = { kind: 'total', have: 100, spread: { d: 'n' } }, k = 'ncaam:8|w|T|total|game';
+  const A = L0(['bandHold', 'bmPersist'], store), B = L0(['bandHold', 'bmPersist'], store); let out = A.err || B.err;
+  if (!out) {
+    B.bandHold(k, n0, [124, 154], 139, 1200, true); // (tab B shows 30 wide first and loads the store)
+    A.bandHold(k, n0, [127, 151], 139, 1200, true); A.bmPersist(); // (tab A: 24 wide, written)
+    B.bandHold(k, n0, [124, 154], 139, 1200, true); B.bmPersist(); // (tab B draws again and writes later, its memory 30 wide)
+    const C = L0(['bandHold'], store); out = C.err || C.bandHold(k, n0, [120, 158], 139, 1200, true); // (a reload)
+  }
+  check('review: two tabs on one game — the later tab\'s write keeps the other\'s narrower range (24 wide), never widening it after a reload', Array.isArray(out) && out[1] - out[0] <= 24 + 1e-9, out);
+  const st2 = { lbseen: {} }, P = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st2), Q = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st2); let u = P.err || Q.err;
+  if (!u) {
+    const mq = Q.lbSeenOf('nhl:6'); // (tab Q loads first: nothing stored)
+    const mp = P.lbSeenOf('nhl:6'); mp.set('T|a', 'ka'); P.lsDirty.add('nhl:6'); P.lsPersist();
+    mq.set('T|b', 'kb'); Q.lsDirty.add('nhl:6'); Q.lsPersist();
+    u = Object.keys(st2.lbseen?.['nhl:6']?.q || {}).sort();
+  }
+  check('…and the board\'s shown lines are the union of both tabs\' (one tab\'s write never drops the other\'s WON line)', Array.isArray(u) && u.join() === 'T|a,T|b', u);
 }
 // 12) "1 · 13:57", "(at 1-0, 1)"; "✓ 10:00 of play" four times with no span
 {
