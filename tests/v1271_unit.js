@@ -20,7 +20,7 @@ const nrec0 = () => ({ sport: 'nhl', label: 'TBL @ NYR', names: { a: ['TBL', 'Li
   const six = S.trackPick({ market: 'Winning margin 6 or more', pick: 'Yes', confidence: 70 }, false, brec, bg, []);
   check('…and "6 or more" is its other side (the two add up to 100%)', !!six && Math.abs(six.p + yes.p - 1) < 1e-6, six && six.txt);
   const side1 = S.trackPick({ market: 'CHA to win by 6 or more', pick: 'Yes', confidence: 40 }, false, brec, bg, []), side2 = S.trackPick({ market: 'BOS margin 6 or more', pick: 'Yes', confidence: 60 }, false, brec, bg, []);
-  check('…a one-side margin ("CHA to win by 6 or more", "BOS margin 6 or more") is never read as either side\'s', !(side1 && /at the end\b/.test(side1.txt)) && !(side2 && /at the end\b/.test(side2.txt)), [side1 && side1.txt, side2 && side2.txt]);
+  check('…a one-side margin ("CHA to win by 6 or more", "BOS margin 6 or more") is never read as either side\'s: each is its own side\'s (1.63.4 prices it — the two add up to the game\'s "6 or more" either way)', !!side1 && !!side2 && /CHA by 6\+/.test(side1.txt) && /BOS by 6\+/.test(side2.txt) && Math.abs(six.p - side1.p - side2.p) < 0.02, [side1 && side1.txt, side2 && side2.txt]);
   const fin = { ...bg, status: 'final', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 104, homeTeamScore: 108 };
   const fNo = S.trackPick({ market: 'Game decided by 5 or fewer', pick: 'No', confidence: 70 }, false, brec, fin, []);
   check('…settled at the final on the margin (104-108, 4 apart: "5 or fewer" happened, so the No lost)', fNo?.done === 'lost', fNo);

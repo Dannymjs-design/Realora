@@ -449,7 +449,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     S.cur.data = { sport: 'nba', label: 'BOS @ DAL', names, pred }; S.cur.sport = 'nba';
     const TP = S.sorted(pred.team_picks, 60);
     const rows = [...String(S.foldedHtml(TP, false)).matchAll(/<div class="wrow">([\s\S]*?)<\/span><\/div>/g)].map(m => txt(m[1]));
-    check('8. BOS @ DAL: "DAL +8.5" and "Dallas Mavericks +8.5" (74%, both the other side of BOS +6.5) read the same once keyed — the folded list says it once', TP.folded.length === 2 && rows.length === 1 && /^Spread DAL \+8\.5 74% — the other side of BOS \+6\.5/.test(rows[0]), { folded: TP.folded.length, rows });
+    check('8. BOS @ DAL: "DAL +8.5" and "Dallas Mavericks +8.5" (74%, both folded into BOS +6.5 — another line of its market, 1.63.4) read the same once keyed — the folded list says it once', TP.folded.length === 2 && rows.length === 1 && /^Spread DAL \+8\.5 74% — another line of the same market as BOS \+6\.5/.test(rows[0]), { folded: TP.folded.length, rows });
   });
   // ── 9 (round 6). the clock read's sighting once; windows that run into overtime ───────────────────────────────────────────────────────
   await sec('9. the clock read\'s sighting once; windows that run into overtime', async () => {

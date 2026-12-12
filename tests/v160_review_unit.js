@@ -83,7 +83,7 @@ const RULE = { shift: 0, cap: true, ready: true };
     const before = S.sorted(g.pred.team_picks, T).show.map(t => t.pick);
     const O = S.osFinish(g.pred, { ...g.ctx, T, st: { rule: RULE } }), after = S.sorted(g.pred.team_picks, T), tot = g.pred.team_picks[0];
     check('4. the weakest of four rows leaning on the low-scoring games is the total\'s Over: left out', O && O.cut === 1 && tot.os_out === 'lo' && before.includes('Over 218.5') && !before.includes('Under 229.5'), { cut: O && O.cut, before, out: g.pred.team_picks.filter(t => t.os_out).map(t => t.pick) });
-    check('4. …and its other side (Under 229.5, weaker) does not take its place on a card: it stays folded into it', !after.show.some(t => t.market === 'Total Points') && after.folded.some(f => f.t.pick === 'Under 229.5' && f.why === 'side') && after.folded.some(f => f.t.pick === 'Over 218.5' && f.why === 'script'), { show: after.show.map(t => t.pick), folded: after.folded.map(f => [f.t.pick, f.why]) });
+    check('4. …and its other side (Under 229.5, weaker) does not take its place on a card: it stays folded into it', !after.show.some(t => t.market === 'Total Points') && after.folded.some(f => f.t.pick === 'Under 229.5' && f.why === 'mid') && after.folded.some(f => f.t.pick === 'Over 218.5' && f.why === 'script'), { show: after.show.map(t => t.pick), folded: after.folded.map(f => [f.t.pick, f.why]) });
     check('4. …three rows of that script on cards, no more', after.show.filter(t => S.osLean(t) === 'lo').length === 3 && !g.pred.team_picks[1].os_out); }
 
   // ── 5. the Live board's list; the strip's count ─────────────────────────────────────────────────────────────────────────────────
