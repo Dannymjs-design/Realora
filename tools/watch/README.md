@@ -64,3 +64,7 @@ design); "The reading doesn't add up" (the stand-in's period_points); goal windo
 time); "No polls on this game yet" in play. Learned: `git worktree` folders land in `.claude/worktrees/` (add it to `.git/info/exclude`,
 remove them after merging); a `//` comment inside a one-line arrow function comments out the rest of the line (use `/* */`); tests that
 pull code by text markers break if a helper moves out of their block; a `BETS_V` bump needs `tests/fold_unit.js` / `live121_unit.js`.
+
+## The games list (🎯) on many games at once
+- `collect.js` — one snapshot loop for every game of a run (signed out, GET only, two reads at a time, spaced, back-off on a 429; only changed responses written, gzipped): `snaps/<sport>_<id>/`, `teams/`, `players/`, `daylists/`. Its header says how to run it.
+- `gameslist.js` — the harness: one headless browser per list (each its own storage), each holding its games list on screen, served from those snapshots with a stand-in Claude per sport; after each collector round it dumps every view and the 🔧 log to `OUT/list<N>/step<NN>/`. Its header gives the plan file's shape and the run settings. Snapshots are never committed; delete them once the run is merged.

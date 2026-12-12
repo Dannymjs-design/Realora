@@ -1,0 +1,248 @@
+// 1.63.6 — the user's own 🔧 report of Dec 12 (v1.63.4): each defect in it, with a check that fails on the build before the fix.
+// Plain Node: node tests/v1636_unit.js (V1636_FILE=<an older script> to run the checks against it).
+// The games and numbers below are made up, shaped like Real's feed and the games in the report.
+'use strict';
+const path = require('path');
+const { load } = require('./_script');
+const FILE = process.env.V1636_FILE || path.join(__dirname, '..', 'real-predictor.user.js');
+let n = 0, bad = 0;
+const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`); };
+const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return { err: String(e).slice(0, 200) }; } };
+const tryV = f => { try { return f(); } catch (e) { return { err: String(e).slice(0, 200) }; } };
+const tx = r => (r && !r.err ? `${r.done || Math.round(r.p * 1000) / 10 + '%'} ${r.txt}` : r && r.err);
+
+// ===================================================================== 1 — "FCA to score again" · No: goals after the reading only
+{
+  const S = L0(['trackPick', 'settleOf', 'cur', 'settings'], { settings: { minConf: 60, totalsHigh: false } });
+  const NM = { a: ['FCA', 'Augsburg', 'FC Augsburg'], h: ['BVB', 'Dortmund', 'Borussia Dortmund'] };
+  const g = (st, a, h, per, m) => ({ id: 777, sport: 'soccer', status: st, isClosed: st === 'final', period: per, periodName: per >= 2 ? '2nd Half' : '1st Half', timeRemainingMinutes: m, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, awayTeamId: 8, homeTeamId: 10, awayTeam: { key: 'FCA', name: 'Augsburg' }, homeTeam: { key: 'BVB', name: 'Dortmund' } });
+  const pick = (market, pk) => ({ market, pick: pk, team: 'FCA', confidence: 70, reason: 'r', against: 'a' });
+  const rec = picks => ({ sport: 'soccer', label: 'FCA @ BVB', kind: 'live', at: Date.now() - 3600e3, frac: 0.45, fracRaw: 0.45, names: NM, live: { away: 1, home: 1, pnum: 2, period: '2nd Half', clock: '50:00' }, pred: { projected_points: { away: 1.4, home: 2.1 }, team_picks: picks, player_props: [] } });
+  const settle = (picks, gm) => (S.err ? S.err : tryV(() => Object.fromEntries((S.settleOf(rec(picks), 'soccer', gm, null, true)?.picks || []).map(x => [x.ref, x.done]))));
+  const tp = (t, gm) => { if (S.err) return { err: S.err }; Object.assign(S.cur, { game: gm, sport: 'soccer', liveBox: [], liveTeamBox: [], liveInjuries: [], livePeriods: null }); return tryV(() => S.trackPick(t, false, rec([t]), gm, [])); };
+  const a = settle([pick('FCA to score again', 'No')], g('final', 1, 2, 2, 90));
+  check('1: "FCA to score again" · No, read at 1-1, final 1-2 (FCA never scored after it) — Real\'s final box settles it won (it said lost: "FCA have scored")', a && a.T1 === 'won', a);
+  const b = tp(pick('FCA to score again', 'No'), g('inprogress', 1, 1, 2, 60));
+  check('…and live, at the reading\'s own 1-1, it is open and priced — never "lost" the moment it was made', !!b && !b.err && !b.done && b.p > 0.4 && b.p < 1, tx(b));
+  const c = settle([pick('FCA to score again', 'No')], g('final', 2, 2, 2, 90));
+  check('…FCA scoring after the reading (2-2) loses it (a guard)', c && c.T1 === 'lost', c);
+  const d = settle([pick('FCA to score', 'No')], g('final', 1, 2, 2, 90));
+  check('…a plain "FCA to score" · No still counts the goal before the reading (a guard)', d && d.T1 === 'lost', d);
+  const e = settle([pick('FCA to score next', 'Yes')], g('final', 1, 2, 2, 90));
+  check('1b: "FCA to score next" · Yes, read at 1-1, final 1-2 — BVB scored next: lost (it said won: "FCA have scored")', e && e.T1 === 'lost', e);
+  const f = settle([pick('FCA to score next', 'Yes')], g('final', 2, 2, 2, 90));
+  check('…both sides scored after the reading — the order is the review\'s, not the box\'s (left open)', f && !f.err && f.T1 === undefined, f);
+  const W = L0(['gameWindow']), w = W.err ? W.err : tryV(() => ['fca to score again no', 'fca to score again in the 2nd half yes', 'another goal yes'].map(x => (W.gameWindow(x, 'soccer', rec([]), 0.45) || {}).what || null));
+  check('…the window of "to score again" / "another goal" is the rest of the game from the reading; a part of the game in its words keeps that part\'s (2nd half)', Array.isArray(w) && w[0] === 'rest of the game' && w[1] === '2nd half' && w[2] === 'rest of the game', w);
+}
+
+// ===================================================================== 2 — a both-sides shots-on-target total in the combos
+{
+  const S = L0(['sgpBuild', 'supportOf', 'tagBets', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'trackPick', 'diag'], { settings: { minConf: 60, learn: true, totalsHigh: false } });
+  const run = (picks, saves) => {
+    if (S.err) return { err: S.err };
+    return tryV(() => {
+      const fx = require('./_sgp_fx')(S, 60), F = fx.FX.soccer();
+      F.team_picks = picks;
+      for (const p of F.proj) if (/Leno|Vicario/.test(p.player)) p.stats[0].value = String(saves); // (the keepers' saves well under the sides' shots on target, less their goals)
+      const m = fx.moment(F, 0.6); fx.lend(S, m); S.tagBets(m.pred, m.rec.names, 'soccer');
+      for (const k of Object.keys(S.diag.items || {})) delete S.diag.items[k];
+      const support = (t, p, al) => S.supportOf(t, p, al, m.rec, m.game, m.box);
+      const out = S.sgpBuild(m.pred, null, { sport: 'soccer', names: m.rec.names, T: 60, recNow: m.rec, gameNow: m.game, data: { label: m.rec.label }, support, liveG: true, label: m.rec.label, at: 1, box: m.box });
+      return { ok: out.ok, guard: out.drop.guard, notes: Object.values(S.diag.items || {}).filter(x => /disagreed/.test(x.kind)).map(x => x.detail) };
+    });
+  };
+  const ts = (market, pk, team, proj, conf) => ({ market, pick: pk, team, counts: 'shots on target', projection: proj, confidence: conf, reason: 'r', against: 'a' });
+  const r = run([ts('Total Shots On Target (both sides)', 'Over 6.5', 'game', 9.6, 80)], 2.2);
+  check('2: "Total Shots On Target (both sides): Over 6.5" — the simulation holds the total to the sides\' own numbers, so it agrees with the tracker (it was set aside: "simulated 62%, the tracker 83%")', !!r && !r.err && r.ok.includes('T1') && r.guard === 0, r);
+  const r2 = run([ts('FUL Shots on Target', 'Over 2.5', 'FUL', 5.6, 70)], 2.2);
+  check('…a side\'s own line a leg too (a guard)', !!r2 && !r2.err && r2.ok.includes('T1') && r2.guard === 0, r2);
+  const r3 = run([ts('Total Shots On Target (both sides)', 'Over 6.5', 'game', 9.6, 80)], 3.6);
+  check('…keepers whose saves agree with the shots: a leg as before (a guard)', !!r3 && !r3.err && r3.ok.includes('T1') && r3.guard === 0, r3);
+}
+
+// ===================================================================== 3 — a note during a game's first reading names the game
+{
+  const S = L0(['note', 'diag', 'cur', 'emptyPreds']);
+  const s = S.err ? S.err : tryV(() => {
+    Object.assign(S.cur, { sport: 'soccer', data: null, preds: S.emptyPreds(), game: { id: 5, sport: 'soccer', status: 'inprogress', isClosed: false, period: 1, periodName: '1st Half', timeRemainingMinutes: 37, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'PAR', name: 'Paris FC' }, homeTeam: { key: 'PSG', name: 'Paris SG' } } });
+    S.note('A test kind', 'detail');
+    return Object.values(S.diag.items).find(x => x.kind === 'A test kind')?.samples?.[0] || '';
+  });
+  check('3: a note made while the game on screen has no reading yet names it from Real\'s game ("soccer PAR @ PSG (live 0-1 …)" — it was "soccer  (live 0-1 …)")', typeof s === 'string' && /soccer PAR @ PSG \(live 0-1/.test(s), s);
+}
+
+// ===================================================================== 4 — "asleep" spans that touch are one
+{
+  const now = Date.UTC(2026, 11, 12, 19, 30), M = 60000, st = { awake: { at: now - 2 * M, since: now - 864e5, gaps: [[now - 7 * 60 * M, now - 7 * 60 * M + 18 * M], [now - 6 * 60 * M, now - 6 * 60 * M + 17 * M], [now - 6 * 60 * M + 17 * M, now - 5 * 60 * M]] } };
+  const S = L0(['awakeOf', 'awakeTxt'], st);
+  const w = S.err ? S.err : tryV(() => S.awakeOf(now));
+  check('4: two sleeps with one beat between (12:37–12:54, 12:54–1:34) are one stretch (12:37–1:34) — two left, not three', !!w && Array.isArray(w.gaps) && w.gaps.length === 2 && w.gaps[1][0] === now - 6 * 60 * M && w.gaps[1][1] === now - 5 * 60 * M, w && w.gaps);
+  const st2 = { awake: { at: now - 2 * M, since: now - 864e5, gaps: [9, 7, 5, 3, 1].map(h => [now - h * 60 * M, now - h * 60 * M + 10 * M]) } };
+  const S2 = L0(['awakeTxt'], st2), t = S2.err ? S2.err : tryV(() => S2.awakeTxt(now));
+  check('…with more than three, the "…" stands for the earlier ones — before the last three, never after them', typeof t === 'string' && /\(…, /.test(t) && !/, …\)/.test(t), t);
+}
+
+// ===================================================================== 5 — "to lead at half-time": a level half is no lead
+{
+  const S = L0(['readPrice', 'cur', 'settings', 'fracLeftRaw'], { settings: { minConf: 60 } });
+  const NM = { a: ['UCF', 'Central Florida', 'Knights'], h: ['IU', 'Indiana', 'Hoosiers'] };
+  const g = { id: 9, sport: 'ncaam', status: 'inprogress', isClosed: false, period: 1, periodName: '1st Half', timeRemainingMinutes: 0, timeRemainingSeconds: 44, awayTeamScore: 36, homeTeamScore: 38, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'UCF' }, homeTeam: { key: 'IU' } };
+  const r = S.err ? S.err : tryV(() => {
+    const fr = S.fracLeftRaw(g, 'ncaam'), rec = { sport: 'ncaam', names: NM, frac: fr, fracRaw: fr, live: { away: 36, home: 38, pnum: 1, period: '1st Half', clock: '0:44' }, pred: { projected_points: { away: 75.9, home: 80.9 }, team_picks: [], player_props: [] } };
+    Object.assign(S.cur, { game: g, sport: 'ncaam', liveBox: [], liveTeamBox: [], livePeriods: null });
+    return ['IU', 'UCF'].map(k => S.readPrice({ market: `${k} to lead at half-time`, probability: 50, team: k }, rec, g));
+  });
+  check('5: "IU to lead at half-time" and "UCF to lead at half-time" at 36-38 with 0:44 left leave room for a level half (they added to 100%: priced as the 1st half\'s moneyline, a level half a push)', Array.isArray(r) && r.every(Number.isFinite) && r[0] + r[1] < 0.97 && r[0] > 0.75 && r[1] < 0.1, r);
+}
+
+
+// ===================================================================== part 2 — the games list (🎯) watched: three readers' reports
+const plain = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const NOW = Date.now(), HR = 3600e3;
+
+// L1-01 — a combo's chance now keeps a same-game pair's joint chance (its lift); never its legs multiplied as if apart
+{
+  const S = L0(['multiComboLive', 'cur']);
+  const recA = { sport: 'soccer', pred: {}, settled: { picks: [{ ref: 'T1', done: 'won' }] } }, recB = { sport: 'soccer', pred: {} };
+  const games = [{ key: 'soccer:1', sport: 'soccer', rec: recA }, { key: 'soccer:2', sport: 'soccer', rec: recB }];
+  const legs = [{ gi: 0, ref: 'T1', c: 96, t: {} }, { gi: 1, ref: 'T2', c: 95, t: {} }, { gi: 1, ref: 'T3', c: 95, t: {} }];
+  const x = { size: 3, c: 89, p: 0.96 * 0.927, games: 2, pairs: 1, legs, parts: [{ n: 1, p: 0.96 }, { n: 2, p: 0.927 }] };
+  const r = S.err ? S.err : tryV(() => S.multiComboLive(x, games));
+  check('L1-01: "3 legs · together 89%", its one leg won and the other game\'s pair not started — now is the pair\'s own 93% (it said 90%: .95 × .95)', !!r && r.pct === 93, r);
+  const recB2 = { sport: 'soccer', pred: {}, settled: { picks: [{ ref: 'T2', done: 'won' }] } }, g2 = [games[0], { ...games[1], rec: recB2 }];
+  const r2 = S.err ? S.err : tryV(() => S.multiComboLive(x, g2));
+  check('…a leg of the pair in too: the other leg\'s own chance (the pair\'s lift was the two together — a guard)', !!r2 && r2.pct === 95, r2);
+  check('…multiBuild keeps each part\'s own chance on the combo (a pair\'s joint)', /parts: best\.parts\.map\(x => \(\{ n: x\.legs\.length, p: x\.p \}\)\)/.test(require('fs').readFileSync(FILE, 'utf8')));
+}
+
+// L1-02 / L1-05 — tennis: a total the score has settled is never "wait for the drop"; after the final its tile says how it ended
+{
+  const S = L0(['tnDecided', 'cur', 'view', 'settings', 'predHtml', 'scalpHtml', 'tagBets'], { settings: { minConf: 60, learn: true } });
+  const set = (g, tb = null) => ({ games: g, tiebreak: tb, isWinner: false });
+  const mk = (s4a, s4h, st = 'inprogress', sa = 1, sh = 2) => ({ id: 1, sport: 'tennis', status: st, isClosed: st === 'final', period: 4, periodName: 'Set 4', awayTeamScore: sa, homeTeamScore: sh, awayTeamId: 11, homeTeamId: 22, awayTeam: { key: 'USA', name: 'USA' }, homeTeam: { key: 'ESP', name: 'Spain' }, dateTime: new Date(NOW - 3 * HR).toISOString(),
+    additionalInfo: { bestOf: 5, tournamentLevel: 'atp_next_generation', tournamentName: 'Next Gen ATP Finals', awayScoreInfo: { setScores: [set(0), set(4, 7), set(2), set(s4a)], isServing: true }, homeScoreInfo: { setScores: [set(4), set(3, 4), set(4), set(s4h)] } } });
+  const names = { a: ['R. Sakamoto', 'Rei Sakamoto'], h: ['M. Landaluce', 'Martin Landaluce'] };
+  const tg = (pk, gm) => (S.err ? S.err : tryV(() => S.tnDecided({ market: 'Total Games' }, pk, gm, names)));
+  check('L1-02: Next Gen, sets 1-2, 17 games, a 4th set to play (sets to 4) — Over 17.5 games is won already (it stayed open: the least it ended on was the games played)', tg('Over 17.5', mk(0, 0)) === 'won', tg('Over 17.5', mk(0, 0)));
+  check('…and Under 20.5 lost (at least 21 games)', tg('Under 20.5', mk(0, 0)) === 'lost', tg('Under 20.5', mk(0, 0)));
+  check('…Over 21.5 still open (21 is the least — a guard)', tg('Over 21.5', mk(0, 0)) === null, tg('Over 21.5', mk(0, 0)));
+  const rec = { sport: 'tennis', label: 'R. Sakamoto vs M. Landaluce', kind: 'pre', at: NOW - 4 * HR, ver: '1.63.5', bar: 60, tb: 85, names,
+    pred: { summary: 's', winner: { team: 'R. Sakamoto', win_probability: 54 }, projected_points: { away: 2.1, home: 2.0 }, team_picks: [{ market: 'Total Games', pick: 'Over 17.5', confidence: 83, team: 'game', reason: 'r', against: 'a' }, { market: 'Moneyline', pick: 'M. Landaluce', confidence: 64, team: 'M. Landaluce', reason: 'r', against: 'a' }], player_props: [], key_factors: [], risks: [] } };
+  const look = gm => (S.err ? { h: S.err, s: S.err } : tryV(() => { S.tagBets(rec.pred, names, 'tennis'); Object.assign(S.cur, { data: rec, preds: { pre: rec, live: null, half: null, live2: null }, game: gm, sport: 'tennis', phase: 'done', key: 'tennis:1', liveBox: [] }); S.view.tab = 'team'; S.view.lmode = null; return { h: plain(S.predHtml()), s: plain(S.scalpHtml(rec)) }; }));
+  const a = look(mk(1, 0)), tile = x => ((x && x.h && x.h.match(/Total [^]{0,90}?a total needs 85%/)) || [''])[0];
+  check('L1-02: in play at 18 games the Total tile marks Over 17.5 won — never "wait for the drop" for a line the score has won', /^Total ✓ won — not a pick/.test(tile(a)), tile(a) || a);
+  check('…and "Wait for the drop" no longer lists it', !!a && !/Over 17\.5/.test(a.s || ''), a && a.s);
+  const b = look(mk(1, 4, 'final', 1, 3));
+  check('L1-05: after the final (24 games) the tile says how it ended: "✓ won — not a pick" (it said only "not a pick")', /^Total ✓ won — not a pick/.test(tile(b)), tile(b) || b);
+  check('…and "Totals that were not picks" marks it ✓', !!b && /Totals that were not picks .* ✓ Total Games Over 17\.5/.test(b.s || ''), b && b.s);
+}
+
+// L1-04, L1 / L3 nits — the record's words
+{
+  const S = L0(['genRecLine', 'psLine', 'osDiag', 'recordHtml', 'settings'], { settings: { minConf: 60, learn: true }, 'learn:soccer': { games: 3, mix: { pre: { n: 3, c: 4.5, m: 0.3 } } },
+    preshrink: { at: NOW, r: 1, b: { '65-69': { n: 8, sum: 533, hit: 6 } } }, offscript: { at: NOW, s: { soccer: { r: 1, f: { n: 1, sum: 70, hit: 1 }, t: { n: 0, sum: 0, hit: 0 }, c: { n: 0, hit: 0 }, o: { n: 0, hit: 0 } } } } });
+  const g = S.err ? S.err : tryV(() => S.genRecLine({ gen: { pre: { w: 2, l: 0, p: 0, bands: { '50-54': { n: 5, won: 2, sum: 260 } } } } }));
+  check('L1-04: 📈 "before the game 2-0 (100%) · said 50-54% → hit 40% (5)" — the record is the lines shown, the bands every line worked out: it says so', typeof g === 'string' && /2-0 \(100%\) on the lines it showed · every line it worked out, shown or not: said 50-54% → hit 40% \(5\)/.test(g), g);
+  const ps = S.err ? S.err : tryV(() => plain(S.psLine()));
+  check('nit: "1 reviewed readings" → "1 reviewed reading"; "nothing changed until" → "nothing changes until"', typeof ps === 'string' && /: 1 reviewed reading, 8 picks/.test(ps) && /nothing changes until 12 readings/.test(ps), ps);
+  const od = S.err ? S.err : tryV(() => S.osDiag());
+  check('nit: 🔧 "1 readings, 1 leaning lines" → "1 reading, 1 leaning line"', typeof od === 'string' && /· 1 reading, 1 leaning line said/.test(od), od);
+  const rh = S.err ? S.err : tryV(() => plain(S.recordHtml()));
+  check('L3-03: soccer\'s record says "Totals before the game" (it said "before tip")', typeof rh === 'string' && /Totals before the game \(3\)/.test(rh) && !/before tip/.test(rh), typeof rh === 'string' ? (rh.match(/Totals before.{0,40}/) || [rh.slice(0, 80)])[0] : rh);
+}
+
+// L3-02 — the 95% cap is said as the cap, never as the track record
+{
+  const S = L0(['calTxt']);
+  const a = S.err ? S.err : tryV(() => plain(S.calTxt({ market: 'Total Goals', pick: 'Over 2.5', confidence: 95, raw_confidence: 97, cap0: 97 })));
+  check('L3-02: Claude said 97%, nothing graded, cut to 95% by the cap — "held to 95%", never "track record → 95%"', typeof a === 'string' && /Claude said 97% · held to 95%/.test(a) && !/track record/.test(a), a);
+  const b = S.err ? S.err : tryV(() => plain(S.calTxt({ market: 'Total Goals', pick: 'Over 2.5', confidence: 95, raw_confidence: 93, cap0: 97 })));
+  check('…the track record raising 93 to 97 and the cap holding it at 95: both said', typeof b === 'string' && /Claude said 93% · track record → 97% · held to 95%/.test(b), b);
+  const c = S.err ? S.err : tryV(() => plain(S.calTxt({ market: 'Total Goals', pick: 'Over 2.5', confidence: 70, raw_confidence: 76 })));
+  check('…the track record alone as before (a guard)', typeof c === 'string' && /Claude said 76% · track record → 70%/.test(c) && !/held to/.test(c), c);
+}
+
+// L1-03 / L3-01, L2-03, L2-04, the rows by start — the list's rows say where each game is
+{
+  const pre = (sport, label, names, winner, wp, pp, picks = [], extra = {}) => ({ sport, label, kind: 'pre', at: NOW - 5 * HR, ver: '1.63.5', bar: 60, tb: 85, names, pred: { summary: 's', winner: { team: winner, win_probability: wp }, projected_points: pp, team_picks: picks, player_props: [], key_factors: [], risks: [] }, ...extra });
+  const tp = (market, pick, team, c) => ({ market, pick, team, counts: 'score', confidence: c, reason: 'r', against: 'a' });
+  const store = { settings: { minConf: 60, learn: true },
+    multi: { v: 1, sets: [{ id: 'm1', made: NOW - 6 * HR, kind: 'props', games: [
+      { key: 'ncaam:3', sport: 'ncaam', id: 3, label: 'UCF @ IU', start: NOW + 2 * HR }, { key: 'tennis:5', sport: 'tennis', id: 5, label: 'A. Blanch vs D. Kumstat', start: NOW - 10 * 60000 },
+      { key: 'soccer:2', sport: 'soccer', id: 2, label: 'SAS @ LEC', start: NOW - 3 * HR }, { key: 'ncaam:1', sport: 'ncaam', id: 1, label: 'GT @ FLA', start: NOW - 1.8 * HR }] }] },
+    'pred:ncaam:1': pre('ncaam', 'GT @ FLA', { a: ['GT', 'Georgia Tech'], h: ['FLA', 'Florida'] }, 'FLA', 92, { away: 67, home: 90 }),
+    'pred:soccer:2': pre('soccer', 'SAS @ LEC', { a: ['SAS', 'Sassuolo'], h: ['LEC', 'Lecce'] }, 'LEC', 55, { away: 1.3, home: 1.7 }, [tp('Double Chance', 'LEC or Draw', 'LEC', 72)], { settled: { at: NOW, final: { away: 1, home: 0 }, picks: [] } }),
+    'pred:ncaam:3': pre('ncaam', 'UCF @ IU', { a: ['UCF', 'Central Florida'], h: ['IU', 'Indiana'] }, 'IU', 77, { away: 72, home: 85 }, [], { news: { at: NOW - 20 * 60000, items: [{ kind: 'bench', name: 'Sebastian Nanasi', team: 'IU', now: 'not in the starting eleven', lines: 0 }, { kind: 'out', name: 'Kirill Kaprizov', team: 'IU', now: 'Out', lines: 2 }] } }),
+    bgLive: { 'ncaam:1': { at: NOW - 60000, st: 'live', sc: [71, 92], pn: '2nd Half', start: NOW - 1.8 * HR } } };
+  const S = L0(['cur', 'view', 'settings', 'multiHtml'], store);
+  const h = S.err ? S.err : tryV(() => { S.view.multi = 'm1'; return plain(S.multiHtml()); });
+  const row = lab => (typeof h === 'string' ? (h.match(new RegExp(`${lab}[^]*?(?= SAS @ LEC | GT @ FLA | A\\. Blanch | UCF @ IU | Best player props)`)) || [''])[0] : '');
+  check('L1-03 / L3-01: a list game in play says so — "LIVE · GT 71-92 FLA · 2nd Half" from the background\'s read (it said "12:00 PM" as before the start)', /^GT @ FLA NCAAM · LIVE · GT 71-92 FLA · 2nd Half/.test(row('GT @ FLA')), row('GT @ FLA') || h);
+  check('…a final one its score and its winner row\'s result: "Final · SAS 1-0 LEC ✗ LEC or Draw 72%"', /^SAS @ LEC Soccer · Final · SAS 1-0 LEC ✗ LEC or Draw 72%/.test(row('SAS @ LEC')), row('SAS @ LEC') || h);
+  check('L3-05: a match past its start that nothing read says is on is "due", never live', /^A\. Blanch vs D\. Kumstat Tennis · due · /.test(row('A\\. Blanch')), row('A\\. Blanch') || h);
+  check('nit: the rows by their start (they kept the order the games were picked in)', typeof h === 'string' && h.indexOf('SAS @ LEC Soccer') < h.indexOf('GT @ FLA NCAAM') && h.indexOf('GT @ FLA NCAAM') < h.indexOf('A. Blanch vs D. Kumstat Tennis') && h.indexOf('A. Blanch vs D. Kumstat Tennis') < h.indexOf('UCF @ IU NCAAM'), typeof h === 'string' ? h.slice(0, 400) : h);
+  check('L2-04: late news as the news has each player — "not in the starting eleven", "now Out" — and "props are no legs here" only for the one with lines', /Sebastian Nanasi not in the starting eleven, Kirill Kaprizov now Out since the reading — Kirill Kaprizov's props are no legs here/.test(row('UCF @ IU')) && !/out of it/.test(row('UCF @ IU')), row('UCF @ IU') || h);
+  check('L2-03: a props list says when a read game has no player props — it adds nothing to the list', /No player props in its reading — it adds nothing to this list/.test(row('GT @ FLA')), row('GT @ FLA') || h);
+}
+
+// L2-01 / L2-02 — the alt lines' combos under their own heading and "Under your bar"; "two legs each from one game" for several games
+{
+  const T = 60, store = { settings: { totalsHigh: false, minConf: T, learn: true } };
+  const S = L0(['sgpBuild', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'cur', 'view', 'settings', 'fracLeftRaw', 'goalCurve', 'multiHtml', 'multiBuilt', 'multiGames', 'multiGet'], store);
+  const out = S.err ? { err: S.err } : tryV(() => {
+    const FXM = require('./_sgp_fx')(S, T), R = {}, ids = { nba: 7, nhl: 101, soccer: 102 };
+    for (const sport of ['nba', 'nhl', 'soccer']) { const m = FXM.moment(FXM.FX[sport]()), b = FXM.build(S, m, { at: 1700000000000 + Object.keys(R).length }); R[sport] = { ...JSON.parse(JSON.stringify(b.saved)), sport, kind: 'pre', bar: T }; }
+    store.multi = { v: 1, sets: [{ id: 'mA', made: NOW, games: ['nba', 'nhl', 'soccer'].map(sp => ({ key: `${sp}:${ids[sp]}`, sport: sp, id: ids[sp], label: R[sp].label, start: NOW + 3 * HR })) }] };
+    for (const sp of Object.keys(R)) store[`pred:${sp}:${ids[sp]}`] = R[sp];
+    Object.assign(S.view, { multi: 'mA', multiAlt: true });
+    const h = plain(S.multiHtml()), alt = h.slice(h.indexOf('▾ Alt lines')), s = S.multiGet('mA'), AB = S.multiBuilt(s, S.multiGames(s), T, 'alt');
+    return { alt, under: AB.combos.filter(x => x.under).length, at: AB.combos.filter(x => !x.under).length, parts: AB.combos.every(x => Array.isArray(x.parts) && x.parts.reduce((t, y) => t + y.n, 0) === x.legs.length) };
+  });
+  const a = out && out.alt;
+  check('L2-01: the alt lines\' combos have their heading, and the ones under your bar come under "Under your bar" (they ran on with the rest)', !!a && out.under > 0 && out.at > 0 && /Combos of alt lines across the games/.test(a) && /Under your bar · from \d+%/.test(a) && a.indexOf('Under your bar') > a.indexOf('Combos of alt lines'), out && (out.err || { under: out.under, at: out.at, alt: String(a).slice(0, 300) }));
+  check('L2-02: a combo with pairs from two games says "two legs each from one game — each pair counted together" (it said "two legs of one game" of them all)', !!a && /, [^:]+: two legs each from one game — each pair counted together/.test(a), a && (a.match(/[^.]{0,80}two legs[^.]*/g) || []));
+  check('…one pair: "two legs of one game" as before (a guard)', !!a && /[A-Z]+ @ [A-Z]+: two legs of one game/.test(a), a && (a.match(/[^.]{0,40}two legs[^.]*/g) || []));
+  check('L1-01: each combo multiBuild makes keeps its parts (a pair\'s joint) for its chance now', !!out && out.parts === true, out && out.parts);
+}
+
+// nit — the picker on a props list
+{
+  const S = L0(['cur', 'view', 'settings', 'pickHtml'], { settings: { minConf: 60, dailyBudget: 50 } });
+  const h = S.err ? S.err : tryV(() => { S.view.pick = { day: 0, sport: null, busy: new Set(), sel: [{ key: 'nba:2', sport: 'nba', id: 2, label: 'WIN @ USU', start: NOW + 8 * HR }, { key: 'ncaam:1', sport: 'ncaam', id: 1, label: 'ULM @ MISS', start: NOW + 2 * HR }], set: null }; return plain(S.pickHtml()); });
+  check('nit: the picker says the list shows team picks, props or both (it said "the best team picks" on a props list)', typeof h === 'string' && /the best picks across them — team picks, player props or both, your choice on the list/.test(h), typeof h === 'string' ? (h.match(/then the list[^.]*/) || [h.slice(0, 200)])[0] : h);
+  check('nit: "Picked" by start (ULM @ MISS 2 h away before WIN @ USU 8 h away — it kept the tap order)', typeof h === 'string' && h.indexOf('ULM @ MISS') >= 0 && h.indexOf('ULM @ MISS') < h.indexOf('WIN @ USU'), typeof h === 'string' ? h.slice(h.indexOf('Picked'), h.indexOf('Picked') + 200) : h);
+}
+
+// L3-05 / nit — the games bar: a match no read says is on is "due", not live; "1 result"
+{
+  const S = L0(['glRows', 'glHeadHtml', 'cur', 'view'], { bgLive: { 'soccer:9': { at: NOW - 30000, st: 'pre', sc: [0, 0], pn: 'Pre-Match', start: NOW - 60000 } } });
+  const ix = { v: 1, g: { 'tennis:5': { l: 'A. Blanch vs D. Kumstat', st: NOW - 10 * 60000 }, 'soccer:9': { l: 'TRO @ BRE', st: NOW - 60000 }, 'nba:3': { l: 'BOS @ DAL', st: NOW - 26 * HR, f: [100, 98] } } };
+  const r = S.err ? S.err : tryV(() => { const rows = S.glRows('', ix); return { secs: rows.map(x => `${x.k}:${x.sec}`).join(' '), head: plain(S.glHeadHtml(rows)) }; });
+  check('L3-05: a tennis match past its start with no read saying it is on, and a soccer game the background\'s last read has at Pre-Match, are up next — never "live"', !!r && /tennis:5:next/.test(r.secs) && /soccer:9:next/.test(r.secs), r);
+  check('nit: the bar says "1 result" (it said "1 results")', !!r && /2 up next 1 result\b/.test(r.head) && !/1 results/.test(r.head), r && r.head);
+}
+
+// L2-05 — the Live board never forgets a line it showed: every key a question has shown, and nothing of a part written before the box
+{
+  const NAMES = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'settings', 'tagBets', 'lbBuild', 'lbHtml', 'lbSeenOf', 'clearMemo: () => { lbMemo = null; }'];
+  const g = (min, a, h, per) => ({ id: 7, sport: 'soccer', status: 'inprogress', isClosed: false, period: per || (min < 45 ? 1 : 2), periodName: (per || (min < 45 ? 1 : 2)) === 1 ? '1st Half' : '2nd Half', timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, awayTeamScore: a, homeTeamScore: h, dateTime: new Date(NOW - HR).toISOString() });
+  const scene = (store, picks, ppts) => { const X = L0(NAMES, store); if (X.err) return { err: X.err }; const F = require('./_sgp_fx')(X, 60), f = F.FX.soccer(); f.team_picks = picks(F.tp); f.props = []; if (ppts) f.ppts = ppts; const m = F.moment(f, null); X.tagBets(m.pred, m.rec.names, 'soccer'); return { X, rec: { ...m.rec, at: NOW - 2 * HR, kind: 'pre', bar: 60, pred: { ...m.pred, summary: 's' } } }; };
+  const look = (sc, gm, boxAt = NOW, periods = null) => tryV(() => { const { X, rec } = sc; Object.assign(X.cur, { data: rec, preds: { pre: rec, live: null, half: null, live2: null }, game: gm, sport: 'soccer', phase: 'done', key: 'soccer:7', liveBox: [], livePeriods: periods, boxAt }); X.view.lmode = ''; X.view.tab = 'team'; X.clearMemo(); X.lbHtml(false); const B = X.lbBuild(false); return { show: B.show.map(x => `${x.t.promoted ? x.t.alt_pick : x.t.pick}`), hit: B.hit.map(x => (x.t.promoted ? x.t.alt_pick : x.t.pick)) }; });
+  const st1 = { settings: { minConf: 60, learn: true, totalsHigh: false } }, A = scene(st1, tp => [tp('FUL Total Goals', 'Over 0.5', 'FUL', 74), tp('FUL Total Goals', 'Over 1.5', 'FUL', 58), tp('FUL Total Goals', 'Over 2.5', 'FUL', 52)], { away: 2.6, home: 1.0 });
+  const s1 = A.err ? A : look(A, g(5, 0, 0)), s2 = A.err ? A : look(A, g(20, 1, 0)), s3 = A.err ? A : look(A, g(25, 2, 0));
+  check('L2-05: one question, its line moving up (Over 0.5 → 1.5 → 2.5 on the board): Over 1.5 — read under your bar, shown at 1-0 — stays in WON once won (it left WON when the board moved on to Over 2.5)', !!s3 && Array.isArray(s3.hit) && s2.show?.includes('Over 1.5') && s3.show?.includes('Over 2.5') && s3.hit.includes('Over 1.5') && s3.hit.includes('Over 0.5'), { s1, s2, s3 });
+  const q = 'T|total|score|game|1st half', st2 = { settings: { minConf: 60, learn: true, totalsHigh: false }, lbseen: { 'soccer:7': { at: NOW, q: { [q]: `${q}|under|1.5` } } } };
+  const B = scene(st2, tp => [tp('1st Half Total Goals', 'Under 1.5', 'game', 58, { alt_pick: 'Under 2.5', alt_confidence: 80 })]);
+  const r1 = B.err ? B : look(B, g(50, 0, 1, 2), 0, null), seen1 = B.err ? null : B.X.lbSeenOf('soccer:7').get(q);
+  const PER = [{ label: '1st', sequence: 1, awayTeamScore: 0, homeTeamScore: 0 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 1 }];
+  const r2 = B.err ? B : look(B, g(51, 0, 1, 2), NOW, PER);
+  check('L2-05: a reload in the 2nd half, the box not read yet — the board\'s 1st-half line kept (Under 1.5, shown before the reload) is not written over by a line drawn as open', typeof seen1 === 'string' && seen1.split('\n').includes(`${q}|under|1.5`) && !seen1.split('\n').includes(`${q}|under|2.5`), { seen1, r1 });
+  check('…and once the box is read, WON lists the 1st half\'s Under 1.5 (0-0 at half-time) — it was lost from WON', !!r2 && Array.isArray(r2.hit) && r2.hit.includes('Under 1.5'), r2);
+  const st3 = { lbseen: {} }, P = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st3), Q = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st3);
+  const u = P.err || Q.err || tryV(() => { const mq = Q.lbSeenOf('nhl:6'), mp = P.lbSeenOf('nhl:6'); mp.set('T|a', 'k1'); P.lsDirty.add('nhl:6'); P.lsPersist(); mq.set('T|a', 'k2'); Q.lsDirty.add('nhl:6'); Q.lsPersist(); return st3.lbseen['nhl:6'].q['T|a']; });
+  check('…two tabs, one question, each its own line: storage keeps both lines (the later tab\'s wrote over the other\'s)', u === 'k1\nk2', u);
+}
+
+console.log(`${n} checks, ${bad} wrong`);
+if (bad) process.exitCode = 1;
