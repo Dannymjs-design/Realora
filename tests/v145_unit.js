@@ -28,6 +28,9 @@ const tap = (X, act, data = {}) => X.onClick({ target: { closest: () => ({ datas
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value: String(value) }));
 const fn = (X, n) => (typeof X[n] === 'function' ? X[n] : null);
 const tilesOf = h => String(h).replace(/<div class="gtot">[\s\S]*?<\/div>/g, '').split('class="tile').slice(1).map(x => strip('<' + x.split('</div></div>')[0]));
+// (1.63.5: the Live view's Spread and Total tiles in play list their lines — nested — read whole)
+const tileOf = (h, k) => { const s = String(h), i = s.indexOf(`<div class="k">${k}</div>`); if (i < 0) return ''; const st = s.lastIndexOf('<div class="tile', i); let d = 0, j = st; const re = /<\/?div\b/g; re.lastIndex = st; let m; while ((m = re.exec(s))) { d += m[0] === '<div' ? 1 : -1; if (!d) { j = m.index + 6; break; } } return s.slice(st, j); };
+const ladRows = h => [...String(h).matchAll(/<div class="lr( sf)?"><span class="ll">([^<]*)<\/span> <span class="g-[a-f]">(\d+)%<\/span>(?:<div class="lw">([^<]*)<\/div>)?<\/div>/g)].map(m => ({ line: m[2], p: +m[3], safe: !!m[1] }));
 
 (async () => {
   // ── 1. the score at the end of a part, by the rows' place ──────────────────────────────────────────────────────────────────────
@@ -109,13 +112,16 @@ const tilesOf = h => String(h).replace(/<div class="gtot">[\s\S]*?<\/div>/g, '')
     const h = String(X.predHtml()), tl = tilesOf(h);
     const W = tl.find(x => /^Winner/.test(x)) || '', Sp = tl.find(x => /^Spread/.test(x)) || '', To = tl.find(x => /^Total/.test(x)) || '';
     check('Live view, TOT 1-2 in the 75th (the reading made at 1-1): the Winner tile is the outcome likeliest now — TOT, its chance "now" — and what the reading said under it', /^Winner TOT (\d+)% now read at 1-1: /.test(W) && +W.match(/TOT (\d+)%/)[1] >= 70 && !/coin flip/.test(W.split('read at')[0]), W);
-    check('…the Spread and Total tiles their pick\'s chance now, the chance it was read at under it', /^Spread TOT \+1\.5 \d+% now read at 84%/.test(Sp) && /^Total Under 3\.5 \d+% now read at 75%/.test(To), [Sp, To]);
+    // (1.63.5 — the user: "i could've picked a over 0.5 early on and now its slowly going down": in play the Spread and Total tiles list their
+    //  lines next to the score at their chance now, the line at the bar marked — ladSpread / ladTot — in place of their pick's chance now)
+    const SpH = tileOf(h, 'Spread'), ToH = tileOf(h, 'Total');
+    check('…the Spread and Total tiles list their lines at their chance now — TOT\'s side (the reading\'s TOT +1.5), the total from 3 so far', /^Spread TOT up 1 · /.test(strip(SpH)) && ladRows(SpH).length >= 1 && ladRows(SpH).every(r => /^TOT [+−]\d\.5$/.test(r.line)) && /^Total 3 so far · /.test(strip(ToH)) && ladRows(ToH).length >= 1, [strip(SpH), strip(ToH), Sp, To]);
     check('…no NaN / undefined', !odd(h));
     // a goal settles the Total: ✗ on its tile, no chance
     X.cur.game = { ...g, timeRemainingMinutes: 80, awayTeamScore: 2, homeTeamScore: 2 }; X.cur.livePeriods = [per[0], { ...per[1], awayTeamScore: 1, homeTeamScore: 1 }];
-    const To2 = tilesOf(String(X.predHtml())).find(x => /^Total/.test(x)) || '';
+    const To2H = tileOf(String(X.predHtml()), 'Total'), To2 = strip(To2H);
     // (1.47: a pick that lost leaves its tile in the Live view, as it leaves the cards — the next line at the bar, else "nothing at your bar now")
-    check('…a goal that settles it (2-2: Under 3.5 lost): its tile says it lost — ✗, no chance for it (1.47: the next line at your bar in its place, else none)', /✗ Under 3\.5 lost/.test(To2) && !/Under 3\.5 \d+%/.test(To2), To2);
+    check('…a goal that settles it (2-2: Under 3.5 lost): no chance for it — never offered again (1.63.5: the lines from 4 so far)', /^Total 4 so far · /.test(To2) && !/Under 3\.5 \d+%/.test(To2) && ladRows(To2H).length >= 1 && !ladRows(To2H).some(r => /\b[0-3]\.5$/.test(r.line)), To2);
     // the reading's own cards: as read
     X.cur.game = g; X.cur.livePeriods = per; X.view.lmode = 'slot'; X.view.which = 'live';
     const tl2 = tilesOf(String(X.predHtml()));

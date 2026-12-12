@@ -30,8 +30,8 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     S.cur.key = 'nba:1';
     const h = String(S.liveNumsHtml({ kind: 'count', have: 14, more: 9, secs: 1200, ticks: true, haveTxt: 'has 14', needTxt: 'needs 9 more', line: 22.5, dir: 'over', spread: { d: 'p', l: 9 }, tot: 2880 }));
     check('1. a live line\'s number says "on track for" — never "projected" (item 5: it is where the line is on track to end, not the reading\'s projection)', /on track for <b class="lp/.test(h) && !/projected/.test(h), strip(h));
-    const t = String(S.liveNumsHtml({ kind: 'count', have: 1, more: 0.8, secs: 1800, ticks: true, haveTxt: '1 so far', needTxt: 'room for 2 more', line: 3.5, dir: 'under', spread: { d: 'p', l: 0.8 }, tot: 5400 }, true));
-    check('…the Spread / Total tiles\' small line too', /on track for <b/.test(t) && !/projected/.test(t), strip(t));
+    // (1.63.5: the Spread / Total tiles no longer carry a small "on track for" line — they list their lines and each one's chance now: tests/v1635_tile_unit.js)
+    check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
     check('…the gauge\'s card (Pace, the line as a whole, the dot) and the Projections tab\'s live legend and cells say it the same way', /\['On track for', `<b>\$\{esc\(vTxt\(proj\)\)\}<\/b>/.test(SRC) && /the dot: where it is on track to end/.test(SRC) && /Live — now › on track for/.test(SRC) && !/Live — now › projected/.test(SRC));
   }
 

@@ -316,12 +316,12 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
   const [ge, pe] = nhlStates['End 3rd']; set(S, ge, pe);
   const te = S.trackPick(tp('Total Goals', 'Over 6.5', 'game'), false, nhlRec, ge, []);
   check('F11 NHL End 3rd: "level — overtime next: one more goal decides it"', te && /level — overtime next: one more goal decides it, 7 in all/.test(te.txt), te && te.txt);
-  check('F10: fmtSigned never writes "−0.000" (a float a hair under 0 is +0.000)', S.fmtSigned(-1e-17) === '+0.000' && S.fmtSigned(-0.0004) === '+0.000' && S.fmtSigned(-0.4) === '−0.400' && S.fmtSigned(1.25) === '+1.250');
+  check('F10: fmtSigned never writes "−0.0" (a float a hair under 0 is +0.0 — 1.63.5: one decimal)', S.fmtSigned(-1e-17) === '+0.0' && S.fmtSigned(-0.04) === '+0.0' && S.fmtSigned(-0.4) === '−0.4' && S.fmtSigned(1.26) === '+1.3');
   set(S, g, per);
   for (const team of ['TOR', 'BOS']) {
     const ml = S.trackPick(tp('Moneyline', team, team), false, nhlRec, g, []);
     const h = ml?.nums ? S.liveNumsHtml(ml.nums) : '';
-    check(`F10 NHL SO: the ${team} moneyline's margin line never shows "−0.000"`, !/−0\.000/.test(h), h.replace(/<[^>]+>/g, ''));
+    check(`F10 NHL SO: the ${team} moneyline's margin line never shows "−0.000"`, !/−0\.0\b/.test(h), h.replace(/<[^>]+>/g, ''));
   }
 }
 { // F8: the pulled goalie comes in over PULL_RAMP — no cliff at PULL_SECS

@@ -106,7 +106,7 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     // the moneyline: its own price as before; in extra innings the game's outcomes give that same price — its band and projection from them
     { const g = G(5, 6, 10, 'Bot 10th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, 0], [10, 2, 3]]) });
       const t = tp('Moneyline', 'BOS', 'BOS'), st = S.trackPick(t, false, rec, g, []), card = txt(S.trackHtml(t, false, rec, { ...st, done: null }));
-      check('…the moneyline once a walk-off is in: "projected BOS +1.000 · likely BOS +1" — never "+2.100 · likely +1 to +4" (a bottom half the game no longer plays); its price as before (100%)', /on track for BOS \+1\.000 · likely BOS \+1$/.test(card) && Math.abs(st.p - 1) < 1e-9, card); }
+      check('…the moneyline once a walk-off is in: "projected BOS +1.000 · likely BOS +1" — never "+2.100 · likely +1 to +4" (a bottom half the game no longer plays); its price as before (100%)', /on track for BOS \+1\.0 · likely BOS \+1$/.test(card) && Math.abs(st.p - 1) < 1e-9, card); }
     { const g = G(3, 3, 10, 'Bot 10th'); Object.assign(S.cur, { game: g, livePeriods: rows([...per8, [9, 0, 0], [10, 0, null]]) });
       const t = tp('Moneyline', 'BOS', 'BOS'), st = S.trackPick(t, false, rec, g, []), P = S.projLive(rec), fin = (P.fin.have[1] + P.fin.more[1]) - (P.fin.have[0] + P.fin.more[0]);
       check('…the moneyline level in the bottom 10th: its price as before (73.5%), its projection the Projections tab\'s Final (BOS +0.32, never +1.100)', Math.abs(st.p - 0.735) < 0.002 && Math.abs(st.nums.more - fin) < 0.01, { p: st.p, more: st.nums.more, fin }); }

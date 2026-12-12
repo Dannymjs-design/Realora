@@ -67,8 +67,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     else { const cdp = await pg.target().createCDPSession(); await cdp.send('Page.enable'); await cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: stand + '\n' + script, worldName: 'tampermonkey' }); }
     await pg.goto('https://www.realapp.com/IndCleGame' + (where === 'in the page' ? '1' : '2'));
     await sleep(6000);
-    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')][0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
-      return { clock: el ? el.querySelector('.lc').textContent : null, proj: el ? el.querySelector('.lp').textContent : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
+    // (1.63.5: a tile's clock ticks too and carries no projection — the line looked at is a card's, one not held to the box (data-hd), with the most still to come)
+    const grab = () => pg.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return null; const el = [...r.querySelectorAll('.lt[data-t="1"]')].filter(x => x.querySelector('.lp') && !x.dataset.hd).sort((x, y) => Math.abs(+y.dataset.m) - Math.abs(+x.dataset.m))[0], hc = r.querySelector('.gclk'), sc = r.querySelector('.live .sc');
+      return { clock: el ? el.querySelector('.lc').textContent : null, proj: el ? el.querySelector('.lp').textContent : null, dot: el ? el.closest('.trk, .rk2')?.querySelector('.lgd')?.style.getPropertyValue('--x') || null : null, head: hc ? hc.textContent : null, score: sc ? sc.textContent.trim() : null }; });
     const first = await grab();
     check(`${where}: the live lines are up with their clocks (Real's clock not seen running yet: still)`, !!first && !!first.clock && !!first.head, first);
     // Real's clock runs (pushed every second)
@@ -77,11 +78,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const r1 = await grab(); await sleep(2000); const r2 = await grab();
     const secs = s => { const m = /^(\d+):(\d+)(?:\.(\d))?$/.exec(s || ''); return m ? +m[1] * 60 + +m[2] + (m[3] ? +m[3] / 10 : 0) : NaN; };
     const ran = secs(r1.clock) - secs(r2.clock), ranHead = secs(r1.head) - secs(r2.head);
-    check(`${where}: while Real's clock runs, the panel's runs at the real second (2 s → about 2 s off the line's clock and the LIVE line's), and the projection moves with it`, ran > 1.2 && ran < 2.8 && ranHead >= 1 && ranHead <= 3 && r1.proj !== r2.proj, { r1, r2, ran, ranHead });
+    check(`${where}: while Real's clock runs, the panel's runs at the real second (2 s → about 2 s off the line's clock and the LIVE line's), and the projection moves with it`, ran > 1.2 && ran < 2.8 && ranHead >= 1 && ranHead <= 3 && (r1.proj !== r2.proj || (!!r1.dot && r1.dot !== r2.dot)), { r1, r2, ran, ranHead }); // (1.63.5: at one decimal a slow line's number can hold for 2 s — its gauge's dot, drawn from the same projection, moves every frame)
     // a timeout: Real's clock stops
     await pg.evaluate(() => { window.__sock.running = false; }); await sleep(5000);
     const s1 = await grab(); await sleep(2500); const s2 = await grab();
-    check(`${where}: Real's clock stopped (a timeout): the panel's clock and projection stop too`, s1.clock === s2.clock && s1.proj === s2.proj && s1.head === s2.head, { s1, s2 });
+    check(`${where}: Real's clock stopped (a timeout): the panel's clock and projection stop too`, s1.clock === s2.clock && s1.proj === s2.proj && s1.dot === s2.dot && s1.head === s2.head, { s1, s2 });
     // a basket pushed to Real's store: on the panel at once
     await pg.evaluate(() => window.__score(31, 33)); await sleep(1500);
     const sc = await grab();

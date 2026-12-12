@@ -196,7 +196,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
 
   // tickLive: the decimals from data-d, written only when they change
   { const writes = [], mk = (d, s = '1080', h = '18', m = '9') => { const lp = { set textContent(v) { writes.push([d, v]); } }, lc = { set textContent(v) { writes.push(['c', v]); } }; return { dataset: { s, h, m, t: '1', ...(d != null ? { d } : {}) }, querySelector: q => (q === '.lp' ? (d === 'clock' ? null : lp) : q === '.lc' && d === 'clock' ? lc : null) }; };
-    const els = [mk('1'), mk(null), mk('clock', '1080', '0', '0')];
+    const els = [mk('1'), mk('3'), mk(null), mk('clock', '1080', '0', '0')]; // (1.63.5: a pick's line — no data-d — to one decimal too)
     const body = { style: {}, scrollTop: 0, innerHTML: '', querySelector: () => null, querySelectorAll: q => (q === '.lt[data-t="1"]' ? els : []) };
     const root = { set innerHTML(v) {}, querySelector: q => (q === '.body' ? body : { innerHTML: '', addEventListener() {} }), addEventListener() {} };
     const T = load(['mount', 'tickLive', 'startTick', 'noteObs', 'cur', 'view', 'tickAt'], { settings: { minConf: 60 } }, { doc: { hidden: false, createElement: () => ({ attachShadow: () => root, remove() {} }), documentElement: { contains: () => false, appendChild() {} }, body: { appendChild() {} }, addEventListener() {} } });
@@ -207,12 +207,12 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     try {
       Date.now = () => t0 + 10000; T.startTick(); T.tickLive();
       const first = writes.splice(0);
-      check('tickLive: a Projections-tab line keeps 1 decimal (data-d="1"), a pick\'s line 3 (no data-d), the legend its clock', JSON.stringify(first) === JSON.stringify([['1', '27.0'], [null, '27.000'], ['c', '18:00.0']]), first);
+      check('tickLive: a line keeps the decimals of its data-d (1, 3), one without — a pick\'s, since 1.63.5 — 1, the legend its clock', JSON.stringify(first) === JSON.stringify([['1', '27.0'], ['3', '27.000'], [null, '27.0'], ['c', '18:00.0']]), first);
       T.tickLive();
       check('…drawn again with nothing changed: nothing is written', writes.length === 0, writes.splice(0));
       for (let t = 10050; t <= 13000; t += 50) { Date.now = () => t0 + t; T.tickLive(); } // (a frame every 50 ms for 3 s)
       const last = k => (writes.filter(w => w[0] === k).pop() || [])[1];
-      check('…3 s later, Real\'s clock running: the projections move with it (≈ 26.975 — 18 + 9 × 1077/1080), the clock ≈ 17:57 — the 1-decimal one still reads 27.0, so it was never written again', Math.abs(+last(null) - 26.975) < 0.003 && /^17:5[67]\.\d$/.test(last('c')) && last('1') === undefined, [last(null), last('c'), last('1')]);
+      check('…3 s later, Real\'s clock running: the projections move with it (≈ 26.975 — 18 + 9 × 1077/1080), the clock ≈ 17:57 — the 1-decimal ones still read 27.0, so they were never written again', Math.abs(+last('3') - 26.975) < 0.003 && /^17:5[67]\.\d$/.test(last('c')) && last('1') === undefined && last(null) === undefined, [last('3'), last('c'), last('1'), last(null)]);
       check('tickAt: the time left runs down and the projection with it, never past the end', JSON.stringify(T.tickAt(1080, 18, 9, 3)) === JSON.stringify({ left: 1077, proj: 18 + 9 * 1077 / 1080 }) && T.tickAt(360, 25, 13.5, 400).proj === 25);
     } finally { Date.now = realNow; } }
 
