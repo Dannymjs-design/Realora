@@ -15257,12 +15257,18 @@ Answer with the JSON object described by the response format.`;
     const ra = ord.filter(has).reduce((t, q) => t + (+q.awayTeamScore || 0), 0), rh = ord.filter(has).reduce((t, q) => t + (+q.homeTeamScore || 0), 0);
     if (!(ra < (+g.awayTeamScore || 0) || rh < (+g.homeTeamScore || 0))) return false; // (every point so far is in the rows)
     if (n >= 1 && has(ord[n])) return false; // (Real's box had gone on to the part after n)
-    const m = cur.boxMom; let b = null;
-    if (m && m.key === cur.key && m.at === cur.boxAt && m.where) { try { const w = JSON.parse(m.where); if (Array.isArray(w)) b = { ...g, period: w[0], periodName: w[1], timeRemainingMinutes: w[2], timeRemainingSeconds: w[3], clockDecimal: w[4], status: w[7] }; } catch { b = null; } }
+    // (second review of 1.63.15: the moment of these very rows — boxMom.rows, kept with the array they came in — never another box's: a
+    //  reading's own rows lent while another game is on screen are judged by the game they were read with)
+    const m = cur.boxMom, mr = m && m.key === cur.key && m.rows && m.rows.per === cur.livePeriods && m.rows.where ? m.rows : null; let b = null;
+    if (mr) { try { const w = JSON.parse(mr.where); if (Array.isArray(w)) b = { ...g, period: w[0], periodName: w[1], timeRemainingMinutes: w[2], timeRemainingSeconds: w[3], clockDecimal: w[4], status: w[7] }; } catch { b = null; } }
     if (!b) b = g;
     const bp = +b.period || 0, pn = String(b.periodName || '');
     if (n >= 1 && bp > n) return false; // (the box was read in a later part: parts 1..n were over)
-    if (n >= 1 && bp === n && (/half ?time|^half$|^ht$|^end\b|intermission|break/i.test(pn) || INT_WORD.test(pn) || (!countsUp(sport) && +b.timeRemainingMinutes === 0 && !(+b.timeRemainingSeconds > 0) && !(+b.clockDecimal > 0)))) return false; // (read at the end of part n)
+    // (read at the end of part n — second review of 1.63.15: a drinks, cooling or injury break is no end — BREAK_NOT, as socBreak —, nor is
+    //  baseball's missing clock; a bare 0:00 only in hockey — free throws at the buzzer, football's untimed down still score in the part)
+    const nameEnd = /half ?time|^half$|^ht$|^end\b|intermission/i.test(pn) || INT_WORD.test(pn) || (/break/i.test(pn) && !BREAK_NOT.test(pn) && !(sport === 'soccer' && bp === 1 && !socBreak(b)));
+    const clockEnd = sport === 'nhl' && b.timeRemainingMinutes != null && b.timeRemainingMinutes !== '' && +b.timeRemainingMinutes === 0 && !(+b.timeRemainingSeconds > 0) && !(+b.clockDecimal > 0);
+    if (n >= 1 && bp === n && (nameEnd || clockEnd)) return false;
     return true;
   }
   /** (1.45) The score after the first n regulation parts from Real's period rows, read by their place: the rows in their order (Real's
@@ -20334,7 +20340,13 @@ Answer with the JSON object described by the response format.`;
     if (!w || !rec || !game) return null;
     const isProp = !!w.isProp, sport = rec.sport || cur.sport;
     let st = null, raw = null;
-    if (isLive(game) || isEnded(game)) { try { st = trackPick(w.row, isProp, rec, game, box); } catch { st = null; } if (!st) return null; if (st.done) return { done: st.done, st }; raw = st.p * 100; }
+    if (isLive(game) || isEnded(game)) {
+      // (second review of 1.63.15: priced at the clock shown — lbAt —, an old box's count would be put over the time left then: the line is
+      //  priced at the box's moment as its card is, never flickering between the two, never kept in its history or as "when you added it")
+      const g0 = cur.game, s0 = g0 && game !== g0 && isLive(game) && box === cur.liveBox ? (() => { try { return trackPick(w.row, isProp, rec, g0, box); } catch { return null; } })() : null;
+      if (s0 && s0.boxThen && !s0.done) st = s0; else { try { st = trackPick(w.row, isProp, rec, game, box); } catch { st = null; } }
+      if (!st) return null; if (st.done) return { done: st.done, st }; raw = st.p * 100;
+    }
     else { let v = null; try { v = supportOf(w.row, isProp, false, rec, momentGame(rec, game), null); } catch { v = null; } if (v == null || !Number.isFinite(+v)) return null; raw = +v; }
     const ch = isProp ? chatNudge(w, sport, game) : null;
     const cz = ch && ch.z ? phi(zOf(rkE(raw / 100)) + ch.z) * 100 : raw, fx = l2Fix(sport, 'watch', cz);
@@ -26262,7 +26274,7 @@ Answer with the JSON object described by the response format.`;
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
         if (!(cur.gameAt > readAt)) { const w3 = cur.game; cur.game = now; cur.gameAt = readAt; rsRead(w3, now); }
-        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; if (sport === 'nhl') goalieSee(cur.liveBox, target.id); if (data.stats?.playerBoxScores) partSnapNote(cur.game, data.stats.playerBoxScores, sport); cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) { cur.boxAt = readAt; cur.boxMom = { at: readAt, key: cur.key, where: boardSig(now) }; } } if (data.stats) frSee(target.id, data.stats); // (1.28 review: the box keeps its age — the Projections tab shows an old one as old; 1.63.4: Real's minute-by-minute frames kept — frSee)
+        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; if (sport === 'nhl') goalieSee(cur.liveBox, target.id); if (data.stats?.playerBoxScores) partSnapNote(cur.game, data.stats.playerBoxScores, sport); cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) { const m0 = cur.boxMom, per = data.stats.gameBoxScore?.periods, wh = boardSig(now); cur.boxAt = readAt; cur.boxMom = { at: readAt, key: cur.key, where: wh, rows: per ? { per, where: wh } : m0 && m0.key === cur.key && m0.rows && m0.rows.per === cur.livePeriods ? m0.rows : null }; } } if (data.stats) frSee(target.id, data.stats); // (1.28 review: the box keeps its age — the Projections tab shows an old one as old; 1.63.4: Real's minute-by-minute frames kept — frSee)
       }
       tidyProps(res.pred);
       realStatNames(res.pred, data, sport);
@@ -27077,7 +27089,7 @@ Answer with the JSON object described by the response format.`;
     markScore(cur.game, boxAt); const settled = scoreMark.key === key && scoreMark.sc === sc && boxAt - scoreMark.at >= BOX_SOON_MS; // (1.29 re-check: the score had had its seconds — Real's box credits a scorer a few seconds after the goal)
     const st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
-    if (st) { cur.boxAt = boxAt; cur.boxMom = { at: boxAt, key, where }; boxSeen = { at: boxAt, key, sc, where, settled }; } // (1.63.15: the game's moment the box is of — boxThen)
+    if (st) { const m0 = cur.boxMom, per = st.gameBoxScore?.periods; cur.boxAt = boxAt; cur.boxMom = { at: boxAt, key, where, rows: per ? { per, where } : m0 && m0.key === key && m0.rows && m0.rows.per === cur.livePeriods ? m0.rows : null }; boxSeen = { at: boxAt, key, sc, where, settled }; } // (1.63.15: the game's moment the box is of — boxThen; rows: the period rows' own — rowsBehind)
     if (st?.playerBoxScores) { cur.liveBox = st.playerBoxScores; if (watch.sport === 'nhl') goalieSee(cur.liveBox, watch.id); partSnapNote(cur.game, st.playerBoxScores, watch.sport); } if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || []; if (st) frSee(watch.id, st);
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     return { at: st ? boxAt : 0 };
@@ -28750,7 +28762,7 @@ Answer with the JSON object described by the response format.`;
   function bglSeed(key) {
     cur.bgSeed = null;
     const s = bglSnap.get(key); if (!s || !(Date.now() - s.at < BGL_SEED_MS) || !s.game || !isLive(s.game)) return;
-    if (s.stats && Date.now() - +s.statsAt < BGL_SEED_MS) { cur.liveBox = s.stats.playerBoxScores || null; cur.livePeriods = s.stats.gameBoxScore?.periods || null; cur.liveTeamBox = s.stats.gameBoxScore?.teamBoxScores || null; cur.liveInjuries = s.stats.stats ? s.stats.stats.injuries || [] : null; cur.boxAt = +s.statsAt; cur.boxMom = s.statsWhere ? { at: +s.statsAt, key: cur.key, where: s.statsWhere } : null; frSee(s.game?.id, s.stats); }
+    if (s.stats && Date.now() - +s.statsAt < BGL_SEED_MS) { cur.liveBox = s.stats.playerBoxScores || null; cur.livePeriods = s.stats.gameBoxScore?.periods || null; cur.liveTeamBox = s.stats.gameBoxScore?.teamBoxScores || null; cur.liveInjuries = s.stats.stats ? s.stats.stats.injuries || [] : null; cur.boxAt = +s.statsAt; cur.boxMom = s.statsWhere ? { at: +s.statsAt, key: cur.key, where: s.statsWhere, rows: cur.livePeriods ? { per: cur.livePeriods, where: s.statsWhere } : null } : null; frSee(s.game?.id, s.stats); }
     cur.bgSeed = { at: s.at, key };
   }
   /** The line above the tiles while it shows: kept up to date in the background, how long ago, and the full reading (Refresh) one tap away. */

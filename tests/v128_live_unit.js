@@ -243,7 +243,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     const fresh = show(F.game, { boxAt: Date.now() - 100e3 });
     check('…a box read 100 s ago (the live check reads it once a minute) is still "now"', fresh.includes('8 › <span class="lt" data-s="1080" data-h="8" data-m="4.65"') && !/wait for Real's next box/.test(fresh));
     const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-    check('…run() gives the box it lends from an in-game reading its age (cur.boxAt = the read\'s time)', /cur\.liveInjuries = data\.stats\?\.stats\?\.injuries \|\| cur\.liveInjuries; if \(data\.stats\) cur\.boxAt = readAt; \}/.test(src)); }
+    check('…run() gives the box it lends from an in-game reading its age (cur.boxAt = the read\'s time)', /cur\.liveInjuries = data\.stats\?\.stats\?\.injuries \|\| cur\.liveInjuries; if \(data\.stats\) (?:cur\.boxAt = readAt; \}|\{ const m0 = cur\.boxMom, per = data\.stats\.gameBoxScore\?\.periods, wh = boardSig\(now\); cur\.boxAt = readAt; cur\.boxMom = )/.test(src)); }
 
   // a player not in his own side's rows hasn't come on — never another side's player who shares his last name
   { const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };

@@ -12,6 +12,8 @@
 //   §6 the review of 1.63.15: rows complete when the box was read kept (per part asked), the gap at the end of a part, soccer's extra time;
 //      the range never widened when an old box's moment prices a line; a count the card holds kept as held in the high / low record; the
 //      time windows at the clock now; a reading newer than the box still priced; a combo's demon leg kept at the box's moment.
+//   §7 the second review: a baseball box read during an inning (no clock: "0") or a soccer box read in a drinks break is no end of the part;
+//      a watched line priced at the box's moment as its card is; a reading's own rows lent while another game is on screen judged by its game.
 //   node tests/v16315_unit.js   (FILE=path to run the checks against another build)
 const { load, check, done } = require('./_script');
 const fs = require('fs'), path = require('path');
@@ -27,7 +29,7 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
   const rec = { sport: 'nhl', live: { away: 1, home: 2, period: '2nd', pnum: 2, clock: '9:40' }, at: Date.now() - 37 * 60e3, names: { a: ['BOS', 'Bruins', 'Boston'], h: ['CAR', 'Hurricanes', 'Carolina'] }, frac: 0.494, fracRaw: 0.494, label: 'BOS @ CAR', pred: { projected_points: { away: 2.4, home: 3.8 }, period_points: [{ period: 'P3', away: 1.0, home: 1.2 }], team_stats: [{ stat: 'Shots on Goal', team: 'BOS', value: 19 }, { stat: 'Shots on Goal', team: 'CAR', value: 34.5 }], winner: { team: 'CAR', win_probability: 79 }, team_picks: [], player_props: [] } };
   const tb = [{ teamId: 1, statValues: [{ label: 'sog', value: '8' }, { label: 'pp%', value: '0' }, { label: 'ppo', value: '1' }] }, { teamId: 2, statValues: [{ label: 'sog', value: '17' }, { label: 'pp%', value: '50' }, { label: 'ppo', value: '2' }] }];
   const per = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 1 }, { label: '3rd', sequence: 3, awayTeamScore: null, homeTeamScore: null }];
-  const lend = (age, game, periods = per) => { const at = Date.now() - age; Object.assign(Q.cur, { key: 'nhl:77', sport: 'nhl', game, livePeriods: periods, liveBox: [], liveTeamBox: tb, boxAt: at, boxMom: { at, key: 'nhl:77', where: Q.boardSig(g0) }, finalBox: null }); };
+  const lend = (age, game, periods = per) => { const at = Date.now() - age; Object.assign(Q.cur, { key: 'nhl:77', sport: 'nhl', game, livePeriods: periods, liveBox: [], liveTeamBox: tb, boxAt: at, boxMom: { at, key: 'nhl:77', where: Q.boardSig(g0), rows: { per: periods, where: Q.boardSig(g0) } }, finalBox: null }); };
   const tr = (x, game) => { try { return Q.trackPick({ confidence: 80, reason: 'r', ...x }, false, rec, game, Q.cur.liveBox); } catch (e) { return { err: String(e) }; } };
   const sog = { market: 'Total Shots On Goal (both sides)', pick: 'Under 53.5', team: 'game', counts: 'shots on goal' };
   if (Q) {
@@ -120,7 +122,7 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
   const per = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 1 }, { label: '3rd', sequence: 3, awayTeamScore: null, homeTeamScore: null }];
   const rec = { sport: 'nhl', at: Date.now() - 90 * 60e3, names: { a: ['BOS', 'Bruins', 'Boston'], h: ['CAR', 'Hurricanes', 'Carolina'] }, frac: 1, fracRaw: 1, label: 'BOS @ CAR', pred: { projected_points: { away: 2.4, home: 3.8 }, period_points: [{ period: 'P2', away: 0.8, home: 1.2 }, { period: 'P3', away: 1.0, home: 1.2 }], team_stats: [], winner: { team: 'CAR', win_probability: 79 }, team_picks: [], player_props: [] } };
   const tb = [{ teamId: 1, statValues: [{ label: 'sog', value: '8' }] }, { teamId: 2, statValues: [{ label: 'sog', value: '17' }] }];
-  const put = (key, game, periods, age, where, x = {}) => { const at = Date.now() - age; Object.assign(Q.cur, { key, sport: key.split(':')[0], game, livePeriods: periods, liveBox: [], liveTeamBox: tb, liveInjuries: null, boxAt: at, boxMom: where ? { at, key, where } : null, finalBox: null, preds: { pre: rec }, data: rec, ...x }); };
+  const put = (key, game, periods, age, where, x = {}) => { const at = Date.now() - age; Object.assign(Q.cur, { key, sport: key.split(':')[0], game, livePeriods: periods, liveBox: [], liveTeamBox: tb, liveInjuries: null, boxAt: at, boxMom: where ? { at, key, where, rows: { per: periods, where } } : null, finalBox: null, preds: { pre: rec }, data: rec, ...x }); };
   const tr = (t, r, game) => { try { return Q.trackPick({ confidence: 70, reason: 'r', team: 'game', counts: 'score', ...t }, false, r, game, Q.cur.liveBox); } catch (e) { return { err: String(e) }; } };
   const txt = r => (r ? `${r.done || ''} ${r.txt || r.err || ''}`.trim() : null);
   if (Q) {
@@ -195,6 +197,52 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
     const drawn = st && st.nums ? String(P.liveNumsHtml(st.nums)).replace(/<[^>]+>/g, ' ') : '', on = /on track for\s+([\d.]+)/.exec(drawn), e = st && st.nums ? P.pjLoad()['nba:5']?.k?.[st.nums.wk] : null;
     check('review: a player\'s points from the box, the panel\'s clock a minute past Real\'s read: the high / low record takes the number the card holds (on track for, unslid) — never one no screen showed', !!on && !!e && Math.abs(e[0] - +on[1]) < 0.051, [on && on[1], e]);
     globalThis.__lbShown(null);
+  }
+}
+{
+  // ============ §7 the second review of 1.63.15 ============
+  let Q = null; try { Q = load(['scoreAt', 'trackPick', 'cur', 'boardSig', 'gameAtLeft', 'watchNow', 'periodLeft'], {}, opt); } catch (e) { check('loads (second review)', false, String(e)); }
+  const txt = r => (r ? `${r.done || ''} ${r.txt || r.err || ''}`.trim() : null);
+  if (Q) {
+    // a) MLB: the box read in the bottom of the 5th at 2-1, the home side scored 2 after it, now the top of the 6th at 2-3
+    const B = [{ id: 1, key: 'BOS', name: 'Red Sox' }, { id: 2, key: 'NYY', name: 'Yankees' }];
+    const gBox = { id: 9, sport: 'mlb', status: 'inprogress', isClosed: false, period: 5, periodName: 'Bot 5th', awayTeamScore: 2, homeTeamScore: 1, awayTeamId: 1, homeTeamId: 2, awayTeam: B[0], homeTeam: B[1] };
+    const gNow = { ...gBox, period: 6, periodName: 'Top 6th', homeTeamScore: 3 };
+    const per = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ label: String(i), sequence: i, awayTeamScore: i <= 5 ? (i === 2 ? 2 : 0) : null, homeTeamScore: i <= 4 ? (i === 3 ? 1 : 0) : i === 5 ? 0 : null }));
+    const at = Date.now() - 90e3, wb = Q.boardSig(gBox);
+    const rec = { sport: 'mlb', at: Date.now() - 3 * 3600e3, names: { a: ['BOS', 'Red Sox'], h: ['NYY', 'Yankees'] }, frac: 1, fracRaw: 1, label: 'BOS @ NYY', pred: { projected_points: { away: 4.4, home: 4.8 }, winner: { team: 'NYY', win_probability: 55 }, team_picks: [], player_props: [] } };
+    Object.assign(Q.cur, { key: 'mlb:9', sport: 'mlb', game: gNow, livePeriods: per, liveBox: [], liveTeamBox: [], boxAt: at, boxMom: { at, key: 'mlb:9', where: wb, rows: { per, where: wb } }, preds: { pre: rec }, data: rec });
+    let f5 = null; try { f5 = Q.trackPick({ market: 'First 5 Innings Total Runs', pick: 'Under 4.5', team: 'game', counts: 'score', confidence: 70, reason: 'r' }, false, rec, gNow, []); } catch (e) { f5 = { err: String(e) }; }
+    check('second review a: a baseball box read in the bottom of the 5th (no clock — never "0:00"), two runs since: "First 5 Innings Total Runs Under 4.5" is never "won, finished on 3" (it had 5)', !f5 || !/won|finished on 3/.test(txt(f5)), txt(f5));
+    // b) soccer: the box read in a drinks break at 22' (1-0), a goal at 35' since, now 55'
+    const S = [{ id: 1, key: 'ARS', name: 'Arsenal' }, { id: 2, key: 'CHE', name: 'Chelsea' }];
+    const sb = { id: 3, sport: 'soccer', status: 'inprogress', isClosed: false, period: 1, periodName: 'Drinks Break', timeRemainingMinutes: 22, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: S[0], homeTeam: S[1] };
+    const sn = { ...sb, period: 2, periodName: '2nd Half', timeRemainingMinutes: 55, awayTeamScore: 2 };
+    const srec = { sport: 'soccer', at: Date.now() - 3 * 3600e3, names: { a: ['ARS', 'Arsenal'], h: ['CHE', 'Chelsea'] }, frac: 1, fracRaw: 1, label: 'ARS @ CHE', pred: { projected_points: { away: 1.4, home: 1.2 }, winner: { team: 'ARS', win_probability: 45 }, team_picks: [], player_props: [] } };
+    const sper = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', sequence: 2, awayTeamScore: null, homeTeamScore: null }], ws = Q.boardSig(sb);
+    Object.assign(Q.cur, { key: 'soccer:3', sport: 'soccer', game: sn, livePeriods: sper, liveBox: [], liveTeamBox: [], boxAt: at, boxMom: { at, key: 'soccer:3', where: ws, rows: { per: sper, where: ws } }, preds: { pre: srec }, data: srec });
+    let h1 = null; try { h1 = Q.trackPick({ market: '1st Half Total Goals', pick: 'Under 1.5', team: 'game', counts: 'score', confidence: 70, reason: 'r' }, false, srec, sn, []); } catch (e) { h1 = { err: String(e) }; }
+    check('second review b: a soccer box read in a drinks break at 22\', a goal at 35\' since: "1st Half Total Goals Under 1.5" is never "won, finished on 1" (the half had 2)', !h1 || !/won|finished on 1/.test(txt(h1)), txt(h1));
+    // c) a watched line (◎), priced at the clock shown: the old box's moment, as its card
+    const T = [{ id: 1, key: 'BOS', name: 'Bruins' }, { id: 2, key: 'CAR', name: 'Hurricanes' }];
+    const h0 = { id: 77, sport: 'nhl', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 9, timeRemainingSeconds: 40, awayTeamScore: 1, homeTeamScore: 2, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1], season: 2026, seasonType: 'regular' };
+    const hNow = { ...h0, period: 3, periodName: '3rd', timeRemainingMinutes: 19, timeRemainingSeconds: 53, homeTeamScore: 3 };
+    const hrec = { sport: 'nhl', at: Date.now() - 90 * 60e3, names: { a: ['BOS', 'Bruins'], h: ['CAR', 'Hurricanes'] }, frac: 1, fracRaw: 1, label: 'BOS @ CAR', pred: { projected_points: { away: 2.4, home: 3.8 }, team_stats: [], winner: { team: 'CAR', win_probability: 79 }, team_picks: [], player_props: [] } };
+    const hper = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 1 }, { label: '3rd', sequence: 3, awayTeamScore: null, homeTeamScore: null }];
+    const hat = Date.now() - 36 * 60e3, wh = Q.boardSig(h0);
+    Object.assign(Q.cur, { key: 'nhl:77', sport: 'nhl', game: hNow, livePeriods: hper, liveBox: [], liveTeamBox: [{ teamId: 1, statValues: [{ label: 'sog', value: '8' }] }, { teamId: 2, statValues: [{ label: 'sog', value: '17' }] }], boxAt: hat, boxMom: { at: hat, key: 'nhl:77', where: wh, rows: { per: hper, where: wh } }, finalBox: null, preds: { pre: hrec }, data: hrec });
+    const row = { market: 'Total Shots On Goal (both sides)', pick: 'Under 53.5', team: 'game', counts: 'shots on goal', confidence: 80, reason: 'r' };
+    const shown = Q.gameAtLeft(hNow, 'nhl', Q.periodLeft(hNow, 'nhl') - 3), w = { id: 'w1', at: hrec.at, isProp: false, row, made: Date.now(), hist: [] };
+    let n1 = null, n2 = null; try { n1 = Q.watchNow(w, hrec, hNow, Q.cur.liveBox); n2 = Q.watchNow(w, hrec, shown, Q.cur.liveBox); } catch (e) { n2 = { err: String(e) }; }
+    check('second review c: a watched line on an old box (36 min), priced at the clock shown 3 s on: the same as at Real\'s read — the box\'s moment, never its 25 shots over the time left now (98%)', !!n1 && !!n2 && n1.c === n2.c && n2.c < 80, [n1 && n1.c, n2 && (n2.c ?? n2.err)]);
+    // d) a reading's own NHL rows lent while an NBA game is on screen (its box read at 6:00 of the 1st): judged by the NHL game they came with
+    const NB = { id: 5, sport: 'nba', status: 'inprogress', isClosed: false, period: 1, periodName: '1st', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 12, homeTeamScore: 10 };
+    const HN = { id: 77, sport: 'nhl', status: 'inprogress', isClosed: false, period: 3, periodName: '3rd', timeRemainingMinutes: 19, timeRemainingSeconds: 50, awayTeamScore: 3, homeTeamScore: 2 };
+    const lent = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: 1, homeTeamScore: 1 }, { label: '3rd', sequence: 3, awayTeamScore: null, homeTeamScore: null }];
+    const nbRows = [{ label: '1st', sequence: 1, awayTeamScore: 12, homeTeamScore: 10 }], nat = Date.now() - 20e3, wn = Q.boardSig(NB);
+    Object.assign(Q.cur, { key: 'nba:5', sport: 'nba', game: NB, livePeriods: lent, boxAt: nat, boxMom: { at: nat, key: 'nba:5', where: wn, rows: { per: nbRows, where: wn } } });
+    let sa = null; try { sa = Q.scoreAt(2 / 3, 'nhl', {}, HN); } catch (e) { sa = String(e); }
+    check('second review d: a reading\'s own rows of another game, lent while an NBA game in its 1st is on screen: the NHL game\'s two periods read 2-2 from its rows, never judged by the NBA box\'s moment', JSON.stringify(sa) === '[2,2]', sa);
   }
 }
 done();
