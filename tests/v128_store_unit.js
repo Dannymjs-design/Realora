@@ -306,7 +306,7 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
     check('an in-game reading: 10 in-game picks in the band → the pooled table (hit 50%: 72 → 60)', live === 60, live);
     check('…and no kind given: the pooled table, as before', none === 60, none);
     const t = S.kindCalTxt(L);
-    check('📈 says which applies', /Confidence check by kind of reading — Pre-game picks 20: 70-74% hit 90% \(all picks 50%\) · In-game picks 10: no band has 15 of them yet\. Once a band has 15 picks of a kind, how far they hit from all picks is added to that kind's correction there \(on top of each kind of market's own\); until then all picks together\./.test(t), t);
+    check('📈 says which applies', /Confidence check by kind of reading — Pre-game picks 20: 70-74% hit 90% \(all picks 50%\) · In-game picks 10: no band has 15 of them from 6 readings yet\. Once a band has 15 picks of a kind from 6 readings, how far they hit from all picks is added to that kind's correction there \(on top of each kind of market's own\); until then all picks together\./.test(t), t);
     const st = { settings: SET(), 'learn:nba': LREC(4) }, S2 = load(NAMES, st);
     S2.updateLearn('nba', 'half', { picks: [{ ref: 'T1', result: 'win' }] }, { at: 1, bar: 60, pred: { team_picks: [{ market: 'Spread', pick: 'CLE -4.5', confidence: 72 }] } }, 'pred:nba:5:half', 1000);
     const Lk = st['learn:nba'];

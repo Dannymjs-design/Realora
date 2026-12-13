@@ -9475,6 +9475,16 @@ Answer with the JSON object described by the response format.`;
   const CAL_READS = 6, CAL_PER_READ = 2.5;
   const bandReads = b => (b && Number.isFinite(+b.g) ? +b.g : b ? (+b.n || 0) / CAL_PER_READ : 0);
   const bandOk = b => !!b && b.n >= CAL_MIN && bandReads(b) >= CAL_READS - 1e-9;
+  /** (1.63.6, list 1) The bands with CAL_MIN picks still short of CAL_READS readings — "90+%: 36 picks from 4 readings" — '' when none:
+   *  📈 said the correction waits for 15 picks beside bands of 17, 18 and 36 (it waits for the readings). The readings are rounded down
+   *  where rounding would reach CAL_READS, so a band short of them never reads as having them. */
+  const bandsShort = T => CAL_BANDS.filter(k => T && T[k] && +T[k].n >= CAL_MIN && !bandOk(T[k])).slice().reverse().map(k => { const r = bandReads(T[k]), rr = Math.round(r) >= CAL_READS ? Math.floor(r + 1e-9) : Math.round(r); return `${k}%: ${Math.round(+T[k].n)} picks from ${rr} reading${rr === 1 ? '' : 's'}`; }).join(', ');
+  /** 📈's line when no band's correction is in use: what a band needs — CAL_MIN graded picks from CAL_READS readings — and how far the
+   *  bands with the picks are; a band that has both but hits as said is said so. */
+  function calWaitTxt(T) {
+    const ok = CAL_BANDS.filter(k => T && bandOk(T[k])), w = bandsShort(T);
+    return `${ok.length ? `Confidence correction: ${ok.map(k => `${k}%`).join(', ')} ha${ok.length === 1 ? 's' : 've'} ${CAL_MIN} graded picks from ${CAL_READS} readings and hit${ok.length === 1 ? 's' : ''} about as said — nothing to correct; any other band starts` : 'Confidence correction starts'} once a 5-point confidence band has ${CAL_MIN} graded picks from ${CAL_READS} readings${w ? ` — ${w} so far` : ''}.`;
+  }
   /** One band's correction: { by: points to add, at: the average confidence of the picks behind it } — or null under 15 picks. */
   function bandShift(table, own, k) {
     const b = own && bandOk(own[k]) ? own[k] : table && table[k];
@@ -10319,6 +10329,8 @@ Answer with the JSON object described by the response format.`;
   const SCORER_CORE = /^(?:goal ?scorer|goalscorer|scorer|goal|touchdown|td|(?:td|touchdown) scorer|to score(?: a (?:goal|td|touchdown))?)$/;
   const scorerWords = x => String(x ?? '').toLowerCase().replace(/\((?:own|live|alt|safer)[^)]*\)/g, ' ').replace(/\b(?:anytime|player|over|under|yes)\b/g, ' ').replace(/\s+/g, ' ').trim();
   const scorerAny = t => { if (!t || /\d/.test(`${t.market ?? ''} ${t.line ?? ''}`) || !/\banytime\b|scorer|\bto score\b/i.test(String(t.market || ''))) return false; const m = scorerWords(t.market), l = scorerWords(t.line); return SCORER_CORE.test(m) && (!l || SCORER_CORE.test(l)); };
+  /** (1.63.6) A pick's alt taken away — its line and every number of it. */
+  const dropAlt = (t, k) => { freshAlt(t); delete t[k]; delete t.alt_confidence; delete t.alt_auto; delete t.alt_own; };
   function tidyProps(pred) {
     for (const t of pred?.player_props || []) {
       const dir = /^\s*(over|under)\b/i.exec(String(t.line || ''));
@@ -10327,6 +10339,15 @@ Answer with the JSON object described by the response format.`;
       if (/\d/.test(String(t.line || ''))) t.line = String(t.line).replace(/\b(over|under)\b|^\s*[ou](?=\s*\d)/gi, '').replace(/\s+/g, ' ').trim();
       if (t.market) t.market = String(t.market).replace(/\s+(over|under)\s*$/i, '').trim();
       if (t.alt_line) { let a = String(t.alt_line).replace(/\b(over|under)(\s+\1\b)+/gi, '$1').trim(); if (/^[+\-\u2212]?\d/.test(a)) a = `${t.pick === 'under' ? 'Under' : 'Over'} ${a}`; t.alt_line = a; } // (1.28: a bare signed line too — golf's "-2.5"; a bare "+1.5" is a line, not an over)
+      // (1.63.6, list 2) an alt line the same as the main line — "Points Over 0.5" with alt_line "Over 0.5" — is one bet: kept, graded and
+      // counted twice (P2 and P2A) it was. The alt goes before any ref, grade or count is made of it.
+      if (t.alt_line && /\d/.test(String(t.line || ''))) { const al = lineIn(t.alt_line), ln = lineIn(t.line), as = /\bunder\b/i.test(t.alt_line) ? 'under' : 'over', ps = String(t.pick || '').toLowerCase() === 'under' ? 'under' : 'over';
+        if (Number.isFinite(al) && al === ln && as === ps) dropAlt(t, 'alt_line'); }
+    }
+    for (const t of pred?.team_picks || []) { // …and a team pick's alt_pick the same as its pick
+      if (!t || !t.alt_pick) continue;
+      const nz = x => String(x || '').toLowerCase().replace(/[\u2212]/g, '-').replace(/\s+/g, ' ').trim(), a = nz(t.alt_pick), p = nz(t.pick), ou = x => /^(over|under|o|u)\s?\d/.test(x) ? `${x[0]}${lineIn(x)}` : null;
+      if (a === p || (ou(a) && ou(a) === ou(p))) dropAlt(t, 'alt_pick');
     }
   }
   /** A box line's column names, with a repeated one numbered (Real shows LNG for rushing and again for receiving: "LNG", "LNG 2"). */
@@ -24956,7 +24977,7 @@ Answer with the JSON object described by the response format.`;
         (gl => (gl ? `<div class="why">${esc(gl)}</div>` : ''))(genRecLine(L)),
         (gl => (gl ? `<div class="why">${esc(gl)}</div>` : ''))(sgpRecLine(L)),
         scal.length ? `<div class="why">Script safer lines: ${scal.map(b => `said ${b}% → hit ${pct(L.calibScript[b].hit, L.calibScript[b].n)}% (${Math.round(L.calibScript[b].n)})`).join(' · ')}</div>` : '',
-        shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, per kind of market once it has ${CAL_MIN} graded picks of its own, pre-game and in-game picks apart once a band has ${CAL_MIN} of that kind, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">Confidence correction starts once a 5-point confidence band has ${CAL_MIN} graded picks.</div>`,
+        shifts.length || sShifts.length || ownShifts.length ? `<div class="why">Confidence correction in use: ${[...shifts.map(([b, d]) => `${b}% ${d}`), ...ownShifts.map(([c, b, d]) => `${esc(catName(c))} ${b}% ${d}`), ...sShifts.map(([b, d]) => `safer lines ${b}% ${d > 0 ? '+' : ''}${Math.round(d)}`)].join(' · ')} <span class="dim">— in 5-point bands, a band once it has ${CAL_MIN} graded picks from ${CAL_READS} readings, per kind of market once it has as many of its own, pre-game and in-game picks apart once a band has as many of that kind, and never past what a pick's own projection supports</span></div>` : `<div class="why dim">${esc(calWaitTxt(L.calib))}</div>`,
         old70?.n ? `<div class="why dim">Older picks rated 70%+ (before the finer bands): hit ${pct(old70.hit, old70.n)}% (${Math.round(old70.n)}) — shown for the record, no longer used.</div>` : '',
       ].join('');
       return `<div class="row"><div class="pick"><b>${esc(sp.toUpperCase())}</b><span class="dim">${esc(gradedCountTxt(L))}</span>${tw + tl ? `<span class="conf ${tw >= tl ? 'c-hi' : 'loss'}">${tw}-${tl} (${pct(tw, tw + tl)}%)</span>` : '<span class="conf dim">no pick graded yet</span>' /* (1.63.6, a games list watched: "TENNIS · 1 graded reading · 0-0 (0%)" — a review that settled no pick) */}</div>
@@ -24996,10 +25017,10 @@ Answer with the JSON object described by the response format.`;
     const K = L.calibKind || {}, P = L.calib || {}, one = (kd, name) => {
       const T = K[kd] || {}, n = Math.round(Object.values(T).reduce((a, b) => a + (+b.n || 0), 0)); if (!n) return '';
       const own = CAL_BANDS.filter(b => bandOk(T[b]));
-      return `${name} picks ${n}: ${own.length ? own.map(b => `${b}% hit ${pct(T[b].hit, T[b].n)}%${P[b]?.n ? ` (all picks ${pct(P[b].hit, P[b].n)}%)` : ''}`).join(', ') : `no band has ${CAL_MIN} of them yet`}`;
+      return `${name} picks ${n}: ${own.length ? own.map(b => `${b}% hit ${pct(T[b].hit, T[b].n)}%${P[b]?.n ? ` (all picks ${pct(P[b].hit, P[b].n)}%)` : ''}`).join(', ') : `no band has ${CAL_MIN} of them from ${CAL_READS} readings yet${(w => (w ? ` (${w} so far)` : ''))(bandsShort(T))}`}`;
     };
     const parts = [one('pre', 'Pre-game'), one('live', 'In-game')].filter(Boolean);
-    return parts.length ? `Confidence check by kind of reading — ${parts.join(' · ')}. Once a band has ${CAL_MIN} picks of a kind, how far they hit from all picks is added to that kind's correction there (on top of each kind of market's own); until then all picks together.` : '';
+    return parts.length ? `Confidence check by kind of reading — ${parts.join(' · ')}. Once a band has ${CAL_MIN} picks of a kind from ${CAL_READS} readings, how far they hit from all picks is added to that kind's correction there (on top of each kind of market's own); until then all picks together.` : '';
   }
 
   function diagHtml() {
@@ -28214,7 +28235,7 @@ Answer with the JSON object described by the response format.`;
       const gp = `/games/${g.id}/sport/${sport}`;
       const [players, stats] = await Promise.all([realGetRaw(`${gp}/players`).catch(() => null), sport === 'soccer' ? realGetRaw(`${gp}/stats`).catch(() => null) : Promise.resolve(null)]);
       if (cur.key !== key || !players || !Array.isArray(players.players)) return; // (Real didn't answer: asked again in 10 minutes)
-      const n1 = lnSnap({ game: g, players, stats }, sport), items = lnDiff(r.news0, n1, r), news = { at: now, items };
+      const n1 = lnSnap({ game: g, players, stats }, sport), items = lnDiff(r.news0, n1, r), news = { at: now, items, ...(sport === 'soccer' && !Object.keys((n1 && n1.xi) || {}).length ? { noXi: true } : {}) }; // (1.63.6: no eleven posted yet — the games list may ask again)
       try { const sv1 = gvTry(pk); if (sv1.ok && sv1.v && +sv1.v.at === +r.at) patchSaved(pk, { news }); else if (sv1.ok && sv1.v) return; } catch { /* the tab keeps it */ } // (review: never onto a reading made since — it saw this news itself)
       const mine = cur.preds && cur.preds.pre; if (mine && +mine.at === +r.at) mine.news = news; if (cur.data && +cur.data.at === +r.at) cur.data.news = news;
       render();
@@ -28896,7 +28917,8 @@ Answer with the JSON object described by the response format.`;
    * late-news check checks the game on screen (lnSnap / lnDiff on the reading's own `news0`): Real's game (`/light`), its players list
    * (`/players`) and, in soccer, its box (`/stats`, for the elevens) — GET only, through the read pool, one game a turn (30 s), at most
    * once a game (the ask held across tabs and a reload in `lnSt` — `ask`, then `ml` once it answered; Real not answering: asked again
-   * after LN_GAP), only with the tab in front, Real's sign-in heard, no reading being gathered, ⚙ "Late news" on, the list not stopped, and
+   * after LN_GAP; 1.63.6 — soccer, Real's box with no eleven posted for either side: the news so far kept, `noXi`, and asked again after
+   * LN_GAP until an answer has the elevens or the game is past ML_LATE), only with the tab in front, Real's sign-in heard, no reading being gathered, ⚙ "Late news" on, the list not stopped, and
    * never for the game on screen (lnTick has it) or one past ML_LATE before its start. What it finds is the reading's `news` (as lnTick's):
    * a player the reading counted on now out or not in the eleven has his props taken out of the list's legs (multiLegs: the next best
    * take their place) and the game's row says so. No Claude call; the reading itself stands — its game's page offers Read again. */
@@ -28917,16 +28939,19 @@ Answer with the JSON object described by the response format.`;
           if (key === cur.key || !(left <= ML_LEAD && left >= ML_LATE)) continue;
           const pk = cacheKey(g.sport, g.id) + SLOT_KEYS.pre, sv = gvTry(pk), r = sv.ok ? multiRec({ pre: sv.v }) : null;
           if (!r || !r.news0 || r.graded || !(+r.at < start - ML_LEAD)) continue; // (read inside the 90 minutes: it saw the news itself)
-          if (r.news && +r.news.at >= start - ML_LEAD) continue; // (checked in them — here or by the game's own page)
+          if (r.news && +r.news.at >= start - ML_LEAD && !r.news.noXi) continue; // (checked in them — here or by the game's own page; 1.63.6: a soccer check that found no eleven posted yet is asked again)
           const x = st[key] || {}; if (+x.ml >= start - ML_LEAD || now - (+x.ask || 0) < LN_GAP) continue;
           mlBusy = true; lnStSet(key, { ask: now });
           const gp = `/games/${g.id}/sport/${g.sport}`, light = await realGetRaw(`${gp}/light`).catch(() => null), game = light && light.game;
           if (!game || String(game.id) !== String(g.id) || isLive(game) || isEnded(game)) return null;
           const [players, stats] = await Promise.all([realGetRaw(`${gp}/players`).catch(() => null), g.sport === 'soccer' ? realGetRaw(`${gp}/stats`).catch(() => null) : Promise.resolve(null)]);
           if (!players || !Array.isArray(players.players)) return null; // (Real didn't answer: asked again in 10 minutes)
-          const n1 = lnSnap({ game, players, stats }, g.sport), items = lnDiff(r.news0, n1, r), news = { at: Date.now(), items, by: 'list' };
+          // (1.63.6, list 2: soccer's elevens come about an hour before kick-off — after the one check at 90 minutes. A soccer answer with no
+          // eleven for either side keeps the news found so far (`noXi`) but leaves the game not done: asked again after LN_GAP, one game a
+          // turn as before, until an answer has the elevens or the game is in its last ML_LATE)
+          const n1 = lnSnap({ game, players, stats }, g.sport), noXi = g.sport === 'soccer' && !Object.keys((n1 && n1.xi) || {}).length, items = lnDiff(r.news0, n1, r), news = { at: Date.now(), items, by: 'list', ...(noXi ? { noXi: true } : {}) };
           const sv1 = gvTry(pk); if (!sv1.ok || !sv1.v || +sv1.v.at !== +r.at) return null; // (read again meanwhile: that reading saw it)
-          patchSaved(pk, { news }); lnStSet(key, { ml: Date.now() });
+          patchSaved(pk, { news }); if (!noXi) lnStSet(key, { ml: Date.now() });
           if (cur.key === key && cur.preds && cur.preds.pre && +cur.preds.pre.at === +r.at) cur.preds.pre.news = news;
           if (lnHard(items)) alertSend(`ln|${key}|${items.filter(y => y.kind === 'out' || y.kind === 'bench').map(y => y.name).join(',')}`, 'late news', `${g.label || r.label || ''}: ${items.filter(y => y.kind === 'out' || y.kind === 'bench').map(y => `${y.name} ${y.kind === 'bench' ? 'is not starting' : `is now ${y.now}`}`).join('; ')} — taken out of your games list's legs`);
           bgDraw(true);
