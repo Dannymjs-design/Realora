@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.7
+// @version      1.63.8
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -9325,7 +9325,9 @@ Answer with the JSON object described by the response format.`;
    *  Then the projection wins: the confidence comes down to what the projection supports, and the panel says so. */
   function checkProps(pred) {
     // too sure for its own projection: it points the other way (by more than a whisker), or — for yards, points, passes… — it's 30+ points too sure
-    const tooSure = (t, txt, ov, c) => { const pc = propChance(t, txt, ov); if (pc == null) return null; const gap = c - pc * 100; return (againstProj(t, txt, ov) && gap > 15) || (!COUNT_STAT.test(String(t.market || '')) && gap > 30) ? pc : null; };
+    // (1.63.8, the props watch: "Toumani Camara Points Under 12.5" shown with its own projection 13, "Ja Morant Rebounds Under 2.5" with 3 —
+    // a line its own projection points away from was let stand up to 15 points over what that projection gives it; now 5)
+    const tooSure = (t, txt, ov, c) => { const pc = propChance(t, txt, ov); if (pc == null) return null; const gap = c - pc * 100; return (againstProj(t, txt, ov) && gap > 5) || (!COUNT_STAT.test(String(t.market || '')) && gap > 30) ? pc : null; };
     for (const t of pred?.player_props || []) {
       const over = t.pick === 'over', mainTxt = String(t.line || '');
       const pc = tooSure(t, mainTxt, over, +t.confidence);
@@ -10356,6 +10358,9 @@ Answer with the JSON object described by the response format.`;
       if (scorerAny(t)) { t.line = '0.5'; t.any_scorer = true; } // (1.62.2: "Anytime Goal Scorer" with no number — 0.5; review: a scorer's question has no safer line — "Under 1.5" is two goals, another bet)
       if (/\d/.test(String(t.line || ''))) t.line = String(t.line).replace(/\b(over|under)\b|^\s*[ou](?=\s*\d)/gi, '').replace(/\s+/g, ' ').trim();
       if (t.market) t.market = String(t.market).replace(/\s+(over|under)\s*$/i, '').trim();
+      // (1.63.8, the props watch: "Under 4+ Shots", "Under 3+ Assists" — an under of a rung is fewer than its number: written as its half line)
+      { const rg = /^\s*(\d+)\s*\+\s*$/.exec(String(t.line || '')); if (rg && String(t.pick || '').toLowerCase() === 'under' && +rg[1] >= 1) t.line = String(+rg[1] - 0.5); }
+      if (t.alt_line) { const ra = /^\s*under\s+(\d+)\s*\+\s*$/i.exec(String(t.alt_line)); if (ra && +ra[1] >= 1) t.alt_line = `Under ${+ra[1] - 0.5}`; }
       if (t.alt_line) { let a = String(t.alt_line).replace(/\b(over|under)(\s+\1\b)+/gi, '$1').trim(); if (/^[+\-\u2212]?\d/.test(a)) a = `${t.pick === 'under' ? 'Under' : 'Over'} ${a}`; t.alt_line = a; } // (1.28: a bare signed line too — golf's "-2.5"; a bare "+1.5" is a line, not an over)
       // (1.63.6, list 2) an alt line the same as the main line — "Points Over 0.5" with alt_line "Over 0.5" — is one bet: kept, graded and
       // counted twice (P2 and P2A) it was. The alt goes before any ref, grade or count is made of it.
@@ -19195,6 +19200,17 @@ Answer with the JSON object described by the response format.`;
     };
     return { final, fbox, fresh, legend, part, fin, team, pl, ot };
   }
+  /** (1.63.8, the props watch — ATL @ POR: Corey Kispert, 20 minutes and 10 points, and Micah Potter had no row on the Projections tab; the
+   *  NHL game had seven skaters a side) the players Real's box has on the floor, ice or pitch whom this reading did not project, named under
+   *  the tables with their minutes — so a missing row reads as "not projected", never as "not playing". Display only. */
+  function notProjHtml(plList, lv, FW) {
+    if (FW || !lv || !(cur.liveBox || []).length) return '';
+    const mins = b => { const m = Object.fromEntries((b?.statValues || []).map(q => [String(q.label || '').toLowerCase(), q.value])); return toMin(m.min ?? m.toi ?? m.mins) || 0; };
+    const nameOf = b => `${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`.trim();
+    const miss = cur.liveBox.filter(b => nameOf(b) && mins(b) > 0 && !(plList || []).some(pl => samePl(pl?.player, nameOf(b)))).sort((a, b) => mins(b) - mins(a));
+    if (!miss.length) return '';
+    return `<div class="dim small msg">${lv.final ? 'Played' : 'On'}, with no projection in this reading: ${miss.slice(0, 12).map(b => `${esc(nameOf(b))} (${Math.round(mins(b))} min)`).join(', ')}${miss.length > 12 ? ` and ${miss.length - 12} more` : ''}.</div>`;
+  }
   /** 1.41 — regulation's score of a game in (or past) overtime: Real's period rows when they hold all of regulation, else the score it
    *  was level at when regulation ended (kept as it was seen — otRegSeen —, and the NHL's, level until a goal ends it). */
   const otRegSeen = new Map();
@@ -19480,10 +19496,30 @@ Answer with the JSON object described by the response format.`;
     return rows.length ? `<div class="watch"><div class="h">No chasing · left out: against an earlier pick without a clear margin</div>${rows.join('')}</div>` : '';
   }
   /** A bet's key — the question, the side, the line — from what tagBets saved, worked out again for a pick saved without it. */
+  /** (1.63.8, the props watch on a signed-in tab — ATL @ POR: "Jalen Johnson Made Threes Under 1.5" and "J. Johnson Made Threes Under 1.5"
+   *  on the Live board as two cards, and the same for Avdija, Kispert, Morant…: Real's own short name is "J. Johnson", and one reading wrote
+   *  it, another the full one — tagBets reads a first name within one reading, so the two readings' bets were two questions) a prop bet's
+   *  first name read in full from every name the game knows — each reading's players and Real's box — when one full first name of that
+   *  family fits the initial. Two that fit (Jalen / Jaylin Williams) leave it as it is. */
+  let whoMemo = null;
+  const whoNames = () => {
+    const sig = `${cur.key}|${Object.values(cur.preds || {}).map(r => r?.at || 0).join(',')}|${(cur.liveBox || []).length}`;
+    if (whoMemo && whoMemo.sig === sig) return whoMemo.m;
+    const m = new Map(), add = full => { const n = normName(full).split(' '); if (n.length < 2 || n[0].length < 2) return; const fam = n[n.length - 1]; if (!m.has(fam)) m.set(fam, new Set()); m.get(fam).add(n[0]); };
+    for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) for (const x of [...(rec?.pred?.player_props || []), ...(rec?.pred?.player_projections || [])]) add(x?.player);
+    for (const b of cur.liveBox || []) add(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`);
+    whoMemo = { sig, m }; return m;
+  };
+  const propWho = k => {
+    const parts = String(k || '').split('|'); if (parts[0] !== 'prop' || parts.length < 4) return k;
+    const who = parts[parts.length - 1]; if (who.length >= 2 && who !== '?') return k;
+    let fs = []; try { fs = [...(whoNames().get(parts[1]) || [])].filter(f => who === '?' || f[0] === who[0]); } catch { fs = []; }
+    return fs.length === 1 ? [...parts.slice(0, -1), fs[0]].join('|') : k;
+  };
   function betKeyOf(t, isProp, alt, names, sport, at) {
     let b = alt ? t?.alt_bet : t?.bet;
     if (b === undefined) { try { b = betOf(t, isProp, alt, names, sport); } catch { b = null; } }
-    return b && b.k ? `${isProp ? 'P' : 'T'}|${b.k}|${b.d}|${b.l ?? ''}${restBet(b) ? `@${at ?? ''}` : ''}` : null; // (a rest-of-the-game bet: its reading's moment too)
+    return b && b.k ? `${isProp ? 'P' : 'T'}|${isProp ? propWho(b.k) : b.k}|${b.d}|${b.l ?? ''}${restBet(b) ? `@${at ?? ''}` : ''}` : null; // (a rest-of-the-game bet: its reading's moment too)
   }
   /** The same bet across readings: its bet key, or — for a pick betOf leaves alone (overtime yes / no, a draw, to score, a clean sheet,
    *  a run in the 1st, a margin, race to…) — its own words, the way sorted() matches a pick word for word. Only for comparing readings
@@ -20687,7 +20723,7 @@ Answer with the JSON object described by the response format.`;
     return isLive(g); // (1.34 review: once the game is over, the cards with their Final lines — the board, as it ended, a tap on Live away)
   }
   /** One question of a bet: its bet key without side or line (betOf's family, scope, who and window), else its own words. */
-  const lbQuestion = (t, isProp, alt, rec) => { let b = alt ? t?.alt_bet : t?.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec?.sport); } catch { b = null; } } if (!b && !alt && !isProp && t?.yn_bet) b = t.yn_bet; return b && b.k ? `${isProp ? 'P' : 'T'}|${b.k}${restBet(b) ? `@${rec?.at ?? ''}` : ''}` : `${isProp ? 'P' : 'T'}|w|${sameBetKey(t, isProp, alt, namesOf(rec), rec?.sport, rec?.at) || ''}`; };
+  const lbQuestion = (t, isProp, alt, rec) => { let b = alt ? t?.alt_bet : t?.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec?.sport); } catch { b = null; } } if (!b && !alt && !isProp && t?.yn_bet) b = t.yn_bet; return b && b.k ? `${isProp ? 'P' : 'T'}|${isProp ? propWho(b.k) : b.k}${restBet(b) ? `@${rec?.at ?? ''}` : ''}` : `${isProp ? 'P' : 'T'}|w|${sameBetKey(t, isProp, alt, namesOf(rec), rec?.sport, rec?.at) || ''}`; };
   /** Every line of the game the board may show, priced now. Readings newest first; in each its picks' main and safer lines, then the
    *  panel's own. → [{ t (main or promoted copy), isProp, rec, gen, alt, q (question), k (bet key), st, pct, c (as read), pri }] */
   /** (1.60.2) Is this player out of the game on screen (playerOut, on the live box the panel holds)? */
@@ -20816,7 +20852,7 @@ Answer with the JSON object described by the response format.`;
     const src = rec === cur.preds?.pre && !rec.live ? '' : `<span class="badge2" title="${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
     return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b></span>`
       + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — ${fin ? 'the game is over: the review settles it' : 'Real\'s live numbers don\'t price it yet'}` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${mbChip(sgpRefOf(t, rec), rec, st?.done)}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
-      + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${reason ? `<div class="why"><span class="wl">Why</span> ${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
+      + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
   }
   const lbLineTxt = x => (x.isProp ? `${x.t.player} ${x.t.market} ${x.t.promoted ? x.t.alt_line : `${x.t.pick === 'over' ? 'Over' : 'Under'} ${x.t.line}`}` : ky(`${String(x.t.market || '').replace(/\s*\(alt\)\s*$/i, '')} ${pickShown(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick)}`, x.rec));
   /** The board for one tab: hits minimized on top, the board in groups, the drops folded. */
@@ -24680,7 +24716,7 @@ Answer with the JSON object described by the response format.`;
       const sideQ = !FW || ['a', 'h'].some(s2 => findHit(FW, findWords(((nm || {})[s2] || []).join(' ')))); // (1.30: the game's own tables only when the find box names a side)
       const gp = sideQ ? gameProjHtml(p, r, lv) : '', legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
       body = FW ? findLine(list.length, plList.length, 'player', 'players', 'players') : '';
-      body += !FW || list.length || gp ? (list.length || gp ? (FW ? '' : wiHtml(r)) + legend + gp + groups.map(tableFor).join('') + `<div class="dim small">${herWords('Tap a player for his props', r.sport || cur.sport)} (or the lines a market would list) · hover a number for its likely range.</div>` : '<div class="dim msg">No projections returned.</div>') : '';
+      body += !FW || list.length || gp ? (list.length || gp ? (FW ? '' : wiHtml(r)) + legend + gp + groups.map(tableFor).join('') + notProjHtml(plList, lv, FW) + `<div class="dim small">${herWords('Tap a player for his props', r.sport || cur.sport)} (or the lines a market would list) · hover a number for its likely range.</div>` : '<div class="dim msg">No projections returned.</div>') : '';
     } else if (view.tab === 'polls') {
       // 1.24.1 — each poll pick says whether it won once that's known: the review's grade (its ref Q1, Q2 …); before the review, Real's
       // final score only where it settles the question beyond doubt — a plain "who wins" answered with a team, "Will <team> win?" answered
