@@ -26,7 +26,9 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
 
 (async () => {
   const BASE = ['trackPick', 'trackHtml', 'tagBets', 'stampLive0', 'fracLeftRaw', 'cur'];
-  const S = load([...BASE, 'tickAt', 'bandOf', 'bandTxt', 'bandHtml', 'gaugeHtml', 'gaugeScale', 'gaugeAt', 'tickCalm', 'poisQ', 'liveNumsHtml', 'topHtml', 'projNumHtml', 'CSS', 'popHtml'], { settings: { minConf: 60 } });
+  // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
+  const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
+  const S = load([...BASE, 'tickAt', 'bandOf', 'bandTxt', 'bandHtml', 'gaugeHtml', 'gaugeScale', 'gaugeAt', 'tickCalm', 'poisQ', 'liveNumsHtml', 'topHtml', 'projNumHtml', 'CSS', 'popHtml'], { settings: { minConf: 60 } }, { src: SRC_NO_OPEN });
   let OLD = null; try { OLD = execFileSync('git', ['show', 'efdf6b7:real-predictor.user.js'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
   const O = OLD ? load(BASE, { settings: { minConf: 60 } }, { src: OLD }) : null;
 

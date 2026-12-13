@@ -24,7 +24,9 @@ const near = (a, b, e = 0.6) => Number.isFinite(+a) && Math.abs(+a - b) <= e;
 let old = null; try { old = execSync('git show d215ef3:real-predictor.user.js', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).toString(); } catch { old = null; }
 
 const NAMES = ['predHtml', 'gameProjHtml', 'projLive', 'readAsPicks', 'stampReads', 'readFit', 'readHold', 'readNow', 'auditPred', 'tablesHtml', 'cur', 'view', 'diag'];
-const S = load(NAMES, { settings: { totalsHigh: false, minConf: 60 } });
+// (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
+const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
+const S = load(NAMES, { settings: { totalsHigh: false, minConf: 60 } }, { src: SRC_NO_OPEN });
 const O = old ? load(NAMES.filter(n => !/^read(Hold|Now)$/.test(n)), { settings: { totalsHigh: false, minConf: 60 } }, { src: old }) : null;
 const notes = re => Object.values(S.diag.items).filter(x => re.test(x.kind));
 
