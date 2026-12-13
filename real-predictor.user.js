@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.8
+// @version      1.63.9
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -46,14 +46,14 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto' }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', watchLog: false }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
       : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk)$/.test(k) ? 'problem log'
-      : /^sgp:/.test(k) ? 'combos' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
+      : /^sgp:/.test(k) ? 'combos' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
@@ -14324,7 +14324,7 @@ Answer with the JSON object described by the response format.`;
     input:focus, select:focus { border-color: var(--acc); box-shadow: 0 0 0 3px rgba(91,157,255,.15); }
     .find { padding: 8px 12px 6px; border-bottom: 1px solid var(--line2); } .find input { margin: 0; padding: 6px 9px; }
     .gl { border-bottom: 1px solid var(--line2); background: var(--head); } .glh { display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 12px; } .glt { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 3px 7px; background: none; border: 0; color: var(--txt); font: inherit; font-size: 12px; padding: 3px 0; cursor: pointer; text-align: left; } .gc { font-size: 11px; color: var(--dim); } .gc-live { color: var(--ok); } .gc-reading { color: var(--acc); } .gar { color: var(--mute); margin-left: auto; padding: 0 4px; } .gnv { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 13px; line-height: 1; padding: 2px 8px; border-radius: 6px; cursor: pointer; } .gpos { font-size: 11px; color: var(--mute); font-variant-numeric: tabular-nums; min-width: 2.4em; text-align: center; }
-    .glb { padding: 0 10px 8px 12px; } .glb input { margin: 0 0 4px; padding: 5px 9px; } .gll { max-height: 34vh; overflow-y: auto; scrollbar-width: none; } .gll::-webkit-scrollbar { display: none; } .gsh { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 6px 0 2px; } .gle { padding: 6px 0; } .glr { display: flex; align-items: baseline; gap: 7px; width: 100%; background: none; border: 0; border-radius: 7px; color: var(--txt); font: inherit; font-size: 12px; padding: 4px 6px; cursor: pointer; text-align: left; } .glr:hover, .glr.on { background: var(--card2); } .glr.on { box-shadow: inset 2px 0 0 var(--acc); } .glr .gs { flex: none; font-size: 9.5px; font-weight: 700; color: var(--mute); min-width: 3.6em; } .glr .gn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .glr .gm { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; } .glr .gw { flex: none; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .glb { padding: 0 10px 8px 12px; } .glb input { margin: 0 0 4px; padding: 5px 9px; } .gll { max-height: 34vh; overflow-y: auto; scrollbar-width: none; } .gll::-webkit-scrollbar { display: none; } .gsh { font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin: 6px 0 2px; } .gle { padding: 6px 0; } .glr { display: flex; align-items: baseline; gap: 7px; width: 100%; background: none; border: 0; border-radius: 7px; color: var(--txt); font: inherit; font-size: 12px; padding: 4px 6px; cursor: pointer; text-align: left; } .glr:hover, .glr.on { background: var(--card2); } .glr.on { box-shadow: inset 2px 0 0 var(--acc); } .glr .gs { flex: none; font-size: 9.5px; font-weight: 700; color: var(--mute); min-width: 3.6em; } .glr .gn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .glr .gm { flex: none; color: var(--dim); font-size: 11px; white-space: nowrap; } .glr .gw { flex: none; font-size: 11px; font-weight: 700; white-space: nowrap; } .glr .greal { flex: 0 1 auto; text-decoration: underline dotted; text-underline-offset: 2px; } .glr .greal:hover { color: var(--acc); text-decoration-style: solid; } .glr .greal + .gm { margin-left: auto; }
     .fc { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .fc:empty { display: none; } .find .fc { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .find .fc::-webkit-scrollbar { display: none; } .find .fc button { flex: none; white-space: nowrap; }
     .fc button { background: var(--card); border: 1px solid var(--line); color: var(--dim); font: inherit; font-size: 11.5px; padding: 1px 8px; border-radius: 999px; cursor: pointer; } .fc button.on { background: var(--acc2); border-color: var(--acc2); color: #fff; }
 .btn.on { border-color: var(--acc2); color: var(--acc); }
@@ -20296,7 +20296,7 @@ Answer with the JSON object described by the response format.`;
       const R = c != null ? watchRisk(w, rec, c) : null;
       const rk = R ? `<div class="wrk"><b>Main risk</b>${R.name ? ` · <span data-wrn class="${confClass(100 - R.happen)}">${esc(ky(R.name, rec))}</span>` : ''}: <span data-wrt class="rkt ${confClass(100 - R.happen)}">${esc(ky(R.txt, rec))}</span> — <b data-wr class="${confClass(100 - R.happen)}">${R.happen}%</b> it happens <span data-ws>${sparkHtml(w.hist, now)}</span></div>` : '';
       const ch = n && n.chat, mv = ch && n ? n.cz - n.raw : 0;
-      const chat = ch && ch.lines.length ? `<div class="wcht"><b>Chat</b> <span class="dim">(eyewitness reports, the last 10 min)</span>: ${ch.lines.slice(0, 3).map(l => `${esc(CHAT_SIGN_TXT[l.k] || l.k)} — ${l.n} ${l.n === 1 ? 'person' : 'people'} · “${esc(l.q)}”`).join(' · ')}${mv ? ` · <b class="${mv > 0 ? 'tn tg' : 'tn tr'}">${mv > 0 ? '+' : '−'}${Math.abs(mv)} on this line</b>` : ' · <span class="dim">not enough to move it (2+ people, what they saw)</span>'}</div>`
+      const chat = ch && ch.lines.length ? `<div class="wcht"><b>Chat</b> <span class="dim">(eyewitness reports, the last 10 min)</span>: ${ch.lines.slice(0, 3).map(l => `${esc(CHAT_SIGN_TXT[l.k] || l.k)} — ${l.n} ${l.n === 1 ? 'person' : 'people'} · <span class="cq">“${esc(l.q)}”</span>`).join(' · ')}${mv ? ` · <b class="${mv > 0 ? 'tn tg' : 'tn tr'}">${mv > 0 ? '+' : '−'}${Math.abs(mv)} on this line</b>` : ' · <span class="dim">not enough to move it (2+ people, what they saw)</span>'}</div>`
         : isProp && !w.done && chatLive.has(`${sp}:${g.id}`) ? `<div class="why dim">${herWords('Chat: nothing about him in the last 10 minutes', sp)}</div>` : '';
       return `<div class="wcard${w.done ? ` s-${w.done === 'won' ? 'won' : w.done === 'lost' ? 'lost' : 'mid'}` : ''}" data-wid="${esc(w.id)}">${head}${made}${trk}${rk}${chat}</div>`;
     }).filter(Boolean);
@@ -21181,7 +21181,7 @@ Answer with the JSON object described by the response format.`;
   function scalpCallHtml(S = scalpSum) {
     if (!S || !S.length) return '';
     const mkOf = x => { const m = String(x.mk || '').trim(); return !m || normName(m) === normName(x.pk) ? '' : `${esc(m.length > 30 ? `${m.slice(0, 29)}…` : m)} `; }; // (1.63.1: whose line — "Over 18.5 90% → Over 17.5" twice, two markets' lines, read as one)
-    const bits = S.slice(0, 3).map(x => `<span>${mkOf(x)}<b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? ` → <b>${esc(x.to)}</b>` : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'}">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
+    const bits = S.slice(0, 3).map(x => `<span>${mkOf(x)}<b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? (x.mine ? ` <span class="nolog">→ <b>${esc(x.to)}</b></span>` : ` → <b>${esc(x.to)}</b>`) : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'} nolog">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
     return `<div class="scalpcall" data-act="toScalp" role="button" title="To the list"><b>⏳ Wait for the drop · ${S.length}</b>${bits.join('<span class="dim">·</span>')}${S.length > 3 ? `<span class="dim">+${S.length - 3} more</span>` : ''}<span class="go">see why ↓</span></div>`;
   }
   function scalpHtml(r, B = null) {
@@ -21223,12 +21223,12 @@ Answer with the JSON object described by the response format.`;
       let dl = { html: '', book: null, drop: false };
       const held = inPlay ? dropHeld(t, x.rec, qk) : null; // (1.63: a line of this total you took — no other line to wait for is named while you hold it)
       if (held) {
-        try { sum.push({ mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: `yours: ${held.e.x}`, book: null, drop: false, when: null }); } catch { /* the strip leaves it out */ }
+        try { sum.push({ mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: `yours: ${held.e.x}`, mine: true, book: null, drop: false, when: null }); } catch { /* the strip leaves it out */ }
         return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span> <span class="dim small">now</span><div class="why dim small">${path}</div>${dropHeldHtml(held)}</div>`;
       }
       if (qk) { anyQ = true; if (!fm && tg && !tg.none && !tg.won) dropFirst(cur.key, qk, { L: tg.L, over: tg.over, c: tg.c, at: Date.now(), sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}` });
         try { dl = dropLines(t, x.rec, tg, fm, bk, TB); } catch { dl = { html: '', book: null, drop: false }; }
-        if (dl.drop) alertSend(`drop:${cur.key}:${qk}:${bk.L}`, 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
+        if (dl.drop) alertSend(`drop:${cur.key}:${qk}`, /* (1.63.9 review: once a question — the id is kept in storage a day, and Real's line is never stored) */ 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
       try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
         sum.push({ book: dl.book, drop: dl.drop, mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
       return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${inPlay && qk ? dropTakeHtml(t, x.rec, qk, tg, fm, bk) : ''}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
@@ -21358,13 +21358,13 @@ Answer with the JSON object described by the response format.`;
       const how = gameMoved ? `the game has run ${toward ? 'this bet\'s way since' : 'against it since'}` : rangeOnly ? 'its likely range has moved since' : `the reading's numbers have moved ${toward ? 'this bet\'s way' : 'against it'} since${notYet ? ' (its part hasn\'t started)' : ' (the score hasn\'t moved)'}`;
       out.html += `<div class="why small">First named here: <b>${fs} ${esc(fm.L)}</b> (${esc(fm.c)}% then, at ${esc(fm.sc)}, ${agoTxt(fm.at)})${pc != null ? ` — <b>${pc}% now</b>` : ''}. ${ok ? `The ${TB}% line is now <b>${side} ${tg.L}</b>: ${how} — ${fs} ${esc(fm.L)} ${pc == null ? (toward ? 'is safer than it was' : 'is less safe than it was') : pc >= TB ? ((fm.over ? +fm.L <= tg.L : +fm.L >= tg.L) ? `is still at ${TB}%+${rangeRule() ? ' and past its likely range' : ''}` : `is ${pc}% but inside its likely range now`) : `is under ${TB}% now`}.` : `${noTg[0].toUpperCase()}${noTg.slice(1)}.`}</div>`;
     }
-    if (bk && bk.failed) out.html += `<div class="why dim small">Real's line couldn't be read just now — tried again in a few minutes.</div>`;
-    else if (bk && bk.none) out.html += `<div class="why dim small">None of Real's lines is this total as one line now (read ${agoTxt(bk.at)}).</div>`;
-    else if (bk && Number.isFinite(+bk.L) && pd[+bk.L]) { out.book = `${side} ${bk.L}`; out.html += `<div class="why small">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span> — ${pd[+bk.L]} already by the score.</div>`; }
+    if (bk && bk.failed) out.html += `<div class="why dim small nolog">Real's line couldn't be read just now — tried again in a few minutes.</div>`;
+    else if (bk && bk.none) out.html += `<div class="why dim small nolog">None of Real's lines is this total as one line now (read ${agoTxt(bk.at)}).</div>`;
+    else if (bk && Number.isFinite(+bk.L) && pd[+bk.L]) { out.book = `${side} ${bk.L}`; out.html += `<div class="why small nolog">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span> — ${pd[+bk.L]} already by the score.</div>`; }
     else if (bk && Number.isFinite(+bk.L)) {
       const pc = pd[+bk.L] ? null : px[+bk.L], drop = !pd[+bk.L] && ok && (tg.over ? +bk.L <= tg.L : +bk.L >= tg.L);
       out.book = `${side} ${bk.L}`; out.drop = drop; out.pc = pc;
-      out.html += `<div class="why small">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : noTg}.</div>`;
+      out.html += `<div class="why small nolog">Real's line now: <b>${side} ${esc(bk.L)}</b> <span class="dim">(read ${agoTxt(bk.at)})</span>${pc != null ? ` — <span class="${confClass(pc)}">${pc}%</span> by the reading's numbers` : ''}: ${drop ? `<b class="wdrop">the drop is here</b> — at or past the ${TB}% line (${side} ${tg.L})` : ok ? `not yet — the drop is ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}` : noTg}.</div>`;
     }
     return out;
   }
@@ -21389,7 +21389,7 @@ Answer with the JSON object described by the response format.`;
   }
   function dropHeldHtml(h) {
     const e = h.e, st = h.st, pc = st && !st.done && Number.isFinite(st.p) ? lcAdj(Math.round(st.p * 100)) : null, d = st && mbDone(st.done);
-    return `<div class="why small wheld">★ <b>Yours: ${esc(e.x)}</b> — ${(e.cn ?? e.c) != null ? `${esc(e.cn ?? e.c)}% when you took it` : 'taken'}${e.sc ? ` at ${esc(e.sc)}` : ''}, ${agoTxt(e.at)}${d ? ` · <b class="${d === 'won' ? 'over' : d === 'lost' ? 'under' : ''}">${d}</b>` : pc != null ? ` · <span class="${confClass(pc)}">${pc}%</span> now` : ''}. While you hold it no other line of this total is named to wait for — its chance now is how your line stands.${h.own ? ` <button class="lnk" data-act="dropTake" data-w="${esc(dropRef(e.dq))}">take it off</button>` : ''}</div>`;
+    return `<div class="why small wheld nolog">★ <b>Yours: ${esc(e.x)}</b> — ${(e.cn ?? e.c) != null ? `${esc(e.cn ?? e.c)}% when you took it` : 'taken'}${e.sc ? ` at ${esc(e.sc)}` : ''}, ${agoTxt(e.at)}${d ? ` · <b class="${d === 'won' ? 'over' : d === 'lost' ? 'under' : ''}">${d}</b>` : pc != null ? ` · <span class="${confClass(pc)}">${pc}%</span> now` : ''}. While you hold it no other line of this total is named to wait for — its chance now is how your line stands.${h.own ? ` <button class="lnk" data-act="dropTake" data-w="${esc(dropRef(e.dq))}">take it off</button>` : ''}</div>`;
   }
   /** "☆ I took Under 5.5" for the row's lines — the totals-bar line now, the line first named here, and (1.63.2) Real's line now. Real's
    *  line in play is never stored but as this: the user, Dec 11 2026, asked whether "I took" should let him note Real's own line, kept only
@@ -21403,7 +21403,7 @@ Answer with the JSON object described by the response format.`;
       if (side && bk && !bk.failed && !bk.none && Number.isFinite(+bk.L) && !tg?.pd?.[+bk.L]) { const L = `${side} ${+bk.L}`, i = lines.findIndex(x => x[0] === L); if (i >= 0) lines[i][1] = 'real'; else lines.push([L, 'real']); } // (1.63.2: Real's line now — the user's "Yes")
       if (!lines.length) return '';
       dropWait.set(id, { t, rec, qk }); if (dropWait.size > 40) dropWait.delete(dropWait.keys().next().value);
-      return `<div class="why small">${lines.map(([L, src]) => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}"${src ? ' data-src="real"' : ''} title="${src ? "Keep Real's line now as one of your bets — a note in this browser only" : 'Keep this line as one of your bets'}: the row then says how it stands and names no other line to wait for">☆ I took ${src ? "Real's " : ''}${esc(L)}</button>`).join(' ')}</div>`;
+      return `<div class="why small nolog">${lines.map(([L, src]) => `<button class="lnk" data-act="dropTake" data-id="${esc(id)}" data-l="${esc(L)}"${src ? ' data-src="real"' : ''} title="${src ? "Keep Real's line now as one of your bets — a note in this browser only" : 'Keep this line as one of your bets'}: the row then says how it stands and names no other line to wait for">☆ I took ${src ? "Real's " : ''}${esc(L)}</button>`).join(' ')}</div>`;
     } catch { return ''; }
   }
   /** The tap: keep the line (one of your bets, `W:` ref) or, given the held one's ref, take it off. → whether anything changed. */
@@ -22029,7 +22029,7 @@ Answer with the JSON object described by the response format.`;
         const x = mbRow(M, e); let st = null; if (x) { try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; } }
         const res = e.res || mbDone(st && st.done), now = res ? null : ladPct(st), was = Number.isFinite(+e.cn) && e.cn != null ? +e.cn : /^W:/.test(String(e.ref || '')) && Number.isFinite(+e.c) && e.c != null ? +e.c : null;
         const end = res ? `<b class="${res === 'won' ? 'over' : res === 'lost' ? 'under' : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</b>` : now != null ? `<span class="${confClass(now)}">${now}%</span> now` : '';
-        return `<div class="lmine">★ you took ${e.rl ? "Real's " : ''}${esc(words(e))}${was != null ? ` at <span class="${confClass(was)}">${was}%</span>` : ''}${e.gm ? ` (${esc(e.gm)})` : ''}${end ? ` → ${end}` : ''}</div>`;
+        return `<div class="lmine nolog">★ you took ${e.rl ? "Real's " : ''}${esc(words(e))}${was != null ? ` at <span class="${confClass(was)}">${was}%</span>` : ''}${e.gm ? ` (${esc(e.gm)})` : ''}${end ? ` → ${end}` : ''}</div>`;
       }).join('');
     } catch { return ''; }
   }
@@ -22551,7 +22551,7 @@ Answer with the JSON object described by the response format.`;
      starters cut in the one-sided draws). Each leg wins in the top c of the draws by its own value (c = its card's %), so a one-leg combo is
      its card and lines on one variable nest. No odds, no request, no Claude call; outside pred — never the review, learnBlock, calibration
      or Edge. */
-  const SGP_MV = 1, SGP_N = 32768, SGP_W = SGP_N >>> 5, SGP_SLICE = 6; // (1.61: SGP_SLICE — legs priced between two places the build may give the page back)
+  const SGP_MV = 1, SGP_N = 32768, SGP_W = SGP_N >>> 5, SGP_SLICE = 1, SGP_EVALS = 3; // (1.61: SGP_SLICE — legs priced between two places the build may give the page back; 1.63.9 — the freeze when a reading lands, measured: one leg and SGP_EVALS combos priced between two such places — a whole search of the combos had run as one block)
   const SGP_MAX = 4, SGP_MINE_MAX = 6, SGP_CAND = 40, SGP_BEAM = 40;
   const SGP_SURE = 95, SGP_FLOOR = 35, SGP_TOGETHER = 1.1, SGP_PAD = 0.98, SGP_IMPLIED = 0.999, SGP_APART = 0.92;
   const SGP_NEAR = 6, SGP_NEAR_CAND = 10; // (1.57: a leg up to 6 under your bar — only where no combo of that size is made without one; the 10 strongest)
@@ -23347,7 +23347,9 @@ Answer with the JSON object described by the response format.`;
     // (1.57 — the user: "For best combos, allow them to use picks that are near the threshold so there is a better chance a combo appears
     //  instead of none": near — lines up to SGP_NEAR under your bar, used only for a size the lines at your bar make no card of; the card
     //  names them — `nr`)
-    const kap = sim.kappa, leg = r => sim.legs.get(r), nearS = new Set(near || []), C0 = [...(cands || []), ...(near || []).filter(r => !(cands || []).includes(r))].filter(r => leg(r) && sgpBits(sim, r, kap)), pos = new Map(C0.map((r, i) => [r, i]));
+    const kap = sim.kappa, leg = r => sim.legs.get(r), nearS = new Set(near || []), C0 = [];
+    for (const r of [...(cands || []), ...(near || []).filter(r => !(cands || []).includes(r))]) { if (leg(r) && sgpBits(sim, r, kap)) C0.push(r); yield; } // (1.63.9: each line's draws a slice of their own — they had all been drawn in one block)
+    const pos = new Map(C0.map((r, i) => [r, i]));
     const rel = new Map(), compat = (x, y) => {
       const k = x < y ? `${x}|${y}` : `${y}|${x}`; if (rel.has(k)) return rel.get(k);
       // (1.48 — the user: "For combos try not to use the same players for all cause if one misses all of them misses": one leg a player, as
@@ -23367,9 +23369,12 @@ Answer with the JSON object described by the response format.`;
     const order = (x, y) => y.c - x.c || y.lift - x.lift || x.nm - y.nm || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
     const pick = [], seen = new Set();
     const add = (x, w, y, lm, nr = null) => { if (!x || seen.has(x.id)) return; seen.add(x.id); pick.push({ x, w, y, lm, nr }); };
-    const search = C => {
+    // (1.63.9 — the freeze when a reading lands: the search gives the page back every SGP_EVALS combos priced — a generator, run with yield*;
+    //  what it finds is the same, in the same order)
+    let nEv = 0; const tick = () => ++nEv % SGP_EVALS === 0;
+    const searchG = function* (C) {
       const bySize = { 2: [], 3: [], 4: [] };
-      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (compat(C[i], C[j])) { const x = evalC([C[i], C[j]]); if (x) bySize[2].push(x); }
+      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (compat(C[i], C[j])) { const x = evalC([C[i], C[j]]); if (x) bySize[2].push(x); if (tick()) yield; }
       for (const n of [3, 4]) {
         if (n > SGP_MAX) break;
         const beam = bySize[n - 1].slice().sort(order).slice(0, SGP_BEAM), got = new Set();
@@ -23377,6 +23382,7 @@ Answer with the JSON object described by the response format.`;
           if (x.legs.includes(r) || !x.legs.every(z => compat(z, r))) continue;
           const id = [...x.legs, r].sort().join('+'); if (got.has(id)) continue; got.add(id);
           const y = evalC([...x.legs, r]); if (y) bySize[n].push(y);
+          if (tick()) yield;
         }
       }
       for (const n of [2, 3, 4]) bySize[n].sort(order);
@@ -23390,10 +23396,11 @@ Answer with the JSON object described by the response format.`;
     for (const lm of ['main', 'alt']) for (const yesOnly of [false, true]) {
       yield;
       const CL = C0.filter(r => /A$/.test(r) === (lm === 'alt') && !nearS.has(r)), CN0 = C0.filter(r => /A$/.test(r) === (lm === 'alt') && nearS.has(r));
-      const C = yesOnly ? CL.filter(r => leg(r).y) : CL, CN = yesOnly ? CN0.filter(r => leg(r).y) : CN0, S = search(C), usedP = new Set(), alt = new Map();
-      let SN = null; const withNear = () => SN || (SN = search([...C, ...CN])); // (1.57: the lines at your bar and those just under it, together)
+      const C = yesOnly ? CL.filter(r => leg(r).y) : CL, CN = yesOnly ? CN0.filter(r => leg(r).y) : CN0, S = yield* searchG(C), usedP = new Set(), alt = new Map();
+      let SN = null; const withNear = () => SN; // (1.57: the lines at your bar and those just under it, together — searched ahead, below)
       const fresh = x => !plSet(x).some(q => usedP.has(q));
-      const without = () => { const k = [...usedP].sort().join('|'); if (!alt.has(k)) alt.set(k, search(C.filter(r => !usedP.has(plOf(r))))); return alt.get(k); };
+      const wKey = () => [...usedP].sort().join('|'), without = () => alt.get(wKey()); // (searched ahead too — prepW — before every use)
+      const prepW = function* () { if (!usedP.size) return; const k = wKey(); if (!alt.has(k)) alt.set(k, yield* searchG(C.filter(r => !usedP.has(plOf(r))))); };
       const choose = (n, ok) => {
         const pool = S[n].filter(z => ok(z) && fresh(z)); if (usedP.size) pool.push(...without()[n].filter(ok));
         return pool.sort(order)[0] || S[n].find(ok) || null;
@@ -23401,9 +23408,11 @@ Answer with the JSON object described by the response format.`;
       const all = [];
       for (const n of [2, 3, 4]) {
         all.push(...S[n]);
+        yield* prepW();
         let x = choose(n, z => z.c >= T), w = 'best', nr = null;
         if (!x) { x = choose(n, z => z.c >= SGP_FLOOR); w = 'under'; }
         if (!x && CN.length) { // (1.57: none of this size from the lines at your bar — one with a line just under it)
+          if (!SN) SN = yield* searchG([...C, ...CN]);
           const pool = withNear()[n].filter(z => z.legs.some(r => nearS.has(r))), pk = ok => pool.filter(z => ok(z) && fresh(z)).sort(order)[0] || pool.filter(ok).sort(order)[0] || null;
           x = pk(z => z.c >= T); w = 'best'; if (!x) { x = pk(z => z.c >= SGP_FLOOR); w = 'under'; }
           if (x) nr = x.legs.filter(r => nearS.has(r));
@@ -23411,15 +23420,20 @@ Answer with the JSON object described by the response format.`;
         if (x) { add(x, w, yesOnly, lm, nr); for (const q of plSet(x)) usedP.add(q); }
       }
       const tgOk = z => z.c >= T && z.lift >= SGP_TOGETHER, tgOrd = (x, y) => y.lift - x.lift || order(x, y);
+      yield* prepW();
       const tgPool = all.filter(z => tgOk(z) && fresh(z)); if (usedP.size) { const W = without(); tgPool.push(...[2, 3, 4].flatMap(n => W[n]).filter(tgOk)); }
       const tg = tgPool.sort(tgOrd)[0] || all.filter(tgOk).sort(tgOrd)[0];
       if (tg) add(tg, 'together', yesOnly, lm);
     }
     yield;
-    return pick.slice(0, 16).map(({ x, w, lm, nr }) => {
+    const outL = []; // (1.63.9: each combo's full price a slice of its own — the sixteen had run as one block)
+    for (const { x, w, lm, nr } of pick.slice(0, 16)) {
+      for (const k of SGP_KGRID) for (const r of x.legs) { sgpBits(sim, r, k); yield; } // (each line's draws at each κ of the grid a slice of their own, before the full price reads them)
       const f = sgpCombo(sim, x.legs, { kappa: kap, full: true }) || x;
-      return { id: x.id, w, size: x.legs.length, legs: x.legs, c: f.c, ind: f.ind, lift: f.lift, y: x.legs.every(r => leg(r).y) ? 1 : 0, weak: f.weak, weakP: f.weakP, tie: f.tie, kg: f.kg, lm, ...(nr && nr.length ? { nr } : {}) };
-    });
+      outL.push({ id: x.id, w, size: x.legs.length, legs: x.legs, c: f.c, ind: f.ind, lift: f.lift, y: x.legs.every(r => leg(r).y) ? 1 : 0, weak: f.weak, weakP: f.weakP, tie: f.tie, kg: f.kg, lm, ...(nr && nr.length ? { nr } : {}) });
+      yield;
+    }
+    return outL;
   }
   /** The lines a reading's combos can use: either line of a row the panel shows (Claude's, and the panel's own), at your bar — never a line
    *  held back as chasing, a winner in the red, or one the moment had settled (read_settled). → [{ ref, t, isProp, alt }]. */
@@ -23531,7 +23545,7 @@ Answer with the JSON object described by the response format.`;
     try {
       const dls = sgpDemonLines(lines, out, sim, rec, { sport, gameNow, support, liveG, box, parts: prep.parts, g0: ctx.g0 || null });
       if (dls.length >= DEMON_MIN) {
-        out.demon = sgpDemonOut(sgpDemonSearch(dls.map(d => d.ref), sim), sim);
+        out.demon = sgpDemonOut(yield* sgpDemonSearchGen(dls.map(d => d.ref), sim), sim);
         const used = new Set(out.demon.flatMap(x => x.legs));
         for (const d of dls) if (used.has(d.ref)) { (out.dl ||= {})[d.ref] = { t: d.row, p: d.isProp ? 1 : 0 }; out.leg[d.ref] = { c: d.c, y: d.y }; }
       }
@@ -23621,8 +23635,12 @@ Answer with the JSON object described by the response format.`;
    *  never the demon nor leads to one); the most legs still DEMON_FLOOR%+ and under DEMON_TOP%, the most Overs, the likeliest; one line a
    *  player, DEMON_TEAM team lines at most. Overs first: the Overs' own demon whenever they make one, else one of every line. → { all, yes }
    *  (all legs; Yes-side legs). */
-  function sgpDemonSearch(drefs, sim) {
-    const kap = sim.kappa, leg = r => sim.legs.get(r), C0 = (drefs || []).filter(r => leg(r) && sgpBits(sim, r, kap)), pos = new Map(C0.map((r, i) => [r, i]));
+  function sgpDemonSearch(drefs, sim) { const it = sgpDemonSearchGen(drefs, sim); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  /** (1.63.9) The demon search in slices — the page is given back every SGP_EVALS combos priced (sgpBuildGen runs it with yield*). */
+  function* sgpDemonSearchGen(drefs, sim) {
+    const kap = sim.kappa, leg = r => sim.legs.get(r), C0 = [];
+    for (const r of drefs || []) { if (leg(r) && sgpBits(sim, r, kap)) C0.push(r); yield; } // (1.63.9: a slice a line)
+    const pos = new Map(C0.map((r, i) => [r, i]));
     const rel = new Map(), compat = (x, y) => {
       const k = x < y ? `${x}|${y}` : `${y}|${x}`; if (rel.has(k)) return rel.get(k);
       const a = leg(x), b = leg(y), pa = sgpPlayerOf(a.v), pb = sgpPlayerOf(b.v); let ok = a.q !== b.q && !(a.v === b.v && a.dir === b.dir) && !(pa && pb && pa === pb); // (one line a player, as a demon slip takes him)
@@ -23640,10 +23658,11 @@ Answer with the JSON object described by the response format.`;
     const isTeam = r => !/^d(?:g)?P/.test(r), teamOk = legs => legs.filter(isTeam).length <= DEMON_TEAM;
     const order = (x, y) => y.c - x.c || y.lift - x.lift || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
     const andOf = legs => { const A = new Uint32Array(SGP_W).fill(0xffffffff); for (const z of legs) { const bz = sgpBits(sim, z, kap); for (let w = 0; w < SGP_W; w++) A[w] &= bz[w]; } return A; };
-    const search = C => {
+    let nEv = 0; const tick = () => ++nEv % SGP_EVALS === 0;
+    const search = function* (C) {
       if (C.length < DEMON_MIN) return null;
       const bySize = { 2: [] };
-      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (compat(C[i], C[j]) && teamOk([C[i], C[j]])) { const x = evalC([C[i], C[j]]); if (x && x.p * SGP_N >= DEMON_CUT) bySize[2].push(x); }
+      for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) if (compat(C[i], C[j]) && teamOk([C[i], C[j]])) { const x = evalC([C[i], C[j]]); if (x && x.p * SGP_N >= DEMON_CUT) bySize[2].push(x); if (tick()) yield; }
       let prev = bySize[2].slice().sort(order).slice(0, DEMON_BEAM).map(x => ({ x, A: andOf(x.legs) }));
       for (let n = 3; n <= DEMON_MAX && prev.length; n++) {
         const cand = [], got = new Set();
@@ -23652,10 +23671,11 @@ Answer with the JSON object described by the response format.`;
           const id = [...x.legs, r].sort().join('+'); if (got.has(id)) continue; got.add(id);
           const b = sgpBits(sim, r, kap); let k = 0; for (let w = 0; w < SGP_W; w++) { const q = A[w] & b[w]; k += SGP_PC[q & 65535] + SGP_PC[q >>> 16]; }
           if (k >= DEMON_CUT) cand.push({ legs: [...x.legs, r], id, k, A, b });
+          if (tick()) yield;
         }
         cand.sort((p, q) => q.k - p.k || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
         const next = []; bySize[n] = [];
-        for (const z of cand) { if (next.length >= DEMON_BEAM) break; const y = evalC(z.legs); if (!y) continue; bySize[n].push(y); const A = new Uint32Array(SGP_W); for (let w = 0; w < SGP_W; w++) A[w] = z.A[w] & z.b[w]; next.push({ x: y, A }); }
+        for (const z of cand) { if (next.length >= DEMON_BEAM) break; const y = evalC(z.legs); if (tick()) yield; if (!y) continue; bySize[n].push(y); const A = new Uint32Array(SGP_W); for (let w = 0; w < SGP_W; w++) A[w] = z.A[w] & z.b[w]; next.push({ x: y, A }); }
         prev = next;
       }
       for (let n = DEMON_MAX; n >= DEMON_MIN; n--) { const ds = (bySize[n] || []).filter(x => x.c >= DEMON_FLOOR && x.c < DEMON_TOP).sort((x, y) => overs(y) - overs(x) || order(x, y)); if (ds.length) return ds[0]; }
@@ -23663,7 +23683,7 @@ Answer with the JSON object described by the response format.`;
     };
     const out = {};
     for (const [k, C] of [['all', C0], ['yes', C0.filter(r => leg(r).y)]]) {
-      out[k] = search(C.filter(isOver)) || search(C); // (Overs first — "its really known for overs": Unders and spreads only when the Overs make no demon)
+      out[k] = (yield* search(C.filter(isOver))) || (yield* search(C)); // (Overs first — "its really known for overs": Unders and spreads only when the Overs make no demon)
     }
     return out;
   }
@@ -24927,6 +24947,90 @@ Answer with the JSON object described by the response format.`;
     return { k: `${m[1]}:${m[2]}${m[3] || ''}`, sp: m[1], kd: m[3] ? m[3].slice(1) : 'pre', lv: r.live ? 1 : 0, at: +r.at || 0, ga: +G.at || 0, st: Date.parse(r.start || '') || 0, ver: String(r.ver || '').slice(0, 12), bar,
       ...(r.deep ? { deep: 1 } : {}), ...(r.ev && Number.isFinite(+r.ev.p) ? { ev: +r.ev.p } : {}), ...(Number.isFinite(+(r.fracRaw ?? r.frac)) ? { fr: +(+(r.fracRaw ?? r.frac)).toFixed(3) } : {}), md: String(r.model || '').slice(0, 40), ...(G.final && Number.isFinite(+G.final.away) && Number.isFinite(+G.final.home) && G.final.away != null && G.final.home != null ? { fs: [+G.final.away, +G.final.home] } : {}), p: picks };
   }
+  /* 1.63.9 — THE WATCH LOG (the user, Dec 13: "we are done using agents to test games i want it to look at it through my view and find
+   *  issues"). While ⚙ "Watch log" is on, each render of the panel hands its text to wlSee: what you see on the tab you are on, kept for the
+   *  game on screen — a tab's text again only when it changed and WL_EVERY has passed since that tab was last kept (a tab you turn to is kept
+   *  at once), with Real's score and period then. Never the ⚙ view (the key fields are there); never anything of Real's sign-in (the panel
+   *  shows none). Kept in this browser in chunks of WL_CHUNK (`wl:{sport}:{id}:{n}`, its list `wl:i`), WL_MAX a game, WL_DAYS days; 🔧
+   *  "Save the watch log" puts it, with the problem report, in a file in your downloads (wlFile) — made only on a press, sent nowhere. */
+  const WL_OUT = '.nolog, .mbc, .cq', WL_CLK = /\b\d{1,3}:\d{2}(?:\.\d)?\b/g; // (what never leaves the panel's text: Real's line in play, your ★ marks and bets, people's quotes; m:ss with Kalshi's clock on)
+  const WL_EVERY = 120000, WL_CHUNK = 20, WL_MAX = 200, WL_TXT = 9000, WL_DAYS = 3, WL_IX = 'wl:i';
+  const wlLast = new Map(); // game|view → { at, t } (tab memory: what was kept last)
+  const wlIx = () => { const x = gv(WL_IX, null); return isRec(x) ? x : {}; };
+  const wlGames = () => Object.keys(wlIx());
+  function wlView() { return view.record ? 'record' : view.diag ? 'problems' : view.board ? 'live board' : view.pick || view.multi ? 'games list' : view.slip ? 'my slip' : String(view.tab || 'picks'); }
+  const wlRec = () => { try { return Object.values(cur.preds || {}).filter(r => isRec(r) && r.at).sort((a, b) => b.at - a.at)[0] || null; } catch { return null; } };
+  const wlSide = (s0) => { const g = cur.game, r = wlRec(); return (g && (s0 === 'a' ? g.awayTeam : g.homeTeam)?.key) || r?.names?.[s0]?.[0] || (s0 === 'a' ? 'away' : 'home'); };
+  function wlScore() {
+    const g = cur.game; if (!g) return '';
+    const sc = `${wlSide('a')} ${g.awayTeamScore ?? 0} - ${g.homeTeamScore ?? 0} ${wlSide('h')}`;
+    return isLive(g) ? `${sc} · ${g.periodName || `P${g.period ?? '?'}`} ${g.timeRemainingMinutes ?? ''}:${String(g.timeRemainingSeconds ?? '').padStart(2, '0')}` : isEnded(g) ? `${sc} · final` : `not started · ${String(g.status || '')}`;
+  }
+  /** The panel's text for the watch log: a copy of the body without what the log may never keep (review of 1.63.9 — CLAUDE.md's rules):
+   *  Real's line in play and "the drop is here" by it, your ★ marks, "I took …" and your bets (`.nolog`, `.mbc`), chat quotes (`.cq`),
+   *  and with Kalshi's clock on, every clock on the panel (it may be Kalshi's time: `.lc`, and any m:ss left in the text). */
+  function wlBodyTxt() {
+    if (!ui || !ui.body) return '';
+    const b = ui.body.cloneNode(true), kal = settings.kalshiClock === true;
+    for (const el of b.querySelectorAll(`${WL_OUT}${kal ? ', .lc' : ''}`)) el.remove();
+    let t = String(b.textContent || '');
+    if (kal) t = t.replace(WL_CLK, '–:––');
+    return t;
+  }
+  /** One render: kept when the watch log is on and it is due — the time first, the text only then (→ true when kept). `txt` is the text or
+   *  a function that makes it. */
+  function wlSee(txt, now = Date.now()) {
+    try {
+      if (settings.watchLog !== true || view.settings || view.slip || !view.open || !cur.key || !/^[a-z]+:\d+$/.test(cur.key)) return false;
+      const v = wlView(), lk = `${cur.key}|${v}`, last = wlLast.get(lk), turned = wlLast.get(cur.key) !== v;
+      if (last && !turned && now - last.at < WL_EVERY) return false; // (due? — before any text is made: review, render's cost)
+      const t = String(typeof txt === 'function' ? txt() : txt || '').slice(0, WL_TXT * 3).replace(/\s+/g, ' ').trim().slice(0, WL_TXT); if (t.length < 20) return false;
+      if (last && last.t === t) { wlLast.set(lk, { at: now, t }); wlLast.set(cur.key, v); return false; } // (review: unchanged — not looked at again for WL_EVERY)
+      if (wlLast.size > 60) wlLast.clear(); // (tab memory: a long session's other games let go)
+      wlLast.set(lk, { at: now, t }); wlLast.set(cur.key, v);
+      const ix = wlSweep(now), e = isRec(ix[cur.key]) ? ix[cur.key] : { n: 0 }, n = +e.n || 0;
+      if (n >= WL_MAX) return false;
+      const ck = `wl:${cur.key}:${Math.floor(n / WL_CHUNK)}`, ch = gv(ck, null), arr = Array.isArray(ch) ? ch : [];
+      arr.push({ at: now, v, sc: wlScore(), t });
+      if (!gsOk(ck, arr)) return false;
+      ix[cur.key] = { n: n + 1, at: now, lab: String(wlRec()?.label || `${wlSide('a')} @ ${wlSide('h')}`).slice(0, 60), ver: VER };
+      gsOk(WL_IX, ix); return true;
+    } catch { return false; }
+  }
+  /** Games kept longer than WL_DAYS let go (their chunks deleted) — run on every keep and once a page loads, the setting on or off
+   *  (review of 1.63.9: off, nothing had ever been let go) → the list as it stands. */
+  function wlSweep(now = Date.now()) {
+    const ix = wlIx(); let gone = false;
+    for (const [k, x] of Object.entries(ix)) if (!isRec(x) || now - (+x.at || 0) > WL_DAYS * 864e5) { wlDrop(k, x); delete ix[k]; gone = true; }
+    if (gone) { if (Object.keys(ix).length) gsOk(WL_IX, ix); else { try { GM_deleteValue(WL_IX); } catch { /* gone */ } } }
+    return ix;
+  }
+  setTimeout(() => { try { if (gv(WL_IX, null)) wlSweep(); } catch { /* the next keep sweeps */ } }, 30000);
+  function wlDrop(k, x) { const n = isRec(x) ? +x.n || 0 : WL_MAX; for (let c = 0; c * WL_CHUNK < Math.max(n, 1); c++) { try { GM_deleteValue(`wl:${k}:${c}`); } catch { /* gone */ } } }
+  /** The file's text: every game kept (oldest first), each kept view with its time and score, then the problem report (→ { txt, n }). */
+  function wlText() {
+    const ix = wlIx(), keys = Object.keys(ix).sort((a, b) => (+ix[a].at || 0) - (+ix[b].at || 0)), out = [`REAL PREDICTOR WATCH LOG · v${VER} · saved ${new Date().toLocaleString()}`,
+      'What the panel showed on Real\'s tab, game by game: each tab looked at, kept when it changed (at most every ' + Math.round(WL_EVERY / 60000) + ' minutes a tab), with Real\'s score then. Read it like the user: numbers that contradict each other or the game, lines settled wrong or never settled, stale prices, words that don\'t fit. Never a key, never ⚙.', ''];
+    let n = 0;
+    for (const k of keys) {
+      const x = ix[k], rows = [];
+      for (let c = 0; c * WL_CHUNK < (+x.n || 0); c++) { const ch = gv(`wl:${k}:${c}`, null); if (Array.isArray(ch)) rows.push(...ch); }
+      if (!rows.length) continue; n++;
+      out.push(`==== ${x.lab || k} (${k}) · ${rows.length} views kept · made by v${x.ver || '?'}`);
+      for (const r of rows) out.push(`--- ${new Date(+r.at).toLocaleString()} · ${r.v}${r.sc ? ` · ${r.sc}` : ''}`, String(r.t || ''));
+      out.push('');
+    }
+    try { out.push('', diagReport()); } catch { /* the file goes without it */ }
+    return { n, txt: out.join('\n') };
+  }
+  /** 🔧 "Save the watch log": the file (→ games in it; 0: none, -1: the browser wouldn't download — the text is copied instead). */
+  function wlFile() {
+    const P = wlText(); if (!P.n) return 0;
+    try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob([P.txt], { type: 'text/plain' }));
+      a.href = url; a.download = `real-predictor-watch-${today()}.txt`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000); return P.n;
+    } catch { try { copyTxt(P.txt, () => {}); } catch { /* nothing more to try */ } return -1; }
+  }
   /** The pack as text (newest BT_MAX reviewed readings; → { txt, n }). */
   function btPack() {
     let ks = []; try { ks = (GM_listValues() || []).filter(k => PRED_KEY_RE.test(k)); } catch { ks = []; }
@@ -25109,7 +25213,7 @@ Answer with the JSON object described by the response format.`;
       <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key. (Backtest file: your reviewed readings as numbers only, for testing a change before it ships.)</div>
       <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
-      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button><button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
+      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}<button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
   /** (1.28) The Cancel button of the reading being made (none when there's nothing to cancel). */
   /* (1.28) A deep pre-game reading's stages on the panel — cur.stages { key, lead, start, cur, at: { real | read | check | picks: [from, to] },
@@ -25271,6 +25375,7 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="sgpYes" ${settings.sgpYes !== false ? 'checked' : ''}> Combo legs as Kalshi's combos list them: a side to win or win by over N, an Over, a player's N+ (Unders and + spreads left out)</label>
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on. Each once; nothing is sent anywhere</label>
+      <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(LN_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(LN_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
       <label class="chk"><input type="checkbox" data-set="newsAuto" ${settings.newsAuto !== false ? 'checked' : ''}> …and read the game again by itself, once, when a player the reading projected or picked is ruled out or left out of the eleven</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
@@ -25322,9 +25427,10 @@ Answer with the JSON object described by the response format.`;
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
     try {
       let txt = ui && ui.body ? ui.body.textContent || '' : '';
-      try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll('.cq')) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } } catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
+      try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll(WL_OUT)) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } if (settings.kalshiClock === true) txt = txt.replace(WL_CLK, '–:––'); } /* (1.63.9 review: nor Real's line, your ★ marks or Kalshi's clock — the problem log keeps none of them) */ catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
       const m = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/.exec(txt);
       if (m) noteOnce('Odd text on the panel', txt.slice(Math.max(0, m.index - 70), m.index + 30));
+      if (settings.watchLog === true) wlSee(wlBodyTxt); // (1.63.9: the watch log — its own text, read only when it is to be kept)
     } catch { /* ignore */ }
   }
   let tblKey = ''; // what the tables on screen were drawn for (renderInner)
@@ -25593,6 +25699,7 @@ Answer with the JSON object described by the response format.`;
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")
+    else if (a === 'wlFile') { const n = wlFile(); view.wlMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} game${n === 1 ? '' : 's'}` : n < 0 ? 'Copied ✓' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.63.9: the watch log)
     else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n}` : n < 0 ? 'Copied ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {
       const txt = diagReport(), done = () => { const now = Date.now(); for (const it of Object.values(diag.items)) if (diagNew(it)) { it.sent = now; it.nSent = it.n; } diag.lastCopy = now; gs('diag', diag); view.diagCopied = now; render(); setTimeout(render, 4200); };
@@ -25720,7 +25827,7 @@ Answer with the JSON object described by the response format.`;
    *  slice runs whole under wrap (the problem log's label — withDiag is synchronous only). The page gets a turn between slices only
    *  while the tab is in front (a hidden tab has nothing on screen to freeze, and its timers are slowed — the steps then run straight on).
    *  A slice is never cut short; a slice under SLICE_MS runs on with the next. */
-  const SLICE_MS = 40;
+  const SLICE_MS = 24; // (1.63.9: 40 → 24 — the freeze when a reading lands: the page gets its turn about every frame and a half)
   const pageTurn = () => new Promise(res => { try { const ch = new MessageChannel(); ch.port1.onmessage = () => { try { ch.port1.close(); } catch { /* done */ } res(); }; ch.port2.postMessage(0); } catch { setTimeout(res, 0); } });
   async function stepSlices(wrap, gen) {
     const it = gen(); let t0 = Date.now();
@@ -27881,7 +27988,7 @@ Answer with the JSON object described by the response format.`;
     const lean = e && e.w && e.wp != null ? `<span class="gw ${confClass(e.wp)}" title="The newest reading's winner and its chance">${esc(clip(e.w, 14))} ${e.wp}%</span>` : '';
     const pr = sec === 'done' ? null : bgPriOf(k), bl = sec === 'live' && !on ? bgLiveAll()[k] : null, sum = bl && bl.of && Date.now() - +bl.at < 15 * 60000 ? `<span class="gt" title="Kept up to date in the background ${Math.max(0, Math.round((Date.now() - +bl.at) / 60000))} min ago — the newest reading's lines at your bar">${bl.on}/${bl.of} on track</span>` : ''; // (1.56)
     const priB = pr == null ? '' : `<button class="gpri${pr ? ` ${pr}` : ''}" data-act="glPri" data-k="${esc(k)}" title="${esc(BGL_PRI_TXT[pr])} — tap to change" aria-label="Background updates: ${pr || 'auto'}">${pr === 'keep' ? '⟳' : pr === 'pause' ? '⏸' : '·'}</button>`;
-    return `<div class="glw"><button class="glr${on ? ' on' : ''}" data-act="glGo" data-k="${esc(k)}" title="${on ? 'On screen' : 'Show this game here — Real\'s page stays where it is'}"><span class="gs">${esc(tag)}</span><span class="gn">${esc(clip(r.lab, 40))}</span><span class="gm">${esc(st)}</span>${sum}${sec === 'done' ? '' : lean}</button>${priB}</div>`;
+    return `<div class="glw"><button class="glr${on ? ' on' : ''}" data-act="glGo" data-k="${esc(k)}" title="${on ? 'On screen' : 'Show this game here — Real\'s page stays where it is'}"><span class="gs">${esc(tag)}</span>${(() => { const p = realGamePath(k); return p && !(pageHit && pageHit.path === location.pathname && `${pageHit.hit.sport}:${pageHit.hit.id}` === k) ? `<span class="gn greal" data-act="glReal" data-k="${esc(k)}" title="Open this game on Real">${esc(clip(r.lab, 40))}</span>` : `<span class="gn">${esc(clip(r.lab, 40))}</span>`; })() /* (1.63.9: the team keys open the game on Real — not the page's own game) */}<span class="gm">${esc(st)}</span>${sum}${sec === 'done' ? '' : lean}</button>${priB}</div>`;
   }
   /** The bar's line: Games · counts by section, ‹ / › through the list (the search's when one is typed), the place of the game on screen. */
   function glHeadHtml(rows) {
@@ -27914,6 +28021,54 @@ Answer with the JSON object described by the response format.`;
   /** 1.49: the game shown from the list while Real's page stays where it is — held while the page's address is the same; any move on Real's
    *  page (another game, another page) ends it and the panel follows the page again. { key, path, from: the page's own game } */
   let browse = null, pageHit = null;
+  /* 1.63.9 — the games list's team keys open the game on Real (the user: "make the abbriviation of the teams clickable and take me to the game
+   *  on real , not reloading the page if possible"). Real's game page addresses are its own: Hashids (salt "routing", 11 long — Real's web
+   *  bundle, RoutingTools.RoutingHash) of [4 (a game), its sport's number, 0, the game's id] — checked on 30+ of Real's own game links.
+   *  Real's router follows a popstate whose state names the path (`{ path }` — its own entries carry it): one entry pushed by Real, Back
+   *  returns, no reload. If Real's page has not moved in 2.5 s the address is opened the ordinary way. Navigation only: no request of
+   *  ours, nothing read or sent — Real's page reads the game as it always does. */
+  const ROUTE_SPORT = { nba: 1, nfl: 2, ncaam: 3, mlb: 4, nhl: 7, ufc: 10, ncaaf: 11, wnba: 12, soccer: 14, ncaabb: 16, tennis: 17, ncaaw: 18 }; // (each checked on a game link of Real's own sport page; golf's is 15, but no golf game link was there to check — golf has none)
+  const hashidsEncode = (() => {
+    const shuffle = (a, salt) => { if (!salt.length) return a; const t = a.slice(); for (let i = t.length - 1, v = 0, p = 0; i > 0; i--, v++) { v %= salt.length; const n = salt[v].codePointAt(0); p += n; const j = (n + v + p) % i; [t[i], t[j]] = [t[j], t[i]]; } return t; };
+    const mk = (salt0, minLen) => {
+      const salt = Array.from(salt0), sepsIn = Array.from('cfhistuCFHISTU'), uniq = [...new Set(Array.from('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'))];
+      let alpha = uniq.filter(c => !sepsIn.includes(c)), seps = shuffle(sepsIn.filter(c => uniq.includes(c)), salt);
+      if (!seps.length || alpha.length / seps.length > 3.5) { const want = Math.ceil(alpha.length / 3.5); if (want > seps.length) { const d = want - seps.length; seps.push(...alpha.slice(0, d)); alpha = alpha.slice(d); } }
+      alpha = shuffle(alpha, salt);
+      const gc = Math.ceil(alpha.length / 12); let guards;
+      if (alpha.length < 3) { guards = seps.slice(0, gc); seps = seps.slice(gc); } else { guards = alpha.slice(0, gc); alpha = alpha.slice(gc); }
+      return nums => {
+        if (!nums.length || nums.some(n => !Number.isSafeInteger(n) || n < 0)) return '';
+        let a = alpha; const idInt = nums.reduce((t, n, i) => t + (n % (i + 100)), 0); let ret = [a[idInt % a.length]]; const lot = ret.slice();
+        nums.forEach((n, i) => { a = shuffle(a, lot.concat(salt, a)); const last = []; let v = n; do { last.unshift(a[v % a.length]); v = Math.floor(v / a.length); } while (v > 0); ret.push(...last); if (i + 1 < nums.length) ret.push(seps[(n % (last[0].codePointAt(0) + i)) % seps.length]); });
+        if (ret.length < minLen) { ret.unshift(guards[(idInt + ret[0].codePointAt(0)) % guards.length]); if (ret.length < minLen) ret.push(guards[(idInt + ret[2].codePointAt(0)) % guards.length]); }
+        const half = Math.floor(a.length / 2);
+        while (ret.length < minLen) { a = shuffle(a, a); ret.unshift(...a.slice(half)); ret.push(...a.slice(0, half)); const ex = ret.length - minLen; if (ex > 0) { const h = Math.trunc(ex / 2); ret = ret.slice(h, h + minLen); } }
+        return ret.join('');
+      };
+    };
+    const memo = new Map();
+    return (salt, minLen, nums) => { const k = `${salt}|${minLen}`; if (!memo.has(k)) memo.set(k, mk(salt, minLen)); return memo.get(k)(nums); };
+  })();
+  /** A game's page on Real (its path): the address this browser saw for it, else Real's own routing code. */
+  function realGamePath(key) {
+    const m = /^([a-z]+):(\d+)$/.exec(String(key || '')); if (!m) return null;
+    try { const p = bgPaths()[key]; if (p) return p; } catch { /* below */ }
+    const n = ROUTE_SPORT[m[1]]; if (n == null) return null;
+    const code = hashidsEncode('routing', 11, [4, n, 0, +m[2]]);
+    return /^[A-Za-z0-9]{8,16}$/.test(code) ? `/${code}` : null;
+  }
+  /** Takes Real's page to a path without reloading it: Real's router answers a popstate naming the path; else the ordinary way. */
+  let realGoT = 0;
+  function realGo(path) {
+    if (!/^\/[A-Za-z0-9]{8,16}$/.test(String(path || ''))) return false;
+    const url = siteOrigin() + path, from = location.pathname;
+    clearTimeout(realGoT); realGoT = 0; // (review: an earlier tap's fallback never takes the page back after a later move — nor after a tap on the game already there)
+    if (from === path) return true; // (review: an earlier tap's fallback never takes the page back after a later move)
+    try { W.dispatchEvent(new PopStateEvent('popstate', { state: { path } })); } catch { /* below */ }
+    realGoT = setTimeout(() => { realGoT = 0; if (location.pathname === from) { try { location.assign(url); } catch { /* none */ } } }, 2500); // (only when Real's page never moved — review: never back to a game you moved on from)
+    return true;
+  }
   function browseTo(key) {
     const m = /^([a-z]+):(\d+)$/.exec(String(key || '')); if (!m) return;
     const sport = m[1], id = +m[2], here = location.pathname, pg = pageHit && pageHit.path === here ? pageHit.hit : null;
@@ -27926,6 +28081,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'glTog') { view.glOpen = !view.glOpen; if (view.glOpen) glSeed(); glSig = ''; glDraw(); fitBody(); if (view.glOpen && ui && ui.glIn && !(view.glQ || '')) { /* the field waits for a tap: no keyboard pops up by itself */ } return; }
     if (a === 'glClr') { view.glQ = ''; if (ui && ui.glIn) ui.glIn.value = ''; glDraw(); fitBody(); return; }
     if (a === 'glGo') { browseTo(t.dataset.k); return; }
+    if (a === 'glReal') { const k = t.dataset.k, p = realGamePath(k); if (!p) { browseTo(k); return; } browse = null; try { const [sp, id] = k.split(':'); remember(p, { id: +id, sport: sp }); } catch { /* the page's feed tells */ } realGo(p); return; } // (1.63.9: the team keys — the game on Real, the panel follows the page)
     if (a === 'glPri') { bgPriNext(t.dataset.k); glSig = ''; glListSig = ''; glDraw(); bglKick(); d2Draw(true); return; } // (1.56: keep live cheap / pause / auto)
     if (a === 'glPrev' || a === 'glNext') {
       const rows = glRows(view.glQ || ''); if (!rows.length) return;
@@ -28620,7 +28776,7 @@ Answer with the JSON object described by the response format.`;
         const x = mbRow(M, e); let st = null; if (x && on) { try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; } }
         const res = e.res || mbDone(st && st.done), pctNow = !res && st && Number.isFinite(st.p) && isLive(cur.game) ? lcAdj(Math.round(st.p * 100)) : null;
         return `<div class="mbr${res ? ` ${res}` : ''}"><span class="mbs">★</span><span class="mbt">${esc(e.x)}</span><span class="dim small">${e.c != null ? `${esc(e.c)}% when you took it` : 'taken'}${e.lv ? ' in-game' : ''}</span><span class="sp"></span>${res ? `<span class="${res === 'won' ? 'over' : res === 'lost' ? 'under' : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</span>` : pctNow != null ? `<span class="conf ${confClass(pctNow)}" title="Its chance now, as the Live board prices it">${pctNow}%</span>` : ''}${e.f ? '' : `<button class="mbx" data-act="mbTog" data-r="${esc(e.ref)}" data-at="${esc(e.r)}" title="Take the mark off">×</button>`}</div>`; });
-      return `<div class="mbbox"><div class="mbh"><b>Your bets on this game</b> <span class="dim">(${M.l.length})</span></div>${rows.join('')}</div>`;
+      return `<div class="mbbox nolog"><div class="mbh"><b>Your bets on this game</b> <span class="dim">(${M.l.length})</span></div>${rows.join('')}</div>`;
     } catch (e) { noteOnce('Your bets could not be drawn', errLine(e)); return ''; }
   }
   /** Two bets on one question that cannot both win (review: the other side on a line apart — your Over 215.5 and an Under 239.5, your
@@ -28642,7 +28798,7 @@ Answer with the JSON object described by the response format.`;
   /** "against your bet" on a card that is the other side of a line you hold. */
   function mbSide(t, isProp, rec = cur.data) {
     try { const M = mbLoad(); if (!M.l.length || !t) return ''; const b = (t.promoted ? t.alt_bet : t.bet) || (!isProp && !t.promoted && t.yn_bet) || null; if (!b || !b.k) return ''; // (1.63.5 review: a yes / no total by its over / under)
-      return M.l.some(e => e.b && !e.res && mbAgainstMark({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
+      return M.l.some(e => e.b && !e.res && mbAgainstMark({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo nolog" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
   }
   /** Results for a game's held lines → your record. P: the game's saved readings (settled / reviewed), else the tracker once it is over. */
   function mbResolve(sport, id, P = null) {
@@ -28740,7 +28896,7 @@ Answer with the JSON object described by the response format.`;
       try { for (const k of (GM_listValues() || []).filter(x => /^learn:[a-z0-9]+$/.test(x))) { const L = gv(k, null), sh = L && L.shown; if (sh) { pw += +sh.w || 0; pl += +sh.l || 0; } } } catch { /* without the comparison */ }
       const by = Object.entries(R.by || {}).filter(([, b]) => b.w + b.l > 0).sort((a, b) => (b[1].w + b[1].l) - (a[1].w + a[1].l)).map(([sp, b]) => `${sp.toUpperCase()} ${b.w}-${b.l}`).join(' · ');
       const last = (R.last || []).slice(-6).reverse().map(x => `<div class="why dim">${x[4] === 'won' ? '✓' : x[4] === 'lost' ? '✗' : '–'} ${esc(x[2])}${x[3] != null ? ` · ${esc(x[3])}%` : ''}</div>`).join('');
-      return `<div class="row"><div class="pick"><b>YOUR BETS</b><span class="dim">the lines you marked ★</span><span class="conf ${n && R.w / n >= (said != null ? (said - 3) / 100 : 0.5) ? 'c-hi' : 'loss'}">${R.w}-${R.l}${R.p ? `-${R.p}` : ''}${n ? ` (${pct(R.w, n)}%)` : ''}</span></div>
+      return `<div class="row nolog"><div class="pick"><b>YOUR BETS</b><span class="dim">the lines you marked ★</span><span class="conf ${n && R.w / n >= (said != null ? (said - 3) / 100 : 0.5) ? 'c-hi' : 'loss'}">${R.w}-${R.l}${R.p ? `-${R.p}` : ''}${n ? ` (${pct(R.w, n)}%)` : ''}</span></div>
         <div class="why">${said != null ? `They said ${Math.round(said)}% on average when you took them. ` : ''}${pw + pl >= 20 ? `Everything the panel showed: ${pw}-${pl} (${pct(pw, pw + pl)}%).` : ''}${by ? ` <span class="dim">${esc(by)}</span>` : ''}</div>${last}</div>`;
     } catch { return ''; }
   }
