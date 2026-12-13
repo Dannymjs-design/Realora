@@ -9905,6 +9905,8 @@ Answer with the JSON object described by the response format.`;
     return { what: /\bsets\b|number of sets|\bset count\b/.test(m) && !/\bgames?\b/.test(m) ? 'sets' : 'games', set: sn ? +(sn[1] || sn[2] || TN_ORD[sn[3]]) : null }; };
   /** What a pick is about, without its line, and which way it leans — so a pick on the other side of an earlier one can be spotted.
    *  → { key, dir: 'over' | 'under' | 'yes' | 'no' | 'a' | 'h', line } or null when that can't be told. */
+  /** (review of 1.63.6, round 2) The words a who-wins side's market may keep once betScope has taken the filler out. */
+  const PS_WHO_OK = /\b(?:double chance|draw no bet|dnb|no bet|or|draw|tie|3|three|2|two|way|1x2|regulation|regular|reg|time|60|90|minutes?|mins?|odds|h2h|head|line)\b/g;
   function pickSide(t, isProp, alt, names, sport) {
     if (isProp) {
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt);
@@ -9935,6 +9937,10 @@ Answer with the JSON object described by the response format.`;
     // (review of 1.63.6: "Next Goal · BVB" was keyed result|rest of the game — the same question as "Rest of the Match Result · FCA" — and
     //  called a flip of it) who scores next, or again, is no who-wins side, whatever part of the game its words name
     if (AFTER_READ.test(both)) return null;
+    // (review of 1.63.6, round 2: "Next Scoring Play · BUF" was a who-wins side and called a flip of "Moneyline · KC") as betOf: a market
+    // whose words, the filler taken out, say something besides who wins — and a 3-way, 1X2, regulation or 60 / 90-minute line, odds — is
+    // no who-wins side (tennis keeps its own rule below)
+    if (sport !== 'tennis') { let sc = ''; try { sc = betScope(mk, names, !!w); } catch { sc = ''; } if (sc.replace(PS_WHO_OK, ' ').trim()) return null; }
     const side = sideIn(pick, names) || (tm !== undefined && tm !== null ? tm : sideIn(mk, names));
     // (1.63.3) tennis: "to win a set", set betting, a set or games handicap, a correct score are not who wins the match — no result|game
     // key, so the no-chasing rule never takes the moneyline for their other side; "Set 2 Winner" is that set's own result
@@ -15001,7 +15007,7 @@ Answer with the JSON object described by the response format.`;
   //  graded a loss by the box against the review's win) — a question about what comes after the reading: scoring again, another goal,
   //  one more, the next goal. Counted from the reading's own score, as "rest of the game" is — never with a part of the game in its words
   //  (that part's window is the question's own).
-  const AFTER_READ = /\b(?:again|another|any ?more|one more)\b|\bnext (?:goal|score|scorer|to score)\b|\bscores? next\b|\bto score next\b/;
+  const AFTER_READ = /\b(?:again|another|any ?more|one more)\b|\bnext (?:goal|score|scorer|scoring|to score)\b|\bscores? next\b|\bto score next\b/; // (review of 1.63.6, round 2: "Next Scoring Play" / "Next Scoring Team")
   const AFTER_PART = /\bhalf\b|\bhalves\b|quarter|period|inning|\b[hqp][1-4]\b|\b[1-4][hq]\b|\bminutes?\b|\bmins?\b|\d'/;
   // (review of 1.63.6: "to score again (90 mins)" fell back to the whole game's count — the whole of regulation in its words is no part of the game)
   const AFTER_WHOLE = /\b(?:90|60)\s*(?:mins?|minutes?)\b|\bregulation(?:\s+time)?\b|\bregular\s+time\b|\bfull[\s-]?time\b/g;
@@ -23018,12 +23024,10 @@ Answer with the JSON object described by the response format.`;
   /** A team number `ts:<a|h|tot>:<key>` from the moment's count (prep.tat): football touchdowns are its side's touchdown plays; shots on
    *  target / goal = its goals + the other goalie's saves; else Poisson (yards: normal) on the latent, its rest from the reading's
    *  team_stats row, else a team pick's projection, else half a game pick's, else half the sport's typical count. */
-  /* (review of 1.63.6) How near a side's goals and the other keeper's saves must come to the side's own shots on target for the combos to
-   * draw it from them (the 1.47 rule): half a shot, or a tenth of it. 1.47 had a whole shot, or a quarter: the user's report of 1.63.6
-   * (PAR @ PSG, both sides short "within a shot" the same way) had the both-sides total well off the tracker's. Neither number can be
-   * moved to meet the other — a keeper's saves are the other side's shots on target less its goals in every draw, and average his own
-   * projection — so a side that doesn't agree is drawn on its own number, and the total is always the two sides added. */
-  const SOT_AGREE = mu => Math.max(0.5, 0.1 * mu);
+  /* (1.47) How near a side's goals and the other keeper's saves must come to the side's own shots on target for the combos to draw it from
+   * them: within a shot, or a quarter of it. (Review of 1.63.6, round 2: a tighter rule — half a shot, or a tenth — drew most sides on
+   * their own number, apart from their goals and the keeper's saves: "FUL 3 or fewer on target with Vicario 4+ saves" became possible.) */
+  const SOT_NEAR = mu => Math.max(1, 0.25 * mu);
   function sgpTeamVar(sim, who, key, kap) {
     const N = SGP_N;
     if (who === 'tot') {
@@ -23031,8 +23035,9 @@ Answer with the JSON object described by the response format.`;
       const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = a.v[i] + h.v[i]; tb[i] = (a.tb[i] + h.tb[i]) / 2; }
       // (1.63.6, the user's report — PAR @ PSG at 0-1, 36': "Total Shots On Target (both sides): Over 6.5 — simulated 74.3%, the tracker
       //  91.8%") the total is the two sides' own numbers added, draw by draw — each side drawn from its goals and the other keeper's saves
-      //  only where they agree with its own number (SOT_AGREE), else on that number. Review of 1.63.6: the total thinned or topped up alone
-      //  left draws with the total under a side's own count, and "a side's Over with the total's Under" priced high — never apart again.
+      //  where they come near its own number (SOT_NEAR) — topped up to it when they fall short —, else on that number. Review of 1.63.6:
+      //  the total thinned or topped up alone left draws with the total under a side's own count, and "a side's Over with the total's
+      //  Under" priced high — never apart again.
       return { v, tb, int: a.int && h.int, kd: a.kd || h.kd, at0: (a.at0 || 0) + (h.at0 || 0) };
     }
     if (who !== 'a' && who !== 'h') return null;
@@ -23054,13 +23059,17 @@ Answer with the JSON object described by the response format.`;
         for (let i = 0; i < N; i++) { more[i] = (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); m += more[i]; }
         // (1.47, the report after 1.46 — RMA @ ATH: "RMA Shots on Target (own line): Over 3.5 — simulated 51.4%, the tracker 73.5%": the
         //  side's goals and the other keeper's saves came to well under the reading's own shots on target for it, which the tracker and
-        //  the line price from. The structure only where the two agree — SOT_AGREE (1.47: within a shot, or a quarter of it; the review of
-        //  1.63.6: half a shot, or a tenth) —; else the side's own number. 1.63.6: the side's own number is its team_stats row, else a team
-        //  pick's projection — read before this now, so a reading with no row is held to the rule too; sm / mu: the two, kept for a look)
+        //  the line price from. The structure only where the two agree — SOT_NEAR, within a shot or a quarter of it —; else the side's
+        //  own number. 1.63.6: the side's own number is its team_stats row, else a team pick's projection — read before this now, so a
+        //  reading with no row is held to the rule too. Review of 1.63.6, round 2: a structure short of the side's own number (the user's
+        //  report, PAR @ PSG: both sides short the same way, the both-sides total well under the tracker's) is topped up to it by a count
+        //  of its own — the side's shots on target are still its goals and the keeper's saves and more, never fewer, and average its own
+        //  number; one over it keeps the structure as it is (a side can't have fewer on target than its goals and the saves made against
+        //  it). sm / mu: the two, kept for a look)
         m /= N;
-        if (mu == null || Math.abs(m - mu) <= SOT_AGREE(mu)) {
-          const v = new Float32Array(N), tb = new Float32Array(N);
-          for (let i = 0; i < N; i++) { v[i] = at0 + more[i]; tb[i] = sv.tb ? sv.tb[i] : 0.5; }
+        if (mu == null || Math.abs(m - mu) <= SOT_NEAR(mu)) {
+          const v = new Float32Array(N), tb = new Float32Array(N), up = mu != null && mu > m + 0.05 ? sgpPoisT(mu - m) : null, z = up ? sgpNormals(sim, `ts:${s}:${key}:up`) : null;
+          for (let i = 0; i < N; i++) { v[i] = at0 + more[i] + (up ? sgpPoisAt(up, z[i]) : 0); tb[i] = sv.tb ? sv.tb[i] : 0.5; }
           return { v, tb, int: true, kd: !!sv.kd, at0, sm: m, mu };
         }
       }
@@ -28245,6 +28254,11 @@ Answer with the JSON object described by the response format.`;
   /** (review of 1.63.6) Which side is which, kept with a soccer check that found no eleven ([[team id, key, name] away, home]) — so the
    *  games list's ask again reads Real's box (`/stats`) alone. */
   const lnSides = g => [[g.awayTeamId, g.awayTeam?.key || '', String(g.awayTeam?.name || '')], [g.homeTeamId, g.homeTeam?.key || '', String(g.homeTeam?.name || '')]];
+  /** (review of 1.63.6, round 2: a projected starter out of the matchday squad — in Real's players list, in neither the eleven nor the
+   *  bench — was named by the whole check and never by the ask again) Each side's names in Real's players list, kept with that check
+   *  (names only, LN_PL a side — as `sq` keeps them), so the ask again knows Real's squad without reading `/players` again. */
+  const LN_PL = 60;
+  const lnPlayers = (g, players) => [g.awayTeamId, g.homeTeamId].map(tid => [...new Set((players?.players || []).filter(pl => pl && String(pl.teamId) === String(tid)).map(pl => pname(pl)).filter(Boolean))].slice(0, LN_PL));
   const lnHard = items => (items || []).some(x => x.kind === 'out' || x.kind === 'bench');
   let lnBusy = false;
   /** (review) What every tab must agree on: when the game's list was last asked for, and that its one automatic reading was made —
@@ -28268,7 +28282,7 @@ Answer with the JSON object described by the response format.`;
       const gp = `/games/${g.id}/sport/${sport}`;
       const [players, stats] = await Promise.all([realGetRaw(`${gp}/players`).catch(() => null), sport === 'soccer' ? realGetRaw(`${gp}/stats`).catch(() => null) : Promise.resolve(null)]);
       if (cur.key !== key || !players || !Array.isArray(players.players)) return; // (Real didn't answer: asked again in 10 minutes)
-      const n1 = lnSnap({ game: g, players, stats }, sport), items = lnDiff(r.news0, n1, r), news = { at: now, items, ...(sport === 'soccer' && !Object.keys((n1 && n1.xi) || {}).length ? { noXi: true, tm: lnSides(g) } : {}) }; // (1.63.6: no eleven posted yet — the games list may ask Real's box again)
+      const n1 = lnSnap({ game: g, players, stats }, sport), items = lnDiff(r.news0, n1, r), news = { at: now, items, ...(sport === 'soccer' && !Object.keys((n1 && n1.xi) || {}).length ? { noXi: true, tm: lnSides(g), pl: lnPlayers(g, players) } : {}) }; // (1.63.6: no eleven posted yet — the games list may ask Real's box again)
       try { const sv1 = gvTry(pk); if (sv1.ok && sv1.v && +sv1.v.at === +r.at) patchSaved(pk, { news }); else if (sv1.ok && sv1.v) return; } catch { /* the tab keeps it */ } // (review: never onto a reading made since — it saw this news itself)
       const mine = cur.preds && cur.preds.pre; if (mine && +mine.at === +r.at) mine.news = news; if (cur.data && +cur.data.at === +r.at) cur.data.news = news;
       render();
@@ -28993,7 +29007,11 @@ Answer with the JSON object described by the response format.`;
             const stats = await realGetRaw(`${gp}/stats`).catch(() => null);
             if (!stats || !stats.gameBoxScore) return null; // (Real didn't answer: asked again in 10 minutes, counted)
             const g0 = { id: g.id, awayTeamId: tm[0][0], homeTeamId: tm[1][0], awayTeam: { key: tm[0][1], name: tm[0][2] || '' }, homeTeam: { key: tm[1][1], name: tm[1][2] || '' } };
-            const n1 = lnSnap({ game: g0, players: { players: [] }, stats }, g.sport); if (!Object.keys((n1 && n1.xi) || {}).length) return null; // (no eleven yet: as it was)
+            // (round 2: Real's players list as that check had it, names only — a player in it but in neither the eleven nor the bench is
+            //  named, as the whole check names him; no injury news from it — `n` 0: never "no longer listed out")
+            const pl = Array.isArray(r.news.pl) ? r.news.pl : [[], []], plist = [0, 1].flatMap(i => (Array.isArray(pl[i]) ? pl[i] : []).slice(0, LN_PL).filter(x => typeof x === 'string' && x).map((nm, j) => ({ id: `ln${i}-${j}`, teamId: tm[i][0], displayName: nm })));
+            const n1 = lnSnap({ game: g0, players: { players: plist }, stats }, g.sport); if (!n1 || !Object.keys(n1.xi || {}).length) return null; // (no eleven yet: as it was)
+            n1.n = 0;
             const was = Array.isArray(r.news.items) ? r.news.items : [], add = lnDiff(r.news0, n1, r).filter(y => !was.some(w => samePl(w.name, y.name)));
             const rank = { out: 0, bench: 1, back: 2, q: 3 }, items = [...was, ...add].sort((p, q) => (rank[p.kind] ?? 4) - (rank[q.kind] ?? 4) || (+q.lines || 0) - (+p.lines || 0)).slice(0, 8);
             return keep({ at: Date.now(), items, by: r.news.by || 'list' }, add);
@@ -29007,7 +29025,7 @@ Answer with the JSON object described by the response format.`;
           // (1.63.6, list 2: soccer's elevens come about an hour before kick-off — after the one check at 90 minutes. A soccer answer with no
           // eleven for either side keeps the news found so far (`noXi`) but leaves the game not done: asked again after LN_GAP, one game a
           // turn as before, until an answer has the elevens or the game is in its last ML_LATE)
-          const n1 = lnSnap({ game, players, stats }, g.sport), noXi = g.sport === 'soccer' && !Object.keys((n1 && n1.xi) || {}).length, items = lnDiff(r.news0, n1, r), news = { at: Date.now(), items, by: 'list', ...(noXi ? { noXi: true, tm: lnSides(game) } : {}) };
+          const n1 = lnSnap({ game, players, stats }, g.sport), noXi = g.sport === 'soccer' && !Object.keys((n1 && n1.xi) || {}).length, items = lnDiff(r.news0, n1, r), news = { at: Date.now(), items, by: 'list', ...(noXi ? { noXi: true, tm: lnSides(game), pl: lnPlayers(game, players) } : {}) };
           return keep(news, items);
         }
       }
