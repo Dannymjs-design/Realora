@@ -408,7 +408,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     back(); await M.mlTick(); const after = reads.slice();
     return { first: first.length, ml1: ml1 || null, soon: soon.length, again: again.length, items, ml2: !!ml2, after: after.length };
   })().catch(e => ({ err: String(e).slice(0, 200) }))).then(r => {
-    check('L2-07: a soccer list game checked at T-88 with no eleven posted is not marked done — and asked again 10+ minutes later, when the elevens are up: "Ann Ay" on the bench reaches the list (it was never asked again)', !!r && !r.err && r.first === 3 && r.ml1 === null && r.again === 3 && r.items.includes('bench:Ann Ay'), r);
+    check('L2-07: a soccer list game checked at T-88 with no eleven posted is not marked done — and asked again 10+ minutes later, when the elevens are up: "Ann Ay" on the bench reaches the list (it was never asked again)', !!r && !r.err && r.first === 3 && r.ml1 === null && r.again === 1 && r.items.includes('bench:Ann Ay'), r);
     check('…gently: never inside the 10 minutes, and once an answer has the elevens it is done (no more asks)', !!r && !r.err && r.soon === 0 && r.ml2 && r.after === 0, r);
   }));
 }
@@ -455,6 +455,139 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   check('L3-11: a finished match never opened ("Final · Blanch 3-1") — its Match Winner leg is marked in by the sets (it said "not followed live" for three hours)', !!r && !r.err && r.lo[0] && r.lo[0].done === 'won', r && (r.err || r.lo));
   check('…its Total Games leg, with no set scores kept, says it is settled by the review — and the combo waits for the review, never a "now" on its chance as read', !!r && !r.err && r.lo[1] && r.lo[1].rv === true && /settled by the review/.test(r.card) && /now: waits for the review of Blanch vs Kumstat/.test(r.card) && !/not followed live|now \d+%/.test(r.card), r && (r.err || { leg: r.lo[1], card: r.card }));
   check('…a tennis settlement keeps the sets with the final, and from them Total Games Over 15.5 (6-4 3-6 6-3 6-2: 36 games) is marked in', !!r && !r.err && r.final && r.final.ai && r.final.ai.awayScoreInfo.setScores.length === 4 && r.ln[1] && r.ln[1].done === 'won' && r.ln[0] && r.ln[0].done === 'won', r && (r.err || { final: r.final, ln: r.ln }));
+}
+
+// ===================================================================== review, round 1
+// R1-1 — "Next Goal · BVB" is no who-wins side: never a flip of "Rest of the Match Result · FCA" (both were keyed result|rest of the game)
+{
+  const S = L0(['flipCheck', 'whoSide', 'betOf', 'tagBets', 'cur', 'settings'], { settings: { minConf: 60 } });
+  const NM = { a: ['FCA', 'Augsburg', 'FC Augsburg'], h: ['BVB', 'Dortmund', 'Borussia Dortmund'] };
+  const r = S.err ? { err: S.err } : tryV(() => {
+    const old = { at: NOW - 1200e3, sport: 'soccer', names: NM, live: { away: 1, home: 1 }, pred: { team_picks: [{ market: 'Rest of the Match Result', pick: 'FCA', team: 'FCA', confidence: 72, reason: 'r', against: 'a' }], player_props: [] } };
+    S.tagBets(old.pred, NM, 'soccer');
+    const pred = { team_picks: [{ market: 'Next Goal', pick: 'BVB', team: 'BVB', confidence: 70, reason: 'r', against: 'a' }], player_props: [] };
+    S.flipCheck(pred, [{ slot: 'live', rec: old }], () => 55, NM, 'soccer');
+    const ws = q => S.whoSide({ market: q[0], pick: q[1], confidence: 70 }, false, NM, 'soccer');
+    return { flip: pred.team_picks[0].flip || null, next: [['Next Goal', 'BVB'], ['Who scores next?', 'FCA'], ['Next Goal (2nd half)', 'FCA'], ['Team to score next', 'FCA']].map(q => ws(q)), rest: ws(['Rest of the Match Result', 'FCA']), bet: S.betOf({ market: 'Next Goal', pick: 'BVB', team: 'BVB' }, false, false, NM, 'soccer') };
+  });
+  check('R1-1: "Next Goal · BVB" read after "Rest of the Match Result · FCA" is no flip of it (it was: "vs Rest of the Match Result: FCA") — who scores next has no who-wins side, its part of the game or not', !!r && !r.err && r.flip === null && r.next.every(x => x === null) && r.bet === null, r);
+  check('…"Rest of the Match Result · FCA" keeps its side (a guard)', !!r && !r.err && r.rest && r.rest.key === 'result|rest of the game' && r.rest.dir === 'a', r && (r.err || r.rest));
+}
+
+// R1-2 — the list's winner row from a final: a tennis spread with no unit may count games; a regulation-only question never from a final with overtime in it
+{
+  const S = L0(['multiWinDone', 'multiLegLive', 'cur', 'settings'], { settings: { minConf: 60 } });
+  const NM = { a: ['D. Blanch', 'Darwin Blanch', 'Blanch'], h: ['D. Kumstat', 'Dino Kumstat', 'Kumstat'] };
+  const wd = (sp, nm, m, p, sc) => (S.err ? S.err : tryV(() => { const t = { market: m, pick: p, confidence: 75 }; return S.multiWinDone({ sport: sp, names: nm, pred: { team_picks: [t] } }, { kind: 'row', t }, { st: 'final', sc }); }));
+  const ss = arr => arr.map(g => ({ games: g, tiebreak: null, isWinner: false }));
+  const leg = (m, p, A, H) => (S.err ? S.err : tryV(() => { const t = { market: m, pick: p, confidence: 80 }, rec = { sport: 'tennis', label: 'Blanch vs Kumstat', names: NM, settled: { final: { away: A.filter((x, i) => x > H[i]).length, home: H.filter((x, i) => x > A[i]).length, ai: { bestOf: 3, awayScoreInfo: { setScores: ss(A) }, homeScoreInfo: { setScores: ss(H) } } } }, pred: { team_picks: [t], player_props: [] } };
+    return S.multiLegLive({ gi: 0, t, alt: false, ref: 'T1', c: 80, isProp: false }, [{ key: 'tennis:5', id: 5, sport: 'tennis', rec, label: 'Blanch vs Kumstat', start: NOW - 5 * HR }]); }));
+  const t1 = [wd('tennis', NM, 'Spread', 'D. Blanch -3.5', [2, 0]), wd('tennis', NM, 'Handicap', 'D. Blanch -2.5', [2, 1]), leg('Spread', 'D. Blanch -3.5', [6, 6], [1, 0]), leg('Spread', 'D. Blanch +2.5', [4, 6, 2], [6, 3, 6])];
+  check('R1-2: a tennis "Spread · D. Blanch -3.5" won 6-1 6-0 is never marked lost by the sets (it was) — no unit in its words and a line past the sets to win: the review\'s, on the row and as a leg', t1[0] === null && t1[1] === null && t1[2] && t1[2].rv === true && !t1[2].done && t1[3] && t1[3].rv === true && !t1[3].done, t1);
+  const t2 = [wd('tennis', NM, 'Set Handicap', 'D. Blanch -1.5', [2, 1]), wd('tennis', NM, 'Handicap', 'D. Blanch +1.5', [1, 2]), wd('tennis', NM, 'Match Winner', 'D. Blanch', [2, 1])];
+  check('…a set handicap by its words, a line under the sets to win (+1.5) and the match winner still settled by the sets (a guard)', t2[0] === 'lost' && t2[1] === 'won' && t2[2] === 'won', t2);
+  const NH = { a: ['BOS', 'Boston', 'Bruins'], h: ['TOR', 'Toronto', 'Maple Leafs'] };
+  const t3 = [wd('nhl', NH, '3-Way Result (Regulation)', 'BOS', [3, 2]), wd('nhl', NH, '60 Minute Line', 'BOS', [3, 2]), wd('nhl', NH, 'Regulation Winner', 'BOS', [3, 2])];
+  check('R1-2: NHL "3-Way Result (Regulation)", "60 Minute Line", "Regulation Winner" · BOS on a 3-2 final (overtime or a shoot-out may be in it) — left to the review (it said won)', t3.every(x => x === null), t3);
+  const t4 = [wd('nhl', NH, '3-Way Result (Regulation)', 'BOS', [5, 2]), wd('nhl', NH, 'Moneyline', 'BOS', [3, 2]), wd('nhl', NH, 'Puck Line', 'BOS +1.5', [2, 3]), wd('soccer', NH, '3-Way Result', 'BOS', [2, 1])];
+  check('…won by two or more (no overtime ends so), a moneyline, a puck line and soccer\'s 3-way still settled from the final (a guard)', t4[0] === 'won' && t4[1] === 'won' && t4[2] === 'won' && t4[3] === 'won', t4);
+}
+
+// R1-3 — the combos: a both-sides shots-on-target total is its two sides added, draw by draw
+{
+  const S = L0(['sgpPrep', 'sgpSim', 'sgpVar', 'tagBets', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf'], { settings: { minConf: 60, learn: true, totalsHigh: false } });
+  const run = saves => (S.err ? { err: S.err } : tryV(() => {
+    const fx = require('./_sgp_fx')(S, 60), F = fx.FX.soccer();
+    F.team_picks = [{ market: 'Total Shots On Target (both sides)', pick: 'Over 6.5', team: 'game', counts: 'shots on target', projection: 9.6, confidence: 80, reason: 'r', against: 'a' }];
+    for (const p of F.proj) if (/Leno|Vicario/.test(p.player)) p.stats[0].value = String(saves);
+    const m = fx.moment(F, 0.6); fx.lend(S, m); S.tagBets(m.pred, m.rec.names, 'soccer');
+    const rec = { ...m.rec, sport: 'soccer', pred: m.pred, names: m.rec.names, at: 1, label: m.rec.label };
+    const prep = S.sgpPrep(rec, { recNow: rec, gameNow: m.game, data: { label: rec.label }, liveG: true }); prep.seed = 12345;
+    const sim = S.sgpSim(rec, prep), a = S.sgpVar(sim, 'ts:a:sot'), h = S.sgpVar(sim, 'ts:h:sot'), t = S.sgpVar(sim, 'ts:tot:sot');
+    if (!a || !h || !t) return { err: 'missing' };
+    let apart = 0, under = 0, ma = 0; const N = t.v.length;
+    for (let i = 0; i < N; i++) { if (Math.abs(t.v[i] - a.v[i] - h.v[i]) > 1e-6) apart++; if (t.v[i] < a.v[i] || t.v[i] < h.v[i]) under++; ma += a.v[i] - (a.at0 || 0); }
+    return { apart: apart / N, under: under / N, restA: Math.round((ma / N) * 100) / 100, muA: a.mu, smA: a.sm != null ? Math.round(a.sm * 100) / 100 : null };
+  }));
+  const r = [run(4.5), run(2.2)];
+  check('R1-3: "Total Shots On Target (both sides)" in the combos is the two sides\' own counts added in every draw — keepers\' saves over the sides\' numbers (4.5) and under them (2.2) (the total was thinned or topped up alone: draws with it under a side\'s own count, "a side\'s Over with the total\'s Under" inflated)', r.every(x => x && !x.err && x.apart === 0 && x.under === 0), r);
+  check('…each side built from its goals and the other keeper\'s saves is held to its own number (what is still to come within a tenth of it)', r.every(x => x && !x.err && (x.smA == null || Math.abs(x.restA - x.muA) < 0.1)), r);
+}
+
+// R1-4 — the list's late news asked again gently: Real's box alone, at most 3 times, never re-opening the whole check after the game page's own
+{
+  const P = (id, teamId, first, last) => ({ id, teamId, firstName: first, lastName: last, name: `${first} ${last}`, injuryStatus: '', position: 'F' });
+  const start = NOW + 70 * 60000, game = { id: 19, sport: 'soccer', status: 'Scheduled', dateTime: new Date(start).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'CLT', name: 'Charlotte' }, homeTeam: { key: 'NE', name: 'Revolution' }, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
+  const players = [P(11, 1, 'Ann', 'Ay'), P(21, 2, 'Bob', 'Bee')]; for (let i = 0; i < 11; i++) players.push(P(100 + i, 1, 'A', `Start${i}`), P(200 + i, 2, 'H', `Start${i}`));
+  const xi = t => Object.fromEntries(players.filter(p => p.teamId === t && /^Start/.test(p.lastName)).map((p, i) => [i + 1, { id: p.id, firstName: p.firstName, lastName: p.lastName, name: p.name }]));
+  const noXi = { gameBoxScore: { teamBoxScores: [] } }, withXi = { gameBoxScore: { teamBoxScores: [{ teamId: 1, lineup: xi(1), bench: [{ id: 11, firstName: 'Ann', lastName: 'Ay', name: 'Ann Ay' }] }, { teamId: 2, lineup: xi(2), bench: [] }] } };
+  let stats = noXi; const reads = [];
+  const f = async url => { const p = new URL(url).pathname; reads.push(p); await new Promise(r => setTimeout(r, 1)); return { status: 200, ok: true, headers: { get: () => null }, json: async () => (/\/players$/.test(p) ? { players } : /\/light$/.test(p) ? { game } : /\/stats$/.test(p) ? stats : {}) }; };
+  const A = L0(['lnSnap']), n0 = A.err ? null : tryV(() => A.lnSnap({ game, players: { players }, stats: noXi }, 'soccer'));
+  const prop = (player, line) => ({ player, market: 'Shots', pick: 'over', line, confidence: 75, reason: 'r', against: 'a', projection: line + 1, range_low: 0, range_high: line + 3 });
+  // (the game's own page checked it 15 minutes ago, in its last 75 minutes: no eleven posted — `noXi`, with which side is which)
+  const rec = { at: NOW - 5 * HR, ver: '1.63.5', kind: 'pre', sport: 'soccer', label: 'CLT @ NE', names: { a: ['CLT', 'Charlotte'], h: ['NE', 'Revolution'] }, frac: 1, fracRaw: 1, bar: 60, live: null, start: game.dateTime, news0: { ...(n0 || {}), at: NOW - 5 * HR },
+    news: { at: NOW - 15 * 60000, items: [], noXi: true, tm: [[1, 'CLT', 'Charlotte'], [2, 'NE', 'Revolution']] },
+    pred: { winner: { team: 'NE', win_probability: 60 }, projected_points: { away: 1.2, home: 1.6 }, team_picks: [], player_props: [prop('Ann Ay', 1.5), prop('Bob Bee', 1.5)], player_projections: [{ player: 'Ann Ay', team: 'CLT', stats: [{ stat: 'MIN', value: '85' }] }, { player: 'Bob Bee', team: 'NE', stats: [{ stat: 'MIN', value: '85' }] }] } };
+  const store = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:soccer:19': JSON.parse(JSON.stringify(rec)), multi: { v: 1, sets: [{ id: 'm2', made: NOW - 6 * HR, games: [{ key: 'soccer:19', sport: 'soccer', id: 19, label: 'CLT @ NE', start }], kind: 'props' }] } };
+  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+  const back = () => { const o = store.lnSt && store.lnSt['soccer:19']; if (o) o.ask = (+o.ask || 0) - 11 * 60000; };
+  P3.push((M.err ? Promise.resolve({ err: M.err }) : (async () => {
+    await M.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
+    Object.assign(M.cur, { key: 'nhl:999', sport: 'nhl', phase: 'idle' });
+    const rounds = [];
+    for (let i = 0; i < 5; i++) { await M.mlTick(); rounds.push(reads.slice()); reads.length = 0; back(); }
+    stats = withXi; await M.mlTick(); const late = reads.slice();
+    return { rounds: rounds.map(x => x.join(' ')), xr: store.lnSt?.['soccer:19']?.xr, late: late.length, noXi: !!store['pred:soccer:19'].news?.noXi };
+  })().catch(e => ({ err: String(e).slice(0, 200) }))).then(r => {
+    check('R1-4: a soccer list game whose own page found no eleven yet is asked again for Real\'s box alone — one GET (/stats), never /light and /players again (it re-opened the whole check: 3 GETs a round)', !!r && !r.err && r.rounds[0] === '/games/19/sport/soccer/stats', r);
+    check('…at most 3 times a game (held in lnSt): rounds 4 and 5 read nothing, nor does a later one when the elevens are up', !!r && !r.err && r.rounds.slice(0, 3).every(x => x === '/games/19/sport/soccer/stats') && r.rounds[3] === '' && r.rounds[4] === '' && r.xr === 3 && r.late === 0, r);
+  }));
+}
+
+// R1-5 — "again" questions: the score as it stands settles none of them; "90 mins" is the whole game, not a part
+{
+  const S = L0(['scoreDecided', 'gameWindow', 'cur', 'settings'], { settings: { minConf: 60 } });
+  const NM = { a: ['FCA', 'Augsburg', 'FC Augsburg'], h: ['BVB', 'Dortmund', 'Borussia Dortmund'] };
+  const gm = { id: 777, sport: 'soccer', status: 'inprogress', period: 2, periodName: '2nd Half', timeRemainingMinutes: 60, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1, awayTeamId: 8, homeTeamId: 10, awayTeam: { key: 'FCA' }, homeTeam: { key: 'BVB' } };
+  const r = S.err ? { err: S.err } : tryV(() => ({ btts: S.scoreDecided({ market: 'Both teams to score again', pick: 'Yes' }, 'Yes', gm, NM, 'soccer'), any: S.scoreDecided({ market: 'Any more goals', pick: 'Over 0.5', team: 'game' }, 'Over 0.5', gm, NM, 'soccer'), btts0: S.scoreDecided({ market: 'Both teams to score', pick: 'Yes' }, 'Yes', gm, NM, 'soccer'),
+    w: ['fca to score again (90 mins) no', 'fca to score again (90 minutes) yes', 'fca to score again in the first 10 minutes yes'].map(x => (S.gameWindow(x, 'soccer', { live: { away: 1, home: 1 } }, 0.45) || {}).what || null) }));
+  check('R1-5: "Both teams to score again · Yes" read at 1-1 is not won by the score already there (it was) — nor "Any more goals · Over 0.5"', !!r && !r.err && r.btts === null && r.any === null, r);
+  check('…a plain "Both teams to score · Yes" at 1-1 still won (a guard)', !!r && !r.err && r.btts0 === 'won', r);
+  check('R1-5: "to score again (90 mins)" / "(90 minutes)" count from the reading — the whole of the game in its words is no part of it (it fell back to the whole game\'s count); a first-10-minutes part keeps its own window (a guard)', !!r && !r.err && r.w[0] === 'rest of the game' && r.w[1] === 'rest of the game' && r.w[2] !== 'rest of the game', r && (r.err || r.w));
+}
+
+// R1-7 — a fight's or golf's leg, not followed live, says the review settles it (only tennis's score can)
+{
+  const S = L0(['multiLegLive', 'multiLegHtml', 'cur', 'view', 'settings'], { settings: { minConf: 60 } });
+  const r = S.err ? { err: S.err } : tryV(() => {
+    const NM = { a: ['J. Jones', 'Jon Jones'], h: ['S. Miocic', 'Stipe Miocic'] }, t = { market: 'Fight Winner', pick: 'J. Jones', team: 'J. Jones', confidence: 80, reason: 'r', against: 'a' };
+    const rec = { sport: 'ufc', kind: 'pre', at: NOW - 3 * HR, label: 'Jones vs Miocic', names: NM, pred: { team_picks: [t], player_props: [], winner: { team: 'J. Jones', win_probability: 80 } } };
+    const games = [{ key: 'ufc:4', id: 4, sport: 'ufc', rec, label: 'Jones vs Miocic', start: NOW - 20 * 60000 }], l = { gi: 0, t, alt: false, ref: 'T1', c: 80, isProp: false };
+    return { lv: S.multiLegLive(l, games), h: plain(S.multiLegHtml(l, games, 0)) };
+  });
+  check('R1-7: a UFC leg past its start says "not followed live — settled by the review" (it said "marked once the score settles it": no score settles a fight here)', !!r && !r.err && r.lv && r.lv.nf === true && /not followed live — settled by the review/.test(r.h) && !/score settles/.test(r.h), r);
+}
+
+// R1-8 — the board's memory in storage: at most LS_PER (400) keys a game in all, however many lines each question has shown
+{
+  const st = { lbseen: {} }, S = L0(['lbSeenOf', 'lsPersist', '~lsDirty'], st);
+  const r = S.err ? { err: S.err } : tryV(() => {
+    const m = S.lbSeenOf('nba:1');
+    for (let q = 0; q < 400; q++) m.set(`T|q${q}`, Array.from({ length: 8 }, (_, j) => `T|q${q}|over|${j}.5`).join('\n'));
+    S.lsDirty.add('nba:1'); S.lsPersist();
+    const Q = st.lbseen['nba:1'].q, vals = Object.values(Q);
+    return { qs: vals.length, keys: vals.reduce((t, v) => t + String(v).split('\n').length, 0), newest: vals.every((v, i) => String(v).split('\n').pop() === `T|q${i}|over|7.5`) };
+  });
+  check('R1-8: 400 questions of 8 lines each — the game\'s stored memory holds 400 keys in all, each question its newest (it held 3,200)', !!r && !r.err && r.qs === 400 && r.keys <= 400 && r.newest, r);
+}
+
+// R1-9 — the games list: an old background "live" read is no word on the game — never LIVE past its likely end
+{
+  const S = L0(['multiNow', 'cur'], { bgLive: { 'nhl:31': { at: NOW - 4 * HR, st: 'live', sc: [2, 1], pn: '2nd' }, 'nhl:32': { at: NOW - 5 * 60000, st: 'live', sc: [1, 0], pn: '1st' }, 'nhl:33': { at: NOW - 40 * 60000, st: 'live', sc: [3, 3], pn: '3rd' } } });
+  const r = S.err ? { err: S.err } : tryV(() => [S.multiNow({ key: 'nhl:31', id: 31, sport: 'nhl', start: NOW - 5 * HR }, {}), S.multiNow({ key: 'nhl:32', id: 32, sport: 'nhl', start: NOW - 30 * 60000 }, {}), S.multiNow({ key: 'nhl:33', id: 33, sport: 'nhl', start: NOW - 90 * 60000 }, {})].map(x => x && x.st));
+  check('R1-9: a background "live" read 4 hours old, the game 5 hours past its start — not LIVE (it was, with no age limit)', Array.isArray(r) && r[0] !== 'live', r);
+  check('…a fresh one is live, and one 40 minutes old while the game may still be on stays live (saying when it was read — a guard)', Array.isArray(r) && r[1] === 'live' && r[2] === 'live', r);
 }
 
 Promise.all(P3).then(() => {
