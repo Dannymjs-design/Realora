@@ -553,7 +553,9 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   S.fillAlts(q1, 'nba', 'BOS @ DAL', 60, 1);
   check('no whole-game safer line for a quarter written as "Q1" (in the market or the pick)', q1.team_picks.every(t => !t.alt_pick), q1.team_picks.map(t => t.alt_pick || '-'));
   S.cur.livePeriods = [1, 2, 3, 4].map(i => ({ label: String(i), awayTeamScore: i % 2, homeTeamScore: 0 })).concat([{ label: '5', awayTeamScore: 1, homeTeamScore: null }, { label: 'H', awayTeamScore: 6, homeTeamScore: 7 }, { label: 'E', awayTeamScore: 1, homeTeamScore: 0 }]);
-  check('baseball: the first five innings add up innings only (not the H / E rows), an unplayed half counting 0', JSON.stringify(S.scoreAt(5 / 9, 'mlb', { sport: 'mlb' })) === '[3,0]', S.scoreAt(5 / 9, 'mlb', { sport: 'mlb' }));
+  { const gWas = S.cur.game; S.cur.game = { ...gWas, awayTeamScore: 3, homeTeamScore: 0 }; // (1.63.15: the score the rows hold — rows short of the score now say nothing of a part since: rowsBehind)
+    check('baseball: the first five innings add up innings only (not the H / E rows), an unplayed half counting 0', JSON.stringify(S.scoreAt(5 / 9, 'mlb', { sport: 'mlb' })) === '[3,0]', S.scoreAt(5 / 9, 'mlb', { sport: 'mlb' }));
+    S.cur.game = gWas; }
   check('the rows and the watch list use one cut-off: a main line at 44% is "unlikely", at 46% "a coin flip"', /main line Over 1\.5 is unlikely \(44%\)/.test(text(S.propRow(flipRow))) && /main line Over 1\.5 is a coin flip \(46%\)/.test(text(S.propRow(flipRow2))));
   done();
 })().catch(e => { console.log('WRONG crashed: ' + (e && e.stack || e)); process.exitCode = 1; });
