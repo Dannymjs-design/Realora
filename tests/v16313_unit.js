@@ -53,5 +53,36 @@ part('an in-game soccer reading keeps the chances created at its moment', () => 
   const src = fs.readFileSync(FILE, 'utf8');
   check('4: run() saves xg0 with an in-game soccer reading (what the game shows after is counted from there)', /if \(liveG && sport === 'soccer'\) \{ const xgOf = id => teamStatValue\(data\.stats\?\.gameBoxScore\?\.teamBoxScores, id, \[\['xG'\]\]\)[^\n]*recNow\.xg0 = \[\+x0a, \+x0h\]/.test(src));
 });
+// The review of 1.63.13 — each finding with a check that fails on the build before its fix.
+const track = (rec, g, tb) => { Object.assign(X.cur, { data: rec, preds: { pre: null, live: rec }, game: g, sport: 'soccer', key: 'soccer:7', liveTeamBox: tb }); const L = (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0) + 1.5, st = X.trackPick({ market: 'Total Goals', pick: `Over ${L}`, team: 'game', counts: 'score', confidence: 60, reason: '' }, false, rec, g, null); return st && st.nums ? +(+st.nums.more).toFixed(4) : null; };
+part('review: the saved reading carries xg0, and only from a box with xG', () => {
+  const src = fs.readFileSync(FILE, 'utf8');
+  check('5a: the reading saved (not only run()\'s working copy) keeps the chances at its moment', /reds: reds0, \.\.\.\(recNow\.xg0 \? \{ xg0: recNow\.xg0 \} : \{\}\)/.test(src));
+  check('5b: a box with goals and no xG yet saves no xg0 (the whole game\'s chances would later count as "since")', /recNow\.xg0 = \[\+x0a, \+x0h\]/.test(src) && /x0a != null && x0h != null && \(\+x0a \+ \+x0h > 0 \|\| /.test(src));
+});
+part('review: nothing is learnt where nothing has been played since', () => {
+  const r = F.moment(F.FX.soccer(), 33 / 90); F.lend(X, r); const rec = { ...r.rec, at: 1700000000000, kind: 'live', xg0: [0.4, 1.2] };
+  const a = track(rec, r.game, xgBox(r.tb, 0.4, 1.2)), b = track(rec, r.game, xgBox(r.tb, 2.4, 3.9));
+  check('5c: at the reading\'s own moment a box read later (more xG) changes nothing (it raised the rest)', a != null && a === b, { a, b });
+  const m = F.moment(F.FX.soccer(), 18 / 90); F.lend(X, m); const g = { ...m.game, madeUp: true, awayTeamScore: rec.live.away, homeTeamScore: rec.live.home + 1 };
+  const c = track(rec, g, xgBox(m.tb, 0.45, 1.3)), d = track(rec, g, xgBox(m.tb, 2.5, 3.9));
+  check('5d: a made-up later game (Wait for the drop\'s) learns nothing from today\'s box', c != null && c === d, { c, d });
+});
+part('review: xG under what it was then, and an in-game reading of the first minutes', () => {
+  const r = F.moment(F.FX.soccer(), 33 / 90), rec = { ...r.rec, at: 1700000000000, kind: 'live', xg0: [0.9, 1.6] };
+  const m = F.moment(F.FX.soccer(), 18 / 90); F.lend(X, m); const g = { ...m.game, awayTeamScore: rec.live.away + 1, homeTeamScore: rec.live.home };
+  const low = track(rec, g, xgBox(m.tb, 0.3, 0.5)), none = track({ ...rec, xg0: undefined }, g, xgBox(m.tb, 0.3, 0.5));
+  check('5e: xG now under xG then (a box of another moment) — the goals alone, as with no xG at all (it read as "no chances")', low != null && low === none, { low, none });
+  const r2 = F.moment(F.FX.soccer(), 88.5 / 90), e0 = { ...r2.rec, at: 1700000000000, kind: 'live' };
+  const m2 = F.moment(F.FX.soccer(), 60 / 90); F.lend(X, m2); const g2 = { ...m2.game, awayTeamScore: e0.live.away, homeTeamScore: e0.live.home };
+  const withX0 = track({ ...e0, xg0: [0.8, 0.8] }, g2, xgBox(m2.tb, 0.9, 0.9)), noX0 = track({ ...e0, xg0: [0, 0] }, g2, xgBox(m2.tb, 0.9, 0.9));
+  check('5f: an in-game reading made in the first minutes counts the chances from its own moment (its xg0), not from kick-off', withX0 != null && noX0 != null && withX0 < noX0, { withX0, noX0 });
+});
+
+part('review: the briefing names a rate moved by goals alone', () => {
+  const src = fs.readFileSync(FILE, 'utf8');
+  check('5g: with no xG in the box, Claude is told the goals so far moved the rate (it was a change with no words)', /× the goals so far against what was expected by now \(no xG in the box/.test(src));
+});
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exitCode = bad ? 1 : 0;
