@@ -120,7 +120,7 @@ part('the scalp plan', () => {
   check('in play at 1-0 (14\'): the next goal is due after now', !!p1 && !p1.none && p1.min > 14 && p1.min <= 90, p1);
   Object.assign(X.cur, { game: soccerAt(89, 0, 0) });
   const pz = X.scalpPlan(u, rec, true);
-  check('at 89\' with little left to come: no goal expected — said plainly', !!pz && pz.none && /no more goals are expected/.test(X.planTxt(pz, 'soccer', true)), pz);
+  check('at 89\' with little left to come: no goal expected — nothing is said (1.63.12, the user: "if it does expect that then it doesnt say anything")', !!pz && pz.none && X.planTxt(pz, 'soccer', true) === '', pz);
   const hk = X.planTxt({ min: 24, P: 2, L: 7.5, c: 88, pk: 'Under 7.5' }, 'nhl', false);
   check('hockey says the minute and the period', /about 24 minutes in \(the 2nd period\)/.test(hk) && /Under 7\.5 is 88%/.test(hk), hk);
   check('no price, no odds in the plan', !/odds|price|\$|value/i.test(plain(X.planTxt(p0, 'soccer', false)).replace(/no price, no odds/i, '')), X.planTxt(p0, 'soccer', false));
