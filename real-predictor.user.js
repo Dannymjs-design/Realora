@@ -21970,7 +21970,7 @@ Answer with the JSON object described by the response format.`;
       const rl = (cur.preds && latestRec(cur.preds)) || r, st = liveOf({ market: 'Total', pick: `Under ${Math.floor(2 * Math.max(T0, now) + 20) + 0.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rl);
       if (st && st.done && st.txt) return `<div class="gtot">${head}<b>${now}</b> so far · <span class="dim">${esc(st.txt)}</span></div>`; // (1.63.1: in the NHL's overtime or shoot-out, level — "one more goal decides it, 5 in all", never a bare "4 so far · projected 4.1")
       if (!st || !st.nums || st.done) return `<div class="gtot">${head}<b>${now}</b> so far · projected ${pj1(T0)}</div>`;
-      const lad = lines ? ladTot(r) : null; if (lad) return lad.html; // (1.63.5: in play the lines, never "on track for" — ladTot)
+      const lad = lines ? ladTot(r) : null; if (lad) return lad.html; // (1.63.5: in play the lines — ladTot; 1.63.10: its head says where the game is on track for, beside the time left)
       return `<div class="gtot">${head}<b>${now}</b> so far${ladLeft(st.nums, { have: +st.nums.have, more: +st.nums.more, kind: 'count' })}</div>`;
     } catch { return ''; }
   }
@@ -22006,9 +22006,9 @@ Answer with the JSON object described by the response format.`;
   const ladPct = st => (st && !st.done && Number.isFinite(st.p) ? lcAdj(Math.round(Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, st.p)) * 100)) : null);
   /** "11:56" — the time left without tenths. */
   const clockWhole = s => { const x = Math.max(0, Math.floor(+s || 0)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
-  /** The time left on a tile's head, ticking as the cards' clock does (tickLive) — whole seconds; the clock alone (no projection under it:
-   *  its data-h / -m are 0, so a margin's numbers never ride on a count's ticker). */
-  /* 1.63.9 — the live number beside the time left (the user, Dec 13 2026: "on these tiles can the live projection be inputed next to the
+  /** The time left on a tile's head, ticking as the cards' clock does (tickLive) — whole seconds; with `on` (1.63.10) the number it is on
+   *  track for in the same span (data-h / -m / -k / -w its own), else the clock alone (data-h / -m 0). */
+  /* 1.63.10 — the live number beside the time left (the user, Dec 13 2026: "on these tiles can the live projection be inputed next to the
    * time left? for all sport tiles"): the Total tile's head and the Spread tile's say where the game is on track to end — what it has plus
    * what is still to come at the reading's rate over the time left (1.51's words: "on track for", never "projected") — and the ticker runs
    * it with the clock (`.lp` in the same `.lt`). `on`: { have, more, kind, who } (a margin from the head's own side); none → the clock alone. */
@@ -22125,7 +22125,7 @@ Answer with the JSON object described by the response format.`;
     const none = rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`;
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
-    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S })}</div>`; // (1.63.9: on track for — the head's own side's margin)
+    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S })}</div>`; // (1.63.10: on track for — the head's own side's margin)
     return { html: `<div class="ldr">${head}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** (1.63.3) A tennis total on a tile says what it counts: "Over 3.5 sets", "Under 38.5 games" — never a bare "Over 3.5". */

@@ -159,7 +159,7 @@ const El = (cls, kids = [], text = '') => { const e = { cls: cls ? cls.split(' '
 }
 
 {
-  // 1.63.9 — the live number beside the time left on the Total and Spread tiles (the user: "can the live projection be inputed next to the time left?")
+  // 1.63.10 — the live number beside the time left on the Total and Spread tiles (the user: "can the live projection be inputed next to the time left?")
   const S = L0(['ladLeft'], {});
   const r = S.err ? S : tryV(() => ({
     m: S.ladLeft({ secs: 600, tot: 2880, ticks: 1 }, { have: 6, more: 2.4, kind: 'margin', who: 'BOS' }),
