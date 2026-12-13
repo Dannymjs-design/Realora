@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.11
+// @version      1.63.12
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -3540,7 +3540,7 @@
       } catch (e) { note('A reading section crashed', `SHOTS, XG & XA BY PLAYER: ${errLine(e)}`); }
 
       // ---- goals: when they come and how (scorers' minutes from each recent match; play tags where Real gives them)
-      const GW = [];
+      const GW = [], GT = [0, 0, 0, 0, 0, 0]; let GTn = 0; // (1.63.12: both sides' goal minutes by quarter-hour — the reading keeps them, `gt`, for when the next goal is due)
       for (const tid of d.teamIds) {
         const gs = G[tid].filter(g => g.full?.metadata?.scorers?.goals);
         if (gs.length < 2) continue;
@@ -3554,10 +3554,11 @@
           if (mf != null) firstFor.push(mf); if (ma != null) firstAg.push(ma);
           if (mf != null && (ma == null || mf < ma)) { scoredFirst++; if (g.us > g.them) sfW++; } else if (ma != null) { concFirst++; if (g.us > g.them) cfW++; else if (g.us === g.them) cfD++; }
         }
-        const n = gs.length;
+        const n = gs.length; for (let k = 0; k < 6; k++) GT[k] += bf[k] + ba[k]; GTn += n;
         GW.push(`${tk(tid)} (last ${n}): scored ${tf}, conceded ${ta} · by quarter-hour ${bins.map((b, k) => `${b}' ${bf[k]}–${ba[k]}`).join(', ')} (for–against) · first halves ${h1f}–${h1a}, second halves ${tf - h1f}–${ta - h1a} · from the 76th minute on ${lateF}–${lateA}`
           + `\n  first goal of the match: ${tk(tid)} got it in ${scoredFirst}/${n}${scoredFirst ? ` (won ${sfW} of those)` : ''}, conceded it in ${concFirst}/${n}${concFirst ? ` (still won ${cfW}, drew ${cfD})` : ''}, ${n - scoredFirst - concFirst} goalless · its own first goal comes around ${firstFor.length ? Math.round(avg(firstFor)) + "'" : '-'}, the first it concedes around ${firstAg.length ? Math.round(avg(firstAg)) + "'" : '-'}`);
       }
+      if (GTn) d.gt = { b: GT, n: GTn };
       if (GW.length) L.push(`\n# GOALS: WHEN THEY COME (soccer, from the scorers' minutes of each recent match — use for 1st-half and 2nd-half markets, first goal, late goals, and how a side reacts to going behind)\n` + GW.join('\n'));
 
       // ---- discipline: cards for and against, sendings-off, and tonight's referee
@@ -14371,7 +14372,7 @@ Answer with the JSON object described by the response format.`;
     .tile .v { font-weight: 650; font-size: 14px; margin-top: 2px; letter-spacing: -.01em; } .tile .gtot, .pjr { font-size: 10.5px; font-weight: 450; color: var(--mute); } .tile .gtot { margin-top: 3px; line-height: 1.3; } .tile .ts { font-size: 10.5px; font-weight: 450; color: var(--mute); margin-top: 1px; } .tile .tpj { font-size: 10.5px; font-weight: 450; color: var(--mute); margin-top: 2px; line-height: 1.3; font-variant-numeric: tabular-nums; } .tile .tpj .lp { font-weight: 650; }
     .tile .bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--line2); } .tile .bar i { display: block; height: 100%; background: currentColor; opacity: .85; }
     /* (1.63.5) the Spread and Total tiles in play: their lines and chances now, side by side under the Winner tile */
-    .headline:has(>.lad){grid-template-columns:1fr 1fr}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf .ll{color:var(--ga)}.ldr .lw,.ldr .lmine{clear:both;font-size:10.5px;color:var(--mute)}.ldr .lmine{margin-top:3px;color:var(--dim)}
+    .headline:has(>.lad){grid-template-columns:1fr 1fr}.headline:has(>.lad)>.tile:first-child:not(.lad){grid-column:1/-1}.ldr{margin-top:3px;font-size:12px;font-weight:450;line-height:1.3;font-variant-numeric:tabular-nums}.ldr .lhd{margin:0 0 3px}.ldr b,.ldr .ll{font-weight:650;color:var(--txt)}.ldr .lr{padding:2px 0}.ldr .ldrop{margin-top:3px;padding:2px 5px;border-left:3px solid var(--mid);background:color-mix(in srgb,var(--mid) 8%,transparent)}.ldr .lr+.lr{border-top:1px solid var(--line2)}.ldr .lr>span[class^="g-"]{font-weight:650;float:right}.ldr .sf .ll{color:var(--ga)}.ldr .lw,.ldr .lmine{clear:both;font-size:10.5px;color:var(--mute)}.ldr .lmine{margin-top:3px;color:var(--dim)}
     /* tabs */
     .tabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 10px; padding: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
     .tabs button { flex: 1 0 auto; background: none; color: var(--dim); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer; white-space: nowrap; }
@@ -21292,51 +21293,123 @@ Answer with the JSON object described by the response format.`;
    * reading's rate — the time by which one is more likely than not, from the tracker's own goals still to come at the score as it stands —
    * and, right after one then, the nearest under line at the totals bar and past its likely range. By the reading's numbers only: no
    * price, no odds — the line a market lists then is yours to compare. → { min, P, L, c, txt } | { none } | null. */
-  const PLAN_SPORTS = { soccer: 90, nhl: 60 };
+  const PLAN_SPORTS = { soccer: 90, nhl: 60, mlb: 9, ncaabb: 9 }; // (1.63.12: baseball too — the next run, by innings)
   const planOk = (t, rec) => { const sp = rec?.sport || cur.sport, sd = t && !t.player ? totSide(t, !!t.promoted) : null; return !!PLAN_SPORTS[sp] && !!sd && !sd.over && totRow(t, !!t.promoted) && !countsOf(t) && !PART_MARKET.test(String(t.market || '').toLowerCase()) && !teamOf(t, namesOf(rec)); };
   const planMemo = new Map();
+  /* 1.63.12 — when the next goal is due, made plainer and steadier (the user, Dec 13 2026: "for the wait for the drop for soccer … it says
+   * expected goal at this minute then keeps going up i want it to keep that minute and if still no goal then next estimate , it could be
+   * wrong and be a 0-0 game too which if it does expect that then it doesnt say anything . the expected minute goals are also using heavily
+   * calculated data and readings including avg goal minutes , relate this to other sports too . i think wait for drop should also be built
+   * in the tiles as well").
+   *  • The minute holds (`planhold`, per game, in storage a day): once named it stays until the game reaches it — then, with no goal, the
+   *    next one is worked out from there ("67' passed with no goal — the next is due around 81'"); a goal starts afresh.
+   *  • No goal more likely than not before the end, by the reading's numbers: nothing is said (the strip and the tile keep quiet).
+   *  • Soccer's minute follows when these two sides' goals come (`gt`: both sides' recent matches' goal minutes by quarter-hour, saved
+   *    with the reading from GOALS: WHEN THEY COME's own counting), shrunk to the league-wide curve (goalCurve, PLAN_K goals' weight),
+   *    with each half's added time as estimated (socAddOf) — the goals still to come are the reading's (the tracker's), only WHEN they
+   *    come is shaped by the minutes. Hockey: by the clock, as before. Baseball (1.63.12): the next run, by innings, from the tracker's
+   *    runs still to come. Basketball and football score all the time: no next score to wait for.
+   *  By the reading's numbers only: no price, no odds. → { min, P, L, c, pk, same, txt, was, unit } | { none } | null. */
+  const PLAN_K = 30, PLAN_HOLD = 'planhold', PLAN_HOLD_LIFE = 864e5, PLAN_HOLD_GAMES = 20;
+  const planUnit = sp => (/^(mlb|ncaabb)$/.test(sp) ? 'run' : 'goal');
+  /** Soccer's share of a match's goals in each quarter-hour for this game: the sides' own (rec.gt), shrunk to goalCurve's. */
+  function planShares(rec) {
+    const prior = [0, 1, 2, 3, 4, 5].map(k => goalCurve((k + 1) / 6) - goalCurve(k / 6)), g = rec?.gt;
+    const b = g && Array.isArray(g.b) && g.b.length === 6 && g.b.every(x => Number.isFinite(+x) && +x >= 0) ? g.b.map(Number) : null, S = b ? b.reduce((x, y) => x + y, 0) : 0;
+    return prior.map((p, k) => (b && S > 0 ? (b[k] + PLAN_K * p) / (S + PLAN_K) : p));
+  }
+  /** Soccer's timeline (play minutes, each half's added time in): bin edges, the position now, the end. g: a game (Real's clock). */
+  function planLine(g, rec) {
+    const per = +g.period || 1, i = per >= 2 ? 1 : 0, mm = +g.timeRemainingMinutes || 0, ss = +g.timeRemainingSeconds || 0, endM = i ? 90 : 45;
+    let m = mm + ss / 60; if (i === 1 && m < 45) m += 45;
+    const inAdd = mm >= endM, add = inAdd ? Math.min(30, ss) : 0;
+    let A1 = 0, A2 = socAddOf(g, 1, i ? m : 45);
+    if (i === 0) { A1 = socAddOf(g, 0, m); if (inAdd) A1 = Math.max(A1, add + SOC_LAST); }
+    else if (inAdd) A2 = Math.max(A2, add + SOC_LAST);
+    const e = [0, 15, 30, 45 + A1, 60 + A1, 75 + A1, 90 + A1 + A2], pos = i === 0 ? (socBreak(g) ? 45 + A1 : inAdd ? 45 + add : m) : (inAdd ? 90 + A1 + add : m + A1);
+    const sh = planShares(rec), C = x => { let c = 0; for (let k = 0; k < 6; k++) { const lo = e[k], hi = e[k + 1]; if (x >= hi) c += sh[k]; else { if (x > lo) c += sh[k] * (x - lo) / (hi - lo); break; } } return c; };
+    const inv = y => { let c = 0; for (let k = 0; k < 6; k++) { if (c + sh[k] >= y) return e[k] + (e[k + 1] - e[k]) * (sh[k] > 0 ? (y - c) / sh[k] : 0); c += sh[k]; } return e[6]; };
+    return { e, pos, A1, A2, C, inv, end: e[6], i };
+  }
+  /** A soccer position on the timeline → its half and Real's clock minute (45+2 → { h: 1, m: 47 }), and the words ("45'+2", "67'"). */
+  const planMin = (L, u) => (L.i === 0 && u <= 45 + L.A1 + 1e-9 ? { h: 1, m: Math.max(1, Math.round(u)) } : { h: 2, m: Math.max(46, Math.round(u - L.A1)) });
+  const planMinTxt = q => (q.h === 1 ? (q.m <= 45 ? `${q.m}'` : `45'+${q.m - 45}`) : q.m <= 90 ? `${q.m}'` : `90'+${q.m - 90}`);
+  const planOrd = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
+  // ---- the minute that holds
+  let planHoldMem = null, planHoldAt = 0;
+  const planHoldRead = () => { let v = null; try { v = gv(PLAN_HOLD, null); } catch { v = null; } return v && typeof v === 'object' && !Array.isArray(v) ? v : null; };
+  const planHoldLoad = () => { if (!planHoldMem || Date.now() - planHoldAt > 15000) { planHoldMem = planHoldRead() || planHoldMem || {}; planHoldAt = Date.now(); } return planHoldMem; }; // (review of 1.63.12: read again every 15 s — another tab's minute for the same game is taken, not set twice)
+  function planHoldPut(k, v) {
+    const M = planHoldRead() || planHoldMem || {}, now = Date.now(); planHoldMem = M; planHoldAt = now; if (v) M[k] = { ...v, at: now }; else delete M[k]; // (review of 1.63.12: merged into what storage holds now — another tab's holds for other games are kept)
+    for (const j of Object.keys(M)) if (!(now - (+M[j]?.at || 0) < PLAN_HOLD_LIFE)) delete M[j];
+    for (const j of Object.keys(M).sort((x, y) => (+M[y].at || 0) - (+M[x].at || 0)).slice(PLAN_HOLD_GAMES)) delete M[j];
+    try { gs(PLAN_HOLD, M); } catch { /* kept in this tab */ }
+  }
+  /** Has the game reached a held due point? (soccer: its half and clock minute; the others: the share of the game played) */
+  const planReached = (h, g, sp, f0) => { if (!h) return true; if (sp === 'soccer') { const per = +g.period || 1, hh = per >= 2 ? 2 : 1; if (hh === 1 && h.h === 1 && socBreak(g)) return true; /* (review of 1.63.12: the break — a 1st half's added minute never stays named through it) */ if (hh !== h.h) return hh > h.h; return socMinute(g) >= h.m; } if (Number.isFinite(+h.n) && +h.n > 0) return +g.period > +h.n; /* (review of 1.63.12: baseball — an inning is passed once the next one starts, never at its own start) */ return 1 - f0 >= +h.x - 1e-6; };
   function scalpPlan(t, rec, live) {
     if (!planOk(t, rec)) return null;
-    const sp = rec?.sport || cur.sport, regMin = PLAN_SPORTS[sp], sd = totSide(t, !!t.promoted), TB = totBar() / 100;
-    const g0 = live && cur.game ? cur.game : momentGame(rec, cur.game), a0 = +g0.awayTeamScore || 0, h0 = +g0.homeTeamScore || 0;
+    const sp = rec?.sport || cur.sport, regMin = PLAN_SPORTS[sp], sd = totSide(t, !!t.promoted), TB = totBar() / 100, unit = planUnit(sp);
+    const g0 = live && cur.game ? cur.game : momentGame(rec, cur.game), a0 = +g0.awayTeamScore || 0, h0 = +g0.homeTeamScore || 0, sc = `${a0}-${h0}`;
     let f0 = 1; try { f0 = live && cur.game ? fracLeftRaw(cur.game, sp) : 1; } catch { f0 = 1; }
     if (!(f0 > 0.02)) return null;
-    const key = [rec?.at, t.market, t.pick, t.promoted ? t.alt_pick : '', a0, h0, Math.round(f0 * 200), totBar(), rangeRule() ? 1 : 0].join('|');
+    if (live && cur.game && +g0.period > (REG_PERIODS[sp] || 99)) return null; // (review of 1.63.12: overtime, extra innings, extra time — no due point inside regulation is left to name)
+    const hk = live && cur.key ? cur.key : null; let held = hk ? planHoldLoad()[hk] || null : null;
+    if (held && held.sc !== sc) held = null; // (a goal came: afresh)
+    let was = null; if (held && planReached(held, g0, sp, f0)) { was = held.txt; held = null; } // (reached with no goal: the next from here)
+    const key = [rec?.at, t.market, t.pick, t.promoted ? t.alt_pick : '', a0, h0, Math.round(f0 * 200), totBar(), rangeRule() ? 1 : 0, held ? held.txt : '', live ? socMinute(g0) | 0 : 0, hk || '', live ? 1 : 0, rec?.gt && Array.isArray(rec.gt.b) ? rec.gt.b.join(',') : '', live && sp === 'soccer' && socBreak(g0) ? 'brk' : '', live ? +g0.period || 0 : ''].join('|'); // (review of 1.63.12: the game, live or not and the sides' goal minutes — two games read in one moment never share a plan)
     if (planMemo.has(key)) return planMemo.get(key);
     const base = { ...t, promoted: false, alt_pick: '', alt_line: '', alt_confidence: 0 }; for (const k of ['bet', 'alt_bet', 'live0', 'alt_live0', 'cut', 'alt_cut']) delete base[k];
     const src = t.promoted ? t.alt_pick : t.pick, lineAt = L => { const c = carryAt({ pick: src }, false, L); return c && c.pick ? { ...base, pick: c.pick } : null; };
-    const gAt = (f, da, dh) => ({ ...g0, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, kickoff: false, fracKnown: Math.max(0.0005, f), period: Math.min(REG_PERIODS[sp] || 2, 1 + Math.floor((1 - f) * (REG_PERIODS[sp] || 2) + 1e-9)), awayTeamScore: a0 + da, homeTeamScore: h0 + dh });
+    const gAt = (f, da, dh) => ({ ...g0, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, kickoff: false, fracKnown: Math.max(0.0005, f), period: Math.min(REG_PERIODS[sp] || 2, 1 + Math.floor((1 - f) * (REG_PERIODS[sp] || 2) + 1e-9)), awayTeamScore: a0 + da, homeTeamScore: h0 + dh, ...(/^(mlb|ncaabb)$/.test(sp) ? { periodName: '' } : {}) }); // (review of 1.63.12: a baseball point priced by its share left alone — never the half-inning on screen)
     const box = live ? cur.liveBox : null, row0 = lineAt(sd.L);
     const stAt = (row, f, da, dh) => { try { const st = trackPick(row, false, rec, gAt(f, da, dh), box); return st && !st.done ? st : null; } catch { return null; } };
     let out = null;
     try {
       const s0 = row0 && stAt(row0, f0, 0, 0), m0 = s0 && s0.nums && Number.isFinite(+s0.nums.more) ? +s0.nums.more : null;
       if (m0 == null) out = null;
-      else if (m0 < Math.LN2) out = { none: true, more: m0 };
+      else if (m0 < Math.LN2) out = { none: true, more: m0 }; // (no goal more likely than not before the end: nothing is said, held minute or not)
       else {
-        const gone = f => { const s1 = stAt(row0, f, 0, 0); return s1 && s1.nums ? m0 - +s1.nums.more : m0; }; // (goals expected between now and f of the game left)
-        let lo = 0, hi = f0; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (gone(m) >= Math.LN2) lo = m; else hi = m; } // (the latest share left by which one is more likely than not)
-        const fG = lo, min = Math.max(1, Math.round((1 - fG) * regMin)), pp = rec?.pred?.projected_points || {}, da = +pp.away >= +pp.home ? 1 : 0, dh = 1 - da;
+        let fG = null, txt = '', hold = held;
+        if (hold) { fG = +hold.fG; txt = hold.txt; }
+        else if (sp === 'soccer' && cur.game) { // (by these sides' goal minutes, each half's added time in; before kick-off, from kick-off)
+          const L = planLine(live ? g0 : { ...cur.game, period: 1, periodName: '', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0 }, rec), c0 = L.C(L.pos), cE = L.C(L.end), u = L.inv(c0 + (Math.LN2 / m0) * (cE - c0)), q = planMin(L, u);
+          const endM = q.h === 2 ? 90 : 45, gq = { ...g0, status: 'inprogress', isClosed: false, fracKnown: null, kickoff: false, gameEndDateTime: null, closedAt: null, period: q.h, periodName: q.h === 2 ? '2nd Half' : '1st Half', timeRemainingMinutes: Math.min(q.m, endM), timeRemainingSeconds: q.m > endM ? q.m - endM : 0 }; // (the tracker's own share of the game left at that clock minute)
+          let fq = null; try { fq = fracLeftRaw(gq, 'soccer'); } catch { fq = null; }
+          fG = Math.max(0.0005, Number.isFinite(fq) ? fq : (L.end - u) / 90); txt = planMinTxt(q); hold = { h: q.h, m: q.m, fG, txt, sc, min: q.m };
+        } else {
+          const gone = f => { const s1 = stAt(row0, f, 0, 0); return s1 && s1.nums ? m0 - +s1.nums.more : m0; }; // (goals expected between now and f of the game left)
+          let lo = 0, hi = f0; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (gone(m) >= Math.LN2) lo = m; else hi = m; } // (the latest share left by which one is more likely than not)
+          fG = lo; const P = Math.min(REG_PERIODS[sp] || 2, 1 + Math.floor((1 - fG) * (REG_PERIODS[sp] || 2) - 1e-9));
+          txt = sp === 'soccer' ? `${Math.max(1, Math.round((1 - fG) * regMin))}'` : sp === 'nhl' ? `about ${Math.max(1, Math.round((1 - fG) * regMin))} minutes in (the ${['1st', '2nd', '3rd'][P - 1] || 'last'} period)` : `in the ${planOrd(Math.max(1, Math.min(9, Math.ceil((1 - fG) * 9 - 1e-9))))} inning`;
+          hold = { x: +(1 - fG).toFixed(4), fG, txt, sc, min: Math.max(1, Math.round((1 - fG) * regMin)), P, ...(unit === 'run' ? { n: Math.max(1, Math.min(9, Math.ceil((1 - fG) * 9 - 1e-9))) } : {}) };
+        }
+        if (live && hk && hold !== held) planHoldPut(hk, { ...hold, was });
+        const pp = rec?.pred?.projected_points || {}, da = +pp.away >= +pp.home ? 1 : 0, dh = 1 - da;
         let pick = null;
         for (let k = 0; k <= 4 && !pick; k++) {
           const row = lineAt(sd.L + k); if (!row) break; const s2 = stAt(row, fG, da, dh); if (!s2 || !Number.isFinite(s2.p)) continue;
           const b = numsBand(live ? bandKeyed(s2, row, false, rec) : s2), ok = s2.p >= TB && (!rangeRule() || !b || clearsBand({ L: sd.L + k, over: false }, b));
           if (ok) pick = { L: sd.L + k, c: Math.round(s2.p * 100), pk: row.pick, same: k === 0 };
         }
-        const P = Math.min(REG_PERIODS[sp] || 2, 1 + Math.floor((min - 1e-9) / (regMin / (REG_PERIODS[sp] || 2))));
-        out = { min, P, L: pick ? pick.L : null, c: pick ? pick.c : null, pk: pick ? pick.pk : null, same: !!(pick && pick.same) };
+        const wasTxt = was || (held && held.was) || null;
+        out = { txt, unit, min: hold && hold.min, P: hold && hold.P, was: wasTxt && wasTxt !== txt ? wasTxt : null, L: pick ? pick.L : null, c: pick ? pick.c : null, pk: pick ? pick.pk : null, same: !!(pick && pick.same), byMin: sp === 'soccer' && !!(rec?.gt && rec.gt.n) };
       }
     } catch { out = null; }
     if (planMemo.size > 200) planMemo.delete(planMemo.keys().next().value);
     planMemo.set(key, out);
     return out;
   }
+  /** The plan in words — nothing at all when no goal (run) is expected before the end (the user: "if it does expect that then it doesnt say anything"). */
   const planTxt = (pl, sp, live) => {
-    if (!pl) return '';
-    if (pl.none) return `no more goals are expected by the reading's rate (${(Math.round(pl.more * 10) / 10).toFixed(1)} to come) — nothing to wait for`;
-    const when = sp === 'nhl' ? `about ${pl.min} minutes in (the ${['1st', '2nd', '3rd'][pl.P - 1] || 'last'} period)` : `around ${pl.min}'`;
-    return `<b>the next goal is due ${when}</b> at the reading's rate${pl.pk ? pl.same ? ` — right after it, <b>this line itself (${esc(pl.pk)}) is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range then' : ''}: take it when it comes` : ` — right after it, <b>${esc(pl.pk)} is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range' : ''}: the higher under to take when it comes` : ` — even right after it no under within 4 of this one reaches ${totBar()}%`}${live ? '' : ' (before kick-off: compare the line the market shows then)'}`;
+    if (pl && !pl.none && !pl.txt && Number.isFinite(+pl.min)) pl = { ...pl, txt: sp === 'nhl' ? `about ${pl.min} minutes in (the ${['1st', '2nd', '3rd'][pl.P - 1] || 'last'} period)` : /^(mlb|ncaabb)$/.test(sp) ? `in the ${planOrd(Math.max(1, Math.min(9, +pl.min)))} inning` : `${pl.min}'` }; // (a plan of the older shape: its minute and period)
+    if (!pl || pl.none || !pl.txt) return '';
+    const u = pl.unit || planUnit(sp), when = /^(about|in the)\b/.test(pl.txt) ? pl.txt : `around ${pl.txt}`, by = pl.byMin ? ' by these sides\' goal minutes and the reading\'s rate' : ' at the reading\'s rate';
+    const was = pl.was ? `${esc(pl.was)} passed with no ${u} — ` : '';
+    return `${was}<b>the next ${u} is due ${esc(when)}</b>${by}${pl.pk ? pl.same ? ` — right after it, <b>this line itself (${esc(pl.pk)}) is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range then' : ''}: take it when it comes` : ` — right after it, <b>${esc(pl.pk)} is ${pl.c}%</b> by the reading's numbers${rangeRule() ? ' and past its likely range' : ''}: the higher under to take when it comes` : ` — even right after it no under within 4 of this one reaches ${totBar()}%`}${live ? '' : ' (before kick-off: compare the line the market shows then)'}`;
   };
+  /** The tiles' short words for it: "next goal due around 67' → Under 3.5 87%". */
+  const planShort = pl => (!pl || pl.none || !pl.txt ? '' : `${pl.was ? `${esc(pl.was)} passed with no ${pl.unit} · ` : ''}next ${pl.unit} due ${esc(/^(about|in the)\b/.test(pl.txt) ? pl.txt : `around ${pl.txt}`)}${pl.pk ? ` → <b>${esc(pl.pk)}</b> ${pl.c}%` : ''}`);
   const scalpNum = v => (Math.abs(v) >= 20 ? (Math.round(v * 2) / 2).toFixed(1) : (Math.round(v * 10) / 10).toFixed(1));
   /** The list: B — the Live cards' build (its `wait`: each total question with no line at the totals bar now), else this reading's totals. */
   /* 1.58.5 — the user: "the wait for the drop info is too hidden it needs to be shown better". It sat under every card in a dashed grey box.
@@ -21347,7 +21420,7 @@ Answer with the JSON object described by the response format.`;
   function scalpCallHtml(S = scalpSum) {
     if (!S || !S.length) return '';
     const mkOf = x => { const m = String(x.mk || '').trim(); return !m || normName(m) === normName(x.pk) ? '' : `${esc(m.length > 30 ? `${m.slice(0, 29)}…` : m)} `; }; // (1.63.1: whose line — "Over 18.5 90% → Over 17.5" twice, two markets' lines, read as one)
-    const bits = S.slice(0, 3).map(x => `<span>${mkOf(x)}<b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? (x.mine ? ` <span class="nolog">→ <b>${esc(x.to)}</b></span>` : ` → <b>${esc(x.to)}</b>`) : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'} nolog">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
+    const bits = S.slice(0, 3).map(x => `<span>${mkOf(x)}<b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? (x.mine ? ` <span class="nolog">→ <b>${esc(x.to)}</b></span>` : ` → <b>${esc(x.to)}</b>`) : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'} nolog">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next ${esc(x.unit || 'goal')} ${esc(x.when)}</span>` : ''}</span>`);
     return `<div class="scalpcall" data-act="toScalp" role="button" title="To the list"><b>⏳ Wait for the drop · ${S.length}</b>${bits.join('<span class="dim">·</span>')}${S.length > 3 ? `<span class="dim">+${S.length - 3} more</span>` : ''}<span class="go">see why ↓</span></div>`;
   }
   function scalpHtml(r, B = null) {
@@ -21396,7 +21469,7 @@ Answer with the JSON object described by the response format.`;
         try { dl = dropLines(t, x.rec, tg, fm, bk, TB); } catch { dl = { html: '', book: null, drop: false }; }
         if (dl.drop) alertSend(`drop:${cur.key}:${qk}`, /* (1.63.9 review: once a question — the id is kept in storage a day, and Real's line is never stored) */ 'The drop is here', `${cur.data?.label || ''} ${ky(pickShown(t.market, pk, names), x.rec)}: Real's line ${dl.book}${dl.pc != null ? ` is ${dl.pc}%` : ''} by the reading's numbers — at or past the ${TB}% line`); }
       try { const sp = x.rec?.sport || cur.sport, ok = tg && !tg.none && !tg.won;
-        sum.push({ book: dl.book, drop: dl.drop, mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && Number.isFinite(+pl0.min) ? (sp === 'nhl' ? `~${pl0.min} min in` : `~${pl0.min}'`) : null }); } catch { /* the strip leaves it out */ }
+        sum.push({ book: dl.book, drop: dl.drop, mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: atBar ? `${TB}%+ now` : ok ? `${side} ${tg.L}` : null, when: pl0 && !pl0.none && pl0.txt ? (sp === 'nhl' ? `~${(/about (\d+) minutes/.exec(pl0.txt) || [])[1] || '?'} min in` : /^in the /.test(pl0.txt) ? pl0.txt : `~${pl0.txt}`) : null, unit: pl0 && pl0.unit }); } catch { /* the strip leaves it out */ }
       return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${inPlay ? ' <span class="dim small">now</span>' : ''}<div class="why dim small">${inB || (!inPlay && inRange(t, !!t.promoted)) ? 'inside its likely range · ' : ''}${path}${aim}</div>${dl.html}${inPlay && qk ? dropTakeHtml(t, x.rec, qk, tg, fm, bk) : ''}${plan ? `<div class="why small">Scalp: ${plan}</div>` : ''}</div>`;
     }).join('');
     scalpSum = sum;
@@ -22254,7 +22327,10 @@ Answer with the JSON object described by the response format.`;
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
     const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>`;
-    return { html: `<div class="ldr">${head}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
+    // (1.63.12, the user: "i think wait for drop should also be built in the tiles as well . wait for drop is underated") — where a goal
+    // (a run) is an event: when the next is due and the under to take right after it, by the reading's numbers — nothing when none is due
+    let drop = ''; try { if (PLAN_SPORTS[sp]) { const w = planShort(scalpPlan(row(`Under ${now + 0.5}`), rl, true)); if (w) drop = `<div class="lw ldrop"><b>Wait for the drop</b> · ${w}</div>`; } } catch { drop = ''; }
+    return { html: `<div class="ldr">${head}${body}${none}${drop}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** The Spread tile in play → { html } or null: one side's lines — the side of the tile's spread pick (hint 'a' / 'h'), else the side on
    *  track to lead — with their chance now, the first at your bar marked. Never a line the Winner tile shows (wlk: its bet's key), never a
@@ -26239,7 +26315,7 @@ Answer with the JSON object described by the response format.`;
       if (o.cancelled && o.cancelled()) throw cancelErr();
       // Paid for, so always keep it — even if you've moved on to another page in the meantime. (1.28: its cost was added to today's
       // spend as each Claude call returned — claudeJson — and is kept with it.)
-      const out = { at: savedAt, ver: VER, start: game.dateTime, kind, pred: res.pred, atHalf, ...(() => { try { return { l2near: nearStamp(sport) }; } catch { return {}; } })(), // (1.54 review: the rarely-miss correction this reading keeps for its life)
+      const out = { at: savedAt, ver: VER, start: game.dateTime, kind, pred: res.pred, atHalf, ...(data.gt && Array.isArray(data.gt.b) ? { gt: { b: data.gt.b.slice(0, 6), n: +data.gt.n || 0 } } : {}), /* (1.63.12: the sides' goal minutes — the drop's due minute) */ ...(() => { try { return { l2near: nearStamp(sport) }; } catch { return {}; } })(), // (1.54 review: the rarely-miss correction this reading keeps for its life)
          frac: +frac.toFixed(3), fracRaw, bar: T, tb: totBar(T), trigger: opts.reason || null, from: opts.from || null,
         autoUpdates: kind !== 'pre' ? (prevLast?.autoUpdates || 0) + (opts.reason === 'score' ? 1 : 0) : 0, driftUpdates: kind !== 'pre' ? (prevLast?.driftUpdates || 0) + (opts.reason === 'drift' ? 1 : 0) : 0, names, halfScore, reds: reds0, against,
         earlier: kind !== 'pre' && prevIn ? [snapEarlier(prevIn), ...(prevIn.earlier || [])].filter(Boolean).slice(0, 3) : [], usedRecord: getLearn(sport).games, cost: res.cost, model: res.model, truncated: res.truncated, lines: { spread: game.pointSpread, total: game.overUnder },
