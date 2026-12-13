@@ -91,6 +91,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   for (let i = 0; i < 20 && !/BOS/.test((await st()).title); i++) await sleep(200);
   await sleep(1500); s = await st();
   check('…and once more: back to BOS @ DAL, the page\'s own game', /BOS/.test(s.title) && /‹ 1\/3 ›/.test(s.head) && s.path === '/BosDalGame77', { title: s.title, head: s.head });
+  // (1.63.9 — the user: "make the abbriviation of the teams clickable and take me to the game on real , not reloading the page if possible")
+  // Real's router stand-in: like Real's own (its web bundle), it follows a popstate's state.path and pushes the page there
+  await pg.evaluate(() => { window.__mark = 'no reload'; window.__pops = []; window.addEventListener('popstate', e => { const p = (e.state && e.state.path) || location.pathname; window.__pops.push(p); if (p !== location.pathname) history.pushState({ path: p }, '', location.origin + p); }); });
+  await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; if (r.querySelector('.glb').style.display === 'none') r.querySelector('[data-act="glTog"]').click(); });
+  await sleep(400);
+  const lk = await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; return { own: !!r.querySelector('.glr[data-k="nba:77"] .greal'), lal: r.querySelector('.glr[data-k="nba:99"] .greal')?.textContent || '' }; });
+  check('the games list: a game\'s team keys are a link to it on Real (LAL @ DEN) — not on the page\'s own game', lk.lal === 'LAL @ DEN' && !lk.own, lk);
+  await pg.evaluate(() => document.getElementById('real-predictor').shadowRoot.querySelector('.glr[data-k="nba:99"] .greal').click());
+  for (let i = 0; i < 25 && !/LAL/.test((await st()).title); i++) await sleep(200);
+  await sleep(1200); s = await st();
+  const nav = await pg.evaluate(() => ({ mark: window.__mark, pops: window.__pops, path: location.pathname }));
+  check('…tapped: Real\'s page goes to LAL @ DEN by its own router, no reload (Real\'s address for game 99), and the panel follows it', nav.mark === 'no reload' && nav.pops.length === 1 && /^\/[A-Za-z0-9]{8,16}$/.test(nav.path) && nav.path === nav.pops[0] && /LAL/.test(s.title), { nav, title: s.title });
   check('GET only to Real, nothing asked of Claude', [...methods].every(m => m === 'GET') && (await pg.evaluate(() => window.__calls)) === 0, [...methods]);
   console.log('errors', errs);
   console.log(`${checks} checks, ${wrong} wrong`);
