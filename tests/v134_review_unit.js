@@ -56,7 +56,7 @@ const P2 = { pre: rec, live: null, half, live2: null };
   const g0 = S.cur.game; S.cur.game = at; const want = Math.round(S.liveOf(o(shown).t, false, half).p * 100); S.cur.game = g0;
   check('the board\'s % at the clock the panel shows (lbTick\'s) — at 5 minutes more played, Over 2.5\'s chance is that clock\'s, not Real\'s last read\'s', o(shown).pct === want && o(real).pct !== want, { real: o(real).pct, shown: o(shown).pct, want });
   check('…the row keeps Real\'s own numbers for its live line and settling (the shown clock only prices)', o(shown).st.nums && o(shown).st.nums.secs === o(real).st.nums.secs, o(shown).st.nums && o(shown).st.nums.secs);
-  check('…lbTick no longer counts a line settled or unpriced only at the shown clock as a crossing (Real\'s next numbers decide)', /if \(!st \|\| st\.done\) continue;/.test(S.lbTick.toString()));
+  check('…lbTick no longer counts a line settled or unpriced only at the shown clock as a crossing (Real\'s next numbers decide)', /if \(!st \|\| st\.done\) continue;/.test(S.lbTick.toString() + (/lbTickNow/.test(S.lbTick.toString()) ? (require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').split('\n  function lbTickNow() {')[1] || '').split('\n  }\n')[0] : ''))); // (1.63.16: lbTick timed — its body is lbTickNow's)
 }
 
 // ---- an earlier reading's copy (a score update replaced its slot) stays on the board

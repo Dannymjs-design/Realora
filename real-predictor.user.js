@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.15
+// @version      1.63.16
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -52,7 +52,7 @@
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
-      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk)$/.test(k) ? 'problem log'
+      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|slow)$/.test(k) ? 'problem log'
       : /^sgp:/.test(k) ? 'combos' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
@@ -219,9 +219,86 @@
     } catch { /* the report goes out without it */ }
     try { const sc = scDiag(); if (sc) out.push(`SCORECARD — a version or the last two weeks reading worse than before: ${sc}`, ''); } catch { /* the report goes out without it */ } // (1.58)
     try { const os = osDiag(); if (os) out.push(`OFF-SCRIPT CHECK — ${os}`, ''); } catch { /* the report goes out without it */ } // (1.60)
+    try { const sl = slowDiag(); if (sl) out.push(`SLOW MOMENTS — ${sl}`, ''); } catch { /* the report goes out without it */ } // (1.63.16)
     for (const it of items) out.push(`[${it.kind}] ×${it.n}${it.sent ? ` (sent before, happened again)` : ''} (v${it.ver || '?'}) — ${it.detail}${it.samples.length ? '\n   ' + it.samples.join('\n   ') : ''}`);
     return out.join('\n').slice(0, 60000);
   }
+  /** 1.63.16 — slow moments (the user: "im just having issues with lagging when its in use … on my computer, when a new reading comes in pre
+   *  game and live is worst but happens also when i switch tabs for a long time and come back"). The panel's own work is timed where it runs
+   *  (slowTime: the redraw, the live clocks' frame, the Live board's and the combos' ticks, a reading's steps, the games you left); a part
+   *  that held the page SLOW_MS or more is counted under the part that took most of it. Where the browser tells its own long tasks
+   *  (PerformanceObserver), one no part counted is counted too: under the parts inside it, or outside the parts timed. Each is also counted
+   *  when it came within SLOW_BACK of the tab coming back after SLOW_AWAY or more away, and when a reading was being made or had just landed.
+   *  Kept a version at a time (`slow`: this tab's share added at most once a minute), said in the 🔧 report, emptied by its Clear. Labels and
+   *  times only — nothing of a game, a key or Real's; nothing of it changes what the panel does. */
+  const SLOW_KEY = 'slow', SLOW_MS = 50, SLOW_BACK = 8000, SLOW_AWAY = 30000, SLOW_READ = 5000;
+  const SLOW_NAMES = { draw: 'the panel redrawn', tick: 'the live clocks', board: 'the Live board re-priced', sgp: 'the combos re-priced', step: "a reading's steps", bg: 'the games you left', other: 'outside the parts timed (Real\'s page, Tampermonkey, the panel\'s reads coming in)' };
+  const slowNow = () => { try { return performance.now(); } catch { return Date.now(); } };
+  const slowEmpty = () => ({ v: VER, since: Date.now(), n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } });
+  let slowStack = [], slowSpans = [], slowAdd = null, slowKeptAt = 0, slowT = 0, slowHidAt = 0, slowBackAt = -1e12, slowReadAt = -1e12;
+  /** fn run as a part (label) of what the page is doing: its own time, less the parts timed inside it. */
+  function slowTime(label, fn) {
+    const f = { t0: slowNow(), kids: 0, by: null }; slowStack.push(f);
+    try { return fn(); } finally {
+      try {
+        if (slowStack[slowStack.length - 1] === f) slowStack.pop(); else slowStack = slowStack.filter(x => x !== f);
+        const t1 = slowNow(), d = t1 - f.t0, by = f.by || {}; by[label] = (by[label] || 0) + Math.max(0, d - f.kids);
+        const up = slowStack[slowStack.length - 1];
+        if (up) { up.kids += d; const ub = (up.by ||= {}); for (const k in by) ub[k] = (ub[k] || 0) + by[k]; } else slowEnd(f.t0, t1, by);
+      } catch { /* only a count */ }
+    }
+  }
+  const slowTop = by => Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] || 'other';
+  /** A part done (nothing timed around it): kept a few seconds for the browser's own report of it; counted when it held the page long. */
+  function slowEnd(t0, t1, by) {
+    const d = t1 - t0; if (d < 4) return;
+    const sp = [t0, t1, by, false]; slowSpans.push(sp);
+    while (slowSpans.length > 400 || (slowSpans.length && t1 - slowSpans[0][1] > 5000)) slowSpans.shift();
+    if (d >= SLOW_MS && !(typeof document !== 'undefined' && document.hidden)) { sp[3] = true; slowCount(slowTop(by), d, t0); }
+  }
+  /** A long task the browser told (start, duration): unless one of the panel's parts in it was counted already, counted under what took
+   *  most of it — the parts inside it, or outside the parts timed. */
+  function slowTask(st, dur) {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    const by = {}; let cov = 0;
+    for (const sp of slowSpans) { const o = Math.min(sp[1], st + dur) - Math.max(sp[0], st); if (o <= 0) continue; if (sp[3]) return; const f = o / Math.max(1e-6, sp[1] - sp[0]); for (const k in sp[2]) by[k] = (by[k] || 0) + sp[2][k] * f; cov += o; }
+    by.other = (by.other || 0) + Math.max(0, dur - cov);
+    slowCount(slowTop(by), dur, st);
+  }
+  function slowCount(label, ms, at) {
+    const A = (slowAdd ||= { n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } }), m = Math.round(ms);
+    A.n[label] = (A.n[label] || 0) + 1; A.ms[label] = (A.ms[label] || 0) + m; A.max[label] = Math.max(A.max[label] || 0, m);
+    if (at >= slowBackAt - 100 && at - slowBackAt < SLOW_BACK) { A.back.n++; A.back.max = Math.max(A.back.max, m); }
+    let busy = false; try { busy = cur.phase === 'busy'; } catch { busy = false; }
+    if (busy || Math.abs(at - slowReadAt) < SLOW_READ) { A.read.n++; A.read.max = Math.max(A.read.max, m); }
+    if (!slowT) slowT = setTimeout(slowKeep, Math.max(1000, 60000 - (Date.now() - slowKeptAt))) || 0;
+  }
+  /** This tab's share added to the version's record. */
+  function slowKeep() {
+    clearTimeout(slowT); slowT = 0; const A = slowAdd; slowAdd = null; slowKeptAt = Date.now(); if (!A) return;
+    try {
+      const ob = x => (x && typeof x === 'object' && !Array.isArray(x) ? x : {}), S0 = gv(SLOW_KEY, null), S = S0 && typeof S0 === 'object' && S0.v === VER ? S0 : slowEmpty();
+      S.n = ob(S.n); S.ms = ob(S.ms); S.max = ob(S.max);
+      for (const k of Object.keys(A.n)) { S.n[k] = (+S.n[k] || 0) + A.n[k]; S.ms[k] = (+S.ms[k] || 0) + A.ms[k]; S.max[k] = Math.max(+S.max[k] || 0, A.max[k]); }
+      for (const c of ['back', 'read']) { const s = (S[c] = ob(S[c])); s.n = (+s.n || 0) + A[c].n; s.max = Math.max(+s.max || 0, A[c].max); }
+      gs(SLOW_KEY, S);
+    } catch { /* counted again from here */ }
+  }
+  /** The 🔧 report's line: the version's record with this tab's share not kept yet. */
+  function slowDiag() {
+    try {
+      const S0 = gv(SLOW_KEY, null), S = S0 && typeof S0 === 'object' && S0.v === VER ? S0 : null, A = slowAdd, n = {}, ms = {}, mx = {};
+      for (const X of [S, A]) if (X && X.n && typeof X.n === 'object') for (const k of Object.keys(X.n)) { n[k] = (n[k] || 0) + (+X.n[k] || 0); ms[k] = (ms[k] || 0) + (+(X.ms && X.ms[k]) || 0); mx[k] = Math.max(mx[k] || 0, +(X.max && X.max[k]) || 0); }
+      const ks = Object.keys(n).filter(k => n[k] > 0).sort((a, b) => ms[b] - ms[a] || a.localeCompare(b));
+      const c = x => (+(S && S[x] && S[x].n) || 0) + (+(A && A[x] && A[x].n) || 0), cm = x => Math.max(+(S && S[x] && S[x].max) || 0, +(A && A[x] && A[x].max) || 0);
+      const head = `v${VER} since ${S && +S.since ? new Date(+S.since).toLocaleString() : 'this page opened'} — the page held ${SLOW_MS} ms or more`;
+      if (!ks.length) return `${head}: none`;
+      return `${head}: ${ks.map(k => `${SLOW_NAMES[k] || k} ×${n[k]} (most ${mx[k]} ms, about ${Math.round(ms[k] / n[k])} each)`).join(' · ')}${c('back') ? ` — ${c('back')} of them within ${SLOW_BACK / 1000} s of coming back to the tab (most ${cm('back')} ms)` : ''}${c('read') ? ` — ${c('read')} while a reading was made or had just landed (most ${cm('read')} ms)` : ''}`;
+    } catch { return ''; }
+  }
+  try { if (typeof PerformanceObserver === 'function' && Array.isArray(PerformanceObserver.supportedEntryTypes) && PerformanceObserver.supportedEntryTypes.includes('longtask')) new PerformanceObserver(l => { try { for (const e of l.getEntries()) slowTask(e.startTime, e.duration); } catch { /* only a count */ } }).observe({ type: 'longtask' }); } catch { /* the parts' own counts only */ }
+  try { document.addEventListener('visibilitychange', () => { const t = slowNow(); if (document.hidden) slowHidAt = t; else if (slowHidAt && t - slowHidAt >= SLOW_AWAY) slowBackAt = t; }); } catch { /* no page */ }
+  try { window.addEventListener('pagehide', () => { if (slowAdd) slowKeep(); }); } catch { /* kept at the next minute */ }
   const today = () => new Date().toLocaleDateString('en-CA');
   const spend = () => { const s = gv('spend', {}); return s[today()] || 0; };
   /** What a call cost (1.28) — (1.46) with the prompt cache's own prices: a cache read at crUsd, a write at 1.25× the input price for 5
@@ -13483,12 +13560,16 @@ Answer with the JSON object described by the response format.`;
     const n = Math.floor(c); return n <= 0 ? `no ${unit}` : `${n} ${n === 1 ? unit.slice(0, -1) : unit} or fewer`;
   }
   /** The simulation a pre-game reading's lines are read against → { sim, C } or null. ctx: { sport, names, recNow, gameNow, data, label, start }. */
-  function osSim(pred, ctx = {}) {
+  function osSim(pred, ctx = {}) { return genWhole(osSimGen(pred, ctx)); }
+  /** (1.63.16) osSim in slices: the simulation's own (sgpSimGen), then the scripts. */
+  function* osSimGen(pred, ctx = {}) {
     const { sport, recNow = null, gameNow = null, data = {} } = ctx;
     const rec = { ...(recNow || {}), sport, pred, gen: null, names: ctx.names || recNow?.names || null, at: 0, label: ctx.label || '' };
     const prep = sgpPrep(rec, { recNow: rec, gameNow, data, liveG: false }); if (!prep) return null;
     prep.seed = cyrb53(`${sport}|${ctx.label || ''}|${ctx.start || ''}|os`) % 4294967296; // (the game's own draws: the shift and the marks read the same ones)
-    const sim = sgpSim(rec, prep), C = osCuts(sim);
+    const sim = yield* sgpSimGen(rec, prep);
+    yield;
+    const C = osCuts(sim);
     return C ? { sim, C, rec } : null;
   }
   /** One line against the scripts → [its worst script, its chance there (%), that script's cut, 1 when the line is on that script's own
@@ -13525,30 +13606,41 @@ Answer with the JSON object described by the response format.`;
   const osOwn = (t, isProp, alt) => !!t && !t.own && !(!isProp && psWho(t)) && !(alt && (!(t.alt_pick || t.alt_line) || t.alt_auto));
   /** Step 1c of a pre-game reading: where the sport's record has the shift on, every leaning line comes down by it (os0 / alt_os0: what
    *  it was) → what osFinish goes on with: { rule (the sport's — null with ⚙ "Learn" off: nothing moves, nothing is left out), moved }. */
-  function osStart(pred, ctx = {}) {
+  function osStart(pred, ctx = {}) { return genWhole(osStartGen(pred, ctx)); }
+  /** (1.63.16) osStart in slices: a `yield` after the simulation and after each pick — places run()'s steps may give the page back
+   *  (stepSlices). Nothing between two slices depends on the panel's state: the reading is not on screen yet. */
+  function* osStartGen(pred, ctx = {}) {
     const rule = settings.learn ? osRule(ctx.sport) : null, st = { rule, moved: 0 };
     if (!pred || !rule || !(rule.shift < 0)) return st;
-    const X = osSim(pred, ctx); if (!X) return st;
+    const X = yield* osSimGen(pred, ctx); if (!X) return st;
+    yield;
     for (const [list, isProp] of [[pred.team_picks, false], [pred.player_props, true]]) for (const t of list || []) {
       for (const [f, f0, f1, alt] of [['confidence', 'os0', 'os1', false], ['alt_confidence', 'alt_os0', 'alt_os1', true]]) {
         const c = +t?.[f]; if (!Number.isFinite(c) || c <= 50 || !osOwn(t, isProp, alt)) continue;
         if (!osLeanOf(osLine(X, t, isProp, alt))) continue;
         if (t[f0] == null) t[f0] = c; t[f] = t[f1] = Math.max(50, Math.round(+t[f0] + rule.shift)); st.moved++;
       }
+      yield;
     }
     return st;
   }
   /** Just before the combos: every line of the reading's picks marked with its worst script (os / alt_os), and — where the sport's
    *  record has the cap on — the rows past the cap marked os_out, strongest kept → the reading's `os` ({ v, q, p, m: rows shown, n: {
    *  script: rows leaning on it }, by?: the shift, cap?: the cap, moved?, cut?: rows left out }), or null when the game can't be simulated. */
-  function osFinish(pred, ctx = {}) {
+  function osFinish(pred, ctx = {}) { return genWhole(osFinishGen(pred, ctx)); }
+  /** (1.63.16 — the user: "when a new reading comes in pre game … is worst": this check was one block of about a quarter of a second,
+   *  measured, when a pre-game reading landed) osFinish in slices: a `yield` after the simulation and after each pick's lines. The same
+   *  marks, the same rows left out — run whole by osFinish. */
+  function* osFinishGen(pred, ctx = {}) {
     if (!pred) return null;
     for (const t of [...(pred.team_picks || []), ...(pred.player_props || [])]) if (t) { delete t.os; delete t.alt_os; delete t.os_out; }
-    const X = osSim(pred, ctx); if (!X) return null;
+    const X = yield* osSimGen(pred, ctx); if (!X) return null;
+    yield;
     for (const [list, isProp] of [[pred.team_picks, false], [pred.player_props, true]]) for (const t of list || []) {
       if (!t) continue;
       const o = osLine(X, t, isProp, false); if (o) t.os = o;
       if (isProp ? t.alt_line : t.alt_pick) { const oa = osLine(X, t, isProp, true); if (oa) t.alt_os = oa; }
+      yield;
     }
     const T = Number.isFinite(+ctx.T) ? +ctx.T : minConf(), st = ctx.st || {}, rule = st.rule || null, capOn = !!(rule && rule.cap);
     const rowsNow = () => { const out = []; for (const list of [pred.team_picks, pred.player_props]) { const S = sorted(list || [], T); for (const row of S.show) out.push([row, S.from.get(row) || row]); } return out; };
@@ -19046,7 +19138,8 @@ Answer with the JSON object described by the response format.`;
   }
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:
    *  the clock as Real's own model has it run since the render (clockNow), so it stops when Real's clock stops. */
-  function tickLive() {
+  function tickLive() { return slowTime('tick', tickLiveNow); } // (1.63.16: timed — slow moments)
+  function tickLiveNow() {
     tickRaf = 0;
     if (!ui || !ui.body || !view.open || document.hidden || !cur.game || !isLive(cur.game)) return;
     const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = ui.body.querySelectorAll('.gclk');
@@ -21180,7 +21273,8 @@ Answer with the JSON object described by the response format.`;
   let lbShown = null, lbTickAt = 0, lbRedrawAt = 0; // the clock tickLive shows ({ secs, period }); when the board was re-priced; when a re-price last re-drew it
   /** Every second while the board shows: each line re-priced with the clock the panel shows (the game as Real last gave it, its clock run
    *  on), its % and colour rewritten; a line crossing your bar re-draws the board (at most every 4 s) so it leaves or comes in. */
-  function lbTick() {
+  function lbTick() { return slowTime('board', lbTickNow); } // (1.63.16: timed — slow moments)
+  function lbTickNow() {
     if (!ui || !ui.body || !lbLive.length || document.hidden || !cur.game || !isLive(cur.game)) return;
     const now = Date.now(); if (now - lbTickAt < 1000) return; lbTickAt = now;
     const els = ui.body.querySelectorAll('.lbr[data-li]'); if (!els.length) return;
@@ -22624,7 +22718,10 @@ Answer with the JSON object described by the response format.`;
   /** → { v: 1, bar, rf, team: [...], props: [...] } or null (one-on-one sports, a reading without sides). ctx: { sport, names, live (the
    *  reading's moment in-game: { away, home, … }), T (the bar), fracRaw, support(t, isProp, alt) → 0–100 (the score lines: the tracker's
    *  price at the reading's moment), track(t, isProp) → the tracker's result at that moment (only lines it can read are kept) }. */
-  function genLines(pred, ctx = {}) {
+  function genLines(pred, ctx = {}) { return genWhole(genLinesGen(pred, ctx)); }
+  /** (1.63.16) genLines in slices: a `yield` after the score's lines, after the team numbers', before each player and after the parts'
+   *  — the same lines, the same order. */
+  function* genLinesGen(pred, ctx = {}) {
     const { sport, names, live = null, support = null, track = null } = ctx, T = +ctx.T || minConf(), fam = OWN_FAMILY[sport];
     if (!pred || !fam || INDIVIDUAL.has(sport) || !names?.a?.length || !names?.h?.length) return null;
     const target = Math.max(0.75, Math.min(0.93, (T + 5) / 100)), rf = (() => { try { return rangeFactor(getLearn(sport)); } catch { return 1; } })();
@@ -22769,6 +22866,7 @@ Answer with the JSON object described by the response format.`;
         f.pts = { away: +(+pts.away).toFixed(4), home: +(+pts.home).toFixed(4) }; return f; // (1.63.5: the projected score it priced at — stamped on its lines, `rowpts`)
       }
     }
+    yield;
     // the team numbers: each side's row of team_stats, and the game totals a market lists, counted as the tracker counts them
     const rowsBy = new Map(); // counts word → { a, h }
     for (const row of pred.team_stats || []) {
@@ -22810,6 +22908,7 @@ Answer with the JSON object described by the response format.`;
     // the players: the markets a book lists for each (OWN_MARKETS, past GEN_MIN), up to four a player — priced as the Projections tab prices them
     const mins = GEN_MIN[fam] || {}, recLike = { live, sport };
     for (const pl of pred.player_projections || []) {
+      yield;
       if (!pl?.player) continue;
       if (live && typeof ctx.out === 'function' && (() => { try { return ctx.out(pl.player); } catch { return null; } })()) continue;
       if (typeof ctx.squad === 'function' && (() => { try { return ctx.squad(pl.player); } catch { return null; } })()) continue; // (1.63.5: soccer — out of the matchday squad, or a substitute not yet on: no line of the panel's own) // (1.60.2: a player out of the game — playerOut — has no line to price: the tracker reads one Real lists out at an even chance on what he has)
@@ -22849,7 +22948,9 @@ Answer with the JSON object described by the response format.`;
     // (1.53 — the user: "1Q, 1H" props): a player's numbers in the 1st half and the 1st quarter (basketball, football), his projection times
     // his side's share of its projected score in that part (period_points); priced as a count or on his range, narrowed to the part; settled
     // from Real's box at the break (the panel watching) or tonight's play-by-play (partBox / partPq)
+    yield;
     try { partProps(); } catch (e) { noteOnce('The panel\'s own lines could not be made', `the players' parts of the game: ${errLine(e)}`); }
+    yield;
     function partProps() {
       const PP = PART_PROPS[fam]; if (!PP || live) return;
       const REG = REG_PERIODS[sport] || 0, ppp = pred.projected_points, tot = { a: +ppp?.away, h: +ppp?.home };
@@ -23162,7 +23263,10 @@ Answer with the JSON object described by the response format.`;
    *  inside its whole number (near — the tie-break), football's touchdown plays (td); G — the normal scores of each side's rest; c their
    *  correlation; blow (basketball before the ¾ mark: the reading's own one-sided share of draws). Mode 'reg' (parts), 'ot' (an overtime
    *  being played, or level at "End" with one next: its rest at the plain rate) or 'xi' (baseball level from the 9th: xiPlay's outcomes). */
-  function sgpScoreLayer(sim) {
+  function sgpScoreLayer(sim) { return genWhole(sgpScoreLayerGen(sim)); }
+  /** (1.63.16) The score layer in slices — a `yield` between its passes over the draws (each a few hundredths of a second on a phone-sized
+   *  computer, measured). The same draws in the same order: each pass reads only its own streams. */
+  function* sgpScoreLayerGen(sim) {
     const { prep, sport } = sim, B = prep.base, parts = prep.parts, N = SGP_N, cont = !EVENT_PTS[sport], mode = B.mode, fb = /^(nfl|ncaaf)$/.test(sport);
     const cur2 = [B.a, B.h], mk = () => new Float32Array(N);
     const L = { cont, mode, reg: [mk(), mk()], fin: [mk(), mk()], near: [mk(), mk()], seg: [[], []], td: fb ? [mk(), mk()] : null };
@@ -23208,9 +23312,11 @@ Answer with the JSON object described by the response format.`;
         for (let j = 0; j < Pp; j++) cum[j] = c > 0 ? cum[j] / c : (j + 1) / Pp;
         const R = Math.max(0, s ? B.rh : B.ra);
         sideEvents(s, R / evMean, s ? B.szH : B.szA, { from: jc, cum });
+        yield;
       }
     } else if (sport === 'nhl') { for (let s = 0; s < 2; s++) { L.reg[s].fill(cur2[s]); L.near[s].fill(0.5); } } // (sudden death: the coin below)
     else for (let s = 0; s < 2; s++) sideEvents(s, Math.max(0, s ? B.rh : B.ra) / evMean, null, null); // (football's overtime being played, or next)
+    yield; // (1.63.16: a place the reading's steps may give the page back)
     // a level end, for whole-game legs only (regulation-only legs read reg): played on as the tracker plays it
     const rO = sgpRng(sim, 'ot'), otF = B.otF || 0, nflOts = B.tieOk ? (mode === 'ot' ? 0 : 1) : 8;
     for (let i = 0; i < N; i++) {
@@ -23233,7 +23339,11 @@ Answer with the JSON object described by the response format.`;
     }
     // the factors: each side's rest, its normal scores (ties by the side's own near)
     const key = s => { const o = new Float64Array(N); for (let i = 0; i < N; i++) o[i] = L.reg[s][i] - cur2[s] + 0.999 * L.near[s][i]; return o; };
-    L.G = [sgpRankNormal(key(0)), sgpRankNormal(key(1))];
+    yield;
+    const G0 = sgpRankNormal(key(0));
+    yield;
+    L.G = [G0, sgpRankNormal(key(1))];
+    yield;
     L.c = sgpCorr(L.G[0], L.G[1]);
     if (cont && mode === 'reg' && 1 - B.fNow < 0.75) { // the one-sided draws: |margin at the ¾ mark| in the top blow.p share, else 15+
       const D3 = new Float64Array(N);
@@ -23247,10 +23357,12 @@ Answer with the JSON object described by the response format.`;
   }
   /** One simulation of a reading from its prep: the score layer at once, every other variable when a leg needs it (lazy, each from its own
    *  stream — so building one never moves another's draws). */
-  function sgpSim(rec, prep) {
+  function sgpSim(rec, prep) { return genWhole(sgpSimGen(rec, prep)); }
+  /** (1.63.16) sgpSim in slices (sgpScoreLayerGen's). */
+  function* sgpSimGen(rec, prep) {
     const seed = (Number.isFinite(+prep?.seed) ? +prep.seed : cyrb53(`${rec?.at}|${rec?.label || ''}|${SGP_MV}`) % 4294967296) >>> 0;
     const sim = { rec, prep, sport: rec.sport, seed, kappa: Number.isFinite(+prep.kappa) ? +prep.kappa : 1, names: namesOf(rec), P: sgpPlayers(rec), vars: new Map(), bits: new Map(), legs: new Map(), nrm: new Map(), eps: new Map(), tok: new Map() };
-    sim.L = sgpScoreLayer(sim);
+    sim.L = yield* sgpScoreLayerGen(sim);
     sim.goalie = { a: null, h: null }; // one goalie / keeper a side: the one projected for the most saves
     if (sim.sport === 'nhl' || sim.sport === 'soccer') for (const s of ['a', 'h']) {
       let best = null, bv = -Infinity;
@@ -23853,7 +23965,9 @@ Answer with the JSON object described by the response format.`;
   /** readingSteps' step 7b: the combos of a reading, at its moment. ctx: { sport, names, T, recNow, gameNow, data, support, kind, liveG,
    *  label, at, box? } → out.sgp (§3.1). No request, no Claude call; inside lendMoment (the box at the moment). */
   /** The combos of a reading (sgpBuildGen run whole — the tests and any caller that wants it at once). */
-  function sgpBuild(pred, gen, ctx = {}) { const it = sgpBuildGen(pred, gen, ctx); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+  function sgpBuild(pred, gen, ctx = {}) { return genWhole(sgpBuildGen(pred, gen, ctx)); }
+  /** A generator run whole → what it returns (a sliced step run at once). */
+  function genWhole(it) { for (;;) { const r = it.next(); if (r.done) return r.value; } }
   /** (1.61) The combos, built in slices: each `yield` is a place the reading's steps may give the page back (stepSlices) — after the
    *  simulation, every few legs, before and after the search. Nothing between two slices depends on the panel's state. */
   function* sgpBuildGen(pred, gen, ctx = {}) {
@@ -23868,7 +23982,7 @@ Answer with the JSON object described by the response format.`;
     if (!prep) { out.drop.unread = lines.length; return out; }
     prep.seed = cyrb53(`${at}|${label || ''}|${SGP_MV}`) % 4294967296;
     out.kappa = prep.kappa; out.prep = prep;
-    const sim = sgpSim(rec, prep), box = ctx.box !== undefined ? ctx.box : liveG ? cur.liveBox : null;
+    const sim = yield* sgpSimGen(rec, prep), box = ctx.box !== undefined ? ctx.box : liveG ? cur.liveBox : null; // (1.63.16: the simulation in slices too)
     yield;
     let nLeg = 0;
     for (const { ref, t, isProp, alt } of lines) {
@@ -24072,16 +24186,30 @@ Answer with the JSON object described by the response format.`;
   /** "about 1 in 8": a long shot in words, from the reading's own chance (never a price). */
   const oneIn = c => (+c > 0 && +c < DEMON_TOP ? `about 1 in ${Math.max(2, Math.round(100 / +c))}` : ''); // (1.36 review: never "1 in 2" for a 69% chance)
   /** The simulation of a saved reading (its sgp.prep), for a tap: memoised (one reading), its ok lines as legs at their frozen chances. */
-  function sgpSimFor(rec) {
+  function sgpSimFor(rec) { return genWhole(sgpSimForGen(rec)); }
+  /** (1.63.16) sgpSimFor in slices. `keep`: made for the draw to come (the reading steps — sgpWarm): put where sgpSimFor looks (sgpSims),
+   *  never the memo — what sgpSimFor would have returned from its memo it still does. */
+  function* sgpSimForGen(rec, keep = false) {
     const sg = rec?.sgp; if (!sg?.prep || !rec?.sport) return null;
     const key = `${rec.sport}|${rec.at}|${rec.label || ''}`;
-    if (sgpMemo && sgpMemo.key === key) return sgpMemo.sim;
+    if (!keep && sgpMemo && sgpMemo.key === key) return sgpMemo.sim;
     if (sgpSimsKey !== cur.key) { sgpSims.clear(); sgpSimsKey = cur.key; } // (1.48 review: another game on screen lets the last one's go — ~6 MB each)
-    if (sgpSims.has(key)) { const s0 = sgpSims.get(key); sgpMemo = { key, sim: s0 }; return s0; } // (1.48: the Combos tab's live chances read the kept reading's and a newer one's side by side)
-    const sim = sgpSim(rec, sg.prep);
+    if (sgpSims.has(key)) { const s0 = sgpSims.get(key); if (!keep) sgpMemo = { key, sim: s0 }; return s0; } // (1.48: the Combos tab's live chances read the kept reading's and a newer one's side by side)
+    const sim = yield* sgpSimGen(rec, sg.prep);
+    yield;
     for (const ref of [...(sg.ok || []), ...Object.keys(sg.dl || {})]) { const r = sgpRow(rec, ref); if (!r) continue; const leg = sgpLeg(r[0], r[1], rec, { P: sim.P, parts: sg.prep.parts }); if (leg && Number.isFinite(+sg.leg?.[ref]?.c)) sim.legs.set(ref, { ...leg, c: +sg.leg[ref].c }); } // (1.40: the demon lines too)
-    sgpMemo = { key, sim }; sgpSims.set(key, sim); if (sgpSims.size > 3) sgpSims.delete(sgpSims.keys().next().value);
+    if (sgpSimsKey !== cur.key) return sim; // (1.63.16: made in slices — another game came on screen meanwhile: not kept for it)
+    if (!keep) sgpMemo = { key, sim };
+    sgpSims.set(key, sim); if (sgpSims.size > 3) sgpSims.delete(sgpSims.keys().next().value);
     return sim;
+  }
+  /** (1.63.16) The readings whose combos' simulations the first draw of a new reading reads for their chances now (sgpNow → sgpSimFor: the
+   *  game's readings and the demon combo's — the pinned one first, then the newest), not kept yet: at most as many as are kept (3). */
+  function sgpWarmList(recs) {
+    const dmAt = (() => { try { return +(sgpLoad()?.dm?.at) || 0; } catch { return 0; } })(), seen = new Set(), out = [];
+    for (const r of recs) { if (!r || !r.sgp || !r.sgp.prep || !r.sport) continue; const k = `${r.sport}|${r.at}|${r.label || ''}`; if (seen.has(k)) continue; seen.add(k); if (sgpSimsKey === cur.key && sgpSims.has(k)) continue; out.push(r); }
+    out.sort((x, y) => (+(+y.at === dmAt) - +(+x.at === dmAt)) || +y.at - +x.at);
+    return out.slice(0, 3).reverse(); // (the most wanted made last: the last one the kept three let go)
   }
   /** A ref back to its row: T / P (Claude's team pick / prop, 1-based), g (the panel's own), A (its safer line) → [row, isProp, t, alt] or null. */
   function sgpRow(rec, ref) {
@@ -24509,7 +24637,8 @@ Answer with the JSON object described by the response format.`;
   let sgpTickAt = 0, sgpRedrawAt = 0;
   /** (1.48) The combos' chances on screen, re-priced every 2 s at the clock the panel shows (as the Live cards' are — a player's line with
    *  each read of Real's box); a leg settling draws the panel again (at most every 4 s): its ✓ / ✗ and the card's end are the draw's. */
-  function sgpTick() {
+  function sgpTick() { return slowTime('sgp', sgpTickNow); } // (1.63.16: timed — slow moments)
+  function sgpTickNow() {
     if (!ui || !ui.body || !sgpLive.length || document.hidden || !cur.game || !isLive(cur.game)) return;
     if (!ui.body.querySelector('[data-sgn],[data-sgl]')) { sgpLive = []; return; } // (1.48 review: another view on screen — 📈, the slip, 🎯 — the last game view's combos aren't priced)
     const now = Date.now(); if (now - sgpTickAt < 2000) return; sgpTickAt = now;
@@ -25186,7 +25315,7 @@ Answer with the JSON object described by the response format.`;
 
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
-    const working = quiet ? '' : cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : ''; // (1.28: with Cancel; a deep reading's stage and clock)
+    const working = quiet ? '' : workLineHtml(); // (1.28: with Cancel; a deep reading's stage and clock)
     return `<div class="gamerow"><span class="game">${esc(r.label || '')}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${lnNote(r)}${evNote(r)}${op2Note(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>${mbHtml()}
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>
       ${body}
@@ -25705,7 +25834,34 @@ Answer with the JSON object described by the response format.`;
   const workQuiet = shown => cur.phase === 'busy' && shown > 0 && !!curRun && runMine(curRun) && !curRun.force && !curRun.paused && !cur.waitSign && view.workOpen !== curRun.my;
   /** 1.47 (the user: "remove the updating wording just have the tabs blue led"): the quiet update is a blue LED on the tab it lands in — no
    *  word; a tap on it still shows the working line with Pause and Cancel. */
-  const workLed = () => `<i class="led" data-act="workOpen" role="button" aria-label="Updating — tap for Pause and Cancel" title="${esc(`${stepTxt() || 'Working'} — an automatic update; the picks stay until it's ready, then move to it. Tap the light for Pause and Cancel.`)}"></i>`;
+  const workLedTitle = () => `${stepTxt() || 'Working'} — an automatic update; the picks stay until it's ready, then move to it. Tap the light for Pause and Cancel.`;
+  const workLed = () => `<i class="led" data-act="workOpen" role="button" aria-label="Updating — tap for Pause and Cancel" title="${esc(workLedTitle())}"></i>`;
+  /** The working line over a reading on screen while a new one is made (predHtml's; 1.28: with Cancel; a deep reading's stage and clock). */
+  const workLineHtml = () => (cur.phase === 'busy' ? (deepNow() && !cur.waitSign ? deepWorkHtml(deepNow()) : `<div class="working"><i></i><span>${pausedTag()}${esc(stepTxt() || 'Working')}… <span class="dim">${!cur.waitSign && runMine(curRun) && etaHtml(curRun) ? `${etaHtml(curRun)} · ` : ''}this reading stays up until the new one is ready</span></span>${cancelBtn()}</div>`) : '');
+  /** 1.63.16 — a reading's step said in place (the user: "when a new reading comes in pre game and live is worst"). Every step of a
+   *  reading — collect's reads, Claude's stages, the steps after it — drew the whole panel again to change one line: the reading on screen
+   *  with its Live board, combos and tiles, a tenth of a second and more each time on a busy game, measured. While the panel shows the
+   *  reading as it was last drawn (workSig: the same game, reading, tab, view, run, pause and bar), only the head's title and the working
+   *  line — or the quiet update's light — are put in place; anything else draws the whole panel, as before. What changes nothing but the
+   *  step's words is all that is drawn this way: everything else that moves calls render() itself. */
+  let workDrawn = '';
+  const workSig = () => [cur.key, cur.data?.at || 0, view.tab, view.which || '', view.lmode || '', view.workOpen || '', String(view.find || ''), curRun ? `${curRun.my}|${+!!curRun.paused}|${+!!curRun.force}` : '', +!!cur.waitSign, +!!deepNow(), minConf()].join('\u00a6');
+  function workPatch() {
+    try {
+      if (!ui || !ui.body || !ui.head || cur.phase !== 'busy' || !cur.data || !view.open || !workDrawn || workDrawn !== workSig()) return false;
+      if (view.settings || view.record || view.slip || view.pick || view.multi || view.board || view.diag || phoneHomeNow()) return false;
+      const ws = ui.body.querySelectorAll(':scope > .working'), leds = ui.body.querySelectorAll('.led[data-act="workOpen"]');
+      if (ws.length + (leds.length ? 1 : 0) !== 1) return false; // (the line or the light — one of them, as predHtml drew it)
+      if (ws.length) { const h = workLineHtml(); if (!h) return false; if (ws[0].rpWork !== h) { ws[0].outerHTML = h; const nw = ui.body.querySelector(':scope > .working'); if (nw) nw.rpWork = h; } }
+      else { const t = workLedTitle(); for (const l of leds) if (l.getAttribute('title') !== t) l.setAttribute('title', t); }
+      ui.head.innerHTML = headHtml();
+      if (deepNow()) deepTick();
+      etaTick();
+      return true;
+    } catch { return false; }
+  }
+  /** A reading's step said: in place where it can be (workPatch), else the whole panel. */
+  const workDraw = () => { if (!workPatch()) render(); };
   const cancelBtn = () => (runMine(curRun) ? pauseBtn(curRun) + '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
   const pausedTag = () => (runMine(curRun) && curRun.paused ? '<b>Paused</b> · ' : '');
   /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
@@ -25794,7 +25950,8 @@ Answer with the JSON object described by the response format.`;
       ${conf.key ? `<div class="small dim"><button class="btn" data-act="edgeRecent">Send recent readings now</button> — the newest reading of each game from the last 12 hours and the week ahead (readings saved before the key was set weren't sent)${view.edgeRecent != null ? ` · ${view.edgeRecent ? `sending ${view.edgeRecent}` : 'none to send'}` : ''}</div>` : ''}`;
   }
 
-  function render() {
+  function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
+  function renderNow() {
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
     try {
@@ -25921,6 +26078,7 @@ Answer with the JSON object described by the response format.`;
   }
   function renderInner0() {
     if (!ui) return;
+    const wd0 = workDrawn; workDrawn = ''; // (1.63.16: what this draw puts on screen — workPatch's test)
     sgpLive = []; // (1.48 review: the combos priced live are the ones this draw puts on screen — none on 📈, the slip, 🎯 or ⚙)
     rkLive = new Map(); // (1.52: the risk folds priced live, as this draw lists them)
     const scroll = ui.body.scrollTop; // keep your place in the panel when it updates
@@ -25953,6 +26111,7 @@ Answer with the JSON object described by the response format.`;
     if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
       try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
       if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; render(); }, Math.max(30, flowUntil - Date.now() + 30));
+      workDrawn = wd0; // (nothing drawn: the body is as it was)
       return;
     }
     const flSame = flK === flipKey && !!cur.data && (view.tab === 'team' || view.tab === 'props'); flipKey = flK;
@@ -25960,7 +26119,7 @@ Answer with the JSON object described by the response format.`;
     const pSig = playSigOf(), pShows = !!cur.data && (cur.phase === 'busy' ? view.open : true), playNow = pShows && !!playSig && pSig !== playSig && playHead(pSig) === playHead(playSig) && (view.tab === 'team' || view.tab === 'props') && !!ui.body.querySelector('.headline'); // (the picks were on screen — never after ⚙ or 📈)
     playSig = pShows ? pSig : null;
     if (playNow) { flipRects = null; playBefore(); } else { playWas = null; if (flSame) flipBefore(); else flipRects = null; }
-    if (cur.phase === 'busy' && cur.data && view.open) { ui.body.innerHTML = predHtml(); findDrew = true; } // a fresh read is on its way: what you have stays up, still tracked live
+    if (cur.phase === 'busy' && cur.data && view.open) { ui.body.innerHTML = predHtml(); findDrew = true; workDrawn = workSig(); } // a fresh read is on its way: what you have stays up, still tracked live
     else if (cur.phase === 'busy') ui.body.innerHTML = (deepNow() && !cur.waitSign ? deepWaitHtml(deepNow()) : `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : `Reading Real's data, then asking Claude${runMine(curRun) && etaHtml(curRun) ? ` · ${etaHtml(curRun)}` : '. Usually 20–60 seconds.'}`}</div></div></div>`)
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -26071,7 +26230,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); render(); }
+    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")
@@ -26203,12 +26362,12 @@ Answer with the JSON object described by the response format.`;
    *  slice runs whole under wrap (the problem log's label — withDiag is synchronous only). The page gets a turn between slices only
    *  while the tab is in front (a hidden tab has nothing on screen to freeze, and its timers are slowed — the steps then run straight on).
    *  A slice is never cut short; a slice under SLICE_MS runs on with the next. */
-  const SLICE_MS = 24; // (1.63.9: 40 → 24 — the freeze when a reading lands: the page gets its turn about every frame and a half)
+  const SLICE_MS = 12; // (1.63.9: 40 → 24 — the freeze when a reading lands: the page gets its turn about every frame and a half; 1.63.16: → 12 — a slice is run whole, so a moment was this plus the slice that crossed it; the steps' own pieces made smaller with it — the simulation, the off-script check, the panel's own lines)
   const pageTurn = () => new Promise(res => { try { const ch = new MessageChannel(); ch.port1.onmessage = () => { try { ch.port1.close(); } catch { /* done */ } res(); }; ch.port2.postMessage(0); } catch { setTimeout(res, 0); } });
   async function stepSlices(wrap, gen) {
     const it = gen(); let t0 = Date.now();
     for (;;) {
-      const r = wrap(() => it.next());
+      const r = slowTime('step', () => wrap(() => it.next())); // (1.63.16: timed — slow moments)
       if (r.done) { if (!document.hidden && Date.now() - t0 >= SLICE_MS) await pageTurn(); return r.value; } // (the panel drawn after it on a turn of its own)
       if (!document.hidden && Date.now() - t0 >= SLICE_MS) { await pageTurn(); t0 = Date.now(); }
     }
@@ -26332,7 +26491,7 @@ Answer with the JSON object described by the response format.`;
       yield;
       const osOn = kind === 'pre' && !liveG && !INDIVIDUAL.has(sport), osCtx = { sport, names, recNow, gameNow, data, label: data.label, start: game.dateTime };
       let osSt = null;
-      if (osOn) { try { osSt = lendMoment(() => osStart(res.pred, osCtx)); } catch (e) { osSt = null; noteOnce('The off-script shift could not be made', errLine(e)); } }
+      if (osOn) { try { const og = osStartGen(res.pred, osCtx); for (;;) { const r = lendMoment(() => og.next()); if (r.done) { osSt = r.value; break; } yield; } } catch (e) { osSt = null; noteOnce('The off-script shift could not be made', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
       yield;
       fillAlts(res.pred, sport, data.label, T, frac, undefined, names);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
@@ -26341,13 +26500,15 @@ Answer with the JSON object described by the response format.`;
       // 2a) 1.37 — a prop of a player out of the game at the reading's moment (fouled out, subbed or sent off, injured out): what he has is what
       //     he ends with, so its chance is the tracker's from there (the report's A. Cisse Points Under 13.5: said 64%, ~92% with him out);
       //     Claude's own number kept as against_own
+      yield; // (1.63.16: a place to give the page back — each of these steps reads the picks whole)
       if (liveG) { try { outProps(res.pred, sport, recNow, gameNow, data.stats, lend); } catch (e) { noteOnce('Props of players out of the game could not be priced', errLine(e)); } }
       // 2a') 1.49 — a yards / points prop far more sure than the score, the clock and what he already has support at this moment is held to
       //      that (the report's Bellinger Receiving Yards Under 23.5: 86% on 23 yards with 31 minutes left, ~52%)
-      if (liveG) { try { liveProps(res.pred, recNow, gameNow, data.stats?.playerBoxScores, lend); } catch (e) { noteOnce('Props could not be held to the live math', errLine(e)); } }
+      if (liveG) { yield; try { liveProps(res.pred, recNow, gameNow, data.stats?.playerBoxScores, lend); } catch (e) { noteOnce('Props could not be held to the live math', errLine(e)); } }
       // 2b) 1.30 — earlier picks still at the bar keep their own lines; one that has won gets its next line (carryEarlier) — priced by this
       //     reading at its moment, before the last word below caps them like every pick
       let carried = null;
+      if (liveG && carryIn && carryIn.length) yield;
       if (liveG && carryIn && carryIn.length) {
         const box = data.stats?.playerBoxScores, tb = data.stats?.gameBoxScore?.teamBoxScores, P1 = res.pred, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
         const famOf = mk => PROP_STATS.findIndex(([re]) => re.test(String(mk || '')));
@@ -26402,10 +26563,10 @@ Answer with the JSON object described by the response format.`;
       //     box lent, as stampLive0 below does; kept as the reading's `gen`, never in its picks
       let gen = null;
       { const box = data.stats?.playerBoxScores;
-        try { lendMoment(() => {
-          gen = genLines(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), out: name => playerOut(name, sport, data.stats), squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
+        try { const gl = genLinesGen(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), out: name => playerOut(name, sport, data.stats), squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
             at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
-          if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
+          for (;;) { const r = lendMoment(() => gl.next()); if (r.done) { gen = r.value; break; } yield; } // (1.63.16: in slices — the moment lent to each)
+          lendMoment(() => { if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         }); } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } }
       yield;
       // 6) the live % starts where each pick was made: the tracker's own price at this moment is kept with it (stampLive0 / anchorLive).
@@ -26424,7 +26585,7 @@ Answer with the JSON object described by the response format.`;
       //     the combos' legs included). After the panel's own lines: a row left out here is never made again as one of them.
       yield;
       let osOut = null;
-      if (osOn) { try { osOut = lendMoment(() => osFinish(res.pred, { ...osCtx, T, st: osSt })); } catch (e) { osOut = null; noteOnce('The off-script check could not read the picks', errLine(e)); } }
+      if (osOn) { try { const og = osFinishGen(res.pred, { ...osCtx, T, st: osSt }); for (;;) { const r = lendMoment(() => og.next()); if (r.done) { osOut = r.value; break; } yield; } } catch (e) { osOut = null; noteOnce('The off-script check could not read the picks', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
       // 7b) 1.32 — same-game combos (SGP): the lines the panel shows, combined, priced from this reading's own numbers at its moment
       //     (sgpBuild — one seeded simulation; no request, no Claude call, never in pred). ⚙ "Same-game combos" off, or a one-on-one sport
       //     or golf: none. A combo that can't be made leaves the reading as it is.
@@ -26468,6 +26629,13 @@ Answer with the JSON object described by the response format.`;
       auditPred(out, data, now);
       if (res.checks && res.checks.left && res.checks.left.length) note('The reading doesn\'t add up', `${sport} ${data.label || target.id}${kind !== 'pre' ? ` (${kind})` : ''}: ${res.checks.left.join(' · ')}${res.checks.step === 'ran' ? ' — still, after the check step' : ''}`); // (1.28: what still disagrees after blendCarry and the check)
       if (briefing.length > BRIEF_MAX * 1.15) note('Brief much longer than planned', `${target.sport}: ${briefing.length} chars`);
+      // (1.63.16) the combos' simulations the first draw of this reading reads for their chances now (sgpNow → sgpSimFor: the Live board's
+      //  readings, the demon combo's) — the game on screen, in play: made here in slices and kept where that draw looks for them, the very ones
+      //  it would make (each reading's own prep and seed); the draw had made them in one block as the reading landed
+      if (savedOk && stillHere() && cur.game && isLive(cur.game) && !playedOut(cur.game)) {
+        let warm = []; try { warm = sgpWarmList([...Object.values(cur.preds || {}), out]); } catch { warm = []; }
+        for (const wr of warm) { try { const sf = sgpSimForGen(wr, true); for (;;) { yield; if (!stillHere()) break; const r = lendMoment(() => sf.next()); if (r.done) break; } } catch { /* the draw makes it */ } }
+      }
       return { out, liveG };
     });
   }
@@ -26655,11 +26823,11 @@ Answer with the JSON object described by the response format.`;
       if (had) { cur.phase = 'busy'; cur.step = tag ? tag + 'reading the game so far' : 'Updating'; render(); }
       let readAt = Date.now();
       const get = (p, o) => { readBusyMark(); if (st) st.reads++; return realGetRaw(p, o); }; // (1.28: readBusy — another tab's background reader waits while this gathers; a deep reading counts its reads)
-      const data = await collect(target.id, target.sport, s => { meRun.step = tag + s; trayDraw(); if (scr()) { cur.step = tag + s; render(); } }, { signal, get, plan });
+      const data = await collect(target.id, target.sport, s => { meRun.step = tag + s; trayDraw(); if (scr()) { cur.step = tag + s; workDraw(); } }, { signal, get, plan }); // (1.63.16: the step's words in place — workDraw)
       if (plan.deep && data.live) { plan = { deep: false, mode: 'standard', why: 'in-game', lead: 0 }; meRun.plan = plan; if (cur.stages === myStages) cur.stages = null; myStages = null; spendHold(holdId, 0); holdId = null; } // (it started while it was gathered: never a deep in-game reading)
       let seeded = false;
       if (plan.deep && !data.ended) { // (1.28) a deep reading seeds the league pool before Claude reads (seedPool runs after a standard one)
-        meRun.step = 'Reading recent games across the league for the league-wide numbers'; trayDraw(); if (scr()) { cur.step = meRun.step; render(); }
+        meRun.step = 'Reading recent games across the league for the league-wide numbers'; trayDraw(); if (scr()) { cur.step = meRun.step; workDraw(); }
         await seedPool(target.sport, { force: true, signal, get, gap: DEEP.gap }); // (1.30: it goes on off screen too — its run's Cancel stops it)
         seeded = true;
         if (signal.aborted) throw cancelErr();
@@ -26739,7 +26907,7 @@ Answer with the JSON object described by the response format.`;
       const tag0 = tag; tag = tagFor(nowG, kind);
       meRun.kind = kind;
       if (tag !== tag0 && typeof meRun.step === 'string') { meRun.step = tag + (tag0 && meRun.step.startsWith(tag0) ? meRun.step.slice(tag0.length) : meRun.step); trayDraw(); }
-      if (tag !== tag0 && scr() && cur.phase === 'busy' && typeof cur.step === 'string') { cur.step = tag + (tag0 && cur.step.startsWith(tag0) ? cur.step.slice(tag0.length) : cur.step); render(); }
+      if (tag !== tag0 && scr() && cur.phase === 'busy' && typeof cur.step === 'string') { cur.step = tag + (tag0 && cur.step.startsWith(tag0) ? cur.step.slice(tag0.length) : cur.step); workDraw(); }
       // (1.28 final) a reading of this stage saved meanwhile — in another tab — stands: an automatic one isn't paid for twice
       // (1.29 review: the stage it began as too, when the moment read moved it — another tab's 'live' reading saved while this one gathered
       //  past halfway — and, for one that became the halftime look, any saved reading that covers the look now — halfCovered)
@@ -26748,11 +26916,11 @@ Answer with the JSON object described by the response format.`;
         if ([...new Set([kind0 || kind, kind])].some(newer) || (kind === 'half' && kind0 !== 'half' && !halfCovered(predsThen) && halfCovered(loadPreds(ck)))) { meRun.endWhy = 'a reading of it was saved meanwhile in another tab'; if (scr()) { cur.preds = loadPreds(ck); if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = ''; } render(); } if (kind === 'pre') bgKick(); return; }
       }
       meRun.claude = true; if (scr()) meRun.step = cur.step; // (1.28: Claude's steps — the background reader's reads no longer wait for this run)
-      const stNow = plan.deep ? myStages : null, onStage = (k, x) => { tmGo(meRun.tm, k, x); if (x && x.retry && meRun.tm) meRun.tm.paused = true; if (stNow) { stageGo(stNow, k, x); trayDraw(); if (scr()) render(); } }; // (1.35: every reading's stages timed; a retry's wait is no usual time — not kept)
+      const stNow = plan.deep ? myStages : null, onStage = (k, x) => { tmGo(meRun.tm, k, x); if (x && x.retry && meRun.tm) meRun.tm.paused = true; if (stNow) { stageGo(stNow, k, x); trayDraw(); if (scr()) workDraw(); } }; // (1.35: every reading's stages timed; a retry's wait is no usual time — not kept)
       fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
-      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; render(); } } });
+      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; workDraw(); } } });
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
@@ -26765,7 +26933,7 @@ Answer with the JSON object described by the response format.`;
       if (kind === 'pre') { if (!seeded) setTimeout(() => seedPool(target.sport), 5000); bgKick(); } // (1.28: and the games starting with it, in the background; a deep reading seeded before Claude — not again)
       if (cur.key !== myKey) return;
       cur.preds[kind] = out; if (view.lmode !== 'pre') view.which = kind; // (1.34 review: the cards you chose stay — the new reading is on the board and in the switcher)
-      showSaved(); cur.phase = 'done'; if (!had || !view.userTab || view.tab === 'results') view.tab = 'team'; render();
+      showSaved(); cur.phase = 'done'; if (!had || !view.userTab || view.tab === 'results') view.tab = 'team'; slowReadAt = slowNow(); render();
       if (liveG) setTimeout(liveCheck, 1500); // the read took a minute: bring the score and the live lines up to date right away
     } catch (err) {
       if (!scr()) { // (1.30: a reading made off screen ends in the tray — cancelled: gone; failed: said there, and noted under its own game)
@@ -28749,12 +28917,11 @@ Answer with the JSON object described by the response format.`;
     const now = Date.now(), snap = { at: now, game, stats: stats || (keepOld ? old.stats : null), statsAt: stats ? now : keepOld ? +old.statsAt || 0 : 0, statsWhere: stats ? (() => { try { return boardSig(game); } catch { return ''; } })() : keepOld ? old.statsWhere || '' : '', fail: 0 }; // (statsWhere, review of 1.63.15: the board its box was read beside — boxThen)
     bglSnap.set(key, snap);
     if (stats?.playerBoxScores && live) try { partSnapNote(game, stats.playerBoxScores, sport); } catch { /* the part props wait for the review */ }
-    let ot = null; try { ot = bglOnTrack(bglRows(key, game, snap.stats, loadPreds(ck))); } catch { ot = null; }
+    let ot = null; try { ot = slowTime('bg', () => bglOnTrack(bglRows(key, game, snap.stats, loadPreds(ck)))); } catch { ot = null; } // (1.63.16: timed — slow moments)
     const endN = ended ? (+sum0?.endN || 0) + 1 : 0, fin = ended && (!!stats || endN >= 3); // (a final whose box Real doesn't give: asked three times, then left — the settle round and the review read it)
     bglSumPut(key, { at: now, failAt: 0, fail: 0, st: live ? 'live' : ended ? 'final' : 'pre', sc: [+game.awayTeamScore || 0, +game.homeTeamScore || 0], pn: String(game.periodName || '').slice(0, 24), start: Date.parse(game.dateTime || '') || 0, ...(ot || {}), fin, endN });
     if (fin) snap.fin = true;
-    try { glSig = ''; glListSig = ''; glDraw(); } catch { /* the list draws at its next render */ }
-    d2Draw(true);
+    slowTime('bg', () => { try { glSig = ''; glListSig = ''; glDraw(); } catch { /* the list draws at its next render */ } d2Draw(true); });
     return snap;
   }
   /** Back on a game the background kept up to date: its box is on screen at once (the panel's own maths, no Claude call) while run() reads

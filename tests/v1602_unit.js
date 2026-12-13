@@ -72,7 +72,7 @@ const outOf = name => { try { const f = S.playerOut; return typeof f === 'functi
   // pre-game: the rule is never asked (a player can't be out before kick-off by this rule)
   check('pre-game, the panel\'s own lines never ask whether a player is out', !seen.length, seen);
   const src = require('fs').readFileSync(FILE, 'utf8');
-  check('in play, genLines skips a player the rule finds out (and the reading passes it the rule)', /if \(live && typeof ctx\.out === 'function'[^\n]*ctx\.out\(pl\.player\)[^\n]*\) continue;/.test(src) && /genLines\(res\.pred, \{[^\n]*out: name => playerOut\(name, sport, data\.stats\)/.test(src));
+  check('in play, genLines skips a player the rule finds out (and the reading passes it the rule)', /if \(live && typeof ctx\.out === 'function'[^\n]*ctx\.out\(pl\.player\)[^\n]*\) continue;/.test(src) && /genLines(?:Gen)?\(res\.pred, \{[^\n]*out: name => playerOut\(name, sport, data\.stats\)/.test(src));
   check('(review) the reading\'s card says why they were left out', /p\.removed_out \? `<div class="dim msg">\$\{p\.removed_out\} prop[^\n]*players out of the game/.test(src));
   check('(review) flipCheck: a prop of a player out goes against no earlier pick', /delete t\.flip; delete t\.alt_flip;\n\s*if \(isProp && t\.out_now\) continue;/.test(src));
   check('…and carryEarlier is passed the same rule', /out: row => playerOut\(row\.player, sport, data\.stats\)/.test(src));
