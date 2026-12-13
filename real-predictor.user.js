@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.13
+// @version      1.63.14
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -15562,6 +15562,34 @@ Answer with the JSON object described by the response format.`;
    *  190) A yes / no total is the score's only when its question is about a side, both or the game: once the sides' names, a part, the number
    *  and the words of a total are taken out, nothing is left — a player's name, "a player", "anyone" is another question. */
   const YN_SUBJ_FILL = /\b(?:there|be|home|away|to|score|scores|scored|points?|pts|goals?|runs?|total|totals|game|match|team|teams|combined|over|under|or|more|at|least|the|will|in|of|incl|including|ot|overtime|full[- ]?time|regulation|yes|no|threes?|three[- ]pointers?|3-?pointers?|3pt|corners?|cards?|shots?|on|target|rebounds?|assists?|hits?|strikeouts?|sacks?|touchdowns?|tds?|field|blocks?|steals?|saves?|fouls?|turnovers?|penalt(?:y|ies)|made|have|has|get|gets)\b|\d+(?:\.\d+)?|[+&/:·,.()?\-–]/gi;
+  /** 1.63.14 (the v1.63.13 report, BOS @ CAR in the 3rd: nhl "CAR Power-Play Goal" · No — "Pick the live tracker can't read — none of the
+   *  usual checks" — and "Goal in 3rd Period" · Yes — "Live tracker skips part-game markets"): a yes / no question with no number in it,
+   *  "is there a goal" — the game's, a side's, a part's, a side's in a part, a power-play goal (the game's or a side's), baseball's run in
+   *  the 1st inning (YRFI / NRFI) — is that count's Over / Under 0.5, followed as the tracker follows "3rd Period Total Goals" · Over 0.5 and
+   *  "CAR Power Play Goals" · Under 0.5. Anything else in the words (first, next, last, both, each, a win, a player, a number) is another
+   *  question and is left alone. Only the tracker reads it (trackPick0): the row, its tile and its bet are as before. */
+  const YN_ANY_UNIT = { soccer: 'Goals', nhl: 'Goals', mlb: 'Runs', ncaabb: 'Runs' };
+  const YN_ANY_PART = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\s+(?:half|period)\b|\b[12]h\b|\bh[12]\b|\b(?:1st|first)\s+inning\b/i;
+  const YN_ANY_WORDS = /^(?:(?:will|is|are)\s+there\s+(?:be\s+)?)?(?:(?:an?|any)\s+)?(?:(power[\s-]?play)\s+)?(goals?|runs?)(?:\s+(?:be\s+)?scored)?(?:\s+(?:in|during)(?:\s+the)?)?$|^(?:to\s+)?(score|scores)(?:\s+(?:an?|any)\s+(?:(power[\s-]?play)\s+)?(goals?|runs?))?(?:\s+(?:in|during)(?:\s+the)?)?$/i;
+  function ynAnyGoal(t, names, sport) {
+    const unit = YN_ANY_UNIT[sport], m0 = String(t?.market || '').replace(/\?+\s*$/, '').trim();
+    let pk = String(t?.pick || '').trim().toLowerCase().replace(/[.!?]+$/, '');
+    if (!unit || (pk !== 'yes' && pk !== 'no')) return null;
+    let x = namesOut(m0, names);
+    const rfi = unit === 'Runs' && x.match(/^\s*([ny])rfi\s*$/i); // (YRFI: a run in the 1st inning; NRFI: none — its Yes is the Under)
+    if (rfi && rfi[1].toLowerCase() === 'n') pk = pk === 'yes' ? 'no' : 'yes';
+    const pm = rfi ? ['1st inning'] : x.match(YN_ANY_PART), part = pm ? pm[0] : '';
+    if (/inning/i.test(part) && unit !== 'Runs') return null;
+    if (!rfi) { x = x.replace(YN_ANY_PART, ' ').replace(/[-–:·,]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+    const w = rfi ? ['', null, 'runs'] : x.match(YN_ANY_WORDS); if (!w) return null;
+    const noun = String(w[2] || w[5] || (w[3] ? unit : '')).toLowerCase(), pp = !!(w[1] || w[4]);
+    if (!noun || (unit === 'Goals') !== /^goal/.test(noun) || (pp && (sport !== 'nhl' || part))) return null; // (a power-play goal is Real's box count, pp% × ppo — the whole game's only)
+    const s = sideIn(m0, names);
+    if (!s && w[3]) return null; // ("to score" with no side: whose?)
+    const key = s ? tkOf(names, s) : null;
+    const market = `${part ? `${part} ` : ''}${key ? `${key} ` : ''}${pp ? `${key ? '' : 'Total '}Power Play Goals` : `${key ? '' : 'Total '}${unit}`}`;
+    return { ...t, market, pick: `${pk === 'yes' ? 'Over' : 'Under'} 0.5`, team: key || 'game', counts: pp ? 'other' : 'score', ynWas: t.pick };
+  }
   const ynSubjOk = (market, names) => { const x = namesOut(String(market || ''), names).replace(YN_PART_RE, ' '); return !/\b(?:player|anyone|anybody|someone|either|any)\b/i.test(x) && !x.replace(YN_SUBJ_FILL, ' ').trim(); };
   const namesOut = (x, names) => [...(names?.a || []), ...(names?.h || [])].map(n => String(n || '').trim()).filter(n => n.length >= 2).sort((p, q) => q.length - p.length).reduce((y, n) => y.replace(new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'gi'), '$1 '), String(x || ''));
   /** (review of 1.63.4: "Race to 2 Touchdowns" · KC was won at 7-0, "Race to 5 Hits" at 5-1 in runs) A race the score answers: its number
@@ -15685,6 +15713,8 @@ Answer with the JSON object described by the response format.`;
   };
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     rec = rowRec(t, isProp, rec);
+    if (!isProp && !t.promoted && !o.yaDone) { let ya = null; try { ya = ynAnyGoal(t, namesOf(rec), rec?.sport); } catch { ya = null; } // (1.63.14: "Goal in 3rd Period" · Yes — Over 0.5 of the 3rd — only where nothing else reads the question: "FUL to Score", YRFI keep their own words)
+      if (ya) { const o2 = { ...o, yaDone: true }; return trackPick0(t, isProp, rec, game, box, noMore, plain, o2) || trackPick0(ya, isProp, rec, game, box, noMore, plain, o2); } }
     if (!isProp && rec?.sport === 'soccer') { let dr = null; try { dr = drawRoute(t, namesOf(rec)); } catch { dr = null; }
       if (dr) { const z = trackPick0(dr.t, false, rec, game, box, noMore, plain, o); if (!z || !dr.flip) return z;
         return { ...z, p: 1 - z.p, done: z.done === 'won' ? 'lost' : z.done === 'lost' ? 'won' : z.done, txt: `${z.txt}${z.done ? '' : ' · no draw'}` }; } }
@@ -18805,7 +18835,12 @@ Answer with the JSON object described by the response format.`;
         return;
       }
       if (kGet(d, 'details', 'live_data_delayed') === true) { k.setAside++; st.ignored++; return; } // (live_data_delayed: Kalshi's own flag on the answer — set aside, never counted)
-      const ts = +kGet(d, 'details', 'last_updated_ts'); if (!Number.isFinite(ts) || ts <= 0) { k.setAside++; st.ignored++; if (KALSHI_IN.test(status)) unread('stamp'); return; }
+      // 1.63.14 (the v1.63.13 report: an NHL game's answers came with no stamp of their own — every one set aside, the game let go): an
+      // answer with no stamp is dated by its own Date header — the second it was made, so never earlier than its clock was; a change of
+      // its clock is then dated when first seen, as an outside scoreboard's is. With neither, set aside as before.
+      const ts0 = +kGet(d, 'details', 'last_updated_ts'), own = Number.isFinite(ts0) && ts0 > 0, hd = !own && meta && Number.isFinite(+meta.date) && +meta.date > 0 ? +meta.date / 1000 : null;
+      if (!own && hd == null) { k.setAside++; st.ignored++; if (KALSHI_IN.test(status)) unread('stamp'); return; }
+      const ts = own ? ts0 : hd; if (!own) st.byDate = (st.byDate || 0) + 1;
       if (ts < k.lastTs) return; // (an older answer than one already taken — a cached copy)
       k.lastTs = ts;
       // Kalshi's clock against this computer's: the Date header (its own second, the middle of it) against the middle of the request
@@ -18854,7 +18889,7 @@ Answer with the JSON object described by the response format.`;
     const lines = [`Kalshi's live game clock (⚙): ${off ? 'OFF for this version — Kalshi refused the request (403)' : extDead.kalshi ? 'OFF for this session — no answer three times in a row, three times over' : on ? 'on' : 'off'} · requests counted under their own key (netk)`];
     for (const G of extState.values()) {
       const st = G.srcs.kalshi; if (!st || !st.asked) continue;
-      lines.push(`Kalshi's live game data — ${G.label}: ${st.label === 'matched' ? 'matched' : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.n429 ? `, 429 ×${st.n429} (backed off up to ${st.backMax} s)` : ''}${st.rests ? `, rested ${st.rests}×` : ''}; sightings taken ${st.used}, set aside ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}${st.ur ? ` · couldn't read: ${Object.entries(st.ur).map(([w, n]) => `${KALSHI_UR[w] || w} ×${n}`).join(', ')}` : ''}`);
+      lines.push(`Kalshi's live game data — ${G.label}: ${st.label === 'matched' ? 'matched' : st.why || (st.phase === 'find' ? 'not found yet' : st.phase)} — asked ${st.asked}, answered ${st.answered}, failed ${st.failed}${st.n429 ? `, 429 ×${st.n429} (backed off up to ${st.backMax} s)` : ''}${st.rests ? `, rested ${st.rests}×` : ''}; sightings taken ${st.used}, set aside ${st.ignored}${st.brk ? `, in a break ${st.brk}` : ''}${st.byDate ? `, dated by the answer's own time (no stamp of its own) ${st.byDate}` : ''}${st.ur ? ` · couldn't read: ${Object.entries(st.ur).map(([w, n]) => `${KALSHI_UR[w] || w} ×${n}`).join(', ')}` : ''}`);
     }
     return lines;
   }
