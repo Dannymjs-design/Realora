@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.6
+// @version      1.63.7
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -991,6 +991,9 @@
 
   const SCORE_SPORTS = new Set(['soccer', 'nhl', 'mlb', 'ncaabb']); // low-scoring: every score changes the game, so in-game predictions follow the score
   const FOLLOW_SPORTS = new Set([...SCORE_SPORTS, 'nfl', 'ncaaf']);   // football too: a touchdown or field goal changes the game
+  /** (1.63.7, Saturday night's NHL games: Real names an intermission "1st Int" / "2nd Int", and the head said "1st Int · 0:00.0") the
+   *  short name of a break, beside the words each break test already knew. */
+  const INT_WORD = /^\d+(?:st|nd|rd|th)? ?int\b/i;
   const INDIVIDUAL = new Set(['ufc', 'tennis', 'golf']); // the two "teams" are fighters / players (golf: a whole field)
   const PLAYERS_PER_TEAM = { nfl: 14, ncaaf: 14, soccer: 11, nhl: 10, mlb: 10, ncaabb: 10 };
   const DEEP_GAMES = 4;      // recent games per team shown in full (period scores + box scores)
@@ -17505,7 +17508,7 @@ Answer with the JSON object described by the response format.`;
    *  display fields when Real sends them. */
   function periodLeft(g, sport) {
     if (!g || !isLive(g) || !PERIOD_MIN[sport] || endState(g, sport)) return null;
-    if (/half ?time|^half$|^ht$|^end\b|intermission|break/i.test(String(g.periodName || ''))) return null;
+    if (/half ?time|^half$|^ht$|^end\b|intermission|break/i.test(String(g.periodName || '')) || INT_WORD.test(String(g.periodName || ''))) return null;
     const ai = g.additionalInfo || {}, fb = sport === 'ncaaf' && ai.displayMinutes != null && Number.isFinite(+ai.displayMinutes);
     const m = fb ? +ai.displayMinutes : +g.timeRemainingMinutes, sx = fb ? +ai.displaySeconds || 0 : +g.timeRemainingSeconds || 0;
     if (!Number.isFinite(m)) return null;
@@ -24744,7 +24747,7 @@ Answer with the JSON object described by the response format.`;
     // the time of the read is in the row's title (the live check reads once a minute)
     // (Real's clock as Real shows it: soccer "45+2'", basketball's last minute in tenths — and it runs with Real's own clock: .gclk, tickLive)
     const sp0 = cur.sport || r.sport, clk0 = sp0 === 'tennis' ? (g0 && isLive(g0) ? tnLiveTxt(g0) : '') /* (1.63.3: tennis has no clock — the set's games and points) */ : g0 && isLive(g0) && PERIOD_MIN[sp0] && g0.timeRemainingMinutes != null ? (sp0 === 'soccer' ? `${+g0.timeRemainingMinutes || 0}${+g0.timeRemainingSeconds > 0 ? `+${+g0.timeRemainingSeconds}` : ''}'` : (+g0.timeRemainingMinutes || 0) === 0 && g0.clockDecimal != null && Number.isFinite(parseFloat(g0.clockDecimal)) ? headClock(parseFloat(g0.clockDecimal)) : `${+g0.timeRemainingMinutes || 0}:${String(+g0.timeRemainingSeconds || 0).padStart(2, '0')}`) : '';
-    const perName = period0 ? String(partName(period0, sp0)).replace(/^./, c => c.toUpperCase()) : '', showClk = !!clk0 && !/^(half|halftime|ht|end\b)/i.test(period0);
+    const perName = period0 ? String(partName(period0, sp0)).replace(/^./, c => c.toUpperCase()) : '', showClk = !!clk0 && !/^(half|halftime|ht|end\b)/i.test(period0) && !INT_WORD.test(period0);
     const period = period0 ? `${perName}${showClk ? ` · ${clk0}` : ''}` : '';
     const sideBySide = / @ | vs /.test(String(r.label || '')) && (cur.sport || r.sport) !== 'golf', settles = !INDIVIDUAL.has(cur.sport || r.sport); // (golf has a field, not two sides; one-on-one sports aren't followed live)
     const finalNow = g0 && playedOut(g0) ? `<div class="live fin"><span class="lv">FINAL</span>${sideBySide ? `<span class="sep"> · </span><span class="sc">${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}</span>` : ''}${REG_PERIODS[cur.sport || r.sport] && +g0.period > REG_PERIODS[cur.sport || r.sport] ? `<span class="per"><span class="sep"> · </span>after ${esc(extraWord(cur.sport || r.sport, g0))}</span>` : ''}</div>${r.graded ? '' : `<div class="dim small msg">${settles ? 'Each pick below the panel can settle shows how it finished, from Real\'s final box (the rest are left to the review). ' : ''}${reviewTxt(r)}.</div>`}` : '';
@@ -26684,7 +26687,7 @@ Answer with the JSON object described by the response format.`;
   function boxFastPlay(g, sport) {
     if (!g || !isLive(g) || endState(g, sport)) return false;
     const pn = String(g.periodName || '');
-    if (/half ?time|^half$|^ht$|^end\b|intermission|break|^mid\b|shoot/i.test(pn)) return false;
+    if (/half ?time|^half$|^ht$|^end\b|intermission|break|^mid\b|shoot/i.test(pn) || INT_WORD.test(pn)) return false;
     if (sport === 'soccer' || /^(mlb|ncaabb)$/.test(sport)) return true;
     const left = periodLeft(g, sport); return left == null ? !PERIOD_MIN[sport] : left > 0;
   }
@@ -29299,7 +29302,7 @@ Answer with the JSON object described by the response format.`;
     const clkOf = x => { try {
       if (sp === 'tennis') { const t = tnLiveTxt(x); return `${x.period ? `set ${+x.period} · ` : ''}${t}`; }
       const pn = String(x.periodName || ''), per = pn ? String(partName(pn, sp)) : '';
-      if (/^(half|halftime|ht|end\b)/i.test(pn) || x.timeRemainingMinutes == null || REG_PERIODS[sp] === 9) return per;
+      if (/^(half|halftime|ht|end\b)/i.test(pn) || INT_WORD.test(pn) || x.timeRemainingMinutes == null || REG_PERIODS[sp] === 9) return per;
       if (sp === 'soccer') return `${+x.timeRemainingMinutes || 0}${+x.timeRemainingSeconds > 0 ? `+${+x.timeRemainingSeconds}` : ''}'`;
       return `${per ? `${per} · ` : ''}${+x.timeRemainingMinutes || 0}:${String(+x.timeRemainingSeconds || 0).padStart(2, '0')}`;
     } catch { return ''; } };
@@ -29314,7 +29317,12 @@ Answer with the JSON object described by the response format.`;
       if (old.gm) return { st: 'live', sc: sc(old.gm), clk: clkOf(old.gm), ago: now - old.at };
       const s2 = Array.isArray(old.sum.sc) ? [+old.sum.sc[0] || 0, +old.sum.sc[1] || 0] : null;
       if (s2) return { st: 'live', sc: s2, clk: old.sum.pn ? String(partName(String(old.sum.pn), sp) || '') : '', ago: now - old.at }; }
-    if (+g.start && +g.start <= now) return { st: 'due' };
+    // (1.63.7, Saturday night's list: "NHL · due · 8:00 PM" for a game 2½ hours in, for the minutes after a reload before the background
+    // read it, while the tray said live) the tray's rule: "due" only in a team game's first GL_DUE past its start (a late start); past it
+    // and inside its likely length, it is on — "started …, not read yet" until a read gives the score
+    if (+g.start && +g.start <= now) {
+      if (!INDIVIDUAL.has(sp) && now - +g.start >= GL_DUE && now - +g.start < (SETTLE_LEN[sp] || 150) * 60000 * 1.6) return { st: 'started' };
+      return { st: 'due' }; }
     return { st: +g.start ? 'pre' : null };
   }
   /** (1.63.6) How a list game's winner row ended (✓ / ✗ beside it on the list): the settlement's or review's own result where they hold
@@ -29363,7 +29371,7 @@ Answer with the JSON object described by the response format.`;
       // (1.63.6) where the game is — live with its score and clock, final with its score and the winner row's ✓ / ✗, due past its start
       let nw = null; try { nw = multiNow(g, g.rec); } catch { nw = null; }
       const scTxt = x => `${esc(A || '')} ${x[0]}-${x[1]} ${esc(H || '')}`.trim(), ago = nw && nw.ago > 4 * 60000 ? ` <span class="dim">(read ${esc(bgTime(Date.now() - nw.ago))})</span>` : '';
-      const when = nw && nw.st === 'live' ? `<b>LIVE</b> · ${scTxt(nw.sc)}${nw.clk ? ` · ${esc(nw.clk)}` : ''}${ago}` : nw && nw.st === 'final' ? `<b>Final</b> · ${scTxt(nw.sc)}` : nw && nw.st === 'due' ? `due · ${esc(multiWhen(+g.start))}` : g.start ? esc(multiWhen(+g.start)) : '';
+      const when = nw && nw.st === 'live' ? `<b>LIVE</b> · ${scTxt(nw.sc)}${nw.clk ? ` · ${esc(nw.clk)}` : ''}${ago}` : nw && nw.st === 'final' ? `<b>Final</b> · ${scTxt(nw.sc)}` : nw && nw.st === 'due' ? `due · ${esc(multiWhen(+g.start))}` : nw && nw.st === 'started' ? `<b>LIVE</b> · started ${esc(multiWhen(+g.start))} · not read yet` : g.start ? esc(multiWhen(+g.start)) : '';
       let wd = null; try { wd = g.rec ? multiWinDone(g.rec, W, nw) : null; } catch { wd = null; }
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${nw && (nw.st === 'live' || nw.st === 'final') ? 'read ' : ''}${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
       const what = g.rec ? `${stateMark(wd)}${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}</span>` : w ? `${esc(ky(w.team, g.rec))} <span class="${confClass(+w.win_probability)}">${gradeHtml(+w.win_probability)}</span>` : ''}${score}`

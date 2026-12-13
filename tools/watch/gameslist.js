@@ -74,7 +74,7 @@ const isFin = g => !!g && (g.isClosed === true || /final|closed|complete/i.test(
 function preGame(g0) {
   const g = clone(g0), sp = g.sport;
   Object.assign(g, { status: 'scheduled', isClosed: false, gameEndDateTime: null, closedAt: null, activeRun: null, largestLead: null, leadChanges: null, updatedAt: null,
-    awayTeamScore: sp === 'ncaam' ? 0 : null, homeTeamScore: sp === 'ncaam' ? 0 : null, period: 1,
+    awayTeamScore: hoops(sp) ? 0 : null, homeTeamScore: hoops(sp) ? 0 : null, period: 1,
     periodName: sp === 'nhl' ? '1st' : sp === 'soccer' ? 'H1' : sp === 'tennis' ? 'Set 1' : null, timeRemainingMinutes: sp === 'nhl' ? 20 : 0, timeRemainingSeconds: 0 });
   if (g.additionalInfo && typeof g.additionalInfo === 'object') { const ai = g.additionalInfo; for (const s of ['awayScoreInfo', 'homeScoreInfo']) if (ai[s]) ai[s] = { ...ai[s], setScores: [], gameScore: null, isServing: false }; delete ai.possessionTeamId; }
   if (g.display) g.display = { ...g.display, isClutchTime: false };
@@ -102,7 +102,9 @@ const half5 = v => Math.floor(v) + 0.5;
 let seedN = 1; const rnd = () => { seedN = (seedN * 1103515245 + 12345) & 0x7fffffff; return seedN / 0x7fffffff; };
 const pois = l => { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; };
 const gauss = () => { const u = Math.max(1e-9, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-const SPEC = { ncaam: { parts: 2, len: 20, ot: 5, T: 145, M: 3.5, sdPart: 8.5, unit: 'Points', part: i => `${i + 1 === 1 ? '1st' : '2nd'} Half`, pp: i => `H${i + 1}` },
+const hoops = s => s === 'ncaam' || s === 'nba'; // basketball: college by halves, the NBA by quarters
+const SPEC = { nba: { parts: 4, len: 12, ot: 5, T: 228, M: 3, sdPart: 7, unit: 'Points', part: i => `${['1st', '2nd', '3rd', '4th'][i]} Quarter`, pp: i => `Q${i + 1}` },
+  ncaam: { parts: 2, len: 20, ot: 5, T: 145, M: 3.5, sdPart: 8.5, unit: 'Points', part: i => `${i + 1 === 1 ? '1st' : '2nd'} Half`, pp: i => `H${i + 1}` },
   nhl: { parts: 3, len: 20, ot: 5, T: 6.1, M: 0.25, unit: 'Goals', part: i => `${['1st', '2nd', '3rd'][i]} Period`, pp: i => `P${i + 1}` },
   soccer: { parts: 2, len: 45, T: 2.65, M: 0.3, unit: 'Goals', part: i => `${i ? '2nd' : '1st'} Half`, pp: i => `H${i + 1}` } };
 /** The game so far: minutes played, each part's score so far. */
@@ -125,8 +127,8 @@ function stateOf(sport, G, stats) {
 function simulate(sport, G, stats, n = 3000) {
   const S = SPEC[sport], st = stateOf(sport, G, stats);
   let T = +G.overUnder || S.T, M = S.M; // home margin
-  if (sport === 'ncaam') { const sp = parseFloat(G.pointSpread); if (Number.isFinite(sp)) M = (G.awayTeamRank && !G.homeTeamRank) ? -Math.abs(sp) : Math.abs(sp); }
-  if (sport === 'ncaam' && T > 200) T = S.T;
+  if (hoops(sport)) { const sp = parseFloat(G.pointSpread); if (Number.isFinite(sp)) M = (G.awayTeamRank && !G.homeTeamRank) ? -Math.abs(sp) : Math.abs(sp); }
+  if (sport === 'ncaam' && T > 200) T = S.T; /* (the NBA's totals are 200+: kept) */
   const rate = { a: (T - M) / 2 / (S.parts * S.len), h: (T + M) / 2 / (S.parts * S.len) };
   const out = [];
   for (let k = 0; k < n; k++) {
@@ -137,7 +139,7 @@ function simulate(sport, G, stats, n = 3000) {
       if (played) { a = played.a; h = played.h; }
       else {
         if (st.el > p0 && st.el < p1) { const sofar = st.done[i] || { a: st.a0 - parts.reduce((s, x) => s + x[0], 0), h: st.h0 - parts.reduce((s, x) => s + x[1], 0) }; a = Math.max(0, sofar.a); h = Math.max(0, sofar.h); }
-        if (sport === 'ncaam') { const sd = S.sdPart * Math.sqrt(left / S.len); a += Math.max(0, rate.a * left + sd * gauss()); h += Math.max(0, rate.h * left + sd * gauss()); a = Math.round(a); h = Math.round(h); }
+        if (hoops(sport)) { const sd = S.sdPart * Math.sqrt(left / S.len); a += Math.max(0, rate.a * left + sd * gauss()); h += Math.max(0, rate.h * left + sd * gauss()); a = Math.round(a); h = Math.round(h); }
         else { a += pois(rate.a * left); h += pois(rate.h * left); }
       }
       parts.push([a, h]); A += a; H += h;
@@ -162,7 +164,7 @@ function propPlayers(sport, G, feed, K) {
   const det = p => (p.details || []).map(d => d.text || '').join(' ');
   const num = (p, re) => { const m = re.exec(det(p)); return m ? +m[1] : null; };
   const side = p => (p.teamId === G.awayTeamId ? K.a : K.h);
-  if (sport === 'ncaam') return P.map(p => ({ p, side: side(p), pts: num(p, /([\d.]+) pts/), reb: num(p, /([\d.]+) reb/), ast: num(p, /([\d.]+) ast/) })).filter(x => x.pts != null).sort((a, b) => b.pts - a.pts).slice(0, 6);
+  if (hoops(sport)) return P.map(p => ({ p, side: side(p), pts: num(p, /([\d.]+) pts/), reb: num(p, /([\d.]+) reb/), ast: num(p, /([\d.]+) ast/) })).filter(x => x.pts != null).sort((a, b) => b.pts - a.pts).slice(0, 6);
   if (sport === 'nhl') return P.filter(p => p.position !== 'G').map(p => ({ p, side: side(p), pts: num(p, /(\d+) pts/), g: num(p, /(\d+) goal/) })).filter(x => x.pts != null).sort((a, b) => b.pts - a.pts).slice(0, 6)
     .concat(P.filter(p => p.position === 'G' && /Expected goalie/i.test(det(p))).map(p => ({ p, side: side(p), goalie: true })));
   if (sport === 'soccer') { const byRank = P.filter(p => /^(F|M)$/.test(p.position || '')).sort((a, b) => (+a.primaryRanking || 9999) - (+b.primaryRanking || 9999)); return byRank.slice(0, 6).map(p => ({ p, side: side(p), fwd: p.position === 'F' })); }
@@ -173,7 +175,7 @@ function propPlayersAny(sport, G, feed, K) {
   const a = propPlayers(sport, G, feed, K); if (a.filter(x => !x.goalie).length || sport === 'soccer' && a.length) return a;
   const P = (feed.players || []).filter(p => p && p.injuryStatus !== 'Out' && (p.teamId === G.awayTeamId || p.teamId === G.homeTeamId) && p.position !== 'G').sort((x, y) => (+x.primaryRanking || 9999) - (+y.primaryRanking || 9999)).slice(0, 6);
   const side = p => (p.teamId === G.awayTeamId ? K.a : K.h);
-  return P.map((p, i) => sport === 'ncaam' ? { p, side: side(p), pts: 16 - i, reb: 5, ast: 3 } : sport === 'nhl' ? { p, side: side(p), pts: 24 - i * 2, g: 10 - i } : { p, side: side(p), fwd: /F/.test(p.position || '') || i < 2 });
+  return P.map((p, i) => hoops(sport) ? { p, side: side(p), pts: 16 - i, reb: 5, ast: 3 } : sport === 'nhl' ? { p, side: side(p), pts: 24 - i * 2, g: 10 - i } : { p, side: side(p), fwd: /F/.test(p.position || '') || i < 2 });
 }
 const nameOf = p => `${p.firstName || ''} ${p.lastName || ''}`.trim();
 function standIn(kind, sport, id, t) {
@@ -186,11 +188,11 @@ function standIn(kind, sport, id, t) {
   if (kind === 'reading') {
     const period_points = Array.from({ length: S.parts }, (_, i) => ({ period: S.pp(i), away: Math.round(mean(D, o => o.parts[i][0]) * 10) / 10, home: Math.round(mean(D, o => o.parts[i][1]) * 10) / 10 }));
     const pl = propPlayersAny(sport, G, feed, K), f = st.el / (S.parts * S.len);
-    const player_projections = pl.slice(0, 8).map(x => ({ player: nameOf(x.p), team: x.side, stats: sport === 'ncaam' ? [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: x.pts, low: Math.round(x.pts * 0.5), high: Math.round(x.pts * 1.6) }, { stat: 'REB', value: x.reb || 0 }, { stat: 'AST', value: x.ast || 0 }]
+    const player_projections = pl.slice(0, 8).map(x => ({ player: nameOf(x.p), team: x.side, stats: hoops(sport) ? [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: x.pts, low: Math.round(x.pts * 0.5), high: Math.round(x.pts * 1.6) }, { stat: 'REB', value: x.reb || 0 }, { stat: 'AST', value: x.ast || 0 }]
       : sport === 'nhl' ? (x.goalie ? [{ stat: 'SV', value: 26, low: 18, high: 34 }] : [{ stat: 'G', value: Math.round((x.g || 0) / 30 * 100) / 100 }, { stat: 'A', value: Math.round(((x.pts || 0) - (x.g || 0)) / 30 * 100) / 100 }, { stat: 'SOG', value: 2.6, low: 0, high: 6 }])
       : [{ stat: 'SOT', value: x.fwd ? 1.1 : 0.6, low: 0, high: 3 }, { stat: 'G', value: x.fwd ? 0.35 : 0.15 }] }));
     const rec = { summary: `${fav} ${st.live ? 'should hold on' : 'are the pick'} — ${K.a} ${pa.toFixed(1)}-${ph.toFixed(1)} ${K.h} ${tag}.`,
-      winner: { team: sport === 'soccer' && dr > Math.max(wA, wH) ? 'Draw' : fav, win_probability: pc(Math.max(wA, wH, sport === 'soccer' ? dr : 0)), projected_score: `${K.a} ${sport === 'ncaam' ? Math.round(pa) : pa.toFixed(1)} - ${K.h} ${sport === 'ncaam' ? Math.round(ph) : ph.toFixed(1)}` },
+      winner: { team: sport === 'soccer' && dr > Math.max(wA, wH) ? 'Draw' : fav, win_probability: pc(Math.max(wA, wH, sport === 'soccer' ? dr : 0)), projected_score: `${K.a} ${hoops(sport) ? Math.round(pa) : pa.toFixed(1)} - ${K.h} ${hoops(sport) ? Math.round(ph) : ph.toFixed(1)}` },
       projected_points: { away: Math.round(pa * 10) / 10, home: Math.round(ph * 10) / 10 }, player_projections, poll_picks: [], period_points,
       team_stats: sport === 'soccer' ? [{ team: K.a, stat: 'corners', value: 4.6, low: 2, high: 8 }, { team: K.h, stat: 'corners', value: 5.4, low: 2, high: 9 }] : sport === 'nhl' ? [{ team: K.a, stat: 'shots on goal', value: 28, low: 21, high: 36 }, { team: K.h, stat: 'shots on goal', value: 30, low: 22, high: 38 }] : [{ team: K.a, stat: 'threes', value: 7.5, low: 4, high: 12 }, { team: K.h, stat: 'threes', value: 8, low: 4, high: 12 }],
       market_reads: [{ market: sport === 'soccer' ? 'both teams to score' : 'overtime', team: 'game', probability: sport === 'soccer' ? pc(Pr(D, o => o.A > 0 && o.H > 0)) : 6, basis: 'stand-in' }], key_factors: ['stand-in'], risks: ['stand-in'] };
@@ -208,20 +210,20 @@ function standIn(kind, sport, id, t) {
     const btts = Pr(D, o => o.A > 0 && o.H > 0); team_picks.push(tp('Both Teams To Score', btts >= 0.5 ? 'Yes' : 'No', Math.max(btts, 1 - btts), 'game', 'score', tot));
   } else team_picks.push(tp('Moneyline', fav, Math.max(wA, wH), fav, 'score', Math.abs(pa - ph)));
   // the spread / puck line
-  if (sport === 'ncaam') { const L = half5(Math.max(0.5, Math.abs(pa - ph) - 2)), p = Pr(D, o => mar(o) > L), dog = favA ? K.h : K.a; team_picks.push(tp('Spread', `${fav} -${L}`, p, fav, 'score', Math.abs(pa - ph), { alt_pick: `${dog} +${L + 9}`, alt_confidence: pc(Pr(D, o => -mar(o) < L + 9)) })); }
+  if (hoops(sport)) { const L = half5(Math.max(0.5, Math.abs(pa - ph) - 2)), p = Pr(D, o => mar(o) > L), dog = favA ? K.h : K.a; team_picks.push(tp('Spread', `${fav} -${L}`, p, fav, 'score', Math.abs(pa - ph), { alt_pick: `${dog} +${L + 9}`, alt_confidence: pc(Pr(D, o => -mar(o) < L + 9)) })); }
   if (sport === 'nhl') { const dog = favA ? K.h : K.a, p = Pr(D, o => -mar(o) < 1.5); team_picks.push(tp('Puck Line', `${dog} +1.5`, p, dog, 'score', Math.abs(pa - ph))); }
   // the total: Real's line, and one well below (a total at 90%+)
-  { const L = +G.overUnder || half5(tot), po = Pr(D, o => o.A + o.H > L), ov = po >= 0.5, step = sport === 'ncaam' ? 10 : 1, alt = ov ? L - step : L + step;
+  { const L = +G.overUnder || half5(tot), po = Pr(D, o => o.A + o.H > L), ov = po >= 0.5, step = hoops(sport) ? 10 : 1, alt = ov ? L - step : L + step;
     team_picks.push(tp(`Total ${unit}`, `${ov ? 'Over' : 'Under'} ${L}`, ov ? po : 1 - po, 'game', 'score', tot, { alt_pick: `${ov ? 'Over' : 'Under'} ${alt}`, alt_confidence: pc(ov ? Pr(D, o => o.A + o.H > alt) : Pr(D, o => o.A + o.H < alt)) }));
-    const far = sport === 'ncaam' ? half5(qtl(D.map(o => o.A + o.H), 0.08)) : Math.max(0.5, half5(qtl(D.map(o => o.A + o.H), 0.06)) - 1);
+    const far = hoops(sport) ? half5(qtl(D.map(o => o.A + o.H), 0.08)) : Math.max(0.5, half5(qtl(D.map(o => o.A + o.H), 0.06)) - 1);
     if (far > totNow) team_picks.push(tp(`Total ${unit} (alternate)`, `Over ${far}`, Pr(D, o => o.A + o.H > far), 'game', 'score', tot)); }
   // each side's total
-  for (const [k, fn, pr] of [[K.a, o => o.A, pa], [K.h, o => o.H, ph]]) { const L = sport === 'ncaam' ? half5(pr - 6) : Math.max(0.5, half5(pr - 1.5)); if (L > (k === K.a ? st.a0 : st.h0)) team_picks.push(tp(`${k} Team Total`, `Over ${L}`, Pr(D, o => fn(o) > L), k, 'score', pr)); }
+  for (const [k, fn, pr] of [[K.a, o => o.A, pa], [K.h, o => o.H, ph]]) { const L = hoops(sport) ? half5(pr - 6) : Math.max(0.5, half5(pr - 1.5)); if (L > (k === K.a ? st.a0 : st.h0)) team_picks.push(tp(`${k} Team Total`, `Over ${L}`, Pr(D, o => fn(o) > L), k, 'score', pr)); }
   // the first part
-  if (st.partNow <= 1 && !st.fin) { const t1 = mean(D, o => o.parts[0][0] + o.parts[0][1]), L = sport === 'ncaam' ? half5(t1 + 4) : Math.max(0.5, half5(t1)); team_picks.push(tp(`${S.part(0)} Total ${unit}`, `Under ${L}`, Pr(D, o => o.parts[0][0] + o.parts[0][1] < L), 'game', 'score', t1));
-    const m1 = mean(D, o => o.parts[0][0] - o.parts[0][1]), s1 = m1 >= 0 ? K.a : K.h; if (sport === 'ncaam') team_picks.push(tp(`${S.part(0)} Winner`, s1, Pr(D, o => (s1 === K.a ? o.parts[0][0] > o.parts[0][1] : o.parts[0][1] > o.parts[0][0])), s1, 'score', Math.abs(m1))); }
+  if (st.partNow <= 1 && !st.fin) { const t1 = mean(D, o => o.parts[0][0] + o.parts[0][1]), L = hoops(sport) ? half5(t1 + 4) : Math.max(0.5, half5(t1)); team_picks.push(tp(`${S.part(0)} Total ${unit}`, `Under ${L}`, Pr(D, o => o.parts[0][0] + o.parts[0][1] < L), 'game', 'score', t1));
+    const m1 = mean(D, o => o.parts[0][0] - o.parts[0][1]), s1 = m1 >= 0 ? K.a : K.h; if (hoops(sport)) team_picks.push(tp(`${S.part(0)} Winner`, s1, Pr(D, o => (s1 === K.a ? o.parts[0][0] > o.parts[0][1] : o.parts[0][1] > o.parts[0][0])), s1, 'score', Math.abs(m1))); }
   if (sport === 'nhl') { const ot = Pr(D, o => o.parts.reduce((s, x) => s + x[0], 0) === o.parts.reduce((s, x) => s + x[1], 0)); team_picks.push(tp('Game Goes to Overtime', ot >= 0.5 ? 'Yes' : 'No', Math.max(ot, 1 - ot), 'game', 'score', 0)); }
-  if (sport === 'ncaam') { const m = favA; team_picks.push(tp(`${m ? K.a : K.h} Winning Margin 1-5`, 'No', Pr(D, o => !(mar(o) >= 1 && mar(o) <= 5)), fav, 'score', Math.abs(pa - ph))); }
+  if (hoops(sport)) { const m = favA; team_picks.push(tp(`${m ? K.a : K.h} Winning Margin 1-5`, 'No', Pr(D, o => !(mar(o) >= 1 && mar(o) <= 5)), fav, 'score', Math.abs(pa - ph))); }
   if (sport === 'soccer') { team_picks.push(tp('Total Corners', 'Over 7.5', 0.62, 'game', 'corners', 10)); team_picks.push(tp('Total Cards', 'Under 5.5', 0.66, 'game', 'cards', 4.2)); }
   if (sport === 'nhl') team_picks.push(tp('Total Shots on Goal', 'Over 52.5', 0.64, 'game', 'shots on goal', 58));
   // props
@@ -231,7 +233,7 @@ function standIn(kind, sport, id, t) {
     player_props.push({ player: who, market, line: String(line), pick, projection: Math.round(proj * 10) / 10, confidence: Math.max(51, pc(p)), hit_rate: '6/10', alt_line: `${pick === 'over' ? 'Over' : 'Under'} ${al}`, alt_confidence: pc(ap), alt_hit_rate: '8/10', range_low: Math.max(0, Math.floor(proj - 1.6 * sd)), range_high: Math.ceil(proj + 1.6 * sd), reason: 'stand-in', against: 'minutes', risk: 'MINUTES WATCH: stand-in', risk_clear: 70, still_open: true, rechecked: false, ...extra }); };
   for (const [i, x] of propPlayersAny(sport, G, feed, K).entries()) {
     const nm = nameOf(x.p), left = Math.max(0.03, 1 - f);
-    if (sport === 'ncaam') { const L = half5(x.pts - (i % 2 ? 2 : 0.5)); prop(nm, 'Points', L, x.pts * 1.04 >= L ? 'over' : 'under', x.pts * 1.04, 5.5 * Math.sqrt(left)); if ((x.reb || 0) > 5) prop(nm, 'Rebounds', half5(x.reb - 1.5), 'over', x.reb, 2.4 * Math.sqrt(left)); if ((x.ast || 0) > 4) prop(nm, 'Assists', half5(x.ast - 1.5), 'over', x.ast, 2 * Math.sqrt(left)); }
+    if (hoops(sport)) { const L = half5(x.pts - (i % 2 ? 2 : 0.5)); prop(nm, 'Points', L, x.pts * 1.04 >= L ? 'over' : 'under', x.pts * 1.04, 5.5 * Math.sqrt(left)); if ((x.reb || 0) > 5) prop(nm, 'Rebounds', half5(x.reb - 1.5), 'over', x.reb, 2.4 * Math.sqrt(left)); if ((x.ast || 0) > 4) prop(nm, 'Assists', half5(x.ast - 1.5), 'over', x.ast, 2 * Math.sqrt(left)); }
     else if (sport === 'nhl') { if (x.goalie) prop(nm, 'Saves', 23.5, 'over', 27, 5); else { prop(nm, 'Shots on Goal', 1.5, 'over', 2.7, 1.3); prop(nm, 'Points', 0.5, (x.pts || 0) / 30 > 0.75 ? 'over' : 'under', (x.pts || 0) / 30 + 0.3, 0.6); } }
     else if (sport === 'soccer') { prop(nm, 'Shots on Target', 0.5, 'over', x.fwd ? 1.2 : 0.8, 0.7); if (x.fwd) prop(nm, 'Anytime Goalscorer', 0.5, 'under', 0.35, 0.45); }
   }
