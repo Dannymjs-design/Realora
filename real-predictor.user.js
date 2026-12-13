@@ -27761,6 +27761,7 @@ Answer with the JSON object described by the response format.`;
   /** The list: the games read in the last days and the ones being read now, by section — being read, live (Real's own store tells, else
    *  the start and the sport's usual length), up next (soonest first), results (newest first; the last GL_RES_DAYS days unless searched). */
   const GL_NOT_YET = /^(scheduled|created|not ?started|pre[- ]?game|pre)$/i; // (review: never "delayed" — a rain delay after the start stays where it was)
+  const GL_DUE = 30 * 60000; // (1.63.6) a team game this long past its start with nothing read: "due" (a late start); past it, the clock's "live"
   function glRows(q = '', ix = glRead()) {
     const g = ix ? ix.g : {}, now = Date.now(), toks = glWords(q), reading = glReadingNow(g);
     let S = null; try { S = realGameStore(); } catch { S = null; }
@@ -27781,14 +27782,15 @@ Answer with the JSON object described by the response format.`;
       if (rd) sec = 'reading';
       else if (gm && isLive(gm)) sec = 'live';
       else if (e && (e.f || e.vd || (gm && isEnded(gm)))) sec = 'done';
-      else if (gm && GL_NOT_YET.test(String(gm.status || ''))) { sec = 'next'; due = !!st && st <= now; } // (1.63.3: Real still says it hasn't started — its start moved — never "live" from the clock; 1.63.6: past its start, "due")
+      else if (gm && GL_NOT_YET.test(String(gm.status || ''))) sec = 'next'; // (1.63.3: Real still says it hasn't started — its start moved — never "live" from the clock)
       else if (!gm && isRec(bl) && bl.fin) sec = 'done';
       else if (blF && blF.st === 'live') sec = 'live';
       else if (blF && blF.st === 'final') sec = 'done';
       else if (blF && blF.st === 'pre') { sec = 'next'; due = !!st && st <= now; }
       else if (st && st > now) sec = 'next';
-      else if (st && now - st < (SETTLE_LEN[sp] || 150) * 60000 * 1.6) { sec = 'next'; due = true; } // (1.63.6, list 2: "3 live" while Real still had two of them scheduled — an NHL puck drop 7–10 minutes late is the rule: with nothing read saying it is on, a team game past its start is "due" too, as a one-on-one match)
+      else if (st && now - st < (SETTLE_LEN[sp] || 150) * 60000 * 1.6) { if (INDIVIDUAL.has(sp) || now - st < GL_DUE) { sec = 'next'; due = true; } else sec = 'live'; } // (1.63.6, list 2: "3 live" while Real still had two of them scheduled — an NHL puck drop 7–10 minutes late is the rule: with nothing read saying it is on, a team game in its first GL_DUE past its start is "due", as a one-on-one match is)
       else sec = 'done';
+      if (sec === 'next' && gm && GL_NOT_YET.test(String(gm.status || '')) && st && st <= now) due = true; // (1.63.6: Real still has it scheduled past its start — "due")
       if (sec === 'done' && !toks.length && (st || +e?.at || 0) < now - GL_RES_DAYS * 864e5) continue;
       out.push({ k, e, sec, gm, rd, st, due, bl: blF, bl0: isRec(bl) ? bl : null, lab: lab || `${(MULTI_TAG[sp] || sp).toUpperCase()} game ${id}` });
     }

@@ -429,7 +429,9 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const S = L0(['glRows', 'glRowHtml', 'glHeadHtml', 'cur', 'view']);
   const ix = { v: 1, g: { 'nhl:7': { l: 'ANA @ BUF', st: NOW - 9 * 60000 }, 'ncaam:8': { l: 'MIZ @ NEB', st: NOW - 4 * 60000 }, 'nhl:6': { l: 'WPG @ MIN', st: NOW + HR } } };
   const r = S.err ? S.err : tryV(() => { const rows = S.glRows('', ix); return { secs: rows.map(x => `${x.k}:${x.sec}${x.due ? '+due' : ''}`).join(' '), head: plain(S.glHeadHtml(rows)), row: plain(S.glRowHtml(rows.find(x => x.k === 'nhl:7'))) }; });
+  const r2 = S.err ? S.err : tryV(() => S.glRows('', { v: 1, g: { 'nba:5': { l: 'BOS @ DAL', st: NOW - 45 * 60000 } } }).map(x => `${x.k}:${x.sec}${x.due ? '+due' : ''}`).join(' '));
   check('list 2: two team games 4 and 9 minutes past their listed start, nothing read saying they are on — "due" under up next, never counted live (the tray said "3 live" while Real still had them scheduled)', !!r && !r.err && /nhl:7:next\+due/.test(r.secs) && /ncaam:8:next\+due/.test(r.secs) && !/ live/.test(r.head) && /due ·/.test(r.row), r);
+  check('…a team game 45 minutes past its start with nothing read is on by the clock (past GL_DUE, 30 min: "live" — a guard)', r2 === 'nba:5:live', r2);
 }
 
 // L3-11 — a finished tennis match never opened: its list legs settled by the final the panel holds, or "settled by the review" — never "not followed live" for good
