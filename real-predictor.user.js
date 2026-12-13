@@ -17130,11 +17130,16 @@ Answer with the JSON object described by the response format.`;
   function pjSee(n, now = Date.now()) {
     try {
       const k = pjKey(n); if (!k || !Number.isFinite(+n.have) || !Number.isFinite(+n.more) || !cur.game || !isLive(cur.game) || playedOut(cur.game)) return;
-      const v = +n.have + +n.more, g = k.split('|')[0], M = pjLoad(), G = isRec(M[g]) && isRec(M[g].k) ? M[g] : (M[g] = { at: now, k: {} }), e = Array.isArray(G.k[k]) ? G.k[k] : null;
+      let v = +n.have + +n.more, secs = Number.isFinite(+n.secs) ? +n.secs : null;
+      // (1.63.15, the watch log of BOS @ BKN: "on track for 97.1 · high 104.7 · low 97.1 · avg 101.4" — the cards' looks were priced at Real's
+      //  read, a minute behind the clock the panel shows, the Live board's at the clock shown (lbAt): two clocks in one record, its high and
+      //  average numbers never on screen. A look priced at Real's read while the panel's clock has run on is taken where the ticker shows the
+      //  line — tickAt / heldAt, as tickLive draws it)
+      if (n.ticks && secs != null) try { const g1 = lbAt(), l0 = g1 ? periodLeft(cur.game, cur.sport) : null; if (g1 && l0 != null) { const run = cur.sport === 'soccer' ? socTickRun(cur.game, l0, lbShown.secs) : l0 - lbShown.secs; if (run > 0) { const x = tickAt(secs, +n.have, +n.more, run); if (!n.hold) v = x.proj; secs = x.left; } } } catch { /* Real's read as it is */ }
+      const g = k.split('|')[0], M = pjLoad(), G = isRec(M[g]) && isRec(M[g].k) ? M[g] : (M[g] = { at: now, k: {} }), e = Array.isArray(G.k[k]) ? G.k[k] : null;
       if (!Number.isFinite(v) || (e && now - (+e[4] || 0) < PJ_EVERY)) return;
       // (1.63.4, a men's college game watched: at halftime the avg went 136.5 → 136.7 → 136.9 while the number stood at 138.5 — a look a
       //  stretch of wall time added the break's number again and again; now a look only once Real's clock has moved since the last)
-      const secs = Number.isFinite(+n.secs) ? +n.secs : null;
       if (e && secs != null && e[5] != null && +e[5] === secs) return;
       // (1.63.1, Nuggets @ Warriors watched live: a DEN margin row showed only the looks taken while a DEN row was on screen) — a margin is one
       // number seen from either side: each look goes into the other side's record too, the other way round, and a side's first record starts
@@ -19004,7 +19009,7 @@ Answer with the JSON object described by the response format.`;
   const ordN = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
   /** "top 7th, 1 out" / "bottom 7th, 2 outs" / "middle of the 7th" / "end of the 7th". */
   const baseWhere = s => (s.half === 'top' || s.half === 'bot' ? `${s.half === 'top' ? 'top' : 'bottom'} ${ordN(s.inning)}, ${s.outs} out${s.outs === 1 ? '' : 's'}` : `${s.half === 'mid' ? 'middle' : 'end'} of the ${ordN(s.inning)}`);
-  let tickRaf = 0, tickBase = null, glide = null;
+  let tickRaf = 0, tickBase = null, glide = null, wlRaf = 0; // (wlRaf, 1.63.15: the watch log's look, taken in the frame after the ticker's)
   const tickKids = new WeakMap(); // a ticking line's clock and projection elements (1.28)
   /** 1.24.2 — the shown clock glides to the estimate instead of jumping: behind it (Real's clock ran on), it catches up within about a
    *  second and a half (always a little faster than the clock, so the gap closes); ahead of it while the clock runs, it waits for the
@@ -25772,7 +25777,11 @@ Answer with the JSON object described by the response format.`;
       try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll(WL_OUT)) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } if (settings.kalshiClock === true) txt = txt.replace(WL_CLK, '–:––'); } /* (1.63.9 review: nor Real's line, your ★ marks or Kalshi's clock — the problem log keeps none of them) */ catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
       const m = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/.exec(txt);
       if (m) noteOnce('Odd text on the panel', txt.slice(Math.max(0, m.index - 70), m.index + 30));
-      if (settings.watchLog === true) wlSee(wlBodyTxt); // (1.63.9: the watch log — its own text, read only when it is to be kept)
+      // (1.63.9: the watch log — its own text, read only when it is to be kept; 1.63.15, the watch log of BOS @ BKN: "on track for 97.1 ·
+      //  likely 92–113", the range's middle 102 — the text kept was the re-draw's own, before the ticker's first frame: its number already where
+      //  the ticker showed it (glideStart), its range still at Real's read a minute behind. On screen the frame puts both at the clock shown
+      //  before the page is painted; the log takes its text in that frame too, after the ticker's — what stood on screen)
+      if (settings.watchLog === true) { if (tickRaf && typeof requestAnimationFrame === 'function') { if (!wlRaf) wlRaf = requestAnimationFrame(() => { wlRaf = 0; try { wlSee(wlBodyTxt); } catch { /* display only */ } }); } else wlSee(wlBodyTxt); }
     } catch { /* ignore */ }
   }
   let tblKey = ''; // what the tables on screen were drawn for (renderInner)

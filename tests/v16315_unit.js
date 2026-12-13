@@ -6,8 +6,12 @@
 //      3rd. Rows read in an earlier part, the score on since, say nothing of the part now (rowsBehind) until the next box.
 //   §3 Real's "Foul on E. Dëmin" read "Foul on E. D" (STOP_FOUL_ON: a name's letters are any language's).
 //   §4 the watch log named a game "away @ home" when its one view was "Waiting for the game…" (wlSee's label).
+//   §5 BOS @ BKN: "on track for 97.1 · high 104.7 · low 97.1 · avg 101.4 · likely 92–113" — the log kept the re-draw's text, before the
+//      ticker's first frame (its number at the clock shown, its range at Real's read a minute behind): the log's look is taken in the frame
+//      after the ticker's. And the high / low record mixed the two clocks: a card's look at Real's read is taken at the clock shown (pjSee).
 //   node tests/v16315_unit.js   (FILE=path to run the checks against another build)
 const { load, check, done } = require('./_script');
+const fs = require('fs'), path = require('path');
 const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
 
 // ============ the watch log of Dec 13 (BOS @ CAR, BOS @ BKN, NO @ CAR) ============
@@ -67,4 +71,45 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
   }
 }
 
+{
+  // §5a the high / low record: a card's look priced at Real's read (8:24 left of the 2nd) while the panel's clock shows 7:24
+  const src = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('let lbShown = null, ', 'let lbShown = null; globalThis.__lbShown = v => { lbShown = v; }; let ');
+  let P = null; try { P = load(['pjSee', 'pjLoad', 'cur'], {}, { src }); } catch (e) { check('loads (pjSee)', false, String(e)); }
+  if (P) {
+    const T = [{ id: 1, key: 'BOS', name: 'Celtics' }, { id: 2, key: 'BKN', name: 'Nets' }];
+    Object.assign(P.cur, { key: 'nba:5', sport: 'nba', game: { id: 5, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 24, awayTeamScore: 30, homeTeamScore: 34, awayTeamId: 1, homeTeamId: 2, awayTeam: T[0], homeTeam: T[1] } });
+    const n = (wk, x = {}) => ({ wk, kind: 'total', have: 64, more: 38.5, secs: 504, ticks: true, ...x });
+    const rec = wk => { const g = P.pjLoad()['nba:5']; return g && g.k ? g.k[wk] : null; };
+    globalThis.__lbShown({ secs: 444, period: 2 }); P.pjSee(n('nba:5|w|T|h1tot'), 1e12);
+    const a = rec('nba:5|w|T|h1tot'), want = 64 + 38.5 * 444 / 504;
+    check('a card\'s look priced at Real\'s read (102.5 at 8:24) while the panel shows 7:24 is kept where the ticker shows it (~97.9) — never a high no screen showed', !!a && Math.abs(a[0] - want) < 0.05 && Math.abs(a[1] - want) < 0.05, a);
+    globalThis.__lbShown(null); P.pjSee(n('nba:5|w|T|h1b'), 1e12);
+    const b = rec('nba:5|w|T|h1b');
+    check('…with no clock run past Real\'s read, as before (102.5)', !!b && Math.abs(b[0] - 102.5) < 1e-9, b);
+    globalThis.__lbShown({ secs: 444, period: 2 }); P.pjSee(n('nba:5|w|T|h1c', { hold: true }), 1e12);
+    const c = rec('nba:5|w|T|h1c');
+    check('…a count held from the box (it does not slide on the card): as it is, 102.5', !!c && Math.abs(c[0] - 102.5) < 1e-9, c);
+    globalThis.__lbShown(null);
+  }
+}
+{
+  // §5b the watch log's look taken in the frame after the ticker's, not in the re-draw
+  const src = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+    .replace('let host = null, root = null, ui = null;', 'let host = null, root = null, ui = null; globalThis.__ui = v => { ui = v; };')
+    .replace('let tickRaf = 0, ', 'let tickRaf = 0; globalThis.__tick = v => { tickRaf = v; }; let ');
+  const q = [], rafWas = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = cb => q.push(cb);
+  let R = null; try { R = load(['render', 'wlIx', 'cur', 'view', 'settings'], { settings: { watchLog: true } }, { src }); } catch (e) { check('loads (render)', false, String(e)); }
+  if (R) {
+    const body = { textContent: '', querySelectorAll: () => [], querySelector: () => null, cloneNode() { return { textContent: body.textContent, querySelectorAll: () => [] }; } };
+    globalThis.__ui({ body }); globalThis.__tick(7);
+    Object.assign(R.cur, { key: 'nba:5', sport: 'nba', game: null, preds: {} }); Object.assign(R.view, { open: true, tab: 'team' });
+    body.textContent = 'Team picks · 1st Half Total Under 107.5 · has 64, needs 44+ more · on track for 97.0 · likely 93–111'; // (the re-draw's own: its range at Real's read)
+    try { R.render(); } catch { /* the stand-in page has no panel to draw */ }
+    body.textContent = 'Team picks · 1st Half Total Under 107.5 · has 64, needs 44+ more · on track for 97.0 · likely 88–106'; // (the ticker's frame: both at the clock shown)
+    for (let i = 0; i < q.length && i < 50; i++) { try { q[i](); } catch { /* a frame of the stand-in page */ } }
+    const kept = Object.keys(R.store).filter(k => /^wl:nba:5:/.test(k)).map(k => JSON.stringify(R.store[k])).join(' ');
+    check('the watch log keeps the text the ticker\'s frame left on screen ("likely 88–106" round "on track for 97.0"), never the re-draw\'s own (its range at Real\'s read, "93–111")', /88–106/.test(kept) && !/93–111/.test(kept), kept.slice(0, 300));
+  }
+  globalThis.requestAnimationFrame = rafWas;
+}
 done();
