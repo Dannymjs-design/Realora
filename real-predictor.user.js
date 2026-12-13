@@ -20296,7 +20296,7 @@ Answer with the JSON object described by the response format.`;
       const R = c != null ? watchRisk(w, rec, c) : null;
       const rk = R ? `<div class="wrk"><b>Main risk</b>${R.name ? ` · <span data-wrn class="${confClass(100 - R.happen)}">${esc(ky(R.name, rec))}</span>` : ''}: <span data-wrt class="rkt ${confClass(100 - R.happen)}">${esc(ky(R.txt, rec))}</span> — <b data-wr class="${confClass(100 - R.happen)}">${R.happen}%</b> it happens <span data-ws>${sparkHtml(w.hist, now)}</span></div>` : '';
       const ch = n && n.chat, mv = ch && n ? n.cz - n.raw : 0;
-      const chat = ch && ch.lines.length ? `<div class="wcht"><b>Chat</b> <span class="dim">(eyewitness reports, the last 10 min)</span>: ${ch.lines.slice(0, 3).map(l => `${esc(CHAT_SIGN_TXT[l.k] || l.k)} — ${l.n} ${l.n === 1 ? 'person' : 'people'} · “${esc(l.q)}”`).join(' · ')}${mv ? ` · <b class="${mv > 0 ? 'tn tg' : 'tn tr'}">${mv > 0 ? '+' : '−'}${Math.abs(mv)} on this line</b>` : ' · <span class="dim">not enough to move it (2+ people, what they saw)</span>'}</div>`
+      const chat = ch && ch.lines.length ? `<div class="wcht"><b>Chat</b> <span class="dim">(eyewitness reports, the last 10 min)</span>: ${ch.lines.slice(0, 3).map(l => `${esc(CHAT_SIGN_TXT[l.k] || l.k)} — ${l.n} ${l.n === 1 ? 'person' : 'people'} · <span class="cq">“${esc(l.q)}”</span>`).join(' · ')}${mv ? ` · <b class="${mv > 0 ? 'tn tg' : 'tn tr'}">${mv > 0 ? '+' : '−'}${Math.abs(mv)} on this line</b>` : ' · <span class="dim">not enough to move it (2+ people, what they saw)</span>'}</div>`
         : isProp && !w.done && chatLive.has(`${sp}:${g.id}`) ? `<div class="why dim">${herWords('Chat: nothing about him in the last 10 minutes', sp)}</div>` : '';
       return `<div class="wcard${w.done ? ` s-${w.done === 'won' ? 'won' : w.done === 'lost' ? 'lost' : 'mid'}` : ''}" data-wid="${esc(w.id)}">${head}${made}${trk}${rk}${chat}</div>`;
     }).filter(Boolean);
@@ -21181,7 +21181,7 @@ Answer with the JSON object described by the response format.`;
   function scalpCallHtml(S = scalpSum) {
     if (!S || !S.length) return '';
     const mkOf = x => { const m = String(x.mk || '').trim(); return !m || normName(m) === normName(x.pk) ? '' : `${esc(m.length > 30 ? `${m.slice(0, 29)}…` : m)} `; }; // (1.63.1: whose line — "Over 18.5 90% → Over 17.5" twice, two markets' lines, read as one)
-    const bits = S.slice(0, 3).map(x => `<span>${mkOf(x)}<b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? ` → <b>${esc(x.to)}</b>` : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'} nolog">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
+    const bits = S.slice(0, 3).map(x => `<span>${mkOf(x)}<b>${esc(x.pk)}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span>${x.to ? (x.mine ? ` <span class="nolog">→ <b>${esc(x.to)}</b></span>` : ` → <b>${esc(x.to)}</b>`) : ''}${x.book ? ` <span class="${x.drop ? 'wdrop' : 'dim'} nolog">· Real ${esc(x.book)}${x.drop ? ' — the drop is here' : ''}</span>` : ''}${x.when ? ` <span class="dim">· next goal ${esc(x.when)}</span>` : ''}</span>`);
     return `<div class="scalpcall" data-act="toScalp" role="button" title="To the list"><b>⏳ Wait for the drop · ${S.length}</b>${bits.join('<span class="dim">·</span>')}${S.length > 3 ? `<span class="dim">+${S.length - 3} more</span>` : ''}<span class="go">see why ↓</span></div>`;
   }
   function scalpHtml(r, B = null) {
@@ -21223,7 +21223,7 @@ Answer with the JSON object described by the response format.`;
       let dl = { html: '', book: null, drop: false };
       const held = inPlay ? dropHeld(t, x.rec, qk) : null; // (1.63: a line of this total you took — no other line to wait for is named while you hold it)
       if (held) {
-        try { sum.push({ mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: `yours: ${held.e.x}`, book: null, drop: false, when: null }); } catch { /* the strip leaves it out */ }
+        try { sum.push({ mk: ky(String(t.market || ''), x.rec), pk: ky(pickShown(t.market, pk, names), x.rec), pct: x.pct, to: `yours: ${held.e.x}`, mine: true, book: null, drop: false, when: null }); } catch { /* the strip leaves it out */ }
         return `<div class="wrow"><span class="dim">${esc(ky(t.market, x.rec))}${t.promoted ? ' · alt' : ''}</span> <b>${esc(ky(pickShown(t.market, pk, names), x.rec))}</b> <span class="${confClass(x.pct)}">${Math.round(x.pct)}%</span> <span class="dim small">now</span><div class="why dim small">${path}</div>${dropHeldHtml(held)}</div>`;
       }
       if (qk) { anyQ = true; if (!fm && tg && !tg.none && !tg.won) dropFirst(cur.key, qk, { L: tg.L, over: tg.over, c: tg.c, at: Date.now(), sc: `${+cur.game?.awayTeamScore || 0}-${+cur.game?.homeTeamScore || 0}` });
@@ -21389,7 +21389,7 @@ Answer with the JSON object described by the response format.`;
   }
   function dropHeldHtml(h) {
     const e = h.e, st = h.st, pc = st && !st.done && Number.isFinite(st.p) ? lcAdj(Math.round(st.p * 100)) : null, d = st && mbDone(st.done);
-    return `<div class="why small wheld">★ <b>Yours: ${esc(e.x)}</b> — ${(e.cn ?? e.c) != null ? `${esc(e.cn ?? e.c)}% when you took it` : 'taken'}${e.sc ? ` at ${esc(e.sc)}` : ''}, ${agoTxt(e.at)}${d ? ` · <b class="${d === 'won' ? 'over' : d === 'lost' ? 'under' : ''}">${d}</b>` : pc != null ? ` · <span class="${confClass(pc)}">${pc}%</span> now` : ''}. While you hold it no other line of this total is named to wait for — its chance now is how your line stands.${h.own ? ` <button class="lnk" data-act="dropTake" data-w="${esc(dropRef(e.dq))}">take it off</button>` : ''}</div>`;
+    return `<div class="why small wheld nolog">★ <b>Yours: ${esc(e.x)}</b> — ${(e.cn ?? e.c) != null ? `${esc(e.cn ?? e.c)}% when you took it` : 'taken'}${e.sc ? ` at ${esc(e.sc)}` : ''}, ${agoTxt(e.at)}${d ? ` · <b class="${d === 'won' ? 'over' : d === 'lost' ? 'under' : ''}">${d}</b>` : pc != null ? ` · <span class="${confClass(pc)}">${pc}%</span> now` : ''}. While you hold it no other line of this total is named to wait for — its chance now is how your line stands.${h.own ? ` <button class="lnk" data-act="dropTake" data-w="${esc(dropRef(e.dq))}">take it off</button>` : ''}</div>`;
   }
   /** "☆ I took Under 5.5" for the row's lines — the totals-bar line now, the line first named here, and (1.63.2) Real's line now. Real's
    *  line in play is never stored but as this: the user, Dec 11 2026, asked whether "I took" should let him note Real's own line, kept only
@@ -24953,6 +24953,7 @@ Answer with the JSON object described by the response format.`;
    *  at once), with Real's score and period then. Never the ⚙ view (the key fields are there); never anything of Real's sign-in (the panel
    *  shows none). Kept in this browser in chunks of WL_CHUNK (`wl:{sport}:{id}:{n}`, its list `wl:i`), WL_MAX a game, WL_DAYS days; 🔧
    *  "Save the watch log" puts it, with the problem report, in a file in your downloads (wlFile) — made only on a press, sent nowhere. */
+  const WL_OUT = '.nolog, .mbc, .cq', WL_CLK = /\b\d{1,3}:\d{2}(?:\.\d)?\b/g; // (what never leaves the panel's text: Real's line in play, your ★ marks and bets, people's quotes; m:ss with Kalshi's clock on)
   const WL_EVERY = 120000, WL_CHUNK = 20, WL_MAX = 200, WL_TXT = 9000, WL_DAYS = 3, WL_IX = 'wl:i';
   const wlLast = new Map(); // game|view → { at, t } (tab memory: what was kept last)
   const wlIx = () => { const x = gv(WL_IX, null); return isRec(x) ? x : {}; };
@@ -24971,9 +24972,9 @@ Answer with the JSON object described by the response format.`;
   function wlBodyTxt() {
     if (!ui || !ui.body) return '';
     const b = ui.body.cloneNode(true), kal = settings.kalshiClock === true;
-    for (const el of b.querySelectorAll(`.nolog, .mbc, .cq${kal ? ', .lc' : ''}`)) el.remove();
+    for (const el of b.querySelectorAll(`${WL_OUT}${kal ? ', .lc' : ''}`)) el.remove();
     let t = String(b.textContent || '');
-    if (kal) t = t.replace(/\b\d{1,3}:\d{2}(?:\.\d)?\b/g, '–:––');
+    if (kal) t = t.replace(WL_CLK, '–:––');
     return t;
   }
   /** One render: kept when the watch log is on and it is due — the time first, the text only then (→ true when kept). `txt` is the text or
@@ -24984,7 +24985,7 @@ Answer with the JSON object described by the response format.`;
       const v = wlView(), lk = `${cur.key}|${v}`, last = wlLast.get(lk), turned = wlLast.get(cur.key) !== v;
       if (last && !turned && now - last.at < WL_EVERY) return false; // (due? — before any text is made: review, render's cost)
       const t = String(typeof txt === 'function' ? txt() : txt || '').slice(0, WL_TXT * 3).replace(/\s+/g, ' ').trim().slice(0, WL_TXT); if (t.length < 20) return false;
-      if (last && last.t === t) { wlLast.set(cur.key, v); return false; }
+      if (last && last.t === t) { wlLast.set(lk, { at: now, t }); wlLast.set(cur.key, v); return false; } // (review: unchanged — not looked at again for WL_EVERY)
       if (wlLast.size > 60) wlLast.clear(); // (tab memory: a long session's other games let go)
       wlLast.set(lk, { at: now, t }); wlLast.set(cur.key, v);
       const ix = wlSweep(now), e = isRec(ix[cur.key]) ? ix[cur.key] : { n: 0 }, n = +e.n || 0;
@@ -25426,7 +25427,7 @@ Answer with the JSON object described by the response format.`;
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
     try {
       let txt = ui && ui.body ? ui.body.textContent || '' : '';
-      try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll('.cq')) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } } catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
+      try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll(WL_OUT)) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } if (settings.kalshiClock === true) txt = txt.replace(WL_CLK, '–:––'); } /* (1.63.9 review: nor Real's line, your ★ marks or Kalshi's clock — the problem log keeps none of them) */ catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
       const m = /\bundefined\b|\bNaN\b|\[object Object\]|\bnull%/.exec(txt);
       if (m) noteOnce('Odd text on the panel', txt.slice(Math.max(0, m.index - 70), m.index + 30));
       if (settings.watchLog === true) wlSee(wlBodyTxt); // (1.63.9: the watch log — its own text, read only when it is to be kept)
@@ -28062,8 +28063,8 @@ Answer with the JSON object described by the response format.`;
   function realGo(path) {
     if (!/^\/[A-Za-z0-9]{8,16}$/.test(String(path || ''))) return false;
     const url = siteOrigin() + path, from = location.pathname;
-    if (from === path) return true;
-    clearTimeout(realGoT); // (review: an earlier tap's fallback never takes the page back after a later move)
+    clearTimeout(realGoT); realGoT = 0; // (review: an earlier tap's fallback never takes the page back after a later move — nor after a tap on the game already there)
+    if (from === path) return true; // (review: an earlier tap's fallback never takes the page back after a later move)
     try { W.dispatchEvent(new PopStateEvent('popstate', { state: { path } })); } catch { /* below */ }
     realGoT = setTimeout(() => { realGoT = 0; if (location.pathname === from) { try { location.assign(url); } catch { /* none */ } } }, 2500); // (only when Real's page never moved — review: never back to a game you moved on from)
     return true;
@@ -28797,7 +28798,7 @@ Answer with the JSON object described by the response format.`;
   /** "against your bet" on a card that is the other side of a line you hold. */
   function mbSide(t, isProp, rec = cur.data) {
     try { const M = mbLoad(); if (!M.l.length || !t) return ''; const b = (t.promoted ? t.alt_bet : t.bet) || (!isProp && !t.promoted && t.yn_bet) || null; if (!b || !b.k) return ''; // (1.63.5 review: a yes / no total by its over / under)
-      return M.l.some(e => e.b && !e.res && mbAgainstMark({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
+      return M.l.some(e => e.b && !e.res && mbAgainstMark({ k: e.b[0], d: e.b[1], l: e.b[2] }, b)) ? ' <span class="badge2 mbo nolog" title="You marked the other side of this as one of your bets">against your bet</span>' : ''; } catch { return ''; }
   }
   /** Results for a game's held lines → your record. P: the game's saved readings (settled / reviewed), else the tracker once it is over. */
   function mbResolve(sport, id, P = null) {

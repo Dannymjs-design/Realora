@@ -115,5 +115,40 @@ const El = (cls, kids = [], text = '') => { const e = { cls: cls ? cls.split(' '
   delete global.PopStateEvent;
 }
 
+// 6 — the second review's findings (each failing on the build before them)
+{
+  const src = require('fs').readFileSync(FILE, 'utf8');
+  const marks = {
+    'the ★ line you hold ("★ Yours: Under 228.5 (Real\'s line)")': /class="why small wheld nolog">★ <b>Yours:/.test(src),
+    'the strip\'s "→ yours: …"': /x\.mine \? ` <span class="nolog">→ <b>\$\{esc\(x\.to\)\}<\/b><\/span>`/.test(src) && /to: `yours: \$\{held\.e\.x\}`, mine: true/.test(src),
+    'the "against your bet" badge': /<span class="badge2 mbo nolog"/.test(src),
+    'a watched line\'s chat quote': /· <span class="cq">“\$\{esc\(l\.q\)\}”<\/span>/.test(src),
+    'the "Odd text" problem-log entry strips them too (and Kalshi\'s clock)': /querySelectorAll\(WL_OUT\)\) \{ const s0 = q\.textContent/.test(src) && /if \(settings\.kalshiClock === true\) txt = txt\.replace\(WL_CLK/.test(src),
+  };
+  const miss = Object.entries(marks).filter(([, ok]) => !ok).map(([k]) => k);
+  check('6a: the ★ line you hold, the strip\'s "yours", the "against your bet" badge and a watched line\'s chat quote are kept out of the watch log — and out of the "Odd text" problem-log entry', !miss.length, miss);
+}
+{
+  const assigned = [], timers = [], cleared = [];
+  global.PopStateEvent = function (type, init) { this.type = type; this.state = init && init.state; };
+  const loc = { pathname: '/AAAAAAAAAA1', origin: 'https://www.realapp.com', assign: u => assigned.push(u) };
+  const S = L0(['realGo'], {}, { location: loc, win: { dispatchEvent() {} }, setTimeout: (f, ms) => { timers.push([f, ms, timers.length + 1]); return timers.length; } });
+  const ct = global.clearTimeout; global.clearTimeout = id => { cleared.push(id); };
+  const r = S.err ? S : tryV(() => { timers.length = 0; S.realGo('/zV5TBHVFBQ4'); S.realGo('/AAAAAAAAAA1'); const live = timers.filter(t => t[1] === 2500 && !cleared.includes(t[2])); live.forEach(([f]) => f()); return assigned.slice(); });
+  global.clearTimeout = ct;
+  check('6b: a tap on the game already on Real\'s page clears an earlier tap\'s fallback — the page is never taken to the earlier game', Array.isArray(r) && r.length === 0, r);
+  delete global.PopStateEvent;
+}
+{
+  const S = L0(['wlSee', 'cur', 'view', 'WL_EVERY'], { settings: { watchLog: true } });
+  const r = S.err ? S : tryV(() => {
+    Object.assign(S.cur, { key: 'nba:6', game: null }); Object.assign(S.view, { open: true, tab: 'projections' });
+    let made = 0; const mk = () => { made++; return 'Projections · the same long table of numbers'; };
+    S.wlSee(mk, 1e12); S.wlSee(mk, 1e12 + S.WL_EVERY + 1); S.wlSee(mk, 1e12 + S.WL_EVERY + 2000); S.wlSee(mk, 1e12 + S.WL_EVERY + 4000);
+    return made;
+  });
+  check('6c: a view that stopped changing is not read again on every render — once more after 2 minutes, then not for another 2', r === 2, r);
+}
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exitCode = bad ? 1 : 0;
