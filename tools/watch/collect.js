@@ -28,13 +28,17 @@ async function headers() {
 }
 // the pool: two at a time, ~200 ms between starts, a 429 holds every request (10 s → 20 → 40 … 5 min)
 let active = 0, lastStart = 0, holdUntil = 0, hold = 0;
+// WORK/collect-max: how many reads at a time (default 2; 1 while another collector reads Real too)
+let maxAt = 0, maxV = 2; const maxNow = () => { if (Date.now() - maxAt > 20000) { maxAt = Date.now(); try { const [v, from] = fs.readFileSync(path.join(WORK, 'collect-max'), 'utf8').trim().split('@'); maxV = !from || Date.now() >= Date.parse(from) ? Math.max(1, Math.min(2, +v || 2)) : 2; } catch { maxV = 2; } /* ("1@<ISO>": one at a time from then) */ } return maxV; };
+// WORK/collect-cut: {"startFrom": ISO, "at": ISO} — from `at` on, games starting at or after `startFrom` are not read any more
+const cutOf = g => { try { const c = JSON.parse(fs.readFileSync(path.join(WORK, 'collect-cut'), 'utf8')); return Date.now() >= Date.parse(c.at) && Date.parse(g.start) >= Date.parse(c.startFrom); } catch { return false; } };
 const byName = {}; // endpoint kind → { status: count }
 const kindOf = u => u.split('?')[0].replace(/\/\d+/g, '/#');
 const refused = new Set(); // endpoint kinds Real refuses signed out (401/403 three times) — not asked again
 async function get(u) {
   const kd = kindOf(u); if (refused.has(kd)) return { st: 'skipped' };
   for (;;) {
-    while (active >= 2 || Date.now() < holdUntil || Date.now() - lastStart < 200) await sleep(50);
+    while (active >= maxNow() || Date.now() < holdUntil || Date.now() - lastStart < 200) await sleep(50);
     active++; lastStart = Date.now(); stats.req++;
     let r;
     try { r = await p.evaluate(async (u, h) => { try { const x = await fetch(u, { method: 'GET', headers: h }); return { st: x.status, t: await x.text() }; } catch (e) { return { st: 0, t: String(e) }; } }, host + u, hdr); }
@@ -100,7 +104,7 @@ const isFinal = g => !!g && (g.isClosed === true || /final|closed|complete/i.tes
     if (Date.now() - dayAt >= 30 * 60000) { await dayLists(round); dayAt = Date.now(); }
     let live = 0, open = 0, before = stats.req, okBefore = stats.ok;
     await Promise.all(games.map(async g => {
-      const k = `${g.sport}_${g.id}`, s = st[k]; if (s.done) return; open++;
+      const k = `${g.sport}_${g.id}`, s = st[k]; if (s.done) return; if (cutOf(g)) { if (!s.cut) { s.cut = true; log(`${k} cut — not read any more (collect-cut)`); } return; } open++;
       const gp = `/games/${g.id}/sport/${g.sport}`, dir = `snaps/${k}`;
       let G = null; const lt = await get(`${gp}/light`);
       if (typeof lt === 'string') { keep(dir, 'light', round, lt); try { G = JSON.parse(lt).game; } catch {} }

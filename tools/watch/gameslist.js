@@ -470,6 +470,7 @@ async function dumpTab(tab, note) {
 }
 function writeStatus(round) {
   const out = [`STATUS ${new Date().toISOString()} · collector round ${round}`];
+  try { const nt = fs.readFileSync(path.join(OUT, 'STATUS-NOTE.txt'), 'utf8').trim(); if (nt) out.push(nt); } catch { /* no note */ }
   for (const tab of tabs) {
     out.push(`\nLIST ${tab.n} (${tab.L.kind}) — next step ${tab.step}${tab.seeding ? ' (seeding: page clock ' + new Date(vnow(tab)).toISOString() + ')' : ''} · read ${readCount(tab)}/${tab.L.games.length} · Claude calls ${tab.claude.length} · page errors ${tab.errs.length}`);
     for (const g of tab.L.games) { const S = gameAt(g.sport, g.id, vnow(tab)); out.push(`  ${gameKey(g).padEnd(18)} ${g.label.padEnd(24)} start ${g.start.slice(11, 16)}Z  ${S ? `${S.G.status} ${S.G.periodName || ''} ${S.G.awayTeamScore ?? '-'}-${S.G.homeTeamScore ?? '-'}` : 'no snapshot'}`); }
@@ -478,6 +479,8 @@ function writeStatus(round) {
 }
 const roundNow = () => { try { return +fs.readFileSync(path.join(WORK, 'collect-round'), 'utf8'); } catch { return -1; } };
 const allFinal = () => planGames.filter(g => LISTS.includes(PLAN.lists.find(l => l.games.includes(g)).n)).every(g => { const S = gameAt(g.sport, g.id, Date.now()); return S && S.fin; });
+let stopping = false;
+process.on('SIGTERM', async () => { if (stopping) return; stopping = true; log('SIGTERM — saving the stores'); for (const t of tabs) { try { await saveStore(t); await t.browser.close(); } catch {} } process.exit(0); });
 (async () => {
   log(`gameslist: lists ${LISTS.join(',')} · script ${VERSION} · seed ${SEED_AT ? new Date(SEED_AT).toISOString() : 'none'}`);
   for (const n of LISTS) { const L = PLAN.lists.find(l => l.n === n); await openTab(L); await sleep(2000); }
@@ -493,7 +496,7 @@ const allFinal = () => planGames.filter(g => LISTS.includes(PLAN.lists.find(l =>
   }));
   let lastRound = -1, finAt = 0;
   for (;;) {
-    if (fs.existsSync(path.join(OUT, 'stop-gl'))) break;
+    if (fs.existsSync(path.join(OUT, 'stop-gl'))) { for (const tab of tabs) await dumpTab(tab, 'last step — stopped (stop-gl)'); writeStatus(roundNow()); break; }
     const r = roundNow();
     if (r !== lastRound) {
       lastRound = r; writeStatus(r);
