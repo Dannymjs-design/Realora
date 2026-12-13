@@ -23018,15 +23018,21 @@ Answer with the JSON object described by the response format.`;
   /** A team number `ts:<a|h|tot>:<key>` from the moment's count (prep.tat): football touchdowns are its side's touchdown plays; shots on
    *  target / goal = its goals + the other goalie's saves; else Poisson (yards: normal) on the latent, its rest from the reading's
    *  team_stats row, else a team pick's projection, else half a game pick's, else half the sport's typical count. */
+  /* (review of 1.63.6) How near a side's goals and the other keeper's saves must come to the side's own shots on target for the combos to
+   * draw it from them (the 1.47 rule): half a shot, or a tenth of it. 1.47 had a whole shot, or a quarter: the user's report of 1.63.6
+   * (PAR @ PSG, both sides short "within a shot" the same way) had the both-sides total well off the tracker's. Neither number can be
+   * moved to meet the other — a keeper's saves are the other side's shots on target less its goals in every draw, and average his own
+   * projection — so a side that doesn't agree is drawn on its own number, and the total is always the two sides added. */
+  const SOT_AGREE = mu => Math.max(0.5, 0.1 * mu);
   function sgpTeamVar(sim, who, key, kap) {
     const N = SGP_N;
     if (who === 'tot') {
       const a = sgpVar(sim, `ts:a:${key}`, kap), h = sgpVar(sim, `ts:h:${key}`, kap); if (!a || !h) return null;
       const v = new Float32Array(N), tb = new Float32Array(N); for (let i = 0; i < N; i++) { v[i] = a.v[i] + h.v[i]; tb[i] = (a.tb[i] + h.tb[i]) / 2; }
       // (1.63.6, the user's report — PAR @ PSG at 0-1, 36': "Total Shots On Target (both sides): Over 6.5 — simulated 74.3%, the tracker
-      //  91.8%") the total is the two sides' own numbers added, draw by draw — each side held to its own number where it is built from its
-      //  goals and the other keeper's saves (below: sm / mu). Review of 1.63.6: the total thinned or topped up alone left draws with the
-      //  total under a side's own count, and "a side's Over with the total's Under" priced high — never apart from the sides again.
+      //  91.8%") the total is the two sides' own numbers added, draw by draw — each side drawn from its goals and the other keeper's saves
+      //  only where they agree with its own number (SOT_AGREE), else on that number. Review of 1.63.6: the total thinned or topped up alone
+      //  left draws with the total under a side's own count, and "a side's Over with the total's Under" priced high — never apart again.
       return { v, tb, int: a.int && h.int, kd: a.kd || h.kd, at0: (a.at0 || 0) + (h.at0 || 0) };
     }
     if (who !== 'a' && who !== 'h') return null;
@@ -23048,21 +23054,13 @@ Answer with the JSON object described by the response format.`;
         for (let i = 0; i < N; i++) { more[i] = (L.reg[si][i] - [B.a, B.h][si]) + (sv.v[i] - (sv.at0 || 0)); m += more[i]; }
         // (1.47, the report after 1.46 — RMA @ ATH: "RMA Shots on Target (own line): Over 3.5 — simulated 51.4%, the tracker 73.5%": the
         //  side's goals and the other keeper's saves came to well under the reading's own shots on target for it, which the tracker and
-        //  the line price from. The structure only where the two agree — within a shot, or a quarter of it —; else the side's own number.
-        //  1.63.6: the side's own number is its team_stats row, else a team pick's projection — read before this now, so a reading with no
-        //  row is held to the rule too; sm / mu: the two, for the total, held to the sides' own numbers above)
+        //  the line price from. The structure only where the two agree — SOT_AGREE (1.47: within a shot, or a quarter of it; the review of
+        //  1.63.6: half a shot, or a tenth) —; else the side's own number. 1.63.6: the side's own number is its team_stats row, else a team
+        //  pick's projection — read before this now, so a reading with no row is held to the rule too; sm / mu: the two, kept for a look)
         m /= N;
-        if (mu == null || Math.abs(m - mu) <= Math.max(1, 0.25 * mu)) {
+        if (mu == null || Math.abs(m - mu) <= SOT_AGREE(mu)) {
           const v = new Float32Array(N), tb = new Float32Array(N);
           for (let i = 0; i < N; i++) { v[i] = at0 + more[i]; tb[i] = sv.tb ? sv.tb[i] : 0.5; }
-          // (1.63.6, the user's report; review of 1.63.6) held to the side's own number (mu), draw by draw, so the total — the two sides added
-          //  — is held too: over it, the saves still to come thinned (never its goals: a side's shots on target never fall under its own
-          //  goals); under it, topped up by a count of its own
-          if (mu != null && mu < m - 0.05) {
-            let mg = 0; for (let i = 0; i < N; i++) mg += L.reg[si][i] - [B.a, B.h][si]; mg /= N;
-            const ms = m - mg, q = ms > 0 ? Math.min(1, Math.max(0, (mu - mg) / ms)) : 1, r = sgpRng(sim, `ts:${s}:${key}:fit`);
-            if (q < 1) for (let i = 0; i < N; i++) { const g0 = L.reg[si][i] - [B.a, B.h][si], sv0 = Math.max(0, Math.round(more[i] - g0)); let k = 0; for (let j = 0; j < sv0; j++) if (r() < q) k++; v[i] = at0 + g0 + k; }
-          } else if (mu != null && mu > m + 0.05) { const F = sgpPoisT(mu - m), z = sgpNormals(sim, `ts:${s}:${key}:fit`); for (let i = 0; i < N; i++) v[i] += sgpPoisAt(F, z[i]); }
           return { v, tb, int: true, kd: !!sv.kd, at0, sm: m, mu };
         }
       }
@@ -28989,7 +28987,7 @@ Answer with the JSON object described by the response format.`;
             //  (`/stats`, the elevens) alone: the game and its players list were read at that check; at most every LN_GAP, at most
             //  ML_XI_MAX times a game (`xr` in lnSt, across tabs), never in its last ML_LATE — and a check by the game's own page that found
             //  none never opens the whole check again, only this)
-            if (!r.news.noXi || g.sport !== 'soccer' || (+x.xr || 0) >= ML_XI_MAX || now - Math.max(+x.ask || 0, +r.news.at || 0) < LN_GAP) continue;
+            if (!r.news.noXi || g.sport !== 'soccer' || (+x.xr || 0) >= ML_XI_MAX || now - (+x.ask || +r.news.at || 0) < LN_GAP) continue; // (the last ask — this check's or the page's — held in lnSt)
             const tm = r.news.tm; if (!Array.isArray(tm) || tm.length !== 2 || !tm.every(y => Array.isArray(y) && y[0] != null && y[1])) continue; // (which side is which, from that check)
             mlBusy = true; lnStSet(key, { ask: now, xr: (+x.xr || 0) + 1 });
             const stats = await realGetRaw(`${gp}/stats`).catch(() => null);
@@ -29291,7 +29289,7 @@ Answer with the JSON object described by the response format.`;
       if (sum.st === 'pre' && now - +sum.at < 20 * 60000) return { st: +g.start && +g.start <= now ? 'due' : 'pre' }; }
     if (gm && isEnded(gm)) return { st: 'final', sc: sc(gm) };
     if (gm && isLive(gm)) return { st: 'live', sc: sc(gm), clk: clkOf(gm), ago: at ? now - at : 0 };
-    if (old && !gm) { const st0 = +g.start || 0;
+    if (old && !(gm && cur.key === k)) { const st0 = +g.start || 0; // (Real's store saying it hasn't started is no newer word than a read that saw it on; the game on screen's is)
       if (!(st0 && now - st0 < (SETTLE_LEN[sp] || 150) * 60000 * 1.6)) return { st: null }; // (past the game's likely end: its start, never LIVE)
       if (old.gm) return { st: 'live', sc: sc(old.gm), clk: clkOf(old.gm), ago: now - old.at };
       const s2 = Array.isArray(old.sum.sc) ? [+old.sum.sc[0] || 0, +old.sum.sc[1] || 0] : null;

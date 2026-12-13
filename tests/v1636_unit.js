@@ -507,11 +507,11 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     if (!a || !h || !t) return { err: 'missing' };
     let apart = 0, under = 0, ma = 0; const N = t.v.length;
     for (let i = 0; i < N; i++) { if (Math.abs(t.v[i] - a.v[i] - h.v[i]) > 1e-6) apart++; if (t.v[i] < a.v[i] || t.v[i] < h.v[i]) under++; ma += a.v[i] - (a.at0 || 0); }
-    return { apart: apart / N, under: under / N, restA: Math.round((ma / N) * 100) / 100, muA: a.mu, smA: a.sm != null ? Math.round(a.sm * 100) / 100 : null };
+    return { apart: apart / N, under: under / N, restA: Math.round((ma / N) * 100) / 100, muA: a.mu, smA: a.sm != null ? Math.round(a.sm * 100) / 100 : null, smH: h.sm != null ? Math.round(h.sm * 100) / 100 : null, muH: h.mu };
   }));
   const r = [run(4.5), run(2.2)];
   check('R1-3: "Total Shots On Target (both sides)" in the combos is the two sides\' own counts added in every draw — keepers\' saves over the sides\' numbers (4.5) and under them (2.2) (the total was thinned or topped up alone: draws with it under a side\'s own count, "a side\'s Over with the total\'s Under" inflated)', r.every(x => x && !x.err && x.apart === 0 && x.under === 0), r);
-  check('…each side built from its goals and the other keeper\'s saves is held to its own number (what is still to come within a tenth of it)', r.every(x => x && !x.err && (x.smA == null || Math.abs(x.restA - x.muA) < 0.1)), r);
+  check('…a side whose goals and the other keeper\'s saves are off its own number by more than half a shot (FUL: 2.2 or 4.5 saves against 3) is drawn on that number (a keeper\'s saves stay the other side\'s shots less its goals, so they can\'t be moved to meet it); the side that agrees (TOT) keeps the structure', r.every(x => x && !x.err && x.smA == null && Math.abs(x.restA - x.muA) < 0.1 && x.smH != null && Math.abs(x.smH - x.muH) <= 0.5), r);
 }
 
 // R1-4 — the list's late news asked again gently: Real's box alone, at most 3 times, never re-opening the whole check after the game page's own
