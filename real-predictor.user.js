@@ -15570,7 +15570,7 @@ Answer with the JSON object described by the response format.`;
    *  question and is left alone. Only the tracker reads it (trackPick0): the row, its tile and its bet are as before. */
   const YN_ANY_UNIT = { soccer: 'Goals', nhl: 'Goals', mlb: 'Runs', ncaabb: 'Runs' };
   const YN_ANY_PART = /\b(?:1st|2nd|3rd|4th|first|second|third|fourth)\s+(?:half|period)\b|\b[12]h\b|\bh[12]\b|\b(?:1st|first)\s+inning\b/i;
-  const YN_ANY_WORDS = /^(?:(?:will|is|are)\s+there\s+(?:be\s+)?)?(?:(?:an?|any)\s+)?(?:(power[\s-]?play)\s+)?(goals?|runs?)(?:\s+(?:be\s+)?scored)?(?:\s+(?:in|during)(?:\s+the)?)?$|^(?:to\s+)?(score|scores)(?:\s+(?:an?|any)\s+(?:(power[\s-]?play)\s+)?(goals?|runs?))?(?:\s+(?:in|during)(?:\s+the)?)?$/i;
+  const YN_ANY_WORDS = /^(?:(?:will|is|are)\s+there\s+(?:be\s+)?)?(?:(?:an?|any)\s+)?(?:(power[\s-]?play)\s+)?(goals?|runs?)(?:\s+(?:be\s+)?scored)?(?:\s+(?:in|during)(?:\s+the)?)?$|^(?:will\s+)?(?:to\s+)?(score|scores)(?:\s+(?:an?|any)\s+(?:(power[\s-]?play)\s+)?(goals?|runs?))?(?:\s+(?:in|during)(?:\s+the)?)?$/i;
   function ynAnyGoal(t, names, sport) {
     const unit = YN_ANY_UNIT[sport], m0 = String(t?.market || '').replace(/\?+\s*$/, '').trim();
     let pk = String(t?.pick || '').trim().toLowerCase().replace(/[.!?]+$/, '');
@@ -15714,7 +15714,7 @@ Answer with the JSON object described by the response format.`;
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     rec = rowRec(t, isProp, rec);
     if (!isProp && !t.promoted && !o.yaDone) { let ya = null; try { ya = ynAnyGoal(t, namesOf(rec), rec?.sport); } catch { ya = null; } // (1.63.14: "Goal in 3rd Period" · Yes — Over 0.5 of the 3rd — only where nothing else reads the question: "FUL to Score", YRFI keep their own words)
-      if (ya) { const o2 = { ...o, yaDone: true }; return trackPick0(t, isProp, rec, game, box, noMore, plain, o2) || trackPick0(ya, isProp, rec, game, box, noMore, plain, o2); } }
+      if (ya) { const o2 = { ...o, yaDone: true }; if (ya.counts === 'other') return trackPick0(ya, isProp, rec, game, box, noMore, plain, o2); return trackPick0(t, isProp, rec, game, box, noMore, plain, o2) || trackPick0(ya, isProp, rec, game, box, noMore, plain, o2); } } // (review of 1.63.14: a power-play goal is Real's power-play count first — "CAR to Score a Power Play Goal" was won on CAR's goals)
     if (!isProp && rec?.sport === 'soccer') { let dr = null; try { dr = drawRoute(t, namesOf(rec)); } catch { dr = null; }
       if (dr) { const z = trackPick0(dr.t, false, rec, game, box, noMore, plain, o); if (!z || !dr.flip) return z;
         return { ...z, p: 1 - z.p, done: z.done === 'won' ? 'lost' : z.done === 'lost' ? 'won' : z.done, txt: `${z.txt}${z.done ? '' : ' · no draw'}` }; } }
@@ -18840,9 +18840,11 @@ Answer with the JSON object described by the response format.`;
       // its clock is then dated when first seen, as an outside scoreboard's is. With neither, set aside as before.
       const ts0 = +kGet(d, 'details', 'last_updated_ts'), own = Number.isFinite(ts0) && ts0 > 0, hd = !own && meta && Number.isFinite(+meta.date) && +meta.date > 0 ? +meta.date / 1000 : null;
       if (!own && hd == null) { k.setAside++; st.ignored++; if (KALSHI_IN.test(status)) unread('stamp'); return; }
-      const ts = own ? ts0 : hd; if (!own) st.byDate = (st.byDate || 0) + 1;
-      if (ts < k.lastTs) return; // (an older answer than one already taken — a cached copy)
-      k.lastTs = ts;
+      // (review of 1.63.14: the stamp and the Date header are two kinds of time — Kalshi's last change, and when the answer was made —, so
+      // each is ordered against its own kind only: a stamped answer after a dated one is never taken for a cached copy)
+      const ts = own ? ts0 : hd, pD = own ? null : k.lastD || null;
+      if (own ? ts < k.lastTs : ts < (k.lastD || 0)) return; // (an older answer than one already taken — a cached copy)
+      if (own) k.lastTs = ts; else { k.lastD = ts; st.byDate = (st.byDate || 0) + 1; }
       // Kalshi's clock against this computer's: the Date header (its own second, the middle of it) against the middle of the request
       if (meta && meta.date && meta.sent) { const sk = (meta.sent + at) / 2 - (meta.date + 500 + (+meta.age || 0) * 1000); if (Math.abs(sk) <= 600000) { k.skews.push(sk); if (k.skews.length > 30) k.skews.shift(); } }
       const skew = k.skews.length ? k.skews.slice().sort((p, q) => p - q)[Math.floor(k.skews.length / 2)] : 0;
@@ -18860,12 +18862,15 @@ Answer with the JSON object described by the response format.`;
       k.readOk = true; k.unread = 0; // (1.47: this game's clock can be read — never let go for it)
       const same = k.last && k.last.period === period && Math.abs(k.last.left - left) < 0.05;
       const seen = sg => { const ig = st.ignored, took = extSee('kalshi', sg, sg.at, st); if (took) { k.miss = 0; return true; } if (st.ignored > ig && sg.period === +cur.game?.period && !extScoreOk(st, st.flip ? sg.h : sg.a, st.flip ? sg.a : sg.h, sg.at)) k.miss++; return false; };
-      if (!same) { // (a repeated value is no stop — the clock can run on while Kalshi's value sits)
-        k.last = { period, left }; k.chgTs = ts;
-        const sg = { state: 'in', period, left, brk: false, a, h, at: atOf(ts) }, prev = extObs.kalshi.filter(x => x.key === key).pop();
-        if (!prev || sg.at >= prev.at) seen(sg);
-      }
       const ev = +kGet(d, 'details', 'last_event_created_ts'), isTo = kGet(d, 'details', 'last_event_is_timeout') === true;
+      if (!same) { // (a repeated value is no stop — the clock can run on while Kalshi's value sits)
+        // (review of 1.63.14) with no stamp: a change is only one seen between two answers — the first is a baseline, never a sighting (its
+        // value may have sat a while); and a timeout Kalshi flagged between the two answers dates the change (the clock stopped there)
+        const base = !own && !(pD > 0) && !k.last, when = !own && isTo && Number.isFinite(ev) && pD > 0 && ev >= pD && ev <= ts ? ev : ts;
+        k.last = { period, left }; k.chgTs = when;
+        const sg = { state: 'in', period, left, brk: false, a, h, at: atOf(when) }, prev = extObs.kalshi.filter(x => x.key === key).pop();
+        if (!base && (!prev || sg.at >= prev.at)) seen(sg);
+      }
       if (isTo && Number.isFinite(ev) && ev > k.lastEv && ev >= k.chgTs) { // (a timeout Kalshi flagged after its clock's last change: the clock stopped there)
         const sg = { state: 'in', period, left, brk: false, a, h, at: atOf(ev), stop: true }, prev = extObs.kalshi.filter(x => x.key === key).pop();
         if (!prev || sg.at >= prev.at) seen(sg);

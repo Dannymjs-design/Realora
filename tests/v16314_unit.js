@@ -36,6 +36,9 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
   check('…a goal in the 3rd: "Goal in 3rd Period" · Yes won, "Will there be a goal in the 3rd period?" · No lost', p3w && p3w.done === 'won' && p3l && p3l.done === 'lost', [p3w && p3w.done, p3l && p3l.done]);
   const s3 = tr({ market: 'CAR Goal in 3rd Period', pick: 'Yes' });
   check('…a side\'s goal in a period: CAR\'s 3rd-period goals Over 0.5', s3 && Number.isFinite(s3.p) && !s3.done && /3rd period/.test(String(s3.txt)) && s3.p < p3.p, s3 && (s3.txt || s3.err));
+  // review of 1.63.14: a power-play goal worded "to score" — the "to score" reading answered first and won it on CAR's goals
+  const tsY = tr({ market: 'CAR to Score a Power Play Goal', pick: 'Yes' }), tsN = tr({ market: 'CAR to score a power-play goal', pick: 'No' }), wl = tr({ market: 'Will CAR score a power play goal?', pick: 'No' });
+  check('review: "CAR to Score a Power Play Goal" · Yes / No and "Will CAR score a power play goal?" · No are CAR\'s power-play count (none of 3 scored: open) — never "won" on CAR\'s 3 goals', [tsY, tsN, wl].every(x => x && !x.done && /power play goal/.test(String(x.txt))), [tsY, tsN, wl].map(x => x && `${x.done || ''} ${x.txt || x.err}`));
 }
 {
   // what the new reading leaves alone
@@ -106,6 +109,42 @@ const FILE = process.env.FILE || null, opt = FILE ? { file: FILE } : {};
   check('with no stamp and no Date header either: set aside as before, and the game let go after KALSHI_UNREAD of them ("no time stamp")', b && b.st && b.st.phase === 'none' && !b.ks.length && /no time stamp ×/.test(b.rep), b && [b.st && b.st.phase, b.ks.length, b.rep]);
   const c = play(true, true);
   check('an answer with its own stamp: dated by it, as before — nothing counted as dated by the Date header', c && c.ks.length >= 10 && !(c.st && c.st.byDate) && !/dated by the answer/.test(c.rep), c && [c.ks.length, c.st && c.st.byDate]);
+  // review of 1.63.14: answers with no stamp — the first a baseline, a timeout between two answers dates the change, a stamped answer after dated ones
+  const playX = (n, det) => {
+    let i = 0; const urls = [];
+    const gm = req => {
+      urls.push(req.url);
+      if (!req.url.includes(KHOST)) { req.onerror({ status: 0 }); return { abort() {} }; }
+      const ok = (body, dated) => req.onload({ status: 200, responseHeaders: dated ? `date: ${new Date(NOW).toUTCString()}\r\n` : '', responseText: JSON.stringify(body), finalUrl: req.url });
+      if (/\/milestones\?/.test(req.url)) { ok({ cursor: '', milestones: /competition=NHL&/.test(req.url) ? LIST : [] }, true); return { abort() {} }; }
+      const { d, dated = true } = det(i++);
+      ok({ live_data: { type: 'hockey_match', milestone_id: ID_NHL, details: { status: 'inprogress', widget_status: 'live', provider: 'txodds', live_data_delayed: false, last_event_is_timeout: false, period: 3, period_type: 'period', away_points: 1, home_points: 3, ...d } } }, dated);
+      return { abort() {} };
+    };
+    gm.urls = urls;
+    let S = null; try { S = load(NAMES, { settings: { totalsHigh: false, kalshiClock: true } }, { ...opt, gm }); } catch (e) { check('loads (Kalshi, review)', false, String(e)); return null; }
+    Object.assign(S.cur, { key: 'nhl:902', sport: 'nhl', watch: { id: 902, sport: 'nhl' }, gameId: 902, game, gameAt: NOW, data: { sport: 'nhl', label: 'game', names } }); S.view.open = true;
+    const seen = [];
+    S.extTick(NOW, () => true); seen.push(S.extObs.kalshi.filter(x => x.key === 'nhl:902').length);
+    for (let k = 0; k < n; k++) { NOW += 2000; S.extTick(NOW, () => true); seen.push(S.extObs.kalshi.filter(x => x.key === 'nhl:902').length); }
+    return { S, seen, ks: S.extObs.kalshi.filter(x => x.key === 'nhl:902') };
+  };
+  { // the first answer with no stamp: its value may have sat a while — a baseline, never a sighting
+    let left = 700; const r = playX(3, i => ({ d: { period_remaining_time: mmss(i === 0 ? left : (left -= 2)) } }));
+    const first = r && r.ks.find(x => x.left === 700);
+    check('review: the first answer with no stamp is a baseline (no sighting of its clock, 11:40); the next change is one', r && !first && r.ks.length >= 1, r && [r.seen, r.ks.map(x => x.left)]);
+  }
+  { // a timeout Kalshi flags between two answers with no stamp: the change dated at it, the stop taken
+    let left = 700; const r = playX(6, i => (i < 4 ? { d: { period_remaining_time: mmss(left -= 2) } } : i === 4 ? { d: { period_remaining_time: mmss(left -= 1), last_event_is_timeout: true, last_event_created_ts: Math.floor(NOW / 1000) - 1 } } : { d: { period_remaining_time: mmss(left), last_event_is_timeout: true, last_event_created_ts: Math.floor(NOW / 1000) - 3 } }));
+    const stop = r && r.ks.find(x => x.stop);
+    check('review: a timeout flagged between two answers with no stamp is taken (a stop sighting, at the timeout\'s second — before the answer)', !!stop && stop.at < NOW - 2000, r && r.ks.map(x => `${x.left}${x.stop ? ' stop' : ''}`));
+  }
+  { // stamped answers after dated ones: never taken for cached copies (their score — a goal — still read)
+    let left = 700; const r = playX(10, i => (i < 5 ? { d: { period_remaining_time: mmss(left -= 2) } } : { d: { period_remaining_time: mmss(left -= 2), home_points: 4, last_updated_ts: Math.floor(NOW / 1000) - 25 } }));
+    const hist = r ? (r.S.extState.get('nhl:902')?.srcs.kalshi?.hist || []) : [], last = hist[hist.length - 1];
+    check('review: stamped answers coming after dated ones (their stamps older than the last answer\'s Date) are read — the goal in them is in Kalshi\'s score history, not dropped as a cached copy', !!last && last.h === 4, hist.map(x => `${x.a}-${x.h}`));
+  }
+
   Date.now = realNow;
   done();
 })();
