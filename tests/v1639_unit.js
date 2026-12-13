@@ -150,5 +150,13 @@ const El = (cls, kids = [], text = '') => { const e = { cls: cls ? cls.split(' '
   check('6c: a view that stopped changing is not read again on every render — once more after 2 minutes, then not for another 2', r === 2, r);
 }
 
+{
+  // review 3: an alert's id is kept in storage ('alerted', a day) — Real's line in play must never be part of it
+  const src = require('fs').readFileSync(FILE, 'utf8');
+  const ids = [...src.matchAll(/alertSend\(\s*(`[^`]*`)/g)].map(m => m[1]);
+  const bad = ids.filter(x => /\bbk\b|book|\.L\}/.test(x));
+  check('7a: no alert id holds Real\'s line in play (the drop alert is keyed by its question)', ids.length >= 5 && !bad.length, { n: ids.length, bad });
+}
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exitCode = bad ? 1 : 0;
