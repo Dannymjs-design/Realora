@@ -17,6 +17,7 @@ const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn();
 const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return null; } };
 const txt = h => String(h || '').replace(/<div/g, '\n<div').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim();
 const flat = h => txt(h).replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
+const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:[A-Z]{2,4} )?[+−]?\d+(?:\.\d)?\b/.test(String(s)); // (1.63.9, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
 /** A tile's HTML from a panel's HTML, by its key — whole, nested divs and all. */
 const tileOf = (h, k) => { const s = String(h), i = s.indexOf(`<div class="k">${k}</div>`); if (i < 0) return ''; const st = s.lastIndexOf('<div class="tile', i); let d = 0, j = st; const re = /<\/?div\b/g; re.lastIndex = st; let m; while ((m = re.exec(s))) { d += m[0] === '<div' ? 1 : -1; if (!d) { j = m.index + 6; break; } } return s.slice(st, j); };
 /** The lines a tile lists: [{ line, pct, note, safe }]. */
@@ -39,7 +40,7 @@ part('NHL 0-0, 11:56 left in the 3rd: the Total tile lists lines with their chan
   const X = mk(); check('the script loads', !!X); if (!X) return;
   const rec = recOf('nhl', NH, { away: 2.9, home: 3.1 }), g = gmOf('nhl', NH)('inprogress', 0, 0, 3, 11, 56); onScreen(X, rec, g);
   const h = X.gameTotHtml(rec), rows = rowsOf(h), t = flat(h);
-  check('no "on track for", no high / low / avg on the tile (the user: "now its slowly going down")', !/on track for/.test(t) && !/\bhigh\b|\blow\b|\bavg\b/.test(t), t);
+  check('one "on track for", right after the time left (1.63.9), no high / low / avg on the tile (the user: "now its slowly going down")', OT1(t) && !/\bhigh\b|\blow\b|\bavg\b/.test(t), t);
   check('the score so far and the time left without tenths — "0 so far · 11:56 left" (never "11:56.0")', /^0 so far · 11:56 left/.test(t) && !/11:56\.\d/.test(t), t);
   const o = rows.find(r => r.line === 'Over 0.5');
   check('"Over 0.5" listed at the tracker\'s own chance now (a level end goes to overtime, which the tracker prices — otMix)', !!o && o.pct === own(X, rec, 'Total', 'Over 0.5'), [o, own(X, rec, 'Total', 'Over 0.5')]);
@@ -64,7 +65,7 @@ part('Soccer 1-1 at 70\': 90 minutes plus added time as the tracker counts them'
   const X = mk(); if (!X) { check('the script loads', false); return; }
   const rec = recOf('soccer', SO, { away: 1.2, home: 1.5 }), g = gmOf('soccer', SO)('inprogress', 1, 1, 2, 70, 0, '2nd Half'); onScreen(X, rec, g);
   const h = X.gameTotHtml(rec), rows = rowsOf(h), t = flat(h), o = rows.find(r => r.line === 'Over 2.5');
-  check('"2 so far · 20:00 left" — no tenths, no "on track for"', /^2 so far · 2\d:\d\d left/.test(t) && !/on track for|high|avg/.test(t), t);
+  check('"2 so far · 20:00 left · on track for …" — no tenths, its number once (1.63.9)', /^2 so far · 2\d:\d\d left · on track for \d/.test(t) && OT1(t) && !/high|avg/.test(t), t);
   check('Over 2.5 at the tracker\'s chance (a goal needed: never over 88% — GOAL_CAP)', !!o && o.pct === own(X, rec, 'Total', 'Over 2.5') && o.pct <= 88 && /^needs a goal/.test(o.note), [o, own(X, rec, 'Total', 'Over 2.5')]);
   check('no line the score settled: no Over / Under 0.5 or 1.5', !rows.some(r => /\b[01]\.5$/.test(r.line)), rows);
   const s = rows.find(r => r.safe);
@@ -83,13 +84,13 @@ part('NBA, SAS 78-84 BOS with 6:12 left in the 3rd: the total by the point, the 
   const rec = recOf('nba', NB, { away: 110, home: 116 }, [{ market: 'Spread', pick: 'BOS -4.5', team: 'BOS', counts: 'score', confidence: 62, reason: 'r' }]), g = gmOf('nba', NB)('inprogress', 78, 84, 3, 6, 12, '3rd'); onScreen(X, rec, g);
   X.view.tab = 'team'; X.view.lmode = null;
   const h = String(X.predHtml()), To = tileOf(h, 'Total'), Sp = tileOf(h, 'Spread'), tr = rowsOf(To), sr = rowsOf(Sp);
-  check('the Total tile: "162 so far · 18:12 left", lines with chances, no "on track for"', /162 so far · 18:12 left/.test(flat(To)) && tr.length >= 2 && !/on track for|\bavg\b/.test(flat(To)), flat(To));
+  check('the Total tile: "162 so far · 18:12 left", lines with chances, "on track for" once beside the time left (1.63.9)', /162 so far · 18:12 left · on track for \d/.test(flat(To)) && tr.length >= 2 && OT1(flat(To)) && !/\bavg\b/.test(flat(To)), flat(To));
   const near = tr.find(r => /^needs \d+ more points/.test(r.note));
   check('…the Over nearest where it is going says what it needs ("needs N more points"), at the tracker\'s chance', !!near && near.pct === own(X, rec, 'Total', near.line) && +near.note.match(/needs (\d+)/)[1] === Math.ceil(+near.line.split(' ')[1] - 162), [near, near && own(X, rec, 'Total', near.line)]);
   const su = tr.find(r => r.safe && /^Under/.test(r.line)), L = su ? +su.line.split(' ')[1] : NaN;
   const bd = X.numsBand ? X.numsBand(X.liveOf({ market: 'Total', pick: 'Under 400.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rec)) : null, lower = su ? own(X, rec, 'Total', `Under ${L - 1}`) : null;
   check('…the 85% Under is the first: one point lower is under 85% or inside the likely range — and it clears the range itself', !!su && su.pct >= 85 && (lower < 85 || (bd && L - 1 <= bd[1])) && (!bd || L > bd[1]) && su.pct === own(X, rec, 'Total', su.line), [su, lower, bd]);
-  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && !/on track for/.test(flat(Sp)), flat(Sp));
+  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left · on track for BOS \+\d/.test(flat(Sp)) /* (1.63.9: the head's own side's margin — BOS the home side) */, flat(Sp));
   const ss = sr.find(r => r.safe), v = ss ? +ss.line.replace('BOS ', '').replace('−', '-') : NaN;
   const stingier = ss ? own(X, rec, 'Spread', `BOS ${v - 1 > 0 ? '+' : '-'}${Math.abs(v - 1)}`, 'BOS') : null;
   check('…the first line at your bar (60%) marked "← the first line at your 60% bar now": a point stingier is under it', !!ss && ss.pct >= 60 && /← the first line at your 60% bar now/.test(ss.note) && stingier != null && stingier < 60 && ss.pct === own(X, rec, 'Spread', `BOS ${v > 0 ? '+' : '-'}${Math.abs(v)}`, 'BOS'), [ss, stingier]);
@@ -158,8 +159,8 @@ part('The Live view: the Spread and Total tiles in play, a soccer game read at h
   Object.assign(X.cur, { sport: 'soccer', key: 'soccer:7', gameId: 7, game: g, gameAt: Date.now(), data: rec, preds: { pre: null, live: rec, half: null, live2: null }, phase: 'done', liveBox: m.box, liveTeamBox: m.tb, livePeriods: [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 1 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 0 }], boxAt: Date.now() });
   X.view.tab = 'team'; X.view.lmode = null;
   const h = String(X.predHtml()), To = tileOf(h, 'Total'), Sp = tileOf(h, 'Spread');
-  check('the Total tile: the score so far, the lines with their chance now, the 85% line marked — no "on track for", no high / low / avg', /2 so far · \d+:\d\d left/.test(flat(To)) && rowsOf(To).length >= 2 && rowsOf(To).some(r => r.safe && r.pct >= 85) && !/on track for|\bhigh \d|\bavg\b/.test(flat(To)), flat(To));
-  check('the Spread tile: a side\'s handicaps a goal and more (never ±0.5 — the Winner tile\'s), its chance now', rowsOf(Sp).length >= 1 && rowsOf(Sp).every(r => /^(FUL|TOT) [+−][1-9]\.5$/.test(r.line)) && !/on track for/.test(flat(Sp)), flat(Sp));
+  check('the Total tile: the score so far, the lines with their chance now, the 85% line marked — "on track for" once beside the time left (1.63.9), no high / low / avg', /2 so far · \d+:\d\d left/.test(flat(To)) && rowsOf(To).length >= 2 && rowsOf(To).some(r => r.safe && r.pct >= 85) && OT1(flat(To)) && !/\bhigh \d|\bavg\b/.test(flat(To)), flat(To));
+  check('the Spread tile: a side\'s handicaps a goal and more (never ±0.5 — the Winner tile\'s), its chance now', rowsOf(Sp).length >= 1 && rowsOf(Sp).every(r => /^(FUL|TOT) [+−][1-9]\.5$/.test(r.line)) && OT1(flat(Sp)), flat(Sp));
   check('no tile in play carries the old ticking "on track for" line (tpj with a projection)', !/class="tpj"><span class="lt"/.test(h) && !/on track for/.test(flat(tileOf(h, 'Winner'))), '');
 });
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.9
+// @version      1.63.10
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -21971,7 +21971,7 @@ Answer with the JSON object described by the response format.`;
       if (st && st.done && st.txt) return `<div class="gtot">${head}<b>${now}</b> so far · <span class="dim">${esc(st.txt)}</span></div>`; // (1.63.1: in the NHL's overtime or shoot-out, level — "one more goal decides it, 5 in all", never a bare "4 so far · projected 4.1")
       if (!st || !st.nums || st.done) return `<div class="gtot">${head}<b>${now}</b> so far · projected ${pj1(T0)}</div>`;
       const lad = lines ? ladTot(r) : null; if (lad) return lad.html; // (1.63.5: in play the lines, never "on track for" — ladTot)
-      return `<div class="gtot">${head}<b>${now}</b> so far${st.nums.secs != null && Number.isFinite(+st.nums.secs) ? ` · ${ladClock(st.nums)} left` : st.nums.leftTxt ? ` · ${esc(st.nums.leftTxt)}` : ''}</div>`;
+      return `<div class="gtot">${head}<b>${now}</b> so far${ladLeft(st.nums, { have: +st.nums.have, more: +st.nums.more, kind: 'count' })}</div>`;
     } catch { return ''; }
   }
   /* 1.63.5 — the Total and Spread tiles in play read as lines (the user, Dec 12 2026, a screenshot of "Game goals: on track for 0.334 ·
@@ -22008,8 +22008,16 @@ Answer with the JSON object described by the response format.`;
   const clockWhole = s => { const x = Math.max(0, Math.floor(+s || 0)); return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`; };
   /** The time left on a tile's head, ticking as the cards' clock does (tickLive) — whole seconds; the clock alone (no projection under it:
    *  its data-h / -m are 0, so a margin's numbers never ride on a count's ticker). */
-  const ladClock = n => { const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, +n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '';
-    return `<span class="lt" data-s="${n.secs}" data-h="0" data-m="0" data-k="count" data-w="" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockWhole(n.secs)}</span></span>`; };
+  /* 1.63.9 — the live number beside the time left (the user, Dec 13 2026: "on these tiles can the live projection be inputed next to the
+   * time left? for all sport tiles"): the Total tile's head and the Spread tile's say where the game is on track to end — what it has plus
+   * what is still to come at the reading's rate over the time left (1.51's words: "on track for", never "projected") — and the ticker runs
+   * it with the clock (`.lp` in the same `.lt`). `on`: { have, more, kind, who } (a margin from the head's own side); none → the clock alone. */
+  const ladOnTrack = on => (on.kind === 'margin' ? `${on.who ? `${on.who} ` : ''}${fmtSigned(+on.have + +on.more)}` : Math.max(+on.have, +on.have + +on.more).toFixed(1));
+  const ladOk = on => !!on && Number.isFinite(+on.have) && Number.isFinite(+on.more);
+  const ladClock = (n, on = null) => { const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, +n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '', o = ladOk(on) ? on : null;
+    return `<span class="lt" data-s="${n.secs}" data-h="${o ? +o.have : 0}" data-m="${o ? +o.more : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockWhole(n.secs)}</span>${o ? ` left · on track for <b class="lp">${esc(ladOnTrack(o))}</b>` : ''}</span>${o ? '' : ' left'}`; };
+  /** The time left as a tile's head says it: " · 5:12 left · on track for 104.3" (the ticking clock), " · top 7th · on track for 9.0" (no clock). */
+  const ladLeft = (n, on = null) => (n.secs != null && Number.isFinite(+n.secs) ? ` · ${ladClock(n, on)}` : n.leftTxt ? ` · ${esc(n.leftTxt)}${ladOk(on) ? ` · on track for <b>${esc(ladOnTrack(on))}</b>` : ''}` : '');
   /** "1 in 3½" — a chance under a half as one in so many (to the half). */
   const ladOneIn = p => { if (!(p > 0.02 && p < 0.4)) return ''; const x = Math.round(2 / p) / 2; return `about 1 in ${Math.floor(x)}${x % 1 ? '½' : ''}`; };
   /** "10:00 3rd period", "70'" — where the game was (a mark's moment). */
@@ -22078,7 +22086,7 @@ Answer with the JSON object described by the response format.`;
     const none = rows.some(x => x.safe) ? '' : `<div class="lw">no line at the ${B}% bar yet</div>`;
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
-    const head = `<div class="tpj lhd"><b>${now}</b> so far${n.secs != null && Number.isFinite(+n.secs) ? ` · ${ladClock(n)} left` : n.leftTxt ? ` · ${esc(n.leftTxt)}` : ''}</div>`;
+    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>`;
     return { html: `<div class="ldr">${head}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** The Spread tile in play → { html } or null: one side's lines — the side of the tile's spread pick (hint 'a' / 'h'), else the side on
@@ -22117,7 +22125,7 @@ Answer with the JSON object described by the response format.`;
     const none = rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`;
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
-    const n = base.nums, head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${n.secs != null && Number.isFinite(+n.secs) ? ` · ${ladClock(n)} left` : n.leftTxt ? ` · ${esc(n.leftTxt)}` : ''}</div>`;
+    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S })}</div>`; // (1.63.9: on track for — the head's own side's margin)
     return { html: `<div class="ldr">${head}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
   /** (1.63.3) A tennis total on a tile says what it counts: "Over 3.5 sets", "Under 38.5 games" — never a bare "Over 3.5". */
