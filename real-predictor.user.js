@@ -9905,8 +9905,10 @@ Answer with the JSON object described by the response format.`;
     return { what: /\bsets\b|number of sets|\bset count\b/.test(m) && !/\bgames?\b/.test(m) ? 'sets' : 'games', set: sn ? +(sn[1] || sn[2] || TN_ORD[sn[3]]) : null }; };
   /** What a pick is about, without its line, and which way it leans — so a pick on the other side of an earlier one can be spotted.
    *  → { key, dir: 'over' | 'under' | 'yes' | 'no' | 'a' | 'h', line } or null when that can't be told. */
-  /** (review of 1.63.6, round 2) The words a who-wins side's market may keep once betScope has taken the filler out. */
-  const PS_WHO_OK = /\b(?:double chance|draw no bet|dnb|no bet|or|draw|tie|3|three|2|two|way|1x2|regulation|regular|reg|time|60|90|minutes?|mins?|odds|h2h|head|line)\b/g;
+  /** (review of 1.63.6, round 3) Words that make a market another question than who wins this game — a series, to qualify or advance,
+   *  the half-time result, the method. Only these: a who-wins market in any other words ("In-Play Moneyline", "Full Game Winner",
+   *  "Who wins?") keeps its side, so no chasing and the Winner tile still read it when betOf can't place it. */
+  const PS_NOT_WHO = /\b(?:series|qualif\w*|advanc\w*|half[\s-]?time|ht|method)\b/i;
   function pickSide(t, isProp, alt, names, sport) {
     if (isProp) {
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt);
@@ -9937,10 +9939,10 @@ Answer with the JSON object described by the response format.`;
     // (review of 1.63.6: "Next Goal · BVB" was keyed result|rest of the game — the same question as "Rest of the Match Result · FCA" — and
     //  called a flip of it) who scores next, or again, is no who-wins side, whatever part of the game its words name
     if (AFTER_READ.test(both)) return null;
-    // (review of 1.63.6, round 2: "Next Scoring Play · BUF" was a who-wins side and called a flip of "Moneyline · KC") as betOf: a market
-    // whose words, the filler taken out, say something besides who wins — and a 3-way, 1X2, regulation or 60 / 90-minute line, odds — is
-    // no who-wins side (tennis keeps its own rule below)
-    if (sport !== 'tennis') { let sc = ''; try { sc = betScope(mk, names, !!w); } catch { sc = ''; } if (sc.replace(PS_WHO_OK, ' ').trim()) return null; }
+    // (review of 1.63.6, rounds 2 and 3: "Next Scoring Play · BUF" was a who-wins side — AFTER_READ now reads it; "Half Time Result",
+    // "Series Winner", "To Qualify" were read as the game's result) a market naming another question is no who-wins side; tennis keeps its
+    // own rule below
+    if (sport !== 'tennis' && PS_NOT_WHO.test(mk)) return null;
     const side = sideIn(pick, names) || (tm !== undefined && tm !== null ? tm : sideIn(mk, names));
     // (1.63.3) tennis: "to win a set", set betting, a set or games handicap, a correct score are not who wins the match — no result|game
     // key, so the no-chasing rule never takes the moneyline for their other side; "Set 2 Winner" is that set's own result

@@ -655,6 +655,32 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   check('…the who-wins sides of a moneyline, spread, draw no bet, Asian handicap, quarter winner, 3-way, 1X2, 60-minute line, double chance, rest of the match and a total\'s key unchanged (a guard)', !!r && !r.err && JSON.stringify(r.keep) === JSON.stringify(['result|game:a', 'result|game:h', 'result|game:h', 'result|game:h', 'result|1st quarter:a', 'result|game:h', 'result|game:a', 'result|game:a', 'result|game:h', 'result|rest of the game:a', 'total|game|game:over']), r && (r.err || r.keep));
 }
 
+// ===================================================================== review, round 3
+// R3-1 — round 2's rule took the side off every who-wins market worded beyond betOf's words ("In-Play Moneyline", "Full Game Winner",
+// "Who will win?"): no chasing and the Winner tile lost them. Only a market naming another question has no side.
+{
+  const S = L0(['flipCheck', 'tagBets', 'pickSide', 'cur', 'settings'], { settings: { minConf: 60 } });
+  const NB = { a: ['LAL', 'Lakers', 'Los Angeles Lakers'], h: ['BOS', 'Celtics', 'Boston Celtics'] }, NS = { a: ['FCA', 'Augsburg', 'FC Augsburg'], h: ['BVB', 'Dortmund', 'Borussia Dortmund'] };
+  const r = S.err ? { err: S.err } : tryV(() => {
+    const ps = (sp, nm, m, p) => { const x = S.pickSide({ market: m, pick: p, confidence: 70 }, false, false, nm, sp); return x ? x.key : null; };
+    const flipOf = m => {
+      const old = { at: NOW - 1200e3, sport: 'nba', names: NB, live: { away: 50, home: 52 }, pred: { team_picks: [{ market: 'Moneyline', pick: 'BOS', team: 'BOS', confidence: 72, reason: 'r', against: 'a' }], player_props: [] } };
+      S.tagBets(old.pred, NB, 'nba');
+      const pred = { team_picks: [{ market: m, pick: 'LAL', team: 'LAL', confidence: 70, reason: 'r', against: 'a' }], player_props: [] };
+      S.flipCheck(pred, [{ slot: 'live', rec: old }], () => 55, NB, 'nba');
+      return pred.team_picks[0].flip ? 'flip' : null;
+    };
+    return {
+      keep: ['Full Game Winner', 'Full Game Moneyline', 'In-Play Moneyline', 'Overall Winner', 'Straight Up', 'Who will win?', 'Winning team', 'Lakers vs Celtics'].map(m => ps('nba', NB, m, 'LAL')),
+      flips: ['In-Play Moneyline', 'Full Game Winner'].map(flipOf),
+      none: [ps('soccer', NS, 'Half Time Result', 'BVB'), ps('nba', NB, 'Series Winner', 'LAL'), ps('soccer', NS, 'To Qualify', 'BVB'), ps('soccer', NS, 'Next Scoring Team', 'BVB')],
+    };
+  });
+  check('R3-1: "In-Play Moneyline", "Full Game Winner", "Who will win?", "Winning team", "Lakers vs Celtics" … · LAL keep the who-wins side (round 2 took it off)', !!r && !r.err && r.keep.every(k => k === 'result|game'), r);
+  check('…and "In-Play Moneyline · LAL" / "Full Game Winner · LAL" after "Moneyline · BOS" are flips of it again — no chasing holds', !!r && !r.err && r.flips.every(f => f === 'flip'), r);
+  check('…a half-time result, a series winner, to qualify, the next scoring team: no who-wins side (a guard)', !!r && !r.err && r.none.every(k => k === null), r);
+}
+
 Promise.all(P3).then(() => {
   console.log(`${n} checks, ${bad} wrong`);
   if (bad) process.exitCode = 1;
