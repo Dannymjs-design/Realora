@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.14
+// @version      1.63.15
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -15223,7 +15223,7 @@ Answer with the JSON object described by the response format.`;
     return null;
   }
   /** The score after a share x of regulation (0, the half, or a quarter/period break): the halftime score, or Real's period scores. */
-  function scoreAt(x, sport, rec) {
+  function scoreAt(x, sport, rec, gm = cur.game) { // (gm, 1.63.15: the game priced — its score is what the rows must hold, rowsBehind)
     if (x <= 1e-6) return [0, 0];
     if (Math.abs(x - 0.5) < 1e-6) {
       // (1.47, the report after 1.46 — TOR @ GEN, final 2-2 with 1-1 at the half: "2nd Half Total Goals Under 2.5: Real's final box says loss,
@@ -15233,13 +15233,27 @@ Answer with the JSON object described by the response format.`;
       const hp = (REG_PERIODS[sport] || 0) / 2, g = cur.game;
       if (sport === 'soccer' && g && isLive(g) && (+g.period || 1) === 1 && socBreak(g)) return [+g.awayTeamScore || 0, +g.homeTeamScore || 0]; // (1.63.1: at the break the score now is the half's)
       if (Number.isInteger(hp) && hp >= 1 && g && (+g.period > hp || playedOut(g))) {
-        const rw = partsScore(cur.livePeriods, hp, sport);
+        const rw = rowsBehind(sport, gm) ? null : partsScore(cur.livePeriods, hp, sport);
         if (rw && rw[0] <= (+g.awayTeamScore || 0) && rw[1] <= (+g.homeTeamScore || 0)) return rw;
       }
       const hs = halfOf(rec) || gameHalfScore(); if (hs) return hs.map(Number);
     }
     const P = REG_PERIODS[sport] || 0, n = Math.round(x * P);
-    return n >= 1 && Math.abs(n / P - x) < 1e-6 ? partsScore(cur.livePeriods, n, sport) : null;
+    return n >= 1 && Math.abs(n / P - x) < 1e-6 && !rowsBehind(sport, gm) ? partsScore(cur.livePeriods, n, sport) : null;
+  }
+  /** 1.63.15 (the watch log of BOS @ CAR, Dec 13 2026: back on the tab at the start of the 3rd, the period rows were still the box read at
+   *  9:40 of the 2nd — the goal CAR scored after it was counted in the 3rd: "3rd Period CAR Team Total · 1 so far", "3rd Period Total Goals
+   *  Under 3.5" 65%, both 0 so far and 80%+ once the next box came) Real's period rows are a part's score only once they hold every goal of
+   *  the game so far, or the box is of the part being played (its row there — a goal Real's box hasn't credited yet is then this part's):
+   *  rows read in an earlier part, with the score moved on since, can't say in which part the goals since came. While the game is live. */
+  function rowsBehind(sport, g = cur.game) {
+    if (!g || !isLive(g) || !Array.isArray(cur.livePeriods)) return false;
+    const bb = (REG_PERIODS[sport] || 0) === 9, rows = cur.livePeriods.filter(q => q && !/^[a-z]$/i.test(String(q.label ?? '').trim()));
+    const ord = rows.every(q => Number.isFinite(+q.sequence) && q.sequence !== '' && q.sequence != null) ? rows.slice().sort((p, q) => +p.sequence - +q.sequence) : rows;
+    const has = q => !!q && (bb ? q.awayTeamScore != null || q.homeTeamScore != null : q.awayTeamScore != null && q.homeTeamScore != null);
+    const pn = +g.period || 0; if (pn >= 1 && has(ord[pn - 1])) return false; // (the box is of the part being played)
+    const ra = ord.filter(has).reduce((t, q) => t + (+q.awayTeamScore || 0), 0), rh = ord.filter(has).reduce((t, q) => t + (+q.homeTeamScore || 0), 0);
+    return ra < (+g.awayTeamScore || 0) || rh < (+g.homeTeamScore || 0);
   }
   /** (1.45) The score after the first n regulation parts from Real's period rows, read by their place: the rows in their order (Real's
    *  sequence; baseball's "H" / "E" rows — hits and errors — out), the first n each with a score (baseball: a half not played is 0). A part
@@ -15381,8 +15395,30 @@ Answer with the JSON object described by the response format.`;
     return Math.max(0, Math.min(1, BENCH_ON * Math.min(1, m / 45) * Math.min(m, BENCH_MIN) / m));
   }
   /** Where one shown pick stands now: { p: chance it still wins (0–1), txt, done: 'won' | 'lost' | undefined }. rec = the saved prediction it came from. */
+  /* 1.63.15 — a count from an old box is priced from the box's moment (the watch log of BOS @ CAR, Dec 13 2026: back on the tab at 19:53 of the
+   * 3rd, the team numbers were still the box read at 9:40 of the 2nd — 25 shots on goal — priced over the 20 minutes left now: "Total Shots
+   * On Goal Under 53.5 99%", "BOS Shots on Goal Under 20.5 95%"; the next box had 33 at 18:32). What Real's box counts is what had happened
+   * by the box's moment. When the box is older than BOX_OLD (the box is read every minute while anything on screen reads it: older, the tab
+   * was away or Real slow) and the game has moved on since, a line counted from it — a prop, a team number — is priced as at the box's
+   * moment (what it had then and what was still to come then) and says so; the next box prices it from its own moment again. The score's
+   * lines are Real's score, pushed as it changes: never held back. Only the game on screen as it is (cur.game itself — never a moment made up from it) with its own box (cur.boxMom: the board
+   * the box was read at, readLiveBox and a reading's own read; none while a reading's box is lent). → { g: the game as at the box, mins } or null. */
+  function boxThen(game, box) {
+    const m = cur.boxMom, g0 = cur.game;
+    if (!m || !game || !g0 || game !== g0 || box !== cur.liveBox || m.key !== cur.key || m.at !== cur.boxAt || !m.where || !(Date.now() - m.at > BOX_OLD) || !isLive(game)) return null;
+    let w = null; try { w = JSON.parse(m.where); } catch { w = null; }
+    if (!Array.isArray(w)) return null;
+    const sc = String(w[8] || '').split('-').map(Number), sp = cur.sport;
+    const g = { ...game, period: w[0], periodName: w[1], timeRemainingMinutes: w[2], timeRemainingSeconds: w[3], clockDecimal: w[4], status: w[7], additionalInfo: { ...(game.additionalInfo || {}), displayMinutes: w[5], displaySeconds: w[6] }, ...(sc.length === 2 && sc.every(Number.isFinite) ? { awayTeamScore: sc[0], homeTeamScore: sc[1] } : {}) };
+    if (!isLive(g)) return null;
+    const f1 = fracLeftRaw(g, sp), f2 = fracLeftRaw(game, sp);
+    return Number.isFinite(f1) && Number.isFinite(f2) && f1 > f2 + 0.01 ? { g, mins: Math.max(2, Math.round((Date.now() - m.at) / 60000)) } : null;
+  }
   function trackPick(t, isProp, rec, game, box, o) {
-    const r = trackPick0(t, isProp, rec, game, box, false, false, o || {}); // (o.noEn, 1.29 review: the price without the pulled goalie's empty net — the live check's drift trigger)
+    let then = null;
+    if (!(o && o.boxNow) && (isProp || countsOf(t))) { try { then = boxThen(game, box); } catch { then = null; } }
+    const r0 = trackPick0(t, isProp, rec, then ? then.g : game, box, false, false, o || {}); // (o.noEn, 1.29 review: the price without the pulled goalie's empty net — the live check's drift trigger)
+    const r = then && r0 && !r0.done ? { ...r0, txt: `${r0.txt} · as Real's box had it ${then.mins} min ago`, boxThen: then.mins, ...(r0.nums ? { nums: { ...r0.nums, ticks: false, note: [r0.nums.note, `as Real's box had it ${then.mins} min ago`].filter(Boolean).join(' · ') } } : {}) } : r0;
     if (!r || r.done || rec?.sport !== 'soccer' || !(r.p > GOAL_CAP)) return r;
     if (needsGoal(t, isProp, rec, game, box)) { r.p = GOAL_CAP; r.capped = true; }
     return r;
@@ -15455,7 +15491,7 @@ Answer with the JSON object described by the response format.`;
     const sport = rec?.sport, pp = rec?.pred?.projected_points, end = endState(game, sport);
     if (!rec || !pp || !game || !(isLive(game) || end === 'final') || !sport || INDIVIDUAL.has(sport)) return null;
     const regMin = (REG_PERIODS[sport] || 0) * (PERIOD_MIN[sport] || 0) || null, P0 = REG_PERIODS[sport] || 0, inOT = !!P0 && +game.period > P0;
-    const et = sport === 'soccer' && +game.period > 2, reg90 = et ? scoreAt(1, sport, rec) : null; // soccer extra time: its markets settle on the 90 minutes
+    const et = sport === 'soccer' && +game.period > 2, reg90 = et ? scoreAt(1, sport, rec, game) : null; // soccer extra time: its markets settle on the 90 minutes
     if (o.stop && o.stop(et, reg90)) return null; // (the tracker: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review)
     const settled = end === 'final' || end === 'regulation' || et; // every pick settles on these numbers
     const f0 = Math.max(0.0005, Math.min(1, +(rec.fracRaw ?? rec.frac) || 1)), otNext = end === 'level', otNow = inOT && !settled;
@@ -15949,7 +15985,7 @@ Answer with the JSON object described by the response format.`;
         const h1 = Math.max(0.5, Math.min(0.56, e + 0.03)), g1 = cnt([a, h]), p1 = g1 > 0 ? 1 : 1 - none(inPart(0, h1)), p2 = 1 - none(inPart(h1, 1)); // (in the 1st half's stoppage time a few minutes of it are still to play)
         return res(yes ? p1 * p2 : 1 - p1 * p2, `1st half: ${g1 > 0 ? `${who}${who ? 'have' : 'a goal'} scored` : `${who}no goal yet`} — the 2nd half still to come, with ${left}`);
       }
-      const S1 = scoreAt(0.5, sport, rec); if (!S1) return null;
+      const S1 = scoreAt(0.5, sport, rec, game); if (!S1) return null;
       const g1 = cnt(S1), g2 = cnt([a, h]) - g1;
       if (!Number.isFinite(g1) || g2 < 0) return null;
       if (g1 <= 0) return out(false, `${who}no goal in the 1st half`);
@@ -16099,7 +16135,7 @@ Answer with the JSON object described by the response format.`;
         const pk2 = shown.toLowerCase(), want = /\b(?:1st|first)\b/.test(pk2) ? 1 : /\b(?:2nd|second)\b/.test(pk2) ? 2 : /\b(?:tie|equal|draw|neither|same|level)\b/.test(pk2) ? 0 : null;
         if (want == null || inOT || otNext || (P0 && +game.period > P0)) return null;
         const half1 = (+game.period || 1) <= P0 / 2 && !settled && !(sport === 'soccer' && socBreak(game));
-        const S1 = half1 ? [a, h] : scoreAt(0.5, sport, rec); if (!S1) return null;
+        const S1 = half1 ? [a, h] : scoreAt(0.5, sport, rec, game); if (!S1) return null;
         const h1 = +S1[0] + +S1[1], h2 = half1 ? 0 : a + h - h1; if (!Number.isFinite(h1) || h2 < 0) return null;
         const res3 = (p1, p2, pt, txt) => res(want === 1 ? p1 : want === 2 ? p2 : pt, txt);
         if (settled) { const w = h1 > h2 ? 1 : h2 > h1 ? 2 : 0; return { p: w === want ? 1 : 0, txt: `halves ${h1} and ${h2}`, done: w === want ? 'won' : 'lost' }; }
@@ -16122,11 +16158,11 @@ Answer with the JSON object described by the response format.`;
     // (1.45: a window starting right now — the 2nd half at its first minute — has nothing in it yet: the score now is its start, when Real's
     // rows can't say; a start above the score now is no start at all)
     const atStart = !before && !!win && win.what !== 'rest of the game' && Math.abs(e - s0) < 1e-6 && !ended;
-    let st0 = before ? [0, 0] : win?.start || scoreAt(s0, sport, rec);
+    let st0 = before ? [0, 0] : win?.start || scoreAt(s0, sport, rec, game);
     if (st0 && !before && !win?.start && (+st0[0] > a || +st0[1] > h)) st0 = null;
     if (!st0 && atStart) st0 = [a, h];
     if (!st0) return null;
-    const fin = !ended ? null : toEnd && !(regOnly && inOT) ? [a, h] : scoreAt(s1, sport, rec) || (toEnd && regOnly && sport === 'nhl' && otNow && !win ? [a, h] : null); // (in sudden death the score IS regulation's until a goal ends it)
+    const fin = !ended ? null : toEnd && !(regOnly && inOT) ? [a, h] : scoreAt(s1, sport, rec, game) || (toEnd && regOnly && sport === 'nhl' && otNow && !win ? [a, h] : null); // (in sudden death the score IS regulation's until a goal ends it)
     if (ended && !fin) return null;
     const wa = before ? 0 : (ended ? fin[0] : a) - st0[0], wh = before ? 0 : (ended ? fin[1] : h) - st0[1]; // the window's score so far
     const curve = sport === 'soccer' ? goalCurve : x => x; // soccer: more of a match's goals come late, so a second-half window holds more than half of what's left
@@ -18107,7 +18143,9 @@ Answer with the JSON object described by the response format.`;
   const STOP_FAM = s => (/^(nba|wnba|ncaam|ncaaw)$/.test(s) ? 'b' : /^(nfl|ncaaf)$/.test(s) ? 'f' : s === 'nhl' ? 'h' : s === 'soccer' ? 's' : /^(mlb|ncaabb)$/.test(s) ? 'y' : '');
   const stopCap = s => { const t = String(s || '').replace(/\s+/g, ' ').trim().toLowerCase(); return t ? t[0].toUpperCase() + t.slice(1) : ''; };
   // (1.58.1, the review of 1.57: a name ends at a full stop — initials apart — and before the next thing's capital: "Foul on Tatum. Brown to the line", "Foul on Luka Doncic Free throws")
-  const STOP_FOUL_ON = /\b[Ff]oul(?:ed)?(?:\s+(?:on|by|against)|\s*:)\s+((?:(?:[A-Z]\.)+|[A-Z][\w'’-]*)(?:\s+(?!(?:Free|Throws?|Shooting|Bonus|Technical|Flagrant|Offensive|Defensive|Personal|Fouls?|Review|Timeout|And|The|To|At|On|For|In|Is|Of|By|With|His|From)\b)(?:(?:[A-Z]\.)+|[A-Z][\w'’-]*)){0,2})/;
+  // (1.63.15, the watch log of BOS @ BKN: Real's "Foul on E. Dëmin" read "Foul on E. D" — a name's letters are any language's: Dëmin, Jokić,
+  //  Dončić, Valančiūnas; \p{M} for a letter sent as a letter and its accent)
+  const STOP_FOUL_ON = /\b[Ff]oul(?:ed)?(?:\s+(?:on|by|against)|\s*:)\s+((?:(?:\p{Lu}\.)+|\p{Lu}[\p{L}\p{M}\d_'’-]*)(?:\s+(?!(?:Free|Throws?|Shooting|Bonus|Technical|Flagrant|Offensive|Defensive|Personal|Fouls?|Review|Timeout|And|The|To|At|On|For|In|Is|Of|By|With|His|From)(?![\p{L}\p{M}]))(?:(?:\p{Lu}\.)+|\p{Lu}[\p{L}\p{M}\d_'’-]*)){0,2})/u;
   // [kind, the families it is read in, the families whose clock it stops, the words, the label] — first match wins: the strong stoppages
   // (a review, a timeout, an injury) before the words that only sometimes stop the clock; a delayed penalty and a power play (hockey's clock
   // runs) before a penalty; a timeout's "timeouts left" is no timeout
@@ -23009,7 +23047,7 @@ Answer with the JSON object described by the response format.`;
     if (mode === 'reg') {
       const Pp = hoops ? 4 : P0, e = 1 - B.fNow, curve = sport === 'soccer' ? goalCurve : x => x, jc = Math.min(Pp - 1, Math.floor(e * Pp + 1e-9)), inProg = e > jc / Pp + 1e-9;
       const s = Array.from({ length: Pp }, (_, j) => (j < jc ? 0 : r6(Math.max(0, curve((j + 1) / Pp) - curve(Math.max(j / Pp, e))) / Math.max(1e-9, 1 - curve(e)))));
-      const at = {}; for (let j = 1; j <= jc; j++) { let v = null; try { v = scoreAt(j / Pp, sport, R); } catch { v = null; } at[j] = v && !(+v[0] > B.a || +v[1] > B.h) ? [+v[0] || 0, +v[1] || 0] : null; } // (1.45: never above the score now, as the tracker reads it)
+      const at = {}; for (let j = 1; j <= jc; j++) { let v = null; try { v = scoreAt(j / Pp, sport, R, gameNow || cur.game); } catch { v = null; } at[j] = v && !(+v[0] > B.a || +v[1] > B.h) ? [+v[0] || 0, +v[1] || 0] : null; } // (1.45: never above the score now, as the tracker reads it)
       // the rest split over the parts still to come by period_points' rows (blendCarry made them agree), else by time. 1.49: in-game by
       // time alone, as the tracker prices every part in-game (wShare) — the rows mixed bases there: a part in progress by its time, the next
       // one by its row's share, the row's own points so far counted again (the v1.48.0 report: ncaam 1st Half Total Over 47.5 at 7-5,
@@ -25294,7 +25332,10 @@ Answer with the JSON object described by the response format.`;
       const ck = `wl:${cur.key}:${Math.floor(n / WL_CHUNK)}`, ch = gv(ck, null), arr = Array.isArray(ch) ? ch : [];
       arr.push({ at: now, v, sc: wlScore(), t });
       if (!gsOk(ck, arr)) return false;
-      ix[cur.key] = { n: n + 1, at: now, lab: String(wlRec()?.label || `${wlSide('a')} @ ${wlSide('h')}`).slice(0, 60), ver: VER };
+      // (1.63.15, the watch log of Dec 13: an NFL game kept only while the panel said "Waiting for the game…" was named "away @ home" — the
+      //  game's sides not read yet; it is named by its sides once a later view knows them, a name already kept is never taken back)
+      const lab0 = wlRec()?.label || (cur.game ? `${wlSide('a')} @ ${wlSide('h')}` : ''), lab = String(lab0 || (isRec(e) && e.lab) || `${cur.key.split(':')[0]} game · its sides not read yet`).slice(0, 60);
+      ix[cur.key] = { n: n + 1, at: now, lab, ver: VER };
       gsOk(WL_IX, ix); return true;
     } catch { return false; }
   }
@@ -26199,7 +26240,7 @@ Answer with the JSON object described by the response format.`;
       // What this read saw of the live game goes to the panel and the tracker (unless the minute-by-minute check has read something newer meanwhile).
       if (sameGame && liveNow) {
         if (!(cur.gameAt > readAt)) { const w3 = cur.game; cur.game = now; cur.gameAt = readAt; rsRead(w3, now); }
-        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; if (sport === 'nhl') goalieSee(cur.liveBox, target.id); if (data.stats?.playerBoxScores) partSnapNote(cur.game, data.stats.playerBoxScores, sport); cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) cur.boxAt = readAt; } if (data.stats) frSee(target.id, data.stats); // (1.28 review: the box keeps its age — the Projections tab shows an old one as old; 1.63.4: Real's minute-by-minute frames kept — frSee)
+        if (!(cur.boxAt > readAt)) { cur.liveBox = data.stats?.playerBoxScores || cur.liveBox; if (sport === 'nhl') goalieSee(cur.liveBox, target.id); if (data.stats?.playerBoxScores) partSnapNote(cur.game, data.stats.playerBoxScores, sport); cur.livePeriods = data.stats?.gameBoxScore?.periods || cur.livePeriods; cur.liveTeamBox = data.stats?.gameBoxScore?.teamBoxScores || cur.liveTeamBox; cur.liveInjuries = data.stats?.stats?.injuries || cur.liveInjuries; if (data.stats) { cur.boxAt = readAt; cur.boxMom = { at: readAt, key: cur.key, where: boardSig(now) }; } } if (data.stats) frSee(target.id, data.stats); // (1.28 review: the box keeps its age — the Projections tab shows an old one as old; 1.63.4: Real's minute-by-minute frames kept — frSee)
       }
       tidyProps(res.pred);
       realStatNames(res.pred, data, sport);
@@ -26241,8 +26282,8 @@ Answer with the JSON object described by the response format.`;
         try { return fn(); } finally { Object.assign(cur, keep); } };
       // (1.32) the reading's moment lent whatever the reading is (5b, 6 and the combos' 7b): this game's own box, periods, team box and
       // injuries as read for this reading, and its own readings (predsThen for another game's)
-      const lendMoment = fn => { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
-        Object.assign(cur, { liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: stillHere() ? cur.preds : predsThen });
+      const lendMoment = fn => { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds, boxMom: cur.boxMom };
+        Object.assign(cur, { boxMom: null, liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: stillHere() ? cur.preds : predsThen });
         try { return fn(); } finally { Object.assign(cur, keep); } };
       const support = (t, isProp, alt) => lend(() => supportOf(t, isProp, alt, recNow, gameNow, data.stats?.playerBoxScores));
       const needs = (t, isProp, alt) => lend(() => needsGoal({ ...t, promoted: !!alt }, isProp, recNow, gameNow, data.stats?.playerBoxScores));
@@ -27014,7 +27055,7 @@ Answer with the JSON object described by the response format.`;
     markScore(cur.game, boxAt); const settled = scoreMark.key === key && scoreMark.sc === sc && boxAt - scoreMark.at >= BOX_SOON_MS; // (1.29 re-check: the score had had its seconds — Real's box credits a scorer a few seconds after the goal)
     const st = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/stats`).catch(e => { if (String(e?.message || e) === 'no-headers' && dueLive(cur.game)) signedOutAt ||= Date.now(); return null; });
     if (!still() || !cur.watch || cur.watch.id !== watch.id) return null;
-    if (st) { cur.boxAt = boxAt; boxSeen = { at: boxAt, key, sc, where, settled }; }
+    if (st) { cur.boxAt = boxAt; cur.boxMom = { at: boxAt, key, where }; boxSeen = { at: boxAt, key, sc, where, settled }; } // (1.63.15: the game's moment the box is of — boxThen)
     if (st?.playerBoxScores) { cur.liveBox = st.playerBoxScores; if (watch.sport === 'nhl') goalieSee(cur.liveBox, watch.id); partSnapNote(cur.game, st.playerBoxScores, watch.sport); } if (st?.gameBoxScore?.periods) cur.livePeriods = st.gameBoxScore.periods; if (st?.gameBoxScore?.teamBoxScores) cur.liveTeamBox = st.gameBoxScore.teamBoxScores; if (st?.stats) cur.liveInjuries = st.stats.injuries || []; if (st) frSee(watch.id, st);
     if (st) rsReopen(); // (1.29 final review, round 3: within a take-back's minutes, the box that follows it reopens a prop the goal had settled)
     return { at: st ? boxAt : 0 };
