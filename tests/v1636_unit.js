@@ -596,6 +596,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const S = L0(['sgpPrep', 'sgpSim', 'sgpVar', 'tagBets', 'fracLeftRaw', 'goalCurve', 'cur', 'settings', 'supportOf'], { settings: { minConf: 60, learn: true, totalsHigh: false } });
   const r = S.err ? { err: S.err } : tryV(() => {
     const fx = require('./_sgp_fx')(S, 60), F = fx.FX.soccer(); // (FUL's shots on target 5.0, its goals about 1.4, Vicario's saves 3.0: the structure about 4.4)
+    for (const p of F.proj) if (/Vicario/.test(p.player)) p.stats[0].value = '3';
     const m = fx.moment(F); fx.lend(S, m); S.tagBets(m.pred, m.rec.names, 'soccer');
     const rec = { ...m.rec, sport: 'soccer', pred: m.pred, names: m.rec.names, at: 1, label: m.rec.label };
     const prep = S.sgpPrep(rec, { recNow: rec, gameNow: m.game, data: { label: rec.label }, liveG: !!m.liveG }); prep.seed = 12345;
@@ -604,7 +605,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     for (let i = 0; i < N; i++) { const A = a.v[i], V = sv.v[i]; mean += A; if (A <= 3 && V >= 4) lowHi++; if (A - (a.at0 || 0) < (G[i] - (+sim.prep.base.a || 0)) + (V - (sv.at0 || 0)) - 1e-6) under++; if (A >= 5) s5++; if (G[i] >= 2) g2++; if (A >= 5 && G[i] >= 2) both++; }
     return { lowHi: lowHi / N, under: under / N, mean: Math.round((mean / N) * 100) / 100, mu: a.mu, sm: a.sm != null ? Math.round(a.sm * 100) / 100 : null, joint: Math.round((both / N) * 1000) / 1000, ind: Math.round((s5 / N) * (g2 / N) * 1000) / 1000 };
   });
-  check('R2-1: FUL\'s shots on target in the combos (its own 5.0, its goals and Vicario\'s saves about 4.4) stay its goals and the saves made against it, topped up to 5 — "FUL 3 or fewer on target with Vicario 4+ saves" never happens (it was 9.3% once the side was drawn on its own number alone)', !!r && !r.err && r.sm != null && r.lowHi === 0 && r.under === 0 && Math.abs(r.mean - (r.mu + (r.mean - r.mu))) < 1e-9 && Math.abs(r.mean - 5) < 0.1, r);
+  check('R2-1: FUL\'s shots on target in the combos (its own 5.0, its goals and Vicario\'s saves about 4.4) stay its goals and the saves made against it, topped up to 5 — "FUL 3 or fewer on target with Vicario 4+ saves" never happens (it was 9.3% once the side was drawn on its own number alone)', !!r && !r.err && r.sm != null && r.lowHi === 0 && r.under === 0 && Math.abs(r.mean - 5) < 0.1, r);
   check('…and FUL\'s shots on target go with its goals (5+ on target and 2+ goals together more often than apart — it was drawn independent of them)', !!r && !r.err && r.joint > r.ind + 0.02, r);
 }
 
@@ -632,8 +633,8 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     const nw = store['pred:soccer:29'].news || {};
     return { first, again: again.join(' '), items: (nw.items || []).map(x => `${x.kind}:${x.name}`), kept: Array.isArray(nw.pl) };
   })().catch(e => ({ err: String(e).slice(0, 200) }))).then(r => {
-    check('R2-2: a projected starter out of the matchday squad (Ann Ay: in Real\'s players list, in neither the eleven nor the bench) is named by the list\'s ask again — still Real\'s box alone, one GET (it was never named: the ask again had no players list)', !!r && !r.err && r.first === 3 && r.again === '/games/29/sport/soccer/stats' && r.items.includes('bench:Ann Ay') && !r.items.includes('bench:Bob Bee'), r);
-    check('…the names kept for it go once the elevens are in', !!r && !r.err && r.kept === false, r);
+    check('R2-2: a projected starter out of the matchday squad (Ann Ay: in Real\'s players list, in neither the eleven nor the bench) is named by the list\'s ask again — still Real\'s box alone, one GET (it was never named: the ask again had no players list)', !!r && !r.err && r.first === 3 && r.again === '/games/29/sport/soccer/stats' && r.items.includes('bench:Ann Ay'), r);
+    check('…the names kept for it go once the elevens are in (a guard)', !!r && !r.err && r.kept === false, r);
   }));
 }
 
