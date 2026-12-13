@@ -370,6 +370,91 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   check('nit (list 2): alt combos settled — the alt fold says "These combos so far: … lost" (it counted the main combos only)', !!out && out.lost && /Combos of alt lines across the games[^]*These combos so far: \d+ won · [1-9]\d* lost/.test(out.alt || ''), out && (out.err || String(out.alt).slice(0, 300)));
 }
 
+// ===================================================================== part 4 — the games list (🎯) watched: the last defects
+// L1-08 — 📈: why the confidence correction hasn't started names both conditions (15 graded picks AND 6 readings — bandOk)
+{
+  const B = { '90+': { n: 36.2, hit: 30.3, sum: 3369.7, g: 4.9 }, '85-89': { n: 17.8, hit: 10.9, sum: 1543.3, g: 3.9 }, '65-69': { n: 16.8, hit: 9.9, sum: 1132.6, g: 4.9 }, '70-74': { n: 6, hit: 4, sum: 430, g: 3 } };
+  const S = L0(['kindCalTxt', 'recordHtml', 'settings'], { settings: { minConf: 60, learn: true }, 'learn:ncaam': { games: 5, gamesBy: { pre: 5, live: 0 }, calib: B, calibKind: { pre: B }, calibV: 99, rec: { 'Who wins': { w: 3, l: 2, p: 0 } } } });
+  const k = S.err ? S.err : tryV(() => S.kindCalTxt({ calib: B, calibKind: { pre: B } }));
+  check('L1-08: "Confidence check by kind of reading" says a band needs 15 picks from 6 readings, and how far the bands with 15+ picks are ("90+%: 36 picks from 5 readings") — it said "no band has 15 of them yet" beside a band of 36', typeof k === 'string' && /no band has 15 of them from 6 readings yet \(90\+%: 36 picks from 5 readings, 85-89%: 18 picks from 4 readings, 65-69%: 17 picks from 5 readings so far\)/.test(k) && /Once a band has 15 picks of a kind from 6 readings/.test(k) && !/70-74%: /.test(k), k);
+  const h = S.err ? S.err : tryV(() => plain(S.recordHtml()));
+  check('L1-08: the record\'s line says the correction starts at 15 graded picks from 6 readings, with the bands short of the readings — never "15 graded picks" alone beside three bands past 15', typeof h === 'string' && /Confidence correction starts once a 5-point confidence band has 15 graded picks from 6 readings — 90\+%: 36 picks from 5 readings, 85-89%: 18 picks from 4 readings, 65-69%: 17 picks from 5 readings so far\./.test(h), typeof h === 'string' ? (h.match(/Confidence correction[^.]*\./) || [h.slice(0, 200)])[0] : h);
+  const S2 = L0(['calWaitTxt']), w = S2.err ? S2.err : tryV(() => S2.calWaitTxt({ '80-84': { n: 15, hit: 12, sum: 1230, g: 5.97 } }));
+  check('…readings short of 6 never round up to "6 readings" (5.97 → 5) — a guard', typeof w === 'string' && /80-84%: 15 picks from 5 readings so far/.test(w), w);
+}
+
+// L2-07 — the list's late news: a soccer game checked before Real posts the elevens is asked again (after 10 minutes) until they come
+{
+  const P = (id, teamId, first, last) => ({ id, teamId, firstName: first, lastName: last, name: `${first} ${last}`, injuryStatus: '', position: 'F' });
+  const start = NOW + 88 * 60000, game = { id: 9, sport: 'soccer', status: 'Scheduled', dateTime: new Date(start).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'CLT', name: 'Charlotte' }, homeTeam: { key: 'NE', name: 'Revolution' }, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
+  const players = [P(11, 1, 'Ann', 'Ay'), P(21, 2, 'Bob', 'Bee')]; for (let i = 0; i < 11; i++) players.push(P(100 + i, 1, 'A', `Start${i}`), P(200 + i, 2, 'H', `Start${i}`));
+  const xi = t => Object.fromEntries(players.filter(p => p.teamId === t && /^Start/.test(p.lastName)).map((p, i) => [i + 1, { id: p.id, firstName: p.firstName, lastName: p.lastName, name: p.name }]));
+  const noXi = { gameBoxScore: { teamBoxScores: [] } }, withXi = { gameBoxScore: { teamBoxScores: [{ teamId: 1, lineup: xi(1), bench: [{ id: 11, firstName: 'Ann', lastName: 'Ay', name: 'Ann Ay' }] }, { teamId: 2, lineup: xi(2), bench: [] }] } };
+  let stats = noXi; const reads = [];
+  const f = async url => { const p = new URL(url).pathname; reads.push(p); await new Promise(r => setTimeout(r, 1)); return { status: 200, ok: true, headers: { get: () => null }, json: async () => (/\/players$/.test(p) ? { players } : /\/light$/.test(p) ? { game } : /\/stats$/.test(p) ? stats : {}) }; };
+  const A = L0(['lnSnap']), n0 = A.err ? null : tryV(() => A.lnSnap({ game, players: { players }, stats: noXi }, 'soccer'));
+  const prop = (player, line) => ({ player, market: 'Shots', pick: 'over', line, confidence: 75, reason: 'r', against: 'a', projection: line + 1, range_low: 0, range_high: line + 3 });
+  const rec = { at: NOW - 5 * HR, ver: '1.63.5', kind: 'pre', sport: 'soccer', label: 'CLT @ NE', names: { a: ['CLT', 'Charlotte'], h: ['NE', 'Revolution'] }, frac: 1, fracRaw: 1, bar: 60, live: null, start: game.dateTime, news0: { ...(n0 || {}), at: NOW - 5 * HR },
+    pred: { winner: { team: 'NE', win_probability: 60 }, projected_points: { away: 1.2, home: 1.6 }, team_picks: [], player_props: [prop('Ann Ay', 1.5), prop('Bob Bee', 1.5)], player_projections: [{ player: 'Ann Ay', team: 'CLT', stats: [{ stat: 'MIN', value: '85' }] }, { player: 'Bob Bee', team: 'NE', stats: [{ stat: 'MIN', value: '85' }] }] } };
+  const store = { settings: { minConf: 60, open: true, apiKey: 'sk-ant-test' }, 'pred:soccer:9': JSON.parse(JSON.stringify(rec)), multi: { v: 1, sets: [{ id: 'm1', made: NOW - 6 * HR, games: [{ key: 'soccer:9', sport: 'soccer', id: 9, label: 'CLT @ NE', start }], kind: 'props' }] } };
+  const M = L0(['mlTick', 'cur', 'wrappedFetch'], store, { fetch: f, doc: { hidden: false, title: '' }, setTimeout: (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
+  const back = () => { const o = store.lnSt && store.lnSt['soccer:9']; if (o) o.ask = (+o.ask || 0) - 11 * 60000; }; // (ten minutes and more since it was asked)
+  P3.push((M.err ? Promise.resolve({ err: M.err }) : (async () => {
+    await M.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
+    Object.assign(M.cur, { key: 'nhl:999', sport: 'nhl', phase: 'idle' });
+    await M.mlTick(); const first = reads.slice(), ml1 = store.lnSt?.['soccer:9']?.ml; reads.length = 0;
+    await M.mlTick(); const soon = reads.slice(); // (inside the ten minutes: nothing)
+    stats = withXi; back(); await M.mlTick(); const again = reads.slice(), items = ((store['pred:soccer:9'].news || {}).items || []).map(x => `${x.kind}:${x.name}`), ml2 = store.lnSt?.['soccer:9']?.ml; reads.length = 0;
+    back(); await M.mlTick(); const after = reads.slice();
+    return { first: first.length, ml1: ml1 || null, soon: soon.length, again: again.length, items, ml2: !!ml2, after: after.length };
+  })().catch(e => ({ err: String(e).slice(0, 200) }))).then(r => {
+    check('L2-07: a soccer list game checked at T-88 with no eleven posted is not marked done — and asked again 10+ minutes later, when the elevens are up: "Ann Ay" on the bench reaches the list (it was never asked again)', !!r && !r.err && r.first === 3 && r.ml1 === null && r.again === 3 && r.items.includes('bench:Ann Ay'), r);
+    check('…gently: never inside the 10 minutes, and once an answer has the elevens it is done (no more asks)', !!r && !r.err && r.soon === 0 && r.ml2 && r.after === 0, r);
+  }));
+}
+
+// list 2 (low) — an alt line the same as the main line is one bet: dropped before any ref, grade or count is made of it
+{
+  const S = L0(['tidyProps']);
+  const pred = { player_props: [{ player: 'Kyle Connor', market: 'Points', pick: 'over', line: '0.5', confidence: 95, alt_line: 'Over 0.5', alt_confidence: 95, alt_hit_rate: '9/10' }, { player: 'Mark Scheifele', market: 'Points', pick: 'over', line: '1.5', confidence: 70, alt_line: 'Over 0.5', alt_confidence: 92 }, { player: 'Kirill Kaprizov', market: 'Shots on Goal', pick: 'under', line: '3.5', confidence: 80, alt_line: 'Over 3.5', alt_confidence: 20 }, { player: 'Matt Boldy', market: 'Points', pick: 'over', line: '1+', confidence: 88, alt_line: 'Over 0.5', alt_confidence: 88 }],
+    team_picks: [{ market: 'Total Goals', pick: 'Over 2.5', team: 'game', confidence: 90, alt_pick: 'over 2.5', alt_confidence: 90 }, { market: 'Spread', pick: 'WPG -1.5', team: 'WPG', confidence: 62, alt_pick: 'WPG -1.5', alt_confidence: 62 }, { market: 'Spread', pick: 'WPG -1.5', team: 'WPG', confidence: 62, alt_pick: 'WPG +1.5', alt_confidence: 85 }] };
+  const r = S.err ? S.err : tryV(() => { S.tidyProps(pred); return { props: pred.player_props.map(t => `${t.alt_line || '-'}|${t.alt_confidence ?? '-'}|${t.alt_hit_rate ?? '-'}`), team: pred.team_picks.map(t => `${t.alt_pick || '-'}|${t.alt_confidence ?? '-'}`) }; });
+  check('list 2: "Points Over 0.5 95%" with alt line "Over 0.5" 95% — the alt is dropped with its numbers (it was graded and counted twice, P2 and P2A); a rung "1+" is the same line', !!r && !r.err && r.props[0] === '-|-|-' && r.props[3] === '-|-|-', r);
+  check('…a team pick\'s alt_pick the same as its pick ("Over 2.5" / "over 2.5", "WPG -1.5" twice) — dropped too', !!r && !r.err && r.team[0] === '-|-' && r.team[1] === '-|-', r);
+  check('…a safer alt (Over 0.5 under Over 1.5, WPG +1.5) and an alt on the other side are kept (a guard)', !!r && !r.err && r.props[1] === 'Over 0.5|92|-' && r.props[2] === 'Over 3.5|20|-' && r.team[2] === 'WPG +1.5|85', r);
+}
+
+// list 2 (low) — the tray: a team game past its start with nothing read saying it is on is "due", never "live"
+{
+  const S = L0(['glRows', 'glRowHtml', 'glHeadHtml', 'cur', 'view']);
+  const ix = { v: 1, g: { 'nhl:7': { l: 'ANA @ BUF', st: NOW - 9 * 60000 }, 'ncaam:8': { l: 'MIZ @ NEB', st: NOW - 4 * 60000 }, 'nhl:6': { l: 'WPG @ MIN', st: NOW + HR } } };
+  const r = S.err ? S.err : tryV(() => { const rows = S.glRows('', ix); return { secs: rows.map(x => `${x.k}:${x.sec}${x.due ? '+due' : ''}`).join(' '), head: plain(S.glHeadHtml(rows)), row: plain(S.glRowHtml(rows.find(x => x.k === 'nhl:7'))) }; });
+  check('list 2: two team games 4 and 9 minutes past their listed start, nothing read saying they are on — "due" under up next, never counted live (the tray said "3 live" while Real still had them scheduled)', !!r && !r.err && /nhl:7:next\+due/.test(r.secs) && /ncaam:8:next\+due/.test(r.secs) && !/ live/.test(r.head) && /due ·/.test(r.row), r);
+}
+
+// L3-11 — a finished tennis match never opened: its list legs settled by the final the panel holds, or "settled by the review" — never "not followed live" for good
+{
+  const t1 = { market: 'Match Winner', pick: 'D. Blanch', team: 'D. Blanch', counts: 'score', confidence: 84, reason: 'r', against: 'a' }, t2 = { market: 'Total Games', pick: 'Over 15.5', team: 'game', counts: 'score', confidence: 88, reason: 'r', against: 'a' };
+  const names = { a: ['D. Blanch', 'Darwin Blanch'], h: ['J. Kumstat', 'Jakub Kumstat'] };
+  const mk = final => ({ sport: 'tennis', kind: 'pre', at: NOW - 8 * HR, ver: '1.63.5', bar: 60, label: 'Blanch vs Kumstat', names, pred: { summary: 's', team_picks: [t1, t2], player_props: [], winner: { team: 'D. Blanch', win_probability: 84 } }, settled: { at: NOW - 3 * HR, firm: true, final, picks: [], open: 0 } });
+  const S = L0(['multiLegLive', 'multiCardHtml', 'settleOf', 'tagBets', 'cur', 'view', 'settings'], { settings: { minConf: 60 } });
+  const set = (g, w) => ({ games: g, tiebreak: null, isWinner: w });
+  const fin = { id: 135113, sport: 'tennis', status: 'Final', isClosed: true, awayTeamScore: 3, homeTeamScore: 1, awayTeamId: 31, homeTeamId: 32, awayTeam: { key: 'D. Blanch', name: 'Darwin Blanch' }, homeTeam: { key: 'J. Kumstat', name: 'Jakub Kumstat' },
+    additionalInfo: { bestOf: 5, awayScoreInfo: { setScores: [set(6, true), set(3, false), set(6, true), set(6, true)] }, homeScoreInfo: { setScores: [set(4, false), set(6, true), set(3, false), set(2, false)] } } };
+  const r = S.err ? { err: S.err } : tryV(() => {
+    const L = (rec, ref, t) => ({ gi: 0, ref, t, alt: false, isProp: false, c: t.confidence }), G = rec => [{ key: 'tennis:135113', sport: 'tennis', id: 135113, label: 'Blanch vs Kumstat', start: NOW - 5 * HR, rec }];
+    const old = mk({ away: 3, home: 1 }); S.tagBets(old.pred, names, 'tennis');
+    const lo = [S.multiLegLive(L(old, 'T1', t1), G(old)), S.multiLegLive(L(old, 'T2', t2), G(old))];
+    const card = plain(S.multiCardHtml({ size: 2, c: 74, p: 0.74, legs: [L(old, 'T1', t1), L(old, 'T2', t2)], parts: [{ n: 2, p: 0.74 }], games: 1, pairs: 1 }, G(old), 0, 'm1'));
+    const se = S.settleOf(mk(null), 'tennis', fin, null, true), now = mk(se && se.final);
+    const ln = [S.multiLegLive(L(now, 'T1', t1), G(now)), S.multiLegLive(L(now, 'T2', t2), G(now))];
+    return { lo, card, final: se && se.final, ln };
+  });
+  check('L3-11: a finished match never opened ("Final · Blanch 3-1") — its Match Winner leg is marked in by the sets (it said "not followed live" for three hours)', !!r && !r.err && r.lo[0] && r.lo[0].done === 'won', r && (r.err || r.lo));
+  check('…its Total Games leg, with no set scores kept, says it is settled by the review — and the combo waits for the review, never a "now" on its chance as read', !!r && !r.err && r.lo[1] && r.lo[1].rv === true && /settled by the review/.test(r.card) && /now: waits for the review of Blanch vs Kumstat/.test(r.card) && !/not followed live|now \d+%/.test(r.card), r && (r.err || { leg: r.lo[1], card: r.card }));
+  check('…a tennis settlement keeps the sets with the final, and from them Total Games Over 15.5 (6-4 3-6 6-3 6-2: 36 games) is marked in', !!r && !r.err && r.final && r.final.ai && r.final.ai.awayScoreInfo.setScores.length === 4 && r.ln[1] && r.ln[1].done === 'won' && r.ln[0] && r.ln[0].done === 'won', r && (r.err || { final: r.final, ln: r.ln }));
+}
+
 Promise.all(P3).then(() => {
   console.log(`${n} checks, ${bad} wrong`);
   if (bad) process.exitCode = 1;

@@ -13922,8 +13922,18 @@ Answer with the JSON object described by the response format.`;
       const lines = {}; if (!INDIVIDUAL.has(sport)) (saved.gen?.team || []).forEach((t, i) => { if (!t || typeof t !== 'object') return; const d = at(t, false, false); if (d) lines[`gT${i + 1}`] = d; if (t.alt_pick) { const d2 = at(t, false, true); if (d2) lines[`gT${i + 1}A`] = d2; } });
       if (!INDIVIDUAL.has(sport)) (saved.gen?.props || []).forEach((t, i) => { if (!t || typeof t !== 'object') return; const d = at(t, true, false); if (d) lines[`gP${i + 1}`] = d; if (t.alt_line) { const d2 = at(t, true, true); if (d2) lines[`gP${i + 1}A`] = d2; } }); // (1.36 review: the panel's own prop lines — a leg of my slip off screen)
       if (!INDIVIDUAL.has(sport)) for (const [ref, x] of Object.entries(saved.sgp?.dl || {})) { if (!x?.t || typeof x.t !== 'object') continue; const d = at(x.t, !!x.p, false); if (d) lines[ref] = d; } // (1.40: the demon lines — a slip holding one ends with its game)
-      return { at: Date.now(), ver: VER, firm: !!firm, final: { away: game.awayTeamScore, home: game.homeTeamScore }, picks, open, shown, gen, ...(Object.keys(lines).length ? { lines } : {}) };
+      return { at: Date.now(), ver: VER, firm: !!firm, final: { away: game.awayTeamScore, home: game.homeTeamScore, ...(sport === 'tennis' ? tnFinalKeep(game) : {}) }, picks, open, shown, gen, ...(Object.keys(lines).length ? { lines } : {}) };
     } finally { Object.assign(cur, keep); }
+  }
+  /** (1.63.6, list 3) A finished tennis match's sets kept with its final (`ai`: Real's set scores, best of, format and winner words — numbers
+   *  and Real's words only), so a games list's legs on a match never opened can still be settled by its score (multiFinalGame). */
+  function tnFinalKeep(game) {
+    try {
+      const ai = game && game.additionalInfo; if (!ai || !Array.isArray(ai.awayScoreInfo?.setScores) || !Array.isArray(ai.homeScoreInfo?.setScores)) return {};
+      const ss = a => a.slice(0, 5).map(x => ({ games: +x?.games || 0, tiebreak: x?.tiebreak != null ? +x.tiebreak || 0 : null, isWinner: !!x?.isWinner }));
+      return { ai: { bestOf: +ai.bestOf || null, ...(ai.tournamentLevel ? { tournamentLevel: String(ai.tournamentLevel).slice(0, 40) } : {}), ...(ai.tournamentName ? { tournamentName: String(ai.tournamentName).slice(0, 80) } : {}), ...(ai.winnerQualifier ? { winnerQualifier: String(ai.winnerQualifier).slice(0, 10) } : {}),
+        awayScoreInfo: { setScores: ss(ai.awayScoreInfo.setScores) }, homeScoreInfo: { setScores: ss(ai.homeScoreInfo.setScores) } } };
+    } catch { return {}; }
   }
   /** settled.picks as the review writes graded.picks' results (won → win…), for the places that read either. */
   const settledRes = d => (d === 'won' ? 'win' : d === 'lost' ? 'loss' : d === 'push' ? 'push' : d === 'void' ? 'void' : null);
@@ -27771,13 +27781,13 @@ Answer with the JSON object described by the response format.`;
       if (rd) sec = 'reading';
       else if (gm && isLive(gm)) sec = 'live';
       else if (e && (e.f || e.vd || (gm && isEnded(gm)))) sec = 'done';
-      else if (gm && GL_NOT_YET.test(String(gm.status || ''))) sec = 'next'; // (1.63.3: Real still says it hasn't started — its start moved — never "live" from the clock)
+      else if (gm && GL_NOT_YET.test(String(gm.status || ''))) { sec = 'next'; due = !!st && st <= now; } // (1.63.3: Real still says it hasn't started — its start moved — never "live" from the clock; 1.63.6: past its start, "due")
       else if (!gm && isRec(bl) && bl.fin) sec = 'done';
       else if (blF && blF.st === 'live') sec = 'live';
       else if (blF && blF.st === 'final') sec = 'done';
       else if (blF && blF.st === 'pre') { sec = 'next'; due = !!st && st <= now; }
       else if (st && st > now) sec = 'next';
-      else if (st && now - st < (SETTLE_LEN[sp] || 150) * 60000 * 1.6) { if (INDIVIDUAL.has(sp)) { sec = 'next'; due = true; } else sec = 'live'; }
+      else if (st && now - st < (SETTLE_LEN[sp] || 150) * 60000 * 1.6) { sec = 'next'; due = true; } // (1.63.6, list 2: "3 live" while Real still had two of them scheduled — an NHL puck drop 7–10 minutes late is the rule: with nothing read saying it is on, a team game past its start is "due" too, as a one-on-one match)
       else sec = 'done';
       if (sec === 'done' && !toks.length && (st || +e?.at || 0) < now - GL_RES_DAYS * 864e5) continue;
       out.push({ k, e, sec, gm, rd, st, due, bl: blF, bl0: isRec(bl) ? bl : null, lab: lab || `${(MULTI_TAG[sp] || sp).toUpperCase()} game ${id}` });
@@ -29109,10 +29119,16 @@ Answer with the JSON object described by the response format.`;
       if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) gm = cur.game;
       else { const a = bglSnap.get(g.key); gm = (a && a.game) || null; // (the background's last read of it, when it has one — a game you left)
         if (!gm) { try { const S = realGameStore(); gm = S ? S(g.sport, +g.id) || null : null; } catch { gm = null; } } }
+      if (!gm) gm = multiFinalGame(g, rec); // (1.63.6, list 3: a match never opened, its final known — its legs said "not followed live" for good)
       if (gm && !(isLive(gm) || isEnded(gm))) return null;
       if (!gm && !(+g.start && +g.start <= Date.now())) return null;
-      const d = gm ? scoreOnly(row, rec, gm) : null;
-      return d ? { done: d, p: d === 'won' ? 1 : 0 } : { nf: true, p: null };
+      let d = gm ? scoreOnly(row, rec, gm) : null;
+      // (a match over: a plain who-wins or a sets handicap by the sets each took, as the list's winner row is marked — multiWinDone; never a
+      //  games handicap, never a match that ended early — by its sets where kept, else (a settlement from before 1.63.6) two sets won at least)
+      if (!d && gm && isEnded(gm) && !/\bgames?\b|tie[- ]?break/i.test(`${row.market || ''} ${l.alt ? row.alt_pick || '' : row.pick || ''}`) && +gm.awayTeamScore !== +gm.homeTeamScore
+        && (gm.additionalInfo?.awayScoreInfo ? !endedEarly(gm) : Math.max(+gm.awayTeamScore || 0, +gm.homeTeamScore || 0) >= 2)) {
+        try { const w = multiWinDone(rec, { kind: 'row', t: row }, { st: 'final', sc: [+gm.awayTeamScore || 0, +gm.homeTeamScore || 0] }); if (w === 'won' || w === 'lost') d = w; } catch { /* the review's */ } }
+      return d ? { done: d, p: d === 'won' ? 1 : 0 } : gm && isEnded(gm) ? { rv: true, p: null } : { nf: true, p: null }; // (over, the score can't tell: the review settles it)
     }
     let st = null, game = null;
     try {
@@ -29128,13 +29144,26 @@ Answer with the JSON object described by the response format.`;
     let pct = Math.round(st.p * 100); try { pct = lcAdj(pct, g.sport, game); } catch { /* the tracker's own */ }
     return { p: pct / 100, pct };
   }
+  /** (1.63.6, list 3 — "Final · Blanch 3-1 Kumstat" on the row, its legs "not followed live" for three hours) A list game's final as the
+   *  panel already holds it — its settlement's (with tennis's sets — tnFinalKeep), the games index's, the background's — as a stand-in
+   *  finished game for scoreOnly. No request. null when none says it is over. */
+  function multiFinalGame(g, rec) {
+    try {
+      let sc = null, ai = null; const f0 = rec && rec.settled && rec.settled.final;
+      if (f0 && f0.away != null && f0.home != null) { sc = [+f0.away || 0, +f0.home || 0]; ai = isRec(f0.ai) ? f0.ai : null; }
+      if (!sc) { const e = glRead()?.g?.[g.key]; if (e && Array.isArray(e.f)) sc = [+e.f[0] || 0, +e.f[1] || 0]; }
+      if (!sc) { const b = bgLiveAll()[g.key]; if (isRec(b) && (b.fin || b.st === 'final') && Array.isArray(b.sc)) sc = [+b.sc[0] || 0, +b.sc[1] || 0]; }
+      if (!sc) return null;
+      return { id: g.id, sport: g.sport, status: 'Final', isClosed: true, awayTeamScore: sc[0], homeTeamScore: sc[1], awayTeamId: 'a', homeTeamId: 'h', additionalInfo: ai ? JSON.parse(JSON.stringify(ai)) : {} };
+    } catch { return null; }
+  }
   /** (1.63.2) A combo's chance now: its parts' chances now multiplied (a leg settled: 1 or 0; one with no number yet: its chance as read) —
    *  null until one of its games has started. (1.63.6, a games list watched: "3 legs · together 89% · now 90%" with its one won leg in — the
    *  now multiplied the two legs of one game its "together" took jointly.) A same-game pair is its own part: neither leg moved yet → the
    *  pair's joint chance as read; both open with a number now → their chances now times the pair's lift as read (its joint over its legs'
    *  product), never above the weaker leg; one leg settled in → the other's chance now (the lift was the two together). */
   function multiComboLive(x, games) {
-    let any = false, p = 1, i = 0, open = 0, allWon = true; const nf = new Set(); // (1.63.6: every leg in — said so, never "now 100%"; legs not followed live named)
+    let any = false, p = 1, i = 0, open = 0, allWon = true; const nf = new Set(), rv = new Set(); // (1.63.6, list 3: a leg only the review can settle — its match over) // (1.63.6: every leg in — said so, never "now 100%"; legs not followed live named)
     const parts = Array.isArray(x.parts) && x.parts.reduce((t, y) => t + (+y.n || 0), 0) === x.legs.length ? x.parts : x.legs.map(l => ({ n: 1, p: l.c / 100 }));
     for (const part of parts) {
       const legs = x.legs.slice(i, i + part.n); i += part.n;
@@ -29142,7 +29171,7 @@ Answer with the JSON object described by the response format.`;
       for (const l of legs) { const d = multiLegDone(games[l.gi] && games[l.gi].rec, l.ref), v = d ? null : multiLegLive(l, games);
         if (d === 'lost' || (v && v.done === 'lost')) return { p: 0, pct: 0 };
         if (d === 'won' || d === 'push' || d === 'void' || (v && v.done)) { moved = true; if ((d || v.done) !== 'won') allWon = false; continue; } // (review: a push or void now counts as in, as a settled one does)
-        open++; if (v && v.nf) nf.add(l.gi);
+        open++; if (v && v.nf) nf.add(l.gi); if (v && v.rv) { rv.add(l.gi); any = true; }
         const pn = v && v.p != null ? v.p : l.c / 100; if (v && v.p != null) moved = true;
         read *= l.c / 100; q *= pn; now.push(pn); }
       if (moved) any = true;
@@ -29150,12 +29179,13 @@ Answer with the JSON object described by the response format.`;
       else if (now.length >= 2 && now.length === legs.length && read > 0 && +part.p > 0) p *= Math.min(q * (+part.p / read), ...now); // (both open: the pair's lift kept)
       else p *= q;
     }
+    if (rv.size) return { p: null, pct: null, rv: [...rv], ...(nf.size ? { nf: [...nf] } : {}) }; // (no "now" built on a finished match's chance as read: it waits for the review)
     return any ? { p, pct: Math.round(p * 100), ...(open ? {} : { allIn: allWon ? 'won' : 'decided' }), ...(nf.size ? { nf: [...nf] } : {}) } : null;
   }
   /** One leg as a row: its game, its line in its own reading's words, its chance in its grade's colour, how it finished. */
   function multiLegHtml(l, games, i) {
     const g = games[l.gi], rec = g.rec, names = namesOf(rec), done = multiLegDone(rec, l.ref), lv = done ? null : multiLegLive(l, games); // (1.63.2: its chance now while its game is on)
-    const now = lv && lv.done ? ` <span class="dim small">${lv.done === 'won' ? '✓ in' : lv.done === 'lost' ? '✗ out' : esc(lv.done)} now</span>` : lv && lv.nf ? ` <span class="dim small">· not followed live — marked once the score settles it</span>` : lv && lv.pct != null ? ` <span class="small ${confClass(lv.pct)}">${lv.pct}%</span><span class="dim small"> now</span>` : '';
+    const now = lv && lv.done ? ` <span class="dim small">${lv.done === 'won' ? '✓ in' : lv.done === 'lost' ? '✗ out' : esc(lv.done)} now</span>` : lv && lv.rv ? ` <span class="dim small">· settled by the review</span>` : lv && lv.nf ? ` <span class="dim small">· not followed live — marked once the score settles it</span>` : lv && lv.pct != null ? ` <span class="small ${confClass(lv.pct)}">${lv.pct}%</span><span class="dim small"> now</span>` : '';
     const what = l.isProp ? `<span class="dim">${esc(l.t.player)} · ${esc(l.t.market)}${l.alt ? ' · alt' : ''}</span><b>${esc(l.alt ? String(l.t.alt_line) : `${l.t.pick === 'over' ? 'Over' : 'Under'} ${l.t.line}`)}</b>`
       : `<span class="dim">${esc(ky(l.t.market, rec))}${l.alt ? ' · alt' : ''}</span><b>${esc(ky(teamPickTxt(l.t, l.alt, names), rec))}</b>`;
     return `<div class="row${done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : ''}"><span class="rk">${i + 1}</span><div class="pick"><span class="lbl">${SGP_MARK[done] || ''}<span class="dim">${esc(g.label)} ·</span>${/^g/.test(l.ref) ? GEN_BADGE : ''}${what}</span><span class="conf ${confClass(l.c)}">${gradeHtml(l.c)}${now}</span></div></div>`;
@@ -29169,8 +29199,8 @@ Answer with the JSON object described by the response format.`;
     const lv = done ? null : multiComboLive(x, games); // (1.63.2: the combo's chance now — its legs' now, multiplied)
     // (1.63.6, a games list watched: "2 legs · together 90% · now 100%" with both legs "✓ in now" — an open line is never said at 100%: every
     //  leg in says so; a leg not followed live (a one-on-one match) is said to count at its chance as read)
-    const lvH = !lv ? '' : lv.allIn === 'won' ? '<span>· <b>✓ every leg in now</b></span>' : lv.allIn ? '<span>· every leg decided now — a push or void among them</span>' : `<span>· now <b class="${confClass(lv.pct)}">${lv.pct}%</b></span>`;
-    const nfH = lv && !lv.allIn && lv.nf ? `<div class="why dim">${lv.nf.map(gi => esc(games[gi].label)).join(', ')}: not followed live (one-on-one) — ${lv.nf.length === 1 ? 'its legs count' : 'their legs count'} at the chance as read in the now.</div>` : '';
+    const lvH = !lv ? '' : lv.rv ? `<span class="dim">· now: waits for the review of ${lv.rv.map(gi => esc(games[gi].label)).join(', ')}</span>` : lv.allIn === 'won' ? '<span>· <b>✓ every leg in now</b></span>' : lv.allIn ? '<span>· every leg decided now — a push or void among them</span>' : `<span>· now <b class="${confClass(lv.pct)}">${lv.pct}%</b></span>`;
+    const nfH = lv && !lv.allIn && !lv.rv && lv.nf ? `<div class="why dim">${lv.nf.map(gi => esc(games[gi].label)).join(', ')}: not followed live (one-on-one) — ${lv.nf.length === 1 ? 'its legs count' : 'their legs count'} at the chance as read in the now.</div>` : '';
     return `<div class="best sgp${tone}"><div class="h">${x.size} legs<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span>${lvH}<span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}`
       + `${end ? `<div class="why sgpend">${end}</div>` : ''}${two.length ? `<div class="why dim">${two.length === 1 ? `${two[0]}: two legs of one game — counted together as its reading's own numbers move them, not multiplied.` : `${two.join(', ')}: two legs each from one game — each pair counted together as its reading's own numbers move them, not multiplied.`}</div>` : ''}${nfH}`
       + `<div class="sgpb"><button class="lnk" data-act="multiCopy" data-lm="${x.legs.some(l => l.alt) ? 'alt' : 'main'}" data-k="${esc(multiSig(x, games))}">${copied ? 'Copied ✓' : 'Copy legs'}</button></div></div>`;
