@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.12
+// @version      1.63.13
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -2272,7 +2272,8 @@
   /* ---------- soccer goals model: the script's own expected goals from Real's results and xG (no odds), the way basketball has its
      scoring model. Each side's attack and defence against the league average — goals and xG blended, because xG says more about what
      comes next — home and away, pulled toward average while matches are few. In-game it is NOT "the goals so far plus the pre-match
-     rate": see soccerRest (the shape of a match, game state, red cards) and xgTempo (chances created — never the goals themselves). */
+     rate": see soccerRest (the shape of a match, game state, red cards) and gameOpen (1.63.13: the chances created and, at a third of
+     their weight, the goals, against what was expected by now). */
   const GOALS_LG = 1.35;         // goals per side per match when the league table isn't on hand
   const HOME_EDGE = [0.9, 1.1];  // [away, home]: the home side scores about a fifth more than the visitors
   function goalsModel(d) {
@@ -2312,8 +2313,8 @@
       const xg = both('xG'), rc = d.stats?.metadata?.scorers?.redCards || game.scorers?.redCards || {};
       const reds = [val(game.awayTeamId, 'red') ?? (rc.away || []).length, val(game.homeTeamId, 'red') ?? (rc.home || []).length];
       const xgKnown = xg[0] != null && xg[1] != null && (xg[0] + xg[1] > 0 || sc[0] + sc[1] === 0), ahead = xgKnown ? sc[0] + sc[1] - xg[0] - xg[1] : null, lucky = ahead != null && ahead >= 1;
-      // the chances created so far nudge each side's rate — but when the goals are already well ahead of the chances, only downward
-      const tempo = [xgTempo(xg[0], expA * goalCurve(f), f * 90), xgTempo(xg[1], expH * goalCurve(f), f * 90)].map(v => (lucky ? Math.min(1, v) : v));
+      // (1.63.13) what each side has shown so far — its chances and, at a third of their weight beside them, its goals — against what was expected of it by now (gameOpen)
+      const tempo = [gameOpen(expA * goalCurve(f), sc[0], xgKnown ? xg[0] : null), gameOpen(expH * goalCurve(f), sc[1], xgKnown ? xg[1] : null)];
       const x = soccerRest(expA, expH, 0, 0, sc[0], sc[1], 1, 1 - f, { redA: reds[0], redH: reds[1], tempoA: tempo[0], tempoH: tempo[1] });
       out.live = { f, sc, rest: [x.ra, x.rh], a: sc[0] + x.ra, h: sc[1] + x.rh, T: sc[0] + sc[1] + x.ra + x.rh, otPts: 0, final: sc[0] + sc[1] + x.ra + x.rh, left: 1 - goalCurve(f),
         xg: xgKnown ? xg : null, sot: both('sot'), shots: both('chance'), pos: both('pos'), cor: both('cor'), reds, tempo, state: [stateMult(sc[0], sc[1]), stateMult(sc[1], sc[0])], ahead, lucky, sd: learnedSd('soccer', 'tot', Math.max(0.03, 1 - f)) };
@@ -7471,8 +7472,8 @@
         if (mdl.live) {
           const Lv = mdl.live, min = Math.round(Lv.f * 90), st = (k, id) => (Lv.state[k] === 1 ? '' : `${tk(id)} ×${Lv.state[k].toFixed(2)}`);
           ML.push(`Right now (${min}' played, ${tk(A)} ${Lv.sc[0]}-${Lv.sc[1]} ${tk(H)}): expected from here ${tk(A)} +${f2(Lv.rest[0])}, ${tk(H)} +${f2(Lv.rest[1])} (${f2(Lv.rest[0] + Lv.rest[1])} more goals) → projected final ${tk(A)} ${f2(Lv.a)} – ${tk(H)} ${f2(Lv.h)}, total ${f2(Lv.T)}${Number.isFinite(Lv.hw) ? ` · the model's own chances from here: ${tk(H)} win ${pc(Lv.hw)}, draw ${pc(Lv.dr)}, ${tk(A)} win ${pc(Lv.aw)} · over 2.5 goals ${pc(Lv.o25)} · both teams to score ${pc(Lv.bt)}` : ''}`);
-          ML.push(`  how: the pre-match rates for what's left (${pc(Lv.left)} of a match's goals are still to come at this point — later minutes carry more) × game state (${[st(0, A), st(1, H)].filter(Boolean).join(', ') || 'level: no change'} — a side in front slows down, two up right down; the side behind pushes a little)${Lv.reds[0] || Lv.reds[1] ? ` × red cards (${tk(A)} ${Lv.reds[0] || 0}, ${tk(H)} ${Lv.reds[1] || 0}: a side a player down scores about a third less, the other about a fifth more)` : ''}${Lv.xg ? ` × chances created so far (xG ${tk(A)} ${f2(Lv.xg[0])}, ${tk(H)} ${f2(Lv.xg[1])} → ×${Lv.tempo[0].toFixed(2)} / ×${Lv.tempo[1].toFixed(2)}; early on this barely counts${Lv.lucky ? ', and with the goals ahead of the chances it is never allowed to raise the rate' : ''})` : ''}`);
-          if (Lv.xg) ML.push(`  luck check: ${Lv.sc[0] + Lv.sc[1]} goal${Lv.sc[0] + Lv.sc[1] === 1 ? '' : 's'} from ${f2(Lv.xg[0] + Lv.xg[1])} xG${Lv.lucky ? ` — the scoring is ${f2(Lv.ahead)} goals AHEAD of the chances created. That is finishing luck, not a faster game: do not raise the rate for the rest because of it` : Lv.ahead <= -1 ? ` — the scoring is ${f2(-Lv.ahead)} goals behind the chances created: the chances say more than the scoreline` : ' — in line with the chances created'}.`);
+          ML.push(`  how: the pre-match rates for what's left (${pc(Lv.left)} of a match's goals are still to come at this point — later minutes carry more) × game state (${[st(0, A), st(1, H)].filter(Boolean).join(', ') || 'level: no change'} — a side in front slows down, two up right down; the side behind pushes a little)${Lv.reds[0] || Lv.reds[1] ? ` × red cards (${tk(A)} ${Lv.reds[0] || 0}, ${tk(H)} ${Lv.reds[1] || 0}: a side a player down scores about a third less, the other about a fifth more)` : ''}${Lv.xg ? ` × chances created so far (xG ${tk(A)} ${f2(Lv.xg[0])}, ${tk(H)} ${f2(Lv.xg[1])} → ×${Lv.tempo[0].toFixed(2)} / ×${Lv.tempo[1].toFixed(2)} — the chances and, at a third of their weight, the goals, against what was expected by now)` : ''}`);
+          if (Lv.xg) ML.push(`  luck check: ${Lv.sc[0] + Lv.sc[1]} goal${Lv.sc[0] + Lv.sc[1] === 1 ? '' : 's'} from ${f2(Lv.xg[0] + Lv.xg[1])} xG${Lv.lucky ? ` — the scoring is ${f2(Lv.ahead)} goals AHEAD of the chances created. That is mostly finishing luck — count it for about a third: an open game does keep giving a little more, but the chances say more than the goals` : Lv.ahead <= -1 ? ` — the scoring is ${f2(-Lv.ahead)} goals behind the chances created: the chances say more than the scoreline` : ' — in line with the chances created'}.`);
           const more = ['sot', 'shots', 'cor', 'pos'].filter(k => Lv[k][0] != null && Lv[k][1] != null).map(k => `${{ sot: 'shots on target', shots: 'shots', cor: 'corners', pos: 'possession %' }[k]} ${Lv[k][0]}-${Lv[k][1]}`);
           if (more.length) ML.push(`  tonight so far (${tk(A)}-${tk(H)}): ${more.join(' · ')}`);
         }
@@ -11420,7 +11421,7 @@ Answer with the JSON object described by the response format.`;
       if (!wild && Number.isFinite(ca) && Number.isFinite(ch) && ca + ch > 0 && Number.isFinite(mT)) {
         const wM = modelWeight(sport, !!model.live), m = ch - ca;
         let T = wM * mT + (1 - wM) * (ca + ch);
-        // soccer, in-game: when the goals have run well ahead of the chances created, the total never goes above the model's — luck doesn't raise the rate
+        // soccer, in-game: when the goals have run well ahead of the chances created, the total never goes above the model's — which counts those goals for a third (1.63.13, gameOpen)
         if (model.soccer && model.live?.lucky) T = Math.min(T, mT);
         const dp = model.soccer ? 100 : 10; // goals to two decimals, points to one
         let na = Math.round(((T - m) / 2) * dp) / dp, nh = Math.round(((T + m) / 2) * dp) / dp;
@@ -14794,6 +14795,20 @@ Answer with the JSON object described by the response format.`;
   /** Soccer: goals each side is still expected to add, from what the reading expected after its own moment (baseA / baseH), the
    *  score then (a0-h0, with f0 of the match left) and now (a-h, with fNow left), red cards since, and — for a pre-game reading —
    *  the chances created so far. → { ra, rh, size } */
+  /* 1.63.13 — what the game has shown since the reading moves each side's rate (the user, on ASM 2-4 REN, Dec 13 2026: "this game our panel
+   * had a very bad reading of this game … on track just kept increasing and increasing after every goal as if its just there for not
+   * expecting volatility"). The tracker already prices the rate as unsure (RATE_K: a negative binomial, a gamma-spread rate); a rate that
+   * is unsure is learnt from what comes — so each side's rate is its gamma's posterior: (SR_K + what it showed) / (SR_K + what was
+   * expected of it by now), since the reading's own moment. What it showed: its chances (xG) since then, and its goals since then at
+   * SR_GOAL's weight beside them (goals far above the chances are mostly finishing, but an open game does keep giving more); with no xG,
+   * its goals alone. Every soccer reading — an in-game one used to get none of this, so from its moment to the next nothing the game did
+   * moved the rest (ASM v REN: 3 goals and 12 shots in the half-hour after the 57' reading, the same rate throughout). Bounded. */
+  const SR_K = 10, SR_GOAL = 1 / 3, SR_LO = 0.75, SR_HI = 1.5; // SR_K: the prior's weight, in goals of a side's own play — before the game says more, a side's rate is believed to within about a third
+  function gameOpen(expSince, goals, xgSince) {
+    if (!(expSince >= 0) || !Number.isFinite(goals)) return 1;
+    const g = Math.max(0, goals), o = Number.isFinite(xgSince) && xgSince >= 0 ? SR_GOAL * g + (1 - SR_GOAL) * xgSince : g;
+    return Math.max(SR_LO, Math.min(SR_HI, (SR_K + o) / (SR_K + expSince)));
+  }
   function soccerRest(baseA, baseH, a0, h0, a, h, f0, fNow, o = {}) {
     const left = x => 1 - goalCurve(1 - x), tk = left(f0) > 1e-6 ? Math.min(1, left(fNow) / left(f0)) : 0;
     let ra = baseA * tk * (stateMult(a, h) / stateMult(a0, h0)), rh = baseH * tk * (stateMult(h, a) / stateMult(h0, a0));
@@ -15480,13 +15495,16 @@ Answer with the JSON object described by the response format.`;
     let size = null;
     if (sport === 'soccer' && !(late && moved)) { // game state, the shape of a match, red cards and (for a pre-game reading) the chances created so far
       const tb = cur.liveTeamBox, xg = id => teamStatValue(tb, id, [['xG']]), red = id => teamStatValue(tb, id, [['red']]) || 0, r0 = rec.reds || [0, 0], e0 = 1 - fNow;
-      const pre = f0 >= 0.97 && tb && game.awayTeamId != null, xa = pre ? xg(game.awayTeamId) : null, xh = pre ? xg(game.homeTeamId) : null;
-      const lucky = xa != null && xh != null && a + h - xa - xh >= 1, tmp = (v, exp) => { const m = xgTempo(v, exp * goalCurve(e0), e0 * 90); return lucky ? Math.min(1, m) : m; }; // goals well ahead of the chances: the chances may lower the rate, never raise it
+      const pre = f0 >= 0.97, xa = tb && game.awayTeamId != null ? xg(game.awayTeamId) : null, xh = tb && game.homeTeamId != null ? xg(game.homeTeamId) : null;
+      // (1.63.13) what the game has shown since the reading's moment moves each side's rate (gameOpen) — every reading, pre-game or in-game: its chances since then (xG now less xG then: 0 before kick-off, `xg0` on an in-game reading) and its goals since then
+      const x0 = pre ? [0, 0] : Array.isArray(rec.xg0) && rec.xg0.length === 2 ? rec.xg0 : null, xgOk = xa != null && xh != null && (xa + xh > 0 || a + h === 0) && !!x0;
+      const lft = v => 1 - goalCurve(1 - v), gone = lft(f0) > 1e-6 ? Math.max(0, 1 - lft(fNow) / lft(f0)) : 0, xs = (v, v0) => (xgOk && Number.isFinite(+v0) ? Math.max(0, v - +v0) : null);
       // (a projected final at or below what a side already had when the reading was made would mean "nothing more to come": half the usual rate is assumed instead)
       const usual0 = ((TYPICAL_TOTAL.soccer / 2) * (1 - goalCurve(1 - f0))) / 2, base = (proj, had) => (had > 0 && proj <= had ? usual0 : Math.max(0, proj - had));
-      const x = soccerRest(base(+pp.away, a0), base(+pp.home, h0), a0, h0, a, h, f0, fNow, {
+      const bA = base(+pp.away, a0), bH = base(+pp.home, h0);
+      const x = soccerRest(bA, bH, a0, h0, a, h, f0, fNow, {
         redA: tb ? red(game.awayTeamId) - (+r0[0] || 0) : 0, redH: tb ? red(game.homeTeamId) - (+r0[1] || 0) : 0,
-        tempoA: pre ? tmp(xa, +pp.away) : 1, tempoH: pre ? tmp(xh, +pp.home) : 1 });
+        tempoA: gameOpen(bA * gone, a - a0, xs(xa, x0 && x0[0])), tempoH: gameOpen(bH * gone, h - h0, xs(xh, x0 && x0[1])) });
       ra = x.ra; rh = x.rh; size = x.size;
     }
     // (1.29: the pulled goalie — NHL, regulation's last minutes, one side down 1 or 2: over the stretch its net is usually empty the leader
@@ -26181,6 +26199,7 @@ Answer with the JSON object described by the response format.`;
       const redOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['red']]) || 0, reds0 = liveG && sport === 'soccer' ? [redOf(now.awayTeamId), redOf(now.homeTeamId)] : null; // sendings-off already in when this was made
       const gameNow = liveG ? now : { ...now, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }; // kick-off: the whole game still to play
       recNow.reds = reds0;
+      if (liveG && sport === 'soccer') { const xgOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['xG']]), x0a = xgOf(now.awayTeamId), x0h = xgOf(now.homeTeamId); if (x0a != null && x0h != null) recNow.xg0 = [+x0a, +x0h]; } // (1.63.13: the chances created when it was made — what the game shows after is counted from here)
       // the tracker reads the live box, periods and injuries from `cur`: this game's own, as read for this reading's moment, are lent to it
       // (1.29: for the game on screen too — a box the live check read while Claude was reading is after the moment: a red card shown then
       //  was counted twice, once by Claude and once by the price checks; its readings are the tab's own then, as stampLive0's block has them)
