@@ -14793,12 +14793,12 @@ Answer with the JSON object described by the response format.`;
    * is unsure is learnt from what comes — so each side's rate is its gamma's posterior: (SR_K + what it showed) / (SR_K + what was
    * expected of it by now), since the reading's own moment. What it showed: its chances (xG) since then, and its goals since then at
    * SR_GOAL's weight beside them (goals far above the chances are mostly finishing, but an open game does keep giving more); with no xG,
-   * its goals alone. Every soccer reading — an in-game one used to get none of this, so from its moment to the next nothing the game did
+   * the chances are taken as expected and the goals keep their third. Every soccer reading — an in-game one used to get none of this, so from its moment to the next nothing the game did
    * moved the rest (ASM v REN: 3 goals and 12 shots in the half-hour after the 57' reading, the same rate throughout). Bounded. */
   const SR_K = 10, SR_GOAL = 1 / 3, SR_LO = 0.75, SR_HI = 1.5; // SR_K: the prior's weight, in goals of a side's own play — before the game says more, a side's rate is believed to within about a third
   function gameOpen(expSince, goals, xgSince) {
     if (!(expSince > 0) || !Number.isFinite(goals)) return 1; // (review of 1.63.13: nothing played since the reading — nothing learnt; a box read later says nothing of that moment)
-    const g = Math.max(0, goals), o = Number.isFinite(xgSince) && xgSince >= 0 ? SR_GOAL * g + (1 - SR_GOAL) * xgSince : g;
+    const g = Math.max(0, goals), o = SR_GOAL * g + (1 - SR_GOAL) * (Number.isFinite(xgSince) && xgSince >= 0 ? xgSince : expSince); // (with no xG the chances are taken as expected: the goals still count their third, never more)
     return Math.max(SR_LO, Math.min(SR_HI, (SR_K + o) / (SR_K + expSince)));
   }
   function soccerRest(baseA, baseH, a0, h0, a, h, f0, fNow, o = {}) {
