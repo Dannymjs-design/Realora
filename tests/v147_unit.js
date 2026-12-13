@@ -230,7 +230,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     { // Total under the bar (1.63.5: the Live view's Total tile lists the lines next to the score at their chance now, the line at the bar marked —
       //  ladTot — in place of 1.47's pick that "fell under your bar" and a Live card "in place of" it)
       const X = mk(), s = scene(X, 2, 1, 40);
-      check('2-1 in the 40th: Under 3.5 (one more goal loses it) is no line at your bar — the tile lists the lines from 3 goals on, the first at your bar marked', /^Total 3 so far · /.test(s.To) && !s.ToL.some(r => r.line === 'Under 3.5' && r.safe) && s.ToL.some(r => r.safe && r.p >= 60) && !/on track for/.test(s.To), s.To);
+      check('2-1 in the 40th: Under 3.5 (one more goal loses it) is no line at your bar — the tile lists the lines from 3 goals on, the first at your bar marked', /^Total 3 so far · /.test(s.To) && !s.ToL.some(r => r.line === 'Under 3.5' && r.safe) && s.ToL.some(r => r.safe && r.p >= 60) && (s.To.match(/on track for/g) || []).length === 1, s.To); // (1.63.10: its number once, beside the time left)
       const X2 = mk(), s2 = scene(X2, 2, 2, 85);
       check('2-2: Under 3.5 lost — never offered again (no Under / Over 3.5 on the tile)', !s2.ToL.some(r => /\b[0-3]\.5$/.test(r.line)) && s2.ToL.length >= 1, s2.To);
       const X3 = mk(), s3 = scene(X3, 1, 1, 30), u = s3.ToL.find(r => r.line === 'Under 3.5');
@@ -280,7 +280,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       //  time left ticks with the clock as the card's does, in whole seconds)
       const sp = tileOf(s.h, 'Spread'), to = tileOf(s.h, 'Total'), w = tl.find(x => /"k">Winner/.test(x)) || ''; void proj;
       const clk = h => (/<span class="lt"[^>]*data-t="1"[^>]*data-cw="1"[^>]*><span class="lc[^"]*">(\d+:\d\d)<\/span>/.exec(h) || [])[1] || null, cl = card('Under 3.5');
-      check('Live, 1-1 in the 30th: the Spread and Total tiles carry no "on track for" — their head\'s time left ticks with the clock (data-t="1"), in whole seconds', !/on track for/.test(strip(sp)) && !/on track for/.test(strip(to)) && !!clk(sp) && !!clk(to), [strip(sp), strip(to)]);
+      check('Live, 1-1 in the 30th: the Spread and Total tiles carry "on track for" once, beside their head\'s time left (1.63.10), which ticks with the clock (data-t="1"), in whole seconds — the number in the same ticking span', [sp, to].every(h => (strip(h).match(/on track for/g) || []).length === 1 && / left · on track for (?:TOT |FUL )?[+−]?\d/.test(strip(h)) && /<span class="lt"[^>]*data-t="1"[^>]*><span class="lc[^"]*">\d+:\d\d<\/span> left · on track for <b class="lp">/.test(h)) && !!clk(sp) && !!clk(to), [strip(sp), strip(to)]);
       check('…the same time left as the card of that line, without its tenths', !!cl && clk(to) === cl.left.replace(/\.\d$/, ''), [clk(to), cl]);
       check('…the Winner tile has none', !/class="tpj"/.test(w) && !/data-cw/.test(w), w.slice(0, 200));
     }

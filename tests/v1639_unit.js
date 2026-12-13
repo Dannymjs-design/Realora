@@ -158,5 +158,20 @@ const El = (cls, kids = [], text = '') => { const e = { cls: cls ? cls.split(' '
   check('7a: no alert id holds Real\'s line in play (the drop alert is keyed by its question)', ids.length >= 5 && !bad.length, { n: ids.length, bad });
 }
 
+{
+  // 1.63.10 — the live number beside the time left on the Total and Spread tiles (the user: "can the live projection be inputed next to the time left?")
+  const S = L0(['ladLeft'], {});
+  const r = S.err ? S : tryV(() => ({
+    m: S.ladLeft({ secs: 600, tot: 2880, ticks: 1 }, { have: 6, more: 2.4, kind: 'margin', who: 'BOS' }),
+    c: S.ladLeft({ secs: 600, tot: 2880, ticks: 1 }, { have: 104, more: 31.66, kind: 'count' }),
+    b: S.ladLeft({ secs: null, leftTxt: 'top 7th' }, { have: 7, more: 1.96, kind: 'count' }),
+    z: S.ladLeft({ secs: 600, tot: 2880, ticks: 1 }),
+  }));
+  check('8a: the Spread head says where the margin is on track for, in the ticking span (its numbers on it for the ticker)', !r.err && /data-h="6" data-m="2.4" data-k="margin" data-w="BOS"/.test(r.m) && /<\/span> left · on track for <b class="lp">BOS \+8\.4<\/b><\/span>$/.test(r.m), r);
+  check('8b: the Total head: "… left · on track for 135.7", ticking', !r.err && /data-h="104" data-m="31.66" data-k="count"/.test(r.c) && /left · on track for <b class="lp">135\.7<\/b>/.test(r.c), r.c);
+  check('8c: no clock (baseball): "· top 7th · on track for 9.0"', !r.err && r.b === ' · top 7th · on track for <b>9.0</b>', r.b);
+  check('8d: without a number the clock alone, as before ("· 10:00 left")', !r.err && /^ · <span class="lt"[^>]*data-h="0" data-m="0"[^>]*><span class="lc[^"]*">10:00<\/span><\/span> left$/.test(r.z), r.z);
+}
+
 console.log(`\n${n} checks, ${bad} wrong`);
 process.exitCode = bad ? 1 : 0;

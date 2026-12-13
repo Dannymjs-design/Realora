@@ -13,6 +13,7 @@ const FILE = process.env.V163_FILE || undefined;
 const L = (names, store = {}, o = {}) => load0(names, store, { file: FILE, ...o });
 const SRC = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:[A-Z]{2,4} )?[+−]?\d+(?:\.\d)?\b/.test(String(s)); // (1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
 const rowsOf = h => String(h).split('<div class="wrow">').slice(1).map(x => strip(x.replace(/<\/div>\s*<\/div>.*$/, '')));
 let n = 0, bad = 0;
 const check = (what, ok, got) => { n++; if (!ok) bad++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${what}${ok || got === undefined ? '' : ` → ${typeof got === 'string' ? got : JSON.stringify(got)}`}`.slice(0, 1200)); };
@@ -96,7 +97,7 @@ part('[1] the game\'s whole total on the Total tile, always', () => {
   //  now its slowly going down" —; "on track for" and the high / low / avg stay on the cards. Without the lines (a reading's own cards
   //  view): what it has and the time left.)
   const b0 = strip(X.gameTotHtml(rec, false, false));
-  check('[1] in play: the total so far and the time left (ticking as the cards\', whole seconds), then its lines with their chance now — no "on track for"', /^\d+ so far · \d+:\d{2} left (Over|Under) \d+\.5 \d+%/.test(b) && !/on track for|high|avg/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)) && /^Game goals: \d+ so far · \d+:\d{2} left$/.test(b0), [b, b0]);
+  check('[1] in play: the total so far and the time left (ticking as the cards\', whole seconds), with where it is on track for beside it (1.63.10), then its lines with their chance now', /^\d+ so far · \d+:\d{2} left · on track for \d+\.\d (Over|Under) \d+\.5 \d+%/.test(b) && OT1(b) && !/high|avg/.test(b) && /class="lt"/.test(X.gameTotHtml(rec)) && /^Game goals: \d+ so far · \d+:\d{2} left · on track for \d+\.\d$/.test(b0), [b, b0]);
   const g = { ...m.game, status: 'closed', period: 2, awayTeamScore: 2, homeTeamScore: 1 }; Object.assign(X.cur, { game: g });
   const c = strip(X.gameTotHtml(rec));
   check('[1] after the final: the final and what was projected', /^Game goals: 3 final · projected \d+\.\d$/.test(c), c);
@@ -148,7 +149,7 @@ part('[5] the review\'s findings', () => {
   check('[5] an earlier reading\'s projection is not put in the high / low (it is another number); the newest reading\'s is', !!t7 && k1 === k0 && k2 === k0 + 1, [k0, k1, k2]);
   // the tile: the game total's high / low is not shown twice when the tile has its own total pick
   const gt = X3.gameTotHtml(d.rec, true), gt2 = X3.gameTotHtml(d.rec, false);
-  check('[5] the tile shows no high / low at all in play (1.63.5: its lines and their chances instead), with or without its own total pick', !/class="pjr"|on track for/.test(gt + gt2) && /\d+% /.test(strip(gt)) && /\d+% /.test(strip(gt2)), [strip(gt), strip(gt2)]);
+  check('[5] the tile shows no high / low at all in play (1.63.5: its lines and their chances instead), with or without its own total pick — its number once beside the time left (1.63.10)', !/class="pjr"/.test(gt + gt2) && OT1(strip(gt)) && OT1(strip(gt2)) && /\d+% /.test(strip(gt)) && /\d+% /.test(strip(gt2)), [strip(gt), strip(gt2)]);
   // two tabs: another tab's game is kept when this one saves
   const st4 = {}, X4 = L(['pjSee', 'pjOf', 'pjPersist', 'cur', 'isLive'], st4);
   Object.assign(X4.cur, { key: 'nba:1', game: { id: 1, sport: 'nba', status: 'inprogress', isClosed: false, period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 0 } });
