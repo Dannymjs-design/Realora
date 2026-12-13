@@ -62,7 +62,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       val: f.value, focus: r.activeElement === f, title: r.querySelector('.head').textContent.replace(/\s+/g, ' ').trim(), body: body.textContent.replace(/\s+/g, ' '), mh: body.style.maxHeight, glH: gl.offsetHeight, fH: r.querySelector('.find').style.display === 'none' ? 0 : r.querySelector('.find').offsetHeight, path: location.pathname, real: window.__realKeys.slice() }; });
   for (let i = 0; i < 40 && !/Games/.test((await st())?.head || ''); i++) await sleep(250);
   let s = await st();
-  check('the bar under the panel\'s head: "Games", the counts by section (1 live, 1 up next, 1 results), ‹ 1/3 ›', s && s.bar === '' && /^Games 1 live 1 up next 1 results ▾ ‹ 1\/3 ›$/.test(s.head), s && s.head);
+  check('the bar under the panel\'s head: "Games", the counts by section (1 live, 1 up next, 1 result — 1.63.6: "1 results" was a defect), ‹ 1/3 ›', s && s.bar === '' && /^Games 1 live 1 up next 1 result ▾ ‹ 1\/3 ›$/.test(s.head), s && s.head);
   check('…folded at first; the body shortened by its height', s.open === 'none' && s.glH > 0 && s.mh.replace(/\s/g, '') === `calc(-${150 + s.glH + s.fH}px+100vh)`, { open: s.open, glH: s.glH, fH: s.fH, mh: s.mh });
   { // (1.63.4: on GitHub's runner the find bar wrapped onto a second line after the body was fitted — a bar that grows fits the body again)
     await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, f = r.querySelector('.find'); const x = document.createElement('div'); x.className = 'rp-grow'; x.style.height = '37px'; f.appendChild(x); });

@@ -286,7 +286,11 @@ const T = 60;
     } finally { Date.now = realNow; }
   }
   check('review 6: the list\'s late-news check reads Real only with the panel open, as the late-news check', /setNow\('lateNews'\) === false \|\| settings\.open === false \|\| !canRead\(\) \|\| fgBusy\(\) \|\| cur\.phase === 'busy' \|\| \(BGQ\.run && BGQ\.run\.collecting\)/.test(SRC));
-  check('review 8: a leg pushed or void counts as in for the combo\'s chance now (it was multiplied in at its chance as read)', /if \(v && v\.done && v\.p == null\) \{ any = true; continue; \}/.test(SRC));
+  { // (1.63.6: was a text match of the line; multiComboLive now walks the combo by parts — the same rule, checked by what it gives)
+    const C = L0(['multiComboLive']), g8 = [{ key: 'nba:1', sport: 'nba', rec: { sport: 'nba', pred: {}, settled: { picks: [{ ref: 'T1', done: 'push' }] } } }, { key: 'nba:2', sport: 'nba', rec: { sport: 'nba', pred: {}, settled: { picks: [{ ref: 'T2', done: 'void' }] } } }, { key: 'nba:3', sport: 'nba', rec: { sport: 'nba', pred: {} } }];
+    const r8 = C.err ? C.err : (() => { try { return C.multiComboLive({ size: 3, c: 40, legs: [{ gi: 0, ref: 'T1', c: 70, t: {} }, { gi: 1, ref: 'T2', c: 80, t: {} }, { gi: 2, ref: 'T3', c: 75, t: {} }] }, g8); } catch (e) { return String(e); } })();
+    check('review 8: a leg pushed or void counts as in for the combo\'s chance now (it was multiplied in at its chance as read)', !!r8 && r8.pct === 75, r8);
+  }
   console.log(`${n} checks, ${bad} wrong`);
   process.exit(bad ? 1 : 0);
 })().catch(e => { console.log('WRONG crashed', e && e.stack); process.exit(1); });
