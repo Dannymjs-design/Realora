@@ -59,10 +59,14 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
   }
   // the reading's steps run them in slices, the moment lent to each
   { const a = SRC.indexOf('async function readingSteps'), body = a >= 0 ? SRC.slice(a, SRC.indexOf('\n  let runToken = 0;', a)) : '';
-    const sliced = n => new RegExp(`const (?:og|gl) = ${n}\\(res\\.pred[^]{0,1500}?for \\(;;\\) \\{ const r = lendMoment\\(\\(\\) => (?:og|gl)\\.next\\(\\)\\); if \\(r\\.done\\) \\{[^}]*\\} yield; \\}`).test(body);
-    check('§1 the reading\'s steps drive them a slice at a time, the moment lent to each (osStartGen, osFinishGen, genLinesGen)', sliced('osStartGen') && sliced('osFinishGen') && sliced('genLinesGen'), [sliced('osStartGen'), sliced('osFinishGen'), sliced('genLinesGen')]);
+    const sliced = n => new RegExp(`const (?:og|gl) = ${n}\\(res\\.pred[^]{0,1500}?for \\(;;\\) \\{ const r = hg\\(\\(\\) => lendMoment\\(\\(\\) => (?:og|gl)\\.next\\(\\)\\)\\); if \\(r\\.done\\) \\{[^}]*\\} yield; \\}`).test(body);
+    check('§1 the reading\'s steps drive them a slice at a time, the moment lent to each and the game on screen held for the step (osStartGen, osFinishGen, genLinesGen — review)', sliced('osStartGen') && sliced('osFinishGen') && sliced('genLinesGen'), [sliced('osStartGen'), sliced('osFinishGen'), sliced('genLinesGen')]);
     check('§1 …and the combos read the sliced simulation (sgpBuildGen → sgpSimGen), the off-script check too (osSimGen)', /function\* sgpBuildGen[^]*?const sim = yield\* sgpSimGen\(rec, prep\)/.test(SRC) && /function\* osFinishGen[^]*?const X = yield\* osSimGen\(pred, ctx\)/.test(SRC));
-    check('§1 …a live update\'s safer lines, props held and picks carried: a turn between them', /yield; \/\/ \(1\.63\.16[^\n]*\n\s*if \(liveG\) \{ try \{ outProps\(/.test(body) && /if \(liveG\) \{ yield; try \{ liveProps\(/.test(body) && /if \(liveG && carryIn && carryIn\.length\) yield;/.test(body)); }
+    check('§1 …a live update\'s safer lines, props held and picks carried: a turn between them', /yield; \/\/ \(1\.63\.16[^\n]*\n\s*if \(liveG\) \{ try \{ hgA\(\(\) => outProps\(/.test(body) && /if \(liveG\) \{ yield; try \{ hgA\(\(\) => liveProps\(/.test(body) && /if \(liveG && carryIn && carryIn\.length\) yield;/.test(body));
+    // (review) the game on screen held for a step run in slices, as one block read it: what scoreAt's and rowsBehind's checks read (cur.game)
+    check('§1 (review) a step in slices reads the game on screen as it stood when the step began — a live check landing between its slices is the next step\'s (gameHold); the safer lines, props out, props held and the picks carried — one slice in 1.63.15 — read one game (hgA)',
+      /const gameHold = \(\) => \{ const g0 = cur\.game; return fn => \{ if \(!stillHere\(\) \|\| cur\.game === g0\) return fn\(\); const k = cur\.game; cur\.game = g0; try \{ return fn\(\); \} finally \{ if \(cur\.game === g0\) cur\.game = k; \} \}; \};/.test(body)
+      && /yield;\n\s*const hgA = gameHold\(\);[^\n]*\n\s*fillAlts\(res\.pred/.test(body) && /carried = hgA\(\(\) => carryEarlier\(res\.pred, carryIn,/.test(body)); }
 }
 
 // ============ §2 the combos' simulations the first draw reads, made ahead ============
@@ -88,14 +92,26 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
     if (ok(S2)) { S2.cur.key = 'nba:7';
       const w = S2.sgpWarmList([R(100), R(400), R(200), R(300), R(500), { sport: 'nba', at: 600, label: 'x', sgp: {} }, R(400)]).map(x => x.at);
       check('§2 the readings made ahead: the demon combo\'s first, then the newest, at most three (a reading with no simulation never) — the most wanted made last', JSON.stringify(w) === JSON.stringify([400, 500, 100]), w); }
-    check('§2 the reading\'s steps make them after the reading is saved, the game on screen in play only, a slice at a time', /if \(savedOk && stillHere\(\) && cur\.game && isLive\(cur\.game\) && !playedOut\(cur\.game\)\) \{\n\s*let warm = \[\]; try \{ warm = sgpWarmList\(\[\.\.\.Object\.values\(cur\.preds \|\| \{\}\), out\]\); \}[^\n]*\n\s*for \(const wr of warm\) \{ try \{ const sf = sgpSimForGen\(wr, true\); for \(;;\) \{ yield; if \(!stillHere\(\)\) break; const r = lendMoment\(\(\) => sf\.next\(\)\);/.test(SRC));
+    // (review) none the draw would not ask for; the wanted ones kept already last in line to be let go
+    { const src2 = fs.readFileSync(FILE, 'utf8'), hk = '  function sgpWarmList(';
+      const S3 = L(['sgpWarmList', 'cur', 'settings', '~sgpSims', '~sgpMemo'], { 'sgp:nba:7': { dm: { at: 100, list: [{ legs: ['T1'], y: 1 }] } } }, { src: src2.replace(hk, `  globalThis.__sw = { memo: v => { sgpMemo = v; }, key: v => { sgpSimsKey = v; } };\n${hk}`) });
+      if (ok(S3) && globalThis.__sw) { S3.cur.key = 'nba:7'; globalThis.__sw.key('nba:7'); const at = L0 => L0.map(x => x.at);
+        S3.settings.sgp = false; const off = S3.sgpWarmList([R(100), R(400), R(500)]); S3.settings.sgp = true;
+        const r400 = R(400), r100 = R(100), rep0 = at(S3.sgpWarmList([r100, r400, R(500)], r400)), repDm = at(S3.sgpWarmList([r100, R(500)], r100));
+        globalThis.__sw.memo({ key: 'nba|500|BOS @ DAL', sim: {} }); const mem = at(S3.sgpWarmList([R(100), R(400), R(500)])); globalThis.__sw.memo(null);
+        S3.sgpSims.clear(); S3.sgpSims.set('nba|100|BOS @ DAL', 'a'); S3.sgpSims.set('nba|1|x', 'b'); S3.sgpSims.set('nba|2|y', 'c');
+        const kept = at(S3.sgpWarmList([R(100), R(500)])), order = [...S3.sgpSims.keys()];
+        check('§2 (review) none with ⚙\'s combos off; the reading the new one replaces left out unless its demon is the pinned one; none the memo holds', off.length === 0 && JSON.stringify(rep0) === '[500,100]' && JSON.stringify(repDm) === '[500,100]' && JSON.stringify(mem) === '[400,100]', { off: off.length, rep0, repDm, mem });
+        check('§2 (review) …a wanted one kept already is put last in line to be let go (the ones made now let the others go)', JSON.stringify(kept) === '[500]' && order[order.length - 1] === 'nba|100|BOS @ DAL', { kept, order });
+      } else check('§2 (review) loads sgpWarmList with its memo', false, S3 && S3.__err); }
+    check('§2 the reading\'s steps make them after the reading is saved, the game on screen in play only, a slice at a time', /if \(savedOk && stillHere\(\) && cur\.game && isLive\(cur\.game\) && !playedOut\(cur\.game\)\) \{\n\s*let warm = \[\]; try \{ warm = view\.open && panelOn\(\) \? sgpWarmList\(\[\.\.\.Object\.values\(cur\.preds \|\| \{\}\), out\], cur\.preds\?\.\[kind\] \|\| null\) : \[\]; \}[^\n]*\n\s*for \(const wr of warm\) \{ try \{ const sf = sgpSimForGen\(wr, true\); for \(;;\) \{ yield; if \(!stillHere\(\)\) break; const r = lendMoment\(\(\) => sf\.next\(\)\);/.test(SRC));
   }
 }
 
 // ============ §3 a reading's step said in place ============
 {
   const src = fs.readFileSync(FILE, 'utf8'), hook = "  let workDrawn = '';";
-  const S = src.includes(hook) ? L(['workPatch', 'workSig', 'workLineHtml', 'cur', 'view', 'settings'], {}, { src: src.replace(hook, `${hook} globalThis.__wp = { setUi: v => { ui = v; }, get drawn() { return workDrawn; }, set drawn(v) { workDrawn = v; } };`) }) : { __err: 'no workDrawn' };
+  const S = src.includes(hook) ? L(['workPatch', 'workSig', 'workLineHtml', 'cur', 'view', 'settings', 'diag'], {}, { src: src.replace(hook, `${hook} globalThis.__wp = { setUi: v => { ui = v; }, get drawn() { return workDrawn; }, set drawn(v) { workDrawn = v; }, slide: v => { flowUntil = v; } };`) }) : { __err: 'no workDrawn' };
   check('§3 loads (workPatch, workSig)', ok(S) && !!globalThis.__wp, S && S.__err);
   if (ok(S) && globalThis.__wp) {
     const W = globalThis.__wp; let heads = 0;
@@ -121,7 +137,26 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
     const r2 = S.workPatch();
     check('§3 the quiet update (the tab\'s light): its title says the step, nothing drawn', r2 === true && /Claude is reading the game \(no odds\) — an automatic update/.test(U.body.kids[1].attrs.title || ''), U.body.kids[1].attrs);
     W.drawn = ''; check('§3 …nothing drawn as the reading yet: drawn whole', S.workPatch() === false);
+    // (review) run()'s re-read just before Claude draws nothing itself — the next step drew it: a game read since the draw is drawn whole
+    U.body.kids = [U.el('gamerow', ''), U.el('working', S.workLineHtml())]; S.cur.game = { id: 7, awayTeamScore: 50, homeTeamScore: 48, period: 4, status: 'InProgress' }; S.cur.gameAt = 1000;
+    W.drawn = S.workSig(); const okBefore = S.workPatch();
+    S.cur.game = { ...S.cur.game, awayTeamScore: 53 }; S.cur.gameAt = 2000;
+    check('§3 (review) the game read again since the draw (53-48 where 50-48 was drawn): drawn whole — the LIVE line, the tiles and the cards with it', okBefore === true && S.workPatch() === false, okBefore);
+    W.drawn = S.workSig(); W.slide(Date.now() + 5000);
+    check('§3 (review) …a slide under way: drawn as a render would be — held for its end', S.workPatch() === false); W.slide(0);
+    // (review) what a render does once drawn — the odd-text check, the watch log's look — a step said in place does too
+    U.body.textContent = 'Reading the game… NaN% to win'; const r3 = S.workPatch();
+    check('§3 (review) …and once said in place, the panel is looked at as after a render (the odd-text check, the watch log\'s look — drawnLook)', r3 === true && JSON.stringify(S.diag.items || {}).includes('Odd text on the panel'), Object.keys(S.diag.items || {}));
   }
+  // (review) the reading saved, its last steps (the combos made ahead) run on: no Cancel ("nothing of it is saved") nor Pause
+  { const S4 = L(['cancelRead', 'pauseRead', 'fgRuns', 'cur'], {});
+    if (ok(S4)) { const mk = () => ({ key: 'nba:7', ck: 'pred:nba:7', my: -1, saved: true, group: 'live', ctl: new AbortController() }), a = mk(), b = mk();
+      S4.fgRuns.set(a.key, { run: a }); try { S4.cancelRead(a); } catch { /* the draw: no panel */ } S4.fgRuns.set(b.key, { run: b }); try { S4.pauseRead(b); } catch { /* the draw */ }
+      check('§3 (review) a reading saved: Cancel and Pause do nothing — its last steps run on, it lands', !a.ctl.signal.aborted && !a.cancelled && !b.paused, { aborted: a.ctl.signal.aborted, paused: b.paused }); }
+    else check('§3 (review) loads cancelRead', false, S4 && S4.__err);
+    check('§3 (review) …the buttons gone once saved, and run() told as it is saved (before the combos are made ahead)', /const pauseBtn = r => \(r && !r\.saved && /.test(SRC) && /const cancelBtn = \(\) => \(runMine\(curRun\) && !curRun\.saved \?/.test(SRC)
+      && /const savedOk = savePred\(ck \+ SLOT_KEYS\[kind\], out\);[^\n]*\n\s*if \(savedOk && o\.onSaved\) \{ try \{ o\.onSaved\(\); \}/.test(SRC) && /onSaved: \(\) => \{ meRun\.saved = true; trayDraw\(\); if \(scr\(\)\) workDraw\(\); \}/.test(SRC)
+      && SRC.indexOf('o.onSaved()') < SRC.indexOf('sgpWarmList([...Object.values')); }
   // where it is used: every step of a reading (collect's reads, Claude's stages, the steps after Claude)
   check('§3 the steps of a reading say themselves through workDraw — collect\'s, the league\'s numbers, a tag, Claude\'s stages, the steps after it', /const data = await collect\(target\.id, target\.sport, s => \{ meRun\.step = tag \+ s; trayDraw\(\); if \(scr\(\)\) \{ cur\.step = tag \+ s; workDraw\(\); \} \}/.test(SRC) && /'Reading recent games across the league for the league-wide numbers'; trayDraw\(\); if \(scr\(\)\) \{ cur\.step = meRun\.step; workDraw\(\); \}/.test(SRC) && /if \(stNow\) \{ stageGo\(stNow, k, x\); trayDraw\(\); if \(scr\(\)\) workDraw\(\); \}/.test(SRC) && /onStep: s2 => \{ meRun\.step = tag \+ s2; trayDraw\(\); if \(scr\(\)\) \{ cur\.step = tag \+ s2; workDraw\(\); \} \}/.test(SRC));
   check('§3 …what the body was drawn as is kept by every draw (none but the busy reading\'s), and a draw held back for a slide keeps it', /const wd0 = workDrawn; workDrawn = '';/.test(SRC) && /workDrawn = wd0; \/\/ \(nothing drawn/.test(SRC) && /\{ ui\.body\.innerHTML = predHtml\(\); findDrew = true; workDrawn = workSig\(\); \}/.test(SRC));
@@ -163,6 +198,10 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
       check('§4 …in the 🔧 report (SLOW MOMENTS)', /\nSLOW MOMENTS — vtest since /.test(S.diagReport()));
       const T0 = { closest: q => (q === '[data-tab],[data-act],[data-which]' ? { dataset: { act: 'diagClear' } } : null) }; try { S.onClick({ target: T0, preventDefault() {}, stopPropagation() {} }); } catch { /* the draw: no panel in a unit test */ }
       check('§4 …🔧 Clear empties it', store.slow && Object.keys(store.slow.n).length === 0 && /: none$/.test(S.slowDiag()), store.slow);
+      // (review) a long task with a counted part in it: the part stands, the rest of the task is counted too; the moment's whole length for a reading
+      t += 20000; S.cur.phase = 'busy'; const s3 = t; S.slowTime('draw', () => { t += 60; }); t += 240; S.slowTask(s3, 300); S.cur.phase = 'done';
+      A = S.slowAdd;
+      check('§4 (review) a 300 ms task with a 60 ms redraw counted in it: the redraw (60) and the rest outside the parts timed (240) — one moment while a reading was made, 300 ms long', A && A.n.draw === 1 && A.max.draw === 60 && A.n.other === 1 && A.max.other === 240 && A.read.n === 1 && A.read.max === 300, A && { n: A.n, max: A.max, read: A.read });
     } finally { performance.now = real; }
   }
   check('§4 the parts timed: the redraw, the live clocks\' frame, the Live board\'s and the combos\' ticks, a reading\'s slices, the games you left', /function render\(\) \{ return slowTime\('draw', renderNow\); \}/.test(SRC) && /function tickLive\(\) \{ return slowTime\('tick', tickLiveNow\); \}/.test(SRC) && /function lbTick\(\) \{ return slowTime\('board', lbTickNow\); \}/.test(SRC) && /function sgpTick\(\) \{ return slowTime\('sgp', sgpTickNow\); \}/.test(SRC) && /const r = slowTime\('step', \(\) => wrap\(\(\) => it\.next\(\)\)\);/.test(SRC) && /ot = slowTime\('bg', \(\) => bglOnTrack\(/.test(SRC));

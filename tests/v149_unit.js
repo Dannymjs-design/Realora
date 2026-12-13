@@ -371,7 +371,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     check('…its card says so ("Lowered from 86% — the projection, the score and the clock support about …")', /Lowered from 86%<\/b> — the projection, the score and the clock support about \d+%/.test(S.cutTxt(props[0])), S.cutTxt(props[0]));
     check('…a prop close to the live math, a counted prop, an Over under it: as Claude said', props[1].confidence === 72 && props[2].confidence === 80 && props[3].confidence === 40 && props.slice(1).every(x => x.cut == null), props.map(x => x.confidence));
     const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-    check('…readingSteps holds an in-game reading\'s props right after outProps (in-game only)', /outProps\(res\.pred[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(liveG\) \{ (?:yield; )?try \{ liveProps\(res\.pred, recNow, gameNow, data\.stats\?\.playerBoxScores, lend\)/.test(src)); // (1.63.16: a slice between them)
+    check('…readingSteps holds an in-game reading\'s props right after outProps (in-game only)', /outProps\(res\.pred[^\n]*\n[^\n]*\n[^\n]*\n\s*if \(liveG\) \{ (?:yield; )?try \{ (?:hgA\(\(\) => )?liveProps\(res\.pred, recNow, gameNow, data\.stats\?\.playerBoxScores, lend\)/.test(src)); // (1.63.16: a slice between them)
   }
 
   // ============ 5. the version ============

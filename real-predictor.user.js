@@ -256,21 +256,24 @@
     while (slowSpans.length > 400 || (slowSpans.length && t1 - slowSpans[0][1] > 5000)) slowSpans.shift();
     if (d >= SLOW_MS && !(typeof document !== 'undefined' && document.hidden)) { sp[3] = true; slowCount(slowTop(by), d, t0); }
   }
-  /** A long task the browser told (start, duration): unless one of the panel's parts in it was counted already, counted under what took
-   *  most of it — the parts inside it, or outside the parts timed. */
+  /** A long task the browser told (start, duration): counted under what took most of it — the parts inside it, or outside the parts
+   *  timed. (Review: a part in it counted already stands; the rest of the task is counted too when it is SLOW_MS or more — a 300 ms task
+   *  with a 60 ms redraw was one 60 ms redraw — and the moment's whole length is what the tab's coming back and a reading see.) */
   function slowTask(st, dur) {
     if (typeof document !== 'undefined' && document.hidden) return;
-    const by = {}; let cov = 0;
-    for (const sp of slowSpans) { const o = Math.min(sp[1], st + dur) - Math.max(sp[0], st); if (o <= 0) continue; if (sp[3]) return; const f = o / Math.max(1e-6, sp[1] - sp[0]); for (const k in sp[2]) by[k] = (by[k] || 0) + sp[2][k] * f; cov += o; }
-    by.other = (by.other || 0) + Math.max(0, dur - cov);
-    slowCount(slowTop(by), dur, st);
+    const by = {}; let cov = 0, done = 0;
+    for (const sp of slowSpans) { const o = Math.min(sp[1], st + dur) - Math.max(sp[0], st); if (o <= 0) continue; if (sp[3]) { done += o; continue; } const f = o / Math.max(1e-6, sp[1] - sp[0]); for (const k in sp[2]) by[k] = (by[k] || 0) + sp[2][k] * f; cov += o; }
+    by.other = (by.other || 0) + Math.max(0, dur - cov - done);
+    if (!done) { slowCount(slowTop(by), dur, st); return; }
+    const rest = dur - done; slowCount(rest >= SLOW_MS ? slowTop(by) : null, rest, st, dur);
   }
-  function slowCount(label, ms, at) {
-    const A = (slowAdd ||= { n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } }), m = Math.round(ms);
-    A.n[label] = (A.n[label] || 0) + 1; A.ms[label] = (A.ms[label] || 0) + m; A.max[label] = Math.max(A.max[label] || 0, m);
-    if (at >= slowBackAt - 100 && at - slowBackAt < SLOW_BACK) { A.back.n++; A.back.max = Math.max(A.back.max, m); }
+  /** label: the part counted (null: none — only the moment's length, `whole`, for a moment counted already). */
+  function slowCount(label, ms, at, whole = 0) {
+    const A = (slowAdd ||= { n: {}, ms: {}, max: {}, back: { n: 0, max: 0 }, read: { n: 0, max: 0 } }), m = Math.round(ms), w = Math.round(whole || ms), again = whole > 0;
+    if (label) { A.n[label] = (A.n[label] || 0) + 1; A.ms[label] = (A.ms[label] || 0) + m; A.max[label] = Math.max(A.max[label] || 0, m); }
+    if (at >= slowBackAt - 100 && at - slowBackAt < SLOW_BACK) { if (!again) A.back.n++; A.back.max = Math.max(A.back.max, w); }
     let busy = false; try { busy = cur.phase === 'busy'; } catch { busy = false; }
-    if (busy || Math.abs(at - slowReadAt) < SLOW_READ) { A.read.n++; A.read.max = Math.max(A.read.max, m); }
+    if (busy || Math.abs(at - slowReadAt) < SLOW_READ) { if (!again) A.read.n++; A.read.max = Math.max(A.read.max, w); }
     if (!slowT) slowT = setTimeout(slowKeep, Math.max(1000, 60000 - (Date.now() - slowKeptAt))) || 0;
   }
   /** This tab's share added to the version's record. */
@@ -24204,12 +24207,16 @@ Answer with the JSON object described by the response format.`;
     return sim;
   }
   /** (1.63.16) The readings whose combos' simulations the first draw of a new reading reads for their chances now (sgpNow → sgpSimFor: the
-   *  game's readings and the demon combo's — the pinned one first, then the newest), not kept yet: at most as many as are kept (3). */
-  function sgpWarmList(recs) {
-    const dmAt = (() => { try { return +(sgpLoad()?.dm?.at) || 0; } catch { return 0; } })(), seen = new Set(), out = [];
-    for (const r of recs) { if (!r || !r.sgp || !r.sgp.prep || !r.sport) continue; const k = `${r.sport}|${r.at}|${r.label || ''}`; if (seen.has(k)) continue; seen.add(k); if (sgpSimsKey === cur.key && sgpSims.has(k)) continue; out.push(r); }
-    out.sort((x, y) => (+(+y.at === dmAt) - +(+x.at === dmAt)) || +y.at - +x.at);
-    return out.slice(0, 3).reverse(); // (the most wanted made last: the last one the kept three let go)
+   *  game's readings and the demon combo's — the pinned one first, then the newest), not kept yet: at most as many as are kept (3).
+   *  (Review: none with ⚙'s combos off or a one-on-one sport — sgpUse —, none for the reading the new one replaces unless its demon is the
+   *  pinned one, none the memo holds; the wanted ones kept already are put last in line to be let go, so the ones made now let others go.) */
+  function sgpWarmList(recs, replaced = null) {
+    const dmAt = (() => { try { return +(sgpLoad()?.dm?.at) || 0; } catch { return 0; } })(), seen = new Set(), want = [], keyOf = r => `${r.sport}|${r.at}|${r.label || ''}`;
+    for (const r of recs) { if (!r || !r.sgp || !r.sgp.prep || !r.sport || !sgpUse(r)) continue; if (replaced && r === replaced && +r.at !== dmAt) continue; const k = keyOf(r); if (seen.has(k)) continue; seen.add(k); want.push(r); }
+    want.sort((x, y) => (+(+y.at === dmAt) - +(+x.at === dmAt)) || +y.at - +x.at);
+    const here = sgpSimsKey === cur.key, out = [];
+    for (const r of want.slice(0, 3)) { const k = keyOf(r); if (here && sgpSims.has(k)) { const v = sgpSims.get(k); sgpSims.delete(k); sgpSims.set(k, v); continue; } if (sgpMemo && sgpMemo.key === k) continue; out.push(r); }
+    return out.reverse(); // (the most wanted made last: the last one the kept three let go)
   }
   /** A ref back to its row: T / P (Claude's team pick / prop, 1-based), g (the panel's own), A (its safer line) → [row, isProp, t, alt] or null. */
   function sgpRow(rec, ref) {
@@ -25826,7 +25833,7 @@ Answer with the JSON object described by the response format.`;
     }, 1000) || 0;
   }
   // (1.30: Pause / Resume beside Cancel once the reading is under way — the tray has the same buttons for readings made off screen)
-  const pauseBtn = r => (r && fgRuns.get(r.key)?.run === r ? (r.paused ? '<button class="btn on" data-act="resumeRead" title="Carry on with this reading from where it stopped">Resume</button>' : '<button class="btn" data-act="pauseRead" title="Hold this reading where it is — what is on its way finishes; Resume carries on">Pause</button>') : '');
+  const pauseBtn = r => (r && !r.saved && fgRuns.get(r.key)?.run === r ? (r.paused ? '<button class="btn on" data-act="resumeRead" title="Carry on with this reading from where it stopped">Resume</button>' : '<button class="btn" data-act="pauseRead" title="Hold this reading where it is — what is on its way finishes; Resume carries on">Pause</button>') : '');
   /** 1.34 — an automatic update read over picks already on screen says so quietly (the user: "hidden reading message while its in automatic
    *  and already shows the games picks"): a small "updating" chip beside the game's name, the whole line (its stage, Pause, Cancel) a tap
    *  away (view.workOpen, for this run). Predict / Refresh, a reading with nothing on screen yet, a paused one or one waiting for Real's
@@ -25843,26 +25850,31 @@ Answer with the JSON object described by the response format.`;
    *  with its Live board, combos and tiles, a tenth of a second and more each time on a busy game, measured. While the panel shows the
    *  reading as it was last drawn (workSig: the same game, reading, tab, view, run, pause and bar), only the head's title and the working
    *  line — or the quiet update's light — are put in place; anything else draws the whole panel, as before. What changes nothing but the
-   *  step's words is all that is drawn this way: everything else that moves calls render() itself. */
+   *  step's words is all that is drawn this way: everything else that moves calls render() itself. (Review: the game read again just before
+   *  Claude — run()'s re-read, which draws nothing itself — was drawn by the next step's render: the game's read time and its score, period
+   *  and status are in workSig, so that step draws the whole panel as before; a slide under way waits for its end, as a render does
+   *  (flowUntil); and what a render does after drawing — endWatch, the odd-text check, the watch log's look — is done here too: drawnLook.) */
   let workDrawn = '';
-  const workSig = () => [cur.key, cur.data?.at || 0, view.tab, view.which || '', view.lmode || '', view.workOpen || '', String(view.find || ''), curRun ? `${curRun.my}|${+!!curRun.paused}|${+!!curRun.force}` : '', +!!cur.waitSign, +!!deepNow(), minConf()].join('\u00a6');
+  const workSig = () => [cur.key, cur.data?.at || 0, cur.gameAt || 0, cur.game ? `${cur.game.id}|${+cur.game.awayTeamScore || 0}-${+cur.game.homeTeamScore || 0}|${cur.game.period ?? ''}|${cur.game.status || ''}` : '', view.tab, view.which || '', view.lmode || '', view.workOpen || '', String(view.find || ''), curRun ? `${curRun.my}|${+!!curRun.paused}|${+!!curRun.force}` : '', +!!cur.waitSign, +!!deepNow(), minConf()].join('\u00a6');
   function workPatch() {
     try {
-      if (!ui || !ui.body || !ui.head || cur.phase !== 'busy' || !cur.data || !view.open || !workDrawn || workDrawn !== workSig()) return false;
+      if (!ui || !ui.body || !ui.head || cur.phase !== 'busy' || !cur.data || !view.open || !workDrawn || workDrawn !== workSig() || Date.now() < flowUntil) return false;
       if (view.settings || view.record || view.slip || view.pick || view.multi || view.board || view.diag || phoneHomeNow()) return false;
       const ws = ui.body.querySelectorAll(':scope > .working'), leds = ui.body.querySelectorAll('.led[data-act="workOpen"]');
       if (ws.length + (leds.length ? 1 : 0) !== 1) return false; // (the line or the light — one of them, as predHtml drew it)
       if (ws.length) { const h = workLineHtml(); if (!h) return false; if (ws[0].rpWork !== h) { ws[0].outerHTML = h; const nw = ui.body.querySelector(':scope > .working'); if (nw) nw.rpWork = h; } }
       else { const t = workLedTitle(); for (const l of leds) if (l.getAttribute('title') !== t) l.setAttribute('title', t); }
+      try { endWatch(); } catch { /* only timers, as render's */ }
       ui.head.innerHTML = headHtml();
       if (deepNow()) deepTick();
       etaTick();
+      drawnLook();
       return true;
     } catch { return false; }
   }
   /** A reading's step said: in place where it can be (workPatch), else the whole panel. */
   const workDraw = () => { if (!workPatch()) render(); };
-  const cancelBtn = () => (runMine(curRun) ? pauseBtn(curRun) + '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
+  const cancelBtn = () => (runMine(curRun) && !curRun.saved ? pauseBtn(curRun) + '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
   const pausedTag = () => (runMine(curRun) && curRun.paused ? '<b>Paused</b> · ' : '');
   /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
   const settingsBusyHtml = () => (cur.phase === 'busy' ? `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet</span></span>${cancelBtn()}</div>` : '');
@@ -25954,6 +25966,10 @@ Answer with the JSON object described by the response format.`;
   function renderNow() {
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
+    drawnLook();
+  }
+  /** What the panel shows, looked at once drawn — after a render, and after a reading's step said in place (workPatch, 1.63.16 review). */
+  function drawnLook() {
     try {
       let txt = ui && ui.body ? ui.body.textContent || '' : '';
       try { if (ui.body.querySelectorAll) for (const q of ui.body.querySelectorAll(WL_OUT)) { const s0 = q.textContent || ''; if (s0) txt = txt.split(s0).join(' '); } if (settings.kalshiClock === true) txt = txt.replace(WL_CLK, '–:––'); } /* (1.63.9 review: nor Real's line, your ★ marks or Kalshi's clock — the problem log keeps none of them) */ catch { /* (1.55 review: the chat's quotes are people's words — never "odd text" in the log) */ }
@@ -26478,6 +26494,10 @@ Answer with the JSON object described by the response format.`;
       const lendMoment = fn => { const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds, boxMom: cur.boxMom };
         Object.assign(cur, { boxMom: null, liveBox: data.stats?.playerBoxScores || null, livePeriods: data.stats?.gameBoxScore?.periods || null, liveTeamBox: data.stats?.gameBoxScore?.teamBoxScores || null, liveInjuries: data.stats?.stats?.injuries || null, preds: stillHere() ? cur.preds : predsThen });
         try { return fn(); } finally { Object.assign(cur, keep); } };
+      // (1.63.16 review) a step run in slices reads the game on screen as it stood when the step began, as it did when the step was one
+      //  block — a live check or Real's push landing between its slices is read by the next step (the moment's box is lent above; cur.game,
+      //  which scoreAt's and rowsBehind's checks read, is held here for the step)
+      const gameHold = () => { const g0 = cur.game; return fn => { if (!stillHere() || cur.game === g0) return fn(); const k = cur.game; cur.game = g0; try { return fn(); } finally { if (cur.game === g0) cur.game = k; } }; };
       const support = (t, isProp, alt) => lend(() => supportOf(t, isProp, alt, recNow, gameNow, data.stats?.playerBoxScores));
       const needs = (t, isProp, alt) => lend(() => needsGoal({ ...t, promoted: !!alt }, isProp, recNow, gameNow, data.stats?.playerBoxScores));
       calibrate(res.pred, sport, undefined, support, kind); // (1.28: a band with 15+ graded picks of this kind of reading — pre-game / in-game — uses its own table)
@@ -26491,8 +26511,9 @@ Answer with the JSON object described by the response format.`;
       yield;
       const osOn = kind === 'pre' && !liveG && !INDIVIDUAL.has(sport), osCtx = { sport, names, recNow, gameNow, data, label: data.label, start: game.dateTime };
       let osSt = null;
-      if (osOn) { try { const og = osStartGen(res.pred, osCtx); for (;;) { const r = lendMoment(() => og.next()); if (r.done) { osSt = r.value; break; } yield; } } catch (e) { osSt = null; noteOnce('The off-script shift could not be made', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
+      if (osOn) { try { const og = osStartGen(res.pred, osCtx), hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => og.next())); if (r.done) { osSt = r.value; break; } yield; } } catch (e) { osSt = null; noteOnce('The off-script shift could not be made', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
       yield;
+      const hgA = gameHold(); // (1.63.16 review: the safer lines, props out, props held and the picks carried — one slice in 1.63.15 — read one game)
       fillAlts(res.pred, sport, data.label, T, frac, undefined, names);
       if (sport === 'soccer') soccerAlts(res.pred, T, support, needs, names);
       try { winAlts(res.pred, sport, T, support, needs, names); } catch (e) { noteOnce('The winner\'s safer line could not be made', errLine(e)); } // (1.28: the reading's winner in the red gets a winner-type line at your bar or above)
@@ -26501,10 +26522,10 @@ Answer with the JSON object described by the response format.`;
       //     he ends with, so its chance is the tracker's from there (the report's A. Cisse Points Under 13.5: said 64%, ~92% with him out);
       //     Claude's own number kept as against_own
       yield; // (1.63.16: a place to give the page back — each of these steps reads the picks whole)
-      if (liveG) { try { outProps(res.pred, sport, recNow, gameNow, data.stats, lend); } catch (e) { noteOnce('Props of players out of the game could not be priced', errLine(e)); } }
+      if (liveG) { try { hgA(() => outProps(res.pred, sport, recNow, gameNow, data.stats, lend)); } catch (e) { noteOnce('Props of players out of the game could not be priced', errLine(e)); } }
       // 2a') 1.49 — a yards / points prop far more sure than the score, the clock and what he already has support at this moment is held to
       //      that (the report's Bellinger Receiving Yards Under 23.5: 86% on 23 yards with 31 minutes left, ~52%)
-      if (liveG) { yield; try { liveProps(res.pred, recNow, gameNow, data.stats?.playerBoxScores, lend); } catch (e) { noteOnce('Props could not be held to the live math', errLine(e)); } }
+      if (liveG) { yield; try { hgA(() => liveProps(res.pred, recNow, gameNow, data.stats?.playerBoxScores, lend)); } catch (e) { noteOnce('Props could not be held to the live math', errLine(e)); } }
       // 2b) 1.30 — earlier picks still at the bar keep their own lines; one that has won gets its next line (carryEarlier) — priced by this
       //     reading at its moment, before the last word below caps them like every pick
       let carried = null;
@@ -26532,10 +26553,10 @@ Answer with the JSON object described by the response format.`;
           const al = countsOf(row); if (!al) return null; const sd = teamOf(row, names);
           return teamCount(tb, box, sd ? (sd === 'a' ? now.awayTeamId : now.homeTeamId) : null, al) ?? null; } catch { return null; } };
         try {
-          carried = carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
+          carried = hgA(() => carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
             out: row => playerOut(row.player, sport, data.stats), price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
             anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } },
-            note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) });
+            note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) }));
         } catch (e) { carried = null; noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); }
       }
       yield;
@@ -26565,7 +26586,7 @@ Answer with the JSON object described by the response format.`;
       { const box = data.stats?.playerBoxScores;
         try { const gl = genLinesGen(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), out: name => playerOut(name, sport, data.stats), squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
             at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
-          for (;;) { const r = lendMoment(() => gl.next()); if (r.done) { gen = r.value; break; } yield; } // (1.63.16: in slices — the moment lent to each)
+          const hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => gl.next())); if (r.done) { gen = r.value; break; } yield; } // (1.63.16: in slices — the moment lent to each)
           lendMoment(() => { if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         }); } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } }
       yield;
@@ -26585,7 +26606,7 @@ Answer with the JSON object described by the response format.`;
       //     the combos' legs included). After the panel's own lines: a row left out here is never made again as one of them.
       yield;
       let osOut = null;
-      if (osOn) { try { const og = osFinishGen(res.pred, { ...osCtx, T, st: osSt }); for (;;) { const r = lendMoment(() => og.next()); if (r.done) { osOut = r.value; break; } yield; } } catch (e) { osOut = null; noteOnce('The off-script check could not read the picks', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
+      if (osOn) { try { const og = osFinishGen(res.pred, { ...osCtx, T, st: osSt }), hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => og.next())); if (r.done) { osOut = r.value; break; } yield; } } catch (e) { osOut = null; noteOnce('The off-script check could not read the picks', errLine(e)); } } // (1.63.16: in slices — the moment lent to each)
       // 7b) 1.32 — same-game combos (SGP): the lines the panel shows, combined, priced from this reading's own numbers at its moment
       //     (sgpBuild — one seeded simulation; no request, no Claude call, never in pred). ⚙ "Same-game combos" off, or a one-on-one sport
       //     or golf: none. A combo that can't be made leaves the reading as it is.
@@ -26621,6 +26642,7 @@ Answer with the JSON object described by the response format.`;
       if (o.beforeSave && o.beforeSave(out)) return null; // (1.28: the background's last look — a pre-game reading saved meanwhile stands)
       let slotWas = null; try { slotWas = gv(ck + SLOT_KEYS[kind], null); } catch { slotWas = null; }
       const savedOk = savePred(ck + SLOT_KEYS[kind], out); // (1.28: written, and queued for its review — gradeq)
+      if (savedOk && o.onSaved) { try { o.onSaved(); } catch { /* run() marks it on return */ } } // (1.63.16 review: saved — no Cancel or Pause for what is left)
       if (savedOk && slotWas && slotWas.sgp && +slotWas.at !== +out.at) { try { sgpReplaced(`${target.sport}:${target.id}`, slotWas, out); } catch (e) { noteOnce('Your combos could not go with the new reading', errLine(e)); } } // (1.32 review: your combos of the reading replaced go with this one)
       if (savedOk && out.sgp) { try { sgpPinDemon(`${target.sport}:${target.id}`, out); } catch (e) { noteOnce('The demon combo could not be kept', errLine(e)); } } // (1.45: the game's first demon combo is pinned — never changed after)
       // 1.25: its summary to the user's Edge, when an Edge key is set — on its own turn, never waited on, never in the reading's way.
@@ -26633,7 +26655,7 @@ Answer with the JSON object described by the response format.`;
       //  readings, the demon combo's) — the game on screen, in play: made here in slices and kept where that draw looks for them, the very ones
       //  it would make (each reading's own prep and seed); the draw had made them in one block as the reading landed
       if (savedOk && stillHere() && cur.game && isLive(cur.game) && !playedOut(cur.game)) {
-        let warm = []; try { warm = sgpWarmList([...Object.values(cur.preds || {}), out]); } catch { warm = []; }
+        let warm = []; try { warm = view.open && panelOn() ? sgpWarmList([...Object.values(cur.preds || {}), out], cur.preds?.[kind] || null) : []; } catch { warm = []; } // (review: nothing drawn with the panel folded)
         for (const wr of warm) { try { const sf = sgpSimForGen(wr, true); for (;;) { yield; if (!stillHere()) break; const r = lendMoment(() => sf.next()); if (r.done) break; } } catch { /* the draw makes it */ } }
       }
       return { out, liveG };
@@ -26920,7 +26942,7 @@ Answer with the JSON object described by the response format.`;
       fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
-      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; workDraw(); } } });
+      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onSaved: () => { meRun.saved = true; trayDraw(); if (scr()) workDraw(); }, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; workDraw(); } } });
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
@@ -26995,7 +27017,7 @@ Answer with the JSON object described by the response format.`;
    *  reading cancelled is not started again by itself in this tab for that game and stage until Refresh / Predict. */
   function cancelRead(rr) {
     const r = rr || curRun; // (1.30: rr — a reading in the tray, on screen or not)
-    if (!r || r.ctl.signal.aborted) return;
+    if (!r || r.ctl.signal.aborted || r.saved) return; // (1.63.16 review: saved — its last steps run on; Cancel says nothing of it is saved)
     const shown = runMine(r) && cur.key === r.key;
     if (!rr && (!runMine(r) || cur.phase !== 'busy')) return; // (1.28 final: a reading taken up again is cancelled the same way)
     if (shown) { runToken++; stopGathering(); }
@@ -27020,7 +27042,7 @@ Answer with the JSON object described by the response format.`;
    *  reads it, a pre-game one whose game started meanwhile stops (run()'s pause loop). Half an hour paused and it is cancelled. */
   const PAUSE_MAX = 30 * 60000;
   function pauseRead(r) {
-    if (!r || r.paused || r.ctl.signal.aborted || fgRuns.get(r.key)?.run !== r) return;
+    if (!r || r.paused || r.saved || r.ctl.signal.aborted || fgRuns.get(r.key)?.run !== r) return; // (1.63.16 review: nothing left to wait for once saved)
     r.paused = true; r.pausedAt = Date.now(); r.pauses = (r.pauses || 0) + 1;
     clearTimeout(r.pauseT); r.pauseT = setTimeout(() => { if (r.paused && !r.ctl.signal.aborted) { r.endWhy = 'paused for half an hour — stopped, nothing saved'; cancelRead(r); } }, PAUSE_MAX);
     trayDraw(); if (runMine(r) && cur.key === r.key) render();
