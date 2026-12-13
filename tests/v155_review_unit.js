@@ -100,7 +100,7 @@ const T = 60;
   }
   // 10. the chat's quotes never "odd text"
   {
-    check('10. the chat\'s quotes are marked (cq) and left out of the odd-text check — a comment saying "undefined" never reaches the problem log', /class="why dim cq"/.test(SRC) && /querySelectorAll\('\.cq'\)/.test(SRC));
+    check('10. the chat\'s quotes are marked (cq) and left out of the odd-text check — a comment saying "undefined" never reaches the problem log', /class="why dim cq"/.test(SRC) && (/querySelectorAll\('\.cq'\)/.test(SRC) || (/const WL_OUT = '[^']*\.cq/.test(SRC) && /ui\.body\.querySelectorAll\(WL_OUT\)/.test(SRC)))); // (1.63.9: the scan leaves out WL_OUT — the quotes, Real's line, your ★ marks)
   }
   done();
 })().catch(e => { console.log('WRONG crashed:', e && e.stack || e); bad++; done(); });
