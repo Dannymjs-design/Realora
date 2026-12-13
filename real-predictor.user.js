@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.63.10
+// @version      1.63.11
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -605,6 +605,7 @@
     const plays = Array.isArray(j) ? j : Array.isArray(j?.plays) ? j.plays : null; if (id == null || !plays) return;
     const sp = String(j?.game?.sport || plays[0]?.sport || ''); if (sp && sp !== 'soccer') return;
     const k = String(id), e = feedCards.get(k) || { at: 0, c: new Map() };
+    try { saPlaysSee(k, plays); } catch { /* the added time's own */ } // (1.63.11: goals, substitutions, cards, VAR checks — soccer's added time)
     for (const p of plays) {
       if (!p || p.type !== 'Card' || (p.gameId != null && String(p.gameId) !== k)) continue;
       const per = +p.period || 1, endM = per >= 2 ? 90 : 45; let mm = +p.timeRemainingMinutes; const ss = +p.timeRemainingSeconds || 0;
@@ -660,7 +661,7 @@
       RP[fn] = function () {
         let fid = null; try { if (!ownResp.has(this)) { const u = String(this.url || ''); heardAnswer(u, this.status); const m = fn === 'json' && u.startsWith(API) ? /\/games\/(\d+)\/sport\/soccer\/feed\b|\/livefeed\/all\/feed\b/.exec(u) : null; if (m) fid = m[1] || '*'; } } catch { /* only listening */ }
         const out = f0.apply(this, arguments);
-        if (fid) { try { out.then(j => { try { if (fid !== '*') cardsHeard(fid, j); else for (const gid of new Set((j?.plays || []).filter(x => x?.type === 'Card' && x.sport === 'soccer').map(x => x.gameId))) cardsHeard(gid, (j.plays || []).filter(x => x?.gameId === gid)); } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.63.5: soccer's card plays from the feeds Real's page reads itself)
+        if (fid) { try { out.then(j => { try { if (fid !== '*') cardsHeard(fid, j); else for (const gid of new Set((j?.plays || []).filter(x => x?.type === 'Card' && x.sport === 'soccer').map(x => x.gameId))) cardsHeard(gid, (j.plays || []).filter(x => x?.gameId === gid)); if (fid === '*') for (const gid of new Set((j?.plays || []).filter(x => /^(Goal|Substitution|VAR)$/.test(String(x?.type || '')) && x.sport === 'soccer').map(x => x.gameId))) saPlaysSee(gid, (j.plays || []).filter(x => x?.gameId === gid)); /* (1.63.11: soccer's added time — the card entries stay the card games') */ } catch { /* only listening */ } }, () => {}); } catch { /* only listening */ } } // (1.63.5: soccer's card plays from the feeds Real's page reads itself)
         return out;
       };
     }
@@ -9206,8 +9207,172 @@ Answer with the JSON object described by the response format.`;
     if (i === 0 && socBreak(game)) return 45; // (the break: the 1st half is over)
     let m = mm + ss / 60; if (i === 1 && m < 45) m += 45;
     const add = mm >= endM ? Math.min(30, ss) : null; // (added time: the minute stands at 45 / 90, 'seconds' is the added minute)
-    const half = add != null ? Math.max(SOC_LAST, SOC_ADD[i] - add) : Math.max(0, endM - m) + SOC_ADD[i] * Math.max(0, Math.min(1, (m - (endM - SOC_FADE[i])) / SOC_FADE[i]));
+    const A = socAddOf(game, i, m); // (1.63.11: this half's added time as estimated from what has stopped play in it — SOC_ADD when nothing is known)
+    const half = add != null ? Math.max(SOC_LAST, A - add) : Math.max(0, endM - m) + A * Math.max(0, Math.min(1, (m - (endM - SOC_FADE[i])) / SOC_FADE[i]));
     return (i === 0 ? 45 : 0) + Math.max(add != null ? SOC_LAST : 0, half);
+  }
+  /* 1.63.11 — soccer's added time estimated, not a fixed 2 / 4 (the user, Dec 13 2026: "do u think it can project extra minutes for soccer
+   * or anything else with extra minutes based off what makes a soccer match go extra minutes?" — "Yes build the soccer added-time estimates
+   * … i kinda want the estimates be used in the actual time left and live projection"). The referee adds the time play stood still: goals
+   * and their celebrations, substitutions, injuries, cards, VAR checks. Each half's added time is SOC_ADD (an average half's) moved by how
+   * far that half's stoppages run from an average half's: what has happened in it so far (seen) plus an average half's rate for the
+   * regulation minutes it still has (SA_AVG), each kind at its minutes a stop (SA_W) — at kick-off it is SOC_ADD; a kind with nothing to
+   * count it from (no box, no feed heard) is taken as average. Then the league's own measure (saFactor): each half the game on screen
+   * is watched to its end, the added minute Real's own clock last showed (45:04 → the 4th — never an outside scoreboard's, never Kalshi's)
+   * against what this said at the end of regulation, kept per competition (`socadd` in storage: sums only, no game, no team) and shrunk
+   * to 1 until there are a few. It feeds socLeft, so the time left, every live chance and the "on track for" number use it — and, as the
+   * fixed SOC_ADD did since 1.63.1, whatever counts soccer's time left in a half's last minutes (fracLeft: an in-game reading's moment
+   * and its projection, the share of the game a reading is saved with). Its counts and the league's measure themselves go nowhere: not to
+   * Claude, the review, the learners, Edge or the problem log.
+   *  Counted, by half: goals (Real's score — the 1st half's from its period row or the score seen at the break — and the feed's goal plays),
+   *  substitution stops (each side's changes at one minute are one stop; the break's are none — the box's sub-on minutes and the feed's
+   *  plays), cards (the box's yellows and reds, the 2nd half's past the count seen in the 1st, and the feed's card plays; a red is a longer
+   *  stop), VAR checks (the feed's plays), injuries (Real's in-game list, each by the half it was first seen in). */
+  const SA_W = { g: 0.75, s: 0.4, c: 0.35, r: 1, v: 1.25, i: 1 }; // minutes of added time a stop of each kind
+  const SA_AVG = [{ g: 1.2, s: 0.15, c: 0.9, r: 0.05, v: 0.15, i: 0.5 }, { g: 1.5, s: 4.5, c: 1.6, r: 0.1, v: 0.2, i: 0.5 }]; // an average half's stops of each kind
+  const SA_LO = [0.5, 1], SA_HI = [10, 16], SA_KEY = 'socadd', SA_K = 6, SA_GAP = 95000, SA_TTL = 5000, SA_GAMES = 30, SA_SEEN = 200;
+  const saEv = new Map(); // game id → { pl: Map(play key → { h, k }), heard, inj: Map(player → half), s1: { sc, yc, rc } (the last count seen in the 1st half) }
+  const saMem = new Map(); // (gid|half|minute → { at, v }) — socLeft runs every frame
+  const saEvOf = gid => { const k = String(gid); let e = saEv.get(k); if (!e) { e = { pl: new Map(), heard: 0, inj: new Map(), s1: null }; saEv.set(k, e); const here = (() => { try { return String(cur.watch?.id ?? cur.gameId ?? ''); } catch { return ''; } })(); while (saEv.size > SA_GAMES) { const old = [...saEv.keys()].find(x => x !== here && x !== k); if (old == null) break; saEv.delete(old); } } return e; };
+  /** The half a minute as Real writes it belongs to ("45'+2" → 1, "67'" → 2); null for none. */
+  const saHalfOf = v => { const m = /(\d+)\s*'?\s*(\+\s*\d+)?/.exec(String(v ?? '')); if (!m) return null; return +m[1] <= 45 ? 1 : 2; };
+  /** The feed's plays heard (cardsHeard's own hearing): goals, substitutions, cards, VAR checks — the half and the kind, nothing else. */
+  function saPlaysSee(id, plays) {
+    if (id == null || !Array.isArray(plays)) return; const e = saEvOf(id); e.heard = Date.now();
+    for (const p of plays) {
+      if (!p || (p.gameId != null && String(p.gameId) !== String(id))) continue;
+      const t = p.type, k = t === 'Goal' ? 'g' : t === 'Substitution' ? 's' : t === 'VAR' ? 'v' : t === 'Card' ? (/red/i.test(`${p.label || ''} ${p.description || ''} ${p.detail || ''}`) ? 'r' : 'c') : null; if (!k) continue;
+      const h = +p.period || 1; if (h > 2) continue;
+      let mm = +p.timeRemainingMinutes; if (!Number.isFinite(mm)) continue; if (h === 2 && mm < 45) mm += 45;
+      if (k === 's' && h === 2 && mm <= 46) continue; // (the break's changes: no stop in play)
+      e.pl.set(k === 's' ? `s|${h}|${p.teamId ?? ''}|${Math.floor(mm)}` : String(p.id ?? `${k}|${h}|${mm}|${p.timeRemainingSeconds ?? ''}|${p.teamId ?? ''}`), { h, k });
+    }
+    saMem.clear(); // (what was heard counts at once — never after the estimate's few seconds of memory)
+  }
+  /** This half's stops as known → { g, s, c, r, v, i } (null: nothing to count that kind from). */
+  function saCounts(game, i) {
+    const gid = String(game.id), e = saEv.get(gid) || null, h = i + 1, onScreen = (() => { try { return String(cur.game?.id) === gid && cur.sport === 'soccer'; } catch { return false; } })();
+    // (the feed lists its latest plays only: what it names is a floor, never "none" — a kind it has none of is counted from elsewhere, else as average)
+    const heardN = k => { if (!e || !e.heard) return null; let n = 0; for (const x of e.pl.values()) if (x.h === h && x.k === k) n++; return n > 0 ? n : null; };
+    const out = { g: null, s: null, c: null, r: null, v: heardN('v'), i: null };
+    // goals — the score, the 1st half's from its period row or the score seen in it
+    const tot = (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0);
+    if (i === 0) out.g = tot;
+    else {
+      let h1 = null;
+      if (onScreen && Array.isArray(cur.livePeriods)) { const s1 = partsScore(cur.livePeriods, 1, 'soccer'); if (s1) h1 = (+s1[0] || 0) + (+s1[1] || 0); } // (review: Real's period rows — awayTeamScore / homeTeamScore, as partsScore reads them)
+      if (h1 == null && e && e.s1) h1 = e.s1.sc;
+      if (h1 != null) out.g = Math.max(0, tot - h1);
+    }
+    const hg = heardN('g'); if (hg != null) out.g = Math.max(out.g ?? 0, hg);
+    // substitution stops and cards — the box of the game on screen
+    if (onScreen && Array.isArray(cur.liveTeamBox) && cur.liveTeamBox.some(t => t && (t.lineup || t.bench || t.subMinutes))) {
+      const stops = new Set();
+      for (const t of cur.liveTeamBox) {
+        if (!t) continue; const tid = t.teamId ?? t.id ?? '';
+        const mins = [...Object.values(t.subMinutes || {}).map(x => x?.subOnMinute ?? x?.subOffMinute), ...(t.bench || []).map(b => b?.subOnMinute)];
+        for (const v of mins) { const hv = saHalfOf(v), mv = minOf(v); if (hv !== h || mv == null || (hv === 2 && mv <= 46) || (hv === 1 && /^\s*45\s*'?\s*$/.test(String(v)))) continue; stops.add(`${tid}|${mv}`); }
+      }
+      out.s = stops.size;
+    }
+    const hs = heardN('s'); if (hs != null) out.s = Math.max(out.s ?? 0, hs);
+    if (onScreen && Array.isArray(cur.liveBox) && cur.liveBox.length) {
+      let yc = 0, rc = 0; for (const b of cur.liveBox) { const sm = statMap(b?.statValues); yc += firstNum(sm.yellow) || 0; rc += firstNum(sm.red) || 0; }
+      if (i === 0) { out.c = yc; out.r = rc; } else if (e && e.s1 && e.s1.yc != null) { out.c = Math.max(0, yc - e.s1.yc); out.r = Math.max(0, rc - (+e.s1.rc || 0)); } // (review: a 1st-half count only from a box seen in it)
+    }
+    const hc = heardN('c'), hr = heardN('r'); if (hc != null) out.c = Math.max(out.c ?? 0, hc); if (hr != null) out.r = Math.max(out.r ?? 0, hr);
+    if (onScreen && Array.isArray(cur.liveInjuries)) { // (review: Real's entries are { player, status, boxScoreLabel, timeline } — the half from the timeline's first time when it says one, else the half first seen in)
+      const ee = e || saEvOf(gid); let n = 0;
+      for (const x of cur.liveInjuries) {
+        const pl = x?.player || {}, k = String(pl.id ?? x?.playerId ?? x?.id ?? (pl.displayName || `${pl.firstName || ''} ${pl.lastName || ''}`.trim()) ?? ''); if (!k) continue;
+        if (!ee.inj.has(k)) { const t0 = Array.isArray(x.timeline) && x.timeline.length ? x.timeline[0]?.time : null, h0 = t0 != null && /\d/.test(String(t0)) ? saHalfOf(t0) : null; ee.inj.set(k, h0 || h); }
+        if (ee.inj.get(k) === h) n++;
+      }
+      out.i = n;
+    }
+    return out;
+  }
+  /** The 1st half's counts as they stood when last seen in it (the 2nd half's are what has come since). */
+  function saSnap(game) {
+    try {
+      if (game?.id == null || +game.period !== 1) return;
+      const gid = String(game.id), onScreen = String(cur.game?.id) === gid && cur.sport === 'soccer', e = saEvOf(gid);
+      let yc = e.s1 ? e.s1.yc : null, rc = e.s1 ? e.s1.rc : null; // (review: no box seen — no count, never 0: the 2nd half would take every 1st-half card)
+      if (onScreen && Array.isArray(cur.liveBox) && cur.liveBox.length) { yc = 0; rc = 0; for (const b of cur.liveBox) { const sm = statMap(b?.statValues); yc += firstNum(sm.yellow) || 0; rc += firstNum(sm.red) || 0; } }
+      e.s1 = { sc: (+game.awayTeamScore || 0) + (+game.homeTeamScore || 0), yc, rc };
+    } catch { /* the 2nd half's count goes on without it */ }
+  }
+  /** This half's added time before the league's measure (minutes): SOC_ADD moved by the stops. m: the minute (counting up). */
+  function socAddBase(game, i, m) {
+    const endM = i ? 90 : 45, rest = Math.max(0, Math.min(1, (endM - m) / 45)), C = saCounts(game, i), A = SA_AVG[i];
+    let v = SOC_ADD[i];
+    for (const k of Object.keys(SA_W)) { const seen = C[k]; if (seen == null) continue; v += SA_W[k] * (seen + A[k] * rest - A[k]); }
+    return Math.max(SA_LO[i], Math.min(SA_HI[i], v));
+  }
+  /** → minutes of added time for half i of this game (SOC_ADD when it is no game we know). */
+  function socAddOf(game, i, m) {
+    try {
+      let g = game; if (g?.id == null) { if (cur.sport !== 'soccer' || !cur.game || cur.game.id == null) return SOC_ADD[i]; g = { ...cur.game, period: game.period, timeRemainingMinutes: game.timeRemainingMinutes, timeRemainingSeconds: game.timeRemainingSeconds }; }
+      if (!Number.isFinite(m)) { m = (+g.timeRemainingMinutes || 0) + (+g.timeRemainingSeconds || 0) / 60; if (i === 1 && m < 45) m += 45; }
+      const key = `${g.id}|${i}|${Math.floor(m)}|${(+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)}`, now = Date.now(), c = saMem.get(key);
+      if (c && now - c.at < SA_TTL) return c.v;
+      if (+g.period === 1) saSnap(g);
+      const v = Math.max(SA_LO[i], Math.min(SA_HI[i], socAddBase(g, i, m) * saFactor(g.conference)));
+      saMem.set(key, { at: now, v }); if (saMem.size > 400) saMem.clear();
+      return v;
+    } catch { return SOC_ADD[i]; }
+  }
+  // ---- the league's measure: Real's own clock at each half's end, against what this said at the end of regulation
+  let saStore = null;
+  const saLoad = () => { if (!saStore) { let v = null; try { v = gv(SA_KEY, null); } catch { v = null; } saStore = v && typeof v === 'object' && v.v === 1 ? v : { v: 1, all: [0, 0, 0], lg: {}, seen: [] }; } return saStore; };
+  /** The measure for a competition: its own (added time played ÷ what this said), shrunk to every league's, which is shrunk to 1. */
+  function saFactor(lg) {
+    try {
+      const S = saLoad(), cl = x => Math.max(0.5, Math.min(2.5, x)), r = q => (q && +q[1] > 0 ? +q[0] / +q[1] : 1), w = q => (q ? +q[2] / (+q[2] + SA_K) : 0);
+      const fa = cl(1 + w(S.all) * (r(S.all) - 1)), L = lg ? S.lg[String(lg)] : null;
+      return cl(fa * (1 + w(L) * (r(L) / fa - 1)));
+    } catch { return 1; }
+  }
+  const saWatch = new Map(); // game id → { i, mx (the added minute last shown), at (when), est (this half's base estimate at the end of regulation), lg }
+  /** A sighting of the game on screen from Real (noteObs: Real's store or a read — never an outside clock): in added time the minute it
+   *  shows is kept; the half's end seen within SA_GAP of the last added minute seen is one measure for the competition. */
+  function saObs(g, at) {
+    try {
+      if (cur.sport !== 'soccer' || !g || g.id == null || !at) return;
+      const gid = String(g.id), per = +g.period || 1, mm = +g.timeRemainingMinutes || 0, ss = +g.timeRemainingSeconds || 0, w = saWatch.get(gid);
+      const ended1 = per >= 2 || socBreak(g), ended2 = playedOut(g);
+      if (w && ((w.i === 0 && ended1) || (w.i === 1 && ended2))) {
+        saWatch.delete(gid);
+        const act = w.mx + 0.5; // (review: one odd half — a 30-minute stoppage, a clock stuck at 45:30 — never moves every league's measure: a measure inside the bounds and a third to three times what was said)
+        if (at - w.at <= SA_GAP && w.est > 0 && w.box && act <= SA_HI[w.i] && act / w.est >= 1 / 3 && act / w.est <= 3) saLearn(gid, w.i, act, w.est, w.lg);
+        return;
+      }
+      if (per > 2 || (per === 1 && socBreak(g)) || ended2) return;
+      const i = per >= 2 ? 1 : 0, endM = i ? 90 : 45;
+      if (mm >= endM) { // (added time: Real's 'seconds' is the added minute)
+        const x = w && w.i === i ? w : { i, mx: 0, at: 0, est: socAddBase(g, i, endM), lg: g.conference || '', box: +cur.boxAt > 0 && String(cur.game?.id) === gid }; // (box: what was said had the box to count from — not the bare average of a reload in added time)
+        x.mx = Math.max(x.mx, Math.min(30, ss)); x.at = Math.max(x.at, at); saWatch.set(gid, x); // (review: a read asked before a newer push never moves it back)
+      }
+    } catch { /* a measure missed */ }
+  }
+  function saLearn(gid, i, act, est, lg) {
+    const S = saLoad(); let T = null; try { T = gv(SA_KEY, null); } catch { T = null; }
+    if (T && typeof T === 'object' && T.v === 1) { saStore = T; } // (another tab's measures first)
+    const S2 = saStore || S, id = `${gid}|${i}`; if (S2.seen.includes(id)) return; // (each half once, whichever tab saw it)
+    const add = q => { const z = Array.isArray(q) ? q : [0, 0, 0]; return [+z[0] + act, +z[1] + est, +z[2] + 1]; };
+    S2.all = add(S2.all); if (lg) S2.lg[String(lg)] = add(S2.lg[String(lg)]);
+    S2.seen.push(id); if (S2.seen.length > SA_SEEN) S2.seen.splice(0, S2.seen.length - SA_SEEN);
+    try { gs(SA_KEY, S2); } catch { /* kept in this tab */ } saMem.clear();
+  }
+  /** "about 5' added" — the half's added time as the tiles count it, once its last minutes are on (SOC_FADE) or in it; '' otherwise. */
+  function socAddTxt(g) {
+    try {
+      if (!g || cur.sport !== 'soccer' || !isLive(g) || playedOut(g)) return '';
+      const per = +g.period || 1; if (per > 2 || (per === 1 && socBreak(g))) return '';
+      const i = per >= 2 ? 1 : 0, endM = i ? 90 : 45, mm = +g.timeRemainingMinutes || 0; let m = mm + (+g.timeRemainingSeconds || 0) / 60; if (i === 1 && m < 45) m += 45;
+      if (mm < endM && m < endM - SOC_FADE[i]) return '';
+      return `about ${Math.max(1, Math.round(socAddOf(g, i, mm >= endM ? endM : m)))}' added`;
+    } catch { return ''; }
   }
   /** The spread of final scores, learned from your graded games (blended with the sport's usual spread until there are plenty).
    *  In-game errors are stored scaled to a full game, then scaled back down by how much of the game is left. */
@@ -17539,6 +17704,7 @@ Answer with the JSON object described by the response format.`;
    * Real's clock is well behind it — a correction), so the time left and the projections move smoothly. */
   const RUN_SHARE = { nba: 0.45, wnba: 0.47, ncaam: 0.5, ncaaw: 0.5, nhl: 0.5, nfl: 0.33, ncaaf: 0.35 };
   function noteObs(g, at, src) {
+    if (cur.sport === 'soccer') { saObs(g, at); if (+g?.period === 1) saSnap(g); } // (1.63.11: Real's own sightings — the added time's measure and the 1st half's count)
     const key = cur.key, left = periodLeft(g, cur.sport);
     if (!key || left == null || !at) return;
     const last = clockObs[clockObs.length - 1];
@@ -22017,7 +22183,8 @@ Answer with the JSON object described by the response format.`;
   const ladClock = (n, on = null) => { const tot = Number.isFinite(+n.tot) && +n.tot > 0 ? Math.max(+n.tot, +n.secs) : null, tc = tot ? tlCls(n.secs, tot) : '', o = ladOk(on) ? on : null;
     return `<span class="lt" data-s="${n.secs}" data-h="${o ? +o.have : 0}" data-m="${o ? +o.more : 0}" data-k="${o ? esc(o.kind || 'count') : 'count'}" data-w="${o ? esc(o.who || '') : ''}" data-t="${n.ticks ? 1 : 0}" data-cw="1"${tot ? ` data-o="${tot}"` : ''}><span class="lc${tc ? ` ${tc}` : ''}">${clockWhole(n.secs)}</span>${o ? ` left · on track for <b class="lp">${esc(ladOnTrack(o))}</b>` : ''}</span>${o ? '' : ' left'}`; };
   /** The time left as a tile's head says it: " · 5:12 left · on track for 104.3" (the ticking clock), " · top 7th · on track for 9.0" (no clock). */
-  const ladLeft = (n, on = null) => (n.secs != null && Number.isFinite(+n.secs) ? ` · ${ladClock(n, on)}` : n.leftTxt ? ` · ${esc(n.leftTxt)}${ladOk(on) ? ` · on track for <b>${esc(ladOnTrack(on))}</b>` : ''}` : '');
+  const ladLeft = (n, on = null) => { const at = (() => { try { return socAddTxt(cur.game); } catch { return ''; } })(); // (1.63.11: soccer's added time as counted in the time left)
+    return `${n.secs != null && Number.isFinite(+n.secs) ? ` · ${ladClock(n, on)}` : n.leftTxt ? ` · ${esc(n.leftTxt)}${ladOk(on) ? ` · on track for <b>${esc(ladOnTrack(on))}</b>` : ''}` : ''}${at ? ` <span class="dim small">· ${esc(at)}</span>` : ''}`; };
   /** "1 in 3½" — a chance under a half as one in so many (to the half). */
   const ladOneIn = p => { if (!(p > 0.02 && p < 0.4)) return ''; const x = Math.round(2 / p) / 2; return `about 1 in ${Math.floor(x)}${x % 1 ? '½' : ''}`; };
   /** "10:00 3rd period", "70'" — where the game was (a mark's moment). */

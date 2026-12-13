@@ -144,6 +144,7 @@ Checked on live game and play pages as a signed-out visitor (Dec 2026), recordin
   not offered as tables; all are now built from the play-by-play.
 - **College baseball pitch tracking** — the college feed has no pitcher hand, batter side or pitch data.
 - **Travel distance, time zones** — not offered; TRAVEL & SCHEDULE SQUEEZE uses home / away runs and days between games.
+- **Soccer's announced added time** (the fourth official's board) — not confirmed in any field seen. In added time Real's clock stands at 45 / 90 and its `timeRemainingSeconds` is the added minute (45:04 — the 4th); 1.63.11 estimates each half's added time from its goals, substitutions, cards, VAR checks and injuries, and measures it against that minute at each half's end (`sa*`).
 
 ## 4. Field reference for the play-by-play (All-plays feed)
 
