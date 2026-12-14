@@ -218,7 +218,7 @@ const cl = p => Math.min(0.995, Math.max(0.005, p));
       // (the review: the live check's own gate let nothing by with the switch off — a live game opened with no reading got none from it)
       const Z = mk(false); delete Z.st['pred:nba:702'];
       await Z.S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); Object.assign(Z.S.cur, { key: 'nba:702', gameId: 702, sport: 'nba', watch: { id: 702, sport: 'nba' }, preds: { pre: null, live: null, half: null, live2: null }, phase: 'ready' });
-      await Z.S.liveCheck(); for (let i = 0; i < 200 && Z.C.claude < 2; i++) await new Promise(r => setTimeout(r, 10)); await new Promise(r => setTimeout(r, 30));
+      await Z.S.liveCheck(); for (let i = 0; i < 200 && Z.C.claude < 2; i++) await new Promise(r => setTimeout(r, 10)); for (let i = 0; i < 300 && !(Z.st['pred:nba:702:half'] || Z.st['pred:nba:702:live']); i++) await new Promise(r => setTimeout(r, 10)); // (1.63.16: the steps after Claude give the page its turns — waited for the save itself, not a fixed 30 ms)
       check('off: the live check still starts a live game\'s first reading when it has none (its own gate asks for a reading as run() does)', Z.C.claude === 2 && !!(Z.st['pred:nba:702:half'] || Z.st['pred:nba:702:live']), Z.C.claude);
       const Y = mk(false); await Y.open(); Y.S.cur.phase = 'done'; Y.S.cur.data = Y.S.cur.preds.pre;
       await Y.S.liveCheck(); await new Promise(r => setTimeout(r, 120));

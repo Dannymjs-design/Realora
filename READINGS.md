@@ -1,4 +1,4 @@
-# Readings and where each one is used — Real Predictor 1.63.15
+# Readings and where each one is used — Real Predictor 1.63.16
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
