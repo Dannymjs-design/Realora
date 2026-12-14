@@ -24208,14 +24208,17 @@ Answer with the JSON object described by the response format.`;
   }
   /** (1.63.16) The readings whose combos' simulations the first draw of a new reading reads for their chances now (sgpNow → sgpSimFor: the
    *  game's readings and the demon combo's — the pinned one first, then the newest), not kept yet: at most as many as are kept (3).
-   *  (Review: none with ⚙'s combos off or a one-on-one sport — sgpUse —, none for the reading the new one replaces unless its demon is the
-   *  pinned one, none the memo holds; the wanted ones kept already are put last in line to be let go, so the ones made now let others go.) */
+   *  (Review: none with ⚙'s combos off or a one-on-one sport — sgpUse —, never the reading the new one replaces — its combos and a demon
+   *  pinned on it go to a frozen copy with no simulation (sgpReplaced) —, and the wanted ones kept already put last in line to be let go,
+   *  so the ones made now let others go. Second review: the one the memo holds is put with the kept ones — the memo is one reading, and the
+   *  draw's next reading lets it go.) */
   function sgpWarmList(recs, replaced = null) {
     const dmAt = (() => { try { return +(sgpLoad()?.dm?.at) || 0; } catch { return 0; } })(), seen = new Set(), want = [], keyOf = r => `${r.sport}|${r.at}|${r.label || ''}`;
-    for (const r of recs) { if (!r || !r.sgp || !r.sgp.prep || !r.sport || !sgpUse(r)) continue; if (replaced && r === replaced && +r.at !== dmAt) continue; const k = keyOf(r); if (seen.has(k)) continue; seen.add(k); want.push(r); }
+    for (const r of recs) { if (!r || !r.sgp || !r.sgp.prep || !r.sport || !sgpUse(r)) continue; if (replaced && r === replaced) continue; const k = keyOf(r); if (seen.has(k)) continue; seen.add(k); want.push(r); }
     want.sort((x, y) => (+(+y.at === dmAt) - +(+x.at === dmAt)) || +y.at - +x.at);
-    const here = sgpSimsKey === cur.key, out = [];
-    for (const r of want.slice(0, 3)) { const k = keyOf(r); if (here && sgpSims.has(k)) { const v = sgpSims.get(k); sgpSims.delete(k); sgpSims.set(k, v); continue; } if (sgpMemo && sgpMemo.key === k) continue; out.push(r); }
+    if (sgpSimsKey !== cur.key) { sgpSims.clear(); sgpSimsKey = cur.key; } // (as sgpSimForGen would: this game's)
+    const out = [];
+    for (const r of want.slice(0, 3)) { const k = keyOf(r), v = sgpSims.has(k) ? sgpSims.get(k) : sgpMemo && sgpMemo.key === k ? sgpMemo.sim : null; if (v) { sgpSims.delete(k); sgpSims.set(k, v); if (sgpSims.size > 3) sgpSims.delete(sgpSims.keys().next().value); continue; } out.push(r); }
     return out.reverse(); // (the most wanted made last: the last one the kept three let go)
   }
   /** A ref back to its row: T / P (Claude's team pick / prop, 1-based), g (the panel's own), A (its safer line) → [row, isProp, t, alt] or null. */
@@ -25851,11 +25854,12 @@ Answer with the JSON object described by the response format.`;
    *  reading as it was last drawn (workSig: the same game, reading, tab, view, run, pause and bar), only the head's title and the working
    *  line — or the quiet update's light — are put in place; anything else draws the whole panel, as before. What changes nothing but the
    *  step's words is all that is drawn this way: everything else that moves calls render() itself. (Review: the game read again just before
-   *  Claude — run()'s re-read, which draws nothing itself — was drawn by the next step's render: the game's read time and its score, period
-   *  and status are in workSig, so that step draws the whole panel as before; a slide under way waits for its end, as a render does
+   *  Claude — run()'s re-read, which draws nothing itself — was drawn by the next step's render: the re-read lets go of what was drawn
+   *  (workDrawn), so that step draws the whole panel as before, and a score, period or status since the draw does the same (workSig) — never
+   *  the game's read time alone: Real's store sends its clock every second, and the clock ticks on its own (second review); a slide under way waits for its end, as a render does
    *  (flowUntil); and what a render does after drawing — endWatch, the odd-text check, the watch log's look — is done here too: drawnLook.) */
   let workDrawn = '';
-  const workSig = () => [cur.key, cur.data?.at || 0, cur.gameAt || 0, cur.game ? `${cur.game.id}|${+cur.game.awayTeamScore || 0}-${+cur.game.homeTeamScore || 0}|${cur.game.period ?? ''}|${cur.game.status || ''}` : '', view.tab, view.which || '', view.lmode || '', view.workOpen || '', String(view.find || ''), curRun ? `${curRun.my}|${+!!curRun.paused}|${+!!curRun.force}` : '', +!!cur.waitSign, +!!deepNow(), minConf()].join('\u00a6');
+  const workSig = () => [cur.key, cur.data?.at || 0, cur.game ? `${cur.game.id}|${+cur.game.awayTeamScore || 0}-${+cur.game.homeTeamScore || 0}|${cur.game.period ?? ''}|${cur.game.status || ''}` : '', view.tab, view.which || '', view.lmode || '', view.workOpen || '', String(view.find || ''), curRun ? `${curRun.my}|${+!!curRun.paused}|${+!!curRun.force}` : '', +!!cur.waitSign, +!!deepNow(), minConf()].join('\u00a6');
   function workPatch() {
     try {
       if (!ui || !ui.body || !ui.head || cur.phase !== 'busy' || !cur.data || !view.open || !workDrawn || workDrawn !== workSig() || Date.now() < flowUntil) return false;
@@ -25875,7 +25879,7 @@ Answer with the JSON object described by the response format.`;
   /** A reading's step said: in place where it can be (workPatch), else the whole panel. */
   const workDraw = () => { if (!workPatch()) render(); };
   const cancelBtn = () => (runMine(curRun) && !curRun.saved ? pauseBtn(curRun) + '<button class="btn" data-act="cancelRead" title="Stop this reading — nothing of it is saved">Cancel</button>' : '');
-  const pausedTag = () => (runMine(curRun) && curRun.paused ? '<b>Paused</b> · ' : '');
+  const pausedTag = () => (runMine(curRun) && curRun.paused && !curRun.saved ? '<b>Paused</b> · ' : ''); // (1.63.16 second review: saved — nothing is held back, no Resume)
   /** (1.28) ⚙'s working line while a reading is made: its step, that it carries on, and Cancel. */
   const settingsBusyHtml = () => (cur.phase === 'busy' ? `<div class="working"><i></i><span>${esc(stepTxt() || 'Working')}… <span class="dim">the reading carries on while you're here — a new key or model is used for its Claude steps that haven't started yet</span></span>${cancelBtn()}</div>` : '');
   const usd = v => `$${(+v || 0).toFixed(2)}`;
@@ -26497,7 +26501,8 @@ Answer with the JSON object described by the response format.`;
       // (1.63.16 review) a step run in slices reads the game on screen as it stood when the step began, as it did when the step was one
       //  block — a live check or Real's push landing between its slices is read by the next step (the moment's box is lent above; cur.game,
       //  which scoreAt's and rowsBehind's checks read, is held here for the step)
-      const gameHold = () => { const g0 = cur.game; return fn => { if (!stillHere() || cur.game === g0) return fn(); const k = cur.game; cur.game = g0; try { return fn(); } finally { if (cur.game === g0) cur.game = k; } }; };
+      const gameHold = () => { const g0 = cur.game, here0 = stillHere(); return fn => { if (!here0 || !stillHere() || cur.game === g0) return fn(); // (second review: a step begun on another game holds none)
+         const k = cur.game; cur.game = g0; try { return fn(); } finally { if (cur.game === g0) cur.game = k; } }; };
       const support = (t, isProp, alt) => lend(() => supportOf(t, isProp, alt, recNow, gameNow, data.stats?.playerBoxScores));
       const needs = (t, isProp, alt) => lend(() => needsGoal({ ...t, promoted: !!alt }, isProp, recNow, gameNow, data.stats?.playerBoxScores));
       calibrate(res.pred, sport, undefined, support, kind); // (1.28: a band with 15+ graded picks of this kind of reading — pre-game / in-game — uses its own table)
@@ -26656,7 +26661,7 @@ Answer with the JSON object described by the response format.`;
       //  it would make (each reading's own prep and seed); the draw had made them in one block as the reading landed
       if (savedOk && stillHere() && cur.game && isLive(cur.game) && !playedOut(cur.game)) {
         let warm = []; try { warm = view.open && panelOn() ? sgpWarmList([...Object.values(cur.preds || {}), out], cur.preds?.[kind] || null) : []; } catch { warm = []; } // (review: nothing drawn with the panel folded)
-        for (const wr of warm) { try { const sf = sgpSimForGen(wr, true); for (;;) { yield; if (!stillHere()) break; const r = lendMoment(() => sf.next()); if (r.done) break; } } catch { /* the draw makes it */ } }
+        for (const wr of warm) { try { const sf = sgpSimForGen(wr, true); for (;;) { yield; if (!stillHere() || (signal && signal.aborted)) break; const r = lendMoment(() => sf.next()); if (r.done) break; } } catch { /* the draw makes it */ } }
       }
       return { out, liveG };
     });
@@ -26899,7 +26904,7 @@ Answer with the JSON object described by the response format.`;
             // (1.29) the panel's own score follows this read when it is newer than the tab's (the live check's read a minute ago, or the one run()
             // began with): the score the working line names is the score Claude reads, and the panel shows it at once — only with its own box, as
             // Claude takes it (review: a /light whose box didn't come back in the 8 s put a score on the LIVE line that Claude wasn't reading)
-            if (cur.key === myKey && !(+cur.gameAt > +askT[0])) { const w2 = cur.game; cur.game = g2; cur.gameAt = askT[0]; settleOpen(myKey, g2); rsRead(w2, g2); }
+            if (cur.key === myKey && !(+cur.gameAt > +askT[0])) { const w2 = cur.game; cur.game = g2; cur.gameAt = askT[0]; settleOpen(myKey, g2); rsRead(w2, g2); workDrawn = ''; } // (1.63.16 review: the next step draws the whole panel — the score Claude reads on it at once)
             data.game = g2; data.stats = s2; if (Array.isArray(p2?.plays)) data.plays = p2;
             if (data.flow) data.flow = { ...data.flow, now: (m2 && flowSummary(m2, target.sport)) || periodSummary(s2, g2, target.sport) || flowFresh(data.flow.now, g2, target.sport) };
             if (st2 && f2) { let pn = null; try { pn = pbpSummary(f2, target.sport); } catch { /* keep the one gathered */ } if (pn) data.extra = { ...data.extra, pbpNow: pn }; }
@@ -26942,7 +26947,7 @@ Answer with the JSON object described by the response format.`;
       fgRuns.set(myKey, { run: meRun, stages: stNow }); // (1.28 final: coming back to this game follows this reading)
       // (a streamed answer's size so far, where Tampermonkey hands it over as it comes — only the stage line uses it; deepTick patches it in)
       const onProgress = stNow ? (k, r) => { const n = r && typeof r.responseText === 'string' ? r.responseText.length : +(r && r.loaded) || 0; if (n > 0) stNow.got = { k, kb: Math.max(1, Math.round(n / 1024)) }; } : undefined;
-      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onSaved: () => { meRun.saved = true; trayDraw(); if (scr()) workDraw(); }, onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; workDraw(); } } });
+      const r = await readingSteps({ target, kind, game, data, predsThen, opts, signal, myKey, readAt, atHalf, plan, onStage, onProgress, cancelled: () => !!meRun.cancelled, onSaved: () => { meRun.saved = true; trayDraw(); if (scr()) workPatch(); }, /* (second review: the line in place, never a whole draw of the reading it replaces — run() draws the new one) */ onStep: s2 => { meRun.step = tag + s2; trayDraw(); if (scr()) { cur.step = tag + s2; workDraw(); } } });
       if (!r) { meRun.endWhy = meRun.endWhy || 'a reading of it was saved meanwhile'; return; }
       const { out, liveG } = r;
       meRun.saved = true;
@@ -27113,8 +27118,8 @@ Answer with the JSON object described by the response format.`;
     const link = (label, path, k, ek) => { const h = trayHref(path); return h ? `<a class="g" href="${esc(h)}"${tgt} data-tact="go"${k ? ` data-k="${esc(k)}"` : ''}${ek ? ` data-ek="${esc(ek)}"` : ''}>${esc(label || 'A game')}</a>` : `<b>${esc(label || 'A game')}</b>`; }; // (1.38: data-tact go — opening it takes its row away)
     const n = live.length, head = n ? `${n} reading${n === 1 ? '' : 's'} under way` : `${ended.length} reading${ended.length === 1 ? '' : 's'} finished`;
     const rows = trayFold ? '' : live.map(r => `<div class="rw"><div class="l">${link(r.label, r.path, r.key)}<span class="k"> · ${esc(TRAY_KIND[r.kind] || 'reading')}</span></div>`
-      + `<div class="s">${r.paused ? '<b>Paused</b> · ' : ''}${esc(clip(String(r.step || 'Reading the game').replace(/…$/, ''), 90))}… · <span data-from="${+r.at || now}" data-off="${+r.pausedMs || 0}" data-p="${r.paused ? 1 : 0}">${trayMins((r.paused ? +r.pausedAt || now : now) - (+r.at || now) - (+r.pausedMs || 0))}</span></div>`
-      + `<div class="b"><button data-tact="${r.paused ? 'resume' : 'pause'}" data-k="${esc(r.key)}">${r.paused ? 'Resume' : 'Pause'}</button><button data-tact="cancel" data-k="${esc(r.key)}">Cancel</button></div></div>`).join('')
+      + `<div class="s">${r.paused && !r.saved ? '<b>Paused</b> · ' : ''}${esc(clip(String(r.step || 'Reading the game').replace(/…$/, ''), 90))}… · <span data-from="${+r.at || now}" data-off="${+r.pausedMs || 0}" data-p="${r.paused ? 1 : 0}">${trayMins((r.paused ? +r.pausedAt || now : now) - (+r.at || now) - (+r.pausedMs || 0))}</span></div>`
+      + `<div class="b">${r.saved ? '' : `<button data-tact="${r.paused ? 'resume' : 'pause'}" data-k="${esc(r.key)}">${r.paused ? 'Resume' : 'Pause'}</button><button data-tact="cancel" data-k="${esc(r.key)}">Cancel</button>`}</div></div>`).join('') /* (1.63.16 review: saved — its last steps run on) */
       + ended.map(e => `<div class="rw ${e.how}"><div class="l">${e.how === 'ready' ? '<span class="ok">✓</span> ' : ''}${link(e.label, e.path, '', e.key || '')}<span class="k"> · ${esc(TRAY_KIND[e.kind] || 'reading')}</span></div>`
       + `<div class="s">${e.how === 'ready' ? 'Ready — open the game to see it' : e.how === 'failed' ? `Not saved — ${esc(e.why)}` : `Stopped — ${esc(e.why)}`}</div>`
       + `<div class="b"><button data-tact="x" data-ek="${esc(e.key || '')}" aria-label="Dismiss">×</button></div></div>`).join('');

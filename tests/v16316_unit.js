@@ -65,8 +65,16 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
     check('§1 …a live update\'s safer lines, props held and picks carried: a turn between them', /yield; \/\/ \(1\.63\.16[^\n]*\n\s*if \(liveG\) \{ try \{ hgA\(\(\) => outProps\(/.test(body) && /if \(liveG\) \{ yield; try \{ hgA\(\(\) => liveProps\(/.test(body) && /if \(liveG && carryIn && carryIn\.length\) yield;/.test(body));
     // (review) the game on screen held for a step run in slices, as one block read it: what scoreAt's and rowsBehind's checks read (cur.game)
     check('§1 (review) a step in slices reads the game on screen as it stood when the step began — a live check landing between its slices is the next step\'s (gameHold); the safer lines, props out, props held and the picks carried — one slice in 1.63.15 — read one game (hgA)',
-      /const gameHold = \(\) => \{ const g0 = cur\.game; return fn => \{ if \(!stillHere\(\) \|\| cur\.game === g0\) return fn\(\); const k = cur\.game; cur\.game = g0; try \{ return fn\(\); \} finally \{ if \(cur\.game === g0\) cur\.game = k; \} \}; \};/.test(body)
-      && /yield;\n\s*const hgA = gameHold\(\);[^\n]*\n\s*fillAlts\(res\.pred/.test(body) && /carried = hgA\(\(\) => carryEarlier\(res\.pred, carryIn,/.test(body)); }
+      /const gameHold = \(\) => \{ const g0 = cur\.game, here0 = stillHere\(\); return fn => \{ if \(!here0 \|\| !stillHere\(\) \|\| cur\.game === g0\) return fn\(\);[^\n]*\n\s*const k = cur\.game; cur\.game = g0; try \{ return fn\(\); \} finally \{ if \(cur\.game === g0\) cur\.game = k; \} \}; \};/.test(body)
+      && /yield;\n\s*const hgA = gameHold\(\);[^\n]*\n\s*fillAlts\(res\.pred/.test(body) && /carried = hgA\(\(\) => carryEarlier\(res\.pred, carryIn,/.test(body));
+    // (review, second) the hold itself, run: a step begun on this game reads that game in its slices; one begun on another game holds none
+    { const m = /const gameHold = [^]*?\}; \};/.exec(body); let gh = null; try { gh = m ? new Function('cur', 'stillHere', `${m[0]}\nreturn gameHold;`) : null; } catch { gh = null; }
+      const c = { game: null }; let here = true; const H = gh ? gh(c, () => here) : null, A = { id: 1, s: 'A' }, A2 = { id: 1, s: 'A2' }, B = { id: 2, s: 'B' };
+      let r1 = null, r2 = null, r3 = null, after = null;
+      if (H) { c.game = A; const h1 = H(); c.game = A2; r1 = h1(() => c.game.s); after = c.game.s; // (a live check between two slices)
+        c.game = B; here = false; const h2 = H(); c.game = A2; here = true; r2 = h2(() => c.game && c.game.s); // (begun while you were on B, back on A)
+        c.game = A; const h3 = H(); c.game = A2; try { h3(() => { throw new Error('x'); }); } catch { /* the step's own */ } r3 = c.game.s; }
+      check('§1 (review) …run: the slices of a step begun at A read A after a newer read (A2), and the newer is back after each; begun on another game (B) and back on A, its slices read A — never B (second review); a step that throws leaves the newer', r1 === 'A' && after === 'A2' && r2 === 'A2' && r3 === 'A2', { r1, after, r2, r3 }); } }
 }
 
 // ============ §2 the combos' simulations the first draw reads, made ahead ============
@@ -98,13 +106,14 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
       if (ok(S3) && globalThis.__sw) { S3.cur.key = 'nba:7'; globalThis.__sw.key('nba:7'); const at = L0 => L0.map(x => x.at);
         S3.settings.sgp = false; const off = S3.sgpWarmList([R(100), R(400), R(500)]); S3.settings.sgp = true;
         const r400 = R(400), r100 = R(100), rep0 = at(S3.sgpWarmList([r100, r400, R(500)], r400)), repDm = at(S3.sgpWarmList([r100, R(500)], r100));
-        globalThis.__sw.memo({ key: 'nba|500|BOS @ DAL', sim: {} }); const mem = at(S3.sgpWarmList([R(100), R(400), R(500)])); globalThis.__sw.memo(null);
+        S3.sgpSims.clear(); const msim = { memo: 1 }; globalThis.__sw.memo({ key: 'nba|500|BOS @ DAL', sim: msim }); const mem = at(S3.sgpWarmList([R(100), R(400), R(500)])), memKept = S3.sgpSims.get('nba|500|BOS @ DAL') === msim; globalThis.__sw.memo(null);
         S3.sgpSims.clear(); S3.sgpSims.set('nba|100|BOS @ DAL', 'a'); S3.sgpSims.set('nba|1|x', 'b'); S3.sgpSims.set('nba|2|y', 'c');
         const kept = at(S3.sgpWarmList([R(100), R(500)])), order = [...S3.sgpSims.keys()];
-        check('§2 (review) none with ⚙\'s combos off; the reading the new one replaces left out unless its demon is the pinned one; none the memo holds', off.length === 0 && JSON.stringify(rep0) === '[500,100]' && JSON.stringify(repDm) === '[500,100]' && JSON.stringify(mem) === '[400,100]', { off: off.length, rep0, repDm, mem });
+        check('§2 (review) none with ⚙\'s combos off; the reading the new one replaces left out — its demon too, which goes to a frozen copy (second review)', off.length === 0 && JSON.stringify(rep0) === '[500,100]' && JSON.stringify(repDm) === '[500]', { off: off.length, rep0, repDm });
+        check('§2 (second review) the one the memo holds is put with the kept ones, not made again — the draw\'s next reading lets the memo go, and it would be made in one block', JSON.stringify(mem) === '[400,100]' && memKept, { mem, memKept });
         check('§2 (review) …a wanted one kept already is put last in line to be let go (the ones made now let the others go)', JSON.stringify(kept) === '[500]' && order[order.length - 1] === 'nba|100|BOS @ DAL', { kept, order });
       } else check('§2 (review) loads sgpWarmList with its memo', false, S3 && S3.__err); }
-    check('§2 the reading\'s steps make them after the reading is saved, the game on screen in play only, a slice at a time', /if \(savedOk && stillHere\(\) && cur\.game && isLive\(cur\.game\) && !playedOut\(cur\.game\)\) \{\n\s*let warm = \[\]; try \{ warm = view\.open && panelOn\(\) \? sgpWarmList\(\[\.\.\.Object\.values\(cur\.preds \|\| \{\}\), out\], cur\.preds\?\.\[kind\] \|\| null\) : \[\]; \}[^\n]*\n\s*for \(const wr of warm\) \{ try \{ const sf = sgpSimForGen\(wr, true\); for \(;;\) \{ yield; if \(!stillHere\(\)\) break; const r = lendMoment\(\(\) => sf\.next\(\)\);/.test(SRC));
+    check('§2 the reading\'s steps make them after the reading is saved, the game on screen in play only, a slice at a time', /if \(savedOk && stillHere\(\) && cur\.game && isLive\(cur\.game\) && !playedOut\(cur\.game\)\) \{\n\s*let warm = \[\]; try \{ warm = view\.open && panelOn\(\) \? sgpWarmList\(\[\.\.\.Object\.values\(cur\.preds \|\| \{\}\), out\], cur\.preds\?\.\[kind\] \|\| null\) : \[\]; \}[^\n]*\n\s*for \(const wr of warm\) \{ try \{ const sf = sgpSimForGen\(wr, true\); for \(;;\) \{ yield; if \(!stillHere\(\) \|\| \(signal && signal\.aborted\)\) break; const r = lendMoment\(\(\) => sf\.next\(\)\);/.test(SRC));
   }
 }
 
@@ -140,8 +149,10 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
     // (review) run()'s re-read just before Claude draws nothing itself — the next step drew it: a game read since the draw is drawn whole
     U.body.kids = [U.el('gamerow', ''), U.el('working', S.workLineHtml())]; S.cur.game = { id: 7, awayTeamScore: 50, homeTeamScore: 48, period: 4, status: 'InProgress' }; S.cur.gameAt = 1000;
     W.drawn = S.workSig(); const okBefore = S.workPatch();
+    S.cur.game = { ...S.cur.game, timeRemainingMinutes: 7 }; S.cur.gameAt = 1500; const clockOnly = S.workPatch();
     S.cur.game = { ...S.cur.game, awayTeamScore: 53 }; S.cur.gameAt = 2000;
     check('§3 (review) the game read again since the draw (53-48 where 50-48 was drawn): drawn whole — the LIVE line, the tiles and the cards with it', okBefore === true && S.workPatch() === false, okBefore);
+    check('§3 (second review) …Real\'s store sending only its clock (every second): still said in place — the clock ticks on its own', clockOnly === true, clockOnly);
     W.drawn = S.workSig(); W.slide(Date.now() + 5000);
     check('§3 (review) …a slide under way: drawn as a render would be — held for its end', S.workPatch() === false); W.slide(0);
     // (review) what a render does once drawn — the odd-text check, the watch log's look — a step said in place does too
@@ -155,8 +166,13 @@ const OS_ON = { offscript: { s: { nba: { r: 20, f: { n: 100, sum: 7000, hit: 50 
       check('§3 (review) a reading saved: Cancel and Pause do nothing — its last steps run on, it lands', !a.ctl.signal.aborted && !a.cancelled && !b.paused, { aborted: a.ctl.signal.aborted, paused: b.paused }); }
     else check('§3 (review) loads cancelRead', false, S4 && S4.__err);
     check('§3 (review) …the buttons gone once saved, and run() told as it is saved (before the combos are made ahead)', /const pauseBtn = r => \(r && !r\.saved && /.test(SRC) && /const cancelBtn = \(\) => \(runMine\(curRun\) && !curRun\.saved \?/.test(SRC)
-      && /const savedOk = savePred\(ck \+ SLOT_KEYS\[kind\], out\);[^\n]*\n\s*if \(savedOk && o\.onSaved\) \{ try \{ o\.onSaved\(\); \}/.test(SRC) && /onSaved: \(\) => \{ meRun\.saved = true; trayDraw\(\); if \(scr\(\)\) workDraw\(\); \}/.test(SRC)
+      && /const savedOk = savePred\(ck \+ SLOT_KEYS\[kind\], out\);[^\n]*\n\s*if \(savedOk && o\.onSaved\) \{ try \{ o\.onSaved\(\); \}/.test(SRC) && /onSaved: \(\) => \{ meRun\.saved = true; trayDraw\(\); if \(scr\(\)\) workPatch\(\); \}/.test(SRC)
       && SRC.indexOf('o.onSaved()') < SRC.indexOf('sgpWarmList([...Object.values')); }
+  check('§3 (second review) run()\'s re-read just before Claude lets go of what was drawn — the next step draws the whole panel, the score Claude reads on it; the warm-up stops for a reading stopped', /cur\.gameAt = askT\[0\]; settleOpen\(myKey, g2\); rsRead\(w2, g2\); workDrawn = ''; \}/.test(SRC) && /yield; if \(!stillHere\(\) \|\| \(signal && signal\.aborted\)\) break;/.test(SRC));
+  // (second review) paused, then saved: no "Paused" without its Resume — on the working line nor in the tray, and the tray's buttons go
+  { const S5 = L(['trayHtml'], {});
+    const h = ok(S5) ? S5.trayHtml([{ key: 'nba:7', label: 'BOS @ DAL', kind: 'live', paused: true, saved: true, at: Date.now() - 5000, pausedAt: Date.now() - 1000, step: 'Making the combos' }], []) : '';
+    check('§3 (second review) a reading paused and then saved: the tray says no "Paused" and offers no Pause, Resume or Cancel; nor the working line', !!h && !/Paused|Resume|data-tact="cancel"|data-tact="pause"/.test(h) && /const pausedTag = \(\) => \(runMine\(curRun\) && curRun\.paused && !curRun\.saved \?/.test(SRC), ok(S5) ? h.slice(0, 300) : S5.__err); }
   // where it is used: every step of a reading (collect's reads, Claude's stages, the steps after Claude)
   check('§3 the steps of a reading say themselves through workDraw — collect\'s, the league\'s numbers, a tag, Claude\'s stages, the steps after it', /const data = await collect\(target\.id, target\.sport, s => \{ meRun\.step = tag \+ s; trayDraw\(\); if \(scr\(\)\) \{ cur\.step = tag \+ s; workDraw\(\); \} \}/.test(SRC) && /'Reading recent games across the league for the league-wide numbers'; trayDraw\(\); if \(scr\(\)\) \{ cur\.step = meRun\.step; workDraw\(\); \}/.test(SRC) && /if \(stNow\) \{ stageGo\(stNow, k, x\); trayDraw\(\); if \(scr\(\)\) workDraw\(\); \}/.test(SRC) && /onStep: s2 => \{ meRun\.step = tag \+ s2; trayDraw\(\); if \(scr\(\)\) \{ cur\.step = tag \+ s2; workDraw\(\); \} \}/.test(SRC));
   check('§3 …what the body was drawn as is kept by every draw (none but the busy reading\'s), and a draw held back for a slide keeps it', /const wd0 = workDrawn; workDrawn = '';/.test(SRC) && /workDrawn = wd0; \/\/ \(nothing drawn/.test(SRC) && /\{ ui\.body\.innerHTML = predHtml\(\); findDrew = true; workDrawn = workSig\(\); \}/.test(SRC));
