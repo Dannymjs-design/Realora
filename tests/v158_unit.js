@@ -231,7 +231,10 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     const html = S.scHtml('nba'), txt = strip(html);
     check('📈 lists the weeks (newest first) and the versions, each with its reads, its record, its hit rate against what the picks said', /Over time/.test(txt) && /week of Nov 23 6 reads 12-18 40% said 74 winner 4-2/.test(txt) && /week of Oct 5 6 reads 24-6 80% said 74/.test(txt) && txt.indexOf('week of Nov 23') < txt.indexOf('week of Nov 16') && /version 1\.58 12 reads 24-36 40% said 74/.test(txt) && /version 1\.56 18 reads 72-18 80%/.test(txt) && !odd(txt), txt);
     check('…a week that hit well under what its picks said is marked, one that held is not', /<td class="under"[^>]*><span class="rate"><i style="width:40%">/.test(html) && /<td class="over"[^>]*><span class="rate"><i style="width:80%">/.test(html));
-    const warn = S.scWarn('nba');
+    // (the warning for the last two weeks needs them within 21 days of today: the clock is held at the fixtures' own week, so the check
+    //  does not go stale as the calendar moves past them)
+    const realNow = Date.now; Date.now = () => +new Date(2026, 10, 30, 12);
+    let warn; try { warn = S.scWarn('nba'); } finally { Date.now = realNow; }
     check('it says so when the newest version reads clearly worse than the ones before, and the last two weeks than the weeks before', warn.length === 2 && /Since version 1\.58 the picks shown have hit 40% \(60 in 12 readings\) against 80% before it \(180 in 36\)/.test(warn[0]) && /The last two weeks' picks shown have hit 40% \(60 in 12 readings\) against 80% in the weeks before \(180 in 36\)/.test(warn[1]) && /class="warn"/.test(html), warn);
     check('…in the 🔧 report too', /SCORECARD — a version or the last two weeks reading worse than before: nba: Since version 1\.58/.test(S.diagReport()), S.scDiag());
     check('a sport with one week and one version: nothing listed, nothing warned', S.scHtml('nhl') === '' && S.scWarn('nhl').length === 0);
