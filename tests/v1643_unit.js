@@ -109,7 +109,7 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
   const outP = tryV(() => G.genLines(predP, { sport: 'nfl', names: NF, T: 60, support: () => null }));
   const q1r = ((outP && outP.props) || []).find(t => /1st Quarter Receptions/.test(t.market) && /Pickens/.test(t.player));
   check('§3 football\'s part props by the part\'s time: his 1st quarter receptions are a quarter of his game (not 3 / 20 of it)', !!q1r && Math.abs(+q1r.projection - 1.5) < 0.11, q1r ? [q1r.market, q1r.projection] : 'none made');
-  check('…in the script: the time share for football', /shU = fam === 'football' \? \(kind === 'q' \? 1 \/ Math\.max\(1, REG\) : 0\.5\) : sh, vp = o\.v \* shU;/.test(SRC) && /o\.sd \* Math\.sqrt\(shU\)/.test(SRC));
+  check('…in the script: the time share for football', /shU = fam === 'football' \? \(kind === 'q' \? 1 \/ Math\.max\(1, REG\) : 0\.5\) : (?:sh|Math\.min\(0\.75, sh \* \(lean \? lean\.r : 1\)\)), vp = o\.v \* shU;/.test(SRC) /* (1.64.4: the other sports' side share × the player's own 1st-half lean — h1Lean) */ && /o\.sd \* Math\.sqrt\(shU\)/.test(SRC));
 }
 
 // ============ §4 "Wait for the drop" and the coin flips ============
