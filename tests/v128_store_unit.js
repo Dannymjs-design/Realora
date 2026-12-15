@@ -149,9 +149,10 @@ const stubDom = () => { const head = mkEl(), body = mkEl(), card = mkEl(), root 
   }
 
   // ================================================================ S3: the storage line, on a made-up store
+  // (1.64: its settings state the saver — the loader adds `saver` to settings without it, and the measure reads what GM_getValue gives)
   {
     const now = Date.now(), base = {
-      settings: SET(), 'learn:nba': LREC(3), 'learn:nhl': LREC(1), 'learnbak:nba': { at: 1, day: '2026-12-01', ver: 'x', L: LREC(2) },
+      settings: { ...SET(), saver: false }, 'learn:nba': LREC(3), 'learn:nhl': LREC(1), 'learnbak:nba': { at: 1, day: '2026-12-01', ver: 'x', L: LREC(2) },
       'pred:nba:1': gradedRec(1, 0), 'pred:nba:1:live': gradedRec(0, 1, { live: { away: 50, home: 48, period: 3 } }), 'pred:nba:2': mkRec({ start: new Date(now - 30 * 864e5).toISOString() }), 'pred:nhl:3': mkRec({ graded: { at: now, void: true, summary: 'Game was not played.' } }),
       'flow2:nba:9': JSON.stringify({ tl: [1, 2, 3] }), 'pbp2:nba:8': JSON.stringify({ a: 1 }), flowidx2: JSON.stringify([['flow2:nba:9', 0]]), 'stand:nba:east': { rows: [1, 2] }, diag: { since: 1, items: {} } };
     const size = v => (typeof v === 'string' ? v.length : JSON.stringify(v).length), sum = ks => ks.reduce((a, k) => a + size(base[k]), 0);

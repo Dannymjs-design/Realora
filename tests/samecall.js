@@ -4,7 +4,7 @@
 // the review it got its head's move as well, twice over. The script's own two functions are taken from its text and run on a real layout.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const src = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
+const src = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }');
 const grab = name => { const i = src.indexOf(`  function ${name}(`); if (i < 0) throw new Error(`no ${name}`); let d = 0, j = src.indexOf('{', i); for (; j < src.length; j++) { if (src[j] === '{') d++; else if (src[j] === '}' && !--d) break; } return src.slice(i, j + 1); };
 const code = `${grab('flipBefore')}\n${grab('flipAfter')}`;
 let checks = 0, wrong = 0;

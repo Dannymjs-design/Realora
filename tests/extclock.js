@@ -9,7 +9,7 @@
 //  - the outside requests: GET only, anonymous, no headers, to the NHL's and ESPN's hosts only; GET only to Real; no page errors.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 60000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), T = { 1: { id: 1, key: 'UTAH', name: 'Mammoth' }, 2: { id: 2, key: 'VGK', name: 'Golden Knights' } };
 const start = new Date(now - 50 * 60000).toISOString().replace(/\.\d+Z$/, 'Z');

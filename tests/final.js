@@ -6,7 +6,7 @@
 // Shapes are Real's own: periods '1st' / '2nd', periodName 'End 2nd', player and team box columns by Real's labels.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 60000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const names = { a: ['USI', 'Southern Indiana'], h: ['WGA', 'West Georgia'] };

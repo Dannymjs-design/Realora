@@ -157,9 +157,12 @@
   const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
   // (1.29.2: a GET to Kalshi's public live game data — the live clock's, only when ⚙'s "Kalshi's live game clock" is on: no sign-in, no
   // key, no prices, the address only — is allowed too.)
-  const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === `POST ${edgeHost()}` || extHostSet.has(k) || k === KALSHI_NET);
+  // (1.64: a review sent as a batch is looked at with a GET to Anthropic — its state, then its answer (rvbCall: RVB_URL only, the key that
+  // sent it) — and is allowed too; it was counted as "something other than…" in the 🔧 report.)
+  const ANT_GET = 'GET api.anthropic.com';
+  const netOk = tally => Object.keys(tally || {}).every(k => REAL_GETS.has(k) || k === 'POST api.anthropic.com' || k === ANT_GET || k === `POST ${edgeHost()}` || extHostSet.has(k) || k === KALSHI_NET);
   const edgeHost = () => { try { return new URL(edgeConf().url).host; } catch { return ''; } };
-  const netWords = tally => `GET only to Real, POST only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
+  const netWords = tally => `GET only to Real, ${Object.keys(tally || {}).includes(ANT_GET) ? 'POST and (for a review sent as a batch) GET' : 'POST'} only to Anthropic${Object.keys(tally || {}).some(k => k !== 'POST api.anthropic.com' && k.startsWith('POST ')) ? ' and your Edge' : ''}${Object.keys(tally || {}).some(k => extHostSet.has(k)) ? ', GET to outside scoreboards for the live clock' : ''}${Object.keys(tally || {}).includes(KALSHI_NET) ? ", GET to Kalshi's public live game data: no sign-in, no prices" : ''}`;
   const diagOnce = new Set();
   let diagMute = 0; // (1.46: the briefing built a second time only to tell its steady parts — ccBriefPlan — notes nothing)
   function note(kind, detail, ctx) {
@@ -11434,6 +11437,14 @@ Answer with the JSON object described by the response format.`;
    * are put back exactly; a winner flipped against the side the projection favours is not taken. → { reading, left (tableCheck again),
    * cost }. Throws as claudeJson does (a Cancel, an error): the caller keeps the reading as it was.
    */
+  /** (1.64 review) a slim check's shorter list, row by row: each row it sent back as it sent it, each it left out as the reading had it
+   *  (a row is its player / part / market / stat and side); null when a row can't be told by those — the list is then kept whole */
+  const slimKey = x => (x && typeof x === 'object' ? ['player', 'period', 'market', 'stat', 'team', 'poll'].map(f => normName(x[f] ?? '')).join('|') : '');
+  function slimRows(old, got) {
+    const ks = old.map(slimKey); if (ks.some(k => !k.replace(/\|/g, '')) || new Set(ks).size !== ks.length) return null;
+    const gk = new Map(); for (const x of got) { const k = slimKey(x); if (!k.replace(/\|/g, '') || gk.has(k) || !ks.includes(k)) return null; gk.set(k, x); }
+    return old.map((x, i) => gk.get(ks[i]) || x);
+  }
   async function checkStep(reading, issues, baseUser, ctx, signal, opts = {}) {
     const { sport, names } = ctx, pp = reading.projected_points, tkA = tkOf(names, 'a'), tkH = tkOf(names, 'h');
     const show = { ...reading }; for (const k of ['claude_points', 'model_points', 'carried']) delete show[k];
@@ -11448,7 +11459,9 @@ Answer with the JSON object described by the response format.`;
     for (const k of Object.keys(READING_SCHEMA.properties || {})) {
       if (k === 'projected_points' || k === 'winner' || j[k] === undefined || j[k] === null) continue;
       if (Array.isArray(reading[k]) && !Array.isArray(j[k])) continue;
-      if (opts.slim && Array.isArray(reading[k]) && j[k].length < reading[k].length) continue; // (1.64: a check sent without the briefing never drops rows — players, parts, reads)
+      if (opts.slim && Array.isArray(reading[k]) && j[k].length < reading[k].length) { // (1.64: a check sent without the briefing never drops rows — players, parts, reads)
+        const kept = slimRows(reading[k], j[k]); if (kept) out[k] = kept; continue; // (review: its rows taken, fixes and all; a row it left out kept as it was)
+      }
       out[k] = j[k];
     }
     out.projected_points = reading.projected_points;
@@ -11639,7 +11652,9 @@ Answer with the JSON object described by the response format.`;
         let a = await claudeJson(picksSys(), picksUser, PICKS_SCHEMA, PICKS_HINT, deep ? 48000 : 24000, signal, pOpts(m));
         if ((a?.truncated || !a?.json) && !(signal && signal.aborted)) { // ran long: ask once more for a tighter answer
           onStep('The picks ran long — asking again, briefer');
-          const r3 = await claudeJson(picksSys() + '\n- KEEP IT SHORT this time: one short sentence for each reason and against; at most 8 team picks and 15 props.', picksUser, PICKS_SCHEMA, PICKS_HINT, deep ? 48000 : 24000, signal, pOpts(m));
+          let r3 = null;
+          try { r3 = await claudeJson(picksSys() + '\n- KEEP IT SHORT this time: one short sentence for each reason and against; at most 8 team picks and 15 props.', picksUser, PICKS_SCHEMA, PICKS_HINT, deep ? 48000 : 24000, signal, pOpts(m)); }
+          catch (e) { if (e && typeof e === 'object' && !isCancel(e)) e.cost = (Number.isFinite(e.cost) ? e.cost : 0) + (a?.cost || 0); throw e; } // (review: the first answer's cost counted with the failure)
           if (r3?.json && !r3.truncated) { r3.cost += a?.cost || 0; a = r3; } else if (r3) a = { ...r3, cost: r3.cost + (a?.cost || 0) };
         }
         return a;
@@ -11647,7 +11662,7 @@ Answer with the JSON object described by the response format.`;
       if (pm) {
         let rH = null, why = '';
         try { rH = await ask(pm); } catch (e) { if (isCancel(e) || (signal && signal.aborted)) throw e; if (Number.isFinite(e && e.cost)) pExtra += e.cost; why = errLine(e); }
-        if (rH && rH.json) r2 = rH;
+        if (rH && rH.json && typeof rH.json === 'object' && (Array.isArray(rH.json.team_picks) || Array.isArray(rH.json.player_props)) && (rH.json.team_picks || []).length + (rH.json.player_props || []).length > 0) r2 = rH; // (an answer with no picks in it is nothing back — an empty list included, review)
         else {
           if (rH) { pExtra += rH.cost || 0; why ||= rH.truncated ? 'it ran out of room' : 'no picks came back'; }
           if (signal && signal.aborted) throw cancelErr();
@@ -13995,7 +14010,7 @@ Answer with the JSON object described by the response format.`;
    * else the batch is let go and the review is made straight away, as before 1.64 — as it is when a batch can't be made, errs, expires
    * or is older than RVB_MAX_MS (`rvbOff`: that reading's review goes straight from then on). A cut-off answer is asked again straight
    * away with room, as before. Spend: the answer at half its price, under its kind ('review'); the half saved under 'batch'. */
-  const RVB_URL = 'https://api.anthropic.com/v1/messages/batches', RVB_MAX_MS = 26 * 3600000, RVB_POLL = 4 * 60000, RVB_ID = /^[A-Za-z0-9_-]{6,128}$/;
+  const RVB_URL = 'https://api.anthropic.com/v1/messages/batches', RVB_MAX_MS = 26 * 3600000, RVB_KEEP_MS = 28 * 86400000, RVB_OLD_TAB = 3 * 3600000, RVB_POLL = 4 * 60000, RVB_ID = /^[A-Za-z0-9_-]{6,128}$/;
   /** one call to the batches endpoint, with the given key: POST (make a batch) or GET (its state, its results — `raw`: the text) */
   function rvbCall(method, sub, key, data = null, raw = false) {
     return new Promise((resolve, reject) => {
@@ -14030,9 +14045,12 @@ Answer with the JSON object described by the response format.`;
   async function rvbPoll(rvb) {
     if (!rvb || !RVB_ID.test(String(rvb.id || ''))) return { gone: 'unreadable' };
     const k = rvbKey(rvb.kp); if (!k) return { gone: 'key' };
-    if (Date.now() - (+rvb.at || 0) > RVB_MAX_MS) return { gone: 'old' };
+    const age = Date.now() - (+rvb.at || 0);
+    if (age > RVB_KEEP_MS) return { gone: 'old' }; // (Anthropic keeps a batch's answers 29 days)
     const st = await rvbCall('GET', `/${rvb.id}`, k);
-    if (!st || st.processing_status !== 'ended') return { wait: true };
+    // (review: its state first — a batch that has ended is read whenever the next round comes, a day or a week later: it is paid for; one
+    // still not ended after RVB_MAX_MS is let go)
+    if (!st || st.processing_status !== 'ended') return age > RVB_MAX_MS ? { gone: 'old' } : { wait: true };
     const txt = await rvbCall('GET', `/${rvb.id}/results`, k, null, true);
     for (const ln of txt.split('\n')) {
       if (!ln.trim()) continue; let x = null; try { x = JSON.parse(ln); } catch { continue; }
@@ -14064,12 +14082,12 @@ Answer with the JSON object described by the response format.`;
     const revAs = `${sport} ${saved.label || id} (its review)`, revNote = (kind, detail) => withDiag(revAs, () => note(kind, detail));
     // (1.64) a review sent as a batch: its answer asked for before anything is read from Real — still running, nothing read; when it can't
     // give one, the review goes straight to Claude from here on (said in 🔧)
-    let pre = null;
+    let pre = null, preModel = null;
     if (saved.rvb) {
       let r = null; try { r = await rvbPoll(saved.rvb); } catch (e) { if (isCancel(e)) throw e; r = rvbBrief(e) ? { wait: true } : { gone: e.status ? `error ${e.status}` : 'error' }; }
       if (r.wait) { patchSaved(key, { retryAt: Date.now() + RVB_POLL, retryWhy: 'batch' }); return false; }
-      if (r.msg) pre = r.msg;
-      else { saved.rvb = null; saved.rvbOff = r.gone; patchSaved(key, { rvb: null, rvbOff: r.gone }); revNote('A review went straight to Claude', `${sport} ${saved.label || id} (${half ? half.slice(1) : 'pre-game'}): its batch ${r.gone === 'key' ? 'went with a key no longer in ⚙' : r.gone === 'old' ? 'had no answer after a day' : `ended with no answer (${r.gone})`}`); }
+      if (r.msg) { pre = r.msg; preModel = saved.rvb.m; }
+      else { saved.rvb = null; saved.rvbOff = r.gone; patchSaved(key, { rvb: null, rvbOff: r.gone, gradeAfter: null }); revNote('A review went straight to Claude', `${sport} ${saved.label || id} (${half ? half.slice(1) : 'pre-game'}): its batch ${r.gone === 'key' ? 'went with a key no longer in ⚙' : r.gone === 'old' ? 'had no answer after a day' : `ended with no answer (${r.gone})`}`); }
     }
     const light = await realGetRaw(`/games/${id}/sport/${sport}/light`);
     let game = light?.game;
@@ -14084,7 +14102,7 @@ Answer with the JSON object described by the response format.`;
       return false;
     };
     if (!game) return realMiss('the game');
-    if (!isEnded(game)) { patchSaved(key, { checkedAt: saved.checkedAt, gradeAfter: null, endSeen: 0 }); return false; } // (seen over, then on again — resumed: looked at again in 40 minutes, as before 1.21)
+    if (!isEnded(game)) { patchSaved(key, { checkedAt: saved.checkedAt, gradeAfter: null, endSeen: 0, ...(saved.rvb ? { retryAt: Date.now() + 40 * 60000, retryWhy: 'batch' } : {}) }); return false; } // (1.64 review: a batch out skips the 40-minute wait — kept here) // (seen over, then on again — resumed: looked at again in 40 minutes, as before 1.21)
     if (!playedOut(game)) { // called off, or stopped to be finished another day
       const susp = /suspend/i.test(game.status || ''), since = saved.suspSeen || Date.now();
       if (susp && Date.now() - since < 7 * 86400000) { patchSaved(key, { checkedAt: saved.checkedAt, suspSeen: since, endSeen: 0, gradeAfter: null, retryAt: Date.now() + 2 * 3600000, retryWhy: 'suspended' }); return false; } // reviewed once Real says it's finished (a suspension is not its end)
@@ -14118,16 +14136,19 @@ Answer with the JSON object described by the response format.`;
     const ccK = `review|${model}||f|${keyPrint(GRADE_SYSTEM)}`, ccOn = ccMark(ccK), tag = saved.auto === 'learn' ? 'learn' : null;
     const base = { model, max_tokens: 12000, system: ccSys(GRADE_SYSTEM, ccOn), messages: [{ role: 'user', content: user }] };
     let j = null, viaBatch = false;
+    const bm = MODELS[pre?.model] ? pre.model : MODELS[preModel] ? preModel : model; // (review: a batch priced at the model it went with)
     if (pre) { j = pre; viaBatch = true; }
     else if (saverOn() && !saved.rvbOff) { // (1.64) sent as a batch: the answer is fetched on a later round
       try {
         const rvb = await rvbSubmit({ model, max_tokens: 12000, system: GRADE_SYSTEM, messages: [{ role: 'user', content: user }], output_config: { format: { type: 'json_schema', schema: GRADE_SCHEMA } } }, rvbCid(key));
-        patchSaved(key, { rvb, checkedAt: saved.checkedAt, retryAt: Date.now() + RVB_POLL, retryWhy: 'batch' });
+        patchSaved(key, { rvb, checkedAt: saved.checkedAt, retryAt: Date.now() + RVB_POLL, retryWhy: 'batch', gradeAfter: Date.now() + RVB_OLD_TAB }); // (gradeAfter: a tab not reloaded since 1.63 waits for the batch too — review)
         return false;
-      } catch (e) { if (isCancel(e)) throw e; saved.rvbOff = 'not made'; patchSaved(key, { rvbOff: 'not made' }); noteOnce('A review could not go as a batch', `${errLine(e)} — the review went straight to Claude`); }
+      // (1.64 review: a moment's failure sending it — no network, busy — is tried again later, as a batch: gradePending backs off)
+      } catch (e) { if (isCancel(e) || rvbBrief(e)) throw e; saved.rvbOff = 'not made'; patchSaved(key, { rvbOff: 'not made' }); noteOnce('A review could not go as a batch', `${errLine(e)} — the review went straight to Claude`); }
     }
     if (viaBatch && j?.stop_reason === 'max_tokens') { // (1.64) a batch's answer cut off: asked once more straight away with room, as below
-      addSpend(usageCost(j.usage || {}, model) * 0.5, tag, 'review'); spendTag('batch', usageCost(j.usage || {}, model) * 0.5);
+      const c0 = usageCost(j.usage || {}, bm) * 0.5; addSpend(c0, tag, 'review'); spendTag('batch', c0);
+      saved.rvb = null; saved.rvbOff = 'cut off'; patchSaved(key, { rvb: null, rvbOff: 'cut off', rvbDone: 1, gradeAfter: null }); // (review: counted once — the batch let go before the retry, however that ends)
       const h2 = gv(key, null); if (!h2 || h2.graded || h2.gradingBy !== TAB_ID) return false;
       h2.gradingAt = Date.now(); gs(key, h2);
       j = await callClaude({ ...base, max_tokens: 32000, output_config: { format: { type: 'json_schema', schema: GRADE_SCHEMA } } }); viaBatch = false;
@@ -14147,9 +14168,9 @@ Answer with the JSON object described by the response format.`;
     }
     const g = fixPercents(parseJson((j.content || []).filter(c => c.type === 'text').map(c => c.text).join('')));
     const u = j.usage || {};
-    if (viaBatch) { const half = usageCost(u, model) * 0.5; addSpend(half, tag, 'review'); spendTag('batch', half); } // (1.64) a batch's answer: half the price, the other half saved
+    if (viaBatch) { const half = usageCost(u, bm) * 0.5; addSpend(half, tag, 'review'); spendTag('batch', half); } // (1.64) a batch's answer: half the price, the other half saved
     else { addSpend(usageCost(u, model), tag, 'review'); try { ccAfter(ccK, u, model, ccOn); } catch { /* only the cache's record */ } }
-    if (!g || !Array.isArray(g.picks)) { if (viaBatch) patchSaved(key, { rvb: null, rvbOff: 'unreadable' }); }
+    if (!g || !Array.isArray(g.picks)) { if (viaBatch) patchSaved(key, { rvb: null, rvbOff: 'unreadable', gradeAfter: null }); }
     if (!g || !Array.isArray(g.picks)) {
       const n = ((gv(key, null) || saved).gradeFails || 0) + 1;
       patchSaved(key, { gradeFails: n, gradingAt: 0, retryAt: Date.now() + GRADE_BACKOFF[Math.min(n - 1, GRADE_BACKOFF.length - 1)] * 60000, retryWhy: 'claude' });
@@ -22055,6 +22076,7 @@ Answer with the JSON object described by the response format.`;
     if (!settings.learn) return 'Claude\'s review of the game follows when learning is on';
     if (!keyAny()) return 'Claude\'s review of the game follows once an API key is in ⚙';
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keysPrint()) return 'Reviews are paused: Anthropic refused the API key — they start again when the key works (⚙)';
+    if (r.rvb) return 'Claude is reviewing the game through Anthropic\'s batch (half price, the cost saver) — the review comes back on its own, usually within the hour'; // (1.64 review: it read "didn't go through")
     if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? `Real didn't answer for the game — the review is tried again on its own around ${at(r.retryAt)}` : r.retryWhy === 'suspended' ? 'The game was suspended — it\'s reviewed once Real says it\'s finished' : r.retryWhy === 'save' ? 'Claude reviewed the game but Tampermonkey wouldn\'t save the review (storage full or unavailable — the 🔧 log says so) — it\'s saved as soon as storage takes it' : `Claude's review of the game didn't go through — it's tried again on its own around ${at(r.retryAt)}`;
     if (spend() >= (+settings.dailyBudget || 0)) return 'Claude\'s review of the game waits for tomorrow\'s budget';
     return 'Claude\'s review of the game follows on its own, once Real\'s final numbers have settled (about 20 minutes)';
@@ -22066,6 +22088,7 @@ Answer with the JSON object described by the response format.`;
     if (!settings.learn) return 'not reviewed (learning is off)';
     if (!keyAny()) return 'not reviewed (no API key in ⚙)';
     if (gv('gradingOffKey', '') && gv('gradingOffKey', '') === keysPrint()) return 'review paused';
+    if (r.rvb) return 'being reviewed (batch)';
     if (r.retryAt > Date.now()) return r.retryWhy === 'real' ? 'not reviewed yet — Real didn\'t answer' : r.retryWhy === 'suspended' ? 'waits for the game to finish' : r.retryWhy === 'save' ? 'reviewed, not saved yet' : 'not reviewed yet';
     if (r.gradeAfter > Date.now()) { const m = Math.max(1, Math.round((r.gradeAfter - Date.now()) / 60000)); return `review in about ${m} min`; }
     return 'not reviewed yet';

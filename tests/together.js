@@ -6,7 +6,7 @@
 // own picks (the game told by its label in the request) and holds NYK @ MIL's first step until the call is aborted.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
   .replace('BG_REST = 15000', 'BG_REST = 1500').replace('BG_KICK = 10000', 'BG_KICK = 1000'); // (the background's pause between games and its kick, shortened)
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 3: { id: 3, key: 'BOS', name: 'Celtics' }, 4: { id: 4, key: 'DAL', name: 'Mavericks' }, 5: { id: 5, key: 'LAL', name: 'Lakers' },
