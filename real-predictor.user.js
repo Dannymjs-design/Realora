@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.64.0
+// @version      1.64.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -1083,7 +1083,43 @@
   const num = v => (v === null || v === undefined || v === '' ? null : +v);
   const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const textOfNodes = nodes => (nodes || []).map(n => (n.text ? n.text : n.children ? textOfNodes(n.children) : '')).join(' ');
-  const pname = p => (p ? (p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.label || '') : '');
+  /* 1.64.1 — two players with one name (the savings comparison of Dec 14 2026, VAN @ SJ: Vancouver lists Elias Pettersson the centre
+   * and Elias Pettersson the defenceman; the briefing wrote both "Elias Pettersson (VAN)", and findBox took whichever came first, so a
+   * prop on one followed the other's line). Each is named with a tag — his position —, "Elias Pettersson (C)" / "Elias Pettersson (D)",
+   * in the briefing (pname), the panel and what Claude writes back; findBox reads the tag, and a name two players share with no tag
+   * follows neither. Two who share a position too get no tag (review: a number in brackets is lost by normName — "#40" and "#25" would be
+   * one key wherever a name is one —, and Real's lists were not seen to carry a number), so neither is followed. Names only: nothing new is
+   * read from Real. */
+  const TWIN_TAG = /\s*\((C|D|F|G|M|W|LW|RW|PG|SG|SF|PF|QB|RB|WR|TE|FB|LB|CB|DE|DT|OL|K|P|SP|RP|1B|2B|3B|SS|LF|CF|RF|DH|GK|DF|MF|FW)\)\s*$/i;
+  function twinSplit(nm) { const s = String(nm ?? ''), m = TWIN_TAG.exec(s); return m ? { base: s.slice(0, m.index), tag: m[1].toUpperCase() } : { base: s, tag: null }; }
+  function twinKey(first, last) { return String(`${first || ''} ${last || ''}`).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\b(jr|sr|ii|iii|iv)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /** a row as the tags read it: a box row, a player card or a players-list entry */
+  function twinRow(b) { return b ? { id: b.playerId ?? b.player?.id ?? b.id, first: b.player?.firstName ?? b.firstName, last: b.player?.lastName ?? b.lastName, pos: b.position || b.player?.position || '' } : null; }
+  /** each player who shares his full name with another (another id): his tag — the position, when theirs all differ; Map id → tag */
+  function twinTags(rows) {
+    const by = new Map();
+    for (const r of rows || []) {
+      if (!r || r.id == null) continue; const k = twinKey(r.first, r.last); if (!k.includes(' ')) continue;
+      if (!by.has(k)) by.set(k, new Map()); const g = by.get(k), o = g.get(String(r.id));
+      if (!o) g.set(String(r.id), { ...r }); else if (!o.pos && r.pos) o.pos = r.pos;
+    }
+    const out = new Map();
+    for (const g of by.values()) {
+      if (g.size < 2) continue;
+      const rs = [...g.values()], pos = rs.map(r => String(r.pos || '').toUpperCase());
+      if (pos.every(x => x && TWIN_TAG.test(`(${x})`)) && new Set(pos).size === rs.length) rs.forEach((r, i) => out.set(String(r.id), pos[i]));
+    }
+    return out;
+  }
+  const TWINS = new Map(); // player id → { tag, k: his name } — only players who share a name, for the tab
+  function twinsSee(list) { try { const rows = (list || []).map(twinRow).filter(Boolean); for (const [id, tag] of twinTags(rows)) { const r = rows.find(x => String(x.id) === id); TWINS.set(id, { tag, k: twinKey(r.first, r.last) }); } } catch { /* names only */ } }
+  /** a row's player as one of the tab's twins: his tag's entry when the row is him — by his id and his name (review: by a name alone, a
+   *  Michael Smith of last night's game made tonight's only Michael Smith no one) — else null */
+  const twinOf = b => { const id = b?.playerId ?? b?.player?.id ?? b?.id, t = id != null ? TWINS.get(String(id)) : null; return t && t.k === twinKey(b?.player?.firstName ?? b?.firstName, b?.player?.lastName ?? b?.lastName) ? t : null; };
+  /** a tag — "(D)" — is his position: a row that says otherwise is not him; a row with no position (an injury's entry) by the tab's own
+   *  tag for him (review), else every row (no tag: every row) */
+  const twinTagOk = (tag, b) => { if (!tag) return true; const p = String(b?.position || b?.player?.position || '').toUpperCase(); if (p) return p === tag; const t = twinOf(b); return !t || t.tag === tag; };
+  const pname = p => { const b = p ? (p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.label || '') : ''; const t = p && p.id != null ? TWINS.get(String(p.id)) : null; return t && b && t.k === twinKey(p.firstName, p.lastName) && !TWIN_TAG.test(b) ? `${b} (${t.tag})` : b; };
 
   const SCORE_SPORTS = new Set(['soccer', 'nhl', 'mlb', 'ncaabb']); // low-scoring: every score changes the game, so in-game predictions follow the score
   const FOLLOW_SPORTS = new Set([...SCORE_SPORTS, 'nfl', 'ncaaf']);   // football too: a touchdown or field goal changes the game
@@ -3439,7 +3475,7 @@
     const f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-'), f2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-');
     const avg = arr => (arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : NaN), pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-');
     const sd = arr => { if (arr.length < 3) return NaN; const m = avg(arr); return Math.sqrt(avg(arr.map(x => (x - m) * (x - m)))); };
-    const nameOf = p => (p ? p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || '' : '');
+    const nameOf = p => (p ? pname({ ...p, label: '' }) : ''); // (1.64.1: a tag for two players with one name)
     // each side's recent games read in full, newest first: the game, both team boxes, who was at home, the score
     const gamesOf = tid => Object.entries(d.deep || {}).map(([id, full]) => {
       const m = meta[id], tb = full?.gameBoxScore?.teamBoxScores || [], me = tb.find(t => t.teamId === tid), opp = tb.find(t => t.teamId != null && t.teamId !== tid);
@@ -4540,7 +4576,7 @@
     const f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-'), f2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-'), f3 = v => (Number.isFinite(v) ? v.toFixed(3).replace(/^0\./, '.') : '-');
     const pc = (a, b) => (b > 0 ? `${Math.round((100 * (a || 0)) / b)}%` : '-'), sg = v => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) : '-');
     const pl = (n, w) => `${n || 0} ${w}${(n || 0) === 1 ? '' : 's'}`, tonight = t => t.replace(/ a (game|match)\b/g, '');
-    const nameOf = p => (p ? p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || '' : '');
+    const nameOf = p => (p ? pname({ ...p, label: '' }) : ''); // (1.64.1: a tag for two players with one name)
     const who = {};
     for (const p of d.players?.players || []) who[p.id] = nameOf(p);
     for (const full of [d.stats, ...Object.values(d.deep || {})]) for (const b of full?.playerBoxScores || []) if (b.player && !who[pidOf(b)]) who[pidOf(b)] = nameOf(b.player);
@@ -4883,7 +4919,7 @@
     const f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-'), f2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-'), sg = (v, k = 1) => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(k) : '-');
     const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN), sum = a => a.reduce((x, y) => x + (+y || 0), 0);
     const pc = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-'), of = (a, b) => `${a} of ${b}${b ? ` (${Math.round((100 * a) / b)}%)` : ''}`;
-    const nameOf = p => (p ? p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || '' : '');
+    const nameOf = p => (p ? pname({ ...p, label: '' }) : ''); // (1.64.1: a tag for two players with one name)
     const who = {};
     for (const p of d.players?.players || []) who[p.id] = nameOf(p);
     for (const full of [d.stats, ...Object.values(d.deep || {})]) for (const b of full?.playerBoxScores || []) if (b.player && !who[pidOf(b)]) who[pidOf(b)] = nameOf(b.player);
@@ -7468,6 +7504,7 @@
   /** (1.61) …in slices: each `yield` is a place the reading may give the page back between two groups of sections (stepSlices). */
   function* briefGen(d) {
     const { game } = d;
+    twinsSee([...(d.players?.players || []), ...(d.key || []), ...(d.stats?.playerBoxScores || [])]); // (1.64.1) players who share a name: a tag each
     const sport = game.sport;
     const solo = INDIVIDUAL.has(sport);
     const teams = {};
@@ -8919,7 +8956,7 @@
   // Step 1 — the reading. Made from games, players and matchups only: no odds, prices, lines or betting markets.
   const READING_SYSTEM = `You are a sharp, calibrated sports analyst. You get a briefing for one game from the Real Sports app: standings and schedule strength, rest, head-to-head, each side's recent games in full (period scores and box scores), season stats, every key player's recent game logs and splits, injuries and who plays without whom, Real's fan polls and what fans are saying.
 Time words: the GAME section's "Start on the user's own clock" line gives the start on the user's clock, the day (today, tomorrow…) and the part of the day there (a morning, afternoon, evening or night game where the user is) — for wording only: it's the user's clock, not the venue's local time, so never adjust a projection for it. Say "this game"; say "today" only when that line says today, and "tonight" or "night" only for an evening or night game today. Never call a morning or afternoon game a "night" game (no "shooting night", "tonight's pace"). Wherever these instructions or the briefing say "tonight", read "this game" — don't copy the word.
-Names: write every side by its key exactly as the briefing writes it (e.g. IU, PUR) everywhere you name a side — winner.team, projected_score, the summary, key factors, risks, every basis, every team field (player_projections, team_stats, market_reads) and poll picks about a side — never its city, nickname or full name ("IU", never "Indiana", "Hoosiers" or "Indiana Hoosiers"), so every reading of a game names its sides the same way; players by the name Real lists for them. Tennis and UFC: the sides are the players / fighters, named as the briefing names them (winner.team is a name); golf: winner.team is a player.
+Names: write every side by its key exactly as the briefing writes it (e.g. IU, PUR) everywhere you name a side — winner.team, projected_score, the summary, key factors, risks, every basis, every team field (player_projections, team_stats, market_reads) and poll picks about a side — never its city, nickname or full name ("IU", never "Indiana", "Hoosiers" or "Indiana Hoosiers"), so every reading of a game names its sides the same way; players by the name Real lists for them — and when two players share a name, the briefing writes each with a tag in brackets, his position ("Elias Pettersson (C)", "Elias Pettersson (D)"): write the tag every time you name him, or neither can be followed. Tennis and UFC: the sides are the players / fighters, named as the briefing names them (winner.team is a name); golf: winner.team is a player.
 On purpose, you see NO odds, prices, betting lines or betting markets. Build your own reading of the game from the evidence; lines come later in a separate step, after your reading is fixed.
 - Think like a professional scout and handicapper: weigh form (and how strong the opponents were), matchups, home/away, rest and travel, injuries and who absorbs the minutes/touches, pace and efficiency, and how games unfold. Treat polls and fan talk as crowd sentiment, not truth.
 - Be calibrated: win_probability is your honest probability (50 = coin flip); only go far from 50 when the evidence is overwhelming.
@@ -8964,7 +9001,7 @@ Answer with the JSON object described by the response format.`;
   // Step 2 — the picks. Uses the fixed reading against the lines Real lists (numbers only, never prices).
   const PICKS_SYSTEM = `You turn a finished game reading into picks against the lines listed on Real.
 Time words: the "Start on the user's own clock" line (right under "Pre-game." / "LIVE GAME") gives the start on the user's clock, the day (today, tomorrow…) and the part of the day there (for wording only). Say "this game"; say "today" only when that line says today, and "tonight" or "night" only for an evening or night game today. Never call a morning or afternoon game a "night" game (no "shooting night", "tonight's pace"), and don't copy "tonight" from the reading.
-Names: a side is its key as the reading writes it (BOS, DAL), whatever the line calls it — in markets and picks (see ONE PICK PER QUESTION) and in every reason, against and risk too: never its city, nickname or full name ("DAL", never "Dallas", "Mavericks" or "Dallas Mavericks"); players by the name Real lists for them. Tennis and UFC: the players / fighters as the reading names them.
+Names: a side is its key as the reading writes it (BOS, DAL), whatever the line calls it — in markets and picks (see ONE PICK PER QUESTION) and in every reason, against and risk too: never its city, nickname or full name ("DAL", never "Dallas", "Mavericks" or "Dallas Mavericks"); players by the name Real lists for them, with the tag in brackets the reading gives a player who shares his name ("Elias Pettersson (D)"). Tennis and UFC: the players / fighters as the reading names them.
 The crowd: a pick's confidence is your chance from the reading, never the crowd's — a lopsided Real poll or confident chat is no reason to raise one (crowds lose often), and never a reason or "against" on a card; what the chat saw happen (an injury, foul trouble, who's hot) is evidence only as the reading uses it.
 - THE READING IS FIXED. It was made from the games, players and matchups without seeing any lines or odds. Don't revise it, and never treat where a line sits as information about who is better: lines are only targets. You never see prices; don't guess or mention them.
 - confidence = your honest probability that the pick wins, derived from the reading: the projection, its range (low–high ≈ 10th–90th percentile), and how often the player/team cleared that number recently (LAST GAMES table, newest first). 50 = coin flip.
@@ -10203,7 +10240,7 @@ Answer with the JSON object described by the response format.`;
     if (isProp) {
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt);
       const mk = String(t.market || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\b(alt|live|own|line)\b/g, ' ').replace(/[^a-z0-9+ ]/g, ' ').replace(/\s+/g, ' ').trim();
-      const nm = normName(t.player).split(' '), who = `${nm[nm.length - 1]} ${(nm[0] || '')[0] || ''}`; // family name + first initial: "C. De Ketelaere" is "Charles De Ketelaere"
+      const tw = twinSplit(t.player), nm = normName(tw.base).split(' '), who = `${nm[nm.length - 1]}${tw.tag ? ` (${tw.tag.toLowerCase()})` : ''} ${(nm[0] || '')[0] || ''}`; // family name + first initial: "C. De Ketelaere" is "Charles De Ketelaere" (1.64.1: and a twin's tag)
       return Number.isFinite(L) && mk && nm[0] ? { key: `prop|${who}|${mk}`, dir: over ? 'over' : 'under', line: L, first: nm.length > 1 ? nm[0] : '' } : null;
     }
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
@@ -10262,9 +10299,9 @@ Answer with the JSON object described by the response format.`;
       // (1.63.5, Leeds v Liverpool watched: "Wirtz 2+ Shots on Target Under 1.5" beside "Shots on Target Under 1.5" — one bet, two rows: a rung
       //  in the market's own name that IS the line, N+ at N − 0.5, is no part of the question)
       const rg = /(?:^|[^\d.+\-])(\d+)\s?\+(?!\s*\d)/.exec(String(t.market || '')), mk0 = rg && Number.isFinite(L) && Math.abs(+rg[1] - 0.5 - L) < 1e-9 ? String(t.market || '').replace(/(\d+)\s?\+(?!\s*\d)/, ' ') : t.market;
-      const mk = betText(mk0).replace(/\b(alt|live|own|line)\b/g, ' ').replace(/\b(rest of (the )?(game|match)|remaining|from now)\b/g, ' ').replace(/\s+/g, ' ').trim(), nm = normName(t.player).split(' ');
+      const tw = twinSplit(t.player), mk = betText(mk0).replace(/\b(alt|live|own|line)\b/g, ' ').replace(/\b(rest of (the )?(game|match)|remaining|from now)\b/g, ' ').replace(/\s+/g, ' ').trim(), nm = normName(tw.base).split(' ');
       if (!Number.isFinite(L) || !mk || !nm[0]) return null;
-      return { k: `prop|${nm[nm.length - 1]}|${mk}${rest ? ' (rest of the game)' : ''}`, d: over ? 'over' : 'under', l: L, who: nm.length > 1 ? nm[0] : '' }; // (tagBets adds the first name to k)
+      return { k: `prop|${nm[nm.length - 1]}${tw.tag ? ` (${tw.tag.toLowerCase()})` : ''}|${mk}${rest ? ' (rest of the game)' : ''}`, d: over ? 'over' : 'under', l: L, who: nm.length > 1 ? nm[0] : '' }; // (tagBets adds the first name to k; 1.64.1: a twin's tag goes with his family name)
     }
     if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); const wn = winNo(t, names, sport); if (wn) return betOf(wn, false, false, names, sport); if (!t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && WIN_Q.test(String(t.market || '')) && ![...(names.a || []), ...(names.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim())) return null; } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
@@ -12499,9 +12536,9 @@ Answer with the JSON object described by the response format.`;
   /** A projected player's line in a final box: his whole name, else his last name with the same first name (an initial or a short form —
    *  Herb / Herbert — matches; Jalen ≠ Jaylin), else the same names in another order. Two rows that fit equally: none (can't tell). */
   function projBoxRow(box, name) {
-    const want = normName(name), n = want.split(' '), last = n[n.length - 1], first = n[0] || '';
+    const tw = twinSplit(name), want = normName(tw.base), n = want.split(' '), last = n[n.length - 1], first = n[0] || '';
     if (!last) return null;
-    const rows = (box || []).map(b => ({ b, nm: normName(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`) })).filter(x => x.nm);
+    const rows = (box || []).filter(b => twinTagOk(tw.tag, b)).map(b => ({ b, nm: normName(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`) })).filter(x => x.nm); // (1.64.1: "Elias Pettersson (D)" is the defenceman's row)
     const exact = rows.filter(x => x.nm === want);
     if (exact.length) return exact.length === 1 ? exact[0].b : null;
     const like = rows.filter(x => { const y = x.nm.split(' '), f = y[0] || ''; return y[y.length - 1] === last && f[0] === first[0] && (sameFirst(first, f) || f.startsWith(first) || first.startsWith(f)); });
@@ -14907,14 +14944,22 @@ Answer with the JSON object described by the response format.`;
   const fk = (t, isProp, rec, conf) => !findQ || (findHit(findQ, findHay(t, isProp, rec), conf ?? shownConf(t)) && (!findQ.chat || (!!t?.player && chatLean(t, rec || cur.data) === findQ.chat))); // (conf: the chance the row itself shows, where it isn't shownConf's — 1.30 review)
   const lettersOnly = x => normName(x).replace(/ /g, '');
   function findBox(box, name) {
-    const n = normName(name).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
+    const tw = twinSplit(name), tag = tw.tag, n = normName(tw.base).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
     if (!last) return null;
+    const tagOk = b => twinTagOk(tag, b); // (1.64.1) a twin's tag
     const c = (box || []).filter(b => { const bn = normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' '); return bn[bn.length - 1] === last; });
-    const hit = c.find(b => normName(b.player?.firstName || '')[0] === fi) || (c.length === 1 ? c[0] : null);
-    if (hit) return hit;
+    const full = n.join(' '), same = c.filter(b => twinKey(b.player?.firstName, b.player?.lastName) === full), ids = new Set(same.map(b => String(pidOf(b) ?? '')));
+    if (ids.size > 1 || same.some(twinOf)) { // (1.64.1) two players of the game with this name: the tag says which; no tag, neither
+      if (!tag) return null;
+      const hit = same.filter(tagOk); return new Set(hit.map(b => String(pidOf(b) ?? ''))).size === 1 ? hit[0] : null;
+    }
+    const c2 = c.filter(tagOk), first = n.slice(0, -1).join(' ');
+    const f0 = n[0] || '', ini = c2.filter(b => normName(b.player?.firstName || '')[0] === fi), lead = ini.filter(b => { const bf = normName(b.player?.firstName || '').split(' ')[0]; return bf.startsWith(f0) || f0.startsWith(bf); });
+    const hit = (first.length >= 2 && c2.find(b => normName(b.player?.firstName || '') === first)) || lead[0] || (ini.length === 1 ? ini[0] : null) || (c2.length === 1 ? c2[0] : null); // (1.64.1: his own first name first — Jalen, not Jaylin, Williams; review: one his written name begins or that begins it — Cam / Cameron, Herb / Herbert —, else the one row with his initial — Mike / Michael)
+    if (hit) { const hk = twinKey(hit.player?.firstName, hit.player?.lastName); return c2.some(b => String(pidOf(b) ?? '') !== String(pidOf(hit) ?? '') && twinKey(b.player?.firstName, b.player?.lastName) === hk) || (!tag && twinOf(hit)) ? null : hit; } // ("E. Pettersson": one of two who share a name — neither)
     const want = [...n].sort().join(' '); // same name, other order (e.g. family name first)
-    const same = (box || []).filter(b => normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' ').sort().join(' ') === want);
-    return same.length === 1 ? same[0] : null;
+    const so = (box || []).filter(b => tagOk(b) && normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' ').sort().join(' ') === want);
+    return so.length === 1 ? so[0] : null;
   }
   // Prop market → the box-score labels Real uses (checked on real NFL, college football, NBA, NHL, soccer and MLB box scores).
   // Each market lists alternatives, tried in order, so the same words work for every position: a QB's "Touchdowns" are his
@@ -15578,7 +15623,7 @@ Answer with the JSON object described by the response format.`;
     const out = {}; for (const x of keys) out[x] = all[x];
     try { gs('pbox', out); } catch { /* kept in the tab */ }
   }
-  const pboxSlim = rows => (rows || []).map(b => ({ playerId: b.playerId, teamId: b.teamId, player: { firstName: b.player?.firstName || '', lastName: b.player?.lastName || '' }, statValues: (b.statValues || []).filter(q => q && q.label != null && String(q.value ?? '').length <= 16).map(q => ({ label: q.label, value: q.value })) })).filter(b => b.statValues.length);
+  const pboxSlim = rows => (rows || []).map(b => ({ playerId: b.playerId, teamId: b.teamId, ...(b.position ? { position: b.position } : {}), player: { firstName: b.player?.firstName || '', lastName: b.player?.lastName || '' }, statValues: (b.statValues || []).filter(q => q && q.label != null && String(q.value ?? '').length <= 16).map(q => ({ label: q.label, value: q.value })) })).filter(b => b.statValues.length);
   /** A box read while the game is in a break after its nth regulation period ("End 1st", "Half", "HT", "End 5th") is kept as the nth's. */
   function partSnapNote(game, rows, sport) {
     try {
@@ -15624,7 +15669,7 @@ Answer with the JSON object described by the response format.`;
         const fb = byId.get(String(id)); if (!fb || !Array.isArray(e) || !Array.isArray(e[1])) continue;
         const sum = e[1].slice(0, n).reduce((acc, r) => acc.map((v, i) => v + (+(r || [])[i] || 0)), hoops ? [0, 0, 0] : [0, 0, 0, 0, 0, 0]);
         const sv = hoops ? [['pts', sum[0]], ['3fg', `${sum[1]}/${sum[1]}`], ['ast', sum[2]]] : [['rec', sum[0]], ['reyds', sum[1]], ['car', sum[2]], ['ruyds', sum[3]], ['pyds', sum[4]], ['c/att', `${sum[5]}/${sum[5]}`]];
-        rows.push({ playerId: fb.playerId, teamId: fb.teamId, player: { firstName: fb.player?.firstName || '', lastName: fb.player?.lastName || '' }, statValues: sv.map(([label, value]) => ({ label, value: String(value) })) });
+        rows.push({ playerId: fb.playerId, teamId: fb.teamId, ...(fb.position ? { position: fb.position } : {}), player: { firstName: fb.player?.firstName || '', lastName: fb.player?.lastName || '' }, statValues: sv.map(([label, value]) => ({ label, value: String(value) })) });
       }
       if (rows.length) out[n] = rows;
     }
@@ -15667,7 +15712,7 @@ Answer with the JSON object described by the response format.`;
     if (onB) return onB.p.subOnMinute != null && onB.p.subOnMinute !== '' ? null : playing ? null : 'bench';
     if (bx) return null; // (Real's box has a row for him: never out by the squad)
     const loose = n => normName(n).split(' ').filter(w => w.length >= 3); // (any word of his name in any squad player's: a spelling the panel can't match — never "out")
-    const want = loose(name), all = [...xi, ...bench, ...(box || [])].flatMap(r => loose(`${r.player?.firstName || ''} ${r.player?.lastName || ''} ${r.player?.displayName || ''}`));
+    const want = loose(twinSplit(name).base), all = [...xi, ...bench, ...(box || [])].flatMap(r => loose(`${r.player?.firstName || ''} ${r.player?.lastName || ''} ${r.player?.displayName || ''}`));
     return want.some(w => all.includes(w)) ? null : 'out';
   }
   /** (1.63.5) A substitute's share of what is still to come of a starter's rate, with m minutes left: the chance he comes on (fewer chances late)
@@ -20054,7 +20099,7 @@ Answer with the JSON object described by the response format.`;
   const whoNames = () => {
     const sig = `${cur.key}|${Object.values(cur.preds || {}).map(r => r?.at || 0).join(',')}|${(cur.liveBox || []).length}`;
     if (whoMemo && whoMemo.sig === sig) return whoMemo.m;
-    const m = new Map(), add = full => { const n = normName(full).split(' '); if (n.length < 2 || n[0].length < 2) return; const fam = n[n.length - 1]; if (!m.has(fam)) m.set(fam, new Set()); m.get(fam).add(n[0]); };
+    const m = new Map(), add = full => { const n = normName(twinSplit(full).base).split(' '); if (n.length < 2 || n[0].length < 2) return; const fam = n[n.length - 1]; if (!m.has(fam)) m.set(fam, new Set()); m.get(fam).add(n[0]); };
     for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) for (const x of [...(rec?.pred?.player_props || []), ...(rec?.pred?.player_projections || [])]) add(x?.player);
     for (const b of cur.liveBox || []) add(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`);
     whoMemo = { sig, m }; return m;
@@ -20679,9 +20724,9 @@ Answer with the JSON object described by the response format.`;
   function chatRoster(rec, box = cur.liveBox) {
     const k = `${rec?.at ?? ''}|${(box || []).length}|${(rec?.gen?.props || []).length}`, hit = chatRosterMemo.get(k); if (hit) return hit;
     const names = new Set();
-    for (const pl of rec?.pred?.player_projections || []) if (pl?.player) names.add(normName(pl.player));
-    for (const t of rec?.pred?.player_props || []) if (t?.player) names.add(normName(t.player));
-    for (const t of rec?.gen?.props || []) if (t?.player) names.add(normName(t.player));
+    for (const pl of rec?.pred?.player_projections || []) if (pl?.player) names.add(normName(twinSplit(pl.player).base)); // (1.64.1 review: a twin's tag is no word of his name)
+    for (const t of rec?.pred?.player_props || []) if (t?.player) names.add(normName(twinSplit(t.player).base));
+    for (const t of rec?.gen?.props || []) if (t?.player) names.add(normName(twinSplit(t.player).base));
     for (const b of box || []) { const pl = b?.player || {}, n = normName(pl.displayName || pl.fullName || `${pl.firstName || ''} ${pl.lastName || ''}`); if (n.includes(' ')) names.add(n); }
     const first = new Map(), last = new Map();
     for (const n of names) { const ws = n.split(' '); if (ws.length < 2) continue; first.set(ws[0], (first.get(ws[0]) || 0) + 1); last.set(ws[ws.length - 1], (last.get(ws[ws.length - 1]) || 0) + 1); }
@@ -20691,7 +20736,7 @@ Answer with the JSON object described by the response format.`;
   /** A player's name as a comment may write it: his whole name; his last name where it is 4+ letters, his alone in the game and not a plain
    *  word; his first name the same way ("Luka"). → RegExp over normName's text. */
   function chatNameRe(player, roster = null) {
-    const nm = normName(player), ws = nm.split(' ').filter(Boolean); if (!ws.length || nm.length < 3) return null;
+    const nm = normName(twinSplit(player).base), ws = nm.split(' ').filter(Boolean); if (!ws.length || nm.length < 3) return null; // (1.64.1: a twin's tag is no word of his name)
     if (roster && roster.re.has(nm)) return roster.re.get(nm);
     const alt = [ws.join('\\s+')], last = ws[ws.length - 1], first = ws[0];
     if (ws.length >= 2 && last.length >= 4 && !CHAT_PLAIN_LAST.has(last) && (!roster || (roster.last.get(last) || 0) <= 1)) alt.push(last);
@@ -22793,7 +22838,7 @@ Answer with the JSON object described by the response format.`;
   const OWN_PITCHER = new Set(['Outs Recorded', 'Earned Runs', 'Hits Allowed', 'Pitches Thrown']), OWN_BATTER = new Set(['Hits', 'Total Bases', 'Home Runs', 'RBIs', 'Runs', 'Hits + Runs + RBIs', 'Stolen Bases']), OWN_BATTER_ONLY = { Hits: [['h/ab'], ['hits']] };
   const OWN_FAMILY = { nba: 'hoops', wnba: 'hoops', ncaam: 'hoops', ncaaw: 'hoops', nfl: 'football', ncaaf: 'football', nhl: 'nhl', soccer: 'soccer', mlb: 'baseball', ncaabb: 'baseball' };
   /** Two names for the same player: the same last name, the same first letter, and first names that don't differ (Jalen ≠ Jaylin). */
-  const samePl = (a, b) => { const x = normName(a).split(' '), y = normName(b).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); };
+  const samePl = (a, b) => { const ta = twinSplit(a), tb = twinSplit(b); if (ta.tag && tb.tag && ta.tag !== tb.tag) return false; const x = normName(ta.base).split(' '), y = normName(tb.base).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); }; // (1.64.1: "(C)" and "(D)" are two players)
   /** 1.28 — the main line of the panel's own lines: the half-point line whose over and under are closest to an even chance. A market sets
    *  its main line near the middle of what can happen, not at floor(projection) + .5, which put the under ahead on most counted markets
    *  (threes projected 12.4: Over 11.5 55%, Over 12.5 44%). Never at or under what is already there in-game (`floor`: the number at the
