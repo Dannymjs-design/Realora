@@ -2320,8 +2320,11 @@
     const st = si.stats, list = (Array.isArray(st) ? st : Object.values(st || {}).flat()).filter(Boolean), v = k => { const q = list.find(x => String(x.label || '').toLowerCase() === k); const n = q ? parseFloat(q.value) : NaN; return Number.isFinite(n) && n > 0 ? n : null; };
     return { G: +si.games, ppg: v('ppg'), oppg: v('oppg') };
   }
-  /** Real lists fewer of a side's games than its season counts (by 2 or more): the season's numbers, the list's count. */
-  const SHORT_LIST = (listed, so) => !!so && so.G >= listed + 2;
+  /** Real's list holds under half of a side's season (its own count; one game listed at least) — so.G against the games listed. */
+  const SHORT_LIST = (listed, so) => !!so && Number.isFinite(listed) && listed >= 1 && so.G >= listed + 2 && listed < so.G / 2;
+  /** (review of 1.64.4) The side's finished games this season on Real's schedule (GAME FLOW's read — the whole season, never the recent-games
+   *  list's few), or null with no schedule read: what SHORT_LIST counts as listed. */
+  const seasonListed = (d, tid, game) => { const L = d?.flow?.sched?.[tid]; return Array.isArray(L) ? L.filter(it => (game?.season == null || it.s === game.season) && schedScore(it)).length : null; };
   function hoopsModel(d, sport) {
     const M = HOOPS_MODEL[sport], game = d.game;
     if (!M || !d.flow?.sched) return null;
@@ -2330,7 +2333,7 @@
       const cur = all.filter(x => x.s === game.season);
       // (1.64.4) a season Real's list holds under half of, with its own points for and against: those, over its whole season
       let so = null; try { so = seasonOf(d, d.teamIds.indexOf(tid), game); } catch { so = null; }
-      if (so && so.ppg && so.oppg && cur.length >= 1 && SHORT_LIST(cur.length, so) && cur.length < so.G / 2) return { n: so.G, cur: so.G, listed: cur.length, season: true, f: so.ppg, ag: so.oppg };
+      if (so && so.ppg && so.oppg && SHORT_LIST(cur.length, so)) return { n: so.G, cur: so.G, listed: cur.length, season: true, f: so.ppg, ag: so.oppg };
       const list = cur.length >= 3 ? cur : all.filter(x => x.s !== game.season).slice(-Math.max(0, 6 - 2 * cur.length)).concat(cur);
       if (!list.length) return null;
       const n = list.length;
@@ -7714,7 +7717,7 @@
         const week = before.filter(x => when - new Date(x.dateTime) < 7 * 864e5).length, fortnight = before.filter(x => when - new Date(x.dateTime) < 14 * 864e5).length;
         // (1.64.4) a list that holds fewer of its games than its season counts can't tell its rest: said so, never "37 days since its last game"
         let so = null; try { so = seasonOf(d, i, game); } catch { so = null; }
-        const nSeason = before.filter(x => game.season == null || x.season == null || x.season === game.season).length;
+        const nSeason = seasonListed(d, tid, game);
         if (SHORT_LIST(nSeason, so)) { restLines.push(`${tk(tid)}: rest not known — Real lists only ${nSeason} of its ${so.G} games this season${days != null ? ` (the last it lists: ${days} day(s) ago)` : ''}${next ? `, next: ${next.day} ${next.homeTeamId === tid ? 'vs' : '@'} ${tk(next.homeTeamId === tid ? next.awayTeamId : next.homeTeamId)}` : ''}`); return; }
         restLines.push(`${tk(tid)}: ${days != null ? `${days} day(s) since last game${days <= 1 ? ' (back-to-back)' : ''}` : 'no recent game'}, ${week} game(s) in the past 7 days, ${fortnight} in the past 14${next ? `, next: ${next.day} ${next.homeTeamId === tid ? 'vs' : '@'} ${tk(next.homeTeamId === tid ? next.awayTeamId : next.homeTeamId)}` : ''}`);
       });
@@ -7993,7 +7996,7 @@
             else if (conf.length) BL.push(`${tk(tid)} — conference play: ${conf.length} game${conf.length === 1 ? '' : 's'} so far — not enough yet to set apart from its ${non.length} non-conference game${non.length === 1 ? '' : 's'}`);
           });
         } catch (e) { note('A reading section crashed', `SCORING BASELINE & DATA COVERAGE (conference rows): ${errLine(e)}`); }
-        d.teamIds.forEach((tid, i) => { let so = null; try { so = seasonOf(d, i, game); } catch { so = null; } if (S[i].n > 2 && SHORT_LIST(S[i].n, so) && S[i].n < so.G / 2) BL.push(`⚠ DATA COVERAGE: Real lists only ${S[i].n} of ${tk(tid)}'s ${so.G} games this season — the results above stand on those ${S[i].n}${so.ppg && so.oppg ? `; its season on Real: ${f1(so.ppg)} scored and ${f1(so.oppg)} allowed a game` : ''}. Lean on its season numbers over the ${S[i].n} listed, keep ranges wide, and flag it in risks.`); }); // (1.64.4)
+        d.teamIds.forEach((tid, i) => { let so = null; try { so = seasonOf(d, i, game); } catch { so = null; } const nL = seasonListed(d, tid, game); if (S[i].n > 2 && SHORT_LIST(nL, so)) BL.push(`⚠ DATA COVERAGE: Real lists only ${nL} of ${tk(tid)}'s ${so.G} games this season — the results above stand on those${so.ppg && so.oppg ? `; its season on Real: ${f1(so.ppg)} scored and ${f1(so.oppg)} allowed a game` : ''}. Lean on its season numbers over the ${nL} listed, keep ranges wide, and flag it in risks.`); }); // (1.64.4)
         d.teamIds.forEach((tid, i) => { if (S[i].n <= 2) BL.push(`⚠ DATA COVERAGE: Real has only ${S[i].n} finished game${S[i].n === 1 ? '' : 's'} for ${tk(tid)} this season${college ? ' — usually a smaller program Real barely tracks' : ''}. Lean on the opponent's results vs similar teams and the typical total, keep ranges wide, and flag it in risks.`); });
         L.push(`\n# SCORING BASELINE & DATA COVERAGE (start projected_points here, then adjust)\n` + BL.join('\n'));
         try { const TD = todayLines(d, sport); if (TD) L.push(TD); } catch (e) { note('A reading section crashed', `TODAY IN THIS COMPETITION: ${errLine(e)}`); }
@@ -14684,13 +14687,13 @@ Answer with the JSON object described by the response format.`;
     .badge { font-size: 11px; color: #fff; background: var(--acc2); border-radius: 999px; padding: 2px 8px; }
     .badge2 { font-size: 9.5px; color: #1a1300; background: var(--mid); border-radius: 4px; padding: 1px 5px; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; flex: none; align-self: center; }
     /* the live score */
-    .live { display: flex; flex-wrap: wrap; row-gap: 4px; align-items: center; gap: 8px; margin-bottom: 8px; padding: 8px 10px; background: linear-gradient(90deg, rgba(255,77,79,.13), rgba(255,77,79,.03)); border: 1px solid rgba(255,77,79,.28); border-radius: 12px; }
+    .live { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 8px; padding: 8px 10px; background: linear-gradient(90deg, rgba(255,77,79,.13), rgba(255,77,79,.03)); border: 1px solid rgba(255,77,79,.28); border-radius: 12px; }
     .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: pulse 1.2s infinite; flex: none; }
     .live .lv { font-size: 10.5px; font-weight: 750; letter-spacing: .09em; color: var(--red); }
-    .live .sep { color: transparent; font-size: 0; } .live .sc { font-size: 15px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; } /* (1.64.4: the score, the period and Real's notice each on one line — a notice with no room goes to its own line, never clipped to a sliver) */
+    .live .sep { color: transparent; font-size: 0; } .live .sc { font-size: 15px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .live.fin { background: var(--card); border-color: var(--line); } .live.fin .lv { color: var(--dim); }
     .live .per { margin-left: auto; font-size: 11.5px; color: var(--dim); font-weight: 600; white-space: nowrap; } .live .per .sep { display: none; }
-    .live .stpw { font-size: 10.5px; font-weight: 650; color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; max-width: 100%; min-width: min(9em, 100%); box-sizing: border-box; } .live .stpw.clk { color: var(--gc); border-color: rgba(244,192,68,.45); } /* 1.57: what stopped play, in Real's words */
+    .live .stpw { font-size: 10.5px; font-weight: 650; color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; min-width: 9em; box-sizing: border-box; } .live .stpw.clk { color: var(--gc); border-color: rgba(244,192,68,.45); } /* 1.57: what stopped play, in Real's words */
     /* notes above the picks */
     .warn { font-size: 11.5px; color: #f2d58a; background: rgba(244,192,68,.08); border: 1px solid rgba(244,192,68,.24); border-radius: 10px; padding: 7px 9px; margin: 0 0 8px; }
     .warn.note { color: var(--dim); background: var(--card); border-color: var(--line); }
@@ -16076,7 +16079,7 @@ Answer with the JSON object described by the response format.`;
   const WIN_COMBO = (text, names) => { const t0 = String(text || ''), b = namesOut(t0, names).toLowerCase(); if (/&|\band\b|\bplus\b|\//.test(b) && /\b(?:to win|wins?|winner|winning team|money ?line|ml|result|1x2|3-?way)\b/.test(b) && /\b(?:over|under|totals?|btts|both teams|to score)\b|\d/.test(b.replace(/\b(?:1x2|[23][- ]?way)\b/g, ' '))) return true;
     // (1.64.4, Stonehill @ LSU watched: "LSU & Over 151.5" · Yes was folded as LSU's moneyline — "the same bet as LSU" — and read ✓ at the final it
     //  lost) one side's name joined to a total is that side's win and the total, as the tracker's joined rule reads it; "Over/Under" is no join
-    const j = b.replace(/\bover\s*\/\s*under\b|\bunder\s*\/\s*over\b|\bo\s*\/\s*u\b/g, ' '), named = arr => namesOut(t0, { a: arr || [] }) !== t0;
+    const j = b.replace(/\bover\s*\/\s*under\b|\bunder\s*\/\s*over\b|\bo\s*\/\s*u\b/g, ' '), t1 = t0.replace(/\s+(?:yes|no)\s*$/i, ''), named = arr => namesOut(t1, { a: arr || [] }) !== t1; // (review: a trailing Yes / No is the pick — never New Orleans' "NO")
     return named(names?.a) !== named(names?.h) && /&|\band\b|\bplus\b|\//.test(j) && /\b(?:over|under)\s*\d/.test(b) && !/\bteam total|\btt\b/.test(b); }; // (1.63.4 review: "Moneyline 2-Way (incl. OT and Shootout)" is the moneyline — the 2 of "2-Way" is no joined question; a number anywhere else still is: "& 6 Goals or More", "1st Half & Match")
   /** (1.63.4) "Both Teams 100+ Points", "Both Teams to Score 2+ Goals": both sides to reach a number — the number it needs, or null (plain
    *  "both teams to score", or no number). */
@@ -16143,6 +16146,9 @@ Answer with the JSON object described by the response format.`;
    *  (less the part's start) once it ended. Keyed by the game, the player and the market — never the line: both bound the part's count itself. */
   const partSeen = new Map();
   const partSeenOf = (t, game, sport) => { if (game?.id == null) return {}; const k = `${sport}:${game?.id}|${String(t.player || '').toLowerCase()}|${String(t.market || '').toLowerCase()}`; let m = partSeen.get(k); if (!m) { if (partSeen.size > 600) partSeen.clear(); m = {}; partSeen.set(k, m); } return m; };
+  /** (review of 1.64.4) The regulation period Real's game was in when the box on screen was read (cur.boxMom's own moment), or null when the box
+   *  isn't the game on screen's own. */
+  const partBoxPer = (game, box, sport) => { const m = cur.boxMom; if (!m || !m.where || !game || game.id == null || box !== cur.liveBox || m.at !== cur.boxAt || m.key !== `${sport}:${game.id}`) return null; let w = null; try { w = JSON.parse(m.where); } catch { w = null; } return Array.isArray(w) && Number.isFinite(+w[0]) ? +w[0] : null; };
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     rec = rowRec(t, isProp, rec);
     if (!isProp && !t.promoted && !o.yaDone) { let ya = null; try { ya = ynAnyGoal(t, namesOf(rec), rec?.sport); } catch { ya = null; } // (1.63.14: "Goal in 3rd Period" · Yes — Over 0.5 of the 3rd — only where nothing else reads the question: "FUL to Score", YRFI keep their own words)
@@ -16213,9 +16219,10 @@ Answer with the JSON object described by the response format.`;
             // (1.64.4, Stonehill @ LSU watched: a 1st-quarter Over 0.5 called won at 1 in the quarter went back to an open line in the 2nd; an
             //  Under 1.5 called won at 1 went back once she had 2 more) — what the panel saw of the part is kept: the most it had while the part
             //  ran (its count only goes up: a floor) and the least of the game so far since it ended (a ceiling), each settles it
-            //  (the ceiling is kept only once Real's own period is past the part's — never at a clock the panel ticked on to its end)
+            //  (the ceiling is kept only from a box read once Real's own period was past the part's — the box's own moment, cur.boxMom: never at a
+            //  clock the panel ticked on to its end, nor from a box that lags the game; review of 1.64.4)
             const hiNow = (v1 ?? cur0) - (v0 ?? 0), pm = partSeenOf(t, game, sport), up = PART_UP.test(String(t.market || '')) && !PART_NOT_UP.test(String(t.market || ''));
-            if (up && Number.isFinite(hiNow) && (settled || so || (+game.period || 0) > nAt(pw.s1))) pm.hi = pm.hi == null ? hiNow : Math.min(pm.hi, hiNow);
+            if (up && Number.isFinite(hiNow) && (settled || so || partBoxPer(game, box, sport) > nAt(pw.s1))) pm.hi = pm.hi == null ? hiNow : Math.min(pm.hi, hiNow);
             const hi = Math.min(Number.isFinite(hiNow) ? hiNow : Infinity, pm.hi ?? Infinity);
             if (up && pm.lo != null && pm.lo > L) return { p: over ? 1 : 0, txt: `${wNm}: ended — had ${pm.lo} in it, past ${L}`, done: over ? 'won' : 'lost' };
             if (up && hi < L) return { p: over ? 0 : 1, txt: `${wNm}: ended — at most ${Math.max(0, hi)} (${herWords('his game so far', sport)})`, done: over ? 'lost' : 'won' };
@@ -16225,7 +16232,7 @@ Answer with the JSON object described by the response format.`;
           return { p: v === L ? 0.5 : won ? 1 : 0, txt: `${wNm}: finished with ${v}${v === L ? ', on the line' : ''}`, done: v === L ? 'push' : won ? 'won' : 'lost' };
         }
         let have = 0;
-        if (!before) { const v0 = atN(nAt(pw.s0)); if (v0 == null) return null; have = Math.max(0, cur0 - v0); const pm = partSeenOf(t, game, sport); pm.lo = Math.max(pm.lo ?? 0, have); }
+        if (!before) { const v0 = atN(nAt(pw.s0)); if (v0 == null) return null; have = Math.max(0, cur0 - v0); const bp = partBoxPer(game, box, sport); if (!(bp > nAt(pw.s1))) { const pm = partSeenOf(t, game, sport); pm.lo = Math.max(pm.lo ?? 0, have); } } // (a floor never from a box read past the part)
         if (have > L) return { p: over ? 1 : 0, txt: `${wNm}: has ${have}, past ${L}`, done: over ? 'won' : 'lost' };
         const projW = Number.isFinite(+t.projection) && t.projection !== '' && t.projection != null ? +t.projection : Number.isFinite(+t.range_low) && Number.isFinite(+t.range_high) && t.range_low !== '' && t.range_high !== '' && t.range_low != null && t.range_high != null ? (+t.range_low + +t.range_high) / 2 : NaN;
         if (!Number.isFinite(projW)) return null;

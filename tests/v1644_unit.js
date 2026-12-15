@@ -15,6 +15,8 @@ const names = { a: ['STO', 'Stonehill'], h: ['LSU', 'LSU'] };
   check('…a team total stays a total ("LSU Team Total Over/Under" · LSU Over 100.5)', S.WIN_COMBO('LSU Team Total Over 100.5', names) === false && S.WIN_COMBO('LSU Team Total Over/Under LSU Over 100.5', names) === false);
   check('…the game total stays a total ("Total Points" · Over 151.5)', S.WIN_COMBO('Total Points Over 151.5', names) === false);
   check('…both sides named is no one side\'s win ("STO / LSU Over 151.5")', S.WIN_COMBO('STO / LSU Over 151.5', names) === false);
+  const nop = { a: ['NO', 'Pelicans'], h: ['LAL', 'Lakers'] };
+  check('…"LAL & Over 230.5" · No in a New Orleans game is a combo too (the pick\'s No is no side named "NO")', S.WIN_COMBO('LAL & Over 230.5 No', nop) === true && S.betOf({ market: 'LAL & Over 230.5', pick: 'No', team: 'LAL', counts: 'score' }, false, false, nop, 'nba') == null);
 }
 
 // ── D2: a part prop the tracker called won stays won when the break's box was never read ────────────────────────────────────────
@@ -23,7 +25,8 @@ const names = { a: ['STO', 'Stonehill'], h: ['LSU', 'LSU'] };
   const rec = { sport: 'ncaaw', label: 'STO @ LSU', kind: 'pre', at: Date.now() - 2 * 3600e3, frac: 1, fracRaw: 1, names, pred: { projected_points: { away: 43, home: 110 }, team_picks: [], player_props: [] } };
   const row = (id, f, l, tid, ast) => ({ playerId: id, teamId: tid, player: { firstName: f, lastName: l }, statValues: [{ label: 'min', value: '9' }, { label: 'ast', value: String(ast) }, { label: 'pts', value: '4' }] });
   const box = (ep, mw) => [row(1, 'Ella', 'Pelletier', 284, ep), row(2, 'Mikaylah', 'Williams', 99, mw), row(3, 'Grace', 'Knox', 99, 0), row(4, 'Brooke', 'Paquette', 284, 0)];
-  const tp = (t, g, b) => { Object.assign(S.cur, { game: g, sport: 'ncaaw', key: 'ncaaw:401912975', livePeriods: null, liveBox: b, liveTeamBox: [], liveInjuries: [] }); return S.trackPick({ confidence: 66, reason: '', gen: 1, part: '1st Quarter', ...t }, true, rec, g, b); };
+  // (the box's own moment — cur.boxMom — is the game's as given, unless a test says the box was read at another period: bp)
+  const tp = (t, g, b, bp) => { Object.assign(S.cur, { game: g, sport: 'ncaaw', key: 'ncaaw:401912975', livePeriods: null, liveBox: b, liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), boxMom: { at: 0, key: 'ncaaw:401912975', where: JSON.stringify([bp ?? g.period, String(bp ?? g.period), g.timeRemainingMinutes, g.timeRemainingSeconds, null, null, null, g.status, '']) } }); S.cur.boxMom.at = S.cur.boxAt; return S.trackPick({ confidence: 66, reason: '', gen: 1, part: '1st Quarter', ...t }, true, rec, g, b); };
   const ov = { player: 'Ella Pelletier', team: 'STO', market: '1st Quarter Assists', line: '0.5', pick: 'over', projection: 1.1, range_low: 0, range_high: 2.4 };
   const un = { player: 'Mikaylah Williams', team: 'LSU', market: '1st Quarter Assists', line: '1.5', pick: 'under', projection: 1.2, range_low: 0, range_high: 2.6 };
   const a = tp(ov, gm(5, 17, 1, 4, 42), box(1, 1));
@@ -40,6 +43,10 @@ const names = { a: ['STO', 'Stonehill'], h: ['LSU', 'LSU'] };
   tp(un2, gm(10, 20, 1, 0, 0), box(0, 0));
   const e = tp(un2, gm(10, 24, 2, 9, 30), [row(1, 'Ella', 'Pelletier', 284, 0), row(2, 'Mikaylah', 'Williams', 99, 0), row(3, 'Grace', 'Knox', 99, 2), row(4, 'Brooke', 'Paquette', 284, 0)]);
   check('…a ceiling is never kept at the 1st quarter\'s own 0:00 (an assist in its last seconds can still count): 2 by the 2nd is open, not won', !(e && e.done === 'won'), e);
+  // (review) a box that lags the game: Real's period is the 2nd, the box was read in the 1st (0 then; she had 2 by its end)
+  const ov3 = { ...ov, player: 'Brooke Paquette' }, rows3 = n => [row(1, 'Ella', 'Pelletier', 284, 0), row(2, 'Mikaylah', 'Williams', 99, 0), row(3, 'Grace', 'Knox', 99, 0), row(4, 'Brooke', 'Paquette', 284, n)];
+  const lag = tp(ov3, gm(10, 24, 2, 9, 40), rows3(0), 1), later = tp(ov3, gm(12, 30, 2, 7, 0), rows3(2));
+  check('…a box read in the 1st while Real is in the 2nd keeps no ceiling: her Over 0.5 is not lost for good at "at most 0"', !(later && later.done === 'lost'), [lag, later]);
 }
 
 // ── D3: a blowout's cut on a starter's minutes rises with the lead and reads his own blowouts ──────────────────────────────────────
@@ -65,16 +72,25 @@ const names = { a: ['STO', 'Stonehill'], h: ['LSU', 'LSU'] };
 // ── D4 + D5: a side whose list on Real holds under half its games; a percentage Real keeps as 0 ─────────────────────────────────────
 {
   const { mkLive } = require('./_cc146');
-  const d = mkLive(2, 8, [40, 36], 0.4);
+  const d = mkLive(2, 8, [40, 36], 0.4), sched = n => Array.from({ length: n }, (_, k) => ({ g: 9000 + k, s: 2027, sc: '80-70', o: 'W' }));
   d.teamFeeds[0].statsInfo = { games: 30, season: 2027, stats: [{ label: 'ppg', value: '57.9', rank: 307 }, { label: 'oppg', value: '74.3', rank: 324 }, { label: 'ofg%', value: '.0', rank: 1 }, { label: 'fg%', value: '38.6', rank: 255 }] };
+  d.flow.sched = { 11: sched(12), 22: sched(12) }; // (ATA: 12 of 30 on Real's schedule; LEC: no season count of its own)
   const b = S.brief(d), txt = typeof b === 'string' ? b : String(b?.text || '');
   check('its rest is said not known — never "N day(s) since last game" off a list that lacks most of its games', /ATA: rest not known — Real lists only 12 of its 30 games this season/.test(txt) && !/ATA: \d+ day\(s\) since last game/.test(txt), (txt.match(/^ATA: .*$/m) || [''])[0]);
   check('…⚠ DATA COVERAGE says so, with its season\'s numbers', /⚠ DATA COVERAGE: Real lists only 12 of ATA's 30 games this season[^\n]*57\.9 scored and 74\.3 allowed/.test(txt), (txt.match(/⚠ DATA COVERAGE.*$/m) || [''])[0]);
   check('…the other side, whose list holds its season, is said as before', /^LEC: \d+ day\(s\) since last game/m.test(txt) && !/Real lists only \d+ of LEC/.test(txt));
   check('D5: "ofg% .0 (#1)" is left out; "fg% 38.6 (#255)" stays', !/ofg% \.0/.test(txt) && /fg% 38\.6 \(#255\)/.test(txt), (txt.match(/^ATA season.*$/m) || [''])[0]);
+  // (review) a side whose schedule holds its season — 52 of 52 — whatever the recent-games list's few: no warning, its rest as before;
+  // a side 12 of 14: not under half — its rest as before
+  const d2 = mkLive(2, 8, [40, 36], 0.4);
+  d2.teamFeeds[1].statsInfo = { games: 52, season: 2027, stats: [{ label: 'ppg', value: '110' }, { label: 'oppg', value: '108' }] }; d2.teamFeeds[0].statsInfo = { games: 14, season: 2027, stats: [] };
+  d2.flow.sched = { 11: sched(12), 22: sched(52) };
+  const t2 = (() => { const b2 = S.brief(d2); return typeof b2 === 'string' ? b2 : String(b2?.text || ''); })();
+  check('…a side whose schedule holds all 52 of its games (the recent-games list holds 12): no ⚠ DATA COVERAGE, its rest as before', !/DATA COVERAGE: Real lists only/.test(t2) && /^LEC: \d+ day\(s\) since last game/m.test(t2), (t2.match(/DATA COVERAGE.*$/m) || [''])[0]);
+  check('…a side with 12 of its 14 listed is not "under half": its rest as before', /^ATA: \d+ day\(s\) since last game/m.test(t2), (t2.match(/^ATA: .*$/m) || [''])[0]);
   // the scoring model: the side's season numbers in place of its 3 listed games
-  const sched = { 284: [{ sc: '40-123', o: 'L', s: 2027 }, { sc: '64-80', o: 'L', s: 2027 }, { sc: '64-94', o: 'L', s: 2027 }], 99: Array.from({ length: 12 }, () => ({ sc: '102-47', o: 'W', s: 2027 })) };
-  const dm = { game: { id: 401912975, sport: 'ncaaw', season: 2027, awayTeamId: 284, homeTeamId: 99 }, teamIds: [284, 99], flow: { sched }, teamFeeds: [{ statsInfo: { games: 10, season: 2027, stats: [{ label: 'ppg', value: '57.9' }, { label: 'oppg', value: '74.3' }] } }, { statsInfo: { games: 12, season: 2027, stats: [{ label: 'ppg', value: '101.8' }, { label: 'oppg', value: '46.8' }] } }] };
+  const schedM = { 284: [{ sc: '40-123', o: 'L', s: 2027 }, { sc: '64-80', o: 'L', s: 2027 }, { sc: '64-94', o: 'L', s: 2027 }], 99: Array.from({ length: 12 }, () => ({ sc: '102-47', o: 'W', s: 2027 })) };
+  const dm = { game: { id: 401912975, sport: 'ncaaw', season: 2027, awayTeamId: 284, homeTeamId: 99 }, teamIds: [284, 99], flow: { sched: schedM }, teamFeeds: [{ statsInfo: { games: 10, season: 2027, stats: [{ label: 'ppg', value: '57.9' }, { label: 'oppg', value: '74.3' }] } }, { statsInfo: { games: 12, season: 2027, stats: [{ label: 'ppg', value: '101.8' }, { label: 'oppg', value: '46.8' }] } }] };
   const m = S.hoopsModel(dm, 'ncaaw');
   check('the scoring model takes Stonehill at its season (57.9 scored, 74.3 allowed over 10), not its 3 listed games (allowing 99.0)', m && Math.abs(m.sides[0].ag - 74.3) < 0.01 && Math.abs(m.sides[0].f - 57.9) < 0.01 && m.sides[0].listed === 3, m && m.sides[0]);
   check('…LSU, whose 12 listed are its 12, from its list as before', m && m.sides[1].season !== true && Math.abs(m.sides[1].f - 102) < 0.01, m && m.sides[1]);
@@ -122,6 +138,6 @@ const names = { a: ['STO', 'Stonehill'], h: ['LSU', 'LSU'] };
 
 // ── D8: the LIVE line wraps rather than clip Real's notice to a sliver (the stylesheet; the browser check is tests/v1644.js) ────────
 {
-  check('the LIVE line may wrap; the score and the period never wrap inside; the notice is never held to 42%', /\.live \{ display: flex; flex-wrap: wrap;/.test(S.CSS) && /\.live \.sc \{[^}]*white-space: nowrap/.test(S.CSS) && /\.live \.per \{[^}]*white-space: nowrap/.test(S.CSS) && !/\.stpw \{[^}]*max-width: 42%/.test(S.CSS));
+  check('the LIVE line may wrap (rows 4px apart — review: a row-gap before the gap shorthand was reset to 8px); the score and the period never wrap inside; the notice is never held to 42%', /\.live \{ display: flex; flex-wrap: wrap;[^}]*gap: 4px 8px;/.test(S.CSS) && /\.live \.sc \{[^}]*white-space: nowrap/.test(S.CSS) && /\.live \.per \{[^}]*white-space: nowrap/.test(S.CSS) && !/\.stpw \{[^}]*max-width: 42%/.test(S.CSS));
 }
 done();
