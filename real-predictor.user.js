@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.64.0
+// @version      1.64.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -46,7 +46,7 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', watchLog: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -1000,7 +1000,10 @@
   }
   /** (1.28) `signal`: a reading's Cancel — a read not sent yet never goes, one in flight is stopped at once (its slot given back) and
    *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
-  async function realGetRaw(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
+  /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
+   *  a read that is never kept, Real's line in play for "Wait for the drop"). */
+  async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); return b; }
+  async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
     { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
     if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal, gap); } // (no sign-in heard: Real's own reader)
@@ -1030,7 +1033,7 @@
         const wait = after > 0 ? Math.min(after * 1000, 15000) : 1500 * 2 ** tries;
         nextSlot = Math.max(nextSlot, Date.now() + wait); // everyone waits, not just this request
         free(); await sleep(wait);
-        return realGetRaw(path, { retry, tries: tries + 1, signal, gap });
+        return realGetRaw0(path, { retry, tries: tries + 1, signal, gap });
       }
       if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
       // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
@@ -1051,7 +1054,7 @@
         free(); // (the slot is given back for the wait; the retry takes one again)
         if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
         else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
-        return realGetRaw(path, { retry: false, tries, signal, gap });
+        return realGetRaw0(path, { retry: false, tries, signal, gap });
       }
       if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
       if (signOkWith !== used) okPats = new Set();
@@ -1083,7 +1086,43 @@
   const num = v => (v === null || v === undefined || v === '' ? null : +v);
   const clip = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
   const textOfNodes = nodes => (nodes || []).map(n => (n.text ? n.text : n.children ? textOfNodes(n.children) : '')).join(' ');
-  const pname = p => (p ? (p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.label || '') : '');
+  /* 1.64.1 — two players with one name (the savings comparison of Dec 14 2026, VAN @ SJ: Vancouver lists Elias Pettersson the centre
+   * and Elias Pettersson the defenceman; the briefing wrote both "Elias Pettersson (VAN)", and findBox took whichever came first, so a
+   * prop on one followed the other's line). Each is named with a tag — his position —, "Elias Pettersson (C)" / "Elias Pettersson (D)",
+   * in the briefing (pname), the panel and what Claude writes back; findBox reads the tag, and a name two players share with no tag
+   * follows neither. Two who share a position too get no tag (review: a number in brackets is lost by normName — "#40" and "#25" would be
+   * one key wherever a name is one —, and Real's lists were not seen to carry a number), so neither is followed. Names only: nothing new is
+   * read from Real. */
+  const TWIN_TAG = /\s*\((C|D|F|G|M|W|LW|RW|PG|SG|SF|PF|QB|RB|WR|TE|FB|LB|CB|DE|DT|OL|K|P|SP|RP|1B|2B|3B|SS|LF|CF|RF|DH|GK|DF|MF|FW)\)\s*$/i;
+  function twinSplit(nm) { const s = String(nm ?? ''), m = TWIN_TAG.exec(s); return m ? { base: s.slice(0, m.index), tag: m[1].toUpperCase() } : { base: s, tag: null }; }
+  function twinKey(first, last) { return String(`${first || ''} ${last || ''}`).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\b(jr|sr|ii|iii|iv)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /** a row as the tags read it: a box row, a player card or a players-list entry */
+  function twinRow(b) { return b ? { id: b.playerId ?? b.player?.id ?? b.id, first: b.player?.firstName ?? b.firstName, last: b.player?.lastName ?? b.lastName, pos: b.position || b.player?.position || '' } : null; }
+  /** each player who shares his full name with another (another id): his tag — the position, when theirs all differ; Map id → tag */
+  function twinTags(rows) {
+    const by = new Map();
+    for (const r of rows || []) {
+      if (!r || r.id == null) continue; const k = twinKey(r.first, r.last); if (!k.includes(' ')) continue;
+      if (!by.has(k)) by.set(k, new Map()); const g = by.get(k), o = g.get(String(r.id));
+      if (!o) g.set(String(r.id), { ...r }); else if (!o.pos && r.pos) o.pos = r.pos;
+    }
+    const out = new Map();
+    for (const g of by.values()) {
+      if (g.size < 2) continue;
+      const rs = [...g.values()], pos = rs.map(r => String(r.pos || '').toUpperCase());
+      if (pos.every(x => x && TWIN_TAG.test(`(${x})`)) && new Set(pos).size === rs.length) rs.forEach((r, i) => out.set(String(r.id), pos[i]));
+    }
+    return out;
+  }
+  const TWINS = new Map(); // player id → { tag, k: his name } — only players who share a name, for the tab
+  function twinsSee(list) { try { const rows = (list || []).map(twinRow).filter(Boolean); for (const [id, tag] of twinTags(rows)) { const r = rows.find(x => String(x.id) === id); TWINS.set(id, { tag, k: twinKey(r.first, r.last) }); } } catch { /* names only */ } }
+  /** a row's player as one of the tab's twins: his tag's entry when the row is him — by his id and his name (review: by a name alone, a
+   *  Michael Smith of last night's game made tonight's only Michael Smith no one) — else null */
+  const twinOf = b => { const id = b?.playerId ?? b?.player?.id ?? b?.id, t = id != null ? TWINS.get(String(id)) : null; return t && t.k === twinKey(b?.player?.firstName ?? b?.firstName, b?.player?.lastName ?? b?.lastName) ? t : null; };
+  /** a tag — "(D)" — is his position: a row that says otherwise is not him; a row with no position (an injury's entry) by the tab's own
+   *  tag for him (review), else every row (no tag: every row) */
+  const twinTagOk = (tag, b) => { if (!tag) return true; const p = String(b?.position || b?.player?.position || '').toUpperCase(); if (p) return p === tag; const t = twinOf(b); return !t || t.tag === tag; };
+  const pname = p => { const b = p ? (p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || p.label || '') : ''; const t = p && p.id != null ? TWINS.get(String(p.id)) : null; return t && b && t.k === twinKey(p.firstName, p.lastName) && !TWIN_TAG.test(b) ? `${b} (${t.tag})` : b; };
 
   const SCORE_SPORTS = new Set(['soccer', 'nhl', 'mlb', 'ncaabb']); // low-scoring: every score changes the game, so in-game predictions follow the score
   const FOLLOW_SPORTS = new Set([...SCORE_SPORTS, 'nfl', 'ncaaf']);   // football too: a touchdown or field goal changes the game
@@ -3439,7 +3478,7 @@
     const f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-'), f2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-');
     const avg = arr => (arr.length ? arr.reduce((x, y) => x + y, 0) / arr.length : NaN), pct = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-');
     const sd = arr => { if (arr.length < 3) return NaN; const m = avg(arr); return Math.sqrt(avg(arr.map(x => (x - m) * (x - m)))); };
-    const nameOf = p => (p ? p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || '' : '');
+    const nameOf = p => (p ? pname({ ...p, label: '' }) : ''); // (1.64.1: a tag for two players with one name)
     // each side's recent games read in full, newest first: the game, both team boxes, who was at home, the score
     const gamesOf = tid => Object.entries(d.deep || {}).map(([id, full]) => {
       const m = meta[id], tb = full?.gameBoxScore?.teamBoxScores || [], me = tb.find(t => t.teamId === tid), opp = tb.find(t => t.teamId != null && t.teamId !== tid);
@@ -4540,7 +4579,7 @@
     const f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-'), f2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-'), f3 = v => (Number.isFinite(v) ? v.toFixed(3).replace(/^0\./, '.') : '-');
     const pc = (a, b) => (b > 0 ? `${Math.round((100 * (a || 0)) / b)}%` : '-'), sg = v => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(2) : '-');
     const pl = (n, w) => `${n || 0} ${w}${(n || 0) === 1 ? '' : 's'}`, tonight = t => t.replace(/ a (game|match)\b/g, '');
-    const nameOf = p => (p ? p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || '' : '');
+    const nameOf = p => (p ? pname({ ...p, label: '' }) : ''); // (1.64.1: a tag for two players with one name)
     const who = {};
     for (const p of d.players?.players || []) who[p.id] = nameOf(p);
     for (const full of [d.stats, ...Object.values(d.deep || {})]) for (const b of full?.playerBoxScores || []) if (b.player && !who[pidOf(b)]) who[pidOf(b)] = nameOf(b.player);
@@ -4883,7 +4922,7 @@
     const f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-'), f2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-'), sg = (v, k = 1) => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(k) : '-');
     const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN), sum = a => a.reduce((x, y) => x + (+y || 0), 0);
     const pc = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-'), of = (a, b) => `${a} of ${b}${b ? ` (${Math.round((100 * a) / b)}%)` : ''}`;
-    const nameOf = p => (p ? p.displayName || [p.firstName, p.lastName].filter(Boolean).join(' ') || '' : '');
+    const nameOf = p => (p ? pname({ ...p, label: '' }) : ''); // (1.64.1: a tag for two players with one name)
     const who = {};
     for (const p of d.players?.players || []) who[p.id] = nameOf(p);
     for (const full of [d.stats, ...Object.values(d.deep || {})]) for (const b of full?.playerBoxScores || []) if (b.player && !who[pidOf(b)]) who[pidOf(b)] = nameOf(b.player);
@@ -7468,6 +7507,7 @@
   /** (1.61) …in slices: each `yield` is a place the reading may give the page back between two groups of sections (stepSlices). */
   function* briefGen(d) {
     const { game } = d;
+    twinsSee([...(d.players?.players || []), ...(d.key || []), ...(d.stats?.playerBoxScores || [])]); // (1.64.1) players who share a name: a tag each
     const sport = game.sport;
     const solo = INDIVIDUAL.has(sport);
     const teams = {};
@@ -8919,7 +8959,7 @@
   // Step 1 — the reading. Made from games, players and matchups only: no odds, prices, lines or betting markets.
   const READING_SYSTEM = `You are a sharp, calibrated sports analyst. You get a briefing for one game from the Real Sports app: standings and schedule strength, rest, head-to-head, each side's recent games in full (period scores and box scores), season stats, every key player's recent game logs and splits, injuries and who plays without whom, Real's fan polls and what fans are saying.
 Time words: the GAME section's "Start on the user's own clock" line gives the start on the user's clock, the day (today, tomorrow…) and the part of the day there (a morning, afternoon, evening or night game where the user is) — for wording only: it's the user's clock, not the venue's local time, so never adjust a projection for it. Say "this game"; say "today" only when that line says today, and "tonight" or "night" only for an evening or night game today. Never call a morning or afternoon game a "night" game (no "shooting night", "tonight's pace"). Wherever these instructions or the briefing say "tonight", read "this game" — don't copy the word.
-Names: write every side by its key exactly as the briefing writes it (e.g. IU, PUR) everywhere you name a side — winner.team, projected_score, the summary, key factors, risks, every basis, every team field (player_projections, team_stats, market_reads) and poll picks about a side — never its city, nickname or full name ("IU", never "Indiana", "Hoosiers" or "Indiana Hoosiers"), so every reading of a game names its sides the same way; players by the name Real lists for them. Tennis and UFC: the sides are the players / fighters, named as the briefing names them (winner.team is a name); golf: winner.team is a player.
+Names: write every side by its key exactly as the briefing writes it (e.g. IU, PUR) everywhere you name a side — winner.team, projected_score, the summary, key factors, risks, every basis, every team field (player_projections, team_stats, market_reads) and poll picks about a side — never its city, nickname or full name ("IU", never "Indiana", "Hoosiers" or "Indiana Hoosiers"), so every reading of a game names its sides the same way; players by the name Real lists for them — and when two players share a name, the briefing writes each with a tag in brackets, his position ("Elias Pettersson (C)", "Elias Pettersson (D)"): write the tag every time you name him, or neither can be followed. Tennis and UFC: the sides are the players / fighters, named as the briefing names them (winner.team is a name); golf: winner.team is a player.
 On purpose, you see NO odds, prices, betting lines or betting markets. Build your own reading of the game from the evidence; lines come later in a separate step, after your reading is fixed.
 - Think like a professional scout and handicapper: weigh form (and how strong the opponents were), matchups, home/away, rest and travel, injuries and who absorbs the minutes/touches, pace and efficiency, and how games unfold. Treat polls and fan talk as crowd sentiment, not truth.
 - Be calibrated: win_probability is your honest probability (50 = coin flip); only go far from 50 when the evidence is overwhelming.
@@ -8964,7 +9004,7 @@ Answer with the JSON object described by the response format.`;
   // Step 2 — the picks. Uses the fixed reading against the lines Real lists (numbers only, never prices).
   const PICKS_SYSTEM = `You turn a finished game reading into picks against the lines listed on Real.
 Time words: the "Start on the user's own clock" line (right under "Pre-game." / "LIVE GAME") gives the start on the user's clock, the day (today, tomorrow…) and the part of the day there (for wording only). Say "this game"; say "today" only when that line says today, and "tonight" or "night" only for an evening or night game today. Never call a morning or afternoon game a "night" game (no "shooting night", "tonight's pace"), and don't copy "tonight" from the reading.
-Names: a side is its key as the reading writes it (BOS, DAL), whatever the line calls it — in markets and picks (see ONE PICK PER QUESTION) and in every reason, against and risk too: never its city, nickname or full name ("DAL", never "Dallas", "Mavericks" or "Dallas Mavericks"); players by the name Real lists for them. Tennis and UFC: the players / fighters as the reading names them.
+Names: a side is its key as the reading writes it (BOS, DAL), whatever the line calls it — in markets and picks (see ONE PICK PER QUESTION) and in every reason, against and risk too: never its city, nickname or full name ("DAL", never "Dallas", "Mavericks" or "Dallas Mavericks"); players by the name Real lists for them, with the tag in brackets the reading gives a player who shares his name ("Elias Pettersson (D)"). Tennis and UFC: the players / fighters as the reading names them.
 The crowd: a pick's confidence is your chance from the reading, never the crowd's — a lopsided Real poll or confident chat is no reason to raise one (crowds lose often), and never a reason or "against" on a card; what the chat saw happen (an injury, foul trouble, who's hot) is evidence only as the reading uses it.
 - THE READING IS FIXED. It was made from the games, players and matchups without seeing any lines or odds. Don't revise it, and never treat where a line sits as information about who is better: lines are only targets. You never see prices; don't guess or mention them.
 - confidence = your honest probability that the pick wins, derived from the reading: the projection, its range (low–high ≈ 10th–90th percentile), and how often the player/team cleared that number recently (LAST GAMES table, newest first). 50 = coin flip.
@@ -10203,7 +10243,7 @@ Answer with the JSON object described by the response format.`;
     if (isProp) {
       const txt = String((alt ? t.alt_line : t.line) || ''), over = alt ? (/under/i.test(txt) ? false : /over|\+/i.test(txt) ? true : t.pick !== 'under') : t.pick !== 'under', L = lineIn(txt);
       const mk = String(t.market || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/\b(alt|live|own|line)\b/g, ' ').replace(/[^a-z0-9+ ]/g, ' ').replace(/\s+/g, ' ').trim();
-      const nm = normName(t.player).split(' '), who = `${nm[nm.length - 1]} ${(nm[0] || '')[0] || ''}`; // family name + first initial: "C. De Ketelaere" is "Charles De Ketelaere"
+      const tw = twinSplit(t.player), nm = normName(tw.base).split(' '), who = `${nm[nm.length - 1]}${tw.tag ? ` (${tw.tag.toLowerCase()})` : ''} ${(nm[0] || '')[0] || ''}`; // family name + first initial: "C. De Ketelaere" is "Charles De Ketelaere" (1.64.1: and a twin's tag)
       return Number.isFinite(L) && mk && nm[0] ? { key: `prop|${who}|${mk}`, dir: over ? 'over' : 'under', line: L, first: nm.length > 1 ? nm[0] : '' } : null;
     }
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
@@ -10262,9 +10302,9 @@ Answer with the JSON object described by the response format.`;
       // (1.63.5, Leeds v Liverpool watched: "Wirtz 2+ Shots on Target Under 1.5" beside "Shots on Target Under 1.5" — one bet, two rows: a rung
       //  in the market's own name that IS the line, N+ at N − 0.5, is no part of the question)
       const rg = /(?:^|[^\d.+\-])(\d+)\s?\+(?!\s*\d)/.exec(String(t.market || '')), mk0 = rg && Number.isFinite(L) && Math.abs(+rg[1] - 0.5 - L) < 1e-9 ? String(t.market || '').replace(/(\d+)\s?\+(?!\s*\d)/, ' ') : t.market;
-      const mk = betText(mk0).replace(/\b(alt|live|own|line)\b/g, ' ').replace(/\b(rest of (the )?(game|match)|remaining|from now)\b/g, ' ').replace(/\s+/g, ' ').trim(), nm = normName(t.player).split(' ');
+      const tw = twinSplit(t.player), mk = betText(mk0).replace(/\b(alt|live|own|line)\b/g, ' ').replace(/\b(rest of (the )?(game|match)|remaining|from now)\b/g, ' ').replace(/\s+/g, ' ').trim(), nm = normName(tw.base).split(' ');
       if (!Number.isFinite(L) || !mk || !nm[0]) return null;
-      return { k: `prop|${nm[nm.length - 1]}|${mk}${rest ? ' (rest of the game)' : ''}`, d: over ? 'over' : 'under', l: L, who: nm.length > 1 ? nm[0] : '' }; // (tagBets adds the first name to k)
+      return { k: `prop|${nm[nm.length - 1]}${tw.tag ? ` (${tw.tag.toLowerCase()})` : ''}|${mk}${rest ? ' (rest of the game)' : ''}`, d: over ? 'over' : 'under', l: L, who: nm.length > 1 ? nm[0] : '' }; // (tagBets adds the first name to k; 1.64.1: a twin's tag goes with his family name)
     }
     if (!alt && names) { const la = leadAt(t.promoted ? { ...t, promoted: false } : t, names); if (la) return betOf(la, false, false, names, sport); const wn = winNo(t, names, sport); if (wn) return betOf(wn, false, false, names, sport); if (!t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && WIN_Q.test(String(t.market || '')) && ![...(names.a || []), ...(names.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim())) return null; } // (1.58.1, the review of 1.57: "WCU to lead at half-time" is the 1st half's WCU −0.5 for one-row-a-bet and no-chasing too)
     const pick = String((alt ? t.alt_pick : t.pick) || '').replace(/\((?:live|own line|alt|safer)[^)]*\)/gi, '').trim(), mk = String(t.market || ''), both = `${mk} ${pick}`.toLowerCase();
@@ -12499,9 +12539,9 @@ Answer with the JSON object described by the response format.`;
   /** A projected player's line in a final box: his whole name, else his last name with the same first name (an initial or a short form —
    *  Herb / Herbert — matches; Jalen ≠ Jaylin), else the same names in another order. Two rows that fit equally: none (can't tell). */
   function projBoxRow(box, name) {
-    const want = normName(name), n = want.split(' '), last = n[n.length - 1], first = n[0] || '';
+    const tw = twinSplit(name), want = normName(tw.base), n = want.split(' '), last = n[n.length - 1], first = n[0] || '';
     if (!last) return null;
-    const rows = (box || []).map(b => ({ b, nm: normName(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`) })).filter(x => x.nm);
+    const rows = (box || []).filter(b => twinTagOk(tw.tag, b)).map(b => ({ b, nm: normName(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`) })).filter(x => x.nm); // (1.64.1: "Elias Pettersson (D)" is the defenceman's row)
     const exact = rows.filter(x => x.nm === want);
     if (exact.length) return exact.length === 1 ? exact[0].b : null;
     const like = rows.filter(x => { const y = x.nm.split(' '), f = y[0] || ''; return y[y.length - 1] === last && f[0] === first[0] && (sameFirst(first, f) || f.startsWith(first) || first.startsWith(f)); });
@@ -14907,14 +14947,22 @@ Answer with the JSON object described by the response format.`;
   const fk = (t, isProp, rec, conf) => !findQ || (findHit(findQ, findHay(t, isProp, rec), conf ?? shownConf(t)) && (!findQ.chat || (!!t?.player && chatLean(t, rec || cur.data) === findQ.chat))); // (conf: the chance the row itself shows, where it isn't shownConf's — 1.30 review)
   const lettersOnly = x => normName(x).replace(/ /g, '');
   function findBox(box, name) {
-    const n = normName(name).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
+    const tw = twinSplit(name), tag = tw.tag, n = normName(tw.base).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
     if (!last) return null;
+    const tagOk = b => twinTagOk(tag, b); // (1.64.1) a twin's tag
     const c = (box || []).filter(b => { const bn = normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' '); return bn[bn.length - 1] === last; });
-    const hit = c.find(b => normName(b.player?.firstName || '')[0] === fi) || (c.length === 1 ? c[0] : null);
-    if (hit) return hit;
+    const full = n.join(' '), same = c.filter(b => twinKey(b.player?.firstName, b.player?.lastName) === full), ids = new Set(same.map(b => String(pidOf(b) ?? '')));
+    if (ids.size > 1 || same.some(twinOf)) { // (1.64.1) two players of the game with this name: the tag says which; no tag, neither
+      if (!tag) return null;
+      const hit = same.filter(tagOk); return new Set(hit.map(b => String(pidOf(b) ?? ''))).size === 1 ? hit[0] : null;
+    }
+    const c2 = c.filter(tagOk), first = n.slice(0, -1).join(' ');
+    const f0 = n[0] || '', ini = c2.filter(b => normName(b.player?.firstName || '')[0] === fi), lead = ini.filter(b => { const bf = normName(b.player?.firstName || '').split(' ')[0]; return bf.startsWith(f0) || f0.startsWith(bf); });
+    const hit = (first.length >= 2 && c2.find(b => normName(b.player?.firstName || '') === first)) || lead[0] || (ini.length === 1 ? ini[0] : null) || (c2.length === 1 ? c2[0] : null); // (1.64.1: his own first name first — Jalen, not Jaylin, Williams; review: one his written name begins or that begins it — Cam / Cameron, Herb / Herbert —, else the one row with his initial — Mike / Michael)
+    if (hit) { const hk = twinKey(hit.player?.firstName, hit.player?.lastName); return c2.some(b => String(pidOf(b) ?? '') !== String(pidOf(hit) ?? '') && twinKey(b.player?.firstName, b.player?.lastName) === hk) || (!tag && twinOf(hit)) ? null : hit; } // ("E. Pettersson": one of two who share a name — neither)
     const want = [...n].sort().join(' '); // same name, other order (e.g. family name first)
-    const same = (box || []).filter(b => normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' ').sort().join(' ') === want);
-    return same.length === 1 ? same[0] : null;
+    const so = (box || []).filter(b => tagOk(b) && normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' ').sort().join(' ') === want);
+    return so.length === 1 ? so[0] : null;
   }
   // Prop market → the box-score labels Real uses (checked on real NFL, college football, NBA, NHL, soccer and MLB box scores).
   // Each market lists alternatives, tried in order, so the same words work for every position: a QB's "Touchdowns" are his
@@ -15578,7 +15626,7 @@ Answer with the JSON object described by the response format.`;
     const out = {}; for (const x of keys) out[x] = all[x];
     try { gs('pbox', out); } catch { /* kept in the tab */ }
   }
-  const pboxSlim = rows => (rows || []).map(b => ({ playerId: b.playerId, teamId: b.teamId, player: { firstName: b.player?.firstName || '', lastName: b.player?.lastName || '' }, statValues: (b.statValues || []).filter(q => q && q.label != null && String(q.value ?? '').length <= 16).map(q => ({ label: q.label, value: q.value })) })).filter(b => b.statValues.length);
+  const pboxSlim = rows => (rows || []).map(b => ({ playerId: b.playerId, teamId: b.teamId, ...(b.position ? { position: b.position } : {}), player: { firstName: b.player?.firstName || '', lastName: b.player?.lastName || '' }, statValues: (b.statValues || []).filter(q => q && q.label != null && String(q.value ?? '').length <= 16).map(q => ({ label: q.label, value: q.value })) })).filter(b => b.statValues.length);
   /** A box read while the game is in a break after its nth regulation period ("End 1st", "Half", "HT", "End 5th") is kept as the nth's. */
   function partSnapNote(game, rows, sport) {
     try {
@@ -15624,7 +15672,7 @@ Answer with the JSON object described by the response format.`;
         const fb = byId.get(String(id)); if (!fb || !Array.isArray(e) || !Array.isArray(e[1])) continue;
         const sum = e[1].slice(0, n).reduce((acc, r) => acc.map((v, i) => v + (+(r || [])[i] || 0)), hoops ? [0, 0, 0] : [0, 0, 0, 0, 0, 0]);
         const sv = hoops ? [['pts', sum[0]], ['3fg', `${sum[1]}/${sum[1]}`], ['ast', sum[2]]] : [['rec', sum[0]], ['reyds', sum[1]], ['car', sum[2]], ['ruyds', sum[3]], ['pyds', sum[4]], ['c/att', `${sum[5]}/${sum[5]}`]];
-        rows.push({ playerId: fb.playerId, teamId: fb.teamId, player: { firstName: fb.player?.firstName || '', lastName: fb.player?.lastName || '' }, statValues: sv.map(([label, value]) => ({ label, value: String(value) })) });
+        rows.push({ playerId: fb.playerId, teamId: fb.teamId, ...(fb.position ? { position: fb.position } : {}), player: { firstName: fb.player?.firstName || '', lastName: fb.player?.lastName || '' }, statValues: sv.map(([label, value]) => ({ label, value: String(value) })) });
       }
       if (rows.length) out[n] = rows;
     }
@@ -15667,7 +15715,7 @@ Answer with the JSON object described by the response format.`;
     if (onB) return onB.p.subOnMinute != null && onB.p.subOnMinute !== '' ? null : playing ? null : 'bench';
     if (bx) return null; // (Real's box has a row for him: never out by the squad)
     const loose = n => normName(n).split(' ').filter(w => w.length >= 3); // (any word of his name in any squad player's: a spelling the panel can't match — never "out")
-    const want = loose(name), all = [...xi, ...bench, ...(box || [])].flatMap(r => loose(`${r.player?.firstName || ''} ${r.player?.lastName || ''} ${r.player?.displayName || ''}`));
+    const want = loose(twinSplit(name).base), all = [...xi, ...bench, ...(box || [])].flatMap(r => loose(`${r.player?.firstName || ''} ${r.player?.lastName || ''} ${r.player?.displayName || ''}`));
     return want.some(w => all.includes(w)) ? null : 'out';
   }
   /** (1.63.5) A substitute's share of what is still to come of a starter's rate, with m minutes left: the chance he comes on (fewer chances late)
@@ -20054,7 +20102,7 @@ Answer with the JSON object described by the response format.`;
   const whoNames = () => {
     const sig = `${cur.key}|${Object.values(cur.preds || {}).map(r => r?.at || 0).join(',')}|${(cur.liveBox || []).length}`;
     if (whoMemo && whoMemo.sig === sig) return whoMemo.m;
-    const m = new Map(), add = full => { const n = normName(full).split(' '); if (n.length < 2 || n[0].length < 2) return; const fam = n[n.length - 1]; if (!m.has(fam)) m.set(fam, new Set()); m.get(fam).add(n[0]); };
+    const m = new Map(), add = full => { const n = normName(twinSplit(full).base).split(' '); if (n.length < 2 || n[0].length < 2) return; const fam = n[n.length - 1]; if (!m.has(fam)) m.set(fam, new Set()); m.get(fam).add(n[0]); };
     for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) for (const x of [...(rec?.pred?.player_props || []), ...(rec?.pred?.player_projections || [])]) add(x?.player);
     for (const b of cur.liveBox || []) add(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`);
     whoMemo = { sig, m }; return m;
@@ -20679,9 +20727,9 @@ Answer with the JSON object described by the response format.`;
   function chatRoster(rec, box = cur.liveBox) {
     const k = `${rec?.at ?? ''}|${(box || []).length}|${(rec?.gen?.props || []).length}`, hit = chatRosterMemo.get(k); if (hit) return hit;
     const names = new Set();
-    for (const pl of rec?.pred?.player_projections || []) if (pl?.player) names.add(normName(pl.player));
-    for (const t of rec?.pred?.player_props || []) if (t?.player) names.add(normName(t.player));
-    for (const t of rec?.gen?.props || []) if (t?.player) names.add(normName(t.player));
+    for (const pl of rec?.pred?.player_projections || []) if (pl?.player) names.add(normName(twinSplit(pl.player).base)); // (1.64.1 review: a twin's tag is no word of his name)
+    for (const t of rec?.pred?.player_props || []) if (t?.player) names.add(normName(twinSplit(t.player).base));
+    for (const t of rec?.gen?.props || []) if (t?.player) names.add(normName(twinSplit(t.player).base));
     for (const b of box || []) { const pl = b?.player || {}, n = normName(pl.displayName || pl.fullName || `${pl.firstName || ''} ${pl.lastName || ''}`); if (n.includes(' ')) names.add(n); }
     const first = new Map(), last = new Map();
     for (const n of names) { const ws = n.split(' '); if (ws.length < 2) continue; first.set(ws[0], (first.get(ws[0]) || 0) + 1); last.set(ws[ws.length - 1], (last.get(ws[ws.length - 1]) || 0) + 1); }
@@ -20691,7 +20739,7 @@ Answer with the JSON object described by the response format.`;
   /** A player's name as a comment may write it: his whole name; his last name where it is 4+ letters, his alone in the game and not a plain
    *  word; his first name the same way ("Luka"). → RegExp over normName's text. */
   function chatNameRe(player, roster = null) {
-    const nm = normName(player), ws = nm.split(' ').filter(Boolean); if (!ws.length || nm.length < 3) return null;
+    const nm = normName(twinSplit(player).base), ws = nm.split(' ').filter(Boolean); if (!ws.length || nm.length < 3) return null; // (1.64.1: a twin's tag is no word of his name)
     if (roster && roster.re.has(nm)) return roster.re.get(nm);
     const alt = [ws.join('\\s+')], last = ws[ws.length - 1], first = ws[0];
     if (ws.length >= 2 && last.length >= 4 && !CHAT_PLAIN_LAST.has(last) && (!roster || (roster.last.get(last) || 0) <= 1)) alt.push(last);
@@ -21946,7 +21994,7 @@ Answer with the JSON object described by the response format.`;
     const g = cur.game, sp = cur.sport, key = cur.key, e = bookLive.get(key); if (e && Date.now() - e.at < bookGap(e) - 1000) return;
     bookBusy = true;
     try {
-      let j = null; try { j = await realGetRaw(`/odds/markets?sport=${sp}&gameId=${g.id}`); } catch { j = null; }
+      let j = null; try { j = await realGetRaw(`/odds/markets?sport=${sp}&gameId=${g.id}`, { noKeep: true }); } catch { j = null; } // (1.64.2: Real's line in play — never kept for a replay)
       const names = namesOf(cur.data) || cur.data?.names || null, now = Date.now();
       if (j && typeof j === 'object' && (Array.isArray(j.markets) || Array.isArray(j.groups))) { let lines = new Map(); try { lines = bookLinesOf(j, names, sp); } catch { lines = new Map(); } bookLive.set(key, { at: now, linesAt: now, lines, failed: 0 }); }
       else bookLive.set(key, { at: now, linesAt: e ? e.linesAt : null, lines: e ? e.lines : new Map(), failed: (+(e && e.failed) || 0) + 1 }); // (a failed read: the lines read before keep their own time; the next try waits the gap, doubled)
@@ -22793,7 +22841,7 @@ Answer with the JSON object described by the response format.`;
   const OWN_PITCHER = new Set(['Outs Recorded', 'Earned Runs', 'Hits Allowed', 'Pitches Thrown']), OWN_BATTER = new Set(['Hits', 'Total Bases', 'Home Runs', 'RBIs', 'Runs', 'Hits + Runs + RBIs', 'Stolen Bases']), OWN_BATTER_ONLY = { Hits: [['h/ab'], ['hits']] };
   const OWN_FAMILY = { nba: 'hoops', wnba: 'hoops', ncaam: 'hoops', ncaaw: 'hoops', nfl: 'football', ncaaf: 'football', nhl: 'nhl', soccer: 'soccer', mlb: 'baseball', ncaabb: 'baseball' };
   /** Two names for the same player: the same last name, the same first letter, and first names that don't differ (Jalen ≠ Jaylin). */
-  const samePl = (a, b) => { const x = normName(a).split(' '), y = normName(b).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); };
+  const samePl = (a, b) => { const ta = twinSplit(a), tb = twinSplit(b); if (ta.tag && tb.tag && ta.tag !== tb.tag) return false; const x = normName(ta.base).split(' '), y = normName(tb.base).split(' '); return !!x.length && x[x.length - 1] === y[y.length - 1] && (x[0] || '')[0] === (y[0] || '')[0] && sameFirst(x[0], y[0]); }; // (1.64.1: "(C)" and "(D)" are two players)
   /** 1.28 — the main line of the panel's own lines: the half-point line whose over and under are closest to an even chance. A market sets
    *  its main line near the middle of what can happen, not at floor(projection) + .5, which put the under ahead on most counted markets
    *  (threes projected 12.4: Over 11.5 55%, Over 12.5 44%). Never at or under what is already there in-game (`floor`: the number at the
@@ -25734,6 +25782,156 @@ Answer with the JSON object described by the response format.`;
       setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000); return P.n;
     } catch { try { copyTxt(P.txt, () => {}); } catch { /* nothing more to try */ } return -1; }
   }
+  /* 1.64.2 — REAL'S ANSWERS KEPT FOR A REPLAY (the user, Dec 15 2026, of a helper browser signed in to Real on his account: "build the save
+   *  Real's answers option for the bot as long as its not using credit"). ⚙ "Keep Real's answers" (`keepAnswers`, off by default). While on:
+   *  • each answer Real gives the panel's own reads (realGetRaw: a reading's gathering, the live checks, the late news…) of the game data
+   *    a replay needs (RA_PATHS: games, teams, players, standings, rankings, tags, polls, Real's day lists, the lines) is kept as Real sent
+   *    it, at most once a RA_GAP a read and only when it changed — never Real's chat (/comments), never an account page, never Real's line
+   *    in play read for "Wait for the drop" (bookTick's `noKeep`); keys about the signed-in viewer, people's names on posts, anything of a
+   *    sign-in and every price-like key taken out (RA_DROP, raClean); Real's lines cut to the names and numbers the picks step reads (raOdds:
+   *    never a price). The panel never holds a header or a cookie in an answer: none can be kept;
+   *  • with no API key — so no reading and no Claude call, nothing spent — the game on screen is gathered as a reading would gather it
+   *    (collect: the same reads, the same pool and gaps) at first sight, at its first look in play, past halfway, and once final (its box);
+   *    while it is in play its light, box and plays are read every RA_LIVE (only what nothing else read in that time), and in its last
+   *    RA_PRE_LEAD before the start its players list every RA_PRE — the panel open, the tab in front, signed in (raTick);
+   *  • kept in this browser RA_DAYS days, RA_MAX bytes at most (the oldest let go first), in chunks named by their time and size
+   *    (`ra:c:{at}:{bytes}:{tag}` — no list to share between tabs), each answer gzipped where the browser can; 🔧 "Save Real's answers"
+   *    puts them in a file in your downloads (raFile, one answer a line) — made only on a press, sent nowhere. Claude Code replays the file
+   *    into the panel with agents answering in Claude's place (tools/watch/answers.js), so neither a key nor its credit is used. */
+  const RA_PATHS = /^\/(?:games|teams|players|teamstretch|playerstretch|teamstandings|rankings|tags|polls)\/|^\/home\/[a-z]+\/day\/|^\/odds\/markets\?/;
+  const RA_NOT = /^\/comments\/|\/comments(?:\?|\/|$)/;
+  // (case matters: "possessionTeamId" is the game's, "sessionId" / "realSessionToken" a sign-in's)
+  const RA_DROP = /^(?:user|users|author|owner|createdBy|me|viewer|currentUser|following|followed|juice|vig)$|^(?:my|viewer|currentUser|isFollow|hasVoted|voted|userVote|userPrediction|userPick|userSelection|user)[A-Z_]|^(?:token|session|cookie|password|secret|email|phone|wallet|balance|auth|payout|implied)|(?:Token|Session|Cookie|Password|Secret|Email|Phone|Wallet|Balance|Auth|Payout|Implied)|[oO]dds|[pP]rice|[mM]oneyline/;
+  const RA_GAP = 55000, RA_LIVE = 120000, RA_PRE = 600000, RA_PRE_LEAD = 90 * 60000, RA_CHUNK = 256000, RA_FLUSH = 120000, RA_ONE = 4e6, RA_MAX = 48e6, RA_DAYS = 3, RA_ST = 'ra:st';
+  // (review: any key naming a person, a viewer's own mark or a device, in any case and anywhere in it — "username", "hasVoted", "posterId")
+  const RA_WHO = /user|viewer|voted|follow|author|owner|poster|creator|createdby|handle|avatar|profile|wager|coin|uuid|device|email|phone/i;
+  const raClean = (k, v) => (k && (RA_DROP.test(k) || RA_WHO.test(k)) ? undefined : v);
+  /** Real's lines as the picks step reads them (linesBrief, bookLinesOf): each group's title and player, each market's names and status,
+   *  each outcome's label and line — never a price. */
+  function raOdds(j) {
+    const g = Array.isArray(j?.groups) ? j.groups : [], m = Array.isArray(j?.markets) ? j.markets : [];
+    const pick = (o, ks) => { const r = {}; for (const k of ks) if (o && o[k] != null && typeof o[k] !== 'object') r[k] = o[k]; return r; };
+    return { groups: g.slice(0, 600).map(x => pick(x, ['id', 'title', 'playerId'])),
+      markets: m.slice(0, 600).map(x => ({ ...pick(x, ['id', 'oddsGroupId', 'displayName', 'marketType', 'category', 'status', 'playerId']), outcomes: (Array.isArray(x?.outcomes) ? x.outcomes : []).slice(0, 40).map(o => pick(o, ['label', 'prefix', 'formattedLine', 'line', 'status'])) })) };
+  }
+  const raHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return `${(h >>> 0).toString(36)}.${s.length}`; };
+  const raLast = new Map(); // path → { at, h, s }: what was kept last (tab memory)
+  const raStart = new Map(), raTried = new Map(); // game id → its start (from its light); path → when raTick last asked
+  let raQ = [], raBuf = [], raBufBytes = 0, raBufAt = 0, raPumping = false, raFlushT = 0, raTicking = false, raTag = Math.random().toString(36).slice(2, 7);
+  /** One answer of Real's to one of the panel's reads: kept when the setting is on, the read is game data, and it is due and changed (→ true). */
+  function raSee(path, body, now = Date.now()) {
+    try {
+      if (settings.keepAnswers !== true || body == null || typeof body !== 'object') return false;
+      const p = String(path || ''); if (p.length > 500 || !RA_PATHS.test(p) || RA_NOT.test(p)) return false;
+      const gm = body.game && typeof body.game === 'object' ? body.game : null, sig = gm ? `${gm.status}|${gm.isClosed}|${gm.period}` : '';
+      { const m = /^\/games\/(\d+)\/sport\/[a-z]+\/light$/.exec(p); if (m && gm) raStart.set(m[1], Date.parse(gm.dateTime || '') || 0); }
+      if (/^\/odds\//.test(p)) { const id = (/[?&]gameId=(\d+)/.exec(p) || [])[1], t0 = id ? raStart.get(id) : null; if (!t0 || now >= t0 - 60000) return false; } // (review: Real's lines in play are never kept — 1.61's rule —, nor where the game's start is not known)
+      const last = raLast.get(p); if (last && now - last.at < RA_GAP && (!sig || last.s === sig)) return false; // (review: a status or period that changed inside the gap is kept — the final)
+      const t = /^\/odds\//.test(p) ? JSON.stringify(raOdds(body)) : JSON.stringify(body, raClean); // (now, as Real sent it: the panel works on these objects afterwards)
+      if (!t || t.length > RA_ONE) return false;
+      const h = raHash(t);
+      if (raLast.size > 4000) raLast.clear();
+      raLast.set(p, { at: now, h, s: sig });
+      if (last && last.h === h) return false; // (the same as last kept: the replay serves that one)
+      raQ.push([now, p, t]); raPump(); return true;
+    } catch { return false; }
+  }
+  /** An answer's text gzipped, in base64 (null where the browser has no CompressionStream: kept as it is). */
+  async function raZip(t) {
+    if (typeof CompressionStream !== 'function' || typeof Response !== 'function' || typeof Blob !== 'function') return null;
+    const u = new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(b);
+  }
+  async function raPump() {
+    if (raPumping) return; raPumping = true;
+    try {
+      while (raQ.length) {
+        const [t, p, x] = raQ.shift(); let z = null; try { z = await raZip(x); } catch { z = null; }
+        const row = z ? [t, p, z] : [t, p, x, 1]; // (1: the answer as it is)
+        if (!raBuf.length) raBufAt = Date.now();
+        raBuf.push(row); raBufBytes += String(row[2]).length + p.length + 24;
+        if (raBufBytes >= RA_CHUNK) raFlush();
+      }
+      if (raBuf.length && !raFlushT) raFlushT = setTimeout(() => { raFlushT = 0; raFlush(); }, Math.max(1000, RA_FLUSH - (Date.now() - raBufAt)));
+    } finally { raPumping = false; }
+  }
+  /** What is waiting goes to storage as one chunk of its own (→ true when written). */
+  function raFlush() {
+    if (!raBuf.length) return false;
+    const rows = raBuf, bytes = raBufBytes; raBuf = []; raBufBytes = 0;
+    if (raFlushT) { clearTimeout(raFlushT); raFlushT = 0; }
+    const at = rows[0][0], k = `ra:c:${at}:${bytes}:${raTag}${Math.random().toString(36).slice(2, 5)}`;
+    try { raSweep(bytes); } catch { /* the next keep sweeps */ }
+    return gsOk(k, rows);
+  }
+  try { addEventListener('pagehide', () => { try { raFlush(); } catch { /* gone with the page */ } }); document.addEventListener('visibilitychange', () => { if (document.hidden) try { raFlush(); } catch { /* the next keep */ } }); } catch { /* no page events */ }
+  /** The chunks kept, oldest first: [{ k, at, bytes }]. */
+  function raChunks() {
+    let ks = []; try { ks = (GM_listValues() || []).filter(x => /^ra:c:\d+:\d+:/.test(x)); } catch { ks = []; }
+    return ks.map(k => { const m = /^ra:c:(\d+):(\d+):/.exec(k); return { k, at: +m[1], bytes: +m[2] }; }).sort((a, b) => a.at - b.at);
+  }
+  /** Chunks past RA_DAYS let go, then the oldest while the whole would pass RA_MAX with `more` bytes on (run on every write, and once a page
+   *  loads, the setting on or off). */
+  function raSweep(more = 0, now = Date.now()) {
+    const cs = raChunks(); let tot = cs.reduce((a, c) => a + c.bytes, 0) + more;
+    for (const c of cs) { if (now - c.at > RA_DAYS * 864e5 || tot > RA_MAX) { try { GM_deleteValue(c.k); } catch { /* gone */ } tot -= c.bytes; } }
+    const st = gv(RA_ST, null); if (isRec(st)) { let gone = false; for (const [k, x] of Object.entries(st)) if (!isRec(x) || now - (+x.at || 0) > RA_DAYS * 864e5) { delete st[k]; gone = true; } if (gone) gsOk(RA_ST, st); }
+  }
+  setTimeout(() => { try { if (raChunks().length || gv(RA_ST, null)) raSweep(); } catch { /* the next keep sweeps */ } }, 40000);
+  /** ⚙'s line: how much is kept. */
+  function raStatus() {
+    const cs = raChunks(), b = cs.reduce((a, c) => a + c.bytes, 0) + raBufBytes;
+    if (!cs.length && !raBuf.length) return settings.keepAnswers === true ? 'Nothing kept yet — open a game.' : '';
+    return `${(b / 1e6).toFixed(b < 1e6 ? 2 : 1)} MB kept since ${new Date((cs[0] || { at: raBufAt }).at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`;
+  }
+  /** ⚙'s line under the box: how much is kept, and 🔧's button again (with no key ⚙ is all the panel shows). */
+  function raLineHtml() {
+    if (settings.keepAnswers !== true && !raChunks().length) return '';
+    return `${esc(raStatus())} <button class="btn" data-act="raFile">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>`;
+  }
+  /** The game on screen, gathered and followed for a replay with no API key — no reading, no Claude call (every 30 s; see above). */
+  async function raTick(now = Date.now()) {
+    if (settings.keepAnswers !== true || raTicking) return;
+    const w = cur.watch; if (!w || !cur.key || !/^[a-z]+:\d+$/.test(cur.key) || document.hidden || !view.open || !canRead() || cur.phase === 'busy' || pausedFor() > 0) return;
+    raTicking = true;
+    try {
+      const key = cur.key, g = cur.game && +cur.game.id === +w.id ? cur.game : null, base = `/games/${w.id}/sport/${w.sport}`;
+      if (!g) return; // (review: not before the game's own light is read — a game first seen in play was gathered twice)
+      if (!keyAny()) {
+        const S = gv(RA_ST, null), all = isRec(S) ? S : {}, st = isRec(all[key]) ? all[key] : {};
+        const live = !!g && isLive(g), half = live && pastHalfway(g);
+        const stage = !st.a ? 'a' : g && isEnded(g) ? (st.f ? null : 'f') : live ? (!st.l ? 'l' : !st.h && half ? 'h' : null) : null;
+        if (stage) {
+          // (marked first: a gathering that fails is not tried again and again; one gathering is every stage it stands in — a game first
+          //  seen in its 3rd quarter is gathered once, not three times)
+          all[key] = { ...st, [stage]: now, ...(stage !== 'f' && live ? { l: st.l || now } : {}), ...(stage !== 'f' && half ? { h: st.h || now } : {}), at: now }; gsOk(RA_ST, all);
+          if (stage === 'f') { await realGetRaw(`${base}/light`).catch(() => null); await realGetRaw(`${base}/stats`).catch(() => null); }
+          else await collect(w.id, w.sport, () => {}, { bg: true }).catch(() => null);
+          return;
+        }
+      }
+      const due = (p, gap) => { const l = raLast.get(p), tr = raTried.get(p) || 0; return Math.max(l ? l.at : 0, tr) <= now - gap; }; // (review: a read Real failed waits its gap too)
+      const want = g && isLive(g) ? [[`${base}/light`, RA_LIVE], [`${base}/stats`, RA_LIVE], [`${base}/plays`, RA_LIVE]]
+        : g && !isEnded(g) && Date.parse(g.dateTime) - now < RA_PRE_LEAD && Date.parse(g.dateTime) - now > -RA_PRE_LEAD ? [[`${base}/players`, RA_PRE], ...(w.sport === 'soccer' ? [[`${base}/stats`, RA_PRE]] : [])] : [];
+      for (const [p, gap] of want) { if (cur.key !== key || document.hidden || settings.keepAnswers !== true) break; if (due(p, gap)) { if (raTried.size > 400) raTried.clear(); raTried.set(p, now); await realGetRaw(p).catch(() => null); } }
+    } catch { /* the next tick */ } finally { raTicking = false; }
+  }
+  setInterval(() => { raTick(); }, 30000);
+  /** 🔧 "Save Real's answers": every answer kept, oldest first, one a line — {"t":…,"p":…,"z":gzip base64} or {"t":…,"p":…,"b":the answer} —
+   *  after a line saying what the file is (→ answers in it; 0: none, -1: the browser wouldn't download). */
+  function raFile() {
+    try { raFlush(); } catch { /* what is stored goes */ }
+    const cs = raChunks(), parts = [], at0 = cs.length ? cs[0].at : 0; let n = 0;
+    for (const c of cs) { const rows = gv(c.k, null); if (!Array.isArray(rows)) continue;
+      for (const r of rows) { if (!Array.isArray(r) || r.length < 3) continue; n++; parts.push(r[3] === 1 ? `{"t":${+r[0]},"p":${JSON.stringify(String(r[1]))},"b":${r[2]}}\n` : `{"t":${+r[0]},"p":${JSON.stringify(String(r[1]))},"z":${JSON.stringify(String(r[2]))}}\n`); } }
+    if (!n) return 0;
+    parts.unshift(`${JSON.stringify({ realPredictorAnswers: 1, ver: VER, at: new Date().toISOString(), from: new Date(at0).toISOString(), n })}\n`);
+    try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob(parts, { type: 'application/x-ndjson' }));
+      a.href = url; a.download = `real-predictor-answers-${today()}.jsonl`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 8000); return n;
+    } catch { return -1; }
+  }
   /* 1.58 — the learner put back, and kept as a file. "Copy the learner" (1.28) made a copy and nothing could read one: after a new
    * browser, a new profile or Tampermonkey's storage lost, months of graded games were gone with the copy sitting in a note. 📈 now
    * takes one back (the copied text pasted, or the saved file chosen — learnerRestore): a sport's record is put back only where the
@@ -25901,7 +26099,7 @@ Answer with the JSON object described by the response format.`;
       <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key. (Backtest file: your reviewed readings as numbers only, for testing a change before it ships.)</div>
       <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
-      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}<button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
+      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}${settings.keepAnswers === true || raChunks().length ? `<button class="btn" data-act="raFile" title="What Real answered the panel's reads of the games you opened (game data only — never a key, your sign-in, Real's chat or a price), a file in your downloads for Claude Code to replay">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>` : ''}<button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
   /** (1.28) The Cancel button of the reading being made (none when there's nothing to cancel). */
   /* (1.28) A deep pre-game reading's stages on the panel — cur.stages { key, lead, start, cur, at: { real | read | check | picks: [from, to] },
@@ -26098,6 +26296,8 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on. Each once; nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
+      <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser; 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
+      <div class="small dim" data-ra>${raLineHtml()}</div>
       <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(LN_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(LN_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
       <label class="chk"><input type="checkbox" data-set="newsAuto" ${settings.newsAuto !== false ? 'checked' : ''}> …and read the game again by itself, once, when a player the reading projected or picked is ruled out or left out of the eleven</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
@@ -26131,6 +26331,7 @@ Answer with the JSON object described by the response format.`;
     put('[data-keyst]', keyStatusTxt(), false);
     put('[data-store]', storeTotalTxt(), false);
     put('[data-edgest]', edgeStatusTxt(), false);
+    put('[data-ra]', raLineHtml(), true); // (1.64.2: what is kept, and its button — ⚙ is all a panel with no key shows)
   }
   /** ⚙'s Edge fields (1.26): the address, the key (never put back in the field once saved — its last four only), and the last send. */
   function edgeSettingsHtml() {
@@ -26434,6 +26635,7 @@ Answer with the JSON object described by the response format.`;
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")
+    else if (a === 'raFile') { const n = raFile(); view.raMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} answers` : n < 0 ? 'Could not save' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.64.2: Real's answers for a replay)
     else if (a === 'wlFile') { const n = wlFile(); view.wlMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} game${n === 1 ? '' : 's'}` : n < 0 ? 'Copied ✓' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.63.9: the watch log)
     else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n}` : n < 0 ? 'Copied ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {

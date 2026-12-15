@@ -69,3 +69,42 @@ pull code by text markers break if a helper moves out of their block; a `BETS_V`
 - `collect.js` — one snapshot loop for every game of a run (signed out, GET only, two reads at a time, spaced, back-off on a 429; only changed responses written, gzipped): `snaps/<sport>_<id>/`, `teams/`, `players/`, `daylists/`. Its header says how to run it.
 - `gameslist.js` — the harness: one headless browser per list (each its own storage), each holding its games list on screen, served from those snapshots with a stand-in Claude per sport; after each collector round it dumps every view and the 🔧 log to `OUT/list<N>/step<NN>/`. Its header gives the plan file's shape and the run settings. Snapshots are never committed; delete them once the run is merged.
 - Control files in `WORK` / `OUT`, read as the run goes: `collect-max` (`1@<ISO>`: one read at a time from then — when another watch reads Real too), `collect-cut` (`{"startFrom": ISO, "at": ISO}`: from `at` on, games starting at or after `startFrom` are no longer read), `stop-gl` (the harness dumps every tab once more and stops), `STATUS-NOTE.txt` (its text is added to every `STATUS.txt` — a restart, a gap in the snapshots). A SIGTERM saves each tab's storage before the harness stops.
+
+## A signed-in helper browser (1.64.2): Real's answers, replayed here
+
+Real's check refuses this container's browser, so signed-in pages can't be watched from here. A browser that signs in to Real normally,
+such as a helper bot on the user's own computer, can keep what Real answers the panel. Claude Code then replays that file here, with agents
+answering in Claude's place. The helper spends no credit (it has no key); the replay spends none either (no key; the agents answer).
+
+**On the helper browser** (once):
+1. Install Tampermonkey and the script from `main`. Leave ⚙'s API key **empty**: with no key the panel never asks Claude.
+2. In ⚙, tick **Keep Real's answers**. Leave Kalshi's clock, Edge and desktop alerts off.
+3. Sign in to Real the normal way, on the helper itself. Real's sign-in never leaves that browser, and the file never holds it.
+
+**For each game**: open the game's page on Real and keep the panel open with the tab in front.
+- The panel gathers the game as a reading would, once at first sight (any time before the start), again at its first look in play and
+  again past halfway.
+- In play it reads the game's light, box and plays every 2 minutes; in the last 90 minutes before the start, its players list every
+  10 minutes.
+- Once the game is final it reads the light and box once more.
+- Every read is a GET through the panel's usual pool. Several games can be open in turn, in one tab or several.
+
+**Then**: ⚙ (or 🔧) → **Save Real's answers** downloads `real-predictor-answers-<date>.jsonl`. Upload it to Claude Code.
+- The file never holds Real's chat, an account page, a price, a viewer's name or marks, a key or anything of the sign-in.
+- It holds the game data the panel read, with Real's lines as names and numbers only.
+- It keeps the last 3 days, up to 48 MB.
+
+**Replaying it here**:
+- `node tools/watch/answers.js <file>` lists the games in the file (`GAME=sport:id  AWAY @ HOME …`).
+- `GAME=<sport:id> OUT=<scratch dir> node tools/watch/answers.js <file>` replays one game. It runs the real script in headless Chrome.
+  Every read of Real is answered from the file with the copy kept latest at or before the replay's clock, and the game's own state is
+  never served from the future. The page's clock is the file's.
+- Every Claude call is written to `OUT/req_NN_<step>/` (`system.txt`, `user_N.txt`, `schema.json`, `meta.json`). The replay's clock waits
+  until an agent writes `answer.json`, the JSON object Claude would return for that step.
+- Each step's views go to `OUT/sNN/` (`panel2.txt`, `preds2.json`, `diag2.json`, `shot2.png`), as with `harness.js`.
+- Options: `STEP` (seconds of the file per step, 240), `WAIT` (real seconds per step, 75), `FROM` / `TO`, `SCRIPT` (your own copy of the
+  script), `SETTINGS` (JSON merged into the panel's settings), `CLAUDE=none` (no key: the panel as the helper saw it).
+- A read the file has no copy of is answered 404 and counted in `OUT/unknown.json`.
+- Nothing leaves this machine. Real, Anthropic, Kalshi, Edge and the outside clocks are never asked, and a non-GET request is stopped and
+  listed.
+
