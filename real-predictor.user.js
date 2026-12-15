@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.64.1
+// @version      1.64.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -46,7 +46,7 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', watchLog: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -1000,7 +1000,10 @@
   }
   /** (1.28) `signal`: a reading's Cancel — a read not sent yet never goes, one in flight is stopped at once (its slot given back) and
    *  rejects with 'cancelled'. Readings pass it; the live check, the review and the rest pass none. */
-  async function realGetRaw(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
+  /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
+   *  a read that is never kept, Real's line in play for "Wait for the drop"). */
+  async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); return b; }
+  async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
     { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
     if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal, gap); } // (no sign-in heard: Real's own reader)
@@ -1030,7 +1033,7 @@
         const wait = after > 0 ? Math.min(after * 1000, 15000) : 1500 * 2 ** tries;
         nextSlot = Math.max(nextSlot, Date.now() + wait); // everyone waits, not just this request
         free(); await sleep(wait);
-        return realGetRaw(path, { retry, tries: tries + 1, signal, gap });
+        return realGetRaw0(path, { retry, tries: tries + 1, signal, gap });
       }
       if (r.status === 401 || r.status === 403) pageNet.refused++, pageNet.lastRefused = Date.now();
       // 1.23.4 — one endpoint refusing isn't the sign-in expiring: a sign-in Real accepted within the last minute, and under ~4½ minutes old, is
@@ -1051,7 +1054,7 @@
         free(); // (the slot is given back for the wait; the retry takes one again)
         if (appHeaders === used && realClient()) appHeaders = null; // (Real's own reader carries on at once)
         else if (appHeaders === used) { appHeaders = null; await waitForFreshHeaders(15000); } // (tests shorten this exact wait)
-        return realGetRaw(path, { retry: false, tries, signal, gap });
+        return realGetRaw0(path, { retry: false, tries, signal, gap });
       }
       if (!r.ok) { note('Real read failed', `${r.status} ${pat}`); return null; }
       if (signOkWith !== used) okPats = new Set();
@@ -21991,7 +21994,7 @@ Answer with the JSON object described by the response format.`;
     const g = cur.game, sp = cur.sport, key = cur.key, e = bookLive.get(key); if (e && Date.now() - e.at < bookGap(e) - 1000) return;
     bookBusy = true;
     try {
-      let j = null; try { j = await realGetRaw(`/odds/markets?sport=${sp}&gameId=${g.id}`); } catch { j = null; }
+      let j = null; try { j = await realGetRaw(`/odds/markets?sport=${sp}&gameId=${g.id}`, { noKeep: true }); } catch { j = null; } // (1.64.2: Real's line in play — never kept for a replay)
       const names = namesOf(cur.data) || cur.data?.names || null, now = Date.now();
       if (j && typeof j === 'object' && (Array.isArray(j.markets) || Array.isArray(j.groups))) { let lines = new Map(); try { lines = bookLinesOf(j, names, sp); } catch { lines = new Map(); } bookLive.set(key, { at: now, linesAt: now, lines, failed: 0 }); }
       else bookLive.set(key, { at: now, linesAt: e ? e.linesAt : null, lines: e ? e.lines : new Map(), failed: (+(e && e.failed) || 0) + 1 }); // (a failed read: the lines read before keep their own time; the next try waits the gap, doubled)
@@ -25779,6 +25782,156 @@ Answer with the JSON object described by the response format.`;
       setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 4000); return P.n;
     } catch { try { copyTxt(P.txt, () => {}); } catch { /* nothing more to try */ } return -1; }
   }
+  /* 1.64.2 — REAL'S ANSWERS KEPT FOR A REPLAY (the user, Dec 15 2026, of a helper browser signed in to Real on his account: "build the save
+   *  Real's answers option for the bot as long as its not using credit"). ⚙ "Keep Real's answers" (`keepAnswers`, off by default). While on:
+   *  • each answer Real gives the panel's own reads (realGetRaw: a reading's gathering, the live checks, the late news…) of the game data
+   *    a replay needs (RA_PATHS: games, teams, players, standings, rankings, tags, polls, Real's day lists, the lines) is kept as Real sent
+   *    it, at most once a RA_GAP a read and only when it changed — never Real's chat (/comments), never an account page, never Real's line
+   *    in play read for "Wait for the drop" (bookTick's `noKeep`); keys about the signed-in viewer, people's names on posts, anything of a
+   *    sign-in and every price-like key taken out (RA_DROP, raClean); Real's lines cut to the names and numbers the picks step reads (raOdds:
+   *    never a price). The panel never holds a header or a cookie in an answer: none can be kept;
+   *  • with no API key — so no reading and no Claude call, nothing spent — the game on screen is gathered as a reading would gather it
+   *    (collect: the same reads, the same pool and gaps) at first sight, at its first look in play, past halfway, and once final (its box);
+   *    while it is in play its light, box and plays are read every RA_LIVE (only what nothing else read in that time), and in its last
+   *    RA_PRE_LEAD before the start its players list every RA_PRE — the panel open, the tab in front, signed in (raTick);
+   *  • kept in this browser RA_DAYS days, RA_MAX bytes at most (the oldest let go first), in chunks named by their time and size
+   *    (`ra:c:{at}:{bytes}:{tag}` — no list to share between tabs), each answer gzipped where the browser can; 🔧 "Save Real's answers"
+   *    puts them in a file in your downloads (raFile, one answer a line) — made only on a press, sent nowhere. Claude Code replays the file
+   *    into the panel with agents answering in Claude's place (tools/watch/answers.js), so neither a key nor its credit is used. */
+  const RA_PATHS = /^\/(?:games|teams|players|teamstretch|playerstretch|teamstandings|rankings|tags|polls)\/|^\/home\/[a-z]+\/day\/|^\/odds\/markets\?/;
+  const RA_NOT = /^\/comments\/|\/comments(?:\?|\/|$)/;
+  // (case matters: "possessionTeamId" is the game's, "sessionId" / "realSessionToken" a sign-in's)
+  const RA_DROP = /^(?:user|users|author|owner|createdBy|me|viewer|currentUser|following|followed|juice|vig)$|^(?:my|viewer|currentUser|isFollow|hasVoted|voted|userVote|userPrediction|userPick|userSelection|user)[A-Z_]|^(?:token|session|cookie|password|secret|email|phone|wallet|balance|auth|payout|implied)|(?:Token|Session|Cookie|Password|Secret|Email|Phone|Wallet|Balance|Auth|Payout|Implied)|[oO]dds|[pP]rice|[mM]oneyline/;
+  const RA_GAP = 55000, RA_LIVE = 120000, RA_PRE = 600000, RA_PRE_LEAD = 90 * 60000, RA_CHUNK = 256000, RA_FLUSH = 120000, RA_ONE = 4e6, RA_MAX = 48e6, RA_DAYS = 3, RA_ST = 'ra:st';
+  // (review: any key naming a person, a viewer's own mark or a device, in any case and anywhere in it — "username", "hasVoted", "posterId")
+  const RA_WHO = /user|viewer|voted|follow|author|owner|poster|creator|createdby|handle|avatar|profile|wager|coin|uuid|device|email|phone/i;
+  const raClean = (k, v) => (k && (RA_DROP.test(k) || RA_WHO.test(k)) ? undefined : v);
+  /** Real's lines as the picks step reads them (linesBrief, bookLinesOf): each group's title and player, each market's names and status,
+   *  each outcome's label and line — never a price. */
+  function raOdds(j) {
+    const g = Array.isArray(j?.groups) ? j.groups : [], m = Array.isArray(j?.markets) ? j.markets : [];
+    const pick = (o, ks) => { const r = {}; for (const k of ks) if (o && o[k] != null && typeof o[k] !== 'object') r[k] = o[k]; return r; };
+    return { groups: g.slice(0, 600).map(x => pick(x, ['id', 'title', 'playerId'])),
+      markets: m.slice(0, 600).map(x => ({ ...pick(x, ['id', 'oddsGroupId', 'displayName', 'marketType', 'category', 'status', 'playerId']), outcomes: (Array.isArray(x?.outcomes) ? x.outcomes : []).slice(0, 40).map(o => pick(o, ['label', 'prefix', 'formattedLine', 'line', 'status'])) })) };
+  }
+  const raHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return `${(h >>> 0).toString(36)}.${s.length}`; };
+  const raLast = new Map(); // path → { at, h, s }: what was kept last (tab memory)
+  const raStart = new Map(), raTried = new Map(); // game id → its start (from its light); path → when raTick last asked
+  let raQ = [], raBuf = [], raBufBytes = 0, raBufAt = 0, raPumping = false, raFlushT = 0, raTicking = false, raTag = Math.random().toString(36).slice(2, 7);
+  /** One answer of Real's to one of the panel's reads: kept when the setting is on, the read is game data, and it is due and changed (→ true). */
+  function raSee(path, body, now = Date.now()) {
+    try {
+      if (settings.keepAnswers !== true || body == null || typeof body !== 'object') return false;
+      const p = String(path || ''); if (p.length > 500 || !RA_PATHS.test(p) || RA_NOT.test(p)) return false;
+      const gm = body.game && typeof body.game === 'object' ? body.game : null, sig = gm ? `${gm.status}|${gm.isClosed}|${gm.period}` : '';
+      { const m = /^\/games\/(\d+)\/sport\/[a-z]+\/light$/.exec(p); if (m && gm) raStart.set(m[1], Date.parse(gm.dateTime || '') || 0); }
+      if (/^\/odds\//.test(p)) { const id = (/[?&]gameId=(\d+)/.exec(p) || [])[1], t0 = id ? raStart.get(id) : null; if (!t0 || now >= t0 - 60000) return false; } // (review: Real's lines in play are never kept — 1.61's rule —, nor where the game's start is not known)
+      const last = raLast.get(p); if (last && now - last.at < RA_GAP && (!sig || last.s === sig)) return false; // (review: a status or period that changed inside the gap is kept — the final)
+      const t = /^\/odds\//.test(p) ? JSON.stringify(raOdds(body)) : JSON.stringify(body, raClean); // (now, as Real sent it: the panel works on these objects afterwards)
+      if (!t || t.length > RA_ONE) return false;
+      const h = raHash(t);
+      if (raLast.size > 4000) raLast.clear();
+      raLast.set(p, { at: now, h, s: sig });
+      if (last && last.h === h) return false; // (the same as last kept: the replay serves that one)
+      raQ.push([now, p, t]); raPump(); return true;
+    } catch { return false; }
+  }
+  /** An answer's text gzipped, in base64 (null where the browser has no CompressionStream: kept as it is). */
+  async function raZip(t) {
+    if (typeof CompressionStream !== 'function' || typeof Response !== 'function' || typeof Blob !== 'function') return null;
+    const u = new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let b = ''; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    return btoa(b);
+  }
+  async function raPump() {
+    if (raPumping) return; raPumping = true;
+    try {
+      while (raQ.length) {
+        const [t, p, x] = raQ.shift(); let z = null; try { z = await raZip(x); } catch { z = null; }
+        const row = z ? [t, p, z] : [t, p, x, 1]; // (1: the answer as it is)
+        if (!raBuf.length) raBufAt = Date.now();
+        raBuf.push(row); raBufBytes += String(row[2]).length + p.length + 24;
+        if (raBufBytes >= RA_CHUNK) raFlush();
+      }
+      if (raBuf.length && !raFlushT) raFlushT = setTimeout(() => { raFlushT = 0; raFlush(); }, Math.max(1000, RA_FLUSH - (Date.now() - raBufAt)));
+    } finally { raPumping = false; }
+  }
+  /** What is waiting goes to storage as one chunk of its own (→ true when written). */
+  function raFlush() {
+    if (!raBuf.length) return false;
+    const rows = raBuf, bytes = raBufBytes; raBuf = []; raBufBytes = 0;
+    if (raFlushT) { clearTimeout(raFlushT); raFlushT = 0; }
+    const at = rows[0][0], k = `ra:c:${at}:${bytes}:${raTag}${Math.random().toString(36).slice(2, 5)}`;
+    try { raSweep(bytes); } catch { /* the next keep sweeps */ }
+    return gsOk(k, rows);
+  }
+  try { addEventListener('pagehide', () => { try { raFlush(); } catch { /* gone with the page */ } }); document.addEventListener('visibilitychange', () => { if (document.hidden) try { raFlush(); } catch { /* the next keep */ } }); } catch { /* no page events */ }
+  /** The chunks kept, oldest first: [{ k, at, bytes }]. */
+  function raChunks() {
+    let ks = []; try { ks = (GM_listValues() || []).filter(x => /^ra:c:\d+:\d+:/.test(x)); } catch { ks = []; }
+    return ks.map(k => { const m = /^ra:c:(\d+):(\d+):/.exec(k); return { k, at: +m[1], bytes: +m[2] }; }).sort((a, b) => a.at - b.at);
+  }
+  /** Chunks past RA_DAYS let go, then the oldest while the whole would pass RA_MAX with `more` bytes on (run on every write, and once a page
+   *  loads, the setting on or off). */
+  function raSweep(more = 0, now = Date.now()) {
+    const cs = raChunks(); let tot = cs.reduce((a, c) => a + c.bytes, 0) + more;
+    for (const c of cs) { if (now - c.at > RA_DAYS * 864e5 || tot > RA_MAX) { try { GM_deleteValue(c.k); } catch { /* gone */ } tot -= c.bytes; } }
+    const st = gv(RA_ST, null); if (isRec(st)) { let gone = false; for (const [k, x] of Object.entries(st)) if (!isRec(x) || now - (+x.at || 0) > RA_DAYS * 864e5) { delete st[k]; gone = true; } if (gone) gsOk(RA_ST, st); }
+  }
+  setTimeout(() => { try { if (raChunks().length || gv(RA_ST, null)) raSweep(); } catch { /* the next keep sweeps */ } }, 40000);
+  /** ⚙'s line: how much is kept. */
+  function raStatus() {
+    const cs = raChunks(), b = cs.reduce((a, c) => a + c.bytes, 0) + raBufBytes;
+    if (!cs.length && !raBuf.length) return settings.keepAnswers === true ? 'Nothing kept yet — open a game.' : '';
+    return `${(b / 1e6).toFixed(b < 1e6 ? 2 : 1)} MB kept since ${new Date((cs[0] || { at: raBufAt }).at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`;
+  }
+  /** ⚙'s line under the box: how much is kept, and 🔧's button again (with no key ⚙ is all the panel shows). */
+  function raLineHtml() {
+    if (settings.keepAnswers !== true && !raChunks().length) return '';
+    return `${esc(raStatus())} <button class="btn" data-act="raFile">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>`;
+  }
+  /** The game on screen, gathered and followed for a replay with no API key — no reading, no Claude call (every 30 s; see above). */
+  async function raTick(now = Date.now()) {
+    if (settings.keepAnswers !== true || raTicking) return;
+    const w = cur.watch; if (!w || !cur.key || !/^[a-z]+:\d+$/.test(cur.key) || document.hidden || !view.open || !canRead() || cur.phase === 'busy' || pausedFor() > 0) return;
+    raTicking = true;
+    try {
+      const key = cur.key, g = cur.game && +cur.game.id === +w.id ? cur.game : null, base = `/games/${w.id}/sport/${w.sport}`;
+      if (!g) return; // (review: not before the game's own light is read — a game first seen in play was gathered twice)
+      if (!keyAny()) {
+        const S = gv(RA_ST, null), all = isRec(S) ? S : {}, st = isRec(all[key]) ? all[key] : {};
+        const live = !!g && isLive(g), half = live && pastHalfway(g);
+        const stage = !st.a ? 'a' : g && isEnded(g) ? (st.f ? null : 'f') : live ? (!st.l ? 'l' : !st.h && half ? 'h' : null) : null;
+        if (stage) {
+          // (marked first: a gathering that fails is not tried again and again; one gathering is every stage it stands in — a game first
+          //  seen in its 3rd quarter is gathered once, not three times)
+          all[key] = { ...st, [stage]: now, ...(stage !== 'f' && live ? { l: st.l || now } : {}), ...(stage !== 'f' && half ? { h: st.h || now } : {}), at: now }; gsOk(RA_ST, all);
+          if (stage === 'f') { await realGetRaw(`${base}/light`).catch(() => null); await realGetRaw(`${base}/stats`).catch(() => null); }
+          else await collect(w.id, w.sport, () => {}, { bg: true }).catch(() => null);
+          return;
+        }
+      }
+      const due = (p, gap) => { const l = raLast.get(p), tr = raTried.get(p) || 0; return Math.max(l ? l.at : 0, tr) <= now - gap; }; // (review: a read Real failed waits its gap too)
+      const want = g && isLive(g) ? [[`${base}/light`, RA_LIVE], [`${base}/stats`, RA_LIVE], [`${base}/plays`, RA_LIVE]]
+        : g && !isEnded(g) && Date.parse(g.dateTime) - now < RA_PRE_LEAD && Date.parse(g.dateTime) - now > -RA_PRE_LEAD ? [[`${base}/players`, RA_PRE], ...(w.sport === 'soccer' ? [[`${base}/stats`, RA_PRE]] : [])] : [];
+      for (const [p, gap] of want) { if (cur.key !== key || document.hidden || settings.keepAnswers !== true) break; if (due(p, gap)) { if (raTried.size > 400) raTried.clear(); raTried.set(p, now); await realGetRaw(p).catch(() => null); } }
+    } catch { /* the next tick */ } finally { raTicking = false; }
+  }
+  setInterval(() => { raTick(); }, 30000);
+  /** 🔧 "Save Real's answers": every answer kept, oldest first, one a line — {"t":…,"p":…,"z":gzip base64} or {"t":…,"p":…,"b":the answer} —
+   *  after a line saying what the file is (→ answers in it; 0: none, -1: the browser wouldn't download). */
+  function raFile() {
+    try { raFlush(); } catch { /* what is stored goes */ }
+    const cs = raChunks(), parts = [], at0 = cs.length ? cs[0].at : 0; let n = 0;
+    for (const c of cs) { const rows = gv(c.k, null); if (!Array.isArray(rows)) continue;
+      for (const r of rows) { if (!Array.isArray(r) || r.length < 3) continue; n++; parts.push(r[3] === 1 ? `{"t":${+r[0]},"p":${JSON.stringify(String(r[1]))},"b":${r[2]}}\n` : `{"t":${+r[0]},"p":${JSON.stringify(String(r[1]))},"z":${JSON.stringify(String(r[2]))}}\n`); } }
+    if (!n) return 0;
+    parts.unshift(`${JSON.stringify({ realPredictorAnswers: 1, ver: VER, at: new Date().toISOString(), from: new Date(at0).toISOString(), n })}\n`);
+    try { const a = document.createElement('a'), url = URL.createObjectURL(new Blob(parts, { type: 'application/x-ndjson' }));
+      a.href = url; a.download = `real-predictor-answers-${today()}.jsonl`; a.style.display = 'none'; (document.body || document.documentElement).appendChild(a); a.click();
+      setTimeout(() => { try { a.remove(); URL.revokeObjectURL(url); } catch { /* gone with the page */ } }, 8000); return n;
+    } catch { return -1; }
+  }
   /* 1.58 — the learner put back, and kept as a file. "Copy the learner" (1.28) made a copy and nothing could read one: after a new
    * browser, a new profile or Tampermonkey's storage lost, months of graded games were gone with the copy sitting in a note. 📈 now
    * takes one back (the copied text pasted, or the saved file chosen — learnerRestore): a sport's record is put back only where the
@@ -25946,7 +26099,7 @@ Answer with the JSON object described by the response format.`;
       <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key. (Backtest file: your reviewed readings as numbers only, for testing a change before it ships.)</div>
       <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
-      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}<button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
+      <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}${settings.keepAnswers === true || raChunks().length ? `<button class="btn" data-act="raFile" title="What Real answered the panel's reads of the games you opened (game data only — never a key, your sign-in, Real's chat or a price), a file in your downloads for Claude Code to replay">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>` : ''}<button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
   /** (1.28) The Cancel button of the reading being made (none when there's nothing to cancel). */
   /* (1.28) A deep pre-game reading's stages on the panel — cur.stages { key, lead, start, cur, at: { real | read | check | picks: [from, to] },
@@ -26143,6 +26296,8 @@ Answer with the JSON object described by the response format.`;
       <label class="chk"><input type="checkbox" data-set="second" ${settings.second === true ? 'checked' : ''}> Second opinion — ask Claude for each deep pre-game reading a second time (the same briefing, nothing of the first answer shown), and say where the two differ: who wins, the total, and which picks the second reading's numbers make less likely. About doubles what a deep reading costs, inside the same daily budget; the first reading is on screen meanwhile</label>
       <label class="chk"><input type="checkbox" data-set="alerts" ${settings.alerts === true ? 'checked' : ''}> Desktop alerts — while you are not looking at Real's tab (it is behind another tab, or its window is not the one you are in), a browser notification when a reading is ready or its second opinion differs on who wins, and when one of your bets (★) settles. While Real's tab is still the one showing in its window (nothing is read from a hidden tab): also when a bet of yours falls under an even chance, and when late news rules out a player a reading counted on. Each once; nothing is sent anywhere</label>
       <label class="chk"><input type="checkbox" data-set="watchLog" ${settings.watchLog === true ? 'checked' : ''}> Watch log — the panel keeps what it shows you here (each tab you look at, about every ${Math.round(WL_EVERY / 60000)} minutes, the game's score with it — never ⚙), for ${WL_DAYS} days in this browser; 🔧 <b>Save the watch log</b> puts it in a file with the problem report, for Claude to read through your own view. Nothing is sent anywhere</label>
+      <label class="chk"><input type="checkbox" data-set="keepAnswers" ${settings.keepAnswers === true ? 'checked' : ''}> Keep Real's answers — for a replay of the games you open: what Real answers the panel's reads of them (game data only — never its chat, an account page, a price or anything of your sign-in), kept ${RA_DAYS} days in this browser; 🔧 <b>Save Real's answers</b> puts them in a file for Claude Code to replay with agents in Claude's place. With no API key above, the game on screen is gathered as a reading would and followed in play — no reading, nothing spent</label>
+      <div class="small dim" data-ra>${raLineHtml()}</div>
       <label class="chk"><input type="checkbox" data-set="lateNews" ${settings.lateNews !== false ? 'checked' : ''}> Late news — in the last ${Math.round(LN_LEAD / 60000)} minutes before a game you have open starts, look at Real's injury list (and soccer's elevens) again every ${Math.round(LN_GAP / 60000)} minutes and say what changed for the players its pre-game reading counted on</label>
       <label class="chk"><input type="checkbox" data-set="newsAuto" ${settings.newsAuto !== false ? 'checked' : ''}> …and read the game again by itself, once, when a player the reading projected or picked is ruled out or left out of the eleven</label>
       <label class="chk"><input type="checkbox" data-set="together" ${settings.together ? 'checked' : ''}> When I open a game before it starts, also read the other games of that sport that start within 15 minutes of it (before they start), and show the best picks across them</label>
@@ -26176,6 +26331,7 @@ Answer with the JSON object described by the response format.`;
     put('[data-keyst]', keyStatusTxt(), false);
     put('[data-store]', storeTotalTxt(), false);
     put('[data-edgest]', edgeStatusTxt(), false);
+    put('[data-ra]', raLineHtml(), true); // (1.64.2: what is kept, and its button — ⚙ is all a panel with no key shows)
   }
   /** ⚙'s Edge fields (1.26): the address, the key (never put back in the field once saved — its last four only), and the last send. */
   function edgeSettingsHtml() {
@@ -26479,6 +26635,7 @@ Answer with the JSON object described by the response format.`;
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")
+    else if (a === 'raFile') { const n = raFile(); view.raMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} answers` : n < 0 ? 'Could not save' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.64.2: Real's answers for a replay)
     else if (a === 'wlFile') { const n = wlFile(); view.wlMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n} game${n === 1 ? '' : 's'}` : n < 0 ? 'Copied ✓' : 'Nothing kept yet' }; render(); setTimeout(render, 6200); } // (1.63.9: the watch log)
     else if (a === 'btFile') { const n = btFile(); view.btMsg = { at: Date.now(), txt: n > 0 ? `Saved ✓ ${n}` : n < 0 ? 'Copied ✓' : 'Nothing reviewed yet' }; render(); setTimeout(render, 6200); } // (1.58: the backtest pack)
     else if (a === 'diagCopy') {
