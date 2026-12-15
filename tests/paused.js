@@ -4,7 +4,7 @@
 // and what wakes Real's page — and the live lines catch up the moment Real's page asks for anything again, not at the next minute.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
   .replace('const waitForFreshHeaders = (ms = 12000) =>', 'const waitForFreshHeaders = (ms = 1500) =>').replace('appHeaders = null; await waitForFreshHeaders(15000);', 'appHeaders = null; await waitForFreshHeaders(1500);'); // (shorter waits, same logic)
 const names = { a: ['USI', 'Southern Indiana'], h: ['WGA', 'West Georgia'] };

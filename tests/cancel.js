@@ -6,7 +6,7 @@
 // has Cancel, a click stops it and the reading on screen stays, untouched in storage. Real is asked with GET only; Anthropic with POST only.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const read = { summary: 'CLE up 11 in the 2nd quarter.', winner: { team: 'CLE', win_probability: 76, projected_score: 'IND 104 - CLE 118' }, projected_points: { away: 104, home: 118 },
   team_picks: [{ market: 'Spread', pick: 'CLE -7.5', confidence: 66, team: 'CLE', counts: 'score', reason: 'r', against: 'a', risk: 'GAME SCRIPT: r', risk_clear: 70 }],

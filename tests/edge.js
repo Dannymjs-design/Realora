@@ -5,7 +5,7 @@
 // briefing or the picks; ⚙ says when it was sent; Real is asked with GET only. A second tab with no key sends nothing.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const KEY = 'rk_' + 'Zx9_Yw8-Vu7'.repeat(4).slice(0, 43);
 const read = { summary: 'a reading that must not leave the panel', winner: { team: 'CLE', win_probability: 76, projected_score: 'IND 104 - CLE 118' }, projected_points: { away: 104, home: 118 },

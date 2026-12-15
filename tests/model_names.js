@@ -1,6 +1,6 @@
 const puppeteer=require('puppeteer');
 const fs=require('fs');
-const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
+const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
 const pred={summary:"Chicago's 8-2 run against the spread and Indiana's Haliburton-less backcourt point to a Bulls win, but Indiana's pace keeps it close.",
  winner:{team:"CHI",win_probability:61,projected_score:"IND 113 - CHI 118"},projected_points:{away:113,home:118},
  team_picks:[{market:"Spread",pick:"CHI -2.5",confidence:57,reason:"CHI 8-2 ATS last 10; IND 3-7 straight up last 10 and missing Haliburton."},{market:"Total",pick:"Under 234.5",confidence:58,reason:"Line already fell from 236.5; IND scored 87 last game; 84% of polls on Over."},{market:"Moneyline",pick:"CHI -142",confidence:61,reason:"Fair price near -157."}],

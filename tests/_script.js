@@ -33,9 +33,11 @@ function load(names, store = {}, opts = {}) { // opts.claude(body) → the JSON 
   // (1.29) opts.gm(o): a stand-in for any GM_xmlhttpRequest — e.g. the outside scoreboards' GETs; it answers through o.onload / o.onerror
   // itself and returns a handle (undefined: the request goes on to the stand-in Claude, or fails as before)
   const gmBy = gmFn => (opts.gm ? o => { const h = opts.gm(o); return h === undefined ? gmFn(o) : h; } : gmFn);
+  // (1.64) GM_getValue('settings'): a test's settings without `saver` — or none stored at all — run with the cost saver off, the behaviour
+  // every test before 1.64 was written for; opts.saver: as the user gets it (no `saver`: on)
   const out = fn(win, win, doc, opts.location || { pathname: '/' }, // (1.49: opts.location — a page address a test can move)
     { userAgent: 'node', clipboard: {} },
-    k => copy(store[k]), (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
+    k => { const v = copy(store[k]); if (k === 'settings' && !opts.saver && (v === undefined || (v && typeof v === 'object' && !('saver' in v)))) return { ...(v || {}), saver: false }; return v; }, (k, v) => { store[k] = copy(v); }, () => Object.keys(store), k => { delete store[k]; }, opts.clipboard || (() => {}), // (values are copied both ways, as Tampermonkey stores them; 1.28: opts.clipboard(text) — GM_setClipboard)
     gmBy(opts.claude ? o => { const body = ccFlat(JSON.parse(o.data)); let aborted = false; Promise.resolve().then(() => { if (aborted) return; const ans = opts.claude(body, o); // { __networkError } / { __status } stand for a failed call (1.25: the request itself is the second argument, for Edge's)
       if (ans && ans.__hold) return; // (1.28) { __hold: true }: a call that never answers — until it is aborted (the handle below)
       if (ans && ans.__networkError) return o.onerror({ status: 0, error: ans.__networkError });

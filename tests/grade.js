@@ -4,7 +4,7 @@
 // Real's responses are shaped like the real ones (ATA @ LEC as Real listed it: H1 2-1, H2 0-0; scorers with minutes; the team box).
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('setTimeout(gradePending, 25000);', 'setTimeout(gradePending, 2500); window.__rp = { learnBlock, getLearn, diag };').replace('setInterval(gradePending, 180000);', 'setInterval(gradePending, 3000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 if (!/window\.__rp = \{ learnBlock/.test(script)) throw new Error('the grading timer is not where this test expects it');
 const GID = 61698, T = { 13: { id: 13, key: 'ATA', name: 'Atalanta' }, 11: { id: 11, key: 'LEC', name: 'Lecce' } };
