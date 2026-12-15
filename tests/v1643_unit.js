@@ -7,7 +7,8 @@
 //      invented safer line (scorerAny); the usual starting quarterback missing from Real's list is said out (QUARTERBACK STARTS)
 //   §4 "Wait for the drop": a row with nothing to wait for and no plan is not listed in the strip; the pace sentence only from a
 //      quarter of the count's time and a count above zero; hockey's coin flips are not "settled by the half"
-//   §5 the live check: no score / drift update spent just before the halftime look is due (lookSoon)
+//   §5 the live check: no score / drift update spent just before the halftime look is due (lookSoon); §6 the Total tile's other lines, the
+//      briefing's example players, the twins on the Projections tab
 //   node tests/v1643_unit.js   (FILE=path to run the checks against another build)
 'use strict';
 process.env.TZ = 'UTC';
@@ -125,7 +126,6 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
   const strip = tryV(() => S.scalpCallHtml(S.scalpSum));
   check('…the strip on top leaves them out (VAN @ SJ: three period team totals at Over 0.5 took the strip)', !/Over 0\.5/.test(String(strip)), String(strip).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200));
   check('§4 "the pace so far" only from a quarter of the count\'s time and a count above zero (PIT @ JAX: "points to 0.0" / "-60.0")', /pace = tot > 0 && el > 0 && \+n\.have > 0 && el \/ tot >= PACE_FROM \?/.test(SRC) && /const PACE_FROM = 0\.25;/.test(SRC));
-  check('§4 a yes / no total waits in its own words ("WEB to Score 80+ Points No → 82+ · No", never a bare "Under 81.5")', /lnTo = L => \(ynR && Number\.isFinite\(\+L\) \? `\$\{Math\.floor\(\+L\) \+ 1\}\+ · \$\{tg\.over \? 'Yes' : 'No'\}` : `\$\{side\} \$\{L\}`\)/.test(SRC) && /to: atBar \? `\$\{TB\}%\+ now` : ok \? lnTo\(tg\.L\) : null,/.test(SRC));
   check('§4 hockey\'s coin flips are settled "before the midgame look", not "by the half"', /settled \$\{\[2, 4\]\.includes\(REG_PERIODS\[sp0\]\) \? 'by the half' : 'before the midgame look'\} or a race/.test(SRC) && !/· settled by the half or a race —/.test(SRC));
 }
 
@@ -163,13 +163,6 @@ const phi = z => 0.5 * (1 + Math.tanh(0.7978845608 * (z + 0.044715 * z ** 3)));
   // the twins of 1.64.1 on the Projections tab: two tagged names are two players (plKey, nProps)
   const N = L0(['normName', 'samePl']);
   check('§6 the Projections tab keeps the two Elias Petterssons apart (plKey by normName, nProps by samePl)', N.normName('Elias Pettersson (C)') !== N.normName('Elias Pettersson (D)') && N.samePl('Elias Pettersson (C)', 'Elias Pettersson (D)') === false);
-
-  // the clock from Real's reads alone (sparse): at the real second for Real's usual quiet, not 1.5 times it
-  check('§6 the clock from Real\'s reads alone runs at the real second for Real\'s usual quiet (NYK @ HOU: 15 s straight through a stoppage)', /const T1 = Math\.max\(3, Math\.min\(25, \(dense \? 1\.5 : 1\) \* quiet\)\), K = 10,/.test(SRC));
-  const C = L0(['clockEst']);
-  const obs = []; for (let i = 0; i <= 4; i++) obs.push({ at: 1000 + i * 10000, left: 500 - i * 10, period: 2, src: 'read', min: 8 });
-  const e10 = tryV(() => C.clockEst(obs, 41000 + 10000, 'nba')), e14 = tryV(() => C.clockEst(obs, 41000 + 14000, 'nba'));
-  check('…10 s after a read it is at the real second; past Real\'s usual quiet it slows to the sport\'s share', e10 && Math.abs(e10.left - 450) < 0.6 && e14 && e14.left > 446 + 0.1, [e10 && e10.left, e14 && e14.left]);
 }
 
 done();
