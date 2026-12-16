@@ -115,7 +115,8 @@ check('loads', !S.err && !S.err0, S.err || S.err0);
   // the review's part boxes: a slimmed row keeps the position, so "(D)" finds the defenceman and not "neither"
   const slim = tryV(() => S6.pboxSlim(BOX));
   check('§6 a part box slimmed for keeping keeps each row\'s position (1.64.1: dropped — both tags passed, findBox found no one)', Array.isArray(slim) && slim.every(b => b.position) && id(S6.findBox(slim, 'Elias Pettersson (D)')) === D.id && id(S6.findBox(slim, 'Elias Pettersson (C)')) === C.id, Array.isArray(slim) ? slim.map(b => [b.playerId, b.position, id(S6.findBox(slim, 'Elias Pettersson (D)'))]) : slim);
-  const pq = tryV(() => S6.pqRows({ pq: { [C.id]: [0, [[5, 1, 2], [3, 0, 1]]], [D.id]: [0, [[2, 0, 0], [1, 0, 1]]] } }, BOX, 'nba'));
+  const BOXP = BOX.map(b => ({ ...b, statValues: [...b.statValues, { label: 'pts', value: b.playerId === C.id ? 8 : b.playerId === D.id ? 3 : 0 }] })); // (1.64.5: a play by play is read only when it adds up to the final box — pqWhole)
+  const pq = tryV(() => S6.pqRows({ pq: { [C.id]: [0, [[5, 1, 2], [3, 0, 1]]], [D.id]: [0, [[2, 0, 0], [1, 0, 1]]] } }, BOXP, 'nba'));
   check('…and the play-by-play\'s part boxes (pqRows) the same', pq && pq[1] && pq[1].every(b => b.position) && id(S6.findBox(pq[1], 'Elias Pettersson (D)')) === D.id, pq && pq[1] ? pq[1].map(b => [b.playerId, b.position]) : pq);
   // an injury's entry with no position: by the tab's own tag for him
   tryV(() => S6.twinsSee([C, D]));

@@ -61,8 +61,10 @@ const phi = z => 0.5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / M
     check('boxFresh: 20:00 of the 1st — Real\'s box may have nobody yet; 10:00 of the 1st — it should', S.boxFresh(G(1, 20), 'nhl') && !S.boxFresh(G(1, 10), 'nhl'), [S.boxFresh(G(1, 20), 'nhl'), S.boxFresh(G(1, 10), 'nhl')]);
     const rec = { at: Date.now(), sport: 'nhl', kind: 'live', names: { a: ['NJD', 'Devils'], h: ['PIT', 'Penguins'] }, bar: 60, frac: 1, fracRaw: 1, live: { away: 0, home: 0, period: '1st' },
       pred: { projected_points: { away: 3.1, home: 2.9 }, winner: { team: 'NJD', win_probability: 54 }, team_picks: [], market_reads: [], team_stats: [], player_props: [{ player: 'Jack Hughes', team: 'NJD', market: 'Shots on Goal', line: '3.5', pick: 'over', projection: 4.1, range_low: 2, range_high: 6, confidence: 66, reason: 'r', against: 'a' }] } };
-    const run = g => { S.diag.items = {}; Object.assign(S.cur, { liveBox: null, livePeriods: null, liveTeamBox: null, liveInjuries: null }); S.auditPred(rec, { stats: { gameBoxScore: { periods: [], teamBoxScores: [] }, playerBoxScores: [] }, extra: {}, flow: {} }, g); return Object.values(S.diag.items || {}).map(x => x.kind); };
-    const at20 = run(G(1, 20)), at10 = run(G(1, 10));
+    const run = (g, pb = []) => { S.diag.items = {}; Object.assign(S.cur, { liveBox: null, livePeriods: null, liveTeamBox: null, liveInjuries: null }); S.auditPred(rec, { stats: { gameBoxScore: { periods: [], teamBoxScores: [] }, playerBoxScores: pb }, extra: {}, flow: {} }, g); return Object.values(S.diag.items || {}).map(x => x.kind); };
+    // (1.64.5: an empty box is Real's box not read yet, at any minute — the games list's background reads; a box with players and not his is the case)
+    const other = [{ playerId: 77, teamId: 1, player: { id: 77, firstName: 'Nico', lastName: 'Hischier', displayName: 'Nico Hischier' }, statValues: [{ label: 'sog', value: 2 }] }];
+    const at20 = run(G(1, 20)), at10 = run(G(1, 10), other);
     check('auditPred at 20:00 of the 1st with no players in Real\'s box yet: no "Prop the live tracker can\'t read"', !at20.some(k => /can't read/.test(k)), at20);
     check('…at 10:00 of the 1st, a player still missing from the box is noted as before', at10.some(k => /Prop the live tracker can't read/.test(k)), at10);
   }

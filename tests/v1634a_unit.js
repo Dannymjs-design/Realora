@@ -61,7 +61,9 @@ const tp = (t, rec, g, box = [], prop = false) => { if (T.err) return { err: T.e
 {
   const race = { market: 'Race to 20 Points', pick: 'MICH', team: 'MICH', counts: 'score' };
   const a = tp(race, rW, gW('inprogress', 23, 10, 2, 9)), b = tp({ ...race, pick: 'MD', team: 'MD' }, rW, gW('final', 93, 51, 4, 0)), c = tp(race, rW, gW('inprogress', 10, 8, 1, 4));
-  check('NCAAW 3: "Race to 20 Points" · MICH won once MICH had 20 and MD 10 (it stayed "73% as read" to the final); MD’s side lost at the final, MD on 51 and MICH on 93? — not without a frame (both past 20)', a && a.done === 'won' && (!b || !b.done), [tx(a), tx(b)]);
+  const gW2 = gmOf('ncaaw', NW, 401921999), b2 = tp({ ...race, pick: 'MD', team: 'MD' }, rW, gW2('final', 93, 51, 4, 0)); // (another game: nothing seen of it before its final)
+  check('NCAAW 3: "Race to 20 Points" · MICH won once MICH had 20 and MD 10 (it stayed "73% as read" to the final); MD’s side lost at the final, MD on 51 and MICH on 93? — not without a frame (both past 20) or a sighting', a && a.done === 'won' && (!b2 || !b2.done), [tx(a), tx(b2)]);
+  check('…(1.64.5, SAS @ CLE) but the same game, seen at 23-10 before both passed 20: MD\'s side is lost, said as seen', b && b.done === 'lost' && /seen at 23-10/.test(b.txt || ''), tx(b));
   check('…priced live from each side’s rate while neither has it (10-8 in the 1st: MICH ahead, over half)', c && !c.done && c.p > 0.5 && c.p < 0.95, tx(c));
   const F = L0(['trackPick', 'cur', 'frSee']);
   const fr = F.err ? null : (() => { F.frSee(401921855, { stats: { differential: { scrubFrames: [{ x: '0.000', awayScore: 0, homeScore: 0 }, { x: '0.150', awayScore: 18, homeScore: 10 }, { x: '0.175', awayScore: 23, homeScore: 12 }, { x: '0.400', awayScore: 46, homeScore: 28 }] } } });

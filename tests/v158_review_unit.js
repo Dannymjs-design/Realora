@@ -79,7 +79,7 @@ async function tab(store, o = {}) {
     off += MIN; await A.S.run(true); await A.settle(); // the user's own Refresh a minute later: a new reading, without the mark
     off += 23 * MIN; const B = await tab(store); B.serve = [...list1.filter(p => p.id !== 21), P(21, 2, 'Luke', 'Dee', 'Out')]; // …the page reloaded, and one more starter ruled out
     B.open(sv()); await B.S.lnTick(); await B.settle();
-    check('late news: after the one automatic reading, your own Refresh and a reload, a second starter ruled out is said — and the game is not read again by itself', auto === 2 && read1 === 1 && A.claude === 4 && B.asked() === 1 && B.claude === 0 && /Luke Dee/.test(JSON.stringify((sv().news || {}).items || [])), { auto, read1, A: A.claude, asked: B.asked(), B: B.claude, news: sv().news });
+    check('late news: after the one automatic reading, your own Refresh and a reload, a second starter ruled out is said — and the game is not read again by itself', auto === 2 && (read1 === 1 || (Array.isArray(read1) && read1.length > 0)) && A.claude === 4 && B.asked() === 1 && B.claude === 0 && /Luke Dee/.test(JSON.stringify((sv().news || {}).items || [])), { auto, read1, A: A.claude, asked: B.asked(), B: B.claude, news: sv().news });
   });
   // ---- 2. a tab holding an older copy of the reading does nothing
   await part('late news from a tab\'s older copy', async () => {

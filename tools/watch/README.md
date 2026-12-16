@@ -23,6 +23,10 @@ answers every request itself — nothing goes to Anthropic, Kalshi, Edge or an o
    tools/watch/diagtxt.js <store.json>` prints the 🔧 report as the panel would copy it; sort each entry into a real defect or the harness.
 5. **Fix what it finds**: reproduce each defect in plain Node first (`tests/_script.js`'s `load`), fix it, and add a check to the version's
    `tests/vNNN_unit.js` that fails on the build before — none only listed.
+6. **Suggest features** (the user, Dec 16 2026: "can we add like feedback for more features? not just fixing issues"): end the report
+   with up to 5 FEATURE IDEAS, best first — what you would have wanted on screen while following the game, what of Real's data or the reading
+   it would use, and why it helps the picks. They are listed for the user to choose from; none is built unasked, and none may break a hard rule
+   in CLAUDE.md.
 
 ## Stand-ins by sport (`stand-ins/`)
 
@@ -103,7 +107,11 @@ answering in Claude's place. The helper spends no credit (it has no key); the re
   until an agent writes `answer.json`, the JSON object Claude would return for that step.
 - Each step's views go to `OUT/sNN/` (`panel2.txt`, `preds2.json`, `diag2.json`, `shot2.png`), as with `harness.js`.
 - Options: `STEP` (seconds of the file per step, 240), `WAIT` (real seconds per step, 75), `FROM` / `TO`, `SCRIPT` (your own copy of the
-  script), `SETTINGS` (JSON merged into the panel's settings), `CLAUDE=none` (no key: the panel as the helper saw it).
+  script), `SETTINGS` (JSON merged into the panel's settings), `CLAUDE=none` (no key, "Keep Real's answers" on: the panel as the
+  helper saw it).
+- Every read the panel makes is listed in `OUT/requests.log` (the replay's clock, the step, the path), to check how often it reads. The
+  clock jumps a step at a time, so timers that are apart in real use fall due together at a step's start (a `/light` pair, say).
+- The panel says the version of the script it runs (its `@version`).
 - A read the file has no copy of is answered 404 and counted in `OUT/unknown.json`.
 - Nothing leaves this machine. Real, Anthropic, Kalshi, Edge and the outside clocks are never asked, and a non-GET request is stopped and
   listed.

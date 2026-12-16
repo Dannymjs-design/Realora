@@ -1,4 +1,4 @@
-# Readings and where each one is used — Real Predictor 1.63.16
+# Readings and where each one is used — Real Predictor 1.64.5
 
 One table per sport. Readings (sections of the briefing) down the side; projections across the top.
 
@@ -667,6 +667,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | REAL RATINGS, RANGES & ATTEMPTS (each stat's low / avg / high) |  |  |  |  |  |  | ● | ● | ● | ● | ranges set the spread behind script-made safer lines and the tracker |
 | {SIDE} — LAST N GAMES IN FULL (period scores and box scores) | ● | ● | ● | ● | ● | ● | ● | ● | ● | ● |  |
 | INJURIES / STATUS | ● | ● | ● | ● |  |  | ● | ● | ● | ◉ |  |
+| **NEW 1.64.5** IN NET TONIGHT (Real's own word on each side's goalie — "Confirmed goalie" / "Expected goalie" on its players list; the late news says when another is named in net) | ● |  | ● | ● |  |  | ● | ● | ● |  | the late-news check: another goalie named in net since the reading is news |
 | LINEUP INFO (Real's confirmed line-up) | ● | ● | ● |  |  |  | ● | ● |  | ● |  |
 | REAL POLLS (crowd votes) | ● |  |  |  |  |  |  |  |  | ● | the poll answers on the Polls tab |
 | WHAT PEOPLE ON REAL ARE SAYING · WHAT PEOPLE SAID IN EACH SIDE'S LAST GAMES · AVAILABILITY CHATTER | ● |  |  |  |  |  | ● | ● |  | ● |  |
