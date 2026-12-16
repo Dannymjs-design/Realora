@@ -17,7 +17,7 @@ const chipOf = h => (String(h).match(/<span class="dim pfm">\(([^<]*)\)<\/span>/
 const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^<]*)<\/span>/) || [])[1] || '';
 
 (async () => {
-  const S = load(['trackPick', 'trackHtml', 'tagBets', 'cur', 'lbRowHtml', 'propRow', 'liveOf', 'minutesFromHere', 'predHtml', 'view', 'watchHtml', 'topHtml'], { settings: { minConf: 60 } });
+  const S = load(['trackPick', 'trackHtml', 'tagBets', 'cur', 'lbRowHtml', 'propRow', 'liveOf', 'minutesFromHere', 'predHtml', 'view', 'watchHtml', 'topHtml', 'twinsSee'], { settings: { minConf: 60 } });
   const names = { a: ['AAA', 'Aston', 'Aces'], h: ['HHH', 'Harbor', 'Hawks'] };
   const P = (pid, teamId, first, last, min, st, more = {}) => ({ teamId, playerId: pid, player: { id: pid, firstName: first, lastName: last }, started: st ? 1 : 0, minutes: min, seconds: 0, didNotPlay: false, statValues: sv({ min, pts: 12, reb: 3, ...more }) });
   const G = (per, mm, ss, a, h, sport = 'nba', more = {}) => ({ id: 77, sport, status: 'inprogress', period: per, periodName: ['', '1st', '2nd', '3rd', '4th'][per] || `${per}th`, timeRemainingMinutes: mm, timeRemainingSeconds: ss, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'AAA', name: 'Aces' }, homeTeam: { key: 'HHH', name: 'Hawks' }, ...more });
@@ -92,6 +92,18 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
       if (has) seen++; if (has !== says) mism.push(`Q${per} ${clk}:00 up ${M}: badge "${badgeOf(h)}" · tracker "${tr && tr.txt}"`);
     }
     check('…up exactly when the tracker\'s own line says a blowout cuts his rest (70 leads and clocks)', !mism.length && seen >= 8, mism.slice(0, 4));
+    // (review of 1.65.0 (a)) an in-game reading made in the rout took it in: the tracker cuts only what the rout adds since its moment
+    const half = { kind: 'half', live: { away: 55, home: 25, period: '2nd', pnum: 2 }, frac: 0.5, fracRaw: 0.5, bk: { 130: [0.35, 34] } }, tS = prop('Ann Stone', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 });
+    const same = card('nba', g, star, tS, half), trS = S.trackPick(tS, true, same.rec, S.cur.game, S.cur.liveBox);
+    const more = card('nba', g, star, tS, { ...half, live: { away: 55, home: 35, period: '2nd', pnum: 2 } }), trM = S.trackPick(tS, true, more.rec, S.cur.game, S.cur.liveBox);
+    check('a halftime reading made 30 up: 30 up in the 4th is no badge (the tracker cuts nothing more — its line says no blowout); one made 20 up, the lead grown to 30: the cut is on and so is the badge', !badgeOf(same.h) && !!trS && !/blowout/.test(trS.txt) && /^AAA up 30 · Stone about \d+ min$/.test(badgeOf(more.h)) && !!trM && /a blowout: (?:the starters sit|his minutes trimmed)/.test(trM.txt), [badgeOf(same.h), trS && trS.txt, badgeOf(more.h), trM && trM.txt]);
+    const mism2 = []; let seen2 = 0;
+    for (const at of [[55, 25], [52, 40], [70, 64]]) for (const per of [3, 4]) for (const clk of [12, 9, 6, 3, 1]) for (const M of [10, 18, 26, 30, 36, 44, 52]) {
+      const gg = G(per, clk, 0, 60 + M, 60), row = P(134, 1, 'Eli', 'Fox', 20 + per * 3, true, { pf: 1 }), t = prop('Eli Fox', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 });
+      const { h, rec } = card('nba', gg, row, t, { kind: 'half', live: { away: at[0], home: at[1], period: '2nd', pnum: 2 }, frac: 0.5, fracRaw: 0.5 }), tr = S.trackPick(t, true, rec, S.cur.game, S.cur.liveBox), says = !!tr && /a blowout: (?:the starters sit|his minutes trimmed)/.test(tr.txt), has = /^AAA up \d+ · /.test(badgeOf(h));
+      if (has) seen2++; if (has !== says) mism2.push(`read at ${at.join('-')}, Q${per} ${clk}:00 up ${M}: badge "${badgeOf(h)}" · tracker "${tr && tr.txt}"`);
+    }
+    check('…and for halftime readings at three margins, up exactly when the tracker\'s own line says a blowout cuts his rest (210 leads and clocks)', !mism2.length && seen2 >= 8, mism2.slice(0, 4));
   }
 
   { // the blowout badge's minutes are MINUTES FROM HERE's "about N total" for the same player (his share of what is left, its foul stretches
@@ -123,10 +135,13 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
     const h = String(S.trackHtml(t, true, rec)), s = strip(h); Object.assign(S.cur, { boxAt: Date.now(), boxMom: null });
     check('an old box in a rout: the badge says it ("AAA up 30 · the starters sit", at the box\'s moment) and the line keeps "as Real\'s box had it 5 min ago" — only the blowout\'s words leave it', badgeOf(h) === 'AAA up 30 · the starters sit' && /as Real's box had it 5 min ago/.test(s) && !/a blowout: the starters sit/.test(s), [badgeOf(h), s.slice(0, 200)]);
   }
-  { // a line the tracker has no numbers for (a double-double): the chip at its end, the badge's words not said twice
+  { // a double-double of a player fouled out short of it: he adds nothing more — settled, as a count's "fouled out — ends with N" (review of 1.65.0 (a))
     const g = G(3, 6, 0, 70, 72), row = P(137, 1, 'Dee', 'Lane', 26, true, { pf: 6, pts: 12, reb: 7, ast: 3 }), t = prop('Dee Lane', 'Double Double', 'over', '0.5', { projection: null, range_low: null, range_high: null, confidence: 60 });
-    const rec = set('nba', g, [row, P(937, 2, 'Other', 'Guy', 10, true, { pf: 1 })], [t]), h = String(S.trackHtml(t, true, rec)), s = strip(h);
-    check('a double-double card of a player fouled out (not settled by it): the "fouled out" badge, his minutes at the end of the line, " · fouled out" not said again', badgeOf(h) === 'fouled out' && /class="badge2 newsb hard pfb"/.test(h) && chipOf(h) === '26 min' && !/· fouled out/.test(s) && /double-double/.test(s), [badgeOf(h), s.slice(0, 200)]);
+    const rec = set('nba', g, [row, P(937, 2, 'Other', 'Guy', 10, true, { pf: 1 })], [t]), st = S.liveOf(t, true, rec), h = String(S.trackHtml(t, true, rec)), s = strip(h);
+    const tu = prop('Dee Lane', 'Double Double', 'under', '0.5', { projection: null, range_low: null, range_high: null, confidence: 60 }), su = S.liveOf(tu, true, set('nba', g, [row, P(937, 2, 'Other', 'Guy', 10, true, { pf: 1 })], [tu]));
+    check('a double-double Over of a player fouled out short of it is settled as a count\'s: "fouled out — ends with 1 of 2 at 10+ → lost" (its Under won); no badge on a card that is done', st && st.done === 'lost' && st.p === 0 && st.gone === true && /Live: fouled out — ends with 1 of 2 at 10\+ → lost/.test(s) && !badgeOf(h) && !chipOf(h) && su && su.done === 'won' && su.p === 1, [st && st.done, st && st.p, su && su.done, s.slice(0, 160)]);
+    const h2 = card('nba', g, P(138, 1, 'Eda', 'Pine', 26, true, { pf: 6, pts: 9 }), prop('Eda Pine', 'Points', 'over', '20.5', { projection: 18, range_low: 10, range_high: 26 })).h;
+    check('(guard) the count path as 1.64.5 had it: "fouled out — ends with 9 → lost"', /fouled out — ends with 9 → lost/.test(strip(h2)) && !badgeOf(h2), strip(h2).slice(0, 120));
   }
 
   // ── 4. an old box: the box's own moment, as the card's price ─────────────────────────────────────────────────────────────────────
@@ -199,6 +214,41 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
       check('(guard) gone at the final (Real\'s box says whether he played) and on a graded reading', !fin && !gr, [fin, gr]);
     }
     check('(guard) a one-on-one sport: none', (() => { const t = prop('Ana Ruiz', 'Aces', 'over', '4.5'); set('tennis', { ...sched, sport: 'tennis' }, null, [t], { news0: { at: Date.now() - 3600e3, n: 2, st: { 190: ['Ana Ruiz', 'ESP', 'Questionable'] } } }); return !qsOf(S.propRow(t)); })());
+    { // (review of 1.65.0 (a)) the late news's own mark is drawn on the Props tab's cards alone: everywhere else the tag says his status
+      const tK = prop('Kai Eye', 'Points', 'over', '10.5', { confidence: 88 }), tD = prop('Dee White', 'Points', 'over', '12.5', { confidence: 56, alt_line: 'Over 8.5', alt_confidence: 82 });
+      const r3 = set('nba', sched, null, [tK, tD], { at: Date.now() - 3600e3, news0: { at: Date.now() - 3600e3, n: 30, st: { 171: ['Kai Eye', 'AAA', 'Out'] } } });
+      r3.pred.player_projections = [{ player: 'Kai Eye', team: 'AAA', stats: [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: 14, low: 8, high: 20 }] }, { player: 'Dee White', team: 'AAA', stats: [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: 13, low: 8, high: 20 }] }]; r3.pred.statOrder = ['MIN', 'PTS'];
+      r3.news = { at: Date.now() - 600e3, items: [{ kind: 'out', name: 'Dee White', team: 'AAA', was: '', now: 'Doubtful', lines: 1 }, { kind: 'back', name: 'Kai Eye', team: 'AAA', was: 'Out', now: 'Questionable', lines: 1 }], qs: { at: Date.now() - 600e3, st: { 171: ['Kai Eye', 'AAA', 'Questionable'], 172: ['Dee White', 'AAA', 'Doubtful'] } } };
+      const pK = String(S.propRow(tK)), pD = String(S.propRow(tD)), top = String(S.topHtml(r3.pred, r3)), wh = String(S.watchHtml([tD], true));
+      S.view.tab = 'players'; S.view.lmode = 'pre'; const ph = String(S.predHtml()); S.view.tab = 'team';
+      const rowTag = nm => qsOf((ph.match(new RegExp(`${nm}</button>.{0,260}`)) || [''])[0]);
+      check('a player back from Out (now Questionable) or newly Doubtful since the reading: the Props tab keeps one mark (the late news\'s), and Top picks, the coin flips and his Projections row — which draw no late-news mark — say "questionable" / "doubtful"',
+        !qsOf(pK) && /late news: now Questionable/.test(strip(pK)) && !qsOf(pD) && /late news: Doubtful/.test(strip(pD)) && qsOf(top) === 'questionable' && qsOf(wh) === 'doubtful' && rowTag('Kai Eye') === 'questionable' && rowTag('Dee White') === 'doubtful',
+        [qsOf(pK), qsOf(top), qsOf(wh), rowTag('Kai Eye'), rowTag('Dee White')]);
+      const rL = set('nba', G(1, 10, 0, 2, 4), [P(175, 2, 'Other', 'Guy', 2, true, { pf: 0 })], [tK], { at: Date.now() - 3600e3, news0: r3.news0, news: r3.news });
+      const lb = String(S.lbRowHtml({ t: tK, rec: rL, isProp: true, c: 70, pct: 66, q: 'q' }, 0, names));
+      check('…and the Live board\'s card in play, before he enters', qsOf(lb) === 'questionable' && !/late news/.test(lb), strip(lb).slice(0, 80));
+    }
+    { // (review of 1.65.0 (a)) a final the panel saw, off the game's page (the panel reopened on Real's home: no game), the review not in yet
+      const tE = prop('Evan Moss', 'Points', 'over', '15.5', { confidence: 70 });
+      const rE = set('nba', null, null, [tE], { at: Date.now() - 20 * 3600e3, start: new Date(Date.now() - 18 * 3600e3).toISOString(), news0: { at: Date.now() - 20 * 3600e3, n: 30, st: { 170: ['Evan Moss', 'HHH', 'Questionable'] } }, endSeen: Date.now() - 15 * 3600e3, settled: { at: Date.now() - 15 * 3600e3, final: { away: 101, home: 99 } } });
+      const before = qsOf(S.propRow(tE)); rE.ended = true; const ended = qsOf(S.propRow(tE));
+      const live = { at: Date.now() - 16 * 3600e3, kind: 'live', sport: 'nba', names, ended: true, pred: { player_props: [] } }; delete rE.ended; S.cur.preds.live = live; const other = qsOf(S.propRow(tE)); S.cur.preds.live = null;
+      check('a final the panel saw (the reading "ended", not graded yet), with no game on screen: no tag — on its own reading or another slot\'s', before === 'questionable' && !ended && !other, [before, ended, other]);
+    }
+    { // (review of 1.65.0 (a)) VAN's two Elias Petterssons: a late-news check in a tab that briefed neither keeps the Day-To-Day one untagged
+      const nsched = G(0, 20, 0, 0, 0, 'nhl', { status: 'scheduled', dateTime: new Date(Date.now() + 3600e3).toISOString() });
+      const tC = prop('Elias Pettersson (C)', 'Shots on Goal', 'over', '2.5', { projection: 3, range_low: 1, range_high: 5 }), tDf = prop('Elias Pettersson (D)', 'Shots on Goal', 'over', '1.5', { projection: 2, range_low: 0, range_high: 4 });
+      const Pl = (id, first, last, injuryStatus, position) => ({ id, teamId: 1, firstName: first, lastName: last, injuryStatus, position });
+      const fresh = load(['lnSnap']), n1 = fresh.lnSnap({ game: { ...nsched, awayTeamId: 1, homeTeamId: 2 }, players: { players: [Pl(8, 'Elias', 'Pettersson', 'Day-To-Day', 'D'), Pl(40, 'Elias', 'Pettersson', '', 'C')] } }, 'nhl');
+      const rT = set('nhl', nsched, null, [tC, tDf], { at: Date.now() - 3 * 3600e3, news0: { at: Date.now() - 3 * 3600e3, n: 40, st: { 8: ['Elias Pettersson (D)', 'AAA', 'Day-To-Day'] } } });
+      rT.news = { at: Date.now() - 600e3, items: [], qs: { at: n1.at, st: n1.st } };
+      const c1 = qsOf(S.propRow(tC)), d1 = qsOf(S.propRow(tDf));
+      check('two players of one name: a later check\'s untagged entry ("Elias Pettersson", a reloaded tab) is named as the reading named him — only "Elias Pettersson (D)" is day-to-day, never the (C)', n1.st[8][0] === 'Elias Pettersson' && !c1 && d1 === 'day-to-day', [n1.st, c1, d1]);
+      rT.news0 = { at: Date.now() - 3 * 3600e3, n: 40, st: {} }; const c2 = qsOf(S.propRow(tC)), d2 = qsOf(S.propRow(tDf));
+      S.twinsSee([Pl(8, 'Elias', 'Pettersson', 'Day-To-Day', 'D'), Pl(40, 'Elias', 'Pettersson', '', 'C')]); const c3 = qsOf(S.propRow(tC)), d3 = qsOf(S.propRow(tDf));
+      check('…the reading had no status for him: an untagged name is neither twin\'s (no tag on either); this tab knowing the twins by id names it', !c2 && !d2 && !c3 && d3 === 'day-to-day', [c2, d2, c3, d3]);
+    }
   }
 
   // ── 6. the late-news check keeps the whole list it read (news.qs) — names, side keys, Real's words; nothing of a sign-in ───────────

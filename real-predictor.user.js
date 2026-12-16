@@ -16455,6 +16455,7 @@ Answer with the JSON object described by the response format.`;
         } else { const c = shownConf(t) / 100; if (!(c > 0 && c < 1)) return null; const c1 = over ? c : 1 - c; pYes = hf === 0 ? 0 : 1 - Math.pow(1 - c1, Math.max(0.05, k)); }
         if (!Number.isFinite(pYes)) return null;
         if (gone || hf === 0) share = 0;
+        if (gone) { const has = hv.filter(x => x >= 10).length >= need, won = over ? has : !has; return { ...res(won ? 1 : 0, `${gone} — ends with ${hv.filter(x => x >= 10).length} of ${need} at 10+`), done: won ? 'won' : 'lost', gone: true }; } // (review of 1.65.0 (a): fouled out short of it — he adds nothing more, settled as a count's "fouled out — ends with N"; it stayed open at the clamp)
         const tens = hv.filter(x => x >= 10).length, wd = need === 3 ? 'triple-double' : 'double-double', nt = gone ? ` · ${gone}` : hurt && hf < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : '';
         return res(over ? pYes : 1 - pYes, `${hv.slice(0, 3).join(' / ')} (pts / reb / ast) — ${tens} of ${need} at 10+ for a ${wd}, with ${left}` + nt);
       }
@@ -17870,13 +17871,12 @@ Answer with the JSON object described by the response format.`;
           else if (pf != null && pf === lim - 1) b = { k: 'one', txt: `${pf} fouls — one from out` };
           const hurt = findBox(cur.liveInjuries, name), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : 0; // (the tracker's own test: hurt tonight, its line says so — no blowout badge over it)
           if (!b && hurtF === 1) { // the blowout's cut, as the tracker makes it (blowRest): a starter's, deep enough to cut his rest
-            const o = {}; blowRest(rec, g, box, bx, sport, o);
-            const keep = o.bl > 0 ? Math.max(0, 1 - o.bl * (1 - o.full)) : 1;
-            if (keep < 0.95 && (o.st || (o.usual != null && o.usual >= 28))) {
+            const o = {}, f = blowRest(rec, g, box, bx, sport, o); // (review of 1.65.0 (a): the cut the tracker makes — now against the reading's own moment: a reading made in the rout took it in, no badge till the lead outgrows it)
+            if (f < 0.95 && (o.st || (o.usual != null && o.usual >= 28))) {
               const nm = namesOf(rec), lead = (+g.homeTeamScore || 0) > (+g.awayTeamScore || 0) ? g.homeTeam?.key || tkOf(nm, 'h') : g.awayTeam?.key || tkOf(nm, 'a');
               const last = String(bx.player?.lastName || name.trim().split(/\s+/).slice(-1)[0] || '').trim();
               const tot = o.usual != null && v.min != null && Number.isFinite(o.r) && o.REG > 0 ? Math.round(v.min + Math.min(0.95, o.usual / o.REG) * foulShareOf(foulRulesOf(sport, per, pf || 0, o.r), o.r) * (1 - blowAt(o.M, o.r, o.REG) * (1 - o.full))) : null; // (MINUTES FROM HERE's own "about N total": his share of what is left, its foul stretches out, × its cut — the whole rout's, where the tracker cuts only what a rout adds past a watch)
-              b = { k: 'blow', txt: `${lead} up ${o.M} · ${tot != null && last ? `${last} about ${tot} min` : herWords(keep < 0.8 ? 'the starters sit' : 'his minutes trimmed', sport)}` };
+              b = { k: 'blow', txt: `${lead} up ${o.M} · ${tot != null && last ? `${last} about ${tot} min` : herWords(f < 0.8 ? 'the starters sit' : 'his minutes trimmed', sport)}` };
             }
           }
           if (!b && pf != null) { const ft = foulTroubleTxt(sport, per, pf, r); if (ft) b = { k: 'ft', txt: ft }; }
@@ -20574,7 +20574,7 @@ Answer with the JSON object described by the response format.`;
   function propRow(t, plan = null, ref = null) {
     const c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, true);
     const line = t.promoted ? `<b>${esc(t.alt_line)}</b>` : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`;
-    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b>${qsTagHtml(t.player, cur.data)}<span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}${lnMark(t, cur.data)}${mbSide(t, true)}${op2Mark(ref)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${mbChip(ref, cur.data, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}${osTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}${t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) ? `Projects ${esc(t.projection)}` : 'No projection'}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
+    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b>${qsTagHtml(t.player, cur.data, true)}<span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}${lnMark(t, cur.data)}${mbSide(t, true)}${op2Mark(ref)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${mbChip(ref, cur.data, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}${osTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}${t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) ? `Projects ${esc(t.projection)}` : 'No projection'}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
   }
   /* ================================================================== */
   /*  1.34 — the cards rebuilt (the user's list after 1.32: "I don't    */
@@ -29995,13 +29995,13 @@ Answer with the JSON object described by the response format.`;
   let qsMemo = null;
   function qsStatuses() {
     const recs = []; for (const r of [...Object.values(cur.preds || {}), cur.data]) if (isRec(r) && !recs.includes(r)) recs.push(r);
-    const sig = `${cur.key}|${recs.map(r => `${+r.at || 0}:${+(r.news0 && r.news0.at) || 0}:${+(r.news && r.news.at) || 0}:${+(r.news && r.news.qs && r.news.qs.at) || 0}`).join(',')}`;
+    const sig = `${cur.key}|${TWINS.size}|${recs.map(r => `${+r.at || 0}:${+(r.news0 && r.news0.at) || 0}:${+(r.news && r.news.at) || 0}:${+(r.news && r.news.qs && r.news.qs.at) || 0}`).join(',')}`; // (TWINS: a tab that briefs the game learns its twins — qsTwin)
     if (qsMemo && qsMemo.sig === sig) return qsMemo;
     let best = null; const take = (at, f) => { if (Number.isFinite(at) && at > 0 && (!best || at > best.at)) best = { at, f }; };
     for (const r of recs) {
       const n0 = isRec(r.news0) && isRec(r.news0.st) ? r.news0 : null, nw = isRec(r.news) ? r.news : null;
       if (n0) take(+n0.at, () => Object.values(n0.st));
-      if (nw && isRec(nw.qs) && isRec(nw.qs.st)) take(+nw.qs.at, () => Object.values(nw.qs.st));
+      if (nw && isRec(nw.qs) && isRec(nw.qs.st)) take(+nw.qs.at, () => Object.entries(nw.qs.st).map(([id, v]) => qsTwin(id, v, recs)));
       else if (nw && n0 && Array.isArray(nw.items)) take(+nw.at, () => { // (a status changed since — now out, newly questionable, back from out — laid over the reading's; "not starting" and a goalie not in net are no status)
         const ch = nw.items.filter(x => x && x.name && (x.kind === 'q' || x.kind === 'out' || x.kind === 'back') && !/not in net/i.test(String(x.now || '')));
         return [...Object.values(n0.st).filter(v => Array.isArray(v) && !ch.some(x => samePl(x.name, v[0]))), ...ch.filter(x => x.now && lnKind(x.now) && !/no longer listed/i.test(x.now)).map(x => [x.name, x.team || '', x.now])];
@@ -30011,17 +30011,27 @@ Answer with the JSON object described by the response format.`;
     qsMemo = { sig, at: best ? best.at : 0, list, by: new Map() };
     return qsMemo;
   }
+  /** (review of 1.65.0 (a)) A late-news check's entry named as the reading named him: lnSnap names a player through pname, which tags one of
+   *  two who share a name (VAN's Elias Pettersson (C) / (D)) only in a tab that briefed the game — a check in a reloaded tab, or the games
+   *  list's, keeps him untagged. By his id: the reading's own list's tagged name (news0), else this tab's tag for him (TWINS); else as it came
+   *  — an untagged name a twin's card never takes (qsTagHtml). */
+  function qsTwin(id, v, recs) {
+    if (!Array.isArray(v) || !v[0] || twinSplit(v[0]).tag) return v;
+    for (const r of recs) { const w = r && isRec(r.news0) && isRec(r.news0.st) ? r.news0.st[id] : null; if (Array.isArray(w) && w[0] && twinSplit(w[0]).tag && samePl(twinSplit(w[0]).base, v[0])) return [w[0], ...v.slice(1)]; }
+    const t = TWINS.get(String(id)); return t && t.k === twinKey(v[0], '') ? [`${v[0]} (${t.tag})`, ...v.slice(1)] : v;
+  }
   /** The tag beside a player's name, in the late news's amber badge: " <span class="badge2 newsb hard qsb">questionable</span>", or ''. Gone at the final (and on a graded reading): the
    *  game has said whether he played. */
   const QS_ON = new WeakMap(); // (Real's box → name → whether he is on in it: his row found once a box)
-  function qsTagHtml(name, rec) {
+  function qsTagHtml(name, rec, ln = false) { // (review of 1.65.0 (a): ln — the caller draws lnMark beside it (propRow alone); Top picks, the coin flips, the Projections row and the Live board draw none, so they keep the tag)
     try {
       const sport = rec?.sport || cur.sport; if (!name || !sport || INDIVIDUAL.has(sport) || rec?.graded) return '';
       const g = cur.game; if (g && playedOut(g)) return '';
+      if (rec?.ended || Object.values(cur.preds || {}).some(r => r && r.ended)) return ''; // (review of 1.65.0 (a): a final the panel saw — the panel reopened on Real's home has no game, and a batch review can be hours away)
       const Q = qsStatuses(); if (!Q.list.length) return '';
-      let s = Q.by.get(name); if (s === undefined) { const v = Q.list.find(x => samePl(x[0], name)); s = v ? String(v[2] || '').trim() : ''; if (Q.by.size > 300) Q.by.clear(); Q.by.set(name, s); }
+      let s = Q.by.get(name); if (s === undefined) { const tg = twinSplit(name).tag, v = Q.list.find(x => samePl(x[0], name) && twinSplit(x[0]).tag === tg); s = v ? String(v[2] || '').trim() : ''; if (Q.by.size > 300) Q.by.clear(); Q.by.set(name, s); } // (review of 1.65.0 (a): VAN's two Elias Petterssons — a tag is one of them, a name with none follows neither, as findBox)
       if (!s || !lnKind(s) || QS_SKIP.test(s)) return '';
-      { const nw = rec && rec.kind === 'pre' && !rec.live && !rec.graded && rec.news, x = nw && Array.isArray(nw.items) ? nw.items.find(y => y && samePl(y.name, name)) : null; if (x && (x.kind === 'out' || x.kind === 'back')) return ''; } // (the late news's mark says his status on the card — lnMark; "not starting" says no status)
+      if (ln) { const nw = rec && rec.kind === 'pre' && !rec.live && !rec.graded && rec.news, x = nw && Array.isArray(nw.items) ? nw.items.find(y => y && samePl(y.name, name)) : null; if (x && (x.kind === 'out' || x.kind === 'back')) return ''; } // (the late news's mark says his status on the card — lnMark; "not starting" says no status)
       const box = cur.liveBox;
       if (g && isLive(g) && Array.isArray(box) && box.length) { // (on in Real's box — a row, not "did not play", with a line: he played; Real rules him out — his props are void, said elsewhere)
         let M = QS_ON.get(box); if (!M) { M = new Map(); QS_ON.set(box, M); }
