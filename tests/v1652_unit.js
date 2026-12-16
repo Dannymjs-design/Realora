@@ -38,7 +38,8 @@ const act = (S, a) => { const el = { dataset: { act: a } }; S.onClick({ target: 
       check('…the short view: "No API key: the panel asks Claude nothing", Real\'s answers kept with their Save button, ⚙ to add a key — never Settings\' whole list',
         /data-view="nokey"/.test(h) && /No API key: the panel asks Claude nothing/.test(t) && /data-ra/.test(h) && /Save Real's answers/.test(t) && /data-act="settings"/.test(h) && !/Predict automatically|Daily budget/i.test(t), t.slice(0, 300));
       check('…the draw: ⚙ with no key only until its first Done, then the short view (renderInner0)',
-        /if \(view\.settings \|\| \(cur\.phase === 'nokey' && !noKeyShortOn\(\)\)\)/.test(SRC) && /if \(cur\.phase === 'nokey'\) \{ ui\.body\.innerHTML = noKeyHtml\(\);/.test(SRC));
+        /if \(view\.settings \|\| \(cur\.phase === 'nokey' && !noKeyShortOn\(\)\)\)/.test(SRC) && /if \(cur\.phase === 'nokey'\) \{ const nv = [^\n]{0,80}if \(nv\) \{ noKeyPatch\(nv\); return; \} ui\.body\.innerHTML = noKeyHtml\(\);/.test(SRC));
+      check('…drawn once, then patched (a draw in the middle of a click would swallow it): the free look and the answers line in place', /function noKeyPatch\(nv\)/.test(SRC) && /<div data-view="nokey"><div data-fl>\$\{fl\}<\/div>/.test(SRC));
       const head = () => (typeof F.headHtml === 'function' ? plain(F.headHtml()) : '');
       check('§1b the head, open on the short view: "Real Predictor · no API key"', /Real Predictor · no API key/.test(head()), head().slice(0, 120));
       S.view.open = false;

@@ -27169,7 +27169,10 @@ Answer with the JSON object described by the response format.`;
   const noKeyShortOn = () => settings.noKeyShort === true && !keyAny();
   function noKeyHtml() {
     let fl = ''; try { fl = flHtml('set'); } catch { fl = ''; }
-    return `<div data-view="nokey">${fl ? `<div data-fl>${fl}</div>` : ''}<div class="msg small dim">No API key: the panel asks Claude nothing.</div><div class="small dim" data-ra>${raLineHtml()}</div><div class="foot"><span class="sp"></span><button class="btn" data-act="settings">⚙ Add a key</button></div></div>`;
+    return `<div data-view="nokey"><div data-fl>${fl}</div><div class="msg small dim">No API key: the panel asks Claude nothing.</div><div class="small dim" data-ra>${raLineHtml()}</div><div class="foot"><span class="sp"></span><button class="btn" data-act="settings">⚙ Add a key</button></div></div>`;
+  }
+  function noKeyPatch(nv) {
+    try { for (const [sel, f] of [['[data-fl]', () => flHtml('set')], ['[data-ra]', raLineHtml]]) { const el = nv.querySelector(sel); if (!el) continue; const v = f(); if (patched.get(el) !== v && el.innerHTML !== v) { patched.set(el, v); el.innerHTML = v; } } } catch { /* the next draw */ }
   }
   function raLineHtml() {
     if (settings.keepAnswers !== true && !raChunks().length) return '';
@@ -28061,7 +28064,7 @@ Answer with the JSON object described by the response format.`;
     if (view.multi) { ui.body.innerHTML = multiHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos)
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); ui.body.scrollTop = scroll; return; }
-    if (cur.phase === 'nokey') { ui.body.innerHTML = noKeyHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.65.2: no key, ⚙ closed — the short view)
+    if (cur.phase === 'nokey') { const nv = ui.body.querySelector(':scope > [data-view="nokey"]'); if (nv) { noKeyPatch(nv); return; } ui.body.innerHTML = noKeyHtml(); footTop(); return; } // (1.65.2: no key, ⚙ closed — the short view, drawn once and then patched as ⚙ is: a draw in the middle of a click would swallow it)
     if (phoneHomeNow()) { ui.body.innerHTML = phoneHomeHtml(); footTop(); return; } // (1.62.1: the phone's button opened on a page with no game)
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
