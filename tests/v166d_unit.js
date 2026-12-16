@@ -35,11 +35,14 @@ const REC = (o = {}) => ({ sport: 'nba', at: NOW - 7200e3, label: 'LAL @ BOS', n
     player_props: [{ player: 'Jayson Tatum', market: 'Points', pick: 'over', line: '27.5', projection: 29, range_low: 22, range_high: 36, confidence: 64 }, { player: 'LeBron James', market: 'Points', pick: 'over', line: '25.5', projection: 26, range_low: 19, range_high: 33, confidence: 58 }],
     player_projections: [{ player: 'Jayson Tatum', stats: { pts: 29 } }, { player: 'LeBron James', stats: { pts: 26 } }] }, ...o });
 const c = (t, who, ago, more = {}) => ({ id: `c${who}-${ago}-${t.length}`, plainText: t, createdAt: new Date(NOW - ago * 1000).toISOString(), user: { id: who }, ...more });
+/** this tab has known the game's score for 10 minutes (review of 1.66.0 (d): a team situation is never opened from words said before the
+ *  tab knew the score — csMemOf keeps the time it first saw it) */
+const prime = (S, sport, gid) => { try { S.csFeed(sport, gid, []); const M = S.csMem && S.csMem.get(`${sport}:${gid}`); if (M) M.scAt = NOW - 600e3; } catch { /* a build without it */ } };
 const mk = (store = {}) => {
   const S = load(NAMES, store);
   const rec = REC(), g = NBA(70, 72, 6, 0);
   Object.assign(S.cur, { sport: 'nba', key: 'nba:501', watch: { sport: 'nba', id: 501 }, game: g, data: rec, preds: { pre: rec }, liveBox: BOX(), livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), phase: 'done' });
-  S.view.open = true;
+  S.view.open = true; prime(S, 'nba', 501);
   return { S, rec, g };
 };
 /** comments read: merged (chatMerge) and fed (csFeed), as chatPoll does */
@@ -102,7 +105,7 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   T('…ends at the next score: BOS scored — gone from the price, and graded "came true" (chatsit: n 1, h 1)', () => [!S2.csLift(rec2, S2.cur.game) && store.chatsit && store.chatsit.nba && store.chatsit.nba.n === 1 && store.chatsit.nba.h === 1, store.chatsit]);
   const { S: S3, rec: rec3, g: g3 } = mk(store);
   feed(S3, [c('LAL at the line', 'u1', 20), c('Lakers shooting 2', 'u2', 8)]);
-  try { for (const s of S3.csMem.get('nba:501').open) s.until = Date.now() - 1; S3.csSweep('nba', 501, g3); } catch { /* not in this build */ }
+  try { for (const s of S3.csMem.get('nba:501').open) s.until = Date.now() - 25e3; S3.csSweep('nba', 501, g3); } catch { /* not in this build */ } // (its window ended 25 s ago, past the 20 s Real's score is given to show — review of 1.66.0 (d))
   T('…ends after its time (30 s in basketball): graded "didn\'t" (n 2, h 1)', () => [!S3.csLift(rec3, g3) && store.chatsit.nba.n === 2 && store.chatsit.nba.h === 1, store.chatsit.nba]);
   T('…bounded: many situations on one side add at most CS_CAP (2.5 in basketball × nothing more)', () => {
     const { S: S4, rec: r4, g: g4 } = mk(); const b0 = rest(S4, r4, g4);
@@ -132,7 +135,7 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   const TF = [{ id: 31, key: 'KC', name: 'Chiefs' }, { id: 32, key: 'DEN', name: 'Broncos' }];
   const NFL = (more = {}) => ({ id: 601, sport: 'nfl', status: 'inprogress', isClosed: false, period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamScore: 7, homeTeamScore: 10, awayTeamId: 31, homeTeamId: 32, awayTeam: TF[0], homeTeam: TF[1], season: 2026, seasonType: 'regular', ...more });
   const RF = { sport: 'nfl', at: NOW - 7200e3, label: 'KC @ DEN', names: { a: ['KC', 'Chiefs'], h: ['DEN', 'Broncos'] }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 24, home: 21 }, team_picks: [], player_props: [] } };
-  const mkF = g => { const S = load(NAMES, {}); Object.assign(S.cur, { sport: 'nfl', key: 'nfl:601', watch: { sport: 'nfl', id: 601 }, game: g, data: RF, preds: { pre: RF }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [] }); S.view.open = true; return S; };
+  const mkF = g => { const S = load(NAMES, {}); Object.assign(S.cur, { sport: 'nfl', key: 'nfl:601', watch: { sport: 'nfl', id: 601 }, game: g, data: RF, preds: { pre: RF }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [] }); S.view.open = true; prime(S, g.sport, g.id); return S; };
   { const g = NFL({ additionalInfo: { possessionTeamId: 31, down: 1, distanceToGo: 4, yardsToEndzone: 4 } }), S = mkF(g);
     const L = (() => { try { return S.csLift(RF, g); } catch { return null; } })(), x = (() => { try { return S.csDrive(4, 1) - 2; } catch { return NaN; } })();
     T('§5 football: Real says KC 1st & goal at the 4 — its own move, +(the drive\'s points − an average drive\'s 2) to KC\'s rest, weight 1', () => [L && L.rows.length === 1 && L.rows[0].src === 'real' && near(L.da, x) && /Real: KC 1st & goal at the 4 — \+3\.\d to KC's rest/.test(strip(S.csLiveHtml(RF))), [L, strip(S.csLiveHtml(RF))]]);
@@ -150,7 +153,7 @@ const rest = (S, rec, g, o) => { const B = S.liveBase(rec, g, o); return B ? [B.
   const TH = [{ id: 1, key: 'NYR', name: 'Rangers' }, { id: 2, key: 'NJD', name: 'Devils' }];
   const NHL = (a, h, period, min) => ({ id: 77, sport: 'nhl', status: 'inprogress', isClosed: false, period, periodName: `${period}`, timeRemainingMinutes: min, timeRemainingSeconds: 0, awayTeamScore: a, homeTeamScore: h, awayTeamId: 1, homeTeamId: 2, awayTeam: TH[0], homeTeam: TH[1], season: 2026, seasonType: 'regular' });
   const RH = { sport: 'nhl', at: NOW - 7200e3, label: 'NYR @ NJD', names: { a: ['NYR', 'Rangers'], h: ['NJD', 'Devils'] }, frac: 1, fracRaw: 1, pred: { projected_points: { away: 2.8, home: 3.2 }, team_picks: [], player_props: [] } };
-  const mkH = g => { const S = load(NAMES, {}); Object.assign(S.cur, { sport: 'nhl', key: 'nhl:77', watch: { sport: 'nhl', id: 77 }, game: g, data: RH, preds: { pre: RH }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [] }); S.view.open = true; return S; };
+  const mkH = g => { const S = load(NAMES, {}); Object.assign(S.cur, { sport: 'nhl', key: 'nhl:77', watch: { sport: 'nhl', id: 77 }, game: g, data: RH, preds: { pre: RH }, liveBox: [], livePeriods: [], liveTeamBox: [], liveInjuries: [] }); S.view.open = true; prime(S, g.sport, g.id); return S; };
   { const g = NHL(1, 1, 2, 10), S = mkH(g), b0 = rest(S, RH, g); feed(S, [c('NYR on a 5 on 3', 'u1', 20), c('rangers two man advantage now', 'u2', 8)], 'nhl', 77);
     const b1 = rest(S, RH, g);
     T('§5b hockey, Real\'s notice silent: the chat\'s 5-on-3 for NYR — +0.35 × 0.5 to NYR\'s rest', () => [b0 && b1 && near(b1[0] - b0[0], 0.175) && near(b1[1], b0[1]), [b0, b1]]); }
