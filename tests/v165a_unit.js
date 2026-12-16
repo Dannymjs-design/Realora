@@ -245,7 +245,7 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
       rT.news = { at: Date.now() - 600e3, items: [], qs: { at: n1.at, st: n1.st } };
       const c1 = qsOf(S.propRow(tC)), d1 = qsOf(S.propRow(tDf));
       check('two players of one name: a later check\'s untagged entry ("Elias Pettersson", a reloaded tab) is named as the reading named him — only "Elias Pettersson (D)" is day-to-day, never the (C)', n1.st[8][0] === 'Elias Pettersson' && !c1 && d1 === 'day-to-day', [n1.st, c1, d1]);
-      rT.news0 = { at: Date.now() - 3 * 3600e3, n: 40, st: {} }; const c2 = qsOf(S.propRow(tC)), d2 = qsOf(S.propRow(tDf));
+      rT.news0 = { at: +rT.news0.at - 1000, n: 40, st: {} }; /* (its own moment — one in the same millisecond as the list before would be the same list to qsStatuses' memo) */ const c2 = qsOf(S.propRow(tC)), d2 = qsOf(S.propRow(tDf));
       S.twinsSee([Pl(8, 'Elias', 'Pettersson', 'Day-To-Day', 'D'), Pl(40, 'Elias', 'Pettersson', '', 'C')]); const c3 = qsOf(S.propRow(tC)), d3 = qsOf(S.propRow(tDf));
       check('…the reading had no status for him: an untagged name is neither twin\'s (no tag on either); this tab knowing the twins by id names it', !c2 && !d2 && !c3 && d3 === 'day-to-day', [c2, d2, c3, d3]);
     }
