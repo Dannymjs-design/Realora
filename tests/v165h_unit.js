@@ -232,7 +232,7 @@ const paths = st => st.sent.map(x => x.p);
   // ============ §8 the wiring and the guards ============
   {
     check('§8 the "ready" view draws the free look under its line (renderInner0)', /: cur\.step \|\| 'Ready\.'\)\}<\/div>\$\{flHtml\('ready'\)\}/.test(SRC));
-    check('…⚙ patches it in place (patchSettings) and a list row not read yet carries its line (multiHtml)', /put\('\[data-fl\]', flHtml\('set'\), true\)/.test(SRC) && /\(flLine\(g\)\)\}\$\{nws\}\$\{nop\}/.test(SRC));
+    check('…⚙ patches it in place (patchSettings) and a list row not read yet carries its line (multiHtml)', /put\('\[data-fl\]', flHtml\('set'\), true\)/.test(SRC) && /\(flLine\(g(?:, [^)]*\)?)?\)\)\}\$\{nws\}\$\{nop\}/.test(SRC));
     // hoopsModel with a scoring shape handed in gives what it gives without one (guard)
     let S; try { S = load0(['hoopsModel'], { settings: { minConf: 60 } }, FILE ? { file: FILE } : {}); } catch (e) { S = { err: String(e) }; }
     if (!S.err) {
@@ -252,10 +252,10 @@ const paths = st => st.sent.map(x => x.p);
       S.cur.game = GAME({ status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 10, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0 });
       const h0 = plain(S.flHtml('set'));
       check('§9 in play at 0-0: the pre-game line, no "Model from here" yet', /AWY 52 – HOM 88 · total 140 · HOM by 36/.test(h0) && !/Model from here/.test(h0), h0);
-      S.cur.game = GAME({ status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 9, timeRemainingSeconds: 30, awayTeamScore: 0, homeTeamScore: 2 });
+      S.cur.game = GAME({ status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 2 });
       await S.flTick(NOW + 1000);
       const h1 = plain(S.flHtml('set'));
-      check('…the first basket: "Model from here" from the score', /Model from here: AWY \d+ – HOM \d+ · total \d+ \(±\d+\)/.test(h1), h1);
+      check('…a minute played (past 2% of the game): "Model from here" from the score', /Model from here: AWY \d+ – HOM \d+ · total \d+ \(±\d+\)/.test(h1), h1);
     } else check('§9 (not built)', false, S.err);
   }
 
@@ -341,6 +341,94 @@ const paths = st => st.sent.map(x => x.p);
       reads = 0; let ph = ''; try { ph = plain(S.pickHtml()); ph += ' ' + plain(S.pickHtml()); } catch (e) { ph = String(e); }
       check('§12 the picker\'s 12 games drawn twice: Tampermonkey\'s storage read once for every line (not once a game, not at each draw)', reads === 1 && /AWY @ HOM model: HOM by \d+ · total \d+/.test(ph), { reads, ph: ph.slice(0, 120) });
     } else check('§12 (not built)', false, S.err);
+  }
+  // ============ review of 1.65.0 h ============
+  // §15 (H1) basketball's last seconds: "Model from here" runs down with the clock — fracLeft's 3% floor held ~3% of the game's points to come
+  {
+    const store = { settings: { minConf: 60, apiKey: '' } }, state = { game: GAME(), sent: [] };
+    const S = await setup(store, state);
+    if (!S.err) {
+      onScreen(S, state.game, 'nokey'); await S.flTick(NOW);
+      const at = async (m, sec, a, h, t) => { S.cur.game = GAME({ status: 'inprogress', period: 4, periodName: '4th', timeRemainingMinutes: m, timeRemainingSeconds: sec, awayTeamScore: a, homeTeamScore: h }); await S.flTick(t); return plain(S.flHtml('set')); };
+      const tot = h => +((/Model from here: AWY \d+ – HOM \d+ · total (\d+)/.exec(h) || [])[1]);
+      const h90 = await at(1, 30, 60, 60, NOW + 1000), h5 = await at(0, 5, 60, 60, NOW + 2000), h0 = await at(0, 0, 60, 60, NOW + 3000), hw = await at(0, 0, 58, 61, NOW + 4000);
+      check('§15 (H1) 60-60 with 0:05 left in the 4th: the model\'s total is the score and a point at most (it held ~124 — 3% of a game still to come)', tot(h5) <= 121 && tot(h90) > tot(h5), [tot(h90), tot(h5), h5]);
+      check('…at 0:00 of the 4th, level: "total 120 · level: overtime next", no ± (regulation\'s total is settled)', /Model from here: AWY 60 – HOM 60 · total 120 · level: overtime next/.test(h0) && !/Model from here:[^·]*·[^(]*\(±/.test(h0), h0);
+      check('…at 0:00 of the 4th, not level: the score itself, no ±', /Model from here: AWY 58 – HOM 61 · total 119 (?!\(±|·)/.test(hw), hw);
+      const h2 = await at(5, 0, 40, 50, NOW + 5000).then(() => { S.cur.game = GAME({ status: 'inprogress', period: 2, periodName: 'Half', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 30, homeTeamScore: 40 }); return plain(S.flHtml('set')); });
+      check('…(guard) at half-time (0:00 of the 2nd): the model\'s rest of the game, with its ±', /Model from here: AWY \d+ – HOM \d+ · total \d+ \(±\d+\)/.test(h2) && tot(h2) > 100, h2);
+    } else check('§15 (not built)', false, S.err);
+  }
+  // §16 (H1) basketball's first seconds: no "Model from here" before 2% of the game is played — hoopsModel's own floor read a first basket as a drop
+  {
+    const store = { settings: { minConf: 60, apiKey: '' } }, state = { game: GAME(), sent: [] };
+    const S = await setup(store, state);
+    if (!S.err) {
+      onScreen(S, state.game, 'nokey'); await S.flTick(NOW);
+      S.cur.game = GAME({ status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 9, timeRemainingSeconds: 45, awayTeamScore: 0, homeTeamScore: 2 });
+      await S.flTick(NOW + 1000); const h = plain(S.flHtml('set'));
+      check('§16 (H1) 0-2 with 15 seconds played: the pre-game line, labelled "Before tip:", no "Model from here" yet', /Before tip: AWY 52 – HOM 88 · total 140/.test(h) && !/Model from here/.test(h), h);
+    } else check('§16 (not built)', false, S.err);
+  }
+  // §17 (H2) no key, "Keep Real's answers" on: a later gathering Real failed part of never takes away the inputs an earlier one kept
+  {
+    const store = { settings: { minConf: 60, apiKey: '', keepAnswers: true } }, state = { game: GAME(), sent: [] };
+    const S = await setup(store, state);
+    if (!S.err) {
+      onScreen(S, state.game, 'nokey');
+      await S.raTick(NOW); await sleep(30);
+      const e0 = store.flSt && store.flSt[`ncaaw:${GID}`], n0 = e0 && e0.x ? Object.values(e0.x.sch).map(l => l.length) : null;
+      const live = GAME({ status: 'inprogress', period: 1, periodName: '1st', timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 8, homeTeamScore: 12 });
+      S.cur.game = live; state.game = live; state.fail = /schedule|seasonfeed/;
+      await S.raTick(NOW + 60000); await sleep(30);
+      const e1 = store.flSt && store.flSt[`ncaaw:${GID}`], n1 = e1 && e1.x ? Object.values(e1.x.sch).map(l => l.length) : null, h = plain(S.flHtml('set'));
+      check('§17 (H2) the first look in play, Real failing the schedules and season feeds: each side\'s results kept from the first gathering', !!n0 && n0.join() === '3,12' && !!n1 && n1.join() === n0.join() && Array.isArray(e1.x.fd) && e1.x.fd.every(Boolean), { n0, n1, fd: e1 && e1.x && e1.x.fd });
+      check('…the model and its ⚠ stay ("Before tip: AWY 52 – HOM 88", "Real lists 3 of its 10 games")', /Before tip: AWY 52 – HOM 88/.test(h) && /⚠ AWY: Real lists 3 of its 10 games/.test(h) && !/too few/.test(h), h);
+    } else check('§17 (not built)', false, S.err);
+  }
+  // §18 (H3) a games list of read games: looked for once, never again at each turn (a whole saved reading cloned out of storage each look)
+  {
+    const N = 6, games = Array.from({ length: N }, (_, i) => ({ key: `ncaaw:${8100 + i}`, sport: 'ncaaw', id: 8100 + i, label: `T${i} @ U${i}`, start: NOW + 2 * HR }));
+    const base = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: true, dailyBudget: 5 }, multi: { v: 1, sets: [{ id: 'm1', made: NOW, games }] } };
+    for (const g of games) base[`pred:ncaaw:${g.id}`] = { at: NOW - HR, sport: 'ncaaw', pred: { betsV: 999, winner: { team: 'U', win_probability: 60 } } };
+    let predReads = 0; const store = new Proxy(base, { get(t, k) { if (typeof k === 'string' && k.startsWith('pred:')) predReads++; return t[k]; } });
+    const state = { game: GAME(), sent: [] }, S = await setup(store, state);
+    if (!S.err) {
+      Object.assign(S.cur, { key: 'nba:1', sport: 'nba', game: null, phase: 'idle' }); S.view.open = true; S.view.multi = 'm1';
+      predReads = 0; await S.flTick(NOW); const r1 = predReads;
+      predReads = 0; await S.flTick(NOW + 15000); await S.flTick(NOW + 30000); await S.flTick(NOW + 45000); const r2 = predReads;
+      check('§18 (H3) a list of 6 read games shown: the first turn looks each up once (its pre-game slot alone), the next turns look up none — nothing read of Real', r1 > 0 && r1 <= N && r2 === 0 && state.sent.length === 0, { r1, r2, sent: state.sent.length });
+    } else check('§18 (not built)', false, S.err);
+  }
+  // §19 (H4) a list you stopped: none of its games read for their line
+  {
+    const games = [9101, 9102, 9103].map((id, i) => ({ key: `ncaaw:${id}`, sport: 'ncaaw', id, label: 'AWY @ HOM', start: NOW + (2 + i) * HR }));
+    const store = { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: true, dailyBudget: 5 }, multi: { v: 1, sets: [{ id: 'm1', made: NOW, stop: NOW - 60000, games }] } };
+    const state = { game: GAME(), sent: [] }, S = await setup(store, state);
+    if (!S.err) {
+      Object.assign(S.cur, { key: 'nba:1', sport: 'nba', game: null, phase: 'idle' }); S.view.open = true; S.view.multi = 'm1';
+      for (let i = 0; i < 3; i++) await S.flTick(NOW + i * (S.FL_TURN + 1000));
+      check('§19 (H4) a stopped list shown: nothing read of Real for its games\' lines (on 1.64.5 nothing reads: a guard there)', state.sent.length === 0, paths(state));
+      store.multi.sets[0].stop = undefined; delete store.multi.sets[0].stop; await S.flTick(NOW + 4 * (S.FL_TURN + 1000));
+      check('…resumed: its first game read in its turn', state.sent.length === 7 && paths(state)[0] === '/games/9101/sport/ncaaw/light', paths(state)[0]);
+    } else check('§19 (not built)', false, S.err);
+  }
+  // §20 (H5) in play the pre-game numbers are always labelled; the scoring shape is made with no sign-in heard (it reads nothing of Real's)
+  {
+    const entry = { ask: NOW, n: 1, ok: NOW, x: { v: 1, s: SEASON, t: [A, H], k: ['AWY', 'HOM'], sch: { [A]: [[SEASON, '70-60', 'W', '@'], [SEASON, '60-70', 'L', 'vs'], [SEASON, '66-64', 'W', '@']], [H]: [[SEASON, '80-60', 'W', 'vs'], [SEASON, '82-62', 'W', '@'], [SEASON, '78-58', 'W', 'vs']] } } };
+    const store = { settings: { minConf: 60, apiKey: '' }, flSt: { [`ncaaw:${GID}`]: entry } }, state = { game: GAME(), sent: [] };
+    const S = L0(store, { fetch: realFor(state), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: XHR }); // (no sign-in heard)
+    if (!S.err) {
+      onScreen(S, GAME({ status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 30, homeTeamScore: 55 }), 'nokey');
+      const h0 = plain(S.flHtml('set'));
+      check('§20 (H5) in play, before the model from here is made: the pre-game line says "Before tip:"', /Before tip: AWY \d+ – HOM \d+ · total \d+/.test(h0), h0);
+      for (let i = 0; i < 2; i++) await S.flTick(NOW + i * 15000);
+      const h1 = plain(S.flHtml('set'));
+      check('…a tab with no sign-in heard: "Model from here" still made (the shape is on file, not Real\'s) — nothing read', /Model from here: AWY \d+ – HOM \d+/.test(h1) && state.sent.length === 0, [h1, paths(state)]);
+      const g = { sport: 'ncaaw', id: GID, start: NOW + HR };
+      const l0 = S.flLine(g), l1 = S.flLine({ ...g, start: NOW - HR }), l2 = S.flLine(g, true);
+      check('§20 (H5) a list game started: "model before the start: …" (the LIVE row\'s, or its start passed); not started: "model: …"', /^model: HOM by \d+ · total \d+$/.test(l0) && /^model before the start: HOM by \d+ · total \d+$/.test(l1) && /^model before the start: /.test(l2), [l0, l1, l2]);
+    } else check('§20 (not built)', false, S.err);
   }
   done();
 })();

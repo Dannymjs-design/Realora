@@ -26350,8 +26350,12 @@ Answer with the JSON object described by the response format.`;
    *  • what it shows: "Free look" above ⚙ with no key, under the Predict line otherwise (flHtml) — the model's score, total and margin
    *    before the start (soccer: its three outcomes), ⚠ where Real lists under half a side's season (SHORT_LIST: its season's numbers) or
    *    last season fills in, and in play "Model from here": the model's own live path from the score and the clock, ± its typical miss
-   *    (basketball: from the first basket — at 0-0 the model's clock floor reads as a drop);
-   *    a list game's one line (flLine, the picker and the list). It lives in `flSt` alone: never saved in a slot, graded, sent to Edge,
+   *    (basketball: the clock's own share played handed in as its position — flPlayed, no 3% floor at the end; shown from 2% of the game
+   *    played, hoopsModel's own floor — before it a first basket read as a drop; at 0:00 of regulation no ±, "level: overtime next"), the
+   *    pre-game line labelled "Before tip:" / "Before kick-off:" whenever the game is in play;
+   *    a list game's one line (flLine, the picker and the list — "model before the start: …" once it has begun). Inputs a later gathering
+   *    lost never replace kept ones (flMerge); a list game found read is never looked up again (flReadKeys); a stopped list reads nothing.
+   *    It lives in `flSt` alone: never saved in a slot, graded, sent to Edge,
    *    fed to the learner, the review, the calibration, the scorecard or the backtest pack. */
   const FL_SPORTS = new Set(['nba', 'wnba', 'ncaam', 'ncaaw', 'soccer']), FL_ST = 'flSt', FL_GAP = 10 * 60000, FL_TRIES = 3, FL_DAYS = 2, FL_MAX = 40, FL_TURN = 20000;
   const flMem = new Map(), flMemo = new Map(), flShapes = new Map(); // (key → its entry; the models made; each sport's scoring shape)
@@ -26428,30 +26432,36 @@ Answer with the JSON object described by the response format.`;
     const v = { g: acc.map((a, k) => (n ? a / n : k / 16)), n };
     flShapes.set(sport, { at: now, v }); return v;
   }
+  /** (review of 1.65.0 h) The share of the game played by the clock itself (1 − fracLeftRaw: no 3% floor at the end), or null. */
+  const flPlayed = (game, sport) => { try { const f = 1 - fracLeftRaw(game, sport); return Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : null; } catch { return null; } };
   /** The model for a game from its kept inputs and the game as it stands (→ hoopsModel's / goalsModel's answer, or null) — made again only
    *  when the score, the period, the status or a 400th of the game moves (never at each draw). */
   function flModel(sport, e, game) {
     const x = e && e.x; if (!x || !game || !FL_SPORTS.has(sport) || !Array.isArray(x.t) || String(game.awayTeamId) !== String(x.t[0]) || String(game.homeTeamId) !== String(x.t[1])) return null;
-    const live = isLive(game);
-    let q = 0; if (live) { try { q = Math.round(fracLeft(game, sport) * 400); } catch { q = 0; } }
+    const live = isLive(game), played = live ? flPlayed(game, sport) : null;
+    const q = played == null ? 0 : Math.round((1 - played) * 400); // (review: the clock's own share — fracLeft's 3% floor held the key, and the model, still for the last 1:26 of an NBA game)
     const shape = live && HOOPS.has(sport) ? flShape(sport) : null, liveOk = live && (!HOOPS.has(sport) || !!shape); // (basketball in play: the model from here once its scoring shape is made — flTick makes it; the pre-game numbers meanwhile)
+    // (review of 1.65.0 h: basketball in regulation — hoopsModel is handed the clock's own share played as its position, as Real's flow would be:
+    //  fracLeft's floor kept ~3% of a game's points to come with 5 seconds left; flowFresh takes it — it agrees with the clock by construction)
+    const now = liveOk && HOOPS.has(sport) && played > 0 && +game.period <= (REG_PERIODS[sport] || 0) ? { xNow: played } : null;
     const k = `${sport}|${game.id}|${+e.ok || 0}|${liveOk ? `${game.status}|${game.period}|${+game.awayTeamScore || 0}-${+game.homeTeamScore || 0}|${q}|${shape ? shape.n : ''}` : 'pre'}`;
     if (flMemo.has(k)) return flMemo.get(k);
     const sched = {}; for (const tid of x.t) sched[tid] = (Array.isArray(x.sch && x.sch[tid]) ? x.sch[tid] : []).map(r => ({ s: r[0], sc: r[1], o: r[2], v: r[3] }));
     const feeds = (Array.isArray(x.fd) ? x.fd : []).map(f => (Array.isArray(f) ? { statsInfo: { games: f[0], season: x.s, stats: [{ label: 'ppg', value: f[1] }, { label: 'oppg', value: f[2] }] } } : null));
-    const d = { game: { ...game, season: game.season ?? x.s }, live: liveOk, teamIds: x.t, flow: { sched, sums: {}, now: null, ...(shape ? { shape } : {}) }, teamFeeds: feeds, deep: {}, extra: Array.isArray(x.tb) ? { standings: { tables: { fl: { rows: x.tb } } } } : {}, stats: null };
+    const d = { game: { ...game, season: game.season ?? x.s }, live: liveOk, teamIds: x.t, flow: { sched, sums: {}, now, ...(shape ? { shape } : {}) }, teamFeeds: feeds, deep: {}, extra: Array.isArray(x.tb) ? { standings: { tables: { fl: { rows: x.tb } } } } : {}, stats: null };
     let m = null; try { m = sport === 'soccer' ? goalsModel(d) : hoopsModel(d, sport); } catch { m = null; }
     if (flMemo.size > 30) flMemo.clear();
     flMemo.set(k, m); return m;
   }
   const flKeys = (x, game) => [(game && game.awayTeam && game.awayTeam.key) || (x && x.k && x.k[0]) || 'Away', (game && game.homeTeam && game.homeTeam.key) || (x && x.k && x.k[1]) || 'Home'];
   const flBy = (a, h, A, H) => { const d = Math.round(h) - Math.round(a); return d === 0 ? 'level' : d > 0 ? `${H} by ${d}` : `${A} by ${-d}`; };
-  /** The free look's words (→ { pre, live, warns }), each score written as the panel writes one (ppTxt). */
-  function flWords(sport, m, keys) {
+  /** The free look's words (→ { pre, live, warns }), each score written as the panel writes one (ppTxt). end (basketball, review of 1.65.0 h):
+   *  the clock at 0:00 of regulation's last period — its total settled (no ±), "overtime next" when level. */
+  function flWords(sport, m, keys, end = false) {
     const soc = sport === 'soccer', P = m.pre, [A, H] = keys, pt = v => ppTxt(v, sport), pc = v => `${Math.round(100 * v)}%`, three = o => `${A} ${pc(o.aw)} · draw ${pc(o.dr)} · ${H} ${pc(o.hw)}`;
     const pre = `${A} ${pt(P.a)} – ${H} ${pt(P.h)} · total ${pt(P.T)} · ${soc ? three(P) : flBy(P.a, P.h, A, H)}`;
-    const Lv = m.live, sdT = v => (soc ? (+v).toFixed(1) : String(Math.round(+v)));
-    const live = Lv ? `${A} ${pt(Lv.a)} – ${H} ${pt(Lv.h)} · total ${pt(Lv.T)}${Number.isFinite(+Lv.sd) && +Lv.sd > 0 ? ` (±${sdT(Lv.sd)})` : ''}${soc && Number.isFinite(Lv.hw) ? ` · ${three(Lv)}` : ''}` : '';
+    const Lv = m.live, sdT = v => (soc ? (+v).toFixed(1) : String(Math.round(+v))), lvl = end && Lv && Array.isArray(Lv.sc) && +Lv.sc[0] === +Lv.sc[1];
+    const live = Lv ? `${A} ${pt(Lv.a)} – ${H} ${pt(Lv.h)} · total ${pt(Lv.T)}${!end && Number.isFinite(+Lv.sd) && +Lv.sd > 0 ? ` (±${sdT(Lv.sd)})` : ''}${lvl ? ' · level: overtime next' : ''}${soc && Number.isFinite(Lv.hw) ? ` · ${three(Lv)}` : ''}` : '';
     const warns = [], thin = soc ? 5 : 3, unit = n => (soc ? `match${n === 1 ? '' : 'es'}` : `game${n === 1 ? '' : 's'}`);
     (m.sides || []).forEach((s, i) => {
       if (!s) return;
@@ -26482,26 +26492,31 @@ Answer with the JSON object described by the response format.`;
         if (why !== 'nokey' || settings.keepAnswers !== true) flSoon();
         return flBusy === cur.key ? '<div class="msg fl small dim">Free look: reading both sides\' results from Real…</div>' : e && !e.end && (+e.n || 0) >= FL_TRIES ? '<div class="msg fl small dim">Free look: Real didn\'t send both sides\' results — no model for this game.</div>' : '';
       }
-      const soc = cur.sport === 'soccer', m = flModel(cur.sport, e, cur.game);
-      if (!soc && isLive(cur.game) && flShapeDue(cur.sport)) flSoon(); // (in play: the scoring shape made — or made again — off the draw)
+      const soc = cur.sport === 'soccer', inPlay = isLive(cur.game), m = flModel(cur.sport, e, cur.game);
+      if (!soc && inPlay && flShapeDue(cur.sport)) flSoon(); // (in play: the scoring shape made — or made again — off the draw)
       if (!m) return '<div class="msg fl small dim">Free look: Real lists too few of these sides\' results for the script\'s own model.</div>';
-      const W = flWords(cur.sport, m, flKeys(e.x, cur.game)), live = !!m.live && isLive(cur.game) && (soc || +m.live.sc[0] + +m.live.sc[1] > 0); // (basketball at the tip, 0-0: the model's clock floor would read as a drop — the pre-game line until the first basket)
+      // (review of 1.65.0 h: basketball from 2% of the game played by the clock — hoopsModel's own floor: before it a first basket read as a
+      //  drop; the pre-game line until then. Regulation's last period at 0:00: its total settled — no ±)
+      const played = inPlay && !soc ? flPlayed(cur.game, cur.sport) : null, endReg = played === 1 && +cur.game.period === REG_PERIODS[cur.sport];
+      const W = flWords(cur.sport, m, flKeys(e.x, cur.game), endReg), live = !!m.live && inPlay && (soc || played >= 0.02);
       return `<div class="wibox fl"><div class="small dim"><b>Free look</b> · the script's own ${soc ? 'goals' : 'scoring'} model, no Claude call</div>` // (What if's box — 1.58's .wibox: set apart, no rule of its own in the stylesheet)
-        + `<div>${live ? `<span class="dim">Before ${soc ? 'kick-off' : 'tip'}:</span> ` : ''}${esc(W.pre)}</div>`
+        + `<div>${inPlay ? `<span class="dim">Before ${soc ? 'kick-off' : 'tip'}:</span> ` : ''}${esc(W.pre)}</div>` // (review: in play the pre-game numbers are always labelled — "Model from here" or not)
         + (live && W.live ? `<div><b>Model from here:</b> ${esc(W.live)}</div>` : '')
         + W.warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')
         + `<div class="small dim">No lines, no picks — ${why === 'nokey' ? 'a reading with picks needs your Claude API key (below)' : 'Predict for picks'}.</div></div>`;
     } catch (err) { noteOnce('The free look crashed', errLine(err)); return ''; }
   }
-  /** A list game's one line — "model: LSU by 36 · total 140" (soccer: its three outcomes and the total) — from its free look kept, or ''. */
-  function flLine(g) {
+  /** A list game's one line — "model: LSU by 36 · total 140" (soccer: its three outcomes and the total) — from its free look kept, or ''.
+   *  begun (review of 1.65.0 h): the game has started (the list's LIVE row), or its start has passed — "model before the start: …", the
+   *  pre-game numbers never read as where the game is now. */
+  function flLine(g, begun = false) {
     try {
       if (!g || !FL_SPORTS.has(g.sport) || g.id == null) return '';
       const e = flEntry(`${g.sport}:${g.id}`); if (!e || !e.x) return '';
       const x = e.x, game = { id: g.id, season: x.s, status: 'scheduled', awayTeamId: x.t[0], homeTeamId: x.t[1], awayTeam: { key: x.k[0] }, homeTeam: { key: x.k[1] } };
       const m = flModel(g.sport, e, game); if (!m) return '';
-      const P = m.pre, [A, H] = flKeys(x, game), pc = v => `${Math.round(100 * v)}%`;
-      return g.sport === 'soccer' ? `model: ${A} ${pc(P.aw)} · draw ${pc(P.dr)} · ${H} ${pc(P.hw)} · total ${ppTxt(P.T, 'soccer')}` : `model: ${flBy(P.a, P.h, A, H)} · total ${ppTxt(P.T, g.sport)}`;
+      const P = m.pre, [A, H] = flKeys(x, game), pc = v => `${Math.round(100 * v)}%`, lead = begun || (+g.start > 0 && Date.now() >= +g.start) ? 'model before the start' : 'model';
+      return g.sport === 'soccer' ? `${lead}: ${A} ${pc(P.aw)} · draw ${pc(P.dr)} · ${H} ${pc(P.hw)} · total ${ppTxt(P.T, 'soccer')}` : `${lead}: ${flBy(P.a, P.h, A, H)} · total ${ppTxt(P.T, g.sport)}`;
     } catch { return ''; }
   }
   /** The panel drawn again once a free look is in — only where it shows (the game on screen's view, the picker, a list). */
@@ -26509,9 +26524,21 @@ Answer with the JSON object described by the response format.`;
     try { if (!ui || !view.open || !(host && document.documentElement.contains(host))) return;
       if ((key === cur.key && !view.record && !view.diag && !view.board && !view.slip && !view.pick && !view.multi) || view.pick || view.multi) render(); } catch { /* the next draw */ }
   }
+  /** (review of 1.65.0 h) A later gathering's inputs over the ones kept, part by part: a gathering Real failed part of (collect makes a
+   *  schedule it didn't answer an empty list, a season feed null) never takes away what an earlier one had — each side's results the longer
+   *  list, its season's numbers and the league table where the new has none, the kept ones. Another pair of sides: the new alone. */
+  function flMerge(old, x) {
+    if (!isRec(old) || !Array.isArray(old.t) || !Array.isArray(x.t) || String(old.t) !== String(x.t)) return x;
+    const sch = {};
+    for (const tid of x.t) { const a = Array.isArray(x.sch && x.sch[tid]) ? x.sch[tid] : [], b = Array.isArray(old.sch && old.sch[tid]) ? old.sch[tid] : []; sch[tid] = a.length >= b.length ? a : b; }
+    const fd = [0, 1].map(i => (Array.isArray(x.fd) && x.fd[i]) || (Array.isArray(old.fd) && old.fd[i]) || null);
+    const tb = Array.isArray(x.tb) ? x.tb : Array.isArray(old.tb) ? old.tb : null;
+    const { fd: _f, tb: _t, ...rest } = x;
+    return { ...rest, sch, ...(fd.some(Boolean) ? { fd } : {}), ...(tb ? { tb } : {}) };
+  }
   /** (no key, ⚙ "Keep Real's answers" on) raTick's gathering of the game on screen kept as its free look — no read of its own. */
   function flKeep(key, sport, d, now = Date.now()) {
-    try { const x = flSlim(d, sport); if (!x) return false; const e = flEntry(key, now) || {}; const ok = flStSet(key, { ask: now, n: +e.n || 0, ok: now, x }, now); if (ok) flDraw(key); return ok; } catch { return false; }
+    try { const x0 = flSlim(d, sport); if (!x0) return false; const e = flEntry(key, now) || {}, x = flMerge(e.x, x0); const ok = flStSet(key, { ask: now, n: +e.n || 0, ok: now, x }, now); if (ok) flDraw(key); return ok; } catch { return false; }
   }
   /** One game's free look read (here: the game on screen), the ask kept first — another tab, or this one after a reload, never asks again. */
   async function flRead(key, sport, id, t0 = Date.now()) {
@@ -26526,13 +26553,25 @@ Answer with the JSON object described by the response format.`;
       return r;
     } finally { flBusy = ''; flDraw(key); }
   }
-  /** The next list game to read for its line: the picker's games and the open list's, not read, not the game on screen, soonest first. */
+  /** (review of 1.65.0 h) The list games found read, this tab: a reading never goes away — never looked for again (each look is a whole
+   *  saved reading cloned out of Tampermonkey's storage, and a list of read games showed was looked at every 15 s). */
+  const flReadKeys = new Set();
+  /** A list game has its reading (mlTick's own test: the pre-game slot alone, no tagging) — remembered once found. */
+  function flHasRead(g) {
+    if (flReadKeys.has(g.key)) return true;
+    const sv = gvTry(cacheKey(g.sport, g.id) + SLOT_KEYS.pre); if (!sv.ok) return true; // (storage unread: not this turn)
+    if (!multiRec({ pre: sv.v })) return false;
+    if (flReadKeys.size > 500) flReadKeys.clear();
+    flReadKeys.add(g.key); return true;
+  }
+  /** The next list game to read for its line: the picker's games and the open list's (never a list you stopped — mlTick's rule), not read,
+   *  not the game on screen, soonest first. */
   function flListNext(now = Date.now()) {
     const gs0 = [];
     if (view.pick && Array.isArray(view.pick.sel)) gs0.push(...view.pick.sel);
-    if (view.multi) { const s = multiGet(view.multi); if (s && Array.isArray(s.games)) gs0.push(...s.games); }
+    if (view.multi) { const s = multiGet(view.multi); if (s && !multiStopped(s) && Array.isArray(s.games)) gs0.push(...s.games); } // (review: Stop — "Stop reading this list's games" — reads none of them for their line either)
     return gs0.filter(g => g && FL_SPORTS.has(g.sport) && g.id != null).map(g => ({ ...g, key: `${g.sport}:${g.id}` }))
-      .filter(g => g.key !== cur.key && !(BGQ.run && BGQ.run.key === g.key) && !(+g.start && now - +g.start > 4 * 3600e3) && flDue(g.key, now) && !multiRec(loadPreds(cacheKey(g.sport, g.id)))) // (BGQ.run: the list's own reading of it under way)
+      .filter(g => g.key !== cur.key && !(BGQ.run && BGQ.run.key === g.key) && !(+g.start && now - +g.start > 4 * 3600e3) && !flReadKeys.has(g.key) && flDue(g.key, now) && !flHasRead(g)) // (BGQ.run: the list's own reading of it under way)
       .sort((a, b) => (+a.start || Infinity) - (+b.start || Infinity))[0] || null;
   }
   /** Every 15 s (and soon after a game with no free look shows): the game on screen's, else one list game's — gated as the other reads. */
@@ -26540,11 +26579,14 @@ Answer with the JSON object described by the response format.`;
     if (flBusy) return null;
     try {
       if (typeof document !== 'undefined' && document.hidden) return null;
-      if (!view.open || settings.open === false || !canRead() || fgBusy() || cur.phase === 'busy' || (BGQ.run && BGQ.run.collecting) || bgGatheringElsewhere() || liveChecking || pausedFor() > 0) return null;
+      if (!view.open || settings.open === false) return null;
       const why = flWhy(), raOnly = !keyAny() && settings.keepAnswers === true; // (no key, ⚙ "Keep Real's answers" on: raTick's gathering is the free look — nothing read of its own, a list's game neither)
-      if (why && HOOPS.has(cur.sport) && isLive(cur.game) && flShapeDue(cur.sport, now) && (flEntry(cur.key, now) || {}).x) { // (no read: what is on file — the in-play model's shape, made off the draw)
+      // (no read: what is on file — the in-play model's shape, made off the draw; review of 1.65.0 h: ahead of the gates for Real's reads —
+      //  a tab with no sign-in heard, or another tab gathering, showed the pre-game numbers the whole game)
+      if (why && HOOPS.has(cur.sport) && isLive(cur.game) && flShapeDue(cur.sport, now) && (flEntry(cur.key, now) || {}).x) {
         flBusy = 'shape'; try { await flShapeMake(cur.sport, now); } finally { flBusy = ''; } flDraw(cur.key); return null;
       }
+      if (!canRead() || fgBusy() || cur.phase === 'busy' || (BGQ.run && BGQ.run.collecting) || bgGatheringElsewhere() || liveChecking || pausedFor() > 0) return null;
       if (why && !raOnly && flDue(cur.key, now)) return await flRead(cur.key, cur.sport, cur.game.id, now);
       if (raOnly || now - flListAt < FL_TURN) return null;
       const g = flListNext(now); if (!g) return null;
@@ -31179,7 +31221,7 @@ Answer with the JSON object described by the response format.`;
       let nop = ''; if (g.rec && kind !== 'team') { try { const pl = [...multiLegs(g.rec, gi, T, 'main', 'props'), ...multiLegs(g.rec, gi, T, 'alt', 'props')];
         if (!pl.length) { const P0 = (p && p.player_props) || [], atB = P0.some(t => Math.max(+t.confidence || 0, t.alt_line ? +t.alt_confidence || 0 : 0) >= T);
           nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at your bar (${T}%) in its reading` : 'Its props at your bar are no legs here — lines that rarely miss, or players the late news took out'} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
-      return `<div class="row"><div class="pick"><span class="lbl"><b>${multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}</span></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>` : ''))(flLine(g))}${nws}${nop}</div>`; // (1.65.0 h: a game not read yet — the free look's line)
+      return `<div class="row"><div class="pick"><span class="lbl"><b>${multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}</span></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>` : ''))(flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')))}${nws}${nop}</div>`; // (1.65.0 h: a game not read yet — the free look's line; in play, "model before the start")
     }).join('');
     const kinds = `<div class="fc" style="margin:2px 0 8px">${[['team', 'Team picks'], ['props', 'Props'], ['both', 'Both']].map(([k, w]) => `<button class="${kind === k ? 'on' : ''}" data-act="multiKind" data-k="${k}" aria-pressed="${kind === k}">${w}</button>`).join('')}</div>`; // (1.63.2: "props dominate Best picks" — the list shows what you choose, team picks first)
     const topOf = list => { const top = [], per = new Map(); for (const l of list) { if (top.length >= 12) break; const n = per.get(l.gi) || 0; if (n >= 3) continue; per.set(l.gi, n + 1); top.push(l); } return top; };
