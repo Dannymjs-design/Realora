@@ -2986,6 +2986,7 @@
     //  deep enough to be done (floorDone) keeps FLOOR_SAT of his share — so a Refresh never picks a 4th-quarter Over for a starter who has sat down
     let F = null; try { F = floorOf(box); } catch { F = null; }
     const fR = F ? floorRout(game, sport) : null, fBrk = !!F && !(periodLeft(game, sport) > 0);
+    const fbOut = {}; // (1.65.0 b, review: exactly the players this section cut as likely done — `fb` on the reading, so the tracker never cuts them again)
     const out = {};
     d.key.forEach((p, i) => {
       if (p.teamId == null || (out[p.teamId] ||= []).length >= 8) return;
@@ -3014,7 +3015,7 @@
           if (starter) { rem *= 1 - bl * (1 - full); why.push(own != null && full >= 0.8 ? herWords(`a blowout — but he plays on in his own, ${ld.blowN} on file`, sport) : garbage ? 'garbage time: the starters sit' : "blowout watch: starters' minutes trimmed"); }
           else if (usual < 20) { rem = Math.min(rem * (1 + 0.6 * bl), Math.max(rem, 0.8 * r)); if (garbage) why.push('garbage time: the bench plays'); }
         }
-        if (floorDone(fR, p.teamId) && starter && fpOk && !fp.on) { rem = Math.min(rem, s * r * FLOOR_SAT); const w0 = why.indexOf('garbage time: the starters sit'); if (w0 >= 0) why.splice(w0, 1); why.push('on the bench in garbage time: likely done'); } // (1.65.0 b)
+        if (floorDone(fR, p.teamId) && starter && fpOk && !fp.on) { rem = Math.min(rem, s * r * FLOOR_SAT); fbOut[String(pidOf(b))] = 's'; const w0 = why.indexOf('garbage time: the starters sit'); if (w0 >= 0) why.splice(w0, 1); why.push('on the bench in garbage time: likely done'); } // (1.65.0 b)
         if ((garbage || watch) && ld.blowN >= 2) why.push(herWords(`his minutes in games decided by ${ld.big}+ ${f1(ld.blow)} vs ${f1(usual)} usual`, sport));
         const exp = s * el;
         if (so >= exp + 4) { const cap = Math.max(ld.mx10 + 2, usual + 4); if (so + rem > cap) { rem = Math.max(0, cap - so); why.push(herWords(`well ahead of his usual load: kept near his most (${Math.round(ld.mx10)} in his last 10)`, sport)); } }
@@ -3026,7 +3027,9 @@
     if (!rows.length) return [];
     const cs = Math.round(clk * 60), clock = `${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')}`;
     let fiveOff = ''; try { if (fR?.garbage && !fBrk) fiveOff = [...F.sides.keys()].filter(t => { const st0 = floorStarters(F, t); return st0 && st0.size === 5 && [...st0].every(id => { const q = F.pl.get(id); return q && !q.on && Number.isFinite(q.S); }); }).map(t => ` · ${tk(t)}: all five starters on the bench`).join(''); } catch { fiveOff = ''; } // (1.65.0 b)
-    return [`LIVE ${ot ? 'overtime' : partWord(['', '1st', '2nd', '3rd', '4th'][per] || `${per}th`, sport)} ${clock}, ${M ? `${tk(lead)} up ${M}` : 'level'} — ${f1(r)} ${ot ? 'overtime' : 'regulation'} minutes left${garbage ? ' · a blowout: garbage time' : watch ? ' · blowout watch' : ''}${fiveOff}`, ...rows];
+    const res = [`LIVE ${ot ? 'overtime' : partWord(['', '1st', '2nd', '3rd', '4th'][per] || `${per}th`, sport)} ${clock}, ${M ? `${tk(lead)} up ${M}` : 'level'} — ${f1(r)} ${ot ? 'overtime' : 'regulation'} minutes left${garbage ? ' · a blowout: garbage time' : watch ? ' · blowout watch' : ''}${fiveOff}`, ...rows];
+    if (Object.keys(fbOut).length) res.fb = fbOut; // (1.65.0 b, review: the lines' own cut — never a rule recomputed elsewhere)
+    return res;
   }
   /** A whole 17-point timeline (flowSummary's tl) of a side's game: from 0-0, never going down, scoring after the half (a cut-off feed
    *  would read as a scoreless 2nd half). */
@@ -3893,7 +3896,8 @@
         }
         if (FT.length) L.push(`\n# FOUL TROUBLE RIGHT NOW (basketball, live: ${lim} fouls and a player is out — one in foul trouble sits, so price his props and his side's scoring down for the minutes he loses)\n` + FT.join('\n'));
         // (1.26) MINUTES FROM HERE: each key player's minutes so far and what the clock, the margin and his fouls leave him
-        try { const MF = minutesFromHere(d, { tk, sport, game, nameOf, lim }); mfhN = MF.length; if (MF.length) L.push(`\n# MINUTES FROM HERE (basketball, live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — the regulation time left × his usual share of it, cut for foul trouble (a starter with early fouls sits the rest of the half), for garbage time in a blowout (starters sit, the bench plays) and for a short night; in-game, set MIN from this. "on the floor now" / "on the bench N min" are Real's box (its last moment with each player on the floor, the minutes he has sat by this tab's reads): a starter on the bench in garbage time is likely done — no Over of his, the 4th quarter's or the rest of the game's, that needs him back on)\n` + MF.join('\n')); }
+        d.floorFb = null; // (1.65.0 b, review: who these lines cut as likely done, for run()'s `fb` — none unless they are sent)
+        try { const MF = minutesFromHere(d, { tk, sport, game, nameOf, lim }); mfhN = MF.length; if (MF.length && MF.fb) d.floorFb = MF.fb; if (MF.length) L.push(`\n# MINUTES FROM HERE (basketball, live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — the regulation time left × his usual share of it, cut for foul trouble (a starter with early fouls sits the rest of the half), for garbage time in a blowout (starters sit, the bench plays) and for a short night; in-game, set MIN from this. "on the floor now" / "on the bench N min" are Real's box (its last moment with each player on the floor, the minutes he has sat by this tab's reads) — where he is now, not where he will be: starters come back from the bench, in garbage time too; only a line that says "likely done" (the leading side's starter on the bench in the last minutes of a rout, his minutes already cut here) has him done — no Over of his, the 4th quarter's or the rest of the game's, that needs him back on)\n` + MF.join('\n')); }
         catch (e) { note('A reading section crashed', `MINUTES FROM HERE: ${errLine(e)}`); }
       }
       // ---- (1.25) minutes by game script, three-point variance and free throws, how steals and assists divide. All from what collect()
@@ -16394,21 +16398,14 @@ Answer with the JSON object described by the response format.`;
   const floorStarters = (F, tid) => { const s = F?.sides.get(tid); if (!s) return null; if (!s.st) { const m = s.rows.filter(isStarter); s.st = new Set((m.length ? m : startersOf(s.rows)).map(b => String(pidOf(b)))); } return s.st; };
   /** The side's key in a box (floorOf), by a team id from the game. */
   const floorKey = (F, tid) => { for (const [t, s] of F?.sides || []) if (String(t) === String(tid)) return s.key; return ''; };
-  /** (1.65.0 b) Who an in-game reading was told sat for good or played on in garbage time (`fb` on the reading: id → 's' the leading side's
-   *  starter on the bench — floorDone —, 'o' anyone else on the floor, never at a break: nobody is) — the tracker never cuts or lifts them
-   *  again (floorRest): the reading's own numbers have it. only: the ids MINUTES FROM HERE speaks of (the key players) — no one else was told. */
-  const floorKeep = (box, game, sport, only = null) => {
-    const F = floorOf(box), R = F && game ? floorRout(game, sport) : null; if (!R || !R.done) return null;
-    const brk = !(periodLeft(game, sport) > 0);
-    const o = {}; for (const [id, p] of F.pl) { if (!Number.isFinite(p.S) || (only && !only.has(id))) continue; const st = floorStarters(F, p.tid)?.has(id); if (st && !p.on && floorDone(R, p.tid)) o[id] = 's'; else if (!st && p.on && !brk) o[id] = 'o'; }
-    return Object.keys(o).length ? o : null;
-  };
   /** (1.65.0 b) A basketball prop's player on the floor or on the bench now (floorOf) — the card's words, and what it does to his rest: the
    *  leading side's starter on the bench in garbage time deep enough to be done (floorDone) keeps FLOOR_SAT of his usual rest — the way
    *  soccer's benchShare prices a substitute not on yet —, a bench player on the floor then is lifted (up to FLOOR_LIFT, never past 85% of
    *  the time left at his usual share); each against the reading's moment as blowRest's is, never on top of it (the lower / the higher of the
-   *  two) and never again for a player the reading was told of (rec.fb). bwF: blowRest's factor. → { f, txt, on, sat } or null (nothing to
-   *  say: another sport, no stamp, the guard). */
+   *  two), and against only what the reading itself did (review of 1.65.0 b): its blowout cut / lift where it applied them (a key player in
+   *  rec.bk — its lift only under 20 minutes, as blowRest), never again for a starter its MINUTES FROM HERE cut as likely done (rec.fb: id →
+   *  's', as those lines did it), and that cut taken back while he is back on the floor. bwF: blowRest's factor. → { f, txt, on, sat } or
+   *  null (nothing to say: another sport, no stamp, the guard). */
   function floorRest(rec, game, box, bx, sport, bwF = 1) {
     if (!HOOPS.has(sport) || !bx || !game || !isLive(game)) return null;
     const F = floorOf(box); if (!F) return null;
@@ -16418,15 +16415,17 @@ Answer with the JSON object described by the response format.`;
     const k = rec?.bk?.[id], usual = Array.isArray(k) && +k[1] > 0 ? +k[1] : null, full = Array.isArray(k) && Number.isFinite(+k[0]) ? Math.max(0.35, Math.min(1, +k[0])) : 0.35;
     const st = !!floorStarters(F, me.tid)?.has(id) || (usual != null && usual >= 28);
     const REG = R ? R.REG : 0, L0 = rec?.live, f0 = Math.max(0, Math.min(1, +(rec?.fracRaw ?? rec?.frac) || 1)), x0 = L0 && REG ? blowAt(Math.abs((+L0.home || 0) - (+L0.away || 0)), f0 * REG, REG) : 0, bl0 = Math.max(0, Math.min(1, (x0 - 0.4) / 0.6));
+    const cut0 = Math.max(0.05, 1 - bl0 * (1 - full)); // (the reading's own blowout cut of a starter's rest, as blowRest takes it)
     if (me.on) {
       if (brk) return out({ f: bwF, txt: '', on: false }); // (a break: nobody is on the floor — the NBA's stamps run on through it)
+      if (was === 's') return out({ f: Math.min(1 / FLOOR_SAT, (bwF * cut0) / FLOOR_SAT), txt: ` · back on the floor (${floorPlayed(me.b)})`, on: true }); // (the reading cut him as likely done — he came back: its cut taken back, to the blowout's alone)
       if (R?.done && !st) { // (his usual share of the time left — the reading's kept usual, else his share of the game so far — lifted toward 85% of it)
         const sh = usual ? Math.min(0.95, usual / REG) : F.E > 60 ? Math.min(0.95, floorSecs(me.b) / F.E) : 0, lift = sh > 0 ? Math.min(FLOOR_LIFT, Math.max(1, 0.85 / sh)) : 1;
-        return out({ f: was === 'o' ? bwF : Math.max(bwF, lift / (1 + 0.6 * bl0)), txt: ` · on the floor in garbage time (${floorPlayed(me.b)})`, on: true });
+        return out({ f: Math.max(bwF, lift / (usual != null && usual < 20 ? 1 + 0.6 * bl0 : 1)), txt: ` · on the floor in garbage time (${floorPlayed(me.b)})`, on: true }); // (review: the reading's lift only where it lifted him — blowRest's own rule)
       }
       return out({ f: bwF, txt: ` · on the floor (${floorPlayed(me.b)})`, on: true });
     }
-    if (st && floorDone(R, me.tid)) { const key = floorKey(F, R.lead); return out({ f: was === 's' ? bwF : Math.min(bwF, FLOOR_SAT / Math.max(0.05, 1 - bl0 * (1 - full))), txt: ` · on the bench in garbage time: ${key ? `${key} ` : ''}up ${R.M}, likely done`, on: false, sat: true }); }
+    if (st && floorDone(R, me.tid)) { const key = floorKey(F, R.lead); return out({ f: was === 's' ? bwF : Math.min(bwF, FLOOR_SAT / (Array.isArray(k) ? cut0 : 1)), txt: ` · on the bench in garbage time: ${key ? `${key} ` : ''}up ${R.M}, likely done`, on: false, sat: true }); } // (review: against the reading's cut only where it made one — a key player in rec.bk)
     const bm = floorBench(F, id);
     return out({ f: bwF, txt: ` · on the bench${bm >= 1 ? ` ${Math.round(bm)} min` : ''} (${floorPlayed(me.b)})`, on: false });
   }
@@ -27434,7 +27433,7 @@ Answer with the JSON object described by the response format.`;
       const gameNow = liveG ? now : { ...now, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }; // kick-off: the whole game still to play
       recNow.reds = reds0;
       { let bk = null; try { bk = blowKeeps(data, sport); } catch { bk = null; } if (bk) recNow.bk = bk; } // (1.64.5: each key player's blowout keep and usual minutes — blowRest)
-      if (liveG) { let fb = null; try { fb = floorKeep(data.stats?.playerBoxScores, now, sport, new Set((data.key || []).filter(p => p?.id != null).map(p => String(p.id)))); } catch { fb = null; } if (fb) recNow.fb = fb; } // (1.65.0 b: who MINUTES FROM HERE told it sat for good or played on in garbage time — floorRest never cuts or lifts them again)
+      if (liveG && data.floorFb && typeof data.floorFb === 'object') recNow.fb = { ...data.floorFb }; // (1.65.0 b: who MINUTES FROM HERE cut as likely done, as its own lines did — floorRest never cuts them again)
       if (liveG && sport === 'soccer') { const xgOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['xG']]), x0a = xgOf(now.awayTeamId), x0h = xgOf(now.homeTeamId); if (x0a != null && x0h != null && (+x0a + +x0h > 0 || (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0) === 0)) recNow.xg0 = [+x0a, +x0h]; } /* (review of 1.63.13: a box with goals and no xG yet has none to count from) */ // (1.63.13: the chances created when it was made — what the game shows after is counted from here)
       // the tracker reads the live box, periods and injuries from `cur`: this game's own, as read for this reading's moment, are lent to it
       // (1.29: for the game on screen too — a box the live check read while Claude was reading is after the moment: a red card shown then
@@ -27596,6 +27595,7 @@ Answer with the JSON object described by the response format.`;
       if (carried && (carried.kept.length || carried.next.length || carried.won.length || carried.slipping.length)) out.carried = carried; // (1.30: carryEarlier's tally — outside the picks)
       if (o.plan && o.plan.deep) out.deep = true; // (1.28: a deep pre-game reading — readPlan; the learner keeps them apart, L.byMode)
       if (recNow.bk) out.bk = recNow.bk; // (1.64.5: the tracker's blowout cut reads them — blowRest)
+      if (recNow.fb) out.fb = recNow.fb; // (1.65.0 b, review: saved, or the tracker cuts the reading's own cut again — floorRest)
       if (saverOn()) out.saver = 1; // (1.64: made with the cost saver — the learner keeps them apart, L.bySaver)
       if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = lnSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
       if (opts.news) out.lnRead = Array.isArray(opts.news) && opts.news.length ? opts.news.slice(0, 4).map(String) : 1; // (1.58: read again after late news; 1.64.5: who it was — SAS @ CLE's re-read said nothing on screen)
