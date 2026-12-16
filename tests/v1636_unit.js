@@ -179,7 +179,7 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
   const h = S.err ? S.err : tryV(() => { S.view.multi = 'm1'; return plain(S.multiHtml()); });
   const row = (lab, x = h) => (typeof x === 'string' ? (x.match(new RegExp(`${lab}[^]*?(?= SAS @ LEC | GT @ FLA | A\\. Blanch | UCF @ IU | Best player props)`)) || [''])[0] : '');
   // (1.65.0 f: a finished game is folded under "N results" while the others are on or to come — opened here, as a tap opens it)
-  const hR = S.err ? S.err : tryV(() => { S.view.multiRes = true; try { return plain(S.multiHtml()); } finally { delete S.view.multiRes; } });
+  const hR = S.err ? S.err : tryV(() => { S.view.multiRes = { id: 'm1', open: true }; try { return plain(S.multiHtml()); } finally { delete S.view.multiRes; } });
   check('L1-03 / L3-01: a list game in play says so — "LIVE · GT 71-92 FLA · 2nd Half" from the background\'s read (it said "12:00 PM" as before the start)', /^GT @ FLA NCAAM · LIVE · GT 71-92 FLA · 2nd Half/.test(row('GT @ FLA')), row('GT @ FLA') || h);
   check('…a final one its score and its winner row\'s result: "Final · SAS 1-0 LEC ✗ LEC or Draw 72%"', /^SAS @ LEC Soccer · Final · SAS 1-0 LEC ✗ LEC or Draw 72%/.test(row('SAS @ LEC', hR)), row('SAS @ LEC', hR) || hR);
   check('L3-05: a match past its start that nothing read says is on is "due", never live', /^A\. Blanch vs D\. Kumstat Tennis · due · /.test(row('A\\. Blanch')), row('A\\. Blanch') || h);

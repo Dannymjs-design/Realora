@@ -30866,7 +30866,16 @@ Answer with the JSON object described by the response format.`;
       else p *= q;
     }
     if (rv.size) return { p: null, pct: null, rv: [...rv], ...(nf.size ? { nf: [...nf] } : {}) }; // (no "now" built on a finished match's chance as read: it waits for the review)
-    return any ? { p, pct: Math.round(p * 100), ...(open ? {} : { allIn: allWon ? 'won' : 'decided' }), ...(nf.size ? { nf: [...nf] } : {}), ...(lvd.length ? { lvd, ...(open === lvd.length ? { othersIn: allWon ? 'won' : 'decided' } : {}) } : {}) } : null;
+    if (lvd.length && lvd.length >= x.legs.length) return { p: null, pct: null, lvd, allVoid: true }; // (1.65.0 f, review: every leg heading for void — no now, and no "every other leg in": there is none)
+    return any ? { p, pct: Math.round(p * 100), ...(open ? {} : { allIn: allWon ? 'won' : 'decided' }), ...(nf.size ? { nf: [...nf] } : {}), ...(lvd.length ? { lvd, ...(open === lvd.length && lvd.length < x.legs.length ? { othersIn: allWon ? 'won' : 'decided' } : {}) } : {}) } : null;
+  }
+  /** (1.65.0 f, review: the tally at the top said "2 lost" while "These combos so far" under the combos said "0 lost") A combo as it stands —
+   *  the one rule of both lines: its final mark (multiDone), else its legs now (multiComboLive): a leg out now → lost, every leg in now → won,
+   *  every leg decided with a push or void among them → not whole ('reduced'); else open (null). */
+  function multiComboSt(x, games) {
+    const d = multiDone(x, games); if (d) return d;
+    const lv = multiComboLive(x, games);
+    return !lv ? null : lv.lost ? 'lost' : lv.allIn === 'won' ? 'won' : lv.allIn ? 'reduced' : null;
   }
   /** One leg as a row: its game, its line in its own reading's words, its chance in its grade's colour, how it finished. */
   function multiLegHtml(l, games, i) {
@@ -30889,7 +30898,7 @@ Answer with the JSON object described by the response format.`;
     const lv = done ? null : multiComboLive(x, games); // (1.63.2: the combo's chance now — its legs' now, multiplied)
     // (1.63.6, a games list watched: "2 legs · together 90% · now 100%" with both legs "✓ in now" — an open line is never said at 100%: every
     //  leg in says so; a leg not followed live (a one-on-one match) is said to count at its chance as read)
-    const lvH = !lv ? '' : lv.rv ? `<span class="dim">· now: waits for the review of ${lv.rv.map(gi => esc(games[gi].label)).join(', ')}</span>` : lv.allIn === 'won' ? '<span>· <b>✓ every leg in now</b></span>' : lv.allIn ? '<span>· every leg decided now — a push or void among them</span>' : lv.lvd && lv.othersIn ? `<span>· every other leg ${lv.othersIn === 'won' ? 'in' : 'decided'} now —${multiVoidIf(lv.lvd, true)}</span>` : `<span>· now <b class="${confClass(lv.pct)}">${lv.pct}%</b>${multiVoidIf(lv.lvd)}</span>`; // (1.65.0 f: "if Traore is void"; never "now 100%" — the rest in, the leg heading for void named)
+    const lvH = !lv ? '' : lv.rv ? `<span class="dim">· now: waits for the review of ${lv.rv.map(gi => esc(games[gi].label)).join(', ')}</span>` : lv.allIn === 'won' ? '<span>· <b>✓ every leg in now</b></span>' : lv.lost ? '<span>· <b>✗ a leg out now</b></span>' : lv.allVoid ? '<span class="dim">· no leg\'s player has played yet — likely void</span>' : lv.allIn ? '<span>· every leg decided now — a push or void among them</span>' : lv.lvd && lv.othersIn ? `<span>· every other leg ${lv.othersIn === 'won' ? 'in' : 'decided'} now —${multiVoidIf(lv.lvd, true)}</span>` : `<span>· now <b class="${confClass(lv.pct)}">${lv.pct}%</b>${multiVoidIf(lv.lvd)}</span>`; // (1.65.0 f: "if Traore is void"; never "now 100%" — the rest in, the leg heading for void named)
     const nfH = lv && !lv.allIn && !lv.rv && lv.nf ? `<div class="why dim">${lv.nf.map(gi => esc(games[gi].label)).join(', ')}: not followed live (one-on-one) — ${lv.nf.length === 1 ? 'its legs count' : 'their legs count'} at the chance as read in the now.</div>` : '';
     return `<div class="best sgp${tone}"><div class="h">${x.size} legs<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b></span>${lvH}<span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}`
       + `${end ? `<div class="why sgpend">${end}</div>` : ''}${two.length ? `<div class="why dim">${two.length === 1 ? `${two[0]}: two legs of one game — counted together as its reading's own numbers move them, not multiplied.` : `${two.join(', ')}: two legs each from one game — each pair counted together as its reading's own numbers move them, not multiplied.`}</div>` : ''}${nfH}`
@@ -31039,8 +31048,7 @@ Answer with the JSON object described by the response format.`;
       if (v === 'won') L.in++; else if (v === 'lost') L.out++; else if (v === 'void') L.void++; else if (v === 'push') L.push++; else L.open++;
     }
     for (const x of combos || []) {
-      let v = multiDone(x, games);
-      if (!v) { const lv = multiComboLive(x, games); v = !lv ? null : lv.lost ? 'lost' : lv.allIn === 'won' ? 'won' : lv.allIn ? 'reduced' : null; }
+      const v = multiComboSt(x, games); // (review: the one rule of the tally and of "These combos so far")
       if (v === 'won') C.won++; else if (v === 'lost') C.lost++; else if (v === 'reduced' || v === 'void') C.part++; else C.open++;
     }
     return { legs: L, n: seen.size, combos: C, nc: (combos || []).length };
@@ -31068,7 +31076,7 @@ Answer with the JSON object described by the response format.`;
     // (1.63.6: the rows by their start — the list kept the order the games were picked in; each row's index into games stays the legs' gi)
     // (1.65.0 f: the night's order — in play first, the least time left on top, then due and to come by their start, the finished folded under "N results": multiOrder)
     let ord = null; try { ord = multiOrder(games); } catch { ord = { on: games.map((g, gi) => ({ g, gi })), done: [] }; }
-    const resOpen = typeof view.multiRes === 'boolean' ? view.multiRes : !ord.on.length; // (folded while a game is on or to come; your tap holds)
+    const resOpen = view.multiRes && view.multiRes.id === view.multi ? !!view.multiRes.open : !ord.on.length; // (folded while a game is on or to come; your tap holds — for its own list: review, a list made in the picker opened with the last one's)
     const eachRows = [...ord.on, ...(resOpen ? ord.done : [])].map(({ g, gi, nw: nw0, lv: lv0 }) => {
       const p = g.rec && g.rec.pred, W = g.rec ? winnerShown(g.rec) : null, w = p && p.winner, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
       // (1.63.6) where the game is — live with its score and clock, final with its score and the winner row's ✓ / ✗, due past its start
@@ -31097,7 +31105,7 @@ Answer with the JSON object described by the response format.`;
     const top = topOf(singles);
     const at = combos.filter(x => !x.under), under = combos.filter(x => x.under);
     // (1.53 — item 14: "no alt lines by default — an alt section": the safer lines' best picks and combos in a fold of their own)
-    const recOf = cs => { const fin = cs.map(x => multiDone(x, games)).filter(Boolean); return fin.length ? `<div class="dim small msg">These combos so far: ${fin.filter(d => d === 'won').length} won · ${fin.filter(d => d === 'lost').length} lost${fin.filter(d => d === 'reduced' || d === 'void').length ? ` · ${fin.filter(d => d === 'reduced' || d === 'void').length} not whole` : ''} · ${cs.length - fin.length} open</div>` : ''; };
+    const recOf = cs => { const fin = cs.map(x => multiComboSt(x, games)).filter(Boolean); /* (1.65.0 f, review: as the tally at the top counts them — a leg out now lost, every leg in now won) */ return fin.length ? `<div class="dim small msg">These combos so far: ${fin.filter(d => d === 'won').length} won · ${fin.filter(d => d === 'lost').length} lost${fin.filter(d => d === 'reduced' || d === 'void').length ? ` · ${fin.filter(d => d === 'reduced' || d === 'void').length} not whole` : ''} · ${cs.length - fin.length} open</div>` : ''; };
     const altOpen = !!view.multiAlt, AB = altOpen && read.length ? multiBuilt(s, games, T, 'alt') : null;
     const altH = `<div class="sec"><button class="lnk" data-act="multiAlt" aria-expanded="${altOpen}">${altOpen ? '▾' : '▸'} Alt lines</button> <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the safer lines, apart: their best picks and combos across the games</span></div>`
       + (!AB ? '' : (() => { const t2 = topOf(AB.singles), a2 = AB.combos.filter(x => !x.under), u2 = AB.combos.filter(x => x.under);
@@ -31225,7 +31233,7 @@ Answer with the JSON object described by the response format.`;
     if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; } multiStop(id); multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = null; render(); return true; }
     if (a === 'multiRetry') { const k = el.dataset.k, b = bgReadAll()[k]; if (b && b.st === 'failed') bgPut(k, null); gs('bgBackoff', null); bgKick(); render(); return true; } // (1.63: Try again is now — the pause a failure set waited it out)
     if (a === 'multiAlt') { view.multiAlt = !view.multiAlt; render(); return true; } // (1.53: the alt lines' fold)
-    if (a === 'multiRes') { view.multiRes = el.getAttribute('aria-expanded') !== 'true'; render(); return true; } // (1.65.0 f: the finished games' fold — as it was drawn, the other way)
+    if (a === 'multiRes') { view.multiRes = { id: view.multi, open: el.getAttribute('aria-expanded') !== 'true' }; render(); return true; } // (1.65.0 f: the finished games' fold — as it was drawn, the other way)
     if (a === 'multiKind') { const s = multiGet(view.multi), k = el.dataset.k; if (s && /^(team|props|both)$/.test(k || '') && multiKind(s) !== k) { s.kind = k; multiPut(s); } render(); return true; } // (1.63.2: team picks / props / both — kept on the list)
     if (a === 'multiCopy') {
       const s = multiGet(view.multi); if (!s) return true;

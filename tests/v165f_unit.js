@@ -97,6 +97,20 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
   check('a combo with a leg heading for void: its now without that leg (76%), "if Mya Traorex is void"', !r.err && r.cl && r.cl.pct === 76 && /now 76% if Mya Traorex is void/.test(r.card), r.err || { cl: r.cl, card: r.card });
   check('…every other leg in: "every other leg in now — Mya Traorex hasn\'t played yet", never "now 100%"', !r.err && /every other leg in now — Mya Traorex hasn't played yet/.test(r.card2) && !/now 100%/.test(r.card2), r.err || r.card2);
 }
+{ // (review F2) every leg heading for void: no now, and never "every other leg in" — there is no other leg
+  const S = load(NAMES, { settings: { minConf: 60 } });
+  const nm2 = { a: ['CCX', 'Cats X'], h: ['DDX', 'Dogs X'] }, rec2 = recOf('ncaam', 'CCX @ DDX', nm2, { away: 60, home: 70 }, [], [pp('Jon Benchx', 'CCX', 'Points', 5.5, 'over', 7, 2, 11, 72)]);
+  const games = [...gamesW(), { key: 'ncaam:2', sport: 'ncaam', id: 2, label: 'CCX @ DDX', start: NOW - 1.5 * H, rec: rec2 }];
+  const x = { size: 2, c: 54, p: 0.54, legs: [legT, { gi: 1, ref: 'P1', t: rec2.pred.player_props[0], alt: false, isProp: true, c: 72 }], parts: [{ n: 1, p: 0.75 }, { n: 1, p: 0.72 }], games: 2, pairs: 0 };
+  const r = S.err ? { err: S.err } : tryV(() => {
+    Object.assign(S.cur, { key: 'nhl:999', sport: 'nhl', game: null, liveBox: null, data: null, preds: null });
+    const box = () => ({ playerBoxScores: [...side(AW, 7, 'A'), ...side(HM, 7, 'H')], gameBoxScore: { periods: [], teamBoxScores: [] }, stats: { injuries: [] } });
+    S.bglSnap.set('ncaaw:77', { at: Date.now(), game: bball(3, 5, 40, 50), stats: box(), statsAt: Date.now() });
+    S.bglSnap.set('ncaam:2', { at: Date.now(), game: { ...bball(2, 12, 40, 50, { id: 2, sport: 'ncaam' }), periodName: '2nd Half' }, stats: box(), statsAt: Date.now() });
+    return { cl: S.multiComboLive(x, games), card: plain(S.multiCardHtml(x, games, 0, 'm1')) };
+  });
+  check('(review) every leg heading for void: no now ("no leg\'s player has played yet — likely void"), never "every other leg in now", never "now 100%"', !r.err && r.cl && r.cl.pct == null && r.cl.allVoid === true && /2 legs · together 54% · no leg's player has played yet — likely void/.test(r.card) && !/every other leg/.test(r.card) && !/now 100%/.test(r.card), r.err || { cl: r.cl && { ...r.cl, lvd: r.cl.lvd && r.cl.lvd.length }, card: r.card });
+}
 
 // ── 3) where each game is heading, on its row ───────────────────────────────────────────────────────────────────────────────────────
 {
@@ -145,6 +159,33 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
   check('the night\'s tally at the top of the list: "So far — legs: N in · N out · N void · N open · combos: …"', !r.err && /^So far — legs: [1-9]\d* in · [1-9]\d* out · [1-9]\d* void · \d+ open · combos: \d+ won · \d+ lost/.test(tl) && r.h.indexOf('So far — legs') < r.h.indexOf('Each game is read in full'), r.err || tl || r.h.slice(0, 300));
   check('…its numbers are the legs\' own marks (one in, one out, one void here) and every leg once', !r.err && r.t && r.t.legs.in === 1 && r.t.legs.out === 1 && r.t.legs.void === 1 && r.t.legs.in + r.t.legs.out + r.t.legs.void + r.t.legs.push + r.t.legs.open === r.t.n, r.err || r.t);
 }
+{ // (review F1) the tally at the top and "These combos so far" under the combos: one rule — a combo with a leg out now (the NHL's Under 6.5 at
+  // 4-3) is lost in both, and its card says so ("✗ a leg out now", not "now 0%")
+  const T = 60, st = { settings: { totalsHigh: false, minConf: T, learn: true } };
+  const S = load(['sgpBuild', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'fracLeftRaw', 'goalCurve', 'multiHtml', 'multiBuilt', 'multiGames', 'multiGet', 'multiTally', 'multiComboLive', 'multiDone', 'multiCardHtml', 'cur', 'view', 'settings', 'bglSnap'], st);
+  const r = S.err ? { err: S.err } : tryV(() => {
+    const FXM = require('./_sgp_fx')(S, T), R = {}; let n = 0;
+    const mk = (sport, tweak) => { const f = FXM.FX[sport](); if (tweak) tweak(f); const m = FXM.moment(f), b = FXM.build(S, m, { at: 1700000000000 + n++ }); return { ...JSON.parse(JSON.stringify(b.saved)), sport, kind: 'pre', bar: T }; };
+    R.a = mk('nba'); R.c = mk('nba');
+    R.b = mk('nhl', f => { f.team_picks = f.team_picks.filter(t => !/^Total Goals$/.test(t.market)); f.team_picks.push({ market: 'Total Goals', pick: 'Under 6.5', team: 'game', counts: 'score', confidence: 78, reason: 'r', against: 'a' }); });
+    st.multi = { v: 1, sets: [{ id: 'mT', made: NOW - 6 * H, games: [{ key: 'nba:7', sport: 'nba', id: 7, label: R.a.label, start: NOW - 4 * H }, { key: 'nba:8', sport: 'nba', id: 8, label: R.c.label, start: NOW - 4 * H }, { key: 'nhl:101', sport: 'nhl', id: 101, label: R.b.label, start: NOW - 2 * H }] }] };
+    st['pred:nba:7'] = R.a; st['pred:nba:8'] = R.c; st['pred:nhl:101'] = R.b;
+    const s = S.multiGet('mT'), B = S.multiBuilt(s, S.multiGames(s), T);
+    const legsOf = gi => [...new Set([...B.singles, ...B.combos.flatMap(x => x.legs)].filter(l => l.gi === gi).map(l => l.ref))];
+    const fin = (R0, gi) => ({ ...R0, settled: { at: NOW, final: { away: 120, home: 100 }, picks: legsOf(gi).map(ref => ({ ref, done: 'won' })), lines: Object.fromEntries(legsOf(gi).filter(x => /^[gd]/.test(x)).map(x => [x, 'won'])) } });
+    st['pred:nba:7'] = fin(R.a, 0); st['pred:nba:8'] = fin(R.c, 1);
+    S.bglSnap.set('nhl:101', { at: Date.now(), game: { id: 101, sport: 'nhl', status: 'inprogress', isClosed: false, period: 3, periodName: '3rd', timeRemainingMinutes: 8, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeamScore: 4, homeTeamScore: 3, seasonType: 'regular' }, stats: null, statsAt: 0 });
+    Object.assign(S.cur, { key: 'nfl:1', game: null });
+    Object.assign(S.view, { multi: 'mT', open: true });
+    const h = plain(S.multiHtml()), games = S.multiGames(S.multiGet('mT'));
+    const lostNow = B.combos.filter(x => !S.multiDone(x, games) && (S.multiComboLive(x, games) || {}).lost);
+    return { h, nLost: lostNow.length, card: lostNow.length ? plain(S.multiCardHtml(lostNow[0], games, 0, 'mT')) : '' };
+  });
+  const tl = !r.err ? (/So far — [^]*?(?= Each game is read in full)/.exec(r.h) || [''])[0] : '', ol = !r.err ? (/These combos so far: [^]*? open/.exec(r.h) || [''])[0] : '';
+  const tn = /combos: (\d+) won · (\d+) lost(?: · (\d+) not whole)? · (\d+) open/.exec(tl), on = /These combos so far: (\d+) won · (\d+) lost(?: · (\d+) not whole)? · (\d+) open/.exec(ol);
+  check('(review) the tally at the top and "These combos so far" agree: a combo with a leg out now is lost in both (here: one won, ' + (r.nLost || 'N') + ' lost now)', !r.err && r.nLost > 0 && tn && on && tn[1] === on[1] && tn[2] === on[2] && (tn[3] || '0') === (on[3] || '0') && tn[4] === on[4] && +on[2] >= r.nLost, r.err || { tl, ol, nLost: r.nLost });
+  check('…its card says "✗ a leg out now", not "now 0%"', !r.err && /✗ a leg out now/.test(r.card) && !/now 0%/.test(r.card), r.err || r.card);
+}
 { // nothing decided yet: no tally line
   const S = load(['multiTally', 'multiTallyHtml'], { settings: { minConf: 60 } });
   const r = S.err ? { err: S.err } : tryV(() => { const games = gamesW(), t = S.multiTally([legO, legT], [], games); return { t, h: S.multiTallyHtml(t) }; });
@@ -165,7 +206,7 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
     S.bglSnap.set('nhl:1', { at: Date.now(), game: nhlG(1, 3, 2, 2, 2), stats: null, statsAt: 0 });
     S.bglSnap.set('nhl:3', { at: Date.now(), game: nhlG(3, 1, 15, 0, 0), stats: null, statsAt: 0 });
     Object.assign(S.view, { multi: 'mO', open: true });
-    const h0 = plain(S.multiHtml()); S.view.multiRes = true; const h1 = plain(S.multiHtml()); S.view.multiRes = undefined;
+    const h0 = plain(S.multiHtml()); S.view.multiRes = { id: 'mO', open: true }; const h1 = plain(S.multiHtml()); S.view.multiRes = undefined;
     return { h0, h1 };
   });
   const at = (h, lab) => (h || '').indexOf(`${lab} N`);
@@ -195,10 +236,27 @@ const onScreen = (S, game, box, rec = recW, key = 'ncaaw:77') => Object.assign(S
 { // the fold's tap: as drawn, the other way; another list opened starts folded as its own state says. The phone's 44 px buttons (source)
   const S = load(['pickAct', 'view'], { settings: { minConf: 60 } });
   const el = (v, id = 'm2') => ({ getAttribute: k => (k === 'aria-expanded' ? v : null), dataset: { id } });
-  const r = S.err ? { err: S.err } : tryV(() => { const o = {}; S.pickAct('multiRes', el('false')); o.open = S.view.multiRes; S.pickAct('multiRes', el('true')); o.shut = S.view.multiRes;
-    S.view.multi = 'm1'; S.view.multiRes = true; S.pickAct('multiOpen', el('x', 'm1')); o.same = S.view.multiRes; S.pickAct('multiOpen', el('x', 'm2')); o.other = S.view.multiRes; return o; });
+  const r = S.err ? { err: S.err } : tryV(() => { const o = {}, op = () => (S.view.multiRes && S.view.multiRes.id === S.view.multi ? S.view.multiRes.open : undefined); S.view.multi = 'm1';
+    S.pickAct('multiRes', el('false')); o.open = op(); S.pickAct('multiRes', el('true')); o.shut = op();
+    S.view.multiRes = { id: 'm1', open: true }; S.pickAct('multiOpen', el('x', 'm1')); o.same = op(); S.pickAct('multiOpen', el('x', 'm2')); o.other = op(); return o; });
   check('the results fold opens and shuts on a tap; the same list kept as you left it, another list opened as its own state says', !r.err && r.open === true && r.shut === false && r.same === true && r.other === undefined, r.err || r);
   const SRC = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
   check('the results fold is a list button (the phone\'s 44 px rule — .lnk[data-act^=multi])', /data-act="multiRes" aria-expanded=/.test(SRC) && /\.wrap\.ph \.gnv, \.wrap\.ph \.lnk\[data-act\^=multi\]/.test(SRC));
+}
+{ // (review F3) a list made in the picker (pickRead) opens as its own state says — not with the last list's fold shut
+  const rec = (label, a, h) => ({ ...recOf('nhl', label, { a: [a], h: [h] }, { away: 3, home: 3 }, [], []), settled: { at: NOW, final: { away: 1, home: 4 }, picks: [] } });
+  const gs = [{ key: 'nhl:4', sport: 'nhl', id: 4, label: 'GGG @ HHH', start: NOW - 4 * H }, { key: 'nhl:5', sport: 'nhl', id: 5, label: 'III @ JJJ', start: NOW - 4 * H }];
+  const store = { settings: { minConf: 60 }, 'pred:nhl:4': rec('GGG @ HHH', 'GGG', 'HHH'), 'pred:nhl:5': rec('III @ JJJ', 'III', 'JJJ'), multi: { v: 1, sets: [{ id: 'mA', made: NOW - 6 * H, games: gs }] } };
+  const S = load(['multiHtml', 'pickAct', 'view', 'settings'], store);
+  const r = S.err ? { err: S.err } : tryV(() => {
+    Object.assign(S.view, { multi: 'mA', open: true });
+    const a0 = plain(S.multiHtml());
+    S.pickAct('multiRes', { getAttribute: k => (k === 'aria-expanded' ? 'true' : null), dataset: {} }); // you shut list A's results
+    const a1 = plain(S.multiHtml());
+    S.view.pick = { day: 0, sport: 'nhl', sel: gs.map(g => ({ ...g })), set: null, busy: new Set() }; S.view.multi = null;
+    try { S.pickAct('pickRead', { dataset: {} }); } catch { /* timers stubbed */ }
+    return { a0, a1, id: S.view.multi, b: plain(S.multiHtml()) };
+  });
+  check('(review) list A\'s results shut by a tap; a new list made in the picker, every game over, opens with its results shown ("▾ 2 results")', !r.err && /▾ 2 results/.test(r.a0) && /▸ 2 results/.test(r.a1) && r.id && r.id !== 'mA' && /▾ 2 results/.test(r.b) && /GGG @ HHH NHL · Final/.test(r.b), r.err || { id: r.id, b: String(r.b).slice(0, 300) });
 }
 done();
