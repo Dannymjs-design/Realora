@@ -26966,7 +26966,7 @@ Answer with the JSON object described by the response format.`;
   }
   /* 1.65.0 (h) — FREE LOOK: the script's own scoring model where a game has no reading yet. An agent replaying the user's helper browser
    *  (no API key) saw the panel show only "Add your Claude API key" and ⚙ for three and a half hours while it gathered the whole game —
-   *  and what it gathered already held what the scoring model needs (its briefing: "The model says STO 52.4 - LSU 88.0"). The user: "im
+   *  and what it gathered already held what the scoring model needs (its briefing: "The model says STO 52 - LSU 88"). The user: "im
    *  spending through $60 a week on reading multiple games", "As cheap as possible" — a free look lets him choose which of the night's
    *  games are worth a paid reading. Basketball (hoopsModel) and soccer (goalsModel): the sports the script has a model for. No Claude
    *  call; no odds, no lines, no picks, no grade, no price.
