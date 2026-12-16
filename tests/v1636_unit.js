@@ -177,11 +177,14 @@ const NOW = Date.now(), HR = 3600e3, P3 = []; // (P3: part 3's checks that wait 
     bgLive: { 'ncaam:1': { at: NOW - 60000, st: 'live', sc: [71, 92], pn: '2nd Half', start: NOW - 1.8 * HR } } };
   const S = L0(['cur', 'view', 'settings', 'multiHtml'], store);
   const h = S.err ? S.err : tryV(() => { S.view.multi = 'm1'; return plain(S.multiHtml()); });
-  const row = lab => (typeof h === 'string' ? (h.match(new RegExp(`${lab}[^]*?(?= SAS @ LEC | GT @ FLA | A\\. Blanch | UCF @ IU | Best player props)`)) || [''])[0] : '');
+  const row = (lab, x = h) => (typeof x === 'string' ? (x.match(new RegExp(`${lab}[^]*?(?= SAS @ LEC | GT @ FLA | A\\. Blanch | UCF @ IU | Best player props)`)) || [''])[0] : '');
+  // (1.65.0 f: a finished game is folded under "N results" while the others are on or to come — opened here, as a tap opens it)
+  const hR = S.err ? S.err : tryV(() => { S.view.multiRes = true; try { return plain(S.multiHtml()); } finally { delete S.view.multiRes; } });
   check('L1-03 / L3-01: a list game in play says so — "LIVE · GT 71-92 FLA · 2nd Half" from the background\'s read (it said "12:00 PM" as before the start)', /^GT @ FLA NCAAM · LIVE · GT 71-92 FLA · 2nd Half/.test(row('GT @ FLA')), row('GT @ FLA') || h);
-  check('…a final one its score and its winner row\'s result: "Final · SAS 1-0 LEC ✗ LEC or Draw 72%"', /^SAS @ LEC Soccer · Final · SAS 1-0 LEC ✗ LEC or Draw 72%/.test(row('SAS @ LEC')), row('SAS @ LEC') || h);
+  check('…a final one its score and its winner row\'s result: "Final · SAS 1-0 LEC ✗ LEC or Draw 72%"', /^SAS @ LEC Soccer · Final · SAS 1-0 LEC ✗ LEC or Draw 72%/.test(row('SAS @ LEC', hR)), row('SAS @ LEC', hR) || hR);
   check('L3-05: a match past its start that nothing read says is on is "due", never live', /^A\. Blanch vs D\. Kumstat Tennis · due · /.test(row('A\\. Blanch')), row('A\\. Blanch') || h);
-  check('nit: the rows by their start (they kept the order the games were picked in)', typeof h === 'string' && h.indexOf('SAS @ LEC Soccer') < h.indexOf('GT @ FLA NCAAM') && h.indexOf('GT @ FLA NCAAM') < h.indexOf('A. Blanch vs D. Kumstat Tennis') && h.indexOf('A. Blanch vs D. Kumstat Tennis') < h.indexOf('UCF @ IU NCAAM'), typeof h === 'string' ? h.slice(0, 400) : h);
+  // (1.65.0 f: the night's order — in play, then due and to come by their start, then the finished under "N results"; 1.63.6 had them by start)
+  check('nit: the rows in order (they kept the order the games were picked in) — 1.65.0: in play, due, to come, then the results', typeof h === 'string' && typeof hR === 'string' && h.indexOf('GT @ FLA NCAAM') >= 0 && h.indexOf('GT @ FLA NCAAM') < h.indexOf('A. Blanch vs D. Kumstat Tennis') && h.indexOf('A. Blanch vs D. Kumstat Tennis') < h.indexOf('UCF @ IU NCAAM') && hR.indexOf('UCF @ IU NCAAM') < hR.indexOf('1 result') && hR.indexOf('1 result') < hR.indexOf('SAS @ LEC Soccer'), typeof h === 'string' ? h.slice(0, 400) : h);
   check('L2-04: late news as the news has each player — "not in the starting eleven", "now Out" — and "props are no legs here" only for the one with lines', /Sebastian Nanasi not in the starting eleven, Kirill Kaprizov now Out since the reading — Kirill Kaprizov's props are no legs here/.test(row('UCF @ IU')) && !/out of it/.test(row('UCF @ IU')), row('UCF @ IU') || h);
   check('L2-03: a props list says when a read game has no player props — it adds nothing to the list', /No player props in its reading — it adds nothing to this list/.test(row('GT @ FLA')), row('GT @ FLA') || h);
 }
