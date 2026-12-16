@@ -3208,6 +3208,7 @@
     const both = await pool([...pollIds.map(id => () => realGet(`/polls/${id}`)), ...talked.map(p => () => chat(`/comments/type/post/entity/${p.id}?sport=${sport}`))], 2);
     stop();
     const polls = both.slice(0, pollIds.length), postComments = both.slice(pollIds.length);
+    const pollsAt = Date.now(); // (1.65.0 g: when Real's polls were read — a deep read goes on for minutes after; an in-game update made from this read keeps it with them, so the Polls tab says how old the crowd's votes are: rpollsOf)
     const history = [];
     postComments.forEach((c, i) => { if (c) c.post = talked[i]; });
 
@@ -3481,9 +3482,43 @@
 
     const result = { game, live, stats, players, posts, markets, comments, postComments, lineup, plays, teamIds, teamData, polls, history, deep, key: keyPlayers, feeds, whoIs,
       compare, teamFeeds: [awayFeed, homeFeed], teamSplits: { awayRoad, homeHome, awayL10, homeL10 }, predMarkets, splits, flow, extra, today, ...(std ? { std } : {}) };
+    result.pollsAt = pollsAt; // (1.65.0 g)
     stop(); // (1.28: never a cancelled read kept as this game's full read)
     if (!bg) memoPut({ key: `${sport}:${gameId}`, at: Date.now(), data: result });
     return result;
+  }
+  /** 1.65.0 (g) — Real's polls as a reading read them (the SAS @ CLE watch: the Polls tab said "No polls on this game yet." while two of
+   *  Real's polls had been read; the agent's idea the user picked: show them, with the crowd's split, even with no poll pick). From what
+   *  collect() already holds — /polls/{id} and the posts that ask them —, no request of its own; kept on the saved reading (`rpolls`) so
+   *  the Polls tab lists every poll after a reload too: each poll's question as Real's post words it (the briefing's words), its options
+   *  in Real's order and the votes on each, a spread poll's own line ("SAS by 5.5", as Real shows it on the poll). Only those: Real's poll
+   *  answer also carries moneylines, odds and a "multiplier" on its options — never read here. Display only: nothing of it goes to
+   *  Claude (the briefing's REAL POLLS is as before), the review, the learners, the calibration or Edge.
+   *  → { at: when Real was read, l: [{ id, h: Real's heading, q: the question, sd?: the poll's spread, o: [{ l, n, s?: 'a' | 'h' }], tn?, more?: options
+   *  past 8 (their votes in tn), any?: 1 }] } or null. */
+  function rpollsOf(d) {
+    const polls = (Array.isArray(d?.polls) ? d.polls : []).map(x => x && x.poll).filter(p => p && p.id != null && !p.deletedAt);
+    if (!polls.length) return null;
+    const posts = Array.isArray(d?.posts?.posts) ? d.posts.posts : [];
+    const postFor = id => posts.find(p => p && (String(p.additionalInfo?.pollId) === String(id) || (p.content?.nodes || []).some(n => n && String(n.pollId) === String(id))));
+    const txt = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const TYPE_Q = { totaloverunder: 'Total', gamewinner: 'Pick the winner', midgame: 'Live spread', teamtowinperiod: 'Period winner', player: 'Player poll' };
+    const l = [], seen = new Set();
+    for (const p of polls) {
+      if (seen.has(String(p.id))) continue; seen.add(String(p.id));
+      const post = postFor(p.id), ai = p.additionalInfo || {}, amt = ai.overUnderAmount != null && /^\d+(?:\.\d+)?$/.test(String(ai.overUnderAmount).trim()) ? String(ai.overUnderAmount).trim() : '';
+      let q = txt(textOfNodes(post?.content?.nodes), 160) || txt(TYPE_Q[String(ai.type || '')] || post?.header || 'Poll', 160);
+      if (amt && !q.includes(amt)) q += ' ' + amt; // (as the briefing words it — REAL POLLS)
+      const sd = p.showSpread === true && typeof p.spreadDisplay === 'string' && /^[\p{L}\p{M}0-9 .'&-]{1,30} by \d+(?:\.\d+)?$/u.test(p.spreadDisplay.trim()) && !q.includes(p.spreadDisplay.trim()) ? p.spreadDisplay.trim() : '';
+      const sideOf = tid => (tid == null ? null : String(tid) === String(p.awayTeamId) ? 'a' : String(tid) === String(p.homeTeamId) ? 'h' : null);
+      const all = (Array.isArray(p.options) ? p.options : []).map((x, i) => ({ x, i })).filter(({ x }) => x && typeof x.label === 'string' && x.label.trim())
+        .sort((a, b) => (Number.isFinite(+a.x.priority) && Number.isFinite(+b.x.priority) ? +a.x.priority - +b.x.priority : 0) || a.i - b.i)
+        .map(({ x }) => { const n = Number.isFinite(+x.count) && +x.count > 0 ? Math.round(+x.count) : 0, s = sideOf(x.additionalInfo?.teamId); return { l: txt(x.label, 40), n, ...(s ? { s } : {}) }; });
+      const o = all.slice(0, 8), tn = all.reduce((a, x) => a + x.n, 0); // (every sample: two options or none; more are cut at 8 — the shares stay of every vote: tn)
+      l.push({ id: p.id, h: txt(post?.header, 30), q, ...(sd ? { sd } : {}), o, ...(all.length > o.length ? { tn, more: all.length - o.length } : {}), ...(o.length ? {} : { any: 1 }) });
+      if (l.length >= 12) break;
+    }
+    return l.length ? { at: Number.isFinite(+d.pollsAt) && +d.pollsAt > 0 ? +d.pollsAt : Date.now(), l } : null;
   }
   /** 1.58.3 — TODAY IN THIS COMPETITION: the games of the same competition (soccer: the same `conference` name — none without one; every
    *  other sport: the league) finished within the 20 hours before this one's start, each with its total, and their average beside the
@@ -10463,6 +10498,15 @@ Answer with the JSON object described by the response format.`;
     if (/\b(?:1st|2nd|3rd|4th|first|second|half|quarter|period|inning|innings|set|regulation)\b|\b[hq][1-4]\b/.test(b) || /\b(?:rebounds|assists|threes|corners|cards|shots|hits|strikeouts|sacks|yards|touchdowns|games|sets)\b/.test(b)) return null;
     return { k: `combo|${A ? 'a' : 'h'}|${ou[0][1]}|${+ou[0][2]}`, d: /^no\.?$/i.test(pick) ? 'no' : 'yes', l: null };
   };
+  /** (1.65.0 g — the NYR @ NJD watch: "NJD to Win & Under 6.5" and "NJD to Win & Under 5.5", both at 83%, two cards side by side; the
+   *  agent's idea the user picked: "Shows 'NJD to Win & Under 6.5 · also Under 5.5' as one card") A winner joined to the total
+   *  (winComboBet's yn_bet, combo|side|over-or-under|line) read as a rung of its ladder: the same side, the same over / under and the same
+   *  Yes / No on another line is another rung of one question — folded into its strongest card (sorted → comboFold) and one card a question
+   *  on the Live board (lbQuestion). The key keeps its line — one bet a line for the no-chasing check, ★ marks, "Wait for the drop" and the
+   *  grading, as before; only the folding reads the ladder. → { q: 'combo|h|under', dir: 'under', l: 6.5, d: 'yes' }, else null. */
+  const comboRung = b => { const m = /^combo\|([ah])\|(over|under)\|(\d+(?:\.\d+)?)$/.exec(String(b?.k || '')); return m && (b.d === 'yes' || b.d === 'no') && Number.isFinite(+m[3]) ? { q: `combo|${m[1]}|${m[2]}`, dir: m[2], l: +m[3], d: b.d } : null; };
+  /** (1.65.0 g) The rung in a card's words: "Under 5.5" (a No: "Under 5.5 · No"). */
+  const comboRungTxt = r => (r ? `${r.dir === 'over' ? 'Over' : 'Under'} ${r.l}${r.d === 'no' ? ' · No' : ''}` : '');
   const BETS_V = 6; // 6 (1.64.5): a winner joined to the total folded by its yn_bet (winComboBet); 5 (1.63.5): a yes / no total's yn_bet, a rung prop's key without its rung; 4 (1.63.4): a player's yes / no "N+" stamped yn_np, so a saved reading is tagged again; 3 (1.21): a player's rest-of-the-game number has its own key
   function tagBets(pred, names, sport) {
     if (!pred) return pred;
@@ -14849,6 +14893,7 @@ Answer with the JSON object described by the response format.`;
     .over { color: var(--ok); } .under { color: #ffab40; } .loss { color: var(--bad); }
     .res { display: inline-block; width: 16px; text-align: center; font-weight: 800; flex: none; } .res.win { color: var(--ok); } .res.loss { color: var(--red); } .res.push, .res.void { color: var(--dim); }
     .why { color: var(--dim); font-size: 12px; margin-top: 4px; } .why b { color: var(--txt); font-weight: 600; }
+    .rpo { display: flex; align-items: center; gap: 7px; margin: 2px 0; } .rpo > :first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rpo .small { min-width: 40px; text-align: right; } .rpo.me { color: var(--acc); } /* 1.65.0: a poll's crowd */
     .against { font-style: italic; color: var(--mute); }
     .why.flip { color: #f2d58a; } .why.flip b { color: var(--mid); }
     .cat { display: flex; justify-content: space-between; align-items: baseline; margin: 12px 0 5px; font-size: 10.5px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--line2); padding-bottom: 3px; } .catg:first-child > .cat { margin-top: 4px; }
@@ -20297,6 +20342,7 @@ Answer with the JSON object described by the response format.`;
       for (const t of rows) { if (t === best) continue; const b = bet(t); out.add(t); let rl = null; if (b.d !== bb.d) { try { rl = betRelation(b, bb); } catch { rl = null; } } folded.push({ t, why: b.d !== bb.d ? (rl && rl !== 'against' && Array.isArray(rl.mid) ? 'mid' : 'side') : b.l != null && bb.l != null && b.l !== bb.l ? 'rung' : 'same', into: best }); } // (1.63.4, the NHL watch: "Puck Line NYR +1.5 — the other side of DET +1.5", "Under 9.5 — the other side of Over 2.5": two lines that both win in between are folded as before, one row per market, and said as they are — 'mid')
     }
     uniq = uniq.filter(t => !out.has(t));
+    try { uniq = comboFold(uniq, bet, top, folded, T); } catch { /* every combo its own row, as before */ } // (1.65.0 g: a winner joined to the total on another line — another rung of one question, folded into its strongest row, which names it)
     // (1.60: a row past the off-script cap — more rows of its reading lean on one game script than the sport's record supports: listed
     //  under the picks, never on a card. After the folding, so the rows of its bet stay folded into it — the cap never puts the weaker
     //  other side of its market on a card —, and only while the row shown is the line that leans: at another bar the pick may show its
@@ -20306,17 +20352,44 @@ Answer with the JSON object described by the response format.`;
     uniq = uniq.filter(t => !osOut(t));
     return { show: uniq.sort((a, b) => c(b) - c(a)), hidden: hidden.sort((a, b) => b.confidence - a.confidence), folded, from };
   }
+  /** (1.65.0 g) A winner joined to the total, one row a ladder (comboRung): rows of one side, one over / under and one Yes / No on other
+   *  lines fold into the strongest (an earlier pick kept on its own line first, as sorted() keeps it; on a tie, the safer rung — a Yes on
+   *  the Under's higher line wins whenever the lower one does), listed under the picks as "another line of the same bet" (foldedHtml) and
+   *  named on its card: "· also Under 5.5" (comboAlso, teamRow). A Yes and a No on two lines are two questions here, never folded; two
+   *  sides or an over and an under never meet (the key holds them). Folded rows stay saved and graded, as every fold.
+   *  rows: sorted()'s rows left after its own folding; T: its bar → those still shown. */
+  const comboAlso = new WeakMap(); // a shown row → Map(bar → its folded rungs, the strongest first), set by each sorted() pass at that bar (a pass at another bar — the learner's, a saved reading's own — never changes what a card at yours names)
+  function comboFold(rows, bet, top, folded, T) {
+    const by = new Map();
+    for (const t of rows) { const r = comboRung(bet(t)); if (!r) continue; comboAlso.get(t)?.delete(T); const k = `${r.q}|${r.d}`; if (!by.has(k)) by.set(k, []); by.get(k).push({ t, r }); }
+    const safer = (y, x) => ((y.r.d === 'yes') === (y.r.dir === 'under') ? y.r.l > x.r.l : y.r.l < x.r.l);
+    const out = new Set();
+    for (const xs of by.values()) {
+      if (xs.length < 2) continue;
+      const kept = xs.filter(x => (x.t.promoted ? x.t.alt_carry : x.t.carry)); // (1.30's rule: an earlier pick kept on its own line wins its bet — you may hold it)
+      const best = (kept.length ? kept : xs).reduce((x, y) => (top(y.t) > top(x.t) || (top(y.t) === top(x.t) && safer(y, x)) ? y : x));
+      const also = [];
+      for (const x of xs) { if (x === best) continue; out.add(x.t); folded.push({ t: x.t, why: x.r.l !== best.r.l ? 'rung' : 'same', into: best.t }); if (x.r.l !== best.r.l) also.push(x); }
+      if (also.length) { if (!comboAlso.has(best.t)) comboAlso.set(best.t, new Map()); comboAlso.get(best.t).set(T, also.sort((x, y) => top(y.t) - top(x.t)).map(x => ({ t: x.t, r: x.r }))); }
+    }
+    return out.size ? rows.filter(t => !out.has(t)) : rows;
+  }
+  /** (1.65.0 g) "· also Under 5.5 83%" on a combo's card — its other rungs at your bar, as read (sorted folded them into it). */
+  const comboAlsoHtml = t => { const xs = comboAlso.get(t)?.get(minConf()); if (!xs || !xs.length) return ''; return ` <span class="cmb-also dim" title="${esc(`Another line of the same bet, folded into this card — listed under the picks, still saved and graded`)}">· also ${xs.slice(0, 2).map(x => `${esc(comboRungTxt(x.r))} <span class="${confClass(shownConf(x.t))}">${shownConf(x.t)}%</span>`).join(' · ')}${xs.length > 2 ? ` · +${xs.length - 2}` : ''}</span>`; };
   /** (Not shown since 1.22 — no slipped box; kept as the rule fold_unit checks one row per bet with.) A pick has slipped when its chance has turned red: still open, now under 50% (more likely to lose than to win), after being 50%+
    *  when it was made — the rule the yellow box states. (The fresh-read trigger in liveCheck is separate: shown picks of the newest
    *  reading slipping 20+ points — SLIP_PTS.) */
   const SLIP_PTS = 20;
   const slipOf = (t, st) => !!st && !st.done && Math.round(st.p * 100) < TONE_RED * 100 && shownConf(t) >= TONE_RED * 100; // (by the % shown)
   const slippedOf = (p, rec) => shownOf(p).map(([t, isProp]) => ({ t, isProp, st: liveOf(t, isProp, rec) })).filter(x => slipOf(x.t, x.st));
+  /** (1.65.0 g) The row a team pick was folded into, in words: a Yes / No answer with its question ("NJD to Win & Under 6.5 Goals · Yes"),
+   *  never a bare "Yes" — a combo's rung folded into its strongest row said "another line of the same bet as Yes". */
+  const foldIntoTxt = t => { const pk = String((t?.promoted ? t?.alt_pick : t?.pick) || '').trim(); return /^(yes|no)\.?$/i.test(pk) ? `${String(t?.market || '').replace(/\?+\s*$/, '').trim()} · ${/^y/i.test(pk) ? 'Yes' : 'No'}` : teamPickTxt(t, t?.promoted); };
   /** Under the picks: what was folded into another row, and why — nothing disappears without a word. */
   function foldedHtml(S, isProp) {
     const all = (S?.folded || []).filter(f => fk(f.t, isProp)), outSet = new Set((S?.folded || []).filter(f => f.why === 'script').flatMap(f => (f.was ? [f.t, f.was] : [f.t]))), line = ({ t, why, into }) => {
       const cf = shownConf(t), what = isProp ? `<b>${esc(t.player)}</b> <span class="dim">${esc(t.market)}</span> ${esc(t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)}` : `<span class="dim">${esc(ky(t.market))}</span> <b>${esc(ky(teamPickTxt(t, t.promoted)))}</b>`;
-      const to = into ? esc(isProp ? `${into.player} ${into.promoted ? into.alt_line : `${into.pick === 'over' ? 'Over' : 'Under'} ${into.line}`}` : ky(teamPickTxt(into, into.promoted))) : '';
+      const to = into ? esc(isProp ? `${into.player} ${into.promoted ? into.alt_line : `${into.pick === 'over' ? 'Over' : 'Under'} ${into.line}`}` : ky(foldIntoTxt(into))) : '';
       const safer = into && !into.promoted && (isProp ? into.alt_line : into.alt_pick) && +into.alt_confidence > shownConf(into) ? `, safer ${esc(isProp ? into.alt_line : ky(teamPickTxt(into, true)))} ${Math.round(into.alt_confidence)}%` : '';
       const osW = why === 'script' && !osStale() ? (() => { try { const o = t.promoted ? t.alt_os : t.os; return Array.isArray(o) && Number.isFinite(+o[2]) ? esc(ky(osWords(o[0], +o[2], namesOf(cur.data), cur.data?.sport || cur.sport))) : ''; } catch { return ''; } })() : '';
       const txt = why === 'script' ? `leans on the game not going one way${osW ? ` (${osW})` : ''}, like stronger rows above` : why === 'closing' ? `the ${esc(t.closing?.what || 'part of the game it is about')} was nearly over when this was read` : (why === 'side' ? `the other side of ${to} (${shownConf(into)}%${safer}) — one side per market` : why === 'mid' ? `another line of the same market as ${to} (${shownConf(into)}%${safer}) — the two can both win; one row per market` : why === 'rung' ? `another line of the same bet as ${to} (${shownConf(into)}%)` : `the same bet as ${to}`) + (into && outSet.has(into) ? ' — itself left out, below' : '');
@@ -20468,7 +20541,7 @@ Answer with the JSON object described by the response format.`;
   }
   function teamRow(t, plan = null, ref = null, tail = '') { // (1.32: ref — the line's ref in the reading, for the ＋ chip of same-game combos; 1.39: tail — the same call folded under it)
     const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, false);
-    return `<div class="row${rowTone(t, st?.done || pickState(t, cur.game, !!t.promoted))}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done || pickState(t, cur.game, !!t.promoted))}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<span class="dim">${esc(ky(t.market))}${t.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(t.market, pk)))}</b>${mbSide(t, false)}${op2Mark(ref)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done || pickState(t, cur.game, !!t.promoted))}${mbChip(ref, cur.data, st?.done || pickState(t, cur.game, !!t.promoted))}${watchChip(t, false, cur.data, st?.done || pickState(t, cur.game, !!t.promoted))}${heatHtml(t, false, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, false, null, st)}${flipTxt(t)}${osTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection (${esc(t.projection)}), so it now matches the projection · ` : ''}${calTxt(t)}${t.promoted ? `Main line ${esc(ky(pickShown(t.market, t.pick)))} ${mainRsTxt(t, false) || (+t.confidence >= minConf() && !(t.alt_win && +t.confidence < winBar()) ? heldWhy(t) : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ' · safer line worked out from the reading' : ''} · ` : altTxt(t) ? altTxt(t) + ' · ' : ''}${t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) && !(t.promoted ? t.alt_against_own : t.against_own) && isTeamStatMarket(t.market || '') ? `Projects ${esc(t.projection)} · ` : ''}${skim(t.reason)}</div>${t.risk ? againstTxt(t, false) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, false))}${tail}</div>`;
+    return `<div class="row${rowTone(t, st?.done || pickState(t, cur.game, !!t.promoted))}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done || pickState(t, cur.game, !!t.promoted))}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<span class="dim">${esc(ky(t.market))}${t.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(t.market, pk)))}</b>${comboAlsoHtml(t)}${mbSide(t, false)}${op2Mark(ref)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done || pickState(t, cur.game, !!t.promoted))}${mbChip(ref, cur.data, st?.done || pickState(t, cur.game, !!t.promoted))}${watchChip(t, false, cur.data, st?.done || pickState(t, cur.game, !!t.promoted))}${heatHtml(t, false, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, false, null, st)}${flipTxt(t)}${osTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection (${esc(t.projection)}), so it now matches the projection · ` : ''}${calTxt(t)}${t.promoted ? `Main line ${esc(ky(pickShown(t.market, t.pick)))} ${mainRsTxt(t, false) || (+t.confidence >= minConf() && !(t.alt_win && +t.confidence < winBar()) ? heldWhy(t) : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ' · safer line worked out from the reading' : ''} · ` : altTxt(t) ? altTxt(t) + ' · ' : ''}${t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) && !(t.promoted ? t.alt_against_own : t.against_own) && isTeamStatMarket(t.market || '') ? `Projects ${esc(t.projection)} · ` : ''}${skim(t.reason)}</div>${t.risk ? againstTxt(t, false) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, false))}${tail}</div>`;
   }
   function propRow(t, plan = null, ref = null) {
     const c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, true);
@@ -21591,7 +21664,7 @@ Answer with the JSON object described by the response format.`;
     return isLive(g); // (1.34 review: once the game is over, the cards with their Final lines — the board, as it ended, a tap on Live away)
   }
   /** One question of a bet: its bet key without side or line (betOf's family, scope, who and window), else its own words. */
-  const lbQuestion = (t, isProp, alt, rec) => { let b = alt ? t?.alt_bet : t?.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec?.sport); } catch { b = null; } } if (!b && !alt && !isProp && t?.yn_bet) b = t.yn_bet; return b && b.k ? `${isProp ? 'P' : 'T'}|${isProp ? propWho(b.k) : b.k}${restBet(b) ? `@${rec?.at ?? ''}` : ''}` : `${isProp ? 'P' : 'T'}|w|${sameBetKey(t, isProp, alt, namesOf(rec), rec?.sport, rec?.at) || ''}`; };
+  const lbQuestion = (t, isProp, alt, rec) => { let b = alt ? t?.alt_bet : t?.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec?.sport); } catch { b = null; } } if (!b && !alt && !isProp && t?.yn_bet) b = t.yn_bet; return b && b.k ? `${isProp ? 'P' : 'T'}|${isProp ? propWho(b.k) : comboRung(b)?.q || b.k}${restBet(b) ? `@${rec?.at ?? ''}` : ''}` : `${isProp ? 'P' : 'T'}|w|${sameBetKey(t, isProp, alt, namesOf(rec), rec?.sport, rec?.at) || ''}`; }; // (1.65.0 g: a winner joined to the total — its ladder one question, the line left out: comboRung)
   /** Every line of the game the board may show, priced now. Readings newest first; in each its picks' main and safer lines, then the
    *  panel's own. → [{ t (main or promoted copy), isProp, rec, gen, alt, q (question), k (bet key), st, pct, c (as read), pri }] */
   /** (1.60.2) Is this player out of the game on screen (playerOut, on the live box the panel holds)? */
@@ -21733,9 +21806,19 @@ Answer with the JSON object described by the response format.`;
     const pov = x.asRead && !fin ? partOverTxt(t, isProp) : ''; // (1.64.5: a part prop whose part is over)
     // (1.42: the same card as Pre-game's — what it was read at and which reading in the chance's title, an in-game reading's name a badge)
     const src = rec === cur.preds?.pre && !rec.live ? '' : `<span class="badge2" title="${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
-    return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b></span>`
+    return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b>${lbComboAlso(x)}</span>`
       + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — ${fin ? 'the game is over: the review settles it' : pov ? esc(pov) : 'Real\'s live numbers don\'t price it yet'}` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${mbChip(sgpRefOf(t, rec), rec, st?.done)}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
       + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : pov ? `as read — ${esc(pov)}` : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
+  }
+  /** (1.65.0 g) A winner joined to the total on the Live board: one card a ladder (lbQuestion) — the card names its other rungs at your bar
+   *  now, the ones its badge's title already listed: "· also Under 6.5". Its own number ticks; theirs are on their reading's cards. */
+  function lbComboAlso(x) {
+    try {
+      const rung = y => (y && !y.isProp && !y.alt && !y.t?.promoted ? comboRung(y.t?.yn_bet) : null); // (a combo's own line only — a safer line shown in its place is another question: lbQuestion)
+      const r0 = rung(x); if (!r0 || !(x.also || []).length) return '';
+      const rs = x.also.map(rung).filter(r => r && r.q === r0.q && r.d === r0.d && r.l !== r0.l), seen = new Set(), txt = rs.map(comboRungTxt).filter(w => (seen.has(w) ? false : (seen.add(w), true)));
+      return txt.length ? ` <span class="cmb-also dim" title="Another line of the same bet at your bar now — one card a bet">· also ${esc(txt.slice(0, 2).join(' · '))}${txt.length > 2 ? ` · +${txt.length - 2}` : ''}</span>` : '';
+    } catch { return ''; }
   }
   const lbLineTxt = x => (x.isProp ? `${x.t.player} ${x.t.market} ${x.t.promoted ? x.t.alt_line : `${x.t.pick === 'over' ? 'Over' : 'Under'} ${x.t.line}`}` : ky(`${String(x.t.market || '').replace(/\s*\(alt\)\s*$/i, '')} ${pickShown(x.t.market, x.t.promoted ? x.t.alt_pick : x.t.pick)}`, x.rec));
   /** The board for one tab: hits minimized on top, the board in groups, the drops folded. */
@@ -25645,6 +25728,70 @@ Answer with the JSON object described by the response format.`;
     if (few) { const L = +few[1] + 0.5; return `${yes ? 'Under' : 'Over'} ${L}`; }
     return `${clip(mk, 34)}: ${yes ? 'Yes' : 'No'}`;
   }
+  /* 1.65.0 (g) — the Polls tab lists Real's polls (the SAS @ CLE watch: "No polls on this game yet." while two had been read — the agent's
+   * idea the user picked: "Real's polls with the crowd's split on the Polls tab, even when there is no poll pick"). Every poll the reading
+   * read (`rpolls`, rpollsOf): its question, each option with the crowd's share and votes as Real had them, and the reading's own poll pick
+   * marked on the option it took — its pick row on top, Real's poll under it in place of the reading's words for the crowd; the polls with
+   * no pick listed after. Display only: Real is read-only (never a vote), no request, nothing sent anywhere; the crowd's votes are people's
+   * picks on Real, never a price. A reading saved before 1.65.0 keeps none: its tab is as before. */
+  const rpNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9. ]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/(^|[^0-9])\./g, '$1 ').replace(/\s+/g, ' ').trim();
+  const RP_STOP = new Set(['the', 'a', 'an', 'to', 'of', 'in', 'on', 'at', 'this', 'game', 'match', 'will', 'who', 'which', 'is', 'be', 'or', 'and', 'by', 'for', 'tonight', 'today']);
+  /** The option of Real's poll P a pick names: its label word for word ("Under 227.5" → Under), a side by any of its names (Real's option is
+   *  the side's key — "LSU"), or a player by surname and initial ("Julian Champagnie" → "J. Champagnie"); -1 when none, or two. */
+  function rpOptOf(pick, P, names) {
+    const pk = rpNorm(pick), O = Array.isArray(P?.o) ? P.o : []; if (!pk || !O.length) return -1;
+    let best = -1, bl = 0;
+    O.forEach((o, k) => { const lb = rpNorm(o.l); if (lb && (pk === lb || pk.startsWith(lb + ' ')) && lb.length > bl) { best = k; bl = lb.length; } });
+    if (best >= 0) return best;
+    const pn = ` ${normName(pick)} `, sideHit = s2 => (names?.[s2] || []).map(normName).some(n => n && n.length >= 2 && pn.includes(` ${n} `));
+    const ss = O.map((o, k) => (o.s && sideHit(o.s) ? k : -1)).filter(k => k >= 0);
+    if (ss.length === 1) return ss[0];
+    const pw = normName(pick).split(' ').filter(Boolean);
+    const pp = O.map((o, k) => { const w = normName(o.l).split(' ').filter(Boolean), last = w[w.length - 1]; return last && last.length >= 3 && pw.includes(last) && w[0] && pw[0] && w[0][0] === pw[0][0] ? k : -1; }).filter(k => k >= 0);
+    return pp.length === 1 ? pp[0] : -1;
+  }
+  /** Each poll pick's poll among Real's (its question as the reading copied it — word for word, inside the other, or most of its words —,
+   *  the same line where both name one, and an option the pick names when the poll has options): Map(pick index → { j: poll, o: option }). */
+  function rpMatch(rp, picks, names) {
+    const out = new Map(), L = Array.isArray(rp?.l) ? rp.l : []; if (!L.length || !Array.isArray(picks) || !picks.length) return out;
+    const ws = s => new Set(rpNorm(s).split(' ').filter(w => w && !RP_STOP.has(w))), nums = s => (rpNorm(s).match(/\d+(?:\.\d+)?/g) || []).map(Number);
+    const cands = [];
+    picks.forEach((t, i) => {
+      const a = rpNorm(t?.poll); if (!a) return; const A = ws(t.poll), na = nums(t.poll);
+      L.forEach((P, j) => {
+        const b = rpNorm(P?.q); if (!b) return;
+        let sc = a === b ? 3 : a.includes(b) || b.includes(a) ? 2 : 0;
+        if (!sc) { const B = ws(P.q); let n = 0; for (const w of A) if (B.has(w)) n++; const u = A.size + B.size - n; if (u && n / u >= 0.5) sc = 1; }
+        if (!sc) return;
+        const nb = nums(`${P.q} ${P.sd || ''}`); if (na.length && nb.length && !na.some(x => nb.includes(x))) return; // (another line, another poll: "Sam Merrill · 4.5 threes" is not "… 3.5")
+        const o = rpOptOf(t.pick, P, names); if ((P.o || []).length && o < 0) return; // (a pick that names none of its options is not its poll's)
+        cands.push({ i, j, o, sc });
+      });
+    });
+    cands.sort((x, y) => y.sc - x.sc || x.i - y.i || x.j - y.j);
+    const usedP = new Set();
+    for (const c of cands) { if (out.has(c.i) || usedP.has(c.j)) continue; out.set(c.i, { j: c.j, o: c.o }); usedP.add(c.j); }
+    return out;
+  }
+  /** One poll's crowd: each option, its share as a bar, its share and votes — the reading's option marked ◂ — and the total, as read. */
+  function rpSplitHtml(P, mine, sd = '') {
+    const O = Array.isArray(P?.o) ? P.o : [], fmt = n => Number(n || 0).toLocaleString('en-US');
+    if (!O.length) return `<div class="why">Real's crowd picks any player — no fixed options</div>`;
+    const tot = Number.isFinite(+P.tn) && +P.tn > 0 ? +P.tn : O.reduce((a, o) => a + (Number.isFinite(+o.n) && +o.n > 0 ? +o.n : 0), 0); // (options past 8: their votes count in each share — tn)
+    const rows = O.map((o, k) => { const n = Number.isFinite(+o.n) && +o.n > 0 ? +o.n : 0, pc = tot ? Math.round((100 * n) / tot) : 0, me = k === mine;
+      return `<div class="rpo${me ? ' me' : ''}"><span>${esc(o.l)}</span><span class="conf small">${tot ? `${pc}%` : '–'}</span><span class="rate"><i style="width:${pc}%"></i></span><span class="small">${fmt(n)}</span>${me ? '<span title="The reading\'s pick">◂ pick</span>' : ''}</div>`; }).join('');
+    return `<div class="why">${rows}<div>Real's crowd · ${tot ? `${fmt(tot)} vote${tot === 1 ? '' : 's'}` : 'no votes yet'}${+P.more > 0 ? ` · ${+P.more} more option${+P.more === 1 ? '' : 's'}` : ''}${sd ? ` · ${esc(sd)}` : ''}</div></div>`;
+  }
+  /** The Polls tab below the chat: the reading's poll picks (rowOf: its pick row, given Real's poll under it), then Real's polls with no
+   *  pick — or null when the reading kept no polls of Real's (saved before 1.65.0, or none read): the tab as before. */
+  function rpollsHtml(r, picks, rowOf) {
+    const rp = r?.rpolls; if (!rp || !Array.isArray(rp.l) || !rp.l.length) return null;
+    const P0 = Array.isArray(picks) ? picks : [], m = rpMatch(rp, P0, namesOf(r)), used = new Set([...m.values()].map(x => x.j));
+    const when = Number.isFinite(+rp.at) && +rp.at > 0 ? esc(ago(+rp.at)) : ''; // (once for the tab: every poll was read at one moment — an in-game update keeps its first read's polls and their time)
+    const mine = P0.map((t, i) => { const x = m.get(i), P = x ? rp.l[x.j] : null; return rowOf(t, i, P ? rpSplitHtml(P, x.o, P.sd && !rpNorm(t?.poll).includes(rpNorm(P.sd)) ? P.sd : '') : ''); }).join('');
+    const rest = rp.l.filter((P, j) => P && !used.has(j)).map(P => `<div class="row rp"><div class="pick"><span class="lbl">${P.h ? `<span class="dim">${esc(P.h)}</span>` : ''}<b>${esc(P.q)}</b>${P.sd ? `<span class="dim">· ${esc(P.sd)}</span>` : ''}</span></div>${rpSplitHtml(P, -1)}</div>`).join('');
+    return (mine ? `<div class="dim small msg">The crowd's votes on Real's polls${when ? ` as read ${when}` : ''}</div>${mine}` : `<div class="dim msg">No poll picks in this reading — Real's polls are below, the crowd's votes${when ? ` as read ${when}` : ''}.</div>`) + (rest ? `<div class="sec">${mine ? 'Real\'s other polls' : 'Real\'s polls'}</div>${rest}` : '');
+  }
   function predHtml0() {
     const r = cur.data, p = r.pred || {};
     const TP = sorted(p.team_picks), PP0 = sorted(p.player_props), PP = lmSorted(PP0); // (1.53: the Props tab's main lines, or alt lines only — PP0, every shown line, for the record's list)
@@ -25888,8 +26035,10 @@ Answer with the JSON object described by the response format.`;
           const tot = a + h; return tot === line ? { done: 'push', by: 'score' } : { done: (tot > line) === /^over/i.test(ou[1]) ? 'won' : 'lost', by: 'score' }; }
         return null; };
       let chatV = ''; try { chatV = chatTalkHtml(r); } catch (e) { noteOnce('What the chat is talking about could not be drawn', String(e && e.message || e)); } // (1.55)
-      body = (p.poll_picks || []).map((t, i) => { const pr = pollRes(t, i);
-        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : ''}</div>`; }).join('') || '<div class="dim msg">No poll picks in this reading — Real had no polls on this game when it was read, or none the reading could call.</div>'; // (1.64.5, SAS @ CLE watched: "No polls on this game yet." with two of Real's polls read)
+      const pollRow = (t, i, real = '') => { const pr = pollRes(t, i); // (1.65.0 g: real — Real's own poll under it, the crowd's votes with the reading's option marked, in place of the reading's words for them)
+        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${real || (t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : '')}</div>`; };
+      let rpB = null; try { rpB = rpollsHtml(r, p.poll_picks || [], pollRow); } catch (e) { rpB = null; noteOnce('Real\'s polls could not be drawn on the Polls tab', errLine(e)); } // (1.65.0 g: every poll Real had for the game, with the crowd's votes — even with no poll pick)
+      body = rpB ?? ((p.poll_picks || []).map((t, i) => pollRow(t, i)).join('') || '<div class="dim msg">No poll picks in this reading — Real had no polls on this game when it was read, or none the reading could call.</div>'); // (1.64.5, SAS @ CLE watched: "No polls on this game yet." with two of Real's polls read)
       body = chatV + body;
     } else {
       body = `<div class="sec">Key factors</div><div class="panel"><ul>${(p.key_factors || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div><div class="sec">Risks</div><div class="panel"><ul>${(p.risks || []).map(x => `<li>${esc(ky(x, r))}</li>`).join('')}</ul></div>`;
@@ -27433,6 +27582,7 @@ Answer with the JSON object described by the response format.`;
       if (o.plan && o.plan.deep) out.deep = true; // (1.28: a deep pre-game reading — readPlan; the learner keeps them apart, L.byMode)
       if (recNow.bk) out.bk = recNow.bk; // (1.64.5: the tracker's blowout cut reads them — blowRest)
       if (saverOn()) out.saver = 1; // (1.64: made with the cost saver — the learner keeps them apart, L.bySaver)
+      try { const rp = rpollsOf(data); if (rp) out.rpolls = rp; } catch { /* the Polls tab lists the reading's poll picks alone, as before */ } // (1.65.0 g: Real's polls and the crowd's votes as read — the Polls tab, display only)
       if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = lnSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
       if (opts.news) out.lnRead = Array.isArray(opts.news) && opts.news.length ? opts.news.slice(0, 4).map(String) : 1; // (1.58: read again after late news; 1.64.5: who it was — SAS @ CLE's re-read said nothing on screen)
       try { const ev = evOf(sport, liveG ? 'live' : 'pre', out.sections, briefing.length); if (ev) out.ev = ev; evLearn(sport, liveG ? 'live' : 'pre', out.sections, briefing.length); } catch { /* no evidence figure for this reading */ } // (1.58: measured against the sport's usual, then added to it)
