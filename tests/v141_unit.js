@@ -102,7 +102,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const lateH = show(S, r1s, { period: 3, periodName: '3rd', timeRemainingMinutes: 5, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 2 }, P([1, 1], [2, 1], [0, 0]));
   const rOT = cellsOf(rowOf(lateH, 'Overtime')), rCOL = cellsOf(rowOf(lateH, 'COL to score in the 3rd period')), rNYR = cellsOf(rowOf(lateH, 'NYR to score in the 3rd period'));
   check('…in the 3rd, COL 3-2 with 5:00 left: a "Now" column beside each chance', /<th title="where each stands now[^"]*">Now<\/th>/.test(readsOf(lateH)) && rOT.length === 4, rOT.join(' | '));
-  check('…COL to score in the 3rd (none yet, 5 minutes left): no longer the 69% read before the game — Yes about a quarter', /^Yes (1\d|2\d|3[0-5])%$/.test(rCOL[3]), rCOL.join(' | '));
+  check('…COL to score in the 3rd (none yet, 5 minutes left): no longer the 69% read before the game — Yes under a half (1.65.0 (e): COL up 1, NYR\'s goalie likely pulled late: the empty-netter is COL\'s — about a quarter before it)', /^Yes (1\d|2\d|3\d|4\d)%$/.test(rCOL[3]), rCOL.join(' | '));
   check('…NYR to score in the 3rd (none yet, 5 minutes left, its goalie likely pulled): Yes about a quarter too', /^Yes (1\d|2\d|3[0-5])%$/.test(rNYR[3]), rNYR.join(' | '));
   check('…Overtime: the reading\'s No, from where the game stands — one NYR goal from level, 5 minutes left (a number, not the 84 read before the game: No 70–90%)', /^No (7\d|8\d|90)%$/.test(rOT[3]), rOT.join(' | '));
   const otH = show(S, r1s, { period: 4, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 40, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0]));
