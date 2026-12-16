@@ -271,7 +271,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     check('…after the final: "25:48" in bold, as Real writes it', fin.includes('<td title="projected 36, likely 30–40"><b>25:48</b></td>') && !odd(fin)); }
 
   // opening the Projections tab on a live game whose box is old reads it now (the live check) — never with a box read in the last minute;
-  // the live check reads the box for the tab alone no sooner than 45 s after the last one
+  // the live check reads the box for the tab alone no sooner than 27 s after the last one (45 s before 1.66's 40% cut — PROJ_GAP)
   { const mk = () => { const urls = [], body = u => (/\/light$/.test(u) ? { game: { ...F.game, period: 1, periodName: '1st', timeRemainingMinutes: 6 } } : /\/stats$/.test(u) ? { playerBoxScores: F.box, gameBoxScore: { teamBoxScores: F.teamBox, periods: F.periods }, stats: { injuries: [] } } : {});
       const fetch = async (url, init = {}) => { urls.push(`${(init.method || 'GET').toUpperCase()} ${url}`); const b = body(String(url)); return { status: 200, ok: true, headers: { get: k => (/content-type/i.test(k) ? 'application/json' : null) }, json: async () => b, text: async () => JSON.stringify(b) }; };
       const Q = load(['liveCheck', 'projWake', 'wrappedFetch', 'cur', 'view'], { settings: { minConf: 60, learn: false, apiKey: '', dailyBudget: 50, auto: true } }, { fetch, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 2))) });
@@ -286,12 +286,12 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 20e3);
       await Q.projWake();
       check('…with a box read 20 s ago: nothing is read (never two /stats within the minute)', urls.length === 0, urls); }
+    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 18e3);
+      await Q.liveCheck();
+      check('…the live check, the tab open, a box read 18 s ago: the score is read, not the box (the tab alone waits 27 s after a box read — 45 s before 1.66)', statsOf(urls) === 0 && urls.some(u => /\/light$/.test(u)), urls); }
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 30e3);
       await Q.liveCheck();
-      check('…the live check, the tab open, a box read 30 s ago: the score is read, not the box (the tab alone waits 45 s after a box read)', statsOf(urls) === 0 && urls.some(u => /\/light$/.test(u)), urls); }
-    { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 50e3);
-      await Q.liveCheck();
-      check('…a box read 50 s ago: the live check reads it', statsOf(urls) === 1, urls); }
+      check('…a box read 30 s ago: the live check reads it (50 s before 1.66)', statsOf(urls) === 1, urls); }
     { const { Q, urls } = mk(); await prep(Q, urls, Date.now() - 3600e3, 'team');
       await Q.projWake();
       check('…on the Team picks tab nothing is woken', urls.length === 0, urls); } }

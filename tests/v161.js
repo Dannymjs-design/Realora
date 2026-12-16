@@ -7,7 +7,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
-  .replace('BOOK_EVERY = 180000', 'BOOK_EVERY = 5000').replace('setInterval(() => { bookTick(); }, 20000);', 'setInterval(() => { bookTick(); }, 500);');
+  .replace('BOOK_EVERY = 108000', 'BOOK_EVERY = 5000').replace('setInterval(() => { bookTick(); }, 12000);', 'setInterval(() => { bookTick(); }, 500);');
 const now = Date.now(), FUL = { id: 13, key: 'FUL', name: 'Fulham' }, TOT = { id: 11, key: 'TOT', name: 'Tottenham' };
 const game = { id: 555, sport: 'soccer', season: 2026, status: 'inprogress', awayTeamId: 13, homeTeamId: 11, awayTeam: FUL, homeTeam: TOT, dateTime: new Date(now - 32 * 60000).toISOString(), period: 1, periodName: '1st', timeRemainingMinutes: 30, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, isClosed: false, gameEndDateTime: null };
 const T = (market, pick, confidence, team = 'game', counts = 'score') => ({ market, pick, confidence, team, counts, reason: 'r', against: 'a' });

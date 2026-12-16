@@ -9,7 +9,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+  .replace('}, 36000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 1500;');
 // (the live check every 4 s here, and a clock read every 1.5 s when Real's store isn't alive — so a clock read would show as /light reads
 // well beyond the live checks)
 const now = Date.now(), T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };

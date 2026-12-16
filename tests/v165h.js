@@ -10,8 +10,8 @@ const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const base = fs.readFileSync(process.env.RP_FILE || path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })"); // (RP_FILE: another copy of the script)
-const fast = base.replace('}, 60000);', '}, 2000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 1500').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000')
-  .replace('setInterval(() => { flTick(); }, 15000 + 7);', 'setInterval(() => { flTick(); }, 1500);');
+const fast = base.replace('}, 36000);', '}, 2000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 1500').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000')
+  .replace('setInterval(() => { flTick(); }, 9000 + 7);', 'setInterval(() => { flTick(); }, 1500);');
 const A = 11, H = 22, GID = 77, SEASON = 2027;
 const T = { [A]: { id: A, key: 'AWY', name: 'Away U', conference: 'X' }, [H]: { id: H, key: 'HOM', name: 'Home U', conference: 'X' } };
 const item = (gid, sc, o, v) => ({ type: 'game', gameId: gid, status: 'final', outcome: o, scoreLabel: sc, venueLabel: v, dateLabel: 'Nov 3', opponent: { id: 900 + (gid % 50) } });

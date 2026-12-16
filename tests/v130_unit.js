@@ -430,7 +430,7 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
   }
   { // two tabs: a game being read in one tab, opened in the other, is never read twice — the second shows it once it is saved
     const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
-    const ivs = [], A = mk({ st, games: { 807: mkG(807) } }), B = mk({ st, games: { 807: mkG(807) }, setInterval: (fn, ms) => (ms === 5000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
+    const ivs = [], A = mk({ st, games: { 807: mkG(807) } }), B = mk({ st, games: { 807: mkG(807) }, setInterval: (fn, ms) => (ms === 3000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
     await A.sign(); await B.sign(); A.show(807); B.show(807);
     const g = A.R.hold(/\/games\/807\/sport\/nba\/players$/);
     const pa = A.S.run(true); await until(() => g.hit);
@@ -443,7 +443,7 @@ const trayTest = async () => { // (run after the other sections: it moves the cl
   }
   { // 1.43 (a gap 1.28 left): a game another tab's BACKGROUND reader has under way — opening it here waits for that reading, never a second
     const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true, pinned: true } };
-    const ivs = [], B = mk({ st, games: { 809: mkG(809) }, setInterval: (fn, ms) => (ms === 5000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
+    const ivs = [], B = mk({ st, games: { 809: mkG(809) }, setInterval: (fn, ms) => (ms === 3000 ? (ivs.push(setInterval(fn, 15)), ivs[ivs.length - 1]) : 0) });
     await B.sign(); B.show(809);
     st.bgRead = { 'nba:809': { st: 'reading', src: 'together', at: Date.now(), by: 'another-tab' } };
     await B.S.run(false);

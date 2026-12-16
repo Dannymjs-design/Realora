@@ -10,7 +10,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+  .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 1500;');
 const clock = { running: false, at: 0, left: 0 };
 const players = [['Pascal', 'Siakam', 1, 24, 7, 3.9, 1.6], ['Tyrese', 'Haliburton', 1, 19, 4, 9.1, 2.9], ['Myles', 'Turner', 1, 15, 7.2, 1.5, 1.8], ['Andrew', 'Nembhard', 1, 11, 3.1, 4.6, 1.1], ['Obi', 'Toppin', 1, 9.5, 4.1, 1.2, 0.9],
   ['Jarrett', 'Allen', 2, 13.6, 10.2, 1.8, 0], ['Donovan', 'Mitchell', 2, 26.5, 4.5, 5.2, 3.3], ['Darius', 'Garland', 2, 20.1, 2.9, 6.8, 2.4], ['Evan', 'Mobley', 2, 18.4, 9.1, 3.2, 0.9], ['Max', 'Strus', 2, 10.2, 4, 2.6, 2.1]];

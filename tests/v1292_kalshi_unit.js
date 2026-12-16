@@ -113,9 +113,10 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
       const rows = [];
       for (const sport of ['nba', 'nhl', 'nfl']) for (const real of ['dense', 'sparse', 'reads']) for (const seed of [1, 2, 3]) {
         const old = trace(OLD, sport, real, seed), off = trace(null, sport, real, seed), silent = trace(null, sport, real, seed, { on: true }), offSeen = trace(null, sport, real, seed, { kalshiSeen: true });
-        rows.push([`${sport} ${real} ${seed}`, old.length > 100 && old.join('\n') === off.join('\n'), old.join('\n') === silent.join('\n'), old.join('\n') === offSeen.join('\n')]);
+        const ref = real === 'dense' ? off : old; // (1.66: a dense store's silence stops the clock 1.5 s after its last push — 3 s in 1.29.1 — so a dense stream is compared with the setting off; sparse and reads still with 1.29.1)
+        rows.push([`${sport} ${real} ${seed}`, old.length > 100 && off.length > 100 && (real === 'dense' || old.join('\n') === off.join('\n')), ref.join('\n') === silent.join('\n'), ref.join('\n') === offSeen.join('\n')]);
       }
-      check('the clock, every second of 10 simulated minutes (NBA, NHL, NFL; Real dense, sparse, by reads; 3 seeds each), is exactly 1.29.1\'s: with the setting off, on but Kalshi silent, and off while Kalshi\'s answers still arrive (none taken)',
+      check('the clock, every second of 10 simulated minutes (NBA, NHL, NFL; Real dense, sparse, by reads; 3 seeds each), is exactly 1.29.1\'s (a dense store: exactly the setting off\'s — 1.66 stops it sooner after a push): with the setting off, on but Kalshi silent, and off while Kalshi\'s answers still arrive (none taken)',
         rows.every(r => r[1] && r[2] && r[3]), rows.filter(r => !(r[1] && r[2] && r[3])));
     }
   }
@@ -188,7 +189,7 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     check('…each dated by Kalshi\'s own stamp (+ half its second), moved onto this computer\'s clock by the Date header (the median of the answers\' skews), never after its answer came', okAt && S.extObs.kalshi.every((x, j) => x.at <= FX.tx[firsts[j]].recv), S.extObs.kalshi.map((x, j) => x.at - FX.tx[firsts[j]].recv));
     check('…the score taken for the check only (Kalshi\'s 58-54 before Real\'s: one scoring event, allowed), Real\'s score untouched', S.cur.game.homeTeamScore === 51 && st.hist.some(x => x.h === 54) && st.ignored === 0);
     const sentOf = p => p.recv - p.took, GIVE = S.KALSHI_GIVE; // (pollAll: each request sent `took` before its answer came)
-    check('the cadence in play: the next request due 2 s after this one was SENT — not after its answer came (less a little for the once-a-second tick\'s own timing)', GIVE > 0 && GIVE <= 250 && st.next - sentOf(FX.tx[FX.tx.length - 1]) === 2000 - GIVE, st.next - sentOf(FX.tx[FX.tx.length - 1]));
+    check('the cadence in play: the next request due 1.2 s after this one was SENT (2 s before 1.66\'s 40% cut) — not after its answer came (less a little for the 600 ms tick\'s own timing)', GIVE > 0 && GIVE <= 150 && st.next - sentOf(FX.tx[FX.tx.length - 1]) === 1200 - GIVE, st.next - sentOf(FX.tx[FX.tx.length - 1]));
     // the firewall
     check('only KALSHI_FIELDS were read from Kalshi\'s answers — the lists\' tickers, team ids, last games, the made-up prices and every other key never touched (a Proxy around every answer)', bad.length === 0 && readK.size > 0, bad.slice(0, 8));
     // the timeout stop; an older answer; the clamp; the skew
@@ -198,7 +199,7 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     pollAll(S, gm, [timeout]);
     const lastS = S.extObs.kalshi[S.extObs.kalshi.length - 1];
     check('a timeout Kalshi flagged after its clock\'s last change: a stop sighting at the same value (the clock stopped there)', lastS.stop === true && lastS.left === 230 && S.extObs.kalshi.length === 14, lastS);
-    check('…the cadence in a timeout: every 6 s (from the send)', st.next - sentOf(timeout) === 6000 - GIVE, st.next - sentOf(timeout));
+    check('…the cadence in a timeout: every 3.6 s (from the send — 6 s before 1.66)', st.next - sentOf(timeout) === 3600 - GIVE, st.next - sentOf(timeout));
     { const c = S.clockNow(NOW + 5000); check('…the clock shown held there and known stopped (dimmed) while the timeout is the latest news', c && c.stopped === true && !c.running, c && { left: c.left, from: c.from, stopped: c.stopped, state: c.state }); }
     const again = mk(timeout, { last_updated_ts: ts0 + 5 }); again.recv = timeout.recv + 6000; again.took = 80;
     pollAll(S, gm, [again]);
@@ -215,10 +216,10 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     // halftime, scheduled, the final
     const half = clone(FX.halftime); half.body.live_data.details.last_updated_ts = ts0 + 20; half.recv = stale.recv + 3000; half.took = 70; // (the saved halftime answer is from earlier in the same game: stamped after the others here)
     pollAll(S, gm, [half]);
-    check('halftime (Kalshi\'s "halftime", 0:00): no clock to run — a break, asked again in 6 s (from the send)', st.brk >= 1 && st.next - sentOf(half) === 6000 - GIVE && S.extObs.kalshi.length === 15, [st.brk, st.next - sentOf(half)]);
+    check('halftime (Kalshi\'s "halftime", 0:00): no clock to run — a break, asked again in 3.6 s (from the send — 6 s before 1.66)', st.brk >= 1 && st.next - sentOf(half) === 3600 - GIVE && S.extObs.kalshi.length === 15, [st.brk, st.next - sentOf(half)]);
     const sch = mk(t0, { status: 'scheduled', last_updated_ts: ts0 + 200 }); sch.recv = half.recv + 7000; sch.took = 70;
     pollAll(S, gm, [sch]);
-    check('Kalshi still has it scheduled while Real has it under way: asked every 15 s (from the send)', st.next - sentOf(sch) === 15000 - GIVE, st.next - sentOf(sch));
+    check('Kalshi still has it scheduled while Real has it under way: asked every 9 s (from the send — 15 s before 1.66)', st.next - sentOf(sch) === 9000 - GIVE, st.next - sentOf(sch));
     const fin = mk(t0, { status: 'closed', last_updated_ts: ts0 + 300 }); fin.recv = sch.recv + 16000; fin.took = 70;
     pollAll(S, gm, [fin]);
     const nFin = gm.kalshi.length; tick(S, 30);
@@ -297,7 +298,7 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     };
     const S = load(NAMES, on({}), { gm }); setGame(S, wg());
     let k = 0;
-    for (let t = T0; t < T0 + 200000; t += 1000, k++) {
+    for (let t = T0; t < T0 + 200000; t += 600, k++) { // (1.66: the tick every 600 ms — once a second before)
       const at = t + jit[k % jit.length];
       for (let it; (it = pend.find(x => !x.done && x.due <= at));) { NOW = it.due; reply(it); }
       NOW = at; S.extTick(NOW, () => true);
@@ -305,9 +306,9 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     const gaps = {}, slowGaps = []; for (let i = 1; i < sends.length; i++) { const g = sends[i].at - sends[i - 1].at; if (sends[i - 1].slow) slowGaps.push(g); else (gaps[sends[i - 1].phase] = gaps[sends[i - 1].phase] || []).push(g); }
     const within = (a, lo, hi) => a && a.length >= 3 && a.every(x => x >= lo && x <= hi);
     const exact = !jit.some(Boolean);
-    check(`the cadence measured between the requests (answers taking 250 ms, the tick ${name}): every 2 s in play — never the tick after next`, exact ? within(gaps.play, 2000, 2000) : within(gaps.play, 2000 - S.KALSHI_GIVE, 2200) && gaps.play.some(x => x !== 2000), gaps.play);
-    check('…every 6 s in a timeout Kalshi flagged and in a break (halftime)', exact ? within(gaps.timeout, 6000, 6000) && within(gaps.break, 6000, 6000) : within(gaps.timeout, 6000 - S.KALSHI_GIVE, 6200) && within(gaps.break, 6000 - S.KALSHI_GIVE, 6200), [gaps.timeout, gaps.break]);
-    check('…every 15 s while Kalshi still has it scheduled', exact ? within(gaps.pre, 15000, 15000) : within(gaps.pre, 15000 - S.KALSHI_GIVE, 15200), gaps.pre);
+    check(`the cadence measured between the requests (answers taking 250 ms, the tick ${name}): every 1.2 s in play (2 s before 1.66) — never the tick after next`, exact ? within(gaps.play, 1200, 1200) : within(gaps.play, 1200 - S.KALSHI_GIVE, 1400) && gaps.play.some(x => x !== 1200), gaps.play);
+    check('…every 3.6 s in a timeout Kalshi flagged and in a break (halftime) — 6 s before 1.66', exact ? within(gaps.timeout, 3600, 3600) && within(gaps.break, 3600, 3600) : within(gaps.timeout, 3600 - S.KALSHI_GIVE, 3800) && within(gaps.break, 3600 - S.KALSHI_GIVE, 3800), [gaps.timeout, gaps.break]);
+    check('…every 9 s while Kalshi still has it scheduled (15 s before 1.66)', exact ? within(gaps.pre, 9000, 9000) : within(gaps.pre, 9000 - S.KALSHI_GIVE, 9200), gaps.pre);
     check('…and never two at once: every request sent after the one before was answered — the two answers that took 2.5 s (longer than the 2 s cadence) each waited for, the next request at the first tick after it came', twice === 0 && sends.length > 30 && slowGaps.length === 2 && slowGaps.every(x => x >= 2500 && x <= 3100), [twice, sends.length, slowGaps]);
   }
 
