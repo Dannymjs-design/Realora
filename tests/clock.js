@@ -9,7 +9,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 15000;', 'const CLOCK_READ_MS = 1500;');
+  .replace('}, 36000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })").replace('const CLOCK_READ_MS = 9000;', 'const CLOCK_READ_MS = 1500;');
 // (the live check every 4 s here, and a clock read every 1.5 s when Real's store isn't alive — so a clock read would show as /light reads
 // well beyond the live checks)
 const now = Date.now(), T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
@@ -24,7 +24,9 @@ const store0 = { settings: { apiKey: 'sk-ant-test', model: 'claude-sonnet-5-5', 
 const page = `<!doctype html><html><head><title>Pacers vs Cavaliers Live Score | Real Sports App</title></head><body style="background:#000;color:#ddd"><h1>Game</h1><script>
 self.webpackChunkreal = self.webpackChunkreal || [];
 var nodeFetch = (function () { var r = self; var t = r.fetch; return t; })();
-var map = {}; var GameStore = { map: map, AddGames: function (o) { o.games.forEach(function (g) { var k = g.sport + '_' + g.id; map[k] = Object.assign(map[k] || {}, g); }); }, GetGame: function (o) { return map[o.sport + '_' + o.gameId] || null; } };
+// (1.66 (c) review: a class, as Real's module ('class GameStore') — its methods on the prototype, which the panel's wrap hears; an own
+//  method is left to the 300 ms look)
+var map = {}; function GameStoreC() { this.map = map; } GameStoreC.prototype.AddGames = function (o) { o.games.forEach(function (g) { var k = g.sport + '_' + g.id; map[k] = Object.assign(map[k] || {}, g); }); }; GameStoreC.prototype.GetGame = function (o) { return map[o.sport + '_' + o.gameId] || null; }; var GameStore = new GameStoreC();
 var req = function (id) { return String(id) === '46367' ? { Z: GameStore } : {}; }; req.m = { 101: function () {}, 46367: function () { /* class GameStore { AddGames GetGame } */ } };
 self.webpackChunkreal.push = function (d) { if (d && typeof d[2] === 'function') d[2](req); return Array.prototype.push.call(this, d); };
 GameStore.AddGames({ games: [${JSON.stringify(game0)}] });

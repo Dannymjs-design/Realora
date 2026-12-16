@@ -1,6 +1,6 @@
 const puppeteer=require('puppeteer');
 const fs=require('fs');
-const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace('}, 60000);','}, 2500);').replace('Date.now() - lastLiveCheck < 115000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
+const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace('}, 36000);','}, 2500);').replace('Date.now() - lastLiveCheck < 69000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
 // the soccer reading from your report: Fiorentina @ Udinese, made at minute 6, 0-0
 const half={summary:'Tight, low-event match expected.',winner:{team:'Udinese',win_probability:40,projected_score:'FIO 1 - UDI 1'},projected_points:{away:1.2,home:1.1},
   team_picks:[{market:'Total Goals (live line)',pick:'Under 2.5',confidence:70,reason:'r'},

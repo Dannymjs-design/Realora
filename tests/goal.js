@@ -11,8 +11,8 @@ const puppeteer = require('puppeteer');
 const fs = require('fs');
 const raw = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 // second copy: the live check left at once a minute, so only coming back to the tab can bring the score up to date
-const slowScript = raw.replace('Date.now() - lastLiveCheck > 20000', 'Date.now() - lastLiveCheck > 1000');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace('}, 60000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+const slowScript = raw.replace('Date.now() - lastLiveCheck > 12000', 'Date.now() - lastLiveCheck > 1000');
+const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace('}, 36000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const T = { 13: { id: 13, key: 'ATA', name: 'Atalanta' }, 11: { id: 11, key: 'LEC', name: 'Lecce' } };
 const tp = (market, pick, confidence, team, counts, projection, more = {}) => ({ market, pick, confidence, team, counts, projection, alt_pick: '', alt_confidence: 0, reason: 'r', against: 'an early goal', still_open: true, rechecked: false, ...more });
 // what Claude answered before kick-off: a tight, low-scoring game (2.5 goals), with every main pick leaning on that

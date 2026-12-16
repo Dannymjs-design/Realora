@@ -10,7 +10,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+  .replace('}, 36000);', '}, 4000);').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), T = { 1: { id: 1, key: 'UTAH', name: 'Mammoth' }, 2: { id: 2, key: 'VGK', name: 'Golden Knights' } };
 const start = new Date(now - 50 * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
 const game0 = { id: 77, sport: 'nhl', season: 2026, status: 'inprogress', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: start, period: 2, periodName: '2nd', timeRemainingMinutes: 12, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 2 };

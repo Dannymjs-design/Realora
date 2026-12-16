@@ -189,7 +189,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
       reads.length = 0; off += 11 * 60000; S.cur.game = { ...game, status: 'inprogress', period: 1, timeRemainingMinutes: 10, timeRemainingSeconds: 0 }; await S.lnTick();
       check('once the game is on, Real isn\'t asked any more', reads.length === 0, reads);
     } finally { Date.now = realNow; }
-    check('the check has its own half-minute interval (the chat\'s and the results notice\'s are as they were), and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 15000\);/.test(SRC) && /setInterval\(newsTick, 4000\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
+    check('the check has its own interval — 18 s, half a minute before 1.66\'s 40% cut (the chat\'s and the results notice\'s its own, cut the same way), and a pre-game reading keeps what it saw', /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 18000 \+ 11\);/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 9000\);/.test(SRC) && /setInterval\(newsTick, 2400\);/.test(SRC) && /out\.news0 = n0/.test(SRC));
     check('⚙ has both switches, on by default and kept by an older tab', /data-set="lateNews"/.test(SRC) && /data-set="newsAuto"/.test(SRC) && /lateNews: true, newsAuto: true/.test(SRC) && /'lateNews', 'newsAuto'[,\]]/.test(SRC));
   }
   // ── §4 the scorecard over time ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -408,7 +408,7 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     const rh = strip(S.mbRecHtml());
     check('📈: your own record beside everything the panel showed, what they said, the last ones', /YOUR BETS the lines you marked ★ 1-1-1 \(50%\)/.test(rh) && /They said 75% on average when you took them\. Everything the panel showed: 60-40 \(60%\)\./.test(rh) && /SOCCER 1-1/.test(rh) && /✗ Total Goals: Over 2\.5 · 74%/.test(rh) && !odd(rh), rh);
     check('a mark is a note in this browser: no stake, no price — and the module makes no request', (() => { const a = SRC.indexOf('const MB_DAYS'), b = SRC.indexOf('// ---- the second panel'); const body = SRC.slice(a, b); return a > 0 && b > a && !/GM_xmlhttpRequest|fetch\(|realGet|askClaude|edgeSend|odds|price\b|stake\b/i.test(body.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '').replace(/as the Live board prices it/g, '')); })());
-    check('results coming in settle your bets too, and the half-minute turn marks the game on screen', /mbResolve\(sport, id, P\)/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC));
+    check('results coming in settle your bets too, and the late news\'s turn (18 s since 1.66) marks the game on screen', /mbResolve\(sport, id, P\)/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 18000 \+ 11\);/.test(SRC));
   }
   // ── §9 desktop alerts ─────────────────────────────────────────────────────────────────────────────────────────────────────
   { const sent = []; global.GM_notification = o => { sent.push(o); };

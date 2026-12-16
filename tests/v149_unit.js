@@ -50,15 +50,15 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
       check('…its clock written inside other words ("Q2 8:10") taken too', R.st.phase === 'poll' && R.taken >= 3, [R.st.phase, R.taken]); }
     { const R = run(left => ({ status: 'mid_drive', period: 2, period_type: 'quarter', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 30);
       check('a status word it doesn\'t know, on an answer Kalshi\'s widget calls live, with a clock and a period it reads: play on — taken', R.st.phase === 'poll' && R.taken >= 3, [R.st.phase, R.taken]); }
-    { const R = run(left => ({ status: 'mid_drive', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 220);
-      check('…without the widget\'s word: let go after 30, the 🔧 line saying what it couldn\'t read in the panel\'s own words — "a status word it doesn\'t know ×30"', R.st.phase === 'none' && /couldn't read: a status word it doesn't know ×30/.test(R.rep), R.rep);
+    { const R = run(left => ({ status: 'mid_drive', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 320);
+      check('…without the widget\'s word: let go after 50 (30 before 1.66 (c)), the 🔧 line saying what it couldn\'t read in the panel\'s own words — "a status word it doesn\'t know ×50"', R.st.phase === 'none' && /couldn't read: a status word it doesn't know ×50/.test(R.rep), R.rep);
       check('…never Kalshi\'s own word, clock or score in the report or the problem log', !/mid_drive|\b7:\d\d\b|\b8:(0\d|10)\b|txodds|f1c7/.test(R.rep + R.log), R.rep); }
-    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7 }), 220);
-      check('in play with no time at all: "in play with no time ×30"', R.st.phase === 'none' && /couldn't read: in play with no time ×30/.test(R.rep), R.rep); }
-    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '8 min 10 sec', away_points: 10, home_points: 7 }), 220);
-      check('in play with a time it can\'t read: "in play with a time it can\'t read ×30" (the time itself never shown)', R.st.phase === 'none' && /couldn't read: in play with a time it can't read ×30/.test(R.rep) && !/8 min/.test(R.rep + R.log), R.rep); }
-    { const R = run(left => ({ status: 'inprogress', period: 2, period_type: 'drive', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 220);
-      check('a period it can\'t map: "a period it can\'t map ×30"', R.st.phase === 'none' && /couldn't read: a period it can't map ×30/.test(R.rep), R.rep); }
+    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7 }), 320);
+      check('in play with no time at all: "in play with no time ×50"', R.st.phase === 'none' && /couldn't read: in play with no time ×50/.test(R.rep), R.rep); }
+    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '8 min 10 sec', away_points: 10, home_points: 7 }), 320);
+      check('in play with a time it can\'t read: "in play with a time it can\'t read ×50" (the time itself never shown)', R.st.phase === 'none' && /couldn't read: in play with a time it can't read ×50/.test(R.rep) && !/8 min/.test(R.rep + R.log), R.rep); }
+    { const R = run(left => ({ status: 'inprogress', period: 2, period_type: 'drive', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 320);
+      check('a period it can\'t map: "a period it can\'t map ×50"', R.st.phase === 'none' && /couldn't read: a period it can't map ×50/.test(R.rep), R.rep); }
     { const R = run(left => ({ status: 'halftime', period: 2, period_type: 'quarter', period_remaining_time: '0:00', away_points: 10, home_points: 7 }), 220);
       check('a break word (halftime) is never counted as unread: asked on, nothing on the line', R.st.phase === 'poll' && !R.st.ur, [R.st.phase, R.st.ur]); }
     Date.now = realNow;
@@ -149,7 +149,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
     let loop = null, fetches = 0;
     const NAMES = ['glRows', 'glEntry', 'glUpdate', 'glSeed', 'glRead', 'glHeadHtml', 'glRowHtml', 'glDraw', 'glAct', 'glInput', 'browseTo', 'savePred', 'gradeNews', 'cur', 'view', 'BGQ', 'mount', 'render', 'onClick', '~ui', '~browse', 'run', 'activate', 'GL_KEY'];
     const st = store();
-    const S = load(NAMES, st, { doc: doc(), location: loc, fetch: async () => { fetches++; throw new Error('no-headers'); }, setTimeout: quick, setInterval: (fn, ms) => { if (ms === 400) loop = fn; return 0; } });
+    const S = load(NAMES, st, { doc: doc(), location: loc, fetch: async () => { fetches++; throw new Error('no-headers'); }, setTimeout: quick, setInterval: (fn, ms) => { if (ms === 240) loop = fn; return 0; } });
     S.glSeed(); await new Promise(r => setTimeout(r, 120));
     const ix = st.gamesIdx;
     check('seeded once from the saved readings: the last 10 days (BOS @ DAL, LAL @ DEN, TOR @ BOS, FUL @ TOT) — never NYK @ MIA (30 days ago)', !!ix && ix.seeded === 1 && ['nba:501', 'nba:502', 'nhl:503', 'soccer:504'].every(k => ix.g[k]) && !ix.g['nba:505'], ix && Object.keys(ix.g));
@@ -241,17 +241,17 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
       const S = load(['extTick', 'extState', 'extObs', 'cur', 'view'], { settings: { kalshiClock: true } }, { gm });
       const g = { id: 901, sport, status: 'inprogress', period: 2, periodName: '2nd', timeRemainingMinutes: 8, timeRemainingSeconds: 12, awayTeamScore: 10, homeTeamScore: 7, dateTime: START, awayTeam: { key: 'HBR', name: 'Gulls' }, homeTeam: { key: 'PNC', name: 'Rams' } };
       Object.assign(S.cur, { key: `${sport}:901`, sport, watch: { id: 901, sport }, gameId: 901, game: g, gameAt: NOW, data: { sport, label: 'game', names: { a: ['HBR', 'Gulls', 'Harborview', 'Harborview Gulls'], h: ['PNC', 'Rams', 'Pinecrest', 'Pinecrest Rams'] } } }); S.view.open = true;
-      for (let i = 0; i < 120; i++) { S.extTick(NOW, () => true); NOW += 1000; }
+      for (let i = 0; i < 200; i++) { S.extTick(NOW, () => true); NOW += 600; } // (1.66: the tick every 600 ms)
       const st = S.extState.get(`${sport}:901`).srcs.kalshi, gaps = times.slice(1).map((x, i) => (x - times[i]) / 1000);
       return { gap: gaps[gaps.length - 1], brk: st.brk, ur: st.ur || null, taken: (S.extObs.kalshi || []).filter(x => x.key === `${sport}:901`).length };
     };
     for (const c of [['nfl', 'football_game', 'quarter', 'TV Timeout', '8:10', 2], ['nfl', 'football_game', 'quarter', 'Official Review', '8:10', 2], ['nfl', 'football_game', 'quarter', 'Two-Minute Warning', '2:00', 2],
       ['nfl', 'football_game', 'quarter', 'review_pending', '8:10', 2], ['nhl', 'hockey_match', 'period', '2nd Intermission', '20:00', 3], ['nba', 'basketball_game', 'quarter', 'Team Timeout', '8:10', 2], ['ncaam', 'basketball_game', 'half', 'Media Timeout', '8:10', 2]]) {
       const r = run(...c);
-      check(`review: ${c[0]} "${c[3]}" with the widget live — a break: asked 6 s apart, no sighting, nothing counted unread`, r.gap === 6 && r.brk > 0 && r.taken === 0 && !r.ur, r);
+      check(`review: ${c[0]} "${c[3]}" with the widget live — a break: asked 3.6 s apart (6 s before 1.66), no sighting, nothing counted unread`, r.gap === 3.6 && r.brk > 0 && r.taken === 0 && !r.ur, r);
     }
     const ctl = run('nfl', 'football_game', 'quarter', 'In Progress', '8:10', 2);
-    check('review: …while "In Progress" is still play (2 s, a sighting)', ctl.gap === 2 && ctl.taken > 0, ctl);
+    check('review: …while "In Progress" is still play (1.2 s — 2 s before 1.66 —, a sighting)', ctl.gap === 1.2 && ctl.taken > 0, ctl);
     Date.now = realNow;
   }
   {
@@ -301,7 +301,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
       let loop = null; const gets = [], pending = [];
       const fetch = async url => { const p = new URL(url).pathname; gets.push(p); const m = /^\/games\/(\d+)\/sport\/([a-z]+)\/light$/.exec(p); return { status: 200, ok: true, headers: { get: () => null }, json: async () => (m ? { game: game(+m[1]) } : {}) }; };
       const S = load(['browseTo', 'BGQ', 'cur', 'view', 'fgRuns', 'onClick', 'liveCheck', 'wrappedFetch', '~ui'], st, { doc, location: { pathname: '/AbCdEfGh12' }, fetch, win: XHR,
-        setTimeout: T || ((fn, ms) => { if (ms === 2500) { pending.push(fn); return 1; } return ms >= 2000 ? 0 : setTimeout(fn, Math.min(ms, 3)); }), setInterval: (fn, ms) => { if (ms === 400) loop = fn; return 0; } });
+        setTimeout: T || ((fn, ms) => { if (ms === 2500) { pending.push(fn); return 1; } return ms >= 2000 ? 0 : setTimeout(fn, Math.min(ms, 3)); }), setInterval: (fn, ms) => { if (ms === 240) loop = fn; return 0; } });
       return { S, gets, pending, start: async () => { await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); loop(); await tick(30); } };
     };
     { // gathering: tapped from the list, then moved on within the 2.5 s — never stopped, still the background's
