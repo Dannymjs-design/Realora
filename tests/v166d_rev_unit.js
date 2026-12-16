@@ -223,4 +223,9 @@ for (const [what, mk, sp, gid, raw] of [
   const v2 = lift(S, RB, S.cur.game);
   T('…a word said after it opens it, with the earlier one (2 people within 45 s)', () => [v2 && near(v2.h, 0.75), v2]);
 }
+// (integration of 1.66.0: the merge of (c) dropped the LIVE line's chat rows — the LIVE line draws csLiveHtml beside nhlLiveHtml)
+{
+  const line = SRC.split('\n').find(l => /const liveNow = g0 && isLive\(g0\)/.test(l)) || '';
+  T('the LIVE line draws the chat\'s rows (csLiveHtml) beside the NHL\'s (integration)', () => [/\$\{csLiveHtml\([^}]*\}\$\{nhlLiveHtml\(/.test(line), line.length]);
+}
 done();

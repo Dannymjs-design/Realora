@@ -22188,7 +22188,7 @@ Answer with the JSON object described by the response format.`;
     const drawn = view.tab === 'props' && !view.settings && !view.record && !view.diag && !view.board && !view.pick && !view.multi && !view.slip && !String(view.find || '').trim();
     return (drawn && watchLoad(sp, g.id).list.some(w => w.isProp && !w.done)) || chatHooks.some(f => { try { return !!f(); } catch { return false; } });
   }
-  /** One GET of the game's comments, a minute apart at most (gentle with Real: through the read pool, GET only) — 1.66.0 (d): every
+  /** One GET of the game's comments, CHAT_POLL_MS (36 s) apart at most (gentle with Real: through the read pool, GET only) — 1.66.0 (d): every
    *  CS_POLL_MS (12 s) while the game on screen is in play with a reading, the panel open and the tab in front (csWanted). Comments are
    *  merged into what this tab has (chatMerge); those never seen before go to the situations' reader (csFeed). */
   async function chatPoll() {
@@ -27369,7 +27369,7 @@ Answer with the JSON object described by the response format.`;
    * the Polls tab" and "The crowd's split moving on the Polls tab"). Real's spread poll ("TEX by 50.5", kept on the reading — rpollsOf's sd,
    * a poll posted before the game only) priced by the tracker's own spread maths as a spread card is (ladSt) — no price of Real's; and
    * Real's polls read again (/polls/{id}, GET) only while the Polls tab shows the game on screen, the panel open, the tab in front, one poll
-   * a turn (15 s) and each at most once a minute — the chat's cadence (CHAT_POLL_MS) —, through the same pool, until Real says it is locked
+   * a turn (9 s) and each at most every 36 s — the chat's cadence (CHAT_POLL_MS) —, through the same pool, until Real says it is locked
    * (its locksAt), a poll posted before the game never after the game's start. What is read again is kept in this tab only (rpLive: the
    * options' names and votes, as rpollsOf keeps them — never an odds, moneyline or multiplier) and never stored, never sent to Claude, the
    * review, the learners or Edge. */
@@ -27415,7 +27415,7 @@ Answer with the JSON object described by the response format.`;
       if (k < 0) { let best = -1; P.o.forEach((o, i) => { const y = nowOf(o); if (y && (best < 0 || +y.n > +nowOf(P.o[best]).n)) best = i; }); k = best; }
       const o = P.o[k], y = o ? nowOf(o) : null; if (!y) return '';
       const a = Math.round((100 * (+o.n || 0)) / t0), b = Math.round((100 * (+y.n || 0)) / t1), fmt = n => Number(n || 0).toLocaleString('en-US'), more = t1 - t0;
-      return `<div class="dim small" title="Real's poll read again while this tab shows it — once a minute at most, until Real locks it; kept in this tab only, never sent to Claude">Real's crowd now: ${esc(o.l)} ${a}% → <b>${b}%</b> since the reading · ${fmt(t1)} vote${t1 === 1 ? '' : 's'}${more > 0 ? ` (+${fmt(more)})` : more === 0 ? ' · no new votes' : ''}</div>`;
+      return `<div class="dim small" title="Real's poll read again while this tab shows it — every 36 s at most, until Real locks it; kept in this tab only, never sent to Claude">Real's crowd now: ${esc(o.l)} ${a}% → <b>${b}%</b> since the reading · ${fmt(t1)} vote${t1 === 1 ? '' : 's'}${more > 0 ? ` (+${fmt(more)})` : more === 0 ? ' · no new votes' : ''}</div>`;
     } catch { return ''; }
   }
   /** "Real's poll: TEX by 50.5 — 48% now" — Real's spread poll as a spread card would be priced now (the tracker's own maths, ladSt); at the
@@ -27717,7 +27717,7 @@ Answer with the JSON object described by the response format.`;
     const pauseNow = (pausedFor() > 0 && (lateSeen || readerRefused()) ? `<div class="warn"><b>Can't read Real on this tab</b> — ${esc(readerRefused() ? READER_NO_TXT : lateTxt('read the game'))}${cur.gameAt ? ` The score below is from ${esc(ago(cur.gameAt))}.` : ''}</div>`
       : pausedFor() > 0 ? `<div class="warn"><b>Live lines paused since ${esc(new Date(cur.gameAt || signedOutAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</b> — Real hasn't renewed this page's sign-in, so the panel can't read the game: the score and lines below are from ${esc(ago(cur.gameAt || signedOutAt))}. <span class="after">They catch up by themselves the moment Real's page loads anything — clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it.</span></div>`
         : g0 && isLive(g0) && staleFor() > 0 ? `<div class="warn note">The live score below is from ${esc(ago(cur.gameAt))} — Real hasn't answered since (the panel keeps asking every 36 s).</div>` : '');
-    const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${stopHtml()}${period ? `<span class="per"><span class="sep"> · </span>${esc(perName)}${showClk ? (sp0 === 'tennis' ? ` · ${esc(clk0)}` /* (1.63.3: the set's games — no clock for tickLive to run) */ : ` · <span class="gclk">${esc(clk0)}</span>`) : ''}</span>` : ''}${nhlLiveHtml((cur.preds && latestRec(cur.preds)) || r)}</div>`
+    const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${stopHtml()}${period ? `<span class="per"><span class="sep"> · </span>${esc(perName)}${showClk ? (sp0 === 'tennis' ? ` · ${esc(clk0)}` /* (1.63.3: the set's games — no clock for tickLive to run) */ : ` · <span class="gclk">${esc(clk0)}</span>`) : ''}</span>` : ''}${csLiveHtml((cur.preds && latestRec(cur.preds)) || r)}${nhlLiveHtml((cur.preds && latestRec(cur.preds)) || r)}</div>`
       + floorHeadHtml(g0) // (1.65.0 b: "LSU: all five starters on the bench since 3:38 of the 4th")
       + pauseNow
       + (moved && FOLLOW_SPORTS.has(cur.sport || r.sport) ? `<div class="warn note">The score has moved since this reading was made (${+was.away || 0}-${+was.home || 0} then) — its picks and grades are as read then; the line under each says how it's going.</div>` : '') : pauseNow;
