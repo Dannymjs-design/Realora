@@ -16866,7 +16866,7 @@ Answer with the JSON object described by the response format.`;
   const floorNow = g => { if (!g || !HOOPS.has(cur.sport) || !isLive(g) || playedOut(g) || !(Date.now() - (+cur.boxAt || 0) < BOX_OLD)) return null; const F = floorOf(cur.liveBox); return F && [g.awayTeamId, g.homeTeamId].every(t => t != null && [...F.sides.keys()].some(k => String(k) === String(t))) ? F : null; };
   /** "Q4 7:40" — a game time played (seconds) on Real's clock; '' past regulation. */
   const gtClock = (E, sport) => { const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], per = benchPer(E, sport); if (!per) return ''; const left = Math.max(0, Math.round(per * pm * 60 - E)); return `${P === 4 ? 'Q' : 'H'}${per} ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; };
-  /** (idea 3) A starter's prop card in garbage time: "TEX's bench has played 14 of the 4th's 18 min" — his side's bench's minutes on the
+  /** (idea 3) A starter's prop card in garbage time: "TEX's bench: 14 of 18 player-minutes in the 4th" — his side's bench's minutes on the
    *  floor of the side's in the period so far (five at a time), from this tab's boxes of the game; '' otherwise. */
   function benchNoteHtml(t, rec) {
     try {
@@ -16876,8 +16876,8 @@ Answer with the JSON object described by the response format.`;
       const st = floorStarters(F, me.tid); if (!st || !st.has(id)) return '';
       const B = benchIn(F, me.tid, sport); if (!B) return '';
       const key = floorKey(F, me.tid) || 'His side', P = REG_PERIODS[sport], ord = ['', '1st', '2nd', '3rd', '4th'][B.per] || `${B.per}th`, part = P === 4 ? ord : partWord(ord, sport);
-      const m = v => Math.round(v / 60), w = B.whole ? `the ${part}'s ${m(B.t)} min` : `${key}'s ${m(B.t)} min since ${floorWhen(B.E0, sport)}`;
-      return `<div class="dim small" title="Minutes on the floor, five at a time: ${esc(key)}'s bench against all of ${esc(key)}'s${B.whole ? ` in the ${esc(part)} so far` : ''} — from Real's box. Display only: no chance reads it.">${esc(`${key}'s bench has played ${m(B.b)} of ${w}`)}</div>`;
+      const m = v => Math.round(v / 60);
+      return `<div class="dim small" title="Minutes on the floor, five at a time: ${esc(key)}'s bench against all of ${esc(key)}'s${B.whole ? ` in the ${esc(part)} so far` : ''} — from Real's box. Display only: no chance reads it.">${esc(`${key}'s bench: ${m(B.b)} of ${m(B.t)} player-minutes ${B.whole ? `in the ${part}` : `since ${floorWhen(B.E0, sport)}`}`)}</div>`;
     } catch { return ''; }
   }
   /** (idea 4) When the current stretch of garbage time began (floorRout's rule): Real's frames — the first minute of the stretch — where they
@@ -16891,7 +16891,9 @@ Answer with the JSON object described by the response format.`;
     if (Array.isArray(F) && F.length && F[F.length - 1].x * REG >= T - 1.5) {
       const rule = (M, r) => r <= REG / 2 + 1e-9 && (M >= 25 || (M >= 20 && r <= 12) || (M >= 16 && r <= 5));
       let st = null; for (const f of F) { if (f.x * REG > T + 1e-6) break; if (rule(Math.abs(f.h - f.a), REG * (1 - f.x))) { if (!st) st = f; } else st = null; }
-      if (st && st.x * REG < m.T) return { T: st.x * REG, a: st.a, h: st.h };
+      // a stretch the frames start before this tab saw it, or a new stretch after the old one ended unseen (the lead fell back and rose
+      //  again between two looks): the frames' own start replaces the one kept
+      if (st && (st.x * REG < m.T || st.x * REG > m.T + 1.5)) { m = { T: st.x * REG, a: st.a, h: st.h }; gtMem.set(k, m); }
     }
     return m;
   }

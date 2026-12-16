@@ -257,7 +257,7 @@ const NS = { a: ['SAS', 'Spurs', 'San Antonio Spurs'], h: ['CLE', 'Cavaliers', '
     T('…the briefing\'s REAL POLLS as before: "Total points 227.5: Under 21% | Over 79% (3000 votes)" (guard)', () => [/# REAL POLLS \(crowd votes\)/.test(b1) && /Total points 227\.5: Under 21% \| Over 79% \(3000 votes\)/.test(b1), (b1.match(/REAL POLLS[^#]{0,200}/) || [''])[0]]);
     // (1.66.0 a: the spread poll's own words now carry Real's spread, as the total's carry its line — "(SAS by 5.5)" in REAL POLLS, the
     //  briefing only; the rest of what the reading keeps of the polls still never goes)
-    T('…nothing new sent to Claude: the spread only in REAL POLLS\' words (1.66.0 a), no rpolls (guard)', () => [bodies.length >= 2 && !bodies.some(b => /rpolls/.test(b)) && bodies.every(b => (b.match(/SAS by 5\.5/g) || []).length <= 1) && /Pick the team to cover the spread \(SAS by 5\.5\):/.test(b1), bodies.length]);
+    T('…nothing new sent to Claude: the spread only in REAL POLLS\' words (1.66.0 a), no rpolls (guard)', () => [bodies.length >= 2 && !bodies.some(b => /rpolls/.test(b)) && bodies.every(b => (b.match(/SAS by 5\.5/g) || []).length === (b === b1 ? 1 : 0)) && /Pick the team to cover the spread \(SAS by 5\.5\):/.test(b1), bodies.length]);
   } catch (e) { check('a reading made with Real\'s polls (the run)', false, `threw: ${e && e.stack}`); }
   done();
   process.exit(process.exitCode || 0);

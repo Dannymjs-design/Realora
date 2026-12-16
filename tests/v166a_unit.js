@@ -178,9 +178,9 @@ const FR_NOW = [[0, 0, 0], [10, 8, 25], [20, 18, 40], [30, 25, 70], [31, 25, 73]
   onScreen(S, g, BOX_Q4, rec0()); S.floorOf(BOX_Q4); // (the box at the break before the 4th — none on the floor, its minutes kept)
   onScreen(S, g, BOX_NOW, rec0()); S.floorOf(BOX_NOW);
   let b = ''; try { b = txt(S.benchNoteHtml(PP('Kay Starr', 'Points', 'under', 14.5), rec0())); } catch (e) { b = `threw ${e.message}`; }
-  T('6. a starter\'s card in a rout: "HOM\'s bench has played 10 of the 4th\'s 20 min"', () => [b === "HOM's bench has played 10 of the 4th's 20 min", b]);
+  T('6. a starter\'s card in a rout: "HOM\'s bench: 10 of 20 player-minutes in the 4th"', () => [b === "HOM's bench: 10 of 20 player-minutes in the 4th", b]);
   let h = ''; try { h = txt(S.trackHtml(PP('Kay Starr', 'Points', 'under', 14.5), true, rec0(), { p: 0.9, txt: 'has 6, must stay under 14.5', done: null })); } catch (e) { h = `threw ${e.message}`; }
-  T('…on the card\'s live line', () => [/HOM's bench has played 10 of the 4th's 20 min/.test(h), h]);
+  T('…on the card\'s live line', () => [/HOM's bench: 10 of 20 player-minutes in the 4th/.test(h), h]);
   T('…not on a bench player\'s card (guard)', () => [txt(S.benchNoteHtml(PP('Di Vale', 'Points', 'over', 4.5), rec0())) === '', null]);
   const S2 = live(['benchNoteHtml']); onScreen(S2, g, BOX_NOW, rec0()); S2.floorOf(BOX_NOW);
   T('…none when this tab saw too little of the 4th (no box from its start) (guard)', () => [txt(S2.benchNoteHtml(PP('Kay Starr', 'Points', 'under', 14.5), rec0())) === '', null]);
