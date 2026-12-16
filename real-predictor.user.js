@@ -2982,6 +2982,10 @@
       let m = 0; for (let k = 1; k < pts.length; k++) { const mid = (pts[k - 1] + pts[k]) / 2; m += (pts[k] - pts[k - 1]) * Math.min(1, ...R.filter(x => mid > x[0]).map(x => x[1])); }
       return m;
     };
+    // (1.65.0 b) Real's box on who is on the floor now (floorOf): each row says it, and the leading side's starter on the bench in garbage time
+    //  deep enough to be done (floorDone) keeps FLOOR_SAT of his share — so a Refresh never picks a 4th-quarter Over for a starter who has sat down
+    let F = null; try { F = floorOf(box); } catch { F = null; }
+    const fR = F ? floorRout(game, sport) : null, fBrk = !!F && !(periodLeft(game, sport) > 0);
     const out = {};
     d.key.forEach((p, i) => {
       if (p.teamId == null || (out[p.teamId] ||= []).length >= 8) return;
@@ -2993,6 +2997,7 @@
       const ld = minLoad(d, i, { sport }); if (!(ld.n >= 3) || !Number.isFinite(ld.usual)) return;
       const usual = ld.usual, s = Math.min(0.95, usual / REG), pf = firstNum(mm.pf) || 0, why = [], starter = st || usual >= 28;
       let rem;
+      const fp = F ? F.pl.get(String(pidOf(b))) : null, fpOk = !!fp && Number.isFinite(fp.S), flT = !fpOk ? '' : fp.on ? (fBrk ? '' : ', on the floor now') : (bm => `, on the bench${bm >= 1 ? ` ${Math.round(bm)} min` : ''}`)(floorBench(F, pidOf(b))); // (1.65.0 b)
       const gone = goneFor(b, sport), hurt = inj.find(x => (x.player?.id != null && x.player.id === p.id) || (pname(x.player) && pname(x.player) === pname(p)));
       if (gone) { rem = 0; why.push(gone); }
       else if (hurt && !/returned|back/i.test(`${hurt.status || ''} ${hurt.boxScoreLabel || ''}`)) {
@@ -3009,17 +3014,19 @@
           if (starter) { rem *= 1 - bl * (1 - full); why.push(own != null && full >= 0.8 ? herWords(`a blowout — but he plays on in his own, ${ld.blowN} on file`, sport) : garbage ? 'garbage time: the starters sit' : "blowout watch: starters' minutes trimmed"); }
           else if (usual < 20) { rem = Math.min(rem * (1 + 0.6 * bl), Math.max(rem, 0.8 * r)); if (garbage) why.push('garbage time: the bench plays'); }
         }
+        if (floorDone(fR, p.teamId) && starter && fpOk && !fp.on) { rem = Math.min(rem, s * r * FLOOR_SAT); const w0 = why.indexOf('garbage time: the starters sit'); if (w0 >= 0) why.splice(w0, 1); why.push('on the bench in garbage time: likely done'); } // (1.65.0 b)
         if ((garbage || watch) && ld.blowN >= 2) why.push(herWords(`his minutes in games decided by ${ld.big}+ ${f1(ld.blow)} vs ${f1(usual)} usual`, sport));
         const exp = s * el;
         if (so >= exp + 4) { const cap = Math.max(ld.mx10 + 2, usual + 4); if (so + rem > cap) { rem = Math.max(0, cap - so); why.push(herWords(`well ahead of his usual load: kept near his most (${Math.round(ld.mx10)} in his last 10)`, sport)); } }
         else if (!ot && per > P / 2 && !garbage && !watch && !R.length && so <= exp - 6) { rem *= 0.6; why.push('short night — out of the rotation tonight?'); } // (review of 1.64.5: the break as the 2nd half is the blowout's only — at the break a starter who sat with 1st-half fouls is no short night) // (a blowout already explains short minutes)
       }
-      out[p.teamId].push(`${nameOf(p)}${!marked || st ? '' : ' (bench)'} ${f1(so)} min, ${pf} PF → about ${half(so + rem)} total${why.length ? ` (${why.join('; ')})` : ''}`);
+      out[p.teamId].push(`${nameOf(p)}${!marked || st ? '' : ' (bench)'} ${f1(so)} min, ${pf} PF${flT} → about ${half(so + rem)} total${why.length ? ` (${why.join('; ')})` : ''}`);
     });
     const rows = (d.teamIds || []).filter(t => out[t]?.length).map(t => `${tk(t)}: ${out[t].join(' · ')}`);
     if (!rows.length) return [];
     const cs = Math.round(clk * 60), clock = `${Math.floor(cs / 60)}:${String(cs % 60).padStart(2, '0')}`;
-    return [`LIVE ${ot ? 'overtime' : partWord(['', '1st', '2nd', '3rd', '4th'][per] || `${per}th`, sport)} ${clock}, ${M ? `${tk(lead)} up ${M}` : 'level'} — ${f1(r)} ${ot ? 'overtime' : 'regulation'} minutes left${garbage ? ' · a blowout: garbage time' : watch ? ' · blowout watch' : ''}`, ...rows];
+    let fiveOff = ''; try { if (fR?.garbage && !fBrk) fiveOff = [...F.sides.keys()].filter(t => { const st0 = floorStarters(F, t); return st0 && st0.size === 5 && [...st0].every(id => { const q = F.pl.get(id); return q && !q.on && Number.isFinite(q.S); }); }).map(t => ` · ${tk(t)}: all five starters on the bench`).join(''); } catch { fiveOff = ''; } // (1.65.0 b)
+    return [`LIVE ${ot ? 'overtime' : partWord(['', '1st', '2nd', '3rd', '4th'][per] || `${per}th`, sport)} ${clock}, ${M ? `${tk(lead)} up ${M}` : 'level'} — ${f1(r)} ${ot ? 'overtime' : 'regulation'} minutes left${garbage ? ' · a blowout: garbage time' : watch ? ' · blowout watch' : ''}${fiveOff}`, ...rows];
   }
   /** A whole 17-point timeline (flowSummary's tl) of a side's game: from 0-0, never going down, scoring after the half (a cut-off feed
    *  would read as a scoreless 2nd half). */
@@ -3886,7 +3893,7 @@
         }
         if (FT.length) L.push(`\n# FOUL TROUBLE RIGHT NOW (basketball, live: ${lim} fouls and a player is out — one in foul trouble sits, so price his props and his side's scoring down for the minutes he loses)\n` + FT.join('\n'));
         // (1.26) MINUTES FROM HERE: each key player's minutes so far and what the clock, the margin and his fouls leave him
-        try { const MF = minutesFromHere(d, { tk, sport, game, nameOf, lim }); mfhN = MF.length; if (MF.length) L.push(`\n# MINUTES FROM HERE (basketball, live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — the regulation time left × his usual share of it, cut for foul trouble (a starter with early fouls sits the rest of the half), for garbage time in a blowout (starters sit, the bench plays) and for a short night; in-game, set MIN from this)\n` + MF.join('\n')); }
+        try { const MF = minutesFromHere(d, { tk, sport, game, nameOf, lim }); mfhN = MF.length; if (MF.length) L.push(`\n# MINUTES FROM HERE (basketball, live: each key player's minutes so far and the minutes the clock, the margin and his fouls leave him — the regulation time left × his usual share of it, cut for foul trouble (a starter with early fouls sits the rest of the half), for garbage time in a blowout (starters sit, the bench plays) and for a short night; in-game, set MIN from this. "on the floor now" / "on the bench N min" are Real's box (its last moment with each player on the floor, the minutes he has sat by this tab's reads): a starter on the bench in garbage time is likely done — no Over of his, the 4th quarter's or the rest of the game's, that needs him back on)\n` + MF.join('\n')); }
         catch (e) { note('A reading section crashed', `MINUTES FROM HERE: ${errLine(e)}`); }
       }
       // ---- (1.25) minutes by game script, three-point variance and free throws, how steals and assists divide. All from what collect()
@@ -16293,6 +16300,159 @@ Answer with the JSON object described by the response format.`;
     return 1;
   }
   const blowTxt = f => (f < 0.8 ? ' · a blowout: the starters sit' : f < 0.95 ? ' · a blowout: his minutes trimmed' : f > 1.1 ? ' · a blowout: the bench plays' : '');
+  /* 1.65.0 (b) — ON THE FLOOR NOW (the idea of the agent that replayed the user's own STO @ LSU file, women's college: Real's box had ZaKiyah
+   * Johnson off the floor from about 6:45 left, her 27:17 frozen to the final, while her card read "Turnovers Under 1.5 87% … on track for
+   * 1.1", the Projections tab had her on track for 29.1 minutes, and a 4th-quarter reading at 26-67 with 6:51 left picked her "4th Quarter
+   * Points Over 1.5" seconds before she sat for good). Real's basketball box stamps each player's row with onCourtAt — the last moment Real
+   * had him on the floor: the players who share a side's newest stamp (within FLOOR_WIN) are on it. Measured on every in-play box on disk
+   * first (NBA, men's and women's college, signed in and out — HISTORY's 1.65.0 block has the numbers): 5 a side in all 49 NBA boxes, 5 (6
+   * at a substitution) in 74 of 75 college boxes — the five newest share a stamp to the millisecond, the sixth is 10 s or more behind; a
+   * player on at two reads in a row while the clock ran gained minutes every time (793 of 793), one off at both was flat in 1200 of 1206.
+   * The NBA keeps stamping the five on the floor through a break and college stops, so at a break nobody is called "on the floor". A box is
+   * used only when each side has 5 or 6 on and both sides' newest stamps agree — else nothing is said (the hockey box has no stamps). How
+   * long a player has sat is in game minutes, from this tab's boxes of the game (floorMem: each box's newest stamp and its game time played
+   * — each side's minutes over five): Real's stamps and minutes alone, never the browser's clock. Tab memory only — nothing is stored or sent
+   * anywhere. "Likely done" (floorDone) is the leading side's starter on the bench in the last FLOOR_DONE minutes of a rout: STO @ LSU's
+   * starters who sat 34–41 up with 7 to 12 minutes left came back (Knox, Walker, Paquette, Sias), LSU's who sat in the last 6 never did. */
+  const FLOOR_WIN = 2000, FLOOR_GAP = 180000, FLOOR_KEEP = 400, FLOOR_SAT = 0.15, FLOOR_LIFT = 1.6, FLOOR_DONE = 6;
+  const floorMemo = new WeakMap(), floorMem = new Map(); // (a box → what it says; a game → its boxes' [newest stamp, game seconds played])
+  /** A box row's seconds played: Real's minutes and seconds, else its "min". */
+  const floorSecs = b => (b && b.minutes != null && Number.isFinite(+b.minutes) ? +b.minutes * 60 + (+b.seconds || 0) : (boxMin(b) || 0) * 60);
+  const floorPlayed = b => { const s = Math.max(0, Math.round(floorSecs(b))); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} played`; };
+  /** What a basketball box in play says of who is on the floor, memoized on the box: { sport, gk (the game), N (its newest stamp), E (game
+   *  seconds played), sides: team id → { on, rows, key }, pl: player id → { on, S (his stamp), tid, b } } — or null: no box, another sport,
+   *  a final box, or the guard failed. */
+  function floorOf(box) {
+    if (!Array.isArray(box) || box.length < 10) return null;
+    if (floorMemo.has(box)) return floorMemo.get(box);
+    let out = null;
+    try { out = floorRead(box); } catch { out = null; }
+    floorMemo.set(box, out);
+    return out;
+  }
+  function floorRead(box) {
+    const rows = box.filter(b => b && b.teamId != null && pidOf(b) != null), sport = String(rows.find(b => b.sport)?.sport || '');
+    if (!HOOPS.has(sport) || !rows.some(b => b.gameStatus === 'inprogress') || rows.some(b => /final|closed|complete/i.test(String(b.gameStatus || '')))) return null;
+    const by = new Map(); for (const b of rows) { if (!by.has(b.teamId)) by.set(b.teamId, []); by.get(b.teamId).push(b); }
+    if (by.size !== 2) return null;
+    const sides = new Map(), pl = new Map(), Ns = [];
+    let E = 0;
+    for (const [tid, rs] of by) {
+      const ts = rs.map(b => (b.onCourtAt ? Date.parse(b.onCourtAt) : NaN)), N = Math.max(...ts.filter(Number.isFinite));
+      if (!Number.isFinite(N)) return null;
+      const on = new Set(rs.filter((b, i) => ts[i] >= N - FLOOR_WIN).map(b => String(pidOf(b))));
+      if (on.size < 5 || on.size > 6) return null; // (5 a side; 6 for a moment at a substitution — anything else, nothing is said)
+      Ns.push(N); E += rs.reduce((s, b) => s + floorSecs(b), 0) / 10; // (each side's minutes over five, the two averaged)
+      sides.set(tid, { on, rows: rs, key: String(rs.find(b => b.team?.key)?.team?.key || '') });
+      rs.forEach((b, i) => pl.set(String(pidOf(b)), { on: on.has(String(pidOf(b))), S: ts[i], tid, b }));
+    }
+    if (Math.abs(Ns[0] - Ns[1]) > FLOOR_WIN) return null; // (both sides' newest stamps are one update of Real's — a box that disagrees with itself says nothing)
+    const N = Math.max(...Ns), gk = `${sport}|${[...by.keys()].map(String).sort().join('-')}|${rows[0].dateTime || ''}`;
+    floorNote(gk, N, E);
+    return { sport, gk, N, E, sides, pl, bm: new Map() };
+  }
+  /** This tab's memory of a game's boxes, [newest stamp, game seconds played] in stamp order — what floorAt reads a stamp's game time from. */
+  function floorNote(gk, N, E) {
+    let m = floorMem.get(gk);
+    if (!m) { if (floorMem.size >= 12) floorMem.delete(floorMem.keys().next().value); m = []; floorMem.set(gk, m); }
+    if (m.some(x => Math.abs(x[0] - N) < 1)) return;
+    let i = m.length; while (i > 0 && m[i - 1][0] > N) i--;
+    m.splice(i, 0, [N, E]);
+    if (m.length > FLOOR_KEEP) m.shift();
+  }
+  /** The game time played (seconds) at a stamp: the box of this tab's whose newest stamp it is, else between the two boxes around it (3 minutes
+   *  apart at most); null when this tab didn't see that moment. */
+  const floorAt = (F, S) => {
+    const m = F && floorMem.get(F.gk); if (!m || !Number.isFinite(S)) return null;
+    let lo = null, hi = null;
+    for (const x of m) { if (Math.abs(x[0] - S) <= FLOOR_WIN) return x[1]; if (x[0] < S) lo = x; else { hi = x; break; } }
+    return lo && hi && hi[0] - lo[0] <= FLOOR_GAP ? lo[1] + ((hi[1] - lo[1]) * (S - lo[0])) / (hi[0] - lo[0]) : null;
+  };
+  /** The game minutes a player has sat (null: on the floor, or this tab didn't see him sit). */
+  const floorBench = (F, id) => { if (!F) return null; const k = String(id); if (F.bm.has(k)) return F.bm.get(k); const p = F.pl.get(k), e = p && !p.on ? floorAt(F, p.S) : null, v = e == null ? null : Math.max(0, (F.E - e) / 60); F.bm.set(k, v); return v; };
+  /** "3:38 of the 4th" — a game time played (seconds) as its period and clock; "the start of the 4th" at its first second; '' past regulation. */
+  const floorWhen = (E, sport) => {
+    const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport]; if (!P || !pm || !Number.isFinite(E) || E < 0 || E >= P * pm * 60 - 0.5) return '';
+    const per = Math.floor(E / (pm * 60)) + 1, left = Math.round(per * pm * 60 - E), ord = ['', '1st', '2nd', '3rd', '4th'][per] || `${per}th`, part = P === 4 ? ord : partWord(ord, sport);
+    return left >= pm * 60 ? `the start of the ${part}` : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} of the ${part}`;
+  };
+  /** Where a basketball game in regulation stands for its benches: the lead, the regulation minutes left, garbage time by MINUTES FROM HERE's
+   *  rule (the 2nd half with a lead of 25+, of 20+ with 12 minutes or less left, of 16+ with 5 or less), and `done` — garbage time in the last
+   *  FLOOR_DONE minutes deep enough that blowAt has it whole (22 up, 18 in the last 5): the leading side's starter who sits then is likely done
+   *  (floorDone — DEN @ POR, watched: 21 up with 10:48 left, both fives on the bench, DEN's starters came back; STO @ LSU: 36 up with 10 left
+   *  two of LSU's came back, in the last 6 none did — the trailing side's did even then). */
+  const floorRout = (game, sport) => {
+    const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], per = +game?.period || 0;
+    if (!HOOPS.has(sport) || !P || !pm || !per || per > P || game.timeRemainingMinutes == null) return null;
+    const REG = P * pm, r = (P - per) * pm + Math.max(0, Math.min(pm, (+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60)), a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0, M = Math.abs(h - a);
+    const garbage = r <= REG / 2 + 1e-9 && (M >= 25 || (M >= 20 && r <= 12) || (M >= 16 && r <= 5));
+    return { M, r, REG, garbage, done: garbage && h !== a && r <= FLOOR_DONE && blowAt(M, r, REG) >= 1, lead: h > a ? game.homeTeamId : a > h ? game.awayTeamId : null };
+  };
+  /** Whether a side's starter on the bench is likely done (floorRout's `done`, and his side leads). */
+  const floorDone = (R, tid) => !!R && R.done && R.lead != null && tid != null && String(R.lead) === String(tid);
+  /** A side's starters as MINUTES FROM HERE takes them: the ones Real marks, else (college boxes mark none) its five with the most minutes. */
+  const floorStarters = (F, tid) => { const s = F?.sides.get(tid); if (!s) return null; if (!s.st) { const m = s.rows.filter(isStarter); s.st = new Set((m.length ? m : startersOf(s.rows)).map(b => String(pidOf(b)))); } return s.st; };
+  /** The side's key in a box (floorOf), by a team id from the game. */
+  const floorKey = (F, tid) => { for (const [t, s] of F?.sides || []) if (String(t) === String(tid)) return s.key; return ''; };
+  /** (1.65.0 b) Who an in-game reading was told sat for good or played on in garbage time (`fb` on the reading: id → 's' the leading side's
+   *  starter on the bench — floorDone —, 'o' anyone else on the floor, never at a break: nobody is) — the tracker never cuts or lifts them
+   *  again (floorRest): the reading's own numbers have it. only: the ids MINUTES FROM HERE speaks of (the key players) — no one else was told. */
+  const floorKeep = (box, game, sport, only = null) => {
+    const F = floorOf(box), R = F && game ? floorRout(game, sport) : null; if (!R || !R.done) return null;
+    const brk = !(periodLeft(game, sport) > 0);
+    const o = {}; for (const [id, p] of F.pl) { if (!Number.isFinite(p.S) || (only && !only.has(id))) continue; const st = floorStarters(F, p.tid)?.has(id); if (st && !p.on && floorDone(R, p.tid)) o[id] = 's'; else if (!st && p.on && !brk) o[id] = 'o'; }
+    return Object.keys(o).length ? o : null;
+  };
+  /** (1.65.0 b) A basketball prop's player on the floor or on the bench now (floorOf) — the card's words, and what it does to his rest: the
+   *  leading side's starter on the bench in garbage time deep enough to be done (floorDone) keeps FLOOR_SAT of his usual rest — the way
+   *  soccer's benchShare prices a substitute not on yet —, a bench player on the floor then is lifted (up to FLOOR_LIFT, never past 85% of
+   *  the time left at his usual share); each against the reading's moment as blowRest's is, never on top of it (the lower / the higher of the
+   *  two) and never again for a player the reading was told of (rec.fb). bwF: blowRest's factor. → { f, txt, on, sat } or null (nothing to
+   *  say: another sport, no stamp, the guard). */
+  function floorRest(rec, game, box, bx, sport, bwF = 1) {
+    if (!HOOPS.has(sport) || !bx || !game || !isLive(game)) return null;
+    const F = floorOf(box); if (!F) return null;
+    const id = String(pidOf(bx)), me = F.pl.get(id); if (!me || !Number.isFinite(me.S)) return null;
+    const out = o => ({ ...o, sp: sport });
+    const left = periodLeft(game, sport), brk = !(left > 0), R = floorRout(game, sport), was = rec?.fb?.[id];
+    const k = rec?.bk?.[id], usual = Array.isArray(k) && +k[1] > 0 ? +k[1] : null, full = Array.isArray(k) && Number.isFinite(+k[0]) ? Math.max(0.35, Math.min(1, +k[0])) : 0.35;
+    const st = !!floorStarters(F, me.tid)?.has(id) || (usual != null && usual >= 28);
+    const REG = R ? R.REG : 0, L0 = rec?.live, f0 = Math.max(0, Math.min(1, +(rec?.fracRaw ?? rec?.frac) || 1)), x0 = L0 && REG ? blowAt(Math.abs((+L0.home || 0) - (+L0.away || 0)), f0 * REG, REG) : 0, bl0 = Math.max(0, Math.min(1, (x0 - 0.4) / 0.6));
+    if (me.on) {
+      if (brk) return out({ f: bwF, txt: '', on: false }); // (a break: nobody is on the floor — the NBA's stamps run on through it)
+      if (R?.done && !st) { // (his usual share of the time left — the reading's kept usual, else his share of the game so far — lifted toward 85% of it)
+        const sh = usual ? Math.min(0.95, usual / REG) : F.E > 60 ? Math.min(0.95, floorSecs(me.b) / F.E) : 0, lift = sh > 0 ? Math.min(FLOOR_LIFT, Math.max(1, 0.85 / sh)) : 1;
+        return out({ f: was === 'o' ? bwF : Math.max(bwF, lift / (1 + 0.6 * bl0)), txt: ` · on the floor in garbage time (${floorPlayed(me.b)})`, on: true });
+      }
+      return out({ f: bwF, txt: ` · on the floor (${floorPlayed(me.b)})`, on: true });
+    }
+    if (st && floorDone(R, me.tid)) { const key = floorKey(F, R.lead); return out({ f: was === 's' ? bwF : Math.min(bwF, FLOOR_SAT / Math.max(0.05, 1 - bl0 * (1 - full))), txt: ` · on the bench in garbage time: ${key ? `${key} ` : ''}up ${R.M}, likely done`, on: false, sat: true }); }
+    const bm = floorBench(F, id);
+    return out({ f: bwF, txt: ` · on the bench${bm >= 1 ? ` ${Math.round(bm)} min` : ''} (${floorPlayed(me.b)})`, on: false });
+  }
+  /** (1.65.0 b) blowTxt beside the floor's words: none for a starter who has sat for good (the floor says it), and never "the starters sit" for
+   *  one Real has on the floor — his minutes trimmed. */
+  const floorBlowTxt = (fr, f) => herWords(fr.sat ? '' : fr.on && f < 0.8 ? blowTxt(0.9) : blowTxt(f), fr.sp);
+  /** (1.65.0 b) The LIVE line's note under the score in garbage time (floorRout — MINUTES FROM HERE's rule): "LSU: all five starters on the
+   *  bench since 3:38 of the 4th" — a side whose five starters all sit, by the game on screen's own box while it is fresh (BOX_OLD) and is
+   *  this game's; the since from this tab's boxes (floorAt), else none. Words of fact only: "likely done" is the cards' (floorDone). '' when
+   *  there is nothing to say. */
+  function floorHeadHtml(g) {
+    try {
+      const sport = cur.sport;
+      if (!g || !HOOPS.has(sport) || !isLive(g) || playedOut(g) || !(Date.now() - (+cur.boxAt || 0) < BOX_OLD)) return '';
+      const F = floorOf(cur.liveBox), R = F ? floorRout(g, sport) : null; if (!R || !R.garbage) return '';
+      if (![g.awayTeamId, g.homeTeamId].every(t => t != null && [...F.sides.keys()].some(k => String(k) === String(t)))) return ''; // (a box of another game — never this one's words)
+      const out = [];
+      for (const [tid, s] of F.sides) {
+        const st = floorStarters(F, tid); if (!st || st.size !== 5) continue;
+        const ps = [...st].map(id => F.pl.get(id)); if (ps.some(p => !p || p.on || !Number.isFinite(p.S))) continue;
+        const e = floorAt(F, Math.max(...ps.map(p => p.S))), w = e != null ? floorWhen(e, sport) : '';
+        out.push(`<b>${esc(s.key || 'One side')}</b>: all five starters on the bench${w ? ` since ${esc(w)}` : ''}`);
+      }
+      return out.length ? `<div class="warn note">${out.join(' · ')}</div>` : ''; // (the notes under the LIVE line's own look — no new style)
+    } catch { return ''; }
+  }
   function trackPick0(t, isProp, rec, game, box, noMore, plain, o = {}) {
     rec = rowRec(t, isProp, rec);
     if (!isProp && !t.promoted && !o.yaDone) { let ya = null; try { ya = ynAnyGoal(t, namesOf(rec), rec?.sport); } catch { ya = null; } // (1.63.14: "Goal in 3rd Period" · Yes — Over 0.5 of the 3rd — only where nothing else reads the question: "FUL to Score", YRFI keep their own words)
@@ -16384,7 +16544,8 @@ Answer with the JSON object described by the response format.`;
         const hurtW = findBox(cur.liveInjuries, t.player), hf = !hurtW ? 1 : /returned|back/i.test(hurtW.status || '') ? 1 : /question|doubt|probable/i.test(hurtW.status || '') ? 0.5 : 0;
         const goneW = goneFor(bx, sport, cur.liveTeamBox);
         const bwW = goneW ? 1 : blowRest(rec, game, box, bx, sport); // (1.64.5: a part of the 2nd half in a blowout — the starters sit)
-        let restW = goneW ? 0 : Math.max(0, projW) * wl * hf * benchF * bwW;
+        const flW = goneW ? null : floorRest(rec, game, box, bx, sport, bwW); // (1.65.0 b: on the floor or on the bench now — a starter sitting in a rout is likely done)
+        let restW = goneW ? 0 : Math.max(0, projW) * wl * hf * benchF * (flW ? flW.f : bwW);
         const isCountW = COUNT_STAT.test(String(t.market || ''));
         let pW, spreadW;
         if (isCountW && restW <= 25) { const cdf = m => { if (m < 0) return 0; let term = Math.exp(-restW), sum = term; for (let i = 1; i <= m; i++) { term *= restW / i; sum += term; } return Math.min(1, sum); }; pW = over ? 1 - cdf(Math.floor(L - have)) : cdf(Math.ceil(L - have) - 1); spreadW = { d: 'p', l: restW }; }
@@ -16394,7 +16555,7 @@ Answer with the JSON object described by the response format.`;
         share = before ? 1 : wl;
         const wS = regMin ? Math.round(Math.max(0, pw.s1 - Math.max(e, pw.s0)) * regMin * 60) : null, wT = regMin ? Math.round(span * regMin * 60) : null;
         const wLeftTxt = before ? `the ${wNm} still to start` : wS == null ? `part of the ${wNm} left` : wS < 300 ? `${Math.floor(wS / 60)}:${String(wS % 60).padStart(2, '0')} of the ${wNm} left` : `~${Math.round(wS / 60)} min of the ${wNm} left`;
-        const nt = goneW ? ` · ${goneW}` : benchTxt || blowTxt(bwW);
+        const nt = goneW ? ` · ${goneW}` : benchTxt || (flW ? flW.txt + floorBlowTxt(flW, bwW) : blowTxt(bwW));
         return res(pW, (over ? `${wNm}: has ${have}, needs ${Math.floor(L - have) + 1} more with ${wLeftTxt}` : `${wNm}: has ${have}, must stay under ${L} with ${wLeftTxt}`) + nt,
           { kind: 'count', src: 'box', have, more: restW, secs: before ? null : wS, tot: wT, leftTxt: wLeftTxt, ticks: !before && wS != null && !goneW, haveTxt: `has ${have}`, needTxt: over ? `needs ${Math.floor(L - have) + 1} more` : `must stay under ${L}`, note: nt.replace(/^\s*·\s*/, ''), spread: goneW ? null : spreadW, line: L, dir: over ? 'over' : 'under', tick: tickTxt(L, null) });
       }
@@ -16455,9 +16616,9 @@ Answer with the JSON object described by the response format.`;
       if (hurtF < 1) restExp *= hurtF;
       if (benchF < 1) restExp *= benchF; // (1.63.5: a substitute not yet on — a substitute's share of what is to come)
       const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox); // off the pitch or fouled out: what he has is what he ends with
-      const bwF = upDown || gone ? 1 : blowRest(rec, game, box, bx, sport); if (bwF !== 1) restExp *= bwF; // (1.64.5: a blowout — the starters sit, the bench plays)
+      const bwF = upDown || gone ? 1 : blowRest(rec, game, box, bx, sport), flR = upDown || gone ? null : floorRest(rec, game, box, bx, sport, bwF), rwF = flR ? flR.f : bwF; if (rwF !== 1) restExp *= rwF; // (1.64.5: a blowout — the starters sit, the bench plays; 1.65.0 b: on the floor or on the bench now — floorRest)
       if (gone) restExp = 0;
-      const hurtTxt = gone ? ` · ${gone}` : hurt && hurtF < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : benchTxt || blowTxt(bwF);
+      const hurtTxt = gone ? ` · ${gone}` : hurt && hurtF < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : benchTxt || (flR ? flR.txt + floorBlowTxt(flR, bwF) : blowTxt(bwF));
       const exp = cur0 + restExp;
       let p, spread = null; // (1.29: how what's still to come is spread, as priced here — the calm band, liveNumsHtml)
       if (isCount && restExp <= 25) { // counted one at a time: what's left is Poisson
@@ -20039,7 +20200,8 @@ Answer with the JSON object described by the response format.`;
       if (bx) {
         const hurt = final ? null : findBox(cur.liveInjuries, pl.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0; // (as the props' tracker has it)
         const bf = !final && sport === 'soccer' && squadOf(pl?.player, sport, cur.liveTeamBox, box) === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1; // (1.63.5: a row for a substitute not yet on)
-        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox), hurtF: hurtF * bf };
+        let fr = null; try { fr = final ? null : floorRest(rec, g, box, bx, sport, 1); } catch { fr = null; } // (1.65.0 b: a starter sitting in a rout stops adding minutes; a bench player on the floor then is lifted — as the cards price them)
+        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
       } else if (!final && box.length >= 4) { // (not in the box yet: he hasn't come on — 1.63.5: soccer's squad says whether he can: out of it, nothing to come; on the bench, a substitute's share)
         const sq = sport === 'soccer' ? squadOf(pl?.player, sport, cur.liveTeamBox, box) : null;
         o = { m: {}, empty: true, gone: sq === 'out' ? 'not in the matchday squad' : null, hurtF: sq === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1 };
@@ -20060,7 +20222,7 @@ Answer with the JSON object described by the response format.`;
       const more = L.gone || B.settled ? 0 : Math.max(0, proj - c0) * B.k * L.hurtF;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt };
     };
-    return { final, fbox, fresh, legend, part, fin, team, pl, ot };
+    return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on }; // (1.65.0 b: on: the dot beside a player on the floor now)
   }
   /** (1.63.8, the props watch — ATL @ POR: Corey Kispert, 20 minutes and 10 points, and Micah Potter had no row on the Projections tab; the
    *  NHL game had seven skaters a side) the players Real's box has on the floor, ice or pitch whom this reading did not project, named under
@@ -25850,7 +26012,7 @@ Answer with the JSON object described by the response format.`;
       const tableFor = gi => {
         const rows = list.filter(pl => lineOf(pl) === gi), has = new Set(rows.flatMap(pl => Object.keys(full(pl))));
         const cols = (lines[gi] ? lines[gi].filter(c => has.has(c)) : []).concat(labels.filter(c => has.has(c) && !(lines[gi] || []).includes(c)));
-        return `<div class="tbl"><table><thead><tr><th>Player</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${teams.map(t => { const tr = rows.filter(x => tmOf(x) === t); return tr.length ? `<tr class="team-h"><td colspan="${cols.length + 1}">${esc(t)}</td></tr>` + tr.map(x => { const st = full(x); return `<tr><td><button class="lnk pl" data-act="pl" data-k="${esc(plKey(x))}" aria-expanded="${plOn(x)}">${esc(x.player)}</button>${nProps(x) ? ` <span class="dim small">· ${nProps(x)} prop${nProps(x) > 1 ? 's' : ''}</span>` : ''}</td>${cols.map(c => plTd(x, c, st[c])).join('')}</tr>${plOn(x) ? `<tr class="plx"><td colspan="${cols.length + 1}"><div class="plp">${playerPropsHtml(x, p, r)}${plWords(x, cols, st)}</div></td></tr>` : ''}`; }).join('') : ''; }).join('')}</tbody></table></div>`;
+        return `<div class="tbl"><table><thead><tr><th>Player</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${teams.map(t => { const tr = rows.filter(x => tmOf(x) === t); return tr.length ? `<tr class="team-h"><td colspan="${cols.length + 1}">${esc(t)}</td></tr>` + tr.map(x => { const st = full(x); return `<tr><td><button class="lnk pl" data-act="pl" data-k="${esc(plKey(x))}" aria-expanded="${plOn(x)}">${esc(x.player)}</button>${lv && lv.on && lv.on(x) ? '<span class="t-ok" title="On the floor now (Real\'s box)"> •</span>' : ''}${nProps(x) ? ` <span class="dim small">· ${nProps(x)} prop${nProps(x) > 1 ? 's' : ''}</span>` : ''}</td>${cols.map(c => plTd(x, c, st[c])).join('')}</tr>${plOn(x) ? `<tr class="plx"><td colspan="${cols.length + 1}"><div class="plp">${playerPropsHtml(x, p, r)}${plWords(x, cols, st)}</div></td></tr>` : ''}`; }).join('') : ''; }).join('')}</tbody></table></div>`;
       };
       const sideQ = !FW || ['a', 'h'].some(s2 => findHit(FW, findWords(((nm || {})[s2] || []).join(' ')))); // (1.30: the game's own tables only when the find box names a side)
       const gp = sideQ ? gameProjHtml(p, r, lv) : '', legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
@@ -25931,6 +26093,7 @@ Answer with the JSON object described by the response format.`;
       : pausedFor() > 0 ? `<div class="warn"><b>Live lines paused since ${esc(new Date(cur.gameAt || signedOutAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</b> — Real hasn't renewed this page's sign-in, so the panel can't read the game: the score and lines below are from ${esc(ago(cur.gameAt || signedOutAt))}. <span class="after">They catch up by themselves the moment Real's page loads anything — clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it.</span></div>`
         : g0 && isLive(g0) && staleFor() > 0 ? `<div class="warn note">The live score below is from ${esc(ago(cur.gameAt))} — Real hasn't answered since (the panel keeps asking every minute).</div>` : '');
     const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${stopHtml()}${period ? `<span class="per"><span class="sep"> · </span>${esc(perName)}${showClk ? (sp0 === 'tennis' ? ` · ${esc(clk0)}` /* (1.63.3: the set's games — no clock for tickLive to run) */ : ` · <span class="gclk">${esc(clk0)}</span>`) : ''}</span>` : ''}</div>`
+      + floorHeadHtml(g0) // (1.65.0 b: "LSU: all five starters on the bench since 3:38 of the 4th")
       + pauseNow
       + (moved && FOLLOW_SPORTS.has(cur.sport || r.sport) ? `<div class="warn note">The score has moved since this reading was made (${+was.away || 0}-${+was.home || 0} then) — its picks and grades are as read then; the line under each says how it's going.</div>` : '') : pauseNow;
 
@@ -27271,6 +27434,7 @@ Answer with the JSON object described by the response format.`;
       const gameNow = liveG ? now : { ...now, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true }; // kick-off: the whole game still to play
       recNow.reds = reds0;
       { let bk = null; try { bk = blowKeeps(data, sport); } catch { bk = null; } if (bk) recNow.bk = bk; } // (1.64.5: each key player's blowout keep and usual minutes — blowRest)
+      if (liveG) { let fb = null; try { fb = floorKeep(data.stats?.playerBoxScores, now, sport, new Set((data.key || []).filter(p => p?.id != null).map(p => String(p.id)))); } catch { fb = null; } if (fb) recNow.fb = fb; } // (1.65.0 b: who MINUTES FROM HERE told it sat for good or played on in garbage time — floorRest never cuts or lifts them again)
       if (liveG && sport === 'soccer') { const xgOf = id => teamStatValue(data.stats?.gameBoxScore?.teamBoxScores, id, [['xG']]), x0a = xgOf(now.awayTeamId), x0h = xgOf(now.homeTeamId); if (x0a != null && x0h != null && (+x0a + +x0h > 0 || (+now.awayTeamScore || 0) + (+now.homeTeamScore || 0) === 0)) recNow.xg0 = [+x0a, +x0h]; } /* (review of 1.63.13: a box with goals and no xG yet has none to count from) */ // (1.63.13: the chances created when it was made — what the game shows after is counted from here)
       // the tracker reads the live box, periods and injuries from `cur`: this game's own, as read for this reading's moment, are lent to it
       // (1.29: for the game on screen too — a box the live check read while Claude was reading is after the moment: a red card shown then
