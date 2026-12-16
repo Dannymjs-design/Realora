@@ -473,20 +473,24 @@
     };
     const path = u => String(u).replace(/^https:\/\/(web|mobileweb)\.realapp\.com/, '');
     // Real's own live game store (1.24): Real's socket pushes each game update into it; watched for the game on the panel, what changed sent
-    let games = null, gamesAt = 0, watchT = 0, lastG = '', watchLook = null, hookDue = false;
+    let games = null, gamesAt = 0, watchT = 0, lastG = '', watchLook = null, hookDue = false, inLook = false;
     const FIELDS = ['period', 'periodName', 'timeRemainingMinutes', 'timeRemainingSeconds', 'clockDecimal', 'status', 'awayTeamScore', 'homeTeamScore', 'isClosed', 'gameEndDateTime'];
     // 1.66 (c) — the store's own updates heard as they come (the user: "there is a delay when there is a score in the game or a pause. There
-    // needs to be zero delay for this"): the store's methods that take Real's pushes (add / update / set / merge… — never a Get) are wrapped
-    // as fetch is (Real's call goes through as it was, its answer returned untouched; nothing is asked of Real), and each one looks at the
-    // watched game in the same task — the look every 300 ms stays as the fallback (a store whose updates go round the wrap).
-    const HOOK_RE = /^(add|update|upsert|set|merge|patch|apply|handle|on|receive|process|replace|put|push|load|insert|sync|refresh)/i, hooked = new WeakSet();
-    const kick = () => { if (!watchLook || hookDue) return; hookDue = true; Promise.resolve().then(() => { hookDue = false; if (watchLook) watchLook(); }); };
+    // needs to be zero delay for this"): the store's game-update methods (AddGames / UpdateGame / SetGames… — HOOK_RE: never a handler, a
+    // Get or anything else) are wrapped as fetch is (Real's call goes through as it was, its answer returned untouched; nothing is asked of
+    // Real), and each one looks at the watched game in the same task — the look every 300 ms stays as the fallback. Its review: prototype
+    // methods only, shadowed on the instance (an own field — an arrow function Real may hand to a socket and take off by its identity — is
+    // never touched); a look's own GetGame never kicks another (inLook), and the due flag is let go only after the look.
+    const HOOK_RE = /^(add|update|upsert|set|merge|patch|put)Games?$/i, hooked = new WeakSet();
+    const kick = () => { if (!watchLook || hookDue || inLook) return; hookDue = true; Promise.resolve().then(() => { try { if (watchLook) watchLook(); } finally { hookDue = false; } }); };
     const hookStore = st => {
       try { if (!st || hooked.has(st) || Object.isFrozen(st)) return; hooked.add(st); const names = new Map();
-        for (let o = st; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Object.getOwnPropertyNames(o)) if (!names.has(k)) names.set(k, Object.getOwnPropertyDescriptor(o, k));
-        for (const [k, d] of names) { if (k === 'constructor' || !HOOK_RE.test(k) || !d || typeof d.value !== 'function') continue;
+        for (let o = Object.getPrototypeOf(st); o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Object.getOwnPropertyNames(o)) if (!names.has(k)) names.set(k, Object.getOwnPropertyDescriptor(o, k));
+        for (const [k, d] of names) { if (k === 'constructor' || !HOOK_RE.test(k) || !d || typeof d.value !== 'function' || Object.prototype.hasOwnProperty.call(st, k)) continue;
           const f = d.value, w = function () { const r = f.apply(this, arguments); try { kick(); } catch (e) { /* only a look */ } return r; };
-          try { st[k] = w; } catch (e) { try { Object.defineProperty(st, k, { value: w, configurable: true, writable: true }); } catch (x) { /* the 300 ms look */ } } }
+          try { st[k] = w; } catch (e) { /* (strict: a non-writable inherited method) */ }
+          const od = Object.getOwnPropertyDescriptor(st, k); // (sloppy mode: a non-writable inherited method's assignment fails silently)
+          if (!od || od.value !== w) { try { Object.defineProperty(st, k, { value: w, configurable: true, writable: true }); } catch (x) { /* the 300 ms look */ } } }
       } catch (e) { /* the 300 ms look */ }
     };
     const findGames = () => {
@@ -505,7 +509,7 @@
       if (!m || typeof m !== 'object') return;
       if (m.t === 'find') { const st = findStore(); send({ t: 'found', ok: !!st, why: readerWhy, signed: !!(st && st.HasAuthInfo) }); return; }
       if (m.t === 'watch' && typeof m.sport === 'string') { clearInterval(watchT); lastG = '';
-        const look = () => { try { const st = findGames(); if (!st) return; const g = st.GetGame({ sport: m.sport, gameId: m.id }); if (!g) return; const o = {};
+        const look = () => { try { const st = findGames(); if (!st) return; let g = null; inLook = true; try { g = st.GetGame({ sport: m.sport, gameId: m.id }); } finally { inLook = false; } if (!g) return; const o = {};
           for (const k of FIELDS) { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; }
           const ai = g.additionalInfo; if (ai && ai.displayMinutes != null) o.additionalInfo = { displayMinutes: ai.displayMinutes, displaySeconds: ai.displaySeconds };
           for (const k of ['awayTimeoutsLeft', 'homeTimeoutsLeft', 'context']) { const v = g[k]; if (v !== undefined && (v === null || typeof v !== 'object')) o[k] = v; } // (1.58.1: Real's live notice and the timeouts left — stopSee, as pickGame)
@@ -877,7 +881,7 @@
   const readFree = () => { const nx = readQ.shift() || readQLow.shift(); if (nx) nx(); else readsOut = Math.max(0, readsOut - 1); }; // (a waiting read takes the slot over)
   /** A slot for one read, given back exactly once (`free` may be called early — before a wait — and again in a finally). */
   const takeSlot = async (low = false) => { await readSlot(low); let held = true; return () => { if (held) { held = false; readFree(); } }; };
-  async function throttle(gap = 120) { // (~200 ms → 120 ms between starts: the user's 40%, 1.66 (c))
+  async function throttle(gap = 200) {
     const now = Date.now();
     const at = Math.max(now, nextSlot);
     nextSlot = at + gap;
@@ -967,7 +971,7 @@
   }
   /** Can the panel read Real now: a sign-in heard from Real's page, or Real's own reader. */
   const canRead = () => !!appHeaders || !!realClient();
-  async function realGetApp(path, fn, tries = 0, signal = null, gap = 120) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
+  async function realGetApp(path, fn, tries = 0, signal = null, gap = 200) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     if (signal && signal.aborted) throw cancelErr();
     let free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; 1.30: a reading made off screen waits behind the rest)
@@ -1019,7 +1023,7 @@
   /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
    *  a read that is never kept, Real's line in play for "Wait for the drop"). */
   async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); return b; }
-  async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 120 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
+  async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
     { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
     if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal, gap); } // (no sign-in heard: Real's own reader)
@@ -1156,7 +1160,7 @@
    * (dvp), games minute by minute (flow), play by play (pbp; baseball pbpMore), players' splits, key players (keyPlus a side, keyMax in
    * all; golf golfKey), head-to-head boxes, tennis matches, UFC boxes, MLB hitters' batted balls; seed: the league pool read before Claude. */
   const DEEP_LEAD = 90 * 60e3;
-  const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 210 }; // (gap: 350 → 210 ms, the user's 40%, 1.66 (c))
+  const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 350 };
   const DEEP_TIMEOUT = 30 * 60000; // a deep reading's Claude calls: 30 minutes each (a standard one's: 8)
   const DEEP_COST = { 'claude-sonnet-5-5': 1.2, 'claude-opus-5-5': 2.4, 'claude-haiku-5-5': 0.1, 'claude-fable-5-2': 4.8 }; // what the budget gate counts a deep reading at ($)
   /* 1.64 — the cost saver (the user, Dec 14 2026: "i just noticed how expensive this panel is . can we find a way to make it alot more
@@ -15998,7 +16002,7 @@ Answer with the JSON object described by the response format.`;
     return [first.reduce((t, q) => t + (+q.awayTeamScore || 0), 0), first.reduce((t, q) => t + (+q.homeTeamScore || 0), 0)];
   }
   /* 1.53 — a player's numbers by part of the game. Real's box is the whole game's; a part prop ("1st Half Points") needs his number where the
-   * part began and ended. Read from (a) Real's box read during the break after a period — the live check reads it once a minute and a break
+   * part began and ended. Read from (a) Real's box read during the break after a period — the live check reads it every 36 s and a break
    * lasts minutes; the last read of the break is kept (partSnapNote), in this tab and in storage (pbox: the game's players, a few columns,
    * by the number of regulation periods played; the last PBOX_MAX games, PBOX_DAYS days) — or (b) tonight's play-by-play, summed by player
    * and period (pbpSummary's pq, basketball and football), read once at the review when the break's box wasn't (partPqFor). No new request
@@ -18430,7 +18434,7 @@ Answer with the JSON object described by the response format.`;
   /* 1.38 — the live numbers without skips (the user: "for the live projections next to the cards is it possible to not have them skip
    * numbers? like a better way for that cause those increase skips scare me for unders"). Display only — a pick's price, its projection at a
    * read, the grading and the learner are as before:
-   *  · A count read from Real's box (a player's line, a team number) holds between box reads. Real's box is read about once a minute while
+   *  · A count read from Real's box (a player's line, a team number) holds between box reads. Real's box is read every 12 s or so while
    *    the clock runs every second, so the projection slid down as the clock ran with nothing added (the box hadn't been read again), then
    *    jumped by all he had done meanwhile when it was. Now what is still to come is credited as the clock runs, at the pace projected, until
    *    the next box says what he did: the projection holds, and each box moves it only by how far he ran ahead of or behind that pace —
@@ -19027,8 +19031,10 @@ Answer with the JSON object described by the response format.`;
    *  seconds later on the stream's own timeline (its lag behind the reference stream — clockNow) — the silence of a dense stream says
    *  something only up to now, so a dense stream still running at `now` runs on at the real second for those seconds. */
   const STOP_SETTLE_MS = 3000, STOP_SETTLE = 2;
-  /** 1.66 (c) — how long a dense store's clock runs on after its last sighting before it is taken as stopped: its next second half a second late. */
-  const DENSE_T1 = 1.5;
+  /** 1.66 (c) — how long a dense store's clock runs on after its last sighting before it is taken as stopped: its next second 0.8 s late
+   *  (1.8 s, not the 3 s before 1.66; its review: at 1.5 s a push the network or a busy page held back 0.6 s flashed a running clock as
+   *  stopped — 1.8 s rides out a push up to 0.8 s late). */
+  const DENSE_T1 = 1.8;
   /** (1.58.1) Real's clock settling after its own notice: a sighting of Real's own (never an outside scoreboard's) within 3 s of the stop
    *  sighting `sv` and no more than 2 s under the value held `hv`. */
   const stopSettles = (sv, hv, x) => (!x.from || x.from === 'real') && x.at - sv.at <= STOP_SETTLE_MS && hv - x.left <= STOP_SETTLE + 0.05;
@@ -19064,7 +19070,7 @@ Answer with the JSON object described by the response format.`;
     const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt + 30)));
     const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
     // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a store
-    //  that sends its clock every second has stopped once its next second is half a second late: DENSE_T1, never the 3 s it ran on past a
+    //  that sends its clock every second has stopped once its next second is 0.8 s late: DENSE_T1, never the 3 s it ran on past a
     //  whistle before; sparse updates as ever)
     const T1 = dense ? Math.max(DENSE_T1, Math.min(25, 1.5 * quiet)) : Math.max(3, Math.min(25, 1.5 * quiet)), K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
     let run = 0, running = false;
@@ -19277,26 +19283,32 @@ Answer with the JSON object described by the response format.`;
   const clockSig = o => { const c = { ...o }; delete c.liveNote; for (const k of STOP_FIELDS) delete c[k]; return JSON.stringify(c); };
   /* 1.66 (c) — the store's own updates heard as they come (the user, Dec 16 2026: "there is a delay when there is a score in the game or a
    * pause. There needs to be zero delay for this"). The look every half second (300 ms from 1.66) found a pushed score up to that late. Now the
-   * store's methods that take Real's pushes (add / update / set / merge… — never a Get) are wrapped once found, as fetch is: Real's call goes
-   * through as it was and its answer is returned untouched — nothing is asked of Real, nothing of the store changed — and each one looks at
-   * the game on screen in the same task (a microtask, so the score, its lines and the clock's stop are drawn before the page is painted;
-   * storeHookLook). A store whose updates go round the wrap is still looked at every 300 ms. Beside the page, the listener does the same. */
-  const STORE_HOOK_RE = /^(add|update|upsert|set|merge|patch|apply|handle|on|receive|process|replace|put|push|load|insert|sync|refresh)/i, storeHooked = new WeakSet();
-  let storeHookDue = false, storeHookN = 0;
+   * store's game-update methods (AddGames / UpdateGame / SetGames… — STORE_HOOK_RE: never a handler, a Get or anything else) are wrapped once
+   * found, as fetch is: Real's call goes through as it was and its answer is returned untouched — nothing is asked of Real — and each one looks
+   * at the game on screen in the same task (a microtask, so the score, its lines and the clock's stop are drawn before the page is painted;
+   * storeHookLook). A store whose updates go round the wrap is still looked at every 300 ms. Beside the page, the listener does the same.
+   * Its review: prototype methods only, shadowed on the instance — an own field (an arrow function Real may hand to a socket and take off
+   * by its identity) is never touched; a look's own GetGame never kicks another (storeHookIn), and the due flag is let go only after the look
+   * — breaking Real's page is the worst outcome: when unsure, the wrap does less and the 300 ms look carries it. */
+  const STORE_HOOK_RE = /^(add|update|upsert|set|merge|patch|put)Games?$/i, storeHooked = new WeakSet();
+  let storeHookDue = false, storeHookIn = false, storeHookN = 0;
   function storeHook(st) {
     try {
       if (!st || typeof st !== 'object' || storeHooked.has(st) || Object.isFrozen(st)) return 0;
       storeHooked.add(st); const names = new Map(); let n = 0;
-      for (let o = st; o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Object.getOwnPropertyNames(o)) if (!names.has(k)) names.set(k, Object.getOwnPropertyDescriptor(o, k));
+      for (let o = Object.getPrototypeOf(st); o && o !== Object.prototype; o = Object.getPrototypeOf(o)) for (const k of Object.getOwnPropertyNames(o)) if (!names.has(k)) names.set(k, Object.getOwnPropertyDescriptor(o, k));
       for (const [k, d] of names) {
-        if (k === 'constructor' || !STORE_HOOK_RE.test(k) || !d || typeof d.value !== 'function') continue; // (methods only — never a getter read, never a Get)
+        if (k === 'constructor' || !STORE_HOOK_RE.test(k) || !d || typeof d.value !== 'function' || Object.prototype.hasOwnProperty.call(st, k)) continue; // (prototype methods only — never an own field, a getter read or a Get)
         const f = d.value, w = function (...a) { const r = f.apply(this, a); try { storeHookKick(); } catch { /* only a look */ } return r; };
-        try { st[k] = w; n++; } catch { try { Object.defineProperty(st, k, { value: w, configurable: true, writable: true }); n++; } catch { /* the 300 ms look */ } }
+        try { st[k] = w; } catch { /* a non-writable inherited method */ }
+        const od = Object.getOwnPropertyDescriptor(st, k);
+        if (!od || od.value !== w) { try { Object.defineProperty(st, k, { value: w, configurable: true, writable: true }); } catch { /* the 300 ms look */ } }
+        if (Object.getOwnPropertyDescriptor(st, k)?.value === w) n++;
       }
       storeHookN = n; return n;
     } catch { return 0; }
   }
-  function storeHookKick() { if (storeHookDue) return; storeHookDue = true; Promise.resolve().then(() => { storeHookDue = false; storeHookLook(); }); }
+  function storeHookKick() { if (storeHookDue || storeHookIn) return; storeHookDue = true; Promise.resolve().then(() => { try { storeHookLook(); } finally { storeHookDue = false; } }); }
   /** The game on screen looked at in Real's store now (the wrap's microtask): what the 300 ms look does, at once. */
   function storeHookLook() {
     try {
@@ -19317,7 +19329,7 @@ Answer with the JSON object described by the response format.`;
       for (const id of Object.keys(req.m)) {
         if (!has(req.m[id], 'GetGame', 'AddGames')) continue;
         let ex = null; try { ex = req(id); } catch { continue; }
-        for (const k of Object.keys(ex || {})) { const v = ex[k]; if (v && typeof v === 'object' && typeof v.GetGame === 'function') { gameStoreFn = (sport, id2) => { try { return pickGame(v.GetGame({ sport, gameId: id2 })); } catch { return null; } }; storeHook(v); return gameStoreFn; } }
+        for (const k of Object.keys(ex || {})) { const v = ex[k]; if (v && typeof v === 'object' && typeof v.GetGame === 'function') { gameStoreFn = (sport, id2) => { storeHookIn = true; try { return pickGame(v.GetGame({ sport, gameId: id2 })); } catch { return null; } finally { storeHookIn = false; } }; storeHook(v); return gameStoreFn; } }
       }
     } catch { /* the reads keep the clock */ }
     return null;
@@ -19697,11 +19709,12 @@ Answer with the JSON object described by the response format.`;
    *  store), Real's clock read from /light every 9 s (15 s before 1.66: the user's 40%) — only while a ticking line is on screen, in a
    *  period being played, and Real answers (gentle: one small GET). */
   const CLOCK_READ_MS = 9000;
+  const CLOCK_REST = 60000; // (the wait after a read Real didn't answer — a back-off, kept at a minute by 1.66 (c)'s review)
   setInterval(() => {
     try {
       if (!cur.watch || !cur.game || !isLive(cur.game) || document.hidden || !view.open) { if (bridge.on && bridge.watching) { toPage({ t: 'unwatch' }); bridge.watching = null; } return; }
       const wk = `${cur.watch.sport}:${cur.watch.id}`;
-      if (bridge.on) { if (bridge.watching !== wk) { toPage({ t: 'watch', sport: cur.watch.sport, id: cur.watch.id }); bridge.watching = wk; storeSeen.last = ''; } else stopLook('store'); } // (1.58.1: the listener sends only what changed — this look is a look all the same, stopLook)
+      if (bridge.on) { if (bridge.watching !== wk) { storeSeen.last = ''; bridge.watching = wk; toPage({ t: 'watch', sport: cur.watch.sport, id: cur.watch.id }); } else stopLook('store'); } // (1.66 (c) review: forgotten BEFORE the ask — the listener's first look now answers inside it) // (1.58.1: the listener sends only what changed — this look is a look all the same, stopLook)
       else { const fn = realGameStore(); if (fn) storeGame(fn(cur.watch.sport, cur.watch.id)); }
       boxFastTick(); // (1.48: Real's box every 12 s (20 s before 1.66) while you watch the game in play — a card, a tackle, a rebound sooner)
       if (storeAlive() || periodLeft(cur.game, cur.sport) == null || !ui?.body?.querySelector('.lt[data-t="1"]')) return;
@@ -19709,7 +19722,7 @@ Answer with the JSON object described by the response format.`;
       lastClockRead = Date.now(); clockReading = true;
       const watch = cur.watch, askC = Date.now();
       realGetRaw(`/games/${watch.id}/sport/${watch.sport}/light`).then(j => {
-        const g = j?.game; if (!g) { lastClockRead = Date.now() + 45000; return; } // (no answer: a minute before the next try)
+        const g = j?.game; if (!g) { lastClockRead = Date.now() + CLOCK_REST - CLOCK_READ_MS; return; } // (no answer: a minute before the next try — CLOCK_REST, a back-off kept by 1.66 (c))
         if (!cur.watch || cur.watch.id !== watch.id || +g.id !== +watch.id || !cur.game) return;
         const was = cur.game, at = Date.now();
         if (+g.period < +was.period || +cur.gameAt > askC) return; // (1.29 final review, round 5: an answer older than the score on screen — a live check or run() read the game after this was asked — is left: never the score or clock put back, never a take-back)
@@ -19720,7 +19733,7 @@ Answer with the JSON object described by the response format.`;
         const moved = ['awayTeamScore', 'homeTeamScore', 'period', 'periodName', 'status'].some(k => String(cur.game[k]) !== String(was[k]));
         if (['awayTeamScore', 'homeTeamScore'].some(k => String(cur.game[k]) !== String(was[k]))) boxSoon(askC); // (1.66 (c): the box at once on a score, as the store's)
         if ((moved || signed) && host && document.documentElement.contains(host) && !view.settings) render();
-      }).catch(() => { lastClockRead = Date.now() + 45000; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
+      }).catch(() => { lastClockRead = Date.now() + CLOCK_REST - CLOCK_READ_MS; }).finally(() => { clockReading = false; }); // (Real not answering: a minute before the next try)
     } catch { /* only the clock */ }
   }, 300);
   let clockReading = false; // (a clock read in flight: never two at once)
@@ -19977,7 +19990,8 @@ Answer with the JSON object described by the response format.`;
   /*    /milestones (the league's games from Real's start − 6 h) and /live_data/milestone/{id}; never markets, events, series, order     */
   /*    books, trades, portfolio, game stats, batches or player stats — KALSHI_URL is checked before every request;                       */
   /*  - only KALSHI_FIELDS are read (kGet): never last_play's text, never anything price-like;                                           */
-  /*  - every 2 s in play, 6 s in a break or a timeout Kalshi flagged, 15 s while Kalshi still has it scheduled (timed from the send);    */
+  /*  - every 1.2 s in play, 3.6 s in a break or a timeout Kalshi flagged, 9 s while Kalshi still has it scheduled (timed from the      */
+  /*    send — 2 s / 6 s / 15 s before 1.66 (c));                                                                                       */
   /*    never two at once; a 429 backs off 5 → 10 → 20 → 40 → 60 s for every tab (a longer hold another tab stored is never shortened)    */
   /*    and counts as a failure (three → a 5-minute rest, three rests → off for                                                           */
   /*    the session); a 403 with no body (Kalshi's CDN refusing the request) → off for this version, never asked again, never worked     */
@@ -19999,11 +20013,12 @@ Answer with the JSON object described by the response format.`;
   const KALSHI_WINDOW = 6 * 3600e3;
   /** 1.47: answers whose shape the panel can't read (football and the NHL), while Real's clock shows play on and none was ever read —
    *  then the game is let go (a sport whose live data the panel can't read is asked no more than this); the score total from which a
-   *  match whose score keeps disagreeing is dropped (a goal is a lot in hockey). */
-  const KALSHI_UNREAD = 30, KALSHI_DROP = { nhl: 2 };
+   *  match whose score keeps disagreeing is dropped (a goal is a lot in hockey). 1.66 (c) review: counts of answers stand for a time — 30
+   *  → 50 with the answers every 1.2 s, not 2 s, so the game is let go after the same minute as before (KALSHI_MISS 20 → 34 the same way). */
+  const KALSHI_UNREAD = 50, KALSHI_DROP = { nhl: 2 };
   /** 1.49: what the panel couldn't read in such an answer, in its own words (never Kalshi's): the 🔧 report's Kalshi line lists them. */
   const KALSHI_UR = { status: 'a status word it doesn\'t know', nostatus: 'no status', notime: 'in play with no time', time: 'in play with a time it can\'t read', period: 'a period it can\'t map', stamp: 'no time stamp' };
-  const KALSHI_EVERY = 1200, KALSHI_BREAK = 3600, KALSHI_PRE = 9000, /* (2 s / 6 s / 15 s → 1.2 s / 3.6 s / 9 s: the user's 40%, 1.66 (c); the 429 holds untouched) */ KALSHI_BACK = [5, 10, 20, 40, 60], KALSHI_LIST_MS = 600000, KALSHI_MORE = 2, KALSHI_MISS = 20;
+  const KALSHI_EVERY = 1200, KALSHI_BREAK = 3600, KALSHI_PRE = 9000, /* (2 s / 6 s / 15 s → 1.2 s / 3.6 s / 9 s: the user's 40%, 1.66 (c); the 429 holds untouched) */ KALSHI_BACK = [5, 10, 20, 40, 60], KALSHI_LIST_MS = 600000, KALSHI_MORE = 2, KALSHI_MISS = 34, KALSHI_SKEWS = 50; // (KALSHI_SKEWS: the Date-header dates' median over the same stretch as 1.63.14's 30 answers)
   /** The cadence is timed from when a request was sent (not when its answer came: with the tick once a second, "every 2 s" became every
    *  3 s — the tick after next), less this much for the tick's own timing (a tick a few ms early or late never costs a whole second). */
   const KALSHI_GIVE = 120; // (1.66 (c): the tick every 600 ms)
@@ -20272,7 +20287,7 @@ Answer with the JSON object described by the response format.`;
       if (own ? ts < k.lastTs : ts < (k.lastD || 0)) return; // (an older answer than one already taken — a cached copy)
       if (own) k.lastTs = ts; else { k.lastD = ts; st.byDate = (st.byDate || 0) + 1; }
       // Kalshi's clock against this computer's: the Date header (its own second, the middle of it) against the middle of the request
-      if (meta && meta.date && meta.sent) { const sk = (meta.sent + at) / 2 - (meta.date + 500 + (+meta.age || 0) * 1000); if (Math.abs(sk) <= 600000) { k.skews.push(sk); if (k.skews.length > 30) k.skews.shift(); } }
+      if (meta && meta.date && meta.sent) { const sk = (meta.sent + at) / 2 - (meta.date + 500 + (+meta.age || 0) * 1000); if (Math.abs(sk) <= 600000) { k.skews.push(sk); if (k.skews.length > KALSHI_SKEWS) k.skews.shift(); } }
       const skew = k.skews.length ? k.skews.slice().sort((p, q) => p - q)[Math.floor(k.skews.length / 2)] : 0;
       const atOf = s => Math.max(at - 30000, Math.min(at, s * 1000 + 500 + skew));
       const A = Number(kGet(d, 'details', 'away_points')), H = Number(kGet(d, 'details', 'home_points'));
@@ -20442,7 +20457,7 @@ Answer with the JSON object described by the response format.`;
     }
     tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
     if (cur.sport === 'nhl') { try { nhlTick(run); } catch { /* only the power play's words */ } } // (1.65.0 (e): the power play's and the empty-netter's chances with the clock)
-    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); // (1.52: the risk folds' chances, every second; 1.34: the Live board's chances, re-priced at the clock shown — once a second; 1.48: the combos' every 2 s)
+    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); // (1.52: the risk folds' chances; 1.34: the Live board's chances, re-priced at the clock shown; 1.48: the combos' — every 600 ms, the combos 1.2 s: a second and 2 s before 1.66 (c))
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
     for (const el of hc) { const own = stp ? `clock stopped${ss && ss.clk ? ` (${stopTxt(ss)})` : ''} — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
     if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); // (1.34 review: a re-draw lbTick started this frame has scheduled one already — startTick — never two loops)
@@ -20692,8 +20707,8 @@ Answer with the JSON object described by the response format.`;
    * the game, after it without Real's final box, and in one-on-one sports the tab is exactly as it always was. */
   // rates, a best, innings pitched: what Real's box has is no running count — shown as the reading had it
   const PROJ_STATIC = /%|^(\+\/-|pm|plus ?minus|ip|era|whip|avg|obp|slg|ops|gaa|rtg|qbr|ypc|ypr|ypa|lng|long)$/i;
-  // (1.28 review) how old Real's box may be and still be shown as "now": the live check reads it once a minute (the tab's own reason
-  // waits 45 s after a box read — PROJ_GAP), so a box in use is never this old; the box an in-game reading was made from, or one read
+  // (1.28 review) how old Real's box may be and still be shown as "now": the live check reads it every 36 s (the tab's own reason
+  // waits 27 s after a box read — PROJ_GAP; once a minute and 45 s before 1.66 (c)), so a box in use is never this old; the box an in-game reading was made from, or one read
   // before the tab was left, can be — its numbers then wait for the next read (projWake reads it when the tab is opened)
   const BOX_OLD = 120000, PROJ_GAP = 27000; // (PROJ_GAP 45 s → 27 s, the live check every 36 s: the user's 40%, 1.66 (c))
   /** Which stretch of regulation a part of the reading's score covers ([s0, s1] as shares), as partActual reads it — or null. */
@@ -20722,7 +20737,7 @@ Answer with the JSON object described by the response format.`;
     if (B && sport === 'nfl' && !/post/i.test(String(g.seasonType || '')) && B.otNext && +g.period > (REG_PERIODS.nfl || 4) && B.a === B.h) B = { ...B, settled: true, otNext: false, ra: 0, rh: 0, secs: null, fNow: 0, k: 0, tie: true }; // (fNow / k: liveBase's own at a settled end — the team numbers' rest reads them)
     const num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = sport === 'soccer' ? goalCurve : x => x;
     // (1.28 review) Real's box is "now" only while it is fresh: the box an in-game reading was made from, or one read before the tab was
-    // left, can be minutes old (the live check reads it once a minute only while something on screen needs it) — older than BOX_OLD,
+    // left, can be minutes old (the live check reads it every 36 s only while something on screen needs it) — older than BOX_OLD,
     // the box's numbers wait for the next read (the score itself comes from the game, read every 36 s and pushed by Real)
     const fresh = final || !cur.boxAt || Date.now() - cur.boxAt < BOX_OLD; // (no box read yet: as before — "isn't read yet")
     const eNow = final || B.inOT || B.otNext || B.settled ? 1 : 1 - B.fNow, eAt = final ? 1 : 1 - B.f0;
@@ -22470,7 +22485,7 @@ Answer with the JSON object described by the response format.`;
   let lbPropKeep = null; // (1.42: the props' list as priced at the last box read — { sig, B })
   function lbBuild(isProp) {
     if (lbMemo && lbMemo[isProp ? 'p' : 't']) return lbMemo[isProp ? 'p' : 't'];
-    // (1.42 — "semi live": the props' chances refresh with each read of Real's box (about once a minute), never as the clock runs between)
+    // (1.42 — "semi live": the props' chances refresh with each read of Real's box (every 12 s or so in play since 1.66 (c)), never as the clock runs between)
     const psig = isProp ? [cur.key, cur.boxAt || 0, minConf(), lineMode(), Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(','), cur.game ? `${cur.game.status}|${playedOut(cur.game) ? 1 : 0}` : ''].join('|') : '';
     if (isProp && !findQ && lbPropKeep && lbPropKeep.sig === psig) { if (lbMemo) lbMemo.p = lbPropKeep.B; return lbPropKeep.B; } // (review: the find box searches every line — lbPool reads findQ)
     const T = minConf(), pool = lbPool(isProp, lbAt()), byQ = new Map(), seen = lbSeenOf(cur.key);
@@ -22907,7 +22922,7 @@ Answer with the JSON object described by the response format.`;
   // ---- the minute that holds
   let planHoldMem = null, planHoldAt = 0;
   const planHoldRead = () => { let v = null; try { v = gv(PLAN_HOLD, null); } catch { v = null; } return v && typeof v === 'object' && !Array.isArray(v) ? v : null; };
-  const planHoldLoad = () => { if (!planHoldMem || Date.now() - planHoldAt > 9000) { planHoldMem = planHoldRead() || planHoldMem || {}; planHoldAt = Date.now(); } return planHoldMem; }; // (review of 1.63.12: read again every 15 s — another tab's minute for the same game is taken, not set twice)
+  const planHoldLoad = () => { if (!planHoldMem || Date.now() - planHoldAt > 9000) { planHoldMem = planHoldRead() || planHoldMem || {}; planHoldAt = Date.now(); } return planHoldMem; }; // (review of 1.63.12: read again every 9 s — 15 s before 1.66 (c) — another tab's minute for the same game is taken, not set twice)
   function planHoldPut(k, v) {
     const M = planHoldRead() || planHoldMem || {}, now = Date.now(); planHoldMem = M; planHoldAt = now; if (v) M[k] = { ...v, at: now }; else delete M[k]; // (review of 1.63.12: merged into what storage holds now — another tab's holds for other games are kept)
     for (const j of Object.keys(M)) if (!(now - (+M[j]?.at || 0) < PLAN_HOLD_LIFE)) delete M[j];
@@ -26122,9 +26137,9 @@ Answer with the JSON object described by the response format.`;
   /** A chance now in whole percents — "under 1%" for a long shot still alive, never "0%" while it is. */
   const sgpPctNow = c => (c == null ? '' : c > 0 && c < 0.5 ? 'under 1%' : `${Math.round(c)}%`);
   const oneInNow = c => (+c >= 1 ? oneIn(c) : ''); // (under 1% says it — never "about 1 in 10000")
-  let sgpLive = []; // (1.48) the combos on screen whose chances run live, by index (data-sgn / data-sgl / data-sgo) — re-priced every 2 s (sgpTick)
+  let sgpLive = []; // (1.48) the combos on screen whose chances run live, by index (data-sgn / data-sgl / data-sgo) — re-priced every 1.2 s (sgpTick; 2 s before 1.66 (c))
   let sgpTickAt = 0, sgpRedrawAt = 0;
-  /** (1.48) The combos' chances on screen, re-priced every 2 s at the clock the panel shows (as the Live cards' are — a player's line with
+  /** (1.48) The combos' chances on screen, re-priced every 1.2 s (2 s before 1.66 (c)) at the clock the panel shows (as the Live cards' are — a player's line with
    *  each read of Real's box); a leg settling draws the panel again (at most every 4 s): its ✓ / ✗ and the card's end are the draw's. */
   function sgpTick() { return slowTime('sgp', sgpTickNow); } // (1.63.16: timed — slow moments)
   function sgpTickNow() {
@@ -28125,9 +28140,8 @@ Answer with the JSON object described by the response format.`;
     // check 1.5 s after a reading lands, Real's store pushing a basket, the board's tick): that draw waits for the slide's end — the LIVE
     // score patched in place meanwhile (the clocks and the cards' chances tick on their own). A click or typing in the panel, a new reading,
     // another tab, view, bar, search or phase draws at once.
-    // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a score, a
-    // new period or Real's stoppage notice draws at once, a slide under way or not: the score patched alone left every line built on it a
-    // slide behind)
+    // (1.66 (c): a score, a new period or Real's stoppage notice drawing the whole body at once, a slide under way or not, was tried and
+    // taken back — it cut the slide's play short; the score is patched in place at once, as above, and the rest drawn at the slide's end)
     const flowS = `${flK}|${view.find || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
     if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
       try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
@@ -29304,9 +29318,9 @@ Answer with the JSON object described by the response format.`;
    *  same game is still on screen and `still()` (a live check that a newer one took over writes nothing). null: nothing was written;
    *  else { at }: the box's time (cur.boxAt), 0 when Real gave no answer. */
   async function readLiveBox(watch, still = () => true) {
-    const from = Date.now(), key = cur.key; boxFlying.add(from); // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once)
+    const from = Date.now(); boxFlying.add(from); boxStart = { key: cur.key, at: from }; // (1.66 (c): the box reads under way, by when each began — boxScoreFire: never two at once; boxStart: the game's last read began then — at most one a score's every BOX_SCORE_GAP)
     try { return await readLiveBox0(watch, still); }
-    finally { boxFlying.delete(from); if (!boxFlying.size && boxAfter) { const a = boxAfter; boxAfter = 0; setTimeout(() => boxScoreFire(key, a), 0); } } // (a score that came while it was under way: read again as soon as it lands)
+    finally { boxFlying.delete(from); if (!boxFlying.size && boxAfter) { const a = boxAfter; boxAfter = null; setTimeout(() => boxScoreFire(a.key, a.at, a.floor), 0); } } // (a score that came while it was under way: its own game's read as soon as it lands — keyed by the score's game, never the read's)
   }
   async function readLiveBox0(watch, still) {
     const boxAt = Date.now(), key = cur.key, sc = scoreSig(cur.game), where = boardSig(cur.game); // (1.29 review: the score and scoreboard the box was read at — boxSeen)
@@ -29326,7 +29340,10 @@ Answer with the JSON object described by the response format.`;
    * 1.66 (c) — at once (the user, Dec 16 2026: "there is a delay when there is a score in the game or a pause. There needs to be zero delay
    * for this"): a score Real's store pushes, or Real's clock read finds, reads the box AT ONCE in every team sport, basketball too (boxSoon
    * → boxScoreFire) — through the pool, never two box reads at once: one under way that began before the score is followed by one the
-   * moment it lands (boxAfter; readLiveBox counts the reads under way — boxFlying), one that began after it is the score's own. Where a
+   * moment it lands (boxAfter; readLiveBox counts the reads under way — boxFlying), one that began after it is the score's own — and at
+   * most one in BOX_SCORE_GAP (6 s) a game: a score under 6 s after the game's last box read began is read 6 s after it, later scores
+   * folded in (boxGapSet; its review: a basket every 3 s had made 20 reads a minute). A score's read counts as boxFastTick's, and Real
+   * not answering it rests both a minute (boxFastRest). Where a
    * score is an event (hockey, soccer, football, baseball — Real's box credits the scorer a moment after the goal) one more read
    * BOX_SOON_MS after the score (4.8 s — 1.29's 8 s cut by the user's 40%), unless a read began since (boxSoonFire). Same guards as ever:
    * something on screen reads the box (boxReaders), the tab in front, Real readable, the lines not paused or stale, the game in play. The
@@ -29370,7 +29387,11 @@ Answer with the JSON object described by the response format.`;
     } catch { /* the live check reads the box */ }
   }
   const BOX_SOON_MS = 4800, BOX_OWE_MAX = 1; // (1.66 (c): 8 s → 4.8 s, and the box's 30 s age, the minute between these reads and the 20 s after a live check gone — the read is at once)
-  let boxSoonT = null, boxSoonDue = 0, boxSoonKey = '', boxSoonAt = 0, boxSoonGot = 0, boxSoonFor = 0, boxReadP = null, boxAfter = 0; // (boxSoonGot: the time of the box it brought; boxSoonFor: the latest score it was asked for; boxAfter: a score a read under way began before)
+  /** 1.66 (c) review — a score's box read at once only when the game's last box read began BOX_SCORE_GAP (6 s) ago or more; else one read
+   *  set for 6 s after that one, and later scores fold into it (basketball's baskets every few seconds: at most one read in 6 s). */
+  const BOX_SCORE_GAP = 6000;
+  let boxSoonT = null, boxSoonDue = 0, boxSoonKey = '', boxSoonAt = 0, boxSoonGot = 0, boxSoonFor = 0, boxReadP = null, boxAfter = null; // (boxSoonGot: the time of the box it brought; boxSoonFor: the latest score it was asked for; boxAfter: { key, at, floor } — a score a read under way began before)
+  let boxStart = { key: '', at: 0 }, boxGapT = null, boxGap = null; // (boxStart: the last box read's game and start; boxGap: { key, at } — the score read waiting out BOX_SCORE_GAP)
   const boxFlying = new Set(); // (1.66 (c): when each box read under way began — readLiveBox)
   /* (1.29 review) the box a score brought is this minute's only while the board still shows the score it was read at: a second score (or
    * one taken back) after it, before the next live check — two goals in a minute, football's try after a touchdown — reached the box up
@@ -29411,35 +29432,48 @@ Answer with the JSON object described by the response format.`;
   /** The guards every box read a score brings keeps: the game on screen in play, the tab in front, Real readable, nothing paused or stale, something on screen reading the box. */
   const boxScoreOk = (watch, key) => !!watch && cur.key === key && !!cur.game && isLive(cur.game) && !document.hidden && canRead() && !(Date.now() - clientOff < 60000) && !(pausedFor() > 0) && !(staleFor() > 0) && boxReaders(watch);
   /** 1.66 (c) — the box read for a score seen at `at`, now: nothing when a read began after it (the score's own is under way or done); one
-   *  under way that began before it → the next one the moment it lands (boxAfter). */
-  function boxScoreFire(key, at) {
+   *  under way that began before it → the next one the moment it lands (boxAfter). Its review: with `floor`, at most one read in
+   *  BOX_SCORE_GAP a game (boxGapSet — the 4.8 s second read of an event sport has none); a read made counts as boxFastTick's (it waits its
+   *  full interval from it); Real not answering rests it a minute, as boxFastTick (boxFastRest — the live check reads the box meanwhile). */
+  function boxScoreFire(key, at, floor = true) {
     try {
-      const watch = cur.watch;
+      const watch = cur.watch, now = Date.now();
       if (!boxScoreOk(watch, key)) return;
       if (+cur.boxAt >= at || [...boxFlying].some(f => f >= at)) return; // (a box read after the score: it has it)
-      if (boxFlying.size) { boxAfter = Math.max(boxAfter, at); return; } // (never two at once)
-      boxSoonAt = Date.now();
-      boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (r?.at) boxSoonGot = r.at; if (r && host && document.documentElement.contains(host) && !view.settings) render(); }).catch(() => {}).finally(() => { boxReadP = null; });
+      if (now < boxFastRest) return; // (Real didn't answer the last: a minute's rest)
+      if (boxFlying.size) { const was = boxAfter && boxAfter.key === key ? boxAfter : null; boxAfter = { key, at: Math.max(was ? was.at : 0, at), floor: !!floor && (!was || was.floor) }; return; } // (never two at once)
+      const last = boxStart.key === key ? +boxStart.at || 0 : 0;
+      if (floor && now - last < BOX_SCORE_GAP) { boxGapSet(key, at, last + BOX_SCORE_GAP); return; } // (at most one in 6 s: set for 6 s after the last)
+      boxSoonAt = now; boxFastAt = now;
+      boxReadP = readLiveBox(watch, () => cur.key === key).then(r => { if (r && !r.at) boxFastRest = Date.now() + 60000; else if (r?.at) boxSoonGot = r.at; if (r && host && document.documentElement.contains(host) && !view.settings) render(); })
+        .catch(() => { boxFastRest = Date.now() + 60000; }).finally(() => { boxReadP = null; });
     } catch { /* the live check reads the box */ }
+  }
+  /** The score read held to BOX_SCORE_GAP after the game's last read: one timer a game, later scores folded into it. */
+  function boxGapSet(key, at, due) {
+    if (boxGapT && boxGap && boxGap.key === key) { boxGap.at = Math.max(boxGap.at, at); return; }
+    if (boxGapT) clearTimeout(boxGapT);
+    boxGap = { key, at };
+    boxGapT = setTimeout(() => { const g = boxGap; boxGapT = null; boxGap = null; if (g) boxScoreFire(g.key, g.at); }, Math.max(0, due - Date.now()));
   }
   function boxSoonFire(key) {
     try {
       const watch = cur.watch, due = boxSoonDue;
       if (!watch || !BOX_EVENT.has(watch.sport) || !boxScoreOk(watch, key)) return; // (the live check reads it, or nothing can)
-      boxScoreFire(key, due - 1); // (the scorer's credit: a read that began since the score had its seconds has it — else one now, or once the one under way lands)
+      boxScoreFire(key, due - 1, false); // (the scorer's credit: a read that began since the score had its seconds has it — else one now, or once the one under way lands; no 6 s floor)
     } catch { /* the live check reads the box */ }
   }
   /* 1.48 — the box while you watch (the user: "possible to have the data update more faster? im seeing them get something like a card or
    * tackle or with any sport and it updates very slow … not sure its the website real or our panel"). Real's page gets the score and the
-   * clock pushed to it the moment they change (its live store — the panel reads it every half second), but the players' and the teams'
-   * numbers — a card, a tackle, a rebound, a shot — come only from the game's box (/stats), which the panel asked for once a minute (the
-   * live check; after a score in hockey, soccer, football and baseball, ~8 s after it). Now, while the game on screen is in play, the panel
+   * clock pushed to it the moment they change (its live store — the panel reads it every 300 ms, and at once through its wrap from 1.66),
+   * but the players' and the teams' numbers — a card, a tackle, a rebound, a shot — come only from the game's box (/stats), which the panel
+   * asked for once a minute (the live check — 36 s from 1.66; after a score, at once from 1.66 — boxSoon). Now, while the game on screen is in play, the panel
    * open, the tab in front and something on screen reads the box (boxReaders), the box is read every BOX_FAST_MS (12 s — 20 s before 1.66) from the last box
    * read — the live check's own read stays the minute's third. Never in a break (halftime, between periods or innings, "End …", 0:00),
    * never while a reading is being gathered, Real can't be read, the lines are paused or stale, or another box read or a live check is
-   * under way; Real refusing or not answering rests it a minute. One small GET in 20 s — gentle. The live check takes a box this read under
-   * 20 s ago at the score it shows as its own (no read again at once), and 1.29's read after a score (boxSoon: the box 30 s+ old) rarely
-   * comes now — the box after a score is at most ~20 s behind it. (Kalshi's live data has no player or team numbers — the clock, the
+   * under way; Real refusing or not answering rests it a minute. One small GET in 12 s (20 s before 1.66) — gentle. The live check takes a
+   * box this read under BOX_FAST_MS ago at the score it shows as its own (no read again at once); a score's own read (boxScoreFire) counts
+   * as this one's — it waits its full interval from it. (Kalshi's live data has no player or team numbers — the clock, the
    * period and the score only — and its terms allow it only for the clock.) */
   const BOX_FAST_MS = 12000; // (20 s → 12 s: the user's 40%, 1.66 (c))
   let boxFastAt = 0, boxFastRest = 0, boxFastGot = 0; // (boxFastGot: the time of the box it brought — the live check takes it as its own)
@@ -29472,7 +29506,7 @@ Answer with the JSON object described by the response format.`;
       // While a fresh read is being made the reading on screen stays up, and its score and live lines keep updating; nothing new is started.
       const busy = cur.phase === 'busy';
       if (busy && !(cur.data && cur.game && isLive(cur.game))) return;
-      const closely = Object.values(cur.preds).some(Boolean); // once there's a prediction, check every minute so the live tracker stays current
+      const closely = Object.values(cur.preds).some(Boolean); // once there's a prediction, check every 36 s so the live tracker stays current
       if (!closely && Date.now() - lastLiveCheck < 69000) return; // (two minutes → 69 s with no reading: 1.66 (c))
       const g = cur.game;
       if (g && isEnded(g)) { // over: wrap it up once (a final seen while a reading was being made too); stopped or called off: a look now and then, in case it's on again
@@ -30870,6 +30904,7 @@ Answer with the JSON object described by the response format.`;
 
   // ---- your say on which games are kept up to date
   const BGL_EVERY = 72000, BGL_D2_EVERY = 36000, BGL_PRE_EVERY = 6 * 60000, BGL_AUTO = 3, BGL_KEEP_MAX = 6, BGL_LEFT_MS = 8 * 3600e3, BGL_TICK = 18000, BGL_LEASE = 90000, BGL_SEED_MS = 5 * 60000; // (2 min / 1 min / 10 min / 30 s → 72 s / 36 s / 6 min / 18 s: the user's 40%, 1.66 (c))
+  const BGL_BACK = 120000, BGL_D2_BACK = 60000, BGL_PRE_BACK = 10 * 60000; // (1.66 (c) review: the back-off after a read Real didn't answer, kept on 1.56's bases)
   /** Your marks, each kept 3 days from its last tap (1.56 review: read so — a mark left past them never turned the automatic list off). */
   const bgPriAll = () => { const m = gv('bgPri', {}); if (!isRec(m)) return {}; const now = Date.now(), o = {}; for (const k of Object.keys(m)) if (k[0] !== '@' && now - +m['@' + k] < 3 * 864e5) { o[k] = m[k]; o['@' + k] = +m['@' + k]; } return o; };
   const bgPriOf = k => { const v = bgPriAll()[k]; return v === 'keep' || v === 'pause' ? v : ''; };
@@ -30927,8 +30962,9 @@ Answer with the JSON object described by the response format.`;
     if ((a && a.fin) || (b && b.fin)) return false;
     const s = b || a, g = a && a.game, st = g ? Date.parse(g.dateTime || '') || 0 : +s.start || 0, pre = s.st ? s.st === 'pre' : !!(g && !isLive(g) && !isEnded(g));
     const last = Math.max(+a?.at || 0, +b?.at || 0, +a?.failAt || 0, +b?.failAt || 0), fail = b ? +b.fail || 0 : +a.fail || 0;
-    const every = pre && st - now > BGL_PRE_EVERY ? BGL_PRE_EVERY : d2Live() && d2S.key === key ? BGL_D2_EVERY : BGL_EVERY;
-    return !(now - last < every * (fail ? Math.min(8, 2 ** fail) : 1));
+    const ip = pre && st - now > BGL_PRE_EVERY, i2 = !ip && d2Live() && d2S.key === key, every = ip ? BGL_PRE_EVERY : i2 ? BGL_D2_EVERY : BGL_EVERY;
+    // (1.66 (c) review: a read Real didn't answer backs off on 1.56's own bases — 10 minutes / a minute / 2 minutes × 2, 4, 8 — while the cadence went × 0.6)
+    return !(now - last < (fail ? (ip ? BGL_PRE_BACK : i2 ? BGL_D2_BACK : BGL_BACK) * Math.min(8, 2 ** fail) : every));
   }
   /** The panel's own sums on another game's numbers: cur lent to that game for fn (synchronous — nothing else runs meanwhile). */
   function bglLend(key, game, stats, preds, rec, fn) {
@@ -31960,8 +31996,8 @@ Answer with the JSON object described by the response format.`;
 
   // ---- the second panel
   /** 1.56 — a second panel for another game (item 16): its score and Real's clock, and the newest reading's lines at your bar — team picks
-   *  or props — each with its chance now in its grade's colour (✓ / ✗ once settled), from the background update's numbers (every minute
-   *  for its game) or the panel's own when it is the game on screen. Its own place (d2Pos), its own game (d2: { key, tab }), ✕ closes it.
+   *  or props — each with its chance now in its grade's colour (✓ / ✗ once settled), from the background update's numbers (every 36 s
+   *  for its game — a minute before 1.66 (c)) or the panel's own when it is the game on screen. Its own place (d2Pos), its own game (d2: { key, tab }), ✕ closes it.
    *  Display only: it reads saved readings and what Real's reads brought — no reading, no request of its own. */
   let d2Host = null, d2Root = null, d2Sig = '', d2Int = 0, d2OptSig = '';
   /** (1.56 review) The second panel is this tab's own — its game and tab kept for the tab (sessionStorage: a reload keeps it), never in the

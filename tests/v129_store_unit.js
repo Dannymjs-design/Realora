@@ -15,10 +15,12 @@ const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
 // the script's timers: short ones run at once (the read spacing), long ones (the box read after a score, a read's time limit) wait in a
 // queue the test fires when their time comes; clearTimeout knows both
 const queue = [], realSet = setTimeout, realClear = clearTimeout;
-const fakeSet = (fn, ms = 0) => { if (ms < 5000 && !/boxSoonFire/.test(String(fn))) return realSet(fn, Math.min(ms, 3)); const t = { __fake: true, fn, ms, due: Date.now() + ms, cleared: false }; queue.push(t); return t; };
+const fakeSet = (fn, ms = 0) => { if (ms < 5000 && !/boxSoonFire|boxGap/.test(String(fn))) return realSet(fn, Math.min(ms, 3)); // (1.66 (c) review: a score's read held to 6 s after the last — boxGap — waits its time too)
+  const t = { __fake: true, fn, ms, due: Date.now() + ms, cleared: false }; queue.push(t); return t; };
 global.clearTimeout = t => { if (t && t.__fake) t.cleared = true; else realClear(t); };
 const fireDue = () => { let n = 0; for (const t of queue.splice(0)) { if (t.cleared) continue; if (t.due <= Date.now()) { n++; t.fn(); } else queue.push(t); } return n; };
 const pending = () => queue.filter(t => !t.cleared && /boxSoonFire/.test(String(t.fn))); // (the box reads a score brought forward — the script's other long timers aside)
+const gapped = () => queue.filter(t => !t.cleared && /boxGap/.test(String(t.fn))); // (1.66 (c) review: a score's read set for 6 s after the game's last box read began)
 const tick = (ms = 30) => new Promise(r => realSet(r, ms));
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 
@@ -151,7 +153,9 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     skew += 4800; fireDue(); await tick();
     check('…and once more 4.8 s on', nStats(S) === 2, S.st.reads);
     S.st.reads.length = 0; skew += 5000; S.st.game = G(1, 3, 1, 7, 0); S.storeGame(G(1, 3, 1, 7, 0)); await tick(); // (another goal 5 s later)
-    check('…a second goal right after: its read at once too (1.29: a minute after the first), its second 4.8 s on', nStats(S) === 1 && pending().length === 1 && Math.abs(pending()[0].ms - 4800) < 200, [S.st.reads, pending().map(t => t.ms)]);
+    check('…a second goal 5 s after the last box read began: its read set for 6 s after that one (1.66 (c) review: at most one box read in 6 s a game; 1.29: a minute after the first), its second 4.8 s on', nStats(S) === 0 && gapped().length === 1 && Math.abs(gapped()[0].ms - 1000) < 200 && pending().length === 1 && Math.abs(pending()[0].ms - 4800) < 200, [S.st.reads, gapped().map(t => t.ms), pending().map(t => t.ms)]);
+    skew += 1000; fireDue(); await tick();
+    check('…which reads it a second later', nStats(S) === 1, S.st.reads);
     queue.length = 0; }
   { // basketball: a basket reads the box at once too — no second read (no scorer's credit to wait for)
     const S = await panel({ sport: 'nba', game: { ...G(50, 48, 2, 6, 0), sport: 'nba', periodName: '2nd' }, rec: { ...recOf(), sport: 'nba' } });
@@ -213,7 +217,9 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     skew += 2000; S.st.game = G(1, 3, 1, 7, 20); S.storeGame(G(1, 3, 1, 7, 20)); await tick();
     check('a second goal while the first one\'s box read is under way: no second read at once (never two at once)', nStats(S) === 1, S.st.reads);
     S.st.hold = null; open(); await tick(); await tick();
-    check('…the second goal\'s read the moment the first lands, one at a time', nStats(S) === 2 && S.st.maxFly <= 1, [S.st.reads, S.st.maxFly]);
+    check('…once the first lands, the second goal\'s read set for 6 s after the first began (1.66 (c) review: at most one box read in 6 s a game)', nStats(S) === 1 && gapped().length === 1 && Math.abs(gapped()[0].due - (Date.now() + 4000)) < 300, [S.st.reads, gapped().map(t => t.due - Date.now())]);
+    skew += 4000; fireDue(); await tick();
+    check('…then read, one at a time', nStats(S) === 2 && S.st.maxFly <= 1, [S.st.reads, S.st.maxFly]);
     queue.length = 0; }
 
   // (1.29 review) the box a score brought is this round's only while the board shows the score it was read at

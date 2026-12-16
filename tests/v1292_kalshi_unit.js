@@ -74,6 +74,7 @@ const on = (store = {}) => Object.assign(store, { settings: { ...(store.settings
 const tick = (S, n = 1, step = 1000) => { for (let i = 0; i < n; i++) { S.extTick(NOW, () => true); NOW += step; } };
 /** Polls the fixture answers in order: before each, this computer's clock when the request went (recv − how long it took). */
 function pollAll(S, gm, polls, o = {}) { for (const p of polls) { gm.q.push(p); NOW = p.recv - p.took + (o.shift || 0); const st = S.extState.get(S.cur.key)?.srcs.kalshi; if (st && st.next > NOW) st.next = NOW; const n = gm.kalshi.length; S.extTick(NOW, () => true); if (gm.kalshi.length !== n + 1) { if (o.soft) return false; throw new Error(`pollAll: no request for a poll (${gm.kalshi.length - n})`); } } return true; } // (the fixture's own times: each poll made due — the cadence is checked on its own)
+const mmK = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; // (1.66 (c): a clock for more answers than 4:36 down to 4:00 holds)
 const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_data.details, d); return p; };
 
 (async () => {
@@ -502,11 +503,11 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     setGame(S, wg({ awayTeamScore: 60, homeTeamScore: 70 }));
     NOW = FX.tx[0].recv - 3000; tick(S, 1, 0);
     const st = S.extState.get('ncaaw:501').srcs.kalshi;
-    const polls = []; for (let i = 0; i < 22; i++) { const p = mk(FX.tx[0], { period_remaining_time: `4:${String(36 - i).padStart(2, '0')}`, last_updated_ts: FX.tx[0].body.live_data.details.last_updated_ts + 2 * i }); p.recv = FX.tx[0].recv + 2000 * i; p.took = 80; polls.push(p); }
-    pollAll(S, gm, polls.slice(0, 19));
-    check('a score that disagrees with Real\'s (58-51 against 60-70): each sighting set aside — none reaches the clock', S.extObs.kalshi.length === 0 && st.ignored === 19 && st.phase === 'poll', [st.ignored, st.phase]);
-    pollAll(S, gm, polls.slice(19, 20));
-    check('…20 sightings in a row set aside for the score, with Real\'s total 6+: not this game — the match dropped, nothing more asked', st.phase === 'none' && /score kept disagreeing/.test(st.why) && st.id === null, [st.phase, st.why]);
+    const polls = []; for (let i = 0; i < 36; i++) { const p = mk(FX.tx[0], { period_remaining_time: mmK(276 - i), last_updated_ts: FX.tx[0].body.live_data.details.last_updated_ts + 2 * i }); p.recv = FX.tx[0].recv + 2000 * i; p.took = 80; polls.push(p); }
+    pollAll(S, gm, polls.slice(0, 33));
+    check('a score that disagrees with Real\'s (58-51 against 60-70): each sighting set aside — none reaches the clock', S.extObs.kalshi.length === 0 && st.ignored === 33 && st.phase === 'poll', [st.ignored, st.phase]);
+    pollAll(S, gm, polls.slice(33, 34));
+    check('…34 sightings in a row set aside for the score (20 before 1.66 (c): the same time at its answers every 1.2 s), with Real\'s total 6+: not this game — the match dropped, nothing more asked', st.phase === 'none' && /score kept disagreeing/.test(st.why) && st.id === null, [st.phase, st.why]);
     const n = gm.kalshi.length; tick(S, 10);
     check('…and nothing more is asked', gm.kalshi.length === n);
   }
@@ -521,15 +522,15 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     check('…but not while Real\'s total is under 6 (the very start: a score both still have to settle)', st.phase === 'poll' && st.ignored === 22);
   }
   {
-    // "in a row": a sighting taken between the ones set aside starts the count again — 15 set aside, one taken (Kalshi's score Real's for
-    // once), 15 more: never 20 in a row, the match kept (counted across the taken one it would be 30 — dropped)
+    // "in a row": a sighting taken between the ones set aside starts the count again — 25 set aside, one taken (Kalshi's score Real's for
+    // once), 25 more: never 34 in a row, the match kept (counted across the taken one it would be 50 — dropped)
     reqs.length = 0; const q = [], gm = kalshiGm({ queue: q }); gm.q = q;
     const S = load(NAMES, on({}), { gm }); setGame(S, wg({ awayTeamScore: 60, homeTeamScore: 70 }));
     NOW = FX.tx[0].recv - 3000; tick(S, 1, 0);
     const st = S.extState.get('ncaaw:501').srcs.kalshi, ts0 = FX.tx[0].body.live_data.details.last_updated_ts;
-    const polls = []; for (let i = 0; i < 31; i++) { const p = mk(FX.tx[0], { period_remaining_time: `4:${String(36 - i).padStart(2, '0')}`, last_updated_ts: ts0 + 2 * i, ...(i === 15 ? { away_points: 60, home_points: 70 } : null) }); p.recv = FX.tx[0].recv + 2000 * i; p.took = 80; polls.push(p); }
+    const polls = []; for (let i = 0; i < 51; i++) { const p = mk(FX.tx[0], { period_remaining_time: mmK(276 - i), last_updated_ts: ts0 + 2 * i, ...(i === 25 ? { away_points: 60, home_points: 70 } : null) }); p.recv = FX.tx[0].recv + 2000 * i; p.took = 80; polls.push(p); }
     pollAll(S, gm, polls, { soft: true }); // (soft: a drop ends the polls — the check below says so)
-    check('…"in a row": 15 set aside, one taken (Kalshi\'s score Real\'s for once), 15 more set aside — the count started again at the taken one, the match kept', st.phase === 'poll' && st.used === 1 && st.ignored === 30 && S.extObs.kalshi.length === 1, [st.phase, st.used, st.ignored]);
+    check('…"in a row": 25 set aside, one taken (Kalshi\'s score Real\'s for once), 25 more set aside — the count started again at the taken one, the match kept', st.phase === 'poll' && st.used === 1 && st.ignored === 50 && S.extObs.kalshi.length === 1, [st.phase, st.used, st.ignored]);
   }
   {
     // sightings set aside because Kalshi shows another period (a quarter ahead — the score off too) never count toward the drop

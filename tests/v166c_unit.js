@@ -15,8 +15,9 @@ const XHR = { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} 
 
 // ---- a stand-in of Real's page: webpack's chunk array, a module holding the GameStore (AddGames takes the socket's pushes) ----
 function realPage() {
-  const map = {};
-  const GameStore = { map, AddGames(o) { for (const g of o.games) { const k = `${g.sport}_${g.id}`; map[k] = Object.assign(map[k] || {}, g); } }, GetGame(o) { return map[`${o.sport}_${o.gameId}`] || null; } };
+  // (a class, as Real's: its methods on the prototype — the wrap's review: prototype methods only, an own field never touched)
+  class Store { constructor() { this.map = {}; } AddGames(o) { for (const g of o.games) { const k = `${g.sport}_${g.id}`; this.map[k] = Object.assign(this.map[k] || {}, g); } } GetGame(o) { return this.map[`${o.sport}_${o.gameId}`] || null; } }
+  const GameStore = new Store();
   const req = id => (String(id) === '46367' ? { Z: GameStore } : {});
   req.m = { 101() {}, 46367() { /* class GameStore { AddGames GetGame } */ } };
   return { GameStore, chunk: { push(c) { try { c[2](req); } catch { /* */ } return 1; } } };
@@ -91,10 +92,10 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
   {
     const pa = (/function pageAgent\(NS, API\) \{[\s\S]*?\n {2}\}\n/.exec(SRC) || [''])[0];
     check('§1c the listener in Real\'s page (pageAgent): the store\'s update methods wrapped once found, each one looking at the watched game at once; the look every 300 ms as the fallback',
-      /hookStore\(v\)/.test(pa) && /watchLook = look; watchT = setInterval\(look, 300\); look\(\);/.test(pa) && /const kick = \(\) => \{ if \(!watchLook \|\| hookDue\) return;/.test(pa) && !/\}, 500\); return; \}/.test(pa));
+      /hookStore\(v\)/.test(pa) && /watchLook = look; watchT = setInterval\(look, 300\); look\(\);/.test(pa) && /const kick = \(\) => \{ if \(!watchLook \|\| hookDue \|\| inLook\) return;/.test(pa) && !/\}, 500\); return; \}/.test(pa));
   }
   // ==================================================================================================================================
-  // §3 A pause: a store that sends its clock every second has stopped once its next second is half a second late
+  // §3 A pause: a store that sends its clock every second has stopped once its next second is 0.8 s late (DENSE_T1 1.8 s — its review)
   // ==================================================================================================================================
   {
     const S = load(['cur', 'noteObs', 'clockNow', 'clockObs'], { settings: { minConf: 60 } });
@@ -102,10 +103,10 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
     const Gm = left => ({ id: 5, sport: 'nba', status: 'inprogress', period: 3, periodName: '3rd', timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: left % 60, awayTeamScore: 60, homeTeamScore: 58 });
     Object.assign(S.cur, { key: 'nba:5', sport: 'nba', game: Gm(360) });
     for (let k = 0; k <= 8; k++) S.noteObs(Gm(368 - k), T - 8000 + k * 1000, 'store');
-    const c0 = S.clockNow(T + 500), c1 = S.clockNow(T + 1600), c2 = S.clockNow(T + 10000);
+    const c0 = S.clockNow(T + 500), c1 = S.clockNow(T + 1900), c2 = S.clockNow(T + 10000);
     check('§3 Real\'s store sending its clock every second: it runs at the real second between pushes', !!c0 && c0.dense && c0.running && Math.abs(c0.left - 359.5) < 0.01, c0);
-    check('…and is stopped 1.5 s after its last push (its next second half a second late) — 3 s before: a pause shown 1.5 s sooner', !!c1 && !c1.running && c1.stopped && Math.abs(c1.left - 358.5) < 0.01, c1);
-    check('…held there', !!c2 && c2.stopped && Math.abs(c2.left - 358.5) < 0.01, c2);
+    check('…and is stopped 1.8 s after its last push (its next second 0.8 s late) — 3 s before: a pause shown 1.2 s sooner', !!c1 && !c1.running && c1.stopped && Math.abs(c1.left - 358.2) < 0.01, c1);
+    check('…held there', !!c2 && c2.stopped && Math.abs(c2.left - 358.2) < 0.01, c2);
   }
   // ==================================================================================================================================
   // §4 The box at once on a score (every team sport), never two at once; the scorer's credit read again 4.8 s on where a score is an event
@@ -149,13 +150,17 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
       if (due.length) { due[0].cleared = true; due[0].fn(); await sleep(30); }
       check('…which reads it again', stats(S) === 2, S.st.reads);
     }
-    { // never two at once: a second score while the first one's read is under way — one more read as soon as it lands
+    { // never two at once: a second score while the first one's read is under way — one more read, 6 s after the first began (its review)
       const S = await panel('nba'); let free; S.st.hold = new Promise(r => { free = r; }); queue.length = 0;
       S.storeGame({ ...S.cur.game, homeTeamScore: 60 }); await sleep(20);
       S.storeGame({ ...S.cur.game, homeTeamScore: 61 }); await sleep(20);
       check('§4c a second basket while the first one\'s box read is under way: no second read at once (never two at once)', stats(S) === 1, S.st.reads);
       S.st.hold = null; free(); await sleep(60);
-      check('…one more as soon as it lands (the one under way began before the second basket)', stats(S) === 2, S.st.reads);
+      const gap = queue.filter(t => !t.cleared && t.ms >= 5000 && t.ms <= 6000);
+      check('…once it lands, one more set for 6 s after the first began (its review: at most one box read in 6 s a game — the one under way began before the second basket)', stats(S) === 1 && gap.length === 1, [S.st.reads, queue.filter(t => !t.cleared).map(t => t.ms)]);
+      const realNow = Date.now; Date.now = () => realNow() + 6100;
+      try { if (gap.length) { gap[0].cleared = true; gap[0].fn(); } await sleep(30); } finally { Date.now = realNow; }
+      check('…which reads it then', stats(S) === 2, S.st.reads);
       S.storeGame({ ...S.cur.game, timeRemainingMinutes: 4 }); await sleep(30);
       check('…the clock moving on reads nothing', stats(S) === 2, S.st.reads);
     }
@@ -172,14 +177,17 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
   {
     const intervals = [];
     const names = ['BOX_FAST_MS', 'CLOCK_READ_MS', 'PROJ_GAP', 'BGL_EVERY', 'BGL_D2_EVERY', 'BGL_PRE_EVERY', 'BGL_TICK', 'CHAT_POLL_MS', 'LN_GAP', 'RA_GAP', 'RA_LIVE', 'RA_PRE', 'FL_TURN', 'BOOK_EVERY', 'EXT_EVERY', 'EXT_TIMEOUT', 'EXT_REST',
-      'KALSHI_EVERY', 'KALSHI_BREAK', 'KALSHI_PRE', 'KALSHI_BACK', 'KALSHI_GIVE', 'PJ_EVERY', 'END_SOON_MS', 'END_BOX_MS', 'DEEP', 'READ_MAX', 'READ_LIMIT', 'FL_GAP', 'RA_RETRY', 'DENSE_T1', 'ML_RETRY', 'BOOK_BACK', 'EXT_FAIL_NEXT', 'bookGap'];
+      'KALSHI_EVERY', 'KALSHI_BREAK', 'KALSHI_PRE', 'KALSHI_BACK', 'KALSHI_GIVE', 'PJ_EVERY', 'END_SOON_MS', 'END_BOX_MS', 'DEEP', 'READ_MAX', 'READ_LIMIT', 'FL_GAP', 'RA_RETRY', 'DENSE_T1', 'ML_RETRY', 'BOOK_BACK', 'EXT_FAIL_NEXT', 'bookGap', 'BGL_BACK', 'BGL_D2_BACK', 'BGL_PRE_BACK', 'CLOCK_REST', 'BOX_SCORE_GAP', 'KALSHI_UNREAD', 'KALSHI_MISS'];
     let S = null; try { S = load(names, { settings: { minConf: 60 } }, { setInterval: (fn, ms) => { intervals.push({ fn: String(fn), ms }); return 0; } }); } catch (e) { S = null; console.log('  (not loaded: ' + String(e).slice(0, 120) + ')'); }
     const v = n => { try { return S ? S[n] : undefined; } catch { return undefined; } };
     const cut = { BOX_FAST_MS: 12000, CLOCK_READ_MS: 9000, PROJ_GAP: 27000, BGL_EVERY: 72000, BGL_D2_EVERY: 36000, BGL_PRE_EVERY: 360000, BGL_TICK: 18000, CHAT_POLL_MS: 36000, LN_GAP: 360000, RA_GAP: 33000, RA_LIVE: 72000, RA_PRE: 360000,
       FL_TURN: 12000, BOOK_EVERY: 108000, EXT_EVERY: 3600, KALSHI_EVERY: 1200, KALSHI_BREAK: 3600, KALSHI_PRE: 9000, PJ_EVERY: 12000, END_SOON_MS: 1200, END_BOX_MS: 1800 };
     const bad = Object.entries(cut).filter(([n, x]) => v(n) !== x).map(([n, x]) => `${n} ${v(n)} (want ${x})`);
     check('§5 the reading and updating cadences cut by 40% (the box 20 → 12 s, Real\'s clock read 15 → 9 s, the games you left 2 min / 1 min / 10 min / 30 s → 72 s / 36 s / 6 min / 18 s, the chat a minute → 36 s, the late news 10 → 6 min, Real\'s answers 55 s / 2 min / 10 min → 33 s / 72 s / 6 min, the free look 20 → 12 s, Real\'s line 3 min → 108 s, the outside clocks 6 → 3.6 s, Kalshi 2 / 6 / 15 s → 1.2 / 3.6 / 9 s, …)', !bad.length, bad.join(' · '));
-    check('…the pool\'s spacing ~200 ms → 120 ms, a deep reading\'s 350 → 210 ms', /async function throttle\(gap = 120\)/.test(SRC) && /gap = 120\) \{ \/\/ \(1\.28/.test(SRC) && /signal = null, gap = 120 \} = \{\}\)/.test(SRC) && v('DEEP') && v('DEEP').gap === 210);
+    check('…NOT cut (its review): the pool\'s spacing ~200 ms, a deep reading\'s 350 ms — "the pool\'s 2 at a time and ~200 ms" stand', /async function throttle\(gap = 200\)/.test(SRC) && /gap = 200\) \{ \/\/ \(1\.28/.test(SRC) && /signal = null, gap = 200 \} = \{\}\)/.test(SRC) && v('DEEP') && v('DEEP').gap === 350);
+    check('…NOT cut (its review): the back-offs — the games you left 2 min / 1 min / 10 min a failure doubling, Real\'s clock read a minute after Real didn\'t answer; the box after a score at most one read per 6 s; the Kalshi counts scaled to cover the same time (50 unreadable answers, 34 disagreeing)',
+      v('BGL_BACK') === 120000 && v('BGL_D2_BACK') === 60000 && v('BGL_PRE_BACK') === 600000 && v('CLOCK_REST') === 60000 && v('BOX_SCORE_GAP') === 6000 && v('KALSHI_UNREAD') === 50 && v('KALSHI_MISS') === 34,
+      [v('BGL_BACK'), v('BGL_D2_BACK'), v('BGL_PRE_BACK'), v('CLOCK_REST'), v('BOX_SCORE_GAP'), v('KALSHI_UNREAD'), v('KALSHI_MISS')]);
     const iv = re => (intervals.find(x => re.test(x.fn)) || {}).ms;
     const want = [[/liveCheck\(\); \}$/, 36000, 'the live check'], [/chatPoll\(\)/, 9000, 'the chat look'], [/lnTick\(\); mbTick\(\)/, 18011, 'the late news'], [/bglTick\(\); \}$/, 18007, 'the games you left'], [/raTick\(\); \}$/, 18000, 'Real\'s answers'],
       [/flTick\(\); \}$/, 9007, 'the free look'], [/mlTick\(\); \}$/, 18017, 'the games list\'s late news'], [/bookTick\(\); \}$/, 12000, 'Real\'s line in play'], [/extTick\(\)$/, 600, 'the outside clocks\' tick'], [/realGameStore\(\)/, 300, 'the store\'s look'], [/^settlePending$|function settlePending/, 36000, 'the settle round'], [/newsTick/, 2400, 'the results notice'], [/bgWatch/, 3000, 'the background\'s look']];

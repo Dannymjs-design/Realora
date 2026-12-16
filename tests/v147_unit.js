@@ -118,9 +118,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
       let left = 700;
       const gm = gmOf(() => ({ period: 2, period_type: 'period', period_remaining_time: mmss(left), away_points: 4, home_points: 0, last_updated_ts: Math.floor(NOW / 1000) - 1 })), S = load(NAMES, on(), { gm });
       setGame(S, nhlGame({ awayTeamScore: ra, homeTeamScore: rh }), NHL_NAMES); tick(S, 1, 0);
-      for (let i = 0; i < 26; i++) { tick(S, 1, 2000); left -= 2; }
+      for (let i = 0; i < 40; i++) { tick(S, 1, 2000); left -= 2; }
       const st = S.extState.get('nhl:902').srcs.kalshi;
-      check(`NHL at ${ra}-${rh}, Kalshi saying 4-0 every answer: ${want ? 'dropped after 20 in a row (Real\'s total 2)' : 'kept — Real\'s total 1 is too early to tell'}`, want ? st.phase === 'none' && /score kept disagreeing/.test(st.why) : st.phase === 'poll', [st.phase, st.why]);
+      check(`NHL at ${ra}-${rh}, Kalshi saying 4-0 every answer: ${want ? 'dropped after 34 in a row (Real\'s total 2 — 20 before 1.66 (c), the same time at its answers every 1.2 s)' : 'kept — Real\'s total 1 is too early to tell'}`, want ? st.phase === 'none' && /score kept disagreeing/.test(st.why) : st.phase === 'poll', [st.phase, st.why]);
     }
   }
   {
@@ -130,11 +130,11 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     const N = S.KALSHI_UNREAD;
     tick(S, (N + 5) * 2, 1000);
     const st = S.extState.get('nfl:901').srcs.kalshi, n1 = gm.kalshi.length;
-    check(`answers whose period the panel can't read (another word for a quarter), Real's clock running: let go after ${N} — "its clock couldn't be read — stopped asking for this game"`, N === 30 && st.phase === 'none' && /clock couldn't be read — stopped asking/.test(st.why) && n1 === 1 + N, [st.phase, st.why, n1]);
+    check(`answers whose period the panel can't read (another word for a quarter), Real's clock running: let go after ${N} — "its clock couldn't be read — stopped asking for this game"`, N === 50 && st.phase === 'none' && /clock couldn't be read — stopped asking/.test(st.why) && n1 === 1 + N, [st.phase, st.why, n1]);
     tick(S, 120, 1000);
     check('…not one more request in the next two minutes', gm.kalshi.length === n1, gm.kalshi.length);
     const rep = S.kalshiReport().join('\n'), log = JSON.stringify(S.diag.items);
-    check('…the 🔧 report says it, with nothing of Kalshi\'s (no title, id, provider, clock, score)', /nfl .*: its clock couldn't be read — stopped asking for this game — asked 31, answered 31/.test(rep) && !/f1c7|Harborview Gulls at|txodds|8:10|\bQ\b/.test(rep), rep);
+    check('…the 🔧 report says it, with nothing of Kalshi\'s (no title, id, provider, clock, score)', new RegExp(`nfl .*: its clock couldn't be read — stopped asking for this game — asked ${1 + N}, answered ${1 + N}`).test(rep) && !/f1c7|Harborview Gulls at|txodds|8:10|\bQ\b/.test(rep), rep);
     check('…and the problem log once: "Kalshi\'s live game data had no clock the panel could read", the game as Real names it, nothing of Kalshi\'s', /Kalshi's live game data had no clock the panel could read/.test(log) && !/f1c7|txodds|(?<!\d)8:10(?!:\d\d| ?[AP]M)/.test(log) /* (1.63.2: the log's own time — 08:10:24 — is not Kalshi's clock; the check failed on a run at 8:10) */, log.slice(0, 400));
   }
   {
@@ -159,9 +159,9 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
     // a status word the panel doesn't know, or in play with no time: the shape it can't read — counted
     for (const [what, ans] of [['a status word it doesn\'t know', { status: 'zebra_phase', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: '8:10', away_points: 10, home_points: 7, last_updated_ts: 1 }], ['in play with no time', { status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7, last_updated_ts: 1 }]]) {
       const gm4 = gmOf(() => ans), S4 = load(NAMES, on(), { gm: gm4 });
-      setGame(S4, nflGame(), NFL_NAMES); tick(S4, 1, 0); tick(S4, 6 * 34, 1000);
+      setGame(S4, nflGame(), NFL_NAMES); tick(S4, 1, 0); tick(S4, 6 * 45, 1000);
       const st4 = S4.extState.get('nfl:901').srcs.kalshi;
-      check(`…${what}: let go after 30 such answers`, st4.phase === 'none' && /couldn't be read/.test(st4.why) && gm4.kalshi.length === 31, [st4.phase, gm4.kalshi.length]);
+      check(`…${what}: let go after 50 such answers (30 before 1.66 (c): the same minute)`, st4.phase === 'none' && /couldn't be read/.test(st4.why) && gm4.kalshi.length === 51, [st4.phase, gm4.kalshi.length]);
     }
     // basketball's live data has been read in live games: never let go, as 1.46
     {

@@ -303,9 +303,9 @@ const D = iso => Date.parse(iso);
     // Real alone: a move after a silence that isn't at the real second (a restart) still never pulls the shown clock up (1.24.2)
     const R = load(NAMES, {}); Object.assign(R.cur, { key: 'nba:6', sport: 'nba', watch: { id: 6, sport: 'nba' }, game: null }); const vs = [];
     for (let t = 0; t <= 10; t++) { R.cur.game = gm(400 - t); R.cur.game.id = 6; R.noteObs(R.cur.game, b + t * 1000, 'store'); vs.push(R.glideTo(R.clockNow(b + t * 1000), b + t * 1000)); }
-    for (let t = 10.25; t <= 15; t += 0.25) vs.push(R.glideTo(R.clockNow(b + t * 1000), b + t * 1000)); // (silence: it runs 1.5 s, then holds — 3 s before 1.66: DENSE_T1)
+    for (let t = 10.25; t <= 15; t += 0.25) vs.push(R.glideTo(R.clockNow(b + t * 1000), b + t * 1000)); // (silence: it runs 1.8 s, then holds — 3 s before 1.66: DENSE_T1)
     R.cur.game = gm(389); R.cur.game.id = 6; R.noteObs(R.cur.game, b + 15000, 'store'); const cR = R.clockNow(b + 15250), vR = R.glideTo(cR, b + 15250);
-    check('…Real alone, a move after its silence that isn\'t at the real second (a restart Real hasn\'t pushed in full): the shown clock waits where it held (388.5 since 1.66 — 1.5 s past the last push) — never pulled up to 389, as 1.24.2', cR.state === 'unknown' && cR.left === 389 && vR <= 388.51 && cR.from === 'real', [cR.state, cR.left, vR]);
+    check('…Real alone, a move after its silence that isn\'t at the real second (a restart Real hasn\'t pushed in full): the shown clock waits where it held (388.2 since 1.66 — 1.8 s past the last push) — never pulled up to 389, as 1.24.2', cR.state === 'unknown' && cR.left === 389 && vR <= 388.21 && cR.from === 'real', [cR.state, cR.left, vR]);
   }
   { // the NHL's feed says stopped; Real's dense store, 6 s behind, falls silent: the clock holds at the NHL's value — no flapping to Real's hold
     const S = load(NAMES, {}), b = 1.75e12, L0 = 900, stopAt = 300, lag = 6, truth = t => (t < stopAt ? L0 - t : L0 - stopAt);

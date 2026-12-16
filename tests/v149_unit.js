@@ -50,15 +50,15 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
       check('…its clock written inside other words ("Q2 8:10") taken too', R.st.phase === 'poll' && R.taken >= 3, [R.st.phase, R.taken]); }
     { const R = run(left => ({ status: 'mid_drive', period: 2, period_type: 'quarter', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 30);
       check('a status word it doesn\'t know, on an answer Kalshi\'s widget calls live, with a clock and a period it reads: play on — taken', R.st.phase === 'poll' && R.taken >= 3, [R.st.phase, R.taken]); }
-    { const R = run(left => ({ status: 'mid_drive', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 220);
-      check('…without the widget\'s word: let go after 30, the 🔧 line saying what it couldn\'t read in the panel\'s own words — "a status word it doesn\'t know ×30"', R.st.phase === 'none' && /couldn't read: a status word it doesn't know ×30/.test(R.rep), R.rep);
+    { const R = run(left => ({ status: 'mid_drive', widget_status: '', period: 2, period_type: 'quarter', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 320);
+      check('…without the widget\'s word: let go after 50 (30 before 1.66 (c)), the 🔧 line saying what it couldn\'t read in the panel\'s own words — "a status word it doesn\'t know ×50"', R.st.phase === 'none' && /couldn't read: a status word it doesn't know ×50/.test(R.rep), R.rep);
       check('…never Kalshi\'s own word, clock or score in the report or the problem log', !/mid_drive|\b7:\d\d\b|\b8:(0\d|10)\b|txodds|f1c7/.test(R.rep + R.log), R.rep); }
-    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7 }), 220);
-      check('in play with no time at all: "in play with no time ×30"', R.st.phase === 'none' && /couldn't read: in play with no time ×30/.test(R.rep), R.rep); }
-    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '8 min 10 sec', away_points: 10, home_points: 7 }), 220);
-      check('in play with a time it can\'t read: "in play with a time it can\'t read ×30" (the time itself never shown)', R.st.phase === 'none' && /couldn't read: in play with a time it can't read ×30/.test(R.rep) && !/8 min/.test(R.rep + R.log), R.rep); }
-    { const R = run(left => ({ status: 'inprogress', period: 2, period_type: 'drive', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 220);
-      check('a period it can\'t map: "a period it can\'t map ×30"', R.st.phase === 'none' && /couldn't read: a period it can't map ×30/.test(R.rep), R.rep); }
+    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '', away_points: 10, home_points: 7 }), 320);
+      check('in play with no time at all: "in play with no time ×50"', R.st.phase === 'none' && /couldn't read: in play with no time ×50/.test(R.rep), R.rep); }
+    { const R = run(() => ({ status: 'inprogress', period: 2, period_type: 'quarter', period_remaining_time: '8 min 10 sec', away_points: 10, home_points: 7 }), 320);
+      check('in play with a time it can\'t read: "in play with a time it can\'t read ×50" (the time itself never shown)', R.st.phase === 'none' && /couldn't read: in play with a time it can't read ×50/.test(R.rep) && !/8 min/.test(R.rep + R.log), R.rep); }
+    { const R = run(left => ({ status: 'inprogress', period: 2, period_type: 'drive', period_remaining_time: mm(left), away_points: 10, home_points: 7 }), 320);
+      check('a period it can\'t map: "a period it can\'t map ×50"', R.st.phase === 'none' && /couldn't read: a period it can't map ×50/.test(R.rep), R.rep); }
     { const R = run(left => ({ status: 'halftime', period: 2, period_type: 'quarter', period_remaining_time: '0:00', away_points: 10, home_points: 7 }), 220);
       check('a break word (halftime) is never counted as unread: asked on, nothing on the line', R.st.phase === 'poll' && !R.st.ur, [R.st.phase, R.st.ur]); }
     Date.now = realNow;

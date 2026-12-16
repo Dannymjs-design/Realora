@@ -61,7 +61,7 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     // dense updates (every second): silence means Real's clock has stopped — as before
     S.cur.game = Gm(28, 33, 3, 6, 0); for (let k = 0; k <= 5; k++) S.noteObs(Gm(28, 33, 3, 6, 0 + 5 - k), T - 6000 + k * 1000, 'store');
     S.cur.game = Gm(28, 33, 3, 6, 0); const d1 = S.clockNow(T), d2 = S.clockNow(T + 10000);
-    check('Real sending its clock every second (dense): it runs at the real second, and stops once Real goes quiet past its usual gap (1.24.2) — 1.5 s after its last push since 1.66 (3 s before)', d1 && d1.dense && d1.running && Math.abs(d1.left - (360 - 1)) < 0.01 && d2 && !d2.running && Math.abs(d2.left - (360 - 1.5)) < 0.01, [d1, d2]);
+    check('Real sending its clock every second (dense): it runs at the real second, and stops once Real goes quiet past its usual gap (1.24.2) — 1.8 s after its last push since 1.66 (3 s before)', d1 && d1.dense && d1.running && Math.abs(d1.left - (360 - 1)) < 0.01 && d2 && !d2.running && Math.abs(d2.left - (360 - 1.8)) < 0.01, [d1, d2]);
     { const before = S.clockNow(T).left; S.noteObs(Gm(28, 33, 3, 6, 0), T + 5000, 'read'); const after = S.clockNow(T + 5000);
       check('without Real\'s live store the reads are the only source: a read that finds the clock where it was is a stoppage, as before (with the store alive a repeated read is no sighting — tests/clock.js) (1.24.2)', after && after.state === 'stopped' && after.left === 360, [before, after]); }
     { const T0 = T + 400000; S.cur.game = Gm(28, 33, 4, 8, 0);
