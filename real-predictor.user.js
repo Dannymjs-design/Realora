@@ -28064,8 +28064,8 @@ Answer with the JSON object described by the response format.`;
     if (view.multi) { ui.body.innerHTML = multiHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.33: a list's team picks and combos)
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); ui.body.scrollTop = scroll; return; }
-    if (cur.phase === 'nokey') { const nv = ui.body.querySelector(':scope > [data-view="nokey"]'); if (nv) { noKeyPatch(nv); return; } ui.body.innerHTML = noKeyHtml(); footTop(); return; } // (1.65.2: no key, ⚙ closed — the short view, drawn once and then patched as ⚙ is: a draw in the middle of a click would swallow it)
     if (phoneHomeNow()) { ui.body.innerHTML = phoneHomeHtml(); footTop(); return; } // (1.62.1: the phone's button opened on a page with no game)
+    if (cur.phase === 'nokey') { const nv = ui.body.querySelector(':scope > [data-view="nokey"]'); if (nv) { noKeyPatch(nv); return; } ui.body.innerHTML = noKeyHtml(); footTop(); return; } // (1.65.2: no key, ⚙ closed — the short view, drawn once and then patched as ⚙ is: a draw in the middle of a click would swallow it)
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
     // (1.47 review) a slide or play-in under way is never cut short or restarted by a re-draw that changes nothing you asked for (the live

@@ -886,7 +886,7 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
     - `raTick` keeps nothing while the panel is folded (its rule: the panel open).
     - `flTick` also asked for `settings.open`. A panel that run() opened over a stored fold therefore never made basketball's in-play shape.
   - **The fix.**
-    - Done with no key leaves ⚙ for a short view (`noKeyHtml`): the free look, "No API key: the panel asks Claude nothing", Real's answers kept with their Save button (`raLineShow` patches it there too), and "⚙ Add a key". The panel opens on it from then on (⚙ `noKeyShort`, a setting; `noKeyShortOn`). ⚙ itself shows until the first Done.
+    - Done with no key leaves ⚙ for a short view (`noKeyHtml`): the free look, "No API key: the panel asks Claude nothing", Real's answers kept with their Save button (`raLineShow` patches it there too), and "⚙ Add a key". The panel opens on it from then on (⚙ `noKeyShort`, a setting; `noKeyShortOn`). ⚙ itself shows until the first Done. It is drawn once and then patched, as ⚙ is (`noKeyPatch`), so a redraw in the middle of a click can't swallow the click. It comes after the phone's own button view.
     - run() never opens a folded panel for "no key", so a fold is kept, as with a key.
     - `flTick` is gated on the panel shown alone, as `raTick` is.
     - The busy line says "Reading the game from Real" with no key, never "then asking Claude".
