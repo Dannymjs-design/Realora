@@ -158,7 +158,7 @@ const looks = (S, wk, from, to, mk = (v, s) => tot(wk, 0, v, s), t0 = 1200, step
     tile = tryV(() => S.ladTot(rec));
   } finally { Date.now = was; }
   const t = strip(card);
-  check('6a: the Under card in play the total climbs past: the warning in place of the number\'s way alone — its chance now and when the climb began', /on track for/.test(t) && /⚠ (trending toward|running past) this Under 139\.5 — \d+% now, was \d+%/.test(t), t.slice(0, 400));
+  check('6a: the Under card in play the total climbs past: the warning in place of the number\'s way alone — in words, the climb\'s numbers, no % (1.22: the cards\' live line has no live %)', /on track for/.test(t) && /⚠ (trending toward|running past) this Under 139\.5 — \d+\.\d → \d+\.\d in the last \d+ min/.test(t) && !/%/.test(t), t.slice(0, 400));
   check('6b: the Total tile\'s head says the total has been running hot', !!tile && !tile.err && /running hot: up \d+\.\d in the last 10 min \(\d+\.\d → \d+\.\d\)/.test(strip(tile.html)), tile && strip(tile.html).slice(0, 500));
   const n = last && last.nums, sc = n ? tryV(() => S.trdTxt(n)) : '';
   check('6c: the game\'s own total, priced for the tiles each draw (trdGameNums), has the trend whichever tab is open', typeof sc === 'string' && /^running hot: up/.test(sc), sc);

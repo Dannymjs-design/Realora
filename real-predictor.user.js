@@ -18606,19 +18606,20 @@ Answer with the JSON object described by the response format.`;
    *  then: "trending toward your Under 139.5 — 61% now, was 84%" (past the line: "running past …") — words: the line as shown; mine: a ★.
    *  Else the longer view, once its chance has fallen TRD_LONG_P since: "the projection has climbed 128.0 → 141.0 since your Under 139.5 was
    *  shown — 41% now, was 90%". */
-  function trdWarn(n, words, mine, pNow) {
+  function trdWarn(n, words, mine, pNow, wo = false) { // (wo: words only — a card's live line keeps 1.22's rule, no live %: the move's numbers say it)
     try {
       const L = +n?.line, dir = n?.dir; if (!words || !n || n.line == null || !Number.isFinite(L) || (dir !== 'over' && dir !== 'under') || !Number.isFinite(+pNow)) return '';
       const against = d => (dir === 'under' ? d > 0 : d < 0), who = mine ? 'your' : 'this';
       const tr = trdOf(n, { long: false });
-      if (tr && against(tr.d)) { const p0 = trdPWas(n, tr.t0); if (p0 != null && p0 - pNow >= 5) return `${(dir === 'under' ? tr.v1 > L : tr.v1 < L) ? 'running past' : 'trending toward'} ${who} ${words} — ${Math.round(+pNow)}% now, was ${p0}%`; } // (its chance has fallen with it: 5 points at least)
+      if (tr && against(tr.d)) { const p0 = trdPWas(n, tr.t0); if (p0 != null && p0 - pNow >= 5) return `${(dir === 'under' ? tr.v1 > L : tr.v1 < L) ? 'running past' : 'trending toward'} ${who} ${words} — ${wo ? `${(Math.round(tr.v0 * 10) / 10).toFixed(1)} → ${(Math.round(tr.v1 * 10) / 10).toFixed(1)} ${trdSpan(tr.span)}` : `${Math.round(+pNow)}% now, was ${p0}%`}`; } // (its chance has fallen with it: 5 points at least)
       const lg = trdLong(n); if (!lg || !against(lg.m.d) || !(lg.p0 - pNow >= TRD_LONG_P)) return '';
       const f = x => (Math.round(x * 10) / 10).toFixed(1), m = lg.m, w = n.who || '';
       const moved = n.kind === 'margin' ? `the margin has moved ${m.up ? `${w ? `${w}'s` : 'its'} way` : `away from ${w || 'it'}`}, ${w ? `${w} ` : ''}${fmtSigned(Math.round(m.v0 * 10) / 10)} → ${fmtSigned(Math.round(m.v1 * 10) / 10)},` : `the projection has ${m.up ? 'climbed' : 'fallen'} ${f(m.v0)} → ${f(m.v1)}`;
+      if (wo) return lg.fromRead ? `${moved.replace(/,$/, '')} since the reading, against ${who} ${words}` : `${moved.replace(/,$/, '')} since ${who} ${words} was shown`;
       return lg.fromRead ? `${moved} since the reading — ${who} ${words} ${Math.round(+pNow)}% now, was ${lg.p0}%` : `${moved} since ${who} ${words} was shown — ${Math.round(+pNow)}% now, was ${lg.p0}%`;
     } catch { return ''; }
   }
-  const trdWarnHtml = (n, words, mine, pNow) => { const t = trdWarn(n, words, mine, pNow); return t ? `<div class="trdw t-bad small" title="${esc(TRD_TITLE)}">⚠ ${esc(t)}</div>` : ''; };
+  const trdWarnHtml = (n, words, mine, pNow, wo = false) => { const t = trdWarn(n, words, mine, pNow, wo); return t ? `<div class="trdw t-bad small" title="${esc(TRD_TITLE)}">⚠ ${esc(t)}</div>` : ''; };
   /** A line's words as the panel writes them: "Under 139.5", "DUKE −5.5" (a margin from its side), from the tracker's numbers. */
   const trdLineWords = n => { const L = +n?.line; if (n?.line == null || !Number.isFinite(L)) return ''; if (n.kind === 'margin') { const x = -L; return `${n.who || ''} ${x > 0 ? '+' : x < 0 ? '−' : ''}${Math.abs(x)}`.trim(); } return n.dir === 'under' ? `Under ${L}` : n.dir === 'over' ? `Over ${L}` : ''; };
   /** Where a shown pick stands right now (null when it can't be tracked) — anchored to where it was made, priced by the newest reading
@@ -18720,7 +18721,7 @@ Answer with the JSON object described by the response format.`;
     const halfLook = r0 => r0?.kind === 'half' && !r0.trigger && r0.atHalf !== false && (+(r0.fracRaw ?? r0.frac) || 0.5) >= 0.38, halves = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(st.by?.sport || cur.sport || '');
     const byTxt = st.by ? ` · by the ${halfLook(st.by) ? (halves ? 'halftime' : 'mid-game') : readingName(st.by)} reading` : ''; // (a newer reading holds the same bet: its numbers — said, never a %)
     const pm = isProp && !st.done && !over ? propMinsOf(t, st.by || rec || cur.data, st) : null; // (1.65.0 (a): his minutes and fouls, and a badge)
-    const tw = !isProp && !st.done && !over && st.nums && st.nums.kind === 'count' && st.nums.pj && Number.isFinite(st.p) ? trdWarnHtml(st.nums, trdLineWords(st.nums), false, trdPct(st.p)) : ''; // (1.66.0 (b): a shown total the number runs against — its chance now and then)
+    const tw = !isProp && !st.done && !over && st.nums && st.nums.kind === 'count' && st.nums.pj && Number.isFinite(st.p) ? trdWarnHtml(st.nums, trdLineWords(st.nums), false, trdPct(st.p), true) : ''; // (1.66.0 (b): a shown total the number runs against — in words, no % (1.22's rule for the cards' live line) — its chance now and then)
     const nums = !st.done && !over && st.nums && cur.game && isLive(cur.game) ? liveNumsHtml(st.nums, pm, tw) : '';
     const bn = isProp && !st.done && !over ? benchNoteHtml(t, st.by || rec || cur.data) : ''; // (1.66.0 a: his side's bench's minutes in a rout)
     const csh = isProp && st.cs && !st.done && !over ? csCardHtml(st.cs, st.by?.sport || rec?.sport || cur.sport) : ''; // (1.66.0 (d): the chat on him — .nolog)
