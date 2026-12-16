@@ -2518,20 +2518,22 @@
     const g = model.shape && Array.isArray(model.shape.g) && model.shape.g.length === 17 && model.shape.g.every(x => Number.isFinite(+x)) ? model.shape.g.map(r3) : null;
     return { v: MDL_V, s: 'h', a: r3(P.a), h: r3(P.h), ...(g ? { g, n: Math.max(0, Math.round(+model.shape.n || 0)) } : {}) };
   }
-  /** Basketball: hoopsModel's in-game step from the kept inputs → { a, h, final } (final: the total with the chance of overtime). */
+  /** Basketball: hoopsModel's in-game step from the kept inputs → { a, h, final, ot } (final: the total with the chance of overtime — ot, its
+   *  part). The share played by the clock to the second (fracLeftRaw — review: fracLeft's 3% floor is the last 1:12 of a college game, and
+   *  the model went on scoring for time the clock no longer had); only the overtime chance's spread keeps that floor, as hoopsModel's. */
   function mdlHoops(mk, game, sport) {
     const M = HOOPS_MODEL[sport], expA = +mk.a, expH = +mk.h; if (!M || !(expA > 0) || !(expH > 0)) return null;
     const sc = [+game.awayTeamScore || 0, +game.homeTeamScore || 0], tot = sc[0] + sc[1];
     if (+game.period > REG_PERIODS[sport]) { // (overtime: what is left of it at the pre-game rate, as hoopsModel)
       const left = (+game.timeRemainingMinutes || 0) + (+game.timeRemainingSeconds || 0) / 60, ra = (left * expA) / M.reg, rh = (left * expH) / M.reg;
-      return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh };
+      return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh, ot: 0 };
     }
-    const f = Math.max(0.02, Math.min(0.999, 1 - fracLeft(game, sport))), g = Array.isArray(mk.g) && mk.g.length === 17 ? mk.g : null, n = g ? Math.max(0, +mk.n || 0) : 0;
+    const f = Math.max(0.02, Math.min(1, 1 - fracLeftRaw(game, sport))), g = Array.isArray(mk.g) && mk.g.length === 17 ? mk.g : null, n = g ? Math.max(0, +mk.n || 0) : 0;
     const k = f * 16, lo = Math.floor(k), gPool = g ? +g[lo] + (+g[Math.min(16, lo + 1)] - +g[lo]) * (k - lo) : f;
     const share = Math.max(0.02, Math.min(0.999, (n * gPool + 40 * f) / (n + 40))), el = f * M.reg, w = el / (el + M.K);
     const ra = (1 - share) * (w * (sc[0] / share) + (1 - w) * expA), rh = (1 - share) * (w * (sc[1] / share) + (1 - w) * expH);
-    const otPts = levelOdds(sc[1] + rh - (sc[0] + ra), MARGIN_SD[sport] * Math.sqrt(1 - f)) * M.ot;
-    return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh + otPts };
+    const otPts = levelOdds(sc[1] + rh - (sc[0] + ra), MARGIN_SD[sport] * Math.sqrt(Math.max(0.03, 1 - f))) * M.ot;
+    return { a: sc[0] + ra, h: sc[1] + rh, final: tot + ra + rh + otPts, ot: otPts };
   }
   /** Soccer: goalsModel's in-game step from the kept rates, the box on screen (xG, red cards) and the clock → { a, h, final }; none past 90'. */
   function mdlSoccer(mk, game, tb) {
@@ -16337,20 +16339,33 @@ Answer with the JSON object described by the response format.`;
   function pushT(g, sp, m = null) {
     if (!g || !isLive(g) || !PUSH_SPORTS.has(sp)) return null;
     const per = +g.period || 0, P = REG_PERIODS[sp], pm = PERIOD_MIN[sp]; if (!(per >= 1) || per > P || !pm) return null;
-    if (sp === 'soccer') { const x = socMinute(g); if (!Number.isFinite(x)) return null; if (per === 1) { if (m && x > m.h1) m.h1 = Math.min(60, x); return x; } return Math.max(45, m ? m.h1 : 45) + Math.max(0, x - 45); }
+    if (sp === 'soccer') { const x = socMinute(g); if (!Number.isFinite(x)) return null; if (per === 1) { if (socBreak(g)) return Math.max(x, m ? m.h1 : 45); /* (review: Real's half-time break sits at the 1st half's last minute seen — its added time kept) */ if (m && x > m.h1) m.h1 = Math.min(60, x); return x; } return Math.max(45, m ? m.h1 : 45) + Math.max(0, x - 45); }
     const mm = +g.timeRemainingMinutes, ss = +g.timeRemainingSeconds || 0; if (g.timeRemainingMinutes == null || !Number.isFinite(mm)) return null;
     const x = mm + ss / 60, el = countsUp(sp) ? x : pm - x; if (!(el >= -0.01 && el <= pm + 0.01)) return null;
     return (per - 1) * pm + Math.max(0, Math.min(pm, el));
   }
-  /** Real's run in progress as read at `at` (with the score then): the newer read wins; none / a level "run" clears it. */
-  const pushRunSee = (m, r, g, at) => { if (m.run && m.run.at > at) return; const a = +r?.away, h = +r?.home; m.run = r && Number.isFinite(a) && Number.isFinite(h) && a !== h ? { a, h, t: +r.timeElapsed || 0, at, sc: [+g.awayTeamScore || 0, +g.homeTeamScore || 0] } : { none: true, at }; };
+  /** Real's run in progress as read at `at`, with the score that answer was of (sc: [away, home]; null when the answer holds none of its
+   *  own — then nothing is added on since): the newer read wins; none / a level "run" clears it. */
+  const pushRunSee = (m, r, sc, at) => { if (m.run && m.run.at > at) return; const a = +r?.away, h = +r?.home; m.run = r && Number.isFinite(a) && Number.isFinite(h) && a !== h ? { a, h, t: +r.timeElapsed || 0, at, sc: Array.isArray(sc) && sc.length === 2 && sc.every(Number.isFinite) ? sc : null } : { none: true, at }; };
+  /** (1.65.0 d review) The score a /stats answer is of — never the panel's score when it lands (Real's store and its box often differ by a
+   *  basket: CAMP @ DUKE's snapshots, 7 reads of 29): its own last frame (stats.differential.scrubFrames) and its period rows added up, each
+   *  side the higher of the two (both are of the same answer and only grow; the college boxes' rows lagged their frames, the NBA's frames
+   *  their rows) → [away, home], or null when it has neither. */
+  function pushBoxSc(st) {
+    let f = null, r = null;
+    const F = st?.stats?.differential?.scrubFrames;
+    if (Array.isArray(F)) { let b = null; for (const q of F) { const x = +q?.x; if (Number.isFinite(x) && (!b || x >= b.x)) b = { x, a: +q.awayScore || 0, h: +q.homeScore || 0 }; } if (b) f = [b.a, b.h]; }
+    const P = st?.gameBoxScore?.periods;
+    if (Array.isArray(P)) { let a = 0, h = 0, n = 0; for (const q of P) { if (q && q.awayTeamScore != null && q.homeTeamScore != null && Number.isFinite(+q.awayTeamScore) && Number.isFinite(+q.homeTeamScore)) { a += +q.awayTeamScore; h += +q.homeTeamScore; n++; } } if (n) r = [a, h]; }
+    return f && r ? [Math.max(f[0], r[0]), Math.max(f[1], r[1])] : f || r;
+  }
   /** One box read of the game on screen (readLiveBox's /stats): its run, hockey's momentum line, the shots in its team box at the clock now. */
   function pushSee(watch, st, at = Date.now()) {
     try {
       const sp = watch?.sport, g = cur.game, S = st?.stats;
       if (!st || !PUSH_SPORTS.has(sp) || !g || watch.id == null || String(g.id) !== String(watch.id) || !isLive(g)) return;
       const m = pushOf(sp, watch.id), T = pushT(g, sp, m);
-      if (RUN_SPORTS.has(sp) && S && typeof S === 'object' && 'activeRun' in S) pushRunSee(m, S.activeRun, g, at);
+      if (RUN_SPORTS.has(sp) && S && typeof S === 'object' && 'activeRun' in S) pushRunSee(m, S.activeRun, pushBoxSc(st), at); // (review: the run's score from the same answer — pushBoxSc)
       if (sp === 'nhl' && Array.isArray(S?.momentum?.momentum)) m.mo = { pts: S.momentum.momentum.map(p => [+p?.x, +p?.y]).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1])), at };
       const labs = PUSH_SHOTS[sp], tb = st.gameBoxScore?.teamBoxScores;
       if (labs && T != null && Array.isArray(tb) && boxReal(tb)) { // (an all-zero box is a game Real has no numbers for — never a sighting)
@@ -16360,18 +16375,19 @@ Answer with the JSON object described by the response format.`;
     } catch { /* nothing kept from this read */ }
   }
   /** /light's game read by the live check (its activeRun, at the time it was asked). */
-  const pushLight = (game, sp, at = Date.now()) => { try { if (!game || !RUN_SPORTS.has(sp) || !('activeRun' in game) || !cur.watch || String(cur.watch.id) !== String(game.id) || !isLive(game)) return; pushRunSee(pushOf(sp, game.id), game.activeRun, game, at); } catch { /* nothing kept */ } };
+  const pushLight = (game, sp, at = Date.now()) => { try { if (!game || !RUN_SPORTS.has(sp) || !('activeRun' in game) || !cur.watch || String(cur.watch.id) !== String(game.id) || !isLive(game)) return; pushRunSee(pushOf(sp, game.id), game.activeRun, [+game.awayTeamScore || 0, +game.homeTeamScore || 0], at); } catch { /* nothing kept */ } };
   /** The Spread tile's run line: "CAMP on an 8-0 run in the last 1:56" (Real's run as its last read had it — under RUN_FRESH old). The run
-   *  side's own points since are added on (its time then left out); once the other side has scored since, nothing until Real's next read
-   *  says whether the run goes on. '' otherwise. */
+   *  side's own points since that read's own score are added on (its time then left out); once the other side has scored since, nothing
+   *  until Real's next read says whether the run goes on. The panel's score behind the read's, or a read with no score of its own: Real's
+   *  figure as read, nothing added (review: never a basket counted twice). '' otherwise. */
   function runHtml(sp, g, A, H) {
     try {
       if (!RUN_SPORTS.has(sp) || !g || !isLive(g) || playedOut(g) || endState(g, sp)) return '';
       const R = pushMem.get(`${sp}:${g.id}`)?.run; if (!R || R.none || !(Date.now() - R.at <= RUN_FRESH)) return '';
-      const da = (+g.awayTeamScore || 0) - R.sc[0], dh = (+g.homeTeamScore || 0) - R.sc[1]; if (da < 0 || dh < 0) return '';
-      const aw = R.a > R.h; if ((aw ? dh : da) > 0) return ''; // (the other side has scored since)
-      const x = (aw ? R.a : R.h) + (aw ? da : dh), y = aw ? R.h : R.a; if (!(x > y)) return '';
-      const s = Math.round(R.t), t = !da && !dh && s > 0 ? ` in the last ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
+      const sc = Array.isArray(R.sc) ? R.sc : null, da = sc ? (+g.awayTeamScore || 0) - sc[0] : 0, dh = sc ? (+g.homeTeamScore || 0) - sc[1] : 0;
+      const aw = R.a > R.h, own = aw ? da : dh; if ((aw ? dh : da) > 0) return ''; // (the other side has scored since)
+      const add = own > 0 && (aw ? dh : da) === 0 ? own : 0, x = (aw ? R.a : R.h) + add, y = aw ? R.h : R.a; if (!(x > y)) return '';
+      const s = Math.round(R.t), t = !add && s > 0 ? ` in the last ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '';
       return `<div class="lw lrun" title="Real's own scoring run in progress, as its live game data had it at the last read (the other side's few points in it included)"><b>${esc(aw ? A : H)}</b> on ${/^(8|11|18|8\d)$/.test(String(x)) ? 'an' : 'a'} <b>${x}-${y}</b> run${esc(t)}</div>`;
     } catch { return ''; }
   }
@@ -16394,7 +16410,7 @@ Answer with the JSON object described by the response format.`;
       let mo = '';
       if (sp === 'nhl') { const s = pushMo(m, T, now); if (s != null && Math.abs(s) >= MO_ON) mo = `Real's momentum: <b>${esc(s < 0 ? A : H)}</b> on top the last ${PUSH_WIN} min`; }
       if (HOOPS.has(sp)) {
-        const R = REG_PERIODS[sp] * PERIOD_MIN[sp], F = liveFr.get(String(g.id))?.fr, s0 = F && F.length && F[F.length - 1].x * R >= T - 1.5 ? frAt(g.id, Math.floor(T - PUSH_WIN + 1e-6) / R) : null;
+        const R = REG_PERIODS[sp] * PERIOD_MIN[sp], F = liveFr.get(String(g.id))?.fr, s0 = F && F.length && F[F.length - 1].x * R >= T - 1.5 ? frAt(g.id, Math.max(0, Math.round(T - PUSH_WIN)) / R) : null; // (review: the frame nearest the span's start — a minute a frame, so 10 ± ½ minutes; floor made it 10 to 11 and jumped at each whole minute)
         const pa = s0 ? (+g.awayTeamScore || 0) - s0[0] : NaN, ph = s0 ? (+g.homeTeamScore || 0) - s0[1] : NaN;
         if (pa >= 0 && ph >= 0) parts.push(`${b(pa, ph, `${A} ${pa}`)} – ${b(ph, pa, `${H} ${ph}`)}`);
       }
@@ -23143,12 +23159,14 @@ Answer with the JSON object described by the response format.`;
    *  the score and clock now (mdlNow — worked out once a read) beside the head's own "on track for" (the reading's). Both numbers ride the
    *  head's ticking clock as its own does (a `.lt` each with the head's data-s / -h, the rest slid with the time left — tickLive), so the
    *  reading's is the head's figure to the digit. on: the head's { have, more, kind, who }; v: the model's final (the head side's margin,
-   *  or the total). '' with no model held. Display only. */
-  function mdlLineHtml(n, on, v) {
+   *  or the total); keep: the part of the model's rest the clock doesn't run down (basketball's chance of overtime in the total — review:
+   *  slid to nothing over the last seconds and back at each redraw, it saw-toothed). '' with no model held. Display only. */
+  function mdlLineHtml(n, on, v, keep = 0) {
     if (!ladOk(on) || !Number.isFinite(+v)) return '';
     const tk = !!n.ticks && n.secs != null && Number.isFinite(+n.secs) && +n.secs > 0, h = +on.have;
-    const num = (m, cls) => { const t = esc(ladOnTrack({ ...on, have: h, more: m })); return tk ? `<span class="lt" data-s="${+n.secs}" data-h="${h}" data-m="${m}" data-k="${on.kind === 'margin' ? 'margin' : 'count'}" data-w="${esc(on.who || '')}" data-t="1"><b class="${cls}">${t}</b></span>` : `<b class="${cls}">${t}</b>`; };
-    return `<div class="lw lmdl" title="The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings; the reading's figure is the head's 'on track for'. Display only: no chance reads it.">scoring model now: ${num(+v - h, 'lp')} (the reading: ${num(+on.more, 'lp pv')})</div>`;
+    const num = (m, cls, k0 = 0) => { const hh = h + k0, mm = m - k0, t = esc(ladOnTrack({ ...on, have: hh, more: mm })); return tk ? `<span class="lt" data-s="${+n.secs}" data-h="${hh}" data-m="${mm}" data-k="${on.kind === 'margin' ? 'margin' : 'count'}" data-w="${esc(on.who || '')}" data-t="1"><b class="${cls}">${t}</b></span>` : `<b class="${cls}">${t}</b>`; };
+    const k0 = on.kind !== 'margin' && Number.isFinite(+keep) && +keep > 0 ? Math.min(+keep, Math.max(0, +v - h)) : 0;
+    return `<div class="lw lmdl" title="The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings; the reading's figure is the head's 'on track for'. Display only: no chance reads it.">scoring model now: ${num(+v - h, 'lp', k0)} (the reading: ${num(+on.more, 'lp pv')})</div>`;
   }
   /** "1 in 3½" — a chance under a half as one in so many (to the half). */
   const ladOneIn = p => { if (!(p > 0.02 && p < 0.4)) return ''; const x = Math.round(2 / p) / 2; return `about 1 in ${Math.floor(x)}${x % 1 ? '½' : ''}`; };
@@ -23244,7 +23262,7 @@ Answer with the JSON object described by the response format.`;
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
     const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>`;
-    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count' }, M.final); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
+    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count' }, M.final, +M.ot || 0); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
     // (1.63.12, the user: "i think wait for drop should also be built in the tiles as well . wait for drop is underated") — where a goal
     // (a run) is an event: when the next is due and the under to take right after it, by the reading's numbers — nothing when none is due
     let drop = ''; try { if (PLAN_SPORTS[sp]) { const w = planShort(scalpPlan(row(`Under ${now + 0.5}`), rl, true)); if (w) drop = `<div class="lw ldrop"><b>Wait for the drop</b> · ${w}</div>`; } } catch { drop = ''; }

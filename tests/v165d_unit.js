@@ -8,7 +8,7 @@ const { load: load0, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const NAMES = ['cur', 'view', 'settings', 'hoopsModel', 'goalsModel', 'ladSpread', 'ladTot', 'trackPick', 'tagBets', 'fracLeftRaw', 'goalCurve', 'frSee', 'predHtml', 'genLines', 'genPred', 'sgpBuild', 'supportOf',
-  '~mdlKeep', '~mdlNow', '~mdlRec', '~pushSee', '~pushLight', '~pushHtml', '~runHtml', '~pushTile', '~pushMem', 'tileWords'];
+  '~mdlKeep', '~mdlNow', '~mdlRec', '~pushSee', '~pushLight', '~pushHtml', '~runHtml', '~pushTile', '~pushMem', '~pushBoxSc', 'tileWords'];
 const load = (store = {}) => load0(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: false }, ...store }, FILE ? { file: FILE } : {});
 const tryV = f => { try { return f(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; } };
 const strip = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').replace(/ \)/g, ')').trim();
@@ -53,7 +53,14 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   const sn = tryV(() => S.mdlNow({ sport: 'soccer', at: 6, mk: smk }, sg, 'soccer'));
   check('1e: soccer keeps each side\'s rate, and worked again with tonight\'s xG and red card it is goalsModel\'s own in-game step', !!smk && smk.s === 's' && !!sn && !sn.err && near(sn.a, SM.live.a, 0.01) && near(sn.h, SM.live.h, 0.01) && near(sn.final, SM.live.final, 0.01), [smk, sn, SM.live && SM.live.final]);
   check('1f: a reading keeps them when it is saved (run(): out.mk from the model its SCORING MODEL section worked out)', /const mk = mdlKeep\(data\.model, sport\); if \(mk\) out\.mk = mk;/.test(SRC));
-  check('1g: (guard) the model\'s inputs never go to Claude: not in READING_SYSTEM\'s or the review\'s words, nor in Edge\'s summary', !/\bmk\b/.test((SRC.match(/function edgeSummary[\s\S]*?\n  }\n/) || [''])[0]));
+  // (review D2) the last minute: the share played to the second (fracLeft's 3% floor held the model at the 1:12 value to the buzzer)
+  {
+    const recE = reading(S, { mk }), atE = [[1, 12], [0, 30], [0, 4]].map(([m0, s0]) => { const gE = game(2, m0, s0, 66, 70); onScreen(S, gE, { pre: null, live: recE, half: null, live2: null }); S.cur.boxAt = realNow() + m0 * 60 + s0; const to = tryV(() => S.ladTot(recE)), M0 = tryV(() => S.mdlNow(recE, gE, 'ncaam')), ln = lineOf(to && to.html, 'lmdl'), v = +((/^scoring model now: ([\d.]+)/.exec(ln) || [])[1]); const lt = /<div class="lw lmdl"[^>]*>scoring model now: <span class="lt" data-s="(\d+)" data-h="([-\d.e]+)" data-m="([-\d.e]+)"/.exec(String(to && to.html)); return { v, ot: M0 && !M0.err ? +M0.ot : NaN, lt: lt ? { s: +lt[1], h: +lt[2], m: +lt[3] } : null, ln }; });
+    check('1h: the last minute — the model\'s total runs down with the clock: 0:30 left at 66-70 within two and a half points of 136 and the overtime share (half a minute\'s scoring), 0:04 within half a point; never frozen at the 1:12 figure',
+      atE.every(x => Number.isFinite(x.v) && Number.isFinite(x.ot)) && atE[0].v > atE[1].v + 0.5 && atE[1].v - (136 + atE[1].ot) <= 2.5 && atE[2].v - (136 + atE[2].ot) <= 0.5 && atE[2].v >= 136, atE);
+    check('1i: …and the overtime share is held as the clock ticks (only the regulation rest slides — no saw-tooth at each redraw): the ticker\'s base at 0:04 is the score and the overtime share', !!atE[2].lt && atE[2].lt.s === 4 && near(atE[2].lt.h, 136 + atE[2].ot, 0.01) && atE[2].lt.m >= 0 && atE[2].lt.m < 0.5, atE[2]);
+  }
+  // (1g: what the requests to Claude and Edge actually carry — section 6, with a reading that keeps them)
 }
 
 // ════ 2. the Spread and Total tiles say it ════════════════════════════════════════════════════════════════════════════════════════════════
@@ -95,10 +102,10 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
 // ════ 3. Real's scoring run under the Spread head ═══════════════════════════════════════════════════════════════════════════════════════════
 {
   const S = load();
-  const st = (run, a, h) => ({ stats: { activeRun: run, injuries: [] }, gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [] });
+  const st = (run, a, h) => ({ stats: { activeRun: run, injuries: [], differential: { scrubFrames: a == null ? [] : [{ x: '0.525', awayScore: a - 4, homeScore: h }, { x: '0.550', awayScore: a, homeScore: h }] } }, gameBoxScore: { teamBoxScores: [], periods: [] }, playerBoxScores: [] }); // (the box's own score: its last frame)
   const rec = reading(S, { frac: 0.5, fracRaw: 0.5, live: { away: 29, home: 42, period: '2', clock: '20:00' }, pred: { projected_points: { away: 61, home: 80 }, winner: { team: 'DUKE', win_probability: 95 }, team_picks: [], player_props: [] } });
   const g = game(2, 18, 20, 37, 42); onScreen(S, g, { pre: null, live: rec, half: null, live2: null });
-  tryV(() => S.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 8, home: 0, timeElapsed: 116, timeElapsedDisplay: ' in last 1:56' })));
+  tryV(() => S.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 8, home: 0, timeElapsed: 116, timeElapsedDisplay: ' in last 1:56' }, 37, 42)));
   const r1 = lineOf(tryV(() => S.ladSpread(rec, null, null))?.html, 'lrun');
   check('3a: Campbell\'s 8-0 run to open the 2nd half (Real\'s activeRun on the box read): "CAMP on an 8-0 run in the last 1:56" under the Spread head', r1 === 'CAMP on an 8-0 run in the last 1:56', r1);
   S.cur.game = game(2, 17, 50, 39, 42);
@@ -112,7 +119,7 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   check('3d: Real\'s /light (the live check) still has it as a run — 10-2, the other side\'s basket in it, as Real counts a run', r4 === 'CAMP on a 10-2 run in the last 2:40', r4);
   tryV(() => S.pushSee({ id: GID, sport: 'ncaam' }, st(null)));
   check('3e: (guard) Real\'s next read has no run: the line goes', lineOf(tryV(() => S.ladSpread(rec, null, null))?.html, 'lrun') === '');
-  tryV(() => S.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 0, home: 11, timeElapsed: 200 })));
+  tryV(() => S.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 0, home: 11, timeElapsed: 200 }, 39, 44)));
   const was = Date.now; Date.now = () => realNow() + 80000;
   const r5 = lineOf(tryV(() => S.ladSpread(rec, null, null))?.html, 'lrun'); Date.now = was;
   check('3f: (guard) a run read over 75 s ago (no read since) is not shown', r5 === '', r5);
@@ -126,6 +133,26 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   // hockey: Real's activeRun lags its goals and comes only now and then — no run line
   const hk = tryV(() => S.runHtml('nhl', { ...g, sport: 'nhl' }, 'NYR', 'NJD'));
   check('3j: (guard) hockey: no run line (Real\'s hockey run comes only now and then and lags its goals)', hk === '' || (hk && hk.err));
+  // (review D1) the run's score is the box's own — the score that /stats answer was of — never the panel's when it lands (Real's store and
+  // its box differ by a basket often: CAMP @ DUKE's snapshots)
+  const S2 = load(), runAt = (S0, a, h) => { S0.cur.game = game(2, 18, 0, a, h); return lineOf(tryV(() => S0.ladSpread(rec, null, null))?.html, 'lrun'); };
+  onScreen(S2, game(2, 18, 20, 35, 42), { pre: null, live: rec, half: null, live2: null }); // (the store one basket behind the box)
+  tryV(() => S2.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 8, home: 0, timeElapsed: 116 }, 37, 42)));
+  const k1 = lineOf(tryV(() => S2.ladSpread(rec, null, null))?.html, 'lrun'), k2 = runAt(S2, 37, 42);
+  check('3k: the store a basket behind the box when it lands (35-42, the box 37-42, CAMP 8-0): Real\'s figure as read, and once the store catches up still "an 8-0 run" — never the basket counted twice', k1 === 'CAMP on an 8-0 run in the last 1:56' && k2 === 'CAMP on an 8-0 run in the last 1:56', [k1, k2]);
+  const S3 = load(); onScreen(S3, game(2, 18, 0, 37, 44), { pre: null, live: rec, half: null, live2: null }); // (the store already has DUKE's basket)
+  tryV(() => S3.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 8, home: 0, timeElapsed: 116 }, 37, 42)));
+  const k3 = lineOf(tryV(() => S3.ladSpread(rec, null, null))?.html, 'lrun'), k4 = runAt(S3, 37, 42);
+  check('3l: the store ahead of the box (37-44 when the box of 37-42 says CAMP 8-0): DUKE has answered by the head\'s own score — no run line; at the box\'s own score it shows', k3 === '' && k4 === 'CAMP on an 8-0 run in the last 1:56', [k3, k4]);
+  const sc = (fr, rows) => tryV(() => S2.pushBoxSc({ stats: { differential: { scrubFrames: fr } }, gameBoxScore: { periods: rows } }));
+  const b1 = sc([{ x: '0.775', awayScore: 51, homeScore: 60 }, { x: '0.800', awayScore: 54, homeScore: 60 }], [{ label: '1st', awayTeamScore: 29, homeTeamScore: 42 }, { label: '2nd', awayTeamScore: 24, homeTeamScore: 18 }]);
+  const b2 = sc([{ x: '0.583', awayScore: 69, homeScore: 70 }, { x: '0.563', awayScore: 69, homeScore: 70 }], [{ label: '1st', awayTeamScore: 30, homeTeamScore: 28 }, { label: '2nd', awayTeamScore: 39, homeTeamScore: 44 }, { label: '3rd', awayTeamScore: null, homeTeamScore: null }]);
+  const b3 = sc([], [{ label: '1st', awayTeamScore: 29, homeTeamScore: 42 }]), b4 = sc(undefined, []);
+  check('3m: the box\'s own score: its newest frame and its rows added up, each side the higher (college rows lag their frames, the NBA\'s frames their rows); rows alone; neither — none (nothing added since)', JSON.stringify([b1, b2, b3, b4]) === JSON.stringify([[54, 60], [69, 72], [29, 42], null]), [b1, b2, b3, b4]);
+  const S4 = load(); onScreen(S4, game(2, 18, 20, 35, 42), { pre: null, live: rec, half: null, live2: null });
+  tryV(() => S4.pushSee({ id: GID, sport: 'ncaam' }, st({ away: 8, home: 0, timeElapsed: 116 })));
+  const k5 = runAt(S4, 39, 42);
+  check('3n: a box with no score of its own: Real\'s figure as read, nothing added on', k5 === 'CAMP on an 8-0 run in the last 1:56', k5);
 }
 
 // ════ 4. who's pushing now on the Winner tile ══════════════════════════════════════════════════════════════════════════════════════════════
@@ -177,6 +204,9 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   check('4g: Campbell @ Duke, 8:58 left: "The last 10 min: CAMP 19 – DUKE 18" (Real\'s frames, the panel\'s score now)', P === 'The last 10 min: CAMP 19 – DUKE 18', P);
   const early = tryV(() => S.pushHtml('ncaam', game(1, 14, 0, 10, 12), 'CAMP', 'DUKE'));
   check('4h: (guard) under ten minutes played: no line', early === '' || !!(early && early.err), early);
+  // (review D3) the frame nearest ten minutes back (a minute a frame): a held score reads the same on both sides of a whole minute
+  const P1 = strip(tryV(() => S.pushHtml('ncaam', game(2, 9, 2, 53, 60), 'CAMP', 'DUKE'))), P2 = strip(tryV(() => S.pushHtml('ncaam', game(2, 8, 58, 53, 60), 'CAMP', 'DUKE')));
+  check('4l: 53-60 held at 9:02 and at 8:58 left: the same "CAMP 19 – DUKE 18" — the span 10 minutes give or take half of one, never jumping at the whole minute', !!P1 && P1 === P2 && P2 === 'The last 10 min: CAMP 19 – DUKE 18', [P1, P2]);
 }
 { // soccer: shots and shots on target from the box reads (`chance`, `sot`)
   const S = load(), SID = 70001;
@@ -188,6 +218,16 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   S.cur.game = sg(2, 70, 1, 0); tryV(() => S.pushSee({ id: SID, sport: 'soccer' }, sb(11, 4, 6, 2), realNow()));
   const P = strip(tryV(() => S.pushHtml('soccer', S.cur.game, 'ARS', 'CHE')));
   check('4i: soccer, 70\': "The last 10 min: shots ARS 5 – CHE 1 · on target 2 – 0"', P === 'The last 10 min: shots ARS 5 – CHE 1 · on target 2 – 0', P);
+}
+{ // (review D4) soccer's half-time break sits at the 1st half's last minute seen: its added time kept in the memory, the span 10 minutes
+  const SID = 70002, sg = (m, s, o = {}) => ({ id: SID, sport: 'soccer', status: 'inprogress', isClosed: false, period: 1, periodName: '1st Half', timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: 0, homeTeamScore: 0, awayTeamId: 1, homeTeamId: 2, ...o });
+  const sb = (ca, sa, ch, sh) => ({ stats: { injuries: [] }, gameBoxScore: { teamBoxScores: [{ teamId: 1, statValues: [{ label: 'chance', value: String(ca) }, { label: 'sot', value: String(sa) }] }, { teamId: 2, statValues: [{ label: 'chance', value: String(ch) }, { label: 'sot', value: String(sh) }] }] } });
+  const half = (first) => { const S = load(); Object.assign(S.cur, { sport: 'soccer', key: `soccer:${SID}`, watch: { id: SID, sport: 'soccer' } }); const seq = [[sg(first, 0), sb(4, 1, 3, 1)], [sg(42, 0), sb(5, 2, 4, 1)], [sg(45, 1), sb(6, 2, 5, 2)], [sg(45, 3), sb(8, 3, 5, 2)], [sg(45, 0, { periodName: 'Halftime' }), sb(8, 3, 5, 2)]];
+    seq.forEach(([g, b], i) => { S.cur.game = g; tryV(() => S.pushSee({ id: SID, sport: 'soccer' }, b, realNow() - (seq.length - 1 - i) * 20000)); });
+    return { P: strip(tryV(() => S.pushHtml('soccer', S.cur.game, 'ARS', 'CHE'))), T: ((tryV(() => S.pushMem)?.get?.(`soccer:${SID}`) || { s: [] }).s || []).map(q => q.T) }; };
+  const h38 = half(38), h35 = half(35);
+  check('4m: half-time after 45\'+3: the 1st half\'s added time stays in the memory, and the last 10 min count from 38\' — "shots ARS 4 – CHE 2 · on target 2 – 1"', JSON.stringify(h38.T) === '[38,42,46,48,48]' && h38.P === 'The last 10 min: shots ARS 4 – CHE 2 · on target 2 – 1', h38);
+  check('4n: …and with a box read seen only at 35\' before it (13 minutes back with the added time), no shots figure — never 13 minutes called 10', JSON.stringify(h35.T) === '[35,42,46,48,48]' && h35.P === '', h35);
 }
 { // the panel: the Live view in play draws them on the tiles (FX's NBA game: BOS @ DAL in the 3rd)
   const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'frSee', '~pushSee', '~mdlKeep'];
@@ -216,4 +256,56 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   const mb = (SRC.match(/\/\* 1\.65\.0 \(d\) — the script's own model between readings[\s\S]*?const mdlRec = [^\n]*\n/) || [''])[0];
   check('5b: (source) the model between readings asks nothing of Real or Claude and writes nothing', !!mb && !/GM_setValue|\bgs\(|realGet|askClaude|claudeJson/.test(mb), mb.length);
 }
-done();
+
+// ════ 6. (review D5) what the requests actually carry: a reading that keeps the model's inputs, its review, the next reading, Edge ══════════
+(async () => {
+  // the inputs a reading keeps, with figures nothing else in a request could hold by chance
+  const MK = { v: 1, s: 'h', a: 71.237, h: 77.893, g: [0, 0.0617, 0.1239, 0.1871, 0.2503, 0.3137, 0.3769, 0.4401, 0.5033, 0.5669, 0.6297, 0.6931, 0.7567, 0.8191, 0.8827, 0.9459, 1], n: 3 };
+  const leaks = txt => ['71.237', '77.893', '0.0617', '0.1239', '0.8827', '"mk"'].filter(x => String(txt).includes(x));
+  const NM = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] };
+  const PICK = { market: 'Moneyline', pick: 'CLE', confidence: 64, team: 'CLE', counts: 'score', reason: 'r', against: 'a' };
+  const xhr = { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
+  // the review of a finished game whose reading kept them
+  {
+    const st = { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } };
+    const fin = { id: 78, sport: 'nba', status: 'closed', isClosed: true, isPostProcessed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 108, homeTeamScore: 112, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'IND', name: 'Pacers' }, homeTeam: { id: 2, key: 'CLE', name: 'Cavaliers' }, gameEndDateTime: new Date(Date.now() - 3600e3).toISOString() };
+    const f = async url => { const p = new URL(url).pathname; const body = /\/light$/.test(p) ? { game: fin } : /\/stats$/.test(p) ? { playerBoxScores: [], gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 30, homeTeamScore: 28 }], teamBoxScores: [] } } : {}; return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
+    const sent = [];
+    const R = tryV(() => load0(['gradeOne', 'wrappedFetch', 'edgeSummary'], st, { ...(FILE ? { file: FILE } : {}), fetch: f, win: xhr, setTimeout: quick,
+      claude: (body, o) => { sent.push(String(o.data)); return { picks: [{ ref: 'T1', type: 'team', market: 'Moneyline', pick: 'CLE', confidence: 64, result: 'win', actual: 'CLE won 112-108' }], projections: [], misses: [], reads: [], summary: 's', playbook: [] }; } }));
+    let ok = false;
+    if (R && !R.err) {
+      await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+      st['pred:nba:78'] = { at: Date.now() - 4 * 3600e3, ver: '1.65.0', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: NM, bar: 60, mk: MK, pred: { projected_points: { away: 108.4, home: 113.1 }, winner: { team: 'CLE', win_probability: 64 }, team_picks: [PICK], player_props: [], player_projections: [] } };
+      ok = await R.gradeOne('pred:nba:78', st['pred:nba:78']).catch(() => false);
+    }
+    check('1g: (guard) a finished game\'s review of a reading that kept the model\'s inputs: the request to Claude holds none of them (it does carry the reading\'s own projected score)', ok && sent.length >= 1 && sent.some(x => x.includes('108.4')) && !sent.some(x => leaks(x).length), { ok, sent: sent.length, leaks: sent.map(leaks) });
+    // Edge's summary of the same reading
+    const es = R && !R.err ? tryV(() => R.edgeSummary({ ...st['pred:nba:78'], graded: undefined }, 'pred:nba:78')) : null;
+    check('1g2: (guard) …Edge\'s summary of it holds none of them', !!es && !es.err && !leaks(JSON.stringify(es)).length, es && leaks(JSON.stringify(es)));
+  }
+  // the next reading of a game whose earlier reading kept them (the in-game reading of the game in play)
+  {
+    const st = { settings: { totalsHigh: false, minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5', open: true } };
+    const IND = { id: 1, key: 'IND', name: 'Pacers' }, CLE = { id: 2, key: 'CLE', name: 'Cavaliers' };
+    const live = { id: 78, sport: 'nba', season: 2026, status: 'inprogress', isClosed: false, awayTeamId: 1, homeTeamId: 2, awayTeam: IND, homeTeam: CLE, dateTime: new Date(Date.now() - 70 * 60000).toISOString(), period: 3, periodName: '3rd', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 70, homeTeamScore: 74 };
+    const f = async url => { const p = new URL(url).pathname; let body = {};
+      if (p === '/games/78/sport/nba/light') body = { game: { ...live } };
+      else if (p === '/games/78/sport/nba/stats') body = { playerBoxScores: [], gameBoxScore: { periods: [{ label: '1st', awayTeamScore: 25, homeTeamScore: 27 }, { label: '2nd', awayTeamScore: 26, homeTeamScore: 28 }, { label: '3rd', awayTeamScore: 19, homeTeamScore: 19 }, { label: '4th', awayTeamScore: null, homeTeamScore: null }], teamBoxScores: [] }, stats: { injuries: [] } };
+      else if (/^\/teams\/\d+\/sport\/\w+$/.test(p)) { const id = +p.split('/')[2]; body = { team: id === 1 ? IND : id === 2 ? CLE : {} }; }
+      else if (/\/players$/.test(p)) body = { players: [] };
+      return { status: 200, ok: true, headers: { get: () => null }, json: async () => body }; };
+    const READ = { summary: 'CLE lead.', winner: { team: 'CLE', win_probability: 60, projected_score: 'IND 108 - CLE 113' }, projected_points: { away: 108, home: 113 }, period_points: [], team_stats: [], market_reads: [], player_projections: [], key_factors: ['LIVE NOW: x'], risks: ['LIVE NOW: y'], poll_picks: [] };
+    const PICKS = { team_picks: [{ ...PICK, risk: 'LIVE NOW: x', risk_clear: 70 }], player_props: [] };
+    const sent = []; let n = 0;
+    const R = tryV(() => load0(['run', 'cur', 'wrappedFetch'], st, { ...(FILE ? { file: FILE } : {}), fetch: f, win: xhr, setTimeout: quick, claude: (body, o) => { sent.push(String(o.data)); n++; return n % 2 ? READ : PICKS; } }));
+    if (R && !R.err) {
+      st['pred:nba:78'] = { at: Date.now() - 3 * 3600e3, ver: '1.65.0', kind: 'pre', sport: 'nba', label: 'IND @ CLE', names: NM, bar: 60, frac: 1, fracRaw: 1, live: null, mk: MK, pred: { projected_points: { away: 108.4, home: 113.1 }, winner: { team: 'CLE', win_probability: 64, projected_score: 'IND 108 - CLE 113' }, team_picks: [PICK], player_props: [] } };
+      await R.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } });
+      Object.assign(R.cur, { key: 'nba:78', gameId: 78, sport: 'nba', watch: { id: 78, sport: 'nba' }, preds: { pre: st['pred:nba:78'], live: null, half: null, live2: null } });
+      await R.run(false).catch(() => null);
+    }
+    check('1g3: (guard) the next reading of a game whose earlier reading kept the model\'s inputs: neither request to Claude (the reading, the picks) holds them (the earlier reading\'s own projected score does go)', sent.length >= 2 && sent.some(x => x.includes('IND 108 - CLE 113')) && !sent.some(x => leaks(x).length), { sent: sent.length, leaks: sent.map(leaks), saved: Object.keys(st).filter(k => k.startsWith('pred:')) });
+  }
+  done();
+})();
