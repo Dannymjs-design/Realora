@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.65.1
+// @version      1.65.2
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -46,7 +46,7 @@
     'claude-fable-5-2': { label: 'Fable 5.2 (most capable, priciest, slowest)', inUsd: 8, outUsd: 40, crUsd: 0.20 },
     // (1.46) crUsd: a cache read's price per M tokens (a cache write costs 1.25× the input price for 5 minutes, 2× for an hour — usageCost)
   };
-  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
+  const DEFAULTS = { apiKey: '', apiKey2: '', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 3, open: true, learn: true, minConf: 60, together: true, learnAuto: true, learnPerDay: 4, deep: true, kalshiClock: false, sgp: true, sgpYes: true, liveBoard: true, liveAi: true, lines: 'main', cheap: true, panelPos: null, d2Pos: null, slim: true, lateNews: true, newsAuto: true, alerts: false, second: false, totalsHigh: true, phone: 'auto', keepAnswers: false, watchLog: false, noKeyShort: false, saver: true }; // (1.28: together / learnAuto / learnPerDay — the background reader; deep — readPlan; 1.29.2: kalshiClock — Kalshi's live game clock, opt-in; 1.32: sgp — same-game combos, sgpYes — the legs Kalshi's combos list)
   const gv = (k, d) => { try { const v = GM_getValue(k); return v === undefined ? d : v; } catch { return d; } };
   /** (1.28) The family a key belongs to — for the problem log and 📈's storage line; never a value. */
   const storeFam = k => { try {
@@ -23708,7 +23708,7 @@ Answer with the JSON object described by the response format.`;
       title = W?.kind === 'row' ? `${esc(ky(W.txt, R))} ${Math.round(W.c)}% · ${ps}` : W?.kind === 'flip' ? `Coin flip · ${ps}` : `${esc(ky(p.winner.team, R))} ${Math.round(p.winner.win_probability)}% · ${ps}`; } // (1.28: a winner in the red is never the title — winnerShown)
     else if (cur.phase === 'busy') title = esc(stepTxt() || 'Working…');
     else if (cur.phase === 'ended') title = 'Game is over — no new prediction';
-    else if (cur.phase === 'nokey') title = 'Add your Claude API key';
+    else if (cur.phase === 'nokey') title = !view.open && settings.keepAnswers === true ? 'No API key · folded: Real\'s answers aren\'t kept' : noKeyShortOn() ? 'Real Predictor · no API key' : 'Add your Claude API key'; // (1.65.2: raTick keeps nothing while the panel is folded)
     else if (cur.phase === 'error') title = 'Prediction failed';
     else if (cur.phase === 'ready') title = 'Prediction ready to run';
     let slN = 0; try { slN = slipItems().filter(it => !slipOver(it)).reduce((n, it) => n + it.c.legs.length, 0); } catch { slN = 0; } // (1.36: my slip — its open legs across games)
@@ -27153,7 +27153,7 @@ Answer with the JSON object described by the response format.`;
   }
   setTimeout(() => { try { if (raChunks().length || gv(RA_ST, null)) raSweep(); } catch { /* the next keep sweeps */ } }, 40000);
   /** ⚙'s line patched in place when what is kept changes — a panel with no key draws nothing else, so no render patches it. */
-  function raLineShow() { try { if (!ui || !view.open || !(view.settings || cur.phase === 'nokey')) return; const el = ui.body.querySelector(':scope > [data-view="settings"] [data-ra]'); if (!el) return; const v = raLineHtml(); if (patched.get(el) !== v) { patched.set(el, v); el.innerHTML = v; } } catch { /* the next render */ } }
+  function raLineShow() { try { if (!ui || !view.open || !(view.settings || cur.phase === 'nokey')) return; const el = ui.body.querySelector(':scope > [data-view="settings"] [data-ra], :scope > [data-view="nokey"] [data-ra]'); if (!el) return; const v = raLineHtml(); if (patched.get(el) !== v) { patched.set(el, v); el.innerHTML = v; } } catch { /* the next render */ } }
   /** ⚙'s line: how much is kept. */
   function raStatus() {
     const cs = raChunks(), b = cs.reduce((a, c) => a + c.bytes, 0) + raBufBytes;
@@ -27161,6 +27161,19 @@ Answer with the JSON object described by the response format.`;
     return `${(b / 1e6).toFixed(b < 1e6 ? 2 : 1)} MB kept since ${new Date((cs[0] || { at: raBufAt }).at).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`;
   }
   /** ⚙'s line under the box: how much is kept, and 🔧's button again (with no key ⚙ is all the panel shows). */
+  /* 1.65.2 — the panel with no API key (the helper browser's LR @ TEX notes, Dec 16 2026: "with no key, the ⚙ settings ('Add your Claude
+   * API key') reopen on every page load and cover Real's right feed and '+ Pane'"; "the 'Done' button … did NOT close them"; folded with ▾
+   * instead, the panel kept no answers from then on — Real's answers have 45-, 20- and 20-minute holes — and a fold was undone at the next
+   * look at the game). Done now leaves ⚙ for this short view, and the panel opens on it from then on (`noKeyShort`, a setting): the free
+   * look, Real's answers kept, and ⚙ to add a key. A fold is kept, as with a key (run() never opens a folded panel for "no key"). */
+  const noKeyShortOn = () => settings.noKeyShort === true && !keyAny();
+  function noKeyHtml() {
+    let fl = ''; try { fl = flHtml('set'); } catch { fl = ''; }
+    return `<div data-view="nokey"><div data-fl>${fl}</div><div class="msg small dim">No API key: the panel asks Claude nothing.</div><div class="small dim" data-ra>${raLineHtml()}</div><div class="foot"><span class="sp"></span><button class="btn" data-act="settings">⚙ Add a key</button></div></div>`;
+  }
+  function noKeyPatch(nv) {
+    try { for (const [sel, f] of [['[data-fl]', () => flHtml('set')], ['[data-ra]', raLineHtml]]) { const el = nv.querySelector(sel); if (!el) continue; const v = f(); if (patched.get(el) !== v && el.innerHTML !== v) { patched.set(el, v); el.innerHTML = v; } } } catch { /* the next draw */ }
+  }
   function raLineHtml() {
     if (settings.keepAnswers !== true && !raChunks().length) return '';
     return `${esc(raStatus())} <button class="btn" data-act="raFile">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>`;
@@ -27465,7 +27478,7 @@ Answer with the JSON object described by the response format.`;
     if (flBusy) return null;
     try {
       if (typeof document !== 'undefined' && document.hidden) return null;
-      if (!view.open || settings.open === false) return null;
+      if (!view.open) return null; // (1.65.2: as raTick — a panel opened by run() over a stored fold never made the shape: "Before tip" alone after a reload)
       const why = flWhy(), raOnly = !keyAny() && settings.keepAnswers === true; // (no key, ⚙ "Keep Real's answers" on: raTick's gathering is the free look — nothing read of its own, a list's game neither)
       // (no read: what is on file — the in-play model's shape, made off the draw; review of 1.65.0 h: ahead of the gates for Real's reads —
       //  a tab with no sign-in heard, or another tab gathering, showed the pre-game numbers the whole game)
@@ -28038,7 +28051,7 @@ Answer with the JSON object described by the response format.`;
     ui.head.innerHTML = headHtml();
     ui.body.style.display = view.open ? '' : 'none';
     if (!view.open) return;
-    if (view.settings || cur.phase === 'nokey') { // (1.28: drawn once, then patched — see settingsHtml)
+    if (view.settings || (cur.phase === 'nokey' && !noKeyShortOn())) { // (1.28: drawn once, then patched — see settingsHtml. 1.65.2: with no key, ⚙ until its first Done — then noKeyHtml)
       const sv = ui.body.querySelector(':scope > [data-view="settings"]');
       if (sv && !view.settingsRedraw) { patchSettings(sv); return; }
       view.settingsRedraw = false; ui.body.innerHTML = settingsHtml(); footTop(ui.body.querySelector(':scope > [data-view="settings"]')); if (sv) ui.body.scrollTop = scroll;
@@ -28052,6 +28065,7 @@ Answer with the JSON object described by the response format.`;
     if (view.board) { ui.body.innerHTML = boardHtml(); footTop(); ui.body.scrollTop = scroll; return; } // (1.28: the games starting together)
     if (view.diag) { ui.body.innerHTML = diagHtml(); footTop(); ui.body.scrollTop = scroll; return; }
     if (phoneHomeNow()) { ui.body.innerHTML = phoneHomeHtml(); footTop(); return; } // (1.62.1: the phone's button opened on a page with no game)
+    if (cur.phase === 'nokey') { const nv = ui.body.querySelector(':scope > [data-view="nokey"]'); if (nv) { noKeyPatch(nv); return; } ui.body.innerHTML = noKeyHtml(); footTop(); return; } // (1.65.2: no key, ⚙ closed — the short view, drawn once and then patched as ⚙ is: a draw in the middle of a click would swallow it)
     // (1.34: the cards slide to their new places when the same tab of the same game is drawn again — a new tab or game just appears)
     const flK = `${cur.key}|${view.tab}|${view.lmode || ''}|${view.which || ''}`;
     // (1.47 review) a slide or play-in under way is never cut short or restarted by a re-draw that changes nothing you asked for (the live
@@ -28071,7 +28085,7 @@ Answer with the JSON object described by the response format.`;
     playSig = pShows ? pSig : null;
     if (playNow) { flipRects = null; playBefore(); } else { playWas = null; if (flSame) flipBefore(); else flipRects = null; }
     if (cur.phase === 'busy' && cur.data && view.open) { ui.body.innerHTML = predHtml(); findDrew = true; workDrawn = workSig(); } // a fresh read is on its way: what you have stays up, still tracked live
-    else if (cur.phase === 'busy') ui.body.innerHTML = (deepNow() && !cur.waitSign ? deepWaitHtml(deepNow()) : `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : `Reading Real's data, then asking Claude${runMine(curRun) && etaHtml(curRun) ? ` · ${etaHtml(curRun)}` : '. Usually 20–60 seconds.'}`}</div></div></div>`)
+    else if (cur.phase === 'busy') ui.body.innerHTML = (deepNow() && !cur.waitSign ? deepWaitHtml(deepNow()) : `<div class="wait"><i></i><div><div>${esc(stepTxt())}…</div><div class="small dim">${cur.waitSign && readerRefused() ? esc(READER_NO_TXT) : cur.waitSign && lateSeen ? esc(lateTxt()) : cur.waitSign ? 'The panel reads Real with the sign-in Real\'s own page uses, and Real\'s page hasn\'t used one here yet (it showed this game from its memory). Any click on Real\'s page that loads something hands it over.' : `${keyAny() ? 'Reading Real\'s data, then asking Claude' : 'Reading the game from Real'}${runMine(curRun) && etaHtml(curRun) ? ` · ${etaHtml(curRun)}` : '. Usually 20–60 seconds.'}`}</div></div></div>`)
       + `<div class="foot"><span class="dim small">Spent today $${spend().toFixed(2)} of $${(+settings.dailyBudget || 0).toFixed(2)}</span><span class="sp"></span>${cancelBtn()}<button class="btn" data-act="settings">⚙</button></div>`; // (1.28: Cancel and ⚙ while the first reading is made)
     else if (cur.phase === 'error') ui.body.innerHTML = `<div class="msg err">${esc(cur.error)}</div><div class="foot"><span class="sp"></span><button class="btn primary" data-act="refresh">Try again</button><button class="btn" data-act="settings">⚙</button></div>`;
     else if (cur.phase === 'ended' && !cur.data) ui.body.innerHTML = `<div class="msg dim">This game has finished, so there's nothing to predict.</div>`;
@@ -28117,7 +28131,7 @@ Answer with the JSON object described by the response format.`;
     if (a && /^slip/.test(a) && slipAct(a, t)) return; // (1.36: my slip)
     if (a && /^(pick|multi)/.test(a) && pickAct(a, t)) return;
     else if (a === 'settings') { view.settings = true; render(); }
-    else if (a === 'closeSettings') { view.settings = false; if (cur.phase === 'nokey' && keyAny() && !cur.offPage) { cur.phase = 'ready'; run(true); } render(); } // (1.62.1 review: never from a page with no game)
+    else if (a === 'closeSettings') { view.settings = false; if (!keyAny() && settings.noKeyShort !== true) { settings.noKeyShort = true; saveSettings(); } /* (1.65.2: with no key, Done leaves ⚙ for the short view — noKeyHtml) */ if (cur.phase === 'nokey' && keyAny() && !cur.offPage) { cur.phase = 'ready'; run(true); } render(); } // (1.62.1 review: never from a page with no game)
     else if (a === 'refresh') run(true);
     else if (a === 'cancelRead') cancelRead();
     else if (a === 'workOpen') { if (curRun) view.workOpen = curRun.my; render(); } // (1.34: the quiet update's chip — its whole line, for this run)
@@ -28764,7 +28778,7 @@ Answer with the JSON object described by the response format.`;
         if (had) { cur.phase = 'done'; cur.step = ''; } else { cur.phase = 'ready'; cur.step = fgElse(myKey) ? ELSE_TXT : bgHere(myKey) ? BG_HERE_TXT : BG_ELSE_TXT; }
         render(); fgWaitElse(myKey, ck); return;
       }
-      if (!keyAny()) { cur.phase = 'nokey'; view.open = true; render(); return; }
+      if (!keyAny()) { cur.phase = 'nokey'; if (settings.open !== false) view.open = true; render(); return; } // (1.65.2: a fold kept — every look at the game used to open it again)
       if (!force && (!settings.auto || spend() >= (+settings.dailyBudget || 0))) {
         if (had) { cur.phase = 'done'; render(); return; } // keep showing what we have
         cur.phase = 'ready'; cur.step = !settings.auto ? 'Automatic predictions are off.' : "Today's budget is used up.";
@@ -28924,7 +28938,7 @@ Answer with the JSON object described by the response format.`;
         return;
       }
       const m = String(err && err.message || err);
-      if (m === 'no-key') { cur.phase = 'nokey'; cur.step = ''; cur.waitSign = false; view.open = true; render(); return; } // (1.28: the key removed in ⚙ while it was read — never "no-key" on screen)
+      if (m === 'no-key') { cur.phase = 'nokey'; cur.step = ''; cur.waitSign = false; if (settings.open !== false) view.open = true; render(); return; } // (1.28: the key removed in ⚙ while it was read — never "no-key" on screen)
       if (m === 'cancelled') { cur.waitSign = false; if (showSaved()) cur.phase = 'done'; else { cur.phase = 'ready'; cur.step = CANCELLED_TXT; } render(); return; } // (never "cancelled" on screen)
       if (m === 'no-headers' && !opts.waitedHeaders) { // a lapsed sign-in: wait for Real to renew it and carry on by itself
         // (1.28 review: a Refresh waits busy over the reading on screen too — the working line says what it waits for and has its Cancel; an

@@ -874,6 +874,28 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
     - The LIVE line's rows come from the newest reading, as the Total tile's do.
   - **Old tests.** v129_track_unit's exact 1.29 formula check became the walk's invariants (both sides lifted, the leader more, within 65–105% of 1.29's lift once whole), plus a smooth, monotone price from 10:00 to 2:30. v141_unit's "COL to score in the 3rd" now counts COL's empty-netter.
 
+- **1.65.2 — the panel with no API key** (Dec 16 2026). These come from the notes of the user's new helper browser, which followed LR @ TEX signed in to Real with no key and "Keep Real's answers" on.
+  - **What the notes said.**
+    - "with no key, the ⚙ settings ('Add your Claude API key') reopen on every page load and cover Real's right feed and '+ Pane'".
+    - "the 'Done' button … did NOT close them".
+    - Folded with ▾ instead, the panel kept nothing from then on. The answers file has holes of 45, 20 and 20 minutes, from 11:15 to 13:00 CT, with reads only at each reload.
+    - After a reload, the free look showed "Before tip" alone.
+  - **Why.**
+    - With no key, `renderInner0` drew ⚙ for as long as `cur.phase` was 'nokey', and Done only cleared `view.settings`.
+    - run()'s two no-key paths set `view.open = true` on every look at the game. This undid a fold without storing it, which also opened the panel at 11:20 CT with no reload.
+    - `raTick` keeps nothing while the panel is folded (its rule: the panel open).
+    - `flTick` also asked for `settings.open`. A panel that run() opened over a stored fold therefore never made basketball's in-play shape.
+  - **The fix.**
+    - Done with no key leaves ⚙ for a short view (`noKeyHtml`): the free look, "No API key: the panel asks Claude nothing", Real's answers kept with their Save button (`raLineShow` patches it there too), and "⚙ Add a key". The panel opens on it from then on (⚙ `noKeyShort`, a setting; `noKeyShortOn`). ⚙ itself shows until the first Done. It is drawn once and then patched, as ⚙ is (`noKeyPatch`), so a redraw in the middle of a click can't swallow the click. It comes after the phone's own button view.
+    - run() never opens a folded panel for "no key", so a fold is kept, as with a key.
+    - `flTick` is gated on the panel shown alone, as `raTick` is.
+    - The busy line says "Reading the game from Real" with no key, never "then asking Claude".
+    - The folded head says "No API key · folded: Real's answers aren't kept" while "Keep Real's answers" is on.
+  - **Seen, not the panel's doing.**
+    - The helper's tab was found "frozen on a stale moment" at each of its 20-minute looks, Real's own page as well. The answers file shows no read of any kind in those gaps, so the tab was hidden or the panel folded.
+    - Real's clock in UTC came from that computer's time zone.
+  - **The user's decision on poll words.** Asked whether Real's live line inside a poll's own words ("Live spread LSU by 41.5") should be cut from what REAL POLLS sends the reading, the user said "keep poll words as they are". CLAUDE.md now says so beside "Real's line in play".
+
 ## Tests by version
 
 - `tests/goal.js` is the ATA @ LEC report end to end (calibration, hit rates, slipped list, score within one live check after a goal — also mid-read and after a hidden tab — and Top picks showing a low-scoring call once, with the rest counted on it — 1.39; the same-outcome flag before). `tests/chase.js` replays the same game's live bug (three goals by 9'): Over 4.5 ≤ 60%, Over 3.5 ≤ 88%, no chasing. `tests/soccer_live_unit.js` covers the goals maths.
@@ -1030,3 +1052,12 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - The review (§10): "Empty Net" in the 1st or before the 3rd's last 10:00 prices nothing, here or for another game; a pre-game EN pick keeps its confidence through priceCheck; no EN support at a reading's moment (`nhlQuiet`); Claude's lines and the moment's prices without the notice (`noNote`, run()'s three call sites and `lend` / `lendMoment`); `stopSee` asks for a draw when a power play's notice goes; a second power play with the first's words after a hidden tab is priced; the LIVE line on the pre-game tab says the tile's number (`predHtml0`).
   
   Changed: `tests/v129_track_unit.js` (the walk's invariants in place of 1.29's formula) and `tests/v141_unit.js` (COL's empty-netter).
+
+- **1.65.2** — `tests/v1652_unit.js`:
+  - Done with no key closes ⚙ to the short view, kept as a setting.
+  - The short view's words and its Save button.
+  - The head: open, folded, and before any Done.
+  - With a key, Done changes no no-key setting.
+  - run()'s no-key paths keep a fold.
+  - The free look reads with the panel shown over a stored fold, and nothing while folded.
+  - The busy line with no key.
