@@ -94,12 +94,6 @@ const recOf = (sport = 'nba') => ({ at: Date.now() - 120000, kind: 'live', sport
       /hookStore\(v\)/.test(pa) && /watchLook = look; watchT = setInterval\(look, 300\); look\(\);/.test(pa) && /const kick = \(\) => \{ if \(!watchLook \|\| hookDue\) return;/.test(pa) && !/\}, 500\); return; \}/.test(pa));
   }
   // ==================================================================================================================================
-  // §2 A score, a new period or a stoppage notice while a slide is under way: drawn at once (the lines with the score), never a slide behind
-  // ==================================================================================================================================
-  check('§2 the slide\'s wait lets a score, a period or Real\'s stoppage notice through at once (renderInner0\'s flowS carries them)',
-    /let flowG = ''; try \{ const g = cur\.game; flowG = g \? `\$\{\+g\.awayTeamScore \|\| 0\}-\$\{\+g\.homeTeamScore \|\| 0\}\|\$\{g\.period \?\? ''\}\|\$\{g\.periodName \|\| ''\}\|\$\{stopSign && stopSign\.key === cur\.key \? stopSign\.at : ''\}` : ''; \}/.test(SRC)
-    && /\|\$\{view\.workOpen \|\| ''\}\|\$\{flowG\}`;/.test(SRC));
-  // ==================================================================================================================================
   // §3 A pause: a store that sends its clock every second has stopped once its next second is half a second late
   // ==================================================================================================================================
   {

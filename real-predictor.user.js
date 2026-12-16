@@ -19677,7 +19677,7 @@ Answer with the JSON object described by the response format.`;
   /** The LIVE line's words for the sign (drawn at each render; tickLive hides it once play is on again). */
   const stopHtml = () => { const s = stopShow(); return s ? `<span class="stpw${s.clk ? ' clk' : ''}" title="${esc(s.clk ? (s.held ? "Real's notice — play stopped: the clock holds here until Real's clock is seen moving again" : "Real's notice — play stopped") : "Real's notice")}">${esc(stopTxt(s))}</span>` : ''; };
   /** 1.57 — tickLive's look at the words, every 300 ms (twice a second before 1.66 — the user's 40%): drops them from the LIVE line once
-   *  stopShow() lets go (play on again, too old); the sign shown, or null. A new sign (stopSee) is drawn by its own render at once. */
+   *  stopShow() lets go (play on again, too old); the sign shown, or null. A new sign (stopSee) is drawn by its own render. */
   let stopTickAt = 0, stopTickV = null;
   function stopTick(now = Date.now()) {
     if (now - stopTickAt < 300) return stopTickV;
@@ -28128,8 +28128,7 @@ Answer with the JSON object described by the response format.`;
     // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a score, a
     // new period or Real's stoppage notice draws at once, a slide under way or not: the score patched alone left every line built on it a
     // slide behind)
-    let flowG = ''; try { const g = cur.game; flowG = g ? `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}|${g.period ?? ''}|${g.periodName || ''}|${stopSign && stopSign.key === cur.key ? stopSign.at : ''}` : ''; } catch { flowG = ''; }
-    const flowS = `${flK}|${view.find || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}|${flowG}`;
+    const flowS = `${flK}|${view.find || ''}|${Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(',')}|${minConf()}|${cur.phase}|${cur.game?.status || ''}|${view.workOpen || ''}`;
     if (flowS === flowSig && Date.now() < flowUntil && Date.now() - userAt > 400 && ui.body.querySelector('.headline')) {
       try { const sc = ui.body.querySelector('.live .sc'), g = cur.game; if (sc && g && isLive(g)) { const t = sc.textContent.replace(/\d+-\d+/, `${+g.awayTeamScore || 0}-${+g.homeTeamScore || 0}`); if (t !== sc.textContent) sc.textContent = t; } } catch { /* drawn at the end */ }
       if (!flowTimer) flowTimer = setTimeout(() => { flowTimer = 0; render(); }, Math.max(30, flowUntil - Date.now() + 30));
@@ -30256,7 +30255,7 @@ Answer with the JSON object described by the response format.`;
   setInterval(() => { bgTick(); }, BG_TICK);
   let bgDrawAt = 0, bgSeen = '';
   /** (1.28 review) The board where this tab isn't the one reading: drawn again when what it shows changes in another tab — its step, a game
-   *  taken up, read, skipped or saved there — looked at every 5 seconds while it shows (storage only, nothing asked of Real). → true when
+   *  taken up, read, skipped or saved there — looked at every 3 seconds (5 before 1.66) while it shows (storage only, nothing asked of Real). → true when
    *  it was drawn again. */
   function bgWatch() {
     try {

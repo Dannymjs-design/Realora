@@ -101,6 +101,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…after ~25 s of Real\'s clock neither has gone up with nothing scored — held, or brought down by a box read that found nothing more (1.38: no slide between box reads, no jump back up)', !!r3.teamLine && !!r3.playerLine && r3.teamLine.shown <= r1.teamLine.shown + 1e-9 && r3.playerLine.shown <= r1.playerLine.shown + 1e-9 && near(r3.teamLine) && near(r3.playerLine), { r1: [r1.team, r1.player], r3: [r3.team, r3.player, r3.clock] });
   // a timeout: Real's clock stops
   await pg.evaluate(() => { window.__sock.running = false; }); await sleep(5000);
+  // (1.66 (c): Real's box is read every 12 s while you watch — 20 s before — so a read during the timeout is likely: it brings a held
+  //  projection down to the time its box says has run, as 1.38 does. The two looks are taken after the first box read since the stop)
+  { const stopAt = Date.now() - 5000; for (let i = 0; i < 40 && !reads.some(x => x.at > stopAt && /\/stats$/.test(x.path)); i++) await sleep(500); await sleep(1200); }
   const s1 = await grab(); await sleep(2500); const s2 = await grab();
   check('Real\'s clock stopped (a timeout): the legend\'s clock and every projection stop too', s1.clock === s2.clock && s1.team === s2.team && s1.player === s2.player && near(s2.teamLine) && near(s2.playerLine), { s1: [s1.clock, s1.team, s1.player], s2: [s2.clock, s2.team, s2.player] });
   // a wide table keeps its sideways scroll when the panel is drawn again
