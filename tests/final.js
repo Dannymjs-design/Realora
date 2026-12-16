@@ -7,7 +7,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+  .replace('}, 36000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const names = { a: ['USI', 'Southern Indiana'], h: ['WGA', 'West Georgia'] };
 const T = (market, pick, confidence, more = {}) => ({ market, pick, confidence, reason: 'r', ...more });

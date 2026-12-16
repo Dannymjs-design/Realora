@@ -28,7 +28,7 @@ const withHooks = src => {
     const toFinal = key => { Object.assign(S.cur, { key, watch: { id: +key.split(':')[1], sport: 'nba' }, finalBoxFor: null }); S.cur.game = Gm(100, 104, 4, 0, 30); S.endWatch(); S.cur.game = final; S.endWatch(); };
     timers.length = 0; toFinal('nba:77'); S.__setRun({ key: 'nba:77' });
     const go = timers.find(t => t.ms === S.END_SOON_MS);
-    go.fn(); for (let i = 0; i < 4; i++) { const t = timers[timers.length - 1]; if (t.ms === 4000) { timers.pop(); t.fn(); } }
+    go.fn(); for (let i = 0; i < 4; i++) { const t = timers[timers.length - 1]; if (t.ms === 2400) { timers.pop(); t.fn(); } }
     check('the final seen while a run of this game is in flight (the live check\'s own run(false) still waiting for its /light): the wrap-up waits, then leaves it to that run — no live check, no second run', !!go && S.__lc.length === 0, { lc: S.__lc.length, timers: timers.map(t => t.ms) });
     timers.length = 0; toFinal('nba:78'); S.__setRun({ key: 'nba:99' }); timers.find(t => t.ms === S.END_SOON_MS).fn();
     check('…a run of another game in flight changes nothing: the wrap-up runs the live check', S.__lc.length === 1, S.__lc.length);

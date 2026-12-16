@@ -32,7 +32,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     check('1. a live line\'s number says "on track for" — never "projected" (item 5: it is where the line is on track to end, not the reading\'s projection)', /on track for <b class="lp/.test(h) && !/projected/.test(h), strip(h));
     // (1.63.5: the Spread / Total tiles no longer carry a small "on track for" line — they list their lines and each one's chance now: tests/v1635_tile_unit.js)
     // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
-    check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0(?:, pm = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
+    check('…the Spread / Total tiles\' small line is gone (1.63.5): liveNumsHtml draws the cards\' line only', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
     check('…the gauge\'s card (Pace, the line as a whole, the dot) and the Projections tab\'s live legend and cells say it the same way', /\['On track for', `<b>\$\{esc\(vTxt\(proj\)\)\}<\/b>/.test(SRC) && /the dot: where it is on track to end/.test(SRC) && /Live — now › on track for/.test(SRC) && !/Live — now › projected/.test(SRC));
   }
 
@@ -138,7 +138,7 @@ const doc = () => { const r = mkEl(); return { title: '', createElement: () => (
     const rec3 = (sport, id, a, h, start) => ({ at: start - 2 * H, ver: 'test', kind: 'pre', sport, label: `${a} @ ${h}`, names: { a: [a], h: [h] }, start: new Date(start).toISOString(), bar: 60, live: null, pred: { winner: { team: a, win_probability: 64 }, projected_points: { away: 112, home: 108 }, team_picks: [], player_props: [] } });
     const st = { settings: { totalsHigh: false, minConf: 60, auto: true, learn: true, open: true, pinned: false }, paths: { '/AbCdEfGh12': { id: 501, sport: 'nba' } }, 'pred:nba:501': rec3('nba', 501, 'BOS', 'DAL', now - H), 'pred:nba:502': rec3('nba', 502, 'LAL', 'DEN', now + 3 * H) };
     let loop = null;
-    const G = load(['glSeed', 'glDraw', 'glAct', 'browseTo', 'cur', 'view', 'mount', 'render', 'onClick', '~ui', '~browse', 'activate'], st, { doc: doc(), location: loc, fetch: async () => { throw new Error('no-headers'); }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), setInterval: (fn, ms) => { if (ms === 400) loop = fn; return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, file: process.env.V151_FILE });
+    const G = load(['glSeed', 'glDraw', 'glAct', 'browseTo', 'cur', 'view', 'mount', 'render', 'onClick', '~ui', '~browse', 'activate'], st, { doc: doc(), location: loc, fetch: async () => { throw new Error('no-headers'); }, setTimeout: (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3))), setInterval: (fn, ms) => { if (ms === 240) loop = fn; return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, file: process.env.V151_FILE });
     G.glSeed(); await new Promise(r => setTimeout(r, 120));
     loop(); G.mount(); G.view.open = true; G.render();
     G.onClick({ target: { closest: () => ({ dataset: { act: 'glTog' } }) } });

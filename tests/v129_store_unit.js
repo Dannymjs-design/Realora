@@ -15,10 +15,12 @@ const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
 // the script's timers: short ones run at once (the read spacing), long ones (the box read after a score, a read's time limit) wait in a
 // queue the test fires when their time comes; clearTimeout knows both
 const queue = [], realSet = setTimeout, realClear = clearTimeout;
-const fakeSet = (fn, ms = 0) => { if (ms < 5000) return realSet(fn, Math.min(ms, 3)); const t = { __fake: true, fn, ms, due: Date.now() + ms, cleared: false }; queue.push(t); return t; };
+const fakeSet = (fn, ms = 0) => { if (ms < 5000 && !/boxSoonFire|boxGap/.test(String(fn))) return realSet(fn, Math.min(ms, 3)); // (1.66 (c) review: a score's read held to 6 s after the last — boxGap — waits its time too)
+  const t = { __fake: true, fn, ms, due: Date.now() + ms, cleared: false }; queue.push(t); return t; };
 global.clearTimeout = t => { if (t && t.__fake) t.cleared = true; else realClear(t); };
 const fireDue = () => { let n = 0; for (const t of queue.splice(0)) { if (t.cleared) continue; if (t.due <= Date.now()) { n++; t.fn(); } else queue.push(t); } return n; };
 const pending = () => queue.filter(t => !t.cleared && /boxSoonFire/.test(String(t.fn))); // (the box reads a score brought forward — the script's other long timers aside)
+const gapped = () => queue.filter(t => !t.cleared && /boxGap/.test(String(t.fn))); // (1.66 (c) review: a score's read set for 6 s after the game's last box read began)
 const tick = (ms = 30) => new Promise(r => realSet(r, ms));
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 
@@ -35,14 +37,15 @@ const recOf = (props = [PROP], more = {}) => ({ at: Date.now() - 120000, kind: '
 
 /** A panel on BOS @ TOR in the 1st period with a stand-in Real (GET only, every read recorded). */
 async function panel(o = {}) {
-  const st = { game: o.game || G(1, 1, 1, 8, 0), box: boxAt(1, 1), reads: [], methods: [] };
+  const st = { game: o.game || G(1, 1, 1, 8, 0), box: boxAt(1, 1), reads: [], methods: [], fly: 0, maxFly: 0, hold: null };
   const fetch = async (url, init = {}) => {
     const p = new URL(url).pathname; st.reads.push(p); st.methods.push(String(init.method || 'GET').toUpperCase());
+    if (/\/stats$/.test(p)) { st.fly++; st.maxFly = Math.max(st.maxFly, st.fly); try { if (st.hold) await st.hold; } finally { st.fly--; } } // (1.66 (c): box reads under way at once — never two)
     const body = /\/light$/.test(p) ? (st.lightEmpty ? {} : { game: { ...st.game } }) : /\/stats$/.test(p) ? { playerBoxScores: st.box, gameBoxScore: { periods: [], teamBoxScores: [] }, stats: { injuries: [] } } : {};
     return { status: 200, ok: true, headers: { get: () => null }, json: async () => body, text: async () => JSON.stringify(body), clone() { return this; } };
   };
   const S = load(['storeGame', 'tookBack', 'clockRestart', 'cur', 'view', 'clockObs', 'extObs', 'realHist', '~realScores', 'clockNow', 'extScoreOk', 'extRealScore', 'liveCheck', 'wrappedFetch', 'trackPick', 'boxReaders', 'boxSoon',
-    '~boxReadP', '~boxSoonGot', '~boxSoonAt', '~lastLiveCheck', 'settings', 'PROJ_GAP', 'BOX_SOON_MS', 'BOX_SOON_AGE', 'BOX_SOON_GAP', 'BOX_EVENT', 'periodLeft', '~boxOwe', 'boxStill', 'clockNow', 'glideTo', '~glide'],
+    '~boxReadP', '~boxSoonGot', '~boxSoonAt', '~lastLiveCheck', 'settings', 'PROJ_GAP', 'BOX_SOON_MS', 'BOX_EVENT', 'periodLeft', '~boxOwe', 'boxStill', 'clockNow', 'glideTo', '~glide'],
   { settings: { minConf: 60, apiKey: 'sk-ant-test', auto: false, learn: false } }, { fetch, setTimeout: fakeSet, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } }, doc: o.doc });
   await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); // (Real's page signs a read: the panel can read)
   st.reads.length = 0; st.methods.length = 0;
@@ -112,144 +115,158 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
       S.tookBack(o(1, 2), o(1, 1), o(1, 2)) === true && S.tookBack(o(1, 2), o(1, 1), o(1, 1)) === false && S.tookBack(o(1, 2, 1), o(1, 1), o(1, 2)) === false && S.tookBack(o(1, 2), o(2, 1), o(1, 2)) === false && S.tookBack(null, o(1, 1), o(1, 2)) === false && S.tookBack(o(2, 1), o(1, 1), o(2, 1)) === true); }
 
   // ====================================================================================================================================
-  // 2. The box after a pushed score
+  // 2. The box after a pushed score — 1.66 (c): at once (the user: "there is a delay when there is a score in the game or a pause. There
+  //    needs to be zero delay for this"); 1.29 waited ~8 s, for a box 30 s old and a minute after the last
   // ====================================================================================================================================
+  const nStats = S => S.st.reads.filter(p => /\/stats$/.test(p)).length;
   { const S = await panel();
     S.storeGame(G(1, 1, 1, 8, 0)); // (the store's first look)
     const t0 = Date.now(); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30), t0); // Matthews scores — pushed by Real's store
-    check('a goal pushed by Real\'s store (NHL): the score at once, no read yet — one box read waiting about 8 s (Real\'s box needs a moment to credit the scorer)', sc(S.cur.game) === '1-2' && S.st.reads.length === 0 && pending().length === 1 && Math.abs(pending()[0].ms - 8000) < 200, [S.st.reads, pending().map(t => t.ms)]);
-    const t1 = { ...PROP };
-    check('…until then the prop reads the old box ("has 1, needs 1 more")', /has 1, needs 1 more/.test(S.trackPick(t1, true, S.cur.data, S.cur.game, S.cur.liveBox)?.txt || ''), S.trackPick(t1, true, S.cur.data, S.cur.game, S.cur.liveBox)?.txt);
-    S.storeGame(G(1, 2, 1, 7, 25), t0 + 1000); // (the clock moving on: no second read)
-    check('…the clock moving on schedules nothing more', pending().length === 1, pending().length);
-    skew += 8000; S.st.box = boxAt(2, 2);
-    check('…8 s on, the one read fires', fireDue() === 1, S.st.reads);
+    check('a goal pushed by Real\'s store (NHL): the score at once', sc(S.cur.game) === '1-2', sc(S.cur.game));
     await tick();
-    check('…ONE GET of /stats, nothing else', S.st.reads.length === 1 && /\/games\/4242\/sport\/nhl\/stats$/.test(S.st.reads[0]) && S.st.methods.every(m => m === 'GET'), S.st.reads);
+    check('…and the box read at once (1.66 (c); 1.29 waited ~8 s): ONE GET of /stats, nothing else — and one more waiting 4.8 s (BOX_SOON_MS: Real\'s box credits the scorer a moment after the goal)', S.st.reads.length === 1 && /\/games\/4242\/sport\/nhl\/stats$/.test(S.st.reads[0]) && S.st.methods.every(m => m === 'GET') && S.BOX_SOON_MS === 4800 && pending().length === 1 && Math.abs(pending()[0].ms - 4800) < 200, [S.st.reads, pending().map(t => t.ms)]);
+    const t1 = { ...PROP };
+    check('…a box Real hasn\'t credited the scorer in yet: the prop still "has 1, needs 1 more"', /has 1, needs 1 more/.test(S.trackPick(t1, true, S.cur.data, S.cur.game, S.cur.liveBox)?.txt || ''), S.trackPick(t1, true, S.cur.data, S.cur.game, S.cur.liveBox)?.txt);
+    S.storeGame(G(1, 2, 1, 7, 25), t0 + 1000); await tick(); // (the clock moving on: no read)
+    check('…the clock moving on reads nothing and schedules nothing more', S.st.reads.length === 1 && pending().length === 1, [S.st.reads, pending().length]);
+    skew += 4800; S.st.box = boxAt(2, 2);
+    check('…4.8 s on, the second read fires', fireDue() === 1, S.st.reads);
+    await tick();
+    check('…two GETs of /stats in all, nothing else', S.st.reads.length === 2 && S.st.reads.every(p => /\/stats$/.test(p)) && S.st.methods.every(m => m === 'GET'), S.st.reads);
     const st1 = S.trackPick(t1, true, S.cur.data, S.cur.game, S.cur.liveBox);
-    check('…the scorer\'s prop catches up with the score: "won: has 2, past 1.5" (1.28: "has 1, needs 1 more" for up to a minute)', st1?.done === 'won' && /has 2/.test(st1.txt), st1 && `${st1.done} ${st1.txt}`);
+    check('…the scorer\'s prop catches up with the score: "won: has 2, past 1.5" (1.28: "has 1, needs 1 more" for up to a minute; 1.29: 8 s)', st1?.done === 'won' && /has 2/.test(st1.txt), st1 && `${st1.done} ${st1.txt}`);
     check('…the box\'s time is the read\'s (and remembered as the one a score brought)', Date.now() - S.cur.boxAt < 1000 && S.boxSoonGot === S.cur.boxAt);
     S.st.reads.length = 0; skew += 15000; S.st.game = G(1, 2, 1, 7, 0);
     await S.liveCheck();
-    check('the next live check (15 s later): reads /light only — the box the score brought is this minute\'s (no second box read)', S.st.reads.length === 1 && /\/light$/.test(S.st.reads[0]), S.st.reads);
-    S.st.reads.length = 0; skew += 60000;
+    check('the next live check (15 s later): reads /light only — the box the score brought is this round\'s (no third box read)', S.st.reads.length === 1 && /\/light$/.test(S.st.reads[0]), S.st.reads);
+    S.st.reads.length = 0; skew += 36000;
     await S.liveCheck();
-    check('…a minute on, the live check reads /light and /stats again, as before', S.st.reads.length === 2 && /\/light$/.test(S.st.reads[0]) && /\/stats$/.test(S.st.reads[1]), S.st.reads); }
+    check('…the round after (36 s on — 1.66 (c): the live check\'s minute × 0.6), /light and /stats again, as before', S.st.reads.length === 2 && /\/light$/.test(S.st.reads[0]) && /\/stats$/.test(S.st.reads[1]), S.st.reads); }
   { // the box read by a live check (or the one a reading was made from) leaves the live check as it was
     const S = await panel({ boxAge: 10000 });
     await S.liveCheck();
     check('a box 10 s old that no score brought (a live check\'s, a reading\'s): the live check reads /stats as 1.28 did', S.st.reads.length === 2 && /\/stats$/.test(S.st.reads[1]), S.st.reads); }
-  { // the box under 30 s old: the read waits until it is 30 s old (then still one)
+  { // the box 5 s old: read at once all the same; a second goal 5 s later, at once too
     const S = await panel({ boxAge: 5000 });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 40); S.storeGame(G(1, 2, 1, 7, 40));
-    check('a goal 5 s after the last box read: the read waits until that box is 30 s old (~25 s), never two within 30 s', pending().length === 1 && Math.abs(pending()[0].ms - 25000) < 300, pending().map(t => t.ms));
-    skew += 25000; fireDue(); await tick();
-    check('…then reads it once', S.st.reads.filter(p => /\/stats$/.test(p)).length === 1, S.st.reads);
-    S.st.reads.length = 0; skew += 5000; S.st.game = G(1, 3, 1, 7, 0); S.storeGame(G(1, 3, 1, 7, 0)); // (another goal 5 s later)
-    check('…a second goal right after: its read waits a minute after the first (at most one of these a minute)', pending().length === 1 && Math.abs(pending()[0].ms - 55000) < 500, pending().map(t => t.ms));
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 40); S.storeGame(G(1, 2, 1, 7, 40)); await tick();
+    check('a goal 5 s after the last box read: read at once all the same (1.29 waited until that box was 30 s old)', nStats(S) === 1 && pending().length === 1, [S.st.reads, pending().map(t => t.ms)]);
+    skew += 4800; fireDue(); await tick();
+    check('…and once more 4.8 s on', nStats(S) === 2, S.st.reads);
+    S.st.reads.length = 0; skew += 5000; S.st.game = G(1, 3, 1, 7, 0); S.storeGame(G(1, 3, 1, 7, 0)); await tick(); // (another goal 5 s later)
+    check('…a second goal 5 s after the last box read began: its read set for 6 s after that one (1.66 (c) review: at most one box read in 6 s a game; 1.29: a minute after the first), its second 4.8 s on', nStats(S) === 0 && gapped().length === 1 && Math.abs(gapped()[0].ms - 1000) < 200 && pending().length === 1 && Math.abs(pending()[0].ms - 4800) < 200, [S.st.reads, gapped().map(t => t.ms), pending().map(t => t.ms)]);
+    skew += 1000; fireDue(); await tick();
+    check('…which reads it a second later', nStats(S) === 1, S.st.reads);
     queue.length = 0; }
-  { // basketball: its score moves every few seconds — no read brought forward
+  { // basketball: a basket reads the box at once too — no second read (no scorer's credit to wait for)
     const S = await panel({ sport: 'nba', game: { ...G(50, 48, 2, 6, 0), sport: 'nba', periodName: '2nd' }, rec: { ...recOf(), sport: 'nba' } });
     S.storeGame({ period: 2, timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 50, homeTeamScore: 48, status: 'inprogress' });
-    S.storeGame({ period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 40, awayTeamScore: 52, homeTeamScore: 48, status: 'inprogress' });
-    check('basketball: a basket pushed by the store brings no box read (its score moves every few seconds — the minute\'s read stays)', sc(S.cur.game) === '52-48' && pending().length === 0 && S.st.reads.length === 0, [sc(S.cur.game), pending().length]); }
+    S.storeGame({ period: 2, timeRemainingMinutes: 5, timeRemainingSeconds: 40, awayTeamScore: 52, homeTeamScore: 48, status: 'inprogress' }); await tick();
+    check('basketball: a basket pushed by the store reads the box at once (1.66 (c); 1.29 left it to the minute\'s read) — one read, none waiting', sc(S.cur.game) === '52-48' && nStats(S) === 1 && pending().length === 0, [sc(S.cur.game), S.st.reads, pending().length]); }
   { // nothing on screen reads the box: no read
     const S = await panel({ rec: recOf([]) });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30));
+    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
     skew += 9000; fireDue(); await tick();
-    check('nothing on screen reads the box (no props, no part or team picks, no lines of the panel\'s own, not soccer, not the Projections tab): no read', S.st.reads.length === 0 && !S.boxReaders(S.cur.watch), S.st.reads); }
+    check('nothing on screen reads the box (no props, no part or team picks, no lines of the panel\'s own, not soccer, not the Projections tab): no read, at once or later', S.st.reads.length === 0 && !S.boxReaders(S.cur.watch), S.st.reads); }
   { // the tab in the background: no read
     const doc = { hidden: false };
     const S = await panel({ doc });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30));
-    doc.hidden = true; skew += 9000; fireDue(); await tick();
-    check('the tab in the background when the read is due: no read (the live check catches up when it comes back)', S.st.reads.length === 0, S.st.reads); }
-  { // Real not answering the live check (the live lines stale): no read
+    S.storeGame(G(1, 1, 1, 8, 0)); doc.hidden = true; S.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    skew += 9000; fireDue(); await tick();
+    check('the tab in the background when the goal comes: no read, at once or 4.8 s on (the live check catches up when it comes back)', S.st.reads.length === 0, S.st.reads);
+    const doc2 = { hidden: false }, S2 = await panel({ doc: doc2 });
+    S2.storeGame(G(1, 1, 1, 8, 0)); S2.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    doc2.hidden = true; skew += 9000; fireDue(); await tick();
+    check('…in front at the goal, in the background when the second read is due: the one at once only', nStats(S2) === 1, S2.st.reads); }
+  { // Real not answering the live check (the live lines stale): no second read
     const S = await panel();
-    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30));
+    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
     S.st.lightEmpty = true; skew += 40000; await S.liveCheck(); // (a live check Real gave nothing to)
     skew += 120000; // (2 min 40 s since Real's last word: staleFor)
     fireDue(); await tick();
-    check('the live lines stale (Real stopped answering): the read a score brought is not made', !S.st.reads.some(p => /\/stats$/.test(p)), S.st.reads); }
-  { // a live check a moment before it is due that left the box as it was: the read waits until 20 s after it, so the next live check
-    // (a minute after that one) finds it fresh — the read still takes that live check's place, never one more
+    check('the live lines stale (Real stopped answering) when the second read is due: not made (the one at the goal was)', nStats(S) === 1, S.st.reads); }
+  { // a live check right after a goal: the box the goal brought at once is that round's
     const S = await panel({ boxAge: 50000 });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30));
-    skew += 3000; S.st.lightEmpty = true; await S.liveCheck(); S.st.lightEmpty = false; const lc = Date.now(); // (a live check 3 s after the goal that read no box)
-    skew += 5000; fireDue(); await tick();
-    check('a live check 5 s before the read was due that left the box as it was: no read yet — it waits until 20 s after that live check', !S.st.reads.some(p => /\/stats$/.test(p)) && pending().length === 1 && Math.abs(pending()[0].due - (lc + 20000)) < 300, [S.st.reads, pending().map(t => t.due - lc)]);
-    skew += 15000; fireDue(); await tick(); // (20 s after that live check)
-    check('…then reads the box once', S.st.reads.filter(p => /\/stats$/.test(p)).length === 1, S.st.reads);
-    S.st.reads.length = 0; skew += 40000; await S.liveCheck(); // (the next live check: a minute after the last)
-    check('…and the next live check, a minute after the last, finds it fresh (40 s old) and reads /light only', S.st.reads.length === 1 && /\/light$/.test(S.st.reads[0]), S.st.reads);
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    S.st.reads.length = 0; skew += 3000; await S.liveCheck(); // (a live check 3 s after the goal)
+    check('a live check 3 s after a goal: /light only — the box read at once at the goal is this round\'s (fresh, at the score on the board)', S.st.reads.length === 1 && /\/light$/.test(S.st.reads[0]), S.st.reads);
+    skew += 1800; fireDue(); await tick();
+    check('…the second read, 4.8 s after the goal, still made (the scorer\'s credit)', nStats(S) === 1, S.st.reads);
     queue.length = 0; }
-  { // another game on screen by the time it's due: no read
+  { // another game on screen by the time the second read is due: no read
     const S = await panel();
-    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30));
+    S.storeGame(G(1, 1, 1, 8, 0)); S.storeGame(G(1, 2, 1, 7, 30)); await tick(); S.st.reads.length = 0;
     S.cur.key = 'nhl:999'; S.cur.watch = { id: 999, sport: 'nhl' };
     skew += 9000; fireDue(); await tick();
-    check('another game on screen when it is due: no read', S.st.reads.length === 0, S.st.reads); }
-  { // soccer and the NFL bring it forward too; a goal taken back as well
+    check('another game on screen when the second read is due: no read', S.st.reads.length === 0, S.st.reads); }
+  { // soccer and the NFL read it at once too, and once more
     const S = await panel({ sport: 'soccer', game: { ...G(0, 0, 1, 30, 0), sport: 'soccer', periodName: '1st' }, rec: { ...recOf([]), sport: 'soccer' } });
     S.storeGame({ period: 1, timeRemainingMinutes: 30, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 0, status: 'inprogress' });
-    S.storeGame({ period: 1, timeRemainingMinutes: 31, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 1, status: 'inprogress' });
-    check('soccer: a goal brings the box read forward (every goal price reads tonight\'s xG and red cards from it)', pending().length === 1, pending().length);
+    S.storeGame({ period: 1, timeRemainingMinutes: 31, timeRemainingSeconds: 0, awayTeamScore: 0, homeTeamScore: 1, status: 'inprogress' }); await tick();
+    check('soccer: a goal reads the box at once and once more 4.8 s on (every goal price reads tonight\'s xG and red cards from it)', nStats(S) === 1 && pending().length === 1, [S.st.reads, pending().length]);
     queue.length = 0;
-    check('…the sports where a score is an event: hockey, soccer, football, baseball — not basketball', ['nhl', 'soccer', 'nfl', 'ncaaf', 'mlb', 'ncaabb'].every(s => S.BOX_EVENT.has(s)) && !['nba', 'wnba', 'ncaam', 'ncaaw', 'tennis', 'golf', 'ufc'].some(s => S.BOX_EVENT.has(s))); }
-  { // a live check in flight when it is due: the live check reads the box itself (never two box reads at once)
+    check('…the sports where a score is an event (a second read for the scorer\'s credit): hockey, soccer, football, baseball — not basketball', ['nhl', 'soccer', 'nfl', 'ncaaf', 'mlb', 'ncaabb'].every(s => S.BOX_EVENT.has(s)) && !['nba', 'wnba', 'ncaam', 'ncaaw', 'tennis', 'golf', 'ufc'].some(s => S.BOX_EVENT.has(s))); }
+  { // a live check in flight when the second read is due: never two box reads at once
     const S = await panel();
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30));
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
     skew += 9000;
     const lc = S.liveCheck(); fireDue(); await lc; await tick();
-    check('a live check under way when it is due: one box read in all (the live check\'s)', S.st.reads.filter(p => /\/stats$/.test(p)).length === 1, S.st.reads); }
+    check('a live check under way when the second read is due: two box reads in all (the one at the goal, the second) — the live check\'s own skipped, never two at once', nStats(S) === 2 && S.st.maxFly <= 1, [S.st.reads, S.st.maxFly]); }
+  { // a read under way when a second goal comes: never two at once — the second goal's read the moment the first lands
+    const S = await panel(); let open; S.st.hold = new Promise(r => { open = r; });
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    skew += 2000; S.st.game = G(1, 3, 1, 7, 20); S.storeGame(G(1, 3, 1, 7, 20)); await tick();
+    check('a second goal while the first one\'s box read is under way: no second read at once (never two at once)', nStats(S) === 1, S.st.reads);
+    S.st.hold = null; open(); await tick(); await tick();
+    check('…once the first lands, the second goal\'s read set for 6 s after the first began (1.66 (c) review: at most one box read in 6 s a game)', nStats(S) === 1 && gapped().length === 1 && Math.abs(gapped()[0].due - (Date.now() + 4000)) < 300, [S.st.reads, gapped().map(t => t.due - Date.now())]);
+    skew += 4000; fireDue(); await tick();
+    check('…then read, one at a time', nStats(S) === 2 && S.st.maxFly <= 1, [S.st.reads, S.st.maxFly]);
+    queue.length = 0; }
 
-  // (1.29 review) the box a score brought is this minute's only while the board shows the score it was read at
+  // (1.29 review) the box a score brought is this round's only while the board shows the score it was read at
   const PROP2 = { ...PROP, player: 'David Pastrnak' };
   const boxP = (mat, pas) => boxAt(mat, mat).map(r => (r.player.lastName === 'Pastrnak' ? pl(1, 'David', 'Pastrnak', { goal: pas, ast: 0, pts: pas, sog: 4 }) : r));
   { // the live check's own /light brings the next goal first (the store a second behind): read in this round, as 1.28 did — owed
     const S = await panel({ rec: recOf([PROP, PROP2]) });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); // Matthews
-    skew += 8000; S.st.box = boxP(2, 1); fireDue(); await tick();
-    S.st.reads.length = 0; skew += 25000; S.st.game = G(2, 2, 1, 7, 0); S.st.box = boxP(2, 2); // Pastrnak — /light has it, the store not yet
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick(); // Matthews
+    skew += 4800; S.st.box = boxP(2, 1); fireDue(); await tick();
+    S.st.reads.length = 0; skew += 20000; S.st.game = G(2, 2, 1, 7, 0); S.st.box = boxP(2, 2); // Pastrnak — /light has it, the store not yet
     await S.liveCheck();
     const t = S.trackPick({ ...PROP2 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
-    check('a goal the live check\'s /light brings while the box Matthews\' goal brought is 25 s old: /light and /stats read in that round (as 1.28) — "Pastrnak Goals over 1.5" won at once (review: "has 1, needs 1 more" for a minute)', S.st.reads.length === 2 && /\/stats$/.test(S.st.reads[1]) && t?.done === 'won', [S.st.reads, t && t.txt]);
-    check('…that read is one more than the minute\'s (Matthews\' read was this minute\'s): owed', S.boxOwe === 1, S.boxOwe);
-    S.st.reads.length = 0; skew += 1000; S.storeGame(G(2, 2, 1, 6, 59)); skew += 9000; fireDue(); await tick();
+    check('a goal the live check\'s /light brings while the box Matthews\' goal brought is 20 s old: /light and /stats read in that round (as 1.28) — "Pastrnak Goals over 1.5" won at once (review: "has 1, needs 1 more" for a minute)', S.st.reads.length === 2 && /\/stats$/.test(S.st.reads[1]) && t?.done === 'won', [S.st.reads, t && t.txt]);
+    check('…that read is one more than the round\'s (Matthews\' read was this round\'s): owed', S.boxOwe === 1, S.boxOwe);
+    S.st.reads.length = 0; skew += 1000; S.storeGame(G(2, 2, 1, 6, 59)); await tick(); skew += 9000; fireDue(); await tick();
     check('…the store catching up brings no read', S.st.reads.length === 0 && pending().length === 0, S.st.reads); }
-  { // a second goal pushed by the store after the box the first one brought: the live check reads it; the read waiting for it is dropped
-    const S = await panel({ rec: recOf([{ ...PROP, line: '2.5', projection: 2.6, range_high: 3 }]) });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30));
-    skew += 8000; S.st.box = boxAt(2, 2); fireDue(); await tick(); // (the box read 8 s after the first)
-    skew += 10000; S.st.game = G(1, 3, 1, 7, 12); S.storeGame(G(1, 3, 1, 7, 12)); // Matthews again, 18 s after the first
-    check('a second goal 10 s after the box the first one brought: its read waits a minute after the first (one of these a minute)', pending().length === 1, pending().map(t => t.ms));
-    skew += 3000; S.st.box = boxAt(3, 3); S.st.reads.length = 0; skew += 17000;
-    await S.liveCheck(); // (the minute's live check, 20 s after the second goal)
-    const t = S.trackPick({ ...PROP, line: '2.5', projection: 2.6, range_high: 3 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
-    check('…the live check 20 s after it reads /stats (the box the first goal brought is older than the score now on the board) — "Matthews Goals over 2.5" won (review: "has 2, needs 1 more" until a minute after the first read)', S.st.reads.length === 2 && /\/stats$/.test(S.st.reads[1]) && t?.done === 'won', [S.st.reads, t && t.txt]);
-    check('…and the read the second goal was waiting for is dropped (that goal had its seconds before this read) — owed one', pending().length === 0 && S.boxOwe === 1, [pending().length, S.boxOwe]);
-    // while one is owed, no read is brought forward: the live check reads every minute, exactly as 1.28
-    S.st.reads.length = 0; skew += 20000; S.st.game = G(1, 4, 1, 6, 20); S.storeGame(G(1, 4, 1, 6, 20)); skew += 10000; fireDue(); await tick();
-    check('…while a read is owed, a goal brings none forward (the live check\'s minute reads it, as 1.28)', !S.st.reads.some(p => /\/stats$/.test(p)), S.st.reads);
-    S.st.box = boxAt(4, 4); skew += 30000; await S.liveCheck();
-    check('…the live check a minute on reads /light and /stats', S.st.reads.filter(p => /\/stats$/.test(p)).length === 1, S.st.reads);
-    // a minute the clock stood still (a TV timeout): nothing on the scoreboard moved since this box — skipping its read pays the owed one back
-    S.st.reads.length = 0; skew += 60000; await S.liveCheck();
-    check('…a live check a minute later with nothing on the scoreboard moved since the box (the clock stopped at 6:20, the same score): /light only — the owed read paid back', S.st.reads.length === 1 && /\/light$/.test(S.st.reads[0]) && S.boxOwe === 0, [S.st.reads, S.boxOwe]);
-    S.st.reads.length = 0; skew += 60000; await S.liveCheck();
+  { // a second goal pushed by the store after the box the first one brought: at once, and its second read credits the scorer
+    const P25 = { ...PROP, line: '2.5', projection: 2.6, range_high: 3 };
+    const S = await panel({ rec: recOf([P25]) });
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    skew += 4800; S.st.box = boxAt(2, 2); fireDue(); await tick(); // (the second read, 4.8 s after the first goal)
+    S.st.reads.length = 0; skew += 10000; S.st.game = G(1, 3, 1, 7, 12); S.storeGame(G(1, 3, 1, 7, 12)); await tick(); // Matthews again, ~15 s after the first
+    const t0 = S.trackPick({ ...P25 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
+    check('a second goal 10 s after the box the first one brought: read at once (1.29: a minute after the first) — Real not crediting him yet, "has 2, needs 1 more"', nStats(S) === 1 && pending().length === 1 && t0 && !t0.done && /has 2/.test(t0.txt), [S.st.reads, pending().length, t0 && t0.txt]);
+    skew += 3000; S.st.box = boxAt(3, 3); skew += 1800; fireDue(); await tick();
+    const t1 = S.trackPick({ ...P25 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
+    check('…its second read, 4.8 s on: "Matthews Goals over 2.5" won (1.29 review: "has 2, needs 1 more" until the live check)', nStats(S) === 2 && t1?.done === 'won', [S.st.reads, t1 && t1.txt]);
+    // a score the live check's /light shows first: read in its round and owed
+    S.st.reads.length = 0; skew += 20000; S.st.game = G(1, 4, 1, 6, 20); S.st.box = boxAt(4, 4); await S.liveCheck();
+    check('…a goal the live check\'s /light shows first, 20 s after that box: read in its round — owed one', S.st.reads.length === 2 && S.boxOwe === 1, [S.st.reads, S.boxOwe]);
+    // while one is owed, a goal the store pushes is still read at once (zero delay comes first; the owed read is the live check's to pay back)
+    S.st.reads.length = 0; skew += 10000; S.st.game = G(2, 4, 1, 6, 20); S.storeGame(G(2, 4, 1, 6, 20)); await tick(); skew += 4800; fireDue(); await tick();
+    check('…while a read is owed, a goal the store pushes is still read at once, and once more 4.8 s on', nStats(S) === 2 && S.boxOwe === 1, [S.st.reads, S.boxOwe]);
+    // a round the clock stood still (a TV timeout): nothing on the scoreboard moved since this box — skipping its read pays the owed one back
+    S.st.reads.length = 0; skew += 36000; await S.liveCheck();
+    check('…the live check a round later with nothing on the scoreboard moved since the box (the clock stopped at 6:20, the same score): /light only — the owed read paid back', S.st.reads.length === 1 && /\/light$/.test(S.st.reads[0]) && S.boxOwe === 0, [S.st.reads, S.boxOwe]);
+    S.st.reads.length = 0; skew += 36000; await S.liveCheck();
     check('…and the next one, with nothing owed, reads the box as 1.28 did (a stopped clock alone skips nothing)', S.st.reads.length === 2, S.st.reads);
-    S.st.reads.length = 0; skew += 25000; S.st.game = G(2, 4, 1, 6, 0); S.storeGame(G(1, 4, 1, 6, 10)); S.storeGame(G(2, 4, 1, 6, 0)); skew += 9000; fireDue(); await tick();
-    check('…paid back, a goal brings its read forward again', S.st.reads.filter(p => /\/stats$/.test(p)).length === 1, S.st.reads);
     queue.length = 0; }
-  { // the goal taken back after the box it brought: read in the live check's round (the prop no longer says "won" under a 1-1 board)
+  { // the goal taken back after the box it brought: read at once (the prop no longer says "won" under a 1-1 board)
     const S = await panel();
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30));
-    skew += 8000; S.st.box = boxAt(2, 2); fireDue(); await tick();
-    skew += 12000; S.st.game = G(1, 1, 1, 7, 30); S.storeGame(G(1, 1, 1, 7, 30)); S.st.box = boxAt(1, 1); // (taken back, the clock unchanged)
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    skew += 4800; S.st.box = boxAt(2, 2); fireDue(); await tick();
     const t0 = S.trackPick({ ...PROP }, true, S.cur.data, S.cur.game, S.cur.liveBox);
-    S.st.reads.length = 0; skew += 20000; await S.liveCheck();
+    S.st.reads.length = 0; skew += 12000; S.st.game = G(1, 1, 1, 7, 30); S.st.box = boxAt(1, 1); S.storeGame(G(1, 1, 1, 7, 30)); await tick(); // (taken back, the clock unchanged)
     const t1 = S.trackPick({ ...PROP }, true, S.cur.data, S.cur.game, S.cur.liveBox);
-    check('a goal taken back 20 s after the box it brought: the live check 20 s later reads /stats — the prop back to "has 1" under the 1-1 board (review: "won" until a minute after the first read)', t0?.done === 'won' && S.st.reads.length === 2 && t1 && !t1.done && /has 1/.test(t1.txt), [t0 && t0.txt, S.st.reads, t1 && t1.txt]);
+    check('a goal taken back after the box it brought: the box read at once — the prop back to "has 1" under the 1-1 board at once (1.29: at the live check 20 s later; its review: "won" until a minute after the first read)', t0?.done === 'won' && nStats(S) === 1 && t1 && !t1.done && /has 1/.test(t1.txt), [t0 && t0.txt, S.st.reads, t1 && t1.txt]);
     queue.length = 0; }
   { // boxStill: a stopped clock (or a break) in a sport with one; soccer only in a break; baseball never
     const S = await panel();
@@ -268,21 +285,21 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
     check('…baseball (no clock to tell by): never', !S.boxStill('mlb', sh, sh));
     queue.length = 0; }
   { // (1.29 re-check) the owed read is never paid back by a box read right after a goal the live check's /light showed first: Real may
-    // not have credited the scorer in it yet, and 1.28's next read (a minute on, the clock stopped at the goal) is the one that shows him
-    const S = await panel({ rec: recOf([{ ...PROP, line: '2.5', projection: 2.6, range_high: 3 }, PROP2]) });
-    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30));
-    skew += 8000; S.st.box = boxP(2, 1); fireDue(); await tick();
-    skew += 4000; S.st.game = G(2, 2, 1, 7, 20); S.storeGame(G(2, 2, 1, 7, 20)); skew += 4000; S.st.box = boxP(2, 2);
-    skew += 14000; await S.liveCheck(); fireDue(); await tick(); // (a pair of goals: owed)
-    skew += 60000; S.st.game = G(2, 2, 1, 6, 20); S.storeGame(G(2, 2, 1, 6, 20)); await S.liveCheck(); fireDue(); await tick();
+    // not have credited the scorer in it yet, and the next round's read (the clock stopped at the goal) is the one that shows him
+    const P25 = { ...PROP, line: '2.5', projection: 2.6, range_high: 3 };
+    const S = await panel({ rec: recOf([P25, PROP2]) });
+    S.storeGame(G(1, 1, 1, 8, 0)); S.st.game = G(1, 2, 1, 7, 30); S.storeGame(G(1, 2, 1, 7, 30)); await tick();
+    skew += 4800; S.st.box = boxP(2, 1); fireDue(); await tick();
+    skew += 20000; S.st.game = G(2, 2, 1, 7, 0); S.st.box = boxP(2, 2); await S.liveCheck(); // (Pastrnak: /light first — owed)
+    skew += 36000; S.st.game = G(2, 2, 1, 6, 20); S.storeGame(G(2, 2, 1, 6, 20)); await tick(); await S.liveCheck();
     const owed = S.boxOwe;
-    skew += 60000; S.st.game = G(2, 3, 1, 5, 40); S.st.box = boxP(2, 2); await S.liveCheck(); fireDue(); await tick(); // (Matthews' 3rd: /light first, the box not crediting him yet)
-    skew += 3000; S.st.box = boxP(3, 2); S.storeGame(G(2, 3, 1, 5, 40)); skew += 20000; fireDue(); await tick();
-    S.st.reads.length = 0; skew += 37000; await S.liveCheck(); // (a minute on, the clock still stopped at 5:40 — a TV timeout)
-    const t = S.trackPick({ ...PROP, line: '2.5', projection: 2.6, range_high: 3 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
+    skew += 36000; S.st.game = G(2, 3, 1, 5, 40); S.st.box = boxP(2, 2); await S.liveCheck(); // (Matthews' 3rd: /light first, the box not crediting him yet)
+    skew += 3000; S.st.box = boxP(3, 2); S.storeGame(G(2, 3, 1, 5, 40)); await tick(); skew += 20000; fireDue(); await tick();
+    S.st.reads.length = 0; skew += 13000; await S.liveCheck(); // (a round on, the clock still stopped at 5:40 — a TV timeout)
+    const t = S.trackPick({ ...P25 }, true, S.cur.data, S.cur.game, S.cur.liveBox);
     check('a read owed, then a goal the live check\'s /light shows first and a box read right after it that doesn\'t credit the scorer yet: the next live check, the clock stopped at the goal, still reads /stats (no pay-back on that box) — "Matthews Goals over 2.5" won, as 1.28 (re-check: "has 2, needs 1 more" another minute)', owed === 1 && S.st.reads.length === 2 && t?.done === 'won' && S.boxOwe === 1, [owed, S.st.reads, t && t.txt, S.boxOwe]);
-    S.st.reads.length = 0; skew += 60000; await S.liveCheck();
-    check('…and the minute after (still stopped, the box now read well after the goal) pays it back', S.st.reads.length === 1 && S.boxOwe === 0, [S.st.reads, S.boxOwe]);
+    S.st.reads.length = 0; skew += 36000; await S.liveCheck();
+    check('…and the round after (still stopped, the box now read well after the goal) pays it back', S.st.reads.length === 1 && S.boxOwe === 0, [S.st.reads, S.boxOwe]);
     queue.length = 0; }
   { // a goal taken back with Real's clock put back under 12 s: the shown clock starts again from Real's number too (review: it held the old time)
     for (const back of [8, 32]) {
@@ -297,15 +314,15 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
       check(`a goal taken back with Real's clock put back ${back} s (to ${10}:${String(back).padStart(2, '0')}): the clock shown takes Real's number at once and holds it through the review (review: ${back < 12 ? 'it held the old 9:57 until Real\'s clock ran down to it' : 'already so — over 12 s off'})`, shown.every(x => Math.abs(x - (600 + back)) < 0.01), [shown[0], shown[40]]);
     } }
 
-  // the box reads a minute never go up: half an hour of an NHL game, a live check every minute, goals pushed by the store (two of them 20 s
-  // apart, a goal taken back 45 s after it was scored, two 25 s apart), against 1.28 — one box read every live check. (1.29 review) Played
-  // twice: with the clock stopping as it does (40 s after a goal, a review, a TV timeout) and with a clock that never stops (the worst case
-  // for the read owed when a score comes after the box a score brought: it is paid back only by a minute the clock stood still)
+  // half an hour of an NHL game, a live check every minute, goals pushed by the store (two of them 20 s apart, a goal taken back 45 s after
+  // it was scored, two 30 s apart): 1.66 (c) — the box shows every score within a couple of seconds (1.28: up to the live check's minute),
+  // at most two reads a score (at once, and 4.8 s on for the scorer's credit) on top of the live checks', never two at once. Played twice:
+  // with the clock stopping as it does (40 s after a goal, a review, a TV timeout) and with a clock that never stops
   for (const stops of [true, false]) {
     const S = await panel({ boxAge: 0 });
     const goals = [[95, 1, 2], [400, 2, 2], [420, 2, 3], [700, 3, 3], [745, 3, 2], [1130, 4, 2], [1500, 4, 3], [1530, 4, 4]]; // [second, away, home] (745: TOR's goal taken back, the clock unchanged)
     const stopped = s => stops && (goals.some(([g]) => s > g && s <= g + 40) || (s > 700 && s <= 790) || (s > 900 && s <= 1020)); // (after each goal; the review of 700's goal; a TV timeout)
-    let a = 1, h = 1, rounds = 0, gi = 0, gt = 0, mid = null, owed = false; const caught = [];
+    let a = 1, h = 1, rounds = 0, gi = 0, gt = 0; const caught = [];
     S.storeGame(G(a, h, 1, 20, 0)); // (the store's first look)
     const next = s => s + ((30 - (s % 60) + 60) % 60); // (1.28: the live check's box read — every minute at :30 — is the box's next look at the score)
     for (let s = 0; s <= 1800; s++) {
@@ -313,22 +330,16 @@ const sc = g => `${g.awayTeamScore}-${g.homeTeamScore}`, clk = g => `${g.timeRem
       const per = 1 + Math.floor(gt / 1200), left = 1200 - (gt % 1200), mm = Math.floor(left / 60), ss = left % 60;
       if (gi < goals.length && goals[gi][0] === s) { [, a, h] = goals[gi]; gi++; S.st.box = boxAt(h, h); caught.push({ s, h, at: null, was: next(s) - s }); }
       S.st.game = G(a, h, per, mm, ss);
-      if (s % 2 === 0) S.storeGame(G(a, h, per, mm, ss)); // (Real's store, every 2 s)
+      if (s % 2 === 0) { S.storeGame(G(a, h, per, mm, ss)); for (let n = 0; S.boxReadP && n < 6; n++) await tick(5); } // (Real's store, every 2 s; a read it began lands)
       if (fireDue()) await tick(5);
       if (s % 60 === 30) { rounds++; await S.liveCheck(); }
       for (const c of caught) if (c.at == null && (S.cur.liveBox || []).find(r => r.player.lastName === 'Matthews')?.statValues.find(v => v.label === 'goal')?.value === h) c.at = s; // (the box shows the board's score — this one's, or a later one's that came first)
-      if (s === 1499) mid = { box: S.st.reads.filter(p => /\/stats$/.test(p)).length, rounds, owe: S.boxOwe, owed };
-      if (S.boxOwe) owed = true;
     }
-    const box = S.st.reads.filter(p => /\/stats$/.test(p)).length, lags = caught.map(c => (c.at == null ? null : c.at - c.s));
-    if (stops) {
-      check(`half an hour, a live check a minute, the clock stopping as it does: the read the take-back owed (745, after the box its goal brought) paid back by the TV timeout — up to 1500 s, ${mid.box} box reads against 1.28's ${mid.rounds} (one a live check), never more`, mid.owed && mid.owe === 0 && mid.box <= mid.rounds && mid.box >= mid.rounds - 3, mid);
-      check(`…two more goals 30 s apart at the end (1500, 1530): ${box} box reads against ${rounds} — one owed, never more than one ahead`, box <= rounds + 1 && S.boxOwe <= 1, { box, rounds, owe: S.boxOwe });
-    } else check(`…the same half hour with a clock that never stops: ${box} box reads against ${rounds} — at most one ahead (owed until the clock stands still for a minute)`, box <= rounds + 1 && box >= rounds - 3 && S.boxOwe <= 1, { box, rounds, owe: S.boxOwe });
-    check(`…${stops ? '' : '(never stopping) '}the box caught up with every score no later than 1.28's minute's read would have (a second score after the box the first one brought too — the review's two goals, the take-back), most of them sooner`, lags.every((x, i) => x != null && x <= caught[i].was) && lags.filter((x, i) => x < caught[i].was).length >= 4, { lags, was: caught.map(c => c.was) });
+    const box = nStats(S), lags = caught.map(c => (c.at == null ? null : c.at - c.s));
+    check(`half an hour${stops ? '' : ' with a clock that never stops'}: ${box} box reads against ${rounds} live checks and ${goals.length} scores — at most two a score on top of the live checks', never two at once`, box <= rounds + 2 * goals.length && S.st.maxFly <= 1, { box, rounds, maxFly: S.st.maxFly });
+    check(`…the box caught up with every score within 2 s (1.66 (c): at once; 1.28 waited for the minute's read — ${caught.map(c => c.was).join(', ')} s)`, lags.every(x => x != null && x <= 2), { lags, was: caught.map(c => c.was) });
     check('…GET only', S.st.methods.every(m => m === 'GET'));
     queue.length = 0; }
-
   // ====================================================================================================================================
   // 3. A power-play goal (home run, red card, a goal) taken back after an in-game reading
   // ====================================================================================================================================

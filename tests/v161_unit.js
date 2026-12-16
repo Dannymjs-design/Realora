@@ -92,7 +92,7 @@ part('[2] Real\'s lines: read as numbers only, matched to the waiting total, "th
   X.bookLive.clear();
   const d = show(0.4), ud = row(d.rows, /Total Goals Under 3\.5/);
   check('[2] not read yet: no line about Real at all', !/Real/.test(ud), ud);
-  check('[2] the list\'s note says how it works (in play)', /each also keeps the line it first named and its chance now; and Real's own line is read again every 3 minutes \(the line only\)/.test(strip(d.html)), strip(d.html).slice(-500));
+  check('[2] the list\'s note says how it works (in play)', /each also keeps the line it first named and its chance now; and Real's own line is read again every 108 s \(the line only\)/.test(strip(d.html)), strip(d.html).slice(-500));
 });
 
 // ── (review) [4] matching a market of Real's to the right question ───────────────────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ part('(review) [4] only a market that asks the same total, as one line, of no pl
   const nflTd = X.bookKeyOf({ market: 'Total Touchdowns', pick: 'Over 4.5', team: 'game', counts: 'touchdowns' }, { sport: 'nfl', names: nfl }), Jtd = { groups: [{ id: 1, title: 'Total Touchdowns' }], markets: [{ id: 1, oddsGroupId: 1, displayName: 'Total Touchdowns', outcomes: [o('Over', 5.5), o('Under', 5.5)] }] };
   check('(review) [4] …and football\'s touchdowns', nflTd && X.bookLinesOf(Jtd, nfl, 'nfl').get(nflTd.q)?.L === 5.5, nflTd);
   // failed reads back off
-  check('(review) [4] a failed read waits the gap, doubled for each failure in a row (×4 at most) — never sooner', X.bookGap({ failed: 0 }) === X.BOOK_EVERY && X.bookGap({ failed: 1 }) === X.BOOK_EVERY && X.bookGap({ failed: 2 }) === 2 * X.BOOK_EVERY && X.bookGap({ failed: 3 }) === 4 * X.BOOK_EVERY && X.bookGap({ failed: 9 }) === 4 * X.BOOK_EVERY);
+  check('(review) [4] a failed read waits the gap, doubled for each failure in a row (×4 at most) — never sooner', X.bookGap({ failed: 0 }) === X.BOOK_EVERY && X.bookGap({ failed: 1 }) === X.BOOK_EVERY && X.bookGap({ failed: 2 }) === 2 * 180000 && X.bookGap({ failed: 3 }) === 4 * 180000 && X.bookGap({ failed: 9 }) === 4 * 180000); // (1.66 (c): the cadence 108 s, the back-off kept at 1.61's 3-minute steps)
 });
 
 // ── [3] the gate ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -144,13 +144,13 @@ part('[3] bookTick asks Real only while a total waits in play on screen, the pan
   const { X: Y, F: FY } = mk(); const pre = FY.moment(FY.FX.soccer(), null); Y.tagBets(pre.pred, pre.rec.names, 'soccer');
   const rec = { ...pre.rec, at: Date.now() - 3600e3, kind: 'pre' }; Object.assign(Y.cur, { data: rec, preds: { pre: rec }, game: null, sport: 'soccer', key: 'soccer:7' }); Y.view.open = true; Y.scalpHtml(rec);
   check('[3] before the game (nothing waits in play): not wanted', Y.bookWanted() === false);
-  check('[3] 3 minutes apart', X.BOOK_EVERY === 180000);
+  check('[3] 108 s apart (3 minutes before 1.66\'s 40% cut)', X.BOOK_EVERY === 108000);
   const src = require('fs').readFileSync(FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
   const body = src.slice(src.indexOf('async function bookTick()'), src.indexOf('/** The line first named for a question'));
   check('[3] one GET of /odds/markets through the read pool (realGetRaw), never another verb, no reading under way, signed in, not paused', /realGetRaw\(`\/odds\/markets\?sport=\$\{sp\}&gameId=\$\{g\.id\}`(?:, \{ noKeep: true \})?\)/.test(body) /* (1.64.2: never kept with Real's answers — noKeep) */ && /fgBusy\(\) \|\| cur\.phase === 'busy'/.test(body) && /!canRead\(\)/.test(body) && /pausedFor\(\) > 0/.test(body) && !/method|POST|PUT|DELETE/.test(body), body.slice(0, 300));
   check('[3] what is read stays in tab memory: bookTick stores nothing (no gs / GM_setValue)', !/\bgs\(|GM_setValue/.test(body));
   check('[3] …and it is never handed to Claude, the review or Edge: bookLive is read only by "Wait for the drop"', (src.match(/bookLive\b/g) || []).length === (src.slice(src.indexOf('/* 1.61 — "Wait for the drop", made plain'), src.indexOf('const RES_WORD')).match(/bookLive\b/g) || []).length);
-  check('[3] the timer: every 20 s it looks, never more than once in 3 minutes a game', /setInterval\(\(\) => \{ bookTick\(\); \}, 20000\)/.test(src));
+  check('[3] the timer: every 12 s it looks (20 s before 1.66), never more than once in 108 s a game', /setInterval\(\(\) => \{ bookTick\(\); \}, 12000\)/.test(src));
 });
 
 part('(second look) a first line named, and no line at 85% now', () => {

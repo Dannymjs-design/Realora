@@ -255,7 +255,9 @@ const NS = { a: ['SAS', 'Spurs', 'San Antonio Spurs'], h: ['CLE', 'Cavaliers', '
     T('…its polls read from Real once each, GET only, no request of their own (guard)', () => { const pr = reads.filter(p => /^\/polls\//.test(p)); return [pr.length === 5 && new Set(pr).size === 5 && methods.every(m => m === 'GET'), pr]; });
     const b1 = bodies.find(b => /You are a sharp/.test(b)) || '';
     T('…the briefing\'s REAL POLLS as before: "Total points 227.5: Under 21% | Over 79% (3000 votes)" (guard)', () => [/# REAL POLLS \(crowd votes\)/.test(b1) && /Total points 227\.5: Under 21% \| Over 79% \(3000 votes\)/.test(b1), (b1.match(/REAL POLLS[^#]{0,200}/) || [''])[0]]);
-    T('…nothing new sent to Claude: no spread line of the poll\'s, no rpolls (guard)', () => [bodies.length >= 2 && !bodies.some(b => /SAS by 5\.5|rpolls/.test(b)), bodies.length]);
+    // (1.66.0 a: the spread poll's own words now carry Real's spread, as the total's carry its line — "(SAS by 5.5)" in REAL POLLS, the
+    //  briefing only; the rest of what the reading keeps of the polls still never goes)
+    T('…nothing new sent to Claude: the spread only in REAL POLLS\' words (1.66.0 a), no rpolls (guard)', () => [bodies.length >= 2 && !bodies.some(b => /rpolls/.test(b)) && bodies.every(b => (b.match(/SAS by 5\.5/g) || []).length === (b === b1 ? 1 : 0)) && /Pick the team to cover the spread \(SAS by 5\.5\):/.test(b1), bodies.length]);
   } catch (e) { check('a reading made with Real\'s polls (the run)', false, `threw: ${e && e.stack}`); }
   done();
   process.exit(process.exitCode || 0);

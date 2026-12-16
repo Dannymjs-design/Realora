@@ -10,7 +10,7 @@ const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path'), os = require('os'), { spawn, execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const script = fs.readFileSync(path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
-  .replace('setInterval(() => { raTick(); }, 30000);', 'setInterval(() => { raTick(); }, 1500);');
+  .replace('setInterval(() => { raTick(); }, 18000);', 'setInterval(() => { raTick(); }, 1500);');
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 9: { id: 9, key: 'BOS', name: 'Celtics' } };
 const START = Math.round((Date.now() + 3 * 3600e3) / 60000) * 60000;
 const game = { id: 77, sport: 'nba', season: 2027, status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(START).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0, isClosed: false, gameEndDateTime: null, pointSpread: -4.5, overUnder: 221.5, odds: { homeMoneyline: -180 } };

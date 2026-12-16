@@ -216,7 +216,7 @@ const held = (c, left) => !!c && c.stopped && Math.abs(c.left - left) < 0.6;
     const S = load(['cur', 'view', 'stopSee', 'stopShow', 'stopReport', 'clockObs', 'noteClock', 'wrappedFetch', '~stopSign', 'setUi: v => { ui = v; }'], { settings: { minConf: 60 } },
       { fetch: f, doc: { hidden: false, title: '' }, setInterval: (fn, ms) => { timers.push([fn, ms]); return 0; }, win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0; // (Real's page signs in)
-    const tick = timers.find(([fn, ms]) => ms === 500 && /CLOCK_READ_MS/.test(String(fn)));
+    const tick = timers.find(([fn, ms]) => ms === 300 && /CLOCK_READ_MS/.test(String(fn))); // (1.66: every 300 ms — half a second before)
     if (!tick) throw new Error('the half-second interval with the clock read was not found');
     S.setUi({ body: { querySelector: s => (/\.lt/.test(s) ? {} : null), querySelectorAll: () => [] } }); // (a ticking line on screen)
     Object.assign(S.cur, { key: 'ncaaf:7', sport: 'ncaaf', watch: { sport: 'ncaaf', id: 7 }, data: null }); S.view.open = true;

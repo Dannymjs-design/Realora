@@ -7,7 +7,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+  .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 5: { id: 5, key: 'BOS', name: 'Celtics' }, 6: { id: 6, key: 'DAL', name: 'Mavericks' } };
 const ind = { id: 77, sport: 'nba', season: 2026, status: 'scheduled', awayTeamId: 1, homeTeamId: 2, awayTeam: T[1], homeTeam: T[2], dateTime: new Date(now + 2 * 3600e3).toISOString(), period: 0, awayTeamScore: 0, homeTeamScore: 0 };
 const wild = { id: 2026020431, sport: 'nhl', season: 2026, status: 'inprogress', awayTeamId: 30, homeTeamId: 24, awayTeam: { id: 30, sport: 'nhl', key: 'MIN', name: 'Wild', displayName: 'Wild' }, homeTeam: { id: 24, sport: 'nhl', key: 'ANA', name: 'Ducks', displayName: 'Ducks' }, dateTime: new Date(now - 3600e3).toISOString(), period: 2, periodName: '2nd', timeRemainingMinutes: 11, timeRemainingSeconds: 4, awayTeamScore: 1, homeTeamScore: 2 };

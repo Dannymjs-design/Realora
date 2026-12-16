@@ -1,6 +1,6 @@
 const puppeteer=require('puppeteer');
 const fs=require('fs');
-const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace('}, 60000);','}, 2500);').replace('Date.now() - lastLiveCheck < 115000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
+const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace('}, 36000);','}, 2500);').replace('Date.now() - lastLiveCheck < 69000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
 // the reading from your second screenshot: 13-13, 0:13 left in the 4th
 const half={summary:'Tied 13-13 with 0:13 left; HAW field-goal try.',winner:{team:"Hawai'i",win_probability:52,projected_score:'SAC 14 - HAW 16'},projected_points:{away:13.8,home:16.2},
   team_picks:[{market:'Total Points (live)',pick:'Under 38.5',confidence:97,rechecked:true,reason:'r'},

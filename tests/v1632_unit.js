@@ -112,7 +112,7 @@ const T = 60;
         await M2.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads2.length = 0; Object.assign(M2.cur, { key: 'nba:999', phase: 'idle' });
         await M2.mlTick();
         check('§1 a list game read inside its last 90 minutes is not asked about (it saw the news)', reads2.length === 0, reads2);
-        check('§1 the late news is on the list\'s game row, and its own half-minute turn (the late-news check\'s line as it was)', /<b>Late news<\/b>/.test(SRC) && /setInterval\(\(\) => \{ mlTick\(\); \}, 30000 \+ 17\);/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 30000 \+ 11\);/.test(SRC));
+        check('§1 the late news is on the list\'s game row, and its own turn — 18 s, half a minute before 1.66 (the late-news check\'s line cut the same way)', /<b>Late news<\/b>/.test(SRC) && /setInterval\(\(\) => \{ mlTick\(\); \}, 18000 \+ 17\);/.test(SRC) && /setInterval\(\(\) => \{ lnTick\(\); mbTick\(\); \}, 18000 \+ 11\);/.test(SRC));
       }
     } finally { Date.now = realNow; }
   }

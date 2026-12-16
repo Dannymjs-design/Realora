@@ -88,8 +88,8 @@ answering in Claude's place. The helper spends no credit (it has no key); the re
 **For each game**: open the game's page on Real and keep the panel open with the tab in front.
 - The panel gathers the game as a reading would, once at first sight (any time before the start), again at its first look in play and
   again past halfway.
-- In play it reads the game's light, box and plays every 2 minutes; in the last 90 minutes before the start, its players list every
-  10 minutes.
+- In play it reads the game's light, box and plays every 72 s; in the last 90 minutes before the start, its players list every
+  6 minutes (every 2 minutes and 10 minutes before 1.66).
 - Once the game is final it reads the light and box once more.
 - Every read is a GET through the panel's usual pool. Several games can be open in turn, in one tab or several.
 

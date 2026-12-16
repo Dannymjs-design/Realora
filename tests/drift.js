@@ -1,6 +1,6 @@
 const puppeteer=require('puppeteer');
 const fs=require('fs');
-const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace('}, 60000);','}, 2500);').replace('Date.now() - lastLiveCheck < 115000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
+const script=fs.readFileSync(require('path').join(__dirname,'..','real-predictor.user.js'),'utf8').replace('saver: true }', 'saver: false }').replace('}, 36000);','}, 2500);').replace('Date.now() - lastLiveCheck < 69000','Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000','Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
 // the halftime reading from your screenshot (Sacramento State @ Hawai'i, 10-10 at the half)
 const half={summary:'Level 10-10 at the half; low-scoring second half expected.',winner:{team:"Hawai'i",win_probability:57,projected_score:'SAC 19 - HAW 23'},projected_points:{away:19.4,home:22.6},
   team_picks:[{market:'HAW Total Points (live)',pick:'Under 22.5',confidence:52,alt_pick:'Under 27.5',alt_confidence:83,reason:'r',against:'a'},

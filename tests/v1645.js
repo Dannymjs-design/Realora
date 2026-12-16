@@ -8,8 +8,8 @@ const puppeteer = require('puppeteer');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const base = fs.readFileSync(path.join(ROOT, 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
-const fast = base.replace('}, 60000);', '}, 2000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 1500').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000')
-  .replace('setInterval(() => { raTick(); }, 30000);', 'setInterval(() => { raTick(); }, 1500);').replace('RA_FLUSH = 120000', 'RA_FLUSH = 5000');
+const fast = base.replace('}, 36000);', '}, 2000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 1500').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000')
+  .replace('setInterval(() => { raTick(); }, 18000);', 'setInterval(() => { raTick(); }, 1500);').replace('RA_FLUSH = 120000', 'RA_FLUSH = 5000');
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const errors = []; let n = 0, wrong = 0;

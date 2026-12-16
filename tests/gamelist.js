@@ -11,7 +11,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
+  .replace('}, 36000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
 const now = Date.now(), H = 3600e3;
 const team = (id, key, name) => ({ id, key, name });
 const TEAMS = { 5: team(5, 'BOS', 'Celtics'), 6: team(6, 'DAL', 'Mavericks'), 7: team(7, 'NYK', 'Knicks'), 8: team(8, 'MIA', 'Heat'), 9: team(9, 'LAL', 'Lakers'), 10: team(10, 'DEN', 'Nuggets') };

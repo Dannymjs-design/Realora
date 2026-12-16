@@ -173,7 +173,7 @@ const mkEl = () => { const el = { _h: '', kids: new Map(), style: {}, dataset: {
   }
   // ============ 7. the rules ============
   {
-    check('11. the chat is read GET only, through Real\'s own read pool (realGetRaw), a minute apart, only while something reads it', /realGetRaw\(`\/comments\/type\/game\/entity\/\$\{g\.id\}\?sport=\$\{sp\}`\)/.test(SRC) && /CHAT_POLL_MS = 60000/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 15000\);/.test(SRC) && !/\}, 60000\);\s*\/\/ \(1\.54/.test(SRC));
+    check('11. the chat is read GET only, through Real\'s own read pool (realGetRaw), 36 s apart (a minute before 1.66\'s 40% cut), only while something reads it', /realGetRaw\(`\/comments\/type\/game\/entity\/\$\{g\.id\}\?sport=\$\{sp\}`\)/.test(SRC) && /CHAT_POLL_MS = 36000/.test(SRC) && /setInterval\(\(\) => \{ chatPoll\(\); \}, 9000\);/.test(SRC) && !/\}, 60000\);\s*\/\/ \(1\.54/.test(SRC));
     fetched = [];
     X.view.open = true; X.cur.game = { ...GAME, status: 'scheduled', dateTime: new Date(Date.now() + 5 * 3600e3).toISOString() };
     check('…no watched line of a game on now or within the hour: no chat read wanted, none asked', X.chatWanted() === false);

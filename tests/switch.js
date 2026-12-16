@@ -1,7 +1,7 @@
 const puppeteer=require('puppeteer');
 const fs=require('fs');
 const FILE=process.argv[2]||require('path').join(__dirname,'..','real-predictor.user.js'), PINNED=process.argv[3]!=='unpinned';
-const script=fs.readFileSync(FILE,'utf8').replace('saver: true }', 'saver: false }').replace('}, 60000);','}, 2500);').replace('Date.now() - lastLiveCheck < 115000','Date.now() - lastLiveCheck < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
+const script=fs.readFileSync(FILE,'utf8').replace('saver: true }', 'saver: false }').replace('}, 36000);','}, 2500);').replace('Date.now() - lastLiveCheck < 69000','Date.now() - lastLiveCheck < 2000').replace("attachShadow({ mode: 'closed' })","attachShadow({ mode: 'open' })");
 const TEAMS={1:{id:1,key:'AWA',name:'Alpha'},2:{id:2,key:'AHO',name:'Apex'},3:{id:3,key:'BWA',name:'Bravo'},4:{id:4,key:'BHO',name:'Bolt'},5:{id:5,key:'CWA',name:'Charlie'},6:{id:6,key:'CHO',name:'Comet'},7:{id:7,key:'DWA',name:'Delta'},8:{id:8,key:'DHO',name:'Dune'}};
 const mk=(id,a,h)=>({id,sport:'soccer',season:2026,status:'scheduled',awayTeamId:a,homeTeamId:h,awayTeam:TEAMS[a],homeTeam:TEAMS[h],dateTime:new Date(Date.now()+3600e3).toISOString(),period:null,timeRemainingMinutes:null,awayTeamScore:0,homeTeamScore:0});
 const games={601:mk(601,1,2),602:mk(602,3,4),603:mk(603,5,6),604:mk(604,7,8)};

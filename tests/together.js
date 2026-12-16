@@ -7,7 +7,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
-  .replace('}, 60000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 115000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
+  .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
   .replace('BG_REST = 15000', 'BG_REST = 1500').replace('BG_KICK = 10000', 'BG_KICK = 1000'); // (the background's pause between games and its kick, shortened)
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 3: { id: 3, key: 'BOS', name: 'Celtics' }, 4: { id: 4, key: 'DAL', name: 'Mavericks' }, 5: { id: 5, key: 'LAL', name: 'Lakers' },
   6: { id: 6, key: 'NOP', name: 'Pelicans' }, 7: { id: 7, key: 'NYK', name: 'Knicks' }, 8: { id: 8, key: 'MIL', name: 'Bucks' }, 9: { id: 9, key: 'TOR', name: 'Raptors' }, 10: { id: 10, key: 'SAS', name: 'Spurs' } };
