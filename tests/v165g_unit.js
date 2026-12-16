@@ -77,11 +77,11 @@ const winRows = R => R.show.filter(t => /to Win|Moneyline/.test(t.market));
   T('a Yes on Under 6.5 and a No on Under 5.5: two cards (guard)', () => { const n = two([TP('NJD to Win & Under 6.5 Goals', 'Yes', 83), TP('NJD to Win & Under 5.5 Goals', 'No', 83)]); return [n === 2, n]; });
 }
 
-{ // the Live board: one card a question — the rungs share it, the card names the other
+{ // the Live board: each line its own question first (its own side, its own bar — review of 1.65.0 g), the cards folded after
   const S = cards();
   const { pred } = sortedOf(S, [TP('NJD to Win & Under 6.5 Goals', 'Yes', 83), TP('NJD to Win & Under 5.5 Goals', 'Yes', 83), TP('NYR to Win & Under 5.5 Goals', 'Yes', 70)]);
   const rec = { sport: 'nhl', names: NM, at: 1 };
-  T('lbQuestion: the 6.5 and the 5.5 are one question', () => { const a = S.lbQuestion(pred.team_picks[0], false, false, rec), b = S.lbQuestion(pred.team_picks[1], false, false, rec); return [a === b, [a, b]]; });
+  T('lbQuestion: the 6.5 and the 5.5 are two questions, each keeping its line, as in 1.64.5 (guard)', () => { const a = S.lbQuestion(pred.team_picks[0], false, false, rec), b = S.lbQuestion(pred.team_picks[1], false, false, rec); return [a === 'T|combo|h|under|6.5' && b === 'T|combo|h|under|5.5', [a, b]]; });
   T('…the other side\'s combo another (guard)', () => { const a = S.lbQuestion(pred.team_picks[1], false, false, rec), b = S.lbQuestion(pred.team_picks[2], false, false, rec); return [a !== b, [a, b]]; });
 }
 { // the board drawn: the pre-game reading's 6.5 and the in-game reading's 5.5, both at the bar (NJD 2-0 in the 3rd)
@@ -99,6 +99,45 @@ const winRows = R => R.show.filter(t => /to Win|Moneyline/.test(t.market));
   const h = txt(S.predHtml());
   T('…naming the other: "NJD to Win & Under 5.5 Goals Yes · also Under 6.5"', () => [/NJD to Win & Under 5\.5 Goals Yes · also Under 6\.5/.test(h), (h.match(/NJD to Win[^%]{0,80}%/g) || []).slice(0, 4)]);
   T('…never its own line again (the pre-game reading\'s Under 5.5 too): "· also Under 6.5" alone', () => [/· also Under 6\.5 /.test(h) && !/· also[^%]{0,40}Under 5\.5/.test(h), (h.match(/· also[^%]{0,60}/g) || [])]);
+}
+
+// (review of 1.65.0 g) the game on screen in play — boards and cards from two readings
+const boardOf = (picksPre, picksLive, gx, set = {}, lv = { away: 0, home: 2, period: '2nd' }) => {
+  const S = load(['tagBets', 'predHtml', 'mount', 'cur', 'view', 'lbBuild', 'liveOf'], { settings: { totalsHigh: false, minConf: 60, open: true, learn: true, ...set } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
+  const base = (at, picks, live) => { const pred = { summary: 's', winner: { team: 'NJD', win_probability: 64, projected_score: 'NYR 2 - NJD 3' }, projected_points: { away: 2.2, home: 3.1 }, team_picks: picks, player_props: [], player_projections: [], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }; S.tagBets(pred, NM, 'nhl'); return { at, ver: 'test', kind: live ? 'live' : 'pre', sport: 'nhl', label: 'NYR @ NJD', names: NM, frac: live ? 0.4 : 1, fracRaw: live ? 0.4 : 1, bar: 60, live: live || null, pred }; };
+  const pre = base(Date.now() - 3 * 3600e3, picksPre), live = picksLive ? base(Date.now() - 20 * 60000, picksLive, lv) : null;
+  const g = { id: 539, sport: 'nhl', status: 'inprogress', isClosed: false, period: 3, periodName: '3rd', awayTeamId: 3, homeTeamId: 1, awayTeam: { key: 'NYR', name: 'Rangers' }, homeTeam: { key: 'NJD', name: 'Devils' }, ...gx };
+  S.mount();
+  Object.assign(S.cur, { data: live || pre, preds: { pre, live, half: null, live2: null }, game: g, sport: 'nhl', phase: 'done', key: 'nhl:539', liveBox: [], liveTeamBox: [], livePeriods: [], boxAt: Date.now() });
+  S.view.tab = 'team'; S.view.userTab = true; S.view.lmode = null;
+  return S;
+};
+{ // a folded rung the score has settled: said so on the card, never its % as read (NYR 2-4 NJD with 4:16 left: six goals, the 5.5 lost)
+  const S = boardOf([TP('NJD to Win & Under 6.5 Goals', 'Yes', 83), TP('NJD to Win & Under 5.5 Goals', 'Yes', 80)], null, { timeRemainingMinutes: 4, timeRemainingSeconds: 16, awayTeamScore: 2, homeTeamScore: 4 }, { liveBoard: false });
+  S.view.board = false; S.view.lmode = null;
+  let h = ''; try { h = txt(S.predHtml()); } catch (e) { h = `threw ${e.message}`; }
+  T('in play, the 5.5 lost: the card says "· also ✗ Under 5.5 lost"', () => [/NJD to Win & Under 6\.5 Goals Yes · also ✗ Under 5\.5 lost/.test(h), (h.match(/.{0,40}NJD to Win & Under [56]\.5 Goals Yes.{0,60}/g) || []).slice(0, 3)]);
+  T('…never "· also Under 5.5 80%" beside six goals', () => [/· also/.test(h) && !/also Under 5\.5 80%/.test(h), (h.match(/· also.{0,40}/g) || [])]);
+  const S2 = boardOf([TP('NJD to Win & Under 6.5 Goals', 'Yes', 83), TP('NJD to Win & Under 5.5 Goals', 'Yes', 80)], null, { status: 'closed', isClosed: true, period: 3, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 2, homeTeamScore: 4 }, { liveBoard: false });
+  S2.view.board = false;
+  let h2 = ''; try { h2 = txt(S2.predHtml()); } catch (e) { h2 = `threw ${e.message}`; }
+  T('…at the final (NJD 4-2): "✓ NJD to Win & Under 6.5 Goals Yes · also ✗ Under 5.5 lost"', () => [/✓ NJD to Win & Under 6\.5 Goals Yes · also ✗ Under 5\.5 lost/.test(h2), (h2.match(/.{0,20}NJD to Win & Under 6\.5 Goals Yes.{0,50}/g) || []).slice(0, 2)]);
+}
+{ // the board: a Yes on one line and a No on another can both win (NJD by exactly 6 goals) — each line keeps its own side
+  const S = boardOf([TP('NJD to Win & Under 6.5 Goals', 'Yes', 83)], [TP('NJD to Win & Under 5.5 Goals', 'No', 64)], { timeRemainingMinutes: 12, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 4 }, {}, { away: 1, home: 4, period: '3rd' });
+  let B = null; try { B = S.lbBuild(false); } catch { B = null; }
+  T('NJD 4-1, 12:00 left: the pre-game reading\'s "Under 6.5 · Yes" stays a card at 71%, not put out of sight by the No on 5.5 (guard)', () => { const c = (B?.show || []).find(x => /Under 6\.5/.test(x.t?.market || '') && x.t?.pick === 'Yes'); return [!!c && c.pct >= 60, { show: (B?.show || []).map(x => [x.t?.market, x.t?.pick, x.pct]), held: (B?.held || []).map(x => [x.t?.market, x.t?.pick]) }]; });
+  const S2 = boardOf([TP('NJD to Win & Under 6.5 Goals', 'Yes', 83)], [TP('NJD to Win & Under 5.5 Goals', 'No', 64)], { timeRemainingMinutes: 13, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 4 }, {}, { away: 1, home: 4, period: '3rd' });
+  let B2 = null; try { B2 = S2.lbBuild(false); } catch { B2 = null; }
+  T('…with 13:00 left both at the bar: two cards, the Yes and the No, never folded (guard)', () => { const w = (B2?.show || []).filter(x => /to Win/.test(x.t?.market || '')); return [w.length === 2 && w.some(x => x.t.pick === 'No') && w.some(x => x.t.pick === 'Yes'), w.map(x => [x.t.market, x.t.pick, x.pct])]; });
+}
+{ // the board: one ladder worded two ways — "Moneyline & Total" (a total: the 85% bar) and "NJD to Win & … · Yes" (your bar); each line keeps its own bar
+  const S = boardOf([TP('Moneyline & Total', 'NJD & Under 6.5', 88)], [TP('NJD to Win & Under 5.5 Goals', 'Yes', 83)], { timeRemainingMinutes: 11, timeRemainingSeconds: 16, awayTeamScore: 0, homeTeamScore: 2 }, { totalsHigh: true });
+  let B = null; try { B = S.lbBuild(false); } catch { B = null; }
+  const w = (B?.show || []).filter(x => /to Win|Moneyline/.test(x.t?.market || ''));
+  T('⚙ Totals need 85% on, NJD 2-0: one card, the newest reading\'s "NJD to Win & Under 5.5 Goals · Yes" at 83%', () => [w.length === 1 && /Under 5\.5/.test(w[0].t.market) && w[0].pct === 83, (B?.show || []).map(x => [x.t?.market, x.t?.pick, x.pct])]);
+  let h = ''; try { h = S.predHtml(); } catch (e) { h = `threw ${e.message}`; }
+  T('…naming the other line: "· also Under 6.5", and its badge\'s title "also Under 6.5 97%", never a bare "Yes"', () => [/NJD to Win &amp; Under 5\.5 Goals<\/span><b>Yes<\/b> <span class="cmb-also dim"[^>]*>· also Under 6\.5</.test(h) && /title="from the [^"]*· also Under 6\.5 \d+%"/.test(h), (h.match(/title="from the [^"]*"/g) || []).slice(0, 2)]);
 }
 
 // ── 2. Real's polls, with the crowd's split, on the Polls tab ──
@@ -134,6 +173,24 @@ const NS = { a: ['SAS', 'Spurs', 'San Antonio Spurs'], h: ['CLE', 'Cavaliers', '
   T('…no polls read: nothing kept', () => [S.rpollsOf({ polls: [], posts: POSTS }) === null && S.rpollsOf({}) === null, null]);
 }
 
+{ // a poll Real posts in play holds Real's line in play ("Live spread LSU by 41.5"): kept and shown without its number (review of 1.65.0 g)
+  const S = load(['rpollsOf', 'rpollsHtml']);
+  const NL = { a: ['STO', 'Skyhawks'], h: ['LSU', 'Tigers'] };
+  const mid = (id, text, sp) => poll(id, 'midgame', { period: 3, pointSpread: sp, spreadTeamId: 99 }, [opt(31, 'STO', 34, 0, { teamId: 284 }), opt(32, 'LSU', 55, 1, { teamId: 99 })], { awayTeamId: 284, homeTeamId: 99, homeTeamKey: 'LSU', awayTeamKey: 'STO' });
+  const winIn = poll(41, 'gamewinner', { isMidgame: true, isMoneyline: false, isPickWinner: true }, [opt(33, 'STO', 20, 0, { teamId: 284, odds: '+900' }, { odds: '+900' }), opt(34, 'LSU', 80, 1, { teamId: 99, odds: -2000 }, { odds: -2000 })], { awayTeamId: 284, homeTeamId: 99 });
+  const P1 = { posts: [post(11, 415641, 'Live spread LSU by 41.5', 'Spread'), post(12, 41, 'Pick the winner', 'Winner')] };
+  let rp = null; try { rp = S.rpollsOf({ pollsAt: Date.now() - 60000, posts: P1, polls: [mid(415641, 'x', -41.5), winIn] }); } catch { rp = null; }
+  const j = JSON.stringify(rp || {});
+  T('kept as "Live spread", its number never stored (no 41.5 anywhere in what the reading keeps)', () => [!!rp && rp.l[0]?.q === 'Live spread' && rp.l[0]?.lv === 1 && !/41\.5/.test(j), j.slice(0, 220)]);
+  T('…a poll in play with no line in its words ("Pick the winner") kept as it is, no price of it', () => { const p = (rp?.l || []).find(x => x.id === 41); return [!!p && p.q === 'Pick the winner' && !p.lv && !/900|2000|odds/.test(JSON.stringify(p)), p]; });
+  let h = ''; try { h = txt(S.rpollsHtml({ rpolls: rp, names: NL }, [], () => '')); } catch (e) { h = `threw ${e.message}`; }
+  T('the Polls tab (and with it the watch log) never shows the number: "Live spread STO 38% 34 LSU 62% 55 … posted in play — its line is on Real\'s poll"', () => [/Spread Live spread STO 38% 34 LSU 62% 55 Real's crowd · 89 votes · posted in play — its line is on Real's poll/.test(h) && !/41\.5/.test(h), h.slice(0, 260)]);
+  let hp = ''; try { hp = txt(S.rpollsHtml({ rpolls: rp, names: NL }, [{ poll: 'Live spread LSU by 41.5', pick: 'LSU', confidence: 61 }], (t, i, real) => `<div>PICK ${real}</div>`)); } catch (e) { hp = `threw ${e.message}`; }
+  T('…a poll pick on it still found: LSU marked "◂ pick"', () => [/PICK STO 38% 34 LSU 62% 55 ◂ pick/.test(hp), hp.slice(0, 200)]);
+  let r2 = null; try { r2 = S.rpollsOf({ pollsAt: Date.now(), posts: { posts: [post(11, 415641, 'Live spread LSU by 41.5', 'Spread'), post(13, 415700, 'Live spread LSU by 45.5', 'Spread')] }, polls: [mid(415641, 'x', -41.5), mid(415700, 'x', -45.5)] }); } catch { r2 = null; }
+  let h2 = ''; try { h2 = txt(S.rpollsHtml({ rpolls: r2, names: NL }, [{ poll: 'Live spread LSU by 45.5', pick: 'LSU', confidence: 61, crowd: '80% LSU' }], (t, i, real) => `<div>PICK ${real || `Crowd: ${t.crowd}`}</div>`)); } catch (e) { h2 = `threw ${e.message}`; }
+  T('…two live spreads, alike without their lines: a pick is matched to neither — its row keeps the reading\'s words', () => [!!r2 && r2.l.length === 2 && /PICK Crowd: 80% LSU/.test(h2) && !/◂ pick/.test(h2), h2.slice(0, 200)]);
+}
 { // the Polls tab: the pick on Real's poll, the crowd's votes, and the polls with no pick
   const S = load(['predHtml', 'mount', 'cur', 'view', 'rpollsOf'], { settings: { totalsHigh: false, minConf: 60, open: true, learn: true } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
   let rp = null; try { rp = S.rpollsOf({ pollsAt: Date.now() - 12 * 60000, posts: POSTS, polls: POLLS }); } catch { rp = null; }
@@ -160,6 +217,9 @@ const NS = { a: ['SAS', 'Spurs', 'San Antonio Spurs'], h: ['CLE', 'Cavaliers', '
   T('…its poll picks with the reading\'s words for the crowd, as before (guard)', () => [/Total points 227\.5 Under 58%/.test(hOld2) && /79% Over \/ 21% Under/.test(hOld2) && !/◂ pick/.test(hOld2), hOld2.slice(0, 260)]);
   const hNo = txt(tab(mkRec([{ poll: 'Total points 231.5', pick: 'Under', confidence: 58, crowd: '60% Over' }])));
   T('a pick on another line is not that poll\'s: "Total points 231.5" keeps the reading\'s words, the 227.5 poll is listed apart', () => [/Total points 231\.5 Under 58%.*60% Over/.test(hNo) && /Real's other polls.*Total points 227\.5/.test(hNo), hNo.slice(0, 300)]);
+  let rpl = null; try { rpl = S.rpollsOf({ pollsAt: Date.now() - 60000, posts: { posts: [post(21, 415865, 'Live spread SAS by 1.0', 'Spread')] }, polls: [poll(415865, 'midgame', { period: 4, pointSpread: 1, spreadTeamId: 24 }, [opt(41, 'SAS', 2402, 0, { teamId: 24 }), opt(42, 'CLE', 934, 1, { teamId: 12 })])] }); } catch { rpl = null; }
+  const hl = rpl ? tab({ ...mkRec([{ poll: 'Live spread SAS by 1.0', pick: 'SAS', confidence: 60 }]), rpolls: rpl }) : '', hlOut = txt(hl.replace(/<span class="[^"]*\bnolog\b[^"]*">[^<]*<\/span>/g, '')); // (the watch log leaves .nolog out — WL_OUT)
+  T('a pick on a poll posted in play (review of 1.65.0 g): SAS marked on it, its own words — Real\'s live line — in .nolog, so never in the watch log', () => [/<span class="dim nolog">Live spread SAS by 1\.0<\/span>/.test(hl) && /SAS 72% 2,402 ◂ pick/.test(hlOut) && !/SAS by 1\.0/.test(hlOut), (hlOut.match(/.{0,80}◂ pick.{0,80}/) || [hlOut.slice(0, 200)])[0]]);
 }
 
 // ── 3. a reading made: Real's polls kept on it, nothing new to Claude ──

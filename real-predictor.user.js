@@ -3508,14 +3508,18 @@
       if (seen.has(String(p.id))) continue; seen.add(String(p.id));
       const post = postFor(p.id), ai = p.additionalInfo || {}, amt = ai.overUnderAmount != null && /^\d+(?:\.\d+)?$/.test(String(ai.overUnderAmount).trim()) ? String(ai.overUnderAmount).trim() : '';
       let q = txt(textOfNodes(post?.content?.nodes), 160) || txt(TYPE_Q[String(ai.type || '')] || post?.header || 'Poll', 160);
-      if (amt && !q.includes(amt)) q += ' ' + amt; // (as the briefing words it — REAL POLLS)
-      const sd = p.showSpread === true && typeof p.spreadDisplay === 'string' && /^[\p{L}\p{M}0-9 .'&-]{1,30} by \d+(?:\.\d+)?$/u.test(p.spreadDisplay.trim()) && !q.includes(p.spreadDisplay.trim()) ? p.spreadDisplay.trim() : '';
+      // (review of 1.65.0 g: a poll Real posts in play — "Live spread LSU by 41.5" — holds Real's line in play, which is a number on "Wait
+      //  for the drop" only, never stored, never in the watch log: such a poll is kept and shown without its number — lv, said on the tab)
+      const inPlay = String(ai.type || '') === 'midgame' || ai.isMidgame === true, lv = inPlay && (/\d/.test(q) || !!amt || p.showSpread === true || ai.pointSpread != null);
+      if (inPlay && /\d/.test(q)) { const cut = q.slice(0, q.search(/\d/)).replace(/(?:\s+[\p{L}\p{M}.'&-]+)?\s+by\s*[+-]?\s*$/iu, '').replace(/[\s+\-–:·,(]+$/u, '').trim(); q = String(ai.type || '') === 'midgame' && /spread/i.test(q) ? 'Live spread' : cut || TYPE_Q[String(ai.type || '')] || 'Live poll'; }
+      if (amt && !inPlay && !q.includes(amt)) q += ' ' + amt; // (as the briefing words it — REAL POLLS)
+      const sd = !inPlay && p.showSpread === true && typeof p.spreadDisplay === 'string' && /^[\p{L}\p{M}0-9 .'&-]{1,30} by \d+(?:\.\d+)?$/u.test(p.spreadDisplay.trim()) && !q.includes(p.spreadDisplay.trim()) ? p.spreadDisplay.trim() : '';
       const sideOf = tid => (tid == null ? null : String(tid) === String(p.awayTeamId) ? 'a' : String(tid) === String(p.homeTeamId) ? 'h' : null);
       const all = (Array.isArray(p.options) ? p.options : []).map((x, i) => ({ x, i })).filter(({ x }) => x && typeof x.label === 'string' && x.label.trim())
         .sort((a, b) => (Number.isFinite(+a.x.priority) && Number.isFinite(+b.x.priority) ? +a.x.priority - +b.x.priority : 0) || a.i - b.i)
-        .map(({ x }) => { const n = Number.isFinite(+x.count) && +x.count > 0 ? Math.round(+x.count) : 0, s = sideOf(x.additionalInfo?.teamId); return { l: txt(x.label, 40), n, ...(s ? { s } : {}) }; });
+        .map(({ x }) => { const n = Number.isFinite(+x.count) && +x.count > 0 ? Math.round(+x.count) : 0, s = sideOf(x.additionalInfo?.teamId); return { l: inPlay ? txt(x.label, 40).replace(/\s*[+-]?\d+(?:\.\d+)?/g, '').trim() || '–' : txt(x.label, 40), n, ...(s ? { s } : {}) }; }); // (in play: an option's number cut too — every sample's options were sides' keys)
       const o = all.slice(0, 8), tn = all.reduce((a, x) => a + x.n, 0); // (every sample: two options or none; more are cut at 8 — the shares stay of every vote: tn)
-      l.push({ id: p.id, h: txt(post?.header, 30), q, ...(sd ? { sd } : {}), o, ...(all.length > o.length ? { tn, more: all.length - o.length } : {}), ...(o.length ? {} : { any: 1 }) });
+      l.push({ id: p.id, h: inPlay ? txt(post?.header, 30).replace(/\s*[+-]?\d+(?:\.\d+)?/g, '').trim() : txt(post?.header, 30), q, ...(sd ? { sd } : {}), ...(lv ? { lv: 1 } : {}), o, ...(all.length > o.length ? { tn, more: all.length - o.length } : {}), ...(o.length ? {} : { any: 1 }) });
       if (l.length >= 12) break;
     }
     return l.length ? { at: Number.isFinite(+d.pollsAt) && +d.pollsAt > 0 ? +d.pollsAt : Date.now(), l } : null;
@@ -20374,8 +20378,10 @@ Answer with the JSON object described by the response format.`;
     }
     return out.size ? rows.filter(t => !out.has(t)) : rows;
   }
-  /** (1.65.0 g) "· also Under 5.5 83%" on a combo's card — its other rungs at your bar, as read (sorted folded them into it). */
-  const comboAlsoHtml = t => { const xs = comboAlso.get(t)?.get(minConf()); if (!xs || !xs.length) return ''; return ` <span class="cmb-also dim" title="${esc(`Another line of the same bet, folded into this card — listed under the picks, still saved and graded`)}">· also ${xs.slice(0, 2).map(x => `${esc(comboRungTxt(x.r))} <span class="${confClass(shownConf(x.t))}">${shownConf(x.t)}%</span>`).join(' · ')}${xs.length > 2 ? ` · +${xs.length - 2}` : ''}</span>`; };
+  /** (1.65.0 g) "· also Under 5.5 83%" on a combo's card — its other rungs at your bar, as read (sorted folded them into it); a rung the
+   *  score has settled is said so, ✓ / ✗ and its word, never its % as read (review of 1.65.0 g: NYR 2-4 NJD late, "· also Under 5.5 80%"
+   *  beside six goals — its own card had said "past 5.5 → lost"). */
+  const comboAlsoHtml = t => { const xs = comboAlso.get(t)?.get(minConf()); if (!xs || !xs.length) return ''; const doneOf = x => { try { return liveOf(x.t, false)?.done || pickState(x.t, cur.game, !!x.t.promoted) || null; } catch { return null; } }; return ` <span class="cmb-also dim" title="${esc(`Another line of the same bet, folded into this card — listed under the picks, still saved and graded`)}">· also ${xs.slice(0, 2).map(x => { const d = doneOf(x); return d ? `${stateMark(d)}${esc(comboRungTxt(x.r))} ${esc(doneWord(d))}` : `${esc(comboRungTxt(x.r))} <span class="${confClass(shownConf(x.t))}">${shownConf(x.t)}%</span>`; }).join(' · ')}${xs.length > 2 ? ` · +${xs.length - 2}` : ''}</span>`; };
   /** (Not shown since 1.22 — no slipped box; kept as the rule fold_unit checks one row per bet with.) A pick has slipped when its chance has turned red: still open, now under 50% (more likely to lose than to win), after being 50%+
    *  when it was made — the rule the yellow box states. (The fresh-read trigger in liveCheck is separate: shown picks of the newest
    *  reading slipping 20+ points — SLIP_PTS.) */
@@ -21664,7 +21670,7 @@ Answer with the JSON object described by the response format.`;
     return isLive(g); // (1.34 review: once the game is over, the cards with their Final lines — the board, as it ended, a tap on Live away)
   }
   /** One question of a bet: its bet key without side or line (betOf's family, scope, who and window), else its own words. */
-  const lbQuestion = (t, isProp, alt, rec) => { let b = alt ? t?.alt_bet : t?.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec?.sport); } catch { b = null; } } if (!b && !alt && !isProp && t?.yn_bet) b = t.yn_bet; return b && b.k ? `${isProp ? 'P' : 'T'}|${isProp ? propWho(b.k) : comboRung(b)?.q || b.k}${restBet(b) ? `@${rec?.at ?? ''}` : ''}` : `${isProp ? 'P' : 'T'}|w|${sameBetKey(t, isProp, alt, namesOf(rec), rec?.sport, rec?.at) || ''}`; }; // (1.65.0 g: a winner joined to the total — its ladder one question, the line left out: comboRung)
+  const lbQuestion = (t, isProp, alt, rec) => { let b = alt ? t?.alt_bet : t?.bet; if (b === undefined) { try { b = betOf(t, isProp, alt, namesOf(rec), rec?.sport); } catch { b = null; } } if (!b && !alt && !isProp && t?.yn_bet) b = t.yn_bet; return b && b.k ? `${isProp ? 'P' : 'T'}|${isProp ? propWho(b.k) : b.k}${restBet(b) ? `@${rec?.at ?? ''}` : ''}` : `${isProp ? 'P' : 'T'}|w|${sameBetKey(t, isProp, alt, namesOf(rec), rec?.sport, rec?.at) || ''}`; };
   /** Every line of the game the board may show, priced now. Readings newest first; in each its picks' main and safer lines, then the
    *  panel's own. → [{ t (main or promoted copy), isProp, rec, gen, alt, q (question), k (bet key), st, pct, c (as read), pri }] */
   /** (1.60.2) Is this player out of the game on screen (playerOut, on the live box the panel holds)? */
@@ -21772,6 +21778,7 @@ Answer with the JSON object described by the response format.`;
       const lastK = lsLast(seen.get(q)), best = (lastK && xs.find(x => x.k === lastK && x.pct != null)) || xs.filter(x => same(x) && x.pct != null).sort((a, b) => b.pct - a.pct)[0]; // (the line the board showed last — the one you saw leave —, else the question's best now)
       if (best && !xs.some(x => x.st.done === 'won')) drop.push({ ...best, why: 'below' });
     }
+    if (!isProp) { try { const kept = lbComboFold(show); if (kept !== show) { show.length = 0; show.push(...kept); } } catch { /* every line its own card, as before */ } } // (1.65.0 g: a winner joined to the total — its ladder's cards one card, after each line's own question has run its rules)
     show.sort((a, b) => b.pct - a.pct || a.pri - b.pri);
     const uniq = list => { const s = new Set(); return list.filter(x => (s.has(x.k) ? false : (s.add(x.k), true))); };
     const B = { show, hit: uniq(hit), drop: uniq(drop), held: uniq(held), wait: uniq(wait), T };
@@ -21799,7 +21806,7 @@ Answer with the JSON object described by the response format.`;
     // (1.42 review: a prop's live line — its clock and numbers — from Real's numbers now; its chance waits for the box)
     const t = x.t, rec = x.rec, isProp = x.isProp, st = x.asRead ? null : isProp ? (liveOf(t, true, rec) || x.st) : x.st, pct = x.pct, line = isProp ? (t.promoted ? esc(t.alt_line) : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`) : esc(ky(pickShown(t.market, t.promoted ? t.alt_pick : t.pick), rec));
     const from = rec === cur.preds?.pre ? (rec.live ? 'first look' : 'pre-game') : `${readingName(rec)} reading`;
-    const also = (x.also || []).slice(0, 2).map(a => `${esc(isProp ? (a.t.promoted ? a.t.alt_line : `${a.t.pick === 'over' ? 'Over' : 'Under'} ${a.t.line}`) : ky(pickShown(a.t.market, a.t.promoted ? a.t.alt_pick : a.t.pick), a.rec))} <span class="${confClass(a.pct)}">${a.pct}%</span>`).join(' · ');
+    const also = (x.also || []).slice(0, 2).map(a => `${esc(a.lt || (isProp ? (a.t.promoted ? a.t.alt_line : `${a.t.pick === 'over' ? 'Over' : 'Under'} ${a.t.line}`) : ky(pickShown(a.t.market, a.t.promoted ? a.t.alt_pick : a.t.pick), a.rec)))} <span class="${confClass(a.pct)}">${a.pct}%</span>`).join(' · ');
     const reason = x.gen ? '' : skim(t.reason, rec);
     lbLive[i] = x.asRead ? null : { t, isProp, rec, pct };
     const fin = !!cur.game && playedOut(cur.game); // (1.63.4, a women's game watched to its final: a line the tracker can't price said "not priced live yet" after the final — the review settles it)
@@ -21810,13 +21817,33 @@ Answer with the JSON object described by the response format.`;
       + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — ${fin ? 'the game is over: the review settles it' : pov ? esc(pov) : 'Real\'s live numbers don\'t price it yet'}` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${mbChip(sgpRefOf(t, rec), rec, st?.done)}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
       + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : pov ? `as read — ${esc(pov)}` : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
   }
-  /** (1.65.0 g) A winner joined to the total on the Live board: one card a ladder (lbQuestion) — the card names its other rungs at your bar
-   *  now, the ones its badge's title already listed: "· also Under 6.5". Its own number ticks; theirs are on their reading's cards. */
+  /** (1.65.0 g) A winner joined to the total on the Live board: one card a ladder. Each line is its own question first (lbQuestion keeps
+   *  the line, as before), so each keeps its own side — a Yes and a No on two lines can both win and both stay cards — and its own bar
+   *  (review of 1.65.0 g: keyed without the line, a No on one line put the other line's Yes out of sight, and one line's totals bar
+   *  took the newest reading's other line off the board). Then the cards of one side, one over / under and one Yes / No on other lines
+   *  are one card: the newest reading's (the board's rule for a question), naming the others ("· also Under 6.5") and their chances in
+   *  its badge's title. show → the cards left. */
+  function lbComboFold(show) {
+    const rung = y => (y && !y.isProp && !y.alt && !y.t?.promoted ? comboRung(y.t?.yn_bet) : null); // (a combo's own line only — a safer line shown in its place is another question)
+    const by = new Map();
+    for (const x of show) { const r = rung(x); if (!r) continue; const k = `${r.q}|${r.d}`; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    const out = new Map();
+    for (const xs of by.values()) {
+      if (xs.length < 2) continue;
+      xs.sort((a, b) => a.pri - b.pri || (b.pct ?? -1) - (a.pct ?? -1));
+      const [k0, ...rest0] = xs, rest = rest0.map(x => ({ ...x, lt: comboRungTxt(rung(x)) })); // (lt: the rung in the badge's title — "Under 6.5", never a bare "Yes")
+      out.set(k0, { ...k0, also: [...rest, ...(k0.also || [])], cmb: rest });
+      for (const x of rest0) out.set(x, null);
+    }
+    return out.size ? show.map(x => (out.has(x) ? out.get(x) : x)).filter(Boolean) : show;
+  }
+  /** (1.65.0 g) The board's combo card names the rungs folded into it (lbComboFold) — "· also Under 6.5". Its own number ticks; theirs are
+   *  in its badge's title, as read now. */
   function lbComboAlso(x) {
     try {
-      const rung = y => (y && !y.isProp && !y.alt && !y.t?.promoted ? comboRung(y.t?.yn_bet) : null); // (a combo's own line only — a safer line shown in its place is another question: lbQuestion)
-      const r0 = rung(x); if (!r0 || !(x.also || []).length) return '';
-      const rs = x.also.map(rung).filter(r => r && r.q === r0.q && r.d === r0.d && r.l !== r0.l), seen = new Set(), txt = rs.map(comboRungTxt).filter(w => (seen.has(w) ? false : (seen.add(w), true)));
+      const rung = y => (y && !y.isProp && !y.alt && !y.t?.promoted ? comboRung(y.t?.yn_bet) : null);
+      const r0 = rung(x); if (!r0 || !(x.cmb || []).length) return '';
+      const rs = x.cmb.map(rung).filter(r => r && r.q === r0.q && r.d === r0.d && r.l !== r0.l), seen = new Set(), txt = rs.map(comboRungTxt).filter(w => (seen.has(w) ? false : (seen.add(w), true)));
       return txt.length ? ` <span class="cmb-also dim" title="Another line of the same bet at your bar now — one card a bet">· also ${esc(txt.slice(0, 2).join(' · '))}${txt.length > 2 ? ` · +${txt.length - 2}` : ''}</span>` : '';
     } catch { return ''; }
   }
@@ -25769,6 +25796,10 @@ Answer with the JSON object described by the response format.`;
       });
     });
     cands.sort((x, y) => y.sc - x.sc || x.i - y.i || x.j - y.j);
+    // (review of 1.65.0 g: a poll posted in play is kept without its line — two of them, one question: a pick is matched to neither, its row keeps the reading's words)
+    const lvOf = new Map(); for (const c of cands) if (L[c.j]?.lv) { if (!lvOf.has(c.i)) lvOf.set(c.i, new Set()); lvOf.get(c.i).add(rpNorm(L[c.j].q)); }
+    const lvTwo = i => { const qs = lvOf.get(i); if (!qs) return false; return [...qs].some(q => L.filter(P => P?.lv && rpNorm(P.q) === q).length > 1); };
+    for (let k = cands.length - 1; k >= 0; k--) if (L[cands[k].j]?.lv && lvTwo(cands[k].i)) cands.splice(k, 1);
     const usedP = new Set();
     for (const c of cands) { if (out.has(c.i) || usedP.has(c.j)) continue; out.set(c.i, { j: c.j, o: c.o }); usedP.add(c.j); }
     return out;
@@ -25780,7 +25811,7 @@ Answer with the JSON object described by the response format.`;
     const tot = Number.isFinite(+P.tn) && +P.tn > 0 ? +P.tn : O.reduce((a, o) => a + (Number.isFinite(+o.n) && +o.n > 0 ? +o.n : 0), 0); // (options past 8: their votes count in each share — tn)
     const rows = O.map((o, k) => { const n = Number.isFinite(+o.n) && +o.n > 0 ? +o.n : 0, pc = tot ? Math.round((100 * n) / tot) : 0, me = k === mine;
       return `<div class="rpo${me ? ' me' : ''}"><span>${esc(o.l)}</span><span class="conf small">${tot ? `${pc}%` : '–'}</span><span class="rate"><i style="width:${pc}%"></i></span><span class="small">${fmt(n)}</span>${me ? '<span title="The reading\'s pick">◂ pick</span>' : ''}</div>`; }).join('');
-    return `<div class="why">${rows}<div>Real's crowd · ${tot ? `${fmt(tot)} vote${tot === 1 ? '' : 's'}` : 'no votes yet'}${+P.more > 0 ? ` · ${+P.more} more option${+P.more === 1 ? '' : 's'}` : ''}${sd ? ` · ${esc(sd)}` : ''}</div></div>`;
+    return `<div class="why">${rows}<div>Real's crowd · ${tot ? `${fmt(tot)} vote${tot === 1 ? '' : 's'}` : 'no votes yet'}${+P.more > 0 ? ` · ${+P.more} more option${+P.more === 1 ? '' : 's'}` : ''}${sd ? ` · ${esc(sd)}` : ''}${P.lv ? ' · posted in play — its line is on Real\'s poll' : ''}</div></div>`;
   }
   /** The Polls tab below the chat: the reading's poll picks (rowOf: its pick row, given Real's poll under it), then Real's polls with no
    *  pick — or null when the reading kept no polls of Real's (saved before 1.65.0, or none read): the tab as before. */
@@ -25788,7 +25819,7 @@ Answer with the JSON object described by the response format.`;
     const rp = r?.rpolls; if (!rp || !Array.isArray(rp.l) || !rp.l.length) return null;
     const P0 = Array.isArray(picks) ? picks : [], m = rpMatch(rp, P0, namesOf(r)), used = new Set([...m.values()].map(x => x.j));
     const when = Number.isFinite(+rp.at) && +rp.at > 0 ? esc(ago(+rp.at)) : ''; // (once for the tab: every poll was read at one moment — an in-game update keeps its first read's polls and their time)
-    const mine = P0.map((t, i) => { const x = m.get(i), P = x ? rp.l[x.j] : null; return rowOf(t, i, P ? rpSplitHtml(P, x.o, P.sd && !rpNorm(t?.poll).includes(rpNorm(P.sd)) ? P.sd : '') : ''); }).join('');
+    const mine = P0.map((t, i) => { const x = m.get(i), P = x ? rp.l[x.j] : null; return rowOf(t, i, P ? rpSplitHtml(P, x.o, P.sd && !rpNorm(t?.poll).includes(rpNorm(P.sd)) ? P.sd : '') : '', !!P?.lv); }).join(''); // (lv: the pick's own words for a poll posted in play may hold Real's line in play — never in the watch log: .nolog)
     const rest = rp.l.filter((P, j) => P && !used.has(j)).map(P => `<div class="row rp"><div class="pick"><span class="lbl">${P.h ? `<span class="dim">${esc(P.h)}</span>` : ''}<b>${esc(P.q)}</b>${P.sd ? `<span class="dim">· ${esc(P.sd)}</span>` : ''}</span></div>${rpSplitHtml(P, -1)}</div>`).join('');
     return (mine ? `<div class="dim small msg">The crowd's votes on Real's polls${when ? ` as read ${when}` : ''}</div>${mine}` : `<div class="dim msg">No poll picks in this reading — Real's polls are below, the crowd's votes${when ? ` as read ${when}` : ''}.</div>`) + (rest ? `<div class="sec">${mine ? 'Real\'s other polls' : 'Real\'s polls'}</div>${rest}` : '');
   }
@@ -26035,8 +26066,8 @@ Answer with the JSON object described by the response format.`;
           const tot = a + h; return tot === line ? { done: 'push', by: 'score' } : { done: (tot > line) === /^over/i.test(ou[1]) ? 'won' : 'lost', by: 'score' }; }
         return null; };
       let chatV = ''; try { chatV = chatTalkHtml(r); } catch (e) { noteOnce('What the chat is talking about could not be drawn', String(e && e.message || e)); } // (1.55)
-      const pollRow = (t, i, real = '') => { const pr = pollRes(t, i); // (1.65.0 g: real — Real's own poll under it, the crowd's votes with the reading's option marked, in place of the reading's words for them)
-        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${real || (t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : '')}</div>`; };
+      const pollRow = (t, i, real = '', lv = false) => { const pr = pollRes(t, i); // (1.65.0 g: real — Real's own poll under it, the crowd's votes with the reading's option marked, in place of the reading's words for them; lv — its poll was posted in play: its words kept out of the watch log)
+        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim${lv ? ' nolog' : ''}">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${real || (t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : '')}</div>`; };
       let rpB = null; try { rpB = rpollsHtml(r, p.poll_picks || [], pollRow); } catch (e) { rpB = null; noteOnce('Real\'s polls could not be drawn on the Polls tab', errLine(e)); } // (1.65.0 g: every poll Real had for the game, with the crowd's votes — even with no poll pick)
       body = rpB ?? ((p.poll_picks || []).map((t, i) => pollRow(t, i)).join('') || '<div class="dim msg">No poll picks in this reading — Real had no polls on this game when it was read, or none the reading could call.</div>'); // (1.64.5, SAS @ CLE watched: "No polls on this game yet." with two of Real's polls read)
       body = chatV + body;
