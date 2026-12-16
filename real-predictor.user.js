@@ -16849,7 +16849,7 @@ Answer with the JSON object described by the response format.`;
     if (!isProp) { const wn = winNo(t, namesOf(rec), rec?.sport); if (wn) t = wn; } // (1.63.1: "DEN to Win" · No — the other side)
     if (!isProp && !t.promoted) { let yt = null; try { const ha = /\bhome\b/i.test(t.market || '') ? 'h' : /\baway\b/i.test(t.market || '') ? 'a' : null; /* (1.63.4 review: "Home Team 120+ Points" with team 'game' was the game's 195 — home / away count as filler only when the pick's team is that side) */ yt = (!ha || teamOf(t, namesOf(rec)) === ha) && ynSubjOk(t.market, namesOf(rec)) ? ynTotalPart(t.market, t.pick, kNames(rec)) : null; } catch { yt = null; } if (yt) t = { ...t, pick: yt, ynWas: t.pick }; } // (1.63.4, the NCAAW / NCAAM watch: "MICH to Score 80+ Points" · Yes is MICH's Over 79.5 — the tiles read it so, the tracker never did: "95% as read" at 93 points)
     const noAns = !isProp && !t.promoted && /^no\.?$/i.test(String(t.pick || '').trim()) && ![...(namesOf(rec)?.a || []), ...(namesOf(rec)?.h || [])].some(n => String(n || '').trim() === String(t.pick || '').trim()); // (1.63.1 review: a No winNo didn't take — "to Win in Regulation" · No — was followed as its Yes)
-    const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn, noNote: !!o.noNote }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
+    const B = liveBase(rec, game, { stop: (et, reg90) => et && (!reg90 || isProp || countsOf(t)), noMore, plain, noEn: !!o.noEn, noNote: !!o.noNote, noLearn: !!o.noLearn }); // (soccer's extra time: no period rows to tell the 90 minutes by, or a box number with extra time in it — left to the review; o.noEn (1.29 review): the price without the pulled goalie's empty net — the live check's drift trigger)
     if (!B) return null;
     const { sport, end, regMin, P0, inOT, settled, f0, otNext, otNow, fS, viewOver, fNow, k, a, h, ra, rh, szA, szH, secs, left, so } = B;
     const kS = Math.min(1, fNow / fS);
@@ -16859,7 +16859,7 @@ Answer with the JSON object described by the response format.`;
     // the live check's drift trigger never starts a reading on a price only that maths moved
     let xo = P0 === 9 && otNow;
     let otNote = ''; // (1.63.1: otMix — said on the line it priced)
-    const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt: `${txt}${otNote}`, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en || B.pp ? { en: true } : {}), ...(xo ? { xo: true } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without (1.65.0 (e): and without a power play's minutes — never a reading started on a price only a power play moved)
+    const res = (p, txt, nums = null) => ({ p: Math.max(0, Math.min(1, p)), txt: `${txt}${otNote}`, share: viewOver ? 0 : share, ...(nums ? { nums } : {}), ...(B.en || B.pp ? { en: true } : {}), ...(xo ? { xo: true } : {}), ...(B.gl ? { gl: true } : {}) }); // nums: the live line's numbers (1.23 — see liveNumsHtml); en (1.29): priced with the pulled goalie's empty net — the live check's drift trigger measures it without (1.65.0 (e): and without a power play's minutes — never a reading started on a price only a power play moved)
     const sdAt = which => { const s5 = learnedSd(sport, which, 0.5); return s5 ? (s5 / Math.SQRT1_2) * Math.sqrt(Math.max(0.0008, fNow)) : null; };
     const disc = !!EVENT_PTS[sport], pev = !!plain && P0 === 9; // (1.28 review: plain — baseball's runs one at a time, as goals are)
     let DA = null, DH = null, XG;
@@ -18285,7 +18285,7 @@ Answer with the JSON object described by the response format.`;
   let pjMem = null, pjSaved = 0; const pjMine = new Set(); // (the games this tab has looked at — another tab's are taken from storage as they stand)
   const pjLoad = () => { if (!pjMem) { let v = null; try { v = gv(PJ_KEY, null); } catch { v = null; } pjMem = isRec(v) ? v : {}; } return pjMem; };
   const pjKey = n => (n && n.wk ? (n.kind === 'margin' ? `${n.wk}|${n.who || ''}` : n.wk) : '');
-  function pjSee(n, now = Date.now()) {
+  function pjSee(n, now = Date.now(), o = {}) { // (1.66.0 (b) review: o.trdOnly — a look for which way the number goes alone (trdLook), the stored record untouched: trdGameNums)
     try {
       const k = pjKey(n); if (!k || !Number.isFinite(+n.have) || !Number.isFinite(+n.more) || !cur.game || !isLive(cur.game) || playedOut(cur.game)) return;
       // (review of 1.63.15: a count the card holds between box reads — heldN's hold, read here without touching it — is taken as the card shows it)
@@ -18296,6 +18296,7 @@ Answer with the JSON object described by the response format.`;
       //  average numbers never on screen. A look priced at Real's read while the panel's clock has run on is taken where the ticker shows the
       //  line — tickAt / heldAt, as tickLive draws it)
       if (n.ticks && secs != null) try { const g1 = lbAt(), l0 = g1 ? periodLeft(cur.game, cur.sport) : null; if (g1 && l0 != null) { const run = cur.sport === 'soccer' ? socTickRun(cur.game, l0, lbShown.secs) : l0 - lbShown.secs; if (run > 0) { const x = tickAt(secs, +n.have, +n.more, run); if (!held) v = x.proj; secs = x.left; } } } catch { /* Real's read as it is */ }
+      if (o.trdOnly) { if (Number.isFinite(v)) try { const tt = trdT(secs); if (tt != null) trdLook(n, k, tt, v, now); } catch { /* display only */ } return; }
       const g = k.split('|')[0], M = pjLoad(), G = isRec(M[g]) && isRec(M[g].k) ? M[g] : (M[g] = { at: now, k: {} }), e = Array.isArray(G.k[k]) ? G.k[k] : null;
       if (!Number.isFinite(v) || (e && now - (+e[4] || 0) < PJ_EVERY)) return;
       // (1.63.4, a men's college game watched: at halftime the avg went 136.5 → 136.7 → 136.9 while the number stood at 138.5 — a look a
@@ -18309,7 +18310,7 @@ Answer with the JSON object described by the response format.`;
       const seed = !e && sib.length ? G.k[sib[0]] : null;
       pjMine.add(g); G.at = now; G.k[k] = add(seed ? [-seed[1], -seed[0], -seed[2], +seed[3], +seed[4], seed[5]] : e, v);
       for (const j of sib) G.k[j] = add(G.k[j], -v);
-      try { const tt = trdT(secs); if (tt != null) { trdAdd(k, tt, v, now); for (const j of sib) trdAdd(j, tt, -v, now); } } catch { /* display only */ } // (1.66.0 (b): which way it has moved — trdOf)
+      try { const tt = trdT(secs); if (tt != null) trdLook(n, k, tt, v, now); } catch { /* display only */ } // (1.66.0 (b): which way it has moved — trdOf)
       if (now - pjSaved >= PJ_SAVE) pjPersist(now);
     } catch { /* display only */ }
   }
@@ -18348,30 +18349,46 @@ Answer with the JSON object described by the response format.`;
    * "running hot: up 8.0 in the last 10 min (128.0 → 136.0)"; on a line the move runs against — a shown total's card, a ★ line — the chance
    * now and then: "trending toward your Under 139.5 — 61% now, was 84%". The panel's own numbers: no request, no Claude call, never a price;
    * nothing of it goes to Claude, the review, the learners, Edge or the problem log (a ★'s words stay inside the ★ element — .nolog). */
-  const TRD_WIN = 600, TRD_KEEP = 60, TRD_MAX = 500;
+  /* Review of 1.66.0 (b): (1) the risk folds and the Live board work a line's chance out once a second at the clock shown, and a draw at
+   * Real's read a little behind it — the looks and the chances are kept one a TRD_STEP of game time (the newest in each), in time order, a clock gone
+   * back more than TRD_BACK being a new part (overtime's own clock), never a count's worth of seconds; (2) a new reading's number is never
+   * a trend by itself: the looks are the newest reading's (wall time from its save — trdSince), a move is said only when no one step
+   * carries half of it (else what came after that step is read on its own), with three looks of it — its start, the last still near its
+   * low (or high), and now — over a third of the window; (3) a steady climb under the sport's 10-minute amount still adds up: the longer
+   * view (trdLong, from the reading's moment or when the line was first priced) says the number's way once it reaches the sport's amount,
+   * and warns a line the move runs against once its chance has fallen TRD_LONG_P points since — "the projection has climbed 128.0 → 141.0
+   * since your Under 139.5 was shown — 41% now, was 90%". */
+  const TRD_WIN = 600, TRD_KEEP = 300, TRD_MAX = 500, TRD_LONG_P = 15;
   const TRD_MIN = { nba: 6, wnba: 5, ncaam: 7, ncaaw: 7, nfl: 7, ncaaf: 8, nhl: 1.5, soccer: 1.2, mlb: 2, ncaabb: 2.5 };
   const TRD_FLOOR = { nba: 1.5, wnba: 1.5, ncaam: 1.5, ncaaw: 1.5, nfl: 3, ncaaf: 3, nhl: 1, soccer: 1, mlb: 1, ncaabb: 1 };
-  const trdMem = new Map(), trdPMem = new Map(); // (pjKey → [[t, v, at]]; a line's key (nums.ek) → [[t, chance as shown]]) — this tab only
+  const trdMem = new Map(), trdPMem = new Map(); // (pjKey → [[t, v, at]]; a line's key (nums.ek) → [[t, chance as shown, at]]) — this tab only, in game-time order
   /** The game time of a look (seconds, rising as the game goes): its own seconds left; with no clock (baseball) the share played, 20 min an inning. */
   const trdT = secs => { if (secs != null && Number.isFinite(+secs)) return -+secs; try { const f = cur.game ? fracLeftRaw(cur.game, cur.sport) : NaN; return Number.isFinite(f) ? -f * (REG_PERIODS[cur.sport] || 9) * 1200 : null; } catch { return null; } };
   const trdWin = () => (PERIOD_MIN[cur.sport] ? TRD_WIN : 1800); // (baseball: an inning and a half)
+  const TRD_STEP = () => trdWin() / 40, TRD_BACK = () => 0.4 * trdWin(); // (one kept a 15 s of game time; back more than 4 minutes: a new clock)
   const trdPct = p => lcAdj(Math.round(Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, +p)) * 100));
   function trdPush(M, k, t, v, now) {
     if (!k || !Number.isFinite(t) || !Number.isFinite(v)) return;
-    let a = M.get(k); if (a && a.length && t < a[a.length - 1][0] - 5) a = null; // (the clock went back — overtime's own, a part begun: afresh)
-    if (!a) a = [];
-    if (a.length && Math.abs(a[a.length - 1][0] - t) < 1) a[a.length - 1] = [t, v, now]; else a.push([t, v, now]);
-    const W = 2 * trdWin(); while (a.length > TRD_KEEP || (a.length > 1 && a[0][0] < t - W)) a.shift();
+    let a = M.get(k); if (a && a.length && t < a.tm - TRD_BACK()) a = null; // (the clock went back past a read's lag — overtime's own, a part begun: afresh)
+    if (!a) { a = []; a.tm = -Infinity; }
+    const st = TRD_STEP(), b = Math.floor(t / st); let i = a.length;
+    while (i > 0 && a[i - 1][0] > t) i--; // (in time order: a draw at Real's read lands behind the ticked clock's look)
+    if (i > 0 && Math.floor(a[i - 1][0] / st) === b) a[i - 1] = [t, v, now]; else if (i < a.length && Math.floor(a[i][0] / st) === b) a[i] = [t, v, now]; else a.splice(i, 0, [t, v, now]);
+    a.tm = Math.max(a.tm, t); while (a.length > TRD_KEEP) a.shift();
     M.delete(k); M.set(k, a); if (M.size > TRD_MAX) M.delete(M.keys().next().value);
   }
   const trdAdd = (k, t, v, now = Date.now()) => trdPush(trdMem, k, t, v, now);
+  /** A look of a number into its record — a margin's other side's record too, the other way round. */
+  function trdLook(n, k, t, v, now) { trdAdd(k, t, v, now); if (n && n.kind === 'margin' && n.wk) for (const j of [...trdMem.keys()]) if (j !== k && j.startsWith(`${n.wk}|`)) trdAdd(j, t, -v, now); }
   /** A line's chance as its card says it, kept as the game goes (liveOf: the newest reading's lines of the game on screen, in play). */
   function trdPSee(n, p) { try { if (!n || !Number.isFinite(+p) || !cur.game || !isLive(cur.game) || playedOut(cur.game)) return; const k = n.ek || n.bk, t = trdT(n.secs); if (k && t != null) trdPush(trdPMem, k, t, trdPct(p), Date.now()); } catch { /* display only */ } }
-  /** The looks of a number (a margin from its own side: the other side's looks turned round). */
-  function trdArr(n) {
+  /** The newest reading's save (wall time): its looks are the number's; what came before is another reading's number. */
+  const trdSince = () => { try { const r = cur.preds ? latestRec(cur.preds) : null; return r && +r.at > 0 ? +r.at : 0; } catch { return 0; } };
+  /** The looks of a number since `since` (a margin from its own side: the other side's looks turned round), in time order. */
+  function trdArr(n, since = trdSince()) {
     const k = pjKey(n); let a = k ? trdMem.get(k) : null;
     if (!a && n.kind === 'margin' && n.wk) for (const [k2, a2] of trdMem) if (k2.startsWith(`${n.wk}|`) && k2 !== k) { a = a2.map(x => [x[0], -x[1], x[2]]); break; }
-    return a || null;
+    return a ? a.filter(x => !(+x[2] < since)) : null;
   }
   /** How far a number must have moved to be said: the sport's for the game's own total or margin, less for a smaller number or a part's margin. */
   function trdMin(n, v) {
@@ -18380,20 +18397,41 @@ Answer with the JSON object described by the response format.`;
     if (n.kind === 'margin') return Math.max(fl, b * Math.sqrt(regS && +n.tot > 0 ? Math.min(1, +n.tot / regS) : 1));
     return Math.max(fl, b * Math.sqrt(Math.min(1, Math.max(0.01, Math.abs(v)) / (TYPICAL_TOTAL[sp] || 1))));
   }
-  /** → { d, v0, v1, t0, span, up } when the number has moved one way by its sport's amount over the last TRD_WIN of game time, else null. */
-  function trdOf(n) {
+  /** The number now and its looks with it: [[t, v]…] in time order (now in place of a look at its own moment — never counted twice). */
+  function trdSeq(n, a) {
+    const v1 = n.kind === 'margin' ? +n.have + +n.more : Math.max(+n.have, +n.have + +n.more), tn = trdT(n.secs), seq = a.map(x => [x[0], x[1], x[2]]);
+    const tl = seq.length ? seq[seq.length - 1][0] : -Infinity, t1 = tn != null ? Math.max(tn, tl) : tl;
+    if (!Number.isFinite(v1) || !Number.isFinite(t1)) return null;
+    if (seq.length && t1 - tl < TRD_STEP()) seq[seq.length - 1] = [t1, v1, seq[seq.length - 1][2]]; else seq.push([t1, v1, Infinity]);
+    return { seq, v1, t1 };
+  }
+  /** A one-way move in seq ending now — from its start (fixed: the first look; else the window's low or high) —, or null. In the window no
+   *  step carries half of it (a jump: what came after it is read on its own — the longer view starts where the reading or the line did, so
+   *  no reading's jump is in it, and a tab come back is the game's own move); three looks of it, the last near its start among them; one
+   *  way (not a spike gone back). */
+  function trdMove(seq, thr, minSpan, fixed, depth = 0) {
+    const L = seq.length; if (L < 3 || depth > 4) return null;
+    const v1 = seq[L - 1][1], t1 = seq[L - 1][0];
+    let j = 0; if (!fixed) { let lo = 0, hi = 0; seq.forEach((x, i) => { if (x[1] < seq[lo][1]) lo = i; if (x[1] > seq[hi][1]) hi = i; }); j = v1 - seq[lo][1] >= seq[hi][1] - v1 ? lo : hi; }
+    const d = v1 - seq[j][1], up = d > 0, q = 0.25 * Math.abs(d); if (!(Math.abs(d) >= thr)) return null;
+    let big = -1, bs = 0; for (let i = j + 1; i < L; i++) { const s0 = Math.abs(seq[i][1] - seq[i - 1][1]); if (s0 > bs) { bs = s0; big = i; } }
+    if (!fixed && bs > 0.5 * Math.abs(d)) return big < L - 2 ? trdMove(seq.slice(big), thr, minSpan, false, depth + 1) : null; // (what came after the step, on its own — from the look that holds it)
+    let jq = j; for (let i = j; i < L - 1; i++) if (up ? seq[i][1] <= seq[j][1] + q : seq[i][1] >= seq[j][1] - q) jq = i; // (the last look still near the start)
+    if (L - jq < 3 || t1 - seq[jq][0] < minSpan) return null; // (three looks of the move, over its span)
+    const after = seq.slice(j).map(x => x[1]); if (up ? v1 < Math.max(...after) - q : v1 > Math.min(...after) + q) return null; // (one way: not a spike gone back)
+    return { at: seq[j][2], t0: seq[j][0], v0: seq[j][1], d, up, span: t1 - seq[j][0] };
+  }
+  /** → { d, v0, v1, t0, span, up } when the newest reading's number has moved one way by its sport's amount over the last TRD_WIN of
+   *  game time — else (long) over the longer view since the reading's moment —, or null. */
+  function trdOf(n, o = {}) {
     try {
       if (!n || !n.pj || !cur.game || !isLive(cur.game) || playedOut(cur.game) || !Number.isFinite(+n.have) || !Number.isFinite(+n.more)) return null; // (the newest reading's numbers only, as the looks are: an older reading's number now is not where the looks' number stands)
-      const a = trdArr(n); if (!a || a.length < 3) return null;
-      const v1 = n.kind === 'margin' ? +n.have + +n.more : Math.max(+n.have, +n.have + +n.more), tn = trdT(n.secs), t1 = Math.max(a[a.length - 1][0], tn != null ? tn : -Infinity), W = trdWin();
-      const inW = a.filter(x => x[0] >= t1 - W - 1); if (inW.length < 3 || t1 - inW[0][0] < W / 2) return null; // (half the window seen at least)
-      // (LR @ TEX replayed: from the half's 128.6 the number dipped to 125.4, then climbed to 139.4 by the 3rd's end — the climb is said
-      //  from its own start, the window's low (a fall: its high), and holds while the number has not gone back a quarter of it)
-      let lo = 0, hi = 0; inW.forEach((x, i) => { if (x[1] < inW[lo][1]) lo = i; if (x[1] > inW[hi][1]) hi = i; });
-      const up = v1 - inW[lo][1] >= inW[hi][1] - v1, j = up ? lo : hi, v0 = inW[j][1], d = v1 - v0, thr = trdMin(n, v1); if (!(thr > 0) || !(Math.abs(d) >= thr)) return null;
-      const after = [...inW.slice(j).map(x => x[1]), v1]; if (after.length < 3 || t1 - inW[j][0] < W / 3) return null; // (three looks of the move at least, its start and now among them, over a third of the window — the SAS @ CLE replay: a new reading's jump at the half is no trend)
-      const q = 0.25 * Math.abs(d); if (up ? v1 < Math.max(...after) - q : v1 > Math.min(...after) + q) return null; // (one way: not a spike gone back)
-      return { d, v0, v1, t0: inW[j][0], span: t1 - inW[j][0], up: d > 0 };
+      const a = trdArr(n); if (!a || a.length < 2) return null;
+      const S = trdSeq(n, a); if (!S) return null; const W = trdWin(), thr = trdMin(n, S.v1); if (!(thr > 0)) return null;
+      const inW = S.seq.filter(x => x[0] >= S.t1 - W - 1);
+      if (inW.length >= 3 && S.t1 - inW[0][0] >= W / 2) { const m = trdMove(inW, thr, W / 3, false); if (m) return { ...m, v1: S.v1 }; } // (half the window seen at least)
+      if (o.long === false || S.t1 - S.seq[0][0] < W) return null;
+      const m = trdMove(S.seq, thr, W / 2, true); return m ? { ...m, v1: S.v1, long: true } : null; // (the longer view: from the reading's moment, the sport's amount)
     } catch { return null; }
   }
   const trdSpan = s => (PERIOD_MIN[cur.sport] ? `in the last ${Math.max(1, Math.round(s / 60))} min` : `over the last ${Math.max(0.5, Math.round(s / 600) / 2)} innings`);
@@ -18407,17 +18445,33 @@ Answer with the JSON object described by the response format.`;
   }
   const TRD_TITLE = 'Which way this number has moved as the game went. The live number moves with the game: this says where it has been going, not that it keeps going.';
   const trdHtml = (n, tr = trdOf(n)) => { const t = trdTxt(n, tr); return t ? `<span class="trd t-mid" title="${esc(TRD_TITLE)}">${tr.up ? '↗' : '↘'} ${esc(t)}</span>` : ''; };
-  /** The chance a line's card said at game time t0 (the first look from then), or null. */
-  function trdPWas(n, t0) { const a = trdPMem.get(n.ek || n.bk); if (!a || !a.length) return null; const e = a.find(x => x[0] >= t0 - 30); return e ? e[1] : null; }
+  /** The chance a line's card said at game time t0 (the first kept from then), or null. */
+  function trdPWas(n, t0) { const a = trdPMem.get(n.ek || n.bk); if (!a || !a.length) return null; const e = a.find(x => x[0] >= t0 - TRD_STEP() - 1); return e ? e[1] : null; }
+  /** The longer view of a line: from when its chance was first kept for the newest reading (its first draw, or the reading's moment) —
+   *  { m: the number's one-way move since, p0: the chance then, fromRead: its record goes back past the reading } or null. */
+  function trdLong(n) {
+    const pa = trdPMem.get(n.ek || n.bk); if (!pa || !pa.length) return null;
+    const since = trdSince(), ps = pa.filter(x => !(+x[2] < since)); if (!ps.length) return null;
+    const first = ps[0], a0 = trdArr(n, since), a = a0 ? a0.filter(x => x[0] >= first[0] - TRD_STEP()) : null; if (!a || a.length < 2) return null; // (from the line's first chance kept, by game time)
+    const S = trdSeq(n, a); if (!S) return null; const fl = TRD_FLOOR[cur.sport] || 1, W = trdWin();
+    if (S.t1 - S.seq[0][0] < W / 2) return null; // (five minutes of the game since, at least)
+    const m = trdMove(S.seq, fl, W / 2, true); if (!m) return null;
+    return { m: { ...m, v1: S.v1 }, p0: first[1], fromRead: pa.some(x => +x[2] < since) };
+  }
   /** On a line the number's move runs against (an Under while it climbs, an Over or a side's margin while it falls), the chance now and
-   *  then: "trending toward your Under 139.5 — 61% now, was 84%" (past the line: "running past …") — words: the line as shown; mine: a ★. */
+   *  then: "trending toward your Under 139.5 — 61% now, was 84%" (past the line: "running past …") — words: the line as shown; mine: a ★.
+   *  Else the longer view, once its chance has fallen TRD_LONG_P since: "the projection has climbed 128.0 → 141.0 since your Under 139.5 was
+   *  shown — 41% now, was 90%". */
   function trdWarn(n, words, mine, pNow) {
     try {
-      const tr = trdOf(n), L = +n?.line, dir = n?.dir; if (!tr || !words || n.line == null || !Number.isFinite(L) || (dir !== 'over' && dir !== 'under') || !Number.isFinite(+pNow)) return '';
-      if (dir === 'under' ? !(tr.d > 0) : !(tr.d < 0)) return '';
-      const p0 = trdPWas(n, tr.t0); if (p0 == null || !(p0 - pNow >= 5)) return ''; // (its chance has fallen with it: 5 points at least)
-      const past = dir === 'under' ? tr.v1 > L : tr.v1 < L;
-      return `${past ? 'running past' : 'trending toward'} ${mine ? 'your' : 'this'} ${words} — ${Math.round(+pNow)}% now, was ${p0}%`;
+      const L = +n?.line, dir = n?.dir; if (!words || !n || n.line == null || !Number.isFinite(L) || (dir !== 'over' && dir !== 'under') || !Number.isFinite(+pNow)) return '';
+      const against = d => (dir === 'under' ? d > 0 : d < 0), who = mine ? 'your' : 'this';
+      const tr = trdOf(n, { long: false });
+      if (tr && against(tr.d)) { const p0 = trdPWas(n, tr.t0); if (p0 != null && p0 - pNow >= 5) return `${(dir === 'under' ? tr.v1 > L : tr.v1 < L) ? 'running past' : 'trending toward'} ${who} ${words} — ${Math.round(+pNow)}% now, was ${p0}%`; } // (its chance has fallen with it: 5 points at least)
+      const lg = trdLong(n); if (!lg || !against(lg.m.d) || !(lg.p0 - pNow >= TRD_LONG_P)) return '';
+      const f = x => (Math.round(x * 10) / 10).toFixed(1), m = lg.m, w = n.who || '';
+      const moved = n.kind === 'margin' ? `the margin has moved ${m.up ? `${w ? `${w}'s` : 'its'} way` : `away from ${w || 'it'}`}, ${w ? `${w} ` : ''}${fmtSigned(Math.round(m.v0 * 10) / 10)} → ${fmtSigned(Math.round(m.v1 * 10) / 10)},` : `the projection has ${m.up ? 'climbed' : 'fallen'} ${f(m.v0)} → ${f(m.v1)}`;
+      return lg.fromRead ? `${moved} since the reading — ${who} ${words} ${Math.round(+pNow)}% now, was ${lg.p0}%` : `${moved} since ${who} ${words} was shown — ${Math.round(+pNow)}% now, was ${lg.p0}%`;
     } catch { return ''; }
   }
   const trdWarnHtml = (n, words, mine, pNow) => { const t = trdWarn(n, words, mine, pNow); return t ? `<div class="trdw t-bad small" title="${esc(TRD_TITLE)}">⚠ ${esc(t)}</div>` : ''; };
@@ -23092,7 +23146,7 @@ Answer with the JSON object described by the response format.`;
       if (n && Number.isFinite(+n.have) && Number.isFinite(+n.more)) {
         const tot = +n.tot, el = tot - (+n.secs || 0), pace = tot > 0 && el > 0 && +n.have > 0 && el / tot >= PACE_FROM ? (+n.have * tot) / el : null; // (1.64.3, PIT @ JAX: "the pace so far points to 0.0" / "-60.0" — only from a quarter of the count's time and a count above zero)
         const tdx = trdTxt(n); // (1.66.0 (b): a total whose number has been moving one way says so)
-        path = `On track for ${scalpNum(+n.have + +n.more)} at the reading's rate from here${pace != null ? ` — the pace so far points to ${scalpNum(pace)}` : ''} · ${tdx ? `<span class="trd t-mid">${esc(tdx)}</span> · ` : ''}`;
+        path = `On track for ${scalpNum(+n.have + +n.more)} ${x.st.gl ? 'at the reading\'s rate, learnt from the game so far,' : 'at the reading\'s rate'} from here${pace != null ? ` — the pace so far points to ${scalpNum(pace)}` : ''} · ${tdx ? `<span class="trd t-mid">${esc(tdx)}</span> · ` : ''}`;
       }
       const side = tg ? (tg.over ? 'Over' : 'Under') : '', aim = atBar && x.midOf ? `<b>a pick now too</b> — ${TB}%+ and past its likely range; the card above is the other side (${esc(ky(pickShown(x.midOf.t.market, x.midOf.t.promoted ? x.midOf.t.alt_pick : x.midOf.t.pick, names), x.rec))}), and both can win` : atBar ? `<b>${TB}%+ now on its own line</b> — nothing to wait for` /* (1.58.2: it has reached the bar where it stands) */ : !tg ? 'the reading\'s numbers can\'t price another line of it' : tg.won ? `no line still open reaches ${TB}% by the reading's numbers now — the nearest that does (${side} ${tg.L}) is already won` : tg.none && !tg.K ? `it has no ${tg.over ? 'lower' : 'higher'} line to wait for` : tg.none && tg.low ? `no lower line of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''} — nothing to wait for` : tg.none ? `no line within ${tg.K} of it reaches ${TB}% by the reading's numbers${inPlay ? ' now' : ''}` : `<b class="wto">${TB}%+ at ${side} ${tg.L} or ${tg.over ? 'lower' : 'higher'}</b>${tg.c != null ? ` (${tg.c}%)` : ''} — wait for the ${inPlay ? 'live ' : ''}line to ${tg.over ? 'drop' : 'rise'} there`;
       let dl = { html: '', book: null, drop: false };
@@ -23879,17 +23933,23 @@ Answer with the JSON object described by the response format.`;
     if (ladMem.m.size > 300) ladMem.m.clear();
     ladMem.m.set(k, st); return st;
   }
-  /** (1.66.0 (b)) The game's own total and margin as the tiles price them (their far lines, through ladSt — memoised there), so every draw
-   *  of the game on screen in play looks at them (pjSee → trdMem) whichever tab is open → { tot, mar } (the tracker's numbers) or null. */
+  /** (1.66.0 (b)) The game's own total and margin as the tiles price them (their far lines — the tracker as liveOf runs it, its newest
+   *  reading), so every draw of the game on screen in play looks at them whichever tab is open → { tot, mar } (the tracker's numbers) or
+   *  null. (Review: the look goes into the trend's tab memory alone — pjSee's trdOnly —, never pjhist's stored record: that stays the cards'
+   *  and the tiles' own looks, as before; memoised per game state as ladSt is.) */
+  const trdGnMem = { sig: '', v: null };
   function trdGameNums() {
     try {
       const g = cur.game, sp = cur.sport; if (!g || !isLive(g) || playedOut(g) || INDIVIDUAL.has(sp) || sp === 'golf' || !cur.preds) return null;
       const rl = latestRec(cur.preds), pp = rl?.pred?.projected_points, nm = namesOf(rl); if (!pp) return null;
+      const sig = [cur.key, rl.at, g.status, g.period, g.periodName, g.timeRemainingMinutes, g.timeRemainingSeconds, g.awayTeamScore, g.homeTeamScore, cur.boxAt || 0].join('|');
+      if (trdGnMem.sig === sig) return trdGnMem.v;
       const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0, T0 = +pp.away + +pp.home; if (!Number.isFinite(T0)) return null;
       const far = Math.floor(2 * Math.max(T0, a + h) + 20) + 0.5, A = nm ? tkOf(nm, 'a') : null;
-      const tot = ladSt(rl, { market: 'Total', pick: `Under ${far}`, team: 'game', counts: 'score', confidence: 50, reason: '' });
-      const mar = A ? ladSt(rl, { market: 'Spread', pick: `${A} +${far}`, team: A, counts: 'score', confidence: 50, reason: '' }) : null;
-      return { tot: tot && !tot.done ? tot.nums || null : null, mar: mar && !mar.done && mar.nums && mar.nums.kind === 'margin' ? mar.nums : null };
+      const one = t => { let st = null; try { st = anchorLive(trackPick(t, false, rl, g, cur.liveBox), t); } catch { st = null; } if (!st || st.done || !st.nums) return null; const n = { ...st.nums, pj: 1 }; try { n.bk = bandKey(t, false, rl); n.wk = bandWide(t, false, rl) || n.bk; } catch { return null; } pjSee(n, Date.now(), { trdOnly: true }); return n; };
+      const tot = one({ market: 'Total', pick: `Under ${far}`, team: 'game', counts: 'score', confidence: 50, reason: '' });
+      const mar = A ? one({ market: 'Spread', pick: `${A} +${far}`, team: A, counts: 'score', confidence: 50, reason: '' }) : null;
+      const v = { tot: tot || null, mar: mar && mar.kind === 'margin' ? mar : null }; trdGnMem.sig = sig; trdGnMem.v = v; return v;
     } catch { return null; }
   }
   /** A line's chance now as the Live cards show it (null once settled or unpriced). */
@@ -23920,7 +23980,7 @@ Answer with the JSON object described by the response format.`;
     const tk = !!n.ticks && n.secs != null && Number.isFinite(+n.secs) && +n.secs > 0, h = +on.have;
     const num = (m, cls, k0 = 0) => { const hh = h + k0, mm = m - k0, t = esc(ladOnTrack({ ...on, have: hh, more: mm })); return tk ? `<span class="lt" data-s="${+n.secs}" data-h="${hh}" data-m="${mm}" data-k="${on.kind === 'margin' ? 'margin' : 'count'}" data-w="${esc(on.who || '')}" data-t="1"><b class="${cls}">${t}</b></span>` : `<b class="${cls}">${t}</b>`; };
     const k0 = on.kind !== 'margin' && Number.isFinite(+keep) && +keep > 0 ? Math.min(+keep, Math.max(0, +v - h)) : 0;
-    return `<div class="lw lmdl" title="The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings; the reading's figure is the head's 'on track for'. Display only: no chance reads it.">scoring model now: ${num(+v - h, 'lp', k0)} (the reading: ${num(+on.more, 'lp pv')})</div>`;
+    return `<div class="lw lmdl" title="The script's own scoring model (Real's results only, no odds), worked again from the score and the clock now — between readings; the reading's figure is the head's 'on track for'. Display only: no chance reads it.">scoring model now: ${num(+v - h, 'lp', k0)} (${on.gl ? 'the reading, learnt from the game' : 'the reading'}: ${num(+on.more, 'lp pv')})</div>`; // (review of 1.66.0 (b): college basketball's rest is learnt from the game — glLearn — no longer the reading's rate alone)
   }
   /** "1 in 3½" — a chance under a half as one in so many (to the half). */
   const ladOneIn = p => { if (!(p > 0.02 && p < 0.4)) return ''; const x = Math.round(2 / p) / 2; return `about 1 in ${Math.floor(x)}${x % 1 ? '½' : ''}`; };
@@ -24018,7 +24078,7 @@ Answer with the JSON object described by the response format.`;
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
     const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>${tdh}`;
-    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count' }, M.final, +M.ot || 0); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
+    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count', gl: !!base.gl }, M.final, +M.ot || 0); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
     // (1.63.12, the user: "i think wait for drop should also be built in the tiles as well . wait for drop is underated") — where a goal
     // (a run) is an event: when the next is due and the under to take right after it, by the reading's numbers — nothing when none is due
     let drop = ''; try { if (PLAN_SPORTS[sp]) { const w = planShort(scalpPlan(row(`Under ${now + 0.5}`), rl, true)); if (w) drop = `<div class="lw ldrop"><b>Wait for the drop</b> · ${w}</div>`; } } catch { drop = ''; }
@@ -24063,7 +24123,7 @@ Answer with the JSON object described by the response format.`;
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
     const n = base.nums, sg = sd0 === 'a' ? 1 : -1, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S }, tds = trdHtml(nS), head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S })}</div>${tds ? `<div class="lw ltrd">${tds}</div>` : ''}`; // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
-    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S }, sg * (M.a - M.h)); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
+    let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S, gl: !!base.gl }, sg * (M.a - M.h)); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
     const run = runHtml(sp, g, A, H); // (1.65.0 d: Real's scoring run in progress — runHtml)
     return { html: `<div class="ldr">${head}${mdl}${run}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
@@ -29604,8 +29664,9 @@ Answer with the JSON object described by the response format.`;
       if (!late && base && isLive(game) && settings.auto && extra < (saverOn() ? 0 : 2) && !lookSoon(game, cur.preds, cur.watch.sport) && Date.now() - (base.at || 0) >= 10 * 60000 && (+(base.fracRaw ?? base.frac) || 1) - fracLeftRaw(game, cur.watch.sport) >= 0.08) {
         // (1.29: never on the pulled goalie's empty net — a line priced with it slips by its price without it, so a goal still counts and the
         //  empty net alone never does; 1.29 review: nor on a line this version's overtime / extra-innings maths prices — xo: a price only the
-        //  new maths moved never spends an automatic reading)
-        const mv = shownOf(base.pred).map(([t, isProp]) => { let st = anchorLive(trackPick(t, isProp, base, game, cur.liveBox), t); if (st?.en && !st.done) st = anchorLive(trackPick(t, isProp, base, game, cur.liveBox, { noEn: true }), t); return { t, isProp, st }; }).filter(x => x.st && !x.st.done && !x.st.xo && shownConf(x.t) - x.st.p * 100 >= SLIP_PTS).filter(x => !(x.isProp && squadOf(x.t.player, cur.watch.sport, cur.liveTeamBox, cur.liveBox))); // (1.63.5: never a player out of soccer's matchday squad, or a substitute not yet on — an automatic reading spent on "Mac Allister Shots Over 0.5", on the bench)
+        //  new maths moved never spends an automatic reading; review of 1.66.0 (b): nor a price college basketball's learnt rest alone moved —
+        //  gl: priced again without it, noLearn)
+        const mv = shownOf(base.pred).map(([t, isProp]) => { let st = anchorLive(trackPick(t, isProp, base, game, cur.liveBox), t); if ((st?.en || st?.gl) && !st.done) st = anchorLive(trackPick(t, isProp, base, game, cur.liveBox, { noEn: !!st.en, noLearn: !!st.gl }), t); return { t, isProp, st }; }).filter(x => x.st && !x.st.done && !x.st.xo && shownConf(x.t) - x.st.p * 100 >= SLIP_PTS).filter(x => !(x.isProp && squadOf(x.t.player, cur.watch.sport, cur.liveTeamBox, cur.liveBox))); // (1.63.5: never a player out of soccer's matchday squad, or a substitute not yet on — an automatic reading spent on "Mac Allister Shots Over 0.5", on the bench)
         if (mv.length) {
           const was0 = base.live || { away: 0, home: 0 }, scored = +was0.away !== +(game.awayTeamScore || 0) || +was0.home !== +(game.homeTeamScore || 0);
           auto(scored ? { kind: 'half', rerun: true, reason: 'score', from: `${+was0.away || 0}-${+was0.home || 0}` } : { kind: 'half', rerun: true, reason: 'drift', from: mv.slice(0, 2).map(x => shownText(x.t, x.isProp)).join(', ') }); // (named, never a live %)
