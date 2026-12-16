@@ -41,14 +41,14 @@ const HEAD = 'Back in — his lines from the reading before he was listed out';
 { // biKeep: at the save of the reading made after the late news, his lines in the reading it replaces are kept with it
   const X = load(BI, { settings: { minConf: 60, learn: true } });
   const A = mkA(), B = mkB(); X.tagBets(A.pred, names, 'ncaam'); X.tagBets(B.pred, names, 'ncaam');
-  const bw = call(X, 'biKeep', A, B), R = bw && bw.rs && bw.rs[A.at];
+  const bw = call(X, 'biKeep', A, B), k = bw && bw.l && bw.l[0] && bw.l[0].at, R = bw && bw.rs && bw.rs[k];
   check('the reading made after he was listed out keeps his two lines of the one it replaces (and his projection), no one else\'s',
     !!R && bw.l.length === 1 && bw.l[0].name === NG && bw.l[0].was === 'Out' && R.pred.player_props.map(t => `${t.market} ${t.line}`).join(',') === 'Points 13.5,Assists 4.5' && R.pred.player_projections.length === 1 && R.pred.player_projections[0].player === NG,
     bw && { l: bw.l, props: R && R.pred.player_props.map(t => `${t.player} ${t.market}`) });
   check('…kept small: what the tracker needs of that reading, not its picks for others, its briefing or its record', !!R && JSON.stringify(bw).length < 4000 && !R.graded && !R.news0 && R.pred.team_picks.length === 0, bw && JSON.stringify(bw).length);
   const C = { ...mkB(), at: NOW - 3600e3, news0: { at: NOW - 3600e3, n: 31, st: { 77: [NG, 'DUKE', 'Out'] }, xi: {}, tn: {} } }; X.tagBets(C.pred, names, 'ncaam');
   B.biWas = bw; const bw2 = call(X, 'biKeep', B, C);
-  check('…a third reading with him still out carries the lines on (the newest reading that had them — the first one\'s)', !!bw2 && bw2.l.length === 1 && bw2.l[0].at === A.at && !!bw2.rs[A.at] && bw2.rs[A.at].pred.player_props.length === 2, bw2 && bw2.l);
+  check('…a third reading with him still out carries the lines on (the newest reading that had them — the first one\'s)', !!bw2 && bw2.l.length === 1 && bw2.l[0].at === k && !!bw2.rs[k] && bw2.rs[k].at0 === A.at && bw2.rs[k].pred.player_props.length === 2, bw2 && bw2.l);
   const D = { ...mkB(), at: NOW - 1800e3, pred: mkPred([pp(NG, 'DUKE', 'Rebounds', 6.5, 'over', 8, 64)], []) }; X.tagBets(D.pred, names, 'ncaam');
   check('(guard) a reading that has lines of his keeps nothing for him', !call(X, 'biKeep', A, D), call(X, 'biKeep', A, D));
   const T = { ...mkB(), sport: 'tennis' }, TA = { ...mkA(), sport: 'tennis' };
@@ -202,6 +202,112 @@ const sp = (X, t, isProp, rec) => strip(call(X, 'spWhole', t, isProp, rec) || ''
   check('spTxt: "4+ goals with 15:00 and 10:00 left · 5+ with 5:00" (never "4 or less" then "5")', /the game has 4\+ goals with 15:00 and 10:00 left · 5\+ with 5:00\./.test(s), s);
   const s2 = strip(call(X, 'spTxt', { ...R, rows: [{ x: 10, v: -2 }, { x: 7, v: -1 }, { x: 5, v: -1 }], kind: 'margin', S: 'BOS', O: 'DAL', sub: null, label: '' }) || '');
   check('…a margin whose last number holds to the end: "DAL leads by 2+ with 10:00 left · 1+ with 7:00 or less"', /DAL leads by 2\+ with 10:00 left · 1\+ with 7:00 or less\./.test(s2), s2);
+}
+
+// ———————————————————————————— the review of 1.65.0 (c) ————————————————————————————
+{ // C1: the kept copy has its own time — a ★ on the reading it was taken from never finds his rows (the copy's P1 is not that reading's P1)
+  const X = load([...BI, 'mbLoad', 'mbRow'], { settings: { minConf: 60, learn: true } });
+  const A = { ...mkA(), pred: mkPred([pp(BW, 'DUKE', 'Points', 10.5, 'over', 13, 64), pp(NG, 'DUKE', 'Points', 13.5, 'over', 16.9, 66), pp(NG, 'DUKE', 'Assists', 4.5, 'under', 3.4, 67)], [proj(NG), proj(BW)]) };
+  X.tagBets(A.pred, names, 'ncaam'); setUp(X, A, preG, null);
+  X.mbToggle(A.at, 'P1'); // (Blackwood's Points, before the late news)
+  const B = mkB(); X.tagBets(B.pred, names, 'ncaam'); B.biWas = call(X, 'biKeep', A, B) || undefined;
+  B.news = { at: NOW - 60000, items: [{ kind: 'back', name: NG, team: 'DUKE', was: 'Out', now: 'no longer listed', lines: 0 }] };
+  setUp(X, B, preG, null);
+  const M = X.mbLoad(), e = M.l[0], r = e ? X.mbRow(M, e) : null;
+  check('(guard, review C1) a ★ on Blackwood\'s line taken before the late news still prices Blackwood\'s line once the reading that replaced it keeps Ngoma\'s', !!r && r[0].player === BW && r[0].line === '10.5', r && `${r[0].player} ${r[0].market} ${r[0].line}`);
+  const h = call(X, 'biHtml', B) || '', chips = [...h.matchAll(/<b>([^<]+)<\/b> <span class="dim">\d+% then<\/span>[^]*?<button class="mbc( on)?" data-act="mbTog" data-r="([^"]+)" data-at="([^"]+)"/g)].map(m => ({ line: m[1], on: !!m[2], r: m[3], at: +m[4] }));
+  check('(review C1) the "Back in" rows show ☆ — Blackwood\'s ★ is not theirs — and carry their own time, never that reading\'s', chips.length === 2 && chips.every(c => !c.on && c.at !== A.at), chips);
+  const pts = chips.find(c => c.line === 'Over 13.5'), ok = pts ? X.mbToggle(pts.at, pts.r) : false, l = X.mbLoad().l.map(q => q.x);
+  check('(review C1) …a tap on his Points Over 13.5 adds that line beside Blackwood\'s (two bets), never takes his off', ok === true && l.length === 2 && l.some(x => /Blackwood/.test(x)) && l.some(x => new RegExp(`${NG} Points Over 13\\.5`).test(x)), l);
+}
+{ // C1: the same line ★'d on that reading before he was listed out is that mark on the "Back in" row
+  const X = load([...BI, 'mbLoad'], { settings: { minConf: 60, learn: true } });
+  const A = { ...mkA(), pred: mkPred([pp(BW, 'DUKE', 'Points', 10.5, 'over', 13, 64), pp(NG, 'DUKE', 'Points', 13.5, 'over', 16.9, 66), pp(NG, 'DUKE', 'Assists', 4.5, 'under', 3.4, 67)], [proj(NG), proj(BW)]) };
+  X.tagBets(A.pred, names, 'ncaam'); setUp(X, A, preG, null);
+  X.mbToggle(A.at, 'P2'); // (Ngoma's Points)
+  const B = mkB(); X.tagBets(B.pred, names, 'ncaam'); B.biWas = call(X, 'biKeep', A, B) || undefined;
+  B.news = { at: NOW - 60000, items: [{ kind: 'back', name: NG, team: 'DUKE', was: 'Out', now: 'no longer listed', lines: 0 }] };
+  setUp(X, B, preG, null);
+  const h = call(X, 'biHtml', B) || '', rows = [...h.matchAll(/<b>([^<]+)<\/b> <span class="dim">\d+% then<\/span>[^]*?<button class="mbc( on)?" data-act="mbTog" data-r="([^"]+)" data-at="([^"]+)"/g)].map(m => ({ line: m[1], on: !!m[2], r: m[3], at: +m[4] }));
+  const on = rows.filter(x => x.on);
+  check('(review C1) his Points Over 13.5 ★\'d on that reading shows ★ on its "Back in" row (that mark: its reading\'s time, P2), Assists ☆', on.length === 1 && on[0].line === 'Over 13.5' && on[0].r === 'P2' && on[0].at === A.at, rows);
+  if (on[0]) X.mbToggle(on[0].at, on[0].r);
+  check('(review C1) …one tap on that row takes that mark off', on.length === 1 && on[0].line === 'Over 13.5' && X.mbLoad().l.length === 0, X.mbLoad().l.map(q => q.x));
+}
+{ // C3: a player gone for good (fouled out) or still hurt is not "back"; one hurt in the game whom Real's injury list says returned is
+  const X = load([...BI, 'boardOn'], { settings: { minConf: 60, learn: true } });
+  const N = { a: ['DEN', 'Denver', 'Nuggets'], h: ['POR', 'Portland', 'Trail Blazers'] }, CL = 'Donovan Clingan', AV = 'Deni Avdija';
+  const pq = (player, market, line, pick, proj, conf, x = {}) => ({ ...pp(player, 'POR', market, line, pick, proj, conf), ...x });
+  const mk = props => ({ ...mkPred(props, []), projected_points: { away: 112, home: 108 }, winner: { team: 'DEN', win_probability: 60 } });
+  const P0 = { at: NOW - 4 * 3600e3, ver: 'test', kind: 'pre', sport: 'nba', names: N, frac: 1, fracRaw: 1, live: null, bar: 60, label: 'DEN @ POR', pred: mk([pq(CL, 'Rebounds', 11.5, 'over', 13, 66), pq(AV, 'Points', 18.5, 'over', 21, 64)]) };
+  const L = why => ({ at: NOW - 3600e3, ver: 'test', kind: 'live', sport: 'nba', names: N, frac: 0.1, fracRaw: 0.1, live: { away: 100, home: 96, period: '4th', pnum: 4 }, bar: 60, label: 'DEN @ POR', pred: mk([pq(CL, 'Rebounds', 12.5, 'under', 8, 70, { out_now: why }), pq(AV, 'Points', 22.5, 'over', 24, 66)]) });
+  const row = (id, first, last, o) => ({ playerId: id, teamId: 2, player: { id, firstName: first, lastName: last, teamId: 2 }, didNotPlay: false, minutes: o.min, seconds: 0, statValues: sv(o) });
+  const box = pf => [row(1, 'Donovan', 'Clingan', { min: 28, pts: 10, reb: 8, ast: 3, pf }), row(2, 'Deni', 'Avdija', { min: 34, pts: 25, reb: 6, ast: 5, pf: 2 })];
+  const fin = { id: 9, sport: 'nba', status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'DEN' }, homeTeam: { key: 'POR' }, awayTeamScore: 118, homeTeamScore: 110 };
+  const liv = { ...fin, status: 'inprogress', isClosed: false, periodName: '4th', timeRemainingMinutes: 6 };
+  const put = (g, Lr, bx, inj) => { X.tagBets(P0.pred, N, 'nba'); X.tagBets(Lr.pred, N, 'nba'); Object.assign(X.cur, { key: 'nba:9', sport: 'nba', game: g, data: Lr, preds: { pre: P0, live: Lr, half: null, live2: null }, liveBox: bx, livePeriods: [], liveTeamBox: [], liveInjuries: inj || [], boxAt: NOW, phase: 'done' }); X.view.tab = 'props'; return propsTxt(X); };
+  check('(guard, review C3) fouled out (6 fouls) at the reading that voided him: no "Back in" at the final', !/Back in/.test(put(fin, L('fouled out'), box(6))), (put(fin, L('fouled out'), box(6)).match(/Back in.{0,160}/) || [''])[0]);
+  const P1 = { ...P0, news0: { at: P0.at, n: 30, st: { 1: [CL, 'POR', 'Out'] }, xi: {}, tn: {} } }; P0.news0 = P1.news0;
+  check('(guard, review C3) …listed out before the game too, then back and fouled out: still none (gone for good is never back)', !/Back in/.test(put(fin, L('fouled out'), box(6))));
+  delete P0.news0;
+  const inj = st => [{ player: { firstName: 'Donovan', lastName: 'Clingan' }, status: st, boxScoreLabel: 'Ankle' }];
+  X.view.lmode = 'slot'; const tOut = put(liv, L('Ankle'), box(2), inj('Out')); X.view.lmode = null;
+  check('(guard, review C3) hurt in the game and still out on Real\'s injury list: none on the cards — though he is in Real\'s box from before', !/Back in/.test(tOut), (tOut.match(/Back in.{0,160}/) || [''])[0]);
+  X.view.lmode = 'slot'; const tr = put(liv, L('Ankle'), box(2), inj('Returned')); X.view.lmode = null; // (the newest reading's own cards — the Live board lists the pre-game reading's line itself)
+  check('(review C3) hurt in the game, and Real\'s injury list says he returned: on the newest reading\'s cards "Back in … is back (Real\'s injury list)" with the pre-game reading\'s line', /Back in — his lines from the reading before he was listed out/.test(tr) && new RegExp(`${CL} \\(POR\\) is back \\(Real's injury list\\)`).test(tr) && /Rebounds Over 11\.5 66% then/.test(tr), (tr.match(/Back in.{0,240}/) || [tr.slice(0, 160)])[0]);
+}
+{ // C2: a level score at a checkpoint is priced with overtime — the stop point never makes one up (NFL KC 10-9 BUF, 6:00 left in the 2nd)
+  const X = load([...SPN, 'fracLeftRaw', 'goalCurve', 'anchorLive', 'lcAdj', '~spGameAt'], { settings: { minConf: 60, learn: true } });
+  const F = require('./_sgp_fx')(X, 60);
+  const at = (sport, fl) => { const f = F.FX[sport](); const m = F.moment(f, fl); F.lend(X, m); X.tagBets(m.pred, m.rec.names, sport); const rec = { ...m.rec, at: NOW - 600000, kind: 'live' }; Object.assign(X.cur, { sport, data: rec, preds: { pre: null, live: rec, half: null, live2: null }, key: `${sport}:7` }); return rec; };
+  const groups = s => String(s).replace(/^.*?under an even chance if /, '').replace(/\. Under your.*$/, '').replace(/\.$/, '').split(' · ').map(p => { const v = +(/(\d+)(?: or fewer|\+)/.exec(p) || [])[1], xs = [...p.replace(/^.*?with /, '').matchAll(/(\d+):00/g)].map(m => +m[1]); return { v, xs, less: / or less/.test(p) }; });
+  const valAt = (G, x) => { const g = G.find(q => q.xs.includes(x)) || G.find(q => q.less && q.xs[q.xs.length - 1] >= x); return g ? g.v : null; };
+  let rec = at('nfl', 0.6); const g = X.cur.game, t = rec.pred.team_picks.find(x => x.pick === 'Over 44.5');
+  const pct = (x, a, h) => { const f = fnOf(X, 'spGameAt'); if (!f) return null; const gx = f(g, 'nfl', 60 - x, a, h), st = X.trackPick(t, false, rec, gx, X.cur.liveBox, { boxNow: true }); return !st ? null : st.done ? (st.done === 'won' ? 100 : 0) : X.lcAdj(Math.round(X.anchorLive(st, t).p * 100), 'nfl', gx); };
+  const s = sp(X, t, false, rec), G = groups(s), v5 = valAt(G, 5);
+  check('(review C2) NFL Over 44.5 at 10-9: the stop with 5:00 left is at least 41 — the tracker\'s own 41 points then (21-20) is under an even chance', g.awayTeamScore === 10 && g.homeTeamScore === 9 && v5 >= 41 && pct(5, 21, 20) < 50, { s, v5, p41: pct(5, 21, 20) });
+  check('(review C2) …and above it the line keeps an even chance at the scores that make it (never a level one): 2 points over, either side ahead', v5 != null && [[Math.ceil((v5 + 2) / 2), Math.floor((v5 + 2) / 2)], [Math.floor((v5 + 2) / 2) - 1, Math.ceil((v5 + 2) / 2) + 1]].every(([a, h]) => a !== h && pct(5, a, h) >= 50), v5 != null && [pct(5, Math.ceil((v5 + 2) / 2), Math.floor((v5 + 2) / 2)), pct(5, Math.floor((v5 + 2) / 2) - 1, Math.ceil((v5 + 2) / 2) + 1)]);
+  rec = at('nhl', 0.5); const tt = rec.pred.team_picks.find(x => x.market === 'TOR Team Total');
+  const st = sp(X, tt, false, rec);
+  check('(review C2) NHL BOS 1-2 TOR, TOR Team Total Over 2.5: a stop point (BOS\'s expected 2 never made a 2-2 tie): "TOR has 2 or fewer goals with 5:00 left"', X.cur.game.awayTeamScore === 1 && X.cur.game.homeTeamScore === 2 && /under an even chance if TOR has 2 or fewer goals with 5:00 left/.test(st), st);
+}
+{ // C6: what a team box counts said in the plural ("2 or fewer sacks"), though the card has "1 sack so far"
+  const X = load([...SPN, 'fracLeftRaw', 'goalCurve'], { settings: { minConf: 60, learn: true } });
+  const F = require('./_sgp_fx')(X, 60);
+  const f = F.FX.nfl(), m = F.moment(f, 0.6); F.lend(X, m); X.tagBets(m.pred, m.rec.names, 'nfl');
+  const rec = { ...m.rec, at: NOW - 600000, kind: 'live' }; Object.assign(X.cur, { sport: 'nfl', data: rec, preds: { pre: null, live: rec, half: null, live2: null }, key: 'nfl:7' });
+  const t = rec.pred.team_picks.find(x => /Sacks/.test(x.market)), card = String(X.liveOf(t, false, rec)?.txt || ''), s = sp(X, t, false, rec);
+  check('(review C6) Total Sacks Over 3.5 at "1 sack so far": "the game has N or fewer sacks …", never "sack"', /^1 sack so far/.test(card) && /the game has \d+ or fewer sacks with/.test(s) && !/ sack with/.test(s), { card, s });
+}
+{ // C4: Real's halftime as period 2 'Half' 20:00 (CAMP @ DUKE) — the 2nd half's clock still to play
+  const X = load(SPN, { settings: { minConf: 60, learn: true } });
+  const N = { a: ['CAMP', 'Campbell', 'Fighting Camels'], h: ['DUKE', 'Duke', 'Blue Devils'] };
+  const rec = { sport: 'ncaam', at: NOW - 60000, kind: 'half', names: N, frac: 0.5, fracRaw: 0.5, atHalf: true, live: { away: 30, home: 44, period: 'Half', pnum: 1 }, halfScore: [30, 44], label: 'CAMP @ DUKE', bar: 60,
+    pred: { projected_points: { away: 62, home: 88 }, winner: { team: 'DUKE', win_probability: 97 }, team_picks: [tp('Spread', 'CAMP +29.5', 'CAMP', 62), tp('Total Points', 'Under 158.5', 'game', 64)], player_props: [] } };
+  X.tagBets(rec.pred, N, 'ncaam');
+  const out = {};
+  for (const [per, mm] of [[1, 0], [2, 20]]) {
+    const g = { id: 1, sport: 'ncaam', status: 'inprogress', isClosed: false, period: per, periodName: 'Half', timeRemainingMinutes: mm, timeRemainingSeconds: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'CAMP' }, homeTeam: { key: 'DUKE' }, awayTeamScore: 30, homeTeamScore: 44, seasonType: 'regular' };
+    Object.assign(X.cur, { sport: 'ncaam', data: rec, preds: { pre: null, live: null, half: rec, live2: null }, key: 'ncaam:1', game: g, liveBox: [], livePeriods: [{ label: '1st', sequence: 1, awayTeamScore: 30, homeTeamScore: 44 }], liveTeamBox: [], boxAt: NOW });
+    out[per] = rec.pred.team_picks.map(t => sp(X, t, false, rec));
+  }
+  check('(review C4) halftime sent as period 2 \'Half\' 20:00: the same stop points as period 1 \'Half\' 0:00 ("DUKE leads by N+ with 10:00 left …")', /DUKE leads by \d+\+ with 10:00 left/.test(out[2][0]) && out[2][0] === out[1][0] && out[2][1] === out[1][1] && !!out[2][1], out);
+}
+{ // C5: a part that begins later — the halftime look's own markets (STO @ LSU at the half, 18-42)
+  const X = load(SPN, { settings: { minConf: 60, learn: true } });
+  const rec = wRec(); rec.pred.team_picks = [tp('2nd Half Total', 'Over 60.5', 'game', 62), tp('2nd Half Spread', 'STO +24.5', 'STO', 62), tp('4th Quarter Total', 'Over 30.5', 'game', 60), tp('STO 2nd Half Team Total', 'Over 18.5', 'STO', 62)];
+  X.tagBets(rec.pred, wN, 'ncaaw'); wSet(X, wGame(2, 'Half', 0, 0, 18, 42), rec);
+  const [tot2, spr2, q4, tt2] = rec.pred.team_picks.map(t => sp(X, t, false, rec));
+  const n = +(/the 2nd half has (\d+) or fewer points/.exec(tot2) || [])[1];
+  check('(review C5) 2nd Half Total Over 60.5 at the half: "the 2nd half has N or fewer points with 10:00 left in it · …" (N its own count, under the line)', /under an even chance if the 2nd half has \d+ or fewer points with 10:00 left in it · \d+ or fewer with 7:00/.test(tot2) && n > 0 && n < 60, tot2);
+  check('(review C5) 2nd Half Spread STO +24.5: "LSU leads the 2nd half by N+ with 10:00 left in it"', /under an even chance if LSU leads the 2nd half by \d+\+ with 10:00 left in it/.test(spr2), spr2);
+  check('(review C5) STO\'s 2nd-half team total: "STO has N or fewer 2nd half points with 10:00 left in the 2nd half"', /under an even chance if STO has \d+ or fewer 2nd half points with 10:00 left in the 2nd half/.test(tt2), tt2);
+  check('(guard, review C5) the 4th quarter at the half (not begun: where it starts from is not known yet): nothing', q4 === '', q4);
+  const z = strip(call(X, 'spTxt', { rows: [{ x: 20, v: 0 }], bar: { x: 30, v: 0, T: 60 }, kind: 'count', up: true, sub: 'the 2nd half', label: 'goals', part: '2nd half', pin: true, endE: 90, sp: 'soccer', soc: true }) || '');
+  check('(review C5) soccer\'s 2nd half Over 0.5 in words: "the 2nd half has no goals at 70\'. Under your 60% sooner: no goals at 60\'." (never "0 or fewer")', /if the 2nd half has no goals at 70'\. Under your 60% sooner: no goals at 60'\.$/.test(z), z);
+  wSet(X, wGame(3, '3rd', 6, 0, 24, 50), rec, [...wRows, { label: '3rd', sequence: 3, awayTeamScore: 6, homeTeamScore: 8 }]);
+  const tot3 = sp(X, rec.pred.team_picks[0], false, rec);
+  check('(review C5) …in the 3rd (24-50, 14 in the 2nd half so far): still by its own count', /the 2nd half has \d+ or fewer points with 10:00 left in it/.test(tot3), tot3);
 }
 
 done();
