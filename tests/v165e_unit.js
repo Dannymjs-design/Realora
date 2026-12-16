@@ -33,7 +33,7 @@ const REC = (o = {}) => ({ sport: 'nhl', at: Date.now() - 3600e3, label: 'NYR @ 
 const tp = (market, pick, team, counts = 'score') => ({ market, pick, team, counts, confidence: 60, reason: 'r' });
 const rows = list => list.map(([label, a, h], i) => ({ label, sequence: i + 1, awayTeamScore: a, homeTeamScore: h }));
 const NAMES = ['trackPick', 'trackPick0', 'liveBase', 'projLive', 'cur', 'stopSee', 'pickGame', 'pageAgent', 'nhlNote', 'nhlSee', 'nhlAt', 'nhlWalk', 'ppRates', 'nhlLiveHtml', 'nhlTileHtml',
-  'scalpPlan', 'ladTot', 'stateReadings', 'fracLeftRaw', 'PP_CONV', 'PP_LEN', 'PP_N', 'SH_RATE', 'ENW_FROM', 'ENW_RAMP', 'ENW_SAY', 'EN_RATE', 'X_RATE', '~nhlSeen'];
+  'scalpPlan', 'ladTot', 'stateReadings', 'fracLeftRaw', 'nhlQuiet', 'PP_CONV', 'PP_LEN', 'PP_N', 'SH_RATE', 'ENW_FROM', 'ENW_RAMP', 'ENW_SAY', 'EN_RATE', 'X_RATE', '~nhlSeen'];
 const mk = (store = {}) => { const S = load(NAMES, store); Object.assign(S.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 77 }, key: 'nhl:77' }); return S; };
 const set = (S, g, per = []) => { Object.assign(S.cur, { game: g, livePeriods: rows(per), liveBox: [], liveTeamBox: [], boxAt: Date.now(), finalBox: null }); return g; };
 /** Real's game seen with its notice (as the live check's read: stopSee(was, game, at, 'read')), and shown */
@@ -182,7 +182,7 @@ const PER1 = [['1st', 1, 1]], PER2 = [['1st', 1, 1], ['2nd', 0, 0]];
   const h = tryF(() => S.nhlLiveHtml(rec));
   T('the LIVE line: "NYR on the power play · 2:00 left — a goal in it ~20%" (the league\'s conversion over a minor), its time ticking with the clock', () => [strip(h) === 'NYR on the power play · 2:00 left — a goal in it ~20%' && /class="lt" data-t="1" data-s="120"[^>]*data-cw="1"/.test(h), strip(h)]);
   T('…with no reading at all: the league\'s numbers, the same words', () => [strip(S.nhlLiveHtml(null)) === 'NYR on the power play · 2:00 left — a goal in it ~20%', strip(S.nhlLiveHtml(null))]);
-  T('…drawn on the LIVE line itself (predHtml\'s liveNow) and on the Total tile (ladTot)', () => [/\$\{nhlLiveHtml\(r\)\}<\/div>`/.test(SRC) && /if \(sp === 'nhl'\) drop = `\$\{nhlTileHtml\(rl\)\}\$\{drop\}`;/.test(SRC), '']);
+  T('…drawn on the LIVE line itself (predHtml\'s liveNow) and on the Total tile (ladTot) — both from the newest reading (review of 1.65.0: one power play, one chance on the screen)', () => [/\$\{nhlLiveHtml\(\(cur\.preds && latestRec\(cur\.preds\)\) \|\| r\)\}<\/div>`/.test(SRC) && /if \(sp === 'nhl'\) drop = `\$\{nhlTileHtml\(rl\)\}\$\{drop\}`;/.test(SRC), '']);
   T('the Total tile carries the same line (a tile\'s own row)', () => { const t = S.nhlTileHtml(rec); return [/^<div class="lw nhw"/.test(t) && strip(t) === strip(h), strip(t)]; });
   const S3 = mk(); set(S3, G(1, 1, 2, '2nd', 8, 0), PER2); see(S3, G(1, 1, 2, '2nd', 8, 0, note('5 on 3, 1:20 remaining', 'NJD PP')), Date.now(), PER2);
   T('a 5-on-3: "NJD on a 5-on-3 · 1:20 left — a goal in it ~N%"', () => { const t = strip(S3.nhlLiveHtml(rec)); return [/^NJD on a 5-on-3 · 1:20 left — a goal in it ~(\d+)%$/.test(t) && +/~(\d+)%/.exec(t)[1] > 30, t]; });
@@ -233,4 +233,97 @@ const PER1 = [['1st', 1, 1]], PER2 = [['1st', 1, 1], ['2nd', 0, 0]];
   T('…each with its source in words (general hockey knowledge — never Kalshi, never a measured feed)', () => { const i = SRC.indexOf('const PP_CONV = 0.2;'), blk = i < 0 ? '' : SRC.slice(i, i + 1400); return [i > 0 && /\/\/ \(the share of power plays scored on/.test(blk) && /\/\/ \(minutes of a minor/.test(blk) && /\/\/ \(a 5-on-3 scores/.test(blk) && /\/\/ \(short-handed goals/.test(blk) && !/kalshi/i.test(blk), '']; });
 }
 
+// ─────────────────────────────── 10. the review of 1.65.0 (e) ───────────────────────────────
+// E1 — Real's "Empty Net" is a pull only in the 3rd's last 10:00: earlier it is a delayed penalty's extra attacker (nothing priced on it)
+{
+  const rec = REC(), EN = { market: 'Empty Net Goal Scored', pick: 'Yes', team: 'game', counts: 'other', confidence: 60, reason: 'r' };
+  const pair = (a, h, per, pn, m, sec, parts) => {
+    const S0 = mk(), g0 = set(S0, G(a, h, per, pn, m, sec), parts), B0 = S0.liveBase(rec, g0), q0 = S0.trackPick(EN, false, rec, g0, []), l0 = S0.nhlLiveHtml(rec);
+    const S1 = mk(); set(S1, G(a, h, per, pn, m, sec), parts); const g1 = see(S1, G(a, h, per, pn, m, sec, note('Empty Net', 'NYR EN', TEAMS[0].avatar)), Date.now(), parts);
+    const B1 = S1.liveBase(rec, g1), q1 = S1.trackPick(EN, false, rec, g1, []), l1 = S1.nhlLiveHtml(rec);
+    return { B0, B1, q0, q1, l0, l1, seen: S1.nhlSeen };
+  };
+  const x1 = tryF(() => pair(0, 1, 1, '1st', 10, 0, [['1st', 0, 1]])) || {};
+  T('"Empty Net" (context "NYR EN") with NYR 0-1 down, 10:00 of the 1st (a delayed penalty): liveBase\'s rest exactly as with no notice', () => [x1.B0 && x1.B1 && x1.B1.ra === x1.B0.ra && x1.B1.rh === x1.B0.rh && !x1.B1.en && x1.seen && x1.seen.en === null, [x1.B0 && [x1.B0.ra, x1.B0.rh], x1.B1 && [x1.B1.ra, x1.B1.rh, x1.B1.enD]]]);
+  T('…the LIVE line and "Empty Net Goal Scored · Yes" exactly as with no notice (never "NYR\'s net is empty … ~85%")', () => [x1.l1 === x1.l0 && x1.q0 && x1.q1 && x1.q1.p === x1.q0.p && x1.q1.txt === x1.q0.txt && !/net is empty/.test(x1.q1.txt), [strip(x1.l1), pct(x1.q0), pct(x1.q1), x1.q1 && x1.q1.txt]]);
+  const x2 = tryF(() => pair(1, 2, 3, '3rd', 15, 0, [['1st', 0, 1], ['2nd', 1, 1], ['3rd', 0, 0]])) || {};
+  T('…nor with 15:00 left in the 3rd (before the 3rd\'s last 10:00)', () => [x2.B1 && x2.B0 && x2.B1.ra === x2.B0.ra && x2.B1.rh === x2.B0.rh && x2.q1 && x2.q0 && x2.q1.p === x2.q0.p, [x2.B0 && x2.B0.enD, x2.B1 && x2.B1.enD]]);
+  const x3 = tryF(() => pair(2, 3, 3, '3rd', 9, 0, [['1st', 1, 1], ['2nd', 0, 1], ['3rd', 1, 1]])) || {};
+  T('(guard) …with 9:00 left in the 3rd, NYR down 1: Real\'s word priced at once — more than the walk alone', () => [x3.B0 && x3.B1 && x3.B1.en && x3.B1.rh > x3.B0.rh + 0.1 && x3.seen && x3.seen.en === 'a', [x3.B0 && x3.B0.enD, x3.B1 && x3.B1.enD]]);
+  T('(guard) …another game\'s own notice (the second panel, the list) read the same way: "Empty Net" in the 1st prices nothing', () => { const S = mk(); set(S, G(1, 1, 2, '2nd', 10, 0), PER2); const other = { ...G(0, 1, 1, '1st', 10, 0, note('Empty Net', 'NYR EN')), id: 88 }, plain = { ...G(0, 1, 1, '1st', 10, 0), id: 88 }; const a = S.liveBase(rec, other), b = S.liveBase(rec, plain); return [a && b && a.ra === b.ra && a.rh === b.rh && !a.en, [a && a.enD, b && b.enD]]; });
+}
+// E2 — the empty-net question has no price at the kick-off stand-in or a reading's own moment (1.64.5 had none: the price check never cuts
+// Claude's number to the walk's)
+{
+  const S = load(['supportOf', 'priceCheck', 'cur', 'trackPick', 'nhlQuiet']); Object.assign(S.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 77 }, key: 'nhl:77', game: G(0, 0, 1, '', 20, 0, { status: 'scheduled' }), livePeriods: [], liveBox: [], liveTeamBox: [] });
+  const rec = REC(), kick = { ...G(0, 0, 1, '', 20, 0), fracKnown: 1, kickoff: true };
+  const picks = () => [{ market: 'Empty Net Goal Scored', pick: 'Yes', team: 'game', counts: 'other', confidence: 62, reason: 'r' }, { market: 'NJD Empty Net Goal', pick: 'Yes', team: 'NJD', counts: 'other', confidence: 45, reason: 'r' }];
+  T('(guard) a pre-game reading\'s "Empty Net Goal Scored · Yes 62%" and "NJD Empty Net Goal · Yes 45%": no support at the kick-off stand-in', () => { const v = picks().map(t => S.supportOf(t, false, false, rec, kick, [])); return [v.every(x => x == null), v]; });
+  T('(guard) …so the price check keeps them at 62% and 45%, as 1.64.5 did', () => { const pred = { team_picks: picks(), player_props: [] }; S.priceCheck(pred, 'nhl', (t, isProp, alt) => S.supportOf(t, isProp, alt, rec, kick, []), () => false); return [pred.team_picks[0].confidence === 62 && pred.team_picks[1].confidence === 45 && !pred.team_picks[0].cut && !pred.team_picks[1].cut, pred.team_picks.map(t => [t.confidence, t.cut])]; });
+  const live = REC({ live: { away: 2, home: 3, period: '3rd', pnum: 3, clock: '3:00' }, frac: 0.05, fracRaw: 0.05 });
+  Object.assign(S.cur, { game: G(2, 3, 3, '3rd', 3, 0), livePeriods: rows([['1st', 1, 1], ['2nd', 0, 1], ['3rd', 1, 1]]) });
+  const gNow = G(2, 3, 3, '3rd', 3, 0);
+  T('an in-game reading\'s own moment (run()\'s lend — nhlQuiet), NJD up 1 with 3:00 left: no support for the empty-net question (the live card prices it)', () => { const v = picks().map(t => S.nhlQuiet(() => S.supportOf(t, false, false, live, gNow, []))), w = S.trackPick(picks()[0], false, live, gNow, []); return [v.every(x => x == null) && w && Number.isFinite(w.p), [v, w && pct(w)]]; });
+}
+// E3 — what a reading prices at its own moment and the lines sent to Claude never carry Real's notice (1.57's rule)
+{
+  const rec = REC(), t = tp('NYR Team Total', 'Over 2.5', 'NYR');
+  const S = mk(); const g0 = set(S, G(1, 1, 2, '2nd', 10, 0), PER2), p0 = P(S, t, rec, g0);
+  const g = see(S, G(1, 1, 2, '2nd', 10, 0, note('5 on 3, 2:00 remaining', 'NYR PP')), Date.now(), PER2), copy = { ...g };
+  const shown = P(S, t, rec, copy), held = P(S, t, rec, copy, { noNote: true });
+  T('(guard) NYR on a 5-on-3: the line Claude is sent ("~N% now (…)") is priced as with no notice — trackPick\'s noNote', () => [p0 && held && held.p === p0.p && held.txt === p0.txt, [pct(p0), pct(held), held && held.txt]]);
+  T('…while the card on screen prices the 5-on-3', () => [shown && p0 && shown.p > p0.p + 0.05, [pct(p0), pct(shown)]]);
+  T('…and the reading\'s own moment (nhlQuiet — run()\'s lend and lendMoment) the same: the support and live0 without it', () => { const a = S.nhlQuiet(() => S.trackPick(t, false, rec, copy, [])), b = S.nhlQuiet(() => S.liveBase(rec, copy)); return [a && p0 && a.p === p0.p && b && !b.pp && !b.ppD, [pct(a), b && b.pp]]; });
+  const S2 = mk(); set(S2, G(2, 3, 3, '3rd', 1, 40), []); const n2 = see(S2, G(2, 3, 3, '3rd', 1, 40, note('Empty Net', 'NYR EN')), Date.now(), []);
+  const B2 = S2.liveBase(rec, { ...n2 }, { noNote: true }), B2s = S2.liveBase(rec, { ...n2 });
+  T('with Real\'s "Empty Net" on: a reading\'s moment keeps the late pull by the score and the clock alone, the card more with Real\'s word', () => [B2 && B2.en && B2s && B2s.en && B2s.rh > B2.rh, [B2 && B2.enD, B2s && B2s.enD]]);
+  T('…and the empty-net line sent to Claude never says "NYR\'s net is empty" (no price at a reading\'s moment)', () => { const e = S2.trackPick({ market: 'Empty Net Goal Scored', pick: 'Yes', team: 'game', counts: 'other', confidence: 40, reason: 'r' }, false, rec, { ...n2 }, [], { noNote: true }), e2 = S2.trackPick({ market: 'Empty Net Goal Scored', pick: 'Yes', team: 'game', counts: 'other', confidence: 40, reason: 'r' }, false, rec, { ...n2 }, []); return [!e && e2 && /net is empty/.test(e2.txt), [e, e2 && e2.txt]]; });
+  T('run(): the earlier picks\' lines (# SECOND LOOK, # KEEP THE EARLIER LINES, # PICKS FROM EARLIER READINGS) pass noNote; lend and lendMoment price the moment in nhlQuiet', () => {
+    const ok = /const moved = lastRec \? shownOf\(lastRec\.pred\)\.map\(\(\[t, isProp\]\) => \{ const st = anchorLive\(trackPick\(t, isProp, lastRec, now, data\.stats\?\.playerBoxScores, \{ noNote: true \}\), t\);/.test(SRC)
+      && /st = lendNow\(\(\) => trackPick\(e\.t, e\.isProp, e\.r, now, data\.stats\?\.playerBoxScores, \{ noNote: true \}\)\);/.test(SRC)
+      && /const held = \[\.\.\.heldSeen\.values\(\)\]\.map\(\(\{ t, isProp, r \}\) => \{ let st = null; try \{ st = anchorLive\(trackPick\(t, isProp, r, now, data\.stats\?\.playerBoxScores, \{ noNote: true \}\), t\);/.test(SRC)
+      && (SRC.match(/try \{ return nhlQuiet\(fn\); \} finally \{ Object\.assign\(cur, keep\); \} \};/g) || []).length === 2;
+    return [ok, '']; });
+}
+// E4 — a power play or Real's empty net begun or gone asks for a draw (stopSee true), so the cards drop its lift with the row
+{
+  const S = mk(); const t0 = Date.now() - 125e3;
+  set(S, G(1, 1, 2, '2nd', 10, 0), PER2);
+  S.stopSee(null, S.cur.game, t0 - 1000, 'store', S.pickGame(G(1, 1, 2, '2nd', 10, 1)));
+  let g = G(1, 1, 2, '2nd', 10, 0, note('5 on 3, 2:00 remaining', 'NYR PP'));
+  const s1 = S.stopSee(S.cur.game, g, t0, 'store', S.pickGame(g)); set(S, { ...g }, PER2);
+  g = G(1, 1, 2, '2nd', 9, 50, note('5 on 3, 2:00 remaining', 'NYR PP'));
+  const s1b = S.stopSee(S.cur.game, g, t0 + 10e3, 'store', S.pickGame(g)); set(S, { ...g }, PER2);
+  g = G(1, 1, 2, '2nd', 8, 0, note('', null));
+  const s2 = S.stopSee(S.cur.game, g, t0 + 120e3, 'store', S.pickGame(g)); set(S, { ...g }, PER2);
+  T('the power play\'s notice gone (2:00 of play later, no goal): stopSee asks for a draw — the cards drop its lift', () => [s1 === true && s2 === true, [s1, s2]]);
+  T('(guard) the same power play seen again with the same words: no draw asked for each sighting (no churn)', () => [s1b === false, s1b]);
+  const R = mk(); set(R, G(1, 1, 2, '2nd', 10, 30), PER2);
+  const r0 = R.stopSee(R.cur.game, G(1, 1, 2, '2nd', 10, 30), Date.now() - 30e3, 'read'); set(R, G(1, 1, 2, '2nd', 10, 30), PER2);
+  const gx = G(1, 1, 2, '2nd', 10, 0, note('5 on 4, 1:12 remaining', 'NYR PP')); R.stopSee(R.cur.game, gx, Date.now() - 20e3, 'read'); set(R, { ...gx }, PER2);
+  const gy = G(1, 1, 2, '2nd', 9, 50, note('', null)), r2 = R.stopSee(R.cur.game, gy, Date.now() - 10e3, 'read');
+  T('…the 15-second read\'s the same (a notice that stops no clock gone)', () => [r2 === true, [r0, r2]]);
+}
+// E5 — the same words of a new power play, with no sighting since the last (the tab hidden): a new power play, never the old one's clock
+{
+  const rec = REC(), S = mk(), t0 = Date.now() - 400e3;
+  set(S, G(1, 1, 2, '2nd', 15, 0), PER2);
+  see(S, G(1, 1, 2, '2nd', 15, 0, note('5 on 4, 2:00 remaining, TV timeout', 'NYR PP')), t0, PER2);
+  const g = see(S, G(1, 1, 2, '2nd', 9, 0, note('5 on 4, 2:00 remaining, TV timeout', 'NYR PP')), Date.now(), PER2);
+  T('NYR\'s second power play first seen at 9:00 of the 2nd with the first one\'s words (6:40 since the last sighting): priced, 2:00 of it', () => { const x = S.nhlAt(g, 1740, 1, 1), B = S.liveBase(rec, g); return [x && x.pp && near(x.pp.rem, 120, 1e-6) && B && B.pp && strip(S.nhlLiveHtml(rec)) === 'NYR on the power play · 2:00 left — a goal in it ~20%', [x, strip(S.nhlLiveHtml(rec))]]; });
+  const S2 = mk(); set(S2, G(1, 1, 2, '2nd', 12, 0), PER2);
+  see(S2, G(1, 1, 2, '2nd', 12, 0, note('5 on 4, 2:00 remaining', 'NYR PP')), Date.now() - 170e3, PER2);
+  const g2 = see(S2, G(1, 1, 2, '2nd', 9, 30, note('5 on 4, 2:00 remaining', 'NYR PP')), Date.now() - 20e3, PER2);
+  T('…a recent sighting whose power play has run out by the clock (2:30 of play since) and the same words: a new one too', () => { const x = S2.nhlAt(g2, 1770, 1, 1); return [x && x.pp && near(x.pp.rem, 120, 1e-6), x]; });
+}
+
+// E6 — the LIVE line prices its rows from the same reading as the Total tile (the newest): one power play, one chance on the screen
+{
+  const S = load([...NAMES, 'predHtml0']); Object.assign(S.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 77 }, key: 'nhl:77' });
+  const pre = REC(), live = REC({ at: Date.now() - 600e3, live: { away: 1, home: 1, period: '2nd', pnum: 2, clock: '11:00' }, frac: 0.5, fracRaw: 0.5, ppr: [0.26, 0.17],
+    pred: { projected_points: { away: 2.5, home: 2.9 }, period_points: [], winner: { team: 'NJD', win_probability: 55 }, team_picks: [], player_props: [] } });
+  set(S, G(1, 1, 2, '2nd', 10, 0), PER2); see(S, G(1, 1, 2, '2nd', 10, 0, note('5 on 4, 2:00 remaining', 'NYR PP')), Date.now(), PER2);
+  Object.assign(S.cur, { preds: { pre, live }, data: pre });
+  T('on the pre-game tab (a reading saved by 1.64.5 — no ppr) with an in-game reading of 26% saved: the LIVE line says the tile\'s ~26%, never ~20%', () => { const h = strip(S.predHtml0()), m = /NYR on the power play · 2:00 left — a goal in it ~(\d+)%/.exec(h), t = strip(S.nhlTileHtml(live)); return [m && +m[1] === 26 && t === 'NYR on the power play · 2:00 left — a goal in it ~26%', [m && m[0], t]]; });
+}
 done();
