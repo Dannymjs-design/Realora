@@ -846,6 +846,34 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   odds, no lines, no picks, no grade, no price; a free look is not a reading — never saved in a slot, graded, sent to Edge, or fed to the
   learner, the review, the calibration, the scorecard or the backtest pack.
 
+- **1.65.1 — the NHL power play and the empty net in the live price** (Dec 16 2026): the eighth group of 1.65.0's ideas, held back until its review was done (six findings, all fixed — the worst: Real's "Empty Net" during a delayed penalty early in a game priced as a pull for the rest of regulation; it now counts only late in the 3rd). **1.65.0 (e) — NHL: the power play and the empty net in the live price.** This came from the NYR @ NJD watch of Dec 15. At P3 9:48 Real said "5 on 4, 2:00 remaining" and NYR tied it soon after, but the Total tile's next goal stayed at "about 58 minutes in". Later, with NJD up 1, "Empty Net Goal Scored" sat at "not priced live yet".
+  
+  - **The notice.** Real's notice is now read for the price (`nhlNote`). The strength and time come from the words. The side comes from the game's `context` ("NYR PP"; it can linger after a notice ends, so it only ever names the side of a notice's words), else the key in the notice ("MIN 5 on 4, …"), else the notice's avatar (`ephemeralInfo.avatarSource` = the team's `avatar`).
+    - `context` joins `STOP_FIELDS` and the page agent's list.
+    - Every sighting but the store's first look is kept for the game on screen (`nhlSee`, from `stopSee`). The same words seen again count down from where they were first seen. A read answered after a newer one changes nothing.
+    - `nhlAt` uses a sighting under 3 minutes old, at the same score and period, never at a break, and only for periods 1–3.
+  - **The power play's price.**
+    - `ppLift` swaps each side's usual rate, for the power play's time left in this period, for the power-play rate and the short-handed rate.
+    - The power-play rate is the conversion over a minor: −ln(1 − conv) / 120 s, × 3 for a 5-on-3 and × 1.7 for a 4-on-3. conv is the side's SPECIAL TEAMS MATCHUP rate saved as `ppr`, else 20%.
+    - The short-handed rates are 0.75 / 0.4 / 1 goals a 60.
+    - A window takes the power play whole where it falls (`ppWr`), and so does projLive's part being played. The next goal takes the power play's minutes first (`ppNext`).
+  - **The pull.** 1.29 added the empty net at the margin of the moment. `nhlWalk` walks the rest of regulation over the margin and each side's empty-net goals, in 5-second steps from 5:00 left. The stretch before that only moves the margin, as two Poissons.
+    - The pull share follows `pullAt`: 1.29's PULL_SECS, PULL_RAMP and PULL_SHARE. EN_RATE and X_RATE are 1.29's.
+    - With Real's "Empty Net" the walk starts at once, the goalie stays out while 1–3 down, and the lift is whole.
+    - Otherwise the walk's lift on the other lines fades in from 10:00 to 6:00 (`ENW_FROM`, `ENW_RAMP`), only in a one- or two-goal game.
+    - The same walk prices the "Empty Net Goal" question, the game's (`any`) and a side's (`pEN`). It is memoized (120 entries).
+  - **The box.** A side's empty-net goal = its skaters' goals less the other side's goalies' goals against (checked on Real's final boxes: skater goals = team score, the shoot-out game aside). A final's "No" needs the skaters' goals to hold every goal.
+  - **The rows.** `nhlNow` builds the LIVE line's and the Total tile's rows with an inline style, because the stylesheet is at its size budget. `nhlTick` runs each row's chance down with the clock (500 ms), and a row whose time is up goes.
+  - **The drop.** `scalpPlan`'s held minute is worked out again whenever the power play or the empty net changes (`nhlPlanSig`).
+  - **Its review.**
+    - Real's "Empty Net" is a pull only in the 3rd's last 10:00 (`ENW_FROM`). Earlier it is a delayed penalty's extra attacker. The first build (0a79219) had priced an "Empty Net" at 0-1 in the 1st as a goalie out for 50 minutes: "an empty-netter ~85%", and the Over 5.5 at 93%.
+    - The "Empty Net Goal" question has no price at the kick-off stand-in (`kickoff`) or at a reading's own moment (`nhw.q`). 1.64.5 had none there, and the walk's uncalibrated number had begun cutting Claude's pre-game 62% to 25%.
+    - What run() prices for a reading, and the lines it sends Claude, run in `nhlQuiet`: `lend` / `lendMoment` (the pre-game path is the kick-off stand-in, which takes no notice), and `noNote` on the three trackPick calls of # SECOND LOOK / # KEEP THE EARLIER LINES / # PICKS FROM EARLIER READINGS. This keeps 1.57's rule (nothing of Real's notice goes to Claude, the review or the learners).
+    - `nhlSee` returns whether what a sighting prices changed (`nhlSig`). `stopSee` returns that on its paths with no sign of its own, so a power play's notice going away draws the cards again.
+    - The same words are the same power play only while the kept sighting is under 3 minutes old and its power play could still be running. A second power play with the first's words, after the tab was hidden, is a new one.
+    - The LIVE line's rows come from the newest reading, as the Total tile's do.
+  - **Old tests.** v129_track_unit's exact 1.29 formula check became the walk's invariants (both sides lifted, the leader more, within 65–105% of 1.29's lift once whole), plus a smooth, monotone price from 10:00 to 2:30. v141_unit's "COL to score in the 3rd" now counts COL's empty-netter.
+
 ## Tests by version
 
 - `tests/goal.js` is the ATA @ LEC report end to end (calibration, hit rates, slipped list, score within one live check after a goal — also mid-read and after a hidden tab — and Top picks showing a low-scoring call once, with the rest counted on it — 1.39; the same-outcome flag before). `tests/chase.js` replays the same game's live bug (three goals by 9'): Over 4.5 ≤ 60%, Over 3.5 ≤ 88%, no chasing. `tests/soccer_live_unit.js` covers the goals maths.
@@ -991,3 +1019,14 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   first 15 seconds, a gathering Real failed part of keeps the inputs, a list of read games looked up once, a stopped list reads nothing,
   "Before tip" in play before the shape and on a tab with no sign-in, "model before the start") and `v165h.js` (browser: ⚙ with no key, "Model from here" patched as the score moves, the phone layout,
   the ready line with a key — 12 checks).
+- 1.65.0 (e): `tests/v165e_unit.js` (87 checks, 67 fail on 1.64.5; the 20 that pass there are marked "(guard)"; 18 fail on the build before its review, 0a79219) covers:
+  - Real's notice read: side by context, key or avatar; the intermission; a stale context; "Empty Net".
+  - The sightings: counted down, an older read, the store's first look.
+  - The power play in totals, team totals, the moneyline, the 2nd vs 3rd period, projLive's part, `ppr`, the period's end, 5-on-3 and the next goal.
+  - Guards: after a goal, stale, OT, break, other sport.
+  - The pull walked from 10:00 left and with Real's "Empty Net".
+  - "Empty Net Goal Scored" priced in play: words, No, a side's, settled from the box, and the all-zero box final.
+  - The LIVE line's and the Total tile's rows (escaped), the drop's due minute with a 5-on-3, `ppr` saved, and the constants with their sources.
+  - The review (§10): "Empty Net" in the 1st or before the 3rd's last 10:00 prices nothing, here or for another game; a pre-game EN pick keeps its confidence through priceCheck; no EN support at a reading's moment (`nhlQuiet`); Claude's lines and the moment's prices without the notice (`noNote`, run()'s three call sites and `lend` / `lendMoment`); `stopSee` asks for a draw when a power play's notice goes; a second power play with the first's words after a hidden tab is priced; the LIVE line on the pre-game tab says the tile's number (`predHtml0`).
+  
+  Changed: `tests/v129_track_unit.js` (the walk's invariants in place of 1.29's formula) and `tests/v141_unit.js` (COL's empty-netter).
