@@ -28,6 +28,7 @@ const S = load(['headersObj', 'wrappedFetch', 'realGetRaw', 'diag', 'diagReport'
   { fetch: fetchStandIn, win: { XMLHttpRequest: FakeXHR }, claude: body => { claudeCalls++; return claudeAnswer(body); }, setTimeout: (fn, ms) => (ms <= 1000 ? setTimeout(fn, ms) : 0) }); // short waits (Real's request spacing) run; long ones never fire
 const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 const text = html => String(html).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const noPm = html => String(html).replace(/ <span class="dim pfm">\([^<]*\)<\/span>/g, ''); // 1.65.0: the chip of his minutes and fouls (v165a_unit) left out
 // 1.23: a live pick's line is in numbers — what it has, what it needs, the time left of its own stretch of the game and where it's projected
 // to end — built from the tracker's own numbers (st.nums; its words, st.txt, are unchanged). This is the text that line should read.
 // (1.29: then where it is likely to end — " · likely 7–12", the calm band — tests/v129_calm_unit.js checks its numbers)
@@ -263,7 +264,7 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
   // 1.23: that line is in numbers — what he has, what he needs, the time left and where he's projected to end (the tracker's own numbers)
   const sylLine = S.trackHtml(h2.pred.player_props[1], true, h2, syl), sylLt = ltOf(sylLine);
   check('…and the line under the pick says how it\'s going in the tracker\'s own numbers ("Live: has 7, must stay under 8.5 · 12:00.0 left · on track for 9.100") — with no meter, no "~X% now", no when-made %, no live tone',
-    text(sylLine).trim() === 'Live: has 7, must stay under 8.5 · 12:00.0 left · on track for 9.1 · likely 7–12' && text(sylLine).trim() === `Live: ${numsTxt(syl.nums)}` && /^<div class="trk"><span class="tl">Live: /.test(sylLine) && !/meter|%|t-ok|t-bad|t-mid/.test(sylLine), sylLine);
+    text(noPm(sylLine)).trim() === 'Live: has 7, must stay under 8.5 · 12:00.0 left · on track for 9.1 · likely 7–12' && text(noPm(sylLine)).trim() === `Live: ${numsTxt(syl.nums)}` && /^<div class="trk"><span class="tl">Live: /.test(sylLine) && !/meter|%|t-ok|t-bad|t-mid/.test(sylLine), sylLine);
   check('…its projection is the tracker\'s own expectation (its words still say "expected ~9.1"), and the clock and projection are the ticker\'s live part of the line: 720 s left, has 7, 2.1 still expected (projected − has), ticking',
     /has 7, must stay under 8\.5 with ~12 min left \(expected ~9\.1\)/.test(syl.txt) && !!sylLt && sylLt.s === 720 && sylLt.h === 7 && sylLt.k === 'count' && sylLt.t === '1' && sylLt.clock === '12:00.0'
     && Math.abs(sylLt.m - 2.1) < 0.05 && Math.abs(+sylLt.proj - (sylLt.h + sylLt.m)) < 0.0005 && Math.abs(+sylLt.proj - 9.1) < 0.05, { words: syl.txt, ticker: sylLt });
@@ -372,8 +373,8 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
     const sylSt = S.liveOf(h2.pred.player_props[1], true, h2), ph = String(S.predHtml()), sylRow = '<div class="row' + (ph.split('<div class="row').find(x => /Sylla/.test(x)) || '');
     check('since 1.22 there is no slipped box: Sylla Under 8.5 has slipped by the rule (70% → under 50%), yet the panel has no "slipped" box, no count, no "and N more", no meter and no "% now"', S.slipOf(h2.pred.player_props[1], sylSt) && !/slipped|slipAll|and \d+ more|class="meter"|% now|now ~/i.test(ph), text(ph).match(/.{0,40}(slipped|and \d+ more|% now).{0,40}/i)?.[0] || 'none');
     check('…his row keeps the reading\'s 70% in its grade\'s colour (C — no letter anywhere on the panel) and its C edge (no live tone), and its line says how it\'s going in numbers (has 7, must stay under 8.5, 12:00.0 left, projected 9.100 — no %), ticking between reads',
-      /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /<span class="conf g-c">70%<\/span>/.test(sylRow) && !/class="gr"|C- 70%/.test(ph) && text(sylRow).includes('Live: has 7, must stay under 8.5 · 12:00.0 left · on track for 9.1')
-      && text(sylRow).includes(`Live: ${numsTxt(sylSt.nums)}`) && ltOf(sylRow)?.t === '1' && !/%/.test((sylRow.match(/<div class="trk">.*?<\/div>/) || [''])[0]), text(sylRow).slice(0, 200));
+      /^<div class="row e-c"/.test(sylRow) && !/ s-(ok|bad|mid)\b/.test(ph) && /<span class="conf g-c">70%<\/span>/.test(sylRow) && !/class="gr"|C- 70%/.test(ph) && text(noPm(sylRow)).includes('Live: has 7, must stay under 8.5 · 12:00.0 left · on track for 9.1')
+      && text(noPm(sylRow)).includes(`Live: ${numsTxt(sylSt.nums)}`) && ltOf(sylRow)?.t === '1' && !/%/.test((sylRow.match(/<div class="trk">.*?<\/div>/) || [''])[0]), text(sylRow).slice(0, 200));
     check('…and the panel says the picks and grades are as read then — the line under each pick says how it\'s going', /its picks and grades are as read then — the line under each pick says how it's going/.test(text(ph)), (text(ph).match(/Reasons on each card[^.]*\./) || [''])[0]);
     Object.assign(S.cur, { data: keep.data, preds: keep.preds, game: keep.game, liveBox: keep.box, liveTeamBox: keep.tbox, livePeriods: keep.per, phase: keep.phase, gameAt: keep.gameAt }); S.view.lmode = 'pre'; S.view.tab = keep.tab;
   }

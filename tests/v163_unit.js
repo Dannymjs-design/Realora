@@ -73,7 +73,8 @@ part('[4] the live projection\'s high, low and average', () => {
   check('[4] …said as "high 230.0 · low 210.0 · avg 220.0"', X.pjTxt(N(100, 120)) === 'high 230.0 · low 210.0 · avg 220.0', X.pjTxt(N(100, 120)));
   const html = strip(X.liveNumsHtml(N(104, 106, { line: 215.5, dir: 'over' })));
   check('[4] beside the card\'s "on track for"', /on track for 210\.0 · high 230\.0 · low 210\.0 · avg 220\.0/.test(html), html);
-  check('[4] …and never on a tile (1.63.5: the Spread / Total tiles list their lines and chances now — the high / low / avg stay on the cards)', /function liveNumsHtml\(n0\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
+  // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
+  check('[4] …and never on a tile (1.63.5: the Spread / Total tiles list their lines and chances now — the high / low / avg stay on the cards)', /function liveNumsHtml\(n0(?:, pm = null)?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
   check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
   const M = (have, more, who, secs = 1500) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, secs });
   X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS', 1479), t0 + 21000); X.pjSee(M(5, 3, 'BOS', 1458), t0 + 42000); X.pjSee(M(-2, -4, 'NYK', 1437), t0 + 63000);
