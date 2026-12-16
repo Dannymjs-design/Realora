@@ -22048,7 +22048,7 @@ Answer with the JSON object described by the response format.`;
     if (team && now - c.last > win) return false;
     if (!team && h.P.cut > 0 && M.open.some(o => !o.team && o.pl === h.pl && o.cut >= h.P.cut && now <= o.until)) return false; // (a stronger cut of his is on: one situation a player, counted once)
     csTally.counted++;
-    const s = { id: `${h.key}@${now}`, key: h.key, team, k: (h.S || h.P).k, n, q: x.t, last: at, on: now, until: Math.max(now, at) + (team ? win : CS_PL_MS), ag: !!c.ag && n < 2 };
+    const s = { id: `${h.key}@${now}`, key: h.key, team, k: (h.S || h.P).k, n, q: x.t, last: at, on: now, until: team ? Math.min(now, at) + win : now + CS_PL_MS, ag: !!c.ag && n < 2 };
     if (team) {
       const S = h.S; Object.assign(s, { side: h.side, f: C.fam, w: S.w, pe: S.pe, p0: S.p0, en: !!S.en, pp: !!S.pp, a0: +g.awayTeamScore || 0, h0: +g.homeTeamScore || 0, per: +g.period, half: C.fam === 'y' ? csHalf(g) : '', poss: S.poss ? csPossOf(g) : '' });
       let x0 = S.x ?? 0;
