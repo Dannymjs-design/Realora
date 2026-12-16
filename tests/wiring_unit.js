@@ -24,7 +24,7 @@ const names = { a: ['ATA', 'Atalanta'], h: ['LEC', 'Lecce'] };
   S.cur.liveTeamBox = [{ teamId: 1, statValues: [], subMinutes: { 10: { subOffMinute: "63'" }, 99: { subOnMinute: "63'" } } }, { teamId: 2, statValues: [] }];
   const off = S.trackPick(prop('Charles De Ketelaere'), true, rec, game, box), on = S.trackPick(prop('Ademola Lookman'), true, rec, game, box);
   check('soccer: a man still on the pitch is priced as before', on && on.p > 0.1 && on.p < 0.9 && !/subbed|sent/.test(on.txt), on && `${Math.round(on.p * 100)}% · ${on.txt}`);
-  check('soccer: substituted off on 1 with an Over 1.5 — he can add nothing more, and the tracker says why', off && off.p <= 0.03 && /subbed off 63'/.test(off.txt) && !off.done, off && `${Math.round(off.p * 100)}% · ${off.txt}`);
+  check('soccer: substituted off on 1 with an Over 1.5 — he can add nothing more, and the tracker says why', off && off.p <= 0.03 && /subbed off 63'/.test(off.txt) && off.done === 'lost', off && `${Math.round(off.p * 100)}% · ${off.txt}`);
   const offU = S.trackPick(prop('Charles De Ketelaere', 'under'), true, rec, game, box);
   check('soccer: the Under on the same man is as good as home', offU && offU.p >= 0.97 && /subbed off 63'/.test(offU.txt), offU && `${Math.round(offU.p * 100)}% · ${offU.txt}`);
   const red = S.trackPick(prop('Marten de Roon'), true, rec, game, box);

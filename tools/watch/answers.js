@@ -45,7 +45,7 @@ const STEP = (+E.STEP || 240) * 1000, WAIT = (+E.WAIT || 75) * 1000, CLAUDE = E.
 const GATHERED = rows.reduce((m, r) => (r.t >= G0.first && r.t <= G0.first + 180000 ? Math.max(m, r.t) : m), G0.first) + 1000; // (a gathering takes a minute or two: what it read at its end is all there)
 const FROM = E.FROM ? Date.parse(E.FROM) : GATHERED, TO = E.TO ? Date.parse(E.TO) : G0.last + 5 * 60000;
 const log = s => { const l = `${new Date().toISOString().slice(11, 19)} ${s}`; console.log(l); fs.appendFileSync(path.join(OUT, 'replay.log'), l + '\n'); };
-let clock = FROM;
+let clock = FROM, STEPN = 's00';
 // The game's own state never comes from the future: a read of it kept only later is answered 404 (as if Real had not answered); anything
 // else (team pages, past games, standings, players' seasons) is served from its first copy when none is older.
 const LIVE_PART = new RegExp(`^/games/${GID}/sport/${SPORT}/`);
@@ -58,7 +58,8 @@ const answer = (p, first = false) => {
 const unknown = {};
 
 const script = fs.readFileSync(E.SCRIPT || path.join(__dirname, '..', '..', 'real-predictor.user.js'), 'utf8').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
-const settings = { apiKey: CLAUDE === 'none' ? '' : 'sk-ant-replay-stand-in', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 40, minConf: 60, learn: true, together: false, learnAuto: false, deep: false, saver: true, open: true, ...(E.SETTINGS ? JSON.parse(E.SETTINGS) : {}) };
+const VER = ((script.match(/^\/\/ @version\s+(\S+)/m) || [])[1]) || 'replay'; // (the panel says the version it is, as in the browser)
+const settings = { apiKey: CLAUDE === 'none' ? '' : 'sk-ant-replay-stand-in', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 40, minConf: 60, learn: true, together: false, learnAuto: false, deep: false, saver: true, open: true, ...(CLAUDE === 'none' ? { keepAnswers: true } : {}), ...(E.SETTINGS ? JSON.parse(E.SETTINGS) : {}) }; // (CLAUDE=none: the helper's own panel — no key, Real's answers kept, as it ran)
 const store = { settings };
 
 (async () => {
@@ -105,6 +106,7 @@ const store = { settings };
     if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: cors, body: '' });
     if (r.method() !== 'GET') { aborted.push(`${r.method()} ${u.slice(0, 80)}`); return r.abort(); } // (the panel only ever reads)
     const full = u.replace('https://web.realapp.com', ''), pth = full.split('?')[0];
+    fs.appendFileSync(path.join(OUT, 'requests.log'), `${new Date(clock).toISOString().slice(11, 19)} ${STEPN} GET ${full}\n`); // (how often the panel reads: the replay clock jumps a step at a time, so timers fall due together)
     let body = null;
     if (pth === `/games/${GID}/sport/${SPORT}/feed` && /x=1/.test(full)) body = { game: (answer(`/games/${GID}/sport/${SPORT}/light`, true) || {}).game || null };
     else if (pth === '/livefeed/all/feed') body = {};
@@ -120,7 +122,7 @@ const store = { settings };
     D.prototype = RD.prototype; D.now = () => rn() + off; D.parse = RD.parse; D.UTC = RD.UTC; Object.setPrototypeOf(D, RD); window.Date = D; })();`);
   await p.evaluateOnNewDocument(`window.__store=${JSON.stringify(store)};
     window.GM_getValue=(k,d)=>(k in window.__store?window.__store[k]:d); window.GM_setValue=(k,v)=>{window.__store[k]=v;};
-    window.GM_deleteValue=(k)=>{delete window.__store[k]}; window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_notification=()=>{}; window.GM_info={script:{version:'replay'}};
+    window.GM_deleteValue=(k)=>{delete window.__store[k]}; window.unsafeWindow=window; window.GM_listValues=()=>Object.keys(window.__store); window.GM_setClipboard=()=>{}; window.GM_notification=()=>{}; window.GM_info={script:{version:${JSON.stringify(VER)}}};
     window.GM_xmlhttpRequest=(o)=>{ if(!/^https:\\/\\/api\\.anthropic\\.com\\//.test(o.url||'')){ setTimeout(()=>o.onerror&&o.onerror({status:0,error:'offline in the replay'}),50); return {abort(){}}; }
       let ab=false; window.__claudeAsk(o.method||'POST', o.url, o.data||'').then(s=>{ const x=JSON.parse(s); setTimeout(()=>{ if(!ab) o.onload({status:x.status,responseText:x.text}); },200); }); return {abort(){ab=true; o.onabort&&o.onabort();}}; };`);
   await p.evaluateOnNewDocument(script);
@@ -149,6 +151,7 @@ const store = { settings };
   log(`replaying ${E.GAME} (${G0.a} @ ${G0.h}) from ${new Date(FROM).toISOString()} to ${new Date(TO).toISOString()}, ${STEP / 1000}s of the file every ${WAIT / 1000}s, Claude: ${CLAUDE}`);
   await p.goto(`https://www.realapp.com/${`Rp${GID}`.padEnd(8, 'x').slice(0, 16)}`); // (an address like Real's own short codes — 8 to 16 letters and digits: any other is no game's page to the panel)
   for (let i = 0; clock <= TO; i++) {
+    STEPN = `s${String(i).padStart(2, '0')}`;
     await p.evaluate(t => window.__setNow && window.__setNow(t), clock).catch(() => {});
     await sleep(WAIT); while (waiting > 0) await sleep(3000); // (an agent answering: the clock waits for it)
     await dumpAll(path.join(OUT, `s${String(i).padStart(2, '0')}`), '');

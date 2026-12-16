@@ -14,7 +14,7 @@ const live = (x = {}) => ({ id: 1, sport: 'ncaam', status: 'inprogress', period:
 // ===== NCAAW (Michigan @ Maryland)
 // 6) after the final, a line the tracker can't price said "as read — not priced live yet" (the NHL's goalie line too)
 check('NCAAW 6: a line the tracker can\'t price says "as read — left to the review" once the game is over, never "not priced live yet"',
-  /\$\{fin \? 'as read — left to the review' : 'as read — not priced live yet'\}/.test(SRC) && /const fin = !!cur\.game && playedOut\(cur\.game\); \/\/ \(1\.63\.4/.test(SRC));
+  /\$\{fin \? 'as read — left to the review' : (?:pov \? `as read — \$\{esc\(pov\)\}` : )?'as read — not priced live yet'\}/.test(SRC) && /const fin = !!cur\.game && playedOut\(cur\.game\); \/\/ \(1\.63\.4/.test(SRC));
 // 7) the tab counts at the final left out the settled rows the board draws ("Props (0)" beside 62 won lines)
 check('NCAAW 7: at the final the tab counts what the board draws — its won and lost lines too',
   /S = !FQ && cur\.game && playedOut\(cur\.game\) \? \[\.\.\.B\.show, \.\.\.B\.hit, \.\.\.B\.drop\.filter\(x => x\.why === 'lost'\)\] : B\.show/.test(SRC));
@@ -149,7 +149,7 @@ check('NBA 8: a kept combo\'s replacement comes from its own tier (a card under 
   const g = { seasonType: 'offseason', subSeasonTypes: ['cup'] }, r = S.err ? [S.err] : [S.cupKo(g), S.seasonKind(g), S.cupKo({ seasonType: 'offseason' }), S.seasonKind({ seasonType: 'postseason' })];
   check('NBA 9: an "offseason" game with subSeasonTypes ["cup"] is the regular season — a cup knockout (and only that)', JSON.stringify(r) === JSON.stringify([true, 'regularseason', false, 'postseason']), r);
   check('…the GAME header, STAKES and the comparison request read it so', /# GAME \(\$\{sport\.toUpperCase\(\)\}\$\{cupKo\(game\) \? `, \$\{cupWords\(sport\)\}`/.test(SRC) && /kind = String\(seasonKind\(g\) \|\| ''\)\.toLowerCase\(\)/.test(SRC) && /st = seasonKind\(game\) \|\| 'regularseason'/.test(SRC));
-  check('…a standings row with no games is skipped; never "streak undefined" or an empty "()"', /if \(!\(\(\+s\.wins \|\| 0\) \+ \(\+s\.losses \|\| 0\) \+ \(\+s\.ties \|\| 0\) > 0\)\) continue;/.test(SRC) && !/`streak \$\{s\.streakDescription \|\| s\.streak\}`/.test(SRC) && /\$\{s\.conference \? ` \(\$\{s\.conference\}\)` : ''\}/.test(SRC));
+  check('…a standings row with no games is skipped; never "streak undefined" or an empty "()"', /if \(!\(\(\+s\.wins \|\| 0\) \+ \(\+s\.losses \|\| 0\) \+ \(\+s\.ties \|\| 0\) > 0\)\) continue;/.test(SRC) && !/`streak \$\{s\.streakDescription \|\| s\.streak\}`/.test(SRC) && (/\$\{s\.conference \? ` \(\$\{s\.conference\}\)` : ''\}/.test(SRC) || /\(cn => \(cn \? ` \(\$\{cn\}\)` : ''\)\)\(confName\(s, side\)\)/.test(SRC))); // (1.64.5: the conference by its name — confName — never an empty "()")
 }
 // 10) briefing wording
 {

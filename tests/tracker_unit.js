@@ -5,7 +5,10 @@ const code=[block('  const COUNTS = [','  const PICKS_SCHEMA'), "const clockUp={
   line(/  const REG_PERIODS = [^\n]*\n/), (s.includes('  const PART_MARKET = ') ? line(/  const PART_MARKET = [^\n]*\n/) : ''), line(/  const PERIOD_MIN = [^\n]*\n/), line(/  const parseStat = [^\n]*\n/), line(/  const statMap = [^\n]*\n/), block('  const numIn = x => {','  /** How much of the game is still to play'), line(/  const phi = [^\n]*\n/), "const shownConf = t => Math.round(t.promoted ? t.alt_confidence : t.confidence);\nconst inGameRecs = P => ['live','half','live2'].map(sl => P?.[sl]).filter(Boolean).sort((a, b) => (a.at || 0) - (b.at || 0));\n",
   block('  function fracLeft(game, sport, flowNow) {','  /** The spread of final scores'),
   block('  const normName = x =>','  /** The picks a saved prediction shows'),
+  (s.includes('  function blowRest(') ? line(/  const HOOPS = [^\n]*\n/) + line(/  const blowAt = [^\n]*\n/) + line(/  const isStarter = [^\n]*\n/) + line(/  const boxMin = [^\n]*\n/) + block('  const startersOf = ', '  /** Each game read in full') : ''), // (1.64.5) blowRest: a basketball player's rest in a blowout
   (s.includes('  const TWIN_TAG = ') ? block('  const TWIN_TAG = ','  const pname = ') + line(/  const pidOf = [^\n]*\n/) : ''), // (1.64.1) findBox reads a twin's tag
+  (s.includes('  const SO_INCL = ') ? line(/  const SO_INCL = [^\n]*\n/) : ''), // (1.64.5's second review) the shoot-out question's own qualifier
+  (s.includes('  const READ_INCL_OT = ') ? line(/  const READ_INCL_OT = [^\n]*\n/) : ''), // (1.64.5 review) the shoot-out question reads past "incl. OT and Shootout"
   'return {trackPick, gameWindow};'].join('');
 const TOT={nba:21,ncaaf:16,soccer:1.6,nhl:2.3}, MAR={nba:12,ncaaf:15,soccer:1.3,nhl:1.6};
 const cur={preds:{half:null},livePeriods:[]};

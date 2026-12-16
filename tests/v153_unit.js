@@ -159,7 +159,7 @@ const T = 60;
     check('…with no box at that break nor tonight\'s play by play: not followed (never the whole game\'s number)', s4 == null, s4);
     // tonight's play by play as boxes after each period
     const sm = { pq: { 1: [1, [[9, 1, 2], [6, 0, 1], [0, 0, 0], [0, 0, 0]]] } };
-    const pr2 = X.pqRows(sm, [{ playerId: 1, teamId: 1, player: { firstName: 'Jayson', lastName: 'Tatum' } }], 'nba');
+    const pr2 = X.pqRows(sm, [{ playerId: 1, teamId: 1, player: { firstName: 'Jayson', lastName: 'Tatum' }, statValues: [{ label: 'pts', value: '15' }, { label: 'ast', value: '3' }] }], 'nba'); // (1.64.5: his final box — a play by play is read only when it adds up to it)
     check('…tonight\'s play by play: his numbers after each period (9 after the 1st, 15 after the 2nd)', !!pr2 && X.propValue(pr2[1][0], 'Points') === 9 && X.propValue(pr2[2][0], 'Points') === 15 && X.propValue(pr2[2][0], 'Assists') === 3, pr2 && pr2[2]);
     // Goals + Assists is the two together
     const gs = { playerId: 5, player: { firstName: 'S', lastName: 'H' }, statValues: sv({ goal: 1, ast: 2 }) };
@@ -305,7 +305,7 @@ const T = 60;
     // 9a. the play by play counts points, threes and assists — a 1st-half Rebounds line is unread, never "0, lost"
     const fb = id => ({ playerId: id, teamId: 1, player: { firstName: 'Jayson', lastName: 'Tatum' }, statValues: sv({ pts: 32, reb: 12, min: 36 }) });
     const others = [2, 3, 4, 5].map(i => ({ playerId: i, teamId: 1, player: { firstName: `P${i}`, lastName: `Q${i}` }, statValues: sv({ pts: 4, reb: 3, min: 20 }) }));
-    const rowsPq = X.pqRows({ pq: { 9: ['a', [[8, 0, 0], [7, 0, 0], [9, 0, 0], [8, 0, 0]]] } }, [fb(9), ...others], 'nba');
+    const rowsPq = X.pqRows({ pq: { 9: ['a', [[8, 0, 0], [7, 0, 0], [9, 0, 0], [8, 0, 0]]], ...Object.fromEntries([2, 3, 4, 5].map(i => [i, ['a', [[1, 0, 0], [1, 0, 0], [1, 0, 0], [1, 0, 0]]]])) } }, [fb(9), ...others], 'nba'); // (1.64.5: the others' points too — a play by play is read only when it adds up to the final box)
     const fin = { id: 91, sport: 'nba', status: 'final', isClosed: true, period: 4, periodName: 'Final', awayTeamScore: 112, homeTeamScore: 104, awayTeamId: 1, homeTeamId: 2 };
     X.cur.partPq = { k: 'nba:91', rows: rowsPq };
     const recN = { sport: 'nba', pred: { projected_points: { away: 116, home: 110 } }, frac: 1, fracRaw: 1, names: { a: ['BOS'], h: ['DAL'] }, live: null };
@@ -351,7 +351,7 @@ const T = 60;
       play(H, 'Touchdown', { subType: 'PassIntercepted', distance: 30, points: 6, primaryPlayerId: 99, secondaryPlayerId: 7, additionalInfo: ai() }),
       play(A, 'Touchdown', { subType: 'PassCompleted', distance: 12, points: 6, primaryPlayerId: 31, secondaryPlayerId: 7, additionalInfo: ai() })];
     const smF = X.pbpSummary({ game: { id: 1, sport: 'nfl', awayTeamId: A, homeTeamId: H, status: 'final', isClosed: true }, plays }, 'nfl');
-    const fr = [31, 7, 99].map(id => ({ playerId: id, teamId: id === 99 ? H : A, player: { firstName: 'P' + id, lastName: 'L' + id }, statValues: [] }));
+    const fr = [31, 7, 99].map(id => ({ playerId: id, teamId: id === 99 ? H : A, player: { firstName: 'P' + id, lastName: 'L' + id }, statValues: id === 31 ? [{ label: 'rec', value: '2' }] : [] })); // (1.64.5: his 2 catches in the final box — a play by play is read only when it adds up to it)
     const r1 = (X.pqRows(smF, fr, 'nfl') || {})[1] || [], v = (id, m) => { const b = r1.find(x => x.playerId === id); return b ? X.propValue(b, m) : 0; };
     check('…football\'s play by play: the receiver 2 catches for 21 (a wiped-out play left out), the passer 21 yards on 2 completions, the pick-six\'s returner no catch', v(31, 'Receptions') === 2 && v(31, 'Receiving Yards') === 21 && v(7, 'Passing Yards') === 21 && v(7, 'Completions') === 2 && !v(99, 'Receptions'), [v(31, 'Receptions'), v(31, 'Receiving Yards'), v(7, 'Passing Yards'), v(7, 'Completions'), v(99, 'Receptions')]);
     // 9e. the autopsy of a part prop reads the part

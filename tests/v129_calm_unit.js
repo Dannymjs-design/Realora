@@ -136,7 +136,7 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
   { const none = ['nba overtime no (no numbers)', 'nhl overtime no (no numbers)', 'soccer both teams to score (no numbers)'].map(k => L(k));
     check('picks without numbers (overtime, both teams to score): no band, no gauge — the tracker\'s words as before', none.every(x => !!x.st && !x.n && !/class="l[bg]"/.test(x.h) && /^<div class="trk"><span class="tl">Live: /.test(x.h)), none.map(x => txtOf(x.h))); }
   { setNba(S, { box: nbaBox(14, { pf: 6 }) }); const sia = L('nba prop points').t, h = String(S.trackHtml(sia, true, L('nba prop points').rec)), st = S.trackPick(sia, true, L('nba prop points').rec, S.cur.game, S.cur.liveBox);
-    check('a player who can\'t add more (fouled out): no band, no gauge — his number is what it is', /fouled out/.test(txtOf(h)) && !/class="l[bg]"/.test(h) && st?.nums && st.nums.spread === null, txtOf(h)); }
+    check('a player who can\'t add more (fouled out): no band, no gauge — his number is what it is', /fouled out/.test(txtOf(h)) && !/class="l[bg]"/.test(h) && (st?.done || (st?.nums && st.nums.spread === null)), txtOf(h)); }
   { // (review: a player Real's in-game injuries list as out — hurtF 0 — projects nothing more, yet kept a band "likely 14–22" that ticked down the clock)
     const out = [];
     for (const status of ['Out', 'Day-To-Day', 'Questionable']) {
@@ -252,9 +252,9 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       }
     }
     // (the two variants of the NBA set as well: a player fouled out, a settled line, the final)
-    for (const o of [{ box: nbaBox(14, { pf: 6 }) }, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 30, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] }, { game: Gm(60, 70, 3, 2, 0) }]) {
+    for (const o of [{ box: nbaBox(14, { pf: 6 }), gone: true }, { box: [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 30, reb: 3, '3fg': '3/5' }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })] }, { game: Gm(60, 70, 3, 2, 0) }]) {
       const a = setNba(S, o), b = setNba(O, o);
-      for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i], sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
+      for (let i = 0; i < a.picks.length; i++) { const [ta, isProp, label] = a.picks[i]; if (o.gone && isProp) continue; /* (1.64.5: a player fouled out is settled in play on purpose — tests/v1645_den_unit.js) */ const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(b.picks[i][0], isProp, b.rec, O.cur.game, O.cur.liveBox);
         if (Math.abs((sa?.p ?? 0) - (sb?.p ?? 0)) > 1e-12 || sa?.txt !== sb?.txt || strip(S.trackHtml(ta, isProp, a.rec)) !== d1(String(O.trackHtml(b.picks[i][0], isProp, b.rec)))) diff.push(['nba variant', label]); }
     }
     { // (the review's cases too: a player out hurt, baseball level in the 9th and the 10th)
