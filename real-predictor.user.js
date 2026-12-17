@@ -236,7 +236,7 @@
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = clkWaitReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -23805,6 +23805,37 @@ Answer with the JSON object described by the response format.`;
   /** (1.58.1) Real's clock settling after its own notice: a sighting of Real's own (never an outside scoreboard's) within 3 s of the stop
    *  sighting `sv` and no more than 2 s under the value held `hv`. */
   const stopSettles = (sv, hv, x) => (!x.from || x.from === 'real') && x.at - sv.at <= STOP_SETTLE_MS && hv - x.left <= STOP_SETTLE + 0.05;
+  /* 1.69.0 (L2) — the clock waits for Real (the user, Dec 17 2026: "is there a better way to get accurate time stats for the sports? …
+   * Basketball especially … when stuff like this happens time just goes up and down. When an activity gets sent to real it jumps up the
+   * timer, this happens with live projections too it would go down and once it reads a play the live projection jumps"). The cause: late
+   * in a basketball game Real sends its clock at plays only (a steal, a layup, a foul, a free throw — 80 s of clock in 9 minutes on his
+   * screenshot), and between them the panel ran its clock on — up to 25 s at the real second past a play, then easing on at the share of
+   * time the clock runs; through a whistle with no word yet, at that share too —, so Real's next play put it back up, and the live
+   * projection (the score plus the rest at the clock shown — tickAt) dipped with it and jumped back. Now, with Real's own data only (no
+   * new source, no request):
+   *   - in a stop-heavy spell of a basketball game — the rule books' own late window (CLK_LATE: a made basket stops the clock in the NBA's
+   *     and the WNBA's last 2:00 of the 4th and of every overtime, in college's last minute of the 2nd half — men's —, of the 4th —
+   *     women's — and of every overtime), or the clock running under CLK_THIN of the time lately — every stream holds at its last
+   *     sighting: nothing runs past it without a newer sighting moving down, but for a store that sends its clock every second (its running
+   *     sightings under 2 s apart), which runs at most CLK_DENSE_RUN past its last push;
+   *   - a stream on its own — Real's, or an outside scoreboard's while its lag isn't learnt (never the mix of Real's sightings with an
+   *     outside scoreboard's, 1.29's fusion: estimated as it was) — waits for its next sighting everywhere else too: at the real second
+   *     for as long as its running sightings are usually apart (the median gap between two sightings a running clock joins, not one with
+   *     a stoppage in it), then held, never eased on; held through a stoppage and through a move that isn't real time, never run at the
+   *     share;
+   *   - and the clock shown (glideTo) waits below Real's number rather than going back up by CLK_WAIT_UP or less: it runs again once
+   *     Real's clock comes down to it.
+   * Soccer's clock (it always runs within a half) is untouched. Display and the clock only: no price, no request, nothing to Claude. In
+   * the simulation (tests/_clocksim.js's late spell, every parameter invented; tests/v169l2_unit.js): the last 2:30 of six NBA games with
+   * Real's store at plays only — the clock shown went up 57 times, 363 s in all, before; 2 times, 14 s, now, and its error against the
+   * true clock 2.1 s → 0.8 s; with the store sending every second as well, 47 rises (up to 1.9 s each) before, none now. */
+  /** The late game's own stops, by the rule books (sport → [the first period, the seconds left]). */
+  const CLK_LATE = { nba: [4, 120], wnba: [4, 120], ncaam: [2, 60], ncaaw: [4, 60] };
+  const clockLate = (sport, period, left) => { const r = CLK_LATE[sport]; return !!r && +period >= r[0] && Number.isFinite(+left) && +left <= r[1]; };
+  const CLK_THIN = 0.3, CLK_DENSE_RUN = 1, CLK_WAIT_UP = 2;
+  /** (1.69.0 (L2)) How often the panel's clock waited for Real (tab memory, counts only — the 🔧 report's line, clkWaitReport). */
+  const clkWait = { up: 0, late: 0, seen: new Set() };
+  const clkWaitReport = () => (clkWait.up || clkWait.late ? `The live clock (1.69.0 — it waits for Real): waited below Real's number rather than going back up ${clkWait.up}×; basketball's late windows held at Real's last sighting: ${clkWait.late} (this page since it opened; counts only)` : '');
   function clockEst(obs, now, sport, ahead = 0) {
     const last = obs[obs.length - 1]; if (!last) return null;
     if (ahead > 0) { const e0 = clockEst(obs, now, sport, 0); if (e0 && e0.dense) return e0.running ? { ...e0, left: Math.max(0, e0.left - ahead) } : e0; now += ahead * 1000; }
@@ -23836,17 +23867,26 @@ Answer with the JSON object described by the response format.`;
     for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); } }
     const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt + 30)));
     const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
+    // (1.69.0 (L2)) one stream on its own (never the mix — 1.29's merged stream, Real's sightings with an outside scoreboard's moved onto
+    // one time —, estimated as before), the gaps between two sightings a running clock joins, a store that sends its clock every second,
+    // and a stop-heavy spell of a basketball game
+    const own = !obs.some(x => x.from && x.from !== 'real'), rg = [];
+    for (let i = 1; i < obs.length; i++) { const dt = (obs[i].at - obs[i - 1].at) / 1000, dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 0.5 && dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1) rg.push(dt); }
+    const rgm = rg.length >= 2 ? rg.sort((x, y) => x - y)[Math.floor(rg.length / 2)] : null, perSec = dense && rgm != null && rgm <= 2;
+    const heavy = !!CLK_LATE[sport] && (clockLate(sport, last.period, last.left) || share < CLK_THIN), wait = own || heavy, q = own && rgm != null ? rgm : quiet;
     // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a store
     //  that sends its clock every second has stopped once its next second is 0.8 s late: DENSE_T1, never the 3 s it ran on past a
     //  whistle before; sparse updates as ever)
-    const T1 = dense ? Math.max(DENSE_T1, Math.min(25, 1.5 * quiet)) : Math.max(3, Math.min(25, 1.5 * quiet)), K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
+    const T1o = dense ? Math.max(DENSE_T1, Math.min(25, 1.5 * q)) : Math.max(3, Math.min(25, (own ? 1 : 1.5) * q));
+    const T1 = heavy ? Math.min(T1o, perSec ? CLK_DENSE_RUN : 0) : T1o, K = 10, T2 = 15, K2 = 15, a = Math.min(ago, 150); // (2½ minutes without a word from Real: the estimate stops there)
     let run = 0, running = false;
-    if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < T1; }
-    else if (state === 'running') { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } // (at the real second, easing to the share)
+    if (dense) { run = state === 'running' ? Math.min(a, T1) : 0; running = state === 'running' && ago < Math.max(T1, perSec ? DENSE_T1 : 0); } // (1.69.0 (L2): a store sending its clock every second still taken as stopped only once its next second is late)
+    else if (state === 'running') { if (!wait) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); running = ago < 150; } else { run = Math.min(a, T1); running = ago < T1; } } // (at the real second, easing to the share — 1.69.0 (L2): then held, waiting for Real)
     else if (state === 'stopped') { // (a typical stoppage, then easing up — but not when Real has shown it stopped twice running, and never more than Real's usual quiet)
       let stops = 0; for (let i = obs.length - 1; i > 0 && stops < 2; i--) { if ((obs[i].at - obs[i - 1].at) >= 1000 && obs[i - 1].left - obs[i].left <= 0.2) stops++; else break; }
-      run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; }
-    else if (prev) { run = Math.min(quiet, share * a); running = ago < 150 && run < quiet; } // (a move that isn't real time: the clock's expected run — never past Real's usual quiet)
+      if (wait) { run = 0; running = false; } else { // (1.69.0 (L2): held until Real shows it running again)
+      run = stops >= 2 || a <= T2 ? 0 : Math.min(share * quiet, share * (a - T2) - share * K2 * (1 - Math.exp(-(a - T2) / K2))); running = stops < 2 && ago > T2 && ago < 150; } }
+    else if (prev) { if (wait) { run = 0; running = false; } else { run = Math.min(quiet, share * a); running = ago < 150 && run < quiet; } } // (a move that isn't real time: the clock's expected run — never past Real's usual quiet)
     else { run = 0; running = false; } // (a single sighting: nothing yet says it runs)
     // (1.29.2) a timeout Kalshi flagged: the clock held at the stop's value, known stopped, while nothing after it shows the clock moving
     // down (more than half a second below it) — Kalshi keeps the flag on through the whole timeout, and a newer sighting moving down, from
@@ -23879,7 +23919,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (bi < 0) return { left: Math.max(0, hv), period: sv.period, running: false, state: 'stopped', src: last.src, share, dense };
       if (pi < bi && sv.note && dense) return { left: Math.max(0, last.left - Math.min(a, T1)), period: last.period, running: ago < T1, state: 'running', src: last.src, share, dense }; // (1.58.1: after Real's own notice, a store that sends its clock every second is still dense — its silence after one sighting is a stoppage, never a clock running through the timeout)
-      if (pi < bi) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); return { left: Math.max(0, last.left - run), period: last.period, running: ago < 150, state: 'running', src: last.src, share, dense: false }; }
+      if (pi < bi) { if (!wait) { run = a <= T1 ? a : T1 + share * (a - T1) + (1 - share) * K * (1 - Math.exp(-(a - T1) / K)); return { left: Math.max(0, last.left - run), period: last.period, running: ago < 150, state: 'running', src: last.src, share, dense: false }; } run = Math.min(a, T1); return { left: Math.max(0, last.left - run), period: last.period, running: ago < T1, state: 'running', src: last.src, share, dense: false }; }
     }
     return { left: Math.max(0, last.left - run), period: last.period, running, state, src: last.src, share, dense };
   }
@@ -25977,7 +26017,11 @@ Answer with the JSON object described by the response format.`;
     if (!glide || glide.key !== key || Math.abs(c.left - glide.shown) > 12) { glide = { key, shown: c.left, at: now }; return c.left; }
     const dt = Math.min(0.25, Math.max(0, (now - glide.at) / 1000)), gap = Math.abs(glide.shown - c.left);
     if (c.left < glide.shown) glide.shown = Math.max(c.left, glide.shown - dt * (1 + gap / 1.5)); // (behind: always a little faster than the clock, so the gap closes)
-    else if (!c.running && (c.state === 'stopped' || (c.dense && c.state === 'running')) && c.left > glide.shown) glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
+    else if (!c.running && (c.state === 'stopped' || (c.dense && c.state === 'running')) && c.left > glide.shown) { // (Real's clock stopped where the panel had run past it: back up to Real's number, smoothly)
+      if (gap > CLK_WAIT_UP || glide.u) { glide.u = 1; glide.shown = Math.min(c.left, glide.shown + dt * (1 + gap / 1.5)); } // (a climb begun goes all the way)
+      else if (!glide.w) { glide.w = 1; clkWait.up++; } } // (1.69.0 (L2): by 2 s or less, it waits below — it runs again once Real's clock comes down to it)
+    if (c.left <= glide.shown) glide.w = glide.u = 0;
+    if (clockLate(cur.sport, c.period, c.left) && !clkWait.seen.has(key)) { if (clkWait.seen.size > 200) clkWait.seen.clear(); clkWait.seen.add(key); clkWait.late++; } // (1.69.0 (L2): a late window shown — the 🔧 count)
     glide.at = now; return glide.shown;
   }
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:
