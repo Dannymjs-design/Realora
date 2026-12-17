@@ -212,7 +212,7 @@ const TILE = '<div class="tile"><div class="k">Winner</div><div class="v">PHI 55
   onScreen(S, G(1, 2, 3, '3rd', 20, 0), rec, { box, rows: ROWS([1, 1], [0, 1]) });
   T('8c: in play by the tracker from his saves now: 20+ settled ✓, the others priced — and his goals against now (gaAt)', () => { const h = strip(S.hkSvLadderHtml(jay, rec)); return [/^Saves ladder · has 21 on 22 shots, 1 against · PHI's shots on goal: the reading 31(, on track for \d+)? ✓\s?20\+ 25\+ \d+% 30\+ \d+%$/.test(h), h]; });
   onScreen(S, G(1, 2, 3, 'Final', 0, 0, { status: 'final', isClosed: true }), rec, { box });
-  T('8d: (guard) at the final: nothing (the panel\'s own lines mark how each ended); (source) drawn in the expand', () => [(!has('hkSvLadderHtml') || S.hkSvLadderHtml(jay, rec) === '') && /\$\{playerPropsHtml\(x, p, r\)\}\$\{hkSvLadderHtml\(x, r\)\}\$\{plWords\(x, cols, st\)\}/.test(SRC), null]);
+  T('8d: (guard) at the final: nothing (the panel\'s own lines mark how each ended); (source) drawn in the expand', () => [(!has('hkSvLadderHtml') || S.hkSvLadderHtml(jay, rec) === '') && /\$\{playerPropsHtml\(x, p, r\)\}\$\{hkSvLadderHtml\(x, r\)\}(?:\$\{[^{}]*\})*\$\{plWords\(x, cols, st\)\}/.test(SRC), null]);
 }
 
 // ─────────────────────────────── 9. who scores first (#40, the NHL's) ───────────────────────────────
