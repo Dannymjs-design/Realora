@@ -23014,7 +23014,7 @@ Answer with the JSON object described by the response format.`;
     const st = nhlAt(g, sx, a, h), key = [g.id, g.period, Math.round(sx), a, h, st?.pp ? `${st.pp.id}:${Math.round(st.pp.rem)}` : '', st?.en || '', rec?.at || ''].join('|');
     if (nhlNowMemo.k === key) return nhlNowMemo.v;
     const kOf = s => String((s === 'a' ? g.awayTeam?.key : g.homeTeam?.key) || (s === 'a' ? 'Away' : 'Home'));
-    const lt = s => `<span class="lt" data-t="1" data-s="${Math.round(s)}" data-h="0" data-m="0" data-cw="1"><span class="lc">${esc(clockWhole(Math.round(s)))}</span></span>`, out = [];
+    const lt = s => `<span class="lt" data-t="1" data-s="${Math.round(s)}" data-h="0" data-m="0" data-cw="1"><span class="lc">${esc(clockTxt(Math.round(s)))}</span></span>`, out = []; // (1.69.0 h1: drawn as the ticker writes it — clockTxt)
     if (st?.pp) {
       const r = ppRates(rec, st.pp.side, st.pp.n), rt = r[st.pp.side === 'a' ? 0 : 1], p = 1 - Math.exp(-rt * st.pp.rem), on = st.pp.n === '54' ? 'on the power play' : `on a ${st.pp.n[0]}-on-${st.pp.n[1]}`;
       out.push({ k: 'pp', s: st.pp.rem, data: `data-k="pp" data-r="${rt.toFixed(7)}"`, html: `${esc(kOf(st.pp.side))} ${on} · ${lt(st.pp.rem)} left — a goal in it ~<b class="nhp">${Math.round(p * 100)}%</b>` });
@@ -39237,7 +39237,7 @@ Answer with the JSON object described by the response format.`;
       if (N.ot != null) s += ` (${N.ot > 0 ? `by ${N.ot}` : N.ot === 0 ? 'a tie' : `losing it by ${-N.ot}`} forces overtime)`; else if (N.push != null) s += ` (${pw(N.push)}: a push)`;
       return H ? `${s} — they've done that in ${H.k} of their last ${H.m} (${esc(H.span)})` : s;
     }
-    const clk = N.sp === 'soccer' ? `about ${Math.max(1, Math.round(N.mins))} min` : N.ticks ? `<span class="lt" data-s="${N.secs}" data-h="0" data-m="0" data-k="count" data-w="" data-t="1" data-cw="1"><span class="lc">${clockWhole(N.secs)}</span></span>` : clockWhole(N.secs);
+    const clk = N.sp === 'soccer' ? `about ${Math.max(1, Math.round(N.mins))} min` : N.ticks ? `<span class="lt" data-s="${N.secs}" data-h="0" data-m="0" data-k="count" data-w="" data-t="1" data-cw="1"><span class="lc">${clockTxt(N.secs)}</span></span>` : clockWhole(N.secs); // (1.69.0 h1: a ticking clock drawn as the ticker writes it — clockTxt)
     const T = N.before ? `in the ${esc(N.part)}` : `in ${clk}`, push = N.push != null ? ` (${N.push}: a push)` : '';
     const rate = goals || !N.need ? '' : ` — ${(N.need / N.mins).toFixed(1)} a minute${N.over ? '' : ' or less'}`;
     const mo = N.before ? '' : ' more'; // (a part not begun: the whole of it — "needs 111 in the 2nd half")
