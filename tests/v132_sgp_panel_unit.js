@@ -119,7 +119,12 @@ function screen(store = mkStore(), o = {}) {
     const X = screen(store, { rec: PRE });
     X.show('team'); tap(X, 'sgpAdd', { r: 'T3' }); tap(X, 'sgpAdd', { r: 'T4' });
     const first = store['sgp:nba:7'].open;
-    const Y = screen(store, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: mL.box, tb: mL.tb, per: mL.per });
+    // (1.69.0 (a): the fixture's box rows carry a display name only, which findBox could not read before 1.69.0 — every player was "not in
+    //  the box", and that alone made the kept combo's Assists legs fall. Now the box is read, the fall is made real: the players of the kept
+    //  combos' Assists legs have no assists at half time.)
+    const astPl = new Set(); for (const x of PRE.sgp.list || []) for (const l of x.legs || []) { const z = X.sgpRow(PRE, typeof l === 'string' ? l : l?.ref); if (z && z[1] && /Assist/.test(z[0].market) && !/\+/.test(z[0].market)) astPl.add(z[0].player); }
+    const boxY = mL.box.map(b => astPl.has(b.player?.displayName) ? { ...b, statValues: b.statValues.map(v => (v.label === 'ast' ? { ...v, value: '0' } : v)) } : b);
+    const Y = screen(store, { rec: LIVE, preds: { pre: PRE, live: LIVE, half: null, live2: null }, game: mL.game, box: boxY, tb: mL.tb, per: mL.per });
     const hl = Y.show('sgp');
     check('an in-game reading\'s tab keeps the pre-game reading\'s combos (1.42 — no "as read at" an in-game moment, its own combos only in place of one failing)', !/Chances as read at \d+-\d+/.test(strip(hl)) && /Your combo · 2 legs/.test(strip(hl)), strip(hl).slice(0, 200));
     // (1.42) the combos the game keeps: the pre-game reading's — an in-game reading's only in place of one failing

@@ -3,7 +3,7 @@
 //   every prop of the game and its safer lines). The cause: the box the user's tab read had player rows named by Real's display name
 //   only ("M. Smith") — no firstName / lastName — so findBox placed no one, and at the final a player not found was "did not play".
 //   Now: a row with no first and last name is named by its display name (bxFirst / bxLast); a player not in the box is void only when
-//   the box lists both sides (boxWhole: 4+ rows with a stat line a side), marked `ab` — the dispute's note then says what the box held,
+//   the box lists both sides (boxWhole: named rows with a stat line on each side), marked `ab` — the dispute's note then says what the box held,
 //   counts only. The fixtures are made up, in Real's shapes.
 // Run: node tests/v169a_unit.js   (RP_FILE=<another copy of the script> runs it on that one: on 1.68.0 the first checks fail)
 'use strict';

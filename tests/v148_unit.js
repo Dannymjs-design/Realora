@@ -177,7 +177,12 @@ const legNums = c => [...c.matchAll(/<span class="conf [^"]*"(?: data-sgl="[^"]*
     }
     // a long shot still alive is never "0%" (the NBA fixture's demon at the 3rd quarter: a leg the tracker prices at 0)
     {
-      const X = load(NAMES, mkStore()), { rec } = preOf(X, 'nba'), h = screen(X, 'nba', rec, 0.375), dc = cards(h).find(c => /class="fire"/.test(c)) || '';
+      const X = load(NAMES, mkStore()), { rec } = preOf(X, 'nba'); screen(X, 'nba', rec, 0.375);
+      // (1.69.0 (a): the fixture's box rows carry a display name only, which findBox could not read before 1.69.0 — the leg priced at 0 was
+      //  a player "not in the box". Now the box is read, the long shot is made real: the first prop leg's player has nothing yet in the 3rd.)
+      { let pl = null; for (const ref of refsOf(rec.sgp.demon[0])) { const z = X.sgpRow(rec, ref); if (z && z[1]) { pl = z[0].player; break; } }
+        X.cur.liveBox = X.cur.liveBox.map(b => (b.player?.displayName === pl ? { ...b, statValues: b.statValues.map(v => (v.label === 'min' ? v : { ...v, value: v.label === '3fg' ? '0/0' : '0' })) } : b)); X.cur.boxAt = Date.now() + 5; }
+      const h = String(X.predHtml()), dc = cards(h).find(c => /class="fire"/.test(c)) || '';
       const nw = X.sgpNow(rec, rec.sgp.demon[0]);
       check('a long shot still alive is "under 1%", never "0%" — the combo and each leg (only a leg lost makes it 0), no "about 1 in 10000" beside it', !!nw && nw.c > 0 && !nw.legs.some(l => l.p === 0) && /under 1%/.test(strip(dc)) && !/\b0% now|1 in 10000/.test(strip(dc)) && !/>0%</.test(dc), { c: nw && nw.c, head: headOf(dc) });
     }

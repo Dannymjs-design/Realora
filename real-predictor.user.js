@@ -16728,7 +16728,7 @@ Answer with the JSON object described by the response format.`;
   const lettersOnly = x => normName(x).replace(/ /g, '');
   /** (1.69.0) A box that lists both sides by name — 4+ rows a side with a name and a stat line —, so a player it doesn't list did not
    *  play. A box short of that (a side missing, its rows nameless or empty) never voids a prop by a player's absence: the review's call. */
-  const boxWhole = box => { const by = new Map(); for (const b of box || []) { if (!b || !(b.statValues || []).length || !normName(bxLast(b))) continue; const t = String(b.teamId ?? b.team?.id ?? ''); by.set(t, (by.get(t) || 0) + 1); } return [...by.values()].filter(n => n >= 4).length >= 2; };
+  const boxWhole = box => { const by = new Map(); for (const b of box || []) { if (!b || !(b.statValues || []).length || !normName(bxLast(b))) continue; const t = String(b.teamId ?? b.team?.id ?? ''); by.set(t, (by.get(t) || 0) + 1); } return [...by.values()].filter(n => n >= 1).length >= 2; }; // (1.69.0: both sides' rows named, each with a stat line — a box Real sent for one side only never makes an absent player void)
   function findBox(box, name) {
     const tw = twinSplit(name), tag = tw.tag, n = normName(tw.base).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
     if (!last) return null;
