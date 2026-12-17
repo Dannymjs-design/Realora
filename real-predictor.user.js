@@ -13305,16 +13305,22 @@ Answer with the JSON object described by the response format.`;
   const numOk = v => v !== null && v !== undefined && v !== '' && Number.isFinite(+v);
   /** The parts Real lists for a finished game, in order, as [away, home] — only when they add up to the final score, so a box with
    *  holes in it never grades anything. Baseball's hits / errors columns ("H", "E") are left out, and a half-inning that wasn't
-   *  needed (the home side ahead after 8½) counts as 0. A hockey game won in a shoot-out is one goal short of its final score. */
-  function playedParts(periods, game, sport) {
+   *  needed (the home side ahead after 8½) counts as 0. A hockey game won in a shoot-out is one goal short of its final score.
+   *  (1.67.0 m1, the games-list watch's G15: SJS @ VGK, Real's rows 1st 1-2 · 2nd 1-1 · 3rd 1-0 · OT 0-0 · SO 2-0, final 4-3 — the SO row
+   *  holds the shoot-out's own goals, not the one the final gives, so summed with it the table was thrown away and P1–P3 went ungraded.
+   *  For the NHL, when the rows don't add up with it, a row Real labels as the shoot-out — SO_ROW — is left out and the shoot-out rule
+   *  is the rest's: regulation and overtime level, the final one apart.) */
+  const SO_ROW = /^(?:so|s\/o|shoot[- ]?outs?)$/i;
+  function playedParts(periods, game, sport, noSo) {
     const REG = REG_PERIODS[sport] || 0, fa = +game?.awayTeamScore, fh = +game?.homeTeamScore;
     if (!REG || !Number.isFinite(fa) || !Number.isFinite(fh)) return null;
-    const list = (periods || []).filter(p => p && !/^[a-z]$/i.test(String(p.label ?? '').trim())).map(p => [numOk(p.awayTeamScore) ? +p.awayTeamScore : null, numOk(p.homeTeamScore) ? +p.homeTeamScore : null]).filter(x => x[0] != null || x[1] != null);
+    const list = (periods || []).filter(p => p && !/^[a-z]$/i.test(String(p.label ?? '').trim()) && !(noSo && SO_ROW.test(String(p.label ?? '').trim()))).map(p => [numOk(p.awayTeamScore) ? +p.awayTeamScore : null, numOk(p.homeTeamScore) ? +p.homeTeamScore : null]).filter(x => x[0] != null || x[1] != null);
     if (REG === 9) for (const x of list) { if (x[0] == null) x[0] = 0; if (x[1] == null) x[1] = 0; }
     if (!list.length || list.some(x => x[0] == null || x[1] == null)) return null;
     const sa = list.reduce((n, x) => n + x[0], 0), sh = list.reduce((n, x) => n + x[1], 0);
     const shootout = sport === 'nhl' && list.length > REG && sa === sh && Math.abs(fa - fh) === 1 && Math.min(fa, fh) === sa;
-    return (sa === fa && sh === fh) || shootout ? list : null;
+    if ((sa === fa && sh === fh) || shootout) return list;
+    return sport === 'nhl' && !noSo && (periods || []).some(p => p && SO_ROW.test(String(p.label ?? '').trim())) ? playedParts(periods, game, sport, true) : null;
   }
   /** (1.43, the v1.39.0 report: GONZ @ UCLA went to overtime, and the review graded "2nd Half Total Under 83.5" and a margin on
    *  regulation alone) the final game and box as regulation left them — the score after regulation's rows, the rows past it taken out —
