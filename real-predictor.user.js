@@ -2077,6 +2077,7 @@
   function tennisModel(d, game, tk) {
     const [A, B] = d.teamIds || [], bo = +game.additionalInfo?.bestOf === 5 ? 5 : 3, P0 = n => `${Math.round(100 * n)}%`, f1 = v => v.toFixed(1), F = tnFmt(game); // (1.63.3: tonight's set format)
     if (A == null || B == null) return null;
+    d.tnr = null; // (1.67.0 (i): the rates below, kept with the reading — run() saves them as tnr)
     const tns = Object.entries(d.extra?.tennis || {}).filter(([, m]) => m && m.P);
     const z = () => ({ n: 0, sg: 0, held: 0, sp: 0, spw: 0, rsg: 0, brk: 0, rp: 0, rpw: 0 }), X = { [A]: z(), [B]: z() };
     let hS = 0, hN = 0, sS = 0, sN = 0;
@@ -2094,6 +2095,7 @@
       const cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
       const hA = cl(r[A].h - (r[B].b - (1 - H0)), 0.40, 0.97), hB = cl(r[B].h - (r[A].b - (1 - H0)), 0.40, 0.97), sA = cl(r[A].s - (r[B].r - (1 - S0)), 0.35, 0.85), sB = cl(r[B].s - (r[A].r - (1 - S0)), 0.35, 0.85);
       const thin = [A, B].filter(t => X[t].sg < TN_MODEL_OK);
+      d.tnr = { h: [+hA.toFixed(3), +hB.toFixed(3)], s: [+sA.toFixed(3), +sB.toFixed(3)], ...(thin.length ? { thin: 1 } : {}) }; // (1.67.0 (i): tonight's rates kept with the reading — the panel's set maths before and during the match: tnmModel / tnmNow)
       out.push([A, B].map(t => { const x = X[t]; return `${tk(t)} holds ${P0(x.held / x.sg)} (${x.sg} service games), breaks in ${P0(x.brk / Math.max(1, x.rsg))} of return games, wins ${P0(x.spw / Math.max(1, x.sp))} of service points and ${P0(x.rpw / Math.max(1, x.rp))} of return points (${x.n} matches, every point)`; }).join(' · '));
       out.push(`Both samples together: holds ${P0(H0)}, service points won ${P0(S0)} — each rate is pulled toward these (by 25 service games, 150 points)`);
       const m = matchDist(hA, hB, sA, sB, bo, null, F);
@@ -2115,6 +2117,7 @@
     out.push(`No hold / break model: ${tns.length ? `${(short.length ? short : [A, B]).map(t => `${tk(t)} has ${X[t].sg} service games read point by point`).join(', ')} (${TN_MODEL_MIN} needed)` : 'none of their matches could be read point by point'}`);
     if (fb) {
       const pa = (ra.w + 3) / (ra.n + 6), pb = (rb.w + 3) / (rb.n + 6), p = log5(pa, 1 - pb, 0.5), gps = ra.ng + rb.ng ? (ra.g + rb.g) / (ra.ng + rb.ng) : null, set = [['A', 1, p, 0], ['B', 1, 1 - p, 0]];
+      d.tnr = { ps: +p.toFixed(3) }; // (1.67.0 (i): kept with the reading — the panel's set maths from the set records alone: tnmModel)
       const m = matchOf(set, set, bo);
       out.push(`From set records only: ${tk(A)} won ${ra.w} of ${ra.n} sets, ${tk(B)} ${rb.w} of ${rb.n} (each pulled toward 50% by 6 sets) → ${tk(A)} wins a set ${P0(p)}, the match ${P0(m.win)} (${scores(m)}); a deciding set ${P0(m.decider)}; ~${m.mean.toFixed(2)} sets${gps != null ? ` × ${f1(gps)} games a set (both players' sets${F !== TN_STD ? ` to ${F.to}` : ''}) ≈ ${f1(m.mean * gps)} games` : ` (no set of theirs to ${F.to} on record: no games count)`} — best of ${bo}`);
       if (st && (st.sa || st.sb)) { const lv = matchOf(set, set, bo, { sa: st.sa, sb: st.sb }); out.push(`RIGHT NOW (sets ${st.sa}-${st.sb}): ${tk(A)} wins the match ${P0(lv.win)}; ${st.sa + st.sb + 1 < bo ? `a deciding set ${P0(lv.decider)}` : 'this is the deciding set'}`); }
@@ -2311,6 +2314,300 @@
     const first = from && (from.ga || from.gb || from.srv) ? (from.srv ? setDist(hA, hB, ptb, from.srv, from.ga || 0, from.gb || 0, F) : setMix(setDist(hA, hB, ptb, 'A', from.ga || 0, from.gb || 0, F), setDist(hA, hB, ptb, 'B', from.ga || 0, from.gb || 0, F))) : rest;
     const m = matchOf(first, rest, bestOf, from || {});
     return { ...m, ptb, pset: rest.filter(e => e[0] === 'A').reduce((a, e) => a + e[2], 0), tbSet: rest.filter(e => e[3]).reduce((a, e) => a + e[2], 0), gps: rest.reduce((a, e) => a + e[1] * e[2], 0) };
+  }
+  /* ---------- 1.67.0 (i) — tennis in the panel (the user, Dec 17 2026: "have agents go through each sport and add features that benefit
+   * the user"). A tennis match has no clock and the tracker follows none of its lines (one-on-one sports aren't followed live): in play the
+   * panel said the sets, the games and the points (tnLiveTxt) and nothing of what they mean, and the script's own set maths (SETS & TOTAL
+   * GAMES MODEL — tennisModel) was the briefing's alone. These read only what the panel already holds — Real's /light (the set scores, the
+   * games, the point score, who serves), the reading's own kept rates (`tnr`: tennisModel's tonight holds and points on serve) and its kept
+   * load and meetings (`tnx`: MATCH SET-UP's) — no request, no Claude call, nothing stored but those two small records on the reading.
+   * Display only: no chance, pick, grade, learner or review reads any of it, and none of it goes to Claude, Edge or the problem log.
+   *  · tsit — the match situation in words (tnSitOf / tnSitTxt): who serves, on serve or a break up (tnBreakNet), serving for or to stay in
+   *    the set or the match, break / set / match point (tnPtOf), a tiebreak's points.
+   *  · tnm — the set maths now (tnmNow / tnmTileHtml): the kept rates through matchDist from the score now, the game in play from its point
+   *    score (tnGameWin, tnPStar), a tiebreak from its points (tbWin); a reading that kept no rates — the set records' set chance (`tnr.ps`),
+   *    else its own winner chance carried through the score on an even level (tnmImplied).
+   *  · tnLeast — the games still to come: the fewest the match can still take, beside the set maths' expectation.
+   *  · tnRun — the run of games this tab has seen (tab memory, tnRunMem): "C. Alcaraz has won the last 4 games".
+   *  · tnx — before the match, the load and the meetings (tnxMake at the briefing, tnxFresh — MATCH SET-UP's own rule —, tnPreHtml).
+   *  · tnRes — at the final, the match in numbers (tnResHtml): the sets with their tiebreak points, holds and breaks, aces and double faults
+   *    where Real listed every game (tn2: kept by the review — tnPWhole / tnWhole), and the set maths' call before the match. */
+  /** (1.67.0 (i)) A game's point score from Real's gameScore — '0' / '15' / '30' / '40' / 'AD' ('A') — as points (0…3, an advantage 4
+   *  against 40's 3); in a tiebreak (tb) the points themselves. → { a, b } (away, home), or null when Real gives none it can read. */
+  function tnPtOf(g, tb = false) {
+    const ai = g?.additionalInfo || {}, x = ai.awayScoreInfo?.gameScore, y = ai.homeScoreInfo?.gameScore;
+    if (x == null || y == null || x === '' || y === '') return null;
+    const u = v => String(v).trim().toUpperCase();
+    if (tb) { const a = u(x), b = u(y); return /^\d{1,2}$/.test(a) && /^\d{1,2}$/.test(b) ? { a: +a, b: +b } : null; }
+    const ix = v => (v === '0' || v === '00' || v === 'LOVE' ? 0 : v === '15' ? 1 : v === '30' ? 2 : v === '40' ? 3 : /^A(D|DV)?$/.test(v) ? 4 : null);
+    const a = ix(u(x)), b = ix(u(y)); if (a == null || b == null) return null;
+    return (a === 4 && b !== 3) || (b === 4 && a !== 3) ? null : { a, b }; // (an advantage is only ever against 40)
+  }
+  /** (1.67.0 (i)) A server's chance to win his game from (s, r) points when he wins each point with p (deuce: p² / (p² + q²); no-ad: the
+   *  deciding point at 40-40 is p). */
+  function tnGameWin(p, s = 0, r = 0, noAd = false) {
+    const q = 1 - p, D = p * p + q * q > 0 ? (p * p) / (p * p + q * q) : 0.5;
+    const go = (x, y) => {
+      if (x >= 4 && x - y >= 2) return 1;
+      if (y >= 4 && y - x >= 2) return 0;
+      if (x >= 3 && y >= 3) return noAd ? (x > y ? 1 : y > x ? 0 : p) : x === y ? D : x > y ? p + q * D : p * D;
+      return p * go(x + 1, y) + q * go(x, y + 1);
+    };
+    return go(Math.max(0, Math.floor(+s) || 0), Math.max(0, Math.floor(+r) || 0));
+  }
+  /** (1.67.0 (i)) The point chance that gives a hold rate h from 0-0 (bisection over tnGameWin): a game's point score moves the set maths'
+   *  own hold rate, never a second rate beside it. */
+  const tnPsMemo = new Map();
+  function tnPStar(h, noAd = false) {
+    const k = `${Math.round(h * 1e4)}|${noAd ? 1 : 0}`; if (tnPsMemo.has(k)) return tnPsMemo.get(k);
+    let lo = 0.05, hi = 0.99; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (tnGameWin(m, 0, 0, noAd) < h) lo = m; else hi = m; }
+    if (tnPsMemo.size > 200) tnPsMemo.clear();
+    tnPsMemo.set(k, (lo + hi) / 2); return (lo + hi) / 2;
+  }
+  /** (1.67.0 (i)) The set in play's breaks, net, from who serves now (tnState's `srv`): the serve changes every game, so with n games of the
+   *  set played and `srv` to serve game n + 1 each earlier game's server is known, and a side's games are its holds and its breaks — A's
+   *  breaks less B's = A's games less the games A served. → 1 (A a break up), 0 (on serve), −2 (B two breaks up)…; null with no server, in
+   *  a tiebreak, or a count Real's server can't give (more breaks than the other side served). */
+  function tnBreakNet(st) {
+    if (!st || (st.srv !== 'A' && st.srv !== 'B')) return null;
+    const F = st.fmt || TN_STD, n = (+st.ga || 0) + (+st.gb || 0); if (st.ga === F.tbAt && st.gb === F.tbAt) return null;
+    let nA = 0; for (let j = 1; j <= n; j++) if (((n + 1 - j) % 2 === 0) === (st.srv === 'A')) nA++;
+    const net = st.ga - nA; return net > n - nA || -net > nA ? null : net;
+  }
+  /** (1.67.0 (i)) Where the match stands, as tennis says it → { st (tnState), set (the set in play), srv, net (tnBreakNet), tb (a tiebreak
+   *  under way), pt (tnPtOf), sv: 'for' (the server holds the set out) / 'stay' (the receiver breaks it out) / null, end (that set is the
+   *  match), kind: the point now — { side, what: 'break' | 'set' | 'match' | 'deciding', n } } — or null with no set scores or the match
+   *  decided. */
+  function tnSitOf(g) {
+    let st = null; try { st = tnState(g); } catch { st = null; } if (!st) return null;
+    const F = st.fmt || TN_STD, bo = +g?.additionalInfo?.bestOf === 5 ? 5 : 3, need = Math.ceil(bo / 2); if (st.sa >= need || st.sb >= need) return null;
+    const tb = st.ga === F.tbAt && st.gb === F.tbAt, srv = st.srv === 'A' || st.srv === 'B' ? st.srv : null, o = s => (s === 'A' ? 'B' : 'A');
+    const out = { st, set: st.sa + st.sb + 1, srv, net: tb ? null : tnBreakNet(st), tb, pt: tnPtOf(g, tb), kind: null, sv: null, end: false };
+    const match = s => (s === 'A' ? st.sa : st.sb) + 1 >= need;
+    const ends = (s, ga, gb) => (s === 'A' ? tnSetOver(ga + 1, gb, F) && ga + 1 > gb : tnSetOver(ga, gb + 1, F) && gb + 1 > ga); // (the next game, won by s, ends the set his way)
+    if (tb) {
+      const p = out.pt; if (p) for (const s of ['A', 'B']) { const x = s === 'A' ? p.a : p.b, y = s === 'A' ? p.b : p.a; if (x >= 6 && x > y) out.kind = { side: s, what: match(s) ? 'match' : 'set', n: x - y }; }
+      return out;
+    }
+    if (!srv) return out;
+    if (ends(srv, st.ga, st.gb)) { out.sv = 'for'; out.end = match(srv); } else if (ends(o(srv), st.ga, st.gb)) { out.sv = 'stay'; out.end = match(o(srv)); }
+    const p = out.pt; if (!p) return out;
+    const s = srv === 'A' ? p.a : p.b, r = srv === 'A' ? p.b : p.a, both = !!F.noAd && r === 3 && s === 3, rOne = both || (r >= 3 && r > s), sOne = both || (s >= 3 && s > r);
+    const big = side => ((out.sv === 'for' && side === srv) || (out.sv === 'stay' && side !== srv) ? (out.end ? 'match' : 'set') : null); // (the game ends the set — the match — the way of the side one point from it)
+    if (both) { const bs = big(srv) ? srv : big(o(srv)) ? o(srv) : null; out.kind = { side: bs, what: 'deciding', n: 1, big: bs ? big(bs) : null }; }
+    else if (rOne) out.kind = { side: o(srv), what: big(o(srv)) || 'break', n: r === 3 ? 3 - s : 1 };
+    else if (sOne && big(srv)) out.kind = { side: srv, what: big(srv), n: s === 3 ? 3 - r : 1 };
+    return out;
+  }
+  const TN_NW = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+  /** (1.67.0 (i)) tnSitOf in words: "J. Sinner serving · a break up in set 2 · serving for the set · break point for C. Alcaraz" (who:
+   *  'A' / 'B' → a name, escaped). '' when there is nothing to say (no server, no tiebreak). */
+  function tnSitTxt(x, who) {
+    if (!x) return '';
+    const pts = (n, w) => (n > 1 ? `${TN_NW[n] || n} ${w} points` : `${w} point`);
+    if (x.tb) {
+      const p = x.pt, lead = p && p.a !== p.b ? (p.a > p.b ? 'A' : 'B') : null;
+      return [`tiebreak in set ${x.set}${p ? ` · ${Math.max(p.a, p.b)}-${Math.min(p.a, p.b)}${lead ? ` ${who(lead)}` : ', level'}` : ''}`, x.kind ? `${pts(x.kind.n, x.kind.what)} for ${who(x.kind.side)}` : '', x.srv ? `${who(x.srv)} serving` : ''].filter(Boolean).join(' · ');
+    }
+    if (!x.srv) return '';
+    const out = [`${who(x.srv)} serving`];
+    if (x.net != null) out.push(x.net === 0 ? `on serve in set ${x.set}` : `${who(x.net > 0 ? 'A' : 'B')} ${Math.abs(x.net) === 1 ? 'a break' : `${TN_NW[Math.abs(x.net)] || Math.abs(x.net)} breaks`} up in set ${x.set}`);
+    if (x.sv) out.push(`${x.sv === 'for' ? 'serving for' : 'serving to stay in'} the ${x.end ? 'match' : 'set'}`);
+    const k = x.kind; // (the point score itself is the LIVE line's, away first — tnLiveTxt: said again here, server first, it read backwards)
+    if (k) out.push(k.what === 'deciding' ? `deciding point${k.big ? ` — ${k.big} point for ${who(k.side)}` : ''}` : `${pts(k.n, k.what)} for ${who(k.side)}`);
+    return out.join(' · ');
+  }
+  /** (1.67.0 (i)) The games this tab has seen won, in order (tab memory only — never stored): each sighting of the match's games (every set's,
+   *  a tiebreak one game) against the last — one game more is that game's winner, more than one at once a gap (the tab away, Real slow),
+   *  fewer Real's correction (the run starts again). At most 4 matches, the last 60 games each. */
+  const tnRunMem = new Map();
+  function tnRunSee(g) {
+    let st = null; try { st = tnState(g); } catch { st = null; } if (!st || st.guess || !g || g.id == null) return null;
+    const ta = st.rows.reduce((n, r) => n + (+r[0] || 0), 0), tb = st.rows.reduce((n, r) => n + (+r[1] || 0), 0), id = String(g.id);
+    let m = tnRunMem.get(id);
+    if (!m) { if (tnRunMem.size >= 4) tnRunMem.delete(tnRunMem.keys().next().value); m = { last: [ta, tb], seq: [] }; tnRunMem.set(id, m); return m; }
+    const da = ta - m.last[0], db = tb - m.last[1];
+    if (da || db) { if (da < 0 || db < 0) m.seq = []; else m.seq.push(da + db === 1 ? (da ? 'A' : 'B') : '|'); if (m.seq.length > 60) m.seq.splice(0, m.seq.length - 60); m.last = [ta, tb]; }
+    return m;
+  }
+  /** (1.67.0 (i)) The run in words: 3+ games one way at the end ("… has won the last 4 games"; "… the last 4 games seen here" when the run
+   *  reaches back to a gap or to the first sighting), else one side's 5 of the last 6 seen in a row. '' otherwise. */
+  function tnRunTxt(g, who) {
+    const m = g && g.id != null ? tnRunMem.get(String(g.id)) : null, s = m ? m.seq : []; if (!s.length || s[s.length - 1] === '|') return '';
+    const w = s[s.length - 1]; let k = s.length - 1, n = 0; while (k >= 0 && s[k] === w) { n++; k--; }
+    if (n >= 3) return `${who(w)} has won the last ${n} games${k >= 0 && s[k] !== '|' ? '' : ' seen here'}`;
+    let a = 0, b = 0, c = 0; for (let i = s.length - 1; i >= 0 && s[i] !== '|' && c < 6; i--, c++) { if (s[i] === 'A') a++; else b++; }
+    return c === 6 && Math.max(a, b) >= 5 ? `${who(a > b ? 'A' : 'B')} ${Math.max(a, b)}-${Math.min(a, b)} in the last 6 games` : '';
+  }
+  /** (1.67.0 (i)) The fewest games the match can still take: the set in play won the quicker way by either side, then the fewest sets either
+   *  side still needs, each at love (to 6 — the Next Gen's to 4). 0 once decided. */
+  function tnLeast(st, bo = 3) {
+    const F = st?.fmt || TN_STD, need = Math.ceil(bo / 2); if (!st || st.sa >= need || st.sb >= need) return 0;
+    const k = s => { for (let n = 1; n <= 2 * F.to + 2; n++) { const a = st.ga + (s === 'A' ? n : 0), b = st.gb + (s === 'B' ? n : 0); if (tnSetOver(a, b, F) && (s === 'A' ? a > b : b > a)) return n; } return Infinity; };
+    const after = s => { const sa = st.sa + (s === 'A' ? 1 : 0), sb = st.sb + (s === 'B' ? 1 : 0); return sa >= need || sb >= need ? 0 : Math.min(need - sa, need - sb) * F.to; };
+    return Math.min(k('A') + after('A'), k('B') + after('B'));
+  }
+  /** (1.67.0 (i)) An even level of points won on serve for the reading's own chance (tnmImplied): the women's game's lower (WTA ~56%, ATP ~63%;
+   *  Real writes its levels "wta_1000", so no word boundary before the underscore). */
+  const tnLevel = g => (/(?:^|[^a-z])wta(?![a-z])|\bwomen|\bladies\b/i.test(`${g?.conference || ''} ${g?.additionalInfo?.tournamentLevel || ''} ${g?.additionalInfo?.tournamentName || ''}`) ? 0.56 : 0.63);
+  /** (1.67.0 (i)) The point edge on that even level that gives A the reading's own chance before the match (bisection over matchDist) →
+   *  { hA, hB, sA, sB } — so the reading's call is carried through the score by the set maths, for a reading that kept no rates. */
+  const tnImMemo = new Map();
+  function tnmImplied(cA, bo, F, S0) {
+    const k = `${Math.round(cA * 1000)}|${bo}|${F.to}|${F.noAd ? 1 : 0}|${S0}`; if (tnImMemo.has(k)) return tnImMemo.get(k);
+    const at = d => { const sA = Math.min(0.9, Math.max(0.3, S0 + d)), sB = Math.min(0.9, Math.max(0.3, S0 - d)); return { sA, sB, hA: tnGameWin(sA, 0, 0, F.noAd), hB: tnGameWin(sB, 0, 0, F.noAd) }; };
+    let lo = -0.25, hi = 0.25; for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2, x = at(mid); if (matchDist(x.hA, x.hB, x.sA, x.sB, bo, null, F).win < cA) lo = mid; else hi = mid; }
+    const v = at((lo + hi) / 2); if (tnImMemo.size > 50) tnImMemo.clear(); tnImMemo.set(k, v); return v;
+  }
+  /** (1.67.0 (i)) The set maths a reading gives: its kept rates (`tnr` — tennisModel's `h` holds and `s` points on serve tonight), else its
+   *  set records' chance of a set (`tnr.ps`), else its own winner chance carried through the score (tnmImplied). → { how: 'rates' | 'sets'
+   *  | 'read', … } or null. */
+  function tnmModel(rec, g) {
+    const t = rec?.tnr, bo = +g?.additionalInfo?.bestOf === 5 ? 5 : 3, F = tnFmt(g), ok = v => Number.isFinite(+v) && +v > 0 && +v < 1;
+    if (t && Array.isArray(t.h) && Array.isArray(t.s) && t.h.length === 2 && t.s.length === 2 && [...t.h, ...t.s].every(ok)) return { how: 'rates', hA: +t.h[0], hB: +t.h[1], sA: +t.s[0], sB: +t.s[1], thin: !!t.thin };
+    if (t && ok(t.ps)) return { how: 'sets', ps: +t.ps };
+    const P = rec?.pred, sd = P?.winner ? sideIn(String(P.winner.team || ''), namesOf(rec)) : null, c = +P?.winner?.win_probability / 100;
+    if (!sd || !(c > 0.02 && c < 0.98)) return null;
+    const m = tnmImplied(sd === 'a' ? c : 1 - c, bo, F, tnLevel(g)); return m ? { how: 'read', ...m, c: Math.round(c * 100), cs: sd === 'a' ? 'A' : 'B' } : null;
+  }
+  /** (1.67.0 (i)) The newest reading of the game on screen that kept rates, else r. */
+  const tnmRec = r => { try { return Object.values(cur.preds || {}).filter(x => x && x.tnr && (x.sport || r?.sport) === 'tennis').sort((p, q) => (+q.at || 0) - (+p.at || 0))[0] || r; } catch { return r; } };
+  /** (1.67.0 (i)) The set maths now, from the score on screen (memoised on it) → { how, win (A the match), set (A the set in play), tbSet (a
+   *  tiebreak in it), decider, mean / q25 / q75 (the match's games), played, least, hold (the server's chance of the game in play, from its
+   *  points), tbA (A's of the tiebreak in play), pre (A before the match), preMean… } or null (no set scores, the match decided, nothing kept). */
+  const tnmMem = new Map(); // (a few signatures: the LIVE note and the tile may ask for two readings in one draw)
+  function tnmNow(rec, g) {
+    let st = null; try { st = tnState(g); } catch { st = null; } if (!st || !rec || !g) return null;
+    const bo = +g.additionalInfo?.bestOf === 5 ? 5 : 3, need = Math.ceil(bo / 2); if (st.sa >= need || st.sb >= need) return null;
+    const ai = g.additionalInfo || {}, sig = [rec.at, JSON.stringify(rec.tnr || null), rec.pred?.winner?.team, rec.pred?.winner?.win_probability, g.id, JSON.stringify(st.rows), st.srv, ai.awayScoreInfo?.gameScore, ai.homeScoreInfo?.gameScore, bo, ai.tournamentLevel, ai.tournamentName].join('|');
+    if (tnmMem.has(sig)) return tnmMem.get(sig);
+    const v = tnmNow0(rec, g, st, bo); if (tnmMem.size >= 4) tnmMem.delete(tnmMem.keys().next().value); tnmMem.set(sig, v); return v;
+  }
+  function tnmNow0(rec, g, st, bo) {
+    const M = tnmModel(rec, g); if (!M) return null;
+    const F = st.fmt || TN_STD, played = st.done + st.ga + st.gb, least = tnLeast(st, bo);
+    if (M.how === 'sets') { const set = [['A', 1, M.ps, 0], ['B', 1, 1 - M.ps, 0]], lv = matchOf(set, set, bo, { sa: st.sa, sb: st.sb }); return { how: 'sets', win: lv.win, pre: matchOf(set, set, bo).win, decider: lv.decider, played, least }; }
+    const { hA, hB, sA, sB } = M, pp = (sA + 1 - sB) / 2, ptb = tbWin(pp), rest = setMix(setDist(hA, hB, ptb, 'A', 0, 0, F), setDist(hA, hB, ptb, 'B', 0, 0, F));
+    let first, hold = null, tbA = null;
+    if (st.ga === F.tbAt && st.gb === F.tbAt) { const p = tnPtOf(g, true); tbA = p ? tbWin(pp, p.a, p.b) : ptb; first = [['A', st.ga + st.gb + 1, tbA, 1], ['B', st.ga + st.gb + 1, 1 - tbA, 1]]; } // (the tiebreak from its points)
+    else if (st.srv === 'A' || st.srv === 'B') { // (the game in play from its points: holds into one set state, broken into the other)
+      const sv = st.srv, p = tnPtOf(g), h0 = sv === 'A' ? hA : hB, nx = sv === 'A' ? 'B' : 'A';
+      hold = p && (p.a || p.b) ? tnGameWin(tnPStar(h0, !!F.noAd), sv === 'A' ? p.a : p.b, sv === 'A' ? p.b : p.a, !!F.noAd) : h0;
+      const held = setDist(hA, hB, ptb, nx, st.ga + (sv === 'A' ? 1 : 0), st.gb + (sv === 'B' ? 1 : 0), F), broke = setDist(hA, hB, ptb, nx, st.ga + (sv === 'B' ? 1 : 0), st.gb + (sv === 'A' ? 1 : 0), F), acc = new Map();
+      for (const [d, w] of [[held, hold], [broke, 1 - hold]]) for (const [x, gm, v, t] of d) { const k = `${x}${gm}${t}`, e = acc.get(k) || [x, gm, 0, t]; e[2] += w * v; acc.set(k, e); }
+      first = [...acc.values()];
+    } else first = setMix(setDist(hA, hB, ptb, 'A', st.ga, st.gb, F), setDist(hA, hB, ptb, 'B', st.ga, st.gb, F));
+    const lv = matchOf(first, rest, bo, { sa: st.sa, sb: st.sb, done: st.done, tb: false }), pre = matchDist(hA, hB, sA, sB, bo, null, F);
+    return { how: M.how, c: M.c, cs: M.cs, thin: !!M.thin, win: lv.win, set: first.filter(e => e[0] === 'A').reduce((a, e) => a + e[2], 0), tbSet: first.filter(e => e[3]).reduce((a, e) => a + e[2], 0), decider: lv.decider, mean: lv.mean, q25: lv.q25, q75: lv.q75, played, least, hold, srv: st.srv, tbA, pre: pre.win, preMean: pre.mean, in3: st.sa + st.sb + 1 >= bo };
+  }
+  const tnPc = v => `${Math.round(Math.min(99, Math.max(1, v * 100)))}%`;
+  /** (1.67.0 (i)) The LIVE line's tennis notes (under it, as floorHeadHtml's): the situation, the game or tiebreak in play's chance, the run of
+   *  games and the games still to come. '' for any other sport, a match not in play, or nothing to say. */
+  function tnHeadHtml(g, rec) {
+    try {
+      if (!g || !rec || (rec.sport || cur.sport) !== 'tennis' || !isLive(g) || playedOut(g)) return '';
+      const nm = namesOf(rec), who = s => esc(tkOf(nm, s === 'A' ? 'a' : 'h'));
+      try { tnRunSee(g); } catch { /* the run waits for the next sighting */ }
+      const x = tnSitOf(g); if (!x) return '';
+      let N = null; try { N = tnmNow(tnmRec(rec), g); } catch { N = null; }
+      const one = [], two = [], sit = tnSitTxt(x, who);
+      if (sit) one.push(sit.replace(/^[a-z]/, c => c.toUpperCase()));
+      if (N && N.tbA != null) { const s = N.tbA >= 0.5 ? 'A' : 'B'; one.push(`${who(s)} wins the tiebreak ~${tnPc(s === 'A' ? N.tbA : 1 - N.tbA)}`); }
+      else if (N && N.hold != null && x.srv && x.pt && (x.pt.a || x.pt.b)) one.push(`${who(x.srv)} holds from here ~${tnPc(N.hold)}`);
+      const run = tnRunTxt(g, who); if (run) one.push(run);
+      const st = x.st, played = st.done + st.ga + st.gb;
+      two.push(`Games: ${played} played, at least ${tnLeast(st, +g.additionalInfo?.bestOf === 5 ? 5 : 3)} more`);
+      if (N && Number.isFinite(N.mean)) two.push(`the set maths ~${Math.max(0, N.mean - played).toFixed(1)} more (${N.mean.toFixed(1)} in all, middle half ${N.q25}–${N.q75})`);
+      if (N && Number.isFinite(N.tbSet) && N.tbA == null && N.tbSet >= 0.01) two.push(`a tiebreak in this set ${tnPc(N.tbSet)}`);
+      return `<div class="warn note tnh" title="Tennis, from Real's set scores, its point score and who serves — the chances by the set maths the reading kept. Display only: no pick is priced by it.">${one.join(' · ')}${one.length ? '<br>' : ''}<span class="dim">${two.join(' · ')}</span></div>`;
+    } catch { return ''; }
+  }
+  /** (1.67.0 (i)) Before the match, (MATCH SET-UP's numbers) kept as `tnx` with the reading: each side's load — [hours since his last match,
+   *  matches, sets, minutes of set time and sets timed in the last 4 days, matches and sets in the last 7] — and the meetings Real lists —
+   *  [A's wins, B's, A's sets, B's]. Numbers only. null with neither. */
+  function tnxMake(loads, prev, ids, game) {
+    const [A, B] = ids || []; if (A == null || B == null) return null;
+    const ld = [A, B].map(t => { const x = (loads || []).find(l => l && l.tid === t); if (!x || !Number.isFinite(x.hrs)) return null; const w = x.w4 || {}, w7 = x.w7 || {}; return [Math.round(x.hrs), +w.m || 0, +w.s || 0, Math.round(+w.min || 0), +w.timed || 0, +w7.m || 0, +w7.s || 0]; });
+    let h2h = null;
+    const ms = (prev || []).filter(m => m && m.x && Array.isArray(m.s2) && m.s2.length).slice(0, 12);
+    if (ms.length) {
+      let wa = 0, wh = 0, sa = 0, sh = 0;
+      for (const m of ms) { const w = tnWon(m.x, game?.awayTeamId ?? A), won = w != null ? w : m.s2.filter(z => z.won).length > m.s2.length / 2, Fx = tnFmt(m.x); if (won) wa++; else wh++; sa += m.s2.filter(z => z.won).length; sh += m.s2.filter(z => !z.won && tnSetOver(z.me, z.op, Fx)).length; }
+      h2h = [wa, wh, sa, sh];
+    }
+    return ld.some(Boolean) || h2h ? { ...(ld.some(Boolean) ? { ld } : {}), ...(h2h ? { h2h } : {}) } : null;
+  }
+  /** (1.67.0 (i)) Who is the fresher, by MATCH SET-UP's own rule: 30+ minutes less set time in 4 days (both fully timed), else 2+ fewer sets,
+   *  else 12+ hours more rest → { s: 0 | 1 (A / B), why } or null. */
+  function tnxFresh(ld) {
+    const [p, q] = ld || []; if (!p || !q) return null;
+    const full = x => x[4] && x[4] >= x[2], hm = v => `${Math.floor(v / 60)}h${String(Math.round(v % 60)).padStart(2, '0')}`;
+    if (full(p) && full(q) && Math.abs(p[3] - q[3]) >= 30) return { s: p[3] < q[3] ? 0 : 1, why: `${hm(Math.abs(p[3] - q[3]))} less on court in 4 days` };
+    if (Math.abs(p[2] - q[2]) >= 2) return { s: p[2] < q[2] ? 0 : 1, why: `${Math.abs(p[2] - q[2])} fewer sets in 4 days` };
+    if (Math.abs(p[0] - q[0]) >= 12) return { s: p[0] > q[0] ? 0 : 1, why: `${Math.abs(p[0] - q[0])} h more rest` };
+    return null;
+  }
+  const tnxLoadTxt = (l, name) => (Array.isArray(l) ? `${name}: ${l[1] ? `${l[1]} match${l[1] === 1 ? '' : 'es'}, ${l[2]} set${l[2] === 1 ? '' : 's'} in 4 days` : 'no match in 4 days'}${l[5] > l[1] ? ` (${l[5]} match${l[5] === 1 ? '' : 'es'}, ${l[6]} set${l[6] === 1 ? '' : 's'} in 7)` : ''}, last match ${l[0] < 48 ? `${l[0]} h` : `${Math.round(l[0] / 24)} days`} before this one` : '');
+  /** (1.67.0 (i)) The tennis tile before the match: the set maths as the reading kept it (its chance, total games and their middle half, a
+   *  tiebreak, a deciding set), the load (tnx.ld, tnxFresh) and the meetings (tnx.h2h). '' with none kept. */
+  function tnPreHtml(r, g, who) {
+    const gg = g || { additionalInfo: {} }, bo = +gg.additionalInfo?.bestOf === 5 ? 5 : 3, F = tnFmt(gg), ts = [];
+    let v = '';
+    const M = (() => { try { return tnmModel(r, gg); } catch { return null; } })();
+    if (M && M.how === 'rates') { const m = matchDist(M.hA, M.hB, M.sA, M.sB, bo, null, F), s = m.win >= 0.5 ? 'A' : 'B'; v = `Set maths: ${who(s)} <b>${tnPc(s === 'A' ? m.win : 1 - m.win)}</b>`; ts.push(`~${m.mean.toFixed(1)} games (middle half ${m.q25}–${m.q75}) · a tiebreak ${tnPc(m.anyTb)} · a deciding set ${tnPc(m.decider)}${M.thin ? ' (thin: few service games read)' : ''}`); }
+    else if (M && M.how === 'sets') { const set = [['A', 1, M.ps, 0], ['B', 1, 1 - M.ps, 0]], m = matchOf(set, set, bo), s = m.win >= 0.5 ? 'A' : 'B'; v = `Set maths: ${who(s)} <b>${tnPc(s === 'A' ? m.win : 1 - m.win)}</b>`; ts.push(`from the set records alone · a deciding set ${tnPc(m.decider)}`); }
+    const x = r?.tnx, fr = x && Array.isArray(x.ld) ? tnxFresh(x.ld) : null;
+    if (x && Array.isArray(x.ld)) { const l = ['A', 'B'].map((s, i) => tnxLoadTxt(x.ld[i], who(s))).filter(Boolean); if (l.length) ts.push(`${l.join(' · ')}${fr ? ` → fresher: ${who(fr.s ? 'B' : 'A')} (${fr.why})` : ''}`); }
+    if (x && Array.isArray(x.h2h)) { const [wa, wh, sa, sh] = x.h2h.map(n => +n || 0); if (wa + wh) { const lead = wa >= wh ? 'A' : 'B'; ts.push(`met on Real: ${wa === wh ? `${wa}-${wh}` : `${who(lead)} ${Math.max(wa, wh)}-${Math.min(wa, wh)}`} (sets ${lead === 'A' ? `${sa}-${sh}` : `${sh}-${sa}`})`); } }
+    if (!v && !ts.length) return '';
+    return `${v || (fr ? `Fresher: ${who(fr.s ? 'B' : 'A')}` : 'Load and meetings')}${ts.length ? `<div class="ts">${ts.join(' · ')}</div>` : ''}`;
+  }
+  /** (1.67.0 (i)) The tennis tile in play: the set maths now — the match, the set in play, a deciding set, and the call before the match. */
+  function tnmTileHtml(r, g, who) {
+    const N = tnmNow(tnmRec(r), g); if (!N) return '';
+    const of = (p, s) => (s === 'A' ? p : 1 - p), fav = N.win >= 0.5 ? 'A' : 'B', ts = [];
+    ts.push(`to win the match${N.how === 'read' ? ` — the reading's ${N.c}% for ${who(N.cs)} carried through the score (it kept no hold rates)` : N.how === 'sets' ? ' — from the set records alone' : N.thin ? ' — thin: few service games read' : ''}`);
+    if (Number.isFinite(N.set) && N.tbA == null) { const s = N.set >= 0.5 ? 'A' : 'B'; ts.push(`this set ${who(s)} ${tnPc(of(N.set, s))}`); }
+    if (Number.isFinite(N.decider) && !N.in3) ts.push(`a deciding set ${tnPc(N.decider)}`);
+    if (Number.isFinite(N.pre) && N.how !== 'read') { const s = N.pre >= 0.5 ? 'A' : 'B'; ts.push(`before the match ${who(s)} ${tnPc(of(N.pre, s))}`); }
+    return `Set maths: ${who(fav)} <b>${tnPc(of(N.win, fav))}</b> <span class="dim small">now</span><div class="ts">${ts.join(' · ')}</div>`;
+  }
+  /** (1.67.0 (i)) A finished match's own summary as the review kept it (tn2:{id}), looked up at most once a minute. */
+  const tnResMem = new Map();
+  function tnResSum(id) {
+    const k = String(id), m = tnResMem.get(k); if (m && Date.now() - m.at < 60000) return m.v;
+    let v = null; try { v = cacheGet(`tn2:${k}`); } catch { v = null; }
+    if (tnResMem.size > 8) tnResMem.clear(); tnResMem.set(k, { at: Date.now(), v }); return v;
+  }
+  /** (1.67.0 (i)) The tennis tile at the final: the sets (the winner's games first, a tiebreak's loser's points), the games and tiebreaks, holds
+   *  and breaks where every point was read, aces and double faults where every game was (tn2: — never from a sample), and the set maths'
+   *  call before the match beside the result. */
+  function tnResHtml(r, g, who) {
+    const ai = g?.additionalInfo || {}, A = ai.awayScoreInfo?.setScores, H = ai.homeScoreInfo?.setScores; if (!Array.isArray(A) || !Array.isArray(H) || !A.length) return '';
+    const F = tnFmt(g), rows = A.map((x, k) => { const a = +x?.games || 0, h = +H[k]?.games || 0, ta = x?.tiebreak, th = H[k]?.tiebreak, tb = ta != null || th != null || tnTbScore(a, h, F);
+      return { a, h, tb, tp: ta != null && th != null ? Math.min(+ta || 0, +th || 0) : ta != null ? +ta || 0 : th != null ? +th || 0 : null }; }).filter(z => z.a + z.h > 0);
+    if (!rows.length) return '';
+    const w = tnWinner(g), ws = w === 'away' ? 'A' : w === 'home' ? 'B' : null, games = rows.reduce((n, z) => n + z.a + z.h, 0), tbs = rows.filter(z => z.tb).length;
+    const sets = rows.map(z => { const [p, q] = ws === 'B' ? [z.h, z.a] : [z.a, z.h]; return `${p}-${q}${z.tb && z.tp != null ? `(${z.tp})` : ''}`; }).join(' ');
+    const ts = [`${games} games${tbs ? `, ${tbs} tiebreak${tbs === 1 ? '' : 's'}` : ''}${endedEarly(g) ? ' — ended early (a retirement)' : ''}`];
+    const tn = tnResSum(g.id);
+    if (tn && tnPWhole(tn)) { const P = tn.P; ts.push(`held: ${who('A')} ${P.away.held}/${P.away.sg}, ${who('B')} ${P.home.held}/${P.home.sg} · breaks ${P.home.sg - P.home.held}-${P.away.sg - P.away.held}`); }
+    if (tn && tnWhole(tn) && tn.S) ts.push(`aces ${tn.S.away.ace}-${tn.S.home.ace} · double faults ${tn.S.away.df}-${tn.S.home.df} (${who('A')} first)`);
+    const M = (() => { try { return tnmModel(tnmRec(r), g); } catch { return null; } })(), bo = +ai.bestOf === 5 ? 5 : 3;
+    if (M && M.how !== 'read') { const m = M.how === 'rates' ? matchDist(M.hA, M.hB, M.sA, M.sB, bo, null, F) : (() => { const s = [['A', 1, M.ps, 0], ['B', 1, 1 - M.ps, 0]]; return matchOf(s, s, bo); })(), s = m.win >= 0.5 ? 'A' : 'B';
+      ts.push(`the set maths before the match: ${who(s)} ${tnPc(s === 'A' ? m.win : 1 - m.win)}${ws ? (s === ws ? ' ✓' : ' ✗') : ''}${M.how === 'rates' ? `, ~${m.mean.toFixed(1)} games` : ''}`); }
+    return `${ws ? `${who(ws)} ` : ''}<b>${sets}</b><div class="ts">${ts.join(' · ')}</div>`;
+  }
+  /** (1.67.0 (i)) The tennis tile beside Winner / Spread / Total (a row of its own — styled in place, no rule of its own in the stylesheet):
+   *  before the match the set maths, the load and the meetings; in play the set maths now; at the final the match in numbers. '' for any
+   *  other sport, or nothing to show. */
+  function tnTileHtml(r) {
+    try {
+      if ((r?.sport || cur.sport) !== 'tennis') return '';
+      const g = cur.game, nm = namesOf(r), who = s => esc(tkOf(nm, s === 'A' ? 'a' : 'h'));
+      const html = g && playedOut(g) ? tnResHtml(r, g, who) : g && isLive(g) ? tnmTileHtml(r, g, who) : tnPreHtml(r, g, who);
+      return html ? tileHtml('Match', html).replace('<div class="tile">', '<div class="tile tnt" style="grid-column:1/-1">') : '';
+    } catch { return ''; }
   }
   /** Real's names for its play tags (corner kick, power play, pull-up, pick six…): asked for once each and kept for good.
       At most TAG_NEW at a time, the ones on scoring plays first, then the most common. */
@@ -4776,7 +5073,7 @@
           const heavy = [w4.d >= 2 ? `${w4.d} deciding-set matches in 4 days` : '', w4.min >= 300 ? `${hm(w4.min)} of set time in 4 days` : '', bo5.length ? 'a best-of-5 match of 4h+ in the last 3 days' : ''].filter(Boolean);
           const flags = ended.slice(0, 5).filter(x => endedEarly(x)).map(x => { const o = oppOf(x, tid), w = tnWon(x, tid); return tnWalkover(x) ? `a walkover ${w ? 'won' : 'lost'}${o.nm ? ` against ${o.nm}` : ''} (${x.day || String(x.dateTime || '').slice(0, 10)})` : w ? `${o.nm || 'an opponent'} retired against him (${x.day || String(x.dateTime || '').slice(0, 10)})` : `he retired from a match${o.nm ? ` against ${o.nm}` : ''} (${x.day || String(x.dateTime || '').slice(0, 10)}) — an injury signal`; });
           const st = (w, n) => `${n}: ${w.m} match${w.m === 1 ? '' : 'es'}, ${w.s} sets${w.d ? `, ${w.d} deciding` : ''}${w.tb ? `, ${w.tb} tiebreak${w.tb === 1 ? '' : 's'}` : ''}, ${w.g} games${w.timed ? `, ${hm(w.min)} of set time${w.timed < w.s ? ` (set times for ${w.timed} of ${w.s} sets)` : ''}` : ''}`;
-          loads.push({ tid, w4, hrs, text: `${tk(tid)} — last match ${hrs < 48 ? `${Math.round(hrs)} h` : `${Math.round(hrs / 24)} days`} before this one (${[last.additionalInfo?.roundDisplay, `${l1.s} sets`, l1.tb ? `${l1.tb} tiebreak${l1.tb === 1 ? '' : 's'}` : '', l1.timed ? `${hm(l1.min)} of set time` : ''].filter(Boolean).join(', ')})${w4.m ? ` · ${st(w4, 'last 4 days')}` : ''}${w7.m > w4.m ? ` · ${st(w7, 'last 7 days')}` : ''}${heavy.length ? ` · HEAVY: ${heavy.join(', ')}` : ''}${flags.length ? ` · ${flags.join('; ')}` : ''}` });
+          loads.push({ tid, w4, w7, hrs, text: `${tk(tid)} — last match ${hrs < 48 ? `${Math.round(hrs)} h` : `${Math.round(hrs / 24)} days`} before this one (${[last.additionalInfo?.roundDisplay, `${l1.s} sets`, l1.tb ? `${l1.tb} tiebreak${l1.tb === 1 ? '' : 's'}` : '', l1.timed ? `${hm(l1.min)} of set time` : ''].filter(Boolean).join(', ')})${w4.m ? ` · ${st(w4, 'last 4 days')}` : ''}${w7.m > w4.m ? ` · ${st(w7, 'last 7 days')}` : ''}${heavy.length ? ` · HEAVY: ${heavy.join(', ')}` : ''}${flags.length ? ` · ${flags.join('; ')}` : ''}` });
         } catch (e) { note('A reading section crashed', `MATCH SET-UP, SETS & TIEBREAKS (load): ${errLine(e)}`); }
       });
       try {
@@ -4793,6 +5090,7 @@
       } catch (e) { note('A reading section crashed', `MATCH SET-UP, SETS & TIEBREAKS (load): ${errLine(e)}`); }
       const prev = (d.stats?.gameTeamComparison?.previousMeetings || []).map(x => ({ x, s2: setsOf(x, game.awayTeamId) })).filter(m => m.s2);
       if (prev.length) SU.push(`Head to head, set by set (${tk(game.awayTeamId)} first): ${prev.slice(0, 8).map(m => `${m.x.day || ''} ${m.s2.map(s2 => `${s2.me}-${s2.op}${s2.tb ? '*' : ''}`).join(' ')}${m.x.additionalInfo?.groupSubLabel ? ` (${m.x.additionalInfo.groupSubLabel})` : ''}`).join(' | ')}`);
+      try { d.tnx = tnxMake(loads, prev, d.teamIds, game); } catch { d.tnx = null; } // (1.67.0 (i): the load and the meetings, numbers only, kept with the reading — the panel's tennis tile before the match: tnPreHtml)
       if (SU.length) L.push(`\n# MATCH SET-UP, SETS & TIEBREAKS (tennis: surface, format and round; each player's sets, games a match and how close his sets were, tiebreaks, deciding sets, record on this surface and after winning or losing the 1st set; recent results with each opponent's rank and how he does against opponents ranked like tonight's; each player's load — rest, sets and time on court in the last days, a match he retired from — fatigue matters late in long tournaments and in deciding sets; meetings set by set — for the winner, set score, total games, a tiebreak in the match, first-set winner)\n` + SU.join('\n'));
     }
 
@@ -28293,6 +28591,7 @@ Answer with the JSON object described by the response format.`;
         : W && W.kind === 'flip' ? tileHtml('Winner', `${(() => { const g = cur.game; if (!g || !playedOut(g)) return ''; const d = (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0), sd = W.draw ? null : sideIn(String(W.lean || ''), nm); return W.draw ? stateMark(d === 0 ? 'won' : 'lost') : sd && (d || (cur.sport || r.sport) === 'soccer') ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}<span class="dim">coin flip</span><div class="ts">leans ${W.draw ? 'a draw' : esc(ky(W.lean, r))}</div>`) // (1.63.1: at the final, how its lean ended — never "coin flip leans TOR" with no mark)
         : tileHtml('Winner', `${(() => { const g = cur.game, sd = g && playedOut(g) ? sideIn(String(p.winner?.team || ''), nm) : null, d = sd ? (+g.awayTeamScore || 0) - (+g.homeTeamScore || 0) : 0; return sd && (d || (cur.sport || r.sport) === 'soccer') ? stateMark(d && (sd === 'a') === (d > 0) ? 'won' : 'lost') : ''; })()}${esc(ky(p.winner?.team, r))} <span class="${(cur.sport || r.sport) === 'golf' ? '' : confClass(p.winner?.win_probability)}">${gradeHtml(p.winner?.win_probability || 0)}</span>`, (cur.sport || r.sport) === 'golf' ? null : p.winner?.win_probability),
       ladTile('Spread', tile('Spread', isSpread), LS), ladTile('Total', (x => { const gT = LT ? '' : gameTotHtml(r, !!x, false); return !gT ? x : x ? x.replace(/<\/div>$/, `${gT}</div>`) : tileHtml('Total', gT); })(tile('Total', (tnGamesTotAny = [...TP.show, ...TP.folded.map(f => f.t), ...(TP.hidden || [])].some(tnGamesTot), isTotalTile))), LT), // (1.63: the game's whole total, always; 1.63.5: in play, its lines — ladTile)
+      tnTileHtml(r), // (1.67.0 (i): tennis — the set maths before and during the match, the load and the meetings, the match in numbers at the final)
     ].join('');
     const gr = r.graded && !r.graded.void ? r.graded : null;
     const HALVES = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r.sport || cur.sport || '');
@@ -28468,6 +28767,7 @@ Answer with the JSON object described by the response format.`;
     const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${stopHtml()}${period ? `<span class="per"><span class="sep"> · </span>${esc(perName)}${showClk ? (sp0 === 'tennis' ? ` · ${esc(clk0)}` /* (1.63.3: the set's games — no clock for tickLive to run) */ : ` · <span class="gclk">${esc(clk0)}</span>`) : ''}</span>` : ''}${csLiveHtml((cur.preds && latestRec(cur.preds)) || r)}${lgsHtml(g0, (cur.preds && latestRec(cur.preds)) || r)}${nhlLiveHtml((cur.preds && latestRec(cur.preds)) || r)}</div>`
       + floorHeadHtml(g0) // (1.65.0 b: "LSU: all five starters on the bench since 3:38 of the 4th")
       + cbLiveHtml(g0, (cur.preds && latestRec(cur.preds)) || r) // (1.67.0 d: college's team fouls of the half / quarter and the foul game)
+      + tnHeadHtml(g0, (cur.preds && latestRec(cur.preds)) || r) // (1.67.0 (i): tennis — who serves, on serve or a break up, serving for the set, break / set / match point, the game in play's chance, the run of games, the games to come)
       + pauseNow
       + (moved && FOLLOW_SPORTS.has(cur.sport || r.sport) ? `<div class="warn note">The score has moved since this reading was made (${+was.away || 0}-${+was.home || 0} then) — its picks and grades are as read then; the line under each says how it's going.</div>` : '') : pauseNow;
 
@@ -30258,6 +30558,7 @@ Answer with the JSON object described by the response format.`;
       try { const cb = cbKeep(data, sport); if (cb) out.cb = cb; } catch { /* no college box for this reading */ } // (1.67.0 d: college's résumé, home court, routs and coverage as read — cbHtml, display only)
       if (sport === 'nhl' && Array.isArray(data.ppr) && data.ppr.some(v => Number.isFinite(v))) out.ppr = data.ppr.slice(0, 2).map(v => (Number.isFinite(v) ? +(+v).toFixed(3) : null)); // (1.65.0 (e): each side's power play tonight against the other's kill — SPECIAL TEAMS MATCHUP's — for the live price's power play, ppRates)
       if (BB_SPORTS.test(sport)) { try { const bk = bbKeepOf(data); if (bk) out.bbk = bk; } catch { /* the baseball lines show none */ } } // (1.67.0 (h): the starters' leashes, the bullpens, the park and the weather — bbKeepOf; display only)
+      if (sport === 'tennis') { if (data.tnr && typeof data.tnr === 'object') out.tnr = data.tnr; if (data.tnx && typeof data.tnx === 'object') out.tnx = data.tnx; } // (1.67.0 (i): the set maths' rates — SETS & TOTAL GAMES MODEL's — and MATCH SET-UP's load and meetings, numbers only: the panel's tennis lines and tile, display only)
       if (saverOn()) out.saver = 1; // (1.64: made with the cost saver — the learner keeps them apart, L.bySaver)
       try { const rp = rpollsOf(data); if (rp) out.rpolls = rp; } catch { /* the Polls tab lists the reading's poll picks alone, as before */ } // (1.65.0 g: Real's polls and the crowd's votes as read — the Polls tab, display only)
       if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = lnSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
