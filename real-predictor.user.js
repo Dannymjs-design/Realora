@@ -25830,18 +25830,19 @@ Answer with the JSON object described by the response format.`;
     return rows.map(t => ({ t, ref: refOf(t) }));
   }
   /** The Pre-game view's cards (ask 17 and 10): Claude's picks and the panel's own lines as one list, no label between them, in groups,
-   *  the strongest first in each; every line (1.51 — nothing cuts them), the lines that rarely miss in their own section under them. */
+   *  the strongest first in each; every line (1.51 — nothing cuts them). 1.69.0 — the user: "i think rarely miss section needs to be
+   *  removed" (asked what of its lines: "In the lists, not legs"): the lines read at 90%+ sit in their own groups with the rest, and
+   *  nearSure still keeps them out of the tiles, Top picks and the combos' and games lists' legs. */
   function cardsHtml(r, isProp, rows, plan, from) {
     const sport = r?.sport || cur.sport, gv = genRows(r, isProp); // (1.51 — the user: "remove the show fewer / more at the bottom, show everything": every line, no "and N more")
     const items = [...rows.map((t, i) => ({ t, ref: sgpRefOf(t, r, from), gen: false, i })), ...gv.map((x, i) => ({ ...x, gen: true, i: 1000 + i }))];
     items.sort((a, b) => shownConf(b.t) - shownConf(a.t) || a.i - b.i);
     const onG = !!cur.game && (isLive(cur.game) || playedOut(cur.game)), doneOf = onG ? x => liveOf(x.t, false)?.done || pickState(x.t, cur.game, !!x.t.promoted) : null; // (review: settled lines stand alone — teamRow's own ✓ / ✗)
-    const nm0 = namesOf(r), sureOf = x => nearSure(x.t, isProp, nm0, sport, null, r), sure = items.filter(sureOf), main = items.filter(x => !sureOf(x)); // (1.51: the lines that rarely miss in their own section)
+    const main = items; // (1.69.0: no "Rarely miss" section — every line in its group)
     const heads = !isProp && !findQ ? sameFold(main, x => x.t, () => r, doneOf) : main; // (1.39: the same call under its strongest card — every row flat while the find box searches)
     const fid = y => `same|${r?.at ?? ''}|${y.gen ? 'g' : 'c'}|${y.t.market}|${y.t.promoted ? y.t.alt_pick : y.t.pick}`; // (review: each card's own key — the fold stays open whichever of its cards heads it)
     const rowOf = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref, sameHtml(x, sameKeys(x, fid), r, rowOf)));
-    const rowS = x => (isProp ? propRow(x.t, x.gen ? null : plan, x.ref) : teamRow(x.t, x.gen ? null : plan, x.ref));
-    return (heads.length ? groupHtml(heads, isProp, sport, rowOf) : '') + sureHtml(sure.map(rowS).join(''), sure.length, isProp);
+    return heads.length ? groupHtml(heads, isProp, sport, rowOf) : '';
   }
 
   /* 1.53 — time windows (item 7: "more picks not bettable now — soccer goal / cards in the next 10 minutes, time of first goal, more for
@@ -27690,7 +27691,7 @@ Answer with the JSON object described by the response format.`;
    * the combos, the demon slips and the props' misses — with what is being corrected. Never sent anywhere; nothing of the user's. */
   const L2_MARK = 3; // (1.63.6: within this many points the 📈 second learner calls a feature on the mark)
   const L2_MIN = 10, L2_K = 20, L2_MAX = 12, L2_BAND = c => Math.max(0, Math.min(9, Math.floor(+c / 10)));
-  const L2_NAMES = { 'win:score': 'Time windows — a goal / a score', 'win:cards': 'Time windows — a card', 'win:pts': 'Time windows — the points', watch: 'Your watched lines', near: 'Lines that rarely miss',
+  const L2_NAMES = { 'win:score': 'Time windows — a goal / a score', 'win:cards': 'Time windows — a card', 'win:pts': 'Time windows — the points', watch: 'Your watched lines', near: 'Lines read at 90%+',
     'live:q1': 'Live chances — a quarter of the game in', 'live:half': 'Live chances — at the half', 'live:q3': 'Live chances — three quarters in' };
   let l2Memo = { at: 0, by: {} };
   function l2Get(sport) {
@@ -28274,16 +28275,10 @@ Answer with the JSON object described by the response format.`;
   function lbHtml(isProp, head = null, ls = undefined) {
     const B = lbBuild(isProp), sport = cur.data?.sport || cur.sport, k = isProp ? 'props' : 'team', names = namesOf(cur.data);
     const FQ = findQ, show0 = FQ ? B.show.filter(x => fk(x.t, isProp, x.rec, x.pct)) : B.show;
-    const sureOf = x => nearSure(x.t, isProp, namesOf(x.rec), x.rec?.sport || sport, x.c, x.rec), sure = show0.filter(sureOf), main0 = show0.filter(x => !sureOf(x)); // (1.51: the lines that rarely miss — by the chance read — in their own section)
-    // (review: a question whose line is one that rarely misses keeps its next line at your bar on the list — another of the reading's lines of it, as the Pre-game cards show both)
-    const liftFrom = new Map(); // (1.66.0 a: a lifted card → [the card it came from, the rung lifted])
-    const liftOf = list => list.filter(sureOf).flatMap(x => { const a = (x.also || []).find(y => y && !y.asRead && Number.isFinite(y.pct) && y.pct >= B.T && !y.st?.done && !sureOf(y)); if (!a) return []; const o = { ...a, q: x.q, fl: `${x.fl || x.q}|also`, also: [] }; liftFrom.set(o, [x, a]); return [o]; });
-    const liftN = liftOf(B.show).length, lift = liftOf(sure).filter(x => !FQ || fk(x.t, isProp, x.rec, x.pct));
-    for (const a of lift) { const i = main0.findIndex(y => !(Number.isFinite(y.pct) && y.pct >= a.pct)); if (i < 0) main0.push(a); else main0.splice(i, 0, a); }
-    // (1.66.0 a, LR @ TEX at the half: "TEX & Over 118.5 Yes 83%" lifted onto the list while the card it came from still said "TEX & Over 114.5
-    //  · also Over 118.5 · Over 122.5 · +2" — a rung the list shows is no longer named on the card it was lifted from: each rung once)
-    for (const a of lift) { const [x, y] = liftFrom.get(a) || [], i = x ? sure.indexOf(x) : -1; if (i >= 0) sure[i] = { ...x, also: (x.also || []).filter(z => z !== y), ...(x.cmb ? { cmb: x.cmb.filter(z => z !== y) } : {}) }; }
-    const show = !isProp && !FQ ? sameFold(main0, x => x.t, x => x.rec, x => !x.asRead && x.st?.done) : main0, list = [...show, ...sure]; // (1.51: every line at your bar — no "and N more") // (1.39: the same call under the line with the best chance now — every line flat while the find box searches)
+    // (1.69.0 — the user: "i think rarely miss section needs to be removed"; its lines "In the lists, not legs": a line read at 90%+ is on the
+    //  board in its group with the rest — so 1.51's lift of its question's next line, and 1.66.0 (a)'s care for the rung lifted, are gone)
+    const main0 = show0.slice();
+    const show = !isProp && !FQ ? sameFold(main0, x => x.t, x => x.rec, x => !x.asRead && x.st?.done) : main0, list = show; // (1.51: every line at your bar — no "and N more") // (1.39: the same call under the line with the best chance now — every line flat while the find box searches)
     // (1.63.6) a part of the game's line (and a prop) is not written while the game is on and its box hasn't been read since the load: a half
     //  over at a reload can't be settled without the box's period rows, and its lines priced as open would be taken for lines shown
     const seen = lbSeenOf(cur.key), boxWait = !!cur.game && isLive(cur.game) && !(+cur.boxAt > 0), needsBox = y => y.isProp || PART_MARKET.test(`${y.t?.market || ''} ${(y.t?.promoted ? y.t?.alt_pick : y.t?.pick) || ''}`.toLowerCase());
@@ -28298,7 +28293,7 @@ Answer with the JSON object described by the response format.`;
     const lostF = fin ? B.drop.filter(x => x.why === 'lost') : [];
     const losts = lostF.length ? `<div class="lbhit lblost"><span class="h">Lost · ${lostF.length}</span>${lostF.map(x => `<span class="hc" data-fl="${esc(`lost|${x.k}`)}">✗ ${esc(lbLineTxt(x))}</span>`).join('')}</div>` : '';
     const lbRow = x => lbRowHtml(x, n++, names, sameHtml(x, sameKeys(x, y => `samelb|${cur.key}|${y.fl || y.q}`), x.rec, lbRow)); // (review: by its lines' questions — the head, the best chance now, can change)
-    const rows = (show.length ? groupHtml(show, isProp, sport, lbRow) : FQ || fin || sure.length ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now.</div>`) + sureHtml(sure.map(x => lbRowHtml(x, n++, names)).join(''), sure.length, isProp);
+    const rows = show.length ? groupHtml(show, isProp, sport, lbRow) : FQ || fin ? '' : `<div class="dim msg">No line is at your bar of ${B.T}% right now.</div>`;
     // (1.42 — the user: "keep the won cards just minimizes them, replaces any lower threshold cards adds new picks": no Dropped or
     //  other-side sections — a pick under your bar leaves for the next line at your bar; each reading's own cards are behind ≡)
     // (1.67.0 m2, LAL @ MIN at 37-19: the head said a pick under the bar "is replaced by the next line at your bar" while Moneyline MIN, the
@@ -28318,7 +28313,7 @@ Answer with the JSON object described by the response format.`;
       }
     }
     const belowTxt = below.length ? ` where its question has one (${below.length === 1 ? 'one question has' : `${below.length} questions have`} none now and ${below.length === 1 ? 'leaves' : 'leave'} the list — its own cards: ≡${bWs})` : '';
-    return `${FQ && head ? head(show0.length + lift.length, B.show.length + liftN) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar${belowTxt}, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (every 12 s while the game is in play, and at once on a score)' : ''}.</div>${lbTallyHtml(B, list.length, isProp) /* (1.67.0 (k): the night so far — lbTallyHtml) */}`}${hits}${losts}${rows}`;
+    return `${FQ && head ? head(show0.length, B.show.length) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar${belowTxt}, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (every 12 s while the game is in play, and at once on a score)' : ''}.</div>${lbTallyHtml(B, list.length, isProp) /* (1.67.0 (k): the night so far — lbTallyHtml) */}`}${hits}${losts}${rows}`;
   }
   /** A copy of the game with its clock at `secs` left in the period being played (for re-pricing between Real's reads). */
   function gameAtLeft(g, sport, secs) {
@@ -29136,7 +29131,7 @@ Answer with the JSON object described by the response format.`;
       if ((isProp ? t.alt_line : t.alt_pick) && +t.alt_confidence > 0 && !weak(t.alt_flip) && !rsLine(t, isProp, true, rec)) all.push({ k, t, isProp, alt: true, c: +t.alt_confidence });
     }
     const seen = new Set(), top = [], calls = [], onG = byCall && !!cur.game && (isLive(cur.game) || playedOut(cur.game));
-    const nmT = namesOf(rec), spT = rec?.sport || cur.sport; // (1.51: a line that rarely misses is no top pick either — its own section lists it)
+    const nmT = namesOf(rec), spT = rec?.sport || cur.sport; // (1.51: a line that rarely misses is no top pick either — 1.69.0: it is listed in its own group)
     for (const x of all.filter(x => Number.isFinite(x.c) && x.c < 97 && x.c >= minConf() && !nearSure(x.alt ? { ...x.t, promoted: true } : x.t, x.isProp, nmT, spT, x.c, rec)).sort((a, b) => b.c - a.c)) {
       if (seen.has(x.k)) continue; seen.add(x.k);
       // (1.39) one pick a call — on the panel's Top picks only (byCall; the board across games ranks as before): a team pick that needs what
@@ -29501,7 +29496,7 @@ Answer with the JSON object described by the response format.`;
   }
   const NS_WIN = /moneyline|\bml\b|to win\b|winner|match result|\b1x2\b|3[- ]?way|spread|handicap|run ?line|puck ?line|\bresult\b|draw no bet|\bdnb\b/i;
   /** The section under the cards (cardsHtml, lbHtml): its heading and rows. */
-  const sureHtml = (rows, n, isProp = false) => (n ? `<div class="sure">${catGroup(`${isProp ? 'p' : 't'}|sure`, `Rarely miss · ${n}`, '', `<div class="dim small msg">Lines read at ${NEAR_SURE}%+ that seldom lose (no overtime, a high Under, a + handicap far out…) — kept here, out of the tiles and the combos.</div>${rows}`)}</div>` : ''); // (1.58.5: it folds like the groups)
+  // (1.69.0: sureHtml — the "Rarely miss" section — is gone: the user, "i think rarely miss section needs to be removed")
   /** What a who-wins row asks of its side, against a plain win: { need, d } — need 1 = a plain win, 0.5 = draw no bet (a draw gives the
    *  stake back), 0 = a win or a draw, -6 = may lose by 6; d its side — or null for a row that isn't about who wins the game (winnerShown;
    *  1.47: the Live view's Winner tile). */
@@ -33213,7 +33208,7 @@ Answer with the JSON object described by the response format.`;
       // (1.28 review: its own row folded into another of the same bet — a moneyline's + handicap holding the spread's rung — the tile shows the row that holds it, never nothing; 1.29: never a row the score settled while the reading was made — rsRow)
       if (!t && inWin && (test(inWin) || TP.folded.some(f => f.why !== 'closing' && test(f.t) && held(f) === inWin))) return ''; // (that bet is the Winner tile's)
       if (t) { const pk = t.promoted ? t.alt_pick : t.pick, c = t.promoted ? t.alt_confidence : t.confidence, fin = finOf(t); return (LTL ? liveSwitch(k, esc(ky(said(t.market, pk), r)), t, c, test) : null) ?? tileHtml(k, `${stateMark(fin)}${esc(ky(said(t.market, pk), r))} <span class="${confClass(c)}">${gradeHtml(c)}</span>`, c); }
-      if (TP.show.some(x => x !== inWin && !rs(x) && ns(x) && test(x))) return ''; // (review: its lines are in "Rarely miss" — the tile is empty, never "coin flip" beside a 93% line below)
+      if (TP.show.some(x => x !== inWin && !rs(x) && ns(x) && test(x))) return ''; // (review: its lines are among the cards below — 1.69.0, no "Rarely miss" section — the tile is empty, never "coin flip" beside a 93% line below)
       const hid = TP.hidden.find(test); // (1.45: in the Live view a coin flip as read says where it stands now)
       const hw = hid && totRow(hid) && totBar() > minConf() && Math.max(+hid.confidence || 0, (hid.alt_pick ? +hid.alt_confidence : 0) || 0) >= minConf() ? (+hid.alt_confidence > +hid.confidence && hid.alt_pick ? { ...hid, promoted: true } : hid) : null; // (1.57: a total at your bar but under the totals bar)
       if (hw && !LTL) { const c = Math.round(hw.promoted ? +hw.alt_confidence : +hw.confidence), ended = !!(r.graded || r.settled || (cur.game && playedOut(cur.game))), fin = finOf(hw); // (1.63.6: how it ended — or that the score has settled it in play — never "wait for the drop" for a line already won)
@@ -41052,7 +41047,7 @@ Answer with the JSON object described by the response format.`;
       // (1.63.6, a props list watched: three of its games added nothing and nothing said why) a read game with no prop leg says so
       let nop = ''; if (g.rec && kind !== 'team') { try { const pl = [...multiLegs(g.rec, gi, T, 'main', 'props'), ...multiLegs(g.rec, gi, T, 'alt', 'props')];
         if (!pl.length) { const P0 = (p && p.player_props) || [], atB = P0.some(t => Math.max(+t.confidence || 0, t.alt_line ? +t.alt_confidence || 0 : 0) >= T);
-          nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at ${mxBarName(T)} (${T}%) in its reading` : `Its props at ${mxBarName(T)} are no legs here — lines that rarely miss, or players the late news took out`} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
+          nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at ${mxBarName(T)} (${T}%) in its reading` : `Its props at ${mxBarName(T)} are no legs here — lines read at 90%+, or players the late news took out`} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
       let lgH = ''; if (!warm) { try { lgH = mxLgHtml(s, g, gi, shownU, games, !!(nw && nw.st === 'final')); } catch { lgH = ''; } } // (1.68.0 (c): the game's legs — "4 legs · 2 ✓ · 1 open 88% · 1 ✗", a tap unfolds them)
       const rOpen = view.mlRow === `${s.id}|${g.key}`, cutH = cutG.has(gi) ? ' <span class="dim small">· left out of the combos</span>' : ''; // (1.67.0 (b): the row's own actions behind ⋯)
       return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}${cutH}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>${fmRowHtml(g)}` : ''))(flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')))}${nws}${nop}${hkGkRowHtml(g, nw)}${lgH}${rOpen ? mxRowHtml(g, s, cutG.has(gi)) : ''}</div>`; // (1.65.0 h: a game not read yet — the free look's line)

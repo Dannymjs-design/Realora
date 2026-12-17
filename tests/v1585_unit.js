@@ -17,7 +17,7 @@ const has = x => new RegExp(`(?:function |const |let )${x}\\b`).test(SRC);
 part('the groups fold', () => {
   if (!has('catToggle')) { check('1.58.5: a group\'s heading folds it (catToggle)', false, 'none'); return; }
   const store = { settings: { minConf: 60 } };
-  const X = load0(['groupHtml', 'catShut', 'catToggle', 'sureHtml'], store, { file: FILE });
+  const X = load0(['groupHtml', 'catShut', 'catToggle'], store, { file: FILE });
   const T = (market, pick, extra = {}) => ({ t: { market, pick, confidence: 70, team: 'game', ...extra } });
   const items = [T('Total Points', 'Over 215.5', { counts: 'score' }), T('1st Half Total', 'Over 108.5', { counts: 'score' }), T('Total Rebounds', 'Over 88.5', { counts: 'rebounds' }), T('Spread', 'BOS -3.5', { team: 'BOS', counts: 'score' })];
   const row = x => `<div class="row" data-fl="${x.t.pick}">${x.t.pick}</div>`;
@@ -36,8 +36,9 @@ part('the groups fold', () => {
   const hp = X.groupHtml([P('A', 'Points'), P('B', 'Points'), P('C', 'Rebounds')], true, 'nba', x => `<div class="row">${x.t.player}</div>`);
   check('props by their stat: "Rebounds" shut on its own, "Points" open', /<div class="catg shut"><div class="cat"[^>]*data-k="p\|p:rebounds"/.test(hp) && /<div class="catg"><div class="cat"[^>]*data-k="p\|p:points"/.test(hp), hp.slice(0, 400));
   check('one group only: no heading, as before', !/data-act="cat"/.test(X.groupHtml([P('A', 'Points')], true, 'nba', x => `<div class="row">${x.t.player}</div>`)));
-  const hr = X.sureHtml('<div class="row">x</div>', 2, true);
-  check('"Rarely miss" folds the same way (its own key), its words as before', /data-k="p\|sure"/.test(hr) && /Rarely miss · 2/.test(plain(hr)) && /seldom lose/.test(hr));
+  // 1.58.5 folded "Rarely miss" the same way (its own key, p|sure). The user, Dec 17 2026: "i think rarely miss section needs to be removed"
+  //   — asked, "In the lists, not legs": 1.69.0 has no such section, its lines are in their own groups (tests/v169b_unit.js).
+  check('1.69.0: no "Rarely miss" section to fold (the user: "i think rarely miss section needs to be removed")', !/(?:function |const )sureHtml\b/.test(SRC) && !/Rarely miss ·/.test(SRC));
   check('a broken store reads as nothing shut', (() => { const Y = load0(['catShut'], { catShut: 'x' }, { file: FILE }); return Y.catShut().size === 1; })() && (() => { const Y = load0(['catShut'], { catShut: null }, { file: FILE }); return Y.catShut().size === 0; })());
 });
 part('the tap and the look', () => {
@@ -83,8 +84,7 @@ part('the review', () => {
   X.setFind(null);
   check('(review) the slide reads where the list starts under the strip (.flipa, drawn in both Team picks views), so the strip growing or going never slides each card', /m\.anchorA = fa \? fa\.getBoundingClientRect\(\)\.top : null/.test(SRC) && /const sh = m\.anchorA != null && fa \? fa\.getBoundingClientRect\(\)\.top - m\.anchorA/.test(SRC) && /\+ scC \+ \(FQ \? '' : '<div class="flipa"><\/div>'\) \+ lbHtml/.test(SRC) && /scalpCallHtml\(\) \+ '<div class="flipa"><\/div>' \+ body/.test(SRC));
   check('(review) the first row under the list\'s heading has no line above it (a rule that matches)', /\.watch\.scalp > \.h \+ \.wrow \{ border-top: 0; \}/.test(SRC) && !/\.wrow:first-of-type/.test(SRC));
-  const Y = load0(['sureHtml'], { settings: { minConf: 60 }, catShut: ['p|sure'] }, { file: FILE }), hr = Y.sureHtml('<div class="row">x</div>', 3, true);
-  check('(review) "Rarely miss" shut: "tap to show" with no dangling "·" (its count is in its words)', /class="ch ch0"/.test(hr) && /\.catg\.shut > \.cat \.ch0::after \{ content: 'tap to show'; \}/.test(SRC), hr.slice(0, 300));
+  // (review, 1.58.5) "Rarely miss" shut read "tap to show" with no dangling "·" — the section is gone in 1.69.0 (the user's wish), so nothing to check.
   check('(review) after the final, "Totals that were not picks" is no amber box — nothing waits', /<div class="watch scalp done"><div class="h">Totals that were not picks/.test(SRC) && /\.watch\.scalp:not\(\.done\) \{ border:/.test(SRC));
   const ch = fs.readFileSync(path.join(__dirname, 'chase.js'), 'utf8');
   check('(review) tests/chase.js counts the cards inside their groups too (its "not shown as a pick" check read none)', /all\('\.body > \.row, \.body \.catb > \.row'\)/.test(ch));

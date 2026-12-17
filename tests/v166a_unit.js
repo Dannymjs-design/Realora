@@ -102,8 +102,11 @@ const frames = list => ({ stats: { differential: { scrubFrames: list.map(([m, a,
   S.view.tab = 'team'; S.view.userTab = true; S.view.lmode = null;
   let h = ''; try { h = txt(S.lbHtml(false)); } catch (e) { h = `threw ${e.message}`; }
   const lifted = /NJD to Win & Over 3\.5 Goals Yes \d+%/.test(h), sureCard = (h.match(/NJD to Win & Over 2\.5 Goals Yes[^%]*/) || [''])[0];
-  T('(guard) NJD 3-0 in the 2nd: the rung read at 93% rarely misses, the 3.5 lifted onto the list as its own card', () => [lifted && /RARELY MISS|rarely miss/i.test(h), h.slice(0, 600)]);
-  T('3. …the card it came from no longer names it: "NJD to Win & Over 2.5 Goals Yes · also Over 4.5 …", never "also Over 3.5" (it said both)', () => [!!sureCard && /· also Over 4\.5/.test(sureCard) && !/also[^%]*Over 3\.5/.test(sureCard), sureCard]);
+  // 1.66.0 (a) lifted the next rung onto the list when the 93% rung went to "Rarely miss", and the card it came from stopped naming it.
+  //   The user, Dec 17 2026: "i think rarely miss section needs to be removed" — asked, "In the lists, not legs": in 1.69.0 the 93% rung
+  //   stays on the list as the ladder's one card (1.65.0 (g)), so nothing is lifted and the card names every other rung.
+  T('(guard) NJD 3-0 in the 2nd: no "Rarely miss" section — the ladder is one card, its 2.5 rung, nothing lifted (1.69.0)', () => [!lifted && !/RARELY MISS|rarely miss/i.test(h) && !!sureCard, h.slice(0, 600)]);
+  T('3. …the ladder\'s card names the other rungs: "NJD to Win & Over 2.5 Goals Yes · also Over 3.5 · Over 4.5" (1.65.0 (g)\'s words, nothing taken out)', () => [!!sureCard && /· also Over 3\.5 · Over 4\.5/.test(sureCard), sureCard]);
 }
 
 // ── 4. the minutes said once; "These 5 minutes" ──

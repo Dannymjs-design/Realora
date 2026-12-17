@@ -123,14 +123,18 @@ const T = 60;
     const m = FXM.moment(FXM.FX.nba(), 0.5); FXM.lend(S, m);
     Object.assign(S.cur, { key: 'nba:7', sport: 'nba', preds: { pre: rec }, data: rec });
     const here = legs.map(l => S.multiLegLive(l, g));
-    check('§4 the game on screen in play: each leg has its chance now', here.length > 0 && here.every(v => v && (v.done || Number.isFinite(v.pct))), here);
+    // (1.69.0: the fixture's box rows carry a display name only — Real's own reader was seen sending such rows (MEM @ TEX's review). They are
+    //  found now, so a 1st-quarter prop at halftime, its quarter over and no box of the quarter's end, is "can't tell" (null) as with
+    //  Real's named rows — before, the rows were never found and the quarter's line was priced from 0 so far: the old expectation's defect)
+    const partOver = l => /1st Quarter|1st Half/i.test(String(l.t.market || ''));
+    check('§4 the game on screen in play: each leg has its chance now (a part over with no box of its end: none)', here.length > 0 && here.every((v, i) => (v ? v.done || Number.isFinite(v.pct) : partOver(legs[i]))) && here.some(Boolean), here);
     const row = l => (l.alt ? { ...l.t, promoted: true } : l.t), cards = legs.map(l => { const st = S.liveOf(row(l), l.isProp, rec); return st && !st.done ? S.lcAdj(Math.round(st.p * 100), 'nba', S.cur.game) : st && st.done; });
-    check('§4 …the cards\' own number (liveOf, the live-chance check)', here.every((v, i) => (v.done ? v.done === cards[i] : v.pct === cards[i])), [here.map(v => v.pct ?? v.done), cards]);
+    check('§4 …the cards\' own number (liveOf, the live-chance check)', here.every((v, i) => (!v ? !cards[i] : v.done ? v.done === cards[i] : v.pct === cards[i])), [here.map(v => v && (v.pct ?? v.done)), cards]);
     // the same game read by the background while another game is on screen
     S.bglSnap.set('nba:7', { at: Date.now(), game: m.game, stats: { playerBoxScores: m.box, gameBoxScore: { periods: m.per, teamBoxScores: m.tb }, stats: { injuries: [] } }, statsAt: Date.now() });
     Object.assign(S.cur, { key: 'nhl:1', sport: 'nhl', game: null, liveBox: null, livePeriods: null, liveTeamBox: null, preds: null, data: null });
     const there = legs.map(l => S.multiLegLive(l, g));
-    check('§4 …another game on screen: the same numbers from the background\'s read of it', there.every((v, i) => v && (v.done ? v.done === here[i].done : v.pct === here[i].pct)), [there.map(v => v && (v.pct ?? v.done)), here.map(v => v.pct ?? v.done)]);
+    check('§4 …another game on screen: the same numbers from the background\'s read of it', there.every((v, i) => (!here[i] ? !v : v && (v.done ? v.done === here[i].done : v.pct === here[i].pct))), [there.map(v => v && (v.pct ?? v.done)), here.map(v => v && (v.pct ?? v.done))]);
     check('§4 …a game not started has none', S.multiLegLive({ ...legs[0], gi: 1 }, g) === null);
     const x = { size: 2, c: 50, legs: [legs[0], { ...S.multiLegs(g[1].rec, 1, T)[0], gi: 1 }] }, cl = S.multiComboLive(x, g);
     check('§4 the combo\'s chance now: its legs\' now (one not started: as read), multiplied', cl && Math.abs(cl.p - (there[0].p ?? 0) * x.legs[1].c / 100) < 1e-9, [cl, there[0], x.legs[1].c]);
