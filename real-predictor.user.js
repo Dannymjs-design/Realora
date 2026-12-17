@@ -33406,7 +33406,7 @@ Answer with the JSON object described by the response format.`;
       // (another tab would take the lease after BG_LEASE, and the game after 10 minutes)
       renew = setInterval(() => { try { if (signal.aborted) return; if (lr) bgLeaseList(true); else bgLeaseTake(key, r.step); bgMark(key, { st: 'reading', why: null, src, group: job.group || null }); } catch { /* the next step renews it */ } }, BG_LEASE_RENEW);
       const res = await readingSteps({ target: { id, sport }, kind: 'pre', game, data, predsThen: { ...loadPreds(ck) }, opts: {}, signal, myKey: key, readAt: Date.now(), atHalf: false, bg: true, label: r.label, ...(r.deep ? { plan } : {}),
-        onStep: s => bgStep(r, s), extra: { auto: src, ...(job.groupStart ? { autoWith: +job.groupStart } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
+        onStep: s => bgStep(r, s), extra: { auto: src, ...(job.groupStart ? { autoWith: +job.groupStart } : {}), ...(lr && job.group ? { autoList: String(job.group).replace(/^multi:/, '') } : {}) }, beforeSave: () => signal.aborted || hasSlot(ck) });
       if (!res) { if (signal.aborted) throw cancelErr(); st = 'skipped'; why = 'read'; return null; } // (a reading of it was saved meanwhile — by the game on screen or another tab: it stands)
       st = 'saved'; out = res.out;
       if (!(out && out.pred && out.pred.picksError)) r1Drop(`${key}|pre`); // (1.63.2 review: let go once saved)
@@ -33514,7 +33514,7 @@ Answer with the JSON object described by the response format.`;
       if (view.pick) { pickWake(); return false; } // (1.33: the picker — its day list once Real answers)
       if (view.multi === MULTI_HOME) { const sig = multiHomeSig(); if (sig === bgSeen) return false; const first = !bgSeen; bgSeen = sig; if (first) return false; bgDraw(true); return true; } // (1.67.0 (a): "Your lists" — its cards' counts, the games being read)
       if (view.multi) { // (1.33: a list — its games read, being read or settled, here or in another tab)
-        const s = multiGet(view.multi), sig = JSON.stringify([view.multi, s ? multiGames(s).map(g => [g.state, g.step, g.rec?.at || 0, g.rec?.settled?.at || 0, g.rec?.graded?.at || 0, g.rec?.news?.at || 0, bglSnap.get(g.key)?.at || 0, cur.key === g.key ? cur.boxAt || 0 : 0]) : null]); // (1.63.2: its late news, and its games' live reads)
+        const s = multiGet(view.multi), sig = JSON.stringify([view.multi, s ? multiGames(s).map(g => [g.state, g.step, g.rec?.at || 0, g.rec?.settled?.at || 0, g.rec?.graded?.at || 0, g.rec?.news?.at || 0, bglSnap.get(g.key)?.at || 0, cur.key === g.key ? cur.boxAt || 0 : 0]) : null, mxAgoSig(view.multi)]); // (1.63.2: its late news, and its games' live reads; 1.67.0 (b) review: its rows' read ages as their words have them)
         if (sig === bgSeen) return false;
         const first = !bgSeen; bgSeen = sig; if (first) return false;
         bgDraw(true); return true;
@@ -36413,8 +36413,17 @@ Answer with the JSON object described by the response format.`;
    * The readings' own numbers only — never a price, odds or "value"; nothing to Claude, the review, the learners or Edge; no request of
    * its own (Real's day lists as the picker always read them). */
   const MB_MORE = 3, MX_MINS = [70, 75, 80], MX_SOON = 3 * 3600e3, MX_WITH = 30 * 60000, MX_UNDO = 10000, MX_REC = 14 * 864e5, MX_AGO = 90000, MX_LOST = 6 * 3600e3;
+  /** (1.67.0 (b) review — G6's "(read 2 min ago)" froze once the reads stopped: the list is drawn again only when bgWatch's word for it
+   *  moves, and the time was never in it) A live row's read age in the steps its words take (0 under MX_AGO, whole minutes, 'h' from an
+   *  hour: a clock time); mxAgoSeen — the list drawn and its live rows' read times —, and its word for bgWatch. */
+  let mxAgoSeen = null;
+  const mxAgoStep = (t, now = Date.now()) => { const a = now - t; if (!(a > MX_AGO)) return 0; const m = Math.round(a / 60000); return m >= 60 ? 'h' : Math.max(1, m); };
+  const mxAgoSig = (id, now = Date.now()) => (mxAgoSeen && mxAgoSeen.id === id ? mxAgoSeen.t.map(t => mxAgoStep(t, now)).join() : '');
   /** The list's own bar: yours, or the higher one chosen on the list (s.min — 70, 75 or 80%) — its best picks' and its combos' legs. */
   const multiBar = s => Math.max(minConf(), MX_MINS.includes(+(s && s.min)) ? +s.min : 0);
+  /** The bar's name in the list's words: "this list's bar" when the list holds one above yours, else "your bar" (1.67.0 (b) review: "Longest at
+   *  your bar", "No prop at your bar (75%)" said the list's 75 as yours while ⚙'s was 60). */
+  const mxBarName = T => (T > minConf() ? "this list's bar" : 'your bar');
   /** The games the list leaves out of its combos (s.cut: game keys) → their indexes in games (their legs stay best picks). */
   const multiCutOf = (s, games) => { const c = new Set(Array.isArray(s && s.cut) ? s.cut : []), out = new Set(); if (c.size) (games || []).forEach((g, gi) => { if (g && c.has(g.key || `${g.sport}:${g.id}`)) out.add(gi); }); return out; };
   const mxChip = (act, on, txt, ex = '') => `<button class="${on ? 'on' : ''}" data-act="${act}"${ex} aria-pressed="${!!on}">${esc(txt)}</button>`;
@@ -36431,14 +36440,17 @@ Answer with the JSON object described by the response format.`;
   /** How a leg stands: 'won' | 'lost' | 'push' | 'void' (settled or decided now), 'open', with its look now (multiLegLive). */
   function mxLegSt(l, games) { const g = games[l.gi]; let v = multiLegDone(g && g.rec, l.ref), lv = null; if (!v) { lv = multiLegLive(l, games); v = lv && lv.done ? lv.done : null; } return { v: v || 'open', lv }; }
   /* — the best picks: by chance or start, a sport, the list's own bar — */
-  /** The best picks as you asked for them (view.mlTop, this tab): one sport or all (before the 3-a-game, 12-in-all cap), by chance as read or by start. */
-  function mxTopOf(singles, games, o = view.mlTop || {}) {
+  /** The best picks' view of this list (view.mlTop, this tab: { id, by, sp }) — 1.67.0 (b) review: one list's, never carried into another
+   *  (a list of one sport had "· NHL only" and no chip to undo it); a sport the list doesn't hold is none. */
+  const mxTopO = (s, games) => { const o = view.mlTop && s && view.mlTop.id === s.id ? view.mlTop : {}; return o.sp && !(games || []).some(g => g && g.sport === o.sp) ? { ...o, sp: '' } : o; };
+  /** The best picks as you asked for them (mxTopO): one sport or all (before the 3-a-game, 12-in-all cap), by chance as read or by start. */
+  function mxTopOf(singles, games, o = {}) {
     let L = multiTop((singles || []).filter(l => !o.sp || (games[l.gi] && games[l.gi].sport === o.sp)));
     if (o.by === 'start') L = L.slice().sort((a, b) => (+games[a.gi].start || Infinity) - (+games[b.gi].start || Infinity) || b.c - a.c);
     return L;
   }
   function mxTopCtl(s, games) {
-    const o = view.mlTop || {}, sps = [...new Set(games.map(g => g.sport))], T0 = minConf();
+    const o = mxTopO(s, games), sps = [...new Set(games.map(g => g.sport))], T0 = minConf();
     const mins = MX_MINS.filter(m => m > T0); if (!mins.length && sps.length < 2) return '';
     const by = mxChip('multiSort', o.by !== 'start', 'By chance', ' data-k="c"') + mxChip('multiSort', o.by === 'start', 'By start', ' data-k="start"');
     const bar = mins.length ? mxDot + mxChip('multiMin', !(+s.min > T0 && mins.includes(+s.min)), `Your bar ${T0}%`, ' data-k="0"') + mins.map(m => mxChip('multiMin', +s.min === m, `${m}%+`, ` data-k="${m}"`)).join('') : '';
@@ -36503,12 +36515,16 @@ Answer with the JSON object described by the response format.`;
       parts.push(`<b>Next</b> — ${esc(nx.g.label)} at ${esc(multiWhen(+nx.g.start))} (in ${esc(m >= 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : `${m} min`)})${n ? ` · ${n} leg${n === 1 ? '' : 's'} on it` : ''}`); }
     return parts.length ? `<div class="small msg">${parts.join(' <span class="dim">·</span> ')}</div>` : '';
   }
+  /** (1.67.0 (b) review) A list's own reading: read for it (auto 'pick', the list named — autoList; one saved before it, made since the list
+   *  was) — never another list's, one read by hand or on screen. → 'own' | 'other' (another list's) | 'before' (made before this list) | 'self'
+   *  (made since, not for a list). */
+  const mxRecOf = (rec, s) => (!rec ? '' : rec.auto === 'pick' && (!s || (rec.autoList ? rec.autoList === s.id : +rec.at >= +s.made)) ? 'own' : rec.auto === 'pick' ? 'other' : s && +rec.at < +s.made ? 'before' : 'self');
   const mxMed = xs => { const a = xs.filter(x => Number.isFinite(x) && x > 0).sort((p, q) => p - q); return a.length ? a[Math.floor(a.length / 2)] : null; };
   /** (F12) What the list's readings cost (each reading's own `cost`, the ones it read — auto 'pick') and how long each took (the background
    *  mark's `ms`); and while it reads, when the rest should be read: its games left × the usual time a game, over how many read at once. */
-  function mxSpendHtml(games, pr, now = Date.now()) {
+  function mxSpendHtml(games, pr, now = Date.now(), s = null) {
     const R = bgReadAll(); let usd = 0, n = 0; const ms = [];
-    for (const g of games) { const b = R[g.key]; if (g.rec && g.rec.auto === 'pick') { n++; usd += +g.rec.cost || 0; } if (b && b.st === 'saved' && +b.ms > 0) ms.push(+b.ms); }
+    for (const g of games) { const b = R[g.key]; if (g.rec && mxRecOf(g.rec, s) === 'own') { n++; usd += +g.rec.cost || 0; } /* (review: the list's own — never a reading another list paid for) */ if (b && b.st === 'saved' && +b.ms > 0) ms.push(+b.ms); }
     const left = games.filter(g => !g.rec && /^(waiting|reading)/.test(g.state || '')).length;
     let eta = '';
     if (pr && left) { const all = Object.values(R).filter(b => b && b.src === 'pick' && b.st === 'saved' && +b.ms > 0).map(b => +b.ms), per = mxMed(ms) || (all.length >= 2 ? mxMed(all) : null) || RT_ORDER.filter(k => k !== 'check').reduce((t, k) => t + rtUsual('std', k), 0);
@@ -36520,7 +36536,7 @@ Answer with the JSON object described by the response format.`;
   /** A game's label: opens the game on Real (realGo — Real's own router, no reload), the head's "‹ 🎯" back; else as text. */
   const mxLbl = g => { let p = null; try { p = realGamePath(g.key); } catch { p = null; } return p ? `<button class="lnk" data-act="multiGo" data-k="${esc(g.key)}" title="Open this game on Real — ‹ 🎯 in the head brings you back to this list" style="font-weight:inherit">${esc(g.label)}</button>` : esc(g.label); };
   function mxRowHtml(g, s, cut) {
-    const b = bgReadAll()[g.key], info = [g.rec && b && b.st === 'saved' && +b.ms > 0 ? `read in ${mmss(+b.ms)}` : '', g.rec && g.rec.auto === 'pick' && +g.rec.cost > 0 ? `its reading $${(+g.rec.cost).toFixed(2)}` : '', g.rec && g.rec.auto !== 'pick' ? 'read before this list' : ''].filter(Boolean);
+    const b = bgReadAll()[g.key], ro = mxRecOf(g.rec, s), info = [g.rec && g.rec.auto && b && b.st === 'saved' && +b.ms > 0 ? `read in ${mmss(+b.ms)}` : '', ro === 'own' && +g.rec.cost > 0 ? `its reading $${(+g.rec.cost).toFixed(2)}` : '', { other: 'read for another list', before: 'read before this list', self: 'read on its own' }[ro] || ''].filter(Boolean); // (1.67.0 (b) review: its own reading's cost only — mxRecOf)
     let p = null; try { p = realGamePath(g.key); } catch { p = null; }
     const acts = [p ? `<button class="lnk" data-act="multiGo" data-k="${esc(g.key)}">↗ Open on Real</button>` : '', g.rec ? `<button class="lnk" data-act="multiCut" data-k="${esc(g.key)}">${cut ? '⊕ Back in the combos' : '⊘ Leave out of the combos'}</button>` : '', (s.games || []).length > 1 ? `<button class="lnk" data-act="multiRm" data-k="${esc(g.key)}">✕ Remove from this list</button>` : ''].filter(Boolean);
     return `<div class="why small">${info.length ? `<span class="dim">${esc(info.join(' · '))}</span> · ` : ''}${acts.join(' · ')}</div>`;
@@ -36528,7 +36544,7 @@ Answer with the JSON object described by the response format.`;
   /* — Copy the list — */
   /** (F7) The list as text: its name, each game's read (its winner row, its projected score) or its state, the best picks, the combos — no odds. */
   function mxCopyTxt(s, games, top, combos, T) {
-    const L = [`${multiName(s)} — ${games.length} games, your bar ${T}% (the readings' own chances, as read before each game; no odds)`, '', 'Games:'];
+    const L = [`${multiName(s)} — ${games.length} games, ${mxBarName(T)} ${T}% (the readings' own chances, as read before each game; no odds)`, '', 'Games:'];
     for (const g of games) {
       const rec = g.rec, W = rec ? winnerShown(rec) : null, pp = rec && rec.pred && rec.pred.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
       const w = !rec ? g.state : W && W.kind === 'row' ? `${ky(W.txt, rec)} ${Math.round(W.c)}%` : W && W.kind === 'flip' ? 'a coin flip' : rec.pred && rec.pred.winner ? `${ky(rec.pred.winner.team, rec)} ${Math.round(+rec.pred.winner.win_probability)}%` : 'read';
@@ -36557,6 +36573,27 @@ Answer with the JSON object described by the response format.`;
     }
     return n;
   }
+  /** (1.67.0 (b) review — the list's alerts came only from a drawing of the list, and nothing draws it while Real's tab is behind another:
+   *  a leg lost while you were away was marked sent, unseen, by the first drawing once you were back) The list's alerts on a turn of their
+   *  own, every 30 s, Real's tab hidden or not, while you are away from it (alertAway): one list a turn whose games began in the last day,
+   *  from what this browser holds — its readings' settled and graded marks, the background's reads; no request, nothing built that the
+   *  list's own drawing wouldn't. On screen the drawing has them (alertSend: what the panel said is never repeated). → alerts sent. */
+  let mxAlN = 0;
+  function mxAlertTick(now = Date.now()) {
+    try {
+      if (setNow('alerts') !== true || typeof GM_notification !== 'function' || !alertAway()) return 0;
+      const L = multiAll().filter(s => { const t0 = multiFirst(s); return !!t0 && t0 <= now && now - multiEnd(s) < 864e5; }); if (!L.length) return 0;
+      const s = L[mxAlN++ % L.length], was = multiLvOn;
+      try {
+        const T = multiBar(s), games = multiGames(s); if (!games.some(g => g.rec)) return 0;
+        multiLvOn = { games, m: new Map() };
+        const had = new Set(multiSims.keys()), B = multiBuilt(s, games, T), top = multiTop(B.singles);
+        if (view.multi !== s.id) for (const k of [...multiSims.keys()]) if (!had.has(k)) multiSims.delete(k); // (the simulations a build made let go — ~5 MB a game: a list not open keeps none, as multiClose has it)
+        return mxAlerts(s, games, mxLegsOf(top, B.combos, games), B.combos, now);
+      } finally { multiLvOn = was; }
+    } catch { return 0; }
+  }
+  setInterval(() => { mxAlertTick(); }, 30000);
   /** (F8) The list read — every game it could read, read: an alert with its best pick (from bgReadOne, as its last game is saved). */
   function mxReadDone(group) {
     try {
@@ -36569,6 +36606,9 @@ Answer with the JSON object described by the response format.`;
     } catch { return false; }
   }
   /* — the head: the list's name (G3), "‹ 🎯" back to the list a game was opened from, Undo a delete (G10) — */
+  /** A game the games index has let go: read by its saved pre-game reading (multiCard's rule) — looked at once in 5 s (the head is drawn often). */
+  const mxHdMemo = new Map();
+  const mxHdRead = g => { const k = `${g.sport}:${g.id}`, m = mxHdMemo.get(k), now = Date.now(); if (m && now - m.at < 5000) return m.v; const v = !!gv(cacheKey(g.sport, g.id) + SLOT_KEYS.pre, null); mxHdMemo.set(k, { at: now, v }); if (mxHdMemo.size > 40) mxHdMemo.delete(mxHdMemo.keys().next().value); return v; };
   /** The head's title over the picker or a list — '' elsewhere. */
   function mxHeadTitle() {
     try {
@@ -36576,11 +36616,18 @@ Answer with the JSON object described by the response format.`;
       if (view.pick) { const s = view.pick.set ? multiGet(view.pick.set) : null; return s ? `Editing ${esc(multiName(s))}` : 'Pick games to read'; }
       if (view.multi === MULTI_HOME) return 'Your lists';
       const s = view.multi ? multiGet(view.multi) : null; if (!s) return '';
-      const ix = glRead()?.g || {}, d = s.games.filter(g => { const e = ix[`${g.sport}:${g.id}`]; return !!(e && e.sl && e.sl.pre); }).length;
+      const ix = glRead()?.g || {}, d = s.games.filter(g => { const e = ix[`${g.sport}:${g.id}`]; return e ? !!(e.sl && e.sl.pre) : mxHdRead(g); }).length; // (1.67.0 (b) review: as the shelf's card counts — a game the index has let go (10 days; a list is kept 14) by its saved reading)
       return `🎯 ${esc(multiName(s))} · ${d}/${s.games.length} read`;
     } catch { return ''; }
   }
   const mxUndoOn = (now = Date.now()) => !!(view.mlUndo && now - view.mlUndo.at < MX_UNDO);
+  /** (1.67.0 (b) review) A list deleted: its readings under way are stopped (multiStop's bgStop) once Undo can no longer bring it back —
+   *  MX_UNDO and Undo's own 2 s grace —, unless it was brought back (or deleted again: that delete's own turn stops it). Tab memory. */
+  const mxDelGone = new Map();
+  function mxDelLater(id, at) {
+    mxDelGone.set(id, at);
+    setTimeout(() => { try { if (mxDelGone.get(id) !== at) return; mxDelGone.delete(id); if (!multiGet(id)) bgStop(multiGroup(id)); } catch { /* its runs end at their next step */ } }, MX_UNDO + 2100);
+  }
   const mxChipSig = () => `${mxUndoOn() ? 'u' : ''}|${view.mlBack && !view.multi && !view.pick ? view.mlBack : ''}`;
   function mxChipsHtml(v) {
     let h = '';
@@ -36625,9 +36672,9 @@ Answer with the JSON object described by the response format.`;
     return `<div class="fc" style="margin:0 0 8px">${ch('all', 'All day')}${ch('soon', 'Next 3 h')}${c ? ch('with', `With ${c.label}`) : ''}${P.again ? ch('again', `Teams of ${P.again.name}`) : ''}${add ? `<button data-act="pickAll" title="Every game shown that can still be read — ${MULTI_MAX} a list at most">＋ Add all ${add}</button>` : ''}</div>`;
   }
   /** (G5) A picked game's note: read already (its winner row), being read now, else the free look — never the free look's number beside a reading. */
-  function mxPickNote(g) {
+  function mxPickNote(g, recs = null) {
     try {
-      const rec = multiRec(loadPreds(cacheKey(g.sport, g.id)));
+      const rec = pickRecOf(g, recs);
       if (rec) { const W = winnerShown(rec), w = rec.pred && rec.pred.winner; return `read · ${W && W.kind === 'row' ? `${ky(W.txt, rec)} ${Math.round(W.c)}%` : W && W.kind === 'flip' ? 'coin flip' : w ? `${ky(w.team, rec)} ${Math.round(+w.win_probability)}%` : 'its reading'}`; }
       if (mxBeingRead(g.key)) return 'being read now';
       return flLine(g) || '';
@@ -36677,10 +36724,12 @@ Answer with the JSON object described by the response format.`;
     // (1.65.0 f: the night's order — in play first, the least time left on top, then due and to come by their start, the finished folded under "N results": multiOrder)
     let ord = null; try { ord = multiOrder(games); } catch { ord = { on: games.map((g, gi) => ({ g, gi })), done: [] }; }
     const resOpen = view.multiRes && view.multiRes.id === view.multi ? !!view.multiRes.open : !ord.on.length; // (folded while a game is on or to come; your tap holds — for its own list: review, a list made in the picker opened with the last one's)
+    const agoT = []; // (1.67.0 (b) review: the live rows' read times — mxAgoSeen)
     const eachRows = [...ord.on, ...(resOpen ? ord.done : [])].map(({ g, gi, nw: nw0, lv: lv0 }) => {
       const p = g.rec && g.rec.pred, W = g.rec ? winnerShown(g.rec) : null, w = p && p.winner, pp = p && p.projected_points, [A, H] = String(g.label).split(/ @ | vs /);
       // (1.63.6) where the game is — live with its score and clock, final with its score and the winner row's ✓ / ✗, due past its start
       let nw = nw0 === undefined ? null : nw0; if (nw0 === undefined) { try { nw = multiNow(g, g.rec); } catch { nw = null; } }
+      if (nw && nw.st === 'live' && +nw.ago > 0) agoT.push(Date.now() - nw.ago); // (review: its read time, for bgWatch — mxAgoSeen)
       const scTxt = x => `${esc(A || '')} ${x[0]}-${x[1]} ${esc(H || '')}`.trim(), agoM = nw && nw.ago > MX_AGO ? Math.round(nw.ago / 60000) : 0, ago = agoM ? ` <span class="dim">(read ${esc(agoM >= 60 ? bgTime(Date.now() - nw.ago) : `${Math.max(1, agoM)} min ago`)})</span>` : ''; // (1.67.0 (b), G6: its age once past 90 s — a 3-minute-old score looked live)
       let otT = ''; if (nw && nw.st === 'live' && g.rec && lv0) { try { const o = multiOnTrack(g, g.rec, lv0); if (o && Array.isArray(nw.sc) && o.sc[0] === nw.sc[0] && o.sc[1] === nw.sc[1]) otT = ` · on track for ${ppTxt(o.a, g.sport)}-${ppTxt(o.h, g.sport)}`; } catch { otT = ''; } } // (1.65.0 f: where it is heading — the row's own score only)
       const when = nw && nw.st === 'live' ? `<b>LIVE</b> · ${scTxt(nw.sc)}${nw.clk ? ` · ${esc(nw.clk)}` : ''}${otT}${ago}` : nw && nw.st === 'final' ? `<b>Final</b> · ${scTxt(nw.sc)}` : nw && nw.st === 'due' ? `due · ${esc(multiWhen(+g.start))}` : nw && nw.st === 'started' ? `<b>LIVE</b> · started ${esc(multiWhen(+g.start))} · its score not read yet` : g.start ? esc(multiWhen(+g.start)) : ''; // (1.67.0 (b), G8: its reading is right there — its score isn't)
@@ -36696,49 +36745,50 @@ Answer with the JSON object described by the response format.`;
       // (1.63.6, a props list watched: three of its games added nothing and nothing said why) a read game with no prop leg says so
       let nop = ''; if (g.rec && kind !== 'team') { try { const pl = [...multiLegs(g.rec, gi, T, 'main', 'props'), ...multiLegs(g.rec, gi, T, 'alt', 'props')];
         if (!pl.length) { const P0 = (p && p.player_props) || [], atB = P0.some(t => Math.max(+t.confidence || 0, t.alt_line ? +t.alt_confidence || 0 : 0) >= T);
-          nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at your bar (${T}%) in its reading` : 'Its props at your bar are no legs here — lines that rarely miss, or players the late news took out'} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
+          nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at ${mxBarName(T)} (${T}%) in its reading` : `Its props at ${mxBarName(T)} are no legs here — lines that rarely miss, or players the late news took out`} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
       const rOpen = view.mlRow === `${s.id}|${g.key}`, cutH = cutG.has(gi) ? ' <span class="dim small">· left out of the combos</span>' : ''; // (1.67.0 (b): the row's own actions behind ⋯)
       return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}${cutH}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>` : ''))(flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')))}${nws}${nop}${rOpen ? mxRowHtml(g, s, cutG.has(gi)) : ''}</div>`; // (1.65.0 h: a game not read yet — the free look's line)
     });
+    mxAgoSeen = { id: s.id, t: agoT };
     const resH = ord.done.length ? `<div class="sec"><button class="lnk" data-act="multiRes" aria-expanded="${resOpen}">${resOpen ? '▾' : '▸'} ${ord.done.length} result${ord.done.length === 1 ? '' : 's'}</button> <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the games over, ✓ / ✗ by each one's winner row</span></div>` : ''; // (1.65.0 f)
     const each = eachRows.slice(0, ord.on.length).join('') + resH + eachRows.slice(ord.on.length).join('');
     const kinds = `<div class="fc" style="margin:2px 0 8px">${[['team', 'Team picks'], ['props', 'Props'], ['both', 'Both']].map(([k, w]) => `<button class="${kind === k ? 'on' : ''}" data-act="multiKind" data-k="${k}" aria-pressed="${kind === k}">${w}</button>`).join('')}</div>`; // (1.63.2: "props dominate Best picks" — the list shows what you choose, team picks first)
     const topOf = multiTop; // (1.67.0 (a): shared with "Your lists")
-    const top = topOf(singles), topV = mxTopOf(singles, games); // (1.67.0 (b): topV — as you asked for them: by chance or start, a sport; the tally and the kept summary count the list's own)
+    const top = topOf(singles), tO = mxTopO(s, games), topV = mxTopOf(singles, games, tO); // (1.67.0 (b): topV — as you asked for them: by chance or start, a sport; the tally and the kept summary count the list's own)
     // (1.67.0 (b)) a size's likeliest three ("Legs" chips); filed by the chance now once a game is on (G9), a decided one as it was read
     const nL = view.mlLegs && view.mlLegs.id === s.id ? +view.mlLegs.n || 0 : 0, shownC = nL ? [...combos.filter(x => x.size === nL), ...((B0.more || {})[nL] || [])] : combos;
     const atBar = x => (multiComboSt(x, games) ? !x.under : mxNowC(x, games) >= T), at = shownC.filter(atBar), under = shownC.filter(x => !atBar(x));
     let bestC = { long: null, safe: null }; try { bestC = mxBest(B0, games, T); } catch { /* none named */ }
     const tagOf = x => (bestC.long && bestC.long.x === x ? `longest at ${T}%+` : bestC.safe && bestC.safe.x === x ? 'safest of 3+ legs' : '');
     const bcTxt = (y, h) => `<b>${h}</b> — ${y.x.size} legs · ${Math.round(y.c)}%${Math.round(y.c) !== Math.round(y.x.c) ? ' now' : ''}${shownC.includes(y.x) ? '' : ` <span class="dim">(${y.x.size} legs chip)</span>`}`;
-    const bestH = bestC.long || bestC.safe ? `<div class="small msg">${bestC.long ? bcTxt(bestC.long, 'Longest at your bar') : ''}${bestC.long && bestC.safe ? ' <span class="dim">·</span> ' : ''}${bestC.safe ? bcTxt(bestC.safe, 'Safest of 3+ legs') : ''}</div>` : ''; // (1.67.0 (b): named — the card wears its badge; one under a size chip says which)
+    const bestH = bestC.long || bestC.safe ? `<div class="small msg">${bestC.long ? bcTxt(bestC.long, `Longest at ${mxBarName(T)}`) : ''}${bestC.long && bestC.safe ? ' <span class="dim">·</span> ' : ''}${bestC.safe ? bcTxt(bestC.safe, 'Safest of 3+ legs') : ''}</div>` : ''; // (1.67.0 (b): named — the card wears its badge; one under a size chip says which)
     const cutH = cutG.size ? `<div class="dim small msg">Left out of the combos: ${[...cutG].map(gi => esc(games[gi].label)).join(', ')} — ⋯ on its row puts it back.</div>` : '';
     const legsU = mxLegsOf(top, combos, games);
     // (1.53 — item 14: "no alt lines by default — an alt section": the safer lines' best picks and combos in a fold of their own)
     const recOf = cs => { const fin = cs.map(x => multiComboSt(x, games)).filter(Boolean); /* (1.65.0 f, review: as the tally at the top counts them — a leg out now lost, every leg in now won) */ return fin.length ? `<div class="dim small msg">These combos so far: ${fin.filter(d => d === 'won').length} won · ${fin.filter(d => d === 'lost').length} lost${fin.filter(d => d === 'reduced' || d === 'void').length ? ` · ${fin.filter(d => d === 'reduced' || d === 'void').length} not whole` : ''} · ${cs.length - fin.length} open</div>` : ''; };
     const altOpen = !!view.multiAlt, AB = altOpen && read.length ? multiBuilt(s, games, T, 'alt') : null;
     const altH = `<div class="sec"><button class="lnk" data-act="multiAlt" aria-expanded="${altOpen}">${altOpen ? '▾' : '▸'} Alt lines</button> <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the safer lines, apart: their best picks and combos across the games</span></div>`
-      + (!AB ? '' : (() => { const t2 = topOf(AB.singles), a2 = AB.combos.filter(x => !x.under), u2 = AB.combos.filter(x => x.under);
-        return `<div class="best"><div class="h">Best alt lines across the games <span>· at your bar (${T}%+), at most 3 a game</span></div>${t2.length ? t2.map((l, i) => multiLegHtml(l, games, i)).join('') : '<div class="dim msg">No alt line at your bar yet.</div>'}</div>`
+      + (!AB ? '' : (() => { const t2 = topOf(AB.singles), a2 = AB.combos.filter(atBar), u2 = AB.combos.filter(x => !atBar(x)); // (1.67.0 (b) review: filed by the chance now once a game is on, as the main lines' — G9)
+        return `<div class="best"><div class="h">Best alt lines across the games <span>· at ${mxBarName(T)} (${T}%+), at most 3 a game</span></div>${t2.length ? t2.map((l, i) => multiLegHtml(l, games, i)).join('') : `<div class="dim msg">No alt line at ${mxBarName(T)} yet.</div>`}</div>`
           + `<div class="sec">Combos of alt lines across the games <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size, 2+ games</span></div>` // (1.63.6: under their own heading, and the ones under your bar under "Under your bar", as the main lines')
           + recOf(AB.combos) // (1.63.6, a props list watched: four alt combos "✗ Lost." and no tally — it counted the main combos only)
-          + (a2.length || u2.length ? `${a2.map(x => multiCardHtml(x, games, AB.combos.indexOf(x), s.id)).join('')}${u2.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}%</span></div>${u2.map(x => multiCardHtml(x, games, AB.combos.indexOf(x), s.id)).join('')}` : ''}` : `<div class="dim msg">No combo of alt lines across these games reaches ${SGP_FLOOR}%.</div>`); })());
+          + (a2.length || u2.length ? `${a2.map(x => multiCardHtml(x, games, AB.combos.indexOf(x), s.id)).join('')}${u2.length ? `<div class="sec">Under ${mxBarName(T)} <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}% — by the chance now once a game is on</span></div>${u2.map(x => multiCardHtml(x, games, AB.combos.indexOf(x), s.id)).join('')}` : ''}` : `<div class="dim msg">No combo of alt lines across these games reaches ${SGP_FLOOR}%.</div>`); })());
     const rec = recOf(combos);
     let tally = ''; try { const t0 = multiTally(top, combos, games); tally = multiTallyHtml(t0); multiSumKeep(s, games, top, combos, t0, T); } catch { tally = ''; } // (1.65.0 f: the night so far, at the top; 1.67.0 (a): kept on the list once its games are all settled)
-    let strips = ''; try { strips = mxNextHtml(ord, games, legsU) + mxNewsHtml(games, kind) + mxSpendHtml(games, pr); mxAlerts(s, games, legsU, combos); } catch { /* the list as before */ } // (1.67.0 (b): under the games — what's on and next, the late news in one strip, what it spent and when the rest is read; the desktop alerts)
+    let strips = ''; try { strips = mxNextHtml(ord, games, legsU) + mxNewsHtml(games, kind) + mxSpendHtml(games, pr, Date.now(), s); mxAlerts(s, games, legsU, combos); } catch { /* the list as before */ } // (1.67.0 (b): under the games — what's on and next, the late news in one strip, what it spent and when the rest is read; the desktop alerts)
     // (1.67.0 (a)) the list's name — yours, else its day and sports —, back to "Your lists", Rename and Pin
     const nameH = view.mren && view.mren.id === s.id
       ? `<div class="fc" style="margin:0 0 6px"><input data-mren value="${esc(view.mren.v || '')}" maxlength="40" placeholder="${esc(multiName({ ...s, name: '' }))}" style="margin:0;padding:3px 8px;flex:1 1 140px;width:auto"><button data-act="multiRenOk">Save</button><button data-act="multiRenNo">Cancel</button></div>`
       : `<div class="fc" style="margin:0 0 6px;align-items:center"><button data-act="multiHome" title="Every list kept — being read, today's, to come and earlier">‹ Your lists</button><b>${s.pin ? '📌 ' : ''}${esc(multiName(s))}</b><button data-act="multiRen" title="Name this list">Rename</button><button class="${s.pin ? 'on' : ''}" data-act="multiPin" aria-pressed="${!!s.pin}" title="${s.pin ? 'Unpin — kept 14 days after its last game, as the others' : 'Pin — kept until you unpin it'}">${s.pin ? 'Unpin' : 'Pin'}</button>${mxToCome(s) ? '<button data-act="multiDup" title="A new list with this one\'s games still to come — add or take out games, then Read them">Duplicate</button>' : '<button data-act="multiAgain" title="Today\'s games of this list\'s teams, in the picker">Teams again</button>'}</div>`; // (1.67.0 (b): Duplicate, or the teams again once its games are over)
     const none = read.length < 2 ? `<div class="dim msg">${read.length ? 'One game is read so far' : 'No game is read yet'} — the combos start once two are.</div>`
-      : !combos.length ? `<div class="dim msg">No combo across these games reaches ${SGP_FLOOR}% from main lines at your bar of ${T}%.</div>` : '';
+      : !combos.length ? `<div class="dim msg">No combo across these games reaches ${SGP_FLOOR}% from main lines at ${mxBarName(T)} of ${T}%.</div>` : '';
     return `<div class="sec">Your games · ${s.games.length} game${s.games.length === 1 ? '' : 's'} · ${esc(sports)}</div>${nameH}${prog}${tally}
       <div class="dim small msg">Each game is read in full; this list shows its main lines — ${kind === 'props' ? 'player props' : kind === 'both' ? 'team picks (who wins, spreads, totals, halves, team numbers) and player props' : 'team picks (who wins, spreads, totals, halves, team numbers)'}; the safer (alt) lines are in their own fold below. The chances are the readings' own, as read before each game; once a game is on, each leg also shows its chance now (not a one-on-one match's — those aren't followed live: a tennis leg is marked once the score settles it, a fight's or a golf leg is settled by the review). No odds, no prices.</div>
       ${kinds}
       ${each}${strips}
-      ${mxTopCtl(s, games)}<div class="best"><div class="h">Best ${esc(KW)} across the games <span>· at ${T > minConf() ? "this list's bar" : 'your bar'} (${T}%+), at most 3 a game${view.mlTop && view.mlTop.sp ? ` · ${esc(MULTI_TAG[view.mlTop.sp] || view.mlTop.sp)} only` : ''}${view.mlTop && view.mlTop.by === 'start' ? ' · by start' : ''}</span></div>${topV.length ? topV.map((l, i) => multiLegHtml(l, games, i)).join('') : `<div class="dim msg">No ${kind === 'props' ? 'prop' : kind === 'both' ? 'main line' : 'team pick'} over ${T > minConf() ? "this list's bar" : 'your bar'} yet.</div>`}</div>
+      ${mxTopCtl(s, games)}<div class="best"><div class="h">Best ${esc(KW)} across the games <span>· at ${mxBarName(T)} (${T}%+), at most 3 a game${tO.sp ? ` · ${esc(MULTI_TAG[tO.sp] || tO.sp)} only` : ''}${tO.by === 'start' ? ' · by start' : ''}</span></div>${topV.length ? topV.map((l, i) => multiLegHtml(l, games, i)).join('') : `<div class="dim msg">No ${kind === 'props' ? 'prop' : kind === 'both' ? 'main line' : 'team pick'} over ${mxBarName(T)} yet.</div>`}</div>
       <div class="sec">Combos across the games <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· ${nL ? `the likeliest ${nL}-leg ones` : 'the likeliest of each size'}, 2+ games${s.one ? ', one leg a game' : ''}</span></div>${mxComboCtl(s, B0, nL)}${rec}${none}${bestH}${cutH}${at.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id, tagOf(x))).join('')}
-      ${under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}% — by the chance now once a game is on</span></div>${under.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id, tagOf(x))).join('')}` : ''}
+      ${under.length ? `<div class="sec">Under ${mxBarName(T)} <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· from ${SGP_FLOOR}% — by the chance now once a game is on</span></div>${under.map(x => multiCardHtml(x, games, combos.indexOf(x), s.id, tagOf(x))).join('')}` : ''}
       ${altH}
       <div class="foot"><button class="btn" data-act="multiDel" title="Forget this list — the readings stay; Undo brings it back for 10 seconds">Delete list</button><span class="sp"></span><button class="btn" data-act="multiCopyAll" title="Every game's read, the best picks and the combos, as text — no odds">${view.multiCopied && view.multiCopied.k === `${s.id}|all` && Date.now() - view.multiCopied.at < 4000 ? 'Copied ✓' : 'Copy the list'}</button><button class="btn" data-act="multiEdit">Edit games</button><button class="btn primary" data-act="multiClose">Done</button></div>`;
   }
@@ -36782,10 +36832,13 @@ Answer with the JSON object described by the response format.`;
   /** The spend a list's games to read would come to: a deep reading's at DEEP_COST (90+ minutes away, ⚙ deep on), a standard one's at a
    *  share of it — an estimate. */
   const pickDeep = () => setNow('deep') !== false && !saverOn(); // (1.64: the saver reads a list's games standard; 1.64.5: and the picker says so — it spoke of deep readings with the saver on)
-  function pickCost(sel) {
+  /** (1.67.0 (b) review) A picked game's pre-game reading — from the drawing's own look (recs: key → reading or null, one load a game a
+   *  drawing: pickCost and each game's note read the same), else loaded. */
+  const pickRecOf = (g, recs = null) => { const k = g.key || `${g.sport}:${g.id}`; return recs && recs.has(k) ? recs.get(k) : multiRec(loadPreds(cacheKey(g.sport, g.id))); };
+  function pickCost(sel, recs = null) {
     const now = Date.now();
     let usd = 0, n = 0, rd = 0;
-    for (const g of sel) { if (multiRec(loadPreds(cacheKey(g.sport, g.id)))) continue; if (mxBeingRead(g.key || `${g.sport}:${g.id}`, now)) { rd++; continue; } n++; usd += multiEst(g, now); } // (1.67.0 (a): multiEst — the number a list game is held at while it is read; (b), G11: one being read now is paid for already — counted apart)
+    for (const g of sel) { if (pickRecOf(g, recs)) continue; if (mxBeingRead(g.key || `${g.sport}:${g.id}`, now)) { rd++; continue; } n++; usd += multiEst(g, now); } // (1.67.0 (a): multiEst — the number a list game is held at while it is read; (b), G11: one being read now is paid for already — counted apart)
     return { n, usd, rd };
   }
   /** Loads a sport's day list for the picker (bgSlate: one GET a sport and day per 20 minutes). */
@@ -36818,9 +36871,10 @@ Answer with the JSON object described by the response format.`;
       return `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${x.start ? esc(bgTime(+x.start)) : ''}</span><b>${esc(slateLabel(x, P.sport))}</b>${st.txt ? `<span class="dim">${esc(st.txt)}</span>` : ''}</span>${btn}</div></div>`;
     }).join('');
     if (sl && sl.part && sl.st === 'ok') list = `<div class="dim msg">Some of the day's games didn't come from Real. <button class="lnk" data-act="pickAgain">Try again</button></div>` + list; // (1.63.2 second review: one of the day's two lists failed — said, with Try again)
-    const cost = pickCost(P.sel), bud = +settings.dailyBudget || 0, left = Math.max(0, bud - spend()), over = cost.n > 0 && cost.usd > left; // (1.63.2: weighed against what is left of today's budget)
+    const recs = new Map(P.sel.map(g => [g.key || `${g.sport}:${g.id}`, multiRec(loadPreds(cacheKey(g.sport, g.id)))])); // (1.67.0 (b) review: each picked game's readings loaded once a drawing — the cost line and its note)
+    const cost = pickCost(P.sel, recs), bud = +settings.dailyBudget || 0, left = Math.max(0, bud - spend()), over = cost.n > 0 && cost.usd > left; // (1.63.2: weighed against what is left of today's budget)
     const addN = sl && sl.st === 'ok' ? Math.min(Math.max(0, MULTI_MAX - P.sel.length), pickShownOf(P, sl).filter(x => !sel.has(`${P.sport}:${x.id}`) && pickGameState(x, P.sport).ok).length) : 0; // (1.67.0 (b): "＋ Add all N")
-    const picked = P.sel.length ? `<div class="best"><div class="h">Picked · ${P.sel.length}<span>· ${cost.n} to read${cost.rd ? ` · ${cost.rd} being read now` : ''}</span></div>${P.sel.slice().sort((a, b) => (+a.start || Infinity) - (+b.start || Infinity) || String(a.label).localeCompare(String(b.label))).map(g => `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${esc(multiWhen(+g.start))}</span><b>${esc(g.label)}</b>${(fl => (fl ? `<span class="dim">${esc(fl)}</span>` : ''))(mxPickNote(g))}</span><button class="lnk" data-act="pickTog" data-k="${esc(g.key)}">Remove</button></div></div>`).join('')}`
+    const picked = P.sel.length ? `<div class="best"><div class="h">Picked · ${P.sel.length}<span>· ${cost.n} to read${cost.rd ? ` · ${cost.rd} being read now` : ''}</span></div>${P.sel.slice().sort((a, b) => (+a.start || Infinity) - (+b.start || Infinity) || String(a.label).localeCompare(String(b.label))).map(g => `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${esc(multiWhen(+g.start))}</span><b>${esc(g.label)}</b>${(fl => (fl ? `<span class="dim">${esc(fl)}</span>` : ''))(mxPickNote(g, recs))}</span><button class="lnk" data-act="pickTog" data-k="${esc(g.key)}">Remove</button></div></div>`).join('')}`
       + `<div class="why dim">${cost.rd ? `${cost.rd} being read now — already paid for. ` : ''}${cost.n ? `About $${cost.usd.toFixed(2)} to read the ${cost.n} not read yet (${pickDeep() ? 'deep readings 90+ minutes before the start, as the budget allows' : saverOn() ? 'standard readings — ⚙ Cost saver' : 'standard readings — deep readings are off in ⚙'}) · spent today $${spend().toFixed(2)} of $${bud.toFixed(2)}, $${left.toFixed(2)} left.` : cost.rd ? 'Nothing more to pay for.' : 'Every game picked is read already — nothing to pay for.'} Up to ${MULTI_PAR} at once, in the background — a few minutes each${pickDeep() ? ', a deep one up to 15' : ''}; fewer at once for a while if Claude asks to slow down.</div>${over ? `<div class="warn small mover">This would go past today's budget: about $${cost.usd.toFixed(2)} to read, $${left.toFixed(2)} left of $${bud.toFixed(2)}. The games read first are the soonest; the rest wait until the budget is raised in ⚙ (they carry on then) or until tomorrow's — if their start hasn't passed. Pick fewer, or raise the budget first.</div>` : ''}</div>` : '';
     return `<div class="sec">Pick games to read</div>
       <div class="dim small msg">Pick games — any sports, up to ${MULTI_MAX}. Each is read in full before it starts, up to ${MULTI_PAR} at once in the background; then the list shows the best picks across them — team picks, player props or both, your choice on the list — and combos of those picks. No odds.</div>
@@ -36840,26 +36894,31 @@ Answer with the JSON object described by the response format.`;
     pickLoad(sp, 0);
   }
   /** (1.67.0 (a)) "Your lists" opened. */
-  function multiHome() { view.multi = MULTI_HOME; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; multiSims.clear(); delete view.multiRes; }
+  function multiHome() { view.mlBack = null; /* (1.67.0 (b) review: "‹ 🎯" is a way back once — a list or the shelf opened lets it go) */ view.multi = MULTI_HOME; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; multiSims.clear(); delete view.multiRes; }
   /** The picker's taps. */
   function pickAct(a, el) {
     const P = view.pick;
     if (a === 'pick') { const home = view.multi === MULTI_HOME; pickOpen(); if (home) view.pick.from = 'home'; render(); return true; } // (1.67.0 (a): ＋ New list — Cancel goes back to "Your lists")
     if (a === 'multiHome') { view.mren = null; multiHome(); render(); return true; }
-    if (a === 'multiChip') { const id = el.dataset.id; if (multiGet(id)) { if (view.multi !== id) { multiSims.clear(); delete view.multiRes; } view.multi = id; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } render(); return true; } // (1.67.0 (a): the head's "🎯 3/6" opens the list being read)
+    if (a === 'multiChip') { const id = el.dataset.id; if (multiGet(id)) { if (view.multi !== id) { multiSims.clear(); delete view.multiRes; } view.mlBack = null; view.multi = id; view.pick = null; view.slip = false; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; settings.open = true; saveSettings(); } render(); return true; } // (1.67.0 (a): the head's "🎯 3/6" opens the list being read)
     if (a === 'multiRen') { const s = multiGet(view.multi); if (s) view.mren = { id: s.id, v: typeof s.name === 'string' ? s.name : '' }; render(); setTimeout(() => { try { const fi = ui && ui.body.querySelector('[data-mren]'); if (fi) fi.focus({ preventScroll: true }); } catch { /* as drawn */ } }, 0); return true; }
     if (a === 'multiRenNo') { view.mren = null; render(); return true; }
     if (a === 'multiRenOk') { const s = multiGet(view.multi), m = view.mren; if (s && m && m.id === s.id) { const n = String(m.v || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (n) s.name = n; else delete s.name; multiPut(s); } view.mren = null; render(); return true; } // (an empty name: the list's own — its day and sports)
     if (a === 'multiPin') { const s = multiGet(view.multi); if (s) { if (s.pin) delete s.pin; else s.pin = Date.now(); multiPut(s); } render(); return true; } // (1.67.0 (a): kept past MULTI_KEEP until unpinned)
-    if (a === 'multiOpen') { if (view.multi !== el.dataset.id) { multiSims.clear(); delete view.multiRes; } /* (1.65.0 f: another list — its results fold as it starts) */ view.multi = el.dataset.id; view.pick = null; render(); return true; }
-    if (a === 'multiClose') { view.multi = null; view.mren = null; multiSims.clear(); multiLvOn = null; mhWant.clear(); render(); return true; } // (1.63: the list's simulations — ~5 MB a game — are let go with it)
+    if (a === 'multiOpen') { if (view.multi !== el.dataset.id) { multiSims.clear(); delete view.multiRes; } /* (1.65.0 f: another list — its results fold as it starts) */ view.mlBack = null; view.multi = el.dataset.id; view.pick = null; render(); return true; }
+    if (a === 'multiClose') { view.multi = null; view.mren = null; view.mlBack = null; multiSims.clear(); multiLvOn = null; mhWant.clear(); render(); return true; } // (1.63: the list's simulations — ~5 MB a game — are let go with it)
     if (a === 'multiEdit') { pickOpen(view.multi); render(); return true; }
     if (a === 'multiStop') { multiStop(view.multi); render(); return true; }
     if (a === 'multiResume') { multiResume(view.multi); render(); return true; }
-    if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; } { const s0 = L.find(x => x.id === id); if (s0) { try { view.mlUndo = { s: JSON.parse(JSON.stringify(s0)), at: Date.now(), name: multiName(s0) }; } catch { view.mlUndo = null; } setTimeout(() => { try { multiChipPatch(); if (view.multi === MULTI_HOME) render(); } catch { /* as drawn */ } }, MX_UNDO + 100); } } multiStop(id); multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = multiAll().length ? MULTI_HOME : null; view.mren = null; render(); return true; } // (1.67.0 (a): back to "Your lists" while any is kept; (b), G10: the list as it was kept for Undo, 10 s, in this tab)
-    if (a === 'multiUndo') { const u = view.mlUndo; view.mlUndo = null; if (u && u.s && u.s.id && !multiGet(u.s.id) && Date.now() - u.at < MX_UNDO + 2000 && multiPut(u.s)) { if (!u.s.stop) multiResume(u.s.id); view.multi = u.s.id; view.pick = null; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; } render(); return true; } // (1.67.0 (b): back as it was — read on unless you had stopped it)
-    if (a === 'multiSort') { view.mlTop = { ...(view.mlTop || {}), by: el.dataset.k === 'start' ? 'start' : 'c' }; render(); return true; } // (1.67.0 (b): Best picks by chance or by start — this tab's view)
-    if (a === 'multiSp') { const k = el.dataset.k || ''; view.mlTop = { ...(view.mlTop || {}), sp: k && SLATE_SPORTS.includes(k) ? k : '' }; render(); return true; }
+    if (a === 'multiDel') { const id = view.multi, L = multiRead(); if (!L) { noteOnce('Could not read your games lists', 'Tampermonkey could not read them — nothing was written over them'); render(); return true; }
+      let kept = false; { const s0 = L.find(x => x.id === id); if (s0) { try { view.mlUndo = { s: JSON.parse(JSON.stringify(s0)), at: Date.now(), name: multiName(s0) }; kept = true; } catch { view.mlUndo = null; } setTimeout(() => { try { multiChipPatch(); if (view.multi === MULTI_HOME) render(); } catch { /* as drawn */ } }, MX_UNDO + 100); } }
+      // (1.67.0 (b) review: a reading of it with Claude is let run while Undo can bring the list back — stopped then it was paid for and read
+      //  again from the start; off the shelf, the list starts no more of its games: multiNext reads the lists kept. Stopped once Undo can't.)
+      if (kept) mxDelLater(id, view.mlUndo.at); else multiStop(id);
+      multiWrite((multiRead() || L).filter(x => x.id !== id)); view.multi = multiAll().length ? MULTI_HOME : null; view.mren = null; render(); return true; } // (1.67.0 (a): back to "Your lists" while any is kept; (b), G10: the list as it was kept for Undo, 10 s, in this tab)
+    if (a === 'multiUndo') { const u = view.mlUndo; view.mlUndo = null; if (u && u.s && u.s.id && !multiGet(u.s.id) && Date.now() - u.at < MX_UNDO + 2000 && multiPut(u.s)) { mxDelGone.delete(u.s.id); if (!u.s.stop) multiResume(u.s.id); view.multi = u.s.id; view.pick = null; view.open = true; view.diag = false; view.record = false; if (keyAny()) view.settings = false; } render(); return true; } // (1.67.0 (b): back as it was — read on unless you had stopped it; review: its readings under way never stopped)
+    if (a === 'multiSort') { const o0 = view.mlTop && view.mlTop.id === view.multi ? view.mlTop : {}; view.mlTop = { ...o0, id: view.multi, by: el.dataset.k === 'start' ? 'start' : 'c' }; render(); return true; } // (1.67.0 (b): Best picks by chance or by start — this tab's view, of this list: review — mxTopO)
+    if (a === 'multiSp') { const k = el.dataset.k || '', o0 = view.mlTop && view.mlTop.id === view.multi ? view.mlTop : {}; view.mlTop = { ...o0, id: view.multi, sp: k && SLATE_SPORTS.includes(k) ? k : '' }; render(); return true; }
     if (a === 'multiMin') { const s = multiGet(view.multi), m = +el.dataset.k; if (s) { if (MX_MINS.includes(m)) s.min = m; else delete s.min; delete s.sum; multiPut(s); } render(); return true; } // (the list's own bar: kept on the list; its summary is made again at it)
     if (a === 'multiLegs') { const n = +el.dataset.k || 0; view.mlLegs = n ? { id: view.multi, n } : null; render(); return true; }
     if (a === 'multiOne') { const s = multiGet(view.multi); if (s) { if (s.one) delete s.one; else s.one = 1; delete s.sum; multiPut(s); } render(); return true; } // (one leg a game: no same-game pairs in the combos — the simulations kept for when it is off again)
@@ -36875,7 +36934,8 @@ Answer with the JSON object described by the response format.`;
     if (a === 'multiKind') { const s = multiGet(view.multi), k = el.dataset.k; if (s && /^(team|props|both)$/.test(k || '') && multiKind(s) !== k) { s.kind = k; multiPut(s); } render(); return true; } // (1.63.2: team picks / props / both — kept on the list)
     if (a === 'multiCopy') {
       const s = multiGet(view.multi); if (!s) return true;
-      const games = multiGames(s), T = multiBar(s), B = multiBuilt(s, games, T, el.dataset.lm === 'alt' ? 'alt' : 'main'), x = [...B.combos, ...Object.values(B.more || {}).flat()].find(c => multiSig(c, games) === el.dataset.k); // (1.67.0 (b): at the list's bar, a size's next likeliest too) if (!x) { render(); return true; } // (1.33 review: the combo tapped, or nothing — the list is drawn again)
+      const games = multiGames(s), T = multiBar(s), B = multiBuilt(s, games, T, el.dataset.lm === 'alt' ? 'alt' : 'main'), x = [...B.combos, ...Object.values(B.more || {}).flat()].find(c => multiSig(c, games) === el.dataset.k); // (1.67.0 (b): at the list's bar, a size's next likeliest too)
+      if (!x) { render(); return true; } // (1.33 review: the combo tapped, or nothing — the list is drawn again; 1.67.0 (b) review: code again — the line above had taken it into its comment)
       copyTxt(multiCopyTxt(x, games), () => { view.multiCopied = { k: `${s.id}|${el.dataset.k}`, at: Date.now() }; render(); setTimeout(() => render(), 4100); });
       return true;
     }
@@ -36902,6 +36962,8 @@ Answer with the JSON object described by the response format.`;
     if (a === 'pickRead') {
       if (P.sel.length < 2) return true;
       const old = P.set ? multiGet(P.set) : null, s = { ...(old || {}), id: old ? old.id : `m${Date.now().toString(36)}`, made: old ? old.made : Date.now(), games: P.sel.map(g => ({ key: g.key, sport: g.sport, id: g.id, label: g.label, start: g.start })) };
+      if (old && (old.games || []).map(g => g.key || `${g.sport}:${g.id}`).join() !== s.games.map(g => g.key).join()) { // (1.67.0 (b) review: games changed — the kept summary's marks are by the old games' places: made again once all are settled; the games left out, only those still listed)
+        delete s.sum; if (Array.isArray(s.cut)) { const ks = new Set(s.games.map(g => g.key)); s.cut = s.cut.filter(k => ks.has(k)); if (!s.cut.length) delete s.cut; } }
       if (!multiPut(s)) { noteOnce('Could not save your games list', 'Tampermonkey refused the write'); return true; }
       if (!P.set) pickDraftPut(P.offer ? P.offer.sel.filter(g => !s.games.some(x => x.key === g.key)) : null); // (1.67.0 (a): the draft read — or the games of the offer you didn't take, kept)
       view.pick = null; view.multi = s.id;
