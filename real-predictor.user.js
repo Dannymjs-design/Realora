@@ -2254,6 +2254,10 @@
     const t = ` ${normName(text)} `, hit = s => (nm?.[s] || []).some(n => { const w = normName(n); if (!w) return false; const last = w.split(' ').pop(); return t.includes(` ${w} `) || (last.length >= 3 && t.includes(` ${last} `)); });
     const a = hit('a'), h = hit('h'); return a && !h ? 'a' : h && !a ? 'h' : null;
   }
+  /** (review of 1.67.0 (j)) The fighter a pick's or a read's own `team` names — its key as in the briefing (the game on screen's keys) or his
+   *  name —, or null for 'game' / '' / a key that is neither's. */
+  const ufTeamSide = (team, nm) => { const t = String(team || '').trim(); if (!t || /^(game|both|either|none)$/i.test(t)) return null; const s = ufSide(t, nm); if (s) return s;
+    const g = cur.sport === 'ufc' ? cur.game : null, k = t.toUpperCase(), a = String(g?.awayTeam?.key || '').toUpperCase(), h = String(g?.homeTeam?.key || '').toUpperCase(); return a && k === a && k !== h ? 'a' : h && k === h && k !== a ? 'h' : null; };
   /** The script's chance the fight lasts past L rounds (a constant finish chance a round, as GAME FLOW's: (1 − h)^L), or null past the distance. */
   const ufOver = (U, L) => (U && Number.isFinite(+U.h) && L > 0 && L < (U.R || 3) ? Math.pow(1 - U.h, L) : null);
   const ufPct = v => `${Math.round(100 * v)}%`;
@@ -2271,27 +2275,33 @@
     if (!p || !U) return out;
     const add = (key, what, rd, sc) => { if (seen.has(key) || !Number.isFinite(rd) || !Number.isFinite(sc)) return; seen.add(key); out.push({ what, rd: Math.max(0, Math.min(100, rd)), sc: 100 * sc }); };
     const NO = /^(no|not)\b|\bwon'?t\b|\bdoesn'?t\b|\bnot\b/;
-    const one = (text, yes) => {
-      const t = readText(text), side = ufSide(text, nm), ov = /\b(over|under)\s*([0-9]+(?:\.5)?)\s*(?:total\s*)?rounds?\b/.exec(t) || (/\brounds?\b/.test(t) ? /\b(over|under)\s*([0-9]+(?:\.5)?)\b/.exec(t) : null);
+    const one = (text, yes, team) => {
+      const t = readText(text), side = ufSide(text, nm) || ufTeamSide(team, nm), ov = /\b(over|under)\s*([0-9]+(?:\.5)?)\s*(?:total\s*)?rounds?\b/.exec(t) || (/\brounds?\b/.test(t) ? /\b(over|under)\s*([0-9]+(?:\.5)?)\b/.exec(t) : null);
+      // (review of 1.67.0 (j): round 1 first — "a stoppage in round 1" is the round-1 finish, never a finish in the whole fight; a fighter's own
+      // round-1 finish has no script number here, so it is left out)
+      if (/\b(round 1|1st round|first round)\b/.test(t)) { if (!side && /finish|end|ko|stoppage|submission/.test(t)) add('r1', 'a finish in round 1', yes, U.h); return; }
       if (/inside (?:the )?distance|by (?:finish|stoppage)|\bstoppage\b/.test(t)) { if (side) add('in' + side, `${ufShort(nm, side)} inside the distance`, yes, side === 'a' ? U.inA : U.inB); else add('fin', 'a finish (either fighter)', yes, 1 - U.pD); return; }
       if (UFC_DISTANCE.test(t)) { add('dist', 'goes the distance', yes, U.pD); return; }
       if (ov) { const L = +ov[2], o = ufOver(U, L); if (o != null) add('ov' + L, `over ${L} rounds`, ov[1] === 'over' ? yes : 100 - yes, o); return; }
-      if (/\b(round 1|1st round|first round)\b/.test(t) && /finish|end|ko|stoppage|submission/.test(t) && !side) add('r1', 'a finish in round 1', yes, U.h);
     };
-    for (const x of p.market_reads || []) { const v = +x?.probability; if (x && Number.isFinite(v)) one(String(x.market || ''), v); }
-    for (const t of p.team_picks || []) { const c = +t?.confidence, pk = String(t?.pick || ''); if (!t || !Number.isFinite(c)) continue; const q = `${t.market || ''} ${pk}`; one(q, NO.test(readText(pk)) ? 100 - c : c); }
+    for (const x of p.market_reads || []) { const v = +x?.probability; if (x && Number.isFinite(v)) one(String(x.market || ''), v, x.team); }
+    for (const t of p.team_picks || []) { const c = +t?.confidence, pk = String(t?.pick || ''); if (!t || !Number.isFinite(c)) continue; const q = `${t.market || ''} ${pk}`; one(q, NO.test(readText(pk)) ? 100 - c : c, t.team); }
     return out;
   }
   /** The fight on screen in play → { r (the round), R, left (minutes left in it, Real's round clock counts down; null unknown), brk (between
-   *  rounds), fin (a finish before this round ends, at the script's rate a round), dist (the fight goes the distance from here) } or null. */
+   *  rounds), done (the last round over: the cards to come), fin (a finish before this round ends, at the script's rate a round), dist (the
+   *  fight goes the distance from here) } or null. */
   function ufNow(g, U) {
     if (!g || !U || !isLive(g) || playedOut(g)) return null;
-    const R = U.R || 3, pn = String(g.periodName || ''), m = /\b(?:round|rd)\s*(\d)\b|^R(\d)\b/i.exec(pn) || /\bR(\d)\b/.exec(String(g.context || '').split('\n')[0]);
-    const r = m ? +(m[1] || m[2]) : (+g.period >= 1 && +g.period <= R ? +g.period : null);
+    // (review of 1.67.0 (j): "3rd Round" read too; Real's period stays 1 whatever the round — REAL-DATA.md —, so a 1 there says nothing and
+    // only a period past 1 is read: a round is never guessed)
+    const R = U.R || 3, pn = String(g.periodName || ''), m = /\b(?:round|rd)\s*(\d)\b|^R(\d)\b|\b(\d)(?:st|nd|rd|th)\s+round\b/i.exec(pn) || /\bR(\d)\b/.exec(String(g.context || '').split('\n')[0]);
+    const r = m ? +(m[1] || m[2] || m[3]) : (+g.period > 1 && +g.period <= R ? +g.period : null);
     if (!r || r > R) return null;
     const mm = g.timeRemainingMinutes, ss = g.timeRemainingSeconds, left = mm != null && Number.isFinite(+mm) && +mm <= 5 ? Math.max(0, Math.min(5, +mm + (Number.isFinite(+ss) ? +ss : 0) / 60)) : null;
     const brk = /\b(end|break|between)\b/i.test(pn) || left === 0, q = 1 - (+U.h || 0);
-    if (brk) return { r, R, left: 0, brk: true, fin: null, dist: r >= R ? null : Math.pow(q, R - r), next: r + 1 };
+    if (brk && r >= R) return { r, R, left: 0, brk: true, done: true, fin: null, dist: null }; // (review of 1.67.0 (j): the last round's 0:00 is the fight's time run out — the judges' cards to come, no round after it)
+    if (brk) return { r, R, left: 0, brk: true, fin: null, dist: Math.pow(q, R - r), next: r + 1 };
     if (left == null) return { r, R, left: null, brk: false, fin: null, dist: null };
     return { r, R, left, brk: false, fin: 1 - Math.pow(q, left / 5), dist: Math.pow(q, left / 5 + (R - r)) };
   }
@@ -2312,15 +2322,18 @@
   /** How a reading's team pick ended by Real's result → 'won' | 'lost' | 'push' | null (a question the result doesn't settle). Display only. */
   function ufJudge(t, E, nm) {
     if (!t || !E || E.nc) return null;
-    const pk = String((t.promoted ? t.alt_pick : t.pick) || ''), q = `${t.market || ''} ${pk}`, txt = readText(q), side = ufSide(pk, nm) || ufSide(String(t.market || ''), nm), no = /^(no|not)\b/.test(readText(pk));
+    const pk = String((t.promoted ? t.alt_pick : t.pick) || ''), q = `${t.market || ''} ${pk}`, txt = readText(q), side = ufSide(pk, nm) || ufSide(String(t.market || ''), nm) || ufTeamSide(t.team, nm), no = /^(no|not)\b/.test(readText(pk)); // (review of 1.67.0 (j): the pick's own `team` when its words name no fighter)
     const yn = ok => (ok == null ? null : (ok !== no) ? 'won' : 'lost');
     const ov = /\b(over|under)\s*([0-9]+(?:\.5)?)\s*(?:total\s*)?rounds?\b/.exec(txt) || (/\brounds?\b/.test(txt) ? /\b(over|under)\s*([0-9]+(?:\.5)?)\b/.exec(txt) : null);
-    if (ov) { const L = +ov[2]; if (!(E.min > 0) || E.min === 5 * L) return E.min === 5 * L ? 'push' : null; return (E.min > 5 * L) === (ov[1] === 'over') ? 'won' : 'lost'; }
+    if (ov) { const L = +ov[2]; if (E.fin && !E.at && E.round && L > E.round - 1 && L < E.round) return null; // (review of 1.67.0 (j): a finish Real gives no time is put at its round's middle — a line inside that round isn't settled by the round alone)
+      if (!(E.min > 0) || E.min === 5 * L) return E.min === 5 * L ? 'push' : null; return (E.min > 5 * L) === (ov[1] === 'over') ? 'won' : 'lost'; }
     const meth = /\b(ko|tko|ko\/tko|knock ?out)\b/.test(txt) ? 'KO' : /\bsub(mission)?\b/.test(txt) ? 'SUB' : /\b(decision|points|ud|sd|md|judges)\b/.test(txt) && !UFC_DISTANCE.test(txt) ? 'DEC' : null;
     const rd = /\bround ([1-5])\b|\b([1-5])(?:st|nd|rd|th) round\b|\br([1-5])\b/.exec(txt), R0 = rd ? +(rd[1] || rd[2] || rd[3]) : null;
+    const byMR = () => { if (!E.side && side) return null; const okM = !meth || (meth === 'DEC' ? E.method === 'DEC' : E.method === meth || (meth === 'KO' && E.method === 'FIN' && /ko|punch|kick|knee|elbow|strike/i.test(E.detail))); const okR = !R0 || (E.fin && E.round === R0); return yn(okM && okR && (!side || E.side === side)); };
+    if (R0 && !UFC_DISTANCE.test(txt)) return byMR(); // (review of 1.67.0 (j): "a stoppage in round 1" is round 1's — never any finish in the fight)
     if (/inside (?:the )?distance|by (?:finish|stoppage)|\bstoppage\b/.test(txt)) return yn(E.fin && (!side || E.side === side));
     if (UFC_DISTANCE.test(txt)) return yn(!E.fin);
-    if (meth || R0) { if (!E.side && side) return null; const okM = !meth || (meth === 'DEC' ? E.method === 'DEC' : E.method === meth || (meth === 'KO' && E.method === 'FIN' && /ko|punch|kick|knee|elbow|strike/i.test(E.detail))); const okR = !R0 || (E.fin && E.round === R0); return yn(okM && okR && (!side || E.side === side)); }
+    if (meth) return byMR();
     // who wins only: a fighter's own count (strikes, takedowns… "Over 45.5") is never his win — the review grades those
     if (side && !/\b(over|under)\b|\d/.test(readText(pk)) && !/\b(strikes?|takedowns?|knockdowns?|significant|landed|attempts?|control|submission attempts?)\b/.test(txt)
       && (ufSide(pk, nm) || /\b(win|winner|wins|moneyline|to beat|ml)\b/.test(txt))) return E.side ? yn(E.side === side) : 'push';
@@ -2343,8 +2356,12 @@
       if (!U && !E) return '';
       if (E) rows.push(`<b>How it ended</b> — ${esc(ufEndTxt(E, nm))}`);
       const N = !E && U ? ufNow(g, U) : null;
-      if (N) rows.push(N.brk ? `<b>Between rounds ${N.r} and ${N.next}</b>${N.dist != null ? ` — at the script's finish rate a round, the fight goes the distance from here ~${ufPct(N.dist)}` : ''}`
-        : `<b>Round ${N.r} of ${N.R}</b>${N.left != null ? ` · ${ufClock(N.left)} left in it` : ''}${N.fin != null ? ` — at the script's finish rate a round: a finish before this round ends ~${ufPct(N.fin)}, the fight goes the distance from here ~${ufPct(N.dist)}` : ''}`);
+      // (review of 1.67.0 (j): the round's clock and its two chances are drawn with the panel, never with a clock of their own — said as at Real's
+      // read, with its time; the last round's 0:00 is the cards to come, never a round after it)
+      const readT = cur.gameAt ? new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '';
+      if (N) rows.push(N.done ? `<b>Round ${N.r} of ${N.R} is over</b> — the judges' cards to come`
+        : N.brk ? `<b>Between rounds ${N.r} and ${N.next}</b>${N.dist != null ? ` — at the script's finish rate a round, the fight goes the distance from here ~${ufPct(N.dist)}` : ''}`
+          : `<b>Round ${N.r} of ${N.R}</b>${N.left != null ? ` · ${ufClock(N.left)} left in it` : ''}${N.fin != null ? ` — at the script's finish rate a round: a finish before this round ends ~${ufPct(N.fin)}, the fight goes the distance from here ~${ufPct(N.dist)}` : ''}${N.left != null ? ` <span class="dim">(at Real's read${readT ? `, ${esc(readT)}` : ''} — it moves with each read, not with the clock)</span>` : ''}`);
       if (U) {
         const ovs = [1.5, 2.5, 3.5, 4.5].filter(L => L < U.R).map(L => `over ${L} rounds ~${ufPct(ufOver(U, L))}`);
         rows.push(`${N || E ? 'Before it began: ' : ''}goes the distance ~${ufPct(U.pD)} · ${esc(ufShort(nm, 'a'))} inside it ~${ufPct(U.inA)} · ${esc(ufShort(nm, 'h'))} inside it ~${ufPct(U.inB)} · a finish in any one round ~${ufPct(U.h)}${ovs.length ? ` · ${ovs.join(' · ')}` : ''} · expected ~${(+U.T).toFixed(1)} of ${5 * U.R} min${U.rf ? '' : ` (${U.R} rounds assumed — Real's card doesn't say)`}`);
@@ -2440,17 +2457,42 @@
   const gfThru = b => { const v = String(b?.thru ?? statMap(b?.statValues || []).thru ?? '').trim(); if (/^F/i.test(v)) return 18; const m = /^(\d{1,2})\*?$/.exec(v); return m ? Math.min(18, +m[1]) : 0; };
   /** Real's leaderboard rows → [{ b, pos (golfFinish), par, thru, rnd, rs (rounds 55–90) }], only rows with a place or a score to par. */
   const gfRowsOf = box => (Array.isArray(box) ? box : []).filter(b => b && (b.player || b.playerId != null)).map(b => ({ b, pos: golfFinish(b), par: golfPar(b), thru: gfThru(b), rnd: +b.currentRound || null, rs: (Array.isArray(b.roundScores) ? b.roundScores : []).map(Number).filter(v => v >= 55 && v <= 90) })).filter(x => x.pos || x.par != null);
-  /** The round being played: the most common `currentRound` among the rows (a tie: the later), else the game's period. */
-  const gfRoundOf = (rows, g) => { const c = {}; for (const x of rows || []) if (x.rnd >= 1 && x.rnd <= GF_ROUNDS) c[x.rnd] = (c[x.rnd] || 0) + 1; const k = Object.keys(c).map(Number).sort((a, b) => c[b] - c[a] || b - a)[0]; return k || (+g?.period >= 1 && +g.period <= GF_ROUNDS ? +g.period : null); };
   /** Still in it: not a missed cut or a withdrawal, a score to par. */
   const gfIn = x => x.par != null && !(x.pos && !x.pos.made);
+  /** The round being played: the latest `currentRound` a quarter or more of the golfers still in it (gfIn) have reached — never those out,
+   *  whom Real leaves at round 2 (review of 1.67.0 (j): 85 missed cuts outnumbered the 71 playing round 3, and round 3 read as round 2) —,
+   *  else the most common among every row (a tie: the later), else the game's period. */
+  const gfRoundOf = (rows, g) => {
+    const cnt = list => { const c = {}; for (const x of list) if (x.rnd >= 1 && x.rnd <= GF_ROUNDS) c[x.rnd] = (c[x.rnd] || 0) + 1; return c; };
+    const ca = cnt((rows || []).filter(gfIn)), na = Object.values(ca).reduce((a, v) => a + v, 0);
+    if (na) return Math.max(...Object.keys(ca).map(Number).filter(k => ca[k] >= 0.25 * na));
+    const c = cnt(rows || []), k = Object.keys(c).map(Number).sort((a, b) => c[b] - c[a] || b - a)[0]; return k || (+g?.period >= 1 && +g.period <= GF_ROUNDS ? +g.period : null);
+  };
+  /** (review of 1.67.0 (j)) What the cards work out from one leaderboard, kept with its rows — every golf card on a draw read the whole board
+   *  again (its rows, the places sorted, the field's rounds, the par, the cut): once a box now. */
+  const gfMemo = new WeakMap();
+  const gfMemoOf = rows => { if (!rows || typeof rows !== 'object') return {}; let m = gfMemo.get(rows); if (!m) { m = {}; gfMemo.set(rows, m); } return m; };
+  /** The scores to par of those still in it, best first. */
+  const gfPars = rows => { const m = gfMemoOf(rows); return m.s || (m.s = (rows || []).filter(gfIn).map(x => x.par).sort((a, b) => a - b)); };
   /** The score to par at the nth place now (ties share it), or null with fewer rows. */
-  const gfAt = (rows, n) => { const s = (rows || []).filter(gfIn).map(x => x.par).sort((a, b) => a - b); return s.length >= n ? s[n - 1] : null; };
-  /** The cut: { done: true, line, n } once Real marks the missed cuts (the worst score that made it), { done: false, line, n, N } — projected,
-   *  top GF_CUT_N and ties — while rounds 1–2 are played with a full field (70+ scores), else null. */
+  const gfAt = (rows, n) => { const s = gfPars(rows); return s.length >= n ? s[n - 1] : null; };
+  /** The cut: { done: true, line, miss, n } once Real marks the missed cuts — line the worst 36-hole score that made it (null when one of them
+   *  can't be read), miss the best that missed —, { done: false, line, n, N } — projected, top GF_CUT_N and ties — while rounds 1–2 are
+   *  played with a full field (70+ scores), else null. */
   function gfCut(rows, rnd) {
+    const m = gfMemoOf(rows), ck = `cut${rnd}`; if (ck in m) return m[ck];
+    return (m[ck] = gfCut0(rows, rnd));
+  }
+  function gfCut0(rows, rnd) {
     const miss = (rows || []).filter(x => x.pos && !x.pos.made && x.pos.txt === 'MC'), made = (rows || []).filter(x => x.pos && x.pos.made && x.par != null);
-    if (miss.length >= 5 && made.length >= GF_MIN) return { done: true, line: Math.max(...made.map(x => x.par)), n: made.length };
+    if (miss.length >= 5 && made.length >= GF_MIN) {
+      // (review of 1.67.0 (j): the 36-hole score of each golfer who made it — his score now only while it still is that (round 2 done, round 3 not
+      // begun), else his first two rounds against par; round 3's scores had moved the "cut" with them. One not read: no line, the best that missed)
+      const par = gfParOf(rows), s36 = x => ((x.rnd === 2 && x.thru === 18) || (x.rnd === 3 && x.thru === 0) ? x.par
+        : par != null && x.rs.length >= 2 && (x.rnd == null || x.rnd > 2 || x.thru === 18) ? x.rs[0] + x.rs[1] - 2 * par : null);
+      const v = made.map(s36), pm = miss.map(x => x.par).filter(Number.isFinite);
+      return { done: true, line: v.every(Number.isFinite) ? Math.max(...v) : null, miss: pm.length ? Math.min(...pm) : null, n: made.length };
+    }
     if (!(rnd >= 1 && rnd <= 2)) return null;
     const act = (rows || []).filter(gfIn); if (act.length < 70) return null;
     const line = gfAt(act, GF_CUT_N); return line == null ? null : { done: false, line, n: act.filter(x => x.par <= line).length, N: GF_CUT_N };
@@ -2458,6 +2500,10 @@
   /** The course's par from Real's own numbers: each golfer with whole rounds on the board, (his rounds − his score to par) ÷ rounds — the most
    *  common whole number from 68 to 73 that 3+ golfers and 60%+ of them give; else null. */
   function gfParOf(rows) {
+    const mm = gfMemoOf(rows); if ('par' in mm) return mm.par;
+    return (mm.par = gfParOf0(rows));
+  }
+  function gfParOf0(rows) {
     const c = {}; let n = 0;
     for (const x of rows || []) { if (x.par == null || !x.rnd) continue; const k = x.thru === 18 ? x.rnd : x.thru === 0 ? x.rnd - 1 : 0; if (k < 1 || x.rs.length < k) continue; const p = (x.rs.slice(0, k).reduce((a, v) => a + v, 0) - x.par) / k; if (Math.abs(p - Math.round(p)) > 0.01 || p < 68 || p > 73) continue; c[Math.round(p)] = (c[Math.round(p)] || 0) + 1; n++; }
     const best = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return best && best[1] >= 3 && best[1] >= 0.6 * n ? +best[0] : null;
@@ -2465,6 +2511,9 @@
   /** The field's scoring by round: [{ k, n (whole rounds counted), avg, lo, hi, under (share under par, with par), live (still being played) }]
    *  — a round counts a golfer once he has finished it (a later round begun, or thru 18); GF_MIN rounds at least. → { par, list }. */
   function gfRounds(rows) {
+    const mm = gfMemoOf(rows); return mm.rs || (mm.rs = gfRounds0(rows));
+  }
+  function gfRounds0(rows) {
     const par = gfParOf(rows), list = [];
     for (let k = 1; k <= GF_ROUNDS; k++) {
       const v = (rows || []).filter(x => x.rnd && (x.rnd > k || (x.rnd === k && x.thru === 18)) && x.rs.length >= k).map(x => x.rs[k - 1]);
@@ -2474,35 +2523,50 @@
     }
     return { par, list };
   }
+  /** (review of 1.67.0 (j)) A cut whose 36-hole line can't be read: the best score that missed it, in words ('' with none). */
+  const gfMissTxt = C => (C && C.miss != null ? `the best score that missed it was ${gfPar(C.miss)}` : '');
   /** One round's field in words: "round 2: 70.12 a round over 88 finished (−0.88 to par 71) · low 64 · 41% under par". */
   const gfRoundTxt = (x, par) => `round ${x.k}${x.live ? ' so far' : ''}: ${x.avg.toFixed(2)} a round over ${x.n} ${x.live ? 'finished' : 'rounds'}${par != null ? ` (${x.avg - par >= 0 ? '+' : '−'}${Math.abs(x.avg - par).toFixed(2)} to par ${par})` : ''} · low ${x.lo}, high ${x.hi}${x.under != null ? ` · ${Math.round(100 * x.under)}% under par` : ''}`;
   /** Holes a golfer has left (four rounds; none after a missed cut). */
   const gfLeft = x => (x.pos && !x.pos.made ? 0 : x.rnd ? Math.max(0, (Math.max(GF_ROUNDS, x.rnd) - x.rnd) * 18 + (18 - x.thru)) : null);
   /** A golfer's row on the board by name (findBox's rules, his twin's tag too). */
-  const gfFind = (rows, name) => { const b = findBox((rows || []).map(x => x.b), name); return b ? rows.find(x => x.b === b) || null : null; };
+  const gfFind = (rows, name) => { const m = gfMemoOf(rows), F = m.find || (m.find = new Map()), k = String(name ?? ''); if (F.has(k)) return F.get(k); // (review of 1.67.0 (j): once a name a board)
+    const b = findBox(m.bs || (m.bs = (rows || []).map(x => x.b)), name), x = b ? rows.find(y => y.b === b) || null : null; F.set(k, x); return x; };
   /** Which golfer on the board a bit of text names: his last name (3+ letters) as a word, and where two share it his first name or initial. */
   function gfWho(text, rows) {
+    const m = gfMemoOf(rows), W = m.who || (m.who = new Map()), k = String(text ?? ''); if (W.has(k)) return W.get(k); // (review of 1.67.0 (j): once a card's words a board)
+    const x = gfWho0(text, rows); W.set(k, x); return x;
+  }
+  function gfWho0(text, rows) {
     const t = ` ${normName(text)} `, c = (rows || []).filter(x => { const ln = normName(x.b.player?.lastName || ''); return ln.length >= 3 && t.includes(` ${ln} `); });
     if (c.length <= 1) return c[0] || null;
     const f = c.filter(x => { const fn = normName(x.b.player?.firstName || ''); return fn && (t.includes(` ${fn} `) || t.includes(` ${fn[0]} `)); }); return f.length === 1 ? f[0] : null;
   }
   const gfOrd = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
-  /** Where a golfer stands for one line, in words, from Real's leaderboard (rows), the round being played and the line's own words → text or ''. */
-  function gfStand(x, words, rows, rnd) {
+  /** The golfer Real places 1st outright (its position "1", not "T1") — at a final, the winner, a playoff's too — or null. */
+  const gfWinner = rows => { const m = gfMemoOf(rows); if (!('w' in m)) { const w = (rows || []).filter(x => gfIn(x) && x.pos && x.pos.made && x.pos.txt === '1'); m.w = w.length === 1 ? w[0] : null; } return m.w; };
+  /** Where a golfer stands for one line, in words, from Real's leaderboard (rows), the round being played and the line's own words → text or ''.
+   *  fin: the tournament is over (a winner line says won / lost in a playoff / finished, by Real's position). */
+  function gfStand(x, words, rows, rnd, fin = false) {
     if (!x) return '';
     const left = gfLeft(x), out = x.pos && !x.pos.made, txt = readText(words), bits = [];
     bits.push(out ? `${x.pos.txt === 'MC' ? 'missed the cut' : x.pos.txt === 'MDF' ? 'made the cut, not the final round' : `out (${x.pos.txt})`}${x.par != null ? ` at ${gfPar(x.par)}` : ''}`
       : `${x.pos ? x.pos.txt : '?'} at ${gfPar(x.par)}, ${x.thru === 18 ? `round ${x.rnd || '?'} done` : x.thru ? `thru ${x.thru} of round ${x.rnd || '?'}` : `round ${x.rnd || '?'} not begun`}${left != null ? ` — ${left ? `${left} holes left` : 'finished'}` : ''}`);
     if (out) return bits.join(' · ');
-    const top = /\btop\s*-?\s*(\d{1,2})\b/.exec(txt), side = /\bunder\b/.test(txt) ? 'under' : /\bover\b/.test(txt) ? 'over' : null, Lm = /\b(?:over|under)\s*([+\-\u2212]?\d+(?:\.\d)?)/.exec(String(words).replace(/[\u2212\u2013]/g, '-')), L = Lm ? +Lm[1] : NaN;
+    const top = /\btop\s*-?\s*(\d{1,2})\b/.exec(txt), side = /\bunder\b/.test(txt) ? 'under' : /\bover\b/.test(txt) ? 'over' : null, Lm = /\b(?:over|under)\s*([+\-\u2212]?\d+(?:\.\d)?)/i.exec(String(words).replace(/[\u2212\u2013]/g, '-')), L = Lm ? +Lm[1] : NaN; // (review of 1.67.0 (j): /i — a safer line is written "Under -10.5")
     if (top) { const n = +top[1], at = gfAt(rows, n); if (at != null && x.par != null) { const d = x.par - at; bits.push(`${gfOrd(n)} place is ${gfPar(at)} now: ${d < 0 ? `inside it by ${-d}` : d > 0 ? `${d} behind it` : 'level with it (a tie at the line)'}`); } }
-    else if (/\bcut\b/.test(txt)) { const C = gfCut(rows, rnd); if (C && x.par != null) { const d = x.par - C.line; bits.push(C.done ? `the cut fell at ${gfPar(C.line)}` : `projected cut ${gfPar(C.line)} (top ${C.N} and ties — the PGA Tour's rule; Real names no event's): ${d < 0 ? `inside by ${-d}` : d > 0 ? `${d} outside` : 'right on it'}`); } }
+    else if (/\bcut\b/.test(txt)) { const C = gfCut(rows, rnd); if (C && x.par != null) { const d = x.par - C.line; bits.push(C.done ? (C.line != null ? `the cut fell at ${gfPar(C.line)}` : `the cut is made${gfMissTxt(C) ? `: ${gfMissTxt(C)}` : ''}`) : `projected cut ${gfPar(C.line)} (top ${C.N} and ties — the PGA Tour's rule; Real names no event's): ${d < 0 ? `inside by ${-d}` : d > 0 ? `${d} outside` : 'right on it'}`); } }
     else if (/\b(round|rd)\s*[1-4]\b|\b(1st|2nd|3rd|4th|first|second|third|fourth|final) round\b|\bround score\b/.test(txt)) {
       const m = /\b(?:round|rd)\s*([1-4])\b|\b(1st|2nd|3rd|4th|first|second|third|fourth|final) round\b/.exec(txt), w = m && m[2] ? { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4, final: 4 }[m[2]] : null, k = m && m[1] ? +m[1] : w || rnd;
       const RS = gfRounds(rows), f = RS.list.find(y => y.k === k), own = x.rs.length >= k && (x.rnd > k || (x.rnd === k && x.thru === 18)) ? x.rs[k - 1] : null;
       if (own != null) bits.push(`his round ${k}: ${own}${RS.par != null ? ` (${gfPar(own - RS.par)})` : ''}`); else if (x.rnd === k && x.thru) bits.push(`thru ${x.thru} of round ${k}`);
       if (f) bits.push(`the field's ${gfRoundTxt(f, RS.par)}`);
-    } else if (/\b(win|winner|outright|to win)\b/.test(txt)) { const lead = gfAt(rows, 1), second = gfAt(rows.filter(y => y !== x), 1); if (lead != null && x.par != null) bits.push(x.par === lead ? (second != null && second > lead ? `leads by ${second - lead}` : 'tied for the lead') : `the leader is ${gfPar(lead)}: ${x.par - lead} back`); }
+    } else if (/\b(win|winner|outright|to win)\b/.test(txt)) {
+      // (review of 1.67.0 (j): a final names its winner by Real's position 1 — a playoff leaves two level, and the loser was "tied for the lead")
+      const s = gfPars(rows), lead = s.length ? s[0] : null, second = s.length > 1 ? s[1] : null, W0 = fin ? gfWinner(rows) : null, W = W0 && W0.par === lead ? W0 : null;
+      if (W && x.par != null) bits.push(x === W ? 'won' : x.par === W.par ? 'lost in a playoff' : `finished ${x.pos ? x.pos.txt : '?'}, ${x.par - W.par} behind the winner`);
+      else if (lead != null && x.par != null) bits.push(x.par === lead ? (second != null && second > lead ? `leads by ${second - lead}` : 'tied for the lead') : `the leader is ${gfPar(lead)}: ${x.par - lead} back`);
+    }
     else if (side && Number.isFinite(L) && Math.abs(L) <= 40 && (/to par|\+\/-|score to par|total score|tournament score|\bscore\b/.test(txt) || L < 0) && x.par != null) {
       const need = side === 'under' ? Math.ceil(L) - 1 : Math.floor(L) + 1, d = side === 'under' ? x.par - need : need - x.par; // (Under −11.5: −12 or better; Over −11.5: −11 or worse — a whole line pushes on it)
       bits.push(`${side === 'under' ? 'Under' : 'Over'} ${gfPar(L)} needs ${gfPar(need)} or ${side === 'under' ? 'better' : 'worse'}: ${d > 0 ? (side === 'under' ? `${d} more under par to find` : `he is ${d} better than that now`) : d === 0 ? 'right on it' : `${-d} to spare`}`);
@@ -2511,14 +2575,17 @@
     return bits.join(' · ');
   }
   /** Real's leaderboard for the panel: the game on screen's (the live check's box, or the in-game reading's) — golf only. → { rows, rnd, at } or null. */
-  const gfLive = () => { if (cur.sport !== 'golf' || !Array.isArray(cur.liveBox) || !cur.liveBox.length) return null; const rows = gfRowsOf(cur.liveBox); return rows.length >= GF_MIN ? { rows, rnd: gfRoundOf(rows, cur.game), at: +cur.boxAt || 0 } : null; };
+  //   (review of 1.67.0 (j): its rows read once a box — gfMemo keeps what is worked out from them — and its round once a box and period)
+  const gfLive = () => { if (cur.sport !== 'golf' || !Array.isArray(cur.liveBox) || !cur.liveBox.length) return null;
+    const m = gfMemoOf(cur.liveBox), per = cur.game?.period ?? null; if (!m.rows) m.rows = gfRowsOf(cur.liveBox); if (m.rows.length < GF_MIN) return null;
+    if (!('rnd' in m) || m.per !== per) { m.rnd = gfRoundOf(m.rows, cur.game); m.per = per; } return { rows: m.rows, rnd: m.rnd, at: +cur.boxAt || 0 }; };
   /** Where the golfer of a card stands (props: its player; team cards: the golfer its words name) — one line, Real's leaderboard. */
   function gfCardHtml(t, isProp) {
     try {
       if (cur.sport !== 'golf' || !t || !cur.game || !(isLive(cur.game) || playedOut(cur.game))) return '';
       const B = gfLive(); if (!B) return '';
       const words = isProp ? `${t.market || ''} ${t.promoted ? t.alt_line || '' : `${t.pick || ''} ${t.line ?? ''}`}` : `${t.market || ''} ${(t.promoted ? t.alt_pick : t.pick) || ''}`;
-      const x = isProp ? gfFind(B.rows, t.player) : gfWho(`${t.market || ''} ${t.pick || ''}`, B.rows), s = gfStand(x, words, B.rows, B.rnd);
+      const x = isProp ? gfFind(B.rows, t.player) : gfWho(`${t.market || ''} ${t.pick || ''}`, B.rows), s = gfStand(x, words, B.rows, B.rnd, playedOut(cur.game));
       return s ? `<div class="trk"><span class="dim">Real's leaderboard:</span> ${esc(s)}</div>` : '';
     } catch { return ''; }
   }
@@ -2531,9 +2598,10 @@
       const who = x => { const p = x?.b?.player; return p ? `${String(p.firstName || '').slice(0, 1)}${p.firstName ? '. ' : ''}${p.lastName || p.displayName || ''}`.trim() : '?'; };
       const nLead = L0 ? lead.filter(x => x.par === L0.par).length : 0, places = [5, 10, 20].filter(n => lead.length >= n).map(n => `${gfOrd(n)} ${gfPar(gfAt(rows, n))}`);
       const C = gfCut(rows, rnd), RS = gfRounds(rows), cur0 = RS.list.find(x => x.k === rnd), prev = RS.list.find(x => x.k === rnd - 1);
-      const head = fin ? `<b>Final</b>${L0 ? ` — ${esc(nLead > 1 ? `${nLead} tied at ${gfPar(L0.par)}` : `${who(L0)} won at ${gfPar(L0.par)}`)}` : ''}` : `<b>Round ${rnd || '?'}</b>${L0 ? ` — ${esc(nLead > 1 ? `${nLead} share the lead at ${gfPar(L0.par)}` : `${who(L0)} leads at ${gfPar(L0.par)}`)}` : ''}`;
+      const W0 = fin ? gfWinner(rows) : null, W = W0 && L0 && W0.par === L0.par ? W0 : null; // (review of 1.67.0 (j): the winner by Real's position 1 — a playoff leaves two level)
+      const head = fin ? `<b>Final</b>${W ? ` — ${esc(`${who(W)} won at ${gfPar(W.par)}${nLead > 1 ? ' in a playoff' : ''}`)}` : L0 ? ` — ${esc(nLead > 1 ? `${nLead} tied at ${gfPar(L0.par)}` : `${who(L0)} won at ${gfPar(L0.par)}`)}` : ''}` : `<b>Round ${rnd || '?'}</b>${L0 ? ` — ${esc(nLead > 1 ? `${nLead} share the lead at ${gfPar(L0.par)}` : `${who(L0)} leads at ${gfPar(L0.par)}`)}` : ''}`;
       const rws = [`${head}${places.length ? ` · ${esc(places.join(' · '))}` : ''}`];
-      if (C) rws.push(esc(C.done ? `The cut fell at ${gfPar(C.line)} — ${C.n} made it` : `Projected cut ${gfPar(C.line)} — top ${C.N} and ties (the PGA Tour's rule; Real names no event's), ${C.n} inside it now`));
+      if (C) rws.push(esc(C.done ? (C.line != null ? `The cut fell at ${gfPar(C.line)} — ${C.n} made it` : `${C.n} made the cut${gfMissTxt(C) ? ` — ${gfMissTxt(C)}` : ''}`) : `Projected cut ${gfPar(C.line)} — top ${C.N} and ties (the PGA Tour's rule; Real names no event's), ${C.n} inside it now`));
       if (cur0 || prev) rws.push(esc(['The field\'s', cur0 ? gfRoundTxt(cur0, RS.par) : '', prev ? `${cur0 ? '· ' : ''}${gfRoundTxt(prev, RS.par)}` : ''].filter(Boolean).join(' ')));
       const age = B.at ? Math.round((Date.now() - B.at) / 60000) : null;
       return `<div class="earlier"><div class="h">Real's leaderboard${age != null && !fin ? ` · read ${age < 1 ? 'just now' : `${age} min ago`}` : ''}</div>${rws.map(x => `<div class="wrow">${x}</div>`).join('')}</div>`;
@@ -2547,7 +2615,7 @@
     const out = RS.list.map(x => `${gfRoundTxt(x, RS.par)[0].toUpperCase()}${gfRoundTxt(x, RS.par).slice(1)}`);
     if (RS.list.length >= 2) { const [a, b] = RS.list.slice(-2); out.push(`Round ${b.k}${b.live ? ' so far' : ''} played ${Math.abs(b.avg - a.avg).toFixed(2)} strokes ${b.avg < a.avg ? 'easier' : 'harder'} than round ${a.k}${b.live ? ' (those who have finished it may have had the better half of the day)' : ''}`); }
     if (RS.par == null) out.push('(par not read: Real\'s rounds and scores to par did not agree on one)');
-    const C = gfCut(rows, rnd); if (C) out.push(C.done ? `The cut fell at ${gfPar(C.line)} (${C.n} made it)` : `Projected cut ${gfPar(C.line)} — top ${C.N} and ties, the PGA Tour's rule (Real names no event's): ${C.n} inside it now`);
+    const C = gfCut(rows, rnd); if (C) out.push(C.done ? (C.line != null ? `The cut fell at ${gfPar(C.line)} (${C.n} made it)` : `${C.n} made the cut${gfMissTxt(C) ? ` (${gfMissTxt(C)})` : ''}`) : `Projected cut ${gfPar(C.line)} — top ${C.N} and ties, the PGA Tour's rule (Real names no event's): ${C.n} inside it now`);
     const lead = gfAt(rows, 1); if (lead != null) out.push(`Now: the leader ${gfPar(lead)}${[5, 10, 20].map(n => { const v = gfAt(rows, n); return v == null ? '' : ` · ${gfOrd(n)} ${gfPar(v)} (${v - lead >= 0 ? '+' : ''}${v - lead})`; }).join('')} — round ${rnd || '?'}`);
     return out.join('\n');
   }
@@ -2561,7 +2629,8 @@
       if (!p || seen.has(p.id)) return; seen.add(p.id);
       const b = rowsLY.find(x => x && (x.playerId === p.id || x.player?.id === p.id)) || findBox(rowsLY, pname(p)); if (!b) return;
       const f = golfFinish(b), par = golfPar(b), rs = (b.roundScores || []).map(Number).filter(v => v >= 55 && v <= 90);
-      const log = (d.feeds?.[i]?.playerBoxScores || []).filter(x => x && x.gameId !== game.id && x.gameId !== ly.id && (x.gameStatus == null || /final|closed|complete/i.test(String(x.gameStatus)))).slice(0, 10), mine = log.flatMap(x => (x.roundScores || []).map(Number).filter(v => v >= 55 && v <= 90));
+      // (review of 1.67.0 (j): newest first, a did-not-play row left out — golfForm's and golfSwings' own rules: Real's order isn't known)
+      const log = (d.feeds?.[i]?.playerBoxScores || []).filter(x => x && x.gameId !== game.id && x.gameId !== ly.id && (x.gameStatus == null || /final|closed|complete/i.test(String(x.gameStatus))) && x.didNotPlay !== true).sort((x, y) => new Date(y.dateTime || y.day) - new Date(x.dateTime || x.day)).slice(0, 10), mine = log.flatMap(x => (x.roundScores || []).map(Number).filter(v => v >= 55 && v <= 90));
       const avg = a => a.reduce((x, y) => x + y, 0) / a.length, here = rs.length ? avg(rs) : null, else0 = mine.length >= 8 ? avg(mine) : null;
       out.push({ pos: f ? f.pos : 99, txt: `${pname(p)}: ${f ? (f.made ? `${f.txt === 'MDF' ? 'MDF' : f.txt} here last year` : f.txt === 'MC' ? 'missed the cut here last year' : `${f.txt} here last year`) : 'played here last year'}${par != null ? ` (${gfPar(par)}${rs.length ? `; ${rs.join(', ')}` : ''})` : rs.length ? ` (${rs.join(', ')})` : ''}${here != null && else0 != null ? ` — ${here.toFixed(2)} a round here against ${else0.toFixed(2)} in his last events (${here <= else0 ? `${(else0 - here).toFixed(2)} better` : `${(here - else0).toFixed(2)} worse`})` : ''}` });
     });
