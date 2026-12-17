@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Real Predictor — AI picks for Real Sports games
 // @namespace    https://github.com/vvloset
-// @version      1.66.0
+// @version      1.66.1
 // @description  Opens with every game on realapp.com, every sport: Claude reads the game without any odds — polls, posts and chat, standings, rest, head-to-head, each side's recent games in full (period scores + box scores), how each side's last 20 games unfolded minute by minute (momentum, scoring times, comebacks) and every key player's game logs, then gives team picks, player prop picks and projected stats for every player. The panel stays on screen across Real's pages. Saved per game; never runs on games that are over.
 // @homepageURL  https://github.com/Dannymjs-design/Realora
 // @updateURL    https://raw.githubusercontent.com/Dannymjs-design/Realora/main/real-predictor.user.js
@@ -881,7 +881,7 @@
   const readFree = () => { const nx = readQ.shift() || readQLow.shift(); if (nx) nx(); else readsOut = Math.max(0, readsOut - 1); }; // (a waiting read takes the slot over)
   /** A slot for one read, given back exactly once (`free` may be called early — before a wait — and again in a finally). */
   const takeSlot = async (low = false) => { await readSlot(low); let held = true; return () => { if (held) { held = false; readFree(); } }; };
-  async function throttle(gap = 200) {
+  async function throttle(gap = 120) {
     const now = Date.now();
     const at = Math.max(now, nextSlot);
     nextSlot = at + gap;
@@ -971,7 +971,7 @@
   }
   /** Can the panel read Real now: a sign-in heard from Real's page, or Real's own reader. */
   const canRead = () => !!appHeaders || !!realClient();
-  async function realGetApp(path, fn, tries = 0, signal = null, gap = 200) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
+  async function realGetApp(path, fn, tries = 0, signal = null, gap = 120) { // (1.28: `gap` — a deep pre-game reading spaces its reads further, DEEP.gap)
     const pat = path.split('?')[0].replace(/\d+/g, '#'), url = API + path;
     if (signal && signal.aborted) throw cancelErr();
     let free = await takeSlot(lowRead(signal)); // (1.27: two of Real's reads in flight at most, anywhere — READ_MAX; 1.30: a reading made off screen waits behind the rest)
@@ -1023,7 +1023,7 @@
   /** Every read of Real's the panel makes (1.64.2: its answer kept for a replay while ⚙ "Keep Real's answers" is on — raSee; `noKeep`:
    *  a read that is never kept, Real's line in play for "Wait for the drop"). */
   async function realGetRaw(path, o = {}) { const b = await realGetRaw0(path, o); if (!o || o.noKeep !== true) raSee(path, b); return b; }
-  async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 200 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
+  async function realGetRaw0(path, { retry = true, tries = 0, signal = null, gap = 120 } = {}) { // (1.28: `gap` — the spacing before this read; a deep pre-game reading's are DEEP.gap)
     if (signal && signal.aborted) throw cancelErr();
     { const w = gateWait(signal); if (w) await w; } // (1.30: a paused reading's next read waits for Resume)
     if (!appHeaders) { const fn = realClient(); if (fn) return realGetApp(path, fn, tries, signal, gap); } // (no sign-in heard: Real's own reader)
@@ -1160,7 +1160,7 @@
    * (dvp), games minute by minute (flow), play by play (pbp; baseball pbpMore), players' splits, key players (keyPlus a side, keyMax in
    * all; golf golfKey), head-to-head boxes, tennis matches, UFC boxes, MLB hitters' batted balls; seed: the league pool read before Claude. */
   const DEEP_LEAD = 90 * 60e3;
-  const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 350 };
+  const DEEP = { dvp: 20, flow: 30, pbp: 12, pbpMore: 16, split: 24, keyPlus: 4, keyMax: 50, golfKey: 30, h2hBoxes: 4, tennis: 14, ufc: 12, hitcharts: 18, gap: 210 };
   const DEEP_TIMEOUT = 30 * 60000; // a deep reading's Claude calls: 30 minutes each (a standard one's: 8)
   const DEEP_COST = { 'claude-sonnet-5-5': 1.2, 'claude-opus-5-5': 2.4, 'claude-haiku-5-5': 0.1, 'claude-fable-5-2': 4.8 }; // what the budget gate counts a deep reading at ($)
   /* 1.64 — the cost saver (the user, Dec 14 2026: "i just noticed how expensive this panel is . can we find a way to make it alot more
