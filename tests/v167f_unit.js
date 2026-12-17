@@ -70,7 +70,7 @@ const card = m => ({ market: m, pick: 'Yes', team: 'game', counts: 'score', conf
   onScreen(S, g1, rec, { rows: ROWS([1, 0], [0, 1]) });
   T('1i: the live Winner tile carries it (hkWinTile after pushTile), another sport\'s tile untouched', () => { const w = '<div class="tile"><div class="k">Winner</div>PHI 55%</div>', h = S.hkWinTile(w, rec, rec.names), o = S.hkWinTile(w, { ...rec, sport: 'nba' }, rec.names);
     return [/^<div class="tile"><div class="k">Winner<\/div>PHI 55%<div class="ts hkot"[^>]*>Overtime ~<b>\d+%<\/b>/.test(h) && h.endsWith('</div>') && o === w, h]; });
-  T('1j: (source) the Live view\'s Winner tile is drawn through it', () => [/WL \? hkWinTile\(pushTile\(WL, r, nm\), r, nm\)/.test(SRC), null]);
+  T('1j: (source) the Live view\'s Winner tile is drawn through it', () => [/WL \? hkWinTile\(pushTile\((?:wn3Tile\(WL, [^)]*\)|WL), r, nm\), r, nm\)/.test(SRC), null] /* (1.67.0: soccer's three outcomes — (g)'s wn3Tile — drawn inside it) */);
 }
 
 // ─────────────────────────────── 2. after two periods: each side's own record ───────────────────────────────
