@@ -83,8 +83,10 @@ const BBK = {
 };
 const tp = (market, pick, team, conf) => ({ market, pick, team, counts: 'score', confidence: conf, reason: 'r' });
 const pp = (player, market, pick, line, conf) => ({ player, market, pick, line, confidence: conf, reason: 'r' });
-// the pre-game reading's own inning rows (I1…I9) and its first five (F5): 0.5 + 0.5 an inning, F5 4.6
-const INN = Array.from({ length: 9 }, (_, k) => ({ period: `I${k + 1}`, away: 0.5, home: k === 0 ? 0.6 : 0.4 })).concat([{ period: 'F5', away: 2.4, home: 2.2 }]);
+// the pre-game reading's own inning rows as READING_SYSTEM asks a baseball reading for them (review of 1.67.0 (h)): I1 (the 1st, 1.1), F5
+// (the first five, 4.6) and L4 (innings 6–9, 3.8); INN9 a reading that also gives every inning (I1…I9: 0.9 an inning after the 1st)
+const INN = [{ period: 'I1', away: 0.5, home: 0.6 }, { period: 'F5', away: 2.4, home: 2.2 }, { period: 'L4', away: 2.0, home: 1.8 }];
+const INN9 = Array.from({ length: 9 }, (_, k) => ({ period: `I${k + 1}`, away: 0.5, home: k === 0 ? 0.6 : 0.4 })).concat([{ period: 'F5', away: 2.4, home: 2.2 }]);
 const preRec = (o = {}) => ({ sport: 'mlb', at: +NOW - 3 * 3600e3, kind: 'pre', names: NM, frac: 1, fracRaw: 1, live: null, label: 'MIL @ TB', bar: 60, bbk: BBK,
   pred: { projected_points: { away: 4.6, home: 4.3 }, winner: { team: 'MIL', win_probability: 55 }, period_points: INN, team_picks: [tp('Total Runs', 'Under 10.5', 'game', 70), tp('Run Line', 'TB +1.5', 'TB', 72), tp('MIL Team Total', 'Under 5.5', 'MIL', 66)],
     player_props: [pp('J. Misiorowski', 'Strikeouts', 'over', '6.5', 66), pp('C. Easton', 'Hits', 'over', '0.5', 70), pp('F. Hollis', 'Total Bases', 'over', '1.5', 62), pp('D. Rasmussen', 'Pitching Outs', 'under', '16.5', 64)] }, ...o });
@@ -144,17 +146,20 @@ const milNine = () => MB.map((p, k) => (k < 5 ? bat(p, A, k + 1, k === 0 ? 1 : 2
   const kProp = rec.pred.player_props[0];
   // the bottom of the 5th: S1 61 pitches through 14 outs (3 hits, 1 walk: 18 batters)
   onScreen(X, live(5, 'Bot 5th', 2, 1), rec, [pit(S1, A, 14, 61, { h: 3, bb: 1, k: 5 }), ...milNine()]);
-  const L = BBK.lk[0], ppiL = (3 * (61 + 2 * L.ppi)) / (14 + 6), inn = r1(((93 - 61) / ppiL) * 3 / 3);
+  const L = BBK.lk[0], ppiL = (3 * (61 + 2 * L.ppi)) / (14 + 6), xo = Math.max(1, Math.round(((93 - 61) / ppiL) * 3)); // (review of 1.67.0 (h): the way to his exit in outs)
   const h = strip(call(X, 'bbPitHtml', kProp, rec));
-  check(`3a: in play: "61 pitches through 4.2 IP · 3rd time through the order (18 batters faced) · his usual exit ~93 (90–98) → about ${inn} more innings"`, h === `61 pitches through 4.2 IP · 3rd time through the order (18 batters faced) · his usual exit ~93 (90–98) → about ${inn} more innings`, h);
+  check(`3a: in play: "61 pitches through 4.2 IP · 3rd time through the order (18 batters faced) · his usual exit ~93 (90–98) → about ${xo} more outs"`, h === `61 pitches through 4.2 IP · 3rd time through the order (18 batters faced) · his usual exit ~93 (90–98) → about ${xo} more outs`, h);
   onScreen(X, live(6, 'Bot 6th', 2, 1), rec, [pit(S1, A, 17, 90, { h: 4, bb: 2, k: 7 })]);
   const near = strip(call(X, 'bbPitHtml', kProp, rec));
-  check('3b: 90 pitches (3 from his usual exit): "… → about N more inning — near it"', /^90 pitches through 5\.2 IP · 3rd time through the order \(23 batters faced\) · his usual exit ~93 \(90–98\) → about [\d.]+ more innings? — near it$/.test(near), near);
+  check('3b: 90 pitches (3 from his usual exit): "… → about 1 more out — near it"', /^90 pitches through 5\.2 IP · 3rd time through the order \(23 batters faced\) · his usual exit ~93 \(90–98\) → about 1 more out — near it$/.test(near), near);
   onScreen(X, live(7, 'Top 7th', 2, 1), rec, [pit(S1, A, 18, 99, { h: 4, bb: 2, k: 7 })]);
   check('3c: 99 pitches: "past his usual exit (~93)"', /· past his usual exit \(~93\)$/.test(strip(call(X, 'bbPitHtml', kProp, rec))), strip(call(X, 'bbPitHtml', kProp, rec)));
   onScreen(X, live(7, 'Bot 7th', 2, 1), rec, [pit(S1, A, 15, 80, { h: 4, bb: 2, k: 6 }), pit(R[0], A, 3, 14, { sp: false, h: 0, bb: 0, k: 1 })]);
-  const pulled = strip(call(X, 'bbPitHtml', kProp, rec));
-  check('3d: replaced (a reliever has pitched since): "Out of the game: 80 pitches, 5.0 IP, 6 K — his numbers are final"', pulled === 'Out of the game: 80 pitches, 5.0 IP, 6 K — his numbers are final', pulled);
+  // (review of 1.67.0 (h): through his card — a line the tracker can't price in this box, Runs Allowed with no runs column on his row, says it;
+  //  a line it does price, his Strikeouts, is settled by the tracker and has no second line)
+  const raProp = pp('J. Misiorowski', 'Runs Allowed', 'under', '2.5', 64), pulled = strip(tryV(() => X.propRow(raProp))), kRow = strip(tryV(() => X.propRow(kProp)));
+  check('3d: replaced (a reliever has pitched since), on his Runs Allowed card (propRow — the tracker can\'t price it here): "Out of the game: 80 pitches, 5.0 IP, 6 K — his numbers are final"', /Runs Allowed Under 2\.5 [^]*Out of the game: 80 pitches, 5\.0 IP, 6 K — his numbers are final/.test(pulled), pulled.slice(0, 240));
+  check('3d2: …his Strikeouts card settled by the tracker alone: "out of the game — ends with 6 → lost", no second line', /Live: out of the game — ends with 6 → lost/.test(kRow) && !/Out of the game:/.test(kRow), kRow.slice(0, 240));
   onScreen(X, live(3, 'Bot 3rd', 0, 1), rec, [pit(SPOT, A, 6, 31, { h: 1, bb: 0, k: 2 })]);
   const other = strip(call(X, 'bbPitHtml', kProp, rec));
   check('3e: the reading\'s starter not in Real\'s box once his side has pitched: "Not in Real\'s box tonight — T. Spot has pitched for his side"', /^Not in Real's box tonight — T\. Spot has pitched for his side$/.test(other), other);
@@ -185,7 +190,7 @@ const milNine = () => MB.map((p, k) => (k < 5 ? bat(p, A, k + 1, k === 0 ? 1 : 2
   onScreen(X, live(5, 'Top 5th', 2, 1), rec, [...milNine(), pit(TBSP, H, 13, 70)]);
   const row = strip(tryV(() => X.propRow(tb6))), won = strip(tryV(() => X.propRow(hits3)));
   check('4d: …drawn on his card (propRow)', /Batting 6th · 1 trip to the plate so far · MIL's next batter up/.test(row), row.slice(0, 240));
-  check('4e: …but not on a card already settled (C. Easton\'s Hits Over 0.5: he has 1 — won)', /won/.test(won) && !/Batting 3rd/.test(won), won.slice(0, 240));
+  check('4e: (guard) …but not on a card already settled (C. Easton\'s Hits Over 0.5: he has 1 — won)', /won/.test(won) && !/Batting 3rd/.test(won), won.slice(0, 240));
   check('4f: (guard) a pitcher\'s card, a game not begun, extra innings: no batter\'s line', strip(call(X, 'bbPaHtml', rec.pred.player_props[0], rec)) === ''
     && (onScreen(X, sched(), rec, milNine()), strip(call(X, 'bbPaHtml', hits3, rec)) === '') && (onScreen(X, live(10, 'Top 10th', 3, 3), rec, [...milNine(), pit(TBSP, H, 27, 110)]), strip(call(X, 'bbPaHtml', hits3, rec)) === ''));
 }
@@ -206,17 +211,28 @@ const milNine = () => MB.map((p, k) => (k < 5 ? bat(p, A, k + 1, k === 0 ? 1 : 2
 // ===================================================================== 6. the Total tile in play: the innings against the reading
 {
   const X = load(), rec = preRec(); X.tagBets(rec.pred, NM, 'mlb');
-  // the top of the 5th, 2-1: innings 1–4 went 0, 2, 0, 1 (2-1); the reading had 1.1, 0.9, 0.9, 0.9 (3.8 by the 4th) and 4.6 for the first five
+  // the top of the 5th, 2-1: innings 1–4 went 0, 2, 0, 1 (2-1); the reading had 1.1 for the 1st, 4.6 for the first five and 3.8 for the last four
   const per = rows([[0, 0], [2, 0], [0, 0], [0, 1], [null, null], [null, null], [null, null], [null, null], [null, null]]);
   onScreen(X, live(5, 'Top 5th', 2, 1), rec, [], per);
   const h = strip(call(X, 'bbInnHtml', X.cur.game));
-  check('6a: "By inning: 1st 0 (1.1) · 2nd 2 (0.9) · 3rd 0 (0.9) · 4th 1 (0.9) — through the 4th: 3 runs, the pre-game reading had 3.8 by then (0.8 behind it) · first 5: 3 through the 4th (the reading\'s 4.6 for the five)"',
-    h === 'By inning: 1st 0 (1.1) · 2nd 2 (0.9) · 3rd 0 (0.9) · 4th 1 (0.9) — through the 4th: 3 runs, the pre-game reading had 3.8 by then (0.8 behind it) · first 5: 3 through the 4th (the reading\'s 4.6 for the five)', h);
+  check('6a: "By inning: 1st 0 (1.1) · first 5: 3 through the 4th (the reading\'s 4.6 for the five)" — what the reading has a figure for, never a bare inning',
+    h === 'By inning: 1st 0 (1.1) · first 5: 3 through the 4th (the reading\'s 4.6 for the five)', h);
   const t = tryV(() => X.ladTot(rec));
-  check('6b: …on the Total tile in play (ladTot)', !!t && !t.err && /By inning: [^<]*through the 4th: 3 runs/.test(strip(t.html)), t && (t.err || strip(t.html).slice(0, 300)));
+  check('6b: …on the Total tile in play (ladTot)', !!t && !t.err && /By inning: 1st 0 \(1\.1\) · first 5: 3 through the 4th/.test(strip(t.html)), t && (t.err || strip(t.html).slice(0, 300)));
   onScreen(X, live(5, 'End 5th', 4, 1), rec, [], rows([[0, 0], [2, 0], [0, 0], [0, 1], [2, 0], [null, null], [null, null], [null, null], [null, null]]));
   const e5 = strip(call(X, 'bbInnHtml', X.cur.game));
-  check('6c: at the end of the 5th the 5th counts: "… 5th 2 (0.9) — through the 5th: 5 runs, … · first 5: 5 (the reading\'s 4.6)"', /5th 2 \(0\.9\) — through the 5th: 5 runs, the pre-game reading had 4\.7 by then \(0\.3 ahead of it\) · first 5: 5 \(the reading's 4\.6\)$/.test(e5), e5);
+  check('6c: at the end of the 5th the 5th counts: "By inning: 1st 0 (1.1) · first 5: 5 (the reading\'s 4.6)"', e5 === 'By inning: 1st 0 (1.1) · first 5: 5 (the reading\'s 4.6)', e5);
+  onScreen(X, live(7, 'End 7th', 6, 2), rec, [], rows([[0, 0], [2, 0], [0, 0], [0, 1], [2, 0], [1, 0], [1, 1], [null, null], [null, null]]));
+  const e7 = strip(call(X, 'bbInnHtml', X.cur.game));
+  check('6c2: from the 6th the last four against L4: "… · innings 6–7: 3 (the reading\'s 3.8 for the last four)"', /· first 5: 5 \(the reading's 4\.6\) · innings 6–7: 3 \(the reading's 3\.8 for the last four\)$/.test(e7), e7);
+  { const r9 = preRec({ pred: { ...rec.pred, period_points: INN9 } }); // (a reading that gives every inning: each one, and through the last one done)
+    onScreen(X, live(5, 'Top 5th', 2, 1), r9, [], per);
+    const h9 = strip(call(X, 'bbInnHtml', X.cur.game));
+    check('6c3: a reading with every inning\'s row: "By inning: 1st 0 (1.1) · 2nd 2 (0.9) · 3rd 0 (0.9) · 4th 1 (0.9) — through the 4th: 3 runs, the pre-game reading had 3.8 by then (0.8 behind it) · first 5: 3 through the 4th (the reading\'s 4.6 for the five)"',
+      h9 === 'By inning: 1st 0 (1.1) · 2nd 2 (0.9) · 3rd 0 (0.9) · 4th 1 (0.9) — through the 4th: 3 runs, the pre-game reading had 3.8 by then (0.8 behind it) · first 5: 3 through the 4th (the reading\'s 4.6 for the five)', h9);
+    onScreen(X, live(5, 'End 5th', 4, 1), r9, [], rows([[0, 0], [2, 0], [0, 0], [0, 1], [2, 0], [null, null], [null, null], [null, null], [null, null]]));
+    const e9 = strip(call(X, 'bbInnHtml', X.cur.game));
+    check('6c4: …at the end of the 5th: "… 5th 2 (0.9) — through the 5th: 5 runs, the pre-game reading had 4.7 by then (0.3 ahead of it) · first 5: 5 (the reading\'s 4.6)"', /5th 2 \(0\.9\) — through the 5th: 5 runs, the pre-game reading had 4\.7 by then \(0\.3 ahead of it\) · first 5: 5 \(the reading's 4\.6\)$/.test(e9), e9); }
   onScreen(X, live(5, 'Top 5th', 1, 1), rec, [], per);
   check('6d: (guard) Real\'s rows ahead of its score (3 runs in the rows, 2 on the board): nothing', strip(call(X, 'bbInnHtml', X.cur.game)) === '');
   onScreen(X, live(1, 'Top 1st', 0, 0), rec, [], rows([[null, null]]));
@@ -289,7 +305,7 @@ const milNine = () => MB.map((p, k) => (k < 5 ? bat(p, A, k + 1, k === 0 ? 1 : 2
   const kp = rec.pred.player_props[0], hits = rec.pred.player_props[1];
   const st = box => { onScreen(X, live(6, 'Top 6th', 2, 1), rec, box); return tryV(() => X.trackPick(kp, true, rec, X.cur.game, X.cur.liveBox)); };
   const inG = st([pit(S1, A, 15, 80, { k: 6 })]), out = st([pit(S1, A, 15, 80, { k: 6 }), pit(R[0], A, 1, 9, { sp: false })]);
-  check('10a: S1 still in, 6 K, needs 1 more with 3.5 innings left: the tracker still prices more to come', !!inG && inG.p > 0.5 && !inG.done, inG && [inG.p, inG.txt]);
+  check('10a: (guard) S1 still in, 6 K, needs 1 more with 3.5 innings left: the tracker still prices more to come', !!inG && inG.p > 0.5 && !inG.done, inG && [inG.p, inG.txt]);
   check('10b: replaced (a reliever has thrown since): his Strikeouts Over 6.5 ends with 6 — "out of the game — ends with 6", lost', !!out && out.p === 0 && out.done === 'lost' && /out of the game/.test(out.txt || ''), out && [out.p, out.txt, out.done]);
   const listed = st([pit(S1, A, 15, 80, { k: 6 }), pit(R[0], A, 0, 0, { sp: false })]), opener = st([pit(SPOT, A, 3, 18, { k: 1 }), pit(S1, A, 12, 61, { k: 6, sp: false })]);
   check('10c: (guard) a reliever listed with no pitch yet: still in; S1 pitching after an opener (not the game\'s starter): never called out', !!listed && listed.p > 0.5 && !listed.done && !!opener && opener.p > 0.5 && !opener.done, [listed && listed.p, opener && opener.p]);
@@ -305,6 +321,8 @@ const milNine = () => MB.map((p, k) => (k < 5 ? bat(p, A, k + 1, k === 0 ? 1 : 2
 {
   const block = SRC.slice(SRC.indexOf('/* 1.67.0 (h) — baseball in the panel'), SRC.indexOf('/** (1.63.3) A tennis total on a tile says what it counts'));
   check('11a: no request, no storage, no Claude call in the display block; every shown word through esc()', block.length > 1000 && !/realGet|GM_setValue|GM_getValue|askClaude|claudeJson|fetch\(/.test(block) && /esc\(/.test(block), block.length);
-  check('11b: nothing of it to Edge, the review or the learners (edgeSummary / learnBlock / gradeOne never read bbk)', !/bbk/.test((SRC.match(/function edgeSummary[\s\S]*?\n  }\n/) || [''])[0]) && !/bbk/.test((SRC.match(/function learnBlock[\s\S]*?\n  }\n/) || [''])[0]));
+  const fnTxt = n => (SRC.match(new RegExp(`function ${n}\\([\\s\\S]*?\\n  }\\n`)) || [''])[0]; // (review of 1.67.0 (h): each function read whole, and each one found)
+  const F11 = ['edgeSummary', 'learnBlock', 'gradeOne', 'gradeOne0', 'withRefs'].map(n => [n, fnTxt(n)]);
+  check('11b: (guard) nothing of it to Edge, the review or the learners (edgeSummary / learnBlock / gradeOne / gradeOne0 / withRefs never read bbk)', F11.every(([, f]) => f.length > 200 && !/bbk/.test(f)), F11.map(([n, f]) => `${n} ${f.length}${/bbk/.test(f) ? ' reads bbk' : ''}`));
 }
 done();
