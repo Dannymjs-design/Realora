@@ -143,8 +143,8 @@ const TILE = '<div class="tile"><div class="k">Winner</div><div class="v">PHI 55
   T('4b: …PHI\'s, with Real\'s word: "· Real: Confirmed goalie"', () => { const h = strip(S.hkGkCardHtml(card('Sam Nash', 'Goals Against', 'PHI'), rec, null)); return [h === 'SAVES PROJECTION: faces ~31.2 shots at .905 → ~28.2 saves, ~3.0 against · 10 of PHI\'s last 10 starts, back-to-back: he started last night · Real: Confirmed goalie', h]; });
   const box = [gk(3, 39, 'Jay', '14/15', '26:00'), gk(4, 49, 'Nash', '10/12', '26:00'), sk(3, 31, 'Gale', {})];
   onScreen(S, G(2, 1, 2, '2nd', 14, 0), rec, { box });
-  T('4c: in play: "has 14 saves on 15 shots · ~16.7 more shots in the 34 min left at his .912 → ~29.2 saves on track"', () => { const h = strip(S.hkGkCardHtml(card('Sam Jay', 'Saves', 'NYR'), rec, null)); return [h === 'has 14 saves on 15 shots · ~16.7 more shots in the 34 min left at his .912 → ~29.2 saves on track (SAVES PROJECTION\'s 29.5 shots, shrunk to the league)', h]; });
-  T('4d: goals against: "~N against on track"', () => { const h = strip(S.hkGkCardHtml(card('Sam Nash', 'Goals Against', 'PHI'), rec, null)); return [/^has 10 saves on 12 shots, 2 against · ~17\.7 more shots in the 34 min left at his \.905 → ~3\.7 against on track/.test(h), h]; });
+  T('4c: in play: the shots to come and the rate they are priced at, no total of its own (its review: the tracker says "on track for") — "14 saves on 15 shots so far · ~16.7 more shots in the 34 min left at .912 (SAVES PROJECTION\'s rate, shrunk to the league)"', () => { const h = strip(S.hkGkCardHtml(card('Sam Jay', 'Saves', 'NYR'), rec, null)); return [h === '14 saves on 15 shots so far · ~16.7 more shots in the 34 min left at .912 (SAVES PROJECTION\'s rate, shrunk to the league)', h]; });
+  T('4d: goals against: the same, at his own rate', () => { const h = strip(S.hkGkCardHtml(card('Sam Nash', 'Goals Against', 'PHI'), rec, null)); return [h === '10 saves on 12 shots so far · ~17.7 more shots in the 34 min left at .905 (SAVES PROJECTION\'s rate, shrunk to the league)', h]; });
   const box2 = [gk(3, 39, 'Jay', '10/14', '22:00'), gk(3, 38, 'Kirk', '6/6', '12:00'), gk(4, 49, 'Nash', '10/12', '34:00')];
   onScreen(S, G(1, 4, 2, '2nd', 6, 0), rec, { box: box2 });
   T('4e: pulled: his numbers are final', () => { const h = strip(S.hkGkCardHtml(card('Sam Jay', 'Saves', 'NYR'), rec, null)); return [h === 'Pulled — 10 saves on 14 shots, 4 against: his numbers are final', h]; });
@@ -236,6 +236,69 @@ const TILE = '<div class="tile"><div class="k">Winner</div><div class="v">PHI 55
     const h = [S.hkPreWin(TILE, rec, rec.names), S.hkGkNoteHtml(rec), S.hkGkRowHtml({ sport: 'nhl', rec }, null)].join('');
     return [h.includes('&lt;i&gt;NY') && h.includes('&lt;b&gt;Sam') && !/<i>|<b>Sam/.test(h), strip(h).slice(0, 300)]; });
   T('10c: (guard) slimOld lets `hk` go with the reading\'s other keeps', () => [/delete v\.hk\b|\bhk\b[^\n]{0,80}slimOld|slimOld[\s\S]{0,4000}\.hk\b/.test(SRC), null]);
+}
+
+// ─────────────────────────────── 11. its review ───────────────────────────────
+{
+  const mkR = () => load([...NAMES, 'playerPropsHtml', 'trackPick', 'anchorLive', 'propRow', 'hkLadMemo', 'hkProjMemo', 'hkOnTrack'], { settings: { minConf: 60, open: true, learn: true } });
+  const prop = { player: 'Sam Jay', team: 'NYR', market: 'Saves', pick: 'over', line: '25.5', confidence: 60, projection: 27, range_low: 21, range_high: 33, reason: '' };
+  const sf = f => { try { return f(); } catch (e) { return `threw: ${String(e && e.message).slice(0, 80)}`; } }; // (a function 1.67.0 doesn't have: a failed check, never a stopped test)
+  const recP = REC({ pred: { ...REC().pred, player_props: [prop] } }), jay = recP.pred.player_projections[0], nash = recP.pred.player_projections[1];
+  { // R1: the in-play ladder's rungs at the reading's own price — never a made-up 50% backed out at puck drop
+    const S = mkR(); onScreen(S, PRE(), recP); const pre = strip(sf(() => S.hkSvLadderHtml(jay, recP))), pc = k => +((pre.match(new RegExp(`${k}\\+ (\\d+)%`)) || [])[1]);
+    onScreen(S, G(0, 0, 1, '1st', 19, 30), recP, { box: [gk(3, 39, 'Jay', '0/0', '0:30'), gk(4, 49, 'Nash', '0/0', '0:30')] });
+    const live = strip(sf(() => S.hkSvLadderHtml(jay, recP))), lc = k => +((live.match(new RegExp(`${k}\\+ (\\d+)%`)) || [])[1]);
+    T('11a (R1): 30 s into the game, 0 saves: each rung within 6 points of its pre-game price (95 / 70 / 30 → about 94 / 71 / 27), never ~50% across', () => [[20, 25, 30].every(k => Number.isFinite(lc(k)) && Number.isFinite(pc(k)) && Math.abs(lc(k) - pc(k)) <= 6) && lc(20) > lc(25) && lc(25) > lc(30), `pre: ${pre} | live: ${live}`]);
+  }
+  { // R2: a pulled goalie's rungs: his numbers are final
+    const S = mkR(); onScreen(S, G(1, 4, 2, '2nd', 6, 0), recP, { box: [gk(3, 39, 'Jay', '10/14', '22:00'), gk(3, 38, 'Kirk', '6/6', '12:00'), gk(4, 49, 'Nash', '10/12', '34:00')] });
+    const lad = strip(sf(() => S.hkSvLadderHtml(jay, recP)));
+    T('11b (R2): pulled at 10 saves: every rung above them ✗, none priced', () => [/^Saves ladder · pulled — has 10 on 14 shots, 4 against/.test(lad) && /✗\s?20\+ ✗\s?25\+ ✗\s?30\+$/.test(lad) && !/\d+\+ \d+%/.test(lad), lad]);
+  }
+  { // R3: a goalie with no prop: one ladder in his expand (the panel's own lines), in play too
+    const S = mkR(), rec = REC();
+    onScreen(S, G(1, 2, 3, '3rd', 20, 0), rec, { box: [gk(3, 39, 'Jay', '21/22', '40:00'), gk(4, 49, 'Nash', '20/22', '40:00')], rows: ROWS([1, 1], [0, 1]) });
+    const own = strip(sf(() => S.playerPropsHtml(jay, rec.pred, rec))), lad = sf(() => S.hkSvLadderHtml(jay, rec));
+    T('11c (R3): in play, no prop of his: no second ladder beside ownLines\' Saves rungs', () => [/Saves · 27.*25\+ \d+%/.test(own) && lad === '', [own, strip(lad)]]);
+  }
+  { // R4: Real's first box of the game: both goalies at 0:00, the backup listed first
+    const S = mkR(); onScreen(S, G(0, 0, 1, '1st', 20, 0), recP, { box: [gk(3, 38, 'Kirk', '0/0', '0:00'), gk(3, 39, 'Jay', '0/0', '0:00'), gk(4, 49, 'Nash', '0/0', '0:00')] });
+    const h = strip(sf(() => S.hkGkCardHtml(prop, recP, null))), l = strip(sf(() => S.hkSvLadderHtml(jay, recP)));
+    T('11d (R4): at puck drop the starter\'s card never says "Not in net now — Sam Kirk is"; his ladder is priced', () => [h !== '' && !/Not in net now|Pulled/.test(h) && /20\+ \d+%/.test(l), [h, l]]);
+    onScreen(S, G(0, 0, 1, '1st', 12, 0), recP, { box: [gk(3, 38, 'Kirk', '0/0', '0:00'), gk(3, 39, 'Jay', '5/5', '8:00'), gk(4, 49, 'Nash', '4/4', '8:00')] });
+    const k = strip(sf(() => S.hkGkCardHtml({ ...prop, player: 'Sam Kirk' }, recP, null)));
+    T('11e: (guard) once a goalie has ice time, the backup\'s card says who is in net', () => [k === 'Not in net now — Sam Jay is', k]);
+  }
+  { // R5: one "on track" number on the saves card
+    const S = mkR(), t = { ...prop, confidence: 85 }, rec = REC({ pred: { ...REC().pred, player_props: [t] } });
+    onScreen(S, G(2, 1, 2, '2nd', 14, 0), rec, { box: [gk(3, 39, 'Jay', '14/15', '26:00'), gk(4, 49, 'Nash', '10/12', '26:00'), sk(3, 31, 'Gale', {})] });
+    const row = strip(sf(() => S.propRow(t))), a = (row.match(/on track for (\d+\.\d)/) || [])[1];
+    T('11f (R5): the card\'s tracker says "on track for N"; the new line only the shots to come and the rate, no "saves on track" of its own', () => [!!a && /~16\.7 more shots in the 34 min left at \.912 \(SAVES PROJECTION's rate/.test(row) && !/saves on track|against on track/.test(row), row.slice(0, 400)]);
+    onScreen(S, G(2, 2, 4, 'OT', 3, 0), rec, { box: [gk(3, 39, 'Jay', '24/26', '63:00'), gk(4, 49, 'Nash', '20/22', '63:00')] });
+    const ot = sf(() => S.hkGkCardHtml(t, rec, null)), nk = REC({ pred: rec.pred, hk: { ...rec.hk, s: undefined } });
+    onScreen(S, G(2, 1, 2, '2nd', 14, 0), nk, { box: [gk(3, 39, 'Jay', '14/15', '26:00'), gk(4, 49, 'Nash', '10/12', '26:00')] });
+    const no = sf(() => S.hkGkCardHtml(t, nk, null));
+    T('11g: in overtime, or with no SAVES PROJECTION kept: nothing (the line would only repeat the tracker)', () => [ot === '' && no === '', [strip(ot), strip(no)]]);
+  }
+  { // R6 / R7: said once, and only a firmer word
+    const S = mkR();
+    const swap = REC({ news0: { at: 1, gk: { NYR: ['Sam Jay', 'Expected goalie'] } }, news: { at: 2, items: [{ kind: 'out', name: 'Sam Jay', team: 'NYR', now: 'not in net — Sam Kirk: Confirmed goalie', lines: 0 }], gk: { NYR: ['Sam Kirk', 'Confirmed goalie'] } } });
+    onScreen(S, PRE(), swap);
+    const row = sf(() => S.hkGkRowHtml({ sport: 'nhl', rec: swap }, null));
+    T('11h (R6): a list row whose late news already says "not in net — Sam Kirk": no "In net … Sam Kirk" again', () => [row === '', strip(row)]);
+    const weak = REC({ news0: { at: 1, gk: { NYR: ['Sam Jay', 'Confirmed goalie'] } }, news: { at: 2, items: [], gk: { NYR: ['Sam Jay', 'Expected goalie'] } } });
+    const n = sf(() => S.hkGkNoteHtml(weak)), rw = sf(() => S.hkGkRowHtml({ sport: 'nhl', rec: weak }, null));
+    T('11i (R7): Confirmed → Expected is no news (the notice and the row)', () => [n === '' && rw === '', [strip(n), strip(rw)]]);
+  }
+  { // perf: the ladder's memo by player; hkOnTrack's by reading
+    const S = mkR(), both = REC({ pred: { ...REC().pred, player_props: [prop, { ...prop, player: 'Sam Nash', team: 'PHI' }] } });
+    onScreen(S, G(1, 2, 3, '3rd', 20, 0), both, { box: [gk(3, 39, 'Jay', '21/22', '40:00'), gk(4, 49, 'Nash', '20/22', '40:00')], rows: ROWS([1, 1], [0, 1]) });
+    const a1 = sf(() => S.hkSvLadderHtml(jay, both)), b1 = sf(() => S.hkSvLadderHtml(nash, both)), a2 = sf(() => S.hkSvLadderHtml(jay, both));
+    T('11j (perf): two goalies\' expands open at once: each keeps its own ladder (by player) — the same draw again', () => [a1 !== '' && b1 !== '' && a1 === a2 && S.hkLadMemo instanceof Map && S.hkLadMemo.size === 2, S.hkLadMemo && S.hkLadMemo.size]);
+    const old = { ...both, at: both.at - 3600e3 }; S.cur.preds = { pre: old, live: both };
+    const row = both.pred.team_stats[1]; sf(() => { S.hkOnTrack(old, [row]); S.hkOnTrack(both, [row]); S.hkOnTrack(old, [row]); });
+    T('11k (perf): an older reading\'s Projections tab and the Total tile\'s newest keep their own projection (hkOnTrack by reading)', () => [S.hkProjMemo instanceof Map && S.hkProjMemo.size === 2, S.hkProjMemo && S.hkProjMemo.size]);
+  }
 }
 
 done();

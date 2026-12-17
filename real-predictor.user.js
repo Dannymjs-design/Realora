@@ -21782,12 +21782,13 @@ Answer with the JSON object described by the response format.`;
     const s = [pp, pm].filter(Boolean).join(' · ');
     return s ? `<div class="lw hksp" title="Tonight's special teams and discipline from Real's team box (power-play goals: its pp% × its power plays). Display only.">${s.charAt(0).toUpperCase()}${s.slice(1)}</div>` : '';
   }
-  const hkProjMemo = { k: '', v: null };
+  const hkProjMemo = new Map(); // (its review, 1.68.0 (e): by reading — an older reading's Projections tab and the Total tile's newest no longer take turns resetting it; 4 at most)
   /** The reading's shots on goal for a side on track (the Projections tab's own number — projLive's team()), memoized by the read. */
   function hkOnTrack(rl, rows) {
     const g = cur.game, k = [cur.key, rl && rl.at, g && g.period, g && g.timeRemainingMinutes, g && g.timeRemainingSeconds, g && g.awayTeamScore, g && g.homeTeamScore, cur.boxAt || 0].join('|');
-    if (hkProjMemo.k !== k) { let P = null; try { P = projLive(rl); } catch { P = null; } hkProjMemo.k = k; hkProjMemo.v = { P, m: new Map() }; }
-    const M = hkProjMemo.v; if (!M.P || typeof M.P.team !== 'function') return rows.map(() => null);
+    const rk = `${cur.key}|${rl && rl.at}|${rl && rl.kind}`; let E = hkProjMemo.get(rk);
+    if (!E || E.k !== k) { let P = null; try { P = projLive(rl); } catch { P = null; } E = { k, v: { P, m: new Map() } }; hkProjMemo.delete(rk); hkProjMemo.set(rk, E); while (hkProjMemo.size > 4) hkProjMemo.delete(hkProjMemo.keys().next().value); }
+    const M = E.v; if (!M.P || typeof M.P.team !== 'function') return rows.map(() => null);
     return rows.map(r => { if (!r) return null; if (M.m.has(r)) return M.m.get(r); let x = null; try { x = M.P.team(r); } catch { x = null; } const v = x && Number.isFinite(+x.have) && Number.isFinite(+x.more) ? +x.have + +x.more : null; M.m.set(r, v); return v; });
   }
   /** The Total tile's shots on goal tonight and the finishing behind the score, beside the reading's — '' otherwise. */
@@ -22044,13 +22045,16 @@ Answer with the JSON object described by the response format.`;
   };
   /** (#17) What a late-news check keeps of the goalies Real names (lnSnap's `gk`: team key → [name, Real's word]). */
   const hkGkNews = n1 => (n1 && isRec(n1.gk) && Object.keys(n1.gk).length ? { gk: n1.gk } : {});
-  /** The goalies Real has named in net since the reading — another goalie, or a firmer word (Expected → Confirmed) → [[key, name, word, the reading's name if another]]. */
+  /** The goalies Real has named in net since the reading — named for the first time, another goalie, or a firmer word (Expected →
+   *  Confirmed; never the other way: its review) → [[key, name, word, the reading's name if another]]. A side whose own goalie the late
+   *  news already names out of net (lnDiff's "not in net — …" item, which names the new one) is left out: said once (its review). */
   function hkGkNew(r) {
     const g1 = r && r.news && isRec(r.news.gk) ? r.news.gk : null; if (!g1) return [];
-    const g0 = (r.news0 && isRec(r.news0.gk) && r.news0.gk) || {}, out = [];
+    const g0 = (r.news0 && isRec(r.news0.gk) && r.news0.gk) || {}, items = Array.isArray(r.news.items) ? r.news.items : [], out = [], cf = x => /\bconfirmed\b/i.test(String(x || ''));
     for (const [k, v] of Object.entries(g1)) {
       if (!Array.isArray(v) || !v[0]) continue; const w = g0[k], same = Array.isArray(w) && w[0] && samePl(String(w[0]), String(v[0]));
-      if (same && String(w[1] || '').trim().toLowerCase() === String(v[1] || '').trim().toLowerCase()) continue;
+      if (same && !(cf(v[1]) && !cf(w[1]))) continue; // (the same goalie: news only when Real's word has become "confirmed")
+      if (items.some(y => y && y.team === k && /not in net/i.test(String(y.now || '')))) continue;
       out.push([k, String(v[0]), String(v[1] || ''), Array.isArray(w) && w[0] && !same ? String(w[0]) : '']);
     }
     return out;
@@ -22059,7 +22063,7 @@ Answer with the JSON object described by the response format.`;
   function hkGkNoteHtml(r) {
     try {
       if (!r || r.live || r.kind !== 'pre' || r.graded || (r.sport && r.sport !== 'nhl') || (cur.game && (isLive(cur.game) || playedOut(cur.game)))) return '';
-      const items = (r.news && r.news.items) || [], L = hkGkNew(r).filter(([k]) => !items.some(y => y && y.team === k && /not in net/i.test(String(y.now || '')))); // (the reading's own goalie named out of net: lnDiff's item already names the new one)
+      const L = hkGkNew(r); // (the reading's own goalie named out of net: lnDiff's item already names the new one — hkGkNew leaves that side out)
       if (!L.length) return '';
       const when = Number.isFinite(+r.news.at) && +r.news.at > 0 ? new Date(+r.news.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
       return `<div class="warn note news hkgk" title="The goalie Real's players list names in net, since this reading was made. Display only: the reading was made before it."><b>In net tonight</b>${when ? ` <span class="dim">(Real's players list, checked ${esc(when)})</span>` : ''}: ${L.map(([k, n, tg, was]) => `${esc(k)} <b>${esc(n)}</b>${tg ? ` — ${esc(tg)}` : ''}${was ? ` (the reading had ${esc(was)})` : ''}`).join(' · ')}. <span class="dim">Named since this reading.</span></div>`;
@@ -22073,6 +22077,12 @@ Answer with the JSON object described by the response format.`;
       return `<div class="why small hkgk"><b>In net</b> <span class="dim">(Real, since its reading)</span>: ${L.map(([k, n, tg]) => `${esc(k)} ${esc(n)}${tg ? ` (${esc(tg)})` : ''}`).join(' · ')}</div>`;
     } catch { return ''; }
   }
+  /** (its review) goalieNow for a side in the live box, trusted only once a goalie of it has ice time (or two have): Real's first box of a
+   *  game can list both at 0:00, and startGoalie then takes whoever is listed first — the backup is no goalie "in net" then → { now, off } or null. */
+  function hkGkIn(box, tid, gameId) {
+    let G = null; try { G = goalieNow({ playerBoxScores: box }, tid, gameId); } catch { G = null; }
+    return G && G.now && (+G.now.toi > 0 || G.now.two) ? G : null;
+  }
   const HKX_SV_MK = /\bsaves?\b|goals? against/i, HKX_SV_NOT = /save ?%|save percentage|\bsv ?%|shots? on goal/i;
   /** (#106) A goalie's saves or goals-against prop card: SAVES PROJECTION's numbers before the game, saves on track in play → html or ''. */
   function hkGkCardHtml(t, rec, st) {
@@ -22084,14 +22094,15 @@ Answer with the JSON object described by the response format.`;
         if (cur.boxAt && Date.now() - cur.boxAt >= BOX_OLD) return ''; // (an old box: the card's own line says its moment)
         const box = Array.isArray(cur.liveBox) ? cur.liveBox : [], row = findBox(box.filter(isGoalie), t.player); if (!row) return '';
         const sv = parseStat(statMap(row.statValues)['sv/s']); if (!sv || sv[1] == null || !Number.isFinite(+sv[0])) return '';
-        const tid = row.teamId, me = String(pidOf(row)); let G = null; try { G = goalieNow({ playerBoxScores: box }, tid, g.id); } catch { G = null; }
+        const tid = row.teamId, me = String(pidOf(row)), G = hkGkIn(box, tid, g.id);
         if (G && (G.off || []).some(o => o && String(o.id) === me)) return hkxWrap(`Pulled — ${sv[0]} saves on ${sv[1]} shots, ${sv[1] - sv[0]} against: his numbers are final`);
         if (G && G.now && String(G.now.id) !== me) return hkxWrap(`Not in net now — ${clip(pname(G.now.b.player) || 'the other goalie', 28)} is`);
-        const has = `has ${sv[0]} save${sv[0] === 1 ? '' : 's'} on ${sv[1]} shot${sv[1] === 1 ? '' : 's'}${ga ? `, ${sv[1] - sv[0]} against` : ''}`;
+        // (its review: the tracker's own line says "has N" and "on track for N" — this one says only the shots to come and the rate it
+        //  is priced at, never a total of its own; with nothing kept, or in overtime, it would only repeat the tracker: nothing)
         const P = REG_PERIODS.nhl, left = +g.period > P ? null : fracLeftRaw(g, 'nhl') * P * 20, S = K && K.s && Array.isArray(K.s[tid]) ? K.s[tid] : null;
-        if (left == null || !(left > 0.5) || !S || !(+S[0] > 0)) return hkxWrap(has);
+        if (left == null || !(left > 0.5) || !S || !(+S[0] > 0)) return '';
         const kept = isRec(S[1]) && Number.isFinite(+S[1][me]) && +S[1][me] > 0.8, rate = kept ? +S[1][me] : HKX_LG_SV, more = (+S[0] * left) / 60, f1 = v => (Math.round(v * 10) / 10).toFixed(1);
-        return hkxWrap(`${has} · ~${f1(more)} more shots in the ${Math.round(left)} min left at ${kept ? 'his' : "the league's"} ${hkSvT(rate)} → ${ga ? `~${f1(sv[1] - sv[0] + more * (1 - rate))} against` : `~${f1(sv[0] + more * rate)} saves`} on track (SAVES PROJECTION's ${f1(+S[0])} shots, shrunk to the league)`);
+        return hkxWrap(`${sv[0]} save${sv[0] === 1 ? '' : 's'} on ${sv[1]} shot${sv[1] === 1 ? '' : 's'} so far · ~${f1(more)} more shots in the ${Math.round(left)} min left at ${hkSvT(rate)} (${kept ? "SAVES PROJECTION's rate, shrunk to the league" : "the league's rate"})`);
       }
       if (isEnded(g)) return '';
       const s = sideIn(String(t.team || ''), nm), sides = s === 'a' || s === 'h' ? [s] : ['a', 'h'];
@@ -22188,7 +22199,7 @@ Answer with the JSON object described by the response format.`;
       return `<div class="msg dim hkres" title="From Real's final box: its power plays and power-play goals (pp% × ppo — Real has no column of its own), and the empty-net goals (each side's goals less the goals against on the other side's goalies, only when the box holds every goal). Display only.">Special teams at the final, from Real's box: ${s}.</div>`;
     } catch { return ''; }
   }
-  const hkLadMemo = { k: '', m: new Map() };
+  const hkLadMemo = new Map(); // (its review: by player — two goalies' expands open at once each keep their own; 8 at most)
   /** (#56) A goalie's expand on the Projections tab: Saves 20+ / 25+ / 30+ (35+ from a projection of 28) priced as the panel prices a count
    *  — propChance on his own projection before the game, the tracker in play (his saves now) — beside his saves and goals against now → html or ''. */
   function hkSvLadderHtml(pl, rec) {
@@ -22197,23 +22208,27 @@ Answer with the JSON object described by the response format.`;
       let O = null; try { O = ownProj(pl, sp, rec).find(x => x.market === 'Saves'); } catch { O = null; } if (!O || !(O.v > 0)) return '';
       const g = cur.game, here = bbHere(rec) && !!g; if (here && playedOut(g)) return ''; // (at the final: the panel's own lines mark how each ended)
       const live = here && isLive(g), props = ((rec && rec.pred && rec.pred.player_props) || []).some(t => t && samePl(t.player, pl.player));
-      if (!live && !props) return ''; // (no props of his: the panel's own lines under his row already list these rungs)
+      if (!props) return ''; // (no props of his: the panel's own lines under his row already list these rungs — before the game and in play: one ladder, its review)
       const ks = HKX_RUNG.filter(k => k < 35 || O.v >= 28), nm = namesOf(rec) || namesOf(cur.data);
       let row = null, sv = null; if (live && Array.isArray(cur.liveBox)) { row = findBox(cur.liveBox.filter(isGoalie), pl.player); sv = row ? parseStat(statMap(row.statValues)['sv/s']) : null; }
-      if (live && (!row || !sv || sv[1] == null)) return ''; // (in play only for a goalie Real's box has)
+      if (live && (!row || !sv || sv[1] == null || !Number.isFinite(+sv[0]))) return ''; // (in play only for a goalie Real's box has)
+      let off = false; if (live) { const G = hkGkIn(cur.liveBox, row.teamId, g.id), me = String(pidOf(row)); off = !!(G && (G.off || []).some(o => o && String(o.id) === me)); if (G && !off && G.now && String(G.now.id) !== me) return ''; } // (pulled: his numbers are final; not in net: nothing to price)
+      const c0 = k => { const q = propChance(O.t, `${k}+`, true, O.count); return q == null || !Number.isFinite(q) ? null : Math.round(100 * Math.min(0.99, Math.max(0.01, q))); }; // (the reading's own price at the rung — the tracker's need is worked out from it, its review)
       const one = k => {
-        if (!live) { const q = propChance(O.t, `${k}+`, true, O.count); return q == null || !Number.isFinite(q) ? null : { c: Math.round(100 * Math.min(0.99, Math.max(0.01, q))) }; }
-        const t = { player: pl.player, team: pl.team, market: 'Saves', pick: 'over', line: String(k - 0.5), confidence: 50, projection: O.t.projection, range_low: O.t.range_low, range_high: O.t.range_high, at0: O.t.at0, gen: 1, reason: '' };
+        const c = c0(k); if (!live) return c == null ? null : { c };
+        if (off) return { d: +sv[0] >= k ? 'won' : 'lost' }; // (pulled: every rung his saves reached is in, every one above them out)
+        if (c == null) return null;
+        const t = { player: pl.player, team: pl.team, market: 'Saves', pick: 'over', line: String(k - 0.5), confidence: c, projection: O.t.projection, range_low: O.t.range_low, range_high: O.t.range_high, at0: O.t.at0, gen: 1, reason: '' };
         let st = null; try { st = anchorLive(trackPick(t, true, rec, g, cur.liveBox), t); } catch { st = null; } if (!st) return null;
         return st.done === 'won' || st.done === 'lost' ? { d: st.done } : st.done ? null : { c: ladPct(st) };
       };
-      const mk = [cur.key, rec && rec.at, live ? [g.period, g.timeRemainingMinutes, g.timeRemainingSeconds, g.awayTeamScore, g.homeTeamScore, cur.boxAt || 0].join(',') : 'pre', pl.player].join('|');
-      if (hkLadMemo.k !== mk) { hkLadMemo.k = mk; hkLadMemo.m = new Map(ks.map(k => [k, one(k)])); }
-      const cells = ks.map(k => { const x = hkLadMemo.m.get(k); return !x ? '' : x.d ? `<span>${stateMark(x.d)}${k}+</span>` : x.c != null ? `<span>${k}+ <span class="${confClass(x.c)}">${gradeHtml(x.c)}</span></span>` : ''; }).filter(Boolean);
+      const mk = [cur.key, rec && rec.at, live ? [g.period, g.timeRemainingMinutes, g.timeRemainingSeconds, g.awayTeamScore, g.homeTeamScore, cur.boxAt || 0, off ? 1 : 0].join(',') : 'pre'].join('|'), pk = String(pl.player);
+      let M = hkLadMemo.get(pk); if (!M || M.k !== mk) { M = { k: mk, m: new Map(ks.map(k => [k, one(k)])) }; hkLadMemo.delete(pk); hkLadMemo.set(pk, M); while (hkLadMemo.size > 8) hkLadMemo.delete(hkLadMemo.keys().next().value); }
+      const cells = ks.map(k => { const x = M.m.get(k); return !x ? '' : x.d ? `<span>${stateMark(x.d)}${k}+</span>` : x.c != null ? `<span>${k}+ <span class="${confClass(x.c)}">${gradeHtml(x.c)}</span></span>` : ''; }).filter(Boolean);
       if (!cells.length) return '';
       const s = row ? row.teamId === g.awayTeamId ? 'a' : 'h' : sideIn(String(pl.team || ''), nm), os = s === 'a' ? 'h' : s === 'h' ? 'a' : null;
-      const oR = os ? hkRow(rec, nm, os, /^shots? on goal$|^sog$|^shots$/i) : null; let ot = null; if (live && oR) { try { ot = hkOnTrack(rec, [oR])[0]; } catch { ot = null; } }
-      const has = live ? `has ${sv[0]} on ${sv[1]} shots, ${gaAt(statMap(row.statValues)) ?? sv[1] - sv[0]} against` : `projects ${(Math.round(O.v * 10) / 10).toFixed(1)}`;
+      const oR = os ? hkRow(rec, nm, os, /^shots? on goal$|^sog$|^shots$/i) : null; let ot = null; if (live && oR && !off) { try { ot = hkOnTrack(rec, [oR])[0]; } catch { ot = null; } }
+      const has = live ? `${off ? 'pulled — ' : ''}has ${sv[0]} on ${sv[1]} shots, ${gaAt(statMap(row.statValues)) ?? sv[1] - sv[0]} against` : `projects ${(Math.round(O.v * 10) / 10).toFixed(1)}`;
       const faces = oR ? ` · ${esc(hkK(g || {}, nm, os))}'s shots on goal: the reading ${Math.round(+oR.value)}${ot != null ? `, on track for ${Math.round(ot)}` : ''}` : '';
       return `<div class="pp hksvl" title="His saves at each rung, priced as the panel prices a count from this reading's own projection — in play by the tracker, from his saves now. Not Real's lines, no odds; not graded."><span class="mk">Saves ladder <span class="dim">· ${esc(has)}${faces}</span></span> ${cells.join(' ')}</div>`;
     } catch { return ''; }
