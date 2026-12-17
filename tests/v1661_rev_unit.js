@@ -20,7 +20,7 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
 }
 
 // R3 — the low no-key panel dragged: the low placement goes with the first move (no window-tall box over Real's page)
-T('R3: panelDrag drops .nkb as the panel moves', () => [/if \(p\) \{ d\.wrap\.classList\.remove\('nkb'\);/.test(SRC), '']);
+T('R3: panelDrag drops .nkb as the panel moves', () => [/if \(p\) \{ (?:if \(d\.wrap\.classList\) )?d\.wrap\.classList\.remove\('nkb'\);/.test(SRC), '']);
 
 // R4 — raTick redraws the stage line once the marks are kept
 T('R4: raTick calls raLineShow after keeping the stage marks', () => [/gsOk\(RA_ST, all2\);\s*\n\s*try \{ raLineShow\(\); \}/.test(SRC), '']);

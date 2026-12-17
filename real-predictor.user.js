@@ -32036,7 +32036,7 @@ Answer with the JSON object described by the response format.`;
       d.moved = true;
       if (!d.box) d.box = panelBox(d.wrap);
       const p = panelClamp({ x: d.l0 + dx, y: d.t0 + dy }, d.box);
-      if (p) { d.wrap.classList.remove('nkb'); d.wrap.style.left = `${p.x}px`; d.wrap.style.top = `${p.y}px`; d.wrap.style.right = 'auto'; try { if (typeof d.fit === 'function') d.fit(); } catch { /* its list as it was */ } }
+      if (p) { if (d.wrap.classList) d.wrap.classList.remove('nkb'); d.wrap.style.left = `${p.x}px`; d.wrap.style.top = `${p.y}px`; d.wrap.style.right = 'auto'; try { if (typeof d.fit === 'function') d.fit(); } catch { /* its list as it was */ } }
       if (e.cancelable) e.preventDefault();
     }, true);
     const up = e => {
