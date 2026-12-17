@@ -110,7 +110,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   // the down is the last /light's, the clock the store's: 40 s run since that ball was read — a down may be gone
   const S4 = mk(NFL({ ...ball('a', 3, 10, 70), period: 4, periodName: '4th', timeRemainingMinutes: 1, timeRemainingSeconds: 20, awayTeamScore: 24, homeTeamScore: 20, homeTimeoutsLeft: 0 }));
   look(S4, S4.cur.game); const gl = { ...S4.cur.game, timeRemainingMinutes: 0, timeRemainingSeconds: 40 }; S4.cur.game = gl;
-  T('…3rd down read at 1:20, the clock now 0:40 (a kneel may have used the 3rd): taken as the 4th — 0:38 back, no "can kneel it out"', () => { const k = S4.fdKneelNow(gl, 'nfl'); return [k && !k.ok && k.dn === 4 && k.back === 38, k]; });
+  T('…3rd down read at 1:20, the clock now 0:40: priced from 1:20 with the snap at once (review: never a used down counted twice) — 0:37 back, no "can kneel it out"', () => { const k = S4.fdKneelNow(gl, 'nfl'); return [k && !k.ok && k.dn === 3 && k.back === 37, k]; });
 }
 // ─────────────── §5 the Spread tile late ───────────────
 {
@@ -130,7 +130,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   const g = NFL({ ...ball('a', 2, 7, 18) }), S = mk(g);
   T('§6 Total tile: "KC\'s drive at the DEN 18: a touchdown ~X% · a field goal ~Y% · no points ~Z% · a field goal from here: 35 yards" — by csDrive\'s own points, adding to 100', () => {
     const w = strip(S.fdTotHtml(g, 'nfl')), m = /KC's drive at the DEN 18: a touchdown ~(\d+)% · a field goal ~(\d+)% · no points ~(\d+)% · a field goal from here: 35 yards/.exec(w);
-    const ep = S.csDrive(18, 2, 7), mk0 = S.csFgMake(18), am = 3 * 0.75 * mk0, td = (ep - am) / (7 - am);
+    const ep = S.csDrive(18, 2, 7), e1 = S.csDrive(18, 1), mk0 = S.csFgMake(18), f3 = 3 * mk0, pc = (ep - f3) / (e1 - f3), am = 3 * 0.75 * mk0, td = pc * (e1 - am) / (7 - am); // (review: csDrive's own model — its chance to move the chains to the 1st down's split, the rest the kick)
     return [m && +m[1] + +m[2] + +m[3] === 100 && +m[1] === Math.round(td * 100), [w, td]];
   });
   // the drive seen from its start: DEN punts, KC 1st & 10 at its own 25 at 8:00, then 2nd & 7 at the DEN 18 at 4:55
@@ -149,6 +149,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
   S.cur.liveBox = [row(1, 31, 'Isiah', 'Pacheco', 'RB', { car: '12', ruyds: '60', rutd: '1', td: '1' }), row(2, 31, 'Travis', 'Kelce', 'TE', { rec: '5', reyds: '50', retd: '1', td: '1' }), row(3, 31, 'Harrison', 'Butker', 'K', { fg: '2/3', 'xp%': '100' }),
     row(4, 32, 'Javonte', 'Williams', 'RB', { car: '10', ruyds: '40', rutd: '1', td: '1' }), row(5, 32, 'Wil', 'Lutz', 'K', { fg: '1/1' })];
   S.cur.liveTeamBox = [{ teamId: 31, statValues: sv({ yds: '300' }) }, { teamId: 32, statValues: sv({ yds: '250', sfty: '1' }) }];
+  S.cur.livePeriods = [{ name: '1st', awayTeamScore: 7, homeTeamScore: 5 }, { name: '2nd', awayTeamScore: 13, homeTeamScore: 7 }, { name: '3rd', awayTeamScore: null, homeTeamScore: null }]; // (review: the box's own score, its period rows — the score now)
   T('§7 "scored so far: KC 2 TD · 2 FG — DEN 1 TD · 1 FG · 1 safety" (20 = 12 + 6 + 2 tries; 12 = 6 + 3 + 2 + 1 try)', () => [/scored so far: KC 2 TD · 2 FG — DEN 1 TD · 1 FG · 1 safety/.test(strip(S.fdMakeTxt(g, 'nfl'))), strip(S.fdMakeTxt(g, 'nfl'))]);
   const g2 = { ...g, homeTeamScore: 19 }; S.cur.game = g2;
   T('…a box behind the score (DEN 19, its box 11 + 1 try at most): nothing said', () => [S.fdMakeTxt(g2, 'nfl') === '', S.fdMakeTxt(g2, 'nfl')]);

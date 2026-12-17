@@ -18786,8 +18786,9 @@ Answer with the JSON object described by the response format.`;
       // the projection is in the same terms as the line: for the rest of the game, for the half, or for the whole game
       const pj = +t.projection, a0 = Number.isFinite(+t.at0) ? +t.at0 : null, e0 = 1 - f0;
       const wNow = win && win.what !== 'rest of the game' ? Math.max(0, win.s1 - Math.max(e, win.s0)) : fNow, wAt = win && win.what !== 'rest of the game' ? Math.max(1e-6, win.s1 - Math.max(e0, win.s0)) : f0;
-      const rest = teamRest({ pj, a0, v, typ, team, win, wNow, wAt, k, e, e0, sport, game }); // (1.28: shared with the Projections tab's live numbers)
+      let rest = teamRest({ pj, a0, v, typ, team, win, wNow, wAt, k, e, e0, sport, game }); // (1.28: shared with the Projections tab's live numbers)
       if (rest == null) return null;
+      if (B.cs && B.cs.kn) rest *= B.cs.kn.f; // (1.67.0 (e) review: the side ahead kneeling it out — only kneels are left, so no more touchdowns, field goals, first downs or yards either: a team number cut as the score's rest is, never "Over 44.5" under 1% beside a touchdowns Over at 15%)
       const tsHit = TEAM_STATS.find(([re]) => re.test(mk) || re.test(shown)), label0 = tsAlts.length === 1 && tsAlts[0].length === 1 && tsAlts[0][0] === 'red' ? 'red cards' : tsHit ? (mk.match(tsHit[0]) || shown.match(tsHit[0]) || [cnt || 'it'])[0].toLowerCase() : (cnt && cnt !== 'other' ? cnt : 'it'), /* (1.30: "sent off", "dismissals" — named as what is counted) */ /* (1.26.2: a pick that came in by its counts — "NYY Ks" — matches no market word: named by what it counts, never a crash) */ label = sofar === 1 && /^(corners|cards|hits|sacks|turnovers|rebounds|assists|steals|blocks|fouls|threes|interceptions|first downs)$/.test(label0) ? label0.replace(/s$/, '') : label0;
       const lab1 = n => { if (n !== 1) return label; const L0 = String(label), L1 = L0.replace(/ies$/, 'y').replace(/([^s])s$/, '$1'); return L1 !== L0 || !/\s/.test(L0) ? L1 : L0.replace(/^(\S+?)ies\b/, '$1y').replace(/^(\S*[^s\s])s\b/, '$1'); }; // "1 home run", "1 penalty", "1 corner" — 1.63.1: "1 shot on target" (it said "1 shots on target")
       if (sofar > L) return { p: isOver ? 1 : 0, txt: `${tag}${ended ? `finished with ${sofar} ${lab1(sofar)}` : `${sofar} ${lab1(sofar)} so far`}, past ${L}`, done: isOver ? 'won' : 'lost' };
@@ -22410,6 +22411,7 @@ Answer with the JSON object described by the response format.`;
     // (1.41 review) an NFL regular-season game level at "End OT" is over, a tie (tieOk): nothing more to come anywhere on the tab — the
     // Final, the players, the team numbers and the legend as at a settled end, overtime's column what it came to
     if (B && sport === 'nfl' && !/post/i.test(String(g.seasonType || '')) && B.otNext && +g.period > (REG_PERIODS.nfl || 4) && B.a === B.h) B = { ...B, settled: true, otNext: false, ra: 0, rh: 0, secs: null, fNow: 0, k: 0, tie: true }; // (fNow / k: liveBase's own at a settled end — the team numbers' rest reads them)
+    const knF = B && B.cs && B.cs.kn && Number.isFinite(+B.cs.kn.f) ? +B.cs.kn.f : 1; // (1.67.0 (e) review: the side ahead kneeling it out — liveBase cut the score's rest; the team numbers and the players below the same)
     const num = v => (v !== null && v !== '' && Number.isFinite(+v) ? +v : null), C = sport === 'soccer' ? goalCurve : x => x;
     // (1.28 review) Real's box is "now" only while it is fresh: the box an in-game reading was made from, or one read before the tab was
     // left, can be minutes old (the live check reads it every 36 s only while something on screen needs it) — older than BOX_OLD,
@@ -22493,7 +22495,7 @@ Answer with the JSON object described by the response format.`;
             if (a0 == null && B.f0 < 0.97) for (const t of p.team_picks || []) { if (countsOf(t) !== alts || num(t.at0) == null) continue; const tm = teamOf(t, names), sd2 = tm !== undefined ? tm : sideIn(String(t.market || ''), names); if (sd2 === side) { a0 = num(t.at0); break; } }
             if (a0 == null && B.f0 < 0.97) out = { none: 'moment' };
             else {
-              const more = teamRest({ pj: +row.value, a0, v, typ, team: side, win: null, wNow: B.fNow, wAt: B.f0, k: B.k, e: 1 - B.fNow, e0: 1 - B.f0, sport, game: g, row: true }); // (a whole-game number: never read as a rest-of-game one)
+              const more = teamRest({ pj: +row.value, a0, v, typ, team: side, win: null, wNow: B.fNow, wAt: B.f0, k: B.k, e: 1 - B.fNow, e0: 1 - B.f0, sport, game: g, row: true }) * knF; // (a whole-game number: never read as a rest-of-game one; 1.67.0 (e) review: a kneel-out's cut, as the tracker's)
               out = { have: v, more: Number.isFinite(more) ? Math.max(0, more) : 0, secs: B.secs };
             }
           }
@@ -22532,7 +22534,7 @@ Answer with the JSON object described by the response format.`;
       const nowTxt = lab in L.m && MMSS.test(String(L.m[lab]).trim()) ? String(L.m[lab]).trim() : now.length > 1 && Number.isFinite(now[1]) ? `${now[0]}/${now[1]}` : String(now[0]);
       if (final) return { got: now[0], nowTxt };
       const at = player.at ? (lab === 'ga' && player.at.ga == null && gaAt(player.at) != null ? [gaAt(player.at)] : statNum(player.at[lab])) : null, c0 = at && Number.isFinite(at[0]) ? at[0] : B.f0 < 0.97 ? proj * (1 - B.f0) : 0; // (his number at the reading's moment, else his share of the projection by then)
-      const more = L.gone || B.settled ? 0 : Math.max(0, proj - c0) * B.k * L.hurtF;
+      const more = L.gone || B.settled ? 0 : Math.max(0, proj - c0) * B.k * L.hurtF * knF; // (1.67.0 (e) review: a kneel-out's cut, as the props' benchF)
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt };
     };
     return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on }; // (1.65.0 b: on: the dot beside a player on the floor now)
@@ -24094,16 +24096,17 @@ Answer with the JSON object described by the response format.`;
    *  - fdNeed / fdSpreadHtml: the Spread tile in the 4th's last FD_LATE seconds: what the side behind needs ("a field goal ties it, a
    *    touchdown wins it"), the ball and its timeouts.
    *  - fdDriveTxt: the Total tile with a side inside FD_DRIVE_YTE: the drive's touchdown / field goal / no points split by csDrive's own
-   *    points (its make at FD_FG_TRY of a try), a field goal's distance, and the drive so far when this tab saw it begin.
+   *    points on its own model (a later down: its chance to move the chains to the 1st down's split — FD_FG_TRY of a try there —, the
+   *    rest the kick), a field goal's distance, and the drive so far when this tab saw it begin (a gap in its looks starts it again).
    *  - fdMakeTxt: how each side's points came — touchdowns (footballTds), field goals (the kickers' FG made), safeties (the box's sfty) —
-   *    only when they add up to the score with the tries left over.
+   *    only when the box's own score (its period rows) is the score now and they add up to it with the tries left over.
    *  - fdQbKeep / fdQbNote: QUARTERBACK STARTS' tonight line kept on a pre-game reading (`qb`: the usual starter, his status, the starter
-   *    the reading took as its sample) and said on the reading; in play, a starter read out who is throwing, and a side using two
-   *    quarterbacks (who threw last, this tab's boxes) — Real's box only. */
+   *    the reading took as its sample) and said on the reading; in play, a starter read out who is throwing ("may run low" only for one
+   *    it had out), and a side using two quarterbacks (who threw last, this tab's boxes) — Real's box only; nothing at the final. */
   const FD_BALL = ['down', 'distanceToGo', 'yardsToEndzone', 'yardline', 'yardlineTerritory', 'possessionTeamId', 'urgentPossession'];
   const FD_STALE_RUN = 90, FD_LATE = 480, FD_TO_LATE = 300, FD_DRIVE_YTE = 40, FD_FG_YTE = 45, FD_FG_TRY = 0.75;
   const KN_SNAP = 2, KN_GAP = 39, KN_SAFE = 6, KN_REST = 0.03, KN_SHOW = 240, KN_BACK_SAY = 90;
-  const fdMem = new Map(); // 'sport:id' → { sig, sc, h, e, side, hadDown, stale, drive: { side, y0, e0, h, sc, seen } } — this tab only, never stored
+  const fdMem = new Map(); // 'sport:id' → { sig, sc, h, e, to, side, hadDown, stale, le, lt, gap, drive: { side, y0, e0, h, sc, seen } } — this tab only, never stored
   const fdQbMem = new Map(); // 'sport:id' → { att: { pid: throws }, last: { side: pid } } — this tab only, never stored
   const FD_ORD = ['', '1st', '2nd', '3rd', '4th'];
   const fdSc = g => `${+g?.awayTeamScore || 0}-${+g?.homeTeamScore || 0}`;
@@ -24111,32 +24114,42 @@ Answer with the JSON object described by the response format.`;
   const fdKey = (g, s) => String((s === 'a' ? g?.awayTeam?.key : g?.homeTeam?.key) || (s === 'a' ? 'away' : 'home'));
   const fdSig = g => { const ai = g?.additionalInfo || {}; return `${csPossOf(g)}|${ai.down ?? ''}|${ai.distanceToGo ?? ''}|${ai.yardsToEndzone ?? ''}`; };
   const fdClk = s => { const t = Math.max(0, Math.round(+s || 0)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-  /** Real's ball as the game holds it → { side, yte, down, togo, goal } or null (no side, no down: a kick-off, the try after a touchdown). */
+  /** Real's ball as the game holds it → { side, yte, down, togo, goal } or null (no side, no down: a kick-off, the try after a touchdown).
+   *  (review: the distance in three states — a number short of the end zone is "& N", one that reaches it "& goal", none (missing, null,
+   *  '' — fdBallIn keeps a field the clock read's answer lacks as null) no word for it and `togo` undefined, so csDrive takes its own
+   *  distance; only a 1st down inside the 10, which is always goal to go, says "& goal" without one) */
   function fdBall(g) {
     const ai = g?.additionalInfo || {}, side = csPossOf(g), yte = +ai.yardsToEndzone, dn = +ai.down;
     if (!side || ai.yardsToEndzone == null || ai.yardsToEndzone === '' || !Number.isFinite(yte) || !(yte > 0 && yte < 100) || !(dn >= 1 && dn <= 4)) return null;
-    const t0 = +ai.distanceToGo, goal = !(Number.isFinite(t0) && t0 > 0 && t0 < yte);
-    return { side, yte, down: dn, togo: goal ? yte : t0, goal };
+    const d0 = ai.distanceToGo, t0 = +d0, known = d0 != null && d0 !== '' && Number.isFinite(t0) && t0 > 0, goal = known ? t0 >= yte : dn === 1 && yte <= 10;
+    return { side, yte, down: dn, togo: goal ? yte : known ? t0 : undefined, goal };
   }
-  const fdDownTxt = b => `${FD_ORD[b.down]} & ${b.goal ? 'goal' : b.togo}`;
+  const fdDownTxt = b => (b.goal ? `${FD_ORD[b.down]} & goal` : b.togo != null ? `${FD_ORD[b.down]} & ${b.togo}` : `${FD_ORD[b.down]} down`);
   const fdSpot = (b, g) => (b.yte === 50 ? 'midfield' : `the ${fdKey(g, b.yte < 50 ? (b.side === 'a' ? 'h' : 'a') : b.side)} ${b.yte < 50 ? b.yte : 100 - b.yte}`);
   /** A break, the end, 0:00 of the 2nd or the 4th: no drive is on (csRealF's rule). */
   function fdOff(g, sp) {
     let pl = null; try { pl = periodLeft(g, sp); } catch { pl = null; }
     return pl == null ? /half ?time|^half$|^ht$|^end\b|intermission|break/i.test(String(g?.periodName || '')) || !!endState(g, sp) : pl <= 0 && (+g.period === 2 || +g.period >= 4);
   }
-  /** This tab's memory of the game's ball: a new ball (side, down, distance, yard line) notes the score, the half and the clock it came
-   *  at; the same ball with another score or half, or through FD_STALE_RUN seconds of running clock, is stale. A drive starts when the ball
-   *  changes sides, the half or the score changes; `seen` when this tab saw it begin. */
+  /** This tab's memory of the game's ball: a new ball (side, down, distance, yard line) notes the score, the half, the clock and the
+   *  timeouts it came at; the same ball with another score or half, or through FD_STALE_RUN seconds of running clock, is stale. A drive
+   *  starts when the ball changes sides, the half or the score changes; `seen` when this tab saw it begin.
+   *  (review: the other side's possession can go unseen — the tab in the background, where the live check reads nothing, or the panel not
+   *  drawn — and the old drive was kept with its start spot and time: "40 yards in 7:20 since the KC 25" for a drive begun at the KC 40.
+   *  So a gap — the clock run while the tab was in the background since the last look, FD_STALE_RUN seconds of it between two looks, or the
+   *  last ball standing that long — starts the next ball's drive again, not seen begin; a ball-less moment seen after it (a kick-off, a
+   *  try) is a start this tab saw.) */
   function fdLook(g, sp) {
     if (!g || !CS_AVG_DRIVE[sp]) return null;
     const k = `${sp}:${g.id}`, sig = fdSig(g), sc = fdSc(g), h = fdHalf(g.period); let e = null; try { e = csElapsed(g, sp); } catch { e = null; }
     let M = fdMem.get(k);
     if (!M) { M = { sig: null, drive: null }; fdMem.set(k, M); while (fdMem.size > 6) fdMem.delete(fdMem.keys().next().value); }
+    if (M.le != null && e != null && e > M.le && ((M.lt != null && hiddenSince(M.lt)) || e - M.le >= FD_STALE_RUN)) M.gap = true; // (the clock ran with the tab away, or unlooked-at too long)
+    if (e != null) M.le = e; M.lt = Date.now();
     if (M.sig !== sig) {
-      const b = fdBall(g), D = M.drive;
-      if (b && (!D || D.side !== b.side || D.h !== h || D.sc !== sc)) M.drive = { side: b.side, y0: b.yte, e0: e, h, sc, seen: M.sig != null && (M.side !== b.side || M.sc !== sc || !M.hadDown) };
-      M.sig = sig; M.sc = sc; M.h = h; M.e = e; M.side = b ? b.side : csPossOf(g); M.hadDown = !!b;
+      const b = fdBall(g), D = M.drive, gap = !!M.gap || (M.sig != null && e != null && M.e != null && e - M.e >= FD_STALE_RUN);
+      if (b && (gap || !D || D.side !== b.side || D.h !== h || D.sc !== sc)) M.drive = { side: b.side, y0: b.yte, e0: e, h, sc, seen: M.sig != null && !gap && (M.side !== b.side || M.sc !== sc || !M.hadDown) };
+      M.sig = sig; M.sc = sc; M.h = h; M.e = e; M.to = fdTimeouts(g); M.side = b ? b.side : csPossOf(g); M.hadDown = !!b; M.gap = false;
     }
     M.stale = M.sc !== sc || M.h !== h || (e != null && M.e != null && e - M.e >= FD_STALE_RUN);
     return M;
@@ -24178,13 +24191,14 @@ Answer with the JSON object described by the response format.`;
     } catch { return ''; }
   }
   /** The clock-kill from here: T seconds left, the side ahead kneeling from `down`, the other side with tmo timeouts, the two-minute
-   *  warning still to come when T > 2:00 → { ok (the clock runs out), back (what is left when the ball goes over on downs) }. */
+   *  warning still to come when T > 2:00 (tmw: whether it is, when T isn't the clock now — fdKneelCut's KN_SAFE seconds more) →
+   *  { ok (the clock runs out), back (what is left when the ball goes over on downs) }. */
   function fdKneel(T, down, tmo, sp, tmw = T > 120) {
     let t = +T || 0, n = Math.max(0, Math.min(3, Math.floor(+tmo || 0))), w = !!tmw;
     for (let dn = Math.max(1, Math.min(4, Math.floor(+down || 1))); dn <= 4; dn++) {
       t -= KN_SNAP; if (t <= 0) return { ok: true, back: 0 };
       if (dn === 4) break;
-      if (w && t > 120 && t - KN_GAP <= 120) { t = 120; w = false; continue; } // (the two-minute warning stops it: the defence keeps a timeout)
+      if (w && t - KN_GAP <= 120) { t = Math.min(t, 120); w = false; continue; } // (the two-minute warning stops it at 2:00 — or after this play, when the snap came at 2:01 or 2:02 and the play ended under it (review): the defence keeps a timeout)
       if (n > 0) { n--; continue; }
       t -= KN_GAP; if (t <= 0) return { ok: true, back: 0 };
     }
@@ -24197,13 +24211,15 @@ Answer with the JSON object described by the response format.`;
     if (b.yte >= 97 && lead <= 2) return null; // (backed up at its own 3: a kneel risks the safety that ties it)
     const T = fdLeft4(g, sp); if (!(T > 0) || T > KN_SHOW) return null;
     const to = fdTimeouts(g); if (!to) return null; // (Real's timeouts unknown: nothing said — they come with every push of Real's store)
-    // (the down is the last /light's, the clock the store's: the clock run since that ball was read may have used downs — the most it can
-    //  have used is taken, and the next snap as at once: never "can kneel it out" on a down already gone)
-    const M = fdMem.get(`${sp}:${g.id}`); let e = null; try { e = csElapsed(g, sp); } catch { e = null; }
-    const run = M && M.e != null && e != null ? Math.max(0, e - M.e) : 0, dn = b.down + (run > 1 ? 1 + Math.floor(Math.max(0, run - KN_SNAP) / (KN_GAP + KN_SNAP)) : 0);
-    if (dn > 4) return null;
-    const dt = b.side === 'a' ? to.h : to.a;
-    return { ...fdKneel(T, dn, dt, sp), T, dt, dn, b, lead };
+    // (the down is the last /light's, the clock the store's. Review: it used to take the most downs the clock run since could have used AND
+    //  the next snap as at once — both worst cases at the same time, a used down's play clock counted twice: within one down "can kneel it
+    //  out" and the cut turned on and off with the clock (1:40 ok, 1:37 not, 1:20 ok uncut, 1:10 cut). The side ahead picks when it snaps,
+    //  so the worst case is the snap at once when the ball was first seen: priced from that clock (T0 — only running clock counts), its
+    //  down, and the timeouts the other side had then — never fewer than Real shows now)
+    const M = fdMem.get(`${sp}:${g.id}`), same = !!M && M.sig === fdSig(g); let e = null; try { e = csElapsed(g, sp); } catch { e = null; }
+    const run = same && M.e != null && e != null ? Math.max(0, e - M.e) : 0, T0 = T + run;
+    const dt = b.side === 'a' ? to.h : to.a, then = same && M.to ? (b.side === 'a' ? M.to.h : M.to.a) : dt, dc = Math.max(dt, then);
+    return { ...fdKneel(T0, b.down, dc, sp, T0 > 120), T, T0, dt, dc, dn: b.down, b, lead };
   }
   /** liveBase's cut: the game on screen at this moment, a kneel-out that holds with KN_SAFE seconds more → { f, side }, or null. */
   let fdCutMemo = { k: '', v: null }; // (liveBase asks it for every line priced: once a moment of the game on screen and the one asked)
@@ -24212,7 +24228,7 @@ Answer with the JSON object described by the response format.`;
     if (!CS_AVG_DRIVE[sp] || !game || game.madeUp || game.kickoff) return null;
     const mk = `${sp}|${cur.sport}|${fdMoment(game)}|${fdMoment(cur.game)}`; if (fdCutMemo.k === mk) return fdCutMemo.v;
     let v = null;
-    if (csNow(game, sp)) { const k = fdKneelNow(game, sp); if (k && k.ok && fdKneel(k.T + KN_SAFE, k.dn, k.dt, sp).ok) v = { f: KN_REST, side: k.b.side }; }
+    if (csNow(game, sp)) { const k = fdKneelNow(game, sp); if (k && k.ok && fdKneel(k.T0 + KN_SAFE, k.dn, k.dc, sp, k.T0 > 120).ok) v = { f: KN_REST, side: k.b.side }; } // (review: the warning still to come as it was at T0 — never brought back by the 6 s more)
     fdCutMemo = { k: mk, v };
     return v;
   }
@@ -24249,8 +24265,14 @@ Answer with the JSON object described by the response format.`;
     const b = fdNow(g, sp); if (!b) return '';
     const K = esc(fdKey(g, b.side)), parts = [];
     if (b.yte <= FD_DRIVE_YTE) {
-      const ep = csDrive(b.yte, b.down, b.togo), mk = csFgMake(b.yte), am = 3 * FD_FG_TRY * mk;
-      const td = Math.max(0.02, Math.min(0.95, (ep - am) / Math.max(0.5, 7 - am))), fg = Math.max(0, (1 - td) * FD_FG_TRY * mk), pt = Math.round(td * 100), pf = Math.round(fg * 100);
+      // (review: csDrive prices a later down as the kick's points — its floor — plus its chance to move the chains × what a 1st down there
+      //  has more; the split read every down at FD_FG_TRY of a try and made up a touchdown on 4th & 8 at the 25, a field goal under the make
+      //  shown beside it. Now on csDrive's own model: that chance (pc, from its own numbers) to the 1st down's split — FD_FG_TRY of a try
+      //  there, csEP1 having no floor —, the rest the kick at csFgMake's make: 4th & long in range is the kick)
+      const ep = csDrive(b.yte, b.down, b.togo), e1 = csDrive(b.yte, 1), mk = csFgMake(b.yte), f3 = 3 * mk, am = 3 * FD_FG_TRY * mk;
+      const pc = b.down <= 1 ? 1 : e1 > f3 ? Math.max(0, Math.min(1, (ep - f3) / (e1 - f3))) : 0;
+      const td1 = Math.max(0.02, Math.min(0.95, (e1 - am) / Math.max(0.5, 7 - am))), fg1 = Math.max(0, (1 - td1) * FD_FG_TRY * mk);
+      const td = pc * td1, fg = (1 - pc) * mk + pc * fg1, pt = Math.round(td * 100), pf = Math.round(fg * 100);
       parts.push(`${K}'s drive at ${esc(fdSpot(b, g))}: a touchdown ~${pt}% · a field goal ~${pf}% · no points ~${Math.max(0, 100 - pt - pf)}%`);
       if (b.yte <= FD_FG_YTE) parts.push(`a field goal from here: ${b.yte + 17} yards`);
     }
@@ -24272,6 +24294,10 @@ Answer with the JSON object described by the response format.`;
       return left >= 0 && left <= 2 * td ? { td, fg, sf } : null;
     };
     const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0; if (a + h === 0) return '';
+    // (review: the tries' 0 to 2 a touchdown hid a field goal — or with 2 touchdowns a safety — Real's box hadn't caught up with: a score
+    //  Real's store pushed is shown at once, the box read after it. The box is checked against its own score, its period rows of the same
+    //  answer (pushBoxSc's): nothing said unless that is the score now)
+    const bs = pushBoxSc({ gameBoxScore: { periods: cur.livePeriods } }); if (!bs || bs[0] !== a || bs[1] !== h) return '';
     const A = one(g.awayTeamId, a), H = one(g.homeTeamId, h); if (!A || !H) return '';
     const w = (x, n1, n2) => (x ? `${x} ${x === 1 ? n1 : n2}` : '');
     const say = (s, x) => `${esc(fdKey(g, s))} ${[w(x.td, 'TD', 'TD'), w(x.fg, 'FG', 'FG'), w(x.sf, 'safety', 'safeties')].filter(Boolean).join(' · ') || 'nothing yet'}`;
@@ -24318,7 +24344,10 @@ Answer with the JSON object described by the response format.`;
       for (const x of Array.isArray(r.qb) ? r.qb : []) {
         if (!x || (x.s !== 'a' && x.s !== 'h')) continue;
         const K = keyOf(x.s), me = now[x.s].find(q => (x.ri && q.pid === x.ri) || samePl(q.name, x.rn));
-        if (here && me) { rows.push(`<b>${esc(x.rn)} is throwing tonight</b> (${me.cmp}/${me.att}) — the reading had him ${esc(x.st)}${x.an ? ` and took ${esc(x.an)}'s starts as ${K}'s sample` : ''}: its ${K} numbers may run low`); continue; }
+        // (review: "may run low" only for a starter QUARTERBACK STARTS gave as out — for one listed Questionable or Day-To-Day it told Claude
+        //  "if he sits, …'s starts are the sample", a conditional that hasn't happened; and the row only in play — at the final, nothing)
+        if (live && me) { rows.push(x.out ? `<b>${esc(x.rn)} is throwing tonight</b> (${me.cmp}/${me.att}) — the reading had him ${esc(x.st)}${x.an ? ` and took ${esc(x.an)}'s starts as ${K}'s sample` : ''}: its ${K} numbers may run low`
+          : `<b>${esc(x.rn)} is throwing tonight</b> (${me.cmp}/${me.att}) — the reading had him listed ${esc(x.st)}${x.an ? `: ${esc(x.an)}'s starts were its sample only if he sat` : ''}`); continue; }
         if (here && !live) continue;
         const sample = x.an ? `${esc(x.an)}'s ${x.n} start${x.n === 1 ? '' : 's'} in ${K}'s last games read are the reading's sample (${x.w}-${x.l}${x.n - x.w - x.l ? `-${x.n - x.w - x.l}` : ''}, ${x.pf}–${x.pa} a game)${x.n < 3 ? ' — a small one' : ''}`
           : x.nx ? `no start by ${esc(x.nx)} in ${K}'s last games read${x.rel ? ` (${x.rel} passes in relief)` : ''} — his would be a first start` : `no other quarterback has started in ${K}'s last games read`;
