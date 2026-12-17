@@ -2852,6 +2852,44 @@
     return out;
   }
 
+  /* ---------- 1.67.0 (h): baseball's own numbers kept with a reading (`bbk` on the saved reading, outside pred). What PITCHING STAFF & PARK
+     works out for the briefing anyway — each likely starter's leash, each bullpen's state tonight, the runs at this park — and the weather
+     Real lists for the game, kept small so the panel can show them between readings: the pitcher's line on his prop cards (bbPitHtml), the
+     bullpens on the Projections tab (bbPenHtml), the 9th with a lead (bbNinthHtml), the weather and the park before the first pitch
+     (bbWxHtml). Names and numbers only, as the briefing has them; display only — no chance reads them, and nothing of them goes to Claude
+     beyond the briefing they were made from, the review, the learners or Edge. */
+  const BB_SPORTS = /^(mlb|ncaabb)$/;
+  const bbR1 = v => (v != null && Number.isFinite(+v) ? Math.round(+v * 10) / 10 : null), bbR2 = v => (v != null && Number.isFinite(+v) ? Math.round(+v * 100) / 100 : null);
+  /** One likely starter's leash (leashOf), small: what the pitcher's line on his prop cards needs. `side` 'a' / 'h'; `p` his card, when the
+   *  game's lists have it (his first and last names, for the cards' names). Fewer than 3 starts read: none. */
+  function bbLkOf(c, side, Lh, p = null) {
+    if (!c || c.id == null || (side !== 'a' && side !== 'h') || !Lh || Lh.few || !Number.isFinite(+Lh.exit) || !Number.isFinite(+Lh.ppi) || !(+Lh.ppi > 0)) return null;
+    const nm = String(c.name || '').slice(0, 48), fn = String(p?.firstName || '').slice(0, 24), ln = String(p?.lastName || '').slice(0, 30);
+    return { id: String(c.id), s: side === 'h' ? 'h' : 'a', nm, ...(fn && ln ? { fn, ln } : {}), why: String(c.why || '').slice(0, 30), n: +Lh.n || 0, ex: Math.round(+Lh.exit), lo: Math.round(+Lh.lo), hi: Math.round(+Lh.hi),
+      ppi: bbR1(Lh.ppi), six: +Lh.six || 0, xo: bbR1(Lh.xOuts), ...(Lh.tight && Number.isFinite(+Lh.cap) ? { t: String(Lh.tight).slice(0, 60), cap: Math.round(+Lh.cap) } : {}) };
+  }
+  /** Kept on the briefing's data, a pitcher once (a briefing made twice keeps one). */
+  function bbLkKeep(d, side, c, Lh, p) { const k = bbLkOf(c, side, Lh, p); if (!k) return; const B = (d.bbk ||= {}); (B.lk ||= {})[k.id] = k; }
+  /** One bullpen tonight (BULLPEN AVAILABILITY's arms, each with out / lim / days / lev / era / outs), small: likely out, limited, the rested
+   *  top three, its leverage arms (save / hold / blown-save marks in the games read) with how each stands, the pen's ERA whole and available. */
+  function bbPenOf(arms, whole, avail) {
+    if (!Array.isArray(arms) || !arms.length) return null;
+    const nm = e => String(e?.name || '').slice(0, 40), dy = e => String(e?.days || '').slice(0, 60);
+    const rested = arms.filter(e => !e.out && !e.lim && !e.dd?.[0] && !e.dd?.[1]).sort((a, b) => (b.outs || 0) - (a.outs || 0)).slice(0, 3);
+    return { out: arms.filter(e => e.out).slice(0, 6).map(e => [nm(e), dy(e)]), lim: arms.filter(e => e.lim).slice(0, 6).map(e => [nm(e), dy(e)]), rest: rested.map(e => [nm(e), bbR2(e.era)]),
+      lev: arms.filter(e => +e.lev > 0).sort((a, b) => (+b.lev || 0) - (+a.lev || 0)).slice(0, 3).map(e => [nm(e), e.out ? 'out' : e.lim ? 'lim' : 'ok', +e.lev || 0, dy(e)]), whole: bbR2(whole), avail: bbR2(avail) };
+  }
+  function bbPenKeep(d, side, arms, whole, avail) { const k = bbPenOf(arms, whole, avail); if (k) ((d.bbk ||= {}).pen ||= {})[side === 'h' ? 'h' : 'a'] = k; }
+  /** What a baseball reading keeps (bbk): its starters' leashes, its bullpens, its park's runs and the weather Real lists → object or null. */
+  function bbKeepOf(d) {
+    const B = d?.bbk || {}, out = {};
+    const lk = Object.values(B.lk || {}).filter(Boolean).slice(0, 6); if (lk.length) out.lk = lk;
+    if (B.pen && (B.pen.a || B.pen.h)) out.pen = { ...(B.pen.a ? { a: B.pen.a } : {}), ...(B.pen.h ? { h: B.pen.h } : {}) };
+    if (Array.isArray(B.park) && B.park.some(v => v != null)) out.park = B.park.slice(0, 2).map(bbR1);
+    try { const wx = (d?.stats?.metadata?.details || []).map(x => (x && (x.label || x)) || '').filter(x => typeof x === 'string' && x && WEATHER_RE.test(x)).map(x => x.replace(/\s+/g, ' ').trim().slice(0, 48)).slice(0, 3); if (wx.length) out.wx = wx; } catch { /* no weather kept */ }
+    return Object.keys(out).length ? { v: 1, ...out } : null;
+  }
+
   /* ---------- baseball hit charts → contact quality (exit velocity, launch angle, expected average) */
   function hitSummary(j) {
     const b = j?.hitChartInfo?.battedBalls || [];
@@ -8539,6 +8577,7 @@
               const st = pitcherStarts(d, c.id, gmeta, sport), back = /return|back|activated/i.test(inj(c.id)), Lh = leashOf(st, back);
               const head = `  ${tk(tid)} ${c.name} (${c.why})`;
               if (Lh.few) { if (/tonight|next up/.test(c.why)) PL2.push(`${head} — ${st.length ? `only ${st.length} start${st.length > 1 ? 's' : ''} read (${st.map(s => `${s.pc} pitches, ${s.outs} outs`).join('; ')})` : 'no start read'}: too few starts read for a leash`); continue; }
+              try { bbLkKeep(d, tid === game.awayTeamId ? 'a' : tid === game.homeTeamId ? 'h' : null, c, Lh, (d.players?.players || []).find(q => String(q.id) === String(c.id)) || (d.key || []).find(q => String(q.id) === String(c.id)) || null); } catch { /* the pitcher's line on his cards shows none */ } // (1.67.0 (h): kept with the reading — bbLkOf)
               const pcl = st.map(s => s.pc).join(', ');
               let t = `${head} — last ${Lh.n} starts (newest first ${pcl} pitches${st.inferred ? '; starts inferred from pitch counts' : ''})${Lh.n === 3 ? ' (thin)' : ''}: ${f1(Lh.ppi)} pitches an inning, ${f1(Lh.ppb)} a batter, exits at ${Math.round(Lh.exit)} (${Math.round(Lh.lo)}–${Math.round(Lh.hi)}), 6+ IP in ${Lh.six}/${Lh.n}, most ${Lh.outsMax} outs → about ${f1(Lh.xOuts)} outs, ~${f1(Lh.xBF)} batters; at his own K rate (${Math.round(100 * Lh.kRate)}%) ~${f1(Lh.xK)} K${sport === 'mlb' ? ' (before the matchup — STRIKEOUT MATCHUP\'s K replaces this where it lists him)' : ''}`;
               if (Lh.tight) t += ` · leash tight (${Lh.tight}): about ${Lh.cap} pitches`;
@@ -8589,6 +8628,7 @@
               const w = list => { const z = list.filter(e => e.era != null && e.outs > 0), o = z.reduce((a, e) => a + e.outs, 0); return o ? z.reduce((a, e) => a + e.era * e.outs, 0) / o : null; };
               const whole = w(arms), avail = w(arms.filter(e => !e.out)), out = arms.filter(e => e.out), lim = arms.filter(e => e.lim);
               const rested = arms.filter(e => !e.out && !e.lim && !e.dd[0] && !e.dd[1]).sort((a, b) => b.outs - a.outs).slice(0, 3);
+              try { bbPenKeep(d, tid === game.awayTeamId ? 'a' : 'h', arms, whole, avail); } catch { /* the bullpens on the Projections tab show none */ } // (1.67.0 (h): kept with the reading — bbPenOf)
               const era = e => (e.era != null ? `ERA ${e.era.toFixed(2)}` : 'ERA -');
               const parts = [];
               parts.push(`likely out: ${out.length ? out.map(e => `${e.name} (${e.days}${e.lev ? `; ${e.lev} save / hold / blown-save mark${e.lev > 1 ? 's' : ''} in these games` : ''}; ${era(e)})`).join(', ') : 'nobody'}`);
@@ -8606,6 +8646,7 @@
         const tot = (list, f) => avgOf(list.filter(f).map(x => (+x.homeTeamScore || 0) + (+x.awayTeamScore || 0)));
         const hl = (d.teamData[4]?.games || []).filter(x => isEnded(x) && x.id !== game.id), al = (d.teamData[1]?.games || []).filter(x => isEnded(x) && x.id !== game.id);
         const park = tot(hl, x => x.homeTeamId === game.homeTeamId);
+        try { if (park != null) (d.bbk ||= {}).park = [park, tot(hl, x => x.awayTeamId === game.homeTeamId)]; } catch { /* no park line before the first pitch */ } // (1.67.0 (h): the home side's runs a game at home and on the road — bbWxHtml)
         if (park != null) PL2.push(`Runs per game, both teams: in ${tk(game.homeTeamId)} home games ${f1(park)} · ${tk(game.homeTeamId)} road games ${f1(tot(hl, x => x.awayTeamId === game.homeTeamId))} · ${tk(game.awayTeamId)} road games ${f1(tot(al, x => x.awayTeamId === game.awayTeamId))} · ${tk(game.awayTeamId)} home games ${f1(tot(al, x => x.homeTeamId === game.awayTeamId))}`);
         if (PL2.length) L.push(`\n# PITCHING STAFF & PARK (recent starters, rotation order, each likely starter's leash — pitches an inning, usual exit, the outs and batters it gives — the bullpen tonight: who is likely out or limited, the rested arms, the pen's ERA whole and available; scoring at this park)\n` + PL2.join('\n'));
         // (1.26) WEEKEND VS MIDWEEK (college): a weekend series brings a team's best starters, a midweek game is often a bullpen day — runs for and
@@ -16225,6 +16266,20 @@ Answer with the JSON object described by the response format.`;
     if (FOUL_LIMIT[sport] && num(m.pf) >= FOUL_LIMIT[sport]) return 'fouled out';
     return null;
   }
+  /** (1.67.0 (h)) A baseball starter replaced adds nothing more: 'out of the game' for the game's starter (Real's SP mark; college: started 1)
+   *  once another pitcher of his side has thrown a pitch or got an out — the tracker's rest for his pitching props is 0, as a player subbed
+   *  off in soccer (goneFor). Never a reliever (Real's box doesn't say who came in after whom), never a batter's row, never a batting market
+   *  (`mk`: "Hits" on a two-way player's pitching row is not his). The game's starter is in the same box (`box`), the row its own. Next to
+   *  goneFor, which the tracker's tests lift out of the script by its text: what it reads (BB_SPORTS, gameStarter, pitchedOut) missing there is
+   *  a thrown error caught — none, as before. */
+  function bbGone(bx, box, sport, mk = '') {
+    try {
+      if (!bx || !BB_SPORTS.test(sport || '') || !Array.isArray(box) || bx.teamId == null || statMap(bx.statValues).ip == null) return null;
+      if (mk && /\bhits\b|total bases|home runs?|homers?|\brbis?\b|runs batted|\bruns\b|stolen bases?|singles?|doubles?|triples?|h\s*\+\s*r/i.test(mk) && !/allowed|earned|pitch|outs/i.test(mk)) return null;
+      const full = { playerBoxScores: box };
+      return gameStarter(full, bx.teamId) === bx && pitchedOut(full, bx.teamId, bx) ? 'out of the game' : null;
+    } catch { return null; }
+  }
   /** The sport's word for play after regulation: extra innings, extra time, a shoot-out, overtime. */
   const extraWord = (sport, game) => (REG_PERIODS[sport] === 9 ? 'extra innings' : sport === 'soccer' ? 'extra time' : sport === 'nhl' && +game?.period >= 5 ? 'a shoot-out' : 'overtime');
   /** A finished game whose picks can be settled (not one that was called off). */
@@ -16690,7 +16745,7 @@ Answer with the JSON object described by the response format.`;
     } catch { return ''; }
   }
   /** The live Winner tile with its "who's pushing now" line under it (the game on screen; nm: the reading's names). */
-  const pushTile = (html, r, nm) => { try { const g = cur.game; if (!html || !g || !isLive(g)) return html; const sp = r?.sport || cur.sport, A = nm ? tkOf(nm, 'a') : g.awayTeam?.key || 'Away', H = nm ? tkOf(nm, 'h') : g.homeTeam?.key || 'Home', P = pushHtml(sp, g, A, H); return P ? html.replace(/<\/div>$/, `${P}</div>`) : html; } catch { return html; } };
+  const pushTile = (html, r, nm) => { try { const g = cur.game; if (!html || !g || !isLive(g)) return html; const sp = r?.sport || cur.sport, A = nm ? tkOf(nm, 'a') : g.awayTeam?.key || 'Away', H = nm ? tkOf(nm, 'h') : g.homeTeam?.key || 'Home', P = pushHtml(sp, g, A, H) + bbNinthHtml(r, g, A, H); return P ? html.replace(/<\/div>$/, `${P}</div>`) : html; } catch { return html; } };
   /* 1.63.5 (Leeds v Liverpool watched: "1st Half LEE Team Total Under 1.5 89%" a pick while the same 2nd half's line sat inside its likely range —
    * the panel's own lines of a part were priced from the part's own row, the tracker, its range and its live chance from the whole game's
    * projected score): such a line carries the projected score it was priced at (`rowpts`), and the tracker reads it with that — one source. */
@@ -17071,7 +17126,7 @@ Answer with the JSON object described by the response format.`;
         if (!Number.isFinite(projW)) return null;
         const span = Math.max(1e-6, pw.s1 - pw.s0), wl = before ? 1 : Math.max(0, (pw.s1 - e) / span);
         const hurtW = findBox(cur.liveInjuries, t.player), hf = !hurtW ? 1 : /returned|back/i.test(hurtW.status || '') ? 1 : /question|doubt|probable/i.test(hurtW.status || '') ? 0.5 : 0;
-        const goneW = goneFor(bx, sport, cur.liveTeamBox);
+        const goneW = goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport, t.market); // (1.67.0 (h): a baseball starter replaced — his first five's strikeouts are what he has)
         const bwW = goneW ? 1 : blowRest(rec, game, box, bx, sport); // (1.64.5: a part of the 2nd half in a blowout — the starters sit)
         const flW = goneW ? null : floorRest(rec, game, box, bx, sport, bwW); // (1.65.0 b: on the floor or on the bench now — a starter sitting in a rout is likely done)
         let restW = goneW ? 0 : Math.max(0, projW) * wl * hf * benchF * (flW ? flW.f : bwW);
@@ -17145,7 +17200,7 @@ Answer with the JSON object described by the response format.`;
       const hurt = findBox(cur.liveInjuries, t.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0;
       if (hurtF < 1) restExp *= hurtF;
       if (benchF < 1) restExp *= benchF; // (1.63.5: a substitute not yet on — a substitute's share of what is to come)
-      const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox); // off the pitch or fouled out: what he has is what he ends with
+      const gone = upDown ? null : goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport, t.market); // off the pitch or fouled out: what he has is what he ends with (1.67.0 (h): a baseball starter replaced — bbGone)
       const bwF = upDown || gone ? 1 : blowRest(rec, game, box, bx, sport), flR = upDown || gone ? null : floorRest(rec, game, box, bx, sport, bwF), rwF = flR ? flR.f : bwF; if (rwF !== 1) restExp *= rwF; // (1.64.5: a blowout — the starters sit, the bench plays; 1.65.0 b: on the floor or on the bench now — floorRest)
       if (gone) restExp = 0;
       const hurtTxt = gone ? ` · ${gone}` : hurt && hurtF < 1 ? ` · ${hurt.boxScoreLabel || hurt.status}` : benchTxt || (flR ? flR.txt + floorBlowTxt(flR, bwF) : blowTxt(bwF));
@@ -21136,7 +21191,7 @@ Answer with the JSON object described by the response format.`;
         const hurt = final ? null : findBox(cur.liveInjuries, pl.player), hurtF = !hurt ? 1 : /returned|back/i.test(hurt.status || '') ? 1 : /question|doubt|probable/i.test(hurt.status || '') ? 0.5 : 0; // (as the props' tracker has it)
         const bf = !final && sport === 'soccer' && squadOf(pl?.player, sport, cur.liveTeamBox, box) === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1; // (1.63.5: a row for a substitute not yet on)
         let fr = null; try { fr = final ? null : floorRest(rec, g, box, bx, sport, 1); } catch { fr = null; } // (1.65.0 b: a starter sitting in a rout stops adding minutes; a bench player on the floor then is lifted — as the cards price them)
-        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
+        o = { m: Object.fromEntries((bx.statValues || []).map(q => [String(q.label).toLowerCase(), q.value])), empty: !(bx.statValues || []).length, gone: final ? null : goneFor(bx, sport, cur.liveTeamBox) || bbGone(bx, box, sport), hurtF: hurtF * bf * (fr ? fr.f : 1), on: !!fr?.on };
       } else if (!final && box.length >= 4) { // (not in the box yet: he hasn't come on — 1.63.5: soccer's squad says whether he can: out of it, nothing to come; on the bench, a substitute's share)
         const sq = sport === 'soccer' ? squadOf(pl?.player, sport, cur.liveTeamBox, box) : null;
         o = { m: {}, empty: true, gone: sq === 'out' ? 'not in the matchday squad' : null, hurtF: sq === 'bench' ? benchShare(B.fNow * (B.regMin || 90), pl?.player, rec) : 1 };
@@ -21600,7 +21655,7 @@ Answer with the JSON object described by the response format.`;
   function propRow(t, plan = null, ref = null) {
     const c = t.promoted ? t.alt_confidence : t.confidence, st = liveOf(t, true);
     const line = t.promoted ? `<b>${esc(t.alt_line)}</b>` : `<span class="${t.pick === 'over' ? 'over' : 'under'}">${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)}</span>`;
-    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b>${qsTagHtml(t.player, cur.data, true)}<span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}${lnMark(t, cur.data)}${mbSide(t, true)}${op2Mark(ref)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${mbChip(ref, cur.data, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${flipTxt(t)}${osTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}${t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) ? `Projects ${esc(t.projection)}` : 'No projection'}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
+    return `<div class="row${rowTone(t, st?.done)}"${t.gen ? ' data-gen="1"' : ''}><div class="pick"><span class="lbl">${stateMark(st?.done)}${carryBadge(t) || (t.rechecked ? '<span class="badge2">2nd look</span>' : '')}${t.gen ? GEN_BADGE : ''}<b>${esc(t.player)}</b>${qsTagHtml(t.player, cur.data, true)}<span class="dim">${esc(t.market)}${t.promoted ? ' · alt' : ''}</span>${line}${lnMark(t, cur.data)}${mbSide(t, true)}${op2Mark(ref)}</span><span class="conf ${confClass(c)}">${gradeHtml(c)}</span>${sgpChip(ref, st?.done)}${mbChip(ref, cur.data, st?.done)}${watchChip(t, true, cur.data, st?.done)}${heatHtml(t, true, cur.data)}</div>${riskUpHtml(t, st)}${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}${st?.done ? '' : bbPitHtml(t, cur.data) + bbPaHtml(t, cur.data)}${flipTxt(t)}${osTxt(t)}<div class="why"><span class="wl">Why</span> ${cutTxt(t)}${(t.promoted ? t.alt_against_own : t.against_own) ? `<b>Lowered from ${t.promoted ? t.alt_against_own : t.against_own}%</b> — Claude priced it against its own projection, so it now matches the projection · ` : ''}${calTxt(t)}${t.projection != null && t.projection !== '' && Number.isFinite(+t.projection) ? `Projects ${esc(t.projection)}` : 'No projection'}${t.promoted ? `${hitTxt(t, true) ? ` · ${hitTxt(t, true)}` : ''} · main line ${t.pick === 'over' ? 'Over' : 'Under'} ${esc(t.line)} ${mainRsTxt(t, true) || (t.lmAlt ? 'is at your bar too — Main lines shows it' : +t.confidence >= minConf() ? 'is held back — the other side of an earlier pick' : `is ${+t.confidence < UNLIKELY ? 'unlikely' : 'a coin flip'}`)} (${Math.round(t.confidence)}%)${t.alt_auto ? ', safer line worked out from the projection range' : ''}` : `${hitTxt(t, false) ? ` · ${hitTxt(t, false)}` : ''}${altTxt(t) ? ' · ' + altTxt(t) : ''}`} · ${skim(t.reason)}</div>${t.risk || !t.gen ? againstTxt(t, true) : ''}${alsoTxt(t, plan)}${riskHtml(t, st, '', riskKey(t.gen ? 'g' : 'c', cur.data?.at, t, true))}</div>`;
   }
   /* ================================================================== */
   /*  1.34 — the cards rebuilt (the user's list after 1.32: "I don't    */
@@ -23305,7 +23360,7 @@ Answer with the JSON object described by the response format.`;
     const src = rec === cur.preds?.pre && !rec.live ? '' : `<span class="badge2" title="${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
     return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>${qsTagHtml(t.player, rec)}` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b>${lbComboAlso(x)}</span>`
       + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — ${fin ? 'the game is over: the review settles it' : pov ? esc(pov) : 'Real\'s live numbers don\'t price it yet'}` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${mbChip(sgpRefOf(t, rec), rec, st?.done)}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
-      + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : pov ? `as read — ${esc(pov)}` : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
+      + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : pov ? `as read — ${esc(pov)}` : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${isProp && !st?.done ? bbPitHtml(t, rec) + bbPaHtml(t, rec) : ''}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
   }
   /** (1.65.0 g) A winner joined to the total on the Live board: one card a ladder. Each line is its own question first (lbQuestion keeps
    *  the line, as before), so each keeps its own side — a Yes and a No on two lines can both win and both stay cards — and its own bar
@@ -24542,7 +24597,7 @@ Answer with the JSON object described by the response format.`;
       const pj1 = v => (Math.round(v * 10) / 10).toFixed(1); // (1.63.4, an NBA and a men's college game watched: "projected 139.0" beside the summary's 139.2 — scalpNum rounds a line to the half point; a projection is to one decimal)
       const unit = /^(mlb|ncaabb)$/.test(sp) ? 'runs' : /^(soccer|nhl)$/.test(sp) ? 'goals' : 'points', now = g ? (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0) : 0, head = `<span class="dim">Game ${unit}:</span> `;
       if (g && playedOut(g)) return `<div class="gtot">${head}<b>${now}</b> <span class="dim">final · projected ${pj1(T0)}</span></div>`;
-      if (!g || !isLive(g)) return `<div class="gtot">${head}projected <b>${pj1(T0)}</b></div>`;
+      if (!g || !isLive(g)) return `<div class="gtot">${head}projected <b>${pj1(T0)}</b></div>${bbWxHtml(r)}`; // (1.67.0 (h): baseball's weather and park — bbWxHtml)
       const rl = (cur.preds && latestRec(cur.preds)) || r, st = liveOf({ market: 'Total', pick: `Under ${Math.floor(2 * Math.max(T0, now) + 20) + 0.5}`, team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rl);
       if (st && st.done && st.txt) return `<div class="gtot">${head}<b>${now}</b> so far · <span class="dim">${esc(st.txt)}</span></div>`; // (1.63.1: in the NHL's overtime or shoot-out, level — "one more goal decides it, 5 in all", never a bare "4 so far · projected 4.1")
       if (!st || !st.nums || st.done) return `<div class="gtot">${head}<b>${now}</b> so far · projected ${pj1(T0)}</div>`;
@@ -24729,6 +24784,7 @@ Answer with the JSON object described by the response format.`;
     let drop = ''; try { if (PLAN_SPORTS[sp]) { const w = planShort(scalpPlan(row(`Under ${now + 0.5}`), rl, true)); if (w) drop = `<div class="lw ldrop"><b>Wait for the drop</b> · ${w}</div>`; } } catch { drop = ''; }
     drop = `${csTileHtml(rl)}${drop}`; // (1.66.0 (d): the chat's situations on the rest — and football's down and yard line)
     if (sp === 'nhl') drop = `${nhlTileHtml(rl)}${drop}`; // (1.65.0 (e): the power play and the empty net — the lines above are priced with them)
+    if (BB_SPORTS.test(sp)) drop = `${bbInnHtml(g)}${drop}`; // (1.67.0 (h): the runs by inning against the pre-game reading's own rows)
     const gt = gtTotHtml(g, sp); // (1.66.0 a: when garbage time began, and its points)
     return { html: `<div class="ldr">${head}${mdl}${gt}${body}${none}${drop}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
   }
@@ -24774,6 +24830,179 @@ Answer with the JSON object described by the response format.`;
     const run = runHtml(sp, g, A, H); // (1.65.0 d: Real's scoring run in progress — runHtml)
     const cw = coverWatchHtml(rl, g, sp, nm, tk); // (1.66.0 a: a shown, ★ or Real's poll line near the lead late in a rout)
     return { html: `<div class="ldr">${head}${mdl}${run}${cw}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
+  }
+  /* 1.67.0 (h) — baseball in the panel (MLB and college baseball; out of season when it was built — made for when it is back, tested on
+   * made-up games in Real's shapes). Display only: no chance reads any of it; nothing of it goes to Claude, the review, the learners or
+   * Edge; no request of its own — Real's box the panel reads anyway, the reading's own tables and what the reading kept (bbk, bbKeepOf).
+   *  · bbPitHtml — a pitcher's prop card: before the first pitch his leash (where he usually comes out, 6+ innings, the outs it gives, a
+   *    tight leash); in play his pitch count and innings, the time through the order, and the innings his usual exit leaves him; pulled:
+   *    his numbers are final; the reading's starter not in Real's box once his side has pitched: someone else started.
+   *  · bbPaHtml — a batter's prop card in play: his spot in the order, his trips to the plate so far, how many bat before him, and the
+   *    trips still to come from his side's outs left (its own plate appearances an out tonight, pulled toward MLB's ~1.42); a second
+   *    batter with trips in his spot: both named, no trips said.
+   *  · bbPenHtml — the Projections tab: each bullpen tonight as the reading read it (likely out, limited, rested, its ERA whole and
+   *    available), and in play who has pitched in relief.
+   *  · bbInnHtml — the Total tile in play: the runs of each finished inning against the pre-game reading's own inning rows, ahead or
+   *    behind it through the last finished inning; the first five against its F5.
+   *  · bbNinthHtml — the Winner tile in the 8th and 9th with a lead of 1–4: what the side behind needs in its last outs, the leading side's
+   *    late-inning arms (save / hold marks in the games read) and how each stands tonight.
+   *  · bbWxHtml — the Total tile before the game: the weather Real lists, the home side's runs a game at home and on the road. */
+  const BB_PIT_MK = /strikeouts?|\bks?\b|outs recorded|pitching outs|pitches|pitch count|hits allowed|earned runs|runs allowed|walks allowed/i;
+  const BB_BAT_MK = /\bhits\b|total bases|home runs?|homers?|\brbis?\b|runs batted|\bruns\b|stolen bases?|singles?|doubles?|triples?|\bwalks\b|strikeouts?|h\s*\+\s*r/i, BB_NOT_BAT = /allowed|earned|pitch|outs recorded/i;
+  const BB_PPO = 38.3 / 27; // (a side's plate appearances an out in MLB — about 38 in 27 outs: the prior a side's own tonight is pulled toward, 9 outs' worth)
+  const bbIp = o => `${Math.floor(o / 3)}.${o % 3}`;
+  /** A reading of the game on screen (one of its slots, or the one shown) — or none given: the game on screen's. */
+  const bbHere = rec => !rec || rec === cur.data || Object.keys(SLOT_KEYS).some(sl => cur.preds?.[sl] === rec);
+  /** The newest reading of the game on screen that kept baseball's numbers (bbk) — rec itself when nothing newer has them; a reading of
+   *  another game (or a copy) only its own. */
+  function bbRec(rec) {
+    let best = rec && rec.bbk ? rec : null; if (!bbHere(rec)) return best;
+    for (const sl of Object.keys(SLOT_KEYS)) { const x = cur.preds?.[sl]; if (x && x.bbk && (!best || (+x.at || 0) > (+best.at || 0))) best = x; }
+    return best;
+  }
+  /** A kept leash by the pitcher's id, else by his name as a prop card writes it (findBox's rules: one name, its twin's tag). */
+  function bbLkFind(R, name, id) {
+    const lk = Array.isArray(R?.bbk?.lk) ? R.bbk.lk : []; if (!lk.length) return null;
+    if (id != null) { const x = lk.find(z => String(z.id) === String(id)); if (x) return x; }
+    if (!name) return null;
+    const rows = lk.map(z => { const w = String(z.nm || '').trim().split(/\s+/); return { playerId: z.id, _lk: z, player: { id: z.id, firstName: z.fn || w[0] || '', lastName: z.ln || w.slice(1).join(' ') || w[0] || '' } }; });
+    return findBox(rows, name)?._lk || null;
+  }
+  const bbWrap = txt => (txt ? `<div class="trk bbl"><span class="dim">${esc(txt)}</span></div>` : '');
+  /** A pitcher's prop card: his leash before the game, his pitch count and time through the order in play → html or ''. */
+  function bbPitHtml(t, rec) {
+    try {
+      const sp = rec?.sport || cur.sport; if (!t || !t.player || !BB_SPORTS.test(sp || '') || !BB_PIT_MK.test(String(t.market || '')) || !bbHere(rec)) return '';
+      const g = cur.game; if (g && playedOut(g)) return '';
+      const live = !!g && isLive(g), box = live && Array.isArray(cur.liveBox) ? cur.liveBox : null;
+      const pit = box ? box.filter(b => b && statMap(b.statValues).ip != null) : [], row = pit.length ? findBox(pit, t.player) : null;
+      const L = bbLkFind(bbRec(rec), t.player, row ? pidOf(row) : null);
+      if (row) {
+        const now = startOf(row); if (now.pc == null || now.outs == null) return '';
+        if (bbGone(row, box, sp)) return bbWrap(`Out of the game: ${now.pc} pitches, ${bbIp(now.outs)} IP, ${now.k} K — his numbers are final`);
+        const bf = Math.max(0, +now.bf || 0), parts = [`${now.pc} pitches through ${bbIp(now.outs)} IP`, `${ordN(Math.floor(bf / 9) + 1)} time through the order (${bf} batter${bf === 1 ? '' : 's'} faced)`];
+        if (L && +L.ppi > 0) {
+          const cap = Number.isFinite(+L.cap) ? +L.cap : null, ex = cap != null ? Math.min(+L.ex, cap) : +L.ex, ppiL = (3 * (now.pc + 2 * +L.ppi)) / (now.outs + 6), rest = ppiL > 0 ? Math.max(0, ((ex - now.pc) / ppiL) * 3) : 0, inn = bbR1(rest / 3);
+          parts.push(now.pc >= ex ? `past his usual exit (~${ex}${cap != null ? ', a tight leash' : ''})` : `his usual exit ~${ex}${cap != null ? ' (a tight leash)' : ` (${L.lo}–${L.hi})`} → about ${inn} more inning${inn === 1 ? '' : 's'}${now.pc >= ex - 5 ? ' — near it' : ''}`);
+        }
+        return bbWrap(parts.join(' · '));
+      }
+      if (!L) return '';
+      if (live && g) { // (his side has pitched and he isn't in Real's box: another pitcher started)
+        const tid = L.s === 'h' ? g.homeTeamId : g.awayTeamId, mine = pit.filter(b => b.teamId === tid && ((startOf(b).pc || 0) > 0 || (startOf(b).outs || 0) > 0));
+        if (tid != null && mine.length) return bbWrap(`Not in Real's box tonight — ${mine.slice(0, 2).map(b => pname(b.player)).filter(Boolean).join(', ') || 'another pitcher'} has pitched for his side`);
+      }
+      return bbWrap(`His leash (last ${L.n} starts): out at ~${L.ex} pitches (${L.lo}–${L.hi}) · 6+ IP in ${L.six} of ${L.n} · about ${L.xo} outs${L.t ? ` · leash tight (${L.t}): about ${L.cap} pitches` : ''}`);
+    } catch { return ''; }
+  }
+  /** A batter's plate appearances in a box row: Real's PA when it has one, else at-bats (h/ab) and walks, hit-by-pitches and sacrifices where listed. */
+  function bbPaOf(b) {
+    const m = statMap(b?.statValues), pa = firstNum(m.pa); if (pa != null) return pa;
+    const hab = parseStat(m['h/ab']), ab = hab && hab.length > 1 ? hab[1] : firstNum(m.ab); if (ab == null) return null;
+    return ab + ['bb', 'hbp', 'sf', 'sh', 'sac'].reduce((s, l) => s + (firstNum(m[l]) || 0), 0);
+  }
+  /** A batter's prop card in play: his spot, his trips so far, who bats before him, the trips to come → html or ''. */
+  function bbPaHtml(t, rec) {
+    try {
+      const sp = rec?.sport || cur.sport, g = cur.game; if (!t || !t.player || !BB_SPORTS.test(sp || '') || !g || !isLive(g) || playedOut(g) || +g.period > 9 || !bbHere(rec)) return '';
+      const mk = String(t.market || ''); if (!BB_BAT_MK.test(mk) || BB_NOT_BAT.test(mk)) return '';
+      const box = Array.isArray(cur.liveBox) ? cur.liveBox : [], slotOf = b => +String(b?.detail ?? '').trim();
+      const bat = box.filter(b => b && statMap(b.statValues).ip == null && /^[1-9]$/.test(String(b.detail ?? '').trim())), row = findBox(bat, t.player); if (!row) return '';
+      const slot = slotOf(row), tid = row.teamId, side = bat.filter(b => b.teamId === tid), pa = Array(10).fill(0);
+      for (const b of side) { const v = bbPaOf(b); if (v == null) return ''; pa[slotOf(b)] += v; }
+      const twin = side.find(b => b !== row && slotOf(b) === slot && (bbPaOf(b) || 0) > 0); // (a substitution in his spot — Real's box doesn't say who came in after whom: both named, no trips said)
+      if (twin) return bbWrap(`Batting ${ordN(slot)} — ${pname(twin.player) || 'another batter'} has also hit in his spot tonight: one of them has left the game`);
+      const nm = namesOf(rec), key = tid === g.awayTeamId ? tkOf(nm, 'a') : tid === g.homeTeamId ? tkOf(nm, 'h') : 'his side', mine = bbPaOf(row);
+      // the spot up next: the order gone round evenly to it (spots 1…k one trip more than k+1…9) — else not said
+      const S = pa.slice(1), mx = Math.max(...S), mn = Math.min(...S); let next = null;
+      if (mx === mn) next = 1; else if (mx - mn === 1) { const k = S.indexOf(mn); if (k > 0 && S.slice(0, k).every(v => v === mx) && S.slice(k).every(v => v === mn)) next = k + 1; }
+      const outs = box.filter(b => b && b.teamId != null && b.teamId !== tid && statMap(b.statValues).ip != null).reduce((s, b) => s + (outsOf(statMap(b.statValues).ip) || 0), 0), left = Math.max(0, 27 - outs);
+      if (!left) return '';
+      const tpa = S.reduce((s, v) => s + v, 0), E = left * ((tpa + BB_PPO * 9) / (outs + 9)), d = next ? (slot - next + 9) % 9 : null;
+      let exp = 0; if (d != null) for (let j = 0; j < 6; j++) exp += Math.max(0, Math.min(1, E - d - 9 * j)); else exp = E / 9;
+      const x = bbR1(exp), parts = [`Batting ${ordN(slot)}`, `${mine} trip${mine === 1 ? '' : 's'} to the plate so far`];
+      if (d != null) parts.push(d === 0 ? `${key}'s next batter up` : `${d} batter${d === 1 ? '' : 's'} ahead of him`);
+      parts.push(`about ${x} more trip${x === 1 ? '' : 's'} (${key}: ${left} out${left === 1 ? '' : 's'} left)`);
+      return bbWrap(parts.join(' · '));
+    } catch { return ''; }
+  }
+  /** The Projections tab: each bullpen tonight as the reading read it, and in play who has pitched in relief → html or ''. */
+  function bbPenHtml(r) {
+    try {
+      const sp = r?.sport || cur.sport; if (!BB_SPORTS.test(sp || '')) return '';
+      const R = bbRec(r), P = R?.bbk?.pen; if (!P || !(P.a || P.h)) return '';
+      const nm = namesOf(R) || namesOf(r), g = cur.game, box = g && isLive(g) && Array.isArray(cur.liveBox) ? cur.liveBox : null, lines = [];
+      const who = l => l.map(([n, dd]) => `${n}${dd ? ` (${dd})` : ''}`).join(', ');
+      for (const s of ['a', 'h']) {
+        const x = P[s]; if (!x) continue;
+        const parts = [`likely out: ${x.out?.length ? who(x.out) : 'nobody'}`];
+        if (x.lim?.length) parts.push(`limited: ${who(x.lim)}`);
+        if (x.rest?.length) parts.push(`rested: ${x.rest.map(([n, e]) => `${n}${e != null ? ` (ERA ${(+e).toFixed(2)})` : ''}`).join(', ')}`);
+        if (x.whole != null) parts.push(`pen ERA ${(+x.whole).toFixed(2)}${x.avail != null ? `, available tonight ${(+x.avail).toFixed(2)}${+x.avail - +x.whole >= 0.5 ? ' — weaker than usual' : ''}` : ''}`);
+        let tn = '';
+        if (box) { const tid = s === 'a' ? g.awayTeamId : g.homeTeamId, full = { playerBoxScores: box }, sp0 = gameStarter(full, tid), rel = pitRows(full, tid).filter(b => b !== sp0).map(b => ({ n: pname(b.player), pc: startOf(b).pc })).filter(z => z.n && z.pc > 0); if (rel.length) tn = `in relief tonight: ${rel.map(z => `${z.n} ${z.pc} pitches`).join(', ')}`; }
+        lines.push(`<div class="dim small"><b>${esc(tkOf(nm, s))}</b> — ${esc(parts.join(' · '))}${tn ? ` · <b>${esc(tn)}</b>` : ''}</div>`);
+      }
+      return lines.length ? `<div class="bbpen"><div class="dim small"><b>Bullpens tonight</b> (as the reading read them — the last four days' pitches)</div>${lines.join('')}</div>` : '';
+    } catch { return ''; }
+  }
+  /** The Total tile in play: each finished inning's runs against the pre-game reading's own inning rows, and the first five → html or ''. */
+  function bbInnHtml(g) {
+    try {
+      const sp = cur.sport; if (!BB_SPORTS.test(sp || '') || !g || !isLive(g) || playedOut(g)) return '';
+      const R = cur.preds?.pre && !cur.preds.pre.live ? cur.preds.pre : null, pp = R?.pred?.period_points; if (!Array.isArray(pp) || !pp.length) return '';
+      const inn = {}; let f5 = null;
+      for (const x of pp) { const p = partOf(x?.period), v = +x?.away + +x?.home; if (!p || !Number.isFinite(v)) continue; if (p.kind === 'i' && p.k >= 1 && p.k <= 9) inn[p.k] = v; else if (p.kind === 'f' && p.k === 5) f5 = v; }
+      if (f5 == null && [1, 2, 3, 4, 5].every(k => inn[k] != null)) f5 = [1, 2, 3, 4, 5].reduce((s, k) => s + inn[k], 0);
+      if (!Object.keys(inn).length && f5 == null) return '';
+      const per = +g.period || 1, upTo = Math.min(8, /^end\b/i.test(String(g.periodName || '').trim()) ? per : per - 1); if (upTo < 1) return '';
+      const rows = {}; for (const q of cur.livePeriods || []) { const lb = String(q?.label ?? '').trim(); if (/^[1-9]$/.test(lb)) rows[+lb] = q; }
+      const got = []; for (let k = 1; k <= upTo; k++) { const q = rows[k]; if (!q || !numOk(q.awayTeamScore) || !numOk(q.homeTeamScore)) return ''; got.push(+q.awayTeamScore + +q.homeTeamScore); }
+      const sum = got.reduce((s, v) => s + v, 0); if (sum > (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)) return ''; // (Real's rows ahead of its score: not said)
+      const parts = [], all = got.every((_, i) => inn[i + 1] != null);
+      if (Object.keys(inn).length) {
+        const pt = got.map((v, i) => ({ k: i + 1, v })).slice(-4).map(({ k, v }) => `${ordN(k)} ${v}${inn[k] != null ? ` (${bbR1(inn[k])})` : ''}`).join(' · ');
+        let tail = '';
+        if (all) { const by = got.reduce((s, _, i) => s + inn[i + 1], 0), dl = sum - by; tail = ` — through the ${ordN(upTo)}: ${sum} run${sum === 1 ? '' : 's'}, the pre-game reading had ${bbR1(by)} by then${Math.abs(dl) < 0.05 ? '' : ` (${bbR1(Math.abs(dl))} ${dl > 0 ? 'ahead of it' : 'behind it'})`}`; }
+        parts.push(`By inning: ${pt}${tail}`);
+      }
+      if (f5 != null) { const n5 = got.slice(0, 5).reduce((s, v) => s + v, 0); parts.push(upTo >= 5 ? `first 5: ${n5} (the reading's ${bbR1(f5)})` : `first 5: ${n5} through the ${ordN(upTo)} (the reading's ${bbR1(f5)} for the five)`); }
+      return parts.length ? `<div class="lw bbinn" title="Real's inning rows against the pre-game reading's own — display only: no chance reads it">${esc(parts.join(' · '))}</div>` : '';
+    } catch { return ''; }
+  }
+  /** The Winner tile in the 8th and 9th with a lead of 1–4: what the side behind needs, the leading side's late-inning arms → html or ''. */
+  function bbNinthHtml(r, g, A, H) {
+    try {
+      const sp = r?.sport || cur.sport; if (!BB_SPORTS.test(sp || '') || !g || !isLive(g) || playedOut(g)) return '';
+      const per = +g.period || 0, a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0, lead = Math.abs(a - h); if (per < 8 || per > 9 || lead < 1 || lead > 4) return '';
+      const Ls = a > h ? 'a' : 'h', Ts = Ls === 'a' ? 'h' : 'a', LK = Ls === 'a' ? A : H, TK = Ts === 'a' ? A : H;
+      let half = null; try { half = xiLeft(g, sp)?.half || null; } catch { half = null; }
+      const parts = [];
+      if (per === 9) {
+        if (Ts === 'a' && (half === 'top' || half == null)) parts.push(`${TK}'s last outs, the top of the 9th: needs ${lead} to tie, ${lead + 1} to lead`);
+        else if (Ts === 'h') parts.push(`${TK} bats last${half === 'bot' ? ', the bottom of the 9th' : ''}: needs ${lead} to tie, ${lead + 1} to win`);
+        else return '';
+      }
+      const lev = bbRec(r)?.bbk?.pen?.[Ls]?.lev || [];
+      if (lev.length) {
+        const box = Array.isArray(cur.liveBox) ? cur.liveBox : null, tid = Ls === 'a' ? g.awayTeamId : g.homeTeamId, pit = box ? pitRows({ playerBoxScores: box }, tid) : [];
+        const say = ([n, s, , dd]) => { const row = pit.length ? findBox(pit, n) : null, pc = row ? startOf(row).pc : null; return `${n} ${pc > 0 ? `has pitched tonight (${pc} pitches)` : s === 'out' ? `likely out tonight${dd ? ` (${dd})` : ''}` : s === 'lim' ? `limited${dd ? ` (${dd})` : ''}` : dd ? `available (${dd})` : 'rested'}`; }; // (an arm neither out nor limited who threw lately: available, with his days — 'rested' only with none)
+        parts.push(`${per === 8 ? `${LK} up ${lead} in the 8th — its` : `${LK}'s`} late-inning arms: ${lev.map(say).join(', ')}`);
+      }
+      if (!parts.length) return '';
+      return `<div class="ts bb9" title="From Real's score and inning, and the bullpens as the reading read them (save / hold marks in the games read) — display only: no chance reads it">${esc(parts.join(' · '))}</div>`;
+    } catch { return ''; }
+  }
+  /** The Total tile before the game: the weather Real lists, the home side's runs a game at home and on the road → html or ''. */
+  function bbWxHtml(r) {
+    try {
+      const sp = r?.sport || cur.sport; if (!BB_SPORTS.test(sp || '')) return '';
+      const R = bbRec(r), k = R?.bbk; if (!k) return '';
+      const parts = [], H = tkOf(namesOf(R) || namesOf(r), 'h');
+      if (Array.isArray(k.wx) && k.wx.length) parts.push(`Weather (Real): ${k.wx.join(' · ')}`);
+      if (Array.isArray(k.park) && k.park[0] != null && Number.isFinite(+k.park[0])) parts.push(`${H} home games ${(+k.park[0]).toFixed(1)} runs a game${k.park[1] != null && Number.isFinite(+k.park[1]) ? `, its road games ${(+k.park[1]).toFixed(1)}` : ''}`);
+      return parts.length ? `<div class="gtot bbwx">${esc(parts.join(' · '))}</div>` : '';
+    } catch { return ''; }
   }
   /** (1.63.3) A tennis total on a tile says what it counts: "Over 3.5 sets", "Under 38.5 games" — never a bare "Over 3.5". */
   const tnUnit = (k, mk, txt, sp) => (sp === 'tennis' && k === 'Total' && /^(over|under)\s*[\d.]+$/i.test(String(txt || '').trim()) ? `${String(txt).trim()} ${tnWhat(mk).what}` : txt);
@@ -27641,7 +27870,7 @@ Answer with the JSON object described by the response format.`;
       const sideQ = !FW || ['a', 'h'].some(s2 => findHit(FW, findWords(((nm || {})[s2] || []).join(' ')))); // (1.30: the game's own tables only when the find box names a side)
       const gp = sideQ ? gameProjHtml(p, r, lv) : '', legend = lv && list.length && !gp.startsWith(lv.legend) ? lv.legend : ''; // (the live legend once, at the top)
       body = FW ? findLine(list.length, plList.length, 'player', 'players', 'players') : '';
-      body += !FW || list.length || gp ? (list.length || gp ? (FW ? '' : wiHtml(r)) + legend + gp + groups.map(tableFor).join('') + notProjHtml(plList, lv, FW) + `<div class="dim small">${herWords('Tap a player for his props', r.sport || cur.sport)} (or the lines a market would list) · hover a number for its likely range.</div>` : '<div class="dim msg">No projections returned.</div>') : '';
+      body += !FW || list.length || gp ? (list.length || gp ? (FW ? '' : wiHtml(r)) + legend + gp + groups.map(tableFor).join('') + notProjHtml(plList, lv, FW) + (FW ? '' : bbPenHtml(r)) + `<div class="dim small">${herWords('Tap a player for his props', r.sport || cur.sport)} (or the lines a market would list) · hover a number for its likely range.</div>` : '<div class="dim msg">No projections returned.</div>') : '';
     } else if (view.tab === 'polls') {
       // 1.24.1 — each poll pick says whether it won once that's known: the review's grade (its ref Q1, Q2 …); before the review, Real's
       // final score only where it settles the question beyond doubt — a plain "who wins" answered with a team, "Will <team> win?" answered
@@ -29507,6 +29736,7 @@ Answer with the JSON object described by the response format.`;
       if (recNow.fb) out.fb = recNow.fb; // (1.65.0 b, review: saved, or the tracker cuts the reading's own cut again — floorRest)
       try { const mk = mdlKeep(data.model, sport); if (mk) out.mk = mk; } catch { /* no model kept: the tiles show none */ } // (1.65.0 d: the model's inputs — the tiles' model between readings, mdlNow)
       if (sport === 'nhl' && Array.isArray(data.ppr) && data.ppr.some(v => Number.isFinite(v))) out.ppr = data.ppr.slice(0, 2).map(v => (Number.isFinite(v) ? +(+v).toFixed(3) : null)); // (1.65.0 (e): each side's power play tonight against the other's kill — SPECIAL TEAMS MATCHUP's — for the live price's power play, ppRates)
+      if (BB_SPORTS.test(sport)) { try { const bk = bbKeepOf(data); if (bk) out.bbk = bk; } catch { /* the baseball lines show none */ } } // (1.67.0 (h): the starters' leashes, the bullpens, the park and the weather — bbKeepOf; display only)
       if (saverOn()) out.saver = 1; // (1.64: made with the cost saver — the learner keeps them apart, L.bySaver)
       try { const rp = rpollsOf(data); if (rp) out.rpolls = rp; } catch { /* the Polls tab lists the reading's poll picks alone, as before */ } // (1.65.0 g: Real's polls and the crowd's votes as read — the Polls tab, display only)
       if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = lnSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
@@ -32475,11 +32705,17 @@ Answer with the JSON object described by the response format.`;
    * (mbTick) stays as it is — this is the number ahead of it. Nothing when no checkpoint can turn it: settled, already under an even
    * chance, overtime or a break with no regulation left, a sport the tracker prices by innings or sets, a part prop (its count is kept
    * by part), or no number within reach that turns it. */
-  const SP_CHECK = { nba: [10, 7, 5, 3, 2, 1], wnba: [10, 7, 5, 3, 2, 1], ncaam: [10, 7, 5, 3, 2, 1], ncaaw: [10, 7, 5, 3, 2, 1], nfl: [10, 7, 5, 3, 2], ncaaf: [10, 7, 5, 3, 2], nhl: [15, 10, 5, 3, 2], soccer: [30, 20, 10, 5] }, SP_N = 3, SP_GOALS = /^(soccer|nhl)$/;
+  const SP_CHECK = { nba: [10, 7, 5, 3, 2, 1], wnba: [10, 7, 5, 3, 2, 1], ncaam: [10, 7, 5, 3, 2, 1], ncaaw: [10, 7, 5, 3, 2, 1], nfl: [10, 7, 5, 3, 2], ncaaf: [10, 7, 5, 3, 2], nhl: [15, 10, 5, 3, 2], soccer: [30, 20, 10, 5], mlb: [3, 2, 1], ncaabb: [3, 2, 1] }, SP_N = 3, SP_GOALS = /^(soccer|nhl)$/;
+  // (1.67.0 (h): baseball by innings — its checkpoints are the innings still to play at the end of the 6th, the 7th and the 8th (a part's
+  //  by its own: the first five's at the end of the 2nd, 3rd and 4th); the time left is the tracker's own share of the game in innings
+  //  (fracLeftRaw: ESPN's outs where they agree, else half an inning), a checkpoint's game is priced at exactly that share — fracKnown, as
+  //  "Wait for the drop"'s plan prices an inning — and its words are "after the 7th")
+  const SP_RUNS = /^(mlb|ncaabb)$/;
   const SP_BRK = /half ?time|^half$|^ht$|^end\b|intermission|break/i;
   const SP_VERIFY = 2, SP_SCAN = 70; // (review of 1.65.0 (c): the numbers past a turn checked; the most read one by one where it isn't one-way)
   /** Minutes of regulation left in the game on screen (a break: the periods still to come), or null (overtime, not in play, a clock that counts up outside soccer). */
   function spLeft(g, sp) {
+    if (SP_RUNS.test(sp || '')) { if (!g || +g.period > REG_PERIODS[sp] || !isLive(g)) return null; const f = fracLeftRaw(g, sp); return Number.isFinite(f) ? Math.max(0, f) * REG_PERIODS[sp] : null; } // (1.67.0 (h): innings of regulation left)
     const P = REG_PERIODS[sp], L = PERIOD_MIN[sp], per = +g?.period || 1;
     if (!P || !L || !g || per > P || (countsUp(sp) && sp !== 'soccer')) return null;
     const pl = periodLeft(g, sp); if (pl != null) return pl / 60 + (P - per) * L;
@@ -32492,6 +32728,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** A copy of the game at E minutes of regulation played, with the score a-h (its period and clock as Real gives them). */
   function spGameAt(g, sp, E, a, h) {
+    if (SP_RUNS.test(sp || '')) { const P9 = REG_PERIODS[sp]; return { ...g, madeUp: true, status: g.status, period: Math.max(1, Math.min(P9, Math.floor(E + 1e-9) + 1)), periodName: '', awayTeamScore: a, homeTeamScore: h, kickoff: false, fracKnown: Math.max(0.0005, Math.min(1, (P9 - E) / P9)) }; } // (1.67.0 (h): E innings played — priced at exactly that share)
     const P = REG_PERIODS[sp], L = PERIOD_MIN[sp], per = Math.max(1, Math.min(P, Math.floor(E / L + 1e-9) + 1)), secs = Math.max(0, Math.round((per * L - E) * 60));
     const x = { ...g, madeUp: true, status: g.status, period: per, awayTeamScore: a, homeTeamScore: h, clockDecimal: null, timeRemainingSeconds: 0 };
     if (per !== +g.period || SP_BRK.test(String(g.periodName || '').trim()) || INT_WORD.test(String(g.periodName || '').trim())) x.periodName = String(per);
@@ -32513,7 +32750,7 @@ Answer with the JSON object described by the response format.`;
   function* spGen(t0, isProp, r0) {
     const g = cur.game, sp = cur.sport, box = cur.liveBox, tb0 = cur.liveTeamBox;
     if (!g || !t0 || !r0 || !isLive(g) || playedOut(g) || !SP_CHECK[sp] || INDIVIDUAL.has(sp) || (r0.sport && r0.sport !== sp)) return null;
-    const P = REG_PERIODS[sp], RM = P * PERIOD_MIN[sp], left = spLeft(g, sp); if (left == null || !(left > 0.5)) return null;
+    const P = REG_PERIODS[sp], RM = SP_RUNS.test(sp) ? P : P * PERIOD_MIN[sp], left = spLeft(g, sp); if (left == null || !(left > 0.5)) return null; // (1.67.0 (h): baseball in innings)
     let nb = null; if (!t0.gen) { try { nb = newerBet(t0, isProp, r0); } catch { nb = null; } }
     let [t, rec] = nb || [t0, r0];
     const shown = String((isProp ? (t.promoted ? t.alt_line : '') : (t.promoted ? t.alt_pick : t.pick)) || ''), mk = String(t.market || '').toLowerCase();
@@ -32613,7 +32850,7 @@ Answer with the JSON object described by the response format.`;
     // the domain: a count never goes back (from what it has to the line), a margin within reach of where it is
     let lo, hi;
     if (kind === 'count') { const L = Number.isFinite(+s0.nums.line) ? +s0.nums.line : NaN; if (!Number.isFinite(L)) return null; lo = have0; hi = s0.nums.dir === 'under' ? Math.ceil(L) - 1 : Math.floor(L) + 1; if (hi < lo) return null; }
-    else { const sd = s0.nums.spread && s0.nums.spread.d === 'n' && Number.isFinite(+s0.nums.spread.s) ? +s0.nums.spread.s : null, D = SP_GOALS.test(sp) ? 4 : Math.max(8, Math.ceil(4 * (sd || Math.sqrt(Math.max(1, more)) * 1.2)) + 3); lo = Math.round(have0) - D; hi = Math.round(have0) + D; }
+    else { const sd = s0.nums.spread && s0.nums.spread.d === 'n' && Number.isFinite(+s0.nums.spread.s) ? +s0.nums.spread.s : null, D = SP_GOALS.test(sp) ? 4 : SP_RUNS.test(sp) ? 5 : Math.max(8, Math.ceil(4 * (sd || Math.sqrt(Math.max(1, more)) * 1.2)) + 3); lo = Math.round(have0) - D; hi = Math.round(have0) + D; }
     yield;
     const pLo = pctAt(lo, xs[0]); yield; const pHi = pctAt(hi, xs[0]); yield;
     if (pLo == null || pHi == null || pLo === pHi) return null;
@@ -32643,11 +32880,11 @@ Answer with the JSON object described by the response format.`;
     const T = minConf(); let bar = null;
     if (T > 50 && nowPct >= T) for (const x of xs) { const v = yield* turn(x, T), r50 = rows.find(r => r.x === x); if (v != null && Number.isFinite(v)) { if (!r50 || r50.v !== v) bar = { x, v, T }; break; } } // (your bar: the first checkpoint where it turns)
     const sub = isProp ? herWords('he', sp) : kind === 'margin' ? null : side === 'a' || side === 'h' ? tkOf(names, side) : s0.nums.src === 'box' ? (() => { const tm = teamOf(t, names) !== undefined ? teamOf(t, names) : sideIn(String(t.market || ''), names) || null; return tm ? tkOf(names, tm) : 'the game'; })() : 'the game';
-    const unit0 = label || (isProp ? spUnit(t.market) : s0.nums.src === 'box' ? '' : SP_GOALS.test(sp) ? 'goals' : 'points'); // (what is counted, said once: "104 or fewer points", "8+ assists")
+    const unit0 = label || (isProp ? spUnit(t.market) : s0.nums.src === 'box' ? '' : SP_GOALS.test(sp) ? 'goals' : SP_RUNS.test(sp) ? 'runs' : 'points'); // (what is counted, said once: "104 or fewer points", "8+ assists")
     // (review of 1.65.0 (c): a part that begins later says its count as the part's own — "the 2nd half has 28 or fewer points with 10:00 left
     //  in it", "STO has 12 or fewer 2nd half points", "LSU leads the 2nd half by 13+")
     const sub2 = pin && sub === 'the game' ? `the ${w.what}` : sub, unit = pin && unit0 && sub2 !== `the ${w.what}` ? `${w.what} ${unit0}` : unit0;
-    return { rows, bar, kind, up, side, S: side === 'a' || side === 'h' ? tkOf(names, side) : '', O: side === 'a' ? tkOf(names, 'h') : side === 'h' ? tkOf(names, 'a') : '', sub: sub2, label: unit, part: w && (pin || w.s1 < 1 - 1e-6) ? w.what : '', pin, endE, sp, soc: sp === 'soccer' };
+    return { rows, bar, kind, up, side, S: side === 'a' || side === 'h' ? tkOf(names, side) : '', O: side === 'a' ? tkOf(names, 'h') : side === 'h' ? tkOf(names, 'a') : '', sub: sub2, label: unit, part: w && (pin || w.s1 < 1 - 1e-6) ? w.what : '', pin, endE, sp, soc: sp === 'soccer', inn: SP_RUNS.test(sp) };
   }
   /** A prop's market as the stop point counts it ("points", "pts + reb + ast"), or '' for one too long or odd to say. */
   const spUnit = mk => { const m = String(mk || '').trim().toLowerCase(); return /^[a-z][a-z +&'-]{1,27}$/.test(m) ? m : ''; };
@@ -32656,8 +32893,9 @@ Answer with the JSON object described by the response format.`;
   function spTxt(R) {
     if (!R || !R.rows || !R.rows.length) return '';
     const gs = []; for (const r of R.rows) { const g = gs[gs.length - 1]; if (g && g.v === r.v) g.xs.push(r.x); else gs.push({ v: r.v, xs: [r.x] }); }
-    const at = x => (R.soc ? `${Math.round(R.endE - x)}'` : `${x}:00`);
+    const at = x => (R.soc ? `${Math.round(R.endE - x)}'` : R.inn ? ordN(Math.round(R.endE - x)) : `${x}:00`);
     const when = (g, i) => {
+      if (R.inn) { const xs = g.xs.length > 1 ? `${g.xs.slice(0, -1).map(at).join(', ')} and ${at(g.xs[g.xs.length - 1])}` : at(g.xs[0]); return `after the ${xs}${i === 0 && R.part && R.pin ? ` (the ${R.part})` : ''}`; } // (1.67.0 (h): baseball's checkpoints are the ends of innings — "after the 6th and 7th")
       const last = i === gs.length - 1, many = g.xs.length > 1, xs = many && !last ? `${g.xs.slice(0, -1).map(at).join(', ')} and ${at(g.xs[g.xs.length - 1])}` : at(g.xs[0]);
       return R.soc ? `${many && last ? 'from' : 'at'} ${xs}` : `with ${xs}${many && last ? ' or less' : ''}${i === 0 ? ` left${R.part ? (R.pin && (R.kind === 'margin' || R.sub === `the ${R.part}`) ? ' in it' : ` in the ${R.part}`) : ''}` : ''}`;
     };
