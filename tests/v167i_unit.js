@@ -147,11 +147,11 @@ T('…in a tiebreak: "J. Away wins the tiebreak ~…"; (guard) no note for anoth
 });
 
 // ── 7. the load and the meetings before the match (tnx) ───────────────────────────────────────────────────────────────────────────────
-T('tnxMake keeps numbers only: each side\'s load and the meetings (J. Away 2-1, sets 4-3)', () => {
+T('tnxMake keeps numbers only: each side\'s load (the hours to a hundredth — the review: the 12-hour rule on MATCH SET-UP\'s own hours) and the meetings (J. Away 2-1, sets 4-3)', () => {
   const loads = [{ tid: TA, hrs: 22.4, w4: { m: 3, s: 8, min: 410, timed: 8 }, w7: { m: 4, s: 11 } }, { tid: TH, hrs: 46, w4: { m: 1, s: 2, min: 95, timed: 2 }, w7: { m: 2, s: 5 } }];
   const meet = (sets, w) => ({ x: { additionalInfo: { winnerQualifier: w, bestOf: 3 }, awayTeamId: TA, homeTeamId: TH }, s2: sets.map(([me, op]) => ({ me, op, tb: false, won: me > op })) });
   const x = S.tnxMake(loads, [meet([[6, 4], [6, 3]], 'away'), meet([[4, 6], [6, 4], [6, 3]], 'away'), meet([[3, 6], [6, 7]], 'home')], [TA, TH], { awayTeamId: TA });
-  return [x && JSON.stringify(x) === JSON.stringify({ ld: [[22, 3, 8, 410, 8, 4, 11], [46, 1, 2, 95, 2, 2, 5]], h2h: [2, 1, 4, 3] }), x];
+  return [x && JSON.stringify(x) === JSON.stringify({ ld: [[22.4, 3, 8, 410, 8, 4, 11], [46, 1, 2, 95, 2, 2, 5]], h2h: [2, 1, 4, 3] }), x];
 });
 T('tnxFresh: MATCH SET-UP\'s own rule — fully timed, 30+ min less on court in 4 days; else 2+ fewer sets; else 12+ h more rest', () => {
   const a = S.tnxFresh([[22, 3, 8, 410, 8, 0, 0], [46, 1, 2, 95, 2, 0, 0]]), b = S.tnxFresh([[22, 2, 6, 0, 0, 0, 0], [40, 1, 3, 0, 0, 0, 0]]), c = S.tnxFresh([[20, 1, 2, 0, 0, 0, 0], [40, 1, 2, 0, 0, 0, 0]]), d = S.tnxFresh([[20, 1, 2, 0, 0, 0, 0], [24, 1, 2, 0, 0, 0, 0]]);
@@ -175,7 +175,7 @@ T('the tennis tile before the match: the set maths as kept, the load with the fr
     const t = txt(R.tnResHtml(rec, fin, who));
     return [/^J\. Away 6-4 6-7\(5\) 7-6\(3\) 36 games, 2 tiebreaks · held: J\. Away 14\/16, C\. Home 12\/15 · breaks 3-2 · aces 12-5 · double faults 2-4 \(J\. Away first\) · the set maths before the match: J\. Away \d+% ✓, ~[\d.]+ games$/.test(t), t];
   });
-  T('…a home winner reads his own way ("C. Home 4-6 …" is "C. Home 6-4 …"), and (guard) a summary from a sample says no counts', () => {
+  T('…a home winner reads his own way ("C. Home 4-6 …" is "C. Home 6-4 …"), and (guard) with no summary kept, no counts (a summary from a sample: v167i_rev_unit.js i8)', () => {
     const f2 = game([[4, 6], [6, 3], [3, 6]], { status: 'final', sa: 1, sh: 2, w: 'home', id: 7703 }), t = txt(R.tnResHtml(rec, f2, who));
     return [/^C\. Home 6-4 3-6 6-3 28 games · the set maths before the match: J\. Away \d+% ✗/.test(t) && !/aces/.test(t), t];
   });
