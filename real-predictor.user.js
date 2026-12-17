@@ -27278,7 +27278,8 @@ Answer with the JSON object described by the response format.`;
   const PG_NAME = { 'pts,reb,ast': 'Pts + Reb + Ast', 'pts,reb': 'Pts + Reb', 'pts,ast': 'Pts + Ast', 'reb,ast': 'Reb + Ast', 'stl,blk': 'Steals + Blocks', pts: 'Points', reb: 'Rebounds', ast: 'Assists', '3fg': 'Threes', stl: 'Steals', blk: 'Blocks', to: 'Turnovers' };
   const propGroup = mk => { const s = String(mk || '').replace(/\(.*?\)/g, ' ').replace(/\b(player|total|alt|line)\b/gi, ' ').replace(/\s+/g, ' ').trim(); if (!s) return 'Other';
     try { const e = PROP_STATS.find(([re]) => re.test(s)), m = e && e[0].exec(s), nm = e && PG_NAME[(e[1][0] || []).join(',')];
-      if (nm && m && !s.replace(m[0], ' ').replace(/\b(?:made|number of|o\/u|over\/under)\b/gi, ' ').replace(/[+&:·,\-–—\s]+/g, '')) return nm; } catch { /* its own words */ }
+      const rest = m && (m[0] ? s.replace(m[0], ' ') : s.replace(/\b(?:points?|pts|rebounds?|rebs?|boards|assists?|asts?|steals?|stls?|blocks?|blks?|blocked|and)\b/gi, ' ')); /* (the merge of 1.69.0 (c) and (h2): (c)'s sums of the five match by look-aheads alone — nothing matched, so the five's own words are what is taken out) */
+      if (nm && m && !rest.replace(/\b(?:made|number of|o\/u|over\/under)\b/gi, ' ').replace(/[+&:·,\/\-–—\s]+/g, '')) return nm; } catch { /* its own words */ }
     return s.slice(0, 32).replace(/^./, c => c.toUpperCase()); };
   function cardCat(t, isProp, sport) {
     if (isProp) { const m = propGroup(t?.market); return { k: `p:${m.toLowerCase()}`, name: m }; }

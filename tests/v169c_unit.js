@@ -101,7 +101,10 @@ T('…each has a bet of its own — "stat oreb", "stat fg", "stat 3fg#2", "stat 
 
 T('…basketball\'s field goals are basketball\'s: "Total Field Goals Made" is a team count in the NBA and the college game, none in the NFL (a kick — its team box has no column) or when the caller names no sport but basketball\'s', () => {
   const r = ['nba', 'wnba', 'ncaam', 'ncaaw', 'nfl', 'ncaaf'].map(sp => JSON.stringify(S.teamStatAlts('Total Field Goals Made', sp))), a = JSON.stringify(S.teamStatAlts('Total Field Goals Attempted', 'nfl'));
-  return [r.slice(0, 4).every(x => x === '[["fg"]]') && r[4] === 'null' && r[5] === 'null' && a === 'null', [r, a]];
+  // (the merge with 1.69.0 (f): football's field goals are a count of their own — its kickers' lines, footballFgs —, so the NFL and college
+  //  football give football's entry, never basketball's 'hoops' one; the tries stay no count in football)
+  const bk = S.teamStatAlts('Total Field Goals Made', 'nba'), fb = S.teamStatAlts('Total Field Goals Made', 'nfl');
+  return [r.slice(0, 4).every(x => x === '[["fg"]]') && (r[4] === 'null' || (fb && fb !== bk && S.teamStatAlts('Total Field Goals Made', 'ncaaf') === fb)) && a === 'null', [r, a]];
 });
 T('…the team table\'s two-pointer is the player table\'s TWO_PT, written twice so each table can be read on its own', () => {
   const two = (S.TEAM_STATS || []).filter(([, a]) => /^2pm/.test(a[0][0])).map(([re]) => re.source);
