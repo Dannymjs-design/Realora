@@ -14535,7 +14535,7 @@ Answer with the JSON object described by the response format.`;
     const fresh = gvTry(k); if (!fresh.ok || !fresh.v || +fresh.v.at !== +r.at || !fresh.v.graded) return false; // (another tab's newer copy: left)
     const v = fresh.v, was = JSON.stringify(v).length;
     const genN = v.gen ? ['team', 'props'].reduce((a, key) => a + (Array.isArray(v.gen[key]) ? v.gen[key].length : 0), 0) : 0;
-    delete v.gen; delete v.sgp; delete v.biWas; // (1.65.0 (c): the lines kept for a player back — biWas — go with them: the game is long over)
+    delete v.gen; delete v.sgp; delete v.biWas; delete v.bbk; // (1.65.0 (c): the lines kept for a player back — biWas — go with them: the game is long over) (review of 1.67.0 (h): baseball's kept leashes, pens, park and weather — bbk — the same: nothing shows them after the final)
     v.slim = { at: now, gen: genN };
     if (!gsOk(k, v)) return false;
     slimLeft--;
@@ -17060,14 +17060,19 @@ Answer with the JSON object described by the response format.`;
    *  once another pitcher of his side has thrown a pitch or got an out — the tracker's rest for his pitching props is 0, as a player subbed
    *  off in soccer (goneFor). Never a reliever (Real's box doesn't say who came in after whom), never a batter's row, never a batting market
    *  (`mk`: "Hits" on a two-way player's pitching row is not his). The game's starter is in the same box (`box`), the row its own. Next to
-   *  goneFor, which the tracker's tests lift out of the script by its text: what it reads (BB_SPORTS, gameStarter, pitchedOut) missing there is
-   *  a thrown error caught — none, as before. */
+   *  goneFor, which the tracker's tests lift out of the script by its text: what it reads (BB_SPORTS, statMap, startOf) missing there is a
+   *  thrown error caught — none, as before.
+   *  (Review of 1.67.0 (h): the game's starter by Real's own mark on tonight's row only — bbStarter: SP in its detail or position, college's
+   *  started 1 —, never gameStarter's first pitcher listed or his roster card's SP. Real lists a box's pitchers in no set order, and with no
+   *  mark the first listed can be the reliever pitching now: he was called out of the game and his lines settled. With no mark nobody is
+   *  called out, as before 1.67.) */
+  const bbStarter = pit => pit.find(b => /^SP$/i.test(String(b.detail || ''))) || pit.find(b => /^SP$/i.test(String(b.position || ''))) || pit.find(b => b.started === 1) || null;
   function bbGone(bx, box, sport, mk = '') {
     try {
       if (!bx || !BB_SPORTS.test(sport || '') || !Array.isArray(box) || bx.teamId == null || statMap(bx.statValues).ip == null) return null;
       if (mk && /\bhits\b|total bases|home runs?|homers?|\brbis?\b|runs batted|\bruns\b|stolen bases?|singles?|doubles?|triples?|h\s*\+\s*r/i.test(mk) && !/allowed|earned|pitch|outs/i.test(mk)) return null;
-      const full = { playerBoxScores: box };
-      return gameStarter(full, bx.teamId) === bx && pitchedOut(full, bx.teamId, bx) ? 'out of the game' : null;
+      const pit = box.filter(b => b && b.teamId === bx.teamId && statMap(b.statValues).ip != null);
+      return bbStarter(pit) === bx && pit.some(r => r !== bx && ((startOf(r).pc || 0) > 0 || (startOf(r).outs || 0) > 0)) ? 'out of the game' : null;
     } catch { return null; }
   }
   /** The sport's word for play after regulation: extra innings, extra time, a shoot-out, overtime. */
@@ -26712,15 +26717,17 @@ Answer with the JSON object described by the response format.`;
    * made-up games in Real's shapes). Display only: no chance reads any of it; nothing of it goes to Claude, the review, the learners or
    * Edge; no request of its own — Real's box the panel reads anyway, the reading's own tables and what the reading kept (bbk, bbKeepOf).
    *  · bbPitHtml — a pitcher's prop card: before the first pitch his leash (where he usually comes out, 6+ innings, the outs it gives, a
-   *    tight leash); in play his pitch count and innings, the time through the order, and the innings his usual exit leaves him; pulled:
+   *    tight leash); in play his pitch count and innings, the time through the order, and the outs his usual exit leaves him; pulled:
    *    his numbers are final; the reading's starter not in Real's box once his side has pitched: someone else started.
    *  · bbPaHtml — a batter's prop card in play: his spot in the order, his trips to the plate so far, how many bat before him, and the
    *    trips still to come from his side's outs left (its own plate appearances an out tonight, pulled toward MLB's ~1.42); a second
-   *    batter with trips in his spot: both named, no trips said.
+   *    batter with trips in his spot: both named, no trips said; the home side ahead with only the 9th's bottom to bat: it bats only if
+   *    the other side draws level, no trips said.
    *  · bbPenHtml — the Projections tab: each bullpen tonight as the reading read it (likely out, limited, rested, its ERA whole and
-   *    available), and in play who has pitched in relief.
-   *  · bbInnHtml — the Total tile in play: the runs of each finished inning against the pre-game reading's own inning rows, ahead or
-   *    behind it through the last finished inning; the first five against its F5.
+   *    available), and in play who has pitched in relief (the starter by Real's own mark — bbStarter); nothing after the final.
+   *  · bbInnHtml — the Total tile in play: the runs of the finished innings against the pre-game reading's own rows — the 1st against its
+   *    I1, the first five against its F5, innings 6–9 against its L4 (and any other inning a reading gives a row, ahead or behind it through
+   *    the last finished inning when it gives them all); nothing while Real's rows don't hold every run so far.
    *  · bbNinthHtml — the Winner tile in the 8th and 9th with a lead of 1–4: what the side behind needs in its last outs, the leading side's
    *    late-inning arms (save / hold marks in the games read) and how each stands tonight.
    *  · bbWxHtml — the Total tile before the game: the weather Real lists, the home side's runs a game at home and on the road. */
@@ -26759,8 +26766,10 @@ Answer with the JSON object described by the response format.`;
         if (bbGone(row, box, sp)) return bbWrap(`Out of the game: ${now.pc} pitches, ${bbIp(now.outs)} IP, ${now.k} K — his numbers are final`);
         const bf = Math.max(0, +now.bf || 0), parts = [`${now.pc} pitches through ${bbIp(now.outs)} IP`, `${ordN(Math.floor(bf / 9) + 1)} time through the order (${bf} batter${bf === 1 ? '' : 's'} faced)`];
         if (L && +L.ppi > 0) {
-          const cap = Number.isFinite(+L.cap) ? +L.cap : null, ex = cap != null ? Math.min(+L.ex, cap) : +L.ex, ppiL = (3 * (now.pc + 2 * +L.ppi)) / (now.outs + 6), rest = ppiL > 0 ? Math.max(0, ((ex - now.pc) / ppiL) * 3) : 0, inn = bbR1(rest / 3);
-          parts.push(now.pc >= ex ? `past his usual exit (~${ex}${cap != null ? ', a tight leash' : ''})` : `his usual exit ~${ex}${cap != null ? ' (a tight leash)' : ` (${L.lo}–${L.hi})`} → about ${inn} more inning${inn === 1 ? '' : 's'}${now.pc >= ex - 5 ? ' — near it' : ''}`);
+          // (review of 1.67.0 (h): the way to his exit in outs — "about 0.2 more innings" beside the IP's thirds (5.2 = 5⅔) read as two outs
+          //  where it was a fifth of one; short of his exit there is at least one more)
+          const cap = Number.isFinite(+L.cap) ? +L.cap : null, ex = cap != null ? Math.min(+L.ex, cap) : +L.ex, ppiL = (3 * (now.pc + 2 * +L.ppi)) / (now.outs + 6), rest = ppiL > 0 ? Math.max(0, ((ex - now.pc) / ppiL) * 3) : 0, xo = Math.max(1, Math.round(rest));
+          parts.push(now.pc >= ex ? `past his usual exit (~${ex}${cap != null ? ', a tight leash' : ''})` : `his usual exit ~${ex}${cap != null ? ' (a tight leash)' : ` (${L.lo}–${L.hi})`} → about ${xo} more out${xo === 1 ? '' : 's'}${now.pc >= ex - 5 ? ' — near it' : ''}`);
         }
         return bbWrap(parts.join(' · '));
       }
@@ -26796,9 +26805,13 @@ Answer with the JSON object described by the response format.`;
       const outs = box.filter(b => b && b.teamId != null && b.teamId !== tid && statMap(b.statValues).ip != null).reduce((s, b) => s + (outsOf(statMap(b.statValues).ip) || 0), 0), left = Math.max(0, 27 - outs);
       if (!left) return '';
       const tpa = S.reduce((s, v) => s + v, 0), E = left * ((tpa + BB_PPO * 9) / (outs + 9)), d = next ? (slot - next + 9) % 9 : null;
-      let exp = 0; if (d != null) for (let j = 0; j < 6; j++) exp += Math.max(0, Math.min(1, E - d - 9 * j)); else exp = E / 9;
-      const x = bbR1(exp), parts = [`Batting ${ordN(slot)}`, `${mine} trip${mine === 1 ? '' : 's'} to the plate so far`];
+      const parts = [`Batting ${ordN(slot)}`, `${mine} trip${mine === 1 ? '' : 's'} to the plate so far`];
       if (d != null) parts.push(d === 0 ? `${key}'s next batter up` : `${d} batter${d === 1 ? '' : 's'} ahead of him`);
+      // (review of 1.67.0 (h): the home side ahead with only the bottom of the 9th to bat doesn't bat it unless the other side draws level —
+      //  its 3 outs were said as trips to come)
+      if (tid === g.homeTeamId && (+g.homeTeamScore || 0) > (+g.awayTeamScore || 0) && (outs >= 24 || +g.period >= 9)) { parts.push(`${key} bats in the 9th only if ${tkOf(nm, 'a')} draws level`); return bbWrap(parts.join(' · ')); }
+      let exp = 0; if (d != null) for (let j = 0; j < 6; j++) exp += Math.max(0, Math.min(1, E - d - 9 * j)); else exp = E / 9;
+      const x = bbR1(exp);
       parts.push(`about ${x} more trip${x === 1 ? '' : 's'} (${key}: ${left} out${left === 1 ? '' : 's'} left)`);
       return bbWrap(parts.join(' · '));
     } catch { return ''; }
@@ -26807,6 +26820,7 @@ Answer with the JSON object described by the response format.`;
   function bbPenHtml(r) {
     try {
       const sp = r?.sport || cur.sport; if (!BB_SPORTS.test(sp || '')) return '';
+      if ((r && (r.ended || r.graded)) || (bbHere(r) && cur.game && playedOut(cur.game))) return ''; // (review of 1.67.0 (h): after the final, as every other line of baseball's — the pens "tonight" are over)
       const R = bbRec(r), P = R?.bbk?.pen; if (!P || !(P.a || P.h)) return '';
       const nm = namesOf(R) || namesOf(r), g = cur.game, box = g && isLive(g) && Array.isArray(cur.liveBox) ? cur.liveBox : null, lines = [];
       const who = l => l.map(([n, dd]) => `${n}${dd ? ` (${dd})` : ''}`).join(', ');
@@ -26817,7 +26831,7 @@ Answer with the JSON object described by the response format.`;
         if (x.rest?.length) parts.push(`rested: ${x.rest.map(([n, e]) => `${n}${e != null ? ` (ERA ${(+e).toFixed(2)})` : ''}`).join(', ')}`);
         if (x.whole != null) parts.push(`pen ERA ${(+x.whole).toFixed(2)}${x.avail != null ? `, available tonight ${(+x.avail).toFixed(2)}${+x.avail - +x.whole >= 0.5 ? ' — weaker than usual' : ''}` : ''}`);
         let tn = '';
-        if (box) { const tid = s === 'a' ? g.awayTeamId : g.homeTeamId, full = { playerBoxScores: box }, sp0 = gameStarter(full, tid), rel = pitRows(full, tid).filter(b => b !== sp0).map(b => ({ n: pname(b.player), pc: startOf(b).pc })).filter(z => z.n && z.pc > 0); if (rel.length) tn = `in relief tonight: ${rel.map(z => `${z.n} ${z.pc} pitches`).join(', ')}`; }
+        if (box) { const tid = s === 'a' ? g.awayTeamId : g.homeTeamId, pr0 = pitRows({ playerBoxScores: box }, tid), sp0 = bbStarter(pr0), rel = sp0 ? pr0.filter(b => b !== sp0).map(b => ({ n: pname(b.player), pc: startOf(b).pc })).filter(z => z.n && z.pc > 0) : []; if (rel.length) tn = `in relief tonight: ${rel.map(z => `${z.n} ${z.pc} pitches`).join(', ')}`; } // (review of 1.67.0 (h): the starter by Real's own mark — bbStarter; with none, who pitched in relief can't be told: not said)
         lines.push(`<div class="dim small"><b>${esc(tkOf(nm, s))}</b> — ${esc(parts.join(' · '))}${tn ? ` · <b>${esc(tn)}</b>` : ''}</div>`);
       }
       return lines.length ? `<div class="bbpen"><div class="dim small"><b>Bullpens tonight</b> (as the reading read them — the last four days' pitches)</div>${lines.join('')}</div>` : '';
@@ -26828,22 +26842,32 @@ Answer with the JSON object described by the response format.`;
     try {
       const sp = cur.sport; if (!BB_SPORTS.test(sp || '') || !g || !isLive(g) || playedOut(g)) return '';
       const R = cur.preds?.pre && !cur.preds.pre.live ? cur.preds.pre : null, pp = R?.pred?.period_points; if (!Array.isArray(pp) || !pp.length) return '';
-      const inn = {}; let f5 = null;
-      for (const x of pp) { const p = partOf(x?.period), v = +x?.away + +x?.home; if (!p || !Number.isFinite(v)) continue; if (p.kind === 'i' && p.k >= 1 && p.k <= 9) inn[p.k] = v; else if (p.kind === 'f' && p.k === 5) f5 = v; }
-      if (f5 == null && [1, 2, 3, 4, 5].every(k => inn[k] != null)) f5 = [1, 2, 3, 4, 5].reduce((s, k) => s + inn[k], 0);
-      if (!Object.keys(inn).length && f5 == null) return '';
-      const per = +g.period || 1, upTo = Math.min(8, /^end\b/i.test(String(g.periodName || '').trim()) ? per : per - 1); if (upTo < 1) return '';
-      const rows = {}; for (const q of cur.livePeriods || []) { const lb = String(q?.label ?? '').trim(); if (/^[1-9]$/.test(lb)) rows[+lb] = q; }
+      // (review of 1.67.0 (h): a baseball reading's own rows are I1, F5 and L4 — READING_SYSTEM asks for those; I2…I9 only when one gives
+      //  them. Each is read against what it covers: the 1st, the first five, innings 6–9; an inning with no figure of the reading's is never
+      //  listed — the line read Real's own line score back from the 2nd on, and never reached L4)
+      const inn = {}; let f5 = null, l4 = null;
+      for (const x of pp) { const p = partOf(x?.period), v = +x?.away + +x?.home; if (!p || !Number.isFinite(v)) continue; if (p.kind === 'i' && p.k >= 1 && p.k <= 9) inn[p.k] = v; else if (p.kind === 'f' && p.k === 5) f5 = v; else if (p.kind === 'l' && p.k === 4) l4 = v; }
+      const sumK = ks => (ks.every(k => inn[k] != null) ? ks.reduce((s, k) => s + inn[k], 0) : null);
+      if (f5 == null) f5 = sumK([1, 2, 3, 4, 5]); if (l4 == null) l4 = sumK([6, 7, 8, 9]);
+      if (!Object.keys(inn).length && f5 == null && l4 == null) return '';
+      const per = +g.period || 1, upTo = Math.min(9, /^end\b/i.test(String(g.periodName || '').trim()) ? per : per - 1); if (upTo < 1) return '';
+      // (review of 1.67.0 (h): Real's rows must hold every run so far — each side's rows, the inning in play's and extra innings' too, add up
+      //  to the board's —, else Real's box is older than the score (the tab away, the read after a score not back yet) and a run since would
+      //  be counted in no inning or the wrong one: nothing said until the next read. Rows ahead of the score the same)
+      const rows = {}; let ra = 0, rh = 0;
+      for (const q of cur.livePeriods || []) { const lb = String(q?.label ?? '').trim(); if (!/^\d{1,2}$/.test(lb)) continue; ra += +q.awayTeamScore || 0; rh += +q.homeTeamScore || 0; if (+lb >= 1 && +lb <= 9) rows[+lb] = q; }
+      if (ra !== (+g.awayTeamScore || 0) || rh !== (+g.homeTeamScore || 0)) return '';
       const got = []; for (let k = 1; k <= upTo; k++) { const q = rows[k]; if (!q || !numOk(q.awayTeamScore) || !numOk(q.homeTeamScore)) return ''; got.push(+q.awayTeamScore + +q.homeTeamScore); }
-      const sum = got.reduce((s, v) => s + v, 0); if (sum > (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)) return ''; // (Real's rows ahead of its score: not said)
-      const parts = [], all = got.every((_, i) => inn[i + 1] != null);
-      if (Object.keys(inn).length) {
-        const pt = got.map((v, i) => ({ k: i + 1, v })).slice(-4).map(({ k, v }) => `${ordN(k)} ${v}${inn[k] != null ? ` (${bbR1(inn[k])})` : ''}`).join(' · ');
+      const sum = got.reduce((s, v) => s + v, 0);
+      const parts = [], all = got.every((_, i) => inn[i + 1] != null), seen = got.map((v, i) => ({ k: i + 1, v })).filter(z => inn[z.k] != null);
+      if (seen.length) {
+        const pt = seen.slice(-4).map(({ k, v }) => `${ordN(k)} ${v} (${bbR1(inn[k])})`).join(' · ');
         let tail = '';
-        if (all) { const by = got.reduce((s, _, i) => s + inn[i + 1], 0), dl = sum - by; tail = ` — through the ${ordN(upTo)}: ${sum} run${sum === 1 ? '' : 's'}, the pre-game reading had ${bbR1(by)} by then${Math.abs(dl) < 0.05 ? '' : ` (${bbR1(Math.abs(dl))} ${dl > 0 ? 'ahead of it' : 'behind it'})`}`; }
+        if (all && upTo >= 2) { const by = got.reduce((s, _, i) => s + inn[i + 1], 0), dl = sum - by; tail = ` — through the ${ordN(upTo)}: ${sum} run${sum === 1 ? '' : 's'}, the pre-game reading had ${bbR1(by)} by then${Math.abs(dl) < 0.05 ? '' : ` (${bbR1(Math.abs(dl))} ${dl > 0 ? 'ahead of it' : 'behind it'})`}`; } // (after the 1st alone the 1st says it)
         parts.push(`By inning: ${pt}${tail}`);
       }
       if (f5 != null) { const n5 = got.slice(0, 5).reduce((s, v) => s + v, 0); parts.push(upTo >= 5 ? `first 5: ${n5} (the reading's ${bbR1(f5)})` : `first 5: ${n5} through the ${ordN(upTo)} (the reading's ${bbR1(f5)} for the five)`); }
+      if (l4 != null && upTo >= 6) { const n4 = got.slice(5).reduce((s, v) => s + v, 0); parts.push(upTo >= 9 ? `innings 6–9: ${n4} (the reading's ${bbR1(l4)})` : `${upTo === 6 ? 'the 6th' : `innings 6–${upTo}`}: ${n4} (the reading's ${bbR1(l4)} for the last four)`); }
       return parts.length ? `<div class="lw bbinn" title="Real's inning rows against the pre-game reading's own — display only: no chance reads it">${esc(parts.join(' · '))}</div>` : '';
     } catch { return ''; }
   }
@@ -34877,7 +34901,8 @@ Answer with the JSON object described by the response format.`;
   // (1.67.0 (h): baseball by innings — its checkpoints are the innings still to play at the end of the 6th, the 7th and the 8th (a part's
   //  by its own: the first five's at the end of the 2nd, 3rd and 4th); the time left is the tracker's own share of the game in innings
   //  (fracLeftRaw: ESPN's outs where they agree, else half an inning), a checkpoint's game is priced at exactly that share — fracKnown, as
-  //  "Wait for the drop"'s plan prices an inning — and its words are "after the 7th")
+  //  "Wait for the drop"'s plan prices an inning — and its words are "after the 7th"; a pitcher's own line has none — review of 1.67.0 (h):
+  //  the tracker spreads his rest over innings his leash won't give him)
   const SP_RUNS = /^(mlb|ncaabb)$/;
   const SP_BRK = /half ?time|^half$|^ht$|^end\b|intermission|break/i;
   const SP_VERIFY = 2, SP_SCAN = 70; // (review of 1.65.0 (c): the numbers past a turn checked; the most read one by one where it isn't one-way)
@@ -34972,6 +34997,10 @@ Answer with the JSON object described by the response format.`;
     if (isProp) {
       const bx = findBox(box, t.player), i = (box || []).indexOf(bx), labels = bx ? spLabels(bx, t.market) : null;
       if (i < 0 || !labels) return null;
+      // (review of 1.67.0 (h): a baseball pitcher's own line has none — the tracker spreads his rest over the game's innings, and a checkpoint's
+      //  made-up box never has him pulled, so it named the 7th and 8th for a starter his leash takes out in the 7th, and settled the moment a
+      //  reliever throws)
+      if (SP_RUNS.test(sp) && statMap(bx.statValues).ip != null && BB_PIT_MK.test(String(t.market || ''))) return null;
       const boxWith = v => box.map((r, j) => (j === i ? spRowWith(r, labels, v) : r));
       mv = { at: (v, x) => { const [A, H] = expAt(x); return [[spGameAt(g, sp, endE - x, A, H), boxWith(v), null, 1]]; } };
       if (probe(gNow(0, 0), boxWith(have0 + 1), null) !== have0 + 1) return null;
