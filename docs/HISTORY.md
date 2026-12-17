@@ -1291,6 +1291,445 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
     - R2 (D2's pointer to the Spread tile) — real, fixed. The head sent any dropped whole-game winner or spread question to the Spread tile, but the tile follows a shown spread's side, else the side on track: MIN's moneyline at LAL 37-19 was pointed at LAL's line. `ladSpread` now returns the side it follows (`d`, `S`); predHtml0 hands the tile it drew to `lbHtml` (`ls`; a direct call works it out — `spreadHintOf`, the hint's one rule, shared with predHtml0's `spHint`). The pointer is "the Spread tile names its first line at your bar" only where the tile follows a dropped question's side and has a line at the bar; on the other side "the Spread tile names the first line at your bar for LAL, not MIN"; no ladder or no line at the bar: nothing about the tile. Checks: R2 (the head at LAL 37-19, no MIN spread shown), R2 (predHtml0 hands LS, the hint by spreadHintOf), the guard that the tile there is LAL's, and D2 with a MIN spread shown (MIN +24.5: the tile follows MIN, the head sends Moneyline MIN to it — D2's own words, so it passes on (m2) before the review and fails on 1.67.0 before (m2)).
     - R3 (D7's 3-way wordings) — real, fixed. In `winSoFar`'s strip the bare `3` / `2` went before `3-?way` / `2-?way`, so "3-Way" left "way"; and "Result After 2 Periods" never passed the `WIN_Q` gate. The strip now takes `\b[23][- ]?way\b` out first, and the gate is `WIN_Q` or `\bresult\b`. "Winner After 3 Quarters (3-Way)", "3-Way Winner After 3 Quarters" · LAL, "3-Way Winner After 2 Periods", "Winner After 2nd Period (3 Way)", "Result After 2 Periods" · NYR each get the lead's bet at −0.5, so an NHL reading's "3-Way Winner After 2 Periods" NYR folds with "NYR to Lead After 2nd Period" Yes ("same"). A Tie / Draw pick, a combo on the market and a half-time result stay other questions. Checks: R3 ×2 (the bets; the NHL fold), and a guard.
 
+- **1.68.0 — the watchers' ideas: the NBA's last two minutes by who has the ball, rotation late news, hot starts and clutch shots, and the leftover ideas for every sport, the games list and the cards** (Dec 17 2026). The user: "I like 1 , 2, 3, 4 what do u recommend and see if u can do the leftover ideas" (Dec 17 2026). That answered 1.67.0's hand-over, which listed eleven ideas it had not built. The user took 1–4: pricing the NBA's last two minutes by who has the ball, the timeouts and the bonus; late news for rotation players the reading didn't project; a hot-start note on prop cards; a clutch-time view. Ideas 5–11 were built as well, as group (c): legs in danger in the games list, a game's legs under its row, "Combos from here", a night board for big lists, ★ a whole combo, a coin flip's lean ✓ / ✗ at the final, and "shoot-out" on a list row. "The leftover ideas" are the 153 of 1.67.0's workflow journals, numbered #N below; the hand-over's own are "the hand-over's idea N". Eleven groups were built, each in its own worktree on 1.67.0 (`1b79ec9`):
+  - (a) the NBA: the user's four, the floor and the drought;
+  - (b) basketball, more of it;
+  - (c) the games list, the hand-over's ideas 5–11;
+  - (d) the list, the combos and the slip, more of them;
+  - (e) the NHL;
+  - (f) soccer;
+  - (g) football, baseball, tennis and UFC;
+  - (h) the live panel for every sport;
+  - (i) the cards and the Results tab;
+  - (j) basketball's briefing sections;
+  - (k) Real's polls, the free look and the day's league.
+
+  Each group was reviewed adversarially by a fresh agent and fixed by its builder, and every finding got a check that fails on the build before the fix. (a)'s possession move had a second review of its fix. The groups were then merged one by one (see "Merging" at the end).
+
+  Unless a group says otherwise, everything new is display only:
+  - no request of its own to Real, and no Claude call;
+  - nothing new to Claude, the review, the learners, the calibration, Edge, the problem log or the watch log;
+  - never an odds, a price or "value";
+  - what a reading keeps for it is numbers and names on the saved reading, outside `pred`, let go by `slimOld`;
+  - what is about your ★ marks is drawn inside `.nolog`.
+
+  Nothing is read of Real anew or more often. (a) reads Real's `possessionTeamId` from the `/light` reads and store pushes the panel already takes. (b) reads `largestLead` / `leadChanges` from the live check's own `/light`. (k) draws the crowd's path from `rpPoll`'s own reads.
+
+  **What moves a number** (two things, both priced from the panel's own maths):
+  - (a)'s ball. In the NBA's and WNBA's last 2:00 within 6 points, the side with the ball gets its next trip in liveBase's rests (`bp*`). The move is bounded by `BP_Z` of the spread, made only for the game on screen at this moment, and never at a reading's moment or in the drift trigger's or the live-chance check's price. It follows 1.67.0 (e)'s kneel cut.
+  - (h)'s review R1, which fixes a number already shown. The tracker's "Extra innings" question in baseball's 9th was priced by fracLeft's half an inning whatever Real's half said; it is now priced by the halves, with the walk-off rule. The drift trigger takes it as the extra-innings maths' own (`xo`).
+
+  **New for the learners.** (g)'s touchdowns lines are panel lines (`gen: 1`), so `gradeGen` grades them into the panel lines' own calibration (`L.gen`), as it grades every panel line. The new time windows are records only and never reach the second learner: (b)'s "who wins the next 5 minutes" and (g)'s "a run this half-inning".
+
+  **New to Claude.** Only (j) sends anything new: six basketball briefing sections (PACE BY QUARTER, BENCH RUNS, CLUTCH FREE THROWS, LEAD PROTECTION IN CLUTCH, TRANSITION DEFENSE, MINUTES FOR RETURNING STARTERS) and READING_SYSTEM's basketball bullet saying what each is for. The play-by-play summaries (`pbp2:`) gain `ft` / `fp` / `rb` / `rk` with `PBP_V` unchanged, and `FIX_BUILT_V` becomes 12.
+
+  **New in storage:**
+  - `rpcrowd` (k): counts only.
+  - The kept first steps (d): each now its own key, `r1:{sport}:{id}|pre`, in place of 1.67.0's one `r1keep` map.
+  - `iv` on a list (c).
+  - `cp` on a soccer reading and its games-index entry (k).
+  - The new alert ids in `alerted`: (h)'s `wx|…` and (c)'s `ml|d|…`.
+  - On the saved reading: `hs`, `ct` and `mg` (a), plus 1.67.0 (c)'s `sh` / `sv` / `rn`, which until now had been put only on the reading being made; `hb` (b); `hk`'s new fields (e); `sk` (f); `fe`, `rz`, `fp`, `tns` and `uf.sr` (g); `pls` (i).
+
+  **Cost.** (d) keeps more of a list's paid first steps, so a list stopped and resumed asks Claude for fewer of them again. No call is made more often.
+
+  **1.68.0 (a) — the NBA: the last two minutes by who has the ball, late news for the rotation, a hot start, the clutch shots, the floor and the drought.** These are the hand-over's ideas 1–4 (the journals' #0, #2, #3, #4), #28 and #75. Basketball's live cards are for every league; the ball is the NBA's and the WNBA's alone. Everything is display only but the first.
+  - **The last 2:00 by who has the ball** (`bp*`, the group's one better number; `BP_LG` {nba, wnba}). It applies in the last 2:00 of the 4th or of an overtime (`BP_LATE` 120 s), within 6 points (`BP_NEAR`).
+    - The side with the ball has the next trip. Of the T trips left (`LG_HOOPS`' pace: the clock over a trip's seconds), it gets T / 2 + δ / 2 and the other side T / 2 − δ / 2, with δ = m (1 − m / 2) and m = min(1, T). That is half a trip's edge while a trip or more is left, and all of what is left as the clock runs out, smooth in the clock (`bpFac`).
+    - Each side's rest in `liveBase` is its own rate times its share over T / 2, so the trips' total is kept.
+    - The foul game: a side ahead and in the bonus with the ball in the last 40 s (`BP_FOUL`) is fouled. Its trip is then two free throws at the league's rate (`LG_HOOPS`' ft), and the other side gets its trip back after them (`BP_BACK`, 0.8 of one at least).
+    - **Bounded** (`bpCut` / `bpApply`): the margin and the total move by at most `BP_Z` (0.2) of their spread at this time left (the tracker's own spread, `learnedSd`). So a chance moves 8 points at most and never to the cap. Up 1 with the ball at 0:13 is 92.7% against 89.5%; level with the ball at 0:03 is 58% against 50%.
+    - **Real's own `possessionTeamId` only.**
+      - From Real's store, once this tab has seen the field change in this game (`bpPush` from `storeGame`). pickGame and the page agent carry the field as `pushPoss`, never under football's name. `STOP_FIELDS` has it, so a push that moves only the ball is no clock sighting (`clockSig`).
+      - Else from a `/light` read (`bpSee`, from `lgsSee`). While the store is live, a `/light` read changes nothing.
+    - **One state a game, the newest sighting first** (`bpTake`).
+      - It keeps the clock where the side with the ball was first seen with it. A change of side, a new period or the other side scoring starts a new trip.
+      - The move is whole for 14 s of running clock since then and fades to nothing at 24 s (`BP_FULL` / `BP_HOLD`: a trip is about 14 s, the shot clock 24). A ball named again and again is never fresher for it.
+      - A sighting naming the side that has just scored (Real's field lagging the basket) moves nothing until Real names the other side or the score moves again, and a dead ball in between keeps that hold (`m.blk`).
+      - A dead ball (null) as the newest sighting moves nothing. No sighting is taken past 150 s of wall time (`BP_WALL`).
+    - **As 1.67.0 (e)'s kneel cut**, the move is made only for the game on screen at this moment (`csNow`, its clock within a second of the panel's).
+      - Never at a reading's moment (`noNote`, `nhlMute`), so nothing of it reaches Claude.
+      - Never in the drift trigger's price (`noEn`; liveBase's `cs.bp` marks the line `en`) or the live-chance check's (`noCs`; `cs.ch` marks it `csm`).
+      - Never past a settled game, at an end, or with overtime next.
+      - Timeouts move nothing; their words stay `lgsHtml`'s on the LIVE line.
+    - **The Winner tile says it**, in Real's data style (not `.nolog`): "HOM ball · up 1 · 0:23 — HOM 87% (with AWY's ball: 77%)" (`bpTileHtml`). It adds "· fouled, two shots" when the foul rule is on, or "· fouled — two shots, priced in the total" where the bound has taken the free throws off the margin.
+      - Its numbers are the chances `winLive` anchored (`bpWo`) and the other side's ball priced by the same step (`bpForce`). Its clock runs with the LIVE line's (`.gclk`).
+      - `bpKick` draws again when the state changes, and checks every second while it stands. The state is tab memory only (`bpMem`, the last 8 games).
+  - **Late news for a rotation player the reading didn't project** (the hand-over's idea 2, lnDiff's `rot`).
+    - `lnSnap` keeps each basketball player's season minutes and position (`rm`: id → name, key, minutes, Real's G / F / C). It is deleted before the reading's `news0` is saved, so nothing new is stored.
+    - A player of 10+ minutes a game (`LN_ROT_MIN`) whom the reading has no line for, newly listed out or questionable, is a `rot` item, ranked last: "Dex Vale (HOM) is now Out — not in this reading's projections (~18 min a game) · more minutes likely for Eli Cole, Fin Ross". The names are the projected teammates at his position nearest his minutes, 3 at most (`lnLift`, `posSet`, `lnRotTxt`).
+    - It is never a reason to read again (`lnHard`).
+    - And on a key player's prop card before the game, **"missed his last 2 — listed active"** (`mgKeep` → `mg` on the reading: id → name, games missed in a row, side, Real's status then). `mgTagHtml` draws it beside `rstTagHtml` in `propRow` and `lbRowHtml`. There is none when Real gives him a status (the status says it), once Real's box has him on, at a final, or on a graded or ended reading.
+  - **A hot or cold start** (the hand-over's idea 3, `hsKeep` → `hs` → `hsHtml`).
+    - `hs` holds each key player's makes and tries from three, the field and the line over his last 20 games: id → [fgm, fga, tpm, tpa, ftm, fta, games].
+    - On a live points / threes / field-goal card, beside `shvHtml`'s volume: "3P 7 of 10 tonight · his 36% on file ▲ — the rest is priced at the reading's rate for him", ▼ when cold.
+    - It needs 5 threes or 8 field-goal tries tonight (`HS_TRY`) against 30 / 60 on file (`HS_FILE`), at a binomial tail of 10% or less (`HS_P`, `bnTail`).
+    - It changes no price; it says which rate the rest is priced at.
+  - **The clutch shots** (the hand-over's idea 4, `ctKeep` → `ct` → `ctHtml`).
+    - `ct` comes from the play-by-play summaries already kept (`pbpExtras`' `cl` / `clp`). It holds each side's clutch shots, its games with clutch time and its games (`t`), and its 5 key players' clutch shots, makes and points (`p`).
+    - It is shown in clutch time only (`lgsOf`'s own: Real's `isClutchTime`, else the last 5 minutes within 5), on a points / threes / field-goal card: "late and close: 33% of HOM's clutch shots on file (7 of 21 in 3 games, 3 made, 8 pts)". It needs 10 clutch shots of the side (`CT_MIN`).
+  - **On the floor now** (#28, `flrHtml`). Under the Spread tile in play, each side's five from `floorNow` (Real's `onCourtAt`), with tonight's minutes and fouls and the starters in bold: "On the floor — AWY: Knox 16m 2F, Webb 15m 1F, … · HOM: …". Nothing when the floor isn't known, at a break, or from a box older than `BOX_OLD`.
+  - **A scoring drought** (#75, `dgSee` / `dgOf` / `dgHtml`), basketball only, beside the run line on the Spread tile.
+    - It reads "AWY: no field goal for 4:50" when this tab saw the last basket fall between two boxes at most 30 s of game time apart (`DG_EXACT`), else "HOM: no field goal in the last 7:00".
+    - Each box `readLiveBox0` reads is noted with the side's field goals made, its game minute (`pushT`) and its score (`pushBoxSc`).
+    - It needs 3 minutes at least (`DG_MIN`). Nothing for a side that has scored since the box, from a box over 90 s old (`DG_OLD`), or at a break.
+  - **A 1.67.0 (c) slip, fixed.** `sh`, `sv` and `rn` were put on the reading being made (`recNow`) and never on the reading saved, so `shlHtml`, `shvHtml` and `rstTagHtml` found nothing on a reading read back. They are saved now beside `hs`, `ct` and `mg` (run()'s keep line), and `slimOld` lets all six go. (b) found the same slip; the merge kept (a)'s fix.
+  - Its review (seven findings, all fixed — `tests/v168a_unit.js`):
+    - a1 The trips alternated exactly. Under one trip left that gave the side without the ball nothing and the side with it twice its rest (2.7 times in the foul window), and the factor jumped every half trip with nothing happening: up 1 with the ball at 0:13 went to the cap, 99.4% against 89.5%. Now the share is smooth (δ), the fouling side gets its trip back, and `bpApply` bounds the move.
+    - a2 With only `/light` reads, the move was on for 4 s after each read and then off, so the Moneyline flickered (83 → 69 → 74 → 70 → 81% over 27 s). It now fades with the clock run since the ball was first seen, so reads that agree don't restart it.
+    - a3 Every store push re-dated the ball. So the same ball over 30 s of running clock still counted, and the push carrying a basket counted for the scorer. Now the clock is the one where the value changed (or the other side scored), and a sighting naming the side that just scored waits for the value to move.
+    - a4 A newer dead ball didn't cancel an older side: now the newest sighting comes first, and a null moves nothing.
+    - a5 The tile printed Real's last clock, which stood still: it ticks with the LIVE line (`.gclk`).
+    - a6 `slimOld` didn't let `sh` / `sv` / `rn` go: they go now with `hs` / `ct` / `mg`.
+    - a7 `tests/v166d_unit.js` dated its comments from a NOW taken once at the top, while the windows (`CS_WIN`, `CS_PAIR_MS`) ran on the live clock, so on a slow machine they closed. It now dates each comment as it is fed: 48 checks, 0 wrong, also with the clock 20 s ahead, where the old test had 11 wrong.
+  - Its re-review (of `bea0679`, the possession fix; three findings, all fixed):
+    - A dead ball between two sightings undid the just-scored hold. Scorer → null → scorer at the same score put the move back on for the scorer. `m.blk` now holds the side through a dead ball, cleared only when Real names the other side or the score moves.
+    - The tile's "· fouled, two shots" suggested the chance had moved where the bound had taken the foul off the margin (at 0:20, up 1 with the ball, bonus and no bonus are both 88.8%). There it now says "fouled — two shots, priced in the total". `BP_Z` is unchanged.
+    - The fade's whole-weight end moved from 8 s to 14 s (`BP_FULL`). It still ends at 24 s, still only falls, and the `/light`-only case still doesn't flicker.
+
+  **1.68.0 (b) — basketball's lines from what the panel already holds** (NBA, WNBA, men's and women's college; #38, #82, #108, #109, #126, #127, #141). No chance reads any of them, and there is no ★ content.
+  - **Who wins the next 5 minutes** (#38, `winSideRow` / `winSideTxt`, in `winHtml` after the points window).
+    - A row beside "22+ points in all": "Next 5 minutes · Q2 8:00–3:00 · HOM wins the stretch (about HOM 12.1 – AWY 11.7) 49%". Under way: "These 5 minutes … (about HOM 12.0 – AWY 9.8 · 6-4 so far)".
+    - Each side's points come from the tracker's own rests (`liveBase`'s `ra` / `rh` over the seconds left). Their difference is taken as a normal at `winNorm`'s variance (1.6 × the mean), with the side expected to score more named at the start (`f`, `fk`, `ok`).
+    - It is followed to its end on Real's clock, as the points window is. A stretch is settled only when this tab saw the clock inside it within 90 s of its end and the score hasn't moved since (`c`, the two counts): "✓ Q2 8:00–3:00: HOM won the stretch 8-6" / "✗ … HOM didn't win the stretch (5-8)". A score first seen after the end is 'unseen' and says nothing.
+    - It never opens in regulation's last minute, at an end or in overtime.
+    - It is kept in the game's windows (`winl:`, `k: 'side'`), with its own kind in the game's record: `winKindOf` → 'side', and `winRecTxt` reads "stretches: 2 of 3 came in · they said 60% on average at their start". The points window's `l2` loop reads its own kind only, so the second learner never checks it.
+  - **A cold or hot 1st half on a points card** (#108, `hcSee` → `hb.hc` → `hbHcHtml`).
+    - It shows from the break to the end of the 3rd (men's college: to 10 minutes left), on a Points or 2nd-half points card: "Cold 1st half (2 pts, usual 7.1): after his 5 such halves, 8.2 in the 2nd (6.9 after the rest)" / "Hot 1st half (14 pts): after his 3 such halves, 4.0 in the 2nd (6.5 after the rest)". Only the bounce is said; tonight's shooting is `shvHtml`'s and (a)'s `hsHtml`'s.
+    - The figures are HOT & COLD STARTS' own per-player halves (`qHist`'s 'ph' rows), kept by player id.
+    - Cold is 4+ usual and at most max(2, 30%) of it. Hot is 8+ on 5+ shots at 60%+. Each needs 2 such halves and 2 others.
+    - His 1st half tonight is read only from the box kept at the break (`partSnapNote` → `pbox`); with none, nothing is said.
+  - **Leads into the 4th and overtime** (#109, `llSee` → `hb.ll` → `hbHeldHtml` on the Spread tile, `hbOtHtml` on the Total tile, `hbInto4`).
+    - LATE LEADS & OVERTIME's games are kept by the margin into the 4th (men's college: with 10 minutes left), in six buckets (`HB_LL`). Each bucket holds [games, the side ahead won, overtime], for these sides (`s`) and the league's pool (`l`). `o` holds what an overtime adds.
+    - The Spread tile: "HOM up 12 into the 4th: leads of 10–14 held in 15 of these sides' 17 · league 91% (312)".
+    - The Total tile, within 9: "HOM by 2 into the 4th: games 1–4 went to overtime in 2 of these sides' 11 · league 7% (402) · an overtime adds ~10.9 points".
+    - The margin going in is the score at the 3rd's end, else `scoreAt(0.75)` (Real's rows, when they aren't behind), else Real's minute frames (`frAt`).
+    - The sides need 5+ games and the league 15+. Nothing before the 4th or at a final.
+  - **The same spot in each side's own games** (#126, `hbSpotHtml`, from GAME FLOW's summaries through `ndRows`, read off the draw).
+    - On the Spread tile in play, from a tenth of regulation to its last 3%: "Same spot (HOM up 5–11): HOM ahead at the end in 6 of its 8 (1 level) · AWY in 1 of its 6 · median 62 more points".
+    - The window is tonight's margin ± 3 (`HB_SPOT_TOL`), "level within 1" when level, read at tonight's share of regulation. It needs 3 such games a side (`HB_SPOT_MIN`); the median needs 4+ (`HB_SPOT_POOL`).
+    - Men's college coarse summaries are left out. As 1.67.0 (f)'s `hkLeadHtml`, the first draw reads the summaries in slices, says nothing, and draws again (`flDraw`).
+  - **Who absorbs the minutes** (#127, `woSee` → `hb.wo` → `hbWoHtml`).
+    - On a player's prop card, when a teammate is out or doubtful (the late news, else the reading's list — `qsStatuses`) and not on in Real's box: "Bo Lund (Out) — in 4 games without him: 32.0 min (with him 26.0) · 0.75 pts a minute (with him 0.77)".
+    - The figures are WITH / WITHOUT's own games, for up to 3 players a side, each with up to 5 teammates with 3+ games and 40+ minutes each way.
+    - A questionable player gets none, nor does the player's own card.
+  - **The largest lead, lead changes and ties so far** (#141, `hbSoFarHtml`, on the Spread tile in play): "So far: largest lead AWY 3 · HOM 21 · 9 lead changes · tied 2+ times".
+    - These are floors, from Real's own `largestLead` / `leadChanges` on the live check's `/light` (no new request), the score now, and Real's minute frames (`liveFr`) where they cover the game so far.
+    - Real's counts are exact only while the score is the one their `/light` came with (lgsSee's `ls` in `lgsMem`); otherwise "9+ lead changes". Where the side ahead has changed since, the floor is one more. "No lead change yet" is said only while the same side leads as at that read, or it is still level.
+    - Ties come from the frames only, as "N+".
+  - **A one-sided game on a starter's Over** (#82, `hbBlowHtml`), on an Over points / rebounds / assists / threes / PRA card.
+    - Before the game, for a player projected for 55%+ of regulation's minutes: "One-sided game: 47% that a side leads by 15+ after the 3rd (20+: 28%) — in a rout the starters sit".
+    - In play, for a starter, until the 3rd's end: "From here: 72% that a side leads by 15+ after the 3rd …". Men's college says "with 10 minutes left".
+    - The margin is the reading's own at the tracker's spread: before the game, the projected margin × 0.75; in play, the score plus `liveBase`'s rests to the 3rd's end.
+    - It shows at 25%+ (`HB_BLOW_ON`), and not while `blowRest` cuts, at a lead of 15+ (`HB_BLOW_NOW`) or from 97% (`HB_BLOW_SURE`).
+  - **Kept** (`hbKeep`, beside `cb` at run()'s save): `hb` = { v: 1, hc, ll, wo }, basketball only, at most 60 players' halves. `slimOld` lets it go with `gen` and `hk`; `hbRec` finds the newest reading of the game on screen that kept it. A reading saved before 1.68.0 shows none of #108, #109 or #127.
+  - Drawing: `hbSpreadHtml` (ladSpread: `${run}${hbS}${cw}${fdS}${body}`), `hbTotHtml` (ladTot's `drop`) and `hbPropHtml` (propRow after `gfCardHtml`; lbRowHtml in its own `${…}`). They share `hbMemo` / `hbMemoGet` / `hbWrap` / `hbReg` / `hbEnd`.
+  - Its review (five findings, all fixed — `tests/v168b_unit.js`):
+    - b1 (speed) With no box kept at this game's break, every points card on every draw read the whole `pbox` value again: 4 reads, 17–22 ms a draw with 12 games kept. Now the player's own `hc` row is checked first, a miss is held 60 s (`hbBreakRows`, `HB_PB_MISS`, `hbPbMiss`), and a box this tab keeps at the break is read at once.
+    - b2 `hbBlowHtml` could say what had already happened ("From here: 100% …" in a rout): it is now silent at a lead of 15+ or from 97%.
+    - b3 A 1.67.0 tab not yet reloaded files a side window under "goal": `winRecTxt(st, sport)` leaves "goal" out in basketball.
+    - b4 Real's lead changes are as of the last live check's `/light`: exact only at that read's score, else "N+".
+    - b5 It overlapped with (a): the halves line now says only the bounce, and the tile lines were made short.
+
+  **1.68.0 (c) — the games list followed through the night** (the hand-over's ideas 5–11; the journals' #7, #20, #9, #10, #12, #13, #8). Everything comes from what the list already draws: each leg's chance as read and now (multiLegLive), the simulations its combos were made with, and 1.58's ★ marks.
+  - **Legs in danger** (the hand-over's idea 5; #7, #20; `mxDangerHtml` / `mxDzOf` / `mxDzMark` / `mxGoBtn` / `MX_DZ_FALL` / `MX_DZ_WARN` / `MX_DZ_N`).
+    - On top of a list of 2+ games while a game is on. It lists the open legs of the rows in play that are under the list's bar now, or 15+ points under their chance as read, the furthest fallen first, 6 at most, then "and N more".
+    - "MIA @ USC · USC −3.5 · USC down 1 with ~34 min left · 87% → 62%". ⚠ marks a leg 20+ down, on the strip and on the leg's row. The game's name opens it (`multiGo`, and "‹ 🎯" back).
+    - A combo card names the leg pulling it down most (`mxDragHtml`): "⚠ Pulling its now down most: BOS @ DAL · Moneyline BOS — 68% → 2% · BOS down 18 with ~18 min left".
+    - With ⚙ "Desktop alerts" on, a leg 20+ under its chance as read is one of the list's alerts (`mxDangerAlerts`, from `mxAlerts`), once a leg (`ml|d|{game}|{reading}|{ref}`), only while you are away.
+  - **A game's legs under its row** (the hand-over's idea 6; #9; `mxLgHtml` / `mxLgTxt` / `mxLgRows` / `mxLgOn` / `mxLgOf`).
+    - "▸ 4 legs · 2 ✓ · 1 open 88% · 1 ✗": the legs the list shows (`mxLegsOf`, the same set the strip, its alert, On now and the tally count). An open leg shows its chance now, the three highest, ⚠ at 20+ down. A final's unsettled legs are "to settle".
+    - A tap unfolds them as the list's own leg rows, and a second folds them (`view.mlLg`).
+  - **Combos from here** (the hand-over's idea 7; #10; `mxHereHtml` / `mxHereOf` / `mxHpPair` / `mxHpMemo` / `mxHpRun` / `mxHpKick` / `mxHpRun0` / `mxSimOf` / `MX_HERE_PER`).
+    - It sits beside "These combos so far" once a game has begun. It holds the likeliest 2- and 3-leg combos of the legs still open, at their chances now (a leg not on yet at its chance as read), each game's best 6 open legs between the list's bar and `SGP_SURE`.
+    - A same-game pair keeps multiBuild's rules. Its joint comes from the simulations the list's combos were made with (`multiSims`, `sgpMemo`), moved by the legs' now (multiComboLive's rule); a simulation is never made for it.
+    - It is worked out off the draw in `SLICE_MS` slices (`mxHpRun`; `mxHpRun0` with no timer). Each card has "☆ Mark these N legs".
+    - A combo with the same legs as one the list draws is left out. A game over (the background's final, or done in the list's order) gives no legs.
+    - A game's open legs are kept across draws while what they come from stands (`mxHcOf` / `mxHcSig` / `mxHcMemo` / `MX_HC_MS` / `MX_HC_CUR`): 15 s at most for the game on screen, 5 minutes for any other.
+  - **The night board** (the hand-over's idea 8; #12; `mxBoardOn` / `mxBoardCtl` / `mxBoardRowHtml` / `mxDotsHtml` / `mxNight` / `MX_BOARD_N` / `MX_BOARD_MIN` / `MX_DOTS`).
+    - It comes on by itself for a list of 8+ games once a game of it has begun. Each game is one line: its name, where it is, its shown legs as dots (✓ · ✗ · = · an open leg's chance now in its grade's colour, ⚠ at 20+ down, +N past 8), and its ⋯. A tap on the dots unfolds them.
+    - A game not read keeps its step, "Try again" and its free look.
+    - "Night board" / "Full view" chips show from 4 games (`view.mlBoard`).
+    - The intro folds under "▸ How this list reads" 3 minutes after it was first shown (`mxIntroOn` / `mxIntroHead` / `MX_IV_MS`, `s.iv`, `view.mlIntro`).
+    - The best picks and combos sit behind one fold, drawn only when open (`mxFoldOn` / `mxFoldHead`, `view.mlFold`), so nothing hidden reaches the watch log.
+  - **★ a whole combo, or every open leg, in one tap** (the hand-over's idea 9; #13; `mxStarHtml` / `mxStarSet` / `mxStarEntry` / `mxStarOk` / `mxOver` / `mxLegsBySig` / `mxOpenLegs` / `mxStarAllHtml` / `mxMarkOf` / `mxTapMade`; the taps in `mxcAct`).
+    - "☆ Mark these N legs" on a combo card; "☆ Mark every open leg (N)" at the foot.
+    - The marks are the ones a card's ☆ makes (`mine:{sport}:{id}`, mbToggle's entry shape). In play each also keeps its chance now and the score and moment of the same read, so the game's strip, stop point and trend warning follow it.
+    - A tap's marks carry `o: 1`, and a second tap takes off only those: never a mark made on a card, never one counted in your record (`f`).
+    - Nothing is marked on a game over (`mxOver` reads the background's final too), settled or reviewed, and never a demon line. The buttons are inside `.nolog`.
+  - **A coin flip's lean at the final** (the hand-over's idea 10; #8; `mxFlipEnd`): "coin flip · leans BOS · lean ✓" / "lean ✗"; a draw lean is ✓ on a level final. A tennis match one side retired from gets none.
+  - **"(shoot-out)" on an NHL final's row** (the hand-over's idea 11; `mxSoTxt`): "Final · SJS 4-3 VGK (shoot-out)", on a one-goal final, by `soEnded` on the game as the panel holds it. Never for overtime or a play-off.
+  - **What the looks cost** (`mxPredsOf`): a list game's saved readings are read once a drawing for multiLegLive's looks (multiLvOn's `p`), not once a leg — 96 storage reads a draw on a 12-game list in play, against 304+. With the review's memo, a redraw of that list costs less than 1.67.0's (median): team picks, board 9 ms (25), full view 16 (18); team and props, board 10 (33), full view 22 (29).
+  - Its review (eight findings and a tennis case, all fixed — `tests/v168c_unit.js`, `tests/multi.js`):
+    - R1 The one-tap take-off removed marks made by hand: only the tap's own (`o: 1`) come off.
+    - R2 A game over, held only by the background's summary after a reload, was open: `mxOver` reads `bgLive`'s final.
+    - R3 "Combos from here" repeated the list's own combos: those are left out.
+    - R4 The draw's cost: `mxHcOf`, and nothing worked out behind a shut fold.
+    - R5 Two sets of legs: one, `mxLegsOf`.
+    - R6 The board's unread lines lost "Try again" and the step: kept.
+    - R7 A mark's chance and its moment came from different reads: one read.
+    - R8 `tests/multi.js` raced (1.67.0 (m1)'s warm path draws the combos 329–346 ms after the tap; the test waited 400 ms). It now waits for the cards and looks a handle up again.
+    - A coin flip's lean was marked from a retired match's sets: no mark when `endedEarly`.
+  - Left by its review, fixed at the merge: the winner row's own mark for a retired tennis match. `multiWinDone` went by the sets with no `endedEarly` guard; `mxOneOk` now passes `early`, and only the review's mark shows (`tests/v168m_unit.js`).
+
+  **1.68.0 (d) — the games list, the combos and the slip: more of them** (#24, #25, #50, #55, #58, #59, #68, #140). Display only but #140.
+  - **A list game that may start before its turn** (#24, `mxQueue` / `mxQueueTxt` / `mxQueueHtml` / `mxPerRead` / `mxOrd`, `MXQ_MS`, `MXQ_TITLE`).
+    - The list's queue is walked as `multiNext` walks it, beside the readings in flight and `multiPar()`, at `mxSpendHtml`'s typical time a game.
+    - A waiting row whose turn comes past its start less `MULTI_LEAD` says "· reads about 5th — starts in 25 min, may start first"; the next says "· next in line". It changes no order.
+  - **The picker's game under way** (#25, `pickLiveTxt`): "· LOU 1-2 UK · 2nd period" from `multiNow`'s own sources, else "· 3rd period on Real's list". The index and the live reads are read once a drawing (`plSrc` / `PL_SRC_MS`).
+  - **The tray's countdown** (#68, `trayEtaTxt` / `trayEtaHtml`): "· about 0:38 left · ready ~3:41 PM" — `etaTxt` over `rtEst`, moved by `trayTick` (`[data-teta]`), left out of `trayDraw`'s signature.
+  - **The list's paid first steps kept** (#140, `r1Prune`, `R1_LIST`).
+    - With 4 list games in flight, `R1_MAX`'s 4 newest could let a list game's kept first step go, so Stop then "Read the rest" paid for it again. A kept list's games now have room of their own, 16 (`R1_LIST`), beside `R1_MAX`.
+    - Since the review, each kept first step is its own key (`r1:{sport}:{id}|pre`; `R1_PFX` / `r1Sk` / `r1All` / `r1Sweep` / `r1Old` / `r1Del`; the 🔧 family "kept first steps"). 1.67.0's one map (`r1keep`) is moved into them at each tab's first look and deleted.
+  - **A combo's "needs …" tag** (#55, `sgpNeedTxt` / `sgpNeedHtml`, `.badge2.needb`): "needs a high-scoring game", "needs a blowout", "needs BOS to win", "needs DAL held down"… from the combo's frozen `sgpTie` driver. On a slip game's card only.
+  - **"Same kind of night"** (#50, `slipLeanOf`, `SLIP_LEAN_N` 3, `SLIP_LEAN_SHARE` 0.6, `SLIP_LEAN_TXT`).
+    - It shows for 3+ open legs in 2+ games, 60%+ of the open ones, needing the same kind of game: low- or high-scoring (`leanOf`'s tags), the favourites or the underdogs (the side the pick backs — `pickSide`'s who-wins answer — against its own reading's winner), or draws.
+    - "⚠ Same kind of night: 4 of the 4 legs still open, across 2 games, need high-scoring games. …"
+  - **"What breaks it" and "Pulling apart"** (#59, `slipBreakOf` / `slipApartOf` / `slipXHtml`, `SLIP_BREAK` 0.9).
+    - The leg whose taking out lifts the slip most, with the slip without it: "… 71%; without it the whole slip is 38% (with it 27%)".
+    - The two legs of one game that pull apart most: `sgpApart`'s pair, kept at the tap (`sgpPriceMine`'s `ap`, by `freeze`), "together they come in 20% less often than multiplied".
+    - Each leg's end is worked out once a slip draw.
+  - **The Top picks row that holds your combo** (#58, `sgpHoldOf` / `sgpHoldHtml`, `sgpHoldMemo`): "🔗 This leg holds your 2-leg combo — the one most likely to break it (71% when the others come in)", and in play "its leg to watch".
+  - Its review (five findings, all fixed — `tests/v168d_unit.js`):
+    1. "Pulling apart" was shown where the combo's card said its legs move about independently (`ap: null` on purpose): now only for a combo frozen before 1.68.0, a 2-leg one under a lift of 0.95.
+    2. The favourites and underdogs came from the side a market names: now from `pickSide`'s who-wins answer ("BOS to Win · No" backs DAL).
+    3. The kept first steps were one map read and written whole (up to 20 answers): one key an entry.
+    4. The "needs …" tag repeated a combo card's "Ties:" line: the slip's cards only.
+    5. The slip worked out each leg's end three times a draw, and the picker read the index once a live row: once a draw, and once a drawing.
+  - Left: #87, the combo legs 1.32 left (draw, draw no bet, clean sheet, first scorer, decided-by, the overtime legs). Each needs a new score variable in `sgpScoreVar` and a branch in `sgpLeg`. Draw no bet is a push the simulation's count can't hold, and a first scorer needs the goals' order, which the draws don't keep — a version of its own.
+
+  **1.68.0 (e) — the NHL: the watching agents' other ideas** (#105, #17, #106, #114, #117, #118, #119, #136, #56, #40's NHL part). They are built on 1.65.1's power play and empty net, 1.64.5's `realGoalies` / `GK_TAG` and 1.67.0 (f)'s `hk*`, and repeat none of them. All are in one block after `hkFoLines`.
+  - **Likely in net and his rest** (#105, `hkPreWin`, `hkWho`, `hkRestTxt`, `hkGoalieTxt`), on the Winner tile before the game: "Likely in net: NYR Sam Jay (8 of the last 10 starts) — 1 day's rest · PHI Sam Nash (10 of the last 10 starts) — back-to-back: he started last night". Real's word comes first (the late news's `gk`, else `news0.gk`).
+  - **"In net tonight" on the late news and a list row** (#17, `hkGkNews`, `hkGkNew`, `hkGkNoteHtml`, `hkGkRowHtml`).
+    - `lnTick` / `mlTick` keep Real's goalie word with the news (`gk`: team key → [name, Real's word]).
+    - It is said only when it changed since the reading: a goalie named for the first time, another goalie, or a firmer word (Expected → Confirmed). Not for a side lnDiff's "not in net" item already names, nor once the game is on.
+  - **A goalie's saves card** (#106, `hkGkCardHtml`, `HKX_SV_MK`, `HKX_SV_NOT`; `hkGkIn`).
+    - Before the game, SAVES PROJECTION's own numbers: "faces ~31.2 shots at .905 → ~28.2 saves, ~3.0 against · … · Real: Confirmed goalie".
+    - In play, the shots to come and their rate: "14 saves on 15 shots so far · ~16.7 more shots in the 34 min left at .912 …". The tracker's "on track for" stays the card's one total.
+    - Pulled: "his numbers are final".
+  - **Goals still to come in the 3rd** (#114, `hkLateHtml`, `hkLgSee`), in the Total tile: "Goals still to come from 52': NYR's games 1.0, PHI's 2.0 a game (the league 0.4) · 17% of the goals in their games' last 10 minutes went into an empty net (Real's tags, 6 games)".
+  - **A goalie having a bad night** (#117, `hkBadTxt`, `hkBlowLiveHtml`).
+    - Before the game: "4+ against or pulled: Sam Jay 0 of 8 · Sam Nash 4 of 10 (pulled 2) — every start on file 35%".
+    - In play: when goalieNow says the starter is off, or 3+ are against the one in net.
+  - **PDO** (#118, `hkPdoTxt`, `HKX_PDO`), before the game: "PDO (shooting % + save %): NYR 105.9 (13.8% · .921, last 10) — running hot · …". It needs 3 games, and a side is called out at 2.5 off 100.
+  - **A period's end** (#119, `hkHoldHtml`), on the Winner tile in a period's last 6 minutes, from GAME FLOW's summaries (`e`) and PERIOD ENDS' pool (`lg.pe`).
+  - **Special teams at the final** (#136, `hkResHtml`, `hkEnOf`), on Results: power-play goals (`ppGoals`) beside the reading's (`ppr`), and empty-net goals by Real's tags, said only when the tags cover every goal.
+  - **A saves ladder** (#56, `hkSvLadderHtml`, `HKX_RUNG`, `hkLadMemo`), on a goalie's Projections expand, for a goalie with a prop only.
+    - "Saves ladder · has 21 on 22 shots, 1 against · … 25+ 96% 30+ 65%".
+    - Each rung is priced at the reading's own price, then by the tracker from his saves now. Pulled, the rungs are ✓ / ✗.
+  - **The first goal** (#40's NHL part, `hkFirstWrap`), in the pre-game "When the first goal comes": "Scores first NYR 47% · PHI 53%" — a Poisson race, piecewise by the reading's `period_points` — and a goal of its own in the first 5 / 10 minutes.
+  - **Kept** (`hkxKeep`, folded into `hk`; `HK_V` stays 1, under 2 KB): `r`, `b` / `bl`, `p`, `e` / `t`, `en`, `s` and `lg`. They are counts, Real's ids and Real's names. The briefing's `d.hkSv` (SAVES PROJECTION) and `d.hkLg` (`hkLgSee`) are written after the section's text, so no `# SECTION` changed. `hkxRec` finds the newest reading of the game that kept a field.
+  - Its review (seven findings and two speed fixes, all fixed — `tests/v168e_unit.js`):
+    - R1 The ladder's rungs went into the tracker at a made-up 50%, so at puck drop they read 49 / 48 / 49%. Each now goes in at the reading's own price: 94 / 71 / 27%.
+    - R2 A pulled goalie's ladder: final.
+    - R3 One ladder in the expand.
+    - R4 Real's first box can list both goalies at 0:00, so the starter's card said "Not in net now". `hkGkIn` trusts goalieNow only once a goalie of the side has ice time.
+    - R5 The card in play no longer has a total of its own.
+    - R6 The row no longer repeats lnDiff's goalie.
+    - R7 Confirmed → Expected is no news.
+    - Speed: `hkLadMemo` is kept by player and `hkProjMemo` by reading.
+
+  **1.68.0 (f) — soccer: who scores first, the quarter-hours, the cards by side, the next goal, the moving rest, the comeback and ten men, the taker and the squad, the cup, the added time by league** (#40's soccer part, #41, #49, #53, #73 + #143, #107, #115, #121, #122, #130, #134, #152). They are built on 1.63.11–1.63.13 and 1.67.0 (g), and repeat none of them.
+  - **Kept** (`sk`, from `socKeep` at run()'s save; under 2 KB):
+    - `pk`: PENALTIES & SET-PIECE TAKERS' usual taker a side (`d.pkK`).
+    - `xc`: XG & COMEBACKS' classes of the side behind (`d.xcK`).
+    - `ref`: REFEREE & LATE CARDS' referee and his shift (`d.refK`).
+    - `md`: RED CARDS & TEN MEN's goals by the men on the pitch, and the league's multipliers (`d.mdK`).
+    - `cup` / `st` / `cx`: the competition's stage (`cupOf`, `stageName`, the context line).
+    - The briefing's words are unchanged. `skRec` finds the newest reading of the game that kept them.
+  - **Who scores first, before kick-off** (`socPreHtml`, under "When the first goal comes"): "First goal · FUL 51% · TOT 41% · no goal 8%", with each side to score by 15' / 30' / half-time, from the reading's own halves (`skTo100`).
+  - **When the goals come** (#41): six quarter-hours with a bar each, the reading's halves spread by these sides' goal minutes (`planShares`, `gt`), from 10+ goals: "these sides' last 12 matches (32 goals)".
+  - **The referee** (#121, `socRefHtml`): "Referee M. Oliver: 6.0 cards a match in 3 of these sides' last 12 matches on file … ~4.9 cards". It needs 3 of his matches.
+  - **A card window by side** (#49, `socCardSideHtml`): "· by side: a card for FUL 31% · for TOT 35%", from the reading's card rows less Real's box.
+  - **The next goal on the Spread tile** (#53, `socDueHtml`): "Next goal · due around 90'+2 at the reading's rate — TOT +1.5 holds unless FUL outscore TOT by 3 from here". It uses the Total tile's own `scalpPlan` minute.
+  - **The moving rest explained, and goals against tonight's xG** (#73 + #143, `socTotHtml` / `srOf` / `srMemo`, `SK_TOT_MIN`, `SK_AHEAD`).
+    - "Since kick-off: FUL 2.30 xG, 1 goal — 0.98 expected → its rate ×1.08 · …" — 1.63.13's `gameOpen` inputs worked out again from liveBase's own answer.
+    - "Goals against tonight's xG: TOT 2 from 0.40 xG — running ahead of its chances".
+  - **The comeback note** (#115, `socBackHtml` via `socWinNote`, in `pushTile`, 30'–80'): the side behind with 2×+ / 3×+ the leader's xG against XG & COMEBACKS' classes (every match on file, else these sides' own; 10+ checkpoints, `SK_BACK_N`).
+  - **Ten men** (#122, `socManHtml`, `SK_MAN_K`): a side's own goals a man down or up (`sk.md`), shrunk by 90 minutes. The goals model's figures are RED_CARD's for the reds since the newest reading, and the league's multipliers are said as the league's.
+  - **The penalty taker's badge** (#107, `socTagHtml`, `SK_PK` / `SK_PK_NOT`), on a scorer or penalty prop card: "takes the penalties"; "usual penalty taker — not in the XI"; "· on 60'"; "— off 75'".
+  - **Real's matchday squad** (#152, same row, `SQ_ON`): "on the bench — a sub's share" / "not in the matchday squad", by `squadOf`. It is left to lnMark where the late news names him.
+  - **The cup stage** (#134, `socCupHtml`, `SK_KO` / `SK_GRP`), on the head: "knockout" only for a knockout-named stage, "cup · Group Stage", else Real's own stage name. "second leg · agg 2-1" appears only where Real's `context` gives it; it is never worked out.
+  - **The added time by league on 📈** (#130, `saRecHtml`): "Premier League 1.20× (8 halves) — now says ×1.17 · …", from 1.63.11's `socadd`.
+  - Its review (five findings, all fixed — `tests/v168f_unit.js`):
+    1. The quarter-hours counted matches as goals: the gate is now the goals (G ≥ 10).
+    2. `socManHtml` credited the goals model with the league's multipliers: now RED_CARD's.
+    3. A taker on off the bench read "not in the XI": `subOnMinute` or box minutes make him on.
+    4. `slimOld` never slimmed a reading with only `sk`: `&& !r.sk` is in its gate.
+    5. Nits: "Nine men", the Live board's squad badge, the cup stage.
+  - Left: xG flow by quarter-hour on the Total tile (#83); corners and shots on target against the reading's `team_stats`.
+
+  **1.68.0 (g) — football, baseball, tennis and UFC: what the readings already held, said** (#60, #77, #111, #128, #48, #57, #61, #137, #80). Display only but #60, which is a line among the panel's own lines.
+  - **Each side's touchdowns among the panel's own lines** (#60, `fgTdRows` / `fgTdRaw` / `FG_TD` / `fgTdPer`, in genLinesGen).
+    - When the reading's `team_stats` as Claude wrote it (`fgTdRaw`) has no touchdowns row for a side and none for the game, and Claude made no touchdowns pick of it, the side's "KC Touchdowns (scored)" line comes from its projected score × the scoring plays' touchdowns a point (`EVENT_PTS`, about 0.112): "Over 2.5 59%, projects 3.1, safer Over 1.5 81%".
+    - It is priced as the tracker counts touchdowns (`teamStatChance`, Poisson, `TD_ALTS`). In-game, it starts from the tracker's `have`.
+    - It is graded by `gradeGen` into `L.gen` (`gen: 1`). As a combo leg, it is the score layer's own touchdown draws.
+  - **Efficiency on the Total tile in play** (#77, `fgEffKeep` / `fgEffBox` / `FG_T3_LAB` / `FG_RZ_LAB` / `fgEffTxt`, in `fdTotHtml`).
+    - Real's team box first, for a label that plainly says third downs or the red zone as made / tried: "Tonight (Real's box): 3rd downs KC 5/11 · DEN 3/10 · red zone KC 2/3 · DEN 1/2".
+    - Else the newest in-game reading's own play by play, as at that reading. The usual goes beside either.
+    - Kept as `fe`.
+  - **The red zone on an anytime-touchdown card** (#111, `fgRzKeep` / `fgRzHtml` / `FG_TD_MK` / `FG_PASS_TD`): "Red zone, last 3 games: targets inside the 20: 5 of KC's 8 (63%) · …". Kept as `rz` (pbpExtras' `ply`, 3+ games, the top 8 by touches).
+  - **Plays and pass rate before the game** (#128, `fpKeep` / `fpPlaysHtml`), on the pre-game Total tile: "Plays tonight: KC ~64 (58% passes …) · DEN ~60 … — ~125 in all". These are PER-PLAY EFFICIENCY's own numbers (`d.fbPlays` → `fp`).
+  - **"A run this half-inning"** (#48, `bbWinHtml` / `bbHalfNow` / `bbHalfLab` / `bbRunP` / `bbOwnLeft` / `bbFinalRows` / `BBW_MEAN`).
+    - A window in baseball's own stretch: "This half-inning · Top 6th, NYY batting (outs not read: from its start) · A run 26%".
+    - The batting side's rest is shared over its own halves left (`bbOwnLeft`), with the outs from ESPN's situation where held (`baseSit`), as 1 − e^(−λ ÷ a scoring play's runs).
+    - It settles ✓ / ✗ / "unseen", and is closed at the final by Real's line score (`bbFinalRows`).
+    - It is kept in `winl:` (k 'run'), never graded, never to the second learner.
+  - **A pitcher's ladders** (#57, `bbLadHtml` / `bbLadRows` / `bbLadMks` / `bbLadM` / `BB_LAD`), on the Projections expand.
+    - Outs (9+ … 24+) and Strikeouts (1+ … 12+), priced as the tab prices his lines, with "◂ your bar" and his leash before the game (`bbk.lk`).
+    - His own Strikeouts and Outs lines are left to the ladders.
+  - **Tennis's Total and Spread tiles in games and sets** (#61, `tnTileAdd` / `tnUnitsTxt`): "Over 21.5: needs 6 more"; "Games J. Sinner 10 – C. Alcaraz 6 (J. Sinner +4) · sets 1-0 · first to 2: …". It never shows minutes.
+  - **The serve so far on the Match tile** (#137, `tnsKeep` / `tnServeHtml`): "Serve at the reading (6-3, games 3-2): aces … · breaks … — from a sample: Real's feed listed 6 of 14 games". Kept as `tns`.
+  - **The fight from here, round by round** (#80, `ufFrom` / `ufFromHtml` / `ufLive` / `ufCardLive` / `ufSrOf`).
+    - On the Fight lines strip and each team card, at Real's read: "over 2.5 rounds ~77% · Bryczek inside the distance ~19% · … ~6.2 more minutes of fighting expected … significant strikes from here at their rates ~25 – 20".
+    - The figures come from `uf.h` and STRIKES & TAKEDOWNS PER MINUTE (`uf.sr`). A method or who wins gets nothing.
+  - Kept (`fgKeep`; `ufKeep`'s `sr`): `fe`, `rz`, `fp`, `tns`, `uf.sr`. `slimOld` deletes them, and each is reason enough to slim a reading (a tennis reading has no panel lines).
+  - Its review (five findings, all fixed — `tests/v168g_unit.js`):
+    - r1 An in-game touchdowns row Claude wrote at what the side had gives no line, so the line from the score contradicted the reading. The rows as written now decide (`fgTdRaw`).
+    - r2 A pitcher's rungs were said twice: now once (`bbLadMks`).
+    - r3 The half-inning ran low for the home side: its own halves (`bbOwnLeft`), ESPN's third out, and Real's line score at the final.
+    - r4 `slimOld` let `uf.sr` and tennis readings be: now it doesn't.
+    - r5 The tile's games repeated the LIVE line: now said once.
+
+  **1.68.0 (h) — the live panel, for every sport** (#32, #144, #31, #44, #69, #92, #148, #101, #142; #91 needed nothing). Tab memory only, nothing stored but `alertSend`'s own ids.
+  - **The Total tile's small line** (#32, `spkSvg` / `SPK_MIN` / `trdSpkOf` / `trdSpkJoin`): the projected total's last 10 game minutes as an inline SVG line beside "↗ running hot", from the trend's own looks (`trdMem`, the newest reading's), from 4 looks. With no trend words it is a row of its own: "in the last 7 min: 125.4 → 126.1".
+  - **Real's NHL momentum line** (#144, `MO_SPK` / `moSpkOf` / `moSpkHtml`): Real's momentum (`pushMem.mo`) over the last 20 minutes, inside `pushHtml`'s "who's pushing now" row, right after its heading (1.65.0's words unchanged). With nothing else to say: "Real's momentum, the last 20 min [line] ▲ NYR · ▼ NJD".
+  - **The period's notices** (#31, `stlMem` / `STL_N` / `STL_KEEP` / `stlSee` / `stlHtml`, before `brkHeadHtml`).
+    - "Q4 4:12 Review · 3:30 Foul on D. Acorn · 3:02 Timeout": the period's last 3 of Real's notices, from `stopSee`'s own signs (never Kalshi's or an outside scoreboard's words).
+    - It needs two notices and leaves out the sign the LIVE line shows now.
+  - **A line you watch (◎), as a desktop alert** (#44, `wxTick` / `wxMem` / `WX_HYS` / `WX_MAX` / `WX_RISK` / `WX_RISK_MS`, on its own 18 s turn).
+    - It fires when the line's chance crosses your bar either way (`WX_HYS` 2 points under, at most `WX_MAX` 4 a line), or its main risk has jumped 15 points within 5 minutes.
+    - It goes through `alertSend`: "Total Points Over 200.5 — 42% now (your bar 70%) · SAC @ OKC". ⚙'s words name it.
+  - **The scorer's credit** (#69, `scdMem` / `scdSee` / `scdChipHtml` / `scdOk` / `scdFam` / `SCD_MK` / `SCD_NOT` / `SCD_MAX`).
+    - After a score in an event sport (`BOX_EVENT`), the scoring side's prop cards say: "⏳ NYR's goal 2 s ago — Real's box credits the scorer a moment later: read again in about 3 s".
+    - It lasts until the read due at `boxSoonDue` begins, 30 s at most, and only while `boxScoreOk` holds.
+  - **The trend warning, wider** (#92, `lbTrdWarn`, `trdOwn` / `trdOwnSt`).
+    - A prop card's live line now takes 1.66.0 (b)'s warning in words: "⚠ trending toward this Under 29.5 — 21.0 → 26.7 in the last 10 min".
+    - A line of an older reading (a Live board line the newest doesn't hold, a ★ on its reading) reads by its own record, keyed `@r{at}`, `trs`. ★ words stay in `.mbbox.nolog` / `.lmine.nolog`.
+  - **The game scripts in play** (#148, `osLiveHtml`): in play, `osStripHtml` gives the pre-game reading's four scripts (`os.q`) priced now by the newest reading (`ladSt`), beside what the reading had before the start (`os.p`) and the pre-game picks that lean on them: "If 205 points or fewer: 47% now (25% before the game) — 1 pre-game pick leans on it not coming (Over 210.5)". `osTxt` (a card's line) stays quiet in play.
+  - **A part's yes / no total named as its line** (#101, `ynSaid` / `ynPartTotHtml`).
+    - "Over 1.5 goals in the 1st period?" · No is its Under 1.5 wherever it waits: `scalpTarget` reads it with `ynTotalPart`, so "Wait for the drop" names the line it reaches 85% at.
+    - The Total tile in play lists such part totals with their chance now.
+  - **Overtime / extra innings on the Winner tile** (#142, `XT_KIND` / `XT_FROM` / `XT_MIN` / `xtWinHtml`, in `pushTile`).
+    - Football from the 4th and baseball from the 7th: "Overtime chance now: 6% (about 1 in 16½)", 3% at least. Also "level at the end of regulation — overtime next", "in overtime", "extra innings — the 10th".
+    - Basketball's (`otcHtml`) and the NHL's (`hkOtHtml`) are not repeated; soccer is left out.
+  - **The Live board in the pinned view** (#91): nothing to build — the pinned view shows the last game's board in play (`boardOn` with `cur.offPage`); a guard check says so.
+  - Its review (seven items, all fixed — `tests/v168h_unit.js`):
+    - R1 Baseball's 9th: "Extra innings chance now: 76%" at the Top, Mid, Bot and End of the 9th alike, and never "extra innings next" (`endState` is null at "End 9th"). In the 9th the tracker's question now reads the half (`xiLeft`) and applies the walk-off rule (`woHalf` / `sideDist`) at each side's half-inning rate (`xiGame`): the top about 59%, the middle and bottom about 76%. Level after the 9th is "extra innings next". The drift trigger takes it as `xo`.
+    - R2 The trend's key follows the reading that priced the card: `(st.by || rec).at`.
+    - R3 The watched line's ids carry the way and the count (`wx|game|line|dn|1` / `…|up|2`), read from `alerted` in storage, so a reload or another tab never drops "back at your bar".
+    - R4 A goal Real takes back drops its side.
+    - R5 `SCD_MK` reads "Goalscorer" / "Goal Scorer".
+    - R6 The notices leave out the sign shown now.
+    - R7 The momentum line sits in `pushHtml`'s own row, and the chip shows nothing during `boxFastRest`.
+
+  **1.68.0 (i) — the cards and the Results tab, for every sport** (#52, #133, #84, #71, #135, #131, #138, #139, #147, #145, #151). One block after `flipTxt`.
+  - **A player's own numbers on his prop card** (#52, #133, #84; `plsKeep` / `plsKeepGen` / `plsHtml` / `plsKey` / `plsAvg` / `plsN` / `PLS_MAX` / `PLS_VEN` / `PLS_VS` / `PLS_V`).
+    - "His numbers last 10: **22.5** median · 22.9 avg · away this season 25.1 (14 games) · vs OKC 27 (2 games this season), 22.5 (4 games last season)", on the card and the Live board ("Her numbers": `herWords`).
+    - The last games are `bookLineOf`'s own (it now returns `med`). The splits are Real's `/playerstretch` averages, already read for the briefing, from 3+ games at the venue or 2+ against the side.
+    - Kept as `pls` (60 entries at most), made in slices before the save (`plsKeepGen`).
+  - **Trusted markets** (#71, `tmCat` / `tmTable` / `tmBadge`, `TM_N` / `TM_OK` / `TM_BAD` / `TM_MS`).
+    - "✓ trusted" where the learner's record for that kind of market (`L.rec`, by `updateLearn`'s own filing) has 20+ graded picks that came in within 3 points of what they said, "runs high" where they came in 8+ under.
+    - It is a record only: its title says no number on the card changes by it.
+  - **Why a pick's number came down** (#135, `cdnOf` / `cdnHtml`, `CDN_TXT`, `CDN_MIN`).
+    - "↓ read at 64%, first said 78% · held to its projection (near its line)", under a Live board card's head, from its steps' marks (`against_own`, `raw_confidence`, `cap0`, `ps0` / `ps1`, `os0` / `os1`, `cut`, `out_now`).
+    - It shows for a drop of 3+ points only.
+  - **The typical miss** (#131, `tyMiss` / `tyTxt` / `tyTile` / `tyLadHtml`, `TY_N`): "projected **224.6** · typical miss ±13"; in play "typical miss from here ±6.2 (40 graded in-game readings)". It is the root mean square of `L.score`, from 5 readings.
+  - **The numbers check, in the reading's foot** (#138, `nckHtml`, `NCK_TXT`): " · ✓ numbers agree" / " · ✓ numbers checked: … — fixed by the check step" / " · ⚠ … — left as read", from `checks`.
+  - **Players scaled to fit their team** (#139, `pfitHtml`), above the Projections tables: "OKC's listed players added up to 124.5 points, more than the team's projected 116.2 — … · the most: Sami Gale 32 → 29.6", from `checks.fit` and `fit_from`.
+  - **A player's line by quarter** (#147, `pperHtml`, `PPER_MAX` / `PPER_MS`), the opened player row: "By quarter, from Real's box at each break: pts: Q1 5 · Q2 so far 3 · …", from the boxes kept at each break (`pboxLoad`). Basketball and football only (`PART_PQ`).
+  - **The chat's sighting under each miss** (#145, `rvChatOf` / `rvChatHtml`, `RVC_DROP` / `RVC_NONE`): "The chat saw: **injury** — he went to the locker room in the 2nd quarter", from the review's own `chat` by `noteChat`'s rules, inside `.nolog`.
+  - **Where the review stands** (#151, `rvStatTxt` / `rvFold`), folded into reviewTxt's sentence.
+    - "Claude is reviewing the game through Anthropic's batch … the batch was sent 22 min ago · next look in about 4 min".
+    - "Real didn't answer for the game — … around 10:42 PM · try 3 of 8".
+    - "… · its next try waits for tomorrow's budget".
+    - It reads the review's own marks, never `rvb.kp`.
+  - Its review (eight findings, all fixed — `tests/v168i_unit.js`):
+    - R1 "due now" with the budget spent or a key refused: gradePending's gates first.
+    - R2 A failed call was said as an unreadable answer: the two are apart.
+    - R3 "first said" was liveProps' / outProps' `against_own`: the number before them.
+    - R4 The fit warning named the blended number: the one they were held to.
+    - R5 The ⚠ chip hid what is still off: that first.
+    - R6 The chat's sighting skipped noteChat's gate (`graded.learn.cn` 0): nothing then.
+    - R7 plsKeep ran whole as a reading landed (about 50 ms): in slices, with `logsOf` / `deepFor`.
+    - R8 Said twice: the status folded into reviewTxt's sentence, and the drop line on the Live board alone.
+
+  **1.68.0 (j) — basketball's briefing sections** (the asks of #95 / #96 that nothing built yet). These are the one group that sends something new to Claude. Six sections in `askedReadings`, each in its own `sec()` try, after STAR USAGE VS DEFENSE, from what `collect()` already gathers. There is no request and no Claude call of their own.
+  - **PACE BY QUARTER**: each side's possessions by quarter (men's college: by half) on its last 12 finished summaries with every part and 100+ events, from Real's box (fga − oreb + to + 0.44 × fta) shared out by each part's shots, turnovers and trips. The last part is split by the margin going in. There is a MATCHUP, the league's shares and tonight's.
+  - **BENCH RUNS**: Real's own `stats.runs` of the games read in full, by the part they began in, with whether the bench or the starters were on (the summary's `rb`), the league's, and tonight's last 3.
+  - **CLUTCH FREE THROWS**: the summary's `ft` / `fp`, and the late ball-handlers' season FT% from their logs (games played, 10+ attempts).
+  - **LEAD PROTECTION IN CLUTCH**: the timelines' step 14 (~6' left in the NBA, 5' in a 40-minute game). Each side's leads of 1–5 and 6–10 and deficits of 1–5 against how they ended, the league's leaders by the lead, and tonight's.
+  - **TRANSITION DEFENSE**: where Real's box has `fbp` and `pot` non-zero on both sides — in practice the NBA's (college boxes list 0; `FIX_SPORTS`' new key `nba`).
+  - **MINUTES FOR RETURNING STARTERS**: a starter's first three games back after missing 2+, by absence and by injury (`injuryBodyPart`). Tonight's line is the row for his absence's length, 3+ returns, as a share. RETURN FROM TIME OFF's figure is the start for MIN.
+  - The summary's new parts (`pbpHoopsJ` / `PJ_FT`; pbpSummary's third argument `box`):
+    - `ft`: per side [clutch made, clutch tried, made, tried].
+    - `fp`: a clutch shooter's [side, made, tried].
+    - `rb` / `rk`: Real's runs by who was on — the bench by Real's starter marks ('m'), or for a final without them by minutes ('n'); none in play without marks.
+    - A feed of Real's notable plays only (under 100 events in regulation — `pjEv` / `pjDense` / `PJ_DENSE`) keeps none of them.
+    - `PBP_V` is unchanged, so no saved summary is read again.
+  - The helpers are `jPart` / `jParts` / `jSms` / `jLeague` / `jPoss` / `jWho` / `jDense`. `READING_SYSTEM`'s basketball bullet says what each section is for, ending "Each of these six is a lean on the base the SCORING MODEL, PACE & EFFICIENCY and MINUTES WATCH set — never the base itself". `FIX_BUILT` has a row for each (`FIX_BUILT_V` 12). READINGS.md has a NEW 1.68 row for each, and READINGS.html was rebuilt.
+  - Its review (five findings, all fixed — `tests/v168j_unit.js`):
+    1. College logs mark a start on a few games only: start marks are read in the NBA and WNBA only (`startKnown`'s rule).
+    2. Top-plays feeds were taken as whole games ("6/6 (100%)", "its bench scored 0%"): `pjDense` / `jDense`.
+    3. Two minutes figures for one starter: the row's share only, `askedOut` none, CLUTCH TIME's trips not repeated.
+    4. "~5 minutes left" for the NBA's 6:00: "~5–6 minutes".
+    5. TRANSITION DEFENSE listed in the college tables: gone.
+
+  **1.68.0 (k) — Real's polls, the free look and the day's league** (#63, #64, #65, #146, #66, #81).
+  - **Real's over / under poll priced as a total card is** (#63, `rpTotOf` / `RPT_WORDS` / `RPT_UNIT` / `rpUnitIn` / `rpTotalNowHtml`).
+    - It applies to a poll that asks the game's whole total and nothing else, posted before the game, its unit said in its question or Real's header.
+    - It reads "Real's poll: Over 131.5 — 46% by the reading's numbers"; in play "— 53% now" (`ladSt` / `ladPct`); at the final "✗ the game went Under (120)". Soccer's is on its 90 minutes.
+    - The number is the poll's own, never Real's price.
+  - **The crowd's path** (#64, `RP_HIST`, rpLive's `h` / `hc` / `rn` / `f0` / `la`, `rpPathOf`, `rpSpanTxt`): "Real's crowd now: Over 54% → 55% → 58% → 61% since the reading · 15 reads over 26 min · 700 votes (+148)". It comes from `rpPoll`'s own reads, 8 moves kept, in tab memory.
+  - **More poll picks settled from Real's final before the review** (#65, `pbParse` / `pbEval` / `pbSettle`, `PB_YN` / `PB_TOT` / `PB_WHO` / `PB_LEAD` / `PB_SPREAD` / `PB_PART_RE` / `PB_ORD`, `pbNz`).
+    - Where `byScoreOf` leaves a pick to the review: a margin, a side's total, a part's winner or total from rows that add up, Real's spread poll by its line, and readTruth's yes / no.
+    - "Won (by Real's final box — the review will confirm)".
+    - It applies only to a pick the review has no grade of. It is the Polls tab's mark only, never `L.crowd`.
+  - **How crowds that lopsided did** (#146, `rc*`; `rpcrowd` in storage, counts only, rebuilt by `learnWalkStep`'s `LW.rc`): "80–89% crowds on NCAAW polls won 4 of 5", from 5 polls in a band. Never to Claude.
+  - **Each side's form** (#66, `FM_N` / `fmSide` / `fmTxt` / `FM_TITLE` / `fmHtml` / `fmRowHtml` / `fmPickHtml`): "Form, last 5: LSU W W L W W · avg +12 · 4-1 at home", in the free look box, on a list row not read and in the picker, from `flSt`'s kept schedules.
+  - **Today's other games of the league** (#81, `TC_MIN` / `TC_SHOW` / `TC_FILL` / `tcPre` / `tcNeed` / `tcFill` / `tcMemo` / `tcHtml`).
+    - Under the tiles: "Today's other NBA games read here: 4 final — 3 over the pre-game reading's total, 1 under · +7 on average · …".
+    - Soccer by Real's `conference`, kept as `cp` (40 characters) on the reading and its index entry.
+  - Its review (six findings, all fixed — `tests/v168k_unit.js`):
+    - R1 The review's void was overridden: `pbSettle` only where the review has no grade.
+    - R2 Soccer's Today card never showed: `cp`.
+    - R3 The poll after extra time: the words from the mark.
+    - R4 "Team total" with no side: needs one.
+    - R5 "Total 88.5": the unit must be said (`rpUnitIn`).
+    - R6 The path's span: from the first read to the last.
+
+  **Not built** (each needs its own decision):
+  - #94, Real's free-throw notice as a move: Real's stoppage notices are display and the clock only (the 1.57 rule).
+  - #93, the chat's situation ending at the next `/plays`: more reads of Real.
+  - #103, UFC's `/stats`: a new read.
+  - #99, #100, #90 and #104: big model or pricing changes.
+  - #26, the WNBA's void rule: it needs a real WNBA box.
+  - #11, reordering the background reads.
+  - #116, the officials: the sample is thin.
+  - #78 (the NHL's shot quality), #83 (soccer's xG by quarter-hour) and #112 (velocity): each needs more `/plays` reads in play.
+  - Also left by its group: #87 (d) and 1.67.0 (g)'s soccer corners and shots on target (f).
+
+  **Merging.** The groups went onto the integration branch in this order: (e) `d760454`, (d) `0322e75`, (j) `2f3bf7c`, (i) `a4e1605`, (f) `73eea32`, (k) `441c33b`, (b) `74edd30`, (a) `cf0cbca`, (g) `72e9fa4`, (c) `9da4044`, then (h) `0a63ee1` (its review's fixes, `a985f04`, were made before it went on).
+  - Where several groups added to one line, the conflict was taken as the union. The drawers keep one order:
+    - propRow's and lbRowHtml's card lines: baseball's, then `hkGkCardHtml`, `fgRzHtml`, `gfCardHtml`, `hbPropHtml`, (h)'s `scdChipHtml`, `plsHtml`;
+    - the name rows: `rstTagHtml`, `mgTagHtml`, `socTagHtml` … `tmBadge`;
+    - the Projections expand: `playerPropsHtml`, `hkSvLadderHtml`, `bbLadHtml`, `plWords`, `pperHtml`;
+    - `pushTile`: `pushHtml` + `bbNinthHtml` + `socWinNote` + `bpTileHtml` + (h)'s `xtWinHtml`;
+    - ladSpread: `${run}${hbS}${cw}${fdS}${body}`.
+    - The same went for run()'s keep block and slimOld's gate and deletes.
+  - Some of the groups' own source checks were loosened for the other groups' code beside theirs:
+    - v168b's Live board (`9443cbd`);
+    - v168i's slimOld gate (`13b9d43`), with the gate's order fixed (`170d1fc`);
+    - v168e's and v168g's expand, to `(?:\$\{[^{}]*\})*` (`72e9fa4`).
+  - (b)'s copy of the `sh` / `sv` / `rn` save was dropped for (a)'s (`cf0cbca`).
+  - `tests/look_unit.js`'s stylesheet ceiling went from 41 000 to 43 000 (`b05164e`). The stylesheet stood at 40 642 characters in 1.67.0, 41 284 with ten groups, and 41 557 with all eleven.
+  - The merge's own fix (`9e88487`, `tests/v168m_unit.js`) was (c)'s open point: `mxOneOk`, and multiWinDone's `early`.
+  - The version and READINGS.md / READINGS.html (`dcdb240`) came after the merge's fix and before (h), which adds no reading.
+  - At (h)'s merge its card-line checks were loosened for the other groups' lines between `gfCardHtml` / `bbPaHtml` and `scdChipHtml` (`0a63ee1`).
+  - The whole suite then found two more (`b70b850`):
+    - (a)'s `bpFresh` measured the running clock with `clockNow`, the clock the outside streams make — which may carry Kalshi's, and which may only run the screen's ticker (`tests/v1292_kalshi_unit.js`: `clockNow(` called in two places). It now estimates the clock from Real's own sightings (`clockObs`, `clockEst`, as 1.24.2 did), else Real's last read.
+    - `tests/v132_sgp_rules_unit.js` reads `if (sgp) out.sgp = sgp` within 12 000 characters of step 7b, not 9 000: the groups saved more keeps on the reading before it.
+
 ## Tests by version
 
 - `tests/goal.js` is the ATA @ LEC report end to end (calibration, hit rates, slipped list, score within one live check after a goal — also mid-read and after a hidden tab — and Top picks showing a low-scoring call once, with the rest counted on it — 1.39; the same-outcome flag before). `tests/chase.js` replays the same game's live bug (three goals by 9'): Over 4.5 ≤ 60%, Over 3.5 ≤ 88%, no chasing. `tests/soccer_live_unit.js` covers the goals maths.
@@ -1515,3 +1954,84 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - (m1, G15) `tests/v167g15_unit.js` (10 checks; 3 wrong before the fix, the 7 "(guard)" pass on both): Real's rows of SJS @ VGK — the SO row of the shoot-out's 2-0 — graded P1–P3; "Shootout" the same; an SO row of the one goal, none at all, a hole, a 2-goal final, another sport and a regulation win as before; `regOnlyOf` still hands the review regulation's 3-3.
   - GitHub's browser run (which `main`'s 1.66.1 failed the same way): `tests/cancel.js` clicks in the page — the panel redraws under a puppeteer handle ("Node is detached from document" on the runner) —, and `tools/watch/answers.js` (which `tests/v1642.js` runs) takes puppeteer's own Chrome where this container's Chromium isn't.
   - No string a browser test replaces was changed by any group; the live check's `}, 36000);`, readPlan's background call (v164's regex), mlTick's `(BGQ.run && BGQ.run.collecting)` (v1632's) and `if (src === 'pick') bgPrefetch(job, signal)` are as they were, as is propRow's pinned `${trackHtml(t, true, null, st)}${missHtml(t, true, cur.data, st)}` (v152), with the baseball and golf lines after it. `tests/tracker_unit.js` lifts the block from `const normName = x =>` by its text: `bbGone` / `bbStarter` sit beside `goneFor` inside it, and what that lift lacks is caught by their try/catch.
+
+- **1.68.0** — eleven groups, each with its own test that holds its review's checks too. The fixtures are made up in Real's shapes unless said. `RP_FILE=<copy>` runs each test against another copy of the script; the counts on 1.67.0 below are from `git show 1b79ec9:real-predictor.user.js`. A name the copy lacks makes its checks wrong, never the file stop.
+  - (a) `tests/v168a_unit.js` (67 checks, 17 of them "(guard)").
+    - It has 55 wrong on 1.67.0: every check not a guard, and five guards that call what 1.67.0 lacks. It has 13 wrong on `8abddca`, the review's 11 new checks and the 2 it changed, and 3 wrong on `bea0679`, the re-review's.
+    - 1 the last two minutes by who has the ball — the trips' shares and the foul game, the bound (up 1 with the ball at 0:13 92.7% against 89.5%, level at 0:03 58% against 50%), the store and `/light` sightings, the fade over 14–24 s of running clock with no flicker, a dead ball and the just-scored hold through it, the game on screen only (none under `noNote`, `nhlMute`, `noEn`, `noCs`, `en` and `csm` marked), the Winner tile and its foul words at the bound.
+    - 2 the rotation player's late news and "missed his last 2 — listed active".
+    - 3 a hot or cold start.
+    - 4 the clutch shots.
+    - 5 "On the floor".
+    - 6 the drought.
+    - Then `sh` / `sv` / `rn` saved with the reading and let go by `slimOld`.
+  - (a) changed: `tests/v166d_unit.js` dates each comment as it is fed. Before, one NOW was taken at the top while `CS_WIN` / `CS_PAIR_MS` ran on the live clock, so on a slow machine the windows closed: it failed 2 checks on 1.67.0 too, more under load, and 11 with the clock 20 s ahead. Now: 48 checks, 0 wrong, also skewed 20 s.
+  - (b) `tests/v168b_unit.js` (82 checks; 76 wrong on 1.67.0, the 6 "(guard)" pass; 24 wrong on `35eddbc`, the build before its review — its checks and the wordings it changed).
+    - §1 the side window, its settling and its record.
+    - §1b a 1.67.0 tab's "goal" tally left out.
+    - §2 cold and hot halves.
+    - §2b the break box read once, a miss held.
+    - §3 leads into the 4th and overtime.
+    - §4 the same spot.
+    - §5 with and without.
+    - §6 so far, Real's counts exact only at their read's score.
+    - §7 the one-sided game, silent at a 15+ lead and from 97%.
+    - §8 what is kept and where it is drawn.
+    - The merge loosened its Live board source check (`9443cbd`), which reads `hbPropHtml` after the other groups' card lines.
+  - (c) `tests/v168c_unit.js` (71 checks; 58 wrong on 1.67.0 — the 13 that pass are guards and negatives: "nothing asked of Real" twice, "none made for it", "a list of 3: no board", overtime and play-off with no "(shoot-out)", the storage-reads guard…; 18 wrong on `a2f9fe6`, the build reviewed, its review's R1–R8 and the tennis lean).
+    - One section a feature: legs in danger and its alert, the legs under a row, Combos from here (no simulation made, `fetch` never called), the night board, its intro and its fold, ★ a combo and every open leg, the coin flip's lean, "(shoot-out)", the looks' storage reads.
+    - It ends with a `MEASURE` line: the first draw and the redraws of a 12-game list with every game in play.
+  - (c) `tests/v168c.js` (browser, 25 checks). Six NBA games are read by a 400 ms stand-in Claude (`CLAUDE_MS`), as `v167b.js` does. It checks the per-game legs unfolding and folding, the Night board and Full view chips, the intro shown once with `iv` kept, the best picks' fold, ★ a combo on and off, ★ every open leg, GET only to Real, POST only to Anthropic, and no page errors. It takes `RP_FILE`.
+  - (c) changed: `tests/multi.js` (26 checks). After the reload a list opens through 1.67.0 (m1)'s warm path, which draws the combos 329–346 ms after the tap on every build, and the test waited 400 ms. On `a2f9fe6` one quiet run crashed ("Node is detached") where the next passed. The test now waits for the cards, looks a handle up again in the page, and takes `RP_FILE`.
+  - (c, the merge) `tests/v168m_unit.js` (4 checks; 2 wrong on 1.67.0 and on (c) as merged, `829c683`). It covers a retired tennis match's winner row and pick row with no mark by the sets. Guards: one played out 2-0 marked as before, and the review's own mark still shown. It also reads the row's source.
+  - (d) `tests/v168d_unit.js` (46 checks; 37 wrong on 1.67.0, the 9 "(guard)" pass; the review's 15, marked "(review N)", all wrong on `bb6818a`).
+    - 1 the kept first steps: six list games and six others kept in turn.
+    - 1b (review 3) their own keys: a keep, a drop, a look-up, an expired key, `storeFam`'s family, a 1.67.0 map moved and deleted.
+    - 2 the tray's countdown.
+    - 3 the picker's game under way.
+    - 4 the queue.
+    - 5 the combo's tag.
+    - 6 the slip: the same kind of night, what breaks it, pulling apart — the reviewer's BOS @ DAL at lift 0.96, "BOS to Win · No" an underdog.
+    - 7 Top picks' holding line.
+  - (d) changed: `tests/v1632_unit.js` §8's in-game check also counts the `r1:` keys.
+  - (e) `tests/v168e_unit.js` (69 checks, 58 before its review).
+    - 59 wrong on 1.67.0; the guards 1g, 2f, 3d, 3f, 4f, 5d, 6e, 7c, 8b and 10c pass. 12 wrong on `a66ab16`: the review's 11a–11k and 4c / 4d.
+    - 1–9: what an NHL reading keeps (`hkxKeep`) and one feature each, as in the block above.
+    - 10: 10a reads the module's source for no `GM_setValue`, `realGet`, Claude call or `note`; 10b checks that names with markup are drawn as text; 10c checks that `slimOld` lets `hk` go.
+    - 11: the review.
+    - `tests/v167f.js` (browser, 9 checks) is still 0 wrong.
+    - The merge loosened its 8d expand regex to `(?:\$\{[^{}]*\})*` (`72e9fa4`).
+  - (f) `tests/v168f_unit.js` (54 checks; 53 wrong on 1.67.0 — 2g, the NHL's own pre-game box as it was, passes; 10 wrong on `13130d6`, the group's first commit, each of its review's five).
+    - The prop badge's wiring was also checked by mutation: taking the call out of `lbRowHtml` or `propRow` each fails 7f.
+  - (g) `tests/v168g_unit.js` (77 checks).
+    - 61 wrong on 1.67.0; the 16 that pass are absences, the combos' touchdown leg (1.32's own) and the hard-rule checks. 13 wrong on `b1d5e53`: each of its review's findings, and one guard that a window opened after the half's run closes ✗.
+    - Football (#60, #77, #111, #128), baseball (#48, #57), tennis (#61, #137), UFC (#80), then the hard rules.
+    - The merge loosened its expand regex as (e)'s (`72e9fa4`).
+  - (h) `tests/v168h_unit.js` (68 checks).
+    - 61 wrong on 1.67.0; the 7 that pass are 6 guards and R2's first, a warning 1.67.0 doesn't draw at all. 16 wrong on `4ef2105`, (h)'s first build: the review's checks and the three it changed (the momentum heading, the notices with the sign left out).
+    - It replaces the string `boxFastRest = 0,`.
+    - The counts were checked at the merge (`0a63ee1`): 68 checks, 0 wrong there.
+  - (h) changed: `tests/v160_review_unit.js` check 9. It said the scripts strip is empty in play. It now says no card line in play, never the pre-game strip, and either nothing or "Game scripts now" (`osLiveHtml`).
+  - (i) `tests/v168i_unit.js` (55 checks).
+    - 53 wrong on 1.67.0: every check of 1–9 fails there, and two R1 checks pass because 1.67.0 has no status at all. 22 wrong on `fa3b210`: every R check but R7's guard, and the 1–9 checks whose words the review changed.
+    - The fixtures are shaped like 1.67.0 (k)'s SAC @ OKC `/stats`, with `/playerstretch` in its own shape (`firstSectionTitle`, `averageStats`).
+    - The browser tests `cards.js` (24), `projlive.js` (10) and `final.js` (13 — a reading made and saved through `plsKeepGen`'s slices) are still 0 wrong.
+    - The merge loosened its slimOld source check (`13b9d43`), which reads the gate with the other groups' keys beside `!r.pls`.
+  - (j) `tests/v168j_unit.js` (54 checks; 42 wrong on 1.67.0 — the 12 that pass are the 8 "(guard)" and 4 review checks that something is gone; all 11 review checks wrong on `608ba7f`, with `RP_READINGS_MD` naming that build's READINGS.md).
+    - One part a section, then the thin summaries (Real's notable plays only never stand for a game's free throws or runs), then live: tonight's runs, clutch free throws and pace.
+    - The listed games' odds fields are watched, and none is read.
+  - (j) changed:
+    - `tests/fixbuilt_unit.js`, `tests/v122_unit.js`, `tests/v1242_unit.js`, `tests/v1261_unit.js`, `tests/v127_unit.js` and `tests/v131_readings_unit.js` used BENCH RUNS and CLUTCH FT% as examples of unbuilt sections. They now use names still unbuilt: ZONE DEFENSE, BENCH LAPSES, POSSESSION LENGTH. fixbuilt also moves the two old asks to "would have warned".
+    - `tests/v132_sgp_rules_unit.js`: `v168j`, READING_SYSTEM's basketball bullet.
+    - `tests/v167f_unit.js` 5h: `FIX_BUILT_V` 11 or later.
+  - (k) `tests/v168k_unit.js` (74 checks; 67 wrong on 1.67.0 — the 7 that pass are 6 guards and R1's first, which 1.67.0 had right; 13 wrong on `be692f9`, every R check and the three path checks whose words changed).
+  - (k) changed:
+    - `tests/v124_unit.js`: "Will the Cavaliers win by 10+? Yes" is now settled before the review (lost: CLE by 8), and its label says so.
+    - `tests/v165g_unit.js`: the crowd-total regex admits the new "Real's poll: Under 227.5 — N% by the reading's numbers" line.
+  - The merge also changed `tests/look_unit.js`: the stylesheet's ceiling went from 41 000 to 43 000 characters, with 1.68.0 in its list (`b05164e`).
+  - …and `tests/v132_sgp_rules_unit.js`: its window past step 7b from 9 000 to 12 000 characters (`b70b850`). `tests/v1292_kalshi_unit.js` is unchanged: it found (a)'s `bpFresh` calling `clockNow` (three callers, not two), and the script was fixed.
+  - Flaky under load, untouched by any group, all passing alone:
+    - `tests/v166c_unit.js` times its own intervals.
+    - `tests/v132_sgp_model_unit.js`'s speed check went 329–577 ms against its 400 at a load average of 25.
+    - `v128_deep_unit`, `v130_unit`, `v1636_unit` and `v165a_unit` have timing checks that failed when run 8 at a time.
+  - Every string a browser test replaces is as it was, and so are the source pieces the older unit tests read (CLAUDE.md's Testing list). The new ones are listed there: `bpSee` first in `lgsSee`, `bpPush` after storeGame's `storeSeen.clk = csig;`, the keep lines, the drawers' calls, `fpKeep`'s line, `ufKeep`'s `sr`, the three `nameOf` lines kept three (`rzName`), and (h)'s `stlHtml` before `brkHeadHtml` with `wxTick` on its own `setInterval`.
