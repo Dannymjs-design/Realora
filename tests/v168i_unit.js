@@ -3,8 +3,9 @@
 // of the reading's numbers found, the players scaled to fit their team, the chat's sighting under a reviewed miss, a player's line by
 // period, and where the review stands. All display only. The NBA box below is in the shape of Real's /stats (the players' names made up);
 // Real's /playerstretch answers in the shape collect reads (`firstSectionTitle`, `averageStats`); the rest is made up in Real's shapes.
-//   node tests/v168i_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
-//   "(guard)" fails on 1.67.0; a name the copy lacks makes its checks fail, never the file stop)
+//   node tests/v168i_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check of 1–9 not marked
+//   "(guard)" fails on 1.67.0, and every R check not marked "(guard)" on the group's first build, before its review — `git show
+//   fa3b210:real-predictor.user.js`; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -72,7 +73,7 @@ const DATA = () => ({ key: [kp(101, A, 'Dario', 'Acorn'), kp(102, H, 'Sami', 'Ga
   T('1. drawn on the prop card (propRow) and on the Live board\'s prop card (lbRowHtml)', () => {
     const a = txt(S.propRow(r2.pred.player_props[0])), b = txt(S.lbRowHtml({ t: r2.pred.player_props[0], rec: r2, isProp: true, pct: 66, c: 66, q: 'q', st: null }, 0, NM));
     return [/His numbers last 10: 22\.5 median/.test(a) && /His numbers last 10: 22\.5 median/.test(b), { a: a.slice(0, 200), b: b.slice(0, 200) }]; });
-  T('1. (source) kept in run()\'s save beside the checks, and let go by slimOld', () => [/const pl = plsKeep\(data, res\.pred, gen, sport, names\); if \(pl\) out\.pls = pl;/.test(SRC) && /delete v\.pls;/.test(SRC) && /!r\.hk && !r\.pls\)/.test(SRC), 'source']);
+  T('1. (source) kept in run()\'s save beside the checks (made in slices before it — the review\'s R7), and let go by slimOld', () => [/const pg = plsKeepGen\(data, res\.pred, gen, sport, names\); for \(;;\) \{ const r = pg\.next\(\); if \(r\.done\) \{ pls = r\.value; break; \} yield; \}/.test(SRC) && /if \(pls\) out\.pls = pls;/.test(SRC) && /delete v\.pls;/.test(SRC) && /!r\.hk && !r\.pls\)/.test(SRC), 'source']);
 }
 
 // ── 2. trusted markets (#71) ──
@@ -96,18 +97,18 @@ const LEARN = (rec0, score = {}) => ({ games: 40, calibV: 2, rec: rec0, calib: {
 
 // ── 3. why a number came down (#135) ──
 {
-  const S = load(['cur', 'settings', 'cdnHtml', 'cdnOf', 'propRow', 'tagBets'], { settings: { minConf: 60, open: true } });
+  const S = load(['cur', 'settings', 'cdnHtml', 'cdnOf', 'propRow', 'lbRowHtml', 'tagBets'], { settings: { minConf: 60, open: true } });
   const t0 = { player: 'Dario Acorn', team: 'SAC', market: 'Points', pick: 'over', line: '17.5', projection: 19, confidence: 64, reason: 'r' };
-  T('3. held to its projection near its line: "↓ from 78% · held to its projection (near its line)"', () => { const h = S.cdnHtml({ ...t0, cut: { from: 78, why: 'near', sup: 64 } }, 'nba'); return [txt(h) === '↓ from 78% · held to its projection (near its line)' && /First said at 78%, now 64% — held to its projection \(near its line\) \(−14\)/.test(h), h]; });
+  T('3. held to its projection near its line: "↓ read at 64%, first said 78% · held to its projection (near its line)"', () => { const h = S.cdnHtml({ ...t0, cut: { from: 78, why: 'near', sup: 64 } }, 'nba'); return [txt(h) === '↓ read at 64%, first said 78% · held to its projection (near its line)' && /Read at 64%, first said at 78% — held to its projection \(near its line\) \(−14\)/.test(h), h]; });
   T('3. Claude against its own projection, then the track record: the bigger step named, both in the title', () => {
     const h = S.cdnHtml({ ...t0, against_own: 88, raw_confidence: 70, confidence: 64 }, 'nba');
-    return [txt(h) === '↓ from 88% · against its own projection' && /against its own projection \(−18\) · the track record \(−6\)/.test(h), h]; });
+    return [txt(h) === '↓ read at 64%, first said 88% · against its own projection' && /against its own projection \(−18\) · the track record \(−6\)/.test(h), h]; });
   T('3. the live chance (liveProps keeps the number it held as against_own: one step, not two); the pre-game shrink; a player out of the game', () => {
     const a = txt(S.cdnHtml({ ...t0, against_own: 80, cut: { from: 80, why: 'live', sup: 55 }, confidence: 55 }, 'nba')), x = S.cdnOf({ ...t0, against_own: 80, cut: { from: 80, why: 'live', sup: 55 }, confidence: 55 });
     const b = txt(S.cdnHtml({ ...t0, ps0: 72, ps1: 66, confidence: 66 }, 'nba')), c = txt(S.cdnHtml({ ...t0, out_now: 'fouled out', against_own: 70, confidence: 2 }, 'nba'));
-    return [a === '↓ from 80% · held to the live chance' && x.steps.length === 1 && b === '↓ from 72% · pre-game picks run high' && c === '↓ from 70% · out of the game', { a, b, c }]; });
+    return [a === '↓ read at 55%, first said 80% · held to the live chance' && x.steps.length === 1 && b === '↓ read at 66%, first said 72% · pre-game picks run high' && c === '↓ read at 2%, first said 70% · out of the game', { a, b, c }]; });
   T('3. (guard) a drop under 3 points, a number raised, nothing marked: nothing', () => [S.cdnHtml({ ...t0, raw_confidence: 66, confidence: 64 }, 'nba') === '' && S.cdnHtml({ ...t0, raw_confidence: 60, confidence: 66 }, 'nba') === '' && S.cdnHtml(t0, 'nba') === '', 'none']);
-  T('3. on the prop card under its line (and not on a settled card)', () => { const r = rec(); r.pred.player_props[0] = { ...r.pred.player_props[0], cut: { from: 78, why: 'near', sup: 66 } }; onScreen(S, r, pre()); try { S.tagBets(r.pred, NM, 'nba'); } catch { /* */ } const h = S.propRow(r.pred.player_props[0]); return [/<div class="why small cdn"[^>]*>↓ from 78% · held to its projection \(near its line\)<\/div>/.test(h), h.slice(0, 600)]; });
+  T('3. on the Live board\'s card under its line (and not on a settled one)', () => { const r = rec(); r.pred.player_props[0] = { ...r.pred.player_props[0], cut: { from: 78, why: 'near', sup: 66 } }; onScreen(S, r, pre()); try { S.tagBets(r.pred, NM, 'nba'); } catch { /* */ } const t = r.pred.player_props[0], h = S.lbRowHtml({ t, rec: r, isProp: true, pct: 66, c: 66, q: 'q', st: null }, 0, NM), d = S.lbRowHtml({ t, rec: r, isProp: true, pct: null, c: 66, q: 'q', st: { done: 'won', p: 1 } }, 0, NM); return [/<div class="why small cdn"[^>]*>↓ read at 66%, first said 78% · held to its projection \(near its line\)<\/div>/.test(h) && !/class="why small cdn"/.test(d), h.slice(0, 600)]; });
 }
 
 // ── 4. the typical miss beside the projected total and margin (#131) ──
@@ -158,7 +159,7 @@ const LEARN = (rec0, score = {}) => ({ games: 40, calibV: 2, rec: rec0, calib: {
   const r = rec();
   T('7. "The chat saw: injury — Acorn went to the locker room early in the 3rd", inside .nolog', () => { const h = S.rvChatHtml({ ref: 'P1', pick: 'x', chat: 'INJURY: Acorn went to the locker room early in the 3rd' }, r); return [/^<div class="why nolog rvch"/.test(h) && txt(h) === 'The chat saw: injury — Acorn went to the locker room early in the 3rd', h]; });
   T('7. (guard) the review\'s own rules: a placeholder, the crowd\'s picks, odds or a bet are no sighting', () => [['OTHER: none', 'INJURY: N/A', 'the crowd picked the over', 'odds moved late', 'none', ''].every(c => S.rvChatHtml({ chat: c }, r) === ''), 'none']);
-  T('7. (source) under "Why the misses missed", after the reading to add', () => [/A reading to add: \$\{esc\(ky\(x\.add, r\)\)\}<\/div>` : ''\}\$\{rvChatHtml\(x, r\)\}<\/div>/.test(SRC), 'source']);
+  T('7. (source) under "Why the misses missed", after the reading to add', () => [/A reading to add: \$\{esc\(ky\(x\.add, r\)\)\}<\/div>` : ''\}\$\{rvChatHtml\(x, r(?:, gr)?\)\}<\/div>/.test(SRC), 'source']);
 }
 
 // ── 8. a player's line by period (#147) ──
@@ -178,19 +179,78 @@ const LEARN = (rec0, score = {}) => ({ games: 40, calibV: 2, rec: rec0, calib: {
   T('8. (source) in the player\'s opened row after his live words', () => [/\$\{plWords\(x, cols, st\)\}\$\{pperHtml\(x, cols, st, r, lv\)\}<\/div>/.test(SRC), 'source']);
 }
 
-// ── 9. where the review stands (#151) ──
+// ── 9. where the review stands (#151) — in reviewTxt's own sentence on Results (rvFold), only what it doesn't say ──
+const stat = (S, x) => (S.rvFold ? String(S.rvFold(x)) : S.rvStatHtml ? txt(S.rvStatHtml(x)) : ''); // (a build before its review: its own line)
 {
-  const S = load(['cur', 'settings', 'rvStatHtml', 'resultsStrip'], { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50 } });
+  const S = load(['cur', 'settings', 'rvStatTxt', 'rvFold', 'rvStatHtml', 'reviewTxt', 'resultsStrip'], { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50 } });
   const r = rec({ ended: true, start: new Date(Date.now() - 4 * H1).toISOString() });
   onScreen(S, r, game({ status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0 }));
   const at = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  T('9. a batch out: "Review: waiting on a half-price batch sent 22 min ago · next look in about 4 min"', () => { const x = { ...r, rvb: { id: 'msgbatch_1', at: Date.now() - 22 * 60000 }, retryAt: Date.now() + 4 * 60000 - 1000, retryWhy: 'batch' }; S.cur.preds.pre = x; const h = txt(S.rvStatHtml(x)); return [h === 'Review: waiting on a half-price batch sent 22 min ago · next look in about 4 min', h]; });
-  T('9. Real not answering: "Real not answering for the game — next try <time> (try 3 of 8)"', () => { const t = Date.now() + 10 * 60000, x = { ...r, retryAt: t, retryWhy: 'real', realFails: 2 }; const h = txt(S.rvStatHtml(x)); return [h === `Review: Real not answering for the game — next try ${at(t)} (try 3 of 8)`, h]; });
-  T('9. its answer unread; due later; another tab making it', () => {
-    const t = Date.now() + 30 * 60000, a = txt(S.rvStatHtml({ ...r, retryAt: t, retryWhy: 'claude', gradeFails: 1 })), due = Date.now() + 15 * 60000, b = txt(S.rvStatHtml({ ...r, gradeAfter: due })), c = txt(S.rvStatHtml({ ...r, gradingAt: Date.now() - 60000, gradingBy: 'other-tab' }));
-    return [a === `Review: Claude's last answer couldn't be read — next try ${at(t)} (try 2 of 3)` && b === `Review: due around ${at(due)}` && /^Review: being made in another Real tab/.test(c), { a, b, c }]; });
-  T('9. (guard) reviewed, given up, or no review to come (no key, learning off): nothing — reviewTxt says those', () => { const S2 = load(['cur', 'settings', 'rvStatHtml'], { settings: { minConf: 60, learn: true } }); return [S.rvStatHtml({ ...r, graded: { at: 1 } }) === '' && S.rvStatHtml({ ...r, gradeGaveUp: 'real' }) === '' && S2.rvStatHtml(r) === '', 'none']; });
-  T('9. under the Results strip', () => { S.cur.preds.pre = { ...r, rvb: { id: 'msgbatch_1', at: Date.now() - 5 * 60000 }, retryAt: Date.now() + 60000, retryWhy: 'batch' }; const h = S.resultsStrip(S.cur.preds.pre, sl => sl, () => ''); return [/<div class="sw rstrip">[^]*<\/div><div class="msg dim small rvst"[^>]*>Review: waiting on a half-price batch sent 5 min ago/.test(h), h]; });
+  const BATCH = "Claude is reviewing the game through Anthropic's batch (half price, the cost saver) — the review comes back on its own, usually within the hour";
+  T('9. a batch out: reviewTxt\'s sentence, then "· the batch was sent 22 min ago · next look in about 4 min"', () => { const x = { ...r, rvb: { id: 'msgbatch_1', at: Date.now() - 22 * 60000 }, retryAt: Date.now() + 4 * 60000 - 1000, retryWhy: 'batch' }; S.cur.preds.pre = x; const h = String(S.rvFold(x)); return [h === `${BATCH} · the batch was sent 22 min ago · next look in about 4 min`, h]; });
+  T('9. Real not answering: "Real didn\'t answer for the game — the review is tried again on its own around <time> · try 3 of 8" (its time once)', () => { const t = Date.now() + 10 * 60000, x = { ...r, retryAt: t, retryWhy: 'real', realFails: 2 }; const h = String(S.rvFold(x)); return [h === `Real didn't answer for the game — the review is tried again on its own around ${at(t)} · try 3 of 8` && h.split(at(t)).length === 2, h]; });
+  T('9. its answer unread once; due later; another tab making it', () => {
+    const t = Date.now() + 30 * 60000, a = S.rvStatTxt({ ...r, retryAt: t, retryWhy: 'claude', gradeFails: 1 }), due = Date.now() + 15 * 60000, b = S.rvStatTxt({ ...r, gradeAfter: due }), c = S.rvStatTxt({ ...r, gradingAt: Date.now() - 60000, gradingBy: 'other-tab' });
+    return [a === "its answer couldn't be read once (the review stops after 3)" && b === `due around ${at(due)}` && /^it is being made in another Real tab/.test(c), { a, b, c }]; });
+  T('9. (guard) reviewed, given up, or no review to come (no key, learning off): nothing — reviewTxt says those', () => { const S2 = load(['cur', 'settings', 'rvStatTxt'], { settings: { minConf: 60, learn: true } }); return [S.rvStatTxt({ ...r, graded: { at: 1 } }) === '' && S.rvStatTxt({ ...r, gradeGaveUp: 'real' }) === '' && S2.rvStatTxt(r) === '', 'none']; });
+  T('9. (source) folded into reviewTxt\'s sentence where Results says it — the settled readings\' and "This reading:"', () => [/<div class="msg dim">\$\{esc\(rvFold\(r\) \/\*[^*]*\*\/\)\}\.<\/div>/.test(SRC) && /This reading: \$\{esc\(String\(r\.graded\?\.void \? r\.graded\.summary \|\| 'the game wasn\\'t played' : rvFold\(r\)/.test(SRC), 'source']);
+}
+
+// ── Its review (R1–R8): each check fails on the build before the fix ──
+{
+  const r0 = rec({ ended: true, start: new Date(Date.now() - 4 * H1).toISOString() });
+  const fin = game({ status: 'closed', isClosed: true, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0 });
+  // R1 — gradePending's own gates: today's budget spent, a key Anthropic refused — never "due now"
+  const day = new Date().toLocaleDateString('en-CA');
+  const SB = load(['cur', 'settings', 'rvStatTxt', 'rvFold', 'rvStatHtml', 'reviewTxt'], { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 1 }, spend: { [day]: 5 } }); onScreen(SB, r0, fin);
+  T('R1. today\'s budget spent: no "due now" / "due around" — reviewTxt\'s "waits for tomorrow\'s budget" alone', () => { const h = stat(SB, r0); return [!/due now|due around/.test(h) && /waits for tomorrow's budget|^$/.test(h), h]; });
+  T('R1. …a batch out with the budget spent: its next look waits for the budget, never "next look in about …"', () => { const x = { ...r0, rvb: { id: 'msgbatch_1', at: Date.now() - 22 * 60000 }, retryAt: Date.now() + 4 * 60000, retryWhy: 'batch' }; SB.cur.preds.pre = x; const h = stat(SB, x); return [!/next look in about/.test(h) && /its next try waits for tomorrow's budget/.test(h), h]; });
+  const SK = load(['cur', 'settings', 'rvStatTxt', 'rvFold', 'rvStatHtml', 'reviewTxt', 'keysPrint'], { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50 } }); onScreen(SK, r0, fin);
+  T('R1. a key Anthropic refused (reviews paused): no "due now"', () => { SK.store.gradingOffKey = SK.keysPrint(); const h = stat(SK, r0); SK.store.gradingOffKey = ''; return [!/due now|due around/.test(h) && /Reviews are paused|^$/.test(h), h]; });
+  // R2 — gradeErrs (a call that failed: no answer, a server error, a rate limit) has no cap of 3 and is not an answer unread
+  T('R2. six failed calls: "the call failed 6 times", never "couldn\'t be read" or "3 of 3"', () => { const x = { ...r0, retryAt: Date.now() + 60 * 60000, retryWhy: 'claude', gradeErrs: 6 }; const h = stat(SK, x); return [!/3 of 3|couldn't be read/.test(h) && /the call failed 6 times/.test(h), h]; });
+  // R3 — the number first said when liveProps or outProps kept against_own after the track record
+  const SC = load(['cdnOf', 'cdnHtml'], { settings: { minConf: 60 } });
+  T('R3. liveProps after the track record (Claude 82 → 76 → held to 50): first said 82, the steps add to 32', () => { const x = SC.cdnOf({ player: 'Dario Acorn', market: 'Passing Yards', pick: 'over', line: '220.5', projection: 240, raw_confidence: 82, against_own: 76, cut: { from: 76, sup: 50, why: 'live' }, confidence: 50 }); return [!!x && x.from === 82 && x.steps.reduce((a, s) => a + s[1], 0) === 32, x]; });
+  T('R3. outProps after the track record (Claude 80 → 74 → out): first said 80; checkProps\' own number (85, 5+ over the rest) still first', () => {
+    const a = SC.cdnOf({ player: 'Dom Sable', market: 'Points', pick: 'over', line: '17.5', projection: 19, raw_confidence: 80, against_own: 74, out_now: 'fouled out', confidence: 2 });
+    const b = SC.cdnOf({ player: 'Dom Sable', market: 'Points', pick: 'over', line: '17.5', projection: 12, raw_confidence: 70, against_own: 85, out_now: 'fouled out', confidence: 2 });
+    return [!!a && a.from === 80 && !!b && b.from === 85, { a, b }]; });
+  // R4 — the number fitPlayers held the players to: the higher of the team's and Claude's own before the blend
+  const SF = load(['cur', 'settings', 'pfitHtml', 'fitPlayers'], { settings: { minConf: 60 } });
+  T('R4. the players held to Claude\'s own 116 (the blend made it 112): the warning names 116', () => {
+    const P = (player, pts) => ({ player, team: 'OKC', stats: [{ stat: 'pts', value: pts }] });
+    const reading = { projected_points: { away: 108, home: 112 }, claude_points: { away: 109, home: 116 }, player_projections: [P('A One', 30), P('B Two', 25), P('C Three', 25), P('D Four', 25), P('E Five', 20)] };
+    const fit = SF.fitPlayers(reading, { sport: 'nba', names: NM }), h = txt(SF.pfitHtml({ sport: 'nba', names: NM, pred: reading, checks: { found: ['players'], kinds: [], left: [], fit } }, null));
+    return [/more than the team's projected 116 \(Claude's own number, before the scoring model's blend made it 112\) — what each still adds was scaled down to fit \(116 now\)/.test(h), h]; });
+  // R5 — the ⚠ chip names what is still off first
+  const SN = load(['cur', 'settings', 'nckHtml'], { settings: { minConf: 60 } });
+  T('R5. the parts fixed, the winner\'s chance still off: "⚠ numbers checked: the winner\'s chance didn\'t fit the margin — still off after the check step (+1 more)"', () => { const h = txt(SN.nckHtml({ sport: 'nba', pred: {}, checks: { found: ['parts', 'winner %'], fixed: 1, left: ['x'], kinds: ['winner %'], step: 'ran' } })); return [h === "· ⚠ numbers checked: the winner's chance didn't fit the margin — still off after the check step (+1 more)", h]; });
+  // R6 — noteChat's own gate: a review that had no chat read for the game saw nothing in it
+  const SR = load(['cur', 'settings', 'rvChatHtml'], { settings: { minConf: 60 } });
+  T('R6. graded.learn.cn 0: no "The chat saw"; with the chat read (cn 12) it shows; the Results line passes the review in', () => {
+    const m = { ref: 'P1', pick: 'x', chat: 'INJURY: he looked hurt' }, a = SR.rvChatHtml(m, { ...r0, graded: { learn: { cn: 0 }, misses: [m] } }), b = txt(SR.rvChatHtml(m, { ...r0, graded: { learn: { cn: 12 }, misses: [m] } }));
+    return [a === '' && b === 'The chat saw: injury — he looked hurt' && /\$\{rvChatHtml\(x, r, gr\)\}<\/div>/.test(SRC), { a, b }]; });
+  // R7 — plsKeep made in slices as a reading lands, a player's logs read once
+  const SP = load(['plsKeepGen', 'plsKeep', 'bookLineOf'], { settings: { minConf: 60 } });
+  T('R7. plsKeepGen gives the page a turn after each prop it keeps, and its whole run is plsKeep\'s', () => {
+    const d = DATA(), props = [{ player: 'Dario Acorn', market: 'Points', pick: 'over', line: '17.5' }, { player: 'Dario Acorn', market: 'Rebounds', pick: 'over', line: '3.5' }, { player: 'Sami Gale', market: 'Points', pick: 'over', line: '9.5' }];
+    const g = SP.plsKeepGen(d, { player_props: props }, null, 'nba', NM); let n = 0, out; for (;;) { const x = g.next(); if (x.done) { out = x.value; break; } n++; }
+    return [n === 3 && JSON.stringify(out) === JSON.stringify(SP.plsKeep(d, { player_props: props }, null, 'nba', NM)), { n, out }]; });
+  T('R7. (guard) bookLineOf the same with its memo: a player outside the key list found in the deep games by his family name, each market his own', () => {
+    const d = { key: [], feeds: [], teamData: [{ games: [{ id: 1, dateTime: '2026-12-10T00:00:00Z' }, { id: 2, dateTime: '2026-12-12T00:00:00Z' }] }],
+      deep: Object.fromEntries([1, 2].map(id => [id, { playerBoxScores: [0, 1, 2].map(k => ({ playerId: 7, teamId: A, player: { firstName: 'Jay', lastName: 'Willis' }, statValues: [{ label: 'min', value: 20 }, { label: 'pts', value: 10 + id + k }, { label: 'reb', value: 3 }] })).concat([{ playerId: 8, teamId: A, player: { firstName: 'Jo', lastName: 'Gills' }, statValues: [{ label: 'pts', value: 1 }] }]) }])) };
+    const b = SP.bookLineOf(d), p = b('Jay Willis', 'Points'), q = b('Jay Willis', 'Rebounds'), z = b('Jo Gills', 'Points');
+    return [!!p && p.n === 6 && p.med === 12.5 && !!q && q.avg === 3 && z === null, { p, q, z }]; });
+  // R8 — each said once: the review's time in reviewTxt's sentence (no line of its own under the strip), the drop on the Live board only
+  const S8 = load(['cur', 'view', 'settings', 'resultsStrip', 'rvFold', 'reviewTxt', 'propRow', 'teamRow', 'lbRowHtml', 'tagBets'], { settings: { minConf: 60, learn: true, apiKey: 'sk-ant-test', dailyBudget: 50, open: true } });
+  T('R8. a batch out on Results: the strip draws no review line of its own — the time is said once, in reviewTxt\'s sentence', () => {
+    const x = { ...r0, rvb: { id: 'msgbatch_1', at: Date.now() - 22 * 60000 }, retryAt: Date.now() + 4 * 60000, retryWhy: 'batch' }; onScreen(S8, x, fin);
+    const h = txt(S8.resultsStrip(x, sl => sl, () => '')) + ' ' + (S8.rvFold ? String(S8.rvFold(x)) : String(S8.reviewTxt(x))); return [!/rvst|Review:/.test(S8.resultsStrip(x, sl => sl, () => '')) && h.split('22 min ago').length === 2, h]; });
+  T('R8. why a number came down: not on the Props / Team picks card (its Why line says "Lowered from 78%"), on the Live board\'s card', () => {
+    const r = rec(); r.pred.player_props[0] = { ...r.pred.player_props[0], cut: { from: 78, why: 'near', sup: 66 } }; r.pred.team_picks[0] = { ...r.pred.team_picks[0], against_own: 80 }; onScreen(S8, r, pre()); try { S8.tagBets(r.pred, NM, 'nba'); } catch { /* */ }
+    const a = S8.propRow(r.pred.player_props[0]), b = S8.teamRow(r.pred.team_picks[0]), c = S8.lbRowHtml({ t: r.pred.player_props[0], rec: r, isProp: true, pct: 66, c: 66, q: 'q', st: null }, 0, NM);
+    return [!/class="why small cdn"/.test(a) && !/class="why small cdn"/.test(b) && /Lowered from 78%/.test(txt(a)) && /class="why small cdn"/.test(c), { a: a.slice(0, 300), c: c.slice(0, 300) }]; });
 }
 
 done();
