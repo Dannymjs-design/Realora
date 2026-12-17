@@ -92,7 +92,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
 
   // ── §3 a row's own actions ──────────────────────────────────────────────────────────────────────────────────────────────────────
   {
-    const st = storeOf(), S = L0(st);
+    const st = storeOf({ recs: { nba: { autoList: 'm3' } } }), S = L0(st); // (the review: its reading the list's own — read for it, as bgReadOne names it; the fixtures' own time is 2023)
     tryV(() => S.multiPut(listOf('m3', [gOf('nba'), gOf('nhl'), gOf('soccer')])));
     Object.assign(S.view, { open: true, multi: 'm3' });
     const h0 = tryV(() => S.multiHtml(), '');
@@ -280,7 +280,7 @@ const listOf = (id, games, extra = {}) => ({ id, made: NOW - 1000, games, ...ext
     tryV(() => S.multiPut(listOf('m15', [gOf('nba', now - 40 * MIN), gOf('nhl', now - 50 * MIN), gOf('soccer')], { name: 'Tonight' })));
     Object.assign(S.view, { open: true, multi: 'm15' }); S.cur.phase = 'ready';
     const hd = strip(tryV(() => S.headHtml(), ''));
-    check('§15 G3: over a list the head names it — "🎯 Tonight · 0/3 read", never "Prediction ready to run"', /🎯 Tonight · \d\/3 read/.test(hd) && !/Prediction ready to run/.test(hd), hd.slice(0, 120));
+    check('§15 G3: over a list the head names it — "🎯 Tonight · 3/3 read" (its three readings saved; the review: counted as the shelf counts), never "Prediction ready to run"', /🎯 Tonight · 3\/3 read/.test(hd) && !/Prediction ready to run/.test(hd), hd.slice(0, 120));
     tryV(() => S.pickOpen()); const hp = strip(tryV(() => S.headHtml(), ''));
     check('…over the picker: "Pick games to read"', /^Pick games to read/.test(hp), hp.slice(0, 60));
     S.view.pick = null; S.view.multi = 'm15';
