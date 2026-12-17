@@ -5,8 +5,11 @@
 // out by hand from made-up data shaped like Real's answers (the plays' fts "2/2" and totalFreeThrows, /stats' runs with their sequences and
 // displayTime, the team box's fbp / pot, a season log's didNotPlay rows with injuryBodyPart); the listed games carry odds fields in a Proxy
 // that records any read. Plain Node, the real script through tests/_script.js.
-//   node tests/v168j_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
-//   "(guard)" fails on 1.67.0; a name the copy lacks makes its checks fail, never the file stop)
+//   node tests/v168j_unit.js            (RP_FILE=<another copy of the script> runs it against that copy, RP_READINGS_MD=<another
+//   READINGS.md> its table check — every check not marked
+//   "(guard)" or "the review" fails on 1.67.0; "the review"'s fail on the build before the review's fixes — `git show 608ba7f:…` for the
+//   script and READINGS.md —, those that check something is gone passing on 1.67.0, which had none of it; a name the copy lacks makes its
+//   checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -32,8 +35,8 @@ const crashed = () => Object.values(S.diag?.items || {}).filter(it => /crashed|c
 const pRow = (id, tid, st, min) => ({ playerId: id, teamId: tid, started: st, minutes: min, seconds: 0, player: { id, firstName: 'P', lastName: 'L' + id }, statValues: sv({ min, pts: 10 }) });
 const BOX_PL = [101, 102, 103, 104, 105].map(id => pRow(id, A, 1, 34)).concat([111, 112, 113].map(id => pRow(id, A, 0, 14)), [201, 202, 203, 204, 205].map(id => pRow(id, H, 1, 33)), [211, 212, 213].map(id => pRow(id, H, 0, 15)));
 const RUNS = [
-  { start: { sequence: 10 }, end: { sequence: 20 }, scoreDiff: 8, displayTime: '5:00 Q2 - 1:00 Q2', awayTeamScore: { start: 40, end: 50, diff: 10 }, homeTeamScore: { start: 40, end: 42, diff: 2 }, playGroupDetail: 'AWY 10-2 run' },
-  { start: { sequence: 30 }, end: { sequence: 40 }, scoreDiff: 9, displayTime: '9:00 Q4 - 5:30 Q4', awayTeamScore: { start: 80, end: 83, diff: 3 }, homeTeamScore: { start: 75, end: 87, diff: 12 }, playGroupDetail: 'HOM 12-3 run' }];
+  { start: { sequence: 1010 }, end: { sequence: 1020 }, scoreDiff: 8, displayTime: '5:00 Q2 - 1:00 Q2', awayTeamScore: { start: 40, end: 50, diff: 10 }, homeTeamScore: { start: 40, end: 42, diff: 2 }, playGroupDetail: 'AWY 10-2 run' },
+  { start: { sequence: 1030 }, end: { sequence: 1040 }, scoreDiff: 9, displayTime: '9:00 Q4 - 5:30 Q4', awayTeamScore: { start: 80, end: 83, diff: 3 }, homeTeamScore: { start: 75, end: 87, diff: 12 }, playGroupDetail: 'HOM 12-3 run' }];
 const pl = (seq, type, tid, per, mm, ss, a, h, pts, p1, p2, x = {}) => ({ sequence: seq, type, teamId: tid, period: per, timeRemainingMinutes: mm, timeRemainingSeconds: ss, awayTeamScore: a, homeTeamScore: h, points: pts, primaryPlayerId: p1, secondaryPlayerId: p2 ?? null, distance: x.dist ?? (type.startsWith('FieldGoal') ? 10 : null), metadata: x.fts ? { fts: x.fts } : {}, additionalInfo: x.tot ? { totalFreeThrows: x.tot } : {} });
 const PLAYS = [
   pl(5, 'FreeThrows', A, 1, 8, 0, 12, 10, 2, 103, 204, { fts: '2/2', tot: 2 }),
@@ -50,7 +53,10 @@ const PLAYS = [
   pl(50, 'FreeThrows', A, 4, 2, 0, 101, 102, 1, 101, 203, { fts: '1/2', tot: 2 }), pl(51, 'FreeThrows', H, 4, 1, 30, 101, 104, 2, 202, 102, { fts: '2/2', tot: 2 }),
   pl(52, 'FreeThrows', A, 4, 0, 20, 103, 104, 2, 102, 204, { tot: 3 }), pl(53, 'FreeThrows', H, 4, 0, 10, 103, 106, 2, 203, 101, { fts: '2/2', tot: 2 })];
 const G0 = { id: 24900, sport: 'nba', status: 'final', isClosed: true, awayTeamId: A, homeTeamId: H, period: 4, awayTeamScore: 103, homeTeamScore: 106 };
-const feed = (g, plays) => ({ game: g, plays: [{ sequence: 0, type: 'Period', period: 1 }, ...plays] });
+// a whole game's feed (the review: a feed of Real's notable plays only — far under 100 events in regulation — keeps no ft / rb): 120 missed
+// shots with no player named open the 1st (seq 1–120), the plays above follow from 1000 on (the runs' sequences with them)
+const FILL = Array.from({ length: 120 }, (_, i) => pl(i + 1, 'FieldGoalMissed', i % 2 ? H : A, 1, 11 - Math.floor(i / 60), 59 - (i % 60), 0, 0, 0, null));
+const feed = (g, plays, whole = true) => ({ game: g, plays: [{ sequence: 0, type: 'Period', period: 1 }, ...(whole ? FILL : []), ...plays.map(p => ({ ...p, sequence: p.sequence + 1000 }))] });
 T('pbpSummary with the game\'s box: each side\'s free throws by trip — clutch made / tried, then the whole game ("1/2" in fts, else totalFreeThrows with its points; a trip naming neither left out)', () => {
   const v = S.pbpSummary(feed(G0, PLAYS), 'nba', { stats: { runs: RUNS }, playerBoxScores: BOX_PL });
   return [JSON.stringify(v?.ft) === JSON.stringify({ a: [3, 5, 7, 9], h: [4, 4, 6, 8] }), v?.ft];
@@ -76,6 +82,16 @@ T('men\'s college, a final with no starter marks: the bench is the players outsi
 T('…a college game in play (no marks): no rb at all — never a guess at who started; its free throws by fts alone', () => {
   const v = S.pbpSummary(feed({ ...G0, sport: 'ncaam', period: 2, status: 'inprogress', isClosed: false }, PLAYS.map(p => ({ ...p, period: p.period <= 2 ? 1 : 2, additionalInfo: {} }))), 'ncaam', { stats: { runs: RUNS }, playerBoxScores: COL_PL });
   return [v && !('rb' in v) && JSON.stringify(v.ft) === JSON.stringify({ a: [1, 2, 5, 6], h: [4, 4, 6, 8] }), { rb: v && v.rb, ft: v?.ft }];
+});
+
+// (the review) a feed of Real's notable plays only (these 25 plays, no more): its few trips and runs never pass for the game's
+T('the review: a thin feed — the same plays without the rest of the game (under 100 events in regulation) — keeps no ft, fp or rb', () => {
+  const v = S.pbpSummary(feed(G0, PLAYS, false), 'nba', { stats: { runs: RUNS }, playerBoxScores: BOX_PL });
+  return [v && v.S && !('ft' in v) && !('fp' in v) && !('rb' in v), { ft: v?.ft, rb: v?.rb }];
+});
+T('(guard) …a game in play in its 1st quarter (no part played yet to ask) keeps its free throws', () => {
+  const v = S.pbpSummary(feed({ ...G0, status: 'inprogress', isClosed: false, period: 1 }, PLAYS.filter(p => p.period === 1), false), 'nba', null);
+  return [!!v?.ft && v.ft.a[3] === 2, v?.ft];
 });
 
 /* ============================================================ 2. the sections */
@@ -178,10 +194,22 @@ T('(guard) the briefing\'s asked readings run on the made-up NBA game, nothing c
 // ---- CLUTCH FREE THROWS
 {
   const t = secOf(PRE, 'CLUTCH FREE THROWS');
-  T('CLUTCH FREE THROWS: AWY in clutch time in 4 of 6 — 3.0 trips to the line a clutch game, its opponents 2.0', () => [/AWY \(its last 6 play by play; clutch time = the last 5 minutes or overtime within 5\): clutch time in 4 of 6: 3\.0 trips to the line a clutch game, its opponents 2\.0/.test(t), t.split('\n')[1]]);
+  T('the review: CLUTCH FREE THROWS no longer says how often a side gets to the line in clutch time (CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE says it) — its line starts at the line\'s makes', () => [!/trips to the line a clutch game/.test(t) && /AWY \(its last 6 play by play; clutch time = the last 5 minutes or overtime within 5\): at the line in clutch time/.test(t) && !/how often it gets to the line/.test(t.split('\n')[1]), t.split('\n').slice(1, 3)]);
   T('…at the line in clutch time 9/15 (60%) against 75% in the whole of those games, its opponents 12/12 (100%) — 3 games with every trip\'s attempts, few tries said', () => [/at the line in clutch time 9\/15 \(60%\) against 75% in the whole of those games, its opponents 12\/12 \(100%\) — 3 games with every trip's attempts; few tries — the season figures below say more/.test(t), t.split('\n')[2]]);
   T('…its late ball-handlers by clutch shots, with their clutch trips and season percentage from their logs: Ike Knox 20 shots, 6/9 — 80% (176/220 in his 22 games played: a game he missed never counts); Jon Webb 8 — 75% (39/52 in 13)', () => [/its late ball-handlers \(the most clutch shots on file\): Ike Knox 20 clutch shots, 6\/9 at the line in clutch time — 80% this season \(176\/220 in 22\) · Jon Webb 8 clutch shots — 75% this season \(39\/52 in 13\)/.test(t), t.split('\n')[3]]);
   T('…the league with every trip\'s attempts (23): clutch-time free throws 65% (121/187) against 77% all game; no NaN', () => [/All NBA games on file play by play with every trip's attempts \(23\): clutch-time free throws 65% \(121\/187\) against 77% all game/.test(t) && clean(t), t.split('\n').slice(-1)[0]]);
+}
+
+// ---- (the review) thin summaries — Real's notable plays only — never stand for a game's free throws or runs
+{
+  const thin = {}, side = () => sideS([2, 1, 2, 3], [0, 0, 0, 0], [0, 0, 0, 1], [20, 25, 22, 30]);
+  for (const [id, sm] of Object.entries(pbp)) thin[id] = +id >= 501 && +id <= 503 ? { ...sm, S: { a: side(), h: side() } } : sm;
+  const txt = asked(mkD({ pbp: thin })), cft = secOf(txt, 'CLUTCH FREE THROWS'), br = secOf(txt, 'BENCH RUNS');
+  T('the review: AWY\'s three summaries with ft / rb made thin — CLUTCH FREE THROWS has no "at the line in clutch time" for AWY (3 whole games left: under 4)', () => [!/^AWY/m.test(cft) && !/9\/15/.test(cft), cft.split('\n').filter(l => /^AWY|at the line/.test(l))]);
+  T('…and BENCH RUNS no "who was on" for AWY (its Real runs from the games read in full kept)', () => [!/who was on \(/.test(br) && /AWY: Real's runs \(last 6 read in full\)/.test(br), br.split('\n').filter(l => /who was on|^AWY/.test(l))]);
+  const thinL = {}; for (const [id, sm] of Object.entries(pbp)) thinL[id] = +id >= 701 ? { ...sm, S: { a: side(), h: side() } } : sm;
+  const tl = asked(mkD({ pbp: thinL }));
+  T('…the league\'s thin summaries: no league line in BENCH RUNS or CLUTCH FREE THROWS (PACE BY QUARTER drops them too)', () => [!/All NBA games on file play by play with Real's runs/.test(secOf(tl, 'BENCH RUNS')) && !/All NBA games on file play by play with every trip's attempts/.test(secOf(tl, 'CLUTCH FREE THROWS')) && !/All NBA games on file play by play \(/.test(secOf(tl, 'PACE BY QUARTER')), [secOf(tl, 'BENCH RUNS').split('\n').slice(-1)[0], secOf(tl, 'CLUTCH FREE THROWS').split('\n').slice(-1)[0]]]);
 }
 
 // ---- LEAD PROTECTION IN CLUTCH
@@ -213,9 +241,22 @@ T('(guard) the briefing\'s asked readings run on the made-up NBA game, nothing c
   T('MINUTES FOR RETURNING STARTERS: 3 starters\' returns (the bench player\'s left out) — missed 2–3 (2): 82%, 93%, 91%, started 2 of 2 · missed 10+ (1): 67%, 80%, 90%, started 0 of 1', () => [/Starters' returns in the key players' logs \([^)]*; 3 — few, read loosely\): missed 2–3 \(2\): first game back 82% of his minutes before, the second 93%, the third 91% · started 2 of 2 on return · missed 10\+ \(1\): first game back 67% of his minutes before, the second 80%, the third 90% · started 0 of 1 on return/.test(t), t.split('\n')[1]]);
   T('…hurt (2) against other absences (1): 69% / 81% / 91% against 94% / 103%', () => [/hurt \(Real names the injury on the games he missed — 2\): first game back 69% of his minutes before, the second 81%, the third 91% · started 1 of 2 on return · other absences \(1\): first game back 94% of his minutes before, the second 103% · started 1 of 1 on return/.test(t), t.split('\n')[2]]);
   T('…the recent returns, each player\'s (Ike Knox after 2 out — 30, 33 against 32; Ari Reyes after 10 out (Left Foot) — 20, 24, 27 against 30, started 2 of 3)', () => [/Ike Knox \(AWY\): back on \w{3} \d+ after 2 out — 30, 33 minutes against 32 before, started 2 of 2/.test(t) && /Ari Reyes \(HOM\): back on \w{3} \d+ after 10 out \(Left Foot\) — 20, 24, 27 minutes against 30 before, started 2 of 3/.test(t) && !/Jon Webb/.test(t), t.split('\n').slice(3)]);
-  T('…TONIGHT: Kai Starr has missed the last 5 (Right Knee), Questionable — ~25 of his 32 by the starters\' returns together; Ike Knox 2 games back — game 3 ~29 of his 32', () => [/TONIGHT Kai Starr \(HOM\) has missed the last 5 \(Right Knee\) — listed Questionable: if he plays, by the starters' returns together his first game back ~25 of his 32 minutes before/.test(t) && /TONIGHT Ike Knox \(AWY\) is 2 games back: by the starters' returns together game 3 back ~29 of his 32 minutes before/.test(t) && clean(t), t.split('\n').filter(l => /TONIGHT/.test(l))]);
-  const lv = secOf(asked(mkD({ live: true, period: 2, trm: 3, score: [40, 44], stats: { gameBoxScore: { teamBoxScores: [] }, playerBoxScores: [{ playerId: 101, teamId: A, minutes: 14, seconds: 0, started: 1, statValues: sv({ min: 14 }), player: { id: 101 } }] } })), 'MINUTES FOR RETURNING STARTERS');
-  T('…in-game, a player on tonight\'s box has no TONIGHT line (MINUTES FROM HERE sets MIN); one not on it keeps his', () => [!/TONIGHT Ike Knox/.test(lv) && /TONIGHT Kai Starr/.test(lv), lv.split('\n').filter(l => /TONIGHT/.test(l))]);
+  // (the review) one minutes figure for tonight, said once: RETURN FROM TIME OFF's; here only the row for the absence's length, as a share,
+  // and only where that row holds 3+ returns — Kai Starr out 5 (the 4–9 row: none here) and Ike Knox back after 2 (the 2–3 row: 2) get none
+  T('the review: no TONIGHT line here gives a minutes figure, and none from "the starters\' returns together" — a row of 3+ returns of his absence\'s length only (none in this game)', () => [!/TONIGHT/.test(t) && !/~\d+ of his/.test(t), t.split('\n').filter(l => /TONIGHT/.test(l))]);
+  // Cal Ortiz (HOM, 204): three returns from 4, 5 and 6 out (21, 24, 27 of his 30, a start each time), then out 4 and back once
+  const old204 = old2new([...P_(12, 30, 1), ...M_(4, 'Left Hamstring'), lrow(21, 1), lrow(24, 1), lrow(27, 1), ...P_(12, 30, 1), ...M_(5, 'Left Hamstring'), lrow(21, 1), lrow(24, 1), lrow(27, 1),
+    ...P_(12, 30, 1), ...M_(6, 'Left Hamstring'), lrow(21, 1), lrow(24, 1), lrow(27, 1), ...P_(12, 30, 1), ...M_(4, 'Left Hamstring'), lrow(21, 1)]);
+  const K2 = [...KEY, { id: 204, teamId: H, firstName: 'Cal', lastName: 'Ortiz' }], F2 = [...FEEDS, { playerBoxScores: old204 }], PL2 = st => PLAYERS.map(q => (q.id === 201 ? { ...q, injuryStatus: st } : q)).concat([{ id: 204, teamId: H, firstName: 'Cal', lastName: 'Ortiz' }]);
+  const t2 = secOf(asked(mkD({ key: K2, feeds: F2, players: PL2('Questionable') })), 'MINUTES FOR RETURNING STARTERS');
+  T('…with a 4–9 row of 4 returns: Kai Starr (out 5, Questionable) — "starters back from 4–9 out (4 returns) ran 70% of their minutes before in the first game back"; Cal Ortiz 1 game back after 4 — 80% in game 2 back', () => [/TONIGHT Kai Starr \(HOM\) has missed the last 5 \(Right Knee\) — listed Questionable: if he plays, starters back from 4–9 out \(4 returns\) ran 70% of their minutes before in the first game back/.test(t2) && /TONIGHT Cal Ortiz \(HOM\) is 1 game back after 4 out: starters back from 4–9 out \(4 returns\) ran 80% of their minutes before in game 2 back/.test(t2) && !/TONIGHT Ike Knox/.test(t2) && /missed 4–9 \(4\): first game back 70% of his minutes before, the second 80%, the third 90% · started 4 of 4 on return/.test(t2), t2.split('\n').filter(l => /TONIGHT|4–9/.test(l))]);
+  T('…Kai Starr listed Doubtful: no TONIGHT line (askedOut — he is out, as RETURN FROM TIME OFF has him)', () => { const t3 = secOf(asked(mkD({ key: K2, feeds: F2, players: PL2('Doubtful') })), 'MINUTES FOR RETURNING STARTERS'); return [!/TONIGHT Kai Starr/.test(t3) && /TONIGHT Cal Ortiz/.test(t3), t3.split('\n').filter(l => /TONIGHT/.test(l))]; });
+  const lv = secOf(asked(mkD({ key: K2, feeds: F2, players: PL2('Questionable'), live: true, period: 2, trm: 3, score: [40, 44], stats: { gameBoxScore: { teamBoxScores: [] }, playerBoxScores: [{ playerId: 204, teamId: H, minutes: 14, seconds: 0, started: 1, statValues: sv({ min: 14 }), player: { id: 204 } }] } })), 'MINUTES FOR RETURNING STARTERS');
+  T('…in-game, a player on tonight\'s box has no TONIGHT line (MINUTES FROM HERE sets MIN); one not on it keeps his', () => [!/TONIGHT Cal Ortiz/.test(lv) && /TONIGHT Kai Starr/.test(lv), lv.split('\n').filter(l => /TONIGHT/.test(l))]);
+  // (the review) college: Real's logs mark a start on a few games only — marks are read only in the NBA and WNBA (startKnown's rule)
+  const colLog = mark => old2new([...P_(9, 32, 0), lrow(32, mark ? 1 : 0), ...M_(3, 'Left Ankle Sprain'), lrow(22, 0), lrow(27, 0), lrow(30, 0), ...P_(2, 32, 0)]);
+  const tc = mark => secOf(asked(mkD({ sport: 'ncaaw', key: [KEY[0]], feeds: [{ playerBoxScores: colLog(mark) }], players: [PLAYERS[0]] })), 'MINUTES FOR RETURNING STARTERS');
+  T('the review: a women\'s college starter (32 minutes) whose log marks one start in 15 is a starter by his minutes, as with none — and no "started k of n" from marks Real keeps on a few games', () => { const a = tc(true), b = tc(false); return [/missed 2–3 \(1\): first game back 69% of his minutes before/.test(a) && /Ike Knox \(AWY\): back on/.test(a) && !/started/.test(a.split('\n').slice(2).join('\n')) && a.replace(/back on \w+ \d+/, '') === b.replace(/back on \w+ \d+/, ''), a.split('\n').slice(2)]; });
   T('(guard) …no key players\' logs: no section', () => [!secOf(asked(mkD({ key: [], feeds: [] })), 'MINUTES FOR RETURNING STARTERS'), 'none']);
 }
 
@@ -234,6 +275,7 @@ T('(guard) the briefing\'s asked readings run on the made-up NBA game, nothing c
 }
 
 /* ============================================================ 3. the prompt and the asks */
+T('the review: READING_SYSTEM says LEAD PROTECTION IN CLUTCH reads ~5–6 minutes left (6:00 in the NBA), CLUTCH FREE THROWS no trips, and RETURN FROM TIME OFF\'s tonight figure is the start for MIN', () => { const r = String(S.READING_SYSTEM || ''), seg = r.slice(Math.max(0, r.indexOf('Also (1.68.0 j)'))); return [r.includes('Also (1.68.0 j)') && /leads of 1–5 and 6–10 with ~5–6 minutes left/.test(seg) && !/CLUTCH FREE THROWS \(trips/.test(seg) && /RETURN FROM TIME OFF's tonight figure is the start, this section's row for the absence's length moves it/.test(seg), seg.slice(0, 0) || 'see READING_SYSTEM']; });
 T('READING_SYSTEM\'s basketball bullet names all six, each a lean on the base and what it is for', () => {
   const r = String(S.READING_SYSTEM || ''), i = r.indexOf('Also (1.68.0 j): PACE BY QUARTER'), seg = i >= 0 ? r.slice(i, i + 3000) : '';
   return [i > 0 && ['BENCH RUNS', 'CLUTCH FREE THROWS', 'LEAD PROTECTION IN CLUTCH', 'TRANSITION DEFENSE', 'MINUTES FOR RETURNING STARTERS'].every(n => seg.includes(n)) && /a lean on the base the SCORING MODEL, PACE & EFFICIENCY and MINUTES WATCH set — never the base itself/.test(seg) && !/\bodds\b|\bprices?\b/i.test(seg), seg.slice(0, 200)];
@@ -245,6 +287,11 @@ T('the asks under them find their section (the names the reviews asked under, in
   const no = [['ncaam', 'TRANSITION DEFENSE'], ['wnba', 'TRANSITION DEFENSE'], ['nhl', 'BENCH RUNS'], ['nfl', 'PACE BY QUARTER']];
   const bad = ok.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(x => x.join(' ')).concat(no.filter(([sp, n]) => S.fixCover(n, sp)).map(x => x.join(' ') + ' (covered)'));
   return [!bad.length, bad];
+});
+T('the review: READINGS.md lists TRANSITION DEFENSE for the NBA and WNBA only — college boxes list fast-break points as 0, so the section never shows there', () => {
+  const md = fs.readFileSync(process.env.RP_READINGS_MD || path.join(__dirname, '..', 'READINGS.md'), 'utf8'), tab = n => { const i = md.indexOf('\n## ' + n + '\n'); if (i < 0) return ''; const j = md.indexOf('\n## ', i + 4); return md.slice(i, j < 0 ? undefined : j); };
+  const has = n => /\| \*\*NEW 1\.68\*\* TRANSITION DEFENSE/.test(tab(n));
+  return [has('NBA') && has('WNBA') && !has("Men's college basketball") && !has("Women's college basketball") && /NEW 1\.68\*\* PACE BY QUARTER/.test(tab("Men's college basketball")), ['NBA', 'WNBA', "Men's college basketball", "Women's college basketball"].map(n => `${n}: ${has(n)}`)];
 });
 T('(guard) no odds field of the listed games was read while the sections were made', () => [!oddsRead.size, [...oddsRead]]);
 done();
