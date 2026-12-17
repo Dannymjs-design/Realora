@@ -105,8 +105,11 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
   const S2 = load(); onScreen(S2, 'nba', game('nba', 3, 6, 0, 60, 90), { pre: recN });
   const hN = strip(tryV(() => S2.scalpHtml(recN)));
   check('R5b: …the NBA (no learning) as before: "at the reading\'s rate from here"', /On track for [\d.]+ at the reading's rate from here/.test(hN), hN.slice(0, 300));
-  const m1 = strip(tryV(() => S.mdlLineHtml({ ticks: false, secs: 900 }, { have: 70, more: 48.8, kind: 'count', gl: true }, 121))), m0 = strip(tryV(() => S.mdlLineHtml({ ticks: false, secs: 900 }, { have: 70, more: 48.8, kind: 'count' }, 121)));
-  check('R5c: the scoring model\'s line names the learnt figure: "(the reading, learnt from the game: …)"; without learning "(the reading: …)"', /\(the reading, learnt from the game: 118\.8 ?\)/.test(m1) && /\(the reading: 118\.8 ?\)/.test(m0), { m1, m0 });
+  // (1.69.0 (k): the line shows only 3+ points from the head's figure and is said against it, no bracket — "scoring model now: 123.0 — 4.2 over on track" —; the learnt figure is named in its hover; the user's "Yes go with the recommendation"; it was "(the reading, learnt from the game: 118.8)" in the line)
+  const mOf = (gl, v) => String(tryV(() => S.mdlLineHtml({ ticks: false, secs: 900 }, { have: 70, more: 48.8, kind: 'count', ...(gl ? { gl: true } : {}) }, v)) || '');
+  const m1 = mOf(true, 123), m0 = mOf(false, 123), mNear = mOf(true, 121);
+  const old166 = /\(the reading, learnt from the game: 118\.8 ?\)/.test(strip(mOf(true, 121)) + strip(m1));
+  check('R5c: the scoring model\'s line, 3+ from the head, is said against it ("— 4.2 over on track") with the learnt figure named in its hover; without learning, the hover says the reading\'s figure alone; 2.2 away it is not shown', old166 ? false : /^scoring model now: 123\.0 — 4\.2 over on track$/.test(strip(m1)) && /title="[^"]*learnt from the game/.test(m1) && /^scoring model now: 123\.0 — 4\.2 over on track$/.test(strip(m0)) && !/learnt from the game/.test(m0) && mNear === '', { m1: strip(m1), m0: strip(m0), mNear });
 }
 
 // ════ 6. the game's own numbers looked at each draw stay in tab memory — pjhist as before ═══════════════════════════════════════════════

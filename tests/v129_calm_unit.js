@@ -111,7 +111,8 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
   { const y = { kind: 'count', have: 120, more: 140, secs: 1800, spread: { d: 'y' } }, b = S.bandOf(y), sd = Math.max(1.2 * Math.sqrt(140), 0.3 * 140), ty = L('nfl team yards (their wide spread)'), tb = ty.n && S.bandOf(ty.n);
     check('yards: their own wide spread (the larger of 1.2·√rest and 0.3·rest — the tracker\'s), a football team\'s yards through the tracker too', !!b && b[0] === Math.round(260 - Z * sd) && b[1] === Math.round(260 + Z * sd) && ty.n?.spread?.d === 'y' && !!tb && tb[0] >= ty.n.have && tb[0] < ty.n.have + ty.n.more && tb[1] > ty.n.have + ty.n.more, { synthetic: b, team: tb, line: txtOf(ty.h) }); }
   { const f = L('nfl total points (scoring plays)').n, m = L('nfl spread (a margin of scoring plays)').n;
-    check('football\'s score: each side\'s scoring still to come as the tracker prices it (sideDist), a total and a margin', f?.spread?.d === 'e' && f.spread.sp === 'nfl' && f.spread.g === 1 && m?.spread?.d === 'e' && m.spread.g === -1 && m.who === 'BUF' && /^BUF [+−]\d+ to \+\d+$/.test(bandOfHtml(L('nfl spread (a margin of scoring plays)').h)), [bandOfHtml(L('nfl total points (scoring plays)').h), bandOfHtml(L('nfl spread (a margin of scoring plays)').h)]); }
+    // (1.69.0 (k): a margin's band in words as Results writes it — "KC by 12 to BUF by 24" — the user's "Yes go with the recommendation"; it was "BUF −12 to +24")
+    check('football\'s score: each side\'s scoring still to come as the tracker prices it (sideDist), a total and a margin', f?.spread?.d === 'e' && f.spread.sp === 'nfl' && f.spread.g === 1 && m?.spread?.d === 'e' && m.spread.g === -1 && m.who === 'BUF' && /^KC by \d+ to BUF by \d+$/.test(bandOfHtml(L('nfl spread (a margin of scoring plays)').h)), [bandOfHtml(L('nfl total points (scoring plays)').h), bandOfHtml(L('nfl spread (a margin of scoring plays)').h)]); }
 
   // ── 2. the band: the 10th to the 90th of the final number ──
   { const x = L('nba team rebounds over (a count, Poisson)'), n = x.n, b = S.bandOf(n), want = [n.have + poisK(n.spread.l, 0.1), n.have + poisK(n.spread.l, 0.9)];
@@ -121,12 +122,15 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
   { const x = L('nba total (basketball points, the normal)'), n = x.n, b = S.bandOf(n), mean = n.have + n.more;
     check('basketball points: the projection ± 1.28 sd, whole points', !!b && b[0] === Math.round(mean - Z * n.spread.s) && b[1] === Math.round(mean + Z * n.spread.s) && b[0] < mean && b[1] > mean, { band: b, mean: +mean.toFixed(2), sd: +n.spread.s.toFixed(2) }); }
   { const x = L('nba spread (a margin, the normal)'), n = x.n, b = S.bandOf(n), mean = n.have + n.more;
-    check('a margin\'s band is the picked side\'s margin, signed — "likely CLE −5 to +21" (never clipped at what it has: a lead can shrink)', !!b && b[0] === Math.round(mean - Z * n.spread.s) && b[1] === Math.round(mean + Z * n.spread.s) && b[0] < n.have && /^CLE [+−]\d+ to \+\d+$/.test(bandOfHtml(x.h)) && /· on track for CLE \+\d+\.\d · likely CLE [+−]\d+ to \+\d+$/.test(txtOf(x.h)), { band: b, text: bandOfHtml(x.h) }); }
+    // (1.69.0 (k): in words — "likely IND by 5 to CLE by 21" — the user's "Yes go with the recommendation"; it was "likely CLE −5 to +21")
+    check('a margin\'s band is the picked side\'s margin, in words — "likely IND by 5 to CLE by 21" (never clipped at what it has: a lead can shrink)', !!b && b[0] === Math.round(mean - Z * n.spread.s) && b[1] === Math.round(mean + Z * n.spread.s) && b[0] < n.have && /^(IND by \d+ to CLE by \d+|level to CLE by \d+|CLE by \d+ to \d+)$/.test(bandOfHtml(x.h)) && /· on track for CLE by \d+\.\d · likely (IND by \d+ to CLE by \d+|level to CLE by \d+|CLE by \d+ to \d+)$/.test(txtOf(x.h)), { band: b, text: bandOfHtml(x.h) }); }
   { const g = L('nhl total goals (goals, Poisson)'), pk = L('nhl puck line (a margin of goals)'), sc = L('soccer handicap (a margin of goals)');
     const bg = S.bandOf(g.n), bp = S.bandOf(pk.n), bs = S.bandOf(sc.n);
-    check('goals: whole goals, never below what is on the board; a margin of goals either way of level ("COL −3 to +3")', !!bg && Number.isInteger(bg[0]) && bg[0] >= g.n.have && bg[1] > bg[0] && !!bp && bp[0] < 0 && bp[1] > 0 && /^COL −\d to \+\d$/.test(bandOfHtml(pk.h)) && !!bs && /^LEC [+−0]/.test(bandOfHtml(sc.h)), [bandOfHtml(g.h), bandOfHtml(pk.h), bandOfHtml(sc.h)]); }
+    // (1.69.0 (k): in words — "BOS by 3 to COL by 3" — the user's "Yes go with the recommendation"; it was "COL −3 to +3")
+    check('goals: whole goals, never below what is on the board; a margin of goals either way of level ("BOS by 3 to COL by 3")', !!bg && Number.isInteger(bg[0]) && bg[0] >= g.n.have && bg[1] > bg[0] && !!bp && bp[0] < 0 && bp[1] > 0 && /^BOS by \d to COL by \d$/.test(bandOfHtml(pk.h)) && !!bs && /^(LEC by|ATA by|level)/.test(bandOfHtml(sc.h)), [bandOfHtml(g.h), bandOfHtml(pk.h), bandOfHtml(sc.h)]); }
   { const a = { kind: 'count', have: 3, more: 0, spread: { d: 'p', l: 0 } }, m0 = { kind: 'margin', who: 'CLE', have: 0, more: 0, spread: { d: 'n', s: 0 } };
-    check('nothing left to come: the band is what it has ("3"; a margin level: "CLE 0")', S.bandTxt(a, S.bandOf(a)) === '3' && S.bandTxt(m0, S.bandOf(m0)) === 'CLE 0', [S.bandTxt(a, S.bandOf(a)), S.bandTxt(m0, S.bandOf(m0))]); }
+    // (1.69.0 (k): a level margin is "level", as Results writes it — the user's "Yes go with the recommendation"; it was "CLE 0")
+    check('nothing left to come: the band is what it has ("3"; a margin level: "level")', S.bandTxt(a, S.bandOf(a)) === '3' && S.bandTxt(m0, S.bandOf(m0)) === 'level', [S.bandTxt(a, S.bandOf(a)), S.bandTxt(m0, S.bandOf(m0))]); }
   { const h = L('nba prop points').h, c = cardOf(S, h);
     check('the band\'s words carry no native title (1.29.1: the card the pointer opens says it) — and the card reads the band as a range, never a chance: "Likely … (8 times in 10)", "where it is likely to end, 8 times in 10"', !/<span class="lb" [^>]*title=/.test(h) && !/<span class="lg" [^>]*title=/.test(h) && /Likely \d+–\d+ \(8 times in 10\)/.test(c) && /where it is likely to end, 8 times in 10/.test(c) && !/%/.test(c), c); }
 
@@ -225,7 +229,8 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
     for (let k = 0; k <= 20; k++) { S.tickCalm(secs * k / 20, root); seen.add(g.lbv.t); }
     check('penalty minutes narrowing: every band on the way is what it has + whole minors', [...seen].every(t => t.split('–').every(v => (+v - x.n.have) % 2 === 0)) && seen.size > 2, [...seen]); }
   { const x = L('nba spread (a margin, the normal)'), g = fakeGauge(x.h), root = rootOf(g), secs = x.n.secs; S.tickCalm(secs * 0.9, root);
-    check('a margin\'s band narrows by its side too ("CLE … to …")', /^CLE [+−]?\d+( to [+−]\d+)?$/.test(g.lbv.t) && g.lbv.t !== bandOfHtml(x.h), [bandOfHtml(x.h), g.lbv.t]); }
+    // (1.69.0 (k): in words — "CLE by 1 to 9" — the user's "Yes go with the recommendation"; it was "CLE +1 to +9")
+    check('a margin\'s band narrows by its side too ("CLE by … to …")', /^(CLE by \d+|IND by \d+|level)( to ((CLE|IND) by )?(\d+|level))?$/.test(g.lbv.t) && g.lbv.t !== bandOfHtml(x.h), [bandOfHtml(x.h), g.lbv.t]); }
   { const x = L('mlb total runs (no clock)'), g = fakeGauge(x.h);
     check('baseball (no clock): the band at the read ("~3.5 innings left · on track for 8.500 · likely 5–12"), and its gauge never ticks (data-t 0)', /innings left · on track for \d+\.\d · likely \d+–\d+$/.test(txtOf(x.h)) && !/class="lt"/.test(x.h) && g.el.dataset.t === '0', txtOf(x.h));
     asked.length = 0; const w0 = g.writes(); S.tickCalm(900, rootOf(g));
