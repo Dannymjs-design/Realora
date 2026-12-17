@@ -23964,8 +23964,10 @@ Answer with the JSON object described by the response format.`;
     // (1.69.0 (L2)) one stream on its own (never the mix — 1.29's merged stream, Real's sightings with an outside scoreboard's moved onto
     // one time —, estimated as before), the gaps between two sightings a running clock joins, a store that sends its clock every second,
     // and a stop-heavy spell of a basketball game
-    const own = !obs.some(x => x.from && x.from !== 'real'), rg = [];
-    for (let i = 1; i < obs.length; i++) { const dt = (obs[i].at - obs[i - 1].at) / 1000, dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 0.5 && dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1) rg.push(dt); }
+    // — a store's run of every-second sightings left out once it no longer sends every second (its 1 s gaps say nothing of how long the
+    // clock runs between its sparse updates now)
+    const own = !obs.some(x => x.from && x.from !== 'real'), rg = [], G = obs.map((x, i) => (i ? (x.at - obs[i - 1].at) / 1000 : Infinity)), perSecRun = i => !dense && G[i] <= 1.5 && (G[i - 1] <= 1.5 || G[i + 1] <= 1.5);
+    for (let i = 1; i < obs.length; i++) { const dt = G[i], dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 0.5 && dt <= 45 && dc >= 0.6 * dt && dc <= 1.3 * dt + 1 && !perSecRun(i)) rg.push(dt); }
     const rgm = rg.length >= 2 ? rg.sort((x, y) => x - y)[Math.floor(rg.length / 2)] : null, perSec = dense && rgm != null && rgm <= 2;
     const heavy = !!CLK_LATE[sport] && (clockLate(sport, last.period, last.left) || share < CLK_THIN), wait = own || heavy, q = own && rgm != null ? rgm : quiet;
     // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a store

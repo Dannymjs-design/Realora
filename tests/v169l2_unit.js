@@ -64,6 +64,9 @@ const sim = (sport, kind, mode, n = 6) => { const S = load(LATE_NAMES, { setting
     const obs = [...runTo(2, 400), o(2, 400, 60)]; const e = S.clockEst(obs, at(95), 'nba'); return [e.left === 400 && e.running === false && e.state === 'stopped', e]; });
   T('…the mix with an outside scoreboard (1.29\'s one stream) outside a late window: estimated as before — easing on past its first run', () => {
     const obs = runTo(2, 400).map((x, i) => ({ ...x, from: i % 2 ? 'espn' : 'real' })); const e = S.clockEst(obs, at(70), 'nba'); return [e.left < 400 - 7.5 - 5 && e.running === true, e]; });
+  T('…a store that sent every second, stopped, then sends only every 8 s while its clock runs (tests/clock.js\'s 1.24.2 case): its old 1 s gaps left out, so it runs through its 8 s — 5:53 at 6 s after the push at 5:59, still running (an earlier 1.69.0 build held at 5:56)', () => {
+    const obs = [...Array.from({ length: 7 }, (_, i) => o(2, 581 - i, i)), o(2, 575, 13.5), o(2, 567, 23.5), o(2, 559, 31.5)];
+    const e = S.clockEst(obs, at(37.5), 'nba'); return [Math.abs(e.left - 553) < 1e-6 && e.running === true, e]; });
   T('…soccer\'s clock untouched: it runs within a half from the minute seen to turn', () => {
     const obs = [o(2, 1800, 0, { min: 60 }), o(2, 1740, 50, { min: 61 })]; const e = S.clockEst(obs, at(80), 'soccer'); return [Math.abs(e.left - 1710) < 1e-6 && e.running === true, e]; });
 }
