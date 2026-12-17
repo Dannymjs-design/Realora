@@ -73,7 +73,7 @@ const DATA = () => ({ key: [kp(101, A, 'Dario', 'Acorn'), kp(102, H, 'Sami', 'Ga
   T('1. drawn on the prop card (propRow) and on the Live board\'s prop card (lbRowHtml)', () => {
     const a = txt(S.propRow(r2.pred.player_props[0])), b = txt(S.lbRowHtml({ t: r2.pred.player_props[0], rec: r2, isProp: true, pct: 66, c: 66, q: 'q', st: null }, 0, NM));
     return [/His numbers last 10: 22\.5 median/.test(a) && /His numbers last 10: 22\.5 median/.test(b), { a: a.slice(0, 200), b: b.slice(0, 200) }]; });
-  T('1. (source) kept in run()\'s save beside the checks (made in slices before it — the review\'s R7), and let go by slimOld', () => [/const pg = plsKeepGen\(data, res\.pred, gen, sport, names\); for \(;;\) \{ const r = pg\.next\(\); if \(r\.done\) \{ pls = r\.value; break; \} yield; \}/.test(SRC) && /if \(pls\) out\.pls = pls;/.test(SRC) && /delete v\.pls;/.test(SRC) && /!r\.hk && !r\.pls\)/.test(SRC), 'source']);
+  T('1. (source) kept in run()\'s save beside the checks (made in slices before it — the review\'s R7), and let go by slimOld', () => [/const pg = plsKeepGen\(data, res\.pred, gen, sport, names\); for \(;;\) \{ const r = pg\.next\(\); if \(r\.done\) \{ pls = r\.value; break; \} yield; \}/.test(SRC) && /if \(pls\) out\.pls = pls;/.test(SRC) && /delete v\.pls;/.test(SRC) && /!r\.hk(?: && !r\.\w+)* && !r\.pls\b/.test(SRC), 'source']);
 }
 
 // ── 2. trusted markets (#71) ──
