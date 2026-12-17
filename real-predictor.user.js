@@ -37457,10 +37457,13 @@ Answer with the JSON object described by the response format.`;
     const warn = op.some(x => x.lv && !x.lv.done && Number.isFinite(x.lv.pct) && (+x.l.c || 0) - x.lv.pct >= MX_DZ_WARN);
     return [`${L.length} leg${L.length === 1 ? '' : 's'}`, n('won') ? `${n('won')} ✓` : '', op.length ? `${op.length} open${nums.length ? ` ${nums.slice(0, 3).join(' · ')}%${nums.length > 3 ? ' …' : ''}` : ''}${warn ? ' ⚠' : ''}` : '', n('lost') ? `${n('lost')} ✗` : '', n('push') ? `${n('push')} =` : '', n('void') ? `${n('void')} void` : ''].filter(Boolean).join(' · ');
   }
-  function mxLgHtml(s, g, gi, singles, games, fin = false) {
-    const L = g && g.rec ? mxLgOf(singles, gi) : []; if (!L.length) return '';
+  /** (review of 1.68.0 (c): the row counted every leg at the bar while Legs in danger, its alert, "On now" and the tally counted the legs the
+   *  list shows — one ⚠ in the row was in none of them) shown: the legs the list shows (its best picks and its combos' legs — mxLegsOf), the
+   *  one set of them all; a game with none of them has no line. */
+  function mxLgHtml(s, g, gi, shown, games, fin = false) {
+    const L = g && g.rec ? mxLgOf(shown, gi) : []; if (!L.length) return '';
     const on = mxLgOn(s, g);
-    return `<div class="why small"><button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}" title="This game's legs at the list's bar — tap for each one">${on ? '▾' : '▸'} ${esc(mxLgTxt(L, games, fin))}</button></div>${on ? mxLgRows(L, games) : ''}`;
+    return `<div class="why small"><button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}" title="This game's legs in the list's best picks and combos — tap for each one">${on ? '▾' : '▸'} ${esc(mxLgTxt(L, games, fin))}</button></div>${on ? mxLgRows(L, games) : ''}`;
   }
   /** The legs as dots: ✓ / ✗ / = / –, an open one its chance now (else as read) in its grade's colour. */
   function mxDotsHtml(L, games, fin = false) {
@@ -37479,10 +37482,13 @@ Answer with the JSON object described by the response format.`;
   }
   const mxBoardCtl = (s, games, on) => ((games || []).length >= MX_BOARD_MIN ? `<div class="fc" style="margin:0 0 8px" title="The night board: one line a game — its score, its time left, its legs as dots; the best picks and the combos behind one fold">${mxChip('multiBoard', on, 'Night board', ' data-k="1"')}${mxChip('multiBoard', !on, 'Full view', ' data-k="0"')}</div>` : '');
   /** A game's line on the night board: its name, where it is (multiHtml's own words), its legs as dots — a tap unfolds them —, its ⋯. */
-  function mxBoardRowHtml(s, g, gi, when, singles, games, warm, rOpen, cut, fin = false) {
-    const L = g.rec ? mxLgOf(singles, gi) : [], on = mxLgOn(s, g);
-    const dots = L.length && !warm ? `<button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}" title="${esc(mxLgTxt(L, games, fin))} — tap for each leg">${mxDotsHtml(L, games, fin)}</button>` : g.rec ? (warm ? '' : '<span class="dim small">no leg at the bar</span>') : `<span class="dim small">${esc(g.state || '')}</span>`;
-    return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || esc(g.label)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${dots}${cut ? ' <span class="dim small">· left out of the combos</span>' : ''}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${on && L.length && !warm ? mxLgRows(L, games) : ''}${rOpen ? mxRowHtml(g, s, cut) : ''}</div>`;
+  function mxBoardRowHtml(s, g, gi, when, shown, games, warm, rOpen, cut, nw = null) {
+    const fin = !!(nw && nw.st === 'final'), L = g.rec ? mxLgOf(shown, gi) : [], on = mxLgOn(s, g);
+    // (review of 1.68.0 (c): a game not read showed its state alone — no step, no "Try again" for a failed reading, no free look: as its full row)
+    const unread = `<span class="dim small">${esc(g.state || '')}${g.step ? ` · ${esc(g.step)}` : ''}</span>${g.failed ? ` <button class="lnk" data-act="multiRetry" data-k="${esc(g.key)}">Try again</button>` : ''}`;
+    let fl = ''; if (!g.rec && !fin) { try { const x = flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')); fl = x ? `<div class="why small dim">${esc(x)}</div>` : ''; } catch { fl = ''; } }
+    const dots = L.length && !warm ? `<button class="lnk" data-act="multiLg" data-k="${esc(g.key)}" aria-expanded="${on}" title="${esc(mxLgTxt(L, games, fin))} — tap for each leg">${mxDotsHtml(L, games, fin)}</button>` : g.rec ? (warm ? '' : '<span class="dim small">no leg in the list\'s picks or combos</span>') : unread;
+    return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || esc(g.label)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${dots}${cut ? ' <span class="dim small">· left out of the combos</span>' : ''}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${fl}${on && L.length && !warm ? mxLgRows(L, games) : ''}${rOpen ? mxRowHtml(g, s, cut) : ''}</div>`;
   }
   /** The intro shown in full: always but on the night board, where it is once it has been shown (MX_IV_MS from its first showing — kept on the list), or by your tap. */
   function mxIntroOn(s, board) {
@@ -37515,43 +37521,79 @@ Answer with the JSON object described by the response format.`;
     try { if (ui && view.open && view.multi && view.multi !== MULTI_HOME && !view.settings && !view.record && !view.diag) render(); } catch { /* drawn at the next render */ }
   }
   function mxHpKick() { if (!mxHpT) { try { mxHpT = setTimeout(mxHpRun, 0) || 0; } catch { mxHpT = 0; } } return !!mxHpT; }
+  /** (review of 1.68.0 (c): every leg at the bar of every game was looked at again at every draw) A game's open legs for "Combos from here",
+   *  kept across draws while what they were looked at from stands (mxHcSig: the reading and its settle marks, the background's read of the
+   *  game — its time —, the game on screen's box, score and period; the game on screen MX_HC_CUR at most, any other MX_HC_MS) →
+   *  [{ k (leg's key), now }], the best MX_HERE_PER, highest first. The chances drawn are looked at again at the draw (mxHereOf). */
+  const MX_HC_MS = 5 * 60000, MX_HC_CUR = 15000, mxHcMemo = new Map();
+  const mxLk = (games, l) => `${games[l.gi] ? games[l.gi].key : l.gi}/${l.ref}/${l.alt ? 1 : 0}`;
+  function mxHcSig(g) {
+    const rec = g.rec, se = rec.settled || null, r = `${+rec.at || 0}|${se ? `${+se.at || 0}.${(se.picks || []).length}` : 0}|${rec.graded ? 1 : 0}`;
+    if (cur.key === g.key) { const x = cur.game; return `c|${r}|${+cur.boxAt || 0}|${x ? `${+x.awayTeamScore || 0}-${+x.homeTeamScore || 0}|${x.period}|${x.periodName || ''}|${x.status || ''}` : '-'}`; }
+    const a = bglSnap.get(g.key); return a ? `b|${r}|${+a.at || 0}|${+a.statsAt || 0}` : `n|${r}`;
+  }
+  function mxHcOf(s, games, gi, L0, T) {
+    const g = games[gi], key = `${s && s.id}|${g.key}|${T}|${L0.length}`, sig = mxHcSig(g), now = Date.now(), m = mxHcMemo.get(key);
+    if (m && m.sig === sig && now - m.at < (cur.key === g.key ? MX_HC_CUR : MX_HC_MS)) return m.L;
+    const L = [];
+    for (const l of L0) {
+      const { v, lv } = mxLegSt(l, games); if (v !== 'open' || (lv && (lv.nf || lv.rv || lv.lv))) continue;
+      const p = lv && Number.isFinite(lv.pct) ? lv.pct : Math.round(l.c); if (!(p >= T) || p >= SGP_SURE) continue;
+      L.push({ k: mxLk(games, l), now: p });
+    }
+    L.sort((a, b) => b.now - a.now); const out = L.slice(0, MX_HERE_PER);
+    mxHcMemo.set(key, { sig, at: now, L: out }); if (mxHcMemo.size > 400) mxHcMemo.delete(mxHcMemo.keys().next().value);
+    return out;
+  }
   /** The open legs with their chance now, a game's best MX_HERE_PER, and its pairs (worked out off the draw: what isn't yet is asked for) →
-   *  the likeliest 2- and 3-leg combos across 2+ games, from SGP_FLOOR: [{ size, c (now), legs, games, parts }]. */
+   *  the likeliest 2- and 3-leg combos across 2+ games, from SGP_FLOOR: [{ size, c (now), legs, games, parts }]. Review of 1.68.0 (c):
+   *  never a game over as the panel holds it (mxOver — its row says Final while its readings wait for their settle), and never a combo the
+   *  list already draws (o.drawn, else its own combos — the same legs: nothing has moved it, it is above already). */
   function mxHereOf(s, games, singles, cut, T, o = {}) {
-    const by = new Map();
+    const byGi = new Map();
     for (const l of singles || []) {
       const g = games[l.gi]; if (!g || !g.rec || (cut && cut.has(l.gi)) || INDIVIDUAL.has(g.sport)) continue;
-      const { v, lv } = mxLegSt(l, games); if (v !== 'open' || (lv && (lv.nf || lv.rv || lv.lv))) continue;
-      const now = lv && Number.isFinite(lv.pct) ? lv.pct : Math.round(l.c); if (!(now >= T) || now >= SGP_SURE) continue;
-      if (!by.has(l.gi)) by.set(l.gi, []); by.get(l.gi).push({ l, now });
+      if (!byGi.has(l.gi)) byGi.set(l.gi, []); byGi.get(l.gi).push(l);
+    }
+    const by = new Map();
+    for (const [gi, L0] of byGi) {
+      if (mxOver(games[gi], games)) continue;
+      const lk = new Map(L0.map(l => [mxLk(games, l), l])), C = mxHcOf(s, games, gi, L0, T).map(x => ({ l: lk.get(x.k), now: x.now })).filter(x => x.l);
+      if (C.length) by.set(gi, C);
     }
     if (by.size < 2) return [];
-    const per = [...by].map(([gi, L0]) => { const L = L0.sort((a, b) => b.now - a.now).slice(0, MX_HERE_PER), rec = games[gi].rec; return { gi, L, rec, sim: !(s && s.one) && L.length >= 2 && rec.sgp && rec.sgp.prep ? mxSimOf(rec) : null }; });
+    const per = [...by].map(([gi, L]) => { const rec = games[gi].rec; return { gi, L, rec, sim: !(s && s.one) && L.length >= 2 && rec.sgp && rec.sgp.prep ? mxSimOf(rec) : null }; });
     const todo = []; for (const x of per) if (x.sim) for (let i = 0; i < x.L.length; i++) for (let j = i + 1; j < x.L.length; j++) if (!mxHpMemo.has(mxHpKey(x.rec, x.L[i].l.ref, x.L[j].l.ref))) todo.push({ rec: x.rec, a: x.L[i].l.ref, b: x.L[j].l.ref });
     if (todo.length) { const has = new Set(mxHpTodo.map(j => mxHpKey(j.rec, j.a, j.b))); mxHpTodo.push(...todo.filter(j => !has.has(mxHpKey(j.rec, j.a, j.b)))); if (o.kick === false || !mxHpKick()) mxHpRun0(); } // (worked out off the draw — drawn again once they are; with no timer to come back on, now)
-    const G = per.map(({ gi, L, rec, sim }) => {
+    const pairOf = ({ L, rec, sim }) => {
       let pair = null;
       if (sim) for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
         const jr = mxHpMemo.get(mxHpKey(rec, L[i].l.ref, L[j].l.ref)); if (!(jr > 0)) continue;
         const read = (L[i].l.c / 100) * (L[j].l.c / 100), q = (L[i].now / 100) * (L[j].now / 100), p = read > 0 ? Math.min(jr * (q / read), L[i].now / 100, L[j].now / 100) : 0; // (multiComboLive's rule: the pair's lift as read kept, never above its weaker leg now)
         if (p > 0 && (!pair || p > pair.p)) pair = { legs: [L[i].l, L[j].l], p, pair: jr };
       }
-      return { gi, one: { legs: [L[0].l], p: L[0].now / 100 }, pair };
-    });
+      return pair;
+    };
+    const G = per.map(x => ({ gi: x.gi, one: { legs: [x.L[0].l], p: x.L[0].now / 100 }, pair: pairOf(x) }));
     const one = G.slice().sort((a, b) => b.one.p - a.one.p || a.gi - b.gi), out = [];
-    const mk = parts => { const p = parts.reduce((t, x) => t * x.p, 1), c = Math.round(p * 100); return c < SGP_FLOOR ? null : { size: parts.reduce((t, x) => t + x.legs.length, 0), c, p, legs: parts.flatMap(x => x.legs), parts: parts.map(x => ({ n: x.legs.length, p: x.p })), games: parts.length, pairs: parts.filter(x => x.pair).length }; };
+    const mk = parts => { const p = parts.reduce((t, x) => t * x.p, 1), c = Math.round(p * 100); return c < SGP_FLOOR ? null : { size: parts.reduce((t, x) => t + x.legs.length, 0), c, p, legs: parts.flatMap(x => x.legs), parts: parts.map(x => ({ n: x.legs.length, p: x.pair != null ? x.pair : x.legs.length === 1 ? x.legs[0].c / 100 : x.p })), games: parts.length, pairs: parts.filter(x => x.pair).length }; }; // (parts: as read — a pair's joint, a leg's chance — as multiComboLive takes them)
     const two = mk([one[0].one, one[1].one]); if (two) out.push(two);
     let three = one.length >= 3 ? mk([one[0].one, one[1].one, one[2].one]) : null;
     for (const x of G) { if (!x.pair) continue; const y = one.find(z => z.gi !== x.gi); if (!y) continue; const c = mk([x.pair, y.one]); if (c && (!three || c.p > three.p)) three = c; }
     if (three) out.push(three);
-    return out;
+    let drawn = o.drawn; if (!drawn) { try { drawn = multiBuilt(s, games, T).combos; } catch { drawn = []; } }
+    const set = x => x.legs.map(l => mxLk(games, l)).sort().join(','), D = new Set((drawn || []).map(set)), r = out.filter(x => !D.has(set(x)));
+    r.dup = out.length - r.length; return r; // (dup: the ones the list draws already)
   }
   /** (no timer to come back on: the pairs asked for, worked out now) */
   function mxHpRun0() { while (mxHpTodo.length) { const j = mxHpTodo.shift(), k = mxHpKey(j.rec, j.a, j.b); if (mxHpMemo.has(k)) continue; const sim = mxSimOf(j.rec); if (sim) mxHpMemo.set(k, mxHpPair(sim, j.a, j.b)); } }
-  /** "Combos from here", beside "These combos so far": once a game of the list has begun, with open legs in two games or more. */
-  function mxHereHtml(s, games, singles, cut, T, ord) {
+  /** "Combos from here", beside "These combos so far": once a game of the list has begun, with open legs in two games or more — the
+   *  combos the list draws (drawn) never again. Each card's chance is its legs' as the card draws them (multiComboLive, its pair kept). */
+  function mxHereHtml(s, games, singles, cut, T, ord, drawn = null) {
     if (!mxNight(ord)) return '';
-    const C = mxHereOf(s, games, singles, cut, T); if (!C.length) return '';
+    const C0 = mxHereOf(s, games, singles, cut, T, drawn ? { drawn } : {}), C = [];
+    for (const x of C0) { let v = null; try { v = multiComboLive(x, games); } catch { v = null; } if (v && (v.lost || v.allIn)) continue; const c = v && Number.isFinite(v.pct) ? v.pct : x.c; if (c >= SGP_FLOOR) C.push({ ...x, c }); } // (its legs looked at as their rows are, this draw)
+    if (!C.length) return C0.dup ? '<div class="dim small msg">Combos from here — the likeliest of the legs still open, at their chances now, are the combos below: nothing has moved them past another yet.</div>' : '';
     const card = x => { const two = [...new Set(x.legs.map(l => l.gi).filter((gi, i, a) => a.indexOf(gi) !== i))].map(gi => esc(games[gi].label));
       return `<div class="best sgp e-${confClass(x.c).slice(2)}"><div class="h">${x.size} legs from here<span>· now <b class="${confClass(x.c)}">${x.c}%</b></span><span class="dim">· ${x.games} games</span></div>${x.legs.map((l, i) => multiLegHtml(l, games, i)).join('')}${two.length ? `<div class="why dim">${two.join(', ')}: two legs of one game — counted together, at their joint as read moved by their chances now.</div>` : ''}<div class="sgpb">${mxStarHtml(x.legs, games, 'multiStar', multiSig(x, games), x.legs.length === x.size ? `these ${x.size} legs` : 'its open legs')}</div></div>`; };
     return `<div class="dim small msg">Combos from here — the legs still open, at their chances now (a leg not on yet at its chance as read), the likeliest of 2 and 3 legs across the games:</div>${C.map(card).join('')}`;
@@ -37559,23 +37601,40 @@ Answer with the JSON object described by the response format.`;
   /* — ★ a whole combo, or every open leg of the list — your marks (mine:{sport}:{id}), a note in this browser, drawn inside .nolog — */
   /** A leg that can be marked now: its reading there, its line still open (never one settled or decided now), never a demon line. */
   /** A list game over as the panel holds it — its reading settled at a final or reviewed, the game on screen or the background's last read of it ended: nothing new is marked (mbChip's rule). */
-  const mxOver = g => { const rec = g && g.rec; if (!rec || rec.graded || (rec.settled && rec.settled.final)) return true; if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) return isEnded(cur.game); const a = bglSnap.get(g.key); return !!(a && a.game && isEnded(a.game)); };
-  const mxStarOk = (l, games) => { const g = games[l.gi]; if (!g || !g.rec || isDemonRef(l.ref) || mxOver(g)) return false; return mxLegSt(l, games).v === 'open'; };
+  const mxOver = (g, games = null) => {
+    const rec = g && g.rec; if (!rec || rec.graded || (rec.settled && rec.settled.final)) return true;
+    if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) return isEnded(cur.game);
+    const M = multiLvOn && games && multiLvOn.games === games ? (multiLvOn.ov ||= new Map()) : null; if (M && M.has(g.key)) return M.get(g.key);
+    const a = bglSnap.get(g.key); let v = !!(a && a.game && isEnded(a.game));
+    // (review of 1.68.0 (c): the background's first final read keeps its "final" — bgLive — before the box and the settle; after a reload
+    //  this tab holds no read of it, so its row says Final while its legs looked open: "Combos from here" offered them, and ☆ too)
+    if (!v) { try { const b = bgLiveAll()[g.key]; if (isRec(b) && (b.fin || b.st === 'final') && !(a && a.game && +a.at >= +b.at)) v = true; } catch { /* as read */ } }
+    if (!v) { try { const e = glRead()?.g?.[g.key]; if (e && Array.isArray(e.f)) v = true; } catch { /* as read */ } }
+    if (M) M.set(g.key, v); return v;
+  };
+  const mxStarOk = (l, games) => { const g = games[l.gi]; if (!g || !g.rec || isDemonRef(l.ref) || mxOver(g, games)) return false; return mxLegSt(l, games).v === 'open'; };
+  /** A leg's mark at its own reading and ref (mine:{game}) → the mark | null. */
+  const mxMarkOf = (l, g) => { try { const M = mbLoad(g.key), i = mbIdx(M, g.rec.at, l.ref); return i >= 0 ? M.l[i] : null; } catch { return null; } };
+  /** (review of 1.68.0 (c): the second tap took off marks made by hand on a card) A mark this one tap made — `o` on it —, not counted in your record. */
+  const mxTapMade = (l, g) => { const e = mxMarkOf(l, g); return !!(e && e.o && !e.f); };
   function mxStarHtml(legs, games, act, sig, lab, cls = 'lnk') {
     const L = (legs || []).filter(l => mxStarOk(l, games)); if (!L.length) return '';
     const all = L.every(l => { try { return mxMine(l, games[l.gi]); } catch { return false; } });
-    return `<span class="nolog"><button class="${cls}" data-act="${act}"${sig ? ` data-k="${esc(sig)}"` : ''} aria-pressed="${all}" title="${all ? 'Your bets (★) — tap to take these marks off (one already counted in your record stays)' : 'Mark them as your bets (★) — a note in this browser: each game\'s own strip, its stop point and its trend warning follow them'}">${all ? `★ ${esc(lab)} marked` : `☆ Mark ${esc(lab)}`}</button></span>`;
+    if (all && !L.some(l => mxTapMade(l, games[l.gi]))) return `<span class="nolog"><span class="dim small" title="Each one marked on its own card — its ★ there takes it off">★ ${esc(lab)} — your bets</span></span>`; // (marked by hand, each on its card: nothing here to take off)
+    return `<span class="nolog"><button class="${cls}" data-act="${act}"${sig ? ` data-k="${esc(sig)}"` : ''} aria-pressed="${all}" title="${all ? 'Your bets (★) — tap to take off the marks this button made (one you marked on its card, or one already counted in your record, stays)' : 'Mark them as your bets (★) — a note in this browser: each game\'s own strip, its stop point and its trend warning follow them'}">${all ? `★ ${esc(lab)} marked` : `☆ Mark ${esc(lab)}`}</button></span>`;
   }
   /** One mark as a card's ☆ makes it (mbToggle's), for a list game's own reading: its row, its words, its chance — in play, its chance now
-   *  as the list shows it, the score and the moment. */
+   *  as the list shows it, the score and the moment — and `o` (made by the one tap). Review of 1.68.0 (c): the chance, the score and the
+   *  moment of one game as the panel holds it — the one multiLegLive priced it on (the game on screen, else the background's read of it). */
   function mxStarEntry(g, ref, lv) {
     const rec = g.rec, row = sgpRow(rec, ref); if (!row) return null;
     const [t, isProp] = row; let b = null; try { b = (t.promoted ? row[2].alt_bet : row[2].bet) || betOf(row[2], isProp, !!t.promoted, namesOf(rec), rec.sport) || (!isProp && !t.promoted && row[2].yn_bet) || null; } catch { b = null; }
-    let gm = null; try { const x = multiLiveOf(g); gm = x && x.game; } catch { gm = null; }
+    let gm = null; try { gm = cur.key === g.key ? cur.game || null : (bglSnap.get(g.key) || {}).game || null; } catch { gm = null; }
     const inPlay = !!gm && isLive(gm) && !playedOut(gm), cn = inPlay && lv && Number.isFinite(lv.pct) ? lv.pct : null;
-    return { r: +rec.at, ref, p: isProp ? 1 : 0, a: t.promoted ? 1 : 0, t: mbRowLite(row[2]), x: String(shownText(t, isProp, namesOf(rec))).slice(0, 140), c: Number.isFinite(shownConf(t)) ? shownConf(t) : null, at: Date.now(), lv: rec.live ? 1 : 0, ...(b ? { b: [b.k, b.d, b.l ?? null] } : {}), ...(cn != null ? { cn } : {}), ...(inPlay ? { sc: `${+gm.awayTeamScore || 0}-${+gm.homeTeamScore || 0}`, gm: ladMoment(gm, rec.sport || g.sport) } : {}) };
+    return { r: +rec.at, ref, p: isProp ? 1 : 0, a: t.promoted ? 1 : 0, t: mbRowLite(row[2]), x: String(shownText(t, isProp, namesOf(rec))).slice(0, 140), c: Number.isFinite(shownConf(t)) ? shownConf(t) : null, at: Date.now(), lv: rec.live ? 1 : 0, o: 1, ...(b ? { b: [b.k, b.d, b.l ?? null] } : {}), ...(cn != null ? { cn } : {}), ...(inPlay ? { sc: `${+gm.awayTeamScore || 0}-${+gm.homeTeamScore || 0}`, gm: ladMoment(gm, rec.sport || g.sport) } : {}) };
   }
-  /** The legs marked (every one not yet one of your bets), or — every one already is — their marks taken off (never one counted in your record). → marks changed. */
+  /** The legs marked (every one not yet one of your bets), or — every one already is — the marks this button made taken off (`o`: never one
+   *  you marked on its card, never one counted in your record). → marks changed. */
   function mxStarSet(legs, games) {
     const L = (legs || []).filter(l => mxStarOk(l, games)); if (!L.length) return 0;
     const all = L.every(l => { try { return mxMine(l, games[l.gi]); } catch { return false; } });
@@ -37585,7 +37644,7 @@ Answer with the JSON object described by the response format.`;
       const g = games[LL[0].gi], rec = g.rec; mbMemo = { key: '', at: 0, v: null }; const M = mbLoad(key); let ch = false;
       for (const l of LL) {
         const i = mbIdx(M, rec.at, l.ref);
-        if (all) { if (i >= 0 && !M.l[i].f) { M.l.splice(i, 1); ch = true; n++; } continue; }
+        if (all) { if (i >= 0 && M.l[i].o && !M.l[i].f) { M.l.splice(i, 1); ch = true; n++; } continue; }
         if (i >= 0 || mxMine(l, g)) continue;
         let lv = null; try { lv = multiLegLive(l, games); } catch { lv = null; }
         const e = mxStarEntry(g, l.ref, lv); if (!e) continue; M.l.push(e); M.rs[+rec.at] ||= mbLite(rec); ch = true; n++;
@@ -37628,6 +37687,11 @@ Answer with the JSON object described by the response format.`;
   function mxFlipEnd(g, W, nw) {
     if (!W || W.kind !== 'flip' || !nw || nw.st !== 'final' || !Array.isArray(nw.sc) || !g || !g.rec || /^(golf|ufc)$/.test(g.rec.sport || g.sport) || (g.rec.graded && g.rec.graded.void)) return '';
     const a = +nw.sc[0], h = +nw.sc[1]; if (!Number.isFinite(a) || !Number.isFinite(h)) return '';
+    // (review of 1.68.0 (c): a tennis match one side retired from ends with sets that may favour the side that retired) a one-on-one match
+    //  by its sets only as multiLegLive marks its legs: a match played out (endedEarly, where its set scores are held), else two sets won
+    if (INDIVIDUAL.has(g.sport)) { if (a === h) return ''; let gm = null;
+      try { if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) gm = cur.game; else { const x = bglSnap.get(g.key); gm = (x && x.game) || null; if (!gm) { const S = realGameStore(); gm = S ? S(g.sport, +g.id) || null : null; } } if (!gm || !gm.additionalInfo?.awayScoreInfo) gm = multiFinalGame(g, g.rec) || gm; } catch { gm = null; }
+      if (gm && gm.additionalInfo?.awayScoreInfo ? endedEarly(gm) : Math.max(a, h) < 2) return ''; }
     let ok = null; if (W.draw) ok = a === h; else { const sd = sideIn(String(W.lean || ''), namesOf(g.rec)); if (!sd) return ''; ok = sd === 'a' ? a > h : h > a; }
     return ` · lean ${ok ? '<span class="res win">✓</span>' : '<span class="res loss">✗</span>'}`;
   }
@@ -37726,6 +37790,7 @@ Answer with the JSON object described by the response format.`;
     // (1.65.0 f: the night's order — in play first, the least time left on top, then due and to come by their start, the finished folded under "N results": multiOrder)
     let ord = null; try { ord = multiOrder(games); } catch { ord = { on: games.map((g, gi) => ({ g, gi })), done: [] }; }
     let board = false; try { board = mxBoardOn(s, games, ord); } catch { board = false; } // (1.68.0 (c): the night board — one line a game)
+    let shownU = []; try { shownU = mxLegsOf(multiTop(singles), combos, games); } catch { shownU = []; } // (1.68.0 (c) review: the legs the list shows — its best picks' and its combos' —, the one set its rows, its dots, Legs in danger and the tally count)
     const resOpen = view.multiRes && view.multiRes.id === view.multi ? !!view.multiRes.open : !ord.on.length; // (folded while a game is on or to come; your tap holds — for its own list: review, a list made in the picker opened with the last one's)
     const agoT = []; // (1.67.0 (b) review: the live rows' read times — mxAgoSeen)
     const eachRows = [...ord.on, ...(resOpen ? ord.done : [])].map(({ g, gi, nw: nw0, lv: lv0 }) => {
@@ -37737,7 +37802,7 @@ Answer with the JSON object described by the response format.`;
       let otT = ''; if (nw && nw.st === 'live' && g.rec && lv0) { try { const o = multiOnTrack(g, g.rec, lv0); if (o && Array.isArray(nw.sc) && o.sc[0] === nw.sc[0] && o.sc[1] === nw.sc[1]) otT = o.so ? ' · a shoot-out decides it' : o.sd ? ' · sudden death: the next goal wins' : ` · on track for ${ppTxt(o.a, g.sport)}-${ppTxt(o.h, g.sport)}`; } catch { otT = ''; } } // (1.65.0 f: where it is heading — the row's own score only)
       const when = nw && nw.st === 'live' ? `<b>LIVE</b> · ${scTxt(nw.sc)}${nw.clk ? ` · ${esc(nw.clk)}` : ''}${otT}${ago}` : nw && nw.st === 'final' ? `<b>Final</b> · ${scTxt(nw.sc)}${mxSoTxt(g, nw)}` : nw && nw.st === 'due' ? `due · ${esc(multiWhen(+g.start))}` : nw && nw.st === 'started' ? `<b>LIVE</b> · started ${esc(multiWhen(+g.start))} · its score not read yet` : g.start ? esc(multiWhen(+g.start)) : ''; // (1.67.0 (b), G8: its reading is right there — its score isn't)
       let wd = null; try { wd = g.rec ? multiWinDone(g.rec, W, nw) : null; } catch { wd = null; }
-      if (board) return mxBoardRowHtml(s, g, gi, when, singles, games, warm, view.mlRow === `${s.id}|${g.key}`, cutG.has(gi), !!(nw && nw.st === 'final')); // (1.68.0 (c): the night board's line)
+      if (board) return mxBoardRowHtml(s, g, gi, when, shownU, games, warm, view.mlRow === `${s.id}|${g.key}`, cutG.has(gi), nw); // (1.68.0 (c): the night board's line)
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${nw && (nw.st === 'live' || nw.st === 'final') ? 'read ' : ''}${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
       let wnow = ''; if (g.rec && nw && nw.st === 'live' && !wd) { try { wnow = mxWinNowHtml(g, gi, W, games); } catch { wnow = ''; } } // (1.67.0 (b), G12: the winner row's chance now — a coin flip says which side the game favours now)
       const what = g.rec ? `${stateMark(wd)}${W && W.kind === 'row' ? `${esc(ky(W.txt, g.rec))} <span class="${confClass(W.c)}">${gradeHtml(W.c)}</span>` : W && W.kind === 'flip' ? `<span class="dim">coin flip · leans ${W.draw ? 'a draw' : esc(ky(W.lean, g.rec))}${mxFlipEnd(g, W, nw)}</span>` : w ? `${esc(ky(w.team, g.rec))} <span class="${confClass(+w.win_probability)}">${gradeHtml(+w.win_probability)}</span>` : ''}${wnow}${score}`
@@ -37750,12 +37815,12 @@ Answer with the JSON object described by the response format.`;
       let nop = ''; if (g.rec && kind !== 'team') { try { const pl = [...multiLegs(g.rec, gi, T, 'main', 'props'), ...multiLegs(g.rec, gi, T, 'alt', 'props')];
         if (!pl.length) { const P0 = (p && p.player_props) || [], atB = P0.some(t => Math.max(+t.confidence || 0, t.alt_line ? +t.alt_confidence || 0 : 0) >= T);
           nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at ${mxBarName(T)} (${T}%) in its reading` : `Its props at ${mxBarName(T)} are no legs here — lines that rarely miss, or players the late news took out`} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
-      let lgH = ''; if (!warm) { try { lgH = mxLgHtml(s, g, gi, singles, games, !!(nw && nw.st === 'final')); } catch { lgH = ''; } } // (1.68.0 (c): the game's legs — "4 legs · 2 ✓ · 1 open 88% · 1 ✗", a tap unfolds them)
+      let lgH = ''; if (!warm) { try { lgH = mxLgHtml(s, g, gi, shownU, games, !!(nw && nw.st === 'final')); } catch { lgH = ''; } } // (1.68.0 (c): the game's legs — "4 legs · 2 ✓ · 1 open 88% · 1 ✗", a tap unfolds them)
       const rOpen = view.mlRow === `${s.id}|${g.key}`, cutH = cutG.has(gi) ? ' <span class="dim small">· left out of the combos</span>' : ''; // (1.67.0 (b): the row's own actions behind ⋯)
       return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}${cutH}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>` : ''))(flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')))}${nws}${nop}${lgH}${rOpen ? mxRowHtml(g, s, cutG.has(gi)) : ''}</div>`; // (1.65.0 h: a game not read yet — the free look's line)
     });
     mxAgoSeen = { id: s.id, t: agoT };
-    const resH = ord.done.length ? `<div class="sec"><button class="lnk" data-act="multiRes" aria-expanded="${resOpen}">${resOpen ? '▾' : '▸'} ${ord.done.length} result${ord.done.length === 1 ? '' : 's'}</button> <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the games over, ✓ / ✗ by each one's winner row</span></div>` : ''; // (1.65.0 f)
+    const resH = ord.done.length ? `<div class="sec"><button class="lnk" data-act="multiRes" aria-expanded="${resOpen}">${resOpen ? '▾' : '▸'} ${ord.done.length} result${ord.done.length === 1 ? '' : 's'}</button> <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the games over, ${board ? 'their legs ✓ / ✗' : '✓ / ✗ by each one\'s winner row'}</span></div>` : ''; // (1.65.0 f; 1.68.0 (c) review: the night board's lines show their legs, not the winner row)
     const each = eachRows.slice(0, ord.on.length).join('') + resH + eachRows.slice(ord.on.length).join('');
     const kinds = `<div class="fc" style="margin:2px 0 8px">${[['team', 'Team picks'], ['props', 'Props'], ['both', 'Both']].map(([k, w]) => `<button class="${kind === k ? 'on' : ''}" data-act="multiKind" data-k="${k}" aria-pressed="${kind === k}">${w}</button>`).join('')}</div>`; // (1.63.2: "props dominate Best picks" — the list shows what you choose, team picks first)
     const topOf = multiTop; // (1.67.0 (a): shared with "Your lists")
@@ -37782,7 +37847,7 @@ Answer with the JSON object described by the response format.`;
     const rec = recOf(combos);
     let tally = ''; if (!warm) { try { const t0 = multiTally(top, combos, games); tally = multiTallyHtml(t0, { kind, over: !ord.on.length }); multiSumKeep(s, games, top, combos, t0, T); } catch { tally = ''; } } // (1.67.0 m1: its kind named, "Final" once the list is over; none while the combos are worked out — G7) // (1.65.0 f: the night so far, at the top; 1.67.0 (a): kept on the list once its games are all settled)
     let strips = ''; try { strips = (warm ? '' : mxNextHtml(ord, games, legsU)) + mxNewsHtml(games, kind) + mxSpendHtml(games, pr, Date.now(), s); if (!warm) mxAlerts(s, games, legsU, combos); } catch { /* the list as before */ } // (1.67.0 m1, G7: the alerts at the whole draw — its combos known; the review of the merge: "On now / Next" too — its legs counted with the combos', so a warm draw's would change a second later) // (1.67.0 (b): under the games — what's on and next, the late news in one strip, what it spent and when the rest is read; the desktop alerts)
-    let dzH = '', hereH = ''; if (!warm) { try { dzH = mxDangerHtml(games, legsU, ord, T); } catch { dzH = ''; } try { hereH = mxHereHtml(s, games, singles, cutG, T, ord); } catch { hereH = ''; } } // (1.68.0 (c): legs in danger on top; combos from here beside "These combos so far")
+    let dzH = '', hereH = ''; if (!warm) { try { dzH = mxDangerHtml(games, legsU, ord, T); } catch { dzH = ''; } if (!(board && !mxFoldOn(s))) { try { hereH = mxHereHtml(s, games, singles, cutG, T, ord, shownC); } catch { hereH = ''; } } } // (1.68.0 (c): legs in danger on top; combos from here beside "These combos so far" — none of the combos drawn, and none worked out while the night board's fold hides it)
     let ivOn = true; try { ivOn = mxIntroOn(s, board); } catch { ivOn = true; } const foldShut = board && !mxFoldOn(s); // (1.68.0 (c): the night board's intro and its best picks and combos, folded)
     // (1.67.0 (a)) the list's name — yours, else its day and sports —, back to "Your lists", Rename and Pin
     const nameH = view.mren && view.mren.id === s.id

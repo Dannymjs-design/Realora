@@ -21,10 +21,10 @@ const deep = x => JSON.parse(JSON.stringify(x));
 const T = 60, HR = 3600e3, MIN = 60000;
 const has = (S, n) => { try { return S && !S.err && S[n] !== undefined; } catch { return false; } };
 const tryV = (f, d = null) => { try { return f(); } catch (e) { return d === 'err' ? String(e && e.stack || e) : d; } };
-const NEW = ['mxDangerHtml', 'mxDzOf', 'mxDragHtml', 'mxDangerAlerts', 'mxLgHtml', 'mxLgTxt', 'mxHereOf', 'mxHereHtml', 'mxHpMemo', 'mxBoardOn', 'mxStarSet', 'mxStarHtml', 'mxFlipEnd', 'mxSoTxt', 'MX_IV_MS', 'MX_BOARD_N'];
+const NEW = ['mxStarOk', 'mxHcMemo', 'mxHpTodo', 'mxStarEntry', 'mxDangerHtml', 'mxDzOf', 'mxDragHtml', 'mxDangerAlerts', 'mxLgHtml', 'mxLgTxt', 'mxHereOf', 'mxHereHtml', 'mxHpMemo', 'mxBoardOn', 'mxStarSet', 'mxStarHtml', 'mxFlipEnd', 'mxSoTxt', 'MX_IV_MS', 'MX_BOARD_N'];
 const NAMES = ['cur', 'view', 'settings', 'BGQ', 'multiHtml', 'multiBuilt', 'multiGames', 'multiPut', 'multiGet', 'multiLegs', 'multiTop', 'multiCardHtml', 'multiLegHtml', 'onClick', 'multiLegLive',
   'multiComboLive', 'fracLeftRaw', 'goalCurve', 'bglSnap', 'multiSims', 'multiSim', 'multiSimKey', 'sgpCombo', 'sgpBuild', 'sgpLines', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'liveOf', 'mxMine',
-  'mxLegsOf', 'mbKeyOf', ...NEW.map(n => `~${n}`)];
+  'mxLegsOf', 'mbKeyOf', 'mbToggle', 'mbLoad', 'multiCutOf', 'multiSig', 'multiOrder', ...NEW.map(n => `~${n}`)];
 const L0 = (store = {}, opts = {}) => { // (a name the copy doesn't have is left out — the base loads, and fails the checks that need it)
   let names = NAMES.slice();
   for (let i = 0; i < 40; i++) { try { const S = load(names, store, { file: FILE, ...opts }), bad = names.filter(n => /^~/.test(n) && (() => { try { void S[n.slice(1)]; return false; } catch { return true; } })()); if (!bad.length) return S; names = names.filter(n => !bad.includes(n)); continue; } catch (e) { const m = /ReferenceError: (\w+) is not defined/.exec(String(e && e.stack || e)); if (!m) return { err: String(e) }; names = names.filter(n => n.replace(/^~/, '') !== m[1]); } }
@@ -104,10 +104,10 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
   {
     const st = storeOf(), S = L0(st, { fetch: fetchNo }); mkList(S, 'mG', night3()); night(S);
     Object.assign(S.view, { open: true, multi: 'mG' });
-    const s = S.multiGet('mG'), games = tryV(() => S.multiGames(s), []), nL = tryV(() => S.multiBuilt(s, games, T).singles.filter(l => l.gi === 0).length, 0);
+    const s = S.multiGet('mG'), games = tryV(() => S.multiGames(s), []), shownOf = (gs, gi) => tryV(() => { const B = S.multiBuilt(s, gs, T); return S.mxLegsOf(S.multiTop(B.singles), B.combos, gs).filter(l => l.gi === gi); }, []), nL = shownOf(games, 0).length; // (review: the legs the list shows — its best picks' and its combos' —, as Legs in danger and the tally count them)
     const h = tryV(() => S.multiHtml(), ''), t = strip(h);
     const sm = (t.match(/BOS @ DAL NBA · LIVE[^]*?▸ (\d+ legs · [^▸]*?)(?= FUL @ TOT| BOS @ TOR)/) || [])[1] || '';
-    check(`§2 under each read row its legs at the list's bar, how they stand — "▸ ${nL} legs · ${nL} open 97 · 68 · 66% … ⚠" (open: their chance now)`, nL > 0 && new RegExp(`^${nL} legs · ${nL} open \\d+ · \\d+ · \\d+% …`).test(sm) && /⚠/.test(sm), sm);
+    check(`§2 under each read row its legs in the list's best picks and combos, how they stand — "▸ ${nL} legs · ${nL} open 97 · 63 · 2% ⚠" (open: their chance now)`, nL > 0 && new RegExp(`^${nL} legs · ${nL} open \\d+( · \\d+)*%( …)? ⚠`).test(sm), sm);
     check('…a button that unfolds them (multiLg, the game\'s key), folded at first', /data-act="multiLg" data-k="nba:7" aria-expanded="false"/.test(h));
     click(S, 'multiLg', { k: 'nba:7' });
     const h2 = tryV(() => S.multiHtml(), ''), rows = (h2.match(/<div class="mxlg">([^]*?)<\/div><\/div><\/div><\/div>/) || [''])[0];
@@ -117,11 +117,11 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     click(S, 'multiLg', { k: 'nba:7' });
     check('…tapped again: folded', !/class="mxlg"/.test(tryV(() => S.multiHtml(), '')));
     // a settled game: its legs ✓ / ✗
-    const legs = S.multiLegs(st['pred:nhl:101'], 1, T);
-    st['pred:nhl:101'].settled = { at: Date.now(), final: { away: 1, home: 3 }, picks: legs.map((l, i) => ({ ref: l.ref, done: i === 0 ? 'won' : 'lost' })) };
+    const legs = S.multiLegs(st['pred:nhl:101'], 1, T), sh1 = shownOf(games, 1), won1 = sh1.length ? sh1[0].ref : '';
+    st['pred:nhl:101'].settled = { at: Date.now(), final: { away: 1, home: 3 }, picks: legs.map(l => ({ ref: l.ref, done: l.ref === won1 ? 'won' : 'lost' })) };
     S.bglSnap.delete('nhl:101'); S.view.multiRes = { id: 'mG', open: true }; // (a finished game's row folds under "▸ 1 result" while the others are on)
     const t4 = strip(tryV(() => S.multiHtml(), '')), s4 = (t4.match(/▸ (\d+ legs · 1 ✓ · \d+ ✗)/) || [])[1] || '';
-    check(`…a game over: "▸ ${legs.length} legs · 1 ✓ · ${legs.length - 1} ✗"`, s4 === `${legs.length} legs · 1 ✓ · ${legs.length - 1} ✗`, s4 || t4.slice(0, 300));
+    check(`…a game over: "▸ ${sh1.length} legs · 1 ✓ · ${sh1.length - 1} ✗"`, sh1.length >= 2 && s4 === `${sh1.length} legs · 1 ✓ · ${sh1.length - 1} ✗`, s4 || t4.slice(0, 300));
   }
 
   // ── §3 Combos from here ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -164,8 +164,9 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     mkList(S, 'mB', games); st.bgLive = { [games[0].key]: { st: 'live', at: Date.now(), sc: [50, 48], pn: '3rd' }, [games[1].key]: { st: 'final', at: Date.now(), sc: [2, 3], pn: 'Final', fin: true } };
     Object.assign(S.view, { open: true, multi: 'mB' });
     const h = tryV(() => S.multiHtml(), ''), t = strip(h);
-    check('§4 a list of 9 games once one has begun is the night board: one line a game — its name, where it is, its legs as dots (a tap unfolds them)', /data-act="multiBoard" data-k="1" aria-pressed="true"/.test(h) && /BOS @ DAL 0<\/button><\/b><span class="dim">NBA · <b>LIVE<\/b> · BOS 50-48 DAL/.test(h.replace(/<button class="lnk" data-act="multiGo"[^>]*>/g, '<button>')) && (h.match(/data-act="multiLg"/g) || []).length >= 8 && !/coin flip · leans/.test(t), t.slice(0, 500));
-    const dots = (h.match(/data-act="multiLg" data-k="nba:900"[^>]*>([^]*?)<\/button>/) || [])[1] || '';
+    check('§4 a list of 9 games once one has begun is the night board: one line a game — its name, where it is, its legs as dots (a tap unfolds them)', /data-act="multiBoard" data-k="1" aria-pressed="true"/.test(h) && /BOS @ DAL 0<\/button><\/b><span class="dim">NBA · <b>LIVE<\/b> · BOS 50-48 DAL/.test(h.replace(/<button class="lnk" data-act="multiGo"[^>]*>/g, '<button>')) && (h.match(/data-act="multiLg"/g) || []).length >= 4 && !/coin flip · leans/.test(t), t.slice(0, 500));
+    check('…a game none of whose legs the list shows says so: "no leg in the list\'s picks or combos"', /BOS @ DAL 3 NBA · LIVE · started [^·]+ · its score not read yet no leg in the list's picks or combos/.test(t), (t.match(/BOS @ DAL 3 NBA[^]{0,120}/) || [''])[0]);
+    const dots = (h.match(/data-act="multiLg" data-k="soccer:902"[^>]*>([^]*?)<\/button>/) || [])[1] || '';
     check('…its legs as dots: "68 · 66 · 64 …" — each open leg\'s chance in its grade\'s colour', /^<span class="g-[a-f]">\d+<\/span>( <span class="dim">·<\/span> <span class="g-[a-f]">\d+<\/span>)+/.test(dots), strip(dots));
     check('…the intro shown on its first view, and that view kept on the list (iv)', /Each game is read in full/.test(t) && +(S.multiGet('mB') || {}).iv > 0, (S.multiGet('mB') || {}).iv);
     check('…the best picks and the combos behind one fold, folded: "▸ Best picks and combos · N best picks, N combos" — none of them drawn', /▸ Best picks and combos · \d+ best picks?, \d+ combos?/.test(t) && !/Best team picks across the games/.test(t) && !/Combos across the games/.test(t), (t.match(/Best picks and combos[^]{0,60}/) || [''])[0]);
@@ -242,6 +243,110 @@ const night3 = (extra = {}) => [gOf('nba', NOW - HR), gOf('nhl', NOW - HR), gOf(
     check('§7 an NHL final the shoot-out decided says so on its row: "Final · BOS 4-3 TOR (shoot-out)"', /^BOS @ TOR NHL · Final · BOS 4-3 TOR \(shoot-out\)/.test(so), so);
     check('…from the background\'s period name kept ("Final/SO") when that is all the panel holds', /BOS 4-3 TOR \(shoot-out\)/.test(pn), pn);
     check('…one decided in overtime, or a play-off\'s second overtime: no', /BOS 4-3 TOR/.test(ot) && !/shoot-out/.test(ot) && /BOS 4-3 TOR/.test(po) && !/shoot-out/.test(po), [ot, po]);
+  }
+
+  // ── its review (each check fails on a2f9fe6, the build reviewed) ────────────────────────────────────────────────────────────────────
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const legset = (games, x) => x.legs.map(l => `${games[l.gi].key}/${l.ref}/${l.alt ? 1 : 0}`).sort().join(',');
+  // R1 the one-tap take-off took the marks made by hand on a card
+  {
+    const st = storeOf(), S = L0(st, { fetch: fetchNo }); mkList(S, 'mR1', night3()); night(S); Object.assign(S.view, { open: true, multi: 'mR1' });
+    const h = tryV(() => S.multiHtml(), ''), btn = h.match(/data-act="multiStar" data-k="([^"]+)"[^>]*>☆ Mark these (\d) legs/) || [];
+    const sig = String(btn[1] || '').replace(/&#39;/g, "'"), parts = sig.split(',').filter(Boolean).map(p => [p.slice(0, p.lastIndexOf('/')), p.slice(p.lastIndexOf('/') + 1)]), nba = parts.find(([k]) => k === 'nba:7'), other = parts.find(([k]) => k !== 'nba:7');
+    const hand = nba ? tryV(() => S.mbToggle(st['pred:nba:7'].at, nba[1]), false) : false;
+    click(S, 'multiStar', { k: sig });
+    const tapped = other ? ((st[`mine:${other[0]}`] || {}).l || []).find(e => e.ref === other[1]) : null, handE = nba ? ((st['mine:nba:7'] || {}).l || []).find(e => e.ref === nba[1]) : null;
+    check('R1 a mark the one tap makes is tagged as its own (o: 1); the one made by hand on its card is not', hand && !!tapped && tapped.o === 1 && !!handE && !handE.o, { hand, tapped: tapped && tapped.o, handE: handE && handE.o });
+    await sleep(1600); // (the marks' 1.5 s memory)
+    click(S, 'multiStar', { k: sig });
+    const after = Object.keys(st).filter(k => /^mine:/.test(k)).flatMap(k => (st[k].l || []).map(e => `${k.slice(5)}/${e.ref}`));
+    check('R1 …tapped again: the tap\'s own mark taken off, the one made by hand on the card kept', nba && other && after.includes(`nba:7/${nba[1]}`) && !after.includes(`${other[0]}/${other[1]}`), after);
+    // every open leg: the same rule
+    await sleep(1600); click(S, 'multiStarAll'); await sleep(1600); click(S, 'multiStarAll');
+    const after2 = Object.keys(st).filter(k => /^mine:/.test(k)).flatMap(k => (st[k].l || []).map(e => `${k.slice(5)}/${e.ref}`));
+    check('R1 …"Mark every open leg" twice: every mark it made taken off, the one made by hand kept', nba && after2.length === 1 && after2[0] === `nba:7/${nba[1]}`, after2);
+    // a combo whose legs are all marked by hand: nothing for the button to take off — said, no button
+    await sleep(1600); click(S, 'multiStar', { k: sig }); const M = other ? st[`mine:${other[0]}`] : null; if (M && M.l) for (const e of M.l) delete e.o; await sleep(1600);
+    const h3 = tryV(() => S.multiHtml(), ''), card = (h3.match(new RegExp(`★ these 2 legs[^<]*`)) || [''])[0];
+    check('R1 …a combo all of whose legs you marked by hand: "★ these 2 legs — your bets", no button to take them off here', /★ these 2 legs — your bets/.test(card) && !new RegExp(`data-act="multiStar" data-k="${sig.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, '&#39;')}"`).test(h3), card);
+  }
+  // R2 a game over held only by the background's summary (no read of it in this tab — after a reload): no "from here", no ☆
+  {
+    const st = storeOf({ st: { bgLive: { 'nhl:101': { st: 'final', at: Date.now(), sc: [1, 3], fin: true } } } }), S = L0(st, { fetch: fetchNo }); mkList(S, 'mR2', [gOf('nba', NOW - HR), gOf('nhl', NOW - 3 * HR), gOf('soccer', NOW + 3 * HR)]); night(S, { nhl: false });
+    Object.assign(S.view, { open: true, multi: 'mR2', multiRes: { id: 'mR2', open: true } });
+    const t = strip(tryV(() => S.multiHtml(), '')), s = S.multiGet('mR2'), games = S.multiGames(s), B = S.multiBuilt(s, games, T);
+    const here = has(S, 'mxHereOf') ? tryV(() => S.mxHereOf(s, games, B.singles, S.multiCutOf(s, games), T, { kick: false }), []) : [];
+    check('R2 its row says Final, and "Combos from here" holds none of its legs', /BOS @ TOR NHL · Final · BOS 1-3 TOR/.test(t) && here.length > 0 && here.every(x => x.legs.every(l => games[l.gi].sport !== 'nhl')), here.map(x => x.legs.map(l => games[l.gi].label)));
+    const nhlL = B.singles.filter(l => games[l.gi].sport === 'nhl');
+    check('R2 …no ☆ for its legs (nothing new is marked on a game over)', has(S, 'mxStarOk') && nhlL.length > 0 && nhlL.every(l => !S.mxStarOk(l, games)), nhlL.filter(l => tryV(() => S.mxStarOk(l, games), true)).map(l => l.ref));
+  }
+  // R3 "Combos from here" drew the list's own combos again
+  {
+    const st = storeOf(), S = L0(st, { fetch: fetchNo }); mkList(S, 'mR3', [gOf('nba', NOW - 40 * MIN), gOf('nhl', NOW + HR), gOf('soccer', NOW + 3 * HR)]); Object.assign(S.view, { open: true, multi: 'mR3' });
+    const s = S.multiGet('mR3'), games = S.multiGames(s), B = S.multiBuilt(s, games, T), mine = new Set(B.combos.map(x => legset(games, x)));
+    const here = has(S, 'mxHereOf') ? tryV(() => S.mxHereOf(s, games, B.singles, S.multiCutOf(s, games), T, { kick: false }), null) : null, t = strip(tryV(() => S.multiHtml(), ''));
+    check('R3 a game begun, nothing moved: no "from here" card is one of the list\'s own combos — the line says they are the combos below', Array.isArray(here) && here.every(x => !mine.has(legset(games, x))) && /Combos from here — the likeliest of the legs still open, at their chances now, are the combos below/.test(t) && !/legs from here · now/.test(t), (here || []).map(x => legset(games, x)));
+    const st2 = storeOf(), S2 = L0(st2, { fetch: fetchNo }); mkList(S2, 'mR3b', night3()); night(S2); Object.assign(S2.view, { open: true, multi: 'mR3b' });
+    const s2 = S2.multiGet('mR3b'), g2 = S2.multiGames(s2), B2 = S2.multiBuilt(s2, g2, T), mine2 = new Set(B2.combos.map(x => legset(g2, x)));
+    const here2 = has(S2, 'mxHereOf') ? tryV(() => S2.mxHereOf(s2, g2, B2.singles, S2.multiCutOf(s2, g2), T, { kick: false }), []) : [];
+    check('R3 …in play: the "from here" cards are combos the list doesn\'t draw already', here2.length > 0 && here2.every(x => !mine2.has(legset(g2, x))), here2.map(x => legset(g2, x)));
+  }
+  // R4 the work of a draw: nothing worked out for "from here" while the night board's fold hides it; a game's open legs kept across draws
+  if (FXM) {
+    const timers = [], st = storeOf({ read: [] }), S = L0(st, { fetch: fetchNo, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } }), games = [];
+    for (let i = 0; i < 9; i++) { const sp = ['nba', 'nhl', 'soccer'][i % 3], m = FXM.moment(FXM.FX[sp]()), b = FXM.build(S, m, { at: 1700000300000 + i }); const rec = { ...deep(b.saved), sport: sp, kind: 'pre', bar: T, label: `${b.saved.label} ${i}` }; st[`pred:${sp}:${800 + i}`] = rec; games.push({ key: `${sp}:${800 + i}`, sport: sp, id: 800 + i, label: rec.label, start: NOW - HR }); }
+    mkList(S, 'mR4', games);
+    for (const g of games) { const mm = FXM.moment(FXM.FX[g.sport](), 0.4); S.bglSnap.set(g.key, { at: Date.now(), game: { ...mm.game, id: g.id }, stats: { playerBoxScores: mm.box, gameBoxScore: { periods: mm.per, teamBoxScores: mm.tb }, stats: { injuries: [] } }, statsAt: Date.now() }); }
+    Object.assign(S.cur, { key: 'nfl:1', game: null }); Object.assign(S.view, { open: true, multi: 'mR4' });
+    const runs = () => timers.filter(x => x && x.fn && x.fn.name === 'mxHpRun').length;
+    const t1 = strip(tryV(() => S.multiHtml(), ''));
+    check('R4 the night board, its fold shut: "Combos from here" not worked out — no pair asked for, no turn to draw them', /▸ Best picks and combos/.test(t1) && runs() === 0 && Array.isArray(S.mxHpTodo) && S.mxHpTodo.length === 0, { runs: runs(), todo: (S.mxHpTodo || []).length });
+    click(S, 'multiFold'); const t2 = strip(tryV(() => S.multiHtml(), ''));
+    check('R4 …the fold opened: worked out (off the draw) and drawn', /▾ Best picks and combos/.test(t2) && /Combos from here/.test(t2) && runs() >= 1, runs());
+    const M = S.mxHcMemo, snap = () => (M ? new Map([...M].map(([k, v]) => [k, v.at])) : new Map());
+    const a0 = snap(); tryV(() => S.multiHtml(), ''); const a1 = snap();
+    check(`R4 …a game's open legs looked at once and kept across draws while its read stands (${a0.size} games kept; drawn again: none looked at again)`, a0.size >= 6 && [...a0].every(([k, at]) => a1.get(k) === at), { kept: a0.size });
+    const k0 = games[0].key, a = S.bglSnap.get(k0); S.bglSnap.set(k0, { ...a, at: Date.now() + 1000, statsAt: Date.now() + 1000 }); tryV(() => S.multiHtml(), ''); const a2 = snap();
+    const moved = [...a2].filter(([k, at]) => a1.get(k) !== at).map(([k]) => k.split('|')[1]);
+    check('R4 …a new read of one game: that game\'s legs looked at again, the others\' kept', moved.length === 1 && moved[0] === k0, moved);
+  }
+  // R5 one set of legs on the screen: the row's summary counts the legs the list shows, as Legs in danger, its alert and the tally do
+  {
+    const st = storeOf(), S = L0(st, { fetch: fetchNo }); mkList(S, 'mR5', night3()); night(S); Object.assign(S.view, { open: true, multi: 'mR5' });
+    const t = strip(tryV(() => S.multiHtml(), '')), s = S.multiGet('mR5'), games = S.multiGames(s), B = S.multiBuilt(s, games, T), L = S.mxLegsOf(S.multiTop(B.singles), B.combos, games), mineL = L.filter(l => l.gi === 0);
+    const sm = (t.match(/BOS @ DAL NBA · LIVE[^]*?▸ (\d+) legs · ([^▸]*?)(?= FUL @ TOT| BOS @ TOR)/) || []);
+    const strp = (t.match(/Legs in danger .*?(?= Each game is read in full)/) || [''])[0], warned = mineL.filter(l => { const d = tryV(() => S.mxDzOf(l, games), null); return d && d.fall >= 20; });
+    check(`R5 BOS @ DAL's row counts the ${mineL.length} legs the list shows of it (its best picks', its combos'), not every leg at the bar (${B.singles.filter(l => l.gi === 0).length})`, +sm[1] === mineL.length && mineL.length < B.singles.filter(l => l.gi === 0).length, sm[1]);
+    check('R5 …each leg its ⚠ covers is in Legs in danger', /⚠/.test(sm[2] || '') && warned.length > 0 && warned.every(l => strp.includes(S.multiLegHtml ? strip(l.t.market) : '')), { warned: warned.map(l => l.t.market), strp: strp.slice(0, 200) });
+  }
+  // R6 the night board: a game not read keeps its "Try again"; the results' heading says what the board's lines show
+  if (FXM) {
+    const st = storeOf({ read: [] }), S = L0(st, { fetch: fetchNo }), games = [];
+    for (let i = 0; i < 8; i++) { const sp = ['nba', 'nhl', 'soccer'][i % 3], m = FXM.moment(FXM.FX[sp]()), b = FXM.build(S, m, { at: 1700000400000 + i }); const rec = { ...deep(b.saved), sport: sp, kind: 'pre', bar: T, label: `${b.saved.label} ${i}` }; st[`pred:${sp}:${700 + i}`] = rec; games.push({ key: `${sp}:${700 + i}`, sport: sp, id: 700 + i, label: rec.label, start: NOW - HR }); }
+    games.push({ key: 'nba:799', sport: 'nba', id: 799, label: 'LAL @ NOP', start: NOW - HR }); mkList(S, 'mR6', games);
+    st.bgRead = { 'nba:799': { st: 'failed', why: 'claude', perm: true, n: 2, at: Date.now() } };
+    st.bgLive = { [games[0].key]: { st: 'live', at: Date.now(), sc: [50, 48], pn: '3rd' }, [games[1].key]: { st: 'final', at: Date.now(), sc: [2, 3], pn: 'Final', fin: true } };
+    Object.assign(S.cur, { key: 'nfl:1', game: null }); Object.assign(S.view, { open: true, multi: 'mR6' });
+    const h = tryV(() => S.multiHtml(), ''), t = strip(h);
+    check('R6 the night board: a game whose reading failed keeps "Try again" on its line', /data-act="multiBoard" data-k="1" aria-pressed="true"/.test(h) && /LAL @ NOP NBA · [^]*?not read — the reading failed Try again/.test(t) && /data-act="multiRetry" data-k="nba:799"/.test(h), (t.match(/LAL @ NOP NBA[^]{0,120}/) || [''])[0]);
+    check('R6 …"▸ 1 result · the games over, their legs ✓ / ✗" — the board\'s lines show their legs, not the winner row', /▸ 1 result · the games over, their legs ✓ \/ ✗/.test(t), (t.match(/1 result[^]{0,60}/) || [''])[0]);
+  }
+  // R7 a mark's chance, score and moment from one game — the one its chance was priced on (the background's read, here 30 minutes old)
+  {
+    const st = storeOf(), S = L0(st, { fetch: fetchNo }); mkList(S, 'mR7', night3()); night(S, { nhl: false });
+    S.bglSnap.set('nhl:101', { at: Date.now() - 30 * MIN, game: nhlGame(), stats: null, statsAt: 0 }); Object.assign(S.view, { open: true, multi: 'mR7' });
+    const s = S.multiGet('mR7'), games = S.multiGames(s), leg = S.multiLegs(st['pred:nhl:101'], 1, T).find(l => { const v = S.multiLegLive(l, games); return v && Number.isFinite(v.pct); });
+    const lv = leg ? S.multiLegLive(leg, games) : null, e = leg && has(S, 'mxStarEntry') ? tryV(() => S.mxStarEntry(games[1], leg.ref, lv), null) : null;
+    check('R7 a leg marked by the one tap keeps its chance now, the score and the moment of the read it was priced on', !!e && e.cn === lv.pct && e.sc === '1-3' && !!e.gm, e && { cn: e.cn, sc: e.sc, gm: e.gm, pct: lv && lv.pct });
+  }
+  // the coin flip's lean after a tennis match one side retired from (its sets favour the side that retired)
+  {
+    const S = L0(storeOf(), { fetch: fetchNo }), rec = { sport: 'tennis', at: 5, label: 'Alcaraz vs Sinner', names: { a: ['Alcaraz'], h: ['Sinner'] }, pred: {} }, g = { key: 'tennis:55', id: 55, sport: 'tennis', rec };
+    const tm = (A, H, o = {}) => ({ id: 55, sport: 'tennis', status: 'closed', isClosed: true, awayTeamId: 'a', homeTeamId: 'h', awayTeamScore: A.filter((x, i) => x > H[i]).length, homeTeamScore: H.filter((x, i) => x > A[i]).length, additionalInfo: { bestOf: 3, awayScoreInfo: { setScores: A.map(x => ({ games: x })) }, homeScoreInfo: { setScores: H.map(x => ({ games: x })) }, ...o } });
+    const W = { kind: 'flip', lean: 'Alcaraz', draw: false };
+    Object.assign(S.cur, { key: 'tennis:55', game: tm([6, 2], [3, 1], { winnerQualifier: 'home' }) }); const ret = tryV(() => S.mxFlipEnd(g, W, { st: 'final', sc: [1, 0] }), 'x');
+    Object.assign(S.cur, { key: 'tennis:55', game: tm([6, 6], [3, 4]) }); const full = tryV(() => S.mxFlipEnd(g, W, { st: 'final', sc: [2, 0] }), 'x');
+    check('a tennis match one side retired from: no "lean ✓ / ✗" by its sets; one played out: "lean ✓"', ret === '' && /lean .*✓/.test(full), { ret, full });
   }
 
   // ── what it costs: a 12-game list, every game in play, drawn again (the background's redraw) ──────────────────────────────────────
