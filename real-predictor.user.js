@@ -19633,6 +19633,26 @@ Answer with the JSON object described by the response format.`;
   }
   /** A sighting of the game on screen from Real's live store (on the page, or sent by the listener beside it): kept as Real's clock, and its
    *  score / period / status taken into the panel's game at once (shown without waiting for the next read). */
+  /* 1.66.1 — the break between periods as Real sometimes sends it (DUKE @ UCLA watched on 1.66.0: "period 1, 10:00, 1st" with the 1st
+   * quarter's 20-13 on the board — the panel said "1st quarter · 10:00 · on track for 161.4" and a ★ 1st-half Under at 4%; at LR @ TEX the
+   * same break came as Real's usual "End 1st"). A countdown period in regulation with its clock full and points already scored in it — the
+   * 1st with any score, a box row of that period with points, or this tab's last sighting of it with time run off — is that period's end:
+   * read as the panel's own form of an end (that period, "End 1st", 0:00), so the time left, every live chance and "on track for" never
+   * take the game back to the period's start. Real's answer itself is untouched; only the game the panel holds. */
+  function brkFix(g, sport, was = cur.game, rows = cur.livePeriods) {
+    try {
+      if (!g || typeof g !== 'object' || !sport || countsUp(sport)) return g;
+      const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport], p = +g.period || 0;
+      if (!P || !pm || P === 9 || !(p >= 1 && p <= P) || !isLive(g) || g.timeRemainingMinutes == null) return g;
+      const clk = (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0); if (Math.abs(clk - pm * 60) > 0.5) return g;
+      const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0, r = Array.isArray(rows) ? rows[p - 1] : null;
+      const sameGame = !!was && String(was.id ?? '') === String(g.id ?? '') && g.id != null;
+      const inRow = !!r && r.awayTeamScore != null && (+r.awayTeamScore || 0) + (+r.homeTeamScore || 0) > 0; // (the rows the panel holds are the game on screen's — run() passes none for another game)
+      const ranOff = sameGame && +was.period === p && was.timeRemainingMinutes != null && (+was.timeRemainingMinutes || 0) * 60 + (+was.timeRemainingSeconds || 0) < pm * 60 - 0.5 && a + h >= (+was.awayTeamScore || 0) + (+was.homeTeamScore || 0);
+      if (!((p === 1 && a + h > 0) || inRow || ranOff)) return g;
+      return { ...g, periodName: `End ${ordN(p)}`, timeRemainingMinutes: 0, timeRemainingSeconds: 0, ...(g.clockDecimal != null ? { clockDecimal: 0 } : {}) };
+    } catch { return g; }
+  }
   function storeGame(o, at = Date.now()) {
     if (!o || !cur.game || !cur.watch || !isLive(cur.game)) return;
     if (storeSeen.key !== cur.key) storeSeen = { at: 0, n: 0, last: '', clk: '', key: cur.key }; // (another game: its first look starts afresh)
@@ -19648,7 +19668,7 @@ Answer with the JSON object described by the response format.`;
       if (stopSee(was0, g0, at, 'store', o) && host && document.documentElement.contains(host) && !view.settings) render();
       return;
     }
-    const was = cur.game, g = { ...cur.game, ...o, additionalInfo: { ...(cur.game.additionalInfo || {}), ...(o.additionalInfo || {}) } }; delete g.liveNote; // (liveNote: the sighting's own — stopSee reads it there)
+    const was = cur.game; let g = { ...cur.game, ...o, additionalInfo: { ...(cur.game.additionalInfo || {}), ...(o.additionalInfo || {}) } }; delete g.liveNote; g = brkFix(g, cur.sport, was); // (1.66.1: a break sent as the period's start — brkFix) // (liveNote: the sighting's own — stopSee reads it there)
     // never backwards in time: an earlier period, or Real's clock behind the panel's in the same period, is an old update — a score Real
     // takes back (a review, an overturned goal) is new, and taken
     const lw = periodLeft(was, cur.sport), lg = periodLeft(g, cur.sport);
@@ -20023,7 +20043,7 @@ Answer with the JSON object described by the response format.`;
         if (!cur.watch || cur.watch.id !== watch.id || +g.id !== +watch.id || !cur.game) return;
         const was = cur.game, at = Date.now();
         if (+g.period < +was.period || +cur.gameAt > askC) return; // (1.29 final review, round 5: an answer older than the score on screen — a live check or run() read the game after this was asked — is left: never the score or clock put back, never a take-back)
-        { const pk = pickGame(g); delete pk.liveNote; cur.game = { ...was, ...pk, ...(pk.additionalInfo ? { additionalInfo: { ...(was.additionalInfo || {}), ...pk.additionalInfo } } : null) }; } // (1.58.1: additionalInfo merged — the possession, the down and distance stay; liveNote is the answer's own)
+        { const pk = pickGame(g); delete pk.liveNote; cur.game = brkFix({ ...was, ...pk, ...(pk.additionalInfo ? { additionalInfo: { ...(was.additionalInfo || {}), ...pk.additionalInfo } } : null) }, cur.sport, was); } // (1.58.1: additionalInfo merged — the possession, the down and distance stay; liveNote is the answer's own)
         cur.gameAt = askC; noteObs(cur.game, askC, 'read'); markScore(cur.game, askC); // (dated when it was asked, as the live check's — run()'s newer0 compares with it; round 6: the sighting too, so a render's noteClock — noteObs(cur.game, cur.gameAt) — never notes it again with another date)
         rsRead(was, cur.game); // (1.29 final review, round 4: the read that usually sees a take-back first when no live store is alive)
         const signed = stopSee(was, cur.game, askC, 'read', g); // (1.57; 1.58.1: the notice read from the answer itself — pickGame used to drop it, so this read never heard one)
@@ -27334,7 +27354,11 @@ Answer with the JSON object described by the response format.`;
         if (!sc) return;
         const nb = nums(`${P.q} ${P.sd || ''}`); if (na.length && nb.length && !na.some(x => nb.includes(x))) return; // (another line, another poll: "Sam Merrill · 4.5 threes" is not "… 3.5")
         const o = rpOptOf(t.pick, P, names); if ((P.o || []).length && o < 0) return; // (a pick that names none of its options is not its poll's)
-        cands.push({ i, j, o, sc });
+        // (1.66.1, DUKE @ UCLA watched: "UCLA -6.5 … ◂ pick · UCLA by 2.5" — a pick at another line than the spread poll's own was marked on
+        //  it with no word; now its poll still, its option not marked, and the two lines said — off)
+        const pl = (rpNorm(t.pick).match(/\d+(?:\.\d+)?/g) || []).map(Number), sl = P.sd ? (rpNorm(P.sd).match(/\d+(?:\.\d+)?/g) || []).map(Number) : [];
+        const off = !!(pl.length && sl.length && !pl.some(x => sl.includes(x)));
+        cands.push({ i, j, o, sc, off });
       });
     });
     cands.sort((x, y) => y.sc - x.sc || x.i - y.i || x.j - y.j);
@@ -27343,7 +27367,7 @@ Answer with the JSON object described by the response format.`;
     const lvTwo = i => { const qs = lvOf.get(i); if (!qs) return false; return [...qs].some(q => L.filter(P => P?.lv && rpNorm(P.q) === q).length > 1); };
     for (let k = cands.length - 1; k >= 0; k--) if (L[cands[k].j]?.lv && lvTwo(cands[k].i)) cands.splice(k, 1);
     const usedP = new Set();
-    for (const c of cands) { if (out.has(c.i) || usedP.has(c.j)) continue; out.set(c.i, { j: c.j, o: c.o }); usedP.add(c.j); }
+    for (const c of cands) { if (out.has(c.i) || usedP.has(c.j)) continue; out.set(c.i, { j: c.j, o: c.o, ...(c.off ? { off: true } : {}) }); usedP.add(c.j); }
     return out;
   }
   /** One poll's crowd: each option, its share as a bar, its share and votes — the reading's option marked ◂ — and the total, as read. */
@@ -27362,7 +27386,7 @@ Answer with the JSON object described by the response format.`;
     const P0 = Array.isArray(picks) ? picks : [], m = rpMatch(rp, P0, namesOf(r)), used = new Set([...m.values()].map(x => x.j));
     const when = Number.isFinite(+rp.at) && +rp.at > 0 ? esc(ago(+rp.at)) : ''; // (once for the tab: every poll was read at one moment — an in-game update keeps its first read's polls and their time)
     const tl = (P, o) => `${rpNowHtml(P, o, r)}${rpSpreadNowHtml(P, r)}`; // (1.66.0 a: the crowd's split read again, Real's spread priced now)
-    const mine = P0.map((t, i) => { const x = m.get(i), P = x ? rp.l[x.j] : null; return rowOf(t, i, P ? rpSplitHtml(P, x.o, P.sd && !rpNorm(t?.poll).includes(rpNorm(P.sd)) ? P.sd : '', tl(P, x.o)) : '', !!P?.lv); }).join(''); // (lv: the pick's own words for a poll posted in play may hold Real's line in play — never in the watch log: .nolog)
+    const mine = P0.map((t, i) => { const x = m.get(i), P = x ? rp.l[x.j] : null; return rowOf(t, i, P ? rpSplitHtml(P, x.off ? -1 : x.o, x.off ? `Real's poll is at ${P.sd} — the reading's pick is another line` : P.sd && !rpNorm(t?.poll).includes(rpNorm(P.sd)) ? P.sd : '', tl(P, x.off ? -1 : x.o)) : '', !!P?.lv); }).join(''); // (lv: the pick's own words for a poll posted in play may hold Real's line in play — never in the watch log: .nolog)
     const rest = rp.l.filter((P, j) => P && !used.has(j)).map(P => `<div class="row rp"><div class="pick"><span class="lbl">${P.h ? `<span class="dim">${esc(P.h)}</span>` : ''}<b>${esc(P.q)}</b>${P.sd ? `<span class="dim">· ${esc(P.sd)}</span>` : ''}</span></div>${rpSplitHtml(P, -1, '', tl(P, -1))}</div>`).join('');
     return (mine ? `<div class="dim small msg">The crowd's votes on Real's polls${when ? ` as read ${when}` : ''}</div>${mine}` : `<div class="dim msg">No poll picks in this reading — Real's polls are below, the crowd's votes${when ? ` as read ${when}` : ''}.</div>`) + (rest ? `<div class="sec">${mine ? 'Real\'s other polls' : 'Real\'s polls'}</div>${rest}` : '');
   }
@@ -29596,7 +29620,7 @@ Answer with the JSON object described by the response format.`;
       const askT0 = Date.now();
       const light = await realGetRaw(`/games/${target.id}/sport/${target.sport}/light`, { signal });
       if (my !== runToken) return;
-      const game = light?.game;
+      const game = brkFix(light?.game, target.sport, cur.key === myKey ? cur.game : null, cur.key === myKey ? cur.livePeriods : null); // (1.66.1: brkFix)
       if (!game) throw new Error("Couldn't read this game from Real.");
       const was0 = cur.game, newer0 = +cur.gameAt > askT0;
       cur.game = game; cur.gameAt = Date.now();
@@ -30362,7 +30386,7 @@ Answer with the JSON object described by the response format.`;
       const watch = cur.watch, askedAt = Date.now();
       const light = await realGetRaw(`/games/${watch.id}/sport/${watch.sport}/light`);
       if (!mine()) return;
-      const game = light?.game;
+      const game = brkFix(light?.game, watch.sport); // (1.66.1: brkFix)
       if (game) signedOutAt = 0; // (a read went through: no pause — kept until then, so its "since" doesn't move while Real keeps refusing)
       if (!game || !cur.watch || cur.watch.id !== watch.id || game.id !== cur.watch.id) { render(); return; } // (no answer: the panel says how old its score is)
       const was = cur.game;
@@ -32443,8 +32467,27 @@ Answer with the JSON object described by the response format.`;
   /** A held line's reading and row as they are now: the saved reading if it is still there, else what was kept with the mark. */
   function mbRow(M, e) {
     const live = mbRecOf(e.r), got = live ? sgpRow(live, e.ref) : null;
-    if (got && (!e.t || mbSameRow(got[2], e.t))) return [got[0], !!e.p, live]; // (review of 1.65.0 (c): only the line the mark was taken on — a ref that now finds another row is priced from the mark's own)
-    const rec = M.rs && M.rs[e.r]; return rec && e.t ? [e.a ? { ...e.t, promoted: true } : e.t, !!e.p, rec] : null;
+    if (got && (!e.t || mbSameRow(got[2], e.t))) return mbNewest([got[0], !!e.p, live]); // (review of 1.65.0 (c): only the line the mark was taken on — a ref that now finds another row is priced from the mark's own)
+    const rec = M.rs && M.rs[e.r]; return rec && e.t ? mbNewest([e.a ? { ...e.t, promoted: true } : e.t, !!e.p, rec]) : null;
+  }
+  /* 1.66.1 — your ★ line priced by the newest reading (CLE @ ORL watched on 1.66.0: after the in-game reading at 32-20 the Spread tile's
+   * head was that reading's "on track for CLE +18.0", while "★ you took ORL +6.5 … → 33% now" was still priced by the pre-game reading it
+   * was taken from, where the tile's own numbers put it near 13%; the user, Dec 17 2026, asked whether a ★ line on a tile should be priced
+   * by the newest reading like the tile's other lines: "Price by newest reading"). A mark on a line about the score — a total, a spread, a
+   * winner, a part's — is priced as the tile prices a line (ladSt): a newer reading's own row of the same bet (newerBet, as before), else
+   * the line itself against the newest reading's numbers (gen). One number for one mark wherever it is priced — the tiles, the strip, its
+   * stop point, Wait for the drop's "you took", the alerts (mbRow). Its words, "when you took it" and your record are as they were. A
+   * player's prop and a team's count (corners, cards…) keep their reading — their numbers are the row's own —, as does a line about the
+   * rest of the game (it depends on when it was made: newerBet's rule). x: [row, isProp, reading] → the same, or the line by the newest. */
+  function mbNewest(x) {
+    try {
+      if (!x) return x; const [t, isP, rec] = x, rl = cur.preds ? latestRec(cur.preds) : null;
+      if (isP || !t || !rec || !rl || rl === rec || !(+rl.at > +rec.at) || (rl.sport && rec.sport && rl.sport !== rec.sport)) return x;
+      if (t.counts ? t.counts !== 'score' : isTeamStatMarket(t.market)) return x;
+      const pk = t.promoted ? t.alt_pick : t.pick; if (!pk || /rest[\s-]+of|remaining|from[\s-]+now/i.test(`${t.market} ${pk}`)) return x;
+      if (!t.gen && newerBet(t, false, rec)) return x; // (a newer reading's own row of it — liveOf prices it by that, as before)
+      return [{ market: t.market, pick: pk, team: t.team, counts: t.counts || 'score', confidence: 50, reason: '', gen: 1 }, false, rl];
+    } catch { return x; }
   }
   const mbDone = d => (d === 'won' || d === 'lost' || d === 'push' ? d : null);
   /** The strip on top of a game: your bets on it. */
@@ -32455,7 +32498,7 @@ Answer with the JSON object described by the response format.`;
       const rows = M.l.map(e => {
         const x = mbRow(M, e); let st = null; if (x && on) { try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; } }
         const res = e.res || mbDone(st && st.done), pctNow = !res && st && Number.isFinite(st.p) && isLive(cur.game) ? lcAdj(Math.round(st.p * 100)) : null;
-        return `<div class="mbr${res ? ` ${res}` : ''}"><span class="mbs">★</span><span class="mbt">${esc(e.x)}</span><span class="dim small">${e.c != null ? `${esc(e.c)}% when you took it` : 'taken'}${e.lv ? ' in-game' : ''}</span><span class="sp"></span>${res ? `<span class="${res === 'won' ? 'over' : res === 'lost' ? 'under' : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</span>` : pctNow != null ? `<span class="conf ${confClass(pctNow)}" title="Its chance now, as the Live board prices it">${pctNow}%</span>` : ''}${e.f ? '' : `<button class="mbx" data-act="mbTog" data-r="${esc(e.ref)}" data-at="${esc(e.r)}" title="Take the mark off">×</button>`}</div>${!res && st && st.nums && pctNow != null ? trdWarnHtml(st.nums, e.x, true, pctNow) : ''}${res ? '' : spHtml(e, M, pctNow)}`; }); // (1.66.0 (b): the number running against your line — trdWarnHtml, inside the ★ box) // (1.65.0 (c): the stop point under the row — spHtml)
+        return `<div class="mbr${res ? ` ${res}` : ''}"><span class="mbs">★</span><span class="mbt">${esc(e.x)}</span><span class="dim small">${(e.cn ?? e.c) != null ? `${esc(e.cn ?? e.c)}% when you took it${e.gm ? ` (${esc(e.gm)})` : e.lv ? ' in-game' : ''}` : 'taken'}</span><span class="sp"></span>${res ? `<span class="${res === 'won' ? 'over' : res === 'lost' ? 'under' : 'dim'}">${res === 'won' ? '✓ won' : res === 'lost' ? '✗ lost' : 'push'}</span>` : pctNow != null ? `<span class="conf ${confClass(pctNow)}" title="Its chance now, as the Live board prices it">${pctNow}%</span>` : ''}${e.f ? '' : `<button class="mbx" data-act="mbTog" data-r="${esc(e.ref)}" data-at="${esc(e.r)}" title="Take the mark off">×</button>`}</div>${!res && st && st.nums && pctNow != null ? trdWarnHtml(st.nums, e.x, true, pctNow) : ''}${res ? '' : spHtml(e, M, pctNow)}`; }); // (1.66.0 (b): the number running against your line — trdWarnHtml, inside the ★ box) // (1.65.0 (c): the stop point under the row — spHtml) // (1.66.1, CLE @ ORL watched: a line marked in play said the reading's "74% when you took it" beside the tile's "you took ORL +6.5 at 66%" — its chance as you took it, e.cn, and where the game was)
       return `<div class="mbbox nolog"><div class="mbh"><b>Your bets on this game</b> <span class="dim">(${M.l.length})</span></div>${rows.join('')}</div>`;
     } catch (e) { noteOnce('Your bets could not be drawn', errLine(e)); return ''; }
   }
@@ -32805,8 +32848,8 @@ Answer with the JSON object described by the response format.`;
       const key = cur.key, g = cur.game; if (!key || !g || !cur.sport) return;
       if (isLive(g) && setNow('alerts') === true) { const Ml = mbLoad(key); let ch = false; // (1.58: one of your bets under an even chance — one alert a line)
         for (const e of Ml.l) { if (e.res || e.sl || !(+e.c >= 60)) continue; const x = mbRow(Ml, e); if (!x) continue; let st = null; try { st = liveOf(x[0], x[1], x[2]); } catch { st = null; }
-          if (st && !st.done && Number.isFinite(st.p) && Math.round(st.p * 100) < AL_SLIP) { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is slipping', `${e.x} — ${Math.round(st.p * 100)}% now (${e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); }
-          else if (st && st.done === 'lost') { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is lost', `${e.x} — lost now${st.txt ? ` (${String(st.txt).replace(/^Live:\s*/, '')})` : ''} (${e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); } } // (second review of 1.64.5: a player gone — fouled out, subbed off — settles his line at once, with no slipping in between)
+          if (st && !st.done && Number.isFinite(st.p) && Math.round(st.p * 100) < AL_SLIP) { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is slipping', `${e.x} — ${Math.round(st.p * 100)}% now (${e.cn ?? e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); }
+          else if (st && st.done === 'lost') { e.sl = 1; ch = true; alertSend(`sl|${key}|${e.r}|${e.ref}`, 'one of your bets is lost', `${e.x} — lost now${st.txt ? ` (${String(st.txt).replace(/^Live:\s*/, '')})` : ''} (${e.cn ?? e.c}% when you took it)${Ml.lab ? ` · ${Ml.lab}` : ''}`); } } // (second review of 1.64.5: a player gone — fouled out, subbed off — settles his line at once, with no slipping in between)
         if (ch) mbSave(key, Ml); }
       if (!playedOut(g)) return;
       mbMemo = { key: '', at: 0, v: null }; // (review: fresh from storage — another tab may have settled it this second)
