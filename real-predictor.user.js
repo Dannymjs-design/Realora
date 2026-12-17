@@ -17809,6 +17809,7 @@ Answer with the JSON object described by the response format.`;
     .watch.scalp.done { border: 1px dashed var(--line); background: var(--card); } .watch.scalp.done > .h { color: var(--mute); } .watch.scalp:not(.done) { border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 8%, var(--card)); } .watch.scalp > .h { color: var(--mid); font-size: 12px; letter-spacing: .05em; } .watch.scalp .wrow { color: var(--txt); padding: 6px 0; border-top: 1px solid var(--line2); } .watch.scalp > .h + .wrow { border-top: 0; } .flipa { padding-top: 1px; margin-top: -1px; } .catg.shut > .cat .ch0::after { content: 'tap to show'; } .watch.scalp .wto { color: var(--mid); font-weight: 650; } .wdrop { color: var(--ok); font-weight: 700; }
     .scalpcall, .oscall { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 4px 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 10%, var(--card)); font-size: 12px; color: var(--txt); cursor: pointer; } .scalpcall > b, .oscall > b { color: var(--mid); white-space: nowrap; } .oscall { border-color: var(--gd); background: color-mix(in srgb, var(--gd) 9%, var(--card)); cursor: default; } .oscall > b { color: var(--gd); } .scalpcall .go { margin-left: auto; color: var(--mid); white-space: nowrap; font-weight: 600; }
     .oscall.osnow { flex-direction: column; align-items: flex-start; } .spk2 { vertical-align: middle; color: var(--acc); } .ppw { margin: 3px 0 2px; } .ppc { display: block; width: 100%; max-width: 300px; height: auto; color: var(--acc); } .ppc .ppg { stroke: var(--line); stroke-width: 1; } .ppc .pr { stroke: var(--ok); stroke-width: 1; stroke-dasharray: 3 2; opacity: .85; } .ppc .pr.ps { stroke: var(--mid); } .ppc text { font-size: 8px; fill: var(--dim); font-family: inherit; } .ppc .pt { fill: var(--ok); } .ppc .pt.ps { fill: var(--mid); } .ppc .ph { fill: var(--txt); } .ppc .pd { fill: currentColor; } .ppc .pn { fill: currentColor; stroke: var(--card); stroke-width: 1; } .lhout { color: var(--dim); } .tspk { display: inline-flex; vertical-align: middle; margin-left: 4px; } .scdc { color: var(--mid); } .lynp { font-variant-numeric: tabular-nums; }
+    .ppc .ppf { stroke-dasharray: 1.6 2.2; opacity: .6; } .ppc .pd.pdf { fill: var(--card); stroke: currentColor; stroke-width: 1; }
     .why .wl, .why .al { display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 0 5px; border-radius: 4px; margin-right: 3px; vertical-align: 1px; } .why .wl { color: #9cc4ff; background: rgba(91,157,255,.12); } .why .al { color: #ffb3a8; background: rgba(255,107,94,.12); }
     .why.miss { border-left: 2px solid var(--gf); padding-left: 7px; } .atg { display: inline-block; padding: 0 5px; border-radius: 5px; background: rgba(255,107,107,.12); color: #ffc2bd; font-size: 11px; } /* 1.52: why a prop missed */ .rkh .rkp { font-weight: 700; } .risk .rkt { display: block; } .risk .rkl .rkx { color: var(--mid); } .why .tn.tg { color: #bdf0cc; } .why .tn.ta { color: #ffe0a6; } .why .tn.tr { color: #ffb4ad; } .why .tn b.sk, .why .tn b.sn { color: inherit; } /* 1.52: each clause by what it does for the pick */ .why .sr { color: var(--cal); font-weight: 600; } .why b.sk { color: var(--txt); font-weight: 700; } .why b.sn { color: #ffe08a; font-weight: 600; font-variant-numeric: tabular-nums; } .why .ss { display: block; margin-top: 2px; }
     .rku { margin-top: 5px; padding: 4px 7px; border-radius: 7px; background: rgba(255,145,66,.1); border: 1px solid rgba(255,145,66,.28); color: #ffcfa8; font-size: 11.5px; } .rku b { color: var(--gd); font-weight: 700; } .rku .sr { color: var(--cal); font-weight: 600; } .rku .rkn { color: var(--dim); }
@@ -31395,10 +31396,11 @@ Answer with the JSON object described by the response format.`;
     const ys = refs.map(r => ({ ...r, y: Y(+r.v) })).sort((a, b) => a.y - b.y); for (let i = 1; i < ys.length; i++) ys[i].ty = Math.max(ys[i].y, (ys[i - 1].ty ?? ys[i - 1].y) + 9);
     const rl = ys.map(r => `<line class="pr ${r.cls || ''}" x1="${L}" x2="${W - R}" y1="${r1(r.y)}" y2="${r1(r.y)}"/><text class="pt ${r.cls || ''}" x="${W - R + 3}" y="${r1(Math.min(H - 1, (r.ty ?? r.y) + 3))}">${esc(r.lab)}</text>`).join('');
     const line = P.map(p => `${r1(X(+p[0]))},${r1(Y(+p[1]))}`).join(' ');
+    const pl = P.some(p => p[2]) ? ppFillSvg(P, X, Y) : `<polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`; // (1.69.0 (L1): a stretch worked out from Real's score drawn dashed — ppFillSvg)
     const ihI = vs.indexOf(ih), ilI = vs.lastIndexOf(il), cx = x => Math.max(L + 14, Math.min(W - R - 14, X(x)));
-    const mk = (i, v, up) => `<circle class="pd" cx="${r1(X(xs[i]))}" cy="${r1(Y(v))}" r="2"/><text class="ph" x="${r1(cx(xs[i]))}" y="${r1(up ? Math.max(8, Y(v) - 3.5) : Math.min(H - 1, Y(v) + 9.5))}" text-anchor="middle">${esc(f(v))}</text>`;
+    const mk = (i, v, up) => `<circle class="pd${P[i][2] ? ' pdf' : ''}" cx="${r1(X(xs[i]))}" cy="${r1(Y(v))}" r="2"/><text class="ph" x="${r1(cx(xs[i]))}" y="${r1(up ? Math.max(8, Y(v) - 3.5) : Math.min(H - 1, Y(v) + 9.5))}" text-anchor="middle">${esc(f(v))}</text>`;
     const last = P[P.length - 1], hl = ih - il >= 0.05 ? `${mk(ihI, ih, true)}${mk(ilI, il, false)}` : '';
-    return `<svg class="ppc" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${grid}${rl}<polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>${hl}<circle class="pn" cx="${r1(X(+last[0]))}" cy="${r1(Y(+last[1]))}" r="2.6"/></svg>`;
+    return `<svg class="ppc" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${grid}${rl}${pl}${hl}<circle class="pn" cx="${r1(X(+last[0]))}" cy="${r1(Y(+last[1]))}" r="2.6"/></svg>`;
   }
   /** The path of the game on screen's total ('t') or margin ('m'), the number now added: [[x, v]…] (a margin from side s 'a' / 'h'), or null
    *  under PP_MIN points or PP_SPAN of game time. */
@@ -31409,8 +31411,9 @@ Answer with the JSON object described by the response format.`;
       const sg = kind === 'm' && s === 'h' ? -1 : 1, x = ppX(g, sp, n.secs), v = kind === 'm' ? +n.have + +n.more : Math.max(+n.have, +n.have + +n.more);
       const P = a.map(p => [p[0], sg * p[1]]);
       if (x != null && Number.isFinite(v)) { const now = [x, Math.round(sg * v * 10) / 10]; while (P.length && P[P.length - 1][0] >= x - 1) P.pop(); P.push(now); }
-      if (P.length < PP_MIN || P[P.length - 1][0] - P[0][0] < PP_SPAN) return null;
-      return P;
+      const F = ppFillIn(kind, P, s, g, sp, key); // (1.69.0 (L1): the stretches this browser has no point of, worked out from Real's score — ppFillIn; none: the path as before)
+      if (F.length < PP_MIN || F[F.length - 1][0] - F[0][0] < PP_SPAN) return null;
+      return F;
     } catch { return null; }
   }
   /** The chart and its line for a tile → html or ''. refs: [{ v, lab, cls, star }] (a ★ one puts the whole chart inside .nolog); fmt: a number
@@ -31421,15 +31424,161 @@ Answer with the JSON object described by the response format.`;
       const sp = o.sp || cur.sport, f = o.fmt || (v => (Math.round(v * 10) / 10).toFixed(1)), vs = P.map(p => p[1]);
       const ih = Math.max(...vs), il = Math.min(...vs), hiI = vs.indexOf(ih), loI = vs.lastIndexOf(il), last = P[P.length - 1];
       const svg = ppSvg(P, { refs: o.refs, per: (PERIOD_MIN[sp] || 0) * 60, fmt: f }); if (!svg) return '';
-      const star = (o.refs || []).some(r => r.star), words = ih - il >= 0.05 ? `high ${f(ih)} (${ppWhen(P[hiI][0], sp)}) · low ${f(il)} (${ppWhen(P[loI][0], sp)}) · now ${f(last[1])}` : `steady at ${f(last[1])}`;
-      const tip = `Where the ${o.what || 'total'} has been on track for ${ppSince(P[0][0], sp).replace(/^S/, 's')}, as this browser priced it — the reading's numbers, not a price: its high and its low marked, the line this tile names at your bar${star ? ' and your ★ lines' : ''} drawn across. Display only.`;
-      return `<div class="lw ppw${star ? ' nolog' : ''}" title="${esc(tip)}">${svg}<div class="dim">${esc(ppSince(P[0][0], sp))}: ${esc(words)}</div></div>`;
+      const star = (o.refs || []).some(r => r.star), wk = i => (P[i][2] ? ', worked out' : ''), words = ih - il >= 0.05 ? `high ${f(ih)} (${ppWhen(P[hiI][0], sp)}${wk(hiI)}) · low ${f(il)} (${ppWhen(P[loI][0], sp)}${wk(loI)}) · now ${f(last[1])}` : `steady at ${f(last[1])}`;
+      const tip = `Where the ${o.what || 'total'} has been on track for ${ppSince(P[0][0], sp).replace(/^S/, 's')}, as this browser priced it${ppFillTip(P)} — the reading's numbers, not a price: its high and its low marked, the line this tile names at your bar${star ? ' and your ★ lines' : ''} drawn across. Display only.`;
+      return `<div class="lw ppw${star ? ' nolog' : ''}" title="${esc(tip)}">${svg}<div class="dim">${esc(ppSince(P[0][0], sp))}${esc(ppFillSaid(P, sp))}: ${esc(words)}</div></div>`;
     } catch { return ''; }
   }
   /** Your ★ lines of the game's total (tk: its bet's key) as the chart's lines across. */
   function ppStarsTot(tk) { try { const M = mbLoad(); return M.l.filter(e => Array.isArray(e.b) && e.b[0] === tk && Number.isFinite(+e.b[2]) && !e.res).slice(-2).map(e => ({ v: +e.b[2], lab: `★ ${e.b[1] === 'under' ? 'U' : 'O'} ${+e.b[2]}`, cls: 'ps', star: 1 })); } catch { return []; } }
   /** …of a spread of the whole game, in side s's margin ('a' / 'h'): "S +3.5" covers past −3.5. */
   function ppStarsMar(tk, s, nm) { try { const M = mbLoad(); return M.l.filter(e => Array.isArray(e.b) && e.b[0] === tk && Number.isFinite(+e.b[2]) && e.b[2] != null && !e.res).slice(-2).map(e => { const own = e.b[1] === s, v = own ? -+e.b[2] : +e.b[2]; const S2 = e.b[1] === 'h' ? tkOf(nm, 'h') : tkOf(nm, 'a'); return { v, lab: `★ ${S2} ${+e.b[2] > 0 ? '+' : '−'}${Math.abs(+e.b[2])}`, cls: 'ps', star: 1 }; }); } catch { return []; } }
+  /* 1.69.0 (L1) — the path chart from the start of the game (the user, Dec 17 2026, of 1.69.0 (i)'s chart: "For the path chart id also
+   * like to see projections starting from the game and would go based off how the game has been going so i can see a semi full high low
+   * if i was late to the game"). The chart's own points (`pjpath`) are what this browser priced while it followed the game; a game opened
+   * in the 2nd half had only the 2nd half's path, and its high and low were that part's. The stretches with no point of this browser's —
+   * before it began following, the tab away, a reload — are now worked out from what the panel already holds: Real's minute-by-minute
+   * score of the game (liveFr's frames — basketball's differential, hockey's and football's momentum —; soccer's scorers' minutes, only
+   * while they hold every goal of the score), a moment a frame, PP_FILL_STEP of game time apart at least, each priced as the tile's head
+   * would have said it then: the game at that moment (spGameAt: its clock and Real's score then) and the tracker's own total and margin
+   * (trackPick on the far lines, as trdGameNums prices them), by the newest reading of the game made before that moment (its own moment
+   * in the game: a pre-game reading from the tip, an in-game one — a slot's or an earlier copy kept in it — from its own; none before the
+   * first reading — the script's own model between readings never stands in for one). The reading's own numbers only: never Real's
+   * notices, the chat, Kalshi, the outside clocks, the kneel or the ball (noNote / nhlQuiet / noEn / noCs), never Real's box now
+   * (boxNow, no box, no team box). This browser's own points win: a worked-out one within PP_FILL_NEAR of one is left out. Drawn dashed
+   * and lighter (.ppf), a high or a low from it hollow, and said: "Since the tip (worked out from Real's score until Q3 12:00): high
+   * 234.3 (Q1 6:00, worked out) · …". Not stored: pjpath stays the observed path; the worked-out points are tab memory (ppFillMem: per
+   * game, the candidates by Real's frames and the readings, each moment's price by its reading, moment and score), priced off the draw
+   * a slice at a time (ppFillRun: SLICE_MS, never inside a draw — a moment not priced yet is left out of the chart, which is drawn again
+   * once the asks are priced — flDraw). Display only: no request, no price, no chance or grade reads it; nothing of it to Claude, the review, the
+   * learners, Edge or the problem log; with a ★ line the chart stays inside .nolog, as before. Every sport the chart draws (ppX: the
+   * clocked team sports). */
+  const PP_FILL_STEP = 60, PP_FILL_NEAR = 60, PP_FILL_GAMES = 8, PP_FILL_MAX = 600;
+  const ppFillMem = new Map(); // game key → { sig, cands: [{ E, a, h, x, rec, pk }], pts: Map(pk → [x, total, away's margin] | null) }
+  let ppFillQ = [], ppFillT = 0, ppFillNew = '';
+  const ppFillAsked = new Set();
+  /** The readings of the game on screen the back-fill may price by, each with its moment in seconds of regulation played (a pre-game
+   *  reading -1; an overtime's none) → [{ r, X, at }] by moment, then time. */
+  function ppFillRecs(sp) {
+    const P = REG_PERIODS[sp], M = PERIOD_MIN[sp]; if (!P || !M || !cur.preds) return [];
+    const RS = P * M * 60, out = [], seen = new Set();
+    for (const r0 of Object.values(cur.preds)) for (const r of r0 ? [r0, ...(Array.isArray(r0.earlier) ? r0.earlier : [])] : []) {
+      if (!r || !r.pred || (r.sport && r.sport !== sp) || seen.has(+r.at || 0)) continue;
+      const pp = r.pred.projected_points; if (!pp || !Number.isFinite(+pp.away + +pp.home)) continue;
+      let X = -1;
+      if (r.live) { if (+r.live.pnum > P) continue; const f = +(r.fracRaw ?? r.frac); if (!Number.isFinite(f)) continue; X = Math.round((1 - Math.max(0, Math.min(1, f))) * RS); }
+      seen.add(+r.at || 0); out.push({ r: r.sport ? r : { ...r, sport: sp }, X, at: +r.at || 0 });
+    }
+    return out.sort((p, q) => p.X - q.X || p.at - q.at);
+  }
+  /** The moments Real's own score tells, before now: [[minutes of regulation played, away, home]…], PP_FILL_STEP apart at least. */
+  function ppFillMoments(g, sp, L) {
+    const P = REG_PERIODS[sp], M = PERIOD_MIN[sp]; if (!P || !M || !L) return [];
+    const RM = P * M, out = []; let last = -Infinity;
+    const push = (E, a, h) => { if (!(E >= 0) || E > RM - 0.5 || E - last < PP_FILL_STEP / 60 - 1e-9 || !Number.isFinite(a) || !Number.isFinite(h)) return; last = E; out.push([E, a, h]); };
+    if (Array.isArray(L.fr) && L.fr.length) { for (const f of L.fr) if (f.x >= 0 && f.x < 1) push(Math.round(f.x * RM * 60) / 60, +f.a || 0, +f.h || 0); return out; }
+    const gm = L.gm; if (sp !== 'soccer' || !gm || !Array.isArray(gm.a) || !Array.isArray(gm.h)) return [];
+    if (gm.a.length !== (+g.awayTeamScore || 0) || gm.h.length !== (+g.homeTeamScore || 0) || ![...gm.a, ...gm.h].every(Number.isFinite)) return []; // (every goal of the score, each with its minute — else Real's list is short of one)
+    const by = (ms, E) => ms.filter(m => m <= E || (E === M && m < M + 1)).length; // (a 1st half's added-time goal — 45'+2 — is in by the half's end)
+    for (let E = 0; E < RM; E++) push(E, by(gm.a, E), by(gm.h, E));
+    return out;
+  }
+  /** The moments to work out for the game on screen, each with its reading (memoised by Real's frames and the readings) → [cand] or null. */
+  function ppFillCands(g, sp, key) {
+    const L = liveFr.get(String(g.id)); if (!L) return null;
+    const R = ppFillRecs(sp); if (!R.length) return null;
+    const F = Array.isArray(L.fr) ? L.fr : [], lf = F.length ? F[F.length - 1] : null;
+    const sig = [sp, F.length, lf ? `${lf.x}:${lf.a}-${lf.h}` : '', L.gm ? `${L.gm.a.length}:${L.gm.h.length}:${[...L.gm.a, ...L.gm.h].join(',')}` : '', g.awayTeamScore, g.homeTeamScore, R.map(q => `${q.at}@${q.X}`).join(',')].join('|');
+    let M = ppFillMem.get(key);
+    if (M && M.sig === sig) return M.cands;
+    if (!M) { M = { sig: '', cands: [], pts: new Map() }; ppFillMem.set(key, M); while (ppFillMem.size > PP_FILL_GAMES) ppFillMem.delete(ppFillMem.keys().next().value); }
+    const RM = REG_PERIODS[sp] * PERIOD_MIN[sp], cands = [];
+    for (const [E, a, h] of ppFillMoments(g, sp, L)) {
+      let gx = null, fl = NaN; try { gx = spGameAt(g, sp, E, a, h); fl = fracLeftRaw(gx, sp); } catch { gx = null; }
+      if (!gx || !Number.isFinite(fl)) continue;
+      const x = ppX(gx, sp, Math.round(fl * RM * 60)); if (x == null) continue;
+      let q = null; for (const z of R) if (z.X <= x + 0.5) q = z; // (the newest reading made before this moment)
+      if (q) cands.push({ E, a, h, x, rec: q.r, pk: `${q.at}|${E}|${a}-${h}` });
+    }
+    M.sig = sig; M.cands = cands; return cands;
+  }
+  /** A moment's total and the away side's margin as the tile's head would have said them then → [x, total, margin | null] or null. */
+  function ppFillPrice(c, g, sp) {
+    const rec = c.rec, pp = rec?.pred?.projected_points, T0 = +pp?.away + +pp?.home; if (!g || !Number.isFinite(T0)) return null;
+    const gx = spGameAt(g, sp, c.E, c.a, c.h), far = Math.floor(2 * Math.max(T0, c.a + c.h) + 20) + 0.5, nm = namesOf(rec), A = nm ? tkOf(nm, 'a') : null;
+    const run = t => { const tb = cur.liveTeamBox; cur.liveTeamBox = null; try { return nhlQuiet(() => trackPick(t, false, rec, gx, null, { boxNow: true, noNote: true, noEn: true, noCs: true })); } catch { return null; } finally { cur.liveTeamBox = tb; } };
+    const st = run({ market: 'Total', pick: `Under ${far}`, team: 'game', counts: 'score', confidence: 50, reason: '' });
+    if (!st || st.done || !st.nums || !Number.isFinite(+st.nums.have) || !Number.isFinite(+st.nums.more)) return null;
+    let mar = null;
+    if (A) { const sm = run({ market: 'Spread', pick: `${A} +${far}`, team: A, counts: 'score', confidence: 50, reason: '' }); if (sm && !sm.done && sm.nums && sm.nums.kind === 'margin' && Number.isFinite(+sm.nums.have + +sm.nums.more)) mar = Math.round((+sm.nums.have + +sm.nums.more) * 10) / 10; }
+    return [c.x, Math.round(Math.max(+st.nums.have, +st.nums.have + +st.nums.more) * 10) / 10, mar];
+  }
+  /** The path P (this browser's points and the number now, in game-time order) with the stretches it has no point of worked out from
+   *  Real's score: those points [x, v, 1]. P itself when there is nothing to add (no frames, no reading before, another game); a moment
+   *  not priced yet is asked for (ppFillRun) and left out until it is, the chart drawn again then. */
+  function ppFillIn(kind, P, s, g, sp, key) {
+    try {
+      if (!Array.isArray(P) || !P.length || !g || g.id == null || key !== cur.key || !cur.game || String(cur.game.id) !== String(g.id) || !cur.preds) return P;
+      const C = ppFillCands(g, sp, key); if (!C || !C.length) return P;
+      const M = ppFillMem.get(key), sg = kind === 'm' && s === 'h' ? -1 : 1, xN = P[P.length - 1][0], add = [];
+      let j = 0, want = 0;
+      for (const c of C) {
+        if (c.x >= xN - PP_FILL_NEAR) break;
+        while (j < P.length && P[j][0] <= c.x - PP_FILL_NEAR) j++; // (P in game-time order: the first point not far before this moment)
+        if (j < P.length && Math.abs(P[j][0] - c.x) < PP_FILL_NEAR) continue; // (this browser's own point there wins)
+        const v = M.pts.get(c.pk);
+        if (v === undefined) { want++; if (!ppFillAsked.has(`${key}|${c.pk}`)) { ppFillAsked.add(`${key}|${c.pk}`); ppFillQ.push({ gk: key, c }); } continue; }
+        const y = v && (kind === 'm' ? v[2] : v[1]); if (y == null || !Number.isFinite(y)) continue;
+        add.push([c.x, Math.round(sg * y * 10) / 10, 1]);
+      }
+      if (want) ppFillKick(); // (the moments not priced yet left out meanwhile: the chart as last worked out — nothing at the first look)
+      return add.length ? [...P, ...add].sort((p, q) => p[0] - q[0]) : P;
+    } catch { return P; }
+  }
+  /** A slice of the asks: each moment priced, until `ms` is used (Infinity: all — the tests). → whether anything was priced. */
+  function ppFillStep(ms = SLICE_MS) {
+    let did = false; const t0 = Date.now();
+    while (ppFillQ.length && Date.now() - t0 < ms) {
+      const q = ppFillQ.shift(); ppFillAsked.delete(`${q.gk}|${q.c.pk}`);
+      const M = ppFillMem.get(q.gk); if (q.gk !== cur.key || !M || M.pts.has(q.c.pk)) continue;
+      let v = null; try { v = ppFillPrice(q.c, cur.game, cur.sport); } catch { v = null; }
+      M.pts.set(q.c.pk, v); did = true; ppFillNew = q.gk; // (a moment it can't price is kept as none: never asked again at every draw)
+      while (M.pts.size > PP_FILL_MAX) M.pts.delete(M.pts.keys().next().value);
+    }
+    return did;
+  }
+  function ppFillKick() { if (!ppFillT && ppFillQ.length) { try { ppFillT = setTimeout(ppFillRun, 40) || 0; } catch { ppFillT = 0; } } }
+  function ppFillRun() {
+    ppFillT = 0;
+    try {
+      if (document.hidden || !cur.game || !isLive(cur.game)) { ppFillQ = []; ppFillAsked.clear(); return; } // (asked again at the next draw)
+      ppFillStep(SLICE_MS);
+    } catch { /* display only */ } finally {
+      if (ppFillQ.length) ppFillKick(); else if (ppFillNew) { const k = ppFillNew; ppFillNew = ''; if (k === cur.key) flDraw(k); } // (drawn again with what was worked out — the game on screen only)
+    }
+  }
+  /** (tests, and anything that wants it at once) Every moment asked for priced now. */
+  function ppFillWhole() { ppFillStep(Infinity); ppFillNew = ''; }
+  /** The path drawn with its worked-out stretches dashed (P's third field): one polyline a stretch of one kind. */
+  function ppFillSvg(P, X, Y) {
+    const r1 = v => v.toFixed(1), pt = p => `${r1(X(+p[0]))},${r1(Y(+p[1]))}`, fillAt = i => !!(P[i][2] || P[i + 1][2]), out = [];
+    for (let i = 0; i < P.length - 1;) {
+      const f = fillAt(i); let j = i + 1; while (j < P.length - 1 && fillAt(j) === f) j++;
+      out.push(`<polyline${f ? ' class="ppf"' : ''} points="${P.slice(i, j + 1).map(pt).join(' ')}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>`);
+      i = j;
+    }
+    return out.join('');
+  }
+  /** The worked-out stretches in words, after the chart's "Since …": " (worked out from Real's score until Q3 12:00)", "… from Q3 10:00 to
+   *  Q3 7:40", "until now"; '' with none. */
+  function ppFillSaid(P, sp) {
+    if (!Array.isArray(P) || !P.some(p => p[2])) return '';
+    const runs = []; for (let i = 0; i < P.length;) { if (!P[i][2]) { i++; continue; } let j = i; while (j + 1 < P.length && P[j + 1][2]) j++; runs.push([i, j]); i = j + 1; }
+    const at = k => (k >= P.length - 1 ? 'now' : ppWhen(P[k][0], sp)), one = ([i, j]) => (i === 0 ? `until ${at(j + 1)}` : `from ${ppWhen(P[i - 1][0], sp)} to ${at(j + 1)}`);
+    const more = runs.length - 2;
+    return ` (worked out from Real's score ${runs.slice(0, 2).map(one).join(', and ')}${more > 0 ? `, and ${more} more gap${more === 1 ? '' : 's'}` : ''})`;
+  }
+  const ppFillTip = P => (Array.isArray(P) && P.some(p => p[2]) ? '; the dashed stretch is worked out from Real\'s own score at each minute, priced as the tile would have said it then by the newest reading made before that moment (none before the first reading), not what this browser saw' : '');
 
   /* 1.69.0 (j) — the line a tile names at your bar held steady (the user, Dec 17 2026, DSU @ WIS: "And lines under it still goes up and
    * down. It went from under 150. To under 148 just back and forth making the user debating on what to choose. I don't like that"). The
