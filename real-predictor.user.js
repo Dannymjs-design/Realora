@@ -39784,10 +39784,11 @@ Answer with the JSON object described by the response format.`;
     if (!rec || !W || !fin || fin.st !== 'final' || !Array.isArray(fin.sc)) return null;
     if (rec.graded && rec.graded.void) return 'void';
     const sp = rec.sport, names = namesOf(rec), [a, h] = fin.sc; if (sp === 'golf' || sp === 'ufc') return null;
-    if (W.kind === 'winner') { const d = multiLegDone(rec, 'W'); if (d) return d; const wt = String(W.txt || ''), sd = sideIn(wt, names); return sd ? ((sd === 'a' ? a - h : h - a) > 0 ? 'won' : 'lost') : /^(the )?(draw|tie)$/i.test(wt.trim()) ? (a === h ? 'won' : 'lost') : null; }
+    if (W.kind === 'winner') { const d = multiLegDone(rec, 'W'); if (d) return d; if (fin.early) return null; const wt = String(W.txt || ''), sd = sideIn(wt, names); return sd ? ((sd === 'a' ? a - h : h - a) > 0 ? 'won' : 'lost') : /^(the )?(draw|tie)$/i.test(wt.trim()) ? (a === h ? 'won' : 'lost') : null; }
     if (W.kind !== 'row' || !W.t) return null;
     const tp = rec.pred?.team_picks || [], i = tp.findIndex(x => x === W.t || (x && x.market === W.t.market && x.pick === W.t.pick));
     if (i >= 0) { const d = multiLegDone(rec, `T${i + 1}${W.t.promoted ? 'A' : ''}`); if (d) return d; }
+    if (fin.early) return null; // (review of 1.68.0 (c): a one-on-one match that ended early — its sets don't say who won; the review's mark above, or none)
     let wn = null; try { wn = winNeed(W.t, names, sp); } catch { wn = null; } if (!wn || !Number.isFinite(wn.need) || !wn.d) return null;
     const words = `${W.t.market || ''} ${(W.t.promoted ? W.t.alt_pick : W.t.pick) || ''}`.toLowerCase();
     // (review of 1.63.6: "Spread · D. Blanch -3.5", won 6-1 6-0, was marked lost by the sets — a tennis spread or handicap with no unit in its
@@ -40608,15 +40609,21 @@ Answer with the JSON object described by the response format.`;
     return false;
   }
   /* — a coin flip's lean at the final, an NHL shoot-out — */
+  /** (review of 1.68.0 (c)) A one-on-one final the list may mark by its sets — as multiLegLive marks its legs: played out (endedEarly,
+   *  where the match's set scores are held — the game on screen, the background's last read, Real's store, the final kept), else two sets
+   *  won at least. A match one player retired from ends with sets that may favour him. */
+  function mxOneOk(g, a, h) {
+    let gm = null;
+    try { if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) gm = cur.game; else { const x = bglSnap.get(g.key); gm = (x && x.game) || null; if (!gm) { const S = realGameStore(); gm = S ? S(g.sport, +g.id) || null : null; } } if (!gm || !gm.additionalInfo?.awayScoreInfo) gm = multiFinalGame(g, g.rec) || gm; } catch { gm = null; }
+    return gm && gm.additionalInfo?.awayScoreInfo ? !endedEarly(gm) : Math.max(a, h) >= 2;
+  }
   /** " · lean ✓" / " · lean ✗": a coin flip's lean (its winner, or a draw) against the final. */
   function mxFlipEnd(g, W, nw) {
     if (!W || W.kind !== 'flip' || !nw || nw.st !== 'final' || !Array.isArray(nw.sc) || !g || !g.rec || /^(golf|ufc)$/.test(g.rec.sport || g.sport) || (g.rec.graded && g.rec.graded.void)) return '';
     const a = +nw.sc[0], h = +nw.sc[1]; if (!Number.isFinite(a) || !Number.isFinite(h)) return '';
     // (review of 1.68.0 (c): a tennis match one side retired from ends with sets that may favour the side that retired) a one-on-one match
     //  by its sets only as multiLegLive marks its legs: a match played out (endedEarly, where its set scores are held), else two sets won
-    if (INDIVIDUAL.has(g.sport)) { if (a === h) return ''; let gm = null;
-      try { if (cur.key === g.key && cur.game && String(cur.game.id) === String(g.id)) gm = cur.game; else { const x = bglSnap.get(g.key); gm = (x && x.game) || null; if (!gm) { const S = realGameStore(); gm = S ? S(g.sport, +g.id) || null : null; } } if (!gm || !gm.additionalInfo?.awayScoreInfo) gm = multiFinalGame(g, g.rec) || gm; } catch { gm = null; }
-      if (gm && gm.additionalInfo?.awayScoreInfo ? endedEarly(gm) : Math.max(a, h) < 2) return ''; }
+    if (INDIVIDUAL.has(g.sport) && (a === h || !mxOneOk(g, a, h))) return '';
     let ok = null; if (W.draw) ok = a === h; else { const sd = sideIn(String(W.lean || ''), namesOf(g.rec)); if (!sd) return ''; ok = sd === 'a' ? a > h : h > a; }
     return ` · lean ${ok ? '<span class="res win">✓</span>' : '<span class="res loss">✗</span>'}`;
   }
@@ -40726,7 +40733,7 @@ Answer with the JSON object described by the response format.`;
       const scTxt = x => `${esc(A || '')} ${x[0]}-${x[1]} ${esc(H || '')}`.trim(), agoM = nw && nw.ago > MX_AGO ? Math.round(nw.ago / 60000) : 0, ago = agoM ? ` <span class="dim">(read ${esc(agoM >= 60 ? bgTime(Date.now() - nw.ago) : `${Math.max(1, agoM)} min ago`)})</span>` : ''; // (1.67.0 (b), G6: its age once past 90 s — a 3-minute-old score looked live)
       let otT = ''; if (nw && nw.st === 'live' && g.rec && lv0) { try { const o = multiOnTrack(g, g.rec, lv0); if (o && Array.isArray(nw.sc) && o.sc[0] === nw.sc[0] && o.sc[1] === nw.sc[1]) otT = o.so ? ' · a shoot-out decides it' : o.sd ? ' · sudden death: the next goal wins' : ` · on track for ${ppTxt(o.a, g.sport)}-${ppTxt(o.h, g.sport)}`; } catch { otT = ''; } } // (1.65.0 f: where it is heading — the row's own score only)
       const when = nw && nw.st === 'live' ? `<b>LIVE</b> · ${scTxt(nw.sc)}${nw.clk ? ` · ${esc(nw.clk)}` : ''}${otT}${ago}` : nw && nw.st === 'final' ? `<b>Final</b> · ${scTxt(nw.sc)}${mxSoTxt(g, nw)}` : nw && nw.st === 'due' ? `due · ${esc(multiWhen(+g.start))}` : nw && nw.st === 'started' ? `<b>LIVE</b> · started ${esc(multiWhen(+g.start))} · its score not read yet` : g.start ? esc(multiWhen(+g.start)) : ''; // (1.67.0 (b), G8: its reading is right there — its score isn't)
-      let wd = null; try { wd = g.rec ? multiWinDone(g.rec, W, nw) : null; } catch { wd = null; }
+      let wd = null; try { const early = !!g.rec && INDIVIDUAL.has(g.sport) && !!nw && nw.st === 'final' && Array.isArray(nw.sc) && !mxOneOk(g, +nw.sc[0], +nw.sc[1]); wd = g.rec ? multiWinDone(g.rec, W, early ? { ...nw, early: 1 } : nw) : null; } catch { wd = null; } // (review of 1.68.0 (c): a retired match's winner row by the review's own mark only, never its sets)
       if (board) return mxBoardRowHtml(s, g, gi, when, shownU, games, warm, view.mlRow === `${s.id}|${g.key}`, cutG.has(gi), nw); // (1.68.0 (c): the night board's line)
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${nw && (nw.st === 'live' || nw.st === 'final') ? 'read ' : ''}${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
       let wnow = ''; if (g.rec && nw && nw.st === 'live' && !wd) { try { wnow = mxWinNowHtml(g, gi, W, games); } catch { wnow = ''; } } // (1.67.0 (b), G12: the winner row's chance now — a coin flip says which side the game favours now)
