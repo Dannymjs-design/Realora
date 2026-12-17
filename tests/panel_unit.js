@@ -38,8 +38,9 @@ const mss = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x 
 const numsOf = r => { const m = numsRe.exec(trkOf(r)); if (!m) return null;
   const n = { have: m[1], need: m[2], s: +m[3], h: +m[4], m: +m[5], k: m[6], w: m[7], t: m[8], clock: m[9], proj: m[10], band: m[11] }, v = n.h + n.m;
   n.ok = [n.s, n.h, n.m].every(Number.isFinite) && n.clock === mss(n.s) // the clock says the seconds it runs from, the projection is what it has + what's still expected
-    && n.proj === (n.k === 'margin' ? `${n.w ? `${n.w} ` : ''}${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}` : v.toFixed(1)) // (1.63.5: one decimal)
-    && (n.k === 'margin' ? new RegExp(`^${n.w} (0|[+−]\\d+)( to (0|[+−]\\d+))?$`).test(n.band) : /^\d+(–\d+)?$/.test(n.band)); // (a range of whole numbers — a margin's by its side)
+    // (1.69.0 (k): a side's margin in words as Results writes it — "ATA by 2.1", "level", a range "ATA by 4 to level" — the user's "Yes go with the recommendation"; it was "LEC −2.1", "LEC −4 to 0")
+    && n.proj === (n.k === 'margin' ? (n.w ? (+Math.abs(v).toFixed(1) === 0 ? 'level' : `${v > 0 ? n.w : { LEC: 'ATA', ATA: 'LEC' }[n.w]} by ${Math.abs(v).toFixed(1)}`) : `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`) : v.toFixed(1)) // (1.63.5: one decimal)
+    && (n.k === 'margin' ? /^(level|(ATA|LEC) by \d+)( to (level|((ATA|LEC) by )?\d+))?$/.test(n.band) : /^\d+(–\d+)?$/.test(n.band)); // (a range of whole numbers — a margin's in words)
   return n; };
 const numbers = r => !!numsOf(r)?.ok;
 const liveLine = r => wordsOnly(r) || numbers(r); // how it's going: in numbers where the tracker counts, in words where it doesn't — never a %
@@ -67,7 +68,7 @@ check('…the two unders\' lines are in numbers (1.23): what they have and what 
 { // a margin: the picked side's, and where it's projected to finish
   const hm = show(reading([T('Asian Handicap', 'LEC +1.5', 70, 'LEC')]), live(2, 0, 6)), rm = cardOf(hm, 'Asian Handicap', 'LEC +1.5'), nm = numsOf(rm), stm = S.liveOf({ ...T('Asian Handicap', 'LEC +1.5', 70, 'LEC') }, false, S.cur.data);
   check('a handicap\'s line in numbers: the picked side\'s margin and what it may lose by, 84:00 left, its projected margin (what it has + what\'s expected, signed, by that side) — no %',
-    numbers(rm) && nm.k === 'margin' && nm.w === 'LEC' && nm.h === -2 && nm.have === 'LEC down 2' && nm.need === 'can lose by up to 1' && nm.clock === '84:00' && /^LEC −\d+\.\d$/.test(nm.proj) && !!stm?.nums && Math.abs(nm.m - stm.nums.more) < 1e-9 && graded(rm, 70) && noLivePct(hm),
+    numbers(rm) && nm.k === 'margin' && nm.w === 'LEC' && nm.h === -2 && nm.have === 'LEC down 2' && nm.need === 'can lose by up to 1' && nm.clock === '84:00' && /^ATA by \d+\.\d$/.test(nm.proj) /* (1.69.0 (k): a side's margin in words as Results writes it — LEC −2.1 is "ATA by 2.1"; the user's "Yes go with the recommendation") */ && !!stm?.nums && Math.abs(nm.m - stm.nums.more) < 1e-9 && graded(rm, 70) && noLivePct(hm),
     text(trkOf(rm)).trim()); }
 const nine = reading([...Array(9)].map((_, i) => T(`Goals market ${'ABCDEFGHI'[i]}`, `Under ${2.5 + (i % 2)}`, 80 - i)));
 const h9 = show(nine, live(2, 0, 6)), c9 = cards(h9), slip9 = S.slippedOf(nine.pred, nine).length;

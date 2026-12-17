@@ -17,7 +17,7 @@ const part = (name, fn) => { console.log(`\n── ${name}`); try { return fn();
 const L0 = (names, store = {}, opts = {}) => { try { return load(names, store, { file: FILE, ...opts }); } catch (e) { return null; } };
 const txt = h => String(h || '').replace(/<div/g, '\n<div').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim();
 const flat = h => txt(h).replace(/\n/g, ' ').replace(/\s+/g, ' ').trim();
-const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:[A-Z]{2,4} )?[+−]?\d+(?:\.\d)?\b/.test(String(s)); // (1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
+const OT1 = s => (String(s).match(/on track for/g) || []).length === 1 && / left · on track for (?:level\b|(?:[A-Z]{2,4} by )?\d+(?:\.\d)?\b)/.test(String(s)); // (1.69.0 (k): a margin in words as Results writes it — "BOS by 8.3", "level" — the user's "Yes go with the recommendation"; it was "BOS +8.3"; 1.63.10, the user: "can the live projection be inputed next to the time left?" — once, right after the time left; never a high / low / avg)
 /** A tile's HTML from a panel's HTML, by its key — whole, nested divs and all. */
 const tileOf = (h, k) => { const s = String(h), i = s.indexOf(`<div class="k">${k}</div>`); if (i < 0) return ''; const st = s.lastIndexOf('<div class="tile', i); let d = 0, j = st; const re = /<\/?div\b/g; re.lastIndex = st; let m; while ((m = re.exec(s))) { d += m[0] === '<div' ? 1 : -1; if (!d) { j = m.index + 6; break; } } return s.slice(st, j); };
 /** The lines a tile lists: [{ line, pct, note, safe }]. */
@@ -90,7 +90,7 @@ part('NBA, SAS 78-84 BOS with 6:12 left in the 3rd: the total by the point, the 
   const su = tr.find(r => r.safe && /^Under/.test(r.line)), L = su ? +su.line.split(' ')[1] : NaN;
   const bd = X.numsBand ? X.numsBand(X.liveOf({ market: 'Total', pick: 'Under 400.5', team: 'game', counts: 'score', confidence: 50, reason: '' }, false, rec)) : null, lower = su ? own(X, rec, 'Total', `Under ${L - 1}`) : null;
   check('…the 85% Under is the first: one point lower is under 85% or inside the likely range — and it clears the range itself', !!su && su.pct >= 85 && (lower < 85 || (bd && L - 1 <= bd[1])) && (!bd || L > bd[1]) && su.pct === own(X, rec, 'Total', su.line), [su, lower, bd]);
-  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left · on track for BOS \+\d/.test(flat(Sp)) /* (1.63.10: the head's own side's margin — BOS the home side) */, flat(Sp));
+  check('the Spread tile: the side of the tile\'s own pick (BOS), "BOS up 6", lines with chances now', /BOS up 6/.test(flat(Sp)) && sr.length >= 2 && sr.every(r => /^BOS [+−]\d+\.5$/.test(r.line)) && OT1(flat(Sp)) && /BOS up 6 · \d+:\d\d left · on track for BOS by \d/.test(flat(Sp)) /* (1.69.0 (k): in words) */ /* (1.63.10: the head's own side's margin — BOS the home side) */, flat(Sp));
   const ss = sr.find(r => r.safe), v = ss ? +ss.line.replace('BOS ', '').replace('−', '-') : NaN;
   const stingier = ss ? own(X, rec, 'Spread', `BOS ${v - 1 > 0 ? '+' : '-'}${Math.abs(v - 1)}`, 'BOS') : null;
   check('…the first line at your bar (60%) marked "← the first line at your 60% bar now": a point stingier is under it', !!ss && ss.pct >= 60 && /← the first line at your 60% bar now/.test(ss.note) && stingier != null && stingier < 60 && ss.pct === own(X, rec, 'Spread', `BOS ${v > 0 ? '+' : '-'}${Math.abs(v)}`, 'BOS'), [ss, stingier]);
@@ -148,7 +148,7 @@ part('Pre-game and at the final the tiles are as they were; the cards\' "on trac
   const c = flat(X.liveNumsHtml({ have: 3, more: 0.334, secs: 1500, ticks: true, kind: 'count', haveTxt: '3 so far', needTxt: 'needs 3 more', bk: 'k1', tot: 3600 }));
   check('a card: "on track for 3.3" — one decimal, never "3.334"', /on track for 3\.3\b/.test(c) && !/3\.334/.test(c), c);
   const m = flat(X.liveNumsHtml({ have: 2, more: 1.6667, secs: 1500, ticks: true, kind: 'margin', who: 'NYR', haveTxt: 'NYR up 2', needTxt: 'must win by 2+', bk: 'k2', tot: 3600 }));
-  check('…a margin too: "NYR +3.7"', /on track for NYR \+3\.7\b/.test(m), m);
+  check('…a margin too: "NYR by 3.7" (1.69.0 (k): in words as Results writes it — the user\'s "Yes go with the recommendation"; it was "NYR +3.7")', /on track for NYR by 3\.7\b/.test(m), m);
 });
 
 // ============================================================ the Live view's tiles (the panel as drawn)

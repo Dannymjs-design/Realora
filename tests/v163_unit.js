@@ -71,15 +71,17 @@ part('[4] the live projection\'s high, low and average', () => {
   const h = X.pjOf(N(0, 0));
   check('[4] three looks: high 230, low 210, average 220', !!h && h.hi === 230 && h.lo === 210 && Math.abs(h.avg - 220) < 1e-9 && h.n === 3, h);
   check('[4] …said as "high 230.0 · low 210.0 · avg 220.0"', X.pjTxt(N(100, 120)) === 'high 230.0 · low 210.0 · avg 220.0', X.pjTxt(N(100, 120)));
-  const html = strip(X.liveNumsHtml(N(104, 106, { line: 215.5, dir: 'over' })));
-  check('[4] beside the card\'s "on track for"', /on track for 210\.0 · high 230\.0 · low 210\.0 · avg 220\.0/.test(html), html);
+  const raw = String(X.liveNumsHtml(N(104, 106, { line: 215.5, dir: 'over' }))), html = strip(raw);
+  // (1.69.0 (k): the high / low / avg leave the card's text for the hover of its "on track for" number, in the same words — the user's "Yes go with the recommendation"; it was " · high 230.0 · low 210.0 · avg 220.0" after the number)
+  check('[4] in the hover of the card\'s "on track for" (never in its text)', /on track for 210\.0/.test(html) && !/high 230/.test(html) && /<b class="lp[^"]*" title="[^"]*high 230\.0 · low 210\.0 · avg 220\.0/.test(raw), raw);
   // (1.65.0 (a): liveNumsHtml takes a second argument, a prop's minutes and fouls — tests/v165a_unit.js)
   check('[4] …and never on a tile (1.63.5: the Spread / Total tiles list their lines and chances now — the high / low / avg stay on the cards)', /function liveNumsHtml\(n0(?:, pm = null)?(?:, warn = '')?\) \{/.test(SRC) && !/if \(tile\) return/.test(SRC));
   check('[4] kept in storage so a reload keeps it (the game\'s numbers only — no team, no price)', !!(store.pjhist && store.pjhist['nba:9']) && !/odds|price/i.test(JSON.stringify(store.pjhist)), store.pjhist);
-  const M = (have, more, who, secs = 1500) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, secs });
+  const M = (have, more, who, secs = 1500) => ({ wk: 'nba:9|w|T|spread|score|game', pj: 1, have, more, kind: 'margin', who, oth: who === 'BOS' ? 'NYK' : 'BOS', secs });
   X.pjSee(M(2, 4, 'BOS'), t0); X.pjSee(M(1, 1, 'BOS', 1479), t0 + 21000); X.pjSee(M(5, 3, 'BOS', 1458), t0 + 42000); X.pjSee(M(-2, -4, 'NYK', 1437), t0 + 63000);
   // (1.63.1, the real game watched: a margin is one number seen from either side — NYK's −6 is BOS's +6, and NYK's record is BOS's the other way round)
-  check('[4] a margin by whose it is: "BOS high +8.0 · low +2.0 · avg +5.5", NYK\'s the same the other way round', X.pjTxt(M(5, 0, 'BOS')) === 'BOS high +8.0 · low +2.0 · avg +5.5' && X.pjTxt(M(-5, 0, 'NYK')) === 'NYK high −2.0 · low −8.0 · avg −5.5', [X.pjTxt(M(5, 0, 'BOS')), X.pjTxt(M(-5, 0, 'NYK'))]);
+  // (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "BOS high +8.0 · low +2.0 · avg +5.5" / "NYK high −2.0 · low −8.0 · avg −5.5")
+  check('[4] a margin by whose it is: "high BOS by 8.0 · low BOS by 2.0 · avg BOS by 5.5", NYK\'s the same the other way round', X.pjTxt(M(5, 0, 'BOS')) === 'high BOS by 8.0 · low BOS by 2.0 · avg BOS by 5.5' && X.pjTxt(M(-5, 0, 'NYK')) === 'high BOS by 2.0 · low BOS by 8.0 · avg BOS by 5.5', [X.pjTxt(M(5, 0, 'BOS')), X.pjTxt(M(-5, 0, 'NYK'))]);
   Object.assign(X.cur, { game: { status: 'closed', period: 4, awayTeamScore: 110, homeTeamScore: 100 } });
   const before = JSON.stringify(X.pjOf(N(0, 0))); X.pjSee(N(110, 300), t0 + 90000);
   check('[4] nothing is added once the game is over', JSON.stringify(X.pjOf(N(0, 0))) === before);
