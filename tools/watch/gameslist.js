@@ -102,9 +102,10 @@ const half5 = v => Math.floor(v) + 0.5;
 let seedN = 1; const rnd = () => { seedN = (seedN * 1103515245 + 12345) & 0x7fffffff; return seedN / 0x7fffffff; };
 const pois = l => { let L = Math.exp(-l), k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; };
 const gauss = () => { const u = Math.max(1e-9, rnd()), v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
-const hoops = s => s === 'ncaam' || s === 'nba'; // basketball: college by halves, the NBA by quarters
+const hoops = s => s === 'ncaam' || s === 'nba' || s === 'ncaaw'; // basketball: men's college by halves, the NBA and women's college by quarters
 const SPEC = { nba: { parts: 4, len: 12, ot: 5, T: 228, M: 3, sdPart: 7, unit: 'Points', part: i => `${['1st', '2nd', '3rd', '4th'][i]} Quarter`, pp: i => `Q${i + 1}` },
   ncaam: { parts: 2, len: 20, ot: 5, T: 145, M: 3.5, sdPart: 8.5, unit: 'Points', part: i => `${i + 1 === 1 ? '1st' : '2nd'} Half`, pp: i => `H${i + 1}` },
+  ncaaw: { parts: 4, len: 10, ot: 5, T: 136, M: 3.5, sdPart: 6.5, unit: 'Points', part: i => `${['1st', '2nd', '3rd', '4th'][i]} Quarter`, pp: i => `Q${i + 1}` }, // (1.66.1: a women's college list had no readings — stateOf read no SPEC for it)
   nhl: { parts: 3, len: 20, ot: 5, T: 6.1, M: 0.25, unit: 'Goals', part: i => `${['1st', '2nd', '3rd'][i]} Period`, pp: i => `P${i + 1}` },
   soccer: { parts: 2, len: 45, T: 2.65, M: 0.3, unit: 'Goals', part: i => `${i ? '2nd' : '1st'} Half`, pp: i => `H${i + 1}` } };
 /** The game so far: minutes played, each part's score so far. */
@@ -128,7 +129,7 @@ function simulate(sport, G, stats, n = 3000) {
   const S = SPEC[sport], st = stateOf(sport, G, stats);
   let T = +G.overUnder || S.T, M = S.M; // home margin
   if (hoops(sport)) { const sp = parseFloat(G.pointSpread); if (Number.isFinite(sp)) M = (G.awayTeamRank && !G.homeTeamRank) ? -Math.abs(sp) : Math.abs(sp); }
-  if (sport === 'ncaam' && T > 200) T = S.T; /* (the NBA's totals are 200+: kept) */
+  if ((sport === 'ncaam' || sport === 'ncaaw') && T > 200) T = S.T; /* (the NBA's totals are 200+: kept) */
   const rate = { a: (T - M) / 2 / (S.parts * S.len), h: (T + M) / 2 / (S.parts * S.len) };
   const out = [];
   for (let k = 0; k < n; k++) {

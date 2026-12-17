@@ -117,7 +117,7 @@ part('a timeout by the count', () => {
 
 part('the 15-second clock read', () => {
   check('the 15-second clock read hears the notice from the answer itself', /stopSee\(was, cur\.game, askC, 'read', g\)/.test(SRC));
-  check('…and merges additionalInfo (the possession, the down and distance stay) — never replaces it, never keeps liveNote', /const pk = pickGame\(g\); delete pk\.liveNote; cur\.game = \{ \.\.\.was, \.\.\.pk, \.\.\.\(pk\.additionalInfo \? \{ additionalInfo: \{ \.\.\.\(was\.additionalInfo \|\| \{\}\), \.\.\.pk\.additionalInfo \} \} : null\) \}/.test(SRC));
+  check('…and merges additionalInfo (the possession, the down and distance stay) — never replaces it, never keeps liveNote', /const pk = pickGame\(g\); delete pk\.liveNote; cur\.game = (?:brkFix\()?\{ \.\.\.was, \.\.\.pk, \.\.\.\(pk\.additionalInfo \? \{ additionalInfo: \{ \.\.\.\(was\.additionalInfo \|\| \{\}\), \.\.\.pk\.additionalInfo \} \} : null\) \}/.test(SRC));
 });
 
 console.log(`${n} checks, ${bad} wrong`);

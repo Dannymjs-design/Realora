@@ -102,7 +102,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const dayRead = reads.filter(x => /^\/games\/nba\/day\//.test(x.path));
   check('Real read deeper before Claude: the league\'s recent days read (seedPool) before the first Claude call', dayRead.length >= 5 && dayRead.every(x => x.t < firstClaude), dayRead.length);
   const gath = reads.filter(x => x.t < firstClaude).map(x => x.t).sort((a, c) => a - c), gaps = gath.slice(1).map((t, i) => t - gath[i]).sort((a, c) => a - c);
-  check('…its reads spaced: 350 ms apart (the odd live-check read at the usual 200 ms)', gaps.length > 10 && gaps[Math.floor(gaps.length / 2)] >= 330 && gaps[0] >= 180, { n: gath.length, min: gaps[0], median: gaps[Math.floor(gaps.length / 2)] });
+  check('…its reads spaced: 210 ms apart (350 before 1.66 (c) — the user\'s 40%; the odd live-check read at the usual 120 ms)', gaps.length > 10 && gaps[Math.floor(gaps.length / 2)] >= 195 && gaps[0] >= 105, { n: gath.length, min: gaps[0], median: gaps[Math.floor(gaps.length / 2)] });
   // 3) the reading's quarters don't add up: the check step, held; Cancel during it
   await until(async () => /● Checking the reading's numbers against each other/.test(await txt('.wait')), 20000);
   const w3 = await txt('.wait');

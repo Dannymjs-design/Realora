@@ -195,7 +195,7 @@ const RP = { at: Date.now() - 2 * 3600e3, l: [{ id: 5501, h: 'Spread', q: 'Pick 
   const r = rec0({ rpolls: RP });
   const pre = { ...game(1, 10, 0, 0, 0), status: 'scheduled' };
   onScreen(S, pre, null, r);
-  T('(guard) before the game: no price of the poll\'s spread', () => [txt(S.rpSpreadNowHtml(RP.l[0], r)) === '', null]);
+  T('before the game: the poll\'s spread priced by the reading\'s numbers as at the start (1.66.1 — the 1.66.0 guard said none)', () => { const t = txt(S.rpSpreadNowHtml(RP.l[0], r)); return [/^Real's poll: HOM by 40\.5 — \d+% by the reading's numbers$/.test(t), t]; });
   const g = game(4, 3, 0, 40, 82); onScreen(S, g, null, r);
   let x = ''; try { x = txt(S.rpSpreadNowHtml(RP.l[0], r)); } catch (e) { x = `threw ${e.message}`; }
   T('7. in play: "Real\'s poll: HOM by 40.5 — N% now", priced as a spread card is', () => [/^Real's poll: HOM by 40\.5 — \d+% now$/.test(x) && +/(\d+)%/.exec(x)[1] >= 70, x]);

@@ -180,6 +180,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const c = await card(), look = await p.evaluate(() => { const el = document.getElementById('real-predictor').shadowRoot.querySelector('.lgpop'), cs = getComputedStyle(el); return { op: cs.opacity, f: cs.filter, pe: cs.pointerEvents }; });
     check('a pinned card is drawn whole — never faded or grey (review 4: it took the 📌 button\'s .pin style)', !!c && c.shown && look.op === '1' && look.f === 'none' && look.pe === 'none', look);
     { const fvn = await p.evaluate(() => getComputedStyle(document.getElementById('real-predictor').shadowRoot.querySelector('.lgpop')).fontVariantNumeric), tops = [], clks = [];
+      await sleep(2500); // (1.66.1: the reads a click starts land sooner at the 120 ms gap and move what sits above the gauge a few px — measured once they have)
       for (let i = 0; i < 16; i++) { const cc = await card(); tops.push(cc && cc.shown ? Math.round(cc.top) : null); clks.push(cc && clk(cc.txt)); await sleep(200); }
       check('…its digits are all one width and it holds its place while the clock runs in it (review 6: the running clock re-wrapped it and it jumped by a line every second)', /tabular-nums/.test(fvn) && tops.every(t => t != null && t === tops[0]) && new Set(clks).size > 1, { fvn, tops, clks: [...new Set(clks)].slice(0, 4) }); }
     await p.mouse.move(c.left + c.w / 2, c.top + 20); await sleep(150);
