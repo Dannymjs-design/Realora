@@ -5,7 +5,7 @@
 //       handle* / process*; a non-writable prototype method hooked beside the page too
 //   R3  the box after a score: at once, but at most one read in 6 s a game (later scores folded into the one set); the event sports'
 //       4.8 s second read kept; a score's read counts as the 12 s tick's; Real not answering rests it a minute
-//   R4  the pool's spacing kept at ~200 ms (a deep reading's 350)
+//   R4  the pool's spacing ~120 ms (a deep reading's 210) — 1.66.1, the user: "Cut the gap to 120 ms" (200 / 350 before)
 //   R5  the games you left: a failure's back-off on its old base (2 minutes doubling)
 //   R6  Real's clock read: a minute's wait after Real didn't answer
 //   R7  beside the page: the first score after a watch starts reaches the panel
@@ -215,7 +215,7 @@ const G0 = { id: ID, sport: 'nba', status: 'inprogress', period: 3, periodName: 
   }
   global.clearTimeout = realClear;
   // ==================================================================================================================================
-  // R4 the pool's spacing kept (~200 ms; a deep reading's 350)
+  // R4 the pool's spacing ~120 ms (a deep reading's 210) — 1.66.1, at the user's word ("Cut the gap to 120 ms"); 200 / 350 before
   // ==================================================================================================================================
   {
     const starts = [];
@@ -224,8 +224,8 @@ const G0 = { id: ID, sport: 'nba', status: 'inprogress', period: 3, periodName: 
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); starts.length = 0;
     await Promise.all([1, 2, 3, 4].map(i => S.realGetRaw(`/games/${i}/sport/nba/light`)));
     const gaps = starts.slice(1).map((t, i) => t - starts[i]);
-    check('R4 reads asked together start ~200 ms apart (the hard rule\'s spacing — not cut by the 40%)', gaps.length === 3 && gaps.every(g => g >= 180), gaps);
-    check('…the pool\'s defaults 200 ms, a deep reading\'s 350 ms', /async function throttle\(gap = 200\)/.test(SRC) && /signal = null, gap = 200 \} = \{\}\)/.test(SRC) && S.DEEP && S.DEEP.gap === 350, S.DEEP && S.DEEP.gap);
+    check('R4 reads asked together start ~120 ms apart (1.66.1: the user\'s "Cut the gap to 120 ms" — never closer)', gaps.length === 3 && gaps.every(g => g >= 105 && g < 180), gaps);
+    check('…the pool\'s defaults 120 ms, a deep reading\'s 210 ms (1.66.1)', /async function throttle\(gap = 120\)/.test(SRC) && /signal = null, gap = 120 \} = \{\}\)/.test(SRC) && S.DEEP && S.DEEP.gap === 210, S.DEEP && S.DEEP.gap);
   }
   // ==================================================================================================================================
   // R5 the games you left: a failure's back-off on its old base
