@@ -49,7 +49,7 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
   const S = load(['mbHtml', 'cur'], store);
   Object.assign(S.cur, { key: 'nba:77', sport: 'nba', id: 77, preds: {}, game: null });
   const t = txt(S.mbHtml());
-  T('a line marked in play says its chance as you took it and when, as the tile does (not the reading\'s 74%)', () => [/AWAY \+6\.5 66% when you took it \(6:49 1st quarter\)/.test(t) && !/74% when you took it/.test(t), t.slice(0, 240)]);
+  T('a line marked in play says its chance as you took it and when, as the tile does (not the reading\'s 74%)', () => [/AWAY \+6\.5 (?:66% when you took it \(6:49 1st quarter\)|took at 66% · 12-10 · 6:49 1st quarter)/.test(t) /* (1.67.0 (k): the moment you took it — mbmTook's words, its own chance first) */ && !/74% when you took it/.test(t), t.slice(0, 240)]);
   T('a line marked before the game says the reading\'s', () => [/Over 210\.5 71% when you took it/.test(t), t.slice(0, 240)]);
   T('the alerts say the same chance', () => [(SRC.match(/\(\$\{e\.cn \?\? e\.c\}% when you took it\)/g) || []).length === 2, '']);
 }

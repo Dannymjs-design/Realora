@@ -61,7 +61,7 @@ const row = (pid, teamId, first, last, pos, o) => ({ teamId, playerId: pid, posi
     S.fdBallIn(G, { id: 601, possessionTeamId: 31, additionalInfo: { possessionTeamId: 31, down: 3, distanceToGo: 2, yardsToEndzone: 41 } });
     const ai = G.additionalInfo; return [ai.down === 3 && ai.distanceToGo === 2 && ai.yardsToEndzone === 41 && ai.yardline === null && ai.displayMinutes === 5 && G.possessionTeamId === 31, ai];
   });
-  T('…wired into the 9-second clock read (football only), after pickGame', () => [/cur\.game = \{ \.\.\.was, \.\.\.pk,[^\n]*\n\s*if \(CS_AVG_DRIVE\[watch\.sport\]\) \{ try \{ fdBallIn\(cur\.game, g\);/.test(SRC), 'source']);
+  T('…wired into the 9-second clock read (football only), after pickGame', () => [/cur\.game = (?:brkFix\()?\{ \.\.\.was, \.\.\.pk,[^\n]*\n\s*if \(CS_AVG_DRIVE\[watch\.sport\]\) \{ try \{ fdBallIn\(cur\.game, g\);/.test(SRC), 'source']);
 }
 // ─────────────── §3 the LIVE line ───────────────
 {
