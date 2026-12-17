@@ -94,6 +94,17 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
   T('…and its other side the other way', () => { const t = txt(S.rpSpreadNowHtml({ q: 'Pick the team to cover the spread', sd: 'DUKE by 9.5', o: [] }, r)); const m = /DUKE by 9\.5 — (\d+)%/.exec(t); return [!!m && +m[1] < 50, t]; });
 }
 
+// ── 7. Real's answers kept: what waits goes to storage when the tab leaves or freezes (the helper's file of Dec 16) ──────────────
+{
+  const store = { settings: { keepAnswers: true } }, S = load(['raFlushAll', '~raQ'], store);
+  T('answers still waiting to be zipped are stored, as they are, when the tab leaves or freezes', () => {
+    S.raQ.push([Date.now(), '/games/77/sport/nba/schedule', '{"a":1}'], [Date.now(), '/games/77/sport/nba/plays', '{"b":2}']);
+    const ok = S.raFlushAll(), ks = Object.keys(store).filter(k => /^ra:c:/.test(k)), rows = ks.length ? store[ks[0]] : [];
+    return [!!ok && ks.length === 1 && rows.length === 2 && rows.every(r => r[3] === 1) && S.raQ.length === 0, JSON.stringify({ ks, n: rows.length })];
+  });
+  T('…on pagehide, on leaving the tab and on the browser\'s freeze', () => [/addEventListener\('pagehide', \(\) => \{ try \{ raFlushAll\(\)/.test(SRC) && /if \(document\.hidden\) try \{ raFlushAll\(\)/.test(SRC) && /addEventListener\('freeze', \(\) => \{ try \{ raFlushAll\(\)/.test(SRC), '']);
+}
+
 // ── 4. the games-list harness reads women's college games ─────────────────────────────────────────────────────────────────────
 {
   const H = fs.readFileSync(path.join(__dirname, '..', 'tools', 'watch', 'gameslist.js'), 'utf8');

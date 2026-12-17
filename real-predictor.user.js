@@ -28072,7 +28072,7 @@ Answer with the JSON object described by the response format.`;
         const row = z ? [t, p, z] : [t, p, x, 1]; // (1: the answer as it is)
         if (!raBuf.length) raBufAt = Date.now();
         raBuf.push(row); raBufBytes += String(row[2]).length + p.length + 24;
-        if (raBufBytes >= RA_CHUNK) raFlush();
+        if (raBufBytes >= RA_CHUNK || document.hidden) raFlush(); // (1.66.1: an answer zipped while the tab is away goes to storage at once — a timer there may never fire before the browser freezes the tab)
       }
       if (raBuf.length && !raFlushT) raFlushT = setTimeout(() => { raFlushT = 0; raFlush(); }, Math.max(1000, RA_FLUSH - (Date.now() - raBufAt)));
     } finally { raPumping = false; raLineShow(); }
@@ -28086,7 +28086,15 @@ Answer with the JSON object described by the response format.`;
     try { raSweep(bytes); } catch { /* the next keep sweeps */ }
     return gsOk(k, rows);
   }
-  try { addEventListener('pagehide', () => { try { raFlush(); } catch { /* gone with the page */ } }); document.addEventListener('visibilitychange', () => { if (document.hidden) try { raFlush(); } catch { /* the next keep */ } }); } catch { /* no page events */ }
+  /* 1.66.1 — the helper browser's file of Dec 16 (CLE @ ORL): a second gathering asked for none of the timelines the first had read, yet
+   * none of them is in the file — read as the tab went away, still waiting to be zipped (raQ) or in the buffer, and lost when the browser
+   * froze the tab. Leaving the tab, freezing it or the page going: what waits — zipped or not — goes to storage at once (as it is, where
+   * not zipped yet: a row's 1, as raPump keeps it with no CompressionStream). */
+  function raFlushAll() {
+    try { while (raQ.length) { const [t, p, x] = raQ.shift(); if (!raBuf.length) raBufAt = Date.now(); const row = [t, p, x, 1]; raBuf.push(row); raBufBytes += String(x).length + p.length + 24; } } catch { /* what was queued stays queued */ }
+    return raFlush();
+  }
+  try { addEventListener('pagehide', () => { try { raFlushAll(); } catch { /* gone with the page */ } }); document.addEventListener('visibilitychange', () => { if (document.hidden) try { raFlushAll(); } catch { /* the next keep */ } }); document.addEventListener('freeze', () => { try { raFlushAll(); } catch { /* the next keep */ } }); } catch { /* no page events */ }
   /** The chunks kept, oldest first: [{ k, at, bytes }]. */
   function raChunks() {
     let ks = []; try { ks = (GM_listValues() || []).filter(x => /^ra:c:\d+:\d+:/.test(x)); } catch { ks = []; }
