@@ -101,3 +101,64 @@ FIX_BUILT has no rows for the two sections. Filing the 1.26 asks for ROUND CONDI
 3. **A golf round's projected score against the field's.** Put the reading's own round-score projection beside `gfRounds`' field average for the round, as "the reading has him at 68.5 · the field 70.1 so far".
 4. **Tee-time waves.** ROUND CONDITIONS already warns that "those who finished may have had the better half of the day". With Real's tee times (if a signed-in board carries them), the morning and afternoon waves' scoring could be split.
 5. **Course history over more editions.** Only last year's board is read (`previousYearGame`). Real's `previousMeetings`-style lists for golf (if any) would give 3–5 editions and a sturdier lean.
+
+## (7) REVIEW
+
+Branch `fix/167j-rev`, from the integration branch (`claude/funny-ritchie-lbf57v`). All twelve findings were CONFIRMED, and all twelve are fixed. Each has its checks in `tests/v167j_rev_unit.js`: 33 checks, of which 26 fail on the integration branch's script (`RP_FILE=<that copy>`) and the 7 marked "(guard)" pass on both. Everything stays display only, as before. There is no request, no Claude call and nothing new kept. Nothing new goes to Claude, Edge, the review, the learners or the problem log, except that ROUND CONDITIONS now names the right round and the right cut.
+
+Names added:
+- `ufTeamSide`;
+- `gfMemo` / `gfMemoOf` / `gfPars`, `gfWinner`, `gfMissTxt`;
+- `gfCut0` / `gfParOf0` / `gfRounds0` / `gfWho0` (the bodies; the old names now read the memo first);
+- `gfStand`'s fifth argument `fin`;
+- `ufNow`'s `done`.
+
+One check in `tests/v167j_unit.js` was changed. In golf (7), the made golfers now wait for round 3 (`thru: '-'`): the fixture kept their 36-hole scores while putting them in round 3, which is the incoherence j11 names.
+
+- **j1 (important, CONFIRMED). The round read as 2 in rounds 3 and 4.** `gfRoundOf` took the most common `currentRound` over every row, missed cuts included. Real leaves those at round 2, and in a full field they outnumber the golfers who made it.
+  - Fixed: it reads only the golfers still in it (`gfIn`), and takes the latest round that a quarter or more of them have reached. With no such row it falls back to the most common round over every row, then to the game's period.
+  - The head, "the field's round 3 so far" and ROUND CONDITIONS' "— round 3" now follow.
+  - Checks 18–20, with 21 as a guard: a round 2 under way with nobody out is still round 2.
+- **j2 (important, CONFIRMED). "The cut fell at" was read off the scores now.** `gfCut` took the worst current score among those who made it, and by round 3 that had moved on.
+  - Fixed: each made golfer's 36-hole score is his score now only while it still is that (round 2 done, or round 3 not begun). Otherwise it is his first two rounds against par (`gfParOf`).
+  - If any made golfer's 36-hole score can't be read, no line is said. The card says "the cut is made: the best score that missed it was +2", the head says "71 made the cut — …" and ROUND CONDITIONS says the same in brackets.
+  - Checks 22–24, with 25 as a guard: just after round 2, the line is the scores as they stand.
+- **j3 (important, CONFIRMED). An untimed finish made both sides of the line inside its round a push.** `ufcFight` puts a finish with no time at its round's middle.
+  - Fixed: `ufJudge` leaves a rounds line that falls inside the finish's own round unmarked when Real gives no time. That covers Over / Under 2.5 on a round-3 finish and 1.5 on a round-2 finish.
+  - Lines the round does settle are still graded, and a timed finish exactly on the line is still a push.
+  - Checks 1–2, with 3–4 as guards.
+- **j4 (important, CONFIRMED). A round was guessed from Real's period.** REAL-DATA.md says `game.period` stays 1 whatever the round.
+  - Fixed: `ufNow` also reads "3rd Round". It reads Real's period only when it is past 1. With no round named and the period at 1, it says nothing.
+  - The live check reads no plays for a fight, so the Round-plays count `ufcDistance` uses isn't on the panel. It is left out.
+  - Checks 5–6, with 7–8 as guards: a period of 2, "Round 2" and "R2" are still read.
+- **j5 (minor, CONFIRMED). "Between rounds 3 and 4" in a 3-round fight.** Fixed: the last round's 0:00, or its "End of Round 3", is `done`: "Round 3 of 3 is over — the judges' cards to come". No round after it is named and no chance is given. Checks 9–10, with 11 as a guard: between rounds 1 and 2, round 2 is next.
+- **j6 (minor, CONFIRMED). A safer line written "Under -10.5" lost its need.** Fixed: `gfStand`'s line regex takes `/i`. Checks 26–27: `gfStand`, and a promoted prop card through `gfCardHtml`.
+- **j7 (minor, CONFIRMED). "A stoppage in round 1" was any finish in the fight, and `team` was never read.**
+  - Fixed: `ufReads` tests round 1 before inside-the-distance. "A stoppage in round 1" is the round-1 finish, measured against the script's finish a round. A fighter's own round-1 finish has no script number, so it is left out.
+  - A read or pick whose words name no fighter now takes its side from its own `team` (`ufTeamSide`). That is the briefing's key against the game on screen's keys, or his name; 'game' and '' give none. This applies in `ufReads` and in `ufJudge`.
+  - The same ordering was wrong in `ufJudge`: a "stoppage in round 1" pick was ✓ on a round-2 finish. It now goes by the round first (`byMR`).
+  - Checks 13–17.
+- **j8 (minor, CONFIRMED). A playoff final said "2 tied" and "tied for the lead".**
+  - Fixed: at a final, the winner is the golfer Real places "1" outright (`gfWinner`), if he holds the low score. The head says "T. Alder won at −14 in a playoff".
+  - A winner card says "won", "lost in a playoff" or "finished T5, 9 behind the winner" (`gfStand`'s `fin`, passed by `gfCardHtml`).
+  - With no outright "1", the score rule stands as before.
+  - Checks 28–30.
+- **j9 (minor, CONFIRMED). The round's clock looked as if it ran.**
+  - UFC has no period clock on the panel (`PERIOD_MIN` has no `ufc`, so `clockNow` gives a fight no clock and `tickLiveNow` has nothing of it to run). Making the strip tick would mean adding one, which is not local to this group.
+  - Fixed: the clock and its two chances are said as at Real's read, with the read's time: "(at Real's read, 3:41:20 PM — it moves with each read, not with the clock)".
+  - Check 12. Left for later: a running round clock for UFC, which needs `PERIOD_MIN` and `clockNow` to learn the sport.
+- **j10 (minor, CONFIRMED). COURSE HISTORY's "his last events" were Real's first ten.** Fixed: newest first, with did-not-play rows left out, as `golfForm` and `golfSwings` do. Check 31: 25 events listed oldest first and a did-not-play row; 68.00 is said, not 72.00.
+- **j11 (minor, CONFIRMED). The fixtures couldn't show j1, j2 or j4.** Fixed by the review's own fixtures:
+  - a 156-golfer field in round 3 with 85 missed cuts at round 2;
+  - the golfer at the 36-hole line shooting 77 in round 3;
+  - a fight at Real's period 1 with "3rd Round" or nothing named.
+  - These are checks 5–6 and 18–24. They sit in the review's file, and the group's golf (7) was made coherent (above).
+- **j12 (minor, CONFIRMED). Every golf card rebuilt the whole board on every draw.** Fixed with `gfMemo`, a WeakMap on the box and on its rows:
+  - the rows, once a box;
+  - the round, once a box and period;
+  - the places sorted, the par, the field's rounds, the cut by round, the outright winner, and each name or card's words looked up, once each for the same rows.
+  - `gfStand`'s winner line no longer filters the board.
+  - Timed in Node, with 30 prop cards and the head on a 156-golfer board: 11.2 ms a draw before, 0.4 ms after (the box read once).
+  - Checks 32–33.
+
+Run: `node --check`; `tests/v167j_unit.js` (42 checks, 0 wrong); `tests/v167j_rev_unit.js` (33, 0 wrong); `wiring_unit`, `v126_ufcgolf_unit`, `v132_sgp_rules_unit` and `tables_unit` (all 0 wrong). Browser: `tests/tennis.js` (the one-on-one Team picks drawing — 14 checks, 0 wrong, errors []) and `tests/goal.js` (25, 0 wrong, errors [], GET only).

@@ -141,7 +141,9 @@ const Cl = field.find(f => f.p.id === 164), cutLine = at(65), cutIn = parsSorted
 T('golf (7): the projected cut while round 2 is played — the 65th score, top 65 and ties, said as the PGA Tour\'s rule', () => { const C = S.gfCut(rows, 2); return [C && !C.done && C.line === cutLine && C.n === cutIn && C.N === 65, C]; });
 T('golf (7): …on a cut line\'s card: the projected cut and how far inside or outside he is', () => { const s = S.gfStand(rows.find(r => r.b.playerId === 164), 'To Make the Cut over 0.5', rows, 2), d = Cl.par - cutLine, f = v => (v === 0 ? 'E' : v > 0 ? `+${v}` : `−${-v}`);
   return [s.includes(`projected cut ${f(cutLine)} (top 65 and ties — the PGA Tour's rule; Real names no event's): ${d < 0 ? `inside by ${-d}` : d > 0 ? `${d} outside` : 'right on it'}`), s]; });
-T('golf (7): once Real marks the missed cuts, where it fell (the worst score that made it)', () => { const b2 = board.map((b, k) => (k >= 70 ? { ...b, position: 'CUT', positionDisplay: 'CUT', currentRound: 2, thru: 'F' } : { ...b, currentRound: 3 })), r2 = S.gfRowsOf(b2), C = S.gfCut(r2, 3), worst = Math.max(...field.slice(0, 70).map(f => f.par));
+// (review of 1.67.0 (j), j2: the made golfers wait for round 3 — not begun, so their scores are still their 36-hole scores; with round 3
+// under way the line is their first two rounds against par: tests/v167j_rev_unit.js)
+T('golf (7): once Real marks the missed cuts, where it fell (the worst score that made it)', () => { const b2 = board.map((b, k) => (k >= 70 ? { ...b, position: 'CUT', positionDisplay: 'CUT', currentRound: 2, thru: 'F' } : { ...b, currentRound: 3, thru: '-' })), r2 = S.gfRowsOf(b2), C = S.gfCut(r2, 3), worst = Math.max(...field.slice(0, 70).map(f => f.par));
   return [C && C.done && C.line === worst && C.n === 70 && S.gfStand(r2.find(r => r.b === b2[75]), 'To Make the Cut', r2, 3).startsWith('missed the cut'), C]; });
 T('golf (7): no cut said in round 3 with none marked, nor with a short field (guard)', () => [S.gfCut(rows, 3) === null && S.gfCut(rows.slice(0, 50), 2) === null, 'null']);
 
