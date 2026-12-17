@@ -151,8 +151,8 @@ const hp = (tid, pid, nm, o) => ({ teamId: tid, playerId: pid, player: { id: pid
   // (an alias moves whatever the record's mark; a section's own name only past the mark: 10 is 1.59.1's, so a 1.59.0 record (9) moves
   // "QUIET STARTS BY PLAYER" and a 1.59.1 one doesn't)
   const fc = (name, sp, from) => S.fixCover(name, sp, from);
-  check('FIX_BUILT: COLD HALF RECOVERY / SCORELESS 1ST HALF / COLD SCORER (basketball) → HOT & COLD STARTS, at any mark; FIX_BUILT_V 10',
-    ['nba', 'ncaam', 'ncaaw', 'wnba'].every(sp => fc('COLD HALF RECOVERY', sp, 10) === 'HOT & COLD STARTS' && fc('SCORELESS 1ST HALF', sp, 10) === 'HOT & COLD STARTS' && fc('COLD SCORER', sp, 10) === 'HOT & COLD STARTS') && S.FIX_BUILT_V === 10,
+  check('FIX_BUILT: COLD HALF RECOVERY / SCORELESS 1ST HALF / COLD SCORER (basketball) → HOT & COLD STARTS, at any mark; FIX_BUILT_V 10 or later',
+    ['nba', 'ncaam', 'ncaaw', 'wnba'].every(sp => fc('COLD HALF RECOVERY', sp, 10) === 'HOT & COLD STARTS' && fc('SCORELESS 1ST HALF', sp, 10) === 'HOT & COLD STARTS' && fc('COLD SCORER', sp, 10) === 'HOT & COLD STARTS') && S.FIX_BUILT_V >= 10, // (1.67.0 (f) raised it to 11: FACEOFF PACE — 1.59.1's rows stay at 10
     [fc('COLD HALF RECOVERY', 'ncaam', 10), S.FIX_BUILT_V].join(' '));
   check('FIX_BUILT: SHOT SHARE TONIGHT (the ask\'s own name, a take-deeper) stays with its section and is not moved by a 1.59 record',
     fc('SHOT SHARE TONIGHT', 'ncaam', 9) === null && fc('SHOT SHARE TONIGHT', 'ncaam', 2) === 'SHOT SHARE TONIGHT', String(fc('SHOT SHARE TONIGHT', 'ncaam', 9)));
