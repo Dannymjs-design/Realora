@@ -123,6 +123,7 @@ const sum = (reads, re) => Object.entries(reads).filter(([k]) => re.test(k)).red
     const node = tag => { let ti = ''; return { classList: cls(tag), set textContent(v) { log.push([tag, 't', v]); }, get title() { return ti; }, set title(v) { ti = v; log.push([tag, 'title', v]); }, hasAttribute: n => n === 'title' && ti !== '', removeAttribute: n => { if (n === 'title') { ti = ''; log.push([tag, 'notitle']); } } }; };
     const line = (tag, ds0, { lc = true, lp = true, pj = null } = {}) => {
       const c = lc ? node(tag + '.lc') : null, p = lp ? node(tag + '.lp') : null;
+      if (p && pj) p.dataset = pj; // (1.69.0 (k): the high / low ride the number's own hover — data-hi / -lo / -av on the .lp itself; 1.66.0 reads the .pjr beside it)
       const sib = pj ? { tagName: 'SPAN', classList: { contains: z => z === 'pjr' }, dataset: pj, set textContent(v) { log.push([tag + '.pjr', 't', v]); } } : null;
       const dataset = new Proxy({ t: '1', ...ds0 }, { set(t, k, v) { t[k] = v; log.push([tag, 'ds.' + String(k), v]); return true; }, deleteProperty(t, k) { delete t[k]; log.push([tag, 'ds-' + String(k)]); return true; } });
       return { dataset, nextElementSibling: sib, querySelector: q => (q === '.lc' ? c : q === '.lp' ? p : null) };
@@ -155,9 +156,16 @@ const sum = (reads, re) => Object.entries(reads).filter(([k]) => re.test(k)).red
     //  each clock write of its put in Real's form, and one that repeats the clock's last text left out, as the ticker writes only a change)
     const realForm = v => { const m = /^(\d+):(\d\d)\.\d$/.exec(String(v)); return m && +m[1] >= 1 ? `${m[1]}:${m[2]}` : v; };
     const asReal = w => { const last = new Map(), out = []; for (const x of w) { if (/\.lc$/.test(x[0]) && x[1] === 't') { const v = realForm(x[2]); if (last.get(x[0]) === v) continue; last.set(x[0], v); out.push([x[0], 't', v]); } else out.push(x); } return out; };
-    const a = tick(FILE), b = baseFile ? asReal(tick(baseFile)) : null;
+    // (1.69.0 (k), the user's "Yes go with the recommendation": the high / low / avg left the card's text for the number's hover — 1.66.0's
+    //  .pjr text is its title now, in pjTip's words —, and a margin is written as Results writes it — 1.66.0's "CLE +7.9" is "CLE by 7.9",
+    //  "CLE −2.0" "BOS by 2.0" (BOS the game's other side), 0 "level". 1.66.0's writes are compared in that form.)
+    const k169 = SRC.includes('const pjTip = ');
+    const TIP = t => `Where this tab has seen it on track for: ${t} — the live number moves with the game; this is where it has been, not a likely range.`;
+    const marW = v => { const m = /^(CLE|BOS) ([+−])(\d+\.\d)$/.exec(String(v)); if (!m) return v; if (+m[3] === 0) return 'level'; return m[2] === '+' ? `${m[1]} by ${m[3]}` : `${m[1] === 'CLE' ? 'BOS' : 'CLE'} by ${m[3]}`; };
+    const as169 = w => (!k169 ? w : w.map(x => (/\.pjr$/.test(x[0]) && x[1] === 't' ? [x[0].replace(/\.pjr$/, '.lp'), 'title', TIP(x[2])] : x[0] === 'F.lp' && x[1] === 't' ? [x[0], 't', marW(x[2])] : x)));
+    const a = tick(FILE), b = baseFile ? as169(asReal(tick(baseFile))) : null;
     const kinds = new Set(a.filter(w => w[1] === '+' || w[1] === '-').map(w => `${w[0]}${w[1]}${w[2]}`));
-    const colours = ['A.lc+g-a', 'A.lc+g-c', 'A.lp+g-c', 'A.lp+g-d', 'C.lp+g-b', 'D.lp+g-b'].every(k => kinds.has(k)) && a.some(w => w[0] === 'A.pjr') && a.some(w => w[0] === 'F.lp' && /CLE/.test(String(w[2])));
+    const colours = ['A.lc+g-a', 'A.lc+g-c', 'A.lp+g-c', 'A.lp+g-d', 'C.lp+g-b', 'D.lp+g-b'].every(k => kinds.has(k)) && (k169 ? a.some(w => w[0] === 'A.lp' && w[1] === 'title' && /high 28\.5/.test(String(w[2]))) : a.some(w => w[0] === 'A.pjr')) && a.some(w => w[0] === 'F.lp' && /CLE/.test(String(w[2])));
     check('§4 the ticker on lines with every data-* it reads: the same writes as 1.66.0 — text, colour classes, the high / low, data-go — in the same order', !!b && colours && JSON.stringify(a) === JSON.stringify(b), b ? { n: a.length, nb: b.length, colours, swaps: [...kinds].slice(0, 12) } : 'no 1.66.0 copy');
     // the comparison has teeth: a line's missing data-l read as a number (NaN passes `!= ''`) takes the projection's colour, not the reference's
     const mut = SRC.includes(' l: ds.l,') ? tmpFile('mut_l', SRC.replace(' l: ds.l,', ' l: +ds.l,')) : null;

@@ -76,7 +76,7 @@ if (old) {
 // ---- Team picks
 const team0 = show(S, 'team'), teamBos = show(S, 'team', 'bos');
 check('Team picks with "bos": only the BOS rows (spread, moneyline by its full name), the total and DAL\'s rows left out',
-  cardsOf(teamBos).join(' | ') === 'Moneyline BOS | Spread BOS -2.5', cardsOf(teamBos).join(' | ')); // (the moneyline's "Boston Celtics" is shown by its key — 1.29)
+  cardsOf(teamBos).join(' | ') === 'Moneyline BOS | Spread BOS −2.5', cardsOf(teamBos).join(' | ')); // (the moneyline's "Boston Celtics" is shown by its key — 1.29; 1.69.0 (k): a line shown with one minus, "−" — the user's "Yes go with the recommendation"; it was "BOS -2.5" as the pick was written)
 check('…the line above them: "2 of 4 team picks match “bos”", with the other tabs\' matches one tap away and Clear',
   /2 of 4 team picks match “bos” · <button class="lnk" data-tab="props">2 props<\/button> · <button class="lnk" data-tab="players">3 players on Projections<\/button> · <button class="lnk" data-act="findClear">Clear<\/button>/.test(teamBos),
   (text(teamBos).match(/\d+ of \d+ team picks match[^·]*(·[^·]*){0,3}/) || [''])[0]);
