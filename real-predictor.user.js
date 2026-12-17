@@ -14528,14 +14528,14 @@ Answer with the JSON object described by the response format.`;
   let slimLeft = SLIM_STEP;
   function slimOld(k, r, now = Date.now()) {
     const G = r && r.graded;
-    if (!G || r.slim || (!r.gen && !r.sgp) || slimLeft <= 0) return false;
+    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough)
     if (setNow('slim') === false) return false;
     if (!G.void && !(G.learn && (G.learned || G.learn.sv))) return false; // (the learner's inputs are with the review — nothing it reads is lost)
     if (!(+G.at > 0) || now - +G.at < SLIM_DAYS * 864e5) return false;
     const fresh = gvTry(k); if (!fresh.ok || !fresh.v || +fresh.v.at !== +r.at || !fresh.v.graded) return false; // (another tab's newer copy: left)
     const v = fresh.v, was = JSON.stringify(v).length;
     const genN = v.gen ? ['team', 'props'].reduce((a, key) => a + (Array.isArray(v.gen[key]) ? v.gen[key].length : 0), 0) : 0;
-    delete v.gen; delete v.sgp; delete v.biWas; delete v.bbk; // (1.65.0 (c): the lines kept for a player back — biWas — go with them: the game is long over) (review of 1.67.0 (h): baseball's kept leashes, pens, park and weather — bbk — the same: nothing shows them after the final)
+    delete v.gen; delete v.sgp; delete v.biWas; delete v.bbk; delete v.hk; // (1.65.0 (c): the lines kept for a player back — biWas — go with them: the game is long over) (review of 1.67.0 (h): baseball's kept leashes, pens, park and weather — bbk — the same: nothing shows them after the final; review of 1.67.0 (f): the NHL's `hk` too — the tiles and cards read it in play only)
     v.slim = { at: now, gen: genN };
     if (!gsOk(k, v)) return false;
     slimLeft--;
@@ -21309,8 +21309,18 @@ Answer with the JSON object described by the response format.`;
   const HK_V = 1, HK_N = 10, HK_LG_SH = 0.1, HK_BK = ['trailed by 2+', 'trailed by one', 'level', 'led by one', 'led by 2+'];
   /** The bucket of a margin after two periods (0: down 2+ … 4: up 2+). */
   const hkBk = m => (m <= -2 ? 0 : m === -1 ? 1 : m === 0 ? 2 : m === 1 ? 3 : 4);
+  /** (review of 1.67.0 (f)) Whether a past game went beyond regulation → true / false, or null when nothing says: its box's period rows read
+   *  in full (an "OT" / "SO" row, more than three), its play by play's periods, else a minute-by-minute summary's labels — never one built
+   *  from the period rows (periodSummary's `coarse`: its labels stop at regulation and its scores keep no 3rd period, so every game read
+   *  "regulation"). As SHOT VOLUME & SCORE STATE's wentOT. */
+  const hkPast = (d, id, sm) => {
+    const pr = (d.deep?.[id]?.gameBoxScore?.periods || []).filter(p => p && p.awayTeamScore != null && p.homeTeamScore != null && !/^(h|e)$/i.test(String(p.label ?? '').trim()));
+    if (pr.length >= 3) return pr.length > 3 || pr.some(p => /ot|overtime|so|shoot/i.test(String(p.label ?? '')));
+    const pb = d.extra?.pbp?.[id]; if (pb && Number.isFinite(+pb.P)) return +pb.P > 3;
+    return sm && !sm.coarse && Array.isArray(sm.lab) ? sm.lab.length > 3 : null;
+  };
   /** What a reading keeps for the NHL's tiles and cards → { v, g: { id: [games, saves, shots] }, f: { id: [games, won, taken] },
-   *  l: { tid: [[n, won, past regulation] × 5] } } or null: each goalie's games and each skater's faceoffs over each side's last HK_N games read
+   *  l: { tid: [[n, won, past regulation — null when a game of it can't tell, hkPast] × 5] } } or null: each goalie's games and each skater's faceoffs over each side's last HK_N games read
    *  in full (d.deep — an all-zero box left out), each side's result from every margin after two periods over its games minute by minute. */
   function hkKeep(d) {
     const g = d && d.game, tids = d && d.teamIds; if (!g || !Array.isArray(tids) || tids.length !== 2) return null;
@@ -21327,8 +21337,8 @@ Answer with the JSON object described by the response format.`;
       for (const id of (d.flow && d.flow.perTeam && d.flow.perTeam[tid]) || []) {
         const sm = d.flow.sums && d.flow.sums[id]; if (!sm || sm.none || !Array.isArray(sm.cum) || !Array.isArray(sm.fin) || !Array.isArray(sm.lab) || sm.lab.length < 3 || +id === +g.id) continue;
         const j = sm.h === tid ? 1 : sm.a === tid ? 0 : -1, c2 = sm.cum[2]; if (j < 0 || !Array.isArray(c2) || !c2.every(Number.isFinite) || !sm.fin.every(Number.isFinite)) continue;
-        const m = c2[j] - c2[1 - j], won = sm.fin[j] > sm.fin[1 - j], past = sm.lab.length > 3; if (sm.fin[j] === sm.fin[1 - j]) continue; // (a tie: no NHL result)
-        const x = B[hkBk(m)]; x[0]++; if (won) x[1]++; if (past) x[2]++;
+        const m = c2[j] - c2[1 - j], won = sm.fin[j] > sm.fin[1 - j], past = hkPast(d, id, sm); if (sm.fin[j] === sm.fin[1 - j]) continue; // (a tie: no NHL result)
+        const x = B[hkBk(m)]; x[0]++; if (won) x[1]++; if (past == null) x[2] = null; else if (past && x[2] != null) x[2]++; // (a game it can't tell: the bucket's overtimes unknown — null, never a low count)
       }
       if (B.some(x => x[0] > 0)) l[tid] = B;
     }
@@ -21349,6 +21359,9 @@ Answer with the JSON object described by the response format.`;
     if (+g.period > P && !reg) return `<div class="ts hkot" ${tit}>sudden-death overtime: the next goal wins</div>`; // (the play-offs: overtime after overtime, never a shoot-out)
     if (+g.period > P + 1) return `<div class="ts hkot" ${tit}>a shoot-out decides it</div>`;
     const so = reg ? ladSt(rl, row('Game decided by shootout')) : null, sp = so && !so.done ? ladPct(so) : null;
+    // (review of 1.67.0 (f): the overtime over and still level — "End OT", Real's "SO" in period 4 — is the shoot-out the tracker's card has
+    //  already settled: said so, never nothing as it begins)
+    if (+g.period > P && ((so && so.done === 'won') || /\b(so|shoot[\s-]?out)\b/i.test(String(g.periodName || '')) || (g.timeRemainingMinutes != null && g.timeRemainingMinutes !== '' && +g.timeRemainingMinutes === 0 && !(+g.timeRemainingSeconds > 0) && !(+g.clockDecimal > 0) && +g.awayTeamScore === +g.homeTeamScore))) return `<div class="ts hkot" ${tit}>a shoot-out decides it</div>`;
     if (+g.period > P) return sp != null ? `<div class="ts hkot" ${tit}>3-on-3 overtime: a shoot-out ~<b>${sp}%</b> (no goal in what is left of it)</div>` : '';
     const ot = ladSt(rl, row('Game goes to overtime')); if (!ot) return '';
     if (ot.done === 'won') return `<div class="ts hkot" ${tit}>level at the end of regulation — overtime next${sp != null ? ` · a shoot-out ~<b>${sp}%</b>` : ''}</div>`;
@@ -21357,11 +21370,19 @@ Answer with the JSON object described by the response format.`;
   }
   /** The score after two periods: Real's period rows (both there, scored) — or, at the 2nd intermission, the score itself → [a, h] or null. */
   function hkAfter2(g, rows) {
+    const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0;
+    if (+g.period === 2) return [a, h]; // (the 2nd over — hkLate: the score now is the score after two, never an earlier box's 2nd-period row — review of 1.67.0 (f))
     const R = (Array.isArray(rows) ? rows : []).filter(r => r && r.awayTeamScore != null && r.homeTeamScore != null && Number.isFinite(+r.awayTeamScore) && Number.isFinite(+r.homeTeamScore));
     const p1 = R.find(r => +r.sequence === 1 || /^1st$|^p1$/i.test(String(r.label || ''))), p2 = R.find(r => +r.sequence === 2 || /^2nd$|^p2$/i.test(String(r.label || '')));
-    const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0;
-    if (p1 && p2) { const s = [+p1.awayTeamScore + +p2.awayTeamScore, +p1.homeTeamScore + +p2.homeTeamScore]; return s[0] <= a && s[1] <= h ? s : null; } // (rows ahead of the score: a box from another moment — none)
-    return +g.period === 2 ? [a, h] : null;
+    if (!p1 || !p2) return null;
+    const s = [+p1.awayTeamScore + +p2.awayTeamScore, +p1.homeTeamScore + +p2.homeTeamScore]; if (s[0] > a || s[1] > h) return null; // (rows ahead of the score: a box from another moment — none)
+    // (review of 1.67.0 (f)) rows of a box read during the 2nd, a goal since: they can't say whether it was the 2nd's — none (rowsBehind, by
+    //  the box's own moment); rows with no moment of their own the same once the box is older than BOX_OLD, as the Total tile's rows wait
+    const all = R.reduce((t, r) => [t[0] + +r.awayTeamScore, t[1] + +r.homeTeamScore], [0, 0]), short = all[0] < a || all[1] < h;
+    if (rows === cur.livePeriods && rowsBehind('nhl', g, 2)) return null;
+    const m = cur.boxMom, own = !!(m && m.key === cur.key && m.rows && m.rows.per === rows && m.rows.where);
+    if (short && !own && cur.boxAt && Date.now() - cur.boxAt >= BOX_OLD) return null;
+    return s;
   }
   /** The Winner tile's "after two" line: each side's own record from tonight's margin after two periods (`hk.l`) — '' otherwise. */
   function hkLeadHtml(rl, g, nm) {
@@ -21377,16 +21398,19 @@ Answer with the JSON object described by the response format.`;
   }
   /** The live Winner tile with the NHL's lines under it. */
   const hkWinTile = (html, r, nm) => { try { const g = cur.game, sp = r?.sport || cur.sport; if (!html || sp !== 'nhl' || !hkLive(g, sp)) return html; const rl = (cur.preds && latestRec(cur.preds)) || r, x = `${hkOtHtml(rl, g, nm)}${hkLeadHtml(rl, g, nm)}`; return x ? html.replace(/<\/div>$/, `${x}</div>`) : html; } catch { return html; } };
-  /** Real's team box number for a side ([away, home], null where either is missing). */
-  const hkBoth = (tb, g, lab) => { const x = [teamStatValue(tb, g.awayTeamId, [[lab]]), teamStatValue(tb, g.homeTeamId, [[lab]])]; return x[0] != null && x[1] != null && x.every(Number.isFinite) ? x : null; };
+  /** A count as Real's box can hold one: a whole number, 0 or more (review of 1.67.0 (f): Real's team box sends ppo -1 at times — VAN @ ANA,
+   *  NYI @ COL: that side's number is unread, never "0 for -1"). */
+  const hkCnt = v => Number.isInteger(v) && v >= 0;
+  /** Real's team box count for both sides ([away, home], null where either is missing or not a count — hkCnt). */
+  const hkBoth = (tb, g, lab) => { const x = [teamStatValue(tb, g.awayTeamId, [[lab]]), teamStatValue(tb, g.homeTeamId, [[lab]])]; return x[0] != null && x[1] != null && x.every(hkCnt) ? x : null; };
   /** The reading's own team number for a side (team_stats: "shots on goal", "penalty minutes"…) → its row, or null. */
   const hkRow = (rl, nm, s, re) => { for (const x of (rl && rl.pred && rl.pred.team_stats) || []) { if (x && re.test(String(x.stat || '')) && sideIn(String(x.team || ''), nm) === s && Number.isFinite(+x.value)) return x; } return null; };
   /** The Total tile's power plays and penalty minutes tonight (Real's team box) — '' otherwise. */
   function hkSpecHtml(rl, g, tb, nm) {
     if (!boxReal(tb)) return '';
     const ppo = hkBoth(tb, g, 'ppo'), pim = hkBoth(tb, g, 'pim'); if (!ppo && !pim) return '';
-    const A = hkK(g, nm, 'a'), H = hkK(g, nm, 'h'), pg = ppo ? [ppGoals(tb, g.awayTeamId), ppGoals(tb, g.homeTeamId)] : null;
-    const pp = ppo ? (ppo[0] + ppo[1] === 0 ? 'no power plays yet' : `Power plays ${esc(A)} ${pg[0] ?? '?'} for ${ppo[0]} · ${esc(H)} ${pg[1] ?? '?'} for ${ppo[1]}`) : '';
+    const A = hkK(g, nm, 'a'), H = hkK(g, nm, 'h'), pg = ppo ? [ppGoals(tb, g.awayTeamId), ppGoals(tb, g.homeTeamId)].map((x, i) => (hkCnt(x) && x <= ppo[i] ? x : null)) : null; // (review of 1.67.0 (f): pp% × ppo through the same guard — a goal count past the power plays is unread)
+    const pp = ppo ? (ppo[0] === 0 && ppo[1] === 0 ? 'no power plays yet' : `Power plays ${esc(A)} ${pg[0] ?? '?'} for ${ppo[0]} · ${esc(H)} ${pg[1] ?? '?'} for ${ppo[1]}`) : ''; // (both sides read and both 0 — never two numbers added: -1 and 1 is no "no power plays")
     const ra = hkRow(rl, nm, 'a', /^penalty minutes$|^pim$/i), rh = hkRow(rl, nm, 'h', /^penalty minutes$|^pim$/i);
     const pm = pim ? `penalty minutes ${pim[0]}–${pim[1]}${ra && rh ? ` (the reading ${Math.round(+ra.value)}–${Math.round(+rh.value)})` : ''}` : '';
     const s = [pp, pm].filter(Boolean).join(' · ');
@@ -21405,7 +21429,10 @@ Answer with the JSON object described by the response format.`;
     if (!boxReal(tb)) return '';
     const sog = hkBoth(tb, g, 'sog'); if (!sog || sog[0] + sog[1] < 1) return '';
     const A = hkK(g, nm, 'a'), H = hkK(g, nm, 'h'), sc = [+g.awayTeamScore || 0, +g.homeTeamScore || 0], b = (x, y, t) => (x > y ? `<b>${esc(t)}</b>` : esc(t));
-    const fin = sog[0] + sog[1] >= 10 && +g.period <= REG_PERIODS.nhl + 1 ? ` · scored on ${sog[0] ? Math.round((100 * Math.min(sc[0], sog[0])) / sog[0]) : 0}% – ${sog[1] ? Math.round((100 * Math.min(sc[1], sog[1])) / sog[1]) : 0}% of them (the league about ${Math.round(HK_LG_SH * 100)}%)` : '';
+    // (review of 1.67.0 (f): a side's rate only from 10 shots of its own — "1 of 2" below that, never "50%" beside the league's 10%; none in a
+    //  shoot-out, by soEnded's own reading of one — a play-off game's 5th period is its second overtime and keeps the line)
+    const fr = i => (sog[i] >= 10 ? `${Math.round((100 * Math.min(sc[i], sog[i])) / sog[i])}%` : `${Math.min(sc[i], sog[i])} of ${sog[i]}`), pc2 = sog[0] >= 10 && sog[1] >= 10;
+    const fin = sog[0] + sog[1] >= 10 && !soEnded(g, 'nhl') ? ` · scored on ${fr(0)} – ${fr(1)}${pc2 ? ' of them' : ''} (the league about ${Math.round(HK_LG_SH * 100)}%)` : '';
     const RE = /^shots? on goal$|^sog$|^shots$/i, ra = hkRow(rl, nm, 'a', RE), rh = hkRow(rl, nm, 'h', RE);
     let rd = '';
     if (ra && rh) { const [ta, th] = hkOnTrack(rl, [ra, rh]); rd = ` · the reading ${Math.round(+ra.value)}–${Math.round(+rh.value)}${ta != null && th != null ? `, on track for ${Math.round(ta)}–${Math.round(th)}` : ''}`; }
@@ -21445,6 +21472,8 @@ Answer with the JSON object described by the response format.`;
    *  tonight's expected faceoffs (both sides' games) and each centre's share of them, won at his own rate pulled toward 50% by the faceoffs it
    *  rests on (HK_FO_K a side) against the other side's (log5); live, tonight's so far from Real's box. → lines ([] when nothing). */
   const HK_FO_K = 50;
+  /** (review of 1.67.0 (f)) Real's status word for a player its players list has out tonight (outTonight's rule) → the word, or ''. */
+  const hkOut = (d, b) => { const id = String(pidOf(b)), p = ((d && d.players && d.players.players) || []).find(q => q && String(q.id) === id); return p && p.injuryStatus && /^out\b|doubtful|injured reserve|suspend/i.test(p.injuryStatus) ? String(p.injuryStatus) : ''; };
   function hkFoLines(d, G, { tk, game, nameOf }) {
     const S = {}, out = [], f1 = v => (Number.isFinite(v) ? v.toFixed(1) : '-');
     for (const tid of d.teamIds || []) {
@@ -21461,18 +21490,25 @@ Answer with the JSON object described by the response format.`;
       });
       if (per.length < 3) continue;
       const n = per.length, tA = per.reduce((s, x) => s + x.tot, 0), wA = per.reduce((s, x) => s + x.won, 0), lo = Math.min(...per.map(x => x.tot)), hi = Math.max(...per.map(x => x.tot));
-      const C = Object.entries(P).filter(([, p]) => p.n >= 3 && p.t / p.n >= 4 && p.last <= 2).sort((a, b) => b[1].t / b[1].n - a[1].t / a[1].n).slice(0, 4);
+      // (review of 1.67.0 (f)) a centre Real's players list has out tonight (outTonight's words: out, doubtful, injured reserve, suspended) is
+      //  named so — and the four who take the most are the four who play: his share goes to them in "Tonight"
+      const cand = Object.entries(P).filter(([, p]) => p.n >= 3 && p.t / p.n >= 4 && p.last <= 2).sort((a, b) => b[1].t / b[1].n - a[1].t / a[1].n), C = []; let on = 0;
+      for (const e of cand) { if (on >= 4) break; e[1].out = hkOut(d, e[1].b); C.push(e); if (!e[1].out) on++; }
       S[tid] = { n, g: tA / n, r: wA / tA, C };
-      out.push(`${tk(tid)} (last ${n}): ${f1(tA / n)} faceoffs a game (${lo}–${hi}), won ${Math.round((100 * wA) / tA)}%${C.length ? ` · ${C.map(([, p]) => `${nameOf(p.b.player) || 'a centre'} ${f1(p.t / p.n)} taken, ${f1(p.w / p.n)} won a game (${Math.round((100 * p.w) / p.t)}%, ${p.n} games)`).join(' · ')}` : ''}`);
+      out.push(`${tk(tid)} (last ${n}): ${f1(tA / n)} faceoffs a game (${lo}–${hi}), won ${Math.round((100 * wA) / tA)}%${C.length ? ` · ${C.map(([, p]) => `${nameOf(p.b.player) || 'a centre'}${p.out ? ` [${p.out} tonight]` : ''} ${f1(p.t / p.n)} taken, ${f1(p.w / p.n)} won a game (${Math.round((100 * p.w) / p.t)}%, ${p.n} games)`).join(' · ')}` : ''}`);
     }
     const [ta, th] = d.teamIds || [];
     if (S[ta] && S[th]) {
-      const E = (S[ta].g + S[th].g) / 2, T = [];
-      for (const [tid, oid] of [[ta, th], [th, ta]]) for (const [, p] of S[tid].C) {
-        const r = (p.w + HK_FO_K) / (p.t + 2 * HK_FO_K), b = S[oid].r, q = (r * (1 - b)) / (r * (1 - b) + (1 - r) * b), t = ((p.t / p.n) / S[tid].g) * E;
-        if (Number.isFinite(q) && Number.isFinite(t)) T.push(`${nameOf(p.b.player) || 'a centre'} (${tk(tid)}) ~${f1(t)} taken, ~${f1(t * q)} won (${Math.round(q * 100)}%)`);
+      const E = (S[ta].g + S[th].g) / 2, T = [], gone = [];
+      for (const [tid, oid] of [[ta, th], [th, ta]]) {
+        const sh = p => p.t / p.n / S[tid].g, all = S[tid].C.reduce((x, [, p]) => x + sh(p), 0), left = S[tid].C.reduce((x, [, p]) => x + (p.out ? 0 : sh(p)), 0), up = left > 0 ? all / left : 1; // (the share of a centre out tonight spread over those who play, by their own shares)
+        for (const [, p] of S[tid].C) {
+          if (p.out) { gone.push(`${nameOf(p.b.player) || 'a centre'} (${tk(tid)})`); continue; }
+          const r = (p.w + HK_FO_K) / (p.t + 2 * HK_FO_K), b = S[oid].r, q = (r * (1 - b)) / (r * (1 - b) + (1 - r) * b), t = sh(p) * up * E;
+          if (Number.isFinite(q) && Number.isFinite(t)) T.push(`${nameOf(p.b.player) || 'a centre'} (${tk(tid)}) ~${f1(t)} taken, ~${f1(t * q)} won (${Math.round(q * 100)}%)`);
+        }
       }
-      out.push(`Tonight: about ${Math.round(E)} faceoffs (both sides' games) — each centre his usual share of them, won at his own rate pulled toward 50% by the faceoffs it rests on, against the other side's rate (${tk(ta)} ${Math.round(S[ta].r * 100)}%, ${tk(th)} ${Math.round(S[th].r * 100)}%)${T.length ? `: ${T.join(' · ')}` : ''}`);
+      out.push(`Tonight: about ${Math.round(E)} faceoffs (both sides' games) — each centre his usual share of them${gone.length ? ` (${gone.join(', ')} listed out tonight: ${gone.length > 1 ? 'their' : 'his'} share spread over the others who play)` : ''}, won at his own rate pulled toward 50% by the faceoffs it rests on, against the other side's rate (${tk(ta)} ${Math.round(S[ta].r * 100)}%, ${tk(th)} ${Math.round(S[th].r * 100)}%)${T.length ? `: ${T.join(' · ')}` : ''}`);
     }
     try {
       const pb = d.stats && d.stats.playerBoxScores, tb = d.stats && d.stats.gameBoxScore && d.stats.gameBoxScore.teamBoxScores;
