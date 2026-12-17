@@ -17184,14 +17184,15 @@ Answer with the JSON object described by the response format.`;
    *  · cbKeep — at a reading's save (college only; `cb` on the reading, slim): each side's rank, conference and record as Real had them,
    *    its record against ranked sides and in conference play this season (Real's season-feed rows: teams, ranks, scores — never their
    *    lines), at home / away from home (Real's schedule), its halves after leading or trailing by CB_ROUT+ at the break (its own minute-
-   *    by-minute timelines), its key players' minutes in games decided by 15+ (their game logs — minLoad), Real's list's coverage of its
+   *    by-minute timelines, this season's), its key players' minutes in games decided by 15+ (their game logs — minLoad), Real's list's coverage of its
    *    season (seasonOf / SHORT_LIST — 1.64.4's DATA COVERAGE) and its free-throw percentage on Real's page.
    *  · cbHtml — under the tiles: the résumé (cbRes: ranks, conferences, conference or non-conference, against ranked sides), home court
-   *    (cbHome), a thin schedule (cbThin), and — before the game when the reading projects a margin of CB_PRE_ROUT+, in play at or past the
-   *    half with a CB_ROUT+ lead — the rout's 2nd half (cbRout) and, before the game, its starters' minutes in routs (cbBench). */
+   *    (cbHome), a thin schedule (cbThin), and — before the game when the reading projects a margin of CB_PRE_ROUT+, in play from the half
+   *    to CB_ROUT_IN minutes into the 2nd half when tonight's margin at the half was CB_ROUT+ — the rout's 2nd half (cbRout) and, before the
+   *    game, its starters' minutes in routs (cbBench). Nothing at the final, nor for a final the panel saw with no game on screen. */
   const CB_SPORTS = new Set(['ncaam', 'ncaaw']);
   const CBF_RULE = { ncaam: { n: 2, one: 7, two: 10 }, ncaaw: { n: 4, one: null, two: 5 } };
-  const CBG_LATE = 120, CBG_MIN = 3, CBG_MAX = 10, CBG_TRIP = 10, CBG_SHRINK = 20, CB_ROUT = 15, CB_PRE_ROUT = 12, CBF_START = 30;
+  const CBG_LATE = 120, CBG_MIN = 3, CBG_MAX = 10, CBG_TRIP = 10, CBG_SHRINK = 20, CB_ROUT = 15, CB_PRE_ROUT = 12, CBF_START = 30, CB_ROUT_IN = 5; // (CB_ROUT_IN, review: the rout's 2nd half shown in play to 5 game minutes into it)
   const cbfMem = new Map(), cbfMemo = new WeakMap(); // (game|team|half or quarter → { q, pf }: the box this tab saw at its start; a box → what it says)
   /** The half / quarter a box counts for, by Real's game as it stood when this tab first saw the box — never the box's own minutes (DUKE @
    *  UCLA's stayed at 30:00 all through the 3rd quarter): { per, q } — q 0 a break (the period before ended at 0:00, or this one not begun at
@@ -17222,6 +17223,17 @@ Answer with the JSON object described by the response format.`;
     if (out || g) cbfMemo.set(box, out); // (a box first looked at with no game says nothing and is read again with one)
     return out;
   }
+  /** (review of 1.67.0 d) The game as it stood when the box on screen was read — what cbfRead puts the box in a half / quarter by: the board
+   *  it was read beside (cur.boxMom — readLiveBox0's, a reading's own read's, the background's statsWhere put back by bglSeed), never the
+   *  clock at the draw. The background's box from the 3rd's last seconds, first drawn in the 4th's first 30 s, was taken as the 4th's start
+   *  and the whole quarter counted from it (UCLA 5, not 4). With no board kept, the game on screen only for a box under CBF_START seconds
+   *  old; else null (the box is read for nothing and no start is kept from it). Another box than the one on screen: g, the caller's. */
+  function cbfMoment(g, box) {
+    if (!g || box == null || box !== cur.liveBox) return g || null;
+    const m = cur.boxMom;
+    if (m && m.where && m.key === cur.key && m.at === cur.boxAt) { let w = null; try { w = JSON.parse(m.where); } catch { w = null; } if (Array.isArray(w) && w.length >= 8) return { ...g, period: w[0], periodName: w[1], timeRemainingMinutes: w[2], timeRemainingSeconds: w[3], clockDecimal: w[4], status: w[7] || g.status }; }
+    return Date.now() - (+cur.boxAt || 0) < CBF_START * 1000 ? g : null;
+  }
   /** (cbfRead, each box once) Each side's fouls at the start of a half / quarter: a break's latest box, else the first of its first 30 s. */
   function cbfSnap(X, q) {
     if (!(X.per >= 2) || q > 1) return;
@@ -17231,7 +17243,7 @@ Answer with the JSON object described by the response format.`;
    *  the box is another game's or of another half / quarter than Real's period, or this tab didn't see the half / quarter from its start. */
   function cbfNow(g, sport, box) {
     const R = CBF_RULE[sport]; if (!R || !g || !isLive(g) || playedOut(g)) return null;
-    const X = cbfRead(box, g); if (!X || X.sport !== sport) return null;
+    const X = cbfRead(box, cbfMoment(g, box)); if (!X || X.sport !== sport) return null; // (review: the box's half / quarter by the board it was read at — cbfMoment)
     if (![g.awayTeamId, g.homeTeamId].every(t => t != null && [...X.by.keys()].some(k => String(k) === String(t)))) return null; // (a box of another game — never this one's words)
     const per = X.per; if (per !== Math.min(R.n, +g.period || 0)) return null; // (the box's half / quarter and Real's period agree, or nothing is said)
     const by = new Map();
@@ -17251,14 +17263,16 @@ Answer with the JSON object described by the response format.`;
     if (R.one != null && nx === R.one) return `${o} shoots the 1-and-1 from the next`;
     return R.one != null ? `the 1-and-1 from the ${R.one}th` : `the bonus from the ${R.two}th`;
   }
-  /** The foul game's words (the last CBG_LATE seconds, the leader up CBG_MIN–CBG_MAX), or ''. F: cbfNow's answer, or null. */
+  /** The foul game's row as HTML (the last CBG_LATE seconds, the leader up CBG_MIN–CBG_MAX), or ''. F: cbfNow's answer, or null. Its clock is
+   *  the LIVE line's (review of 1.67.0 d: "0:52.8", not "0:53" — Real's clock as predHtml0 writes it) and runs with it (.gclk, tickLive). */
   function cbgTxt(g, sport, rec, F, K, left) {
     const P = REG_PERIODS[sport], R = CBF_RULE[sport]; if (!R || !(+g.period >= P) || !(left > 0 && left <= CBG_LATE)) return '';
     const a = +g.awayTeamScore || 0, h = +g.homeTeamScore || 0, M = Math.abs(h - a); if (M < CBG_MIN || M > CBG_MAX || M > 3 * Math.ceil(left / CBG_TRIP)) return ''; // (a lead three points a trip can still reach — CBG_TRIP seconds a trip and back)
     const li = h > a ? 1 : 0, L = K[li], T = K[1 - li], lid = String(li ? g.homeTeamId : g.awayTeamId), tid = String(li ? g.awayTeamId : g.homeTeamId);
-    const X = F ? F.X : cbfRead(cur.liveBox, g), e = X ? [...X.by].find(([t]) => String(t) === lid)?.[1] : null, sz = rec?.cb?.s?.[li]?.ft;
+    const X = F ? F.X : cbfRead(cur.liveBox, cbfMoment(g, cur.liveBox)), e = X ? [...X.by].find(([t]) => String(t) === lid)?.[1] : null, sz = rec?.cb?.s?.[li]?.ft;
     const sp = Array.isArray(sz) && sz[0] > 30 && sz[0] < 100 ? sz[0] / 100 : null, base = sp ?? LG_HOOPS[sport]?.ft ?? 0.7, p = e && e.fta > 0 ? (e.ftm + CBG_SHRINK * base) / (e.fta + CBG_SHRINK) : base;
-    const fT = F ? F.by.get(tid) : null, sec = Math.round(left), clk = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+    const m0 = +g.timeRemainingMinutes || 0, cd = parseFloat(g.clockDecimal), clk = m0 === 0 && Number.isFinite(cd) ? headClock(cd) : `${m0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`; // (the LIVE line's own clock text — clk0 in predHtml0)
+    const fT = F ? F.by.get(tid) : null;
     let what = '', ppt = null;
     if (Number.isFinite(fT)) {
       const give = (R.one ?? R.two) - 1 - fT;
@@ -17267,24 +17281,24 @@ Answer with the JSON object described by the response format.`;
       else what = `${T} has ${give} foul${give === 1 ? '' : 's'} to give before ${R.one != null ? 'the 1-and-1' : 'the bonus'}`;
     }
     const ftx = [e && e.fta > 0 ? `${e.ftm} of ${e.fta} tonight` : '', sp != null ? `${(sp * 100).toFixed(1)}% this season` : ''].filter(Boolean).join(', ');
-    return `Foul game: ${T} down ${M} with ${clk} left${what ? ` — ${what}` : ''}${ppt != null ? `: about ${ppt.toFixed(1)} points a trip at ${L}'s free throws${ftx ? ` (${ftx})` : ''}` : ftx ? ` · ${L} at the line: ${ftx}` : ''}`;
+    return `${esc(`Foul game: ${T} down ${M} with `)}<span class="gclk">${esc(clk)}</span>${esc(` left${what ? ` — ${what}` : ''}${ppt != null ? `: about ${ppt.toFixed(1)} points a trip at ${L}'s free throws${ftx ? ` (${ftx})` : ''}` : ftx ? ` · ${L} at the line: ${ftx}` : ''}`)}`;
   }
   /** (1.67.0 d) The LIVE line's college rows, under the score: the team fouls of the half / quarter (once a side is 2 from what its fouls give
    *  — the 1-and-1, women's two shots — or in its last 4 minutes) and the foul game late. The game on screen's own box while it is fresh. */
   function cbLiveHtml(g, rec) {
     try {
       const sport = cur.sport; if (!g || !CB_SPORTS.has(sport)) return '';
-      cbfRead(cur.liveBox, g); // (the box noted whatever is drawn — a break's box is the next half's / quarter's start)
+      cbfRead(cur.liveBox, cbfMoment(g, cur.liveBox)); // (the box noted whatever is drawn — a break's box is the next half's / quarter's start; review: by the board it was read at, never the clock at the draw — cbfMoment)
       if (!isLive(g) || playedOut(g) || !(Date.now() - (+cur.boxAt || 0) < BOX_OLD)) return '';
       const left = periodLeft(g, sport); if (!(left > 0)) return ''; // (a break: the count starts again — nothing to say)
       const R = CBF_RULE[sport], nm = namesOf(rec) || {}, K = [tkOf(nm, 'a'), tkOf(nm, 'h')], F = cbfNow(g, sport, cur.liveBox), out = [];
       if (F) {
         const fa = F.by.get(String(g.awayTeamId)), fh = F.by.get(String(g.homeTeamId)), ot = +g.period > R.n;
         const when = R.one != null ? (ot ? 'in the 2nd half and overtime' : 'this half') : ot ? 'in the 4th quarter and overtime' : 'this quarter';
-        if (Number.isFinite(fa) && Number.isFinite(fh) && (Math.max(fa, fh) >= (R.one ?? R.two) - 2 || left <= 240)) out.push(`Team fouls ${when}: ${K[0]} ${fa} (${cbfWords(fa, sport, K[1])}) · ${K[1]} ${fh} (${cbfWords(fh, sport, K[0])})`);
+        if (Number.isFinite(fa) && Number.isFinite(fh) && (Math.max(fa, fh) >= (R.one ?? R.two) - 2 || left <= 240)) out.push(esc(`Team fouls ${when}: ${K[0]} ${fa} (${cbfWords(fa, sport, K[1])}) · ${K[1]} ${fh} (${cbfWords(fh, sport, K[0])})`));
       }
-      const fg = cbgTxt(g, sport, rec, F, K, left); if (fg) out.push(fg);
-      return out.length ? `<div class="warn note" title="College's team fouls from Real's box (each player's fouls, counted from the box this tab saw at the ${R.one != null ? 'half' : 'quarter'}'s start): ${R.one != null ? "men's — the 7th team foul of a half gives the 1-and-1, the 10th two shots" : "women's — the 5th team foul of a quarter gives two shots"}. Display only: no chance reads it.">${out.map(esc).join('<br>')}</div>` : '';
+      const fg = cbgTxt(g, sport, rec, F, K, left); if (fg) out.push(fg); // (its own HTML: the clock runs with the LIVE line's — .gclk)
+      return out.length ? `<div class="warn note" title="College's team fouls from Real's box (each player's fouls, counted from the box this tab saw at the ${R.one != null ? 'half' : 'quarter'}'s start): ${R.one != null ? "men's — the 7th team foul of a half gives the 1-and-1, the 10th two shots" : "women's — the 5th team foul of a quarter gives two shots"}. Display only: no chance reads it.">${out.join('<br>')}</div>` : '';
     } catch { return ''; }
   }
   /** (1.67.0 d) What a college reading keeps of its gathering for cbHtml — { v, s: [away, home], cf } (cbKeep's header above), or null. */
@@ -17305,8 +17319,13 @@ Answer with the JSON object described by the response format.`;
       try { const cr = rows.filter(x => ck(x.awayTeam) && ck(x.awayTeam) === ck(x.homeTeam)); if (cr.length) o.cr = wlm(cr); } catch { /* none */ }
       try { const L = (d.flow?.sched?.[tid] || []).filter(it => (game.season == null || it.s == null || +it.s === +game.season) && it.v === (home ? 'vs' : '@')).map(schedScore).filter(z => z && Number.isFinite(z.us) && z.us !== z.them); if (L.length) o.hm = [L.filter(z => z.us > z.them).length, L.filter(z => z.us < z.them).length, r1(avg(L.map(z => z.us - z.them)))]; } catch { /* none */ }
       try { // (its halves after a CB_ROUT+ lead or deficit at the break, its newest 20 timelines on file — regulation's, tl[8] the half)
-        const L = [], got = new Set();
-        for (const id of d.flow?.perTeam?.[tid] || []) { const sm = d.flow?.sums?.[id]; if (+id === +game.id || got.has(String(id)) || !wholeTl(sm) || (sm.a !== tid && sm.h !== tid)) continue; got.add(String(id)); const me = sm.h === tid ? 1 : 0, t8 = sm.tl[8], t16 = sm.tl[16], m1 = t8[me] - t8[1 - me]; L.push({ m1, m2: t16[me] - t16[1 - me] - m1, t2: t16[0] + t16[1] - t8[0] - t8[1], t: Date.parse(sm.t || '') || 0 }); }
+        // (review: this season's alone, as every other line here — perTeam holds this season's and last; a game's season from Real's schedule, else
+        //  its row on the recent games or the season feed; one the panel can't place is kept)
+        const L = [], got = new Set(), seas = new Map();
+        for (const it of d.flow?.sched?.[tid] || []) if (it && it.g != null && it.s != null) seas.set(String(it.g), +it.s);
+        for (const x of [...(d.teamData?.[i * 3 + 1]?.games || []), ...(d.teamFeeds?.[i]?.games || [])]) if (x && x.id != null && x.season != null && !seas.has(String(x.id))) seas.set(String(x.id), +x.season);
+        const other = id => game.season != null && seas.has(String(id)) && seas.get(String(id)) !== +game.season;
+        for (const id of d.flow?.perTeam?.[tid] || []) { const sm = d.flow?.sums?.[id]; if (+id === +game.id || got.has(String(id)) || other(id) || !wholeTl(sm) || (sm.a !== tid && sm.h !== tid)) continue; got.add(String(id)); const me = sm.h === tid ? 1 : 0, t8 = sm.tl[8], t16 = sm.tl[16], m1 = t8[me] - t8[1 - me]; L.push({ m1, m2: t16[me] - t16[1 - me] - m1, t2: t16[0] + t16[1] - t8[0] - t8[1], t: Date.parse(sm.t || '') || 0 }); }
         const L20 = L.sort((x, y) => y.t - x.t).slice(0, 20), pack = rs => (rs.length >= 2 ? [rs.length, r1(avg(rs.map(x => x.m1))), r1(avg(rs.map(x => x.m2))), r1(avg(rs.map(x => x.t2)))] : null);
         const up = pack(L20.filter(x => x.m1 >= CB_ROUT)), dn = pack(L20.filter(x => x.m1 <= -CB_ROUT)); if (up || dn) o.rt = { ...(up ? { up } : {}), ...(dn ? { dn } : {}) };
       } catch { /* none */ }
@@ -17314,7 +17333,7 @@ Answer with the JSON object described by the response format.`;
         const bn = []; (d.key || []).forEach((p, k) => { if (!p || String(p.teamId) !== String(tid)) return; let ld = null; try { ld = minLoad(d, k, { sport }); } catch { ld = null; } if (!ld || !(ld.blowN >= 2) || !(ld.usual >= 18) || !Number.isFinite(ld.blow)) return; bn.push([String(pname(p) || '').slice(0, 40), r1(ld.blow), r1(ld.usual), ld.blowN]); });
         if (bn.length) o.bn = bn.filter(x => x[0]).sort((x, y) => y[2] - x[2]).slice(0, 4);
       } catch { /* none */ }
-      try { const so = seasonOf(d, i, game), nL = seasonListed(d, tid, game); if (so && SHORT_LIST(nL, so)) o.th = [nL, so.G, r1(so.ppg), r1(so.oppg)]; else if (Number.isFinite(nL) && nL <= 2 && (!so || so.G > nL)) o.th = [nL, so ? so.G : null, so ? r1(so.ppg) : null, so ? r1(so.oppg) : null]; } catch { /* none */ }
+      try { const so = seasonOf(d, i, game), nL = seasonListed(d, tid, game); if (so && SHORT_LIST(nL, so)) o.th = [nL, so.G, r1(so.ppg), r1(so.oppg)]; else if (Number.isFinite(nL) && nL >= 1 && nL <= 2 && (!so || so.G > nL)) o.th = [nL, so ? so.G : null, so ? r1(so.ppg) : null, so ? r1(so.oppg) : null]; } catch { /* none */ } // (review: one game listed at least, as SHORT_LIST — a schedule Real didn't answer reads [] and a season's opener 0: neither is Real leaving games out)
       try { const si = d.teamFeeds?.[i]?.statsInfo, st = si?.stats, list = (Array.isArray(st) ? st : Object.values(st || {}).flat()).filter(Boolean), q = list.find(x => /^ft%$/i.test(String(x.label || ''))), v = q ? parseFloat(q.value) : NaN; if ((game.season == null || si?.season == null || +si.season === +game.season) && v > 30 && v < 100) o.ft = [r1(v), +q.rank || null]; } catch { /* none */ }
       return o;
     });
@@ -17328,7 +17347,7 @@ Answer with the JSON object described by the response format.`;
     try {
       const sport = r?.sport || cur.sport, C = r?.cb; if (!CB_SPORTS.has(sport) || !C || !Array.isArray(C.s) || C.s.length !== 2) return '';
       const g = cur.game, live = !!g && isLive(g) && !playedOut(g), fin = !!g && playedOut(g); // (the game on screen, as predHtml0 reads it)
-      if (fin) return '';
+      if (fin || r.ended || r.graded || Object.values(cur.preds || {}).some(x => x && x.ended)) return ''; // (review: a final the panel saw — reopened on Real's home with no game on screen, as qsTagHtml)
       const nm = namesOf(r) || {}, K = [tkOf(nm, 'a'), tkOf(nm, 'h')], S = C.s, out = [], warn = [];
       const sg = v => (Number.isFinite(v) ? `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}` : ''), wl = x => (Array.isArray(x) ? `${x[0]}-${x[1]}${Number.isFinite(x[2]) && x[0] + x[1] ? ` (${sg(x[2])})` : ''}` : '');
       if (!live) {
@@ -17342,14 +17361,20 @@ Answer with the JSON object described by the response format.`;
         if (hm.length) out.push(`Home court this season: ${hm.join(' · ')}`);
       }
       // cbThin — a side whose season Real lists only part of (seasonOf / SHORT_LIST, kept when the reading was made)
-      S.forEach((x, i) => { const t = x.th; if (!Array.isArray(t) || !Number.isFinite(t[0])) return; warn.push(`⚠ Real lists only ${t[0]}${t[1] ? ` of ${K[i]}'s ${t[1]} games` : ` finished game${t[0] === 1 ? '' : 's'} of ${K[i]}'s`} this season — the reading's numbers for ${K[i]} stand on ${t[0] === 1 ? 'that one' : `those ${t[0]}`}${Number.isFinite(t[2]) && Number.isFinite(t[3]) ? ` (its season on Real: ${t[2].toFixed(1)} scored, ${t[3].toFixed(1)} allowed a game)` : ''}: keep its lines' ranges wide.`); });
-      // cbRout / cbBench — a rout: before the game by the reading's margin, in play at or past the half by the lead
-      const pm = cbMargin(r), mar = live ? (+g.homeTeamScore || 0) - (+g.awayTeamScore || 0) : pm, past = live && fracLeftRaw(g, sport) <= 0.5 + 1e-6 && !(+g.period > (REG_PERIODS[sport] || 9));
-      if (Number.isFinite(mar) && (live ? past && Math.abs(mar) >= CB_ROUT : Math.abs(mar) >= CB_PRE_ROUT)) {
+      S.forEach((x, i) => { const t = x.th; if (!Array.isArray(t) || !(t[0] >= 1)) return; /* (review: never "only 0" — cbKeep's floor) */ warn.push(`⚠ Real lists only ${t[0]}${t[1] ? ` of ${K[i]}'s ${t[1]} games` : ` finished game${t[0] === 1 ? '' : 's'} of ${K[i]}'s`} this season — the reading's numbers for ${K[i]} stand on ${t[0] === 1 ? 'that one' : `those ${t[0]}`}${Number.isFinite(t[2]) && Number.isFinite(t[3]) ? ` (its season on Real: ${t[2].toFixed(1)} scored, ${t[3].toFixed(1)} allowed a game)` : ''}: keep its lines' ranges wide.`); });
+      // cbRout / cbBench — a rout: before the game by the reading's margin; in play by tonight's margin at the half (scoreAt: Real's period
+      // rows, a reading at the half; else the score at the break itself), from the half to CB_ROUT_IN game minutes into the 2nd half. What it
+      // tells is whole 2nd halves after a 15+ lead at the break (review: never the lead now — TEX up 4 at the half, up 18 with 2:40 left)
+      const pm = cbMargin(r), P = REG_PERIODS[sport] || 2, fl = live ? fracLeftRaw(g, sport) : NaN, inWin = live && !(+g.period > P) && fl <= 0.5 + 1e-6 && fl >= 0.5 - CB_ROUT_IN / (P * (PERIOD_MIN[sport] || 20)) - 1e-6;
+      let hm = null;
+      if (inWin) { let hs = null; try { hs = scoreAt(0.5, sport, r); } catch { hs = null; } if (!hs && Math.abs(fl - 0.5) < 1e-6) hs = [+g.awayTeamScore || 0, +g.homeTeamScore || 0]; if (Array.isArray(hs) && hs.length === 2 && hs.every(Number.isFinite)) hm = hs[1] - hs[0]; }
+      const mar = live ? hm : pm;
+      if (Number.isFinite(mar) && Math.abs(mar) >= (live ? CB_ROUT : CB_PRE_ROUT)) {
         const fi = mar > 0 ? 1 : 0, di = 1 - fi, F = K[fi], D = K[di], up = S[fi].rt?.up, dn = S[di].rt?.dn, bits = [];
         if (up) bits.push(`in ${F}'s ${up[0]} games up ${CB_ROUT}+ at the half the 2nd half went ${F} ${sg(up[2])}, ${up[3].toFixed(1)} points in it (1st halves ${sg(up[1])})`);
         if (dn) bits.push(`${D}'s ${dn[0]} down ${CB_ROUT}+ at the half: the 2nd half ${D} ${sg(dn[2])}, ${dn[3].toFixed(1)} points`);
-        const head = live ? `${F} up ${Math.abs(mar)}${periodLeft(g, sport) == null && Math.abs(fracLeftRaw(g, sport) - 0.5) < 0.01 ? ' at the half' : ''}` : `A projected rout — the reading: ${F} by ${Math.abs(mar).toFixed(1)}`;
+        const nowM = live ? ((+g.homeTeamScore || 0) - (+g.awayTeamScore || 0)) * (fi ? 1 : -1) : 0, now = live && fl < 0.5 - 1e-6 && nowM !== Math.abs(mar) ? `, ${nowM > 0 ? `up ${nowM}` : nowM < 0 ? `down ${-nowM}` : 'level'} now` : ''; // (the 2nd half begun: where it stands, no clock)
+        const head = live ? `${F} up ${Math.abs(mar)} at the half${now}` : `A projected rout — the reading: ${F} by ${Math.abs(mar).toFixed(1)}`;
         if (bits.length) out.push(`${head}: ${bits.join(' · ')}`);
         if (!live) { const bn = [...(S[fi].bn || []).slice(0, 3).map(x => [x, F]), ...(S[di].bn || []).slice(0, 2).map(x => [x, D])];
           if (bn.length) out.push(`${herWords('Minutes in games decided by 15+, of his usual', sport)}: ${bn.map(([x, k]) => `${x[0]} (${k}) ${Math.round(x[1])} of ${Math.round(x[2])}`).join(' · ')}`); } // (herWords on the panel's own words only — never a name)
