@@ -5,7 +5,8 @@
 //  - the live lines tick with Real's clock, each showing what its own numbers say at the clock shown (the ticker reads a line's data-*
 //    once now — Chrome's own dataset, not a stand-in);
 //  - the learner is read from storage a few times in 10 s, not ~90 times a second (learnedSd's record kept a moment — lrnRO);
-//  - a review graded while it runs (another tab's write) is picked up within LRN_MS;
+//  - a review graded while it runs (another tab's write) is picked up within LRN_MS: with Real's clock stopped, the chances and ranges
+//    stand still till it is written, and move once it is (review: compared with the clock running, the clock's text alone moved them);
 //  - GET only, no page errors.
 //   node tests/v167l.js          (RP_FILE=<an older copy> runs it against that copy: the storage check fails on 1.66.0)
 const puppeteer = require('puppeteer');
@@ -91,12 +92,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const r0 = await pg.evaluate(() => ({ ...window.__reads })); await sleep(10000); const r1 = await pg.evaluate(() => ({ ...window.__reads }));
   const per = f => ((r1[f] || 0) - (r0[f] || 0)) / 10;
   check('the learner read from storage a few times in 10 s of play — never again for every line, every frame (1.66.0: ~90 a second on a live game\'s Team picks)', per('learn:') <= 2 && per('learnbak:') <= 2, { learn: per('learn:'), learnbak: per('learnbak:') });
-  // another tab grades a review: the spreads move within LRN_MS
-  const before = await pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lt[data-t="1"]')].map(x => x.closest('.pick, .best, .row, div')?.textContent || '').join('|'));
-  await pg.evaluate(l => { window.__store['learn:nba'] = l; }, learn(3)); await sleep(9000);
-  const after = await pg.evaluate(() => [...document.getElementById('real-predictor').shadowRoot.querySelectorAll('.lt[data-t="1"]')].map(x => x.closest('.pick, .best, .row, div')?.textContent || '').join('|'));
-  const rd = await pg.evaluate(() => ({ ...window.__reads }));
-  check('…a review graded in another tab (the learner\'s record written under it) is read again within 2 s of the next ask', (rd['learn:'] || 0) > (r1['learn:'] || 0) && before !== after, { reads: (rd['learn:'] || 0) - (r1['learn:'] || 0) });
+  // another tab grades a review: the spreads move within LRN_MS. (Review: Real's clock stopped first, so nothing but the learner can move
+  // what is compared — the chances and the ranges the spreads make; with the clock running, the clock's own text moved it, written or not.)
+  await pg.evaluate(() => { window.__sock.running = false; }); await sleep(7000); // (the panel's clock stops with Real's, and a draw after it)
+  const look = () => pg.evaluate(() => { const t = document.getElementById('real-predictor').shadowRoot.querySelector('.body')?.innerText || ''; return { pct: t.match(/\d+%/g) || [], likely: t.match(/likely [^·\n]+/g) || [], clock: (t.match(/\d+:\d\d(?:\.\d)? left/) || [''])[0] }; });
+  const s0 = await look(); await sleep(7000); const s1 = await look();
+  const rb = await pg.evaluate(() => ({ ...window.__reads }));
+  check('…with Real\'s clock stopped and nothing written, the chances and ranges stand still (what the check below compares)', s0.pct.length >= 6 && s0.clock && JSON.stringify(s0) === JSON.stringify(s1), { n: s0.pct.length, clock: s0.clock, same: JSON.stringify(s0) === JSON.stringify(s1) });
+  await pg.evaluate(l => { window.__store['learn:nba'] = l; }, learn(3)); await sleep(7000); // (LRN_MS, then the next draw)
+  const s2 = await look(), rd = await pg.evaluate(() => ({ ...window.__reads }));
+  check('…a review graded in another tab (the learner\'s record written under it) moves the chances and ranges within 2 s of the next ask — the clock still where it was', (rd['learn:'] || 0) > (rb['learn:'] || 0) && s2.clock === s1.clock && JSON.stringify(s2.pct) !== JSON.stringify(s1.pct) && JSON.stringify(s2.likely) !== JSON.stringify(s1.likely), { reads: (rd['learn:'] || 0) - (rb['learn:'] || 0), clock: s2.clock, before: s1.pct.slice(0, 6), after: s2.pct.slice(0, 6) });
   console.log('Real methods', JSON.stringify([...methods]));
   check('GET only to Real', methods.size > 0 && [...methods].every(m => m === 'GET'), [...methods]);
   console.log(`${checks} checks, ${wrong} wrong`);

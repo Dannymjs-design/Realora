@@ -3256,9 +3256,15 @@
   function poolPairs(pre, max) {
     const k0 = `${pre}|${max}`, now = Date.now(), w = poolVer(), m = poolMemo.get(k0);
     if (m && m.w === w && now >= m.at && now - m.at < POOL_MS) return m.v;
-    const v = cacheIndex().map(e => e[0]).filter(x => x.startsWith(pre)).slice(-max).map(k => [k, cacheGet(k)]);
+    // (review: a pool is kept only when no read it was made from was refused — the index, or a summary; a pool made from one Tampermonkey
+    // refused is for its one ask only, as in 1.66.0, never an empty or a short pool for the next POOL_MS. A summary missing or unparsed is read as
+    // cacheGet reads it — null — and doesn't stop the pool being kept: it would be the same at the next read.)
+    const idx = cacheIdxRead(); let ok = !!idx;
+    const get = k => { let s; try { s = GM_getValue(k, null); } catch { ok = false; return null; } try { return s ? JSON.parse(s) : null; } catch { return null; } }; // (cacheGet's read, told apart from a refusal)
+    const v = cacheIndex(idx || []).map(e => e[0]).filter(x => x.startsWith(pre)).slice(-max).map(k => [k, get(k)]);
+    if (!ok) { poolMemo.delete(k0); return v; }
     poolSweep(); poolMemo.set(k0, { at: now, w, v });
-    if (!poolGc) poolGc = setTimeout(function gc() { poolGc = 0; poolSweep(); if (poolMemo.size) poolGc = setTimeout(gc, POOL_MS) || 0; }, POOL_MS + 50) || 0; // (and once nothing asks: the reading's pools aren't kept after it)
+    if (!poolGc) poolGc = setTimeout(function gc() { poolGc = 0; poolSweep(); if (poolMemo.size) poolGc = setTimeout(gc, POOL_MS) || 0; }, POOL_MS + 50) || 0; // (the sweep: a pool is let go POOL_MS from when it was read — a hit never extends it, so another tab's puts are 8 s late at most — and a reading's pools aren't kept after it)
     return v;
   }
   /** Every finished game of this sport whose minute-by-minute summary is saved (grows as you browse), plus the ones given. */
@@ -10581,7 +10587,12 @@ Answer with the JSON object described by the response format.`;
   function lrnRO(sport) {
     const now = Date.now(), m = lrnMemo.get(sport);
     if (m && m.w === lrnVer() && now >= m.at && now - m.at < LRN_MS) return m.L;
-    const L = getLearn(sport); lrnMemo.set(sport, { at: now, w: lrnVer(), L }); // (the count taken after the read: getLearn may write the record itself)
+    const L = getLearn(sport);
+    // (review: a record from a failed read — the day's backup or nothing, `unread` — is for its one ask only, as in 1.66.0: never kept, so
+    // the next ask reads again and a failed read never passes for the record (1.28). Nor one with no graded games: it is the prior anyway,
+    // read again for little, and a missing record whose backup couldn't be read this time is put back at the next ask, as before.)
+    if (L.unread || !(+L.games > 0)) { lrnMemo.delete(sport); return L; }
+    lrnMemo.set(sport, { at: now, w: lrnVer(), L }); // (the count taken after the read: getLearn may write the record itself)
     return L;
   }
   function learnedSd(sport, which, frac = 1, L = lrnRO(sport)) {
