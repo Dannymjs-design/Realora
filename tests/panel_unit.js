@@ -105,7 +105,8 @@ check('Spread tile is the whole game\'s — not the 1st-half spread (81% in the 
 const t2 = tiles(show(reading([T('Total Corners', 'Over 7.5', 90, 'game', 'corners', { projection: 10 })]), null));
 check('no game total among the picks: the Total tile holds only the game\'s own total (1.63 — always there), never a corners line', /^Game goals: /.test(t2.Total || ''), JSON.stringify(t2));
 const h3 = show(reading([{ market: 'Total', pick: 'Over 2.5', confidence: 71, reason: 'r' }, { market: 'Spread', pick: 'ATA -0.5', confidence: 64, reason: 'r' }]), null), t3 = tiles(h3), b3 = bars(h3), o3 = tones(h3); // an older reading: no team / counts fields
-check('older readings without team / counts still fill both tiles (Over 2.5 71% in the C colour, ATA -0.5 64% in the D colour)', /^Over 2\.5 71%$/.test(t3.Total) && /^ATA -0\.5 64%$/.test(t3.Spread) && o3.Total === 'g-c' && o3.Spread === 'g-d' && b3.Total === 'g-c' && b3.Spread === 'g-d' && noLetters(h3), `${JSON.stringify(t3)} · ${JSON.stringify(o3)} · ${JSON.stringify(b3)}`);
+// (1.69.0 (r), R4: the Spread tile writes a line's minus as the card does — one minus on one screen, "ATA −0.5")
+check('older readings without team / counts still fill both tiles (Over 2.5 71% in the C colour, ATA −0.5 64% in the D colour)', /^Over 2\.5 71%$/.test(t3.Total) && /^ATA −0\.5 64%$/.test(t3.Spread) && o3.Total === 'g-c' && o3.Spread === 'g-d' && b3.Total === 'g-c' && b3.Spread === 'g-d' && noLetters(h3), `${JSON.stringify(t3)} · ${JSON.stringify(o3)} · ${JSON.stringify(b3)}`);
 
 // ---- a fresh read on its way: the current reading stays up
 show(four, live(2, 0, 6)); S.cur.phase = 'busy'; S.cur.step = 'Score changed (0-0 → 2-0): reading the game so far';

@@ -1749,7 +1749,9 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - (j) the line a tile names at your bar, held steady;
   - (k1) and (k2) the five display choices;
   - (L1) the path chart, back-filled from the start of the game;
-  - (L2) the live clock that goes up and down, and the live projection's dip-then-jump.
+  - (L2) the live clock that goes up and down, and the live projection's dip-then-jump;
+  - (L3) two more outside clocks — NCAA.com's college scoreboard and the NBA's play-by-play;
+  - (r) the review of the groups joined.
 
   (a), (b), (i) and (j) were built in the main session, on the integration branch. (c)–(g) were each built in their own worktree on (a)'s first commit (`54c95dd`), and (h1) and (h2) on a build with (i) and (j). They were then merged one by one (see "Merging" at the end).
 
@@ -2096,6 +2098,16 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   **1.69.0 (L1) — the path chart, back-filled from the start of the game** <!-- TODO L1 -->
 
   **1.69.0 (L2) — the live clock that goes up and down, and the live projection's dip-then-jump** <!-- TODO L2 -->
+
+  **1.69.0 (r) — the review's findings on the groups joined** (`tests/v169r_unit.js`). Four reviewers read the joined build (5dfca58), each on its own groups: R1 (c), (d) and the merge (m), R2 (e) and (f), R3 (g), (a) and (b), R4 (h1), (h2), (j), (k1) and (k2). Each finding below has a check that fails on the build before the fix.
+  - R1 (important): football's field-goal entry in TEAM_STATS read a basketball team's "3-Point Field Goals Made" (and "Total …", "Three Point …") as field goals: never followed in basketball, the problem log's "field goals are followed in football only", and the same bet key as "Field Goals Made". The entry now steps over a 3-point word before "field goals", and the threes' entry reads "3-Point Field Goals Made" and "3 Pointers". The tracker says "10 threes so far", never "10 3-point".
+  - R1: a team's shooting percentage ("Team Field Goal Percentage", "SAS 3-Point Percentage") was read as a count. The field-goal, threes and two-pointer entries now leave a percentage, a rate or a "pct" alone.
+  - R1: a margin band, a part or a race named in points ("Winning Margin 1-2 Points", "Quarter 2 Points", "Winning Margin 1-3 Points") was read as 2- or 3-pointers. A "2 points" / "3 points" after a number's dash, or after a part, a margin, "by", "exactly", "within" or a race, is no count of baskets.
+  - R4 (important): the line switch's "Main lines" count at "End 4th" with a winner asked `playedOut`, while the tab counts by `lbFinNow` (h1), so it said 0 beside a board of 3. `lmCount` asks `lbFinNow`.
+  - R4: the head's chance now (k2) showed with the Live board off, when the Winner tile says the reading's own call. It is asked only with the board on (`boardOn`).
+  - R4: Top picks and the pre-game Spread tile wrote "WIS -30.5" beside the card's "WIS −30.5". Both go through `lnMinus` (k1); the pick itself, which the keys read, keeps its "-".
+  - R4: your bar moved made the held line (j) "fall": the line at the old bar was said as under the new one. `ladHoldMem` keeps the bar, and a new bar starts the hold afresh.
+  - Left: R4's note that `propMinsOf` prices at an old box's game but asks the head's blowout note at the game now — not confirmed on a fixture; no change.
 
   **1.69.0 (m) — the merge's own fixes** (`tests/v169m_unit.js`):
   - (c) × (f): basketball's made field goals (`'hoops'`, ahead in TEAM_STATS) took football's place: `FG_ALTS`, found by the first entry that reads "field goals", became basketball's. `FG_ALTS` is football's own entry again (`!sp`), and `FG_HOOPS` is basketball's. `fgEither` counts a sport-less caller's `FG_HOOPS` by the box it is given: a box with football's lines, its kickers (`footballFgs`); any other, the team box's fg. `countsOf` looks its counts word up by the sport, and the stop point's team count (`spRowWith`), the live check's "wait for the players' box" and the problem log's field-goal reason (`whyNoTrack`: "followed in football only" for a basketball team's) ask by the sport (`09ce410`, `11e4819`).
@@ -2479,6 +2491,8 @@ Moved out of `CLAUDE.md` in 1.58 so that file holds only the rules, the layout, 
   - (k2) changed, each where its old expectation is what the user asked to change (a comment in each says so): `v129_half_unit` (the head's text), `v165a_unit` (no badge and no blowout words on the cards; its 70- and 210-case loops check the words drop exactly when the tracker says a blowout), `v165b_unit` (the LIVE line's note as drawn), `v166a_unit` item 2, `v169h1_unit` item 5 (the projected score in the head's hover) and `v169h2_unit` item 2 with its guard.
   - (L1) <!-- TODO v169l1 -->
   - (L2) <!-- TODO v169l2 -->
+  - (r) `tests/v169r_unit.js` (13 checks; 9 wrong on the groups joined, 5dfca58 — the other 4 are guards that pass on both): the team counts' words (a basketball team's "3-Point Field Goals Made" read, followed at the final and live and keyed as threes; a percentage and a margin's or part's points no count; the 2-pointers, their tries and "3 Pointers" still read), the line switch's count at "End 4th", the head with the Live board off, one minus on one screen, and your bar moved under a held line.
+  - (r) changed: `tests/panel_unit.js`'s older-readings tile reads "ATA −0.5" and `tests/v129_names_unit.js`'s Spread tile "CLE −4.5" (R4: the tile's minus is the card's).
   - (m) `tests/v169m_unit.js` (7 checks; 5 wrong on 1.68.0, 3 on the groups joined as written): a football side's field goals with the sport known and with a caller that doesn't know it, both sides' together, a basketball side's from its team box, football's "Field Goals Attempted" no count (guard), the stop point's and the live check's by the sport (from the source), and the board drawn listing only its own mode's won lines.
   - (m) changed: `tests/v168d_unit.js` §3 (its game to come inside your own day; it failed after 21:00 local on 1.68.0 too), and the tests that pinned `FIX_BUILT_V` 12 or `BETS_V` 7 — `v167m2_unit` D7, `v168j_unit`, `v169c_unit`, `v169e_unit`, `v169g_unit`, `fold_unit` and `live121_unit`.
   - Every string a browser test replaces is as it was. The source pieces the older unit tests read are as they were but for the ones changed above, and the new ones are listed in CLAUDE.md's Testing list.
