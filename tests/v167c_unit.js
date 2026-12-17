@@ -121,8 +121,8 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   const sh = F('shKeep')({ game: { id: GID }, teamIds: [A, H], deep }, 'nba');
   T('5. the reading keeps each side\'s shooting in its last games read in full (shKeep → `sh`: FG, 3P, FT made / tried, games)', () => [sh && JSON.stringify(sh[String(A)]) === JSON.stringify([240, 528, 78, 210, 102, 132, 6]) && sh[String(H)][6] === 6, sh]);
   const rec = rec0({ sh }); S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec;
-  setGame(game(2, 3, 0, 40, 47), { liveTeamBox: TEAMBOX({ fg: '17/39', '3fg': '3/14', fts: '6/9' }, { fg: '16/36', '3fg': '4/11', fts: '2/4' }) });
-  T('…the Total tile says what is far off on enough tries: "AWY 3P 3/14 (21%) usual 37% ▼"', () => { const h = txt(S.shlHtml(rec, S.cur.game, 'nba', NM)); return [/^Shooting against its usual: AWY 3P 3\/14 \(21%\) usual 37% ▼$/.test(h), h]; });
+  setGame(game(2, 3, 0, 40, 47), { liveTeamBox: TEAMBOX({ fg: '17/39', '3fg': '2/20', fts: '6/9' }, { fg: '16/36', '3fg': '4/11', fts: '2/4' }) });
+  T('…the Total tile says what is far off on enough tries: "AWY 3P 2/20 (10%) usual 37% ▼" (review: 2 standard errors at the usual rate — 3/14 was inside them)', () => { const h = txt(S.shlHtml(rec, S.cur.game, 'nba', NM)); return [/^Shooting against its usual: AWY 3P 2\/20 \(10%\) usual 37% ▼$/.test(h), h]; });
   setGame(game(2, 3, 0, 40, 47), { liveTeamBox: TEAMBOX({ fg: '17/39', '3fg': '1/5', fts: '6/9' }, { fg: '16/36', '3fg': '4/11', fts: '2/4' }) });
   T('…too few tries (5 threes) says nothing', () => { const h = S.shlHtml(rec, S.cur.game, 'nba', NM); return [h === '', h]; });
   T('…no `sh` on the reading (before 1.67.0): nothing', () => { const r2 = rec0(); S.cur.preds = { pre: r2, live: null, half: null, live2: null }; const h = S.shlHtml(r2, S.cur.game, 'nba', NM); S.cur.preds = { pre: rec, live: null, half: null, live2: null }; return [h === '', h]; });
