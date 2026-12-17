@@ -16515,7 +16515,7 @@ Answer with the JSON object described by the response format.`;
     .cat { cursor: pointer; user-select: none; } .cat:hover { color: var(--txt); } .cat .cv::before { content: '▾'; display: inline-block; width: 1em; margin-right: 2px; transition: transform .15s; } .catg.shut > .cat .cv::before { transform: rotate(-90deg); } .catg.shut > .catb { display: none; } .catg.shut > .cat .ch::after { content: 'tap to show · '; text-transform: none; letter-spacing: 0; font-weight: 450; } .catg.shut > .cat { margin-bottom: 2px; }
     .watch.scalp.done { border: 1px dashed var(--line); background: var(--card); } .watch.scalp.done > .h { color: var(--mute); } .watch.scalp:not(.done) { border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 8%, var(--card)); } .watch.scalp > .h { color: var(--mid); font-size: 12px; letter-spacing: .05em; } .watch.scalp .wrow { color: var(--txt); padding: 6px 0; border-top: 1px solid var(--line2); } .watch.scalp > .h + .wrow { border-top: 0; } .flipa { padding-top: 1px; margin-top: -1px; } .catg.shut > .cat .ch0::after { content: 'tap to show'; } .watch.scalp .wto { color: var(--mid); font-weight: 650; } .wdrop { color: var(--ok); font-weight: 700; }
     .scalpcall, .oscall { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; margin: 4px 0 10px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--mid); border-left-width: 4px; background: color-mix(in srgb, var(--mid) 10%, var(--card)); font-size: 12px; color: var(--txt); cursor: pointer; } .scalpcall > b, .oscall > b { color: var(--mid); white-space: nowrap; } .oscall { border-color: var(--gd); background: color-mix(in srgb, var(--gd) 9%, var(--card)); cursor: default; } .oscall > b { color: var(--gd); } .scalpcall .go { margin-left: auto; color: var(--mid); white-space: nowrap; font-weight: 600; }
-    .oscall.osnow { flex-direction: column; align-items: flex-start; } .spk2 { vertical-align: middle; color: var(--acc); } .tspk { display: inline-flex; vertical-align: middle; margin-left: 4px; } .scdc { color: var(--mid); } .lynp { font-variant-numeric: tabular-nums; }
+    .oscall.osnow { flex-direction: column; align-items: flex-start; } .spk2 { vertical-align: middle; color: var(--acc); } .ppw { margin: 3px 0 2px; } .ppc { display: block; width: 100%; max-width: 300px; height: auto; color: var(--acc); } .ppc .ppg { stroke: var(--line); stroke-width: 1; } .ppc .pr { stroke: var(--ok); stroke-width: 1; stroke-dasharray: 3 2; opacity: .85; } .ppc .pr.ps { stroke: var(--mid); } .ppc text { font-size: 8px; fill: var(--dim); font-family: inherit; } .ppc .pt { fill: var(--ok); } .ppc .pt.ps { fill: var(--mid); } .ppc .ph { fill: var(--txt); } .ppc .pd { fill: currentColor; } .ppc .pn { fill: currentColor; stroke: var(--card); stroke-width: 1; } .lhout { color: var(--dim); } .tspk { display: inline-flex; vertical-align: middle; margin-left: 4px; } .scdc { color: var(--mid); } .lynp { font-variant-numeric: tabular-nums; }
     .why .wl, .why .al { display: inline-block; font-size: 9.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 0 5px; border-radius: 4px; margin-right: 3px; vertical-align: 1px; } .why .wl { color: #9cc4ff; background: rgba(91,157,255,.12); } .why .al { color: #ffb3a8; background: rgba(255,107,94,.12); }
     .why.miss { border-left: 2px solid var(--gf); padding-left: 7px; } .atg { display: inline-block; padding: 0 5px; border-radius: 5px; background: rgba(255,107,107,.12); color: #ffc2bd; font-size: 11px; } /* 1.52: why a prop missed */ .rkh .rkp { font-weight: 700; } .risk .rkt { display: block; } .risk .rkl .rkx { color: var(--mid); } .why .tn.tg { color: #bdf0cc; } .why .tn.ta { color: #ffe0a6; } .why .tn.tr { color: #ffb4ad; } .why .tn b.sk, .why .tn b.sn { color: inherit; } /* 1.52: each clause by what it does for the pick */ .why .sr { color: var(--cal); font-weight: 600; } .why b.sk { color: var(--txt); font-weight: 700; } .why b.sn { color: #ffe08a; font-weight: 600; font-variant-numeric: tabular-nums; } .why .ss { display: block; margin-top: 2px; }
     .rku { margin-top: 5px; padding: 4px 7px; border-radius: 7px; background: rgba(255,145,66,.1); border: 1px solid rgba(255,145,66,.28); color: #ffcfa8; font-size: 11.5px; } .rku b { color: var(--gd); font-weight: 700; } .rku .sr { color: var(--cal); font-weight: 600; } .rku .rkn { color: var(--dim); }
@@ -29616,7 +29616,9 @@ Answer with the JSON object described by the response format.`;
       const one = t => { let st = null; try { st = anchorLive(trackPick(t, false, rl, g, cur.liveBox), t); } catch { st = null; } if (!st || st.done || !st.nums) return null; const n = { ...st.nums, pj: 1 }; try { n.bk = bandKey(t, false, rl); n.wk = bandWide(t, false, rl) || n.bk; } catch { return null; } pjSee(n, Date.now(), { trdOnly: true }); return n; };
       const tot = one({ market: 'Total', pick: `Under ${far}`, team: 'game', counts: 'score', confidence: 50, reason: '' });
       const mar = A ? one({ market: 'Spread', pick: `${A} +${far}`, team: A, counts: 'score', confidence: 50, reason: '' }) : null;
-      const v = { tot: tot || null, mar: mar && mar.kind === 'margin' ? mar : null }; trdGnMem.sig = sig; trdGnMem.v = v; return v;
+      const v = { tot: tot || null, mar: mar && mar.kind === 'margin' ? mar : null }; trdGnMem.sig = sig; trdGnMem.v = v;
+      if (v.tot) ppSee('t', v.tot); if (v.mar) ppSee('m', v.mar); // (1.69.0 (i): the path the tiles draw — ppSee)
+      return v;
     } catch { return null; }
   }
   /** A line's chance now as the Live cards show it (null once settled or unpriced). */
@@ -29699,6 +29701,149 @@ Answer with the JSON object described by the response format.`;
     const po = side === 'Under' ? 1 - st.p : st.p, q = phi(zOf(e(po)) + h.dz), q2 = Math.max(po - h.dp, Math.min(po + h.dp, q));
     return { ...st, p: side === 'Under' ? 1 - q2 : q2, raw: st.p, shifted: true };
   }
+  /* 1.69.0 (i) — the live number's path on the Total and Spread tiles (the user, Dec 17 2026, of the Total tile's small line in DSU @ WIS:
+   * "i kinda like the blue graph bar thing we can implement something thats in that direction high of 145 and low of 137 i was in a close
+   * predicament at under 144 which i took when live was at 137 and it slowly climbed up"). The game's own total and margin — the numbers the
+   * tiles' heads say they are on track for, as trdGameNums prices them at every draw — are kept as they went, one point a PP_STEP of game
+   * time (the game's seconds played, overtime after regulation: ppX), in storage (`pjpath`: the last PP_GAMES games, PP_LIFE), so a
+   * reload keeps the path. Under the tile's head a chart of it since this browser began following the game: its high and its low marked
+   * with their numbers, the number now, the periods' ends, the line the tile names at your bar and your ★ lines of it drawn across (the
+   * chart is then inside .nolog, as every ★ element), and a line under it: "Since the tip: high 145.0 (Q3 6:12) · low 137.0 (Q2 8:30) ·
+   * now 141.8". The panel's own numbers, display only: no request, no price, no chance reads it; nothing of it goes to Claude, the review,
+   * the learners, Edge, the problem log or the watch log (its ★ lines). 1.63.10 kept a high / low off the tiles ("those stay on the
+   * cards"); this is the user's newer word. */
+  const PP_KEY = 'pjpath', PP_STEP = 20, PP_PTS = 260, PP_GAMES = 12, PP_LIFE = 2 * 864e5, PP_SAVE = 60000, PP_MIN = 4, PP_SPAN = 180;
+  let ppMem = null, ppSaved = 0; const ppMine = new Set();
+  const ppLoad = () => { if (!ppMem) { let v = null; try { v = gv(PP_KEY, null); } catch { v = null; } ppMem = isRec(v) ? v : {}; } return ppMem; };
+  /** The game's seconds played at a number's moment (its own seconds left): regulation, then each overtime after it; null with no clock. */
+  function ppX(g, sp, secs) {
+    const P = REG_PERIODS[sp], M = PERIOD_MIN[sp]; if (!P || !M || secs == null || !Number.isFinite(+secs) || !g) return null;
+    const reg = P * M * 60, per = +g.period || 1;
+    if (per > P) { const ol = (otLenOf(sp, g) || 5) * 60; return Math.round(reg + (per - P - 1) * ol + Math.max(0, ol - Math.min(ol, +secs))); }
+    return Math.round(Math.max(0, Math.min(reg, reg - +secs)));
+  }
+  /** A look of the game's total ('t') or margin ('m', the away side's) into the stored path. */
+  function ppSee(kind, n, now = Date.now(), g = cur.game, sp = cur.sport, key = cur.key) {
+    try {
+      if (!n || !key || !g || !isLive(g) || playedOut(g) || (kind !== 't' && kind !== 'm')) return;
+      const x = ppX(g, sp, n.secs), v = kind === 'm' ? +n.have + +n.more : Math.max(+n.have, +n.have + +n.more);
+      if (x == null || !Number.isFinite(v)) return;
+      const M = ppLoad(), G = isRec(M[key]) ? M[key] : (M[key] = { at: now }), a = Array.isArray(G[kind]) ? G[kind] : (G[kind] = []);
+      const b = Math.floor(x / PP_STEP), p = [x, Math.round(v * 10) / 10];
+      let i = a.length; while (i > 0 && +a[i - 1][0] > x) i--; // (in game-time order: a draw at Real's read lands behind the ticked clock's)
+      if (i > 0 && Math.floor(+a[i - 1][0] / PP_STEP) === b) a[i - 1] = p; else if (i < a.length && Math.floor(+a[i][0] / PP_STEP) === b) a[i] = p; else a.splice(i, 0, p);
+      while (a.length > PP_PTS) a.shift();
+      G.at = now; ppMine.add(key);
+      if (now - ppSaved >= PP_SAVE) ppPersist(now);
+    } catch { /* display only */ }
+  }
+  function ppPersist(now = Date.now()) {
+    ppSaved = now; const M = ppLoad();
+    let S = null; try { S = gv(PP_KEY, null); } catch { S = null; } // (another tab's games as it left them)
+    if (isRec(S)) for (const g of Object.keys(S)) if (!ppMine.has(g) && isRec(S[g])) M[g] = S[g];
+    for (const g of Object.keys(M)) if (!(isRec(M[g]) && now - (+M[g].at || 0) < PP_LIFE)) delete M[g];
+    for (const g of Object.keys(M).sort((a, b) => (+M[b].at || 0) - (+M[a].at || 0)).slice(PP_GAMES)) delete M[g];
+    try { gs(PP_KEY, M); } catch { /* kept in this tab */ }
+  }
+  /** "Q3 6:12", "2nd half 14:10", "P2 8:00", "67'", "OT 2:30" — a moment of the game by its seconds played. */
+  function ppWhen(x, sp) {
+    const P = REG_PERIODS[sp], M = PERIOD_MIN[sp]; if (!P || !M || !Number.isFinite(+x)) return '';
+    const per = M * 60, reg = P * per, cl = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+    if (sp === 'soccer') return `${Math.min(90, Math.floor(+x / 60) + 1)}'`;
+    if (+x >= reg && +x > 0) { const ol = (otLenOf(sp) || 5) * 60, i = Math.floor((+x - reg) / ol), r = ol - ((+x - reg) % ol); return `${i ? `${i + 1}OT` : 'OT'} ${cl(+x === reg ? ol : r)}`; }
+    const i = Math.min(P - 1, Math.floor(+x / per)), r = per - (+x - i * per);
+    const lab = P === 2 ? `${i + 1 === 1 ? '1st' : '2nd'} half` : sp === 'nhl' ? `P${i + 1}` : `Q${i + 1}`;
+    return `${lab} ${cl(r)}`;
+  }
+  const ppSince = (x0, sp) => (+x0 <= 90 ? (HOOPS.has(sp) ? 'Since the tip' : sp === 'nhl' ? 'Since the puck drop' : 'Since kick-off') : `Since ${ppWhen(x0, sp)}`);
+  /** The path drawn: P [[x, v]…] in time order; o: { refs: [{ v, lab, cls }], per (a period's seconds), fmt } → svg or ''. */
+  function ppSvg(P, o = {}) {
+    if (!P || P.length < 2) return '';
+    const W = 200, H = 58, L = 3, R = 42, T = 11, B = 11, f = o.fmt || (v => (Math.round(v * 10) / 10).toFixed(1));
+    const xs = P.map(p => +p[0]), vs = P.map(p => +p[1]), x0 = xs[0], x1 = xs[xs.length - 1];
+    const il = Math.min(...vs), ih = Math.max(...vs), sp0 = Math.max(1, ih - il);
+    const refs = (o.refs || []).filter(r => Number.isFinite(+r.v) && +r.v >= il - Math.max(4, 1.5 * sp0) && +r.v <= ih + Math.max(4, 1.5 * sp0));
+    let lo = Math.min(il, ...refs.map(r => +r.v)), hi = Math.max(ih, ...refs.map(r => +r.v)); if (!(hi - lo > 1e-9)) { lo -= 0.5; hi += 0.5; }
+    const pad = 0.06 * (hi - lo); lo -= pad; hi += pad;
+    const X = x => L + ((x - x0) / Math.max(1e-9, x1 - x0)) * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B), r1 = v => v.toFixed(1);
+    let grid = ''; const per = +o.per || 0;
+    if (per > 0) for (let k = Math.ceil((x0 + 1) / per) * per; k < x1; k += per) grid += `<line class="ppg" x1="${r1(X(k))}" x2="${r1(X(k))}" y1="${T - 2}" y2="${H - B + 2}"/>`;
+    const ys = refs.map(r => ({ ...r, y: Y(+r.v) })).sort((a, b) => a.y - b.y); for (let i = 1; i < ys.length; i++) ys[i].ty = Math.max(ys[i].y, (ys[i - 1].ty ?? ys[i - 1].y) + 9);
+    const rl = ys.map(r => `<line class="pr ${r.cls || ''}" x1="${L}" x2="${W - R}" y1="${r1(r.y)}" y2="${r1(r.y)}"/><text class="pt ${r.cls || ''}" x="${W - R + 3}" y="${r1(Math.min(H - 1, (r.ty ?? r.y) + 3))}">${esc(r.lab)}</text>`).join('');
+    const line = P.map(p => `${r1(X(+p[0]))},${r1(Y(+p[1]))}`).join(' ');
+    const ihI = vs.indexOf(ih), ilI = vs.lastIndexOf(il), cx = x => Math.max(L + 14, Math.min(W - R - 14, X(x)));
+    const mk = (i, v, up) => `<circle class="pd" cx="${r1(X(xs[i]))}" cy="${r1(Y(v))}" r="2"/><text class="ph" x="${r1(cx(xs[i]))}" y="${r1(up ? Math.max(8, Y(v) - 3.5) : Math.min(H - 1, Y(v) + 9.5))}" text-anchor="middle">${esc(f(v))}</text>`;
+    const last = P[P.length - 1], hl = ih - il >= 0.05 ? `${mk(ihI, ih, true)}${mk(ilI, il, false)}` : '';
+    return `<svg class="ppc" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${grid}${rl}<polyline points="${line}" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>${hl}<circle class="pn" cx="${r1(X(+last[0]))}" cy="${r1(Y(+last[1]))}" r="2.6"/></svg>`;
+  }
+  /** The path of the game on screen's total ('t') or margin ('m'), the number now added: [[x, v]…] (a margin from side s 'a' / 'h'), or null
+   *  under PP_MIN points or PP_SPAN of game time. */
+  function ppPath(kind, n, s = 'a', g = cur.game, sp = cur.sport, key = cur.key) {
+    try {
+      if (!n || !g || !isLive(g) || playedOut(g)) return null;
+      const G = ppLoad()[key], a = G && Array.isArray(G[kind]) ? G[kind].filter(p => Array.isArray(p) && Number.isFinite(+p[0]) && Number.isFinite(+p[1])).map(p => [+p[0], +p[1]]) : [];
+      const sg = kind === 'm' && s === 'h' ? -1 : 1, x = ppX(g, sp, n.secs), v = kind === 'm' ? +n.have + +n.more : Math.max(+n.have, +n.have + +n.more);
+      const P = a.map(p => [p[0], sg * p[1]]);
+      if (x != null && Number.isFinite(v)) { const now = [x, Math.round(sg * v * 10) / 10]; while (P.length && P[P.length - 1][0] >= x - 1) P.pop(); P.push(now); }
+      if (P.length < PP_MIN || P[P.length - 1][0] - P[0][0] < PP_SPAN) return null;
+      return P;
+    } catch { return null; }
+  }
+  /** The chart and its line for a tile → html or ''. refs: [{ v, lab, cls, star }] (a ★ one puts the whole chart inside .nolog); fmt: a number
+   *  as the tile writes it; what: "total" / "DUKE's margin". */
+  function ppHtml(P, o = {}) {
+    try {
+      if (!P) return '';
+      const sp = o.sp || cur.sport, f = o.fmt || (v => (Math.round(v * 10) / 10).toFixed(1)), vs = P.map(p => p[1]);
+      const ih = Math.max(...vs), il = Math.min(...vs), hiI = vs.indexOf(ih), loI = vs.lastIndexOf(il), last = P[P.length - 1];
+      const svg = ppSvg(P, { refs: o.refs, per: (PERIOD_MIN[sp] || 0) * 60, fmt: f }); if (!svg) return '';
+      const star = (o.refs || []).some(r => r.star), words = ih - il >= 0.05 ? `high ${f(ih)} (${ppWhen(P[hiI][0], sp)}) · low ${f(il)} (${ppWhen(P[loI][0], sp)}) · now ${f(last[1])}` : `steady at ${f(last[1])}`;
+      const tip = `Where the ${o.what || 'total'} has been on track for ${ppSince(P[0][0], sp).replace(/^S/, 's')}, as this browser priced it — the reading's numbers, not a price: its high and its low marked, the line this tile names at your bar${star ? ' and your ★ lines' : ''} drawn across. Display only.`;
+      return `<div class="lw ppw${star ? ' nolog' : ''}" title="${esc(tip)}">${svg}<div class="dim">${esc(ppSince(P[0][0], sp))}: ${esc(words)}</div></div>`;
+    } catch { return ''; }
+  }
+  /** Your ★ lines of the game's total (tk: its bet's key) as the chart's lines across. */
+  function ppStarsTot(tk) { try { const M = mbLoad(); return M.l.filter(e => Array.isArray(e.b) && e.b[0] === tk && Number.isFinite(+e.b[2]) && !e.res).slice(-2).map(e => ({ v: +e.b[2], lab: `★ ${e.b[1] === 'under' ? 'U' : 'O'} ${+e.b[2]}`, cls: 'ps', star: 1 })); } catch { return []; } }
+  /** …of a spread of the whole game, in side s's margin ('a' / 'h'): "S +3.5" covers past −3.5. */
+  function ppStarsMar(tk, s, nm) { try { const M = mbLoad(); return M.l.filter(e => Array.isArray(e.b) && e.b[0] === tk && Number.isFinite(+e.b[2]) && e.b[2] != null && !e.res).slice(-2).map(e => { const own = e.b[1] === s, v = own ? -+e.b[2] : +e.b[2]; const S2 = e.b[1] === 'h' ? tkOf(nm, 'h') : tkOf(nm, 'a'); return { v, lab: `★ ${S2} ${+e.b[2] > 0 ? '+' : '−'}${Math.abs(+e.b[2])}`, cls: 'ps', star: 1 }; }); } catch { return []; } }
+
+  /* 1.69.0 (j) — the line a tile names at your bar held steady (the user, Dec 17 2026, DSU @ WIS: "And lines under it still goes up and
+   * down. It went from under 150. To under 148 just back and forth making the user debating on what to choose. I don't like that"). The
+   * Total tile's "← the line past the 85% bar now" (an Under and an Over) and the Spread tile's "← the first line at your bar now" were the
+   * first line at the bar at every draw, so each wobble of the live number moved them a point and back. Now the line named stays named while
+   * it is still at the bar (and past its likely range, where the totals' rule asks it): a tighter line takes its place only once it is
+   * LH_IN points past the bar and has stayed so LH_DWELL; the named line moves out only when it falls under the bar — and the tile says so
+   * for LH_SAY ("Under 148.5 fell to 82% — the line past the bar moved out"). The line near an even chance ("needs N more") moves only once
+   * the number has moved LH_COIN whole points from it. Tab memory only (a reload names the first line at the bar again); display only — no
+   * chance changes, nothing is sent anywhere. */
+  const LH_IN = 3, LH_DWELL = 30000, LH_SAY = 120000, LH_COIN = 2;
+  const ladHoldMem = new Map();
+  /** → { k, out }: the line to name. first: the first line at the bar now (null: none); o: { ok(k) — at the bar as the tile names it, pc(k)
+   *  — its chance or null, tighter(a, b), cands(first, held) — the lines tighter than held from first, tightest first, B — the bar }. */
+  function ladHold(id, first, o, now = Date.now()) {
+    if (ladHoldMem.size > 400) ladHoldMem.clear();
+    const m = ladHoldMem.get(id);
+    if (!m) { ladHoldMem.set(id, { k: first, c: null, out: null }); return { k: first, out: null }; }
+    let okH = false; try { okH = m.k != null && !!o.ok(m.k); } catch { okH = false; }
+    if (!okH) {
+      let p = null; if (m.k != null && m.k !== first) try { p = o.pc(m.k); } catch { p = null; }
+      if (p != null) m.out = { k: m.k, pc: p, at: now }; // (it fell under the bar — said, unless the score settled it)
+      m.k = first; m.c = null;
+    } else if (first != null && o.tighter(first, m.k)) {
+      let best = null; try { for (const k of o.cands(first, m.k)) { const p = o.pc(k); if (p != null && p >= o.B + LH_IN && o.ok(k)) { best = k; break; } } } catch { best = null; }
+      if (best == null) m.c = null;
+      else if (!m.c) m.c = { since: now };
+      else if (now - m.c.since >= LH_DWELL) { m.k = best; m.c = null; m.out = null; }
+    } else m.c = null;
+    const out = m.out && now - m.out.at < LH_SAY && m.out.k !== m.k ? m.out : null;
+    return { k: m.k, out };
+  }
+  /** The line near an even chance held: the one named stays while the number is within LH_COIN of it and the score hasn't settled it. */
+  function ladHoldCoin(id, want, open) {
+    const m = ladHoldMem.get(id);
+    if (m && m.k != null && Math.abs(want - m.k) < LH_COIN && open(m.k)) return m.k;
+    ladHoldMem.set(id, { k: want, c: null, out: null }); return want;
+  }
   /** The Total tile in play → { html, safe } or null (no live numbers: the tile as before). */
   function ladTot(r) {
     const sp = r?.sport || cur.sport, g = cur.game;
@@ -29720,7 +29865,12 @@ Answer with the JSON object described by the response format.`;
     // (an Over's chance only falls with its line, an Under's only rises: the first at the bar is found by halving)
     let safeO = null; { let lo = k0, hi = Math.max(k0, Math.floor(proj)); if (okO(lo)) { while (lo < hi) { const m = Math.ceil((lo + hi) / 2); if (okO(m)) lo = m; else hi = m - 1; } safeO = lo; } }
     let safeU = null; { let lo = k0, hi = Math.ceil(Math.max(proj, Array.isArray(band) ? +band[1] : proj) + 4 * sd + 2); if (okU(hi)) { while (lo < hi) { const m = Math.floor((lo + hi) / 2); if (okU(m)) hi = m; else lo = m + 1; } safeU = lo; } }
-    const coinO = Math.max(k0, Math.floor(proj - 0.5)); // (the Over just under where it is on track to end; a goal sport: the next Over still open first)
+    const fU = safeU, fO = safeO; // (1.69.0 (j): the first lines at the bar now — the tile names the held ones, ladHold)
+    { const sr = (f, h, d) => { const r = []; for (let k = f; d > 0 ? k < h : k > h; k += d) { r.push(k); if (r.length >= 40) break; } return r; };
+      const hU = ladHold(`${cur.key}|tU`, safeU, { ok: okU, pc: k => one('Under', k).pc, tighter: (a, b) => a < b, cands: (f, h) => sr(f, h, 1), B });
+      const hO = ladHold(`${cur.key}|tO`, safeO, { ok: okO, pc: k => one('Over', k).pc, tighter: (a, b) => a > b, cands: (f, h) => sr(f, h, -1), B });
+      safeU = hU.k; safeO = hO.k; var lhOut = [['Under', hU.out], ['Over', hO.out]].filter(x => x[1]); }
+    const coinO = ladHoldCoin(`${cur.key}|tC`, Math.max(k0, Math.floor(proj - 0.5)), k => k >= k0); // (the Over just under where it is on track to end; a goal sport: the next Over still open first — 1.69.0 (j): held within LH_COIN)
     const want = [['Over', cnt ? k0 : coinO, 'near'], ['Under', safeU, 'safe'], ['Over', safeO, 'safe'], ['Over', coinO, ''], ['Under', cnt && safeU != null ? safeU - 1 : null, '']];
     const rows = [];
     for (const [side, k, tag] of want) {
@@ -29734,19 +29884,21 @@ Answer with the JSON object described by the response format.`;
     if (!rows.length) return null;
     rows.sort((a, b) => (a.side === b.side ? a.k - b.k : a.side === 'Over' ? -1 : 1));
     const unit = /^(mlb|ncaabb)$/.test(sp) ? ['run', 'runs'] : /^(soccer|nhl)$/.test(sp) ? ['goal', 'goals'] : ['point', 'points'];
-    const mark = totBar() > minConf() ? `← the line past the ${B}% bar now` : `← the first line at your ${B}% bar now`;
+    const markOf = x => (totBar() > minConf() ? `← the line past the ${B}% bar now` : `← the ${(x.side === 'Under' ? fU : fO) === x.k ? 'first ' : ''}line at your ${B}% bar now`); // (1.69.0 (j): a held line is no longer the first)
     const tdn = trdOf(n), tdh = tdn ? `<div class="lw ltrd">${trdHtml(n, tdn)}</div>` : ''; // (1.66.0 (b): which way the total has been going — under the head, and named on the line at the bar)
     const body = rows.map(x => { let note = '';
-      if (x.safe) note = `${mark}${tdn ? ` · <span class="trd t-mid">the total ${tdn.up ? 'running hot' : 'running cold'}</span>` : ''}`;
+      if (x.safe) note = `${markOf(x)}${tdn ? ` · <span class="trd t-mid">the total ${tdn.up ? 'running hot' : 'running cold'}</span>` : ''}`;
       else {
         const need = Math.max(1, Math.ceil(x.L - now)), inR = x.pc >= B && RR && (x.side === 'Under' ? !(x.L > +band[1]) : !(x.L < +band[0])); // (at the bar, but a total is a pick only past its range — rangeRule)
         note = [x.near ? `needs ${need === 1 && unit[0] !== 'point' ? `a ${unit[0]}` : `${need} more ${need === 1 ? unit[0] : unit[1]}`}${ladOneIn(x.pc / 100) ? ` — ${ladOneIn(x.pc / 100)}` : ''}` : '', inR ? 'inside its likely range' : ''].filter(Boolean).join(' · ');
       }
       return ladRow(`${x.side} ${x.L}`, x.pc, note, x.safe); }).join('');
-    const none = rows.some(x => x.safe) ? '' : `<div class="lw">no line at the ${B}% bar yet</div>`;
+    const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at the ${B}% bar yet</div>`) + lhOut.map(([sd, o]) => `<div class="lw lhout">${sd} ${o.k + 0.5} fell to <span class="${confClass(o.pc)}">${o.pc}%</span> — the line past the bar moved out</div>`).join(''); // (1.69.0 (j): why the named line moved out)
     let tk = ''; try { tk = betOf(row('Over 0.5'), false, false, namesOf(rl), sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'under' ? 'Under' : 'Over'} ${e.b[2]}`);
-    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>${trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */}`;
+    // (1.69.0 (i): the total's path since this browser began following it — its high and low, the lines named at the bar and your ★ lines across; the small line of 1.68.0 (h) where there is no path yet)
+    const pP = ppPath('t', n), pc = pP ? ppHtml(pP, { sp, what: 'total', refs: [...rows.filter(x => x.safe).map(x => ({ v: x.L, lab: `${x.side === 'Under' ? 'U' : 'O'} ${x.L}`, cls: 'pb' })), ...ppStarsTot(tk)] }) : '';
+    const head = `<div class="tpj lhd"><b>${now}</b> so far${ladLeft(n, { have: +n.have, more: +n.more, kind: 'count' })}</div>${pc ? `${tdh}${pc}` : trdSpkJoin(tdh, n) /* (1.68.0 (h): the projected total's last 10 min as a small line — trdSpkJoin) */}`;
     let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: +n.have, more: +n.more, kind: 'count', gl: !!base.gl }, M.final, +M.ot || 0); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
     mdl += tyLadHtml(rl, 'tot'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
     // (1.63.12, the user: "i think wait for drop should also be built in the tiles as well . wait for drop is underated") — where a goal
@@ -29790,16 +29942,24 @@ Answer with the JSON object described by the response format.`;
     // (the line nearest an even chance: a goal sport's few lines by their chance, the rest the half point under the margin it is on track for)
     const tgt = 0.5 - Math.round(mS), dist = cnt ? (v => { const x = one(v); return x.pc == null ? Infinity : Math.abs(x.pc - 50) + 1e-3 * Math.abs(v - tgt); }) : (v => Math.abs(v - tgt)); // (a tie of rounded chances — 1% at −1.5, −2.5 and −3.5 in a level game — goes to the line nearest the margin)
     const ci = grid.reduce((best, v, i) => (dist(v) < dist(grid[best]) ? i : best), 0);
-    const idx = [...new Set([bi, ci].filter(i => i != null))];
-    if (idx.length < 2 && bi != null && bi > 0) idx.push(bi - 1);
-    const rows = idx.map(i => ({ ...one(grid[i]), safe: i === bi })).filter(x => x.pc != null).sort((x, y) => x.v - y.v);
+    // (1.69.0 (j): the line named at your bar and the one near an even chance held steady — ladHold, ladHoldCoin; never a line the Winner tile shows)
+    const firstV = bi != null ? grid[bi] : null, okV = v => (!wlk || nk(v) !== wlk) && (cnt ? grid0.includes(v) : Math.abs(v) >= 1) && (x => x.pc != null && x.pc >= T)(one(v));
+    const hS = ladHold(`${cur.key}|s${sd0}`, firstV, { ok: okV, pc: v => one(v).pc, tighter: (x, y) => x < y, cands: (f, h) => { const r = []; for (let v = f; v < h && r.length < 40; v += 1) if (Math.abs(v) >= 1) r.push(v); return r; }, B: T });
+    const safeV = hS.k, coinV = ladHoldCoin(`${cur.key}|sc${sd0}`, grid[ci], v => (!wlk || nk(v) !== wlk) && one(v).pc != null);
+    const vals = [...new Set([safeV, coinV].filter(v => v != null))];
+    if (vals.length < 2 && safeV != null) { const i = grid.indexOf(safeV); if (i > 0) vals.push(grid[i - 1]); }
+    const rows = vals.map(v => ({ ...one(v), safe: v === safeV })).filter(x => x.pc != null).sort((x, y) => x.v - y.v);
     if (!rows.length) return null;
-    const nextOnly = bi != null && grid0.some(v => !grid.includes(v) && v < grid[bi]); // (the Winner tile has the line before it)
-    const body = rows.map(x => ladRow(`${S} ${sgn(x.v)}`, x.pc, x.safe ? (nextOnly ? `← the next line at your ${T}% bar (the one before it is on the Winner tile)` : `← the first line at your ${T}% bar now`) : x.st?.nums?.needTxt ? esc(x.st.nums.needTxt) : '', x.safe)).join('');
-    const none = rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`;
+    const nextOnly = safeV != null && grid0.some(v => !grid.includes(v) && v < safeV); // (the Winner tile has the line before it)
+    const body = rows.map(x => ladRow(`${S} ${sgn(x.v)}`, x.pc, x.safe ? (nextOnly ? `← the next line at your ${T}% bar (the one before it is on the Winner tile)` : `← the ${safeV === firstV ? 'first ' : ''}line at your ${T}% bar now`) : x.st?.nums?.needTxt ? esc(x.st.nums.needTxt) : '', x.safe)).join('');
+    const none = (rows.some(x => x.safe) ? '' : `<div class="lw">no line at your ${T}% bar now</div>`) + (hS.out ? `<div class="lw lhout">${esc(S)} ${sgn(hS.out.k)} fell to <span class="${confClass(hS.out.pc)}">${hS.out.pc}%</span> — the line at your bar moved out</div>` : ''); // (1.69.0 (j): why the named line moved out)
     let tk = ''; try { tk = betOf(row(A, -1.5), false, false, nm, sp)?.k || ''; } catch { tk = ''; }
     const mine = ladMine(tk, e => `${e.b[1] === 'h' ? H : A} ${Number.isFinite(+e.b[2]) && e.b[2] != null ? sgn(+e.b[2]) : ''}`.trim());
-    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S }, tds = trdHtml(nS), head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S })}</div>${tds ? `<div class="lw ltrd">${tds}</div>` : ''}`; // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
+    const n = base.nums, sg = sd0 === 'a' ? 1 : -1, nS = { ...n, have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S }, tds = trdHtml(nS);
+    // (1.69.0 (i): the margin's path from this side since this browser began following it — its high and low, the line named at your bar and your ★ spreads across)
+    const fm = v => `${v > 0.04 ? '+' : v < -0.04 ? '−' : ''}${Math.abs(Math.round(v * 10) / 10).toFixed(1)}`, pP = ppPath('m', n, sd0);
+    const pc = pP ? ppHtml(pP, { sp, what: `${S}'s margin`, fmt: fm, refs: [...rows.filter(x => x.safe).map(x => ({ v: -x.v, lab: `${S} ${sgn(x.v)}`, cls: 'pb' })), ...ppStarsMar(tk, sd0, nm)] }) : '';
+    const head = `<div class="tpj lhd"><b>${esc(S)}</b> ${lead > 0 ? `up ${lead}` : lead < 0 ? `down ${-lead}` : 'level'}${ladLeft(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S })}</div>${tds ? `<div class="lw ltrd">${tds}</div>` : ''}${pc}`; // (1.63.10: on track for — the head's own side's margin) (1.66.0 (b): which way it has been going, from the head's side)
     let mdl = ''; try { const M = mdlNow(mdlRec(rl)); if (M) mdl = mdlLineHtml(n, { have: sg * +n.have, more: sg * (+n.more || 0), kind: 'margin', who: S, gl: !!base.gl }, sg * (M.a - M.h)); } catch { mdl = ''; } // (1.65.0 d: the script's own model between readings — mdlNow)
     mdl += tyLadHtml(rl, 'mar'); // (1.68.0 (i): the typical miss from here — tyLadHtml)
     const run = runHtml(sp, g, A, H) + dgHtml(sp, g, A, H); // (1.65.0 d: Real's scoring run in progress — runHtml) (1.68.0 (a): a side's scoring drought — dgHtml)
