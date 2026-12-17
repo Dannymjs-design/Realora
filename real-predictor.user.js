@@ -1156,9 +1156,15 @@
    * read from Real. */
   const TWIN_TAG = /\s*\((C|D|F|G|M|W|LW|RW|PG|SG|SF|PF|QB|RB|WR|TE|FB|LB|CB|DE|DT|OL|K|P|SP|RP|1B|2B|3B|SS|LF|CF|RF|DH|GK|DF|MF|FW)\)\s*$/i;
   function twinSplit(nm) { const s = String(nm ?? ''), m = TWIN_TAG.exec(s); return m ? { base: s.slice(0, m.index), tag: m[1].toUpperCase() } : { base: s, tag: null }; }
+  /* 1.69.0 — a box row's player as first and last names (the v1.68.0 report: MEM @ TEX's review, 24 props "Real's final box says void" for
+   *  players who played — the review, reading the same box by each row's displayName, graded every one; the box could not find them by
+   *  first and last name). A row whose player carries no first or last name is named by its displayName ("J. Reid": "J." and "Reid") or
+   *  name, so it is found as the review found it; a row with both is read as before. */
+  const bxFirst = b => { const p = b?.player; if (!p) return ''; if (p.firstName || p.lastName) return String(p.firstName || ''); const w = String(p.displayName || p.name || p.fullName || '').trim().split(/\s+/); return w.length > 1 ? w.slice(0, -1).join(' ') : ''; };
+  const bxLast = b => { const p = b?.player; if (!p) return ''; if (p.firstName || p.lastName) return String(p.lastName || ''); const w = String(p.displayName || p.name || p.fullName || '').trim().split(/\s+/); return w.length ? w[w.length - 1] : ''; };
   function twinKey(first, last) { return String(`${first || ''} ${last || ''}`).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]/g, ' ').replace(/\b(jr|sr|ii|iii|iv)\b/g, ' ').replace(/\s+/g, ' ').trim(); }
   /** a row as the tags read it: a box row, a player card or a players-list entry */
-  function twinRow(b) { return b ? { id: b.playerId ?? b.player?.id ?? b.id, first: b.player?.firstName ?? b.firstName, last: b.player?.lastName ?? b.lastName, pos: b.position || b.player?.position || '' } : null; }
+  function twinRow(b) { return b ? { id: b.playerId ?? b.player?.id ?? b.id, first: b.player ? bxFirst(b) : b.firstName, last: b.player ? bxLast(b) : b.lastName, pos: b.position || b.player?.position || '' } : null; }
   /** each player who shares his full name with another (another id): his tag — the position, when theirs all differ; Map id → tag */
   function twinTags(rows) {
     const by = new Map();
@@ -1179,7 +1185,7 @@
   function twinsSee(list) { try { const rows = (list || []).map(twinRow).filter(Boolean); for (const [id, tag] of twinTags(rows)) { const r = rows.find(x => String(x.id) === id); TWINS.set(id, { tag, k: twinKey(r.first, r.last) }); } } catch { /* names only */ } }
   /** a row's player as one of the tab's twins: his tag's entry when the row is him — by his id and his name (review: by a name alone, a
    *  Michael Smith of last night's game made tonight's only Michael Smith no one) — else null */
-  const twinOf = b => { const id = b?.playerId ?? b?.player?.id ?? b?.id, t = id != null ? TWINS.get(String(id)) : null; return t && t.k === twinKey(b?.player?.firstName ?? b?.firstName, b?.player?.lastName ?? b?.lastName) ? t : null; };
+  const twinOf = b => { const id = b?.playerId ?? b?.player?.id ?? b?.id, t = id != null ? TWINS.get(String(id)) : null; return t && t.k === twinKey(b?.player ? bxFirst(b) : b?.firstName, b?.player ? bxLast(b) : b?.lastName) ? t : null; };
   /** a tag — "(D)" — is his position: a row that says otherwise is not him; a row with no position (an injury's entry) by the tab's own
    *  tag for him (review), else every row (no tag: every row) */
   const twinTagOk = (tag, b) => { if (!tag) return true; const p = String(b?.position || b?.player?.position || '').toUpperCase(); if (p) return p === tag; const t = twinOf(b); return !t || t.tag === tag; };
@@ -1519,7 +1525,7 @@
   function slimLineup(st) {
     const out = {};
     for (const b of st?.playerBoxScores || []) {
-      const t = (out[b.teamId] ||= { played: [], out: [] }), nm = `${b.player?.firstName || ''} ${b.player?.lastName || ''}`.trim();
+      const t = (out[b.teamId] ||= { played: [], out: [] }), nm = `${bxFirst(b)} ${bxLast(b)}`.trim();
       if (!nm) continue;
       if (b.didNotPlay || (b.minutes === 0 && !b.seconds) || /out|injur|dnp/i.test(b.injuryStatus || b.detail || '')) t.out.push(nm + (b.injuryDisplay || b.injuryStatus ? ` (${b.injuryDisplay || b.injuryStatus})` : ''));
       else t.played.push([nm, Math.round(+b.minutes || 0), Math.round((+b.value || 0) * 10) / 10]);
@@ -2693,7 +2699,7 @@
   function gfWho0(text, rows) {
     const t = ` ${normName(text)} `, c = (rows || []).filter(x => { const ln = normName(x.b.player?.lastName || ''); return ln.length >= 3 && t.includes(` ${ln} `); });
     if (c.length <= 1) return c[0] || null;
-    const f = c.filter(x => { const fn = normName(x.b.player?.firstName || ''); return fn && (t.includes(` ${fn} `) || t.includes(` ${fn[0]} `)); }); return f.length === 1 ? f[0] : null;
+    const f = c.filter(x => { const fn = normName(bxFirst(x.b)); return fn && (t.includes(` ${fn} `) || t.includes(` ${fn[0]} `)); }); return f.length === 1 ? f[0] : null;
   }
   const gfOrd = n => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
   /** The golfer Real places 1st outright (its position "1", not "T1") — at a final, the winner, a playoff's too — or null. */
@@ -11416,12 +11422,12 @@ Answer with the JSON object described by the response format.`;
     //  family name only: samePl never matches two names whose last words differ, so the same rows in the same order)
     const famOf = n => { const x = normName(twinSplit(n).base).split(' '); return x[x.length - 1]; };
     let deepBy = null; const logMemo = new Map();
-    const deepFor = name => { if (!deepBy) { deepBy = new Map(); for (const b of deepOf()) { const f = famOf(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`); if (!deepBy.has(f)) deepBy.set(f, []); deepBy.get(f).push(b); } } return deepBy.get(famOf(name)) || []; };
+    const deepFor = name => { if (!deepBy) { deepBy = new Map(); for (const b of deepOf()) { const f = famOf(`${bxFirst(b)} ${bxLast(b)}`); if (!deepBy.has(f)) deepBy.set(f, []); deepBy.get(f).push(b); } } return deepBy.get(famOf(name)) || []; };
     const logsOf = player => {
       const k = String(player ?? ''); if (logMemo.has(k)) return logMemo.get(k);
       const row = findBox(rows, player);
       let logs = row ? (d.feeds?.[row.i]?.playerBoxScores || []).filter(b => b.played !== false) : [];
-      if (logs.length < 5) { const name = String(player || '').trim(); if (name) { const mine = deepFor(name).filter(b => samePl(name, `${b.player?.firstName || ''} ${b.player?.lastName || ''}`)); if (mine.length > logs.length && new Set(mine.map(b => String(b.playerId ?? ''))).size === 1) logs = mine; } } // (two players the name fits: none)
+      if (logs.length < 5) { const name = String(player || '').trim(); if (name) { const mine = deepFor(name).filter(b => samePl(name, `${bxFirst(b)} ${bxLast(b)}`)); if (mine.length > logs.length && new Set(mine.map(b => String(b.playerId ?? ''))).size === 1) logs = mine; } } // (two players the name fits: none)
       logMemo.set(k, logs); return logs;
     };
     return (player, market) => {
@@ -14295,7 +14301,7 @@ Answer with the JSON object described by the response format.`;
   function projBoxRow(box, name) {
     const tw = twinSplit(name), want = normName(tw.base), n = want.split(' '), last = n[n.length - 1], first = n[0] || '';
     if (!last) return null;
-    const rows = (box || []).filter(b => twinTagOk(tw.tag, b)).map(b => ({ b, nm: normName(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`) })).filter(x => x.nm); // (1.64.1: "Elias Pettersson (D)" is the defenceman's row)
+    const rows = (box || []).filter(b => twinTagOk(tw.tag, b)).map(b => ({ b, nm: normName(`${bxFirst(b)} ${bxLast(b)}`) })).filter(x => x.nm); // (1.64.1: "Elias Pettersson (D)" is the defenceman's row)
     const exact = rows.filter(x => x.nm === want);
     if (exact.length) return exact.length === 1 ? exact[0].b : null;
     const like = rows.filter(x => { const y = x.nm.split(' '), f = y[0] || ''; return y[y.length - 1] === last && f[0] === first[0] && (sameFirst(first, f) || f.startsWith(first) || first.startsWith(f)); });
@@ -16017,7 +16023,8 @@ Answer with the JSON object described by the response format.`;
     //  whose review result is that, and the box's another, was a review that left out the overtime: the box's result is counted)
     let regRef = null; try { const R = regOnlyOf(game, stats, sport), sr = R && settleOf(saved, sport, R.game, R.stats, true); regRef = sr ? new Map(sr.picks.map(x => [x.ref, settledRes(x.done)])) : null; } catch { regRef = null; }
     if (settledNow) {
-      const byRef = new Map(settledNow.picks.map(x => [x.ref, settledRes(x.done)])), dropped = new Set(), unmiss = new Set();
+      const byRef = new Map(settledNow.picks.map(x => [x.ref, settledRes(x.done)])), abRef = new Set(settledNow.picks.filter(x => x.ab).map(x => x.ref)), dropped = new Set(), unmiss = new Set();
+      const boxSay = (() => { try { const pb = stats?.playerBoxScores || [], nm = pb.filter(b => b?.player?.firstName && b?.player?.lastName).length, dn = pb.filter(b => b?.player && !(b.player.firstName || b.player.lastName) && b.player.displayName).length, sv = pb.filter(b => (b?.statValues || []).length).length; return ` (its ${pb.length} player rows: ${nm} with a first and last name${dn ? `, ${dn} by a display name only` : ''}, ${sv} with a stat line)`; } catch { return ''; } })(); // (1.69.0: why the box couldn't place him — counts only)
       for (const p of g.picks) {
         const rf = String(p?.ref || '').toUpperCase().trim(), bx = byRef.get(rf);
         if (!bx || !['win', 'loss', 'push', 'void'].includes(p.result) || bx === p.result) continue;
@@ -16027,7 +16034,7 @@ Answer with the JSON object described by the response format.`;
           p.byBox = 'ot'; p.overtime = { review: p.result }; p.result = bx; if (bx !== 'loss') unmiss.add(rf); continue; // (1.43 review: a loss the box makes a win or a push is no miss)
         }
         p.disputed = { box: bx, review: p.result }; dropped.add(rf);
-        note('A pick was graded two ways', `${sport} ${saved.label || id} ${rf} "${clip(`${p.market || ''} ${p.pick || ''}`, 70)}": Real's final box says ${bx}, the review ${p.result} — left out of the record`);
+        note('A pick was graded two ways', `${sport} ${saved.label || id} ${rf} "${clip(`${p.market || ''} ${p.pick || ''}`, 70)}": Real's final box says ${bx}${abRef.has(rf) ? ` — he isn't in it${boxSay}` : ''}, the review ${p.result} — left out of the record`);
       }
       // (1.63.4, the NHL watch: a review that graded fewer picks than the box settles — Results went from the box's 28-9 to "0-0" — threw the
       //  box's own results away. A pick the review left out and Real's final box settles is kept with the box's result, byBox 'only')
@@ -16167,13 +16174,14 @@ Answer with the JSON object described by the response format.`;
     const keep = { liveBox: cur.liveBox, livePeriods: cur.livePeriods, liveTeamBox: cur.liveTeamBox, liveInjuries: cur.liveInjuries, preds: cur.preds };
     Object.assign(cur, { liveBox: pb, livePeriods: playedParts(per, game, sport) ? per : null, liveTeamBox: boxReal(tb) ? tb : null, liveInjuries: null, preds: loadPreds(cacheKey(sport, game.id || saved.gameId || '')) });
     try {
-      const picks = [], at = (t, isProp, alt) => { try { return trackPick({ ...t, promoted: alt }, isProp, rec, game, pb)?.done || null; } catch { return null; } };
+      let absent = false; // (1.69.0: the last line read was void by the player's absence from the box — `ab` on its settled pick)
+      const picks = [], at = (t, isProp, alt) => { absent = false; try { const r = trackPick({ ...t, promoted: alt }, isProp, rec, game, pb); absent = !!r?.absent; return r?.done || null; } catch { return null; } };
       let open = 0;
       const lists = [[P.team_picks || [], false, 'T'], [P.player_props || [], true, 'P']];
       if (!INDIVIDUAL.has(sport)) for (const [list, isProp, L] of lists) list.forEach((t, i) => {
         if (!t || typeof t !== 'object') return;
-        const d = at(t, isProp, false); if (d) picks.push({ ref: `${L}${i + 1}`, done: d }); else open++;
-        if (isProp ? t.alt_line : t.alt_pick) { const d2 = at(t, isProp, true); if (d2) picks.push({ ref: `${L}${i + 1}A`, done: d2 }); else open++; }
+        const d = at(t, isProp, false); if (d) picks.push({ ref: `${L}${i + 1}`, done: d, ...(absent ? { ab: 1 } : {}) }); else open++;
+        if (isProp ? t.alt_line : t.alt_pick) { const d2 = at(t, isProp, true); if (d2) picks.push({ ref: `${L}${i + 1}A`, done: d2, ...(absent ? { ab: 1 } : {}) }); else open++; }
       });
       const fa = +game.awayTeamScore, fh = +game.homeTeamScore, ws = P.winner && !INDIVIDUAL.has(sport) ? sideIn(String(P.winner.team || ''), names) : null;
       if (ws && Number.isFinite(fa) && Number.isFinite(fh) && fa !== fh) picks.push({ ref: 'W', done: (ws === 'a') === (fa > fh) ? 'won' : 'lost' });
@@ -16718,22 +16726,25 @@ Answer with the JSON object described by the response format.`;
   /** Whether a row is drawn — every row without a query. */
   const fk = (t, isProp, rec, conf) => !findQ || (findHit(findQ, findHay(t, isProp, rec), conf ?? shownConf(t)) && (!findQ.chat || (!!t?.player && chatLean(t, rec || cur.data) === findQ.chat))); // (conf: the chance the row itself shows, where it isn't shownConf's — 1.30 review)
   const lettersOnly = x => normName(x).replace(/ /g, '');
+  /** (1.69.0) A box that lists both sides by name — 4+ rows a side with a name and a stat line —, so a player it doesn't list did not
+   *  play. A box short of that (a side missing, its rows nameless or empty) never voids a prop by a player's absence: the review's call. */
+  const boxWhole = box => { const by = new Map(); for (const b of box || []) { if (!b || !(b.statValues || []).length || !normName(bxLast(b))) continue; const t = String(b.teamId ?? b.team?.id ?? ''); by.set(t, (by.get(t) || 0) + 1); } return [...by.values()].filter(n => n >= 4).length >= 2; };
   function findBox(box, name) {
     const tw = twinSplit(name), tag = tw.tag, n = normName(tw.base).split(' '), last = n[n.length - 1], fi = (n[0] || '')[0];
     if (!last) return null;
     const tagOk = b => twinTagOk(tag, b); // (1.64.1) a twin's tag
-    const c = (box || []).filter(b => { const bn = normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' '); return bn[bn.length - 1] === last; });
-    const full = n.join(' '), same = c.filter(b => twinKey(b.player?.firstName, b.player?.lastName) === full), ids = new Set(same.map(b => String(pidOf(b) ?? '')));
+    const c = (box || []).filter(b => { const bn = normName(`${bxFirst(b)} ${bxLast(b)}`).split(' '); return bn[bn.length - 1] === last; });
+    const full = n.join(' '), same = c.filter(b => twinKey(bxFirst(b), bxLast(b)) === full), ids = new Set(same.map(b => String(pidOf(b) ?? '')));
     if (ids.size > 1 || same.some(twinOf)) { // (1.64.1) two players of the game with this name: the tag says which; no tag, neither
       if (!tag) return null;
       const hit = same.filter(tagOk); return new Set(hit.map(b => String(pidOf(b) ?? ''))).size === 1 ? hit[0] : null;
     }
     const c2 = c.filter(tagOk), first = n.slice(0, -1).join(' ');
-    const f0 = n[0] || '', ini = c2.filter(b => normName(b.player?.firstName || '')[0] === fi), lead = ini.filter(b => { const bf = normName(b.player?.firstName || '').split(' ')[0]; return bf.startsWith(f0) || f0.startsWith(bf); });
-    const hit = (first.length >= 2 && c2.find(b => normName(b.player?.firstName || '') === first)) || lead[0] || (ini.length === 1 ? ini[0] : null) || (c2.length === 1 ? c2[0] : null); // (1.64.1: his own first name first — Jalen, not Jaylin, Williams; review: one his written name begins or that begins it — Cam / Cameron, Herb / Herbert —, else the one row with his initial — Mike / Michael)
-    if (hit) { const hk = twinKey(hit.player?.firstName, hit.player?.lastName); return c2.some(b => String(pidOf(b) ?? '') !== String(pidOf(hit) ?? '') && twinKey(b.player?.firstName, b.player?.lastName) === hk) || (!tag && twinOf(hit)) ? null : hit; } // ("E. Pettersson": one of two who share a name — neither)
+    const f0 = n[0] || '', ini = c2.filter(b => normName(bxFirst(b))[0] === fi), lead = ini.filter(b => { const bf = normName(bxFirst(b)).split(' ')[0]; return bf.startsWith(f0) || f0.startsWith(bf); });
+    const hit = (first.length >= 2 && c2.find(b => normName(bxFirst(b)) === first)) || lead[0] || (ini.length === 1 ? ini[0] : null) || (c2.length === 1 ? c2[0] : null); // (1.64.1: his own first name first — Jalen, not Jaylin, Williams; review: one his written name begins or that begins it — Cam / Cameron, Herb / Herbert —, else the one row with his initial — Mike / Michael)
+    if (hit) { const hk = twinKey(bxFirst(hit), bxLast(hit)); return c2.some(b => String(pidOf(b) ?? '') !== String(pidOf(hit) ?? '') && twinKey(bxFirst(b), bxLast(b)) === hk) || (!tag && twinOf(hit)) ? null : hit; } // ("E. Pettersson": one of two who share a name — neither)
     const want = [...n].sort().join(' '); // same name, other order (e.g. family name first)
-    const so = (box || []).filter(b => tagOk(b) && normName(`${b.player?.firstName || ''} ${b.player?.lastName || ''}`).split(' ').sort().join(' ') === want);
+    const so = (box || []).filter(b => tagOk(b) && normName(`${bxFirst(b)} ${bxLast(b)}`).split(' ').sort().join(' ') === want);
     return so.length === 1 ? so[0] : null;
   }
   // Prop market → the box-score labels Real uses (checked on real NFL, college football, NBA, NHL, soccer and MLB box scores).
@@ -17523,7 +17534,7 @@ Answer with the JSON object described by the response format.`;
     const out = {}; for (const x of keys) out[x] = all[x];
     try { gs('pbox', out); } catch { /* kept in the tab */ }
   }
-  const pboxSlim = rows => (rows || []).map(b => ({ playerId: b.playerId, teamId: b.teamId, ...(b.position ? { position: b.position } : {}), player: { firstName: b.player?.firstName || '', lastName: b.player?.lastName || '' }, statValues: (b.statValues || []).filter(q => q && q.label != null && String(q.value ?? '').length <= 16).map(q => ({ label: q.label, value: q.value })) })).filter(b => b.statValues.length);
+  const pboxSlim = rows => (rows || []).map(b => ({ playerId: b.playerId, teamId: b.teamId, ...(b.position ? { position: b.position } : {}), player: { firstName: bxFirst(b), lastName: bxLast(b) }, statValues: (b.statValues || []).filter(q => q && q.label != null && String(q.value ?? '').length <= 16).map(q => ({ label: q.label, value: q.value })) })).filter(b => b.statValues.length);
   /** (1.64.5, DEN @ POR watched: the pre-game "Jokić 1st Half Points Over 7.5" carried into a 4th-quarter reading stood at 25 — his whole game
    *  so far — and propChance held it at 95%) What a part prop stood at when a reading was made (fl: the game's share left then): his count inside
    *  the part — his box less his box at the part's start, 0 before it begins —; null once it has ended or when the start's box isn't known; never
@@ -17602,7 +17613,7 @@ Answer with the JSON object described by the response format.`;
         const fb = byId.get(String(id)); if (!fb || !Array.isArray(e) || !Array.isArray(e[1])) continue;
         const sum = e[1].slice(0, n).reduce((acc, r) => acc.map((v, i) => v + (+(r || [])[i] || 0)), hoops ? [0, 0, 0] : [0, 0, 0, 0, 0, 0]);
         const sv = hoops ? [['pts', sum[0]], ['3fg', `${sum[1]}/${sum[1]}`], ['ast', sum[2]]] : [['rec', sum[0]], ['reyds', sum[1]], ['car', sum[2]], ['ruyds', sum[3]], ['pyds', sum[4]], ['c/att', `${sum[5]}/${sum[5]}`]];
-        rows.push({ playerId: fb.playerId, teamId: fb.teamId, ...(fb.position ? { position: fb.position } : {}), player: { firstName: fb.player?.firstName || '', lastName: fb.player?.lastName || '' }, statValues: sv.map(([label, value]) => ({ label, value: String(value) })) });
+        rows.push({ playerId: fb.playerId, teamId: fb.teamId, ...(fb.position ? { position: fb.position } : {}), player: { firstName: bxFirst(fb), lastName: bxLast(fb) }, statValues: sv.map(([label, value]) => ({ label, value: String(value) })) });
       }
       if (rows.length) out[n] = rows;
     }
@@ -17646,7 +17657,7 @@ Answer with the JSON object described by the response format.`;
     if (onB) return onB.p.subOnMinute != null && onB.p.subOnMinute !== '' ? null : playing ? null : 'bench';
     if (bx) return null; // (Real's box has a row for him: never out by the squad)
     const loose = n => normName(n).split(' ').filter(w => w.length >= 3); // (any word of his name in any squad player's: a spelling the panel can't match — never "out")
-    const want = loose(twinSplit(name).base), all = [...xi, ...bench, ...(box || [])].flatMap(r => loose(`${r.player?.firstName || ''} ${r.player?.lastName || ''} ${r.player?.displayName || ''}`));
+    const want = loose(twinSplit(name).base), all = [...xi, ...bench, ...(box || [])].flatMap(r => loose(`${bxFirst(r)} ${bxLast(r)} ${r.player?.displayName || ''}`));
     return want.some(w => all.includes(w)) ? null : 'out';
   }
   /** (1.63.5) A substitute's share of what is still to come of a starter's rate, with m minutes left: the chance he comes on (fewer chances late)
@@ -19399,7 +19410,7 @@ Answer with the JSON object described by the response format.`;
         const ent = F ? [...F.sides].find(([t]) => String(t) === String(tid)) : null, st = (ent && floorStarters(F, ent[0])) || (() => { const m = sdRows.filter(isStarter); return new Set((m.length ? m : startersOf(sdRows)).map(b => String(pidOf(b)))); })(), rows = [];
         for (const b of sdRows) {
           const id = String(pidOf(b)), pf = firstNum(statMap(b.statValues || []).pf); if (!Number.isFinite(pf) || pf < 2 || ruledOut(b)) continue;
-          const hurt = findBox(cur.liveInjuries, `${b.player?.firstName || ''} ${b.player?.lastName || ''}`.trim()); if (hurt && (pidOf(hurt) == null || String(pidOf(hurt)) === id) && !/returned|back/i.test(hurt.status || '')) continue; // (hurt tonight, not back: he sits for that — propMinsOf's test)
+          const hurt = findBox(cur.liveInjuries, `${bxFirst(b)} ${bxLast(b)}`.trim()); if (hurt && (pidOf(hurt) == null || String(pidOf(hurt)) === id) && !/returned|back/i.test(hurt.status || '')) continue; // (hurt tonight, not back: he sits for that — propMinsOf's test)
           const k = rl?.bk?.[id], big = st.has(id) || (boxMin(b) || 0) >= 15 || (Array.isArray(k) && +k[1] >= 20); if (!big) continue;
           const tx = pf >= lim ? '' : pf === lim - 1 ? '' : foulTroubleTxt(sport, per, pf, r).replace(/^foul trouble: /, ''), kind = pf >= lim ? 'out' : pf === lim - 1 ? 'one' : tx ? 'tr' : '';
           if (!kind) continue;
@@ -19676,7 +19687,8 @@ Answer with the JSON object described by the response format.`;
       }
       if (cur0 > L && !upDown) return { p: over ? 1 : 0, txt: DD_NEED(t.market) && L < 1 ? `has a ${DD_NEED(t.market) === 3 ? 'triple' : 'double'}-double` : L !== numIn(shown) ? `has ${cur0}, reached ${L + 0.5}+` : `has ${cur0}, past ${L}`, done: over ? 'won' : 'lost' };
       if (settled || so) { // (1.29 review: the NHL's shoot-out, or level at "End OT" with it next — nothing a player does there counts: his line is final)
-        if (bx?.didNotPlay || bx?.played === false || (end === 'final' && (!bx || !(bx.statValues || []).length))) return { p: 0.5, txt: 'did not play', done: 'void' };
+        if (bx?.didNotPlay || bx?.played === false || (end === 'final' && bx && !(bx.statValues || []).length)) return { p: 0.5, txt: 'did not play', done: 'void' };
+        if (end === 'final' && !bx) return boxWhole(box) ? { p: 0.5, txt: 'not in Real\'s box — did not play', done: 'void', absent: true } : null; // (1.69.0: void by his absence only from a box that lists both sides by name — else the review's call)
         const won = over ? cur0 > L : cur0 < L;
         return { p: cur0 === L ? 0.5 : won ? 1 : 0, txt: `finished with ${cur0}${cur0 === L ? ', on the line' : ''}${so ? ' — a shoot-out decides the game' : ''}`, done: cur0 === L ? 'push' : won ? 'won' : 'lost' };
       }
@@ -24857,7 +24869,7 @@ Answer with the JSON object described by the response format.`;
   function notProjHtml(plList, lv, FW) {
     if (FW || !lv || !(cur.liveBox || []).length) return '';
     const mins = b => { const m = Object.fromEntries((b?.statValues || []).map(q => [String(q.label || '').toLowerCase(), q.value])); return toMin(m.min ?? m.toi ?? m.mins) || 0; };
-    const nameOf = b => `${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`.trim();
+    const nameOf = b => `${bxFirst(b)} ${bxLast(b)}`.trim();
     const miss = cur.liveBox.filter(b => nameOf(b) && mins(b) > 0 && !(plList || []).some(pl => samePl(pl?.player, nameOf(b)))).sort((a, b) => mins(b) - mins(a));
     if (!miss.length) return '';
     return `<div class="dim small msg">${lv.final ? 'Played' : 'On'}, with no projection in this reading: ${miss.slice(0, 12).map(b => `${esc(nameOf(b))} (${Math.round(mins(b))} min)`).join(', ')}${miss.length > 12 ? ` and ${miss.length - 12} more` : ''}.</div>`;
@@ -25551,7 +25563,7 @@ Answer with the JSON object described by the response format.`;
     if (whoMemo && whoMemo.sig === sig) return whoMemo.m;
     const m = new Map(), add = full => { const n = normName(twinSplit(full).base).split(' '); if (n.length < 2 || n[0].length < 2) return; const fam = n[n.length - 1]; if (!m.has(fam)) m.set(fam, new Set()); m.get(fam).add(n[0]); };
     for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) for (const x of [...(rec?.pred?.player_props || []), ...(rec?.pred?.player_projections || [])]) add(x?.player);
-    for (const b of cur.liveBox || []) add(`${b?.player?.firstName || ''} ${b?.player?.lastName || ''}`);
+    for (const b of cur.liveBox || []) add(`${bxFirst(b)} ${bxLast(b)}`);
     whoMemo = { sig, m }; return m;
   };
   const propWho = k => {
