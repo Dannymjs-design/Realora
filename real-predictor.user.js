@@ -131,7 +131,15 @@
   // whose check knows only Real, Anthropic and the Edge, never sees them in 'net' and never flags them; this version reads both.)
   // (1.29.2: Kalshi's public live game data — the live clock's, opt-in — under one more key, 'netk', so a tab still on 1.29.1, whose check
   // knows the outside scoreboards but not Kalshi, never sees it in 'net' or 'netx' and never flags it.)
-  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', net = { session: {}, pending: {}, pendingX: {}, pendingK: {} };
+  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', net = { session: {}, pending: {}, pendingX: {}, pendingK: {}, pendingP: {}, sessionP: {} };
+  /* 1.66.1 — Real's reads counted by kind (the CLE @ ORL watch on 1.66.0: "1,141 GETs by 00:44 … the record counts by host only, so I
+   * couldn't tell which timer read most"; the user took the idea: "add all the feature ideas") — the 🔧 report and view say "light ×402 ·
+   * stats ×310 · comments ×95 …", so 1.66's faster reads can be seen to stay gentle. A kind is the path's words alone (`netKind`: no id, no
+   * sport, no query — "light", "stats", "polls", "day/next"); counts only, under a key of its own ('netp', from the record's own start) —
+   * nothing else of a request is kept. */
+  const NETP_KEY = 'netp';
+  const netKind = path => { try { const w = String(path || '').split(/[?#]/)[0].split('/').filter(Boolean), out = []; for (let i = 0; i < w.length; i++) { const x = w[i], prev = w[i - 1]; if (/\d/.test(x) || prev === 'sport' || prev === 'home' || x === 'games' || x === 'sport') continue; out.push(x.toLowerCase().replace(/[^a-z-]/g, '').slice(0, 24)); } const k = out.filter(Boolean).slice(-2).join('/'); return k || 'other'; } catch { return 'other'; } };
+  const netTallyP = path => { const k = netKind(path); net.sessionP[k] = (net.sessionP[k] || 0) + 1; net.pendingP[k] = (net.pendingP[k] || 0) + 1; };
   const KALSHI_HOST = 'api.elections.kalshi.com', KALSHI_NET = `GET ${KALSHI_HOST}`;
   const netTally = (method, host) => { const k = `${method} ${host}`, P = k === KALSHI_NET ? net.pendingK : extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
   const netStored = () => { const t = gv(NET_KEY, null); return t && t.by && t.since ? t : { since: Date.now(), by: {} }; };
@@ -139,9 +147,14 @@
   const netxStored = (base = netStored()) => { const t = gv(NETX_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   /** Kalshi's counts (1.29.2) — the same way: nothing from before the record's own start (a Clear made in a 1.29.1 tab resets 'net'). */
   const netkStored = (base = netStored()) => { const t = gv(NETK_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
+  /** Real's reads by kind (1.66.1) — the same way: nothing from before the record's own start. */
+  const netpStored = (base = netStored()) => { const t = gv(NETP_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
+  const netpAll = () => { const t = netpStored(), by = { ...t.by }; for (const [k, n] of Object.entries(net.pendingP)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
+  const netKindLine = by => { const e = Object.entries(by || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.slice(0, 14).map(([k, n]) => `${k} ×${n}`).join(' · ') + (e.length > 14 ? ` · ${e.length - 14} more kinds` : '') : ''; };
   const netFlush = () => {
     const ks = Object.keys(net.pending); if (ks.length) { const t = netStored(); for (const k of ks) t.by[k] = (t.by[k] || 0) + net.pending[k]; net.pending = {}; gs(NET_KEY, t); }
     const kx = Object.keys(net.pendingX); if (kx.length) { const t = netxStored(); for (const k of kx) t.by[k] = (t.by[k] || 0) + net.pendingX[k]; net.pendingX = {}; gs(NETX_KEY, t); }
+    const kp = Object.keys(net.pendingP); if (kp.length) { const t = netpStored(); for (const k of kp) t.by[k] = (t.by[k] || 0) + net.pendingP[k]; net.pendingP = {}; gs(NETP_KEY, t); } // (1.66.1: Real's reads by kind — counts only)
     const kk = Object.keys(net.pendingK); if (kk.length) { const t = netkStored(); for (const k of kk) t.by[k] = (t.by[k] || 0) + net.pendingK[k]; net.pendingK = {}; gs(NETK_KEY, t); } // (counts only — 1.29.2)
   };
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
@@ -214,7 +227,7 @@
     const out = [`REAL PREDICTOR PROBLEM REPORT · v${VER} · ${fresh.length ? `new since ${diag.lastCopy ? 'the last copy (' + new Date(diag.lastCopy).toLocaleString() + ')' : new Date(diag.since).toLocaleString()}` : 'nothing new since the last copy — this is everything again'} · ${items.length} kinds`,
       `Browser: ${navigator.userAgent.replace(/\s*\([^)]*KHTML[^)]*\)/, '').slice(0, 140)} · settings: ${settings.model}, auto ${settings.auto}, bar ${settings.minConf}%, learn ${settings.learn}, budget $${settings.dailyBudget}, together ${settings.together}, learnAuto ${settings.learnAuto}, learnPerDay ${settings.learnPerDay}, deep ${settings.deep !== false}, saver ${settings.saver !== false}`,
       ...((t => (t ? [`Where the money went (1.64): ${t}`] : []))(spendKindTxt())), // (dollars by kind of reading only — never a key, a reading or a pick)
-      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ''];
+      (na => `Requests the script itself made since ${new Date(na.since).toLocaleString()}: ${netLine(na.by)}${!Object.keys(na.by).length ? '' : netOk(na.by) ? ` — ${netWords(na.by)}` : ' — ⚠ SOMETHING OTHER THAN GET TO REAL / POST TO ANTHROPIC OR YOUR EDGE / GET TO THE OUTSIDE SCOREBOARDS OR KALSHI\'S LIVE GAME DATA'} (this page since it opened: ${netLine(net.session)}; the Anthropic calls go out through Tampermonkey, so a tab's network log never lists them; the browser itself sends an OPTIONS check ahead of some reads to Real — that's the browser asking permission, not a write)`)(netAll()), pageNetLine(), ...(() => { try { return awakeReport(); } catch { return []; } })(), ...(() => { try { return extReport(); } catch { return []; } })(), ...(() => { try { return kalshiReport(); } catch { return []; } })(), ...(() => { try { const t = stopReport(); return t ? [t] : []; } catch { return []; } })(), ...(() => { try { const t = csReport(); return t ? [t] : []; } catch { return []; } })(), ...((p => (netKindLine(p.by) ? [`Real's reads by kind since ${new Date(p.since).toLocaleString()} (1.66.1 — the path's words only, no id): ${netKindLine(p.by)} (this page since it opened: ${netKindLine(net.sessionP) || 'none yet'})`] : []))(netpAll())), ''];
     try { // 1.22: what the reviews of missed picks asked for, per sport — readings to build or take deeper
       const learned = (GM_listValues() || []).filter(k => /^learn:/.test(k)).map(k => [k.slice(6), fixTop(getLearn(k.slice(6)), 8)]).filter(([, fx]) => fx);
       if (learned.length) out.push('READINGS THE MISSES ASKED FOR (from the reviews of missed picks, per sport)', ...learned.flatMap(([sp, fx]) => [
@@ -981,7 +994,7 @@
       await throttle(gap);
       if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
       free = await slotGate(free, signal, gap); // (1.46: …or paused meanwhile)
-      netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); // (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
+      netTally('GET', realSigned() === false ? 'mobileweb.realapp.com' : new URL(API).host); netTallyP(path); // (1.66.1: by kind too) (only ever GET; Real's store reads its signed-out server for a page that isn't signed in)
       let timedOut = false;
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { timedOut = true; ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s (through Real's own reader)`); };
       if (signal && ctl) { const ab = () => ctl.abort(); signal.addEventListener('abort', ab, { once: true }); unhook = () => signal.removeEventListener('abort', ab); } // (1.28: a Cancel stops it at once — its slot comes back)
@@ -1039,7 +1052,7 @@
       if (signal && signal.aborted) throw cancelErr(); // (…or for its turn)
       free = await slotGate(free, signal, gap); // (1.46: …or paused meanwhile — never sent while paused)
       // Only ever GET: the script reads, it never posts, votes, comments or touches predictions/wagers.
-      netTally('GET', new URL(API).host);
+      netTally('GET', new URL(API).host); netTallyP(path); // (1.66.1: by kind too — netKind)
       const ctl = typeof AbortController === 'function' ? new AbortController() : null, late = () => { ctl?.abort(); note('Real didn\'t answer in time', `${pat} — given up after ${READ_LIMIT / 1000} s`); };
       if (signal && ctl) { const ab = () => ctl.abort(); signal.addEventListener('abort', ab, { once: true }); unhook = () => signal.removeEventListener('abort', ab); } // (1.28: a Cancel stops it at once)
       const credsUsed = appCreds;
@@ -27447,7 +27460,14 @@ Answer with the JSON object described by the response format.`;
    *  final whether it was covered. '' before the game, for a poll with no spread, or when the panel can't price it. */
   function rpSpreadNowHtml(P, r) {
     try {
-      const g = cur.game, nm = namesOf(r), sd = rpSdOf(P), x = rpSpreadLine(sd, nm); if (!x || !g || !(isLive(g) || playedOut(g))) return '';
+      const g = cur.game, nm = namesOf(r), sd = rpSdOf(P), x = rpSpreadLine(sd, nm); if (!x || !g) return '';
+      if (!(isLive(g) || playedOut(g))) { // (1.66.1, the DUKE @ UCLA watch's idea the user took — "the poll's own line priced": before the game, Real's spread priced by the reading's own numbers at the start, as supportOf prices a pick — the kick-off stand-in; never Real's price)
+        const S0 = tkOf(nm, x.s), rr = (cur.preds && latestRec(cur.preds)) || r; if (!rr?.pred?.projected_points) return '';
+        const kick = { ...g, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true };
+        const pc0 = supportOf({ market: 'Spread', pick: `${S0} ${x.v > 0 ? '+' : '-'}${Math.abs(x.v)}`, team: S0, counts: 'score', confidence: 50, reason: '' }, false, false, rr, kick, null);
+        if (!Number.isFinite(pc0)) return ''; const pc1 = Math.max(1, Math.min(99, Math.round(pc0)));
+        return `<div class="why" title="Real's own spread on its poll, priced by the reading's own numbers at the start, as a spread pick is — never Real's price"><b>Real's poll: ${esc(sd)}</b> — <span class="${confClass(pc1)}">${pc1}%</span> by the reading's numbers</div>`;
+      }
       const S = tkOf(nm, x.s), v = x.v, st = ladSt((cur.preds && latestRec(cur.preds)) || r, { market: 'Spread', pick: `${S} ${v > 0 ? '+' : '-'}${Math.abs(v)}`, team: S, counts: 'score', confidence: 50, reason: '' });
       if (!st) return '';
       const pc = ladPct(st), end = st.done === 'won' ? `${S} covered` : st.done === 'lost' ? `${S} didn't cover` : st.done === 'push' ? 'a push' : '';
@@ -28587,7 +28607,7 @@ Answer with the JSON object described by the response format.`;
     const copied = view.diagCopied && Date.now() - view.diagCopied < 4000;
     return `<div class="row"><div class="pick"><b>Problem report</b><span class="dim">${fresh.length} new · ${items.length - fresh.length} sent · since ${esc(new Date(diag.since).toLocaleDateString())}</span></div>
       <div class="why">Everything that looked wrong while you used the panel is collected here on its own — errors, failed reads, picks the live tracker couldn't read, picks that disagree with their own reading, odd text on screen. Copy it and paste it to Claude to fix the whole batch at once. It never includes your API key. (Backtest file: your reviewed readings as numbers only, for testing a change before it ships.)</div>
-      <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span></div></div>
+      <div class="why"><b>Requests the script itself made</b> since ${esc(new Date(netAll().since).toLocaleDateString())}: ${esc(netLine(netAll().by))}${Object.keys(netAll().by).length ? (netOk(netAll().by) ? ` — <span class="c-hi">${esc(netWords(netAll().by))}</span>` : ' — <span class="loss">something else too: see the report</span>') : ''} <span class="dim">(counted by the script as it sends them — method and host only; Real's own page makes its own requests, which aren't the script's; an OPTIONS line in the browser's network log is the browser asking permission ahead of a read, not a write)</span>${(kl => (kl ? `<div class="small">Real's reads by kind: ${esc(kl)}</div>` : ''))(netKindLine(netpAll().by))}</div></div>
       ${items.length ? items.slice(0, 40).map(it => `<div class="wrow${diagNew(it) ? '' : ' sent'}"><b>${esc(it.kind)}</b> <span class="dim">×${it.n}${diagNew(it) ? (it.sent ? ' · happened again since you sent it' : '') : ' · sent'}</span><div class="dim small">${esc(it.detail)}</div></div>`).join('') : '<div class="msg dim">Nothing yet — keep using it.</div>'}
       <div class="foot"><button class="btn primary" data-act="diagCopy">${copied ? 'Copied ✓' : fresh.length ? `Copy ${fresh.length} new` : 'Copy all'}</button>${settings.watchLog === true || wlGames().length ? `<button class="btn" data-act="wlFile" title="What the panel showed you, game by game, with this problem report — a file in your downloads for Claude to read (never a key, never ⚙)">${view.wlMsg && Date.now() - view.wlMsg.at < 6000 ? esc(view.wlMsg.txt) : 'Save the watch log'}</button>` : ''}${settings.keepAnswers === true || raChunks().length ? `<button class="btn" data-act="raFile" title="What Real answered the panel's reads of the games you opened (game data only — never a key, your sign-in, Real's chat or a price), a file in your downloads for Claude Code to replay">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>` : ''}<button class="btn" data-act="btFile" title="Your reviewed readings as a file of numbers (each pick's kind of market, what was said, what was shown, how it ended — no teams, players, lines, settings or keys), for Claude to test a change against before it ships">${view.btMsg && Date.now() - view.btMsg.at < 6000 ? esc(view.btMsg.txt) : 'Backtest file'}</button><span class="sp"></span><button class="btn" data-act="diagClear" title="Start a fresh batch (after you've sent this one)">Clear</button><button class="btn" data-act="closeDiag">Done</button></div>`;
   }
@@ -29126,7 +29146,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
+    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingP = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETP_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")

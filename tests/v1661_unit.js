@@ -73,6 +73,27 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
   T('every place a mark is priced goes through it (mbRow)', () => [(SRC.match(/return mbNewest\(\[/g) || []).length === 1 && /\? mbNewest\(\[e\.a \?/.test(SRC), '']);
 }
 
+// ── 5. Real's reads by kind in 🔧 (the CLE @ ORL watch's idea) ──────────────────────────────────────────────────────────────────
+{
+  const S = load(['netKind', 'netKindLine']);
+  T('a read\'s kind is its path\'s words alone — no id, no sport, no query', () => {
+    const k = ['/games/24249/sport/nba/light', '/games/24249/sport/nba/stats', '/games/24249/sport/nba/comments?limit=50', '/polls/9981', '/home/ncaaw/day/next?cohort=0&day=2026-12-16', '/teams/12/sport/nba', '/odds/markets?sport=nba&gameId=24249'].map(S.netKind);
+    return [JSON.stringify(k) === JSON.stringify(['light', 'stats', 'comments', 'polls', 'day/next', 'teams', 'odds/markets']), JSON.stringify(k)];
+  });
+  T('the line: most read first', () => { const t = S.netKindLine({ stats: 310, light: 402, comments: 95 }); return [t === 'light ×402 · stats ×310 · comments ×95', t]; });
+  T('both Real read paths count by kind, the report and the 🔧 view say it, a Clear empties it', () => [(SRC.match(/netTallyP\(path\)/g) || []).length === 2 && /Real's reads by kind since/.test(SRC) && /Real's reads by kind: \$\{esc\(kl\)\}/.test(SRC) && /gs\(NETP_KEY, \{ since: t0, by: \{\} \}\)/.test(SRC), '']);
+}
+
+// ── 6. Real's spread poll priced before the game (the DUKE @ UCLA watch's idea) ─────────────────────────────────────────────────
+{
+  const S = load(['rpSpreadNowHtml', 'cur']);
+  const names = { a: ['DUKE', 'Duke'], h: ['UCLA'] };
+  const r = { at: 1000, sport: 'ncaaw', names, label: 'DUKE @ UCLA', pred: { projected_points: { away: 61, home: 67 }, team_picks: [], player_props: [] } };
+  Object.assign(S.cur, { key: 'ncaaw:77', sport: 'ncaaw', id: 77, preds: { pre: r }, game: { id: 77, status: 'scheduled', period: 0, awayTeamScore: 0, homeTeamScore: 0 } });
+  T('before the game, Real\'s "UCLA by 2.5" is priced by the reading\'s own numbers (UCLA by 6 projected: more likely than not)', () => { const t = txt(S.rpSpreadNowHtml({ q: 'Pick the team to cover the spread', sd: 'UCLA by 2.5', o: [] }, r)); const m = /Real's poll: UCLA by 2\.5 — (\d+)% by the reading's numbers/.exec(t); return [!!m && +m[1] > 50 && +m[1] < 90, t]; });
+  T('…and its other side the other way', () => { const t = txt(S.rpSpreadNowHtml({ q: 'Pick the team to cover the spread', sd: 'DUKE by 9.5', o: [] }, r)); const m = /DUKE by 9\.5 — (\d+)%/.exec(t); return [!!m && +m[1] < 50, t]; });
+}
+
 // ── 4. the games-list harness reads women's college games ─────────────────────────────────────────────────────────────────────
 {
   const H = fs.readFileSync(path.join(__dirname, '..', 'tools', 'watch', 'gameslist.js'), 'utf8');
