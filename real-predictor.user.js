@@ -15169,7 +15169,7 @@ Answer with the JSON object described by the response format.`;
   let slimLeft = SLIM_STEP;
   function slimOld(k, r, now = Date.now()) {
     const G = r && r.graded;
-    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls && !r.tns && !r.fe && !r.rz && !r.fp && !r.uf?.sr) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough; review of 1.68.0 (g): a tennis reading's `tns` — tennis has no panel's own lines —, football's and a fight's kept rates the same)
+    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls && !r.tns && !r.fe && !r.rz && !r.fp && !r.uf?.sr && !r.hb && !r.hs && !r.ct && !r.mg && !r.sh && !r.sv && !r.rn && !r.bbk) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough; review of 1.68.0 (g): a tennis reading's `tns` — tennis has no panel's own lines —, football's and a fight's kept rates the same; 1.68.0's final review: every kept field the body lets go, so one held alone is let go too)
     if (setNow('slim') === false) return false;
     if (!G.void && !(G.learn && (G.learned || G.learn.sv))) return false; // (the learner's inputs are with the review — nothing it reads is lost)
     if (!(+G.at > 0) || now - +G.at < SLIM_DAYS * 864e5) return false;

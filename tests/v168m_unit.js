@@ -45,4 +45,17 @@ T('(guard) a retired match the review settled: the review\'s own mark still show
   return [w === 'lost' && r === 'lost', { w, r }];
 });
 T('(source) the list row passes "early" for a one-on-one final mxOneOk won\'t mark by its sets', () => [/multiWinDone\(g\.rec, W, early \? \{ \.\.\.nw, early: 1 \} : nw\)/.test(SRC) && /if \(fin\.early\) return null;/.test(SRC), 'source']);
+// The final review of the merge (B1): slimOld's gate named the kept fields of some groups only — a reading that held only (a)'s hs / ct / mg,
+// (b)'s hb, 1.67.0 (c)'s sh / sv / rn or (h)'s bbk (a basketball or baseball game with no panel's own lines) was never let go, though the
+// body lets each go. Every kept field it deletes now opens the gate.
+{
+  const now = Date.now(), DAY = 864e5;
+  const rd = o => ({ at: now - 50 * DAY, ver: '1.68.0', kind: 'pre', sport: 'nba', pred: { team_picks: [{ market: 'Total', pick: 'Over 210.5', confidence: 70 }], player_props: [] },
+    graded: { at: now - 40 * DAY, picks: [{ ref: 'T1', result: 'win' }], learned: 1, learn: { sv: 1 } }, ...o });
+  const keep = { hb: { lc: [1, 2] }, hs: { 1: [5, 9] }, ct: { 1: [2, 3] }, mg: { 1: 2 }, sh: { a: 1 }, sv: { 1: [3, 4] }, rn: { 1: 1 }, bbk: { lk: {} } };
+  const store = {}; for (const [f, v] of Object.entries(keep)) store[`pred:nba:${f}`] = rd({ [f]: v });
+  const S2 = load(['slimOld', 'settings'], store);
+  const out = Object.keys(keep).map(f => { const k = `pred:nba:${f}`; let r = false; try { r = S2.slimOld(k, store[k], now); } catch (e) { r = `threw ${e.message}`; } return [f, r === true && !store[k][f] && !!store[k].slim]; });
+  check('a reading reviewed 40 days ago that holds only one of the kept fields slimOld lets go (hb, hs, ct, mg, sh, sv, rn, bbk) is slimmed, each', out.every(x => x[1]), out.filter(x => !x[1]).map(x => x[0]));
+}
 done();
