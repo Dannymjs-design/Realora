@@ -6,7 +6,7 @@
 // reload keeps the list; Delete list forgets it and the readings stay. Real is asked with GET only; Anthropic with POST only.
 const puppeteer = require('puppeteer');
 const fs = require('fs');
-const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
+const script = fs.readFileSync(process.env.RP_FILE || require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
   .replace('}, 36000);', '}, 4000);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 3000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 3000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })")
   .replace('BG_REST = 15000', 'BG_REST = 1500').replace('BG_KICK = 10000', 'BG_KICK = 1000'); // (the background's pause between games and its kick, shortened)
 const T = { 1: { id: 1, key: 'IND', name: 'Pacers' }, 2: { id: 2, key: 'CLE', name: 'Cavaliers' }, 3: { id: 3, key: 'BOS', name: 'Celtics' }, 4: { id: 4, key: 'DAL', name: 'Mavericks' }, 5: { id: 5, key: 'LAL', name: 'Lakers' },
@@ -73,7 +73,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const look = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...r.children].filter(c => c.tagName !== 'STYLE').map(c => c.textContent).join(' ').replace(/\s+/g, ' ') : ''; });
   const q = sel => p.evaluate(s => { const r = document.getElementById('real-predictor')?.shadowRoot; const el = r && r.querySelector(s); return el ? el.outerHTML : null; }, sel);
   const qa = sel => p.evaluate(s => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...r.querySelectorAll(s)].map(e => e.outerHTML) : []; }, sel);
-  const click = async sel => { const h = (await p.evaluateHandle(s => document.getElementById('real-predictor')?.shadowRoot?.querySelector(s) || null, sel)).asElement(); if (!h) return false; await h.click(); return true; };
+  // (the panel redraws under a handle — a list drawn whole once its combos are worked out, 1.67.0 (m1): a handle gone from the page is
+  //  looked up again, and at the last the element is clicked in the page itself)
+  const click = async sel => {
+    for (let i = 0; i < 3; i++) {
+      const h = (await p.evaluateHandle(s => document.getElementById('real-predictor')?.shadowRoot?.querySelector(s) || null, sel)).asElement(); if (!h) return false;
+      try { await h.click(); return true; } catch (e) { if (!/detached|not clickable|no longer attached/i.test(String(e && e.message))) throw e; await sleep(150); }
+    }
+    return p.evaluate(s => { const e = document.getElementById('real-predictor')?.shadowRoot?.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
+  };
   const rec = (sport, id) => p.evaluate(k => window.__store[k] || null, `pred:${sport}:${id}`);
   const until = async (f, ms = 90000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(150); } return false; };
   const gameOf = path => +((/^\/games\/(\d+)\//.exec(path) || [])[1] || 0);
@@ -133,6 +141,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await click('[data-act="pickHead"]');
   check('after a reload: 🎯 opens on "Your lists" — your list by its name ("… · NBA, NHL · 3 games", 1.67.0 (a))', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /NBA, NHL · 3 games/.test(txt(await q('[data-act="multiOpen"]'))) && /Your lists/.test(await look()), txt(await q('[data-act="multiOpen"]')));
   await click('[data-act="multiOpen"]'); await sleep(400);
+  await until(async () => (await qa('.best.sgp')).length === cards.length, 15000); // (its rows and best picks first, "Working out the combos…", then the list whole — 1.67.0 (m1))
   check('…opened, its games read and its combos there again, nothing read anew', /Your games · 3 games/.test(await look()) && (await qa('.best.sgp')).length === cards.length && (await p.evaluate(() => window.__gm.length)) === 6, (await qa('.best.sgp')).length);
   // 7) Delete list: the readings stay
   await click('[data-act="multiDel"]'); await sleep(400);
