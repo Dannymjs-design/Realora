@@ -42,6 +42,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['ncaaf', 'RUSH SHARE SPLIT', 'TARGET & CARRY SHARE'], ['nfl', 'CATCH RATE', 'TARGET & CARRY SHARE'], ['nfl', 'SCORING BURSTS', 'SCORING BURSTS'],
     ['soccer', 'XG GAP PERSISTENCE', 'XG & COMEBACKS'], ['soccer', 'XG DOMINANCE PERSISTENCE', 'XG & COMEBACKS'], ['soccer', 'TRAILING-SIDE SHOT LIFT', 'TRAILING-SIDE PRESSURE'], ['soccer', 'LIVE CHANCE RATE', 'TRAILING-SIDE PRESSURE'],
     ['soccer', 'SET-PIECE TAKERS', 'PENALTIES & SET-PIECE TAKERS'], ['soccer', 'KEEPER XGOTA', 'KEEPERS VS EXPECTED'], ['soccer', 'KEEPER LOAD REGRESSION', 'KEEPERS VS EXPECTED'],
+    ['soccer', 'COMEBACKS AWAY FROM HOME', 'XG & COMEBACKS'], // (1.67.0 (g): built — XG & COMEBACKS' "by venue" line; this ask was listed below as one nothing built covered)
     ['nhl', 'SHOT SHARE BY SCORE', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOT-VOLUME TREND', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'BLOCK VOLUME', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'PP CONVERSION VS PK', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'REMAINING-GOALS PACE', 'LATE GOALS & EMPTY NETS'], ['nhl', 'EMPTY-NET GOALS', 'LATE GOALS & EMPTY NETS'], ['soccer', 'COMEBACKS', 'XG & COMEBACKS'], ['nba', 'TEAM THREE-POINT VARIANCE', 'THREE-POINT VARIANCE & FREE THROWS']];
   check('…the names the reviews asked under (as the learner writes them: "2nd" as NND, "4th" as NTH, "3-point" as N-POINT) find their section', ASKED.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASKED.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
   const NOT = [['nba', 'TRANSITION DEFENSE'], ['nba', 'BENCH MINUTES'], ['nba', 'BENCH RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'CLUTCH FREE THROWS'], // (1.50 built FOUL TROUBLE LOAD: FOUL TROUBLE & MINUTES)
@@ -50,7 +51,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
     // (narrower asks that merely contain an alias: nothing builds them — minutes limits are MINUTES WATCH's subject, not game script)
     ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY'], ['nba', 'INJURY MINUTES PROJECTION'],
-    ['nfl', 'ZONE COVERAGE TARGETS'], ['soccer', 'COMEBACKS AWAY FROM HOME'], ['nba', 'LEAD PROTECTION IN CLUTCH']];
+    ['nfl', 'ZONE COVERAGE TARGETS'], ['nba', 'LEAD PROTECTION IN CLUTCH']]; // (1.67.0 (g): 'COMEBACKS AWAY FROM HOME' moved to ASKED — built)
   check('…and an ask nothing built covers stays an ask (an alias is the whole name, not part of a narrower one)', NOT.every(([sp, n]) => S.fixCover(n, sp) === null), NOT.filter(([sp, n]) => S.fixCover(n, sp)).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
 
   // ---- an old record: its asks for what is built move to "would have warned" under the new heading, once
