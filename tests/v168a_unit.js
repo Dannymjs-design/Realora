@@ -46,9 +46,10 @@ const rec0 = (x = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre
       { player: 'Bo Lund', team: 'HOM', stats: [{ stat: 'MIN', value: '30' }] }, { player: 'Ike Knox', team: 'AWY', stats: [{ stat: 'MIN', value: '33' }] }], poll_picks: [],
     period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }, ...x });
 const NAMES = ['cur', 'view', 'settings', 'liveBase', 'trackPick', 'nhlQuiet', 'lgsSee', 'lgsMem', 'pickGame', 'clockSig', 'STOP_FIELDS', 'pageAgent', 'storeGame', 'bpCut', 'bpFresh', 'bpTileHtml', 'bpPush', 'bpSee',
-  'predHtml', 'tagBets', 'lnSnap', 'lnDiff', 'lnNote', 'mgKeep', 'mgTagHtml', 'hsKeep', 'hsHtml', 'ctKeep', 'ctHtml', 'trackHtml', 'flrHtml', 'ladSpread', 'dgSee', 'dgHtml', 'frSee', 'slimOld', 'readLiveBox0'];
+  'predHtml', 'tagBets', 'lnSnap', 'lnDiff', 'lnNote', 'mgKeep', 'mgTagHtml', 'hsKeep', 'hsHtml', 'ctKeep', 'ctHtml', 'trackHtml', 'flrHtml', 'ladSpread', 'dgSee', 'dgHtml', 'frSee', 'slimOld', 'readLiveBox0', 'bpMem', 'bpFac', 'LIVE_P_MAX'];
 const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } });
 const F = n => (typeof S[n] === 'function' ? S[n] : () => null);
+const fresh = (X = S) => { try { X.bpMem.clear(); } catch { /* a build without it */ } }; // (each spot its own game state: no sighting before it)
 const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:${GID}`, gameId: GID, watch: { sport: 'nba', id: GID }, game: g, gameAt: Date.now(), liveBox: box(), boxAt: Date.now(), livePeriods: [], liveTeamBox: TEAMBOX({ fg: '30/70' }, { fg: '31/69' }), phase: 'done', ...x }); };
 
 // ── 1. the last two minutes by who has the ball ───────────────────────────────────────────────────────────────────────────────
@@ -58,31 +59,35 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   const g = game(4, 0, 23, 101, 102); setGame(g);
   const lb0 = S.liveBase(rec, S.cur.game, { noEn: true });
   T('1. (guard) no possession seen: nothing moves (the rests as the drift trigger prices them)', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && lb0 && Math.abs(b.ra - lb0.ra) < 1e-9 && Math.abs(b.rh - lb0.rh) < 1e-9 && !(b.cs && b.cs.bp), b && { ra: b.ra, rh: b.rh }]; });
-  F('lgsSee')({ ...g, possessionTeamId: H }); // (a /light read of the game on screen: HOM's ball)
+  fresh(); F('lgsSee')({ ...g, possessionTeamId: H }); // (a /light read of the game on screen: HOM's ball)
   const b1 = S.liveBase(rec, S.cur.game, {});
-  T('…Real\'s /light says HOM has the ball at 0:23 up 1: HOM\'s rest up, AWY\'s down, the total kept (liveBase\'s cs.bp)', () => [b1 && b1.cs && b1.cs.bp && b1.cs.bp.side === 'h' && b1.rh > lb0.rh * 1.1 && b1.ra < lb0.ra * 0.9 && Math.abs(b1.ra + b1.rh - lb0.ra - lb0.rh) < 0.02 * (lb0.ra + lb0.rh) && b1.cs.ch === true, b1 && { ra: b1.ra, rh: b1.rh, ra0: lb0.ra, rh0: lb0.rh, bp: b1.cs && b1.cs.bp }]);
+  T('…Real\'s /light says HOM has the ball at 0:23 up 1: HOM\'s rest up, AWY\'s down, the total kept (liveBase\'s cs.bp)', () => [b1 && b1.cs && b1.cs.bp && b1.cs.bp.side === 'h' && b1.rh > lb0.rh * 1.05 && b1.ra < lb0.ra * 0.95 && Math.abs(b1.ra + b1.rh - lb0.ra - lb0.rh) < 0.02 * (lb0.ra + lb0.rh) && b1.cs.ch === true, b1 && { ra: b1.ra, rh: b1.rh, ra0: lb0.ra, rh0: lb0.rh, bp: b1.cs && b1.cs.bp }]);
   const p1 = S.trackPick(ML, false, rec, S.cur.game, S.cur.liveBox), p0 = S.trackPick(ML, false, rec, S.cur.game, S.cur.liveBox, { noEn: true }), pc = S.trackPick(ML, false, rec, S.cur.game, S.cur.liveBox, { noCs: true });
   T('…HOM\'s chance up with the ball; the line marked en (the drift trigger prices it without) and csm (the live-chance check too)', () => [p1 && p0 && p1.p > p0.p + 0.02 && p1.en === true && p1.csm === true && pc && Math.abs(pc.p - p0.p) < 1e-9, p1 && p0 && { with: p1.p, without: p0.p, noCs: pc && pc.p, en: p1.en, csm: p1.csm }]);
   T('…never at a reading\'s moment: noNote, nhlQuiet', () => { const a = S.liveBase(rec, S.cur.game, { noNote: true }), q = S.nhlQuiet(() => S.liveBase(rec, S.cur.game, {})); return [b1 && b1.cs && b1.cs.bp && a && q && Math.abs(a.rh - lb0.rh) < 1e-9 && Math.abs(q.rh - lb0.rh) < 1e-9, a && q && { a: a.rh, q: q.rh, rh0: lb0.rh }]; });
   T('(guard) …never a game other than the one on screen at the panel\'s moment of it (a made-up game, a clock 40 s off)', () => { const m = S.liveBase(rec, { ...S.cur.game, madeUp: true }, {}), o = S.liveBase(rec, { ...S.cur.game, timeRemainingSeconds: 63, timeRemainingMinutes: 0 }, {}); return [m && !(m.cs && m.cs.bp) && o && !(o.cs && o.cs.bp), { m: m && m.cs, o: o && o.cs }]; });
-  setGame({ ...g, timeRemainingSeconds: 17 }); // (six seconds of clock since the read: the ball may have changed hands)
-  T('(guard) …stale once the clock has run 4+ seconds since it was seen', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
+  setGame({ ...g, timeRemainingSeconds: 17 }); // (six seconds of clock since the read)
+  const b6 = S.liveBase(rec, S.cur.game, {}); setGame({ ...g, timeRemainingSeconds: 7 }); const b16 = S.liveBase(rec, S.cur.game, {}); // (sixteen)
+  setGame({ ...g, timeRemainingSeconds: 22 }); fresh(); F('lgsSee')({ ...g, timeRemainingSeconds: 50, possessionTeamId: H }); const b28 = S.liveBase(rec, S.cur.game, {}); // (seen at 0:50, 28 s of clock since)
+  T('…it fades as the clock runs with the same ball: whole for 8 s, part at 16 s, gone by 24 s (a trip is about 14 s, the shot clock 24)', () => [b6 && b6.cs && b6.cs.bp && b6.cs.bp.w === 1 && b16 && b16.cs && b16.cs.bp && b16.cs.bp.w > 0 && b16.cs.bp.w < 1 && b28 && !(b28.cs && b28.cs.bp), { w6: b6 && b6.cs && b6.cs.bp && b6.cs.bp.w, w16: b16 && b16.cs && b16.cs.bp && b16.cs.bp.w, at28: b28 && b28.cs }]);
+  setGame(g); fresh(); F('lgsSee')({ ...g, possessionTeamId: H });
   setGame({ ...g, homeTeamScore: 104 }); // (a score since)
   T('(guard) …stale after a score', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
-  setGame(g); F('lgsSee')({ ...g, possessionTeamId: H }); F('bpSee')({ ...g, possessionTeamId: H }, Date.now() - 25000);
-  T('(guard) …stale after 20 s of wall time from a /light read', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
+  setGame(g); fresh(); F('bpSee')({ ...g, possessionTeamId: H }, Date.now() - 160000);
+  T('(guard) …stale after 150 s of wall time from the last sighting (nothing new from Real)', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
+  setGame(g); fresh(); F('lgsSee')({ ...g, possessionTeamId: H });
   F('lgsSee')({ ...g, possessionTeamId: null });
   T('(guard) …a null possession (a dead ball) is unknown: nothing moves', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
-  setGame(game(4, 3, 0, 101, 102)); F('lgsSee')({ ...game(4, 3, 0, 101, 102), possessionTeamId: H });
+  setGame(game(4, 3, 0, 101, 102)); fresh(); F('lgsSee')({ ...game(4, 3, 0, 101, 102), possessionTeamId: H });
   T('(guard) …only in the last 2:00 (3:00 left: nothing)', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
-  setGame(game(4, 0, 23, 101, 109)); F('lgsSee')({ ...game(4, 0, 23, 101, 109), possessionTeamId: H });
+  setGame(game(4, 0, 23, 101, 109)); fresh(); F('lgsSee')({ ...game(4, 0, 23, 101, 109), possessionTeamId: H });
   T('(guard) …only in a close game (8 up: nothing)', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
-  setGame(game(5, 0, 30, 110, 110)); F('lgsSee')({ ...game(5, 0, 30, 110, 110), possessionTeamId: A });
+  setGame(game(5, 0, 30, 110, 110)); fresh(); F('lgsSee')({ ...game(5, 0, 30, 110, 110), possessionTeamId: A });
   T('…an overtime\'s last two minutes too (AWY\'s ball, level)', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && b.cs && b.cs.bp && b.cs.bp.side === 'a' && b.ra > b.rh, b && { ra: b.ra, rh: b.rh, bp: b.cs && b.cs.bp }]; });
   // the foul game: HOM up 1, its ball, in the bonus, 0:20 — fouled: two free throws
-  const gB = game(4, 0, 20, 101, 102, { homeInBonus: true }); setGame(gB); F('lgsSee')({ ...gB, possessionTeamId: H });
-  const bf = S.liveBase(rec, S.cur.game, {}), gN = game(4, 0, 20, 101, 102); setGame(gN); F('lgsSee')({ ...gN, possessionTeamId: H }); const bn = S.liveBase(rec, S.cur.game, {});
-  T('…ahead and in the bonus with the ball in the last 40 s: fouled — more for it than with no bonus', () => [bf && bn && bf.cs && bf.cs.bp && bf.cs.bp.foul === true && bn.cs && bn.cs.bp && !bn.cs.bp.foul && bf.rh > bn.rh, { foul: bf && bf.rh, none: bn && bn.rh }]);
+  const gB = game(4, 0, 20, 101, 102, { homeInBonus: true }); setGame(gB); fresh(); F('lgsSee')({ ...gB, possessionTeamId: H });
+  const bf = S.liveBase(rec, S.cur.game, {}), gN = game(4, 0, 20, 101, 102); setGame(gN); fresh(); F('lgsSee')({ ...gN, possessionTeamId: H }); const bn = S.liveBase(rec, S.cur.game, {});
+  T('…ahead and in the bonus with the ball in the last 40 s: fouled — two free throws for its trip, the other side\'s trip back after them: more points to come than with no bonus', () => [bf && bn && bf.cs && bf.cs.bp && bf.cs.bp.foul === true && bn.cs && bn.cs.bp && !bn.cs.bp.foul && bf.cs.bp.fx > bn.cs.bp.fx && bf.cs.bp.fy > bn.cs.bp.fy && bf.ra + bf.rh > bn.ra + bn.rh, { foul: bf && bf.cs && bf.cs.bp, none: bn && bn.cs && bn.cs.bp }]);
   // the store: Real's possession counts once its field has been seen to change in this game
   const S2 = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } }), r2 = rec0(); S2.cur.preds = { pre: r2, live: null, half: null, live2: null }; S2.cur.data = r2;
   const g2 = (ss, poss) => ({ ...game(4, 0, ss, 101, 102), possessionTeamId: poss });
@@ -96,10 +101,63 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   T('…once it moves, the store\'s possession counts (AWY\'s ball, at once)', () => { const b = S2.liveBase(r2, S2.cur.game, {}); return [b && b.cs && b.cs.bp && b.cs.bp.side === 'a' && b.cs.bp.src === 'store', b && b.cs]; });
   T('(source) every /light read the panel takes is heard (lgsSee), and storeGame hands each push to bpPush', () => [/const lgsSee = \(g, noDisp = false\) => \{ bpSee\(g\);/.test(SRC) && /storeSeen\.last = sig; storeSeen\.clk = csig;\n\s*bpPush\(o, first, at\);/.test(SRC), 'source']);
   // the Winner tile
-  const gT = game(4, 0, 23, 101, 102); setGame(gT); F('lgsSee')({ ...gT, possessionTeamId: H }); S.view.tab = 'team';
+  const gT = game(4, 0, 23, 101, 102); setGame(gT); fresh(); F('lgsSee')({ ...gT, possessionTeamId: H }); S.view.tab = 'team';
   T('…the Winner tile: "HOM ball · up 1 · 0:23 — HOM N% (with AWY\'s ball: M%)", N above M', () => { const h = txt(S.predHtml()), m = /HOM ball · up 1 · 0:23 — HOM (\d+)% \(with AWY's ball: (\d+)%\)/.exec(h); return [!!m && +m[1] > +m[2], m ? m[0] : h.slice(0, 600)]; });
   setGame(game(4, 0, 23, 101, 102)); F('lgsSee')({ ...gT, possessionTeamId: null });
   T('(guard) …and nothing on the tile when the ball isn\'t known', () => { const h = txt(S.predHtml()); return [!/ ball · /.test(h), h.slice(0, 200)]; });
+}
+
+// ── 1. its review (each check below fails on 8abddca) ─────────────────────────────────────────────────────────────────────────────
+{
+  const rec = rec0(); S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec; F('tagBets')(rec.pred, NM, 'nba');
+  const ML = { market: 'Moneyline', pick: 'HOM', team: 'HOM', counts: 'score' }, CAP = S.LIVE_P_MAX || 0.994, LG = { pace: 99.5, rtg: 115, ft: 0.78 };
+  const spot = (s, a, h, poss, x = {}) => { const g = game(4, Math.floor(s / 60), s % 60, a, h, x); setGame(g); fresh(); F('lgsSee')({ ...g, possessionTeamId: poss });
+    const b = S.liveBase(rec, S.cur.game, {}), p = S.trackPick(ML, false, rec, S.cur.game, S.cur.liveBox), p0 = S.trackPick(ML, false, rec, S.cur.game, S.cur.liveBox, { noEn: true });
+    return { p: p && p.p, p0: p0 && p0.p, bp: b && b.cs && b.cs.bp }; };
+  const x13 = spot(13, 101, 102, H), x10 = spot(10, 102, 101, A);
+  T('Its review 1: HOM up 1 with the ball at 0:13 — moved, under 95% and not at the cap (89.5% without the move; it went to the cap)', () => [x13.bp && x13.p > x13.p0 && x13.p < 0.95 && x13.p < CAP, { with: x13.p, without: x13.p0, bp: x13.bp }]);
+  T('…HOM down 1 with AWY\'s ball at 0:10 — over 3% (8% without), and HOM, without the ball under one trip left, keeps some of its rest (fh > 0.2, not 0)', () => [x10.bp && x10.p > 0.03 && x10.bp.fh > 0.2, { with: x10.p, without: x10.p0, fh: x10.bp && x10.bp.fh }]);
+  const grid = []; for (const s of [118, 90, 60, 45, 30, 20, 14, 10, 6, 3]) for (const [a, h, poss, x] of [[101, 101, H, {}], [101, 102, H, {}], [101, 102, A, {}], [102, 101, A, {}], [102, 101, H, {}], [103, 101, A, {}], [101, 102, H, { homeInBonus: true }]]) { const r = spot(s, a, h, poss, x); grid.push({ s, a, h, poss, d: r.p - r.p0, p: r.p, p0: r.p0, on: !!r.bp }); }
+  const worst = grid.reduce((m, r) => (Math.abs(r.d) > Math.abs(m.d) ? r : m), grid[0]), capped = grid.filter(r => r.p0 < 0.95 && r.p >= CAP - 1e-9);
+  T('…every spot of the last two minutes (level, up or down 1 or 2, either ball, the foul game): the chance with the move within 8.5 points of the chance without it, and never at the cap where the line without it is under 95%', () => [grid.every(r => Number.isFinite(r.d)) && grid.filter(r => r.on).length >= 50 && Math.abs(worst.d) <= 0.085 && !capped.length, { worst, capped: capped.length, on: grid.filter(r => r.on).length }]);
+  T('…smooth in the clock (bpFac): the side with the ball\'s share rises as the clock runs and the other side\'s falls, both in 0–2, with no step at a trip left — no sawtooth as the trips go by', () => {
+    if (typeof S.bpFac !== 'function') return [false, 'no bpFac'];
+    let ok = true, prev = null, step = 0; for (let t = 800; t >= 2; t--) { const T0 = t / 100; for (const fl of [false]) { const f = S.bpFac(T0, fl, LG); if (!(f.fx >= 1 && f.fx <= 2 && f.fy >= 0 && f.fy <= 1)) ok = false; if (prev) { if (f.fx < prev.fx - 1e-12 || f.fy > prev.fy + 1e-12) ok = false; step = Math.max(step, Math.abs(f.fx - prev.fx)); } prev = f; } }
+    return [ok && step < 0.02, { ok, step }]; });
+  { const seq = []; let on = 0; for (let s = 118; s >= 4; s -= 3) { const r = spot(s, 101, 102, H); seq.push(r.p - r.p0); if (r.bp) on++; }
+    const st = Math.max(...seq.slice(1).map((v, i) => Math.abs(v - seq[i])));
+    T('…and through the tracker: HOM up 1 keeping the ball from 1:58 to 0:04 (each moment a fresh sighting), the move\'s size in the chance changes by under 2 points a 3-second step', () => [seq.every(Number.isFinite) && on >= 30 && st < 0.02, { step: st, on, d: seq.map(v => +(v * 100).toFixed(1)) }]); }
+  T('…the foul game gives the fouling side its trip back after the free throws (bpFac: 0.8 of a trip at least)', () => { if (typeof S.bpFac !== 'function') return [false, 'no bpFac']; const a = S.bpFac(1.38, true, LG), b = S.bpFac(0.5, true, LG), n = S.bpFac(1.38, false, LG); return [a.O >= 0.8 - 1e-9 && b.O >= 0.4 - 1e-9 && a.H > n.H && a.O > n.O, { a, b, n }]; });
+  // 2. /light alone: no flicker
+  { fresh(); const seq = [], on = [], T0 = Date.now() - 60000;
+    for (let i = 0; i <= 27; i++) { const s = 100 - i, g = game(4, Math.floor(s / 60), s % 60, 101, 102); setGame(g, { gameAt: T0 + i * 1000 }); if (i % 9 === 0) F('bpSee')({ ...g, possessionTeamId: H });
+      const p = S.trackPick(ML, false, rec, S.cur.game, S.cur.liveBox), b = S.liveBase(rec, S.cur.game, {}); seq.push(p && p.p); on.push(!!(b && b.cs && b.cs.bp)); }
+    const jump = Math.max(...seq.slice(1).map((v, i) => Math.abs(v - seq[i]))), flips = on.slice(1).filter((v, i) => v !== on[i]).length;
+    T('Its review 2: Real\'s /light alone (no live store — a read every 9 s), the clock running, nothing happening: the chance never jumps (under 1.5 points a second) and the move goes off once at most, never on and off', () => [seq.every(Number.isFinite) && on[0] && jump < 0.015 && flips <= 1, { jump, flips, seq: seq.map(v => +(v * 100).toFixed(1)) }]); }
+  // 3. the store: the ball dated where it changed; a basket's push naming the scorer
+  { const S2 = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } }), r2 = rec0(); S2.cur.preds = { pre: r2, live: null, half: null, live2: null }; S2.cur.data = r2;
+    const g2 = (ss, poss, a = 101, h = 102) => ({ ...game(4, 0, ss, a, h), possessionTeamId: poss }), bpOf = () => { const b = S2.liveBase(r2, S2.cur.game, {}); return b && b.cs && b.cs.bp; };
+    Object.assign(S2.cur, { sport: 'nba', key: `nba:${GID}`, gameId: GID, watch: { sport: 'nba', id: GID }, game: game(4, 0, 59, 101, 102), gameAt: Date.now(), liveBox: box(), boxAt: Date.now(), phase: 'done' });
+    const t0 = Date.now() - 40000; S2.storeGame(S2.pickGame(g2(59, H)), t0); S2.storeGame(S2.pickGame(g2(58, A)), t0 + 1000);
+    for (let i = 1; i <= 30; i++) S2.storeGame(S2.pickGame(g2(58 - i, A)), t0 + 1000 + i * 1000); // (30 s of running clock, one push a second, AWY's ball all through)
+    const b30 = bpOf(), now = Date.now();
+    S2.storeGame(S2.pickGame(g2(27, A, 101, 104)), now - 1500); const bNew = bpOf(); // (HOM scores, the push still AWY's: after HOM's basket the ball is AWY's — a new trip)
+    S2.storeGame(S2.pickGame(g2(26, A, 103, 104)), now - 1000); const bLag = bpOf(); // (AWY scores, and the push still names AWY: Real's field behind the basket)
+    S2.storeGame(S2.pickGame(g2(25, H, 103, 104)), now - 500); const bMoved = bpOf(); // (the value moves: HOM's ball)
+    T('Its review 3: Real\'s store — the same ball over 30 s of running clock no longer counts (each push re-dated it); the other side\'s basket starts a new trip; a push naming the side that just scored moves nothing until the value moves', () => [!b30 && bNew && bNew.side === 'a' && bNew.w === 1 && !bLag && bMoved && bMoved.side === 'h', { b30, bNew, bLag, bMoved }]);
+  }
+  // 4. the newest sighting first, across both sources
+  { const S3 = load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } }), r3 = rec0(); S3.cur.preds = { pre: r3, live: null, half: null, live2: null }; S3.cur.data = r3;
+    const g3 = (ss, poss) => ({ ...game(4, 0, ss, 101, 102), possessionTeamId: poss }), bpOf = () => { const b = S3.liveBase(r3, S3.cur.game, {}); return b && b.cs && b.cs.bp; };
+    Object.assign(S3.cur, { sport: 'nba', key: `nba:${GID}`, gameId: GID, watch: { sport: 'nba', id: GID }, game: game(4, 0, 30, 101, 102), gameAt: Date.now(), liveBox: box(), boxAt: Date.now(), phase: 'done' });
+    const t = Date.now(); S3.storeGame(S3.pickGame(g3(30, A)), t - 9000); S3.storeGame(S3.pickGame(g3(29, H)), t - 8000); // (the store live: AWY → HOM)
+    (typeof S3.bpSee === 'function' ? S3.bpSee : () => null)(g3(29, A), t - 6000); const bLight = bpOf(); // (a /light read naming AWY while the store is live: older news)
+    S3.storeGame(S3.pickGame(g3(26, A)), t - 100); S3.storeGame(S3.pickGame(g3(26, null)), t); const bNull = bpOf(); // (AWY's ball — a steal —, then a dead ball: null, the newest of all)
+    T('Its review 4: the newest sighting first — a dead ball (null) after an older side moves nothing; while the store is live a /light read changes nothing', () => [bLight && bLight.side === 'h' && bLight.src === 'store' && !bNull, { bLight, bNull }]);
+  }
+  // 5. the tile's clock runs with the LIVE line's
+  { const gT = game(4, 0, 23, 101, 102); setGame(gT); fresh(); F('lgsSee')({ ...gT, possessionTeamId: H }); S.view.tab = 'team';
+    T('Its review 5: the Winner tile\'s clock runs with the LIVE line\'s (.gclk), never Real\'s last number standing', () => { const h = String(S.predHtml() || ''), m = /<div class="ts bpt"[^>]*>.*?<\/div>/.exec(h); return [!!m && /<span class="gclk">0:23<\/span>/.test(m[0]), m ? m[0].slice(0, 300) : 'no tile line']; }); }
 }
 
 // ── 2. late news for a rotation player the reading didn't project; "missed his last 2" ──────────────────────────────────────
@@ -163,9 +221,10 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   T('(guard) …a rebounds card: none', () => { setGame(game(4, 3, 10, 101, 103)); const h = S.ctHtml(rc.pred.player_props[2], rc); return [h === '', h]; });
   T('…kept on the saved reading (hs, ct, mg) — and 1.67.0 (c)\'s sh / sv / rn, put on recNow alone before', () => [/for \(const k of \['sh', 'sv', 'rn'\]\) if \(recNow\[k\]\) out\[k\] = recNow\[k\]; const hs = hsKeep\(data, sport\), ct = ctKeep\(data, sport\), mg = mgKeep\(data, sport\);/.test(SRC), 'source']);
   // slimOld lets them go
-  const DAY = 864e5, now = Date.now(), rd = { at: now - 50 * DAY, ver: '1.67.0', kind: 'pre', sport: 'nba', pred: { team_picks: [], player_props: [], player_projections: [] }, gen: { team: [], props: [] }, hs, ct, mg: { 1: ['Kai Starr', 2, String(H), ''] }, graded: { at: now - 40 * DAY, picks: [], learned: 1, learn: { sv: 1 } } };
+  const DAY = 864e5, now = Date.now(), rd = { at: now - 50 * DAY, ver: '1.67.0', kind: 'pre', sport: 'nba', pred: { team_picks: [], player_props: [], player_projections: [] }, gen: { team: [], props: [] }, hs, ct, mg: { 1: ['Kai Starr', 2, String(H), ''] }, sh: { a: [1, 2] }, sv: { 1: [3, 4] }, rn: { 1: ['Kai Starr', 1] }, graded: { at: now - 40 * DAY, picks: [], learned: 1, learn: { sv: 1 } } };
   const store = { settings: { minConf: 60, learn: true }, 'pred:nba:1': JSON.parse(JSON.stringify(rd)) }, X = load(['slimOld'], store);
   T('…slimOld lets them go with the rest', () => { const ok = X.slimOld('pred:nba:1', store['pred:nba:1'], now), v = X.store['pred:nba:1']; return [ok === true && v && !('hs' in v) && !('ct' in v) && !('mg' in v), v && Object.keys(v)]; });
+  T('Its review 6: …and 1.67.0 (c)\'s sh / sv / rn, saved since this group, go too', () => { const v = X.store['pred:nba:1']; return [v && v.slim && !('sh' in v) && !('sv' in v) && !('rn' in v), v && Object.keys(v)]; });
 }
 
 // ── 5. on the floor now; 6. the scoring drought ─────────────────────────────────────────────────────────────────────────────
