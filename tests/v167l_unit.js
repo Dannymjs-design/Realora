@@ -110,7 +110,8 @@ const counted = (o = {}) => { const reads = {}; const st = new Proxy(o, { get(t,
     const asked = X => { const L = [], d = mkD(); const t = process.hrtime.bigint(); X.askedReadings(d, L, { tk, sport: 'nba', solo: false, game: d.game, pools: {} }); return { txt: sec(L.join('\n'), 'BLOWOUTS & DROUGHTS'), ms: Number(process.hrtime.bigint() - t) / 1e6 }; };
     const X = load(['askedReadings'], {}, { file: FILE }), Xb = baseFile ? load(['askedReadings'], {}, { file: baseFile }) : null;
     const a = asked(X), b = Xb ? asked(Xb) : null;
-    check('§3 BLOWOUTS & DROUGHTS over a league of 900 games: the section word for word as 1.66.0 writes it (its league line too)', !!b && a.txt.length > 200 && a.txt === b.txt && /All NBA games on file/.test(a.txt), b ? { len: a.txt.length, base: b.txt.length } : 'no 1.66.0 copy (git show ca2f3c2)');
+    const no169 = s => s.replace(/ · the game's 2nd half after a 20\+ margin at the half either way \(\d+\): [^\n·]*?under that in \d+\/\d+/g, '').replace(/ · a 20\+ margin at the half \(\d+\): the 2nd half totalled [^\n·]*?10th–90th \d+–\d+/g, ''); // (1.69.0 (c) adds these two parts on purpose — the NBA's "2nd Half Total" asks; the rest is still 1.66.0's word for word)
+    check('§3 BLOWOUTS & DROUGHTS over a league of 900 games: the section word for word as 1.66.0 writes it (its league line too)', !!b && a.txt.length > 200 && no169(a.txt) === b.txt && /All NBA games on file/.test(a.txt), b ? { len: no169(a.txt).length, base: b.txt.length } : 'no 1.66.0 copy (git show ca2f3c2)');
     check('…the league\'s average "over the same minutes" worked out once a step, not once a game (avgAt)', /const avgAt = \(gs, f\) =>/.test(SRC) && /allAt = avgAt\(gs, \(h, k\) => rateAll\(h\.tl, k, 16\)\)/.test(SRC) && /ownAt = avgAt\(sides, \(h, k\) => rateOwn\(h, k, 16\)\)/.test(SRC));
     if (b) console.log(`      (askedReadings over the pool: ${a.ms.toFixed(0)} ms, 1.66.0 ${b.ms.toFixed(0)} ms)`);
   });
