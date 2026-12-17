@@ -2,6 +2,7 @@
 // game under way with its score and period; the tray's countdown; each list game's paid first step kept while the list reads 4 at once;
 // a combo's "needs a high-scoring game" tag (its card and the slip); the slip's "same kind of night" warning and "what breaks it"; and the
 // Top picks row that holds your open combo. The combos' readings are tests/_sgp_fx.js's made-up games; the rest is made up in Real's shapes.
+// The review's findings (marked "(review N)") each fail on the build before their fix as well.
 //   node tests/v168d_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
 //   "(guard)" fails on 1.67.0; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
@@ -31,6 +32,27 @@ const fetch = () => new Promise(() => {});
   const S2 = load(['r1Keep', 'r1All', 'settings'], { settings: { minConf: 60 }, multi: { v: 1, sets: [list] } });
   T('1. …a game no list holds is capped at R1_MAX (4) as before (guard)', () => { for (let i = 1; i <= 7; i++) { S2.r1Keep(`soccer:${300 + i}|pre`, raw, 'm', false); const t0 = Date.now(); while (Date.now() - t0 < 3) { /* its own moment */ } } return [Object.keys(S2.r1All()).sort().join() === 'soccer:304|pre,soccer:305|pre,soccer:306|pre,soccer:307|pre', Object.keys(S2.r1All())]; });
 }
+// ── 1b. (review 3) each kept first step its own storage key: a keep, a look-up and a drop touch only their own ──
+{
+  const raw = JSON.stringify({ winner: { team: 'A', win_probability: 60 } });
+  const fresh = (x = {}) => ({ at: Date.now(), j: raw, model: 'm', deep: false, m: 'claude-sonnet-5-5', ns: '', ...x });
+  const log = [], st = new Proxy({ settings: { minConf: 60, model: 'claude-sonnet-5-5' } }, { set(t, k, v) { log.push(`set ${String(k)}`); t[k] = v; return true; }, deleteProperty(t, k) { log.push(`del ${String(k)}`); delete t[k]; return true; } });
+  const S = load(['r1Keep', 'r1Kept', 'r1Drop', 'storeFam', 'settings'], st);
+  T('1. (review 3) a keep writes its own key, "r1:{sport}:{id}|pre" — never the one map (r1keep) every keep and drop read and wrote whole', () => {
+    S.r1Keep('nba:1|pre', raw, 'm', false); S.r1Keep('nba:2|pre', raw, 'm', false);
+    return [!!st['r1:nba:1|pre'] && !!st['r1:nba:2|pre'] && !('r1keep' in st), Object.keys(st)]; });
+  T('1. (review 3) …a drop deletes its own key and writes nothing else — the other game\'s keep untouched', () => {
+    log.length = 0; S.r1Drop('nba:1|pre'); return [log.join() === 'del r1:nba:1|pre' && !!st['r1:nba:2|pre'] && !!S.r1Kept('nba:2|pre', false), log]; });
+  T('1. (review 3) …a look-up writes nothing', () => { log.length = 0; const k = S.r1Kept('nba:2|pre', false); return [!!k && !log.length && 'r1:nba:2|pre' in st, log]; });
+  T('1. (review 3) …an expired keep is let go where it is read, not only at a keep', () => {
+    st['r1:nba:9|pre'] = fresh({ at: Date.now() - 4 * H1 }); const k = S.r1Kept('nba:9|pre', false); return [k === null && !('r1:nba:9|pre' in st), Object.keys(st)]; });
+  T('1. (review 3) the keys are named in the problem log\'s storage families — "kept first steps"', () => [S.storeFam('r1:nba:1|pre') === 'kept first steps' && S.storeFam('r1keep') === 'kept first steps', [S.storeFam('r1:nba:1|pre'), S.storeFam('r1keep')]]);
+  const st2 = { settings: { minConf: 60, model: 'claude-sonnet-5-5' }, r1keep: { 'nba:5|pre': fresh(), 'nba:6|pre': fresh({ at: Date.now() - 4 * H1 }) } };
+  const S2 = load(['r1Kept', 'settings'], st2);
+  T('1. (review 3) a 1.67.0 tab\'s map is read once and moved at the tab\'s first look: its live entry into a key of its own, the expired let go, the map deleted', () => {
+    const k = S2.r1Kept('nba:5|pre', false); return [!!k && k.json.winner.team === 'A' && !!st2['r1:nba:5|pre'] && !st2['r1:nba:6|pre'] && !('r1keep' in st2), Object.keys(st2)]; });
+  T('1. …a map a tab not reloaded yet writes after that is still read (guard)', () => { st2.r1keep = { 'nba:7|pre': fresh() }; return [!!S2.r1Kept('nba:7|pre', false), Object.keys(st2)]; });
+}
 
 // ── 2. the tray's countdown beside the elapsed clock (#68) ──
 {
@@ -58,6 +80,11 @@ const fetch = () => new Promise(() => {});
   let h = ''; try { S.view.pick = { day: 0, sport: 'nhl', busy: new Set(), sel: [], set: null }; h = txt(S.pickHtml()); } catch (e) { h = `threw: ${e.message}`; }
   T('3. the picker: a read game under way says its score and period from the panel\'s own fresher read — "LOU @ UK live · read · LOU 1-2 UK · 2nd period"', () => [/LOU @ UK live · read · LOU 1-2 UK · 2nd period/.test(h), (h.match(/LOU @ UK[^A-Z]{0,60}[A-Z ]{0,12}[^A-Z]{0,30}/) || [h.slice(0, 200)])[0]]);
   T('3. …a game the panel holds no score for says Real\'s list\'s own period, named as Real\'s list — "live — not read before it started · 3rd period on Real\'s list"', () => [/BOS @ TOR live — not read before it started · 3rd period on Real's list/.test(h), (h.match(/BOS @ TOR.{0,80}/) || [''])[0]]);
+  T('3. (review 5) the picker\'s live rows read the games index and the background\'s live reads once a drawing, not once a row', () => {
+    const n = {}, st3 = new Proxy(deep(st), { get(t, k) { if (typeof k === 'string') n[k] = (n[k] || 0) + 1; return t[k]; } });
+    const Y = load(['pickLiveTxt', 'cur', 'settings'], st3), now = Date.now(); for (const k of Object.keys(n)) delete n[k];
+    const got = [13, 13, 13, 14].map(id => Y.pickLiveTxt(games.find(x => x.id === id), 'nhl', now));
+    return [/LOU 1-2 UK/.test(got[0]) && (n.bgLive || 0) === 1 && (n.gamesIdx || 0) === 1, { reads: { bgLive: n.bgLive, gamesIdx: n.gamesIdx }, got }]; });
   T('3. …a game to come is as it was (guard)', () => [/NYR @ NJD(?! live)/.test(h) && !/NYR @ NJD[^@]*on Real's list/.test(h), (h.match(/NYR @ NJD.{0,40}/) || [''])[0]]);
 }
 
@@ -108,9 +135,9 @@ function screen(store, rec, key) {
     const got = [N({ d: 'tot', s: 1 }), N({ d: 'tot', s: -1 }), N({ d: 'blow', s: 1 }), N({ d: 'blow', s: -1 }), N({ d: 'mar', s: 1 }), N({ d: 'mar', s: -1 }), N({ d: 'a', s: 1 }), N({ d: 'h', s: -1 })];
     return [JSON.stringify(got) === JSON.stringify(['needs a high-scoring game', 'needs a low-scoring game', 'needs a blowout', 'needs a close game', 'needs BOS to win', 'needs DAL to win', 'needs BOS scoring', 'needs DAL held down']), got]; });
   T('5. …none for legs that lean on different things (groups) or on little (guard)', () => [N({ g: [[['T1'], 'mar', 1]] }) === '' && N(null) === '', [N({ g: [[['T1'], 'mar', 1]] }), N(null)]]);
-  T('5. your combo\'s card: "· needs a close game" at the end of its head (its tie as made: a one-sided game\'s legs against)', () => {
+  T('5. (review 4) the tag is the slip\'s alone: your combo\'s own card says it in its "Ties:" line, so its head carries none (it said it twice, and on in play and past the final) — the tag\'s words there (§6 shows the slip\'s head)', () => {
     const h = String(X.sgpCardHtml(combo('u1', recN, ['P2', 'P3'], { c: 49, tie: { d: 'blow', s: -1, lo: 58, hi: 12, x: null } }), recN, { mine: true, open: true, head: 'Your combo' })), hd = (h.match(/<div class="h">[\s\S]*?<\/div>/) || [''])[0];
-    return [/^<div class="h">Your combo.*<span class="badge2 needb"[^>]*>needs a close game<\/span><\/div>$/.test(hd), txt(hd)]; });
+    return [/^<div class="h">Your combo/.test(hd) && !/needs a |needb/.test(hd) && /Ties:/.test(txt(h)) && N({ d: 'blow', s: -1 }) === 'needs a close game', txt(hd)]; });
   T('5. …none on a combo that is settled (guard)', () => {
     const h = String(X.sgpCardHtml({ ...combo('u1', recN, ['P2', 'P3'], { c: 49, tie: { d: 'blow', s: -1 } }), res: { done: 'won', legs: ['won', 'won'], at: NOW } }, recN, { mine: true, head: 'Your combo' }));
     return [!/needs a close game/.test(h), txt((h.match(/<div class="h">[\s\S]*?<\/div>/) || [''])[0])]; });
@@ -133,18 +160,59 @@ function screen(store, rec, key) {
   // favourites: BOS moneyline and spread (the reading's winner BOS) and the NHL puck line BOS +1.5 (winner BOS)
   const st2 = mkStore({ 'pred:nba:11': recN, 'pred:nhl:12': recH,
     'sgp:nba:11': { v: 1, open: 'u1', combos: [combo('u1', recN, ['T1', 'T2'], { c: 60, weak: 'T2', weakP: 90 })], fz: {} },
-    'sgp:nhl:12': { v: 1, open: 'u2', combos: [combo('u2', recH, ['T2', 'P3'], { c: 55, weak: 'P3', weakP: 80, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } })], fz: {} } });
+    'sgp:nhl:12': { v: 1, open: 'u2', combos: [combo('u2', recH, ['T2', 'P3'], { c: 55, weak: 'P3', weakP: 80, lift: 0.9, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } })], fz: {} } });
   const X2 = screen(st2, recN, 'nba:11');
   let t2 = ''; try { t2 = txt(X2.slipHtml()); } catch (e) { t2 = `threw: ${e.message}`; }
   T('6. sides against their own reading\'s winner: "3 of the 4 legs still open, across 2 games, need the favourites to come through"', () => [/Same kind of night: 3 of the 4 legs still open, across 2 games, need the favourites to come through\./.test(t2), (t2.match(/Same kind.{0,160}/) || [t2.slice(0, 300)])[0]]);
-  T('6. …a combo kept before 1.68.0 (no `ap`): its tie\'s legs on opposite outcomes of one driver are the pair that pull apart', () => [new RegExp(`Pulling apart: ${X2.sgpLegTxt(recH, 'T2').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} and ${X2.sgpLegTxt(recH, 'P3').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(BOS @ TOR\\) — they lean on opposite outcomes\\.`).test(t2), (t2.match(/Pulling apart.{0,160}/) || [''])[0]]);
+  T('6. …a combo kept before 1.68.0 (no `ap`) that pulls apart (its own lift under 0.95): its tie\'s legs on opposite outcomes of one driver are the pair', () => [new RegExp(`Pulling apart: ${X2.sgpLegTxt(recH, 'T2').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} and ${X2.sgpLegTxt(recH, 'P3').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\(BOS @ TOR\\) — they lean on opposite outcomes\\.`).test(t2), (t2.match(/Pulling apart.{0,160}/) || [''])[0]]);
   // a pair kept at the tap (with its lift) comes before one read off an older combo's tie, whichever game is listed first
   const st4 = mkStore({ 'pred:nba:11': recN, 'pred:nhl:12': recH,
     'sgp:nba:11': { v: 1, open: 'u1', combos: [combo('u1', recN, ['P1', 'P3'], { c: 49, weak: 'P3', weakP: 71, ap: { a: 'P1', b: 'P3', l: 0.8 } })], fz: {} },
-    'sgp:nhl:12': { v: 1, open: 'u2', combos: [combo('u2', recH, ['T2', 'P3'], { c: 55, weak: 'P3', weakP: 80, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } })], fz: {} } });
+    'sgp:nhl:12': { v: 1, open: 'u2', combos: [combo('u2', recH, ['T2', 'P3'], { c: 55, weak: 'P3', weakP: 80, lift: 0.9, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } })], fz: {} } });
   const X4 = screen(st4, recN, 'nba:11');
   T('6. …a pair kept at the tap, with its lift, is named before one read off another game\'s older tie (that game listed first)', () => { let t4 = ''; try { t4 = txt(X4.slipHtml()); } catch (e) { t4 = e.message; } const m = (t4.match(/Pulling apart.{0,200}/) || [''])[0]; return [/\(BOS @ DAL\); together they come in 20% less often than multiplied\./.test(m), m]; });
   T('6. …the lines name no price, odds or value (guard)', () => [!/odds|value|fair price|\$/i.test((t.match(/Same kind[\s\S]*?(?=BOS @ DAL · NBA|BOS @ TOR · NHL)/) || [''])[0]), 'ok']);
+  // (review 1) "Pulling apart" only where the combo's own card says its legs pull apart: a 1.68.0 combo stored `ap: null` on purpose (every
+  // pair 0.95+ — "they move about independently"), so its tie names no pair; an old 2-leg combo only when its own lift is under 0.95. The
+  // first game listed (BOS @ TOR, its start the sooner) holds the combo that must not be named, the second the old one that pulls apart.
+  const esc0 = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const apartOf = (nhlC, nbaC) => { const Y = screen(mkStore({ 'pred:nba:11': recN, 'pred:nhl:12': recH, 'sgp:nba:11': { v: 1, open: 'u1', combos: [nbaC], fz: {} }, 'sgp:nhl:12': { v: 1, open: 'u2', combos: [nhlC], fz: {} } }), recN, 'nba:11');
+    let ty = ''; try { ty = txt(Y.slipHtml()); } catch (e) { ty = `threw: ${e.message}`; } return { Y, m: (ty.match(/Pulling apart.{0,200}/) || [''])[0], order: ty.indexOf('BOS @ TOR · NHL') >= 0 && ty.indexOf('BOS @ TOR · NHL') < ty.indexOf('BOS @ DAL · NBA') }; };
+  const oldNba = combo('u1', recN, ['P1', 'P3'], { c: 40, weak: 'P3', weakP: 70, lift: 0.9, tie: { g: [[['P1'], 'mar', 1], [['P3'], 'mar', -1]] } });
+  T('6. (review 1) a combo made in 1.68.0 whose pairs all move about independently (`ap: null`, lift 0.96) is never "pulling apart" off its tie — the old one that does pull apart is named instead', () => {
+    const r = apartOf(combo('u2', recH, ['T2', 'P3'], { c: 55, lift: 0.96, ap: null, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } }), oldNba);
+    return [r.order && new RegExp(`^Pulling apart: ${esc0(r.Y.sgpLegTxt(recN, 'P1'))} and ${esc0(r.Y.sgpLegTxt(recN, 'P3'))} \\(BOS @ DAL\\) — they lean on opposite outcomes\\.`).test(r.m), r.m]; });
+  T('6. (review 1) …nor an old 2-leg combo (no `ap`) whose own lift is 0.95 or more', () => {
+    const r = apartOf(combo('u2', recH, ['T2', 'P3'], { c: 55, lift: 1.02, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } }), oldNba);
+    return [r.order && /\(BOS @ DAL\)/.test(r.m) && !/\(BOS @ TOR\)/.test(r.m), r.m]; });
+  T('6. (review 1) the reviewer\'s own case: BOS @ DAL\'s Moneyline BOS and DAL Threes Over 8.5 priced at the tap (lift 0.96, `ap` null — its card: "they move about independently"), its game listed first: no "Pulling apart" of them', () => {
+    const Y = load(['sgpPriceMine', 'sgpSimFor', 'sgpCombo', 'cur', 'settings'], mkStore(), { fetch }), px = Y.sgpPriceMine(recN, ['T1', 'gT3A']);
+    const rec1 = { ...recN, start: NOW + 0.5 * H1 }, c1 = combo('u1', rec1, ['T1', 'gT3A'], { c: px.c, ind: px.ind, lift: px.lift, weak: px.weak, weakP: px.weakP, tie: px.tie, ap: px.ap ?? null });
+    const Z = screen(mkStore({ 'pred:nba:11': rec1, 'pred:nhl:12': recH, 'sgp:nba:11': { v: 1, open: 'u1', combos: [c1], fz: {} }, 'sgp:nhl:12': { v: 1, open: 'u2', combos: [combo('u2', recH, ['T2', 'P3'], { c: 55, lift: 0.9, tie: { g: [[['T2'], 'mar', 1], [['P3'], 'mar', -1]] } })], fz: {} } }), rec1, 'nba:11');
+    let tz = ''; try { tz = txt(Z.slipHtml()); } catch (e) { tz = `threw: ${e.message}`; } const m = (tz.match(/Pulling apart.{0,200}/) || [''])[0];
+    return [px.ap == null && px.lift >= 0.95 && px.tie && Array.isArray(px.tie.g) && tz.indexOf('BOS @ DAL · NBA') < tz.indexOf('BOS @ TOR · NHL') && /\(BOS @ TOR\)/.test(m), { lift: px.lift, ap: px.ap, m }]; });
+  // (review 2) favourites and underdogs by the side the pick backs (pickSide), never the side its market names
+  {
+    const Y = load(['slipLeanOf', 'cur', 'settings'], mkStore(), { fetch });
+    const tp = (market, pick, team, c) => ({ market, pick, team, counts: 'score', confidence: c });
+    const g = (label, a, h, win, picks) => ({ label, sport: 'nba', names: { a, h }, pred: { winner: { team: win, win_probability: 64 }, team_picks: picks, player_props: [] } });
+    const its = gs => gs.map((r, i) => ({ key: `nba:${i + 1}`, sport: 'nba', rec: r, c: { legs: r.pred.team_picks.map((t, j) => ({ ref: `T${j + 1}`, c: t.confidence })) }, overAt: 0 }));
+    const lean = gs => { const it = its(gs); return Y.slipLeanOf(it, it.map(() => null), it.map(x => x.c.legs.map(() => false))); };
+    const A = ['BOS', 'Boston', 'Celtics'], D = ['DAL', 'Dallas', 'Mavericks'], K = ['NYK', 'New York', 'Knicks'], M = ['MIA', 'Miami', 'Heat'];
+    T('6. (review 2) "BOS to Win · No" backs DAL, the underdog — with DAL +5.5 and MIA\'s moneyline (both reading NYK / BOS the winners): "need the underdogs to come through", 3 of 3', () => {
+      const r = lean([g('BOS @ DAL', A, D, 'BOS', [tp('BOS to Win', 'No', 'BOS', 72), tp('Spread', 'DAL +5.5', 'DAL', 66)]), g('NYK @ MIA', K, M, 'NYK', [tp('Moneyline', 'MIA', 'MIA', 61)])]);
+      return [!!r && r.tag === 'dog' && r.n === 3 && r.g === 2, r]; });
+    T('6. (review 2) …a margin\'s No and a team total are no side coming through: BOS Winning Margin 11+ · No, a BOS team total Over and NYK\'s moneyline are no favourites\' night', () => {
+      const r = lean([g('BOS @ DAL', A, D, 'BOS', [tp('BOS Winning Margin 11+', 'No', 'BOS', 75), tp('BOS Team Total', 'Over 110.5', 'BOS', 70)]), g('NYK @ MIA', K, M, 'NYK', [tp('Moneyline', 'NYK', 'NYK', 70)])]);
+      return [typeof Y.slipLeanOf === 'function' && r === null, r]; });
+    T('6. (review 2) …and "DAL to Win · No" backs BOS, the favourite: with BOS\'s moneyline and NYK −2.5 (the readings\' winners) "need the favourites to come through", 3 of 3', () => {
+      const r = lean([g('BOS @ DAL', A, D, 'BOS', [tp('Moneyline', 'BOS', 'BOS', 70), tp('DAL to Win', 'No', 'DAL', 70)]), g('NYK @ MIA', K, M, 'NYK', [tp('Spread', 'NYK -2.5', 'NYK', 66)])]);
+      return [!!r && r.tag === 'fav' && r.n === 3, r]; });
+  }
+  // (review 5) the slip reads each leg's state once a draw: slipHtml hands its own to the lines under the whole
+  T('6. (review 5) each leg\'s end is worked out once a slip draw — slipHtml\'s own rows and its lines (slipXHtml) read the same, never a tracker run per leg again', () => {
+    const b = (SRC.match(/function slipHtml\(\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
+    return [/const dn = items\.map\(it => it\.c\.legs\.map\(\(l, i\) => slipLegDone\(it, l\.ref, i\)\)\)/.test(b) && /const d = dn\[gi\]\[i\]/.test(b) && /slipXHtml\(items, ends, P, allEnd, dn\)/.test(b) && (b.match(/slipLegDone\(/g) || []).length === 1, b.length]; });
   // a slip of one leg each in two games: no 3-leg night; the slip of a single leg: no "what breaks it"
   const st3 = mkStore({ 'pred:nba:11': recN, 'sgp:nba:11': { v: 1, open: 'u1', combos: [combo('u1', recN, ['P3'], { c: 67 })], fz: {} } });
   const X3 = screen(st3, recN, 'nba:11');
