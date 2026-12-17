@@ -59,7 +59,15 @@
    *  family per tab (the family and the error's name, never the value). Tampermonkey's GM_setValue returns nothing, so only a throw in the
    *  tab can be seen. */
   const gsFailFam = new Set();
+  /* (1.67.0 (l): the panel runs better — the user, Dec 17 2026: "Also check if there is any code that can help the panel run better"; Dec 13:
+   * "i dont want to reduce what we have and i dont want to mess anything up". Nothing shown changes: what is read from storage again and
+   * again is kept a moment.) Every write this tab makes, counted by its key's family (up to its first ':' — "learn:", "pred:"), so a copy
+   * kept of something read from storage is used only while its family's count stands (stVer) — and for a short time at most, for what
+   * another tab writes. */
+  const stVers = new Map(), stFam = k => { const s = String(k), i = s.indexOf(':'); return i < 0 ? s : s.slice(0, i + 1); };
+  const stBump = k => { const f = stFam(k); stVers.set(f, (stVers.get(f) || 0) + 1); }, stVer = f => stVers.get(f) || 0;
   const gsOk = (k, v) => {
+    stBump(k); // (1.67.0 (l): before the write — a copy kept of the old value is never used again, written or not)
     try { GM_setValue(k, v); return true; } catch (e) {
       try { const why = String(e?.name && e.name !== 'Error' ? e.name : e?.message || e).replace(/\s+/g, ' ').slice(0, 80), fam = storeFam(k);
         if (!gsFailFam.has(fam)) { gsFailFam.add(fam); note('Could not save to Tampermonkey storage', `${fam} — ${/[{"'[]|sk-ant/i.test(why) ? 'an error' : why}`); } } catch { /* (before the problem log is up) */ } // (an error's own words only when they can't carry a value)
@@ -2592,14 +2600,30 @@
   const cacheGet = key => { try { const v = GM_getValue(key, null); return v ? JSON.parse(v) : null; } catch { return null; } };
   const flowGet = (sport, id) => cacheGet(`flow2:${sport}:${id}`);
   const flowPut = (sport, id, v) => cachePut(`flow2:${sport}:${id}`, v);
+  /* (1.67.0 (l)) The league pools' summaries, kept a moment: one briefing asks for the same sport's pool again and again (flowPool in 6 to 17
+   * sections, pbpPool, pbpAll), each a read of the cache's index and of up to 2500 summaries, each parsed — with a full cache, most of a
+   * reading's longest pauses. The newest `max` keys of a family and their summaries ([[key, summary or null]], oldest first, as read) are
+   * kept by family and max while this tab writes nothing to the cache (stVer of the summaries' families and of its index: a put, a flush, a
+   * summary read again) and for POOL_MS at most (another tab's puts). The summaries never change once saved, and the sections only read
+   * them (the reading's own `extra` ones were always shared the same way); each caller filters and adds its `extra` as before. */
+  const POOL_MS = 8000, poolMemo = new Map(); let poolGc = 0;
+  const poolVer = () => `${stVer('flow2:')}|${stVer('pbp2:')}|${stVer('flowidx2')}|${stVer('flowidx')}|${cachePending.size}`;
+  const poolSweep = () => { const now = Date.now(); for (const [q, x] of poolMemo) if (!(now - x.at < POOL_MS)) poolMemo.delete(q); }; // (an old pool let go: its summaries are memory)
+  function poolPairs(pre, max) {
+    const k0 = `${pre}|${max}`, now = Date.now(), w = poolVer(), m = poolMemo.get(k0);
+    if (m && m.w === w && now >= m.at && now - m.at < POOL_MS) return m.v;
+    const v = cacheIndex().map(e => e[0]).filter(x => x.startsWith(pre)).slice(-max).map(k => [k, cacheGet(k)]);
+    poolSweep(); poolMemo.set(k0, { at: now, w, v });
+    if (!poolGc) poolGc = setTimeout(function gc() { poolGc = 0; poolSweep(); if (poolMemo.size) poolGc = setTimeout(gc, POOL_MS) || 0; }, POOL_MS + 50) || 0; // (and once nothing asks: the reading's pools aren't kept after it)
+    return v;
+  }
   /** Every finished game of this sport whose minute-by-minute summary is saved (grows as you browse), plus the ones given. */
   function flowPool(sport, extra) {
     const out = new Map(), pre = `flow2:${sport}:`;
-    const idx = cacheIndex().map(e => e[0]);
     // (a summary saved before 1.25's regulation fix of a game with more periods than regulation stays out: its 1/16 timeline has the
     // overtime in it — until seedPool or a reading reads it again; the other old ones are off by a minute at most and stay in)
     const ok = v => v && v.tl && !(flowStale(v, sport) && v.lab.length > (REG_PERIODS[sport] || 99));
-    for (const k of idx.filter(x => x.startsWith(pre)).slice(-2500)) { const v = cacheGet(k); if (ok(v)) out.set(k, v); } // (1.28: the newest 2500 of this sport — of all sports before)
+    for (const [k, v] of poolPairs(pre, 2500)) if (ok(v)) out.set(k, v); // (1.28: the newest 2500 of this sport — of all sports before; 1.67.0 (l): kept a moment — poolPairs)
     for (const [id, v] of Object.entries(extra || {})) if (ok(v)) out.set(pre + id, v);
     return [...out.values()];
   }
@@ -2607,8 +2631,7 @@
    *  TRAILING-SIDE PRESSURE): the most recent `max` saved, plus the ones given. */
   function pbpPool(sport, extra, max = 400) {
     const out = new Map(), pre = `pbp2:${sport}:`;
-    const idx = cacheIndex().map(e => e[0]);
-    for (const k of idx.filter(x => x.startsWith(pre)).slice(-max)) { const v = cacheGet(k); if (v && v.st) out.set(k, v); }
+    for (const [k, v] of poolPairs(pre, max)) if (v && v.st) out.set(k, v); // (1.67.0 (l): kept a moment — poolPairs)
     for (const [id, v] of Object.entries(extra || {})) if (v && v.st) out.set(pre + id, v);
     return [...out.values()];
   }
@@ -5656,7 +5679,7 @@
     const pc = (a, b) => (b ? `${Math.round((100 * a) / b)}%` : '-'), r0 = v => (Number.isFinite(v) ? String(Math.round(v)) : '-');
     const nameOf = p => pname(p), qf = (arr, q) => quant(arr.filter(Number.isFinite), q);
     // every saved play-by-play summary of the sport that passes `test` (the newest `max`), plus the ones given — the league's line
-    const pbpAll = (sp, extra, test, max = 400) => { const out = new Map(), pre = `pbp2:${sp}:`; for (const k of cacheIndex().map(e => e[0]).filter(x => x.startsWith(pre)).slice(-max)) { const v = cacheGet(k); if (test(v)) out.set(k, v); } for (const [id, v] of Object.entries(extra || {})) if (test(v)) out.set(pre + id, v); return [...out.values()]; };
+    const pbpAll = (sp, extra, test, max = 400) => { const out = new Map(), pre = `pbp2:${sp}:`; for (const [k, v] of poolPairs(pre, max)) { if (test(v)) out.set(k, v); } /* (1.67.0 (l): kept a moment — poolPairs) */ for (const [id, v] of Object.entries(extra || {})) if (test(v)) out.set(pre + id, v); return [...out.values()]; };
     const sec = (name, fn) => { try { const t = fn(); if (t) L.push(t); } catch (e) { note('A reading section crashed', `${name}: ${errLine(e)}`); } };
     /* (1.59.1) a player's quiet start — the ask "how often a guard with 0 points … at this point of the game ends over his line": from each
        player's numbers by part of the game in the play-by-play summaries (basketball's halves `ph`, football's quarters `pq`, soccer's halves
@@ -6048,9 +6071,12 @@
         const rateAll = (tl, a, b) => (tot(tl, b) - tot(tl, a)) / ((b - a) * stp), rateOwn = (g, a, b) => (g.tl[b][g.me] - g.tl[a][g.me]) / ((b - a) * stp);
         const minTxt = k => `${f1(k * stp)}'`;
         const dryTxt = a => `${pc(a.filter(v => v <= DRY).length, a.length)}`;
+        // (1.67.0 (l): "the same minutes of every game" is the same average for every game that reached it at the same step — worked out
+        // once a step (avgAt), not once a game: over the league's pool (thousands of sides) that was a reading's longest pause; the same numbers)
+        const avgAt = (gs, f) => { const m = new Map(); return k => { if (!m.has(k)) m.set(k, avg(gs.map(h => f(h, k)))); return m.get(k); }; };
         const blow = (gs, whose) => { // the game's points a minute once a 25+ margin was reached, against the same minutes of every game in gs
           const bl = gs.filter(g => g.k25); if (bl.length < 2) return null;
-          const after = avg(bl.map(g => rateAll(g.tl, g.k25, 16))), same = avg(bl.map(g => avg(gs.map(h => rateAll(h.tl, g.k25, 16)))));
+          const allAt = avgAt(gs, (h, k) => rateAll(h.tl, k, 16)), after = avg(bl.map(g => rateAll(g.tl, g.k25, 16))), same = avg(bl.map(g => allAt(g.k25)));
           return `a 25+ margin either way in ${bl.length}/${gs.length} (first reached at ~${minTxt(avg(bl.map(g => g.k25)))} on average): ${f2(after)} points a minute between the two sides after it, against ${f2(same)} over the same minutes of ${whose} games (${sg((100 * (after - same)) / same, 0)}%)`;
         };
         for (const tid of d.teamIds) {
@@ -6077,7 +6103,7 @@
           const parts = [], A2 = avg(sides.map(g => g.h2)), dn = sides.filter(g => g.mH <= -20), c30 = sides.filter(g => g.k30);
           if (dn.length >= 8) parts.push(`a side down 20+ at the half (${dn.length}) scored ${f1(avg(dn.map(g => g.h2)))} in the 2nd half (every side ${f1(A2)})`);
           const b = blow(games, 'all'); if (b) parts.push(b);
-          if (c30.length >= 6) { const h30 = c30.filter(g => g.k30 === 8); parts.push(`a side down 30+ after the break (${c30.length}): ${f2(avg(c30.map(g => rateOwn(g, g.k30, 16))))} points a minute from there (every side over those minutes ${f2(avg(c30.map(g => avg(sides.map(h => rateOwn(h, g.k30, 16))))))})${h30.length >= 3 ? `; down 30+ at the half (${h30.length}): under 20 in the 2nd half in ${h30.filter(g => g.h2 < 20).length}` : ''}`); }
+          if (c30.length >= 6) { const h30 = c30.filter(g => g.k30 === 8), ownAt = avgAt(sides, (h, k) => rateOwn(h, k, 16)); parts.push(`a side down 30+ after the break (${c30.length}): ${f2(avg(c30.map(g => rateOwn(g, g.k30, 16))))} points a minute from there (every side over those minutes ${f2(avg(c30.map(g => ownAt(g.k30))))})${h30.length >= 3 ? `; down 30+ at the half (${h30.length}): under 20 in the 2nd half in ${h30.filter(g => g.h2 < 20).length}` : ''}`); }
           const rn = sides.flatMap(g => g.runs), bs = sides.flatMap(g => g.base);
           if (rn.length >= 30) parts.push(`after a 10+ run (${rn.length}) the side that made it scored ${DRY} or fewer in the next ~${f1(2 * stp)}' in ${dryTxt(rn)} (any stretch ${dryTxt(bs)})`);
           if (parts.length) out.push(`All ${sport.toUpperCase()} games on file (${games.length}): ${parts.join(' · ')}`);
@@ -9817,7 +9843,20 @@ Answer with the JSON object described by the response format.`;
   /** The spread of final scores, learned from your graded games (blended with the sport's usual spread until there are plenty).
    *  In-game errors are stored scaled to a full game, then scaled back down by how much of the game is left. */
   const PRIOR_N = 12;
-  function learnedSd(sport, which, frac = 1, L = getLearn(sport)) {
+  /* (1.67.0 (l)) learnedSd's record, kept LRN_MS. The live tracker asks for a sport's spreads several times a line, for every line, at every
+   * draw and every 600 ms (wsd / sdAt in trackPick0, the board's re-pricing): on a live game's Team picks that was ~190 reads a second of
+   * the learner and its backup (learnStored), each a copy of the whole record — most of the panel's work. The spreads change only when a
+   * review is graded. The record is read again after any write of this tab to a learner's key (stVer), and at least every LRN_MS for
+   * another tab's. Read only: learnedSd reads L.score, nothing else; anything that changes a record still reads it with getLearn. */
+  const LRN_MS = 2000, lrnMemo = new Map();
+  const lrnVer = () => stVer('learn:') + stVer('learnbak:') * 1e6;
+  function lrnRO(sport) {
+    const now = Date.now(), m = lrnMemo.get(sport);
+    if (m && m.w === lrnVer() && now >= m.at && now - m.at < LRN_MS) return m.L;
+    const L = getLearn(sport); lrnMemo.set(sport, { at: now, w: lrnVer(), L }); // (the count taken after the read: getLearn may write the record itself)
+    return L;
+  }
+  function learnedSd(sport, which, frac = 1, L = lrnRO(sport)) {
     const prior = which === 'mar' ? MARGIN_SD[sport] : which === 'team' ? TOTAL_SD[sport] * 0.7 : TOTAL_SD[sport];
     if (!prior) return null;
     const s = L.score && L.score[frac < 0.97 ? 'live' : 'pre'];
@@ -20706,6 +20745,7 @@ Answer with the JSON object described by the response format.`;
   const baseWhere = s => (s.half === 'top' || s.half === 'bot' ? `${s.half === 'top' ? 'top' : 'bottom'} ${ordN(s.inning)}, ${s.outs} out${s.outs === 1 ? '' : 's'}` : `${s.half === 'mid' ? 'middle' : 'end'} of the ${ordN(s.inning)}`);
   let tickRaf = 0, tickBase = null, glide = null, wlRaf = 0; // (wlRaf, 1.63.15: the watch log's look, taken in the frame after the ticker's)
   const tickKids = new WeakMap(); // a ticking line's clock and projection elements (1.28)
+  const tickSw = (e, was, now) => { if (!e || !e.classList || was === now) return now; if (was) e.classList.remove(was); if (now) e.classList.add(now); return now; }; // (a colour class swapped — 1.67.0 (l): one function, not one a line a frame)
   /** 1.24.2 — the shown clock glides to the estimate instead of jumping: behind it (Real's clock ran on), it catches up within about a
    *  second and a half (always a little faster than the clock, so the gap closes); ahead of it while the clock runs, it waits for the
    *  estimate; ahead of it while Real's clock is stopped (the panel ran past a stoppage), it glides back up to Real's number; more than 12 s
@@ -20737,11 +20777,13 @@ Answer with the JSON object described by the response format.`;
     const run = (c || zero) && tickBase ? Math.max(-12, cur.sport === 'soccer' ? socTickRun(cur.game, tickBase.left, shown) : tickBase.left - shown) : 0; // (a little below zero: the lines drawn from Real's newer number wait where the shown clock is)
     const nowT = Date.now();
     for (const el of els) { // (1.28: the Projections tab can hold hundreds — each line's two children looked up once, and written only when their text changes)
-      const d = el.dataset, x = heldAt(d, tickAt(+d.s, +d.h, +d.m, run)), pg = d.g ? glideFrame(d.g, x.proj, nowT) : x.proj, pv = d.k !== 'margin' && Number.isFinite(+d.h) ? Math.max(+d.h, pg) : pg; if (d.g) glideSeen(d.g, pv, nowT); // (1.38: a count from the box held between box reads, and the number gliding to a new one — heldAt, glideOff; a count never under what it has)
-      let kid = tickKids.get(el); if (!kid) { const cl = e => (e && e.classList ? ['g-a', 'g-b', 'g-c', 'g-d', 'g-f'].find(z => e.classList.contains(z)) || '' : ''); kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false, go: d.go || '' }; kid.tc = cl(kid.lc); kid.pc = cl(kid.lp); tickKids.set(el, kid); }
-      if (d.g) { const go = Math.abs(pv - x.proj) >= 5e-4 ? (pv - x.proj).toFixed(4) : ''; if (go !== kid.go) { if (go) d.go = go; else delete d.go; kid.go = go; } } // (1.38: what is left of the glide, on the element while it lasts)
+      // (1.67.0 (l): the line's own numbers read once, with its two children — a line's data-* never change once drawn but data-go, the
+      // ticker's own; reading the element's dataset a dozen times a line every frame was most of the frame's work)
+      let kid = tickKids.get(el); if (!kid) { const ds = el.dataset, cl = e => (e && e.classList ? ['g-a', 'g-b', 'g-c', 'g-d', 'g-f'].find(z => e.classList.contains(z)) || '' : ''); kid = { lc: el.querySelector('.lc'), lp: el.querySelector('.lp'), c: null, p: null, s: false, go: ds.go || '', d: { s: +ds.s, h: +ds.h, m: +ds.m, hs: +ds.hs, hd: ds.hd, g: ds.g, k: ds.k, o: ds.o, l: ds.l, dr: ds.dr, u: ds.u, r: ds.r, cw: ds.cw, w: ds.w, d: ds.d } }; kid.tc = cl(kid.lc); kid.pc = cl(kid.lp); tickKids.set(el, kid); }
+      const d = kid.d, x = heldAt(d, tickAt(+d.s, +d.h, +d.m, run)), pg = d.g ? glideFrame(d.g, x.proj, nowT) : x.proj, pv = d.k !== 'margin' && Number.isFinite(+d.h) ? Math.max(+d.h, pg) : pg; if (d.g) glideSeen(d.g, pv, nowT); // (1.38: a count from the box held between box reads, and the number gliding to a new one — heldAt, glideOff; a count never under what it has)
+      if (d.g) { const go = Math.abs(pv - x.proj) >= 5e-4 ? (pv - x.proj).toFixed(4) : ''; if (go !== kid.go) { if (go) el.dataset.go = go; else delete el.dataset.go; kid.go = go; } } // (1.38: what is left of the glide, on the element while it lasts)
       { // (1.35: the time left's colour and the projection's, as the clock runs — tlCls / pjCls / refCls)
-        const sw = (e, was, now) => { if (!e || !e.classList || was === now) return now; if (was) e.classList.remove(was); if (now) e.classList.add(now); return now; };
+        const sw = tickSw;
         if (kid.lc && d.o) kid.tc = sw(kid.lc, kid.tc, tlCls(x.left, +d.o));
         if (kid.lp && d.l != null && d.l !== '') kid.pc = sw(kid.lp, kid.pc, pjCls(pv, +d.l, d.dr, (+d.u || 1) * (d.hd ? 1 : Math.sqrt(Math.max(0, Math.min(1, x.left / Math.max(1, +d.s)))))));
         else if (kid.lp && d.r != null && d.r !== '') kid.pc = sw(kid.lp, kid.pc, refCls(pv, +d.r));
@@ -26868,6 +26910,49 @@ Answer with the JSON object described by the response format.`;
     if (pk) { sgpPropNow.set(pk, st); if (sgpPropNow.size > 300) sgpPropNow.delete(sgpPropNow.keys().next().value); }
     return st;
   }
+  /* (1.67.0 (l): the panel runs better — a combo on screen is counted again every 1.2 s while its game is on, and each of its legs' 32768
+   * draws was ranked afresh every time (a copy of the draws and a selection, or a count by level) — though only where the ranking is cut
+   * moves with the clock. sgpOrd keeps what of that does not move, once a leg (its draws sorted; for whole numbers sgpBits' own count by
+   * level, and each level's tie-breaks sorted when first cut there), and sgpCut cuts it at the chance now exactly as sgpBits does — the
+   * same threshold, then the draws above it, then those on it in draw order: the same draws, the same count. A leg whose numbers hold a
+   * NaN (false), and a leg past the two a second made (null: sgpOrdMade), are counted by sgpBits as before.) */
+  let sgpOrdMade = 0, sgpOrdAt = 0;
+  function sgpOrd(sim, leg, kap = sim.kappa) {
+    const x = leg ? sgpVar(sim, leg.v, kap) : null; if (!x) return null;
+    const d = leg.dir, key = `${leg.v}|${d}|${x.kd ? kap : '*'}`; if (!sim.ord) sim.ord = new Map(); if (sim.ord.has(key)) return sim.ord.get(key);
+    const now = Date.now(); if (!(now - sgpOrdAt < 1000)) { sgpOrdAt = now; sgpOrdMade = 0; } if (sgpOrdMade >= 2) return null; sgpOrdMade++; // (a sort is a few cuts' work: two legs a second, the rest as before till their turn)
+    const N = SGP_N, v = x.v; let mn = Infinity, mx = -Infinity, whole = !!x.int, bad = false, o = false;
+    for (let i = 0; i < N; i++) { const z = v[i]; if (z !== z) bad = true; if (z < mn) mn = z; if (z > mx) mx = z; if (whole && z !== Math.round(z)) whole = false; }
+    if (!bad && whole && mx - mn <= 1e5) { const H = new Int32Array(mx - mn + 1); for (let i = 0; i < N; i++) { H[v[i] - mn]++; if (d * x.tb[i] !== d * x.tb[i]) bad = true; } if (!bad) o = { w: 1, d, v, tb: x.tb, mn, mx, H, lv: new Map() }; }
+    else if (!bad && !x.int) o = { w: 0, d, v, srt: Float64Array.from(v).sort() };
+    else if (!bad) { const sc = sgpScore(sim, leg, kap); if (sc && !sc.some(z => z !== z)) o = { w: 2, d, v: sc, srt: Float64Array.from(sc).sort() }; }
+    sim.ord.set(key, o); return o;
+  }
+  function sgpCut(o, k) {
+    const N = SGP_N, b = new Uint32Array(SGP_W), d = o.d, v = o.v; let n = 0;
+    const put = i => { b[i >>> 5] |= 1 << (i & 31); n++; };
+    if (k >= N) { b.fill(0xffffffff); return b; }
+    if (!(k > 0)) return b;
+    if (o.w === 1) { // whole numbers: the level the k-th draw is on, every draw past it, then the level's best by tie-break (sgpBits' fill)
+      const { H, mn, mx } = o; let acc = 0, lev = d > 0 ? mx : mn;
+      for (;;) { const h = H[lev - mn]; if (acc + h >= k) break; acc += h; lev += d > 0 ? -1 : 1; }
+      const cnt = H[lev - mn], idx = new Int32Array(cnt), sc = new Float64Array(cnt), tb = o.tb; let q = 0;
+      for (let i = 0; i < N; i++) { const z = v[i]; if (d > 0 ? z > lev : z < lev) put(i); else if (z === lev) { idx[q] = i; sc[q] = d * tb[i]; q++; } }
+      let srt = o.lv.get(lev); if (!srt) { srt = Float64Array.from(sc).sort(); o.lv.set(lev, srt); }
+      const r = k - acc, t = srt[cnt - r]; let m = 0; // (the r-th largest — quickThreshold's)
+      for (let j = 0; j < cnt; j++) if (sc[j] > t) { put(idx[j]); m++; }
+      for (let j = 0; j < cnt && m < r; j++) if (sc[j] === t) { put(idx[j]); m++; }
+    } else if (o.w === 0) { // continuous: by the value in its direction
+      const t = d > 0 ? o.srt[N - k] : o.srt[k - 1];
+      for (let i = 0; i < N; i++) if (d > 0 ? v[i] > t : v[i] < t) put(i);
+      for (let i = 0; i < N && n < k; i++) if (v[i] === t && !((b[i >>> 5] >>> (i & 31)) & 1)) put(i);
+    } else { // whole numbers too wide to count: by sgpScore
+      const t = o.srt[N - k];
+      for (let i = 0; i < N; i++) if (v[i] > t) put(i);
+      for (let i = 0; i < N && n < k; i++) if (v[i] === t && !((b[i >>> 5] >>> (i & 31)) & 1)) put(i);
+    }
+    return b;
+  }
   /** The share of the reading's simulated games in which every leg ends in its top (p): the read counting at other chances. → 0–1 or null. */
   function sgpCountNow(sim, legs) {
     const keys = [];
@@ -26875,6 +26960,8 @@ Answer with the JSON object described by the response format.`;
       let A = null;
       for (const l of legs) {
         const base = sim.legs.get(l.ref); if (!base) return null;
+        const o = sgpOrd(sim, base); // (1.67.0 (l): the leg's draws ranked once — cut at its chance now, as sgpBits would take them)
+        if (o) { const b = sgpCut(o, Math.max(0, Math.min(SGP_N, Math.round((+(l.p * 100) / 100) * SGP_N)))); if (!A) A = b; else for (let w = 0; w < SGP_W; w++) A[w] &= b[w]; continue; }
         const k = `~${l.ref}|${(l.p * 100).toFixed(2)}`; keys.push(k); sim.legs.set(k, { ...base, c: l.p * 100 });
         const b = sgpBits(sim, k); if (!b) return null;
         if (!A) A = Uint32Array.from(b); else for (let w = 0; w < SGP_W; w++) A[w] &= b[w];
