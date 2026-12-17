@@ -57,7 +57,7 @@ const now = Date.now();
   const L = (() => { try { return S.ladTot(r); } catch { return null; } })(), h = L ? L.html : '';
   T('4. the Total tile in play draws the path under its head — not 1.68.0\'s small line — with the lines past the bar across', () => [/<div class="tpj lhd">[^]*?<\/div><div class="lw ppw"[^>]*><svg class="ppc"/.test(h) && !/class="spk2"/.test(h) && /class="pt pb"[^>]*>U \d+\.5</.test(h) && /Since Q1 2:00: high \d+\.\d \(Q3 6:12\) · low 214\.0 \(Q1 2:00\) · now \d+\.\d/.test(txt(h)), txt(h).slice(0, 300)]);
   const P = (() => { try { return S.ladSpread(r); } catch { return null; } })(), hp = P ? P.html : '';
-  T('…the Spread tile draws the margin\'s path from its side (OKC: the away side\'s stored margin turned round — high +6.0 at Q2 4:00, low −2.0)', () => [/<svg class="ppc"/.test(hp) && /Since Q1 2:00: high \+6\.0 \(Q2 4:00\) · low −2\.0 \(Q1 2:00\)/.test(txt(hp)), txt(hp).slice(0, 300)]);
+  T('…the Spread tile draws the margin\'s path from its side (OKC: the away side\'s stored margin turned round — high +6.0 at Q2 4:00, low −2.0)', () => [/<svg class="ppc"/.test(hp) && /Since Q1 2:00: high OKC by 6\.0 \(Q2 4:00\) · low SAC by 2\.0 \(Q1 2:00\)/.test(txt(hp)) /* (1.69.0 (k): the path's margin labels in words as Results writes them — the user's "Yes go with the recommendation"; it was "high +6.0 · low −2.0") */, txt(hp).slice(0, 300)]);
   r.pred.team_picks.push({ market: 'Total Points', pick: 'Under 226.5', team: 'game', counts: 'score', confidence: 70, reason: 'r', against: 'a' });
   try { S.mbToggle(r.at, 'T1'); } catch { /* a copy without it */ }
   const h3 = (() => { try { return S.ladTot(r).html; } catch { return ''; } })();

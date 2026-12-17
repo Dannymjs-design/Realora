@@ -158,7 +158,10 @@ const rout = { // Q4 5:30, STO 26 – LSU 70 (34:30 played): LSU's Johnson and F
   const rec = { ...pre, ver: '1.64.5', bar: 60, tb: 85, pred: { ...pre.pred, summary: 's', winner: { team: 'LSU', win_probability: 90 }, key_factors: [], risks: [], player_projections: pj, statOrder: ['MIN', 'PTS'] } };
   const panel = tab => { if (!S.predHtml || !S.view) return ''; try { Object.assign(S.cur, { data: rec, preds: { pre: rec, live: null, half: null, live2: null }, game: gB, sport: 'ncaaw', phase: 'done', key: 'ncaaw:401912975', liveBox: bB, liveTeamBox: [], livePeriods: null, liveInjuries: [], boxAt: Date.now(), boxMom: null, finalBox: null }); S.view.tab = tab; S.view.lmode = null; return S.predHtml(); } catch (e) { return 'ERR ' + (e && e.message); } };
   const pt = panel('team');
-  check('the panel: "LSU: all five starters on the bench since 3:38 of the 4th" right under the LIVE line', /<div class="live"[^]*?<\/div><div class="warn note"><b>LSU<\/b>: all five starters on the bench since 3:38 of the 4th<\/div>/.test(pt), (pt.match(/<div class="live"[^]{0,900}/) || [pt.slice(0, 300)])[0]);
+  // (1.69.0 (k), item 5 — this expectation changed as the user asked, Dec 17 2026: "Yes go with the recommendation", one blowout note on the
+  //  LIVE line: in a blowout it says the lead and both sides' starters — "LSU up 46 · LSU's starters on the bench since 3:38 of the 4th ·
+  //  STO: …" (blowHeadHtml) — where floorHeadHtml's own line, still checked above, said "LSU: all five starters on the bench since 3:38 of the 4th")
+  check('the panel: "LSU up 46 · LSU\'s starters on the bench since 3:38 of the 4th" right under the LIVE line', /<div class="live"[^]*?<\/div><div class="warn note"[^>]*><b>LSU<\/b> up 46 · LSU's starters on the bench since 3:38 of the 4th · STO[: ]/.test(pt), (pt.match(/<div class="live"[^]{0,900}/) || [pt.slice(0, 300)])[0]);
   const pp = panel('players'), rowOf = n => (pp.match(new RegExp(`<tr><td><button class="lnk pl"[^>]*>${n}</button>[^]*?</td>`)) || [''])[0];
   check('…the Projections tab: a dot beside Reynolds (on the floor), none beside Knox (on the bench)', /t-ok[^>]*>\s*•/.test(rowOf('Lori Reynolds')) && !/•/.test(rowOf('Grace Knox')), [rowOf('Lori Reynolds'), rowOf('Grace Knox'), pp.slice(0, 200)]);
   delete PL[110];

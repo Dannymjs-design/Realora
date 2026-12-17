@@ -74,36 +74,40 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
   }
 
   // ── 3. the blowout ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // (1.69.0 (k), item 5 — these expectations changed as the user asked, Dec 17 2026: "Yes go with the recommendation", one blowout note on
+  //  the LIVE line in place of a badge on every card — blowHeadHtml, tests/v169k2_unit.js. Where a check here said "AAA up 30 · the starters
+  //  sit" / "· Stone about 30 min" on the card, it now says the card has no blowout badge and its line no blowout words; the cut, the chip,
+  //  the fouls badges and the tracker's own words are as before.)
   { const g = G(4, 8, 0, 100, 70), star = P(130, 1, 'Ann', 'Stone', 28, true, { pf: 2 });
     const a = card('nba', g, star, prop('Ann Stone', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 }), { bk: { 130: [0.35, 34] } }).h;
-    check('a starter\'s card in a blowout: "AAA up 30 · Stone about 30 min" — the tracker\'s own cut (his own blowouts kept on the reading: a third of his usual 34)', badgeOf(a) === 'AAA up 30 · Stone about 30 min' && chipOf(a) === '28 min · 2 fouls', [badgeOf(a), chipOf(a)]);
-    check('…the line doesn\'t say "a blowout: the starters sit" again (the badge says it)', !/a blowout: the starters sit/.test(strip(a)) && /needs \d+ more/.test(strip(a)), strip(a).slice(0, 160));
+    check('a starter\'s card in a blowout: no blowout badge (the LIVE line\'s note says it) — the chip as before', badgeOf(a) === '' && chipOf(a) === '28 min · 2 fouls', [badgeOf(a), chipOf(a)]);
+    check('…the line doesn\'t say "a blowout: the starters sit" (the LIVE line\'s note says it)', !/a blowout: the starters sit/.test(strip(a)) && /needs \d+ more/.test(strip(a)), strip(a).slice(0, 160));
     const b = card('nba', g, star, prop('Ann Stone', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 })).h;
-    check('…a reading that kept none of his blowouts: no minutes guessed — "AAA up 30 · the starters sit"', badgeOf(b) === 'AAA up 30 · the starters sit', badgeOf(b));
+    check('…a reading that kept none of his blowouts: no badge either, and no blowout words on the card', badgeOf(b) === '' && !/a blowout/.test(strip(b)), [badgeOf(b), strip(b).slice(0, 160)]);
     const hm = card('nba', G(4, 8, 0, 70, 100), P(131, 2, 'Bo', 'Hill', 28, true, { pf: 1 }), prop('Bo Hill', 'Points', 'over', '22.5')).h;
-    check('…the side ahead named by its key either way ("HHH up 30")', /^HHH up 30 · /.test(badgeOf(hm)), badgeOf(hm));
+    check('…the home side ahead: no badge on its starter either', badgeOf(hm) === '' && !/a blowout/.test(strip(hm)), [badgeOf(hm), strip(hm).slice(0, 160)]);
     const bench = card('nba', g, P(132, 1, 'Cy', 'Lane', 6, false, { pf: 1 }), prop('Cy Lane', 'Points', 'over', '4.5', { projection: 5, range_low: 1, range_high: 9 })).h, five = card('nba', g, P(133, 1, 'Dot', 'Kerr', 26, true, { pf: 5 }), prop('Dot Kerr', 'Points', 'over', '12.5'), { bk: { 133: [0.35, 34] } }).h;
-    check('…a bench player gets none (the bench plays on); 5 fouls in the same rout: "one from out" comes first', badgeOf(card('nba', g, star, prop('Ann Stone')).h) !== '' && !badgeOf(bench) && badgeOf(five) === '5 fouls — one from out', [badgeOf(bench), badgeOf(five)]);
+    check('…a bench player gets none (the bench plays on); 5 fouls in the same rout: "one from out" comes first', badgeOf(card('nba', g, star, prop('Ann Stone')).h) === '' && !badgeOf(bench) && badgeOf(five) === '5 fouls — one from out', [badgeOf(bench), badgeOf(five)]);
     // exactly when the tracker's own line says a blowout cuts him (a pre-game reading: its cut is the whole of blowRest's)
     const mism = []; let seen = 0;
     for (const per of [3, 4]) for (const clk of [12, 9, 6, 3, 1]) for (const M of [10, 14, 18, 22, 26, 30, 36]) {
       const gg = G(per, clk, 0, 60 + M, 60), row = P(134, 1, 'Eli', 'Fox', 20 + per * 3, true, { pf: 1 }), t = prop('Eli Fox', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 });
-      const { h, rec } = card('nba', gg, row, t), tr = S.trackPick(t, true, rec, S.cur.game, S.cur.liveBox), says = !!tr && /a blowout: (?:the starters sit|his minutes trimmed)/.test(tr.txt), has = /^AAA up \d+ · /.test(badgeOf(h));
-      if (has) seen++; if (has !== says) mism.push(`Q${per} ${clk}:00 up ${M}: badge "${badgeOf(h)}" · tracker "${tr && tr.txt}"`);
+      const { h, rec } = card('nba', gg, row, t), tr = S.trackPick(t, true, rec, S.cur.game, S.cur.liveBox), says = !!tr && /a blowout: (?:the starters sit|his minutes trimmed)/.test(tr.txt), has = !/a blowout: (?:the starters sit|his minutes trimmed)/.test(strip(h)) && says;
+      if (has) seen++; if (has !== says || /^AAA up \d+ · /.test(badgeOf(h))) mism.push(`Q${per} ${clk}:00 up ${M}: badge "${badgeOf(h)}" · card "${strip(h).slice(0, 120)}" · tracker "${tr && tr.txt}"`);
     }
-    check('…up exactly when the tracker\'s own line says a blowout cuts his rest (70 leads and clocks)', !mism.length && seen >= 8, mism.slice(0, 4));
+    check('…the card\'s line drops the blowout\'s words exactly when the tracker\'s own line says a blowout cuts his rest — never a badge (70 leads and clocks)', !mism.length && seen >= 8, mism.slice(0, 4));
     // (review of 1.65.0 (a)) an in-game reading made in the rout took it in: the tracker cuts only what the rout adds since its moment
     const half = { kind: 'half', live: { away: 55, home: 25, period: '2nd', pnum: 2 }, frac: 0.5, fracRaw: 0.5, bk: { 130: [0.35, 34] } }, tS = prop('Ann Stone', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 });
     const same = card('nba', g, star, tS, half), trS = S.trackPick(tS, true, same.rec, S.cur.game, S.cur.liveBox);
     const more = card('nba', g, star, tS, { ...half, live: { away: 55, home: 35, period: '2nd', pnum: 2 } }), trM = S.trackPick(tS, true, more.rec, S.cur.game, S.cur.liveBox);
-    check('a halftime reading made 30 up: 30 up in the 4th is no badge (the tracker cuts nothing more — its line says no blowout); one made 20 up, the lead grown to 30: the cut is on and so is the badge', !badgeOf(same.h) && !!trS && !/blowout/.test(trS.txt) && /^AAA up 30 · Stone about \d+ min$/.test(badgeOf(more.h)) && !!trM && /a blowout: (?:the starters sit|his minutes trimmed)/.test(trM.txt), [badgeOf(same.h), trS && trS.txt, badgeOf(more.h), trM && trM.txt]);
+    check('a halftime reading made 30 up: 30 up in the 4th is no badge (the tracker cuts nothing more — its line says no blowout); one made 20 up, the lead grown to 30: the cut is on, the card says no blowout words and draws no badge', !badgeOf(same.h) && !!trS && !/blowout/.test(trS.txt) && badgeOf(more.h) === '' && !/a blowout/.test(strip(more.h)) && !!trM && /a blowout: (?:the starters sit|his minutes trimmed)/.test(trM.txt), [badgeOf(same.h), trS && trS.txt, badgeOf(more.h), trM && trM.txt]);
     const mism2 = []; let seen2 = 0;
     for (const at of [[55, 25], [52, 40], [70, 64]]) for (const per of [3, 4]) for (const clk of [12, 9, 6, 3, 1]) for (const M of [10, 18, 26, 30, 36, 44, 52]) {
       const gg = G(per, clk, 0, 60 + M, 60), row = P(134, 1, 'Eli', 'Fox', 20 + per * 3, true, { pf: 1 }), t = prop('Eli Fox', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 });
-      const { h, rec } = card('nba', gg, row, t, { kind: 'half', live: { away: at[0], home: at[1], period: '2nd', pnum: 2 }, frac: 0.5, fracRaw: 0.5 }), tr = S.trackPick(t, true, rec, S.cur.game, S.cur.liveBox), says = !!tr && /a blowout: (?:the starters sit|his minutes trimmed)/.test(tr.txt), has = /^AAA up \d+ · /.test(badgeOf(h));
-      if (has) seen2++; if (has !== says) mism2.push(`read at ${at.join('-')}, Q${per} ${clk}:00 up ${M}: badge "${badgeOf(h)}" · tracker "${tr && tr.txt}"`);
+      const { h, rec } = card('nba', gg, row, t, { kind: 'half', live: { away: at[0], home: at[1], period: '2nd', pnum: 2 }, frac: 0.5, fracRaw: 0.5 }), tr = S.trackPick(t, true, rec, S.cur.game, S.cur.liveBox), says = !!tr && /a blowout: (?:the starters sit|his minutes trimmed)/.test(tr.txt), has = !/a blowout: (?:the starters sit|his minutes trimmed)/.test(strip(h)) && says;
+      if (has) seen2++; if (has !== says || /^AAA up \d+ · /.test(badgeOf(h))) mism2.push(`read at ${at.join('-')}, Q${per} ${clk}:00 up ${M}: badge "${badgeOf(h)}" · card "${strip(h).slice(0, 120)}" · tracker "${tr && tr.txt}"`);
     }
-    check('…and for halftime readings at three margins, up exactly when the tracker\'s own line says a blowout cuts his rest (210 leads and clocks)', !mism2.length && seen2 >= 8, mism2.slice(0, 4));
+    check('…and for halftime readings at three margins, the card drops the blowout\'s words exactly when the tracker\'s own line says a blowout cuts his rest — never a badge (210 leads and clocks)', !mism2.length && seen2 >= 8, mism2.slice(0, 4));
   }
 
   { // the blowout badge's minutes are MINUTES FROM HERE's "about N total" for the same player (his share of what is left, its foul stretches
@@ -115,11 +119,12 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
       const row = P(160, 1, 'Ray', 'Dunn', so, true, { pf }), St = { id: 160, teamId: 1, firstName: 'Ray', lastName: 'Dunn', position: 'G' };
       const d = { live: true, game: g, teamIds: [1, 2], key: [St], feeds: [logOf(34)], stats: { playerBoxScores: [row], stats: { injuries: [] } } };
       const mf = MF.minutesFromHere(d, { tk: t => (t === 1 ? 'AAA' : 'HHH'), sport, game: g }).join(' | '), m0 = /about ([\d.]+) total/.exec(mf), bk = MF.blowKeeps(d, sport);
-      const b = badgeOf(card(sport, g, row, prop('Ray Dunn', 'Points', 'over', '20.5', { projection: 22, range_low: 14, range_high: 30 }), { bk }).h), m1 = /Dunn about (\d+) min$/.exec(b);
-      if (!m1) continue; seen++;
-      if (!m0 || Math.abs(+m1[1] - +m0[1]) > 0.5 + 1e-9) bad.push(`${sport} p${per} ${clk}:00 up ${M} pf${pf}: badge "${b}" · MINUTES FROM HERE "${(mf.split(' | ')[1] || '').slice(0, 90)}"`);
+      const b = badgeOf(card(sport, g, row, prop('Ray Dunn', 'Points', 'over', '20.5', { projection: 22, range_low: 14, range_high: 30 }), { bk }).h);
+      if (!m0 || !/garbage|blowout/.test(mf)) continue; seen++;
+      if (/up \d+ · |about \d+ min/.test(b)) bad.push(`${sport} p${per} ${clk}:00 up ${M} pf${pf}: badge "${b}" · MINUTES FROM HERE "${(mf.split(' | ')[1] || '').slice(0, 90)}"`);
     }
-    check(`the blowout badge's minutes are MINUTES FROM HERE's own "about N total" (${seen} blowouts, three leagues, fouls 0–3)`, !bad.length && seen >= 40, bad.slice(0, 4));
+    // (1.69.0 (k): it checked the badge's "about N min" against MINUTES FROM HERE's — the badge is gone at the user's word; what stays is that no card draws one)
+    check(`no blowout badge on a card where MINUTES FROM HERE has the blowout (${seen} blowouts, three leagues, fouls 0–3) — the LIVE line's note says it`, !bad.length && seen >= 40, bad.slice(0, 4));
   }
   { // Real lists him hurt tonight: the tracker's line says that, the blowout badge stays off
     const g = G(4, 6, 0, 100, 70), star = P(135, 1, 'Ann', 'Stone', 28, true, { pf: 2 }), t = prop('Ann Stone', 'Points', 'over', '22.5', { projection: 24, range_low: 16, range_high: 32 });
@@ -133,7 +138,7 @@ const qsOf = h => (String(h).match(/<span class="badge2 newsb hard qsb"[^>]*>([^
     const rec = set('nba', g, [star, P(936, 2, 'Other', 'Guy', 10, true, { pf: 1 })], [t]), at = Date.now() - 5 * 60000;
     Object.assign(S.cur, { boxAt: at, boxMom: { key: 'nba:77', at, where: JSON.stringify([4, '4th', 8, 0, null, null, null, 'inprogress', '100-70']) } });
     const h = String(S.trackHtml(t, true, rec)), s = strip(h); Object.assign(S.cur, { boxAt: Date.now(), boxMom: null });
-    check('an old box in a rout: the badge says it ("AAA up 30 · the starters sit", at the box\'s moment) and the line keeps "as Real\'s box had it 5 min ago" — only the blowout\'s words leave it', badgeOf(h) === 'AAA up 30 · the starters sit' && /as Real's box had it 5 min ago/.test(s) && !/a blowout: the starters sit/.test(s), [badgeOf(h), s.slice(0, 200)]);
+    check('an old box in a rout: no badge, and the line keeps "as Real\'s box had it 5 min ago" — only the blowout\'s words leave it (the LIVE line\'s note says them)', badgeOf(h) === '' && /as Real's box had it 5 min ago/.test(s) && !/a blowout: the starters sit/.test(s), [badgeOf(h), s.slice(0, 200)]);
   }
   { // a double-double of a player fouled out short of it: he adds nothing more — settled, as a count's "fouled out — ends with N" (review of 1.65.0 (a))
     const g = G(3, 6, 0, 70, 72), row = P(137, 1, 'Dee', 'Lane', 26, true, { pf: 6, pts: 12, reb: 7, ast: 3 }), t = prop('Dee Lane', 'Double Double', 'over', '0.5', { projection: null, range_low: null, range_high: null, confidence: 60 });

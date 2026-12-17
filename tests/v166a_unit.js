@@ -81,11 +81,14 @@ const frames = list => ({ stats: { differential: { scrubFrames: list.map(([m, a,
   const fr = (() => { try { const b = bx.find(r => r.playerId === 21); return S.floorRest(rec0(), g, bx, b, 'ncaaw', S.blowRest(rec0(), g, bx, b, 'ncaaw', {})); } catch { return null; } })();
   T('(guard) the card calls her likely done: "on the bench in garbage time: HOM up 51, likely done"', () => [!!fr && fr.sat === true && /likely done/.test(fr.txt), fr && fr.txt]);
   const m = /about (\d+) min/.exec(pm?.b?.txt || '');
-  T('2. the badge says "HOM up 51 · Starr about 30 min" at her 29 — as the card prices her (it said about 32)', () => [!!m && +m[1] <= 30 && /^HOM up 51 · Starr about/.test(pm.b.txt), pm]);
+  // (1.69.0 (k), item 5 — this expectation changed as the user asked, Dec 17 2026: "Yes go with the recommendation", one blowout note on the
+  //  LIVE line in place of the badge — blowHeadHtml, tests/v169k2_unit.js: the card's badge, and its "about N min", are gone; the card keeps
+  //  "likely done" (the guard above) and the blowout's kind, which takes the blowout's words off its line.)
+  T('2. no blowout badge on her card ("HOM up 51 · Starr about 32 min" is gone) — the blowout kind kept, its words empty', () => [!m && !!pm?.b && pm.b.k === 'blow' && !pm.b.txt, pm]);
   const g2 = game(4, 9, 0, 40, 70), bx2 = BOX_NOW.map(r => ({ ...r, onCourtAt: new Date(STAMP0 + 600000).toISOString() })); // (up 30 with 9:00 left, every starter on: no "likely done")
   onScreen(S, g2, bx2.slice(0, 5).concat(bx2.slice(10, 15)).concat(bx2.slice(5, 10).map(r => ({ ...r, onCourtAt: new Date(STAMP0).toISOString() }))).concat(bx2.slice(15)), rec0());
   let pm2 = null; try { pm2 = S.propMinsOf(PP('Kay Starr', 'Points', 'under', 14.5), rec0(), null); } catch (e) { pm2 = { err: e.message }; }
-  T('…a starter on the floor in a rout keeps the blowout\'s own "about N min" (guard)', () => [!pm2?.b || pm2.b.k !== 'blow' || /about \d+ min/.test(pm2.b.txt), pm2]);
+  T('…a starter on the floor in a rout: no blowout badge either (1.69.0 (k): it kept the badge\'s "about N min")', () => [!pm2?.b || pm2.b.k !== 'blow' || !pm2.b.txt || !!pm2.b.ft, pm2]);
 }
 
 // ── 3. a ladder's rung once on the Live board ──

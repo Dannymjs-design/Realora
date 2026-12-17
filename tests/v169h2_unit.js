@@ -56,8 +56,11 @@ const deep = x => JSON.parse(JSON.stringify(x));
     return String(S.trackHtml(t, true, rec));
   };
   const on = card(true), off = card(false);
-  T('2. a starter Real has on the floor in a blowout: the badge never says "the starters sit" — "AAA up 30 · his minutes trimmed"', () => [badgeOf(on) === 'AAA up 30 · his minutes trimmed' && /on the floor/.test(txt(on)), [badgeOf(on), txt(on).slice(0, 200)]]);
-  T('(guard) the same starter on the bench: "AAA up 30 · the starters sit"', () => [badgeOf(off) === 'AAA up 30 · the starters sit', badgeOf(off)]);
+  // (1.69.0 (k), item 5 — this expectation changed as the user asked, Dec 17 2026: "Yes go with the recommendation", one blowout note on the
+  //  LIVE line in place of the badge — blowHeadHtml, tests/v169k2_unit.js. D2's point stands: the card never says "the starters sit" for a
+  //  player Real has on the floor; it now draws no blowout badge at all and keeps his own state.)
+  T('2. a starter Real has on the floor in a blowout: the card never says "the starters sit" — no blowout badge, "on the floor"', () => [badgeOf(on) === '' && /on the floor/.test(txt(on)) && !/the starters sit/.test(txt(on)), [badgeOf(on), txt(on).slice(0, 200)]]);
+  T('(guard) the same starter on the bench: no blowout badge either, and no blowout words on the card', () => [badgeOf(off) === '' && !/a blowout/.test(txt(off)), [badgeOf(off), txt(off).slice(0, 200)]]);
 }
 
 // ── 3. a demon card's regular line in play ──

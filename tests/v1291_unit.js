@@ -60,11 +60,11 @@ const rung = gaugeFor({ kind: 'count', have: 9, more: 5, secs: 1500, leftTxt: '2
 const spr = gaugeFor({ kind: 'margin', who: 'CLE', have: 5, more: 1.2, secs: 1800, leftTxt: '30:00 left', ticks: true, haveTxt: 'CLE up 5', spread: { d: 'n', s: 9 }, line: 7.5, dir: 'over', tick: 'win by 8+', tickWhat: 'CLE −7.5 — must win by 8+' });
 spr.d.t = '1'; const ks = { x: { proj: 6.2, left: 1800 }, band: [-5, 18] };
 { const { t } = at(spr, 3.8, ks);
-  check('a spread\'s alt lines are spreads for the same side ("Alt line CLE −3.5"): must win by 4+, by -1 from here (already up 5: "can be outscored by up to 1"), the projection clear of it, 4 higher than "CLE −7.5" as written (review: it said lower) — safer', /Alt line CLE −3\.5/.test(t) && /From now CLE must win by 4\+ — can be outscored by up to 1 from here · 30:00 left/.test(t) && /On track for CLE \+6\.2 — 2\.7 clear of it/.test(t) && /Your pick CLE −7\.5 — this line is 4 higher: safer/.test(t) && clean(t), t); }
+  check('a spread\'s alt lines are spreads for the same side ("Alt line CLE −3.5"): must win by 4+, by -1 from here (already up 5: "can be outscored by up to 1"), the projection clear of it, 4 higher than "CLE −7.5" as written (review: it said lower) — safer', /Alt line CLE −3\.5/.test(t) && /From now CLE must win by 4\+ — can be outscored by up to 1 from here · 30:00 left/.test(t) && /On track for CLE by 6\.2 — 2\.7 clear of it/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "CLE +6.2") */ && /Your pick CLE −7\.5 — this line is 4 higher: safer/.test(t) && clean(t), t); }
 { const { t } = at(spr, -2.4, ks);
   check('…below level the alt line is a + line ("CLE +2.5": can lose by up to 2)', /Alt line CLE \+2\.5/.test(t) && /CLE can lose by up to 2/.test(t) && clean(t), t); }
 { const { t } = at(spr, 12.6, ks);
-  check('…above the pick a harder spread ("CLE −12.5": must win by 13+, must outscore by 8+ from here), the projection short of it', /Alt line CLE −12\.5/.test(t) && /must win by 13\+ — must outscore the other side by 8\+ from here/.test(t) && /On track for CLE \+6\.2 — 6\.3 short of it/.test(t) && /harder/.test(t) && clean(t), t); }
+  check('…above the pick a harder spread ("CLE −12.5": must win by 13+, must outscore by 8+ from here), the projection short of it', /Alt line CLE −12\.5/.test(t) && /must win by 13\+ — must outscore the other side by 8\+ from here/.test(t) && /On track for CLE by 6\.2 — 6\.3 short of it/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "CLE +6.2") */ && /harder/.test(t) && clean(t), t); }
 { const { alt, t } = at(spr, 7.55, ks);
   check('…on the pick\'s own tick: "Your pick\'s line CLE −7.5"', alt.own && /Your pick's line CLE −7\.5/.test(t), t); }
 
@@ -92,7 +92,7 @@ check('a part-of-game moneyline carries data-tp (a level end pushes)', !!f5 && f
 // ── the line as a whole for a moneyline: compared as −0.5, never 0 (review: "+0.3 — clear of what it needs" beside "must gain 1") ──
 { const ml3 = gaugeFor({ kind: 'margin', who: 'LIV', have: 0, more: 0.3, secs: 1800, leftTxt: '30:00 left', ticks: true, haveTxt: 'LIV level', spread: { d: 'n', s: 1.1 }, line: -0, dir: 'over', tick: 'win', tickWhat: 'LIV to win' });
   const t = text(S.popHtml(ml3.g, null, null));
-  check('a moneyline\'s whole-line card: the projection +0.3 is short of a win (0.2), the To come row agrees (must gain 1)', /On track for LIV \+0\.3 — 0\.2 short of what it needs/.test(t) && /must gain 1/.test(t) && clean(t), t); }
+  check('a moneyline\'s whole-line card: the projection +0.3 is short of a win (0.2), the To come row agrees (must gain 1)', /On track for LIV by 0\.3 — 0\.2 short of what it needs/.test(t) /* (1.69.0 (k): a margin in words as Results writes it — the user's "Yes go with the recommendation"; it was "LIV +0.3") */ && /must gain 1/.test(t) && clean(t), t); }
 // ── the line as a whole for an Under: its pace is room, never "needs" (review) ──
 { const uu = gaugeFor({ kind: 'count', have: 14, more: 6, secs: 600, leftTxt: '10:00 left', ticks: true, haveTxt: 'has 14', spread: { d: 'p', l: 6 }, line: 22.5, dir: 'under' });
   uu.d.t = '1'; const t = text(S.popHtml(uu.g, { x: { proj: 20, left: 600 }, band: [17, 24] }, null));
