@@ -28204,8 +28204,11 @@ Answer with the JSON object described by the response format.`;
     const uniq = list => { const s = new Set(); return list.filter(x => (s.has(x.k) ? false : (s.add(x.k), true))); };
     // (1.69.0 h1, the watch of EIU @ DEP: at s04 "✓ 3rd Quarter Total Over 24.5" left the Won list when the halftime reading's slot took a
     //  newer reading — its earlier copy keeps the rows it showed, not every line of it) a line that won or lost stays in the lists for this
-    //  tab while the reading that held it is gone from the pool: tab memory, by the game, the tab and your bar — never while the find box searches
-    if (!findQ && cur.key) { try { const mk = `${cur.key}|${isProp ? 'p' : 't'}|${T}`, M = lbDoneMem.get(mk) || new Map(), inPool = new Set(pool.map(x => x.k));
+    //  tab while that line is gone from the pool and the reading that held it is still kept (a slot, or a slot's earlier copy — a reading
+    //  deleted or replaced with no copy takes its lines with it): tab memory, by the game, the tab and your bar — never while the find box searches
+    if (!findQ && cur.key) { try { const mk = `${cur.key}|${isProp ? 'p' : 't'}|${T}`, M = lbDoneMem.get(mk) || new Map(), inPool = new Set(pool.map(x => x.k)), kept = new Set();
+      for (const r of Object.values(cur.preds || {})) for (const rec of [r, ...(r?.earlier || [])]) if (rec && rec.at != null && !rec.graded?.void) kept.add(rec.at);
+      for (const [k, x] of [...M]) if (!kept.has(x.rec?.at)) M.delete(k);
       for (const x of hit) M.set(x.k, x); for (const x of drop) if (x.why === 'lost') M.set(x.k, x);
       for (const [k, x] of M) if (!inPool.has(k)) (x.why === 'lost' ? drop : hit).push(x);
       lbDoneMem.delete(mk); lbDoneMem.set(mk, M); if (lbDoneMem.size > 16) lbDoneMem.delete(lbDoneMem.keys().next().value); } catch { /* the lists as the pool has them */ } }

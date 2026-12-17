@@ -99,9 +99,16 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
   const b1 = S.lbBuild(false), won1 = (b1.hit || []).some(x => /3rd Quarter/.test(x.t.market));
   // a newer halftime-slot reading took the slot (its earlier copy keeps only the rows it showed — none of this line)
   const half2 = rec({ at: now - 5 * 60000, kind: 'half', frac: 0.2, fracRaw: 0.2, live: { away: 45, home: 55, period: '4', pnum: 4, clock: '8:00' }, pred: pred({ team_picks: [tp('Total Points', 'Under 120.5', 80)] }) });
+  half2.earlier = [{ ...half, pred: { ...half.pred, team_picks: [] } }]; // (snapEarlier: the replaced reading kept, with the rows it showed)
   Object.assign(S.cur, { data: half2, preds: { pre, live: null, half: half2, live2: null } });
   const b2 = S.lbBuild(false), won2 = (b2.hit || []).some(x => /3rd Quarter/.test(x.t.market));
+  // (the review of h1 — v134_review_unit: a reading gone with no copy kept takes its won lines with it; the memory never brings back a line
+  //  of a reading the game no longer holds)
+  const half3 = rec({ at: now - 2 * 60000, kind: 'half', frac: 0.15, fracRaw: 0.15, live: { away: 46, home: 57, period: '4', pnum: 4, clock: '6:30' }, pred: pred({ team_picks: [tp('Total Points', 'Under 121.5', 80)] }) });
+  Object.assign(S.cur, { data: half3, preds: { pre, live: null, half: half3, live2: null } });
+  const b3 = S.lbBuild(false), won3 = (b3.hit || []).some(x => /3rd Quarter/.test(x.t.market));
   T('4b. "✓ 3rd Quarter Total Over 24.5" stays in the Won list when a newer reading takes its reading\'s slot (it left at s04)', () => [won1 && won2, { before: won1, after: won2, hits: (b2.hit || []).map(x => `${x.t.market} ${x.t.pick}`) }]);
+  T('(guard) a reading no longer kept (no earlier copy of it) takes its won line with it', () => [won1 && !won3, { before: won1, after: won3 }]);
 }
 
 // ════ 5. the head: "read at" in basketball ════

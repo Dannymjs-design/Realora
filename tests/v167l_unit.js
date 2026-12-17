@@ -140,7 +140,12 @@ const counted = (o = {}) => { const reads = {}; const st = new Proxy(o, { get(t,
         return { writes, first: r1, rest: dsReads.n - r1 };
       } finally { Date.now = realNow; }
     };
-    const a = run(FILE), b = baseFile ? run(baseFile) : null;
+    // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — tenths on a card's clock were the
+    //  defect; every clock is now Real's form, clockTxt: whole seconds, tenths in the last minute. 1.66.0's writes are compared in that form —
+    //  each clock write of its put in Real's form, and one that repeats the clock's last text left out, as the ticker writes only a change)
+    const realForm = v => { const m = /^(\d+):(\d\d)\.\d$/.exec(String(v)); return m && +m[1] >= 1 ? `${m[1]}:${m[2]}` : v; };
+    const asReal = w => { const last = new Map(), out = []; for (const x of w) { if (x[0] === 'c') { const v = realForm(x[1]); if (last.get('c') === v) continue; last.set('c', v); out.push(['c', v]); } else out.push(x); } return out; };
+    const a = run(FILE), b0 = baseFile ? run(baseFile) : null, b = b0 ? { ...b0, writes: asReal(b0.writes) } : null;
     check('§4 the live lines tick as before: every write the same, in the same order (3 s of frames, a clock and four lines)', !!b && a.writes.length > 5 && JSON.stringify(a.writes) === JSON.stringify(b.writes), b ? { n: a.writes.length, nb: b.writes.length, first: a.writes.slice(0, 6) } : 'no 1.66.0 copy');
     check('…a line\'s data-* read once, at its first frame — never again in the 60 frames after it (1.66.0 read them every frame)', a.rest === 0 && (!b || b.rest > 1000), { rest: a.rest, base: b && b.rest });
     check('…the glide\'s data-go still written on the element itself (the one data-* the ticker owns)', /if \(go\) el\.dataset\.go = go; else delete el\.dataset\.go;/.test(SRC) && /kid\.d = |d: \{ s: \+ds\.s, h: \+ds\.h, m: \+ds\.m, hs: \+ds\.hs/.test(SRC));
