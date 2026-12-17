@@ -12322,6 +12322,62 @@ Answer with the JSON object described by the response format.`;
     }
     return out;
   }
+  /* 1.69.0 (h2) — the watch of EIU @ DEP (W defect 8): "Props 26 → 12 … 24 questions have none now" after a score update. The panel's own
+   * lines (genLines) are made again around each new reading's numbers, a reading that lands in a slot replaces the one there, and
+   * carryEarlier carries Claude's rows alone (snapEarlier keeps no panel line) — so a panel prop the user was shown at the bar (Volker's
+   * Pts + Ast Over 9.5) went when its reading was replaced. The reading being replaced (prev) hands on its shown panel props as
+   * carryEarlier keeps a pick: each row a line of which (its main or its safer line) was at the bar as read and on the board (genLead's,
+   * either mode, or one it carried itself), the new reading has no row of that line (its picks' or its own lines', either line of a row),
+   * it isn't settled and its player isn't out — priced by this reading at its moment (its own projection: its own line of the same market
+   * first, as the new reading re-centred it, else carryEarlier's proj; none: the earlier price now, anchored), held to the bar, never over
+   * the cap, own 'carry' with the card's "kept" badge. Kept among the panel's lines (gen.props, after the reading's own, so refs stand) for
+   * the cards, the board (lbPool, apart from genLead's 40) and settling; never graded (gradeGen), never a combo's leg (genLead leaves it
+   * out), never sent to Claude (it is no part of # KEEP THE EARLIER LINES). GEN_CARRY_MAX at most, the likeliest now first. */
+  const GEN_CARRY_MAX = 40;
+  function genCarry(gen, prev, ctx) {
+    const out = [];
+    if (!gen || !Array.isArray(gen.props) || !prev || prev.graded?.void || INDIVIDUAL.has(ctx.sport)) return out;
+    const list = prev.gen?.props; if (!Array.isArray(list) || !list.length) return out;
+    const { T, sport } = ctx, cap = ctx.cap || 99, mkOf = t => propGroup(t?.market).toLowerCase(), dOf = txt => (/under/i.test(String(txt)) ? 'u' : 'o');
+    const idx = new Map(), lk = (mk, d, L) => `${mk}|${d}|${+L}`;
+    const add = (t, alt) => { const L = alt ? lineIn(String(t.alt_line || '')) : lineIn(String(t.line ?? '')); if (!Number.isFinite(L) || !t.player) return; const k = lk(mkOf(t), alt ? dOf(t.alt_line) : t.pick === 'under' ? 'u' : 'o', L); if (!idx.has(k)) idx.set(k, []); idx.get(k).push(t.player); };
+    for (const t of [...(ctx.pred?.player_props || []), ...gen.props]) if (t && typeof t === 'object') { add(t, false); if (t.alt_line) add(t, true); }
+    const has = (pl, mk, d, L) => (idx.get(lk(mk, d, L)) || []).some(x => samePl(x, pl));
+    const lead = new Set([...genLead(list, 'main'), ...genLead(list, 'alt'), ...list.filter(t => t?.own === 'carry')]);
+    const from = readingName(prev), mine = (mk, pl) => gen.props.find(x => x && x.own !== 'carry' && x.projection != null && x.projection !== '' && Number.isFinite(+x.projection) && String(x.market || '').trim().toLowerCase() === mk && samePl(x.player, pl));
+    for (const t of list) {
+      try {
+        if (!t || typeof t !== 'object' || !t.player || !lead.has(t) || t.closing) continue;
+        const mk = mkOf(t), Lm = lineIn(String(t.line ?? '')), dm = t.pick === 'under' ? 'u' : 'o', La = t.alt_line ? lineIn(String(t.alt_line)) : NaN;
+        const mS = +t.confidence >= T && !rsLine(t, true, false, prev) && Number.isFinite(Lm) && !has(t.player, mk, dm, Lm);
+        const aS = Number.isFinite(La) && +t.alt_confidence >= T && !rsLine(t, true, true, prev) && !has(t.player, mk, dOf(t.alt_line), La);
+        if (!mS && !aS) continue;
+        // (the lines shown, and only those: its main line with its safer line where that was shown too; a safer line shown alone comes as a
+        //  line of its own, its safer line the same — one bet, under either side of the switch, as it was under Alt lines)
+        const row = mS ? carryRow(t, true) : carryRow({ ...t, promoted: true }, true); if (!row) continue;
+        if (typeof ctx.out === 'function' && ctx.out(row)) continue; // (a player out of the game: what he ends with — carryEarlier's rule)
+        Object.assign(row, { gen: 1, team: t.team, ...(t.part ? { part: t.part } : {}) });
+        if (aS) Object.assign(row, { alt_line: mS ? String(t.alt_line) : `${row.pick === 'under' ? 'Under' : 'Over'} ${row.line}`, alt_auto: true });
+        const own = mine(String(t.market || '').trim().toLowerCase(), t.player), pj = own ? { projection: +own.projection, range_low: own.range_low, range_high: own.range_high } : ctx.proj(row, true);
+        const noOwn = !!pj && typeof pj === 'object' && 'projection' in pj && !(pj.projection != null && pj.projection !== '' && Number.isFinite(+pj.projection));
+        Object.assign(row, projKept(pj));
+        const a0 = ctx.at0(row, true); if (a0 != null) row.at0 = a0; else delete row.at0;
+        const priceAt = alt => { const st = ctx.state(alt ? { ...row, promoted: true } : row, alt); if (st && st.done) return null;
+          let p = noOwn ? ctx.anchored({ t: alt ? { ...t, promoted: true } : t, isProp: true, r: prev }) : ctx.price(row, alt); if (p == null && !noOwn) p = ctx.anchored({ t: alt ? { ...t, promoted: true } : t, isProp: true, r: prev });
+          return p != null && Number.isFinite(+p) ? Math.min(cap, Math.round(+p)) : null; };
+        const pm = priceAt(false), pa = !aS ? null : mS ? priceAt(true) : pm;
+        if (!((mS && pm != null && pm >= T) || (aS && pa != null && pa >= T))) continue;
+        const conf = mS ? Math.round(+t.confidence) : Math.round(+t.alt_confidence), mark = { from, conf, at: prev.at || null };
+        Object.assign(row, { confidence: pm ?? 0, ...(aS ? { alt_confidence: pa ?? 0, alt_carry: { from, conf: Math.round(+t.alt_confidence), at: prev.at || null } } : {}), rechecked: true, own: 'carry', carry: mark,
+          reason: (rz => `Kept from the ${from} reading (${conf}% then)${rz ? ` — ${rz}` : ''}`)(String(row.reason || '').replace(/^(?:Kept from the [^(]*\(\d+% then\)(?: — )?)+/, '')) });
+        out.push(row);
+      } catch (err) { if (ctx.note) ctx.note(err); }
+    }
+    out.sort((a, b) => Math.max(+b.confidence || 0, +b.alt_confidence || 0) - Math.max(+a.confidence || 0, +a.alt_confidence || 0));
+    const kept = out.slice(0, GEN_CARRY_MAX);
+    gen.props.push(...kept);
+    return kept;
+  }
   function flipCheck(pred, earlier, support, names, sport, nowLive = null, decided = () => false) {
     tagBets(pred, names, sport); // (the safer lines too — they're in by now)
     const held = []; // every pick a held reading showed that's still open (a lost or won pick can't be chased; a moneyline and a spread on the same side are two bets)
@@ -14417,7 +14473,7 @@ Answer with the JSON object described by the response format.`;
     if (!G || !game || !((G.team || []).length || (G.props || []).length)) return null;
     return lendFinal(stats, () => { // (the final box, lent to the tracker as auditPred does)
       const rows = [], bar = +G.bar || +saved.bar || minConf(), rec = { ...saved, sport: saved.sport || sport };
-      for (const [list, isProp] of [[G.team || [], false], [G.props || [], true]]) {
+      for (const [list, isProp] of [[G.team || [], false], [(G.props || []).filter(t => t?.own !== 'carry'), true]]) { // (1.69.0 (h2): a line carried from the reading this one replaced — genCarry — is that reading's, never graded as this one's)
         // (1.29 final review: a line the score settled while the reading was being made (readSettled's mark) isn't graded when the final
         //  agrees with the mark — it was never a line the panel offered; one a score Real took back gave back is graded as shown)
         const fin = (t, alt) => { try { return trackPick({ ...t, promoted: alt }, isProp, rec, game, stats?.playerBoxScores)?.done || null; } catch { return null; } };
@@ -21586,8 +21642,9 @@ Answer with the JSON object described by the response format.`;
             if (f < 0.95 && (o.st || (o.usual != null && o.usual >= 28))) {
               const nm = namesOf(rec), lead = (+g.homeTeamScore || 0) > (+g.awayTeamScore || 0) ? g.homeTeam?.key || tkOf(nm, 'h') : g.awayTeam?.key || tkOf(nm, 'a');
               const last = String(bx.player?.lastName || name.trim().split(/\s+/).slice(-1)[0] || '').trim();
-              const tot = o.usual != null && v.min != null && Number.isFinite(o.r) && o.REG > 0 ? Math.round(v.min + Math.min(0.95, o.usual / o.REG) * foulShareOf(foulRulesOf(sport, per, pf || 0, o.r), o.r) * (1 - blowAt(o.M, o.r, o.REG) * (1 - o.full)) * (fr => (fr && Number.isFinite(fr.f) && f > 0 ? Math.min(1, fr.f / f) : 1))((() => { try { return floorRest(rec, g, box, bx, sport, f); } catch { return null; } })())) : null; // (MINUTES FROM HERE's own "about N total": his share of what is left, its foul stretches out, × its cut — the whole rout's, where the tracker cuts only what a rout adds past a watch; 1.66.0 a, LR @ TEX: × what floorRest takes off it — "likely done" on the bench beside "Booker about 32 min" at her 29 — as the card's price does)
-              b = { k: 'blow', txt: `${lead} up ${o.M} · ${tot != null && last ? `${last} about ${tot} min` : herWords(f < 0.8 ? 'the starters sit' : 'his minutes trimmed', sport)}` };
+              const fr0 = (() => { try { return floorRest(rec, g, box, bx, sport, f); } catch { return null; } })(); // (1.69.0 (h2), D2: once — the minutes below and the words)
+              const tot = o.usual != null && v.min != null && Number.isFinite(o.r) && o.REG > 0 ? Math.round(v.min + Math.min(0.95, o.usual / o.REG) * foulShareOf(foulRulesOf(sport, per, pf || 0, o.r), o.r) * (1 - blowAt(o.M, o.r, o.REG) * (1 - o.full)) * (fr => (fr && Number.isFinite(fr.f) && f > 0 ? Math.min(1, fr.f / f) : 1))(fr0)) : null; // (MINUTES FROM HERE's own "about N total": his share of what is left, its foul stretches out, × its cut — the whole rout's, where the tracker cuts only what a rout adds past a watch; 1.66.0 a, LR @ TEX: × what floorRest takes off it — "likely done" on the bench beside "Booker about 32 min" at her 29 — as the card's price does)
+              b = { k: 'blow', txt: `${lead} up ${o.M} · ${tot != null && last ? `${last} about ${tot} min` : herWords(f < 0.8 && !(fr0 && fr0.on) ? 'the starters sit' : 'his minutes trimmed', sport)}` }; // (1.69.0 (h2), D2: never "the starters sit" for a player Real has on the floor — floorRest's own "on", as floorBlowTxt says it)
             }
           }
           if (!b && pf != null) { const ft = foulTroubleTxt(sport, per, pf, r); if (ft) b = { k: 'ft', txt: ft }; }
@@ -21607,9 +21664,13 @@ Answer with the JSON object described by the response format.`;
   function pmBadgeHtml(pm) { return pm && pm.b && pm.b.txt ? `<span class="badge2 newsb${pm.b.k === 'out' || pm.b.k === 'one' ? ' hard' : ''} pfb">${esc(pm.b.txt)}</span> ` : ''; } // (the late news's badges' look: amber for fouled out / one from out, grey for the rest — no rule of its own in the stylesheet)
   /** (1.65.0 (a)) The tracker's own words for a line it has no numbers for, with the chip beside "has N" (at the end where it has none) and
    *  no word the badge already says (" · fouled out", " · a blowout: the starters sit"). */
+  /** (1.69.0 (h2), D1: "a blowout: her minutes trimmed" said beside the badge in women's games — herWords writes "her" — and after
+   *  floorBlowTxt's "on the floor · ") The blowout's words taken out of a note wherever they stand in it, his or hers. */
+  const PM_BLOW_RE = /a blowout: (?:the starters sit|(?:his|her) minutes trimmed)/.source;
+  const pmBlowCut = s => String(s || '').replace(new RegExp(`^${PM_BLOW_RE}(?: · |$)`), '').replace(new RegExp(` · ${PM_BLOW_RE}(?= ·|$)`, 'g'), '');
   function pmTxtHtml(txt, pm) {
     let s = pmPlayedCut(String(txt || ''), pm); if (!pm) return esc(s);
-    if (pm.b && pm.b.k === 'out') s = s.replace(/ · fouled out(?= ·|$)/, ''); else if (pm.b && pm.b.k === 'blow') s = s.replace(/ · a blowout: (?:the starters sit|his minutes trimmed)(?= ·|$)/, '');
+    if (pm.b && pm.b.k === 'out') s = s.replace(/ · fouled out(?= ·|$)/, ''); else if (pm.b && pm.b.k === 'blow') s = pmBlowCut(s);
     const m = /^has -?\d+(?:\.\d+)?/.exec(s);
     return m ? `${esc(m[0])}${pmChipHtml(pm)}${esc(s.slice(m[0].length))}` : `${esc(s)}${pmChipHtml(pm)}`;
   }
@@ -21691,7 +21752,7 @@ Answer with the JSON object described by the response format.`;
     const n = heldN(n0), gk = n.ticks && Number.isFinite(n.secs) && n.bk ? n.bk : '', P0 = n.have + n.more, Pg = gk ? glideStart(gk, P0) : P0, P = n.kind !== 'margin' && Number.isFinite(+n.have) ? Math.max(+n.have, Pg) : Pg; // (1.38: a count from the box held between box reads; the number shown glides — heldN, glideStart — never under what it has)
     const go = gk && Math.abs(P - P0) >= 5e-4 ? ` data-go="${(P - P0).toFixed(4)}"` : ''; // (what is left of the glide: the ticker keeps it — tests read it)
     const proj = n.kind === 'margin' ? `${n.who ? `${n.who} ` : ''}${fmtSigned(P)}` : P.toFixed(1); // (1.63.5: to one decimal — the user's "on track for 0.334")
-    const note = pmPlayedCut(!n.note || !(pm && pm.b) ? n.note : String(n.note).replace(pm.b.k === 'blow' ? /^a blowout: (?:the starters sit|his minutes trimmed)(?: · |$)/ : pm.b.k === 'out' ? /^fouled out(?: · |$)/ : /^$/, ''), pm); // (1.65.0 (a): the badge says it — the rest of the note stays: "as Real's box had it 5 min ago")
+    const note = pmPlayedCut(!n.note || !(pm && pm.b) ? n.note : (pm.b.k === 'blow' ? pmBlowCut(n.note) : String(n.note).replace(pm.b.k === 'out' ? /^fouled out(?: · |$)/ : /^$/, '')), pm); // (1.65.0 (a): the badge says it — the rest of the note stays: "as Real's box had it 5 min ago")
     const head = `${esc(n.haveTxt)}${pmChipHtml(pm)}, ${esc(n.needTxt)}${note ? ` · ${esc(note)}` : ''} · `;
     // (1.35, ask 15: the projection coloured by how it stands against the pick's line — its margin over the room still normal from here — and
     //  the time left by how much of the pick's stretch is still to play; tickLive keeps both as the clock runs: data-l / -dr / -u / -o)
@@ -25701,7 +25762,14 @@ Answer with the JSON object described by the response format.`;
   const CAT_WIN = /moneyline|\bml\b|spread|handicap|run ?line|puck ?line|to win|winner|match result|\b1x2\b|3[- ]?way|draw no bet|double chance|\bdnb\b|\bresult\b/i;
   const CAT_ORDER = ['win', 'total', 'part', 'count', 'other'];
   /** A prop's group: its stat as the market names it ("Points", "Pts + Reb + Ast"), without "Player", "Total", "(own line)". */
-  const propGroup = mk => { const s = String(mk || '').replace(/\(.*?\)/g, ' ').replace(/\b(player|total|alt|line)\b/gi, ' ').replace(/\s+/g, ' ').trim(); return s ? s.slice(0, 32).replace(/^./, c => c.toUpperCase()) : 'Other'; };
+  /* (1.69.0 (h2), D7: "Pts + Reb + Ast" and "Points + Rebounds + Assists" under two headings — the same stat in two wordings) A market whose
+   * words are the stat PROP_STATS reads first for it (propValue's own entry) and nothing else is grouped by that stat's one name; a market
+   * with more in its words than the stat ("1st Half Points", "3-Point Field Goals Made") keeps its own words, as before. */
+  const PG_NAME = { 'pts,reb,ast': 'Pts + Reb + Ast', 'pts,reb': 'Pts + Reb', 'pts,ast': 'Pts + Ast', 'reb,ast': 'Reb + Ast', 'stl,blk': 'Steals + Blocks', pts: 'Points', reb: 'Rebounds', ast: 'Assists', '3fg': 'Threes', stl: 'Steals', blk: 'Blocks', to: 'Turnovers' };
+  const propGroup = mk => { const s = String(mk || '').replace(/\(.*?\)/g, ' ').replace(/\b(player|total|alt|line)\b/gi, ' ').replace(/\s+/g, ' ').trim(); if (!s) return 'Other';
+    try { const e = PROP_STATS.find(([re]) => re.test(s)), m = e && e[0].exec(s), nm = e && PG_NAME[(e[1][0] || []).join(',')];
+      if (nm && m && !s.replace(m[0], ' ').replace(/\b(?:made|number of|o\/u|over\/under)\b/gi, ' ').replace(/[+&:·,\-–—\s]+/g, '')) return nm; } catch { /* its own words */ }
+    return s.slice(0, 32).replace(/^./, c => c.toUpperCase()); };
   function cardCat(t, isProp, sport) {
     if (isProp) { const m = propGroup(t?.market); return { k: `p:${m.toLowerCase()}`, name: m }; }
     const mk = String(t?.market || ''), all = `${mk} ${t?.pick || ''}`;
@@ -25817,8 +25885,13 @@ Answer with the JSON object described by the response format.`;
   }
   // (1.53 review) on the Props tab the switch says how many props each side holds at your bar — main lines near an even chance are under
   // most bars, so the other side's count says where the rest are
-  const lmCount = (r, mode) => { try { const p = r?.pred; if (!p) return null; return lmSorted(sorted(p.player_props || []), minConf(), mode).show.length + genRows(r, true, true, mode).length; } catch { return null; } };
-  const lmSwHtml = (what = 'props', r = null) => { const m = lineMode(), nOf = v => { const n = r ? lmCount(r, v) : null; return n == null ? '' : ` <span class="lmn">${n}</span>`; }; return `<div class="lmsw"><span class="sw"><button data-act="lines" data-v="main" class="${m === 'main' ? 'on' : ''}" title="Each ${what === 'props' ? 'prop' : 'leg'} at its main line — the line a book would list${r ? ' (the number: how many are at your bar)' : ''}">Main lines${nOf('main')}</button><button data-act="lines" data-v="alt" class="${m === 'alt' ? 'on' : ''}" title="Only the safer (alt) lines — each a line the reading backs more strongly than its main one${r ? ' (the number: how many are at your bar)' : ''}">Alt lines only${nOf('alt')}</button></span></div>`; };
+  // (1.69.0 (h2), D8: "Props (11)" beside "Main lines 2 · Alt lines only 38" — the switch counted the reading's own rows as read, the tab the
+  //  Live board now: with the board on, the board of each mode, as the tab counts it)
+  const lmCount = (r, mode) => { try { const p = r?.pred; if (!p) return null; if (boardOn(r)) { const B = lbBuild(true, mode); return !findQ && cur.game && playedOut(cur.game) ? B.show.length + B.hit.length + B.drop.filter(x => x.why === 'lost').length : B.show.length; } return lmSorted(sorted(p.player_props || []), minConf(), mode).show.length + genRows(r, true, true, mode).length; } catch { return null; } };
+  // (1.69.0 (h2), watch 2 item 11: Combos said "No combo … reaches your bar" with Alt lines' combos at 81 / 78 / 71% and no count beside
+  //  either side of the switch) the combos at your bar of each mode, as the Combos tab counts them (sgpShown's best)
+  const lmCombos = (r, mode) => { try { return r?.sgp && Array.isArray(r.sgp.list) ? sgpShown(r, mode).best.length : null; } catch { return null; } };
+  const lmSwHtml = (what = 'props', r = null) => { const m = lineMode(), nOf = v => { const n = r ? (what === 'combos' ? lmCombos(r, v) : lmCount(r, v)) : null; return n == null ? '' : ` <span class="lmn">${n}</span>`; }; return `<div class="lmsw"><span class="sw"><button data-act="lines" data-v="main" class="${m === 'main' ? 'on' : ''}" title="Each ${what === 'props' ? 'prop' : 'leg'} at its main line — the line a book would list${r ? ' (the number: how many are at your bar)' : ''}">Main lines${nOf('main')}</button><button data-act="lines" data-v="alt" class="${m === 'alt' ? 'on' : ''}" title="Only the safer (alt) lines — each a line the reading backs more strongly than its main one${r ? ' (the number: how many are at your bar)' : ''}">Alt lines only${nOf('alt')}</button></span></div>`; };
   /** The panel's own lines a reading shows (as genHtml did before 1.34), the find box applied → [{ t, ref }], the strongest first. */
   function genRows(r, isProp, all = false, mode = lineMode()) {
     const g = r?.gen, list = (isProp ? g?.props : g?.team) || [];
@@ -28082,7 +28155,7 @@ Answer with the JSON object described by the response format.`;
    *  panel's own. → [{ t (main or promoted copy), isProp, rec, gen, alt, q (question), k (bet key), st, pct, c (as read), pri }] */
   /** (1.60.2) Is this player out of the game on screen (playerOut, on the live box the panel holds)? */
   const lbOut = (name, sport) => { if (!cur.liveBox) return null; try { return playerOut(name, sport, { playerBoxScores: cur.liveBox, gameBoxScore: { teamBoxScores: cur.liveTeamBox || [] }, stats: { injuries: cur.liveInjuries || [] } }); } catch { return null; } };
-  function lbPool(isProp, at = null) {
+  function lbPool(isProp, at = null, mode = lineMode()) { // (1.69.0 (h2), D8 mode: the lines of the other mode for the switch's count — lmCount)
     // (1.34 review) every reading of the game, and the copies a score or drift update kept of the reading it replaced in its slot (snapEarlier)
     // — picks you may hold — each once, newest first (as heldReadings walks them)
     const recs = [], seenAt = new Set();
@@ -28090,11 +28163,11 @@ Answer with the JSON object described by the response format.`;
     recs.sort((a, b) => (+b.at || 0) - (+a.at || 0));
     const out = [], seenBet = new Set(), last = lbLast.get(cur.key) || new Map();
     recs.forEach((rec, ri) => {
-      const lists = [[isProp ? rec.pred.player_props : rec.pred.team_picks, false], [isProp ? (findQ ? rec.gen?.props : genLead(rec.gen?.props)) : rec.gen?.team, true]]; // (1.38: the strongest of the panel's own player lines — genLead; all of them while the find box searches)
+      const lists = [[isProp ? rec.pred.player_props : rec.pred.team_picks, false], [isProp ? (findQ ? rec.gen?.props : [...genLead(rec.gen?.props, mode), ...(rec.gen?.props || []).filter(t => t?.own === 'carry')]) : rec.gen?.team, true]]; // (1.69.0 (h2): and the lines carried from the reading this one replaced — genCarry) // (1.38: the strongest of the panel's own player lines — genLead; all of them while the find box searches)
       for (const [list, gen] of lists) for (const t of list || []) for (const alt of [false, true]) {
         if (t?.promoted && !alt) continue; // (an earlier reading's copy of a shown safer line: that line only)
         if (alt && !(isProp ? t.alt_line : t.alt_pick)) continue;
-        if (isProp && (lineMode() === 'alt') !== alt) continue; // (1.53: the props' main lines, or alt lines only)
+        if (isProp && (mode === 'alt') !== alt) continue; // (1.53: the props' main lines, or alt lines only)
         if (t?.closing) continue; // (1.34 review: a part of the game nearly over when read — sorted() leaves it out of every list)
         if ((alt ? t.alt_flip : t.flip) && !(alt ? t.alt_flip : t.flip).clear) continue; // (no chasing: the other side of an earlier pick without a clear margin — as sorted() leaves it out)
         if (rsLine(t, isProp, alt, rec)) continue; // (1.34 review: settled by the score while its reading was made — kept off every list, as sorted() and Top picks do)
@@ -28139,13 +28212,15 @@ Answer with the JSON object described by the response format.`;
   /** The board: one line a question — the first open line at your bar in the order newest reading's pick, its safer line, older readings',
    *  then the panel's own — the questions grouped and ranked by their chance now; hits (lines the board or a reading showed that have won)
    *  and drops (lost, or every line of the question now under your bar) apart. */
-  let lbPropKeep = null; // (1.42: the props' list as priced at the last box read — { sig, B })
-  function lbBuild(isProp) {
-    if (lbMemo && lbMemo[isProp ? 'p' : 't']) return lbMemo[isProp ? 'p' : 't'];
+  let lbPropKeep = null, lbPropKeepO = null; // (1.42: the props' list as priced at the last box read — { sig, B }; 1.69.0 (h2): O, the other mode's — the switch's count)
+  function lbBuild(isProp, mode = lineMode()) { // (1.69.0 (h2), D8 mode: the other mode's board for the switch's count — lmCount; the board drawn is always lineMode()'s)
+    const mo = isProp && mode !== lineMode(), mk = isProp ? (mo ? `p:${mode}` : 'p') : 't';
+    if (lbMemo && lbMemo[mk]) return lbMemo[mk];
     // (1.42 — "semi live": the props' chances refresh with each read of Real's box (every 12 s or so in play since 1.66 (c)), never as the clock runs between)
-    const psig = isProp ? [cur.key, cur.boxAt || 0, minConf(), lineMode(), Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(','), cur.game ? `${cur.game.status}|${playedOut(cur.game) ? 1 : 0}` : ''].join('|') : '';
-    if (isProp && !findQ && lbPropKeep && lbPropKeep.sig === psig) { if (lbMemo) lbMemo.p = lbPropKeep.B; return lbPropKeep.B; } // (review: the find box searches every line — lbPool reads findQ)
-    const T = minConf(), pool = lbPool(isProp, lbAt()), byQ = new Map(), seen = lbSeenOf(cur.key);
+    const psig = isProp ? [cur.key, cur.boxAt || 0, minConf(), mode, Object.keys(SLOT_KEYS).map(sl => cur.preds?.[sl]?.at || 0).join(','), cur.game ? `${cur.game.status}|${playedOut(cur.game) ? 1 : 0}` : ''].join('|') : '';
+    if (isProp && !findQ && lbPropKeep && lbPropKeep.sig === psig) { if (lbMemo) lbMemo[mk] = lbPropKeep.B; return lbPropKeep.B; } // (review: the find box searches every line — lbPool reads findQ)
+    if (isProp && !findQ && lbPropKeepO && lbPropKeepO.sig === psig) { if (lbMemo) lbMemo[mk] = lbPropKeepO.B; return lbPropKeepO.B; } // (1.69.0 (h2): the other mode's, kept apart — its sig names its mode)
+    const T = minConf(), pool = lbPool(isProp, lbAt(), mode), byQ = new Map(), seen = lbSeenOf(cur.key);
     for (const x of pool) { if (!byQ.has(x.q)) byQ.set(x.q, []); byQ.get(x.q).push(x); }
     const show = [], hit = [], drop = [], held = [], wait = [];
     for (const [q, xs0] of byQ) {
@@ -28189,8 +28264,8 @@ Answer with the JSON object described by the response format.`;
     show.sort((a, b) => b.pct - a.pct || a.pri - b.pri);
     const uniq = list => { const s = new Set(); return list.filter(x => (s.has(x.k) ? false : (s.add(x.k), true))); };
     const B = { show, hit: uniq(hit), drop: uniq(drop), held: uniq(held), wait: uniq(wait), T };
-    if (lbMemo) lbMemo[isProp ? 'p' : 't'] = B;
-    if (isProp && !findQ) lbPropKeep = { sig: psig, B };
+    if (lbMemo) lbMemo[mk] = B;
+    if (isProp && !findQ) { if (mo) lbPropKeepO = { sig: psig, B }; else lbPropKeep = { sig: psig, B }; }
     return B;
   }
   let lbLive = []; // the board's priced lines on screen, by index (data-li) — re-priced every second (lbTick)
@@ -30341,10 +30416,12 @@ Answer with the JSON object described by the response format.`;
   //  safer ones —, in the list's own order (their refs stay their places in the whole list)
   const genLeadMemo = new WeakMap(); // (the list → its 40 for a mode: the combos ask once a player)
   const GEN_LEAD = 40, genLead = (props, mode = lineMode()) => {
-    if (!Array.isArray(props)) return []; if (props.length <= GEN_LEAD) return props.slice();
+    if (!Array.isArray(props)) return [];
     const m = genLeadMemo.get(props); if (m && m.mode === mode && m.n === props.length) return m.out.slice();
-    const c = t => (mode === 'alt' ? (t?.alt_line ? +t.alt_confidence : 0) : +t?.confidence) || 0, keep = new Set([...props].sort((a, b) => c(b) - c(a)).slice(0, GEN_LEAD));
-    const out = props.filter(t => keep.has(t)); genLeadMemo.set(props, { mode, n: props.length, out }); return out.slice();
+    const P = props.some(t => t?.own === 'carry') ? props.filter(t => t?.own !== 'carry') : props; // (1.69.0 (h2): a line carried from the reading this one replaced — genCarry — takes none of the 40: the board prices it apart, lbPool; never a combo's leg)
+    if (P.length <= GEN_LEAD) return P.slice();
+    const c = t => (mode === 'alt' ? (t?.alt_line ? +t.alt_confidence : 0) : +t?.confidence) || 0, keep = new Set([...P].sort((a, b) => c(b) - c(a)).slice(0, GEN_LEAD));
+    const out = P.filter(t => keep.has(t)); genLeadMemo.set(props, { mode, n: props.length, out }); return out.slice();
   };
   // (1.53) a player's 1st-half and 1st-quarter lines: the markets and the least 1st-half projection for each (half that for a quarter) —
   // what tonight's play-by-play can settle by the part (pbpSummary's pq) when Real's box at the break wasn't read
@@ -32356,9 +32433,9 @@ Answer with the JSON object described by the response format.`;
   }
   /** The cards at your bar and under it, under ⚙'s filter (Yes-side legs only, or all): per size the likeliest, and the one that moves
    *  together most. Both pools are saved; this only chooses what's shown. */
-  function sgpShown(r) {
+  function sgpShown(r, lm = lineMode()) { // (1.69.0 (h2) lm: the other mode's cards for the switch's count — lmSwHtml('combos', r))
     const sg = r?.sgp, yes = settings.sgpYes !== false; if (!sg || !Array.isArray(sg.list)) return { best: [], under: [] };
-    const lm = lineMode(), L = sg.list.filter(x => x && (!yes || x.y) && (!x.lm || x.lm === lm)); // (1.53: the main lines' combos, or the alt lines' — a reading before 1.53 has one list)
+    const L = sg.list.filter(x => x && (!yes || x.y) && (!x.lm || x.lm === lm)); // (1.53: the main lines' combos, or the alt lines' — a reading before 1.53 has one list)
     // (1.48 review) the likeliest of each size — one whose players no smaller card shown holds first (both pools side by side: a card of
     // the other pool repeating the shown Best 2's players never takes a fresh card's place), as sgpSuggest chose within each pool
     const plOf = x => new Set((x.legs || []).map(l => { const z = sgpRow(r, typeof l === 'string' ? l : l?.ref); return z && z[1] ? normName(z[0].player) : null; }).filter(Boolean));
@@ -32555,6 +32632,18 @@ Answer with the JSON object described by the response format.`;
   }
   const sgpNeedHtml = (tie, rec) => { const t = sgpNeedTxt(tie, rec); return t ? `<span class="badge2 needb" title="What every leg of it leans on together, by the reading's own simulation of the game">${esc(t)}</span>` : ''; };
   /** One combo as a card: a suggestion (o.mine false) or one of yours. x: { id, legs | [{ ref, c }], c, ind, lift, weak, weakP, tie }. */
+  /** (1.69.0 (h2), D4: "the regular line Over 16.5 is 88%" in play while that line was at 50% — its chance as read, said as now) A demon
+   *  leg's regular line: before the game its chance as read ("is 88%"); in play its chance now, priced as its own card prices it (sgpLegNow),
+   *  with what it was read at; settled, or once the game is over, "was 88% as read". */
+  const sgpDemonRegTxt = (dm, rec, now, begun) => {
+    const c = Number.isFinite(+dm?.c) ? Math.round(+dm.c) : null;
+    if (!begun) return c != null ? ` is ${c}%` : '';
+    let ls = null; if (now && dm.of) { try { ls = sgpLegNow(rec, dm.of, lbAt()); } catch { ls = null; } }
+    if (ls && ls.done === 'won') return ' has come in';
+    if (ls && ls.done === 'lost') return ' has lost';
+    if (ls && !ls.done && Number.isFinite(+ls.p)) return ` is ${sgpPctNow(ls.p * 100)} now${c != null ? ` (read at ${c}%)` : ''}`;
+    return c != null ? ` was ${c}% as read` : '';
+  };
   function sgpCardHtml(x, rec, o = {}) {
     const refs = (x.legs || []).map(l => (typeof l === 'string' ? l : l.ref)), sg = rec?.sgp || {}, names = namesOf(rec), n = refs.length;
     const cOf = ref => { const l = (x.legs || []).find(z => z && z.ref === ref); return Math.round(+(l?.c ?? sg.leg?.[ref]?.c)); };
@@ -32577,7 +32666,7 @@ Answer with the JSON object described by the response format.`;
       const lbl = isProp ? `<b>${esc(row.player)}</b><span class="dim">${esc(row.market)}${row.promoted ? ' · alt' : ''}</span><b>${esc(row.promoted ? row.alt_line : `${row.pick === 'over' ? 'Over' : 'Under'} ${row.line}`)}</b>`
         : `<span class="dim">${esc(ky(row.market, rec))}${row.promoted ? ' · alt' : ''}</span><b>${esc(ky(pickShown(row.market, row.promoted ? row.alt_pick : row.pick, names), rec))}</b>`;
       const del = o.open ? `<button class="sgpx" data-act="sgpDel" data-r="${esc(ref)}" data-id="${esc(x.id)}"${o.otherAt && rec?.at ? ` data-at="${+rec.at}"` : ''} title="Take this leg out">×</button>` : '';
-      const dmTxt = (row.demon && row.demon.line ? `<div class="why dim small">Demon line · the regular line ${esc(ky(row.demon.line, rec))}${Number.isFinite(+row.demon.c) ? ` is ${Math.round(+row.demon.c)}%` : ''}</div>` : '') // (1.40)
+      const dmTxt = (row.demon && row.demon.line ? `<div class="why dim small">Demon line · the regular line ${esc(ky(row.demon.line, rec))}${sgpDemonRegTxt(row.demon, rec, now, !!(trk || fin))}</div>` : '') // (1.40)
         + ((x.nr || []).includes(ref) ? `<div class="why dim small">Just under your bar (${c}%) — no combo of ${n} was there without a line like it</div>` : ''); // (1.57)
       let live = '';
       if (st && !fin) {
@@ -32625,7 +32714,9 @@ Answer with the JSON object described by the response format.`;
   function sgpComboRec(r = cur.data) {
     if (!r || !cur.preds || !Object.values(cur.preds).includes(r)) return r;
     const recs = Object.keys(SLOT_KEYS).map(sl => cur.preds[sl]).filter(x => x && x.sgp && Array.isArray(x.sgp.list) && (x.sgp.list.length || x.sgp.prep || (x.sgp.demon || []).length)).sort((a, b) => (a.at || 0) - (b.at || 0)); // (review: a reading that made none — no line at its bar — is never the one kept)
-    return recs[0] || r;
+    // (1.69.0 (h2), watch W 4: a reading with only demon lines — no combo list, none being made — kept the tab on "No combo …" while a later
+    //  reading had a list: one with a list, or one being made, first; demon-only only when no reading has either)
+    return recs.find(x => x.sgp.list.length || x.sgp.prep) || recs[0] || r;
   }
   /** A kept combo failing badly: a leg lost, or its legs now come in — multiplied, each at its chance now — at under 40% of what they did
    *  multiplied when read (the combo's `ind`). → why, in words, or null. */
@@ -32673,10 +32764,11 @@ Answer with the JSON object described by the response format.`;
       usedN.add(y.id);
       return `<div class="dim small msg sgprep">The ${esc(r === cur.preds?.pre && !r.live ? 'pre-game' : readingName(r))} ${esc(head)} — ${esc(why)} — replaced by the ${esc(readingName(newer))} reading's:</div>` + sgpCardHtml(y, newer, { head: `${o.demon ? head : o.tier === 'under' ? `${y.size} legs` : name(y)} · from the ${readingName(newer)} reading`, ...o, noBuild: true });
     };
+    const lmElse = S.best.length ? '' : (lmo => { const n = lmCombos(r, lmo); return n ? ` (${n} at your bar in ${lmo === 'alt' ? 'Alt lines' : 'Main lines'})` : ''; })(lineMode() === 'alt' ? 'main' : 'alt'); // (1.69.0 (h2): the other side of the switch has combos at your bar — said so)
     const best = S.best.length ? S.best.map(x => keptCard(x, name(x))).join('')
-      : `<div class="dim msg">${okN < 2 && !S.under.length ? 'No combo can be made from this reading: it shows fewer than two lines that can go together.' : `No combo of this reading's legs reaches your bar of ${T}%${S.under.length ? ' — the closest are below' : ''}.`}</div>`;
+      : `<div class="dim msg">${okN < 2 && !S.under.length ? `No combo can be made from this reading: it shows fewer than two lines that can go together${lmElse}.` : `No combo of this reading's legs reaches your bar of ${T}%${lmElse}${S.under.length ? ' — the closest are below' : ''}.`}</div>`;
     const demonH = DP ? sgpCardHtml(DP.x, DP.rec, { head: `Demon combo · ${DP.x.size} legs`, demon: true, pin: true, noBuild: DP.frozen }) : '';
-    return lmSwHtml('combos') + asOf + intro + filt + demonH + yours + slipLine
+    return lmSwHtml('combos', r) + asOf + intro + filt + demonH + yours + slipLine
       + `<div class="sec">Best combos <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest at your bar (${T}%+)</span></div>${best}`
       + (S.under.length ? `<div class="sec">Under your bar <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the likeliest of each size from ${SGP_FLOOR}%</span></div>${S.under.map(x => keptCard(x, `${x.size} legs`, { tier: 'under' })).join('')}` : '')
       + (closed.length ? `<div class="sec">Your combos</div>${closed.map(c => sgpCardHtml(c, r, { mine: true, head: `Your combo · ${c.legs.length} legs` })).join('')}` : '')
@@ -34807,8 +34899,8 @@ Answer with the JSON object described by the response format.`;
       let ov = 0, un = 0;
       for (const [t] of rows) {
         // (a market without the sides' names and its line — "BOS Team Total" → "Team Total"; a part's own words kept: "1st Half Total", "1Q Spread", "3-Pointers Made")
-        const m = String(t.market || '').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(w => w && /[a-z0-9]/i.test(w) && !sideW.has([...findWords(w)][0] || '') && !/^[-+]?\d+(\.\d+)?\+?$/.test(w)).join(' ').replace(/^[-–—:·,]+\s*|\s*[-–—:·,]+$/g, '').trim();
-        if (m && m.length <= 24 && findWords(m).size) mk.set(m, (mk.get(m) || 0) + 1);
+        const m = String(t.market || '').replace(/\([^)]*\)/g, ' ').split(/\s+/).filter(w => w && (/[a-z0-9]/i.test(w) || w === '+' || w === '&') && !sideW.has([...findWords(w)][0] || '') && !/^[-+]?\d+(\.\d+)?\+?$/.test(w)).join(' ').replace(/([+&])(?:\s+[+&])+/g, '$1').replace(/^[-–—:·,+&]+\s*|\s*[-–—:·,+&]+$/g, '').trim(); // (1.69.0 (h2), D7: a "+" between its stats kept — "Pts + Reb", never "Pts Reb")
+        if (m && m.replace(/ [+&](?= )/g, '').length <= 24 && findWords(m).size) mk.set(m, (mk.get(m) || 0) + 1);
         const pk = String(isProp ? (t.promoted ? t.alt_line : t.pick) || '' : (t.promoted ? t.alt_pick : t.pick) || '');
         if (/\bover\b/i.test(pk)) ov++; else if (/\bunder\b/i.test(pk)) un++;
         if (isProp && t.player) { const nm = String(t.player).replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/gi, ' ').replace(/[,]/g, ' ').replace(/\s+/g, ' ').trim(); if (nm.split(' ').length >= 2 && nm.length <= 26) pl.set(nm, (pl.get(nm) || 0) + 1); } // (his whole name, Jr. / III left off: a last name alone would find another's — a "Jr." chip, or "Brown" every Browns player)
@@ -35010,7 +35102,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'watchAdd') watchAdd();
     else if (a === 'watchX') watchBarClose();
     else if (a === 'unwatch') watchDrop(t.dataset.wid || '');
-    else if (a === 'lines') { const v = t.dataset.v === 'alt' ? 'alt' : 'main'; if (settings.lines !== v) { settings.lines = v; saveSettings(); lbPropKeep = null; render(); } } // (1.53: main lines / alt lines only — Props and Combos)
+    else if (a === 'lines') { const v = t.dataset.v === 'alt' ? 'alt' : 'main'; if (settings.lines !== v) { settings.lines = v; saveSettings(); lbPropKeep = null; lbPropKeepO = null; render(); } } // (1.53: main lines / alt lines only — Props and Combos)
     else if (a === 'genall') { const k = t.dataset.k || ''; if (view.genAll.has(k)) view.genAll.delete(k); else view.genAll.add(k); render(); } // (1.28: the rest of the panel's own lines, opened in place)
     else if (a === 'same') { // (1.39) the same call unfolded / folded — no re-render, as the risk fold
       let ks = []; try { ks = [].concat(JSON.parse(t.dataset.k || '[]')).map(String); } catch { ks = [String(t.dataset.k || '')]; } // (review: its lines' keys — opened, every one is kept; folded, every one goes)
@@ -35336,7 +35428,8 @@ Answer with the JSON object described by the response format.`;
       //     reading at its moment, before the last word below caps them like every pick
       let carried = null;
       if (liveG && carryIn && carryIn.length) yield;
-      if (liveG && carryIn && carryIn.length) {
+      let carryFx = null; // (1.69.0 (h2): this reading's projection and moment for an earlier line — the panel's own shown lines carried too, genCarry in 5b)
+      if (liveG) {
         const box = data.stats?.playerBoxScores, tb = data.stats?.gameBoxScore?.teamBoxScores, P1 = res.pred, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
         const famOf = mk => PROP_STATS.findIndex(([re]) => re.test(String(mk || '')));
         const proj = (row, isProp) => {
@@ -35364,7 +35457,8 @@ Answer with the JSON object described by the response format.`;
           if (isProp) { const pa = partAt0(row, now, sport, box, fracRaw); return pa !== undefined ? pa : propValue(findBox(box, row.player), row.market) ?? null; } // (1.64.5: a part prop, inside its part)
           const al = countsOf(row); if (!al) return null; const sd = teamOf(row, names);
           return teamCount(tb, box, sd ? (sd === 'a' ? now.awayTeamId : now.homeTeamId) : null, al) ?? null; } catch { return null; } };
-        try {
+        carryFx = { proj, at0, anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } } };
+        if (carryIn && carryIn.length) try {
           carried = hgA(() => carryEarlier(res.pred, carryIn, { T, sport, names, cap: fracRaw > 0.1 ? 95 : 99, proj, at0,
             out: row => playerOut(row.player, sport, data.stats), price: (row, isProp) => support(row, isProp, false), priceOf: (t, isProp, alt) => support(t, isProp, alt), state: (row, isProp) => lend(() => trackPick(row, isProp, recNow, gameNow, box)),
             anchored: e => { try { const st = lend(() => anchorLive(trackPick(e.t, e.isProp, e.r, now, box), e.t)); return st && !st.done && Number.isFinite(st.p) ? st.p * 100 : null; } catch { return null; } },
@@ -35400,6 +35494,7 @@ Answer with the JSON object described by the response format.`;
         try { const gl = genLinesGen(res.pred, { sport, names, live: liveAt, T, fracRaw, book: bookLineOf(data), sideWas: genSideWas(predsThen), out: name => playerOut(name, sport, data.stats), h1: name => { if (!h1m || !h1m.size) return null; if (h1m.has(name)) return h1m.get(name); for (const [k, v] of h1m) if (samePl(k, name)) return v; return null; }, squad: name => squadOf(name, sport, data.stats?.gameBoxScore?.teamBoxScores, data.stats?.playerBoxScores), support: (t, isProp, alt) => supportOf(t, isProp, alt, recNow, gameNow, box), track: (t, isProp) => trackPick(t, isProp, recNow, gameNow, box),
             at: pts => { const r2 = { ...recNow, pred: { ...recNow.pred, projected_points: pts } }; return { support: t => supportOf(t, false, false, r2, gameNow, box), track: t => trackPick(t, false, r2, gameNow, box) }; } }); // (1.28 final: another projected score — the 1st half's own lines)
           const hg = gameHold(); for (;;) { const r = hg(() => lendMoment(() => gl.next())); if (r.done) { gen = r.value; break; } yield; } // (1.63.16: in slices — the moment lent to each)
+          if (gen && carryFx && kind !== 'pre' && predsThen[kind]) { yield; try { hg(() => genCarry(gen, predsThen[kind], { T, sport, cap: fracRaw > 0.1 ? 95 : 99, pred: res.pred, proj: carryFx.proj, at0: carryFx.at0, anchored: carryFx.anchored, out: row => playerOut(row.player, sport, data.stats), price: (row, alt) => support(row, true, alt), state: (row, alt) => lend(() => trackPick(alt ? { ...row, promoted: true } : row, true, recNow, gameNow, box)), note: err => noteOnce('An earlier pick could not be carried to the new reading', errLine(err)) })); } catch (e) { noteOnce('An earlier pick could not be carried to the new reading', errLine(e)); } } // (1.69.0 (h2): the panel's own lines shown on the reading this one replaces — genCarry; never sent to Claude)
           lendMoment(() => { if (gen) { try { rangeCheck({ team_picks: gen.team || [] }, T, (t, alt) => numsBand(trackPick({ ...t, promoted: !!alt }, false, recNow, gameNow, box))); } catch { /* unmarked */ } const gp = genPred(gen); tagBets(gp, names, sport); ownHitRates(gp, data); if (liveG) markClosing(gp, sport, recNow, fracRaw); stampLive0(gp, recNow, liveG ? gameNow : { ...gameNow, fracKnown: startFrac(sport) }, box); }
         }); } catch (e) { gen = null; noteOnce('The panel\'s own lines could not be made', errLine(e)); } }
       yield;
