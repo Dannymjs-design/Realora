@@ -18,7 +18,8 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
       'THREE-POINT VARIANCE': { n: 2, what: 'how often each side shoots under 30% from three', last: 'CLE -7.5', at: 100 },
       'TEAM THREE-POINT VARIANCE': { n: 1, what: '3P% game to game', last: 'IND Over 112.5', at: 200 },
       'BLOWOUT MINUTES': { n: 3, what: "starters' minutes when it's decided by 20+", last: 'Mitchell Over 27.5 pts', at: 150 },
-      'TRANSITION DEFENSE': { n: 2, what: 'lowest scoring against top-10 defences', last: 'CLE Over 115.5', at: 120 },
+      'ZONE DEFENSE': { n: 2, what: 'lowest scoring against top-10 defences', last: 'CLE Over 115.5', at: 120 }, // (TRANSITION DEFENSE until 1.68.0 (j) built it)
+      'BENCH RUNS': { n: 1, what: 'how often each bench gives up an 8-0 run', last: 'CLE 2Q -1.5', at: 130 }, 'CLUTCH FT%': { n: 2, what: 'free throws in the last 5 minutes', last: 'IND +2.5', at: 140 }, // (1.68.0 (j): built now — they move)
       'TARGET SHARE': { n: 1, what: 'a football ask in the wrong sport', last: 'x', at: 90 },
     }, { 'QUARTER SCORING': { n: 4, last: 'CLE 1Q -1.5', at: 50 } }),
     'learn:nfl': old({
@@ -43,15 +44,26 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     ['soccer', 'XG GAP PERSISTENCE', 'XG & COMEBACKS'], ['soccer', 'XG DOMINANCE PERSISTENCE', 'XG & COMEBACKS'], ['soccer', 'TRAILING-SIDE SHOT LIFT', 'TRAILING-SIDE PRESSURE'], ['soccer', 'LIVE CHANCE RATE', 'TRAILING-SIDE PRESSURE'],
     ['soccer', 'SET-PIECE TAKERS', 'PENALTIES & SET-PIECE TAKERS'], ['soccer', 'KEEPER XGOTA', 'KEEPERS VS EXPECTED'], ['soccer', 'KEEPER LOAD REGRESSION', 'KEEPERS VS EXPECTED'],
     ['soccer', 'COMEBACKS AWAY FROM HOME', 'XG & COMEBACKS'], // (1.67.0 (g): built — XG & COMEBACKS' "by venue" line; this ask was listed below as one nothing built covered)
+    // (1.68.0 (j): basketball's six — each under its own name and the names the reviews asked under)
+    ['nba', 'PACE BY QUARTER', 'PACE BY QUARTER'], ['ncaam', 'PACE BY HALF', 'PACE BY QUARTER'], ['wnba', 'POSSESSIONS BY QUARTER', 'PACE BY QUARTER'], ['nba', 'NTH-QUARTER PACE', 'PACE BY QUARTER'], ['ncaaw', 'QUARTERLY PACE', 'PACE BY QUARTER'],
+    ['nba', 'BENCH RUNS', 'BENCH RUNS'], ['ncaam', 'BENCH UNIT RUNS', 'BENCH RUNS'], ['nba', 'SECOND-UNIT RUNS', 'BENCH RUNS'], ['wnba', 'RUNS WITH THE BENCH ON', 'BENCH RUNS'],
+    ['nba', 'CLUTCH FREE THROWS', 'CLUTCH FREE THROWS'], ['nba', 'CLUTCH FT%', 'CLUTCH FREE THROWS'], ['ncaam', 'CLUTCH FREE-THROW SHOOTING', 'CLUTCH FREE THROWS'], ['nba', 'FREE THROWS IN CLUTCH TIME', 'CLUTCH FREE THROWS'], ['ncaaw', 'LATE-GAME FREE THROWS', 'CLUTCH FREE THROWS'],
+    ['nba', 'LEAD PROTECTION IN CLUTCH', 'LEAD PROTECTION IN CLUTCH'], ['nba', 'CLUTCH LEAD PROTECTION', 'LEAD PROTECTION IN CLUTCH'], ['ncaam', 'LATE-LEAD HOLD RATE', 'LEAD PROTECTION IN CLUTCH'], ['wnba', 'CLOSING OUT LEADS', 'LEAD PROTECTION IN CLUTCH'],
+    ['nba', 'TRANSITION DEFENSE', 'TRANSITION DEFENSE'], ['nba', 'TRANSITION DEFENCE', 'TRANSITION DEFENSE'], ['nba', 'FAST-BREAK POINTS ALLOWED', 'TRANSITION DEFENSE'], ['nba', 'POINTS IN TRANSITION', 'TRANSITION DEFENSE'],
+    ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS', 'MINUTES FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY', 'MINUTES FOR RETURNING STARTERS'], ['nba', 'INJURY MINUTES PROJECTION', 'MINUTES FOR RETURNING STARTERS'], ['ncaam', 'RETURNING STARTER MINUTES', 'MINUTES FOR RETURNING STARTERS'], ['wnba', 'STARTERS BACK FROM INJURY', 'MINUTES FOR RETURNING STARTERS'],
+    // (…and the older names that stay with their own sections: LEAD PROTECTION is HALVES & LEAD SWINGS', SCORING RUNS RUNS & BIG QUARTERS', 1ST-QUARTER PACE FIRST QUARTERS', BENCH POINTS SECOND QUARTERS & BENCH UNITS')
+    ['nba', 'LEAD PROTECTION', 'HALVES & LEAD SWINGS'], ['nba', 'SCORING RUNS', 'RUNS & BIG QUARTERS'], ['nba', 'NST-QUARTER PACE', 'FIRST QUARTERS'], ['nba', 'BENCH POINTS', 'SECOND QUARTERS & BENCH UNITS'], ['nba', 'RETURN MINUTES', 'RETURN FROM TIME OFF'],
     ['nhl', 'FACEOFF PACE', 'FACEOFF PACE'], ['nhl', 'FACE-OFF WIN RATE', 'FACEOFF PACE'], ['nhl', 'FACEOFFS WON PER GAME', 'FACEOFF PACE'], ['nhl', 'CENTER FACEOFFS', 'FACEOFF PACE'], ['nhl', 'SHOT SHARE BY SCORE', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'SHOT-VOLUME TREND', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'BLOCK VOLUME', 'SHOT VOLUME & SCORE STATE'], ['nhl', 'PP CONVERSION VS PK', 'SPECIAL TEAMS MATCHUP'], ['nhl', 'REMAINING-GOALS PACE', 'LATE GOALS & EMPTY NETS'], ['nhl', 'EMPTY-NET GOALS', 'LATE GOALS & EMPTY NETS'], ['soccer', 'COMEBACKS', 'XG & COMEBACKS'], ['nba', 'TEAM THREE-POINT VARIANCE', 'THREE-POINT VARIANCE & FREE THROWS']];
   check('…the names the reviews asked under (as the learner writes them: "2nd" as NND, "4th" as NTH, "3-point" as N-POINT) find their section', ASKED.every(([sp, n, to]) => S.fixCover(n, sp) === to), ASKED.filter(([sp, n, to]) => S.fixCover(n, sp) !== to).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
-  const NOT = [['nba', 'TRANSITION DEFENSE'], ['nba', 'BENCH MINUTES'], ['nba', 'BENCH RUNS'], ['nba', 'PACE BY QUARTER'], ['nba', 'CLUTCH FREE THROWS'], // (1.50 built FOUL TROUBLE LOAD: FOUL TROUBLE & MINUTES)
+  const NOT = [['nba', 'ZONE DEFENSE'], ['nba', 'BENCH MINUTES'], ['nba', 'BENCH LAPSES'], ['nba', 'POSSESSION LENGTH'], ['nba', 'CLUTCH SHOOTING'], // (1.50 built FOUL TROUBLE LOAD: FOUL TROUBLE & MINUTES; 1.68.0 (j) built TRANSITION DEFENSE, BENCH RUNS, PACE BY QUARTER, CLUTCH FREE THROWS — on the list above now)
     // ("REBOUND CHANCES" is built in 1.26: REBOUND & ASSIST CHANCES) ['nba', 'FIRST-TO-SECOND HALF PACE SHIFT'], ['nba', 'INJURY-ADJUSTED MINUTES'],
     ['nfl', 'ZONE COVERAGE TARGETS'], // (1.50 built LIVE PACE: FAST STARTS & GOALS STILL TO COME; 1.67.0 (f) built FACEOFF PACE — on the list above now)
     ['nhl', 'GOALIE REST'], ['soccer', 'LINE-UPS'],
     // (narrower asks that merely contain an alias: nothing builds them — minutes limits are MINUTES WATCH's subject, not game script)
-    ['nba', 'MINUTES PROJECTION FOR RETURNING STARTERS'], ['nba', 'MINUTES PROJECTION AFTER INJURY'], ['nba', 'INJURY MINUTES PROJECTION'],
-    ['nfl', 'ZONE COVERAGE TARGETS'], ['nba', 'LEAD PROTECTION IN CLUTCH']]; // (1.67.0 (g): 'COMEBACKS AWAY FROM HOME' moved to ASKED — built)
+    ['nba', 'MINUTES PROJECTION FOR TWO-WAY PLAYERS'], ['nba', 'LEAD PROTECTION RATE BY OPPONENT'], ['nba', 'PACE BY QUARTER VS TOP DEFENCES'],
+    ['nfl', 'ZONE COVERAGE TARGETS'], ['nba', 'LEAD PROTECTION IN TRANSITION'], // (1.67.0 (g): 'COMEBACKS AWAY FROM HOME' moved to ASKED — built; 1.68.0 (j): the returning starters' and LEAD PROTECTION IN CLUTCH too)
+    // (1.68.0 (j): TRANSITION DEFENSE is the NBA's only — Real's college boxes list no fast-break points, the WNBA's are not confirmed: still an ask there)
+    ['ncaam', 'TRANSITION DEFENSE'], ['ncaaw', 'FAST-BREAK POINTS ALLOWED'], ['wnba', 'TRANSITION DEFENSE'], ['nhl', 'BENCH RUNS'], ['nfl', 'PACE BY QUARTER']];
   check('…and an ask nothing built covers stays an ask (an alias is the whole name, not part of a narrower one)', NOT.every(([sp, n]) => S.fixCover(n, sp) === null), NOT.filter(([sp, n]) => S.fixCover(n, sp)).map(([sp, n]) => `${sp} ${n} → ${S.fixCover(n, sp)}`));
 
   // ---- an old record: its asks for what is built move to "would have warned" under the new heading, once
@@ -60,8 +72,9 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     F.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 3 && F.warned['THREE-POINT VARIANCE & FREE THROWS'].last === 'IND Over 112.5' && !F.add['THREE-POINT VARIANCE'] && !F.add['TEAM THREE-POINT VARIANCE'], F.warned);
   check('…"BLOWOUT MINUTES" ×3 is MINUTES BY GAME SCRIPT ×3; what was already there (QUARTER SCORING ×4) and the misses count are untouched',
     F.warned['MINUTES BY GAME SCRIPT']?.n === 3 && !F.add['BLOWOUT MINUTES'] && F.warned['QUARTER SCORING']?.n === 4 && F.misses === 9, { warned: Object.keys(F.warned), misses: F.misses });
-  check('…"TRANSITION DEFENSE" (not built) stays an ask, and so does a football ask in a basketball record ("TARGET SHARE")', F.add['TRANSITION DEFENSE']?.n === 2 && F.add['TARGET SHARE']?.n === 1 && Object.keys(F.add).length === 2, Object.keys(F.add));
-  check('…saved, with the mark that it was done (the record is moved once)', st.v === S.FIX_BUILT_V && st.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 3 && !st.add['BLOWOUT MINUTES'] && st.add['TRANSITION DEFENSE'], { v: st.v, add: Object.keys(st.add) });
+  check('…"ZONE DEFENSE" (not built) stays an ask, and so does a football ask in a basketball record ("TARGET SHARE")', F.add['ZONE DEFENSE']?.n === 2 && F.add['TARGET SHARE']?.n === 1 && Object.keys(F.add).length === 2, Object.keys(F.add));
+  check('…1.68.0 (j): the old record\'s "BENCH RUNS" and "CLUTCH FT%" asks are "would have warned" under BENCH RUNS and CLUTCH FREE THROWS now', F.warned['BENCH RUNS']?.n === 1 && F.warned['CLUTCH FREE THROWS']?.n === 2 && !F.add['BENCH RUNS'] && !F.add['CLUTCH FT%'], { warned: Object.keys(F.warned), add: Object.keys(F.add) });
+  check('…saved, with the mark that it was done (the record is moved once)', st.v === S.FIX_BUILT_V && st.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 3 && !st.add['BLOWOUT MINUTES'] && st.add['ZONE DEFENSE'], { v: st.v, add: Object.keys(st.add) });
   const Lf = S.getLearn('nfl').fix;
   check('an old football record: "TARGET SHARE" ×2, "RUSH SHARE SPLIT" and "CATCH RATE" are TARGET & CARRY SHARE ×4; "ZONE COVERAGE TARGETS" stays an ask',
     Lf.warned['TARGET & CARRY SHARE']?.n === 4 && Lf.warned['TARGET & CARRY SHARE'].last === 'Kupp Over 5.5 rec' && JSON.stringify(Object.keys(Lf.add)) === '["ZONE COVERAGE TARGETS"]', { warned: Lf.warned, add: Object.keys(Lf.add) });
@@ -87,13 +100,13 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
 
   // ---- what the next readings, 📈 and the 🔧 report say now
   const lb = S.learnBlock('nba'), lbAdd = (lb.match(/Readings your misses asked for[^\n]*/) || [''])[0];
-  check('the next readings are told to weigh the built sections more, and asked only for what isn\'t built', /weigh these more: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3/.test(lb) && /MINUTES BY GAME SCRIPT ×3/.test(lb) && /TRANSITION DEFENSE — lowest scoring/.test(lbAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(lbAdd), lbAdd);
+  check('the next readings are told to weigh the built sections more, and asked only for what isn\'t built', /weigh these more: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3/.test(lb) && /MINUTES BY GAME SCRIPT ×3/.test(lb) && /ZONE DEFENSE — lowest scoring/.test(lbAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(lbAdd), lbAdd);
   const rh = txtOf(S.recordHtml()), rhAdd = (rh.match(/Readings to add or take deeper:[^(]*/) || [''])[0];
-  check('…📈\'s "What would have helped" shows them as readings that would have warned, and asks only for the rest', /Readings that would have warned — weighed more from now on: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3 · MINUTES BY GAME SCRIPT ×3/.test(rh) && /TRANSITION DEFENSE ×2/.test(rhAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(rhAdd), rhAdd);
+  check('…📈\'s "What would have helped" shows them as readings that would have warned, and asks only for the rest', /Readings that would have warned — weighed more from now on: [^\n]*THREE-POINT VARIANCE & FREE THROWS ×3 · MINUTES BY GAME SCRIPT ×3/.test(rh) && /ZONE DEFENSE ×2/.test(rhAdd) && !/THREE-POINT VARIANCE|BLOWOUT MINUTES/.test(rhAdd), rhAdd);
   const dr = S.diagReport();
   check('…and the 🔧 report stops asking for what is built (THREE-POINT VARIANCE, BLOWOUT MINUTES, TARGET SHARE in football) but still asks for the rest',
     !/add \/ take deeper: (THREE-POINT VARIANCE|TEAM THREE-POINT VARIANCE|BLOWOUT MINUTES) /.test(dr) && !/\[nfl\] add \/ take deeper: (TARGET SHARE|RUSH SHARE SPLIT|CATCH RATE) /.test(dr)
-    && /\[nba\] would have warned: THREE-POINT VARIANCE & FREE THROWS ×3/.test(dr) && /\[nfl\] would have warned: TARGET & CARRY SHARE ×4/.test(dr) && /\[nba\] add \/ take deeper: TRANSITION DEFENSE ×2/.test(dr) && /\[nfl\] add \/ take deeper: ZONE COVERAGE TARGETS ×1/.test(dr),
+    && /\[nba\] would have warned: THREE-POINT VARIANCE & FREE THROWS ×3/.test(dr) && /\[nfl\] would have warned: TARGET & CARRY SHARE ×4/.test(dr) && /\[nba\] add \/ take deeper: ZONE DEFENSE ×2/.test(dr) && /\[nfl\] add \/ take deeper: ZONE COVERAGE TARGETS ×1/.test(dr),
     (dr.match(/^\[n(ba|fl)\] .*$/gm) || []).map(x => x.slice(0, 70)));
 
   // ---- new asks, from a review
@@ -116,8 +129,8 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js')
     N.fix.add['THREE-POINT VARIANCE & FREE THROWS']?.what === 'by the opponent\'s three-point defence' && N.fix.warned['THREE-POINT VARIANCE & FREE THROWS']?.n === 1, { add: N.fix.add['THREE-POINT VARIANCE & FREE THROWS'], warned: N.fix.warned['THREE-POINT VARIANCE & FREE THROWS'] });
   { const moved = S.fixBuilt(N, 'nba');
     check('…the next load leaves those take-deeper asks where they are (fixBuilt moves nothing in a record marked with this version)', !moved.length && N.fix.add['MINUTES BY GAME SCRIPT']?.n === 2 && !!N.fix.add['THREE-POINT VARIANCE & FREE THROWS'], moved); }
-  nba({ add: 'TRANSITION DEFENSE: lowest scoring against top-10 defences' });
-  check('…an ask nothing covers stays an ask', N.fix.add['TRANSITION DEFENSE']?.n === 1 && N.fix.add['TRANSITION DEFENSE'].what === 'lowest scoring against top-10 defences', N.fix.add['TRANSITION DEFENSE']);
+  nba({ add: 'ZONE DEFENSE: lowest scoring against top-10 defences' });
+  check('…an ask nothing covers stays an ask', N.fix.add['ZONE DEFENSE']?.n === 1 && N.fix.add['ZONE DEFENSE'].what === 'lowest scoring against top-10 defences', N.fix.add['ZONE DEFENSE']);
   const So = {}, Ho = {};
   S.noteFix(So, { pick: 'p', add: "SHOT SUPPRESSION: shots allowed against the opponent's usual" }, { sport: 'soccer', names, sections: ['GAME'] });
   S.noteFix(Ho, { pick: 'p', add: "SHOT SUPPRESSION: shots allowed against the opponent's usual" }, { sport: 'nhl', names, sections: ['GAME'] });

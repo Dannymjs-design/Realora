@@ -319,8 +319,8 @@ const hoopsGame = (id, t, home, us, them, ago, hot) => {
   check(`fixCover: every one of the report's ${ASKS.length} asks is covered by its section now (a record marked under 1.27 too)`, !bad.length, bad);
   const wrong = [['nba', 'LEAD-PROTECTION RATE'], ['soccer', 'QUARTER RUNS'], ['nhl', 'OFFENSE FLOOR'], ['nba', 'SCORE-STATE HITS'], ['nba', 'TARGET LEADER VS TOP DEFENSE']].filter(([sp, a]) => S.fixCover(a, sp, 2)).map(x => x.join(' '));
   check('…and never in another sport (a soccer ask in basketball, a hoops one in soccer, a football one in basketball)', !wrong.length, wrong);
-  const old = ['TRANSITION DEFENSE', 'BENCH RUNS', 'ZONE COVERAGE TARGETS', 'MINUTES PROJECTION FOR RETURNING STARTERS'].filter(a => S.fixCover(a, 'nba', 2) || S.fixCover(a, 'nfl', 2));
-  check('…an ask nothing built covers stays an ask (the names are whole: "MINUTES PROJECTION FOR RETURNING STARTERS" is not "MINUTES PROJECTION")', !old.length, old);
+  const old = ['ZONE DEFENSE', 'BENCH LAPSES', 'ZONE COVERAGE TARGETS', 'MINUTES PROJECTION FOR TWO-WAY PLAYERS'].filter(a => S.fixCover(a, 'nba', 2) || S.fixCover(a, 'nfl', 2));
+  check('…an ask nothing built covers stays an ask (the names are whole: "MINUTES PROJECTION FOR TWO-WAY PLAYERS" is not "MINUTES PROJECTION"; 1.68.0 (j) built the asks this list held before: TRANSITION DEFENSE, BENCH RUNS, MINUTES PROJECTION FOR RETURNING STARTERS)', !old.length, old);
   check('…a record marked under 1.31 (3) still moves an alias (they are moved whenever they turn up) but never a section\'s own name again', S.fixCover('QUARTER RUNS', 'nba', 3) === 'RUNS & BIG QUARTERS' && S.fixCover('RUNS & BIG QUARTERS', 'nba', 3) === null && S.fixCover('RUNS & BIG QUARTERS', 'nba', 2) === 'RUNS & BIG QUARTERS' && S.FIX_BUILT_V >= 3);
   // fixBuilt on the report's own records: ncaam's IS IT SUSTAINABLE (a part only live briefings have, filed as "not in that briefing" before
   // 1.26.1) moves to "would have warned" under its own name; nhl's SCORE-STATE HITS to HITS, PACE & SCORE STATE
