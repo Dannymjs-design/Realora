@@ -6,6 +6,7 @@
 // 1.23: the live lines are numbers now — what a pick has, what it needs, the time left and a projection that runs between reads
 // ("2 so far, room for 1 more · 83:59.1 left · on track for 4.074"); what's expected still to come is the line's data-m (projection − have).
 // Run: npm i puppeteer, then node tests/chase.js   (ends with "N checks, 0 wrong" and "errors []")
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }').replace('}, 36000);', '}, 2500);').replace('Date.now() - lastLiveCheck < 69000', 'Date.now() - lastLiveCheck < 2000').replace('Date.now() - lastAutoRun < 180000', 'Date.now() - lastAutoRun < 2000').replace("attachShadow({ mode: 'closed' })", "attachShadow({ mode: 'open' })");
@@ -64,10 +65,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     .replace('STORE_J', JSON.stringify(store)).replace('HOT_J', JSON.stringify(hot)).replace('PRE_J', JSON.stringify(pre)));
   await p.evaluateOnNewDocument(script);
   // 1.23: a live line's projection as a number ("4.074", "ATA +1.234", "ATA −0.500") and its clock in seconds ("83:59.0")
-  const projOf = l => { const v = String(l.lp || '').replace(/^\S+ (?=[+−-])/, '').replace('−', '-'); return v ? +v : NaN; }, clockSecs = c => { const m = String(c || '').match(/^(\d+):(\d\d\.\d)$/); return m ? +m[1] * 60 + +m[2] : NaN; };
+  const projOf = l => { const v = String(l.lp || '').replace(/^\S+ (?=[+−-])/, '').replace('−', '-'); return v ? +v : NaN; }, clockSecs = c => { const m = String(c || '').match(/^(\d+):(\d\d(?:\.\d)?)$/); return m ? +m[1] * 60 + +m[2] : NaN; };
   // the clock and projection of the first live line matching `src`, frame by frame (the panel redraws at each read, so it's found again each frame)
-  const frames = (src, n = 45) => p.evaluate(async (src, n) => { const sr = document.getElementById('real-predictor')?.shadowRoot, re = new RegExp(src), out = [];
-    for (let i = 0; i < n; i++) { const el = sr && [...sr.querySelectorAll('.trk')].find(x => re.test(x.textContent)); const d = el?.querySelector('.lt')?.dataset || {}; out.push(el ? { lc: el.querySelector('.lc')?.textContent || '', lp: el.querySelector('.lp')?.textContent || '', s: +d.s, h: +d.h, m: +d.m, go: +(d.go || 0) } : null); await new Promise(r => requestAnimationFrame(r)); }
+  // (1.69.0 h1: the clock in Real's form — whole seconds — so the frames run for 3.2 s at least, for three of its readings)
+  const frames = (src, n = 45) => p.evaluate(async (src, n) => { const sr = document.getElementById('real-predictor')?.shadowRoot, re = new RegExp(src), out = [], t0 = performance.now();
+    for (let i = 0; i < n || performance.now() - t0 < 3200; i++) { const el = sr && [...sr.querySelectorAll('.trk')].find(x => re.test(x.textContent)); const d = el?.querySelector('.lt')?.dataset || {}; out.push(el ? { lc: el.querySelector('.lc')?.textContent || '', lp: el.querySelector('.lp')?.textContent || '', s: +d.s, h: +d.h, m: +d.m, go: +(d.go || 0) } : null); await new Promise(r => requestAnimationFrame(r)); }
     return out; }, src, n);
   const asked = () => p.evaluate(() => window.__asked);
   const waitAsked = async n => { const t0 = Date.now(); while ((await asked()).length < n && Date.now() - t0 < 60000) await sleep(300); await sleep(2500); };
@@ -93,7 +95,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let s = await ui(); const u35 = s.lines.find(x => /2 so far, room for 1 more/.test(x.txt)) || {};
   // 1.23: what's expected still to come is the line's data-m (= the projection minus what it has), no longer "(expected ~2.1 more)" in words
   check('2-0 after 6\': the tracker expects fewer goals from a side two up (under 2.3 more, where the pre-match rate alone says 2.4)', Number.isFinite(u35.m) && Math.round(u35.m * 10) / 10 < 2.3, `${u35.txt} · expected more ${u35.m}`);
-  check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d\.\d left · on track for \d+\.\d( · (ATA |LEC )?high [+−]?\d+\.\d · low [+−]?\d+\.\d · avg [+−]?\d+\.\d)? · likely 2–\d+$/.test(u35.txt || '') && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
+  check('2-0 after 6\': the line shows what it has, the minutes left of the game and a projection — no %', /^Live: 2 so far, room for 1 more · \d+:\d\d(?:\.\d)? left · on track for \d+\.\d( · (ATA |LEC )?high [+−]?\d+\.\d · low [+−]?\d+\.\d · avg [+−]?\d+\.\d)? · likely 2–\d+$/.test(u35.txt || '') && !/%/.test(u35.txt) && u35.k === 'count' && u35.h === 2 && Math.abs(u35.s - 84 * 60) <= 60 && clockSecs(u35.lc) <= u35.s && u35.s - clockSecs(u35.lc) < 60, `data-s ${u35.s} · clock ${u35.lc}`);
   check('2-0 after 6\': the projection is what it has plus what\'s expected still to come', Math.abs(projOf(u35) - (u35.h + u35.m)) < 0.051 && projOf(u35) <= u35.h + u35.m + 0.0505, `${u35.lp} vs ${u35.h} + ${u35.m}`);
   { // between Real's reads the clock runs down frame by frame and the projection slides down with it (never below what it has)
     const f = (await frames('2 so far, room for 1 more')).filter(Boolean), pairs = f.slice(1).map((b, i) => [f[i], b]).filter(([a, b]) => a.s === b.s); // (same read)
@@ -135,7 +137,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const more = s.lines.filter(x => x.k === 'count' && Number.isFinite(x.m)).map(x => Math.round(x.m * 10) / 10);
   check('1. no live line expects more than about 2.4 more goals in total', more.length > 0 && Math.max(...more) <= 2.45, more.join(' '));
   const open = s.lines.filter(x => !/→ (won|lost|push|void)/.test(x.txt));
-  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d\.\d left · on track for (ATA |LEC )?[+−]?\d+\.\d( · (ATA |LEC )?high [+−]?\d+\.\d · low [+−]?\d+\.\d · avg [+−]?\d+\.\d)? · likely ((ATA |LEC )?(0|[+−]\d+)( to (0|[+−]\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.051),
+  check('every open live line shows what it has, the minutes left and a projection that is what it has plus what\'s still to come — no %', open.length >= 4 && open.every(x => x.lt && /^Live: [^%]+ · \d+:\d\d(?:\.\d)? left · on track for (ATA |LEC )?[+−]?\d+\.\d( · (ATA |LEC )?high [+−]?\d+\.\d · low [+−]?\d+\.\d · avg [+−]?\d+\.\d)? · likely ((ATA |LEC )?(0|[+−]\d+)( to (0|[+−]\d+))?|\d+(–\d+)?)( · by the [^%]+ reading)?$/.test(x.txt) && Math.abs(x.s - 81 * 60) <= 60 && Math.abs(projOf(x) - (x.h + x.m)) < 0.051),
     open.map(x => `${x.txt} [h ${x.h} m ${x.m.toFixed(3)} s ${x.s}]`).join(' | ').slice(0, 900));
   check('nothing odd on the panel, no problem logged about the tracker', !/undefined|NaN|\[object Object\]/.test(s.body) && !Object.values((await p.evaluate(() => window.__store.diag))?.items || {}).some(it => /crashed/i.test(it.kind)));
   console.log(`${checks} checks, ${wrong} wrong`);

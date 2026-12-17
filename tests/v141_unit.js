@@ -15,6 +15,7 @@
 //      final that went past regulation, what overtime came to.
 // Everything else on the tab — before the game, in regulation — is drawn byte for byte as 1.40 drew it. Fixtures are made up but shaped
 // like Real's.
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const { load, check, done } = require('./_script');
 const { execSync } = require('child_process');
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -137,7 +138,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const lt = (bOp.match(/<td class="otc"[^>]*>4 › <span class="lt" data-s="(\d+)" data-h="4" data-m="([\d.]+)"[^>]*>/) || []);
   check('…NBA in overtime, 104-104 after 100-100 with 3:00 left: "● OT" 4 › 4 + the plain rate over 3 minutes (~7), running with the clock (data-s 180)', /● OT<\/th><th>Final<\/th>/.test(bOp) && lt[1] === '180' && near(+lt[2], 7.1, 1.5), bOp.slice(0, 800));
   check('…its Final is regulation + overtime: 104 › 104 + the same rest', (() => { const f = bOp.match(/104 › <span class="lt" data-s="180" data-h="104" data-m="([\d.]+)"/); return f && +f[1] === +lt[2]; })(), bOp.slice(-800));
-  check('…the legend\'s time left coloured by overtime\'s own length (3:00 of 5 — green), not by the game\'s 48 minutes (red)', /<span class="lc g-a">3:00\.0<\/span>/.test(legendOf(bO)), legendOf(bO));
+  check('…the legend\'s time left coloured by overtime\'s own length (3:00 of 5 — green), not by the game\'s 48 minutes (red)', /<span class="lc g-a">3:00<\/span>/.test(legendOf(bO)), legendOf(bO));
   const b2 = partsOf(show(S, nbaR, { period: 6, periodName: '2OT', timeRemainingMinutes: 1, timeRemainingSeconds: 0, awayTeamScore: 112, homeTeamScore: 110 }, Q(['OT', 5, 5], ['2OT', 7, 5])));
   check('…a 2nd overtime: one column for every overtime (IND 12, CLE 10 so far), its title naming the 2nd', /<th class="otc" title="every overtime \(now the 2nd\): now › on track for[^"]*">● OT<\/th>/.test(b2) && /^12 › /.test(nums(b2, 0)) && /^10 › /.test(nums(b2, 1)), b2.slice(0, 400));
   const bE = partsOf(show(S, nbaR, { period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 100 }, Q()));
@@ -149,7 +150,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const socR = mkRec('soccer', socN, { away: 1.3, home: 1.5 }, [{ period: 'H1', away: 0.6, home: 0.7 }, { period: 'H2', away: 0.7, home: 0.8 }]);
   const sOH = show(S, socR, { period: 3, periodName: '1st ET', timeRemainingMinutes: 97, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 }, L([['1st', 1, 0], ['2nd', 0, 1]])), sO = partsOf(sOH);
   check('…soccer\'s extra time, 1-1 at 97\' (1.40: no live tab at all): the halves as they came, "● ET" 0 › the plain rate over the 23 minutes left (~0.3 a side), the Final 1 › 1.3', /<th>H1<\/th><th>H2<\/th><th class="otc"[^>]*>● ET<\/th><th>Final<\/th>/.test(sO) && /^0 › 0\.3$/.test(nums(sO, 0)) && /RMA 1 0 0 › 0\.3 1 › 1\.3 BAR 0 1 0 › 0\.3 1 › 1\.3$/.test(txtOf(sO)) && /<b>1<\/b>/.test(sO), txtOf(sO));
-  check('…its legend: "1st ET · 23:00.0 left" (Real\'s clock isn\'t read in extra time — it stays put)', /1st ET · (<span[^>]*>)?23:00\.0(<\/span>)? left/.test(legendOf(sOH)), legendOf(sOH));
+  check('…its legend: "1st ET · 23:00.0 left" (Real\'s clock isn\'t read in extra time — it stays put)', /1st ET · (<span[^>]*>)?23:00(<\/span>)? left/.test(legendOf(sOH)), legendOf(sOH));
   const sP = partsOf(show(S, socR, { period: 5, periodName: 'Penalties', timeRemainingMinutes: 120, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 1 }, L([['1st', 1, 0], ['2nd', 0, 1], ['ET1', 0, 0], ['ET2', 0, 0]])));
   check('…penalties: "● ET/pens", nothing more to come in the score', /● ET\/pens<\/th>/.test(sP) && /^0 › 0\.0$/.test(nums(sP, 0)), txtOf(sP));
   check('…no NaN / undefined in any of them', [nO, nE, nS, nF, nN, bO, b2, bE, mX, sOH, sP].every(h => !odd(h)));
@@ -223,7 +224,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   // the legend's colour: overtime's own length, next too; the play-offs' own
   const lE = legendOf(show(S, nbaR, { period: 4, periodName: 'End 4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 100, homeTeamScore: 100 }, Q()));
   const lP = legendOf(show(S, nhlR, { period: 4, periodName: 'OT', seasonType: 'post', timeRemainingMinutes: 4, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
-  check('…the legend: 5:00 at a level "End 4th" is a whole overtime — green, as one second into it (never orange); 4:00 of a 20-minute play-off overtime orange (never green)', /class="g-a">5:00\.0/.test(lE) && /g-d">4:00\.0/.test(lP), `${lE} · ${lP}`);
+  check('…the legend: 5:00 at a level "End 4th" is a whole overtime — green, as one second into it (never orange); 4:00 of a 20-minute play-off overtime orange (never green)', /class="g-a">5:00/.test(lE) && /g-d">4:00/.test(lP), `${lE} · ${lP}`);
   // the NHL's shoot-out
   const sN = partsOf(show(S, nhlR, { period: 4, periodName: 'End OT', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
   const sL = partsOf(show(S, nhlR, { period: 5, periodName: 'SO', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
@@ -257,7 +258,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const tieH = show(S, mkRec('nfl', nfl, { away: 24, home: 21 }, [{ period: 'Q1', away: 6, home: 6 }, { period: 'Q2', away: 6, home: 6 }, { period: 'Q3', away: 6, home: 4 }, { period: 'Q4', away: 6, home: 5 }]), { period: 5, periodName: 'End OT', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 27, homeTeamScore: 27 }, L([['1st', 7, 7], ['2nd', 7, 7], ['3rd', 3, 3], ['4th', 7, 7], ['OT', 3, 3]]));
   check('…the NFL\'s tie: the Final has nothing more to come (27, never 27 › 30.7) and the legend no time left', !/27 › 30/.test(txtOf(partsOf(tieH))) && /KC 7 7 3 7 3 27\b/.test(txtOf(partsOf(tieH))) && !/left/.test(legendOf(tieH)), `${txtOf(partsOf(tieH))} · ${legendOf(tieH)}`);
   const lPn = legendOf(show(S, nhlR, { period: 3, periodName: 'End 3rd', seasonType: 'post', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1])));
-  check('…an NHL play-off game level at "End 3rd": a whole 20-minute overtime next — "20:00.0 left", green', /<span class="g-a">20:00\.0<\/span> left/.test(lPn), lPn);
+  check('…an NHL play-off game level at "End 3rd": a whole 20-minute overtime next — "20:00.0 left", green', /<span class="g-a">20:00<\/span> left/.test(lPn), lPn);
   const sE = partsOf(show(S, nhlR, { period: 5, periodName: 'End SO', seasonType: 'regular', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 4, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0])));
   check('…the shoot-out over before Real says final ("End SO", 4-3): "OT/SO", what overtime and the shoot-out came to (1 / 0)', /<th class="otc" title="what overtime and the shoot-out came to">OT\/SO<\/th>/.test(sE) && nums(sE, 0) === '1' && nums(sE, 1) === '0', txtOf(sE) + ' ' + sE.slice(0, 300));
 
@@ -269,7 +270,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   const tTeam = (() => { const i = tTie.indexOf('<th>Team numbers</th>'); return i < 0 ? '' : txtOf(tTie.slice(i, tTie.indexOf('</table>', i))); })();
   check('8. the NFL\'s regular-season tie: the team numbers have nothing more to come either (sacks 2 › 2.0, as at any settled end — never 2 › 2.5)', /sacks 2 › 2\.0 2 › 2\.0 4 › 4\.0/i.test(tTeam), tTeam);
   const lNp = legendOf(show(S, tR, { period: 4, periodName: 'End 4th', seasonType: 'post', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 24, homeTeamScore: 24 }, L([['1st', 7, 7], ['2nd', 7, 7], ['3rd', 3, 3], ['4th', 7, 7]])));
-  check('…an NFL play-off game level at "End 4th": the legend\'s time left is the overtime its numbers are projected over (10:00), green', /<span class="g-a">10:00\.0<\/span> left/.test(lNp), lNp);
+  check('…an NFL play-off game level at "End 4th": the legend\'s time left is the overtime its numbers are projected over (10:00), green', /<span class="g-a">10:00<\/span> left/.test(lNp), lNp);
 
   // ── 5. byte for byte as 1.40 elsewhere
   if (O) {

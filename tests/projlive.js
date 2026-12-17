@@ -6,6 +6,7 @@
 //    Real's clock while it runs and stop when it stops (a timeout);
 //  - the live check reads Real's box for the tab (no pick needs it here), the Team tab with nothing to follow doesn't; GET only;
 //  - a wide table keeps its sideways scroll when the panel is drawn again (a score pushed by Real).
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
@@ -86,7 +87,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   });
   const near = x => !!x && Math.abs(x.shown - x.want) <= 0.06; // (one decimal, and a frame between the two looks)
   const first = await grab();
-  check('the Projections tab, live: a legend "Live — now › on track for" with the time left, the team numbers and the players\' numbers as now › on track for', !!first && /Live — now › on track for · \d+:\d\d\.\d left/.test(first.legend || '') && /^4 › \d+\.\d$/.test(first.team || '') && /^\d+\.\d$/.test(first.player || '') && first.lines >= 10 && !first.bad, first);
+  check('the Projections tab, live: a legend "Live — now › on track for" with the time left, the team numbers and the players\' numbers as now › on track for', !!first && /Live — now › on track for · \d+:\d\d(?:\.\d)? left/.test(first.legend || '') && /^4 › \d+\.\d$/.test(first.team || '') && /^\d+\.\d$/.test(first.player || '') && first.lines >= 10 && !first.bad, first);
   check('…a percentage stays as the reading had it (FG% 52)', first.pctStatic);
   const statsReads = reads.filter(x => /\/stats$/.test(x.path)).length;
   check('the live check reads Real\'s box for the tab (no pick needs it here)', statsReads >= 1, reads.map(x => x.path).slice(-8));

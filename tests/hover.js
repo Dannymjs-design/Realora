@@ -7,6 +7,7 @@
 // runs with Real's; leaving hides it; the "likely …" words show the line as a whole; a click pins it on its line through a live re-draw,
 // a click elsewhere lets it go; a finger drags along it; no native titles doubling it; only GETs to Real.
 //   node tests/hover.js   (SHOT=<file.png> saves a screenshot of the card)
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const puppeteer = require('puppeteer');
 const fs = require('fs');
 const script = fs.readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8').replace('saver: true }', 'saver: false }')
@@ -85,7 +86,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.mouse.move(lo, g0.y, { steps: 4 }); await sleep(400);
   const c1 = await card(), m1 = await mark();
   check('moving onto the bar shows an alt line for the pick there ("Alt line Over N.5"), what it needs from now with the time left, the projection against it, the likely range against it, how it compares with the pick\'s own line — and the rest as before (now, the time left, the clock)',
-    !!c1 && c1.shown && /Alt line Over \d+\.5/.test(c1.txt) && /From now (needs \d+ more|already past it) · \d+:\d\d\.\d left/.test(c1.txt) && /On track for [\d.]+ — ([\d.]+ (past|short of) it|right on it)/.test(c1.txt) && /Likely .+ — .+ \(8 times in 10\)/.test(c1.txt) && /Your pick Over 10\.5 — this line is [\d.]+ lower: safer/.test(c1.txt) && /Now .+ left · clock (running|stopped) · /.test(c1.txt) && /not priced, not one of the reading's picks/.test(c1.txt), c1 && c1.txt);
+    !!c1 && c1.shown && /Alt line Over \d+\.5/.test(c1.txt) && /From now (needs \d+ more|already past it) · \d+:\d\d(?:\.\d)? left/.test(c1.txt) && /On track for [\d.]+ — ([\d.]+ (past|short of) it|right on it)/.test(c1.txt) && /Likely .+ — .+ \(8 times in 10\)/.test(c1.txt) && /Your pick Over 10\.5 — this line is [\d.]+ lower: safer/.test(c1.txt) && /Now .+ left · clock (running|stopped) · /.test(c1.txt) && /not priced, not one of the reading's picks/.test(c1.txt), c1 && c1.txt);
   check('…the alt line is a half-point line under the pointer, with a marker on the bar where that line sits', !!head(c1.txt) && /\.5$/.test(head(c1.txt)) && m1.n === 1 && Math.abs(m1.x - xAt(+head(c1.txt))) < 3, { alt: head(c1.txt), m1, at: head(c1.txt) && xAt(+head(c1.txt)) });
   check('…never a % (1.22), never undefined / NaN', !!c1 && !/%/.test(c1.txt) && !/undefined|NaN|null|\[object/.test(c1.txt), c1 && c1.txt);
   check('…placed beside the bar, inside the window, centred near the marker', !!c1 && c1.top > 0 && c1.left >= 0 && c1.left + c1.w <= 1400 && Math.abs(c1.top - g0.cy) < 260 && Math.abs(c1.left + c1.w / 2 - m1.x) < c1.w, c1 && { top: c1.top, left: c1.left, w: c1.w, gauge: g0 });
@@ -102,7 +103,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('on the pick\'s own tick it reads the pick\'s own line', !!c3 && /Your pick's line Over 10\.5/.test(c3.txt) && !/Your pick Over/.test(c3.txt), c3 && c3.txt.slice(0, 200));
   await p.mouse.move(lo, g0.y, { steps: 3 }); await sleep(300);
   const c4a = await card(); await sleep(1600); const c4b = await card();
-  const clk = t => (t.match(/(\d+:\d\d\.\d) left/) || [])[1];
+  const clk = t => (t.match(/(\d+:\d\d(?:\.\d)?) left/) || [])[1];
   check('…it runs with the clock as the line does (the time left moves while the pointer rests)', !!c4b && c4b.shown && !!clk(c4a.txt) && !!clk(c4b.txt) && clk(c4a.txt) !== clk(c4b.txt), [clk(c4a.txt), clk(c4b && c4b.txt)]);
   await p.mouse.move(lo, g0.y + 140, { steps: 3 }); await sleep(300);
   check('moving the pointer away hides the card and the marker', (await card())?.shown === false && (await mark()).n === 0, [(await card())?.shown, await mark()]);

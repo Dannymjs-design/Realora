@@ -5,6 +5,7 @@
 // the tab is exactly as it was. Also: the reading's own yes/no chances coloured by how sure they are ("No 94%"), the live check reading
 // the box for the Projections tab, team_stats rows stamped with the box at an in-game reading's moment. The fixture is made up but shaped
 // like Real's (an NBA game, IND @ CLE).
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const { load, check, done } = require('./_script');
 const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_n135.js)
 const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
@@ -61,8 +62,8 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
 
   // ── live: Q3 6:00 left, IND 80-78 (a pre-game reading)
   const live = show(F.game);
-  const legend = '<div class="dim small msg">Live — now › on track for · <span class="lt" data-s="1080" data-h="0" data-m="0" data-t="1"><span class="lc">18:00.0</span> left</span></div>';
-  check('live: one legend on top — "Live — now › on track for", with the game\'s time left running with Real\'s clock (18:00.0)', live.split(legend).length === 2 && live.indexOf(legend) < live.indexOf('<th>Score by part'), (live.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+  const legend = '<div class="dim small msg">Live — now › on track for · <span class="lt" data-s="1080" data-h="0" data-m="0" data-t="1"><span class="lc">18:00</span> left</span></div>';
+  check('live: one legend on top — "Live — now › on track for", with the game\'s time left running with Real\'s clock (18:00)', live.split(legend).length === 2 && live.indexOf(legend) < live.indexOf('<th>Score by part'), (live.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
   const parts = partsOf(live);
   check('the part being played is marked (● Q3); the parts played and to come are not', /<th>Q1<\/th><th>Q2<\/th><th>● Q3<\/th><th>Q4<\/th><th>Final<\/th>/.test(parts), (parts.match(/<thead>[^]*?<\/thead>/) || [''])[0]);
   check('…a part played shows what it came to, in bold, the reading\'s number in its title (Q1 IND 25, CLE 30)', parts.includes('<td title="the reading: 27"><b>25</b></td>') && parts.includes('<td title="the reading: 28"><b>30</b></td>') && parts.includes('<td title="the reading: 28"><b>24</b></td>'));
@@ -103,7 +104,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
   { const g = { ...F.game, period: 2, periodName: 'Half', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 55, homeTeamScore: 54 };
     const h = show(g, { livePeriods: [F.periods[0], F.periods[1], { label: '3rd', awayTeamScore: null, homeTeamScore: null }, { label: '4th', awayTeamScore: null, homeTeamScore: null }] });
     const p = partsOf(h);
-    check('at a break the legend says so and its clock doesn\'t run ("Half · 24:00.0 left")', h.includes('<div class="dim small msg">Live — now › on track for · Half · 24:00.0 left</div>'), (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
+    check('at a break the legend says so and its clock doesn\'t run ("Half · 24:00 left")', h.includes('<div class="dim small msg">Live — now › on track for · Half · 24:00 left</div>'), (h.match(/<div class="dim small msg">Live[^]*?<\/div>/) || [''])[0]);
     check('…the part after it hasn\'t started: no ● and the reading\'s number (Q3 27), the halves played in bold', !/●/.test(p) && /<td title="the reading: 28"><b>30<\/b><\/td><td>27<\/td><td>28<\/td>/.test(p) && p.includes('55 › <span class="lt" data-s="1440" data-h="55" data-m="55"'), p.slice(0, 600)); }
 
   // overtime: every part of regulation played; what's left at the plain overtime rate, as the picks have it
@@ -112,7 +113,7 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     const p = partsOf(h), ms = [...p.matchAll(/data-s="180" data-h="105" data-m="([\d.]+)"/g)].map(m => +m[1]);
     check('in overtime every part of regulation shows what it came to (Q4 25 / 27), none marked as being played (1.41: overtime\'s own column is — ● OT)', (p.match(/●/g) || []).length === 1 && /● OT<\/th><th>Final<\/th>/.test(p) && p.includes('<td title="the reading: 28"><b>25</b></td>') && p.includes('<td title="the reading: 28"><b>27</b></td>'));
     check('…the final: 105 › more at the plain overtime rate (the same for both sides, a few points — the reading\'s 110 isn\'t chased)', ms.length === 2 && ms[0] === ms[1] && ms[0] > 2 && ms[0] < 15, ms);
-    check('…the legend runs the overtime\'s own clock (3:00.0)', /Live — now › on track for · <span class="lt" data-s="180"[^>]*><span class="lc">3:00\.0<\/span> left/.test(h) && !odd(h) && attrsFinite(h)); }
+    check('…the legend runs the overtime\'s own clock (3:00)', /Live — now › on track for · <span class="lt" data-s="180"[^>]*><span class="lc">3:00<\/span> left/.test(h) && !odd(h) && attrsFinite(h)); }
 
   // a bare 0:00 (a free throw at the buzzer may still come): no live line for those seconds — the tab as before
   { const g = { ...F.game, period: 4, periodName: '4th', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 105, homeTeamScore: 103 };
@@ -208,12 +209,12 @@ const openedOf = h => (h.match(/<tr class="plx">[^]*?<\/td><\/tr>/) || [''])[0];
     try {
       Date.now = () => t0 + 10000; T.startTick(); T.tickLive();
       const first = writes.splice(0);
-      check('tickLive: a line keeps the decimals of its data-d (1, 3), one without — a pick\'s, since 1.63.5 — 1, the legend its clock', JSON.stringify(first) === JSON.stringify([['1', '27.0'], ['3', '27.000'], [null, '27.0'], ['c', '18:00.0']]), first);
+      check('tickLive: a line keeps the decimals of its data-d (1, 3), one without — a pick\'s, since 1.63.5 — 1, the legend its clock', JSON.stringify(first) === JSON.stringify([['1', '27.0'], ['3', '27.000'], [null, '27.0'], ['c', '18:00']]), first);
       T.tickLive();
       check('…drawn again with nothing changed: nothing is written', writes.length === 0, writes.splice(0));
       for (let t = 10050; t <= 13000; t += 50) { Date.now = () => t0 + t; T.tickLive(); } // (a frame every 50 ms for 3 s)
       const last = k => (writes.filter(w => w[0] === k).pop() || [])[1];
-      check('…3 s later, Real\'s clock running: the projections move with it (≈ 26.975 — 18 + 9 × 1077/1080), the clock ≈ 17:57 — the 1-decimal ones still read 27.0, so they were never written again', Math.abs(+last('3') - 26.975) < 0.003 && /^17:5[67]\.\d$/.test(last('c')) && last('1') === undefined && last(null) === undefined, [last('3'), last('c'), last('1'), last(null)]);
+      check('…3 s later, Real\'s clock running: the projections move with it (≈ 26.975 — 18 + 9 × 1077/1080), the clock ≈ 17:57 — the 1-decimal ones still read 27.0, so they were never written again', Math.abs(+last('3') - 26.975) < 0.003 && /^17:5[67]$/.test(last('c')) && last('1') === undefined && last(null) === undefined, [last('3'), last('c'), last('1'), last(null)]);
       check('tickAt: the time left runs down and the projection with it, never past the end', JSON.stringify(T.tickAt(1080, 18, 9, 3)) === JSON.stringify({ left: 1077, proj: 18 + 9 * 1077 / 1080 }) && T.tickAt(360, 25, 13.5, 400).proj === 25);
     } finally { Date.now = realNow; } }
 
