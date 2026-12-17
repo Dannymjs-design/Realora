@@ -21,7 +21,8 @@ const row = (team, first, last, pts, reb, three, named = true) => ({ id: ++pid *
   player: { id: pid, sport: 'ncaam', teamId: team, ...(named ? { firstName: first, lastName: last } : {}), displayName: `${first[0]}. ${last}` },
   statValues: [{ type: 8, value: 25, label: 'min' }, { type: 1, value: pts, label: 'pts' }, { type: 3, value: reb, label: 'reb' }, { type: 9, value: `${three}/${three + 3}`, label: '3fg' }] });
 const ROSTER = [[AW, 'Darnell', 'Quick', 18, 4, 3], [AW, 'Tobias', 'Wren', 9, 8, 0], [AW, 'Kellan', 'Moss', 14, 2, 2], [AW, 'Royce', 'Fenn', 6, 5, 1], [AW, 'Amari', 'Locke', 11, 3, 1],
-  [HM, 'Silas', 'Ardent', 22, 6, 4], [HM, 'Jalen', 'Brook', 12, 10, 0], [HM, 'Odell', 'Crane', 8, 3, 2], [HM, 'Mateo', 'Dunmore', 15, 4, 3], [HM, 'Ezra', 'Holt', 10, 7, 0]];
+  [HM, 'Silas', 'Ardent', 22, 6, 4], [HM, 'Jalen', 'Brook', 12, 10, 0], [HM, 'Odell', 'Crane', 8, 3, 2], [HM, 'Mateo', 'Dunmore', 15, 4, 3], [HM, 'Ezra', 'Holt', 10, 7, 0],
+  [HM, 'Nico', 'Pell', 4, 2, 0]]; // ((r), R3: a box is whole with five rows a side in basketball — the home side keeps five without Ardent)
 const box = (named, keep = () => true) => ({ playerBoxScores: ROSTER.filter(keep).map(r => row(r[0], r[1], r[2], r[3], r[4], r[5], named)), gameBoxScore: { periods: [{ sequence: 1, label: '1st', awayTeamScore: 33, homeTeamScore: 40 }, { sequence: 2, label: '2nd', awayTeamScore: 37, homeTeamScore: 41 }], teamBoxScores: [] } });
 const names = { a: ['AAA', 'Alphas'], h: ['BBB', 'Bravos'] };
 const PR = (player, market, line, pick) => ({ player, market, line, pick, confidence: 75, reason: 'r', against: 'a' });
@@ -44,7 +45,7 @@ check('…as a named row is found: the last name decides ("Jalen Brooks" is not 
 const thin = settle(box(true, r => r[0] === HM && r[2] !== 'Ardent'));
 check('2. a thin box (one side\'s rows only) without a player leaves his prop open — never "void" from a box that can\'t show both sides', !/void/.test(String(thin.P2)) && !/void/.test(String(thin.P1)), thin);
 const whole = settle(box(true, r => r[2] !== 'Ardent'));
-check('3. a box that lists both sides (4+ rows with a stat line a side) without him: void, marked as absent (ab)', whole.P2 === 'void*' && whole.P1 === 'won' && whole.P3 === 'won', whole);
+check('3. a box that lists both sides (5+ rows with a stat line a side in basketball) without him: void, marked as absent (ab)', whole.P2 === 'void*' && whole.P1 === 'won' && whole.P3 === 'won', whole);
 check('…a row with didNotPlay is still void (did not play), not marked absent', (() => { const st = box(true); st.playerBoxScores.find(b => b.player.lastName === 'Ardent').didNotPlay = true; return settle(st).P2 === 'void'; })());
 
 // ── the note ──

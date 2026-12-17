@@ -102,7 +102,9 @@ const ltOf = html => { const m = n135(html).match(/<span class="lt" data-s="([^"
     player_props: [P('Jamal Lewless', 'Points (live line)', '9.5', 'over', 12, 76), P('F. Sylla', 'Points (live line)', '8.5', 'under', 7, 70), P('Kai Nobody', 'Points', '4.5', 'under', 3, 72)] };
   const half = { at: 1000, sport: 'ncaam', names, label: 'USI @ WGA', frac: 0.5, fracRaw: 0.5, atHalf: true, halfScore: [22, 39], live: { away: 22, home: 39, period: 'Half' }, pred };
   const pl = (teamId, first, last, stats) => ({ teamId, playerId: first + last, player: { firstName: first, lastName: last }, statValues: sv(stats) });
-  S.cur.liveBox = [pl(1, 'F.', 'Sylla', { min: 31, pts: 10 }), pl(2, 'Jamal', 'Lewless', { min: 34, pts: 14 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 })];
+  S.cur.liveBox = [pl(1, 'F.', 'Sylla', { min: 31, pts: 10 }), pl(2, 'Jamal', 'Lewless', { min: 34, pts: 14 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 }),
+    // (1.69.0 (r), R3: a final box voids a player by his absence only when it lists five a side in basketball — the fixture's 1 + 3 rows were no whole box)
+    pl(1, 'E', 'F', { min: 20, pts: 4 }), pl(1, 'G', 'H', { min: 20, pts: 4 }), pl(1, 'I', 'J', { min: 20, pts: 4 }), pl(1, 'K', 'L', { min: 20, pts: 4 }), pl(2, 'M', 'N', { min: 10, pts: 2 }), pl(2, 'O', 'Q', { min: 10, pts: 2 })];
   S.cur.liveTeamBox = [{ teamId: 1, statValues: sv({ reb: 31, to: 10 }) }, { teamId: 2, statValues: sv({ reb: 47, to: 9 }) }];
   S.cur.livePeriods = [{ label: '1st', awayTeamScore: 22, homeTeamScore: 39 }, { label: '2nd', awayTeamScore: 46, homeTeamScore: 45 }];
   const res = (g, list = pred.team_picks, isProp = false) => list.map(t => { const st = S.trackPick(t, isProp, half, g, S.cur.liveBox); return st ? st.done || `${Math.round(st.p * 100)}%` : 'null'; });

@@ -6,6 +6,9 @@
 //      read only as the pick's last word ("TOT (-1.5)", "TOT −1.5", "-1.5 TOT" priced at no line) and a side's own count ("5 or more",
 //      "5+", "more than 4.5") priced as a duel; "Total Field Goal Yards" / "Shortest Field Goal" counted as field goals made, with "Total
 //      Field Goals Made"'s bet key; PENALTY WON RATE from the oldest 20 on file; a player named Pat read as a PAT.
+//   R3 ((g), (a)): a final box of 1 + 3 named rows was "whole", so every player it left out was void before the review graded him; H+R+E
+//      read only with hits first ("Runs, Hits & Errors" was the runs total); set betting settled from Claude's team alone ("2-1" may be
+//      written away-first); H+R+E's runs from a box column before the game's score.
 //   R4 (h1 × h2, k1, k2, j): the line switch's count at "End 4th" by playedOut while the tab counts by lbFinNow; the head's chance now with
 //      the Live board off (the Winner tile then says the reading's call); "WIS -30.5" in Top picks and the pre-game Spread tile beside the
 //      card's "WIS −30.5"; your bar raised made the held line "fall".
@@ -126,6 +129,51 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
     const ln = (L.join('\n').match(/\nATA in its[^\n]*/) || [''])[0];
     return [/given a penalty in 5 \(25%\)/.test(ln), ln.trim()];
   });
+}
+
+// ── R3: a whole box, H+R+E in any order, set betting by a named player, H+R+E's runs ──
+{
+  const S = load(['settleOf', 'trackPick', 'cur', 'countsOf', 'tnDecided'], { settings: { minConf: 60 } });
+  const AW = 101, HM = 202;
+  const game = { id: 9001, sport: 'ncaam', status: 'final', isClosed: true, period: 2, awayTeamId: AW, homeTeamId: HM, awayTeamScore: 70, homeTeamScore: 81, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeam: { id: AW, key: 'AAA', name: 'Alphas' }, homeTeam: { id: HM, key: 'BBB', name: 'Bravos' } };
+  let pid = 500;
+  const row = (team, first, last, pts) => ({ id: ++pid * 7, sport: 'ncaam', playerId: pid, teamId: team, minutes: 25, seconds: 0, didNotPlay: false, player: { id: pid, teamId: team, firstName: first, lastName: last, displayName: `${first[0]}. ${last}` }, statValues: [{ label: 'min', value: 25 }, { label: 'pts', value: pts }] });
+  const names = { a: ['AAA', 'Alphas'], h: ['BBB', 'Bravos'] };
+  const PR = (player, market, line, pick) => ({ player, market, line, pick, confidence: 75, reason: 'r' });
+  const saved = { sport: 'ncaam', gameId: game.id, names, label: 'AAA @ BBB', frac: 1, fracRaw: 1, at: Date.now() - 4 * 3600e3,
+    pred: { player_props: [PR('Kellan Moss', 'Points', '13.5', 'over'), PR('Amari Locke', 'Points', '9.5', 'under'), PR('Silas Ardent', 'Points', '19.5', 'over')], team_picks: [], projected_points: { away: 72, home: 80 }, winner: { team: 'BBB', win_probability: 70 } } };
+  const st = rows => ({ playerBoxScores: rows, gameBoxScore: { periods: [], teamBoxScores: [] } });
+  const marks = r => (r?.picks || []).filter(x => /^P/.test(x.ref)).map(x => `${x.ref} ${x.done}${x.ab ? '*' : ''}`);
+  T('R3.1 a final box of 1 + 3 named rows is no whole box: the players it leaves out stay open for the review, never void', () => {
+    const r = S.settleOf(saved, 'ncaam', game, st([row(AW, 'Darnell', 'Quick', 18), row(HM, 'Silas', 'Ardent', 22), row(HM, 'Jalen', 'Brook', 12), row(HM, 'Odell', 'Crane', 8)]), true), m = marks(r);
+    return [!m.some(x => /void/.test(x)) && m.includes('P3 won'), m];
+  });
+  T('R3.1 (guard) five named rows a side: a player it leaves out is void, marked absent', () => {
+    const rows = [['Darnell', 'Quick'], ['Tobias', 'Wren'], ['Royce', 'Fenn'], ['Nico', 'Pell'], ['Ari', 'Vance']].map(([f, l]) => row(AW, f, l, 6)).concat([['Silas', 'Ardent'], ['Jalen', 'Brook'], ['Odell', 'Crane'], ['Mateo', 'Dunmore'], ['Ezra', 'Holt']].map(([f, l]) => row(HM, f, l, 22)));
+    const m = marks(S.settleOf(saved, 'ncaam', game, st(rows), true));
+    return [m.includes('P1 void*') && m.includes('P2 void*') && m.includes('P3 won'), m];
+  });
+  const bnm = { a: ['NYY', 'New York', 'Yankees'], h: ['BOS', 'Boston', 'Red Sox'] };
+  const bG = { id: 1, sport: 'mlb', status: 'final', isClosed: true, awayTeamId: 1, homeTeamId: 2, period: 9, awayTeamScore: 3, homeTeamScore: 2, endTime: new Date().toISOString() };
+  const btb = (r1, r2) => [{ teamId: 1, statValues: [{ label: 'h/ab', value: '9/30' }, { label: 'k', value: '5' }, ...(r1 != null ? [{ label: 'r', value: String(r1) }] : [])], hits: 9, errors: 1 }, { teamId: 2, statValues: [{ label: 'h/ab', value: '7/30' }, { label: 'k', value: '6' }, ...(r2 != null ? [{ label: 'r', value: String(r2) }] : [])], hits: 7, errors: 0 }];
+  const bper = [1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => ({ label: String(i), sequence: i, awayTeamScore: i === 2 ? 3 : 0, homeTeamScore: i === 5 ? 2 : 0 })).concat([{ label: 'H', awayTeamScore: 9, homeTeamScore: 7 }, { label: 'E', awayTeamScore: 1, homeTeamScore: 0 }]);
+  const brec = { sport: 'mlb', pred: { projected_points: { away: 4.6, home: 4.2 }, winner: { team: 'NYY', win_probability: 54 }, team_picks: [], player_props: [], period_points: [], team_stats: [], market_reads: [] }, frac: 1, fracRaw: 1, names: bnm, live: null, label: 'NYY @ BOS' };
+  const btr = (m, tb) => { Object.assign(S.cur, { sport: 'mlb', game: bG, liveTeamBox: tb, livePeriods: bper, liveBox: null, preds: {} }); return S.trackPick({ market: m, pick: 'Over 20.5', confidence: 70, team: 'game' }, false, brec, bG, null); };
+  T('R3.2 hits + runs + errors in any order ("Runs, Hits & Errors", "Total Runs + Hits + Errors", "R/H/E"): 22 at the final, won', () => {
+    const v = ['Runs, Hits & Errors', 'Total Runs + Hits + Errors', 'R/H/E'].map(m => btr(m, btb()));
+    return [v.every(r => r && r.done === 'won' && /22/.test(r.txt)), v.map(r => r && `${r.done} ${r.txt}`)];
+  });
+  T('R3.2 (guard) "Hits + Runs" alone is no H+R+E, and "Total Hits + Runs + Errors" still is', () => [JSON.stringify(S.countsOf({ market: 'Hits + Runs', counts: 'other' }, 'mlb')) !== '[["h+r+e"]]' && JSON.stringify(S.countsOf({ market: 'Total Hits + Runs + Errors', counts: 'other' }, 'mlb')) === '[["h+r+e"]]', S.countsOf({ market: 'Hits + Runs', counts: 'other' }, 'mlb')]);
+  T('R3.4 a side\'s H+R+E counts the game\'s score for its runs, never a box column that disagrees with it (runs allowed)', () => {
+    Object.assign(S.cur, { sport: 'mlb', game: bG, liveTeamBox: btb(2, 3), livePeriods: bper, liveBox: null, preds: {} });
+    const r = S.trackPick({ market: 'NYY Hits + Runs + Errors', pick: 'Over 12.5', confidence: 70, team: 'NYY' }, false, brec, bG, null);
+    return [r && r.done === 'won' && /13/.test(r.txt), r && `${r.done} ${r.txt}`];
+  });
+  const NM = { a: ['J. Away', 'Joe Away'], h: ['C. Home', 'Carl Home'] };
+  const fin = { id: 1, sport: 'tennis', status: 'final', isClosed: true, period: 3, awayTeamId: 1, homeTeamId: 2, awayTeamScore: 1, homeTeamScore: 2,
+    additionalInfo: { bestOf: 3, awayScoreInfo: { setScores: [[6, 4], [4, 6], [3, 6]].map(q => ({ games: q[0], isWinner: q[0] > q[1], tiebreak: null })) }, homeScoreInfo: { setScores: [[6, 4], [4, 6], [3, 6]].map(q => ({ games: q[1], isWinner: q[1] > q[0], tiebreak: null })) } } };
+  T('R3.3 set betting with no player in the pick or the market ("Correct Score" · "1-2", team C. Home) is left to the review', () => { const a = S.tnDecided({ market: 'Correct Score', team: 'C. Home' }, '1-2', fin, NM), b = S.tnDecided({ market: 'Correct Score', team: 'C. Home' }, '2-1', fin, NM); return [a == null && b == null, [a, b]]; });
+  T('R3.3 (guard) "Carl Home 2-1" is settled: won', () => { const v = S.tnDecided({ market: 'Set Betting' }, 'Carl Home 2-1', fin, NM); return [v === 'won', v]; });
 }
 
 // ── R4.1: the line switch's count at "End 4th" with a winner, as the tab counts ──
