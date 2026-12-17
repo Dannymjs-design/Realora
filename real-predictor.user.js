@@ -2311,8 +2311,80 @@
       const parts = [a, b].map((x, k) => { if (!ok(x)) return null; const y = k ? a : b, r = rate(x, y), t = td(x, y);
         return `${tk(x.tid)} ~${f2(r)} a minute${ok(y) ? '' : ` (the other's absorbing unknown: his own rate)`}${T != null ? ` → ~${Math.round(r * T)} significant strikes in ~${T.toFixed(1)} expected minutes` : ''} (~${Math.round(r * full)} if it goes the ${full} minutes)${t != null ? ` · takedowns ~${((t * (T != null ? T : full)) / 15).toFixed(1)}${T != null ? ` (~${((t * full) / 15).toFixed(1)} over ${full})` : ''}` : ''}`; }).filter(Boolean);
       lines.push(`→ tonight (each fighter's landing rate met with the other's absorbing; takedown tries met with the other's defence): ${parts.join(' · ')}${T == null ? ` — no distance line, so the full ${full} minutes only` : ''}`);
+      // 1.69.0 (g): by how the fight ends, a round begun and each line as the minutes it needs (the distance line's finish chance a round)
+      try { if (dist && dist.h > 0) lines.push(...ufcStrikesEnd(...[a, b].map((x, k) => (ok(x) ? { tid: x.tid, r: rate(x, k ? a : b), t: td(x, k ? a : b) } : null)), dist.h, R, tk)); } catch (e) { note('A reading section crashed', `STRIKES & TAKEDOWNS PER MINUTE (by how it ends): ${errLine(e)}`); }
     }
     return lines.some(t => !/no UFC numbers on Real$/.test(t)) ? lines.join('\n') : null;
+  }
+  /* ---------- 1.69.0 (g) — UFC: the v1.68.0 report's "would have warned: STRIKES & TAKEDOWNS PER MINUTE ×4 (e.g. MO Significant Strikes
+     under 29.5) · GAME FLOW ×1 (e.g. Daniyalbekov wins 30-27 (No))" (the user, Dec 17 2026: "I want improved sections across all sports
+     it's not covering all the markets"). STRIKES & TAKEDOWNS PER MINUTE said a fighter's strikes over the expected time and the full time
+     only; a strikes line is mostly a question of how long the fight lasts, so it now says them by how the fight ends (a finish in each round,
+     the distance — at the distance line's own finish chance a round, a constant hazard), a round begun, and each line as the minutes it needs
+     (ufcStrikesEnd). GAME FLOW's distance line said nothing of the cards: each fighter's decisions on file with their cards, and tonight's
+     decision scores (ufcCards). From what collect() already holds (each fighter's fights and page); no request, no Claude call, never a price. */
+  /** A fight that lasts at least t minutes (of 5R), at a finish chance h a round taken as a constant hazard: S(t) = (1 − h)^(t / 5); the full
+   *  time only by going the distance. */
+  const ufSurv = (t, h, R) => (t <= 0 ? 1 : t > 5 * R ? 0 : Math.pow(1 - h, t / 5));
+  /** The minutes a round lasts on average once it begins, at that hazard (the same for every round: a constant hazard has no memory). */
+  const ufRoundMins = h => { const lam = -Math.log(Math.max(1e-6, 1 - h)) / 5; return lam > 1e-9 ? (1 - Math.exp(-5 * lam)) / lam : 5; };
+  /** The mean minute a fight ends at when it is finished in round k (at the hazard), from the round's start. */
+  const ufFinMin = (k, h) => { const lam = -Math.log(Math.max(1e-6, 1 - h)) / 5; if (lam < 1e-9) return 5 * (k - 1) + 2.5; const q = 1 - Math.exp(-5 * lam); return 5 * (k - 1) + (1 / lam - (5 * Math.exp(-5 * lam)) / q); };
+  /** STRIKES & TAKEDOWNS PER MINUTE's lines by how the fight ends — each fighter's tonight rate r (strikes) and t (takedowns a 15) as
+   *  ufcStrikes worked them out, the distance line's h and R: a finish in round k (its chance, the mean minute it comes at, each one's strikes
+   *  then), the distance; a round begun (its mean minutes, each one's strikes in it, the chance each round begins); and each fighter's strikes
+   *  lines as the minutes they need at his rate, against how often the fight lasts that long. → [lines]. */
+  function ufcStrikesEnd(A, B, h, R, tk) {
+    const P0 = v => `${Math.round(100 * v)}%`, out = [], f1 = v => v.toFixed(1);
+    if (!(h > 0 && h < 1) || !(R >= 1)) return out;
+    const ends = []; for (let k = 1; k <= R; k++) ends.push({ k, p: Math.pow(1 - h, k - 1) * h, m: ufFinMin(k, h) }); ends.push({ k: 0, p: Math.pow(1 - h, R), m: 5 * R });
+    const who = [A, B].filter(x => x && x.r > 0);
+    if (!who.length) return out;
+    const cnt = (x, m) => `${tk(x.tid)} ~${Math.round(x.r * m)}${x.t != null && (x.t * 5 * R) / 15 >= 0.1 ? ` (${((x.t * m) / 15).toFixed(1)} takedowns)` : ''}`;
+    out.push(`→ by how it ends (a finish ~${P0(h)} a round, as the distance line has it): ${ends.map(e => `${e.k ? `finished in round ${e.k}` : 'the distance'} ${P0(e.p)}, ~${f1(e.m)} min: ${who.map(x => cnt(x, e.m)).join(', ')}`).join(' · ')}`);
+    const rm = ufRoundMins(h);
+    out.push(`→ by round: a round begun lasts ~${f1(rm)} min on average — ${who.map(x => `${tk(x.tid)} ~${Math.round(x.r * rm)} significant strikes in it`).join(', ')} (${x5(5, who)}) · each round begins: ${Array.from({ length: R }, (_, k) => `R${k + 1} ${P0(Math.pow(1 - h, k))}`).join(', ')}`);
+    for (const x of who) {
+      const full = x.r * 5 * R, step = Math.max(5, Math.ceil(full / 6 / 5) * 5), lines = [];
+      for (let L = step - 0.5; L < full && lines.length < 6; L += step) { const need = (L + 0.5) / x.r; lines.push(`over ${L} needs ~${f1(need)} min — the fight lasts that long ${P0(ufSurv(need, h, R))}`); }
+      if (lines.length) out.push(`→ ${tk(x.tid)}'s significant strikes at ~${x.r.toFixed(2)} a minute: ${lines.join('; ')} (at his rate tonight — his own pace varies fight to fight, so a line near his mean is closer than this says)`);
+    }
+    return out;
+  }
+  /** "a full 5-minute round: A ~n, B ~m" — the round's strikes when it runs its whole time. */
+  const x5 = (m, who) => `a full ${m}-minute round: ${who.map(x => `~${Math.round(x.r * m)}`).join(' / ')}`;
+  /** The judges' cards of one past fight from Real's context ("Prelims · R3\n30-27, 30-27, 29-28": the winner's score first) → [[w, l], …] or null. */
+  const ufCardsOf = x => ufCardsIn(String(x?.context || '').split('\n').slice(1).join(' '));
+  /** Three judges' cards in a text, each [the winner's score, the loser's] — turned round when most cards read the other way (whose score
+   *  Real writes first is taken from the majority, so a split decision's dissenting card keeps its own way) → [[w, l] ×3] or null. */
+  const ufCardsIn = text => { const c = (String(text || '').match(/\b\d{2}\s?[-–]\s?\d{2}\b/g) || []).map(s => s.split(/\s?[-–]\s?/).map(Number)).filter(([a, b]) => a >= 25 && a <= 50 && b >= 25 && b <= 50).slice(0, 3);
+    if (c.length < 3) return null; return c.filter(([a, b]) => a < b).length >= 2 ? c.map(([a, b]) => [b, a]) : c; };
+  /** GAME FLOW's decision lines (UFC): each fighter's decisions on file — won and lost, Real's word for each (UD / SD / MD), the cards, the
+   *  clean sweeps (every card by the most a fight's rounds allow: 30-27, 50-45) — and tonight: the distance line's chance it goes the
+   *  distance, a decision to each (each one's decision record met, log5, pulled to even by 2), and each one winning by the sweep score on
+   *  all three cards and on at least one (the decisions on file of both, pulled toward a third by 3). Text or null. */
+  function ufcCards(d, game, tk, dist) {
+    const P0 = v => `${Math.round(100 * v)}%`, R = (dist && dist.R) || ufcRounds(game, d)?.R || 3, top = R >= 5 ? [50, 45] : [30, 27], topTxt = `${top[0]}-${top[1]}`;
+    const S = [0, 1].map(i => { const tid = d.teamIds?.[i], F = ufcFights(d, i, game).slice(0, 15).map(x => ({ f: ufcFight(x, tid), c: ufCardsOf(x) })).filter(o => o.f.method === 'DEC');
+      return { tid, F, w: F.filter(o => o.f.won === true), l: F.filter(o => o.f.won === false) }; });
+    if (!S[0].F.length && !S[1].F.length) return null;
+    const out = [];
+    for (const x of S) {
+      if (!x.F.length) { out.push(`${tk(x.tid)} — no decision on file`); continue; }
+      const kinds = arr => { const c = {}; for (const o of arr) { const k = /^(UD|SD|MD)$/i.test(o.f.how) ? o.f.how.toUpperCase() : 'decision'; c[k] = (c[k] || 0) + 1; } return Object.entries(c).map(([k, n]) => `${k} ${n}`).join(', '); };
+      const cards = x.F.filter(o => o.c), sc = {}; for (const o of cards) for (const c of o.c) { const k = o.f.won === false ? `${c[1]}-${c[0]}` : `${c[0]}-${c[1]}`; sc[k] = (sc[k] || 0) + 1; }
+      const sw = cards.filter(o => o.c.every(c => Math.max(...c) === (o.f.rounds >= 5 ? 50 : 30) && Math.abs(c[0] - c[1]) === (o.f.rounds >= 5 ? 5 : 3)));
+      out.push(`${tk(x.tid)} — ${x.F.length} decision${x.F.length > 1 ? 's' : ''} on file: won ${x.w.length}${x.w.length ? ` (${kinds(x.w)})` : ''}, lost ${x.l.length}${x.l.length ? ` (${kinds(x.l)})` : ''}${cards.length ? ` · his cards (his score first): ${Object.entries(sc).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ×${n}`).join(', ')} · a clean sweep (every card by the most) in ${sw.length} of ${cards.length}${sw.length ? ` — ${sw.filter(o => o.f.won === true).length} his` : ''}` : ''}`);
+    }
+    const dec = x => (x.w.length + 1) / (x.F.length + 2), pd = dist && Number.isFinite(dist.pDist) ? dist.pDist : null;
+    if (pd != null && pd > 0) {
+      const a = dec(S[0]), b = dec(S[1]), pa = (a * (1 - b)) / Math.max(1e-9, a * (1 - b) + b * (1 - a)); // (log5 of the two decision records)
+      const all = [...S[0].F, ...S[1].F].filter(o => o.c), seen = new Set(), pool = all.filter(o => { const k = `${o.f.day}|${o.c.join()}`; return !seen.has(k) && seen.add(k); }); // (a fight between the two counted once)
+      const sweep = pool.filter(o => o.c.every(c => Math.max(...c) === (o.f.rounds >= 5 ? 50 : 30) && Math.abs(c[0] - c[1]) === (o.f.rounds >= 5 ? 5 : 3))).length, one = pool.filter(o => o.c.some(c => Math.max(...c) === (o.f.rounds >= 5 ? 50 : 30) && Math.abs(c[0] - c[1]) === (o.f.rounds >= 5 ? 5 : 3))).length;
+      const qs = (sweep + 1) / (pool.length + 3), q1 = (one + 1.5) / (pool.length + 3);
+      out.push(`→ tonight (${R} rounds): the distance ~${P0(pd)} (the line above); a decision to ${tk(S[0].tid)} ~${P0(pd * pa)}, to ${tk(S[1].tid)} ~${P0(pd * (1 - pa))} (each one's decision record met) · the cards: a clean sweep (${topTxt} on all three) in ${sweep} of ${pool.length} decisions on file${pool.length ? `, ${topTxt} on at least one card in ${one}` : ''} → ${tk(S[0].tid)} wins ${topTxt} on all three cards ~${P0(pd * pa * qs)}, on at least one ~${P0(pd * pa * q1)}; ${tk(S[1].tid)} ~${P0(pd * (1 - pa) * qs)} / ~${P0(pd * (1 - pa) * q1)} — "wins ${topTxt}" is a decision win by that score, so its No also wins on any finish and any other card`);
+    }
+    return out.join('\n');
   }
   /* ---------- 1.67.0 (j) — UFC on the panel (the user, Dec 17 2026: "have agents go through each sport and add features that benefit the
      user"). GAME FLOW's distance line and how each fighter's fights ended were the briefing's alone: the panel showed a fight's picks with
@@ -2476,6 +2548,7 @@
     const ov = /\b(over|under)\s*([0-9]+(?:\.5)?)\s*(?:total\s*)?rounds?\b/.exec(txt) || (/\brounds?\b/.test(txt) ? /\b(over|under)\s*([0-9]+(?:\.5)?)\b/.exec(txt) : null);
     if (ov) { const L = +ov[2]; if (E.fin && !E.at && E.round && L > E.round - 1 && L < E.round) return null; // (review of 1.67.0 (j): a finish Real gives no time is put at its round's middle — a line inside that round isn't settled by the round alone)
       if (!(E.min > 0) || E.min === 5 * L) return E.min === 5 * L ? 'push' : null; return (E.min > 5 * L) === (ov[1] === 'over') ? 'won' : 'lost'; }
+    { const v = ufCardsJudge(txt, side, E, yn); if (v !== undefined) return v; } // (1.69.0 (g): "X wins 30-27" by the cards; a unanimous, split or majority decision by Real's result)
     const meth = /\b(ko|tko|ko\/tko|knock ?out)\b/.test(txt) ? 'KO' : /\bsub(mission)?\b/.test(txt) ? 'SUB' : /\b(decision|points|ud|sd|md|judges)\b/.test(txt) && !UFC_DISTANCE.test(txt) ? 'DEC' : null;
     const rd = /\bround ([1-5])\b|\b([1-5])(?:st|nd|rd|th) round\b|\br([1-5])\b/.exec(txt), R0 = rd ? +(rd[1] || rd[2] || rd[3]) : null;
     const byMR = () => { if (!E.side && side) return null; const okM = !meth || (meth === 'DEC' ? E.method === 'DEC' : E.method === meth || (meth === 'KO' && E.method === 'FIN' && /ko|punch|kick|knee|elbow|strike/i.test(E.detail))); const okR = !R0 || (E.fin && E.round === R0); return yn(okM && okR && (!side || E.side === side)); };
@@ -2487,6 +2560,26 @@
     if (side && !/\b(over|under)\b|\d/.test(readText(pk)) && !/\b(strikes?|takedowns?|knockdowns?|significant|landed|attempts?|control|submission attempts?)\b/.test(txt)
       && (ufSide(pk, nm) || /\b(win|winner|wins|moneyline|to beat|ml)\b/.test(txt))) return E.side ? yn(E.side === side) : 'push';
     return null;
+  }
+  /** (1.69.0 (g) — the v1.68.0 report's UFC miss "Daniyalbekov wins 30-27 (No)", judged as who wins: a decision-score market by the cards
+   *  Real writes on a decision ("30-27, 30-27, 29-28", the winner's score first — REAL-DATA.md), settled only where every reading of it
+   *  agrees: lost (its Yes) when the fighter lost, the fight was finished or drawn; won when every card is that score; lost when he won the
+   *  decision with no card that score; a mix of cards is left to the review. And a decision's kind — unanimous, split, majority — by Real's
+   *  own result word (UD / SD / MD), none when Real gives another word. → 'won' / 'lost' / null (its question, unsettled) / undefined. */
+  function ufCardsJudge(txt, side, E, yn) {
+    const sc = /\b(30|29|28|50|49|48|47|46|45)\s?[-–]\s?(30|29|28|27|26|50|49|48|47|46|45|44|43)\b/.exec(txt);
+    if (sc && +sc[1] > +sc[2] && !/\b(over|under)\b/.test(txt)) {
+      if (!side) return null; // (no fighter named: whose score it is can't be told)
+      if (E.side !== side || E.fin || !E.side) return yn(false);
+      const cards = ufCardsIn(E.detail); if (!cards) return null;
+      const same = cards.filter(c => c[0] === +sc[1] && c[1] === +sc[2]).length;
+      return same === cards.length ? yn(true) : same === 0 ? yn(false) : null;
+    }
+    const kind = /\bunanimous\b|\bud\b/.test(txt) ? 'UD' : /\bsplit\b|\bsd\b/.test(txt) ? 'SD' : /\bmajority\b|\bmd\b/.test(txt) ? 'MD' : null;
+    if (!kind || !/\b(decision|ud|sd|md)\b/.test(txt)) return undefined;
+    if (E.fin || (side && E.side !== side)) return yn(false); // (a finish, the other fighter's win or a draw: no decision of his)
+    const how = String(E.how || '').trim().toUpperCase(); if (!/^(UD|SD|MD)$/.test(how)) return null;
+    return yn(how === kind);
   }
   /** ✓ / ✗ on a UFC team card at the final, by Real's result (ufJudge) — said as the result's, the review grading it for the record. */
   function ufCardHtml(t) {
@@ -2576,6 +2669,36 @@
     if (s.length < 10) return null;
     const win = s[0].par, at = k => { const r = s.filter(x => x.f.pos <= k).pop(); return r ? r.par : null; }, g = k => { const v = at(k); return v == null ? '-' : `${v > 0 ? '+' : ''}${v} (${v - win >= 0 ? '+' : ''}${v - win})`; };
     return `Last year at this event: the winner ${win > 0 ? '+' : ''}${win} · 2nd ${g(2)}, 3rd ${g(3)}, 5th ${g(5)}, 10th ${g(10)}${s.length >= 20 ? `, 20th ${g(20)}` : ''} — score to par (strokes behind the winner); a score line for a contender sits among these`;
+  }
+  /* (1.69.0 (g) — golf: the v1.68.0 report's "would have warned: KEY PLAYERS ×3 (e.g. T. Kim finish under 10.5) · LAST YEAR AT THIS EVENT
+     ×2 (e.g. Gotterup under -13.5) · FIELD SCORE SPREAD ×1 (e.g. Schauffele under -16.5)". KEY PLAYERS listed a golfer's rows and LAST YEAR
+     the top 25 as Real writes them; a finishing-position line and a score-to-par line need them counted: each key golfer's finishes counted
+     (top 5 / 10 / 20, inside N.5, cuts) and his score to par where he made the cut (golfKeyFin), and last year's board read
+     both ways — how many finished at or under each score, and the score each place took — with each key golfer's usual finish set against
+     it (golfLastYear). From the logs and last year's board collect() already holds; no request. */
+  /** A key golfer's finishes in his last events (tonight's left out, newest first): top 5 / 10 / 20 and inside 10.5 / 20.5 / 30.5 counted,
+   *  cuts made, the median finish (a missed cut as 70) and his made cuts' median; his score to par in the events he finished. Text or null. */
+  function golfKeyFin(f, game) {
+    const log = (f?.playerBoxScores || []).filter(b => b && b.gameId !== game?.id && (b.gameStatus == null || /final|closed|complete/i.test(String(b.gameStatus))) && b.didNotPlay !== true)
+      .sort((x, y) => new Date(y.dateTime || y.day) - new Date(x.dateTime || x.day)).map(b => ({ f: golfFinish(b), par: golfPar(b) })).filter(e => e.f).slice(0, 12);
+    if (log.length < 3) return null;
+    const n = log.length, made = log.filter(e => e.f.made), med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
+    const top = k => log.filter(e => e.f.made && e.f.pos <= k).length, pars = log.filter(e => e.f.made && e.f.txt !== 'MDF' && e.par != null).map(e => e.par), pp = v => (v === 0 ? 'E' : v > 0 ? `+${v}` : `−${-v}`);
+    return `finishes, last ${n} events: top 5 ${top(5)}/${n}, top 10 ${top(10)}/${n}, top 20 ${top(20)}/${n}, cuts made ${made.length}/${n} · median finish ${med(log.map(e => e.f.pos))} (a missed cut as 70)${made.length ? `, ${med(made.map(e => e.f.pos))} where he made the cut` : ''} · finished inside 10.5 in ${top(10)} of ${n}, inside 20.5 in ${top(20)}, inside 30.5 in ${top(30)}${pars.length >= 2 ? ` · score to par where he made the cut: ${pars.slice(0, 8).map(pp).join(', ')} (median ${pp(med(pars))}; courses differ — set it against LAST YEAR AT THIS EVENT's scores)` : ''}`;
+  }
+  /** LAST YEAR AT THIS EVENT read both ways (from Real's board of the previous edition: each golfer's place and score to par): the score each
+   *  place took, how many finished at or under each score from the winner's to 20th's, and each key golfer's usual finish (his median in
+   *  his last events, made cuts only) set at the score that place took here last year. Text or null. */
+  function golfLastYear(rowsLY, d, game, pname) {
+    const s = (rowsLY || []).map(b => ({ f: golfFinish(b), par: golfPar(b) })).filter(x => x.f && x.f.made && x.f.txt !== 'MDF' && x.par != null).sort((a, b) => a.par - b.par || a.f.pos - b.f.pos);
+    if (s.length < 10) return null;
+    const pp = v => (v === 0 ? 'E' : v > 0 ? `+${v}` : `−${-v}`), at = k => (s.length >= k ? s[k - 1].par : null), win = s[0].par, lo = at(Math.min(20, s.length));
+    const cnt = []; for (let v = win; v <= lo && cnt.length < 12; v++) { const c = s.filter(x => x.par <= v).length; if (!cnt.length || c !== cnt[cnt.length - 1][1]) cnt.push([v, c]); }
+    const out = [`Last year read both ways — the score each place took: ${[1, 3, 5, 10, 15, 20, 30].filter(k => at(k) != null).map(k => `${gfOrd(k)} ${pp(at(k))}`).join(', ')} · golfers at or under each score: ${cnt.map(([v, c]) => `${pp(v)} ${c}`).join(', ')} (an Under on a score to par needs about that many places or better, if the course plays as it did)`];
+    const key = (d.key || []).map((p, i) => { const log = (d.feeds?.[i]?.playerBoxScores || []).filter(b => b && b.gameId !== game?.id && b.didNotPlay !== true).sort((x, y) => new Date(y.dateTime || y.day) - new Date(x.dateTime || x.day)).slice(0, 12).map(golfFinish).filter(f => f && f.made && f.txt !== 'MDF').map(f => f.pos).sort((x, y) => x - y);
+      return log.length >= 3 ? { p, m: log[Math.floor((log.length - 1) / 2)] } : null; }).filter(Boolean).slice(0, 12);
+    if (key.length) out.push(`each key golfer's usual finish where he makes the cut (median, his last events) at last year's score for that place: ${key.map(x => `${pname(x.p)} ${gfOrd(x.m)} → ~${pp(at(Math.min(x.m, s.length)))}`).join(', ')}`);
+    return out.join('\n');
   }
   /** RECENT FORM's text: for each key golfer with a log, his last 8 finished events (tonight's left out), cuts made, top-10s and a weighted
    *  average finish (weights 0.8^i, newest first; under 3 events "thin"), contenders sorted by it. Rows with no finish this can read → the
@@ -2726,12 +2849,34 @@
       if (W && x.par != null) bits.push(x === W ? 'won' : x.par === W.par ? 'lost in a playoff' : `finished ${x.pos ? x.pos.txt : '?'}, ${x.par - W.par} behind the winner`);
       else if (lead != null && x.par != null) bits.push(x.par === lead ? (second != null && second > lead ? `leads by ${second - lead}` : 'tied for the lead') : `the leader is ${gfPar(lead)}: ${x.par - lead} back`);
     }
+    else if (side && Number.isFinite(L) && L > 0 && /\b(?:finish\w*|position|place[ds]?)\b/.test(txt) && !/to par|\+\/-|\bscore\b/.test(txt) && x.pos && x.pos.pos > 0) bits.push(gfPlaceTxt(x, side, L, rows)); // (1.69.0 (g): "T. Kim finish under 10.5" — a finishing position's line)
     else if (side && Number.isFinite(L) && Math.abs(L) <= 40 && (/to par|\+\/-|score to par|total score|tournament score|\bscore\b/.test(txt) || L < 0) && x.par != null) {
       const need = side === 'under' ? Math.ceil(L) - 1 : Math.floor(L) + 1, d = side === 'under' ? x.par - need : need - x.par; // (Under −11.5: −12 or better; Over −11.5: −11 or worse — a whole line pushes on it)
       bits.push(`${side === 'under' ? 'Under' : 'Over'} ${gfPar(L)} needs ${gfPar(need)} or ${side === 'under' ? 'better' : 'worse'}: ${d > 0 ? (side === 'under' ? `${d} more under par to find` : `he is ${d} better than that now`) : d === 0 ? 'right on it' : `${-d} to spare`}`);
     }
     const bd = statMap(x.b.statValues || []), bk = Object.keys(bd).find(k => /^birdies?$/i.test(k)); if (/\bbirdie/.test(txt) && bk && Number.isFinite(+bd[bk])) bits.push(`${+bd[bk]} birdies so far`);
     return bits.join(' · ');
+  }
+  /** (1.69.0 (g) — the v1.68.0 report's golf miss "T. Kim finish under 10.5", left with no line on the card) A finishing position's over /
+   *  under by Real's position (a tie at its place: T10 is 10th): Under 10.5 needs 10th or better, Over 10.5 11th or worse — "Under 10.5
+   *  needs 10th or better: T8 now, 2 places to spare · 10th place is −11 now". */
+  function gfPlaceTxt(x, side, L, rows) {
+    const need = side === 'under' ? Math.ceil(L) - 1 : Math.floor(L) + 1, p = x.pos.pos, d = side === 'under' ? need - p : p - need, at = gfAt(rows, need);
+    return `${side === 'under' ? 'Under' : 'Over'} ${L} needs ${gfOrd(need)} or ${side === 'under' ? 'better' : 'worse'}: ${x.pos.txt} now, ${d > 0 ? `${d} place${d > 1 ? 's' : ''} to spare` : d === 0 ? 'right on it' : `${-d} place${d < -1 ? 's' : ''} ${side === 'under' ? 'behind it' : 'better than it'}`}${at != null ? ` · ${gfOrd(need)} place is ${gfPar(at)} now` : ''}`;
+  }
+  /** (1.69.0 (g)) A head-to-head (two golfers in the card's market: "Schauffele vs Kim", "H2H", "matchup", "to beat") by Real's leaderboard:
+   *  each one's score to par and place, who is ahead by how many — at the final, who finished ahead (a missed cut behind any made one; level:
+   *  a tie, the review's). → text or '' (one golfer named, or a board without both). */
+  function gfH2h(t, rows, fin) {
+    const mk = String(t?.market || ''), pk = String((t?.promoted ? t.alt_pick : t?.pick) || ''), q = readText(`${mk} ${pk}`);
+    if (!/\bvs\.?\b|\bv\b|head[- ]?to[- ]?head|\bh2h\b|match-?up|\bto beat\b|\bbetter score\b/.test(q)) return '';
+    const t0 = ` ${normName(mk)} `, two = (rows || []).filter(x => { const ln = normName(x.b.player?.lastName || ''); return ln.length >= 3 && t0.includes(` ${ln} `); });
+    if (two.length !== 2 || two.some(x => x.par == null && !(x.pos && !x.pos.made))) return '';
+    const me = gfWho(pk, two) || null, [a, b] = me ? [me, two.find(x => x !== me)] : two, nm = x => x.b.player?.lastName || 'him';
+    const st = x => (x.pos && !x.pos.made ? `${x.pos.txt === 'MC' ? 'missed the cut' : x.pos.txt}${x.par != null ? ` at ${gfPar(x.par)}` : ''}` : `${gfPar(x.par)}${x.pos ? ` (${x.pos.txt})` : ''}`);
+    const outA = a.pos && !a.pos.made, outB = b.pos && !b.pos.made, ahead = outA !== outB ? (outA ? -1 : 1) : (b.par ?? 0) - (a.par ?? 0);
+    const say = outA !== outB ? `${nm(outA ? b : a)} made the cut, ${nm(outA ? a : b)} didn't` : ahead > 0 ? `${nm(a)} ${ahead} ahead` : ahead < 0 ? `${nm(a)} ${-ahead} behind` : 'level';
+    return `head to head: ${nm(a)} ${st(a)} vs ${nm(b)} ${st(b)} — ${fin ? (ahead > 0 ? `${nm(a)} finished ahead` : ahead < 0 ? `${nm(b)} finished ahead` : 'level at the end (a tie: the review\'s)') : say}`;
   }
   /** Real's leaderboard for the panel: the game on screen's (the live check's box, or the in-game reading's) — golf only. → { rows, rnd, at } or null. */
   //   (review of 1.67.0 (j): its rows read once a box — gfMemo keeps what is worked out from them — and its round once a box and period)
@@ -2744,6 +2889,7 @@
       if (cur.sport !== 'golf' || !t || !cur.game || !(isLive(cur.game) || playedOut(cur.game))) return '';
       const B = gfLive(); if (!B) return '';
       const words = isProp ? `${t.market || ''} ${t.promoted ? t.alt_line || '' : `${t.pick || ''} ${t.line ?? ''}`}` : `${t.market || ''} ${(t.promoted ? t.alt_pick : t.pick) || ''}`;
+      const h2 = isProp ? '' : gfH2h(t, B.rows, playedOut(cur.game)); if (h2) return `<div class="trk"><span class="dim">Real's leaderboard:</span> ${esc(h2)}</div>`; // (1.69.0 (g): a head-to-head names both)
       const x = isProp ? gfFind(B.rows, t.player) : gfWho(`${t.market || ''} ${t.pick || ''}`, B.rows), s = gfStand(x, words, B.rows, B.rnd, playedOut(cur.game));
       return s ? `<div class="trk"><span class="dim">Real's leaderboard:</span> ${esc(s)}</div>` : '';
     } catch { return ''; }
@@ -2832,6 +2978,170 @@
     const first = from && (from.ga || from.gb || from.srv) ? (from.srv ? setDist(hA, hB, ptb, from.srv, from.ga || 0, from.gb || 0, F) : setMix(setDist(hA, hB, ptb, 'A', from.ga || 0, from.gb || 0, F), setDist(hA, hB, ptb, 'B', from.ga || 0, from.gb || 0, F))) : rest;
     const m = matchOf(first, rest, bestOf, from || {});
     return { ...m, ptb, pset: rest.filter(e => e[0] === 'A').reduce((a, e) => a + e[2], 0), tbSet: rest.filter(e => e[3]).reduce((a, e) => a + e[2], 0), gps: rest.reduce((a, e) => a + e[1] * e[2], 0) };
+  }
+  /* ---------- 1.69.0 (g) — tennis: BREAK COUNT PACE and SERVE & RETURN's counts tonight. The v1.68.0 problem report's readings the misses
+     asked for: "BREAK COUNT PACE — breaks per set for each side, to project how many break chances a 4-set finish leaves (e.g. Blanch Breaks
+     of Serve over 2.5)", and SERVE & RETURN named as what would have warned on "Martin Landaluce Under 3.5 double faults" (the user, Dec 17
+     2026: "I want improved sections across all sports it's not covering all the markets"). From what collect() already holds — each
+     player's matches point by point (tennisSummary, `tn2:`) — and the script's own set maths (tennisModel's tonight rates, tnRatesOf): a set
+     walked game by game, each game a hold or a break (tnBrkSet), the match set by set with each set's first server by the rule — the one who
+     received the set's last game, after a tiebreak the one who received its first point (tnBrkMatch) — gives each player's breaks and service
+     games by how many sets the match goes. No request, no Claude call of its own, never a price. */
+  /** tennisModel's tonight rates, worked out the same way and kept nowhere: each player's holds, breaks and points from every point of his
+   *  matches with set histories, pulled toward both samples' averages (25 service games, 150 points) and met tonight → { hA, hB, sA, sB, thin }
+   *  or null under TN_MODEL_MIN service games a player. */
+  function tnRatesOf(d, game) {
+    const [A, B] = d?.teamIds || []; if (A == null || B == null) return null;
+    const tns = Object.values(d.extra?.tennis || {}).filter(m => m && m.P);
+    const z = () => ({ sg: 0, held: 0, sp: 0, spw: 0, rsg: 0, brk: 0, rp: 0, rpw: 0 }), X = { [A]: z(), [B]: z() };
+    let hS = 0, hN = 0, sS = 0, sN = 0;
+    for (const m of tns) {
+      for (const sd of ['away', 'home']) { hS += m.P[sd].held; hN += m.P[sd].sg; sS += m.P[sd].spw; sN += m.P[sd].sp; }
+      for (const tid of [A, B]) { if (m.a !== tid && m.h !== tid) continue; const me = m.a === tid ? 'away' : 'home', op = me === 'away' ? 'home' : 'away', x = X[tid], M = m.P[me], O = m.P[op];
+        x.sg += M.sg; x.held += M.held; x.sp += M.sp; x.spw += M.spw; x.rsg += O.sg; x.brk += O.sg - O.held; x.rp += O.sp; x.rpw += O.sp - O.spw; }
+    }
+    if ([A, B].some(t => X[t].sg < TN_MODEL_MIN) || !hN || !sN) return null;
+    const H0 = hS / hN, S0 = sS / sN, r = {}, cl = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+    for (const t of [A, B]) { const x = X[t]; r[t] = { h: (x.held + 25 * H0) / (x.sg + 25), b: (x.brk + 25 * (1 - H0)) / (x.rsg + 25), s: (x.spw + 150 * S0) / (x.sp + 150), r: (x.rpw + 150 * (1 - S0)) / (x.rp + 150) }; }
+    return { hA: cl(r[A].h - (r[B].b - (1 - H0)), 0.40, 0.97), hB: cl(r[B].h - (r[A].b - (1 - H0)), 0.40, 0.97), sA: cl(r[A].s - (r[B].r - (1 - S0)), 0.35, 0.85), sB: cl(r[B].s - (r[A].r - (1 - S0)), 0.35, 0.85), thin: [A, B].some(t => X[t].sg < TN_MODEL_OK) };
+  }
+  /** One set from (x0, y0), `srv` ('A' / 'B') serving the next game, each game a hold (hA / hB) or a break; at tbAt-all the tiebreak (ptb for
+   *  A), no service game of anyone's. → Map `${winner}|${A's breaks}|${B's breaks}|${who serves the next set's first game}` → [chance, chance ×
+   *  A's service games, chance × B's service games] (the service games summed by chance, so a mean is the second over the first). */
+  function tnBrkSet(hA, hB, ptb, srv = 'A', F = TN_STD, x0 = 0, y0 = 0) {
+    const out = new Map(), add = (M, k, p, a, b) => { const e = M.get(k); if (e) { e[0] += p; e[1] += a; e[2] += b; } else M.set(k, [p, a, b]); }, oth = s => (s === 'A' ? 'B' : 'A');
+    let cur = new Map([[`${x0},${y0},${srv},0,0,0,0`, 1]]);
+    for (let i = 0; cur.size && i <= 2 * F.to + 4; i++) {
+      const nx = new Map();
+      for (const [key, p] of cur) {
+        const q = key.split(','), x = +q[0], y = +q[1], s = q[2], bA = +q[3], bB = +q[4], gA = +q[5], gB = +q[6];
+        if (x >= F.tbAt && y >= F.tbAt && x === y) { // the tiebreak: `s` serves its first point, the other the next set's first game
+          add(out, `A|${bA}|${bB}|${oth(s)}`, p * ptb, p * ptb * gA, p * ptb * gB); add(out, `B|${bA}|${bB}|${oth(s)}`, p * (1 - ptb), p * (1 - ptb) * gA, p * (1 - ptb) * gB); continue; }
+        if (tnSetOver(x, y, F)) { add(out, `${x > y ? 'A' : 'B'}|${bA}|${bB}|${s}`, p, p * gA, p * gB); continue; } // (`s` would serve the next game: the next set's first)
+        const h = s === 'A' ? hA : hB, n2 = oth(s), put = (k, v) => nx.set(k, (nx.get(k) || 0) + v);
+        if (s === 'A') { put(`${x + 1},${y},${n2},${bA},${bB},${gA + 1},${gB}`, p * h); put(`${x},${y + 1},${n2},${bA},${bB + 1},${gA + 1},${gB}`, p * (1 - h)); }
+        else { put(`${x},${y + 1},${n2},${bA},${bB},${gA},${gB + 1}`, p * h); put(`${x + 1},${y},${n2},${bA + 1},${bB},${gA},${gB + 1}`, p * (1 - h)); }
+      }
+      cur = nx;
+    }
+    return out;
+  }
+  /** The match set by set (tnBrkSet) until one player has ⌈bestOf / 2⌉ sets — the first set's first server unknown before the match: half
+   *  each —, live `from` (tnState: sets won, the set being played from its games and its server when Real says) counting from now only.
+   *  → { byN: { [sets played]: { p, A, B, T (Maps: breaks → chance — A's, B's, both), eA, eB, sA, sB (chance-weighted sums: breaks and
+   *  service games) } }, A, B, T (the whole match's), eA, eB (mean breaks), ptb }. */
+  function tnBrkMatch(hA, hB, sA, sB, bestOf = 3, from = null, F = TN_STD) { // (matchDist's order)
+    const need = Math.ceil(bestOf / 2), ptb = tbWin((sA + 1 - sB) / 2), memo = new Map(), setOf = (s, x0, y0) => { const k = `${s},${x0},${y0}`; if (!memo.has(k)) memo.set(k, [...tnBrkSet(hA, hB, ptb, s, F, x0, y0)].map(([kk, v]) => [kk.split('|'), v])); return memo.get(k); };
+    const sa0 = from ? +from.sa || 0 : 0, sb0 = from ? +from.sb || 0 : 0, x0 = from ? +from.ga || 0 : 0, y0 = from ? +from.gb || 0 : 0;
+    const put = (M, k, p, a, b) => { const e = M.get(k); if (e) { e[0] += p; e[1] += a; e[2] += b; } else M.set(k, [p, a, b]); }, inc = (M, k, v) => M.set(k, (M.get(k) || 0) + v);
+    let cur = new Map(); for (const s of from && (from.srv === 'A' || from.srv === 'B') ? [from.srv] : ['A', 'B']) put(cur, `${sa0},${sb0},${s},0,0`, from && (from.srv === 'A' || from.srv === 'B') ? 1 : 0.5, 0, 0);
+    const out = { byN: {}, A: new Map(), B: new Map(), T: new Map(), eA: 0, eB: 0, ptb };
+    for (let k = 0; cur.size && k <= bestOf + 1; k++) {
+      const nx = new Map();
+      for (const [key, [p, pa, pb]] of cur) {
+        const q = key.split(','), sa = +q[0], sb = +q[1], ns = q[2], BA = +q[3], BB = +q[4];
+        if (sa >= need || sb >= need) {
+          const N = (out.byN[sa + sb] ||= { p: 0, A: new Map(), B: new Map(), T: new Map(), eA: 0, eB: 0, sA: 0, sB: 0 });
+          N.p += p; N.eA += p * BA; N.eB += p * BB; N.sA += pa; N.sB += pb; inc(N.A, BA, p); inc(N.B, BB, p); inc(N.T, BA + BB, p); inc(out.A, BA, p); inc(out.B, BB, p); inc(out.T, BA + BB, p); out.eA += p * BA; out.eB += p * BB;
+          continue;
+        }
+        for (const [[w, bA, bB, nn], v] of setOf(ns, k === 0 ? x0 : 0, k === 0 ? y0 : 0)) {
+          const m = p * v[0]; if (m < 1e-10) continue;
+          put(nx, `${sa + (w === 'A' ? 1 : 0)},${sb + (w === 'B' ? 1 : 0)},${nn},${BA + +bA},${BB + +bB}`, m, pa * v[0] + p * v[1], pb * v[0] + p * v[2]);
+        }
+      }
+      cur = nx;
+    }
+    return out;
+  }
+  /** The chance a count (Map: n → chance) is n or more. */
+  const tnTail = (M, n) => { let s = 0; for (const [k, v] of M || []) if (+k >= n) s += v; return s; };
+  /** "over 1.5 62%, over 2.5 35%…" — the lines a count's chances say something of (3%–97%), at most `max`. */
+  const tnLadTxt = (fn, from = 1, max = 5) => { const out = []; for (let n = Math.max(1, from); n < from + 12 && out.length < max; n++) { const p = fn(n); if (p > 0.97) continue; if (p < 0.03) break; out.push(`over ${n - 0.5} ${Math.round(100 * p)}%`); } return out.join(', '); };
+  /** Each player's breaks from his own matches (the ones read point by point): per set where every game of a match was read (tnPWhole, else
+   *  tnWhole with the notable games' counts — they are the whole then), per return game and break points from every point read. */
+  function tnBrkHist(d, tid) {
+    const h = { n: 0, sets: 0, brk: 0, brkd: 0, per: [], rg: 0, rgB: 0, bpE: 0, bpC: 0, sg: 0, held: 0, bpF: 0, bpS: 0 };
+    for (const m of Object.values(d?.extra?.tennis || {})) {
+      if (!m || (m.a !== tid && m.h !== tid)) continue;
+      const me = m.a === tid ? 'away' : 'home', op = me === 'away' ? 'home' : 'away';
+      if (m.P && m.P[me] && m.P[op]) { const M = m.P[me], O = m.P[op]; h.rg += O.sg; h.rgB += O.sg - O.held; h.bpE += O.bpf; h.bpC += O.bpf - O.bps; h.sg += M.sg; h.held += M.held; h.bpF += M.bpf; h.bpS += M.bps; }
+      const W = tnPWhole(m) ? m.P : tnWhole(m) && m.S ? m.S : null, k = (m.sets || []).length;
+      if (W && k) { const b = W[op].sg - W[op].held, bd = W[me].sg - W[me].held; h.n++; h.sets += k; h.brk += b; h.brkd += bd; h.per.push(`${b} in ${k} set${k > 1 ? 's' : ''}`); }
+    }
+    return h;
+  }
+  /** BREAK COUNT PACE's text (briefing): each player's breaks a set and break points a return game from his own matches, then tonight by the
+   *  set maths (tnRatesOf → tnBrkMatch): each player's breaks and the break points they come from by how many sets the match goes, the lines
+   *  over 0.5…; live, the breaks still to come from the score (the set being played from its games). Text or null. */
+  function tnBreakPace(d, game, tk) {
+    const [A, B] = d?.teamIds || []; if (A == null || B == null || !d.extra?.tennis) return null;
+    const P0 = v => `${Math.round(100 * v)}%`, f1 = v => (+v).toFixed(1), f2 = v => (+v).toFixed(2), out = [], H = { [A]: tnBrkHist(d, A), [B]: tnBrkHist(d, B) };
+    for (const tid of [A, B]) {
+      const h = H[tid], bits = [];
+      if (h.n) bits.push(`${h.n} match${h.n > 1 ? 'es' : ''} with every game read: broke ${f2(h.brk / h.sets)} times a set (${h.brk} in ${h.sets} sets — by match ${h.per.slice(0, 8).join(', ')}), was broken ${f2(h.brkd / h.sets)} a set`);
+      if (h.rg >= 20) bits.push(`every point read (${h.rg} return games): breaks in ${P0(h.rgB / h.rg)} of return games, earns ${f2(h.bpE / h.rg)} break points a return game and converts ${h.bpE ? P0(h.bpC / h.bpE) : '-'}`);
+      if (h.sg >= 20) bits.push(`on serve faces ${f2(h.bpF / h.sg)} break points a service game, saves ${h.bpF ? P0(h.bpS / h.bpF) : '-'}`);
+      if (bits.length) out.push(`${tk(tid)} — ${bits.join(' · ')}`);
+    }
+    const R = tnRatesOf(d, game), bo = +game?.additionalInfo?.bestOf === 5 ? 5 : 3, F = tnFmt(game);
+    if (R) {
+      // break points a return game tonight: his rate earning them met with the other's rate facing them (each from 20+ games read)
+      const bpr = (x, y) => { const a = x.rg >= 20 ? x.bpE / x.rg : null, b = y.sg >= 20 ? y.bpF / y.sg : null; return a != null && b != null ? (a + b) / 2 : a ?? b; };
+      const bA = bpr(H[A], H[B]), bB = bpr(H[B], H[A]), M = tnBrkMatch(R.hA, R.hB, R.sA, R.sB, bo, null, F);
+      out.push(`→ tonight (the set maths' holds: ${tk(A)} ~${P0(R.hA)}, ${tk(B)} ~${P0(R.hB)}${R.thin ? ' — thin samples' : ''}; best of ${bo}): ${tk(A)} breaks ~${f1(M.eA)} times in the match, ${tk(B)} ~${f1(M.eB)}, ~${f1(M.eA + M.eB)} breaks in all`);
+      for (const n of Object.keys(M.byN).map(Number).sort((x, y) => x - y)) {
+        const N = M.byN[n]; if (!(N.p > 0.005)) continue;
+        const rA = N.sB / N.p, rB = N.sA / N.p; // (A's return games are B's service games)
+        out.push(`  ${n} sets (${P0(N.p)}): ${tk(A)} ~${f1(N.eA / N.p)} breaks on ~${f1(rA)} return games${bA != null ? ` (~${f1(bA * rA)} break points)` : ''}, ${tk(B)} ~${f1(N.eB / N.p)} on ~${f1(rB)}${bB != null ? ` (~${f1(bB * rB)} break points)` : ''}; ${tk(A)} over 2.5 breaks ${P0(tnTail(N.A, 3))}, ${tk(B)} ${P0(tnTail(N.B, 3))}`);
+      }
+      const la = tnLadTxt(n => tnTail(M.A, n)), lb = tnLadTxt(n => tnTail(M.B, n)), lt = tnLadTxt(n => tnTail(M.T, n), Math.max(1, Math.floor(M.eA + M.eB) - 1));
+      out.push(`  breaks of serve — ${tk(A)}: ${la || 'none likely'} · ${tk(B)}: ${lb || 'none likely'} · both together: ${lt || '-'}`);
+      const st0 = d.live ? tnState(game, d.extra?.tennisNow?.last) : null, need = Math.ceil(bo / 2);
+      if (st0 && st0.sa < need && st0.sb < need && (st0.sa || st0.sb || st0.ga || st0.gb)) {
+        const now = d.extra?.tennisNow, P = now && now.P, so = P ? ` · so far tonight (every point Real's set histories hold): ${tk(A)} broke ${P.home.sg - P.home.held}, ${tk(B)} ${P.away.sg - P.away.held}` : '';
+        const L2 = tnBrkMatch(R.hA, R.hB, R.sA, R.sB, bo, { sa: st0.sa, sb: st0.sb, ga: st0.ga, gb: st0.gb, srv: st0.srv }, F);
+        out.push(`RIGHT NOW (sets ${st0.sa}-${st0.sb}, ${st0.ga}-${st0.gb} in the set being played; the breaks already in this set not counted): still to come ${tk(A)} ~${f1(L2.eA)} breaks (${tnLadTxt(n => tnTail(L2.A, n), 1, 3) || 'none likely'}), ${tk(B)} ~${f1(L2.eB)} (${tnLadTxt(n => tnTail(L2.B, n), 1, 3) || 'none likely'})${so}`);
+      }
+    } else if (out.length) out.push('(no set maths tonight: under ' + TN_MODEL_MIN + ' service games read point by point for a player — the per-set rates above are the base)');
+    return out.length ? out.join('\n') : null;
+  }
+  /** SERVE & RETURN's counts tonight (1.69.0 (g)): each player's aces and double faults a service game — from the matches Real listed whole
+   *  (every game a Game play: tnWhole — counts), else his notable games' rate a service POINT times his points a service game from every point
+   *  (the notable games are the long ones — a rate a game there runs high), else the notable games' rate a game, said so — met with tonight's
+   *  service games by how many sets the match goes (tnBrkMatch), each count Poisson at its mean. Text or null. */
+  function tnServeCounts(d, game, tk) {
+    const [A, B] = d?.teamIds || []; if (A == null || B == null || !d.extra?.tennis) return null;
+    const P0 = v => `${Math.round(100 * v)}%`, f1 = v => (+v).toFixed(1), f2 = v => (+v).toFixed(2), rates = {};
+    for (const tid of [A, B]) {
+      const w = { sg: 0, ace: 0, df: 0, per: [] }, s = { sg: 0, sp: 0, ace: 0, df: 0 }, p = { sg: 0, sp: 0 };
+      for (const m of Object.values(d.extra.tennis)) {
+        if (!m || (m.a !== tid && m.h !== tid)) continue;
+        const me = m.a === tid ? 'away' : 'home', S = m.S?.[me];
+        if (S) { s.sg += S.sg || 0; s.sp += S.sp || 0; s.ace += S.ace || 0; s.df += S.df || 0; }
+        if (m.P?.[me]) { p.sg += m.P[me].sg || 0; p.sp += m.P[me].sp || 0; }
+        if (S && tnWhole(m)) { w.sg += S.sg || 0; w.ace += S.ace || 0; w.df += S.df || 0; w.per.push(`${S.ace || 0}/${S.df || 0}`); }
+      }
+      const ppg = p.sg >= 20 ? p.sp / p.sg : null;
+      rates[tid] = w.sg >= 20 ? { ace: w.ace / w.sg, df: w.df / w.sg, src: `${w.per.length} match${w.per.length > 1 ? 'es' : ''} Real listed whole (${w.sg} service games; aces / double faults by match ${w.per.slice(0, 8).join(', ')})` }
+        : ppg != null && s.sp >= 40 ? { ace: (s.ace / s.sp) * ppg, df: (s.df / s.sp) * ppg, src: `estimate: his notable games' rate a service point (${s.sp} points) × his ${f1(ppg)} points a service game from every point` }
+          : s.sg >= 10 ? { ace: s.ace / s.sg, df: s.df / s.sg, src: `the notable games only (${s.sg}) — long and tight games: runs high`, hi: 1 } : null;
+    }
+    if (!rates[A] && !rates[B]) return null;
+    const R = tnRatesOf(d, game), bo = +game?.additionalInfo?.bestOf === 5 ? 5 : 3, M = R ? tnBrkMatch(R.hA, R.hB, R.sA, R.sB, bo, null, tnFmt(game)) : null, out = [];
+    for (const [tid, side] of [[A, 'A'], [B, 'B']]) {
+      const r = rates[tid]; if (!r) continue;
+      let tail = '';
+      if (M) {
+        const ns = Object.keys(M.byN).map(Number).sort((x, y) => x - y).filter(n => M.byN[n].p > 0.005), sg = n => (side === 'A' ? M.byN[n].sA : M.byN[n].sB) / M.byN[n].p;
+        const mean = k => ns.reduce((a, n) => a + M.byN[n].p * r[k] * sg(n), 0) / Math.max(1e-9, ns.reduce((a, n) => a + M.byN[n].p, 0));
+        const pN = (k, c) => ns.reduce((a, n) => a + M.byN[n].p * (1 - poisCdf(r[k] * sg(n), c - 1)), 0);
+        const lad = k => tnLadTxt(c => pN(k, c), Math.max(1, Math.floor(mean(k)) - 1), 4);
+        tail = ` → tonight on ${ns.map(n => `~${f1(sg(n))} service games in ${n} sets (${P0(M.byN[n].p)})`).join(', ')}: aces ~${f1(mean('ace'))} (${lad('ace') || '-'}), double faults ~${f1(mean('df'))} (${lad('df') || '-'})`;
+      }
+      out.push(`${tk(tid)} — aces ${f2(r.ace)} and double faults ${f2(r.df)} a service game (${r.src})${tail}`);
+    }
+    return out.length ? `Aces and double faults tonight (each count Poisson at its mean — a player who serves more as the match runs long adds them):\n${out.join('\n')}` : null;
   }
   /* ---------- 1.67.0 (i) — tennis in the panel (the user, Dec 17 2026: "have agents go through each sport and add features that benefit
    * the user"). A tennis match has no clock and the tracker follows none of its lines (one-on-one sports aren't followed live): in play the
@@ -6224,6 +6534,8 @@
         if (part) noteOnce('Tennis point-by-point is partial', `Real listed ${listed} of ${played} games over ${ms.length} matches — serve and return numbers come from the notable games only`);
         TL.push(`${tk(tid)} — last ${ms.length} matches point by point: ${line(S, R)}${sets ? ` · tiebreaks ${tbW}-${tbL} in ${sets} sets` : ''}${part ? `\n  NOTE: Real listed only ${listed} of the ${played} games of these matches point by point — the notable ones (breaks, tiebreaks, long games). Read these rates as a sample that leans to the tight moments, not as his full-match numbers; the hold and break rates above are not his real ones.` : ''}`);
       }
+      // 1.69.0 (g): each player's aces and double faults a service game met with tonight's service games by how many sets it goes (tnServeCounts)
+      try { const cx = tnServeCounts(d, game, tk); if (cx) TL.push(cx); } catch (e) { note('A play-by-play reading crashed', `SERVE & RETURN (aces and double faults tonight): ${errLine(e)}`); }
       const now = d.live ? d.extra.tennisNow : null;
       if (now) {
         // (1.26 review) with every point of the sets finished (P), those are tonight's holds, breaks and break points — the notable games add
@@ -6243,6 +6555,9 @@
     if (sport === 'tennis') {
       try { const t = tennisModel(d, game, tk); if (t) L.push(`\n# SETS & TOTAL GAMES MODEL (tennis: the script's own maths from both players' complete hold, break and point rates — each pulled toward both samples' averages — met tonight: the chance to win a set and the match, set scores, a deciding set, a tiebreak in a set and in the match, the 1st-set winner and total games with its middle half; live, it starts from the score. The base for the winner, set score, total games, tiebreak and first-set reads)\n` + t); }
       catch (e) { note('A play-by-play reading crashed', `SETS & TOTAL GAMES MODEL: ${errLine(e)}`); }
+      // 1.69.0 (g) — the v1.68.0 report's "add / take deeper: BREAK COUNT PACE — breaks per set for each side, to project how many break chances a 4-set finish leaves"
+      try { const t = tnBreakPace(d, game, tk); if (t) L.push(`\n# BREAK COUNT PACE (tennis: each player's breaks of serve a set and break points a return game from his own matches point by point, then tonight by the set maths' holds — each player's breaks, return games and the break points they come from by how many sets the match goes, and the lines over 0.5, 1.5…; live, the breaks still to come from the score. The base for breaks of serve and break-point props: a longer match leaves more return games, so a player's breaks ride on the sets as much as on his return)\n` + t); }
+      catch (e) { note('A play-by-play reading crashed', `BREAK COUNT PACE: ${errLine(e)}`); }
     }
 
     // ================= every sport: Real's own tags on the plays =================
@@ -10570,6 +10885,7 @@
       });
       let ufcD = null;
       if (sport === 'ufc') { try { ufcD = ufcDistance(d, game, tk); if (ufcD) flow.push(ufcD.text); } catch (e) { note('A reading section crashed', `GAME FLOW (UFC distance): ${errLine(e)}`); } }
+      if (sport === 'ufc') { try { const t = ufcCards(d, game, tk, ufcD); if (t) flow.push(t); } catch (e) { note('A reading section crashed', `GAME FLOW (UFC decisions and cards): ${errLine(e)}`); } } // (1.69.0 (g))
       if (flow.length) L.push(`\n# GAME FLOW (how each side's recent games unfolded — slow starts, late surges, comebacks${sport === 'ufc' ? "; UFC: which round fights end in, and the distance line — the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time" : ''})\n` + flow.join('\n'));
       if (sport === 'ufc') { try { const t = ufcStrikes(d, game, tk, ufcD); if (t) L.push(`\n# STRIKES & TAKEDOWNS PER MINUTE (UFC: each fighter's career rates on Real — significant strikes landed and absorbed a minute, accuracy, defence, knockdowns, takedowns and submissions a 15 minutes — met tonight and multiplied by the expected fight time from GAME FLOW's distance line, and by the full time if it goes the distance: significant-strike and takedown projections)\n` + t); } catch (e) { note('A reading section crashed', `STRIKES & TAKEDOWNS PER MINUTE: ${errLine(e)}`); } }
       // head-to-head over this season and last, with how each meeting unfolded
@@ -10849,6 +11165,7 @@
       const lastYear = py && d.deep[py.id];
       const lb = (lastYear?.playerBoxScores || []).slice(0, 25);
       if (lb.length) L.push(`\n# LAST YEAR AT THIS EVENT (top ${lb.length})\n` + lb.map(b => `${pname(b.player)}: ${sv(b.statValues) || b.detail || ''}`).join('\n'));
+      if (lb.length) { try { const t = golfLastYear((lastYear?.playerBoxScores || []).slice(0, 80), d, game, pname); if (t) L.push(t); } catch (e) { note('A reading section crashed', `LAST YEAR AT THIS EVENT (both ways): ${errLine(e)}`); } } // (1.69.0 (g))
       const past = (cmp?.previousMeetings || []).slice(0, 12);
       if (past.length) L.push('Past editions: ' + past.map(m => `${m.day}${m.homeTeam?.name ? ' ' + m.homeTeam.name : ''}`).join('; '));
       const field = (d.players?.players || []).slice(0, 80);
@@ -11002,6 +11319,7 @@
         const season = (f.statsInfo?.stats || []).filter(s => s.value !== null && s.value !== undefined && !(Number(String(s.value).replace(/[^\d.\-]/g, '') || NaN) === 0 && +s.rank === 1)).slice(0, 20).map(s => `${s.label} ${s.value}${s.rank ? ' (#' + s.rank + ')' : ''}`).join(', '); // (1.64.5: "+/- 0.0 (#1), ts% .0 (#1)" — Real's placeholder, left out; a real 0 ranked otherwise stays)
         logs.push(`## ${pname(p)} — ${tk(p.teamId)} ${p.position || ''}${p.injuryStatus && p.injuryStatus !== 'Active' ? ' [' + p.injuryStatus + ']' : ''}`);
         if (season) logs.push(`season: ${season}`);
+        if (sport === 'golf') { try { const t = golfKeyFin(f, game); if (t) logs.push(t); } catch (e) { note('A reading section crashed', `KEY PLAYERS (golf finishes): ${errLine(e)}`); } } // (1.69.0 (g))
         const sp = d.splits?.[p.id];
         if (sp) {
           const opp = p.teamId === game.homeTeamId ? game.awayTeamId : game.homeTeamId;
@@ -11056,9 +11374,9 @@ On purpose, you see NO odds, prices, betting lines or betting markets. Build you
   · Football — SITUATIONAL FOOTBALL (third down, red zone, turnovers, sacks, penalties: whether yards become points — total, team totals, spread; sacks allowed cap a quarterback), GAME SCRIPT (the run/pass split when ahead and behind: attempts, carries and catches for the script you project), DOWN BY DOWN, DRIVES & BIG PLAYS (points per drive × drives = a team total; fourth-down aggression; explosive plays for longest-play and yardage numbers; where the throws go; field-goal range), HALVES & LEAD SWINGS (two-score leads kept or given back, 1st half against 2nd: period_points, half lines, spread), TARGET & CARRY SHARE (each receiver's share of the targets — NFL with targets a route and route share, which say more about next week's looks than the share itself; college from the play-by-play — and each back's share of the carries: receptions, receiving and rushing yards, anytime touchdowns; when a pass-catcher or back is out, start from the 'without' line — the games he missed first, else the estimate), SCORING BURSTS (quarters of 14+ points and scoreless quarters: quarter and half totals, team totals, comebacks). Also in football: SITUATIONAL FOOTBALL splits the turnover margin into interceptions and fumbles with the fumble-recovery rate — recoveries are close to a coin flip, so lean on the expected margin (at an even split of loose balls), not the actual one, for spreads, winners and turnover numbers; and gives the sack rate per dropback and pressure for and against, and tonight's matchup: team sacks, a quarterback's yards and completions; QUARTERBACK STARTS (who started each recent game and how the offence did under each: when tonight's quarterback is not the usual starter, start the team total, spread, passing props and the receivers' shares from his games — or, with none, lower them and widen the ranges — not from the season's averages); RED-ZONE TOUCHES (who gets the carries and targets inside the 20 and the 10: anytime-touchdown props and team touchdowns — a goal-line back's or a big receiver's share there matters more than his yards; scale it by the red-zone trips in DOWN BY DOWN and the opponent's red-zone defence); PER-PLAY EFFICIENCY's plays tonight from both sides' tempo: × yards a play for team yards, × the pass rate for attempts — every yardage prop starts from it, then GAME SCRIPT moves the split; (college) PER-PLAY EFFICIENCY's by-opponent row, where a side has one: start yardage from the row for tonight's kind of opponent — numbers piled up on smaller programs overstate an offence. Also in football (1.31): TARGET & CARRY SHARE's lean-games line (the main target's share of the targets when his side scored 17 or fewer, against its other games) — when tonight's offence projects poor (a strong defence, a backup quarterback), take his SHARE of the targets from that line rather than his season share, × the team's targets tonight from PER-PLAY EFFICIENCY, GAME SCRIPT and QUARTERBACK STARTS; its targets and yards a game come from games picked by their final score — partly his own quiet days, and lower scoring than a poor projection — so they show the direction only, never the starting point. Also (1.59): TURNOVER-DRIVEN SHORT FIELDS where each side's drives start and the points a drive, in the games it took the ball away 2+ times too; RB SHARE WHEN TRAILING the lead backs' carries by how the game went — a big underdog's lead back loses carries; DEFENDERS & LINEMEN OUT points allowed with and without each defence's busiest defenders, and the linemen and defenders listed out tonight (Real lists no linemen's games: two or more offensive linemen out means more sacks and pressure, read with SITUATIONAL FOOTBALL's sacks). Also (1.59.1): QUIET STARTS BY PLAYER a receiver's, runner's or passer's quiet 1st half (under 35% of his usual in his main yards) against his other games: his 2nd half, his game and whether his catches, carries or completions held up; live at the break, tonight's quiet ones — for yards props after a quiet half: touches that held up mean much of the game comes back. Also (1.69.0): EXPLOSIVE PLAYS (pass plays of 20+ a dropback and runs of 10+, each offence's and what each defence allows, a starter's yards with 3+ big pass plays against fewer, a target's longest catch a game: passing, receiving and longest-catch props ride on big plays — a defence that allows few cuts yards more than completions); QUARTERBACK RUNS (a starter's carries and rushing yards, by the score at the half, his goal-line carries: his rushing props and anytime touchdown); PASS RUSH VS PROTECTION (sacks and hits made and allowed, the result and the quarterback's yards when sacked 3+: the winner, spread, team sacks and his passing numbers); BAD-DEFENSE FLOOR (what a bottom-fifth offence scored against a bottom-fifth defence: a weak defence lifts the floor, but read the median and the 17-or-fewer count before a weak offence's team total); FIRST-HALF SCORING (each side's 1st halves, the 1st-half totals and the league's 1st half when both offences are below the middle: 1st-half and 1st-quarter totals, team halves and period_points); PASS VOLUME WHEN TRAILING (a starter's and a backup's attempts and yards by the score at the half: a side projected to trail throws more); DEFENSIVE DEPLETION (points and yards allowed with 3+ regular linemen or a top corner missing: an under that leans on a defence needs it whole); TARGET & CARRY SHARE's share by script, quarterback and form (take a player's share from the row of tonight's projected script and quarterback, not his season's). A line that holds in one game script only — a back's carries when his side leads, a receiver's yards when it trails, an under that needs the game close — is as likely as that script: give it the script's chance (GAME SCRIPT, PASS VOLUME WHEN TRAILING and RB SHARE WHEN TRAILING have each script's numbers), never a confidence as if the script were certain.
   · Hockey — SHOTS, FACEOFFS & DISCIPLINE and SHOT QUALITY, ZONES & PENALTIES (shot share and quality: total, team totals, shots on goal, saves; penalties taken × the other side's power play), GOALIE REST (who starts and how fresh: total, winner, saves), THREE STARS (who is driving results), SHOT VOLUME & SCORE STATE (shots for and against, trend, games outshot by 10+, blocks, shots per 60 by the score: shots on goal, saves, blocked shots, team totals; live, the rest at tonight's score state), SPECIAL TEAMS MATCHUP (each power play against the other side's kill, recent and season: expected chances and power-play goals — team totals, power-play points, the power-play goal read), LATE GOALS & EMPTY NETS (3rd-period and last-5-minute scoring, one-goal games with 5 left, goals after two periods, overtime, empty-netters: total and 3rd-period lines, puck line, empty-net and overtime reads; live, goals still to come from this minute). Also in hockey: SHOT VOLUME & SCORE STATE's Tonight lines (each side's shots on goal from its own rate against the other side's allowed, and each likely goalie's saves at a save rate pulled toward the league's .900 by the shots it rests on) — team shots-on-goal lines, the goalie's saves and goals against; live, his saves so far plus the shots still to come at tonight's score state; read each side's shots by the score against the league's own score effect (all NHL games on file) — a state with under 40 minutes is thin; ICE TIME & ROLE TREND (each skater's shots on goal per 60 minutes, his last 10 pulled toward his season, × his recent ice time × the opponent's shots allowed → a shots-on-goal projection; power-play time up or down: shots, points, goals and assists props); SPECIAL TEAMS MATCHUP also says who is on the ice for each power play — every skater's share of his side's power-play time; most power-play goals go through the top unit: points, assists and goals props for those players, never past what the team's power-play goals allow. Also in hockey (1.31): SHOT SHARE, SHOT TOTALS & BIG LEADS (how much of the 1st period's shot share carries into the rest of regulation, how a 3-goal lead tilts the 3rd's shots, what a 2-0 lead became — 5+ goals, a 4+ win — and each side's shots for, against and the game's total over its last 10) — total and team shots, puck lines past 1.5, team totals of 4.5+, and live: a skater's shots from here follow his side's share of what's left (the carry-over), not tonight's early pace; HITS, PACE & SCORE STATE (hits for and against, the game's total, leading after two and trailing, each regular hitter's hits a game and per 60 and how often he gets one, live the pace) — hits props and team or total hits: a short streak is a small sample, the per-60 rate × his ice time tonight says more; PERIOD ENDS (goals in a period's last 6 minutes for and against, leads with 6 minutes left kept to the break) — leads after the 1st / 2nd and period totals, live late in a period. Also in hockey (1.44): BIG NIGHTS & TOP-LINE POINTS (how often each side scored or allowed 5+ in its last 20, the top three's points a game, their 2+ point nights, their share of the side's points and their points on its big nights) — team totals over 4.5 / 5.5 and points props of the top line: their 2+ point nights ride on the side's big nights, so they need the team total to get there; ONE-GOAL GAMES LATE (a one-goal game with 25 and with 3 minutes left: how often the side behind drew level, the side ahead held, the last minutes ended 2 apart) — "Overtime: Yes / No", the puck line ±1.5 and live one-goal 3rd periods; PENALTIES & POWER PLAYS (penalty minutes taken and drawn, power plays, the game's total penalty minutes game by game, tonight's officials where Real names them, the power-play regulars' shots with 4+ power plays against 2 or fewer) — penalty-minutes lines (a minor at a time; a fight or a major moves them by 5–10) and shots props of a top power-play unit, whose bursts ride on the power plays a game draws. SHOT VOLUME & SCORE STATE adds each side's last 10 shots allowed game by game; HITS, PACE & SCORE STATE its hits when trailing by 2+ after two and the game's total hits game by game. Also in hockey (1.50): GOALIE BLOW-UPS & PULLS (how often each side's starter gave up 4+ or was pulled in its last 10, how those games went — lost by 2+ —, each likely goalie's own rate and the base rate over every start on file; live the goalies tonight) — puck lines ±1.5 and team totals: a side whose starter blows up often keeps a +1.5's confidence down, while SHOT VOLUME & SCORE STATE's in-net line stays the goals-against projection; FAST STARTS & GOALS STILL TO COME (the goals by the 30th minute and how many came after, after 3+ and after 0–2, the league's by the goals then; live the games at tonight's goals by tonight's minute) — in-game game totals: what is left after an early burst comes at about the usual rate, never tonight's pace. BIG NIGHTS & TOP-LINE POINTS adds the game total's tail (6+ / 7+ / 8+ against a plain Poisson total of the same average) — an Under gets less confidence where the tail is fatter; SHOT VOLUME & SCORE STATE adds what each side held its opponents to against what they usually take, and each regular shooter's shots in his side's low- and high-volume games — a check on ICE TIME & ROLE TREND's shots projection, which stays the source of a skater's shots. Also (1.59): PERIOD GOAL DISTRIBUTION goals by period for and against, the scoreless 3rd and the 3rd after a level 2nd (for period totals and overtime); SHOTS ALLOWED & SHOOTERS each side's shots for and against, how often it holds a side under 25, and each key shooter's shots scaled by tonight's defence — a check beside ICE TIME & ROLE TREND, which stays the source. Also (1.59.1): QUIET STARTS BY PLAYER a regular shooter with no shot on goal in the first two periods — his 3rd period, his game and how often he still reached his usual game (play by play recorded from 1.59.1 on, so it fills in over the coming weeks); live in the 3rd, tonight's quiet shooters — for shots-on-goal props. Also (1.67.0): FACEOFF PACE each side's faceoffs a game and win rate, each regular centre's taken and won a game, tonight's expected faceoffs and each centre's share won against the other side's rate (his rate pulled toward 50% by the faceoffs it rests on) — faceoffs-won props: his taken is his share of the game's faceoffs, his won his rate against tonight's opponent, never his best night; live, tonight's so far plus the usual share of what is left.
   · Baseball — LEFT / RIGHT SPLITS, PITCH MIX & CONTACT (match each starter's hand to the other line-up: winner, total, F5, strikeouts, hits, total bases, home runs; contact far from results = luck that fades), BATTING ORDER (plate appearances by slot: hits, runs, RBI, total bases), the weather, wind and roof under WEATHER, VENUE & OFFICIALS with PITCHING STAFF & PARK. Also in baseball: PITCHING STAFF & PARK also gives each starter's leash (pitches per inning, usual exit pitch count, 6+ IP share, the outs and batters they imply; a tight leash after a short start or a return caps it) — set every starting pitcher's IP / outs, batters faced, hits and walks allowed from it — and his strikeouts from its own-K-rate figure only in college baseball or for an MLB starter STRIKEOUT MATCHUP doesn't list — and give the bullpen the innings that are left (late innings, F5 against the full game); its bullpen line says who is likely out or limited tonight (pitched the last two days, 30+ pitches yesterday, 3 of 4 days) and how the available pen's ERA compares with the whole pen's — a worn pen adds runs in the late innings: the total, team totals, the full game against the F5, and the winner when it projects close; STRIKEOUT MATCHUP (MLB: each starter's strikeout rate met with the opposing nine's rate against his hand, times the batters his leash gives him — start every starting pitcher's K in player_projections, and team_stats strikeouts (by its pitchers), there — its matchup K replaces the leash's own-K-rate figure; a line-up not yet confirmed is last game's nine, so check LINEUP INFO); WEEKEND VS MIDWEEK (college baseball: weekend series bring a team's best starters; midweek games are often bullpen days with more runs and wider ranges — use tonight's row for the total, team totals, F5, the winner and the starters' outs and strikeouts); in LEFT / RIGHT SPLITS, PITCH MIX & CONTACT a starter's fastball down 1.5+ mph from his earlier outings, or fading 2+ mph within tonight's game, means fewer strikeouts and an earlier exit: lower his K and outs, and lift the other side's runs a little — live, it is the first sign he is tiring.
-  · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, games a match and how close the sets run, tiebreaks, deciding sets, form on this surface, the record after winning and after losing the 1st set, meetings set by set; recent results with each opponent's rank and how the player does against opponents ranked like tonight's; and each player's load — days since his last match, sets and time on court in the last days, a match he retired from — fatigue matters late in long tournaments and in deciding sets) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults — hold, break and break-point rates come from every point; first serve, aces and double faults from the notable games only): the winner, the set score, total games, tiebreaks, aces, breaks of serve. SETS & TOTAL GAMES MODEL is the script's own maths from both players' complete hold, break and point rates: start the winner, the set score, total games, a tiebreak, a deciding set and the first-set winner from it, then move it for surface, form, load and the meetings in MATCH SET-UP; live it starts from the score.
-  · UFC — GAME FLOW's distance line (each fighter's distance share and how his fights ended, the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time — Real's card gives the scheduled rounds; live, the finish chance from the round being fought): go the distance, method, round, each fighter inside the distance; STRIKES & TAKEDOWNS PER MINUTE (each fighter's career rates on Real met tonight × the expected fight time, and if it goes the distance): significant-strike and takedown projections; FIGHTERS' layoff (a year out is a long layoff): the winner, a finish.
-  · Golf — RECENT FORM (each contender's last events: finishes, cuts, top-10s, a weighted average finish): with the ranking, the base for the winner, top-N and finishing positions. Also (1.59): SCORING SWINGS how far each contender's rounds swing and, where Real lists a putting number, his finish in his better and worse putting weeks — a streaky putter's top-N lines are less sure than his average says; FIELD SCORE SPREAD how far the places finished behind last year's winner, for score-to-par lines. Also (1.67.0 j): ROUND CONDITIONS the field's scoring by round on Real's leaderboard (the average round against par, the low and high, the share under par, the round being played so far, the cut and the places' scores now) — for a round's score lines and how far a score to par still moves; COURSE HISTORY each contender at this event last year (his finish, score to par and rounds, and his rounds there against his rounds in his last events) — one edition only: a lean for top-N and finishing positions, never the base.
+  · Tennis — MATCH SET-UP, SETS & TIEBREAKS (surface, best-of, round; sets, games a match and how close the sets run, tiebreaks, deciding sets, form on this surface, the record after winning and after losing the 1st set, meetings set by set; recent results with each opponent's rank and how the player does against opponents ranked like tonight's; and each player's load — days since his last match, sets and time on court in the last days, a match he retired from — fatigue matters late in long tournaments and in deciding sets) and SERVE & RETURN (hold and break rates, points behind first and second serve, aces, double faults — hold, break and break-point rates come from every point; first serve, aces and double faults from the notable games only): the winner, the set score, total games, tiebreaks, aces, breaks of serve. SETS & TOTAL GAMES MODEL is the script's own maths from both players' complete hold, break and point rates: start the winner, the set score, total games, a tiebreak, a deciding set and the first-set winner from it, then move it for surface, form, load and the meetings in MATCH SET-UP; live it starts from the score. Also (1.69.0 g): BREAK COUNT PACE each player's breaks a set and break points a return game from his own matches, and tonight his breaks, return games and break points by how many sets it goes — the base for breaks of serve and break-point lines (a longer match leaves more return games); SERVE & RETURN's aces and double faults a service game met with tonight's service games by sets — for ace and double-fault lines (a rate from the notable games alone runs high: it says so).
+  · UFC — GAME FLOW's distance line (each fighter's distance share and how his fights ended, the script's chance the fight goes the distance, each fighter inside it, a finish a round and the expected fight time — Real's card gives the scheduled rounds; live, the finish chance from the round being fought): go the distance, method, round, each fighter inside the distance; STRIKES & TAKEDOWNS PER MINUTE (each fighter's career rates on Real met tonight × the expected fight time, and if it goes the distance): significant-strike and takedown projections; FIGHTERS' layoff (a year out is a long layoff): the winner, a finish. Also (1.69.0 g): STRIKES & TAKEDOWNS PER MINUTE by how the fight ends (each fighter's strikes at a finish in each round and at the distance, a round begun, and each strikes line as the minutes it needs against how often the fight lasts that long) — a strikes line is mostly how long the fight lasts; GAME FLOW's decisions and cards (each fighter's decisions on file with Real's word and the cards, and tonight a decision to each and "wins 30-27" on all three cards and on at least one) — a decision-score line is a decision win by that score, so its No wins on any finish.
+  · Golf — RECENT FORM (each contender's last events: finishes, cuts, top-10s, a weighted average finish): with the ranking, the base for the winner, top-N and finishing positions. Also (1.59): SCORING SWINGS how far each contender's rounds swing and, where Real lists a putting number, his finish in his better and worse putting weeks — a streaky putter's top-N lines are less sure than his average says; FIELD SCORE SPREAD how far the places finished behind last year's winner, for score-to-par lines. Also (1.67.0 j): ROUND CONDITIONS the field's scoring by round on Real's leaderboard (the average round against par, the low and high, the share under par, the round being played so far, the cut and the places' scores now) — for a round's score lines and how far a score to par still moves; COURSE HISTORY each contender at this event last year (his finish, score to par and rounds, and his rounds there against his rounds in his last events) — one edition only: a lean for top-N and finishing positions, never the base. Also (1.69.0 g): KEY PLAYERS' finishes counted (top 5 / 10 / 20, inside 10.5 / 20.5 / 30.5, cuts, the median finish) and his score to par where he made the cut — for a finishing-position line; LAST YEAR AT THIS EVENT read both ways (the score each place took, how many finished at or under each score, each key golfer's usual finish at that place's score) — for a score-to-par line, if the course plays as it did.
   · In-game, the "TONIGHT so far" lines inside these sections (tonight's shots and xG, pitch mix and velocity, shot range, foul trouble, substitutions, serve numbers) are the live evidence: project the rest from each side's usual numbers adjusted by them, never from the scoreboard's pace alone.
 - Also: INJURIES / STATUS is the official word on who plays (its "got hurt during a recent game" list flags players to double-check); LINEUP INFO is the confirmed lineup when there is one; REAL POLLS are crowd sentiment, not evidence (see the crowd rule below); REST & SCHEDULE is fatigue and travel; golf's CURRENT LEADERBOARD and LAST YEAR AT THIS EVENT are the tournament so far and course history.
 - SCORING MODEL (basketball): the script's own projection, backtested on Real's games (before tip it's as accurate as the best pre-game numbers; in-game it beats "on pace for" by a wide margin). projected_points starts there. Move away from it only for something specific the season numbers don't already include (a key player out, a lineup change, a likely blowout's garbage time), by a measured amount, and say why in key_factors. In-game, NEVER project the rest from tonight's pace — the rest of a game follows the pre-game rate far more than the pace so far, and hot or cold shooting fades.
@@ -11208,6 +11526,7 @@ Answer with the JSON object described by the response format.`;
     }
     if (w.set) { // a set's own market: settled when that set is over
       const r = st.rows[w.set - 1]; if (!r || !r[2]) return null;
+      if (/tie[- ]?break/.test(mk) && yes != null && !over && !under) return r[4] ? null : !!r[3] === yes ? 'won' : 'lost'; // (1.69.0 (g): "Set 1 Tiebreak · Yes" by the set's own row — never a made-up one)
       if (over || under) { if (!/\bgames?\b/.test(mk) || r[4] || teamOf(t, names) || sideIn(t.market, names)) return null; const L = pickLine(pick); return Number.isFinite(L) ? ((r[0] + r[1] > L) === over ? 'won' : 'lost') : null; } // (review: the set's games only — never a player's, never a set's made-up games)
       if (/winner|\bwin\b|to win|moneyline/.test(mk) && !/handicap|spread|correct|exact|betting/.test(both)) {
         if (yes != null) { const sd = sideIn(t.market, names) || (tm !== undefined && tm !== null ? tm : null); if (!sd) return null; return ((r[2] === 'A') === (sd === 'a')) === yes ? 'won' : 'lost'; } // (review: "to win Set 1 · No")
@@ -11219,8 +11538,9 @@ Answer with the JSON object described by the response format.`;
       const has = sd === 'a' ? st.sa : st.sb, want = yes ?? (sideIn(pick, names) ? sideIn(pick, names) === sd : null); if (want == null) return null;
       return has >= 1 ? (want ? 'won' : 'lost') : done ? (want ? 'lost' : 'won') : null;
     }
+    { const v = tnDecided169(t, pick, st, done, need, mk, pk, over, under, names); if (v !== undefined) return v; } // (1.69.0 (g): a player's games, the games handicap, set betting)
     if (over || under) {
-      const L = pickLine(pick); if (!Number.isFinite(L) || teamOf(t, names) || sideIn(t.market, names)) return null; // (a player's own games: not counted here)
+      const L = pickLine(pick); if (!Number.isFinite(L) || teamOf(t, names) || sideIn(t.market, names)) return null; // (a player's own games: tnDecided169's)
       if (w.what === 'sets') { const n = st.sa + st.sb, lo = done ? n : n + need - Math.max(st.sa, st.sb), hi = done ? n : bo; return ou(n, lo, hi, L); }
       if (/\bgames?\b/.test(mk) && !st.guess) { // (review: a games line only when it says games — a bare "Total" is left alone; never on made-up games)
         const n = st.done + st.ga + st.gb; if (done) return ou(n, n, n, L);
@@ -11233,6 +11553,42 @@ Answer with the JSON object described by the response format.`;
       }
     }
     return null;
+  }
+  /** (1.69.0 (g) — the markets the v1.68.0 report's tennis misses named that the score settles and tnDecided left open, from the same set
+   *  rows: a player's own games won ("Landaluce Total Games Won · Over 12.5" — the Over won once he has more, the Under lost; either at the
+   *  end), the games handicap ("Blanch -3.5 games": his games less the other's, at the end), set betting / the correct score in sets
+   *  ("Set Betting · Blanch 2-1": lost once either player has more sets than it says, else at the end). Never on made-up games (st.guess);
+   *  a match that ended early never reaches here. → 'won' / 'lost' / null (its market, not settled yet) / undefined (not one of these). */
+  function tnDecided169(t, pick, st, done, need, mk, pk, over, under, names) {
+    const sdP = sideIn(pick, names), tm = teamOf(t, names), own = sdP || (tm !== undefined && tm !== null ? tm : null) || sideIn(t.market, names), both = `${mk} ${pk}`;
+    if (/set betting|correct score|exact (?:set )?score|set score|score in sets/.test(mk) || (/\bsets?\b/.test(mk) && /\b[0-3]\s?[-–:]\s?[0-3]\b/.test(pk) && !/\bgames?\b/.test(mk))) {
+      const m = /\b([0-3])\s?[-–:]\s?([0-3])\b/.exec(pk); if (!m) return null;
+      const x = +m[1], y = +m[2]; if (Math.max(x, y) !== need || x === y) return null; // (a set score the match can end on only)
+      if (!own) return null; // (no player named: "2-1" alone can be read either way)
+      const me = own === 'a' ? st.sa : st.sb, op = own === 'a' ? st.sb : st.sa;
+      if (/^no\b/.test(pk)) return null; // (a set-betting No: left to the review)
+      if (me > x || op > y) return 'lost';
+      return done ? (me === x && op === y ? 'won' : 'lost') : null;
+    }
+    if (/handicap|spread/.test(mk) && /\bsets?\b/.test(both) && !/\bgames?\b/.test(both) && !over && !under) { // the sets handicap ("Blanch -1.5 sets"): his sets less the other's
+      const hm = /(?:^|[\s(])([+-])\s?(\d+(?:\.\d+)?)\b/.exec(pk); if (!hm || !own) return null;
+      const L = (hm[1] === '-' ? -1 : 1) * +hm[2], me = own === 'a' ? st.sa : st.sb, op = own === 'a' ? st.sb : st.sa;
+      if (done) { const m = me - op + L; return m > 0 ? 'won' : m < 0 ? 'lost' : null; }
+      return need - op + L < 0 ? 'lost' : me - need + L > 0 ? 'won' : null; // (the margin at the end lies between me − need, if he loses, and need − op, if he wins)
+    }
+    if (!/\bgames?\b/.test(mk) || st.guess) return undefined;
+    const games = sd => st.rows.reduce((a, r) => a + (+(sd === 'a' ? r[0] : r[1]) || 0), 0);
+    if (/handicap|spread|\bline\b|margin|[+-]\s?\d+(?:\.\d+)?\s*games?/.test(both) && !over && !under) {
+      const hm = /(?:^|[\s(])([+-])\s?(\d+(?:\.\d+)?)\b/.exec(pk); if (!hm || !own || !done) return hm && own ? null : undefined;
+      const L = (hm[1] === '-' ? -1 : 1) * +hm[2], mar = games(own) - games(own === 'a' ? 'h' : 'a') + L;
+      return mar > 0 ? 'won' : mar < 0 ? 'lost' : null; // (a whole-number line landed on: a push — the review's)
+    }
+    if ((over || under) && (sideIn(t.market, names) || (tm && /games won|player(?:'s)? games|\bplayer\b/.test(mk)))) { // (a player named in the market, or Claude's side on a market that says it is a player's — never a match total Claude gave a side)
+      const sd = sideIn(t.market, names) || tm, L = pickLine(pick); if (!Number.isFinite(L)) return null;
+      const n = games(sd); if (n > L) return over ? 'won' : 'lost';
+      return done ? (over ? 'lost' : 'won') : null;
+    }
+    return undefined;
   }
   function scoreDecided(t, pick, game, names, sport = game?.sport) {
     if (sport === 'tennis') { const v = tnDecided(t, pick, game, names); if (v) return v; if (/\bgames?\b|tie[- ]?break/.test(String(t.market || '').toLowerCase())) return null; } // (1.63.3: sets, games and tiebreaks by the set score; a match's games never by its sets — Real's score)
@@ -12452,7 +12808,7 @@ Answer with the JSON object described by the response format.`;
       let L = rung ? +rung[1] - 0.5 : pickLine(pick); if (!Number.isFinite(L)) L = numIn(mk.replace(/\b(1st|2nd|3rd|4th)\b|\bh[12]\b|\b[12]h\b|\bq[1-4]\b/gi, ''));
       if (!Number.isFinite(L)) return null;
       const stat = countsOf(t), who = (tm !== undefined ? tm : sideIn(mk, names)) || 'game';
-      const unit = stat ? 'stat ' + (t.counts && t.counts !== 'other' && String(t.counts).toLowerCase() !== 'score' ? String(t.counts).toLowerCase() : stat[0].join('+')) : scope ? 'of ' + scope : 'score';
+      const unit = stat ? 'stat ' + (stat !== HRE_ALTS && t.counts && t.counts !== 'other' && String(t.counts).toLowerCase() !== 'score' ? String(t.counts).toLowerCase() : stat[0].join('+')) : scope ? 'of ' + scope : 'score'; // (1.69.0 (g): hits + runs + errors is its own count — never "stat hits", which folded it into the hits total's ladder)
       return { k: `total|${unit}|${who}|${win}`, d: over ? 'over' : 'under', l: L };
     }
     if (/^(the )?(draw|tie)\b(?!\s*no bet)/i.test(pick) || /clean sheet|to nil|to score|overtime|\bot\b|margin|exact|correct score|both halves|each half|either half|from behind|\brace\b|last (team|to|goal|score|point)|highest scoring/.test(both)) return null;
@@ -14139,6 +14495,9 @@ Answer with the JSON object described by the response format.`;
     ['soccer', 'SUBSTITUTIONS', 'SUB(STITUTE)? SCORERS? | BENCH (SCORERS?|GOALS?) | SCORING SUBS? | IMPACT SUBS? | (2ND|SECOND)-HALF (SUBS?|SUBSTITUTIONS?|SUBSTITUTES?)( IMPACT| OUTPUT)?', 0],
     ['soccer', 'PENALTIES & SET-PIECE TAKERS', 'PENALTY (WON|CONCEDED|AWARDED) (RATE|FREQUENCY) | PENALTIES? (WON|CONCEDED|AWARDED) (RATES?|FREQUENCY) | PENALTIES? AWARDED', 1],
     ['soccer', 'SHORT REST & ROTATION', 'ATTACK (REFRESH|ROTATION|CHANGES?)( OUTPUT)? | ROTATED (FORWARDS?|FRONT LINE)', 9],
+    // 1.69.0 (g) — tennis's ask of the v1.68.0 report ("add / take deeper: BREAK COUNT PACE ×1 — breaks per set for each side"): BREAK COUNT
+    // PACE after SETS & TOTAL GAMES MODEL. (SERVE & RETURN's own "BREAK (RATE|POINTS?)" stays its own: none of these names is one of them.)
+    ['tennis', 'BREAK COUNT PACE', 'BREAKS (PER|A) SET | BREAKS? OF SERVE (PACE|COUNT|PROJECTION|PER SET|MODEL) | BREAK-COUNT (PROJECTION|MODEL) | BREAK (CHANCES?|OPPORTUNITIES) (PACE|COUNT|PROJECTION|PER SET|VOLUME) | BREAK-POINT (PACE|VOLUME|COUNT|CHANCES?|OPPORTUNITIES)( PER (SET|MATCH))?', 13],
   ].map(([inS, to, asked, since = 1]) => {
     const FIX_SPORTS = { hoops: [...HOOPS], nba: ['nba'], football: ['nfl', 'ncaaf'], nfl: ['nfl'], soccer: ['soccer'], nhl: ['nhl'], baseball: ['mlb', 'ncaabb'], mlb: ['mlb'], ncaabb: ['ncaabb'], tennis: ['tennis'], ufc: ['ufc'], golf: ['golf'] };
     const src = asked.replace(/ \| /g, '|').replace(/-/g, '[- ]?') // (only the top-level separators, always written " | ": a space inside a group — "EMPTY-NET( GOALS?| RATE)?" — is part of the name)
@@ -17703,10 +18062,14 @@ Answer with the JSON object described by the response format.`;
   const gameHalfScore = () => { for (const h of inGameRecs(cur.preds).reverse()) for (const r of [h, ...(h.earlier || [])]) { const x = halfOf(r); if (x) return x; } return null; };
   // "blocked shots" has to be asked before "shots" (it used to be read off the shots-on-goal column). Football touchdowns are not a
   // team-box column at all — Real's team "td" is DEFENSIVE touchdowns only — so they are counted from the players' lines (footballTds, TD_ALTS).
+  /** (1.69.0 (g) — baseball's "Hits + Runs + Errors", a market Real's lists carry: it was read as the hits alone — teamStatAlts found
+   *  "hits" in it, and a pick counting hits was settled on them: "NYY Hits + Runs + Errors · Over 12.5" lost at 9 hits, 3 runs and an
+   *  error.) Its own entry, ahead of hits: a sentinel (no box has the column) that teamCount hands to hreCount — HRE_RE / HRE_ALTS are
+   *  that entry, named right after the list (inside the list's block, which tests/teamstat_unit.js reads as written). */
   const TEAM_STATS = [
     [/power[- ]?play goals?|\bppg\b/i, [['ppg']]], // (1.63.1: the NHL's power-play goals — before every other entry: "goals" is no other count's)
     [/corners?/i, [['cor'], ['corners']]], [/\bred cards?\b|\bsent off\b|\bsending[- ]offs?\b|\bdismissals?\b/i, [['red']]], [/\byellow cards?\b/i, [['yellow']]], [/cards?|bookings?/i, [['yellow', 'red']]], /* (1.30: a red card is a red card — "Red Cards Under 0.5" used to count every booking, lost on a yellow) */ [/shots on (target|goal)|\bsog\b|\bsot\b/i, [['sot'], ['sog']]], [/blocked shots/i, [['blks']]], [/\bshots\b/i, [['chance'], ['sog']]],
-    [/\bqb hits?\b|\bquarterback hits?\b/i, [['qbh']]], /* (1.69.0 (f): football's quarterback hits — the defence's qbh, never baseball's or hockey's hits) */ [/\bhits\b/i, [['hits'], ['h/ab']]], [/penalty minutes|\bpim\b/i, [['pim']]], [/\bpenalties\b/i, [['pty']]], [/strikeouts?/i, [['k'], ['so']]], [/\bwalks?\b|bases on balls/i, [['bb']]], [/home runs?|\bhomers?\b/i, [['hr']]], [/stolen bases?/i, [['sb']]],
+    [/\bhits?\s*(?:\+|,|&|and)\s*runs?\s*(?:\+|,|&|and)\s*errors?\b|\bh\s*\+\s*r\s*\+\s*e\b|\bh\/r\/e\b/i, [['h+r+e']]], /* (1.69.0 (g): baseball's hits + runs + errors — never its hits alone; hreCount counts it) */ [/\bqb hits?\b|\bquarterback hits?\b/i, [['qbh']]], /* (1.69.0 (f): football's quarterback hits — the defence's qbh, never baseball's or hockey's hits) */ [/\bhits\b/i, [['hits'], ['h/ab']]], [/penalty minutes|\bpim\b/i, [['pim']]], [/\bpenalties\b/i, [['pty']]], [/strikeouts?/i, [['k'], ['so']]], [/\bwalks?\b|bases on balls/i, [['bb']]], [/home runs?|\bhomers?\b/i, [['hr']]], [/stolen bases?/i, [['sb']]],
     [/free throws?/i, [['fts']]], [/tackles? for (?:a )?loss|\btfls?\b/i, [['tfl']]], /* (1.69.0 (f): tackles for loss are the defence's tfl, never its tackles) */ [/tackles?/i, [['tkl']]], [/sacks?/i, [['sack']]], [/\bsafet(?:y|ies)\b/i, [['sfty']]], /* (the NFL watch, PIT @ JAX: "Safety Scored" was never followed — Real's team box has sfty, the defence's safeties; ahead of touchdowns) */ [/\b(?:field goals?|fgs?|fgm)\b(?<!(?:missed|blocked|attempted)\s+(?:field goals?|fgs?|fgm))(?!.*(?:attempt|\btried\b|\batt\b|%|percent|\bpct\b|missed|blocked))/i, [['fg']]], /* (1.69.0 (f): a football side's field goals — its kickers' made field goals, footballFgs; never the tries, a rate or a miss, never basketball's, which the tracker leaves alone) */ [/touchdowns?|\btds?\b/i, [['td']]], [/first downs?/i, [['fd']]],
     [/penalty yards/i, [['ptyyds']]], /* (1.69.0 (f): "Total Penalty Yards" was read as total yards) */ [/rushing yards/i, [['ruyds']]], [/passing yards/i, [['pyds']]], [/total yards|\byards\b/i, [['yds']]], [/turnovers?|giveaways/i, [['to'], ['gva']]],
     [/interceptions?/i, [['int']]], [/threes|3-?pointers?|3pm|3pt/i, [['3fg']]], [/rebounds?/i, [['reb']]], [/\bassists?\b/i, [['ast']]], [/steals?/i, [['stl']]],
@@ -17715,9 +18078,10 @@ Answer with the JSON object described by the response format.`;
   const TD_ALTS = TEAM_STATS.find(([re]) => re.test('touchdowns'))[1]; // the entry footballTds stands in for
   const FG_ALTS = TEAM_STATS.find(([re]) => re.test('field goals'))[1]; // (1.69.0 (f)) the entry footballFgs stands in for — a side's made field goals, its kickers' lines added
   const PPG_RE = TEAM_STATS[0][0], PPG_ALTS = TEAM_STATS[0][1]; // (1.63.1: the entry ppGoals stands in for — the NHL's power-play goals, Real's pp% × ppo, as finalFacts reads them)
+  const [HRE_RE, HRE_ALTS] = TEAM_STATS.find(([, a]) => a.length === 1 && a[0].length === 1 && a[0][0] === 'h+r+e'); // (1.69.0 (g): the entry hreCount stands in for — baseball's hits + runs + errors)
   // both teams together, per game — used for what's left when a pick has no projection of its own
   const TEAM_TYPICAL = { soccer: { cor: 10, 'yellow+red': 4.2, red: 0.2, yellow: 4, sot: 8.5, chance: 24, tkl: 36, ast: 2 }, nhl: { sog: 58, hits: 44, pim: 14, blks: 28, gva: 18, ppg: 1.3 }, nfl: { sfty: 0.07, sack: 4.8, td: 4.8, fd: 39, ruyds: 230, pyds: 440, yds: 670, to: 2.6, int: 1.5, pty: 12, fg: 3.3, qbh: 10, tfl: 10, ptyyds: 100 },
-    mlb: { 'h/ab': 16.5, k: 16.5, bb: 6.3, hr: 2.3, sb: 1.2 }, ncaabb: { 'h/ab': 18, k: 15, bb: 8.5, hr: 2, sb: 2.5 },
+    mlb: { 'h/ab': 16.5, k: 16.5, bb: 6.3, hr: 2.3, sb: 1.2, 'h+r+e': 27 }, ncaabb: { 'h/ab': 18, k: 15, bb: 8.5, hr: 2, sb: 2.5, 'h+r+e': 32 }, // (h+r+e, 1.69.0 (g): hits + runs + about an error a side)
     ncaaf: { sack: 4.5, td: 6.4, fd: 42, ruyds: 330, pyds: 470, yds: 800, to: 3, int: 1.6, pty: 12, fg: 2.8, qbh: 8, tfl: 11, ptyyds: 110 }, nba: { '3fg': 27, reb: 88, ast: 52, to: 27, stl: 15, blk: 10, pf: 38, fts: 35 }, wnba: { '3fg': 16, reb: 70, ast: 40, to: 26, stl: 15, blk: 8, pf: 36, fts: 30 },
     ncaam: { '3fg': 15, reb: 66, ast: 26, to: 23, stl: 12, blk: 6, pf: 34, fts: 26 }, ncaaw: { '3fg': 12, reb: 72, ast: 28, to: 31, stl: 16, blk: 7, pf: 34, fts: 28 } };
   const teamStatAlts = text => { if (/\blongest\b/i.test(text)) return null; /* (1.69.0 (f): "Longest Touchdown" is a length, never the touchdowns count) */ for (const [re, alts] of TEAM_STATS) if (re.test(text)) return alts; return null; };
@@ -17770,7 +18134,7 @@ Answer with the JSON object described by the response format.`;
     m = ` ${m.trim().split(/\s+/).filter(w => !nw.has(w)).join(' ')} `; // …then word by word ("Blues Team Total")
     return (m.match(NOT_SCORE) || []).filter(w => !(sport === 'tennis' && /^sets?$/.test(w)) && !(sport === 'wnba' && w === 'aces') && !(sport !== 'golf' && w === 'eagles')).join(' ');
   }
-  const isTeamStatMarket = mk => !!teamStatAlts(mk) && !/\b(goals?|points?|runs?|score)\b/i.test(String(mk).replace(/power[- ]?play goals?|corners?|cards?|shots? on (goal|target)|goal ?kicks?|\b(sog|sot)\b|points? off|paint points|fast[- ]?break points|second[- ]chance points|home runs?|field goals?/gi, ''));
+  const isTeamStatMarket = mk => !!teamStatAlts(mk) && !/\b(goals?|points?|runs?|score)\b/i.test(String(mk).replace(HRE_RE, ' ').replace(/power[- ]?play goals?|corners?|cards?|shots? on (goal|target)|goal ?kicks?|\b(sog|sot)\b|points? off|paint points|fast[- ]?break points|second[- ]chance points|home runs?|field goals?/gi, ''));
   /** A team-stat pick (corners, cards, shots, hits, sacks…) as counted events still to come: { m: expected more, base: already there,
    *  L: the line, over } from its own projection — or null when it isn't one, or can't be read. */
   const poisCdf = (m, x) => { if (x < 0) return 0; if (m > 400) return phi((x + 0.5 - m) / Math.sqrt(m)); let term = Math.exp(-m), sum = term; for (let i = 1; i <= x; i++) { term *= m / i; sum += term; } return Math.min(1, sum); }; // (past a few hundred: the normal it tends to — exp(-m) would underflow)
@@ -17840,7 +18204,7 @@ Answer with the JSON object described by the response format.`;
     }
   }
   /** The team-box labels a team pick counts (corners, touchdowns…), or null when it's about the score. */
-  const countsOf = t => { const c = String(t?.counts || '').toLowerCase().trim(); if (c === 'score') return PPG_RE.test(String(t?.market || '')) ? PPG_ALTS : null; /* (1.63.1: power-play goals said to count the score are still that count) */ if (c === 'cards') { const m = teamStatAlts(String(t?.market || '')); if (m && m.length === 1 && m[0].length === 1 && /^(red|yellow)$/.test(m[0][0])) return m; } /* (1.30: counts "cards" on a red-card market — the red column alone) */ if (c && c !== 'other' && COUNTS.includes(c)) return teamStatAlts(c); return isTeamStatMarket(t?.market || '') ? teamStatAlts(t.market) : null; };
+  const countsOf = t => { const c = String(t?.counts || '').toLowerCase().trim(); if (HRE_RE.test(String(t?.market || ''))) return HRE_ALTS; /* (1.69.0 (g): hits + runs + errors, whatever it says it counts) */ if (c === 'score') return PPG_RE.test(String(t?.market || '')) ? PPG_ALTS : null; /* (1.63.1: power-play goals said to count the score are still that count) */ if (c === 'cards') { const m = teamStatAlts(String(t?.market || '')); if (m && m.length === 1 && m[0].length === 1 && /^(red|yellow)$/.test(m[0][0])) return m; } /* (1.30: counts "cards" on a red-card market — the red column alone) */ if (c && c !== 'other' && COUNTS.includes(c)) return teamStatAlts(c); return isTeamStatMarket(t?.market || '') ? teamStatAlts(t.market) : null; };
   /** Which side a team pick is about from Claude's own "team" ('a'/'h'), null for both teams, undefined when it didn't say (read the wording). */
   const teamOf = (t, names) => { const x = String(t?.team || '').trim(); if (!x) return undefined; if (/^(game|both|match|total|all|none|-)$/i.test(x)) return null; return sideIn(x, names) || undefined; };
   /** A team stat from the live team box (teamId null = both teams added together). */
@@ -17894,7 +18258,25 @@ Answer with the JSON object described by the response format.`;
     if (teamId == null && [...sides].some(t => !kick.has(t))) return null;
     return n;
   }
-  const teamCount = (tb, pb, teamId, alts) => (alts === TD_ALTS ? footballTds(pb, tb, teamId) : alts === PPG_ALTS ? ppGoals(tb, teamId) : alts === FG_ALTS ? footballFgs(pb, tb, teamId) : teamStatValue(tb, teamId, alts));
+  const teamCount = (tb, pb, teamId, alts) => (alts === TD_ALTS ? footballTds(pb, tb, teamId) : alts === PPG_ALTS ? ppGoals(tb, teamId) : alts === FG_ALTS ? footballFgs(pb, tb, teamId) : alts === HRE_ALTS ? hreCount(tb, teamId) : teamStatValue(tb, teamId, alts));
+  /** (1.69.0 (g)) Baseball's hits + runs + errors for a side (teamId null: both): its hits (Real's hits, else h/ab's made), its errors (an
+   *  e / errors column, else the field beside the stat list, else Real's "E" row) and its runs (an r / runs column, else the game's score,
+   *  else the innings' rows) — null when any of the three can't be read, never a part of it passed off as the whole. */
+  function hreCount(tb, teamId, game = null, per = null) {
+    const rows = (tb || []).filter(r => teamId == null || r.teamId === teamId); if (!rows.length) return null;
+    const P = Array.isArray(per) ? per : [], row = lab => P.find(q => String(q?.label ?? '').trim().toUpperCase() === lab), inn = P.filter(q => /^\d+$/.test(String(q?.label ?? '').trim()));
+    let n = 0;
+    for (const r of rows) {
+      const m = statMap(r.statValues || []), num = ks => { for (const k of ks) if (k in m) { const v = parseStat(m[k]); if (v) return v[0]; } return null; }, top = k => (r[k] != null && r[k] !== '' && Number.isFinite(+r[k]) ? +r[k] : null);
+      const away = game ? r.teamId === game.awayTeamId : null, side = q => (q && away != null ? +(away ? q.awayTeamScore : q.homeTeamScore) : NaN);
+      const h = num(['hits', 'h/ab']) ?? top('hits'), Er = side(row('E')), e = num(['e', 'errors', 'err']) ?? top('errors') ?? (Number.isFinite(Er) ? Er : null);
+      const sc = game && away != null ? +(away ? game.awayTeamScore : game.homeTeamScore) : NaN, ir = inn.length && away != null ? inn.reduce((a, q) => a + (+(away ? q.awayTeamScore : q.homeTeamScore) || 0), 0) : null;
+      const rr = num(['r', 'runs']) ?? top('runs') ?? (Number.isFinite(sc) ? sc : ir);
+      if (h == null || e == null || rr == null) return null;
+      n += h + e + rr;
+    }
+    return n;
+  }
   /** 1.28 — an in-game reading's team_stats rows keep what Real's box had at the reading's moment (at0), so the Projections tab's live numbers
    *  count what is still to come from there. Stamped once both Claude steps are done (run()) — never sent to Claude. */
   function stampRowsAt0(pred, stats, game, names) {
@@ -20781,7 +21163,7 @@ Answer with the JSON object described by the response format.`;
     if (tsAlts) { // corners, cards, team shots, hits, sacks, threes… from Real's live team box
       if (win && !(win.s0 === 0 && !ended) && win.what !== 'rest of the game') { if (tsAlts !== FG_ALTS && tsAlts !== TD_ALTS) return null; const tm0 = tTeam !== undefined ? tTeam : side(mk), t2 = { ...t, team: tm0 ? tkOf(names, tm0) : 'game' }; return (tsAlts === FG_ALTS ? fgPartOver : tdPartOver)(t2, rec, game); } // only the whole game, the rest of it, or a first half still being played (1.69.0 (f): football's field goals or touchdowns of a part once it is over — its points by Real's period rows, as a yes / no's)
       const team = tTeam !== undefined ? tTeam : side(mk), teamId = team ? (team === 'a' ? game.awayTeamId : game.homeTeamId) : null;
-      let v = teamCount(cur.liveTeamBox, box, teamId, tsAlts);
+      let v = tsAlts === HRE_ALTS ? hreCount(cur.liveTeamBox, teamId, game, cur.livePeriods) : teamCount(cur.liveTeamBox, box, teamId, tsAlts); // (1.69.0 (g): the runs are the game's score)
       if (v == null && (game.kickoff || game.fracKnown === 1)) v = 0; // a pre-game reading's moment: nothing counted yet
       if (v == null) return null;
       const L = Math.abs(rungLine(shown) ?? pickLine(shown)); // (1.28: a count never goes below 0 — a minus on its line, "Over-2.5", is a dash, never golf's sign)
