@@ -151,7 +151,7 @@ check('READING_SYSTEM: the leash sets a starter\'s strikeouts only in college or
   const st3 = { settings: { minConf: 60, learn: true }, 'learn:nba': rec({ misses: 1, warned: {}, add: { 'MINUTES FROM HERE': { n: 1, what: 'x', last: 'p', at: 5 } }, v: 2 }) };
   load(['getLearn'], st3).getLearn('nba');
   check('…a record 1.27 marked before `built` existed (v 2) is saved once with built set, its take-deeper ask kept', st3['learn:nba'].fix.built === S.FIX_BUILT_V && st3['learn:nba'].fix.add['MINUTES FROM HERE']?.what === 'x');
-  const N = {}; S.noteFix(N, { pick: 'p', add: 'TRANSITION DEFENSE: x' }, { sport: 'nba', names: { a: ['IND'], h: ['CLE'] }, sections: ['GAME'] });
+  const N = {}; S.noteFix(N, { pick: 'p', add: 'ZONE DEFENSE: x' }, { sport: 'nba', names: { a: ['IND'], h: ['CLE'] }, sections: ['GAME'] });
   check('…a new record carries built as well as v', N.fix.v === S.FIX_BUILT_V && N.fix.built === S.FIX_BUILT_V, N.fix);
   // the stale tab's own code path: a 1.26.x fixBuilt sets v to its own 1 and leaves built alone — then this version's fixBuilt moves nothing
   const L = { fix: { misses: 1, warned: {}, add: { 'MINUTES FROM HERE': { n: 1, what: 'y', at: 1 } }, v: 1, built: 2 } };

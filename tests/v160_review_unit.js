@@ -150,7 +150,7 @@ const RULE = { shift: 0, cap: true, ready: true };
     S.cur.game = { status: 'final', isClosed: true, period: 4, awayTeamScore: 100, homeTeamScore: 104 };
     const fin = [strip(S.osStripHtml({ ...r, graded: { at: 1, final: { away: 100, home: 104 }, picks: [] } })), strip(S.osTxt(g.pred.team_picks[0], r))];
     check('9. before the start: the strip and the card\'s line', /^⚠ One game script · 3 of the reading's \d+ picks/.test(pre[0]) && /^Leans on the game · if 212 points or fewer/.test(pre[1]), pre);
-    check('9. in play: neither (the scripts are the game\'s before it started)', live[0] === '' && live[1] === '', live);
+    check('9. in play: no card line, and never the strip of the scripts as before the start (1.68.0 (h): the strip prices them now by the newest reading — osLiveHtml — or says nothing)', live[1] === '' && !/One game script/.test(live[0]) && (live[0] === '' || /Game scripts now/.test(live[0])), live);
     check('9. after the final: both again, the strip saying whether the script came', /It came\.$/.test(fin[0]) && /^Leans on the game/.test(fin[1]), fin); }
   done();
 })();
