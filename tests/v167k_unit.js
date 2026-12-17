@@ -60,10 +60,12 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   T('1. …and its chance since you took it: "since you took it: 74% → 81% → 75% → 67% now, in the last 10 min" (looks before the mark left out)', () => { const h = txt(S.mbmPath(took, st, 67)); return [h === 'since you took it: 74% → 81% → 75% → 67% now, in the last 10 min', h]; });
   T('1. …nothing under 2 minutes of play since the mark, nor for a chance that stood still', () => { S.trdPMem.set('ek|b', [[-400, 70, at1], [-330, 72, at1]]); S.trdPMem.set('ek|c', [[-900, 70, at1], [-600, 71, at1], [-300, 70, at1]]); return [S.mbmPath(took, { nums: { ek: 'ek|b', secs: 320 } }, 72) === '' && S.mbmPath(took, { nums: { ek: 'ek|c', secs: 300 } }, 71) === '', 'none']; });
   // the strip itself: the mark in storage, the game in play — the moment drawn, all inside the ★ box (.nolog)
-  T('1. the strip draws it inside the ★ box (.nolog) — never where the watch log or the problem log reads', () => {
+  T('1. the strip draws it inside the ★ box (.nolog) — the moment, and the path from the looks under the strip row\'s own key (review: the strip\'s path was never drawn by this check)', () => {
     S.store[`mine:nba:${GID}`] = { l: [took], rs: {} };
-    const h = S.mbHtml(), body = h.replace(/^<div class="mbbox nolog">/, '');
-    return [/^<div class="mbbox nolog">/.test(h) && /took at .*74%.* · 41-44 · 6:12 2nd Quarter/.test(txt(h)) && !/66% when you took it/.test(txt(h)) && body.length > 0, txt(h).slice(0, 300)];
+    const st0 = S.liveOf(r.pred.player_props[0], true, r), ek = st0 && st0.nums && st0.nums.ek; if (!ek) return [false, 'no key from liveOf'];
+    S.trdPMem.set(ek, [[-2400, 70, took.at - 60e3], [-2100, 74, at1], [-1900, 81, at1], [-1700, 75, at1], [-1600, 67, at1]]);
+    const h = S.mbHtml(), box = (/^<div class="mbbox nolog">([^]*)<\/div>$/.exec(h) || [])[1] || '';
+    return [/took at .*74%.* · 41-44 · 6:12 2nd Quarter/.test(txt(box)) && !/66% when you took it/.test(txt(h)) && /since you took it: 74% → 81% → (\d+% → )*\d+% now, in the last \d+ min/.test(txt(box)), txt(h).slice(0, 300)];
   });
 }
 
@@ -73,7 +75,7 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   const d0 = new Date(); d0.setHours(0, 0, 0, 0); const today = d0.getTime() + 60000, yday = d0.getTime() - 6 * H1; // (by this browser's day: two minutes past midnight and six hours before it)
   const done = (k, recs, st, f = [108, 109]) => ({ k, e: { s: k.split(':')[0], id: k.split(':')[1], l: 'SAC @ OKC', rec: recs, sl: Object.fromEntries(Object.keys(recs).map(s => [s, 1])), f, st }, sec: 'done', gm: null, st, lab: 'SAC @ OKC' });
   const r3 = done('nba:24255', { pre: [5, 2, 'g'], live: [3, 1, 'g'], live2: [1, 0, 's'] }, today);
-  T('2. a finished game with three readings graded: "final 108-109 · Pre-game 5-2 · Live 3-1 · Late 1-0 by the box" (it said "· 5-2")', () => { const h = txt(S.glRowHtml(r3)); return [/final 108-109 · Pre-game 5-2 · Live 3-1 · Late 1-0 by the box/.test(h), h]; });
+  T('2. a finished game with three readings graded: "final 108-109 · Pre-game 5-2 · Live 3-1 · 2nd half 1-0 by the box" (it said "· 5-2"; review: the panel\'s own names)', () => { const h = txt(S.glRowHtml(r3)); return [/final 108-109 · Pre-game 5-2 · Live 3-1 · 2nd half 1-0 by the box/.test(h), h]; });
   T('2. (guard) one reading: "final 3-2 · 5-1", as before', () => { const h = txt(S.glRowHtml(done('nhl:2026020547', { pre: [5, 1, 'g'] }, yday, [3, 2]))); return [/final 3-2 · 5-1(?! ·)/.test(h) && !/Pre-game/.test(h), h]; });
   const rows = [r3, done('nhl:2026020547', { pre: [2, 2, 's'] }, today + 60000, [0, 3]), done('nhl:2026020548', { pre: [4, 0, 'g'] }, yday, [2, 1])];
   T('3. the bar\'s line: "today 11-5" — every reading of the games that started today (yesterday\'s 4-0 left out)', () => { const h = txt(S.glHeadHtml(rows)); return [/\btoday 11-5\b/.test(h), h]; });
@@ -86,8 +88,8 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   const S = load(['cur', 'view', 'settings', 'op2Note', 'op2Mar', 'tagBets'], { settings: { minConf: 60, totalsHigh: false } });
   const r = rec({ deep: true, op2: { at: Date.now(), w: { team: 'OKC', p: 66 }, agree: true, pts: { away: 106, home: 112.5 }, dTot: -6.1, dMar: 3, rows: {}, n: 0, weak: 0 } });
   r.pred.claude_points = { away: 109, home: 118.5 };
-  T('4. the notice says the margin as well: "Its margin: OKC +7 (the first: OKC +10)." (it said the total alone)', () => { const h = txt(S.op2Note(r)); return [/Second opinion agrees/.test(h) && /Its margin: OKC \+7 \(the first: OKC \+10\)\./.test(h), h]; });
-  T('4. …different sides ahead: both said so — "SAC +2 (the first: OKC +4)"', () => { const h = txt(S.op2Note({ ...r, op2: { ...r.op2, agree: false, w: { team: 'SAC', p: 52 }, pts: { away: 110, home: 108 }, dMar: 6 } })); return [/Its margin: SAC \+2 \(the first: OKC \+4\)\./.test(h) && /differs on who wins/.test(h), h]; });
+  T('4. the notice says the margin as well: "Its margin: OKC +5 (the first: OKC +8)." — the first as the tiles show it (OKC by 7.8), the second moved by the same blend (it said the total alone)', () => { const h = txt(S.op2Note(r)); return [/Second opinion agrees/.test(h) && /Its margin: OKC \+5 \(the first: OKC \+8\)\./.test(h), h]; });
+  T('4. …different sides ahead: both said so — "SAC +4 (the first: OKC +8)"', () => { const h = txt(S.op2Note({ ...r, op2: { ...r.op2, agree: false, w: { team: 'SAC', p: 52 }, pts: { away: 110, home: 108 }, dMar: 6 } })); return [/Its margin: SAC \+4 \(the first: OKC \+8\)\./.test(h) && /differs on who wins/.test(h), h]; });
 }
 
 // ── 5–6. the Results tab: the projected score against the final; why the props missed, by Real's box ──
@@ -99,7 +101,7 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   const gr = { autopsy: { P1: ['MINUTES', 'BLOWOUT'], P3: ['MINUTES'], P3A: ['MINUTES', 'FOULS'], P4: ['MINUTES'] } };
   T('6. why the props missed, every lost prop: "3 props missed: minutes drop ×3 (Dario Acorn, Sami Gale, Jay Willis) · a blowout ×1 (Dario Acorn) · foul trouble ×1 (Sami Gale)" — a safer line with its prop: one prop', () => {
     const h = txt(S.rfMissHtml(r, gr)), A0 = S.AUTOPSY_TXT || {};
-    return [new RegExp(`^Why the props missed, by Real's box 3 props missed: ${A0.MINUTES} ×3 \\(Dario Acorn, Sami Gale, Jay Willis\\) · ${A0.BLOWOUT} ×1 \\(Dario Acorn\\) · ${A0.FOULS} ×1 \\(Sami Gale\\)$`).test(h), h]; });
+    return [new RegExp(`^Why the props missed, by Real's box 3 props missed \\(all at your bar of 60%\\): ${A0.MINUTES} ×3 \\(Dario Acorn, Sami Gale, Jay Willis\\) · ${A0.BLOWOUT} ×1 \\(Dario Acorn\\) · ${A0.FOULS} ×1 \\(Sami Gale\\)$`).test(h), h]; });
   T('6. …a single lost prop: nothing (its own card says it)', () => [S.rfMissHtml(r, { autopsy: { P1: ['MINUTES'] } }) === '', 'none']);
   T('5–6. (source) both on the Results tab: under the record of a reviewed reading and of one settled by the box; the tally above the review\'s misses', () => [/\+ rfTilesHtml\(r, gr\.final\)/.test(SRC) && /\$\{rfTilesHtml\(r, se\.final\)/.test(SRC) && /\+ rfMissHtml\(r, gr\)[^\n]*\n\s*\+ \(\(gr\.misses \|\| \[\]\)\.length \? `<div class="sec">Why the misses missed/.test(SRC), 'source']);
 }
@@ -108,7 +110,7 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
 {
   const S = load(['lbTallyHtml']);
   const B = { hit: [{ k: 1 }, { k: 2 }, { k: 3 }, { k: 4 }], drop: [{ why: 'lost' }, { why: 'below' }], wait: [{ k: 9 }, { k: 8 }, { k: 7 }] };
-  T('7. "So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop" (a line dropped under your bar is no loss)', () => { const h = txt(S.lbTallyHtml(B, 9, false)); return [h === 'So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop', h]; });
+  T('7. "So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop" (a line dropped under your bar is no loss; review: the strip\'s own count)', () => { const h = txt(S.lbTallyHtml(B, 9, false, [{}, {}, {}])); return [h === 'So far: ✓ 4 won · ✗ 1 lost · 9 at your bar now · 3 waiting for the drop', h]; });
   T('7. …the Props tab has nothing waiting; nothing won or lost yet: nothing said', () => { const h = txt(S.lbTallyHtml(B, 5, true)); return [h === 'So far: ✓ 4 won · ✗ 1 lost · 5 at your bar now' && S.lbTallyHtml({ hit: [], drop: [{ why: 'below' }], wait: [{}] }, 3, false) === '', h]; });
   T('7. (source) under the board\'s heading in play — never while the find box searches, nor at the final', () => [/won picks shrink to the top\$\{isProp \?[^\n]*\.<\/div>\$\{lbTallyHtml\(B, list\.length, isProp\)/.test(SRC), 'source']);
 }
@@ -120,7 +122,7 @@ const onScreen = (S, r, g = game(), box = BOX) => Object.assign(S.cur, { sport: 
   let M = null; try { M = S.pmvRows(r.pred.player_projections, S.projLive(r), r); } catch (e) { M = { err: e.message }; }
   const nm = xs => (xs || []).map(x => x.pl.player);
   T('8. running ahead: Aday Marr (10 PTS read 6) first, Dom Sable (12 read 14) — running behind: Zeke Lavell (3 read 20), Jay Willis (0 read 9)', () => [!!M && nm(M.up)[0] === 'Aday Marr' && nm(M.up).includes('Dom Sable') && nm(M.dn).includes('Zeke Lavell') && nm(M.dn).includes('Jay Willis'), M && { up: nm(M.up), dn: nm(M.dn), err: M.err }]);
-  T('8. (guard) the players on track for their projection are not named (Dario Acorn, Sami Gale)', () => [!!M && ![...nm(M.up), ...nm(M.dn)].some(n => /Acorn|Gale/.test(n)), M && [...nm(M.up), ...nm(M.dn)]]);
+  T('8. (guard) the players on track for their projection are not named (Dario Acorn, Sami Gale) — among players it did name (review: a throw left both lists empty and passed)', () => [!!M && !M.err && nm(M.up).length + nm(M.dn).length > 0 && ![...nm(M.up), ...nm(M.dn)].some(n => /Acorn|Gale/.test(n)), M && { named: [...nm(M.up), ...nm(M.dn)], err: M.err }]);
   T('8. the line: "Running ahead: Aday Marr 10 pts › on track for N (read 6) · … Running behind: Zeke Lavell 3 pts › on track for N (read 20)"', () => { const h = txt(S.pmvHtml(r.pred.player_projections, S.projLive(r), r)); return [/^Running ahead: Aday Marr 10 pts › on track for \d+(\.\d)? \(read 6\)/.test(h) && /Running behind: [^]*Zeke Lavell 3 pts › on track for \d+(\.\d)? \(read 20\)/.test(h), h]; });
   T('8. …nothing before a fifth of the game, nor once it is over, nor while the find box searches', () => { onScreen(S, r, game({ period: 1, timeRemainingMinutes: 9, timeRemainingSeconds: 0, awayTeamScore: 8, homeTeamScore: 9 })); const early = S.pmvHtml(r.pred.player_projections, S.projLive(r), r); onScreen(S, r); return [early === '' && S.pmvHtml(r.pred.player_projections, S.projLive(r), r, true) === '' && S.pmvHtml(r.pred.player_projections, { final: true, pl: () => null }, r) === '', early]; });
   T('8. (source) drawn above the player tables', () => [/gp \+ pmvHtml\(plList, lv, r, FW\)[^\n]*\+ groups\.map\(tableFor\)/.test(SRC), 'source']);
