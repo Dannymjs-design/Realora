@@ -18446,19 +18446,21 @@ Answer with the JSON object described by the response format.`;
    * of the game on screen; while the store is live and alive, /light is older news and changes nothing). One state a game, the newest
    * sighting first (bpTake): the clock where the side with the ball was first seen to have it — a change, a new period, or the other side
    * scoring (a new trip) — and the move fades from BP_FULL to BP_HOLD seconds of running clock since (a trip is about 14 s, the shot clock
-   * 24: a ball named again and again is never fresher for it); a sighting naming the side that just scored (Real's lag after a basket) moves
-   * nothing until the value moves; the newest sighting a dead ball (null) — or a field Real leaves empty — moves nothing; college is left out.
+   * 24: whole through a trip, a leader running the clock keeps most of it, and a ball named again and again is never fresher for it); a
+   * sighting naming the side that just scored (Real's lag after a basket) moves nothing until Real names the other side or the score moves
+   * again — a dead ball between keeps the hold; the newest sighting a dead ball (null) — or a field Real leaves empty — moves nothing;
+   * college is left out.
    * The one better number of this group, in liveBase as 1.67.0 (e)'s kneel cut: the game on screen at this moment only (csNow, and its clock
    * the panel's own), never a reading's moment (noNote / nhlMute — nothing of it reaches Claude), the drift trigger's price (noEn: `cs` marks
    * the line `en`) or the live-chance check's (noCs: `ch`). Timeouts move no number — their words stay lgsHtml's on the LIVE line. The
    * Winner tile says it (bpTileHtml). Tab memory only: nothing stored. Its review: the trips by halves alternated exactly (a sawtooth, and
    * ×2 / ×0 under one trip left), the move switched off 4 s after each /light read (a flicker), a store push re-dated the ball every second
    * and a basket's push named the scorer, a newer dead ball let an older side stand — all four fixed here. */
-  const BP_LG = { nba: 1, wnba: 1 }, BP_LATE = 120, BP_NEAR = 6, BP_FOUL = 40, BP_FULL = 8, BP_HOLD = 24, BP_WALL = 150000, BP_Z = 0.2, BP_BACK = 0.8;
-  const bpMem = new Map(); // (`${sport}:${id}` → { sv: the store's last value, live: seen to change in this game, x: the newest sighting, st: { left, per } where its side was first seen with the ball, blk: the side just scored still named })
+  const BP_LG = { nba: 1, wnba: 1 }, BP_LATE = 120, BP_NEAR = 6, BP_FOUL = 40, BP_FULL = 14, BP_HOLD = 24, BP_WALL = 150000, BP_Z = 0.2, BP_BACK = 0.8;
+  const bpMem = new Map(); // (`${sport}:${id}` → { sv: the store's last value, live: seen to change in this game, x: the newest sighting, st: { left, per } where its side was first seen with the ball, blk: the side that just scored while Real still names it — held through a dead ball — or '' })
   let bpForce = '', bpVer = 0, bpCutMemo = { k: '', v: null }, bpKickT = 0, bpLast = '', bpWo = null; // (bpForce: the other side's ball, for the tile's "with X's ball"; bpWo: the Winner tile's chances as winLive anchored them)
   const bpSide = (g, p) => (p == null || p === '' || typeof p === 'object' ? '' : String(p) === String(g?.awayTeamId) ? 'a' : String(p) === String(g?.homeTeamId) ? 'h' : '');
-  function bpMemOf(k) { let m = bpMem.get(k); if (!m) { m = { sv: undefined, live: false, x: null, st: null, blk: false }; bpMem.set(k, m); while (bpMem.size > 8) bpMem.delete(bpMem.keys().next().value); } return m; }
+  function bpMemOf(k) { let m = bpMem.get(k); if (!m) { m = { sv: undefined, live: false, x: null, st: null, blk: '' }; bpMem.set(k, m); while (bpMem.size > 8) bpMem.delete(bpMem.keys().next().value); } return m; }
   const bpSight = (g, sport, p, src, at) => ({ s: bpSide(g, p), sc: lgsSc(g), a: +g.awayTeamScore || 0, h: +g.homeTeamScore || 0, per: +g.period || 0, left: periodLeft(g, sport), at, src });
   /** A sighting into the game's one state — the newest wins (an older one, or an old update of the same moment, is left out). */
   function bpTake(m, y) {
@@ -18466,8 +18468,9 @@ Answer with the JSON object described by the response format.`;
     if (x && y.at < x.at) return;
     if (x && y.per === x.per && y.sc === x.sc && Number.isFinite(y.left) && Number.isFinite(x.left) && y.left > x.left + 1) return; // (Real's clock behind the last sighting's at the same score: an old update)
     const rose = !!(x && y.s && (y.s === 'a' ? y.a > x.a : y.h > x.h)); // (the side named has just scored: the ball is the other side's after a make — Real's field lags)
-    if (!x || y.s !== x.s || y.per !== x.per) { m.st = { left: y.left, per: y.per }; m.blk = rose; }
-    else if (y.sc !== x.sc) { if (rose) m.blk = true; else { m.blk = false; m.st = { left: y.left, per: y.per }; } } // (the other side scored: a new trip for the side with the ball)
+    if (!x || y.per !== x.per) { m.st = { left: y.left, per: y.per }; m.blk = rose ? y.s : ''; }
+    else if (y.sc !== x.sc) { if (y.s !== x.s) m.st = { left: y.left, per: y.per }; if (rose) m.blk = y.s; else { m.blk = ''; m.st = { left: y.left, per: y.per }; } } // (the score moved again: the hold decided afresh — the other side scored: a new trip for the side with the ball)
+    else if (y.s !== x.s) { m.st = { left: y.left, per: y.per }; if (y.s && m.blk && y.s !== m.blk) m.blk = ''; } // (the same score: a dead ball keeps the hold — re-review of 1.68.0 (a): scorer → null → scorer was the scorer's move again —, the other side named lets it go)
     m.x = y; bpVer++; bpKick();
   }
   /** A /light answer of the game on screen — every read lgsSee hears. */
@@ -18498,7 +18501,7 @@ Answer with the JSON object described by the response format.`;
   /** Real's possession as it stands now → { s, src, at, w (the move's weight: 1, fading to 0 from BP_FULL to BP_HOLD s of running clock since
    *  its side was first seen with the ball), run } or null. */
   function bpFresh(sp, g, now = Date.now()) {
-    const m = bpMem.get(`${sp}:${g?.id}`), x = m && m.x; if (!x || !x.s || m.blk || !m.st) return null;
+    const m = bpMem.get(`${sp}:${g?.id}`), x = m && m.x; if (!x || !x.s || (m.blk && m.blk === x.s) || !m.st) return null;
     if (x.per !== (+g.period || 0) || x.sc !== lgsSc(g) || m.st.per !== x.per || !(now - x.at <= BP_WALL) || now - x.at < -1000) return null;
     let lt = null; try { const c = clockNow(now); lt = c && +c.period === +g.period && Number.isFinite(+c.left) ? +c.left : null; } catch { lt = null; }
     if (lt == null) lt = periodLeft(g, sp);
@@ -18568,9 +18571,10 @@ Answer with the JSON object described by the response format.`;
       const e = v => Math.min(0.9995, Math.max(0.0005, v)), cl = v => Math.round(Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, v)) * 100);
       const qa = phi(zOf(e(q)) + zOf(e(alt)) - zOf(e(raw))), S = x.side === 'a' ? A : H, O = x.side === 'a' ? H : A;
       const lead = x.lead > 0 ? `up ${x.lead}` : x.lead < 0 ? `down ${-x.lead}` : 'level';
+      let cap = 1; if (x.foul) { try { const b = liveBase(r, g, {}); cap = Number.isFinite(b?.cs?.bp?.cap) ? b.cs.bp.cap : 1; } catch { cap = 1; } } // (re-review of 1.68.0 (a): the bound took the free throws off the margin — said so, never as a chance they moved)
       const m0 = +g.timeRemainingMinutes || 0, cd = parseFloat(g.clockDecimal), clk = m0 === 0 && Number.isFinite(cd) ? headClock(cd) : `${m0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`; // (the LIVE line's own clock text, as cbgTxt's)
-      const tip = `Who has the ball in the last two minutes, from Real's own possession (${x.src === 'store' ? "Real's live store" : "Real's last read"}, at this score): the side with it has the next trip, so its chance is priced with more of the trips left${x.foul ? `; ahead and in the bonus, it is fouled — two free throws, and the other side's trip back` : ''}. The move is kept small (a few points at most) and fades once the ball has been theirs for a while with nothing new from Real. The lines of this game are priced with it while it stands; timeouts and the bonus are on the LIVE line.`;
-      return `<div class="ts bpt" title="${esc(tip)}"><b>${esc(S)} ball</b> · ${lead} · <span class="gclk">${esc(clk)}</span> — ${esc(S)} ${cl(q)}% (with ${esc(O)}'s ball: ${cl(qa)}%)${x.foul ? ' · fouled, two shots' : ''}</div>`;
+      const tip = `Who has the ball in the last two minutes, from Real's own possession (${x.src === 'store' ? "Real's live store" : "Real's last read"}, at this score): the side with it has the next trip, so its chance is priced with more of the trips left${x.foul ? `; ahead and in the bonus, it is fouled — two free throws, and the other side's trip back${cap < 1 ? ' (the move is at its bound here: the free throws are priced in the total, not in this chance)' : ''}` : ''}. The move is kept small (a few points at most) and fades once the ball has been theirs for a while with nothing new from Real. The lines of this game are priced with it while it stands; timeouts and the bonus are on the LIVE line.`;
+      return `<div class="ts bpt" title="${esc(tip)}"><b>${esc(S)} ball</b> · ${lead} · <span class="gclk">${esc(clk)}</span> — ${esc(S)} ${cl(q)}% (with ${esc(O)}'s ball: ${cl(qa)}%)${x.foul ? (cap < 1 ? ' · fouled — two shots, priced in the total' : ' · fouled, two shots') : ''}</div>`;
     } catch { return ''; }
   }
   /** The Spread tile's foul trouble → "Foul trouble — SAC: D. Sabonis 3 fouls in the 1st half, on the floor · OKC: C. Holmgren 5 fouls,

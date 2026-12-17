@@ -69,7 +69,7 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   setGame({ ...g, timeRemainingSeconds: 17 }); // (six seconds of clock since the read)
   const b6 = S.liveBase(rec, S.cur.game, {}); setGame({ ...g, timeRemainingSeconds: 7 }); const b16 = S.liveBase(rec, S.cur.game, {}); // (sixteen)
   setGame({ ...g, timeRemainingSeconds: 22 }); fresh(); F('lgsSee')({ ...g, timeRemainingSeconds: 50, possessionTeamId: H }); const b28 = S.liveBase(rec, S.cur.game, {}); // (seen at 0:50, 28 s of clock since)
-  T('…it fades as the clock runs with the same ball: whole for 8 s, part at 16 s, gone by 24 s (a trip is about 14 s, the shot clock 24)', () => [b6 && b6.cs && b6.cs.bp && b6.cs.bp.w === 1 && b16 && b16.cs && b16.cs.bp && b16.cs.bp.w > 0 && b16.cs.bp.w < 1 && b28 && !(b28.cs && b28.cs.bp), { w6: b6 && b6.cs && b6.cs.bp && b6.cs.bp.w, w16: b16 && b16.cs && b16.cs.bp && b16.cs.bp.w, at28: b28 && b28.cs }]);
+  T('…it fades as the clock runs with the same ball: whole at 6 s, part at 16 s, gone by 24 s (a trip is about 14 s, the shot clock 24)', () => [b6 && b6.cs && b6.cs.bp && b6.cs.bp.w === 1 && b16 && b16.cs && b16.cs.bp && b16.cs.bp.w > 0 && b16.cs.bp.w < 1 && b28 && !(b28.cs && b28.cs.bp), { w6: b6 && b6.cs && b6.cs.bp && b6.cs.bp.w, w16: b16 && b16.cs && b16.cs.bp && b16.cs.bp.w, at28: b28 && b28.cs }]);
   setGame(g); fresh(); F('lgsSee')({ ...g, possessionTeamId: H });
   setGame({ ...g, homeTeamScore: 104 }); // (a score since)
   T('(guard) …stale after a score', () => { const b = S.liveBase(rec, S.cur.game, {}); return [b && !(b.cs && b.cs.bp), b && b.cs]; });
@@ -158,6 +158,31 @@ const setGame = (g, x = {}) => { Object.assign(S.cur, { sport: 'nba', key: `nba:
   // 5. the tile's clock runs with the LIVE line's
   { const gT = game(4, 0, 23, 101, 102); setGame(gT); fresh(); F('lgsSee')({ ...gT, possessionTeamId: H }); S.view.tab = 'team';
     T('Its review 5: the Winner tile\'s clock runs with the LIVE line\'s (.gclk), never Real\'s last number standing', () => { const h = String(S.predHtml() || ''), m = /<div class="ts bpt"[^>]*>.*?<\/div>/.exec(h); return [!!m && /<span class="gclk">0:23<\/span>/.test(m[0]), m ? m[0].slice(0, 300) : 'no tile line']; }); }
+}
+
+// ── 1. its re-review (each check below fails on bea0679) ──────────────────────────────────────────────────────────────────────────
+{
+  const rec = rec0(); S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec; F('tagBets')(rec.pred, NM, 'nba');
+  const bpNow = () => { const b = S.liveBase(rec, S.cur.game, {}); return b && b.cs && b.cs.bp; };
+  // 1. the hold on the side that just scored, through a dead ball
+  const g1 = game(4, 0, 40, 101, 102); setGame(g1); fresh(); const t = Date.now();
+  F('bpSee')({ ...g1, possessionTeamId: H }, t - 6000); // (HOM's ball, up 1)
+  const g2 = { ...g1, homeTeamScore: 104, timeRemainingSeconds: 33 }; setGame(g2);
+  F('bpSee')({ ...g2, possessionTeamId: H }, t - 4000); const h1 = bpNow(); // (HOM scores; Real still names HOM: held)
+  F('bpSee')({ ...g2, possessionTeamId: null }, t - 3000); F('bpSee')({ ...g2, possessionTeamId: H }, t - 2500); const h2 = bpNow(); // (a dead ball, then HOM named again at the same score)
+  F('bpSee')({ ...g2, possessionTeamId: A }, t - 2000); const h3 = bpNow(); // (Real names AWY: the hold let go)
+  T('Its re-review 1: the side that just scored, while Real still names it, is held through a dead ball (scorer → null → scorer at the same score: nothing moves); Real naming the other side lets it go', () => [!h1 && !h2 && h3 && h3.side === 'a', { h1, h2, h3 }]);
+  setGame(g1); fresh(); F('bpSee')({ ...g1, possessionTeamId: H }, t - 6000); setGame(g2); F('bpSee')({ ...g2, possessionTeamId: H }, t - 4000); F('bpSee')({ ...g2, possessionTeamId: null }, t - 3000);
+  const g3 = { ...g2, awayTeamScore: 103, timeRemainingSeconds: 25 }; setGame(g3); F('bpSee')({ ...g3, possessionTeamId: H }, t - 1000); const h4 = bpNow(); // (AWY scores: the score moved again — HOM's ball is a new trip)
+  T('(guard) …and the score moving again decides it afresh (AWY scores: HOM\'s ball is a new trip, the move on for HOM)', () => [h4 && h4.side === 'h' && h4.w === 1, h4]);
+  // 2. the tile's words when the bound took the free throws off the margin
+  const gB = game(4, 0, 20, 101, 102, { homeInBonus: true }); setGame(gB); fresh(); F('lgsSee')({ ...gB, possessionTeamId: H }); S.view.tab = 'team';
+  const bB = bpNow();
+  T('Its re-review 2: the foul game at its bound (0:20, up 1 with the ball, in the bonus — bonus and no bonus the same chance): the tile says "fouled — two shots, priced in the total", never that the chance moved for them', () => { const h = txt(S.predHtml()); return [bB && bB.foul && bB.cap < 1 && /HOM ball · up 1 · 0:20 — HOM \d+% \(with AWY's ball: \d+%\) · fouled — two shots, priced in the total/.test(h), (/HOM ball[^·]*·[^·]*·[^—]*—[^·]*·[^.]*/.exec(h) || [h.slice(0, 300)])[0]]; });
+  // 3. the fade: whole through a trip (14 s), to nothing at 24 s
+  const ws = []; for (let run = 0; run <= 30; run++) { const gs = game(4, 1, 40, 101, 102), gn = game(4, Math.floor((100 - run) / 60), (100 - run) % 60, 101, 102); setGame(gn); fresh(); F('lgsSee')({ ...gs, possessionTeamId: H }); const b = bpNow(); ws.push(b ? b.w : 0); }
+  const mono = ws.every((v, i) => !i || v <= ws[i - 1] + 1e-12);
+  T('Its re-review 3: the fade — whole for 14 s of running clock (a trip, a leader running the clock keeps it), half at 19 s, none from 24 s, never back up', () => [ws[0] === 1 && ws[14] === 1 && Math.abs(ws[19] - 0.5) < 1e-9 && ws[24] === 0 && ws[30] === 0 && mono, { w: ws.map(v => +v.toFixed(2)) }]);
 }
 
 // ── 2. late news for a rotation player the reading didn't project; "missed his last 2" ──────────────────────────────────────
