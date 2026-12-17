@@ -62,8 +62,9 @@ const VER = ((script.match(/^\/\/ @version\s+(\S+)/m) || [])[1]) || 'replay'; //
 const settings = { apiKey: CLAUDE === 'none' ? '' : 'sk-ant-replay-stand-in', model: 'claude-sonnet-5-5', auto: true, dailyBudget: 40, minConf: 60, learn: true, together: false, learnAuto: false, deep: false, saver: true, open: true, ...(CLAUDE === 'none' ? { keepAnswers: true } : {}), ...(E.SETTINGS ? JSON.parse(E.SETTINGS) : {}) }; // (CLAUDE=none: the helper's own panel — no key, Real's answers kept, as it ran)
 const store = { settings };
 
+const CHROME0 = '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome';
 (async () => {
-  const b = await puppeteer.launch({ args: ['--no-sandbox'], executablePath: E.PUPPETEER_EXECUTABLE_PATH || '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' });
+  const b = await puppeteer.launch({ args: ['--no-sandbox'], executablePath: E.PUPPETEER_EXECUTABLE_PATH || (fs.existsSync(CHROME0) ? CHROME0 : undefined) }); // (1.67.0: a machine without this container's Chromium — GitHub's runner — takes puppeteer's own)
   const p = await b.newPage(); await p.setViewport({ width: 1400, height: 1000 });
   const errs = [], aborted = []; let reqN = 0, waiting = 0;
   p.on('pageerror', e => errs.push(String(e.stack || e).split('\n').slice(0, 3).join(' | ')));
