@@ -17655,10 +17655,12 @@ Answer with the JSON object described by the response format.`;
    * part is no win). Only the market's words alone, without the teams' names: winner words and that window, nothing else — a single quarter's
    * or a half's winner keeps its own moneyline bet (1.19.2), a margin, a race, a 3-way's "Tie" pick or any other word is another question. */
   const WIN_SO_FAR = new Set(['First 3 Quarters', 'First 2 Periods']);
+  // (its review: "3-Way Winner After 2 Periods" · NYR and "Winner After 3 Quarters (3-Way)" · LAL — the bare digit went first and left "way";
+  //  "Result After 2 Periods" never passed WIN_Q — a 3-way's side is the lead at −0.5 all the same; its Tie / Draw pick stays another question)
   const winSoFar = (mk, mine) => {
-    const m0 = String(mk || ''); if (!WIN_Q.test(m0) || ML_NOT.test(m0) || !WIN_SO_FAR.has(leadPart(m0))) return false;
+    const m0 = String(mk || ''); if (!(WIN_Q.test(m0) || /\bresult\b/i.test(m0)) || ML_NOT.test(m0) || !WIN_SO_FAR.has(leadPart(m0))) return false;
     const m = mine.reduce((x, n) => x.replace(new RegExp(`(^|[^A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9])`, 'gi'), '$1 '), m0).toLowerCase();
-    return !m.replace(/\b(?:after|through|thru|end of|at the end of|the|first|1st|3rd|third|2nd|second|3|three|2|two|quarters?|periods?|q3|to|wins?|winner|winning team|money ?line|ml|2-?way|3-?way|result)\b|[·:?()\-–,]/g, ' ').trim();
+    return !m.replace(/\b[23][- ]?way\b/g, ' ').replace(/\b(?:after|through|thru|end of|at the end of|the|first|1st|3rd|third|2nd|second|3|three|2|two|quarters?|periods?|q3|to|wins?|winner|winning team|money ?line|ml|result)\b|[·:?()\-–,]/g, ' ').trim();
   };
   function leadAt(t, names) {
     if (!t || !names || t.promoted) return null; // (1.58.1, the review of 1.57: a promoted safer line is the spread it says — "WCU +4.5 (1st half)" — never the pick's −0.5)
@@ -22815,8 +22817,11 @@ Answer with the JSON object described by the response format.`;
       // (1.67.0 m2, LAL @ MIN: "9.5/9.4" threes for Dončić at 7/10 — the made part ran live beside the reading's attempts as read) the
       //  attempts of a "made/attempted" cell as the made part: Real's attempts now and what is still to come of the reading's, at the same cut
       //  — never under what he has made by then
+      //  (its review: a player whose box line is empty, or who isn't in the box yet, is 0 of 0 — never a cell without its attempts beside
+      //  players drawn "x/y")
       const a0 = num(x.att), atA = at && Number.isFinite(at[1]) ? at[1] : a0 != null && B.f0 < 0.97 ? a0 * (1 - B.f0) : 0;
-      const att = a0 != null && now.length > 1 && Number.isFinite(now[1]) ? Math.max(now[1] + Math.max(0, a0 - atA) * cut, now[0] + (Number.isFinite(more) ? more : 0)) : null;
+      const nA = now.length > 1 && Number.isFinite(now[1]) ? now[1] : !(lab in L.m) && L.empty ? 0 : null;
+      const att = a0 != null && nA != null ? Math.max(nA + Math.max(0, a0 - atA) * cut, now[0] + (Number.isFinite(more) ? more : 0)) : null;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt, ...(att != null && Number.isFinite(att) ? { att } : {}) };
     };
     return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on }; // (1.65.0 b: on: the dot beside a player on the floor now)
@@ -25390,7 +25395,7 @@ Answer with the JSON object described by the response format.`;
     } catch { return ''; }
   }
   /** The board for one tab: hits minimized on top, the board in groups, the drops folded. */
-  function lbHtml(isProp, head = null) {
+  function lbHtml(isProp, head = null, ls = undefined) {
     const B = lbBuild(isProp), sport = cur.data?.sport || cur.sport, k = isProp ? 'props' : 'team', names = namesOf(cur.data);
     const FQ = findQ, show0 = FQ ? B.show.filter(x => fk(x.t, isProp, x.rec, x.pct)) : B.show;
     const sureOf = x => nearSure(x.t, isProp, namesOf(x.rec), x.rec?.sport || sport, x.c, x.rec), sure = show0.filter(sureOf), main0 = show0.filter(x => !sureOf(x)); // (1.51: the lines that rarely miss — by the chance read — in their own section)
@@ -25424,8 +25429,19 @@ Answer with the JSON object described by the response format.`;
     //  alt spread MIN +6.5 and three more left with nothing in their place — no line of theirs was at the bar; the Spread tile named
     //  "MIN +18.5 62% ← the first line at your 60% bar now") a question with no line at your bar now is said as leaving, and a winner or
     //  spread of the whole game sends you to the Spread tile
-    const below = B.drop.filter(x => x.why === 'below'), bWs = !isProp && below.some(x => /^T\|(?:moneyline|spread\|[^|]*)\|game(?:@|$)/.test(String(x.q || '')));
-    const belowTxt = below.length ? ` where its question has one (${below.length === 1 ? 'one question has' : `${below.length} questions have`} none now and ${below.length === 1 ? 'leaves' : 'leave'} the list — its own cards: ≡${bWs ? '; a winner or spread of the whole game: the Spread tile names its first line at your bar' : ''})` : '';
+    // (its review, MIN's moneyline left at LAL 37-19: the Spread tile follows a shown spread's side, else the side on track — LAL's line, not
+    //  MIN's: the tile is named for the question only where it follows that question's side and names a line at your bar now; on the other
+    //  side, which side it follows)
+    const below = B.drop.filter(x => x.why === 'below'), wsD = isProp ? [] : below.filter(x => /^T\|(?:moneyline|spread\|[^|]*)\|game(?:@|$)/.test(String(x.q || ''))).map(x => x.d);
+    let bWs = '';
+    if (wsD.length && !fin) {
+      let L = ls; if (L === undefined) { try { L = ladSpread(cur.data, spreadHintOf(cur.data)); } catch { L = null; } }
+      if (L && L.safe != null && (L.d === 'a' || L.d === 'h')) {
+        const O = tkOf(names, L.d === 'a' ? 'h' : 'a');
+        bWs = wsD.includes(L.d) ? '; a winner or spread of the whole game: the Spread tile names its first line at your bar' : `; a winner or spread of the whole game: the Spread tile names the first line at your bar for ${esc(L.S)}, not ${esc(O)}`;
+      }
+    }
+    const belowTxt = below.length ? ` where its question has one (${below.length === 1 ? 'one question has' : `${below.length} questions have`} none now and ${below.length === 1 ? 'leaves' : 'leave'} the list — its own cards: ≡${bWs})` : '';
     return `${FQ && head ? head(show0.length + lift.length, B.show.length + liftN) : fin ? `<div class="dim small msg lbhead">Final · every reading's picks, as they ended. Each reading's own cards: ${cur.preds?.pre && !cur.preds.pre.live ? 'Pre-game, or ' : ''}≡.</div>` : `<div class="dim small msg lbhead">Live · every reading's picks in one list, each with its chance <b>now</b> — a pick that falls under your bar (${B.T}%) is replaced by the next line at your bar${belowTxt}, won picks shrink to the top${isProp ? ' · props refresh with each read of Real\'s box (every 12 s while the game is in play, and at once on a score)' : ''}.</div>${lbTallyHtml(B, list.length, isProp) /* (1.67.0 (k): the night so far — lbTallyHtml) */}`}${hits}${losts}${rows}`;
   }
   /** A copy of the game with its clock at `secs` left in the period being played (for re-pricing between Real's reads). */
@@ -26883,7 +26899,14 @@ Answer with the JSON object described by the response format.`;
     const run = runHtml(sp, g, A, H); // (1.65.0 d: Real's scoring run in progress — runHtml)
     const cw = coverWatchHtml(rl, g, sp, nm, tk) + otcHtml(rl, g, sp) + ftrHtml(rl, g, sp, nm); // (1.66.0 a: a shown, ★ or Real's poll line near the lead late in a rout) (1.67.0 (c): the overtime chance now, foul trouble)
     const fdS = CS_AVG_DRIVE[sp] ? fdSpreadHtml(g, sp) : ''; // (1.67.0 (e): what the side behind needs late, the clock-kill)
-    return { html: `<div class="ldr">${head}${mdl}${run}${cw}${fdS}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null };
+    return { html: `<div class="ldr">${head}${mdl}${run}${cw}${fdS}${body}${none}${mine}</div>`, safe: rows.find(x => x.safe)?.pc ?? null, d: sd0, S }; // (1.67.0 m2 review: the side it follows — lbHtml's head names it)
+  }
+  /** (1.67.0 m2 review) the side the Spread tile in play follows when it isn't the side on track: a shown spread of the whole game's — as
+   *  predHtml0 hands ladSpread its hint (TP: the reading's sorted team picks; inWin: the Winner tile's row, never the Spread's). */
+  function spreadHintOf(r, TP = null, inWin = null) {
+    const nm = namesOf(r); if (!nm) return null;
+    const L = TP || sorted(r?.pred?.team_picks), sp = t => !PART_MARKET.test(String(t?.market || '').toLowerCase()) && !countsOf(t) && /spread|handicap|run ?line|puck ?line/i.test(String(t?.market || ''));
+    const t = (L?.show || []).find(x => x !== inWin && sp(x)); return t ? sideIn(String((t.promoted ? t.alt_pick : t.pick) || ''), nm) : null;
   }
   /* 1.67.0 (h) — baseball in the panel (MLB and college baseball; out of season when it was built — made for when it is back, tested on
    * made-up games in Real's shapes). Display only: no chance reads any of it; nothing of it goes to Claude, the review, the learners or
@@ -29893,7 +29916,7 @@ Answer with the JSON object described by the response format.`;
     // them. A reading's own cards keep its tiles as read (the Total: the score so far and the time left under it). The spread's side is the
     // tile's own pick's, else the side on track to lead.
     const ladOn = !!cur.game && isLive(cur.game) && !playedOut(cur.game) && !INDIVIDUAL.has(r.sport || cur.sport) && (r.sport || cur.sport) !== 'golf';
-    const spHint = (() => { if (!ladOn) return null; const t = TP.show.find(x => x !== inWin && isSpread(x)); return t ? sideIn(String((t.promoted ? t.alt_pick : t.pick) || ''), nm) : null; })();
+    const spHint = ladOn ? spreadHintOf(r, TP, inWin) : null; // (1.67.0 m2 review: one rule, shared with the Live list's head — spreadHintOf)
     let LS = null, LT = null; if (ladOn && LTL) { try { LS = ladSpread(r, spHint, WLk); } catch (e) { noteOnce('The Spread tile could not list its lines', errLine(e)); } try { LT = ladTot(r); } catch (e) { noteOnce('The Total tile could not list its lines', errLine(e)); } }
     const ladTile = (k, x, L) => (!L ? x : tileHtml(k, L.html).replace('<div class="tile">', '<div class="tile lad">'));
     const tiles = [
@@ -29946,7 +29969,7 @@ Answer with the JSON object described by the response format.`;
     } else
     if (view.tab === 'team' && LB) {
       const scH = scalpHtml(r, lbBuild(false)), scC = FQ ? '' : scalpCallHtml(); // (1.58.5: the strip on top names what waits)
-      body = (FQ ? '' : osStripHtml(r)) + (p.picksError && !FQ ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + scC + (FQ ? '' : '<div class="flipa"></div>') + lbHtml(false, (n, of) => findLine(n, of, 'line', 'lines', 'team')) + scH + (FQ ? '' : osOutHtml(false) + sgpTeaser(sgpComboRec(r)) + winHtml(r)); // (1.53: the time windows; 1.57: the totals waiting for their line)
+      body = (FQ ? '' : osStripHtml(r)) + (p.picksError && !FQ ? `<div class="err msg">The picks step didn't finish (${esc(p.picksError)}). The reading is saved; press Refresh for picks.</div>` : '') + scC + (FQ ? '' : '<div class="flipa"></div>') + lbHtml(false, (n, of) => findLine(n, of, 'line', 'lines', 'team'), LS) + scH + (FQ ? '' : osOutHtml(false) + sgpTeaser(sgpComboRec(r)) + winHtml(r)); // (1.53: the time windows; 1.57: the totals waiting for their line)
     } else if (view.tab === 'props' && LB) {
       body = lmSwHtml('props', r) + sgpPropsLine(sgpComboRec(r)) + (FQ ? '' : biHtml(r)) + lbHtml(true, (n, of) => findLine(n, of, 'line', 'lines', 'props')) + (FQ ? '' : osOutHtml(true)); // (1.65.0 (c): a player back — biHtml)
     } else

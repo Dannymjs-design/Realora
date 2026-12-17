@@ -10,6 +10,10 @@
 //   D8 the review's 20-minute settle wait skipped by Real's old `updatedAt`
 //   D9 the Live list at "End Q4" 121-118 (Real still in progress): WON · 75 and no lost list
 //   D10 📈's Stored line, measured before the review landed, said "0 reviewed" under "NBA 1 graded reading"
+//   the review of (m2) — each a check that fails on (m2) before it (RP_FILE=<(m2) as first committed>):
+//   R1 D4's attempts left out of a projected player with an empty box line, or not in the box yet ("0.8" beside the others' "x/y")
+//   R2 D2's "the Spread tile names its first line at your bar" for MIN's moneyline while the tile followed LAL
+//   R3 D7 missed the 3-way wordings ("3-Way Winner After 2 Periods", "(3-Way)", "Result After 2 Periods"): still two cards
 //   node tests/v167m2_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
 //   "(guard)" fails on 1.67.0 before (m2); a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
@@ -63,19 +67,29 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
 
 // ── D2. the Live list's head says a question that leaves, and where a winner or spread is ──
 {
-  const S = load(['tagBets', 'mount', 'cur', 'view', 'lbBuild', 'lbHtml', 'lbSeenOf'], { settings: { totalsHigh: false, minConf: 60, open: true, learn: true } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
+  const S = load(['tagBets', 'mount', 'cur', 'view', 'lbBuild', 'lbHtml', 'lbSeenOf', 'ladSpread'], { settings: { totalsHigh: false, minConf: 60, open: true, learn: true } }, { doc: stubDoc(), setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)) });
   S.mount();
   const rec = preRec(S);
   onScreen(S, rec, game(1, 3, 58, 37, 19));
+  let tile = ''; try { tile = txt(S.ladSpread(rec, null)?.html); } catch (e) { tile = `threw ${e.message}`; }
   S.view.tab = 'team'; S.view.userTab = true; S.view.lmode = null;
   let h = '', B = null; try { S.lbSeenOf(S.cur.key).clear(); h = txt(S.lbHtml(false)); B = S.lbBuild(false); } catch (e) { h = `threw ${e.message}`; }
   const below = (B?.drop || []).filter(x => x.why === 'below').map(x => x.q);
   T('(guard) D2. LAL 37-19 with 3:58 left in the 1st: Moneyline MIN (read at 61%) left the list with no line of it at the bar', () => [below.some(q => /^T\|moneyline\|game/.test(q)) && !/Moneyline/.test(h.replace(/^[^]*?Live ·[^.]*\./, '')), below]);
   T('D2. …the head says so: the question has no line at your bar now and leaves the list, its own cards behind ≡', () => [/where its question has one \((?:one question has|\d+ questions have) none now and leaves? the list — its own cards: ≡/.test(h), h.slice(0, 500)]);
-  T('D2. …and a winner or spread of the whole game: the Spread tile names its first line at your bar', () => [/a winner or spread of the whole game: the Spread tile names its first line at your bar/.test(h), h.slice(0, 500)]);
+  // R2 (the review): with no MIN spread shown, the Spread tile follows the side on track — LAL's lines; MIN's moneyline is never sent to it
+  T('(guard) R2. …the Spread tile there follows LAL, the side on track (no MIN spread shown): "LAL −N … ← the first line at your 60% bar now"', () => [/^LAL up 18\b/.test(tile) && /LAL −\d+\.5 \d+% ← the first line at your 60% bar now/.test(tile) && !/MIN [+−]\d/.test(tile), tile.slice(0, 300)]);
+  T('R2. …so the head names the tile\'s side for a winner or spread of the whole game: "the first line at your bar for LAL, not MIN" (it sent MIN\'s moneyline to the tile: "names its first line at your bar")', () => [/a winner or spread of the whole game: the Spread tile names the first line at your bar for LAL, not MIN\)/.test(h) && !/the Spread tile names its first line at your bar/.test(h), h.slice(0, 520)]);
   onScreen(S, rec, game(1, 9, 0, 8, 16));
   let h0 = '', B0 = null; try { S.lbSeenOf(S.cur.key).clear(); h0 = txt(S.lbHtml(false)); B0 = S.lbBuild(false); } catch (e) { h0 = `threw ${e.message}`; }
   T('(guard) D2. MIN 16-8 in the 1st (every question with a line at the bar): the head as before, no such words', () => [!(B0?.drop || []).some(x => x.why === 'below') && /is replaced by the next line at your bar, won picks shrink to the top/.test(h0) && !/none now/.test(h0), [h0.slice(0, 300), (B0?.drop || []).map(x => x.q)]]);
+  // a MIN spread shown (MIN +24.5, read at 70%) — the tile follows MIN, so MIN's moneyline is sent to it (D2's own words; R2's guard: it
+  //  passes on (m2) before the review, as the words came in with D2)
+  const recS = preRec(S, [...PICKS(), TP('Spread', 'MIN +24.5', 70, { team: 'MIN', counts: 'score' })]);
+  onScreen(S, recS, game(1, 3, 58, 37, 19));
+  let hS = '', tS = ''; try { S.lbSeenOf(S.cur.key).clear(); hS = txt(S.lbHtml(false)); tS = txt(S.ladSpread(recS, 'h')?.html); } catch (e) { hS = `threw ${e.message}`; }
+  T('R2. …predHtml0 hands the Live list the Spread tile it drew (its side, its line at the bar), its hint by the one rule (spreadHintOf)', () => [/lbHtml\(false, \(n, of\) => findLine\(n, of, 'line', 'lines', 'team'\), LS\)/.test(SRC) && /const spHint = ladOn \? spreadHintOf\(r, TP, inWin\) : null;/.test(SRC), 'source']);
+  T('D2. …a MIN spread shown (MIN +24.5): the tile follows MIN — "MIN +N … ← the first line at your 60% bar now" — and the head sends Moneyline MIN to it', () => [/MIN \+\d+\.5 \d+% ← the first line at your 60% bar now/.test(tS) && /a winner or spread of the whole game: the Spread tile names its first line at your bar\)/.test(hS), [hS.slice(0, 520), tS.slice(0, 200)]]);
 }
 
 // ── D3. Wait for the drop's projection to one decimal, as the tile's head and the trend ──
@@ -96,6 +110,19 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   T('(guard) D4. LAL 51-39 with 9:14 left in the 2nd, Dončić 7/10 in Real\'s box: the made part runs live (7 now, more to come)', () => [v && v.have === 7 && v.more > 0, v]);
   T('D4. …the attempts run with it — 10 now plus the rest of the reading\'s 9.4, never under the made count (it drew the reading\'s 9.4: "9.5/9.4")', () => [v && Number.isFinite(v.att) && v.att > 10 && v.att > v.have + v.more && v.att < 10 + 9.36, v]);
   T('D4. …and the cell draws them (projLive\'s att in the live cell, the reading\'s own in its title)', () => [/\$\{v\.att != null \? `\/\$\{esc\(r1\(v\.att\)\)\}` : ''\}<\/td>/.test(SRC) && !/\$\{v0\.att != null && Number\.isFinite\(\+v0\.att\) \? `\/\$\{esc\(r1\(v0\.att\)\)\}` : ''\}<\/td>`;/.test(SRC), 'source']);
+  // R1 (the review): a projected bench player whose line in Real's box is empty (17 of 35 lines at the watch's 9:14 of the 2nd), and one not
+  //  in the box yet among five of his side's — 0 of 0 now, the rest of the reading's 3.4 attempts to come at the made part's cut
+  const pjB = { player: 'Dalton Knecht', team: 'LAL', stats: [{ stat: 'MIN', value: 14 }, { stat: '3FG', value: 1.2, att: 3.4 }] };
+  const pjN = { player: 'Maxi Kleber', team: 'LAL', stats: [{ stat: 'MIN', value: 6 }, { stat: '3FG', value: 1.2, att: 3.4 }] };
+  const recB = preRec(S, PICKS(), { pred: { player_projections: [pj, pjB, pjN] } });
+  const ln = (id, f, l, sv) => ({ playerId: id, teamId: A, player: { id, firstName: f, lastName: l }, minutes: 0, seconds: 0, statValues: sv });
+  const boxB = [...box, ln(20002001, 'Dalton', 'Knecht', []), ...['Austin Reaves', 'LeBron James', 'Rui Hachimura', 'Deandre Ayton'].map((n, i) => ln(20002100 + i, n.split(' ')[0], n.split(' ')[1], [{ label: 'min', value: 10 }, { label: 'pts', value: 6 }, { label: '3fg', value: '1/3' }]))];
+  onScreen(S, recB, game(2, 9, 14, 51, 39), { liveBox: boxB });
+  const attOf = p0 => { try { const lv = S.projLive(recB); return lv && lv.pl(p0, '3FG', p0.stats[1]); } catch (e) { return { err: e.message }; } };
+  const ok0 = v0 => !!v0 && v0.have === 0 && v0.more > 0 && Number.isFinite(v0.att) && v0.att >= v0.more && v0.att < 3.4 && Math.abs(v0.att / 3.4 - v0.more / 1.2) < 0.02;
+  const vB = attOf(pjB), vN = attOf(pjN);
+  T('R1. LAL 51-39 at 9:14 of the 2nd, Knecht projected 3FG 1.2/3.4 and his line in Real\'s box empty: 0 of 0 now, the rest of the 3.4 to come — "0.8/2.4", never a bare "0.8" (it gave no att)', () => [ok0(vB), vB]);
+  T('R1. …and one not in the box yet, among five of his side\'s: the same', () => [ok0(vN), vN]);
 }
 
 // ── D5. a combo card in play: the leg to watch, not the read-time weak leg; the ties said as read ──
@@ -133,6 +160,18 @@ const onScreen = (S, rec, g, x = {}) => Object.assign(S.cur, { data: rec, preds:
   T('(guard) D7. a 3-way\'s Tie, a margin after three quarters: never the side ahead\'s bet', () => [!(b3 && b3.k === bw?.k) && !(bm && bm.k === bw?.k), [b3, bm]]);
   T('D7. …nor a combo picked on its market ("LAL & Over 180.5"): the pick a side\'s name alone', () => [!!bw && !(bq && bq.k === bw.k), bq]);
   T('D7. the saved readings are tagged again (BETS_V 7)', () => [/const BETS_V = 7;/.test(SRC), 'source']);
+  // R3 (the review): the 3-way wordings — the bare digit went first in the strip and left "way"; "Result" never passed WIN_Q
+  const NH = { a: ['NYR', 'New York Rangers', 'New York', 'Rangers'], h: ['NJD', 'New Jersey Devils', 'New Jersey', 'Devils'] };
+  const bo = (m, p, nm, sp) => { try { return S.betOf(TP(m, p, 70), false, false, nm, sp); } catch (e) { return { err: e.message }; } };
+  const bQ = bo('Winner After 3 Quarters', 'LAL', NM, 'nba'), bP = bo('NYR to Lead After 2nd Period', 'Yes', NH, 'nhl');
+  const same3 = [['Winner After 3 Quarters (3-Way)', 'LAL', NM, 'nba', bQ], ['3-Way Winner After 3 Quarters', 'LAL', NM, 'nba', bQ], ['3-Way Winner After 2 Periods', 'NYR', NH, 'nhl', bP], ['Winner After 2nd Period (3 Way)', 'NYR', NH, 'nhl', bP], ['Result After 2 Periods', 'NYR', NH, 'nhl', bP]]
+    .map(([m, p, nm, sp, want]) => { const x = bo(m, p, nm, sp); return [`${m} · ${p}`, !!x && !!want && x.k === want.k && x.d === want.d && x.l === want.l && want.l === -0.5, x]; });
+  T('R3. "Winner After 3 Quarters (3-Way)", "3-Way Winner After 3 Quarters" · LAL, "3-Way Winner After 2 Periods", "Winner After 2nd Period (3 Way)", "Result After 2 Periods" · NYR: each the side ahead then, its lead\'s bet at −0.5 (they had none)', () => [same3.every(x => x[1]), same3.filter(x => !x[1])]);
+  let r3 = null; try { r3 = S.sorted(S.tagBets({ team_picks: [TP('3-Way Winner After 2 Periods', 'NYR', 74, { team: 'NYR', counts: 'score' }), TP('NYR to Lead After 2nd Period', 'Yes', 70, { team: 'NYR', counts: 'score' })], player_props: [] }, NH, 'nhl').team_picks); } catch (e) { r3 = { err: e.message }; }
+  T('R3. …so an NHL reading\'s "3-Way Winner After 2 Periods" NYR and "NYR to Lead After 2nd Period" Yes are one card, the other folded under it (two cards at two chances)', () => [r3 && r3.show && r3.show.length === 1 && r3.show[0].market === '3-Way Winner After 2 Periods' && r3.folded.length === 1 && r3.folded[0].why === 'same', r3 && (r3.err || { show: r3.show.map(x => x.market), folded: r3.folded.map(f => [f.t.market, f.why]) })]);
+  const other3 = [['3-Way Winner After 2 Periods', 'Tie', NH, 'nhl'], ['Result After 2 Periods', 'Draw', NH, 'nhl'], ['Winner After 3 Quarters (3-Way)', 'Tie', NM, 'nba'], ['Result After 2 Periods', 'NYR & Over 3.5', NH, 'nhl'], ['Half Time Result', 'LAL', NM, 'nba']]
+    .map(([m, p, nm, sp]) => { const x = bo(m, p, nm, sp); return [`${m} · ${p}`, !(x && (x.k === bQ?.k || x.k === bP?.k)), x]; });
+  T('(guard) R3. a 3-way\'s Tie / Draw, a combo on "Result After 2 Periods", a half-time result: never the side ahead\'s bet', () => [other3.every(x => x[1]), other3.filter(x => !x[1])]);
 }
 
 // ── D8. the review waits its 20 minutes whatever Real's updatedAt says ──
