@@ -217,7 +217,7 @@ const row = (id, pos, o) => ({ teamId: A, playerId: id, player: P(id), position:
       ['CREATOR SPLIT', 'CREATOR SPLIT'], ['LATE SHOT-ON-TARGET SURGE', 'LATE SHOT-ON-TARGET SURGE'], ['SUB SCORERS', 'SUBSTITUTIONS'], ['PENALTY WON RATE', 'PENALTIES & SET-PIECE TAKERS'], ['ATTACK REFRESH', 'SHORT REST & ROTATION'], ['PLAYER COUNTS BY START & ROLE', 'PLAYER COUNTS BY START & ROLE']];
     const bad = ASKS.filter(([a, to]) => S.fixCover(k(a), 'soccer', 12) !== to).map(([a, to]) => `${a} → ${S.fixCover(k(a), 'soccer', 12)} (not ${to})`);
     const leak = ASKS.flatMap(([a, to]) => ['nba', 'nhl', 'nfl', 'mlb', 'tennis', 'golf'].filter(o => S.fixCover(k(a), o, 12) === to).map(o => `${o} ${a}`));
-    check(`the report's ${ASKS.length} soccer asks are filed under the sections that hold them (a record marked 12; FIX_BUILT_V stays 12), in no other sport`, S.FIX_BUILT_V === 12 && !bad.length && !leak.length, [...bad, ...leak]);
+    check(`the report's ${ASKS.length} soccer asks are filed under the sections that hold them (a record marked 12; FIX_BUILT_V 13 since the merge), in no other sport`, S.FIX_BUILT_V === 13 /* (the merge bumped it once) */ && !bad.length && !leak.length, [...bad, ...leak]);
     const firstOf = a => (S.FIX_BUILT.find(b => b.sports.has('soccer') && b.re.test(k(a))) || {}).to || null;
     const shadow = ASKS.filter(([a, to]) => a !== to && firstOf(a) !== to).map(([a]) => `${a} → ${firstOf(a)}`);
     const OWN = ['SUBSTITUTIONS', 'SHOTS IN DETAIL', 'POSSESSION & PASSES'].filter(n => S.fixCover(n, 'soccer', 12) != null);

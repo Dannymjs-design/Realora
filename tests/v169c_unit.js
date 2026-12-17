@@ -8,7 +8,7 @@
 // fast-break / paint / second-chance / off-turnover points listed as 0 read as unread (NIL_TEAM). The sections: LEAD-PROTECTION PACE,
 // FIRST-HALF CEILING, ASSIST RATE ON MADE SHOTS, USAGE WITH A STAR OUT, STARTERS WHEN BEHIND, LATE THREES & THE LINE, THREE-POINT VOLUME,
 // POSSESSION ENDINGS, and RUNS & BIG QUARTERS, BLOWOUTS & DROUGHTS, LATE LEADS & OVERTIME, FOULS & FREE THROWS FOR AND AGAINST and
-// OFFENSIVE REBOUND RATE deeper; READING_SYSTEM's basketball bullet; FIX_BUILT's rows at 13 (FIX_BUILT_V stays 12: the merge bumps it).
+// OFFENSIVE REBOUND RATE deeper; READING_SYSTEM's basketball bullet; FIX_BUILT's rows at 13 (FIX_BUILT_V 13: the merge bumped it once).
 // Every number is worked out by hand from made-up data shaped like Real's answers; the listed games carry odds fields in a Proxy that
 // records any read. Plain Node, the real script through tests/_script.js.
 //   node tests/v169c_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
@@ -317,12 +317,12 @@ T('…and says what the two taken deeper for the women\'s and men\'s college ask
 T('READING_SYSTEM asks for the team numbers the panel now follows: offensive rebounds, field goals made, and in the NBA and WNBA points in the paint, fast-break, second-chance points and points off turnovers', () => {
   const r = String(S.READING_SYSTEM || ''); return [/offensive rebounds/.test(r) && /field goals \(made\)/.test(r) && /points in the paint, fast-break points, second-chance points, points off turnovers/.test(r), 'see READING_SYSTEM'];
 });
-T('FIX_BUILT_V stays 12 (the merge bumps it once): the eight new sections are at 13, each a heading the briefing writes; the seven taken deeper keep the since they were built at (their own name asked again is a take-deeper ask, never moved — fixBuilt, v131_readings_unit)', () => {
+T('FIX_BUILT_V is 13 (the merge bumped it once): the eight new sections are at 13, each a heading the briefing writes; the seven taken deeper keep the since they were built at (their own name asked again is a take-deeper ask, never moved — fixBuilt, v131_readings_unit)', () => {
   const H = b => [...b.sports].some(s => ['nba', 'wnba', 'ncaam', 'ncaaw'].includes(s)), at13 = (S.FIX_BUILT || []).filter(b => b.since === 13 && H(b)).map(b => b.to);
   const NEW = ['LEAD-PROTECTION PACE', 'FIRST-HALF CEILING', 'ASSIST RATE ON MADE SHOTS', 'USAGE WITH A STAR OUT', 'STARTERS WHEN BEHIND', 'LATE THREES & THE LINE', 'THREE-POINT VOLUME', 'POSSESSION ENDINGS'];
   const DEEP = { 'RUNS & BIG QUARTERS': 3, 'BLOWOUTS & DROUGHTS': 4, 'LATE LEADS & OVERTIME': 5, 'FOULS & FREE THROWS FOR AND AGAINST': 3, 'OFFENSIVE REBOUND RATE': 9, 'TURNOVER BATTLE & SLOW FOES': 5, 'CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE': 0 };
   const deepOk = Object.entries(DEEP).every(([to, v]) => { const r = (S.FIX_BUILT || []).filter(b => b.to === to && H(b)); return r.length >= 1 && r.every(b => b.since <= v) && r.some(b => b.since === v); });
-  return [S.FIX_BUILT_V === 12 && at13.length === NEW.length && NEW.every(n => at13.includes(n) && SRC.includes(`\\n# ${n} (`)) && deepOk && SRC.includes('\\n# CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE ('), [S.FIX_BUILT_V, at13]];
+  return [S.FIX_BUILT_V === 13 /* (the merge bumped it once, as this group asked) */ && at13.length === NEW.length && NEW.every(n => at13.includes(n) && SRC.includes(`\\n# ${n} (`)) && deepOk && SRC.includes('\\n# CLUTCH TIME, ASSISTED BASKETS & SHOT RANGE ('), [S.FIX_BUILT_V, at13]];
 });
 T('the asks of the v1.68.0 report find their section in each league that asked (from a record moved under 12)', () => {
   const ok = [['nba', 'USAGE JUMP WITH A STAR OUT', 'USAGE WITH A STAR OUT'], ['nba', 'MISSING-BIG GLASS LEAKAGE', 'OFFENSIVE REBOUND RATE'],
