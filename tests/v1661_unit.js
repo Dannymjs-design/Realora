@@ -105,6 +105,18 @@ const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, 
   T('…on pagehide, on leaving the tab and on the browser\'s freeze', () => [/addEventListener\('pagehide', \(\) => \{ try \{ raFlushAll\(\)/.test(SRC) && /if \(document\.hidden\) try \{ raFlushAll\(\)/.test(SRC) && /addEventListener\('freeze', \(\) => \{ try \{ raFlushAll\(\)/.test(SRC), '']);
 }
 
+// ── 8. where this game's gathering stands, and the short view clear of Real's feed (the replay's ideas, taken) ─────────────────
+{
+  const now = Date.now(), mk = (st, game) => { const store = { settings: { keepAnswers: true, noKeyShort: true, apiKey: '' }, 'ra:st': { 'nba:77': st } }, S = load(['raStageTxt', 'nkLow', 'cur', 'settings'], store); Object.assign(S.cur, { key: 'nba:77', sport: 'nba', id: 77, phase: 'nokey', game: { id: 77, status: 'scheduled', period: 0, awayTeamScore: 0, homeTeamScore: 0, ...game } }); return S; };
+  T('a gathering that stopped part-way says so, and when it is tried again', () => { const t = mk({ t: { a: now - 6 * 60000 }, n: { a: 1 }, at: now - 6 * 60000 }).raStageTxt(now); return [/at first sight: stopped part-way \(the tab left the front, or another tab has it\) — try 2 of 3 in 9 min/.test(t), t]; });
+  T('done: ✓, and what it waits for next', () => { const t = mk({ a: now - 3600000, t: { a: now - 3600000 }, n: { a: 1 } }).raStageTxt(now); return [t === "This game's gathering: at first sight ✓ · then its first look in play", t]; });
+  T('never begun: "next, while this tab is in front"', () => { const t = mk({}).raStageTxt(now); return [/at first sight: next, while this tab is in front/.test(t), t]; });
+  T('three tries spent: given up', () => { const t = mk({ t: { a: now - 20 * 60000 }, n: { a: 3 } }).raStageTxt(now); return [/given up after 3 tries/.test(t), t]; });
+  T('in play, past halfway: each stage reached', () => { const t = mk({ a: now - 9e6, l: now - 3e6 }, { status: 'inprogress', period: 3, periodName: '3', timeRemainingMinutes: 6, timeRemainingSeconds: 0, awayTeamScore: 70, homeTeamScore: 66 }).raStageTxt(now); return [/at first sight ✓ · first look in play ✓ · past halfway: next/.test(t), t]; });
+  T('with a key it says nothing', () => { const store = { settings: { keepAnswers: true, apiKey: 'x' } }, S = load(['raStageTxt', 'cur'], store); Object.assign(S.cur, { key: 'nba:77', game: { id: 77, status: 'scheduled' } }); return [S.raStageTxt(now) === '', '']; });
+  T('the short no-key view sits low on the right unless you placed the panel', () => { const S = mk({}); const a = S.nkLow(); S.settings.panelPos = { x: 10, y: 10 }; const b = S.nkLow(); return [a === true && b === false && /\.wrap\.nkb \{ top: auto; bottom: 14px; \}/.test(SRC) && /classList\.toggle\('nkb', nkLow\(\)\)/.test(SRC), JSON.stringify([a, b])]; });
+}
+
 // ── 4. the games-list harness reads women's college games ─────────────────────────────────────────────────────────────────────
 {
   const H = fs.readFileSync(path.join(__dirname, '..', 'tools', 'watch', 'gameslist.js'), 'utf8');

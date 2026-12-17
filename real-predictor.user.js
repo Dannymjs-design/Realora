@@ -14940,6 +14940,7 @@ Answer with the JSON object described by the response format.`;
     .wrap { --bg: #0c0d10; --head: #111318; --card: #15171c; --card2: #1b1e25; --line: #252932; --line2: #1c1f27; --txt: #eceef2; --dim: #9ba2ae; --mute: #6d7481;
       --acc: #5b9dff; --acc2: #2f6fe0; --ok: #34d17a; --mid: #f4c044; --bad: #ff6b5e; --red: #ff4d4f; --cal: #64d2ff; --ga: #2fe07f; --gb: #a8e23a; --gc: #f4c044; --gd: #ff9142; --gf: #ff5e57;
       position: fixed; z-index: 2147483000; right: 14px; top: 64px; width: min(420px, calc(100vw - 28px)); font: 13px/1.42 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--txt); -webkit-font-smoothing: antialiased; }
+    .wrap.nkb { top: auto; bottom: 14px; } /* (1.66.1: the short no-key view at the foot of the right side by default — clear of Real's feed and Polls header; a place you drag it to stands — nkLow) */
     .wrap.d2w { right: auto; left: 14px; } .d2g select { width: 100%; } .d2s { margin: 6px 0 2px; } .d2r { display: flex; align-items: baseline; gap: 6px; padding: 5px 2px 2px; border-top: 1px solid var(--line2); } .d2t { flex: 1; min-width: 0; } .d2l { padding: 0 2px 4px; } .d2m.s-won { color: var(--ok); } .d2m.s-lost { color: var(--bad); } .d2f { margin-top: 8px; }
     .glw { display: flex; align-items: center; gap: 2px; } .glw .glr { flex: 1; min-width: 0; width: auto; } .gpri { flex: none; background: none; border: 0; color: var(--mute); font: inherit; font-size: 11px; padding: 2px 5px; border-radius: 6px; cursor: pointer; } .gpri.keep { color: var(--ok); } .gpri.pause { color: var(--mid); } .glr .gt { flex: none; color: var(--dim); font-size: 10.5px; white-space: nowrap; } .bgln .btn { margin-left: 6px; }
     .card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 18px 50px rgba(0,0,0,.6); overflow: hidden; }
@@ -28123,6 +28124,34 @@ Answer with the JSON object described by the response format.`;
    * look at the game). Done now leaves ⚙ for this short view, and the panel opens on it from then on (`noKeyShort`, a setting): the free
    * look, Real's answers kept, and ⚙ to add a key. A fold is kept, as with a key (run() never opens a folded panel for "no key"). */
   const noKeyShortOn = () => settings.noKeyShort === true && !keyAny();
+  /* 1.66.1 — the helper browser's notes (Dec 16, v1.66.0): the short no-key view sat over the top of Real's right-hand feed and its Polls
+   * header "on every visit"; the replay of its file's idea the user took ("Yes add those ideas"): the short view at the foot of the right
+   * side, unless you dragged the panel somewhere (that place stands) or on a phone (its own layout). Layout only. */
+  const nkLow = () => { try { return cur.phase === 'nokey' && noKeyShortOn() && !settings.panelPos && !phoneNow(); } catch { return false; } };
+  /* 1.66.1 — where the game on screen's gathering stands, from Real's answers kept's own record (ra:st — no read): the replay of the
+   * helper's file, whose two CLE @ ORL gatherings both stopped when the tab left the front and whose DUKE @ UCLA and MORE @ TENN tabs never
+   * began one ("The helper would know the tab has to stay in front"). Each stage this game has reached: done ✓, gathering now, stopped
+   * part-way and when it is tried again (RA_RETRY, RA_TRIES), or what it waits for. '' with a key, answers not kept, or no game. */
+  const RA_STAGE = { a: 'at first sight', l: 'first look in play', h: 'past halfway', f: 'the final' };
+  function raStageTxt(now = Date.now()) {
+    try {
+      if (keyAny() || settings.keepAnswers !== true || !cur.key || !/^[a-z]+:\d+$/.test(cur.key)) return '';
+      const g = cur.game; if (!g) return '';
+      const S = gv(RA_ST, null), st = isRec(S) && isRec(S[cur.key]) ? S[cur.key] : {}, t = isRec(st.t) ? st.t : {}, n = isRec(st.n) ? st.n : {};
+      const live = isLive(g), fin = isEnded(g), reach = { a: true, l: live || fin, h: (live && pastHalfway(g)) || fin, f: fin };
+      const mins = ms => Math.max(1, Math.ceil(ms / 60000));
+      const one = k => {
+        if (st[k]) return `${RA_STAGE[k]} ✓`;
+        if (!reach[k]) return '';
+        if (raGath === cur.key && +t[k] > now - RA_RETRY) return `${RA_STAGE[k]}: gathering now — keep this tab in front`;
+        if (+t[k] > 0) { const tries = +n[k] || 1; if (tries >= RA_TRIES && +t[k] <= now - RA_RETRY) return `${RA_STAGE[k]}: given up after ${RA_TRIES} tries`; const wait = +t[k] + RA_RETRY - now; return wait > 0 ? `${RA_STAGE[k]}: stopped part-way (the tab left the front, or another tab has it) — try ${Math.min(RA_TRIES, tries + 1)} of ${RA_TRIES} in ${mins(wait)} min` : `${RA_STAGE[k]}: try ${Math.min(RA_TRIES, tries + 1)} of ${RA_TRIES} next — keep this tab in front`; }
+        return `${RA_STAGE[k]}: next, while this tab is in front`;
+      };
+      const parts = ['a', 'l', 'h', 'f'].map(one).filter(Boolean);
+      const next = !live && !fin ? 'then its first look in play' : live && !pastHalfway(g) ? 'then past halfway' : live ? 'then the final' : '';
+      return parts.length ? `This game's gathering: ${parts.join(' · ')}${next && parts.every(x => / ✓$/.test(x)) ? ` · ${next}` : ''}` : '';
+    } catch { return ''; }
+  }
   function noKeyHtml() {
     let fl = ''; try { fl = flHtml('set'); } catch { fl = ''; }
     return `<div data-view="nokey"><div data-fl>${fl}</div><div class="msg small dim">No API key: the panel asks Claude nothing.</div><div class="small dim" data-ra>${raLineHtml()}</div><div class="foot"><span class="sp"></span><button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙ Add a key</button></div></div>`;
@@ -28132,7 +28161,8 @@ Answer with the JSON object described by the response format.`;
   }
   function raLineHtml() {
     if (settings.keepAnswers !== true && !raChunks().length) return '';
-    return `${esc(raStatus())} <button class="btn" data-act="raFile">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>`;
+    const sg = raStageTxt(); // (1.66.1: where this game's gathering stands — ra:st, no read)
+    return `${esc(raStatus())} <button class="btn" data-act="raFile">${view.raMsg && Date.now() - view.raMsg.at < 6000 ? esc(view.raMsg.txt) : 'Save Real\'s answers'}</button>${sg ? `<div class="rast">${esc(sg)}</div>` : ''}`;
   }
   /** The game on screen, gathered and followed for a replay with no API key — no reading, no Claude call (every 18 s; see above). */
   const RA_RETRY = 15 * 60000, RA_TRIES = 3; // (1.64.5: a gathering a page left before it settled — begun again after 15 minutes, 3 tries at most)
@@ -28871,6 +28901,7 @@ Answer with the JSON object described by the response format.`;
 
   function render() { return slowTime('draw', renderNow); } // (1.63.16: timed — slow moments)
   function renderNow() {
+    try { const w0 = root && typeof root.querySelector === 'function' ? root.querySelector('.wrap') : null; if (w0 && w0.classList) w0.classList.toggle('nkb', nkLow()); } catch { /* where it was */ }
     try { endWatch(); } catch { /* only timers: the live check wraps the game up */ }
     try { trdGameNums(); } catch { /* display only (1.66.0 (b): the game's own total and margin looked at — trdMem) */ }
     try { renderInner(); } catch (e) { note('Panel render crashed', errLine(e)); try { ui.body.innerHTML = `<div class="msg err">Something went wrong drawing the panel — it's in the problem log (🔧).</div>`; } catch { /* ignore */ } }
