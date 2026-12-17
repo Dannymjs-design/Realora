@@ -37,7 +37,7 @@ const rec0 = (x = {}, pp = { away: 112, home: 116 }) => ({ at: Date.now() - 2 * 
   pred: { summary: 's', winner: { team: 'HOM', win_probability: 60, projected_score: `AWY ${pp.away} - HOM ${pp.home}` }, projected_points: pp,
     team_picks: [{ market: 'Total Points', pick: 'Over 220.5', team: 'game', counts: 'score', confidence: 62, reason: 'r', against: 'a' }],
     player_props: [PP('Kai Starr', 'Points', 'over', 21.5)], player_projections: [MINP('Kai Starr', 34), MINP('Dex Vale', 14)], poll_picks: [], period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }, ...x });
-const NAMES = ['cur', 'view', 'settings', 'winHtml', 'winLoad', 'winPastRows', 'winRecTxt', 'winTally', 'winSideRow', 'winSideTxt', 'liveBase', 'learnedSd', 'hcSee', 'llSee', 'woSee', 'hbKeep', 'hbRec', 'hbHcHtml', 'hbWoHtml',
+const NAMES = ['cur', 'view', 'settings', 'winHtml', 'winLoad', 'winPastRows', 'winRecTxt', 'winTally', 'winSideRow', 'winSideTxt', 'liveBase', 'learnedSd', 'lgsSee', 'partSnapNote', 'hcSee', 'llSee', 'woSee', 'hbKeep', 'hbRec', 'hbHcHtml', 'hbWoHtml',
   'hbBlowHtml', 'hbSoFarHtml', 'hbSpotHtml', 'hbHeldHtml', 'hbOtHtml', 'hbPropHtml', 'hbSpreadHtml', 'hbTotHtml', 'ladSpread', 'ladTot', 'propRow', 'frSee', 'liveFr', 'ndRows', 'slimOld', 'store'];
 const timers = [];
 const mk = (store = {}) => load(NAMES, { settings: { minConf: 60, totalsHigh: true, learn: true, open: true }, ...store }, { setTimeout: f => { timers.push(f); return timers.length; } });
@@ -83,6 +83,16 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   T('(guard) another sport\'s windows have none: the NHL\'s, soccer\'s', () => { const r = S2.winSideRow(rec, game(2, 8, 0, 1, 1), 'nhl', { w: 600, unit: '10 minutes', ev: [] }, { w: [] }, false); return [r === '', r]; });
 }
 
+// ── 1b. (review) a 1.67.0 tab not reloaded yet shares winl: — it files a side window under "goal" (its winTally knows no 'side') ─────────
+{
+  const S = mk();
+  const W = (k, done, p0) => ({ k, done, p0, s0: 1000, w: 300, at: 1, rc: 1, ...(k === 'pts' ? { th: 20 } : { f: 'h', fk: 'HOM', ok: 'AWY', v0: [40, 44], c: done === 'yes' ? [9, 7] : [5, 8] }) });
+  const st = { w: [W('pts', 'yes', 55), W('pts', 'no', 52), W('pts', 'yes', 60), W('side', 'yes', 58), W('side', 'no', 62), W('side', 'yes', 60)], rt: { pts: [3, 2, 167], goal: [3, 2, 180] } }; // (as the old tab's winTally writes it back)
+  T('1b. basketball has no goal windows: the record leaves the old tab\'s "goal" tally out — no "scores: 2 of 3 came in"', () => { let t = ''; try { t = txt(S.winRecTxt(st, 'nba')); } catch (e) { t = `threw ${e.message}`; } return [t === "This game's windows — 2 of 3 came in · they said 56% on average at their start", t]; });
+  T('…winPastRows hands the sport on (Earlier windows)', () => { let t = ''; try { t = txt(S.winPastRows(st, 'nba')); } catch (e) { t = `threw ${e.message}`; } return [/This game's windows — 2 of 3 came in · they said 56%/.test(t) && !/scores:/.test(t), t]; });
+  T('(guard) …soccer\'s goal windows still counted', () => { let t = ''; try { t = txt(S.winRecTxt({ w: [], rt: { goal: [3, 2, 180] } }, 'soccer')); } catch (e) { t = `threw ${e.message}`; } return [t === "This game's windows — 2 of 3 came in · they said 60% on average at their start", t]; });
+}
+
 // ── 2. a cold or hot 1st half on a points card (hcSee → `hb.hc` → hbHcHtml) ─────────────────────────────────────────────────────────
 {
   const S = mk();
@@ -95,18 +105,38 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   S.store.pbox = { [`nba:${GID}`]: { at: Date.now(), n: { 2: snap } } };
   setGame(S, game(2, 0, 0, 50, 52, { periodName: 'Half' }));
   const card = (t, R = rec) => { try { return txt(S.hbHcHtml(t, R, S.cur.game, 'nba')); } catch (e) { return `threw ${e.message}`; } };
-  T('…at the break, his 1st half from the box the panel kept then: "Cold at the break: 2 in the 1st half (usual 7.1) — in his 5 cold halves he scored 8.2 after (his other 2nd halves 6.9)"', () => { const s = card(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === 'Cold at the break: 2 in the 1st half (usual 7.1) — in his 5 cold halves he scored 8.2 after (his other 2nd halves 6.9)', s]; });
-  T('…a hot one: "Hot at the break: 14 on 6/8 in the 1st half — in his 3 hot halves he scored 4.0 after (his other 2nd halves 6.5)"', () => { const s = card(PP('Lou Moss', '2nd Half Points', 'under', 8.5)); return [s === 'Hot at the break: 14 on 6/8 in the 1st half — in his 3 hot halves he scored 4.0 after (his other 2nd halves 6.5)', s]; });
-  T('…on the prop card itself (propRow)', () => { let h = ''; try { h = txt(S.propRow(PP('Kai Starr', 'Points', 'over', 21.5))); } catch (e) { h = `threw ${e.message}`; } return [/Cold at the break: 2 in the 1st half \(usual 7\.1\)/.test(h), h.slice(0, 700)]; });
+  T('…at the break, his 1st half from the box the panel kept then: "Cold 1st half (2 pts, usual 7.1): after his 5 such halves, 8.2 in the 2nd (6.9 after the rest)"', () => { const s = card(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === 'Cold 1st half (2 pts, usual 7.1): after his 5 such halves, 8.2 in the 2nd (6.9 after the rest)', s]; });
+  T('…a hot one, only the bounce — tonight\'s shooting is the card\'s shots line\'s (review): "Hot 1st half (14 pts): after his 3 such halves, 4.0 in the 2nd (6.5 after the rest)"', () => { const s = card(PP('Lou Moss', '2nd Half Points', 'under', 8.5)); return [s === 'Hot 1st half (14 pts): after his 3 such halves, 4.0 in the 2nd (6.5 after the rest)', s]; });
+  T('…on the prop card itself (propRow)', () => { let h = ''; try { h = txt(S.propRow(PP('Kai Starr', 'Points', 'over', 21.5))); } catch (e) { h = `threw ${e.message}`; } return [/Cold 1st half \(2 pts, usual 7\.1\): after his 5 such halves/.test(h), h.slice(0, 700)]; });
   T('…never on a rebounds card, a 1st-half points card, or a player with no row kept', () => { const a = card(PP('Kai Starr', 'Rebounds', 'over', 5.5)), b = card(PP('Kai Starr', '1st Half Points', 'over', 9.5)), c = card(PP('Ari Reyes', 'Points', 'over', 12.5)); return [a === '' && b === '' && c === '', JSON.stringify([a, b, c])]; });
   setGame(S, game(3, 4, 0, 70, 72));
-  T('…still said through the 3rd', () => [/^Cold at the break/.test(card(PP('Kai Starr', 'Points', 'over', 21.5))), card(PP('Kai Starr', 'Points', 'over', 21.5))]);
+  T('…still said through the 3rd', () => [/^Cold 1st half/.test(card(PP('Kai Starr', 'Points', 'over', 21.5))), card(PP('Kai Starr', 'Points', 'over', 21.5))]);
   setGame(S, game(4, 10, 0, 80, 82));
   T('…gone in the 4th (men\'s college: the last 10 minutes)', () => { const s = card(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === '', s]; });
   setGame(S, game(2, 6, 0, 30, 34));
   T('…nothing before the break (the 1st half isn\'t whole)', () => { const s = card(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === '', s]; });
   const S2 = mk(); put(S2, rec); setGame(S2, game(2, 0, 0, 50, 52, { periodName: 'Half' }));
   T('…nothing when the panel kept no box at the break (never a box of another moment)', () => { let s = ''; try { s = S2.hbHcHtml(PP('Kai Starr', 'Points', 'over', 21.5), rec, S2.cur.game, 'nba'); } catch (e) { s = `threw ${e.message}`; } return [s === '', s]; });
+}
+
+// ── 2b. (review) the break's box looked up without a read of every game's kept boxes for every card, every draw ──────────────────────────
+{
+  const big = Array.from({ length: 26 }, (_, i) => ({ playerId: 500 + i, teamId: 1, player: { firstName: 'P', lastName: String(i) }, statValues: Array.from({ length: 16 }, (_, j) => ({ label: `s${j}`, value: `${i}/${j}` })) }));
+  const pbox = {}; for (let k = 0; k < 12; k++) pbox[`nba:${9000 + k}`] = { at: Date.now() - 3600e3, n: { 1: big, 2: big, 3: big } }; // (other games' break boxes, as a few days of watching leave them)
+  let reads = 0; const base = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true }, pbox };
+  const S = load(NAMES, new Proxy(base, { get(o, k) { if (k === 'pbox') reads++; return o[k]; } }));
+  const rec = rec0({ hb: { v: 1, hc: { 1: [7.1, 12, 5, 8.2, 6.9, 0, null, null], 2: [6.4, 12, 0, null, null, 3, 4, 6.5] } } }); put(S, rec);
+  const cards = [PP('Kai Starr', 'Points', 'over', 21.5), PP('Lou Moss', 'Points', 'over', 18.5), PP('Ari Reyes', 'Points', 'over', 12.5), PP('Bo Lund', 'Points', 'over', 9.5)];
+  setGame(S, game(3, 6, 0, 70, 74)); // (the panel joined in the 3rd: no box kept at this game's break)
+  const draw = () => cards.map(t => { try { return S.hbHcHtml(t, rec, S.cur.game, 'nba'); } catch (e) { return `threw ${e.message}`; } });
+  reads = 0; const d1 = draw(), r1 = reads; reads = 0; const d2 = draw(), r2 = reads;
+  T('2b. a draw of 4 points cards, no box kept at this game\'s break: one read of the kept boxes at most (only for a player with halves kept), the next draw none', () => [r1 <= 1 && r2 === 0 && [...d1, ...d2].every(x => x === ''), `reads ${r1}, then ${r2} · ${JSON.stringify(d1)}`]);
+  reads = 0; try { S.hbHcHtml(PP('Ari Reyes', 'Points', 'over', 12.5), rec, S.cur.game, 'nba'); } catch { /* the check says it */ }
+  T('…a player with none kept reads nothing at all', () => [typeof S.hbHcHtml === 'function' && reads === 0, `reads ${reads}`]);
+  // the break comes (another game of the night, a tab that saw it): this tab keeps its box as the live check reads it — said at once
+  const snap = [row(1, H, 'Kai Starr', 17, true, 2, '1/7'), row(2, H, 'Lou Moss', 16, true, 14, '6/8'), row(3, H, 'Ari Reyes', 15, true, 6), row(11, A, 'Ike Knox', 17, true, 9), row(12, A, 'Jon Webb', 16, true, 7)];
+  setGame(S, game(2, 0, 0, 50, 52, { periodName: 'Half' })); try { S.partSnapNote(S.cur.game, snap, 'nba'); } catch { /* the check says it */ }
+  T('(guard) …a box this tab keeps at the break is read at once, the miss held for storage alone', () => { let s = ''; try { s = txt(S.hbHcHtml(cards[0], rec, S.cur.game, 'nba')); } catch (e) { s = `threw ${e.message}`; } return [/^Cold 1st half \(2 pts, usual 7\.1\)/.test(s), s]; });
 }
 
 // ── 3. leads into the 4th and overtime (llSee → `hb.ll` → hbHeldHtml on the Spread tile, hbOtHtml on the Total tile) ──────────────────
@@ -120,12 +150,12 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const rec = rec0({ hb: { v: 1, ll } }); put(S, rec);
   setGame(S, game(4, 8, 0, 80, 92), { livePeriods: PERIODS([25, 28], [24, 26], [21, 28], [10, 10]) });
   const sp = () => { try { const x = S.ladSpread(rec); return x ? txt(x.html) : 'null'; } catch (e) { return `threw ${e.message}`; } }, tot = () => { try { const x = S.ladTot(rec); return x ? txt(x.html) : 'null'; } catch (e) { return `threw ${e.message}`; } };
-  T('…the Spread tile in the 4th: "HOM led by 12 into the 4th — leads of 10–14 then held in 15 of these sides\' 17 games · the league\'s 91% (312)"', () => { const t = sp(); return [/HOM led by 12 into the 4th — leads of 10–14 then held in 15 of these sides' 17 games · the league's 91% \(312\)/.test(t), t]; });
+  T('…the Spread tile in the 4th: "HOM up 12 into the 4th: leads of 10–14 held in 15 of these sides\' 17 · league 91% (312)"', () => { const t = sp(); return [/HOM up 12 into the 4th: leads of 10–14 held in 15 of these sides' 17 · league 91% \(312\)/.test(t), t]; });
   T('(guard) …no overtime line on the Total tile for a 12-point game', () => { const t = tot(); return [!/went to overtime/.test(t) && t !== 'null', t]; });
   setGame(S, game(4, 6, 0, 85, 88), { livePeriods: PERIODS([25, 26], [27, 26], [26, 28], [7, 8]) });
-  T('…the Total tile in a close one: "HOM by 2 into the 4th — games 1–4 then went to overtime in 2 of these sides\' 11 · the league\'s 7% (402) — an overtime adds ~10.9 points"', () => { const t = tot(); return [/HOM by 2 into the 4th — games 1–4 then went to overtime in 2 of these sides' 11 · the league's 7% \(402\) — an overtime adds ~10\.9 points/.test(t), t]; });
+  T('…the Total tile in a close one: "HOM by 2 into the 4th: games 1–4 went to overtime in 2 of these sides\' 11 · league 7% (402) · an overtime adds ~10.9 points"', () => { const t = tot(); return [/HOM by 2 into the 4th: games 1–4 went to overtime in 2 of these sides' 11 · league 7% \(402\) · an overtime adds ~10\.9 points/.test(t), t]; });
   setGame(S, game(3, 0, 0, 78, 80, { periodName: 'End 3rd' }), { livePeriods: PERIODS([25, 26], [27, 26], [26, 28], null) });
-  T('…at the 3rd\'s end the score now is the margin going in', () => { const t = tot(); return [/HOM by 2 into the 4th — games 1–4 then went to overtime/.test(t), t]; });
+  T('…at the 3rd\'s end the score now is the margin going in', () => { const t = tot(); return [/HOM by 2 into the 4th: games 1–4 went to overtime/.test(t), t]; });
   setGame(S, game(3, 5, 0, 60, 70), { livePeriods: PERIODS([25, 28], [24, 26], [11, 16], null) });
   T('(guard) …nothing before the 4th', () => { const a = sp(), b = tot(); return [!/into the 4th/.test(a + b), a + ' | ' + b]; });
   setGame(S, game(4, 8, 0, 80, 92), { livePeriods: PERIODS([25, 28], [24, 26], [21, 28], [10, 10]) });
@@ -136,7 +166,7 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   put(SC, recC); setGame(SC, gC, { sport: 'ncaam', key: `ncaam:${GID}`, watch: { sport: 'ncaam', id: GID } });
   const fr = Array.from({ length: 35 }, (_, i) => ({ x: (i / 40).toFixed(3), awayScore: Math.round(i * 1.4), homeScore: Math.round(i * 1.4) + (i >= 30 ? 12 : Math.floor(i / 3)) }));
   try { SC.frSee(GID, { stats: { differential: { scrubFrames: fr } } }); } catch { /* the check says it */ }
-  T('…men\'s college: "HOM led by 12 with 10 minutes left — …" from Real\'s frames at 30:00', () => { let t = ''; try { t = txt(SC.hbHeldHtml(recC, SC.cur.game, 'ncaam', 'AWY', 'HOM')); } catch (e) { t = `threw ${e.message}`; } return [/^HOM led by 12 with 10 minutes left — leads of 10–14 then held in 15 of these sides' 17 games · the league's 91% \(312\)$/.test(t), t]; });
+  T('…men\'s college: "HOM up 12 with 10 minutes left: …" from Real\'s frames at 30:00', () => { let t = ''; try { t = txt(SC.hbHeldHtml(recC, SC.cur.game, 'ncaam', 'AWY', 'HOM')); } catch (e) { t = `threw ${e.message}`; } return [/^HOM up 12 with 10 minutes left: leads of 10–14 held in 15 of these sides' 17 · league 91% \(312\)$/.test(t), t]; });
 }
 
 // ── 4. the same spot in each side's own last games (hbSpotHtml over GAME FLOW's summaries — ndRows, read off the draw) ─────────────────
@@ -159,12 +189,12 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   T('4. the first draw reads the sides\' past games off the draw (a timer\'s turn) and says nothing yet', () => [timers.length >= 1 && !/Same spot/.test(h0), `${timers.length} ${h0.slice(0, 200)}`]);
   flush();
   const h1 = (() => { try { const x = S.ladSpread(rec); return x ? txt(x.html) : 'null'; } catch (e) { return `threw ${e.message}`; } })();
-  T('…then the Spread tile: "Same spot (HOM up 5–11 here): HOM in 8 of its last 20 — ahead at the end of regulation in 6, level in 1 · AWY down 5–11 in 6 of its last 10 — ahead at the end of regulation in 1"', () => [/Same spot \(HOM up 5–11 here\): HOM in 8 of its last 20 — ahead at the end of regulation in 6, level in 1 · AWY down 5–11 in 6 of its last 10 — ahead at the end of regulation in 1 · from here: median 62 more points \(these 14\)/.test(h1), h1]);
-  T('…its title says what it is counted from, and that no chance reads it', () => { let h = ''; try { h = S.hbSpotHtml(S.cur.game, 'nba', 'AWY', 'HOM'); } catch (e) { h = `threw ${e.message}`; } return [/title="Each side's own last games \(GAME FLOW, minute by minute\)[^"]*Display only: no chance reads it\."/.test(h), h.slice(0, 300)]; });
+  T('…then the Spread tile, short (review): "Same spot (HOM up 5–11): HOM ahead at the end in 6 of its 8 (1 level) · AWY in 1 of its 6 · median 62 more points"', () => [/Same spot \(HOM up 5–11\): HOM ahead at the end in 6 of its 8 \(1 level\) · AWY in 1 of its 6 · median 62 more points(?! \()/.test(h1), h1]);
+  T('…its title says what it is counted from (HOM 8 of its last 20, AWY 6 of its last 10; the median of 14 games), and that no chance reads it', () => { let h = ''; try { h = S.hbSpotHtml(S.cur.game, 'nba', 'AWY', 'HOM'); } catch (e) { h = `threw ${e.message}`; } return [/title="Each side's own last games \(GAME FLOW, minute by minute\)[^"]*\(HOM 8 of its last 20, AWY 6 of its last 10\)[^"]*\(14 games\)[^"]*Display only: no chance reads it\."/.test(h), h.slice(0, 500)]; });
   setGame(S, game(1, 10, 0, 4, 6));
   T('…nothing in the first tenth of the game', () => { let h = ''; try { h = S.hbSpotHtml(S.cur.game, 'nba', 'AWY', 'HOM'); } catch (e) { h = `threw ${e.message}`; } return [h === '', h]; });
   setGame(S, game(3, 6, 0, 58, 58));
-  T('…level: "Same spot (level within 1 here): HOM in 3 of its last 20 — …" — AWY\'s one level game not said (3 at least), nor in the median (4 games at least, of the sides said)', () => { let h = ''; try { h = txt(S.hbSpotHtml(S.cur.game, 'nba', 'AWY', 'HOM')); } catch (e) { h = `threw ${e.message}`; } return [h === 'Same spot (level within 1 here): HOM in 3 of its last 20 — ahead at the end of regulation in 2, level in 1', h]; });
+  T('…level: "Same spot (level within 1): HOM ahead at the end in 2 of its 3 (1 level)" — AWY\'s one level game not said (3 at least), nor in the median (4 games at least, of the sides said)', () => { let h = ''; try { h = txt(S.hbSpotHtml(S.cur.game, 'nba', 'AWY', 'HOM')); } catch (e) { h = `threw ${e.message}`; } return [h === 'Same spot (level within 1): HOM ahead at the end in 2 of its 3 (1 level)', h]; });
 }
 
 // ── 5. who absorbs the minutes of a teammate out (woSee → `hb.wo` → hbWoHtml) ─────────────────────────────────────────────────────────
@@ -200,11 +230,16 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const sc = [[0, 0], [2, 0], [2, 3], [4, 3], [5, 5], [7, 6], [7, 9], [9, 10], [12, 10], [12, 13], [14, 13], [15, 15], [15, 18]];
   const fr = Array.from({ length: 31 }, (_, i) => { const [a0, h0] = sc[Math.min(i, sc.length - 1)]; const add = Math.max(0, i - 12); return { x: (i / 48).toFixed(4), awayScore: a0 + 2 * add, homeScore: h0 + 3 * add }; });
   const last = fr[fr.length - 1]; // (33 – 54: HOM up 21)
+  // the live check's /light at a score (lgsSee keeps the score each full /light came with — Real's counts are of that moment)
+  const light = (SS, a, h, x = {}) => { try { SS.lgsSee({ ...game(3, 6, 0, a, h, x), display: { isClutchTime: false }, awayInBonus: false, homeInBonus: false }); } catch { /* the check says it */ } };
   try { S.frSee(GID, { stats: { differential: { scrubFrames: fr } } }); } catch { /* the check says it */ }
-  setGame(S, game(3, 6, 0, last.awayScore, last.homeScore, { largestLead: { awayLead: 3, homeLead: 14, awayDisplay: '', homeDisplay: '' }, leadChanges: 9 }));
-  const say = () => { try { return txt(S.hbSoFarHtml(S.cur.game, 'nba', 'AWY', 'HOM')); } catch (e) { return `threw ${e.message}`; } };
-  T('6. the Spread tile: "So far: largest lead AWY 3 · HOM 21 · 9 lead changes · tied 2+ times" — the score now past Real\'s last read, Real\'s count of lead changes (above the frames\' 7), the frames\' ties as a floor', () => { const s = say(); return [s === 'So far: largest lead AWY 3 · HOM 21 · 9 lead changes · tied 2+ times', s]; });
+  const LL9 = { largestLead: { awayLead: 3, homeLead: 14, awayDisplay: '', homeDisplay: '' }, leadChanges: 9 };
+  setGame(S, game(3, 6, 0, last.awayScore, last.homeScore, LL9)); light(S, last.awayScore, last.homeScore);
+  const say = (SS = S) => { try { return txt(SS.hbSoFarHtml(SS.cur.game, 'nba', 'AWY', 'HOM')); } catch (e) { return `threw ${e.message}`; } };
+  T('6. the Spread tile: "So far: largest lead AWY 3 · HOM 21 · 9 lead changes · tied 2+ times" — the score now past Real\'s largest lead, Real\'s count (above the frames\' 7) exact while the score is its /light\'s, the frames\' ties as a floor', () => { const s = say(); return [s === 'So far: largest lead AWY 3 · HOM 21 · 9 lead changes · tied 2+ times', s]; });
   T('…drawn on the Spread tile', () => { let t = ''; try { const x = S.ladSpread(rec); t = x ? txt(x.html) : 'null'; } catch (e) { t = `threw ${e.message}`; } return [/So far: largest lead AWY 3 · HOM 21 · 9 lead changes · tied 2\+ times/.test(t), t]; });
+  setGame(S, game(3, 5, 40, last.awayScore, last.homeScore + 2, LL9));
+  T('(review) a basket since that /light (Real\'s counts come only with the live check\'s, up to 36 s old): a floor — "9+ lead changes"', () => { const s = say(); return [s === 'So far: largest lead AWY 3 · HOM 23 · 9+ lead changes · tied 2+ times', s]; });
   setGame(S, game(3, 6, 0, last.awayScore, last.homeScore));
   T('…the frames alone: their counts are floors — "AWY 2", "7+ lead changes"', () => { const s = say(); return [s === 'So far: largest lead AWY 2 · HOM 21 · 7+ lead changes · tied 2+ times', s]; });
   setGame(S, game(3, 6, 0, last.awayScore, last.homeScore, { largestLead: { awayLead: 3, homeLead: 14 }, leadChanges: 5 }));
@@ -212,11 +247,21 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const S2 = mk(); put(S2, rec);
   try { S2.frSee(GID, { stats: { differential: { scrubFrames: fr.slice(12) } } }); } catch { /* the check says it */ }
   setGame(S2, game(3, 6, 0, last.awayScore, last.homeScore, { largestLead: { awayLead: 3, homeLead: 14 }, leadChanges: 5 }));
-  T('…frames that don\'t cover the game from its start: Real\'s own counts and the score now, no ties', () => { let s = ''; try { s = txt(S2.hbSoFarHtml(S2.cur.game, 'nba', 'AWY', 'HOM')); } catch (e) { s = `threw ${e.message}`; } return [s === 'So far: largest lead AWY 3 · HOM 21 · 5 lead changes', s]; });
+  T('(review) frames that don\'t cover the game, and no /light seen at this score: Real\'s count is a floor — "5+ lead changes", no ties', () => { const s = say(S2); return [s === 'So far: largest lead AWY 3 · HOM 21 · 5+ lead changes', s]; });
+  light(S2, last.awayScore, last.homeScore);
+  T('…the /light at this very score: exact — "5 lead changes"', () => { const s = say(S2); return [s === 'So far: largest lead AWY 3 · HOM 21 · 5 lead changes', s]; });
   const S3 = mk(); put(S3, rec); setGame(S3, game(3, 6, 0, 40, 44));
-  T('…nothing with neither Real\'s counts nor frames (the head already says the lead)', () => { let s = ''; try { s = S3.hbSoFarHtml(S3.cur.game, 'nba', 'AWY', 'HOM'); } catch (e) { s = `threw ${e.message}`; } return [s === '', s]; });
-  setGame(S3, game(1, 9, 0, 6, 6, { largestLead: { awayLead: 0, homeLead: 0 }, leadChanges: 0 }));
-  T('…"no lead change yet" when Real counts none', () => { let s = ''; try { s = txt(S3.hbSoFarHtml(S3.cur.game, 'nba', 'AWY', 'HOM')); } catch (e) { s = `threw ${e.message}`; } return [s === 'So far: no lead change yet', s]; });
+  T('(guard) …nothing with neither Real\'s counts nor frames (the head already says the lead)', () => { const s = say(S3); return [s === '', s]; });
+  const LL0 = { largestLead: { awayLead: 0, homeLead: 0 }, leadChanges: 0 };
+  setGame(S3, game(1, 9, 0, 6, 6, LL0)); light(S3, 6, 6);
+  T('…"no lead change yet" when Real counts none at this score', () => { const s = say(S3); return [s === 'So far: no lead change yet', s]; });
+  setGame(S3, game(1, 8, 30, 6, 8, LL0));
+  T('(review) …not once the side ahead differs from that /light\'s (level then, HOM ahead now: whether the lead changed hands isn\'t known)', () => { const s = say(S3); return [s === 'So far: largest lead HOM 2', s]; });
+  const LLa = { largestLead: { awayLead: 2, homeLead: 0 }, leadChanges: 0 };
+  setGame(S3, game(1, 8, 0, 8, 6, LLa)); light(S3, 8, 6); setGame(S3, game(1, 7, 30, 8, 9, LLa));
+  T('(review) …AWY ahead at that /light, HOM ahead now: one more than Real\'s count, as a floor — "1+ lead change"', () => { const s = say(S3); return [s === 'So far: largest lead AWY 2 · HOM 1 · 1+ lead change', s]; });
+  const S4 = mk(); put(S4, rec); setGame(S4, game(1, 9, 0, 6, 6, LL0));
+  T('(review) …nor with no /light seen at all', () => { const s = say(S4); return [s === '', s]; });
 }
 
 // ── 7. a one-sided game's chance on a starter's Over (hbBlowHtml): the reading's own margin at the tracker's spread ─────────────────────
@@ -225,22 +270,29 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   const recB = rec0({}, { away: 100, home: 118 }); put(S, recB); setGame(S, sched());
   const s5 = (() => { try { return S.learnedSd('nba', 'mar', 0.5); } catch { return NaN; } })(), sd = (s5 / Math.SQRT1_2) * Math.sqrt(0.75), mu = 0.75 * 18;
   const pB = b => 1 - phi((b - 0.5 - mu) / sd) + phi((-b + 0.5 - mu) / sd), e15 = Math.round(100 * pB(15)), e20 = Math.round(100 * pB(20));
-  const say = (t, r = recB) => { try { return txt(S.hbBlowHtml(t, r, S.cur.game, 'nba')); } catch (e) { return `threw ${e.message}`; } };
+  const say = (t, r = recB, SS = S) => { try { return txt(SS.hbBlowHtml(t, r, SS.cur.game, 'nba')); } catch (e) { return `threw ${e.message}`; } };
   T('7. before the game, a starter\'s Over: "One-sided game: N% that a side leads by 15+ after the 3rd (20+: M%) — in a rout the starters sit"', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === `One-sided game: ${e15}% that a side leads by 15+ after the 3rd (20+: ${e20}%) — in a rout the starters sit`, `${s} | expected ${e15} / ${e20}`]; });
   T('…on the prop card (propRow)', () => { let h = ''; try { h = txt(S.propRow(PP('Kai Starr', 'Points', 'over', 21.5))); } catch (e) { h = `threw ${e.message}`; } return [h.includes(`One-sided game: ${e15}% that a side leads by 15+ after the 3rd`), h.slice(0, 700)]; });
   T('…never on an Under, a bench player (14 minutes projected) or a 1st-half line', () => { const a = say(PP('Kai Starr', 'Points', 'under', 21.5)), b = say(PP('Dex Vale', 'Points', 'over', 6.5)), c = say(PP('Kai Starr', '1st Half Points', 'over', 10.5)); return [a === '' && b === '' && c === '', JSON.stringify([a, b, c])]; });
   const recC = rec0({}, { away: 112, home: 114 }); put(S, recC);
   T('…nothing for a game read as close (under 25%)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), recC); return [s === '', s]; });
-  put(S, recB); setGame(S, game(2, 6, 0, 40, 58));
-  const L = (() => { try { return S.liveBase(recB, S.cur.game); } catch { return null; } })();
-  const muL = L ? L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow) : NaN, sdL = L ? (s5 / Math.SQRT1_2) * Math.sqrt(L.fNow - 0.25) : NaN;
-  const pL = b => 1 - phi((b - 0.5 - muL) / sdL) + phi((-b + 0.5 - muL) / sdL);
-  T('…in play from here, liveBase\'s rests: "From here: N% that a side leads by 15+ after the 3rd (20+: M%) — …"', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === `From here: ${Math.round(100 * pL(15))}% that a side leads by 15+ after the 3rd (20+: ${Math.round(100 * pL(20))}%) — in a rout the starters sit`, `${s} | expected ${Math.round(100 * pL(15))}`]; });
+  put(S, recB); setGame(S, game(2, 6, 0, 44, 56));
+  const pLive = (SS, R) => { const L = (() => { try { return SS.liveBase(R, SS.cur.game); } catch { return null; } })(); const m = L ? L.h - L.a + (L.rh - L.ra) * ((L.fNow - 0.25) / L.fNow) : NaN, s = L ? (s5 / Math.SQRT1_2) * Math.sqrt(L.fNow - 0.25) : NaN; return b => 1 - phi((b - 0.5 - m) / s) + phi((-b + 0.5 - m) / s); };
+  const pL = pLive(S, recB);
+  T('…in play from here, liveBase\'s rests: "From here: N% that a side leads by 15+ after the 3rd (20+: M%) — …"', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === `From here: ${Math.round(100 * pL(15))}% that a side leads by 15+ after the 3rd (20+: ${Math.round(100 * pL(20))}%) — in a rout the starters sit` && pL(15) < 0.97, `${s} | expected ${Math.round(100 * pL(15))}`]; });
   T('…in play only for a starter (Real\'s box)', () => { const s = say(PP('Dex Vale', 'Points', 'over', 6.5)); return [s === '', s]; });
   setGame(S, game(3, 2, 0, 50, 84));
-  T('…nothing once the rout\'s own cut is in force (blowRest — the card\'s badge says it)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === '', s]; });
+  T('(guard) …nothing once the rout\'s own cut is in force (blowRest — the card\'s badge says it)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === '', s]; });
   setGame(S, game(4, 9, 0, 70, 82));
-  T('…nothing after the 3rd', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === '', s]; });
+  T('(guard) …nothing after the 3rd', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5)); return [s === '', s]; });
+  // (review) the newest reading made in the rout: blowRest's cut on it is 1 (its own lines already have the starters sitting), the card's
+  // reading the pre-game one — the line used to say what had happened: "From here: 100% that a side leads by 15+ after the 3rd (20+: 100%)"
+  const S2 = mk(), pre = rec0({}, { away: 104, home: 118 }), liv = { ...rec0({}, { away: 88, home: 122 }), at: Date.now() - 600e3, kind: 'live', frac: 20 / 48, fracRaw: 20 / 48, live: { away: 52, home: 82, period: '3', pnum: 3 } };
+  setGame(S2, game(3, 6, 0, 54, 86)); S2.cur.preds = { pre, live: liv, half: null, live2: null }; S2.cur.data = pre;
+  T('(review) a rout already on the board (HOM up 32, the newest reading made at +30): nothing — the line would say what has happened', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), pre, S2); return [s === '', s]; });
+  const S3 = mk(), rB = rec0({}, { away: 85, home: 140 }); put(S3, rB); setGame(S3, game(2, 3, 0, 36, 50));
+  const p3 = pLive(S3, rB)(15);
+  T('(review) up 14 with a 55-point game read: 97%+ from here — nothing (all but sure: the lines and the badge say it)', () => { const s = say(PP('Kai Starr', 'Points', 'over', 21.5), rB, S3); return [p3 >= 0.97 && s === '', `${s} | p15 ${p3.toFixed(3)}`]; });
   const SC = mk(), recN = { ...rec0({}, { away: 60, home: 78 }), sport: 'ncaam' }; put(SC, recN); setGame(SC, { ...sched(), sport: 'ncaam' }, { sport: 'ncaam', key: `ncaam:${GID}` });
   T('…men\'s college says "with 10 minutes left"', () => { let s = ''; try { s = txt(SC.hbBlowHtml(PP('Kai Starr', 'Points', 'over', 21.5), recN, SC.cur.game, 'ncaam')); } catch (e) { s = `threw ${e.message}`; } return [/^One-sided game: \d+% that a side leads by 15\+ with 10 minutes left/.test(s), s]; });
 }
@@ -261,7 +313,7 @@ const put = (S, rec, slot = 'pre') => { S.cur.preds = { pre: null, live: null, h
   setGame(S2, game(4, 8, 0, 80, 92, { largestLead: { awayLead: 2, homeLead: 14 }, leadChanges: 3 }), { livePeriods: PERIODS([25, 28], [24, 26], [21, 28], [10, 10]) });
   const keys0 = Object.keys(S2.store).sort().join(',');
   let h = ''; try { h = S2.hbSpreadHtml(rec, S2.cur.game, 'nba', NM) + S2.hbTotHtml(rec, S2.cur.game, 'nba'); } catch (e) { h = `threw ${e.message}`; }
-  T('(guard) the tiles\' lines store nothing and ask Real for nothing (the stand-in fetch would throw)', () => [/So far:/.test(txt(h)) && /HOM led by 12 into the 4th/.test(txt(h)) && Object.keys(S2.store).sort().join(',') === keys0, txt(h)]);
+  T('(guard) the tiles\' lines store nothing and ask Real for nothing (the stand-in fetch would throw)', () => [/So far:/.test(txt(h)) && /HOM up 12 into the 4th/.test(txt(h)) && Object.keys(S2.store).sort().join(',') === keys0, txt(h)]);
   T('(guard) nothing in a final', () => { setGame(S2, { ...game(4, 0, 0, 100, 110), status: 'closed', isClosed: true }); let x = ''; try { x = S2.hbSpreadHtml(rec, S2.cur.game, 'nba', NM) + S2.hbTotHtml(rec, S2.cur.game, 'nba'); } catch (e) { x = `threw ${e.message}`; } return [x === '', x]; });
 }
 
