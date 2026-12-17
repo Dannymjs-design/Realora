@@ -8,13 +8,21 @@
 //       timer, whole as before; "‹ 🎯" back from a game keeps the list's simulations
 //   G14 the NHL level in overtime: the row says "sudden death: the next goal wins", never "on track for 3.2-3.2"
 //   the tally names its kind ("So far (props) —") and says "Final —" once the list is over with nothing open
-//   node tests/v167m1_unit.js      (RP_FILE=<another copy of the script> runs it against that copy — 1.67.0 fails every check not marked "(guard)")
+//   the review of (m1): a regular-season overtime run out level ("OT · 0:00", the shoot-out next — Real's own NHL 2026020550 answer) says
+//       "a shoot-out decides it", never "sudden death", as do Real's "End OT" and "SO"; a list whose combos multiBuilt still holds ("‹ Your
+//       lists" and back) draws whole at once; two simulations that can't be made end the warm-up (no endless redraw); the docs name m1
+//   node tests/v167m1_unit.js      (RP_FILE=<another copy of the script> runs it against that copy — 1.67.0 fails every check not marked "(guard)"
+//                                   but G7 (review)'s memo hit, which 1.67.0 drew whole too; (m1) before its review fails the five the review
+//                                   added — G7 (review) ×2, G14 (review), "End OT" and "SO", the docs (with RP_DOCS naming its docs);
+//                                   RP_SNAPS=<the watch's snapshots folder> reads Real's own answers, else the same shapes cut down;
+//                                   RP_DOCS=<a folder with CLAUDE.md, docs/HISTORY.md and tests/v167m1_unit.js> reads those instead of this checkout's)
 'use strict';
 process.env.TZ = 'America/New_York';
 const { load, check, done } = require('./_script');
 const zlib = require('zlib'), fs = require('fs'), path = require('path');
 const FILE = process.env.RP_FILE || undefined;
-const SN = path.join(process.env.RP_SNAPS || '/tmp/claude-0/s/825042475368/scratchpad/watch/snaps', 'nba_24255'); // (the watch's snapshots of Real's answers, where they are kept — RP_SNAPS; none here: the same shapes cut down below)
+const SNAPS = process.env.RP_SNAPS || ''; // (review of m1: the watch's snapshots of Real's answers only where RP_SNAPS names them — none by default: the same shapes cut down below)
+const SN = SNAPS ? path.join(SNAPS, 'nba_24255') : '', SN2 = SNAPS ? path.join(SNAPS, 'nhl_2026020550') : '';
 const strip = h => String(h).replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/\s+/g, ' ').trim();
 const tryV = (f, d = null) => { try { return f(); } catch (e) { return d === 'err' ? String(e && e.stack || e) : d; } };
 const H = 3600e3, NOW = Date.now(), T = 60;
@@ -24,7 +32,7 @@ const quick = (fn, ms) => (ms >= 8000 ? 0 : setTimeout(fn, Math.min(ms, 3)));
 // ── Real's own answers for SAC @ OKC (Dec 16 2026, NBA 24255): late in the 4th (2:33 left, 94-113) and the final (102-113, "End Q4") ──
 // (the watch's snapshots; where they aren't on this machine, the same shapes cut down — the game's own fields the panel reads)
 const gz = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(SN, f))));
-const have = fs.existsSync(path.join(SN, 'feed.032.json.gz'));
+const have = !!SN && fs.existsSync(path.join(SN, 'feed.032.json.gz'));
 const mkGame = (o) => ({ id: 24255, sport: 'nba', season: 2027, seasonType: 'regular', status: 'final', period: 4, periodName: 'End Q4', timeRemainingMinutes: 0, timeRemainingSeconds: 0, isClosed: false, isPostProcessed: false,
   awayTeamId: 30, homeTeamId: 18, awayTeam: { id: 30, key: 'SAC', name: 'Kings' }, homeTeam: { id: 18, key: 'OKC', name: 'Thunder' }, awayTeamScore: 102, homeTeamScore: 113, ...o });
 const mkStats = (a, h) => ({ playerBoxScores: [], gameBoxScore: { periods: [1, 2, 3, 4].map(n => ({ sequence: n, label: `${n}${['st', 'nd', 'rd', 'th'][n - 1]}`, awayScore: Math.round(a / 4), homeScore: Math.round(h / 4) })), teamBoxScores: [] }, stats: { injuries: [] } });
@@ -80,15 +88,22 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
 
   // ── G7: a 12-game list opened by a tap — drawn at once, its combos' simulations made off the draw ───────────────────────────────────
   const NM = ['sgpBuild', 'tagBets', 'genLines', 'genPred', 'supportOf', 'trackPick', 'fracLeftRaw', 'goalCurve', 'multiHtml', 'multiGames', 'multiGet', 'view', 'cur', 'multiSims', 'multiSim', 'onClick'];
-  const mk12 = (o = {}) => {
+  // (review of m1: `lists` — more than one list, and `broken` readings whose saved prep has no base, so their simulation can't be made)
+  const mk12 = (o = {}, lists = [{ id: 'm12', n: 12, broken: 0 }]) => {
     const st = { settings: settingsOf({ learn: true }) };
     const S = load(NM, st, { file: FILE, ...o });
-    const FXM = require('./_sgp_fx')(S, T), games = [];
-    for (let i = 0; i < 12; i++) { const sp = ['nba', 'nhl', 'soccer'][i % 3], m = FXM.moment(FXM.FX[sp]()), b = FXM.build(S, m, { at: 1700000000000 + i }); const rec = { ...JSON.parse(JSON.stringify(b.saved)), sport: sp, kind: 'pre', bar: T, label: `${b.saved.label} ${i}` }; st[`pred:${sp}:${900 + i}`] = rec; games.push({ key: `${sp}:${900 + i}`, sport: sp, id: 900 + i, label: rec.label, start: NOW + 3 * H + i * 60000 }); }
-    st.multi = { v: 1, sets: [{ id: 'm12', made: NOW - 1000, games }] };
+    const FXM = require('./_sgp_fx')(S, T), sets = []; let i = 0;
+    for (const L of lists) {
+      const games = [];
+      for (let j = 0; j < L.n; j++, i++) { const sp = ['nba', 'nhl', 'soccer'][i % 3], m = FXM.moment(FXM.FX[sp]()), b = FXM.build(S, m, { at: 1700000000000 + i }); const rec = { ...JSON.parse(JSON.stringify(b.saved)), sport: sp, kind: 'pre', bar: T, label: `${b.saved.label} ${i}` }; if (j < (L.broken || 0)) rec.sgp.prep = { ...rec.sgp.prep, base: null }; st[`pred:${sp}:${900 + i}`] = rec; games.push({ key: `${sp}:${900 + i}`, sport: sp, id: 900 + i, label: rec.label, start: NOW + 3 * H + i * 60000 }); }
+      sets.push({ id: L.id, made: NOW - 1000, games });
+    }
+    st.multi = { v: 1, sets };
     S.multiSims.clear(); Object.assign(S.view, { open: true });
-    return { S, st, games };
+    return { S, st, games: sets[0].games };
   };
+  const warmAt = timers => timers.findIndex(x => x && x.fn && x.fn.name === 'mlWarmRun');
+  const pumpWarm = (S, timers, max = 200) => { let n = 0, h = ''; for (;;) { const i = warmAt(timers); if (i < 0 || ++n > max) break; const { fn } = timers[i]; timers[i] = null; fn(); h = tryV(() => S.multiHtml(), ''); } return { n, h }; }; // (each turn as the panel takes it: mlWarmRun, then the draw its render() asks for)
   const click = (S, act, data = {}) => tryV(() => S.onClick({ target: { closest: () => ({ dataset: { act, ...data }, getAttribute: () => null }) } }), 'err');
   const combosOf = h => (strip(h).match(/Combos across the games.*?▸ Alt lines/) || [''])[0];
   const W = (() => { const { S } = mk12(); Object.assign(S.view, { multi: 'm12' }); const t0 = Date.now(), h = tryV(() => S.multiHtml(), ''); return { h, ms: Date.now() - t0, sims: S.multiSims.size }; })(); // (whole, as 1.67.0 drew it: no timer)
@@ -126,6 +141,25 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
     const h = tryV(() => S.multiHtml(), '');
     check('(guard) …no timer to come back on: whole, as before', !/Working out/.test(h) && S.multiSims.size === 12 && combosOf(h) === combosOf(W.h), S.multiSims.size);
   }
+  // review of m1 (G7-memo): "‹ Your lists" and back — a list whose combos multiBuilt still holds is drawn whole at once, nothing made again
+  {
+    const timers = [], { S } = mk12({ setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } }, [{ id: 'm12', n: 12 }, { id: 'mB', n: 12 }]);
+    click(S, 'multiOpen', { id: 'm12' }); tryV(() => S.multiHtml(), ''); pumpWarm(S, timers); const hA = tryV(() => S.multiHtml(), '');
+    click(S, 'multiHome'); tryV(() => S.multiHtml(), '');
+    click(S, 'multiOpen', { id: 'mB' }); tryV(() => S.multiHtml(), ''); pumpWarm(S, timers); tryV(() => S.multiHtml(), '');
+    click(S, 'multiHome'); tryV(() => S.multiHtml(), '');
+    const had = S.multiSims.size; click(S, 'multiOpen', { id: 'm12' });
+    const t0 = Date.now(), h = tryV(() => S.multiHtml(), ''), ms = Date.now() - t0, queued = warmAt(timers) >= 0;
+    check(`G7 (review). list A → "‹ Your lists" → list B (its 12 simulations push 8 of A's out of the 16 kept) → "‹ Your lists" → A: A drawn whole at once from multiBuilt's memo (${ms} ms here), its combos word for word, no simulation made again (it said "Working out the combos…" and remade 8 the draw never reads)`, had === 16 && !/Working out/.test(h) && !queued && !!combosOf(hA) && combosOf(h) === combosOf(hA) && combosOf(h) === combosOf(W.h) && S.multiSims.size === had, { had, working: /Working out/.test(h), queued, sims: S.multiSims.size });
+  }
+  // review of m1 (G7-loop): two simulations that can't be made — the warm-up ends, the list drawn whole, as 1.67.0 drew it
+  {
+    const B = (() => { const { S } = mk12({}, [{ id: 'm12', n: 12, broken: 2 }]); Object.assign(S.view, { multi: 'm12' }); return tryV(() => S.multiHtml(), ''); })(); // (whole, no timer: multiBuild's own catch)
+    const timers = [], { S } = mk12({ setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } }, [{ id: 'm12', n: 12, broken: 2 }]);
+    click(S, 'multiOpen', { id: 'm12' });
+    const h1 = tryV(() => S.multiHtml(), ''), P = pumpWarm(S, timers), h2 = tryV(() => S.multiHtml(), ''), left = warmAt(timers) >= 0;
+    check(`G7 (review). two of a 12-game list's simulations can't be made (a saved prep with no base): the warm-up ends after one pass (${P.n} turns), no mlWarmRun timer left, the list drawn whole — the 10 made, the same combos as a whole draw (it started again after every pass: a 0 ms timer and a redraw for good, "Working out the combos…" never gone)`, /Working out/.test(h1) && P.n < 200 && !left && !/Working out/.test(h2) && /together \d+%/.test(strip(h2)) && combosOf(h2) === combosOf(B) && S.multiSims.size === 10, { turns: P.n, left, working: /Working out/.test(h2), sims: S.multiSims.size });
+  }
 
   // ── the tally names its kind, and says "Final" once the list is over ───────────────────────────────────────────────────────────────
   {
@@ -156,6 +190,23 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
     check('G14. the NHL level in overtime (SJS 3-3 VGK, OT, 3:52): the row says "sudden death: the next goal wins", never "on track for 3.2-3.2" — its final is the score now and one goal to the winner', /LIVE · SJS 3-3 VGK · OT · 3:52 · sudden death: the next goal wins/.test(ot) && !/on track for/.test(ot), ot);
     check('…a play-off overtime the same ("2OT", 3-3)', /LIVE · SJS 3-3 VGK · 2OT · 11:05 · sudden death: the next goal wins/.test(po) && !/on track for/.test(po), po);
     check('(guard) the 3rd period, 2-1: "on track for" as before', /LIVE · SJS 2-1 VGK · [^·]+· 7:03 · on track for [\d.]+-[\d.]+/.test(p3) && !/sudden death/.test(p3), p3);
+    // review of m1 (G14-so): Real's own answer as a regular-season overtime runs out level (NHL 2026020550 feed.065: inprogress · 4 · "OT" ·
+    //  0:00 · 3-3 · regularseason — its next answer is final · 5 · "SO" · 4-3): no more play, a shoot-out decides it
+    const f65 = SN2 && fs.existsSync(path.join(SN2, 'feed.065.json.gz')) ? JSON.parse(zlib.gunzipSync(fs.readFileSync(path.join(SN2, 'feed.065.json.gz')))).game : null;
+    const g65 = f65 ? { ...f65, id: 5501, dateTime: new Date(NOW - 2.8 * H).toISOString() } : gOf({ timeRemainingMinutes: 0, timeRemainingSeconds: 0, seasonType: 'regularseason' });
+    const z = rowOf(g65), eo = rowOf(gOf({ periodName: 'End OT', timeRemainingMinutes: 0, timeRemainingSeconds: 0 })), so = rowOf(gOf({ period: 5, periodName: 'SO', timeRemainingMinutes: 0, timeRemainingSeconds: 0 }));
+    const pz = rowOf(gOf({ seasonType: 'post', timeRemainingMinutes: 0, timeRemainingSeconds: 0 }));
+    check(`G14 (review). a regular-season overtime run out level — ${f65 ? 'Real\'s own answer, ' : ''}"OT · 0:00", 3-3, the shoot-out next: "a shoot-out decides it" (lvlTxt's words), never "sudden death: the next goal wins" (there is no more play)`, +g65.period === 4 && g65.periodName === 'OT' && /LIVE · SJS 3-3 VGK · OT · 0:00 · a shoot-out decides it/.test(z) && !/sudden death|on track for/.test(z), z);
+    check('…Real\'s "End OT" and the shoot-out itself the same (they said nothing)', /LIVE · SJS 3-3 VGK · End OT · a shoot-out decides it/.test(eo) && /LIVE · SJS 3-3 VGK · SO · 0:00 · a shoot-out decides it/.test(so) && !/sudden death|on track for/.test(eo + so), [eo.slice(0, 90), so.slice(0, 90)]);
+    check('…a play-off overtime at 0:00 is another overtime: sudden death still (1.67.0: "on track for")', /LIVE · SJS 3-3 VGK · OT · 0:00 · sudden death: the next goal wins/.test(pz) && !/shoot-out/.test(pz), pz);
+  }
+  // ── review of m1 (docs-m1): the docs name what (m1) built, and this test reads no session's folder unless asked ──────────────────
+  {
+    const R = process.env.RP_DOCS || path.join(__dirname, '..'), rd = f => tryV(() => fs.readFileSync(path.join(R, f), 'utf8'), '');
+    const hist = rd('docs/HISTORY.md'), cl = rd('CLAUDE.md'), me = rd('tests/v167m1_unit.js');
+    const NAMES = ['mlWarmOpen', 'mlWarmNeed', 'mlWarmGen', 'mlWarmKick', 'mlWarmRun', 'multiSimGen', 'multiLegsOnly', 'multiBuiltSig', 'multiBuiltHas', 'MT_KIND'];
+    const miss = NAMES.filter(n => !hist.includes(n) || !cl.includes(n));
+    check('docs: HISTORY.md\'s 1.67.0 block has the (m1) part and its tests line, both it and CLAUDE.md\'s layout name mlWarm*, multiSimGen, multiLegsOnly, multiBuiltSig / multiBuiltHas, MT_KIND, `fin` and `sd` / `so`, bglRead\'s settle; this test\'s snapshots only where RP_SNAPS names them (it named this session\'s scratchpad)', /\*\*1\.67\.0 \(m1\)/.test(hist) && /\(m1\) `tests\/v167m1_unit\.js`/.test(hist) && !miss.length && /1\.67\.0 \(m1\)/.test(cl) && /bglRead/.test(cl.slice(cl.indexOf('1.67.0 (m1)'))) && !!me && !/\/tmp\/claude-/.test(me), { miss, hist: /\*\*1\.67\.0 \(m1\)/.test(hist), cl: /1\.67\.0 \(m1\)/.test(cl), snaps: /\/tmp\/claude-/.test(me) });
   }
   done();
 })();

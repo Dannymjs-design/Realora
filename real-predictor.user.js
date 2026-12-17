@@ -35900,8 +35900,10 @@ Answer with the JSON object described by the response format.`;
         try { if (mlWarmCur.it.next().done) mlWarmCur.it = null; } catch { mlWarmCur.it = null; } // (one it can't make: the draw makes it, or says so, as before)
       }
     } catch { left = false; }
-    if (left) { if (!mlWarmKick()) { mlWarmOn = false; mlWarmCur = null; } else return; } // (no timer: the rest whole, at the draw)
-    mlWarmOn = false; mlWarmCur = null;
+    if (left && mlWarmKick()) return; // (no timer: the rest whole, at the draw)
+    // (review of m1: every one tried — made, or one it couldn't make, never put in multiSims: the list's warm is over, so the next draw is
+    //  whole — multiBuild makes it, or draws the list without its pairs, as before — and never starts the same ones again, round and round)
+    mlWarmOpen(null);
     try { if (ui && view.open && view.multi === id && !view.settings && !view.record && !view.diag) render(); } catch { /* drawn at the next render */ }
   }
   /** While the list's simulations are made: its legs as multiBuild gives them, no combo yet. */
@@ -35982,13 +35984,19 @@ Answer with the JSON object described by the response format.`;
   let multiMemo = null;
   /** multiBuild, again only when a reading of the list or the bar changed. */
   function multiBuilt(s, games, T, mode = 'main') {
-    const kind = multiKind(s), cut = multiCutOf(s, games), one = !!(s && s.one);
-    const sig = `${s.id}|${T}|${mode}|${kind}|${totBar(T)}|${settings.totalsHigh !== false ? 1 : 0}|${one ? 1 : 0}|${[...cut].join(';')}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}${g.rec.sgp?.prep ? 'p' : ''}:${+(g.rec.news && g.rec.news.at) || 0}` : '')).join(',')}`; // (1.63.2: the list's kind and its late news too; 1.67.0 (b): one leg a game, the games left out of the combos)
+    const kind = multiKind(s), cut = multiCutOf(s, games), one = !!(s && s.one), sig = multiBuiltSig(s, games, T, mode, kind, cut, one);
     if (!(multiMemo instanceof Map)) multiMemo = new Map(); // (1.53: the main lines' and the alt lines' side by side)
     if (multiMemo.has(sig)) return multiMemo.get(sig);
     const out = multiBuild(games, T, mode, kind, { one, cut }); multiMemo.set(sig, out); if (multiMemo.size > 6) multiMemo.delete(multiMemo.keys().next().value);
     return out;
   }
+  /** multiBuilt's memo key: the list, its bar, the mode and kind, the totals bar, one leg a game, the games left out of the combos, and each
+   *  game's reading (review of 1.67.0 m1: also asked by multiHtml — a list whose build is in the memo needs no simulation to draw whole). */
+  function multiBuiltSig(s, games, T, mode = 'main', kind = multiKind(s), cut = multiCutOf(s, games), one = !!(s && s.one)) {
+    return `${s.id}|${T}|${mode}|${kind}|${totBar(T)}|${settings.totalsHigh !== false ? 1 : 0}|${one ? 1 : 0}|${[...cut].join(';')}|${games.map(g => (g.rec ? `${g.key}@${g.rec.at}:${(g.rec.sgp?.ok || []).length}${g.rec.sgp?.prep ? 'p' : ''}:${+(g.rec.news && g.rec.news.at) || 0}` : '')).join(',')}`; // (1.63.2: the list's kind and its late news too; 1.67.0 (b): one leg a game, the games left out of the combos)
+  }
+  /** multiBuilt would answer from its memo: the main lines' build, and the alt lines' too while their fold is open (review of 1.67.0 m1). */
+  const multiBuiltHas = (s, games, T, altOpen) => multiMemo instanceof Map && multiMemo.has(multiBuiltSig(s, games, T, 'main')) && (!altOpen || multiMemo.has(multiBuiltSig(s, games, T, 'alt')));
   /** How a leg finished: its game settled from Real's box (settled: picks by ref, the panel's own lines by ref in `lines`) or reviewed
    *  (graded: the review's result — the box's where the two disagreed — and the panel's own lines' `lines`) → 'won' | 'lost' | 'push' |
    *  'void' | null. */
@@ -36261,8 +36269,13 @@ Answer with the JSON object described by the response format.`;
     try { const f = () => liveBase({ ...rec, sport: rec.sport || g.sport }, gm, { stop: et => et }); B = lv.here ? f() : bglLend(g.key, gm, lv.stats || null, { pre: rec }, rec, f); } catch { B = null; }
     // (1.67.0 m1, the games list watched — G14: "SJS 3-3 VGK · OT · 3:52 · on track for 3.2-3.2" — the NHL level in overtime is sudden death,
     //  its final the score now and one goal to the winner, never a fraction more a side: the tracker's own 1.29 rule. The row says so instead.)
-    const sd = !!B && g.sport === 'nhl' && !!B.otNow && !B.settled && !B.so && B.a === B.h;
-    const out = sd ? { sd: true, sc: [B.a, B.h] } : B && !B.settled && !B.so && !B.otNext && Number.isFinite(B.ra) && Number.isFinite(B.rh) ? { a: B.a + B.ra, h: B.h + B.rh, sc: [B.a, B.h] } : null;
+    // (review of m1: Real's regular-season overtime run out level — "OT · 0:00", 3-3, the shoot-out next, Real's answer before "SO" — is no
+    //  sudden death: no more play, a shoot-out decides it, as in Real's "End OT" and the shoot-out itself (liveBase's `so`). The row says so,
+    //  lvlTxt's words; a play-off overtime at 0:00 is another overtime — sudden death still.)
+    const lvl = !!B && g.sport === 'nhl' && !B.settled && B.a === B.h && (!!B.otNow || !!B.otNext);
+    const so = lvl && (!!B.so || (!!B.otNow && B.end === 'zero' && !/post/i.test(String(gm.seasonType || ''))));
+    const sd = lvl && !so && !!B.otNow;
+    const out = so ? { so: true, sc: [B.a, B.h] } : sd ? { sd: true, sc: [B.a, B.h] } : B && !B.settled && !B.so && !B.otNext && Number.isFinite(B.ra) && Number.isFinite(B.rh) ? { a: B.a + B.ra, h: B.h + B.rh, sc: [B.a, B.h] } : null;
     multiOtMemo.set(k, out); if (multiOtMemo.size > 64) multiOtMemo.delete(multiOtMemo.keys().next().value);
     return out;
   }
@@ -36871,7 +36884,9 @@ Answer with the JSON object described by the response format.`;
     //  off the draw (mlWarmRun), drawn again whole — once begun, until every one is made; else (and with no timer) whole, as before
     let warm = false;
     if (mlWarmFor === String(s.id)) {
-      const need = read.length >= 2 ? mlWarmNeed(s, games, cutG, T, multiKind(s)) : [];
+      // (review of m1: a list whose combos multiBuilt already holds — "‹ Your lists" and back, its build still in the memo — draws whole at
+      //  once: none of its simulations is read, so none is made again behind "Working out the combos…")
+      const need = read.length >= 2 && !multiBuiltHas(s, games, T, !!view.multiAlt) ? mlWarmNeed(s, games, cutG, T, multiKind(s)) : [];
       if (need.length && (mlWarmOn || need.length >= 2) && (mlWarmOn || mlWarmKick())) { mlWarmOn = true; warm = true; } else mlWarmOpen(null);
     }
     const B0 = warm ? multiLegsOnly(games, T, 'main', multiKind(s)) : multiBuilt(s, games, T), { singles, combos } = B0;
@@ -36892,7 +36907,7 @@ Answer with the JSON object described by the response format.`;
       let nw = nw0 === undefined ? null : nw0; if (nw0 === undefined) { try { nw = multiNow(g, g.rec); } catch { nw = null; } }
       if (nw && nw.st === 'live' && +nw.ago > 0) agoT.push(Date.now() - nw.ago); // (review: its read time, for bgWatch — mxAgoSeen)
       const scTxt = x => `${esc(A || '')} ${x[0]}-${x[1]} ${esc(H || '')}`.trim(), agoM = nw && nw.ago > MX_AGO ? Math.round(nw.ago / 60000) : 0, ago = agoM ? ` <span class="dim">(read ${esc(agoM >= 60 ? bgTime(Date.now() - nw.ago) : `${Math.max(1, agoM)} min ago`)})</span>` : ''; // (1.67.0 (b), G6: its age once past 90 s — a 3-minute-old score looked live)
-      let otT = ''; if (nw && nw.st === 'live' && g.rec && lv0) { try { const o = multiOnTrack(g, g.rec, lv0); if (o && Array.isArray(nw.sc) && o.sc[0] === nw.sc[0] && o.sc[1] === nw.sc[1]) otT = o.sd ? ' · sudden death: the next goal wins' : ` · on track for ${ppTxt(o.a, g.sport)}-${ppTxt(o.h, g.sport)}`; } catch { otT = ''; } } // (1.65.0 f: where it is heading — the row's own score only)
+      let otT = ''; if (nw && nw.st === 'live' && g.rec && lv0) { try { const o = multiOnTrack(g, g.rec, lv0); if (o && Array.isArray(nw.sc) && o.sc[0] === nw.sc[0] && o.sc[1] === nw.sc[1]) otT = o.so ? ' · a shoot-out decides it' : o.sd ? ' · sudden death: the next goal wins' : ` · on track for ${ppTxt(o.a, g.sport)}-${ppTxt(o.h, g.sport)}`; } catch { otT = ''; } } // (1.65.0 f: where it is heading — the row's own score only)
       const when = nw && nw.st === 'live' ? `<b>LIVE</b> · ${scTxt(nw.sc)}${nw.clk ? ` · ${esc(nw.clk)}` : ''}${otT}${ago}` : nw && nw.st === 'final' ? `<b>Final</b> · ${scTxt(nw.sc)}` : nw && nw.st === 'due' ? `due · ${esc(multiWhen(+g.start))}` : nw && nw.st === 'started' ? `<b>LIVE</b> · started ${esc(multiWhen(+g.start))} · its score not read yet` : g.start ? esc(multiWhen(+g.start)) : ''; // (1.67.0 (b), G8: its reading is right there — its score isn't)
       let wd = null; try { wd = g.rec ? multiWinDone(g.rec, W, nw) : null; } catch { wd = null; }
       const score = pp && Number.isFinite(+pp.away) && Number.isFinite(+pp.home) && !INDIVIDUAL.has(g.sport) ? ` · ${nw && (nw.st === 'live' || nw.st === 'final') ? 'read ' : ''}${esc(A || '')} ${ppTxt(pp.away, g.sport)}-${ppTxt(pp.home, g.sport)} ${esc(H || '')}` : '';
