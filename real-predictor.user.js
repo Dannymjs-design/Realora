@@ -15463,9 +15463,11 @@ Answer with the JSON object described by the response format.`;
       LW.day = today(); LW.i = 0; LW.items = {}; LW.sd = {}; LW.gs = {}; LW.sc = { w: {}, v: {} }; LW.scSeen = new Set(); LW.ps = psEmpty(); LW.os = osEmpty();
     }
     slimLeft = SLIM_STEP;
+    if (LW.i === 0) LW.rc = rcEmpty(); // (1.68.0 (k): the crowd's record on Real's polls, rebuilt whole — rcRows)
     for (const k of LW.keys.slice(LW.i, LW.i + max)) {
       const r = gv(k, null), G = r?.graded, m = PRED_KEY_RE.exec(k);
       if (m && G) { try { slimOld(k, r); } catch { /* the reading stays whole */ } } // (1.58: a long-reviewed reading lets go of its own lines and combos)
+      try { rcPut(LW.rc, rcRows(k, r)); } catch { /* the crowd's record misses one reading */ } // (1.68.0 (k): its kept polls against its final)
       if (!m || !G || G.void || !Array.isArray(G.picks)) continue;
       try { scPut((LW.sc ||= { w: {}, v: {} }), scRow(k, r)); (LW.scSeen ||= new Set()).add(k); } catch { /* the scorecard misses one reading */ } // (1.58)
       try { psPut((LW.ps ||= psEmpty()), psRows(k, r)); } catch { /* the pre-game pool misses one reading */ } // (1.58.4)
@@ -15486,6 +15488,7 @@ Answer with the JSON object described by the response format.`;
     if (LW.i < LW.keys.length) return true;
     const found = LW.items; LW.keys = null; LW.items = null;
     scDone(LW.sc || { w: {}, v: {} }, LW.scSeen || new Set()); psDone(LW.ps || psEmpty(), LW.scSeen || new Set()); osDone(LW.os || osEmpty(), LW.scSeen || new Set()); LW.sc = null; LW.scSeen = null; LW.ps = null; LW.os = null; // (1.58: the scorecard, rebuilt whole)
+    rcDone(LW.rc); LW.rc = null; // (1.68.0 (k))
     for (const [sport, items] of Object.entries(found)) { try { learnReconcile(sport, items); } catch (e) { note('Putting reviews back into the learner failed', errLine(e), sport); } }
     return false;
   }
@@ -31431,7 +31434,7 @@ Answer with the JSON object described by the response format.`;
     const rp = r?.rpolls; if (!rp || !Array.isArray(rp.l) || !rp.l.length) return null;
     const P0 = Array.isArray(picks) ? picks : [], m = rpMatch(rp, P0, namesOf(r)), used = new Set([...m.values()].map(x => x.j));
     const when = Number.isFinite(+rp.at) && +rp.at > 0 ? esc(ago(+rp.at)) : ''; // (once for the tab: every poll was read at one moment — an in-game update keeps its first read's polls and their time)
-    const tl = (P, o) => `${rpNowHtml(P, o, r)}${rpSpreadNowHtml(P, r)}`; // (1.66.0 a: the crowd's split read again, Real's spread priced now)
+    const tl = (P, o) => `${rpNowHtml(P, o, r)}${rpSpreadNowHtml(P, r)}${rpTotalNowHtml(P, o, r)}${rcHtml(P, r)}`; // (1.66.0 a: the crowd's split read again, Real's spread priced now; 1.68.0 (k): Real's total priced now, the crowd's record at that split)
     const mine = P0.map((t, i) => { const x = m.get(i), P = x ? rp.l[x.j] : null; return rowOf(t, i, P ? rpSplitHtml(P, x.off ? -1 : x.o, x.off ? `Real's poll is at ${P.sd} — the reading's pick is another line` : P.sd && !rpNorm(t?.poll).includes(rpNorm(P.sd)) ? P.sd : '', tl(P, x.off ? -1 : x.o)) : '', !!P?.lv); }).join(''); // (lv: the pick's own words for a poll posted in play may hold Real's line in play — never in the watch log: .nolog)
     const rest = rp.l.filter((P, j) => P && !used.has(j)).map(P => `<div class="row rp"><div class="pick"><span class="lbl">${P.h ? `<span class="dim">${esc(P.h)}</span>` : ''}<b>${esc(P.q)}</b>${P.sd ? `<span class="dim">· ${esc(P.sd)}</span>` : ''}</span></div>${rpSplitHtml(P, -1, '', tl(P, -1))}</div>`).join('');
     return (mine ? `<div class="dim small msg">The crowd's votes on Real's polls${when ? ` as read ${when}` : ''}</div>${mine}` : `<div class="dim msg">No poll picks in this reading — Real's polls are below, the crowd's votes${when ? ` as read ${when}` : ''}.</div>`) + (rest ? `<div class="sec">${mine ? 'Real\'s other polls' : 'Real\'s polls'}</div>${rest}` : '');
@@ -31470,7 +31473,9 @@ Answer with the JSON object described by the response format.`;
     try {
       let j = null; try { j = await realGetRaw(`/polls/${encodeURIComponent(String(P.id))}`, P.lv ? { noKeep: true } : {}); } catch { j = null; } // (a poll posted in play holds Real's line in play: never kept in Real's answers — noKeep)
       const q = j && j.poll && String(j.poll.id) === String(P.id) ? rpollsOf({ polls: [j] }) : null, x = q?.l?.[0], lk = Date.parse(j?.poll?.locksAt || '');
-      M.set(String(P.id), x ? { at: Date.now(), o: x.o, tn: Number.isFinite(+x.tn) ? +x.tn : x.o.reduce((a, o) => a + (+o.n || 0), 0), lk: Number.isFinite(lk) ? lk : null } : { ...(M.get(String(P.id)) || {}), at: Date.now() }); // (a failed read waits its minute, as the chat's does)
+      const was = M.get(String(P.id)), tn1 = x ? (Number.isFinite(+x.tn) ? +x.tn : x.o.reduce((a, o) => a + (+o.n || 0), 0)) : 0; // (1.68.0 (k): the crowd's path — a read whose votes moved kept, RP_HIST at most; every read counted, rn, from the first, f0, to the last, la; tab memory only)
+      const H0 = was && Array.isArray(was.h) ? was.h : [], hl = H0[H0.length - 1], hMove = x && (!hl || hl.tn !== tn1 || JSON.stringify(hl.o) !== JSON.stringify(x.o));
+      M.set(String(P.id), x ? { at: Date.now(), o: x.o, tn: tn1, lk: Number.isFinite(lk) ? lk : null, h: hMove ? [...H0, { at: Date.now(), tn: tn1, o: x.o }].slice(-RP_HIST) : H0, hc: !!(was && was.hc) || (hMove && H0.length >= RP_HIST), rn: (+(was && was.rn) || 0) + 1, f0: +(was && was.f0) || Date.now(), la: Date.now() } : { ...(was || {}), at: Date.now() }); // (a failed read waits its minute, as the chat's does)
       if (x && cur.game && cur.game.id === g.id && view.tab === 'polls') render();
     } finally { rpBusy = false; }
   }
@@ -31486,7 +31491,8 @@ Answer with the JSON object described by the response format.`;
       if (k < 0) { let best = -1; P.o.forEach((o, i) => { const y = nowOf(o); if (y && (best < 0 || +y.n > +nowOf(P.o[best]).n)) best = i; }); k = best; }
       const o = P.o[k], y = o ? nowOf(o) : null; if (!y) return '';
       const a = Math.round((100 * (+o.n || 0)) / t0), b = Math.round((100 * (+y.n || 0)) / t1), fmt = n => Number(n || 0).toLocaleString('en-US'), more = t1 - t0;
-      return `<div class="dim small" title="Real's poll read again while this tab shows it — every 36 s at most, until Real locks it; kept in this tab only, never sent to Claude">Real's crowd now: ${esc(o.l)} ${a}% → <b>${b}%</b> since the reading · ${fmt(t1)} vote${t1 === 1 ? '' : 's'}${more > 0 ? ` (+${fmt(more)})` : more === 0 ? ' · no new votes' : ''}</div>`;
+      const ph = rpPathOf(o, x, a); // (1.68.0 (k): the path as this tab read it — "54% → 57% → 61% … · 4 reads over 20 min")
+      return `<div class="dim small" title="Real's poll read again while this tab shows it — every 36 s at most, until Real locks it; kept in this tab only, never sent to Claude">Real's crowd now: ${esc(o.l)} ${ph ? `${ph.path.slice(0, -1).map((v, j) => `${v}%${j === 0 && ph.more ? ' → …' : ''}`).join(' → ')} → <b>${ph.path[ph.path.length - 1]}%</b>` : `${a}% → <b>${b}%</b>`} since the reading${ph ? ` · ${ph.n} reads over ${rpSpanTxt(ph.span)}` : ''} · ${fmt(t1)} vote${t1 === 1 ? '' : 's'}${more > 0 ? ` (+${fmt(more)})` : more === 0 ? ' · no new votes' : ''}</div>`;
     } catch { return ''; }
   }
   /** "Real's poll: TEX by 50.5 — 48% now" — Real's spread poll as a spread card would be priced now (the tracker's own maths, ladSt); at the
@@ -31506,6 +31512,213 @@ Answer with the JSON object described by the response format.`;
       const pc = ladPct(st), end = st.done === 'won' ? `${S} covered` : st.done === 'lost' ? `${S} didn't cover` : st.done === 'push' ? 'a push' : '';
       if (!end && pc == null) return '';
       return `<div class="why" title="Real's own spread on its poll, priced by the panel's own numbers as a spread card is — never Real's price"><b>Real's poll: ${esc(sd)}</b> — ${end ? `<b>${esc(end)}</b>` : `<span class="${confClass(pc)}">${pc}%</span> now`}</div>`;
+    } catch { return ''; }
+  }
+  /* 1.68.0 (k) — Real's polls, more of them read by the panel's own numbers (four of the watching agents' ideas the user took): Real's
+   * over / under poll priced as a total card is — "Real's poll: Over 131.5 — 64% now", ✓ / ✗ at the final (rpTotOf / rpTotalNowHtml, the
+   * spread poll's way: before the game by the reading's numbers at the start, in play by the tracker's — ladSt —, never Real's price);
+   * the crowd's path as this tab read it again — "Over 54% → 57% → 61% since the reading · 4 reads over 20 min" (rpLive's `h`, tab
+   * memory only, rpPoll's own cadence: no read of its own); more poll picks settled from Real's final before the review — a margin, a side's
+   * total, a part's winner or total from the period rows (finalFacts' — they add up to the final, or nothing), both teams to score and the
+   * other yes / no questions readTruth already answers strictly, Real's spread poll by its own line (pbParse / pbEval / pbSettle — a mark on
+   * the Polls tab only, "by Real's final box"; the review's grade, when it comes, is the one shown and the one kept); and beside a crowd's
+   * split, how crowds that lopsided did on the sport's polls — "80–89% crowds on NBA polls won 12 of 15" (rc*: derived by the daily walk
+   * from the saved readings' `rpolls` and their finals, as the scorecard is — counts only, `rpcrowd`, rebuilt whole every walk). Nothing
+   * here goes to Claude, the review, the learners, the calibration, Edge or the problem log; Real stays read-only; never an odds or price. */
+  const RPT_WORDS = new Set(['total', 'totals', 'combined', 'points', 'pts', 'goals', 'runs', 'over', 'under', 'or', 'o', 'u', 'will', 'the', 'game', 'match', 'this', 'tonight', 'today', 'go', 'what', 'is', 's', 'how', 'many', 'be', 'scored', 'final', 'pick']);
+  const RPT_UNIT = sp => (/^(mlb|ncaabb)$/.test(sp) ? 'runs' : /^(soccer|nhl)$/.test(sp) ? 'goals' : 'points');
+  /** The sport's unit word ("points" / "pts", "goals", "runs") in a poll's question or its header (Real's "Over/under" names none). */
+  const rpUnitIn = (unit, ...ws) => { const re = unit === 'points' ? /\b(?:points|pts)\b/ : new RegExp(`\\b${unit}\\b`); return ws.some(w => re.test(rpNorm(w || ''))); };
+  /** Real's poll on the game's whole total ("Total points 131.5" with Over / Under, posted before the game; nothing else in its question)
+   *  → { v: its line, ov, un: the options' places } or null. */
+  function rpTotOf(P, nm, sp) {
+    if (!P || P.lv || P.any || P.sd || !Array.isArray(P.o) || P.o.length !== 2) return null;
+    const L = P.o.map(o => rpNorm(o.l)), ov = L.findIndex(l => /^(?:over|o)(?: \d+(?:\.\d+)?)?$/.test(l)), un = L.findIndex(l => /^(?:under|u)(?: \d+(?:\.\d+)?)?$/.test(l));
+    if (ov < 0 || un < 0) return null;
+    const q = rpNorm(P.q), nums = [...new Set([...(q.match(/\d+(?:\.\d+)?/g) || []), ...L.flatMap(l => l.match(/\d+(?:\.\d+)?/g) || [])].map(Number))];
+    if (nums.length !== 1 || !(nums[0] > 0)) return null;
+    const words = q.replace(/\d+(?:\.\d+)?/g, ' ').split(' ').filter(Boolean), unit = RPT_UNIT(sp), sideW = new Set(['a', 'h'].flatMap(s => ((nm && nm[s]) || []).map(rpNorm)));
+    if (!words.length || words.some(w => !RPT_WORDS.has(w) || sideW.has(w))) return null;
+    if (words.some(w => /^(?:points|pts|goals|runs)$/.test(w) && w !== unit && !(unit === 'points' && w === 'pts'))) return null; // ("Total goals" on a basketball game is another question)
+    if (!rpUnitIn(unit, q, P.h)) return null; // (review: "Total 88.5" — rpollsOf's words for a post with none — says nothing of what is totalled: Real's over / under poll is also a rebounds total)
+    return { v: nums[0], ov, un };
+  }
+  /** "Real's poll: Over 131.5 — 64% now" — Real's over / under poll as a total card would be priced (the reading's option, else the side
+   *  the crowd backs as last read, else Over); before the game by the reading's numbers at the start; ✓ / ✗ once the score has settled it. */
+  function rpTotalNowHtml(P, mine, r) {
+    try {
+      const g = cur.game, sp = r?.sport || cur.sport, nm = namesOf(r); if (!g || !sp || INDIVIDUAL.has(sp) || sp === 'golf') return '';
+      const T = rpTotOf(P, nm, sp); if (!T) return '';
+      let k = mine === T.ov || mine === T.un ? mine : -1;
+      if (k < 0) { const x = rpLive.get(`${sp}:${g.id}`)?.get(String(P.id)), O = x && Array.isArray(x.o) && x.o.length ? x.o : P.o, n = i => +(O.find(y => rpNorm(y.l) === rpNorm(P.o[i].l))?.n) || 0; k = n(T.un) > n(T.ov) ? T.un : T.ov; }
+      const line = `${k === T.un ? 'Under' : 'Over'} ${T.v}`, rr = (cur.preds && latestRec(cur.preds)) || r, t = { market: 'Total', pick: line, team: 'game', counts: 'score', confidence: 50, reason: '' };
+      const TT = "Real's own total on its poll, priced by the panel's own numbers as a total card is — never Real's price";
+      if (!(isLive(g) || playedOut(g))) {
+        if (!rr?.pred?.projected_points) return '';
+        const kick = { ...g, status: 'inprogress', isClosed: false, gameEndDateTime: null, closedAt: null, period: 1, awayTeamScore: 0, homeTeamScore: 0, fracKnown: 1, kickoff: true };
+        const pc0 = supportOf(t, false, false, rr, kick, null); if (!Number.isFinite(pc0)) return '';
+        const pc1 = Math.max(1, Math.min(99, Math.round(pc0)));
+        return `<div class="why" title="${TT}"><b>Real's poll: ${esc(line)}</b> — <span class="${confClass(pc1)}">${pc1}%</span> by the reading's numbers</div>`;
+      }
+      const st = ladSt(rr, t); if (!st) return '';
+      const tot = (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0), fin = playedOut(g), pc = ladPct(st);
+      if (!st.done && pc == null) return '';
+      // (review: the words from the mark itself — a soccer total is settled on its 90 minutes, its number Real's rows' (F.ft) or none; in play
+      //  the score, never in extra time)
+      let n90 = tot; if (sp === 'soccer') { let ft = null; try { ft = finalFacts(sp, g, { gameBoxScore: { periods: Array.isArray(cur.livePeriods) ? cur.livePeriods : [], teamBoxScores: [] } }, nm, null).ft || null; } catch { ft = null; } n90 = ft ? ft[0] + ft[1] : !fin && !(+g.period > 2) ? tot : null; }
+      const nTx = (w = '') => (n90 == null ? '' : ` (${n90}${w})`), went = st.done === 'push' ? 'a push' : `the game went ${(st.done === 'won') === (k !== T.un) ? 'Over' : 'Under'}`;
+      const end = !st.done ? '' : fin ? `${went}${nTx()}` : st.done === 'won' ? `won${nTx(' so far')}` : st.done === 'lost' ? `lost${nTx(' so far')}` : '';
+      return `<div class="why" title="${TT}"><b>Real's poll: ${esc(line)}</b> — ${st.done ? `${stateMark(st.done)} <b>${esc(end)}</b>` : `<span class="${confClass(pc)}">${pc}%</span> now`}</div>`;
+    } catch { return ''; }
+  }
+  /** (rpNowHtml) The crowd's path for one option, as this tab read the poll again: the reading's share, then each read's where it moved
+   *  (5 at most: the reading's, then the last 4), and how many reads over how long (every read again, from the first to the last) → { path: [%…], more,
+   *  n, span (ms) } or null (fewer than two moves kept). */
+  const RP_HIST = 8;
+  function rpPathOf(o, x, a0) {
+    const H = Array.isArray(x?.h) ? x.h : []; if (H.length < 2) return null;
+    const pcs = H.map(e => { const y = (e.o || []).find(z => rpNorm(z.l) === rpNorm(o.l)), t = +e.tn || 0; return y && t > 0 ? Math.round((100 * (+y.n || 0)) / t) : null; }).filter(v => v != null);
+    const path = [a0]; for (const v of pcs) if (v !== path[path.length - 1]) path.push(v);
+    if (path.length < 3) return null;
+    const cut = path.length > 5 ? [path[0], ...path.slice(-4)] : path, span = Math.max(0, (+x.la || +H[H.length - 1].at || Date.now()) - (+x.f0 || +H[0].at || Date.now())); // (review: from the first read to the last — a poll read before the game says its own stretch, never the time since)
+    return { path: cut, more: path.length > 5 || !!x.hc, n: +x.rn || H.length, span }; // (hc: older moves let go — "54% → … → 63%")
+  }
+  const rpSpanTxt = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
+  // (pbParse) the plain words a poll question settled by the final may still hold, by what it asks
+  const PB_YN = new Set([...POLL_YN, 'wins', 'by', 'points', 'pts', 'goals', 'runs', 'a', 'at', 'least', 'more', 'than', 'or', 'over', 'margin', 'of', 'be', 'to', 'it']);
+  const PB_TOT = new Set([...RPT_WORDS, 'team', 'teams', 'score', 'scores', 'in']);
+  const PB_WHO = new Set([...POLL_WHO, 'pick', 'who', 'll', 'wins', 'winner', 'winning', 'result', 'part', 'in']);
+  const PB_LEAD = new Set(['lead', 'leads', 'leading', 'ahead', 'up', 'after', 'end', 'at', 'the']);
+  const PB_SPREAD = new Set(['pick', 'the', 'team', 'to', 'cover', 'covers', 'spread', 'who', 'will', 'against', 'ats', 'by', 'point', 'points', 'game', 'tonight', 'this', 'which']);
+  const PB_PART_RE = /\b(1st|first|2nd|second|3rd|third|4th|fourth) (half|quarter|qtr|period)\b|\b([hqp])([1-4])\b|\b([1-4])([hqp])\b|\bhalf ?time\b/g;
+  const PB_ORD = { '1st': 1, first: 1, '2nd': 2, second: 2, '3rd': 3, third: 3, '4th': 4, fourth: 4 };
+  const pbNz = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9.+ ]/g, ' ').replace(/\.(?!\d)/g, ' ').replace(/\+/g, ' + ').replace(/\s+/g, ' ').trim();
+  /** A poll question and an answer, read for what Real's final settles of it — strict, as byScoreOf is: whatever else the words ask is the
+   *  review's → { kind, … } or null. c: { nm, sp, sd (Real's spread poll's own "X by N"), ks (the answer's side, where Real's option says) }. */
+  function pbParse(q, pk, c) {
+    const nm = c?.nm, sp = c?.sp; if (!nm || !sp || INDIVIDUAL.has(sp) || sp === 'golf') return null;
+    const Q = pbNz(q), K = pbNz(pk).replace(/[.!?]+$/, '').trim(); if (!Q || !K) return null;
+    const names = s => (nm[s] || []).map(pbNz).filter(n => n && !/^(?:yes|no|over|under|o|u|the)$/.test(n)).sort((x, y) => y.length - x.length);
+    const hit = (txt, s) => names(s).some(n => ` ${txt} `.includes(` ${n} `));
+    const strip = txt => { let x = ` ${txt} `; for (const s of ['a', 'h']) for (const n of names(s)) x = x.split(` ${n} `).join(' '); return x; };
+    const qa = hit(Q, 'a'), qh = hit(Q, 'h'), qs = qa !== qh ? (qa ? 'a' : 'h') : null;
+    // the part asked: one only (two named, or a part word left over: the review's)
+    const parts = [...Q.matchAll(PB_PART_RE)].map(m => (m[1] ? { n: PB_ORD[m[1]], k: m[2] === 'half' ? 'half' : 'part' } : m[3] ? { n: +m[4], k: m[3] === 'h' ? 'half' : 'part' } : m[5] ? { n: +m[5], k: m[6] === 'h' ? 'half' : 'part' } : { n: 1, k: 'half', ht: 1 }));
+    const pt = parts.length ? parts[0] : null; if (parts.some(x => x.n !== pt.n || x.k !== pt.k)) return null;
+    const rest = strip(Q).replace(PB_PART_RE, ' '), odd = /\b(?:halves|half|quarters?|qtr|periods?|innings?|minutes?|mins?|overtime|ot|regulation|reg|sets?|race|first|next|rest|remaining|player|players)\b/.test(rest);
+    const left = (txt, ok) => txt.split(' ').filter(w => w && !ok.has(w) && !/^\d+(?:\.\d+)?$/.test(w) && w !== '+');
+    const nums = (rest.match(/\b\d+(?:\.\d+)?\b/g) || []).map(Number);
+    const yn = /^(yes|no)$/.exec(K), ou = /^(over|under|o|u)(?: (\d+(?:\.\d+)?))?$/.exec(K);
+    const kSide = c.ks === 'a' || c.ks === 'h' ? c.ks : (() => { const ka = hit(K, 'a'), kh = hit(K, 'h'); if (ka === kh) return null; const s = ka ? 'a' : 'h'; return left(strip(K), POLL_THE).length ? null : s; })();
+    // Real's spread poll, by its own line ("TEX by 50.5" is TEX −50.5)
+    if (c.sd && kSide && !pt && !odd) { const x = rpSpreadLine(c.sd, nm); return x && !left(rest, PB_SPREAD).length ? { kind: 'spread', s: kSide, v: kSide === x.s ? x.v : -x.v } : null; }
+    if (c.sd) return null;
+    if (yn) {
+      const no = yn[1] === 'no';
+      // a margin: "Will LSU win by 10+?", "… by 10 or more points", "… by more than 9.5"
+      const m = /\bwins? by (?:(\d+) \+|(\d+) or more|at least (\d+)|more than (\d+(?:\.\d+)?)|over (\d+(?:\.\d+)?)|(\d+\.5))(?= |$)/.exec(rest);
+      if (m) { if (!qs || pt || odd) return null; const need = m[1] || m[2] || m[3] ? +(m[1] || m[2] || m[3]) : Math.floor(+(m[4] || m[5] || m[6])) + 1; if (!(need > 0)) return null;
+        return left(rest.replace(m[0], ' '), PB_YN).length ? null : { kind: 'margin', s: qs, need, no }; }
+      // a part's winner asked as yes / no: "Will LSU win the 1st half?", "Will LSU lead at halftime?" (leading after a part: the 1st only)
+      if (pt && qs && !nums.length && !odd && !left(rest, new Set([...PB_YN, ...(pt.n === 1 ? PB_LEAD : [])])).length) return { kind: 'partWin', s: qs, pt, no };
+      if (!pt && qs && !nums.length && !odd && !left(rest, POLL_YN).length) return { kind: 'win', s: qs, no }; // ("Will LSU win?")
+      return { kind: 'read', q, no }; // (anything else: readTruth's own strict rules, on finalFacts)
+    }
+    if (odd) return null;
+    if (ou) {
+      const line = ou[2] != null ? +ou[2] : nums.length === 1 ? nums[0] : NaN; if (!Number.isFinite(line) || (nums.length && !nums.includes(line)) || new Set(nums).size > 1) return null;
+      const over = /^o/.test(ou[1]), unit = RPT_UNIT(sp);
+      if (/\b(?:points|pts|goals|runs)\b/.test(rest) && !new RegExp(`\\b${unit === 'points' ? '(?:points|pts)' : unit}\\b`).test(rest)) return null;
+      if ((qa && qh) || left(rest, PB_TOT).length) return null; // (both sides named, or anything else asked: the review's)
+      if (/\bteams?\b/.test(rest) && !qs) return null; // (review: "Team total points" with no side named is no game total)
+      if (!rpUnitIn(unit, rest, c.hd)) return null; // (review: the sport's unit said — "Total 88.5" may be a rebounds total)
+      return { kind: 'total', s: qs, pt, line, over };
+    }
+    if (kSide) { // a side as the answer: who wins the game, or a part of it (leading after a part: the 1st only)
+      if (nums.length || /\d/.test(K) || left(rest, new Set([...PB_WHO, ...(pt && pt.n === 1 ? PB_LEAD : [])])).length) return null; // (an answer with a line of its own — "LSU -6.5" — is another question)
+      return { kind: pt ? 'partWin' : 'win', s: kSide, pt, no: false };
+    }
+    return null;
+  }
+  /** What the final settles of a parse (pbParse) → { done: 'won' | 'lost' | 'push', by: 'score' | 'box' } or null — a level winner, a part
+   *  whose rows don't add up to the final (finalFacts' played / halves), a part past regulation's that overtime may count in: null. */
+  function pbEval(d, c) {
+    if (!d) return null;
+    const a = +c.a, h = +c.h, F = c.F || null, sp = c.sp, REG = REG_PERIODS[sp] || 0; if (!Number.isFinite(a) || !Number.isFinite(h)) return null;
+    const sc = sp === 'soccer' ? (F && F.ft) || null : [a, h], by0 = sp === 'soccer' ? 'box' : 'score', i = s => (s === 'h' ? 1 : 0), res = (won, by) => ({ done: won ? 'won' : 'lost', by }); // (soccer: the 90 minutes from Real's rows — a final may hold extra time)
+    const partSc = pt => { if (!pt || !F || !Array.isArray(F.played) || REG === 9) return null; const P = F.played, over = P.length > REG;
+      if (pt.k === 'half') { if (!F.halves || pt.n > 2 || (pt.n === 2 && over)) return null; return F.halves[pt.n - 1]; }
+      if ((REG !== 4 && REG !== 3) || pt.n > REG || (pt.n === REG && over)) return null; return P[pt.n - 1] || null; };
+    switch (d.kind) {
+      case 'spread': { if (!sc) return null; const m = sc[0] - sc[1], mg = (d.s === 'a' ? m : -m) + d.v; return mg === 0 ? { done: 'push', by: by0 } : res(mg > 0, by0); }
+      case 'margin': { if (!sc) return null; const m = sc[i(d.s)] - sc[1 - i(d.s)]; return res((m >= d.need) !== d.no, by0); }
+      case 'win': { if (!sc || sc[0] === sc[1]) return null; return res(((sc[0] > sc[1]) === (d.s === 'a')) !== !!d.no, by0); }
+      case 'partWin': { const p = partSc(d.pt); if (!p || p[0] === p[1]) return null; return res(((p[0] > p[1]) === (d.s === 'a')) !== d.no, 'box'); }
+      case 'total': { const p = d.pt ? partSc(d.pt) : sc; if (!p) return null; const v = d.s ? p[i(d.s)] : p[0] + p[1], by = d.pt ? 'box' : by0; if (v === d.line) return { done: 'push', by }; return res((v > d.line) === d.over, by); }
+      case 'read': { if (!F) return null; let v = null; try { v = readTruth(d.q, sp, F, '', {}); } catch { v = null; } return v === true || v === false ? res(v !== d.no, 'box') : null; }
+      default: return null;
+    }
+  }
+  /** A poll pick of the reading on screen settled from Real's final, once its game is over (the Polls tab's mark — never the review's
+   *  grade): its poll among Real's (rpMatch: Real's spread poll's own line), the final score, and Real's final rows (finalFacts — the team
+   *  box only once the final box is read). → { done, by } or null. */
+  function pbSettle(t, i, r, picks) {
+    try {
+      const g = cur.game, sp = r?.sport || cur.sport, nm = namesOf(r); if (!g || !sp || !nm || !playedOut(g) || (cur.key && cur.key !== `${sp}:${g.id}`)) return null;
+      let P = null; try { const x = r?.rpolls ? rpMatch(r.rpolls, picks, nm).get(i) : null; if (x && !x.off) P = r.rpolls.l[x.j]; } catch { P = null; }
+      const sd = P ? rpSdOf(P) : '', d = pbParse(String(t?.poll || ''), String(t?.pick || ''), { nm, sp, sd, hd: P ? P.h : '' }); if (!d) return null;
+      const fb = cur.finalBox === cur.key, F = finalFacts(sp, g, { gameBoxScore: { periods: Array.isArray(cur.livePeriods) ? cur.livePeriods : [], teamBoxScores: fb && Array.isArray(cur.liveTeamBox) ? cur.liveTeamBox : [] } }, nm, null);
+      return pbEval(d, { a: g.awayTeamScore, h: g.homeTeamScore, F, sp });
+    } catch { return null; }
+  }
+  /* (rc*) The crowd's record on Real's polls by how lopsided it was — every saved reading's kept polls (`rpolls`) whose game has a final
+   * (its review's, or a settlement made firm): the option most voted (RC_VOTES votes at least, over half, alone on top) against what the
+   * final score settles of it (pbParse / pbEval with the score alone: who wins, the game's total, Real's spread poll by its line, a margin);
+   * one count a poll, the earliest reading's split (the walk reads the pre-game slot first). Per sport and band (CROWD_BANDS) → `rpcrowd`:
+   * { v, at, s: { sport: { band: [won, n] } } } — counts only, rebuilt whole by the daily walk (learnWalkStep). Shown beside a crowd's split
+   * on the Polls tab from RC_MIN polls in its band. Never to Claude, the review, the learners or the calibration (L.crowd is the reading's
+   * own record of the polls it picked, told to the readings; this one is display only). */
+  const RC_KEY = 'rpcrowd', RC_VOTES = 20, RC_MIN = 5;
+  const rcBand = pc => (pc >= 90 ? '90+' : CROWD_BANDS[Math.max(0, Math.min(3, Math.floor((pc - 50) / 10)))]);
+  /** A poll's crowd: its top option and share → { o, pc, tn } or null (under RC_VOTES votes, no clear top, half or less). */
+  function rcTop(P) {
+    const O = Array.isArray(P?.o) ? P.o : []; if (O.length < 2) return null;
+    const tn = Number.isFinite(+P.tn) && +P.tn > 0 ? +P.tn : O.reduce((n, o) => n + (+o.n > 0 ? +o.n : 0), 0); if (!(tn >= RC_VOTES)) return null;
+    const s = O.map(o => +o.n || 0).slice().sort((x, y) => y - x); const top = O.find(o => (+o.n || 0) === s[0]); if (!top || s[0] === s[1]) return null;
+    const pc = (100 * s[0]) / tn; return pc > 50 && pc <= 100 ? { o: top, pc, tn } : null;
+  }
+  /** One saved reading's polls for the record → [[key, band, won 0 | 1]] (null: no polls kept, or no final). */
+  function rcRows(k, r) {
+    const m = PRED_KEY_RE.exec(k); if (!m || !r || !Array.isArray(r.rpolls?.l) || !r.rpolls.l.length) return null;
+    const G = r.graded && !r.graded.void ? r.graded : null, se = !G && r.settled && r.settled.firm ? r.settled : null, fin = G?.final || se?.final;
+    if (!isRec(fin) || fin.away === '' || fin.home === '' || fin.away == null || fin.home == null) return null;
+    const a = +fin.away, h = +fin.home, sp = m[1], nm = namesOf(r); if (!Number.isFinite(a) || !Number.isFinite(h) || !nm || INDIVIDUAL.has(sp) || sp === 'golf') return null;
+    const out = [];
+    for (const P of r.rpolls.l) {
+      if (!P || P.lv || P.any || P.id == null) continue;
+      const c = rcTop(P); if (!c) continue;
+      const d = pbParse(P.q, c.o.l, { nm, sp, sd: rpSdOf(P), ks: c.o.s || null, hd: P.h }); if (!rcKind(d, sp)) continue;
+      const v = pbEval(d, { a, h, F: null, sp });
+      if (!v || v.done === 'push' || v.by !== 'score') continue;
+      out.push([`${sp}:${m[2]}:${P.id}`, rcBand(c.pc), v.done === 'won' ? 1 : 0]);
+    }
+    return out;
+  }
+  /** The kinds the record counts — what the final score alone settles: who wins, Real's spread poll by its line, a margin, the game's or a
+   *  side's total (never a part, a yes / no readTruth answers, or soccer: its 90 minutes need Real's rows, which a saved reading doesn't keep). */
+  const rcKind = (d, sp) => !!d && sp !== 'soccer' && (d.kind === 'win' || d.kind === 'spread' || d.kind === 'margin' || (d.kind === 'total' && !d.pt));
+  const rcEmpty = () => ({ s: {}, seen: new Set() });
+  function rcPut(B, rows) { if (!B || !Array.isArray(rows)) return; for (const [k, b, w] of rows) { if (B.seen.has(k)) continue; B.seen.add(k); const sp = k.split(':')[0], e = ((B.s[sp] ||= {})[b] ||= [0, 0]); e[0] += w ? 1 : 0; e[1]++; } }
+  /** The walk's end: the record as rebuilt (counts only; an empty walk keeps the one before). */
+  function rcDone(B) { try { if (!B || !Object.keys(B.s).length) return; gs(RC_KEY, { v: 1, at: Date.now(), s: B.s }); rcMemo.at = 0; } catch { /* the one before stays */ } }
+  const rcMemo = { at: 0, ver: -1, v: null };
+  const rcGet = (now = Date.now()) => { if (rcMemo.ver !== stVer(RC_KEY) || !(now - rcMemo.at < 30000)) { let v = null; try { v = gv(RC_KEY, null); } catch { v = null; } rcMemo.v = isRec(v) && isRec(v.s) ? v : null; rcMemo.at = now; rcMemo.ver = stVer(RC_KEY); } return rcMemo.v; };
+  /** Beside a crowd's split: "80–89% crowds on NBA polls won 12 of 15" — only for a poll of the kinds the record counts, from RC_MIN. */
+  function rcHtml(P, r) {
+    try {
+      const sp = r?.sport || cur.sport, nm = namesOf(r), c = rcTop(P); if (!c || !sp || P.lv || !rcKind(pbParse(P.q, c.o.l, { nm, sp, sd: rpSdOf(P), ks: c.o.s || null, hd: P.h }), sp)) return '';
+      const R = rcGet(), b = rcBand(c.pc), e = R && R.s && R.s[sp] && R.s[sp][b]; if (!Array.isArray(e) || !(+e[1] >= RC_MIN)) return '';
+      return `<div class="dim small" title="How Real's crowds did on this sport's polls when as lopsided as this one — the side most voted against the final score, from the saved readings' polls (the daily walk). A lopsided crowd is no lock.">${esc(b)}% crowds on ${esc(MULTI_TAG[sp] || sp.toUpperCase())} polls won ${+e[0]} of ${+e[1]}</div>`;
     } catch { return ''; }
   }
   function predHtml0() {
@@ -31732,7 +31945,7 @@ Answer with the JSON object described by the response format.`;
       const pollRes = (t, i) => { const g = (r.graded?.picks || []).find(x => String(x.ref || '').toUpperCase() === `Q${i + 1}` || (x.type === 'poll' && String(x.pick || '').trim() === String(t.pick || '').trim() && String(x.market || '').trim() === String(t.poll || '').trim()));
         if (g && /^(win|loss|push)$/.test(g.result)) return { done: { win: 'won', loss: 'lost', push: 'push' }[g.result], actual: g.actual, by: 'review' };
         const open = g && g.result === 'void' ? { done: 'open', actual: g.actual, by: 'review' } : null; // (the review couldn't settle it from Real's numbers — unless the score plainly does)
-        const byScore = byScoreOf(t); return byScore || open; };
+        const byScore = byScoreOf(t) || (!g ? pbSettle(t, i, r, p.poll_picks || []) : null); return byScore || open; }; // (1.68.0 (k): more of them from Real's final — pbSettle, only for a pick the review has no grade of: its void stands)
       const byScoreOf = t => { // (only when nothing is left of the question but the teams and a few plain words — whatever else it asks is the review's)
         const fin = cur.game && playedOut(cur.game) ? cur.game : null, nmP = nm || {}; if (!fin || INDIVIDUAL.has(spR)) return null;
         const q = String(t.poll || '').replace(/\s+/g, ' ').trim(), pk = String(t.pick || '').replace(/\s+/g, ' ').trim();
@@ -31757,7 +31970,7 @@ Answer with the JSON object described by the response format.`;
         return null; };
       let chatV = ''; try { chatV = chatTalkHtml(r); } catch (e) { noteOnce('What the chat is talking about could not be drawn', String(e && e.message || e)); } // (1.55)
       const pollRow = (t, i, real = '', lv = false) => { const pr = pollRes(t, i); // (1.65.0 g: real — Real's own poll under it, the crowd's votes with the reading's option marked, in place of the reading's words for them; lv — its poll was posted in play: its words kept out of the watch log)
-        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim${lv ? ' nolog' : ''}">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ' <span class="dim">(by the final score — the review will confirm)</span>' : ''}</div>` : ''}${real || (t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : '')}</div>`; };
+        return `<div class="row${pr ? (pr.done === 'won' ? ' s-won' : pr.done === 'lost' ? ' s-lost' : ' s-mid') : ''}"><div class="pick"><span class="lbl">${pr ? (pr.done === 'open' ? '<span class="res void" title="The review couldn\'t settle this poll from Real\'s numbers">–</span>' : stateMark(pr.done)) : ''}<span class="dim${lv ? ' nolog' : ''}">${esc(t.poll)}</span><b>${esc(ky(t.pick, r))}</b></span><span class="conf ${confClass(t.confidence)}">${Math.round(t.confidence)}%</span></div>${pr ? `<div class="why"><b>${pr.done === 'won' ? 'Won' : pr.done === 'lost' ? 'Lost' : pr.done === 'push' ? 'Push' : 'Not settled'}</b>${pr.done === 'open' ? ' <span class="dim">— the review couldn\'t tell from Real\'s numbers</span>' : ''}${pr.actual ? ` — ${esc(ky(pr.actual, r))}` : ''}${pr.by === 'score' ? ` <span class="dim">(by the final score${r.graded ? '' : ' — the review will confirm'})</span>` : ''}${pr.by === 'box' ? ` <span class="dim">(by Real's final box${r.graded ? '' : ' — the review will confirm'})</span>` : ''}</div>` : ''}${real || (t.crowd ? `<div class="why">Crowd: ${esc(ky(t.crowd, r))}</div>` : '')}</div>`; };
       let rpB = null; try { rpB = rpollsHtml(r, p.poll_picks || [], pollRow); } catch (e) { rpB = null; noteOnce('Real\'s polls could not be drawn on the Polls tab', errLine(e)); } // (1.65.0 g: every poll Real had for the game, with the crowd's votes — even with no poll pick)
       body = rpB ?? ((p.poll_picks || []).map((t, i) => pollRow(t, i)).join('') || '<div class="dim msg">No poll picks in this reading — Real had no polls on this game when it was read, or none the reading could call.</div>'); // (1.64.5, SAS @ CLE watched: "No polls on this game yet." with two of Real's polls read)
       body = chatV + body;
@@ -31810,7 +32023,7 @@ Answer with the JSON object described by the response format.`;
     const agRows = [...planT.against, ...planP.against].filter(x => x.rows.length), nAgainst = agRows.reduce((n, x) => n + x.rows.length, 0); // bets, one each — not every copy
     const disagree = nAgainst ? `<div class="warn"><b>This reading disagrees with ${nAgainst === 1 ? 'a pick' : `${nAgainst} picks`} from ${esc([...new Set(agRows.map(x => `the ${x.e.what} reading`))].join(' and '))}.</b> <span class="after">The score moving isn't a reason to switch sides: a pick on the other side is only shown when the numbers clear it by a margin, and the earlier ${nAgainst === 1 ? 'pick stays' : 'picks stay'} tracked under the picks.</span></div>` : '';
     const working = quiet ? '' : workLineHtml(); // (1.28: with Cancel; a deep reading's stage and clock)
-    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${socCupHtml(r)}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${lnNote(r)}${fdQbNote(r)}${evNote(r)}${op2Note(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>${cbHtml(r)}${mbHtml()}
+    return `<div class="gamerow"><span class="game">${esc(r.label || '')}${socCupHtml(r)}${cur.offPage ? ' · last game you opened' : ''}</span><span class="sp"></span>${switcher}</div>${cur.offPage && cur.unseen && cur.unseen.path === location.pathname ? `<div class="warn note">${unseenTxt()} Until then this is the last game you opened.</div>` : ''}${working}${holdNote(r)}${bglNote(r)}${lnNote(r)}${fdQbNote(r)}${evNote(r)}${op2Note(r)}${liveNow}${finalNow}${disagree}<div class="headline">${tiles}</div>${cbHtml(r)}${tcHtml(r)}${mbHtml()}
       <div class="tabs${tabs.length > 6 ? ' more' : tabs.length > 5 ? ' many' : ''}">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${view.tab === k ? 'on' : ''}">${l}${quiet && !ledOn && view.tab === k ? workLed() : ''}</button>`).join('')}</div>
       ${body}
       <div class="foot"><span class="dim small">${madeLine}${nckHtml(r)}</span><span class="sp"></span>${holdBtn(r)}${r.ended || cur.offPage || cur.phase === 'busy' ? '' : '<button class="btn" data-act="refresh">Refresh</button>'}<button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed — copy them for Claude in one batch">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙</button></div>`;
@@ -32433,6 +32646,7 @@ Answer with the JSON object described by the response format.`;
         + `<div>${inPlay ? `<span class="dim">Before ${soc ? 'kick-off' : 'tip'}:</span> ` : ''}${esc(W.pre)}</div>` // (review: in play the pre-game numbers are always labelled — "Model from here" or not)
         + (live && W.live ? `<div><b>Model from here:</b> ${esc(W.live)}</div>` : '')
         + W.warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')
+        + fmHtml(e.x, cur.game, cur.sport) // (1.68.0 (k): each side's form)
         + `<div class="small dim">No lines, no picks — ${why === 'nokey' ? 'a reading with picks needs your Claude API key (below)' : 'Predict for picks'}.</div></div>`;
     } catch (err) { noteOnce('The free look crashed', errLine(err)); return ''; }
   }
@@ -32447,6 +32661,50 @@ Answer with the JSON object described by the response format.`;
       const m = flModel(g.sport, e, game); if (!m) return '';
       const P = m.pre, [A, H] = flKeys(x, game), pc = v => `${Math.round(100 * v)}%`, lead = begun || (+g.start > 0 && Date.now() >= +g.start) ? 'model before the start' : 'model';
       return g.sport === 'soccer' ? `${lead}: ${A} ${pc(P.aw)} · draw ${pc(P.dr)} · ${H} ${pc(P.hw)} · total ${ppTxt(P.T, 'soccer')}` : `${lead}: ${flBy(P.a, P.h, A, H)} · total ${ppTxt(P.T, g.sport)}`;
+    } catch { return ''; }
+  }
+  /* 1.68.0 (k) — the free look's form strip (a watching agent's idea the user took): each side's last 5 results this season with their
+   * margins and its record at tonight's venue — "LSU W W L W W · avg +12 · 4-1 at home" — in the free look box and on a games-list row,
+   * from the schedules the free look already keeps (flSt's x.sch: season, score, outcome, venue — flLite's reads, or raTick's gathering).
+   * No request, no Claude call; never a price; a free look is still no reading. */
+  const FM_N = 5;
+  /** One side's form from its kept results (oldest first) → { f: ['W', …] (oldest first), avg, at: [w, l, d] at tonight's venue, n } or null. */
+  function fmSide(rows, season, home, soc) {
+    const L = (Array.isArray(rows) ? rows : []).filter(r => Array.isArray(r) && season != null && +r[0] === +season).map(r => ({ z: schedScore({ sc: r[1], o: r[2] }), v: r[3] })).filter(x => x.z && Number.isFinite(x.z.us) && Number.isFinite(x.z.them));
+    if (!L.length) return null;
+    const res = x => (x.z.us > x.z.them ? 'W' : x.z.us < x.z.them ? 'L' : soc ? 'D' : 'T'), last = L.slice(-FM_N);
+    const at = L.filter(x => x.v === (home ? 'vs' : '@')).map(res);
+    return { f: last.map(res), avg: last.reduce((n, x) => n + x.z.us - x.z.them, 0) / last.length, at: at.length ? [at.filter(c => c === 'W').length, at.filter(c => c === 'L').length, at.filter(c => c === 'D' || c === 'T').length] : null, n: last.length };
+  }
+  /** Both sides' form words → [away, home] ('' for a side with no result this season kept). short: the list row's ("W W L W W avg +12, 4-1 at home"). */
+  function fmTxt(x, game, sport, short = false) {
+    if (!x || !Array.isArray(x.t) || !isRec(x.sch)) return ['', ''];
+    const soc = sport === 'soccer', keys = flKeys(x, game), sg = v => { const t = soc ? Math.abs(v).toFixed(1) : String(Math.round(Math.abs(v))); return `${+t === 0 ? '±' : v > 0 ? '+' : '−'}${t}`; };
+    return [0, 1].map(i => {
+      const F = fmSide(x.sch[x.t[i]], x.s, i === 1, soc); if (!F) return '';
+      const rec = F.at ? `${F.at[0]}-${soc ? `${F.at[2]}-${F.at[1]}` : F.at[1]}${!soc && F.at[2] ? `-${F.at[2]}` : ''} ${i === 1 ? 'at home' : 'away'}` : '';
+      return short ? `${keys[i]} ${F.f.join(' ')} avg ${sg(F.avg)}${rec ? `, ${rec}` : ''}` : `${keys[i]} ${F.f.join(' ')} · avg ${sg(F.avg)}${F.n < FM_N ? ` (${F.n} game${F.n === 1 ? '' : 's'})` : ''}${rec ? ` · ${rec}` : ''}`;
+    });
+  }
+  const FM_TITLE = (soc) => `Each side's last ${FM_N} results this season on Real, oldest first, their average margin, and its record ${soc ? '(won-drawn-lost) ' : ''}where it plays tonight — from the results the free look keeps`;
+  /** The free look box's form lines (HTML; '' when neither side has a result this season kept). */
+  function fmHtml(x, game, sport) {
+    try { const W = fmTxt(x, game, sport).filter(Boolean); return W.length ? `<div class="small" title="${esc(FM_TITLE(sport === 'soccer'))}"><span class="dim">Form, last ${FM_N}:</span> ${W.map(esc).join('<br>')}</div>` : ''; } catch { return ''; }
+  }
+  /** A games-list row's form line, from the game's free look kept (HTML; ''). */
+  function fmRowHtml(g) {
+    try {
+      if (!g || !FL_SPORTS.has(g.sport) || g.id == null) return '';
+      const e = flEntry(`${g.sport}:${g.id}`); if (!e || !e.x) return '';
+      const W = fmTxt(e.x, null, g.sport, true).filter(Boolean); return W.length ? `<div class="why small dim" title="${esc(FM_TITLE(g.sport === 'soccer'))}">form: ${W.map(esc).join(' · ')}</div>` : '';
+    } catch { return ''; }
+  }
+  /** The picker's form words beside a game picked and not read yet (where its note is the free look's — mxPickNote) (HTML; ''). */
+  function fmPickHtml(g, recs = null) {
+    try {
+      if (!g || !FL_SPORTS.has(g.sport) || g.id == null || pickRecOf(g, recs) || mxBeingRead(g.key)) return '';
+      const e = flEntry(`${g.sport}:${g.id}`); if (!e || !e.x) return '';
+      const W = fmTxt(e.x, null, g.sport, true).filter(Boolean); return W.length ? `<span class="dim small" title="${esc(FM_TITLE(g.sport === 'soccer'))}">form: ${W.map(esc).join(' · ')}</span>` : '';
     } catch { return ''; }
   }
   /** The panel drawn again once a free look is in — only where it shows (the game on screen's view, the picker, a list). */
@@ -33649,6 +33907,7 @@ Answer with the JSON object described by the response format.`;
       if (sport === 'soccer') { try { const sk = socKeep(data, game); if (sk) out.sk = sk; } catch { /* the soccer lines show none */ } } // (1.68.0 (f): the taker, the comeback classes, the referee, ten men, the stage — socKeep; display only)
       if (sport === 'ufc') { try { const uf = ufKeep(data); if (uf) out.uf = uf; } catch { /* no fight lines kept: the panel shows none */ } } // (1.67.0 (j): the distance line and each fighter's finishes — the Team picks strip, ufStripHtml; outside pred, never to Claude, the review or Edge)
       if (saverOn()) out.saver = 1; // (1.64: made with the cost saver — the learner keeps them apart, L.bySaver)
+      if (sport === 'soccer' && typeof game.conference === 'string' && game.conference.trim()) out.cp = game.conference.trim().slice(0, 40); // (1.68.0 (k): the competition's name, Real's own — the games index keeps it for the Today card, tcHtml)
       try { const rp = rpollsOf(data); if (rp) out.rpolls = rp; } catch { /* the Polls tab lists the reading's poll picks alone, as before */ } // (1.65.0 g: Real's polls and the crowd's votes as read — the Polls tab, display only)
       if (kind === 'pre' && !liveG && !INDIVIDUAL.has(sport)) { try { const n0 = lnSnap(data, sport); if (n0) out.news0 = n0; } catch { /* no late-news check for this reading */ } } // (1.58: who was listed out / doubtful and which elevens were posted when it was read)
       if (opts.news) out.lnRead = Array.isArray(opts.news) && opts.news.length ? opts.news.slice(0, 4).map(String) : 1; // (1.58: read again after late news; 1.64.5: who it was — SAS @ CLE's re-read said nothing on screen)
@@ -35586,6 +35845,7 @@ Answer with the JSON object described by the response format.`;
       const x = P && P[sl]; if (!isRec(x)) continue;
       e ||= { s: sport, id: String(id), rec: {}, sl: {} };
       if (x.label && !e.l) e.l = glStr(x.label);
+      if (typeof x.cp === 'string' && x.cp && !e.cp) e.cp = x.cp.slice(0, 40); // (1.68.0 (k): soccer's competition, as the reading kept it — tcHtml)
       if (isRec(x.names)) for (const s of ['a', 'h']) if (Array.isArray(x.names[s]) && !(e[s] && e[s].length)) e[s] = x.names[s].map(glStr).filter(Boolean).slice(0, 6);
       const st = Date.parse(x.start || '') || 0; if (st) e.st = st;
       if ((+x.at || 0) >= (+e.at || 0)) {
@@ -35631,6 +35891,70 @@ Answer with the JSON object described by the response format.`;
       } catch { glSeeding = false; }
     };
     setTimeout(step, 0);
+  }
+  /* 1.68.0 (k) — "Today in this competition" under the tiles (a watching agent's idea the user took: "how today's other finished games in
+   * the same league ran against their totals — the day's scoring environment"). From what this browser holds alone — the games index
+   * (gamesIdx: each game read, its start and its final) and each of those games' pre-game reading (its projected total; the index's own
+   * figure where the pre-game reading is the game's only one, else the pre-game slot read once, off the draw — tcPre, a final game's never
+   * changes): "Today's other NBA games read here: 4 final — 3 over the pre-game reading's total, 1 under · +7.2 on average ·
+   * BOS 121-115 NYK (read 224, +12) · …". Soccer: the same competition only (Real's own `conference` for the game on screen, and for each
+   * other game the one its reading kept — `cp` on the saved reading, copied to the games index; a game whose competition the panel
+   * doesn't hold is left out). Before the game and in play, from 2
+   * games. No request, no Claude call; nothing to Claude (the briefing's TODAY IN THIS COMPETITION is the reading's own, as before), the
+   * review, the learners or Edge; never a price — the totals are the readings' own projections. */
+  const TC_MIN = 2, TC_SHOW = 6, TC_FILL = 3;
+  const tcPre = new Map(), tcNeed = new Set(); // ('sport:id' → the pre-game reading's projected total, or null: none)
+  let tcFillT = 0, tcMemo = { sig: '', v: '' };
+  /** The pre-game slots asked for, read a few a turn off the draw; the panel drawn again once they are in. */
+  function tcFill() {
+    tcFillT = 0;
+    try {
+      for (const k of [...tcNeed].slice(0, TC_FILL)) {
+        tcNeed.delete(k); const [sp, id] = k.split(':'); let v = null; try { v = gv(cacheKey(sp, id), null); } catch { v = null; }
+        const pp = v && !v.live && v.pred && v.pred.projected_points, T = pp && pp.away !== '' && pp.home !== '' && pp.away != null && pp.home != null ? +pp.away + +pp.home : NaN;
+        if (tcPre.size > 300) tcPre.clear();
+        tcPre.set(k, Number.isFinite(T) ? T : null);
+      }
+      if (tcNeed.size) { tcFillT = setTimeout(tcFill, 40) || 0; return; }
+      tcMemo.sig = '';
+      if (ui && view.open && cur.data && !view.settings && !view.record && !view.diag && !view.board && !view.slip && !view.pick && !view.multi) render();
+    } catch { /* the next draw asks again */ }
+  }
+  /** The card (HTML; '' before TC_MIN finished games with a pre-game total, at the final, or for a one-on-one sport or golf). */
+  function tcHtml(r) {
+    try {
+      const g = cur.game, sp = r?.sport || cur.sport; if (!g || !sp || INDIVIDUAL.has(sp) || sp === 'golf' || isEnded(g) || cur.offPage || (cur.key && cur.key !== `${sp}:${g.id}`)) return '';
+      const st0 = Date.parse(g.dateTime || r?.start || '') || 0; if (!st0) return '';
+      const day = localDay(st0), now = Date.now(), comp = sp === 'soccer' ? String(g.conference || r?.cp || '').trim().slice(0, 40) : '';
+      if (sp === 'soccer' && !comp) return '';
+      const sig = [cur.key, day, comp, stVer('gamesIdx'), stVer('pred:'), Math.floor(now / 15000), tcPre.size].join('|'); if (tcMemo.sig === sig) return tcMemo.v;
+      const ix = glRead(); if (!ix) return '';
+      let S = null; try { S = realGameStore(); } catch { S = null; }
+      const rows = [], need = [];
+      for (const [k, e] of Object.entries(ix.g || {})) {
+        if (!isRec(e) || e.s !== sp || k === cur.key || e.vd) continue;
+        const st = +e.st || 0; if (!st || localDay(st) !== day) continue;
+        let rg = null; if (S) { try { rg = S(sp, +e.id) || null; } catch { rg = null; } }
+        let f = Array.isArray(e.f) && e.f.length === 2 && e.f.every(Number.isFinite) ? e.f : null;
+        if (!f && rg && playedOut(rg) && Number.isFinite(+rg.awayTeamScore) && Number.isFinite(+rg.homeTeamScore) && rg.awayTeamScore !== '' && rg.homeTeamScore !== '') f = [+rg.awayTeamScore, +rg.homeTeamScore];
+        if (!f || (rg && !playedOut(rg) && !e.f)) continue;
+        if (sp === 'soccer' && String(e.cp || (rg && rg.conference) || '').trim() !== comp) continue; // (the index's own — Real's store as the panel reads it keeps none)
+        const only = isRec(e.sl) && Object.keys(e.sl).length === 1 && e.sl.pre === 'p' && Array.isArray(e.pp) && e.pp.every(Number.isFinite);
+        const T = only ? e.pp[0] + e.pp[1] : tcPre.has(k) ? tcPre.get(k) : undefined;
+        if (T === undefined) { need.push(k); continue; }
+        if (T != null) rows.push({ k, e, f, T, st });
+      }
+      if (need.length) { for (const k of need) tcNeed.add(k); if (!tcFillT) tcFillT = setTimeout(tcFill, 40) || 0; tcMemo = { sig, v: '' }; return ''; } // (never half a card: drawn whole once the pre-game slots are read)
+      if (rows.length < TC_MIN) { tcMemo = { sig, v: '' }; return ''; }
+      rows.sort((a, b) => a.st - b.st);
+      const tot = x => x.f[0] + x.f[1], d = rows.map(x => tot(x) - x.T), ov = d.filter(v => v > 0).length, un = d.filter(v => v < 0).length, avg = d.reduce((a, b) => a + b, 0) / d.length;
+      const sg = v => { const t = ppTxt(Math.abs(v), sp); return `${+t === 0 ? '±' : v > 0 ? '+' : '−'}${t}`; }, lab = x => String(x.e.l || '').split(/ @ | vs /);
+      const when = new Date(st0).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+      const list = rows.slice(-TC_SHOW).map(x => { const [A, H] = lab(x); return `${A || '?'} ${x.f[0]}-${x.f[1]} ${H || '?'} (read ${ppTxt(x.T, sp)}, ${sg(tot(x) - x.T)})`; }).join(' · ');
+      const nmL = comp || MULTI_TAG[sp] || sp.toUpperCase(), head = day === localDay(now) ? `Today's other ${nmL} games` : `Other ${nmL} games of ${when}`;
+      const v = `<div class="why small tc" title="The other games of this ${sp === 'soccer' ? 'competition' : 'league'} that day that you read here and that are final, against their pre-game reading's projected total — a small sample, the day's scoring at a glance; from this browser's own games list, no request"><b>${esc(head)}</b> read here: ${rows.length} final — ${ov} over the pre-game reading's total, ${un} under${rows.length - ov - un ? `, ${rows.length - ov - un} on it` : ''} · ${esc(sg(avg))} on average<div class="dim">${esc(list)}${rows.length > TC_SHOW ? ` · and ${rows.length - TC_SHOW} more` : ''}</div></div>`;
+      tcMemo = { sig, v }; return v;
+    } catch { return ''; }
   }
   /** The games being read now — this tab's runs and its background reader, another tab's panel or background reader: key → its label. */
   function glReadingNow(ix = glRead()?.g || {}) {
@@ -38964,7 +39288,7 @@ Answer with the JSON object described by the response format.`;
         if (!pl.length) { const P0 = (p && p.player_props) || [], atB = P0.some(t => Math.max(+t.confidence || 0, t.alt_line ? +t.alt_confidence || 0 : 0) >= T);
           nop = `<div class="why small dim">${!P0.length ? 'No player props in its reading' : !atB ? `No prop at ${mxBarName(T)} (${T}%) in its reading` : `Its props at ${mxBarName(T)} are no legs here — lines that rarely miss, or players the late news took out`} — ${kind === 'props' ? 'it adds nothing to this list' : 'its team picks only'}.</div>`; } } catch { nop = ''; } }
       const rOpen = view.mlRow === `${s.id}|${g.key}`, cutH = cutG.has(gi) ? ' <span class="dim small">· left out of the combos</span>' : ''; // (1.67.0 (b): the row's own actions behind ⋯)
-      return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}${cutH}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>` : ''))(flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')))}${nws}${nop}${hkGkRowHtml(g, nw)}${rOpen ? mxRowHtml(g, s, cutG.has(gi)) : ''}</div>`; // (1.65.0 h: a game not read yet — the free look's line)
+      return `<div class="row"><div class="pick"><span class="lbl"><b>${mxLbl(g) || multiLbl(g, paths)}</b><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)}${when ? ` · ${when}` : ''}</span></span><span>${what}${cutH}</span><button class="lnk" data-act="multiRow" data-k="${esc(g.key)}" aria-expanded="${rOpen}" title="This game's own actions — open it on Real, leave it out of the combos, remove it" style="margin-left:6px">⋯</button></div>${g.rec || (nw && nw.st === 'final') ? '' : (fl => (fl ? `<div class="why small dim">${esc(fl)}</div>${fmRowHtml(g)}` : ''))(flLine(g, !!nw && (nw.st === 'live' || nw.st === 'started')))}${nws}${nop}${hkGkRowHtml(g, nw)}${rOpen ? mxRowHtml(g, s, cutG.has(gi)) : ''}</div>`; // (1.65.0 h: a game not read yet — the free look's line)
     });
     mxAgoSeen = { id: s.id, t: agoT };
     const resH = ord.done.length ? `<div class="sec"><button class="lnk" data-act="multiRes" aria-expanded="${resOpen}">${resOpen ? '▾' : '▸'} ${ord.done.length} result${ord.done.length === 1 ? '' : 's'}</button> <span class="dim" style="text-transform:none;letter-spacing:0;font-weight:450">· the games over, ✓ / ✗ by each one's winner row</span></div>` : ''; // (1.65.0 f)
@@ -39109,7 +39433,7 @@ Answer with the JSON object described by the response format.`;
     const recs = new Map(P.sel.map(g => [g.key || `${g.sport}:${g.id}`, multiRec(loadPreds(cacheKey(g.sport, g.id)))])); // (1.67.0 (b) review: each picked game's readings loaded once a drawing — the cost line and its note)
     const cost = pickCost(P.sel, recs), bud = +settings.dailyBudget || 0, left = Math.max(0, bud - spend()), over = cost.n > 0 && cost.usd > left; // (1.63.2: weighed against what is left of today's budget)
     const addN = sl && sl.st === 'ok' ? Math.min(Math.max(0, MULTI_MAX - P.sel.length), pickShownOf(P, sl).filter(x => !sel.has(`${P.sport}:${x.id}`) && pickGameState(x, P.sport).ok).length) : 0; // (1.67.0 (b): "＋ Add all N")
-    const picked = P.sel.length ? `<div class="best"><div class="h">Picked · ${P.sel.length}<span>· ${cost.n} to read${cost.rd ? ` · ${cost.rd} being read now` : ''}</span></div>${P.sel.slice().sort((a, b) => (+a.start || Infinity) - (+b.start || Infinity) || String(a.label).localeCompare(String(b.label))).map(g => `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${esc(multiWhen(+g.start))}</span><b>${esc(g.label)}</b>${(fl => (fl ? `<span class="dim">${esc(fl)}</span>` : ''))(mxPickNote(g, recs))}</span><button class="lnk" data-act="pickTog" data-k="${esc(g.key)}">Remove</button></div></div>`).join('')}`
+    const picked = P.sel.length ? `<div class="best"><div class="h">Picked · ${P.sel.length}<span>· ${cost.n} to read${cost.rd ? ` · ${cost.rd} being read now` : ''}</span></div>${P.sel.slice().sort((a, b) => (+a.start || Infinity) - (+b.start || Infinity) || String(a.label).localeCompare(String(b.label))).map(g => `<div class="row"><div class="pick"><span class="lbl"><span class="dim">${esc(MULTI_TAG[g.sport] || g.sport)} · ${esc(multiWhen(+g.start))}</span><b>${esc(g.label)}</b>${(fl => (fl ? `<span class="dim">${esc(fl)}</span>` : ''))(mxPickNote(g, recs))}${fmPickHtml(g, recs)}</span><button class="lnk" data-act="pickTog" data-k="${esc(g.key)}">Remove</button></div></div>`).join('')}`
       + `<div class="why dim">${cost.rd ? `${cost.rd} being read now — already paid for. ` : ''}${cost.n ? `About $${cost.usd.toFixed(2)} to read the ${cost.n} not read yet (${pickDeep() ? 'deep readings 90+ minutes before the start, as the budget allows' : saverOn() ? 'standard readings — ⚙ Cost saver' : 'standard readings — deep readings are off in ⚙'}) · spent today $${spend().toFixed(2)} of $${bud.toFixed(2)}, $${left.toFixed(2)} left.` : cost.rd ? 'Nothing more to pay for.' : 'Every game picked is read already — nothing to pay for.'} Up to ${MULTI_PAR} at once, in the background — a few minutes each${pickDeep() ? ', a deep one up to 15' : ''}; fewer at once for a while if Claude asks to slow down.</div>${over ? `<div class="warn small mover">This would go past today's budget: about $${cost.usd.toFixed(2)} to read, $${left.toFixed(2)} left of $${bud.toFixed(2)}. The games read first are the soonest; the rest wait until the budget is raised in ⚙ (they carry on then) or until tomorrow's — if their start hasn't passed. Pick fewer, or raise the budget first.</div>` : ''}</div>` : '';
     return `<div class="sec">Pick games to read</div>
       <div class="dim small msg">Pick games — any sports, up to ${MULTI_MAX}. Each is read in full before it starts, up to ${MULTI_PAR} at once in the background; then the list shows the best picks across them — team picks, player props or both, your choice on the list — and combos of those picks. No odds.</div>
