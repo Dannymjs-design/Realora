@@ -54,13 +54,18 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
     S.cur.game = Gm(28, 33, 2, 9, 30);
     const c1 = S.clockNow(T), c2 = S.clockNow(T + 60000);
     check('Real\'s clock seen moving as fast as time (12 s in 12 s): it runs at the real second from the last sighting', c1 && c1.running && Math.abs(c1.left - (570 - 8)) < 0.01, c1);
-    check('…Real\'s updates sparse (12 s apart — Real skips): past its usual gap the clock eases to the share of the time Real\'s clock runs — never stopping dead, never on at full speed (1.24.2)', c2 && c2.running && !c2.dense && c2.left < 570 - 18 && c2.left > 570 - 68 && c2.share > 0.3 && c2.share < 1, c2);
+    // (1.69.0 (L2) — the user, Dec 17 2026: "time just goes up and down … When an activity gets sent to real it jumps up the timer". Up to
+    //  1.69 the clock eased on past Real's usual gap at the share of the time it runs, so Real's next update often put it back up; Real's
+    //  own stream now waits for its next sighting there — the real second for its usual gap, then held)
+    check('…Real\'s updates sparse (12 s apart — Real skips): past its usual gap the clock waits for Real — the real second for that gap (12 s), then held, never eased on (1.69.0; 1.24.2 eased on at the share)', c2 && !c2.running && !c2.dense && c2.left === 570 - 12 && c2.share > 0.3 && c2.share < 1, c2);
     S.noteObs(Gm(28, 33, 2, 9, 30), T - 2000, 'store'); // the same clock 6 s later: a stoppage (free throws, a timeout)
     const c3 = S.clockNow(T);
     check('the same clock seen twice seconds apart: stopped — the panel\'s clock stays exactly at Real\'s', c3 && !c3.running && c3.state === 'stopped' && c3.left === 570, c3);
     S.noteObs(Gm(28, 33, 2, 9, 27), T - 1000, 'store'); // 3 s off in 1 s? no — 3 s in 1 s is too fast to be real time: unknown, held
     const c4 = S.clockNow(T);
-    check('…a jump that isn\'t real time (part played, part stopped, or a correction): it runs at the share of the time the clock has been running — its expected run (1.24.2)', c4 && c4.state === 'unknown' && c4.left < 567 && c4.left > 567 - 1, c4);
+    // (1.69.0 (L2) — the user's "time just goes up and down": a move that isn't real time ran at the share up to 1.69; it now waits at
+    //  Real's number until Real shows the clock moving)
+    check('…a jump that isn\'t real time (part played, part stopped, or a correction): held at Real\'s number until Real shows it moving (1.69.0; 1.24.2 ran it at the share)', c4 && c4.state === 'unknown' && c4.left === 567 && !c4.running, c4);
     // dense updates (every second): silence means Real's clock has stopped — as before
     S.cur.game = Gm(28, 33, 3, 6, 0); for (let k = 0; k <= 5; k++) S.noteObs(Gm(28, 33, 3, 6, 0 + 5 - k), T - 6000 + k * 1000, 'store');
     S.cur.game = Gm(28, 33, 3, 6, 0); const d1 = S.clockNow(T), d2 = S.clockNow(T + 10000);
