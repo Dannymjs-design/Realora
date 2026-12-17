@@ -707,6 +707,7 @@ How a reading reaches each projection: the reading step sees the whole briefing 
 | **NEW 1.59** PERIOD GOAL DISTRIBUTION (each side's goals for and against by period over its last ~20 minute by minute, a scoreless 3rd and a 3rd over 1.5, and how a 3rd that starts level goes — 0, 1, 2+ goals and overtime; the league's line; live in the 3rd) |  |  | ● | ● | ● | ● |  | ● |  | ◉ |  |
 | **NEW 1.59** SHOTS ALLOWED & SHOOTERS (shots for and against a game, allowed P25–P75 and under 25, the share of the shots; the league's shots a side; each key shooter's shots on goal scaled by what tonight's defence allows against the league) |  |  |  |  |  | ● | ● | ● |  |  |  |
 | **NEW 1.59.1** QUIET STARTS BY PLAYER (a regular shooter (1.5+ shots on goal in the first two periods) with none by then: his 3rd period, his game, how often he still reached his usual game; the league's line; live TONIGHT in the 3rd — from each player's shots on goal by period, recorded in the play-by-play summary from 1.59.1 on) |  |  |  |  |  |  | ● | ● |  | ◉ |  |
+| **NEW 1.67.0** FACEOFF PACE (each side's faceoffs a game and win rate over its last 10 read in full, each regular centre's faceoffs taken and won a game; tonight's expected faceoffs from both sides' games and each centre's share of them, won at his own rate pulled toward 50% against the other side's rate (log5); live, tonight's so far from Real's box) |  |  |  |  |  | ● | ● | ● |  | ● |  |
 
 ## MLB
 
