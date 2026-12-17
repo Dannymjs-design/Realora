@@ -19305,7 +19305,9 @@ Answer with the JSON object described by the response format.`;
   function bpFresh(sp, g, now = Date.now()) {
     const m = bpMem.get(`${sp}:${g?.id}`), x = m && m.x; if (!x || !x.s || (m.blk && m.blk === x.s) || !m.st) return null;
     if (x.per !== (+g.period || 0) || x.sc !== lgsSc(g) || m.st.per !== x.per || !(now - x.at <= BP_WALL) || now - x.at < -1000) return null;
-    let lt = null; try { const c = clockNow(now); lt = c && +c.period === +g.period && Number.isFinite(+c.left) ? +c.left : null; } catch { lt = null; }
+    // (Real's own clock: its own sightings estimated as 1.24.2 did — never the clock the outside streams make, which may carry Kalshi's and runs
+    //  the screen's ticker only)
+    let lt = null; try { if (cur.game && String(cur.game.id) === String(g.id)) { const own = clockObs.filter(o => o.key === cur.key && o.period === +g.period), c = own.length ? clockEst(own, now, sp) : null; lt = c && Number.isFinite(+c.left) ? +c.left : null; } } catch { lt = null; }
     if (lt == null) lt = periodLeft(g, sp);
     if (lt == null || !Number.isFinite(x.left) || !Number.isFinite(m.st.left) || x.left - lt < -2) return null;
     const run = Math.max(0, m.st.left - lt), w = run <= BP_FULL ? 1 : run >= BP_HOLD ? 0 : (BP_HOLD - run) / (BP_HOLD - BP_FULL);

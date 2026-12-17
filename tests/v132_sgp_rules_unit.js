@@ -103,7 +103,7 @@ const deep = x => JSON.parse(JSON.stringify(x));
   // ── 6. none for tennis, UFC and golf, nor with ⚙ off ─────────────────────────────────────────────────────────────────────────────
   {
     const src = fs.readFileSync(path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), i = src.indexOf('// 7b) 1.32 — same-game combos'), seg = src.slice(i, i + 1200);
-    check('readingSteps makes them only with ⚙ "Same-game combos" on and never for one-on-one sports or golf (step 7b\'s gate), a failure noted and the reading saved without them', i > 0 && /if \(setNow\('sgp'\) !== false && !INDIVIDUAL\.has\(sport\)\)/.test(seg) && /catch \(e\) \{ sgp = null; noteOnce\('Same-game combos could not be made', errLine\(e\)\); \}/.test(seg) && /\.\.\.\(sgp \? \{ sgp \} : \{\}\)|if \(sgp\) out\.sgp = sgp/.test(src.slice(i, i + 9000))); // (1.65.1: the window widened — 1.65.0 saved three more keeps on the reading before it)
+    check('readingSteps makes them only with ⚙ "Same-game combos" on and never for one-on-one sports or golf (step 7b\'s gate), a failure noted and the reading saved without them', i > 0 && /if \(setNow\('sgp'\) !== false && !INDIVIDUAL\.has\(sport\)\)/.test(seg) && /catch \(e\) \{ sgp = null; noteOnce\('Same-game combos could not be made', errLine\(e\)\); \}/.test(seg) && /\.\.\.\(sgp \? \{ sgp \} : \{\}\)|if \(sgp\) out\.sgp = sgp/.test(src.slice(i, i + 12000))); // (1.65.1: the window widened — 1.65.0 saved three more keeps on the reading before it; 1.68.0: 9000 → 12000, its groups saved more keeps before it)
   }
   done();
 })();
