@@ -14634,7 +14634,7 @@ Answer with the JSON object described by the response format.`;
   let slimLeft = SLIM_STEP;
   function slimOld(k, r, now = Date.now()) {
     const G = r && r.graded;
-    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough)
+    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk && !r.sk) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough)
     if (setNow('slim') === false) return false;
     if (!G.void && !(G.learn && (G.learned || G.learn.sv))) return false; // (the learner's inputs are with the review — nothing it reads is lost)
     if (!(+G.at > 0) || now - +G.at < SLIM_DAYS * 864e5) return false;
@@ -23991,6 +23991,7 @@ Answer with the JSON object described by the response format.`;
    *    league's added time against what the panel said (saRecHtml). */
   const SK_PK = /\b(?:score[sd]?|scorer|goalscorer|goals?|penalt\w*)\b/i, SK_PK_NOT = /assist|shot|save|conced|against|card|clean|keeper|tackle|pass/i;
   const SK_BACK_N = 10, SK_MAN_K = 90, SK_TOT_MIN = 0.1, SK_AHEAD = 1;
+  const SK_GRP = /group|league (?:phase|stage)|round robin/i, SK_KO = /round of|quarter|semi|final|play-?off|\bleg\b|knock ?out|last (?:16|32|8)\b/i; // (review of 1.68.0 (f): a knockout only by its name)
   /** At the save of a soccer reading: what its briefing counted for these lines (d: collect()'s, written by the briefing) → `sk` or null. */
   function socKeep(d, game) {
     const o = {}, num = v => (Number.isFinite(+v) ? +v : 0);
@@ -24042,12 +24043,13 @@ Answer with the JSON object described by the response format.`;
       const by = (x, m) => skPc(1 - Math.exp((-x * m) / 45));
       const sideRow = (S, x) => `<div class="wrow wn"><b>${esc(S)} to score</b> <span class="dim">by 15'</span> <b>${by(x, 15)}%</b> <span class="dim">· by 30'</span> <b>${by(x, 30)}%</b> <span class="dim">· by half-time</span> <b>${by(x, 45)}%</b></div>`;
       let strip = '';
-      const gt = r.gt, n = gt && Array.isArray(gt.b) ? +gt.n || 0 : 0;
-      if (n >= 10 && L1 + L2 > 0) {
+      const gt = r.gt, gb = gt && Array.isArray(gt.b) && gt.b.length === 6 && gt.b.every(x => Number.isFinite(+x) && +x >= 0) ? gt.b.map(Number) : null;
+      const G = gb ? gb.reduce((x, y) => x + y, 0) : 0, n = gb ? +gt.n || 0 : 0; // (review of 1.68.0 (f): gt.n is GOALS: WHEN THEY COME's matches, gt.b its goals by quarter-hour)
+      if (G >= 10 && L1 + L2 > 0) {
         const sh = planShares(r), s1 = sh[0] + sh[1] + sh[2], s2 = sh[3] + sh[4] + sh[5], T = L1 + L2;
         const v = sh.map((s, k) => (k < 3 ? (s1 > 0 ? (L1 * s) / s1 : T * s) : L2 > 0 && s2 > 0 ? (L2 * s) / s2 : T * s)), mx = Math.max(...v, 1e-9);
         const lab = ["1–15'", "16–30'", "31–45'+", "46–60'", "61–75'", "76–90'+"];
-        strip = `<div class="h">When the goals come · expected goals a quarter-hour — the halves are this reading's, the quarter-hours these sides' last ${n} goals' minutes, shrunk to the usual curve</div>`
+        strip = `<div class="h">When the goals come · expected goals a quarter-hour — the halves are this reading's, the quarter-hours from these sides' last ${n} matches (${G} goals), shrunk to the usual curve</div>`
           + v.map((x, k) => `<div class="rpo skq"><span>${lab[k]}</span><span class="rate" style="width:110px"><i style="width:${Math.round((100 * x) / mx)}%"></i></span><span class="small">${x.toFixed(2)}</span></div>`).join('');
       }
       return `<div class="watch wins skpre"><div class="h">Who scores first · from this reading's own score and 1st half (${esc(A)} ${a1.toFixed(1)}, ${esc(H)} ${h1.toFixed(1)}${own ? '' : ' — 45% of each side\'s goals, the reading gives no 1st half'}), not a pick — never graded</div>`
@@ -24141,7 +24143,7 @@ Answer with the JSON object described by the response format.`;
   }
   function socManHtml(r, g, A, H) {
     const tb = cur.liveTeamBox; if (!Array.isArray(tb)) return '';
-    const red = id => teamStatValue(tb, id, [['red']]) || 0, rA = red(g.awayTeamId), rH = red(g.homeTeamId); if (rA === rH) return '';
+    const red = id => Math.max(0, teamStatValue(tb, id, [['red']]) || 0), rA = red(g.awayTeamId), rH = red(g.homeTeamId); if (rA === rH) return '';
     const dn = rA > rH ? 'a' : 'h', idD = String(dn === 'a' ? g.awayTeamId : g.homeTeamId), idU = String(dn === 'a' ? g.homeTeamId : g.awayTeamId), S = dn === 'a' ? A : H, O = dn === 'a' ? H : A;
     const md = skRec(r)?.sk?.md || {}, lg = Array.isArray(md.lg) && md.lg.every(v => v > 0) ? md.lg : null, mDn = lg ? +lg[0] : RED_CARD[0], mUp = lg ? +lg[1] : RED_CARD[1];
     const pp = r?.pred?.projected_points || {}, ppD = +(dn === 'a' ? pp.away : pp.home) || 0, ppU = +(dn === 'a' ? pp.home : pp.away) || 0;
@@ -24153,12 +24155,21 @@ Answer with the JSON object described by the response format.`;
       return `${esc(Sx)} ${w} in its matches on file (${Math.round(e.m[j])}'): ~${sc.toFixed(1)} scored, ~${cc.toFixed(1)} conceded per 90`;
     };
     const t = [one(md[idD], 1, S, ppD, ppU, mDn, mUp, 'a man down'), one(md[idU], 2, O, ppU, ppD, mUp, mDn, 'a man up')].filter(Boolean);
-    const short = Math.abs(rA - rH) > 1 ? `${Math.abs(rA - rH)} men short` : 'a man down';
-    return `<div class="ts skman">Ten men: ${esc(S)} ${short} — ${t.length ? `${t.join(' · ')} (each pulled toward its 11 v 11 rate × ${mDn.toFixed(2)} / ${mUp.toFixed(2)}${lg ? ', the league\'s on file' : ', the goals model\'s'}, one match\'s weight)` : `the goals model takes ${mDn.toFixed(2)}× ${esc(S)}'s goals and ${mUp.toFixed(2)}× ${esc(O)}'s from here${lg ? ' (the league\'s on file)' : ''}`}</div>`;
+    // (review of 1.68.0 (f)) the men on the pitch as they are — "Nine men: FUL 2 men down", "Ten men: FUL 10 v TOT's 10"… never "Ten men" for two reds
+    const nD = 11 - Math.max(rA, rH), nU = 11 - Math.min(rA, rH), df = nU - nD;
+    const head = `${nD === 10 ? 'Ten men' : nD === 9 ? 'Nine men' : `Down to ${nD}`}: ${esc(S)} ${nU === 11 ? (df === 1 ? 'a man down' : `${df} men down`) : `${nD} v ${esc(O)}'s ${nU}`}`;
+    // (review of 1.68.0 (f)) what the goals model does from here is soccerRest's: RED_CARD for each red since the newest reading (liveBase:
+    // Real's reds less the reading's own `reds`, 2 at most a side) — a reading made after the red has it in its own numbers, and nothing more is
+    // taken; the league's multipliers kept on the reading are only the league's, said as such
+    const rl = (cur.preds && latestRec(cur.preds)) || r, r0 = Array.isArray(rl?.reds) ? rl.reds : [0, 0], cl = v => Math.max(0, Math.min(2, v)), sA = cl(rA - (+r0[0] || 0)), sH = cl(rH - (+r0[1] || 0));
+    const fA = RED_CARD[0] ** sA * RED_CARD[1] ** sH, fH = RED_CARD[0] ** sH * RED_CARD[1] ** sA, fD = dn === 'a' ? fA : fH, fU = dn === 'a' ? fH : fA;
+    const model = sA + sH > 0 ? `the goals model takes ${fD.toFixed(2)}× ${esc(S)}'s goals and ${fU.toFixed(2)}× ${esc(O)}'s from here` : 'read after the red: the reading\'s own numbers have it';
+    const lgT = lg ? `the league's on file: a man down ${(+lg[0]).toFixed(2)}×, a man up ${(+lg[1]).toFixed(2)}× the 11 v 11 goals (${+lg[2]} matches)` : '';
+    return `<div class="ts skman">${head} — ${t.length ? `${t.join(' · ')} (each pulled toward its 11 v 11 rate × ${mDn.toFixed(2)} / ${mUp.toFixed(2)}${lg ? ', the league\'s on file' : ', the goals model\'s'}, one match\'s weight)` : `${model}${lgT ? ` · ${lgT}` : ''}`}</div>`;
   }
   /** A soccer prop card's badges: the usual penalty taker (on his scorer and penalty cards) and Real's matchday squad. */
   const SQ_ON = new WeakMap(); // (Real's team box → player box → name → squadOf's word)
-  function socTagHtml(t, rec) {
+  function socTagHtml(t, rec, board = false) { // (board: the Live board's row — lbRowHtml draws no lnMark of its own)
     try {
       const sport = rec?.sport || cur.sport; if (sport !== 'soccer' || !t || !t.player || rec?.graded) return '';
       const g = cur.game; if (g && playedOut(g)) return '';
@@ -24170,19 +24181,29 @@ Answer with the JSON object described by the response format.`;
         const bk = Array.isArray(box) ? box : SQ_ON; let N = M.get(bk); if (!N) { N = new Map(); M.set(bk, N); }
         if (N.has(name)) sq = N.get(name); else { try { sq = squadOf(name, 'soccer', tb, box); } catch { sq = null; } if (N.size > 300) N.clear(); N.set(name, sq); }
       }
-      let pkT = '', notXI = false;
+      let pkT = '', notXI = false, onAt = null, offAt = null;
       const pk = SK_PK.test(String(t.market || '')) && !SK_PK_NOT.test(String(t.market || '')) ? skRec(rec)?.sk?.pk : null;
       if (pk) {
         const tg = twinSplit(name).tag, ent = Object.entries(pk).find(([, e]) => e && e.nm && samePl(e.nm, name) && twinSplit(e.nm).tag === tg);
         if (ent && +ent[1].t >= 2) {
           const [tid, e] = ent, side = Array.isArray(tb) ? tb.find(x => String(x?.teamId) === String(tid)) : null, xi = side ? squadXI(side) : [];
-          if (xi.length >= SQUAD_XI) notXI = !xi.some(p => String(p.id) === String(e.id));
-          else if (g && !isLive(g) && isRec(rec?.news0?.xi)) { const k = String(tid) === String(g.awayTeamId) ? g.awayTeam?.key : String(tid) === String(g.homeTeamId) ? g.homeTeam?.key : null, xn = k ? rec.news0.xi[k] : null; if (Array.isArray(xn) && xn.length >= SQUAD_XI) notXI = !xn.some(n => samePl(n, e.nm)); }
+          if (xi.length >= SQUAD_XI) {
+            notXI = !xi.some(p => String(p.id) === String(e.id));
+            // (review of 1.68.0 (f)) Real's lineup is the starting eleven: a taker on off the bench is on — his bench entry's subOnMinute, or his
+            // minutes in Real's box — and one of the eleven taken off is off (subMinutes)
+            const bn = (Array.isArray(side.bench) ? side.bench : []).find(p => p && String(p.id) === String(e.id)), om = bn && bn.subOnMinute != null && bn.subOnMinute !== '' ? String(bn.subOnMinute).replace(/'$/, '') : null;
+            const row = Array.isArray(box) ? box.find(b => b && String(pidOf(b)) === String(e.id)) : null, mins = row ? +row.minutes > 0 || +row.seconds > 0 : false;
+            if (notXI && (om != null || mins)) { notXI = false; onAt = om != null ? om : ''; }
+            const so = !notXI && onAt == null && isRec(side.subMinutes) ? side.subMinutes[e.id] || side.subMinutes[String(e.id)] : null;
+            if (so && so.subOffMinute != null && so.subOffMinute !== '') offAt = String(so.subOffMinute).replace(/'$/, '');
+          } else if (g && !isLive(g) && isRec(rec?.news0?.xi)) { const k = String(tid) === String(g.awayTeamId) ? g.awayTeam?.key : String(tid) === String(g.homeTeamId) ? g.homeTeam?.key : null, xn = k ? rec.news0.xi[k] : null; if (Array.isArray(xn) && xn.length >= SQUAD_XI) notXI = !xn.some(n => samePl(n, e.nm)); }
           const kTeam = String(tid) === String(g?.awayTeamId) ? skNames(rec).A : String(tid) === String(g?.homeTeamId) ? skNames(rec).H : 'his side';
-          const title = herWords(`${kTeam}'s usual penalty taker in its matches on file: he took ${+e.t} of its ${Math.max(+e.t, +e.of || 0)} and scored ${+e.s}${+e.p > 0 ? `; ${kTeam} ~${+e.p}% to get a penalty tonight` : ''} (PENALTIES & SET-PIECE TAKERS)${notXI ? ' — not in tonight\'s eleven: someone else takes them while he is off' : ''}. Display only.`, sport);
-          pkT = ` <span class="badge2 newsb${notXI ? ' hard' : ''} skpk" title="${esc(title)}">${notXI ? 'usual penalty taker — not in the XI' : 'takes the penalties'}</span>`;
+          const title = herWords(`${kTeam}'s usual penalty taker in its matches on file: he took ${+e.t} of its ${Math.max(+e.t, +e.of || 0)} and scored ${+e.s}${+e.p > 0 ? `; ${kTeam} ~${+e.p}% to get a penalty tonight` : ''} (PENALTIES & SET-PIECE TAKERS)${notXI ? ' — not in tonight\'s eleven: someone else takes them while he is off' : offAt != null ? ` — taken off at ${offAt}': someone else takes them now` : onAt != null ? ` — on off the bench${onAt ? ` at ${onAt}'` : ''}` : ''}. Display only.`, sport);
+          const off = notXI || offAt != null, word = notXI ? 'usual penalty taker — not in the XI' : offAt != null ? `usual penalty taker — off ${offAt}'` : onAt ? `takes the penalties · on ${onAt}'` : 'takes the penalties';
+          pkT = ` <span class="badge2 newsb${off ? ' hard' : ''} skpk" title="${esc(title)}">${esc(word)}</span>`;
         }
       }
+      if (ln && board) return `${pkT}${lnMark(t, rec)}`; // (review of 1.68.0 (f): the Live board shows the late news's own mark, as the Props tab does)
       if (sq === 'out') return ` <span class="badge2 newsb hard sksq" title="${esc(herWords('Not in Real\'s matchday squad — neither the eleven nor the bench Real lists: his props are priced as nothing more to come. Display only.', sport))}">not in the matchday squad</span>`;
       if (sq === 'bench' && !notXI) return `${pkT} <span class="badge2 newsb sksq" title="${esc(herWords('On the bench in Real\'s matchday squad: his props are priced at a substitute\'s share of the rest — the chance he comes on and the minutes a substitute plays (benchShare). Display only.', sport))}">on the bench — a sub's share</span>`;
       return pkT;
@@ -24195,8 +24216,10 @@ Answer with the JSON object described by the response format.`;
       const S = skRec(r)?.sk, cx = String(cur.game?.context ?? '').split(/\n/).find(l => /agg/i.test(l)) || (S?.cup === 'agg' ? S.cx : null);
       if (cx) { const m = /agg\w*\.?\s*:?\s*(\d+)\s*[-–:]\s*(\d+)/i.exec(cx); return ` <span class="badge2 newsb skcup" title="${esc(`Real: ${String(cx).trim()} — a two-legged tie: the aggregate, not this match alone, decides how each side plays`)}">${m ? `second leg · agg ${m[1]}-${m[2]}` : 'second leg — aggregate'}</span>`; }
       if (S?.cup !== 'ko') return '';
-      const st = String(S.st || ''), grp = /group|league (?:phase|stage)|round robin/i.test(st);
-      return ` <span class="badge2 newsb skcup" title="${esc(`Real's stage: ${st || 'a cup stage'} — ${grp ? 'cup football: line-ups rotate' : 'knockout football: line-ups rotate, favourites start slowly, and a tie decided tonight can go to extra time'}`)}">${grp ? `cup · ${esc(st.slice(0, 24))}` : 'knockout'}</span>`;
+      // (review of 1.68.0 (f)) cupOf counts any stage that isn't "regular" — an "Apertura", a "Championship Round", a "Relegation Round" — so
+      // only a stage whose name says knockout is called one; a group stage is "cup · Group Stage"; anything else is Real's own stage name
+      const st = String(S.st || ''), grp = SK_GRP.test(st), ko = !grp && SK_KO.test(st); if (!st && !ko) return '';
+      return ` <span class="badge2 newsb skcup" title="${esc(`Real's stage: ${st || 'a cup stage'}${grp ? ' — cup football: line-ups rotate' : ko ? ' — knockout football: line-ups rotate, favourites start slowly, and a tie decided tonight can go to extra time' : ''}`)}">${grp ? `cup · ${esc(st.slice(0, 24))}` : ko ? 'knockout' : esc(st.slice(0, 28))}</span>`;
     } catch { return ''; }
   }
   /** 📈 soccer: each league's halves watched to their end — the added time Real's clock ran against what the panel said (socadd, saLoad). */
@@ -25853,7 +25876,7 @@ Answer with the JSON object described by the response format.`;
     const pov = x.asRead && !fin ? partOverTxt(t, isProp) : ''; // (1.64.5: a part prop whose part is over)
     // (1.42: the same card as Pre-game's — what it was read at and which reading in the chance's title, an in-game reading's name a badge)
     const src = rec === cur.preds?.pre && !rec.live ? '' : `<span class="badge2" title="${esc(`from the ${from}${also ? ` · also ${also.replace(/<[^>]+>/g, '')}` : ''}`)}">${esc(rec === cur.preds?.pre ? 'first look' : readingName(rec))}</span>`;
-    return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>${qsTagHtml(t.player, rec)}${rstTagHtml(t.player, rec)}${socTagHtml(t, rec)}` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b>${lbComboAlso(x)}</span>`
+    return `<div class="row lbr e-${confClass(pct).slice(2)}" data-fl="${esc(x.fl || x.q)}" data-li="${i}"><div class="pick"><span class="lbl">${carryBadge(t) || ''}${src}${isProp ? `<b>${esc(t.player)}</b>${qsTagHtml(t.player, rec)}${rstTagHtml(t.player, rec)}${socTagHtml(t, rec, true)}` : ''}<span class="dim">${esc(ky(t.market, rec))}${t.promoted ? ' · alt' : ''}</span><b>${line}</b>${lbComboAlso(x)}</span>`
       + `<span class="conf lpct ${confClass(pct)}${x.asRead ? ' asr' : ''}" title="${x.asRead ? `As read ${x.c}% — ${fin ? 'the game is over: the review settles it' : pov ? esc(pov) : 'Real\'s live numbers don\'t price it yet'}` : `Its chance now (read at ${x.c}%) — ${isProp ? 're-priced with each read of Real\'s box' : 're-priced as the game runs'}`}">${pct}%</span>${rec === sgpComboRec(cur.data) ? sgpChip(sgpRefOf(t, rec), st?.done, rec) : ''}${mbChip(sgpRefOf(t, rec), rec, st?.done)}${watchChip(t, isProp, rec, st?.done)}${heatHtml(t, isProp, rec)}</div>`
       + `${x.asRead ? `<div class="lbm dim small">${fin ? 'as read — left to the review' : pov ? `as read — ${esc(pov)}` : 'as read — not priced live yet'}</div>` : ''}${riskUpHtml(t, st, rec)}${trackHtml(t, isProp, rec, st)}${isProp && !st?.done ? bbPitHtml(t, rec) + bbPaHtml(t, rec) : ''}${reason ? `<div class="why"><span class="wl">Why</span> ${t.promoted && isProp && /\d/.test(String(t.line || '')) ? `<span class="dim">(of the reading's own line, ${esc(`${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`)})</span> ` : ''}${reason}</div>` : ''}${riskHtml(t, st, '', riskKey(`lb${x.gen ? 'g' : 'c'}`, rec?.at, t, isProp, names), names, rec)}${tail}</div>`;
   }

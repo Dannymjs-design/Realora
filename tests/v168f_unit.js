@@ -94,6 +94,10 @@ const st5 = (m, g = [0, 0, 0, 0, 0]) => ({ m, s: [0, 0, 0, 0, 0], o: [0, 0, 0, 0
   S.store[k] = JSON.parse(JSON.stringify(rec));
   const r = T(() => { const ok = S.slimOld(k, JSON.parse(JSON.stringify(rec)), now), v = S.store[k]; return { ok, sk: v && 'sk' in v, pred: v?.pred?.summary, slim: !!v?.slim }; });
   check('1g: run()\'s save keeps `sk` on a soccer reading (out.sk, beside hk / bbk); slimOld drops it with the lines 30 days after the review, the picks kept', save && !r.err && r.ok === true && r.sk === false && r.pred === 's' && r.slim, { save, r });
+  // (review of 1.68.0 (f), F2) a reading with `sk` and no lines or combos of its own is slimmed too — slimOld's early gate knows `sk`, as it knows `hk`
+  const k2 = 'pred:soccer:78', rec2 = { ...JSON.parse(JSON.stringify(rec)), gen: undefined }; delete rec2.gen; S.store[k2] = JSON.parse(JSON.stringify(rec2));
+  const r2 = T(() => { const ok = S.slimOld(k2, JSON.parse(JSON.stringify(rec2)), now), v = S.store[k2]; return { ok, sk: v && 'sk' in v, slim: !!v?.slim }; });
+  check('1h: (review F2) a reviewed soccer reading 31 days on with `sk` and no lines or combos: slimmed, `sk` gone', !r2.err && r2.ok === true && r2.sk === false && r2.slim, r2);
 }
 
 // ── 2. before kick-off: who scores first, each side by 15' / 30' / half-time, the quarter-hours, the referee ───────────────────────
@@ -103,13 +107,14 @@ const st5 = (m, g = [0, 0, 0, 0, 0]) => ({ m, s: [0, 0, 0, 0, 0], o: [0, 0, 0, 0
   const g = { id: 5, sport: 'soccer', status: 'scheduled', period: 0, awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'FUL' }, homeTeam: { key: 'TOT' }, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() };
   const mk = (more = {}, pp = [{ period: 'H1', away: 0.6, home: 0.5 }, { period: 'H2', away: 0.8, home: 0.6 }]) => ({ sport: 'soccer', kind: 'pre', at: Date.now() - 60000, names, label: 'FUL @ TOT', pred: { projected_points: { away: 1.4, home: 1.1 }, period_points: pp, team_picks: [], player_props: [] }, ...more });
   const show = rec => { Object.assign(S.cur, { sport: rec.sport || 'soccer', game: { ...g, sport: rec.sport || 'soccer' }, key: `${rec.sport || 'soccer'}:5`, preds: { pre: rec, live: null, half: null, live2: null }, data: rec }); return String(S.winHtml(rec)); };
-  const gt = { n: 24, b: [[1, 1, 2, 2, 2, 3], [1, 2, 2, 2, 3, 3]] };
+  const gt = { n: 12, b: [10, 9, 8, 2, 2, 1] }; // (as run() saves GOALS: WHEN THEY COME's: n its matches, b the goals of each quarter-hour — 32, lopsided early)
   const r = T(() => {
     const full0 = show(mk({ gt, sk: { ref: { nm: 'M. Oliver', n: 3, h: 6, all: 4, N: 12, b: 4, sh: 0.86 } } }));
-    const few = show(mk({ gt: { n: 6, b: gt.b }, sk: { ref: { nm: 'M. Oliver', n: 2, h: 6, all: 4, N: 12, b: 4, sh: null } } }));
+    const few = show(mk({ gt: { n: 6, b: [1, 1, 2, 1, 2, 2] }, sk: { ref: { nm: 'M. Oliver', n: 2, h: 6, all: 4, N: 12, b: 4, sh: null } } }));
     const noH1 = show(mk({}, []));
     const nhl = show({ ...mk({ gt }), sport: 'nhl', pred: { projected_points: { away: 3, home: 3.2 }, period_points: [], team_picks: [], player_props: [] } });
-    return { full: full0, few, noH1, nhl, sh: S.planShares(mk({ gt })) };
+    const many = show(mk({ gt: { n: 8, b: [4, 4, 5, 5, 6, 6] } })); // (30 goals in 8 matches)
+    return { full: full0, few, noH1, nhl, many, sh: S.planShares(mk({ gt })), sh0: S.planShares(mk({})) };
   });
   const t = strip(r.full);
   // the reading's halves: FUL 0.6 / 0.8, TOT 0.5 / 0.6 — the first goal by the halves at their own rates
@@ -124,12 +129,17 @@ const st5 = (m, g = [0, 0, 0, 0, 0]) => ({ m, s: [0, 0, 0, 0, 0], o: [0, 0, 0, 0
   // the quarter-hours: each half's goals spread by these sides' goal minutes (planShares)
   const q = [...String(r.full).matchAll(/<div class="rpo skq"><span>([^<]*)<\/span>[\s\S]*?<span class="small">([\d.]+)<\/span>/g)].map(m => [m[1], +m[2]]);
   const sh = r.sh || [], s1 = sh[0] + sh[1] + sh[2], s2 = sh[3] + sh[4] + sh[5], want = sh.map((s, k) => (k < 3 ? (1.1 * s) / s1 : (1.4 * s) / s2));
-  check('2c: "When the goals come": six quarter-hours (1–15\' … 76–90\'+), the 1st half\'s three adding to its 1.1 goals and the 2nd\'s to 1.4, each by these sides\' 24 goals\' minutes',
-    !r.err && q.length === 6 && q[0][0] === "1–15'" && q[5][0] === "76–90'+" && q.every(([, v], k) => Math.abs(v - want[k]) < 0.006) && Math.abs(q[0][1] + q[1][1] + q[2][1] - 1.1) < 0.02 && Math.abs(q[3][1] + q[4][1] + q[5][1] - 1.4) < 0.02 && /these sides' last 24 goals' minutes/.test(t), r.err || q);
+  check('2c: "When the goals come": six quarter-hours (1–15\' … 76–90\'+), the 1st half\'s three adding to its 1.1 goals and the 2nd\'s to 1.4, each by these sides\' last 12 matches (32 goals)',
+    !r.err && q.length === 6 && q[0][0] === "1–15'" && q[5][0] === "76–90'+" && q.every(([, v], k) => Math.abs(v - want[k]) < 0.006) && Math.abs(q[0][1] + q[1][1] + q[2][1] - 1.1) < 0.02 && Math.abs(q[3][1] + q[4][1] + q[5][1] - 1.4) < 0.02 && /these sides' last 12 matches \(32 goals\)/.test(t), r.err || [q, t.slice(0, 400)]);
+  // (review of 1.68.0 (f), F1c) the sides' own minutes are read: lopsided early, the strip is not the usual curve's
+  const sh0 = r.sh0 || [], s01 = sh0[0] + sh0[1] + sh0[2], w0 = sh0.map((s, k) => (k < 3 ? (1.1 * s) / s01 : (1.4 * (s)) / (sh0[3] + sh0[4] + sh0[5])));
+  check('2c2: (guard — review F1c, the fixture) the sides\' own minutes move it — the 1st quarter-hour above, the 3rd below what the usual curve alone gives', !r.err && q.length === 6 && q[0][1] > w0[0] + 0.02 && q[2][1] < w0[2] + 0.01 && JSON.stringify(sh) !== JSON.stringify(sh0), r.err || { q, w0 });
+  const tm = strip(r.many);
+  check('2c3: (review F1) the gate counts goals, not matches — 30 goals in 8 matches: drawn, "these sides\' last 8 matches (30 goals)"', !r.err && /When the goals come/.test(tm) && /these sides' last 8 matches \(30 goals\)/.test(tm), r.err || tm.slice(0, 400));
   check('2d: the referee\'s line with 3+ of his matches — "Referee M. Oliver: 6.0 cards a match in 3 of these sides\' last 12 … his shift +0.9 on the two sides\' own 4.0 …: ~4.9 cards"',
     !r.err && /Referee M\. Oliver ?: 6\.0 cards a match in 3 of these sides' last 12 matches on file \(4\.0 in all of them\) → his shift \+0\.9 on the two sides' own 4\.0, pulled toward 0 by 4 matches: ~4\.9 cards/.test(t), r.err || t.slice(-300));
   const tf = strip(r.few);
-  check('2e: (guard) fewer than 10 goals\' minutes: no quarter-hours; 2 of the referee\'s matches: no referee line — who scores first still there', !r.err && /First goal ·/.test(tf) && !/When the goals come/.test(tf) && !/Referee/.test(tf), r.err || tf);
+  check('2e: (guard) fewer than 10 goals (9 in 6 matches): no quarter-hours; 2 of the referee\'s matches: no referee line — who scores first still there', !r.err && /First goal ·/.test(tf) && !/When the goals come/.test(tf) && !/Referee/.test(tf), r.err || tf);
   check('2f: a reading with no 1st half: 45% of each side\'s goals, said', !r.err && /\(FUL 0\.6, TOT 0\.5 — 45% of each side's goals, the reading gives no 1st half\)/.test(strip(r.noH1)), r.err || strip(r.noH1).slice(0, 300));
   check('2g: (guard) the NHL\'s box is the one it had — no "Who scores first"', !r.err && /When the first goal comes/.test(strip(r.nhl)) && !/Who scores first/.test(strip(r.nhl)), r.err || strip(r.nhl));
 }
@@ -227,7 +237,13 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
     const ten = W(62, 1, 1, box(m, { xG: '0.70', red: 1 }, { xG: '0.60', red: 0 }));
     const tenM = W(62, 1, 1, box(m, { xG: '0.70', red: 1 }, { xG: '0.60', red: 0 }), { ...rec, sk: null });
     const tile = (() => { on(62, 1, 2, box(m, { xG: '1.90', red: 1 }, { xG: '0.40', red: 0 })); return strip(tiles(String(X.predHtml())).Winner); })();
-    return { huge, big, own, thin, early, late, level, ten, tenM, tile };
+    // (review of 1.68.0 (f)) the league's multipliers kept, no side with 30'+ in that state: the goals model's own RED_CARD, the league's said as the league's
+    const lgOnly = W(62, 1, 1, box(m, { xG: '0.70', red: 1 }, { xG: '0.60', red: 0 }), { ...rec, sk: { md: { lg: [0.55, 1.45, 120] } } });
+    // …a reading made after the red has it in its own numbers (liveBase takes only the reds since the reading)
+    const after = (() => { const ra = { ...rec, sk: { md: { lg: [0.55, 1.45, 120] } }, reds: [1, 0] }; X.cur.preds = { ...X.cur.preds, live: ra }; try { return W(62, 1, 1, box(m, { xG: '0.70', red: 1 }, { xG: '0.60', red: 0 }), ra); } finally { X.cur.preds = { ...X.cur.preds, live: rec }; } })();
+    const two = W(62, 1, 1, box(m, { xG: '0.70', red: 2 }, { xG: '0.60', red: 0 }), { ...rec, sk: null });
+    const both = W(62, 1, 1, box(m, { xG: '0.70', red: 2 }, { xG: '0.60', red: 1 }), { ...rec, sk: null });
+    return { huge, big, own, thin, early, late, level, ten, tenM, tile, lgOnly, after, two, both };
   });
   check('6a: the Winner tile, FUL 1-2 down at 62\' with 4.7× TOT\'s xG — "sides behind with 3×+ the leader\'s xG at 30\'–75\' scored again in 58% and took a point or more in 50% (12 matches on file, every league) · behind with less xG than the leader: 25%"',
     !r.err && r.huge === "FUL behind with 4.7× TOT's xG (1.90 to 0.40) — sides behind with 3×+ the leader's xG at 30'–75' scored again in 58% and took a point or more in 50% (12 matches on file, every league) · behind with less xG than the leader: 25%", r.err || r.huge);
@@ -239,6 +255,11 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
   check(`6e: ten men — "Ten men: FUL a man down — FUL a man down in its matches on file (120'): ~${sc.toFixed(1)} scored, ~${cc.toFixed(1)} conceded per 90 (each pulled toward its 11 v 11 rate × 0.70 / 1.30, the league's on file, one match's weight)"`,
     !r.err && r.ten === `Ten men: FUL a man down — FUL a man down in its matches on file (120'): ~${sc.toFixed(1)} scored, ~${cc.toFixed(1)} conceded per 90 (each pulled toward its 11 v 11 rate × 0.70 / 1.30, the league's on file, one match's weight)`, r.err || r.ten);
   check('6f: …with nothing kept: the goals model\'s own — "the goals model takes 0.68× FUL\'s goals and 1.22× TOT\'s from here"', !r.err && r.tenM === "Ten men: FUL a man down — the goals model takes 0.68× FUL's goals and 1.22× TOT's from here", r.err || r.tenM);
+  check('6f2: (review F3) the league\'s multipliers kept and no side\'s own: the goals model\'s RED_CARD (0.68 / 1.22), the league\'s as "the league\'s on file"',
+    !r.err && r.lgOnly === "Ten men: FUL a man down — the goals model takes 0.68× FUL's goals and 1.22× TOT's from here · the league's on file: a man down 0.55×, a man up 1.45× the 11 v 11 goals (120 matches)", r.err || r.lgOnly);
+  check('6f3: (review F3) a reading made after the red: nothing of the goals model taking more — "read after the red: the reading\'s own numbers have it"', !r.err && /^Ten men: FUL a man down — read after the red: the reading's own numbers have it/.test(r.after || '') && !/goals model takes/.test(r.after), r.err || r.after);
+  check('6f4: (review) two reds — "Nine men: FUL 2 men down" at 0.68² / 1.22²; FUL 2, TOT 1 — "Nine men: FUL 9 v TOT\'s 10"',
+    !r.err && r.two === "Nine men: FUL 2 men down — the goals model takes 0.46× FUL's goals and 1.49× TOT's from here" && r.both === "Nine men: FUL 9 v TOT's 10 — the goals model takes 0.56× FUL's goals and 1.01× TOT's from here", r.err || [r.two, r.both]);
   check('6g: both drawn on the Winner tile in play', !r.err && /FUL behind with 4\.7× TOT's xG/.test(r.tile) && /Ten men: FUL a man down/.test(r.tile), r.err || r.tile);
 }
 
@@ -258,23 +279,38 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
     const taker = tag(prop('Raul Jimenez', 'Anytime Goalscorer')), shots = tag(prop('Raul Jimenez', 'Shots on Target')), once = tag(prop('Raul Jimenez', 'Anytime Goalscorer'), { ...rec, sk: { pk: { 1: { ...pk[1], t: 1 } } } });
     X.cur.liveTeamBox = tbOf([P(199, 'Some', 'One'), ...fulXI.slice(1)], [P(101, 'Raul', 'Jimenez')]);
     const off = tag(prop('Raul Jimenez', 'Anytime Goalscorer'));
+    // (review of 1.68.0 (f), F4) Real's lineup is the starting eleven: on off the bench since 60' — his bench entry's subOnMinute, his box minutes
+    X.cur.liveTeamBox = tbOf([P(199, 'Some', 'One'), ...fulXI.slice(1)], [{ ...P(101, 'Raul', 'Jimenez'), subOnMinute: "60'" }]); X.cur.liveBox = [{ teamId: 1, player: P(101, 'Raul', 'Jimenez'), minutes: 15, statValues: sv({ min: 15 }) }];
+    const onSub = tag(prop('Raul Jimenez', 'Anytime Goalscorer'));
+    X.cur.liveTeamBox = tbOf([P(199, 'Some', 'One'), ...fulXI.slice(1)], [P(101, 'Raul', 'Jimenez')]); // (no subOnMinute: his minutes in Real's box alone)
+    const onBox = tag(prop('Raul Jimenez', 'Anytime Goalscorer'));
+    X.cur.liveBox = [];
+    X.cur.liveTeamBox = [{ ...tbOf(fulXI)[0], subMinutes: { 101: { subOffMinute: "75'" } } }, tbOf(fulXI)[1]]; // (one of the eleven, taken off at 75')
+    const offT = tag(prop('Raul Jimenez', 'Anytime Goalscorer'));
     X.cur.liveTeamBox = tbOf(fulXI);
     const bench = tag(prop('Ben Chwell', 'Shots')), out = tag(prop('Zed Nobody', 'Shots')), graded = tag(prop('Zed Nobody', 'Shots'), { ...rec, graded: { at: 1 } });
     const ln = tag(prop('Ben Chwell', 'Shots'), { ...rec, kind: 'pre', live: null, news: { items: [{ name: 'Ben Chwell', kind: 'bench' }] } });
+    const lnBoard = X.socTagHtml(prop('Ben Chwell', 'Shots'), { ...rec, kind: 'pre', live: null, news: { items: [{ name: 'Ben Chwell', kind: 'bench' }] } }, true); // (the Live board's row)
     const nba = tag(prop('Raul Jimenez', 'Anytime Goalscorer'), { ...rec, sport: 'nba' });
     // the Props tab: the taker's badge on his goalscorer card
     const rp = rec.pred.player_props.find(x => x.player === 'Raul Jimenez' && /Goalscorer/.test(x.market)); if (rp) { rp.confidence = 72; rp.projection = 0.62; rp.range_high = 2; } // (shown at the bar)
     const near = h => /Raul Jimenez[\s\S]{0,4000}?takes the penalties/.test(h) || /takes the penalties[\s\S]{0,4000}?Raul Jimenez/.test(h);
     X.view.tab = 'props'; X.view.lmode = null; const board = String(X.predHtml()); // (in play: the Live board — lbRowHtml)
     X.view.lmode = 'slot'; const cards = String(X.predHtml()); X.view.lmode = null; // (the reading's own cards — propRow)
-    return { taker, shots, once, off, bench, out, graded, ln, nba, onBoard: near(board) && /lbr|lbq|class="lb/.test(board), onCard: near(cards) };
+    return { taker, shots, once, off, onSub, onBox, offT, lnBoard, bench, out, graded, ln, nba, onBoard: near(board) && /lbr|lbq|class="lb/.test(board), onCard: near(cards) };
   });
   check('7a: the usual taker\'s goalscorer card — "takes the penalties" (he took 4 of FUL\'s 5, scored 3; FUL ~22% to get one tonight in its title)', !r.err && /<span class="badge2 newsb skpk" title="[^"]*he took 4 of its 5 and scored 3; FUL ~22% to get a penalty tonight[^"]*">takes the penalties<\/span>/.test(r.taker || ''), r.err || r.taker);
   check('7b: (guard) not on his shots card, nor with 1 penalty taken', !r.err && r.shots === '' && r.once === '', r.err || [r.shots, r.once]);
   check('7c: Real\'s eleven without him: "usual penalty taker — not in the XI" (and no bench badge beside it)', !r.err && />usual penalty taker — not in the XI<\/span>$/.test(r.off || '') && /newsb hard skpk/.test(r.off) && !/sub's share/.test(r.off), r.err || r.off);
+  check('7c2: (review F4) the taker on off the bench at 60\' — "takes the penalties · on 60\'", never "not in the XI", no bench badge; on by his box minutes alone — "takes the penalties"',
+    !r.err && /<span class="badge2 newsb skpk" title="[^"]*on off the bench at 60'[^"]*">takes the penalties · on 60'<\/span>$/.test(r.onSub || '') && !/not in the XI|sub's share|hard/.test(r.onSub) && /">takes the penalties<\/span>$/.test(r.onBox || '') && !/not in the XI|hard/.test(r.onBox), r.err || [r.onSub, r.onBox]);
+  check('7c3: (review F4) one of the eleven taken off at 75\' — "usual penalty taker — off 75\'" (someone else takes them now)', !r.err && /newsb hard skpk" title="[^"]*taken off at 75': someone else takes them now[^"]*">usual penalty taker — off 75'<\/span>$/.test(r.offT || ''), r.err || r.offT);
   check('7d: Real\'s matchday squad: on the bench — "on the bench — a sub\'s share"; in neither — "not in the matchday squad"', !r.err && />on the bench — a sub's share<\/span>/.test(r.bench || '') && /newsb hard sksq[^>]*>not in the matchday squad<\/span>/.test(r.out || ''), r.err || [r.bench, r.out]);
   check('7e: (guard) a graded reading, the late news\'s own bench mark on a pre-game reading, another sport: none', !r.err && r.graded === '' && r.ln === '' && r.nba === '', r.err || [r.graded, r.ln, r.nba]);
   check('7f: …drawn on his line on the Live board and on his prop card on the Props tab', !r.err && r.onBoard === true && r.onCard === true, r.err || [r.onBoard, r.onCard]);
+  // (review of 1.68.0 (f)) the Live board draws no lnMark of its own: its row asks socTagHtml for the late news's mark the Props tab's card shows
+  const lbSrc = /\$\{socTagHtml\(t, rec, true\)\}/.test(SRC.slice(SRC.indexOf('function lbRowHtml'), SRC.indexOf('function lbRowHtml') + 20000));
+  check('7g: (review) the late news\'s "not starting" on the Live board too — the same mark lnMark draws on the Props tab\'s card', !r.err && lbSrc && /^ <span class="badge2 newsb hard" title="Late news since this reading[^"]*">late news: not starting<\/span>$/.test(r.lnBoard || ''), r.err || { lbSrc, lnBoard: r.lnBoard });
 }
 
 // ── 8. the game head: a cup stage, a second leg's aggregate ───────────────────────────────────────────────────────────────────────
@@ -283,14 +319,17 @@ const box = (m, a, h) => [{ teamId: 1, statValues: [...m.tb[0].statValues, ...sv
   const r = T(() => {
     const { rec, g } = live(X, 0.35, { sk: { cup: 'ko', st: 'Round of 16' } });
     const ko = strip(X.socCupHtml(rec)), grp = strip(X.socCupHtml({ ...rec, sk: { cup: 'ko', st: 'Group Stage' } }));
+    const stg = n => strip(X.socCupHtml({ ...rec, sk: { cup: 'ko', st: n } })), named = ['Apertura', 'Championship Round', 'Relegation Round', 'Quarter-finals', 'Semi-final', 'Final', 'Play-off Round', 'League Phase'].map(stg);
     X.cur.game = { ...g, context: 'Second leg · Agg: 2-1' }; const agg = strip(X.socCupHtml({ ...rec, sk: null }));
     X.cur.game = { ...g, context: 'Second leg on aggregate' }; const agg2 = strip(X.socCupHtml({ ...rec, sk: null }));
     X.cur.game = g; const kept = strip(X.socCupHtml({ ...rec, sk: { cup: 'agg', cx: 'Agg 0-1' } }));
     const none = X.socCupHtml({ ...rec, sk: null }), nba = X.socCupHtml({ ...rec, sport: 'nba' });
     const head = /<span class="game">FUL @ TOT <span class="badge2 newsb skcup"[^>]*>knockout<\/span>/.test(String(X.predHtml()));
-    return { ko, grp, agg, agg2, kept, none, nba, head };
+    return { ko, grp, agg, agg2, kept, none, nba, head, named };
   });
   check('8a: a knockout from Real\'s stage — "knockout"; a group stage — "cup · Group Stage"', !r.err && r.ko === 'knockout' && r.grp === 'cup · Group Stage', r.err || [r.ko, r.grp]);
+  check('8a2: (review) only a stage named as a knockout is one — "Apertura", "Championship Round", "Relegation Round" are Real\'s own names; quarter-finals, a semi-final, the final, a play-off round: "knockout"; a league phase: "cup · League Phase"',
+    !r.err && JSON.stringify(r.named) === JSON.stringify(['Apertura', 'Championship Round', 'Relegation Round', 'knockout', 'knockout', 'knockout', 'knockout', 'cup · League Phase']), r.err || r.named);
   check('8b: a second leg where Real\'s context gives it — "second leg · agg 2-1"; no score in it: "second leg — aggregate"; the line kept on the reading: "second leg · agg 0-1"', !r.err && r.agg === 'second leg · agg 2-1' && r.agg2 === 'second leg — aggregate' && r.kept === 'second leg · agg 0-1', r.err || [r.agg, r.agg2, r.kept]);
   check('8c: (guard) nothing kept, or another sport: none', !r.err && r.none === '' && r.nba === '', r.err || [r.none, r.nba]);
   check('8d: …on the game head beside the label', !r.err && r.head === true, r.err || r.head);
