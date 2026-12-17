@@ -3,7 +3,8 @@
 // crowds that lopsided did on the sport's polls; each side's form in the free look and on a games-list row; today's other games of the
 // league against their pre-game reading's total. Everything here is made up in Real's shapes.
 //   node tests/v168k_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
-//   "(guard)" fails on 1.67.0; a name the copy lacks makes its checks fail, never the file stop)
+//   "(guard)" fails on 1.67.0 but R1's first, which 1.67.0 had right; every "R" check — the review's findings — fails on the build
+//   before the review's fixes (be692f9); a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -78,14 +79,16 @@ const RP = { at: Date.now() - 3 * H1, l: [SPREAD, TOTAL, WHO] };
         const x = S.rpLive && S.rpLive.get(`ncaaw:${GID}`)?.get('5502');
         T('2. each read again kept in this tab (rpLive): three reads, their votes', () => [!!x && Array.isArray(x.h) && x.h.length === 3 && x.h[2].tn === 700, x && x.h]);
         const t = txt(S.rpNowHtml(TOTAL, 0, r));
-        T('…the crowd\'s path under the poll: "Over 54% → 55% → 58% → 61% since the reading · 3 reads in the last 10 min" (it said 54% → 61%)', () => [/^Real's crowd now: Over 54% → 55% → 58% → 61% since the reading · 3 reads in the last 10 min · 700 votes \(\+148\)$/.test(t), t]);
+        T('…the crowd\'s path under the poll: "Over 54% → 55% → 58% → 61% since the reading · 3 reads over 10 min" (it said 54% → 61%)', () => [/^Real's crowd now: Over 54% → 55% → 58% → 61% since the reading · 3 reads over 10 min · 700 votes \(\+148\)$/.test(t), t]);
         // (the same share twice in a row is one step; RP_HIST reads kept at most)
         for (let i = 0; i < 12; i++) { at = 3; Date.now = () => at0() + (20 + i) * 60000; S.rpLive.get(`ncaaw:${GID}`).get('5502').at = 0; await S.rpPoll(); }
         const x2 = S.rpLive.get(`ncaaw:${GID}`).get('5502'), t2 = txt(S.rpNowHtml(TOTAL, 0, r));
-        T('…reads with no new votes keep the path (only a move is kept, 8 at most) and are counted: "15 reads in the last 26 min"', () => [x2.h.length === 3 && /Over 54% → 55% → 58% → 61% since the reading · 15 reads in the last 26 min/.test(t2), [x2.h.length, t2]]);
+        T('…reads with no new votes keep the path (only a move is kept, 8 at most) and are counted: "15 reads over 26 min"', () => [x2.h.length === 3 && /Over 54% → 55% → 58% → 61% since the reading · 15 reads over 26 min/.test(t2), [x2.h.length, t2]]);
         for (let i = 0; i < 9; i++) { at = 3; votes[3] = [440 + 10 * i, 270]; Date.now = () => at0() + (40 + i) * 60000; S.rpLive.get(`ncaaw:${GID}`).get('5502').at = 0; await S.rpPoll(); }
         const x3 = S.rpLive.get(`ncaaw:${GID}`).get('5502'), t3 = txt(S.rpNowHtml(TOTAL, 0, r));
-        T('…at most 8 moves kept, the path cut to the reading\'s share and the last four: "54% → … → 63% → 64% → 65% → 66%"', () => [x3.h.length === 8 && /^Real's crowd now: Over 54% → … → 63% → 64% → 65% → 66% since the reading · 24 reads in the last 43 min/.test(t3), [x3.h.length, t3]]);
+        T('…at most 8 moves kept, the path cut to the reading\'s share and the last four: "54% → … → 63% → 64% → 65% → 66%"', () => [x3.h.length === 8 && /^Real's crowd now: Over 54% → … → 63% → 64% → 65% → 66% since the reading · 24 reads over 43 min/.test(t3), [x3.h.length, t3]]);
+        Date.now = () => at0() + 120 * 60000; const t4 = txt(S.rpNowHtml(TOTAL, 0, r));
+        T('R6. (review) the reads\' own stretch, from the first to the last — over an hour later still "24 reads over 43 min", never "in the last 1 h 55 min"', () => [/· 24 reads over 43 min ·/.test(t4), t4]);
         T('…(guard) nothing of it stored', () => [!JSON.stringify(S.store || {}).includes('5502'), Object.keys(S.store || {})]);
       } finally { Date.now = at0; }
       // one read again: 1.66's own words, as before
@@ -230,6 +233,58 @@ const RP = { at: Date.now() - 3 * H1, l: [SPREAD, TOTAL, WHO] };
     Object.assign(S3.cur, { game: sg, sport: 'soccer', key: `soccer:${GID}`, data: { ...rec0(), sport: 'soccer' }, preds: {}, phase: 'done' });
     T('…(guard) soccer: a game whose competition the panel doesn\'t hold is left out (Real\'s store has none here)', () => [txt(S3.tcHtml(S3.cur.data)) === '', null]);
     T('…(guard) from this browser alone: no request, no Claude call in it (source)', () => [!/realGet|askClaude|claudeJson|GM_xmlhttpRequest/.test((SRC.match(/const TC_MIN = 2[^]*?\/\*\* The games being read now/) || ['realGet'])[0]), null]);
+  }
+
+  // ── its review ──
+  {
+    // R1. a poll pick the review graded void stays the review's; after a review nothing says "the review will confirm"
+    const S = live(['predHtml']);
+    const picks = [{ poll: 'Will HOM win by 10+?', pick: 'Yes', confidence: 70 }, { poll: 'Who wins the 1st half?', pick: 'HOM', confidence: 75 }, { poll: 'Who wins?', pick: 'HOM', confidence: 90 }];
+    const r = rec0({ pred: { ...rec0().pred, poll_picks: picks }, graded: { at: Date.now() - 60e3, final: { away: 40, home: 80 }, picks: [{ ref: 'Q1', type: 'poll', market: 'Will HOM win by 10+?', pick: 'Yes', result: 'void', actual: "Real's numbers can't settle it" }] } });
+    let t = ''; try { S.mount(); onScreen(S, fin(40, 80), r, { livePeriods: Q40_80 }); S.view.tab = 'polls'; S.view.userTab = true; t = txt(S.predHtml()); } catch (e) { t = `threw ${e.message}`; }
+    T('R1. (review — 1.67.0 had it right) a pick the review graded void: "Not settled — the review couldn\'t tell", never settled by the box over it', () => [/Will HOM win by 10\+\? Yes 70% Not settled — the review couldn't tell/.test(t) && !/Will HOM win by 10\+\? Yes 70% Won/.test(t), (t.match(/Will HOM win by 10.{0,160}/) || [])[0]]);
+    T('…a pick the review left out: "Won (by Real\'s final box)" — no "the review will confirm" once it has been', () => [/Who wins the 1st half\? HOM 75% Won \(by Real's final box\)/.test(t), (t.match(/Who wins the 1st half.{0,120}/) || [])[0]]);
+    T('…nor on what the score alone settles: "Won (by the final score)"', () => [/Who wins\? HOM 90% Won \(by the final score\)/.test(t) && !/the review will confirm/.test(t), (t.match(/Who wins\? HOM 90%.{0,120}/) || [])[0]]);
+  }
+  {
+    // R2. soccer's Today card: the competition kept on the saved reading (cp) and the games index
+    const day = Date.now() - H1;
+    const SX = { v: 1, g: { 'soccer:1': { s: 'soccer', id: '1', l: 'ARS @ CHE', st: day - 3 * H1, f: [2, 1], pp: [1.2, 1.3], sl: { pre: 'p' }, cp: 'Premier League' }, 'soccer:2': { s: 'soccer', id: '2', l: 'LIV @ MCI', st: day - 2 * H1, f: [0, 0], pp: [1.4, 1.5], sl: { pre: 'p' }, cp: 'Premier League' },
+      'soccer:3': { s: 'soccer', id: '3', l: 'BAR @ RMA', st: day - 2 * H1, f: [3, 3], pp: [1.4, 1.5], sl: { pre: 'p' }, cp: 'LaLiga' } } };
+    const S = live(['tcHtml', 'glEntry'], { gamesIdx: SX });
+    const sg = { ...game(1, 10, 0, 0, 0), sport: 'soccer', status: 'scheduled', dateTime: new Date(day).toISOString(), conference: 'Premier League' };
+    Object.assign(S.cur, { game: sg, sport: 'soccer', key: `soccer:${GID}`, data: { ...rec0(), sport: 'soccer', start: sg.dateTime }, preds: {}, phase: 'done' });
+    let t = ''; try { t = txt(S.tcHtml(S.cur.data)); } catch (e) { t = `threw ${e.message}`; }
+    T('R2. (review) soccer: "Today\'s other Premier League games read here: 2 final — …" (LaLiga\'s left out)', () => [/^Today's other Premier League games read here: 2 final — 1 over the pre-game reading's total, 1 under/.test(t) && /ARS 2-1 CHE \(read 2\.5, \+0\.5\) · LIV 0-0 MCI \(read 2\.9, −2\.9\)$/.test(t), t]);
+    T('…the games index keeps a reading\'s competition (glEntry), and a soccer reading is saved with Real\'s own (run())', () => { const e = S.glEntry('soccer', 4, { pre: { at: 1, label: 'FUL @ TOT', cp: 'Premier League', start: sg.dateTime, pred: { projected_points: { away: 1, home: 1 } } } }); return [!!e && e.cp === 'Premier League' && /if \(sport === 'soccer' && typeof game\.conference === 'string' && game\.conference\.trim\(\)\) out\.cp = game\.conference\.trim\(\)\.slice\(0, 40\);/.test(SRC), e && e.cp]; });
+  }
+  {
+    // R3. Real's over / under poll in soccer after extra time: the mark and its words agree, on the 90 minutes
+    const SN = { a: ['FUL', 'Fulham'], h: ['TOT', 'Tottenham'] };
+    const S = live(['rpTotalNowHtml']);
+    const TG = { id: 9, h: 'Over/under', q: 'Total goals 2.5', o: [{ l: 'Over', n: 300 }, { l: 'Under', n: 100 }] };
+    const r = rec0({ sport: 'soccer', label: 'FUL @ TOT', names: SN, pred: { ...rec0().pred, winner: { team: 'TOT', win_probability: 60 }, projected_points: { away: 1.1, home: 1.5 } }, rpolls: { at: Date.now() - 3 * H1, l: [TG] } });
+    const sg = { id: GID, sport: 'soccer', season: 2027, status: 'closed', isClosed: true, dateTime: DT, awayTeamId: 1, homeTeamId: 2, awayTeam: { id: 1, key: 'FUL' }, homeTeam: { id: 2, key: 'TOT' }, period: 4, periodName: 'Final', timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 2, gameEndDateTime: new Date(Date.now() - 600e3).toISOString() };
+    const per = [{ label: '1st', sequence: 1, awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', sequence: 2, awayTeamScore: 0, homeTeamScore: 1 }, { label: 'ET1', sequence: 3, awayTeamScore: 0, homeTeamScore: 1 }, { label: 'ET2', sequence: 4, awayTeamScore: 0, homeTeamScore: 0 }];
+    Object.assign(S.cur, { game: sg, sport: 'soccer', key: `soccer:${GID}`, gameId: GID, data: r, preds: { pre: r, live: null, half: null, live2: null }, phase: 'done', livePeriods: per, liveTeamBox: [], finalBox: `soccer:${GID}`, liveBox: null });
+    let u = '', o = '', n = ''; try { u = txt(S.rpTotalNowHtml(TG, 1, r)); o = txt(S.rpTotalNowHtml(TG, 0, r)); S.cur.livePeriods = []; n = txt(S.rpTotalNowHtml(TG, 1, r)); } catch (e) { u = `threw ${e.message}`; }
+    T('R3. (review) soccer after extra time (1-1 after 90, 1-2 final): "✓ the game went Under (2)", the Over "✗ the game went Under (2)"', () => [u === "Real's poll: Under 2.5 — ✓ the game went Under (2)" && o === "Real's poll: Over 2.5 — ✗ the game went Under (2)", [u, o]]);
+    T('…with no rows for its 90 minutes, no number: "the game went …" (never the final\'s 3)', () => [/^Real's poll: Under 2\.5 — [✓✗] the game went (Over|Under)$/.test(n), n]);
+  }
+  {
+    // R4 / R5. pbParse and rpTotOf: a team's total names its side; a total says what it totals
+    const S = live(['pbParse', 'rpTotOf', 'rcRows', 'rpollsOf']);
+    const c = { nm: NM, sp: 'ncaaw' };
+    T('R4. (review) "Team total points: over or under 110.5?" with no side named is the review\'s — never the game\'s total', () => { const d = S.pbParse('Team total points: over or under 110.5?', 'Under', c); return [d == null, d]; });
+    T('…(guard) "HOM team total points: over or under 75.5?" still a side\'s total', () => { const d = S.pbParse('HOM team total points: over or under 75.5?', 'Over', c); return [d?.kind === 'total' && d.s === 'h', d]; });
+    const opt = (id, label, count, pri, ai) => ({ id, count, label, pollId: 501, priority: pri, additionalInfo: { ...ai } });
+    const poll = { poll: { id: 501, type: 'singleselect', additionalInfo: { type: 'totaloverunder', overUnderAmount: '88.5' }, homeTeamId: H, awayTeamId: A, options: [opt(7, 'Over', 10, 0, { over: true }), opt(8, 'Under', 30, 1, { over: false })] } };
+    const post = { id: 5, content: { nodes: [{ size: 2, type: 'Poll', pollId: 501 }] }, additionalInfo: { pollId: 501 }, header: 'Over/under' };
+    let P = null; try { P = S.rpollsOf({ polls: [poll], posts: { posts: [post] } }).l[0]; } catch { P = null; }
+    T('R5. (review) a total poll whose words don\'t say what it totals ("Total 88.5", "Over/under" — Real\'s kind is a rebounds total too): not priced, not settled, not counted', () => {
+      const a = P ? S.rpTotOf(P, NM, 'ncaaw') : 'no poll', b = S.pbParse('Total 88.5', 'Under', c), rc = S.rcRows('pred:ncaaw:77', { ...rec0({ rpolls: { at: 1, l: [{ ...P, o: [{ l: 'Over', n: 10 }, { l: 'Under', n: 30 }] }] } }), graded: { at: 1, final: { away: 40, home: 40 } } });
+      return [!!P && P.q === 'Total 88.5' && a == null && b == null && Array.isArray(rc) && rc.length === 0, [P && P.q, a, b, rc]]; });
+    T('…(guard) its header may say it: "Total 131.5" under "Total points" is priced', () => { const x = S.rpTotOf({ ...TOTAL, q: 'Total 131.5', h: 'Total points' }, NM, 'ncaaw'); return [!!x && x.v === 131.5, x]; });
   }
 
   // ── the wiring ──
