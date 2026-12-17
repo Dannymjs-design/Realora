@@ -77,7 +77,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let R2 = null; for (let k = 0; k < 30; k++) { await sleep(1000); R2 = await rows(); const m = R2 && /^Overtime ~(\d+)%/.exec(R2.hkot || ''); if ((m && ot0 && +m[1] < +ot0[1]) || (R2 && !R2.hkot)) break; }
   const ot1 = R2 && /^Overtime ~(\d+)%/.exec(R2.hkot || '');
   check('VGK goes up 2-1 (Real\'s store pushes it): the overtime line comes down', !!ot0 && (!R2.hkot || (!!ot1 && +ot1[1] < +ot0[1] - 5)), [R && R.hkot, R2 && R2.hkot]);
-  check('…the after-two line stays as it was (the score after two is Real\'s rows, not the score now)', R2 && R2.hkld === R.hkld, R2 && R2.hkld);
+  check('…the after-two line stays as it was (the score after two is Real\'s rows, not the score now)', !!(R && R.hkld && R2 && R2.hkld === R.hkld), R2 && R2.hkld); // (review of 1.67.0 (f): the line there before and after — on a build without it, undefined === undefined passed)
   check('GET only to Real', [...methods].every(m => m === 'GET') && methods.size > 0, [...methods]);
   check('…and nothing to any other host (no request of the rows\' own)', !other.length && !(await pg.evaluate(() => window.__gm)).some(u => !/api-web\.nhle\.com|site\.api\.espn\.com|cdn\.nba\.com/.test(u)), other.slice(0, 4));
   console.log(`${checks} checks, ${wrong} wrong`);
