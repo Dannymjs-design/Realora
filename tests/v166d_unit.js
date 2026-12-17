@@ -34,7 +34,7 @@ const REC = (o = {}) => ({ sport: 'nba', at: NOW - 7200e3, label: 'LAL @ BOS', n
   pred: { projected_points: { away: 110, home: 114 }, winner: { team: 'BOS', win_probability: 60 }, team_picks: [{ market: 'Total Points', pick: 'Over 220.5', team: 'game', counts: 'score', confidence: 62 }],
     player_props: [{ player: 'Jayson Tatum', market: 'Points', pick: 'over', line: '27.5', projection: 29, range_low: 22, range_high: 36, confidence: 64 }, { player: 'LeBron James', market: 'Points', pick: 'over', line: '25.5', projection: 26, range_low: 19, range_high: 33, confidence: 58 }],
     player_projections: [{ player: 'Jayson Tatum', stats: { pts: 29 } }, { player: 'LeBron James', stats: { pts: 26 } }] }, ...o });
-const c = (t, who, ago, more = {}) => ({ id: `c${who}-${ago}-${t.length}`, plainText: t, createdAt: new Date(NOW - ago * 1000).toISOString(), user: { id: who }, ...more });
+const c = (t, who, ago, more = {}) => ({ id: `c${who}-${ago}-${t.length}`, plainText: t, createdAt: new Date(Date.now() - ago * 1000).toISOString(), user: { id: who }, ...more }); // (dated as it is fed — the windows, CS_WIN and CS_PAIR_MS, run on the script's own clock: a NOW taken once at the top closed them on a slow machine, where each load of the whole script takes a second or more — review of 1.68.0 (a))
 /** this tab has known the game's score for 10 minutes (review of 1.66.0 (d): a team situation is never opened from words said before the
  *  tab knew the score — csMemOf keeps the time it first saw it) */
 const prime = (S, sport, gid) => { try { S.csFeed(sport, gid, []); const M = S.csMem && S.csMem.get(`${sport}:${gid}`); if (M) M.scAt = NOW - 600e3; } catch { /* a build without it */ } };
