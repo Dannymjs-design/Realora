@@ -14990,7 +14990,7 @@ Answer with the JSON object described by the response format.`;
   let slimLeft = SLIM_STEP;
   function slimOld(k, r, now = Date.now()) {
     const G = r && r.graded;
-    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk && !r.pls && !r.sk) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough)
+    if (!G || r.slim || (!r.gen && !r.sgp && !r.hk && !r.sk && !r.pls) || slimLeft <= 0) return false; // (review of 1.67.0 (f): an NHL reading's `hk` alone is reason enough)
     if (setNow('slim') === false) return false;
     if (!G.void && !(G.learn && (G.learned || G.learn.sv))) return false; // (the learner's inputs are with the review — nothing it reads is lost)
     if (!(+G.at > 0) || now - +G.at < SLIM_DAYS * 864e5) return false;
