@@ -29759,7 +29759,7 @@ Answer with the JSON object described by the response format.`;
   /** The path drawn: P [[x, v]…] in time order; o: { refs: [{ v, lab, cls }], per (a period's seconds), fmt } → svg or ''. */
   function ppSvg(P, o = {}) {
     if (!P || P.length < 2) return '';
-    const W = 200, H = 58, L = 3, R = 42, T = 11, B = 11, f = o.fmt || (v => (Math.round(v * 10) / 10).toFixed(1));
+    const W = 200, H = 58, L = 3, R = 52, T = 11, B = 11, f = o.fmt || (v => (Math.round(v * 10) / 10).toFixed(1));
     const xs = P.map(p => +p[0]), vs = P.map(p => +p[1]), x0 = xs[0], x1 = xs[xs.length - 1];
     const il = Math.min(...vs), ih = Math.max(...vs), sp0 = Math.max(1, ih - il);
     const refs = (o.refs || []).filter(r => Number.isFinite(+r.v) && +r.v >= il - Math.max(4, 1.5 * sp0) && +r.v <= ih + Math.max(4, 1.5 * sp0));
