@@ -112,13 +112,13 @@ part('[1] the game\'s whole total on the Total tile, always', () => {
 part('[3] the games list: what its test found', () => {
   const now = Date.now(), H = 3600e3, g = (sport, id, st) => ({ key: `${sport}:${id}`, sport, id, label: `${sport} ${id}`, start: now + st });
   const mkL = (auto, more = {}) => L(['multiNext', 'multiGames', 'multiAll', 'cur', 'view'], { settings: { minConf: 60, apiKey: 'sk-ant-x', dailyBudget: 50, auto }, ...more,
-    multi: { v: 1, sets: [{ id: 'm1', made: now, games: [g('nba', 1, 2 * H), g('nba', 2, 3 * H)] }, { id: 'old', made: now - 9 * 864e5, games: [g('nhl', 5, -4 * 864e5)] }] }, 'pred:nba:2': { pred: { team_picks: [] }, at: now, kind: 'pre' } });
+    multi: { v: 1, sets: [{ id: 'm1', made: now, games: [g('nba', 1, 2 * H), g('nba', 2, 3 * H)] }, { id: 'old', made: now - 20 * 864e5, games: [g('nhl', 5, -15 * 864e5)] }] }, 'pred:nba:2': { pred: { team_picks: [] }, at: now, kind: 'pre' } });
   const X = mkL(false); Object.assign(X.cur, { key: 'nba:1', offPage: false, phase: 'ready', data: null }); Object.assign(X.view, { multi: null, pick: null, open: false });
   const nx = X.multiNext();
   check('[3] on a listed game\'s own page with automatic readings off (nothing read for it): the list reads it — it used to wait until the game had started', !!nx && `${nx.sport}:${nx.id}` === 'nba:1', nx);
   const Y = mkL(true); Object.assign(Y.cur, { key: 'nba:1', offPage: false, phase: 'ready', data: null }); Object.assign(Y.view, { multi: null, pick: null, open: true });
   check('[3] …with automatic readings on, the game on screen is still the panel\'s to read (never paid twice)', !Y.multiNext(), Y.multiNext());
-  check('[3] a list whose games started more than 3 days ago is gone when read, not only when another is written', X.multiAll().map(s => s.id).join() === 'm1', X.multiAll().map(s => s.id));
+  check('[3] a list whose games started more than 14 days ago (1.67.0 (a): 3 before) is gone when read, not only when another is written', X.multiAll().map(s => s.id).join() === 'm1', X.multiAll().map(s => s.id));
   try {
     const NM = ['sgpPlayerOf','sgpBuild','sgpRow','sgpLeg','sgpSim','sgpCombo','sgpLines','tagBets','genLines','genPred','supportOf','trackPick','cur','fracLeftRaw','goalCurve','betRelation','againstRel','multiBuild','multiLegs','multiSim','settleOf','sorted','lineBar','totRow','settings','betOf','multiBuilt'];
     const Z = L(NM, { settings: { minConf: 60, learn: true, totalsHigh: true } }), fx = require('./_sgp_fx')(Z, 60), deep = x => JSON.parse(JSON.stringify(x));

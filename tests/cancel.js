@@ -53,7 +53,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await p.evaluateOnNewDocument(script);
   const look = () => p.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...r.children].filter(c => c.tagName !== 'STYLE').map(c => c.textContent).join(' ').replace(/\s+/g, ' ') : ''; });
   const q = sel => p.evaluate(s => { const r = document.getElementById('real-predictor')?.shadowRoot; const el = r && r.querySelector(s); return el ? el.outerHTML : null; }, sel);
-  const click = async sel => { const h = (await p.evaluateHandle(s => document.getElementById('real-predictor')?.shadowRoot?.querySelector(s) || null, sel)).asElement(); if (!h) return false; await h.click(); return true; };
+  const click = sel => p.evaluate(s => { const el = document.getElementById('real-predictor')?.shadowRoot?.querySelector(s); if (!el) return false; el.click(); return true; }, sel); // (1.67.0: clicked in the page — the panel redraws under a puppeteer handle: "Node is detached from document" on GitHub's runner)
   const saved = () => p.evaluate(() => Object.keys(window.__store).filter(k => /^pred:nba:77/.test(k)));
   const spent = () => p.evaluate(() => Object.values(window.__store.spend || {}).reduce((a, x) => a + x, 0));
   const until = async (f, ms = 60000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f()) return true; await sleep(150); } return false; };

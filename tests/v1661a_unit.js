@@ -138,6 +138,6 @@ T('display only: Real\'s answer untouched, nothing stored, no word of odds', () 
   const t = put('nba:778', 'nba', g, rows, box3);
   return [!!t && JSON.stringify([g, rows, box3]) === j && JSON.stringify(Object.keys(store).sort()) === keys && !/odds|chance|price|value|\bbet\b|edge|payout|favou?rite/i.test(t), t];
 });
-T('the LIVE line draws it, after the period and before the chat\'s and the power play\'s rows', () => [/\$\{brkHeadHtml\(g0, sp0, awayName, homeName\)[^}]*\}\$\{csLiveHtml\(/.test(SRC), '']);
+T('the LIVE line draws it, after the period and before the chat\'s and the power play\'s rows', () => [/\$\{brkHeadHtml\(g0, sp0, awayName, homeName\)[^}]*\}(?:\$\{(?:lgsHtml|fdLiveHtml)\([^}]*\})*\$\{csLiveHtml\(/.test(SRC) /* (1.67.0: basketball's late game — lgsHtml — and football's ball — fdLiveHtml — between them) */, '']);
 
 done();
