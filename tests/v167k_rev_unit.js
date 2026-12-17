@@ -4,7 +4,7 @@
 // Live board's "waiting for the drop" counts the strip's lines; k5 a game's windows record counts every window settled, at the chance
 // shown; k6 "why the props missed" leaves a carried prop out and says how many were at your bar; k7 a mark with no chance of its own keeps
 // "in-game" and its moment; k8 the Projections tab's movers leave out a player Real lists as not playing. (k9 — v167k_unit's own checks
-// 1 and 8 — is shown against two altered copies: the strip's path call taken out, pmvRows made to throw; see docs/notes-167/k.md.)
+// 1 and 8 — is shown against two altered copies: the strip's path call taken out, pmvRows made to throw; see docs/HISTORY.md, 1.67.0 (k).)
 //   node tests/v167k_rev_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — e.g. the build before the
 //   fixes; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';

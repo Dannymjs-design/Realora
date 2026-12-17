@@ -1,6 +1,6 @@
 // 1.67.0 (a) — the review's findings, a check each (each fails on the build before the fixes:
 //   git show claude/funny-ritchie-lbf57v:real-predictor.user.js > /tmp/pre_a.js
-//   git show claude/funny-ritchie-lbf57v:docs/notes-167/a.md > /tmp/pre_a_notes.md
+//   git show claude/funny-ritchie-lbf57v:docs/HISTORY.md > /tmp/pre_a_notes.md
 //   RP_FILE=/tmp/pre_a.js RP_NOTES=/tmp/pre_a_notes.md node tests/v167a_rev_unit.js
 // ). In order: a1 the list's games side by side read a path they share once (the league's power ratings, its standings, the day's games);
 // a2 a sign to slow down every 30 s steps the pace to 1 at a time; a7 the pace looked at before the progress line says it, and stepped back
@@ -15,7 +15,7 @@ process.env.TZ = 'America/New_York';
 const fs = require('fs'), path = require('path');
 const { load, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || undefined;
-const NOTES = process.env.RP_NOTES || path.join(__dirname, '..', 'docs', 'notes-167', 'a.md');
+const NOTES = process.env.RP_NOTES || path.join(__dirname, '..', 'docs', 'HISTORY.md'); // (the group's notes were folded into HISTORY.md's 1.67.0 (a) block)
 const realNow = Date.now; let skew = 0; Date.now = () => realNow() + skew;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const quickWait = () => /\b(throttle|sleepFor)\b/.test(new Error().stack || '');
@@ -196,7 +196,7 @@ const sharedOf = L => L.filter(p => !(p.match(/\d+/g) || []).some(n => ownNums.h
   {
     const R = await tab(), S = R.S;
     let notes = ''; try { notes = fs.readFileSync(NOTES, 'utf8'); } catch { notes = ''; }
-    const line = (notes.split('\n').find(l => /bgListGathering\(\)/.test(l)) || '');
+    const line = (notes.split('\n').find(l => /`bgListGathering(?:\(\))?`/.test(l)) || '');
     S.multiPut({ id: 'n3', made: Date.now(), games: [501, 502, 503].map(id => g(id)) });
     let txt = ''; try { S.mpState.lv = 0; const games = S.multiGames(S.multiGet('n3')).map((x, i) => (i < 2 ? { ...x, state: 'reading…', step: 'Claude is reading the game (no odds)' } : x)); txt = S.multiProgress(S.multiGet('n3'), games).txt; } catch { txt = ''; }
     check('a10 the notes: the checks that wait while a list gathers are named as the script has them (bglTick, not raTick); the progress line\'s example is what multiProgress says', /`bglTick`/.test(line) && !/raTick/.test(line) && !!txt && notes.includes(`"${txt}"`), { line: line.slice(0, 220), txt });
