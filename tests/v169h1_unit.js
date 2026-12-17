@@ -117,8 +117,11 @@ const ST = { settings: { minConf: 60, learn: true, totalsHigh: true } };
   const g = game({ period: 4, periodName: '4', timeRemainingMinutes: 2, timeRemainingSeconds: 0, awayTeamScore: 51, homeTeamScore: 65 });
   const live = rec({ at: now - 20 * 60000, kind: 'live', frac: 0.5, fracRaw: 0.5, live: { away: 25, home: 43, period: '2', pnum: 2, clock: '0:00' }, pred: pred({ winner: { team: 'WIS', win_probability: 97, projected_score: 'DSU 59 - WIS 70' } }) });
   onScreen(S, live, g, { pre: rec(), live, half: null, live2: null });
-  const h = txt(S.headHtml());
-  T('5. basketball\'s head says when its projected score was read once the score has moved: "read at 25-43: DSU 59 - WIS 70" (it said "DSU 59 - WIS 70", read as a live score)', () => [/read at 25-43: DSU 59 - WIS 70/.test(h), h.slice(0, 200)]);
+  const raw = String(S.headHtml()), h = txt(raw), hov = (/<b title="([^"]*)"/.exec(raw) || [])[1] || '';
+  // (1.69.0 (k2), item 3 — the user, Dec 17 2026: "Yes go with the recommendation": in play the head leads with the Winner tile's chance now,
+  //  then the reading's call "read at 29-67: WIS 97%"; the projected score went to the head's hover, said with when it was read. h1's rule —
+  //  "read at X-Y:" in basketball once the score has moved — is still what this checks; only the words after it are what the user changed.)
+  T('5. basketball\'s head says when its reading was made once the score has moved: "read at 25-43: WIS 97%", the projected score "DSU 59 - WIS 70" with it in the hover (it said "DSU 59 - WIS 70", read as a live score)', () => [/read at 25-43: WIS 97%/.test(h) && !/DSU 59 - WIS 70/.test(h) && /read at 25-43\): WIS 97% · projected DSU 59 - WIS 70/.test(hov), { head: h.slice(0, 200), hover: hov }]);
 }
 
 // ════ 6. at End 4th the tabs count what the Live list draws ════
