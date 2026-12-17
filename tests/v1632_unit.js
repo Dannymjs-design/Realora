@@ -209,8 +209,9 @@ const T = 60;
       steps = []; mode = 'ok'; const r2 = await ask();
       check('§8 …Read the rest asks Claude only for the picks', steps.join() === 'picks' && r2 && r2.pred && r2.pred.winner && r2.pred.winner.team === 'Cavaliers', steps);
       check('§8 …and it is let go once the reading is saved (run()\'s and the background\'s save — review 3)', /meRun\.saved = true;\n\s*if \(kind === 'pre' && !\(out\.pred && out\.pred\.picksError\)\) r1Drop/.test(SRC));
-      st[C.R1_KEY] = {}; steps = []; mode = 'ok'; await C.askClaude('BRIEFING', 'LINES', 'LOGS', 'BOS 50-48 2nd', 'nba', () => {}, [], null, [], null, { r1key: null, where: () => 'x' });
-      check('§8 never for an in-game reading (no key passed: nothing kept)', !Object.keys(st[C.R1_KEY] || {}).length);
+      const r1n = () => Object.keys(st).filter(k => /^r1:/.test(k)).length; // (1.68.0 (d) review: each kept first step its own key, r1:{key})
+      st[C.R1_KEY] = {}; const r1n0 = r1n(); steps = []; mode = 'ok'; await C.askClaude('BRIEFING', 'LINES', 'LOGS', 'BOS 50-48 2nd', 'nba', () => {}, [], null, [], null, { r1key: null, where: () => 'x' });
+      check('§8 never for an in-game reading (no key passed: nothing kept)', !Object.keys(st[C.R1_KEY] || {}).length && r1n() <= r1n0);
       check('§8 a standard reading never stands in for a deep one; another model none', (() => { st[C.R1_KEY] = { k: { at: Date.now(), j: JSON.stringify(reading), deep: false, m: 'claude-sonnet-5-5' } }; const a = !C.r1Kept('k', true) && !!C.r1Kept('k', false); st[C.R1_KEY].k.m = 'claude-opus-5-5'; return a && !C.r1Kept('k', false); })());
       check('§8 readingSteps hands it the game\'s key for a pre-game reading only', /r1key: kind === 'pre' && !liveNow && myKey && !opts\.news \? `\$\{myKey\}\|pre` : null/.test(SRC));
     }
