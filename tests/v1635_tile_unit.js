@@ -95,7 +95,9 @@ part('NBA, SAS 78-84 BOS with 6:12 left in the 3rd: the total by the point, the 
   const stingier = ss ? own(X, rec, 'Spread', `BOS ${v - 1 > 0 ? '+' : '-'}${Math.abs(v - 1)}`, 'BOS') : null;
   check('…the first line at your bar (60%) marked "← the first line at your 60% bar now": a point stingier is under it', !!ss && ss.pct >= 60 && /← the first line at your 60% bar now/.test(ss.note) && stingier != null && stingier < 60 && ss.pct === own(X, rec, 'Spread', `BOS ${v > 0 ? '+' : '-'}${Math.abs(v)}`, 'BOS'), [ss, stingier]);
   check('the tiles in play carry the class "lad" (two side by side under the Winner tile — the stylesheet)', /<div class="tile lad">/.test(To) && /<div class="tile lad">/.test(Sp) && /\.headline:has\(>\.lad\)/.test(SRC), [To.slice(0, 40), Sp.slice(0, 40)]);
-  check('the head\'s time left ticks as the cards\' clock, in whole seconds (tickLive: data-cw)', /class="lt"[^>]*data-t="1"[^>]*data-cw="1"/.test(To) && /d\.cw \? clockWhole\(x\.left\)/.test(SRC), To.slice(0, 400));
+  // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — two forms were the defect; tickLive
+  //  now writes every clock as clockTxt, Real's form — whole seconds, tenths in the last minute — so the tile's head and the cards agree)
+  check('the head\'s time left ticks as the cards\' clock, in whole seconds (tickLive: data-cw, every clock in Real\'s form — clockTxt)', /class="lt"[^>]*data-t="1"[^>]*data-cw="1"/.test(To) && /class="lc[^"]*">\d+:\d\d<\/span> left/.test(To) && /if \(kid\.lc\) \{ const t = clockTxt\(x\.left\);/.test(SRC), To.slice(0, 400));
 });
 part('LIVE_P_MAX: an open line is never 100%', () => {
   const X = mk(); if (!X) { check('the script loads', false); return; }

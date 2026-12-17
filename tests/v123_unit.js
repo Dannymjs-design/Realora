@@ -26,11 +26,12 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
   const stP = S.trackPick(sia, true, rec, S.cur.game, S.cur.liveBox), n = stP && stP.nums;
   check('the tracker hands back its numbers: what the pick has, what\'s expected to come, the seconds left', !!n && n.kind === 'count' && n.have === 14 && n.more > 0 && n.secs === (9 * 60 + 42) + 24 * 60 && n.haveTxt === 'has 14' && n.needTxt === 'needs 9 more', n && { have: n.have, more: +n.more.toFixed(2), secs: n.secs, haveTxt: n.haveTxt, needTxt: n.needTxt });
   const hP = n135(String(S.trackHtml(sia, true, rec))), tP = txtOf(hP.replace(/ <span class="dim pfm">\([^<]*\)<\/span>/g, '')); // 1.65.0: the chip of his minutes and fouls (v165a_unit) left out
-  check('a prop\'s live line: what he has, what he needs, the time left and where he\'s projected to end — then where he is likely to end (1.29) — no %', /^Live: has 14, needs 9 more · 33:42\.0 left · on track for \d+\.\d · likely \d+–\d+$/.test(tP) && !/%/.test(hP), tP);
-  check('…the clock and projection are live parts of the line (data for the ticker: seconds, have, expected more)', /<span class="lt" data-s="2022" data-h="14" data-m="[\d.]+" data-k="count" data-w="" data-t="1"><span class="lc">33:42\.0<\/span> left · on track for <b class="lp">\d+\.\d<\/b><\/span>/.test(hP), (hP.match(/<span class="lt".{0,160}/) || [''])[0]);
+  // (1.69.0 h1, DSU @ WIS: the cards' clock in Real's form — "33:42 left", never "33:42.0")
+  check('a prop\'s live line: what he has, what he needs, the time left and where he\'s projected to end — then where he is likely to end (1.29) — no %', /^Live: has 14, needs 9 more · 33:42 left · on track for \d+\.\d · likely \d+–\d+$/.test(tP) && !/%/.test(hP), tP);
+  check('…the clock and projection are live parts of the line (data for the ticker: seconds, have, expected more)', /<span class="lt" data-s="2022" data-h="14" data-m="[\d.]+" data-k="count" data-w="" data-t="1"><span class="lc">33:42<\/span> left · on track for <b class="lp">\d+\.\d<\/b><\/span>/.test(hP), (hP.match(/<span class="lt".{0,160}/) || [''])[0]);
   const tT = txtOf(S.trackHtml(tot, false, rec)), tS = txtOf(S.trackHtml(spr, false, rec));
-  check('a total: the points so far, what it needs, the time left, the projected total (and where it is likely to end)', /^Live: 61 so far, needs 160 more · 33:42\.0 left · on track for 2\d\d\.\d · likely 2\d\d–2\d\d$/.test(tT), tT);
-  check('a spread: the picked side\'s margin, what it must do, the time left, its projected margin (and where it is likely to end, by that side)', /^Live: CLE up 5, must win by 8\+ · 33:42\.0 left · on track for CLE \+\d+\.\d · likely CLE [+−]\d+ to \+\d+$/.test(tS), tS);
+  check('a total: the points so far, what it needs, the time left, the projected total (and where it is likely to end)', /^Live: 61 so far, needs 160 more · 33:42 left · on track for 2\d\d\.\d · likely 2\d\d–2\d\d$/.test(tT), tT);
+  check('a spread: the picked side\'s margin, what it must do, the time left, its projected margin (and where it is likely to end, by that side)', /^Live: CLE up 5, must win by 8\+ · 33:42 left · on track for CLE \+\d+\.\d · likely CLE [+−]\d+ to \+\d+$/.test(tS), tS);
   { // a player who can't add more says so on his line (fouled out / subbed off / hurt), and his numbers stop
     const keepBox = S.cur.liveBox; S.cur.liveBox = [pl(1, 'Pascal', 'Siakam', { min: 20, pts: 14, reb: 3, pf: 6 }), pl(2, 'Jarrett', 'Allen', { min: 18, pts: 10, reb: 7 })];
     const hf = String(S.trackHtml(sia, true, rec)); S.cur.liveBox = keepBox;
@@ -42,7 +43,9 @@ const txtOf = h => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(
   const t0 = S.tickAt(2022, 14, 10, 0), t1 = S.tickAt(2022, 14, 10, 40), t2 = S.tickAt(2022, 14, 10, 5000);
   check('the clock comes down by the game seconds Real\'s clock ran, and the projection slides with it (40 s off: the expected 10 more shrinks to match)', t0.left === 2022 && t0.proj === 24 && t1.left === 1982 && Math.abs(t1.proj - (14 + 10 * 1982 / 2022)) < 1e-9, { t0, t1 });
   check('…never below zero', t2.left === 0 && t2.proj === 14, t2);
-  check('…the clock reads minutes, seconds and tenths', S.clockTxt(2022) === '33:42.0' && S.clockTxt(65.37) === '1:05.3' && S.clockTxt(4.99) === '0:04.9' && S.clockTxt(-3) === '0:00.0', [S.clockTxt(2022), S.clockTxt(65.37), S.clockTxt(4.99)]);
+  // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old expectation, tenths on
+  //  every card clock, was the defect; every clock is now Real's form, as the LIVE line's headClock)
+  check('…the clock reads as Real shows it: minutes and seconds, tenths in the last minute', S.clockTxt(2022) === '33:42' && S.clockTxt(65.37) === '1:05' && S.clockTxt(4.99) === '0:04.9' && S.clockTxt(-3) === '0:00.0', [S.clockTxt(2022), S.clockTxt(65.37), S.clockTxt(4.99)]);
   check('…and the LIVE line\'s clock as Real shows it ("5:40", tenths in the last minute)', S.headClock(340.2) === '5:40' && S.headClock(9.37) === '0:09.3', [S.headClock(340.2), S.headClock(9.37)]);
   // Real's clock, as its own model has it: running only when two sightings show it moving as fast as the time between them
   { const keep = { game: S.cur.game, gameAt: S.cur.gameAt }, T = Date.now();

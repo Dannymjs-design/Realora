@@ -16,8 +16,10 @@ const live = (x = {}) => ({ id: 1, sport: 'ncaam', status: 'inprogress', period:
 check('NCAAW 6: a line the tracker can\'t price says "as read — left to the review" once the game is over, never "not priced live yet"',
   /\$\{fin \? 'as read — left to the review' : (?:pov \? `as read — \$\{esc\(pov\)\}` : )?'as read — not priced live yet'\}/.test(SRC) && /const fin = !!cur\.game && playedOut\(cur\.game\); \/\/ \(1\.63\.4/.test(SRC));
 // 7) the tab counts at the final left out the settled rows the board draws ("Props (0)" beside 62 won lines)
+// (1.69.0 h1, the watch of EIU @ DEP: at "End 4th" the Live list drew its Final lines while the tabs said (0) — the count asked playedOut
+//  alone, the list played-out or regulation over with a winner; both now read one rule, lbFinNow, and the old piece was the defect)
 check('NCAAW 7: at the final the tab counts what the board draws — its won and lost lines too',
-  /S = !FQ && cur\.game && playedOut\(cur\.game\) \? \[\.\.\.B\.show, \.\.\.B\.hit, \.\.\.B\.drop\.filter\(x => x\.why === 'lost'\)\] : B\.show/.test(SRC));
+  /S = !FQ && lbFinNow\(r\.sport \|\| cur\.sport\) \? \[\.\.\.B\.show, \.\.\.B\.hit, \.\.\.B\.drop\.filter\(x => x\.why === 'lost'\)\] : B\.show/.test(SRC) && /const fin = lbFinNow\(sport\);/.test(SRC));
 // 8) a combo "together 100% now" with a leg open
 check('NCAAW 8: an open combo is never 100% — capped at LIVE_P_MAX, as an open line is', /return \{ c: Math\.max\(0\.01, Math\.min\(LIVE_P_MAX \* 100, p \* 100\)\), legs \};/.test(SRC));
 // 9) "him / his" on a women's game

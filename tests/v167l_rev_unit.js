@@ -149,7 +149,12 @@ const sum = (reads, re) => Object.entries(reads).filter(([k]) => re.test(k)).red
     return log;
   };
   T('§4', () => {
-    const a = tick(FILE), b = baseFile ? tick(baseFile) : null;
+    // (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — tenths on a card's clock were the
+    //  defect; every clock is now Real's form, clockTxt: whole seconds, tenths in the last minute. 1.66.0's writes are compared in that form —
+    //  each clock write of its put in Real's form, and one that repeats the clock's last text left out, as the ticker writes only a change)
+    const realForm = v => { const m = /^(\d+):(\d\d)\.\d$/.exec(String(v)); return m && +m[1] >= 1 ? `${m[1]}:${m[2]}` : v; };
+    const asReal = w => { const last = new Map(), out = []; for (const x of w) { if (/\.lc$/.test(x[0]) && x[1] === 't') { const v = realForm(x[2]); if (last.get(x[0]) === v) continue; last.set(x[0], v); out.push([x[0], 't', v]); } else out.push(x); } return out; };
+    const a = tick(FILE), b = baseFile ? asReal(tick(baseFile)) : null;
     const kinds = new Set(a.filter(w => w[1] === '+' || w[1] === '-').map(w => `${w[0]}${w[1]}${w[2]}`));
     const colours = ['A.lc+g-a', 'A.lc+g-c', 'A.lp+g-c', 'A.lp+g-d', 'C.lp+g-b', 'D.lp+g-b'].every(k => kinds.has(k)) && a.some(w => w[0] === 'A.pjr') && a.some(w => w[0] === 'F.lp' && /CLE/.test(String(w[2])));
     check('§4 the ticker on lines with every data-* it reads: the same writes as 1.66.0 — text, colour classes, the high / low, data-go — in the same order', !!b && colours && JSON.stringify(a) === JSON.stringify(b), b ? { n: a.length, nb: b.length, colours, swaps: [...kinds].slice(0, 12) } : 'no 1.66.0 copy');

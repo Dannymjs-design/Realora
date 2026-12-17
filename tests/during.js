@@ -3,6 +3,7 @@
 // "slipped into the red". Now the score is read again once everything is gathered (the reading starts from 28-33), and the panel shows
 // each pick at the reading's own number, coloured by its grade (the colour only — no letter is shown) — never a "% to hit now", never a
 // slipped box — with the line under each pick saying in words how it's going. Only GETs go to Real.
+// (1.69.0 h1, the watch of DSU @ WIS: the cards said "19:25.0 left" where the tiles said "19:25 left" — the old tenths on every card clock were the defect; every clock is now Real's form: whole seconds, tenths in the last minute)
 const puppeteer = require('puppeteer');
 const { n135 } = require('./_n135'); // (1.35's colours left out where the line is read by its exact shape — see tests/_n135.js)
 const fs = require('fs');
@@ -100,8 +101,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return el ? [el.querySelector('.lc').textContent, el.querySelector('.lp').textContent, el.dataset.s, wrap.querySelector('.lbv')?.textContent || '', g ? g.querySelector('.lgd').style.getPropertyValue('--x') : '', g ? g.querySelector('.lgb').style.getPropertyValue('--w') : ''] : null; }); // (1.29: [3] the band's words, [4] the dot, [5] the band's width)
     let a = null, b2 = null;
     // (1.63.5: the projection is shown to one decimal — three before —, so it moves a tenth every second or two: look for up to 3 s within one read)
-    for (let i = 0; i < 8; i++) { a = await grab(); for (let j = 0; j < 6; j++) { await sleep(500); b2 = await grab(); if (!a || !b2 || a[2] !== b2[2] || a[1] !== b2[1]) break; } if (a && b2 && a[2] === b2[2]) break; }
-    check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own while Real\'s clock runs', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d\.\d$/.test(b2[0]), { before: a, after: b2 });
+    for (let i = 0; i < 8; i++) { a = await grab(); for (let j = 0; j < 6; j++) { await sleep(500); b2 = await grab(); if (!a || !b2 || a[2] !== b2[2] || (a[1] !== b2[1] && a[0] !== b2[0])) break; } /* (1.69.0 h1: the clock in whole seconds — Real's form — so wait until both have moved) */ if (a && b2 && a[2] === b2[2]) break; }
+    check('1.23: each live line shows what it has, the time left and a projection — and, between reads, its clock and projection keep moving on their own while Real\'s clock runs', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && a[1] !== b2[1] && /^\d+:\d\d(?:\.\d)?$/.test(b2[0]), { before: a, after: b2 });
     { const [lo, hi] = String(b2[3]).split('–').map(Number), pr = +b2[1];
       check('1.29: …and its gauge\'s dot moves with the projection, the band never wider than at the read, its words still holding the projection', !!a && !!b2 && a[4] !== b2[4] && +b2[5] <= +a[5] + 1e-9 && lo <= pr + 0.5 && pr <= hi + 0.5, { before: a && a.slice(3), after: b2 && b2.slice(3) }); }
     // 1.24 — a stoppage: Real's clock stays put, and so does the panel's (no running on through a timeout)
