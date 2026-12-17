@@ -141,6 +141,16 @@ const listSO = { v: 1, sets: [{ id: 'mG', made: NOW - 5 * H, games: [{ key: 'nba
     const h = tryV(() => S.multiHtml(), '');
     check('(guard) …no timer to come back on: whole, as before', !/Working out/.test(h) && S.multiSims.size === 12 && combosOf(h) === combosOf(W.h), S.multiSims.size);
   }
+  // the review of the merge (m1 on 1.66.1): the warm first draw left "On now / Next" in — its legs are counted with the combos', so its
+  // "N legs on it" / "their legs …" could change a turn later, when the list is drawn whole (the tally was already left out)
+  {
+    const timers = [], { S, st, games } = mk12({ setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
+    st.bgLive = { [games[0].key]: { st: 'pre', at: Date.now() } }; // (the background's last word on the list's first game: not started)
+    const nx = h => (strip(h).match(/Next — .{0,120}?(?:legs? on it|\))/) || [''])[0];
+    click(S, 'multiOpen', { id: 'm12' });
+    const h1 = tryV(() => S.multiHtml(), ''); pumpWarm(S, timers); const h2 = tryV(() => S.multiHtml(), '');
+    check('G7 (review of the merge). the first draw, its combos not made yet, leaves out "On now / Next" as it leaves out the tally — both count the combos\' legs, so its "N legs on it" / "their legs …" could change a turn later — and the whole draw says it', /Working out the combos/.test(h1) && !nx(h1) && !!nx(h2) && !/Working out/.test(h2), [nx(h1), nx(h2)]);
+  }
   // review of m1 (G7-memo): "‹ Your lists" and back — a list whose combos multiBuilt still holds is drawn whole at once, nothing made again
   {
     const timers = [], { S } = mk12({ setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } }, [{ id: 'm12', n: 12 }, { id: 'mB', n: 12 }]);
