@@ -123,7 +123,7 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
   const READ = { summary: 's', winner: { team: 'Home', win_probability: 61, projected_score: '108-114' }, projected_points: { away: 108, home: 114 },
     team_picks: [{ market: 'Total Points', pick: 'Over 214.5', confidence: 67, team: 'game', counts: 'score', reason: 'r', against: 'a', risk: 'PACE & EFFICIENCY: a slow night', risk_clear: 70 }],
     player_props: [], player_projections: [], key_factors: ['k'], risks: ['r'], poll_picks: [], period_points: [], team_stats: [], market_reads: [] };
-  const NAMES = ['BGQ', 'cur', 'view', 'bgTick', 'bgGate', 'bgSlate', 'multiNext', 'multiMay', 'multiAll', 'multiGet', 'multiPut', 'multiGames', 'multiHtml', 'pickHtml', 'pickAct', 'pickOpen', 'pickCost', 'multiStop', 'multiResume',
+  const NAMES = ['BGQ', 'mpState', 'cur', 'view', 'bgTick', 'bgGate', 'bgSlate', 'multiNext', 'multiMay', 'multiAll', 'multiGet', 'multiPut', 'multiGames', 'multiHtml', 'pickHtml', 'pickAct', 'pickOpen', 'pickCost', 'multiStop', 'multiResume',
     'onClick', 'headHtml', 'render', 'wrappedFetch', 'diag', 'settings', 'spend', 'TAB_ID', 'loadPreds', 'bgReadAll', 'MULTI_MAX', 'easternDay',
     'run', 'listRun', 'LIST_TXT', 'bgStep', 'bgStop', 'multiRec', 'pickGameState', 'pickDay', 'pickWake', 'multiSig', 'multiCardHtml', 'MULTI_LEAD', 'multiStopped', 'mount', '~ui', 'gradeOne'];
   const tab = async (o = {}) => {
@@ -178,6 +178,9 @@ const V153 = /const lineMode = /.test(require('fs').readFileSync(require('path')
     check('"Read them": the list saved (its games, labels, starts), the panel on the list', L.length === 1 && L[0].games.map(g => g.key).join() === 'nba:501,nhl:701,nba:502' && L[0].games.every(g => g.label && g.start === START) && S.view.multi === L[0].id && !S.view.pick);
     const job = S.multiNext();
     check('…its queue is the list: the first game not read, src pick, the list\'s group', !!job && job.key === 'nba:501' && job.src === 'pick' && job.group === `multi:${L[0].id}`, job);
+    // (1.67.0 (a): a list's games are read up to 4 at once now — one at a time is the pace after Claude asks to slow down, set here so
+    //  these checks still follow one game; the games side by side are tests/v167a_unit.js's)
+    if (S.mpState) { S.mpState.lv = 2; S.mpState.at = Date.now() + 3600e3; }
     const n0 = R.claude.length; S.BGQ.restUntil = 0; R.st.bgRest = null;
     const out = await S.bgTick();
     const rec = R.st['pred:nba:501'];

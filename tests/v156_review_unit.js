@@ -126,7 +126,8 @@ const XHR = class { open() {} setRequestHeader() {} send() {} };
     let release;
     const gate = new Promise(r => { release = r; });
     const f = async (url, init = {}) => { const p = new URL(url).pathname; reads.push(p); if (/\/games\//.test(p)) await gate; return { status: 200, ok: true, headers: { get: () => null }, json: async () => ({ game: game(12, 'C', 'D', now + 4 * H, { status: 'Scheduled', period: 0, periodName: '' }) }) }; };
-    const S = load(['bgPrefetch', 'BGQ', 'bgReadAll', 'multiMay', 'multiStop', 'bgPfTake', 'TAB_ID', 'wrappedFetch'], st, { fetch: f, setTimeout: quick, win: { XMLHttpRequest: XHR } });
+    const S = load(['bgPrefetch', 'BGQ', 'bgReadAll', 'multiMay', 'multiStop', 'bgPfTake', 'TAB_ID', 'wrappedFetch', 'mpState'], st, { fetch: f, setTimeout: quick, win: { XMLHttpRequest: XHR } });
+    S.mpState.lv = 2; S.mpState.at = Date.now() + 3600e3; // (1.67.0 (a): the read-ahead is for one game at a time — the pace after Claude asks to slow down; at 4 at once the next game is read beside it in its own run)
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'dummy' } }); reads.length = 0;
     const run = S.bgPrefetch({ key: 'nba:11', group: 'multi:m1' }, null);
     await sleep(5);

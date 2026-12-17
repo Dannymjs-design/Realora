@@ -1,7 +1,7 @@
 // 1.33, in a browser: "your games" — pick games across sports and have them read. IND @ CLE is on screen (automatic readings off, so the
 // panel reads nothing by itself). 🎯 opens the picker: Real's NBA day list (BOS @ DAL and LAL @ NOP picked), then the NHL's (BOS @ TOR
-// picked; a finished game can't be). "Read them" saves the list and the background reader reads each game in full, one at a time — never
-// two Claude calls at once — each saved as the game's pre-game reading marked 'pick'. The list's view then shows each game's winner, the
+// picked; a finished game can't be). "Read them" saves the list and the background reader reads each game in full — side by side since
+// 1.67.0 (a), up to 4 at once (one at a time before it) — each saved as the game's pre-game reading marked 'pick'. The list's view then shows each game's winner, the
 // best TEAM picks across the games (never a player prop, though each reading has one) and combos across them; Copy legs copies one; a
 // reload keeps the list; Delete list forgets it and the readings stay. Real is asked with GET only; Anthropic with POST only.
 const puppeteer = require('puppeteer');
@@ -106,9 +106,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('…marked as read for your list (auto: "pick"), pre-game, in its own names', r78 && r78.auto === 'pick' && r78.kind === 'pre' && r78.label === 'BOS @ DAL' && r701 && r701.auto === 'pick' && r701.label === 'BOS @ TOR', r78 && { auto: r78.auto, kind: r78.kind, label: r78.label });
   const span = id => { const ts = reads.filter(x => gameOf(x.path) === id).map(x => x.t); return ts.length ? [Math.min(...ts), Math.max(...ts)] : null; };
   const s78 = span(78), s79 = span(79), s701 = span(701);
-  check('…one at a time, in the list\'s order (BOS @ DAL, LAL @ NOP, then BOS @ TOR)', s78 && s79 && s701 && s79[0] > s78[1] && s701[0] > s79[1], { s78, s79, s701 });
-  const gm = await p.evaluate(() => window.__gm);
-  check('…two Claude calls a game (the reading, the picks), never two at once, each told by its game', gm.length === 6 && gm.every(x => x.game) && (await p.evaluate(() => window.__maxFlight)) === 1, gm.map(x => x.game));
+  // (1.67.0 (a): a list's games are read side by side — up to 4 at once; before it one at a time, in the list's order)
+  check('…all at once (1.67.0 (a)): the three games gathered side by side — each begun before the first was done', s78 && s79 && s701 && s79[0] < s78[1] && s701[0] < s78[1], { s78, s79, s701 });
+  const gm = await p.evaluate(() => window.__gm), mf = await p.evaluate(() => window.__maxFlight);
+  check('…two Claude calls a game (the reading, the picks), each told by its game — at most 4 at once', gm.length === 6 && gm.every(x => x.game) && ['BOS @ DAL', 'LAL @ NOP', 'BOS @ TOR'].every(n => gm.filter(x => x.game === n).length === 2) && mf >= 1 && mf <= 4, { gm: gm.map(x => x.game), mf });
   check('…the game on screen only looked at (its own score — never gathered, never sent to Claude), the finished game never read', reads.filter(x => gameOf(x.path) === 77).every(x => /\/light$/.test(x.path)) && !gm.some(x => /IND|CLE/.test(x.game || '')) && !span(702), { s77: reads.filter(x => gameOf(x.path) === 77).map(x => x.path), s702: span(702) });
   // 4) the list's view
   await until(async () => !(await q('.working')) && /Best team picks across the games/.test(await look()), 20000);
@@ -130,7 +131,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 6) a reload keeps the list; 🎯 shows it among the lists
   await p.reload(); await until(async () => !!(await q('[data-act="pickHead"]')), 30000); await sleep(500);
   await click('[data-act="pickHead"]');
-  check('after a reload: 🎯 lists your list ("3 games · NBA, NHL")', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /3 games · NBA, NHL/.test(txt(await q('[data-act="multiOpen"]'))), txt(await q('[data-act="multiOpen"]')));
+  check('after a reload: 🎯 opens on "Your lists" — your list by its name ("… · NBA, NHL · 3 games", 1.67.0 (a))', await until(async () => !!(await q('[data-act="multiOpen"]')), 15000) && /NBA, NHL · 3 games/.test(txt(await q('[data-act="multiOpen"]'))) && /Your lists/.test(await look()), txt(await q('[data-act="multiOpen"]')));
   await click('[data-act="multiOpen"]'); await sleep(400);
   check('…opened, its games read and its combos there again, nothing read anew', /Your games · 3 games/.test(await look()) && (await qa('.best.sgp')).length === cards.length && (await p.evaluate(() => window.__gm.length)) === 6, (await qa('.best.sgp')).length);
   // 7) Delete list: the readings stay
