@@ -101,3 +101,75 @@ None (no briefing section added or changed).
 - The Live board in the pinned / second panel view.
 - Props: a filter by player status (questionable, on the floor) — the find box covers most of it since 1.30.
 - Props: the last-10 median beside the line — already said in the panel's own line's reason.
+
+## (7) REVIEW
+
+Branch `fix/167k-rev`, from the integration branch (`claude/funny-ritchie-lbf57v`). Every finding was CONFIRMED and every one is fixed; k1–k8
+each have their checks in `tests/v167k_rev_unit.js` (23 checks: 16 fail on the integration branch's script — `RP_FILE=<that copy>` —, the 7
+marked "(guard)" pass on both), and k9 is v167k_unit's own checks, shown against two altered copies of the script. Display only, as before:
+no request, no Claude call, nothing to Claude, Edge, the review, the learners or the problem log, never a price. Two things are now kept
+that weren't (each bounded, each in the feature's own storage): a letter for each reading's kind in the games index's `sl` (k1), and a
+three-number tally a kind with a game's windows (`rt`, and `rc` on a window counted — k5). Names added: `glrKind` / `glrName` /
+`GLR_KIND` / `GLR_OLD` / `GLR_HALVES` (in place of `GLR_SLOT`), `MBM_NEAR_MS` / `MBM_GAP`, `winTally` / `winShown0` / `winKindOf` /
+`winSettled`; `glrRecTxt` takes the entry's kinds and sport, `lbTallyHtml` the strip's list (`S`, scalpSum unless told).
+
+- **k1 (important, CONFIRMED) — the Games bar named a reading by its slot, and filed a First look before the game.** The pre slot also holds
+  a game's First look made in play, the half slot a Live reading (a trigger, a look before halftime), and the bar said "Half" / "Late" where
+  the panel says "Halftime" / "Midgame", "2nd half" / "Late game". Fixed: `glEntry` keeps each slot's kind, one letter in `sl` (`glrKind`:
+  slotName's own rule — 'p' Pre-game, 'f' First look, 'l' Live, 'h' halftime or midgame, '2' the 2nd half or late game; `sl` was 1, and
+  every reader of it asks only whether it is there); `glrRecTxt` names each as the panel does ("First look 4-2 · 2nd half 1-1", "Pre-game
+  5-1 · Live 1-2 · Late game 2-0"); `glrToday` files a First look in-game. An entry kept before the fix (`sl` 1) is named by its slot the
+  panel's way, the pre slot "Pre-game" and before the game, as before. `tests/v149_unit.js`'s `rec` arrays are untouched (the kind is in
+  `sl`, not in them). Checks k1 ×4 (a guard: an older entry).
+- **k2 (important, CONFIRMED) — "since you took it" started from this tab's first look.** After a reload, an update or a tab opened later,
+  trdPMem's first look came long after the mark: "took at 74%" over "since you took it: 55% → 67% now" — the line had fallen, the path said it
+  rose. Fixed: the path says "since you took it" only when this tab followed the line from the mark — its first look after the mark within
+  `MBM_NEAR_MS` (60 s; the tap draws the strip at once), or a look before the mark within `MBM_GAP` (4 × TRD_STEP, a minute of game time) of
+  the first after it; else "since this tab began following it: 55% → 58% → 61% → 67% now, in the last 13 min". `MBM_MOVE` is judged on the
+  values drawn, as before. Checks k2 ×2 (one through `mbHtml`, under the strip row's own key, inside `.mbbox.nolog`; a guard: followed from
+  the mark). A line taken before the game now reads "since this tab began following it" too (its looks begin in play).
+- **k3 (minor, CONFIRMED) — the second opinion's "(the first: …)" was a margin the tiles never showed.** `dMar` is against Claude's own
+  numbers (`claude_points`), while every tile prices from the blended `projected_points`. Fixed: `op2Mar` says the first as the tiles show it
+  and moves the second by the same blend shift op2Compare prices it with (its `adj`): the group's fixture now reads "Its margin: OKC +5 (the
+  first: OKC +8)" (OKC by 7.8 on the tiles); with no blend, both as read, as before. The total's words before it (1.58's) are left as they
+  were. Check k3 (a guard: no blend). v167k_unit's check 4 now asserts those words.
+- **k4 (minor, CONFIRMED) — "N waiting for the drop" counted lbBuild's raw list.** It took in a middle's other side that is a pick now, the
+  lines with nothing to wait for and a question listed twice, and disagreed with "⏳ Wait for the drop · N" drawn just above the board.
+  Fixed: `lbTallyHtml` counts the strip's own lines — `scalpSum`, which `scalpHtml(r, lbBuild(false))` leaves just before the Team tab draws
+  the board (the Props tab: none, as before). Checks k4 ×2 (a guard: the source order). v167k_unit's check 7 passes the strip's list.
+- **k5 (minor, CONFIRMED) — the windows' record counted the last 8 kept, at the raw chance.** `winSave` keeps `st.w.slice(-WIN_MAX)`, so a
+  game's twelfth window read "6 of 8"; and the average was the raw `p0` while each window was shown at the second learner's corrected chance.
+  Fixed: `winSave` adds each window settled yes or no, once (`rc` on it), to a tally kept with the game's windows before the oldest go (`rt`:
+  { goal | cards | pts: [settled, came in, the sum of the chances shown at their start] }); `winRecTxt` reads it, with any window not yet
+  written as it stands; the chance shown at the start is `winShown0` — p0 with the window's own `kf` (a goal / a score: 1 − (1 − p)^kf) or
+  `dz` (the points: a probit step), as winHtml's fx. "This game's windows — 6 of 12 came in · they said 64% on average". A game whose early
+  windows went before this build counts from those still kept. Checks k5 ×3 (a guard: still 8 windows kept).
+- **k6 (minor, CONFIRMED) — "N props missed" counted carried and hidden props.** Fixed: `rfMissHtml` leaves out a prop the panel carried from
+  an earlier reading (`own === 'carry'`: the record and the learner count it there), and says how many were at your bar as the record counted
+  them (`asShown` / `sorted` at the bar it was shown with — `graded.shown.bar`): "2 props missed (1 at your bar of 60%): minutes drop ×2 …",
+  "(all at your bar of 60%)". The hidden coin flips stay in the tally, named as not at the bar — the box's reasons hold for them too. Check
+  k6. v167k_unit's check 6 now asserts "(all at your bar of 60%)".
+- **k7 (minor, CONFIRMED) — a mark with no chance of its own lost " in-game".** Fixed: `mbmTook` with no `cn` keeps 1.66's words — "taken
+  in-game", "66% when you took it in-game" — and a mark taken in play keeps its score and moment after them: "taken · 1-0 · 67'" (an "I took
+  …" tap whose line couldn't be priced). Checks k7 ×2 (a guard: the reading's number, no moment).
+- **k8 (minor, CONFIRMED) — a player Real lists as not playing led "Running behind".** projLive reads his empty row as "has 0" with his
+  projection's rest still to come. Fixed: `pmvRows` leaves out a player whose own side's row (found as projLive finds it) is `ruledOut`
+  ("Out", inactive, suspended) or didNotPlay with no line and a reason (`didNotPlayDisplay`: "Inactive · G League - Two-Way" — three rows in
+  Real's nba_24255 /stats); a bench player not on yet — didNotPlay with no reason, 13 rows at that game's start — stays: he can come on.
+  Check k8 (a guard: the bench player).
+- **k9 (minor, CONFIRMED) — two of v167k_unit's checks guarded nothing.** Check 1 now prices the strip's row with `liveOf` for its own
+  `nums.ek`, puts looks under it and asserts "since you took it: 74% → 81% → …" inside `<div class="mbbox nolog">`; check 8's guard now needs
+  `!M.err` and a player named. Shown on two altered copies of the fixed script: with `mbmPath(e, st, pctNow)` taken out of `mbHtml`, check 1
+  is WRONG (31 checks, 1 wrong); with `pmvRows` made to throw, check 8's guard is WRONG with the other two of section 8.
+
+Tests run: `node --check real-predictor.user.js`; `tests/v167k_unit.js` (31 checks, 0 wrong) and `tests/v167k_rev_unit.js` (23, 0 wrong; 16
+wrong on the integration branch's script); the unit tests naming a function changed — v149, v156, v1636, v1639, v167a, v153, v154,
+v154_review, v1635, v166a, v158_review, v163, v165c, v166b, v167h, v134, v134_review, v139, v151, v1581_held, v1583, v1585, v160_review,
+v16312, v1634b, v1645: 0 wrong; v158_unit 1 wrong, the same on the integration branch ("READINGS.html is out of date" — a repo file, no
+function of this group's); the browser tests gamelist.js, v158.js, v1585.js, projlive.js, v161.js: each `errors []`, 0 wrong.
+
+For the HISTORY block and the CLAUDE text above, the words that changed: the Games bar's names are the panel's ("Pre-game 5-2 · Live 3-1 ·
+2nd half 1-0 by the box"), a First look counted in-game; the margin reads "Its margin: OKC +5 (the first: OKC +8)." (the first as the tiles
+show it); "since you took it" only from the mark, else "since this tab began following it"; the windows' record is the game's (`rt`), at the
+chance shown; "3 props missed (all at your bar of 60%)", carried props left out; the board's "waiting for the drop" is the strip's count; the
+movers leave out a player Real lists out or inactive.
