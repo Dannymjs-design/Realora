@@ -3388,6 +3388,7 @@
         if (std) (std.flow ||= {})[tid] = ids.slice(-FLOW_GAMES);
         schedOut[tid] = list.filter(it => it.scoreLabel).map(it => ({ g: it.gameId, s: it.season, sc: it.scoreLabel, o: it.outcome, opp: it.opponent?.id, v: it.venueLabel, d: it.dateLabel }));
       });
+      if (typeof o.onSched === 'function') { try { o.onSched({ game, teamIds, flow: { sched: schedOut }, teamFeeds: [], extra: {} }); } catch { /* the whole gathering keeps it */ } } // (the free look's inputs, the moment they are read: a gathering cut short past here still leaves it)
       const want = [...new Set([...Object.values(perTeam).flat(), ...h2h.map(x => x.id)])];
       const sums = {};
       const missing = [], staleF = {}; // (a summary saved before 1.25's regulation fix that it changes — flowStale — is read once more, through the same pool; Real not answering keeps the old one)
@@ -28037,7 +28038,7 @@ Answer with the JSON object described by the response format.`;
   const raHash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return `${(h >>> 0).toString(36)}.${s.length}`; };
   const raLast = new Map(); // path → { at, h, s }: what was kept last (tab memory)
   const raStart = new Map(), raTried = new Map(); // game id → its start (from its light); path → when raTick last asked
-  let raQ = [], raBuf = [], raBufBytes = 0, raBufAt = 0, raPumping = false, raFlushT = 0, raTicking = false, raTag = Math.random().toString(36).slice(2, 7);
+  let raQ = [], raBuf = [], raBufBytes = 0, raBufAt = 0, raPumping = false, raFlushT = 0, raTicking = false, raGath = '', raSoonT = 0, raSoonKey = '', raTag = Math.random().toString(36).slice(2, 7);
   /** One answer of Real's to one of the panel's reads: kept when the setting is on, the read is game data, and it is due and changed (→ true). */
   function raSee(path, body, now = Date.now()) {
     try {
@@ -28116,7 +28117,7 @@ Answer with the JSON object described by the response format.`;
   const noKeyShortOn = () => settings.noKeyShort === true && !keyAny();
   function noKeyHtml() {
     let fl = ''; try { fl = flHtml('set'); } catch { fl = ''; }
-    return `<div data-view="nokey"><div data-fl>${fl}</div><div class="msg small dim">No API key: the panel asks Claude nothing.</div><div class="small dim" data-ra>${raLineHtml()}</div><div class="foot"><span class="sp"></span><button class="btn" data-act="settings">⚙ Add a key</button></div></div>`;
+    return `<div data-view="nokey"><div data-fl>${fl}</div><div class="msg small dim">No API key: the panel asks Claude nothing.</div><div class="small dim" data-ra>${raLineHtml()}</div><div class="foot"><span class="sp"></span><button class="btn" data-act="record" title="Track record and what it has learned">📈</button><button class="btn" data-act="diag" title="Problems the panel noticed">🔧${diagCount() ? ' ' + diagCount() : ''}</button><button class="btn" data-act="settings">⚙ Add a key</button></div></div>`;
   }
   function noKeyPatch(nv) {
     try { for (const [sel, f] of [['[data-fl]', () => flHtml('set')], ['[data-ra]', raLineHtml]]) { const el = nv.querySelector(sel); if (!el) continue; const v = f(); if (patched.get(el) !== v && el.innerHTML !== v) { patched.set(el, v); el.innerHTML = v; } } } catch { /* the next draw */ }
@@ -28150,7 +28151,7 @@ Answer with the JSON object described by the response format.`;
           else {
             all[key] = { ...st, t: { ...t0, [stage]: now }, n: { ...n0, [stage]: (+n0[stage] || 0) + 1 }, at: now }; gsOk(RA_ST, all);
             if (stage === 'f') { await realGetRaw(`${base}/light`).catch(() => null); await realGetRaw(`${base}/stats`).catch(() => null); }
-            else { const dd = await collect(w.id, w.sport, () => {}, { bg: true, noChat: true }).catch(() => null); flKeep(key, w.sport, dd); } // (1.65.0 h: its gathering is the free look's too — no read of its own)
+            else { raGath = key; flDraw(key); let dd = null; try { dd = await collect(w.id, w.sport, () => {}, { bg: true, noChat: true, onSched: d0 => flKeep(key, w.sport, d0) }).catch(() => null); } finally { raGath = ''; } if (!flKeep(key, w.sport, dd)) flDraw(key); } // (1.65.0 h: its gathering is the free look's too — no read of its own)
             const S2 = gv(RA_ST, null), all2 = isRec(S2) ? S2 : {}, st2 = isRec(all2[key]) ? all2[key] : {}, t1 = Date.now();
             all2[key] = { ...st2, ...marks(st2, t1), at: t1 }; gsOk(RA_ST, all2);
             return;
@@ -28164,6 +28165,8 @@ Answer with the JSON object described by the response format.`;
     } catch { /* the next tick */ } finally { raTicking = false; }
   }
   setInterval(() => { raTick(); }, 18000);
+  /** raTick soon, once a game (no key, answers kept, the game on screen with no free look yet): its first gathering at once, never up to 18 s later. */
+  function raSoon() { if (raSoonT || raSoonKey === cur.key) return; raSoonKey = cur.key; raSoonT = setTimeout(() => { raSoonT = 0; raTick(); }, 900); }
   /** 🔧 "Save Real's answers": every answer kept, oldest first, one a line — {"t":…,"p":…,"z":gzip base64} or {"t":…,"p":…,"b":the answer} —
    *  after a line saying what the file is (→ answers in it; 0: none, -1: the browser wouldn't download). */
   function raFile() {
@@ -28335,8 +28338,8 @@ Answer with the JSON object described by the response format.`;
       const why = flWhy(); if (!why) return '';
       const e = flEntry(cur.key);
       if (!e || !e.x) {
-        if (why !== 'nokey' || settings.keepAnswers !== true) flSoon();
-        return flBusy === cur.key ? '<div class="msg fl small dim">Free look: reading both sides\' results from Real…</div>' : e && !e.end && (+e.n || 0) >= FL_TRIES ? '<div class="msg fl small dim">Free look: Real didn\'t send both sides\' results — no model for this game.</div>' : '';
+        if (why !== 'nokey' || settings.keepAnswers !== true) flSoon(); else raSoon();
+        return flBusy === cur.key || raGath === cur.key ? '<div class="msg fl small dim">Free look: reading both sides\' results from Real…</div>' : e && !e.end && (+e.n || 0) >= FL_TRIES ? '<div class="msg fl small dim">Free look: Real didn\'t send both sides\' results — no model for this game.</div>' : '';
       }
       const soc = cur.sport === 'soccer', inPlay = isLive(cur.game), m = flModel(cur.sport, e, cur.game);
       if (!soc && inPlay && flShapeDue(cur.sport)) flSoon(); // (in play: the scoring shape made — or made again — off the draw)
