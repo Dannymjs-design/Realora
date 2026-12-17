@@ -34277,6 +34277,12 @@ Answer with the JSON object described by the response format.`;
     const gk = {}; if (sport === 'nhl') for (const x of realGoalies(list)) { const k = keyOf(x.teamId); if (k && (!gk[k] || /confirmed/i.test(x.tag))) gk[k] = [x.name, x.tag]; } // (the goalie Real names in net, a side — hockey only, as the briefing: review of 1.64.5, 'G' is a guard elsewhere)
     return { at: Date.now(), n: list.length, st, xi, tn, ...(Object.keys(sq).length ? { sq } : {}), ...(Object.keys(gk).length ? { gk } : {}) };
   }
+  /** (review of 1.67.0 (g)) Whether the reading counted on a player to start (soccer's eleven) — by his projected minutes where the
+   *  projection gives them (45+), by a prop line of his only where it gives none: a substitute the reading gave 22 minutes and an
+   *  anytime-scorer pick was "a projected starter", named "not in the starting eleven" and counted past 11 in the elevens' good news.
+   *  lnDiff's bench items and xokNews's counts both ask this. */
+  const lnMinOf = x => { const q = Array.isArray(x?.stats) ? x.stats.find(y => /^min/i.test(String(y?.stat || y?.label || ''))) : null; const v = q ? parseFloat(q.value) : NaN; return Number.isFinite(v) ? v : null; };
+  const lnStarter = (x, props) => { const m = lnMinOf(x); return m != null ? m >= 45 : (props || []).some(t => samePl(t.player, x.player)); };
   /** What changed between what the reading saw (n0) and now (n1), for players the reading counted on → [{ kind, name, team, was, now, lines }]. */
   function lnDiff(n0, n1, rec) {
     if (!n0 || !n1) return [];
@@ -34284,7 +34290,6 @@ Answer with the JSON object described by the response format.`;
     // (review: "N of this reading's lines are his" counts the cards the panel shows at your bar — it counted every prop and own line from 50%)
     let shownP = null; try { shownP = [...sorted(P.player_props || []).show, ...genRows(rec, true, true).map(x => x.t)]; } catch { shownP = null; }
     const linesOf = name => (shownP || props).filter(t => t && samePl(t.player, name)).length, inRead = name => props.some(t => samePl(t.player, name)) || projs.some(x => samePl(x.player, name));
-    const minOf = x => { const q = Array.isArray(x.stats) ? x.stats.find(y => /^min/i.test(String(y?.stat || y?.label || ''))) : null; const v = q ? parseFloat(q.value) : NaN; return Number.isFinite(v) ? v : null; };
     const items = [], add = (kind, name, team, was, now) => { if (!items.some(x => samePl(x.name, name))) items.push({ kind, name, team, was: String(was || ''), now: String(now || ''), lines: linesOf(name) }); };
     for (const [id, v] of Object.entries(n1.st || {})) {
       const [name, team, s1] = v, s0 = (n0.st && n0.st[id] && n0.st[id][2]) || '', k0 = lnKind(s0), k1 = lnKind(s1);
@@ -34299,7 +34304,7 @@ Answer with the JSON object described by the response format.`;
     for (const [team, names] of Object.entries(n1.xi || {})) { // an eleven posted since the reading: the players it counted on who aren't in it
       if (n0.xi && n0.xi[team]) continue;
       const squad = (n1.sq && n1.sq[team]) || null;
-      for (const x of projs) { const xt = String(x.team || '').trim().toLowerCase(), tnm = String((n1.tn && n1.tn[team]) || '').toLowerCase(); if (!xt || (xt !== team.toLowerCase() && !(tnm && (xt === tnm || xt.endsWith(' ' + tnm)))) || names.some(nm => samePl(nm, x.player))) continue; const m = minOf(x); if (!props.some(t => samePl(t.player, x.player)) && !(m != null && m >= 45)) continue;
+      for (const x of projs) { const xt = String(x.team || '').trim().toLowerCase(), tnm = String((n1.tn && n1.tn[team]) || '').toLowerCase(); if (!xt || (xt !== team.toLowerCase() && !(tnm && (xt === tnm || xt.endsWith(' ' + tnm)))) || names.some(nm => samePl(nm, x.player))) continue; if (!lnStarter(x, props)) continue; // (review of 1.67.0 (g): his projected minutes first — a prop line only where none are given)
         if (!squad || !squad.some(nm => samePl(nm, x.player))) continue; // (review: Real must know him under that name — on its bench or its squad list; a name written another way is never "not starting", least of all a reason to read again)
         add('bench', x.player, team, '', 'not in the starting eleven'); }
     }
@@ -34354,8 +34359,9 @@ Answer with the JSON object described by the response format.`;
   /* 1.67.0 (g) — the elevens' good news as well as the bad (the readers' idea: "Confirm good news as well as bad. When the elevens come out,
    * say 'Elevens posted 6:58 PM — all 9 of the reading's projected starters are in' instead of only naming players who are missing"). When
    * a late-news check (lnTick, the games list's mlTick and its ask again of Real's box) finds an eleven posted since the reading — lnDiff's
-   * own test: none in news0 for that side —, how many of the players the reading counted on to start for that side (lnDiff's rule: a prop
-   * line of his, or 45+ projected minutes) are in it: kept with the news as counts only (`xi`: { side: [in, of] }), said by xokHtml under
+   * own test: none in news0 for that side —, how many of the players the reading counted on to start for that side (lnDiff's rule,
+   * lnStarter: 45+ projected minutes, a prop line of his only where the projection gives no minutes — review: never past 11 a side) are
+   * in it: kept with the news as counts only (`xi`: { side: [in, of] }), said by xokHtml under
    * the late news ("Elevens posted (checked 6:58 PM): LEE — all 9 of the reading's projected starters are in · LIV — 10 of 11"), even when
    * there is nothing bad to say. A player Real knows by no name the reading wrote is counted in neither (lnDiff never calls him "not
    * starting" either). Before the game only; display only — no request of its own, nothing to Claude, the review or the learners. */
@@ -34363,16 +34369,19 @@ Answer with the JSON object described by the response format.`;
     try {
       if (!n1 || !n1.xi || typeof n1.xi !== 'object') return {};
       const P = rec?.pred || {}, projs = (P.player_projections || []).filter(x => x && x.player), props = [...(P.player_props || []), ...((rec?.gen && rec.gen.props) || [])].filter(t => t && t.player);
-      const minOf = x => { const q = Array.isArray(x.stats) ? x.stats.find(y => /^min/i.test(String(y?.stat || y?.label || ''))) : null; const v = q ? parseFloat(q.value) : NaN; return Number.isFinite(v) ? v : null; };
       const out = {};
       for (const [team, names] of Object.entries(n1.xi)) {
         if ((n0 && n0.xi && n0.xi[team]) || !Array.isArray(names) || names.length < 10) continue;
-        const squad = (n1.sq && n1.sq[team]) || null, tnm = String((n1.tn && n1.tn[team]) || '').toLowerCase(); let inN = 0, of = 0;
+        const squad = (n1.sq && n1.sq[team]) || null, tnm = String((n1.tn && n1.tn[team]) || '').toLowerCase(), cand = [];
         for (const x of projs) {
           const xt = String(x.team || '').trim().toLowerCase(); if (!xt || (xt !== team.toLowerCase() && !(tnm && (xt === tnm || xt.endsWith(' ' + tnm))))) continue;
-          const m = minOf(x); if (!props.some(t => samePl(t.player, x.player)) && !(m != null && m >= 45)) continue;
-          if (names.some(nm => samePl(nm, x.player))) { inN++; of++; } else if (squad && squad.some(nm => samePl(nm, x.player))) of++;
+          if (!lnStarter(x, props) || cand.some(c => samePl(c.name, x.player))) continue; // (review: his projected minutes first — a substitute with a prop line is no projected starter; one player once)
+          const inXI = names.some(nm => samePl(nm, x.player)); if (!inXI && !(squad && squad.some(nm => samePl(nm, x.player)))) continue;
+          cand.push({ name: x.player, inXI, m: lnMinOf(x) ?? -1 });
         }
+        // (review: an eleven holds 11 — at most 11 counted a side, those not in it first, so every one lnDiff names "not in the starting
+        //  eleven" is a miss here too, then by projected minutes)
+        const top = cand.sort((a, b) => a.inXI - b.inXI || b.m - a.m).slice(0, 11), inN = top.filter(c => c.inXI).length, of = top.length;
         if (of > 0) out[team] = [inN, of];
       }
       return Object.keys(out).length ? { xi: out } : {};

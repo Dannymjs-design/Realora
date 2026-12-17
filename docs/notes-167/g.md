@@ -100,3 +100,30 @@ branch to keep the merge simple.
 8. The league's added-time record on 📈 (`socadd` per competition: "Premier League: halves ran 1.3x what was said").
 9. Pre-game goal timing by quarter-hour on the Projections tab from the reading's `gt` (planShares) — "a goal before 30': 54%".
 10. Real's half-time break name: confirm on a live match whether any competition names it differently from "Halftime" / "HT".
+
+## (7) REVIEW
+
+Two findings, both CONFIRMED, both fixed. Each fix has its checks in `tests/v167g_rev_unit.js` (6 checks). Run against the integration
+branch's copies before the fixes (its script and its `tests/v167g_unit.js`), 3 are wrong: every check not marked "(guard)".
+
+- **g1 — a substitute with a prop line counted as a projected starter** (CONFIRMED). The rule was "a prop line of his, or 45+ projected
+  minutes". So a substitute the reading gave 22 minutes and an anytime-scorer pick counted as a starter. On Real's bench he added to the
+  count but never to who is in. The line then said "LEE — 11 of the reading's 13 projected starters are in", and lnDiff named him "not
+  in the starting eleven".
+  - Fixed with `lnStarter` (and `lnMinOf`), which lnDiff's bench items and `xokNews` both ask. His projected minutes decide where the
+    projection gives them (45+). A prop line counts only where it gives none. The two lines now agree.
+  - Fixed in `xokNews`: at most 11 counted a side, one player once. Those not in the eleven come first, so everyone lnDiff names "not in
+    the starting eleven" is a miss in the count too. Then by projected minutes.
+  - Checks: "g1a" (two 22-minute substitutes with props on the bench: [11,11], "all 11", no bench item — 1.67's build said [11,13]),
+    "g1b" (12 at 85 minutes, one on the bench: [10,11] and his bench item — [11,12] before); guards for a projection with no minutes (a
+    prop line still makes him a starter) and a 45+ starter on the bench (named and counted as before).
+  - The bench items themselves came from lnDiff's older rule, which also counts toward lnHard and the automatic re-read. With minutes
+    first, a substitute's prop line no longer sets one off.
+- **g2 — check 3b never compared the tile with its row** (CONFIRMED). Its regex was anchored at the start, but the tile's text begins
+  "Winner A draw 79% now …". So it never matched, and `!m` passed the check.
+  - Fixed in `tests/v167g_unit.js`: `/(?:^|Winner )(?:A draw|FUL|TOT) (\d+)% now/`, and a match is required. No script change: the tile
+    and its row agree today (79% and 79%).
+  - Shown on a copy of the script with the likeliest outcome rounded one point down (the row "draw 78%" under "A draw 79% now"): the old
+    3b passed it, the fixed 3b fails it.
+  - Checks: "g2b" (3b's own regex, read from the test file, finds the tile's number in the tile's own words and never passes on no
+    match); a guard that the tile and its row agree.
