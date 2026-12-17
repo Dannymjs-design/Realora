@@ -32105,7 +32105,7 @@ Answer with the JSON object described by the response format.`;
             // (1.29) the panel's own score follows this read when it is newer than the tab's (the live check's read a minute ago, or the one run()
             // began with): the score the working line names is the score Claude reads, and the panel shows it at once — only with its own box, as
             // Claude takes it (review: a /light whose box didn't come back in the 8 s put a score on the LIVE line that Claude wasn't reading)
-            if (cur.key === myKey && !(+cur.gameAt > +askT[0])) { const w2 = cur.game; cur.game = g2; cur.gameAt = askT[0]; lgsSee(g2); settleOpen(myKey, g2); rsRead(w2, g2); workDrawn = ''; } // (1.63.16 review: the next step draws the whole panel — the score Claude reads on it at once)
+            if (cur.key === myKey && !(+cur.gameAt > +askT[0])) { const w2 = cur.game; lgsSee(g2); cur.game = g2; cur.gameAt = askT[0]; settleOpen(myKey, g2); rsRead(w2, g2); workDrawn = ''; } // (1.63.16 review: the next step draws the whole panel — the score Claude reads on it at once)
             data.game = g2; data.stats = s2; if (Array.isArray(p2?.plays)) data.plays = p2;
             if (data.flow) data.flow = { ...data.flow, now: (m2 && flowSummary(m2, target.sport)) || periodSummary(s2, g2, target.sport) || flowFresh(data.flow.now, g2, target.sport) };
             if (st2 && f2) { let pn = null; try { pn = pbpSummary(f2, target.sport); } catch { /* keep the one gathered */ } if (pn) data.extra = { ...data.extra, pbpNow: pn }; }
