@@ -185,13 +185,13 @@ const click = (S, act, data = {}) => S.onClick({ target: { closest: () => ({ dat
     R.st.multi = { v: 1, sets: [] };
     S.multiPut({ id: 'sum', made: now - 2 * 864e5, games: [g(501, now - 864e5), g(502, now - 864e5)] });
     const s = S.multiGet('sum');
-    const games = [{ ...g(501), key: 'nba:501', rec: { settled: { at: now, picks: [{ ref: 'T1', done: 'won' }] } }, state: '' }, { ...g(502), key: 'nba:502', rec: { settled: { at: now, picks: [{ ref: 'T1', done: 'lost' }, { ref: 'T2', done: 'void' }] } }, state: '' }];
+    const games = [{ ...g(501), key: 'nba:501', rec: { settled: { at: now, firm: true, picks: [{ ref: 'T1', done: 'won' }] } }, state: '' }, { ...g(502), key: 'nba:502', rec: { settled: { at: now, firm: true, picks: [{ ref: 'T1', done: 'lost' }, { ref: 'T2', done: 'void' }] } }, state: '' }];
     const top = [{ gi: 0, ref: 'T1' }, { gi: 1, ref: 'T1' }, { gi: 1, ref: 'T2' }];
     let ok = false, t = null; try { t = S.multiTally(top, [], games); ok = S.multiSumKeep(s, games, top, [], t, 60); } catch { ok = false; }
     const sum = (S.multiGet('sum') || {}).sum, bytes = sum ? JSON.stringify(sum).length : 0;
     check('§4 a list whose games are all settled keeps its summary: the tally (1 in · 1 out · 1 void) and each shown leg\'s mark', ok && !!sum && JSON.stringify(sum.t.l) === '[1,1,1,0,0,0]' && JSON.stringify(sum.m) === '[[0,"T1",0,"w"],[1,"T1",0,"l"],[1,"T2",0,"v"]]' && sum.k === 'team' && sum.T === 60, sum);
     console.log(`MEASURE the summary of a settled 2-game list with 3 legs: ${bytes} bytes in storage`);
-    const big = Array.from({ length: 16 }, (_, i) => ({ key: `nba:${600 + i}`, rec: { settled: { at: now, picks: [1, 2, 3, 4].map(k => ({ ref: `T${k}`, done: k % 2 ? 'won' : 'lost' })) } }, state: '' }));
+    const big = Array.from({ length: 16 }, (_, i) => ({ key: `nba:${600 + i}`, rec: { settled: { at: now, firm: true, picks: [1, 2, 3, 4].map(k => ({ ref: `T${k}`, done: k % 2 ? 'won' : 'lost' })) } }, state: '' }));
     const topB = big.flatMap((x, gi) => [1, 2, 3].map(k => ({ gi, ref: `T${k}` }))).slice(0, 12), combosB = Array.from({ length: 12 }, (_, i) => ({ legs: [0, 1, 2, 3, 4, 5].map(j => ({ gi: (i + j) % 16, ref: `T${1 + (j % 4)}` })) }));
     let bigBytes = 0; try { S.multiPut({ id: 'big', made: now - 2 * 864e5, games: big.map((x, i) => g(501 + (i % 6), now - 864e5)) }); const sB = S.multiGet('big'); S.multiSumKeep(sB, big, topB, combosB, S.multiTally(topB, combosB, big), 60); bigBytes = JSON.stringify(S.multiGet('big').sum || {}).length; } catch { bigBytes = -1; }
     console.log(`MEASURE the summary of a settled 16-game list (12 best picks, 12 six-leg combos): ${bigBytes} bytes in storage (60 legs' marks at most)`);
