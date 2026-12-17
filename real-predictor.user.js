@@ -19668,6 +19668,159 @@ Answer with the JSON object described by the response format.`;
       return { ...g, periodName: `End ${ordN(p)}`, timeRemainingMinutes: 0, timeRemainingSeconds: 0, ...(g.clockDecimal != null ? { clockDecimal: 0 } : {}) };
     } catch { return g; }
   }
+  /* 1.66.1 (a) — the break on the LIVE head (the user, after tonight's watches). Between periods of a countdown team sport — basketball,
+   * football, the NHL (BRK_SPORTS) — the LIVE line says so in plain words and what comes next: "Between quarters — the 2nd starts at
+   * 10:00", "Halftime — the 2nd half starts at 20:00", "1st intermission — the 2nd period starts at 20:00", "End of regulation — overtime
+   * next (5:00)" (PERIOD_MIN; overtime's own length — otLenOf: OT_MIN, the play-offs' in the NHL and the NFL; none in college football,
+   * whose overtime has no clock). A break is Real's own form ("End 1st", "Half", "Halftime", "1st Int", "End OT" — brkFix's "End 1st" too),
+   * or a period's clock at 0:00 with the next not begun; never soccer (socBreak's own), baseball or a one-on-one sport. Under it, the period
+   * just played (brkLineOf): its score from Real's period rows — only when they add up to the score, nothing after it — and two or three
+   * of the team box's widest gaps (brkGaps: basketball's field goals, threes, free throws, turnovers, rebounds; hockey's shots, power plays,
+   * faceoffs; football's yards, turnovers, sacks — never its team "td", the defence's touchdowns alone). Real's team box is the game so far:
+   * read at this break (brkBoxAt: its moment, cur.boxMom, was this break at this score), at the first break it is the period's own; at a
+   * later one the period's own only against this tab's box at the break before (brkSnap — tab memory, a box whose moment was that break,
+   * nothing stored), else said as "through the 3rd quarter:" / "1st half:". A gap not read is left out; with no box of this break only the
+   * score; the line goes with the break. Display only: no request, nothing stored, nothing to Claude, the review, the learners, Edge or the
+   * problem log; memoised per game state (brkMem) as trdGameNums is. */
+  const BRK_SPORTS = new Set(['nba', 'wnba', 'ncaam', 'ncaaw', 'nfl', 'ncaaf', 'nhl']), BRK_Z = 0.75, BRK_SNAP_MAX = 40;
+  const BRK_KEEP = ['pts', 'fg', '3fg', 'fts', 'to', 'reb', 'oreb', 'dreb', 'sog', 'pp%', 'ppo', 'fo%', 'yds', 'sack'];
+  const BRK_HALF = /half ?time|^half$|^ht$/i;
+  const brkSnap = new Map(), brkMem = { sig: '', rows: null, tb: null, mom: null, v: '' }; // (brkSnap: `${game key}|${n}` → { A, H }, the team box at the break after period n)
+  /** The period a break's name says just ended — "End 1st", "1st Int", "End OT", "End 2OT", "End of Regulation", "End of 1st Half" (a
+   *  quarter sport's 2nd) —, or null when it names none. */
+  function brkNum(pn, P) {
+    const t = ` ${String(pn || '').toLowerCase()} `;
+    const ot = /(?:\b(\d+)\s*(?:st|nd|rd|th)?\s*|\b)(?:ot|overtime)\b/.exec(t); if (ot) return P + (ot[1] ? +ot[1] : 1);
+    if (/\bregulation\b/.test(t)) return P;
+    const d = /(\d+)/.exec(t), w = /\b(first|second|third|fourth)\b/.exec(t), k = d ? +d[1] : w ? ['first', 'second', 'third', 'fourth'].indexOf(w[1]) + 1 : null;
+    if (!(k >= 1)) return null;
+    return /\bhalf\b/.test(t) && P === 4 ? 2 * k : k;
+  }
+  /** A period's clock at 0:00 — Real's minutes and seconds, no tenths left (college football's own display fields first, as periodLeft). */
+  const brkZero = (g, sport) => { const ai = g.additionalInfo || {}, fb = sport === 'ncaaf' && ai.displayMinutes != null && ai.displayMinutes !== '' && Number.isFinite(+ai.displayMinutes), m = fb ? ai.displayMinutes : g.timeRemainingMinutes, sx = fb ? ai.displaySeconds : g.timeRemainingSeconds; return m != null && m !== '' && +m === 0 && !(+sx > 0) && !(parseFloat(g.clockDecimal) > 0); };
+  /** The break the game on screen is at → { n: the period just played (past regulation P + the overtime's number), P, pm, kind: 'q'
+   *  between quarters | 'half' | 'int' the NHL's intermission | 'reg' regulation's end, level | 'ot' an overtime's end, level | 'so' the
+   *  NHL's shoot-out next, k, ot: overtime's minutes (0: no clock) } — or null (no break, a sport without, a winner at the end). */
+  function brkOf(g, sport) {
+    if (!g || !BRK_SPORTS.has(sport) || !isLive(g) || playedOut(g)) return null;
+    const P = REG_PERIODS[sport], pm = PERIOD_MIN[sport]; if (!P || !pm) return null;
+    const pn = String(g.periodName || '').trim(), per = +g.period || 0;
+    if (BREAK_NOT.test(pn) || /shoot|^so$/i.test(pn)) return null;
+    let n = null, half = false;
+    if (BRK_HALF.test(pn)) { n = P % 2 === 0 ? P / 2 : null; half = true; }
+    else if (/^end\b/i.test(pn) || INT_WORD.test(pn) || /intermission/i.test(pn)) n = brkNum(pn, P) ?? (per >= 1 ? per : null);
+    else if (!countsUp(sport) && per >= 1 && brkZero(g, sport) && (per >= 2 || (+g.awayTeamScore || 0) + (+g.homeTeamScore || 0) > 0)) n = per; // (a period's clock run out, the next not begun — never a 0:00 at 0-0 in the 1st: the tip, before Real's clock is set)
+    if (!(n >= 1) || n > P + 9 || (!half && per >= 1 && n > per)) return null;
+    const level = (+g.awayTeamScore || 0) === (+g.homeTeamScore || 0), post = /post/i.test(String(g.seasonType || ''));
+    if (n < P) return { n, P, pm, kind: 2 * n === P ? 'half' : sport === 'nhl' ? 'int' : 'q' };
+    if (!level) return null; // (regulation's or an overtime's end with a winner: the final comes)
+    const ot = sport === 'ncaaf' ? 0 : otLenOf(sport, g);
+    if (n === P) return { n, P, pm, kind: 'reg', ot };
+    if (sport === 'nhl' && !post) return n === P + 1 ? { n, P, pm, kind: 'so' } : null; // (the regular season: one overtime, then a shoot-out)
+    if (sport === 'nfl' && !post) return null; // (one overtime outside the play-offs: level after it is a tie)
+    return { n, P, pm, kind: 'ot', k: n - P, ot };
+  }
+  /** The banner's words for a break (brkOf). */
+  function brkWords(B) {
+    if (!B) return '';
+    const nx = ordN(B.n + 1);
+    if (B.kind === 'q') return `Between quarters — the ${nx} starts at ${B.pm}:00`;
+    if (B.kind === 'half') return `Halftime — the ${B.P === 2 ? '2nd half' : `${nx} quarter`} starts at ${B.pm}:00`;
+    if (B.kind === 'int') return `${ordN(B.n)} intermission — the ${nx} period starts at ${B.pm}:00`;
+    if (B.kind === 'reg') return `End of regulation — overtime next${B.ot ? ` (${B.ot}:00)` : ''}`;
+    if (B.kind === 'so') return 'End of overtime — a shoot-out next';
+    if (B.kind === 'ot') return `End of ${B.k > 1 ? `the ${ordN(B.k)} ` : ''}overtime — another overtime next${B.ot ? ` (${B.ot}:00)` : ''}`;
+    return '';
+  }
+  /** "Q1", "H1" (halves), "P2" (hockey), "OT", "2OT". */
+  const brkLab = (n, P, sport) => (n > P ? `${n - P > 1 ? n - P : ''}OT` : `${sport === 'nhl' ? 'P' : P === 2 ? 'H' : 'Q'}${n}`);
+  /** Period n's score from Real's rows (in their order, as partsScore reads them) → [away, home] — only when rows 1..n each have a score,
+   *  add up to the game's score and no row after n has points; else null. */
+  function brkRow(rows, n, g) {
+    if (!Array.isArray(rows) || !g) return null;
+    const rs = rows.filter(q => q && !/^[a-z]$/i.test(String(q.label ?? '').trim()));
+    const ord = rs.every(q => Number.isFinite(+q.sequence) && q.sequence !== '' && q.sequence != null) ? rs.slice().sort((p, q) => +p.sequence - +q.sequence) : rs;
+    if (ord.length < n) return null;
+    const has = q => q.awayTeamScore != null && q.homeTeamScore != null && q.awayTeamScore !== '' && q.homeTeamScore !== '' && Number.isFinite(+q.awayTeamScore) && Number.isFinite(+q.homeTeamScore);
+    const first = ord.slice(0, n); if (!first.every(has)) return null;
+    if (ord.slice(n).some(q => (+q.awayTeamScore || 0) + (+q.homeTeamScore || 0) > 0)) return null;
+    if (first.reduce((t, q) => t + +q.awayTeamScore, 0) !== (+g.awayTeamScore || 0) || first.reduce((t, q) => t + +q.homeTeamScore, 0) !== (+g.homeTeamScore || 0)) return null;
+    return [+ord[n - 1].awayTeamScore, +ord[n - 1].homeTeamScore];
+  }
+  /** One side's team-box numbers the period line reads (label → [n] or [made, tried]); null without its row. */
+  function brkSide(tb, tid) {
+    const r = tid == null ? null : (tb || []).find(x => x && String(x.teamId) === String(tid)); if (!r) return null;
+    const m = statMap(r.statValues), o = {};
+    for (const l of BRK_KEEP) if (l in m) { const v = parseStat(m[l]); if (v && v.every(Number.isFinite)) o[l] = v; }
+    return o;
+  }
+  /** Whether the team box on screen is the box at break n: read while the game stood at that break at this score (its moment —
+   *  cur.boxMom, as rowsBehind reads it), and its own points, where it has them, the score's. */
+  function brkBoxAt(g, sport, n, A, H) {
+    const m = cur.boxMom; if (!m || m.key !== cur.key || !m.where || +m.at !== +cur.boxAt) return false;
+    let w = null; try { w = JSON.parse(m.where); } catch { return false; }
+    if (!Array.isArray(w) || String(w[8] ?? '') !== scoreSig(g)) return false;
+    if (A.pts && H.pts && (A.pts[0] !== (+g.awayTeamScore || 0) || H.pts[0] !== (+g.homeTeamScore || 0))) return false;
+    const B = brkOf({ ...g, period: w[0], periodName: w[1], timeRemainingMinutes: w[2], timeRemainingSeconds: w[3], clockDecimal: w[4], status: w[7] }, sport);
+    return !!B && B.n === n;
+  }
+  const brkZ = (x, y) => Math.abs(x - y) / Math.sqrt(Math.max(0, x + y) + 1); // (how wide a gap is for its size: a count's difference over its spread)
+  /** The widest gaps between the sides, widest first, at most 3, each one read or left out: A, H the box now; A0, H0 the box at the
+   *  break before (the period's own: now less then — a number that went down is left out; faceoffs, a percentage, then never) or null
+   *  (the box as it is). ka, kh: the sides' keys; n: the periods the box covers (faceoffs' count). → [{ z, t }] */
+  function brkGaps(sport, A, H, A0, H0, ka, kh, n) {
+    const d0 = !!(A0 && H0), out = [], K = [ka, kh];
+    const val = (S, S0, l, i) => { const x = S && S[l] ? S[l][i] : undefined; if (!Number.isFinite(x)) return null; if (!d0) return x; const y = S0 && S0[l] ? S0[l][i] : undefined; return Number.isFinite(y) && x - y >= 0 ? x - y : null; };
+    const pair = (l, i = 0) => { const a = val(A, A0, l, i), h = val(H, H0, l, i); return a == null || h == null ? null : [a, h]; };
+    const add = (z, dif, min, t) => { if (Number.isFinite(z) && z >= BRK_Z && dif >= min) out.push({ z, t }); };
+    const made = (lab, l, min) => { const m = pair(l, 0), tr = pair(l, 1); if (!m || !tr || tr[0] < m[0] || tr[1] < m[1]) return; add(brkZ(m[0], m[1]), Math.abs(m[0] - m[1]), min, `${lab} ${m[0]}/${tr[0]} vs ${m[1]}/${tr[1]}`); };
+    const vs = (lab, p, min, z) => { if (p) add(z ?? brkZ(p[0], p[1]), Math.abs(p[0] - p[1]), min, `${lab} ${p[0]} vs ${p[1]}`); };
+    const more = (l, min, many, one, by = '') => { const p = pair(l); if (!p) return; const hi = p[0] >= p[1] ? 0 : 1; add(brkZ(p[0], p[1]), Math.abs(p[0] - p[1]), min, by ? `${many} by ${K[hi]} ${p[hi]}, by ${K[1 - hi]} ${p[1 - hi]}` : `${K[hi]} ${p[hi]} ${p[hi] === 1 ? one : many}, ${K[1 - hi]} ${p[1 - hi]}`); };
+    if (HOOPS.has(sport)) {
+      made('FG', 'fg', 2); made('threes', '3fg', 2); made('free throws', 'fts', 2); more('to', 2, 'turnovers', 'turnover');
+      const o = pair('oreb'), dr = pair('dreb'); vs('rebounds', pair('reb') || (o && dr ? [o[0] + dr[0], o[1] + dr[1]] : null), 3);
+    } else if (sport === 'nhl') {
+      vs('shots', pair('sog'), 3);
+      const pg = S => { const p = S && S['pp%'], o = S && S.ppo; if (!p || !o) return null; const pc = p[0] <= 1 ? p[0] * 100 : p[0]; return [Math.round((pc * o[0]) / 100), o[0]]; }; // (Real's pp% × its power plays, as ppGoals counts them)
+      const a1 = pg(A), h1 = pg(H), a0 = d0 ? pg(A0) : [0, 0], h0 = d0 ? pg(H0) : [0, 0];
+      if (a1 && h1 && a0 && h0) { const x = [a1[0] - a0[0], a1[1] - a0[1]], y = [h1[0] - h0[0], h1[1] - h0[1]]; if ([...x, ...y].every(v => v >= 0) && x[0] <= x[1] && y[0] <= y[1] && x[1] + y[1] > 0) add((2 * Math.abs(x[0] - y[0]) + Math.abs(x[1] - y[1])) / Math.sqrt(x[1] + y[1] + 1), Math.max(Math.abs(x[0] - y[0]), Math.abs(x[1] - y[1])), 1, `power plays ${ka} ${x[0]} for ${x[1]}, ${kh} ${y[0]} for ${y[1]}`); }
+      const f = d0 ? null : pair('fo%');
+      if (f) { let [pa, ph] = f; if (pa + ph <= 1.05) { pa *= 100; ph *= 100; } const N = 20 * Math.max(1, n); if (Math.abs(pa + ph - 100) <= 2) add(((Math.abs(pa - ph) / 100) * N) / Math.sqrt(N + 1), Math.abs(pa - ph), 10, `faceoffs won ${Math.round(pa)}% vs ${Math.round(ph)}%`); } // (a period's own share can't be told from two shares: only the box as it is)
+    } else {
+      const y = pair('yds'); if (y && y[0] + y[1] >= 0) vs('yards', y, 30, Math.abs(y[0] - y[1]) / Math.sqrt(10 * (y[0] + y[1]) + 1)); // (yards come in lumps: their spread is wider than a count's)
+      more('to', 1, 'turnovers', 'turnover'); more('sack', 2, 'sacks', 'sack', 'by'); // (to: the turnovers a side gave away; sack: what its defence did — Real's team "td" is never read here)
+    }
+    return out.sort((x, y) => y.z - x.z).slice(0, 3);
+  }
+  /** The period just played under the banner: "Q1: CLE 32–14 ORL · FG 13/22 vs 5/20 · ORL 6 turnovers, CLE 2" → { t, own } or null. */
+  function brkLineOf(g, sport, B, ka, kh) {
+    const row = brkRow(cur.livePeriods, B.n, g); if (!row) return null;
+    const head = `${brkLab(B.n, B.P, sport)}: ${ka} ${row[0]}–${row[1]} ${kh}`, A = brkSide(cur.liveTeamBox, g.awayTeamId), H = brkSide(cur.liveTeamBox, g.homeTeamId);
+    if (!A || !H || !brkBoxAt(g, sport, B.n, A, H)) return { t: head, own: null };
+    const k = `${cur.key}|${B.n}`; brkSnap.delete(k); brkSnap.set(k, { A, H }); while (brkSnap.size > BRK_SNAP_MAX) brkSnap.delete(brkSnap.keys().next().value); // (the newest box of this break: the next break's start)
+    const s0 = B.n >= 2 ? brkSnap.get(`${cur.key}|${B.n - 1}`) : null, own = B.n === 1 ? 'first' : s0 ? 'snap' : '';
+    const gaps = brkGaps(sport, A, H, own === 'snap' ? s0.A : null, own === 'snap' ? s0.H : null, ka, kh, B.n);
+    const q = own ? '' : B.n > B.P ? 'the game so far' : B.P === 4 && B.n === 2 ? '1st half' : `through the ${partWord(ordN(B.n), sport)}`;
+    return { t: `${head}${gaps.length ? ` · ${q ? `${q}: ` : ''}${gaps.map(x => x.t).join(' · ')}` : ''}`, own: gaps.length ? own || 'sofar' : null };
+  }
+  /** The LIVE line's break banner and, under it, the period just played (inside the LIVE line, each its own row — as nhlLiveHtml's); ''
+   *  when the game on screen is at no break. ka, kh: the sides as the LIVE line names them. */
+  function brkHeadHtml(g, sport, ka, kh) {
+    try {
+      if (!g || !BRK_SPORTS.has(sport) || !isLive(g)) return '';
+      const sig = [cur.key, sport, g.id, g.status, g.period, g.periodName, g.timeRemainingMinutes, g.timeRemainingSeconds, g.clockDecimal, g.awayTeamScore, g.homeTeamScore, g.seasonType, g.awayTeamId, g.homeTeamId, cur.boxAt || 0, ka, kh].join('|');
+      if (brkMem.sig === sig && brkMem.rows === cur.livePeriods && brkMem.tb === cur.liveTeamBox && brkMem.mom === cur.boxMom) return brkMem.v;
+      let v = '';
+      const B = brkOf(g, sport), words = brkWords(B);
+      if (words) {
+        const L = brkLineOf(g, sport, B, ka, kh), per = ordN(B.n);
+        const tip = !L ? '' : L.own === 'first' ? `The ${per}: its score from Real's period rows, its numbers from Real's team box at this break (the game so far is the ${per} alone). Display only.` : L.own === 'snap' ? `The ${per}'s own numbers: Real's team box at this break less its box at the break before, both read in this tab. Display only.` : L.own === 'sofar' ? `The ${per}'s score from Real's period rows; the numbers are Real's team box for the game so far, at this break. Display only.` : `The ${per}'s score from Real's period rows (no team box read at this break yet). Display only.`;
+        v = `<span class="brkw" style="flex-basis:100%;font-size:11.5px;font-weight:650">${esc(words)}</span>${L ? `<span class="brkp" style="flex-basis:100%;font-size:11px;color:var(--dim)" title="${esc(tip)}">${esc(L.t)}</span>` : ''}`;
+      }
+      Object.assign(brkMem, { sig, rows: cur.livePeriods, tb: cur.liveTeamBox, mom: cur.boxMom, v });
+      return v;
+    } catch { return ''; }
+  }
   function storeGame(o, at = Date.now()) {
     if (!o || !cur.game || !cur.watch || !isLive(cur.game)) return;
     if (storeSeen.key !== cur.key) storeSeen = { at: 0, n: 0, last: '', clk: '', key: cur.key }; // (another game: its first look starts afresh)
@@ -27764,7 +27917,7 @@ Answer with the JSON object described by the response format.`;
     const pauseNow = (pausedFor() > 0 && (lateSeen || readerRefused()) ? `<div class="warn"><b>Can't read Real on this tab</b> — ${esc(readerRefused() ? READER_NO_TXT : lateTxt('read the game'))}${cur.gameAt ? ` The score below is from ${esc(ago(cur.gameAt))}.` : ''}</div>`
       : pausedFor() > 0 ? `<div class="warn"><b>Live lines paused since ${esc(new Date(cur.gameAt || signedOutAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))}</b> — Real hasn't renewed this page's sign-in, so the panel can't read the game: the score and lines below are from ${esc(ago(cur.gameAt || signedOutAt))}. <span class="after">They catch up by themselves the moment Real's page loads anything — clicking Real's Feed or Game tab, or switching to another browser tab and back, wakes it.</span></div>`
         : g0 && isLive(g0) && staleFor() > 0 ? `<div class="warn note">The live score below is from ${esc(ago(cur.gameAt))} — Real hasn't answered since (the panel keeps asking every 36 s).</div>` : '');
-    const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${stopHtml()}${period ? `<span class="per"><span class="sep"> · </span>${esc(perName)}${showClk ? (sp0 === 'tennis' ? ` · ${esc(clk0)}` /* (1.63.3: the set's games — no clock for tickLive to run) */ : ` · <span class="gclk">${esc(clk0)}</span>`) : ''}</span>` : ''}${csLiveHtml((cur.preds && latestRec(cur.preds)) || r)}${nhlLiveHtml((cur.preds && latestRec(cur.preds)) || r)}</div>`
+    const liveNow = g0 && isLive(g0) ? `<div class="live" title="${esc(scoreLine(g0))}${cur.gameAt ? ` · read at ${esc(new Date(cur.gameAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }))}` : ''}"><i></i><span class="lv">LIVE</span><span class="sep"> · </span><span class="sc">${twoSides ? `${esc(awayName)} ${esc(g0.awayTeamScore ?? 0)}-${esc(g0.homeTeamScore ?? 0)} ${esc(homeName)}` : esc(r.label || '')}</span>${stopHtml()}${period ? `<span class="per"><span class="sep"> · </span>${esc(perName)}${showClk ? (sp0 === 'tennis' ? ` · ${esc(clk0)}` /* (1.63.3: the set's games — no clock for tickLive to run) */ : ` · <span class="gclk">${esc(clk0)}</span>`) : ''}</span>` : ''}${brkHeadHtml(g0, sp0, awayName, homeName) /* (1.66.1 a: the break and the period just played) */}${csLiveHtml((cur.preds && latestRec(cur.preds)) || r)}${nhlLiveHtml((cur.preds && latestRec(cur.preds)) || r)}</div>`
       + floorHeadHtml(g0) // (1.65.0 b: "LSU: all five starters on the bench since 3:38 of the 4th")
       + pauseNow
       + (moved && FOLLOW_SPORTS.has(cur.sport || r.sport) ? `<div class="warn note">The score has moved since this reading was made (${+was.away || 0}-${+was.home || 0} then) — its picks and grades are as read then; the line under each says how it's going.</div>` : '') : pauseNow;
