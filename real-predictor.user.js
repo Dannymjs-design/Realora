@@ -24126,8 +24126,8 @@ Answer with the JSON object described by the response format.`;
     const g = cur.game; if (!g || periodLeft(g, cur.sport) == null) return null;
     const sport = cur.sport, per = +g.period, key = cur.key;
     const own = clockObs.filter(x => x.key === key && x.period === per);
-    const srcs = EXT_LIST.map(n => [n, n === 'kalshi' && settings.kalshiClock !== true ? [] : extObs[n].filter(x => x.key === key && x.period === per)]).filter(([, o]) => o.length); // (1.29.2: Kalshi's only while ⚙'s setting is on)
-    const done = (e, from, behind = null, more) => e && { ...e, from, stopped: !e.running && (!!e.dense || e.state === 'stopped'), behind, ...more };
+    const srcs = EXT_LIST.filter(n => !EXT_PULL.has(n)).map(n => [n, n === 'kalshi' && settings.kalshiClock !== true ? [] : extObs[n].filter(x => x.key === key && x.period === per)]).filter(([, o]) => o.length); // (1.29.2: Kalshi's only while ⚙'s setting is on) (1.69.0 (L3): NCAA.com's and the play-by-play's never in the fusion — they only pull the clock down, extPull)
+    const done = (e, from, behind = null, more) => e && extPull({ ...e, from, stopped: !e.running && (!!e.dense || e.state === 'stopped'), behind, ...more }, now, key, per);
     if (!srcs.length) return done(clockEst(own, now, sport), 'real');
     const lg = extLags(now); let cands = [];
     if (own.length) cands.push({ from: 'real', obs: own, L: lg.real ?? null });
@@ -24166,7 +24166,7 @@ Answer with the JSON object described by the response format.`;
       if (st) { const l = st.c.obs[st.c.obs.length - 1]; best = { c: st.c, e: { ...st.e, left: l.left, running: false, state: 'stopped' } }; }
     }
     const from = best.c.from === 'mix' ? best.c.obs[best.c.obs.length - 1].from : best.c.from, Lf = from === 'real' ? lg.real : lg[from]; // (the merged stream: whose sighting was the latest)
-    return done(best.e, from, lg.base === 'real' && EXT_LIST.some(n => lg[n] != null) ? Math.max(0, -ref) : null, { moved: Lf != null ? Lf - ref : 0, refFrom, ...(from === 'kalshi' || refFrom === 'kalshi' ? { kal: true } : null) }); // (1.29.2: kal — Kalshi's clock or time: clockWho gives no figures)
+    return done(best.e, from, lg.base === 'real' && EXT_LIST.some(n => !EXT_PULL.has(n) && lg[n] != null) ? Math.max(0, -ref) : null, { moved: Lf != null ? Lf - ref : 0, refFrom, ...(from === 'kalshi' || refFrom === 'kalshi' ? { kal: true } : null) }); // (1.29.2: kal — Kalshi's clock or time: clockWho gives no figures)
   }
   /* Real's own live game store (found once in Real's webpack modules: the module with 'class GameStore', 'AddGames', 'GetGame'): Real's
    * socket pushes each game update into it — the clock, the score, the period — so the panel reads the game as Real's scoreboard shows it,
@@ -25882,6 +25882,30 @@ Answer with the JSON object described by the response format.`;
       extSee('nbap', { state: 'in', period, left, brk: false, a: +a.scoreAway || 0, h: +a.scoreHome || 0, ...(stop ? { stop: true } : null) }, when, st);
     }
   }
+  /** 1.69.0 (L3, after L2's "the clock waits for Real") — NCAA.com's and the play-by-play's clock may only pull the panel's clock DOWN, or
+   *  hold it: never push it back up (the user: "time just goes up and down"). Their sightings come seconds after the moment they are of
+   *  (a play is posted after it happens; NCAA.com's copy is as old as its last play), so a clock run on from them is put back up at every
+   *  whistle they tell late — in the simulation (tests/_clocksim.js, every figure invented), with 1.29's fusion moving Real's clock onto
+   *  the play-by-play's time, about 50 times an hour. So they are never in the fusion (no lag of theirs moves Real's clock, no estimate of
+   *  theirs runs): their newest sighting of this period is a ceiling — its own number; while the panel's clock itself runs, less at most
+   *  PULL_RUN s for a play that left the clock running (none after a play that stopped it, none while the panel's clock is held: a
+   *  ceiling run on through a whistle would take the clock under the true one) — and the panel's clock (Real's own, L2's rules, or 1.29's
+   *  fusion of the others) is taken down to it when it is above it, by PULL_MAX s at most (more is a feed in error). A newer sighting, or
+   *  the panel's clock coming to a hold, can raise the ceiling by PULL_RUN at most, and the clock shown (glideTo) waits below a rise of
+   *  CLK_WAIT_UP or less: it never shows one. A ceiling over the clock does nothing; soccer's clock (it counts up) is never touched. */
+  const EXT_PULL = new Set(['ncaa', 'nbap']), PULL_RUN = CLK_WAIT_UP, PULL_MAX = 20; // (PULL_RUN: L2's own CLK_WAIT_UP — a rise the clock shown never shows)
+  function extPull(c, now, key, per) {
+    if (!c || countsUp(cur.sport)) return c;
+    let lo = null;
+    for (const n of EXT_PULL) {
+      if (!extObs[n]) continue;
+      const arr = extObs[n]; let x = null; for (let i = arr.length - 1; i >= 0 && !x; i--) if (arr[i].key === key && arr[i].period === per) x = arr[i];
+      if (!x || x.at > now) continue;
+      const v = x.left - (x.stop || !c.running ? 0 : Math.min(PULL_RUN, Math.max(0, (now - x.at) / 1000)));
+      if (v < c.left - 0.05 && c.left - v <= PULL_MAX && (!lo || v < lo.v)) lo = { n, v };
+    }
+    return lo ? { ...c, left: Math.max(0, lo.v), from: lo.n, pulled: true, down: c.left - Math.max(0, lo.v), moved: 0, behind: null } : c; // (behind: the fusion's figure was of another clock)
+  }
   /* ================================================================== */
   /*  1.29.2 — Kalshi's live game data, one more outside clock (the user: "a more low-latency time it can pull from? looks like whatever   */
   /*  kalshi uses it updates faster visually … this will help with the live projection jumps and pauses"). OPT-IN: ⚙ "Kalshi's live game */
@@ -26385,7 +26409,7 @@ Answer with the JSON object described by the response format.`;
   const REF_TIME = { real: "Real's scoreboard's time", nhl: "the NHL's feed's time", espn: "ESPN's time", nba: "the NBA's feed's time", ncaa: "NCAA.com's time", nbap: "the NBA's play-by-play's time" };
   // (1.29.2: a clock from Kalshi's live game data, or one moved onto Kalshi's time, says whose it is and nothing more — no lag figures:
   // Kalshi's terms rule out benchmarking its feed)
-  const clockWho = c => (!c ? '' : c.kal ? (c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}` : "Real's own clock") : c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}${c.moved >= 0.5 ? `, moved on ~${Math.round(c.moved)} s to ${REF_TIME[c.refFrom] || "the leading clock's time"}${c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : ''}` : c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : c.behind != null ? " — level with Real's scoreboard" : ''}` : `Real's own clock${c.behind >= 0.5 ? `, moved on ~${Math.round(c.behind)} s to the outside clock's time (Real's scoreboard runs ~${Math.round(c.behind)} s behind it)` : ''}`); // (review: a source behind Real's scoreboard, moved on to its time, says so — never "level")
+  const clockWho = c => (!c ? '' : c.kal ? (c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}` : "Real's own clock") : c.pulled ? `the clock from ${EXT_WHO[c.from] || c.from}${c.down >= 0.5 ? `, taken down ~${Math.round(c.down)} s to its newest play` : ''}` /* (1.69.0 (L3): NCAA.com's and the play-by-play's only ever take the clock down — extPull) */ : c.from && c.from !== 'real' ? `the clock from ${EXT_WHO[c.from] || c.from}${c.moved >= 0.5 ? `, moved on ~${Math.round(c.moved)} s to ${REF_TIME[c.refFrom] || "the leading clock's time"}${c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : ''}` : c.behind >= 0.5 ? ` — Real's scoreboard ~${Math.round(c.behind)} s behind it` : c.behind != null ? " — level with Real's scoreboard" : ''}` : `Real's own clock${c.behind >= 0.5 ? `, moved on ~${Math.round(c.behind)} s to the outside clock's time (Real's scoreboard runs ~${Math.round(c.behind)} s behind it)` : ''}`); // (review: a source behind Real's scoreboard, moved on to its time, says so — never "level")
   /** The LIVE line's clock as Real shows it: "5:40", "0:09.3" in the last minute. */
   const headClock = s => { const x = Math.max(0, s); return x < 60 ? `0:${(Math.floor(x * 10) / 10).toFixed(1).padStart(4, '0')}` : `${Math.floor(x / 60)}:${String(Math.floor(x % 60)).padStart(2, '0')}`; };
   /** 1.63.5 (Leeds v Liverpool watched: "level with 3:48 of the 1st half left" beside "2:25.0 left", "~8 min left" beside "6:49.7"; the clock at

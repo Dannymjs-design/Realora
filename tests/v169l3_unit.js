@@ -24,8 +24,10 @@
 //    read at the scoreboard's cadence; an answer for another game a failure;
 //  - the request's shape (exactly 1.29's outside-clock GET); nothing stored but the request counts (and the version flag), nothing in the
 //    problem log but the one line; clockWho names the two clocks;
-//  - the fusion: in the made-up simulation (tests/_clocksim.js) the play-by-play, dated at its plays' own moments, is learnt as the
-//    reference and the clock follows it.
+//  - the ceiling (after L2's "the clock waits for Real", at the coordinator's word): the two new clocks are never in the fusion; their
+//    newest sighting of the period may only take the panel's clock down or hold it — its own number, less at most PULL_RUN (2 s) while
+//    the panel's clock runs after a play that left it running —, never up, never more than PULL_MAX (20 s), never soccer's; in the
+//    made-up simulation (tests/_clocksim.js) the clock shown goes back up no more than with L2's rules alone, and is nearer the truth.
 const { load, check, done } = require('./_script');
 const { scoreShown } = require('./_clocksim');
 const fs = require('fs'), path = require('path');
@@ -33,7 +35,7 @@ const FILE = process.env.RP_FILE || path.join(__dirname, '..', 'real-predictor.u
 const SRC = fs.readFileSync(FILE, 'utf8');
 const has = n => new RegExp(`(?:const|let|var|function)\\s+${n}\\b|[,{]\\s*${n}\\s*=`).test(SRC);
 let NOW = Date.parse('2026-12-18T00:40:00Z'); Date.now = () => NOW;
-const WANT = ['extTick', 'extGame', 'extState', 'extObs', 'extSee', 'extReport', 'extDead', 'extLags', 'clockNow', 'clockEst', 'clockWho', 'noteObs', 'cur', 'view', 'clockObs', 'settings', 'glideTo',
+const WANT = ['extTick', 'extGame', 'extState', 'extObs', 'extSee', 'extReport', 'extDead', 'extLags', 'clockNow', 'clockEst', 'clockWho', 'extPull', 'noteObs', 'cur', 'view', 'clockObs', 'settings', 'glideTo',
   'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'EXT_SPORTS', 'EXT_HOSTS', 'EXT_WHO', 'NCAA_URL', 'NBAP_URL', 'ncaaPick', 'ncaaSecs', 'ncaaPeriod', 'ncaaSight', 'ncaaRefused', 'ncaaLists', 'nbapStop', 'nbapSecs', 'edgeSummary'];
 const NAMES = WANT.filter(has);
 const L = store => load(NAMES, store, { file: FILE, gm: GM.fn });
@@ -279,22 +281,58 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     check('…nor in Edge\'s summary', !/nbap|ncaa\.com|play-by-play/.test(es));
   }
 
-  // ============ 6. whose clock, and the fusion ============
+  // ============ 6. whose clock, and the ceiling (the coordinator's word after L2's "the clock waits for Real": the new sources may only
+  //   pull the clock down or hold it, never push it back up) ============
   {
     const S = L({});
-    const w1 = T(() => S.clockWho({ from: 'nbap', moved: 0, refFrom: 'nbap', behind: 2.2 }), ''), w2 = T(() => S.clockWho({ from: 'real', moved: 0, refFrom: 'ncaa', behind: 6 }), ''), w3 = T(() => S.clockWho({ from: 'ncaa', moved: 0, refFrom: 'ncaa', behind: 0 }), '');
-    check('clockWho names the two clocks: "the clock from the NBA\'s play-by-play", "the clock from NCAA.com\'s game feed"', /the clock from the NBA's play-by-play/.test(w1) && /the clock from NCAA\.com's game feed/.test(w3) && /Real's own clock/.test(w2), [w1, w2, w3]);
-    // the made-up simulation (tests/_clocksim.js — its parameters invented): Real's own clock sparse (pushed every 10–30 s, 3 s behind), ESPN
-    // 9 s behind; the play-by-play's plays dated at their own moments (0.3–1.5 s after the play), readable 2–6 s later, polled every 3.6 s
+    const w1 = T(() => S.clockWho({ from: 'nbap', pulled: true, down: 3.2, moved: 0, behind: null }), ''), w3 = T(() => S.clockWho({ from: 'ncaa', pulled: true, down: 0.2, moved: 0, behind: null }), ''), w2 = T(() => S.clockWho({ from: 'real', moved: 0, behind: null }), '');
+    check('clockWho names the two clocks: "the clock from the NBA\'s play-by-play, taken down ~3 s to its newest play", "the clock from NCAA.com\'s game feed"', /^the clock from the NBA's play-by-play, taken down ~3 s to its newest play$/.test(w1) && /^the clock from NCAA\.com's game feed$/.test(w3) && /Real's own clock/.test(w2), [w1, w2, w3]);
+    const wk = T(() => S.clockWho({ from: 'nbap', pulled: true, down: 3.2, kal: true }), '');
+    check('…and with Kalshi\'s clock in the mix, no figure (1.29.2\'s rule)', wk === "the clock from the NBA's play-by-play", wk);
+    // the ceiling itself (extPull): the newest sighting of this period, its own number; while the panel's clock runs, less at most PULL_RUN
+    const P = L({}), k = 'nba:881', base = Date.parse('2026-12-18T01:00:00Z');
+    const pull = (c, sights, now = base, sport = 'nba') => T(() => { P.cur.key = k; P.cur.sport = sport; P.extObs.nbap = sights.map(x => ({ key: k, period: 4, src: 'nbap', ...x })); P.extObs.ncaa = []; return P.extPull({ period: 4, running: true, from: 'real', moved: 0, ...c }, now, k, 4); }, null);
+    const run = { left: 105 }, at1 = base - 1000, at5 = base - 5000;
+    const p1 = pull(run, [{ left: 100, at: at1 }]), p5 = pull(run, [{ left: 100, at: at5 }]);
+    check('a play 1 s ago at 1:40 with the clock running and the panel\'s at 1:45 (running): taken down to 1:39 — the play\'s own number less the second since', p1 && Math.abs(p1.left - 99) < 1e-6 && p1.from === 'nbap' && p1.pulled === true && Math.abs(p1.down - 6) < 1e-6, p1);
+    check('…5 s ago: down to 1:38 at most (PULL_RUN — L2\'s own CLK_WAIT_UP, 2 s: what the ceiling may rise by later is a rise the clock shown never shows)', p5 && Math.abs(p5.left - 98) < 1e-6, p5 && p5.left);
+    const ps = pull(run, [{ left: 100, at: at5, stop: true }]), ph = pull({ left: 105, running: false }, [{ left: 100, at: at5 }]);
+    check('…a play that stopped the clock (a foul): held at its own number, no run', ps && Math.abs(ps.left - 100) < 1e-6, ps && ps.left);
+    check('…the panel\'s clock held (a whistle no one has told yet, L2\'s wait): the ceiling held at its own number too — a ceiling run on through a whistle would take the clock under the true one', ph && Math.abs(ph.left - 100) < 1e-6 && ph.running === false, ph);
+    const pu = pull({ left: 97 }, [{ left: 100, at: at1 }]), pf = pull({ left: 130 }, [{ left: 100, at: at1 }]), po = pull({ left: 105 }, [{ left: 100, at: at1, period: 3 }]);
+    check('…never up: a ceiling over the panel\'s clock does nothing (1:37 stays 1:37)', pu && pu.left === 97 && !pu.pulled, pu);
+    check('…never more than PULL_MAX (20 s) down: a feed that far below is a feed in error', pf && pf.left === 130 && !pf.pulled, pf && pf.left);
+    check('…only this period\'s sightings', po && po.left === 105 && !po.pulled, po && po.left);
+    const pn = pull({ left: 105 }, [{ left: 100, at: base + 2000 }]);
+    check('…never a sighting dated after now', pn && pn.left === 105, pn && pn.left);
+    const pc = T(() => { P.cur.key = 'soccer:9'; P.cur.sport = 'soccer'; P.extObs.nbap = [{ key: 'soccer:9', period: 2, left: 100, at: at1 }]; return P.extPull({ period: 2, running: true, left: 105 }, base, 'soccer:9', 2); }, null);
+    check('…and never a clock that counts up (soccer\'s)', pc && pc.left === 105, pc);
+    // through clockNow: Real's store dense; a play-by-play sighting ahead pulls the clock down; neither new source is ever the fusion's reference
+    const C = L({}), ck = 'nba:882';
+    const r0 = T(() => {
+      Object.assign(C.cur, { key: ck, sport: 'nba', watch: { id: 882, sport: 'nba' }, gameId: 882, data: { sport: 'nba', names: { a: ['AWY'], h: ['HOM'] } } });
+      const gm = l => ({ id: 882, sport: 'nba', status: 'inprogress', period: 4, periodName: '4th', timeRemainingMinutes: Math.floor(l / 60), timeRemainingSeconds: Math.round(l % 60), awayTeamScore: 90, homeTeamScore: 88 });
+      for (let s = 0; s <= 20; s++) { const g = gm(300 - s); C.cur.game = g; C.cur.gameAt = base + s * 1000; C.noteObs(g, base + s * 1000, 'store'); }
+      const own = C.clockNow(base + 20500);
+      C.extSee('nbap', { state: 'in', period: 4, left: 276, brk: false, a: 90, h: 88 }, base + 20000, { flip: false, hist: [], used: 0, ignored: 0, brk: 0 });
+      const with1 = C.clockNow(base + 20500);
+      return { own, with1 };
+    }, null);
+    check('clockNow: Real\'s store at 4:40 (every second), the play-by-play\'s newest play at 4:36 — the clock taken down to it (4:35.5), the play-by-play named', r0 && r0.own && r0.with1 && Math.abs(r0.with1.left - 275.5) < 0.01 && r0.with1.from === 'nbap' && r0.own.left > 279, r0 && [r0.own && r0.own.left, r0.with1 && r0.with1.left, r0.with1 && r0.with1.from]);
+    check('…and never the fusion\'s reference: no lag of theirs moves Real\'s clock onto their time (refFrom never NCAA.com\'s or the play-by-play\'s)', r0 && r0.with1 && r0.with1.refFrom !== 'nbap' && r0.with1.refFrom !== 'ncaa', r0 && r0.with1 && r0.with1.refFrom);
+    // the made-up simulation (tests/_clocksim.js — its parameters invented): the clock shown (clockNow through glideTo, every 0.25 s) over
+    // whole games, Real's store sparse (every 10–30 s, 3 s behind) or Real read every 15 s, ESPN 9 s behind; the play-by-play's plays dated
+    // at their own moments (0.3–1.5 s after the play), readable 2–6 s later, polled every 3.6 s; NCAA.com's copy as of its last play logged
+    // (1–4 s late), made up to 5 s before each read every 5 s
     const SN = ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs', 'glideTo', 'settings', 'extLags'].filter(has);
-    let a = 0, b = 0, n = 0, ref = 0, refN = 0;
-    for (const seed of [1, 2, 3]) {
-      const r0 = T(() => scoreShown(load(SN, {}, { file: FILE }), 'nba', 'sparse', seed), null), r1 = T(() => scoreShown(load(SN, {}, { file: FILE }), 'nba', 'sparse', seed, { nbap: 1 }), null);
-      if (!r0 || !r1 || typeof r1 !== 'object') { a = NaN; break; }
-      a += r0.err * r0.n; b += r1.err * r1.n; n += r0.n; ref += r1.refs.nbap || 0; refN += Object.values(r1.refs).reduce((x, y) => x + y, 0);
+    const sum = (sport, real, o) => { const g = { err: 0, shown: 0, n: 0, rises: 0, up: 0, drop: 0, frozen: 0, mins: 0, from: 0 }; for (const seed of [1, 2, 3]) { const r = T(() => scoreShown(load(SN, {}, { file: FILE }), sport, real, seed, o), null); if (!r || typeof r !== 'object') return null; g.err += r.err * r.n; g.shown += r.shown * r.n; g.n += r.n; g.rises += r.rises; g.up += r.up; g.drop = Math.max(g.drop, r.drop); g.frozen += r.frozen; g.mins += r.mins; g.from += (r.from.nbap || 0) + (r.from.ncaa || 0); } g.err /= g.n; g.shown /= g.n; return g; };
+    for (const [sport, real, o, nm] of [['nba', 'sparse', { nbap: 1 }, "NBA, Real's store sparse, with the play-by-play"], ['nba', 'reads', { nbap: 1 }, 'NBA, Real read every 15 s, with the play-by-play'], ['ncaaw', 'sparse', { ncaa: 1 }, "women's college, Real's store sparse, with NCAA.com"]]) {
+      const a = sum(sport, real, {}), b = sum(sport, real, o);
+      check(`the simulation, ${nm} (3 games): the clock shown goes back up no more often and by no more than without (L2's rules alone)`, a && b && b.rises <= a.rises && b.up <= a.up + 0.5, a && b && { without: [a.rises, +a.up.toFixed(1)], with: [b.rises, +b.up.toFixed(1)] });
+      check('…nearer the truth (the clock shown\'s mean error), its largest one-frame drop no bigger, and the new source took it down for part of the game', a && b && b.shown < a.shown && b.drop <= a.drop + 0.01 && b.from > 0, a && b && { without: [+a.shown.toFixed(2), +a.drop.toFixed(2)], with: [+b.shown.toFixed(2), +b.drop.toFixed(2)], frames: b.from });
     }
-    check('the fusion (made-up simulation, NBA, Real sparse): the play-by-play, dated at its plays\' own moments, is learnt as the reference most of the game (extLags — the least lag)', refN > 0 && ref / refN >= 0.8, [ref, refN]);
-    check('…and the clock follows it: clockNow\'s error well under half of what it is without (Real\'s clock and ESPN\'s alone)', Number.isFinite(a) && n > 0 && b / n < 0.6 * (a / n), [a / n, b / n]);
+    const d0 = sum('nba', 'dense', {}), d1 = sum('nba', 'dense', { nbap: 1 });
+    check('…Real\'s store sending its clock every second: the clock shown never goes up with or without, and its error is the same (±0.02 s)', d0 && d1 && d0.rises === 0 && d1.rises === 0 && Math.abs(d1.shown - d0.shown) <= 0.02, d0 && d1 && [d0.shown, d1.shown, d0.rises, d1.rises]);
   }
   done();
 })().catch(e => { check(`the test itself ran — ${e && e.message}`, false); done(); });

@@ -109,7 +109,8 @@ function nbapStream(seed, T) {
 }
 /** (1.69.0) The clock the panel shows (clockNow through glideTo, every 0.25 s) against the truth over one game, with or without the two new
  *  streams: { err (clockNow's mean |error|), shown (the shown clock's), rises (times the shown clock went back up by 0.5 s or more), up
- *  (the seconds it climbed in all), n, from (whose clock, per frame), refs (the reference stream, per frame) }. S: a script loaded with
+ *  (the seconds it climbed in all), n, from (whose clock, per frame — 'nbap' / 'ncaa' where they pulled it down), refs (the fusion's
+ *  reference stream, once a second) }. S: a script loaded with
  *  ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs', 'glideTo', 'settings'] (and 'extLags' for refs). o: { ncaa, nbap,
  *  kalshi (the made-up Kalshi stream, for comparison), lagR (Real's own lag, s;
  *  3 by default), noEspn }. */
@@ -120,7 +121,7 @@ function scoreShown(S, sport, real, seed, o = {}) {
   Object.assign(S.cur, { key: `${sport}:8${seed}`, sport, watch: { id: +`8${seed}`, sport }, game: null });
   const st = {}; for (const k of ['nhl', 'espn', 'ncaa', 'nbap', 'kalshi']) st[k] = { name: k, flip: false, hist: [], used: 0, ignored: 0, brk: 0 };
   const gm = left => ({ id: +`8${seed}`, sport, status: 'inprogress', period: sp.period, periodName: sp.periodName, timeRemainingMinutes: Math.floor(left / 60), timeRemainingSeconds: Math.round(left % 60), awayTeamScore: 0, homeTeamScore: 0 });
-  let i = 0, prev = null, climb = 0; const e1 = [], e2 = [], from = {}, refs = {}; let rises = 0, up = 0;
+  let i = 0, prev = null, prevT = null, climb = 0; const e1 = [], e2 = [], from = {}, refs = {}; let rises = 0, up = 0, drop = 0, frozen = 0, still = 0, stuck = 0; // (drop: the largest fall of the clock shown in one frame past the true clock's own; frozen: the seconds it stood still while the true clock ran; stuck: the times it stood still 3 s or more of the true clock's running)
   for (let t = 1; t < T.end; t += 0.25) {
     while (i < ev.length && ev[i].t <= t) {
       const e = ev[i++], at = base + e.t * 1000;
@@ -131,14 +132,16 @@ function scoreShown(S, sport, real, seed, o = {}) {
     const now = base + t * 1000, c = S.clockNow(now); if (!c) continue;
     const v = S.glideTo(c, now);
     if (prev != null && v > prev + 1e-6) climb += v - prev; else { if (climb >= 0.5) { rises++; up += climb; } climb = 0; }
-    prev = v;
+    if (prev != null && prevT != null) { const tv0 = T.C(t); drop = Math.max(drop, (prev - v) - (prevT - tv0)); if (Math.abs(v - prev) < 1e-6) { if (T.R(t)) { frozen += 0.25; still += 0.25; } } else { if (still >= 3) stuck++; still = 0; } }
+    prev = v; prevT = T.C(t);
     if (t < 120) continue;
     const tv = T.C(t); e1.push(Math.abs(c.left - tv)); e2.push(Math.abs(v - tv)); from[c.from] = (from[c.from] || 0) + 1;
-    if (S.extLags && Number.isInteger(t)) { const L = S.extLags(now), ks = Object.keys(L).filter(k => k !== 'base' && k !== 'n' && k !== 'via' && L[k] != null); const rf = ks.length ? ks.reduce((p, q) => (L[q] < L[p] ? q : p)) : 'none'; refs[rf] = (refs[rf] || 0) + 1; }
+    if (Number.isInteger(t)) { const rf = c.refFrom || 'none'; refs[rf] = (refs[rf] || 0) + 1; } // (the fusion's reference stream, as clockNow said it)
   }
   if (climb >= 0.5) { rises++; up += climb; }
   const mean = a => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-  return { err: mean(e1), shown: mean(e2), rises, up, n: e2.length, mins: T.end / 60, from, refs };
+  if (still >= 3) stuck++;
+  return { err: mean(e1), shown: mean(e2), rises, up, drop, frozen, stuck, n: e2.length, mins: T.end / 60, from, refs };
 }
 /** Scores the 1.24.2 estimator (Real's own stream alone) and the fused clockNow over one game: mean |error| against the truth, every
  *  second from 2 minutes in. S: a script loaded with ['clockNow', 'clockEst', 'noteObs', 'extSee', 'cur', 'clockObs']. */
@@ -200,7 +203,7 @@ function lateGame(kind, sport, seed) {
   return { seg, C, end: t + 5, plays, K };
 }
 function latePushes(G, mode0, seed) {
-  const espn = /\+espn/.test(mode0), mode = mode0.replace('+espn', ''), r = rng(seed * 7 + 3), out = [];
+  const espn = /\+espn/.test(mode0), mode = mode0.replace(/\+(espn|nbap|ncaa)/g, ''), r = rng(seed * 7 + 3), out = [];
   const scoreAt = x => { let last = null; for (const p of G.plays) if (p.t <= x) last = p; return last; };
   if (espn) { const re = rng(seed * 11 + 1); let v = null, sc = null, nextUp = U(re, [0, 10]), last = null; for (let t = 0; t < G.end; t += 3.6) { while (nextUp <= t) { v = G.C(nextUp - 9); sc = scoreAt(nextUp - 9); nextUp += U(re, [8, 12]); } if (v != null && v !== last) { out.push({ t: t + 0.3, v: Math.round(v), a: sc ? sc.a : 0, h: sc ? sc.h : 0, src: 'espn' }); last = v; } } }
   if (mode === 'reads') { for (let t = 3 + U(r, [0, 5]); t < G.end; t += 9 + U(r, [0, 0.6])) { const p = scoreAt(t - 3); out.push({ t, v: G.C(t - 3), a: p ? p.a : 0, h: p ? p.h : 0, note: p ? p.note : '', src: 'read' }); } }
@@ -208,6 +211,12 @@ function latePushes(G, mode0, seed) {
     for (const p of G.plays) out.push({ t: p.t + (mode === 'dense' ? 3 : U(r, [1, 4])), v: p.v, a: p.a, h: p.h, note: p.note, src: 'store' });
     if (mode === 'dense') for (const s of G.seg) if (s.run) for (let x = s.t0 + 1; x < s.t1; x += 1) { const p = scoreAt(x); out.push({ t: x + 3, v: G.C(x), a: p ? p.a : 0, h: p ? p.h : 0, note: '', src: 'store' }); }
   }
+  // (1.69.0 (L3)) '+nbap': the NBA's play-by-play — every play dated at its own moment (0.3–1.5 s after it), readable 2–6 s after that,
+  // polled every 3.6 s; a play at a whistle or a free throw a stop. '+ncaa': NCAA.com's — the clock as of the last play logged (1–4 s
+  // late), each copy made up to 5 s before it is read every 5 s, dated at its making (its Last-Modified). Invented, as the rest; their
+  // own random sequences, so the other streams are as they were.
+  if (/\+nbap/.test(mode0)) { const rn = rng(seed * 19 + 7); const ps = G.plays.map(p => ({ ...p, ta: p.t + U(rn, [0.3, 1.5]) })).map(p => ({ ...p, ready: p.ta + U(rn, [2, 6]) })); let k = 0; const rd = ps.slice().sort((x, y) => x.ready - y.ready); for (let t = U(rn, [0, 3.6]); t < G.end; t += 3.6) { const got = []; while (k < rd.length && rd[k].ready <= t) got.push(rd[k++]); got.sort((x, y) => x.ta - y.ta); for (const p of got) out.push({ t: t + 0.15, at: Math.min(t + 0.15, p.ta), v: Math.round(p.v * 10) / 10, a: p.a, h: p.h, stop: !!(p.stop || p.ft), src: 'nbap' }); } }
+  if (/\+ncaa/.test(mode0)) { const rc = rng(seed * 17 + 11); const ps = G.plays.map(p => ({ ...p, log: p.t + U(rc, [1, 4]) })).sort((x, y) => x.log - y.log); let lm = -Infinity, last = null; for (let t = U(rc, [0, 5]); t < G.end; t += 5) { lm = Math.max(lm, t - U(rc, [0, 5])); let q = null; for (const p of ps) { if (p.log > lm) break; q = p; } if (q && q.v !== last) { out.push({ t: t + 0.15, at: lm, v: Math.round(q.v), a: q.a, h: q.h, src: 'ncaa' }); last = q.v; } } }
   return out.sort((x, y) => x.t - y.t);
 }
 /** The names lateRun needs from the loaded script. */
@@ -220,14 +229,15 @@ function lateRun(S, sport, kind, mode, seed, r = 0.05) {
   S.cur.game = { id, sport, ...gm(G.K.L0, 0, 0, ''), awayTeam: { key: 'AWY', name: 'Away' }, homeTeam: { key: 'HOM', name: 'Home' } }; delete S.cur.game.liveNote; S.cur.gameAt = base;
   S.view.open = true;
   if (mode.startsWith('reads')) { S.noteObs(S.cur.game, base, 'read'); S.stopSee(null, S.cur.game, base, 'read', S.cur.game); } else S.storeGame(gm(G.K.L0, 0, 0, ''), base); // (the store's first look: never a sighting)
-  const est = { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, m = { rise: 0, riseN: 0, riseMax: 0, big: 0, err: 0, n: 0, dip: 0, jump: 0 };
-  let i = 0, prev = null, prevP = null, prevSc = 0, rising = false, riseNow = 0;
+  const est = { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, ests = { espn: est, nbap: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, ncaa: { flip: false, hist: [], used: 0, ignored: 0, brk: 0 } }, m = { rise: 0, riseN: 0, riseMax: 0, big: 0, err: 0, n: 0, dip: 0, jump: 0, drop: 0, frozen: 0 }; // (1.69.0 (L3): drop — the largest fall of the clock shown in one frame past the true clock's own; frozen — the seconds it stood still while the true clock ran)
+  let i = 0, prev = null, prevP = null, prevSc = 0, rising = false, riseNow = 0, prevTv = null;
   for (let t = 0.1; t < G.end; t += 0.1) {
     let got = false;
     while (i < ev.length && ev[i].t <= t) {
       const e = ev[i++], at = base + e.t * 1000;
       if (e.src === 'store') { S.storeGame(gm(e.v, e.a, e.h, e.note), at); got = true; }
       else if (e.src === 'espn') S.extSee('espn', { state: 'in', period: per, left: e.v, brk: false, a: e.a, h: e.h }, at, est);
+      else if (e.src === 'nbap' || e.src === 'ncaa') S.extSee(e.src, { state: 'in', period: per, left: e.v, brk: false, a: e.a, h: e.h, ...(e.stop ? { stop: true } : null) }, base + e.at * 1000, ests[e.src]); // (1.69.0 (L3): dated at their own moments)
       else { const was = S.cur.game, g = { ...was, ...gm(e.v, e.a, e.h, e.note) }, own = { ...g }; delete g.liveNote; S.cur.game = g; S.cur.gameAt = at; S.noteObs(g, at, 'read'); S.stopSee(was, g, at, 'read', own); got = true; }
     }
     const now = base + t * 1000, c = S.clockNow(now); if (!c) continue;
@@ -238,15 +248,16 @@ function lateRun(S, sport, kind, mode, seed, r = 0.05) {
       const dp = proj - prevP - (sc - prevSc);
       if (dp > 1e-6) m.jump += dp; else if (dp < -1e-6 && !got) m.dip += -dp;
     }
-    m.err += Math.abs(shown - tv); m.n++; prev = shown; prevP = proj; prevSc = sc;
+    if (prev != null && prevTv != null) { m.drop = Math.max(m.drop, (prev - shown) - (prevTv - tv)); if (Math.abs(shown - prev) < 1e-6 && tv < prevTv) m.frozen += 0.1; }
+    m.err += Math.abs(shown - tv); m.n++; prev = shown; prevP = proj; prevSc = sc; prevTv = tv;
   }
   m.err /= Math.max(1, m.n);
   return m;
 }
 /** lateRun over seeds 1…n, summed (rises, dips, jumps) and averaged (the error). */
 function lateSuite(S, sport, kind, mode, n = 6) {
-  const g = { riseN: 0, big: 0, rise: 0, riseMax: 0, err: 0, dip: 0, jump: 0 };
-  for (let seed = 1; seed <= n; seed++) { const m = lateRun(S, sport, kind, mode, seed); g.riseN += m.riseN; g.big += m.big; g.rise += m.rise; g.riseMax = Math.max(g.riseMax, m.riseMax); g.err += m.err / n; g.dip += m.dip; g.jump += m.jump; }
+  const g = { riseN: 0, big: 0, rise: 0, riseMax: 0, err: 0, dip: 0, jump: 0, drop: 0, frozen: 0 };
+  for (let seed = 1; seed <= n; seed++) { const m = lateRun(S, sport, kind, mode, seed); g.riseN += m.riseN; g.big += m.big; g.rise += m.rise; g.riseMax = Math.max(g.riseMax, m.riseMax); g.err += m.err / n; g.dip += m.dip; g.jump += m.jump; g.drop = Math.max(g.drop, m.drop); g.frozen += m.frozen; }
   for (const k of Object.keys(g)) g[k] = +g[k].toFixed(2);
   return g;
 }
