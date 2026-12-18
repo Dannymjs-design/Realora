@@ -91,7 +91,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     Object.assign(clock, { running: true, at: Date.now(), left: game.timeRemainingMinutes * 60 + game.timeRemainingSeconds }); await sleep(4500);
     const grab = () => p.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot, rows = [...r.querySelectorAll('.row[data-gen="1"]')]; const el = rows.map(x => x.querySelector('.lt[data-t="1"]')).filter(Boolean).sort((x, y) => +y.dataset.m - +x.dataset.m)[0]; return el ? [el.querySelector('.lc')?.textContent, el.querySelector('.lp')?.textContent, el.dataset.s, el.dataset.hd || ''] : null; });
     let a = null, b2 = null;
-    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(700); b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
+    for (let i = 0; i < 8; i++) { a = await grab(); await sleep(1300); /* (1.70.0: the clock in Real's form — whole seconds since 1.69.0 (h1) —, so 1.3 s apart as combos.js: 0.7 s can fall inside one second shown) */ b2 = await grab(); if (a && b2 && a[2] === b2[2]) break; }
     check('…their live lines\' clock and projection move on their own while Real\'s clock runs, as Claude\'s do (1.38: a count held from Real\'s box — data-hd — keeps its projection until the next box — only its clock is checked)', !!a && !!b2 && a[2] === b2[2] && a[0] !== b2[0] && (!!a[3] || a[1] !== b2[1]), { before: a, after: b2 });
     clock.running = false;
   }
