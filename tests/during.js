@@ -75,8 +75,12 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return { w: bar.width, h: g.getBoundingClientRect().height, band: at('.lgb'), tick: at('.lgt'), lab, dot: at('.lgd'), fill: getComputedStyle(g.querySelector('.lgb')).backgroundColor, dotFill: getComputedStyle(g.querySelector('.lgd')).backgroundColor }; });
     const inBar = x => !!x && x.l >= -4 && x.r <= box.w + 4;
     check('…the gauge is drawn: a bar with the band shaded on it, the line\'s tick (its words too) and the projection\'s dot inside it, in neutral greys', !!box && box.w > 100 && box.h >= 14 && inBar(box.band) && box.band.r - box.band.l >= 3 && (!box.tick || (inBar(box.tick) && !!box.lab && box.lab.l >= -1 && box.lab.r <= box.w + 1)) && inBar(box.dot) && /rgba?\((\d+), \1, \1|rgba?\(23[0-9], 23[0-9], 24[0-9]/.test(box.fill) && /rgb\(2[0-9]{2}, 2[0-9]{2}, 2[0-9]{2}\)/.test(box.dotFill), box);
-    const card = await p.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('.trk .lg[data-t="1"]')?.closest('.card, .row') || null);
-    const el = card && card.asElement(); if (el) await el.screenshot({ path: __dirname + '/during-band.png' }); // (a card with its live line, the band and the gauge — for a look by eye)
+    for (let k = 0; k < 3; k++) { // (a card with its live line, the band and the gauge — for a look by eye; no check reads it. 1.70.0: the panel
+      //  can redraw between the look-up and the picture — "Node is detached from document" on GitHub's run — so it is looked up again)
+      const card = await p.evaluateHandle(() => document.getElementById('real-predictor').shadowRoot.querySelector('.trk .lg[data-t="1"]')?.closest('.card, .row') || null);
+      const el = card && card.asElement(); if (!el) break;
+      try { await el.screenshot({ path: __dirname + '/during-band.png' }); break; } catch (e) { if (!/detached/i.test(String(e && e.message))) throw e; await sleep(200); }
+    }
   }
   check('…a pick\'s main risk from the reading (in its fold) and the chance it doesn\'t happen (70%, in the C colour, no letter)', /Main risk · QUARTER SCORING ?QUARTER SCORING: IND has won the 2nd quarter/.test(txt) && /70% that it doesn't happen/.test(txt) && /QUARTER SCORING: IND has won the 2nd quarter[^<]*(<\/span>)?<div class="rk2"[^>]*><span class="g-c">70%<\/span> that it doesn't happen/.test(h), (txt.match(/Main risk ?QUARTER[^·]{0,120}/) || [''])[0]);
   { // 1.24 — a real click: the fold opens (the 1st-half spread was lowered as the game moved — it sits on the watch list now); a hover does nothing
