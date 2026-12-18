@@ -7,9 +7,17 @@
 //   D2  One power play listed three times on the LIVE line ("P2 12:34 Power play · 12:01 · 11:32"): Real's "5 on 4, 1:52 remaining"
 //       counts down, and stopSee took every change of its words as a new sign. A countdown notice is now one sign per kind, side, period
 //       and power play while it runs; a new penalty (its time back up, another strength, a goal between) is a new sign.
+//   Its review (each a check that fails on 83ed515, the first build of this group): an ejection is kept by its PLAY — the same play heard
+//       again without the words takes it back — and his own box overrules it (his time on ice past a shift over the first box after it);
+//       a feed of a game not in play is not heard (a past final's, read for its play-by-play, pushed a live game's out of the memory);
+//       "Aggressor" and a 10-minute "Abuse-of-officials" are ejections; a reading made after one leaves his props out at the save
+//       (outProps, the picks carried, the panel's own lines — never what goes to Claude); his time on ice ends as "7:22"; a part not begun
+//       settles as the whole game's lines do. D2: a power play's side is Real's own (the game's context — "5 on 4" names no team);
+//       its time judged by the game's clock, however long play stood; the power play shown again once a TV timeout inside it has gone.
 // Every game below is made up in Real's shapes (the play is Real's own feed's, as its final answer for that game had it).
-//   node tests/v170d_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
-//   "(guard)" fails on 1.69.0; a name the copy lacks makes its checks fail, never the file stop)
+//   node tests/v170d_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — on 1.69.0 every check
+//   fails but the "(guard)"s and four "(review)"s that 1.69.0, with neither change, passes as well; on 83ed515 every "(review)" fails,
+//   every "(guard)" and "(review guard)" passes; a name the copy lacks makes its checks fail, never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
 const fs = require('fs'), path = require('path');
@@ -43,7 +51,7 @@ const PEN = (label, pid, first, last, tid, period, min, sec, x = {}) => ({ id: 2
   display: { clock: { period: `P${period}`, time: `${min}:${String(sec).padStart(2, '0')}`, isClutchTime: false } }, ...x });
 const EJ = () => PEN('Boarding + Game-misconduct', 8482093, 'Seth', 'Jarvis', 12, 2, 16, 11);
 const SHOT = { type: 'Shot', gameId: GID, sport: 'nhl', label: 'Shot on goal', primaryPlayerId: 8478427, teamId: 12, period: 2, timeRemainingMinutes: 15, timeRemainingSeconds: 50 };
-const NAMES = ['cur', 'settings', 'trackPick', 'trackPick0', 'goneFor', 'projLive', 'playerOut', 'lbOut', 'nhlQuiet', 'ejHear', 'ejSee', 'ejOf', 'ejMem', 'sgpPrep'];
+const NAMES = ['cur', 'settings', 'trackPick', 'trackPick0', 'goneFor', 'projLive', 'playerOut', 'lbOut', 'nhlQuiet', 'ejHear', 'ejSee', 'ejOf', 'ejMem', 'outProps', 'dropSettled'];
 const mk = (store = { settings: { minConf: 60 } }, opts = {}) => load(NAMES, store, opts);
 const onScreen = (S, g, box, rec = REC()) => Object.assign(S.cur, { sport: 'nhl', key: `nhl:${GID}`, gameId: GID, watch: { sport: 'nhl', id: GID }, game: g, data: rec, preds: { pre: rec, live: null, half: null, live2: null },
   liveBox: box, livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: Date.now(), finalBox: null, phase: 'done' });
@@ -95,6 +103,60 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
   safe(() => S3.ejHear(5, [{ ...EJ(), gameId: 5, sport: 'nba' }]));
   T('D1. (guard) another sport: nothing heard, goneFor as before', () => { const v = S3.goneFor(row(8482093, 'Seth', 'Jarvis', 12, { pf: 2, pts: 4 }), 'nba', [], { ...G(2, 5, 0), id: 5, sport: 'nba' }); return [v === null, v]; });
 }
+{ // (review) the play, not the player: the same play heard again without the words takes it back; his own box overrules it
+  const S = mk(), g = G(2, 15, 48); onScreen(S, g, [JARVIS(), AHO(), COOLEY()]);
+  safe(() => S.ejHear(GID, { plays: [EJ()] }));
+  const fixed = { ...EJ(), detail: 'Boarding', label: 'Boarding', metricLabel: 'Boarding', additionalInfo: { penaltyMinutes: 5 } };
+  safe(() => S.ejHear(GID, { plays: [fixed] }));
+  T('D1. (review) the same play (its id) heard again as plain "Boarding" — the game misconduct taken back on review, Real\'s label corrected: not gone', () => { const v = S.goneFor(JARVIS(), 'nhl', [], g); return [v === null, v]; });
+  const S2 = mk(); onScreen(S2, g, [JARVIS()]);
+  safe(() => S2.ejHear(GID, { plays: [EJ()] })); safe(() => S2.ejHear(GID, { plays: [{ ...EJ(), deletedAt: new Date().toISOString() }] }));
+  T('D1. (review) …or the play deleted (Real\'s deletedAt): not gone', () => { const v = S2.goneFor(JARVIS(), 'nhl', [], g); return [v === null, v]; });
+  const S3 = mk(); onScreen(S3, g, [JARVIS()]);
+  safe(() => S3.ejHear(GID, { plays: [EJ()] })); safe(() => S3.ejHear(GID, { plays: [SHOT, PEN('Hooking', 8482093, 'Seth', 'Jarvis', 12, 2, 9, 0)] }));
+  T('D1. (review guard) another play of his without the words (a later minor) leaves the game misconduct as it was', () => { const v = S3.goneFor(JARVIS(), 'nhl', [], g); return [/^ejected — game misconduct at P2 16:11$/.test(String(v || '')), v]; });
+  // his box: the first box after the play has 7:22 on ice; at P3 10:00 his box says 12:40 and 2 shots — he played on
+  const S4 = mk(); onScreen(S4, g, [JARVIS(), AHO(), COOLEY()]);
+  safe(() => S4.ejHear(GID, { plays: [EJ()] }));
+  const u0 = safe(() => tr(S4, prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), g));
+  const j2 = row(8482093, 'Seth', 'Jarvis', 12, { pts: 1, goal: 1, ast: 0, pim: 5, sog: 2, toi: '12:40' }), g3 = G(3, 10, 0);
+  onScreen(S4, g3, [j2, AHO(), COOLEY()]);
+  const u1 = safe(() => tr(S4, prop('Shots on Goal', 'under', 2.5, 2.1, 1, 4), g3));
+  T('D1. (review) his box overrules it: 7:22 on ice after the play, 12:40 and 2 shots at P3 10:00 — "Shots on Goal Under 2.5" open again ("has 2 …"), never "won — ejected … ends with 2"', () => [u0 && u0.done === 'won' && u1 && !u1.done && /has 2/.test(u1.txt) && !/ejected/.test(u1.txt), [u0 && u0.txt, u1 && [u1.done, u1.txt]]]);
+  T('D1. (review) …and from then on, a box of an earlier moment after the play too (he played on: kept with the play)', () => { const v = S4.goneFor(JARVIS(), 'nhl', [], g); return [v === null, v]; });
+  const S5 = mk(); onScreen(S5, g, [row(8482093, 'Seth', 'Jarvis', 12, { sog: 0, toi: '07:02' })]);
+  safe(() => S5.ejHear(GID, { plays: [EJ()] }));
+  const a5 = S5.goneFor(row(8482093, 'Seth', 'Jarvis', 12, { sog: 0, toi: '07:02' }), 'nhl', [], g), b5 = S5.goneFor(JARVIS(), 'nhl', [], G(2, 15, 0)), c5 = S5.goneFor(JARVIS(), 'nhl', [], G(3, 2, 0));
+  T('D1. (review guard) a box read just before the whistle (7:02, then 7:22 on ice — 20 s of the shift he was penalised on): still ejected', () => [/^ejected/.test(String(a5 || '')) && /^ejected/.test(String(b5 || '')) && /^ejected/.test(String(c5 || '')), [a5, b5, c5]]);
+}
+{ // (review) "Aggressor" and abuse of officials
+  const S = mk(), g = G(3, 5, 0); onScreen(S, g, [JARVIS(), AHO(), COOLEY()]);
+  safe(() => S.ejHear(GID, [PEN('Instigator + Instigator-misconduct + Aggressor', 8482093, 'Seth', 'Jarvis', 12, 2, 16, 11, { additionalInfo: { penaltyMinutes: 22 } }), PEN('Abuse-of-officials', 8483431, 'Logan', 'Cooley', 59, 3, 9, 4, { additionalInfo: { penaltyMinutes: 10 } })]));
+  T('D1. (review) "Aggressor" (the NHL files it as a game misconduct) and a 10-minute "Abuse-of-officials" (its game misconduct): ejected', () => { const a = S.goneFor(JARVIS(), 'nhl', [], g), b = S.goneFor(COOLEY(), 'nhl', [], g); return [/^ejected — game misconduct \(aggressor\) at P2 16:11$/.test(String(a || '')) && /^ejected — game misconduct \(abuse of officials\) at P3 9:04$/.test(String(b || '')), [a, b]]; });
+  const S2 = mk(); onScreen(S2, g, [JARVIS(), AHO(), COOLEY()]);
+  safe(() => S2.ejHear(GID, [PEN('Abuse-of-officials', 8482093, 'Seth', 'Jarvis', 12, 2, 16, 11, { additionalInfo: { penaltyMinutes: 2 } }), PEN('Abusive-language', 8478427, 'Sebastian', 'Aho', 12, 2, 12, 0, { additionalInfo: { penaltyMinutes: 10 } }), PEN('Abuse-of-officials + Misconduct', 8483431, 'Logan', 'Cooley', 59, 3, 9, 4, { additionalInfo: { penaltyMinutes: 12 } })]));
+  T('D1. (guard) abuse of officials as a 2-minute minor, "Abusive-language" alone (as often a 10-minute misconduct) and a minor + misconduct: nobody gone', () => { const a = S2.goneFor(JARVIS(), 'nhl', [], g), b = S2.goneFor(AHO(), 'nhl', [], g), c = S2.goneFor(COOLEY(), 'nhl', [], g); return [a === null && b === null && c === null, [a, b, c]]; });
+}
+{ // (review) a reading made after the ejection: his props left out at the save — outProps / dropSettled after Claude has answered
+  const S = mk(), g = G(2, 15, 48), box = [JARVIS(), AHO(), COOLEY()]; onScreen(S, g, box);
+  safe(() => S.ejHear(GID, { plays: [EJ()] }));
+  const stats = { playerBoxScores: box, gameBoxScore: { teamBoxScores: [] }, stats: { injuries: [] } };
+  const pred = { ...REC().pred, player_props: [prop('Shots on Goal', 'under', 2.5, 1.0, 0, 2), prop('Shots on Goal', 'over', 3.5, 3.4, 2, 5, 'Sebastian Aho')] };
+  const rec = REC({ pred });
+  safe(() => S.nhlQuiet(() => S.outProps(pred, 'nhl', rec, g, stats))); // (run()'s step 2a: inside the reading's own moment)
+  const jv = pred.player_props[0], ah = pred.player_props[1];
+  T('D1. (review) outProps at the save: Jarvis\'s prop marked out ("ejected — game misconduct at P2 16:11"), priced as he ends — his Under at 98', () => [/^ejected — game misconduct at P2 16:11$/.test(String(jv.out_now || '')) && jv.confidence === 98 && jv.against_own === 70 && !ah.out_now, [jv.out_now, jv.confidence, ah.out_now]]);
+  const p2 = safe(() => S.dropSettled(JSON.parse(JSON.stringify(pred)), g, NM, 'nhl'));
+  T('D1. (review) …and dropSettled leaves it out of the saved picks: never a free "won" for the learner', () => [!!p2 && p2.player_props.length === 1 && p2.player_props[0].player === 'Sebastian Aho', p2 && p2.player_props.map(t => t.player)]);
+  T('D1. (guard) …while what goes to Claude never reads it: playerOut without the save, and inside the reading\'s moment (nhlQuiet), says nothing', () => { const a = S.playerOut('Seth Jarvis', 'nhl', stats), b = S.nhlQuiet(() => S.playerOut('Seth Jarvis', 'nhl', stats, g)); return [a === null && b === null, [a, b]]; });
+}
+{ // (review) the words a settled line ends with: his time on ice as Real writes it; a part not begun settles too
+  const S = mk(), g = G(2, 15, 48); onScreen(S, g, [JARVIS(), AHO(), COOLEY()]);
+  safe(() => S.ejHear(GID, { plays: [EJ()] }));
+  const t1 = safe(() => tr(S, prop('Time On Ice', 'over', 17.5, 18, 15, 21), g)), t2 = safe(() => tr(S, prop('3rd Period Shots on Goal', 'over', 0.5, 0.8, 0, 2), g)), t3 = safe(() => tr(S, prop('3rd Period Shots on Goal', 'under', 0.5, 0.8, 0, 2), g));
+  T('D1. (review) "Time On Ice Over 17.5": lost, "ends with 7:22" (never "7.366666666666666")', () => [t1 && t1.done === 'lost' && /ends with 7:22$/.test(t1.txt), t1 && [t1.done, t1.txt]]);
+  T('D1. (review) a part not begun ("3rd Period Shots on Goal"): settled as the whole game\'s — Over lost, Under won, "ends with 0" — never 2 / 98 left open', () => [t2 && t2.done === 'lost' && t3 && t3.done === 'won' && /ejected — game misconduct at P2 16:11 — ends with 0$/.test(t2.txt), [t2 && [t2.done, t2.p, t2.txt], t3 && [t3.done, t3.p]]]);
+}
 { // where it is heard: the feeds Real's page reads itself (Response.json), and the panel's own reads (realGetRaw) — no request of its own
   class Resp { constructor(url, j) { this.url = url; this.status = 200; this._j = j; } json() { return Promise.resolve(this._j); } text() { return Promise.resolve(JSON.stringify(this._j)); } }
   const S = mk({ settings: { minConf: 60 } }, { win: { Response: Resp } });
@@ -105,14 +167,16 @@ const tr = (S, t, g, rec = S.cur.data, o) => S.trackPick(t, true, rec, g, S.cur.
     await new Promise(r => setTimeout(r, 0));
     T('D1. Real\'s page\'s own /livefeed/all/feed heard (no request of the panel\'s): Jarvis gone, the game by its id', () => { const v = S.goneFor(JARVIS(), 'nhl', [], g); return [/^ejected — game misconduct at P2 16:11$/.test(String(v || '')), v]; });
     const S2 = mk({ settings: { minConf: 60 } }, { win: { Response: Resp } }); onScreen(S2, g, [JARVIS()]);
-    await safe(() => new Resp(`https://web.realapp.com/games/${GID}/sport/nhl/feed?version=2&view=all&viewFrame=default`, { plays: [EJ()] }).json());
+    await safe(() => new Resp(`https://web.realapp.com/games/${GID}/sport/nhl/feed?version=2&view=all&viewFrame=default`, { game: G(2, 15, 0), plays: [EJ()] }).json()); // (Real's /feed answer carries its game)
     await new Promise(r => setTimeout(r, 0));
     T('D1. …and the game page\'s own /feed read', () => { const v = S2.goneFor(JARVIS(), 'nhl', [], g); return [/^ejected/.test(String(v || '')), v]; });
     const S3 = mk(); onScreen(S3, g, [JARVIS()]);
     safe(() => S3.ejSee(`/games/${GID}/sport/nhl/plays`, [SHOT, EJ()]));
     T('D1. the panel\'s own read of the game\'s /plays (ejSee, in realGetRaw\'s wrapper: the answer untouched)', () => { const v = S3.goneFor(JARVIS(), 'nhl', [], g); const w = body('async function realGetRaw(path, o = {})'); return [/^ejected/.test(String(v || '')) && /ejSee\(path, b\)[^]*return b;/.test(w), [v, w.slice(0, 220)]]; });
     T('D1. (source) the hearing asks Real nothing and keeps nothing: no read, no storage, no note, nothing to Claude or Edge in it', () => { const i = SRC.indexOf('const EJ_RE = '), j = SRC.indexOf('// (firstVisibleAt', i), blk = i >= 0 && j > i ? SRC.slice(i, j) : ''; const ej = body('  function ejOf('), code = uncomment(blk + ej), bad = code.match(/realGet|bgGet|\bgs\(|gsOk\(|GM_setValue|\bnote\(|noteOnce|askClaude|edgeSend|fetch\(/); return [!!blk && !!ej && !bad, bad ? bad[0] : code.length]; });
-    T('D1. (source) every caller that prices tonight passes the game — the tracker\'s three with noNote taking it out, projLive, the combos, the Live board, the back-in check', () => { const n = (SRC.match(/goneFor\(bx, sport, cur\.liveTeamBox, o\.noNote \? null : game\)/g) || []).length; return [n === 3 && /goneFor\(bx, sport, cur\.liveTeamBox, g\) \|\| bbGone/.test(SRC) && /goneFor\(b, sport, cur\.liveTeamBox, gameNow\)/.test(SRC) && /cur\.liveInjuries \|\| \[\] \} \}, cur\.game\)/.test(SRC), n]; });
+    T('D1. (source) every caller that prices tonight passes the game — the tracker\'s three with noNote taking it out, projLive, the Live board, the back-in check; run()\'s steps after Claude has answered at the save (outProps, the picks carried, the panel\'s own lines and their carry)', () => { const n = (SRC.match(/goneFor\(bx, sport, cur\.liveTeamBox, o\.noNote \? null : game\)/g) || []).length, m = (SRC.match(/playerOut\((?:row\.player|name), sport, data\.stats, gameNow, true\)/g) || []).length; return [n === 3 && m === 3 && /goneFor\(bx, sport, cur\.liveTeamBox, g\) \|\| bbGone/.test(SRC) && /playerOut\(t\.player, sport, stats, game, true\)/.test(SRC) && /cur\.liveInjuries \|\| \[\] \} \}, cur\.game\)/.test(SRC), [n, m]]; });
+    T('D1. (review) a final\'s /feed (a past game collect() reads for its play-by-play) is not heard, nor a /feed with no game; a live one still is', () => { const S4 = mk(); onScreen(S4, g, [JARVIS()]); const fin = { ...G(3, 0, 0), id: 2026020100, status: 'final', isClosed: true }; S4.ejSee('/games/2026020100/sport/nhl/feed?version=2&view=all&viewFrame=default', { game: fin, plays: [{ ...EJ(), gameId: 2026020100 }] }); S4.ejSee('/games/2026020101/sport/nhl/feed?version=2&view=all&viewFrame=default', { plays: [{ ...EJ(), gameId: 2026020101 }] }); S4.ejSee(`/games/${GID}/sport/nhl/feed?version=2&view=all&viewFrame=default`, { game: g, plays: [EJ()] }); const ks = [...S4.ejMem.keys()]; return [ks.length === 1 && ks[0] === String(GID), ks]; });
+    T('D1. (review) …so six past finals read never push a live game\'s ejection out of the memory', () => { const S5 = mk(); onScreen(S5, g, [JARVIS()]); const BG = 2026020600; S5.ejHear(BG, { plays: [{ ...EJ(), gameId: BG, primaryPlayerId: 777, primaryPlayer: { id: 777, firstName: 'Ann', lastName: 'Other', teamId: 30 }, teamId: 30 }] }); for (let i = 0; i < 6; i++) { const past = 2026020100 + i; S5.ejSee(`/games/${past}/sport/nhl/feed?version=2&view=all&viewFrame=default`, { game: { ...G(3, 0, 0), id: past, status: 'final', isClosed: true }, plays: [{ ...EJ(), gameId: past, primaryPlayerId: 900 + i }] }); } const v = S5.goneFor(row(777, 'Ann', 'Other', 30, { sog: 0, toi: '5:00' }), 'nhl', [], { ...G(2, 10, 0), id: BG, awayTeamId: 30, homeTeamId: 31 }); return [/^ejected/.test(String(v || '')) && S5.ejMem.size === 1, [v, [...S5.ejMem.keys()]]]; });
   })().then(() => d2()).catch(e => { check('the hearing checks ran', false, e && e.message); d2(); });
 }
 
@@ -152,6 +216,35 @@ function d2() {
     const S3 = load(NM2, { settings: { minConf: 60 } }); onScreen(S3, G(2, 13, 0), []);
     const r3 = run(S3, [[at0, L(13, 0, '')], [at0 + 20e3, L(12, 40, '5 on 4, 2:00 remaining')], [at0 + 30e3, L(12, 30, '', { homeTeamScore: 1 })], [at0 + 40e3, L(12, 28, '5 on 4, 1:58 remaining', { homeTeamScore: 1 })]]);
     T('D2. (guard) a goal between (the score moved): the power play after it is a new sign, even at a time under the last one\'s', () => [r3[1] === true && r3[3] === true, r3]);
+  }
+  { // (review) the other side's power play: Real's "5 on 4" names no team — the side is the game's context ("UTA PP", "CAR PP")
+    const S = load(NM2, { settings: { minConf: 60 } }); onScreen(S, G(2, 13, 0), []);
+    const C = (min, sec, display, ctx) => ({ ...G(2, min, sec), ...note(display, ctx) });
+    const r = run(S, [[at0, C(12, 10, '', null)], [at0 + 5e3, C(12, 0, '5 on 4, 2:00 remaining', 'UTA PP')], [at0 + 30e3, C(11, 35, '5 on 4, 1:35 remaining', 'UTA PP')], [at0 + 45e3, C(11, 20, '5 on 4, 1:20 remaining', 'UTA PP')],
+      [at0 + 60e3, C(11, 20, '4 on 4, 1:20 remaining', null)], [at0 + 110e3, C(10, 30, '4 on 4, 0:50 remaining', null)], [at0 + 150e3, C(10, 0, '5 on 4, 0:40 remaining', 'CAR PP')], [at0 + 170e3, C(9, 40, '5 on 4, 0:20 remaining', 'CAR PP')]]);
+    T('D2. (review) UTA\'s power play, a 4 on 4, then CAR\'s with 0:40 left: CAR\'s is a sign of its own — "pp 2" in the 🔧 line, the log naming each side', () => { const t = rep(S), h = stl(S); return [/\bpp 2\b/.test(t) && /2 seen/.test(t) && /Power play UTA/.test(h) && /10:00 Power play CAR/.test(h), [t, h, r]]; });
+    const S2 = load(NM2, { settings: { minConf: 60 } }); onScreen(S2, G(2, 13, 0), []);
+    const r2 = run(S2, [[at0, C(12, 10, '', null)], [at0 + 5e3, C(12, 0, '5 on 4, 2:00 remaining', 'UTA PP')], [at0 + 35e3, C(11, 30, '5 on 4, 1:30 remaining', 'UTA PP')], [at0 + 40e3, C(11, 30, '5 on 3, 2:00 remaining', 'UTA PP')],
+      [at0 + 100e3, C(10, 30, '5 on 3, 1:00 remaining', 'UTA PP')], [at0 + 130e3, C(10, 0, '5 on 4, 0:30 remaining', 'UTA PP')]]);
+    T('D2. (review) the same side, by the game\'s clock: the first minor run out at 10:00 (1:30 at 11:30 less the 1:30 played), the 5 on 4 left with the second\'s 0:30 is a new sign — never folded into the first by its old 1:30', () => [r2[5] === true && /\bpp 3\b/.test(rep(S2)), [r2, rep(S2)]]);
+  }
+  { // (review) a stoppage over 3 minutes inside one power play (a TV timeout, a review): one power play still
+    const S = load(NM2, { settings: { minConf: 60 } }); onScreen(S, G(2, 13, 0), []);
+    const r = run(S, [[at0, L(13, 0, '')], [at0 + 26e3, L(12, 34, '5 on 4, 2:00 remaining')], [at0 + 59e3, L(12, 1, '5 on 4, 1:27 remaining')], [at0 + 70e3, L(11, 50, '5 on 4, 1:16 remaining')],
+      [at0 + 100e3, L(11, 50, '5 on 4, 1:16 remaining, TV timeout')], [at0 + 260e3, L(11, 50, '5 on 4, 1:16 remaining')], [at0 + 280e3, L(11, 30, '5 on 4, 0:56 remaining')]]);
+    T('D2. (review) play stood 160 s at 11:50: the log "2nd 12:34 Power play UTA · 11:50 TV timeout" — the power play never listed again, "pp 1 · media 1"', () => { const h = stl(S), t = rep(S); return [(h.match(/Power play/g) || []).length === 1 && /12:34 Power play/.test(h) && /11:50 TV timeout/.test(h) && /\bpp 1\b/.test(t) && /\bmedia 1\b/.test(t) && /2 seen/.test(t), [h, t, r]]; });
+  }
+  { // (review) after a TV timeout inside it, the power play shown again once play is on — neither counted nor logged again
+    const S = load(NM2, { settings: { minConf: 60 } }); onScreen(S, G(2, 13, 0), []);
+    const a = Date.now() - 200e3;
+    const r = run(S, [[a, L(13, 0, '')], [a + 5e3, L(12, 55, '5 on 4, 2:00 remaining')], [a + 40e3, L(12, 20, '5 on 4, 1:25 remaining')], [a + 60e3, L(12, 20, '5 on 4, 1:25 remaining, TV timeout')],
+      [a + 170e3, L(12, 20, '5 on 4, 1:25 remaining')], [a + 195e3, L(11, 55, '5 on 4, 1:00 remaining')]]);
+    const sh = S.stopShow(), t = rep(S);
+    T('D2. (review) play on (11:55, 1:00 left on it): the LIVE line shows the power play again — never the TV timeout, never nothing', () => [!!sh && sh.kind === 'pp' && /^Power play/.test(txt(S.stopHtml())), [sh && sh.kind, txt(S.stopHtml()), r]]);
+    T('D2. (review guard) …the 🔧 line as it was: "pp 1 · media 1"', () => [/\bpp 1\b/.test(t) && /\bmedia 1\b/.test(t) && /2 seen/.test(t), t]);
+    const S2 = load(NM2, { settings: { minConf: 60 } }); onScreen(S2, G(2, 13, 0), []);
+    run(S2, [[a, L(13, 0, '')], [a + 5e3, L(12, 55, '5 on 4, 2:00 remaining')], [a + 40e3, L(12, 20, '5 on 4, 1:25 remaining')], [a + 60e3, L(12, 20, '5 on 4, 1:25 remaining, TV timeout')], [a + 170e3, L(12, 20, '5 on 4, 1:25 remaining')]]);
+    T('D2. (review guard) …while the clock still stands at the TV timeout\'s 12:20, the TV timeout stays the sign shown', () => { const s2 = S2.stopShow(); return [!!s2 && s2.kind === 'media', s2 && s2.kind]; });
   }
   T('D2. (source) the countdown\'s memory is this tab\'s alone (stopLast), its words never in the 🔧 line', () => { const b = body('  function stopSee('); return [/stopCdOf\(txt, sign\.kind\)/.test(b) && /stopLast\.cd/.test(b) && !/\bgs\(|gsOk\(|GM_setValue|\bnote\(/.test(b), b.length]; });
   done();
