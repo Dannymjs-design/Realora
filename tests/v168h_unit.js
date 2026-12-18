@@ -133,9 +133,10 @@ const onScreen = (S, r, g, x = {}) => Object.assign(S.cur, { sport: g.sport, key
   const A = 30, H = 18, g = nbaGame({ period: 2, periodName: '2', timeRemainingMinutes: 1, timeRemainingSeconds: 15, awayTeamScore: 47, homeTeamScore: 51 });
   const row = (id, tid, first, last, mm, pts) => ({ id, playerId: id, teamId: tid, started: 1, minutes: mm, seconds: 0, statValues: [{ type: 8, value: mm, label: 'min' }, { type: 1, value: pts, label: 'pts' }], player: { id, teamId: tid, firstName: first, lastName: last } });
   const P = (player, team, pts) => ({ player, team, stats: [{ stat: 'min', value: 30 }, { stat: 'pts', value: pts, low: pts * 0.6, high: pts * 1.4 }] });
-  const mk = (at, kind, props) => nbaRec({ at, kind, frac: kind === 'pre' ? 1 : 0.6, fracRaw: kind === 'pre' ? 1 : 0.6, pred: { ...nbaRec().pred, winner: { team: 'OKC', win_probability: 70 }, projected_points: { away: 108, home: 116 }, player_props: props, player_projections: [P('Dario Acorn', 'SAC', 18), P('Sami Gale', 'OKC', 32)] } });
+  // (1.70.0 (b): the newest reading projects no Dario Acorn — else his older card is priced by the newest's projection of him, pnFor)
+  const mk = (at, kind, props, pls = [P('Dario Acorn', 'SAC', 18), P('Sami Gale', 'OKC', 32)]) => nbaRec({ at, kind, frac: kind === 'pre' ? 1 : 0.6, fracRaw: kind === 'pre' ? 1 : 0.6, pred: { ...nbaRec().pred, winner: { team: 'OKC', win_probability: 70 }, projected_points: { away: 108, home: 116 }, player_props: props, player_projections: pls } });
   const pre = mk(Date.now() - 3 * H1, 'pre', [{ player: 'Dario Acorn', team: 'SAC', market: 'Points', pick: 'under', line: '22.5', projection: 18, range_low: 12, range_high: 24, confidence: 72, reason: 'r' }]);
-  const live = mk(Date.now() - 0.5 * H1, 'live', [{ player: 'Sami Gale', team: 'OKC', market: 'Points', pick: 'under', line: '29.5', projection: 28, range_low: 22, range_high: 34, confidence: 70, reason: 'r' }]);
+  const live = mk(Date.now() - 0.5 * H1, 'live', [{ player: 'Sami Gale', team: 'OKC', market: 'Points', pick: 'under', line: '29.5', projection: 28, range_low: 22, range_high: 34, confidence: 70, reason: 'r' }], [P('Sami Gale', 'OKC', 32)]);
   onScreen(S, pre, g, { data: live, preds: { pre, live, half: null, live2: null }, liveBox: [row(12, A, 'Dario', 'Acorn', 17, 8), row(2, H, 'Sami', 'Gale', 16, 12)] });
   const t0 = pre.pred.player_props[0], t1 = live.pred.player_props[0], now = Date.now();
   const st0 = S.liveOf(t0, true, pre), sx = `@r${pre.at}`;
@@ -226,8 +227,9 @@ const onScreen = (S, r, g, x = {}) => Object.assign(S.cur, { sport: g.sport, key
   const row = (mm, pts) => ({ id: 12, playerId: 12, teamId: A, started: 1, minutes: mm, seconds: 0, statValues: [{ type: 8, value: mm, label: 'min' }, { type: 1, value: pts, label: 'pts' }], player: { id: 12, teamId: A, firstName: 'Dario', lastName: 'Acorn' } });
   const P = pts => ({ player: 'Dario Acorn', team: 'SAC', stats: [{ stat: 'min', value: 34 }, { stat: 'pts', value: pts, low: pts * 0.6, high: pts * 1.4 }] });
   const X = proj => ({ player: 'Dario Acorn', team: 'SAC', market: 'Points', pick: 'under', line: '22.5', projection: proj, range_low: 12, range_high: 30, confidence: 80, reason: 'r' });
-  const mk = (at, kind, props, proj) => nbaRec({ at, kind, frac: kind === 'pre' ? 1 : 0.6, fracRaw: kind === 'pre' ? 1 : 0.6, pred: { ...nbaRec().pred, projected_points: { away: 108, home: 116 }, player_props: props, player_projections: [P(proj)] } });
-  const pre = mk(now - 3 * H1, 'pre', [X(16)], 16), l1 = mk(now - 1.5 * H1, 'live', [], 16), half = mk(now - H1, 'half', [X(40)], 40), l2 = mk(now - 0.5 * H1, 'live2', [], 26), t0 = pre.pred.player_props[0];
+  const mk = (at, kind, props, proj) => nbaRec({ at, kind, frac: kind === 'pre' ? 1 : 0.6, fracRaw: kind === 'pre' ? 1 : 0.6, pred: { ...nbaRec().pred, projected_points: { away: 108, home: 116 }, player_props: props, player_projections: proj == null ? [] : [P(proj)] } });
+  // (1.70.0 (b): the readings with no row of the bet project no Dario Acorn — else the newest's projection of him prices the card, pnFor)
+  const pre = mk(now - 3 * H1, 'pre', [X(16)], 16), l1 = mk(now - 1.5 * H1, 'live', [], null), half = mk(now - H1, 'half', [X(40)], 40), l2 = mk(now - 0.5 * H1, 'live2', [], null), t0 = pre.pred.player_props[0];
   const at = (m, s) => nbaGame({ period: 3, periodName: '3', timeRemainingMinutes: m, timeRemainingSeconds: s, awayTeamScore: 60, homeTeamScore: 62 });
   Object.assign(S.cur, { sport: 'nba', key: 'nba:5', gameId: 5, watch: { sport: 'nba', id: 5 }, data: pre, liveBox: [row(20, 9)], livePeriods: [], liveTeamBox: [], liveInjuries: [], boxAt: now, phase: 'done', preds: { pre, live: l1, half: null, live2: null } });
   for (const m of [11, 10, 9, 8, 7]) { S.cur.game = at(m, 0); safe(() => S.lbTrdWarn(t0, true, S.liveOf(t0, true, pre), pre)); }

@@ -22723,6 +22723,115 @@ Answer with the JSON object described by the response format.`;
     const k = sameBetKey(t, isProp, !!t.promoted, namesOf(rec), rec.sport), hit = k && betIndex.map.get(k);
     return hit && (+hit.rec.at || 0) > (+rec.at || 0) ? [hit.t, hit.rec] : null;
   }
+  /* 1.70.0 (b) — one projection per player (the user, Dec 18 2026: "Yes also the projection per player"; DSU @ WIS watched on 1.69.0: an
+   * older reading's "Pts + Ast Under 22.5 … on track for 15.9", her minutes trimmed for the blowout, beside the newest reading's "Points
+   * Over 16.5 63% … on track for 17.5" — her points and assists on track for less than her points). In play, a prop card is priced by the
+   * newest reading of the game wherever that reading projects the player for what the card counts: the card's own line and side, the
+   * newest's projection of him for its market — its own row of that number, else his numbers in player_projections, label by label (a
+   * sum is the sum of the newest's: Pts + Ast is never under its Points) —, its moment, his minutes and its cuts (the blowout, the floor,
+   * the chat, a player gone, all as that reading's). The card says so ("· priced by the newest reading (Halftime)"). Where the newest
+   * projects him but not that number (a part it has no row of, a longest, a plus-minus, a double-double without his points, rebounds
+   * and assists, a stat with no column) the card keeps its own reading and says "· older reading" — never a made-up number. Where the
+   * newest says nothing of him (or projects him for no minutes), as before; a line about the rest of the game keeps its own reading
+   * (newerBet's rule); a newer reading's own row of the same bet prices it as before (newerBet). Display and the live chance only: no
+   * request, no Claude call, nothing to Claude, the review, the learners' inputs, Edge, the problem log or the watch log; never a price.
+   * The combos' legs and the games list's legs keep their pricing (liveOf's noPn), as do the back-in lines (biHtml: the newest has none
+   * of his). */
+  const PN_REST = /rest[\s-]+of|remaining|from[\s-]+now/i, PN_NOT = /longest|\blng\b|plus[\s\/-]*minus|\+\s*\/\s*-|kick(?:ing|er)\s*points?|extra points?/i;
+  const pnBare = mk => String(mk || '').toLowerCase().replace(/\((?:own line|live|alt|safer)[^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const pnFin = x => x !== null && x !== '' && x !== undefined && Number.isFinite(+x);
+  /** What a market counts, as one key — its PROP_STATS entry's label sets (a two-pointer's tries apart from its makes): two wordings of one
+   *  number ("Threes", "3-Point Field Goals Made") are one key. null: nothing the panel counts. */
+  const pnMk = (M, f) => mk => { const m = String(mk || ''); let v = M.get(m); if (v === undefined) { v = f(m); M.set(m, v); if (M.size > 600) M.delete(M.keys().next().value); } return v; }; // (a market's words read once: the cards are priced at every draw)
+  const pnKey = pnMk(new Map(), m => { const e = PROP_STATS.find(([re]) => re.test(m)); return e ? JSON.stringify(e[1]) + (TWO_PT.test(m) && /attempt|\batt\b|tried/i.test(m) ? '#a' : '') : null; });
+  /** The one number of his a market counts, by the first label set its entry reads ('blk' for "Blocks", '3fg#2' for "3-Point Attempts") —
+   *  null for a sum, a two-pointer or nothing counted. */
+  const pnLab = pnMk(new Map(), m => { if (TWO_PT.test(m)) return null; const e = PROP_STATS.find(([re]) => re.test(m)); return e && e[1][0].length === 1 ? e[1][0][0] : null; });
+  /** The newest reading's projection of a player for a prop card's market → { projection, range_low, range_high, at0, rate } ('dd': a
+   *  double-double priced from his projections) | 'none' (it projects him, not this) | null (nothing of him). rate: the newest's own row of
+   *  that count, whose confidence the tracker backs his rate out of (as a safer line's from its main line — fromMain). */
+  const pnMemo = new WeakMap(); // reading → Map('player|market' → what pnProj0 found): a saved reading's numbers don't change
+  function pnProj(t, rl) {
+    if (!rl || !t) return null; let M = pnMemo.get(rl); if (!M) { M = new Map(); pnMemo.set(rl, M); }
+    const k = `${t.player}|${t.market}`; if (M.has(k)) return M.get(k);
+    const v = pnProj0(t, rl); M.set(k, v); if (M.size > 400) M.delete(M.keys().next().value); return v;
+  }
+  function pnProj0(t, rl) {
+    const P = rl?.pred, who = t?.player; if (!P || !who) return null;
+    const sport = rl.sport || cur.sport, mk = String(t.market || ''), live = !!rl.live;
+    const ownRow = x => x && x.own !== 'carry' && x.own !== 'carry-next' && x.player && samePl(x.player, who) && pnFin(x.projection) && !PN_REST.test(String(x.market || ''));
+    const rows = (P.player_props || []).filter(ownRow), pl = (P.player_projections || []).find(x => x && x.player && samePl(x.player, who)) || null;
+    const by = {}; if (pl) for (const x of Array.isArray(pl.stats) ? pl.stats : Object.entries(pl.stats || {}).map(([stat, value]) => ({ stat, value }))) if (x && x.stat != null && !(String(x.stat).trim().toLowerCase() in by)) by[String(x.stat).trim().toLowerCase()] = x;
+    if (!rows.length && !Object.keys(by).length) return null;
+    if (by.min && pnFin(by.min.value) && !(+by.min.value > 0)) return null; // (projected for no minutes: nothing of him to price by)
+    const sdOf = (lo, hi) => (pnFin(lo) && pnFin(hi) && +hi > +lo ? (+hi - +lo) / 2.563 : null), whole = x => !PART_MARKET.test(pnBare(x.market));
+    if (DD_NEED(mk)) return ['pts', 'reb', 'ast'].every(l => by[l] && Number.isFinite(parseFloat(by[l].value))) ? 'dd' : 'none';
+    if (PN_NOT.test(mk) || (PROP_NO_COL.test(mk) && !/touch/i.test(mk))) return 'none';
+    const rateOf = x => (x && COUNT_STAT.test(mk) && pnFin(x.confidence) && +x.confidence > 5 && +x.confidence < 95 && (x.pick === 'over' || x.pick === 'under') && Number.isFinite(lineIn(String(x.line ?? ''))) ? { pick: x.pick, line: x.line, confidence: +x.confidence } : null);
+    const fromRow = x => ({ projection: +x.projection, range_low: x.range_low, range_high: x.range_high, at0: pnFin(x.at0) ? +x.at0 : live ? undefined : 0, rate: rateOf(x) });
+    if (PART_MARKET.test(pnBare(mk))) { const c = rows.find(x => pnBare(x.market) === pnBare(mk)); return c ? fromRow(c) : 'none'; } // (a part: the newest's own row of that part — never his whole game's)
+    const key = pnKey(mk); if (!key) return 'none';
+    const ex = rows.find(x => whole(x) && pnKey(x.market) === key); if (ex) return fromRow(ex); // (its own row of this number, whatever the line)
+    const rf = (() => { try { return rangeFactor(lrnRO(sport)); } catch { return 1; } })(), at = pl && isRec(pl.at) ? pl.at : null;
+    const outs = v => { const [w, f] = String(v ?? '').split('.'); return Number.isFinite(+w) ? +w * 3 + (+(f || 0) || 0) : NaN; };
+    const one = l => { // one of his numbers → [value, sd | null, at the reading's moment | undefined] or null
+      const r = rows.find(x => whole(x) && pnLab(x.market) === l); if (r) return [+r.projection, sdOf(r.range_low, r.range_high), pnFin(r.at0) ? +r.at0 : live ? undefined : 0, r]; // (his own row of that one number first: what that card of his is priced from)
+      const [lab, idx] = l.split('#'), x = by[lab] || (lab === 'goal' ? by.g : null); if (!x) return null;
+      const conv = q => (idx === 'outs' ? outs(q) : idx === 'min' ? toMin(q) : parseFloat(q)), v = idx === '2' ? parseFloat(x.att) : conv(x.value); if (!Number.isFinite(v)) return null;
+      const lo = idx === '2' ? NaN : conv(x.low), hi = idx === '2' ? NaN : conv(x.high), s = Number.isFinite(lo) && Number.isFinite(hi) && hi > lo ? ((hi - lo) / 2.563) * rf : null;
+      let a = 0; if (live && at && at[lab] != null) { const q = idx === 'outs' ? outs(at[lab]) : idx === 'min' ? toMin(at[lab]) : (parseStat(at[lab]) || [])[idx === '2' ? 1 : 0]; a = Number.isFinite(+q) ? +q : 0; } // (his number at the reading's moment, as ownProj reads it: none in Real's box then is none)
+      return [v, s, a, null];
+    };
+    const sum = (parts, sign = null) => { if (parts.some(p => !p)) return null; const sg = sign || parts.map(() => 1), v = parts.reduce((s, p, i) => s + sg[i] * p[0], 0), many = parts.length > 1;
+      const sd = parts.every(p => p[1] != null) ? Math.sqrt(parts.reduce((s, p) => s + p[1] * p[1], 0)) * (many ? 1.2 : 1) : null, a0 = parts.every(p => p[2] !== undefined) ? parts.reduce((s, p, i) => s + sg[i] * p[2], 0) : undefined;
+      if (!Number.isFinite(v)) return null; const V = Math.max(0, v); return { projection: V, ...(sd ? { range_low: V - 1.2816 * sd, range_high: V + 1.2816 * sd } : {}), at0: a0 === undefined ? undefined : Math.max(0, a0), rate: many ? null : rateOf(parts[0][3]) };
+    };
+    if (TWO_PT.test(mk)) { const i = /attempt|\batt\b|tried/i.test(mk) ? '#2' : ''; return sum([one(`fg${i}`), one(`3fg${i}`)], [1, -1]) || 'none'; } // (a two-pointer: his field goals less his threes, as propValue counts it)
+    const e = PROP_STATS.find(([re]) => re.test(mk)); if (!e) return 'none';
+    for (const labs of e[1]) { const s = sum(labs.map(one)); if (s) return s; } // (the first set of his numbers the newest has, as propValue reads a box)
+    return 'none';
+  }
+  /** The newest reading of the game, when it is newer than a card's and the game is in play — else null. */
+  function pnNewest(r0) {
+    const g = cur.game; if (!r0 || !cur.preds || !g || !isLive(g) || playedOut(g)) return null;
+    const rl = latestRec(cur.preds); if (!rl || !rl.pred || rl === r0 || !(+rl.at > +r0.at) || rl.graded?.void) return null;
+    if ((rl.sport && r0.sport && rl.sport !== r0.sport) || (rl.start && r0.start && rl.start !== r0.start)) return null; // (another game's reading: its own)
+    return rl;
+  }
+  /** A prop card priced by the newest reading → { t (the card's line and side on the newest's projection of him), rec } | 'old' (the newest
+   *  projects him, not this number) | null (as before). */
+  function pnFor(t, r0) {
+    if (!t || !t.player) return null;
+    const rl = pnNewest(r0); if (!rl) return null;
+    if (PN_REST.test(`${t.market} ${t.promoted ? t.alt_line || '' : ''}`)) return null;
+    let q = null; try { q = pnProj(t, rl); } catch { q = null; }
+    if (!q) return null; if (q === 'none') return 'old';
+    const base = { player: t.player, team: t.team, market: t.market, reason: '', pn: 1, ...(t.part ? { part: t.part } : {}) };
+    const line = t.promoted ? { pick: t.pick, line: t.line, promoted: true, alt_line: t.alt_line } : { pick: t.pick, line: t.line };
+    if (q === 'dd') return { t: { ...base, ...line }, rec: rl };
+    const shown = t.promoted ? String(t.alt_line || '') : `${t.pick === 'under' ? 'Under' : 'Over'} ${t.line}`;
+    const num = { projection: q.projection, ...(pnFin(q.range_low) && pnFin(q.range_high) ? { range_low: +q.range_low, range_high: +q.range_high } : {}), ...(q.at0 !== undefined && pnFin(q.at0) ? { at0: +q.at0 } : {}) };
+    return { t: { ...base, ...num, ...(q.rate ? { pick: q.rate.pick, line: q.rate.line, confidence: q.rate.confidence, promoted: true, alt_auto: true, alt_line: shown } : line) }, rec: rl };
+  }
+  /** Where a live card's numbers come from → { t, rec, nb (a newer reading's own row of the same bet), pn (the newest's projection of the
+   *  player), old (the newest projects him, not this number), own: { t, rec } (the card's own pricing — when the other can't be priced) }.
+   *  o.noPn: the player's projection by the newest left out (the combos' legs, the games list's legs). */
+  function liveSrc(t, isProp, r0, o = {}) {
+    let nb = null; if (!t.gen) { try { nb = newerBet(t, isProp, r0); } catch { nb = null; } }
+    const own = { t: nb ? nb[0] : t, rec: nb ? nb[1] : r0 }, out = { ...own, nb: !!nb, own: { t, rec: r0 } };
+    if (!isProp || o.noPn) return out;
+    let p = null; try { p = pnFor(t, r0); } catch { p = null; }
+    if (!p) return out;
+    if (nb && p !== 'old' && +nb[1].at === +p.rec.at) return out; // (the newest reading's own row of this bet: its own card, as before)
+    if (p === 'old') return { ...out, old: 1 };
+    return { t: p.t, rec: p.rec, nb: false, pn: 1, own: nb ? { t: nb[0], rec: nb[1], nb: 1 } : { t, rec: r0 } };
+  }
+  /** The newest reading's name on its tab — "Halftime", "2nd half", "Live", "Pre-game". */
+  function pnName(r) {
+    const P = cur.preds || {}, sl = Object.keys(P).find(k => P[k] && +P[k].at === +r?.at), H = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r?.sport || cur.sport || '');
+    if (!sl) return r?.live ? `at ${+r.live.away || 0}-${+r.live.home || 0}` : 'Pre-game';
+    return sl === 'pre' ? (r.live ? 'First look' : 'Pre-game') : sl === 'live' ? 'Live' : sl === 'live2' ? (H ? '2nd half' : 'Late game') : (r.trigger || r.atHalf === false || (+(r.fracRaw ?? r.frac) || 0.5) < 0.38 ? 'Live' : H ? 'Halftime' : 'Midgame');
+  }
   /* 1.63 — the live projection's high, low and average (the user: "for live projections we are still having jumpy lines, that's fair,
    * expected when playing sports, but to make that easier on me for finding lines on that projection can we get a high low avg on the live
    * projection?"). Every live number the panel follows — a card's, the Total tile's — keeps where it was on track for each time it was
@@ -22936,18 +23045,23 @@ Answer with the JSON object described by the response format.`;
   /** Where a shown pick stands right now (null when it can't be tracked) — anchored to where it was made, priced by the newest reading
    *  that holds the same bet. A tracker hiccup is logged, never shown. */
   const LIVE_P_MAX = 0.994;
-  function liveOf(t, isProp, rec) {
+  function liveOf(t, isProp, rec, o = {}) {
     try {
       const r0 = rec || cur.data;
-      let nb = t.gen ? null : newerBet(t, isProp, r0), [tt, rr] = nb || [t, r0]; // (1.28: the panel's own lines are priced as their own reading's — never by a newer reading's row)
+      // (1.28: the panel's own lines are priced as their own reading's — never by a newer reading's row; 1.70.0 (b): a prop card by the newest
+      //  reading's projection of the player — liveSrc, pnFor —, the panel's own prop lines too)
+      const src = liveSrc(t, isProp, r0, o);
+      let nb = src.nb, pn = !!src.pn, [tt, rr] = [src.t, src.rec];
       let st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt);
-      if (!st && nb) { nb = null; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
+      if (!st && pn) { pn = false; nb = !!src.own.nb; [tt, rr] = [src.own.t, src.own.rec]; st = anchorLive(trackPick(tt, isProp, rr, cur.game, cur.liveBox), tt); } // (the newest's projection can't be priced here: as before)
+      if (!st && nb) { nb = false; [tt, rr] = [t, r0]; st = anchorLive(trackPick(t, isProp, r0, cur.game, cur.liveBox), t); } // (the newer reading's row can't be priced: this one's own)
       if (st && st.nums && !st.nums.bk) try { st.nums.bk = bandKey(t, isProp, r0); st.nums.wk = bandWide(t, isProp, r0) || st.nums.bk; st.nums.ek = bandEnds(t, isProp, r0) || st.nums.bk; } catch { /* no memory of its band */ } // (1.35: the line's likely range is held to what it showed — bandHold)
       if (st && st.nums && !st.done) { const lr = cur.preds ? latestRec(cur.preds) : null; if (!lr || !rr || (+rr.at || 0) >= (+lr.at || 0)) { st.nums.pj = 1; pjSee(st.nums); } } // (1.63: where it has been on track for — its high, low and average; review: by the newest reading only — an earlier reading's projection of the same number is another number)
       if (st && !st.done && rr?.sport === 'soccer' && st.p > GOAL_CAP && needsGoal(tt, isProp, rr, cur.game, cur.liveBox)) st = { ...st, p: GOAL_CAP, capped: true };
       if (st && !st.done && Number.isFinite(st.p) && (st.p > LIVE_P_MAX || st.p < 1 - LIVE_P_MAX)) st = { ...st, p: Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, st.p)) }; // (1.63.1: an open line is never "100%" nor "0%" — 99.5% and up rounded to 100 beside a line still to be won)
       if (st && st.nums && st.nums.pj && !st.done) trdPSee(st.nums, st.p); // (1.66.0 (b): the line's chance as the card shows it, as it went — trdPSee)
-      return st && nb ? { ...st, by: rr, c0: shownConf(tt) } : st; // (c0: the confidence of the row that priced it — the risk box measures from it)
+      if (st && pn) return { ...st, by: rr, pn: 1 }; // (1.70.0 (b): no c0 — the risk box measures from the card's own number, the newest's row being none of this line)
+      return st && nb ? { ...st, by: rr, c0: shownConf(tt), ...(src.old ? { old: 1 } : {}) } : st && src.old ? { ...st, old: 1 } : st; // (c0: the confidence of the row that priced it — the risk box measures from it; old: a newer reading projects him, not this — 1.70.0 (b))
     } catch (e) { noteOnce('Live tracker crashed', errLine(e)); return null; }
   }
   /** A live pick's tone, by its chance now — 65%+ ok, 50–64% mid, under 50% bad; won / lost once settled. Since 1.22 the panel shows only
@@ -23318,7 +23432,7 @@ Answer with the JSON object described by the response format.`;
     if (!st) return '';
     const over = !!cur.game && playedOut(cur.game);
     const halfLook = r0 => r0?.kind === 'half' && !r0.trigger && r0.atHalf !== false && (+(r0.fracRaw ?? r0.frac) || 0.5) >= 0.38, halves = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(st.by?.sport || cur.sport || '');
-    const byTxt = st.by ? ` · by the ${halfLook(st.by) ? (halves ? 'halftime' : 'mid-game') : readingName(st.by)} reading` : ''; // (a newer reading holds the same bet: its numbers — said, never a %)
+    const byTxt = st.pn ? (st.done ? '' : ` · priced by the newest reading (${pnName(st.by)})`) : st.by ? ` · by the ${halfLook(st.by) ? (halves ? 'halftime' : 'mid-game') : readingName(st.by)} reading${st.old ? ', older than the newest' : ''}` : st.old && !st.done ? ' · older reading' : ''; // (a newer reading holds the same bet: its numbers — said, never a %; 1.70.0 (b): the newest's projection of him — pn —, or a newer reading that projects him but not this number — old)
     const pm = isProp && !st.done && !over ? propMinsOf(t, st.by || rec || cur.data, st) : null; // (1.65.0 (a): his minutes and fouls, and a badge)
     const w5 = st.done || over ? undefined : lbTrdWarn(t, isProp, st, rec || cur.data); // (1.68.0 (h): a prop line's warning, and an older reading's line by its own record — lbTrdWarn; undefined: a total's own, below)
     const tw = w5 != null ? w5 : !isProp && !st.done && !over && st.nums && st.nums.kind === 'count' && st.nums.pj && Number.isFinite(st.p) ? trdWarnHtml(st.nums, trdLineWords(st.nums), false, trdPct(st.p), true) : ''; // (1.66.0 (b): a shown total the number runs against — in words, no % (1.22's rule for the cards' live line) — its chance now and then)
@@ -28671,8 +28785,11 @@ Answer with the JSON object described by the response format.`;
     if (isLive(game) || isEnded(game)) {
       // (second review of 1.63.15: priced at the clock shown — lbAt —, an old box's count would be put over the time left then: the line is
       //  priced at the box's moment as its card is, never flickering between the two, never kept in its history or as "when you added it")
-      const g0 = cur.game, s0 = g0 && game !== g0 && isLive(game) && box === cur.liveBox ? (() => { try { return trackPick(w.row, isProp, rec, g0, box); } catch { return null; } })() : null;
-      if (s0 && s0.boxThen && !s0.done) st = s0; else { try { st = trackPick(w.row, isProp, rec, game, box); } catch { st = null; } }
+      // (1.70.0 (b): a player's line by the newest reading's projection of him, as his card — pnFor; its own when that can't be priced)
+      let row = w.row, rr = rec; if (isProp && box === cur.liveBox) { let p = null; try { p = pnFor(w.row, rec); } catch { p = null; } if (p && p !== 'old') { row = p.t; rr = p.rec; } }
+      const tp = (g1, r1, rc1) => { try { return trackPick(r1, isProp, rc1, g1, box); } catch { return null; } };
+      const g0 = cur.game, s0 = g0 && game !== g0 && isLive(game) && box === cur.liveBox ? tp(g0, row, rr) || (row !== w.row ? tp(g0, w.row, rec) : null) : null;
+      if (s0 && s0.boxThen && !s0.done) st = s0; else { st = tp(game, row, rr) || (row !== w.row ? tp(game, w.row, rec) : null); }
       if (!st) return null; if (st.done) return { done: st.done, st }; raw = st.p * 100;
     }
     else { let v = null; try { v = supportOf(w.row, isProp, false, rec, momentGame(rec, game), null); } catch { v = null; } if (v == null || !Number.isFinite(+v)) return null; raw = +v; }
@@ -29905,7 +30022,7 @@ Answer with the JSON object described by the response format.`;
       if (!x || x.asRead || !x.st || x.st.done || !saved.has(x.rec) || seenQ.has(x.q)) continue;
       let st = x.st;
       if (st.csm) { // (review of 1.66.0 (d): a chance the live chat moved is priced again without it — the check, livec: and the second learner measure the tracker's own)
-        try { const nb = x.t.gen ? null : newerBet(x.t, x.isProp, x.rec), [tt, rr] = nb || [x.t, x.rec]; st = anchorLive(trackPick(tt, x.isProp, rr, cur.game, cur.liveBox, { noCs: true }), tt); } catch { st = null; }
+        try { const src = liveSrc(x.t, x.isProp, x.rec), one = (tt, rr) => anchorLive(trackPick(tt, x.isProp, rr, cur.game, cur.liveBox, { noCs: true }), tt); st = one(src.t, src.rec); if (!st && src.pn) st = one(src.own.t, src.own.rec); } catch { st = null; } // (1.70.0 (b): priced as its card is — liveSrc)
         if (!st || st.done) continue;
         if (Number.isFinite(st.p)) st = { ...st, p: Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, st.p)) };
       }
@@ -34769,7 +34886,7 @@ Answer with the JSON object described by the response format.`;
     if (pk && sgpPropNow.has(pk)) return sgpPropNow.get(pk);
     let st = null;
     if (!row.demon) {
-      st = liveOf(row, isProp, rec);
+      st = liveOf(row, isProp, rec, { noPn: 1 }); // (1.70.0 (b): a combo's leg keeps its own pricing — noPn)
       if (st && !st.done && at && !isProp) { const s2 = lbAtPrice(row, isProp, rec, at); if (s2) st = s2; }
     } else {
       const tr = g => { try { return trackPick(row, isProp, rec, g, cur.liveBox); } catch { return null; } };
@@ -35009,7 +35126,7 @@ Answer with the JSON object described by the response format.`;
     const lostL = trk.legs.filter(l => l.done === 'lost');
     if (lostL.length) return `${lostL.length === 1 ? 'a leg has' : `${lostL.length} legs have`} lost`;
     let prod = 1;
-    for (const ref of refs) { const z = sgpRow(rec, ref); if (!z) return null; let st = null; try { st = liveOf(z[0], z[1], rec); } catch { st = null; } if (!st || !Number.isFinite(st.p)) return null; if (st.done === 'won') continue; if (st.done) return null; prod *= st.p; }
+    for (const ref of refs) { const z = sgpRow(rec, ref); if (!z) return null; let st = null; try { st = liveOf(z[0], z[1], rec, { noPn: 1 }); } catch { st = null; } if (!st || !Number.isFinite(st.p)) return null; if (st.done === 'won') continue; if (st.done) return null; prod *= st.p; }
     const ind = +x.ind / 100; // (sgpCombo keeps it as a whole percent)
     return ind > 0 && prod < SGP_FAIL * ind ? 'its legs have fallen far below where they were read' : null;
   }
@@ -40858,7 +40975,7 @@ Answer with the JSON object described by the response format.`;
       const lineOf = t => (t.promoted ? t.alt_line : `${t.pick === 'over' ? 'Over' : 'Under'} ${t.line}`), when = at => { try { return new Date(+at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
       const blocks = L.map(x => {
         const rows = x.rows.map(({ row, ref }) => {
-          let st = null; if (inPlay) { try { st = liveOf(row, true, x.rec); } catch { st = null; } }
+          let st = null; if (inPlay) { try { st = liveOf(row, true, x.rec, { noPn: 1 }); } catch { st = null; } } // (1.70.0 (b): no newest projection of his to price by — the reading before he was listed out)
           const said = shownConf(row), now = inPlay ? ladPct(st) : null, d = st && st.done;
           const end = d ? ` → ${stateMark(d)} <b>${esc(doneWord(d))}</b>` : now != null ? ` → <span class="conf ${confClass(now)}" title="Its chance now, as the cards price it">${now}%</span> now` : '';
           let chip = ''; try { const e0 = x.rec.at0 != null ? mbLoad().l.find(e => +e.r === +x.rec.at0 && !!e.a === !!row.promoted && e.t && mbSameRow(e.t, row)) : null; chip = e0 ? mbChip(e0.ref, { at: +e0.r, sport: x.rec.sport }, d) : ref ? mbChip(ref, x.rec, d) : ''; } catch { chip = ''; } // (review of 1.65.0 (c): the same line ★'d on that reading before he was listed out is that mark — one tap takes it off)
@@ -41158,8 +41275,10 @@ Answer with the JSON object described by the response format.`;
    * winner, a part's — is priced as the tile prices a line (ladSt): a newer reading's own row of the same bet (newerBet, as before), else
    * the line itself against the newest reading's numbers (gen). One number for one mark wherever it is priced — the tiles, the strip, its
    * stop point, Wait for the drop's "you took", the alerts (mbRow). Its words, "when you took it" and your record are as they were. A
-   * player's prop and a team's count (corners, cards…) keep their reading — their numbers are the row's own —, as does a line about the
-   * rest of the game (it depends on when it was made: newerBet's rule). x: [row, isProp, reading] → the same, or the line by the newest. */
+   * team's count (corners, cards…) keeps its reading — its numbers are the row's own —, as does a line about the rest of the game (it
+   * depends on when it was made: newerBet's rule). A player's prop is passed on as it is: liveOf prices it by the newest reading's
+   * projection of the player where that reading has one for its number (1.70.0 (b) — pnFor), as his cards are. x: [row, isProp, reading]
+   * → the same, or the line by the newest. */
   function mbNewest(x) {
     try {
       if (!x) return x; const [t, isP, rec] = x, rl = cur.preds ? latestRec(cur.preds) : null;
@@ -41291,7 +41410,8 @@ Answer with the JSON object described by the response format.`;
     const g = cur.game, sp = cur.sport, box = cur.liveBox, tb0 = cur.liveTeamBox;
     if (!g || !t0 || !r0 || !isLive(g) || playedOut(g) || !SP_CHECK[sp] || INDIVIDUAL.has(sp) || (r0.sport && r0.sport !== sp)) return null;
     const P = REG_PERIODS[sp], RM = SP_RUNS.test(sp) ? P : P * PERIOD_MIN[sp], left = spLeft(g, sp); if (left == null || !(left > 0.5)) return null; // (1.67.0 (h): baseball in innings)
-    let nb = null; if (!t0.gen) { try { nb = newerBet(t0, isProp, r0); } catch { nb = null; } }
+    let src = null; try { src = liveSrc(t0, isProp, r0); } catch { src = null; } // (1.70.0 (b): priced as its card is — a newer reading's row of the bet, or the newest's projection of the player)
+    const nb = src && (src.nb || src.pn) ? [src.t, src.rec] : null;
     let [t, rec] = nb || [t0, r0];
     const shown = String((isProp ? (t.promoted ? t.alt_line : '') : (t.promoted ? t.alt_pick : t.pick)) || ''), mk = String(t.market || '').toLowerCase();
     if (isProp && (PART_MARKET.test(mk) || /plus[\s\/-]*minus|\+\/-|longest|\blng\b/i.test(mk) || DD_NEED(t.market))) return null; // (a part prop keeps its count by part — partSeen — never moved here; the rest have no count to move)
@@ -41308,7 +41428,7 @@ Answer with the JSON object described by the response format.`;
       try { st = trackPick(t, isProp, rec, gx, bx, { boxNow: true }); } catch { st = null; } finally { if (tbx) tbIs(tb0); }
       return st;
     };
-    let s0 = trackAt(g, box, null); if (!s0 && nb) { [t, rec] = [t0, r0]; s0 = trackAt(g, box, null); }
+    let s0 = trackAt(g, box, null); if (!s0 && src && src.pn) { [t, rec] = [src.own.t, src.own.rec]; s0 = trackAt(g, box, null); } if (!s0 && nb && (t !== t0 || rec !== r0)) { [t, rec] = [t0, r0]; s0 = trackAt(g, box, null); }
     yield;
     if (!s0 || s0.done || !s0.nums || !Number.isFinite(+s0.nums.have) || !/^(count|margin)$/.test(s0.nums.kind || '')) return null;
     const have0 = +s0.nums.have, kind = s0.nums.kind;
@@ -42424,10 +42544,10 @@ Answer with the JSON object described by the response format.`;
     }
     let st = null, game = null;
     try {
-      if (cur.key === g.key) { game = cur.game; if (!game || !(isLive(game) || isEnded(game))) return null; st = liveOf(row, l.isProp, rec); }
+      if (cur.key === g.key) { game = cur.game; if (!game || !(isLive(game) || isEnded(game))) return null; st = liveOf(row, l.isProp, rec, { noPn: 1 }); } // (1.70.0 (b): a list leg keeps its own pricing — noPn)
       else {
         const a = bglSnap.get(g.key); game = a && a.game; if (!game || !(isLive(game) || (isEnded(game) && a.stats))) return null;
-        st = bglLend(g.key, game, a.stats, mxPredsOf(g, games), rec, () => liveOf(row, l.isProp, rec)); // (1.68.0 (c): its saved readings read once a drawing of the list — mxPredsOf)
+        st = bglLend(g.key, game, a.stats, mxPredsOf(g, games), rec, () => liveOf(row, l.isProp, rec, { noPn: 1 })); // (1.68.0 (c): its saved readings read once a drawing of the list — mxPredsOf)
       }
     } catch { st = null; }
     if (l.isProp && !(st && st.done)) { let vs = false; try { vs = multiVoidSoon(l.t, rec, game, multiBoxOf(g), g.sport); } catch { vs = false; } if (vs) return { lv: true, p: null }; } // (1.65.0 f: past halfway, not in Real's box — heading for void)
