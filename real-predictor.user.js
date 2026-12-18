@@ -31661,7 +31661,9 @@ Answer with the JSON object described by the response format.`;
    * (trackPick on the far lines, as trdGameNums prices them), by the newest reading of the game made before that moment (its own moment
    * in the game: a pre-game reading from the tip, an in-game one — a slot's or an earlier copy kept in it — from its own; none before the
    * first reading — the script's own model between readings never stands in for one). The reading's own numbers only: never Real's
-   * notices, the chat, Kalshi, the outside clocks, the kneel or the ball (noNote / nhlQuiet / noEn / noCs), never Real's box now
+   * notices, the chat, Kalshi, the outside clocks, the kneel or the ball (noNote / nhlQuiet / noCs — not noEn: the NHL's pull walked
+   * from 10:00 left is the reading's own model, which the tile's head prices too, so a worked-out point meets this browser's own; the
+   * review of L1), never Real's box now
    * (boxNow, no box, no team box). This browser's own points win: a worked-out one within PP_FILL_NEAR of one is left out. Drawn dashed
    * and lighter (.ppf), a high or a low from it hollow, and said: "Since the tip (worked out from Real's score until Q3 12:00): high
    * 234.3 (Q1 6:00, worked out) · …". Not stored: pjpath stays the observed path; the worked-out points are tab memory (ppFillMem: per
@@ -31723,7 +31725,7 @@ Answer with the JSON object described by the response format.`;
   function ppFillPrice(c, g, sp) {
     const rec = c.rec, pp = rec?.pred?.projected_points, T0 = +pp?.away + +pp?.home; if (!g || !Number.isFinite(T0)) return null;
     const gx = spGameAt(g, sp, c.E, c.a, c.h), far = Math.floor(2 * Math.max(T0, c.a + c.h) + 20) + 0.5, nm = namesOf(rec), A = nm ? tkOf(nm, 'a') : null;
-    const run = t => { const tb = cur.liveTeamBox; cur.liveTeamBox = null; try { return nhlQuiet(() => trackPick(t, false, rec, gx, null, { boxNow: true, noNote: true, noEn: true, noCs: true })); } catch { return null; } finally { cur.liveTeamBox = tb; } };
+    const run = t => { const tb = cur.liveTeamBox; cur.liveTeamBox = null; try { return nhlQuiet(() => trackPick(t, false, rec, gx, null, { boxNow: true, noNote: true, noCs: true })); } catch { return null; } finally { cur.liveTeamBox = tb; } };
     const st = run({ market: 'Total', pick: `Under ${far}`, team: 'game', counts: 'score', confidence: 50, reason: '' });
     if (!st || st.done || !st.nums || !Number.isFinite(+st.nums.have) || !Number.isFinite(+st.nums.more)) return null;
     let mar = null;

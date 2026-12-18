@@ -12,6 +12,8 @@
 //   R4 (h1 × h2, k1, k2, j): the line switch's count at "End 4th" by playedOut while the tab counts by lbFinNow; the head's chance now with
 //      the Live board off (the Winner tile then says the reading's call); "WIS -30.5" in Top picks and the pre-game Spread tile beside the
 //      card's "WIS −30.5"; your bar raised made the held line "fall".
+//   R5 (the review of (L1)): the path chart's worked-out NHL points priced with noEn, so the pull walked from 10:00 left (the reading's own
+//      model, which the tile's head prices) was left out — a step where the worked-out path met this browser's own points.
 // Run: node tests/v169r_unit.js   (RP_FILE=<another copy of the script> runs it on that one)
 'use strict';
 process.env.TZ = 'UTC';
@@ -236,6 +238,20 @@ const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   S.ladHold('g|tU', first(80), mk(80), t); S.ladHold('g|tU', first(80), mk(80), t += 5000);
   T('R4.4 the bar raised from 80 to 85 (the game unchanged): the line at the new bar named, nothing said of a fall', () => { const h = S.ladHold('g|tU', first(85), mk(85), t += 5000); return [h.k === 150 && !h.out, h]; });
   T('R4.4 (guard) at one bar a held line that falls under it is still said', () => { const pc2 = k => (k === 150 ? 83 : pc(k)); const h = S.ladHold('g|tU', 151, { ...mk(85), ok: k => pc2(k) >= 85, pc: pc2 }, t += 5000); return [h.k === 151 && h.out && h.out.k === 150, h]; });
+}
+
+// ── R5.1: the path chart's worked-out NHL point keeps the pull walk, as the head prices it ──
+{
+  const S = load(['cur', 'trackPick', 'spGameAt', 'nhlQuiet', 'ppFillPrice']);
+  const NM = { a: ['NYR', 'Rangers'], h: ['NJD', 'Devils'] };
+  const g = { id: 7, sport: 'nhl', season: 2027, seasonType: 'regularseason', status: 'inprogress', isClosed: false, homeTeamId: 2, awayTeamId: 1, period: 3, periodName: '3', timeRemainingMinutes: 2, timeRemainingSeconds: 0, awayTeamScore: 3, homeTeamScore: 2, awayTeam: { id: 1, key: 'NYR', name: 'Rangers' }, homeTeam: { id: 2, key: 'NJD', name: 'Devils' } };
+  const rec = { at: Date.now() - 3 * 3600e3, kind: 'pre', sport: 'nhl', label: 'NYR @ NJD', names: NM, frac: 1, fracRaw: 1, live: null, pred: { winner: { team: 'NJD', win_probability: 55 }, projected_points: { away: 2.8, home: 3.1 }, team_picks: [], player_props: [], period_points: [], team_stats: [], market_reads: [] } };
+  Object.assign(S.cur, { sport: 'nhl', key: 'nhl:7', game: g, preds: { pre: rec }, liveBox: [], liveTeamBox: [], livePeriods: [], liveInjuries: [] });
+  const t = { market: 'Total', pick: 'Under 26.5', team: 'game', counts: 'score', confidence: 50, reason: '' };
+  const headAt = E => { const s = S.trackPick(t, false, rec, S.spGameAt(g, 'nhl', E, 3, 2), []); return Math.max(s.nums.have, s.nums.have + s.nums.more); };
+  const fillAt = E => { const f = S.ppFillPrice({ E, a: 3, h: 2, x: E * 60, rec }, g, 'nhl'); return f && f[1]; };
+  T('R5.1 NHL, P3 6:00 and NYR up 3-2 (inside the pull window): the worked-out total is the head\'s own, the pulled goalie\'s walk in it', () => { const h = headAt(54), f = fillAt(54); return [Number.isFinite(f) && Math.abs(f - h) < 0.06, { head: +h.toFixed(3), fill: f }]; });
+  T('R5.1 (guard) P3 15:00, before the pull window: the same either way', () => { const h = headAt(45), f = fillAt(45); return [Number.isFinite(f) && Math.abs(f - h) < 0.06, { head: +h.toFixed(3), fill: f }]; });
 }
 
 done();
