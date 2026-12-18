@@ -400,7 +400,7 @@ else {
   // a few more in MLB's play-offs (1.29 review: their "decided by" is now walk-off-aware too — onTie for every baseball game — so a baseball
   // margin question is compared below by its words and its direction, not its exact price)
   STATES.mlbpost = STATES.mlb.map(([g, p]) => [{ ...g, seasonType: 'post' }, p]); PICKS.mlbpost = [...PICKS.mlb, tp('Game decided by 1 run', 'Yes', 'game', 'other'), tp('Winning Margin', 'NYY by 2+', 'NYY', 'other')]; READS.mlbpost = READS.mlb;
-  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [];
+  let n = 0, diff = [], nBb = 0, nLvl = 0, nSoc = 0, nOt = 0, nFin = 0, nWalk = 0, nXi = 0, nSt = 0, nPl = 0; const bbMoved = [], socBad = [], otBad = [], walkBad = [], xiBad = [], stBad = [];
   for (const sp of Object.keys(STATES)) for (const rec of READS[sp]) for (const [g, per] of STATES[sp]) {
     const sport = g.sport;
     for (const X of [S, OLD]) set(X, g, per);
@@ -458,8 +458,8 @@ else {
       if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (/^(?:[^:]+: )?finished with /.test(String(a1.txt)) && / so far, past /.test(String(a0.txt))) { a1.txt = String(a1.txt).replace(/finished with (\d+(?: [^,]+)?), past/, '$1 so far, past'); r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); nFin++; } }
       n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
-    if (sport !== 'soccer' && !fgN) { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.1 (n): the NHL's regulation, walked, left out above; 1.70.1: basketball's rest the foul game or the shape moved, by design)
-      const P1 = S.projLive(rec), P0 = OLD.projLive(rec);
+    if (sport !== 'soccer') { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.1 (n): the NHL's regulation, walked, left out above; 1.70.1: basketball's rest the foul game or the shape moved — the tab compared as the drift trigger prices it, noEn: projLive's own liveBase options)
+      const P1 = S.projLive(rec, rec.pred, nE), P0 = OLD.projLive(rec); if (fgN) nPl++;
       for (const [P, X] of [[P1, S], [P0, OLD]]) if (P) P.__parts = (rec.pred.period_points || []).map(row => P.part(row));
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);
     }
@@ -470,6 +470,7 @@ else {
   check(`grid: the one- or two-goal 3rd periods inside 10:00 (${nWalk}, 1.65.0 (e)) are all walked — the pull's lift on`, nWalk >= 4 && !walkBad.length, walkBad.join(' | '));
   check(`grid: the NHL's other regulation states (${nSt}, 1.70.1 (n)) are all priced by the state walk, and what the score settles there is 1.28's`, nSt >= 4 && !stBad.length, stBad.slice(0, 6).join(' | '));
   check(`grid: baseball's "Extra innings" in the 9th (${nXi}, 1.68.0 (h) review): its top open in words naming the half, the home side ahead at "Bot 9th" settled — no extra innings`, nXi >= 4 && !xiBad.length, xiBad.slice(0, 4).join(' | '));
+  check(`grid: basketball's states the foul game or the late shape moves still have their Projections tab compared, as the drift trigger prices it (${nPl}, round 5 of 1.70.1)`, nPl >= 4, nPl);
   check(`grid: ${n} prices, words, numbers, scoreDecided and Projections-tab rows outside the states this unit changed — identical to 1.28's`, diff.length === 0, diff.slice(0, process.env.ALLDIFF ? 999 : 6).join(' | ') || `${n} compared`);
   check(`grid: ${nLvl} lines level late in regulation (NFL 21-21 with 0:40 — the NHL's 3-3 with 1:00 left is the state walk's since 1.70.1 (n)) lost only their calm band — the rest as 1.28's`, nLvl >= 4, nLvl);
   // and the states it did change differ (the grid would be blind otherwise)

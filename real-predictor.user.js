@@ -21294,7 +21294,7 @@ Answer with the JSON object described by the response format.`;
     const sdOf = w => { const s5 = learnedSd(sport, w, 0.5), x = vx ? Math.max(0, +vx[w] || 0) : 0; return s5 > 0 ? Math.sqrt(((s5 / Math.SQRT1_2) ** 2) * Math.max(0.0008, fNow) + x) : null; }; // (1.70.0 (a): vx — the foul game's extra variance, 'mar' / 'tot')
     const sm = sdOf('mar'), st = sdOf('tot'); if (!(sm > 0) || !(st > 0)) return null;
     const s = Math.min(1, dm > 1e-9 ? (BP_Z * sm) / dm : 1, dt > 1e-9 ? (BP_Z * st) / dt : 1), a2 = ra + s * dA, h2 = rh + s * dH;
-    return { ra: a2, rh: h2, bp: { ...bp, cap: +s.toFixed(3), fa: ra > 0 ? a2 / ra : 1, fh: rh > 0 ? h2 / rh : 1 } };
+    return { ra: a2, rh: h2, bp: { ...bp, cap: +s.toFixed(3), fa: ra > 0 ? a2 / ra : 1, fh: rh > 0 ? h2 / rh : 1, dm: s * (dH - dA) } }; // (dm: the home side's margin moved, in points — the moneyline's level-end cap holds the price without it, then puts it back: round 5 of 1.70.1)
   }
   /** The game on screen's possession state as one word: a change redraws (a possession-only push redraws nothing else), and while one stands
    *  it is looked at again each second — so the lines follow it as it fades, and come back the moment it is gone. */
@@ -21503,9 +21503,9 @@ Answer with the JSON object described by the response format.`;
    *  Regulation's chance of ending level, measured: at a lead of 0–3 (LVL_END[lead]) with s seconds of regulation left (LVL_END_K's knots,
    *  each the seconds 0.8–1.25 × it, every second a game spent there weighed alike; the knots smoothed 1-2-1 with their neighbours),
    *  straight between, from 1 (level) or 0 at 0:00; from 1:30 to 2:00 (LVL_END_TO) eased into the tracker's own normal, which holds
-   *  from there. The moneyline keeps the normal's own even split of a level end: taken as this mixture, which draws the extra level ends
-   *  from every end alike — where they come from the side behind's near misses —, the leader's chance fell as the clock ran (women's
-   *  college up 2, the reading HOM +2: 84.9% at 1:00, 84.3% at 0:30; measured, a lead of 2 won 81% at 1:00 and 91% at 0:30). On the
+   *  from there. The moneyline isn't priced as this mixture: that draws the extra level ends from every end alike — where they come from
+   *  the side behind's near misses —, and the leader's chance fell as the clock ran (women's college up 2, the reading HOM +2: 84.9% at
+   *  1:00, 84.3% at 0:30; measured, a lead of 2 won 81% at 1:00 and 91% at 0:30); it is held under the level end instead (LVL_ML_OT). On the
    *  same ESPN games as the table above (313 NBA, 281 WNBA, 715 men's and 616 women's college games), every league pooled: per league, each shrunk toward the pool, did no better out of sample at any weight (log-loss 0.4782 at the best against
    *  0.4786 pooled; 0.4798 at 20 games' weight), the leagues' own estimates within their noise of the pool. The games behind each knot
    *  (2 5 10 15 20 30 45 60 90 s), with the level ends among the weighted games: level — 90 78 68 65 68 69 81 80 107 games, 61 of 76,
@@ -21516,6 +21516,17 @@ Answer with the JSON object described by the response format.`;
    *  keeps its say in who wins when it doesn't end level). Measured offline, once — Real's own score and clock: no request, nothing
    *  stored, nothing to Claude, the review, the learners or Edge. */
   const LVL_END_K = [2, 5, 10, 15, 20, 30, 45, 60, 90], LVL_END_TO = 120;
+  /** (round 5 of 1.70.1) Where the measured level end prices what. The moneyline: at a lead of 1–3 held to 1 − LVL_ML_OT × the most
+   *  LVL_END reaches at its lead, or a larger one up to 3, from 0:00 to the time left — the Winner tile had said NBA up 2 at 0:05 95.8%
+   *  beside "overtime chance now" 22% (measured, such leads won 89.5%); LVL_ML_OT ½ is otMix's own overtime price of a level moneyline
+   *  at "End 4th" (the panel prices it even), so the two are the same. Out of sample (each game scored by the table fitted on the other half of the dates) its
+   *  log-loss at 0:05–1:30 went 0.4746 → 0.4710, better in every league, 0:35–2:30 as before. A written line (a handicap): otMix's mixture
+   *  in the last 0:30 only (LVL_HC_IN), eased out to its own normal sum by 0:35 (LVL_HC_OUT) — the mixture measured better there (the
+   *  0:05–0:30 log-loss 0.5975 → 0.5934, every league) and worse from 0:35 (0.6442 → 0.6495 at 0:35–1:30; women's college 0.5938 →
+   *  0.6067); eased out to 0:40, 0:35's half weight still cost the men's and women's college (0.6375 → 0.6376, 0.5938 → 0.5944). The
+   *  totals, the Overtime question, the Spread tile's overtime chance and the band take the mixture inside 2:00 as before. */
+  const LVL_ML_OT = 0.5;
+  const LVL_HC_IN = 30, LVL_HC_OUT = 35;
   const LVL_END = [
     [0.748, 0.681, 0.645, 0.64, 0.596, 0.523, 0.45, 0.372, 0.315],
     [0.057, 0.075, 0.091, 0.102, 0.13, 0.173, 0.206, 0.21, 0.201],
@@ -22314,7 +22325,7 @@ Answer with the JSON object described by the response format.`;
     // likeliest one. The last OT_LATE of regulation only (earlier the reading's own view of the game holds). A part of the game that runs to
     // the end and counts overtime (basketball's and football's 2nd half, 4th quarter) the same, from its start; never another part, a
     // regulation-only line, soccer or baseball (extra innings have their own maths). The combos' simulation reads the same (sgpScoreVar's g).
-    const otMix = (p, hitAt) => {
+    const otMix = (p, hitAt, hcE) => {
       const oxE = sport === 'nhl' && !!B.ox && fNow > OT_LATE; // (1.70.0 (n) R2: the NHL's overtime at every point of regulation — liveBase's ox: never a made-up game's but the stop point's and the path chart's)
       if (o.noOtMix || (win && (!toEnd || before)) || regOnly || settled || otNow || otNext || end || !P0 || P0 === 9 || sport === 'soccer' || !(fNow > 0 && (fNow <= OT_LATE || oxE)) || !Number.isFinite(p)) return p;
       const lv = []; // [level score, chance]
@@ -22324,25 +22335,26 @@ Answer with the JSON object described by the response format.`;
       else {
         const sd = sdAt('mar'); if (!sd) return p;
         const mu = a - h + ra - rh, pL = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd), sLv = regMin && !inOT ? fNow * regMin * 60 : null, pM = HOOPS.has(sport) && sLv != null && sLv < LVL_END_TO ? lvlEnd(sport, a - h, sLv, pL) : null;
-        if (pM != null && pM !== pL) cm = { pN: Math.max(0, Math.min(1, pL)), pM }; // (outside the table the normal's own sum, as before)
+        const mW = !hcE || sLv == null ? 1 : sLv <= LVL_HC_IN ? 1 : sLv >= LVL_HC_OUT ? 0 : (LVL_HC_OUT - sLv) / (LVL_HC_OUT - LVL_HC_IN); // (round 5: a handicap takes the measured level end in the last 0:30 only, eased out by 0:35 — LVL_HC_IN / LVL_HC_OUT)
+        if (pM != null && pM !== pL && mW > 0) cm = { pN: Math.max(0, Math.min(1, pL)), pM, mW }; // (outside the table the normal's own sum, as before)
         if (pL > 1e-5 || (cm && pM > 1e-5)) { // (the level score: each side's rest given the two meeting — its mean (a + h + the rest) / 2, its spread half the total's; five points of it)
           const m = (a + h + ra + rh) / 2, sT = sdAt('tot'), sL = sT ? sT / 2 : 0, top = Math.max(a, h);
           for (const [z, w] of [[0, 0.5333], [1.3556, 0.2221], [-1.3556, 0.2221], [2.857, 0.0113], [-2.857, 0.0113]]) { if (!sL && z) continue; lv.push([Math.max(top, m + z * sL), (cm ? 1 : pL) * (sL ? w : 1)]); } // (1.70.1: each point unrounded — its price straight between the level scores either side of it, so a point crossing a whole score never jumps the line: NBA 100-100, "Under 202.5" 15.6% at 0:20 → 11.8% at 0:19 → 12.9% at 0:18)
         }
       }
-      let d = 0, n = 0, zW = 0, hW = 0, wW = 0;
+      let d = 0, dO = 0, n = 0, zW = 0, hW = 0, wW = 0;
       const zMemo = new Map(), zAt = v => { if (zMemo.has(v)) return zMemo.get(v); const g2 = { ...game, period: P0, periodName: `End ${ordN(P0)}`, timeRemainingMinutes: 0, timeRemainingSeconds: 0, awayTeamScore: v, homeTeamScore: v };
         let z = null; try { z = trackPick0(t, false, rec, g2, box, noMore, plain, { ...o, noOtMix: true }); } catch { z = null; }
         const q = z && Number.isFinite(z.p) ? z.p : null; zMemo.set(v, q); return q; };
       for (const [x, w] of lv.sort((u, q) => q[1] - u[1]).slice(0, 8)) {
         const v0 = Math.floor(x + 1e-9), fr = Math.max(0, Math.min(1, x - v0)), z0 = zAt(v0), z1 = fr > 1e-6 ? zAt(v0 + 1) : z0; // (the disc branch's scores are whole: fr 0)
         if (z0 == null || z1 == null) continue;
-        const zp = z0 + fr * (z1 - z0), hv = fr > 1e-6 ? hitAt(v0, v0) + fr * (hitAt(v0 + 1, v0 + 1) - hitAt(v0, v0)) : hitAt(v0, v0); d += w * (zp - hv); zW += w * zp; hW += w * hv; wW += w; n++;
+        const zp = z0 + fr * (z1 - z0), hv = fr > 1e-6 ? hitAt(v0, v0) + fr * (hitAt(v0 + 1, v0 + 1) - hitAt(v0, v0)) : hitAt(v0, v0); d += w * (zp - hv); dO += (cm ? cm.pN : 1) * w * (zp - hv); zW += w * zp; hW += w * hv; wW += w; n++;
       }
       // (1.70.1) Basketball late: the measured level end pM in place of the normal's pN, as one mixture — the level ends at overtime's price
       // (Z), the rest at what the regulation price holds of them (p less the normal's level part, H, over 1 − pN): pM Z + (1 − pM)(p − pN H)
       // / (1 − pN). The same as before where pM is pN; a level moneyline stays an even chance either way.
-      if (cm && n && wW > 0) { const Z = zW / wW, H = hW / wW, R = Math.max(0, Math.min(1, (p - cm.pN * H) / Math.max(1e-9, 1 - cm.pN))), q = cm.pM * Z + (1 - cm.pM) * R; d = q - p; }
+      if (cm && n && wW > 0) { const Z = zW / wW, H = hW / wW, R = Math.max(0, Math.min(1, (p - cm.pN * H) / Math.max(1e-9, 1 - cm.pN))), q = cm.pM * Z + (1 - cm.pM) * R; d = cm.mW >= 1 ? q - p : cm.mW * (q - p) + (1 - cm.mW) * dO; } // (round 5: between 0:30 and 0:35 a handicap's price is the mixture's and the normal's own sum, weighed — no jump at either end)
       if (!n || Math.abs(d) < 1e-6) return p;
       if (Math.abs(d) >= 0.005) { if (!oxE) xo = true; otNote = ' · overtime if it ends level'; } // (1.70.1 (n): earlier than the last quarter the NHL's overtime is the card's own price — the drift trigger reads it as the card does) // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
       return Math.max(0, Math.min(1, p + d));
@@ -22742,8 +22754,26 @@ Answer with the JSON object described by the response format.`;
       else if (X && !otNow && !X.view && +game.period === 9 && ['mid', 'bot'].includes(xiLeft(game, sport)?.half)) { xo = true; p = xiProb(X.J, (u, v) => fm(u, v) + x > 0) + (Number.isInteger(x) && tiePays ? 0.5 * xiProb(X.J, (u, v) => fm(u, v) + x === 0) : 0); fromX(); }
       else if (X && !otNow) spreadM = null;
       else spreadM = s2 === 'a' ? evSpread(sport, pev, [wra, szA], [wrh, szH], -1) : evSpread(sport, pev, [wrh, szH], [wra, szA], -1); // (1.29: the calm band — the picked side's goals / runs / points less the other's, as priced)
-    } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM }; }
-    if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0]))); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
+    } else { const sdM = wsd('mar'); if (!sdM) return null; p = phi((mNow + mRest + x) / sdM); spreadM = { d: 'n', s: sdM };
+      // (round 5 of 1.70.1: the Winner tile said NBA up 2 at 0:05 95.8% beside "overtime chance now" 22%, up 3 at 0:03 100.0% beside 9% —
+      //  measured, such leads won 89.5% and 94.7%. A basketball moneyline at a lead of 1–3 is held to 1 − ½ × the most the measured level
+      //  end — LVL_END — reaches from 0:00 to the time left: the overtime chance's own bound, overtime an even chance (LVL_ML_OT). The
+      //  most up to the time left, so the cap never falls as the clock runs; the most at this lead or any larger one up to 3 (a larger
+      //  lead never wins less), so the cap never falls as the lead grows and a basket — or a free throw — never lowers its scorer: the
+      //  leader's own normal, itself never lower at a larger lead, under a cap that never falls. Out of sample at 0:05–1:30, better in
+      //  every league; 0:35–2:30 as it was)
+      if (!hc && !dbl && !win && !regOnly && !threeWay && !otNow && !otNext && HOOPS.has(sport) && regMin && !inOT && mNow !== 0 && Math.abs(mNow) <= 3) {
+        const sL = fNow * regMin * 60, M = Math.abs(mNow);
+        const mx = m => { let v = lvlEnd(sport, m, Math.min(sL, 89.999), 0); for (let i = 0; i < LVL_END_K.length && LVL_END_K[i] <= sL; i++) v = Math.max(v, LVL_END[m][i]); return v; };
+        let mxs = 0; for (let j = M; j < LVL_END.length; j++) mxs = Math.max(mxs, mx(j));
+        // (the measured level end pools who has the ball: with Real's ball on — bp, liveBase's move of the rest — the cap holds the price
+        //  without that move, which is then put back on top, so the side with the ball can go past the pooled bound and the side without
+        //  it falls under it: the ball's say as v168a has it, the pooled price under the cap)
+        const bd = B.cs && B.cs.bp && Number.isFinite(B.cs.bp.dm) ? (s2 === 'a' ? -B.cs.bp.dm : B.cs.bp.dm) / sdM : 0, p0 = bd ? phi((mNow + mRest + x) / sdM - bd) : p;
+        const cp = 1 - LVL_ML_OT * mxs; if (sL > 0 && (mNow > 0 ? p0 : 1 - p0) > cp) { const e = v => Math.min(0.9995, Math.max(0.0005, v)), q0 = mNow > 0 ? cp : 1 - cp, q = bd ? phi(zOf(e(q0)) + bd) : q0; if (Math.abs(q - p) >= 0.005) { xo = true; otNote = ' · overtime if it ends level'; } p = q; } // (only where it binds — elsewhere the price to its last digit; the drift trigger never starts a reading on a price only this moved — xo, as otMix's)
+      }
+    }
+    if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0])), true); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
     const needM = dbl ? 'a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? `can lose by up to ${Math.ceil(x) - 1}` : 'must not lose') : x < 0 ? `must win by ${Math.floor(-x) + 1}+` : 'must win';
     return res(p, `${tag}${nhlLvl && so ? `${lvlTxt}` : `${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'} with ${wLeft}`}${dbl ? ' · a win or a draw' : x > 0 ? (Math.ceil(x) - 1 > 0 ? ` · can lose by up to ${Math.ceil(x) - 1}` : ' · must not lose') : x < 0 ? ` · must win by ${Math.floor(-x) + 1}+` : ''}`,
       { kind: 'margin', who: tkOf(names, s2), oth: tkOf(names, s2 === 'a' ? 'h' : 'a'), have: mNow, more: moreM, ...(moreM === mRest && (kpOf('a') > 0 || kpOf('h') > 0) ? { kp: r4(kpOf(s2) - kpOf(s2 === 'a' ? 'h' : 'a')) } : {}), secs: win ? wSecs : secs, tot: regMin ? Math.round((win ? Math.max(0, s1 - s0) : 1) * regMin * 60) : null, leftTxt: wLeft, ticks: !before && (win ? wSecs : secs) != null, haveTxt: `${tag}${tkOf(names, s2)} ${mNow > 0 ? `up ${mNow}` : mNow < 0 ? `down ${-mNow}` : 'level'}`, needTxt: needM, spread: !nhlLvl && !threeWay && !dbl && lvlNoBand({ margin: s2 }) ? null : spreadM, ...(!nhlLvl && !threeWay && !dbl && spreadM && lvlCand() && !lvlNoBand({ margin: s2 }) ? { lvlCut: () => lvlTick({ margin: s2 }) } : null), line: dbl ? -0.5 : -x, dir: 'over', tick: dbl ? 'win or draw' : x < 0 ? (Math.floor(-x) + 1 > 1 ? `win by ${Math.floor(-x) + 1}+` : 'win') : x > 0 ? (Math.ceil(x) - 1 > 0 ? `lose by up to ${Math.ceil(x) - 1}` : 'not lose') : 'win', tickWhat: `${tkOf(names, s2) || 'it'}${hc ? ` ${hc[1].replace('-', '−')} — ${needM}` : dbl ? ' — a win or a draw' : ' to win'}`, ...(!!win && tiePays && !dbl && !hc && x === 0 ? { tp: 1 } : null) }); // (1.29.1 review: a moneyline on part of the game whose level end gives the stake back — the alt-line card keeps its line at 0, never "−0.5") // (1.29: the margin the end must beat — a win or a draw: above −0.5; the gauge reads the picked side's margin, so its tick says what that margin must be, "win by 2+" for a −1.5 — never the line's number with its sign turned, nor a quarter line rounded — and its title the pick's own line as written: "BOS −1.5 — must win by 2+")
@@ -27622,7 +27652,7 @@ Answer with the JSON object described by the response format.`;
     return null;
   };
   /** The Projections tab's live numbers for this reading → { final, legend, part(row), fin, team(row), pl(player, label, cell) }, or null. */
-  function projLive(rec, p = rec?.pred) {
+  function projLive(rec, p = rec?.pred, po = null) { // (po: liveBase's options — a test's own, { noEn: true }: the tab as the drift trigger prices it, the foul game's table and the late shape left out)
     const g = cur.game, sport = rec?.sport, names = namesOf(rec);
     if (!g || !p || !sport || INDIVIDUAL.has(sport) || !p.projected_points) return null;
     const final = playedOut(g), fbox = final && cur.finalBox === cur.key;
@@ -27630,7 +27660,7 @@ Answer with the JSON object described by the response format.`;
     // (1.35: after the final, Real's final box — and until it is read, a few seconds after the final (endWatch), Real's last live box, said
     //  so: the tab no longer falls back to the reading's own numbers once the game is over)
     if (final ? !(boxReal(cur.liveTeamBox) || boxReal(cur.liveBox)) : !isLive(g)) return null;
-    let B = final ? null : liveBase(rec, g, { stop: et => et }); // (a bare 0:00, the game behind the reading: as before)
+    let B = final ? null : liveBase(rec, g, po ? { ...po, stop: et => et } : { stop: et => et }); // (a bare 0:00, the game behind the reading: as before)
     if (!final && !B && sport === 'soccer' && +g.period > 2) { try { B = soccerEtBase(rec, g); } catch { B = null; } } // (1.41: soccer's extra time — the 90 minutes done, extra time its own part)
     if (!final && !B) return null;
     // (1.41 review) an NFL regular-season game level at "End OT" is over, a tie (tieOk): nothing more to come anywhere on the tab — the
