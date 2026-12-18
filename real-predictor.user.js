@@ -12354,12 +12354,22 @@ Answer with the JSON object described by the response format.`;
     const hg = heardN('g'); if (hg != null) out.g = Math.max(out.g ?? 0, hg);
     // substitution stops and cards — the box of the game on screen
     if (onScreen && Array.isArray(cur.liveTeamBox) && cur.liveTeamBox.some(t => t && (t.lineup || t.bench || t.subMinutes))) {
-      const stops = new Set();
+      /* (1.70.1, the soccer watch of Dec 18 — LAZ @ FRO, SVW @ FCB, INT @ LEC, SHU @ WBA: "10 sub stops" in a 2nd half of 5) Real's
+       * `subMinutes` is the whole game's — both sides' players, the same map in each side's box —, so keyed by the box it came in, every
+       * stop was counted once under each side. Each change is now its player's own: his side from the lineups and benches (each player
+       * there carries his teamId), else Real's player box; one entry a player and a direction, however many boxes list it. A player found
+       * in neither keeps the box he came in, as before. */
+      const sideOf = new Map(), seen = new Map();
+      for (const t of cur.liveTeamBox) { if (!t) continue; const tid = t.teamId ?? t.id ?? ''; for (const p of [...Object.values(t.lineup && typeof t.lineup === 'object' ? t.lineup : {}), ...(Array.isArray(t.bench) ? t.bench : [])]) { const id = p?.id ?? p?.playerId; if (id != null && !sideOf.has(String(id))) sideOf.set(String(id), p.teamId ?? tid); } }
+      if (Array.isArray(cur.liveBox)) for (const b of cur.liveBox) { const id = b?.playerId ?? b?.player?.id; if (id != null && b.teamId != null && !sideOf.has(String(id))) sideOf.set(String(id), b.teamId); }
       for (const t of cur.liveTeamBox) {
         if (!t) continue; const tid = t.teamId ?? t.id ?? '';
-        const mins = [...Object.values(t.subMinutes || {}).map(x => x?.subOnMinute ?? x?.subOffMinute), ...(t.bench || []).map(b => b?.subOnMinute)];
-        for (const v of mins) { const hv = saHalfOf(v), mv = minOf(v); if (hv !== h || mv == null || (hv === 2 && mv <= 46) || (hv === 1 && /^\s*45\s*'?\s*$/.test(String(v)))) continue; stops.add(`${tid}|${mv}`); }
+        const put = (id, dir, v, side) => { const known = id != null && sideOf.has(String(id)), k = known ? `${id}|${dir}` : `${tid}|${id ?? seen.size}|${dir}`; if (!seen.has(k)) seen.set(k, { side: known ? sideOf.get(String(id)) : side, v }); };
+        for (const [id, x] of Object.entries(t.subMinutes && typeof t.subMinutes === 'object' ? t.subMinutes : {})) put(Array.isArray(t.subMinutes) ? null : id, x?.subOnMinute != null ? 'on' : 'off', x?.subOnMinute ?? x?.subOffMinute, tid);
+        for (const b of Array.isArray(t.bench) ? t.bench : []) put(b?.id ?? b?.playerId, 'on', b?.subOnMinute, b?.teamId ?? tid);
       }
+      const stops = new Set();
+      for (const { side, v } of seen.values()) { const hv = saHalfOf(v), mv = minOf(v); if (hv !== h || mv == null || (hv === 2 && mv <= 46) || (hv === 1 && /^\s*45\s*'?\s*$/.test(String(v)))) continue; stops.add(`${side}|${mv}`); }
       out.s = stops.size;
     }
     const hs = heardN('s'); if (hs != null) out.s = Math.max(out.s ?? 0, hs);
@@ -12396,15 +12406,32 @@ Answer with the JSON object described by the response format.`;
     for (const k of Object.keys(SA_W)) { const seen = C[k]; if (seen == null) continue; v += SA_W[k] * (seen + A[k] * rest - A[k]); }
     return Math.max(SA_LO[i], Math.min(SA_HI[i], v));
   }
-  /** → minutes of added time for half i of this game (SOC_ADD when it is no game we know). */
+  /* 1.70.1 — Real's own added time (the soccer watch of Dec 18: SVW @ FCB's 1st half, INT @ LEC's halves and SHU @ WBA's 2nd carried
+   * "+3", "+1", "+3" and "+5" in the game's `context` once the half reached its end — the fourth official's board, as Real's page shows
+   * it —, while the tiles said "about 1'", "about 2'", "about 6'" and "about 6'"). The board is the half's added time: a bare "+N" only,
+   * never "Agg 2-1" or a notice, and only for the half in play, from its last 2 minutes on (a board left on a later half never counts).
+   * It is the game's own field, already read with every sighting (STOP_FIELDS): no request of its own. The league's measure (saObs)
+   * still learns from the estimate (socAddBase), never from the board. → N, or null. */
+  const SA_BOARD = /^\s*\+\s*(\d{1,2})\s*'?\s*$/;
+  function saBoard(g, i) {
+    try {
+      if (!g) return null; const per = +g.period || 1; if (per > 2 || (per >= 2 ? 1 : 0) !== i || (per === 1 && socBreak(g))) return null;
+      const mt = SA_BOARD.exec(String(g.context ?? '')); if (!mt) return null;
+      const endM = i ? 90 : 45, mm = +g.timeRemainingMinutes || 0; let m = mm + (+g.timeRemainingSeconds || 0) / 60; if (i === 1 && m < 45) m += 45;
+      if (mm < endM && m < endM - 2) return null;
+      const n = +mt[1]; return n >= 1 && n <= 30 ? n : null;
+    } catch { return null; }
+  }
+  /** → minutes of added time for half i of this game (SOC_ADD when it is no game we know; Real's board when it shows one — saBoard). */
   function socAddOf(game, i, m) {
     try {
       let g = game; if (g?.id == null) { if (cur.sport !== 'soccer' || !cur.game || cur.game.id == null) return SOC_ADD[i]; g = { ...cur.game, period: game.period, timeRemainingMinutes: game.timeRemainingMinutes, timeRemainingSeconds: game.timeRemainingSeconds }; }
       if (!Number.isFinite(m)) { m = (+g.timeRemainingMinutes || 0) + (+g.timeRemainingSeconds || 0) / 60; if (i === 1 && m < 45) m += 45; }
-      const key = `${g.id}|${i}|${Math.floor(m)}|${(+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)}`, now = Date.now(), c = saMem.get(key);
+      const bd = saBoard(g, i);
+      const key = `${g.id}|${i}|${Math.floor(m)}|${(+g.awayTeamScore || 0) + (+g.homeTeamScore || 0)}|${bd ?? ''}`, now = Date.now(), c = saMem.get(key);
       if (c && now - c.at < SA_TTL) return c.v;
       if (+g.period === 1) saSnap(g);
-      const v = Math.max(SA_LO[i], Math.min(SA_HI[i], socAddBase(g, i, m) * saFactor(g.conference)));
+      const v = bd != null ? Math.max(SA_LO[i], bd) : Math.max(SA_LO[i], Math.min(SA_HI[i], socAddBase(g, i, m) * saFactor(g.conference)));
       saMem.set(key, { at: now, v }); if (saMem.size > 400) saMem.clear();
       return v;
     } catch { return SOC_ADD[i]; }
@@ -12458,6 +12485,7 @@ Answer with the JSON object described by the response format.`;
       const per = +g.period || 1; if (per > 2 || (per === 1 && socBreak(g))) return '';
       const i = per >= 2 ? 1 : 0, endM = i ? 90 : 45, mm = +g.timeRemainingMinutes || 0; let m = mm + (+g.timeRemainingSeconds || 0) / 60; if (i === 1 && m < 45) m += 45;
       if (mm < endM && m < endM - SOC_FADE[i]) return '';
+      const bd = saBoard(g, i); if (bd != null) return `+${bd}' added on Real's board`; // (1.70.1: Real's own number, said as Real's)
       return `about ${Math.max(1, Math.round(socAddOf(g, i, mm >= endM ? endM : m)))}' added`;
     } catch { return ''; }
   }
@@ -12468,7 +12496,8 @@ Answer with the JSON object described by the response format.`;
   function saWhyTxt(g) {
     try {
       if (!socAddTxt(g)) return '';
-      const i = (+g.period || 1) >= 2 ? 1 : 0, C = saCounts(g, i) || {}, n = (v, one, many) => (+v > 0 ? `${+v} ${+v === 1 ? one : many}` : '');
+      const i = (+g.period || 1) >= 2 ? 1 : 0; if (saBoard(g, i) != null) return ''; // (1.70.1: Real's board is no estimate — nothing of the counts is said beside it)
+      const C = saCounts(g, i) || {}, n = (v, one, many) => (+v > 0 ? `${+v} ${+v === 1 ? one : many}` : '');
       return [n(C.g, 'goal', 'goals'), n(C.s, 'sub stop', 'sub stops'), n(C.c, 'card', 'cards'), n(C.r, 'red', 'reds'), n(C.v, 'VAR check', 'VAR checks'), n(C.i, 'injury', 'injuries')].filter(Boolean).join(', ');
     } catch { return ''; }
   }
@@ -16048,7 +16077,7 @@ Answer with the JSON object described by the response format.`;
    *  their role — so the reviews' line leaves exactly those out) } or null. `min`: the graded values a stat needs to be quoted (30 for
    *  the reading; 📈 shows them sooner). */
   function projLines(L, min = 30) {
-    const sg = v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`, out = { pre: null, live: null };
+    const sg = v => (t => (t === '-0.0' ? '+0.0' : `${v >= 0 ? '+' : ''}${t}`))(v.toFixed(1)), out = { pre: null, live: null }; // (1.70.1: a small negative mean is +0.0, never "-0.0")
     for (const [lv, max] of [['pre', 12], ['live', 6]]) {
       const top = Object.entries(L?.projErr?.[lv] || {}).filter(([, e]) => +e?.n >= min).sort((a, b) => b[1].n - a[1].n).slice(0, max);
       if (!top.length) continue;
@@ -16236,7 +16265,7 @@ Answer with the JSON object described by the response format.`;
   }
   /** How the reading's three tables have done, as lines for the track record (text: for the next reading; short: for the 📈 panel). */
   function tableLines(L) {
-    const out = [], sg = v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`, byN = (x, y) => y[1].n - x[1].n;
+    const out = [], sg = v => (t => (t === '-0.0' ? '+0.0' : `${v >= 0 ? '+' : ''}${t}`))(v.toFixed(1)), byN = (x, y) => y[1].n - x[1].n; // (1.70.1: a small negative mean is +0.0, never "-0.0")
     for (const [lv, when] of [['pre', 'before the game'], ['live', 'in-game']]) {
       const pe = Object.entries(L.partErr?.[lv] || {}).filter(([, e]) => e.n >= 3).sort((x, y) => x[0].localeCompare(y[0], 'en', { numeric: true }));
       if (pe.length) out.push({ text: `Score by part, ${when}${lv === 'live' ? ' (parts that hadn\'t started)' : ''} — your period_points, projected minus actual (+ = too high): ` + pe.map(([k, e]) => `${k} total ${sg(e.tot / e.n)}, home margin ${sg(e.mar / e.n)} (typical total miss ${(e.totA / e.n).toFixed(1)}, n=${e.n})`).join('; '),
