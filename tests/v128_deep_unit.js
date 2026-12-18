@@ -7,7 +7,8 @@
 process.env.TZ = 'UTC'; // (1.58.3: a reading also reads its own day's list — TODAY IN THIS COMPETITION; the league pool's seed reads past days)
 const seedDay = s => { const m = /\/games\/nba\/day\/(\d{4}-\d{2}-\d{2})/.exec(String(s)); return !!m && m[1] < new Date(Date.now()).toISOString().slice(0, 10); }; // (a day list the seed reads: before today)
 const { load, check, done } = require('./_script');
-const { execFileSync } = require('child_process'), path = require('path');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
+const path = require('path');
 const realNow = Date.now;
 let skew = 0;
 Date.now = () => realNow() + skew;
@@ -120,7 +121,7 @@ const bodyOf = c => JSON.parse(c.req.data);
 
   // ---- 2. the request bodies: standard and in-game byte for byte as 610e154's; a deep one's parameters
   let OLD = null;
-  try { OLD = execFileSync('git', ['show', '610e154:real-predictor.user.js'], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
+  OLD = gitShow('610e154');
   { const capture = (src, call) => { const got = []; const S = load(SCRIPT_NAMES.filter(n => ['askClaude', 'READING_SYSTEM', 'PICKS_SYSTEM', 'READING_SCHEMA', 'PICKS_SCHEMA', 'settings'].includes(n)),
       { settings: { minConf: 60, learn: false, apiKey: 'sk-ant-test', dailyBudget: 50, auto: true, model: 'claude-sonnet-5-5' } }, { src, setTimeout: () => 0,
         claude: (body, req) => { got.push({ data: req.data, timeout: req.timeout, progress: typeof req.onprogress, headers: JSON.stringify(req.headers), url: req.url, method: req.method }); return READ; } });
@@ -150,7 +151,7 @@ const bodyOf = c => JSON.parse(c.req.data);
         if (blended) check('…its reading step byte for byte; its picks step too but for the carried quarters (26 → 26.1, 28 → 28.1)', old[0].norm === now[0].norm && old[1].norm !== now[1].norm && /26\.1/.test(now[1].norm) && cut(old[1].norm, 1) === cut(now[1].norm, 1));
         check(`…byte for byte the request 610e154 sent (its own prompts and schemas standing in for theirs), the same headers, address and timeout`, old.length === now.length && old.every((c, i) => cut(c.norm, i) === cut(now[i].norm, i) && c.headers === now[i].headers && c.url === now[i].url && c.method === now[i].method && c.timeout === now[i].timeout),
           old.map((c, i) => c.norm === now[i].norm ? 'same' : `differs at ${[...c.norm].findIndex((ch, k) => ch !== now[i].norm[k])}: …${c.norm.slice(Math.max(0, [...c.norm].findIndex((ch, k) => ch !== now[i].norm[k]) - 60), [...c.norm].findIndex((ch, k) => ch !== now[i].norm[k]) + 60)}… vs …${now[i].norm.slice(Math.max(0, [...c.norm].findIndex((ch, k) => ch !== now[i].norm[k]) - 60), [...c.norm].findIndex((ch, k) => ch !== now[i].norm[k]) + 60)}…`));
-      } else check(`…(610e154 isn't in this checkout: the snapshot comparison is skipped — the shape above still holds)`, true);
+      } else noHistory(check, '610e154', `${what}: byte for byte the request 610e154 sent`);
     }
     // the deep body
     const D = await tab(), stages = [];

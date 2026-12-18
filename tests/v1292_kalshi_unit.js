@@ -31,9 +31,10 @@
 //    nothing of Kalshi's in storage, the problem log's values, a Claude request or the Edge's summary; whose clock, with no figures;
 //  - ⚙'s checkbox and its words; turning it off stops at once (in this tab and from another).
 const { load, check, done } = require('./_script');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
 const { truth, streams, kalshiStream } = require('./_clocksim');
 const FX = require('./_kalshi_fixtures.json');
-const { execFileSync } = require('child_process'), path = require('path'), fs = require('fs');
+const path = require('path'), fs = require('fs');
 
 let NOW = FX.tx[0].recv - 60000; const realNow = Date.now; Date.now = () => NOW; // (the answers' own times: this computer's clock as it was when they came)
 const MID = FX.game.id, KHOST = 'api.elections.kalshi.com';
@@ -42,7 +43,8 @@ const NAMES = ['extTick', 'extGame', 'extState', 'extObs', 'extSee', 'extScoreOk
   'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'onChange', 'onClick', 'settingsHtml', 'edgeSummary', 'kalshiPick', 'kalshiSides', 'kalshiSecs', 'kalshiPeriod', 'kalshiReport', 'kalshiStop', 'kalshiOn', 'kalshiGet', 'kGet',
   'KALSHI_URL', 'KALSHI_FIELDS', 'KALSHI_NOTE', 'KALSHI_GIVE', 'kalshiHold', 'EXT_SPORTS', 'brief', 'askClaude', 'callClaude', 'claudeJson', 'readingSteps', 'edgeSend', 'gradeOne0', 'updateLearn', 'savePred', 'note', 'noteOnce', 'gs', 'gsOk'];
 const OLD_REF = '74cbeb9'; // (1.29.1)
-let OLD = null; try { OLD = execFileSync('git', ['show', `${OLD_REF}:real-predictor.user.js`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
+const OLD = gitShow(OLD_REF);
+const V168 = gitShow('b0047ea'); // (1.68.0: the last version before NCAA.com's feed)
 
 // ---- a stand-in Kalshi (and the other scoreboards: refused)
 const reqs = [];
@@ -109,15 +111,20 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
       }
       return out;
     };
-    if (!OLD) check(`1.29.1's script (git show ${OLD_REF}) could not be read — the byte-for-byte comparison is skipped`, true);
+    if (!OLD) noHistory(check, OLD_REF, 'the clock, byte for byte as 1.29.1\'s');
     else {
       const rows = [];
       for (const sport of ['nba', 'nhl', 'nfl']) for (const real of ['dense', 'sparse', 'reads']) for (const seed of [1, 2, 3]) {
         const old = trace(OLD, sport, real, seed), off = trace(null, sport, real, seed), silent = trace(null, sport, real, seed, { on: true }), offSeen = trace(null, sport, real, seed, { kalshiSeen: true });
-        const ref = real === 'dense' ? off : old; // (1.66: a dense store's silence stops the clock 1.5 s after its last push — 3 s in 1.29.1 — so a dense stream is compared with the setting off; sparse and reads still with 1.29.1)
-        rows.push([`${sport} ${real} ${seed}`, old.length > 100 && off.length > 100 && (real === 'dense' || old.join('\n') === off.join('\n')), ref.join('\n') === silent.join('\n'), ref.join('\n') === offSeen.join('\n')]);
+        // (1.66: a dense store's silence stops the clock 1.5 s after its last push — 3 s in 1.29.1 — so a dense stream is compared with the setting off.
+        //  1.69.0 (L2): a basketball game's clock waits for Real in a stop-heavy spell and holds a store's stoppage, every store runs at its own
+        //  gap between running sightings, and the clock shown waits under Real's number (tests/v169l2_unit.js) — so a basketball game and every
+        //  sport's sparse store are compared with the setting off too; the NHL's and football's reads, estimated as before, still with 1.29.1.
+        //  These rows ran only on CI until 1.70.0: a shallow clone has no 1.29.1 to read.)
+        const as1291 = real === 'reads' && sport !== 'nba', ref = as1291 ? old : off;
+        rows.push([`${sport} ${real} ${seed}`, old.length > 100 && off.length > 100 && (!as1291 || old.join('\n') === off.join('\n')), ref.join('\n') === silent.join('\n'), ref.join('\n') === offSeen.join('\n')]);
       }
-      check('the clock, every second of 10 simulated minutes (NBA, NHL, NFL; Real dense, sparse, by reads; 3 seeds each), is exactly 1.29.1\'s (a dense store: exactly the setting off\'s — 1.66 stops it sooner after a push): with the setting off, on but Kalshi silent, and off while Kalshi\'s answers still arrive (none taken)',
+      check('the clock, every second of 10 simulated minutes (NBA, NHL, NFL; Real dense, sparse, by reads; 3 seeds each), is exactly 1.29.1\'s (a dense store, a sparse one and the NBA: exactly the setting off\'s — 1.66 and 1.69.0 (L2) changed them on purpose): with the setting off, on but Kalshi silent, and off while Kalshi\'s answers still arrive (none taken)',
         rows.every(r => r[1] && r[2] && r[3]), rows.filter(r => !(r[1] && r[2] && r[3])));
     }
   }
@@ -240,10 +247,22 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     check('the request record: Kalshi\'s GETs counted under their own key ("netk") — never in "net" or "netx"', store.netk && store.netk.by[`GET ${KHOST}`] === gm.kalshi.length && !(store.net && store.net.by[`GET ${KHOST}`]) && !(store.netx && store.netx.by[`GET ${KHOST}`]), [store.netk, store.netx]);
     check('…in order, in words: "…, GET to Kalshi\'s public live game data: no sign-in, no prices"', S.netOk(S.netAll().by) && / GET to Kalshi's public live game data: no sign-in, no prices$/.test(S.netWords(S.netAll().by)) && !S.netOk({ [`POST ${KHOST}`]: 1 }), S.netWords(S.netAll().by));
     if (OLD) { const O = load(['netAll', 'netOk', 'netWords'], store, { src: OLD }); check('…a tab still on 1.29.1 (the same storage) never sees them and never flags anything', O.netOk(O.netAll().by) && !JSON.stringify(O.netAll().by).includes(KHOST), O.netAll().by); }
+    // (1.70.0: NCAA.com's GETs — this women's college game asked its feed too — under their own key, 'netn': a tab on 1.68.0 sharing the
+    //  storage knows the scoreboards of 1.29 but not NCAA.com, and read 1.69.0's count of them in 'netx' as "⚠ SOMETHING OTHER THAN GET …")
+    check('…NCAA.com\'s GETs (the college game\'s feed, refused here) counted under their own key ("netn") — never in "net" or "netx" — and read with the rest', !!store.netn && store.netn.by['GET sdataprod.ncaa.com'] > 0 && !(store.netx && store.netx.by['GET sdataprod.ncaa.com']) && !(store.net && store.net.by['GET sdataprod.ncaa.com']) && S.netAll().by['GET sdataprod.ncaa.com'] === store.netn.by['GET sdataprod.ncaa.com'] && S.netOk(S.netAll().by), [store.netn, store.netx]);
+    if (V168) { const O = load(['netAll', 'netOk'], store, { src: V168 }); check('…a tab still on 1.68.0 (the same storage) never sees NCAA.com\'s GETs and never flags anything', O.netOk(O.netAll().by) && !JSON.stringify(O.netAll().by).includes('ncaa.com'), O.netAll().by); }
+    { // (1.70.0) the storage a 1.69.0 tab left: NCAA.com counted in 'netx' — moved under 'netn' at this version's first flush, the totals the same
+      const t0 = NOW - 3600e3, s9 = { net: { since: t0, by: { 'GET web.realapp.com': 40 } }, netx: { since: t0, by: { 'GET sdataprod.ncaa.com': 7, 'GET site.api.espn.com': 5 } } };
+      const N9 = load(['netAll', 'netFlush'], s9), tot = () => { const t = N9.netAll(); return JSON.stringify([t.since, Object.entries(t.by).sort()]); }, before = tot(); N9.netFlush();
+      check('…the storage a 1.69.0 tab left (NCAA.com\'s GETs in "netx"): moved under "netn" at this version\'s first flush — "netx" keeps ESPN\'s, the record\'s totals the same', !s9.netx.by['GET sdataprod.ncaa.com'] && s9.netx.by['GET site.api.espn.com'] === 5 && s9.netn && s9.netn.by['GET sdataprod.ncaa.com'] === 7 && s9.netn.since === t0 && tot() === before, [s9, before, tot()]);
+      if (V168) { const O = load(['netAll', 'netOk'], s9, { src: V168 }); check('…and a tab still on 1.68.0 then flags nothing', O.netOk(O.netAll().by), O.netAll().by); }
+      const s8 = { net: { since: t0, by: {} }, netx: { since: t0 - 60000, by: { 'GET sdataprod.ncaa.com': 3 } } }; load(['netFlush'], s8).netFlush();
+      check('…a "netx" from before the record\'s own start (a Clear in an older tab): nothing of it moved — it counts for nothing either way', !s8.netn && s8.netx.by['GET sdataprod.ncaa.com'] === 3, s8); }
+    check('…"netn" one of the problem log\'s keys in ⚙\'s storage list, as "netx" and "netk"', (() => { try { const F = load(['storeFam'], {}).storeFam; return ['netx', 'netk', 'netn'].map(F).join(); } catch (e) { return String(e); } })() === 'problem log,problem log,problem log');
     // nothing of Kalshi's stored, in the problem log's values, in a Claude request or in the Edge's summary
     const KAL = /f1c70000|Harborview at Ridgeline|txodds|opticodds|statsperform|period_remaining|live_data|basketball_game|milestone|last_updated/i;
     const keys = Object.keys(store).sort();
-    check('storage holds only the setting, the request counts (and the 429 hold / the 403 flag when they happen) — nothing of Kalshi\'s', keys.every(k => ['settings', 'settingsNew', 'net', 'netx', 'netk', 'diag', 'kalshiHold', 'kalshiOff'].includes(k)) && !KAL.test(JSON.stringify(store)), keys);
+    check('storage holds only the setting, the request counts (and the 429 hold / the 403 flag when they happen) — nothing of Kalshi\'s', keys.every(k => ['settings', 'settingsNew', 'net', 'netx', 'netk', 'netn', 'diag', 'kalshiHold', 'kalshiOff'].includes(k)) && !KAL.test(JSON.stringify(store)), keys);
     check('…nor in the problem log\'s values', !KAL.test(JSON.stringify(S.diag)));
     const rec = { sport: 'ncaaw', at: NOW, kind: 'live', names: W_NAMES, label: 'HBV @ RDG', pred: { winner: { team: 'RDG', win_probability: 60 }, projected_points: { away: 60, home: 66 } }, live: { away: 58, home: 51 }, game: { id: 501, dateTime: FX.game.start } };
     let es = null; try { es = S.edgeSummary(rec, 'pred:ncaaw:501:live'); } catch (e) { es = { err: String(e) }; }
@@ -254,7 +273,7 @@ const mk = (base, d = {}) => { const p = clone(base); Object.assign(p.body.live_
     check('…and none of the functions whose output leaves the tab (the briefing, the Claude calls, the reading\'s steps, the Edge, the review, the learner, storage, the problem log) touches Kalshi\'s sightings or the clock made from them', outward.length >= 12 && !leaks.length, { checked: outward.length, leaks });
     // Clear (🔧) starts Kalshi's count again with the others; a Clear made in a tab still on 1.29.1 (which resets 'net' only) too
     { const T = { closest: q => (q === '[data-tab],[data-act],[data-which]' ? { dataset: { act: 'diagClear' } } : null) }; let err = null; try { S.onClick({ target: T, preventDefault() {}, stopPropagation() {} }); } catch (e) { err = String(e); }
-      check('Clear in 🔧: Kalshi\'s count starts again (netk emptied with net and netx)', store.netk && Object.keys(store.netk.by).length === 0 && store.netk.since === store.net.since && !JSON.stringify(S.netAll().by).includes(KHOST), err || store.netk); }
+      check('Clear in 🔧: Kalshi\'s count starts again (netk emptied with net and netx — and 1.70.0\'s netn, NCAA.com\'s)', store.netk && Object.keys(store.netk.by).length === 0 && store.netk.since === store.net.since && !JSON.stringify(S.netAll().by).includes(KHOST) && store.netn && Object.keys(store.netn.by).length === 0 && store.netn.since === store.net.since && !JSON.stringify(S.netAll().by).includes('ncaa.com'), err || [store.netk, store.netn]); }
     { const S4 = load(['netAll', 'netFlush', 'net'], store); S4.net.pendingK[`GET ${KHOST}`] = 3; S4.netFlush(); const had = S4.netAll().by[`GET ${KHOST}`];
       store.net = { since: NOW + 1000, by: {} }; // (a 1.29.1 tab's Clear: 'net' only)
       check('…a Clear in a 1.29.1 tab (\'net\' only) leaves no Kalshi count from before it', had === 3 && !S4.netAll().by[`GET ${KHOST}`], [had, S4.netAll().by]); }

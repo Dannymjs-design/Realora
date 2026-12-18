@@ -15,7 +15,8 @@
 //      reading's own cards as 1.46 drew them (git show 6f8f9fd).
 //   node tests/v147_unit.js
 const { load, check, done } = require('./_script');
-const { execFileSync } = require('child_process'), path = require('path'), fs = require('fs');
+const { gitShow, noHistory } = require('./_git'); // (1.70.0: a commit this checkout lacks fails in a shallow clone — tests/_git.js)
+const path = require('path'), fs = require('fs');
 
 let NOW = Date.UTC(2026, 11, 6, 19, 0, 0); const realNow = Date.now; Date.now = () => NOW;
 const KHOST = 'api.elections.kalshi.com', KAPI = `https://${KHOST}/trade-api/v2`;
@@ -186,7 +187,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
   // ============ 2. the Live tiles switch under the bar ============
   {
     const T = 60, WANT = ['trackPick', 'cur', 'view', 'fracLeftRaw', 'goalCurve', 'predHtml', 'settings', 'tagBets', 'genLines', 'genPred', 'sgpBuild', 'supportOf', 'winBar', 'lbSeen'];
-    const OLD_REF = '6f8f9fd'; let OLD = null; try { OLD = execFileSync('git', ['show', `${OLD_REF}:real-predictor.user.js`], { cwd: path.join(__dirname, '..'), encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { OLD = null; }
+    const OLD_REF = '6f8f9fd'; const OLD = gitShow(OLD_REF);
     const oldFile = OLD ? path.join(require('os').tmpdir(), `rp_${OLD_REF}_${process.pid}.user.js`) : null; if (OLD) fs.writeFileSync(oldFile, OLD);
     const mk = (file = null) => load(WANT, { settings: { totalsHigh: false, minConf: T, learn: true } }, file ? { file } : {});
     const S0 = mk(); const { FX, moment, build } = require('./_sgp_fx')(S0, T);
@@ -297,7 +298,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2
         void f; const a = pre(null), z = pre(oldFile);
         check('before the game: the tiles exactly 1.46\'s', JSON.stringify(a) === JSON.stringify(z) && a.length >= 2, [a, z]); }
       try { fs.unlinkSync(oldFile); } catch {}
-    } else check(`(1.46's copy not in git here — the byte-for-byte checks skipped)`, true);
+    } else noHistory(check, OLD_REF, 'the Pre-game view and a reading\'s own cards, as 1.46 drew them');
   }
   // ============ 3. the report after 1.46: TOR @ GEN's half score ============
   {

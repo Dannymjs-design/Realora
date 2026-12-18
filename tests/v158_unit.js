@@ -126,7 +126,11 @@ if (!has('bandOk')) { check('1.58: bandOk exists (a band needs enough readings)'
     check('results coming in file the game\'s live chances (gradeNews → lcResolve)', /function gradeNews[\s\S]{0,400}lcResolve\(sport, id, P\)/.test(SRC));
   }
   // ── §3 the late-news check ────────────────────────────────────────────────────────────────────────────────────────────────
-  { const sleep = ms => new Promise(r => setTimeout(r, ms)), quick = (fn, ms) => setTimeout(fn, Math.min(+ms || 0, 3));
+  // (1.70.0: every timer of the script's is run within 3 ms here but Real's give-up — READ_LIMIT, 25 s —, kept at its own time as
+  //  v158_review_unit keeps it: at 3 ms it raced the stand-in Real's 1 ms answer and won about once in a hundred runs on a busy machine —
+  //  the unit tests side by side —, the players list "given up after 25 s" and the late news never saved. None here is meant to give up.)
+  { const RL = L0(['READ_LIMIT']).READ_LIMIT, sleep = ms => new Promise(r => setTimeout(r, ms));
+    const quick = (fn, ms) => { if (ms === RL) { const t = setTimeout(fn, ms); if (t.unref) t.unref(); return t; } return setTimeout(fn, Math.min(+ms || 0, 3)); };
     const start = now + 50 * 60000; // the game starts in 50 minutes
     const game = { id: 7, sport: 'nba', status: 'Scheduled', dateTime: new Date(start).toISOString(), awayTeamId: 1, homeTeamId: 2, awayTeam: { key: 'BOS', name: 'Celtics' }, homeTeam: { key: 'DAL', name: 'Mavericks' }, awayTeamScore: 0, homeTeamScore: 0, period: 0 };
     const P = (id, teamId, first, last, injuryStatus = '') => ({ id, teamId, firstName: first, lastName: last, name: `${first} ${last}`, injuryStatus, position: 'G' });

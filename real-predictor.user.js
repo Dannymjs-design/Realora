@@ -53,7 +53,7 @@
   const storeFam = k => { try {
     return /^learn:/.test(k) ? 'learner' : /^learnbak:/.test(k) ? 'learner backup' : PRED_KEY_RE.test(k) ? 'saved readings'
       : /^(flow2|flow1|pbp2|pbp1|top1|cmt2|cmt1|h2hbox|tn2|tn1|gfeed|scorebook|shotchart):|^flowidx2?$/.test(k) ? 'Real summaries cache'
-      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|slow)$/.test(k) ? 'problem log'
+      : /^(stand|standinfo|rank|tags):/.test(k) ? 'standings, ratings & tags' : /^(diag|netx?|netk|netn|slow)$/.test(k) ? 'problem log'
       : /^sgp:/.test(k) ? 'combos' : /^r1:|^r1keep$/.test(k) ? 'kept first steps' : /^wl:/.test(k) ? 'watch log' : /^mine:|^mybets$/.test(k) ? 'your bets' : /^(livec|ev):|^(scard|lnSt|offscript)$/.test(k) ? 'the checks\' own records' : /^(slate|bgGroup):|^(bgRead|bgLease|bgLearn|bgStopped|bgBackoff|bgRest|bgQueued|readBusy)$/.test(k) ? 'background reader' : 'settings & small';
   } catch { return 'settings & small'; } };
   /** (1.28) Writes; false when Tampermonkey throws (storage full, unavailable) — the old value is kept, and the problem log says so once a
@@ -140,7 +140,10 @@
   // whose check knows only Real, Anthropic and the Edge, never sees them in 'net' and never flags them; this version reads both.)
   // (1.29.2: Kalshi's public live game data — the live clock's, opt-in — under one more key, 'netk', so a tab still on 1.29.1, whose check
   // knows the outside scoreboards but not Kalshi, never sees it in 'net' or 'netx' and never flags it.)
-  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', net = { session: {}, pending: {}, pendingX: {}, pendingK: {}, pendingP: {}, sessionP: {} };
+  // (1.70.0: NCAA.com's game feed — an outside scoreboard since 1.69.0 — under one more key, 'netn', the same way: a tab still on 1.68.0 or
+  // before, whose check knows the scoreboards of 1.29 but not NCAA.com, read 1.69.0's count of it in 'netx' and said "⚠ SOMETHING OTHER
+  // THAN GET …" — tests/v1292_kalshi_unit.js's tab on 1.29.1, a comparison only CI ran: a shallow clone has no 1.29.1 to read.)
+  const NET_KEY = 'net', NETX_KEY = 'netx', NETK_KEY = 'netk', NETN_KEY = 'netn', net = { session: {}, pending: {}, pendingX: {}, pendingK: {}, pendingN: {}, pendingP: {}, sessionP: {} };
   /* 1.66.1 — Real's reads counted by kind (the CLE @ ORL watch on 1.66.0: "1,141 GETs by 00:44 … the record counts by host only, so I
    * couldn't tell which timer read most"; the user took the idea: "add all the feature ideas") — the 🔧 report and view say "light ×402 ·
    * stats ×310 · comments ×95 …", so 1.66's faster reads can be seen to stay gentle. A kind is the path's words alone (`netKind`: no id, no
@@ -151,24 +154,31 @@
   const netKind = path => { try { const w = String(path || '').split(/[?#]/)[0].split('/').filter(Boolean), out = []; if (NET_KIND_ONE.has(String(w[0] || '').toLowerCase())) return w[0].toLowerCase(); for (let i = 0; i < w.length; i++) { const x = w[i], prev = w[i - 1]; if (/\d/.test(x) || prev === 'sport' || prev === 'home' || prev === 'games' || x === 'games' || x === 'sport') continue; out.push(x.toLowerCase().replace(/[^a-z-]/g, '').slice(0, 24)); } const k = out.filter(Boolean).slice(-2).join('/'); return k || 'other'; } catch { return 'other'; } };
   const netTallyP = path => { const k = netKind(path); net.sessionP[k] = (net.sessionP[k] || 0) + 1; net.pendingP[k] = (net.pendingP[k] || 0) + 1; };
   const KALSHI_HOST = 'api.elections.kalshi.com', KALSHI_NET = `GET ${KALSHI_HOST}`;
-  const netTally = (method, host) => { const k = `${method} ${host}`, P = k === KALSHI_NET ? net.pendingK : extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
+  const netTally = (method, host) => { const k = `${method} ${host}`, P = k === KALSHI_NET ? net.pendingK : extNewSet.has(k) ? net.pendingN : extHostSet.has(k) ? net.pendingX : net.pending; net.session[k] = (net.session[k] || 0) + 1; P[k] = (P[k] || 0) + 1; };
   const netStored = () => { const t = gv(NET_KEY, null); return t && t.by && t.since ? t : { since: Date.now(), by: {} }; };
   /** The outside scoreboards' counts — nothing from before the record's own start (a Clear made in a 1.28 tab resets 'net' only). */
   const netxStored = (base = netStored()) => { const t = gv(NETX_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   /** Kalshi's counts (1.29.2) — the same way: nothing from before the record's own start (a Clear made in a 1.29.1 tab resets 'net'). */
   const netkStored = (base = netStored()) => { const t = gv(NETK_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
+  /** NCAA.com's counts (1.70.0) — the same way: nothing from before the record's own start (a Clear made in a 1.68.0 tab resets 'net'). */
+  const netnStored = (base = netStored()) => { const t = gv(NETN_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   /** Real's reads by kind (1.66.1) — the same way: nothing from before the record's own start. */
   const netpStored = (base = netStored()) => { const t = gv(NETP_KEY, null); return t && t.by && t.since && t.since >= base.since ? t : { since: base.since, by: {} }; };
   const netpAll = () => { const t = netpStored(), by = { ...t.by }; for (const [k, n] of Object.entries(net.pendingP)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netKindLine = by => { const e = Object.entries(by || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.slice(0, 14).map(([k, n]) => `${k} ×${n}`).join(' · ') + (e.length > 14 ? ` · ${e.length - 14} more kinds` : '') : ''; };
+  /** (1.70.0) What a 1.69.0 tab counted of NCAA.com under 'netx' moved under 'netn', once a tab — so a tab still on 1.68.0 stops reading it
+   *  there; the record's totals the same (netAll reads both). Nothing from before the record's own start is moved (netxStored). */
+  const netnMove = () => { const base = netStored(), x = netxStored(base), ks = Object.keys(x.by).filter(k => extNewSet.has(k)); if (!ks.length) return; const n = netnStored(base); for (const k of ks) { n.by[k] = (n.by[k] || 0) + (+x.by[k] || 0); delete x.by[k]; } gs(NETX_KEY, x); gs(NETN_KEY, n); };
   const netFlush = () => {
+    if (!net.movedN) { net.movedN = true; try { netnMove(); } catch { /* tried once a tab */ } }
     const ks = Object.keys(net.pending); if (ks.length) { const t = netStored(); for (const k of ks) t.by[k] = (t.by[k] || 0) + net.pending[k]; net.pending = {}; gs(NET_KEY, t); }
     const kx = Object.keys(net.pendingX); if (kx.length) { const t = netxStored(); for (const k of kx) t.by[k] = (t.by[k] || 0) + net.pendingX[k]; net.pendingX = {}; gs(NETX_KEY, t); }
     const kp = Object.keys(net.pendingP); if (kp.length) { const t = netpStored(); for (const k of kp) t.by[k] = (t.by[k] || 0) + net.pendingP[k]; net.pendingP = {}; gs(NETP_KEY, t); } // (1.66.1: Real's reads by kind — counts only)
     const kk = Object.keys(net.pendingK); if (kk.length) { const t = netkStored(); for (const k of kk) t.by[k] = (t.by[k] || 0) + net.pendingK[k]; net.pendingK = {}; gs(NETK_KEY, t); } // (counts only — 1.29.2)
+    const kn = Object.keys(net.pendingN); if (kn.length) { const t = netnStored(); for (const k of kn) t.by[k] = (t.by[k] || 0) + net.pendingN[k]; net.pendingN = {}; gs(NETN_KEY, t); } // (counts only — 1.70.0)
   };
   /** Every tab's counts (stored) plus this tab's not yet written: { since, by }. */
-  const netAll = () => { const t = netStored(), x = netxStored(t), kx = netkStored(t), by = { ...t.by }; for (const src of [x.by, kx.by, net.pending, net.pendingX, net.pendingK]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
+  const netAll = () => { const t = netStored(), x = netxStored(t), kx = netkStored(t), nx = netnStored(t), by = { ...t.by }; for (const src of [x.by, kx.by, nx.by, net.pending, net.pendingX, net.pendingK, net.pendingN]) for (const [k, n] of Object.entries(src)) by[k] = (by[k] || 0) + n; return { since: t.since, by }; };
   const netLine = tally => { const e = Object.entries(tally || {}).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, n]) => `${k} ×${n}`).join(' · ') : 'none yet'; };
   // (1.26: a POST to his own Edge address is the summary of a reading — `edgeSend` — and is allowed too.)
   // (1.29: a GET to an outside scoreboard — the NHL's own feed, ESPN's, the NBA's — is the live clock's (extClock): the address only, no
@@ -177,6 +187,7 @@
   // college feed and the NBA's play-by-play as clock sources in 1.69.0?": "Yes please". The NBA's play-by-play is on cdn.nba.com.)
   const EXT_HOSTS = { nhl: 'api-web.nhle.com', espn: 'site.api.espn.com', nba: 'cdn.nba.com', ncaa: 'sdataprod.ncaa.com' };
   const extHostSet = new Set(Object.values(EXT_HOSTS).map(h => `GET ${h}`));
+  const extNewSet = new Set([`GET ${EXT_HOSTS.ncaa}`]); // (1.70.0: the scoreboards a tab on 1.68.0 or before doesn't know — counted under 'netn', above)
   // (1.30: a read through Real's own reader on a page Real hasn't signed in goes to Real's signed-out server, mobileweb.realapp.com —
   // still a GET to Real, counted as such by realGetApp; it used to make the report and the 🔧 view shout "⚠ SOMETHING OTHER THAN GET".)
   const REAL_GETS = new Set(['GET web.realapp.com', 'GET mobileweb.realapp.com']);
@@ -26080,7 +26091,8 @@ Answer with the JSON object described by the response format.`;
   /*  GET only, anonymous (no cookies), no headers of the panel's, never a redirect, 8 s; the address is all that goes out (a date, a    */
   /*  league, a game id, NCAA.com's fixed query hash); only the game on screen while it is live, the tab in front, the panel open with   */
   /*  a ticking line or the LIVE clock on screen (extTick's gate); a sighting only in Real's period with Real's score (extSee); three    */
-  /*  failures rest it 5 minutes, three rests turn it off for the session, extNever for the version; counted in netx. Their numbers     */
+  /*  failures rest it 5 minutes, three rests turn it off for the session, extNever for the version; counted in netx (NCAA.com's in      */
+  /*  netn since 1.70.0, which a tab on 1.68.0 never reads). Their numbers                                                               */
   /*  only move the clock: kept in tab memory (extObs, NCAA.com's day list 10 minutes — names and ids), never stored, never sent to      */
   /*  Claude, the review, the learners or Edge, never in a reading or the problem log (the 🔧 report: counts and on / off, as ESPN's).  */
   /*  - NCAA.com's own game feed (men's and women's college basketball — the arena stat crew's, ahead of ESPN's in the research's two     */
@@ -37712,7 +37724,7 @@ Answer with the JSON object described by the response format.`;
     else if (a === 'bgStop') { bgStop(view.board || bgGroupOf(cur.key)?.k); render(); }
     else if (a === 'diag') { view.diag = true; render(); }
     else if (a === 'closeDiag') { view.diag = false; render(); }
-    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingP = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETP_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
+    else if (a === 'diagClear') { diag.items = {}; diag.since = Date.now(); diag.clearedAt = Date.now(); delete diag.net; diagOnce.clear(); gs('diag', diag); net.pending = {}; net.pendingX = {}; net.pendingK = {}; net.pendingN = {}; net.pendingP = {}; const t0 = Date.now(); gs(NET_KEY, { since: t0, by: {} }); gs(NETP_KEY, { since: t0, by: {} }); gs(NETX_KEY, { since: t0, by: {} }); gs(NETK_KEY, { since: t0, by: {} }); gs(NETN_KEY, { since: t0, by: {} }); try { slowAdd = null; gs(SLOW_KEY, slowEmpty()); } catch { /* counted on */ } render(); }
     else if (/^wi(Open|Reset|Tot|Mar|Out)$/.test(a)) wiAct(a, t); // (1.58: what if — the scenario lives in the tab)
     else if (a === 'mbTog') { if (mbToggle(+t.dataset.at, t.dataset.r || '')) render(); } // (1.58: ★ I took this)
     else if (a === 'dropTake') { if (dropTake(t.dataset.id || '', t.dataset.l || '', t.dataset.w || '', t.dataset.src === 'real' ? 'real' : '')) render(); } // (1.63: a line taken off "Wait for the drop")

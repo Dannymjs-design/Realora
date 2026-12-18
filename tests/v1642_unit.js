@@ -4,9 +4,13 @@ const path = require('path'), fs = require('fs'), zlib = require('zlib');
 const { load, check, done } = require('./_script');
 const FILE = process.env.FILE || path.join(__dirname, '..', 'real-predictor.user.js'), SRC = fs.readFileSync(FILE, 'utf8');
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, headers: { get: () => 'application/json' }, json: async () => body, text: async () => JSON.stringify(body) });
-const NAMES = ['raSee', 'raOdds', 'raPump', 'raFlush', 'raChunks', 'raSweep', 'raStatus', 'raTick', 'raFile', 'realGetRaw', 'wrappedFetch', 'settings', 'cur', 'view', 'settingsHtml', 'DEFAULTS', 'RA_GAP', 'RA_LIVE', 'RA_MAX', 'RA_DAYS', '~raQ', '~raBuf'];
+const NAMES = ['raSee', 'raOdds', 'raPump', 'raFlush', 'raChunks', 'raSweep', 'raStatus', 'raTick', 'raFile', 'realGetRaw', 'wrappedFetch', 'settings', 'cur', 'view', 'settingsHtml', 'DEFAULTS', 'RA_GAP', 'RA_LIVE', 'RA_MAX', 'RA_DAYS', '~raQ', '~raBuf', '~raPumping'];
 const L0 = (store, o) => { try { return load(NAMES, store, { file: FILE, ...o }); } catch (e) { return { err: String(e).slice(0, 300) }; } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+// (1.70.0: an answer is zipped off the read — raPump, CompressionStream — in its own time: a fixed 15 ms wait for it failed this test
+//  whenever the machine was busy (the unit tests side by side, tests/run_all.js). So each wait is for the pump to have nothing left,
+//  then the old wait on top — the timers stood in for (a flush at 3 ms) as before.)
+const idle = async (S, ms) => { const t = Date.now(); while ((S.raQ.length || S.raPumping) && Date.now() - t < 20000) await sleep(2); await sleep(ms); };
 const unzip = z => zlib.gunzipSync(Buffer.from(z, 'base64')).toString('utf8');
 const rowsOf = st => Object.keys(st).filter(k => /^ra:c:/.test(k)).sort().flatMap(k => st[k]);
 const textOf = r => (r[3] === 1 ? r[2] : unzip(r[2]));
@@ -22,7 +26,7 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     S.settings.keepAnswers = true;
     const t0 = Date.now();
     const body = { stats: { a: 1 }, game: { possessionTeamId: 9, pointSpread: -3.5, overUnder: 221.5, odds: { home: -150 }, formattedOdds: '-150', moneylinePrice: 1.6 }, user: { name: 'someone' }, userId: 5, realSessionToken: 'tok', sessionId: 's', myPrediction: 'home', viewerVote: 1, hasVotedFor: 2, email: 'x@y' };
-    const kept = S.raSee('/games/1/sport/nba/stats', body, t0); await sleep(15);
+    const kept = S.raSee('/games/1/sport/nba/stats', body, t0); await idle(S, 15);
     const txt = lastTxt(S), j = txt ? JSON.parse(txt) : {};
     check('…on: a game\'s box is kept, as Real sent it', kept === true && j.stats && j.stats.a === 1 && j.game.possessionTeamId === 9 && j.game.pointSpread === -3.5 && j.game.overUnder === 221.5, txt.slice(0, 200));
     check('…never a price-like key, anything of a sign-in, the viewer\'s own marks or a person\'s name (odds, formattedOdds, moneylinePrice, user, userId, realSessionToken, sessionId, myPrediction, viewerVote, hasVotedFor, email)',
@@ -30,14 +34,14 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     check('…Real\'s chat is never kept (/comments)', S.raSee('/comments/type/game/entity/1?sport=nba', { comments: [{ text: 'hi' }] }, t0) === false && S.raSee('/games/1/sport/nba/comments', { a: 1 }, t0) === false);
     check('…nor anything but game data (an account page, the live feed of the app)', S.raSee('/users/me', { id: 1 }, t0) === false && S.raSee('/livefeed/all/feed', { a: 1 }, t0) === false && S.raSee('/me/wallet', { a: 1 }, t0) === false);
     check('…a team\'s page, a player\'s season, the standings, a poll, Real\'s day list: kept', ['/teams/5/sport/nba', '/players/7/sport/nba/seasonfeed', '/teamstandings/sport/nba', '/polls/3', '/home/nba/day/next?cohort=0&day=2026-12-15'].every((p, i) => S.raSee(p, { x: i }, t0)));
-    await sleep(15); const n0 = S.raBuf.length;
+    await idle(S, 15); const n0 = S.raBuf.length;
     check('…the same read again within RA_GAP: not kept', S.raSee('/games/1/sport/nba/stats', { stats: { a: 2 } }, t0 + 1000) === false && S.raQ.length + S.raBuf.length === n0);
     check('…after RA_GAP and unchanged: not kept (the replay serves the copy kept)', S.raSee('/games/1/sport/nba/stats', body, t0 + S.RA_GAP + 1) === false && S.raQ.length + S.raBuf.length === n0);
-    const ch = S.raSee('/games/1/sport/nba/stats', { stats: { a: 3 } }, t0 + 2 * S.RA_GAP + 2); await sleep(15);
+    const ch = S.raSee('/games/1/sport/nba/stats', { stats: { a: 3 } }, t0 + 2 * S.RA_GAP + 2); await idle(S, 15);
     check('…changed: kept', ch === true && S.raBuf.length === n0 + 1);
     const odds = { groups: [{ id: 4, title: 'Total Points', playerId: null, price: 1 }], markets: [{ id: 8, oddsGroupId: 4, displayName: 'Total', marketType: 'total', status: 'open', americanOdds: -110, outcomes: [{ label: 'Over', formattedLine: 'O 221.5', line: 221.5, price: 1.91, americanOdds: -110, decimalOdds: 1.91, odds: '-110', status: 'open' }] }], prices: [1, 2] };
-    S.raSee('/games/1/sport/nba/light', { game: { id: 1, status: 'scheduled', dateTime: new Date(t0 + 3 * 3600e3).toISOString() } }, t0); await sleep(15);
-    S.raSee('/odds/markets?sport=nba&gameId=1', odds, t0); await sleep(15);
+    S.raSee('/games/1/sport/nba/light', { game: { id: 1, status: 'scheduled', dateTime: new Date(t0 + 3 * 3600e3).toISOString() } }, t0); await idle(S, 15);
+    S.raSee('/odds/markets?sport=nba&gameId=1', odds, t0); await idle(S, 15);
     const ot = lastTxt(S), oj = JSON.parse(ot || '{}');
     check('§1 Real\'s lines: the names and the line only — never a price (raOdds)', oj.markets[0].outcomes[0].line === 221.5 && oj.markets[0].outcomes[0].formattedLine === 'O 221.5' && oj.groups[0].title === 'Total Points' && !/price|Odds|"odds"|prices|1\.91|-110/.test(ot), ot);
   }
@@ -49,9 +53,9 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
       setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)), win: { XMLHttpRequest: class { open() {} setRequestHeader() {} send() {} } } });
     await S.wrappedFetch('https://web.realapp.com/livefeed/all/feed', { headers: { 'real-request-token': 'tok' } });
     const kept = () => S.raQ.length + S.raBuf.length + rowsOf(st).length; // (waiting, or flushed to storage)
-    await S.realGetRaw('/games/1/sport/nba/light'); await sleep(15);
+    await S.realGetRaw('/games/1/sport/nba/light'); await idle(S, 15);
     const a = kept();
-    await S.realGetRaw('/odds/markets?sport=nba&gameId=2', { noKeep: true }); await sleep(15);
+    await S.realGetRaw('/odds/markets?sport=nba&gameId=2', { noKeep: true }); await idle(S, 15);
     check('§2 a read of the panel\'s is kept through realGetRaw; one marked noKeep is not', a === 1 && kept() === 1, [a, kept()]);
     check('…"Wait for the drop" reads Real\'s line in play with noKeep (bookTick)', /realGetRaw\(`\/odds\/markets\?sport=\$\{sp\}&gameId=\$\{g\.id\}`, \{ noKeep: true \}\)/.test(SRC));
     check('…only GETs went to Real', sent.every(x => !x.m || x.m === 'GET'), sent.map(x => x.m));
@@ -64,7 +68,7 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
     const t0 = Date.now();
     S.raSee('/games/1/sport/nba/light', { game: { id: 1, awayTeamScore: 50 } }, t0);
     S.raSee('/teams/5/sport/nba', { team: { id: 5, name: 'Pacers' } }, t0);
-    await S.raPump(); await sleep(20);
+    await S.raPump(); await idle(S, 20);
     check('§3 answers wait in the tab until a chunk is full or RA_FLUSH passes', S.raBuf.length === 2 && !Object.keys(st).some(k => /^ra:c:/.test(k)), S.raBuf.length);
     check('…a flush writes one chunk named by its time and size (no shared list between tabs)', S.raFlush() === true && Object.keys(st).filter(k => /^ra:c:\d+:\d+:/.test(k)).length === 1 && S.raBuf.length === 0);
     const rows = rowsOf(st);
@@ -156,10 +160,10 @@ const lastTxt = S => { const r = S.raBuf[S.raBuf.length - 1]; return r ? textOf(
   {
     const st = { settings: { minConf: 60, keepAnswers: true } }, S = L0(st, { setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 3)) });
     const t0 = Date.now(); let txt = '';
-    S.raSee('/games/9/sport/nba/posts', { posts: [{ id: 1, header: 'Who wins?', username: 'fan1', posterId: 5, handle: '@fan', hasVoted: true, voted: 2, avatarUrl: 'x', deviceId: 'd', ownerId: 3, commentCount: 4 }] }, t0); await sleep(20);
+    S.raSee('/games/9/sport/nba/posts', { posts: [{ id: 1, header: 'Who wins?', username: 'fan1', posterId: 5, handle: '@fan', hasVoted: true, voted: 2, avatarUrl: 'x', deviceId: 'd', ownerId: 3, commentCount: 4 }] }, t0); await idle(S, 20);
     { const rows = [...rowsOf(st), ...S.raBuf]; txt = rows.length ? textOf(rows[rows.length - 1]) : ''; } // (kept, or already in storage)
     check('§6 a person\'s or a viewer\'s keys in any case and anywhere in the key are never kept (username, posterId, handle, hasVoted, voted, avatar, device, owner) — the post\'s own fields are', /"header":"Who wins\?"/.test(txt) && /"commentCount":4/.test(txt) && !/username|fan1|posterId|handle|hasVoted|"voted"|avatar|deviceId|ownerId/.test(txt), txt.slice(0, 200));
-    S.raSee('/games/9/sport/nba/light', { game: { id: 9, status: 'inprogress', period: 2, dateTime: new Date(t0 - 3600e3).toISOString() } }, t0); await sleep(20); const n1 = S.raBuf.length;
+    S.raSee('/games/9/sport/nba/light', { game: { id: 9, status: 'inprogress', period: 2, dateTime: new Date(t0 - 3600e3).toISOString() } }, t0); await idle(S, 20); const n1 = S.raBuf.length;
     check('§6 Real\'s lines once the game has started are never kept (1.61: Real\'s line in play) — nor where its start is unknown', S.raSee('/odds/markets?sport=nba&gameId=9', { markets: [{ id: 1, outcomes: [{ label: 'Over', line: 220.5 }] }] }, t0 + 1000) === false && S.raSee('/odds/markets?sport=nba&gameId=77', { markets: [] }, t0 + 1000) === false && S.raBuf.length === n1);
     check('§6 the game\'s light with a new status inside the gap is kept (the final: 1.64.2 lost it to the gap)', S.raSee('/games/9/sport/nba/light', { game: { id: 9, status: 'closed', isClosed: true, period: 4, dateTime: new Date(t0 - 3600e3).toISOString() } }, t0 + 5000) === true && S.raSee('/games/9/sport/nba/light', { game: { id: 9, status: 'closed', isClosed: true, period: 4, dateTime: new Date(t0 - 3600e3).toISOString(), x: 1 } }, t0 + 9000) === false);
   }

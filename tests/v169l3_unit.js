@@ -367,7 +367,7 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     // nothing stored or sent
     S.netFlush && S.netFlush();
     const keys = Object.keys(store).filter(k => !['settings'].includes(k)), J = JSON.stringify(store);
-    check('nothing of either feed in storage: only the request counts (outside scoreboards: netx — NCAA.com\'s and the NBA\'s GETs)', keys.every(k => ['netx', 'net', 'netp', 'diag', 'extNever'].includes(k)) && !/0022600123|6650001|PT01M|freethrow|timeActual|Hawks|76ers/.test(J), [keys, J.slice(0, 200)]);
+    check('nothing of either feed in storage: only the request counts (outside scoreboards: netx — the NBA\'s GETs; NCAA.com\'s in netn since 1.70.0, which a tab on 1.68.0 never reads)', keys.every(k => ['netx', 'netn', 'net', 'netp', 'diag', 'extNever'].includes(k)) && !/0022600123|6650001|PT01M|freethrow|timeActual|Hawks|76ers/.test(J), [keys, J.slice(0, 200)]);
     check('…the request record counts them as outside scoreboards\' (netx), apart from Real\'s', /cdn\.nba\.com/.test(JSON.stringify(store.netx || {})), store.netx);
     const D = T(() => S.diagReport(), '');
     check('…and the problem log has nothing of them but counts and on / off: no play, no clock of theirs, no id (the NBA\'s scoreboard\'s own line names its game as before 1.69)', /the NBA's play-by-play: matched the scoreboard's game — asked \d+, answered \d+/.test(D) && !/0022600123|PT01M|freethrow|timeActual/.test(D.replace(/\(NBA game 0022600123\)/g, '')), D.split('\n').filter(x => /play-by-play/.test(x)).map(x => x.slice(0, 400)));
