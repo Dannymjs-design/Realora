@@ -277,7 +277,12 @@
   const DG_TOP = 3;
   function dgGlance(items) {
     const L = Array.isArray(items) ? items : []; if (!L.length) return '';
-    const mine = L.filter(it => !it.ver || it.ver === VER), old = L.length - mine.length, top = (mine.length ? mine : L).slice().sort((a, b) => b.n - a.n).slice(0, DG_TOP);
+    const mine = L.filter(it => !it.ver || it.ver === VER), old = L.length - mine.length;
+    // (1.70.1 w3, the games list's report: "the most often: [The review left out picks the box settles] ×1 · [An outside clock was turned off
+    //  for this session] ×1 · [An outside clock was turned off for this session] ×1" — one kind with two details (the NHL's feed, ESPN) is
+    //  one kind at a glance, its counts added; the kinds' lines under it keep each detail)
+    const fold = new Map(); for (const it of mine.length ? mine : L) { const k = String(it.kind), f = fold.get(k); if (f) f.n += +it.n || 0; else fold.set(k, { kind: k, n: +it.n || 0 }); }
+    const top = [...fold.values()].sort((a, b) => b.n - a.n).slice(0, DG_TOP);
     return `AT A GLANCE: ${L.length} kind${L.length === 1 ? '' : 's'}${old ? ` · ${mine.length} from v${VER}, ${old} from older versions` : ''} · the most often: ${top.map(it => `[${String(it.kind).slice(0, 80)}] ×${it.n}`).join(' · ')}`;
   }
   /** 1.63.16 — slow moments (the user: "im just having issues with lagging when its in use … on my computer, when a new reading comes in pre
@@ -20440,7 +20445,11 @@ Answer with the JSON object described by the response format.`;
         }
       }
       if (!mo && !parts.length) return ks ? `<div class="ts tpush">Real's momentum, the last ${ks.span} min ${ks.html} ${ks.leg}</div>` : ''; // (1.68.0 (h): the line alone — its own heading, which side is which beside it)
-      return `<div class="ts tpush" title="Who's pushing now — Real's own live data the panel reads anyway${mo ? ' (its momentum line)' : ''}, over the last ${PUSH_WIN} minutes of the game clock. Display only: no chance reads it.">${mo || `The last ${PUSH_WIN} min:`}${ks ? ` ${ks.html}` : ''}${parts.length ? `${mo ? ' · ' : ' '}${parts.join(' · ')}` : ''}</div>`;
+      // (1.70.1 w3, CHI @ OTT in the 3rd: "The last 10 min: [the line] shots CHI 4 – OTT 4" — Real's line of the last MO_SPK minutes under the
+      //  shots' 10-minute heading, with no word of its span or of which side is which. With no side on top to name, the line goes after the
+      //  parts with its own words and its ▲ / ▼, as when it stands alone; with one named, beside that heading as before)
+      if (!mo) return `<div class="ts tpush" title="Who's pushing now — Real's own live data the panel reads anyway, over the last ${PUSH_WIN} minutes of the game clock${ks ? `, and its momentum line over the last ${ks.span} minutes` : ''}. Display only: no chance reads it.">The last ${PUSH_WIN} min: ${parts.join(' · ')}${ks ? ` · Real's momentum, the last ${ks.span} min ${ks.html} ${ks.leg}` : ''}</div>`;
+      return `<div class="ts tpush" title="Who's pushing now — Real's own live data the panel reads anyway (its momentum line), over the last ${PUSH_WIN} minutes of the game clock. Display only: no chance reads it.">${mo}${ks ? ` ${ks.html}` : ''}${parts.length ? ` · ${parts.join(' · ')}` : ''}</div>`;
     } catch { return ''; }
   }
   /** The live Winner tile with its "who's pushing now" line under it (the game on screen; nm: the reading's names). */
@@ -27528,6 +27537,12 @@ Answer with the JSON object described by the response format.`;
     const pk = String((alt ? t.alt_pick : t?.pick) || ''), L = lineIn(pk), dir = /\bover\b|^o\s?\d/i.test(pk) || rungLine(pk) != null ? 'over' : /\bunder\b|^u\s?\d/i.test(pk) ? 'under' : 'side';
     const what = countsOf(t) || (isTeamStatMarket(t?.market || '') ? 'count' : 'score'), name = what === 'score' ? 'SCORING PROJECTION' : 'TEAM NUMBERS';
     if (dir === 'side') { // (review: an underdog's + handicap is beaten by a one-sided game, the favourite's line by a close one)
+      // (1.70.1 w3, CHI @ OTT: the panel's own "Both Teams to Score · Yes" said "a closer game than projected … (the reading has the margin
+      //  at 5.6)" — its projection is the game's total (genLines' r1(pa + ph)), and what beats it is a side kept off the board)
+      if (/both (teams?|sides?) (to )?scor|\bbtts\b/i.test(String(t?.market || '')) && !/\d/.test(String(t?.market || '')) && /^(yes|no)\b/i.test(pk.trim())) { // (a "both teams N+" is another question)
+        const no = /^no\b/i.test(pk.trim()), u = sport === 'soccer' || sport === 'nhl' ? 'goals' : 'points';
+        return `${name}: ${no ? 'both sides score — a more open game than projected' : 'one side is kept off the board — a shutout'}${proj != null ? ` (the reading has ${proj} ${u} in all)` : ''}`;
+      }
       const hcp = (/([+-]\d+(?:\.\d+)?)\s*$/.exec(pk.replace(/\([^)]*\)/g, '').trim()) || [])[1], hv = hcp != null ? +hcp : null;
       if (hv != null && hv > 0) return `${name}: the other side wins by ${Math.floor(hv) + 1} or more — a more one-sided game than projected${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;
       return `${name}: ${RISK_TEAM_WHY.side}${proj != null ? ` (the reading has the margin at ${proj})` : ''}`;
@@ -28110,7 +28125,7 @@ Answer with the JSON object described by the response format.`;
       const yes = Math.round(+x.probability) >= 50, even = Math.round(+x.probability) === 50;
       if (n.done && even) return `<td title="settled by the game — the reading leaned neither way">${n.done === 'yes' ? 'Yes' : 'No'}</td>`; // (1.41 review: a chance held to 50 leans no way)
       if (n.done) { const hit = (n.done === 'yes') === yes; return `<td title="${hit ? 'the way the reading leaned' : 'not the way the reading leaned'} — settled by the game"><b class="${hit ? 'g-a' : 'g-f'}">${hit ? '✓' : '✗'} ${n.done === 'yes' ? 'Yes' : 'No'}</b></td>`; }
-      const v = Math.round(100 * (yes ? n.p : 1 - n.p));
+      const v = Math.round(100 * Math.min(LIVE_P_MAX, Math.max(1 - LIVE_P_MAX, yes ? n.p : 1 - n.p))); // (1.70.1 w3, CHI @ OTT at 4-1 with 1:42 left: "overtime No 100%" — an open question is never said at 100% or 0%, as every live chance: LIVE_P_MAX)
       return `<td title="where it stands now — the reading's projected score and the time left, carried from its own chance"><span class="${confClass(v)}">${yes ? 'Yes' : 'No'} ${v}%</span></td>`;
     };
     const saidCell = x => {
@@ -44128,7 +44143,11 @@ Answer with the JSON object described by the response format.`;
   /** (F6) A combo's legs of one game that lean on one outcome — leanOf's tags, as Top picks' lean flag reads them (priced together all the
    *  same: this says they go together). → words, or ''. */
   function mxLeanTxt(x, games) {
-    const by = new Map(), out = []; for (const l of x.legs || []) { if (!by.has(l.gi)) by.set(l.gi, []); by.get(l.gi).push(l); }
+    // (1.70.1 w3, the games list on CHI @ OTT: "its 2 legs all need goals — they tend to win or lose as one" under a combo whose "Both Teams
+    //  to Score · Yes" was already "✓ in now" — a leg the game has decided, settled or in / out now, leans on nothing more: only the legs
+    //  still open are read)
+    const open = (l, g) => { try { if (multiLegDone(g.rec, l.ref)) return false; const v = multiLegLive(l, games); return !(v && v.done); } catch { return true; } };
+    const by = new Map(), out = []; for (const l of x.legs || []) { const g = games[l.gi]; if (!g || !g.rec || !open(l, g)) continue; if (!by.has(l.gi)) by.set(l.gi, []); by.get(l.gi).push(l); }
     for (const [gi, L] of by) {
       const g = games[gi], rec = g && g.rec; if (L.length < 2 || !rec) continue;
       const names = namesOf(rec), tm = new Map((rec.pred?.player_projections || []).map(pl => [normName(pl.player), sideIn(String(pl.team || ''), names)])), ps = nm => tm.get(normName(nm)) || null;

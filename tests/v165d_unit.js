@@ -193,7 +193,8 @@ const headOf = html => { const m = /<div class="tpj lhd">([\s\S]*?)<\/div>/.exec
   tryV(() => S3.pushSee({ id: NID, sport: 'nhl' }, { ...box(15, 14), ...flat }, realNow() - 60000));
   S3.cur.game = hg(3, 15, 35, 0, 2); tryV(() => S3.pushSee({ id: NID, sport: 'nhl' }, { ...box(23, 17), ...flat }, realNow()));
   const P3 = strip(tryV(() => S3.pushHtml('nhl', S3.cur.game, 'NYR', 'NJD')));
-  check('4d: Real\'s momentum even over the last 10: no side named — "The last 10 min: shots NYR 8 – NJD 3"', P3 === 'The last 10 min: shots NYR 8 – NJD 3', P3);
+  // (1.70.1 w3: Real's line of its last 20 minutes after the shots, with its own span and which side is which — CHI @ OTT showed it bare under "The last 10 min:")
+  check('4d: Real\'s momentum even over the last 10: no side named — "The last 10 min: shots NYR 8 – NJD 3 · Real\'s momentum, the last 20 min ▲ NJD · ▼ NYR"', P3 === "The last 10 min: shots NYR 8 – NJD 3 · Real's momentum, the last 20 min ▲ NJD · ▼ NYR", P3);
   // in overtime, at the final, a stale memory: nothing
   S3.cur.game = hg(4, 3, 0, 2, 2, { periodName: 'OT' });
   const ot = tryV(() => S3.pushHtml('nhl', S3.cur.game, 'NYR', 'NJD')), fin = tryV(() => S3.pushHtml('nhl', hg(3, 0, 0, 2, 3, { status: 'final', isClosed: true }), 'NYR', 'NJD'));
