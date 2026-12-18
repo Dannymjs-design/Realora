@@ -253,10 +253,14 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
       const a = set(S), b = set(O);
       for (let i = 0; i < a.picks.length; i++) {
         const [ta, isProp, label] = a.picks[i], tb = b.picks[i][0];
-        const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
+        // (1.70.0 (n): an NHL margin's price from the walk's own end, at every point — by design (tests/v170n_unit.js): compared as the drift
+        //  trigger prices it, without the walk; its card's words as before)
+        const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox, sport === 'nhl' ? { noEn: true } : undefined), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
         const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
         const same = (!sa && !sb) || (!!sa && !!sb && Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB));
-        const ha = strip(S.trackHtml(ta, isProp, a.rec)), hb = old169(O.trackHtml(tb, isProp, b.rec), b.rec);
+        // (1.70.0 (n) R2: an NHL rest by the season's shape until 10:00 left — the gauge's expected more, data-m, by design; its words as before)
+        const dm = h => (sport === 'nhl' ? String(h).replace(/ data-m="[^"]*"/g, ' data-m') : h);
+        const ha = dm(strip(S.trackHtml(ta, isProp, a.rec))), hb = dm(old169(O.trackHtml(tb, isProp, b.rec), b.rec));
         if (!same || ha !== hb) diff.push([sport, label, { p: [sa?.p, sb?.p], txt: [sa?.txt, sb?.txt], html: ha === hb ? 'same' : [ha.slice(0, 200), hb.slice(0, 200)] }]);
       }
     }

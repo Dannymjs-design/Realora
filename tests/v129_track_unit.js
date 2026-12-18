@@ -10,7 +10,7 @@ const { n135 } = require('./_n135'); // (1.35's colours left out — see tests/_
 const { clk169 } = require('./_n169'); // (1.69.0 (h1): 1.28's clocks in Real's form — see tests/_n169.js)
 
 const NAMES = ['trackPick', 'liveBase', 'fracLeftRaw', 'scoreDecided', 'pickState', 'projLive', 'cur', 'bandOf', 'bandTxt', 'xiLeft', 'xiPlayOn', 'xiRuns', 'extBase',
-  'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned'];
+  'PULL_SECS', 'PULL_SHARE', 'PULL_RAMP', 'EN_RATE', 'X_RATE', 'XI_RUNS_MLB', 'endState', 'liveNumsHtml', 'woHalf', 'sideDist', 'xiGame', 'xiView', 'fmtSigned', 'NHL_SH_TO'];
 // (1.63.13: soccer's rest learns from what the game shows after the reading — gameOpen, checked in v16313_unit.js; this comparison with an older version is made with it switched off, so it still shows nothing ELSE changed)
 const SRC_NO_OPEN = (() => { const s0 = require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8'), k = 'function gameOpen(expSince, goals, xgSince) {'; if (!s0.includes(k)) throw new Error('gameOpen not found'); return s0.replace(k, `${k} return 1;`); })();
 const S = load(NAMES, {}, { src: SRC_NO_OPEN });
@@ -117,25 +117,35 @@ check('the pulled goalie\'s constants: 150 s down 1, 240 s down 2, 85% of it emp
   const per = [['1st', 1, 1], ['2nd', 1, 1], ['3rd', 0, 1]];
   // (1.65.0 (e): the pull is walked over the margin from 10:00 left in a one- or two-goal game — 4:40 down 1 and 6:10 down 2, outside
   //  1.29's ramp, are lifted now ('walk'); down 3 and level still are not)
-  for (const [m, s, a, h, lifted] of [[1, 30, 2, 3, true], [0, 45, 2, 3, true], [3, 30, 1, 3, true], [3, 0, 2, 3, 'ramp'], [4, 30, 1, 3, 'ramp'], [4, 40, 2, 3, 'walk'], [6, 10, 1, 3, 'walk'], [1, 0, 1, 4, false], [1, 30, 3, 3, false]]) {
+  for (const [m, s, a, h, lifted] of [[1, 30, 2, 3, true], [0, 45, 2, 3, true], [3, 30, 1, 3, true], [3, 0, 2, 3, 'ramp'], [4, 30, 1, 3, 'ramp'], [4, 40, 2, 3, 'walk'], [6, 10, 1, 3, 'walk'], [1, 0, 1, 4, false], [1, 30, 3, 3, 'level']]) {
     const g = G('nhl', a, h, 3, '3rd', m, s); set(S, g, per);
     const B = S.liveBase(nhlRec, g), tag = `BOS ${a} - TOR ${h}, 3rd ${m}:${String(s).padStart(2, '0')}`;
     const un = S.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, []);
-    check(`pulled goalie ${tag}: ${lifted === 'ramp' ? 'the ramp before the pull (1.29 review)' : lifted === 'walk' ? 'the pull still to come, walked (1.65.0 (e))' : lifted ? 'empty-net rates' : 'no lift'}${lifted ? ', the line carries en' : ''}`, B && B.en === !!lifted && !!(un && un.en) === !!lifted, [B && B.en, un && un.en]);
+    // (1.70.0 (n): a level 3rd is walked too — a goal there can bring the pull —, lifted and flagged en; down 3 still isn't)
+    check(`pulled goalie ${tag}: ${lifted === 'ramp' ? 'the ramp before the pull (1.29 review)' : lifted === 'walk' ? 'the pull still to come, walked (1.65.0 (e))' : lifted === 'level' ? 'level, walked from the 3rd\'s start (1.70.0 (n))' : lifted ? 'empty-net rates' : 'no lift'}${lifted ? ', the line carries en' : ''}`, B && B.en === !!lifted && !!(un && un.en) === !!lifted, [B && B.en, un && un.en]);
     if (OLD) {
       set(OLD, g, per); const B0 = OLD.liveBase(nhlRec, g), u0 = OLD.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, []);
-      if (lifted) {
+      if (lifted && lifted !== 'level') {
         const sx = B.fNow * B.regMin * 60, P1 = S.PULL_SECS[Math.abs(a - h)], pulled = Math.min(sx, P1) * S.PULL_SHARE * Math.min(1, (P1 + S.PULL_RAMP - sx) / S.PULL_RAMP), f = pulled / sx, lead = a > h ? 'a' : 'h';
         const wantA = B0.ra * (1 - f) + (lead === 'a' ? S.EN_RATE : S.X_RATE) * pulled / 60, wantH = B0.rh * (1 - f) + (lead === 'h' ? S.EN_RATE : S.X_RATE) * pulled / 60;
         // (1.65.0 (e): the pull walked over the margin — a tie puts the goalie back, a third goal ends the pull, a pull can still come — in
         //  place of 1.29's ra(1 − f) + rate × pulled / 60 at the margin of the moment: both sides lifted, the leader (into the empty net) the
         //  more, enD the lift itself; where 1.29 lifted in full, 65–105% of 1.29's own lift)
         const lA = B.ra - B0.ra, lH = B.rh - B0.rh, r29 = [lA / (wantA - B0.ra), lH / (wantH - B0.rh)];
-        check(`pulled goalie ${tag}: the walk lifts both sides, the leader TOR more (EN_RATE against X_RATE), enD the lift${lifted === true ? ' — within 65–105% of 1.29\'s own lift' : ''}`, lA > 0 && lH > lA && near(B.enD[0], lA, 1e-12) && near(B.enD[1], lH, 1e-12) && (lifted !== true || r29.every(x => x >= 0.65 && x <= 1.05)), [B0.ra, B.ra, B0.rh, B.rh, r29]);
+        // (1.70.0 (n): the measured rates — an empty net the leader's at ~25 a 60, the extra attacker ~10 (1.29's 14 and 6.4) —: where 1.29
+        //  lifted in full, 65–300% of 1.29's own lift: in the last minute the trailer's net is empty all through it — 1.29 took 85% of it —
+        //  and the extra attacker scores at ~10.5 a 60 against 1.29's 6.4, so the trailer's lift is ~2.6× 1.29's at 0:45)
+        // (1.70.0 (n) R2: until 3:00 left the reading's rest is the season's shape — whole until 6:00, eased back to the clock's own share by
+        //  3:00 —, one factor on both sides' rests, 1 outside it: the rest without the walk (B.ra − enD) is 1.28's times that factor, the same
+        //  on both sides; and where the walk walks the pull the base leaves out its share of goals into an empty net (nhlNeShare) — the walk adds
+        //  its own —, so a trailer's own lift (it scores into no empty net while it trails) can fall under 1.29's: there 35–300% of it)
+        const F = [(B.ra - B.enD[0]) / B0.ra, (B.rh - B.enD[1]) / B0.rh], shIn = Number.isFinite(S.NHL_SH_TO) && sx > S.NHL_SH_TO;
+        const fOk = near(F[0], F[1], 1e-9) && (shIn ? F[0] > 1 && F[0] < 1.5 : near(F[0], 1, 1e-12)), r29ok = r29[lead === 'a' ? 0 : 1] >= 0.65 && r29[lead === 'a' ? 1 : 0] >= 0.35 && r29.every(x => x <= 3);
+        check(`pulled goalie ${tag}: the walk lifts both sides, the leader TOR more (EN_RATE against X_RATE), the rest without it 1.28's times the season's shape${shIn ? ' (above 1)' : ' (1 here)'}${lifted === true ? ' — the leader within 65–300% of 1.29\'s own lift, the trailer 35–300% (1.70.0 (n): the measured rates; R2: the base\'s goals into an empty net left to the walk)' : ''}`, lA > 0 && lH > lA && B.enD[1] > B.enD[0] && fOk && (lifted !== true || r29ok), [B0.ra, B.ra, B0.rh, B.rh, B.enD, F, r29]);
         check(`pulled goalie ${tag}: the Under on the board's total is less sure than 1.28 had it`, un.p < u0.p - (lifted === true ? 0.05 : 0.02), [pct(u0), pct(un)]);
         const un0 = S.trackPick(tp('Total Goals', `Under ${a + h + 0.5}`, 'game'), false, nhlRec, g, [], { noEn: true });
         check(`pulled goalie ${tag}: without the empty net (the drift trigger's price) exactly 1.28's`, un0 && un0.p === u0.p && un0.txt === u0.txt && !un0.en, [pct(u0), pct(un0)]);
-      } else if (a === h) check(`pulled goalie ${tag}: level — no pull; a level end goes to overtime and one more goal (1.63.1, otMix): the Under on the board's total can't win`, un && u0 && un.p < 0.05 && un.txt === `${u0.txt} · overtime if it ends level` && !un.en, [pct(u0), pct(un)]);
+      } else if (a === h) check(`pulled goalie ${tag}: level — a level end goes to overtime and one more goal (1.63.1, otMix): the Under on the board's total can't win (1.70.0 (n): walked, en)`, un && u0 && un.p < 0.05 && un.txt.replace(/~[\d.]+ more/, '') === `${u0.txt.replace(/~[\d.]+ more/, '')} · overtime if it ends level` && !!un.en, [pct(u0), pct(un), un && un.txt]); // (the expected rest itself lifted)
       else check(`pulled goalie ${tag}: priced exactly as 1.28`, un && u0 && un.p === u0.p && un.txt === u0.txt, [pct(u0), pct(un)]);
     }
   }
@@ -340,7 +350,11 @@ check('bandOf "b" with nothing usable → no band', S.bandOf({ kind: 'count', ha
   const a = U(2, 31), b = U(2, 30), c = U(9, 59), d = U(10, 1); // (1.65.0 (e): the walk's far edge is 10:00 — 1.29's was 4:30)
   check('F8: down 1 — Under 5.5 at 2:31 and 2:30 within half a point (was a 15-point cliff at 2:30)', a && b && Math.abs(a.p - b.p) < 0.005, [pct(a), pct(b)]);
   if (OLD) { const g = G('nhl', 2, 3, 3, '3rd', 9, 59), g1 = G('nhl', 2, 3, 3, '3rd', 10, 1); set(OLD, g, per); const c0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g, []); set(OLD, g1, per); const d0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g1, []);
-    check('F8: … at the walk\'s far edge (9:59 — 1.65.0 (e)) within half a point of 1.28, and outside it (10:01) exactly 1.28\'s own pricing', c && c0 && Math.abs(c.p - c0.p) < 0.005 && d && !d.en && d0 && d.p === d0.p, [pct(c0), pct(c), d && d.en, pct(d0), pct(d)]); }
+    // (1.70.0 (n): the walk now acts from the 3rd's start, eased in over the 2nd's last 4 minutes: at 9:59 and 10:01 both walked, a hair
+    //  apart; before 24:00 left — the 2nd period's 4:01 — exactly 1.28's own pricing)
+    //  (R2: and the reading's rest by the season's shape until 10:00 left: at 24:01 the drift trigger's price — noEn, neither — is 1.28's own)
+    const g2 = G('nhl', 2, 3, 2, '2nd', 4, 1); const per2 = [['1st', 1, 1], ['2nd', 1, 2]]; set(OLD, g2, per2); const e0 = OLD.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g2, []); set(S, g2, per2); const e1 = S.trackPick(tp('Total Goals', 'Under 5.5', 'game'), false, nhlRec, g2, [], { noEn: true });
+    check('F8: … 9:59 and 10:01 within half a point of each other, both walked (1.70.0 (n)), and before the walk eases in (24:01 left) the drift trigger\'s price exactly 1.28\'s own pricing', c && d && Math.abs(c.p - d.p) < 0.005 && !!d.en && c0 && d0 && e1 && e0 && !e1.en && e1.p === e0.p, [pct(c0), pct(c), d && d.en, pct(d0), pct(d), pct(e0), pct(e1)]); }
   const prices = []; for (let s = 600; s >= 150; s -= 10) { const u = U(Math.floor(s / 60), s % 60); prices.push(u.p); }
   check('F8: … and from 10:00 down to 2:30 the Under moves by under 2 points in any 10 seconds and only ever up (no cliff anywhere — 1.65.0 (e): the walk from 10:00; the clock\'s own last minutes steepen it, a 1.6-point step at 2:30)', prices.every((p, i) => !i || (p - prices[i - 1] < 0.02 && p >= prices[i - 1] - 1e-9)), prices.map(p => Math.round(p * 1000) / 10).join(' '));
 }
@@ -399,10 +413,14 @@ else {
     // (1.65.0 (e): a one- or two-goal 3rd period's last 10 minutes — the pull walked over the margin (checked in v165e_unit.js): those states
     //  are priced anew by design; here only that they are lifted, and that nothing outside them moved)
     if (sport === 'nhl' && +g.period === 3 && !/^end/i.test(g.periodName) && [1, 2].includes(Math.abs(g.awayTeamScore - g.homeTeamScore)) && (+g.timeRemainingMinutes || 0) * 60 + (+g.timeRemainingSeconds || 0) < 600) { const B1 = S.liveBase(rec, g); nWalk++; if (!(B1 && B1.en)) walkBad.push(`${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${g.timeRemainingMinutes}:${g.timeRemainingSeconds}`); continue; }
-    const b1 = baseSig(S.liveBase(rec, g)), b0 = baseSig(OLD.liveBase(rec, g));
+    // (1.70.0 (n): the NHL's regulation, the game within 2 — the walk's own margin at every point, its lift from the 3rd's start — is priced
+    //  anew by design (tests/v170n_unit.js); compared here as the drift trigger prices it, without the walk (noEn), and its Projections tab
+    //  only where nothing of the walk moved the rest)
+    const nE = sport === 'nhl' && +g.period <= 3 && !/^end/i.test(g.periodName) ? { noEn: true } : undefined;
+    const b1 = baseSig(S.liveBase(rec, g, nE)), b0 = baseSig(OLD.liveBase(rec, g));
     n++; if (b1 !== b0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} liveBase: ${b0} ≠ ${b1}`);
     for (const t of PICKS[sp]) {
-      const R1 = S.trackPick(t, false, rec, g, []), R0 = OLD.trackPick(t, false, rec, g, []), r1 = sig(R1), r0 = sig(R0);
+      const R1 = S.trackPick(t, false, rec, g, [], nE), R0 = OLD.trackPick(t, false, rec, g, []), r1 = sig(R1), r0 = sig(R0);
       const d1 = S.scoreDecided(t, t.pick, g, rec.names, sport), d0 = OLD.scoreDecided(t, t.pick, g, rec.names, sport);
       if (/^(mlb|ncaabb)$/.test(sport) && /decided by/i.test(t.market) && r1 !== r0) { // (a level end is now played on by the walk-off's rule: "or fewer" only ever likelier)
         const a1 = JSON.parse(r1), a0 = JSON.parse(r0); nBb++;
@@ -434,7 +452,7 @@ else {
       if (r1c !== r0c && d1 === d0) { const a1 = JSON.parse(r1c), a0 = JSON.parse(r0c); if (/^(?:[^:]+: )?finished with /.test(String(a1.txt)) && / so far, past /.test(String(a0.txt))) { a1.txt = String(a1.txt).replace(/finished with (\d+(?: [^,]+)?), past/, '$1 so far, past'); r1c = JSON.stringify(a1); r0c = JSON.stringify(a0); nFin++; } }
       n++; if (r1c !== r0c || d1 !== d0) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} ${t.market} ${t.pick}: ${r0} / ${d0} ≠ ${r1} / ${d1}`);
     }
-    if (sport !== 'soccer') { // (the soccer tab's part being played follows the Final's rest by design — checked above)
+    if (sport !== 'soccer' && !(nE && S.liveBase(rec, g)?.ox)) { // (the soccer tab's part being played follows the Final's rest by design — checked above; 1.70.0 (n): an NHL rest the walk lifted, by design — and since R2 every NHL rest in regulation, the season's shape until 10:00 left (ox: the game priced by it))
       const P1 = S.projLive(rec), P0 = OLD.projLive(rec);
       for (const [P, X] of [[P1, S], [P0, OLD]]) if (P) P.__parts = (rec.pred.period_points || []).map(row => P.part(row));
       n++; if (partSig(P1) !== partSig(P0)) diff.push(`${sp} ${g.periodName} ${g.awayTeamScore}-${g.homeTeamScore} projLive: ${partSig(P0)} ≠ ${partSig(P1)}`);

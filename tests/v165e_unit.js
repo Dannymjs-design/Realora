@@ -92,13 +92,15 @@ const PER1 = [['1st', 1, 1]], PER2 = [['1st', 1, 1], ['2nd', 0, 0]];
   const rP = -Math.log(1 - 0.2) / 120, eA = B0 && B0.ra / 1800, eH = B0 && B0.rh / 1800; // 10:00 of the 2nd and the 3rd: 1800 s of regulation left
   T('NYR\'s 2:00 at the league\'s 20% over a minor (−ln 0.8 / 120 s a second), NJD at the short-handed 0.75 a 60 — what each adds to its rest exactly', () => [B && B.pp && B.pp.side === 'a' && near(B.pp.rem, 120, 1e-6) && near(B.ppD[0], (rP - eA) * 120, 1e-9) && near(B.ppD[1], (0.75 / 3600 - eH) * 120, 1e-9), B && { pp: B.pp, ppD: B.ppD }]);
   T('the 2nd period\'s total takes the whole power play; the 3rd period\'s — not begun — is priced as without it (the power play is this period\'s)', () => [after.p2.p > before.p2.p + 0.01 && after.p3.p === before.p3.p, [pct(before.p2), pct(after.p2), pct(before.p3), pct(after.p3)]]);
-  T('(guard) the drift trigger\'s price (noEn) is the price without the power play, exactly', () => { const a = P(S, picks.over, rec, g, { noEn: true }), b = before.over; return [a && b && a.p === b.p && !a.en, [pct(a), pct(b)]]; });
+  // (1.70.0 (n) R2: noEn — the drift trigger's price — also leaves out the season's shape and the overtime maths, which flag a line en: its
+  //  price with the notice is its own price before it, exactly)
+  T('(guard) the drift trigger\'s price (noEn) is the price without the power play, exactly', () => { const a = P(S, picks.over, rec, g, { noEn: true }), b = P(S, picks.over, rec, g0, { noEn: true }); return [a && b && a.p === b.p && !a.en && !b.en, [pct(a), pct(b)]]; });
   T('the Projections tab\'s 2nd period being played takes what the power play adds (as the Final does)', () => { const p0 = pr0; set(S, g, PER2); const p1 = S.projLive(rec)?.part(PARTS[1]); return [p0 && p1 && p1.state === 'live' && near(p1.more[0] - p0.more[0], B.ppD[0], 1e-9) && near(p1.more[1], Math.max(0, p0.more[1] + B.ppD[1]), 1e-9), [p0 && p0.more, p1 && p1.more]]; });
   T('the side\'s own power play tonight (ppr — SPECIAL TEAMS MATCHUP\'s 30%) lifts it more than the league\'s 20%', () => { const B2 = S.liveBase({ ...rec, ppr: [0.3, 0.15] }, g); return [B2 && B2.ppD[0] > B.ppD[0] + 0.03, [B.ppD, B2 && B2.ppD]]; });
   // a 5-on-3 and its time capped at the period's end
   const S3 = mk(); set(S3, G(1, 1, 2, '2nd', 0, 40), PER2);
-  const g3 = see(S3, G(1, 1, 2, '2nd', 0, 40, note('5 on 4, 2:00 remaining', 'NYR PP')), Date.now(), PER2), B3 = S3.liveBase(rec, g3), B30 = S3.liveBase(rec, g3, { noEn: true });
-  T('a power play called with 0:40 left in the 2nd: 40 seconds of it priced, never the 2:00 (never in a period other than the one Real says)', () => [B3 && B3.pp && near(B3.pp.rem, 40, 1e-6) && near(B3.ppD[0], (rP - B30.ra / 1240) * 40, 1e-9), B3 && B3.pp]);
+  const g3 = see(S3, G(1, 1, 2, '2nd', 0, 40, note('5 on 4, 2:00 remaining', 'NYR PP')), Date.now(), PER2), B3 = S3.liveBase(rec, g3);
+  T('a power play called with 0:40 left in the 2nd: 40 seconds of it priced, never the 2:00 (never in a period other than the one Real says)', () => [B3 && B3.pp && near(B3.pp.rem, 40, 1e-6) && near(B3.ppD[0], (rP - (B3.ra - (B3.enD ? B3.enD[0] : 0) - B3.ppD[0]) / 1240) * 40, 1e-9), B3 && B3.pp]); // (1.70.0 (n) R2: NYR's usual rate the rest before the power play — the season's shape on it, the walk's change after it)
   const S4 = mk(); set(S4, G(1, 1, 2, '2nd', 10, 0), PER2);
   const g4 = see(S4, G(1, 1, 2, '2nd', 10, 0, note('5 on 3, 2:00 remaining', 'NYR PP')), Date.now(), PER2), B4 = S4.liveBase(rec, g4);
   T('a 5-on-3: three times a 5-on-4\'s rate (PP_N), NJD at the 0.4 a 60 of 3-on-5', () => [B4 && B4.pp && B4.pp.n === '53' && near(B4.pp.r[0], 3 * rP, 1e-12) && near(B4.pp.r[1], 0.4 / 3600, 1e-12), B4 && B4.pp]);
@@ -132,8 +134,10 @@ const PER1 = [['1st', 1, 1]], PER2 = [['1st', 1, 1], ['2nd', 0, 0]];
     T('NJD up 1 with 5:00 left (1.29\'s pull began at 4:30): the pull still to come is in the price — NJD −1.5 above the price without it', () => [B && B.en && a && b && a.p > b.p + 0.05 && a.en, [pct(b), pct(a)]]); }
   { const g1 = at(2, 3, 9, 59), g2 = at(2, 3, 10, 1), B1 = S.liveBase(rec, g1), B2 = S.liveBase(rec, g2);
     T('the walk from 10:00 left: at 9:59 lifted (by a sliver — the ramp to 6:00)', () => [B1 && B1.en, B1 && B1.enD]);
-    T('(guard) at 10:01: no lift', () => [B2 && !B2.en, B2 && B2.en]); }
-  { const g = at(2, 2, 3, 0), B = S.liveBase(rec, g); T('(guard) level with 3:00 left: no pull, no lift (1.29 the same)', () => [B && !B.en, B && B.en]); }
+    // (1.70.0 (n): the walk now from the 3rd's start, eased in over the 2nd's last 4 minutes — 10:01 is walked; 24:01 left isn't)
+    const g3 = set(S, G(2, 3, 2, '2nd', 4, 1), [['1st', 1, 1], ['2nd', 1, 2]]), B3 = S.liveBase(rec, g3);
+    T('(guard) at 10:01 lifted too (1.70.0 (n)), and with 24:01 left — the 2nd\'s 4:01 — no lift', () => [B2 && B2.en && B3 && !B3.en, [B2 && B2.en, B3 && B3.en]]); }
+  { const g = at(2, 2, 3, 0), B = S.liveBase(rec, g); T('level with 3:00 left: no pull now, but a goal can bring one — walked, its goals into an empty net in the rest, the rest moved by under 0.1 a side (1.70.0 (n); 1.29 had none; R2: the reading\'s rest leaves the league\'s share of goals into an empty net to the walk)', () => [B && B.en && B.enE && B.enE[0] > 0 && B.enE[1] > 0 && B.enD.every(x => Math.abs(x) < 0.1), B && [B.enD, B.enE]]); }
   { const g = at(1, 4, 3, 0), B = S.liveBase(rec, g); T('(guard) NJD up 3 with 3:00 left: no lift without Real\'s word', () => [B && !B.en, B && B.en]); }
   { const S2 = mk(); set(S2, G(1, 4, 3, '3rd', 3, 0), []); const g = see(S2, G(1, 4, 3, '3rd', 3, 0, note('Empty Net', 'NYR EN', TEAMS[0].avatar)), Date.now(), []), B = S2.liveBase(rec, g);
     T('Real\'s "Empty Net" (NYR down 3, its goalie out): priced at once — NJD\'s rest lifted by the empty net', () => [B && B.en && B.enD[1] > 0.15, B && B.enD]); }

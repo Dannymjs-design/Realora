@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path');
 const { load: load0, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
-const NAMES = ['cur', 'view', 'settings', 'liveBase', 'trackPick', 'trackHtml', 'liveOf', 'pjSee', 'pjOf', 'ladTot', 'ladSpread', 'scalpHtml', 'fracLeftRaw',
+const NAMES = ['cur', 'view', 'settings', '~nhlSh', 'liveBase', 'trackPick', 'trackHtml', 'liveOf', 'pjSee', 'pjOf', 'ladTot', 'ladSpread', 'scalpHtml', 'fracLeftRaw',
   '~glLearn', '~GL_LEARN', '~trdOf', '~trdTxt', '~trdHtml', '~trdWarn', '~trdWarnHtml', '~trdPSee', '~trdLineWords', '~trdMem', '~trdPMem', '~trdGameNums'];
 const load = (store = {}) => load0(NAMES, { settings: { minConf: 60, learn: true, totalsHigh: true }, ...store }, FILE ? { file: FILE } : {});
 const tryV = f => { try { return f(); } catch (e) { return { err: String((e && e.message) || e).slice(0, 200) }; } };
@@ -51,7 +51,11 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
   for (const [sp, pp, gm, f] of [['nba', { away: 110, home: 118 }, game('nba', 3, 6, 0, 60, 90), 0.375], ['nhl', { away: 2.8, home: 3.2 }, game('nhl', 2, 10, 0, 0, 3), 0.5]]) {
     const S2 = load(), r = pre(sp, pp); onScreen(S2, sp, gm, { pre: r, live: null, half: null, live2: null });
     const b = tryV(() => S2.liveBase(r, gm, { noNote: true })), fx = S2.fracLeftRaw(gm, sp);
-    check(`1i: ${sp}: the rest is the reading's rest × the time left, as before (the games watched: learning made it worse)`, near(fx, f, 1e-9) && !!b && !b.err && near(b.ra, pp.away * fx, 1e-9) && near(b.rh, pp.home * fx, 1e-9) && !b.gl, b && { ra: b.ra, rh: b.rh });
+    // (1.70.0 (n) R2: the NHL's rest is the reading's × the season's own share of regulation goals still to come — nhlSh —, not the clock's;
+    //  nothing learnt from the game either way)
+    let nh = null; try { nh = S2.nhlSh; } catch { nh = null; } // (a copy without it: the clock's own share)
+    const sh = sp === 'nhl' && typeof nh === 'function' ? nh(3600 * (1 - fx)) : fx;
+    check(`1i: ${sp}: the rest is the reading's rest × the time left${sp === 'nhl' ? ' (the NHL: by the season\'s time shape — R2)' : ''}, as before (the games watched: learning made it worse)`, near(fx, f, 1e-9) && !!b && !b.err && near(b.ra, pp.away * sh, 1e-9) && near(b.rh, pp.home * sh, 1e-9) && !b.gl, b && { ra: b.ra, rh: b.rh, sh });
   }
 }
 

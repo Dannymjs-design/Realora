@@ -331,10 +331,12 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
       return { pick: t.pick, at, seq, bad, hid };
     };
     const NH3 = [{ label: '1st', awayTeamScore: 1, homeTeamScore: 0 }, { label: '2nd', awayTeamScore: 1, homeTeamScore: 2 }, { label: '3rd', awayTeamScore: 0, homeTeamScore: 0 }], NB4 = [...perB, { label: '4th', awayTeamScore: 23, homeTeamScore: 23 }];
-    const ticks = [tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 150), tick('nhl', NH, { away: 3, home: 3 }, T('Puck Line', 'TOR +1.5', 70, 'TOR'), 2, 3, '3rd', NH3, 150),
-      tick('nhl', NH, { away: 3, home: 3 }, T('Total Goals', 'Over 4.5', 60), 2, 3, '3rd', NH3, 80), tick('nba', NB, { away: 112, home: 114 }, T('Moneyline', 'CLE', 66, 'CLE'), 105, 4, '4th', NB4, 60),
+    // (1.70.0 (n) R2: at level the pull walk adds its goals into an empty net only after a goal, and the rest no longer counts them as well —
+    //  a level end is likelier late, so a level NHL band goes about 80 s sooner than 1.29's: the ML and +1.5 from 4:10, Over 4.5 from 2:30)
+    const ticks = [tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 250), tick('nhl', NH, { away: 3, home: 3 }, T('Puck Line', 'TOR +1.5', 70, 'TOR'), 2, 3, '3rd', NH3, 250),
+      tick('nhl', NH, { away: 3, home: 3 }, T('Total Goals', 'Over 4.5', 60), 2, 3, '3rd', NH3, 150), tick('nba', NB, { away: 112, home: 114 }, T('Moneyline', 'CLE', 66, 'CLE'), 105, 4, '4th', NB4, 60),
       tick('nba', NB, { away: 112, home: 114 }, T('Total Points', 'Over 210.5', 60), 105, 4, '4th', NB4, 120)];
-    check('…round 3: between redraws (tickCalm, a minute of clock) a level line\'s band shows only where a redraw at that clock shows one — gone, never narrowed to "likely BOS 0" or "likely 4" at 2-2 (NHL ML and +1.5 from 2:30, Over 4.5 from 1:20; NBA ML from 1:00, the total from 2:00)',
+    check('…round 3: between redraws (tickCalm, a minute of clock) a level line\'s band shows only where a redraw at that clock shows one — gone, never narrowed to "likely BOS 0" or "likely 4" at 2-2 (NHL ML and +1.5 from 4:10, Over 4.5 from 2:30; NBA ML from 1:00, the total from 2:00)',
       ticks.every(x => x.bad === 0 && x.hid) && !ticks.some(x => /likely (BOS|TOR|CLE) 0(?! to)|likely level(?! to)|likely 4(?!–)/.test(x.seq)) /* (1.69.0 (k): a level margin is said "level") */, ticks.map(x => x.seq));
     const far = tick('nhl', NH, { away: 3, home: 3 }, T('Moneyline', 'BOS', 60, 'BOS'), 2, 3, '3rd', NH3, 300);
     check('…a level line far from that point (NHL 2-2 with 5:00 left) keeps its band ticking for the minute, as before', far.bad === 0 && !far.hid && !/none/.test(far.seq), far.seq);

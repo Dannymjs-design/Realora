@@ -135,7 +135,7 @@ const boardOf = (picksPre, picksLive, gx, set = {}, lv = { away: 0, home: 2, per
   const S = boardOf([TP('Moneyline & Total', 'NJD & Under 6.5', 88)], [TP('NJD to Win & Under 5.5 Goals', 'Yes', 83)], { timeRemainingMinutes: 11, timeRemainingSeconds: 16, awayTeamScore: 0, homeTeamScore: 2 }, { totalsHigh: true });
   let B = null; try { B = S.lbBuild(false); } catch { B = null; }
   const w = (B?.show || []).filter(x => /to Win|Moneyline/.test(x.t?.market || ''));
-  T('⚙ Totals need 85% on, NJD 2-0: one card, the newest reading\'s "NJD to Win & Under 5.5 Goals · Yes" at 83%', () => [w.length === 1 && /Under 5\.5/.test(w[0].t.market) && w[0].pct === 83, (B?.show || []).map(x => [x.t?.market, x.t?.pick, x.pct])]);
+  T('⚙ Totals need 85% on, NJD 2-0: one card, the newest reading\'s "NJD to Win & Under 5.5 Goals · Yes" at 83% (1.70.0 (n) R1: 77% — the pull walk lifts the 3rd from its start at two apart, NYR\'s extra attacker and NJD\'s empty-netter —; R2: the reading\'s rest leaves out the league\'s share of goals into an empty net the walk adds itself, 83% again)', () => [w.length === 1 && /Under 5\.5/.test(w[0].t.market) && w[0].pct === 83, (B?.show || []).map(x => [x.t?.market, x.t?.pick, x.pct])]);
   let h = ''; try { h = S.predHtml(); } catch (e) { h = `threw ${e.message}`; }
   T('…naming the other line: "· also Under 6.5", and its badge\'s title "also Under 6.5 97%", never a bare "Yes"', () => [/NJD to Win &amp; Under 5\.5 Goals<\/span><b>Yes<\/b> <span class="cmb-also dim"[^>]*>· also Under 6\.5</.test(h) && /title="from the [^"]*· also Under 6\.5 \d+%"/.test(h), (h.match(/title="from the [^"]*"/g) || []).slice(0, 2)]);
 }
