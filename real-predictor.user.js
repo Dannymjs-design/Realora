@@ -23944,7 +23944,7 @@ Answer with the JSON object described by the response format.`;
   /** The late game's own stops, by the rule books (sport → [the first period, the seconds left]). */
   const CLK_LATE = { nba: [4, 120], wnba: [4, 120], ncaam: [2, 60], ncaaw: [4, 60] };
   const clockLate = (sport, period, left) => { const r = CLK_LATE[sport]; return !!r && +period >= r[0] && Number.isFinite(+left) && +left <= r[1]; };
-  const CLK_THIN = 0.3, CLK_DENSE_RUN = 1, CLK_WAIT_UP = 2;
+  const CLK_THIN = 0.3, CLK_DENSE_RUN = 1, CLK_WAIT_UP = 2, CLK_LATE_Q = 300;
   /** (1.69.0 (L2), its review) Real's store's running clock read across two sightings up to CLK_LONG s apart (football's running clock
    *  between plays ~40 s apart). */
   const CLK_LONG = 120;
@@ -23987,6 +23987,7 @@ Answer with the JSON object described by the response format.`;
     const recent = obs.filter(x => last.at - x.at <= 180000); let sDt = 0, sDc = 0, sSt = 0, sStDt = 0;
     for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); if (dc <= 0.2) sSt += dt; else { if (sSt > 60) sStDt += sSt; sSt = 0; } } else { if (sSt > 60) sStDt += sSt; sSt = 0; } }
     if (sSt > 60) sStDt += sSt; // (1.69.0 (L2), the merge's check: a stop seen across a minute and more — a timeout, a TV break, the break between quarters, read every 9 s — is no stop-heavy spell, as a store's silence of over a minute isn't)
+    if (CLK_LATE[sport] && +last.period >= CLK_LATE[sport][0] && +last.left <= CLK_LATE_Q) sStDt = 0; // (…its review: in a late period's last 5 minutes a long stop — a timeout, a review — is the stop-heavy spell's own, kept in the share)
     const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt + 30)));
     const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
     // (1.69.0 (L2)) the gaps between two sightings a running clock joins, a store that sends its clock every second, and a stop-heavy
@@ -25489,7 +25490,7 @@ Answer with the JSON object described by the response format.`;
   const extNeverRead = () => { const v = gv('extNever', {}); return v && typeof v === 'object' ? v : {}; };
   const extNeverOf = x => (x && typeof x === 'object' ? x : typeof x === 'string' ? { v: x, n: 1 } : null); // (a 1.51 build's { source: version }: one session)
   for (const [k, x] of Object.entries(extNeverRead())) { const e = extNeverOf(x); if (e && e.v === VER && e.n >= EXT_NEVER_N && k !== 'kalshi') extDead[k] = 'version'; }
-  const extNeverClear = name => { try { const v = extNeverRead(); if (v[name] !== undefined) { delete v[name]; gs('extNever', v); } } catch { /* nothing to clear */ } };
+  const extNeverClear = name => { try { const v = extNeverRead(); if (v[name] !== undefined && !(v[name] && typeof v[name] === 'object' && v[name].q && v[name].v === VER)) { delete v[name]; gs('extNever', v); } } catch { /* nothing to clear */ } }; // (1.69.0 (L3), its review: a query refused in this version — NCAA.com's `q` — is never cleared by an answer of the other query in a tab that hadn't heard)
   const extBase = new Map(); // `${sport}:${Real's game id}` → ESPN's baseball situation { at, inning, half, outs, a, h, ra, rh }
   let realScores = { key: '', hist: [] };
   let rsBack = { key: '', at: 0 }; // (1.29 final review, round 3: when Real last took a score back on the game on screen — rsReopen)
@@ -25781,8 +25782,18 @@ Answer with the JSON object described by the response format.`;
     if (errs.length && !(data && Array.isArray(data.contests))) return 'error';
     return data && Array.isArray(data.contests) ? null : 'nodata';
   }
-  /** NCAA.com off for this version — only for an answer that says its query is unknown (a flag in extNever: the source's name, the
-   *  version; q — its query refused), noted once. */
+  /** (1.69.0 (L3), its review) An answer that says a query is unknown: off for this version only on a second one 5 minutes or more after
+   *  the first in this tab, or one on each of the two queries — the first an ordinary failure, as a cold server's miss of a hash it does
+   *  know comes back (three in a row rest it 5 minutes, so the next ask is past the 5 minutes); an answer of that query since clears it.
+   *  Never worked around either way: the same address is asked again, never another. */
+  const NCAA_GONE_GAP = 300000;
+  let ncaaGone = null; // (tab memory: { at, q } — the first such answer, and which query: 'list' | 'game')
+  function ncaaUnknown(st, at, q) {
+    const g = ncaaGone; if (g && (g.q !== q || at - g.at >= NCAA_GONE_GAP)) return ncaaOff(st);
+    if (!g) ncaaGone = { at, q };
+    return extFail(st, at);
+  }
+  /** NCAA.com off for this version (a flag in extNever: the source's name, the version; q — its query refused), noted once. */
   function ncaaOff(st) {
     extDead.ncaa = 'version'; st.phase = 'none'; st.why = 'its answer said the query is unknown (NCAA.com may have changed it)';
     try { const v = extNeverRead(); gs('extNever', { ...v, ncaa: { v: VER, n: EXT_NEVER_N, q: 1 } }); } catch { /* off for the session all the same */ }
@@ -25830,7 +25841,8 @@ Answer with the JSON object described by the response format.`;
     extGet(url, (ok, j, age, at, meta) => {
       st.busy = false;
       if (!ok || !j || typeof j !== 'object') return extFail(st, at);
-      const bad = ncaaRefused(j); if (bad === 'unknown') return ncaaOff(st); if (bad) return extFail(st, at); // (1.69.0 (L3) review: an error or no data — an ordinary failure, never off for the version)
+      const bad = ncaaRefused(j); if (bad === 'unknown') return ncaaUnknown(st, at, find ? 'list' : 'game'); if (bad) return extFail(st, at); // (1.69.0 (L3) review: an error or no data — an ordinary failure, never off for the version)
+      if (ncaaGone && ncaaGone.q === (find ? 'list' : 'game')) ncaaGone = null; // (that query answered: its earlier miss was a moment's)
       const sk = extSkew(st, meta, at), when = meta && meta.lm ? Math.max(at - NCAA_OLD, Math.min(at, meta.lm + 500 + sk)) : at; // (when NCAA.com made it — its Last-Modified, on this computer's clock)
       if (find) {
         const list = ncaaList(j); if (!list) return extFail(st, at);
@@ -25881,7 +25893,7 @@ Answer with the JSON object described by the response format.`;
     const nb = G.srcs.nba; if (!nb) { st.phase = 'none'; st.why = "no NBA scoreboard to find the game"; return; }
     if (nb.phase === 'done') { st.phase = 'done'; return; }
     if (nb.phase === 'none') { st.phase = 'none'; st.why = "the NBA's scoreboard did not find the game"; return; }
-    if (nb.id != null && /^\d{10}$/.test(String(nb.id))) { st.id = String(nb.id); st.phase = 'poll'; st.next = 0; st.label = "the scoreboard's game"; } // (no id in the 🔧 report)
+    if (nb.id != null && /^\d{10}$/.test(String(nb.id))) { st.id = String(nb.id); st.flip = !!nb.flip; st.phase = 'poll'; st.next = 0; st.label = "the scoreboard's game"; } // (no id in the 🔧 report)
   }
   /** Asks the NBA's play-by-play once. */
   function nbapAsk(G, st, now) {

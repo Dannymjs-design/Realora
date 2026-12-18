@@ -41,7 +41,7 @@ const SRC = fs.readFileSync(FILE, 'utf8');
 const has = n => new RegExp(`(?:const|let|var|function)\\s+${n}\\b|[,{]\\s*${n}\\s*=`).test(SRC);
 let NOW = Date.parse('2026-12-18T00:40:00Z'); Date.now = () => NOW;
 const WANT = ['extTick', 'extGame', 'extState', 'extObs', 'extSee', 'extReport', 'extDead', 'extLags', 'clockNow', 'clockEst', 'clockWho', 'extPull', 'noteObs', 'cur', 'view', 'clockObs', 'settings', 'glideTo',
-  'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'EXT_SPORTS', 'EXT_HOSTS', 'EXT_WHO', 'NCAA_URL', 'NBAP_URL', 'ncaaPick', 'ncaaSecs', 'ncaaPeriod', 'ncaaSight', 'ncaaRefused', 'ncaaLists', 'nbapStop', 'nbapSecs', 'nbapLate', 'edgeSummary'];
+  'netAll', 'netOk', 'netWords', 'netFlush', 'diag', 'diagReport', 'EXT_SPORTS', 'EXT_HOSTS', 'EXT_WHO', 'NCAA_URL', 'NBAP_URL', 'ncaaPick', 'ncaaSecs', 'ncaaPeriod', 'ncaaSight', 'ncaaRefused', 'ncaaLists', 'nbapStop', 'nbapSecs', 'nbapLate', 'edgeSummary', 'nbapWait', 'extNeverClear', 'ncaaUnknown'];
 const NAMES = WANT.filter(has);
 const L = store => load(NAMES, store, { file: FILE, gm: GM.fn });
 const KEYS = 'anonymous,method,onabort,onerror,onload,ontimeout,redirect,timeout,url';
@@ -195,8 +195,14 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
     const store = {}, S = L(store);
     GM.ncaa = req => (metaOf(req.url) === 'GetContests_web' ? { body: LIST(), headers: hdr({ date: NOW, lm: NOW }) } : { body });
     setGame(S, WG(), W_NAMES); tick(S, 1); NOW += 5000; tick(S, 1);
+    // (1.69.0 (L3), its review: a persisted query's first miss can be a cold server's, for a hash it does know — one answer never turns
+    //  it off for the version; a second 5 minutes or more on does, and three in a row rest it 5 minutes, so that is the next ask)
+    check(`an answer that says the persisted query is ${kind}: the first an ordinary failure — not off, nothing in storage (an earlier 1.69.0 build: off for the version at once)`, !S.extDead?.ncaa && !store.extNever?.ncaa && src(S, 'ncaa')?.failed >= 1, [S.extDead && S.extDead.ncaa, store.extNever, src(S, 'ncaa') && src(S, 'ncaa').failed]);
+    tick(S, 30, 1000);
+    check('…three in a row rest it 5 minutes — still not off', src(S, 'ncaa')?.rests === 1 && !S.extDead?.ncaa && !store.extNever?.ncaa, [src(S, 'ncaa') && src(S, 'ncaa').rests, S.extDead && S.extDead.ncaa]);
+    tick(S, 300, 1000);
     const n = ncaaReqs().length;
-    check(`an answer that says the persisted query is ${kind}: NCAA.com off for this version at once (a flag in storage — the source\'s name, the version)`, S.extDead?.ncaa === 'version' && store.extNever?.ncaa?.v === 'test' && store.extNever.ncaa.q === 1 && store.extNever.ncaa.n >= 2, [S.extDead && S.extDead.ncaa, store.extNever]);
+    check(`…the same answer after the rest, 5 minutes and more after the first: NCAA.com off for this version (a flag in storage — the source\'s name, the version)`, S.extDead?.ncaa === 'version' && store.extNever?.ncaa?.v === 'test' && store.extNever.ncaa.q === 1 && store.extNever.ncaa.n >= 2, [S.extDead && S.extDead.ncaa, store.extNever]);
     tick(S, 600, 1000);
     check('…not asked again (10 minutes of the game on screen) — and never NCAA.com\'s page or any other address of it for a new hash', ncaaReqs().length === n && GM.reqs.every(r => !/ncaa\.com/.test(r.url) || T(() => S.NCAA_URL.test(r.url), false)), [ncaaReqs().length - n, GM.reqs.filter(r => /ncaa\.com/.test(r.url)).map(r => r.url.slice(0, 60))]);
     const D = S.diag ? JSON.stringify(S.diag) : '';
@@ -207,6 +213,33 @@ const src = (S, name) => S.extState && S.cur && S.extState.get(S.cur.key)?.srcs?
       check('…a reload (the same storage): still off for this version — not one request to NCAA.com', S2.extDead?.ncaa === 'version' && ncaaReqs().length === 0, ncaaReqs().length);
       check('…the 🔧 report says so: "OFF for this version (its query was refused — never worked around)"', /OFF for this version \(its query was refused — never worked around\)/.test(T(() => S.extReport(), '')), T(() => S.extReport(), ''));
     }
+  }
+  {
+    // a first miss, then an answer of that query: the miss was a moment's — a second miss later is a first again, never off
+    GM.reqs.length = 0; NOW = Date.parse('2026-12-18T00:40:00Z');
+    const store = {}, S = L(store); let miss = true;
+    const UNK = { errors: [{ message: 'PersistedQueryNotFound', extensions: { code: 'PERSISTED_QUERY_NOT_FOUND' } }] };
+    GM.ncaa = req => (metaOf(req.url) === 'GetContests_web' ? { body: LIST(), headers: hdr({ date: NOW, lm: NOW }) } : miss ? { body: UNK } : { body: GAME({ clk: '04:10' }), headers: hdr({ date: NOW, lm: NOW - 500 }) });
+    setGame(S, WG(), W_NAMES); tick(S, 1); NOW += 5000; tick(S, 1); miss = false; tick(S, 12, 1000);
+    const used = src(S, 'ncaa')?.used || 0; NOW += 6 * 60000; miss = true; tick(S, 1, 1000);
+    check('a first "query unknown", then the game\'s query answers: cleared — a miss 6 minutes later is a first again, an ordinary failure, never off', used >= 1 && !S.extDead?.ncaa && !store.extNever?.ncaa, [used, S.extDead && S.extDead.ncaa, store.extNever]);
+    // one on each query: off — the list's after the game's
+    const S2 = L({}), st = { name: 'ncaa', failed: 0, fails: 0, rests: 0, next: 0, phase: 'poll' };
+    if (S2.ncaaUnknown) { S2.ncaaUnknown(st, NOW, 'game'); const one = S2.extDead?.ncaa; S2.ncaaUnknown(st, NOW + 20000, 'list');
+      check('…one on the game\'s query and one on the list\'s, 20 s apart: both queries refused — off for this version', !one && S2.extDead?.ncaa === 'version', [one, S2.extDead && S2.extDead.ncaa]);
+    } else check('…one on the game\'s query and one on the list\'s: off for this version (ncaaUnknown)', false, 'no ncaaUnknown');
+    // another tab's answer never clears the query's flag of this version
+    const st3 = { extNever: { ncaa: { v: 'test', n: 2, q: 1 }, espn: { v: 'test', n: 1 } } }, S3 = L(st3);
+    T(() => S3.extNeverClear('ncaa')); T(() => S3.extNeverClear('espn'));
+    check('a tab that hadn\'t heard NCAA.com, whose list answers: NCAA.com\'s query flag of this version kept (an earlier 1.69.0 build deleted it — one more request and 🔧 line a tab); an ordinary count (ESPN\'s) cleared as before', st3.extNever?.ncaa?.q === 1 && !st3.extNever?.espn, st3.extNever);
+    const st4 = { extNever: { ncaa: { v: '1.68.0', n: 2, q: 1 } } }, S4 = L(st4); T(() => S4.extNeverClear('ncaa'));
+    check('…an older version\'s flag: cleared', !st4.extNever?.ncaa, st4.extNever);
+  }
+  {
+    // the play-by-play takes the scoreboard's sides as it matched them: a neutral site listed the other way round (an NBA Cup game)
+    const S = L({}), G = { srcs: { nba: { phase: 'poll', id: '0022600123', flip: true } } }, st = { name: 'nbap', phase: 'wait', flip: false };
+    T(() => S.nbapWait(G, st));
+    check('the play-by-play of a game the NBA\'s scoreboard matched with its sides swapped (a neutral site): swapped too — its score read the right way round (an earlier 1.69.0 build: every sighting set aside)', st.phase === 'poll' && st.flip === true, st);
   }
   for (const [kind, bad] of [['an error (no data)', { errors: [{ message: 'Internal server error' }] }], ['no data', { data: null }], ['an error with a code that isn\'t the query\'s', { errors: [{ message: 'Too many requests', extensions: { code: 'RATE_LIMITED' } }] }]]) {
     GM.reqs.length = 0; NOW = Date.parse('2026-12-18T00:40:00Z');

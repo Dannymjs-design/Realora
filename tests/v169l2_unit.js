@@ -140,4 +140,16 @@ const sim = (sport, kind, mode, n = 6) => { const S = load(LATE_NAMES, { setting
   p2(); for (let k = 0; k < 6; k++) { for (let q = 0; q < 20; q += 4) { t2 += 4; p2(); } t2 += 4; l2 -= 4; p2(); }
   T('…(guard) a spell of short stops (six of 20 s, 4 s of play between them, read every 4 s): still held at the read, waiting for Real', () => { const e = S.clockEst(sp, at(t2 + 3), 'nba'); return [e.left === l2, { read: l2, est: e.left, share: e.share }]; });
 }
+
+// ── 7. §6's review: late in a game a long stop — a timeout, a review — is the stop-heavy spell's own: in a late period's last 5 minutes
+// it stays in the share, so the clock read every 9 s waits for Real there as before §6 (§6's rule left it out, and the clock shown ran on
+// past Real's next read and went back up — ncaaw seed 5: 87.8 → 97, the truth 97.8) — 12 games a case ──
+{
+  const NR = sim('nba', 'late', 'reads', 12), N36 = sim('nba', 'late', 'reads36', 12), WR = sim('ncaaw', 'late', 'reads', 12), W36 = sim('ncaaw', 'late', 'reads36', 12), MR = sim('ncaam', 'late', 'reads', 12);
+  T('7. the last 2:30 read every 9 s (12 games): the clock shown goes back up no more than before §6\'s rule — NBA 13 times at most, 70 s in all (12, 63 s before it; 17, 101 s with it alone)', () => [NR.riseN <= 13 && NR.rise <= 70 && NR.riseNL === 0, NR]);
+  T('…with spells of the live check\'s reads alone (every 36 s): NBA 15 times, 120 s at most (15, 111 s; 16, 136 s with §6\'s rule alone)', () => [N36.riseN <= 15 && N36.rise <= 120, N36]);
+  T('…women\'s college read every 9 s: 13 times, 70 s at most, never inside the last minute (12, 64 s; 24, 155 s and once inside it with §6\'s rule alone)', () => [WR.riseN <= 13 && WR.rise <= 70 && WR.riseNL === 0, WR]);
+  T('…women\'s college every 36 s: 16 times, 120 s at most (15, 112 s; 21, 205 s with §6\'s rule alone)', () => [W36.riseN <= 16 && W36.rise <= 120, W36]);
+  T('…men\'s college read every 9 s: the same (13, 70 s at most; never inside the last minute)', () => [MR.riseN <= 13 && MR.rise <= 70 && MR.riseNL === 0, MR]);
+}
 done();
