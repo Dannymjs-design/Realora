@@ -37,7 +37,8 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
   check('1c: …by glLearn — a gamma posterior a side (60 points of the reading against it) and on the level (400), bounded 0.6–1.6: 19.1 / 29.7', !!gl && !gl.err && near(gl.ra, 19.10, 0.05) && near(gl.rh, 29.72, 0.05) && near(B.ra, gl.ra, 1e-9) && near(B.rh, gl.rh, 1e-9) && near(B.gl?.m, gl.m, 1e-12), gl);
   check('1d: the reading\'s own number is never rewritten — its projected score as saved', JSON.stringify(rec) === keep, null);
   const tp = tryV(() => S.trackPick({ market: 'Total Points', pick: 'Under 139.5', team: 'game', counts: 'score', confidence: 70 }, false, rec, g, [], {}));
-  check('1e: every line priced from the rest moves with it — the total\'s tracker: still to come = the learnt rest', !!tp && !tp.err && near(+tp.nums?.more, B.ra + B.rh, 0.051), tp && { more: tp.nums?.more, rest: B && B.ra + B.rh });
+  const B2 = tryV(() => S.liveBase(rec, g, {})); // (1.70.0 (a), B: the tracker prices the game on screen at the panel's own moment — the late game's shape in its rest; B above is the reading's own moment, noNote)
+  check('1e: every line priced from the rest moves with it — the total\'s tracker: still to come = the learnt rest', !!tp && !tp.err && near(+tp.nums?.more, B2.ra + B2.rh, 0.051), tp && { more: tp.nums?.more, rest: B2 && B2.ra + B2.rh });
   // at the reading's own moment nothing is learnt yet
   const recL = { ...pre('ncaaw', { away: 50, home: 70 }), kind: 'live', live: { away: 20, home: 50, period: '3', clock: '5:00' }, frac: fl, fracRaw: fl };
   const B0 = tryV(() => S.liveBase(recL, g, { noNote: true }));

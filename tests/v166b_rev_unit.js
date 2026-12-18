@@ -99,7 +99,9 @@ const feed = (S, pts, t0 = 0) => { const was = Date.now; try { pts.forEach(([sec
   const rec = reading('ncaaw', { away: 60, home: 74 }); rec.pred.team_picks = [pick];
   const S = load(); onScreen(S, 'ncaaw', game('ncaaw', 3, 5, 0, 20, 50), { pre: rec });
   const h = strip(tryV(() => S.scalpHtml(rec)));
-  check('R5a: Wait for the drop in college: "On track for 118.8 at the reading\'s rate, learnt from the game so far, from here" (not the reading\'s rate alone; one decimal since 1.67.0 m2 — it said 119.0)', /On track for 118\.8 at the reading's rate, learnt from the game so far, from here/.test(h) && !/at the reading's rate from here/.test(h), h.slice(0, 300));
+  // (1.70.0 (a), B: the number is liveBase's own — 118.8 before the late game's scoring shape moved the women's college rest, 120.9 with it)
+  const B5 = tryV(() => S.liveBase(rec, S.cur.game, {})), want = B5 && Number.isFinite(B5.ra) && Number.isFinite(B5.rh) ? (20 + 50 + B5.ra + B5.rh).toFixed(1) : '?';
+  check(`R5a: Wait for the drop in college: "On track for ${want} at the reading's rate, learnt from the game so far, from here" (not the reading's rate alone; one decimal since 1.67.0 m2 — it said 119.0)`, new RegExp(`On track for ${want.replace('.', '\\.')} at the reading's rate, learnt from the game so far, from here`).test(h) && !/at the reading's rate from here/.test(h), h.slice(0, 300));
   const pickN = { market: 'Total Points', pick: 'Under 215.5', team: 'game', counts: 'score', confidence: 75, reason: '' };
   const recN = reading('nba', { away: 110, home: 118 }); recN.pred.team_picks = [pickN];
   const S2 = load(); onScreen(S2, 'nba', game('nba', 3, 6, 0, 60, 90), { pre: recN });
