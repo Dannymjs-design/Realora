@@ -64,33 +64,36 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let t = null; for (let i = 0; i < 20 && !(t && t.btns.includes('pause')); i++) { await sleep(250); t = await tray(); }
   check('its game left for another game: the tray is on the page, the reading listed with Pause and Cancel', !!t && /1 reading under way/.test(t.txt) && /BOS @ DAL · pre-game/.test(t.txt) && t.btns.includes('pause') && t.btns.includes('cancel'), t);
   const btn = act => pg.evaluateHandle(a => document.getElementById('real-predictor-tray').shadowRoot.querySelector(`[data-tact="${a}"]`), act);
-  await (await btn('pause')).click(); await sleep(300); t = await tray();
+  // (the tray redraws its rows as a reading moves on: a handle found one moment can be detached the next — on a slow machine the click
+  //  landed on a detached one. Found again and clicked, a few times: puppeteer throws before it clicks, so no click is made twice)
+  const press = async (get, o) => { for (let i = 0; i < 12; i++) { try { await (await get()).click(o); return; } catch (e) { if (!/detached|not clickable|no node|Node is/i.test(String(e && e.message || e))) throw e; await sleep(150); } } throw new Error('press: never clicked'); };
+  await press(() => btn('pause')); await sleep(300); t = await tray();
   check('a real click on Pause: the row says Paused, with Resume', !!t && /Paused/.test(t.txt) && t.btns.includes('resume'), t);
   await pg.evaluate(() => { document.getElementById('real-predictor-tray').shadowRoot.querySelector('[data-tact="resume"]').__mark = 1; });
   await sleep(2500);
   const same = await pg.evaluate(() => { const x = document.getElementById('real-predictor-tray').shadowRoot.querySelector('[data-tact="resume"]'); return !!(x && x.__mark); });
   check('…two and a half seconds of the page\'s path check later, Resume is the same button — the row wasn\'t written again under it', same, same);
-  await (await btn('resume')).click(); await sleep(300); t = await tray();
+  await press(() => btn('resume')); await sleep(300); t = await tray();
   check('a real click on Resume: the row runs again (Pause)', !!t && !/Paused/.test(t.txt) && t.btns.includes('pause'), t);
   // 1.38: it folds by itself, ▸ opens it, and opening the game from it takes its row away (the reading carries on in this tab)
   await pg.mouse.move(900, 300);
   const folded = () => pg.evaluate(() => { const r = document.getElementById('real-predictor-tray')?.shadowRoot; return r ? { fold: !!r.querySelector('.tr.fold'), rows: r.querySelectorAll('.rw').length, head: (r.querySelector('.th')?.textContent || '').trim() } : null; });
   let f = null; for (let i = 0; i < 40 && !(f && f.fold); i++) { await sleep(250); f = await folded(); }
   check('1.38: left alone, the tray folds by itself to its one line ("1 reading under way") — no rows, no buttons but ▸', !!f && f.fold && f.rows === 0 && /1 reading under way/.test(f.head), f);
-  await (await btn('fold')).click(); await sleep(300); f = await folded(); t = await tray();
+  await press(() => btn('fold')); await sleep(300); f = await folded(); t = await tray();
   check('…▸ opens it again: the row with Pause and Cancel', !!f && !f.fold && f.rows === 1 && !!t && t.btns.includes('pause'), f);
   await pg.mouse.move(900, 300); await sleep(300);
   await pg.evaluate(() => { document.addEventListener('auxclick', e => { if (e.composedPath().some(x => x && x.classList && x.classList.contains('g'))) { e.preventDefault(); window.__mid = (window.__mid || 0) + 1; } }, true); }); // (a middle-click would open a new tab: counted instead)
   // 1.38 review: a paused reading keeps its row when its game's name is pressed — its Resume / Cancel are the only ones it has in this tab
-  await (await btn('pause')).click(); await sleep(300);
+  await press(() => btn('pause')); await sleep(300);
   await pg.evaluate(() => { document.addEventListener('click', e => { if (e.composedPath().some(x => x && x.classList && x.classList.contains('g'))) { e.preventDefault(); window.__opened = (window.__opened || 0) + 1; } }, true); }); // (the link would open a new tab: counted instead)
   const link = () => pg.evaluateHandle(() => document.getElementById('real-predictor-tray').shadowRoot.querySelector('a.g[data-tact="go"]'));
-  await (await link()).click(); await sleep(400); t = await tray();
+  await press(link); await sleep(400); t = await tray();
   check('1.38 review: a paused reading\'s name pressed — its row stays, with Resume and Cancel', !!t && /Paused/.test(t.txt) && t.btns.includes('resume') && t.btns.includes('cancel'), t);
-  await (await btn('resume')).click(); await sleep(300); await pg.mouse.move(900, 300); await sleep(300);
+  await press(() => btn('resume')); await sleep(300); await pg.mouse.move(900, 300); await sleep(300);
   const lk = await link();
   const href = await pg.evaluate(a => a && a.getAttribute('href'), lk);
-  await lk.click(); await sleep(400); t = await tray();
+  await press(link); await sleep(400); t = await tray();
   const opened = await pg.evaluate(() => window.__opened || 0);
   check('…pressing the game\'s name in it (to open it in a new tab): its card goes away — the tray leaves the page', opened === 2 && /\/BosDalGame77$/.test(String(href)) && !t, { opened, href, t });
   await pg.evaluate(() => { history.pushState({}, '', '/BosDalGame77'); });
@@ -104,8 +107,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await pg.mouse.move(900, 300);
   f = null; for (let i = 0; i < 40 && !(f && f.fold); i++) { await sleep(250); f = await folded(); }
   check('…and folds by itself, though the last tray left the page under the pointer', !!f && f.fold, f);
-  await (await btn('fold')).click(); await sleep(300); await pg.mouse.move(900, 300); await sleep(200);
-  await (await link()).click({ button: 'middle' }); await sleep(400); t = await tray();
+  await press(() => btn('fold')); await sleep(300); await pg.mouse.move(900, 300); await sleep(200);
+  await press(link, { button: 'middle' }); await sleep(400); t = await tray();
   const mid = await pg.evaluate(() => window.__mid || 0);
   check('…a middle-click on its game\'s name (a new tab): its card goes away too', mid === 1 && !t, { mid, t });
   await pg.evaluate(() => { history.pushState({}, '', '/BosDalGame77'); });
