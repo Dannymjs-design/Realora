@@ -190,10 +190,32 @@ const setup = (S, withHalf, game = G(3, 5, 44, 56)) => {
 {
   const S = load([...NAMES, 'pnLegOwn', 'sgpRow'], { settings: { minConf: 60 } });
   const { pre } = setup(S, true);
-  T('R4. (source) a combo card\'s leg in play and a demon\'s regular line say "by its own reading" where pnLegOwn holds', () => [/ow \? ' <span class="dim small pnleg">\(by its own reading\)<\/span>' : ''/.test(SRC) && /dm\.of && pnLegOwn\(rec, dm\.of\) \? ' by its own reading' : ''/.test(SRC), 'source']);
+  T('R4. (source) a combo card\'s leg in play and a demon\'s regular line say which reading prices them where pnLegOwn holds', () => [/\$\{ow \? ` <span class="dim small pnleg">\(by \$\{pnLegTxt\(ow, rec\)\}\)<\/span>` : ''\}/.test(SRC) && /\(lo => \(lo \? ` by \$\{pnLegTxt\(lo, rec\)\}` : ''\)\)\(dm\.of && pnLegOwn\(rec, dm\.of\)\)/.test(SRC), 'source']);
   T('R4. a combo\'s leg on an older reading\'s Pts + Ast, whose card the newest prices: the leg is said to be "by its own reading" (pnLegOwn); its steals leg, the card on its own reading, is not', () => {
     const a = S.pnLegOwn(pre, 'P1'), b = S.pnLegOwn(pre, 'P2'), leg = S.sgpLegNow(pre, 'P1'), card = S.liveOf(pre.pred.player_props[0], true, pre), own = S.liveOf(pre.pred.player_props[0], true, pre, { noPn: 1 });
-    return [a === true && b === false && !!leg && !!own && Math.abs(leg.p - own.p) < 1e-9 && card.pn, { P1: a, P2: b, leg: leg && leg.p, own: own && own.p, card: card && card.p }];
+    return [a === pre && !b && !!leg && !!own && Math.abs(leg.p - own.p) < 1e-9 && card.pn, { P1: a, P2: b, leg: leg && leg.p, own: own && own.p, card: card && card.p }];
+  });
+}
+// R4b (the re-review). a middle reading holds the same bet: the combo's leg is priced by its row (liveOf's noPn), and says so — never "its own"
+{
+  const S = load([...NAMES, 'pnLegOwn', 'pnLegTxt', 'sgpRow'], { settings: { minConf: 60 } });
+  const { pre } = setup(S, true);
+  const live = { at: N - 2400e3, kind: 'live', sport: 'ncaaw', start, names, label: 'DSU @ WIS', frac: 0.7, fracRaw: 0.7, live: { away: 18, home: 22, period: '2nd', pnum: 2 }, bar: 60,
+    pred: { projected_points: { away: 58, home: 80 }, team_picks: [], player_props: [{ player: 'Mahogany Cottingham', team: 'WIS', market: 'Points', line: '20.5', pick: 'under', projection: 14, range_low: 10, range_high: 18, confidence: 75, at0: 4, reason: 'r', against: 'a' }], player_projections: [] } };
+  S.tagBets(live.pred, names, 'ncaaw'); S.cur.preds.live = live;
+  T('R4b. a Live reading between holds the leg\'s bet: pnLegOwn names the Live reading, and the leg says "by the Live reading" — not "its own"', () => {
+    const lo = S.pnLegOwn(pre, 'P3'), w = lo && S.pnLegTxt(lo, pre), leg = S.sgpLegNow(pre, 'P3'), nb = S.liveOf(pre.pred.player_props[2], true, pre, { noPn: 1 });
+    return [lo === live && w === 'the Live reading' && !!leg && !!nb && Math.abs(leg.p - nb.p) < 1e-9, { lo: lo === live ? 'live' : lo === pre ? 'pre' : lo, w, leg: leg && leg.p, nb: nb && nb.p }];
+  });
+}
+// R8 (the re-review, pre-existing): the main risk the panel writes from a prop's own numbers is in her words on a women's game
+{
+  const S = load([...NAMES, 'dataRisk'], { settings: { minConf: 60 } });
+  const { pre } = setup(S, true);
+  T('R8. a women\'s college player\'s risk from the prop\'s own numbers: "she goes past 20.5 — the reading has her at …", never "he" / "him"', () => {
+    const t = { player: 'Mahogany Cottingham', team: 'WIS', market: 'Points', line: '20.5', pick: 'under', projection: 14, range_low: 10, range_high: 22, confidence: 75 };
+    const x = S.dataRisk(t, pre), y = S.dataRisk(t, { ...pre, sport: 'nba' });
+    return [/she goes past 20\.5 — the reading has her at 14/.test(x) && !/\b(he|him|his)\b/.test(x) && /he goes past 20\.5 — the reading has him at 14/.test(y), { x, y }];
   });
 }
 // R5. Real stamping the game's start again after the pre-game reading: still the same game

@@ -22915,8 +22915,10 @@ Answer with the JSON object described by the response format.`;
   /** (1.70.0 (b) review) A combo's player leg whose own card is priced by the newest reading's projection of him (liveSrc's pn): the combo
    *  keeps its own reading's price for it, and says so — the two numbers never disagree unsaid. Never a demon leg (no card of its own). */
   function pnLegOwn(rec, ref) {
-    try { const z = sgpRow(rec, ref); if (!z || !z[1] || !z[0] || z[0].demon) return false; return !!liveSrc(z[0], true, rec).pn; } catch { return false; }
-  }
+    try { const z = sgpRow(rec, ref); if (!z || !z[1] || !z[0] || z[0].demon) return null; const s = liveSrc(z[0], true, rec); return s.pn ? (s.own.nb ? s.own.rec : rec) : null; } catch { return null; }
+  } // (the re-review: → the reading that prices the leg — its own, or a middle reading's row of the same bet, as liveOf's noPn takes it — else null)
+  /** pnLegOwn's reading in words: "its own reading", or "the Live reading" for a middle reading's row. */
+  const pnLegTxt = (lo, rec) => (!lo || lo === rec || +lo.at === +rec?.at ? 'its own reading' : `the ${pnName(lo)} reading`);
   /** The newest reading's name on its tab — "Halftime", "2nd half", "Live", "Pre-game". */
   function pnName(r) {
     const P = cur.preds || {}, sl = Object.keys(P).find(k => P[k] && +P[k].at === +r?.at), H = /^(soccer|nba|wnba|ncaam|ncaaw|nfl|ncaaf)$/.test(r?.sport || cur.sport || '');
@@ -26819,8 +26821,8 @@ Answer with the JSON object described by the response format.`;
       const at = alt ? String(t.alt_line) : `${t.pick} ${t.line}`, L = lineIn(at), over = alt ? !/\bunder\b|^u\s?\d/i.test(at) : t.pick !== 'under', why = (RISK_WHY[fam] || [])[over ? 0 : 1];
       if (!Number.isFinite(L)) return '';
       const rg = lo != null && hi != null ? ` (range ${lo}–${hi})` : '';
-      return over ? `PLAYER PROJECTION: he finishes ${L} or under — the reading has him at ${proj ?? '?'}${rg}${lo != null && lo < L ? `; its low end, ${lo}, is under the line` : ''}${why ? `; ${why}` : ''}`
-        : `PLAYER PROJECTION: he goes past ${L} — the reading has him at ${proj ?? '?'}${rg}${hi != null && hi > L ? `; its high end, ${hi}, is past the line` : ''}${why ? `; ${why}` : ''}`;
+      return herWords(over ? `PLAYER PROJECTION: he finishes ${L} or under — the reading has him at ${proj ?? '?'}${rg}${lo != null && lo < L ? `; its low end, ${lo}, is under the line` : ''}${why ? `; ${why}` : ''}`
+        : `PLAYER PROJECTION: he goes past ${L} — the reading has him at ${proj ?? '?'}${rg}${hi != null && hi > L ? `; its high end, ${hi}, is past the line` : ''}${why ? `; ${why}` : ''}`, sport); // (1.70.0: in hers on a women's game — the panel's fixed words only)
     }
     const pk = String((alt ? t.alt_pick : t?.pick) || ''), L = lineIn(pk), dir = /\bover\b|^o\s?\d/i.test(pk) || rungLine(pk) != null ? 'over' : /\bunder\b|^u\s?\d/i.test(pk) ? 'under' : 'side';
     const what = countsOf(t) || (isTeamStatMarket(t?.market || '') ? 'count' : 'score'), name = what === 'score' ? 'SCORING PROJECTION' : 'TEAM NUMBERS';
@@ -35159,7 +35161,7 @@ Answer with the JSON object described by the response format.`;
     let ls = null; if (now && dm.of) { try { ls = sgpLegNow(rec, dm.of, lbAt()); } catch { ls = null; } }
     if (ls && ls.done === 'won') return ' has come in';
     if (ls && ls.done === 'lost') return ' has lost';
-    if (ls && !ls.done && Number.isFinite(+ls.p)) return ` is ${sgpPctNow(ls.p * 100)} now${dm.of && pnLegOwn(rec, dm.of) ? ' by its own reading' : ''}${c != null ? ` (read at ${c}%)` : ''}`; // (1.70.0 (b) review: its card priced by the newest reading's projection of him — said)
+    if (ls && !ls.done && Number.isFinite(+ls.p)) return ` is ${sgpPctNow(ls.p * 100)} now${(lo => (lo ? ` by ${pnLegTxt(lo, rec)}` : ''))(dm.of && pnLegOwn(rec, dm.of))}${c != null ? ` (read at ${c}%)` : ''}`; // (1.70.0 (b) review: its card priced by the newest reading's projection of him — said)
     return c != null ? ` was ${c}% as read` : '';
   };
   function sgpCardHtml(x, rec, o = {}) {
@@ -35178,7 +35180,7 @@ Answer with the JSON object described by the response format.`;
     const head = `<div class="h">${o.demon ? `<span class="fire">${esc(o.head || 'Demon combo')}</span>` : esc(o.head || 'Combo')}${wasTxt}${x.mom ? `<span>· built at ${esc(x.mom)}</span>` : ''}${liveC ? togNow : x.c != null ? `<span>· together <b class="${confClass(x.c)}">${Math.round(x.c)}%</b>${o.demon && oneIn(x.c) ? ` — ${oneIn(x.c)}` : ''}</span><span class="dim">· alone, multiplied: ${Math.round(x.ind)}% — ${sgpLiftTxt(+x.lift)}</span>` : ''}${trk && !done && !trk.over && n ? `<span>· Live: ${trk.won} of ${n} in, ${n - trk.won} to go</span>` : ''}</div>`;
     // (1.48) a leg's chance: now while the game is on and the leg open — as its own reading prices it (sgpLegNow) —, else as read; 1.70.0 (b)
     //  review: a player's leg whose card is priced by the newest reading's projection of him says it is by its own reading (pnLegOwn)
-    const lc = (i, c) => { const l = now && now.legs[i], ow = l && !l.done && l.p != null && pnLegOwn(rec, refs[i]); return l && !l.done && l.p != null ? `<span class="conf ${confClass(l.p * 100)}" data-sgl="${li}|${i}" title="Its chance now${ow ? ' by this reading\'s own numbers (its card is priced by the newest reading\'s projection of the player)' : ''} — read at ${c}%">${sgpPctNow(l.p * 100)}</span>${ow ? ' <span class="dim small pnleg">(by its own reading)</span>' : ''}` : `<span class="conf ${confClass(c)}">${gradeHtml(c)}</span>`; };
+    const lc = (i, c) => { const l = now && now.legs[i], ow = l && !l.done && l.p != null && pnLegOwn(rec, refs[i]); return l && !l.done && l.p != null ? `<span class="conf ${confClass(l.p * 100)}" data-sgl="${li}|${i}" title="Its chance now${ow ? ` by ${pnLegTxt(ow, rec)}'s numbers (its card is priced by the newest reading's projection of the player)` : ''} — read at ${c}%">${sgpPctNow(l.p * 100)}</span>${ow ? ` <span class="dim small pnleg">(by ${pnLegTxt(ow, rec)})</span>` : ''}` : `<span class="conf ${confClass(c)}">${gradeHtml(c)}</span>`; };
     const legRow = (ref, i) => {
       const r0 = sgpRow(rec, ref); if (!r0) return '';
       const [row, isProp] = r0, c = cOf(ref), d = doneOf(i), st = trk?.legs[i]?.st;
