@@ -29,11 +29,13 @@ const sv = o => Object.entries(o).map(([label, value]) => ({ label, value }));
 
 // ── the measured shape, written out here on its own (the script's comment and FOULG's table): E = A(lead) × rp × w ──
 const KN = [0, 1, 2, 4, 7, 9.5, 12, 14, 16, 18];
-const TAB = { nba: { A: [2.42, 2.62, 2.98, 3.29, 3.01, 2.21, 1.33, 0.66, 0.23], sh: [0.5, 0.47, 0.52, 0.6, 0.55, 0.27, 0, 0, 0], vT: [0, 0.35, 1.66, 3.04, 4.68, 6.57, 8.79, 11.12, 13.46], vM: [4.18, 3.45, 2.78, 2.26, 1.98, 1.97, 2.13, 2.35, 2.57], vL: [1.02, 0.82, 0.61, 0.34, 0, 0, 0, 0, 0], vR: [0, 0, 0.24, 0.81, 1.55, 2.47, 3.54, 4.68, 5.82], c30: { tot: 0.75, mar: 0.55, lead: 0.88, trail: 0.99 } },
-  ncaam: { A: [1.5, 2.1, 2.7, 3.9, 4.91, 4.8, 3.6, 2.4, 1.2] } };
+const TAB = { nba: { A: [2.56, 2.7, 2.99, 3.28, 3.08, 2.46, 1.78, 1.15, 0.55], rl: 30, q: [3, 6, 16], sh: [0.5, 0.5, 0.52, 0.6, 0.55, 0.27, 0, 0, 0], vT: [0, 0.35, 1.66, 3.04, 4.68, 6.57, 8.79, 11.12, 13.46], vM: [4.18, 3.45, 2.78, 2.26, 1.98, 1.97, 2.13, 2.35, 2.57], vL: [1.02, 0.82, 0.61, 0.34, 0, 0, 0, 0, 0], vR: [0, 0, 0.24, 0.81, 1.55, 2.47, 3.54, 4.68, 5.82], c30: { tot: 0.75, mar: 0.55, lead: 0.88, trail: 0.99 } },
+  ncaam: { A: [1.53, 2.13, 2.73, 3.93, 4.93, 4.81, 3.6, 2.4, 1.2], rl: 30, q: [1.15, 2, 16] } };
 const at9 = (arr, M, end = 0) => { if (!(M > 0)) return arr[0]; for (let i = 1; i < KN.length; i++) if (M <= KN[i]) { const y1 = i === KN.length - 1 ? end : arr[i]; return arr[i - 1] + ((y1 - arr[i - 1]) * (M - KN[i - 1])) / (KN[i] - KN[i - 1]); } return end; };
-const R9 = M => Math.max(20, M * (M <= 6 ? 4 : M >= 16 ? 10 : 4 + (6 * (M - 6)) / 10));
-const E9 = (sp, M, s) => { const z = s / R9(M), w = s <= 120 ? 1 : (240 - s) / 120; return at9(TAB[sp].A, M) * w * (z / Math.cbrt(1 + z * z * z)); };
+// (the re-review: level has its own ramp — rl seconds, easing to the shared 20 by a lead of 2 —, and a big lead's last seconds fade as z^q)
+const R9 = (M, sp = 'nba') => Math.max(TAB[sp].rl + (20 - TAB[sp].rl) * Math.min(1, M / 2), M * (M <= 6 ? 4 : M >= 16 ? 10 : 4 + (6 * (M - 6)) / 10));
+const Q9 = (M, sp = 'nba') => { const [q, a, b] = TAB[sp].q; return 1 + (q - 1) * Math.max(0, Math.min(1, (M - a) / (b - a))); };
+const E9 = (sp, M, s) => { const z = Math.pow(s / R9(M, sp), Q9(M, sp)), w = s <= 120 ? 1 : (240 - s) / 120; return at9(TAB[sp].A, M) * w * (z / Math.cbrt(1 + z * z * z)); };
 const C9 = (k, s) => { const c = TAB.nba.c30[k]; return s >= 60 ? 1 : s <= 30 ? c : c + ((1 - c) * (s - 30)) / 30; };
 
 // ── the made-up games: AWY @ HOM (NBA), VIS @ HST (men's college) ──
@@ -101,10 +103,10 @@ const E6 = E9('nba', 6, 48), sh6 = at9(TAB.nba.sh, 6);
   T('…every lead under 18 takes it — level, 1, 2, 11, 17 (the first build: 3–10 only, the cliff at its edges) —; 18 and up none', () => {
     const on = [0, 1, 2, 11, 17].map(M => fgOf(sp(0, 48, 106 - M, 106))), off = [18, 25].map(M => sp(0, 48, 106 - M, 106));
     return [on.every(Boolean) && on[0].side === '' && off.every(none), on.map(x => x && [x.side, +x.E.toFixed(2)])]; });
-  T('(guard) …outside the window (4:30 left) and in an earlier period (the 3rd\'s last minute) — none, and the lines priced as without it', () => {
-    const b = sp(4, 30, 100, 106), t = S.trackPick(TOT, false, rec, S.cur.game, S.cur.liveBox), t0 = S.trackPick(TOT, false, rec, S.cur.game, S.cur.liveBox, { noEn: true });
+  T('(guard) …outside the points\' window (4:30 left) no points and the total priced as without it — only the margin\'s spread comes in there, from 10:00 (the re-review) —; in an earlier period (the 3rd\'s last minute) none', () => {
+    const b = sp(4, 30, 100, 106), t = S.trackPick(TOT, false, rec, S.cur.game, S.cur.liveBox), t0 = S.trackPick(TOT, false, rec, S.cur.game, S.cur.liveBox, { noEn: true }), x = fgOf(b);
     const g3 = game(3, 0, 48, 76, 82); setGame(g3); fresh(); const b3 = S.liveBase(rec, S.cur.game, {});
-    return [none(b) && t && t0 && t.p === t0.p && none(b3), { p: t && t.p, p0: t0 && t0.p }]; });
+    return [!!b && (!x || x.E === 0) && (!b.vx || b.vx.tot === 0) && t && t0 && t.p === t0.p && none(b3), { p: t && t.p, p0: t0 && t0.p, fg: x }]; });
   const gl = game(4, 0, 48, 100, 106); setGame(gl); fresh();
   const rL = rec0({ kind: 'live', frac: 48 / 2880, fracRaw: 48 / 2880, live: { away: 100, home: 106, pnum: 4, period: 4 }, pred: { ...rec.pred, projected_points: { away: 103, home: 110 } } });
   T('(guard) …a reading made late at this very score keeps its own rest', () => [none(S.liveBase(rL, S.cur.game, {})), 'same score']);
@@ -290,18 +292,18 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
   const g = game(4, 0, 48, 100, 106); setGame(g); fresh();
   const L = S.ladTot(rec), h = (L && L.html) || '', row = (h.match(/<div class="lw lfg"[\s\S]*?<\/div>/) || [''])[0];
   T('(guard) §11 the Total tile in play: "Foul game: about +3.0 more points than the clock alone gives — HOM up 6 with 0:48 left (measured on 127 NBA games with a 6–8 point lead late)"', () =>
-    [/Foul game: about \+3\.0 more points than the clock alone gives — HOM up 6 with 0:48 left \(measured on 127 NBA games with a 6–8 point lead late\)/.test(txt(row)) && near(E6, 2.984, 0.001), txt(row) || txt(h).slice(-300)]);
+    [/Foul game: about \+3\.0 more points than the clock alone gives — HOM up 6 with 0:48 left \(measured on 127 NBA games with a 6–8 point lead late\)/.test(txt(row)) && near(E6, 3.026, 0.001), txt(row) || txt(h).slice(-300)]);
   T('(guard) …Real\'s own score and clock — not .nolog — its clock running with the LIVE line\'s (.gclk), the source in its title', () => [row && !/nolog/.test(row) && /<span class="gclk">0:48<\/span>/.test(row) && /ESPN's public play-by-play/.test(row) && /313 NBA games/.test(row), row.slice(0, 160)]);
   T('…its words: the range only ever shrinks (bandHold) — never "a little wider"; measured offline and kept as fixed figures, nothing asked of ESPN or anyone while you watch', () => {
     const tip = (/title="([^"]*)"/.exec(row) || [])[1] || '';
     return [/only ever shrinks/.test(tip) && !/a little wider/.test(tip) && /Measured offline/.test(tip) && /nothing is asked of ESPN or anyone while you watch/.test(tip), tip]; });
   { const gv = game(4, 0, 20, 104, 104); setGame(gv); fresh(); const z = txt(F('foulGHtml')(rec, S.cur.game, 'nba'));
-    T('…level: "about +1.9 … — level with 0:20 left (measured on 31 NBA games level late)", a side each in its title', () => [/Foul game: about \+1\.9 more points than the clock alone gives — level with 0:20 left \(measured on 31 NBA games level late\)/.test(z) && near(E9('nba', 0, 20), 1.921, 0.001), z]); }
+    T('…level: "about +1.6 … — level with 0:20 left (measured on 31 NBA games level late)", a side each in its title — level\'s own ramp (the re-review: 1.9 on the shared one)', () => [/Foul game: about \+1\.6 more points than the clock alone gives — level with 0:20 left \(measured on 31 NBA games level late\)/.test(z) && near(E9('nba', 0, 20), 1.565, 0.001), z]); }
   const gc = { ...game(2, 0, 48, 70, 76), id: GID + 3, sport: 'ncaam', awayTeam: { id: A, key: 'VIS', name: 'Visitors' }, homeTeam: { id: H, key: 'HST', name: 'Hosts' } };
   const rc = rec0({ sport: 'ncaam', label: 'VIS @ HST', names: { a: ['VIS', 'Visitors'], h: ['HST', 'Hosts'] }, pred: { ...rec.pred, winner: { team: 'HST', win_probability: 55, projected_score: 'VIS 70 - HST 74' }, projected_points: { away: 70, home: 74 } } });
   S.cur.preds = { pre: rc, live: null, half: null, live2: null }; S.cur.data = rc; setGame(gc, S, 'ncaam');
   const hc = txt(F('foulGHtml')(rc, S.cur.game, 'ncaam'));
-  T('…men\'s college by its own figures: "about +4.4 … HST up 6 … (measured on 178 men\'s college games with a 6–8 point lead late)"', () => [/Foul game: about \+4\.4 more points than the clock alone gives — HST up 6 with 0:48 left \(measured on 178 men's college games with a 6–8 point lead late\)/.test(hc) && near(E9('ncaam', 6, 48), 4.397, 0.001), hc]);
+  T('…men\'s college by its own figures: "about +4.4 … HST up 6 … (measured on 178 men\'s college games with a 6–8 point lead late)"', () => [/Foul game: about \+4\.4 more points than the clock alone gives — HST up 6 with 0:48 left \(measured on 178 men's college games with a 6–8 point lead late\)/.test(hc) && near(E9('ncaam', 6, 48), 4.433, 0.001), hc]);
   S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec;
   const row2 = (mm, ss, a, hh, per = 4) => { setGame(game(per, mm, ss, a, hh)); fresh(); const z = S.ladTot(rec); return z ? z.html : ''; };
   T('(guard) …no row outside the window: 4:30 left, up 18, the 3rd quarter', () => [![row2(4, 30, 100, 106), row2(0, 48, 88, 106), row2(0, 48, 76, 82, 3)].some(z => /Foul game:/.test(z)), 'none']);
@@ -312,6 +314,46 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
   T('…(source) the block says where its figures come from: measured offline, once, on ESPN\'s public play-by-play, kept as constants — the script never reads them or asks anyone; and it reads, stores and sends nothing', () => {
     const i = SRC.indexOf('/* 1.70.0 (a) — the foul game'), j = SRC.indexOf("/** The Spread tile's foul trouble"), blk = i >= 0 && j > i ? SRC.slice(i, j) : '';
     return [blk.length > 2000 && /Measured offline, once/.test(blk) && /written down as constants: the script never reads ESPN's play-by-play, nor asks anyone for them, at any time/.test(blk) && !/realGet|GM_setValue|GM_xmlhttpRequest|askClaude|edgeSend|\bnote\(|noteOnce\(|\bgs\(|fetch\(/.test(blk), blk.length]; });
+}
+
+// ── §12 the re-review of 9e21c22: A — the leader's chance never falls as the clock runs (the margin's spread comes in from 10:00, so it never
+//    grows as the clock runs); C — level's own ramp; E — a big lead's last seconds (the measured figures: ESPN's public play-by-play, offline) ──
+{
+  const AVG = { nba: 113, wnba: 83, ncaam: 72, ncaaw: 68 }, rL = {}, ML = { market: 'Moneyline', pick: 'HOM', team: 'HOM', counts: 'score' }, MLA = { ...ML, pick: 'AWY', team: 'AWY' };
+  const recOf = (sp, lean) => (rL[`${sp}|${lean}`] ||= rec0({ sport: sp, pred: { ...rec.pred, projected_points: { away: AVG[sp] - lean / 2, home: AVG[sp] + lean / 2 } } }));
+  const pickAt = (sp, s, a, h, t, lean) => { const r = recOf(sp, lean), g = { ...game(LG[sp][0], Math.floor(s / 60), s % 60, a, h), sport: sp }; setGame(g, S, sp); S.cur.preds = { pre: r, live: null, half: null, live2: null }; S.cur.data = r; fresh(); return S.trackPick(t, false, r, g, []); };
+  const clocks = []; for (let s = 600; s > 300; s -= 5) clocks.push(s); for (let s = 300; s >= 1; s--) clocks.push(s);
+  T('§12 (A) the margin\'s whole spread never grows as the clock runs — 10:00 to 0:01 at every second, leads from level to 17, every league (9e21c22: it grew from 4:00 to 2:00 as the foul game\'s variance came in faster than the clock\'s own went out)', () => {
+    const bad = [];
+    for (const sp of Object.keys(LG)) { const B = LG[sp][2];
+      for (const M of [0, 1, 2, 3, 4, 6, 8, 10, 12, 14, 17]) { let prev = Infinity, k = 0; for (let s = 600; s >= 1; s--) { const z = pickAt(sp, s, B, B + M, SPR, 2), v = z && z.nums && z.nums.spread ? z.nums.spread.s : NaN;
+        if (!Number.isFinite(v) && M === 0 && s < 30) break; // (level in the last seconds: the tracker leaves the margin to overtime)
+        if (!(v <= prev + 1e-9)) { bad.push([sp, M, s, +prev.toFixed(4), +v.toFixed(4)]); break; } prev = v; k++; } if (k < 570) bad.push([sp, M, 'only', k]); } }
+    return [!bad.length, bad.slice(0, 6)]; });
+  T('…the leader\'s chance never falls as the clock runs with no score — 10:00 to 5:00 every 5 s, then every second to 0:01; every lead from 1 to 19, either side ahead; every league; readings HOM +2, even and the side behind +6 (9e21c22: the NBA up 1 went 63.2% → 59.5% from 4:00 to 2:00; 240 one-second falls in the reviewer\'s probe)', () => {
+    const bad = []; let n = 0;
+    for (const sp of Object.keys(LG)) { const B = LG[sp][2];
+      for (const [lean, hl] of [[2, 1], [2, 0], [0, 1], [-6, 1], [6, 0]]) for (const M of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 17, 19]) { let prev = -1;
+        for (const s of clocks) { const p = hl ? pickAt(sp, s, B, B + M, ML, lean).p : pickAt(sp, s, B + M, B, MLA, lean).p; n++;
+          if (!(p >= prev - 1e-9)) { bad.push([sp, `lean ${lean}`, hl ? 'HOM' : 'AWY', M, s, +(100 * prev).toFixed(3), +(100 * p).toFixed(3)]); break; } prev = p; } } }
+    return [!bad.length, { prices: n, falls: bad.slice(0, 6) }]; });
+  T('…the NBA, HOM up 1 with no score from 4:00 to 2:00 (reading HOM +2): the chance holds and rises — never down (9e21c22: 63.2 → 61.2 → 59.5)', () => {
+    const at = s => pickAt('nba', s, 100, 101, ML, 2).p, p = [240, 180, 120, 60, 30].map(at);
+    return [p.every((v, i) => !i || v >= p[i - 1] - 1e-9) && p[2] >= p[0], p.map(v => +(100 * v).toFixed(1))]; });
+  const fx = (sp, M, s) => { const x = F('foulGOf')(sp, M, s); return x ? x.E : 0; };
+  const avgE = (sp, Ms, ss) => { let t = 0, k = 0; for (const M of Ms) for (const s of ss) { t += fx(sp, M, s); k++; } return t / k; };
+  const LVL = { nba: [2.52, 0.71], wnba: [1.42, 0.57], ncaam: [0.32, 0.29], ncaaw: [1.1, 0.59] }; // (level at 0:10–0:35 to regulation's end: 17, 15, 33 and 25 games)
+  T('§12 (C) level has its own ramp: its extra at 0:10–0:35 is inside 2 standard errors of the measured in the NBA, the WNBA and women\'s college, and inside 2.5 in men\'s college (held there: a longer ramp moves E more than 0.75 a point of lead — the check that a point never lowers the total on track) — 9e21c22: the WNBA 2.7 against 1.4 ± 0.6, men\'s college 1.2 against 0.3 ± 0.3', () => {
+    const r = Object.fromEntries(Object.keys(LVL).map(sp => { const e = avgE(sp, [0], [10, 15, 20, 25, 30, 35]), [m, se] = LVL[sp]; return [sp, [+e.toFixed(2), +((e - m) / se).toFixed(2)]]; }));
+    return [['nba', 'wnba', 'ncaaw'].every(sp => Math.abs(r[sp][1]) <= 2) && Math.abs(r.ncaam[1]) <= 2.5, r]; });
+  T('(guard) …and a lead of 1 always carries more than level, at every clock under 4:00 and every league (E(1) − E(0) > 0: the leader\'s chance by the lead keeps its order)', () => {
+    let worst = Infinity, wat = null; for (const sp of Object.keys(LG)) for (let s = 1; s < 240; s++) { const d = fx(sp, 1, s) - fx(sp, 0, s); if (d < worst) { worst = d; wat = [sp, s]; } }
+    return [worst > 0, { worst, wat }]; });
+  const BIG = { nba: [-0.2, 0.3], ncaam: [0.7, 0.2] }; // (leads 9–12 at 0:15–0:20 to regulation's end)
+  T('§12 (E) a big lead\'s last seconds: leads of 9–12 at 0:15–0:20 carry an extra inside 2 standard errors of the measured — the NBA −0.2 ± 0.3, men\'s college 0.7 ± 0.2 (9e21c22: 0.5 and 1.1)', () => {
+    const r = Object.fromEntries(Object.keys(BIG).map(sp => { const e = avgE(sp, [9, 10, 11, 12], [15, 16, 17, 18, 19, 20]), [m, se] = BIG[sp]; return [sp, [+e.toFixed(2), +((e - m) / se).toFixed(2)]]; }));
+    return [Object.values(r).every(([, z]) => Math.abs(z) <= 2), r]; });
+  S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec;
 }
 
 done();
