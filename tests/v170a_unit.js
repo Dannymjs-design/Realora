@@ -2,21 +2,27 @@
 // minute of basketball?": "Yes"). Shapes are Real's (as 1.68.0 (a)'s tests have them); the teams and numbers are made up:
 //   §1 in the window (the last 4:00, whole from 2:00, any lead under 18): liveBase adds the measured extra to each side's rest — the total,
 //      the team totals and the spread priced with it, and their spread wider by its measured variance;
-//   §2 every guard: noNote, nhlQuiet, noEn, noCs, a made-up game, another game than the one on screen (and one the games you left lend),
-//      the clock off the panel's moment, settled, overtime next, a lead of 18+, an earlier period, a reading made late at this score;
+//   §2 every guard: noNote, nhlQuiet, noEn, noCs, a made-up game, settled, overtime next, a lead of 18+, an earlier period, a reading made
+//      late at this score — and (the review of ffad282) another game than the one on screen, one the games you left lend, one off the
+//      panel's clock: each at its own score and clock, the same table;
 //   §3 no double count with bp's foul part (1.68.0 (a)): with the foul game on, the bonus adds nothing more;
 //   §4 smooth in the clock and in the lead;
 //   §5 (the review of the first build) a point scored never runs against the score: the leader's chance by the lead, the total on track,
 //      an Over line on one free throw — and the lead-2 overconfidence of the first build;
 //   §6 the ★ stop point and §10 the path chart's back-fill carry the term (spGameAt's spAt);
-//   §7 the games you left: bp, the chat's lift, a player's chat cut and the kneel cut — never a game bglLend lends (csNow's cur.watch);
+//   §7 the games you left: bp, the chat's lift, a player's chat cut and the kneel cut — never a game bglLend lends (csNow's cur.watch); the
+//      foul game's table and the shape do (the review of ffad282), at the lent game's own read;
 //   §8 the tickers hold the foul game's held part (nums.kp) and slide only the rest; §9 the combos' score layer takes its variance;
 //   §11 the Total tile's row in play, its words (the range only ever shrinks; measured offline, kept as constants);
 //   §12 the re-review of 9e21c22 (the leader's chance never falls as the clock runs; level's own ramp; a big lead's last seconds);
 //   §13 the re-review of de1c891 (B): the WNBA's and college's rest spread over the clock by the late game's measured scoring shape (the
-//      NBA's left out), the foul game still to come from 2:00 to 8:00, the margin the clock's own, every guard, smooth, the parts adding up.
+//      NBA's left out), the foul game still to come from 2:00 to 8:00, the margin the clock's own, every guard, smooth, the parts adding up;
+//   §14 the review of ffad282 (B): a time window's share of the rest by the shape, a game priced in the background (the games list, the
+//      games you left) as on screen — at its own read, continuous at 2:00, never bp —, the live-chance check keeping the shape, an in-game
+//      reading's straight line inside 2:00, a level game smooth into 2:00.
 //   node tests/v170a_unit.js            (RP_FILE=<another copy of the script> runs it against that copy — every check not marked
-//   "(guard)" fails on 5e484a7, the first build of 1.70.0 (a) — §13's on de1c891, before B —; a name the copy lacks makes its checks fail,
+//   "(guard)" fails on 5e484a7, the first build of 1.70.0 (a) — §13's on de1c891, before B, §14's and the ones naming the review of
+//   ffad282 on ffad282 —; a name the copy lacks makes its checks fail,
 //   never the file stop)
 'use strict';
 process.env.TZ = 'UTC';
@@ -53,7 +59,7 @@ const rec0 = (x = {}) => ({ at: Date.now() - 3 * 3600e3, ver: 'test', kind: 'pre
     period_points: [], team_stats: [], market_reads: [], key_factors: ['k'], risks: ['r'] }, ...x });
 const NAMES = ['cur', 'view', 'settings', 'liveBase', 'trackPick', 'nhlQuiet', 'lgsSee', 'bpSee', 'bpMem', 'bpCut', 'predHtml', 'tagBets', 'ladTot', 'otcOf', 'learnedSd', 'bglLend',
   'foulGOf', 'foulGCut', 'foulGHtml', 'FOULG', 'MDL_V', 'tickAt', 'spGameAt', 'spGen', 'genWhole', 'sgpPrep', 'sgpScoreLayer', 'ppFillPrice',
-  'hoopsG', 'foulGF', 'HOOPS_G', 'HOOPS_GK', 'projLive'];
+  'hoopsG', 'foulGF', 'HOOPS_G', 'HOOPS_GK', 'projLive', 'winHtml', 'winRest', 'hoopsWin'];
 const SET = { settings: { minConf: 60, totalsHigh: true, learn: true, open: true } };
 const S = load(NAMES, SET);
 const F = (n, X = S) => (typeof X[n] === 'function' ? X[n] : () => null);
@@ -98,11 +104,15 @@ const E6 = E9('nba', 6, 48), sh6 = at9(TAB.nba.sh, 6);
   T('(guard) §2 never at a reading\'s own moment: noNote, nhlQuiet', () => [on1 && none(S.liveBase(rec, S.cur.game, { noNote: true })) && none(S.nhlQuiet(() => S.liveBase(rec, S.cur.game, {}))), 'noNote / nhlQuiet']);
   T('(guard) …never in the drift trigger\'s price (noEn) or the live-chance check\'s (noCs)', () => [on1 && none(S.liveBase(rec, S.cur.game, { noEn: true })) && none(S.liveBase(rec, S.cur.game, { noCs: true })), 'noEn / noCs']);
   T('(guard) …never a made-up game (Wait for the drop\'s, a kick-off stand-in)', () => [on1 && none(S.liveBase(rec, { ...g, madeUp: true }, {})) && none(S.liveBase(rec, { ...g, kickoff: true }, {})), 'madeUp / kickoff']);
-  T('(guard) …never another game than the one on screen', () => [on1 && none(S.liveBase(rec, { ...g, id: GID + 7 }, {})), 'another id']);
-  T('(guard) …never a game the games you left lend (bglLend swaps cur.game, never cur.watch)', () => {
-    const g2 = { ...g, id: GID + 9 }, b = S.bglLend(`nba:${GID + 9}`, g2, null, S.cur.preds, rec, () => S.liveBase(rec, S.cur.game, {}));
-    return [on1 && none(b) && typeof S.foulGCut === 'function', { lent: b && b.cs }]; });
-  T('(guard) …the panel\'s own moment of it: a game 8 s off the clock on screen (a box\'s) takes none', () => [on1 && none(S.liveBase(rec, { ...g, timeRemainingSeconds: 40 }, {})), '0:40 against 0:48']);
+  const x1 = fgOf(b1), Ex = (M, s) => { const x = F('foulGOf')('nba', M, s); return x ? x.E : NaN; };
+  T('§2 another game than the one on screen (the review of ffad282: the games list prices its games so) takes the same table at its own score and clock', () => {
+    const g2 = { ...g, id: GID + 7 }, b = S.liveBase(rec, g2, {}), b0 = S.liveBase(rec, g2, { noEn: true });
+    return [!!x1 && !!fgOf(b) && near(fgOf(b).E, x1.E, 1e-9) && near(fgOf(b).ea, x1.ea, 1e-9) && near(sum(b) - sum(b0), x1.E, 1e-6), { b: fgOf(b), on: x1 }]; });
+  T('§2 …a game the games you left lend (bglLend swaps cur.game, never cur.watch): the table at the lent game\'s own read — the same as on screen —, the tickers\' hold (fgk) the screen\'s alone', () => {
+    const g2 = { ...g, id: GID + 9 }, b = S.bglLend(`nba:${GID + 9}`, g2, null, S.cur.preds, rec, () => S.liveBase(rec, S.cur.game, {})), b0 = S.bglLend(`nba:${GID + 9}`, g2, null, S.cur.preds, rec, () => S.liveBase(rec, S.cur.game, { noEn: true }));
+    return [!!x1 && !!fgOf(b) && near(fgOf(b).E, x1.E, 1e-9) && near(sum(b) - sum(b0), x1.E, 1e-6) && !b.fgk && !!b1.fgk, { lent: b && b.cs, fgk: [b && b.fgk, b1 && b1.fgk] }]; });
+  T('§2 …a game 8 s off the clock on screen (a box\'s moment): priced at its own clock — the table at 0:40, never slid to the clock on screen', () => {
+    const b = S.liveBase(rec, { ...g, timeRemainingSeconds: 40 }, {}); return [!!fgOf(b) && near(fgOf(b).E, Ex(6, 40), 1e-9) && !near(Ex(6, 40), Ex(6, 48), 1e-3), { E: fgOf(b) && fgOf(b).E, at40: Ex(6, 40), at48: Ex(6, 48) }]; });
   const sp = (mm, ss, a, h, x = {}) => { const gg = game(4, mm, ss, a, h, x); setGame(gg); fresh(); return S.liveBase(rec, S.cur.game, {}); };
   T('(guard) …settled (the final) and overtime next (level at the end of regulation) take none', () => [none(sp(0, 0, 100, 106, { status: 'closed', isClosed: true, periodName: 'Final' })) !== false && none(sp(0, 0, 106, 106, { periodName: 'End 4th' })) !== false, 'final / End 4th']);
   T('…every lead under 18 takes it — level, 1, 2, 11, 17 (the first build: 3–10 only, the cliff at its edges) —; 18 and up none', () => {
@@ -211,7 +221,7 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
   setGame(X); S.cur.preds = preds; S.cur.data = rec; fresh(); F('bpSee')(X);
   const onX = S.liveBase(rec, S.cur.game, {});
   setGame(Y); const lent = S.bglLend('nba:111', X, null, preds, rec, () => S.liveBase(rec, X, {})), bpL = S.bglLend('nba:111', X, null, preds, rec, () => S.bpCut(X, 'nba'));
-  T('§7 a game you left (bglLend lends it while another is on screen): no possession cut (bp) — on screen it had one', () => [onX && onX.cs && onX.cs.bp && lent && !(lent.cs && (lent.cs.bp || lent.cs.fg)) && !bpL, { on: onX && onX.cs && !!onX.cs.bp, lent: lent && lent.cs, bpL }]);
+  T('§7 a game you left (bglLend lends it while another is on screen): no possession cut (bp) — on screen it had one —; the foul game\'s table at its own read (the review of ffad282: the same as on screen)', () => [onX && onX.cs && onX.cs.bp && lent && !(lent.cs && lent.cs.bp) && !bpL && !!fgOf(lent) && !!fgOf(onX) && near(fgOf(lent).E, fgOf(onX).E, 1e-9), { on: onX && onX.cs && !!onX.cs.bp, lent: lent && lent.cs, bpL }]);
   // the chat: BOS at the line, Tatum to the locker room (1.66.0 (d)'s words), on game 501 — then 501 lent while 222 is on screen
   const C = load(['cur', 'view', 'settings', 'liveBase', 'trackPick', 'bglLend', '~chatMerge', '~csFeed', '~csLift', '~csPlayer', '~csMem'], SET);
   const TB = [{ id: 11, key: 'LAL', name: 'Lakers' }, { id: 22, key: 'BOS', name: 'Celtics' }], NOW = Date.now();
@@ -379,8 +389,8 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
     return { b: S.liveBase(r, g, o), b0: S.liveBase(r, g, { ...o, noEn: true }), r, g }; };
   const mar = b => (b ? b.rh - b.ra : NaN);
   { const { b, b0 } = at('wnba', 3, 180, 55, 57), f = 780 / REG;
-    T('…the WNBA\'s 3rd quarter, 3:00 left (13:00 of regulation — past where the foul game to come comes in): the reading\'s rest × G(13:00) / its clock share (1.018), the margin as the clock has it', () =>
-      [b && b0 && near(sum(b) / sum(b0), G('wnba', 780) / f, 1e-6) && near(G('wnba', 780) / f, 1.018, 1e-9) && near(mar(b), mar(b0), 1e-9) && b.hs === true && !fgOf(b) && b.cs && b.cs.hs === 1 && b.cs.ch === true, { b: b && [b.ra, b.rh, b.cs], b0: b0 && [b0.ra, b0.rh] }]); }
+    T('…the WNBA\'s 3rd quarter, 3:00 left (13:00 of regulation — past where the foul game to come comes in): the reading\'s rest × G(13:00) / its clock share (1.018), the margin as the clock has it; marked for the drift trigger (cs.hs), never for the live-chance check (no ch — the review of ffad282)', () =>
+      [b && b0 && near(sum(b) / sum(b0), G('wnba', 780) / f, 1e-6) && near(G('wnba', 780) / f, 1.018, 1e-9) && near(mar(b), mar(b0), 1e-9) && b.hs === true && !fgOf(b) && b.cs && b.cs.hs === 1 && !b.cs.ch, { b: b && [b.ra, b.rh, b.cs], b0: b0 && [b0.ra, b0.rh] }]); }
   { const { b, b0 } = at('wnba', 4, 210, 74, 77), x = F('foulGOf')('wnba', 3, 210), Rl = sum(b0), R = (Rl * G('wnba', 210)) / (210 / REG), l1 = (G('wnba', 120) - 120 / REG) / G('wnba', 210), want = R - Rl + GF('wnba', 3, 210) - R * l1;
     T(`…the WNBA, HOM up 3 with 3:30 left: the total on track +${Number.isFinite(want) ? want.toFixed(2) : '?'} over the straight line — the shaped rest, and the foul game still to come (the lead at 2:00 spread from 3 by the walk measured) less the shape's own part of the last 2:00 —; the margin commit 1's own (its points from 4:00, the leader's share)`, () =>
       [b && b0 && x && near(sum(b) - sum(b0), want, 1e-6) && want > 1.5 && want < 4 && near(mar(b) - mar(b0), x.E * (2 * x.sh - 1), 1e-6), { d: b && b0 && sum(b) - sum(b0), want, dm: b && b0 && mar(b) - mar(b0), c1: x && x.E * (2 * x.sh - 1) }]); }
@@ -395,12 +405,15 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
       [b && b0 && sum(b) - sum(b0) > 1.5 && near(mar(b), mar(b0), 1e-9) && tt && t0 && tt.nums.more - t0.nums.more > 1.5 && tt.en === true && tt.csm === true, { d: b && b0 && sum(b) - sum(b0), dm: b && b0 && mar(b) - mar(b0), en: tt && [tt.en, tt.csm] }]);
     const lin = (o, x = {}) => { const z = at('wnba', 4, 360, 74, 78, o, x); return !!z.b && !z.b.hs && !(z.b.cs && z.b.cs.hs) && near(sum(z.b), sum(z.b0), 1e-9); };
     const on13 = !!(b && b.hs) || !has('hoopsG');
-    T('(guard) …never at a reading\'s own moment (noNote, nhlQuiet), the drift trigger\'s price (noEn) or the live-chance check\'s (noCs): the straight line', () => [on13 && lin({ noNote: true }) && lin({ noCs: true }) && (() => { const r = recOf('wnba'), g = { ...game(4, 6, 0, 74, 78), sport: 'wnba' }; setGame(g, S, 'wnba'); fresh(); const z = S.nhlQuiet(() => S.liveBase(r, g, {})); return !!z && !z.hs && near(sum(z), sum(S.liveBase(r, g, { noEn: true })), 1e-9); })(), 'noNote / noCs / nhlQuiet']);
-    T('(guard) …never a made-up game, another game than the one on screen, a game the games you left lend, or one off the panel\'s clock', () => {
-      const g = { ...game(4, 6, 0, 74, 78), sport: 'wnba' }, r = recOf('wnba');
+    const shp = (o, x = {}) => { const z = at('wnba', 4, 360, 74, 78, o, x); return !!z.b && z.b.hs === true && !fgOf(z.b) && near(sum(z.b), (sum(z.b0) * G('wnba', 360)) / (360 / REG), 1e-6); };
+    T('…the live-chance check\'s price (noCs) keeps the shape and leaves out the table\'s own move — the foul game to come (the review of ffad282: its record is the chance the cards show)', () => [shp({ noCs: true }), 'noCs at 6:00']);
+    T('(guard) …never at a reading\'s own moment (noNote, nhlQuiet) or the drift trigger\'s price (noEn): the straight line', () => [on13 && lin({ noNote: true }) && (() => { const r = recOf('wnba'), g = { ...game(4, 6, 0, 74, 78), sport: 'wnba' }; setGame(g, S, 'wnba'); fresh(); const z = S.nhlQuiet(() => S.liveBase(r, g, {})); return !!z && !z.hs && near(sum(z), sum(S.liveBase(r, g, { noEn: true })), 1e-9); })(), 'noNote / noCs / nhlQuiet']);
+    T('(guard) …never a made-up game (Wait for the drop\'s, a kick-off stand-in)', () => [on13 && lin({}, { g: { madeUp: true } }) && lin({}, { g: { kickoff: true } }), 'madeUp / kickoff']);
+    T('…another game than the one on screen, a game the games you left lend, one off the panel\'s clock: each shaped at its own score and clock, the same as on screen (the review of ffad282)', () => {
+      const g = { ...game(4, 6, 0, 74, 78), sport: 'wnba' }, r = recOf('wnba'), on = sum(b);
       const lent = (() => { setGame(g, S, 'wnba'); fresh(); const g2 = { ...g, id: GID + 9 }; return S.bglLend(`wnba:${GID + 9}`, g2, null, S.cur.preds, r, () => S.liveBase(r, S.cur.game, {})); })();
-      const L4 = [lin({}, { g: { madeUp: true } }), lin({}, { g: { kickoff: true } }), lin({}, { g: { id: GID + 7 }, screen: g }), lin({}, { screen: { ...g, timeRemainingSeconds: 8 } })];
-      return [on13 && L4.every(Boolean) && !!lent && !lent.hs, { L4, lent: lent && lent.cs }]; });
+      const oth = at('wnba', 4, 360, 74, 78, {}, { g: { id: GID + 7 }, screen: g }).b, off = at('wnba', 4, 360, 74, 78, {}, { screen: { ...g, timeRemainingSeconds: 8 } }).b;
+      return [[lent, oth, off].every(z => z && z.hs === true && near(sum(z), on, 1e-9)), { on, lent: lent && sum(lent), oth: oth && sum(oth), off: off && sum(off) }]; });
     T('…and a stop point\'s checkpoint (spGameAt\'s spAt: the panel\'s own price at that score and clock) takes it', () => {
       const g = { ...game(4, 6, 0, 74, 78), sport: 'wnba' }, r = recOf('wnba'); setGame(g, S, 'wnba'); fresh(); const gx = S.spGameAt(S.cur.game, 'wnba', 34, 74, 78), cp = gx ? S.liveBase(r, gx, {}) : null, c0 = gx ? S.liveBase(r, gx, { noEn: true }) : null;
       return [!!cp && cp.hs === true && sum(cp) - sum(c0) > 1.5, { gx: gx && [gx.period, gx.timeRemainingMinutes, gx.timeRemainingSeconds, gx.spAt], cp: cp && cp.cs }]; });
@@ -428,6 +441,64 @@ const overP = (sp, s, a, h, L, o = {}) => { const z = lgPick(sp, s, a, h, { ...F
     const tt = q('Total Points', 'Over 140.5'), h1 = q('1st Half Total Points', 'Over 70.5'), h2 = q('2nd Half Total Points', 'Over 70.5');
     T('…the parts add up: men\'s college, 5:00 left in the 1st half — the 1st half\'s rest and the 2nd\'s, each by the shape (the 2nd\'s share G(20:00) / G(25:00) of the rest), are the whole game\'s', () =>
       [b && b.hs && tt && h1 && h2 && near(h1.nums.more + h2.nums.more, tt.nums.more, 1e-6) && near(h2.nums.more / tt.nums.more, G('ncaam', 1200) / G('ncaam', 1500), 1e-6), { tot: tt && tt.nums && tt.nums.more, h1: h1 && h1.nums && h1.nums.more, h2: h2 && h2.nums && h2.nums.more }]); }
+  S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec;
+}
+
+// ── §14 the review of ffad282 (B): the windows, the background, the live-chance check, an in-game reading inside 2:00, level into 2:00 ──
+{
+  const REG = 2400, G = F('hoopsG'), R14 = {}, recOf = sp => (R14[sp] ||= rec0({ sport: sp, pred: { ...rec.pred, projected_points: LG[sp][1] } }));
+  const g14 = (sp, per, s, a, h, x = {}) => ({ ...game(per, Math.floor(s / 60), s % 60, a, h), sport: sp, ...x });
+  const put = (g, r, sp, clear = true) => { setGame(g, S, sp); S.cur.preds = { pre: r, live: null, half: null, live2: null }; S.cur.data = r; if (clear) fresh(); };
+  const other = (sp, r) => put(g14(sp, 2, 900, 30, 30, { id: GID + 50 }), r, sp, false); // (another game on screen — bglLend then lends ours)
+  { const sp = 'ncaam', r = recOf(sp), g = g14(sp, 2, 400, 55, 60); put(g, r, sp);
+    const B = S.liveBase(r, g, {}), fg = fgOf(B), pf = fg ? fg.pa + fg.ph : 0, R = F('winRest')(r, g, sp, 'score');
+    const want = R && B && B.hs ? ((R.more - pf) * (G(sp, 400) - G(sp, 100))) / G(sp, 400) : NaN; // (the stretch 6:40–1:40: the shaped part's share; the foul game's own points fall after it)
+    const h = txt(F('winHtml')(r)), m = h.match(/(\d+)\+ points in all \(about ([\d.]+) expected/), st = h.match(/about HOM ([\d.]+) – AWY ([\d.]+)/);
+    T('§14 a time window takes its share of the rest by the shape (the review of ffad282: by the clock\'s share it said 20.9, 19+): men\'s college read 70-74 before the game, 55-60 with 6:40 left — "Next 5 minutes" about 18.4 expected, 16+; who wins the stretch the same points', () =>
+      [Number.isFinite(want) && near(want, 18.4, 0.05) && !!m && +m[2] === +want.toFixed(1) && +m[1] === Math.max(2, Math.round(want) - 2) && !!st && near(+st[1] + +st[2], want, 0.11), { want, m: m && m.slice(1), st: st && st.slice(1), more: R && R.more, pf }]);
+    const g2 = g14(sp, 2, 300, 55, 60); put(g2, r, sp); const B2 = S.liveBase(r, g2, {}), f2 = fgOf(B2), R2 = F('winRest')(r, g2, sp, 'score'), w2 = R2 ? ((R2.more - (f2 ? f2.pa + f2.ph : 0)) * (G(sp, 300) - G(sp, 100))) / G(sp, 300) : NaN;
+    const h2 = txt(F('winHtml')(r)), m2 = h2.match(/These 5 minutes[^]*?about ([\d.]+) expected · 0 so far/);
+    T('§14 …a window under way: what is still to come in it by the shape too (5:00 left, the stretch to 1:40)', () => [!!m2 && near(+m2[1], w2, 0.051), { w2, m2: m2 && m2[1] }]);
+    const HW = F('hoopsWin');
+    T('§14 …a stretch that runs to the end gets the whole rest, the foul game\'s own points with it; a league with no shape (the NBA) the clock\'s own share', () =>
+      [near(HW('ncaam', true, 10, 1.5, 240, 0), 10, 1e-9) && near(HW('ncaam', true, 10, -0.4, 100, 0), 10, 1e-9) && near(HW('nba', false, 10, 0, 400, 100), 7.5, 1e-9) && HW('ncaam', true, 10, 1.5, 400, 100) < 7.5, 'hoopsWin']); }
+  { const sp = 'ncaam', r = recOf(sp), g = g14(sp, 2, 400, 55, 60), U = { market: 'Total Points', pick: 'Under 141.5', team: 'game', counts: 'score' };
+    put(g, r, sp); const on = S.trackPick(U, false, r, S.cur.game, []);
+    other(sp, r); const bg = S.bglLend(`${sp}:${GID}`, g, null, { pre: r, live: null, half: null, live2: null }, r, () => S.trackPick(U, false, r, S.cur.game, []));
+    T('§14 a game priced in the background (the games list\'s legs and combos, the games you left — bglLend, another game on screen) is priced as on screen, at its own read: men\'s college Under 141.5 at 6:40, 55-60 (ffad282: 41.2% on screen, 62.5% in the list)', () =>
+      [!!on && !!bg && near(on.p, bg.p, 1e-9) && near(on.nums.more, bg.nums.more, 1e-9) && on.p < 0.5, { on: on && on.p, bg: bg && bg.p }]); }
+  T('§14 …continuous at 2:00 there: a lent game\'s total on track each second from 2:03 to 1:57, leads 0, 3, 6, 10 — falling, never more than 0.15 a second, and the same as on screen each second (the WNBA, men\'s and women\'s college)', () => {
+    const bad = [];
+    for (const sp of ['wnba', 'ncaam', 'ncaaw']) { const P = sp === 'ncaam' ? 2 : 4, B0 = LG[sp][2] + 8, r = recOf(sp);
+      for (const M of [0, 3, 6, 10]) { let prev = null;
+        for (let s = 123; s >= 117; s--) { const g = g14(sp, P, s, B0, B0 + M); put(g, r, sp); const b = S.liveBase(r, g, {}), on = sum(b);
+          other(sp, r); const bl = S.bglLend(`${sp}:${GID}`, g, null, S.cur.preds, r, () => S.liveBase(r, S.cur.game, {})), bg = sum(bl);
+          if (!near(on, bg, 1e-9) || !(bl && bl.hs)) bad.push([sp, M, s, 'screen / lent', on, bg]);
+          if (prev != null && !(prev - bg >= -1e-9 && prev - bg < 0.15)) bad.push([sp, M, s, 'step', prev, bg]); prev = bg; } } }
+    return [!bad.length, bad.slice(0, 4)]; });
+  { const sp = 'wnba', r = recOf(sp), X = g14(sp, 4, 48, 80, 84, { id: 111, possessionTeamId: H }), preds = { pre: r, live: null, half: null, live2: null };
+    put(X, r, sp); F('bpSee')(X); const onX = S.liveBase(r, S.cur.game, {});
+    put(g14(sp, 2, 300, 40, 38, { id: 222 }), r, sp, false); const lent = S.bglLend(`${sp}:111`, X, null, preds, r, () => S.liveBase(r, X, {})), bpL = S.bglLend(`${sp}:111`, X, null, preds, r, () => S.bpCut(X, sp));
+    T('§14 …but never bp — the ball is the screen\'s: the WNBA, HOM up 4 with its ball at 0:48 — on screen bp and the table, the same game lent while another is on screen the table alone, the same', () =>
+      [!!(onX && onX.cs && onX.cs.bp && fgOf(onX)) && !!lent && !(lent.cs && lent.cs.bp) && !bpL && !!fgOf(lent) && near(fgOf(lent).E, fgOf(onX).E, 1e-9) && lent.hs === true, { on: onX && onX.cs, lent: lent && lent.cs, bpL }]); }
+  { const sp = 'ncaam', r = recOf(sp), g = g14(sp, 2, 1199, 33, 36), U = { market: 'Total Points', pick: 'Under 141.5', team: 'game', counts: 'score' }; put(g, r, sp);
+    const a = S.trackPick(U, false, r, S.cur.game, []), c = S.trackPick(U, false, r, S.cur.game, [], { noCs: true }), d = S.trackPick(U, false, r, S.cur.game, [], { noEn: true });
+    T('§14 the live-chance check keeps the chance the card shows where only the shape moved it (the review of ffad282: men\'s college at the half, Under 141.5 — the card 41.0%, the check kept 53.4%): no csm, its noCs price the card\'s; the drift trigger still prices it without (en, noEn)', () =>
+      [!!a && !!c && !!d && a.en === true && !a.csm && near(a.p, c.p, 1e-9) && d.p > a.p + 0.05, { card: a && a.p, noCs: c && c.p, noEn: d && d.p, csm: a && a.csm }]);
+    const g1 = g14(sp, 2, 60, 66, 69); put(g1, r, sp); const t1 = S.trackPick(U, false, r, S.cur.game, []), b1 = S.liveBase(r, g1, { noCs: true }), l1 = S.liveBase(r, g1, { noEn: true });
+    T('§14 …inside 2:00 the table\'s own move marks it (csm) and the check prices it with the shape alone: men\'s college, HST up 3 with 1:00 left', () =>
+      [!!t1 && t1.csm === true && !!b1 && !!l1 && b1.hs === true && !fgOf(b1) && sum(b1) > sum(l1) + 0.1, { csm: t1 && t1.csm, noCs: b1 && sum(b1), lin: l1 && sum(l1) }]); }
+  { const sp = 'wnba', f0 = 480 / REG, rL = rec0({ sport: sp, kind: 'live', frac: f0, fracRaw: f0, live: { away: 70, home: 72, pnum: 4, period: 4 }, pred: { ...rec.pred, projected_points: { away: 82, home: 86 } } });
+    const g = g14(sp, 4, 60, 76, 80); put(g, rL, sp); const b = S.liveBase(rL, g, {}), b0 = S.liveBase(rL, g, { noEn: true }), x = F('foulGOf')(sp, 4, 60);
+    T('§14 an in-game reading inside 2:00: its own straight line and the table on it, as 1.70.0 has it (the review of ffad282: lowered by about its moment\'s clock share over G there) — the WNBA, read at 8:00 left, HOM up 4 with 1:00 left', () =>
+      [!!b && !!b0 && !!x && near(sum(b) - sum(b0), x.E, 1e-6), { d: b && b0 && sum(b) - sum(b0), E: x && x.E }]); }
+  T('§14 a level game runs smoothly into 2:00 (the review of ffad282: men\'s college 2:05 → 2:00 fell 0.66 in 5 s, 0.22 in the last): no score, each second from 2:10 to 1:55 — falling, never more than 0.12 a second (the WNBA, men\'s and women\'s college)', () => {
+    const bad = [];
+    for (const sp of ['wnba', 'ncaam', 'ncaaw']) { const P = sp === 'ncaam' ? 2 : 4, B0 = LG[sp][2] + 8, r = recOf(sp); let prev = null;
+      for (let s = 130; s >= 115; s--) { const g = g14(sp, P, s, B0, B0); put(g, r, sp); const v = sum(S.liveBase(r, g, {})); if (prev != null && !(prev - v >= 0 && prev - v < 0.12)) bad.push([sp, s, prev, v]); prev = v; } }
+    return [!bad.length, bad.slice(0, 4)]; });
+  { const sp = 'wnba', r = recOf(sp), g = g14(sp, 4, 360, 74, 78); put(g, r, sp); const on = S.liveBase(r, g, {}), gx = S.spGameAt(S.cur.game, sp, 34, 74, 78), cp = gx ? S.liveBase(r, gx, {}) : null;
+    T('§14 (guard) …a stop point\'s checkpoint (spAt) is priced as the game itself at that score and clock (the WNBA, 6:00 left, 74-78)', () => [!!on && !!cp && on.hs === true && cp.hs === true && near(sum(cp), sum(on), 1e-9), { on: on && sum(on), cp: cp && sum(cp) }]); }
   S.cur.preds = { pre: rec, live: null, half: null, live2: null }; S.cur.data = rec;
 }
 

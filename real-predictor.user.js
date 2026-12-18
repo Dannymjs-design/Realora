@@ -19492,12 +19492,16 @@ Answer with the JSON object described by the response format.`;
     const k = Math.min(1, fNow / f0), a = reg90 ? +reg90[0] : +game.awayTeamScore || 0, h = reg90 ? +reg90[1] : +game.homeTeamScore || 0, a0 = +rec.live?.away || 0, h0 = +rec.live?.home || 0;
     const late = f0 < 0.1, moved = a !== a0 || h !== h0;
     // (1.70.0 (a), B: basketball's rest spread over the clock by the late game's measured scoring shape — hoopsG —, in the foul game's own
-    //  guards: the game on screen at the panel's own moment, or a checkpoint (spAt); never a reading's own moment, the drift trigger's price,
-    //  the live-chance check's, overtime, or a reading made late at this very score)
+    //  guards: a live game at its own score and clock — the game on screen, or one lent in the background as of its read (the review of
+    //  ffad282) —, or a checkpoint (spAt); never a reading's own moment, the drift trigger's price, overtime, or a reading made late at this
+    //  very score. The live-chance check's price (noCs) keeps the shape — the review of ffad282: its record is the chance shown, less the
+    //  table's own move —, so the table (fgOk) is left out there and the shape (hsGate) is not)
     const fgOk = game.spAt ? !o.noEn : !o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0); // (review of 1.70.0 (a): a checkpoint is the panel's own price at that moment — Real's score and clock alone, no notice or chat of Real's in it — so the stop point and the path chart's back-fill carry the term as the head did)
-    let hsOk = false; if (fgOk && HOOPS_G[sport] && FOULG[sport] && !settled && !end && !otNext && !otNow && !inOT && !(rec.live && late && !moved)) { try { hsOk = foulGHere(game, sport); } catch { hsOk = false; } }
+    const hsGate = game.spAt ? !o.noEn : !o.noEn && !o.noNote && !(nhlMute > 0);
+    let hsOk = false; if (hsGate && HOOPS_G[sport] && FOULG[sport] && !settled && !end && !otNext && !otNow && !inOT && !(rec.live && late && !moved)) { try { hsOk = foulGOwn(game, sport); } catch { hsOk = false; } }
     const sNow = hsOk ? fNow * hgReg(sport) : null, kR = hsOk ? hoopsK(sport, fNow, f0) : null, kS = kR != null ? kR : k, gNow = kR != null ? hoopsG(sport, sNow) : fNow; // (kS / gNow: the share of the reading's rest left, and of a plain game's — the shape's, else the clock's)
     if (kR == null) hsOk = false;
+    let cR = 1; if (hsOk && !(late && moved)) { const g0 = hoopsG(sport, Math.min(1, f0) * hgReg(sport)); if (g0 > 0 && f0 > 0) cR = g0 / Math.min(1, f0); } // (nit 1 of the review of ffad282: the straight line an in-game reading's rest is measured from — its own pace from its moment, G(its moment) / its share of the clock — so inside 2:00 the table goes on exactly where de1c891 had it)
     let ra, rh, dS = 0; // (dS: the shape's part of each side's rest — B)
     if (P0 === 9 && otNow) { const xl = xiLeft(game, sport), r = xiRuns(sport, game); ra = r * xl.a; rh = r * xl.h; } // (1.29: an extra inning, side by side — the top: the away side's half still to come, the home side's whole; the bottom: the home side's alone — each half-inning at the extra-inning rate, MLB's with its runner on 2nd)
     else if ((late && moved) || otNext || otNow) { ra = rh = ((TYPICAL_TOTAL[sport] || 0) * gNow) / 2; } // the reading's end-game script has played out, or an overtime it never planned for: a plain scoring rate
@@ -19512,8 +19516,10 @@ Answer with the JSON object described by the response format.`;
     }
     let gl = null; // (1.66.0 (b): men's and women's college basketball — each side's rest learnt from what the game has shown since the reading: glLearn)
     if (GL_LEARN[sport] && !late && !otNow && !otNext && !settled && !o.noMore && !o.noLearn) { try { gl = glLearn(sport, ra, rh, kS, a - a0, h - h0); if (gl && dS) { const g1 = glLearn(sport, ra - dS, rh - dS, k, a - a0, h - h0) || { ra: ra - dS, rh: rh - dS }, d2 = (gl.ra + gl.rh - g1.ra - g1.rh) / 2; gl = { ...gl, ra: Math.max(0, g1.ra + d2), rh: Math.max(0, g1.rh + d2) }; } } catch { gl = null; } if (gl) { ra = gl.ra; rh = gl.rh; } } // (B: the level learnt by the shaped clock — kS —, the margin as the clock alone learns it — k, commit 1's —, the difference a half each: the shape moves the total, never the margin)
-    let hb = null; // (1.70.0 (a), B: the late game's term from the shaped rests — foulGB; inside 2:00 the shape's part above the straight line comes off here, before the chat's and bp's moves, as commit 1's foul game is measured against the straight line)
-    if (hsOk) { try { hb = foulGB(sport, game, ra, rh, sNow); } catch { hb = null; } if (hb && !hb.inner && !(hb.wF > 0)) hb = null; if (hb && hb.inner) { ra = Math.max(0, ra - hb.l / 2); rh = Math.max(0, rh - hb.l / 2); } }
+    let fgx = null, fgT = false; // (1.70.0 (a): the foul game — basketball's last minutes: the extra points the clock alone doesn't give, as measured; a live game at its own score and clock — foulGCut: on screen, lent as of its read, or a stop point's checkpoint / the path chart's moment (spAt) —, never a reading made late at this very score: its rest is its own end game. fgT: the table applies — fgx null then is a lead past its last knot, nothing to add)
+    if (FOULG[sport] && fgOk && !settled && !end && !otNext && !(rec.live && late && !moved)) { fgT = true; try { fgx = foulGCut(game, sport); } catch { fgx = null; } }
+    let hb = null; // (1.70.0 (a), B: the late game's term from the shaped rests — foulGB; inside 2:00 the shape's part above the straight line comes off here, before the chat's and bp's moves, as commit 1's foul game is measured against the straight line — only where the table goes on (fgT): with it left out, the shape stands alone)
+    if (hsOk && fgT) { try { hb = foulGB(sport, game, ra, rh, sNow, cR); } catch { hb = null; } if (hb && !hb.inner && !(hb.wF > 0)) hb = null; if (hb && hb.inner) { ra = Math.max(0, ra - hb.l / 2); rh = Math.max(0, rh - hb.l / 2); } }
     let size = null;
     if (sport === 'soccer' && !(late && moved)) { // game state, the shape of a match, red cards and what the game has shown since the reading (1.63.13)
       const tb = cur.liveTeamBox, xg = id => teamStatValue(tb, id, [['xG']]), red = id => teamStatValue(tb, id, [['red']]) || 0, r0 = rec.reds || [0, 0], e0 = 1 - fNow;
@@ -19586,18 +19592,16 @@ Answer with the JSON object described by the response format.`;
     }
     if (cs && (cs.da > 0 || cs.dh > 0)) { ra += cs.da; rh += cs.dh; if (md) { try { md = convDist(convDist(md, sideDist(sport, cs.da), 1), sideDist(sport, cs.dh), -1); } catch { md = null; } } } else if (!(cs && cs.en)) cs = null; // (1.66.0 (d): the chat's moves — short-lived, bounded) (1.70.0 (n): the walk's margin with them)
     if (!o.noEn && !o.noNote && !(nhlMute > 0) && !settled && !end && !otNext && !inOT) { let kn = null; try { kn = CS_AVG_DRIVE[sport] ? fdKneelCut(game, sport) : null; } catch { kn = null; } if (kn) { ra *= kn.f; rh *= kn.f; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), kn }; } } // (1.67.0 (e): the side ahead can kneel it out — both rests cut, the game on screen now only; `cs` marks the line for the drift trigger)
-    let fgx = null; // (1.70.0 (a): the foul game — basketball's last minutes: the extra points the clock alone doesn't give, as measured; the game on screen now — foulGCut —, or a stop point's checkpoint / the path chart's moment (spAt), never a reading made late at this very score: its rest is its own end game)
-    if (FOULG[sport] && fgOk && !settled && !end && !otNext && !(rec.live && late && !moved)) { try { fgx = foulGCut(game, sport); } catch { fgx = null; } }
     if (!o.noEn && !o.noNote && !o.noCs && !(nhlMute > 0) && !settled && !end && !otNext) { let bp = null; try { bp = BP_LG[sport] ? bpCut(game, sport) : null; if (bp && fgx) bp = foulGBp(bp, sport); } catch { bp = null; } let B = null; try { B = bp ? bpApply(bp, ra, rh, sport, fNow, fgx && fgx.vx) : null; } catch { B = null; } if (B) { ra = B.ra; rh = B.rh; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), bp: B.bp, ch: true }; } } // (1.68.0 (a): the NBA's last two minutes by who has the ball — the game on screen now only (bpCut), bounded (bpApply); `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it) (1.70.0 (a): with the foul game on, bp's free throws are its — foulGBp —, and the bound is the spread with its variance)
-    let vx = null, fgk = null;
+    let vx = null, fgk = null; const fgScr = !!(hb || fgx) && (game.spAt ? true : foulGScr(game, sport)); // (the tickers' hold — the screen's alone: the review of ffad282)
     if (hb) { // (1.70.0 (a), B: inside 2:00 commit 1's foul game itself, added after bp's move as before — the shape's part of those seconds came off above; from 2:00 to 12:00 the foul game to come less the shape's own part of the last 2:00 — foulGB)
       const dm = fgx ? (fgx.ea - fgx.eh) / 2 : 0, inner = hb.inner, ea = inner ? (fgx ? fgx.ea : 0) : hb.f / 2 + dm, eh = inner ? (fgx ? fgx.eh : 0) : hb.f / 2 - dm, pa = ea - (inner ? hb.l / 2 : 0), ph = eh - (inner ? hb.l / 2 : 0); // (pa / ph: B's own move beyond the shaped rest — the part that falls at the end of regulation; further out the margin keeps commit 1's own move — dm)
       ra = Math.max(0, ra + ea); rh = Math.max(0, rh + eh); vx = fgx ? fgx.vx : null;
-      fgk = inner ? (fgx ? { a: fgx.ea * fgx.hold, h: fgx.eh * fgx.hold } : null) : { a: Math.max(0, ea), h: Math.max(0, eh) }; // (further out the foul game to come doesn't run down with the clock: the tickers hold it)
+      fgk = !fgScr ? null : inner ? (fgx ? { a: fgx.ea * fgx.hold, h: fgx.eh * fgx.hold } : null) : { a: Math.max(0, ea), h: Math.max(0, eh) }; // (further out the foul game to come doesn't run down with the clock: the tickers hold it)
       const bi = FOULG_LEADS.findIndex(([lo, hi]) => hb.M >= lo && hb.M <= hi), b = fgx ? fgx.b : bi < 0 ? FOULG_LEADS.length - 1 : bi;
       cs = { ...(cs || { da: 0, dh: 0, rows: [] }), fg: { side: hb.side, M: hb.M, secs: fgx ? fgx.secs : Math.round(hb.s), E: hb.l + pa + ph, ea: hb.l / 2 + pa, eh: hb.l / 2 + ph, pa, ph, b, n: (FOULG[sport].n || [])[b] || 0, hs: 1 }, hs: 1, ch: true }; // (E / ea / eh: the projection's extra over the straight line — inside 2:00 commit 1's own)
-    } else if (fgx) { ra += fgx.ea; rh += fgx.eh; vx = fgx.vx; fgk = { a: fgx.ea * fgx.hold, h: fgx.eh * fgx.hold }; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), fg: { side: fgx.side, M: fgx.M, secs: fgx.secs, E: fgx.E, ea: fgx.ea, eh: fgx.eh, b: fgx.b, n: fgx.n }, ch: true }; } // (1.70.0 (a): added after bp's move — it moves only the clock's own rest; `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it; vx: the extra variance of what is still to come, for the lines that run to the end)
-    if (hsOk && !(cs && cs.hs)) cs = { ...(cs || { da: 0, dh: 0, rows: [] }), hs: 1, ch: true }; // (B: the shape alone moved it — the drift trigger and the live-chance check price it again without)
+    } else if (fgx) { ra += fgx.ea; rh += fgx.eh; vx = fgx.vx; fgk = fgScr ? { a: fgx.ea * fgx.hold, h: fgx.eh * fgx.hold } : null; cs = { ...(cs || { da: 0, dh: 0, rows: [] }), fg: { side: fgx.side, M: fgx.M, secs: fgx.secs, E: fgx.E, ea: fgx.ea, eh: fgx.eh, b: fgx.b, n: fgx.n }, ch: true }; } // (1.70.0 (a): added after bp's move — it moves only the clock's own rest; `cs` marks the line for the drift trigger, `ch` for the live-chance check — each priced without it; vx: the extra variance of what is still to come, for the lines that run to the end)
+    if (hsOk && !(cs && cs.hs)) cs = { ...(cs || { da: 0, dh: 0, rows: [] }), hs: 1 }; // (B: the shape alone moved it — the drift trigger prices it again without (noEn); no `ch`: the live-chance check keeps the shape — the review of ffad282 — and leaves out the table's own move only)
     if (o.noMore) { ra = 0; rh = 0; size = null; md = null; enE = null; } // "if nothing more is scored" — used to tell which picks still need a goal
     if (o.plain) size = null; // 1.28: plain Poisson goals (the yes/no reads' second price — readPrice); the default is unchanged
     if (!Number.isFinite(ra) || !Number.isFinite(rh)) return null;
@@ -21233,15 +21237,33 @@ Answer with the JSON object described by the response format.`;
    *   game as the reading: from 2:05 to 4:50 left the totals' log-loss 0.549 → 0.506 in men's college (favoured Unders said 70.3% hit
    *   56.9% → said 67.6% hit 69.1%; Overs 73.0 / 82.9 → 77.4 / 77.3), 0.529 → 0.498 in women's, 0.549 → 0.527 in the WNBA, the total's
    *   mean miss 2.5, 1.9 and 1.6 points → under 0.4; from 5:05 to 9:50 men's 0.621 → 0.538 and 0.642 → 0.574; the winner's log-loss the same
-   *   to the fourth place in every league and range, the last 2:00's the same to the third. The NBA's shape was measured too (r 1.15 at 2:00, about 1
-   *   from 5:00) and is left out: priced with it, its totals from 2:00 to 10:00 were worse out of sample (2:05–4:50: 0.5647 → 0.5651,
-   *   Unders said 68.0% hit 72.7%, Overs said 72.5% hit 69.1% — before, 69.1 / 69.0 and 70.5 / 72.2): its points to come averaged 0.8
-   *   over the straight line there, their middle didn't. Overtime takes no shape (the table alone, as before); a time window's share of the rest and a player's props stay the clock's.
-   * The game on screen at the panel's own moment (cur.watch, csNow and its clock within a second — bpCut's rule), and a stop point's
-   * checkpoint or the path chart's moment worked out from Real's score (spGameAt's `spAt`: the panel's own price at that moment); never a
-   * reading's own moment (noNote / nhlQuiet), the drift trigger's price (noEn), the live-chance check's (noCs), another made-up game or a
-   * reading made late at this very score (its rest is its own end game); `cs.fg` marks the line for the first two. Real's own score and
-   * clock: no request, no Claude call, nothing stored — and nothing of it to Claude, the review, the learners or Edge. */
+   *   to the fourth place in every league and range, the last 2:00's the same to the third. The NBA's shape was measured too (r 1.15 at
+   *   2:00, about 1 from 5:00) and is left out — a cautious call, not a clear loss: on the review's own lines it priced the NBA's totals a
+   *   little better (2:05–4:55 0.4761 → 0.4707 and 5:05–9:55 0.4482 → 0.4433 in one frame, 0.4872 → 0.4794 and 0.4619 → 0.4540 in
+   *   another) and on these a hair worse (2:05–4:50: 0.5647 → 0.5651), but in both it over-projected the points to come by about 0.35 and
+   *   turned the calibration over (Unders said 68.0% hit 72.7%, Overs said 72.5% hit 69.1% — before, 69.1 / 69.0 and 70.5 / 72.2): the
+   *   NBA's points to come averaged 0.8 over the straight line there, their middle didn't. Overtime takes no shape (the table alone, as
+   *   before); a player's props stay the clock's.
+   *   The review of ffad282: a time window ("Next 5 minutes") takes its share of the rest by the same shape — the shaped part × (G(s) −
+   *   G(e)) / G(s), the foul game's own points only in a stretch that runs to the end (hoopsWin): by the clock's share it over-said the
+   *   window (men's college at 6:40, 55-60: 20.9 expected, 18.4 by the shape) and filed it so with the second learner. An in-game reading's
+   *   rest is measured inside 2:00 from its own straight line (foulGB's c: G(its moment) / its share of the clock), so the table goes on
+   *   there where 1.70.0 had it (only glLearn's level, learnt by the shaped clock, can move it by a few hundredths of a point in college).
+   *   The walk to 2:00 is a score or none while its variance is small (FOULG_JV), so a level game's total no longer drops 0.66 in the 5 s
+   *   before 2:00. Left as they are, both negligible: the tickers slide the rest at the clock's share between reads (a saw-tooth of about
+   *   0.07 points every 9 s against the shape's own fall), and the 1st half's own last minutes keep the clock's share of the rest — their
+   *   lines in the 1st half's last 4 minutes a hair worse out of sample (men's college 0.4333 → 0.4355, women's 0.4430 → 0.4452; the
+   *   WNBA's better, 0.4300 → 0.4282).
+   * Every live game at its own score and clock — the game on screen, and (the review of ffad282) a game the games list or the games you
+   * left price in the background (bglLend: as of its read, never slid to now — the same table and shape at that read's clock) —, and a
+   * stop point's checkpoint or the path chart's moment worked out from Real's score (spGameAt's `spAt`: the panel's own price at that
+   * moment); never a reading's own moment (noNote / nhlQuiet), the drift trigger's price (noEn), another made-up game or a reading made late
+   * at this very score (its rest is its own end game). The live-chance check's price (noCs) leaves out the table's own move and keeps the
+   * shape — its record is the chance the cards show, less the moves that mark a line `ch` (the table's own, bp's, the chat's; the review
+   * of ffad282: the shape alone marked every line, and the check kept chances no card ever showed). `cs.fg` marks the line for the drift trigger and the live-chance
+   * check; the shape alone (`cs.hs`) for the drift trigger only. What stays the screen's: bp's ball, the tickers' hold (fgk — foulGScr)
+   * and the Total tile's row. Real's own score and clock: no request, no Claude call, nothing stored — and nothing of it to Claude, the
+   * review, the learners or Edge. */
   const FOULG_KN = [0, 1, 2, 4, 7, 9.5, 12, 14, 16, 18], FOULG_RP = { R0: 20, K0: 4, K1: 10, M1: 6, M2: 16 }, FOULG_WHOLE = 120, FOULG_IN = 240, FOULG_VIN = 600, FOULG_VP = 1.5, FOULG_SAY = 0.25;
   const FOULG = {
     nba: { A: [2.56, 2.7, 2.99, 3.28, 3.08, 2.46, 1.78, 1.15, 0.55], rl: 30, q: [3, 6, 16], sh: [0.5, 0.5, 0.52, 0.6, 0.55, 0.27, 0, 0, 0], vT: [0, 0.35, 1.66, 3.04, 4.68, 6.57, 8.79, 11.12, 13.46], vM: [4.18, 3.45, 2.78, 2.26, 1.98, 1.97, 2.13, 2.35, 2.57], vL: [1.02, 0.82, 0.61, 0.34, 0, 0, 0, 0, 0], vR: [0, 0, 0.24, 0.81, 1.55, 2.47, 3.54, 4.68, 5.82], c30: { tot: 0.75, mar: 0.55, lead: 0.88, trail: 0.99 }, n: [31, 72, 118, 127, 87, 103, 72], g: 313, who: 'NBA' },
@@ -21281,17 +21303,13 @@ Answer with the JSON object described by the response format.`;
     const b = Math.max(0, FOULG_LEADS.findIndex(([lo, hi]) => M >= lo && M <= hi));
     return { E, A, w, wv, rp, sh: M < 0.5 ? 0.5 : Math.max(0, Math.min(1, foulGAt(T.sh, M, T.sh[T.sh.length - 1]))), vx: { tot: v('vT', 'tot'), mar: v('vM', 'mar', E1 * wv), lead: v('vL', 'lead'), trail: v('vR', 'trail') }, hold, b, n: T.n[b] };
   }
-  /** liveBase's term: the game on screen now — or a stop point's checkpoint / the path chart's moment (`spAt`) —, in regulation's last period
-   *  or an overtime, inside the window → { side (the leader's; '' level), M, secs, E, ea, eh (each side's part of it), vx: { tot, mar, a, h },
+  /** liveBase's term: a live game at its own score and clock — the game on screen, a game lent from a list or the games you left (as of its
+   *  read), a stop point's checkpoint / the path chart's moment (`spAt`) —, in regulation's last period or an overtime, inside the window → { side (the leader's; '' level), M, secs, E, ea, eh (each side's part of it), vx: { tot, mar, a, h },
    *  hold, b, n, w, rp } or null. */
   function foulGCut(game, sp) {
     const P = REG_PERIODS[sp]; if (!FOULG[sp] || !P || !game || (game.madeUp && !game.spAt) || game.kickoff || !(+game.period >= P) || !isLive(game) || playedOut(game) || endState(game, sp)) return null;
     const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0, M = Math.abs(a - h);
-    const secs = periodLeft(game, sp); if (!(secs > 0) || !(secs < FOULG_VIN)) return null;
-    if (!game.spAt) { // (a checkpoint is the panel's own price at that moment of the game — spGameAt —, never the game on screen's clock)
-      const W = cur.watch; if (!W || W.sport !== sp || String(W.id) !== String(game.id) || !csNow(game, sp)) return null; // (the game on screen — never one the games you left lend: bglLend leaves cur.watch alone)
-      const l0 = periodLeft(cur.game, sp); if (l0 == null || Math.abs(secs - l0) > 1) return null; // (at the panel's own moment of it — never a box's)
-    }
+    const secs = periodLeft(game, sp); if (!(secs > 0) || !(secs < FOULG_VIN)) return null; // (the game's own clock and score as it was read — the game on screen's, a game a list or the games you left lend (bglLend: as of its read, never slid to now), a stop point's checkpoint (spAt) —: the review of ffad282)
     const x = foulGOf(sp, M, secs); if (!x) return null;
     const side = h > a ? 'h' : a > h ? 'a' : '', eL = x.E * x.sh, eT = x.E - eL, vl = x.vx.lead, vt = x.vx.trail, v0 = (vl + vt) / 2; // (level: half each, and each side the two's mean)
     const ea = side === 'a' ? eL : side === 'h' ? eT : x.E / 2, eh = x.E - ea;
@@ -21321,22 +21339,42 @@ Answer with the JSON object described by the response format.`;
   /** (B) A window's curve — the share of regulation's points in by x of it played: soccer's goalCurve; basketball's shape where liveBase
    *  priced the rest with it (B.hs); else the clock's own share. */
   const hoopsCv = (B, sport) => (sport === 'soccer' ? goalCurve : B && B.hs && HOOPS_G[sport] ? (HOOPS_CV[sport] ||= x => 1 - hoopsG(sport, (1 - Math.max(0, Math.min(1, x))) * hgReg(sport))) : x => x);
-  /** (B) The game on screen at the panel's own moment of it (foulGCut's rule, by regulation's clock so it holds in every period), or a stop
-   *  point's checkpoint / the path chart's moment (spAt). */
-  function foulGHere(game, sp) {
-    if (!game) return false; if (game.spAt) return true; if (game.madeUp || game.kickoff) return false;
+  /** (B) Where the shape prices a game (foulGCut's rule — the review of ffad282): a live game at its own score and clock, on screen or lent
+   *  in the background (bglLend: as of its read), or a stop point's checkpoint / the path chart's moment (spAt); never another made-up game
+   *  (Wait for the drop's) or the kick-off stand-in. */
+  const foulGOwn = (game, sp) => (!game ? false : game.spAt ? true : game.madeUp || game.kickoff ? false : isLive(game));
+  /** (B) The game on screen at the panel's own moment of it (cur.watch, csNow and its clock within a second — bpCut's rule): the tickers'
+   *  hold (fgk) is the screen's alone — nothing ticks in the background. */
+  function foulGScr(game, sp) {
+    if (!game || game.madeUp || game.kickoff) return false;
     const W = cur.watch; if (!W || W.sport !== sp || String(W.id) !== String(game.id) || !cur.game || !csNow(game, sp)) return false;
     const d = Math.abs(fracLeftRaw(game, sp) - fracLeftRaw(cur.game, sp)) * hgReg(sp); return Number.isFinite(d) && d <= 1;
+  }
+  /** (B — the review of ffad282: a time window over-said the late game) The points expected in the stretch from s to e seconds of
+   *  regulation left, of a rest `more` that carries `pf` of the foul game at its end: where liveBase spread the rest by the shape (hs), the
+   *  shaped part (more − pf) × (G(s) − G(e)) / G(s), and pf only where the stretch runs to the end; else the clock's own share. */
+  function hoopsWin(sp, hs, more, pf, s, e) {
+    const m = Math.max(0, +more || 0); if (!(s > 0)) return 0; const e1 = Math.max(0, Math.min(s, +e || 0));
+    const Gs = hs && HOOPS_G[sp] ? hoopsG(sp, s) : null;
+    if (!(Gs > 0)) return (m * (s - e1)) / s;
+    const f = Math.min(m, +pf || 0), Ge = hoopsG(sp, e1); // (pf signed: inside 2:00 the shape's own part came off — a stretch to the end still gets the whole rest)
+    return ((m - f) * Math.max(0, Gs - Ge)) / Gs + (e1 <= 0.5 ? f : 0);
   }
   /** (B) Gauss–Hermite nodes and weights (the probabilists' — E over a standard normal: z as it is, the weights adding up to 1), ± each node. */
   const FOULG_GH = [[0.485, 0.34464], [1.466, 0.13548], [2.484, 0.019112], [3.582, 7.5807e-4], [4.859, 4.3107e-6]];
   const foulGFMemo = new Map();
   /** (B) The foul game to come from further out: the lead at 2:00 spread from the lead now as a walk (FOULG_KD a second), and foulGOf's
-   *  E at 2:00 over it → the points (both sides'). Memoised by league, lead and second. */
+   *  E at 2:00 over it → the points (both sides'). Memoised by league, lead and second. Close to 2:00 the walk is a score or none (nit 2 of
+   *  the review of ffad282: a normal's spread grows as √time, and against E's corner at level that took a level game's total down 0.66 in
+   *  the 5 s before 2:00): while its variance v is under FOULG_JV points², the lead moves with the chance v / FOULG_JV, spread as a normal
+   *  of FOULG_JV, and stays where it is otherwise — the same variance, its slope in time bounded —; from there the normal of v itself. */
+  const FOULG_JV = 5;
   function foulGF(sp, M, s) {
     const S = Math.round(s), key = `${sp}|${M}|${S}`, was = foulGFMemo.get(key); if (was != null) return was;
-    const sd = Math.sqrt((FOULG_KD[sp] || 0) * Math.max(0, S - FOULG_WHOLE)); let v = 0;
-    for (const [z0, w] of FOULG_GH) for (const z of [z0, -z0]) { const x = foulGOf(sp, Math.abs(M + z * sd), FOULG_WHOLE); if (x) v += w * x.E; }
+    const vr = (FOULG_KD[sp] || 0) * Math.max(0, S - FOULG_WHOLE), pj = Math.min(1, vr / FOULG_JV), sd = pj < 1 ? Math.sqrt(FOULG_JV) : Math.sqrt(vr);
+    const E0 = x => { const y = foulGOf(sp, x, FOULG_WHOLE); return y ? y.E : 0; };
+    let v = 0; for (const [z0, w] of FOULG_GH) for (const z of [z0, -z0]) v += w * E0(Math.abs(M + z * sd));
+    if (pj < 1) v = (1 - pj) * E0(M) + pj * v;
     if (foulGFMemo.size > 3000) foulGFMemo.clear(); foulGFMemo.set(key, v); return v;
   }
   /** (B) liveBase's late-game term, from the two shaped rests (ra + rh) at s seconds of regulation left → { s, inner, l, f, wF, M, side } or
@@ -21344,13 +21382,13 @@ Answer with the JSON object described by the response format.`;
    *  line (at the same pace); inside 2:00 (inner) that part comes off — the table above was measured against the straight line, so it isn't
    *  counted twice —; from 2:00 to 12:00 f, the foul game to come (foulGF) less the shape's own part of the last 2:00, whole to 8:00 and
    *  fading to nothing at 12:00 (or the last period's start, where it is shorter: 10:00 in a quarter of 10 minutes). */
-  function foulGB(sp, game, ra, rh, s) {
-    const reg = hgReg(sp), G = hoopsG(sp, s), R = ra + rh; if (!FOULG[sp] || !(reg > 0) || !(G > 0) || !(s > 0) || !(ra >= 0) || !(rh >= 0)) return null;
-    const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0, M = Math.abs(a - h), side = h > a ? 'h' : a > h ? 'a' : '', l = R * (1 - s / reg / G);
+  function foulGB(sp, game, ra, rh, s, c = 1) {
+    const reg = hgReg(sp), G = hoopsG(sp, s), R = ra + rh, cc = c > 0 && Number.isFinite(+c) ? +c : 1; if (!FOULG[sp] || !(reg > 0) || !(G > 0) || !(s > 0) || !(ra >= 0) || !(rh >= 0)) return null;
+    const a = +game.awayTeamScore || 0, h = +game.homeTeamScore || 0, M = Math.abs(a - h), side = h > a ? 'h' : a > h ? 'a' : '', l = R * (1 - (s / reg) * cc / G); // (cc: the straight line's pace against the shaped rest's — 1 for a pre-game reading and a plain rate, G(its moment) / its share for an in-game reading: nit 1)
     if (s <= FOULG_WHOLE) return { s, inner: true, l, f: 0, wF: 1, M, side };
     const fout = Math.min(FOULG_FOUT, (PERIOD_MIN[sp] || 0) * 60), fin = Math.min(FOULG_FIN, fout - FOULG_WHOLE), wF = s <= fin ? 1 : s >= fout ? 0 : (fout - s) / (fout - fin);
     if (!(wF > 0)) return { s, inner: false, l, f: 0, wF: 0, M, side };
-    const l1 = Math.max(0, hoopsG(sp, FOULG_WHOLE) - FOULG_WHOLE / reg) / G; // (the shape's own part of the last 2:00 above the straight line, against the rest now)
+    const l1 = (hoopsG(sp, FOULG_WHOLE) - (FOULG_WHOLE / reg) * cc) / G; // (the shape's own part of the last 2:00 above the straight line, against the rest now — at 2:00 R × l1 is l itself, so the line is whole across it)
     return { s, inner: false, l, f: wF * (foulGF(sp, M, s) - R * l1), wF, M, side };
   }
   /** The foul game's mark on a reading's lines now → liveBase's cs.fg ({ side, M, secs, E, ea, eh, b, n }) or null — for the tile's row, and
@@ -21367,7 +21405,7 @@ Answer with the JSON object described by the response format.`;
       const m0 = +g.timeRemainingMinutes || 0, cd = parseFloat(g.clockDecimal), clk = m0 === 0 && Number.isFinite(cd) ? headClock(cd) : `${m0}:${String(+g.timeRemainingSeconds || 0).padStart(2, '0')}`; // (the LIVE line's own clock text, as cbgTxt's)
       const eL = lv ? x.E / 2 : x.side === 'a' ? x.ea : x.eh, eT = x.E - eL;
       const split = lv ? `about ${eL.toFixed(1)} a side` : `about ${eL.toFixed(1)} of them ${L}'s and ${eT.toFixed(1)} ${T}'s`;
-      const tip = `The foul game: late in a close game the clock stops while points still come — the side behind fouls and the leader shoots two, the side behind hurries threes, free throws and timeouts come one after another — so more points than the clock's own pace gives; ${split}. It fades as the clock runs out, and with a big lead, where the side behind gives up the chase. Measured offline on ${T0.g} ${T0.who} games of ESPN's public play-by-play — ${x.n} of them ${lv ? 'level' : `with a ${bk} point lead`} in the last two minutes — and kept as fixed figures (nothing is asked of ESPN or anyone while you watch): whole from 2:00 left, coming in from 4:00 — and the wider spread of the margin it brings coming in from 10:00, so that spread never widens as the clock runs (a reading's own lean toward the leader still fades with the time left). The total, each side's total and the spread of this game are priced with it, and with the wider spread of what is still to come that it brings (the likely range itself only ever shrinks). Real's own score and clock; nothing is sent anywhere.`;
+      const tip = `The foul game: late in a close game the clock stops while points still come — the side behind fouls and the leader shoots two, the side behind hurries threes, free throws and timeouts come one after another — so more points than the clock's own pace gives; ${split}. It fades as the clock runs out, and with a big lead, where the side behind gives up the chase. Measured offline on ${T0.g} ${T0.who} games of ESPN's public play-by-play — ${x.n} of them ${lv ? 'level' : `with a ${bk} point lead`} in the last two minutes — and kept as fixed figures (nothing is asked of ESPN or anyone while you watch): whole from 2:00 left, coming in from 4:00 — and the wider spread of the margin it brings coming in from 10:00, so that spread never widens as the clock runs (a reading's own lean toward the leader still fades with the time left).${HOOPS_G[sp] ? " The late game's own scoring shape, measured on the same games — more of a game's points come in its last minutes than the clock's share gives — moves the total from the tip too: the total on track carries it well before these last minutes, the margin it leaves as it was, and inside 2:00 this table takes over from it." : ''} The total, each side's total and the spread of this game are priced with it, and with the wider spread of what is still to come that it brings (the likely range itself only ever shrinks). Real's own score and clock; nothing is sent anywhere.`;
       return `<div class="lw lfg" title="${esc(tip)}">${esc(`Foul game: about +${x.E.toFixed(1)} more points than the clock alone gives — ${lv ? 'level' : `${L} up ${x.M}`} with `)}<span class="gclk">${esc(clk)}</span>${esc(` left (measured on ${x.n} ${T0.who} games ${lv ? 'level' : `with a ${bk} point lead`} late)`)}</div>`;
     } catch { return ''; }
   }
@@ -28565,7 +28603,9 @@ Answer with the JSON object described by the response format.`;
     const t = kind === 'cards' ? { market: 'Total Cards', team: 'game', counts: 'cards', pick: 'Over 49.5' } : { market: S.mk, team: 'game', counts: 'score', pick: `Over ${tot + 0.5}` }; // (a line nothing settles early: the tracker then says what it still expects)
     let st = null; try { st = trackPick(t, false, rec, game, cur.liveBox, { boxNow: true }); } catch { st = null; } // (boxNow, review of 1.63.15: a window's time is the clock now's — never an old box's moment)
     const n = st && st.nums; if (!n || !(n.secs > 0) || !Number.isFinite(+n.more)) return null;
-    return { have: kind === 'cards' ? +n.have || 0 : tot, more: Math.max(0, +n.more), secs: +n.secs };
+    let hs = false, pf = 0; // (1.70.0 (a), B — the review of ffad282: where liveBase spread the rest by the late game's shape, a stretch's share of it is the shape's — hoopsWin —, the foul game's own points (pf) only in a stretch that runs to the end)
+    if (kind !== 'cards' && HOOPS_G[sport]) { try { const B = liveBase(rec, game, {}); if (B && B.hs) { hs = true; const f = B.cs && B.cs.fg; pf = f ? (+f.pa || 0) + (+f.ph || 0) : 0; } } catch { hs = false; } }
+    return { have: kind === 'cards' ? +n.have || 0 : tot, more: Math.max(0, +n.more), secs: +n.secs, hs, pf };
   }
   /* 1.63.5 (Leeds v Liverpool watched: a window opened at 87' read "84'–90'", one at 83' "82'–90'" — the label was worked back from the tracker's
    * seconds, which carry the added time it expects) — a soccer window is labelled from Real's own minute when it opened (`m0`, the half `h`, the
@@ -28601,6 +28641,9 @@ Answer with the JSON object described by the response format.`;
    * basket is 2 or 3), level counted as not. Followed to its end on Real's clock as the points window is: a score first seen after its end
    * says nothing ('unseen'). Never started in the last minute or at an end, never in overtime. Kept with the game's windows (winl), shown
    * under Earlier windows and in the game's record (winRecTxt's "stretches"); never given to the second learner — display only. */
+  /** A side's points expected in the stretch from s to e seconds of regulation left, from liveBase's rest (B, the review of ffad282: by
+   *  the late game's shape where liveBase spread the rest by it, the side's own foul-game points only in a stretch that runs to the end). */
+  const winPart = (sport, L, side, s, e) => { const f = L.hs && L.cs && L.cs.fg ? +(side === 'a' ? L.cs.fg.pa : L.cs.fg.ph) || 0 : 0; return hoopsWin(sport, !!L.hs, side === 'a' ? L.ra : L.rh, f, s, e); };
   function winSideRow(r, g, sport, S, st, lateNo) {
     if (!S || !S.pts || !HOOPS.has(sport)) return '';
     let L = null; try { L = liveBase(r, g); } catch { L = null; }
@@ -28620,12 +28663,12 @@ Answer with the JSON object described by the response format.`;
     }
     if (!w || w.done) {
       if (over || lateNo || secs < 60) return '';
-      const span = Math.min(S.w, secs), ma = (L.ra * span) / secs, mh = (L.rh * span) / secs; if (!(ma + mh > 0.5)) return '';
+      const span = Math.min(S.w, secs), ma = winPart(sport, L, 'a', secs, secs - span), mh = winPart(sport, L, 'h', secs, secs - span); if (!(ma + mh > 0.5)) return '';
       const nm = namesOf(r), f = mh > ma ? 'h' : 'a';
       w = { k: 'side', s0: secs, w: span, v0: [a, h], at: Date.now(), f, fk: tkOf(nm, f), ok: tkOf(nm, f === 'a' ? 'h' : 'a') };
       st.w.push(w);
     }
-    const left = Math.max(0, secs - (+w.s0 - +w.w)), la = (L.ra * left) / secs, lh = (L.rh * left) / secs, fa = w.f === 'a';
+    const e0 = Math.max(0, +w.s0 - +w.w), la = winPart(sport, L, 'a', secs, e0), lh = winPart(sport, L, 'h', secs, e0), fa = w.f === 'a';
     const gF = fa ? a - w.v0[0] : h - w.v0[1], gO = fa ? h - w.v0[1] : a - w.v0[0], eF = fa ? la : lh, eO = fa ? lh : la;
     const mu = gF - gO + eF - eO, sd = Math.sqrt(Math.max(0.0025, 1.6 * (eF + eO))), p = 1 - phi((0.5 - mu) / sd), pO = phi((-0.5 - mu) / sd);
     if (!Number.isFinite(p)) return '';
@@ -28787,7 +28830,7 @@ Answer with the JSON object described by the response format.`;
       }
       if (!w || w.done) { // (a new one from now — never in the last minute of regulation nor at an end)
         if (lateNo || R.secs < 60) { w = null; }
-        else { const span = Math.min(S.w, R.secs), mean = R.more * span / R.secs;
+        else { const span = Math.min(S.w, R.secs), mean = hoopsWin(sport, R.hs, R.more, R.pf, R.secs, R.secs - span); // (B: the stretch's share by the shape where liveBase priced the rest with it — the review of ffad282)
           w = { k: kind, s0: R.secs, w: span, v0: val, at: Date.now(), ...(kind === 'pts' ? { th: Math.max(2, Math.round(mean) - 2), m: +mean.toFixed(1) } : {}) };
           if (sport === 'soccer') { // (1.63.5: Real's minute at its start, for the label; the feed's cards known then)
             const h = (+g.period || 1) >= 2 ? 2 : 1; w.m0 = +socMinute(g).toFixed(2); w.h = h; w.hl = +Math.max(0, socLeft(g) - (h === 1 ? 45 : 0)).toFixed(2);
@@ -28796,7 +28839,7 @@ Answer with the JSON object described by the response format.`;
           st.w.push(w); }
       }
       if (!w) continue;
-      const left = Math.max(0, R.secs - (w.s0 - w.w)), lam = R.more * left / R.secs;
+      const lam = hoopsWin(sport, R.hs, R.more, R.pf, R.secs, Math.max(0, w.s0 - w.w)); // (what is still to come in it: the clock's share, or the shape's — B)
       let txt = '', p = null;
       const begun = R.secs < +w.s0 - 0.5; // (1.66.0 a, LR @ TEX: "Next 5 minutes · Q4 9:05–4:05 … 13 so far" for a window under way — "These 5 minutes" once its clock has run)
       // (1.69.0 h1, the watch of DSU @ WIS: "These 5 minutes · Q4 6:10–1:10 · 15+ points in all (about 16.9 expected)" with nothing scored in
