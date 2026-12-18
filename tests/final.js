@@ -20,7 +20,8 @@ const pred = { winner: { team: 'West Georgia', win_probability: 88, projected_sc
 const startAt = new Date(Date.now() - 140 * 60000).toISOString();
 const half = { sport: 'ncaam', kind: 'half', label: 'USI @ WGA', names, frac: 0.5, fracRaw: 0.5, atHalf: true, halfScore: [22, 39], live: { away: 22, home: 39, period: 'Half' }, at: Date.now() - 65 * 60000, start: startAt, ver: '1.21.0', model: 'claude-sonnet-5-5', cost: 0.395, autoUpdates: 2, pred };
 const pl = (teamId, first, last, stats) => ({ teamId, playerId: first + last, player: { firstName: first, lastName: last }, statValues: sv(stats) });
-let box = [pl(1, 'F.', 'Sylla', { min: 30, pts: 9, reb: 6 }), pl(1, 'Jamal', 'Lewless', { min: 33, pts: 12, reb: 3 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 })];
+// (1.69.0 (r), R3: a final box voids a player by his absence only when it lists five a side in basketball — 2 + 2 rows were no whole box)
+let box = [pl(1, 'F.', 'Sylla', { min: 30, pts: 9, reb: 6 }), pl(1, 'Jamal', 'Lewless', { min: 33, pts: 12, reb: 3 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 }), pl(1, 'E', 'F', { min: 20, pts: 4 }), pl(1, 'G', 'H', { min: 20, pts: 4 }), pl(1, 'I', 'J', { min: 20, pts: 4 }), pl(2, 'K', 'L', { min: 10, pts: 2 }), pl(2, 'M', 'N', { min: 10, pts: 2 }), pl(2, 'O', 'Q', { min: 10, pts: 2 })];
 let teamBox = [{ teamId: 1, statValues: sv({ reb: 30, to: 10, '3fg': '5/19', pf: 15 }) }, { teamId: 2, statValues: sv({ reb: 46, to: 9, '3fg': '6/21', pf: 16 }) }];
 const periods = [{ label: '1st', sequence: 1, awayTeamScore: 22, homeTeamScore: 39 }, { label: '2nd', sequence: 2, awayTeamScore: 46, homeTeamScore: 45 }];
 const game = { id: 777, sport: 'ncaam', status: 'inprogress', isClosed: false, gameEndDateTime: null, awayTeamId: 1, homeTeamId: 2, period: 2, periodName: '2nd', timeRemainingMinutes: 0, timeRemainingSeconds: 12, awayTeamScore: 68, homeTeamScore: 84, dateTime: startAt };
@@ -61,7 +62,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   check('H2 0:12 (68-84): every pick has a live line', o.liveLines >= 6 && /LIVE/.test(o.live), { live: o.live, lines: o.liveLines });
   // ---- End 2nd: Real keeps the game in progress for a minute, clock 0:00
   Object.assign(game, { timeRemainingSeconds: 0, periodName: 'End 2nd' });
-  box = [pl(1, 'F.', 'Sylla', { min: 31, pts: 10, reb: 6 }), pl(1, 'Jamal', 'Lewless', { min: 34, pts: 14, reb: 3 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 })];
+  box = [pl(1, 'F.', 'Sylla', { min: 31, pts: 10, reb: 6 }), pl(1, 'Jamal', 'Lewless', { min: 34, pts: 14, reb: 3 }), pl(2, 'A', 'B', { min: 10, pts: 2 }), pl(2, 'C', 'D', { min: 10, pts: 2 }), pl(1, 'E', 'F', { min: 20, pts: 4 }), pl(1, 'G', 'H', { min: 20, pts: 4 }), pl(1, 'I', 'J', { min: 20, pts: 4 }), pl(2, 'K', 'L', { min: 10, pts: 2 }), pl(2, 'M', 'N', { min: 10, pts: 2 }), pl(2, 'O', 'Q', { min: 10, pts: 2 })];
   teamBox = [{ teamId: 1, statValues: sv({ reb: 31, to: 10, '3fg': '5/19', pf: 16 }) }, { teamId: 2, statValues: sv({ reb: 47, to: 9, '3fg': '6/21', pf: 16 }) }];
   await sleep(7000);
   o = await look();

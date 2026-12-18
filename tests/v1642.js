@@ -102,7 +102,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const ers = fs.existsSync(path.join(OUT, 'errors.json')) ? JSON.parse(fs.readFileSync(path.join(OUT, 'errors.json'), 'utf8')) : null;
   const reqs = [...answered].map(x => x.replace(/^req_\d+_/, ''));
   check('…the replay: the reading is made from the file alone, Claude answered through the bridge (req_NN_reading, req_NN_picks)', reqs.includes('reading') && reqs.includes('picks'), { reqs, log: klog.slice(-600) });
-  check('…saved and shown: CLE -4.5 on the panel, pred:nba:77 saved', /CLE -4\.5/.test(pan) && !!(preds['pred:nba:77'] && preds['pred:nba:77'].pred), pan.slice(0, 400));
+  // (1.69.0: one minus on one screen — the panel writes "CLE −4.5" as the card does, k1 and the review's R4)
+  check('…saved and shown: CLE −4.5 on the panel, pred:nba:77 saved', /CLE [-−]4\.5/.test(pan) && !!(preds['pred:nba:77'] && preds['pred:nba:77'].pred), pan.slice(0, 400));
   check('…no page error, nothing but GETs to "Real", nothing sent outside', ers && !ers.errs.length && !ers.aborted.some(x => /^(POST|PUT|DELETE)/.test(x)), ers);
   const unk = Object.keys((ers && ers.unknown) || {});
   check('…every read the reading made was in the file (only the pool\'s past days are not — seedPool\'s head start after a reading, which the helper never makes)', ers && unk.every(k => /^\/games\/nba\/day\//.test(k)), unk);
