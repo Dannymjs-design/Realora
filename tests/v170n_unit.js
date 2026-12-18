@@ -43,7 +43,7 @@ const REC = (away = 2.9, home = 3.1, pp = null) => ({ sport: 'nhl', at: Date.now
   pred: { projected_points: { away, home }, ...(pp ? { period_points: pp } : {}), winner: { team: home >= away ? 'TOR' : 'BOS', win_probability: 55 }, team_picks: [], player_props: [] } });
 const tp = (market, pick, team, counts = 'score') => ({ market, pick, team, counts, confidence: 60, reason: 'r' });
 const NAMES = ['trackPick', 'trackPick0', 'liveBase', 'nhlWalk', 'nhlWalkS', 'nhlStAt', 'nhlQ', 'cur', 'fracLeftRaw', 'PULL_SECS', 'PULL_RS', 'EN_RATE', 'X_RATE', 'EN_M', 'X_M', 'PULL_AGAIN', 'pullAgain',
-  'NHL_SH_ALL', 'nhlSh', 'NHL_ST', 'NHL_ST_S', 'PULL_3', 'EN_M3', 'X_M3', 'NHL_3_LATE', 'pull3At', 'nhlGaDist', 'NHL_OT_GOAL', 'NHL_OT_RATE', 'projLive', 'scalpPlan', 'settings'];
+  'NHL_SH_ALL', 'nhlSh', 'NHL_ST', 'NHL_ST_S', 'PULL_3', 'EN_M3', 'X_M3', 'NHL_3_LATE', 'pull3At', 'nhlGaDist', 'NHL_OT_GOAL', 'NHL_OT_RATE', 'projLive', 'gameProjHtml', 'scalpPlan', 'settings'];
 const mk = () => { const S = load(NAMES, { settings: { minConf: 60, totalsHigh: true } }); Object.assign(S.cur, { sport: 'nhl', watch: { sport: 'nhl', id: 70 }, key: 'nhl:70' }); return S; };
 const set = (S, g, per = []) => { Object.assign(S.cur, { game: g, livePeriods: per, liveBox: [], liveTeamBox: [], boxAt: Date.now(), finalBox: null }); return g; };
 const S = mk(), rec = REC();
@@ -158,6 +158,9 @@ T('A the state\'s own rates (NHL_ST): seven states — level, up and down 1, 2, 
   T('B (N2) the 1st, 2nd and 3rd at several scores — 3-0 and 1-1 with 10:00 left in the 2nd among them: the parts played, the part being played and the parts to come add up to the Final (169043d: off by up to 0.15)', () => [W < 1e-6 && N2.every(([, z]) => z), N2.map(([k, z]) => `${k}: ${z ? `${z.parts.map(v => v.toFixed(3)).join('/')} vs ${z.fin.map(v => v.toFixed(3)).join('/')}` : 'none'}`)]);
   const nx = N2[0][1] && (() => { set(S, G(3, 0, 2, 10, 0), rows([[2, 0], [1, 0]])); const P = S.projLive(r); return P && P.part(pp[2]); })();
   T('B (N2) … the 3rd still to come at 3-0 with 10:00 left in the 2nd: the walk\'s share — its own number on the part, the reading\'s in its title', () => [nx && nx.state === 'next' && Array.isArray(nx.proj) && nx.proj.every(Number.isFinite) && Math.abs(nx.proj[0] - 2.9 / 3) > 1e-3, nx]);
+  // (N2a: the Final's title said the parts may not add up to it — stale for the NHL, where they now do but for the rounding of what is shown)
+  const fh = (() => { try { set(S, G(3, 0, 2, 10, 0), rows([[2, 0], [1, 0]])); return S.gameProjHtml(r.pred, r) || ''; } catch (e) { return `threw: ${e.message}`; } })(), ft = (fh.match(/title="the reading: [^"]*— the parts [^"]*"/g) || []);
+  T('B (N2a) the Final\'s title in the NHL: the parts add up to it, the parts as shown off it by the rounding alone — never "may not add up" (e77ddc3: may not add up)', () => [ft.length === 2 && ft.every(x => /the parts add up to it/.test(x) && /rounding alone/.test(x) && !/may not add up/.test(x)), ft]);
 }
 
 // ─────────────────────────────── C. Wait for the drop's "after the next goal" ───────────────────────────────
@@ -239,6 +242,32 @@ T('F4 "Wait for the drop" for a line that can\'t lose: the nearest line at the b
   let prev = null;
   for (let s = 0; s < 20; s++) { const sx = 300 - 2 * s, q = px(W, Gs(2, 2, sx), true), cut = q.map(x => (x.c && x.c.lvc != null ? x.c.lvc * sx : null)); kept += cut.filter(v => v != null).length; if (prev) prev.forEach((v, i) => { if (v != null && cut[i] != null) { same++; if (Math.abs(v - cut[i]) > 1.5) far++; } }); prev = cut; }
   T('N4 (guard) 2-2 from 5:00 left, a redraw every 2 s: a level line\'s cut — where the band it draws drops — stays put on the clock (within the bisect\'s 1.5 s)', () => [kept > 20 && same > 20 && !far, { kept, same, far }]);
+  // (N4a of its re-review: each kept cut against a fresh tab's bisect of the same moment — a fresh instance of the script —, not only
+  //  against the cut kept a redraw before: a kept cut within the bisect's 1.5 s of the fresh one, a kept floor — the band held at least
+  //  that far — never past where a fresh bisect drops it, and the two agreeing on whether there is a cut at all)
+  const cutOf = (Wx, g) => lines.map(([m, p, tm]) => { set(Wx, g); const x = Wx.trackPick(tp(m, p, tm), false, r, g, []); const c = x && x.nums && typeof x.nums.lvlCut === 'function' ? x.nums.lvlCut() : null; const sx = +g.timeRemainingMinutes * 60 + +g.timeRemainingSeconds + (3 - g.period) * 1200; return c ? (c.lvc != null ? ['c', c.lvc * sx] : c.lvf != null ? ['f', c.lvf * sx] : null) : null; });
+  const fr = { n: 0, cc: 0, viol: [], worst: 0 };
+  for (const [a, S0, N] of [[2, 300, 60], [1, 180, 45]]) { const Wk = mk();
+    for (let s = 0; s < N; s++) { const sx = S0 - 2 * s; if (sx < 5) break; const g = Gs(a, a, sx), k = cutOf(Wk, g); if (s % 5) continue; const f = cutOf(mk(), g);
+      k.forEach((v, i) => { const u = f[i]; if (!v && !u) return; fr.n++; const at = `${a}-${a} ${sx}s ${lines[i][1]} kept ${JSON.stringify(v)} fresh ${JSON.stringify(u)}`;
+        if (v && u && v[0] === 'c' && u[0] === 'c') { fr.cc++; const d = Math.abs(v[1] - u[1]); fr.worst = Math.max(fr.worst, d); if (d > 1.5) fr.viol.push(at); return; }
+        if (!v || !u || (v[0] === 'f' && u[0] === 'c' && u[1] > v[1] + 1.5)) fr.viol.push(at); }); } }
+  T(`N4a (guard) a kept cut against a fresh tab's own bisect of the same moment — 2-2 from 5:00 and 1-1 from 3:00 left, a redraw every 2 s, compared every 10 s: within 1.5 s, a kept floor never past a fresh cut, both or neither (${fr.n} compared, ${fr.cc} cut against cut, the widest ${fr.worst.toFixed(2)} s)`, () => [fr.n > 30 && fr.cc > 10 && !fr.viol.length, fr.viol.slice(0, 4)]);
+}
+
+// ─────────────────────────────── N4b of its re-review. a made-up game's fractional moment and the walk's memo ───────────────────────────────
+{ // (the walks are kept by the whole second they are walked from — ENW_MEMO, NHQ_MEMO —; a made-up game's moment can be fractional — Wait
+  //  for the drop's after-the-next-goal game (stw) from scalpPlan's bisect, a stop point's checkpoint, the path chart's —, and it used to be
+  //  walked at its fraction and kept under the whole second: the live card at that second then read the fractional walk. e77ddc3: a made-up
+  //  game at 312.4 s moved the card at 312 s by 1.8e-4, and a plan from 2:30 at 2-3 the card at 0:37 by 1.2e-3. Now walked at the second.)
+  const r = REC(2.9, 3.2), u55 = tp('Total Goals', 'Under 5.5', 'game'), u65 = tp('Total Goals', 'Under 6.5', 'game'), px = (W, t, g) => { set(W, g); const x = W.trackPick(t, false, r, g, []); return x && x.p; };
+  const A = mk(), B = mk(), pA = px(A, u55, Gs(3, 1, 312)), g0 = set(B, Gs(3, 1, 312));
+  B.trackPick(u55, false, r, { ...g0, madeUp: true, kickoff: false, fracKnown: 312.4 / 3600, stw: 1 }, []);
+  const pB = px(B, u55, Gs(3, 1, 312));
+  T('N4b a made-up game at 312.4 s left (Wait for the drop\'s after-the-next-goal game) leaves the live card at 312 s as a fresh tab prices it — 3-1, Under 5.5, within 1e-9 (e77ddc3: 1.8e-4 apart)', () => [Number.isFinite(pA) && Math.abs(pA - pB) < 1e-9, [pA, pB]]);
+  const C = mk(), D = mk(); set(C, Gs(2, 3, 150)); let pl = null; try { pl = C.scalpPlan(u65, r, true); } catch (e) { pl = { err: e.message }; }
+  let worst = 0, wAt = null, n = 0; for (let sx = 150; sx >= 1; sx--) { const a = px(C, u65, Gs(2, 3, sx)), b = px(D, u65, Gs(2, 3, sx)); if (!Number.isFinite(a) || !Number.isFinite(b)) continue; n++; const d = Math.abs(a - b); if (d > worst) { worst = d; wAt = sx; } }
+  T('N4b after Wait for the drop plans an Under 6.5 from 2:30 left at 2-3, the live card at every second to the end is a fresh tab\'s, within 1e-9 (e77ddc3: 1.2e-3 apart at 0:37)', () => [pl && !pl.err && n > 140 && worst < 1e-9, { plan: pl && (pl.min ?? pl.err), n, worst, at: wAt }]);
 }
 
 // ─────────────────────────────── R4. "Games like this" on the Total tile ───────────────────────────────

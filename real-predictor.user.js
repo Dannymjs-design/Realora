@@ -18373,12 +18373,18 @@ Answer with the JSON object described by the response format.`;
    *  (`now`): then it stays out while the side trails by 1 to 3. */
   const pullAt = (s, m, now, PS = PULL_SECS) => (m < 1 ? 0 : now && m <= 3 ? PULL_SHARE : m > 2 ? 0 : PULL_SHARE * Math.max(0, Math.min(1, (PS[m] + PULL_RAMP / 2 - s) / PULL_RAMP)));
   const ENW_MEMO = new Map();
+  /* 1.70.1 (n), N4b of its re-review — the walks are kept by the whole second they are walked from (ENW_MEMO, NHQ_MEMO), so they are
+   * walked at that second: a made-up game's fractional moment (scalpPlan's bisect, a stop point's checkpoint) walked at 312.4 s and kept
+   * under 312 moved the live card's price at 312 s by what had been asked before it (up to 1.2e-3). The time left and a power play's
+   * time left are rounded at the door — at least a second while there is any. */
+  const ENW_DOOR = (sx, pp) => ({ sx: Math.max(1, Math.round(sx)), pp: pp && Number.isFinite(+pp.rem) ? { ...pp, rem: Math.max(0, Math.round(+pp.rem)) } : pp });
   /** 1.65.0 (e) — the rest of regulation walked over the margin: sx seconds left at a - h, each side's usual goals a second (eA, eH), a
    *  power play from now (pp: { rem, r: [away, home] a second }), Real's empty net now (enSide: the side that pulled). The stretch before
    *  any pull can come (over 5:00 left) only moves the margin (two Poissons); from there 5-second steps. → { d: what the pull adds to each
    *  side's goals, pEN: [the away side scores an empty-net goal, the home side], any } — memoized: the cards price it every second. */
   function nhlWalk(a, h, sx, eA, eH, pp, enSide, post = false) {
     if (!(sx > 0) || !(eA >= 0) || !(eH >= 0)) return null;
+    ({ sx, pp } = ENW_DOOR(sx, pp)); // (1.70.1 (n), N4b: walked at the whole second it is kept under)
     const key = [a, h, Math.round(sx), eA.toFixed(8), eH.toFixed(8), pp ? `${Math.round(pp.rem)}:${(+pp.r[0]).toFixed(8)}:${(+pp.r[1]).toFixed(8)}` : '', enSide || '', post ? 'p' : ''].join('|');
     if (ENW_MEMO.has(key)) return ENW_MEMO.get(key);
     const ppEnd = pp ? sx - pp.rem : sx, rAt = (s, i) => (pp && s > ppEnd ? +pp.r[i] : i ? eH : eA);
@@ -18450,6 +18456,7 @@ Answer with the JSON object described by the response format.`;
   const NHL_ST_X = 12, NHL_T3 = 1200, NHL_ST_DT = 10, NHL_ST_FINE = 360; // (goals a side added at most — the rest lumped there —; 10-second steps until 6:00 left, ENW_DT's 5 after)
   function nhlWalkS(a, h, sx, qA, qH, pp, enSide, post = false, noPull = false) {
     if (!(sx > 0) || !(qA >= 0) || !(qH >= 0)) return null;
+    ({ sx, pp } = ENW_DOOR(sx, pp)); // (1.70.1 (n), N4b: as nhlWalk)
     const key = ['s', a, h, Math.round(sx), qA.toExponential(7), qH.toExponential(7), pp ? `${Math.round(pp.rem)}:${(+pp.r[0]).toExponential(7)}:${(+pp.r[1]).toExponential(7)}` : '', enSide || '', post ? 'p' : '', noPull ? 'n' : ''].join('|');
     if (ENW_MEMO.has(key)) return ENW_MEMO.get(key);
     const ppEnd = pp ? sx - pp.rem : sx, q = [qA, qH];
@@ -18519,6 +18526,7 @@ Answer with the JSON object described by the response format.`;
   const NHQ_MEMO = new Map();
   function nhlQ(a0, h0, s0, rA, rH, post) {
     if (!(s0 > 0) || !(rA >= 0) || !(rH >= 0)) return null;
+    s0 = ENW_DOOR(s0, null).sx; // (1.70.1 (n), N4b: as the walks)
     const key = [a0, h0, Math.round(s0), rA.toFixed(7), rH.toFixed(7), post ? 'p' : ''].join('|');
     if (NHQ_MEMO.has(key)) return NHQ_MEMO.get(key);
     const S = nhlSh(3600 - s0); if (!(S > 1e-6)) return null;
@@ -18623,11 +18631,6 @@ Answer with the JSON object described by the response format.`;
   const convDist = (d1, d2, sign) => { const o = new Map(); for (const [x, p1] of d1) for (const [y, p2] of d2) { const z = x + sign * y; o.set(z, (o.get(z) || 0) + p1 * p2); } return o; };
   /** 1.70.1 (n) — a joint of each side's goals added ([x, y, chance]) with more of each side's added (two distributions, independent of it) */
   const jAdd = (J, dA, dH) => { const M = new Map(), K = 64; for (const [x, y, p] of J) for (const [u, pu] of dA) for (const [v, pv] of dH) { const q = p * pu * pv; if (q < 1e-12) continue; const k = (x + u) * K + y + v; M.set(k, (M.get(k) || 0) + q); } return [...M].map(([k, q]) => [Math.floor(k / K), k % K, q]); };
-  /** 1.70.1 (n) — a goalie's goals against still to come, as his line settles (an overtime goal counts, the shoot-out's never), from the state
-   *  walk's joint (B.J: each side's goals added in regulation, at the score B.a - B.h): the other side's (o: 0 away, 1 home) less those into
-   *  his empty net — B.enE[o], taken from the games the other side ends ahead in, the only ones his net is ever empty in —, and at a level
-   *  end the other side's overtime goal (half of NHL_OT_GOAL: the regular season's 5 minutes at 3-on-3, either side alike; the play-offs'
-   *  always). The one rest the combos draw his goals against from too (sgpVar). → Map(goals → chance), or null */
   /** (1.70.1 (n), N3 of its re-review) the regular season's 5-minute overtime at 3-on-3: its goals a minute — measured offline, once, on the
    *  two seasons' NHL games level after regulation (2025-26: 207 of 326 decided in the overtime, 63.5%; 2026-27: 80 of 124, 64.5%; each
    *  season's fit says the other's within a point, 1.29's 0.17 — 57.3% — six to seven points under both) and kept as a constant: no request
@@ -18637,6 +18640,8 @@ Answer with the JSON object described by the response format.`;
    *  its last two — fit one season better and the other worse: one rate.) */
   const NHL_OT_RATE = 0.203;
   const NHL_OT_GOAL = 1 - Math.exp(-NHL_OT_RATE * 5); // (an overtime's goal in the regular season: about 64 in 100)
+  /** (1.70.1 (n)) nhlGaDist's share of the other side's goals that go into his empty net: its empty-net goals (en) over its goals in the
+   *  games it ends ahead in (J at a - h; o: the other side, 0 away, 1 home) */
   const nhlGaQ = (J, o, a, h, en) => { let nl = 0; for (const [x, y, p] of J) { const n = o ? y : x; if ((o ? h + y : a + x) > (o ? a + x : h + y)) nl += n * p; } return en > 0 && nl > 0 ? Math.min(1, en / nl) : 0; };
   /** (1.70.1 (n)) a goalie's side for nhlGaDist's o — the OTHER side, whose goals are his against: 0 away, 1 home; by his box row, else his
    *  pick's team, else his projection's; −1 unknown */
@@ -18645,6 +18650,11 @@ Answer with the JSON object described by the response format.`;
     const nm = namesOf(rec), pl = (rec?.pred?.player_projections || []).find(x => x?.player && samePl(x.player, t.player)), sd = sideIn(String(t.team || ''), nm) || sideIn(String(pl?.team || ''), nm);
     return sd === 'a' ? 1 : sd === 'h' ? 0 : -1;
   };
+  /** 1.70.1 (n) — a goalie's goals against still to come, as his line settles (an overtime goal counts, the shoot-out's never), from the state
+   *  walk's joint (B.J: each side's goals added in regulation, at the score B.a - B.h): the other side's (o: 0 away, 1 home) less those into
+   *  his empty net — B.enE[o], taken from the games the other side ends ahead in, the only ones his net is ever empty in —, and at a level
+   *  end the other side's overtime goal (half of NHL_OT_GOAL: the regular season's 5 minutes at 3-on-3, either side alike; the play-offs'
+   *  always). The one rest the combos draw his goals against from too (sgpVar). → Map(goals → chance), or null */
   function nhlGaDist(B, o, post) {
     const J = B && B.J; if (!Array.isArray(J) || !J.length || !(o === 0 || o === 1)) return null;
     const a = +B.a || 0, h = +B.h || 0, en = Array.isArray(B.enE) ? Math.max(0, +B.enE[o] || 0) : 0, q = nhlGaQ(J, o, a, h, en), pOT = 0.5 * (post ? 1 : NHL_OT_GOAL), D = new Map();
@@ -27877,7 +27887,7 @@ Answer with the JSON object described by the response format.`;
       const att = a0 != null && nA != null ? Math.max(nA + Math.max(0, a0 - atA) * cut, now[0] + (Number.isFinite(more) ? more : 0)) : null;
       return { have: now[0], more: Number.isFinite(more) ? more : 0, secs: B.secs, ticks: !L.gone, gone: L.gone, nowTxt, ...(att != null && Number.isFinite(att) ? { att } : {}) };
     };
-    return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on }; // (1.65.0 b: on: the dot beside a player on the floor now)
+    return { final, fbox, fresh, legend, part, fin, team, pl, ot, on: x => !final && fresh && !!lineOf(x)?.on, ...(nwOn ? { nw: 1 } : {}) }; // (1.65.0 b: on: the dot beside a player on the floor now) (1.70.1 (n), N2a: nw — the NHL's parts are the walk's own, so they add up to the Final)
   }
   /** (1.63.8, the props watch — ATL @ POR: Corey Kispert, 20 minutes and 10 points, and Micah Potter had no row on the Projections tab; the
    *  NHL game had seven skaters a side) the players Real's box has on the floor, ice or pitch whom this reading did not project, named under
@@ -28050,7 +28060,7 @@ Answer with the JSON object described by the response format.`;
       const fin = (k, i) => {
         const read = r1(p.projected_points?.[k]), f = lv.fin;
         if (f.got) return gotTd(f.got[i], read, `the reading: ${read}`);
-        return Number.isFinite(f.more[i]) ? nowTd(f.have[i], f.more[i], f.secs, `the reading: ${read} — the parts may not add up to it exactly`, p.projected_points?.[k], gk(`fin|${k}`), false, f.kp ? f.kp[i] : 0) : `<td><b>${esc(read)}</b></td>`;
+        return Number.isFinite(f.more[i]) ? nowTd(f.have[i], f.more[i], f.secs, `the reading: ${read} — ${lv.nw ? 'the parts add up to it — each is shown to a tenth, so the parts as shown can be 0.1 or 0.2 off it from the rounding alone' : 'the parts may not add up to it exactly'}`, p.projected_points?.[k], gk(`fin|${k}`), false, f.kp ? f.kp[i] : 0) : `<td><b>${esc(read)}</b></td>`;
       };
       // 1.41 — overtime's own column, next to the Final, once overtime has started (or is next, level at "End …"): what it has come to ›
       //  what is still to come of the game, all of it overtime now — regulation's parts and this add up to the Final
