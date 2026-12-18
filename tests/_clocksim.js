@@ -99,6 +99,12 @@ const LATE_KINDS = {
   nhllate: { L0: 150, run: [8, 40], stop: [15, 45], rate: 1 / 8, note: 0.4, ft: 0 },
   nflnorm: { L0: 900, run: [25, 45], stop: [20, 90], rate: 1 / 30, note: 0.3, ft: 0 },
   nfllate: { L0: 150, run: [4, 12], stop: [25, 60], rate: 1 / 30, note: 0.4, ft: 0 },
+  // (the review of 1.69.0 (L2)) a clock running through several plays: football's running game (a play every ~40 s, the clock running
+  // between them), hockey's long shifts, a basketball half's long stretches with Real's store at its plays
+  // (`gap`: Real's plays while the clock runs come every gap[0]–gap[1] s, not at random)
+  nflrun: { L0: 900, run: [120, 300], stop: [20, 60], rate: 1 / 40, gap: [32, 45], note: 0.3, ft: 0 },
+  nhlrun: { L0: 1200, run: [60, 180], stop: [15, 40], rate: 1 / 25, gap: [10, 40], note: 0.4, ft: 0 },
+  run: { L0: 720, run: [30, 90], stop: [5, 30], rate: 1 / 12, gap: [4, 20], note: 0.5, ft: 0.2 },
 };
 function lateGame(kind, sport, seed) {
   const K = LATE_KINDS[sport === 'nhl' || sport === 'nfl' ? sport + kind : kind], r = rng(seed), seg = []; let t = 0, left = K.L0, run = true;
@@ -106,7 +112,7 @@ function lateGame(kind, sport, seed) {
   const C = x => { if (x <= 0) return K.L0; for (const s of seg) if (x < s.t1) return s.run ? Math.max(0, s.left0 - (x - s.t0)) : s.left0; return 0; };
   const plays = []; let a = 0, h = 0;
   for (const s of seg) {
-    if (s.run) { for (let x = s.t0 + U(r, [0.5, 3]); x < s.t1 - 0.3; x += -Math.log(1 - r()) / K.rate) { if (r() < 0.25 && kind === 'norm') { if (r() < 0.5) a += 2; else h += 2; } plays.push({ t: x, a, h, note: '' }); } }
+    if (s.run) { for (let x = s.t0 + U(r, [0.5, 3]); x < s.t1 - 0.3; x += K.gap ? U(r, K.gap) : -Math.log(1 - r()) / K.rate) { if (r() < 0.25 && kind === 'norm') { if (r() < 0.5) a += 2; else h += 2; } plays.push({ t: x, a, h, note: '' }); } }
     else {
       if (r() < 0.3) { if (r() < 0.5) a += 2; else h += 2; }
       const nt = r() < K.note ? (r() < 0.6 ? (sport === 'nhl' ? 'Stoppage (icing)' : sport === 'nfl' ? 'Incomplete pass' : 'Personal foul on H. Wallace') : 'Timeout') : '';
@@ -122,6 +128,9 @@ function latePushes(G, mode0, seed) {
   const scoreAt = x => { let last = null; for (const p of G.plays) if (p.t <= x) last = p; return last; };
   if (espn) { const re = rng(seed * 11 + 1); let v = null, sc = null, nextUp = U(re, [0, 10]), last = null; for (let t = 0; t < G.end; t += 3.6) { while (nextUp <= t) { v = G.C(nextUp - 9); sc = scoreAt(nextUp - 9); nextUp += U(re, [8, 12]); } if (v != null && v !== last) { out.push({ t: t + 0.3, v: Math.round(v), a: sc ? sc.a : 0, h: sc ? sc.h : 0, src: 'espn' }); last = v; } } }
   if (mode === 'reads') { for (let t = 3 + U(r, [0, 5]); t < G.end; t += 9 + U(r, [0, 0.6])) { const p = scoreAt(t - 3); out.push({ t, v: G.C(t - 3), a: p ? p.a : 0, h: p ? p.h : 0, note: p ? p.note : '', src: 'read' }); } }
+  // (the review of 1.69.0 (L2)) reads with spells of only the live check's: the clock read every 9 s is skipped while an in-game update
+  // is made (cur.phase 'busy') and rests after a failed read — a spell of 72–144 s every 2–4 minutes in which only every 4th read lands
+  else if (mode === 'reads36') { let busyTo = -1, nextBusy = U(r, [30, 120]), k = 0; for (let t = 3 + U(r, [0, 5]); t < G.end; t += 9 + U(r, [0, 0.6]), k++) { if (t >= nextBusy && busyTo < t) { busyTo = t + U(r, [72, 144]); nextBusy = busyTo + U(r, [120, 240]); k = 0; } if (t < busyTo && k % 4) continue; const p = scoreAt(t - 3); out.push({ t, v: G.C(t - 3), a: p ? p.a : 0, h: p ? p.h : 0, note: p ? p.note : '', src: 'read' }); } }
   else {
     for (const p of G.plays) out.push({ t: p.t + (mode === 'dense' ? 3 : U(r, [1, 4])), v: p.v, a: p.a, h: p.h, note: p.note, src: 'store' });
     if (mode === 'dense') for (const s of G.seg) if (s.run) for (let x = s.t0 + 1; x < s.t1; x += 1) { const p = scoreAt(x); out.push({ t: x + 3, v: G.C(x), a: p ? p.a : 0, h: p ? p.h : 0, note: '', src: 'store' }); }
@@ -132,14 +141,19 @@ function latePushes(G, mode0, seed) {
 const LATE_NAMES = ['extSee', 'clockNow', 'clockEst', 'noteObs', 'glideTo', 'storeGame', 'stopSee', 'cur', 'clockObs', 'settings', 'view'];
 function lateRun(S, sport, kind, mode, seed, r = 0.05) {
   const G = lateGame(kind, sport, seed), ev = latePushes(G, mode, seed), base = 1.75e12 + seed * 1e7;
-  const per = kind === 'norm' ? (sport === 'ncaam' ? 1 : 2) : sport === 'ncaam' ? 2 : sport === 'nhl' ? 3 : 4;
+  const per = kind === 'norm' || kind === 'run' ? (sport === 'ncaam' ? 1 : 2) : sport === 'ncaam' ? 2 : sport === 'nhl' ? 3 : 4;
   const gm = (v, a, h, note) => { const o = { period: per, periodName: String(per), timeRemainingMinutes: Math.floor(v / 60), timeRemainingSeconds: Math.floor(v % 60), status: 'inprogress', awayTeamScore: a, homeTeamScore: h, liveNote: note }; if (v < 60) o.clockDecimal = (Math.floor(v * 10) / 10).toFixed(1); return o; };
   const id = 800 + seed; Object.assign(S.cur, { key: `${sport}:${id}`, sport, watch: { id, sport }, gameId: id, data: { names: { a: ['AWY', 'Away'], h: ['HOM', 'Home'] } } });
   S.cur.game = { id, sport, ...gm(G.K.L0, 0, 0, ''), awayTeam: { key: 'AWY', name: 'Away' }, homeTeam: { key: 'HOM', name: 'Home' } }; delete S.cur.game.liveNote; S.cur.gameAt = base;
   S.view.open = true;
   if (mode.startsWith('reads')) { S.noteObs(S.cur.game, base, 'read'); S.stopSee(null, S.cur.game, base, 'read', S.cur.game); } else S.storeGame(gm(G.K.L0, 0, 0, ''), base); // (the store's first look: never a sighting)
-  const est = { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, m = { rise: 0, riseN: 0, riseMax: 0, big: 0, err: 0, n: 0, dip: 0, jump: 0 };
-  let i = 0, prev = null, prevP = null, prevSc = 0, rising = false, riseNow = 0;
+  // (the review of 1.69.0 (L2)) and the other way: the clock shown falling faster than a clock does in one frame (a catch-up after it
+  // waited — `drop` the largest, `fall` all of it; a fall past 1 s in a frame counted in `snap`) and how long it stood still while the
+  // true clock ran (`frz`, s)
+  // — and the rises inside the rule book's late window (`riseL`, `riseNL`: the NBA's and the WNBA's last 2:00, college's last minute)
+  const est = { flip: false, hist: [], used: 0, ignored: 0, brk: 0 }, m = { rise: 0, riseN: 0, riseMax: 0, big: 0, err: 0, n: 0, dip: 0, jump: 0, drop: 0, fall: 0, snap: 0, frz: 0, riseL: 0, riseNL: 0 };
+  const lw = kind === 'late' ? ({ nba: 120, wnba: 120, ncaam: 60, ncaaw: 60 })[sport] || 0 : 0;
+  let i = 0, prev = null, prevP = null, prevSc = 0, rising = false, riseNow = 0, tPrev = null;
   for (let t = 0.1; t < G.end; t += 0.1) {
     let got = false;
     while (i < ev.length && ev[i].t <= t) {
@@ -152,19 +166,22 @@ function lateRun(S, sport, kind, mode, seed, r = 0.05) {
     const shown = S.glideTo(c, now), tv = G.C(t); if (tv <= 0) break;
     const sc = (+S.cur.game.awayTeamScore || 0) + (+S.cur.game.homeTeamScore || 0), proj = sc + r * shown;
     if (prev != null) {
+      if (shown > prev + 0.02 && tv <= lw) { m.riseL += shown - prev; if (!rising) m.riseNL++; }
       if (shown > prev + 0.02) { m.rise += shown - prev; if (!rising) { m.riseN++; riseNow = 0; } riseNow += shown - prev; rising = true; m.riseMax = Math.max(m.riseMax, riseNow); if (riseNow >= 1 && riseNow - (shown - prev) < 1) m.big++; } else rising = false;
+      const fl = prev - shown - 0.1; if (fl > 1e-6) { m.drop = Math.max(m.drop, fl); m.fall += fl; if (fl > 1) m.snap++; }
+      if (Math.abs(shown - prev) < 1e-9 && tPrev != null && tv < tPrev - 1e-9) m.frz += 0.1;
       const dp = proj - prevP - (sc - prevSc);
       if (dp > 1e-6) m.jump += dp; else if (dp < -1e-6 && !got) m.dip += -dp;
     }
-    m.err += Math.abs(shown - tv); m.n++; prev = shown; prevP = proj; prevSc = sc;
+    m.err += Math.abs(shown - tv); m.n++; prev = shown; prevP = proj; prevSc = sc; tPrev = tv;
   }
   m.err /= Math.max(1, m.n);
   return m;
 }
 /** lateRun over seeds 1…n, summed (rises, dips, jumps) and averaged (the error). */
 function lateSuite(S, sport, kind, mode, n = 6) {
-  const g = { riseN: 0, big: 0, rise: 0, riseMax: 0, err: 0, dip: 0, jump: 0 };
-  for (let seed = 1; seed <= n; seed++) { const m = lateRun(S, sport, kind, mode, seed); g.riseN += m.riseN; g.big += m.big; g.rise += m.rise; g.riseMax = Math.max(g.riseMax, m.riseMax); g.err += m.err / n; g.dip += m.dip; g.jump += m.jump; }
+  const g = { riseN: 0, big: 0, rise: 0, riseMax: 0, err: 0, dip: 0, jump: 0, drop: 0, fall: 0, snap: 0, frz: 0, riseL: 0, riseNL: 0 };
+  for (let seed = 1; seed <= n; seed++) { const m = lateRun(S, sport, kind, mode, seed); g.riseN += m.riseN; g.big += m.big; g.rise += m.rise; g.riseMax = Math.max(g.riseMax, m.riseMax); g.err += m.err / n; g.dip += m.dip; g.jump += m.jump; g.drop = Math.max(g.drop, m.drop); g.fall += m.fall; g.snap += m.snap; g.frz += m.frz; g.riseL += m.riseL; g.riseNL += m.riseNL; }
   for (const k of Object.keys(g)) g[k] = +g[k].toFixed(2);
   return g;
 }
