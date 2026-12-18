@@ -127,4 +127,17 @@ const sim = (sport, kind, mode, n = 6) => { const S = load(LATE_NAMES, { setting
   const ps = [...Array.from({ length: 10 }, (_, i) => ob(100 - i, i)), ob(90, 10, { stop: true, note: 'Timeout' }), ob(89, 71)];
   T('…after a timeout Real\'s notice told, the first push of a store that sends every second: still running 1.2 s after it, 1 s past it at most (that build: taken as stopped at 1.0 s)', () => { const e = S.clockEst(ps, at(72.2), 'nba'), e2 = S.clockEst(ps, at(73), 'nba'); return [e.running === true && e.left >= 88 && e2.running === false, [e, e2]]; });
 }
+// ── 6. the merge's check: one long stop is no stop-heavy spell (tests/combos.js: the leg's clock still 0.7 s apart after Real's clock had
+// stood for minutes — read every 1.5 s there, the share thin for most of a minute of play) ──
+{
+  const S = load(['clockEst']), b = 1.75e12, at = s => b + s * 1000;
+  // NBA 2nd quarter, Real read every 9 s: running 2 minutes, a 150 s TV timeout (the same clock read 17 times), then play on again
+  const rd = []; let t = 0, left = 600; const push = () => rd.push({ key: 'nba:1', period: 2, left, at: b + t * 1000, src: 'read' });
+  for (; t < 120; t += 9) { left -= 9; push(); } for (let k = 0; k < 150; k += 9, t += 9) push(); for (let k = 0; k < 2; k++) { t += 9; left -= 9; push(); }
+  T('6. NBA, Real read every 9 s, play on again after a 150 s timeout: 4 s after a read the clock has run on (before: held at the read all through play\'s first 45 s — a stop-heavy spell read from one long stop)', () => { const e = S.clockEst(rd, at(t + 4), 'nba'); return [e.left < left - 3 && e.running === true, { read: left, est: e.left }]; });
+  // (guard) a spell of short stops — 20 s stops, 4 s runs, read every 4 s: the share thin over six stoppages — still holds at the read
+  const sp = []; let t2 = 0, l2 = 400; const p2 = () => sp.push({ key: 'nba:1', period: 2, left: l2, at: b + t2 * 1000, src: 'read' });
+  p2(); for (let k = 0; k < 6; k++) { for (let q = 0; q < 20; q += 4) { t2 += 4; p2(); } t2 += 4; l2 -= 4; p2(); }
+  T('…(guard) a spell of short stops (six of 20 s, 4 s of play between them, read every 4 s): still held at the read, waiting for Real', () => { const e = S.clockEst(sp, at(t2 + 3), 'nba'); return [e.left === l2, { read: l2, est: e.left, share: e.share }]; });
+}
 done();

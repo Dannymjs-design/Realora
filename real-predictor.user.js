@@ -23984,8 +23984,9 @@ Answer with the JSON object described by the response format.`;
     for (let i = 1; i < obs.length; i++) { const dt = (obs[i].at - obs[i - 1].at) / 1000, dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 4 && dt <= 60 && dc >= -0.5) { lgDt += dt; lgDc += Math.max(0, Math.min(dt, dc)); lgs.push(dt); } }
     const dense = last.src === 'store' && (lgDt > 0 ? lgDc / lgDt < 0.25 : gaps.length >= 3 && gap <= 4);
     // the share of the time this game's clock has been running lately (sightings of the last 3 minutes, starting from the sport's usual)
-    const recent = obs.filter(x => last.at - x.at <= 180000); let sDt = 0, sDc = 0;
-    for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); } }
+    const recent = obs.filter(x => last.at - x.at <= 180000); let sDt = 0, sDc = 0, sSt = 0, sStDt = 0;
+    for (let i = 1; i < recent.length; i++) { const dt = (recent[i].at - recent[i - 1].at) / 1000, dc = recent[i - 1].left - recent[i].left; if (dt > 0 && dt <= 60 && dc >= -0.5 && dc <= dt + 1.5) { sDt += dt; sDc += Math.max(0, Math.min(dt, dc)); if (dc <= 0.2) sSt += dt; else { if (sSt > 60) sStDt += sSt; sSt = 0; } } else { if (sSt > 60) sStDt += sSt; sSt = 0; } }
+    if (sSt > 60) sStDt += sSt; // (1.69.0 (L2), the merge's check: a stop seen across a minute and more — a timeout, a TV break, the break between quarters, read every 9 s — is no stop-heavy spell, as a store's silence of over a minute isn't)
     const share = Math.max(0.1, Math.min(1, (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt + 30)));
     const quiet = !dense && lgs.length ? lgs.sort((x, y) => x - y)[Math.floor(lgs.length / 2)] : gap; // (sparse: how long Real usually stays quiet)
     // (1.69.0 (L2)) the gaps between two sightings a running clock joins, a store that sends its clock every second, and a stop-heavy
@@ -23994,7 +23995,7 @@ Answer with the JSON object described by the response format.`;
     const rg = [], G = obs.map((x, i) => (i ? (x.at - obs[i - 1].at) / 1000 : Infinity)), perSecRun = i => !dense && G[i] <= 1.5 && (G[i - 1] <= 1.5 || G[i + 1] <= 1.5);
     for (let i = 1; i < obs.length; i++) { const dt = G[i], dc = obs[i - 1].left - obs[i].left; if (last.at - obs[i].at <= 180000 && dt >= 0.5 && ranBy(dt, dc) && !perSecRun(i)) rg.push(dt); }
     const rgm = rg.length >= 2 ? rg.sort((x, y) => x - y)[Math.floor(rg.length / 2)] : null, perSec = dense && rgm != null && rgm <= 2;
-    const heavy = !!CLK_LATE[sport] && (clockLate(sport, last.period, last.left) || share < CLK_THIN), wait = heavy, q = pushed && rgm != null ? rgm : quiet;
+    const heavy = !!CLK_LATE[sport] && (clockLate(sport, last.period, last.left) || (sDt - sStDt > 0 ? (sDc + (RUN_SHARE[sport] ?? 0.45) * 30) / (sDt - sStDt + 30) : share) < CLK_THIN), wait = heavy, q = pushed && rgm != null ? rgm : quiet;
     // (1.66 (c), the user: "there is a delay when there is a score in the game or a pause. There needs to be zero delay for this" — a store
     //  that sends its clock every second has stopped once its next second is 0.8 s late: DENSE_T1, never the 3 s it ran on past a
     //  whistle before; sparse updates as ever)
