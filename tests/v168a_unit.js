@@ -18,7 +18,10 @@ const { load: load0, check, done } = require('./_script');
 const FILE = process.env.RP_FILE || undefined;
 const SRC = fs.readFileSync(FILE || path.join(__dirname, '..', 'real-predictor.user.js'), 'utf8');
 const has = n => new RegExp(`(?:function\\*?|const|let|var)\\s+${n}\\b`).test(SRC);
-const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n.replace(/^~/, ''))), store, { ...opts, ...(FILE ? { file: FILE } : {}) });
+// (1.70.0 (a): the foul game moves the rests of every close game's last minutes too — these checks are bp's on its own, so it is left out
+//  here, its own term and how it meets bp in tests/v170a_unit.js; a copy without it is run as it is)
+const SRC_BP = SRC.replace('if (FOULG[sport] && fgOk && ', 'if (false && FOULG[sport] && fgOk && ');
+const load = (names, store = {}, opts = {}) => load0(names.filter(n => has(n.replace(/^~/, ''))), store, { ...opts, src: SRC_BP });
 const txt = h => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/\s+/g, ' ').trim();
 const T = (what, f) => { let r; try { r = f(); } catch (e) { return check(what, false, `threw: ${e && e.message}`); } check(what, !!r[0], r[1]); };
 
