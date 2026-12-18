@@ -21547,14 +21547,19 @@ Answer with the JSON object described by the response format.`;
   /** (round 5 of 1.70.1) Where the measured level end prices what. The moneyline: at a lead of 1–3 held to 1 − LVL_ML_OT × the most
    *  LVL_END reaches at its lead, or a larger one up to 3, from 0:00 to the time left — the Winner tile had said NBA up 2 at 0:05 95.8%
    *  beside "overtime chance now" 22% (measured, such leads won 89.5%); LVL_ML_OT ½ is otMix's own overtime price of a level moneyline
-   *  at "End 4th" (the panel prices it even), so the two are the same. Out of sample (each game scored by the table fitted on the other half of the dates) its
-   *  log-loss at 0:05–1:30 went 0.4746 → 0.4710, better in every league, 0:35–2:30 as before. A written line (a handicap): otMix's mixture
-   *  in the last 0:30 only (LVL_HC_IN), eased out to its own normal sum by 0:35 (LVL_HC_OUT) — the mixture measured better there (the
-   *  0:05–0:30 log-loss 0.5975 → 0.5934, every league) and worse from 0:35 (0.6442 → 0.6495 at 0:35–1:30; women's college 0.5938 →
-   *  0.6067); eased out to 0:40, 0:35's half weight still cost the men's and women's college (0.6375 → 0.6376, 0.5938 → 0.5944). The
-   *  totals, the Overtime question, the Spread tile's overtime chance and the band take the mixture inside 2:00 as before. */
+   *  at "End 4th" (the panel prices it even), so the two are the same. Its room comes in from 2:00 to 1:30, as lvlEnd's own ease, and
+   *  there is none from 2:00 up (round 6: without that the most over every knot held a lead of 1–3 at 89% / 93% all through regulation).
+   *  Out of sample (each game scored by the table fitted on the other half of the dates) its log-loss at 0:05–1:30 went 0.4746 → 0.4710,
+   *  better in every league, 0:35–2:30 as before. A written line (a handicap): otMix's mixture in the last 0:30 only (LVL_HC_IN), eased
+   *  out to its own normal sum by 0:40 (LVL_HC_OUT) — the mixture measured better there (the 0:05–0:30 log-loss 0.5975 → 0.5934, every
+   *  league) and worse from 0:35 (0.6442 → 0.6495 at 0:35–1:30; women's college 0.5938 → 0.6067). Round 6: eased out by 0:35, a line
+   *  stepped up to 1.0 point a second (women's college, the reading HOM by 30, up 2, "HOM −1.5", 0:31 → 0:30: 73.3% → 72.3%) where
+   *  the seconds either side step 0.5 at most; by 0:40 the ease's largest step is 0.56 (1.1–1.2 × the steps either side), at a cost of
+   *  0.0001 and 0.0006 at 0:35–1:30 in men's and women's college (0.6375 → 0.6376, 0.5938 → 0.5944) and none elsewhere; by 0:45 women's
+   *  college cost 0.0013. The totals, the Overtime question, the Spread tile's overtime chance and the band take the mixture inside 2:00
+   *  as before. */
   const LVL_ML_OT = 0.5;
-  const LVL_HC_IN = 30, LVL_HC_OUT = 35;
+  const LVL_HC_IN = 30, LVL_HC_OUT = 40;
   const LVL_END = [
     [0.748, 0.681, 0.645, 0.64, 0.596, 0.523, 0.45, 0.372, 0.315],
     [0.057, 0.075, 0.091, 0.102, 0.13, 0.173, 0.206, 0.21, 0.201],
@@ -22370,7 +22375,7 @@ Answer with the JSON object described by the response format.`;
       else {
         const sd = sdAt('mar'); if (!sd) return p;
         const mu = a - h + ra - rh, pL = phi((0.5 - mu) / sd) - phi((-0.5 - mu) / sd), sLv = regMin && !inOT ? fNow * regMin * 60 : null, pM = HOOPS.has(sport) && sLv != null && sLv < LVL_END_TO ? lvlEnd(sport, a - h, sLv, pL) : null;
-        const mW = !hcE || sLv == null ? 1 : sLv <= LVL_HC_IN ? 1 : sLv >= LVL_HC_OUT ? 0 : (LVL_HC_OUT - sLv) / (LVL_HC_OUT - LVL_HC_IN); // (round 5: a handicap takes the measured level end in the last 0:30 only, eased out by 0:35 — LVL_HC_IN / LVL_HC_OUT)
+        const mW = !hcE || sLv == null ? 1 : sLv <= LVL_HC_IN ? 1 : sLv >= LVL_HC_OUT ? 0 : (LVL_HC_OUT - sLv) / (LVL_HC_OUT - LVL_HC_IN); // (round 5: a handicap takes the measured level end in the last 0:30 only, eased out by 0:40 since round 6 — LVL_HC_IN / LVL_HC_OUT)
         if (pM != null && pM !== pL && mW > 0) cm = { pN: Math.max(0, Math.min(1, pL)), pM, mW }; // (outside the table the normal's own sum, as before)
         if (pL > 1e-5 || (cm && pM > 1e-5)) { // (the level score: each side's rest given the two meeting — its mean (a + h + the rest) / 2, its spread half the total's; five points of it)
           const m = (a + h + ra + rh) / 2, sT = sdAt('tot'), sL = sT ? sT / 2 : 0, top = Math.max(a, h);
@@ -22389,7 +22394,7 @@ Answer with the JSON object described by the response format.`;
       // (1.70.1) Basketball late: the measured level end pM in place of the normal's pN, as one mixture — the level ends at overtime's price
       // (Z), the rest at what the regulation price holds of them (p less the normal's level part, H, over 1 − pN): pM Z + (1 − pM)(p − pN H)
       // / (1 − pN). The same as before where pM is pN; a level moneyline stays an even chance either way.
-      if (cm && n && wW > 0) { const Z = zW / wW, H = hW / wW, R = Math.max(0, Math.min(1, (p - cm.pN * H) / Math.max(1e-9, 1 - cm.pN))), q = cm.pM * Z + (1 - cm.pM) * R; d = cm.mW >= 1 ? q - p : cm.mW * (q - p) + (1 - cm.mW) * dO; } // (round 5: between 0:30 and 0:35 a handicap's price is the mixture's and the normal's own sum, weighed — no jump at either end)
+      if (cm && n && wW > 0) { const Z = zW / wW, H = hW / wW, R = Math.max(0, Math.min(1, (p - cm.pN * H) / Math.max(1e-9, 1 - cm.pN))), q = cm.pM * Z + (1 - cm.pM) * R; d = cm.mW >= 1 ? q - p : cm.mW * (q - p) + (1 - cm.mW) * dO; } // (round 5: between 0:30 and 0:40 — 0:35 before round 6 — a handicap's price is the mixture's and the normal's own sum, weighed — no jump at either end)
       if (!n || Math.abs(d) < 1e-6) return p;
       if (Math.abs(d) >= 0.005) { if (!oxE) xo = true; otNote = ' · overtime if it ends level'; } // (1.70.1 (n): earlier than the last quarter the NHL's overtime is the card's own price — the drift trigger reads it as the card does) // (the live check's drift trigger never starts a reading on a price this maths moved — and only where it moved it: the review, every 4th-quarter total and spread had lost the trigger)
       return Math.max(0, Math.min(1, p + d));
@@ -22798,7 +22803,8 @@ Answer with the JSON object described by the response format.`;
       // (round 5 of 1.70.1: the Winner tile said NBA up 2 at 0:05 95.8% beside "overtime chance now" 22%, up 3 at 0:03 100.0% beside 9% —
       //  measured, such leads won 89.5% and 94.7%. A basketball moneyline at a lead of 1–3 is held to 1 − ½ × the most the measured level
       //  end — LVL_END — reaches from 0:00 to the time left: the overtime chance's own bound, overtime an even chance (LVL_ML_OT). The
-      //  most up to the time left, so the cap never falls as the clock runs; the most at this lead or any larger one up to 3 (a larger
+      //  most up to the time left, so inside 1:30 the cap never falls as the clock runs (from 2:00 to 1:30 its room comes in, as lvlEnd
+      //  eases in — none from 2:00 up: round 6); the most at this lead or any larger one up to 3 (a larger
       //  lead never wins less), so the cap never falls as the lead grows and a basket — or a free throw — never lowers its scorer: the
       //  leader's own normal, itself never lower at a larger lead, under a cap that never falls. Out of sample at 0:05–1:30, better in
       //  every league; 0:35–2:30 as it was)
@@ -22810,7 +22816,10 @@ Answer with the JSON object described by the response format.`;
         //  without that move, which is then put back on top, so the side with the ball can go past the pooled bound and the side without
         //  it falls under it: the ball's say as v168a has it, the pooled price under the cap)
         const bd = B.cs && B.cs.bp && Number.isFinite(B.cs.bp.dm) ? (s2 === 'a' ? -B.cs.bp.dm : B.cs.bp.dm) / sdM : 0, p0 = bd ? phi((mNow + mRest + x) / sdM - bd) : p;
-        const cp = 1 - LVL_ML_OT * mxs; if (sL > 0 && (mNow > 0 ? p0 : 1 - p0) > cp) { const e = v => Math.min(0.9995, Math.max(0.0005, v)), q0 = mNow > 0 ? cp : 1 - cp, q = bd ? phi(zOf(e(q0)) + bd) : q0; if (Math.abs(q - p) >= 0.005) { xo = true; otNote = ' · overtime if it ends level'; } p = q; } // (only where it binds — elsewhere the price to its last digit; the drift trigger never starts a reading on a price only this moved — xo, as otMix's)
+        // (round 6: the cap's room eased in from 2:00 to 1:30, as lvlEnd itself eases into the normal (LVL_END_K's last knot to LVL_END_TO),
+        //  and none from 2:00 up — without it the most over every knot held a lead of 1–3 at 89% / 93% all through regulation, and a point
+        //  by the favourite in the 1st half lowered its own chance)
+        const k9 = LVL_END_K[LVL_END_K.length - 1], uE = sL <= k9 ? 0 : sL >= LVL_END_TO ? 1 : (sL - k9) / (LVL_END_TO - k9), cp = 1 - LVL_ML_OT * mxs * (1 - uE); if (sL > 0 && uE < 1 && (mNow > 0 ? p0 : 1 - p0) > cp) { const e = v => Math.min(0.9995, Math.max(0.0005, v)), q0 = mNow > 0 ? cp : 1 - cp, q = bd ? phi(zOf(e(q0)) + bd) : q0; if (Math.abs(q - p) >= 0.005) { xo = true; otNote = ' · overtime if it ends level'; } p = q; } // (only where it binds — elsewhere the price to its last digit; the drift trigger never starts a reading on a price only this moved — xo, as otMix's)
       }
     }
     if (hc && !dbl && !threeWay && !nhlLvl) p = otMix(p, (u, v) => cov1(s2 === 'a' ? (u - +st0[0]) - (v - +st0[1]) : (v - +st0[1]) - (u - +st0[0])), true); // (1.63.1: a level end goes on to overtime — a written line's price there, never its cover at 0)
