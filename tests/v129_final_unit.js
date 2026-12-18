@@ -273,8 +273,13 @@ const sec = async (name, fn) => { try { await fn(); } catch (e) { skew = 0; chec
     const nhlPicks = () => [T('Total Goals', 'Under 6.5', 64), T('BOS Team Total', 'Under 3.5', 62, 'BOS'), T('Moneyline', 'BOS', 70, 'BOS')];
     const late = lines('nhl', NH, G('nhl', 1, 3, 2, '2nd', 10, 0), { away: 2.4, home: 3.9 }, nhlPicks(), G('nhl', 3, 3, 3, '3rd', 0, 40), perN);
     check('4. NHL 3-3 with 0:40 left: the total, the team total and the moneyline show no calm band (the game can\'t end on 3-3 or at 6 goals: one more goal always comes)', late.every(x => !x.band) && late.every(x => !/likely/.test(x.card)), late.map(x => x.card.slice(0, 140)));
-    const early = lines('nhl', NH, G('nhl', 1, 3, 2, '2nd', 10, 0), { away: 2.4, home: 3.9 }, nhlPicks(), G('nhl', 3, 3, 3, '3rd', 4, 0), perN);
-    check('…with 4:00 left the bands stay (a goal in regulation is likely enough)', early.filter(x => x.band).length >= 2, early.map(x => x.card.slice(0, 140)));
+    // (1.70.1 (n): the 3rd walked by the game's state — a level game runs colder late (0.82 of its rate from 5:00 to 3:00, 0.63 after:
+    //  level with 4:00 left, 22% / 25% of games scored again in regulation, 2025-26 / 2026-27), and this reading's rest from 1-3 counted
+    //  BOS's empty-netters (nhlQ), so at 3-3 BOS's own rate is low: with 4:00 left BOS scores again in regulation about 8% of the time,
+    //  under the band's 10th — its team total's "likely 3" holds the final about half the time (overtime's goal) and goes, as the rule
+    //  says; with 6:00 left the total's and the team total's bands stay)
+    const early = lines('nhl', NH, G('nhl', 1, 3, 2, '2nd', 10, 0), { away: 2.4, home: 3.9 }, nhlPicks(), G('nhl', 3, 3, 3, '3rd', 6, 0), perN);
+    check('…with 6:00 left the bands stay (a goal in regulation is likely enough; 4:00 before 1.70.1 (n))', early.filter(x => x.band).length >= 2, early.map(x => x.card.slice(0, 140)));
     const NB = { a: ['IND', 'Indiana', 'Pacers'], h: ['CLE', 'Cleveland', 'Cavaliers'] }, perB = [{ label: '1st', awayTeamScore: 28, homeTeamScore: 27 }, { label: '2nd', awayTeamScore: 27, homeTeamScore: 28 }, { label: '3rd', awayTeamScore: 27, homeTeamScore: 27 }];
     const nbaPicks = () => [T('Total Points', 'Over 229.5', 64), T('Moneyline', 'CLE', 66, 'CLE')];
     const nb = lines('nba', NB, G('nba', 55, 55, 3, '3rd', 6, 0), { away: 112, home: 114 }, nbaPicks(), G('nba', 110, 110, 4, '4th', 0, 5), perB);

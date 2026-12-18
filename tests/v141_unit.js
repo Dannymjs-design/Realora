@@ -52,7 +52,7 @@ const legendOf = h => (h.match(/<div class="dim small msg">(Live|Final) —[^]*?
 const rowOf = (h, re) => (readsOf(h).match(new RegExp(`<tr><td[^>]*>${re}<\\/td>[^]*?<\\/tr>`)) || [''])[0];
 const cellsOf = r => [...String(r).matchAll(/<td[^>]*>([^]*?)<\/td>/g)].map(m => txtOf(m[1]));
 const p3 = [{ period: 'P1', away: 1, home: 1.1 }, { period: 'P2', away: 1.1, home: 1.2 }, { period: 'P3', away: 1, home: 1.1 }];
-const reads = () => [{ market: 'Overtime', probability: 16, team: 'game', basis: 'close games' }, { market: 'COL to score in the 3rd period', probability: 75, team: 'COL' }, { market: 'NYR to score in the 3rd period', probability: 57, team: 'NYR' }];
+const reads = () => [{ market: 'Overtime', probability: 19, team: 'game', basis: 'close games' }, /* (16 before 1.70.1 (n): the reading's own overtime is 22.7 now — see below —, so 19 is the case within 5 points of it) */ { market: 'COL to score in the 3rd period', probability: 75, team: 'COL' }, { market: 'NYR to score in the 3rd period', probability: 57, team: 'NYR' }];
 const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', period: 0, awayTeamScore: 0, homeTeamScore: 0, dateTime: new Date(Date.now() + 3600e3).toISOString() });
 
 (async () => {
@@ -76,19 +76,23 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
     ['mlb', mlbN, { away: 4.5, home: 4.2 }, [{ period: 'I1', away: 0.5, home: 0.5 }], ['A run in the 1st inning', 'game'], ['NYY to score in the 1st inning', 'NYY'], ['Extra innings', 'game']],
     ['nhl', nhlN, { away: 3.1, home: 3.4 }, p3, ['COL to score', 'COL'], ['Overtime', 'game'], ['Total goals over 6.5', 'game']]];
   if (O) {
-    let same = 0, diff = [], ot170 = null;
+    let same = 0, diff = [], ot170 = null, col170 = null;
     // (1.70.0 (n): the NHL's overtime before the drop is the pull walk's own level end — its margin's, as the tracker prices it at every
     //  point of regulation now: more than two Poissons' — measured on two seasons, 15.6% / 16.0% said against 22.7% / 25.1% that came,
     //  now 19.5% / 20.0% — so it alone isn't 1.40's; checked below)
-    for (const [sp, nm, pp, parts, ...qs] of other) for (const [m, t] of qs) { const ra = mkRec(sp, nm, pp, parts, [{ market: m, probability: 60, team: t }]), rb = JSON.parse(JSON.stringify(ra)); const gm = preGame(sp, nm); S.stampReads(ra.pred, ra, gm, null); O.stampReads(rb.pred, rb, gm, null); const a = ra.pred.market_reads[0], b = rb.pred.market_reads[0]; if (sp === 'nhl' && m === 'Overtime') { ot170 = [a.own, b.own]; continue; } if (a.own === b.own && a.own_q === b.own_q) same++; else diff.push(`${m}: ${a.own} vs ${b.own}`); }
-    check('…the NHL\'s overtime before the drop: the pull walk\'s own level end (1.70.0 (n)) — above 1.40\'s two Poissons, by under 6 points', !!ot170 && ot170[0] > ot170[1] && ot170[0] - ot170[1] < 6, ot170);
+    // (1.70.1 (n): the 3rd walked by the game's state — a level game colder late: before the drop overtime said 22.6% / 22.0% where 25.1% /
+    //  22.7% came, 2025-26 / 2026-27, each season's figures tested on the other's games —, and a side held to 0 a little likelier: COL to
+    //  score 95.5 → 95.2 (each side shut out in 3.9–5.0% of two seasons' games); both checked below, the rest as 1.40's)
+    for (const [sp, nm, pp, parts, ...qs] of other) for (const [m, t] of qs) { const ra = mkRec(sp, nm, pp, parts, [{ market: m, probability: 60, team: t }]), rb = JSON.parse(JSON.stringify(ra)); const gm = preGame(sp, nm); S.stampReads(ra.pred, ra, gm, null); O.stampReads(rb.pred, rb, gm, null); const a = ra.pred.market_reads[0], b = rb.pred.market_reads[0]; if (sp === 'nhl' && m === 'Overtime') { ot170 = [a.own, b.own]; continue; } if (sp === 'nhl' && m === 'COL to score') { col170 = [a.own, b.own]; continue; } if (a.own === b.own && a.own_q === b.own_q) same++; else diff.push(`${m}: ${a.own} vs ${b.own}`); }
+    check('…the NHL\'s overtime before the drop: the pull walk\'s own level end (1.70.0 (n)), the 3rd by the game\'s state (1.70.1 (n)) — above 1.40\'s two Poissons, by under 8 points (6 in 1.70.0 (n))', !!ot170 && ot170[0] > ot170[1] && ot170[0] - ot170[1] < 8, ot170);
+    check('…the NHL\'s "COL to score" (the whole game): a side held to 0 a shade likelier than 1.40\'s (1.70.1 (n)) — under it, by under a point', !!col170 && col170[0] < col170[1] && col170[1] - col170[0] < 1, col170);
     check('…every read 1.40 priced is priced exactly as 1.40 did (soccer\'s halves, baseball\'s 1st inning, a side to score, overtime, a total)', diff.length === 0 && same >= 9, diff.join(' | ') || `${same} the same`);
   } else noHistory(check, 'd215ef3', '4. the readings left to the rules before 1.41, as 1.40 read them');
 
   // ── 2. held to its own projected score
   check('2. a chance more than 5 points from its own score is held 5 points from it: "COL to score in the 3rd period" 75 → 69.4 (own 64.4), Claude\'s 75 kept as held_from', near(colR.probability, colR.own + 5, 0.11) && colR.held_from === 75, JSON.stringify(colR));
   check('…from below too: NYR 57 → 62.8 (own 67.8)', near(nyrR.probability, nyrR.own - 5, 0.11) && nyrR.held_from === 57, JSON.stringify(nyrR));
-  check('…one within 5 points is left as Claude said it (Overtime 16 beside its own ~16): no held_from', ot1.probability === 16 && ot1.held_from == null, JSON.stringify(ot1));
+  check('…one within 5 points is left as Claude said it (Overtime 19 beside its own ~22.7 — 1.70.1 (n); 16 beside ~16 before): no held_from', ot1.probability === 19 && ot1.held_from == null, JSON.stringify(ot1));
   const h1 = { probability: 40, own: 50, own_q: 60 }; S.readHold(h1); const h2 = { probability: 90, own: 50, own_q: 60 }; S.readHold(h2); const h3 = { probability: 63, own: 50, own_q: 60 }; S.readHold(h3); const h4 = { probability: 90 }; S.readHold(h4); const h5 = { probability: 90, own: '' }; S.readHold(h5);
   check('…the band runs from the lower of own / own_q − 5 to the higher + 5 (40 → 45, 90 → 65, 63 left); no own — left alone', h1.probability === 45 && h1.held_from === 40 && h2.probability === 65 && h3.probability === 63 && h3.held_from == null && h4.probability === 90 && h4.held_from == null && h5.probability === 90, JSON.stringify([h1, h2, h3, h4, h5]));
   // the audit: Claude's own number 10+ off — noted as held, never as "doesn't fit"
@@ -112,7 +116,7 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
   //  60 — a side up 1 with 5:00 left scored again in regulation in 42% / 47% of two seasons' games; COL is projected above the average)
   check('…COL to score in the 3rd (none yet, 5 minutes left): no longer the 69% read before the game — Yes about a half (1.65.0 (e): COL up 1, NYR\'s goalie likely pulled late: the empty-netter is COL\'s; 1.70.0 (n): the pull\'s measured figures — a side up 1 then scored again in 42–47% of two seasons\' games)', /^Yes (3\d|4\d|5[0-7])%$/.test(rCOL[3]), rCOL.join(' | '));
   check('…NYR to score in the 3rd (none yet, 5 minutes left, its goalie likely pulled): Yes about a quarter too', /^Yes (1\d|2\d|3[0-5])%$/.test(rNYR[3]), rNYR.join(' | '));
-  check('…Overtime: the reading\'s No, from where the game stands — one NYR goal from level, 5 minutes left (a number, not the 84 read before the game: No 70–90%)', /^No (7\d|8\d|90)%$/.test(rOT[3]), rOT.join(' | '));
+  check('…Overtime: the reading\'s No, from where the game stands — one NYR goal from level, 5 minutes left (a number, not the 81 read before the game: No 70–90%)', /^No (7\d|8\d|90)%$/.test(rOT[3]), rOT.join(' | '));
   const otH = show(S, r1s, { period: 4, periodName: 'OT', timeRemainingMinutes: 4, timeRemainingSeconds: 40, awayTeamScore: 3, homeTeamScore: 3 }, P([1, 1], [2, 1], [0, 1], [0, 0]));
   const oOT = cellsOf(rowOf(otH, 'Overtime')), oCOL = cellsOf(rowOf(otH, 'COL to score in the 3rd period')), oNYR = cellsOf(rowOf(otH, 'NYR to score in the 3rd period'));
   check('…in overtime at 3-3 (the user\'s screenshot): Overtime is settled — ✗ Yes (the reading leaned No), never "No 84%" as the game\'s state', oOT[3] === '✗ Yes' && /class="g-f">✗ Yes/.test(rowOf(otH, 'Overtime')), oOT.join(' | '));
@@ -290,12 +294,16 @@ const preGame = (sport, names) => gameOf(sport, names, { status: 'scheduled', pe
       [socR, { period: 2, periodName: '2nd Half', timeRemainingMinutes: 70, timeRemainingSeconds: 0, awayTeamScore: 1, homeTeamScore: 0 }, L([['1st', 1, 0], ['2nd', 0, 0]])]];
     const strip = h => h.replace(/<div class="headline">[\s\S]*?(?=<div class="tabs">)/, '').replace(/ data-g="[^"]*"/g, '').replace(/🔧 \d+</g, '🔧<').replace(/<span class="sw">[\s\S]*?<\/span>(?:<button class="rdi[^>]*>[^<]*<\/button>)?(?:<span class="sw rds">[\s\S]*?<\/span>)?/g, ''); // (1.42: the switcher — Pre-game, Live and ≡ — is 1.42's own; 1.45: the tiles over the tabs follow the game in the Live view) // (each cell's key carries the reading's time — the same either way; the 🔧 count is §2's audit notes)
     // (1.70.0 (n) R2: an NHL game's rest by the season's shape until 10:00 left — in the 2nd at 10:00 more of it still to come than the clock's
-    //  own share, the 3rd's pace: the Final column's numbers by design, its words and everything else as 1.40's)
+    //  own share, the 3rd's pace: the Final column's numbers by design, its words and everything else as 1.40's) (1.70.1 (n): the part
+    //  being played by the shape's own share of it too, as the Final — the 2nd's last 10 minutes hold 49% of its goals, a shade under the
+    //  clock's half)
     const rN = h => h.replace(/ data-m="[^"]*"/g, '').replace(/<b class="lp [^"]*">[\d.]+/g, '<b class="lp">');
     const diffs = cases.map(([rec, g, per], i) => (i === 2 ? rN : x => x)(strip(show(S, rec, g, per)).replace(/>Team picks \(\d+\)</g, '>Team picks<').replace(/<div class="wibox shut">[\s\S]*?<\/div>/, '').replace(/now › on track for/g, 'now › projected').replace(/ · on track for /g, ' · projected ').replace(/ · <span class="trd t-mid"[^>]*>[^<]*<\/span>/g, '')) === (i === 2 ? rN : x => x)(clk169(strip(show(O, rec, g, per))))); // (1.69.0 (h1): 1.40's clock in Real's form — "18:00.0 left" is "18:00 left" now, tests/_n169.js) (1.66.0 (b): the legend may say which way the game's total has been going — trdOf; this test draws one game at moments out of order) // (1.51: the live number says "on track for"; 1.58: a pre-game reading's What-if button is 1.58's own)
     check('5. before the game and in regulation (NBA, NHL, soccer — no chances), the Projections tab is byte for byte 1.40\'s', diffs.every(Boolean), JSON.stringify(diffs));
     { const [rec, g, per] = cases[2], dm = h => [...h.matchAll(/data-m="([\d.]+)"/g)].map(m => +m[1]), a = dm(strip(show(S, rec, g, per))), b = dm(strip(show(O, rec, g, per)));
-      check('…the NHL\'s 2nd at 10:00 (1.70.0 (n) R2): the Final\'s rest to come above the clock\'s own share — the 3rd period\'s pace in it — by under a tenth', a.length === b.length && a.length >= 2 && a.every((x, i) => x >= b[i] - 1e-9 && x - b[i] < 0.1 * b[i] + 1e-9) && a.some((x, i) => x > b[i] + 0.01), { now: a, was: b }); }
+      // ([the clock's, then each side's part being played and its Final])
+      const fin = [2, 4], prt = [1, 3];
+      check('…the NHL\'s 2nd at 10:00 (1.70.0 (n) R2): the Final\'s rest to come above the clock\'s own share — the 3rd period\'s pace in it — by under a tenth; the 2nd being played by the season\'s shape of it, within 2% of the clock\'s share (1.70.1 (n))', a.length === b.length && a.length === 5 && fin.every(i => a[i] >= b[i] - 1e-9 && a[i] - b[i] < 0.1 * b[i] + 1e-9) && fin.some(i => a[i] > b[i] + 0.01) && prt.every(i => Math.abs(a[i] - b[i]) < 0.02 * b[i] + 1e-9), { now: a, was: b }); }
   } else noHistory(check, 'd215ef3', '5. byte for byte as 1.40 elsewhere');
   done();
 })();

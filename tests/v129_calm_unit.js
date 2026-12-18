@@ -257,7 +257,12 @@ const gaugeData = h => { const m = String(h).match(/<span class="lg"([^>]*)>/); 
         //  trigger prices it, without the walk; its card's words as before)
         const sa = S.trackPick(ta, isProp, a.rec, S.cur.game, S.cur.liveBox, sport === 'nhl' ? { noEn: true } : undefined), sb = O.trackPick(tb, isProp, b.rec, O.cur.game, O.cur.liveBox);
         const nA = sa && sa.nums ? (({ spread, line, dir, tick, tickWhat, tot, bk, src, oth, ...r }) => r)(sa.nums) : null, nB = sb && sb.nums ? sb.nums : null; // (1.69.0 (k1): oth — a margin's other side, for its words; no price)
-        const same = (!sa && !sb) || (!!sa && !!sb && Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB));
+        // (1.70.1 (n): the NHL's noEn leaves out only the pull's walk and Real's notice — the 3rd by the game's state, the season's shape and
+        //  the overtime a level end brings are the card's own and the drift trigger's both (by design: tests/v170n_unit.js) —, so an NHL line
+        //  is compared by its kind of words and its numbers' names (nums.lvlCut, a function, left out as JSON leaves it), never its price: "(expected ~N more)" and " · overtime if it ends level"
+        //  read as the same)
+        const nhlW = t => String(t ?? '').replace(/ \(expected ~[\d.]+ more\)/g, ' (expected ~N more)').replace(/ · overtime if it ends level/g, '');
+        const same = (!sa && !sb) || (!!sa && !!sb && (sport === 'nhl' ? nhlW(sa.txt) === nhlW(sb.txt) && sa.done === sb.done && JSON.stringify(Object.keys(nA || {}).filter(k => typeof nA[k] !== 'function').sort()) === JSON.stringify(Object.keys(nB || {}).sort()) : Math.abs((sa.p ?? 0) - (sb.p ?? 0)) < 1e-12 && sa.txt === sb.txt && sa.done === sb.done && JSON.stringify(nA) === JSON.stringify(nB)));
         // (1.70.0 (n) R2: an NHL rest by the season's shape until 10:00 left — the gauge's expected more, data-m, by design; its words as before)
         const dm = h => (sport === 'nhl' ? String(h).replace(/ data-m="[^"]*"/g, ' data-m') : h);
         const ha = dm(strip(S.trackHtml(ta, isProp, a.rec))), hb = dm(old169(O.trackHtml(tb, isProp, b.rec), b.rec));

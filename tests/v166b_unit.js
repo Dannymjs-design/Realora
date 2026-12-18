@@ -55,7 +55,11 @@ const onScreen = (S, sport, g, preds) => { Object.assign(S.cur, { sport, key: `$
     //  nothing learnt from the game either way)
     let nh = null; try { nh = S2.nhlSh; } catch { nh = null; } // (a copy without it: the clock's own share)
     const sh = sp === 'nhl' && typeof nh === 'function' ? nh(3600 * (1 - fx)) : fx;
-    check(`1i: ${sp}: the rest is the reading's rest × the time left${sp === 'nhl' ? ' (the NHL: by the season\'s time shape — R2)' : ''}, as before (the games watched: learning made it worse)`, near(fx, f, 1e-9) && !!b && !b.err && near(b.ra, pp.away * sh, 1e-9) && near(b.rh, pp.home * sh, 1e-9) && !b.gl, b && { ra: b.ra, rh: b.rh, sh });
+    // (1.70.1 (n): the NHL's 3rd walked by the game's state — each side's rate by its own state there (0-3 here), the reading's rest
+    //  normalized at its own moment over every path from it (nhlQ: the pull's goals in it) — so its rest is the shape's within 5% (3.8%
+    //  under for the side down 3, 1.6% over for the side up 3), never learnt)
+    const tl = sp === 'nhl' && typeof nh === 'function' && /NHL_ST_C = /.test(require('fs').readFileSync(require('path').join(__dirname, '..', 'real-predictor.user.js'), 'utf8')) ? 0.05 : 0, nr = (x, y) => (tl ? Math.abs(x - y) <= tl * y : near(x, y, 1e-9));
+    check(`1i: ${sp}: the rest is the reading's rest × the time left${sp === 'nhl' ? ' (the NHL: by the season\'s time shape — R2 —, within 5% by the game\'s state in the 3rd — 1.70.1 (n))' : ''}, as before (the games watched: learning made it worse)`, near(fx, f, 1e-9) && !!b && !b.err && nr(b.ra, pp.away * sh) && nr(b.rh, pp.home * sh) && !b.gl, b && { ra: b.ra, rh: b.rh, sh });
   }
 }
 
