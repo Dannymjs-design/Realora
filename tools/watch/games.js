@@ -16,21 +16,24 @@
 //
 // Settings: the script's DEFAULTS (nothing written but these) with a stand-in API key, so the panel reads — Kalshi's clock off and no Edge
 // key, as DEFAULTS have them. BUDGET sets the daily budget (default: DEFAULTS' own); SETTINGS='{"learnAuto":false}' merges any others.
-// The stand-in reports token use by the request's length (USAGE=len), so spend in ⚙ / 🔧 is about what Claude would charge.
+// The stand-in reports token use by the request's length (USAGE=len), so spend in ⚙ / 🔧 is about what Claude would charge. Its readings
+// project every player likely to play, as READING_SYSTEM asks of player_projections (PROJ_ALL=0: the prop players only, as gameslist.js).
 //
 // After each new collector round (WORK/collect-round — or, replaying with CLOCK_FROM, the newest round the snapshots hold at the page
 // clock), and SETTLE ms later, every running game in play or final is dumped (pre-game: its first round and every PRE_EVERY-th) to
 //   OUT/<sport>_<id>/step<NN>/panel.txt  the panel as shown, then per reading (pre-game, newest in-game, each other slot): the head (the
 //                                        LIVE line, the tiles) once and each tab's body — Team picks (with Wait for the drop), Props and
 //                                        Combos in both line modes (the Live board), Projections, Polls, Why, Results once final — folded
-//                                        groups opened for the read; then 📈 and the 🔧 view
+//                                        groups opened for the read —, and on the newest reading the Projections tab again with every
+//                                        player's row opened (his own lines, ladders, line by part; PLAYERS=0: not); then 📈 and the 🔧 view
 //                       diag.txt        the 🔧 report as the panel copies it (worked out in Node from the store: nothing marked sent)
 //                       store.json      the game's Tampermonkey storage (older steps' gzipped) · shot.png
 // and OUT/STATUS.txt (every game: waiting / opens at / open / closed, the score served, readings kept, Claude calls, errors; memory).
 //
 // Run:  WORK=<snapshots> [OUT=<folder>] [PLAN=<plan.json>] [GAMES=nba:24256,nhl:2026020548 | GAMES=<file, one sport:id a line>]
 //       [MAXG=8] [PER_BROWSER=8] [PRE_LEAD=75] [POST=30] [SETTLE=60000] [PRE_EVERY=3] [DUMP_PAR=2] [CLOCK_FROM=2026-12-17T01:25:00Z]
-//       [BUDGET=3] [SETTINGS='{…}'] [REFRESH=half,late|none] [TZ_PAGE=America/New_York] [SCRIPT=<real-predictor.user.js>] node games.js
+//       [BUDGET=3] [SETTINGS='{…}'] [REFRESH=half,late|none] [TZ_PAGE=America/New_York] [PROJ_ALL=0] [PLAYERS=0]
+//       [SCRIPT=<real-predictor.user.js>] node games.js
 // MAXG games run at once; the rest wait by start, and when more are due than there are places, one of each sport not running first, then
 // the earliest. A game due while every place is taken opens later in play (its pre-game reading missed — said in STATUS). Control files:
 // OUT/stop-games (dump every game and stop), OUT/<sport>_<id>/read2 (press Refresh on that game once, then removed). SIGTERM saves every
@@ -64,7 +67,7 @@ const chosen = (() => {
   return out;
 })().sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 const serve = makeServe({ WORK, planGames: planAll, inject: PLAN.inject, keepPlayers: true, footBall: true, cacheN: 120 });
-const si = makeStandIn({ gameAt: serve.gameAt, planGames: planAll, boxAware: true });
+const si = makeStandIn({ gameAt: serve.gameAt, planGames: planAll, boxAware: true, projAll: process.env.PROJ_ALL !== '0' }); // (every player likely to play projected — PROJ_ALL=0: the prop players only)
 serve.useStandIn(si);
 /* the state kept across a restart: the page clock's offset and each game's place in its life */
 const SF = path.join(OUT, 'games-state.json');
@@ -136,28 +139,41 @@ const grab = page => page.evaluate(() => {
 });
 const lineModeNow = page => page.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; const b = r && r.querySelector('.lmsw [data-act="lines"].on'); return b ? b.dataset.v : null; });
 const TAB_NAME = { results: 'Results', team: 'Team picks', props: 'Props', sgp: 'Combos', players: 'Projections', polls: 'Polls', why: 'Why' };
+/** The Projections tab's player rows opened one by one (keys null: every shut one — 80 at most —, the keys opened returned) or shut again
+ *  (the keys given): each a tap as a user's, waiting for the panel to draw it — a player's own lines, ladders, words and line by part. */
+const plToggle = (page, keys) => page.evaluate(async keys => {
+  const r = document.getElementById('real-predictor')?.shadowRoot; if (!r) return [];
+  const sl = ms => new Promise(f => setTimeout(f, ms)), btn = k => [...r.querySelectorAll('[data-act="pl"]')].find(b => b.dataset.k === k);
+  const want = keys ? 'false' : 'true', todo = keys || [...r.querySelectorAll('[data-act="pl"][aria-expanded="false"]')].map(b => b.dataset.k).slice(0, 80), done = [];
+  for (const k of todo) { const b = btn(k); if (!b || b.getAttribute('aria-expanded') === want) continue; b.click(); done.push(k);
+    for (let i = 0; i < 40; i++) { await sl(50); const c = btn(k); if (c && c.getAttribute('aria-expanded') === want) break; } }
+  return done;
+}, keys || null);
+const PLAYERS = process.env.PLAYERS !== '0'; // (every player opened on the newest reading's Projections, once a dump — PLAYERS=0: not)
 async function dumpGame(tab, note) {
-  const { page, g } = tab, rec = gs0(g), d = path.join(tab.dir, `step${String(rec.step).padStart(2, '0')}`); fs.mkdirSync(d, { recursive: true });
+  const t0 = Date.now(), { page, g } = tab, rec = gs0(g), d = path.join(tab.dir, `step${String(rec.step).padStart(2, '0')}`); fs.mkdirSync(d, { recursive: true });
   const views = [], add = (k, v) => views.push([k, v]);
   try {
     const main = await toMain(page);
     add('PANEL (as shown)', (await grab(page)).full);
     if (main) {
       const lms = await lmList(page), mode0 = await lineModeNow(page);
-      const dumpTabs = async label => {
+      const dumpTabs = async (label, every) => {
         const h = await grab(page); add(`${label} — HEAD (the LIVE line, the tiles)`, h.head);
         for (const t of await tabList(page)) {
           await PG.click(page, `.tabs [data-tab="${t}"]`); await sleep(650);
           add(`${label} / ${TAB_NAME[t] || t}`, (await grab(page)).body);
+          if (t === 'players' && every && PLAYERS) { // (the projection per player: each row opened, read, and shut again as it was)
+            const ks = await plToggle(page, null); if (ks.length) { add(`${label} / Projections — every player opened (${ks.length})`, (await grab(page)).body); await plToggle(page, ks); } }
           if ((t === 'props' || t === 'sgp') && await PG.q(page, '.lmsw [data-act="lines"]')) { // (the Live board's other line mode, then back)
             const m = await lineModeNow(page), other = m === 'alt' ? 'main' : 'alt';
             if (await PG.click(page, `.lmsw [data-act="lines"][data-v="${other}"]`)) { await sleep(650); add(`${label} / ${TAB_NAME[t]} — ${other === 'alt' ? 'safer lines (alt)' : 'main lines'} mode`, (await grab(page)).body); await PG.click(page, `.lmsw [data-act="lines"][data-v="${m || 'main'}"]`); await sleep(400); }
           }
         }
       };
-      if (lms.includes('pre')) { await PG.click(page, '[data-lm="pre"]'); await sleep(800); await dumpTabs('PRE-GAME READING'); }
-      if (lms.includes('live')) { await PG.click(page, '[data-lm="live"]'); await sleep(800); await dumpTabs('NEWEST IN-GAME READING'); }
-      if (!lms.includes('pre') && !lms.includes('live')) await dumpTabs('READING');
+      if (lms.includes('pre')) { await PG.click(page, '[data-lm="pre"]'); await sleep(800); await dumpTabs('PRE-GAME READING', !lms.includes('live')); }
+      if (lms.includes('live')) { await PG.click(page, '[data-lm="live"]'); await sleep(800); await dumpTabs('NEWEST IN-GAME READING', true); }
+      if (!lms.includes('pre') && !lms.includes('live')) await dumpTabs('READING', true);
       // each in-game reading on its own (≡ N: the slots' row — "In-game", "Halftime", "Update"…): its own cards
       const slotsOf = () => page.evaluate(() => { const r = document.getElementById('real-predictor')?.shadowRoot; return r ? [...new Set([...r.querySelectorAll('[data-lm="slot"][data-which]')].map(x => x.dataset.which))] : []; });
       const open0 = await page.evaluate(() => { const b = document.getElementById('real-predictor')?.shadowRoot?.querySelector('[data-act="slotsTog"]'); return b ? b.dataset.open === '1' : null; });
@@ -189,7 +205,7 @@ async function dumpGame(tab, note) {
   fs.writeFileSync(path.join(d, 'diag.txt'), PG.diagOf(loadScriptFns, scriptRaw, VERSION, tab.store));
   for (const o of fs.readdirSync(tab.dir).filter(x => /^step\d+$/.test(x) && x !== path.basename(d))) { const f = path.join(tab.dir, o, 'store.json'); if (fs.existsSync(f)) { fs.writeFileSync(f + '.gz', zlib.gzipSync(fs.readFileSync(f))); fs.unlinkSync(f); } }
   const odd = txt.match(/.{0,50}(undefined|NaN|\[object Object\]|Infinity).{0,30}/g) || [];
-  log(`${tab.key} step ${rec.step}: ${views.length} views · ${G ? `${G.status} ${G.awayTeamScore ?? '-'}-${G.homeTeamScore ?? '-'}` : '-'} · readings ${preds.length} · claude ${tab.claude.length} · errors ${tab.errs.length} · odd ${odd.length}${odd.length ? ' ' + odd.slice(0, 2).join(' ;; ') : ''}`);
+  log(`${tab.key} step ${rec.step}: ${views.length} views · ${G ? `${G.status} ${G.awayTeamScore ?? '-'}-${G.homeTeamScore ?? '-'}` : '-'} · readings ${preds.length} · claude ${tab.claude.length} · errors ${tab.errs.length} · odd ${odd.length} · ${((Date.now() - t0) / 1000).toFixed(0)} s${odd.length ? ' ' + odd.slice(0, 2).join(' ;; ') : ''}`);
   rec.step++; rec.lastDump = new Date(t).toISOString(); saveState();
 }
 /** Refresh pressed once a game is past halfway (hockey: at its 2nd intermission) and once late (80% played) — as a user looking in would —,

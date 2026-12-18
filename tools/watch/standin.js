@@ -6,6 +6,9 @@
 // makeStandIn({ gameAt, planGames, boxAware }) → { SPEC, standIn(kind, sport, id, t), answer(sys, msg, t), topPlayer, gameOfBriefing, … }
 //   boxAware (games.js): a game in play's player projections and props start from what each player has in Real's box now (the season's
 //            rate for the rest) — gameslist.js leaves it off, and its answers are what they were before this module.
+//   projAll (games.js; gameslist.js with PROJ_ALL=1): player_projections for every player likely to play, as READING_SYSTEM asks ("for
+//            every player likely to play meaningful minutes on both teams") — off, the 6 to 8 prop players only, as before. The props
+//            (the picks step) are the same either way.
 //   answer(sys, msg, t) → { what, g, o } — what a Claude call gets: 'reading' (READING_SYSTEM with the briefing's # GAME line), 'check' (a
 //            deep reading's check step: the reading it was sent, unchanged — the saver's check carries no briefing to find the game by),
 //            'picks' (PICKS_SYSTEM: the game from the reading's "(stand-in · sport:id)" tag), 'review' (GRADE_SYSTEM: an empty review).
@@ -41,8 +44,11 @@ function boxNum(stats, pid, ...labels) {
 const teamNum = (stats, tid, ...labels) => { const t = (((stats && stats.gameBoxScore) || {}).teamBoxScores || []).find(x => x.teamId === tid); if (!t) return 0;
   for (const lab of labels) { const v = (t.statValues || []).find(s => String(s.label).toLowerCase() === lab); if (v) { const m = /^-?[\d.]+/.exec(String(v.value)); if (m) return +m[0]; } } return 0; };
 
+/** a box row as the feed's player objects are */
+const boxAsP = b => ({ id: b.playerId, firstName: b.player.firstName || '', lastName: b.player.lastName || b.player.displayName || '', teamId: b.teamId, position: b.position || b.player.position || '' });
+
 function makeStandIn(opt) {
-  const gameAt = opt.gameAt, planGames = opt.planGames || [], boxAware = !!opt.boxAware;
+  const gameAt = opt.gameAt, planGames = opt.planGames || [], boxAware = !!opt.boxAware, projAll = !!opt.projAll;
   /** The game so far: minutes played, each part's score so far. */
   function stateOf(sport, G, stats) {
     const S = SPEC[sport], live = !!G && !isFin(G) && G.status !== 'scheduled', fin = isFin(G), per = +G.period || 1;
@@ -107,13 +113,62 @@ function makeStandIn(opt) {
    *  them): its players from Real's box itself — the most minutes first, as `player` objects the way the feed's are */
   function boxPlayers(sport, G, stats, K) {
     const rows = ((stats && stats.playerBoxScores) || []).filter(b => b && b.player && (b.teamId === G.awayTeamId || b.teamId === G.homeTeamId) && !b.didNotPlay);
-    const mins = b => (+b.minutes || 0) + (+b.seconds || 0) / 60, side = b => (b.teamId === G.awayTeamId ? K.a : K.h);
-    const asP = b => ({ id: b.playerId, firstName: b.player.firstName || '', lastName: b.player.lastName || b.player.displayName || '', teamId: b.teamId, position: b.position || b.player.position || '' });
+    const mins = b => (+b.minutes || 0) + (+b.seconds || 0) / 60, side = b => (b.teamId === G.awayTeamId ? K.a : K.h), asP = boxAsP;
     if (foot(sport)) return rows.map(b => ({ b, p: asP(b) }));
     const P = rows.filter(b => sport !== 'nhl' || !/^G$/i.test(b.position || '')).sort((x, y) => mins(y) - mins(x)).slice(0, 6);
     const out = P.map((b, i) => hoops(sport) ? { p: asP(b), side: side(b), pts: 16 - i, reb: 5, ast: 3 } : sport === 'nhl' ? { p: asP(b), side: side(b), pts: 24 - i * 2, g: 10 - i } : { p: asP(b), side: side(b), fwd: /F/.test(b.position || '') || i < 2 });
     if (sport === 'nhl') for (const b of rows.filter(b => /^G$/i.test(b.position || '') && mins(b) > 0)) out.push({ p: asP(b), side: side(b), goalie: true });
     return out;
+  }
+  /** (projAll) every player likely to play, for player_projections: basketball by his season line, his minutes shared out of the side's
+   *  5 × the game's length by it (10 a side at most, 38 minutes at most — 36 in college); hockey every skater with a season line (18 a side
+   *  at most) and the side's goalie (the expected one, else the best ranked); soccer eleven a side by Real's ranking (the best-ranked keeper
+   *  first) and three off the bench. A game in play whose feed lists no players: everyone in Real's box who has played, at his rate so far. */
+  function projPlayers(sport, G, feed, K, stats, f0) {
+    const rk = p => +p.primaryRanking || 9999, S = SPEC[sport], out = [];
+    const P = (feed.players || []).filter(p => p && p.injuryStatus !== 'Out' && (p.teamId === G.awayTeamId || p.teamId === G.homeTeamId));
+    const det = p => (p.details || []).map(d => d.text || '').join(' ');
+    const num = (p, re) => { const m = re.exec(det(p)); return m ? +m[1] : null; };
+    if (!P.length) return boxAware && stats ? projFromBox(sport, G, stats, K, f0) : [];
+    for (const tid of [G.awayTeamId, G.homeTeamId]) {
+      const side = tid === G.awayTeamId ? K.a : K.h, mine = P.filter(p => p.teamId === tid);
+      if (hoops(sport)) {
+        const sc = x => x.pts + 0.7 * x.reb + 0.7 * x.ast;
+        const L = mine.map(p => ({ p, side, pts: num(p, /([\d.]+) pts/), reb: num(p, /([\d.]+) reb/) || 0, ast: num(p, /([\d.]+) ast/) || 0 })).filter(x => x.pts != null).sort((a, b) => sc(b) - sc(a)).slice(0, 10);
+        shareMins(L, sc, 5 * S.parts * S.len, sport === 'nba' ? 38 : 36); out.push(...L);
+      } else if (sport === 'nhl') {
+        const sk = mine.filter(p => p.position !== 'G').map(p => ({ p, side, pts: num(p, /(\d+) pts/), g: num(p, /(\d+) goal/) })).filter(x => x.pts != null).sort((a, b) => b.pts - a.pts).slice(0, 18);
+        for (const x of sk) x.sog = Math.round(Math.min(4.5, Math.max(0.8, 1 + 6 * (x.g || 0) / 30)) * 10) / 10;
+        const gs = mine.filter(p => p.position === 'G').sort((a, b) => rk(a) - rk(b)), gk = gs.find(p => /(Expected|Confirmed) goalie/i.test(det(p))) || gs[0];
+        out.push(...sk); if (gk) out.push({ p: gk, side, goalie: true });
+      } else if (sport === 'soccer') {
+        const gk = mine.filter(p => p.position === 'G').sort((a, b) => rk(a) - rk(b))[0], of = mine.filter(p => /^(D|M|F)$/.test(p.position || '')).sort((a, b) => rk(a) - rk(b));
+        if (gk) out.push({ p: gk, side, keeper: true, min: 90 });
+        of.slice(0, 13).forEach((p, i) => out.push({ p, side, fwd: p.position === 'F', def: p.position === 'D', min: i < 10 ? (p.position === 'D' ? 90 : 78) : 22 }));
+      }
+    }
+    return out;
+  }
+  /** (projAll) a side's minutes shared out by each player's season line, none over the cap (what a capped player can't take goes to the rest) */
+  function shareMins(L, sc, total, cap) {
+    if (!L.length) return; const w = L.map(x => Math.pow(Math.max(0.5, sc(x)) + 1, 0.8)); let m = w.map(() => 0), left = total, open = L.map(() => true);
+    for (let k = 0; k < 6 && left > 0.01; k++) { const W = w.reduce((s, v, i) => s + (open[i] ? v : 0), 0); if (!W) break;
+      for (let i = 0; i < L.length; i++) if (open[i]) m[i] += left * w[i] / W;
+      left = 0; for (let i = 0; i < L.length; i++) if (m[i] > cap) { left += m[i] - cap; m[i] = cap; open[i] = false; } }
+    L.forEach((x, i) => { x.min = Math.round(m[i] * 2) / 2; });
+  }
+  /** (projAll, boxAware) a game in play whose feed lists no players: everyone in Real's box who has played, his minutes and line at his rate so far */
+  function projFromBox(sport, G, stats, K, f0) {
+    const rows = ((stats && stats.playerBoxScores) || []).filter(b => b && b.player && (b.teamId === G.awayTeamId || b.teamId === G.homeTeamId) && !b.didNotPlay);
+    const mins = b => (+b.minutes || 0) + (+b.seconds || 0) / 60, side = b => (b.teamId === G.awayTeamId ? K.a : K.h), f = Math.max(0.08, f0 || 0), S = SPEC[sport];
+    if (hoops(sport)) { const cap = sport === 'nba' ? 40 : 38;
+      return rows.filter(b => mins(b) > 0).map(b => { const m = mins(b), mn = Math.min(cap, Math.max(m, m / f)), r = (v, pr) => Math.round((v + pr * 4) / (m + 4) * mn * 10) / 10;
+        return { p: boxAsP(b), side: side(b), min: Math.round(mn * 2) / 2, pts: r(boxNum(stats, b.playerId, 'pts'), 0.4), reb: r(boxNum(stats, b.playerId, 'reb'), 0.17), ast: r(boxNum(stats, b.playerId, 'ast'), 0.09) }; }); }
+    if (sport === 'nhl') return rows.filter(b => !/^G$/i.test(b.position || '')).map(b => ({ p: boxAsP(b), side: side(b), pts: 10, g: 4, sog: 1.8 }))
+      .concat(rows.filter(b => /^G$/i.test(b.position || '') && mins(b) > 0).map(b => ({ p: boxAsP(b), side: side(b), goalie: true })));
+    if (sport === 'soccer') return rows.filter(b => mins(b) > 0 || f < 0.1).map(b => /^G$/i.test(b.position || '') ? { p: boxAsP(b), side: side(b), keeper: true, min: 90 }
+      : { p: boxAsP(b), side: side(b), fwd: /F/.test(b.position || ''), def: /^D$/i.test(b.position || ''), min: Math.min(S.parts * S.len, Math.round(Math.max(mins(b), mins(b) / f))) });
+    return [];
   }
   function propPlayersAny(sport, G, feed, K, stats) {
     if (boxAware && stats && !(feed.players || []).some(p => p && (p.teamId === G.awayTeamId || p.teamId === G.homeTeamId))) { const bx = boxPlayers(sport, G, stats, K); if (bx.length) return bx; }
@@ -138,10 +193,12 @@ function makeStandIn(opt) {
     if (kind === 'reading') {
       const period_points = Array.from({ length: S.parts }, (_, i) => ({ period: S.pp(i), away: Math.round(mean(D, o => o.parts[i][0]) * 10) / 10, home: Math.round(mean(D, o => o.parts[i][1]) * 10) / 10 }));
       const pl = propPlayersAny(sport, G, feed, K, stats), f = st.el / (S.parts * S.len);
-      const player_projections = pl.slice(0, 8).map(x => ({ player: nameOf(x.p), team: x.side, stats: hoops(sport) ? [{ stat: 'MIN', value: 30 }, { stat: 'PTS', value: x.pts, low: Math.round(x.pts * 0.5), high: Math.round(x.pts * 1.6) }, { stat: 'REB', value: x.reb || 0 }, { stat: 'AST', value: x.ast || 0 }]
-        : sport === 'nhl' ? (x.goalie ? [{ stat: 'SV', value: 26, low: 18, high: 34 }] : [{ stat: 'G', value: Math.round((x.g || 0) / 30 * 100) / 100 }, { stat: 'A', value: Math.round(((x.pts || 0) - (x.g || 0)) / 30 * 100) / 100 }, { stat: 'SOG', value: 2.6, low: 0, high: 6 }])
-        : [{ stat: 'SOT', value: x.fwd ? 1.1 : 0.6, low: 0, high: 3 }, { stat: 'G', value: x.fwd ? 0.35 : 0.15 }] }));
-      if (live) for (const [i, row] of player_projections.entries()) liveProj(sport, pl[i], row, stats, left0);
+      const plP = projAll ? projPlayers(sport, G, feed, K, stats, f0) : [], PL = plP.length ? plP : pl.slice(0, 8), r2 = v => Math.round(v * 100) / 100;
+      const socF = x => (x.min ? x.min / 90 : 1); // (projAll: a substitute's share)
+      const player_projections = PL.map(x => ({ player: nameOf(x.p), team: x.side, stats: hoops(sport) ? [{ stat: 'MIN', value: x.min || 30 }, { stat: 'PTS', value: x.pts, low: Math.round(x.pts * 0.5), high: Math.round(x.pts * 1.6) }, { stat: 'REB', value: x.reb || 0 }, { stat: 'AST', value: x.ast || 0 }]
+        : sport === 'nhl' ? (x.goalie ? [{ stat: 'SV', value: 26, low: 18, high: 34 }] : [{ stat: 'G', value: Math.round((x.g || 0) / 30 * 100) / 100 }, { stat: 'A', value: Math.round(((x.pts || 0) - (x.g || 0)) / 30 * 100) / 100 }, { stat: 'SOG', value: x.sog || 2.6, low: 0, high: 6 }])
+        : x.keeper ? [{ stat: 'MIN', value: 90 }] : [...(x.min ? [{ stat: 'MIN', value: x.min }] : []), { stat: 'SOT', value: r2((x.fwd ? 1.1 : x.def ? 0.25 : 0.6) * socF(x)), low: 0, high: 3 }, { stat: 'G', value: r2((x.fwd ? 0.35 : x.def ? 0.05 : 0.15) * socF(x)) }] }));
+      if (live) for (const [i, row] of player_projections.entries()) liveProj(sport, PL[i], row, stats, left0);
       const rec = { summary: `${fav} ${st.live ? 'should hold on' : 'are the pick'} — ${K.a} ${pa.toFixed(1)}-${ph.toFixed(1)} ${K.h} ${tag}.`,
         winner: { team: sport === 'soccer' && dr > Math.max(wA, wH) ? 'Draw' : fav, win_probability: pc(Math.max(wA, wH, sport === 'soccer' ? dr : 0)), projected_score: `${K.a} ${hoops(sport) ? Math.round(pa) : pa.toFixed(1)} - ${K.h} ${hoops(sport) ? Math.round(ph) : ph.toFixed(1)}` },
         projected_points: { away: Math.round(pa * 10) / 10, home: Math.round(ph * 10) / 10 }, player_projections, poll_picks: [], period_points,
@@ -195,9 +252,10 @@ function makeStandIn(opt) {
   function liveProj(sport, x, row, stats, left) {
     if (!x || !row) return;
     const id = x.p.id, put = (stat, now, rest, sp) => { const s = row.stats.find(y => y.stat === stat); if (!s) return; const v = Math.round((now + rest * left) * 10) / 10; s.value = v; if (s.low != null) s.low = Math.max(now, Math.floor(v - sp * Math.sqrt(left))); if (s.high != null) s.high = Math.ceil(v + sp * Math.sqrt(left)); };
-    if (hoops(sport)) { put('PTS', boxNum(stats, id, 'pts'), x.pts || 0, 9); put('REB', boxNum(stats, id, 'reb'), x.reb || 0, 4); put('AST', boxNum(stats, id, 'ast'), x.ast || 0, 3); const mn = row.stats.find(y => y.stat === 'MIN'); if (mn) mn.value = Math.round(boxNum(stats, id, 'min') + 30 * left); }
-    else if (sport === 'nhl') { if (x.goalie) put('SV', boxNum(stats, id, 'sv/s', 'sv'), 26, 8); else { put('G', boxNum(stats, id, 'goal', 'g'), (x.g || 0) / 30, 1); put('A', boxNum(stats, id, 'ast', 'a'), ((x.pts || 0) - (x.g || 0)) / 30, 1); put('SOG', boxNum(stats, id, 'sog'), 2.6, 3); } }
-    else if (sport === 'soccer') { put('SOT', boxNum(stats, id, 'sot', 'shots on target'), x.fwd ? 1.1 : 0.6, 1.5); put('G', boxNum(stats, id, 'goal', 'g'), x.fwd ? 0.35 : 0.15, 1); }
+    if (hoops(sport)) { put('PTS', boxNum(stats, id, 'pts'), x.pts || 0, 9); put('REB', boxNum(stats, id, 'reb'), x.reb || 0, 4); put('AST', boxNum(stats, id, 'ast'), x.ast || 0, 3); const mn = row.stats.find(y => y.stat === 'MIN'); if (mn) mn.value = Math.round(boxNum(stats, id, 'min') + (x.min || 30) * left); }
+    else if (sport === 'nhl') { if (x.goalie) put('SV', boxNum(stats, id, 'sv/s', 'sv'), 26, 8); else { put('G', boxNum(stats, id, 'goal', 'g'), (x.g || 0) / 30, 1); put('A', boxNum(stats, id, 'ast', 'a'), ((x.pts || 0) - (x.g || 0)) / 30, 1); put('SOG', boxNum(stats, id, 'sog'), x.sog || 2.6, 3); } }
+    else if (sport === 'soccer') { const sf = x.min ? x.min / 90 : 1; put('SOT', boxNum(stats, id, 'sot', 'shots on target'), (x.fwd ? 1.1 : x.def ? 0.25 : 0.6) * sf, 1.5); put('G', boxNum(stats, id, 'goal', 'g'), (x.fwd ? 0.35 : x.def ? 0.05 : 0.15) * sf, 1);
+      const mn = row.stats.find(y => y.stat === 'MIN'); if (mn && x.min) { const m0 = boxNum(stats, id, 'min'); mn.value = Math.round(Math.max(m0, m0 + x.min * left)); } }
   }
   function liveProps(sport, x, i, stats, left, prop) {
     const nm = nameOf(x.p), id = x.p.id, line = (now, proj, off) => Math.max(now + 0.5, half5(proj - off));
@@ -248,16 +306,18 @@ function makeStandIn(opt) {
       n += /^QB$/i.test(r.position || '') ? v('rutd') : v('td'); }
     return n + teamNum(stats, tid, 'td');
   }
-  /** a football side's prop players: its quarterback, its lead runner, two receivers — by Real's ranking, never one listed Out */
-  function footPlayers(sport, G, feed, K, stats) {
+  /** a football side's prop players: its quarterback, its lead runner, two receivers — by Real's ranking, never one listed Out
+   *  (wide — projAll's player_projections: its quarterback, three runners, six receivers) */
+  function footPlayers(sport, G, feed, K, stats, wide) {
+    const nRb = wide ? 3 : 1, nWr = wide ? 6 : 2;
     let P = (feed.players || []).filter(p => p && p.injuryStatus !== 'Out' && (p.teamId === G.awayTeamId || p.teamId === G.homeTeamId));
     if (!P.length && boxAware && stats) { // (no players listed: Real's box — a passer by his passing yards, a runner by rushing, receivers by receiving)
       const rows = boxPlayers(sport, G, stats, K), yd = (b, l) => boxNum(stats, b.p.id, l), byTeam = tid => rows.filter(x => x.p.teamId === tid), out = [];
       for (const tid of [G.awayTeamId, G.homeTeamId]) { const side = tid === G.awayTeamId ? K.a : K.h, mine = byTeam(tid), top = (l, n) => mine.filter(x => yd(x, l) > 0).sort((a, b) => yd(b, l) - yd(a, l)).slice(0, n);
-        const qb = top('pyds', 1)[0], rb = top('ruyds', 2).find(x => x !== qb), wr = top('reyds', 2);
+        const qb = top('pyds', 1)[0], rbs = top('ruyds', nRb + 1).filter(x => x !== qb).slice(0, nRb), wr = top('reyds', nWr);
         if (qb) out.push({ p: qb.p, side, role: 'QB', pyds: sport === 'nfl' ? 225 : 240, ptd: 1.5 });
-        if (rb) out.push({ p: rb.p, side, role: 'RB', ruyds: sport === 'nfl' ? 62 : 75, td: 0.55 });
-        for (const [i, w] of wr.entries()) out.push({ p: w.p, side, role: 'WR', reyds: i ? 45 : 68, rec: i ? 3.8 : 5.2, td: i ? 0.3 : 0.45 }); }
+        for (const [i, rb] of rbs.entries()) out.push({ p: rb.p, side, role: 'RB', ruyds: (sport === 'nfl' ? 62 : 75) / (i + 1), td: 0.55 / (i + 1) });
+        for (const [i, w] of wr.entries()) out.push({ p: w.p, side, role: 'WR', reyds: i ? Math.max(12, 45 - 7 * (i - 1)) : 68, rec: i ? Math.max(1.2, 3.8 - 0.5 * (i - 1)) : 5.2, td: i ? Math.max(0.08, 0.3 - 0.04 * (i - 1)) : 0.45 }); }
       return out;
     }
     const det = p => (p.details || []).map(d => d.text || '').join(' ');
@@ -267,12 +327,12 @@ function makeStandIn(opt) {
     const NF = sport === 'nfl', rk = p => +p.primaryRanking || 9999, out = [];
     for (const tid of [G.awayTeamId, G.homeTeamId]) {
       const side = tid === G.awayTeamId ? K.a : K.h, mine = P.filter(p => p.teamId === tid).sort((x, y) => rk(x) - rk(y)), pos = re => mine.filter(p => re.test(p.position || ''));
-      const qb = pos(/^QB$/i)[0], rb = pos(/^(RB|HB|FB)$/i)[0], wr = pos(/^(WR|TE)$/i).slice(0, 2);
+      const qb = pos(/^QB$/i)[0], rbs = pos(/^(RB|HB|FB)$/i).slice(0, nRb), wr = pos(/^(WR|TE)$/i).slice(0, nWr);
       // (Real's lines, as its feed writes them: "QB · 2395 pyds, 19 ptds, 4 int", "RB · 1617 yds, 18 tds, 38 rec", "WR · 647 yds, 4 tds, 42 rec" — a season's totals;
       //  a runner's plain "yds" his rushing, a receiver's his receiving)
       const tdOf = (p, big) => per(num(p, /([\d.]+)\s*(?:rush(?:ing)?\s*|rec(?:eiving)?\s*)?(?:tds?|rutds?|retds?)\b/i), tid, big);
       if (qb) out.push({ p: qb, side, role: 'QB', pyds: per(num(qb, /([\d,.]+)\s*(?:pass(?:ing)?\s*(?:yds|yards)|pyds)\b/i), tid, 600) ?? (NF ? 225 : 240), ptd: per(num(qb, /([\d.]+)\s*(?:pass(?:ing)?\s*(?:td|tds)|ptds?)\b/i), tid, 4.5) ?? 1.5 });
-      if (rb) { const td = tdOf(rb, 2.5); out.push({ p: rb, side, role: 'RB', ruyds: per(num(rb, /([\d,.]+)\s*(?:rush(?:ing)?\s*(?:yds|yards)|ruyds|yds)\b/i), tid, 250) ?? (NF ? 62 : 75), td: td == null ? 0.55 : Math.min(1.4, Math.max(0.15, td)) }); }
+      for (const [i, rb] of rbs.entries()) { const td = tdOf(rb, 2.5); out.push({ p: rb, side, role: 'RB', ruyds: per(num(rb, /([\d,.]+)\s*(?:rush(?:ing)?\s*(?:yds|yards)|ruyds|yds)\b/i), tid, 250) ?? (NF ? 62 : 75) / (i + 1), td: td == null ? 0.55 / (i + 1) : Math.min(1.4, Math.max(0.15, td)) }); }
       for (const [i, w] of wr.entries()) { const td = tdOf(w, 2.5); out.push({ p: w, side, role: 'WR', reyds: per(num(w, /([\d,.]+)\s*(?:rec(?:eiving)?\s*(?:yds|yards)|reyds|yds)\b/i), tid, 250) ?? (i ? 45 : 68), rec: per(num(w, /([\d.]+)\s*(?:rec(?!\s*(?:yds|yards|yd)\b)\b|receptions|catches)/i), tid, 20) ?? (i ? 3.8 : 5.2), td: td == null ? (i ? 0.3 : 0.45) : Math.min(1.2, Math.max(0.1, td)) }); }
     }
     return out;
@@ -282,12 +342,12 @@ function makeStandIn(opt) {
     const pa = mean(D, o => o.A), ph = mean(D, o => o.H), tot = pa + ph, wA = Pr(D, o => o.A > o.H), wH = Pr(D, o => o.H > o.A);
     const fav = wA >= wH ? K.a : K.h, favA = fav === K.a, dog = favA ? K.h : K.a, mar = o => (favA ? o.A - o.H : o.H - o.A);
     const f = st.el / (S.parts * S.len), left = Math.max(0.03, 1 - f), liveBox = st.live;
-    const pl = footPlayers(sport, G, feed, K, stats);
+    const pl = footPlayers(sport, G, feed, K, stats), plP = projAll ? footPlayers(sport, G, feed, K, stats, true) : pl;
     const nowOf = (x, ...labs) => (liveBox ? boxNum(stats, x.p.id, ...labs) : 0);
     const proj = (x, labs, rate) => nowOf(x, ...labs) + rate * left;
     if (kind === 'reading') {
       const period_points = Array.from({ length: S.parts }, (_, i) => ({ period: S.pp(i), away: Math.round(mean(D, o => o.parts[i][0]) * 10) / 10, home: Math.round(mean(D, o => o.parts[i][1]) * 10) / 10 }));
-      const player_projections = pl.map(x => ({ player: nameOf(x.p), team: x.side, stats: x.role === 'QB' ? [{ stat: 'PYDS', value: Math.round(proj(x, ['pyds'], x.pyds)), low: Math.round(proj(x, ['pyds'], x.pyds) - 70 * Math.sqrt(left)), high: Math.round(proj(x, ['pyds'], x.pyds) + 70 * Math.sqrt(left)) }, { stat: 'PTD', value: Math.round(proj(x, ['ptd'], x.ptd) * 10) / 10 }]
+      const player_projections = plP.map(x => ({ player: nameOf(x.p), team: x.side, stats: x.role === 'QB' ? [{ stat: 'PYDS', value: Math.round(proj(x, ['pyds'], x.pyds)), low: Math.round(proj(x, ['pyds'], x.pyds) - 70 * Math.sqrt(left)), high: Math.round(proj(x, ['pyds'], x.pyds) + 70 * Math.sqrt(left)) }, { stat: 'PTD', value: Math.round(proj(x, ['ptd'], x.ptd) * 10) / 10 }]
         : x.role === 'RB' ? [{ stat: 'RUYDS', value: Math.round(proj(x, ['ruyds'], x.ruyds)), low: Math.max(0, Math.round(proj(x, ['ruyds'], x.ruyds) - 35 * Math.sqrt(left))), high: Math.round(proj(x, ['ruyds'], x.ruyds) + 35 * Math.sqrt(left)) }, { stat: 'TD', value: Math.round(proj(x, ['td'], x.td) * 100) / 100 }]
           : [{ stat: 'REYDS', value: Math.round(proj(x, ['reyds'], x.reyds)), low: Math.max(0, Math.round(proj(x, ['reyds'], x.reyds) - 30 * Math.sqrt(left))), high: Math.round(proj(x, ['reyds'], x.reyds) + 30 * Math.sqrt(left)) }, { stat: 'REC', value: Math.round(proj(x, ['rec'], x.rec) * 10) / 10 }, { stat: 'TD', value: Math.round(proj(x, ['td'], x.td) * 100) / 100 }] }));
       const tA = mean(D, o => o.tdA), tH = mean(D, o => o.tdH), r1 = v => Math.round(v * 10) / 10;

@@ -109,7 +109,13 @@ time a page. Nothing of it touches the script; the snapshots stay in a scratch f
    "missed". `GAMES=nba:24261,nfl:… ` (or a file, one `sport:id` a line) follows only those; a restart on the same `OUT` carries on.
    After each collector round every game in play or final is dumped to `OUT/<sport>_<id>/step<NN>/` — `panel.txt` (the panel as
    shown, then each reading's head — the LIVE line, the tiles — and every tab with its folds open, Props and Combos in both line modes,
-   📈 and 🔧), `diag.txt` (the 🔧 report as copied), `store.json`, `shot.png`; `OUT/STATUS.txt` once a minute.
+   on the newest reading the Projections tab again with every player's row opened — his props or the lines a market would list, his
+   live line from Real's box, his line by quarter —, 📈 and 🔧), `diag.txt` (the 🔧 report as copied), `store.json`, `shot.png`;
+   `OUT/STATUS.txt` once a minute; each step's log line says how long its dump took. The stand-in's readings project every player
+   likely to play, as `READING_SYSTEM` asks (basketball ten a side with minutes shared out of the game's, hockey every skater with a
+   season line and a goalie, soccer eleven and three off the bench, football a quarterback, three runners and six receivers a side;
+   in play, everyone in Real's box when the feed has no players) — the props stay its 6 to 8 prop players. `PROJ_ALL=0` projects the
+   prop players only, `PLAYERS=0` leaves the rows shut; `gameslist.js` projects the prop players only unless `PROJ_ALL=1`.
 7. **Read them as the user would** (steps 4–6 of the weekend watch above): every view at every step, every 🔧 entry sorted into a
    defect or the harness, each defect fixed with a check that fails before; up to 5 feature ideas.
 

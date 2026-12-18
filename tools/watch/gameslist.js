@@ -58,7 +58,7 @@ const { makeStandIn } = require('./standin.js');
 const PG = require('./page.js');
 const planGames = PLAN.lists.flatMap(l => l.games);
 const serve = makeServe({ WORK, planGames, inject: PLAN.inject, seedAt: SEED_AT, cacheN: 400 });
-const si = makeStandIn({ gameAt: serve.gameAt, planGames }); // (boxAware off: the answers gameslist.js always had)
+const si = makeStandIn({ gameAt: serve.gameAt, planGames, projAll: process.env.PROJ_ALL === '1' }); // (boxAware off: the answers gameslist.js always had; PROJ_ALL=1: every player projected)
 serve.useStandIn(si);
 const { gameAt, INJ } = serve;
 const OPEN_BEFORE = E('OPEN_BEFORE') != null && E('OPEN_BEFORE') !== '' ? +E('OPEN_BEFORE') * 3600000 : null; // (a list's browser opens this many hours before its first game; unset: every list at once)
