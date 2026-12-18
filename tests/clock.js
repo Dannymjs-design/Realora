@@ -95,7 +95,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     // (no step of more than ~1.6 s between half-second looks) and never goes back
     if (where === 'in the page') {
       await pg.evaluate(() => { window.__sock.sparse = 8; window.__sock.tick = 0; window.__sock.running = true; }); await sleep(18000);
+      // (1.69.0 (L2): what each of the panel's own turns leaves on screen — a MutationObserver's look at the LIVE line's clock once a turn is
+      // done: a re-draw wrote Real's last number, up to 7 s over the clock shown, until the next frame's tick — a look in between read the
+      // clock gone back up; now the clocks are set as the panel is drawn)
+      await pg.evaluate(() => { const r = document.getElementById('real-predictor').shadowRoot; window.__hd = []; window.__mo = new MutationObserver(() => { const h = r.querySelector('.gclk'), l = [...r.querySelectorAll('.lt[data-t="1"]')].find(x => x.querySelector('.lp') && !x.dataset.hd); if (h) window.__hd.push(h.textContent); if (l) (window.__lc ||= []).push(l.querySelector('.lc').textContent); }); window.__mo.observe(r, { subtree: true, childList: true, characterData: true }); });
       const seen = [], tms = [], t00 = Date.now(); for (let k = 0; k < 40; k++) { const r = await grab(); seen.push(secs(r.head)); tms.push(Date.now() - t00); await sleep(500); }
+      const hd = (await pg.evaluate(() => { window.__mo.disconnect(); return window.__hd; })).map(secs).filter(Number.isFinite).filter((x, k, a) => !k || x !== a[k - 1]);
+      const lcs = (await pg.evaluate(() => window.__lc || [])).map(secs).filter(Number.isFinite).filter((x, k, a) => !k || x !== a[k - 1]);
+      const ups = hd.slice(1).map((x, k) => x - hd[k]).filter(x => x > 0), upsL = lcs.slice(1).map((x, k) => x - lcs[k]).filter(x => x > 0.05);
+      check(`${where}: …and no turn of the panel's own leaves its clock above where it was — the LIVE line's nor a line's (a re-draw writes the clock shown, never Real's last number)`, hd.length > 20 && !ups.length && lcs.length > 20 && !upsL.length, { looks: hd.length, ups, lineLooks: lcs.length, upsL: upsL.map(x => +x.toFixed(1)) });
       await pg.evaluate(() => { window.__sock.running = false; window.__sock.sparse = 0; });
       const steps = seen.slice(1).map((x, k) => seen[k] - x), moved = seen[0] - seen[seen.length - 1];
       check(`${where}: Real sending its clock only every 8 s: the panel's clock keeps running between the updates (about 20 s in 20 s), never jumps (no step over 1.6 s) and never goes back`, moved > 12 && moved < 26 && steps.every(x => x >= -0.05 && x <= 1.6), { moved, maxStep: Math.max(...steps), minStep: Math.min(...steps), secs: (tms[tms.length - 1] / 1000).toFixed(1), seen: seen.join(' ') });

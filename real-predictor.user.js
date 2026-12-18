@@ -26400,14 +26400,14 @@ Answer with the JSON object described by the response format.`;
   /** Runs the live lines' clocks and projections — and the LIVE line's own clock — every frame while the panel is open on a live game:
    *  the clock as Real's own model has it run since the render (clockNow), so it stops when Real's clock stops. */
   function tickLive() { return slowTime('tick', tickLiveNow); } // (1.63.16: timed — slow moments)
-  function tickLiveNow() {
-    tickRaf = 0;
+  function tickLiveNow(sync = false) { // (sync — 1.69.0 (L2): the clocks only, right as the panel is drawn — startTick)
+    if (!sync) tickRaf = 0;
     if (!ui || !ui.body || !view.open || document.hidden || !cur.game || !isLive(cur.game)) return;
     const els = ui.body.querySelectorAll('.lt[data-t="1"]'), hc = ui.body.querySelectorAll('.gclk');
     const ss = stopTick(); // (1.57: Real's stoppage words — gone once play is seen on again)
-    if (!els.length && !hc.length) { lbShown = null; lbTick(); sgpTick(); lcTick(); return; }
+    if (!els.length && !hc.length) { if (sync) return; lbShown = null; lbTick(); sgpTick(); lcTick(); return; }
     const c = pausedFor() > 0 || staleFor() > 0 ? null : clockNow();
-    if (c && tickBase && c.period !== tickBase.period) { render(); return; } // (a new period: drawn afresh from Real's numbers)
+    if (c && tickBase && c.period !== tickBase.period) { if (!sync) render(); return; } // (a new period: drawn afresh from Real's numbers)
     if (c) extUseNote(c); popClock = c; const stp = !!(c && c.stopped), whose = c ? clockWho(c) : ''; // (1.29: a stopped clock is dimmed; the LIVE clock's title says whose it is)
     const zero = !c && tickBase && cur.game && endState(cur.game, cur.sport) === 'zero' && +cur.game.period === tickBase.period; // (a bare 0:00 — a free throw at the buzzer: the period's clock is out, not unknown)
     const shown = c ? glideTo(c) : zero ? 0 : null;
@@ -26434,10 +26434,10 @@ Answer with the JSON object described by the response format.`;
     }
     tickCalm(run); // (1.29: the calm bands and gauges, in the same frame)
     if (cur.sport === 'nhl') { try { nhlTick(run); } catch { /* only the power play's words */ } } // (1.65.0 (e): the power play's and the empty-netter's chances with the clock)
-    lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); // (1.52: the risk folds' chances; 1.34: the Live board's chances, re-priced at the clock shown; 1.48: the combos' — every 600 ms, the combos 1.2 s: a second and 2 s before 1.66 (c))
+    if (!sync) { lbShown = shown != null && tickBase ? { secs: shown, period: tickBase.period } : null; lbTick(); sgpTick(); rkTick(); watchTick(); lcTick(); } // (1.52: the risk folds' chances; 1.34: the Live board's chances, re-priced at the clock shown; 1.48: the combos' — every 600 ms, the combos 1.2 s: a second and 2 s before 1.66 (c))
     if ((c || zero) && !(countsUp(cur.sport) && +cur.game.timeRemainingSeconds > 0)) for (const el of hc) { const t = countsUp(cur.sport) ? `${Math.min(+cur.game.period >= 2 ? 90 : 45, Math.floor(((+cur.game.period >= 2 ? 90 : 45) * 60 - shown) / 60))}'` : headClock(shown); if (el.textContent !== t) el.textContent = t; }
     for (const el of hc) { const own = stp ? `clock stopped${ss && ss.clk ? ` (${stopTxt(ss)})` : ''} — ${whose}` : whose, up = own ? el.closest?.('.live')?.getAttribute?.('title') || '' : '', ti = own && up ? `${own} · ${up}` : own; setTip(el, ti); if (el.classList && el.classList.contains('stp') !== stp) el.classList.toggle('stp', stp); } // (1.29; review: the LIVE line's own title — the score and when it was read, 1.21 — goes on after whose clock it is, and with nothing to say the clock has no title of its own, so the LIVE line's shows)
-    if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); // (1.34 review: a re-draw lbTick started this frame has scheduled one already — startTick — never two loops)
+    if (!sync && !tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); // (1.34 review: a re-draw lbTick started this frame has scheduled one already — startTick — never two loops)
   }
   /** 1.29 (review) — an element's title, or none at all: an empty title="" would hide the title of the line around it (the LIVE line's
    *  "read at …", 1.21). */
@@ -26459,7 +26459,7 @@ Answer with the JSON object described by the response format.`;
     const endM = per >= 2 ? 90 : 45, at = l => socLeft({ period: per, periodName: '', timeRemainingMinutes: endM - Math.max(0, l) / 60, timeRemainingSeconds: 0 });
     return (at(l0) - at(l1)) * 60;
   }
-  const startTick = () => { if (pop.g) setTimeout(popTick, 0); noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (!tickRaf && typeof requestAnimationFrame === 'function') tickRaf = requestAnimationFrame(tickLive); };
+  const startTick = () => { if (pop.g) setTimeout(popTick, 0); noteClock(); const l0 = cur.game ? periodLeft(cur.game, cur.sport) : null; tickBase = l0 != null ? { left: l0, period: +cur.game.period } : null; /* (Real's own number the lines were drawn from — 1.24.2: not an estimate at the read's moment, which a repeated read no longer matches) */ if (typeof requestAnimationFrame === 'function') { try { tickLiveNow(true); } catch { /* the next frame's tick */ } if (!tickRaf) tickRaf = requestAnimationFrame(tickLive); } }; // (1.69.0 (L2): the clocks and the lines priced at them set to the clock shown as the panel is drawn — a re-draw wrote Real's last number, up to 7 s over the clock shown, until the next frame's tick: a look in between, the odd-text check's and the watch log's included, read the clock gone back up)
   /** A row's edge: ✓ / ✗ / = once settled, otherwise the colour of its grade (the reading's own number — never a live %). */
   const rowTone = (t, done) => (done === 'won' ? ' s-won' : done === 'lost' ? ' s-lost' : done ? ' s-mid' : ` e-${confClass(shownConf(t)).slice(2)}`);
   /** 1.22 — a pick's one main risk (the picks step takes it from the reading, risk_clear = the chance it doesn't happen) — since 1.24 folded
