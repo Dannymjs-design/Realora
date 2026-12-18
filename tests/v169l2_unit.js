@@ -127,8 +127,8 @@ const sim = (sport, kind, mode, n = 6) => { const S = load(LATE_NAMES, { setting
   const ps = [...Array.from({ length: 10 }, (_, i) => ob(100 - i, i)), ob(90, 10, { stop: true, note: 'Timeout' }), ob(89, 71)];
   T('…after a timeout Real\'s notice told, the first push of a store that sends every second: still running 1.2 s after it, 1 s past it at most (that build: taken as stopped at 1.0 s)', () => { const e = S.clockEst(ps, at(72.2), 'nba'), e2 = S.clockEst(ps, at(73), 'nba'); return [e.running === true && e.left >= 88 && e2.running === false, [e, e2]]; });
 }
-// ── 6. the merge's check: one long stop is no stop-heavy spell (tests/combos.js: the leg's clock still 0.7 s apart after Real's clock had
-// stood for minutes — read every 1.5 s there, the share thin for most of a minute of play) ──
+// ── 6. the merge's check: one long stop is no stop-heavy spell (a timeout, a TV break, the break between quarters, read every 9 s:
+// the share was thin for most of a minute of play after it, and the clock shown stood still between the reads all that time) ──
 {
   const S = load(['clockEst']), b = 1.75e12, at = s => b + s * 1000;
   // NBA 2nd quarter, Real read every 9 s: running 2 minutes, a 150 s TV timeout (the same clock read 17 times), then play on again
